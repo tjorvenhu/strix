@@ -235,7 +235,7 @@ export default function UsersPage() {
                 <div className="form-group">
                   <div className="form-label-row">
                     <label className="form-label" htmlFor="userPassword">{t('Passwort')}</label>
-                    <InfoHint text={t('Das Passwort geben Sie selbst an die Person weiter. HAPM verschickt es nicht.')} />
+                    <InfoHint text={t('Das Passwort geben Sie selbst an die Person weiter. Tyto verschickt es nicht.')} />
                   </div>
                   <input
                     id="userPassword"

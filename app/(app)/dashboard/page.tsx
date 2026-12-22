@@ -40,6 +40,7 @@ import { useNow } from '@/components/useNow';
 import Skeleton, { SkeletonRows } from '@/components/Skeleton';
 import GeoipReminder from '@/components/GeoipReminder';
 import LiveTraffic from '@/components/reverse-proxy/LiveTraffic';
+import TrafficChart from '@/components/dashboard/TrafficChart';
 import SetupReminder from '@/components/SetupReminder';
 import BrandLogo from '@/components/BrandLogo';
 import { DashSection, LayoutDialog, useDashboardLayout } from '@/components/dashboard/DashboardLayout';
@@ -234,7 +235,7 @@ function HaproxyDown({
           <strong>{t('Der Container von HAProxy fehlt.')}</strong>
           <span>
             {t(
-              'Docker kennt keinen Container mit dem Namen „{name}“. HAPM legt ihn nicht an, er gehört zum Compose-Stack.',
+              'Docker kennt keinen Container mit dem Namen „{name}“. Tyto legt ihn nicht an, er gehört zum Compose-Stack.',
               { name: haproxy.name }
             )}
           </span>
@@ -547,7 +548,6 @@ function DashboardSkeleton() {
       <div className="kpi-grid sys-block">
         {Array.from({ length: 8 }, (_, index) => (
           <div key={index} className="kpi">
-            <Skeleton width={30} height={30} radius="50%" />
             <div className="kpi-body">
               <Skeleton width={48} height={18} radius={4} />
               <Skeleton width={96} height={11} radius={4} />
@@ -561,18 +561,20 @@ function DashboardSkeleton() {
 }
 
 /** Die Bereiche der Übersicht, in der Reihenfolge der Vorgabe. */
-const DASH_SECTIONS = ['live', 'proxy', 'security', 'certs', 'ops', 'quick', 'parts', 'recent'] as const;
+const DASH_SECTIONS = ['live', 'traffic', 'proxy', 'security', 'recent', 'parts', 'quick'] as const;
 type DashKey = (typeof DASH_SECTIONS)[number];
+
+/** Bereiche aus Karten, die ihren Titel selbst tragen. */
+const HEADLESS: ReadonlySet<DashKey> = new Set(['traffic', 'recent', 'parts']);
 
 const SECTION_LABELS: Record<DashKey, string> = {
   live: msgid('Live-Verkehr'),
-  proxy: msgid('Reverse-Proxy'),
+  traffic: msgid('Verkehr und Zertifikate'),
+  proxy: msgid('Bestand'),
   security: msgid('Sicherheit (CrowdSec)'),
-  certs: msgid('Zertifikate'),
-  ops: msgid('Betrieb'),
-  quick: msgid('Schnellzugriffe'),
+  recent: msgid('Letzte Vorgänge'),
   parts: msgid('Bestandteile und Betrieb'),
-  recent: msgid('Letzte Vorgänge und Zertifikate'),
+  quick: msgid('Schnellzugriffe'),
 };
 
 /** Die Kennzahlen von CrowdSec. Ohne laufenden Container stehen Striche da, keine Nullen. */
@@ -775,7 +777,7 @@ export default function DashboardPage() {
                 node: data.hapm.nodeName,
                 time: formatTime(locale, data.generatedAt, true),
               })
-            : t('Zustand von HAProxy, HAPM und acme.sh.')}
+            : t('Zustand von HAProxy, Tyto und acme.sh.')}
         </p>
       </div>
       <div className="page-actions">
@@ -844,7 +846,7 @@ export default function DashboardPage() {
             <strong>{t('Der Docker-Socket ist nicht erreichbar.')}</strong>
             <span>
               {t(
-                'Ohne ihn kann HAPM den Zustand von HAProxy nicht lesen, die Konfiguration nicht prüfen und keine Updates einspielen.'
+                'Ohne ihn kann Tyto den Zustand von HAProxy nicht lesen, die Konfiguration nicht prüfen und keine Updates einspielen.'
               )}
             </span>
             {docker.error && <span className="hapm-flag-reason">{t(docker.error)}</span>}
@@ -859,7 +861,7 @@ export default function DashboardPage() {
           <AlertTriangle size={16} strokeWidth={1.5} />
           <div className="hapm-flag-body">
             <strong>{t('Die Ersteinrichtung ist mit Fehlern beendet.')}</strong>
-            <span>{t('Sie läuft bei jedem Start von HAPM erneut und holt nach, was fehlt.')}</span>
+            <span>{t('Sie läuft bei jedem Start von Tyto erneut und holt nach, was fehlt.')}</span>
           </div>
           <StepList steps={bootstrap.steps} />
         </div>
@@ -909,7 +911,7 @@ export default function DashboardPage() {
           <h3>{t('Noch kein Ziel angelegt')}</h3>
           <p>
             {t(
-              'Unter „Ziele“ eine Gruppe öffnen und dort „Ziel anlegen“ wählen. Das Zertifikat für die Domain stellt HAPM dabei selbst aus.'
+              'Unter „Ziele“ eine Gruppe öffnen und dort „Ziel anlegen“ wählen. Das Zertifikat für die Domain stellt Tyto dabei selbst aus.'
             )}
           </p>
           <Link className="btn btn-primary" href="/reverse-proxy">
@@ -922,8 +924,14 @@ export default function DashboardPage() {
       {(() => {
         const sections: Record<DashKey, ReactNode> = {
           live: empty ? null : <LiveTraffic href="/reverse-proxy/statistiken" />,
+          traffic: (
+            <div className="hapm-cols">
+              <TrafficChart />
+              <CertificatesCard certificates={certificates} />
+            </div>
+          ),
           proxy: (
-            <div className="kpi-grid">
+            <div className="kpi-grid hapm-kpis-8">
               <Kpi
                 href="/reverse-proxy"
                 icon={<Network size={16} strokeWidth={1.5} />}
@@ -950,10 +958,6 @@ export default function DashboardPage() {
                 sub={proxy.checked ? t('von {count} geprüften', { count: formatNumber(locale, proxy.checked) }) : undefined}
                 tone={proxy.down ? 'danger' : proxy.partial ? 'warning' : proxy.checked ? 'ok' : undefined}
               />
-            </div>
-          ),
-          certs: (
-            <div className="kpi-grid">
               <Kpi
                 href="/reverse-proxy/zertifikate"
                 icon={<ShieldCheck size={16} strokeWidth={1.5} />}
@@ -967,11 +971,6 @@ export default function DashboardPage() {
                 value={certificates.expiring}
                 tone={expired ? 'danger' : certificates.expiring ? 'warning' : undefined}
               />
-            </div>
-          ),
-          security: <CrowdsecKpis crowdsec={crowdsec} />,
-          ops: (
-            <div className="kpi-grid">
               <Kpi
                 href="/reverse-proxy/logs"
                 icon={<AlertTriangle size={16} strokeWidth={1.5} />}
@@ -988,6 +987,7 @@ export default function DashboardPage() {
               />
             </div>
           ),
+          security: <CrowdsecKpis crowdsec={crowdsec} />,
           quick: (
                   <div className="card">
                     <div className="kind-grid">
@@ -1129,7 +1129,7 @@ export default function DashboardPage() {
                                     <LayoutDashboard size={16} strokeWidth={1.5} />
                                   </span>
                                   <div>
-                                    <strong>HAPM</strong>
+                                    <strong>Tyto</strong>
                                     <div className="detail-sub mono">
                                       {hapm.image ?? (hapm.containerized ? t('Abbild unbekannt') : t('Läuft ohne Container'))}
                                     </div>
@@ -1240,7 +1240,7 @@ export default function DashboardPage() {
                         <KvRow
                           label={t('Statistik')}
                           hint={t(
-                            'HAPM sammelt die Zähler von HAProxy im Minutentakt ein. Die Angabe gilt seit dem letzten Start von HAPM.'
+                            'Tyto sammelt die Zähler von HAProxy im Minutentakt ein. Die Angabe gilt seit dem letzten Start von Tyto.'
                           )}
                           value={
                             scheduler.lastStatsError
@@ -1255,7 +1255,7 @@ export default function DashboardPage() {
                         <KvRow
                           label={t('Erneuerung')}
                           hint={t(
-                            'acme.sh erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von HAPM.'
+                            'acme.sh erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Tyto.'
                           )}
                           value={
                             scheduler.lastRenewal
@@ -1270,7 +1270,7 @@ export default function DashboardPage() {
                         <KvRow
                           label={t('Log-Mitschnitt')}
                           hint={t(
-                            'HAPM schreibt die Ausgabe von HAProxy in eine Datei mit. Daraus liest die Statistik, wer zugreift: Adressen, Länder und Pfade.'
+                            'Tyto schreibt die Ausgabe von HAProxy in eine Datei mit. Daraus liest die Statistik, wer zugreift: Adressen, Länder und Pfade.'
                           )}
                           value={
                             logFollower.connected
@@ -1292,7 +1292,6 @@ export default function DashboardPage() {
                   </div>
           ),
           recent: (
-                  <div className="hapm-cols">
                     <div className="card">
                       <div className="card-header">
                         <h2 className="card-title">
@@ -1354,9 +1353,6 @@ export default function DashboardPage() {
                         </div>
                       )}
                     </div>
-
-                    <CertificatesCard certificates={certificates} />
-                  </div>
           ),
         };
         return layout.order
@@ -1368,6 +1364,7 @@ export default function DashboardPage() {
               title={t(SECTION_LABELS[key])}
               icon={key === 'security' ? <BrandLogo brand="crowdsec" size={14} /> : undefined}
               collapsed={layout.collapsed.includes(key)}
+              headless={HEADLESS.has(key)}
               onToggle={() => toggleCollapsed(key)}
             >
               {sections[key]}

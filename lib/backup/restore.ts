@@ -4,7 +4,7 @@
  * ── Der Ablauf ──
  *
  *  1. Bereitlegen: ein Archiv aus dem Sicherungsordner (ein Helfer kopiert es,
- *     HAPM sieht den Ordner nicht) oder hochgeladen (gestreamt, höchstens
+ *     Tyto sieht den Ordner nicht) oder hochgeladen (gestreamt, höchstens
  *     `RESTORE_MAX_BYTES`). Es liegt in `/data/.restore/archive.tar.gz`, immer
  *     höchstens eins, und wird sofort geprüft (`./archive.ts`). Ein Archiv,
  *     das die Prüfung nicht besteht, wird gleich wieder gelöscht.
@@ -14,19 +14,19 @@
  *     anderen Server, ein inzwischen geänderter Schlüssel), bleibt die Datei
  *     als `archive.tar.gz.gpg` liegen, und die Seite fragt nach dem Schlüssel
  *     (`unlockStaged`). Ab dann ist alles wie bei einem unverschlüsselten.
- *  2. Starten (nach Bestätigung und Passwort): HAPM sichert den aktuellen Stand
+ *  2. Starten (nach Bestätigung und Passwort): Tyto sichert den aktuellen Stand
  *     über den gewöhnlichen Weg (`writeArchive`). Scheitert das, wird nicht
  *     zurückgespielt. Die herausgeschriebene Datenbank bleibt als
  *     `before.sql` liegen, für den Fall, dass der Helfer zurückrollen muss.
- *  3. Übergabe: HAPM startet den Helfer `hapm-restore` aus dem eigenen Abbild,
- *     mit den Volumes von HAPM (schreibend) und damit dem Docker-Socket. Ein
+ *  3. Übergabe: Tyto startet den Helfer `hapm-restore` aus dem eigenen Abbild,
+ *     mit den Volumes von Tyto (schreibend) und damit dem Docker-Socket. Ein
  *     Prozess kann den Container, in dem er läuft, nicht anhalten und danach
  *     weiterarbeiten. Was der Helfer tut, steht in `./restore-script.ts`.
  *  4. Abschluss: der Helfer schreibt seinen Fortschritt in eine Datei, weil die
- *     Datenbank gerade ersetzt wird. Nach dem Neustart liest HAPM sie
+ *     Datenbank gerade ersetzt wird. Nach dem Neustart liest Tyto sie
  *     (`finalizeRestore`), trägt den Lauf in die zurückgespielte Datenbank ein
  *     (`restore_runs`, Protokoll), prüft den Schlüssel und räumt auf. Scheitert
- *     der Helfer, bevor er HAPM anhält, tut das der laufende Prozess.
+ *     der Helfer, bevor er Tyto anhält, tut das der laufende Prozess.
  *
  * Schritte und Fehler stehen als deutscher Text im Lauf (`msgid`), die Seite
  * übersetzt sie. Ausgaben von Kommandos bleiben, wie sie sind.
@@ -87,7 +87,7 @@ import {
  */
 export const RESTORE_MAX_BYTES = 512 * 1024 * 1024;
 
-/** Der Name des Helfers: der von HAPM mit `-restore` dahinter, im Stack aus Compose also `hapm-restore`. */
+/** Der Name des Helfers: der von Tyto mit `-restore` dahinter, im Stack aus Compose also `hapm-restore`. */
 export function restoreHelperName(ownName: string | null | undefined): string {
   return `${(ownName || 'hapm').replace(/^\//, '')}-restore`;
 }
@@ -236,7 +236,7 @@ export function restoreActive(): boolean {
 
 function requireDocker(): string {
   const own = ownContainer();
-  if (!own) throw new ApiError(msg('HAPM läuft nicht in einem Container. Das Zurückspielen braucht Docker.'));
+  if (!own) throw new ApiError(msg('Tyto läuft nicht in einem Container. Das Zurückspielen braucht Docker.'));
   return own;
 }
 
@@ -359,7 +359,7 @@ async function admit(
 /**
  * Das wartende Archiv mit einem eingegebenen Sicherungsschlüssel entschlüsseln
  * und prüfen. Geprüft wird die Eingabe nur so weit, wie gpg sie als eine Zeile
- * lesen muss: die Regeln aus `./passphrase.ts` gelten für Schlüssel, die HAPM
+ * lesen muss: die Regeln aus `./passphrase.ts` gelten für Schlüssel, die Tyto
  * speichert, nicht für einen, mit dem jemand von Hand verschlüsselt hat.
  */
 export async function unlockStaged(id: unknown, passphrase: unknown, actor: BackupActor): Promise<StagedArchive> {
@@ -416,7 +416,7 @@ export async function stageUpload(
     } catch (err) {
       fs.rmSync(dir(PART), { force: true });
       if (err instanceof TooLarge) {
-        throw new ApiError(msg('Das Archiv ist größer als {max}. So groß wird eine Sicherung von HAPM nicht.', { max: '512 MB' }), 413);
+        throw new ApiError(msg('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Tyto nicht.', { max: '512 MB' }), 413);
       }
       throw new ApiError(msg('Die Datei kam nicht vollständig an.'));
     }
@@ -436,7 +436,7 @@ export async function stageUpload(
 /** Ein Archiv aus dem Sicherungsordner bereitlegen. */
 export async function stageFromFolder(name: string, actor: BackupActor): Promise<StagedArchive | LockedArchive> {
   const own = requireDocker();
-  if (!isBackupArchiveName(name)) throw new ApiError(msg('Das ist kein Name eines Archivs von HAPM.'));
+  if (!isBackupArchiveName(name)) throw new ApiError(msg('Das ist kein Name eines Archivs von Tyto.'));
   const settings = await getBackupSettings();
   if (!settings.hostPath) throw new ApiError(msg('Es ist kein Ordner für die Sicherung eingestellt.'));
   guardIdle();
@@ -624,7 +624,7 @@ async function execute(state: RestoreState, own: string): Promise<void> {
       Entrypoint: ['sh', '-c'],
       Cmd: [RESTORE_SCRIPT],
       Env: [
-        // Dieselben Namen der Container und der Datenbank wie HAPM.
+        // Dieselben Namen der Container und der Datenbank wie Tyto.
         ...((self.Config?.Env ?? []) as string[]).filter((entry) => !entry.startsWith('RESTORE_')),
         `RESTORE_HAPM=${self.Id}`,
         'HAPM_BOOTSTRAP=0',
@@ -632,13 +632,13 @@ async function execute(state: RestoreState, own: string): Promise<void> {
       User: 'root',
       Healthcheck: { Test: ['NONE'] },
       HostConfig: {
-        // Alle Volumes von HAPM, schreibend, und darin der Docker-Socket.
+        // Alle Volumes von Tyto, schreibend, und darin der Docker-Socket.
         VolumesFrom: [self.Id],
         NetworkMode: 'none',
       },
     });
     await engine.start(helper);
-    note('ok', 'handover', msgid('Der Helfer hält HAPM jetzt an und spielt die Sicherung zurück. HAPM ist gleich wieder da.'));
+    note('ok', 'handover', msgid('Der Helfer hält Tyto jetzt an und spielt die Sicherung zurück. Tyto ist gleich wieder da.'));
   } catch (err) {
     note('fail', 'handover', message(err));
     fs.appendFileSync(dir(PROGRESS), 'done error handover\n');
@@ -666,7 +666,7 @@ function toSteps(progress: Progress): HaproxyStep[] {
 /**
  * Den Lauf abschließen, wenn er ein Ergebnis hat oder sein Helfer ohne eines
  * verschwunden ist: in die Datenbank, ins Protokoll, aufräumen. Läuft nach
- * dem Start von HAPM und bei jeder Abfrage der Seite. Doppelt aufgerufen tut
+ * dem Start von Tyto und bei jeder Abfrage der Seite. Doppelt aufgerufen tut
  * es nichts doppelt.
  */
 export function finalizeRestore(): Promise<void> {
@@ -713,13 +713,13 @@ async function doFinalize(): Promise<void> {
       ok: keyOk,
       detail: keyOk
         ? fromEnvironment
-          ? msgid('HAPM läuft mit ENCRYPTION_KEY aus der Umgebung, und er passt zur Sicherung.')
-          : msgid('HAPM läuft mit dem Schlüssel aus der Sicherung.')
-        : msgid('HAPM läuft nicht mit dem Schlüssel, den die Prüfung erwartet hat. Verschlüsselte Werte sind womöglich nicht lesbar.'),
+          ? msgid('Tyto läuft mit ENCRYPTION_KEY aus der Umgebung, und er passt zur Sicherung.')
+          : msgid('Tyto läuft mit dem Schlüssel aus der Sicherung.')
+        : msgid('Tyto läuft nicht mit dem Schlüssel, den die Prüfung erwartet hat. Verschlüsselte Werte sind womöglich nicht lesbar.'),
     });
     if (!keyOk) {
       status = 'warning';
-      error = msgid('Zurückgespielt, aber HAPM läuft nicht mit dem erwarteten Schlüssel. Zweiter Faktor, DNS-Tokens und SMTP-Passwort sind womöglich nicht lesbar.');
+      error = msgid('Zurückgespielt, aber Tyto läuft nicht mit dem erwarteten Schlüssel. Zweiter Faktor, DNS-Tokens und SMTP-Passwort sind womöglich nicht lesbar.');
     }
   }
 

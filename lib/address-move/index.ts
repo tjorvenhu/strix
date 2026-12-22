@@ -1,5 +1,5 @@
 /**
- * Die Adresse von HAPM ändern: prüfen, Zertifikat, neues Ziel, Adresse, altes
+ * Die Adresse von Tyto ändern: prüfen, Zertifikat, neues Ziel, Adresse, altes
  * Ziel weg. Der Assistent dazu steht unter „Allgemein"
  * (`components/system/AddressMoveWizard.tsx`).
  *
@@ -114,7 +114,7 @@ function settle(move: AddressMoveState): AddressMoveView['move'] {
     running: false,
     stages: stages.map((stage) =>
       stage.status === 'running'
-        ? { ...stage, status: 'error', detail: msgid('Abgebrochen: HAPM wurde neu gestartet. Der Umzug lässt sich erneut starten.') }
+        ? { ...stage, status: 'error', detail: msgid('Abgebrochen: Tyto wurde neu gestartet. Der Umzug lässt sich erneut starten.') }
         : stage
     ),
   };
@@ -152,7 +152,7 @@ export interface AddressMoveCheck extends AddressCheck {
   certificate: string[] | null;
 }
 
-/** Ob ein Ziel zu HAPM selbst führt: jedes seiner Ziele auf den Port von HAPM auf diesem Rechner. */
+/** Ob ein Ziel zu Tyto selbst führt: jedes seiner Ziele auf den Port von Tyto auf diesem Rechner. */
 function leadsToHapm(service: HaproxyService): boolean {
   const port = listenPort(process.env.PORT);
   return (
@@ -172,7 +172,7 @@ function readDomain(input: string, currentUrl: string | null): string {
   const invalid = validateSetupDomain(domain);
   if (invalid) throw new ApiError(invalid);
   if (surfaceHost(currentUrl) === domain) {
-    throw new ApiError(msg('{domain} ist schon die Adresse von HAPM.', { domain }));
+    throw new ApiError(msg('{domain} ist schon die Adresse von Tyto.', { domain }));
   }
   return domain;
 }
@@ -194,7 +194,7 @@ export async function checkAddressMove(input: string): Promise<AddressMoveCheck>
   const owner = probe.configReadable ? exactOwner(probe.services, domain) : null;
   if (owner && !leadsToHapm(owner)) {
     throw new ApiError(
-      msg('{domain} gehört schon zum Ziel {id}, das nicht zu HAPM führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.', {
+      msg('{domain} gehört schon zum Ziel {id}, das nicht zu Tyto führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.', {
         domain,
         id: owner.id,
       }),
@@ -306,7 +306,7 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
     if (existing) return `Schon vorhanden: ${existing.domains.join(', ')}.`;
     if (context.challenge.source === 'upload') {
       throw new ApiError(
-        msg('Für {domains} ist kein Zertifikat hochgeladen. HAPM stellt in dieser Installation keins selbst aus.', {
+        msg('Für {domains} ist kein Zertifikat hochgeladen. Tyto stellt in dieser Installation keins selbst aus.', {
           domains: domains.join(', '),
         })
       );
@@ -332,7 +332,7 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
     }
 
     const owner = exactOwner(probe.services, context.domain);
-    if (owner) return `Das Ziel ${owner.id} führt schon zu HAPM.`;
+    if (owner) return `Das Ziel ${owner.id} führt schon zu Tyto.`;
 
     const surface = context.previousUrl ? surfaceTarget(probe.services, { publicUrl: context.previousUrl }) : null;
     const previous = surface ? (probe.services.find((service) => service.id === surface.serviceId) ?? null) : null;
@@ -369,7 +369,7 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
       userEmail: context.actor.email,
       action: 'settings_updated',
       resource: 'settings',
-      details: `Adresse von HAPM: ${context.previousUrl ?? ''} → ${settings.publicUrl ?? ''}${dropped ? ', alle Passkeys gelöscht' : ''}`,
+      details: `Adresse von Tyto: ${context.previousUrl ?? ''} → ${settings.publicUrl ?? ''}${dropped ? ', alle Passkeys gelöscht' : ''}`,
       ip: context.actor.ip ?? undefined,
     });
     return dropped ? `${settings.publicUrl}, alle Passkeys gelöscht.` : `${settings.publicUrl}`;
@@ -483,7 +483,7 @@ async function beginAddressMove(
     throw new ApiError(
       check.issuance === 'upload' && !check.certificate
         ? msg('Für {domain} liegt kein Zertifikat vor. Laden Sie es zuerst unter Reverse-Proxy, Zertifikate hoch.', { domain })
-        : msg('Für {domain} gibt es keinen DNS-Eintrag. Ohne ihn wäre HAPM nach dem Umzug nicht mehr erreichbar.', { domain })
+        : msg('Für {domain} gibt es keinen DNS-Eintrag. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.', { domain })
     );
   }
   if (check.gate === 'confirm' && !confirmed) {
@@ -548,7 +548,7 @@ async function beginAddressMove(
       userEmail: actor.email,
       action: failure ? 'address_move_failed' : 'address_move_finished',
       resource: 'settings',
-      details: failure ? `Umzug nach ${domain} abgebrochen: ${failure}` : `HAPM unter https://${domain}`,
+      details: failure ? `Umzug nach ${domain} abgebrochen: ${failure}` : `Tyto unter https://${domain}`,
       ip: actor.ip ?? undefined,
     });
   })();

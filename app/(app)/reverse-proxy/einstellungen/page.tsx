@@ -385,7 +385,7 @@ function SettingsPage() {
       notify({
         variant: 'error',
         title: provider.label,
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setSavingCred(null);
@@ -425,7 +425,7 @@ function SettingsPage() {
       notify({
         variant: 'error',
         title: provider.label,
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setSavingCred(null);
@@ -457,7 +457,7 @@ function SettingsPage() {
       notify({
         variant: 'error',
         title: t('Speichern fehlgeschlagen'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setSaving(null);
@@ -470,7 +470,6 @@ function SettingsPage() {
     <>
       <div className="page-header">
         <PageHeading
-          icon={<ShieldCheck size={20} />}
           title={t('Einstellungen')}
           back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           note={t('Was für alle Dienste gilt')}

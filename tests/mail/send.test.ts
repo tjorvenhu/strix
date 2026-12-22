@@ -105,7 +105,7 @@ describe('sendMail', () => {
     row = configured;
     await sendMail(mail);
     const attachments = sent[0].attachments as { cid: string; filename: string; content: Buffer }[];
-    expect(attachments.map((entry) => entry.cid).sort()).toEqual(['hapm-logo', 'hapm-logo-dark']);
+    expect(attachments.map((entry) => entry.cid).sort()).toEqual(['tyto-logo', 'tyto-logo-dark']);
     for (const entry of attachments) expect(entry.content.length).toBeGreaterThan(1000);
   });
 

@@ -31,16 +31,16 @@ import type { PageBrand } from '@/lib/haproxy/page-brand';
  * (`next.config.ts`) erlaubt ein solches Dokument samt eingebettetem Logo
  * (`img-src data:`), ohne dass sie sich dafür ändern müsste.
  *
- * `inert`: ein Klick auf „Zur Startseite" lüde sonst HAPM in den Rahmen.
+ * `inert`: ein Klick auf „Zur Startseite" lüde sonst Tyto in den Rahmen.
  *
  * Die Seite im Rahmen spricht die Sprache des Designs (`design.locale`), alles
  * drumherum die der Oberfläche.
  *
  * ── Hell und dunkel ──
  *
- * Die Seite von HAPM folgt `prefers-color-scheme` des Besuchers, eine eigene
+ * Die Seite von Tyto folgt `prefers-color-scheme` des Besuchers, eine eigene
  * Vorlage kann es auch. Im Rahmen gilt dafür das `color-scheme` des `iframe`
- * selbst, nicht das des Rechners, an dem jemand HAPM bedient: so zeigt der
+ * selbst, nicht das des Rechners, an dem jemand Tyto bedient: so zeigt der
  * Umschalter beide Fassungen, ohne das Dokument anzufassen.
  *
  * ── Warum verkleinert ──
@@ -175,7 +175,7 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
           <InfoHint
             position="left"
             text={t(
-              'HAProxy hält jede dieser Seiten samt Logo in einem Puffer von {buffer} Bytes. Eine größere Fehlerdatei lehnt es beim Laden ab, eine größere Passwortabfrage beantwortet es mit dem Fehler 500. HAPM speichert deshalb kein Design, bei dem eine Seite über {max} Bytes kommt.',
+              'HAProxy hält jede dieser Seiten samt Logo in einem Puffer von {buffer} Bytes. Eine größere Fehlerdatei lehnt es beim Laden ab, eine größere Passwortabfrage beantwortet es mit dem Fehler 500. Tyto speichert deshalb kein Design, bei dem eine Seite über {max} Bytes kommt.',
               { buffer: formatNumber(locale, 16_384), max: formatNumber(locale, PAGE_MAX_BYTES) }
             )}
           />

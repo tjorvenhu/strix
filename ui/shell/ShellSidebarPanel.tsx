@@ -1,10 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TransitionEvent } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ChevronDown, Search, type LucideIcon } from "lucide-react"
+import { ChevronDown, type LucideIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/react"
 import { navGroupClosed, openNavGroupOf, setNavGroupClosed, useNavGroups } from "./useNavGroups"
 
@@ -54,22 +53,12 @@ export interface ShellSidebarPanelProps {
   root: string
   areas: ShellNavArea[]
   groups: ShellNavGroup[]
-  /** Kennzeichnung neben dem Logo: ein Wort mit Symbol. */
-  badge?: { label: string; icon: LucideIcon }
-  /** Steht statt der Kennzeichnung neben dem Logo, z. B. ein Schließen-Knopf. */
-  headerEnd?: ReactNode
   /** Offene Fälle je Benachrichtigungsschlüssel, für die Zähler an den Einträgen. */
   counts?: ShellCount[]
-  /** Öffnet die Suche in einem Dialog. Zeigt den Knopf „Suchen". */
-  onSearch?: () => void
-  /** Eigenes Suchfeld an derselben Stelle. */
-  search?: ReactNode
-  /** Glocke, Profil und Ähnliches. Kommt vom Layout, damit es Server-Daten tragen kann. */
+  /** Nur Symbole: jede Gruppe steht offen, der Name ist ein Tooltip. Gilt ab 1024 px. */
+  narrow?: boolean
+  /** Fassung und der Knopf zum Einklappen. */
   footer?: ReactNode
-  /**
-   * Das Logo im Kopf. Ohne Angabe `/hapm-logo.svg` aus dem `public`-Ordner.
-   */
-  logo?: ReactNode
 }
 
 /** Eine Feder (Steifigkeit 400, Dämpfung 34) als `linear()`, passend zu 300 ms. Dieselbe wie `--shell-spring`. */
@@ -111,7 +100,7 @@ function pillPlace(box: HTMLElement, pill: HTMLElement): { top: number; left: nu
 }
 
 /**
- * Inhalt der Seitenleiste: Logo, Suche, Gruppen zum Zuklappen, Bereiche mit
+ * Inhalt der Seitenleiste: Gruppen zum Zuklappen, Bereiche mit
  * aufklappbaren Unterseiten und Zählern, Fuß. **Die eine Quelle für das Menü**:
  * `ShellSidebar` zeigt sie ab 1024 px als Leiste und darunter in der Schublade.
  * Was hier steht, gilt für beide.
@@ -120,13 +109,9 @@ export function ShellSidebarPanel({
   root,
   areas,
   groups,
-  badge,
-  headerEnd,
   counts = [],
-  onSearch,
-  search,
+  narrow = false,
   footer,
-  logo,
 }: ShellSidebarPanelProps) {
   const pathname = usePathname()
   const { t } = useT()
@@ -153,7 +138,6 @@ export function ShellSidebarPanel({
   }, [pathname, showActive])
 
   const current = activeHref(pathname, areas, root)
-  const BadgeIcon = badge?.icon
   const activeArea = areas.find((area) => !area.external && current !== null && areaHrefs(area).includes(current))
   const activeKey = activeArea?.key ?? null
   const activeGroup = activeArea?.group ?? null
@@ -269,6 +253,7 @@ export function ShellSidebarPanel({
               <Link
                 href={area.href}
                 className={itemClass}
+                title={narrow ? area.label : undefined}
                 aria-current={active && sections.length === 0 ? "page" : undefined}
               >
                 {itemBody}
@@ -366,27 +351,6 @@ export function ShellSidebarPanel({
 
   return (
     <div className="shell-sidebar">
-      <div className="shell-sidebar__header">
-        <Link href={root} className="shell-sidebar__logo">
-          {logo ?? <Image src="/hapm-logo.svg" alt="HAPM" width={132} height={26} priority />}
-        </Link>
-        {badge && BadgeIcon && (
-          <p className="shell-sidebar__area">
-            <BadgeIcon size={16} strokeWidth={1.5} aria-hidden="true" />
-            {badge.label}
-          </p>
-        )}
-        {headerEnd && <div className="shell-sidebar__end">{headerEnd}</div>}
-        {onSearch && (
-          <button type="button" className="shell-search" onClick={onSearch}>
-            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
-            <span className="shell-search__label">{t("Suchen")}</span>
-            <kbd className="shell-search__kbd">{t("Strg K")}</kbd>
-          </button>
-        )}
-        {search}
-      </div>
-
       <div className="shell-sidebar__content" ref={contentRef}>
         {groups.map(renderGroup)}
       </div>

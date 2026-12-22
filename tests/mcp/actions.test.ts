@@ -108,7 +108,7 @@ describe('Updates', () => {
 });
 
 describe('Einstellungen über ein Token', () => {
-  it('lehnt die Adresse von HAPM ab', () => {
+  it('lehnt die Adresse von Tyto ab', () => {
     expect(() => readServiceSettingsInput({ publicUrl: 'https://x.example' })).toThrow(ApiError);
   });
 

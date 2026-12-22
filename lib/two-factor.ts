@@ -6,7 +6,7 @@
  *
  * Die Sitzung liegt in `auth_sessions` und gehört dem Anmeldedienst. „In dieser
  * Sitzung bestätigt" dort als Spalte zu führen hieße, dessen Tabelle um etwas
- * zu erweitern, das nur HAPM kennt. Also ein eigener, signierter Cookie mit
+ * zu erweitern, das nur Tyto kennt. Also ein eigener, signierter Cookie mit
  * genau einer Aussage: dieses Konto hat in dieser Sitzung seinen zweiten Faktor
  * gezeigt, und zwar bis dann. Kein Speicher, nichts aufzuräumen, der Nachweis
  * verfällt von selbst.
@@ -46,7 +46,7 @@
  *
  * `lib/db` kennt keine bedingte Änderung („nur wenn die Liste noch so
  * aussieht“). Zwei gleichzeitige Anmeldungen mit demselben Code läsen beide die
- * Liste mit dem Code darin und kämen beide durch. HAPM ist ein einziger
+ * Liste mit dem Code darin und kämen beide durch. Tyto ist ein einziger
  * Prozess, also reicht eine Warteschlange je Konto: lesen, prüfen und
  * schreiben laufen für ein Konto nacheinander. Das Erzeugen neuer Codes steht
  * in derselben Schlange, sonst schriebe ein Verbrauchen mit der alten Liste die

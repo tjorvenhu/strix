@@ -43,7 +43,7 @@ import { renderErrorPage, renderStaticPage } from '@/ui/static/page';
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 /**
- * Die Prüfsummen der Seiten von HAPM ohne eigenes Design („Standard“). Ändert
+ * Die Prüfsummen der Seiten von Tyto ohne eigenes Design („Standard“). Ändert
  * sich die Vorlage absichtlich, ändern sich diese Zahlen mit, und jede
  * Installation sieht ihre Dateien danach als „Andere Seite“. Das ist dann eine
  * Entscheidung, kein Versehen: zuletzt die Fehlerseite in der Schrift des
@@ -174,7 +174,7 @@ describe('die Sprache der Vorgabetexte', () => {
     expect(parsePageDesign({ locale: 'fr' }).ok).toBe(false);
   });
 
-  it('setzt <html lang> und die Texte von HAPM auf Englisch', () => {
+  it('setzt <html lang> und die Texte von Tyto auf Englisch', () => {
     const file = renderErrorFile(503, english);
     expect(file).toContain('<html lang="en">');
     expect(file).toContain('<h1>Temporarily unavailable</h1>');
@@ -333,7 +333,7 @@ describe('rendern mit eigenem Design', () => {
     expect(renderErrorFile(503, parsed({ colors: { accent: '#202060' } }))).toContain('--on-accent:#fff');
   });
 
-  it('zeigt ohne Logo keines, auch nicht das von HAPM', () => {
+  it('zeigt ohne Logo keines, auch nicht das von Tyto', () => {
     const none = parsed({ logo: { kind: 'none' } });
     const html = designPageHtml(DESIGN_PAGES[0], none);
     expect(html).not.toContain('<img');
@@ -393,7 +393,7 @@ describe('Data-URI des Logos', () => {
     expect(logoDataUri({ mime: 'image/png', data: png(20) })).toBe(`data:image/png;base64,${png(20)}`);
   });
 
-  it('gibt dem Baustein das Logo von HAPM, wenn keines gewählt ist', () => {
+  it('gibt dem Baustein das Logo von Tyto, wenn keines gewählt ist', () => {
     expect('logo' in designTheme(defaultPageDesign())).toBe(false);
     expect(designTheme(parsed({ logo: { kind: 'none' } })).logo).toBeNull();
   });
@@ -405,7 +405,7 @@ describe('die Größe', () => {
     expect(logoByteBudget(defaultPageDesign())).toBeGreaterThan(5_000);
   });
 
-  it('passt mit jedem Text in voller Länge und dem Logo von HAPM', () => {
+  it('passt mit jedem Text in voller Länge und dem Logo von Tyto', () => {
     // Zwei Bytes je Zeichen, wie ein Text aus Umlauten.
     const long = (max: number) => 'ü'.repeat(max);
     const errors = Object.fromEntries(
@@ -458,7 +458,7 @@ describe('die Größe', () => {
     expect(designPageFile(lock, custom)).toBe(renderLockPage('ask', custom));
   });
 
-  it('bietet jede Seite an, die HAPM schreibt, und jede genau einmal', () => {
+  it('bietet jede Seite an, die Tyto schreibt, und jede genau einmal', () => {
     const ids = DESIGN_PAGES.map((page) => page.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const file of errorFiles()) expect(ids).toContain(`error-${file.status}`);

@@ -33,7 +33,7 @@ const BASE_LABELS: Record<string, string> = {
   'crowdsecurity/appsec-generic-rules': msgid('WAF: allgemeine Angriffsmuster'),
 };
 
-/** Was die zugeklappte Liste zeigt, solange kein Ziel eine Anwendung nennt: was hinter HAPM am häufigsten läuft. */
+/** Was die zugeklappte Liste zeigt, solange kein Ziel eine Anwendung nennt: was hinter Tyto am häufigsten läuft. */
 const FEATURED_APPS = ['nextcloud', 'wordpress', 'jellyfin', 'immich'];
 
 /** So oft liest die Seite nach, solange eine Änderung aussteht. */
@@ -212,7 +212,7 @@ export default function RulesPanel() {
                   {t('Anwendungen')}
                   <InfoHint
                     text={t(
-                      'Der normale Betrieb mancher Anwendungen sieht für CrowdSec wie ein Angriff aus, etwa viele Antworten mit 404 in kurzer Zeit. Dann sperrt es die eigenen Nutzer. Die Ausnahmen nehmen diese bekannten Fälle aus der Prüfung. Für WordPress kommen virtuelle Patches gegen bekannte Lücken dazu. Welche Anwendung hinter einem Ziel läuft, wählen Sie im Formular des Ziels unter Zugriff und Schutz. HAPM holt dann die Regeln und lässt die Ausnahmen nur für dieses Ziel gelten, wo CrowdSec das erlaubt: die eigenen Ausnahmen von HAPM und die für die OWASP-Regeln. Die Ausnahmen aus dem Hub für das Log gelten für alle Ziele.'
+                      'Der normale Betrieb mancher Anwendungen sieht für CrowdSec wie ein Angriff aus, etwa viele Antworten mit 404 in kurzer Zeit. Dann sperrt es die eigenen Nutzer. Die Ausnahmen nehmen diese bekannten Fälle aus der Prüfung. Für WordPress kommen virtuelle Patches gegen bekannte Lücken dazu. Welche Anwendung hinter einem Ziel läuft, wählen Sie im Formular des Ziels unter Zugriff und Schutz. Tyto holt dann die Regeln und lässt die Ausnahmen nur für dieses Ziel gelten, wo CrowdSec das erlaubt: die eigenen Ausnahmen von Tyto und die für die OWASP-Regeln. Die Ausnahmen aus dem Hub für das Log gelten für alle Ziele.'
                     )}
                   />
                 </h2>
@@ -312,7 +312,7 @@ export default function RulesPanel() {
             <div className="card-header">
               <div>
                 <h2 className="card-title">{t('Regelsammlungen')}</h2>
-                <p className="card-subtitle">{t('Aus dem Hub von CrowdSec, dazu feste Ausnahmen von HAPM.')}</p>
+                <p className="card-subtitle">{t('Aus dem Hub von CrowdSec, dazu feste Ausnahmen von Tyto.')}</p>
               </div>
               <button
                 type="button"
@@ -363,7 +363,7 @@ export default function RulesPanel() {
                         <div className="detail-sub mono">{entry.name}</div>
                       </td>
                       <td data-label={t('Version')}>
-                        <span data-tooltip={t('Feste Ausnahme von HAPM, gilt für alle Ziele.')}>HAPM</span>
+                        <span data-tooltip={t('Feste Ausnahme von Tyto, gilt für alle Ziele.')}>Tyto</span>
                       </td>
                       <td data-label={t('Aktiv')}>
                         {entry.installed ? (
@@ -416,7 +416,7 @@ export default function RulesPanel() {
 /**
  * Die Ziele, die eine Anwendung nennen, und ob ihre Regeln schon liegen. Fehlt
  * etwas, holt es der nächste Abgleich (nach jedem Vorgang an einem Ziel und
- * beim Start von HAPM).
+ * beim Start von Tyto).
  */
 function AppTargets({ app, syncing }: { app: CrowdsecAppRules; syncing: boolean }) {
   const { t } = useT();
@@ -444,8 +444,8 @@ function AppTargets({ app, syncing }: { app: CrowdsecAppRules; syncing: boolean 
             className="badge-status badge-warning"
             data-tooltip={t(
               named
-                ? 'Die Regeln sind noch nicht vollständig installiert. HAPM holt sie beim nächsten Vorgang an einem Ziel oder beim nächsten Start.'
-                : 'Kein Ziel nennt diese Anwendung mehr, ihre Regeln liegen aber noch. HAPM entfernt sie beim nächsten Vorgang an einem Ziel oder beim nächsten Start.'
+                ? 'Die Regeln sind noch nicht vollständig installiert. Tyto holt sie beim nächsten Vorgang an einem Ziel oder beim nächsten Start.'
+                : 'Kein Ziel nennt diese Anwendung mehr, ihre Regeln liegen aber noch. Tyto entfernt sie beim nächsten Vorgang an einem Ziel oder beim nächsten Start.'
             )}
           >
             {t(named ? 'Unvollständig' : 'Übrig')}

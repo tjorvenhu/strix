@@ -30,7 +30,7 @@
  * Die Anfragen schickt curl aus Debian (das einzige gängige Abbild mit HTTP/3),
  * und jede prüft, dass wirklich das verlangte Protokoll ausgehandelt wurde.
  *
- * Geprüft werden die Fassungen, die HAPM mitbringt (`lib/updates/bundle.json`).
+ * Geprüft werden die Fassungen, die Tyto mitbringt (`lib/updates/bundle.json`).
  * Eine neue Fassung vor dem Eintragen prüfen:
  *   HAPM_VERIFY_CROWDSEC_IMAGE=crowdsecurity/crowdsec:v1.8.4 pnpm crowdsec:verify
  *   HAPM_VERIFY_BOUNCER_IMAGE=crowdsecurity/spoa-bouncer:<tag> pnpm crowdsec:verify
@@ -253,7 +253,7 @@ const NORMAL: readonly { label: string; path: string; options?: CurlOptions; onl
 const ENV_PATH = '/.env';
 const XSS_PATH = '/suche?q=%3Cscript%3Ealert(document.cookie)%3C%2Fscript%3E';
 
-/** Die Fehlerseiten von HAPM antworten mit `HTTP/1.0`, curl meldet dann „1“. */
+/** Die Fehlerseiten von Tyto antworten mit `HTTP/1.0`, curl meldet dann „1“. */
 function sameProto(proto: Proto, version: string): boolean {
   return version === proto || (proto === '1.1' && version === '1');
 }
@@ -477,7 +477,7 @@ async function main(): Promise<void> {
     await waitFor('Freigabe hebt die Sperre auf', async () => (await get('/', 'blog.example.org')).status === 200, 30_000);
     const unlisted = await get('/.env', 'blog.example.org');
     check('Freigabe nur in CrowdSec: die WAF prüft weiter', unlisted.status === 403, `${unlisted.status}`);
-    // Was HAPM nach einer Freigabe tut: die Datei für HAProxy schreiben und neu laden.
+    // Was Tyto nach einer Freigabe tut: die Datei für HAProxy schreiben und neu laden.
     writeFileSync(join(dir, 'etc/hapm-crowdsec/allow.lst'), `${client}\n`);
     startHaproxy(dir, true);
     await waitFor('HAProxy antwortet', async () => (await get('/', 'blog.example.org')).status === 200);

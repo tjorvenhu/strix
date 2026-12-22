@@ -96,7 +96,7 @@ export interface CertificateFacts {
   source: CertificateSource;
   /** Ein eigener ACME-Server statt Let's Encrypt. */
   customServer: boolean;
-  /** Der eigene Server erreicht HAPM über Port 80. Ohne eigenen Server immer `false`. */
+  /** Der eigene Server erreicht Tyto über Port 80. Ohne eigenen Server immer `false`. */
   httpReachable: boolean;
 }
 
@@ -117,7 +117,7 @@ export function certificateFactsOf(
  * Ob mit dieser Wahl ein Zertifikat für die Oberfläche entstehen kann.
  *
  * Hochladen geht immer. Über ACME geht es öffentlich (HTTP-01), mit einem
- * DNS-Anbieter (DNS-01) oder mit einem eigenen ACME-Server, der HAPM über Port
+ * DNS-Anbieter (DNS-01) oder mit einem eigenen ACME-Server, der Tyto über Port
  * 80 erreicht. Eine interne Installation mit eigenem DNS-Server und
  * Let's Encrypt hat keinen dieser Wege: Let's Encrypt erreicht sie weder über
  * HTTP noch über DNS.
@@ -214,7 +214,7 @@ export function normalizeSetupDomain(input: string): string {
  * Eine `Message`: die Seite übersetzt sie mit `t()`, die Route wirft sie als `ApiError`.
  */
 export function validateSetupDomain(domain: string): Message | null {
-  if (!domain) return msg('Bitte geben Sie die Domain ein, unter der HAPM erreichbar sein soll.');
+  if (!domain) return msg('Bitte geben Sie die Domain ein, unter der Tyto erreichbar sein soll.');
   if (isWildcardDomain(domain)) return msg('Die Oberfläche braucht eine einzelne Domain, keine Wildcard.');
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(domain) || domain.includes(':')) {
     return msg('Für eine IP-Adresse gibt es kein Zertifikat. Bitte geben Sie einen Domainnamen ein.');
@@ -285,9 +285,9 @@ export function hapmServiceInput(domain: string, listenPort: number, adminOnly =
     crowdsec: false,
     app: null,
     // Der Check ruft `GET /` mit dem Host der Domain auf und erwartet 200 bis
-    // 399. HAPM antwortet dort mit einer Weiterleitung auf die Übersicht.
+    // 399. Tyto antwortet dort mit einer Weiterleitung auf die Übersicht.
     healthcheck: true,
-    // HAPM selbst spricht HTTP auf seinem Port.
+    // Tyto selbst spricht HTTP auf seinem Port.
     backendTls: 'off',
   };
 }
@@ -432,13 +432,13 @@ export const STAGE_LABELS: Record<SetupStageKey, string> = {
   access: msgid('Erlaubte Adressen für die Oberfläche eintragen'),
   service: msgid('Ziel für die Oberfläche anlegen'),
   crowdsec: msgid('CrowdSec für alle Ziele einschalten'),
-  publicUrl: msgid('Adresse von HAPM eintragen'),
+  publicUrl: msgid('Adresse von Tyto eintragen'),
 };
 
 /**
  * Die Schritte des Ausführens. Die DNS-Zugangsdaten nur, wenn das Zertifikat
  * über DNS-01 beantragt wird: nicht bei „nur hochladen" und nicht, wenn ein
- * eigener ACME-Server HAPM über Port 80 erreicht.
+ * eigener ACME-Server Tyto über Port 80 erreicht.
  */
 export function executionPlan(
   state: Pick<SetupChoices, 'exposure' | 'domain' | 'wildcard' | 'wildcardBase'> &
@@ -481,13 +481,13 @@ export function newExecution(stages: SetupStageKey[], startedAt: string): SetupE
 
 /** Gespeichert als deutscher Schlüssel, die Seite übersetzt ihn beim Zeigen. */
 export const INTERRUPTED = msgid(
-  'HAPM wurde neu gestartet, während die Einrichtung lief. Bitte führen Sie sie erneut aus. Was schon eingerichtet ist, wird dabei nicht wiederholt.'
+  'Tyto wurde neu gestartet, während die Einrichtung lief. Bitte führen Sie sie erneut aus. Was schon eingerichtet ist, wird dabei nicht wiederholt.'
 );
 
 /**
  * Ein gespeichertes Ausführen so lesen, wie es wirklich steht.
  *
- * Das Ausführen läuft im Prozess von HAPM. Stirbt der Prozess, steht in der
+ * Das Ausführen läuft im Prozess von Tyto. Stirbt der Prozess, steht in der
  * Zeile weiter `running`, und niemand arbeitet mehr daran. `alive` sagt, ob
  * dieser Prozess es gerade ausführt.
  */

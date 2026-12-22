@@ -21,17 +21,17 @@ import { mcpLocale } from '@/lib/mcp/locale';
  * geschlossen. Es gibt keine Sitzung (`sessionIdGenerator: undefined`) und
  * keinen SSE-Strom (`enableJsonResponse`): kein Werkzeug schickt
  * Zwischenstände, und eine Sitzung im Speicher hielte nach einem Neustart von
- * HAPM nichts mehr, wovon der Client etwas wüsste.
+ * Tyto nichts mehr, wovon der Client etwas wüsste.
  */
 
 /**
  * Ein 401 sagt dem Client, dass er ein Bearer-Token schicken soll
  * (RFC 6750). Ohne `resource_metadata`: es gibt kein OAuth, das ein Client
- * entdecken könnte, das Token kommt aus HAPM unter „API und MCP".
+ * entdecken könnte, das Token kommt aus Tyto unter „API und MCP".
  */
 function withAuthChallenge(response: NextResponse): NextResponse {
   if (response.status === 401) {
-    response.headers.set('WWW-Authenticate', 'Bearer realm="HAPM"');
+    response.headers.set('WWW-Authenticate', 'Bearer realm="Tyto"');
   }
   return response;
 }

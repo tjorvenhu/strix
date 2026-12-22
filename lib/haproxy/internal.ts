@@ -6,7 +6,7 @@
  *
  * Ein Deploy-Skript oder eine Pipeline braucht für ein neues Projekt eine
  * Domain am Reverse-Proxy. Ohne diesen Weg wäre das ein Dialog, den jemand von
- * Hand ausfüllt. Die Richtung ist **Aufrufer → HAPM**, nie umgekehrt.
+ * Hand ausfüllt. Die Richtung ist **Aufrufer → Tyto**, nie umgekehrt.
  *
  * ── Was hier NICHT noch einmal entsteht ──
  *
@@ -25,7 +25,7 @@
  *
  * ── Eine Maschine, als Liste ──
  *
- * HAPM verwaltet genau ein HAProxy (`localServer()`). `serverId`, `serverName`
+ * Tyto verwaltet genau ein HAProxy (`localServer()`). `serverId`, `serverName`
  * und die Listen in den Antworten gehören trotzdem zur Schnittstelle: ein
  * Aufrufer findet darin immer genau einen Eintrag und muss keine Kennung
  * mitschicken.
@@ -74,7 +74,7 @@ export async function resolveProxy(serverId: unknown): Promise<Server> {
 
   if (wanted && wanted !== local.$id) {
     throw new ApiError(
-      msg('Kein Reverse-Proxy mit der ID "{wanted}". HAPM verwaltet genau einen: "{id}". serverId kann weggelassen werden.', {
+      msg('Kein Reverse-Proxy mit der ID "{wanted}". Tyto verwaltet genau einen: "{id}". serverId kann weggelassen werden.', {
         wanted,
         id: local.$id,
       }),
@@ -213,7 +213,7 @@ export interface ServiceView {
   editable: boolean;
   removable: boolean;
   /**
-   * Über dieses Ziel läuft die Adresse von HAPM (`protected.ts`). Dann wird ein
+   * Über dieses Ziel läuft die Adresse von Tyto (`protected.ts`). Dann wird ein
    * DELETE abgelehnt, auch bei `removable: true`, und ein PATCH, nach dem das
    * Ziel die Domain der Oberfläche nicht mehr trägt.
    */

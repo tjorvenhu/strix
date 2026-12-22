@@ -1,9 +1,9 @@
 # <img src="../public/brands/crowdsec.png" alt="" width="20" height="20"> CrowdSec: WAF und Sperren
 
-HAPM bringt [CrowdSec](https://www.crowdsec.net) auf Wunsch als Modul mit: eine WAF, die
+Tyto bringt [CrowdSec](https://www.crowdsec.net) auf Wunsch als Modul mit: eine WAF, die
 jede Anfrage prüft, bevor HAProxy sie weitergibt, dazu Szenarien, die das Log
 von HAProxy lesen und auffällige Adressen sperren. Hier steht, wie das gebaut
-ist, welche Dateien HAPM schreibt und warum es so ist und nicht anders.
+ist, welche Dateien Tyto schreibt und warum es so ist und nicht anders.
 
 **Experimentell und nur auf Wunsch (seit Dezember 2026).** Im Betrieb hat
 CrowdSec echte Benutzer gesperrt: das Prefetch von Next.js als Crawler, die
@@ -26,7 +26,7 @@ bestellt hat.
 | `hapm-crowdsec` | `crowdsecurity/crowdsec:v1.8.3` (mitgeliefert, `lib/updates/bundle.json`) | Netz des Stacks, kein Port nach außen | Liest das Log von HAProxy, lokale API (8080), AppSec/WAF auf 7422 |
 | `hapm-crowdsec-bouncer` | `crowdsecurity/spoa-bouncer:v0.3.1` (mitgeliefert) | Netz des Stacks, Port 7423 nur auf `127.0.0.1` des Servers | Der SPOE-Agent, den HAProxy je Anfrage fragt |
 
-**Im Netz des Stacks, nicht im Netz des Hosts.** HAPM und HAProxy laufen im Netz
+**Im Netz des Stacks, nicht im Netz des Hosts.** Tyto und HAProxy laufen im Netz
 des Hosts, weil sie Ports der Maschine belegen und sehen müssen (siehe
 [`betrieb.md`](betrieb.md)). Die beiden CrowdSec-Container brauchen das nicht:
 der Bouncer spricht die lokale API unter dem Namen `crowdsec` an, und die WAF
@@ -39,10 +39,10 @@ dort, von außen niemand.
 **Ein gewöhnliches Compose-Profil.** Beide Dienste tragen `profiles: [crowdsec]`,
 eingeschaltet über `COMPOSE_PROFILES=crowdsec` in `.env` (oder in den
 Variablen eines Stacks in Portainer). Ohne das Profil sieht Compose die beiden
-Dienste nicht, holt ihre Abbilder nicht und legt keine Container an. HAPM
+Dienste nicht, holt ihre Abbilder nicht und legt keine Container an. Tyto
 bekommt die Profile als `HAPM_COMPOSE_PROFILES` durchgereicht
 (`crowdsecInStack()` in `lib/crowdsec/paths.ts`). `docker compose --profile
-crowdsec up -d` reicht deshalb nicht: die Container liefen, HAPM sähe sie nicht.
+crowdsec up -d` reicht deshalb nicht: die Container liefen, Tyto sähe sie nicht.
 
 **Bestehende Installationen.** Bis Dezember 2026 war es umgekehrt: beide
 Dienste trugen `profiles: ["${HAPM_CROWDSEC_OFF:+ohne-crowdsec}"]`, ohne
@@ -62,7 +62,7 @@ Update, auf zwei Wegen:
   Hauptknoten CrowdSec aus `haproxy.cfg` genommen und übertragen hat.
 - **`install.sh`** holt die neue Datei. Ohne `--crowdsec` und ohne Zeile
   `COMPOSE_PROFILES` in `.env` ist CrowdSec nicht dabei: das Skript warnt und
-  entfernt beide Container. HAPM startet ohne das Profil, und
+  entfernt beide Container. Tyto startet ohne das Profil, und
   `dropOrphanedCrowdsec` nimmt CrowdSec im ersten Abgleich aus `haproxy.cfg`
   (bis dahin antwortet der fehlende Bouncer sofort mit einer Ablehnung der
   Verbindung, HAProxy lässt die Anfragen durch). `HAPM_CROWDSEC_OFF=1`
@@ -88,43 +88,43 @@ es heraus. Andere Profile in der Zeile bleiben.
 
 | Variable | Vorgabe | Wofür |
 |---|---|---|
-| `COMPOSE_PROFILES` | leer | `crowdsec`: der Stack bringt CrowdSec mit. Compose liest sie, HAPM als `HAPM_COMPOSE_PROFILES` |
-| `HAPM_SPOA_PORT` | `7423` | Port des Bouncers auf `127.0.0.1` des Servers. Compose veröffentlicht ihn dort, HAPM schreibt ihn in `backend hapm_crowdsec_spoa` |
+| `COMPOSE_PROFILES` | leer | `crowdsec`: der Stack bringt CrowdSec mit. Compose liest sie, Tyto als `HAPM_COMPOSE_PROFILES` |
+| `HAPM_SPOA_PORT` | `7423` | Port des Bouncers auf `127.0.0.1` des Servers. Compose veröffentlicht ihn dort, Tyto schreibt ihn in `backend hapm_crowdsec_spoa` |
 | `HAPM_CROWDSEC_CONTAINER` | `hapm-crowdsec` | Name des Containers, in dem `cscli` läuft |
 | `HAPM_CROWDSEC_BOUNCER_CONTAINER` | `hapm-crowdsec-bouncer` | Name des Bouncers, für Log und Updates |
-| `HAPM_CROWDSEC_DIR` | `/crowdsec` | Wo HAPM den Ordner `HAPM_STORAGE/crowdsec` sieht |
+| `HAPM_CROWDSEC_DIR` | `/crowdsec` | Wo Tyto den Ordner `HAPM_STORAGE/crowdsec` sieht |
 
 ## Was wo liegt
 
-Alles unter `HAPM_STORAGE/crowdsec/`. HAPM bindet den ganzen Ordner unter
+Alles unter `HAPM_STORAGE/crowdsec/`. Tyto bindet den ganzen Ordner unter
 `/crowdsec` ein und schreibt seine Dateien bei jedem Start neu
 (`lib/crowdsec/setup.ts`, aufgerufen aus `lib/bootstrap.ts`). Compose startet
-die CrowdSec-Container erst, wenn HAPM gesund ist: dann liegen die Dateien schon
+die CrowdSec-Container erst, wenn Tyto gesund ist: dann liegen die Dateien schon
 da.
 
 | Auf dem Server | In `hapm-crowdsec` | In `hapm-crowdsec-bouncer` | Inhalt |
 |---|---|---|---|
 | `crowdsec/config/` | `/etc/crowdsec` | | Konfiguration von CrowdSec, Hub, installierte Sammlungen |
-| `crowdsec/config/acquis.d/hapm.yaml` | | | Von HAPM: die Quellen (Log von HAProxy, WAF) |
-| `crowdsec/config/parsers/s02-enrich/hapm-backend.yaml` | | | Von HAPM: Backend einer Anfrage als `target_backend` |
+| `crowdsec/config/acquis.d/hapm.yaml` | | | Von Tyto: die Quellen (Log von HAProxy, WAF) |
+| `crowdsec/config/parsers/s02-enrich/hapm-backend.yaml` | | | Von Tyto: Backend einer Anfrage als `target_backend` |
 | `crowdsec/data/` | `/var/lib/crowdsec/data` | | SQLite-Datenbank: Sperren, Ereignisse, Freigabelisten, dazu die Daten der Regeln |
-| `crowdsec/data/crs-plugins/hapm/hapm-config.conf` | | | Von HAPM: erlaubte Methoden der OWASP-Regeln, auch PUT, PATCH, DELETE (`renderCrsMethods`) |
-| `crowdsec/data/crs-plugins/hapm/hapm-apps-config.conf` | | | Von HAPM: Ausnahmen für OWASP nur auf den Hosts der Ziele mit der Anwendung (`renderCrsAppScopes`) |
-| `crowdsec/config/parsers/s02-enrich/hapm-app-<id>.yaml` | | | Von HAPM: eigene Whitelist einer Anwendung, nur für die Backends ihrer Ziele |
-| `crowdsec/secrets/bouncer_key_hapm` | `/run/secrets/bouncer_key_hapm` | | Schlüssel des Bouncers, von HAPM erzeugt (Rechte 600) |
-| `crowdsec/bouncer/crowdsec-spoa-bouncer.yaml` | | Konfiguration des Bouncers | Von HAPM: Adresse der API, Schlüssel, `listen_tcp` |
-| `log/` | `/var/log/haproxy` (nur lesend) | | Die Kopie des HAProxy-Logs, die HAPM ohnehin schreibt |
-| `haproxy/hapm-crowdsec/spoe.cfg` | | | Von HAPM: die SPOE-Datei für HAProxy |
-| `haproxy/hapm-crowdsec/allow.lst` | | | Von HAPM: freigegebene Adressen, eine je Zeile |
+| `crowdsec/data/crs-plugins/hapm/hapm-config.conf` | | | Von Tyto: erlaubte Methoden der OWASP-Regeln, auch PUT, PATCH, DELETE (`renderCrsMethods`) |
+| `crowdsec/data/crs-plugins/hapm/hapm-apps-config.conf` | | | Von Tyto: Ausnahmen für OWASP nur auf den Hosts der Ziele mit der Anwendung (`renderCrsAppScopes`) |
+| `crowdsec/config/parsers/s02-enrich/hapm-app-<id>.yaml` | | | Von Tyto: eigene Whitelist einer Anwendung, nur für die Backends ihrer Ziele |
+| `crowdsec/secrets/bouncer_key_hapm` | `/run/secrets/bouncer_key_hapm` | | Schlüssel des Bouncers, von Tyto erzeugt (Rechte 600) |
+| `crowdsec/bouncer/crowdsec-spoa-bouncer.yaml` | | Konfiguration des Bouncers | Von Tyto: Adresse der API, Schlüssel, `listen_tcp` |
+| `log/` | `/var/log/haproxy` (nur lesend) | | Die Kopie des HAProxy-Logs, die Tyto ohnehin schreibt |
+| `haproxy/hapm-crowdsec/spoe.cfg` | | | Von Tyto: die SPOE-Datei für HAProxy |
+| `haproxy/hapm-crowdsec/allow.lst` | | | Von Tyto: freigegebene Adressen, eine je Zeile |
 
 **Den Bouncer meldet CrowdSec selbst an.** Das Abbild von CrowdSec liest beim
 Start Docker-Secrets der Form `bouncer_key_<name>` und legt den Bouncer mit
-diesem Schlüssel an. HAPM schreibt den Schlüssel deshalb nur in die Datei und
+diesem Schlüssel an. Tyto schreibt den Schlüssel deshalb nur in die Datei und
 in die Konfiguration des Bouncers. Lief CrowdSec schon, bevor es die Datei gab,
 holt `reconcileCrowdsec` die Anmeldung über `cscli bouncers add` nach (im
 Scheduler, eine Minute nach dem Start und danach alle 15 Minuten).
 
-**Die Datei ist die Wahrheit, auch hier.** Was HAPM schreibt, schreibt es bei
+**Die Datei ist die Wahrheit, auch hier.** Was Tyto schreibt, schreibt es bei
 jedem Start neu, nur wenn sich etwas ändert (`writeIfChanged`). Wer in
 `acquis.d/hapm.yaml` von Hand etwas ändert, verliert es. Eigene Quellen gehören
 in eine eigene Datei daneben in `acquis.d/`.
@@ -150,8 +150,8 @@ Anfrage zu legen.
 **Erlaubte Methoden der OWASP-Regeln.** Ab Werk erlaubt das CRS nur GET, HEAD,
 POST und OPTIONS. Regel 911100 („Method is not allowed by policy“) gab jedem
 PUT, PATCH und DELETE 5 Punkte ohne Kategorie (`anomaly score out-of-band:
-anomaly: 5`), also auch jedem Klick in der Oberfläche von HAPM. Gehäuft hätte
-`crowdsec-appsec-outofband` die eigene Adresse gesperrt. HAPM schreibt deshalb
+anomaly: 5`), also auch jedem Klick in der Oberfläche von Tyto. Gehäuft hätte
+`crowdsec-appsec-outofband` die eigene Adresse gesperrt. Tyto schreibt deshalb
 ein CRS-Plugin, das nur die Liste setzt (`renderCrsMethods`,
 `crowdsec/data/crs-plugins/hapm/hapm-config.conf`). `crowdsecurity/crs` lädt
 `crs-plugins/*/*-config.conf` aus dem Datenordner vor REQUEST-901, und 901160
@@ -182,7 +182,7 @@ nicht lesbar, bleibt alles, wie es ist. Andere Sammlungen fasst er nicht an.
 
 **Was nur für das Ziel gilt und was für alle:**
 
-- Eigene Whitelists von HAPM: nur für die Backends der Ziele mit der Anwendung,
+- Eigene Whitelists von Tyto: nur für die Backends der Ziele mit der Anwendung,
   samt denen ihrer Pfad-Regeln (`evt.Parsed.backend_name in [...]` im `filter`,
   aus dem Parser von HAProxy in `s01-parse`, also in `s02-enrich` schon da).
   Geprüft mit `cscli explain` und CrowdSec 1.8.2: dieselbe Zeile ist auf dem
@@ -190,7 +190,7 @@ nicht lesbar, bleibt alles, wie es ist. Andere Sammlungen fasst er nicht an.
 - Ausnahmen für OWASP: nur für die Hosts der Ziele. Jedes Plugin aus dem Hub
   prüft in seiner `-before.conf` `TX:<name>-rule-exclusions-plugin_enabled "@eq 0"`
   und nimmt dann seine Ausnahmen heraus; ohne gesetzte Variable gilt es für
-  jede Anfrage. HAPM schreibt `crowdsec/data/crs-plugins/hapm/hapm-apps-config.conf`
+  jede Anfrage. Tyto schreibt `crowdsec/data/crs-plugins/hapm/hapm-apps-config.conf`
   (`renderCrsAppScopes`): jedes bekannte Plugin aus, für den Host-Header der
   Ziele (mit Port, Wildcard genau eine Stufe) wieder an. `crowdsecurity/crs`
   lädt alle `*-config.conf` vor allen `*-before.conf`. Geprüft mit 1.8.2 und
@@ -217,17 +217,17 @@ Drei Arten:
   Sammlung lädt nur Dateien, die die CRS-Regel selbst einbindet: **ohne
   OWASP-Regeln tun sie nichts**. Die Oberfläche zeigt das an der Spalte
   „Wirkt auf“.
-- **Eigene Whitelists von HAPM** (`local`), wo der Hub nichts oder zu wenig hat
+- **Eigene Whitelists von Tyto** (`local`), wo der Hub nichts oder zu wenig hat
   (Matrix, Immich, Seafile, ONLYOFFICE, Synology, Audiobookshelf, Navidrome,
   Git-Server, Ergänzungen für Nextcloud, Jellyfin und Plex). Jedes Muster ist
   am Anfang und, wo der Pfad dort endet, am Ende verankert, und `..` im Pfad
   nimmt keine Ausnahme: ein Muster, das irgendwo passen darf, träfe auch die
-  Parameter, und ein Scanner hängte den ausgenommenen Pfad einfach an. HAPM schreibt sie
+  Parameter, und ein Scanner hängte den ausgenommenen Pfad einfach an. Tyto schreibt sie
   nach `config/parsers/s02-enrich/hapm-app-<id>.yaml`, bei jedem Start und
   jedem Abgleich neu. Aufgenommen ist nur, was in
   einem Ticket oder im Forum von CrowdSec **mit Pfad und Status** belegt ist;
   die Quelle steht am Eintrag und als Kommentar in der Datei. Fälle ohne Pfad
-  (Kavita, Outline, Vaultwarden) oder mit einem Szenario, das HAPM nicht
+  (Kavita, Outline, Vaultwarden) oder mit einem Szenario, das Tyto nicht
   installiert (Home Assistant, `http-generic-403-bf`), fehlen bewusst.
 
 **Feste Ausnahmen für alle Ziele** (`GLOBAL_RULES` in `lib/crowdsec/apps.ts`,
@@ -246,7 +246,7 @@ der Preis. Die Seite zeigt sie unter „Regelsammlungen“ als „Immer an“.
 
 **Logos** liegen als PNG mit 64 px unter `public/apps/<id>.png` (`appLogo`).
 Sie kommen vom eigenen Server, nicht von einem CDN: die CSP erlaubt Bilder nur
-von dort, und ein fremder Abruf verriete, welche Anwendungen hinter HAPM laufen.
+von dort, und ein fremder Abruf verriete, welche Anwendungen hinter Tyto laufen.
 Quelle: `homarr-labs/dashboard-icons`, phpBB aus `simple-icons`. Für XenForo
 gibt es kein freies Logo (`logo: false`), dort steht ein neutrales Zeichen.
 Eine neue Anwendung bringt ihre Datei mit, `tests/crowdsec/apps.test.ts` prüft
@@ -273,7 +273,7 @@ Stolperfallen beim Schreiben eigener Ausnahmen:
 
 **OWASP hat einen eigenen Schalter**, weil es nicht nur eine Sammlung ist: die
 Konfiguration der WAF (`appsec_configs` in `acquis.d/hapm.yaml`) nennt
-`crowdsecurity/crs-inband`. Den Zustand liest HAPM aus dieser Datei zurück
+`crowdsecurity/crs-inband`. Den Zustand liest Tyto aus dieser Datei zurück
 (`readCrsMode`), es gibt keine Kopie in der Datenbank. API und MCP nehmen
 `crs: off` oder `crs: block`.
 
@@ -326,7 +326,7 @@ sich deshalb ein (`lib/crowdsec/rule-jobs.ts`, im Speicher des Prozesses):
 - Der Abgleich im Scheduler setzt aus, solange ein Lauf arbeitet. Er startete
   CrowdSec nach einem Wechsel der OWASP-Regeln sonst mitten im Lauf neu.
 
-Nach einem Neustart von HAPM ist die Schlange leer und die Läufe sind vergessen:
+Nach einem Neustart von Tyto ist die Schlange leer und die Läufe sind vergessen:
 eine wartende Änderung hätte ihn ohnehin nicht überlebt. Das Audit steht je
 Änderung im Protokoll.
 
@@ -351,9 +351,9 @@ http-request deny deny_status 403 if { var(txn.crowdsec.remediation) -m str ban 
 **Global** steht derselbe Block unter dem Marker `# CrowdSec` im HTTPS-Frontend,
 hinter dem Zugriffsschutz. Dahinter, weil eine Adresse, die der Zugriffsschutz
 ohnehin sperrt, dann keine Frage an den Bouncer kostet; vor jeder Regel der
-Dienste steht er trotzdem. Ob er da ist, liest HAPM aus der Datei
-(`parseCrowdsecGlobal`): steht er anders da, als HAPM ihn schreibt, ist der
-Zustand `null` (unbekannt), und HAPM lässt ihn unberührt.
+Dienste steht er trotzdem. Ob er da ist, liest Tyto aus der Datei
+(`parseCrowdsecGlobal`): steht er anders da, als Tyto ihn schreibt, ist der
+Zustand `null` (unbekannt), und Tyto lässt ihn unberührt.
 
 **Einmal je Anfrage.** Ist CrowdSec global und am Ziel an, hat das Frontend
 schon gefragt, und `hapm_crowdsec_done` lässt das Backend aus. Ein zweiter
@@ -365,13 +365,13 @@ gelten für genau dieses Ziel, ohne eine ACL über die Domains, die bei jeder
 Änderung der Domains mitgezogen werden müsste.
 
 **Das Backend zum Bouncer** (`backend hapm_crowdsec_spoa`, `mode tcp`,
-`server bouncer 127.0.0.1:7423 check`) legt HAPM an, sobald irgendetwas
+`server bouncer 127.0.0.1:7423 check`) legt Tyto an, sobald irgendetwas
 CrowdSec benutzt, und entfernt es, wenn nichts mehr es tut
 (`syncCrowdsecBackend`). HAProxy lehnt eine SPOE-Datei ab, deren `use-backend`
 es nicht gibt, und ein Backend ohne Nutzer prüfte nur einen Bouncer, den
 vielleicht niemand betreibt (Meldungen im Log). Ein vorhandenes Backend bleibt,
 wie es ist, auch mit anderem Port: wer es von Hand geändert hat, meint es so.
-Entfernt wird nur der Block mit dem Marker von HAPM.
+Entfernt wird nur der Block mit dem Marker von Tyto.
 
 **Die SPOE-Datei** schreibt `lib/bootstrap.ts` bei jedem Start, auch ohne
 CrowdSec im Stack, und legt `allow.lst` leer an, falls sie fehlt (danach führt
@@ -402,7 +402,7 @@ Log-Szenarien (`http-probing`) echte Benutzer sperren. `pathq` ist immer Pfad
 mit Query, wie bei HTTP/1.1 (geprüft gegen 1.8.2 und 1.8.3: volle Form 200 und
 403, Pfad beide 200).
 
-**Abgelehnt wird mit 403** über die Fehlerseite von HAPM (`errorfile 403`), also
+**Abgelehnt wird mit 403** über die Fehlerseite von Tyto (`errorfile 403`), also
 im Aussehen der übrigen Fehlerseiten.
 
 **Fällt der Bouncer aus, gehen Anfragen durch** (fail-open). Die SPOE-Datei setzt
@@ -429,7 +429,7 @@ des Bouncers hat deshalb keinen `captcha`-Block; ohne Anbieter stünde er nur
 als Fehler in dessen Log.
 
 **Regeln wechseln heißt Neustart.** Nach einem Wechsel der OWASP-Regeln oder
-einer Sammlung startet HAPM den Container von CrowdSec neu, statt ihm nur ein
+einer Sammlung startet Tyto den Container von CrowdSec neu, statt ihm nur ein
 Signal zu schicken: neue Quellen der WAF übernimmt er so sicher. In den
 Sekunden des Neustarts gehen Anfragen ungeprüft durch, wie bei jedem Ausfall.
 Mehrere Änderungen hintereinander teilen sich deshalb einen Neustart (siehe
@@ -437,13 +437,13 @@ Mehrere Änderungen hintereinander teilen sich deshalb einen Neustart (siehe
 
 ## Freigaben
 
-HAPM führt in CrowdSec eine Freigabeliste mit dem Namen `hapm`
+Tyto führt in CrowdSec eine Freigabeliste mit dem Namen `hapm`
 (`cscli allowlists`). Andere Listen zeigt die Oberfläche, ändert sie aber nicht.
 
 **Eine Freigabe in CrowdSec allein reicht nicht.** Geprüft mit CrowdSec 1.8:
 eine Adresse auf der Liste wird nicht mehr gesperrt, die WAF lehnt ihre
 Anfragen bei einem Treffer aber trotzdem ab. Wer eine Adresse freigibt, meint
-„die kommt immer durch". Deshalb schreibt HAPM dieselben Adressen nach
+„die kommt immer durch". Deshalb schreibt Tyto dieselben Adressen nach
 `/etc/haproxy/hapm-crowdsec/allow.lst` (`lib/crowdsec/allow-file.ts`), und
 HAProxy schickt Anfragen von dort gar nicht erst an CrowdSec. Nach jeder
 Änderung lädt HAProxy neu. Abgelaufene Einträge nimmt der Scheduler alle
@@ -458,9 +458,9 @@ und lassen sich dort nicht ändern. Was CrowdSec selbst sperrt, bleibt je
 Knoten und lässt sich dort aufheben. Ist CrowdSec dort nicht eingeschaltet,
 nimmt der Folgeknoten die Zeilen beim Anwenden aus seiner `haproxy.cfg`.
 
-## Wie HAPM mit CrowdSec spricht: `cscli`
+## Wie Tyto mit CrowdSec spricht: `cscli`
 
-HAPM ruft `docker exec hapm-crowdsec cscli … -o json` über die Engine auf
+Tyto ruft `docker exec hapm-crowdsec cscli … -o json` über die Engine auf
 (`lib/crowdsec/cscli.ts`, argv über `engine.exec`, keine Shell), wie
 `haproxy -c` im HAProxy-Container. **Nicht über die lokale API**, weil sie zwei
 Arten Zugang kennt und keine passt: ein Bouncer darf nur Sperren lesen, eine
@@ -470,7 +470,7 @@ Container nicht, antworten die Routen mit 503 und sagen, welcher Container fehlt
 
 **Ereignisse einem Ziel zuordnen.** Ein Ereignis der WAF trägt den Host der
 Anfrage (`target_fqdn`), daraus folgt das Ziel über seine Domains. Ein Szenario
-aus dem Log von HAProxy kennt den Host nicht; dafür schreibt HAPM den Parser
+aus dem Log von HAProxy kennt den Host nicht; dafür schreibt Tyto den Parser
 `hapm-backend.yaml`, der das Backend der Logzeile als `target_backend` an das
 Ereignis hängt. Der Parser steht ohne `onsuccess: next_stage`: das übersprünge
 die übrigen Parser der Stufe, darunter `http-logs`, ohne den kein Szenario
@@ -503,7 +503,7 @@ anspringt.
   Art (WAF, Szenario, von Hand), häufigste Szenarien, Länder, Quellen, Ziele,
   Pfade, aktive Sperren, Größe der Community-Blocklist.
 - **Übersicht:** Kennzahlen und Zeilen zu CrowdSec.
-- **Updates:** beide Abbilder kommen in der Fassung, die HAPM mitbringt
+- **Updates:** beide Abbilder kommen in der Fassung, die Tyto mitbringt
   (`lib/updates/bundle.json`, [`betrieb.md`](betrieb.md), „Updates"), und
   folgen nicht ihren eigenen Veröffentlichungen. Eine neue Fassung von CrowdSec
   kann die WAF ohne Vorwarnung ändern (1.8.3 lehnte jede Anfrage über HTTP/2
@@ -555,7 +555,7 @@ die Regeln und die Gemeinschaftsliste. Die Reihenfolge ist nicht beliebig:
    Gemeinschaftsliste hängt (Quelle `CAPI`, `lists`), und die holt CrowdSec
    erst nach einem Neustart wieder vollständig.
 4. **Sperren von Hand neu setzen.** Schritt 3 nimmt sie mit ihrem Ereignis
-   weg, deshalb merkt sich HAPM sie vorher (`bansToRestore`) und setzt sie mit
+   weg, deshalb merkt sich Tyto sie vorher (`bansToRestore`) und setzt sie mit
    Restdauer und Grund neu. In der Liste stehen sie danach mit dem Zeitpunkt
    des Leerens. Was sich nicht neu setzen ließ, nennt die Antwort (`lost`).
 
@@ -564,7 +564,7 @@ die Regeln und die Gemeinschaftsliste. Die Reihenfolge ist nicht beliebig:
 CrowdSec spricht in der Vorgabe mit der Central API (`api.crowdsec.net`): es
 meldet die Adressen, die es gesperrt hat, samt Szenario und Zeitpunkt, und
 bekommt dafür die Community-Blocklist. Das ist das Verhalten des Abbilds von
-CrowdSec, HAPM ändert daran nichts. Wer das nicht will, setzt im Dienst
+CrowdSec, Tyto ändert daran nichts. Wer das nicht will, setzt im Dienst
 `crowdsec` die Variable `DISABLE_ONLINE_API=true` (über eine
 `docker-compose.override.yml`, siehe unten bei der Fehlersuche). Dann gibt es
 keine Community-Blocklist, die eigenen Regeln arbeiten weiter. Der Hub mit den
@@ -583,8 +583,8 @@ Die Oberfläche zeigt solange 0 und sagt das hinter dem „i" an der Zahl. Mit
 ## Nachrüsten
 
 Ohne das Profil `crowdsec`, oder mit einer `docker-compose.yml` von vor
-CrowdSec (ohne die beiden Dienste und ohne den Ordner `/crowdsec` in HAPM),
-blendet HAPM CrowdSec aus (`crowdsecInstalled()` in `lib/crowdsec/paths.ts`): kein Eintrag in der Seitenleiste,
+CrowdSec (ohne die beiden Dienste und ohne den Ordner `/crowdsec` in Tyto),
+blendet Tyto CrowdSec aus (`crowdsecInstalled()` in `lib/crowdsec/paths.ts`): kein Eintrag in der Seitenleiste,
 kein Reiter unter Logs und Statistik, kein Schalter im Ziel-Dialog, kein
 Bereich in der Übersicht, keine Updates dafür. Die Seite selbst (direkt
 aufgerufen) nennt den Befehl zum Nachrüsten: `install.sh --crowdsec`, es holt
@@ -610,7 +610,7 @@ MCP-Werkzeug `set_crowdsec_enabled`.
   `pending: true` und der Kennung des Laufs: er kann hinter einem Zertifikat
   anstehen, und eine Anfrage, die so lange wartet, schnitte HAProxy nach 50
   Sekunden ab, während der Lauf später trotzdem alles entfernte. **Erst wenn
-  der Lauf durch ist**, hält HAPM beide Container an und legt
+  der Lauf durch ist**, hält Tyto beide Container an und legt
   `crowdsec/hapm-disabled` an (`finishSwitchOff`). Ob er gelungen ist, sagt die
   Datei und nicht der Status des Laufs: nennt `haproxy.cfg` CrowdSec noch,
   bleibt alles an. Die Oberfläche fragt `GET /api/crowdsec`, bis
@@ -707,8 +707,8 @@ es laufen, ebenso wenn CrowdSec oder der Bouncer eine neue Fassung bringen.
 - **Freigaben gelten für HAProxy, nicht für jede Quelle.** Eine freigegebene
   Adresse geht an CrowdSec vorbei. Was CrowdSec über sie aus dem Log erfährt,
   führt nicht zu einer Sperre.
-- **Ein Szenario sperrt erst nach dem Lesen des Logs.** Das Log kommt über HAPM
-  (`lib/haproxy-log.ts`). Läuft HAPM nicht, sieht CrowdSec keine neuen Zeilen;
+- **Ein Szenario sperrt erst nach dem Lesen des Logs.** Das Log kommt über Tyto
+  (`lib/haproxy-log.ts`). Läuft Tyto nicht, sieht CrowdSec keine neuen Zeilen;
   die WAF prüft trotzdem weiter.
 
 ## Fehlersuche
@@ -728,7 +728,7 @@ docker exec hapm-crowdsec cscli collections list
   der Block in `haproxy.cfg`? Meldet `cscli bouncers list` den Bouncer `hapm`
   mit einer frischen Zeit? Läuft der Bouncer (`docker logs hapm-crowdsec-bouncer`)?
   Ist die Adresse freigegeben (`allow.lst`)?
-- **Der Bouncer fehlt in `bouncers list`.** HAPM holt die Anmeldung eine
+- **Der Bouncer fehlt in `bouncers list`.** Tyto holt die Anmeldung eine
   Minute nach dem Start und danach alle 15 Minuten nach. Schneller geht es mit
   `docker restart hapm`.
 - **Szenarien springen nicht an.** `cscli metrics`, Abschnitt „Acquisition":

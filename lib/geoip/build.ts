@@ -5,7 +5,7 @@
  *     pnpm geoip:build ./dbip.csv.gz    # nimmt eine Datei, die schon da ist
  *
  * Das Ergebnis landet in `./data/` und gehört ins Repository. Im laufenden
- * Betrieb braucht man dieses Skript nicht: HAPM holt sich jeden Monat selbst
+ * Betrieb braucht man dieses Skript nicht: Tyto holt sich jeden Monat selbst
  * eine neuere Fassung (`./fetch.ts`), und die gewinnt gegen die mitgelieferte
  * (siehe `./store.ts`). Das hier ist der Weg, mit dem der Ausgangsstand im
  * Repository erneuert wird.

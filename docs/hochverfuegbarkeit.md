@@ -3,8 +3,8 @@
 **Lies das, bevor du an `lib/sync/`, `app/api/sync/`, `app/(app)/abgleich/` oder
 an `withProxyLock` in `lib/haproxy/provision.ts` etwas änderst.**
 
-HAPM bleibt „eine Maschine, und zwar diese". Hochverfügbarkeit heißt deshalb
-nicht, dass ein HAPM mehrere Server verwaltet, sondern: zwei (oder mehr)
+Tyto bleibt „eine Maschine, und zwar diese". Hochverfügbarkeit heißt deshalb
+nicht, dass ein Tyto mehrere Server verwaltet, sondern: zwei (oder mehr)
 vollständige Installationen, von denen eine der **Hauptknoten** ist und die
 anderen **Folgeknoten**. Am Hauptknoten wird geändert. Er überträgt nach jeder
 Änderung an die Folgeknoten, was HAProxy zum Ausliefern braucht, und dazu, was
@@ -16,7 +16,7 @@ Konten und Zugängen weiter.
 Ohne Einrichtung ändert sich nichts: die Vorgabe ist „einzeln", und ein
 einzelner Knoten spricht mit keinem anderen.
 
-**Was HAPM dabei nicht tut:** die gemeinsame Adresse umschalten. Wer sie gerade
+**Was Tyto dabei nicht tut:** die gemeinsame Adresse umschalten. Wer sie gerade
 hält, regelt keepalived (VRRP) auf den Servern oder ein Load Balancer davor,
 siehe „Die gemeinsame Adresse".
 
@@ -55,7 +55,7 @@ Fassung unter `/etc/haproxy` anlegt, geht damit von selbst mit.
 | Ordner | Was mitgeht | Was nicht, und warum |
 |---|---|---|
 | `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.hapm-previous` und `.hapm-original`), `hapm-lock/`, `hapm-geo/`, `hapm-crowdsec/allow.lst`, jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.hapm-new` (vorläufige Dateien), `*.hapm-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.hapm-*` (Ordner von Zurückspielen und Abgleich), `hapm-crowdsec/spoe.cfg` (schreibt jeder Knoten bei seinem Start selbst) |
-| `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei eines DNS-Hooks | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/` (das Programm installiert und aktualisiert jeder Knoten selbst, und HAPM führt es als root aus), `http.header` |
+| `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei eines DNS-Hooks | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/` (das Programm installiert und aktualisiert jeder Knoten selbst, und Tyto führt es als root aus), `http.header` |
 
 Verweise und Sonderdateien (Sockets) gehen nie mit. Was übergangen wurde,
 steht als Hinweis am Folgeknoten.
@@ -73,7 +73,7 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 | Was | Was mitgeht | Was je Knoten bleibt |
 |---|---|---|
 | Konten | Benutzer, Passwort-Hash, zweiter Faktor (TOTP), Passkeys | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
-| Einstellungen | „Allgemein" und „Benachrichtigungen": Adresse von HAPM, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
+| Einstellungen | „Allgemein" und „Benachrichtigungen": Adresse von Tyto, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
 | CrowdSec | Sperren von Hand, Freigaben, der Schalter der OWASP-Regeln, zugeschaltete Sammlungen | Was CrowdSec selbst sperrt, Ereignisse, Gemeinschaftsliste, Stand des Hubs, ob CrowdSec eingeschaltet ist |
@@ -189,7 +189,7 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
    soll nicht daran hängen, ob eine `haproxy.cfg` dort lädt. Geschrieben wird
    nur, was abweicht.
 
-Die Schritte 3 bis 5 hinter der Sperre der Läufe (`withProxyLockLocal`). Wird HAPM mitten im
+Die Schritte 3 bis 5 hinter der Sperre der Läufe (`withProxyLockLocal`). Wird Tyto mitten im
 Tausch beendet, liegt `.hapm-sync-old` noch da: beim nächsten Start
 (`reconcileSync`) und vor jedem Anwenden kommt dann der alte Stand zurück.
 
@@ -225,7 +225,7 @@ führt, geht weiter: selbsttätige Updates, Sprache, DNS-Einträge bei einem
 Anbieter, eine Sperre aufheben, die das CrowdSec dieses Knotens selbst
 verhängt hat, den Hub aktualisieren.
 
-**`hapm-admin reset-password` auf einem Folgeknoten** schreibt an HAPM vorbei
+**`hapm-admin reset-password` auf einem Folgeknoten** schreibt an Tyto vorbei
 in die Datenbank. Der Hauptknoten bemerkt die Abweichung und überträgt seinen
 Stand erneut, spätestens nach einer Stunde. Ein Passwort setzt man deshalb auf
 dem Hauptknoten zurück. Ist der nicht mehr da: erst befördern.
@@ -281,9 +281,9 @@ alle fünf Minuten. Der Knopf überträgt immer.
   eine Anmeldung ist keine Änderung.
 - **CrowdSec:** getrennt, weil es sich nicht immer lesen lässt (nach jeder
   Änderung an den Regeln startet es neu). Antwortet es gerade nicht, gilt der
-  zuletzt gelesene Stand, und hat es seit dem Start von HAPM nie geantwortet,
+  zuletzt gelesene Stand, und hat es seit dem Start von Tyto nie geantwortet,
   fehlt der Teil im Paket: der Folgeknoten behält dann, was er hat. Von einer
-  Sperre zählen Adresse und Zeitpunkt, nicht das Ende: das rechnet HAPM aus der
+  Sperre zählen Adresse und Zeitpunkt, nicht das Ende: das rechnet Tyto aus der
   Restdauer, die `cscli` nennt, und die schwankt von Aufruf zu Aufruf.
 
 **In der Historie** steht ein Lauf nur, wenn etwas übertragen wurde oder ein
@@ -302,7 +302,7 @@ gebunden, die Adresse führt zu diesem Knoten selbst (die gemeinsame Adresse
 statt der des Folgeknotens), eine andere Fassung des Abgleichs
 (`SYNC_PROTOCOL`).
 
-**Ein Hinweis** ist: eine andere Fassung von HAPM oder HAProxy, CrowdSec dort
+**Ein Hinweis** ist: eine andere Fassung von Tyto oder HAProxy, CrowdSec dort
 nicht eingeschaltet. Die Art der Installation ist keiner mehr: sie kommt mit
 dem Abgleich. Ob eine neuere
 `haproxy.cfg` auf einem älteren HAProxy lädt, lässt sich aus zwei
@@ -313,7 +313,7 @@ ab, bleibt dort der alte Stand und der Abgleich meldet den Grund.
 
 Der Bouncer, den HAProxy je Anfrage fragt, läuft im Stack des jeweiligen
 Knotens, und jeder Knoten hat sein eigenes CrowdSec. Abgeglichen wird, was
-jemand in HAPM eingestellt hat (`lib/crowdsec/mirror.ts`): die Sperren von
+jemand in Tyto eingestellt hat (`lib/crowdsec/mirror.ts`): die Sperren von
 Hand, die Freigaben, der Schalter der OWASP-Regeln und die zuschaltbaren
 Sammlungen. Was CrowdSec selbst tut, bleibt je Knoten: seine eigenen Sperren,
 die Ereignisse, die Gemeinschaftsliste. Jede neue Sperre dort wäre sonst ein
@@ -369,11 +369,11 @@ Bleibt er länger weg:
 
 ## Die gemeinsame Adresse
 
-HAPM und HAProxy laufen im Netz des Hosts (`network_mode: host`). Eine Adresse,
+Tyto und HAProxy laufen im Netz des Hosts (`network_mode: host`). Eine Adresse,
 die keepalived dem Server gibt, sieht HAProxy deshalb wie jede andere: `bind
 :443` aus der Grundkonfiguration gilt auch für sie. Ein Beispiel für
 keepalived auf beiden Servern (auf dem Host installiert, nicht im Stack). **Es
-ist ein Ausgangspunkt, HAPM richtet es nicht ein und prüft es nicht:**
+ist ein Ausgangspunkt, Tyto richtet es nicht ein und prüft es nicht:**
 
 ```
 vrrp_script hapm_haproxy {
@@ -384,7 +384,7 @@ vrrp_script hapm_haproxy {
     rise 2
 }
 
-vrrp_instance HAPM {
+vrrp_instance Tyto {
     state BACKUP              # auf beiden: wer die Adresse hat, behält sie
     nopreempt
     interface eth0
@@ -417,7 +417,7 @@ vrrp_instance HAPM {
 
 ## Grenzen
 
-- **HAPM schaltet die Adresse nicht um** und weiß nicht, wer sie hält.
+- **Tyto schaltet die Adresse nicht um** und weiß nicht, wer sie hält.
 - **Kein geteilter Zustand in HAProxy:** Stick-Tables, Sitzungsbindung über
   Tabellen, Zähler der Anfragebegrenzung und offene Verbindungen gibt es je
   Knoten. Die Sitzungsbindung über den Cookie `HAPMSRV` trägt, weil sie im

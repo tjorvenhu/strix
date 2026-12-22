@@ -1,16 +1,16 @@
-# HAPM: HAProxy mit Weboberfläche.
+# Tyto: HAProxy mit Weboberfläche.
 #
 #   docker compose up -d
 #
 # Danach ist die Oberfläche unter http://<adresse-des-servers>:7080 erreichbar
 # und fragt nach dem ersten Konto. HAProxy, die Grundkonfiguration und acme.sh
-# richtet HAPM beim ersten Start selbst ein.
+# richtet Tyto beim ersten Start selbst ein.
 #
-# HAPM und HAProxy laufen im Netz des Hosts. HAProxy braucht das für
-# TCP-Weiterleitungen auf beliebigen Ports, HAPM für die ACME-Challenge
+# Tyto und HAProxy laufen im Netz des Hosts. HAProxy braucht das für
+# TCP-Weiterleitungen auf beliebigen Ports, Tyto für die ACME-Challenge
 # (127.0.0.1:8888) und um zu sehen, welche Ports auf dem Server belegt sind.
-# Das geht nur unter Linux. Postgres, die Datenbank von HAPM, hat gar kein Netz:
-# HAPM erreicht es über einen Unix-Socket in einem geteilten Ordner.
+# Das geht nur unter Linux. Postgres, die Datenbank von Tyto, hat gar kein Netz:
+# Tyto erreicht es über einen Unix-Socket in einem geteilten Ordner.
 #
 # Alle Daten liegen in einem Ordner auf dem Server: HAPM_STORAGE, ohne Angabe
 # `data` neben dieser Datei. Wer ihn sichert oder umzieht, hat alles.
@@ -26,7 +26,7 @@ services:
     environment:
       # Port der Oberfläche auf dem Server.
       PORT: ${HAPM_PORT:-7080}
-      # Auf welcher Adresse sie lauscht. 127.0.0.1, sobald HAPM hinter dem eigenen HAProxy steht.
+      # Auf welcher Adresse sie lauscht. 127.0.0.1, sobald Tyto hinter dem eigenen HAProxy steht.
       HOSTNAME: ${HAPM_BIND:-0.0.0.0}
       TZ: ${TZ:-Europe/Berlin}
       # Zertifizierungsstelle. `letsencrypt_test` zum Ausprobieren ohne Kontingent.
@@ -44,16 +44,16 @@ services:
       - ${HAPM_STORAGE:-./data}/run/haproxy:/run/haproxy
       - ${HAPM_STORAGE:-./data}/log:/var/log/haproxy
       - ${HAPM_STORAGE:-./data}/acme:/root/.acme.sh
-      # Quellen, Parser und Bouncer von CrowdSec schreibt HAPM selbst hinein.
+      # Quellen, Parser und Bouncer von CrowdSec schreibt Tyto selbst hinein.
       - ${HAPM_STORAGE:-./data}/crowdsec:/crowdsec
-      # Der Unix-Socket von Postgres. Darüber, und nur darüber, spricht HAPM mit der Datenbank.
+      # Der Unix-Socket von Postgres. Darüber, und nur darüber, spricht Tyto mit der Datenbank.
       - ${HAPM_STORAGE:-./data}/run/postgres:/var/run/postgresql
-      # Darüber prüft HAPM die Konfiguration im HAProxy-Container, liest dessen
+      # Darüber prüft Tyto die Konfiguration im HAProxy-Container, liest dessen
       # Log und spielt Updates ein. Der Socket gibt vollen Zugriff auf Docker.
       - /var/run/docker.sock:/var/run/docker.sock
 
   postgres:
-    # Die Datenbank von HAPM: Konten, Sitzungen, Einstellungen, Protokoll, Statistik.
+    # Die Datenbank von Tyto: Konten, Sitzungen, Einstellungen, Protokoll, Statistik.
     # Die Hauptversion steht fest, kein `latest`: ein Sprung auf die nächste braucht
     # einen Umzug der Daten (pg_upgrade oder Sichern und Einspielen).
     image: postgres:17-alpine
@@ -61,17 +61,17 @@ services:
     restart: unless-stopped
     # Kein Netz. Postgres lauscht auf keinem Port (`listen_addresses=` leer),
     # sondern nur auf seinem Unix-Socket, und den teilt es über den Ordner
-    # `run/postgres` mit HAPM.
+    # `run/postgres` mit Tyto.
     network_mode: none
     # Kleine Werte: ein Werkzeug mit einer Handvoll Benutzern und einer Zeile
-    # Statistik je Minute und Abschnitt. HAPM hält höchstens fünf Verbindungen.
+    # Statistik je Minute und Abschnitt. Tyto hält höchstens fünf Verbindungen.
     command: >-
       postgres -c listen_addresses='' -c shared_buffers=32MB -c max_connections=20
       -c max_worker_processes=4 -c max_parallel_workers=0 -c autovacuum_max_workers=1 -c jit=off
     environment:
       POSTGRES_DB: hapm
       POSTGRES_USER: hapm
-      # Kein Passwort: wer den Socket erreicht, ist HAPM. Von außen führt kein Weg
+      # Kein Passwort: wer den Socket erreicht, ist Tyto. Von außen führt kein Weg
       # dorthin, es gibt keinen Port.
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
@@ -86,9 +86,9 @@ services:
 
   haproxy:
     # Die Fassungen von HAProxy, CrowdSec und Bouncer stehen fest: dieselben wie
-    # in lib/updates/bundle.json, geprüft vor jeder Veröffentlichung von HAPM.
-    # Ein neues Abbild von HAPM bringt neue mit und gleicht die Container an.
-    # Ein eigenes Abbild (HAPROXY_IMAGE in .env) lässt HAPM stehen.
+    # in lib/updates/bundle.json, geprüft vor jeder Veröffentlichung von Tyto.
+    # Ein neues Abbild von Tyto bringt neue mit und gleicht die Container an.
+    # Ein eigenes Abbild (HAPROXY_IMAGE in .env) lässt Tyto stehen.
     image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
     container_name: hapm-haproxy
     restart: unless-stopped
@@ -138,7 +138,7 @@ services:
       - ${HAPM_STORAGE:-./data}/crowdsec/data:/var/lib/crowdsec/data
       # Der Schlüssel des Bouncers (bouncer_key_hapm). CrowdSec meldet ihn beim Start an.
       - ${HAPM_STORAGE:-./data}/crowdsec/secrets:/run/secrets:ro
-      # Der Mitschnitt des HAProxy-Logs, den HAPM schreibt.
+      # Der Mitschnitt des HAProxy-Logs, den Tyto schreibt.
       - ${HAPM_STORAGE:-./data}/log:/var/log/haproxy:ro
     logging:
       driver: json-file
@@ -159,7 +159,7 @@ services:
       # HAProxy läuft im Netz des Servers und erreicht den Bouncer hier.
       - "127.0.0.1:${HAPM_SPOA_PORT:-7423}:7423"
     volumes:
-      # Die Konfiguration schreibt HAPM (mit dem Schlüssel aus secrets/).
+      # Die Konfiguration schreibt Tyto (mit dem Schlüssel aus secrets/).
       - ${HAPM_STORAGE:-./data}/crowdsec/bouncer:/etc/crowdsec/bouncers:ro
     logging:
       driver: json-file

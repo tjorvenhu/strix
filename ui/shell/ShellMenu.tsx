@@ -9,6 +9,8 @@ interface Props {
   triggerClassName: string
   /** Zugänglicher Name des Auslösers, wenn sein Inhalt allein nicht reicht. */
   ariaLabel?: string
+  /** Wohin die Fläche aufklappt. Vorgabe: nach unten, rechtsbündig (Kopfzeile). */
+  placement?: "below" | "above"
   /** Breite Fläche für Listen mit längeren Texten (Benachrichtigungen). */
   wide?: boolean
   /** Die Einträge. `close` schließt das Menü, etwa nach einer Auswahl. */
@@ -16,14 +18,14 @@ interface Props {
 }
 
 /**
- * Menü, das über seinem Auslöser aufklappt: für den Fuß der Seitenleiste.
+ * Menü an seinem Auslöser: in der Kopfzeile nach unten, am unteren Rand nach oben.
  *
- * Nach oben, weil der Auslöser am unteren Rand steht. Die Fläche ist absolut
- * am Auslöser verankert und nicht in den `body` gehängt: die Seitenleiste
+ * Die Fläche ist absolut
+ * am Auslöser verankert und nicht in den `body` gehängt: die Kopfzeile
  * schneidet nichts ab, und so bleibt das Menü in der Tab-Reihenfolge direkt
  * hinter seinem Knopf.
  */
-export function ShellMenu({ trigger, triggerClassName, ariaLabel, wide = false, children }: Props) {
+export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "below", wide = false, children }: Props) {
   const [open, setOpen] = useState(false)
   const { mounted, closing } = usePresence(open)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -98,6 +100,7 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, wide = false, 
           role="menu"
           className={[
             "shell-menu__panel",
+            placement === "above" ? "shell-menu__panel--above" : "",
             wide ? "shell-menu__panel--wide" : "",
             closing ? "is-closing" : "",
           ].join(" ")}

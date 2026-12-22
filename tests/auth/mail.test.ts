@@ -3,19 +3,19 @@ import { resetPasswordMail } from '@/lib/auth/core/mail';
 import { authMail, passkeyChangeMail } from '@/lib/auth/mail';
 
 /**
- * Die Mails der Anmeldung. HAPM betreibt, wer es installiert hat: in keiner
+ * Die Mails der Anmeldung. Tyto betreibt, wer es installiert hat: in keiner
  * Mail darf deshalb eine Firma als Absender stehen.
  */
 
 const URL = 'https://hapm.example.org/reset-password?token=abc123';
 
 const reset = authMail(
-  resetPasswordMail({ appName: 'HAPM', userName: 'Anna <b>', url: URL, expiresInSeconds: 3600 })
+  resetPasswordMail({ appName: 'Tyto', userName: 'Anna <b>', url: URL, expiresInSeconds: 3600 })
 );
 
 describe('Mail zum Zurücksetzen des Passworts', () => {
   it('nennt Anlass, Frist und die Adresse lesbar', () => {
-    expect(reset.subject).toBe('HAPM: neues Passwort festlegen');
+    expect(reset.subject).toBe('Tyto: neues Passwort festlegen');
     for (const body of [reset.html, reset.text]) {
       expect(body).toContain('eine Stunde');
       expect(body).toContain('abc123');
@@ -27,7 +27,7 @@ describe('Mail zum Zurücksetzen des Passworts', () => {
   it('nennt keinen fremden Absender', () => {
     for (const body of [reset.html, reset.text]) {
       expect(body).not.toMatch(/haftungsbeschränkt|GmbH|\bUG\b|Impressum|Mit freundlichen/);
-      expect(body).toContain('HAPM-Installation auf dem Server');
+      expect(body).toContain('Tyto-Installation auf dem Server');
     }
   });
 
@@ -39,8 +39,8 @@ describe('Mail zum Zurücksetzen des Passworts', () => {
 
 describe('auf Englisch', () => {
   it('baut die Mail zum Zurücksetzen in der Sprache neu, die der Versand nennt', () => {
-    const mail = authMail(resetPasswordMail({ appName: 'HAPM', userName: 'Anna', url: URL, expiresInSeconds: 3600 }), 'en');
-    expect(mail.subject).toBe('HAPM: set a new password');
+    const mail = authMail(resetPasswordMail({ appName: 'Tyto', userName: 'Anna', url: URL, expiresInSeconds: 3600 }), 'en');
+    expect(mail.subject).toBe('Tyto: set a new password');
     expect(mail.html).toContain('<html lang="en"');
     for (const body of [mail.html, mail.text]) {
       expect(body).toContain('one hour');

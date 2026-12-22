@@ -9,7 +9,7 @@ import { useMountedLoad } from '@/components/useMountedLoad';
 import { useNow } from '@/components/useNow';
 import Skeleton from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { Sparkline } from '@/ui/charts/Sparkline';
+import { Sparkline, type SparkTone } from '@/ui/charts/Sparkline';
 import { formatAgo } from '@/components/system/format';
 import { formatBytes, formatCount, formatMs, formatPerSecond, formatShare, formatTime, MISSING } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
@@ -121,14 +121,14 @@ export default function LiveTraffic({
             : !live
               ? ''
               : !live.latestAt
-                ? t('Noch keine Messung. HAPM liest die Zähler von HAProxy jede Minute.')
+                ? t('Noch keine Messung. Tyto liest die Zähler von HAProxy jede Minute.')
                 : live.stale
                   ? t('Letzte Messung {ago}. Seitdem kam keine neue.', { ago: formatAgo(now, live.latestAt, locale) })
                   : t('Messung von {time}', { time: formatTime(locale, live.latestAt, true) })}
       </span>
       <InfoHint
         text={t(
-          'Solange diese Seite offen ist, liest HAPM die Zähler von HAProxy jede Sekunde. Anfragen und Datenrate gelten für die letzten {seconds} Sekunden, die Fehlerquoten für die letzten {minutes} Minuten. Fehlt ein Sekundenwert, steht der aus der letzten Minute da. Die Linie zeigt die letzte halbe Stunde, ein Punkt je Minute.',
+          'Solange diese Seite offen ist, liest Tyto die Zähler von HAProxy jede Sekunde. Anfragen und Datenrate gelten für die letzten {seconds} Sekunden, die Fehlerquoten für die letzten {minutes} Minuten. Fehlt ein Sekundenwert, steht der aus der letzten Minute da. Die Linie zeigt die letzte halbe Stunde, ein Punkt je Minute.',
           { seconds: SECONDS_RATE_MS / 1000, minutes: LIVE_ERROR_MINUTES }
         )}
       />
@@ -141,7 +141,7 @@ export default function LiveTraffic({
         {head}
         <div className="live-kpi-grid">
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} height={98} radius="var(--radius-lg)" />
+            <Skeleton key={i} height={118} radius="var(--radius-lg)" />
           ))}
         </div>
       </section>
@@ -180,6 +180,7 @@ export default function LiveTraffic({
           value={known(current.bytesOutPerSec, (v) => formatBytes(locale, v))}
           unit={current.bytesOutPerSec === null ? undefined : '/s'}
           spark={line((round) => round.bytesOutPerSec)}
+          line="teal"
           from={from}
           to={to}
         />
@@ -190,6 +191,7 @@ export default function LiveTraffic({
           value={known(current.bytesInPerSec, (v) => formatBytes(locale, v))}
           unit={current.bytesInPerSec === null ? undefined : '/s'}
           spark={line((round) => round.bytesInPerSec)}
+          line="teal"
           from={from}
           to={to}
         />
@@ -199,6 +201,7 @@ export default function LiveTraffic({
           label={t('Ø Antwortzeit der Ziele')}
           value={known(current.responseMs, (v) => formatMs(locale, v))}
           spark={line((round) => round.responseMs)}
+          line="violet"
           from={from}
           to={to}
         />
@@ -208,6 +211,7 @@ export default function LiveTraffic({
           label={t('Offene Verbindungen')}
           value={known(current.sessions, (v) => formatCount(locale, v))}
           spark={line((round) => round.sessions)}
+          line="amber"
           from={from}
           to={to}
         />
@@ -236,6 +240,7 @@ function LiveKpi({
   value,
   unit,
   tone,
+  line = 'accent',
   spark,
   from,
   to,
@@ -247,6 +252,8 @@ function LiveKpi({
   value: string;
   unit?: string;
   tone?: 'warning' | 'danger';
+  /** Farbe der Verlaufslinie, solange kein Zustand sie färbt. */
+  line?: SparkTone;
   spark: { t: number; value: number | null }[];
   from: number;
   to: number;
@@ -264,7 +271,7 @@ function LiveKpi({
           <span className="kpi-label">{label}</span>
         </span>
       </span>
-      <Sparkline points={spark} from={from} to={to} tone={tone ?? 'accent'} />
+      <Sparkline points={spark} from={from} to={to} tone={tone ?? line} />
     </>
   );
   return href ? (

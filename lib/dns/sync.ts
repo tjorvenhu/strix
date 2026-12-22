@@ -239,7 +239,7 @@ export async function removeProxyRecords(domains: string[]): Promise<HaproxyStep
         steps.push({
           label: `DNS-Eintrag ${plan.fqdn}`,
           ok: true,
-          detail: `Bleibt stehen: dort steht ein ${existing.type}-Eintrag, den HAPM nicht gesetzt hat.`,
+          detail: `Bleibt stehen: dort steht ein ${existing.type}-Eintrag, den Tyto nicht gesetzt hat.`,
         });
         continue;
       }

@@ -1,7 +1,7 @@
 /**
- * Ein Update einspielen: HAPM selbst auf das neue Abbild seines Tags, HAProxy,
- * CrowdSec, Bouncer und acme.sh auf die Fassung, die HAPM mitbringt
- * (`bundle.ts`). Den neuesten Stand ihrer Registries holt HAPM nie.
+ * Ein Update einspielen: Tyto selbst auf das neue Abbild seines Tags, HAProxy,
+ * CrowdSec, Bouncer und acme.sh auf die Fassung, die Tyto mitbringt
+ * (`bundle.ts`). Den neuesten Stand ihrer Registries holt Tyto nie.
  *
  * Jeder Lauf ist eine Zeile in `update_runs` mit seinen Schritten, wie die
  * Vorgänge am Reverse-Proxy. Er läuft abgekoppelt von der Anfrage: ein Abbild
@@ -43,7 +43,7 @@ export interface UpdateActor {
 
 const LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
-  hapm: 'HAPM',
+  hapm: 'Tyto',
   acme: 'acme.sh',
   crowdsec: 'CrowdSec',
   'crowdsec-bouncer': 'CrowdSec-Bouncer',
@@ -174,17 +174,17 @@ async function updateHaproxy(log: StepLog): Promise<string | null> {
 }
 
 /**
- * HAPM ersetzt sich selbst über einen Helfer.
+ * Tyto ersetzt sich selbst über einen Helfer.
  *
  * Ein Prozess kann den Container, in dem er läuft, nicht anhalten und danach
  * noch einen neuen starten. Also startet er aus dem neuen Abbild einen zweiten
  * Container, der nur `hapm-ctl replace` ausführt, und wird von diesem ersetzt.
- * Wie es ausging, stellt der neue HAPM beim Start fest
+ * Wie es ausging, stellt der neue Tyto beim Start fest
  * (`reconcileUpdateRuns`).
  */
 async function updateSelf(log: StepLog): Promise<'handover' | null> {
   const own = ownContainer();
-  if (!own) throw new UpdateFailure(msgid('HAPM läuft nicht in einem Container.'));
+  if (!own) throw new UpdateFailure(msgid('Tyto läuft nicht in einem Container.'));
   const current: any = await engine.inspectContainer(own);
   const reference: string = current.Config.Image;
   const oldImage = await engine.inspectImage(current.Image).catch(() => null);
@@ -219,7 +219,7 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
   await log.add(
     HANDOVER_STEP,
     true,
-    msgid('Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. HAPM ist gleich wieder da.')
+    msgid('Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. Tyto ist gleich wieder da.')
   );
   await engine.start(helper);
   return 'handover';
@@ -342,7 +342,7 @@ async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
   try {
     if (run.component === 'hapm') {
       const outcome = await updateSelf(log);
-      // Bei einer Übergabe bleibt der Lauf offen, der neue HAPM schließt ihn.
+      // Bei einer Übergabe bleibt der Lauf offen, der neue Tyto schließt ihn.
       if (outcome === 'handover') return;
       await finish(run, 'success', { toVersion: run.fromVersion }, actor);
     } else {
@@ -365,7 +365,7 @@ async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
 
 /**
  * Einen mitgelieferten Bestandteil nur tauschen, wenn er von der Fassung
- * abweicht, die HAPM mitbringt. Frisch nachgesehen, nicht aus der letzten
+ * abweicht, die Tyto mitbringt. Frisch nachgesehen, nicht aus der letzten
  * Prüfung: ein Klick auf eine alte Seite soll nichts Neueres überschreiben.
  */
 async function assertBundleDiffers(component: Exclude<UpdateComponent, 'hapm'>): Promise<void> {
@@ -373,17 +373,17 @@ async function assertBundleDiffers(component: Exclude<UpdateComponent, 'hapm'>):
   const label = LABELS[component];
   if (state.relation === 'differs') return;
   if (state.relation === 'same') {
-    throw new ApiError(msg('{component} läuft schon in der Fassung, die HAPM mitbringt.', { component: label }), 409);
+    throw new ApiError(msg('{component} läuft schon in der Fassung, die Tyto mitbringt.', { component: label }), 409);
   }
   if (state.relation === 'newer') {
     throw new ApiError(
-      msg('{component} läuft in einer neueren Fassung, als HAPM mitbringt. HAPM ersetzt sie nicht.', { component: label }),
+      msg('{component} läuft in einer neueren Fassung, als Tyto mitbringt. Tyto ersetzt sie nicht.', { component: label }),
       409
     );
   }
   if (state.relation === 'foreign') {
     throw new ApiError(
-      msg('{component} läuft aus einem eigenen Abbild. HAPM ersetzt es nicht.', { component: label }),
+      msg('{component} läuft aus einem eigenen Abbild. Tyto ersetzt es nicht.', { component: label }),
       409
     );
   }
@@ -396,14 +396,14 @@ export async function startUpdate(component: UpdateComponent, actor: UpdateActor
     Query.equal('status', 'running'),
     Query.limit(1),
   ]);
-  // Die Zeile zählt mit, nicht nur die Sperre im Prozess: während HAPM sich
+  // Die Zeile zählt mit, nicht nur die Sperre im Prozess: während Tyto sich
   // selbst ersetzt, ist die Sperre schon frei und der Lauf noch offen.
   if (globalLock.__hapmUpdateRunning || open.length > 0) {
     throw new ApiError(msg('Es läuft schon ein Update. Bitte warten, bis es fertig ist.'), 409);
   }
   // Ein Update tauscht Container, während Sicherung oder Zurückspielen sie
   // anhalten, lesen oder ersetzen: das Zurückspielen fände HAProxy nicht mehr,
-  // die Sicherung bräche mit HAPM ab.
+  // die Sicherung bräche mit Tyto ab.
   if (restoreActive() || backupRunning()) {
     throw new ApiError(msg('Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.'), 409);
   }
@@ -442,7 +442,7 @@ const HANDOVER_TIMEOUT_MS = 10 * 60 * 1000;
 /**
  * Eine Übergabe, die nie stattfand, schließen.
  *
- * Bei einem Update von HAPM bleibt der Lauf offen, bis der neue Container ihn
+ * Bei einem Update von Tyto bleibt der Lauf offen, bis der neue Container ihn
  * beim Start schließt. Stirbt der Helfer vorher, startet nie ein neuer
  * Container, und der Lauf bliebe für immer offen und sperrte jedes weitere
  * Update. Läuft dieser Prozess nach zehn Minuten noch, hat ihn niemand ersetzt.
@@ -464,7 +464,7 @@ export async function expireStaleUpdateRuns(): Promise<void> {
     steps.push({
       label: msgid('Neuer Container'),
       ok: false,
-      detail: msgid('Der Helfer hat den Container nicht ersetzt. HAPM läuft weiter in der bisherigen Fassung.'),
+      detail: msgid('Der Helfer hat den Container nicht ersetzt. Tyto läuft weiter in der bisherigen Fassung.'),
     });
     await updateDocument<UpdateRun>(COLLECTIONS.UPDATE_RUNS, run.$id, {
       status: 'error',
@@ -474,7 +474,7 @@ export async function expireStaleUpdateRuns(): Promise<void> {
     });
     announce(
       run,
-      msgid('Die Übergabe an den Helfer ist nicht zustande gekommen. HAPM läuft weiter in der bisherigen Fassung.'),
+      msgid('Die Übergabe an den Helfer ist nicht zustande gekommen. Tyto läuft weiter in der bisherigen Fassung.'),
       null
     );
   }
@@ -487,7 +487,7 @@ export async function listUpdateRuns(limit = 20): Promise<UpdateRun[]> {
 /**
  * Beim Start: offene Läufe schließen.
  *
- * Ein Lauf für HAPM selbst ist beim Start der Normalfall, der neue Container
+ * Ein Lauf für Tyto selbst ist beim Start der Normalfall, der neue Container
  * findet ihn offen vor. Ob er gelungen ist, sagt das Abbild, in dem dieser
  * Prozess läuft. Jeder andere offene Lauf ist mit dem alten Prozess gestorben.
  */
@@ -505,11 +505,11 @@ export async function reconcileUpdateRuns(): Promise<void> {
       const changed = image !== null && image !== run.fromImage;
       steps.push(
         changed
-          ? { label: msgid('Neuer Container'), ok: true, detail: `HAPM ${version ?? ''} läuft.`.replace('  ', ' ') }
+          ? { label: msgid('Neuer Container'), ok: true, detail: `Tyto ${version ?? ''} läuft.`.replace('  ', ' ') }
           : {
               label: msgid('Neuer Container'),
               ok: false,
-              detail: msgid('HAPM läuft weiter in der bisherigen Fassung.'),
+              detail: msgid('Tyto läuft weiter in der bisherigen Fassung.'),
             }
       );
       const failed = msgid('Der neue Container ist nicht gestartet, der bisherige läuft wieder.');
@@ -521,7 +521,7 @@ export async function reconcileUpdateRuns(): Promise<void> {
         error: changed ? null : failed,
       });
       announce(run, changed ? null : failed, version);
-      // Das alte Abbild bliebe sonst nach jedem Update von HAPM liegen. Erst
+      // Das alte Abbild bliebe sonst nach jedem Update von Tyto liegen. Erst
       // etwas später: der Helfer räumt den alten Container noch weg, und
       // solange der existiert, lässt sich sein Abbild nicht entfernen.
       if (changed && run.fromImage) {
@@ -529,7 +529,7 @@ export async function reconcileUpdateRuns(): Promise<void> {
         setTimeout(() => void engine.removeImage(old).catch(() => undefined), 2 * 60_000).unref?.();
       }
     } else {
-      const restarted = msgid('HAPM wurde während des Updates neu gestartet. Der Zustand steht unter „Updates“.');
+      const restarted = msgid('Tyto wurde während des Updates neu gestartet. Der Zustand steht unter „Updates“.');
       await updateDocument<UpdateRun>(COLLECTIONS.UPDATE_RUNS, run.$id, {
         status: 'error',
         completedAt,

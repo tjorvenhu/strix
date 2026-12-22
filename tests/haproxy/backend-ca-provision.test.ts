@@ -263,7 +263,7 @@ describe('entfernen', () => {
     machine.files.set(CFG, `${BASE}\nbackend von_hand\n    server s 10.0.0.9:443 ssl verify required ca-file ${FILE} verifyhost x.lan\n`);
     const answer = await refused(removeBackendCa(server, 'intern'));
     expect(answer.status).toBe(409);
-    expect(answer.text).toContain('in einer Zeile, die HAPM nicht geschrieben hat');
+    expect(answer.text).toContain('in einer Zeile, die Tyto nicht geschrieben hat');
     expect(machine.files.has(FILE)).toBe(true);
   });
 

@@ -158,11 +158,11 @@ const RANGES = [
  *  unten, kaputt oben. Sonst liegt die 5xx-Spur zwischen zwei harmlosen
  *  Bändern und ist beim Überfliegen nicht zu finden. */
 const STATUS_SERIES = seriesPerLocale([
-  { key: 'http2xx', name: msgid('2xx erfolgreich'), color: seriesColor(0) },
-  { key: 'http3xx', name: msgid('3xx weitergeleitet'), color: seriesColor(1) },
-  { key: 'httpOther', name: msgid('Andere'), color: seriesColor(5) },
-  { key: 'http4xx', name: msgid('4xx Anfragefehler'), color: seriesColor(2) },
-  { key: 'http5xx', name: msgid('5xx Serverfehler'), color: seriesColor(3) },
+  { key: 'http2xx', name: msgid('2xx erfolgreich'), color: 'var(--viz-2xx)' },
+  { key: 'http3xx', name: msgid('3xx weitergeleitet'), color: 'var(--viz-3xx)' },
+  { key: 'httpOther', name: msgid('Andere'), color: seriesColor(7) },
+  { key: 'http4xx', name: msgid('4xx Anfragefehler'), color: 'var(--viz-4xx)' },
+  { key: 'http5xx', name: msgid('5xx Serverfehler'), color: 'var(--viz-5xx)' },
 ]);
 
 const TRAFFIC_SERIES = seriesPerLocale([
@@ -267,7 +267,6 @@ function StatsSwitch() {
         <div className="page-header">
           <div>
             <PageHeading
-              icon={<BarChart3 size={20} />}
               title={t('Statistik')}
               back={{ label: t('Ziele'), href: '/reverse-proxy' }}
             />
@@ -471,7 +470,6 @@ function StatsView({ tabs }: { tabs: React.ReactNode }) {
             Richtung: er sprang zwei Ebenen und verlor den Zeitraum dazu.
           */}
           <PageHeading
-            icon={<BarChart3 size={20} />}
             title={scope ? t('Statistik: {scope}', { scope }) : t('Statistik')}
             back={
               scope
@@ -544,7 +542,7 @@ function StatsView({ tabs }: { tabs: React.ReactNode }) {
             Der eine Fall, der wie ein Fehler aussieht und keiner ist.
 
             `show stat` liefert Zählerstände, kein Fenster. Nach dem Start von
-            HAPM gibt es genau eine Probe, und aus einer Probe lässt sich
+            Tyto gibt es genau eine Probe, und aus einer Probe lässt sich
             keine Differenz bilden: die Momentanwerte stehen schon da, alles
             andere erst nach der zweiten Runde. Ohne diesen Satz stehen fünf
             Diagramme auf „keine Messwerte", und das liest sich wie „kaputt".
@@ -887,7 +885,7 @@ function TrafficSection({
       {!loading && traffic && withoutLog.length > 0 && failed.length === 0 && (
         <div className="alert alert-info sys-block">
           {t(
-            'Es wurde kein HAProxy-Log gefunden. HAPM schreibt das Log des HAProxy-Containers mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert. Die Zahlen oben (aus HAProxys eigener Statistik) stimmen trotzdem.'
+            'Es wurde kein HAProxy-Log gefunden. Tyto schreibt das Log des HAProxy-Containers mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert. Die Zahlen oben (aus HAProxys eigener Statistik) stimmen trotzdem.'
           )}
         </div>
       )}
@@ -1115,7 +1113,7 @@ function ServiceTable({
         <h3>{t('Noch keine Messwerte')}</h3>
         <p>
           {t(
-            'Die Zeitreihe wird jede Minute erfasst. Nach dem Start von HAPM steht der erste Punkt nach zwei Runden: eine einzelne Probe ist ein Zählerstand, kein Zeitraum.'
+            'Die Zeitreihe wird jede Minute erfasst. Nach dem Start von Tyto steht der erste Punkt nach zwei Runden: eine einzelne Probe ist ein Zählerstand, kein Zeitraum.'
           )}
         </p>
       </div>

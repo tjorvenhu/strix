@@ -2,9 +2,9 @@
  * CrowdSec einrichten: die Dateien für beide Container schreiben, den Bouncer
  * anmelden, die Freigabeliste anlegen.
  *
- * Wie bei HAProxy richtet HAPM das selbst ein (`lib/bootstrap.ts`). Die Dateien
+ * Wie bei HAProxy richtet Tyto das selbst ein (`lib/bootstrap.ts`). Die Dateien
  * entstehen beim Start, bevor Compose die Container von CrowdSec startet (sie
- * warten auf `service_healthy` von HAPM). Den Bouncer meldet CrowdSec beim
+ * warten auf `service_healthy` von Tyto). Den Bouncer meldet CrowdSec beim
  * eigenen Start selbst an, aus `/run/secrets/bouncer_key_hapm`. Fehlt er
  * trotzdem (CrowdSec lief schon, bevor es den Schlüssel gab), holt
  * `reconcileCrowdsec` das nach.
@@ -124,8 +124,8 @@ export function writeCrowdsecFiles(crs: CrsMode = currentCrsMode()): CrowdsecFil
     // Ohne Log-Ordner gibt es auch keinen Mitschnitt; die WAF geht trotzdem.
   }
   const result = { mounted: true, crowdsecChanged: acquis || parser || allowlist || methods || apps, bouncerChanged: bouncer };
-  // Beim Start laufen die Container noch nicht (Compose startet sie nach HAPM)
-  // oder noch mit den alten Dateien (Update von HAPM). Den Neustart holt
+  // Beim Start laufen die Container noch nicht (Compose startet sie nach Tyto)
+  // oder noch mit den alten Dateien (Update von Tyto). Den Neustart holt
   // `reconcileCrowdsec` nach, sobald sie laufen.
   const pending = pendingChanges();
   pending.crowdsec ||= result.crowdsecChanged;
@@ -289,9 +289,9 @@ export async function reconcileCrowdsec(files?: CrowdsecFiles): Promise<string[]
   return notes;
 }
 
-/** Die Freigabeliste von HAPM, falls es sie noch nicht gibt. */
+/** Die Freigabeliste von Tyto, falls es sie noch nicht gibt. */
 export async function ensureAllowlist(): Promise<void> {
   const inspect = await cscli(['allowlists', 'inspect', ALLOWLIST_NAME, '-o', 'json']);
   if (inspect.code === 0) return;
-  await cscli(['allowlists', 'create', ALLOWLIST_NAME, '-d', 'Freigaben aus HAPM']);
+  await cscli(['allowlists', 'create', ALLOWLIST_NAME, '-d', 'Freigaben aus Tyto']);
 }

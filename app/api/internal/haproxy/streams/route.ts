@@ -65,7 +65,7 @@ export async function GET(request: Request) {
  *
  * **Ohne `allowedSources` ist der Port von überall erreichbar.** Das Feld
  * wegzulassen ist erlaubt und heißt genau das; ein erzwungener Wert wäre eine
- * Entscheidung, die HAPM für einen Aufrufer trifft, der seine Lage
+ * Entscheidung, die Tyto für einen Aufrufer trifft, der seine Lage
  * besser kennt. In der Historie steht deshalb, welche der beiden Formen es war.
  */
 export async function POST(request: Request) {

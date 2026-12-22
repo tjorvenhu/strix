@@ -39,8 +39,8 @@ interface Attachment {
 }
 
 const LOGOS = [
-  { filename: 'hapm-logo.png', cid: MAIL_LOGO_CID },
-  { filename: 'hapm-logo-dark.png', cid: MAIL_LOGO_DARK_CID },
+  { filename: 'tyto-logo.png', cid: MAIL_LOGO_CID },
+  { filename: 'tyto-logo-dark.png', cid: MAIL_LOGO_DARK_CID },
 ];
 
 let logoCache: Attachment[] | null = null;
@@ -134,7 +134,7 @@ async function brandLogoAttachments(html: string): Promise<Attachment[]> {
       continue;
     }
     // Lässt es sich nicht umrechnen, steht unter derselben Kennung das Logo von
-    // HAPM: besser als ein leerer Rahmen mit dem Namen darin.
+    // Tyto: besser als ein leerer Rahmen mit dem Namen darin.
     const fallback = logoAttachments(`cid:${logo.cid === MAIL_BRAND_LOGO_DARK_CID ? MAIL_LOGO_DARK_CID : MAIL_LOGO_CID}`)[0];
     if (fallback) out.push({ ...fallback, cid: logo.cid });
   }

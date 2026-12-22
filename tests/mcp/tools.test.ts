@@ -424,7 +424,7 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     if (last !== auditActor && last !== actor) expect(calls[0]).toContainEqual(auditActor);
   });
 
-  it('start_update sagt, dass die Verbindung bei einem Update von HAPM abbricht', async () => {
+  it('start_update sagt, dass die Verbindung bei einem Update von Tyto abbricht', async () => {
     const result = (await tool('start_update').run({ component: 'hapm' }, ctx)) as { runId: string; next: string };
     expect(result.runId).toBe('u1');
     expect(result.next).toContain('get_update_run');

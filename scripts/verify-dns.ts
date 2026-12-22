@@ -8,10 +8,10 @@
  *
  * ── Was hier gezeigt wird und in `tests/dns/` nicht ──
  *
- * Die Tests rechnen nach, welche Bytes hinausgehen und was HAPM aus einer
+ * Die Tests rechnen nach, welche Bytes hinausgehen und was Tyto aus einer
  * Antwort liest, gegen einen nachgestellten Nameserver. Ob ein echter
  * Nameserver die Unterschrift annimmt, die Vorbedingungen so auslegt und die
- * Antwort so unterschreibt, wie HAPM sie prüft, sagt nur der Nameserver:
+ * Antwort so unterschreibt, wie Tyto sie prüft, sagt nur der Nameserver:
  *
  *  - Die Zone zu einer Domain wird gefunden, eine fremde Domain nicht.
  *  - Ein falsches Geheimnis, ein unbekannter Schlüssel und ein Schlüssel ohne
@@ -21,12 +21,12 @@
  *  - Ein Stern in der Zone (`*.wild`) gilt nicht als Eintrag des Namens.
  *
  * Der zweite Teil lässt den Hook von acme.sh (`dns_nsupdate`) mit genau den
- * Zeilen und der Schlüsseldatei arbeiten, die HAPM ablegt
+ * Zeilen und der Schlüsseldatei arbeiten, die Tyto ablegt
  * (`lib/haproxy/dns-credentials.ts`): den TXT-Eintrag setzen und entfernen,
  * mit dem `nsupdate` aus dem Container.
  *
  * Der dritte Teil stellt ein Zertifikat aus und erneuert es: acme.sh in einem
- * Container wie dem von HAPM, Pebble als Zertifizierungsstelle, BIND als
+ * Container wie dem von Tyto, Pebble als Zertifizierungsstelle, BIND als
  * Nameserver. Er zeigt, dass acme.sh mit der festen Wartezeit (`--dnssleep`)
  * nicht bei öffentlichen Resolvern nachfragt, dass die Erneuerung genauso
  * wartet, und dass eine eigene Zertifizierungsstelle über `TRUST_SYNC` bei
@@ -64,7 +64,7 @@ import { buildCommand } from '../lib/shell';
 
 const IMAGE = process.env.HAPM_VERIFY_BIND_IMAGE ?? 'internetsystemsconsortium/bind9:9.20';
 const PEBBLE_IMAGE = process.env.HAPM_VERIFY_PEBBLE_IMAGE ?? 'ghcr.io/letsencrypt/pebble:latest';
-/** Dasselbe Abbild, auf dem HAPM läuft (`NODE_IMAGE` im Dockerfile). */
+/** Dasselbe Abbild, auf dem Tyto läuft (`NODE_IMAGE` im Dockerfile). */
 const CLIENT_IMAGE = process.env.HAPM_VERIFY_CLIENT_IMAGE ?? 'node:24-bookworm-slim';
 const PREFIX = process.env.HAPM_VERIFY_PREFIX ?? 'hapm-dns-verify';
 const NAME = `${PREFIX}-bind`;
@@ -293,7 +293,7 @@ function putCredentials(input: DnsCredentialInput, container: string): void {
   const provider = findDnsProvider(input.hook)!;
   for (const file of credentialFiles(input)) {
     const written = inContainer(writeCredentialFileCommand(file.path), file.content ?? '', container);
-    check(`HAPM legt ${file.path} ab`, written.ok, written.output);
+    check(`Tyto legt ${file.path} ab`, written.ok, written.output);
   }
   const lines = inContainer(
     writeCredentialsCommand(credentialNamesToClear(provider, false), plainNamesToClear(provider)),
@@ -316,7 +316,7 @@ const nsupdateInput = (server: string): DnsCredentialInput => ({
 });
 
 function acmeHook(dir: string): Promise<void> {
-  console.log('\nacme.sh gegen BIND (dns_nsupdate mit den Zeilen von HAPM)');
+  console.log('\nacme.sh gegen BIND (dns_nsupdate mit den Zeilen von Tyto)');
   const prepared = installAcme(dir, NAME);
   check('acme.sh liegt im Container', prepared.ok, prepared.output);
 
@@ -348,8 +348,8 @@ function acmeHook(dir: string): Promise<void> {
 }
 
 /**
- * Ein Zertifikat ausstellen und erneuern, mit allem, was HAPM dafür ablegt:
- * acme.sh in einem Container wie dem von HAPM (Debian, `curl`, `nsupdate`),
+ * Ein Zertifikat ausstellen und erneuern, mit allem, was Tyto dafür ablegt:
+ * acme.sh in einem Container wie dem von Tyto (Debian, `curl`, `nsupdate`),
  * Pebble als Zertifizierungsstelle, die den TXT-Eintrag beim BIND nachfragt.
  *
  * Gezeigt wird, was sonst erst auf einem Server auffiele: dass acme.sh mit
@@ -398,7 +398,7 @@ async function issue(dir: string): Promise<void> {
   const minica = readFileSync(join(dir, 'minica.pem'), 'utf8');
   const stored = inContainer(writeCredentialFileCommand(`${TRUST_DIR}/pebble.pem`), minica, CLIENT);
   const synced = inContainer(TRUST_SYNC, '', CLIENT);
-  check('HAPM legt die Stelle ab und in den Bestand des Containers', stored.ok && synced.ok, `${stored.output} ${synced.output}`);
+  check('Tyto legt die Stelle ab und in den Bestand des Containers', stored.ok && synced.ok, `${stored.output} ${synced.output}`);
   const trusted = inContainer(`curl -fsS ${DIRECTORY} >/dev/null`, '', CLIENT);
   check('danach vertraut curl ihr', trusted.ok, trusted.output.slice(-200));
 

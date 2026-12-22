@@ -1,7 +1,7 @@
 /**
  * Eine Registry fragen, was hinter einem Tag gerade liegt.
  *
- * Damit erkennt HAPM ein neues Abbild, ohne es zu holen: der Digest des Tags
+ * Damit erkennt Tyto ein neues Abbild, ohne es zu holen: der Digest des Tags
  * in der Registry wird mit dem des lokalen Abbilds verglichen. Gefragt wird
  * anonym, das reicht für öffentliche Abbilder auf Docker Hub und GHCR.
  *

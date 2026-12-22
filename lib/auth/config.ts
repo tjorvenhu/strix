@@ -1,9 +1,9 @@
 /**
- * Der Anmeldedienst von HAPM: Better-Auth mit den Vorgaben aus `./core`.
+ * Der Anmeldedienst von Tyto: Better-Auth mit den Vorgaben aus `./core`.
  *
  * ── Warum es nicht eine Instanz gibt, die beim Start gebaut wird ──
  *
- * HAPM kennt seine Adresse beim Start nicht. Nach der Installation ist es
+ * Tyto kennt seine Adresse beim Start nicht. Nach der Installation ist es
  * zuerst über `http://<adresse>:7080` zu erreichen und bekommt seine Adresse
  * erst später, in den Einstellungen (`publicUrl`), nicht aus der Umgebung.
  * Zwei Dinge hängen daran und stehen deshalb nicht fest:
@@ -22,7 +22,7 @@
  * ── `baseURL` ──
  *
  * `publicUrl`, sonst ein lokaler Platzhalter. Gebraucht wird sie hier fast
- * nicht: HAPM hängt den HTTP-Handler von Better-Auth nirgends ein, jeder Aufruf
+ * nicht: Tyto hängt den HTTP-Handler von Better-Auth nirgends ein, jeder Aufruf
  * geht als `auth().api.*` durch eine eigene Route. Die Herkunftsprüfung von
  * Better-Auth läuft dabei nicht (sie braucht die Anfrage, übergeben werden nur
  * die Kopfzeilen), den Schutz vor fremden Seiten leistet `requireCsrf`. Deshalb
@@ -42,14 +42,14 @@ import { getSettings } from '../settings';
 import { sendAuthMail } from './mail';
 import { passkeyRelyingParty } from './passkey-rules';
 
-export const APP_NAME = 'HAPM';
+export const APP_NAME = 'Tyto';
 
 /** Steht in keiner Mail und in keinem Cookie, siehe „baseURL" oben. */
 const LOCAL_BASE_URL = `http://localhost:${process.env.PORT || '7080'}`;
 
 /**
  * Ob die Anfrage über HTTPS kam. Das eigene HAProxy setzt `X-Forwarded-Proto`,
- * direkt über den Port von HAPM fehlt die Kopfzeile.
+ * direkt über den Port von Tyto fehlt die Kopfzeile.
  *
  * Außerhalb einer Anfrage (Start, Tests) gibt es keine Kopfzeilen: dann nein.
  */
@@ -89,7 +89,7 @@ function build(publicUrl: string | null, secure: boolean): AuthInstance {
   const relyingParty = passkeyRelyingParty(publicUrl);
 
   return createAuth({
-    // Dieselbe Verbindung wie der Rest von HAPM, kein zweiter Pool.
+    // Dieselbe Verbindung wie der Rest von Tyto, kein zweiter Pool.
     db: drizzle(sql()),
 
     appName: APP_NAME,
@@ -99,7 +99,7 @@ function build(publicUrl: string | null, secure: boolean): AuthInstance {
 
     resetPasswordUrl: (token) => {
       // `/api/auth/forgot-password` lehnt vorher ab, wenn die Adresse fehlt.
-      if (!publicUrl) throw new Error('Ohne die Adresse von HAPM gibt es keinen Link zum Zurücksetzen.');
+      if (!publicUrl) throw new Error('Ohne die Adresse von Tyto gibt es keinen Link zum Zurücksetzen.');
       return `${publicUrl}/reset-password?token=${encodeURIComponent(token)}`;
     },
 
@@ -108,7 +108,7 @@ function build(publicUrl: string | null, secure: boolean): AuthInstance {
     useSecureCookies: secure,
 
     /*
-     * Die Domain kommt aus der Adresse von HAPM. Ändert sie sich, sind die
+     * Die Domain kommt aus der Adresse von Tyto. Ändert sie sich, sind die
      * hinterlegten Passkeys wertlos (`passkey-rules.ts`).
      *
      * `./core` nimmt nur Passkeys an, bei denen das Gerät die Person geprüft

@@ -1,7 +1,7 @@
 import Image from 'next/image';
 
 /**
- * Das Zeichen eines Produkts, das HAPM mitbringt: HAProxy, acme.sh und CrowdSec. Die
+ * Das Zeichen eines Produkts, das Tyto mitbringt: HAProxy, acme.sh und CrowdSec. Die
  * Dateien liegen unter `public/brands/` (die Bildmarken der Projekte, 64 px),
  * gezeigt klein neben dem Namen. `unoptimized`: die Dateien sind schon klein.
  */

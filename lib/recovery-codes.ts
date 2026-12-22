@@ -17,7 +17,7 @@
  *   online begrenzt das Rate-Limit der Anmeldung.
  *
  * - **Gehasht statt verschlüsselt.** Better-Auth legt die Codes verschlüsselt
- *   ab, weil es sie später noch einmal anzeigen kann. HAPM zeigt sie genau
+ *   ab, weil es sie später noch einmal anzeigen kann. Tyto zeigt sie genau
  *   einmal und braucht danach nur noch die Frage „ist dieser Code dabei?“.
  *   HMAC-SHA256 statt eines nackten SHA-256: der Schlüssel liegt im
  *   Daten-Volume (`secrets.json`), nicht in der Datenbank. Ein Abzug der

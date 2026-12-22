@@ -72,8 +72,8 @@ export const shell: Dictionary = {
   // Fehlerseiten der Oberfläche und Kopf des Dokuments
   'Weboberfläche für HAProxy mit automatischen Zertifikaten': 'Web interface for HAProxy with automatic certificates',
   'Seite nicht gefunden': 'Page not found',
-  'Unter dieser Adresse gibt es in HAPM nichts. Vielleicht ist der Link veraltet oder falsch geschrieben.':
-    'There is nothing in HAPM at this address. The link may be outdated or mistyped.',
+  'Unter dieser Adresse gibt es in Tyto nichts. Vielleicht ist der Link veraltet oder falsch geschrieben.':
+    'There is nothing in Tyto at this address. The link may be outdated or mistyped.',
   'Zur Übersicht': 'Go to overview',
   'Das hat nicht geklappt': 'That did not work',
   'Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers hapm.':

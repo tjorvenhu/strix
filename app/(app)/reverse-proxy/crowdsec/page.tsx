@@ -105,7 +105,6 @@ function CrowdsecView() {
     <>
       <div className="page-header">
         <PageHeading
-          icon={<BrandLogo brand="crowdsec" size={22} />}
           title={
             <>
               CrowdSec <ExperimentalBadge />

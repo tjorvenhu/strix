@@ -1,6 +1,6 @@
 /**
  * Die Zertifikatsfrage der Installation speichern: woher Zertifikate kommen,
- * bei welchem ACME-Server beantragt wird, und ob er HAPM über Port 80
+ * bei welchem ACME-Server beantragt wird, und ob er Tyto über Port 80
  * erreicht. Ein Weg für die Seite „Allgemein" und den Assistenten.
  *
  * Ein eigener ACME-Server wird erst gespeichert, wenn acme.sh ein Konto bei

@@ -21,7 +21,7 @@ import type { GeoipOverview } from '@/lib/geoip/fetch';
  *
  * ── Warum „alt" allein nicht mehr reicht ──
  *
- * HAPM holt sich die Tabelle jeden Monat selbst (`lib/geoip/fetch.ts`). Eine
+ * Tyto holt sich die Tabelle jeden Monat selbst (`lib/geoip/fetch.ts`). Eine
  * alte Tabelle ist damit kein Normalzustand mehr, an den erinnert werden muss,
  * sondern die Folge von etwas: das Holen ist abgeschaltet, oder es scheitert.
  * Nur dann steht der Hinweis, und er nennt den Grund. Eine alte Tabelle kurz

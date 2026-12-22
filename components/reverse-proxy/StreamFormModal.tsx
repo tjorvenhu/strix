@@ -90,7 +90,7 @@ const STREAM_TABS: FormStep<StreamTab>[] = [
 ];
 
 interface Props {
-  /** Die Antwort von `/api/haproxy/services`: in HAPM genau ein Eintrag. */
+  /** Die Antwort von `/api/haproxy/services`: in Tyto genau ein Eintrag. */
   proxies: ProxyRow[];
   /** Gesetzt heißt bearbeiten. */
   edit: { proxy: ProxyRow; stream: HaproxyStream } | null;
@@ -433,7 +433,7 @@ export default function StreamFormModal({
                     )}
                   </div>
 
-                  {/* ── Was HAPM NICHT tut ──
+                  {/* ── Was Tyto NICHT tut ──
                       Er schreibt eine Zeile in `haproxy.cfg` und lädt HAProxy
                       neu, mehr nicht. Eine Firewall, die den Port verwirft,
                       sieht davon nichts: die Prüfung geht durch, der Reload

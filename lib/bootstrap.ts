@@ -1,11 +1,11 @@
 /**
  * Die Ersteinrichtung der Maschine.
  *
- * Läuft bei jedem Start von HAPM und tut nur, was fehlt: Verzeichnisse,
+ * Läuft bei jedem Start von Tyto und tut nur, was fehlt: Verzeichnisse,
  * Fehlerseiten, ein Platzhalter-Zertifikat, die Grundkonfiguration und acme.sh.
  * Danach kann HAProxy starten, und in der Oberfläche lässt sich das erste Ziel
  * anlegen. Vorhandenes wird hier nie überschrieben. Danach zieht
- * `followPagesAfterStart` die Fehlerseiten nach, die HAPM selbst geschrieben
+ * `followPagesAfterStart` die Fehlerseiten nach, die Tyto selbst geschrieben
  * hat und die nach einem Update anders aussähen.
  *
  * Geschrieben wird hier direkt über `fs` und nicht über Kommandos: `/etc/haproxy`
@@ -99,7 +99,7 @@ async function ensureFallbackCertificate(): Promise<BootstrapStep> {
  * die Seiten der Passwortsperre entstehen bei jedem Schreibvorgang daraus
  * (`lib/haproxy/page-design.ts`).
  *
- * Lässt es sich nicht lesen, entstehen fehlende Dateien im Design von HAPM:
+ * Lässt es sich nicht lesen, entstehen fehlende Dateien im Design von Tyto:
  * ohne sie startete HAProxy nicht.
  */
 async function storedDesign(): Promise<{ design: PageDesign; note: string }> {
@@ -109,7 +109,7 @@ async function storedDesign(): Promise<{ design: PageDesign; note: string }> {
     console.error('[bootstrap] Design der Fehlerseiten nicht lesbar:', err);
     return {
       design: defaultPageDesign(),
-      note: ' Das gespeicherte Design ließ sich nicht lesen, es gilt das von HAPM.',
+      note: ' Das gespeicherte Design ließ sich nicht lesen, es gilt das von Tyto.',
     };
   }
 }
@@ -144,10 +144,10 @@ function ensureErrorFiles(stored: { design: PageDesign; note: string }): {
 const FOLLOW_DELAY_MS = 20_000;
 
 /**
- * Die Fehlerseiten nachziehen, die HAPM selbst geschrieben hat und die nach
+ * Die Fehlerseiten nachziehen, die Tyto selbst geschrieben hat und die nach
  * einem Update anders aussähen (`followPageChanges`). Mit Abstand zum Start
  * und ohne ihn aufzuhalten: beim allerersten `compose up` startet HAProxy erst,
- * wenn HAPM bereit ist, und ein Reload davor scheiterte. Scheitert es trotzdem,
+ * wenn Tyto bereit ist, und ein Reload davor scheiterte. Scheitert es trotzdem,
  * stehen die Dateien wie vorher, und der nächste Start versucht es wieder.
  */
 function followPagesAfterStart(): void {
@@ -186,7 +186,7 @@ function ensureBaseConfig(errorStatuses: number[]): BootstrapStep {
 
 /**
  * HAProxy starten, falls sein Container steht. Beim allerersten Start wartet
- * Compose mit ihm ohnehin, bis HAPM bereit ist. Hier geht es um den Fall, dass
+ * Compose mit ihm ohnehin, bis Tyto bereit ist. Hier geht es um den Fall, dass
  * er ohne Konfiguration schon einmal gescheitert ist.
  */
 /**
@@ -194,7 +194,7 @@ function ensureBaseConfig(errorStatuses: number[]): BootstrapStep {
  * und wird nur geladen, wenn `haproxy.cfg` sie nennt) und, wenn der Stack
  * CrowdSec mitbringt, Quellen, Parser und Bouncer. Den Bouncer meldet
  * `reconcileCrowdsec` im Scheduler an, sobald CrowdSec läuft: Compose startet
- * es erst, wenn HAPM gesund ist, also nach diesem Schritt.
+ * es erst, wenn Tyto gesund ist, also nach diesem Schritt.
  */
 function ensureCrowdsecFiles(): { step: BootstrapStep | null; spoeChanged: boolean } {
   fs.mkdirSync(CROWDSEC_SPOE_DIR, { recursive: true });
@@ -286,7 +286,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
 
     const haproxy = await ensureHaproxyRunning();
     add(haproxy);
-    // Lief HAProxy schon (Update von HAPM), lädt es die neue SPOE-Datei erst jetzt.
+    // Lief HAProxy schon (Update von Tyto), lädt es die neue SPOE-Datei erst jetzt.
     if (spoeChanged && haproxy.ok && haproxy.detail === msgid('läuft')) {
       try {
         if ((await reloadForCrowdsec(localServer())) === 'reloaded') {

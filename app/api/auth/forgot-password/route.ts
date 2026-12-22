@@ -22,7 +22,7 @@ import { assertDataWritable } from '@/lib/sync/role';
  *    gemeldeter Versandfehler wäre also die Auskunft, dass es eines gibt.
  *  - **Die Begrenzung**, je Aufrufer und je Adresse: der Versand kostet eine
  *    Mail an einen echten Posteingang.
- *  - **Ohne Adresse von HAPM oder ohne SMTP-Konto geht es nicht.** Das sagt die
+ *  - **Ohne Adresse von Tyto oder ohne SMTP-Konto geht es nicht.** Das sagt die
  *    Route offen, es ist eine Auskunft über die Installation und nicht über
  *    ein Konto. Der Weg ist dann `hapm-admin reset-password` auf dem Server.
  */

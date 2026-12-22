@@ -21,7 +21,7 @@ import {
 /**
  * Das Paket des Abgleichs: was hineingeht, was nie hineingeht, und dass der
  * Empfänger jede Angabe prüft, bevor er etwas schreibt. Die bösartigen Pakete
- * weiter unten baut kein HAPM: sie stehen für einen Fehler im Packen oder für
+ * weiter unten baut kein Tyto: sie stehen für einen Fehler im Packen oder für
  * jemanden, der den Kopplungsschlüssel hat.
  */
 
@@ -286,7 +286,7 @@ describe('ein Paket, dem nicht zu trauen ist', () => {
     ['haproxy', 'hapm-crowdsec/spoe.cfg'],
     ['haproxy', 'haproxy.cfg.hapm-new'],
   ])('lehnt %s/%s ab: das überträgt der Abgleich nie', (root, rel) => {
-    // `acme.sh` und die Hooks führt HAPM als root aus. Ein Paket darf sie nicht ersetzen.
+    // `acme.sh` und die Hooks führt Tyto als root aus. Ein Paket darf sie nicht ersetzen.
     const parent = rel.includes('/') ? [{ root: root as BundleEntry['root'], path: rel.split('/')[0], type: 'dir' as const, mode: 0o755, size: 0, sha256: '' }] : [];
     const evil = file(root, rel, '#!/bin/sh\nboese');
     expect(() => unpack(forge([CFG.entry, ...parent, evil.entry], [CFG.content, evil.content]))).toThrow(/überträgt der Abgleich nie/);

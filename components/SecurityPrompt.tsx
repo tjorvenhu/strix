@@ -11,7 +11,7 @@ import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
 
 /**
- * „Konto absichern“: einmal, beim ersten Aufruf unter der Adresse von HAPM.
+ * „Konto absichern“: einmal, beim ersten Aufruf unter der Adresse von Tyto.
  *
  * Nicht in der Einrichtung, wo es einmal stand: dort läuft die Oberfläche
  * unter IP und Port, ein Passwortmanager speicherte die Anmeldung für diese
@@ -89,7 +89,7 @@ export default function SecurityPrompt() {
 
   const passkeyReason = state.passkeysAvailable
     ? null
-    : t('Dafür braucht HAPM ein SMTP-Konto. Es wird unter Benachrichtigungen eingerichtet.');
+    : t('Dafür braucht Tyto ein SMTP-Konto. Es wird unter Benachrichtigungen eingerichtet.');
 
   return (
     <div className="modal-overlay">
@@ -107,7 +107,7 @@ export default function SecurityPrompt() {
         </div>
         <div className="modal-body">
           <p className="security-prompt-lead">
-            {t('HAPM läuft jetzt unter seiner Adresse. Sichern Sie das Konto ab:')}
+            {t('Tyto läuft jetzt unter seiner Adresse. Sichern Sie das Konto ab:')}
           </p>
           <div className="hapm-choices">
             <button

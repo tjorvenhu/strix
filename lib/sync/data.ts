@@ -234,7 +234,7 @@ export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | '
 
 /**
  * Der Fingerabdruck von CrowdSec. Von einer Sperre zählen Adresse und
- * Zeitpunkt, nicht das Ende: das rechnet HAPM aus der Restdauer, die `cscli`
+ * Zeitpunkt, nicht das Ende: das rechnet Tyto aus der Restdauer, die `cscli`
  * nennt, und die schwankt von Aufruf zu Aufruf um Bruchteile einer Sekunde.
  */
 export function crowdsecFingerprint(crowdsec: SyncCrowdsec): string {

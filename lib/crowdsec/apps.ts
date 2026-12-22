@@ -1,5 +1,5 @@
 /**
- * Regeln für einzelne Anwendungen hinter HAPM: Ausnahmen gegen bekannte
+ * Regeln für einzelne Anwendungen hinter Tyto: Ausnahmen gegen bekannte
  * Fehlsperren und, bei WordPress, virtuelle Patches.
  *
  * Gewählt wird die Anwendung am Ziel (`# hapm-app: <id>` im Backend, siehe
@@ -14,10 +14,10 @@
  *   Die Ausnahmen für die OWASP-Regeln (`appsec-crs-exclusion-plugin-…`) holen
  *   nur Dateien, die die CRS-Regel selbst einbindet: ohne OWASP-Regeln tun sie
  *   nichts.
- * - `local`: eigene Ausnahmen von HAPM, wo der Hub nichts oder zu wenig hat.
+ * - `local`: eigene Ausnahmen von Tyto, wo der Hub nichts oder zu wenig hat.
  *   Nur, was in einem Ticket oder im Forum von CrowdSec als Fehlsperre mit
  *   Pfad und Status belegt ist; die Quelle steht am Eintrag und in der Datei.
- *   HAPM schreibt sie als Whitelist nach `parsers/s02-enrich/hapm-app-<id>.yaml`.
+ *   Tyto schreibt sie als Whitelist nach `parsers/s02-enrich/hapm-app-<id>.yaml`.
  *
  * Bei HAProxy ist `evt.Meta.http_path` die ganze Anfrage samt `?…`: ein Muster,
  * das mit `$` endet, braucht davor `(\?.*)?`. Jedes Muster ist am Anfang
@@ -80,7 +80,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'Nextcloud',
     kinds: ['log', 'owasp'],
     hint: msgid(
-      'Nextcloud lädt Vorschaubilder, Avatare und Dateien über WebDAV in schneller Folge und antwortet dabei oft mit 403 oder 404, etwa für fehlende Vorschauen oder beim Hochladen. CrowdSec hält das für einen Scanner und sperrt die eigenen Nutzer. Die Ausnahmen aus dem Hub nehmen WebDAV, Vorschauen, Fotos, Memories, Mail, Text und Lesezeichen aus. HAPM ergänzt Fälle, die dort noch fehlen: den Abgleich der Mobil-App (HEAD auf WebDAV), Kalender und Kontakte mit 403, abgelaufene Sitzungen im Text-Editor, Karten in Deck, die Anmeldung neuer Geräte und Talk. Dazu kommen Ausnahmen für die OWASP-Regeln, die sonst Dateinamen, Kalender und Kontakte als Angriff lesen. Die wirken nur, wenn die OWASP-Regeln an sind.'
+      'Nextcloud lädt Vorschaubilder, Avatare und Dateien über WebDAV in schneller Folge und antwortet dabei oft mit 403 oder 404, etwa für fehlende Vorschauen oder beim Hochladen. CrowdSec hält das für einen Scanner und sperrt die eigenen Nutzer. Die Ausnahmen aus dem Hub nehmen WebDAV, Vorschauen, Fotos, Memories, Mail, Text und Lesezeichen aus. Tyto ergänzt Fälle, die dort noch fehlen: den Abgleich der Mobil-App (HEAD auf WebDAV), Kalender und Kontakte mit 403, abgelaufene Sitzungen im Text-Editor, Karten in Deck, die Anmeldung neuer Geräte und Talk. Dazu kommen Ausnahmen für die OWASP-Regeln, die sonst Dateinamen, Kalender und Kontakte als Angriff lesen. Die wirken nur, wenn die OWASP-Regeln an sind.'
     ),
     hub: [
       { type: 'parsers', name: 'crowdsecurity/nextcloud-whitelist' },
@@ -185,7 +185,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'Jellyfin',
     kinds: ['log'],
     hint: msgid(
-      'Die Apps von Jellyfin melden beim Abspielen laufend den Fortschritt, und viele Clients fragen beim Blättern Bilder ab, die es nicht gibt (Roku, Swiftfin, Infuse). Die Antworten 403 und 404 sehen für CrowdSec wie ein Scanner aus. Der Hub nimmt den Fortschritt und die Vorschaubilder aus. HAPM ergänzt Hintergrundbilder, Untertitel (Swiftfin und VLC mit „Immer abspielen“) und den Startbildschirm von Swiftfin auf dem Apple TV.'
+      'Die Apps von Jellyfin melden beim Abspielen laufend den Fortschritt, und viele Clients fragen beim Blättern Bilder ab, die es nicht gibt (Roku, Swiftfin, Infuse). Die Antworten 403 und 404 sehen für CrowdSec wie ein Scanner aus. Der Hub nimmt den Fortschritt und die Vorschaubilder aus. Tyto ergänzt Hintergrundbilder, Untertitel (Swiftfin und VLC mit „Immer abspielen“) und den Startbildschirm von Swiftfin auf dem Apple TV.'
     ),
     hub: [{ type: 'parsers', name: 'crowdsecurity/jellyfin-whitelist' }],
     local: [
@@ -204,7 +204,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'Plex',
     kinds: ['log'],
     hint: msgid(
-      'Plex holt beim Abspielen und Blättern viele Segmente, Untertitel, Vorschaubilder und Metadaten, teils mit 403 oder 404 als Antwort. Das sieht für CrowdSec wie ein Scanner aus. Der Hub nimmt Transcoder, Timeline, Metadaten und Wiedergabelisten aus. Neuere Apps (etwa auf dem Apple TV) laden beim Stöbern zusätzlich Dutzende Übersichten in wenigen Sekunden, das gilt als Crawler. HAPM nimmt diese Abfragen (/hubs, /library, /playlists und andere) bei Antwort 200 aus.'
+      'Plex holt beim Abspielen und Blättern viele Segmente, Untertitel, Vorschaubilder und Metadaten, teils mit 403 oder 404 als Antwort. Das sieht für CrowdSec wie ein Scanner aus. Der Hub nimmt Transcoder, Timeline, Metadaten und Wiedergabelisten aus. Neuere Apps (etwa auf dem Apple TV) laden beim Stöbern zusätzlich Dutzende Übersichten in wenigen Sekunden, das gilt als Crawler. Tyto nimmt diese Abfragen (/hubs, /library, /playlists und andere) bei Antwort 200 aus.'
     ),
     hub: [{ type: 'parsers', name: 'crowdsecurity/plex-allowlist' }],
     local: [
@@ -233,7 +233,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: msgid('Matrix (Synapse, Element)'),
     kinds: ['log'],
     hint: msgid(
-      'Element und andere Matrix-Clients fragen beim Öffnen von Räumen nach Zuständen, Ereignissen und Geräten, die es oft nicht gibt, und bekommen 404. Vorschaubilder und Linkvorschauen kommen als viele einzelne Adressen. CrowdSec sperrt deshalb aktive Nutzer als Scanner oder Crawler. Der Hub hat dafür nichts. HAPM nimmt die belegten Fälle aus: Verschlüsselung und Ereignisse von Räumen, Geräte, Föderation, Relationen, Vorschaubilder, Linkvorschau, Anmeldedaten, TURN-Server und /.well-known/matrix.'
+      'Element und andere Matrix-Clients fragen beim Öffnen von Räumen nach Zuständen, Ereignissen und Geräten, die es oft nicht gibt, und bekommen 404. Vorschaubilder und Linkvorschauen kommen als viele einzelne Adressen. CrowdSec sperrt deshalb aktive Nutzer als Scanner oder Crawler. Der Hub hat dafür nichts. Tyto nimmt die belegten Fälle aus: Verschlüsselung und Ereignisse von Räumen, Geräte, Föderation, Relationen, Vorschaubilder, Linkvorschau, Anmeldedaten, TURN-Server und /.well-known/matrix.'
     ),
     hub: [],
     local: [
@@ -267,7 +267,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'Immich',
     kinds: ['log'],
     hint: msgid(
-      'Immich lädt in der Zeitleiste jedes Vorschaubild über eine eigene Adresse (/api/assets/…/thumbnail). Beim Scrollen durch eine große Bibliothek sind das Hunderte Abrufe ohne Dateiendung, die CrowdSec für einen Crawler hält. Der Hub hat dafür nichts. HAPM nimmt die Vorschaubilder aus.'
+      'Immich lädt in der Zeitleiste jedes Vorschaubild über eine eigene Adresse (/api/assets/…/thumbnail). Beim Scrollen durch eine große Bibliothek sind das Hunderte Abrufe ohne Dateiendung, die CrowdSec für einen Crawler hält. Der Hub hat dafür nichts. Tyto nimmt die Vorschaubilder aus.'
     ),
     hub: [],
     local: [
@@ -287,7 +287,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'Seafile',
     kinds: ['log'],
     hint: msgid(
-      'Der Sync-Client von Seafile holt Dateien in Blöcken, jeden Block über eine eigene Adresse ohne Dateiendung. Schon ein einziger Abgleich sieht für CrowdSec deshalb wie ein Crawler aus. Der Hub hat dafür nichts. HAPM nimmt die Blöcke aus.'
+      'Der Sync-Client von Seafile holt Dateien in Blöcken, jeden Block über eine eigene Adresse ohne Dateiendung. Schon ein einziger Abgleich sieht für CrowdSec deshalb wie ein Crawler aus. Der Hub hat dafür nichts. Tyto nimmt die Blöcke aus.'
     ),
     hub: [],
     local: [{ verbs: GET, statuses: ['200'], path: String.raw`^/seafhttp/repo/[0-9a-f-]+/block/[0-9a-f]+(\?.*)?$`, source: `${HUB}/issues/1793` }],
@@ -297,7 +297,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'ONLYOFFICE',
     kinds: ['log'],
     hint: msgid(
-      'Der Document Server von ONLYOFFICE lädt Schriften als Dateien ohne Endung, für ein einziges Dokument oft über achtzig. Dazu kommt die Verbindung des Editors (WebSocket). CrowdSec hält das für einen Crawler. Der Hub hat dafür nichts. HAPM nimmt Schriften und Editor-Verbindung aus, auch unter einem Unterpfad wie /onlyoffice.'
+      'Der Document Server von ONLYOFFICE lädt Schriften als Dateien ohne Endung, für ein einziges Dokument oft über achtzig. Dazu kommt die Verbindung des Editors (WebSocket). CrowdSec hält das für einen Crawler. Der Hub hat dafür nichts. Tyto nimmt Schriften und Editor-Verbindung aus, auch unter einem Unterpfad wie /onlyoffice.'
     ),
     hub: [],
     local: [
@@ -320,7 +320,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'Synology DSM',
     kinds: ['log'],
     hint: msgid(
-      'Audio Station und File Station holen Cover und Vorschaubilder über dieselbe Adresse mit wechselnden Parametern. Fehlt ein Bild, antwortet DSM mit 404. Weil sich die Parameter unterscheiden, zählt CrowdSec jede Anfrage als eigenen Versuch eines Scanners. Der Hub hat dafür nichts. HAPM nimmt diese beiden Abrufe aus.'
+      'Audio Station und File Station holen Cover und Vorschaubilder über dieselbe Adresse mit wechselnden Parametern. Fehlt ein Bild, antwortet DSM mit 404. Weil sich die Parameter unterscheiden, zählt CrowdSec jede Anfrage als eigenen Versuch eines Scanners. Der Hub hat dafür nichts. Tyto nimmt diese beiden Abrufe aus.'
     ),
     hub: [],
     local: [
@@ -333,7 +333,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'Audiobookshelf',
     kinds: ['log'],
     hint: msgid(
-      'Die App von Audiobookshelf lädt nach der Einrichtung die Bilder aller Autoren. Fehlt eins auf dem Server, antwortet er mit 404, und viele davon hintereinander sehen für CrowdSec wie ein Scanner aus. Der Hub hat dafür nichts. HAPM nimmt die Autorenbilder aus.'
+      'Die App von Audiobookshelf lädt nach der Einrichtung die Bilder aller Autoren. Fehlt eins auf dem Server, antwortet er mit 404, und viele davon hintereinander sehen für CrowdSec wie ein Scanner aus. Der Hub hat dafür nichts. Tyto nimmt die Autorenbilder aus.'
     ),
     hub: [],
     local: [
@@ -350,7 +350,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: 'Navidrome',
     kinds: ['log'],
     hint: msgid(
-      'Clients wie Substreamer fragen Bilder von Künstlern ab, die es nicht gibt. Navidrome antwortet mit 404, und viele davon hintereinander sehen für CrowdSec wie ein Scanner aus. Der Hub hat dafür nichts. HAPM nimmt diese Bildabrufe aus.'
+      'Clients wie Substreamer fragen Bilder von Künstlern ab, die es nicht gibt. Navidrome antwortet mit 404, und viele davon hintereinander sehen für CrowdSec wie ein Scanner aus. Der Hub hat dafür nichts. Tyto nimmt diese Bildabrufe aus.'
     ),
     hub: [],
     local: [{ verbs: GET, statuses: ['404'], path: String.raw`^/share/img/[^/?]+(\?.*)?$`, source: 'https://github.com/navidrome/navidrome/issues/5112' }],
@@ -360,7 +360,7 @@ export const APP_RULES: readonly AppRules[] = [
     label: msgid('Git-Server (GitLab, Gitea, Forgejo)'),
     kinds: ['log'],
     hint: msgid(
-      'Wer ein Repository über HTTPS holt, etwa als Submodul, ruft Adressen auf, die auf .git enden. Genau diese Endung sucht CrowdSec bei Scannern, die nach versehentlich veröffentlichten Repositories suchen, und sperrt nach wenigen Abrufen. Belegt ist das für GitLab, bei Gitea und Forgejo sehen die Adressen gleich aus. HAPM nimmt Abrufe der Form /gruppe/projekt.git aus, wenn der Server sie beantwortet (200, Weiterleitung oder Anmeldung). Eine Anfrage auf /.git, wie Scanner sie stellen, bleibt erkannt.'
+      'Wer ein Repository über HTTPS holt, etwa als Submodul, ruft Adressen auf, die auf .git enden. Genau diese Endung sucht CrowdSec bei Scannern, die nach versehentlich veröffentlichten Repositories suchen, und sperrt nach wenigen Abrufen. Belegt ist das für GitLab, bei Gitea und Forgejo sehen die Adressen gleich aus. Tyto nimmt Abrufe der Form /gruppe/projekt.git aus, wenn der Server sie beantwortet (200, Weiterleitung oder Anmeldung). Eine Anfrage auf /.git, wie Scanner sie stellen, bleibt erkannt.'
     ),
     hub: [],
     local: [
@@ -420,7 +420,7 @@ export const APP_RULES: readonly AppRules[] = [
 ];
 
 /**
- * Feste Ausnahmen von HAPM, für jedes Ziel und ohne Auswahl: Verkehr, den fast
+ * Feste Ausnahmen von Tyto, für jedes Ziel und ohne Auswahl: Verkehr, den fast
  * jede Seite erzeugt. Eine Whitelist im Parser nimmt die Zeile aus *jedem*
  * Szenario, auch aus der Erkennung von SQLi, XSS und empfindlichen Dateien.
  * Für alle Ziele heißt das: das Muster muss so eng sein, dass ein Scanner es
@@ -443,7 +443,7 @@ export const GLOBAL_RULES: readonly GlobalRule[] = [
     id: 'nextjs-prefetch',
     label: msgid('Prefetch von Next.js'),
     hint: msgid(
-      'Seiten mit Next.js laden jeden sichtbaren Link vorab, als Abruf mit ?_rsc= am Ende der Adresse. Eine Liste mit vielen Links sind Dutzende Abrufe in wenigen Sekunden, die CrowdSec für einen Crawler hält. HAPM nimmt diese Abrufe auf allen Zielen aus, wenn die Seite sie beantwortet (200 oder 304) und die Adresse nur einfache Zeichen enthält. Ein Scanner, der ?_rsc= an seine Anfragen hängt, bleibt so erkannt.'
+      'Seiten mit Next.js laden jeden sichtbaren Link vorab, als Abruf mit ?_rsc= am Ende der Adresse. Eine Liste mit vielen Links sind Dutzende Abrufe in wenigen Sekunden, die CrowdSec für einen Crawler hält. Tyto nimmt diese Abrufe auf allen Zielen aus, wenn die Seite sie beantwortet (200 oder 304) und die Adresse nur einfache Zeichen enthält. Ein Scanner, der ?_rsc= an seine Anfragen hängt, bleibt so erkannt.'
     ),
     verbs: GET,
     // Dezember 2026: 49 Abrufe in vier Sekunden aus einer Liste von Störungen
@@ -457,12 +457,12 @@ export const GLOBAL_RULES: readonly GlobalRule[] = [
 /** Die festen Ausnahmen als ein Parser für alle Zeilen aus dem Log von HAProxy. */
 export function renderGlobalWhitelist(): string {
   return [
-    '# Geschrieben von HAPM (feste Ausnahmen für alle Ziele). Änderungen gehen verloren.',
+    '# Geschrieben von Tyto (feste Ausnahmen für alle Ziele). Änderungen gehen verloren.',
     'name: hapm/allowlist',
-    `description: ${JSON.stringify('HAPM: feste Ausnahmen')}`,
+    `description: ${JSON.stringify('Tyto: feste Ausnahmen')}`,
     `filter: ${JSON.stringify(HTTP_FILTER)}`,
     'whitelist:',
-    `  reason: ${JSON.stringify('HAPM: feste Ausnahme')}`,
+    `  reason: ${JSON.stringify('Tyto: feste Ausnahme')}`,
     '  expression:',
     ...GLOBAL_RULES.flatMap((rule) => [`    # ${rule.id}: ${rule.source}`, `    - ${JSON.stringify(localRuleExpression(rule))}`]),
     '',
@@ -472,13 +472,13 @@ export function renderGlobalWhitelist(): string {
 /**
  * Das Logo neben dem Namen, 64 px, aus dem eigenen Server: die CSP lässt
  * Bilder nur von dort zu, und ein Abruf bei einem fremden Dienst verriete,
- * welche Anwendungen hinter HAPM laufen.
+ * welche Anwendungen hinter Tyto laufen.
  */
 export function appLogo(app: AppRules): string | null {
   return app.logo === false ? null : `/apps/${app.id}.png`;
 }
 
-/** Relativ zum Ordner von CrowdSec in HAPM (`crowdsecDir()`). */
+/** Relativ zum Ordner von CrowdSec in Tyto (`crowdsecDir()`). */
 export function appWhitelistFile(id: string): string {
   return `config/parsers/s02-enrich/hapm-app-${id}.yaml`;
 }
@@ -537,12 +537,12 @@ export function hubItemsOf(app: AppRules): string[] {
 export function renderAppWhitelist(app: AppRules, backends: readonly string[]): string {
   const filter = `${HTTP_FILTER} && evt.Parsed.backend_name in [${backends.map(exprString).join(', ')}]`;
   return [
-    '# Geschrieben von HAPM (Ziele mit dieser Anwendung). Änderungen gehen verloren.',
+    '# Geschrieben von Tyto (Ziele mit dieser Anwendung). Änderungen gehen verloren.',
     `name: hapm/${app.id}-allowlist`,
-    `description: ${JSON.stringify(`HAPM: ${app.id}`)}`,
+    `description: ${JSON.stringify(`Tyto: ${app.id}`)}`,
     `filter: ${JSON.stringify(filter)}`,
     'whitelist:',
-    `  reason: ${JSON.stringify(`HAPM: ${app.id}`)}`,
+    `  reason: ${JSON.stringify(`Tyto: ${app.id}`)}`,
     '  expression:',
     ...(app.local ?? []).flatMap((rule) => [`    # ${rule.source}`, `    - ${JSON.stringify(localRuleExpression(rule))}`]),
     '',
@@ -588,7 +588,7 @@ function hostPattern(domain: string): string {
  * Anwendung.
  */
 export function renderCrsAppScopes(uses: readonly AppUse[]): string {
-  const lines = ['# Von HAPM geschrieben: Ausnahmen für Anwendungen nur auf den Hosts ihrer Ziele.'];
+  const lines = ['# Von Tyto geschrieben: Ausnahmen für Anwendungen nur auf den Hosts ihrer Ziele.'];
   APP_RULES.forEach((app, position) => {
     const variable = crsPluginVariable(app);
     if (!variable) return;

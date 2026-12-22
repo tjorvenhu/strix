@@ -28,7 +28,7 @@
  *
  * Node beendet den Prozess bei einer unbehandelten Rejection. Ein nicht
  * aufgefangener Fehler in einem Lauf, den niemand mehr awaitet, wäre also ein
- * Neustart von HAPM — und damit ein Ausfall aller Zeitpläne, weil jemand
+ * Neustart von Tyto — und damit ein Ausfall aller Zeitpläne, weil jemand
  * eine Domain angelegt hat.
  */
 
@@ -103,7 +103,7 @@ interface RunOptions {
    */
   challenge?: ChallengeChoice;
   /**
-   * Die Adresse von HAPM: das Ziel, über das die Oberfläche läuft, und seine
+   * Die Adresse von Tyto: das Ziel, über das die Oberfläche läuft, und seine
    * Gruppe bleiben stehen (`protected.ts`). Pflicht bei `delete`, `update` und
    * `scope-remove`.
    *
@@ -235,7 +235,7 @@ function challengeOf(opts: RunOptions): ChallengeChoice {
 
 /** Dieselbe Regel: ohne Angabe liefe ein Lauf, der entfernt, still ohne Schutz. */
 function protectionOf(opts: RunOptions): SurfaceProtection {
-  if (!opts.protection) throw new Error(`Der Vorgang "${opts.action}" braucht die Adresse von HAPM.`);
+  if (!opts.protection) throw new Error(`Der Vorgang "${opts.action}" braucht die Adresse von Tyto.`);
   return opts.protection;
 }
 
@@ -426,7 +426,7 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
      * Nur wenn der Vorgang durchgekommen ist. Ein gescheitertes Löschen lässt
      * den Dienst stehen, und ihm dann den CNAME wegzunehmen nähme eine laufende
      * Domain offline — der Fehler wäre nicht der abgebrochene Vorgang, sondern
-     * das, was danach fehlt. Entfernt wird ohnehin nur, was HAPM
+     * das, was danach fehlt. Entfernt wird ohnehin nur, was Tyto
      * gesetzt hat (`isProxyRecord`).
      */
     const toRemove = opts.dns?.remove ?? [];

@@ -243,14 +243,14 @@ describe('createRecord', () => {
       name: 'app.example.org',
       content: 'example.org',
       ttl: null,
-      comment: 'HAPM',
+      comment: 'Tyto',
     });
 
     expect(written()).toEqual([
       [
         'POST',
         '/zones/42/rrsets/app/CNAME/actions/add_records',
-        { records: [{ value: 'example.org.', comment: 'HAPM' }] },
+        { records: [{ value: 'example.org.', comment: 'Tyto' }] },
       ],
     ]);
   });

@@ -105,7 +105,7 @@ describe('versionOf', () => {
     );
   });
 
-  it('nimmt sonst das Label, wie HAPM es trägt', () => {
+  it('nimmt sonst das Label, wie Tyto es trägt', () => {
     expect(versionOf(['NODE_ENV=production'], { 'org.opencontainers.image.version': '0.1.0' })).toBe('0.1.0');
     expect(versionOf(null, { 'org.opencontainers.image.version': '0.1.0' })).toBe('0.1.0');
   });

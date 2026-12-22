@@ -61,7 +61,7 @@ function baseConfigAuditDetails(ids: string[], failed: string | null): string {
   return text.length > 1000 ? `${text.slice(0, 997)}...` : text;
 }
 
-/** Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die HAPM heute schriebe. */
+/** Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die Tyto heute schriebe. */
 export async function readBaseConfigRows(t: Translate, locale: Locale): Promise<BaseConfigRow[]> {
   const servers = [localServer()];
   return Promise.all(

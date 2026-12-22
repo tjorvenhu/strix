@@ -27,7 +27,7 @@
 import postgres from 'postgres';
 import { hashPassword, newPassword } from './admin-password.mjs';
 
-/** Postgres: undefined_table. HAPM legt die Tabellen beim ersten Start an. */
+/** Postgres: undefined_table. Tyto legt die Tabellen beim ersten Start an. */
 const UNDEFINED_TABLE = '42P01';
 
 function connect() {
@@ -125,7 +125,7 @@ async function resetPassword(db, email) {
     }
     await tx`delete from auth_passkeys where user_id = ${userId}`;
     await tx`delete from auth_sessions where user_id = ${userId}`;
-    // Die Tabelle entsteht erst, wenn HAPM einmal gestartet ist. Ein Fehler
+    // Die Tabelle entsteht erst, wenn Tyto einmal gestartet ist. Ein Fehler
     // mitten in der Transaktion bräche sie ab, deshalb vorher nachsehen.
     const [{ present }] = await tx`select to_regclass('two_factor') is not null as present`;
     if (present) await tx`delete from two_factor where data->>'userId' = ${userId}`;
@@ -150,7 +150,7 @@ async function resetPassword(db, email) {
 
 /**
  * Ob dieser Knoten ein Folgeknoten ist (docs/hochverfuegbarkeit.md). Die Zeile
- * gibt es erst, wenn HAPM einmal gestartet ist. Ohne sie und bei jedem Fehler:
+ * gibt es erst, wenn Tyto einmal gestartet ist. Ohne sie und bei jedem Fehler:
  * nein, der Hinweis ist eine Hilfe und keine Bedingung.
  *
  * @param {ReturnType<typeof postgres>} db

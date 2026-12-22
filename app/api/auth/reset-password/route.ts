@@ -17,7 +17,7 @@ const INVALID = msg('Der Link ist ungültig oder abgelaufen. Bitte fordern Sie e
  * Kontos (`revokeSessionsOnPasswordReset`, Vorgabe in `lib/auth/core`).
  *
  * `validatePassword` bleibt davor: Better-Auth prüft nur die Länge, die Regel
- * von HAPM verlangt mehr. Ein Passwort, das beim Anlegen eines Kontos nicht
+ * von Tyto verlangt mehr. Ein Passwort, das beim Anlegen eines Kontos nicht
  * durchginge, soll nicht über „vergessen" hineinkommen.
  *
  * Der zweite Faktor und die Passkeys des Kontos bleiben bestehen: der Link kam

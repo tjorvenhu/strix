@@ -14,7 +14,7 @@
  *   herausnimmt (`dropOrphanedCrowdsec`). Die Ziele laufen hier dann ohne WAF,
  *   und der Abgleich sagt das auf beiden Seiten.
  * - **Der Port des Bouncers** (`HAPM_SPOA_PORT`) kann je Knoten ein anderer
- *   sein. Die Zeile, die HAPM geschrieben hat, bekommt den Port von hier. Eine
+ *   sein. Die Zeile, die Tyto geschrieben hat, bekommt den Port von hier. Eine
  *   von Hand geänderte bleibt, wie sie ist.
  *
  * Rein: Text hinein, Text heraus.
@@ -49,7 +49,7 @@ export function localVariant(local: LocalNode): string {
  * `unused`: die Datei benutzt CrowdSec nicht. `kept`: sie benutzt es, und der
  * Knoten kann es. `removed`: herausgenommen, weil der Knoten es nicht kann.
  * `stuck`: es ließ sich nicht herausnehmen (der Block steht nicht so da, wie
- * HAPM ihn schreibt) und bleibt stehen.
+ * Tyto ihn schreibt) und bleibt stehen.
  */
 export type CrowdsecOutcome = 'unused' | 'kept' | 'removed' | 'stuck';
 

@@ -15,7 +15,7 @@
  *
  *  - `haproxy -c` nimmt beide Formen an (`ssl verify none …` und `ssl verify
  *    required ca-file @system-ca …`) und lehnt `ssl` ohne `verify` ab. Das
- *    Letzte ist der Grund, warum HAPM `verify none` ausdrücklich schreibt.
+ *    Letzte ist der Grund, warum Tyto `verify none` ausdrücklich schreibt.
  *  - Das Ziel bekommt die Domain der Anfrage als SNI (`sni req.hdr(host)`).
  *  - Der Healthcheck läuft über TLS und schickt `check-sni`: das Ziel hier
  *    nimmt ohne passenden SNI keine Verbindung an (`strict-sni`). Ohne
@@ -37,7 +37,7 @@
  *    Ziel bekommt den Namen als SNI und die Domain der Anfrage weiter als
  *    Host-Header. Der Healthcheck geht mit `check-sni <name>` hinaus: das Ziel
  *    hier nimmt ohne passenden SNI keine Verbindung an. `verifyhost` schreibt
- *    HAPM nicht: der SNI genügt, und allein prüft es ab HAProxy 3.3 nicht
+ *    Tyto nicht: der SNI genügt, und allein prüft es ab HAProxy 3.3 nicht
  *    mehr gegen den Namen, sondern gegen die Domain der Anfrage (`sni-auto`).
  *
  * Wer `serverParams`, `backendTlsParams`, `backendCheckSni` oder
@@ -349,7 +349,7 @@ const read = (dir: string, file: string) => readFileSync(join(dir, file), 'utf8'
 /**
  * Die Test-PKI: eine Root, eine Zwischenstelle darunter, eine zweite, fremde
  * Root, und die Zertifikate der drei Ziele. Hinterlegt wird, was
- * `inspectCaUpload` daraus macht: so prüft HAProxy die Datei, die HAPM schreibt.
+ * `inspectCaUpload` daraus macht: so prüft HAProxy die Datei, die Tyto schreibt.
  */
 function ownPki(dir: string): { targets: string; cas: string } {
   const work = join(dir, 'pki');
@@ -357,9 +357,9 @@ function ownPki(dir: string): { targets: string; cas: string } {
   const cas = join(dir, 'hapm-ca');
   for (const path of [work, targets, cas]) mkdirSync(path);
 
-  root(work, 'root', 'HAPM Test Root');
+  root(work, 'root', 'Tyto Test Root');
   root(work, 'andere', 'Eine andere Root');
-  issue(work, 'zwischen', 'HAPM Test Zwischenstelle', 'root', 'basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\n');
+  issue(work, 'zwischen', 'Tyto Test Zwischenstelle', 'root', 'basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\n');
   issue(work, 'leaf', 'eigen.test', 'root', 'basicConstraints=CA:FALSE\nsubjectAltName=DNS:eigen.test,DNS:fremdeca.test,DNS:regelca.test\n');
   issue(work, 'kettenleaf', 'kette.test', 'zwischen', 'basicConstraints=CA:FALSE\nsubjectAltName=DNS:kette.test,DNS:nurroot.test\n');
   issue(work, 'intern', 'app01.intern.test', 'root', 'basicConstraints=CA:FALSE\nsubjectAltName=DNS:app01.intern.test\n');

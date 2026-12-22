@@ -473,7 +473,7 @@ describe('Nachricht', () => {
 
   it('schreibt CEF mit dem deutschen Text der Handlung als Namen', () => {
     const line = syslogLine(row(), settings({ syslog: { format: 'cef' } }).syslog as never, 'proxy01');
-    expect(line).toContain(' - CEF:0|HAPM|HAPM|');
+    expect(line).toContain(' - CEF:0|Tyto|Tyto|');
     expect(line).toContain('|login_failed|Anmeldung gescheitert|6|');
   });
 });

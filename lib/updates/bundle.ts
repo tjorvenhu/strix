@@ -1,13 +1,13 @@
 /**
- * Was diese Fassung von HAPM mitbringt: feste Fassungen von HAProxy, CrowdSec,
+ * Was diese Fassung von Tyto mitbringt: feste Fassungen von HAProxy, CrowdSec,
  * dem Bouncer und acme.sh (`bundle.json`).
  *
- * Diese Bestandteile folgen nicht mehr ihren Registries, sondern HAPM. Zwei
+ * Diese Bestandteile folgen nicht mehr ihren Registries, sondern Tyto. Zwei
  * selbsttätige Updates (acme.sh 3.1.8, CrowdSec 1.8.3) haben Installationen
  * still kaputt gemacht; eine neue Fassung kommt deshalb erst nach den Prüfungen
  * gegen echte Container (`pnpm haproxy:verify-*`, `pnpm crowdsec:verify`) in
- * diese Datei und mit dem nächsten Abbild von HAPM auf die Server. Dort gleicht
- * HAPM die Container an (`align.ts`).
+ * diese Datei und mit dem nächsten Abbild von Tyto auf die Server. Dort gleicht
+ * Tyto die Container an (`align.ts`).
  *
  * `bundle.json` lesen auch das Dockerfile (acme.sh unter `/opt/acme.sh`), die
  * Compose-Dateien (geprüft in `tests/updates/bundle.test.ts`) und die
@@ -73,8 +73,8 @@ export function isNewerVersion(candidate: string, current: string): boolean {
  * Wie der laufende Stand zur mitgelieferten Fassung steht.
  *
  * - `same`: dieselbe Fassung (gleicher Tag, gleiches Abbild oder gleiche Nummer).
- * - `differs`: eine andere, ältere oder unbekannte. HAPM gleicht sie an.
- * - `newer`: nachweislich neuer, von Hand eingespielt. HAPM spielt nichts
+ * - `differs`: eine andere, ältere oder unbekannte. Tyto gleicht sie an.
+ * - `newer`: nachweislich neuer, von Hand eingespielt. Tyto spielt nichts
  *   Älteres darüber: CrowdSec etwa ändert beim Start seine Datenbank.
  * - `foreign`: ein Abbild aus einem anderen Repository (`HAPROXY_IMAGE` in
  *   der `.env`). Wer das einstellt, entscheidet selbst.

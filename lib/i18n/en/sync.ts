@@ -81,7 +81,7 @@ export const sync: Readonly<Record<string, string>> = {
     'It keeps its last state, it just receives no further ones. Its role does not change.',
   'Der Folgeknoten ließ sich nicht entfernen.': 'The replica could not be removed.',
   'Der Folgeknoten ist entfernt.': 'The replica has been removed.',
-  'HAPM: hier {here}, dort {there}.': 'HAPM: {here} here, {there} there.',
+  'Tyto: hier {here}, dort {there}.': 'Tyto: {here} here, {there} there.',
   'HAProxy: hier {here}, dort {there}.': 'HAProxy: {here} here, {there} there.',
   'CrowdSec ist dort nicht eingeschaltet. Die Ziele laufen dort ohne WAF.':
     'CrowdSec is not switched on there. The targets run without a WAF there.',
@@ -117,17 +117,17 @@ export const sync: Readonly<Record<string, string>> = {
   'Der bisherige Schlüssel gilt danach nicht mehr, und die Bindung an den bisherigen Hauptknoten ist gelöst. Bis ein Hauptknoten den neuen Schlüssel eingetragen hat, kommt hier kein Stand mehr an.':
     'The previous key is no longer valid afterwards, and the binding to the previous primary node is removed. Until a primary node has entered the new key, no state arrives here.',
   'Der Kopplungsschlüssel ließ sich nicht erzeugen.': 'The pairing key could not be created.',
-  'Jetzt kopieren und auf dem Hauptknoten unter „Abgleich“ eintragen. Nach dem Schließen zeigt HAPM ihn nicht wieder, es bleibt nur, einen neuen zu erzeugen.':
-    'Copy it now and enter it on the primary node under “Sync”. After closing, HAPM does not show it again, the only way left is to create a new one.',
+  'Jetzt kopieren und auf dem Hauptknoten unter „Abgleich“ eintragen. Nach dem Schließen zeigt Tyto ihn nicht wieder, es bleibt nur, einen neuen zu erzeugen.':
+    'Copy it now and enter it on the primary node under “Sync”. After closing, Tyto does not show it again, the only way left is to create a new one.',
 
   // Reiter Rolle
   'Rolle dieses Knotens': 'Role of this node',
   'Sie bestimmt, ob hier geändert oder nur übernommen wird.': 'It decides whether changes are made here or only applied.',
-  'Kein Abgleich. HAPM verwaltet nur diesen Knoten.': 'No sync. HAPM manages only this node.',
+  'Kein Abgleich. Tyto verwaltet nur diesen Knoten.': 'No sync. Tyto manages only this node.',
   'Hier wird geändert. Der Stand geht an die Folgeknoten.': 'Changes are made here. The state goes to the replicas.',
   'Übernimmt den Stand des Hauptknotens. Hier wird nichts geändert.': 'Applies the state of the primary node. Nothing is changed here.',
-  'Welcher Knoten die gemeinsame Adresse hält, entscheidet nicht HAPM, sondern keepalived oder ein Load Balancer davor.':
-    'Which node holds the shared address is not decided by HAPM but by keepalived or a load balancer in front.',
+  'Welcher Knoten die gemeinsame Adresse hält, entscheidet nicht Tyto, sondern keepalived oder ein Load Balancer davor.':
+    'Which node holds the shared address is not decided by Tyto but by keepalived or a load balancer in front.',
   'Was übertragen wird': 'What is transferred',
   '{path}: Konfiguration, Zertifikate, Fehlerseiten, Sperrlisten.': '{path}: configuration, certificates, error pages, block lists.',
   'Konto, Zertifikate und Erneuerungseinträge. Erneuert wird nur auf dem Hauptknoten.':
@@ -213,7 +213,7 @@ export const sync: Readonly<Record<string, string>> = {
   'HAProxy mit dem bisherigen Stand neu geladen': 'HAProxy reloaded with the previous state',
   'Der Abgleich nennt keinen Grund.': 'The sync gives no reason.',
   'Es gibt keinen Folgeknoten mehr, an den abgeglichen würde.': 'There is no replica left to sync to.',
-  'HAPM wurde während des Abgleichs neu gestartet.': 'HAPM was restarted during the sync.',
+  'Tyto wurde während des Abgleichs neu gestartet.': 'Tyto was restarted during the sync.',
 
   // Meldungen der Routen
   'Erwartet wird role: single, primary oder replica.': 'Expected role: single, primary or replica.',

@@ -1,11 +1,11 @@
 /**
- * Die Prüfsummen der Fehlerdateien, die HAPM in früheren Fassungen ohne eigenes
+ * Die Prüfsummen der Fehlerdateien, die Tyto in früheren Fassungen ohne eigenes
  * Design geschrieben hat („Standard“), je Sprache und Status.
  *
  * ── Wofür ──
  *
- * HAPM zieht eine Fehlerdatei selbst nach (`isOwnErrorFile` in
- * `error-pages.ts`), wenn sie genau das ist, was HAPM zuletzt geschrieben hat.
+ * Tyto zieht eine Fehlerdatei selbst nach (`isOwnErrorFile` in
+ * `error-pages.ts`), wenn sie genau das ist, was Tyto zuletzt geschrieben hat.
  * Das merkt sich die Collection `page_files`, aber erst seit dieser Fassung.
  * Eine Installation von vorher hat dort nichts. Für sie gilt: eine Datei, die
  * Byte für Byte eine frühere Standardseite ist, hat niemand von Hand gebaut,
@@ -17,7 +17,7 @@
  * Geschichte: es gibt genau zwei frühere Fassungen und die jetzige. Fassungen
  * mit eigenem Design („Selbst gestalten“) stehen nicht hier, ihre Dateien
  * kennt nur `page_files`. Die Passwortabfrage fehlt ebenfalls: ihre Seiten
- * schreibt HAPM ohnehin bei jeder Abweichung neu (`ensureLockPages`).
+ * schreibt Tyto ohnehin bei jeder Abweichung neu (`ensureLockPages`).
  *
  * ── Wenn sich die Standardseite ändert ──
  *

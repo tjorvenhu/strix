@@ -14,7 +14,7 @@ describe('UPDATE_PLAN', () => {
     }
   });
 
-  it('führt die Übergabe im Ablauf von HAPM', () => {
+  it('führt die Übergabe im Ablauf von Tyto', () => {
     expect(UPDATE_PLAN.hapm).toContain(HANDOVER_STEP);
   });
 });

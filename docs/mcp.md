@@ -1,8 +1,8 @@
 # Der MCP-Server
 
-`/api/mcp`: HAPM als Server für das Model Context Protocol. Damit steuert ein
+`/api/mcp`: Tyto als Server für das Model Context Protocol. Damit steuert ein
 Sprachmodell (Claude Code, Claude Desktop, claude.ai, jeder andere MCP-Client)
-HAPM mit denselben Möglichkeiten wie die interne API: den Reverse-Proxy
+Tyto mit denselben Möglichkeiten wie die interne API: den Reverse-Proxy
 ([Reverse-Proxy-API](reverse-proxy-api.md)) und alles Weitere, was sich
 automatisieren lässt, etwa Updates, Sicherung und Einstellungen
 ([`hapm-api.md`](hapm-api.md)). Nur als Werkzeuge statt als HTTP-Endpunkte.
@@ -12,14 +12,14 @@ zweite („Für den, der den Server ändert") sagt, warum er so gebaut ist.
 
 ## Verbinden
 
-Ein API-Key aus HAPM unter **Reverse-Proxy → API und MCP**
+Ein API-Key aus Tyto unter **Reverse-Proxy → API und MCP**
 (`/reverse-proxy/api`). Es sind **dieselben Keys wie für die API**, es gibt
 kein zweites Token-System. Auf derselben Seite steht im Reiter „MCP"
 (`?bereich=mcp`) die
 Adresse des Endpunkts und für jeden Client die fertige Konfiguration zum
 Kopieren.
 
-Die Adresse ist die Adresse von HAPM aus den Einstellungen (**Allgemein**,
+Die Adresse ist die Adresse von Tyto aus den Einstellungen (**Allgemein**,
 `publicUrl`) mit `/api/mcp` dahinter, etwa `https://hapm.example.org/api/mcp`.
 Ist dort nichts eingetragen, zeigt die Seite einen Hinweis statt einer Adresse.
 
@@ -31,7 +31,7 @@ claude mcp add --scope user --transport http hapm https://hapm.example.org/api/m
 ```
 
 `--scope user`, weil ohne Angabe `local` gilt: der Server stünde dann nur im
-Ordner, in dem der Befehl lief. HAPM ist der Proxy für alle Projekte, der Key
+Ordner, in dem der Befehl lief. Tyto ist der Proxy für alle Projekte, der Key
 gehört nicht in eine Datei im Repo.
 
 Oder im Projekt als `.mcp.json`, mit dem Key in einer Umgebungsvariablen statt
@@ -54,7 +54,7 @@ Form):
 („Custom connector") anlegen, als Adresse die von oben, unter „Request
 headers" `Authorization: Bearer hapm_…`, ohne OAuth. Die Verbindung kommt dann
 **aus der Cloud von Anthropic**, nicht vom eigenen Rechner. Daraus folgen zwei
-Bedingungen: HAPM muss aus dem Internet über HTTPS auf Port 443 erreichbar
+Bedingungen: Tyto muss aus dem Internet über HTTPS auf Port 443 erreichbar
 sein (eine als „intern" eingerichtete Installation ist es meist nicht), und
 eine Adressliste am Key muss die Adressen von Anthropic enthalten oder leer
 sein.
@@ -83,7 +83,7 @@ Leerzeichen in Argumenten nicht maskieren (steht so in der README von
 
 **Alles, was die API kann.** Ein Key hat keine Bereiche, und jedes Werkzeug
 läuft mit seinen vollen Rechten: Ziele anlegen, ändern und entfernen, Gruppen,
-die Admin-Adressliste, Updates einspielen (auch von HAPM selbst), HAProxy neu
+die Admin-Adressliste, Updates einspielen (auch von Tyto selbst), HAProxy neu
 starten, Sicherungen, Einstellungen. Die Seite sagt das sichtbar über dem Endpunkt. Empfohlen
 ist ein eigener Key für MCP: dann steht im Protokoll und in der Liste der
 Vorgänge, was über ein Sprachmodell kam, und er lässt sich zurückziehen, ohne
@@ -124,11 +124,11 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `get_sync` | lesen | Abgleich zwischen Knoten: Rolle, Folgeknoten mit Zustand, Läufe |
 | `start_sync` | schreiben | „Jetzt abgleichen", nur auf einem Hauptknoten → `runId` |
 | `get_sync_run` | lesen | Stand eines Laufs des Abgleichs, mit `waitSeconds` |
-| `get_settings` | lesen | Einstellungen von HAPM und Stand des Mailversands |
+| `get_settings` | lesen | Einstellungen von Tyto und Stand des Mailversands |
 | `update_settings` | schreiben | Teil-Patch, ohne Adresse, SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`) und SMTP-Passwort. Wer den Server umstellt, bekommt die Mails zum Zurücksetzen eines Passworts, also ein Konto. |
 | `update_certificate_settings` | schreiben | Herkunft der Zertifikate, ACME-Server, ohne EAB |
 | `send_test_mail` | schreiben | Testmail an eine Adresse |
-| `check_address` | lesen | Prüfung einer neuen Adresse für HAPM |
+| `check_address` | lesen | Prüfung einer neuen Adresse für Tyto |
 | `get_haproxy_container` | lesen | Container von HAProxy, auf Wunsch mit Ausgabe |
 | `restart_haproxy` | schreiben | Neustart des Containers |
 | `get_haproxy_log` | lesen | letzte Zeilen des Logs, gefiltert |
@@ -157,7 +157,7 @@ Welche Route zu welchem Werkzeug gehört:
 | Abgleich zwischen Knoten | `GET`/`POST sync`, `GET sync/runs/<id>` | `get_sync`, `start_sync`, `get_sync_run` |
 | Einstellungen | `GET`/`PATCH settings`, `PUT settings/certificates` | `get_settings`, `update_settings`, `update_certificate_settings` |
 | Benachrichtigungen | `POST mail/test` (Stand in `GET settings`) | `send_test_mail` |
-| Adresse von HAPM | `GET settings/address?domain=` | `check_address` |
+| Adresse von Tyto | `GET settings/address?domain=` | `check_address` |
 | HAProxy-Container | `GET`/`POST system/haproxy` | `get_haproxy_container`, `restart_haproxy` |
 | Log | `GET haproxy/log` | `get_haproxy_log` |
 | Protokoll | `GET audit` | `list_audit_log` |
@@ -227,8 +227,8 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 |---|---|
 | Geheimnisse anlegen oder ausgeben: DNS-Tokens (Zonen anbinden, Token tauschen), DNS-Zugangsdaten für Wildcards, SMTP-Passwort, EAB-Schlüssel, Sicherungsschlüssel, API-Keys erzeugen | Ein Geheimnis gehört nicht in den Verlauf eines Sprachmodells und nicht in ein Skript. Gelesen wird nur, ob es gesetzt ist (`smtpPassSet`, bei der Sicherung `encrypted`). Den Sicherungsschlüssel zu entfernen geht aus demselben Grund nicht: danach lägen die Sicherungen wieder im Klartext im Ordner. Zu den Wildcard-Zugangsdaten außerdem [`reverse-proxy-api.md`](reverse-proxy-api.md), „Was es hier bewusst nicht gibt“. |
 | Zertifikate hochladen, hochgeladene entfernen | Der private Schlüssel stünde im Rumpf oder im Verlauf. Und was die API nicht hochladen kann, soll sie nicht löschen, weil sie es nicht zurückbringt. Zertifikate von acme.sh entfernen geht (`delete_certificate`), aber nur, wenn kein Ziel sie hält. Zertifizierungsstellen für die Prüfung der Ziele gehen dagegen (`upload_certificate_authority`): in ihrer Datei steht kein Schlüssel, ein privater wird abgelehnt, und ein Key kann ein Ziel ohnehin auf „nicht prüfen" stellen. |
-| Sicherung zurückspielen | Die Oberfläche verlangt dafür das Passwort eines Menschen, und ein Key hat keins. Das Zurückspielen ersetzt die Datenbank samt Konten und API-Keys (der Key, der es auslöst, ist danach womöglich ungültig) und startet HAPM neu. Wer zurückspielt, sieht vorher in der Oberfläche, was im Archiv steht. Sichern, Einstellungen und Läufe gehen. |
-| Adresse von HAPM ändern (Umzug) | Er ändert die Adresse, über die API und MCP selbst erreichbar sind, und löscht alle Passkeys. Den Stand eines laufenden Umzugs liest die API auch nicht: wer ihn liest, gibt das alte Ziel zum Entfernen frei, und das soll das Fenster tun, das umzieht. Die Prüfung einer neuen Domain geht (`check_address`), die aktuelle Adresse steht in `get_settings`. |
+| Sicherung zurückspielen | Die Oberfläche verlangt dafür das Passwort eines Menschen, und ein Key hat keins. Das Zurückspielen ersetzt die Datenbank samt Konten und API-Keys (der Key, der es auslöst, ist danach womöglich ungültig) und startet Tyto neu. Wer zurückspielt, sieht vorher in der Oberfläche, was im Archiv steht. Sichern, Einstellungen und Läufe gehen. |
+| Adresse von Tyto ändern (Umzug) | Er ändert die Adresse, über die API und MCP selbst erreichbar sind, und löscht alle Passkeys. Den Stand eines laufenden Umzugs liest die API auch nicht: wer ihn liest, gibt das alte Ziel zum Entfernen frei, und das soll das Fenster tun, das umzieht. Die Prüfung einer neuen Domain geht (`check_address`), die aktuelle Adresse steht in `get_settings`. |
 | Benutzer, Passwörter, zweiter Faktor, Passkeys, Konto | Ein Key ist kein Mensch. Wer über einen Key Konten anlegen oder Passwörter setzen könnte, hätte aus einem zurückziehbaren Schlüssel einen Zugang gemacht, der nach dem Zurückziehen bleibt. |
 | Design der Fehlerseiten, Darstellung (Logo, Farben) | Gestaltung mit Vorschau und Datei-Upload, keine Automatisierung. Die Fehlerseiten im gespeicherten Design neu schreiben geht (`redeploy_error_pages`). |
 | GeoIP-Tabelle hochladen oder zurücksetzen | Der Upload ist eine Datei von 4,5 MB für Server ohne Zugang nach außen, das Zurücksetzen der Weg zurück nach einem falschen Upload. Erneuern und der Schalter gehen. |
@@ -244,7 +244,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 
 - **Dasselbe Token wie die API, kein OAuth.** Ein zweites Token-System hieße
   zwei Seiten zum Zurückziehen, und das eine, das man vergisst. OAuth bräuchte
-  einen Autorisierungsserver in HAPM für einen Zugang, den ein Mensch ohnehin
+  einen Autorisierungsserver in Tyto für einen Zugang, den ein Mensch ohnehin
   einmal einträgt. Die Clients, um die es geht, können einen festen
   `Authorization`-Header schicken.
 - **`requireServiceToken(request)` steht als Erstes im POST**, wie unter
@@ -254,7 +254,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
   Historie und Audit tragen damit den Namen des Tokens, genau wie bei der API.
   Lesende Werkzeuge schreiben kein Audit, aus demselben Grund wie die lesenden
   Routen: `get_run` wird gepollt.
-- **Ein 401 trägt `WWW-Authenticate: Bearer realm="HAPM"`**, ohne
+- **Ein 401 trägt `WWW-Authenticate: Bearer realm="Tyto"`**, ohne
   `resource_metadata`. Ein Client, der das liest, weiß, dass er ein Token
   schicken soll, und sucht keinen Autorisierungsserver, den es nicht gibt.
 
@@ -268,7 +268,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
   JSON-RPC-Umsetzung war damit nicht nötig.
 - **Zustandslos.** Je POST entstehen `McpServer` und Transport neu
   (`sessionIdGenerator: undefined`) und werden nach der Antwort geschlossen.
-  Eine Sitzung im Speicher hielte nach einem Neustart von HAPM nichts mehr,
+  Eine Sitzung im Speicher hielte nach einem Neustart von Tyto nichts mehr,
   wovon der Client etwas wüsste, und ein Server, der den Actor eines anderen
   Tokens festhält, wäre die eine Stelle, an der ein Aufruf unter fremdem Namen
   ins Audit gerät.
@@ -313,7 +313,7 @@ Zwei Abbildungen sind Absicht:
 - Ein fehlendes `passwordLock` bleibt fehlend und wird nicht zu `null`: fehlt
   es, bleibt die Art der Sperre, `null` stellt auf Admin-IPs um.
 
-`serverId` gibt es in den Werkzeugen nicht. HAPM verwaltet genau ein HAProxy,
+`serverId` gibt es in den Werkzeugen nicht. Tyto verwaltet genau ein HAProxy,
 und ein Parameter, der nur einen Wert kennt, ist für ein Modell eine Frage zu
 viel.
 

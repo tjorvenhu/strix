@@ -299,7 +299,7 @@ function Backup() {
       {!data.available && (
         <div className="alert alert-warning sys-block">
           <AlertTriangle size={16} strokeWidth={1.5} />
-          <span>{t('Die Sicherung braucht Docker. HAPM läuft gerade nicht in einem Container.')}</span>
+          <span>{t('Die Sicherung braucht Docker. Tyto läuft gerade nicht in einem Container.')}</span>
         </div>
       )}
 
@@ -438,7 +438,7 @@ function Backup() {
           <div className="card-body">
             <dl className="detail-grid">
               <dt>{t('Datenbank')}</dt>
-              <dd>{t('Die Datenbank von HAPM: Konten, Einstellungen, Historie.')}</dd>
+              <dd>{t('Die Datenbank von Tyto: Konten, Einstellungen, Historie.')}</dd>
               <dt>{t('Schlüssel')}</dt>
               <dd>
                 {rich('{file}, der Schlüssel zu den verschlüsselten Einstellungen.', {

@@ -39,7 +39,7 @@ describe('parseSender', () => {
   });
 
   it('schreibt den Absender mit dem Produktnamen, wenn keiner angegeben ist', () => {
-    expect(formatSender({ name: null, address: 'hapm@example.org' })).toBe('"HAPM" <hapm@example.org>');
+    expect(formatSender({ name: null, address: 'hapm@example.org' })).toBe('"Tyto" <hapm@example.org>');
     expect(formatSender({ name: 'Proxy', address: 'hapm@example.org' })).toBe('"Proxy" <hapm@example.org>');
   });
 });
@@ -66,7 +66,7 @@ describe('smtpConfig', () => {
       security: 'starttls',
       user: 'hapm',
       pass: 'streng-geheim',
-      from: '"HAPM" <hapm@example.org>',
+      from: '"Tyto" <hapm@example.org>',
     });
   });
 

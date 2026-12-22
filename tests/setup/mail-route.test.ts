@@ -73,7 +73,7 @@ const ACCOUNT = {
   smtpSecurity: 'tls',
   smtpUser: 'hapm',
   smtpPass: 'geheim-123',
-  mailFrom: 'HAPM <hapm@example.org>',
+  mailFrom: 'Tyto <hapm@example.org>',
 };
 
 beforeEach(() => {

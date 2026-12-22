@@ -56,7 +56,7 @@ const POLL_IDLE_MS = 30_000;
 const POLL_RUNNING_MS = 2000;
 
 const ROLE_CHOICES: { value: SyncRole; text: string; icon: typeof Server }[] = [
-  { value: 'single', text: msgid('Kein Abgleich. HAPM verwaltet nur diesen Knoten.'), icon: Server },
+  { value: 'single', text: msgid('Kein Abgleich. Tyto verwaltet nur diesen Knoten.'), icon: Server },
   { value: 'primary', text: msgid('Hier wird geändert. Der Stand geht an die Folgeknoten.'), icon: ArrowUpFromLine },
   { value: 'replica', text: msgid('Übernimmt den Stand des Hauptknotens. Hier wird nichts geändert.'), icon: ArrowDownToLine },
 ];
@@ -66,7 +66,7 @@ type Plural = Translator['plural'];
 function warningText(warning: SyncWarning, t: Translator['t'], plural: Plural): string {
   switch (warning.code) {
     case 'hapm_version':
-      return t('HAPM: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
+      return t('Tyto: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
     case 'haproxy_version':
       return t('HAProxy: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
     case 'crowdsec_off':
@@ -404,7 +404,7 @@ function Sync() {
           <dd>{t(SYNC_ROLE_LABELS[data.role])}</dd>
           <dt>{t('Name')}</dt>
           <dd>{data.node.name}</dd>
-          <dt>HAPM</dt>
+          <dt>Tyto</dt>
           <dd>{data.node.hapmVersion}</dd>
         </dl>
       </div>
@@ -519,7 +519,7 @@ function Sync() {
                               )}
                             </td>
                             <td data-label={t('Fassungen')}>
-                              <span className="sys-num">HAPM {peer.hapmVersion ?? MISSING}</span>
+                              <span className="sys-num">Tyto {peer.hapmVersion ?? MISSING}</span>
                               <div className="detail-sub">HAProxy {peer.haproxyVersion ?? MISSING}</div>
                             </td>
                             <td data-label="actions">
@@ -719,7 +719,7 @@ function Sync() {
               <div className="alert alert-info">
                 <span>
                   {t(
-                    'Welcher Knoten die gemeinsame Adresse hält, entscheidet nicht HAPM, sondern keepalived oder ein Load Balancer davor.'
+                    'Welcher Knoten die gemeinsame Adresse hält, entscheidet nicht Tyto, sondern keepalived oder ein Load Balancer davor.'
                   )}
                 </span>
               </div>
@@ -959,7 +959,7 @@ function Sync() {
             <div className="modal-body">
               <div className="alert alert-warning sys-block">
                 {t(
-                  'Jetzt kopieren und auf dem Hauptknoten unter „Abgleich“ eintragen. Nach dem Schließen zeigt HAPM ihn nicht wieder, es bleibt nur, einen neuen zu erzeugen.'
+                  'Jetzt kopieren und auf dem Hauptknoten unter „Abgleich“ eintragen. Nach dem Schließen zeigt Tyto ihn nicht wieder, es bleibt nur, einen neuen zu erzeugen.'
                 )}
               </div>
               <div className="form-group">

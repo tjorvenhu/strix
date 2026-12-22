@@ -86,9 +86,9 @@ export const proxyForms: Dictionary = {
   'Gesperrt mit Passwort. Hier lösen.': 'Locked with password. Unlock here.',
   'Gesperrt auf {addresses}. Hier lösen.': 'Locked to {addresses}. Unlock here.',
   'Offen für alle. Hier sperren: auf Admin-IPs oder mit Passwort.': 'Open to everyone. Lock here: to admin IPs or with a password.',
-  'Oberfläche von HAPM': 'HAPM interface',
-  'HAPM ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.':
-    'HAPM is reachable through this target ({url}). It cannot be removed.',
+  'Oberfläche von Tyto': 'Tyto interface',
+  'Tyto ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.':
+    'Tyto is reachable through this target ({url}). It cannot be removed.',
   '{locked} von {total} gesperrt': '{locked} of {total} locked',
   'Besucher sehen eine Passwortabfrage': 'Visitors see a password prompt',
   'Passwortabfrage für: {domains}': 'Password prompt for: {domains}',
@@ -115,10 +115,10 @@ export const proxyForms: Dictionary = {
   'Routen': 'Routes',
   'Alle Domains öffnen': 'Open all domains',
   'Statistik dieses Dienstes': 'Statistics of this service',
-  'Nicht entfernbar: Oberfläche von HAPM. Die Adresse steht unter Allgemein.':
-    'Cannot be removed: HAPM interface. The address is under General.',
-  'Nicht über HAPM angelegt: ACL, Weiche oder Backend folgen nicht dem erwarteten Schema':
-    'Not created by HAPM: ACL, use_backend rule or backend do not follow the expected pattern',
+  'Nicht entfernbar: Oberfläche von Tyto. Die Adresse steht unter Allgemein.':
+    'Cannot be removed: Tyto interface. The address is under General.',
+  'Nicht über Tyto angelegt: ACL, Weiche oder Backend folgen nicht dem erwarteten Schema':
+    'Not created by Tyto: ACL, use_backend rule or backend do not follow the expected pattern',
 
   // Karte einer TCP-Weiterleitung (`StreamCard.tsx`)
   'HAProxy erreicht alle Ziele dieser Weiterleitung': 'HAProxy reaches all targets of this forward',
@@ -229,8 +229,8 @@ export const proxyForms: Dictionary = {
     'The certificate is named after it, it is the Host header of the healthcheck, and the service ID that names ACL and backend is derived from it.',
   'Dienst-ID: {id}': 'Service ID: {id}',
   'Weitere Domains': 'Additional domains',
-  'Über dieses Ziel ist die Oberfläche von HAPM erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.':
-    'The HAPM interface is reachable through this target ({url}). The domain {host} therefore stays in the list. The address can be changed under General.',
+  'Über dieses Ziel ist die Oberfläche von Tyto erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.':
+    'The Tyto interface is reachable through this target ({url}). The domain {host} therefore stays in the list. The address can be changed under General.',
   'DNS-Hook für die Wildcard': 'DNS hook for the wildcard',
   'Zertifikat über DNS': 'Certificate via DNS',
   'Es ist kein DNS-Hook von acme.sh eingerichtet. Eine Wildcard lässt Let’s Encrypt nur über DNS-01 ausstellen.':
@@ -381,7 +381,7 @@ export const proxyForms: Dictionary = {
   // Länder-Tabelle (`GeoipPanel.tsx`)
   'Von db-ip.com geholt': 'Fetched from db-ip.com',
   'Von Hand hochgeladen': 'Uploaded manually',
-  'Mit HAPM mitgeliefert': 'Bundled with HAPM',
+  'Mit Tyto mitgeliefert': 'Bundled with Tyto',
   'Wird jeden Monat selbsttätig erneuert.': 'Renewed automatically every month.',
   'Das selbsttätige Erneuern ist abgeschaltet.': 'Automatic renewal is turned off.',
   'Keine Tabelle vorhanden. {renewal}': 'No table available. {renewal}',
@@ -393,27 +393,27 @@ export const proxyForms: Dictionary = {
   'Länder-Tabelle ist aktuell': 'Country table is up to date',
   'Stand {version}. Eine neuere Datei gibt es bei DB-IP noch nicht.': 'Version {version}. DB-IP does not have a newer file yet.',
   'Erneuern fehlgeschlagen': 'Renewal failed',
-  'HAPM erneuert die Länder-Tabelle wieder selbst.': 'HAPM renews the country table automatically again.',
-  'HAPM lädt die Länder-Tabelle nicht mehr selbst.': 'HAPM no longer downloads the country table automatically.',
+  'Tyto erneuert die Länder-Tabelle wieder selbst.': 'Tyto renews the country table automatically again.',
+  'Tyto lädt die Länder-Tabelle nicht mehr selbst.': 'Tyto no longer downloads the country table automatically.',
   'Umschalten fehlgeschlagen': 'Switching failed',
   '„{file}“ nennt keinen Stand. Erwartet wird der Monat im Dateinamen, so wie DB-IP ihn ausliefert: dbip-country-lite-2026-08.csv.gz':
     '“{file}” does not state a version. The month is expected in the file name, the way DB-IP delivers it: dbip-country-lite-2026-08.csv.gz',
   '{v4} IPv4- und {v6} IPv6-Bereiche übernommen.': 'Imported {v4} IPv4 and {v6} IPv6 ranges.',
   'Die Datei konnte nicht gelesen werden.': 'The file could not be read.',
   'Auf die mitgelieferte Tabelle zurück?': 'Go back to the bundled table?',
-  'Danach gilt die mitgelieferte Fassung. Sie ist in der Regel älter. Beim nächsten selbsttätigen Abruf holt HAPM wieder die aktuelle.':
-    'The bundled version then applies. It is usually older. On the next automatic download, HAPM fetches the current one again.',
+  'Danach gilt die mitgelieferte Fassung. Sie ist in der Regel älter. Beim nächsten selbsttätigen Abruf holt Tyto wieder die aktuelle.':
+    'The bundled version then applies. It is usually older. On the next automatic download, Tyto fetches the current one again.',
   'Danach gilt wieder die mitgelieferte Fassung. Sie ist in der Regel älter, die Länder in der Statistik werden dadurch ungenauer. Sonst ändert sich nichts.':
     'The bundled version then applies again. It is usually older, so the countries in the statistics become less accurate. Nothing else changes.',
   'Es gilt wieder die mitgelieferte Tabelle.': 'The bundled table applies again.',
   'Länder-Tabelle': 'Country table',
-  'Aus ihr macht die Statistik aus einer Adresse ein Land. Nachgeschlagen wird in HAPM selbst: keine Besucheradresse geht an einen fremden Dienst.':
-    'The statistics use it to turn an address into a country. The lookup happens in HAPM itself: no visitor address is sent to a third-party service.',
+  'Aus ihr macht die Statistik aus einer Adresse ein Land. Nachgeschlagen wird in Tyto selbst: keine Besucheradresse geht an einen fremden Dienst.':
+    'The statistics use it to turn an address into a country. The lookup happens in Tyto itself: no visitor address is sent to a third-party service.',
   'Jetzt erneuern': 'Renew now',
   'Der Zustand der Länder-Tabelle konnte nicht geladen werden.': 'The state of the country table could not be loaded.',
   'Der letzte Abruf am {time} ist gescheitert.': 'The last download on {time} failed.',
   'Der letzte Abruf ist gescheitert.': 'The last download failed.',
-  'HAPM versucht es einmal am Tag wieder.': 'HAPM tries again once a day.',
+  'Tyto versucht es einmal am Tag wieder.': 'Tyto tries again once a day.',
   'Die Tabelle ist veraltet.': 'The table is outdated.',
   'Adressbereiche werden laufend neu vergeben, die Länder in der Statistik stimmen mit der Zeit seltener.':
     'Address ranges are reassigned all the time, so the countries in the statistics become less accurate over time.',
@@ -432,10 +432,10 @@ export const proxyForms: Dictionary = {
   '{time} von {user}': '{time} by {user}',
   '{time}, selbsttätig': '{time}, automatically',
   'Selbsttätig erneuern': 'Renew automatically',
-  'Solange die Tabelle nicht vom laufenden Monat ist, fragt HAPM einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt die Tabelle auf ihrem Stand, bis sie von Hand erneuert wird.':
-    'As long as the table is not from the current month, HAPM asks db-ip.com for the new file once a day. DB-IP publishes it at the start of the month. Visitor addresses do not leave the server. When turned off, the table stays at its version until it is renewed manually.',
-  'HAPM lädt einmal im Monat eine Datei von db-ip.com.':
-    'HAPM downloads a file from db-ip.com once a month.',
+  'Solange die Tabelle nicht vom laufenden Monat ist, fragt Tyto einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt die Tabelle auf ihrem Stand, bis sie von Hand erneuert wird.':
+    'As long as the table is not from the current month, Tyto asks db-ip.com for the new file once a day. DB-IP publishes it at the start of the month. Visitor addresses do not leave the server. When turned off, the table stays at its version until it is renewed manually.',
+  'Tyto lädt einmal im Monat eine Datei von db-ip.com.':
+    'Tyto downloads a file from db-ip.com once a month.',
   'Von Hand hochladen': 'Upload manually',
   'Der Datensatz „IP to Country Lite“ von DB-IP, monatlich und kostenlos. Die Datei wird genommen, wie sie kommt: gepackt (.csv.gz) oder ausgepackt. Der Monat muss im Dateinamen stehen, nur dort ist der Stand des Datensatzes vermerkt.':
     'The “IP to Country Lite” dataset from DB-IP, monthly and free. The file is taken as it comes: compressed (.csv.gz) or uncompressed. The month must be in the file name, it is the only place where the version of the dataset is recorded.',
@@ -510,7 +510,7 @@ export const proxyForms: Dictionary = {
   'Weiter zum Zugriff': 'Continue to access',
   'Löst noch nicht auf.': 'Does not resolve yet.',
   'Weitere Domain': 'Additional domain',
-  'Worauf jede Domain zeigt, und ob HAPM den Eintrag setzt.': 'Where each domain points, and whether HAPM sets the record.',
+  'Worauf jede Domain zeigt, und ob Tyto den Eintrag setzt.': 'Where each domain points, and whether Tyto sets the record.',
   'Der Eintrag steht schon in {zone}.': 'The record already exists in {zone}.',
   'Dort steht ein {type}-Eintrag, er bleibt.': 'There is a {type} record there, it stays.',
   'Die Zone {zone} ist nicht lesbar.': 'The zone {zone} cannot be read.',

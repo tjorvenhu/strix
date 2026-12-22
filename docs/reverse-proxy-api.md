@@ -25,7 +25,7 @@ Zwei Dinge vorweg:
 
 ## Zugang
 
-Ein API-Key, ausgestellt in HAPM unter **Reverse-Proxy → API und MCP**
+Ein API-Key, ausgestellt in Tyto unter **Reverse-Proxy → API und MCP**
 (`/reverse-proxy/api`). Im Reiter „Endpunkte“ (`?bereich=endpunkte`) stehen
 auch die fertige Basis-URL zum Kopieren und die Liste der Endpunkte. Verwaltet werden dieselben Token auch unter
 `/service-tokens`. Der Klartext erscheint genau einmal, in der Antwort auf
@@ -41,7 +41,7 @@ Authorization-Header für sich beansprucht.
 
 - **Kein CSRF-Token.** Der schützt einen Browser mit Cookie; hier gibt es
   weder das eine noch das andere.
-- **Basis-URL ist die Adresse, unter der HAPM erreichbar ist.**
+- **Basis-URL ist die Adresse, unter der Tyto erreichbar ist.**
 - **20 Fehlversuche je Adresse und Stunde**, danach `429`. Gezählt werden nur
   Fehlversuche, ein Dienst sperrt sich also nicht durch Arbeit selbst aus.
 - Ein zurückgezogenes Token antwortet mit `401`, genau wie ein unbekanntes. Der
@@ -60,11 +60,11 @@ Adresse, die angekommen ist:
 
 Zwei Dinge sind dabei zu wissen, bevor man eine Liste einträgt:
 
-- **Verglichen wird die Adresse, die bei HAPM ankommt** (`getClientIP` in
+- **Verglichen wird die Adresse, die bei Tyto ankommt** (`getClientIP` in
   `lib/audit.ts`): über das eigene HAProxy der **rechteste**
-  `X-Forwarded-For`-Eintrag, direkt über den Port von HAPM die Gegenstelle der
+  `X-Forwarded-For`-Eintrag, direkt über den Port von Tyto die Gegenstelle der
   Verbindung. Der linkeste Eintrag ist vom Aufrufer frei wählbar; eine Freigabe,
-  die sich mit einem Header umgehen lässt, wäre keine. `X-Real-IP` liest HAPM
+  die sich mit einem Header umgehen lässt, wäre keine. `X-Real-IP` liest Tyto
   nie. Daraus folgt eine Bedingung an die globalen HTTPS-Zeilen: sie müssen
   `X-Forwarded-For` setzen (so die Grundkonfiguration) oder anhängen
   (`option forwardfor`). Wenn unklar ist,
@@ -97,7 +97,7 @@ gedacht, nicht zum Auswerten — verzweigt wird über den HTTP-Status:
 | `401` | Token fehlt, ist unbekannt oder zurückgezogen |
 | `403` | Das Token gilt, aber die Adresse des Aufrufers ist nicht freigegeben |
 | `404` | Diese Dienst-ID oder diesen Lauf gibt es nicht, oder `serverId` ist nicht `local` |
-| `409` | Konflikt in der Konfiguration: ID belegt, Domain gehört einem anderen Eintrag, Eintrag nicht bearbeitbar, Ziel der Oberfläche von HAPM (`surface`) |
+| `409` | Konflikt in der Konfiguration: ID belegt, Domain gehört einem anderen Eintrag, Eintrag nicht bearbeitbar, Ziel der Oberfläche von Tyto (`surface`) |
 | `429` | Zu viele Fehlversuche |
 | `502` | Die Konfiguration von HAProxy ist nicht lesbar |
 
@@ -187,7 +187,7 @@ type Proxy = {
 
 `acmeReady: false` schließt nur die Einträge **mit Domain** aus. Eine
 TCP-Weiterleitung braucht kein Zertifikat und geht auch dann. acme.sh richtet
-HAPM beim Start selbst ein; `false` heißt, dass diese Einrichtung gescheitert
+Tyto beim Start selbst ein; `false` heißt, dass diese Einrichtung gescheitert
 ist.
 
 ### `GET /services`
@@ -244,7 +244,7 @@ type Service = {
   backendVerifyHost: string | null;
   editable: boolean;           // false → PATCH wird abgelehnt
   removable: boolean;          // false → DELETE wird abgelehnt
-  // true: über dieses Ziel läuft die Adresse von HAPM. DELETE wird abgelehnt,
+  // true: über dieses Ziel läuft die Adresse von Tyto. DELETE wird abgelehnt,
   // auch bei removable: true, ebenso ein PATCH ohne die Domain der Adresse.
   surface: boolean;
   shadowedBy: string | null;   // ein Eintrag weiter oben nimmt ihm den Verkehr weg
@@ -292,7 +292,7 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
 ```
 
 **`serviceId` in der Antwort ist die ID, unter der der Eintrag angelegt wird.**
-Ohne `id` im Rumpf vergibt HAPM sie aus der Hauptdomain, wie im Dialog:
+Ohne `id` im Rumpf vergibt Tyto sie aus der Hauptdomain, wie im Dialog:
 `shop.kunde.example` wird `shop_kunde_example`, `*.kunde.example` wird
 `wildcard_kunde_example`, ist sie vergeben, kommt `_2`, `_3` dran. Unter dieser
 ID steht der Eintrag danach in `GET /services/<id>`, und sie ändert sich nicht,
@@ -352,9 +352,9 @@ Zeilen, die dieser Weg nicht abbilden kann (`extras` sagt welche), und sie ginge
 beim Speichern verloren. Löschen bleibt trotzdem erlaubt.
 
 Domains, die aus der Liste fallen, verlieren ihren DNS-Eintrag — aber nur, wenn
-HAPM ihn selbst gesetzt hat.
+Tyto ihn selbst gesetzt hat.
 
-Bei `surface: true` muss die Domain aus der Adresse von HAPM in `domains`
+Bei `surface: true` muss die Domain aus der Adresse von Tyto in `domains`
 bleiben (oder von einer Wildcard darin getroffen werden), sonst `409`. Alles
 andere an dem Eintrag lässt sich ändern.
 
@@ -366,13 +366,13 @@ andere an dem Eintrag lässt sich ändern.
 
 **`removeDns` fehlt heißt: die DNS-Einträge bleiben stehen.** Der Dialog belegt
 den Haken mit „ja" vor, weil ein Mensch ihn sieht und abwählen kann; ein Aufruf
-ohne das Feld hat nichts gesagt. Entfernt wird ohnehin nur, was HAPM
+ohne das Feld hat nichts gesagt. Entfernt wird ohnehin nur, was Tyto
 selbst gesetzt hat — ein A-Eintrag von Hand bleibt stehen und sagt das als
 Schritt.
 
 **Das Ziel der Oberfläche lässt sich nicht entfernen** (`surface: true`, `409`).
-Über es ist HAPM selbst erreichbar. Welches Ziel das ist, ergibt sich aus der
-Adresse von HAPM in den Einstellungen, nicht aus einem Namen. Wer es wirklich
+Über es ist Tyto selbst erreichbar. Welches Ziel das ist, ergibt sich aus der
+Adresse von Tyto in den Einstellungen, nicht aus einem Namen. Wer es wirklich
 loswerden will, ändert zuerst diese Adresse in der Oberfläche unter
 „Allgemein". Danach lässt sich das Ziel entfernen. Über die API geht das nicht. Siehe
 [`reverse-proxy.md`](reverse-proxy.md), „Das Ziel der Oberfläche ist geschützt".
@@ -434,11 +434,11 @@ POST /streams
 → data: { runId: string; serverId: string; streamId: string }
 ```
 
-Ohne `id` vergibt HAPM die Kennung aus dem Port (`tcp_5432`, ist sie vergeben,
+Ohne `id` vergibt Tyto die Kennung aus dem Port (`tcp_5432`, ist sie vergeben,
 `tcp_5432_2`) und nennt sie als `streamId`. Sie bleibt, auch wenn sich der Port
 später ändert.
 
-**`allowedSources` wegzulassen ist erlaubt und heißt „von überall".** HAPM setzt
+**`allowedSources` wegzulassen ist erlaubt und heißt „von überall".** Tyto setzt
 dir nichts vor: welche Absender an diesen Port dürfen, weißt nur
 du. Welche der beiden Formen es war, steht im Protokoll.
 
@@ -702,7 +702,7 @@ Token weg, und auffallen würde es zwei Monate später.
 | `passwordLock` | Nur beim Ändern von Belang. **Fehlt das Feld, bleibt die Art der Sperre, wie sie ist**: ein Eintrag mit Passwort behält es, einer auf Admin-IPs bleibt dort. Wer GET, ändern, PATCH macht, muss also nichts tun. `"unchanged"` verlangt ausdrücklich, dass das bestehende Passwort bleibt (`409`, wenn keins da ist). `null` stellt auf die Admin-IPs um. Ein Hash oder Cookie-Wert wird nie angenommen. |
 | `responseHeaders`, `requestHeaders` | Feste Header an den Besucher bzw. an das Ziel, je `{ name, value }`, höchstens 20 je Richtung. Sie stehen in jedem Backend des Eintrags, auch in denen der Pfad-Regeln. `name`: Buchstaben, Ziffern, Bindestrich, je Richtung nur einmal; Header der Übertragung (`Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade` …) werden abgelehnt. `value`: druckbares ASCII, bis 1024 Zeichen, **wörtlich**: `%[src]` kommt als Text an und wird nicht ausgewertet. Ein Header der Antwort, den die globalen Einstellungen auch setzen, wird von dort überschrieben; einer der Anfrage ersetzt den globalen. Leere Einträge (`name` und `value` leer) fallen weg. |
 | `tunnel` | `true` schreibt `timeout tunnel 1h` in jedes Backend des Eintrags. Ohne das reißen WebSocket, Terminal und Live-Ansicht nach der Zeit aus dem `defaults`-Block ab, üblicherweise nach einer Minute ohne Daten. |
-| `app` | Welche Anwendung hinter dem Ziel läuft, eine Kennung aus `apps` von `GET /crowdsec/rules` (etwa `nextcloud`, `wordpress`). Steht als `# hapm-app: <id>` im Backend. HAPM holt danach die Ausnahmen von CrowdSec gegen bekannte Fehlsperren und lässt sie, wo CrowdSec das erlaubt, nur für dieses Ziel gelten (siehe docs/crowdsec.md, „Anwendungen“). **Fehlt das Feld, `null` oder leer: keine.** Wie bei den übrigen Feldern heißt ein PATCH ohne `app`, dass die Anwendung entfernt wird. Eine unbekannte Kennung ergibt `400`, bei einer Weiterleitung fällt das Feld weg. |
+| `app` | Welche Anwendung hinter dem Ziel läuft, eine Kennung aus `apps` von `GET /crowdsec/rules` (etwa `nextcloud`, `wordpress`). Steht als `# hapm-app: <id>` im Backend. Tyto holt danach die Ausnahmen von CrowdSec gegen bekannte Fehlsperren und lässt sie, wo CrowdSec das erlaubt, nur für dieses Ziel gelten (siehe docs/crowdsec.md, „Anwendungen“). **Fehlt das Feld, `null` oder leer: keine.** Wie bei den übrigen Feldern heißt ein PATCH ohne `app`, dass die Anwendung entfernt wird. Eine unbekannte Kennung ergibt `400`, bei einer Weiterleitung fällt das Feld weg. |
 | `preset` | Nur noch angenommen, nie gemeldet: `nextcloud` wird zu den beiden Headern der Antwort, `coolify` zu `tunnel: true`, `default` zu nichts. Ein anderer Wert ergibt `400`. |
 | `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/hapm-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
@@ -734,7 +734,7 @@ Token weg, und auffallen würde es zwei Monate später.
   deshalb stehen, solange ein anderer Eintrag es braucht — das steht als Schritt
   im Lauf und ist kein Fehler.
 - **Umbenennen einer Gruppe gibt es nicht.** Anlegen und Entfernen, sonst nichts.
-- **Das Ziel der Oberfläche von HAPM bleibt stehen.** `DELETE` darauf, ein
+- **Das Ziel der Oberfläche von Tyto bleibt stehen.** `DELETE` darauf, ein
   `PATCH`, das ihm die Domain der Oberfläche nimmt, und `DELETE /scopes` auf
   seine Gruppe enden mit `409`. Vorher `surface` am Eintrag lesen.
 - **Ein belegter Port fällt `haproxy -c` nicht auf.** Die Prüfung liest die
@@ -772,7 +772,7 @@ async function hapm<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = await res.json();
   // Die Meldung ist bereits ein deutscher Satz — durchreichen, nicht ersetzen.
   if (!res.ok || !body.success) {
-    throw new Error(body.error ?? `HAPM antwortete mit ${res.status}`);
+    throw new Error(body.error ?? `Tyto antwortete mit ${res.status}`);
   }
   return body.data as T;
 }
@@ -801,7 +801,7 @@ export async function createProxyTarget(input: {
   domains: string[];
   target: string;
 }) {
-  // Ohne `id`: HAPM leitet sie aus domains[0] ab und nennt sie in der Antwort.
+  // Ohne `id`: Tyto leitet sie aus domains[0] ab und nennt sie in der Antwort.
   const { runId, serviceId } = await hapm<{ runId: string; serviceId: string }>('/services', {
     method: 'POST',
     body: JSON.stringify({
@@ -820,7 +820,7 @@ export async function createProxyTarget(input: {
 
 Zwei Dinge daran sind Absicht: das Timeout liegt **über** den fünf Minuten, die
 allein die Zertifikatsausstellung dauern darf, und ein Timeout wirft, ohne
-aufzuräumen — der Vorgang läuft in HAPM weiter, und ihn hier für gescheitert
+aufzuräumen — der Vorgang läuft in Tyto weiter, und ihn hier für gescheitert
 zu erklären hieße, ihn zweimal zu starten.
 
 ## Für den, der die Routen ändert
@@ -830,7 +830,7 @@ zu erklären hieße, ihn zweimal zu starten.
 Der Baum ist die einzige Fläche, die an `requireSession` vorbeiläuft und dabei
 **schreibt**. Es gibt ihn, damit ein Skript oder ein anderer Dienst ein Ziel
 anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
-**Aufrufer → HAPM**, nie umgekehrt.
+**Aufrufer → Tyto**, nie umgekehrt.
 
 ### Authentifizierung (`lib/service-auth.ts`)
 

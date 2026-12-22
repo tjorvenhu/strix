@@ -1,5 +1,5 @@
 /**
- * Die zuletzt gelesene Adresse von HAPM, für den Fuß der Mails.
+ * Die zuletzt gelesene Adresse von Tyto, für den Fuß der Mails.
  *
  * `renderHapmMail` ist synchron und kann die Einstellungen nicht selbst lesen.
  * `getSettings` legt die Adresse deshalb bei jedem Lesen hier ab. Am

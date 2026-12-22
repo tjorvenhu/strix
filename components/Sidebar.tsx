@@ -3,18 +3,25 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard, Network, BarChart3, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
+  LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
   Plug, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ShieldAlert, ArrowLeftRight, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
-import { ShellSidebar, type ShellNavArea, type ShellNavGroup } from '@/ui/shell/ShellSidebar';
+import { ShellSidebar, ShellStatus, type ShellNavArea, type ShellNavGroup } from '@/ui/shell/ShellSidebar';
 import { ShellProfileMenu } from '@/ui/shell/ShellProfileMenu';
-import { Logo } from '@/ui/primitives/Logo';
 import { msgid } from '@/lib/i18n/translate';
 import { useT } from '@/lib/i18n/react';
 
 /** Die Zähler aus `/api/nav-counts`. */
 type NavCount = 'updates';
+
+/** Was `/api/nav-counts` liefert. `null` heißt unbekannt, nicht „steht". */
+interface NavState {
+  updates?: number;
+  proxy?: { running: boolean | null };
+  crowdsec?: { running: boolean | null } | null;
+  version?: string | null;
+}
 
 interface NavItem {
   label: string;
@@ -44,25 +51,23 @@ const NAV_SECTIONS: NavSection[] = [
     items: [{ label: msgid('Übersicht'), href: '/dashboard', icon: LayoutDashboard }],
   },
   {
-    // Was man einrichtet. Die Einstellungen am Ende, wie in jeder Gruppe.
-    title: msgid('Reverse-Proxy'),
+    // Was durch den Proxy geht: einrichten und zusehen.
+    title: msgid('Verkehr'),
     items: [
       { label: msgid('Ziele'), href: '/reverse-proxy', icon: Network },
-      { label: msgid('Zertifikate'), href: '/reverse-proxy/zertifikate', icon: ShieldCheck },
+      { label: msgid('Statistik'), href: '/reverse-proxy/statistiken', icon: Activity },
+      { label: msgid('Logs'), href: '/reverse-proxy/logs', icon: ScrollText },
       { label: msgid('DNS'), href: '/dns', icon: Globe },
-      { label: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', icon: FileWarning },
-      { label: msgid('CrowdSec'), href: '/reverse-proxy/crowdsec', icon: ShieldAlert, feature: 'crowdsec' },
-      { label: msgid('API und MCP'), href: '/reverse-proxy/api', icon: Plug },
       { label: msgid('Einstellungen'), href: '/reverse-proxy/einstellungen', icon: SlidersHorizontal },
     ],
   },
   {
-    // Was man beobachtet: hier wird nichts eingestellt.
-    title: msgid('Auswertung'),
+    // Was Anfragen abweist und was der Besucher dann sieht.
+    title: msgid('Sicherheit'),
     items: [
-      { label: msgid('Statistik'), href: '/reverse-proxy/statistiken', icon: BarChart3 },
-      { label: msgid('Logs'), href: '/reverse-proxy/logs', icon: ScrollText },
-      { label: msgid('Protokoll'), href: '/protokoll', icon: ClipboardList },
+      { label: msgid('CrowdSec'), href: '/reverse-proxy/crowdsec', icon: ShieldAlert, feature: 'crowdsec' },
+      { label: msgid('Zertifikate'), href: '/reverse-proxy/zertifikate', icon: ShieldCheck },
+      { label: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', icon: FileWarning },
     ],
   },
   {
@@ -71,8 +76,10 @@ const NAV_SECTIONS: NavSection[] = [
       { label: msgid('Updates'), href: '/updates', icon: PackageCheck, badge: 'updates' },
       { label: msgid('Sicherung'), href: '/backup', icon: DatabaseBackup },
       { label: msgid('Abgleich'), href: '/abgleich', icon: ArrowLeftRight },
+      { label: msgid('Protokoll'), href: '/protokoll', icon: ClipboardList },
       { label: msgid('Benachrichtigungen'), href: '/notifications', icon: Bell },
       { label: msgid('Benutzer'), href: '/users', icon: Users },
+      { label: msgid('API und MCP'), href: '/reverse-proxy/api', icon: Plug },
       { label: msgid('Allgemein'), href: '/system', icon: Settings },
       { label: msgid('Darstellung'), href: '/system/darstellung', icon: Palette },
     ],
@@ -118,6 +125,12 @@ export function activeArea(pathname: string): string | null {
     if (matches && (!best || item.href.length > best.href.length)) best = item;
   }
   return best?.label ?? null;
+}
+
+/** Der Bereich einer Seite, für die Zeile über dem Titel. `null` auf der Übersicht und auf Seiten ohne Eintrag. */
+export function areaSection(pathname: string): string | null {
+  const label = activeArea(pathname);
+  return NAV_SECTIONS.find((section) => section.title !== label && section.items.some((item) => item.label === label))?.title ?? null;
 }
 
 /** Schlüssel, der auch als Teil einer HTML-Kennung taugt. */
@@ -169,7 +182,7 @@ interface SidebarProps {
 
 /**
  * Die Seitenleiste. Aufbau, Verhalten und Aussehen stehen in
- * `ui/shell/ShellSidebar.tsx`. Hier steht nur, was HAPM hereingibt: Gliederung,
+ * `ui/shell/ShellSidebar.tsx`. Hier steht nur, was Tyto hereingibt: Gliederung,
  * Zähler, Logo und Abmelden.
  */
 export default function Sidebar({ userName, userEmail, apiFetch, onSearch, features = {} }: SidebarProps) {
@@ -178,14 +191,14 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
   const { t } = useT();
   const crowdsec = features.crowdsec === true;
   const navigation = useMemo(() => buildNavigation(t, { crowdsec }), [t, crowdsec]);
-  const [counts, setCounts] = useState<Partial<Record<NavCount, number>>>({});
+  const [state, setState] = useState<NavState>({});
 
   useEffect(() => {
     let cancelled = false;
     apiFetch('/api/nav-counts')
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((body) => {
-        if (!cancelled && body.success && body.data) setCounts(body.data);
+        if (!cancelled && body.success && body.data) setState(body.data);
       })
       .catch(() => {});
     return () => {
@@ -198,15 +211,30 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
     router.push('/login');
   };
 
+  const running = (value: boolean | null | undefined) =>
+    value == null
+      ? { tone: 'unknown' as const, value: t('unbekannt') }
+      : value
+        ? { tone: 'ok' as const, value: t('läuft') }
+        : { tone: 'danger' as const, value: t('steht') };
+
   return (
     <ShellSidebar
       root="/dashboard"
       areas={navigation.areas}
       groups={navigation.groups}
-      logo={<Logo width={132} />}
-      counts={Object.entries(counts).map(([key, count]) => ({ key, count: count ?? 0 }))}
+      counts={[{ key: 'updates', count: state.updates ?? 0 }]}
       onSearch={onSearch}
-      footer={
+      version={state.version ? `Tyto ${state.version}` : undefined}
+      status={
+        state.proxy && (
+          <>
+            <ShellStatus label="HAProxy" {...running(state.proxy.running)} />
+            {state.crowdsec && <ShellStatus label="CrowdSec" {...running(state.crowdsec.running)} />}
+          </>
+        )
+      }
+      profile={
         <ShellProfileMenu name={userName} email={userEmail} onLogout={handleLogout}>
           {(close) => (
             <Link

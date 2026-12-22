@@ -37,7 +37,7 @@ function iso(value: unknown): string {
 export async function readAccountRows(db: Sql = sql()): Promise<AccountRows> {
   const [users, accounts, passkeys] = await Promise.all([
     db`select id, name, email, email_verified, image, ${isoColumn(db, 'created_at')} from auth_users order by id`,
-    // Nur der Zugang mit Passwort: einen anderen legt HAPM nicht an.
+    // Nur der Zugang mit Passwort: einen anderen legt Tyto nicht an.
     db`select id, account_id, provider_id, user_id, password, ${isoColumn(db, 'created_at')} from auth_accounts where provider_id = 'credential' order by id`,
     db`select id, name, public_key, user_id, credential_id, counter, device_type, backed_up, transports, ${isoColumn(db, 'created_at')}, aaguid from auth_passkeys order by id`,
   ]);

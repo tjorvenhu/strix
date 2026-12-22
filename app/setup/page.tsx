@@ -102,7 +102,7 @@ const STEP_LABELS: Record<Shown, string> = {
 };
 
 const TITLES: Record<Shown, string> = {
-  account: msgid('HAPM einrichten'),
+  account: msgid('Tyto einrichten'),
   exposure: msgid('Erreichbarkeit'),
   dns: msgid('DNS-Anbieter'),
   certificates: msgid('Zertifikate'),
@@ -192,7 +192,7 @@ export default function SetupPage() {
 
   if (shown === null) {
     return (
-      <AuthCard standalone className="hapm-setup" title={t('HAPM einrichten')}>
+      <AuthCard standalone className="hapm-setup" title={t('Tyto einrichten')}>
         <AuthFormSkeleton />
       </AuthCard>
     );
@@ -238,7 +238,7 @@ export default function SetupPage() {
 
   if (shown === 'account') {
     return (
-      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Legen Sie zuerst das Konto an, mit dem Sie HAPM verwalten.')}>
+      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Legen Sie zuerst das Konto an, mit dem Sie Tyto verwalten.')}>
         <AccountStep
           onCreated={(token) => {
             setCsrf(token);
@@ -262,7 +262,7 @@ export default function SetupPage() {
         progress={progress}
         subtitle={
           <>
-            {t('Davon hängt ab, wie HAPM Zertifikate ausstellt.')}
+            {t('Davon hängt ab, wie Tyto Zertifikate ausstellt.')}
             <InfoHint
               text={t(
                 "Im eigenen Netz erreicht Let's Encrypt den Server nicht, Zertifikate kommen deshalb über Ihren DNS-Anbieter. Im Internet prüft Let's Encrypt jede Domain über Port 80."
@@ -293,7 +293,7 @@ export default function SetupPage() {
 
   if (shown === 'certificates') {
     return (
-      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Woher HAPM die Zertifikate für Ihre Domains bekommt.')}>
+      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Woher Tyto die Zertifikate für Ihre Domains bekommt.')}>
         <CertificatesStep setup={setup} csrf={csrf} onSaved={advance} back={back('dns')} />
       </Frame>
     );
@@ -310,7 +310,7 @@ export default function SetupPage() {
             {t('Für Passkeys, „Passwort vergessen“ und Benachrichtigungen.')}
             <InfoHint
               text={t(
-                'Über dieses Konto verschickt HAPM alle Mails. Passkeys gibt es nur mit SMTP-Konto: wird einer hinterlegt oder entfernt, erfährt es der Inhaber per Mail, und wer sein Gerät verliert, setzt sein Passwort per Mail zurück. Ohne Server geht es mit „Überspringen“ weiter. Einrichten lässt sich das Konto jederzeit unter „Benachrichtigungen“.'
+                'Über dieses Konto verschickt Tyto alle Mails. Passkeys gibt es nur mit SMTP-Konto: wird einer hinterlegt oder entfernt, erfährt es der Inhaber per Mail, und wer sein Gerät verliert, setzt sein Passwort per Mail zurück. Ohne Server geht es mit „Überspringen“ weiter. Einrichten lässt sich das Konto jederzeit unter „Benachrichtigungen“.'
               )}
             />
           </>
@@ -323,7 +323,7 @@ export default function SetupPage() {
 
   if (shown === 'address') {
     return (
-      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Unter dieser Domain ist HAPM danach per HTTPS erreichbar.')}>
+      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Unter dieser Domain ist Tyto danach per HTTPS erreichbar.')}>
         <AddressStep setup={setup} csrf={csrf} onSaved={advance} back={back('mail')} />
       </Frame>
     );
@@ -745,7 +745,7 @@ function DnsStep({
           <Server size={18} strokeWidth={1.5} />
           <span className="hapm-choice-text">
             <strong>{t('Eigener DNS-Server')}</strong>
-            <span>{t('HAPM legt keine Einträge an und nennt Ihnen, was Sie eintragen.')}</span>
+            <span>{t('Tyto legt keine Einträge an und nennt Ihnen, was Sie eintragen.')}</span>
           </span>
           {hook === MANUAL_DNS && (
             <span className="hapm-choice-check">
@@ -778,24 +778,24 @@ function DnsStep({
           <p className="auth-hint">
             {hasCredentialForm(provider) ? (
               <>
-                {t('HAPM speichert die Zugangsdaten verschlüsselt.')}
+                {t('Tyto speichert die Zugangsdaten verschlüsselt.')}
                 <InfoHint
                   text={t(
-                    'Mit den Zugangsdaten stellt acme.sh Zertifikate aus. HAPM richtet damit auch die Zone unter „DNS“ ein und speichert sie dafür verschlüsselt.'
+                    'Mit den Zugangsdaten stellt acme.sh Zertifikate aus. Tyto richtet damit auch die Zone unter „DNS“ ein und speichert sie dafür verschlüsselt.'
                   )}
                 />
               </>
             ) : provider.apiTokenField ? (
               <>
-                {t('HAPM speichert den Token verschlüsselt.')}
+                {t('Tyto speichert den Token verschlüsselt.')}
                 <InfoHint
                   text={t(
-                    'Mit dem Token stellt acme.sh Zertifikate aus. HAPM richtet damit auch die Zone unter „DNS“ ein und speichert ihn dafür verschlüsselt.'
+                    'Mit dem Token stellt acme.sh Zertifikate aus. Tyto richtet damit auch die Zone unter „DNS“ ein und speichert ihn dafür verschlüsselt.'
                   )}
                 />
               </>
             ) : (
-              t('Der Token geht an acme.sh und wird in HAPM nicht gespeichert.')
+              t('Der Token geht an acme.sh und wird in Tyto nicht gespeichert.')
             )}
             {provider.consoleUrl && (
               <>
@@ -823,7 +823,7 @@ function DnsStep({
 }
 
 /**
- * Der eigene DNS-Server als dritte Karte. Kein Hook: HAPM richtet dann bei
+ * Der eigene DNS-Server als dritte Karte. Kein Hook: Tyto richtet dann bei
  * keinem Anbieter etwas ein und nennt die Einträge (`dns: 'manual'`). Er
  * ersetzt „Überspringen", das dasselbe hieß, nur ohne es zu sagen.
  */
@@ -831,7 +831,7 @@ const MANUAL_DNS = 'manual';
 
 /**
  * Das Zeichen des Anbieters, oder sein Symbol, wenn er kein eigenes hat
- * (`components/dns/ProviderName.tsx`). Ein Hook, den HAPM nicht kennt (von Hand
+ * (`components/dns/ProviderName.tsx`). Ein Hook, den Tyto nicht kennt (von Hand
  * eingerichtet), bekommt keines.
  */
 function ProviderLogo({ hook, size }: { hook: string; size: number }) {
@@ -914,7 +914,7 @@ function CertificatesStep({
     {
       value: 'upload',
       title: t('Zertifikate hochladen'),
-      text: t('HAPM beantragt nichts, Sie laden Zertifikat und Schlüssel hoch.'),
+      text: t('Tyto beantragt nichts, Sie laden Zertifikat und Schlüssel hoch.'),
       icon: <Upload size={18} strokeWidth={1.5} />,
     },
   ];
@@ -1038,7 +1038,7 @@ function CertificatesStep({
             <div className="auth-field">
               <label htmlFor="eab-hmac">
                 {t('EAB HMAC-Schlüssel')} {t('(optional)')}
-                <InfoHint text={t('Geht an acme.sh und wird in HAPM nicht gespeichert.')} />
+                <InfoHint text={t('Geht an acme.sh und wird in Tyto nicht gespeichert.')} />
               </label>
               <input
                 id="eab-hmac"
@@ -1055,7 +1055,7 @@ function CertificatesStep({
             <label className="hapm-switch-row">
               <span className="hapm-switch-text">
                 <span>
-                  {t('Dieser ACME-Server erreicht HAPM über HTTP (Port 80)')}
+                  {t('Dieser ACME-Server erreicht Tyto über HTTP (Port 80)')}
                   <InfoHint
                     text={t(
                       "Dann prüft er jede Domain über Port 80, wie Let's Encrypt es im Internet tut. Typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS."
@@ -1244,7 +1244,7 @@ function MailStep({
         <div className="auth-field">
           <label htmlFor="mail-from">
             {t('Absender')}
-            <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: HAPM <hapm@example.org>. Ohne Namen steht im Postfach „HAPM“.')} />
+            <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <hapm@example.org>. Ohne Namen steht im Postfach „Tyto“.')} />
           </label>
           <input
             id="mail-from"
@@ -1920,7 +1920,7 @@ function RunStep({
       subtitle={
         outcome === 'running'
           ? t('Das dauert einige Minuten. Die Seite dürfen Sie neu laden.')
-          : t('HAPM legt jetzt an, was Sie gewählt haben.')
+          : t('Tyto legt jetzt an, was Sie gewählt haben.')
       }
       progress={progress}
     >
@@ -1979,7 +1979,7 @@ function RunStep({
               <dd>
                 {domain}
                 <div className="detail-sub">
-                  {t('leitet an {target}, die Oberfläche von HAPM', { target: `127.0.0.1:${setup.listenPort}` })}
+                  {t('leitet an {target}, die Oberfläche von Tyto', { target: `127.0.0.1:${setup.listenPort}` })}
                 </div>
               </dd>
               {setup.exposure === 'public' && setup.surfaceIps.length > 0 && (
@@ -1999,7 +1999,7 @@ function RunStep({
           {uploadMissing && (
             <div className="hapm-setup-note">
               <div className="hapm-setup-note-head">
-                <span>{t('HAPM stellt in dieser Installation keine Zertifikate aus. Laden Sie das für {domain} hoch.', { domain })}</span>
+                <span>{t('Tyto stellt in dieser Installation keine Zertifikate aus. Laden Sie das für {domain} hoch.', { domain })}</span>
                 <button className="btn btn-secondary btn-sm" type="button" onClick={() => setUploading(true)}>
                   <Upload size={14} />
                   {t('Zertifikat hochladen')}

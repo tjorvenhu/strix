@@ -4,9 +4,9 @@
  * Rein: aus einem Ereignis wird Betreff, HTML und Text, ohne Einstellungen zu
  * lesen und ohne etwas zu verschicken. Jede Mail sagt im Betreff, was los ist,
  * und im Text was, wo, seit wann und was zu tun ist. Der Knopf in die
- * Oberfläche steht nur da, wenn die Adresse von HAPM eingerichtet ist.
+ * Oberfläche steht nur da, wenn die Adresse von Tyto eingerichtet ist.
  *
- * Behauptet wird nur, was HAPM an dieser Stelle weiß. „Es wurde nichts
+ * Behauptet wird nur, was Tyto an dieser Stelle weiß. „Es wurde nichts
  * geändert" steht in einer Mail nur, wenn der Lauf selbst es so meldet.
  *
  * Die Sprache kommt mit dem Kontext (`ctx.locale`, die Einstellung „Sprache der
@@ -37,7 +37,7 @@ export interface NotificationMailContext extends MailInstallation {
   now: Date;
   /** Ob „Ziele antworten wieder" eingeschaltet ist: nur dann kündigt die Ausfallmail es an. */
   recoveryEnabled: boolean;
-  /** Ob HAPM sich selbst aktualisiert. */
+  /** Ob Tyto sich selbst aktualisiert. */
   autoUpdate: boolean;
   autoUpdateTime: string;
 }
@@ -50,7 +50,7 @@ export interface NotificationMail {
 
 const COMPONENT_LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
-  hapm: 'HAPM',
+  hapm: 'Tyto',
   acme: 'acme.sh',
   crowdsec: 'CrowdSec',
   'crowdsec-bouncer': 'CrowdSec-Bouncer',
@@ -70,7 +70,7 @@ const RUN_ACTION_LABELS: Record<HaproxyAction, string> = {
   import: msgid('Konfiguration importieren'),
 };
 
-export const NOTIFICATION_FOOTER_NOTE = msgid('Welche Ereignisse eine Mail auslösen, steht in HAPM unter „Benachrichtigungen“.');
+export const NOTIFICATION_FOOTER_NOTE = msgid('Welche Ereignisse eine Mail auslösen, steht in Tyto unter „Benachrichtigungen“.');
 
 /** Was eine Mail zum Schreiben braucht: die Übersetzung und die Formate in ihrer Sprache. */
 interface Writer extends Translator {
@@ -404,7 +404,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
                 })
           ) +
           mailText(
-            t('Läuft die Oberfläche von HAPM über HAProxy, ist sie so lange nur direkt über den Port von HAPM erreichbar.')
+            t('Läuft die Oberfläche von Tyto über HAProxy, ist sie so lange nur direkt über den Port von Tyto erreichbar.')
           ),
       };
 
@@ -450,7 +450,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
           ]) +
           mailText(
             automatic
-              ? t('HAPM wird um {time} Uhr selbsttätig aktualisiert. Unter „Updates“ geht es auch sofort.', {
+              ? t('Tyto wird um {time} Uhr selbsttätig aktualisiert. Unter „Updates“ geht es auch sofort.', {
                   time: escapeHtml(ctx.autoUpdateTime),
                 })
               : t('Eingespielt wird es unter „Updates“. Von selbst geschieht nichts.')
@@ -593,7 +593,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
         eyebrow: t('Sicherung'),
         heading: t('Sicherung gescheitert'),
         body:
-          mailText(t('Die Sicherung von HAPM auf {node} ist am {when} gescheitert.', { node, when: w.when(ctx.now) })) +
+          mailText(t('Die Sicherung von Tyto auf {node} ist am {when} gescheitert.', { node, when: w.when(ctx.now) })) +
           mailNote(machineHead(event.detail, w), 'danger', t('Fehler')) +
           mailText(t('Was zu tun ist: Unter „Sicherung“ steht, was eingestellt ist und wie der letzte Lauf ausging.')),
         action: { label: t('Sicherung ansehen'), path: '/backup' },
@@ -606,7 +606,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
         heading: t('Weiterleitung des Protokolls gescheitert'),
         body:
           mailText(
-            t('HAPM auf {node} kann das Protokoll nicht an {target} weiterleiten. Die Einträge bleiben in HAPM und gehen hinaus, sobald der Empfänger wieder annimmt.', {
+            t('Tyto auf {node} kann das Protokoll nicht an {target} weiterleiten. Die Einträge bleiben in Tyto und gehen hinaus, sobald der Empfänger wieder annimmt.', {
               node,
               target: code(event.target),
             })
@@ -664,7 +664,7 @@ export function notificationMail(event: NotificationEvent, ctx: NotificationMail
 /** Die Testmail von der Seite „Benachrichtigungen". */
 export function testMail(installation: MailInstallation): NotificationMail {
   const { t } = createTranslator(installation.locale);
-  const subject = t('Testmail von HAPM');
+  const subject = t('Testmail von Tyto');
   const rendered = renderHapmMail(
     {
       subject,
@@ -673,7 +673,7 @@ export function testMail(installation: MailInstallation): NotificationMail {
       body:
         mailText(
           t(
-            'Diese Mail hat HAPM auf {node} über das eingerichtete SMTP-Konto verschickt. Kommt sie an, stimmen Server, Anmeldung und Absender.',
+            'Diese Mail hat Tyto auf {node} über das eingerichtete SMTP-Konto verschickt. Kommt sie an, stimmen Server, Anmeldung und Absender.',
             { node: strong(installation.nodeName) }
           )
         ) + mailText(t('Wer sie bekommt und zu welchen Ereignissen, steht unter „Benachrichtigungen“.')),

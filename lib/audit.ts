@@ -164,7 +164,7 @@ function isLoopback(address: string): boolean {
 /**
  * Die Adresse des Aufrufers.
  *
- * Zwei Wege führen zu HAPM. Direkt über seinen Port: dann ist die Gegenstelle
+ * Zwei Wege führen zu Tyto. Direkt über seinen Port: dann ist die Gegenstelle
  * des Sockets der Aufrufer, und `X-Forwarded-For` ist eine Behauptung von ihm,
  * die nicht zählt. Oder über das eigene HAProxy: dann kommt die Anfrage von
  * 127.0.0.1, und der letzte Eintrag in `X-Forwarded-For` ist der, den HAProxy

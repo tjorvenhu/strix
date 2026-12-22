@@ -157,7 +157,7 @@ export default function ReverseProxyImportPage() {
       notify({
         variant: 'error',
         title: t('Vorschau fehlgeschlagen'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setPreviewing(false);
@@ -275,7 +275,7 @@ export default function ReverseProxyImportPage() {
       notify({
         variant: 'error',
         title: t('Import nicht gestartet'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setStarting(false);
@@ -287,7 +287,6 @@ export default function ReverseProxyImportPage() {
       <div className="page-header">
         <div>
           <PageHeading
-            icon={<FileInput size={20} />}
             title={t('Konfiguration importieren')}
             back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           />
@@ -369,7 +368,7 @@ export default function ReverseProxyImportPage() {
         <>
           <div className="alert alert-info sys-block">
             {t(
-              'Globale Abschnitte (global, defaults), TLS-Einstellungen und die bind-Zeilen der Frontends werden nicht übernommen: HAPM bringt eigene mit. Übernommen werden Domains, Ziele und TCP-Ports, und nur, wo sie sich in HAPM genauso verhalten wie bisher.'
+              'Globale Abschnitte (global, defaults), TLS-Einstellungen und die bind-Zeilen der Frontends werden nicht übernommen: Tyto bringt eigene mit. Übernommen werden Domains, Ziele und TCP-Ports, und nur, wo sie sich in Tyto genauso verhalten wie bisher.'
             )}
           </div>
 
@@ -493,7 +492,7 @@ export default function ReverseProxyImportPage() {
               <div className="empty-state">
                 <FileInput size={40} />
                 <h3>{t('Nichts gefunden')}</h3>
-                <p>{t('In dem Text steht kein Frontend mit Domains und kein TCP-Port, den HAPM übernehmen könnte.')}</p>
+                <p>{t('In dem Text steht kein Frontend mit Domains und kein TCP-Port, den Tyto übernehmen könnte.')}</p>
               </div>
             ) : (
               <div className="table-wrap">

@@ -9,7 +9,7 @@ import { useT } from '@/lib/i18n/react';
 
 interface Props {
   brand: Brand;
-  /** `null`: das Grün von HAPM. */
+  /** `null`: das Blau von Tyto. */
   accent: string | null;
   /** Das Symbol im Tab, als Adresse. */
   favicon: string;
@@ -33,7 +33,7 @@ export default function BrandingPreview({ brand, accent, favicon }: Props) {
     '--primary': palette.accent,
     '--primary-hover': palette.hover,
   } as CSSProperties;
-  const name = brand.name ?? 'HAPM';
+  const name = brand.name ?? 'Tyto';
 
   return (
     <div className="brand-stage" style={style} aria-hidden="true">
@@ -58,7 +58,7 @@ export default function BrandingPreview({ brand, accent, favicon }: Props) {
               Logo und Pille wichen bei jedem Seitenverhältnis anders ab. */}
           <div className="brand-app__logo">
             <div className="shell-sidebar__logo brand-app__logo-row">
-              <Logo width={132} brand={brand} priority={false} />
+              <Logo width={132} brand={brand} />
             </div>
           </div>
           <div className="brand-app__search">
@@ -99,7 +99,7 @@ export default function BrandingPreview({ brand, accent, favicon }: Props) {
       </div>
 
       <div className="brand-dark">
-        <Logo width={112} background="dark" brand={brand} priority={false} />
+        <Logo width={112} background="dark" brand={brand} />
         <span className="brand-dark__label">{t('Auf dunkler Fläche')}</span>
       </div>
     </div>

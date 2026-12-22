@@ -1,9 +1,9 @@
 /**
- * Der Rahmen aller Mails von HAPM.
+ * Der Rahmen aller Mails von Tyto.
  *
  * Aufbau, Bausteine und Farben stehen in `ui/mail/layout.ts` und werden dort
  * geändert. Hier steht, wer der Absender ist: diese Installation, mit dem Namen
- * ihres Servers und der Adresse ihrer Oberfläche. HAPM betreibt, wer es
+ * ihres Servers und der Adresse ihrer Oberfläche. Tyto betreibt, wer es
  * installiert hat. Im Fuß stehen deshalb keine Firmenangaben, und eine Mail
  * endet ohne Grußformel.
  *
@@ -15,7 +15,7 @@
  * Ohne Angabe Deutsch.
  *
  * Ebenso die Darstellung (`MailInstallation.branding`): Name, Logo und
- * Akzentfarbe. Ohne sie ist jede Mail Byte für Byte die von HAPM.
+ * Akzentfarbe. Ohne sie ist jede Mail Byte für Byte die von Tyto.
  */
 
 import { createTranslator, msgid, type Locale } from '../i18n';
@@ -53,13 +53,13 @@ export {
 } from '@/ui/mail/layout';
 export type { MailAction, MailFact, MailNoteTone } from '@/ui/mail/layout';
 
-export const MAIL_PRODUCT = 'HAPM';
+export const MAIL_PRODUCT = 'Tyto';
 
 /**
- * Warum jemand eine Mail von HAPM bekommt. Es gibt genau zwei Wege: die Adresse
+ * Warum jemand eine Mail von Tyto bekommt. Es gibt genau zwei Wege: die Adresse
  * gehört zu einem Konto, oder jemand hat sie unter „Benachrichtigungen"
  * angegeben (als Empfänger oder für die Testmail). Der Satz steht im Fuß hinter
- * „Diese Mail kommt von der HAPM-Installation auf dem Server …" und bezieht
+ * „Diese Mail kommt von der Tyto-Installation auf dem Server …" und bezieht
  * sich darauf.
  */
 export const MAIL_REASON = msgid(
@@ -133,10 +133,10 @@ export function mailBrand(branding: MailBranding | null): MailBrand | undefined 
 const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
 
 /**
- * Eine Mail von HAPM: das HTML im Rahmen und eine Textfassung mit demselben
+ * Eine Mail von Tyto: das HTML im Rahmen und eine Textfassung mit demselben
  * Inhalt.
  *
- * Ohne `installation` gilt der Server, auf dem HAPM läuft, und die zuletzt
+ * Ohne `installation` gilt der Server, auf dem Tyto läuft, und die zuletzt
  * gelesene Adresse der Oberfläche (`lib/mail/installation.ts`).
  */
 export function renderHapmMail(

@@ -27,14 +27,14 @@
  * ob es sie annimmt und mit dem Status ausliefert, der in ihr steht, sagt nur
  * HAProxy.
  *
- * Dazu ein Durchgang mit dem größten Design, das HAPM speichern lässt: ein
+ * Dazu ein Durchgang mit dem größten Design, das Tyto speichern lässt: ein
  * Logo genau bis zur Grenze (`PAGE_MAX_BYTES`). Knapp darüber nimmt
  * `haproxy -c` die Passwortabfrage noch an, und HAProxy beantwortet sie mit 500
  * (`lib/haproxy/page-design.ts`). Hier zeigt sich, ob die Grenze trägt.
  *
  * Dazu eigenes HTML und CSS (`custom-page.ts`), so lang, dass die größte
  * Fehlerseite genau an der Grenze liegt: jede muss mit ihrem Status und Byte
- * für Byte ankommen, und die Passwortabfrage bleibt die von HAPM.
+ * für Byte ankommen, und die Passwortabfrage bleibt die von Tyto.
  *
  * Wer `passwordLockRules`, `renderErrorFile` oder das Design der Seiten
  * ändert, lässt dieses Skript laufen.
@@ -521,7 +521,7 @@ async function verifyCustom(version: string): Promise<void> {
 
     const ask = await call({ host: 'ganz.test' });
     const askPage = lockPages(defaultPageDesign()).find((entry) => entry.file === 'lock.html')!.html;
-    check('die Passwortabfrage bleibt die von HAPM', ask.status === 401 && ask.body === askPage, `Status ${ask.status}`);
+    check('die Passwortabfrage bleibt die von Tyto', ask.status === 401 && ask.body === askPage, `Status ${ask.status}`);
   } finally {
     try {
       docker(['rm', '-f', name]);

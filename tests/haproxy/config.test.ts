@@ -23,7 +23,7 @@ import { germanText, type Message } from '@/lib/i18n/translate';
 const de = (message: Message | null) => (message ? germanText(message) : message);
 
 /**
- * Die Konfiguration ist die Wahrheit, und diese Datei rechnet nach, was HAPM
+ * Die Konfiguration ist die Wahrheit, und diese Datei rechnet nach, was Tyto
  * darin ändert — ohne dass ein HAProxy antwortet.
  *
  * Das Fixture hat absichtlich die Form einer gewachsenen Datei:

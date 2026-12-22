@@ -14,129 +14,7 @@
 /* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* ── Design Tokens ── */
-:root {
-  --bg: #f5f4f0;
-  --bg-warm: #eeedea;
-  --bg-alt: #e9e8e4;
-  --surface: #ffffff;
-  --surface-hover: #fafaf8;
-  --text: #0f0f0f;
-  --text-secondary: #5a5753;
-  --text-tertiary: #8e8a83;
-  --accent: #1a5c4c;
-  --accent-hover: #237a65;
-  --accent-light: #e6f2ee;
-  --accent-subtle: rgba(26, 92, 76, 0.06);
-  --accent-glow: rgba(26, 92, 76, 0.12);
-  --warm: #c8944e;
-  --warm-light: #fdf6ec;
-  --border: #d8d6d1;
-  --border-hover: #bfbdb7;
-  --danger: #c53030;
-  --danger-light: #fed7d7;
-  --success: #276749;
-  --success-light: #c6f6d5;
-  --warning: #b7791f;
-  --warning-light: #fefcbf;
-  --sidebar-bg: #1a1a1f;
-  --sidebar-text: #e4e4e7;
-  --sidebar-text-dim: #71717a;
-  --sidebar-hover: rgba(255,255,255,0.06);
-  --sidebar-active: rgba(255,255,255,0.1);
-  --sidebar-border: rgba(255,255,255,0.08);
-  --sidebar-width: 260px;
-  --radius: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
-  --shadow-md: 0 2px 8px rgba(0,0,0,0.06);
-  --shadow-lg: 0 4px 16px rgba(0,0,0,0.08);
-  --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-serif: 'Instrument Serif', Georgia, serif;
-  /* Unter diesem Namen erwartet der Rahmen (`frame.css`) die Grotesk. */
-  --font-body: var(--font-sans);
-
-  /* ── Neue Namen des Rahmens ──
-   * Stehen an :root, weil eine öffentliche Seite ohne Rahmen sie nicht benutzt und sie
-   * dort deshalb nichts ändern. Was sich gegenüber oben ÄNDERT (--bg, --border,
-   * --radius ...), steht im Block darunter und gilt nur im Rahmen. */
-
-  /* Neutralskala: fast farblos, im Farbton des Markengrüns. */
-  --n-0: #fff;
-  --n-50: oklch(0.985 0.003 175);
-  --n-100: oklch(0.967 0.003 175);
-  --n-150: oklch(0.952 0.003 175);
-  --n-200: oklch(0.922 0.003 175);
-  --n-300: oklch(0.87 0.006 175);
-  --n-500: oklch(0.556 0.006 175);
-  --n-600: oklch(0.439 0.006 175);
-  --n-800: oklch(0.269 0.006 175);
-  --n-950: oklch(0.145 0.003 175);
-
-  --surface-muted: var(--n-100);
-  --field: var(--n-100);
-  /* Rahmen von Feldern: 3:1 gegen die Fläche (WCAG 1.4.11). */
-  --border-strong: var(--n-500);
-  --overlay: oklch(0.145 0.003 175 / 0.32);
-
-  --primary: var(--accent);
-  --primary-hover: var(--accent-hover);
-  --primary-fg: #fff;
-  --secondary: var(--n-100);
-  --secondary-hover: var(--n-200);
-
-  --danger-fg: oklch(0.41 0.167 27);
-  --danger-solid: oklch(0.55 0.21 27);
-  --success-fg: oklch(0.41 0.112 150);
-  --warning-fg: oklch(0.41 0.088 70);
-  --info: oklch(0.48 0.156 255);
-  --info-light: oklch(0.97 0.014 255);
-  --info-fg: oklch(0.41 0.135 255);
-
-  --radius-input: 0.875rem;
-  --radius-panel: 1.125rem;
-  --radius-card: 1.5rem;
-  --radius-full: 9999px;
-
-  --shadow-control: 0 1px 1px oklch(0.2 0.005 175 / 0.04);
-  --shadow-solid: 0 1px 2px oklch(0.2 0.005 175 / 0.18), 0 2px 6px -2px oklch(0.2 0.005 175 / 0.16);
-  --shadow-raised: 0 1px 2px oklch(0.2 0.005 175 / 0.03), 0 6px 20px -6px oklch(0.2 0.005 175 / 0.07);
-  --shadow-overlay: 0 0 0 1px oklch(0.2 0.005 175 / 0.04), 0 8px 16px -6px oklch(0.2 0.005 175 / 0.08), 0 28px 56px -16px oklch(0.2 0.005 175 / 0.2);
-
-  /* Bewegung: 120/200/300 ms, ease-out für alles, was auf eine Handlung
-     reagiert, und die Standard-Feder (Steifigkeit 400, Dämpfung 34) passend zu
-     300 ms. */
-  --shell-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --shell-fast: 120ms;
-  --shell-base: 200ms;
-  --shell-slow: 300ms;
-  --shell-spring: linear(0, 0.0271, 0.0941, 0.1838, 0.2838, 0.3854, 0.483, 0.573, 0.6535, 0.7236, 0.7835, 0.8336, 0.8748, 0.908, 0.9344, 0.955, 0.9708, 0.9825, 0.9911, 0.9972, 1.0013, 1.0039, 1.0054, 1.0061, 1);
-  --shell-sidebar-width: 16rem;
-  /* Breiter als die 72rem, die der Rahmen vorgibt: hier stehen Datentabellen und
-     Diagrammraster, keine Formularseiten. */
-  --shell-content-width: 96rem;
-  --control-height: 2.5rem;
-  --font-mono: 'SF Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
-}
-
-/* ── Die Werte des Rahmens ──
- * Kommen aus `frame.css` (in `tool.css` davor eingebunden): Farben, Radien, Schatten,
- * Zeiten. Sie gelten, sobald die Seite den Rahmen trägt (`.app-shell`) oder eine
- * ganze Seite außerhalb davon sich dazu bekennt (`.shell-page`: Anmeldung,
- * Einrichtung, zweiter Faktor, Ladeschirm). Eine Seite ohne eine der beiden Klassen
- * behält die Werte von :root.
- *
- * Hier steht nur, was von den Vorgaben des Rahmens abweicht: die Grundschrift
- * (:root hat 15 px) und die breitere Inhaltsfläche für Datentabellen und
- * Diagrammraster. */
-html:has(.app-shell, .shell-page) {
-  font-size: 16px;
-  --shell-content-width: 96rem;
-}
-
-html { font-size: 15px; -webkit-font-smoothing: antialiased; }
+html { font-size: 16px; -webkit-font-smoothing: antialiased; }
 
 body {
   font-family: var(--font-sans);
@@ -153,9 +31,9 @@ a:hover { color: var(--accent-hover); }
 /* ── Buttons: Pills ── */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-  min-height: var(--control-height); padding: 0 1.25rem;
-  border: 1px solid transparent; border-radius: var(--radius-full);
-  font: 500 0.875rem/1.2 var(--font-sans); letter-spacing: -0.005em;
+  min-height: var(--control-height); padding: 0 0.875rem;
+  border: 1px solid transparent; border-radius: var(--radius);
+  font: 500 0.8125rem/1.2 var(--font-sans); letter-spacing: -0.005em;
   text-decoration: none; white-space: nowrap; cursor: pointer;
   transition:
     background-color var(--shell-fast) ease-out, color var(--shell-fast) ease-out,
@@ -173,9 +51,9 @@ a:hover { color: var(--accent-hover); }
 
 .btn-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-fg); }
 
-.btn-secondary { background: var(--secondary); color: var(--text); }
+.btn-secondary { background: var(--surface); border-color: var(--border-hover); color: var(--text); }
 
-.btn-secondary:hover:not(:disabled) { background: var(--secondary-hover); color: var(--text); }
+.btn-secondary:hover:not(:disabled) { background: var(--secondary); border-color: var(--border-strong); color: var(--text); }
 
 .btn-danger { background: var(--danger-solid); color: var(--primary-fg); box-shadow: var(--shadow-solid); }
 
@@ -191,25 +69,24 @@ a:hover { color: var(--accent-hover); }
 
 .btn-ghost:hover:not(:disabled) { background: var(--secondary); color: var(--text); }
 
-.btn-sm { min-height: 2rem; padding: 0 0.875rem; font-size: 0.8125rem; }
+.btn-sm { min-height: 1.875rem; padding: 0 0.625rem; font-size: 0.75rem; }
 
-/* Ein Knopf, der nur ein Symbol trägt, ist ein Kreis. */
-.btn-icon { width: var(--control-height); padding: 0; border-radius: 50%; }
+.btn-icon { width: var(--control-height); padding: 0; }
 
-.btn-icon.btn-sm { width: 2rem; }
+.btn-icon.btn-sm { width: 1.875rem; }
 
 /* ── Felder: weiche Fläche, Rahmen mit 3:1, 14 px Radius ── */
 .form-group { display: flex; flex-direction: column; gap: 0.5rem; }
 
-.form-label { font-size: 0.875rem; font-weight: 500; line-height: 1.25; color: var(--text); }
+.form-label { font-size: 0.8125rem; font-weight: 500; line-height: 1.25; color: var(--text); }
 
 .form-hint { font-size: 0.8125rem; line-height: 1.45; color: var(--text-secondary); }
 
 .form-input,
 .form-textarea {
-  min-height: var(--control-height); padding: 0.25rem 1rem;
+  min-height: var(--control-height); padding: 0.25rem 0.75rem;
   border: 1px solid var(--border-strong); border-radius: var(--radius-input);
-  font: 400 0.875rem/1.25rem var(--font-sans); color: var(--text);
+  font: 400 0.8125rem/1.25rem var(--font-sans); color: var(--text);
   background: var(--field); outline: none;
   transition:
     border-color var(--shell-fast) var(--shell-ease),
@@ -243,7 +120,7 @@ a:hover { color: var(--accent-hover); }
 
 .pill {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 6px 4px 11px; border-radius: var(--radius-full);
+  padding: 4px 6px 4px 11px; border-radius: var(--radius);
   background: var(--bg-alt); color: var(--text);
   font-size: 0.8125rem; max-width: 100%;
 }
@@ -267,27 +144,28 @@ a:hover { color: var(--accent-hover); }
 
 .form-input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
-/* ── Segmented Control: Pill-Gruppe ── */
+/* ── Segmented Control: ein Kasten, das gewählte Feld ist gefüllt ── */
 .segmented {
-  display: inline-flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.25rem;
-  background: var(--surface-muted); border-radius: 1.375rem;
+  display: inline-flex; flex-wrap: wrap;
+  border: 1px solid var(--border-hover); border-radius: var(--radius); background: var(--surface);
+  overflow: hidden;
 }
 
 .segmented button {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
-  min-height: 2.25rem; padding: 0 1rem;
+  min-height: calc(var(--control-height) - 2px); padding: 0 0.875rem;
   border: none; background: transparent; cursor: pointer;
-  font: 500 0.875rem/1 var(--font-sans);
-  color: var(--text-secondary); border-radius: var(--radius-full);
+  font: 500 0.8125rem/1 var(--font-sans); color: var(--text-secondary);
   transition: background-color var(--shell-fast), color var(--shell-fast);
 }
 
-.segmented button:hover:not(.active) { color: var(--text); }
+.segmented button + button { border-left: 1px solid var(--border-hover); }
 
-.segmented button.active {
-  background: var(--surface); color: var(--text); font-weight: 600;
-  box-shadow: var(--shadow-control), 0 0 0 1px var(--border-strong);
-}
+.segmented button:hover:not(.active) { background: var(--secondary); color: var(--text); }
+
+.segmented button.active { background: var(--primary); color: var(--primary-fg); }
+
+.segmented button:focus-visible { outline-offset: -2px; }
 
 /* ── Choice buttons ──
  * Separate small buttons for a short, mutually exclusive choice (update target,
@@ -297,7 +175,7 @@ a:hover { color: var(--accent-hover); }
 
 .choice-btn {
   display: inline-flex; align-items: center; gap: 7px;
-  min-height: 2.25rem; padding: 0 1rem; border-radius: var(--radius-full);
+  min-height: 2.25rem; padding: 0 1rem; border-radius: var(--radius);
   font: 500 0.8125rem/1 var(--font-sans);
   color: var(--text-secondary); background: var(--surface);
   border: 1px solid var(--border); cursor: pointer;
@@ -321,22 +199,30 @@ a:hover { color: var(--accent-hover); }
 
 @keyframes shell-skeleton { 50% { opacity: 0.55; } }
 
-/* ── Page Header ── */
+/* ── Page Header ──
+ * Eine Fläche über die ganze Breite: die Zeile mit dem Bereich (`PageCrumbs`), darunter
+ * Titel, Satz und Knöpfe. Beide ziehen sich um den Rand der Inhaltsfläche nach außen. */
+.page-crumb-bar {
+  display: flex; gap: 0.5rem;
+  margin: 0 calc(-1 * var(--shell-gutter)); padding: 0.875rem var(--shell-gutter) 0;
+  background: var(--surface); color: var(--text-tertiary);
+  font-size: 0.75rem; line-height: 1.4;
+}
+
+.page-crumb-bar__page { color: var(--text-secondary); }
+
 .page-header {
   display: flex; align-items: flex-end; justify-content: space-between;
-  margin-bottom: 2rem; gap: 1rem 1.5rem; flex-wrap: wrap;
+  gap: 0.75rem 1.5rem; flex-wrap: wrap;
+  margin: 0 calc(-1 * var(--shell-gutter)) 1.25rem;
+  padding: 0.25rem var(--shell-gutter) 1.125rem;
+  border-bottom: 1px solid var(--border); background: var(--surface);
 }
 
-/* Groß und fett, in der Grotesk. Eine Serif gibt es im Rahmen nicht. */
 .page-title {
-  font: 600 2rem/1.05 var(--font-sans);
-  color: var(--text); letter-spacing: -0.03em;
+  font: 500 1.5rem/1.3 var(--font-sans);
+  color: var(--text); letter-spacing: -0.015em;
   text-wrap: balance; overflow-wrap: break-word;
-}
-
-@media (min-width: 640px) {
-  .page-title { font-size: 2.75rem; }
-
 }
 
 /* Titel und Unterzeile geben nach, bevor die Aktionen in die nächste Zeile
@@ -344,8 +230,8 @@ a:hover { color: var(--accent-hover); }
 .page-header > :first-child:not(:only-child) { flex: 1 1 20rem; }
 
 .page-subtitle {
-  max-width: 44rem; margin-top: 0.625rem;
-  font-size: 0.9375rem; line-height: 1.5; color: var(--text-secondary);
+  max-width: 44rem; margin-top: 0.25rem;
+  font-size: 0.8125rem; line-height: 1.5; color: var(--text-secondary);
 }
 
 /* Die Knopfleiste rechts im Seitenkopf.
@@ -370,13 +256,7 @@ a:hover { color: var(--accent-hover); }
    gleichartigen sind (die drei Gruppen des Reverse-Proxys). Das Symbol sagt,
    worum es geht, die Brotkrume, wo man ist; auf einer Seite, die es nur einmal
    gibt, wäre beides Dekoration. */
-.page-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
-
-.page-heading-icon {
-  display: grid; place-items: center; flex-shrink: 0;
-  width: 44px; height: 44px; border-radius: var(--radius-lg);
-  background: var(--accent-light); color: var(--accent);
-}
+.page-heading { min-width: 0; }
 
 .page-crumbs {
   display: flex; align-items: center; gap: 8px; margin-top: 4px;
@@ -388,8 +268,8 @@ a:hover { color: var(--accent-hover); }
    Inhalt. Das Ziel ist außerdem groß genug, um es zu treffen. */
 .page-back {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 10px 3px 8px; border-radius: 20px;
-  border: 1px solid var(--border); background: var(--surface);
+  padding: 2px 8px 2px 6px; border-radius: var(--radius);
+  border: 1px solid var(--border); background: none; cursor: pointer; font-family: inherit;
   color: var(--text-secondary); font-size: 0.8125rem; text-decoration: none;
   transition: border-color var(--transition), color var(--transition), background var(--transition);
 }
@@ -434,13 +314,13 @@ a:hover { color: var(--accent-hover); }
 /* ── Cards ── */
 .card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-card); padding: 1.5rem;
+  border-radius: var(--radius-card); padding: 1rem 1.125rem;
   box-shadow: var(--shadow-raised);
 }
 
 .card-header {
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 20px; gap: 12px;
+  margin-bottom: 0.875rem; gap: 12px;
 }
 
 /* Eine Karte, die nur aus ihrem Kopf besteht (ein Schalter mit seinem Namen):
@@ -449,11 +329,11 @@ a:hover { color: var(--accent-hover); }
 .card-header:last-child { margin-bottom: 0; }
 
 .card-title {
-  font-size: 1rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em;
+  font-size: 0.875rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em;
   color: var(--text); display: flex; align-items: center; gap: 8px;
 }
 
-.card-subtitle { font-size: 0.875rem; color: var(--text-secondary); margin-top: 2px; }
+.card-subtitle { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; }
 
 /* Der senkrechte Stapel innerhalb einer .card. Die älteren Seiten setzen die
  * Abstände zwischen ihren Feldgruppen einzeln (mal 12, mal 16, mal als
@@ -504,7 +384,7 @@ a:hover { color: var(--accent-hover); }
    gleich weg". Kein Ton für Warnungen: das sagt ein Badge. */
 .entity-card.is-danger { border-color: var(--danger); background: var(--danger-light); }
 
-/* Ein Eintrag, den HAPM für sich selbst angelegt hat (die Gruppe der Oberfläche). */
+/* Ein Eintrag, den Tyto für sich selbst angelegt hat (die Gruppe der Oberfläche). */
 .entity-card.is-system {
   border-color: color-mix(in oklch, var(--accent), transparent 55%);
   background: linear-gradient(135deg, var(--accent-light), var(--surface) 70%);
@@ -563,7 +443,7 @@ a:hover { color: var(--accent-hover); }
 .entity-card-value.muted { color: var(--text-secondary); }
 
 .entity-card-mono {
-  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem; color: var(--text-tertiary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -596,7 +476,7 @@ a:hover { color: var(--accent-hover); }
 
 .entity-card-tag svg { flex-shrink: 0; color: var(--text-tertiary); }
 
-.entity-card-tag.mono { font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace; }
+.entity-card-tag.mono { font-family: var(--font-mono); }
 
 .entity-card-tag.danger { color: var(--danger); }
 
@@ -635,7 +515,7 @@ a:hover { color: var(--accent-hover); }
 }
 
 .detail-grid dd.mono {
-  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  font-family: var(--font-mono);
   color: var(--text-tertiary); word-break: break-all;
 }
 
@@ -680,60 +560,57 @@ a:hover { color: var(--accent-hover); }
 
 .stat-label { font-size: 0.8125rem; font-weight: 500; color: var(--text-secondary); }
 
-.stat-value { font: 500 1.5rem/1.2 var(--font-serif); color: var(--text); }
+.stat-value { font: 600 1.5rem/1.2 var(--font-sans); color: var(--text); }
 
-/* ── Compact KPI tiles ──
- * The at-a-glance strip. Much denser than .stat-card: no serif display number,
- * small icon chip, so a dozen fit above the fold instead of four. */
+/* ── Kennzahlen ──
+ * Oben die Beschriftung, rechts daneben leise das Symbol, darunter groß die Zahl. Im
+ * Markup steht das Symbol vor dem Text: die Reihenfolge macht hier das Raster. */
 .kpi-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
-  gap: 10px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 0.75rem;
 }
 
 .kpi {
-  display: flex; align-items: center; gap: 11px; min-height: 62px;
+  position: relative; display: block; min-width: 0;
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 12px 14px;
-  transition: border-color var(--transition), box-shadow var(--transition);
+  border-radius: var(--radius); padding: 0.875rem 1rem;
+  transition: border-color var(--transition);
 }
-
-.kpi:hover { border-color: var(--border-hover); box-shadow: var(--shadow-sm); }
 
 a.kpi { color: inherit; }
+a.kpi:hover { border-color: var(--border-strong); }
 
-.kpi-icon {
-  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--bg-alt); color: var(--text-secondary);
-}
+.kpi-icon { display: inline-flex; flex-shrink: 0; color: var(--text-tertiary); }
 
-.kpi-body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.kpi .kpi-icon { position: absolute; top: 0.9375rem; right: 1rem; }
+
+.kpi-body { min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
 
 .kpi-value {
-  font-size: 1.1875rem; font-weight: 600; line-height: 1.1; color: var(--text);
-  font-variant-numeric: tabular-nums;
+  font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; color: var(--text);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
 
-.kpi-value small { font-size: 0.8125rem; font-weight: 500; color: var(--text-tertiary); }
+.kpi-value small { margin-left: 0.1875rem; font-size: 0.75rem; font-weight: 400; letter-spacing: 0; color: var(--text-tertiary); }
 
 .kpi-label {
-  font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); line-height: 1.3;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  overflow: hidden;
-  /* Ein langes Wort („Gemeinschaftsliste") bricht um, statt am Rand der Kachel
-     abgeschnitten zu werden. */
+  order: -1; padding-right: 1.5rem; min-height: 1.125rem;
+  font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); line-height: 1.5;
   overflow-wrap: anywhere; hyphens: auto;
 }
 
-.kpi.is-danger .kpi-icon { background: var(--danger-light); color: var(--danger); }
+/* Statt einer Zahl ein Wort („Unbekannt"): dort steht nichts davor. */
+.kpi-value small:only-child { margin-left: 0; font-size: 0.8125rem; }
+
+.kpi.is-danger .kpi-icon { color: var(--danger); }
 
 .kpi.is-danger .kpi-value { color: var(--danger); }
 
-.kpi.is-warning .kpi-icon { background: var(--warning-light); color: var(--warning); }
+.kpi.is-warning .kpi-icon { color: var(--warning); }
 
 .kpi.is-warning .kpi-value { color: var(--warning); }
 
-.kpi.is-ok .kpi-icon { background: var(--success-light); color: var(--success); }
+.kpi.is-ok .kpi-icon { color: var(--success); }
 
 /* ── Dashboard detail columns ──
  * Exactly four cards: a fixed 4-column row that folds to 2×2 and then 1.
@@ -791,21 +668,21 @@ a.kpi { color: inherit; }
 .table { width: 100%; border-collapse: collapse; }
 
 .table th {
-  text-align: left; height: 3.25rem; padding: 0 1rem;
-  font-size: 0.8125rem; font-weight: 500; color: var(--text-secondary);
+  text-align: left; height: 2.5rem; padding: 0 0.875rem;
+  font-size: 0.75rem; font-weight: 500; color: var(--text-secondary);
   background: color-mix(in oklch, var(--surface-muted) 50%, var(--surface));
   border-bottom: 1px solid var(--border);
 }
 
 .table td {
-  padding: 0.75rem 1rem; font-size: 0.875rem;
+  padding: 0.625rem 0.875rem; font-size: 0.8125rem;
   border-bottom: 1px solid var(--border);
   color: var(--text);
 }
 
-.table :is(th, td):first-child { padding-left: 1.5rem; }
+.table :is(th, td):first-child { padding-left: 1.125rem; }
 
-.table :is(th, td):last-child { padding-right: 1.5rem; }
+.table :is(th, td):last-child { padding-right: 1.125rem; }
 
 .table tr:last-child td { border-bottom: none; }
 
@@ -822,26 +699,26 @@ a.kpi { color: inherit; }
 /* ── Status als Pill ── */
 .badge-status {
   display: inline-flex; align-items: center; gap: 0.375rem;
-  width: fit-content; padding: 0.25rem 0.625rem;
-  border-radius: var(--radius-full);
+  width: fit-content; padding: 0.125rem 0.5rem;
+  border: 1px solid transparent; border-radius: var(--radius);
   font-size: 0.75rem; font-weight: 500; line-height: 1.3;
 }
 
 .badge-status .dot { width: 0.375rem; height: 0.375rem; border-radius: 50%; flex-shrink: 0; }
 
-.badge-success { background: var(--success-light); color: var(--success-fg); }
+.badge-success { background: var(--success-light); border-color: color-mix(in srgb, var(--success) 35%, transparent); color: var(--success-fg); }
 
 .badge-success .dot { background: currentColor; }
 
-.badge-danger { background: var(--danger-light); color: var(--danger-fg); }
+.badge-danger { background: var(--danger-light); border-color: color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger-fg); }
 
 .badge-danger .dot { background: currentColor; }
 
-.badge-warning { background: var(--warning-light); color: var(--warning-fg); }
+.badge-warning { background: var(--warning-light); border-color: color-mix(in srgb, var(--warning) 35%, transparent); color: var(--warning-fg); }
 
 .badge-warning .dot { background: currentColor; }
 
-.badge-neutral { background: var(--secondary); color: var(--text); }
+.badge-neutral { background: none; border-color: var(--border-hover); color: var(--text-secondary); }
 
 .badge-neutral .dot { background: var(--text-tertiary); }
 
@@ -934,10 +811,7 @@ a.kpi { color: inherit; }
 
 .form-steps .tab { justify-content: center; min-height: 2.75rem; padding: 0 0.75rem; white-space: nowrap; }
 
-.form-steps .tab.active {
-  background: var(--accent-light); color: var(--accent);
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 45%, transparent);
-}
+.form-steps .tab.active { background: var(--accent-light); color: var(--accent); }
 
 /* Ein zweiter Teil im selben Abschnitt (die DNS-Einträge unter den Domains):
    eine Linie und sein eigener Kopf, keine zweite Karte. */
@@ -1110,7 +984,7 @@ a.kpi { color: inherit; }
 .form-section-toggle:hover .form-section-title { color: var(--accent); }
 
 .form-section-count {
-  padding: 1px 8px; border-radius: 20px; flex-shrink: 0;
+  padding: 1px 8px; border-radius: var(--radius); flex-shrink: 0;
   background: var(--bg-alt); color: var(--text-secondary);
   font-size: 0.75rem; font-weight: 600;
 }
@@ -1142,7 +1016,7 @@ a.kpi { color: inherit; }
    dieselbe Schrift wie in der Datei, damit Leerzeichen und Klammern zählbar
    bleiben. */
 .form-input.mono {
-  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
 }
 
@@ -1183,29 +1057,25 @@ a.kpi { color: inherit; }
 
 .form-note svg { flex-shrink: 0; margin-top: 1px; color: var(--text-tertiary); }
 
-/* ── Reiter als Pill-Gruppe ── */
+/* ── Reiter: eine Leiste mit Unterstrich ── */
 .tabs {
-  display: flex; flex-wrap: wrap; gap: 0.25rem;
-  width: fit-content; max-width: 100%;
-  margin-bottom: 1.5rem; padding: 0.25rem;
-  border-radius: 1.375rem; background: var(--surface-muted);
+  display: flex; flex-wrap: wrap; gap: 0;
+  max-width: 100%; margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
 }
 
 .tab {
   display: inline-flex; align-items: center; gap: 0.5rem;
-  min-height: 2.25rem; padding: 0 1rem;
-  border: none; border-radius: var(--radius-full); background: none;
-  font: 500 0.875rem/1 var(--font-sans); color: var(--text-secondary);
+  min-height: 2.5rem; padding: 0 0.875rem; margin-bottom: -1px;
+  border: none; border-bottom: 2px solid transparent; background: none;
+  font: 500 0.8125rem/1 var(--font-sans); color: var(--text-secondary);
   cursor: pointer; text-decoration: none;
-  transition: color var(--shell-fast), background-color var(--shell-fast), box-shadow var(--shell-fast);
+  transition: color var(--shell-fast), border-color var(--shell-fast);
 }
 
-.tab:hover { color: var(--text); }
+.tab:hover { color: var(--text); border-bottom-color: var(--border-hover); }
 
-.tab.active {
-  background: var(--surface); color: var(--text); font-weight: 600;
-  box-shadow: var(--shadow-control), 0 0 0 1px var(--border-strong);
-}
+.tab.active { color: var(--text); border-bottom-color: var(--accent); }
 
 /* ── Wechsel des Reiters ──
    Was unter den Reitern steht, blendet nach einem Wechsel kurz ein. Die Leiste
@@ -1304,9 +1174,9 @@ a.kpi { color: inherit; }
 
 /* ── Code / Command Block ── */
 .code-block {
-  background: var(--sidebar-bg); color: #e4e4e7;
+  background: var(--code-bg); color: var(--code-text);
   padding: 16px; border-radius: var(--radius);
-  font: 400 0.8125rem/1.6 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  font: 400 0.8125rem/1.6 var(--font-mono);
   overflow-x: auto; position: relative;
 }
 
@@ -1448,13 +1318,22 @@ a.kpi { color: inherit; }
    Strich. Wie in `.form-note`. */
 .alert > svg { flex-shrink: 0; margin-top: 1px; }
 
-.alert-info { background: var(--accent-light); color: var(--accent); }
+/* Die Schrift bleibt die der Seite, den Ton tragen Rahmen, Fläche und Symbol: ein
+   ganzer Absatz in Rot oder Gelb liest sich schlecht, vor allem im Dunkeln. */
+.alert { border: 1px solid transparent; color: var(--text); }
 
-.alert-warning { background: var(--warning-light); color: var(--warning-fg); }
+.alert-info { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-light); }
 
-.alert-danger { background: var(--danger-light); color: var(--danger-fg); }
+.alert-warning { border-color: color-mix(in srgb, var(--warning) 45%, transparent); background: var(--warning-light); }
 
-.alert-success { background: var(--success-light); color: var(--success-fg); }
+.alert-danger { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-light); }
+
+.alert-success { border-color: color-mix(in srgb, var(--success) 45%, transparent); background: var(--success-light); }
+
+.alert-info > svg { color: var(--accent); }
+.alert-warning > svg { color: var(--warning); }
+.alert-danger > svg { color: var(--danger); }
+.alert-success > svg { color: var(--success); }
 
 /* ── Loading Spinner ── */
 .spinner {
@@ -1489,7 +1368,7 @@ a.kpi { color: inherit; }
 .section-header .section-title { margin: 0; }
 
 .section-count {
-  margin-left: 8px; padding: 1px 8px; border-radius: 20px;
+  margin-left: 8px; padding: 1px 8px; border-radius: var(--radius);
   background: var(--bg-alt); color: var(--text-secondary);
   font-size: 0.75rem; font-weight: 600;
 }
@@ -1526,7 +1405,7 @@ a.kpi { color: inherit; }
 
 }
 
-.skeleton-text { height: 14px; border-radius: 4px; }
+.skeleton-text { height: 14px; border-radius: var(--radius); }
 
 .skeleton-text-sm { height: 11px; border-radius: 3px; }
 
@@ -1648,9 +1527,9 @@ a.kpi { color: inherit; }
 /* Live log for update runs: the pane scrolls, the page never does. */
 .run-log {
   width: 100%; max-height: 420px; overflow: auto;
-  background: #1a1a1f; color: #e4e4e7;
+  background: var(--code-bg); color: var(--code-text);
   border-radius: var(--radius); padding: 14px 16px;
-  font: 400 0.75rem/1.55 'SF Mono', monospace;
+  font: 400 0.75rem/1.55 var(--font-mono);
   white-space: pre-wrap; word-break: break-word;
   text-align: left;
 }
@@ -1665,23 +1544,22 @@ a.kpi { color: inherit; }
 
 .toggle-slider {
   position: absolute; inset: 0;
-  background: var(--border); border-radius: 12px;
+  background: var(--border-strong); border-radius: 12px;
   transition: background var(--transition);
 }
 
 .toggle-slider::before {
   content: ''; position: absolute;
   width: 18px; height: 18px; left: 3px; bottom: 3px;
-  background: white; border-radius: 50%;
+  background: var(--surface); border-radius: 50%;
   transition: transform var(--transition);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
 }
 
 .toggle-switch input:checked + .toggle-slider { background: var(--accent); }
 
 .toggle-switch input:checked + .toggle-slider::before { transform: translateX(20px); }
 
-.toggle-switch:hover .toggle-slider { background: var(--border-hover); }
+.toggle-switch:hover .toggle-slider { background: var(--text-tertiary); }
 
 .toggle-switch:hover input:checked + .toggle-slider { background: var(--accent-hover); }
 
@@ -1806,7 +1684,7 @@ a.kpi { color: inherit; }
 .two-factor-secret {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
   margin-bottom: 20px; padding: 12px 14px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--bg-warm);
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-warm);
 }
 
 .two-factor-body .two-factor-secret code {
@@ -1829,7 +1707,7 @@ a.kpi { color: inherit; }
 /* Kopieren: Symbol und Wort, nach dem Klick grün mit Haken, der aufspringt. */
 .two-factor-copy {
   display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
-  padding: 6px 12px; border: none; border-radius: var(--radius-full); cursor: pointer;
+  padding: 6px 12px; border: none; border-radius: var(--radius); cursor: pointer;
   background: var(--secondary); color: var(--text-secondary); font: 500 0.8125rem var(--font-body);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -1862,7 +1740,7 @@ a.kpi { color: inherit; }
 
 /* Das Geheimnis zum Abtippen und die Wiederherstellungscodes. */
 .two-factor-body code {
-  padding: 0.125rem 0.375rem; border-radius: 0.375rem;
+  padding: 0.125rem 0.375rem; border-radius: var(--radius);
   background: var(--secondary); font-family: var(--font-mono);
 }
 
@@ -1875,7 +1753,7 @@ a.kpi { color: inherit; }
 .two-factor-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: var(--control-height); padding: 0 1.25rem;
-  border: 1px solid transparent; border-radius: var(--radius-full);
+  border: 1px solid transparent; border-radius: var(--radius);
   font: 500 0.875rem/1.2 var(--font-body); white-space: nowrap; cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -1920,7 +1798,7 @@ a.kpi { color: inherit; }
 
 .two-factor-success-icon {
   width: 64px; height: 64px; border-radius: 50%;
-  background: #c6f6d5; color: #276749;
+  background: var(--success-light); color: var(--success-fg);
   display: flex; align-items: center; justify-content: center;
   animation: successPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
@@ -2078,7 +1956,7 @@ a.kpi { color: inherit; }
   position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   width: 100%; min-height: 3rem; padding: 0 1.25rem;
-  border: 1px solid transparent; border-radius: var(--radius-full);
+  border: 1px solid transparent; border-radius: var(--radius);
   font: 500 0.9375rem/1.2 var(--font-body); letter-spacing: -0.005em;
   text-decoration: none; white-space: nowrap; cursor: pointer;
   transition:
@@ -2161,7 +2039,7 @@ a.kpi { color: inherit; }
 .global-search__item {
   display: flex; flex-direction: column; gap: 0.125rem;
   width: 100%; min-height: 2.5rem; padding: 0.375rem 1rem;
-  border: none; border-radius: 1.25rem; background: none;
+  border: none; border-radius: var(--radius); background: none;
   text-align: left; cursor: pointer; font: inherit;
 }
 
@@ -2191,7 +2069,7 @@ a.kpi { color: inherit; }
 
 .global-search__kbd {
   display: inline-block; padding: 0.125rem 0.5rem;
-  border: 1px solid var(--border); border-radius: var(--radius-full);
+  border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface);
   font-family: inherit; font-size: 0.68rem; color: var(--text-secondary);
 }
@@ -2269,7 +2147,7 @@ a.kpi { color: inherit; }
   width: 8rem;
   height: 0.875rem;
   margin: 0.1875rem 0 0.6875rem;
-  border-radius: 4px;
+  border-radius: var(--radius);
 }
 
 .auth-skeleton-input {
@@ -2280,7 +2158,7 @@ a.kpi { color: inherit; }
 .auth-skeleton-submit {
   height: 3rem;
   margin-top: 0.5rem;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
 }
 
 .auth-field label {
@@ -2334,7 +2212,7 @@ a.kpi { color: inherit; }
   margin-top: 0.5rem;
   padding: 0 1.25rem;
   border: 1px solid transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   background: var(--primary);
   box-shadow: var(--shadow-solid);
   color: var(--primary-fg);
@@ -2632,4 +2510,30 @@ a.kpi { color: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .tooltip-layer { animation: none; }
+}
+
+/* ── Das Logo (`ui/primitives/Logo.tsx`) ── */
+:root {
+  --logo-shield: light-dark(#1d5fd1, #5ea4ff);
+  --logo-face: light-dark(#c97a08, #ffbf4d);
+  --logo-word: light-dark(#14181f, #f2f4f7);
+}
+
+.tyto-logo { display: block; }
+.tyto-logo > path:nth-child(1) { fill: var(--logo-shield); }
+.tyto-logo > path:nth-child(2) { fill: var(--logo-face); }
+.tyto-logo > path:nth-child(3) { fill: var(--logo-word); }
+.tyto-logo--light { color-scheme: light; }
+.tyto-logo--dark { color-scheme: dark; }
+.auth-logo .tyto-logo { margin: 0 auto; }
+
+/* Ein eigenes Logo mit heller Fassung: beide Bilder stehen da, eines ist zu sehen. */
+.logo-on-dark { display: none; }
+
+:root[data-theme="dark"] .logo-on-light { display: none; }
+:root[data-theme="dark"] .logo-on-dark { display: inline-block; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .logo-on-light { display: none; }
+  :root:not([data-theme]) .logo-on-dark { display: inline-block; }
 }

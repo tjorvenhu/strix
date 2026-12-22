@@ -255,7 +255,7 @@ async function runApply(unpacked: Unpacked): Promise<void> {
 }
 
 /**
- * Beim Start von HAPM: was der vorige Prozess offen gelassen hat.
+ * Beim Start von Tyto: was der vorige Prozess offen gelassen hat.
  *
  * Ein Lauf, der noch läuft, ist mit ihm gestorben. Und wurde er mitten im
  * Tausch beendet, liegt `.hapm-sync-old` noch da: dann hat HAProxy den neuen

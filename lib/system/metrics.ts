@@ -15,10 +15,10 @@
  *
  * Auf diesen Namen und Labels stehen fremde Regeln und Tafeln. Was hier einmal
  * hinausging, wird nicht umbenannt. Namen und Hilfetexte sind englisch, wie
- * bei jedem Exporter: gelesen werden sie in Prometheus, nicht in HAPM.
+ * bei jedem Exporter: gelesen werden sie in Prometheus, nicht in Tyto.
  *
  * Die Zahlen des Verkehrs (Anfragen, Statuscodes, Antwortzeiten) stehen hier
- * nicht: die liefert HAProxy selbst genauer, und HAPM führt davon nur
+ * nicht: die liefert HAProxy selbst genauer, und Tyto führt davon nur
  * Minutenwerte (`GET /api/internal/haproxy/stats`).
  */
 
@@ -121,7 +121,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
   const families: Family[] = [
     {
       name: 'hapm_info',
-      help: 'Constant 1, labelled with the running HAPM version.',
+      help: 'Constant 1, labelled with the running Tyto version.',
       type: 'gauge',
       samples: [{ labels: { version: overview.hapm.version }, value: 1 }],
     },
@@ -141,7 +141,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
     },
     {
       name: 'hapm_docker_up',
-      help: 'Whether HAPM reaches the Docker engine.',
+      help: 'Whether Tyto reaches the Docker engine.',
       type: 'gauge',
       samples: [{ value: bool(overview.docker.available) }],
     },
@@ -205,7 +205,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
     },
     {
       name: 'hapm_certificates',
-      help: 'Certificates HAPM knows: issued through ACME or uploaded.',
+      help: 'Certificates Tyto knows: issued through ACME or uploaded.',
       type: 'gauge',
       samples: single(overview.certificates.total),
     },
@@ -223,7 +223,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
     },
     {
       name: 'hapm_certificate_renewal_ok',
-      help: 'Whether the last daily renewal run succeeded. Absent until it has run once since the start of HAPM.',
+      help: 'Whether the last daily renewal run succeeded. Absent until it has run once since the start of Tyto.',
       type: 'gauge',
       samples: single(overview.scheduler.lastRenewal ? bool(overview.scheduler.lastRenewal.ok) : null),
     },
@@ -251,19 +251,19 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
     },
     {
       name: 'hapm_scheduler_up',
-      help: 'Whether the scheduler of HAPM is running.',
+      help: 'Whether the scheduler of Tyto is running.',
       type: 'gauge',
       samples: [{ value: bool(overview.scheduler.started) }],
     },
     {
       name: 'hapm_stats_last_run_timestamp_seconds',
-      help: 'Last time HAPM read the counters of HAProxy, as Unix time.',
+      help: 'Last time Tyto read the counters of HAProxy, as Unix time.',
       type: 'gauge',
       samples: single(seconds(overview.scheduler.lastStatsRun)),
     },
     {
       name: 'hapm_log_follower_connected',
-      help: 'Whether HAPM is following the log of the HAProxy container.',
+      help: 'Whether Tyto is following the log of the HAProxy container.',
       type: 'gauge',
       samples: [{ value: bool(overview.logFollower.connected) }],
     },

@@ -3,7 +3,7 @@
 Jede Entscheidung des Bereichs, mit ihrem Grund. **Lies das, bevor du an
 /reverse-proxy oder lib/haproxy/ etwas änderst.**
 
-HAPM verwaltet genau **ein** HAProxy: das im selben Compose-Stack. Eine Seite
+Tyto verwaltet genau **ein** HAProxy: das im selben Compose-Stack. Eine Seite
 (`/reverse-proxy`), drei Vorgänge: anlegen, ändern, löschen. Gegliedert nach den
 Marker-Blöcken der Konfiguration, mit einer Suche über Domain, Dienst-ID und
 Backend-Adresse (`matchesSearch`, rein und getestet).
@@ -13,7 +13,7 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
 - **Eine Maschine, und zwar diese.** `localServer()` /
   `LOCAL_SERVER_ID = 'local'` (`lib/helpers.ts`) ist die eine, sie steht in
   keiner Tabelle. `sshExec` in `lib/ssh.ts` führt jedes Kommando lokal aus
-  (`bash -c` im HAPM-Container). „Auf der Maschine"
+  (`bash -c` im Tyto-Container). „Auf der Maschine"
   heißt in diesem Dokument: in diesem Container, der `/etc/haproxy` und
   `/run/haproxy` als Volumes mit dem HAProxy-Container teilt und
   `/var/log/haproxy` und `/root/.acme.sh` selbst hält. Beide Container laufen im
@@ -30,21 +30,21 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   oder gescheitert ist; ohne Socket über `SIGHUP` an den Container. Ein
   gestopptes HAProxy wird stattdessen gestartet. Auch der Deploy-Hook von
   acme.sh ruft `hapm-reload` auf.
-- **Die Ersteinrichtung macht HAPM selbst** (`lib/bootstrap.ts`, bei jedem
+- **Die Ersteinrichtung macht Tyto selbst** (`lib/bootstrap.ts`, bei jedem
   Start, nur was fehlt, nie überschreibend): Verzeichnisse, Fehlerseiten unter
   `/etc/haproxy/errors/`, ein selbst signiertes Platzhalter-Zertifikat
   (`000-hapm-default.pem`, damit `crt /etc/haproxy/certs/` nie leer ist), die
   Grundkonfiguration (`lib/haproxy/base-config.ts`, nur wenn `haproxy.cfg`
   fehlt) und acme.sh.
 - **Vorbild der Grundkonfiguration und jedes geschriebenen Blocks** ist die
-  Konfiguration, die der Betreiber von HAPM produktiv fährt: TLS-Optionen,
+  Konfiguration, die der Betreiber von Tyto produktiv fährt: TLS-Optionen,
   Timeouts, errorfiles, Umleitung auf HTTPS mit Ausnahme für ACME,
   `strict-sni`, HTTP/3 mit `alt-svc` und `limited-quic`, die globalen Header,
-  dazu Healthcheck, Sperren, Wildcards und Pfad-Regeln je Ziel. Was HAPM
+  dazu Healthcheck, Sperren, Wildcards und Pfad-Regeln je Ziel. Was Tyto
   schreibt, soll dort genauso stehen. Bewusst anders sind zwei Zeilen im
   `global`-Block, beide wegen des Containers: kein `daemon` (HAProxy läuft im
   Vordergrund unter dem Master-Socket) und `log stdout format raw` statt
-  `short` (HAPM schreibt das Log selbst mit, `lib/haproxy-log.ts`). Dazu kommt
+  `short` (Tyto schreibt das Log selbst mit, `lib/haproxy-log.ts`). Dazu kommt
   eine Zeile mehr unter den globalen Headern:
   `http-request set-header X-Real-IP %[src]`. HAProxy setzt `X-Real-IP` nie von
   selbst und reicht eines vom Aufrufer unverändert durch. Ein Ziel, das die
@@ -54,7 +54,7 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   Kopfzeile mit der echten Adresse an, auch wenn der Client zwei mitschickt. Eine
   bestehende `haproxy.cfg` fasst das nicht an: die Grundkonfiguration entsteht
   nur, wenn die Datei fehlt.
-- **acme.sh richtet HAPM ein und hält es aktuell** (`lib/acme.ts`): installiert
+- **acme.sh richtet Tyto ein und hält es aktuell** (`lib/acme.ts`): installiert
   aus `/opt/acme.sh` im Abbild in das Volume `/root/.acme.sh`, mit `--no-cron`
   (im Container gibt es keinen Cron) und Let's Encrypt als Vorgabe. Die tägliche
   Erneuerung (`acme.sh --cron`) stößt der Scheduler an (`lib/scheduler.ts`).
@@ -190,7 +190,7 @@ benannte Server lehnt HAProxy ab (`tests/haproxy/server-names.test.ts`).
 (`lib/haproxy/saved-targets.ts`, Collection `saved_targets`, Routen
 `/api/haproxy/targets`). In der Oberfläche heißen sie **Backend-Server** und
 stehen als eigener Abschnitt auf `/reverse-proxy` zwischen Gruppen und HAProxy
-(`SavedTargetsPanel`): „Ziel" ist in HAPM der Eintrag am Reverse-Proxy, und
+(`SavedTargetsPanel`): „Ziel" ist in Tyto der Eintrag am Reverse-Proxy, und
 dasselbe Wort für zwei Dinge auf einer Seite wäre eine Verwechslung. Nicht in
 einer Gruppe, weil ein Server Ziele in mehreren Gruppen tragen kann. Ein Eintrag hat
 Name, Host und einen freiwilligen Port. Neben jedem Adressfeld der Dialoge steht
@@ -211,7 +211,7 @@ Schalter „Lange Verbindungen“ schreibt `TUNNEL_LINE` in die Backends eines
 Ziels. In die globalen Einstellungen gehört es nicht: die stehen im Frontend,
 und dort erlaubt HAProxy `timeout tunnel` nicht.
 
-Steht `timeout tunnel` schon im `defaults`-Block, der für die Backends von HAPM
+Steht `timeout tunnel` schon im `defaults`-Block, der für die Backends von Tyto
 gilt (der letzte vor dem ersten Backend-Block, `parseDefaultsTunnel`), meldet
 `/api/haproxy/services` den Wert als `defaultsTunnel`. Der Schalter steht dann
 an und gesperrt mit „Gilt schon für alle Ziele“, solange das Ziel keine eigene
@@ -275,7 +275,7 @@ mitgelieferten Fassung (heute 3.4,
   mit Zertifikat aus einer internen CA (siehe „Hinterlegte
   Zertifizierungsstellen" weiter unten). Der Pfad in `ca-file` ist absolut,
   ein `ca-base` in `global` stört ihn nicht. Zurückgelesen wird nur ein Pfad
-  in `/etc/haproxy/hapm-ca/` mit einem Namen, den HAPM vergibt
+  in `/etc/haproxy/hapm-ca/` mit einem Namen, den Tyto vergibt
   (`caNameFromFile`); eine Zeile mit einer anderen `ca-file` wird gelesen und
   ist nur lesbar. Sonst gilt für `ca:<name>` alles, was für `verify` gilt:
   derselbe SNI, derselbe `check-sni`, derselbe feste Name
@@ -292,7 +292,7 @@ mitgelieferten Fassung (heute 3.4,
 
   `ssl verify required ca-file <…> sni str(app01.intern.example) check-sni app01.intern.example`
 
-  - **`sni str(<name>)` genügt, `verifyhost` schreibt HAPM nicht.** HAProxy
+  - **`sni str(<name>)` genügt, `verifyhost` schreibt Tyto nicht.** HAProxy
     prüft das Zertifikat gegen den SNI, den es schickt („the resulting name
     will also be matched against the server certificate's names").
     `verifyhost` gilt laut Handbuch nur, „when no SNI was used". Nachgemessen
@@ -398,17 +398,17 @@ mitgelieferten Fassung (heute 3.4,
     ab, steht ein Hinweis am Eintrag.
   - `verify required ca-file @system-ca` mit SNI aus dem Host
     (`req.hdr(host)`, auch mit `,field(1,:)` oder `,lower`) wird `verify`.
-    Ohne `sni` oder mit festem prüfte HAProxy den Namen anders als HAPM
+    Ohne `sni` oder mit festem prüfte HAProxy den Namen anders als Tyto
     danach, und ein Ziel, das heute durchkommt, fiele durch: ein Grund, kein
     Hinweis.
   - `verify required ca-file /etc/haproxy/hapm-ca/<name>.pem` mit SNI aus dem
     Host wird `ca:<name>`. Ob die Datei auf dieser Maschine liegt, prüft die
     Vorabprüfung beim Anlegen (`assertCasPresent`). Eine `ca-file` an einem
-    anderen Ort ist ein Grund: die Datei gehört HAPM nicht, und der Hinweis
+    anderen Ort ist ein Grund: die Datei gehört Tyto nicht, und der Hinweis
     sagt, wo sie hinterlegt wird.
   - `verify required` mit einem festen SNI (`sni str(<name>)`), mit oder ohne
     `verifyhost <derselbe Name>`, wird `backendVerifyHost`. Nur `verifyhost`
-    ohne `sni` ebenso, mit dem Hinweis, dass HAPM den Namen jetzt als SNI
+    ohne `sni` ebenso, mit dem Hinweis, dass Tyto den Namen jetzt als SNI
     schickt (siehe oben, ab 3.3 prüfte die Zeile sonst gegen die Domain der
     Anfrage). Ein Grund bleiben: zwei verschiedene Namen (`sni str(a)
     verifyhost b`), `verifyhost` neben einem SNI aus dem Host (Anfragen und
@@ -417,7 +417,7 @@ mitgelieferten Fassung (heute 3.4,
   - `ssl` ohne `verify` gilt nach `ssl-server-verify none` in `global` als
     `insecure`, sonst lädt HAProxy die Zeile nicht.
   - `check-ssl` und `check-sni` entfallen: das eine ist bei `ssl` die
-    Vorgabe, das andere schreibt HAPM selbst (`backendCheckSni`).
+    Vorgabe, das andere schreibt Tyto selbst (`backendCheckSni`).
   - `alpn`, Client-Zertifikate (`crt`) und alles Weitere
     bleiben ein Grund. HTTP und HTTPS gemischt in einem Backend auch, und
     `ssl` an einer TCP-Weiterleitung.
@@ -436,7 +436,7 @@ Schreibweisen gibt es nicht: eine Gruppe heißt so, wie sie im Marker steht.
 Genau eine Ausnahme steht in `scopeLabel`: das Wort `HAPM` behält seine
 Großbuchstaben, in jeder Schreibweise des Markers. Es ist der Name des Produkts,
 und die Einrichtung legt eine Gruppe dieses Namens an, die sonst „Hapm" hieße.
-`HAPM-INTERN` heißt „HAPM Intern". Der Adressteil bleibt klein.
+`Tyto-INTERN` heißt „Tyto Intern". Der Adressteil bleibt klein.
 
 **Eine frische Installation hat keine Gruppe.** Die Grundkonfiguration
 (`base-config.ts`) bringt keine mit, die erste legt der Nutzer in der
@@ -459,7 +459,7 @@ dann statt der Liste den Weg zur ersten.
   entfernbar, und das Entfernen stellt die Datei Zeichen für Zeichen wieder her.
   Fehlt auch dieser Marker, ist das eine Meldung und keine Vermutung darüber,
   wo im Frontend ein Block hingehört.
-- **Entfernt wird nur, was HAPM angelegt hat**: BEGIN **und** END in
+- **Entfernt wird nur, was Tyto angelegt hat**: BEGIN **und** END in
   beiden Teilen und nichts als Leerzeilen dazwischen (`removable`). Ein
   vorgefundener Block ohne BEGIN fängt nirgends sichtbar an — sein Anfang ist
   „hinter dem Marker davor", und das ist im Frontend der ganze Kopf mit `bind`
@@ -469,7 +469,7 @@ dann statt der Liste den Weg zur ersten.
 - **Umbenennen gibt es nicht.** Der Name steht im Marker, in der Adresse der
   Seite und in jeder Historienzeile; ihn zu ändern hieße, drei Dinge gleichzeitig
   umzuschreiben, von denen eines (die Historie) gar nicht geändert werden darf.
-- **Einträge außerhalb aller Marker sind keine Gruppe.** HAPM fasst sie nicht
+- **Einträge außerhalb aller Marker sind keine Gruppe.** Tyto fasst sie nicht
   an, also gibt es für sie keine eigene Seite. Dass es sie gibt, bleibt trotzdem
   sichtbar — die Übersicht nennt ihre **Anzahl** (`unmanagedCount`) und listet
   sie nicht. Ganz wegzulassen wäre ein stiller blinder Fleck, und der fällt erst
@@ -478,12 +478,12 @@ dann statt der Liste den Weg zur ersten.
 ### Das Ziel der Oberfläche ist geschützt
 
 Die Einrichtung legt die Gruppe `HAPM` und darin das Ziel `hapm` an: die Domain
-der Oberfläche auf den Port von HAPM. Wer dieses Ziel entfernt, ihm die Domain
+der Oberfläche auf den Port von Tyto. Wer dieses Ziel entfernt, ihm die Domain
 nimmt oder seine Gruppe abräumt, sperrt sich aus. Die Oberfläche, in der sich
 das rückgängig machen ließe, ist danach nicht mehr erreichbar. Deshalb lehnt
-HAPM das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`).
+Tyto das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`).
 
-- **Geschützt ist das Ziel, über das die Adresse von HAPM läuft**: das, dessen
+- **Geschützt ist das Ziel, über das die Adresse von Tyto läuft**: das, dessen
   Domains den Host aus `publicUrl` (Einstellungen) treffen, exakt oder über eine
   Wildcard des Ziels (`ownsDomain`, die Semantik der ACL). Treffen zwei, gilt
   die obere Weiche, wie bei HAProxy. Ist `publicUrl` leer oder trägt kein Ziel
@@ -504,7 +504,7 @@ HAPM das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`
   bleibt änderbar. Die Gruppenseite zeigt dort kein „Ziel anlegen“, und die
   Dialoge bieten die Gruppe nicht an. Nur die Einrichtung legt dort an: sie ruft
   die Vorabprüfung ohne `SurfaceProtection` auf.
-- **Der Ausweg** steht in jeder Meldung: unter „Allgemein" die Adresse von HAPM
+- **Der Ausweg** steht in jeder Meldung: unter „Allgemein" die Adresse von Tyto
   ändern. Danach trifft kein Ziel mehr die alte Adresse, und der Schutz greift
   dort nicht mehr. Die Einrichtung lässt sich nicht erneut öffnen und ist kein
   Ausweg.
@@ -522,7 +522,7 @@ HAPM das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`
 - **Die Oberfläche zeigt den Stand, statt einen Knopf anzubieten, der
   scheitert.** `/api/haproxy/services` trägt je Proxy `surface` (Ziel, Gruppe,
   Host, Adresse oder `null`). Die Karte des Ziels trägt die Marke „Oberfläche von
-  HAPM", ihr Löschen-Knopf ist gesperrt. Die Gruppe trägt dieselbe Marke, und
+  Tyto", ihr Löschen-Knopf ist gesperrt. Die Gruppe trägt dieselbe Marke, und
   „Gruppe entfernen" steht gesperrt da (bei jeder anderen nicht leeren Gruppe
   fehlt der Knopf). Der Bearbeiten-Dialog prüft mit derselben Funktion wie die
   Route (`refuseSurfaceUpdate`) und sperrt das Speichern, solange die Domain
@@ -554,7 +554,7 @@ Konfigurationstext rein, Konfigurationstext raus, keine Importe — und
 Konfigurationstext nach.
 
 - **Eingefügt wird vor `# END AUTO … `, und jeder Eintrag trägt
-  `# AUTO: <id>`.** Was HAPM angelegt hat, erkennt es an den Markern wieder;
+  `# AUTO: <id>`.** Was Tyto angelegt hat, erkennt es an den Markern wieder;
   was jemand von Hand danebengeschrieben hat, bleibt lesbar stehen. Die Gruppe
   sagt nur, vor welchem Marker der Block landet.
 - **Die Dienst-ID ergibt sich aus der Hauptdomain** (`serviceIdFor`): klein
@@ -594,7 +594,7 @@ Konfigurationstext nach.
   So kann nur noch der Reload danebengehen, und dann kommt das Backup zurück.
 - **`cp` und nicht `mv`**: der Zielinode bleibt derselbe, also Besitzer, Rechte
   und Kontext der Datei.
-- **Zwei Riegel gegen den zweiten Schreiber.** Ein Lock im Prozess gegen HAPM
+- **Zwei Riegel gegen den zweiten Schreiber.** Ein Lock im Prozess gegen Tyto
   selbst (es darf genau eine Instanz laufen, das setzt auch der Scheduler
   voraus), und ein
   SHA-256-Vergleich unmittelbar vor dem Einsetzen gegen alle anderen. Zwischen
@@ -710,7 +710,7 @@ Konfigurationstext nach.
   Zeile auf.
 - **Die Anwendung hinter einem Ziel ist ein Kommentar im eigenen Backend**,
   direkt unter `backend <id>`: `# hapm-app: nextcloud` (`APP_LINE_PREFIX`,
-  `knownApp`). HAProxy liest ihn nicht, HAPM richtet danach die Ausnahmen von
+  `knownApp`). HAProxy liest ihn nicht, Tyto richtet danach die Ausnahmen von
   CrowdSec für das Ziel ein (docs/crowdsec.md, „Anwendungen“). Ein Kommentar
   und keine Datenbank, weil `haproxy.cfg` die Wahrheit über die Ziele ist: mit
   dem Ziel geht seine Anwendung. Nur im eigenen Backend, nicht in denen der
@@ -726,7 +726,7 @@ Konfigurationstext nach.
   **Warum keine Presets mehr.** Ein Preset war eine feste Liste Zeilen, die es
   nur ganz oder gar nicht gab („Nextcloud" = zwei Header, „Coolify" = das
   Timeout). Wer nur einen der beiden Header wollte oder einen dritten, hatte
-  einen Eintrag, den HAPM nicht mehr anfassen konnte. Einzelne Zeilen lassen
+  einen Eintrag, den Tyto nicht mehr anfassen konnte. Einzelne Zeilen lassen
   sich einzeln zurücklesen, und damit fällt die Bedingung „vollständig oder gar
   nicht" weg.
   **Warum nur diese drei.** Ein Zusatz kommt nur dazu, wenn er sich als genau
@@ -830,11 +830,11 @@ statt hier ein zweites Mal geschrieben.
   nicht die Form der Zeile) und `parseListeningPorts` gegen `ss -Hltn`. Beide
   laufen im Formular **und** noch einmal im Lauf innerhalb des
   Locks: nur im Formular wäre es eine Momentaufnahme von vorhin, nur im Lauf käme
-  die Antwort zu spät, um im Feld zu stehen. (`ss` läuft im HAPM-Container. Es
+  die Antwort zu spät, um im Feld zu stehen. (`ss` läuft im Tyto-Container. Es
   sieht die Ports des Servers, weil beide Container im Netz des Hosts laufen,
   `network_mode: host` in `docker-compose.yml`.)
 - **Eine leere `ss`-Ausgabe heißt unbekannt, nicht frei.** Es lauscht immer
-  etwas, mindestens HAPM selbst; leer
+  etwas, mindestens Tyto selbst; leer
   heißt, `ss` fehlt. Als
   „alle Ports frei" gelesen ginge die Prüfung still durch. Der Vorgang läuft
   trotzdem weiter, mit dem, was die Datei hergibt — behauptet wird nur nichts.
@@ -845,7 +845,7 @@ statt hier ein zweites Mal geschrieben.
   schreibt eine Zeile in `haproxy.cfg` und lädt HAProxy neu, mehr nicht. Eine
   Firewall, die den Port verwirft, sieht davon nichts: `haproxy -c` geht durch,
   der Reload geht durch, die Karte steht grün — und von außen kommt trotzdem
-  niemand an. HAPM fasst weder nftables noch die Firewall eines Anbieters
+  niemand an. Tyto fasst weder nftables noch die Firewall eines Anbieters
   an; beides ist eine Einrichtung und keine Nebenwirkung eines Klicks, dieselbe
   Überlegung wie bei acme.sh. Also steht der Satz dort, wo der Port eingetragen
   wird, und noch einmal im Tooltip der Karte: nach dem Anlegen ist sie das
@@ -909,13 +909,13 @@ Liegt eine Domain des Dienstes in einer Zone, die unter `/dns` eingerichtet ist,
 der Dialog an, den passenden Eintrag gleich mit zu setzen: einen CNAME auf die Zone
 selbst, deren A-Eintrag von Hand auf diesen Server zeigt. Angelegt wird er **vor** dem
 Zertifikat (HTTP-01 prüft über die Domain); beim Löschen des Ziels fragt der
-Bestätigungsdialog, ob er mitgeht — vorbelegt auf ja, und nur, wenn HAPM ihn
+Bestätigungsdialog, ob er mitgeht — vorbelegt auf ja, und nur, wenn Tyto ihn
 selbst gesetzt hat. Alles Weitere, samt der Tabelle der vier Zustände des Schalters, steht
 in [`dns.md`](dns.md).
 
 Das ist **nicht** dasselbe wie die DNS-Zugangsdaten weiter unten: die gehören acme.sh
 (`account.conf`) und lösen eine Wildcard-Challenge. Der Cloudflare-Token unter `/dns` gehört
-HAPM (verschlüsselt in `dns_zones`) und legt Einträge an. Zwei Tokens, zwei Zwecke, zwei Orte.
+Tyto (verschlüsselt in `dns_zones`) und legt Einträge an. Zwei Tokens, zwei Zwecke, zwei Orte.
 
 ### Wildcards
 
@@ -965,7 +965,7 @@ DNS-01 und damit Zugriff auf die Zone. acme.sh legt die Zugangsdaten als `SAVED_
 in `account.conf` ab (im Volume `/root/.acme.sh`) und schreibt sie in die
 Erneuerungskonfiguration der Domain —
 die Erneuerung braucht danach keine erneute Eingabe, genau wie beim Deploy-Hook.
-**HAPM ist dabei Durchreiche und nicht Tresor**: der Token kommt aus dem
+**Tyto ist dabei Durchreiche und nicht Tresor**: der Token kommt aus dem
 Formular, geht in einem Vorgang in `account.conf` und steht danach weder in der
 Datenbank noch im Protokoll. Ihn zusätzlich zu speichern wären zwei Quellen
 für ein Geheimnis, von denen nur eine zählt — und die zweite wäre die, die niemand
@@ -1025,7 +1025,7 @@ Feld so eng, wie die Stelle es verlangt, an der der Wert landet.
   Containers. Die eigene CA liegt als `/root/.acme.sh/hapm-trust/infoblox.pem`
   im Volume und wird von dort in den Bestand gelegt (`TRUST_SYNC`:
   `/usr/local/share/ca-certificates`, dann `update-ca-certificates`), nach dem
-  Speichern und bei jedem Start von HAPM (`ensureAcme`), weil ein neuer
+  Speichern und bei jedem Start von Tyto (`ensureAcme`), weil ein neuer
   Container sie sonst nicht kennt. **Nicht über `CA_BUNDLE`**: das gälte auch
   für den ACME-Server und nähme ihm die öffentlichen Stellen weg. Wer in
   `account.conf` von Hand ein `CA_BUNDLE` gesetzt hat, muss die CA der
@@ -1148,7 +1148,7 @@ dort **jedes** Zertifikat über DNS-01, nicht nur die Wildcard.
 
 - **Die Regel steht an einer Stelle** (`lib/haproxy/challenge.ts`,
   `planChallenge`): DNS-01, wenn eine Wildcard dabei ist **oder** die
-  Installation intern ist und kein eigener ACME-Server HAPM über Port 80
+  Installation intern ist und kein eigener ACME-Server Tyto über Port 80
   erreicht, sonst HTTP-01; bei „nur hochladen" nie ein Antrag. Sie ist rein, und
   `tests/haproxy/challenge.test.ts` rechnet jede Kombination aus Art, Wildcard,
   HTTP-Schalter, Herkunft und Zahl der Hooks nach.
@@ -1306,7 +1306,7 @@ im letzten Schritt des Assistenten.
   acme.sh beim Löschen gelöscht: bei einem hochgeladenen Zertifikat wäre das ein
   Verlust, den niemand von selbst wiederherstellt.
 - **`findCertificateFor` sieht nur gültige** (`uploadedCoverage`). Ein
-  abgelaufenes hochgeladenes Zertifikat deckt nichts ab, sonst beantragte HAPM
+  abgelaufenes hochgeladenes Zertifikat deckt nichts ab, sonst beantragte Tyto
   für die Domain nie wieder eins. Beantragt acme.sh dann eins mit derselben
   Hauptdomain, schreibt der Deploy-Hook über die hochgeladene Datei; der Lauf
   sagt das.
@@ -1316,7 +1316,7 @@ im letzten Schritt des Assistenten.
   zeigen es ebenso.
 
 **„Nur hochladen" als Art der Installation** (`certificateSource: 'upload'`,
-unter „Allgemein" oder im Assistenten): HAPM beantragt dann nie selbst.
+unter „Allgemein" oder im Assistenten): Tyto beantragt dann nie selbst.
 `planChallenge` sagt für jede Domain „erst hochladen", und weil
 `assertIssuable` vorher nachsieht, geht ein Ziel genau dann, wenn ein
 vorhandenes Zertifikat es abdeckt. Der Dialog sagt das vor dem Speichern, mit
@@ -1340,7 +1340,7 @@ Vertrauensanker, gegen die es selbst prüft.
   eine Datei `/etc/haproxy/hapm-ca/<name>.pem`. Keine Collection, aus demselben
   Grund wie bei den hochgeladenen Zertifikaten. Der Ordner liegt unter
   `/etc/haproxy`, weil HAProxy nur den sieht. Eine Datei, die jemand von Hand
-  dorthin legt, zählt genauso; eine, deren Name keiner ist, den HAPM vergibt,
+  dorthin legt, zählt genauso; eine, deren Name keiner ist, den Tyto vergibt,
   wird nicht gezeigt und nicht angefasst (`listedCas`).
 - **Der Name ist eine feste Kennung.** Kleinbuchstaben, Ziffern, Bindestriche,
   höchstens 40 Zeichen (`isValidCaName`). Eng, weil er Dateiname wird und als
@@ -1425,7 +1425,7 @@ Vertrauensanker, gegen die es selbst prüft.
 
 Für die ganze Installation, nicht je Ziel: eine Directory-URL (etwa step-ca im
 eigenen Netz), wahlweise mit External Account Binding, und der Schalter „Dieser
-ACME-Server erreicht HAPM über HTTP (Port 80)". Eingestellt unter „Allgemein"
+ACME-Server erreicht Tyto über HTTP (Port 80)". Eingestellt unter „Allgemein"
 oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`).
 
 - **Der Server geht als Wert in jeden Antrag** (`ChallengeChoice.acmeServer`,
@@ -1443,7 +1443,7 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
   acme.sh nicht vertraut, oder ein abgelehnter EAB-Schlüssel fallen beim
   Speichern auf und nicht beim ersten Ziel in einem Lauf. Das ist der
   Rückabgleich dieser Einstellung.
-- **EAB: HAPM ist Durchreiche und nicht Tresor**, wie bei den
+- **EAB: Tyto ist Durchreiche und nicht Tresor**, wie bei den
   DNS-Zugangsdaten. Gebraucht werden Key-ID und HMAC-Schlüssel genau einmal, bei
   der Anmeldung; acme.sh legt sie danach selbst in der `ca.conf` dieses Servers
   ab. In der Datenbank und im Protokoll steht keins von beiden, zurück an den
@@ -1455,9 +1455,9 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
   acme.sh nachrechnen. Nicht zu verhindern ist, was acme.sh selbst tut: es
   rechnet die Signatur mit `openssl dgst -mac HMAC -macopt hexkey:…` und gibt den
   Schlüssel dafür für einen Augenblick als Argument an openssl. Der Container
-  gehört HAPM allein; wer dort `ps` lesen kann, ist ohnehin root.
+  gehört Tyto allein; wer dort `ps` lesen kann, ist ohnehin root.
 - **Der HTTP-Schalter** gilt nur mit eigenem Server und nur intern: öffentlich
-  ist HTTP-01 ohnehin der Weg. Typisch ist eine CA im selben Netz, die HAPM über
+  ist HTTP-01 ohnehin der Weg. Typisch ist eine CA im selben Netz, die Tyto über
   Port 80 erreicht wie Let's Encrypt einen öffentlichen Server. Wildcards gehen
   auch dann nur über DNS-01 (RFC 8555).
 - **Ein Wechsel ändert nur künftige Anträge.** acme.sh merkt sich den Server je
@@ -1469,7 +1469,7 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
   das Ereignis `certificate_renewal_failed` meldet es. Das steht auch auf der
   Seite „Allgemein" neben dem Schalter.
 - **Vertrauen in die eigene CA** ist Sache des Abbilds: acme.sh spricht die
-  Directory-URL über HTTPS an, mit den Zertifikaten, denen der HAPM-Container
+  Directory-URL über HTTPS an, mit den Zertifikaten, denen der Tyto-Container
   vertraut. Eine CA, deren Wurzel dort fehlt, scheitert bei der Anmeldung mit
   der Meldung von curl. Ein Feld dafür gibt es beim ACME-Server nicht. Die CA,
   die bei den Zugangsdaten von Infoblox hinterlegt wird, landet allerdings im
@@ -1511,7 +1511,7 @@ Verzeichnis als Ganzes und wählt per SNI zuerst ein Zertifikat mit genau dem
 Namen, erst danach eine Wildcard. Ein Ziel mit eigenem Zertifikat unter
 `*.kunde.example` bekommt das eigene, und die Wildcard bedient es nicht.
 Vorher zählte die Seite jedes abdeckende Zertifikat: das eigene **und** die
-Wildcard standen beim Ziel, und es sah aus, als schriebe HAPM jedes Ziel unter
+Wildcard standen beim Ziel, und es sah aus, als schriebe Tyto jedes Ziel unter
 beide. Gezählt wird außerdem nur, was HAProxy überhaupt lädt: ein nie
 ausgestellter Antrag (Spalte „Erneuerung": „Nie ausgestellt") und ein
 ausgestelltes, aber nicht ausgerolltes Zertifikat („Nicht ausgerollt") haben
@@ -1577,7 +1577,7 @@ Zweck der Seite. Es ist derselbe Lauf wie aus dem Assistenten
 **Ziele mit eigenem Zertifikat wechseln danach nicht von selbst auf die
 Wildcard**, und das ist Absicht: ihr Zertifikat ist gültig, wird erneuert, und
 HAProxy liefert es vor der Wildcard aus. Auf die Wildcard käme ein Ziel nur,
-wenn sein eigenes Zertifikat abgeräumt wird; das macht HAPM nicht ungefragt.
+wenn sein eigenes Zertifikat abgeräumt wird; das macht Tyto nicht ungefragt.
 Ein Ziel neu zu speichern ändert daran nichts (`certificateChanged`: gleiche
 Domains, kein Antrag).
 
@@ -1607,7 +1607,7 @@ Eine Umleitung für unbekannte Domains (`backend default_404`) gehört bewusst
 nicht dazu: der Fehlerfall wird mit einer eigenen Fehlerdatei bedient (in der
 Grundkonfiguration: `http-request deny deny_status 404` im
 `backend default_404`, die Seite dazu nennt der `defaults`-Block). Ein Feld, das
-eine Zeile überschreibt, die sonst niemand über HAPM pflegt, wäre nur ein Weg,
+eine Zeile überschreibt, die sonst niemand über Tyto pflegt, wäre nur ein Weg,
 sie versehentlich zu ändern.
 
 - **Der Marker ist die Bedingung, nicht der Block.** Fehlt
@@ -1663,7 +1663,7 @@ Konfiguration gelesen wird, die ohnehin schon im Speicher liegt
 (`parseStatsSocket`). Geraten wird er nicht: `/run/haproxy/admin.sock` und
 `/var/run/haproxy.sock` sind beide üblich, und wer rät, findet bei der Hälfte
 der Installationen nichts und hielte das für „alles unten" (die
-Grundkonfiguration von HAPM schreibt `/run/haproxy/admin.sock`; gelesen wird
+Grundkonfiguration von Tyto schreibt `/run/haproxy/admin.sock`; gelesen wird
 der Pfad trotzdem aus der Datei, sie darf von Hand geändert sein). Fehlt der
 Socket, fehlt
 `socat`, oder trägt kein Server ein `check`, bleibt die Marke **farblos** statt
@@ -1753,7 +1753,7 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   300 Anfragen in 10 Sekunden, weil eine Seite beim ersten Laden leicht hundert
   Dateien holt und mehrere Menschen hinter einem Anschluss eine Adresse teilen.
 - **Die Länder kommen als Dateien, eine je Land** (`/etc/haproxy/hapm-geo/XX.lst`,
-  `lib/geoip/networks.ts`), erzeugt aus der GeoIP-Tabelle von HAPM als
+  `lib/geoip/networks.ts`), erzeugt aus der GeoIP-Tabelle von Tyto als
   CIDR-Netze, IPv6 höchstens /64 (die Tabelle führt nur die oberen 64 Bit).
   Keine Map aller Bereiche: die hielte die ganze Welt im Speicher von HAProxy,
   auch für ein einziges Land, und welche Länder gesperrt sind, stünde nicht
@@ -1783,7 +1783,7 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
 ### Abgleich mit der Grundkonfiguration: `lib/haproxy/base-config-diff.ts`
 
 Die Grundkonfiguration (`base-config.ts`) entsteht nur, wenn `haproxy.cfg`
-fehlt. Danach ist die Datei die Wahrheit, und eine neue Vorgabe von HAPM
+fehlt. Danach ist die Datei die Wahrheit, und eine neue Vorgabe von Tyto
 (zuletzt `limited-quic` in `global`) kommt bei einer bestehenden Installation
 nie an. Die Karte „Grundkonfiguration" auf `/reverse-proxy/einstellungen` zeigt,
 wo die Datei von dem abweicht, was `renderBaseConfig` mit den Optionen dieser
@@ -1797,7 +1797,7 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   `bind :80` für HTTP). Ein Abschnitt, der so nicht zu finden ist, wird
   genannt und nicht angelegt. Kommentare, Leerzeilen und die Reihenfolge zählen
   nicht. Die IPv6-Option steht in der Datei (`detectIpv6`), die Fehlerseiten
-  sind alle, die HAPM kennt (`bootstrap.ts` legt die Dateien beim Start an).
+  sind alle, die Tyto kennt (`bootstrap.ts` legt die Dateien beim Start an).
 - **Drei Arten Abweichung**: eine Zeile fehlt, sie hat einen anderen Wert, oder
   es gibt sie nur in der Datei. „Dieselbe Zeile" heißt derselbe Schlüssel
   (`directiveKey`): `timeout client`, `bind :443`,
@@ -1850,8 +1850,8 @@ gibt (die Host-ACL oder `lock_<id>`), und an ihr hängt entweder die eine
 Deny-Regel oder die Abfrage. Das Schloss auf der Karte fragt deshalb beim Sperren
 nach der Art (`LockDialog`) und löst mit einem Klick.
 
-**HAProxy macht alles selbst, HAPM ist danach nicht beteiligt.** Eine
-gesperrte Seite soll nicht davon abhängen, ob HAPM läuft. Was je Eintrag in der
+**HAProxy macht alles selbst, Tyto ist danach nicht beteiligt.** Eine
+gesperrte Seite soll nicht davon abhängen, ob Tyto läuft. Was je Eintrag in der
 Datei steht
 (`passwordLockRules`, `passAclLine`, `LOCK_TABLE_LINE`):
 
@@ -1939,14 +1939,14 @@ die Dateien beim Laden der Konfiguration ein, und daraus folgt:
   (`tune.bufsize`, 16.384 Bytes). Gemessen mit 2.4 bis 3.4: ab 15.361 Bytes
   warnt `haproxy -c`, nimmt die Seite aber an, und ab rund 16.160 Bytes
   antwortet HAProxy dem Besucher mit 500. Diese zweite Grenze sieht keine
-  Prüfung von HAProxy, deshalb prüft HAPM jede Seite vor dem Speichern selbst.
+  Prüfung von HAProxy, deshalb prüft Tyto jede Seite vor dem Speichern selbst.
 - **Ein geändertes Design wirkt sofort, eine geänderte Darstellung auch.**
   Speichern schreibt die drei Seiten mit (`page-design-apply.ts`), wenn die
   Konfiguration auf sie verweist, mit Sicherung, `haproxy -c`, Reload und
   Rückstellen bei einem Fehlschlag. Dasselbe tut das Speichern unter
-  „Darstellung" und der Start von HAPM (`followPageChanges`, siehe „Nachziehen
+  „Darstellung" und der Start von Tyto (`followPageChanges`, siehe „Nachziehen
   ohne Rückfrage" bei den Fehlerseiten). Die Seiten der Passwortabfrage gehören
-  immer HAPM: von Hand geändert werden sie nicht, und jede Abweichung wird
+  immer Tyto: von Hand geändert werden sie nicht, und jede Abweichung wird
   ersetzt.
 - **Die Dateien müssen liegen, bevor `haproxy -c` läuft.** Fehlt eine, lehnt
   HAProxy die ganze Konfiguration ab. `stageAndCheck` stellt sie deshalb vor
@@ -1993,7 +1993,7 @@ Karte. Die Passwortabfrage aus demselben Modul ist dagegen die Anmeldekarte.
 
 **Drei Arten** (`PageDesign.mode`, oben auf der Seite als Karten):
 
-- **Standard** (`standard`, Vorgabe): die Seite von HAPM, mit Logo, Name und
+- **Standard** (`standard`, Vorgabe): die Seite von Tyto, mit Logo, Name und
   Akzentfarbe aus der Darstellung, siehe „Die Darstellung". Wählbar ist nur die
   Sprache der Vorgabetexte.
 - **Selbst gestalten** (`designed`): dieselbe Seite mit eigenen Farben, Logo,
@@ -2008,7 +2008,7 @@ nur `mode` (`builtInDesign`). Eine Zeile ohne `mode` (von vor der Wahl) ist
 `designed`, wenn sie eigene Farben, Logo, Name, Fußzeile oder Texte trägt, sonst
 `standard`: beides schreibt dieselben Seiten wie vorher.
 
-**Die Seite von HAPM** steht in der Schrift des Systems (`system-ui`,
+**Die Seite von Tyto** steht in der Schrift des Systems (`system-ui`,
 `-apple-system`, `Segoe UI`, Roboto, Helvetica, Arial). Eine Webschrift kann sie
 nicht laden, und für eine eingebettete fehlt der Platz; die frühere Serif fiel
 deshalb fast überall auf Times zurück. **Hell und dunkel** folgt
@@ -2016,9 +2016,9 @@ deshalb fast überall auf Times zurück. **Hell und dunkel** folgt
 Akzent setzt, hat eine Fassung gewählt. In der dunklen Fassung (und auf einem
 eigenen dunklen Hintergrund) färbt CSS den Schriftzug des Logos hell. Die
 Vorschau zeigt beide Fassungen über `color-scheme` am `iframe`, unabhängig vom
-Rechner, an dem jemand HAPM bedient. Mit dieser Fassung haben sich die
+Rechner, an dem jemand Tyto bedient. Mit dieser Fassung haben sich die
 Prüfsummen der Fehlerseiten geändert (die der Passwortabfrage nicht). Seitdem
-zieht HAPM eine solche Änderung selbst nach, siehe „Nachziehen ohne
+zieht Tyto eine solche Änderung selbst nach, siehe „Nachziehen ohne
 Rückfrage“.
 
 **Die Darstellung** (`lib/haproxy/page-brand.ts`, `page-theme.ts`): Logo, Name
@@ -2034,8 +2034,8 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
   und die Prüfsummen in `tests/haproxy/page-design.test.ts` gelten
   unverändert. Eine Pille oder ein Symbol für den Tab allein zählen nicht.
 - **Was wohin geht.** Mit Logo: das Logo als Data-URI, der Name als
-  Alternativtext, kein Zeichen von HAPM. Ohne Logo, aber mit Name: der Name als
-  Text an der Stelle des Logos. Mit einer Farbe allein: das Logo von HAPM in
+  Alternativtext, kein Zeichen von Tyto. Ohne Logo, aber mit Name: der Name als
+  Text an der Stelle des Logos. Mit einer Farbe allein: das Logo von Tyto in
   dieser Farbe. Die Farbe ist die, die auch die Oberfläche zeigt
   (`readableAccent`, weiße Schrift mindestens 4,5:1). Eine helle Fassung des
   Logos steht nur auf einer Fehlerseite, die hell und dunkel dem System folgt
@@ -2062,7 +2062,7 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
 **Eigene HTML-Datei** (`custom-page.ts`):
 
 - **Die Datei geht so hinaus, wie sie eingegeben wurde**, für jeden Status
-  dieselbe. HAPM setzt nichts ein und legt keinen Rahmen darum: kein Doctype,
+  dieselbe. Tyto setzt nichts ein und legt keinen Rahmen darum: kein Doctype,
   kein Titel, kein `noindex`, keine Platzhalter. CSS gehört in ein `<style>` der
   Datei. Eine erste Fassung trennte HTML (Inhalt von `<body>`) und CSS, legte den
   Rahmen selbst darum und setzte Status und Texte über `{{status}}`, `{{title}}`
@@ -2070,7 +2070,7 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
   will genau diese Datei ausgeliefert sehen. Ein früher gespeichertes `css`
   fällt beim Lesen weg.
 - Den Zeichensatz nennt der Kopf der Antwort (`Content-Type: text/html;
-  charset=utf-8`), den HAPM vor die Datei schreibt. Umlaute stimmen also auch
+  charset=utf-8`), den Tyto vor die Datei schreibt. Umlaute stimmen also auch
   ohne `<meta charset>` in der Datei.
 - Gespeichert wird mit LF, ohne Steuerzeichen außer Tab, ohne Leerraum an den
   Enden: ein CR im Rumpf gäbe je nach Weg auf die Platte eine andere Prüfsumme.
@@ -2083,10 +2083,10 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
 - Geprüft wird nur, wenn `custom` gewählt ist: eine leere Datei hält das
   Speichern bei einer anderen Art nicht auf.
 - Nicht geprüft und nicht verändert wird, was das HTML tut. Ein Skript bleibt
-  stehen (wer HAPM bedient, bestimmt ohnehin, was der Proxy ausliefert), ein
+  stehen (wer Tyto bedient, bestimmt ohnehin, was der Proxy ausliefert), ein
   Bild oder eine Schrift von einer anderen Adresse lädt der Browser des
   Besuchers nach. Die Vorschau zeigt die Seite im `sandbox` ohne Skript.
-- **Die Passwortabfrage bleibt die von HAPM.** Sie braucht ein Formular, das
+- **Die Passwortabfrage bleibt die von Tyto.** Sie braucht ein Formular, das
   die Regel in `haproxy.cfg` versteht, und eine Vorlage dafür wäre ein zweiter
   Ort, an dem das Feld `LOCK_FIELD` stimmen muss.
 
@@ -2096,7 +2096,7 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
 
 - Einstellbar: drei Farben (Akzent, Hintergrund, Text; alles Weitere wie Fläche
   der Karte, Rahmen, gedämpfter Text, Schrift auf dem Knopf wird daraus
-  abgeleitet), das Logo (das von HAPM, ein eigenes als SVG, PNG, JPEG oder WebP,
+  abgeleitet), das Logo (das von Tyto, ein eigenes als SVG, PNG, JPEG oder WebP,
   oder keines), ein Name daneben, eine Fußzeile, je Fall Überschrift und Text,
   bei der Passwortabfrage auch der Knopf. Eine helle und eine dunkle Fassung
   kennen die Seiten nicht: ein dunkles Design ist ein dunkler Hintergrund.
@@ -2118,7 +2118,7 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
   vorher, gelten als „Andere Seite", und der Knopf versucht es erneut. Weichen
   vor dem Speichern Dateien vom gespeicherten Stand ab (eine Seite von Hand),
   fragt die Seite nach, denn sie werden mit ersetzt. „Zurück auf das Design von
-  HAPM" ist `DELETE` auf dieselbe Route.
+  Tyto" ist `DELETE` auf dieselbe Route.
 - **Die Vorschau ist das Ergebnis, keine Nachbildung.** Sie rechnet im Browser
   mit denselben Funktionen, mit denen die Route schreibt (`design-pages.ts`), und
   zeigt das Dokument in einem `iframe` mit leerem `sandbox` über `srcDoc`: ohne
@@ -2137,7 +2137,7 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
   Abschnitt zur Passwortsperre und im Kopf von `page-design.ts`). Die Seite
   zeigt die größte Seite gegen diese Zahl, ein zu großes Logo wird beim Wählen
   abgelehnt, und die Meldung nennt, wie groß die Datei mit den jetzigen Texten
-  sein darf (`logoByteBudget`). Die Route prüft dasselbe noch einmal. HAPM
+  sein darf (`logoByteBudget`). Die Route prüft dasselbe noch einmal. Tyto
   verkleinert kein Bild und installiert dafür nichts: ein Bild, das hier nicht
   passt, wäre nach einer stillen Verkleinerung ein Ergebnis, das niemand
   gesehen hat.
@@ -2188,19 +2188,19 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
 - **Synchron und nicht als abgekoppelter Lauf**, wie die DNS-Zugangsdaten: kein
   Zertifikat, keine neue Konfiguration. Die Schritte kommen in der Antwort zurück
   und stehen im Audit, in der Historie der Läufe stehen sie nicht.
-- **Eine neue Fassung der Seiten zieht HAPM selbst nach**, wenn die Datei von
-  HAPM stammt, sonst zeigt sie sich als „Andere Seite" und der Knopf schreibt
+- **Eine neue Fassung der Seiten zieht Tyto selbst nach**, wenn die Datei von
+  Tyto stammt, sonst zeigt sie sich als „Andere Seite" und der Knopf schreibt
   sie neu. Siehe den nächsten Absatz.
 
 **Nachziehen ohne Rückfrage** (`followPageChanges` in `page-design-apply.ts`):
-ändert ein Update von HAPM die Standardseite, oder ändert jemand die
-Darstellung, schreibt HAPM die Fehlerdateien neu, die es selbst hinterlassen
+ändert ein Update von Tyto die Standardseite, oder ändert jemand die
+Darstellung, schreibt Tyto die Fehlerdateien neu, die es selbst hinterlassen
 hat. Ausgelöst beim Start (`lib/bootstrap.ts`, 20 Sekunden danach und ohne den
-Start aufzuhalten: beim ersten `compose up` startet HAProxy erst, wenn HAPM
+Start aufzuhalten: beim ersten `compose up` startet HAProxy erst, wenn Tyto
 bereit ist) und nach dem Speichern unter „Darstellung“. Ein geändertes Design
 braucht das nicht, sein Speichern schreibt ohnehin alles und fragt vorher.
 
-- **Was HAPM hinterlassen hat, steht in der Collection `page_files`**
+- **Was Tyto hinterlassen hat, steht in der Collection `page_files`**
   (`page-files.ts`): je Pfad die Prüfsumme des zuletzt Geschriebenen, vermerkt
   nach jedem erfolgreichen Schreiben (nach `haproxy -c` und Reload) und beim
   ersten Anlegen. Ein gescheiterter Vorgang stellt die Dateien zurück und
@@ -2212,11 +2212,11 @@ braucht das nicht, sein Speichern schreibt ohnehin alles und fragt vorher.
   für Byte eine Standardseite einer früheren oder der jetzigen Fassung ist
   (`page-history.ts`, de und en, gerechnet über jeden Commit: es gab zwei
   frühere Fassungen). Dateien aus einem früheren „Selbst gestalten“ ohne
-  Eintrag kennt HAPM nicht und lässt sie stehen.
-- **Warum das sicher ist.** Ersetzt wird nur, was nachweislich von HAPM stammt
+  Eintrag kennt Tyto nicht und lässt sie stehen.
+- **Warum das sicher ist.** Ersetzt wird nur, was nachweislich von Tyto stammt
   und seitdem niemand angefasst hat: dieselbe Prüfsumme wie beim Schreiben, oder
-  eine Seite, die HAPM selbst so ausgeliefert hat. Was dabei verloren gehen
-  kann, ist also nur eine ältere Fassung von HAPM. Der Weg ist derselbe wie
+  eine Seite, die Tyto selbst so ausgeliefert hat. Was dabei verloren gehen
+  kann, ist also nur eine ältere Fassung von Tyto. Der Weg ist derselbe wie
   beim Knopf: nur unter `/etc/haproxy/`, Sicherung `.hapm-previous` und
   `.hapm-original`, `haproxy -c`, Reload, bei einem Fehlschlag alles zurück.
   Läuft HAProxy beim Start noch nicht, scheitert der Reload, die Dateien
@@ -2395,7 +2395,7 @@ Zahl herauskommt.
     Minutensammlers kann daneben laufen, sie ist eine eigene Verbindung und
     stört nicht.
   - **`node:net` statt `socat`.** Der Stats-Socket liegt im geteilten Volume
-    `/run/haproxy`, HAPM erreicht ihn direkt wie `hapm-ctl` den Master-Socket
+    `/run/haproxy`, Tyto erreicht ihn direkt wie `hapm-ctl` den Master-Socket
     (`stats-socket.ts`). `show info;show stat` geht in **einer** Verbindung,
     damit zwischen Laufzeit und Zählern kein Reload liegt. Gemessen gegen
     HAProxy 3.0 mit 80 Abschnitten (40 Frontends, 40 Backends, 33 KB
@@ -2478,7 +2478,7 @@ Herkunft, Land und Pfad keine Zähler; das steht ausschließlich in den Zeilen, 
   schreibt im Container auf stdout (`log stdout format raw local0 info` in der
   Grundkonfiguration), also ins Log von Docker. Der Mitschnitt folgt diesem Log
   und schreibt es nach `/var/log/haproxy/haproxy.log`; ab 256 MB wird die Datei
-  beiseitegelegt (`.1`, eine Vorgängerin bleibt). Nach einem Neustart von HAPM
+  beiseitegelegt (`.1`, eine Vorgängerin bleibt). Nach einem Neustart von Tyto
   geht es beim Zeitstempel der letzten Zeile weiter.
 - **Gerechnet wird mit `awk` und nicht im Node-Prozess.** Ein Proxy mit ein
   paar Seiten
@@ -2518,7 +2518,7 @@ Herkunft, Land und Pfad keine Zähler; das steht ausschließlich in den Zeilen, 
   eigenen Knopf und seinen eigenen Zeitstempel, während die Zeitreihe darüber im
   Minutentakt nachlädt.
 
-**Die Länder rechnet HAPM im eigenen Prozess und kein Dritter.**
+**Die Länder rechnet Tyto im eigenen Prozess und kein Dritter.**
 `lib/geoip/` trägt eine Adressbereich-Tabelle, die im Prozess nachgeschlagen
 wird. Der naheliegende Weg wäre ein Aufruf gegen einen Dienst wie ip-api.com;
 dagegen spricht, was dabei abfließt: die Client-Adressen der
@@ -2533,7 +2533,7 @@ Besucher, einzeln und zeitgestempelt, an einen Dritten.
   Adressen; Länder werden nicht feiner als ein /64 vergeben (59 von 348 330
   Bereichen liegen darunter). Mit Delta und Varint sind es am Ende 773 KB im
   Repository statt 9,3 MB.
-- **HAPM holt sich die Tabelle selbst** (`lib/geoip/fetch.ts`). Ein Upload von
+- **Tyto holt sich die Tabelle selbst** (`lib/geoip/fetch.ts`). Ein Upload von
   Hand, jeden Monat, ist genau die Sorte Aufgabe, die unterbleibt. Der Scheduler ruft `maybeRefreshGeoip()` kurz nach dem
   Start und einmal am Tag. Es tut nichts, wenn das Holen abgeschaltet ist, wenn
   die Tabelle vom laufenden Monat ist oder wenn der letzte Versuch keinen Tag
@@ -2573,7 +2573,7 @@ Besucher, einzeln und zeitgestempelt, an einen Dritten.
 - **Der Hinweis (`components/GeoipReminder.tsx`) gehört über die ÜBERSICHT
   (`/dashboard`) und nicht auf diese Seite.** Hier sähe
   man ihn erst, wenn man die Zahlen schon liest — also zu spät, um ihnen nicht zu
-  glauben. Er ist nicht wegklickbar. Weil HAPM selbst holt, ist „alt" allein
+  glauben. Er ist nicht wegklickbar. Weil Tyto selbst holt, ist „alt" allein
   kein Anlass: er steht nur, wenn die Tabelle alt ist UND das Holen
   abgeschaltet ist oder der letzte Versuch scheiterte, und er nennt diesen
   Grund. `pnpm geoip:build` ist der Weg, mit dem der Ausgangsstand im
@@ -2601,7 +2601,7 @@ gehört (siehe [`betrieb.md`](betrieb.md)): eine Zeile in `haproxy_runs`, ein Ei
   **denormalisiert** mit: nach dem Löschen gibt es nichts mehr, woraus sie sich
   lesen ließen.
 - **Der Abgleich beim Start braucht keine Rückfrage.** Der Vorgang läuft IN
-  HAPM, es gibt kein Skript, das den Prozess überlebt: eine
+  Tyto, es gibt kein Skript, das den Prozess überlebt: eine
   `running`-Zeile beim Start ist tot. Zurückgerollt wird trotzdem
   nichts — was durchkam, sagt der letzte Schritt, und ein Rollback auf Verdacht
   nimmt auf einem Reverse-Proxy fremde Domains offline.
@@ -2686,13 +2686,13 @@ Einträge entstehen in einem Lauf. Der Parser steht in `lib/haproxy/import.ts`
 `app/api/haproxy/import/`.
 
 **Es wird nicht geraten.** Eine fremde Konfiguration kann alles, was HAProxy
-kann; HAPM bildet einen kleinen Teil davon ab. Zu übernehmen, was passt, und
+kann; Tyto bildet einen kleinen Teil davon ab. Zu übernehmen, was passt, und
 den Rest wegzulassen, ergäbe Einträge, die grün in der Vorschau stehen und
 kaputt sind: aus `server web 10.0.0.1:443 check ssl verify none` würde ein
 Ziel, das Klartext mit einem TLS-Server spricht. Deshalb gilt die Regel von
 `extras`, nur strenger: **ein halb erkannter Eintrag ist ein nicht übernommener
 Eintrag**, mit Zeile und Grund. Was übernommen wird, verhält sich wie vorher.
-Wo HAPM etwas bewusst selbst festlegt, steht ein Hinweis am Eintrag und nicht
+Wo Tyto etwas bewusst selbst festlegt, steht ein Hinweis am Eintrag und nicht
 still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
 (`HAPMSRV`), die Form des Healthchecks, `option forwardfor`.
 
@@ -2703,7 +2703,7 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
   Zeilen je ACL, ein Port in der Domain (`example.org:443`), Inline-ACLs
   (`{ … }`). `hdr_end(host) -i .example.org` (oder `-m end`) wird
   `*.example.org`; ohne führenden Punkt und bei `hdr_dom` werden es Domain
-  **und** Wildcard, mit Hinweis, denn beide treffen auch Namen, die HAPM nicht
+  **und** Wildcard, mit Hinweis, denn beide treffen auch Namen, die Tyto nicht
   träfe.
 - Weichen: `use_backend b if acl`, auch `acl1 or acl2`/`||`. Eine Weiche
   `if host_acl path_acl` (mit `path_beg`) wird eine Pfad-Regel des Eintrags,
@@ -2714,7 +2714,7 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
   einer hinterlegten Zertifizierungsstelle als `ca-file`), `balance` aus der
   Allow-Liste, `cookie … insert` mit Marke auf jeder server-Zeile (als
   Sitzungsbindung), `option httpchk`/`http-check` (nur als „Healthcheck an",
-  HAPM prüft GET / mit 200 bis 399), `http-request`/`http-response set-header`
+  Tyto prüft GET / mit 200 bis 399), `http-request`/`http-response set-header`
   mit festem Text, `timeout tunnel` von genau einer Stunde in jeder
   Schreibweise.
 - Weiterleitungen: `http-request redirect location|prefix … code 301|302 if
@@ -2728,14 +2728,14 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
   hinter einem HTTP-Frontend ist deshalb ein Grund und keine Annahme.
 
 **Die Reihenfolge der Regeln wird gelesen**, weil HAProxy die erste passende
-Weiche nimmt. Eine Regel, die HAPM nicht abbilden kann, nimmt jeder Domain
+Weiche nimmt. Eine Regel, die Tyto nicht abbilden kann, nimmt jeder Domain
 darunter etwas weg, wenn sie sie treffen kann (`use_backend x if
 hdr_beg(host) -i dyn.`, eine Weiche nach `src`, eine ohne Bedingung): alles
 darunter wird dann nicht übernommen. Eine Regel, die nie zum Zug kam (dieselbe
 Domain zweimal, eine Pfad-Regel unter der Hauptweiche), fällt dagegen weg und
 steht als „kam nie zum Zug" in der Liste: ohne sie verhält sich der Eintrag
 genau wie vorher. Ebenso eine Domain, die eine Wildcard davor schon bedient:
-HAPM sortiert exakte Domains vor Wildcards, sie käme danach zum Zug, und das
+Tyto sortiert exakte Domains vor Wildcards, sie käme danach zum Zug, und das
 wäre eine Änderung. `http-request`-Regeln laufen in HAProxy vor jedem
 `use_backend`, egal wo sie stehen; der Parser liest die Weiterleitungen
 deshalb zuerst. Zwei Frontends (HTTP und HTTPS), die dieselbe Domain gleich
@@ -2744,14 +2744,14 @@ routen, ergeben einen Eintrag; routen sie verschieden, ist das ein Grund.
 **Was bewusst nicht übernommen wird**, jeweils mit Grund in der Liste:
 `global` und `defaults` (einmal je Abschnitt, nicht je Zeile), Ports, TLS und
 Zertifikate der Frontends (`bind … ssl crt …`), die Umleitung auf HTTPS (macht
-HAPM selbst), `default_backend` eines HTTP-Frontends (in HAPM antwortet dort die
+Tyto selbst), `default_backend` eines HTTP-Frontends (in Tyto antwortet dort die
 Seite für unbekannte Domains), `stats`, `userlist`, Lua, Regeln mit Ausdrücken
 oder Umgebungsvariablen (`%[src]`, `"$NAME"`), Map-Dateien, Weichen nach SNI in
 `mode tcp` (Durchreichen von TLS nach Namen), IPv6-Ziele (`BACKEND_TARGET` in
 `config.ts` kennt sie nicht), Parameter auf der server-Zeile außer `check`,
 `weight`, `cookie` und den HTTPS-Wörtern (`inter`, `send-proxy`, `backup`, …;
 was von `ssl` übernommen wird, steht unter „Ziele, die HTTPS sprechen"), TCP-Ports an
-einer festen Adresse (HAPM bände an alle, der Port stünde weiter offen), Backends
+einer festen Adresse (Tyto bände an alle, der Port stünde weiter offen), Backends
 ohne Weiche. Ein `\` am Zeilenende ist keine Fortsetzung: HAProxy kennt keine
 (geprüft gegen 3.4) und lädt so eine Datei nicht, also wird nichts verbunden.
 
@@ -2800,7 +2800,7 @@ mit Mail wie bei jedem anderen. Die Seite verfolgt den Lauf über
 
 ### Die Logs: `/reverse-proxy/logs`
 
-Zwei Reiter, zwei Quellen. **„Vorgänge"** ist die Historie dessen, was HAPM an
+Zwei Reiter, zwei Quellen. **„Vorgänge"** ist die Historie dessen, was Tyto an
 der Konfiguration geändert hat (`haproxy_runs`, `GET /api/haproxy/runs`).
 **„HAProxy-Log"** ist, was HAProxy selbst schreibt: jede Anfrage und jede
 Meldung des Prozesses (`GET /api/haproxy/log`). Der Reiter steht in der Adresse

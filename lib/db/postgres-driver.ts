@@ -3,13 +3,13 @@
  *
  * Die Anmeldung läuft über Better-Auth (`lib/auth`), und das setzt eine
  * SQL-Datenbank voraus. Damit es bei einer Datenbank bleibt, liegen auch die
- * Daten von HAPM dort. Die Fassade spricht in Dokumenten, und so liegen sie
+ * Daten von Tyto dort. Die Fassade spricht in Dokumenten, und so liegen sie
  * auch in den Tabellen: Dokumente als `jsonb`, keine Spalte je Feld und kein
  * Schema-Abgleich. Wie daraus SQL wird, steht in `sql.ts`.
  *
  * Die Verbindung geht über den Unix-Socket, den sich beide Container über ein
  * Volume teilen. Postgres lauscht auf keinem Port und kennt kein Passwort: wer
- * den Socket erreicht, ist HAPM. `DATABASE_URL` gewinnt, wenn gesetzt, und ist
+ * den Socket erreicht, ist Tyto. `DATABASE_URL` gewinnt, wenn gesetzt, und ist
  * für Tests und die Entwicklung ohne Compose gedacht.
  */
 
@@ -36,7 +36,7 @@ export type Sql = ReturnType<typeof postgres>;
 /**
  * Wenige Verbindungen, und sie schließen sich im Leerlauf bald wieder.
  *
- * Jede offene Verbindung ist ein Prozess im Postgres-Container. HAPM hat eine
+ * Jede offene Verbindung ist ein Prozess im Postgres-Container. Tyto hat eine
  * Handvoll Benutzer und schreibt eine Zeile Statistik je Minute und Abschnitt:
  * dafür reichen fünf, und meistens ist keine offen. Postgres selbst lässt
  * zwanzig zu (Compose), damit `hapm-admin` und eine Sicherung daneben Platz haben.

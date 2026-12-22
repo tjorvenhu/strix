@@ -12,7 +12,7 @@ import { firstFailedStep, loadRun, runContext, runTitle, type LoadResult, type R
 
 const POLL_MS = 2000;
 
-/** Ab hier sagt das Fenster, dass der Tausch von HAPM länger dauert als üblich. */
+/** Ab hier sagt das Fenster, dass der Tausch von Tyto länger dauert als üblich. */
 const HANDOVER_SLOW_MS = 3 * 60 * 1000;
 
 function formatDuration(sec: number): string {
@@ -35,8 +35,8 @@ interface Props {
  * die anderen ihre Schritte untereinander (jeder trägt einen Text, der gelesen
  * werden soll).
  *
- * Antwortet HAPM nicht, bleibt das Fenster stehen und fragt weiter: beim Tausch
- * von HAPM oder HAProxy und beim Zurückspielen ist die Oberfläche kurz weg. Das
+ * Antwortet Tyto nicht, bleibt das Fenster stehen und fragt weiter: beim Tausch
+ * von Tyto oder HAProxy und beim Zurückspielen ist die Oberfläche kurz weg. Das
  * Neuladen danach übernimmt `ActivityIndicator`, nicht das Fenster.
  */
 export default function RunOverlay({ run, onClose }: Props) {
@@ -224,7 +224,7 @@ export default function RunOverlay({ run, onClose }: Props) {
   );
 }
 
-/** Was das Fenster sagt, solange HAPM nicht antwortet. */
+/** Was das Fenster sagt, solange Tyto nicht antwortet. */
 function OfflineNote({ run, view, now }: { run: RunRef; view: RunView | null; now: number }) {
   const { t } = useT();
   if (run.kind === 'restore') {
@@ -232,10 +232,10 @@ function OfflineNote({ run, view, now }: { run: RunRef; view: RunView | null; no
       <div className="alert alert-info hapm-flag">
         <Loader2 size={16} strokeWidth={1.5} className="spin" />
         <div className="hapm-flag-body">
-          <strong>{t('HAPM startet mit dem Stand der Sicherung neu')}</strong>
+          <strong>{t('Tyto startet mit dem Stand der Sicherung neu')}</strong>
           <span>
             {t(
-              'Die Oberfläche ist kurz nicht erreichbar. Diese Seite lädt neu, sobald HAPM wieder antwortet. Danach melden Sie sich mit einem Konto aus der Sicherung an.'
+              'Die Oberfläche ist kurz nicht erreichbar. Diese Seite lädt neu, sobald Tyto wieder antwortet. Danach melden Sie sich mit einem Konto aus der Sicherung an.'
             )}
           </span>
         </div>
@@ -248,10 +248,10 @@ function OfflineNote({ run, view, now }: { run: RunRef; view: RunView | null; no
       <div className="alert alert-info hapm-flag">
         <Loader2 size={16} strokeWidth={1.5} className="spin" />
         <div className="hapm-flag-body">
-          <strong>{t('HAPM wird ersetzt')}</strong>
+          <strong>{t('Tyto wird ersetzt')}</strong>
           <span>
             {t(
-              'Ein Helfer aus dem neuen Abbild tauscht gerade den Container. Die Oberfläche ist kurz nicht erreichbar. Diese Seite lädt neu, sobald HAPM wieder antwortet.'
+              'Ein Helfer aus dem neuen Abbild tauscht gerade den Container. Die Oberfläche ist kurz nicht erreichbar. Diese Seite lädt neu, sobald Tyto wieder antwortet.'
             )}
           </span>
           {elapsed > HANDOVER_SLOW_MS && (
@@ -265,7 +265,7 @@ function OfflineNote({ run, view, now }: { run: RunRef; view: RunView | null; no
     <div className="alert alert-warning">
       <AlertTriangle size={16} strokeWidth={1.5} />
       <span>
-        {t('HAPM antwortet gerade nicht. Die Seite versucht es weiter.')}
+        {t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.')}
         {run.kind === 'update' &&
           view?.component === 'haproxy' &&
           ` ${t('Läuft die Oberfläche über HAProxy, ist das beim Tausch zu erwarten.')}`}

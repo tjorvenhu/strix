@@ -2,7 +2,7 @@
  * Eine Seite, die für sich allein steht: ein Dokument, kein Stylesheet daneben, kein Skript,
  * das sie bräuchte, nichts zum Nachladen.
  *
- * Gedacht für alles, was nicht HAPM ausliefert, sondern HAProxy selbst: die Fehlerseiten
+ * Gedacht für alles, was nicht Tyto ausliefert, sondern HAProxy selbst: die Fehlerseiten
  * (502, 503, 504, unbekannte Domain) und die Passwortabfrage vor einer gesperrten Seite.
  * Dort gibt es weder Next noch ein Stylesheet, und jede weitere Anfrage ginge an
  * denselben Proxy, der gerade die Fehlerseite schickt.
@@ -22,7 +22,7 @@
  * Systems, auf der Passwortabfrage mit `Instrument Sans` als Wunsch davor.
  *
  * Beide Erscheinungen nehmen ein `StaticTheme` an: Farben, Logo, Schriftzug, Fußzeile.
- * Ohne es entsteht die Seite im Aussehen von HAPM.
+ * Ohne es entsteht die Seite im Aussehen von Tyto.
  *
  * Reines TypeScript ohne React und ohne Umgebung. Es baut Zeichenketten, damit die Seite
  * sich ohne Server testen und an jede Stelle schreiben lässt.
@@ -70,7 +70,7 @@ export interface StaticTheme {
   /** Überschrift und Fließtext. `#rrggbb`. */
   text?: string | null
   /**
-   * `undefined`: das Logo von HAPM. `null`: keines. Sonst ein Bild als Data-URI. Es
+   * `undefined`: das Logo von Tyto. `null`: keines. Sonst ein Bild als Data-URI. Es
    * steht in einem `<img>`: ein SVG führt dort kein Skript aus und lädt nichts nach.
    * `darkSrc` ist die Fassung für dunkle Flächen, nur auf einer Fehlerseite, die hell
    * und dunkel dem System folgt. `alt` gilt ohne Schriftzug daneben, Vorgabe „Logo“.
@@ -235,7 +235,7 @@ function themeLogoDarkSrc(theme: StaticTheme, adaptive: boolean): string | null 
   return adaptive && themeLogoSrc(theme) ? embeddedImage(theme.logo?.darkSrc) : null
 }
 
-/** Das Logo einer Seite: das von HAPM, ein eigenes Bild oder nichts. */
+/** Das Logo einer Seite: das von Tyto, ein eigenes Bild oder nichts. */
 function themeLogo(theme: StaticTheme, hidden: boolean, adaptive = false): string {
   if (hidden || theme.logo === null) return ""
   if (theme.logo === undefined) return STATIC_LOGO_SVG
@@ -264,7 +264,7 @@ export interface StaticPage {
   body?: string
   /** Kleine Zeile am Fuß der Karte. */
   footnote?: string
-  /** Ohne Logo, wenn die Seite auf einer Domain steht, die das Logo von HAPM nicht zeigen soll. */
+  /** Ohne Logo, wenn die Seite auf einer Domain steht, die das Logo von Tyto nicht zeigen soll. */
   logo?: boolean
 }
 
@@ -413,7 +413,7 @@ function siteStyle(theme: StaticTheme): string {
     `--glow:${customAccent || custom ? rgba(accent.accent, ".08") : "rgba(26,92,76,.06)"}`,
   ].join(";")
   const adaptive = siteAdaptive(theme)
-  // Das Logo von HAPM ist dunkelgrün gezeichnet. Auf dunklem Grund werden Schriftzug
+  // Das Logo von Tyto ist dunkelgrün gezeichnet. Auf dunklem Grund werden Schriftzug
   // und dunkle Fläche hell, über CSS: das schlägt die Farbe im Attribut.
   const lightLogo = '.logo path[fill="#042d20"]{fill:#e6ece9}.logo path[fill="#044b39"]{fill:#4fae93}'
 

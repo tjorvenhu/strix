@@ -194,7 +194,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
               {plural(authorities.length, { one: '{count} Stelle', other: '{count} Stellen' })}
             </span>
           </h2>
-          <span className="section-hint">{t('Erneuert niemand von selbst. HAPM erinnert vor dem Ablauf.')}</span>
+          <span className="section-hint">{t('Erneuert niemand von selbst. Tyto erinnert vor dem Ablauf.')}</span>
           <button
             className="btn btn-primary btn-sm"
             style={{ marginLeft: 'auto' }}

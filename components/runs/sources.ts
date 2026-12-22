@@ -46,9 +46,9 @@ export type LoadResult =
   | { state: 'ok'; view: RunView }
   /** Den Lauf gibt es nicht (mehr). */
   | { state: 'missing' }
-  /** HAPM hat nicht oder nicht mit JSON geantwortet: beim Tausch und beim Zurückspielen zu erwarten. */
+  /** Tyto hat nicht oder nicht mit JSON geantwortet: beim Tausch und beim Zurückspielen zu erwarten. */
   | { state: 'offline' }
-  /** HAPM antwortet, aber ohne Sitzung: nach dem Zurückspielen sind alle Sitzungen weg. */
+  /** Tyto antwortet, aber ohne Sitzung: nach dem Zurückspielen sind alle Sitzungen weg. */
   | { state: 'signed-out' };
 
 const ENDPOINTS: Record<RunKind, string> = {
@@ -148,7 +148,7 @@ export function replacesHapm(kind: RunKind, component: UpdateComponent | null | 
   return kind === 'restore' || (kind === 'update' && component === 'hapm');
 }
 
-/** Ob ein Update von HAPM bis zur Übergabe gekommen ist: dann läuft danach ein neues Abbild. */
+/** Ob ein Update von Tyto bis zur Übergabe gekommen ist: dann läuft danach ein neues Abbild. */
 export function handedOver(view: RunView): boolean {
   return view.steps.some((step) => step.label === HANDOVER_STEP);
 }

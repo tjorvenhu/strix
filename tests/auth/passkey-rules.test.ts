@@ -10,7 +10,7 @@ import {
 } from '@/lib/auth/passkey-rules';
 
 describe('Domain und Herkunft eines Passkeys', () => {
-  it('kommen aus der Adresse von HAPM, mit dem ganzen Hostnamen', () => {
+  it('kommen aus der Adresse von Tyto, mit dem ganzen Hostnamen', () => {
     expect(passkeyRelyingParty('https://hapm.example.org')).toEqual({
       rpID: 'hapm.example.org',
       origin: 'https://hapm.example.org',
@@ -76,7 +76,7 @@ describe('Namen und Meldungen', () => {
   it('übersetzt die Fehler des Browsers', () => {
     expect(passkeyBrowserError('NotAllowedError', 'login')).toBe('Die Anmeldung wurde abgebrochen.');
     expect(passkeyBrowserError('NotAllowedError', 'register')).toBe('Das Anlegen wurde abgebrochen.');
-    expect(passkeyBrowserError('SecurityError', 'register')).toContain('Adresse von HAPM');
+    expect(passkeyBrowserError('SecurityError', 'register')).toContain('Adresse von Tyto');
     expect(passkeyBrowserError(undefined, 'login')).toBe('Die Anmeldung mit Passkey ist fehlgeschlagen.');
   });
 });

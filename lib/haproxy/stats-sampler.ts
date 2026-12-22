@@ -8,7 +8,7 @@
  *
  * Jede Abfrage der Kacheln (`/api/haproxy/stats/live/now`) ruft `demandSeconds`
  * und hält damit die Erfassung am Leben. Kommt `SECONDS_IDLE_MS` lang keine,
- * hört sie auf. Ohne offene Seite fragt HAPM HAProxy also nur einmal je Minute
+ * hört sie auf. Ohne offene Seite fragt Tyto HAProxy also nur einmal je Minute
  * (der Minutensammler), mit offener Seite einmal je Sekunde, egal wie viele
  * Tabs offen sind: es gibt genau eine Schleife im Prozess, und sie wartet jede
  * Probe ab, bevor sie die nächste plant. Zwei Abfragen am Socket gleichzeitig

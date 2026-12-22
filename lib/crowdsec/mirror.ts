@@ -6,7 +6,7 @@
  * ── Was dazugehört ──
  *
  * Die Sperren von Hand, die Freigaben, der Schalter der OWASP-Regeln und die
- * zuschaltbaren Sammlungen: was jemand in HAPM eingestellt hat. Nicht dazu
+ * zuschaltbaren Sammlungen: was jemand in Tyto eingestellt hat. Nicht dazu
  * gehört, was CrowdSec selbst tut: seine eigenen Sperren, die Ereignisse, die
  * Gemeinschaftsliste. Das verhängt und holt jeder Knoten für sich, und jede
  * neue Sperre dort wäre sonst ein Abgleich.
@@ -90,7 +90,7 @@ export async function applyCrowdsecState(wanted: SyncCrowdsec, actor: CrowdsecAc
       ALLOWLIST_NAME,
       entry.value,
       '-d',
-      entry.description || 'HAPM',
+      entry.description || 'Tyto',
       ...(entry.seconds === null ? [] : ['-e', `${entry.seconds}s`]),
     ]);
   }
@@ -113,7 +113,7 @@ export async function applyCrowdsecState(wanted: SyncCrowdsec, actor: CrowdsecAc
       '--type',
       'ban',
       '--reason',
-      ban.reason || 'Gesperrt in HAPM',
+      ban.reason || 'Gesperrt in Tyto',
     ]);
     if (result.code === 0) continue;
     // Eine freigegebene Adresse sperrt CrowdSec nicht (geprüft mit 1.8.2), und

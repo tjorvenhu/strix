@@ -1,4 +1,4 @@
-/* Das Stylesheet von HAPM: der Rahmen (Seitenleiste, Inhaltsfläche) und der Wortschatz
+/* Das Stylesheet von Tyto: der Rahmen (Seitenleiste, Inhaltsfläche) und der Wortschatz
    der Seiten (Tabellen, Formulare, Karten), dazu die Diagramme. `app/globals.css` bindet
    nur diese Datei ein und schreibt danach die Schrift und die eigenen Regeln der Seiten.
    Bausteine dazu: `ui/shell/*` (Rahmen) und `ui/tool/*` (Toast, Bestätigung,

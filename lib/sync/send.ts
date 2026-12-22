@@ -109,10 +109,10 @@ export async function callNode(target: NodeTarget, kind: EnvelopeKind, payload: 
       const body = (await res.json()) as { error?: unknown };
       if (typeof body.error === 'string') detail = body.error;
     } catch {
-      // Keine Antwort von HAPM: dann sagt der Status alles, was zu sagen ist.
+      // Keine Antwort von Tyto: dann sagt der Status alles, was zu sagen ist.
     }
     if (res.status === 401) throw new NodeCallError('Der Knoten lehnt den Kopplungsschlüssel ab.', false);
-    if (res.status === 404) throw new NodeCallError(`Unter ${target.url} läuft kein HAPM mit Abgleich (404).`, false);
+    if (res.status === 404) throw new NodeCallError(`Unter ${target.url} läuft kein Tyto mit Abgleich (404).`, false);
     throw new NodeCallError(detail || `Der Knoten antwortet mit ${res.status}.`, false);
   }
 

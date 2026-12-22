@@ -58,7 +58,7 @@ describe('inspectUpload', () => {
     expect(upload.mainDomain).toBe('app.example.org');
     expect(upload.domains).toEqual(['app.example.org', 'www.example.org']);
     expect(upload.file).toBe('app.example.org.pem');
-    expect(upload.issuer).toBe('HAPM Test CA');
+    expect(upload.issuer).toBe('Tyto Test CA');
     expect(Date.parse(upload.notAfter)).toBe(LEAF_NOT_AFTER);
   });
 
@@ -173,7 +173,7 @@ describe('auf der Platte', () => {
   it('findCertificateFor findet ein gültiges hochgeladenes, ein abgelaufenes nicht', () => {
     const uploaded = uploadedCertificates([{ file: 'app.example.org.pem', pem: LEAF_CERT }], []);
     expect(findCertificateFor(uploadedCoverage(uploaded, NOW), ['www.example.org'])?.mainDomain).toBe('app.example.org');
-    // Abgelaufen beantragt HAPM lieber neu, als für immer nichts zu tun.
+    // Abgelaufen beantragt Tyto lieber neu, als für immer nichts zu tun.
     expect(findCertificateFor(uploadedCoverage(uploaded, LEAF_NOT_AFTER + 1000), ['www.example.org'])).toBeNull();
   });
 

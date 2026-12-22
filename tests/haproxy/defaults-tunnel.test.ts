@@ -3,7 +3,7 @@ import { parseDefaultsTunnel } from '@/lib/haproxy/config';
 
 /**
  * Ob „Lange Verbindungen“ schon für alle Ziele gilt: ein `timeout tunnel` in
- * dem `defaults`-Abschnitt, den HAProxy auf die Backends von HAPM anwendet.
+ * dem `defaults`-Abschnitt, den HAProxy auf die Backends von Tyto anwendet.
  */
 
 const config = (defaults: string, extra = '') => `global
@@ -38,7 +38,7 @@ describe('parseDefaultsTunnel', () => {
     expect(parseDefaultsTunnel(text)).toBeNull();
   });
 
-  it('nimmt den letzten defaults-Abschnitt vor den Backends von HAPM', () => {
+  it('nimmt den letzten defaults-Abschnitt vor den Backends von Tyto', () => {
     const text = config('    timeout tunnel 10m', 'defaults\n    mode http\n    timeout tunnel 2h\n');
     expect(parseDefaultsTunnel(text)).toBe('2h');
   });

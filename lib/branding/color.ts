@@ -19,8 +19,15 @@ import { contrastRatio, isHexColor } from '@/ui/static/page';
 
 export { contrastRatio, isHexColor };
 
-/** Das Grün von HAPM, wie es in `ui/css/tool-vocabulary.css` steht. */
-export const HAPM_ACCENT = '#1a5c4c';
+/** Das Blau von Tyto, wie es in `ui/css/08-shell-tokens.css` steht. */
+export const HAPM_ACCENT = '#1d5fd1';
+
+/** Die Karte im dunklen Design (`--surface`) und die Schrift auf vollen Farbflächen dort. */
+const DARK_SURFACE = '#1a1c20';
+const DARK_INK = '#0d1117';
+
+/** Im Dunkeln etwas mehr als AA: dünne helle Schrift auf dunklem Grund wirkt schwächer, als sie misst. */
+const DARK_CONTRAST = 6;
 
 /** WCAG AA für normale Schrift. */
 export const MIN_CONTRAST = 4.5;
@@ -139,8 +146,6 @@ export interface AccentPalette {
   contrast: number;
   /** Ob `accent` dunkler ist als die gewählte Farbe. */
   adjusted: boolean;
-  /** Farbton in OKLCH, für die Neutralskala. `null` bei einer fast grauen Farbe. */
-  hue: number | null;
 }
 
 /** Wie weit sich der Hover von der Farbe entfernt, in OKLCH-Helligkeit. */
@@ -150,7 +155,7 @@ export function deriveAccent(chosen: string): AccentPalette {
   const accent = readableAccent(chosen);
   const base = rgbToOklch(hexToRgb(accent));
 
-  // Wie bei HAPM heller beim Überfahren, solange Weiß darauf lesbar bleibt. Sonst dunkler.
+  // Wie bei Tyto heller beim Überfahren, solange Weiß darauf lesbar bleibt. Sonst dunkler.
   const lighter = oklchToHex({ ...base, l: Math.min(1, base.l + HOVER_STEP) });
   const hover =
     contrastRatio(lighter, WHITE) >= MIN_CONTRAST ? lighter : oklchToHex({ ...base, l: Math.max(0, base.l - HOVER_STEP) });
@@ -165,44 +170,55 @@ export function deriveAccent(chosen: string): AccentPalette {
     chosenContrast: contrastRatio(chosen, WHITE),
     contrast: contrastRatio(accent, WHITE),
     adjusted: accent !== chosen,
-    hue: base.c < 0.03 ? null : Math.round(base.h),
   };
 }
 
 /**
- * Die Neutralskala aus `ui/css/08-shell-tokens.css` im Farbton des Akzents. Die
- * Buntheit bleibt so gering wie dort: der Ton ist zu ahnen, nicht zu sehen.
+ * Der Akzent für das dunkle Design: so weit aufgehellt, bis er als Schrift auf
+ * der dunklen Karte lesbar ist. Auf ihm steht dann dunkle Schrift
+ * (`--primary-fg`).
  */
-export function neutralScale(hue: number | null): Record<string, string> {
-  const steps: [string, number, number][] = [
-    ['50', 0.985, 0.003],
-    ['100', 0.967, 0.003],
-    ['150', 0.952, 0.003],
-    ['200', 0.922, 0.003],
-    ['300', 0.87, 0.006],
-    ['500', 0.556, 0.006],
-    ['600', 0.439, 0.006],
-    ['800', 0.269, 0.006],
-    ['950', 0.145, 0.003],
-  ];
-  return Object.fromEntries(
-    steps.map(([name, l, c]) => [`--n-${name}`, hue === null ? `oklch(${l} 0 0)` : `oklch(${l} ${c} ${hue})`])
-  );
+export function darkAccent(chosen: string): { accent: string; hover: string; light: string } {
+  const start = rgbToOklch(hexToRgb(chosen));
+  let accent = chosen;
+  if (contrastRatio(chosen, DARK_SURFACE) < DARK_CONTRAST) {
+    let low = start.l;
+    let high = 1;
+    accent = oklchToHex({ ...start, l: high });
+    for (let i = 0; i < 30; i++) {
+      const mid = (low + high) / 2;
+      const candidate = oklchToHex({ ...start, l: mid });
+      if (contrastRatio(candidate, DARK_SURFACE) >= DARK_CONTRAST) {
+        accent = candidate;
+        high = mid;
+      } else {
+        low = mid;
+      }
+    }
+  }
+  const base = rgbToOklch(hexToRgb(accent));
+  return {
+    accent,
+    hover: oklchToHex({ ...base, l: Math.min(0.96, base.l + HOVER_STEP) }),
+    light: mix(DARK_SURFACE, accent, 0.16),
+  };
 }
 
-/** Alle Werte, die eine eigene Akzentfarbe an der Wurzel setzt. */
+/**
+ * Alle Werte, die eine eigene Akzentfarbe an der Wurzel setzt, je einmal für hell
+ * und dunkel. Die neutralen Flächen bleiben, wie sie sind.
+ */
 export function accentVariables(chosen: string): Record<string, string> {
-  const palette = deriveAccent(chosen);
+  const light = deriveAccent(chosen);
+  const dark = darkAccent(chosen);
+  const pair = (a: string, b: string) => `light-dark(${a}, ${b})`;
   return {
-    '--accent': palette.accent,
-    '--accent-hover': palette.hover,
-    '--accent-light': palette.light,
-    '--accent-subtle': palette.subtle,
-    '--accent-glow': palette.glow,
-    // Getönte Flächen, die ohne eigene Farbe `--success` nehmen (`app/setup/setup.css`).
-    '--brand-tint': palette.accent,
-    ...neutralScale(palette.hue),
-    '--overlay': palette.hue === null ? 'oklch(0.145 0 0 / 0.32)' : `oklch(0.145 0.003 ${palette.hue} / 0.32)`,
+    '--accent': pair(light.accent, dark.accent),
+    '--accent-hover': pair(light.hover, dark.hover),
+    '--accent-light': pair(light.light, dark.light),
+    '--accent-subtle': pair(light.subtle, rgba(dark.accent, 0.08)),
+    '--accent-glow': pair(light.glow, rgba(dark.accent, 0.16)),
+    '--primary-fg': pair(WHITE, DARK_INK),
   };
 }
 

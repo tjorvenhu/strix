@@ -1,11 +1,11 @@
-# HAPM
+# Tyto
 
 Weboberfläche für **ein** HAProxy, das im selben Compose-Stack läuft. Zertifikate
 über acme.sh, alles Weitere (Grundkonfiguration, acme.sh, Updates der Abbilder)
-richtet HAPM selbst ein. Gedacht für `docker compose up -d` auf dem Server, der
+richtet Tyto selbst ein. Gedacht für `docker compose up -d` auf dem Server, der
 der Reverse-Proxy sein soll.
 
-Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: HAPM, HAProxy
+Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
 (offizielles Abbild) und Postgres. Dazu, experimentell und nur auf Wunsch
 (Compose-Profil `crowdsec`), zwei für CrowdSec (`hapm-crowdsec`,
 `hapm-crowdsec-bouncer`).
@@ -30,7 +30,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: HAPM, HAProxy
 | `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/hapm.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
 | `lib/i18n/`, jeder Text für Nutzer (Seiten, Meldungen, Datum, Zahlen) | [`docs/i18n.md`](docs/i18n.md): `t()`, `msg()`, Wörterbuch, Glossar |
 
-## Wie HAPM gebaut ist
+## Wie Tyto gebaut ist
 
 - **Hochverfügbarkeit ist ein Abgleich, keine Serverliste** (`lib/sync/`,
   abschaltbar, Vorgabe aus): zwei vollständige Installationen, der Hauptknoten
@@ -47,14 +47,14 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: HAPM, HAProxy
   `lib/helpers.ts` kennt genau einen Server (`LOCAL_SERVER_ID`, `getServer`).
   `serverId` in Routen und Läufen ist immer dieser, in der API darf sie fehlen.
   In der Oberfläche gibt es keine Auswahl einer Maschine.
-- **„Auf der Maschine" heißt: im HAPM-Container.** Er teilt sich `/etc/haproxy`,
+- **„Auf der Maschine" heißt: im Tyto-Container.** Er teilt sich `/etc/haproxy`,
   `/run/haproxy` (Sockets) und das Log über Volumes mit dem HAProxy-Container
   (auf dem Server Unterordner von `HAPM_STORAGE`, Vorgabe `data/` neben
   `docker-compose.yml`).
-  `haproxy …` im HAPM-Container ist ein Verweis auf `bin/hapm-ctl.mjs` und läuft
+  `haproxy …` im Tyto-Container ist ein Verweis auf `bin/hapm-ctl.mjs` und läuft
   im HAProxy-Container, `hapm-reload` lädt über den Master-Socket neu und meldet,
   ob der neue Prozess steht. Kein `systemctl`.
-- **HAPM richtet HAProxy selbst ein:** Grundkonfiguration
+- **Tyto richtet HAProxy selbst ein:** Grundkonfiguration
   (`lib/haproxy/base-config.ts`, nur wenn `haproxy.cfg` fehlt), Fehlerseiten,
   Platzhalter-Zertifikat, acme.sh (`lib/bootstrap.ts`, `lib/acme.ts`). Danach
   ist `haproxy.cfg` die Wahrheit: gelesen wird bei jedem Aufruf aus der Datei,
@@ -89,12 +89,12 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: HAPM, HAProxy
   nur über einen Unix-Socket.
 - **Anmeldung über Better-Auth** (`lib/auth/config.ts`, `lib/auth/users.ts`,
   `lib/session.ts`). Der Kern liegt unter `lib/auth/core/`, seine Tabellen
-  (`auth_*`) legt `lib/db/auth-tables.ts` an. Die Adresse von HAPM steht nicht
+  (`auth_*`) legt `lib/db/auth-tables.ts` an. Die Adresse von Tyto steht nicht
   in der Umgebung, sondern in den Einstellungen (`publicUrl`), und `auth()` baut
   die Instanz danach.
 - **Der zweite Faktor ist freiwillig** (`lib/two-factor.ts`): wer keinen hat, ist
   nach dem Passwort angemeldet. **Passkeys gibt es nur, wenn die Adresse von
-  HAPM und ein SMTP-Konto eingerichtet sind** (`lib/auth/passkey-rules.ts`,
+  Tyto und ein SMTP-Konto eingerichtet sind** (`lib/auth/passkey-rules.ts`,
   `requirePasskeys()`).
 - **Die Geheimnisse entstehen beim ersten Start** und liegen im Daten-Volume
   (`lib/secrets.ts`). `encryptionKey` darf sich nie ändern.
@@ -139,7 +139,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: HAPM, HAProxy
   Spalte, kurze Karten übereinander in einer schmalen daneben. Raster brechen
   nach der Breite um. Vor „fertig" jede geänderte Seite in drei Breiten
   ansehen (1440, 1024, 400) und mit vielen wie mit wenigen Einträgen.
-- **Design:** `ui/` ist das Design von HAPM: Rahmen (`ToolShell`, Seitenleiste),
+- **Design:** `ui/` ist das Design von Tyto: Rahmen (`ToolShell`, Seitenleiste),
   Bausteine (`ui/tool/`, `ui/primitives/`, `ui/charts/`, `ui/auth/`), die
   Stylesheets hinter `ui/css/tool.css`, der Rahmen der Mails (`ui/mail/`) und
   die Fehlerseiten (`ui/static/`). Erst dort nachsehen, dann bauen.

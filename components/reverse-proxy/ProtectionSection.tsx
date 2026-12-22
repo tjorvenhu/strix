@@ -87,7 +87,7 @@ export default function ProtectionSection({
       <div className="alert alert-warning">
         <span>
           {rich(
-            'Der Block {marker} steht nicht so in der Konfiguration, wie HAPM ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet, damit keine Änderung von Hand verloren geht.',
+            'Der Block {marker} steht nicht so in der Konfiguration, wie Tyto ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet, damit keine Änderung von Hand verloren geht.',
             { marker: <code>{PROTECTION_MARKER}</code> }
           )}
         </span>

@@ -1,5 +1,5 @@
 /**
- * Die Ereignisse, zu denen HAPM eine Mail verschickt.
+ * Die Ereignisse, zu denen Tyto eine Mail verschickt.
  *
  * Rein: nur Typen und Tabellen. Die Seite „Benachrichtigungen" liest hier die
  * Namen und Sätze (Schlüssel, `msgid`: die Seite zeigt sie mit `t()`), `notify` die Sache, für die ein Ereignis gilt, und wie

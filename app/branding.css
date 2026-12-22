@@ -33,7 +33,7 @@
   margin: 0 auto;
 }
 
-/* Mit Pille muss das Logo von HAPM Platz machen: die Leiste ist 16rem breit. */
+/* Mit Pille muss das Logo von Tyto Platz machen: die Leiste ist 16rem breit. */
 .shell-sidebar__logo .brand-logo img:not(.brand-logo__img) {
   width: 7.5rem;
 }
@@ -48,7 +48,7 @@
   flex-shrink: 0;
   height: 1.375rem;
   padding: 0 0.5rem;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   background: var(--accent);
   color: var(--primary-fg);
   font-size: 0.6875rem;
@@ -278,7 +278,7 @@
   max-width: 80%;
   height: 2rem;
   padding: 0 10px;
-  border-radius: 10px 10px 0 0;
+  border-radius: var(--radius) 10px 0 0;
   background: var(--bg);
   color: var(--text);
 }
@@ -362,7 +362,7 @@
   margin-bottom: 4px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text-tertiary);
 }
@@ -373,7 +373,7 @@
   gap: 8px;
   height: 1.875rem;
   padding: 0 10px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   color: var(--text);
   font-weight: 500;
 }
@@ -412,7 +412,7 @@
 
 .brand-app__line {
   height: 0.5rem;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   background: var(--bg-alt);
 }
 
@@ -433,7 +433,7 @@
   align-items: center;
   height: 1.75rem;
   padding: 0 12px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   background: var(--primary);
   box-shadow: var(--shadow-solid);
   color: var(--primary-fg);
@@ -451,7 +451,7 @@
   width: 2rem;
   height: 1.125rem;
   margin-left: 4px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   background: var(--accent);
 }
 

@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](#english)
 
-Danke für Ihr Interesse an HAPM. Fehler und Wünsche gehören in ein
+Danke für Ihr Interesse an Tyto. Fehler und Wünsche gehören in ein
 [Issue](https://github.com/tjorvenhu/HAPM/issues), Änderungen in einen Pull
 Request. Sicherheitslücken bitte nicht öffentlich melden, siehe
 [`SECURITY.md`](SECURITY.md).
@@ -20,7 +20,7 @@ pnpm install
 docker compose -f docker-compose.dev.yml up -d --build
 ```
 
-Das baut das Abbild und startet HAPM, HAProxy und Postgres, auch unter Docker
+Das baut das Abbild und startet Tyto, HAProxy und Postgres, auch unter Docker
 Desktop auf Mac und Windows:
 
 | Was | Adresse |
@@ -89,7 +89,7 @@ ssh root@<server> 'HAPM_IMAGE=hapm:test HAPM_SOURCE=file:///root sh /root/instal
 ```
 
 `HAPM_SOURCE` sagt dem Skript, woher `docker-compose.yml` kommt. Unter „Updates“
-steht für HAPM dann „Unbekannt“: ein lokal geladenes Abbild liegt in keiner
+steht für Tyto dann „Unbekannt“: ein lokal geladenes Abbild liegt in keiner
 Registry.
 
 ## Das Abbild veröffentlichen
@@ -115,7 +115,7 @@ und legt es in die Registry von GitHub (GHCR). Es braucht dafür kein Secret.
 
 ## English
 
-Thank you for your interest in HAPM. Bugs and ideas go into an
+Thank you for your interest in Tyto. Bugs and ideas go into an
 [issue](https://github.com/tjorvenhu/HAPM/issues), changes into a pull request.
 Please do not report security issues publicly, see [`SECURITY.md`](SECURITY.md).
 

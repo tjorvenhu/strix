@@ -30,7 +30,7 @@ import {
  *
  * Logo, Name und Farbe stehen auch in den Fehlerseiten und der
  * Passwortabfrage. Nach dem Speichern werden deshalb die Dateien neu
- * geschrieben, die HAPM selbst hinterlassen hat (`followPageChanges`): mit
+ * geschrieben, die Tyto selbst hinterlassen hat (`followPageChanges`): mit
  * Sicherung, `haproxy -c`, Reload und Zurückstellen. Scheitert das, bleibt die
  * Darstellung gespeichert, und die Antwort nennt den Grund (`pages.error`).
  */
@@ -91,9 +91,9 @@ function view(branding: Branding): BrandingView {
 /** Was sich geändert hat, für das Protokoll. Bilder nur mit Art und Größe. */
 function describeChanges(before: Branding, after: Branding): string[] {
   const changes: string[] = [];
-  if (before.name !== after.name) changes.push(`Name: ${before.name ?? 'HAPM'} → ${after.name ?? 'HAPM'}`);
+  if (before.name !== after.name) changes.push(`Name: ${before.name ?? 'Tyto'} → ${after.name ?? 'Tyto'}`);
   if (before.accent !== after.accent) {
-    changes.push(`Akzentfarbe: ${before.accent ?? 'HAPM'} → ${after.accent ?? 'HAPM'}`);
+    changes.push(`Akzentfarbe: ${before.accent ?? 'Tyto'} → ${after.accent ?? 'Tyto'}`);
   }
   if (before.pill.text !== after.pill.text || before.pill.enabled !== after.pill.enabled) {
     changes.push(`Pille: ${after.pill.enabled ? `„${after.pill.text}“` : 'aus'}`);

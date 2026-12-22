@@ -2,10 +2,10 @@
  * Ein Archiv prüfen, bevor irgendetwas angefasst wird.
  *
  * Gefragt wird viererlei: Lässt es sich ganz lesen (`tar -t` liest bis zum
- * Ende, gzip prüft dabei die Prüfsumme)? Ist es eine Sicherung von HAPM (der
+ * Ende, gzip prüft dabei die Prüfsumme)? Ist es eine Sicherung von Tyto (der
  * Aufbau aus `./run.ts`)? Ist die Datenbank darin vollständig (`pg_dump`
  * schreibt eine Schlusszeile)? Und passt der Schlüssel zu den verschlüsselten
- * Werten der Datenbank, so wie HAPM danach liefe?
+ * Werten der Datenbank, so wie Tyto danach liefe?
  *
  * Die Namen im Archiv tragen teils `./` davor, teils nicht: der Helfer packt
  * den Zwischenordner mit `-C … .`, `/etc/haproxy` und `/root/.acme.sh` dagegen
@@ -52,7 +52,7 @@ export interface ArchiveCheck {
    */
   createdLocal: string | null;
   contents: ArchiveContents;
-  /** Fingerabdruck des Schlüssels, mit dem HAPM nach dem Zurückspielen läuft. */
+  /** Fingerabdruck des Schlüssels, mit dem Tyto nach dem Zurückspielen läuft. */
   effectiveKeyFingerprint: string;
   warnings: Message[];
   /** Gründe, aus denen nicht zurückgespielt wird. Leer, wenn nichts dagegen spricht. */
@@ -133,7 +133,7 @@ export function checkEntries(entries: ArchiveEntry[]): { error: Message } | { co
   if (unsafe) {
     return {
       error: msg(
-        'Das Archiv enthält Namen außerhalb seines Ordners, Verweise dorthin oder Geräte. HAPM spielt es nicht zurück.'
+        'Das Archiv enthält Namen außerhalb seines Ordners, Verweise dorthin oder Geräte. Tyto spielt es nicht zurück.'
       ),
     };
   }
@@ -141,15 +141,15 @@ export function checkEntries(entries: ArchiveEntry[]): { error: Message } | { co
   const byPath = new Map(entries.map((entry) => [entry.path, entry]));
   const known = REQUIRED.filter((name) => byPath.get(name)?.type === 'file');
   if (known.length === 0 && !entries.some((entry) => entry.path === '.acme.sh' || entry.path.startsWith('.acme.sh/'))) {
-    return { error: msg('Das ist keine Sicherung von HAPM. Es fehlen Datenbank, Schlüssel und Konfiguration.') };
+    return { error: msg('Das ist keine Sicherung von Tyto. Es fehlen Datenbank, Schlüssel und Konfiguration.') };
   }
   for (const name of REQUIRED) {
     if (byPath.get(name)?.type !== 'file') {
-      return { error: msg('Im Archiv fehlt {file}. Eine Sicherung von HAPM enthält es immer.', { file: name }) };
+      return { error: msg('Im Archiv fehlt {file}. Eine Sicherung von Tyto enthält es immer.', { file: name }) };
     }
   }
   if (!entries.some((entry) => entry.path === '.acme.sh' || entry.path.startsWith('.acme.sh/'))) {
-    return { error: msg('Im Archiv fehlt {file}. Eine Sicherung von HAPM enthält es immer.', { file: '.acme.sh/' }) };
+    return { error: msg('Im Archiv fehlt {file}. Eine Sicherung von Tyto enthält es immer.', { file: '.acme.sh/' }) };
   }
 
   const files = entries.filter((entry) => entry.type === 'file');
@@ -172,7 +172,7 @@ export function createdFromName(name: string): string | null {
 }
 
 /**
- * Der Schlüssel. Nach dem Zurückspielen läuft HAPM mit `ENCRYPTION_KEY` aus der
+ * Der Schlüssel. Nach dem Zurückspielen läuft Tyto mit `ENCRYPTION_KEY` aus der
  * Umgebung, falls gesetzt, sonst mit dem aus `data/secrets.json` im Archiv. Die
  * Werte in der Datenbank sind mit dem Schlüssel verschlüsselt, den das Manifest
  * nennt. Passen beide nicht, wären zweiter Faktor, DNS-Tokens und
@@ -194,7 +194,7 @@ export function assessKey(input: {
     if (expected !== effective) {
       blockers.push(
         msg(
-          'Der Schlüssel, mit dem HAPM danach liefe, ist nicht der, mit dem die Datenbank der Sicherung verschlüsselt ist. Zweiter Faktor, DNS-Tokens und SMTP-Passwort wären nicht mehr lesbar.'
+          'Der Schlüssel, mit dem Tyto danach liefe, ist nicht der, mit dem die Datenbank der Sicherung verschlüsselt ist. Zweiter Faktor, DNS-Tokens und SMTP-Passwort wären nicht mehr lesbar.'
         )
       );
       if (input.envKey) {
@@ -239,7 +239,7 @@ async function readMember(file: string, member: string, limit: number): Promise<
 
 /**
  * Prüft das Archiv unter `file` (ein Pfad im Container). Wirft `ArchiveError`,
- * wenn es keines ist, das HAPM zurückspielen kann.
+ * wenn es keines ist, das Tyto zurückspielen kann.
  */
 export async function inspectArchive(
   file: string,
@@ -291,7 +291,7 @@ export async function inspectArchive(
   if (manifest?.version && options.currentVersion) {
     if (compareVersions(manifest.version, options.currentVersion) === 1) {
       warnings.push(
-        msg('Die Sicherung stammt aus HAPM {archive}. Hier läuft die ältere Fassung {current}.', {
+        msg('Die Sicherung stammt aus Tyto {archive}. Hier läuft die ältere Fassung {current}.', {
           archive: manifest.version,
           current: options.currentVersion,
         })

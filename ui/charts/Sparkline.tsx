@@ -1,5 +1,8 @@
 import { useId } from "react"
 
+/** `accent` bis `amber` unterscheiden Kacheln, `warning` und `danger` sind Zustände. */
+export type SparkTone = "accent" | "teal" | "violet" | "amber" | "warning" | "danger"
+
 /**
  * Eine Verlaufslinie ohne Achsen, für eine Kennzahl-Kachel. Die Zahl steht in der Kachel,
  * die Linie zeigt nur die Richtung. Deshalb `aria-hidden` und kein Tooltip.
@@ -15,7 +18,7 @@ export function Sparkline({
   points,
   from,
   to,
-  height = 28,
+  height = 34,
   tone = "accent",
   min = 0,
 }: {
@@ -24,7 +27,7 @@ export function Sparkline({
   from: number
   to: number
   height?: number
-  tone?: "accent" | "warning" | "danger"
+  tone?: SparkTone
   /** Untergrenze der Höhe. Raten fangen bei 0 an, damit ein Zittern nicht wie ein Absturz aussieht. */
   min?: number
 }) {

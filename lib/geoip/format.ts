@@ -6,7 +6,7 @@
  * naheliegende Lösung wäre ein Aufruf gegen einen Dienst wie ip-api.com
  * gewesen. Dagegen spricht nicht Bequemlichkeit, sondern was dabei abfließt:
  * die Adressen der Besucher der Seiten hinter dem Proxy, einzeln und
- * zeitgestempelt, an einen Dritten. HAPM gibt sonst keine Adresse eines
+ * zeitgestempelt, an einen Dritten. Tyto gibt sonst keine Adresse eines
  * Besuchers nach außen.
  *
  * Also eine Tabelle, die mitgeliefert wird und im Prozess nachgeschlagen wird.

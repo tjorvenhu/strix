@@ -26,7 +26,7 @@ export interface GeoipActor {
  */
 export async function refreshGeoipNow(actor: GeoipActor) {
   const result = await refreshGeoip({ actor: actor.userEmail });
-  // 502: HAPM selbst ist in Ordnung, die Gegenseite hat nicht geliefert.
+  // 502: Tyto selbst ist in Ordnung, die Gegenseite hat nicht geliefert.
   if (!result.ok) throw new ApiError(result.error ?? msg('Der Abruf ist gescheitert.'), 502);
 
   const overview = await geoipOverview();

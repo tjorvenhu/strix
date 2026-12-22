@@ -373,7 +373,7 @@ async function listRecords(token: string, zone: ZoneRef): Promise<DnsRecord[]> {
   for (let page = 1; ; page += 1) {
     if (page > MAX_PAGES) {
       throw new ApiError(
-        msg('Die Zone {zone} hat mehr Einträge, als HAPM liest ({count} Namen).', {
+        msg('Die Zone {zone} hat mehr Einträge, als Tyto liest ({count} Namen).', {
           zone: zone.name,
           count: MAX_PAGES * PER_PAGE,
         }),

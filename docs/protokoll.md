@@ -4,12 +4,12 @@
 `app/(app)/protokoll/`, `app/api/audit/` oder `app/api/internal/audit/` etwas änderst.**
 
 Das Protokoll hält fest, wer was wann getan hat: jede Anmeldung, jede Änderung an
-HAPM, jeder Lauf, den der Scheduler von selbst beginnt. Geschrieben wird es von
+Tyto, jeder Lauf, den der Scheduler von selbst beginnt. Geschrieben wird es von
 `logAudit` (`lib/audit.ts`) in die Collection `audit_logs`. Dieses Dokument
 beschreibt, wie es gelesen, exportiert, weitergeleitet und aufgeräumt wird.
 
 Was HAProxy an Anfragen sieht, ist etwas anderes und steht unter „Logs"
-(`lib/haproxy-log.ts`). Was HAPM an HAProxy geändert hat, mit Schritten, steht
+(`lib/haproxy-log.ts`). Was Tyto an HAProxy geändert hat, mit Schritten, steht
 dort unter „Vorgänge" (`haproxy_runs`). Das Protokoll ist die eine Liste über
 alles, auch über das, was kein Lauf ist: Anmeldungen, Konten, API-Keys,
 Einstellungen.
@@ -130,7 +130,7 @@ Marke stehen.
   Der Scheduler ruft zusätzlich jede Minute nach.
 - **Über einen Neustart hinweg:** die Marke steht in der Datenbank. Was
   während des Stillstands liegen blieb, geht beim Start hinaus.
-- **Mindestens einmal, nicht genau einmal:** stürzt HAPM zwischen Abgabe und
+- **Mindestens einmal, nicht genau einmal:** stürzt Tyto zwischen Abgabe und
   Marke ab, kommt ein Eintrag doppelt. Jeder trägt seine Kennung (`id`), an
   der ein SIEM Doppelte erkennt.
 - **Ab dem Einschalten:** die Marke beginnt bei „jetzt". Das Protokoll von
@@ -168,7 +168,7 @@ Nachrichten nach RFC 5424 über UDP, TCP oder TLS:
   APP-NAME ist einstellbar (Vorgabe `hapm`), MSGID ist der Name der Handlung.
   Im Kopf steht nur druckbares ASCII.
 - **Keine strukturierten Daten:** RFC 5424 verlangt für eigene Elemente eine
-  bei der IANA eingetragene Nummer, HAPM hat keine. Die Felder stehen als JSON
+  bei der IANA eingetragene Nummer, Tyto hat keine. Die Felder stehen als JSON
   oder CEF im Text.
 - **Der Text ist immer eine Zeile.** Jedes Steuerzeichen wird ein Leerzeichen,
   auch NEL, U+2028 und U+2029. Ein Zeilenumbruch in `details` wäre bei einem
@@ -177,7 +177,7 @@ Nachrichten nach RFC 5424 über UDP, TCP oder TLS:
 - **Trennung auf TCP und TLS** (RFC 6587): die Länge in Bytes voran (Vorgabe,
   für rsyslog und syslog-ng) oder ein Zeilenende (Graylog, Splunk). Über UDP
   ist ein Datagramm eine Nachricht.
-- **CEF** (`CEF:0|HAPM|HAPM|<Fassung>|<Handlung>|<Text>|<3 oder 6>|…`): der
+- **CEF** (`CEF:0|Tyto|Tyto|<Fassung>|<Handlung>|<Text>|<3 oder 6>|…`): der
   Text der Handlung steht auf Deutsch, wie `details`. Woran ein SIEM eine
   Regel hängt, ist die Kennung der Signatur, der Name der Handlung.
 - **TLS prüft immer.** Es gibt keinen Schalter „Zertifikat nicht prüfen". Ein
@@ -212,7 +212,7 @@ JSON per POST. Zugestellt heißt: der Endpunkt antwortet mit 2xx.
   Einstellungen (`lib/crypto.ts`), die Oberfläche erfährt nur, ob einer
   gesetzt ist. Ein Zeilenumbruch im Wert wird abgelehnt: er wäre eine zweite
   Kopfzeile.
-- **Keine Weiterleitung:** einer Antwort mit 3xx folgt HAPM nicht, der Wert
+- **Keine Weiterleitung:** einer Antwort mit 3xx folgt Tyto nicht, der Wert
   der Kopfzeile geht nur an die eingetragene Adresse.
 - `http://` geht (ein Sammler im eigenen Netz), die Seite warnt dann sichtbar.
   Für `https://` mit eigener PKI das CA-Zertifikat als PEM.

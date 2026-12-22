@@ -253,12 +253,12 @@ describe('planCreate', () => {
   });
 
   it('legt einen neuen Satz mit der gewählten TTL an', () => {
-    expect(planCreate(target({ ttl: 300, comment: 'HAPM' }), null)).toEqual([
+    expect(planCreate(target({ ttl: 300, comment: 'Tyto' }), null)).toEqual([
       {
         action: 'add_records',
         name: 'www',
         type: 'A',
-        body: { ttl: 300, records: [{ value: '203.0.113.12', comment: 'HAPM' }] },
+        body: { ttl: 300, records: [{ value: '203.0.113.12', comment: 'Tyto' }] },
       },
     ]);
   });

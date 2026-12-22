@@ -109,7 +109,7 @@ export const auth: Dictionary = {
   'Herunterladen': 'Download',
   'Kopieren nicht möglich. Bitte laden Sie die Codes herunter oder markieren Sie sie von Hand.':
     'Copying is not possible. Please download the codes or select them by hand.',
-  'Wiederherstellungscodes für HAPM ({host})': 'Recovery codes for HAPM ({host})',
+  'Wiederherstellungscodes für Tyto ({host})': 'Recovery codes for Tyto ({host})',
   'Wiederherstellungscode': 'Recovery code',
   'Geben Sie einen Wiederherstellungscode ein. Er ist danach verbraucht.':
     'Enter a recovery code. It is used up afterwards.',

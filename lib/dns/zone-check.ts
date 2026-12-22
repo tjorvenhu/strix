@@ -2,7 +2,7 @@
  * Die angebundenen Domains, und ob ihr Zugang gerade funktioniert.
  *
  * Die Zeilen kommen aus der Datenbank, die Prüfung vom Anbieter: je Zone und
- * Aufruf fragt HAPM mit dem Token, welche Zonen er sieht. Steht die Zone
+ * Aufruf fragt Tyto mit dem Token, welche Zonen er sieht. Steht die Zone
  * darunter, funktioniert der Zugang, und der Anbieter sagt dabei, ob die
  * Nameserver auf ihn zeigen (`delegated`, `null` heißt unbekannt). Ein
  * gespeicherter Zustand wäre genau dann falsch, wenn der Token beim Anbieter

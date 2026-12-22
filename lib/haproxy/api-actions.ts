@@ -179,7 +179,7 @@ export async function listServices(
   const scope = filter.scope?.trim().toUpperCase() || null;
 
   const response: ServiceList = { services: [], unreachable: [] };
-  // Für `surface` am Eintrag: über welches Ziel die Adresse von HAPM läuft.
+  // Für `surface` am Eintrag: über welches Ziel die Adresse von Tyto läuft.
   const protection = { publicUrl: (await getSettings()).publicUrl };
 
   await Promise.all(
@@ -342,7 +342,7 @@ export async function updateServiceRun(
 
 /**
  * Ein Ziel entfernen. `removeDns` fehlt heißt: die DNS-Einträge bleiben
- * stehen. Entfernt wird ohnehin nur, was HAPM selbst gesetzt hat. Das Ziel der
+ * stehen. Entfernt wird ohnehin nur, was Tyto selbst gesetzt hat. Das Ziel der
  * Oberfläche lässt sich nicht entfernen (409).
  */
 export async function deleteServiceRun(

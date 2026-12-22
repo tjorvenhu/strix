@@ -7,9 +7,9 @@
  * Dieser Mitschnitt folgt dem Log des Containers und schreibt es nach
  * `/var/log/haproxy/haproxy.log`, einen der Orte, an denen die Auswertung sucht.
  *
- * Nach einem Neustart von HAPM geht es dort weiter, wo die Datei aufhört: Docker
+ * Nach einem Neustart von Tyto geht es dort weiter, wo die Datei aufhört: Docker
  * hebt das Log auf, und jede Zeile trägt ihren Zeitstempel. Es geht also nichts
- * verloren, solange HAPM kürzer aus ist, als Docker Log aufbewahrt.
+ * verloren, solange Tyto kürzer aus ist, als Docker Log aufbewahrt.
  */
 
 import fs from 'node:fs';

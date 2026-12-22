@@ -1,14 +1,14 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/hapm-logo-white.svg">
-  <img src="public/hapm-logo.svg" alt="HAPM" width="280">
+  <source media="(prefers-color-scheme: dark)" srcset="public/tyto-logo-white.svg">
+  <img src="public/tyto-logo.svg" alt="Tyto" width="280">
 </picture>
 
 ### HAProxy mit Weboberfläche. Ein Server, ein Befehl, fertig.
 
 Domains, Zertifikate und Weiterleitungen im Browser anlegen.<br>
-HAProxy, Let's Encrypt und die Grundkonfiguration richtet HAPM selbst ein, CrowdSec als WAF auf Wunsch.
+HAProxy, Let's Encrypt und die Grundkonfiguration richtet Tyto selbst ein, CrowdSec als WAF auf Wunsch.
 
 [![Build](https://github.com/tjorvenhu/HAPM/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/tjorvenhu/HAPM/actions/workflows/image.yml)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue.svg)](LICENSE)
@@ -23,17 +23,17 @@ HAProxy, Let's Encrypt und die Grundkonfiguration richtet HAPM selbst ein, Crowd
 ---
 
 <p align="center">
-  <img src="docs/images/uebersicht.jpg" alt="Die Übersicht von HAPM in Bereichen, mit Kennzahlen zu Zielen, CrowdSec und Zertifikaten" width="49%">
+  <img src="docs/images/uebersicht.jpg" alt="Die Übersicht von Tyto in Bereichen, mit Kennzahlen zu Zielen, CrowdSec und Zertifikaten" width="49%">
   <img src="docs/images/crowdsec.jpg" alt="Die Seite CrowdSec mit den Ereignissen der WAF" width="49%">
 </p>
 <p align="center">
-  <img src="docs/images/einrichtung-zertifikate.jpg" alt="Der Einrichtungsassistent von HAPM, Schritt Zertifikate" width="49%">
-  <img src="docs/images/fehlerseiten.jpg" alt="Die Fehlerseiten in HAPM mit Vorschau" width="49%">
+  <img src="docs/images/einrichtung-zertifikate.jpg" alt="Der Einrichtungsassistent von Tyto, Schritt Zertifikate" width="49%">
+  <img src="docs/images/fehlerseiten.jpg" alt="Die Fehlerseiten in Tyto mit Vorschau" width="49%">
 </p>
 
 ## Inhalt
 
-- [Was ist HAPM?](#was-ist-hapm)
+- [Was ist Tyto?](#was-ist-hapm)
 - [Funktionen](#funktionen)
 - [Schnellstart](#schnellstart)
 - [Installation](#installation)
@@ -55,16 +55,16 @@ HAProxy, Let's Encrypt und die Grundkonfiguration richtet HAPM selbst ein, Crowd
 - [Mitmachen](#mitmachen)
 - [Lizenz](#lizenz)
 
-## Was ist HAPM?
+## Was ist Tyto?
 
-HAPM ist eine Weboberfläche für [HAProxy](https://www.haproxy.org). Es läuft
+Tyto ist eine Weboberfläche für [HAProxy](https://www.haproxy.org). Es läuft
 als kleiner Docker-Stack auf dem Server, der Ihr Reverse-Proxy sein soll. Sie
-legen dort im Browser fest, welche Domain wohin zeigt. HAPM schreibt die
+legen dort im Browser fest, welche Domain wohin zeigt. Tyto schreibt die
 Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 
 - **Kein Konfigurationswissen nötig.** Ein Assistent führt durch die
-  Einrichtung. Am Ende ist HAPM selbst per HTTPS erreichbar.
-- **`haproxy.cfg` bleibt die Wahrheit.** HAPM liest die Datei bei jedem Aufruf
+  Einrichtung. Am Ende ist Tyto selbst per HTTPS erreichbar.
+- **`haproxy.cfg` bleibt die Wahrheit.** Tyto liest die Datei bei jedem Aufruf
   und schreibt nur zwischen seine eigenen Markierungen. Was Sie von Hand daneben
   eintragen, bleibt unangetastet.
 - **Sicher geändert.** Jede Änderung prüft HAProxy, bevor sie gilt. Lehnt
@@ -99,9 +99,9 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 - Im Dialog sehen, worauf eine Domain gerade zeigt
 - Server nur im eigenen Netz: jedes Zertifikat über DNS-01
 - Eigener ACME-Server, etwa step-ca im eigenen Netz
-- Zertifikate hochladen, wenn HAPM nichts beantragen soll
+- Zertifikate hochladen, wenn Tyto nichts beantragen soll
 - Eigene Zertifizierungsstellen hinterlegen: Ziele mit Zertifikat aus einer internen CA werden geprüft statt ungeprüft angebunden
-- Eigener DNS-Server: HAPM nennt die Einträge, statt sie anzulegen
+- Eigener DNS-Server: Tyto nennt die Einträge, statt sie anzulegen
 
 </td>
 </tr>
@@ -127,15 +127,15 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 - Die Logs von HAProxy und CrowdSec im Browser, mit Suche und Filter
 - Protokoll: wer was wann geändert hat, mit Filter und Export (CSV, JSON Lines)
 - Weiterleitung des Protokolls an ein SIEM: Syslog (UDP, TCP, TLS) und HTTP, etwa Splunk HEC
-- Updates von HAPM auf Klick oder selbsttätig, mit geprüften Fassungen von HAProxy, acme.sh und CrowdSec
+- Updates von Tyto auf Klick oder selbsttätig, mit geprüften Fassungen von HAProxy, acme.sh und CrowdSec
 - Tägliche Sicherung, auf Wunsch verschlüsselt, und Zurückspielen über die Oberfläche
 - Hochverfügbarkeit: ein zweiter Server übernimmt Konfiguration und Zertifikate
 - Mails bei Ausfällen, ablaufenden Zertifikaten und Fehlern
 - API mit Token für Skripte und andere Dienste
 - Überwachung von außen: Health-Endpunkt mit Urteil je Prüfung, Metriken für Prometheus
-- MCP-Server: HAPM aus Claude und anderen KI-Clients steuern
+- MCP-Server: Tyto aus Claude und anderen KI-Clients steuern
 - Oberfläche auf Deutsch und Englisch
-- Eigenes Logo, Name und Akzentfarbe, um HAPM als eigenes Werkzeug zu zeigen
+- Eigenes Logo, Name und Akzentfarbe, um Tyto als eigenes Werkzeug zu zeigen
 
 </td>
 </tr>
@@ -164,7 +164,7 @@ durch den Rest.
 
 | Was | Warum |
 |---|---|
-| Ein **Linux**-Server, `amd64` oder `arm64` | HAPM und HAProxy laufen im Netz des Hosts. Das geht nur unter Linux, nicht mit Docker Desktop auf Mac oder Windows |
+| Ein **Linux**-Server, `amd64` oder `arm64` | Tyto und HAProxy laufen im Netz des Hosts. Das geht nur unter Linux, nicht mit Docker Desktop auf Mac oder Windows |
 | **Docker** mit dem **Compose-Plugin** (Compose v2) | `docker compose version` zeigt, ob es da ist. 2.20 oder neuer ist empfohlen |
 | Ports **80** und **443** frei | Dort lauscht HAProxy. Für HTTP/3 zusätzlich 443 über UDP |
 | Port **7080** erreichbar | Für die Einrichtung. Danach lässt er sich schließen, siehe [Sicherheit](#sicherheit) |
@@ -180,7 +180,7 @@ der Zahl der Verbindungen und vom Verkehr ab.
 
 | Container | Arbeitsspeicher | Ohne CrowdSec | Mit CrowdSec |
 |---|---|:---:|:---:|
-| HAPM (Oberfläche, Zeitplan) | rund 120 MB | ja | ja |
+| Tyto (Oberfläche, Zeitplan) | rund 120 MB | ja | ja |
 | HAProxy | rund 95 MB | ja | ja |
 | Postgres | rund 35 MB | ja | ja |
 | CrowdSec (Erkennung, WAF) | 100 bis 130 MB | | ja |
@@ -219,7 +219,7 @@ Auf Debian und Ubuntu geht es auch mit dem offiziellen Skript von Docker:
 curl -fsSL https://get.docker.com | sh
 ```
 
-**2. Einen Ordner für HAPM anlegen** und hineinwechseln:
+**2. Einen Ordner für Tyto anlegen** und hineinwechseln:
 
 ```bash
 mkdir -p /opt/hapm && cd /opt/hapm
@@ -369,7 +369,7 @@ Alle Werte stehen unter [Einstellungen](#einstellungen).
 docker compose up -d
 ```
 
-Beim ersten Start lädt Docker drei Abbilder und HAPM richtet HAProxy ein. Das
+Beim ersten Start lädt Docker drei Abbilder und Tyto richtet HAProxy ein. Das
 dauert etwa eine Minute. Ob alles läuft:
 
 ```bash
@@ -390,14 +390,14 @@ drei, mit CrowdSec fünf.
 
 Für einen frischen Debian- oder Ubuntu-Server. Das Skript installiert Docker,
 wenn es fehlt, prüft die Ports 80 und 443, holt `docker-compose.yml` und
-startet HAPM. Als root:
+startet Tyto. Als root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh
 ```
 
 Am Ende nennt es die Adresse der Oberfläche. Ein zweiter Lauf aktualisiert
-HAPM, ohne Daten oder Einstellungen anzufassen.
+Tyto, ohne Daten oder Einstellungen anzufassen.
 
 <details>
 <summary><b>Optionen des Skripts</b></summary>
@@ -407,12 +407,12 @@ HAPM, ohne Daten oder Einstellungen anzufassen.
 | `--dir ORDNER` | `HAPM_DIR` | `/opt/hapm` | Ordner der Installation |
 | `--storage ORDNER` | `HAPM_STORAGE` | `<dir>/data` | Ordner der Daten, etwa auf einer eigenen Platte |
 | `--port PORT` | `HAPM_PORT` | `7080` | Port der Oberfläche |
-| `--image ABBILD` | `HAPM_IMAGE` | `ghcr.io/tjorvenhu/hapm:latest` | Ein anderes Abbild von HAPM |
+| `--image ABBILD` | `HAPM_IMAGE` | `ghcr.io/tjorvenhu/hapm:latest` | Ein anderes Abbild von Tyto |
 | `--force` | `HAPM_FORCE=1` | | Auch starten, wenn Port 80 oder 443 belegt ist |
 | `--yes` | `HAPM_YES=1` | | Nichts nachfragen, Vorgaben nehmen |
 | `--crowdsec` | `HAPM_CROWDSEC=1` | | CrowdSec (experimentell) mitinstallieren, siehe [CrowdSec (WAF)](#crowdsec-waf) |
 | `--no-crowdsec` | `HAPM_CROWDSEC=0` | | CrowdSec wieder aus dem Stack nehmen |
-| `--uninstall` | | | HAPM wieder entfernen, siehe [Entfernen](#entfernen) |
+| `--uninstall` | | | Tyto wieder entfernen, siehe [Entfernen](#entfernen) |
 
 Beispiel mit Optionen:
 
@@ -427,7 +427,7 @@ Wo die Daten liegen, entscheidet die erste Installation. Ein späterer Lauf
 
 ### Weg 3: Portainer, Dockge und andere Oberflächen
 
-HAPM ist ein gewöhnlicher Compose-Stack. Legen Sie in Ihrer Oberfläche einen
+Tyto ist ein gewöhnlicher Compose-Stack. Legen Sie in Ihrer Oberfläche einen
 neuen Stack an und fügen Sie den Inhalt von
 [`docker-compose.yml`](docker-compose.yml) ein.
 
@@ -458,7 +458,7 @@ Syslog-Server oder Endpunkt des SIEM. Geben Sie Hosts nach Namen frei, nicht nac
 IP-Adressen: dahinter stehen CDNs mit wechselnden Adressen.
 
 Mit einem Proxy braucht die Docker-Engine ihn für die Abbilder, die Container
-`hapm` und `crowdsec` brauchen ihn für ihre eigenen Abrufe. HAPM beachtet
+`hapm` und `crowdsec` brauchen ihn für ihre eigenen Abrufe. Tyto beachtet
 `HTTPS_PROXY` nur zusammen mit `NODE_USE_ENV_PROXY=1`. Die vollständige Liste
 mit Zweck je Host und die Einrichtung des Proxys stehen in
 [`docs/betrieb.md`](docs/betrieb.md#ausgehende-verbindungen-firmennetz-firewall-proxy).
@@ -470,19 +470,19 @@ sieben Schritte:
 
 | Schritt | Was passiert |
 |---|---|
-| **1. Konto** | Sie legen das erste Konto an, mit dem Sie HAPM verwalten |
+| **1. Konto** | Sie legen das erste Konto an, mit dem Sie Tyto verwalten |
 | **2. Erreichbarkeit** | Aus dem Internet erreichbar oder nur im eigenen Netz? Davon hängt ab, wie Zertifikate entstehen |
-| **3. DNS** | Cloudflare oder Hetzner mit einem API-Token, ein eigener Nameserver mit TSIG-Schlüssel (RFC 2136) oder Infoblox: dann legt HAPM DNS-Einträge selbst an. Oder **eigener DNS-Server**: HAPM nennt Ihnen jeden Eintrag, den Sie selbst setzen |
-| **4. Zertifikate** | **Let's Encrypt** (Vorgabe), ein **eigener ACME-Server** mit Directory-URL, etwa step-ca im eigenen Netz, oder **hochladen**: HAPM beantragt nichts, Sie laden Zertifikat und Schlüssel hoch |
-| **5. E-Mail** | Das SMTP-Konto, über das HAPM Mails verschickt: für Passkeys, „Passwort vergessen“ und Benachrichtigungen. Lässt sich überspringen und später unter „Benachrichtigungen“ einrichten |
-| **6. Adresse der Oberfläche** | Die Domain für HAPM selbst, etwa `hapm.example.org`. HAPM zeigt den nötigen DNS-Eintrag und legt ihn beim Anbieter an, wenn einer verbunden ist |
-| **7. Einrichten** | HAPM stellt das Zertifikat aus und trägt sich selbst als Ziel ein. Danach ist die Oberfläche per HTTPS erreichbar |
+| **3. DNS** | Cloudflare oder Hetzner mit einem API-Token, ein eigener Nameserver mit TSIG-Schlüssel (RFC 2136) oder Infoblox: dann legt Tyto DNS-Einträge selbst an. Oder **eigener DNS-Server**: Tyto nennt Ihnen jeden Eintrag, den Sie selbst setzen |
+| **4. Zertifikate** | **Let's Encrypt** (Vorgabe), ein **eigener ACME-Server** mit Directory-URL, etwa step-ca im eigenen Netz, oder **hochladen**: Tyto beantragt nichts, Sie laden Zertifikat und Schlüssel hoch |
+| **5. E-Mail** | Das SMTP-Konto, über das Tyto Mails verschickt: für Passkeys, „Passwort vergessen“ und Benachrichtigungen. Lässt sich überspringen und später unter „Benachrichtigungen“ einrichten |
+| **6. Adresse der Oberfläche** | Die Domain für Tyto selbst, etwa `hapm.example.org`. Tyto zeigt den nötigen DNS-Eintrag und legt ihn beim Anbieter an, wenn einer verbunden ist |
+| **7. Einrichten** | Tyto stellt das Zertifikat aus und trägt sich selbst als Ziel ein. Danach ist die Oberfläche per HTTPS erreichbar |
 
 <p align="center">
-  <img src="docs/images/einrichtung-fertig.jpg" alt="Der letzte Schritt des Assistenten: HAPM ist eingerichtet" width="70%">
+  <img src="docs/images/einrichtung-fertig.jpg" alt="Der letzte Schritt des Assistenten: Tyto ist eingerichtet" width="70%">
 </p>
 
-Wenn Sie HAPM danach zum ersten Mal unter seiner Adresse öffnen, bietet ein Fenster an, einen Passkey oder den zweiten Faktor einzurichten. Erst dort, weil Ihr Passwortmanager die Anmeldung dann für die richtige Adresse speichert.
+Wenn Sie Tyto danach zum ersten Mal unter seiner Adresse öffnen, bietet ein Fenster an, einen Passkey oder den zweiten Faktor einzurichten. Erst dort, weil Ihr Passwortmanager die Anmeldung dann für die richtige Adresse speichert.
 
 Scheitert ein Schritt, bleibt das Konto bestehen. Sie können die Eingaben
 ändern und es erneut versuchen, oder später weitermachen: die Übersicht erinnert
@@ -510,8 +510,8 @@ mit Erklärungen steht in [`.env.example`](.env.example). Nach einer Änderung:
 | `HAPM_STORAGE` | `./data` | Ordner aller Daten auf dem Server |
 | `TZ` | `Europe/Berlin` | Zeitzone für Anzeigen und geplante Updates |
 | `HAPM_ACME_SERVER` | `letsencrypt` | Vorgabe der Zertifizierungsstelle: `letsencrypt`, `letsencrypt_test`, `zerossl` oder die Adresse eines ACME-Verzeichnisses. Ein eigener ACME-Server unter „Allgemein“ geht vor |
-| `HAPROXY_IMAGE` | `haproxy:3.4.9` | Abbild von HAProxy. Ein Abbild aus einem anderen Repository tauscht HAPM nie aus |
-| `HAPM_IMAGE` | `ghcr.io/tjorvenhu/hapm:latest` | Abbild von HAPM |
+| `HAPROXY_IMAGE` | `haproxy:3.4.9` | Abbild von HAProxy. Ein Abbild aus einem anderen Repository tauscht Tyto nie aus |
+| `HAPM_IMAGE` | `ghcr.io/tjorvenhu/hapm:latest` | Abbild von Tyto |
 | `COMPOSE_PROFILES` | leer | `crowdsec`: CrowdSec gehört zum Stack. Ohne holt Compose weder Abbilder noch legt es Container an. Siehe [CrowdSec (WAF)](#crowdsec-waf) |
 | `HAPM_SPOA_PORT` | `7423` | Port, auf dem HAProxy den Bouncer von CrowdSec erreicht. Nur auf `127.0.0.1` |
 
@@ -520,13 +520,13 @@ Alles andere stellen Sie in der Oberfläche ein, unter „Allgemein“ und
 
 ## CrowdSec (WAF)
 
-<img src="public/brands/crowdsec.png" alt="" width="16" height="16"> HAPM kann [CrowdSec](https://www.crowdsec.net) mitbringen. Es prüft Anfragen, bevor
+<img src="public/brands/crowdsec.png" alt="" width="16" height="16"> Tyto kann [CrowdSec](https://www.crowdsec.net) mitbringen. Es prüft Anfragen, bevor
 HAProxy sie an ein Ziel weitergibt, und lehnt Angriffe mit 403 ab: bekannte
 Lücken, verdächtige Pfade wie `/.env`, auf Wunsch die OWASP-Regeln. Aus dem Log
 von HAProxy erkennt es Adressen, die Seiten durchprobieren, und sperrt sie.
 
 > [!WARNING]
-> **CrowdSec ist in HAPM experimentell.** Es kann echte Benutzer fälschlich
+> **CrowdSec ist in Tyto experimentell.** Es kann echte Benutzer fälschlich
 > sperren, etwa wenn eine Anwendung viele Abrufe in kurzer Zeit macht. Es gehört
 > deshalb nicht zur Grundinstallation und wird nur auf Wunsch installiert.
 
@@ -570,12 +570,12 @@ etwa für WordPress.
 Bis CrowdSec experimentell wurde, gehörte es ohne Angabe zum Stack. Eine
 solche Installation schaltet es nach dem Update ab:
 
-- **Update über die Oberfläche** (Seite „Updates“): HAPM nimmt CrowdSec einmal
+- **Update über die Oberfläche** (Seite „Updates“): Tyto nimmt CrowdSec einmal
   aus allen Zielen und hält beide Container an, wie „CrowdSec abschalten“. Im
   Protokoll steht das unter „CrowdSec: aus“. Wer es behalten will, schaltet es
   danach unter System, Allgemein, Reiter „CrowdSec“ wieder ein. Dann bleibt es
   an.
-- **Update mit `install.sh`:** das Skript entfernt beide Container, HAPM nimmt
+- **Update mit `install.sh`:** das Skript entfernt beide Container, Tyto nimmt
   CrowdSec danach selbst aus `haproxy.cfg`. Behalten:
   `sh /opt/hapm/install.sh --crowdsec`.
 
@@ -596,12 +596,12 @@ Einzelheiten zu Aufbau, Grenzen und Fehlersuche stehen in
 
 ## Mit Claude steuern (MCP)
 
-HAPM bringt einen MCP-Server mit. Damit lässt es sich aus Claude (Claude Code,
+Tyto bringt einen MCP-Server mit. Damit lässt es sich aus Claude (Claude Code,
 Claude Desktop, claude.ai) und anderen MCP-Clients steuern: Ziele,
 TCP-Weiterleitungen und Gruppen lesen, anlegen, ändern und entfernen, dazu
 Zertifikate, Systemstatus, Statistik und DNS-Zonen lesen.
 
-1. In HAPM unter **„API und MCP“** einen API-Key anlegen. Es sind dieselben Keys
+1. In Tyto unter **„API und MCP“** einen API-Key anlegen. Es sind dieselben Keys
    wie für die API.
 2. Den Client verbinden, für Claude Code etwa:
 
@@ -610,7 +610,7 @@ Zertifikate, Systemstatus, Statistik und DNS-Zonen lesen.
      --header "Authorization: Bearer hapm_…"
    ```
 
-Fertige Konfigurationen für weitere Clients stehen in HAPM auf derselben Seite
+Fertige Konfigurationen für weitere Clients stehen in Tyto auf derselben Seite
 zum Kopieren, Einzelheiten in [`docs/mcp.md`](docs/mcp.md).
 
 > [!WARNING]
@@ -619,7 +619,7 @@ zum Kopieren, Einzelheiten in [`docs/mcp.md`](docs/mcp.md).
 > Geben Sie einen Key nur an Clients, denen Sie das zutrauen.
 
 > [!NOTE]
-> Claude Desktop und claude.ai verbinden sich aus der Cloud von Anthropic. HAPM
+> Claude Desktop und claude.ai verbinden sich aus der Cloud von Anthropic. Tyto
 > muss dafür über HTTPS aus dem Internet erreichbar sein. Claude Code verbindet
 > sich vom eigenen Rechner aus und reicht im eigenen Netz.
 
@@ -630,24 +630,24 @@ Drei Container, auf Wunsch zwei für CrowdSec, und ein Ordner für die Daten:
 ```mermaid
 flowchart LR
     Besucher([Besucher]) -->|80, 443| HAProxy
-    Admin([Sie im Browser]) -->|7080 oder über die eigene Domain| HAPM
+    Admin([Sie im Browser]) -->|7080 oder über die eigene Domain| Tyto
 
     subgraph Server["Ihr Server"]
         HAProxy["hapm-haproxy<br/>offizielles HAProxy-Abbild"]
-        HAPM["hapm<br/>Oberfläche, acme.sh"]
+        Tyto["hapm<br/>Oberfläche, acme.sh"]
         Postgres[("hapm-postgres<br/>ohne Netz")]
         Bouncer["hapm-crowdsec-bouncer"]
         CrowdSec["hapm-crowdsec<br/>WAF, Sperren"]
         Daten[("data/")]
     end
 
-    HAPM -->|Docker-Socket: prüfen, neu laden, Updates| HAProxy
-    HAPM -->|Unix-Socket| Postgres
+    Tyto -->|Docker-Socket: prüfen, neu laden, Updates| HAProxy
+    Tyto -->|Unix-Socket| Postgres
     HAProxy -->|127.0.0.1:7423, je Anfrage| Bouncer
     Bouncer --> CrowdSec
-    HAPM -->|Docker-Socket: cscli| CrowdSec
+    Tyto -->|Docker-Socket: cscli| CrowdSec
     HAProxy --> Ziele([Ihre Dienste])
-    HAPM --- Daten
+    Tyto --- Daten
     HAProxy --- Daten
 ```
 
@@ -664,7 +664,7 @@ flowchart LR
 
 | Unterordner | Inhalt |
 |---|---|
-| `hapm/` | Schlüssel und Geheimnisse von HAPM. Der Schlüssel darin darf sich nie ändern |
+| `hapm/` | Schlüssel und Geheimnisse von Tyto. Der Schlüssel darin darf sich nie ändern |
 | `haproxy/` | `haproxy.cfg`, Zertifikate, Fehlerseiten |
 | `acme/` | acme.sh mit Konto und Erneuerungseinträgen |
 | `postgres/` | Die Datenbank |
@@ -678,20 +678,20 @@ flowchart LR
 
 ### Aktualisieren
 
-In der Oberfläche unter **„Updates“**. Aktualisiert wird nur HAPM selbst.
-Jede Fassung von HAPM bringt feste, vorher geprüfte Fassungen von HAProxy,
+In der Oberfläche unter **„Updates“**. Aktualisiert wird nur Tyto selbst.
+Jede Fassung von Tyto bringt feste, vorher geprüfte Fassungen von HAProxy,
 CrowdSec, dem Bouncer und acme.sh mit und bringt die Container nach dem Start
 darauf. Neue Fassungen dieser Bestandteile kommen also mit dem nächsten Update
-von HAPM, nicht von selbst. Ein neues HAProxy prüft vor dem Tausch die
+von Tyto, nicht von selbst. Ein neues HAProxy prüft vor dem Tausch die
 vorhandene Konfiguration. Startet es nicht, läuft das alte weiter.
 
-**Selbsttätig:** Einmal am Tag zu einer festen Uhrzeit spielt HAPM ein neues
+**Selbsttätig:** Einmal am Tag zu einer festen Uhrzeit spielt Tyto ein neues
 Abbild von sich ein, wenn es eines gibt (Vorgabe: an). Die Oberfläche ist dabei
 etwa eine Minute nicht erreichbar, HAProxy wenige Sekunden.
 
 Wer HAProxy oder CrowdSec in einem eigenen Abbild betreibt (`HAPROXY_IMAGE`,
 `CROWDSEC_IMAGE`, `CROWDSEC_BOUNCER_IMAGE` in der `.env`), dessen Container
-tauscht HAPM nicht. Eine von Hand eingespielte neuere Fassung bleibt ebenfalls
+tauscht Tyto nicht. Eine von Hand eingespielte neuere Fassung bleibt ebenfalls
 stehen.
 
 **Eine ältere Installation bekommt neue Container** (etwa CrowdSec) nicht über
@@ -708,12 +708,12 @@ docker compose pull && docker compose up -d
 
 ### Sichern
 
-Unter **„Sicherung“** einen Ordner auf dem Server einstellen. HAPM sichert dann
+Unter **„Sicherung“** einen Ordner auf dem Server einstellen. Tyto sichert dann
 täglich oder auf Knopfdruck: Datenbank, Schlüssel, HAProxy mit Zertifikaten und
 acme.sh.
 
 **Verschlüsseln:** Auf derselben Seite unter „Verschlüsselung“ einen
-Sicherungsschlüssel eintragen. Ab dann verschlüsselt HAPM jedes Archiv mit gpg
+Sicherungsschlüssel eintragen. Ab dann verschlüsselt Tyto jedes Archiv mit gpg
 (AES-256), die Datei heißt `….tar.gz.gpg`. Das empfiehlt sich immer, wenn der
 Ordner auf einem Netzlaufwerk oder einem anderen Server liegt.
 
@@ -728,16 +728,16 @@ Ordner auf einem Netzlaufwerk oder einem anderen Server liegt.
 
 **Über die Oberfläche:** Unter „Sicherung“, Karte „Sicherung zurückspielen“.
 Ein Archiv auswählen oder hochladen, etwa beim Umzug auf einen neuen Server.
-Ein verschlüsseltes Archiv entschlüsselt HAPM mit dem gespeicherten
+Ein verschlüsseltes Archiv entschlüsselt Tyto mit dem gespeicherten
 Sicherungsschlüssel und fragt nach ihm, wenn keiner gespeichert ist oder er
-nicht passt. HAPM sichert vorher den aktuellen Stand und stellt ihn wieder her,
+nicht passt. Tyto sichert vorher den aktuellen Stand und stellt ihn wieder her,
 wenn ein Schritt scheitert.
 
 <details>
-<summary><b>Von Hand</b>, wenn HAPM nicht läuft</summary>
+<summary><b>Von Hand</b>, wenn Tyto nicht läuft</summary>
 
 Auf einem Server mit Docker, in einem Ordner mit `docker-compose.yml`, in dem
-HAPM noch nicht läuft. Hier `/opt/hapm`, die Sicherung liegt in
+Tyto noch nicht läuft. Hier `/opt/hapm`, die Sicherung liegt in
 `/srv/hapm-backup`:
 
 ```bash
@@ -785,7 +785,7 @@ echo "HAPM_STORAGE=/srv/hapm-data" >> .env
 docker compose up -d
 ```
 
-Auf einen anderen Server geht es am einfachsten über eine Sicherung: dort HAPM
+Auf einen anderen Server geht es am einfachsten über eine Sicherung: dort Tyto
 installieren und das Archiv unter „Sicherung“ hochladen.
 
 ### Hochverfügbarkeit
@@ -809,7 +809,7 @@ auch seine Konten: danach meldet man sich dort mit einem Konto des
 Hauptknotens an.
 
 > [!IMPORTANT]
-> HAPM gleicht ab, es schaltet nicht um. Welcher Server die gemeinsame Adresse
+> Tyto gleicht ab, es schaltet nicht um. Welcher Server die gemeinsame Adresse
 > hält, regelt keepalived oder ein Load Balancer davor. Statistik, Logs,
 > Protokoll, Sicherung und Updates bleiben je Server, ebenso was CrowdSec
 > selbst sperrt.
@@ -818,7 +818,7 @@ Hauptknotens an.
 
 ### Passwort vergessen
 
-Sind die Adresse von HAPM und ein SMTP-Konto eingerichtet, schickt die
+Sind die Adresse von Tyto und ein SMTP-Konto eingerichtet, schickt die
 Anmeldeseite einen Link per Mail. Ist die Authenticator-App verloren, ersetzt
 bei der Anmeldung einer der Wiederherstellungscodes den Code aus der App
 („Wiederherstellungscode verwenden“). Danach unter „Konto“ neue Codes erzeugen
@@ -854,19 +854,19 @@ Docker selbst und andere Container bleiben in beiden Fällen unberührt.
 
 ## Sicherheit
 
-Was Sie wissen sollten, bevor HAPM produktiv läuft:
+Was Sie wissen sollten, bevor Tyto produktiv läuft:
 
 1. **Port 7080 schließen.** Solange die Oberfläche keine eigene Domain hat,
    spricht sie unverschlüsselt auf Port 7080. Öffnen Sie ihn in der Firewall nur
-   für Ihre eigene Adresse. Sobald HAPM über seine Domain erreichbar ist:
+   für Ihre eigene Adresse. Sobald Tyto über seine Domain erreichbar ist:
 
    ```bash
    echo "HAPM_BIND=127.0.0.1" >> .env && docker compose up -d
    ```
 
    Danach ist Port 7080 von außen nicht mehr erreichbar.
-2. **Der Docker-Socket ist eingebunden.** Darüber prüft HAPM die Konfiguration,
-   liest Logs und spielt Updates ein. Wer sich an HAPM anmelden kann, hat damit
+2. **Der Docker-Socket ist eingebunden.** Darüber prüft Tyto die Konfiguration,
+   liest Logs und spielt Updates ein. Wer sich an Tyto anmelden kann, hat damit
    Zugriff auf den Server. Vergeben Sie Konten entsprechend und schalten Sie den
    zweiten Faktor ein.
 3. **Der Datenordner enthält private Schlüssel.** Das Installationsskript legt
@@ -876,7 +876,7 @@ Was Sie wissen sollten, bevor HAPM produktiv läuft:
    ```bash
    chmod 700 /opt/hapm/data
    ```
-4. **HAPM öffnet keine Firewall.** Eine TCP-Weiterleitung ist von außen erst
+4. **Tyto öffnet keine Firewall.** Eine TCP-Weiterleitung ist von außen erst
    erreichbar, wenn die Firewall des Servers und die Ihres Anbieters den Port
    durchlassen.
 
@@ -903,7 +903,7 @@ etwa mit `systemctl disable --now apache2`. Danach `docker compose up -d`.
 <summary><b>Die Oberfläche öffnet sich nicht</b></summary>
 
 1. Laufen die Container? `docker compose ps`
-2. Was sagt HAPM? `docker compose logs --tail 100 hapm`
+2. Was sagt Tyto? `docker compose logs --tail 100 hapm`
 3. Lässt die Firewall Port 7080 durch? Bei vielen Anbietern gibt es zusätzlich
    eine Firewall in deren Konsole.
 4. Haben Sie `HAPM_BIND=127.0.0.1` gesetzt und die Domain geht nicht mehr?
@@ -930,9 +930,9 @@ etwa mit `systemctl disable --now apache2`. Danach `docker compose up -d`.
 </details>
 
 <details>
-<summary><b>Läuft HAPM unter Docker Desktop auf Mac oder Windows?</b></summary>
+<summary><b>Läuft Tyto unter Docker Desktop auf Mac oder Windows?</b></summary>
 
-Nein. HAPM und HAProxy brauchen das Netz des Hosts (`network_mode: host`), und
+Nein. Tyto und HAProxy brauchen das Netz des Hosts (`network_mode: host`), und
 das gibt es nur unter Linux. Für die Entwicklung gibt es einen eigenen Stack,
 der auch unter Docker Desktop läuft, siehe [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -967,15 +967,15 @@ jeder Entscheidung, warum sie so getroffen wurde.
 ## Mitmachen
 
 Fehler und Wünsche gerne als [Issue](https://github.com/tjorvenhu/HAPM/issues).
-Wie man HAPM lokal entwickelt, testet und das Abbild baut, steht in
+Wie man Tyto lokal entwickelt, testet und das Abbild baut, steht in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Lizenz
 
 Copyright (C) 2026 Tjorven Hüther
 
-HAPM ist freie Software unter der [GNU Affero General Public License,
-Version 3](LICENSE) (AGPL-3.0). Jeder darf HAPM benutzen, ändern und
+Tyto ist freie Software unter der [GNU Affero General Public License,
+Version 3](LICENSE) (AGPL-3.0). Jeder darf Tyto benutzen, ändern und
 weitergeben. Wer eine geänderte Fassung weitergibt oder anderen über ein Netz
 zur Benutzung anbietet, muss ihnen den Quelltext dieser Fassung unter derselben
 Lizenz zugänglich machen. Eine Gewährleistung gibt es nicht.
@@ -984,15 +984,15 @@ Lizenz zugänglich machen. Eine Gewährleistung gibt es nicht.
 <summary><b>Lizenzen Dritter</b></summary>
 
 - Die mitgelieferte Länder-Tabelle stammt von [DB-IP](https://db-ip.com)
-  („IP to Country Lite“, CC BY 4.0). Neue Stände holt HAPM selbst von dort.
+  („IP to Country Lite“, CC BY 4.0). Neue Stände holt Tyto selbst von dort.
 - Die Flaggen stammen aus [`flag-icons`](https://github.com/lipis/flag-icons) (MIT).
 - Die Zeichen von Hetzner und Cloudflare stammen aus
   [Simple Icons](https://simpleicons.org) (CC0). Die Marken gehören ihren
-  Inhabern. HAPM steht mit keinem der beiden in Verbindung.
-- Infoblox und BIND sind Marken ihrer Inhaber. HAPM spricht ihre
+  Inhabern. Tyto steht mit keinem der beiden in Verbindung.
+- Infoblox und BIND sind Marken ihrer Inhaber. Tyto spricht ihre
   Schnittstellen an und steht mit keinem der beiden in Verbindung.
 - HAProxy und CrowdSec sind Marken ihrer Inhaber. Ihre Zeichen stehen in der
-  Oberfläche und hier nur, um das jeweilige Programm zu kennzeichnen. HAPM
+  Oberfläche und hier nur, um das jeweilige Programm zu kennzeichnen. Tyto
   steht mit keinem der beiden in Verbindung.
 
 </details>

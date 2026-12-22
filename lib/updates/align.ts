@@ -1,8 +1,8 @@
 /**
  * HAProxy, CrowdSec, den Bouncer und acme.sh auf die Fassung bringen, die
- * diese Fassung von HAPM mitbringt (`bundle.ts`).
+ * diese Fassung von Tyto mitbringt (`bundle.ts`).
  *
- * Läuft kurz nach jedem Start, also auch gleich nach einem Update von HAPM,
+ * Läuft kurz nach jedem Start, also auch gleich nach einem Update von Tyto,
  * und täglich zur Uhrzeit der Updates (dann holt es nach, was beim Start
  * scheiterte, etwa weil die Registry nicht antwortete). Jeder Tausch ist ein
  * gewöhnlicher Update-Lauf mit seinen Schritten (`startUpdate`), HAProxy also

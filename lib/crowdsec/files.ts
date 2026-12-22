@@ -1,5 +1,5 @@
 /**
- * Die Dateien, die HAPM für CrowdSec schreibt. Rein: Optionen rein, Text raus.
+ * Die Dateien, die Tyto für CrowdSec schreibt. Rein: Optionen rein, Text raus.
  *
  * - die Quellen (`acquis.d/hapm.yaml`): das Log von HAProxy und die WAF,
  * - ein Parser, der das Backend einer Anfrage als Meta mitgibt, damit ein
@@ -59,13 +59,13 @@ export const SPOA_LISTEN = '0.0.0.0:7423';
 
 /**
  * Die Quellen. `poll_without_inotify` bleibt aus: unter Linux meldet inotify
- * jede neue Zeile, und die Datei rotiert HAPM selbst per Umbenennen, dem die
+ * jede neue Zeile, und die Datei rotiert Tyto selbst per Umbenennen, dem die
  * Quelle über den Namen folgt.
  */
 export function renderAcquis(crs: CrsMode): string {
   const configs = ['crowdsecurity/appsec-default', ...(crs === 'off' ? [] : [CRS_CONFIG])];
   return [
-    '# Von HAPM geschrieben. Wird bei jedem Start von HAPM neu geschrieben.',
+    '# Von Tyto geschrieben. Wird bei jedem Start von Tyto neu geschrieben.',
     'source: file',
     'filenames:',
     `  - ${LOG_PATH}`,
@@ -97,7 +97,7 @@ export function readCrsMode(acquis: string | null): CrsMode {
 /**
  * Die Methoden, die die OWASP-Regeln erlauben. Ab Werk sind es nur GET, HEAD,
  * POST und OPTIONS: Regel 911100 wertet jedes PUT, PATCH und DELETE als
- * kritisch (`anomaly: 5`). Die Oberfläche von HAPM und viele REST-APIs schicken
+ * kritisch (`anomaly: 5`). Die Oberfläche von Tyto und viele REST-APIs schicken
  * genau diese, und gehäuft sperrt `crowdsec-appsec-outofband` die eigene Adresse.
  */
 export const CRS_ALLOWED_METHODS: readonly string[] = ['GET', 'HEAD', 'POST', 'OPTIONS', 'PUT', 'PATCH', 'DELETE'];
@@ -112,7 +112,7 @@ export const CRS_ALLOWED_METHODS: readonly string[] = ['GET', 'HEAD', 'POST', 'O
  */
 export function renderCrsMethods(): string {
   return [
-    '# Von HAPM geschrieben. Wird bei jedem Start von HAPM neu geschrieben.',
+    '# Von Tyto geschrieben. Wird bei jedem Start von Tyto neu geschrieben.',
     `SecAction "id:9599001,phase:1,pass,nolog,t:none,setvar:'tx.allowed_methods=${CRS_ALLOWED_METHODS.join(' ')}'"`,
     '',
   ].join('\n');
@@ -126,10 +126,10 @@ export function renderCrsMethods(): string {
  */
 export function renderBackendParser(): string {
   return [
-    '# Von HAPM geschrieben: welches Backend die Anfrage bedient hat.',
+    '# Von Tyto geschrieben: welches Backend die Anfrage bedient hat.',
     "filter: \"evt.Parsed.program startsWith 'haproxy' && evt.Parsed.backend_name != ''\"",
     'name: hapm/haproxy-backend',
-    'description: "HAPM: Backend der Anfrage als Meta target_backend"',
+    'description: "Tyto: Backend der Anfrage als Meta target_backend"',
     'statics:',
     '  - meta: target_backend',
     '    expression: evt.Parsed.backend_name',
@@ -146,7 +146,7 @@ export function renderBackendParser(): string {
  */
 export function renderBouncerConfig(key: string): string {
   return [
-    '# Von HAPM geschrieben. Wird bei jedem Start von HAPM neu geschrieben.',
+    '# Von Tyto geschrieben. Wird bei jedem Start von Tyto neu geschrieben.',
     'log_mode: stdout',
     'log_level: info',
     `api_url: http://${CROWDSEC_HOST}:8080/`,

@@ -1,7 +1,7 @@
 /**
  * Kommandos auf der Maschine ausführen.
  *
- * Trotz des Namens gibt es hier kein SSH. HAPM läuft auf der Maschine, die es
+ * Trotz des Namens gibt es hier kein SSH. Tyto läuft auf der Maschine, die es
  * verwaltet: der Container teilt sich `/etc/haproxy`, die Sockets und das Log
  * über Volumes mit dem HAProxy-Container. „Auf der Maschine" heißt also: in
  * diesem Container, und jedes Kommando läuft lokal.

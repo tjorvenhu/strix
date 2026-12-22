@@ -133,7 +133,7 @@ export function sealRequest(pairingKey: string, kind: EnvelopeKind, payload: Buf
   return { header: [VERSION, fields.ts, nonce, kind, fields.length, macOf(keys, fields)].join(';'), body, nonce };
 }
 
-/** Die Kopfzeile lesen. `null` bei jeder Form, die HAPM nicht schreibt. */
+/** Die Kopfzeile lesen. `null` bei jeder Form, die Tyto nicht schreibt. */
 export function parseHeader(value: string | null | undefined): EnvelopeHeader | null {
   if (!value || value.length > 400) return null;
   const parts = value.split(';');

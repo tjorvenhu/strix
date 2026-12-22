@@ -1,9 +1,9 @@
 /**
  * Prüfen, wie es um die Bestandteile steht.
  *
- * Nur HAPM folgt einer Registry: der Digest seines Tags dort wird mit dem des
+ * Nur Tyto folgt einer Registry: der Digest seines Tags dort wird mit dem des
  * lokalen Abbilds verglichen, geholt wird dabei nichts. HAProxy, CrowdSec, der
- * Bouncer und acme.sh werden mit der Fassung verglichen, die HAPM mitbringt
+ * Bouncer und acme.sh werden mit der Fassung verglichen, die Tyto mitbringt
  * (`bundle.ts`), ohne Netz. Das Ergebnis steht je Bestandteil in
  * `update_state`, damit Übersicht und Seitenleiste es zeigen können, ohne bei
  * jedem Aufruf eine Registry oder Docker zu fragen.
@@ -69,11 +69,11 @@ function emptyState(component: UpdateComponent): StateData {
   };
 }
 
-/** HAPM selbst: der Digest des eigenen Tags in der Registry gegen den des laufenden Abbilds. */
+/** Tyto selbst: der Digest des eigenen Tags in der Registry gegen den des laufenden Abbilds. */
 async function checkHapm(): Promise<StateData> {
   const empty = emptyState('hapm');
   const container = ownContainer();
-  if (!container) return { ...empty, error: msgid('HAPM läuft nicht in einem Container.') };
+  if (!container) return { ...empty, error: msgid('Tyto läuft nicht in einem Container.') };
 
   let info;
   try {
@@ -220,7 +220,7 @@ export function checkUpdates(): Promise<UpdateState[]> {
         ...(crowdsecInstalled() ? [bundledState('crowdsec'), bundledState('crowdsec-bouncer')] : []),
       ]);
       for (const result of results) await save(result);
-      // Nur für HAPM: die übrigen gleicht HAPM selbst an, dafür braucht es keine Mail.
+      // Nur für Tyto: die übrigen gleicht Tyto selbst an, dafür braucht es keine Mail.
       // Einmal je neuer Fassung, das regelt `notify`. Hält die Prüfung nicht auf und wirft nie.
       const hapm = results.find((result) => result.component === 'hapm');
       if (hapm?.updateAvailable === true) {

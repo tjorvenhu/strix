@@ -10,7 +10,7 @@
 import { msgid } from '../i18n/translate';
 
 /**
- * `single`: die Vorgabe, HAPM verwaltet eine Maschine und spricht mit keiner
+ * `single`: die Vorgabe, Tyto verwaltet eine Maschine und spricht mit keiner
  * anderen. `primary`: hier wird geändert, der Stand geht an die Folgeknoten.
  * `replica`: nimmt den Stand eines Hauptknotens an und ändert selbst nichts
  * daran.

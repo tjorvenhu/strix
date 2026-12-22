@@ -2,7 +2,7 @@
  * Der Abgleich einer bestehenden `haproxy.cfg` mit der Grundkonfiguration.
  *
  * `base-config.ts` schreibt die Grundkonfiguration genau einmal, wenn die Datei
- * fehlt. Wer HAPM länger betreibt, bekommt neue Vorgaben deshalb nie
+ * fehlt. Wer Tyto länger betreibt, bekommt neue Vorgaben deshalb nie
  * (Beispiel: `limited-quic`). Dieses Modul sagt, wo die Datei von dem abweicht,
  * was `renderBaseConfig` mit den Optionen dieser Installation ergäbe, und
  * schreibt einzelne Abweichungen auf Wunsch hinein.
@@ -71,7 +71,7 @@ export interface BaseConfigDrift {
   current: string | null;
   /** Die Zeile der Grundkonfiguration. `null` bei `extra`. */
   proposed: string | null;
-  /** Warum es die Zeile gibt, als Schlüssel für `t()`. `null`, wenn HAPM sie nicht kennt. */
+  /** Warum es die Zeile gibt, als Schlüssel für `t()`. `null`, wenn Tyto sie nicht kennt. */
   hint: string | null;
 }
 
@@ -149,7 +149,7 @@ function comparable(line: string): string {
 }
 
 /** Vorhanden genügt: eine andere Datei hinter `errorfile 503` ist kein Wert,
- *  den HAPM besser weiß. */
+ *  den Tyto besser weiß. */
 const PRESENCE_ONLY = /^errorfile /;
 
 /* ── Begründungen ──
@@ -162,7 +162,7 @@ const HINTS: Record<string, string> = {
     'Schaltet HTTP/3 auch dann frei, wenn die TLS-Bibliothek von HAProxy keine QUIC-Schnittstelle hat. Ohne die Zeile bleiben die quic-Listener dann aus. Wo die Bibliothek QUIC kann, ist die Zeile wirkungslos.'
   ),
   chroot: msgid('Sperrt HAProxy nach dem Start in dieses Verzeichnis ein. Ein Fehler in HAProxy erreicht den Rest des Dateisystems dann nicht.'),
-  'stats socket': msgid('Über diesen Socket liest HAPM, ob die Ziele antworten.'),
+  'stats socket': msgid('Über diesen Socket liest Tyto, ob die Ziele antworten.'),
   'stats timeout': msgid('Wie lange eine Verbindung zum Socket ohne Befehl offen bleibt.'),
   user: msgid('HAProxy gibt nach dem Start die Rechte von root ab und läuft als dieser Benutzer und diese Gruppe.'),
   group: msgid('HAProxy gibt nach dem Start die Rechte von root ab und läuft als dieser Benutzer und diese Gruppe.'),
@@ -175,7 +175,7 @@ const HINTS: Record<string, string> = {
   ),
   log: msgid('Die Abschnitte schreiben in das Log, das in global steht.'),
   mode: msgid('HAProxy liest HTTP. Ohne das gibt es keine Weichen nach Domain, keine Kopfzeilen und keine Sperren.'),
-  'option httplog': msgid('Eine ausführliche Logzeile je Anfrage. Logs und Statistik in HAPM lesen dieses Format.'),
+  'option httplog': msgid('Eine ausführliche Logzeile je Anfrage. Logs und Statistik in Tyto lesen dieses Format.'),
   'option dontlognull': msgid('Verbindungen ohne Anfrage, etwa von Port-Scans, kommen nicht ins Log.'),
   'timeout connect': msgid('Wie lange HAProxy auf den Verbindungsaufbau zum Ziel wartet.'),
   'timeout client': msgid('Wie lange eine Verbindung offen bleibt, über die der Besucher nichts schickt.'),
@@ -189,13 +189,13 @@ const HINTS: Record<string, string> = {
   'http-response set-header alt-svc': msgid('Sagt dem Browser, dass HTTP/3 auf Port 443 bereitsteht.'),
   default_backend: msgid('Unbekannte Domains bekommen die Fehlerseite 404.'),
   daemon: msgid(
-    'HAProxy läuft im Container im Vordergrund. Das Abbild startet es mit -db, das hebt die Zeile auf. HAPM schreibt sie deshalb nicht.'
+    'HAProxy läuft im Container im Vordergrund. Das Abbild startet es mit -db, das hebt die Zeile auf. Tyto schreibt sie deshalb nicht.'
   ),
 };
 
 function hintFor(key: string): string | null {
   if (HINTS[key]) return HINTS[key];
-  if (key.startsWith('errorfile ')) return msgid('Die Fehlerseite von HAPM für diesen Status. Die Datei legt HAPM beim Start an.');
+  if (key.startsWith('errorfile ')) return msgid('Die Fehlerseite von Tyto für diesen Status. Die Datei legt Tyto beim Start an.');
   if (key.startsWith('bind ')) {
     const address = key.slice('bind '.length);
     if (address.startsWith('quic')) return msgid('HTTP/3 über QUIC auf Port 443.');
@@ -307,7 +307,7 @@ interface Analysis {
   drifts: (BaseConfigDrift & { section: string; expIndex: number | null; actIndex: number | null })[];
 }
 
-/** Zeilen, die HAPM anderswo verwaltet, und die Bereiche der Gruppen. */
+/** Zeilen, die Tyto anderswo verwaltet, und die Bereiche der Gruppen. */
 function managedIndexes(lines: string[]): Set<number> {
   const managed = new Set<number>();
   const block = httpsBlockRange(lines);

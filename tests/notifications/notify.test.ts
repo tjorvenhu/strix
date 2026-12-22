@@ -278,7 +278,7 @@ describe('sendTestMail', () => {
   it('meldet den Erfolg und hält ihn als letzten Versand fest', async () => {
     await install(READY);
     expect(await sendTestMail('ich@example.org')).toEqual({ sent: true, to: 'ich@example.org', error: null });
-    expect(outbox[0]).toMatchObject({ to: 'ich@example.org', subject: 'Testmail von HAPM' });
+    expect(outbox[0]).toMatchObject({ to: 'ich@example.org', subject: 'Testmail von Tyto' });
     expect((await notificationStatus()).lastDelivery).toMatchObject({ ok: true, kind: 'test', delivered: 1 });
   });
 

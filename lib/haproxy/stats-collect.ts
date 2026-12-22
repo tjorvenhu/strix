@@ -67,7 +67,7 @@ const PROBE_MS = 30_000;
  * Abschnitt und Takt verdoppelte den Datenverkehr für eine Zahl, die zwei
  * Zeiger weiter im Speicher liegt.
  *
- * Der Preis ist sichtbar und gewollt: nach einem Neustart von HAPM hat die
+ * Der Preis ist sichtbar und gewollt: nach einem Neustart von Tyto hat die
  * erste Runde keine Differenzen, die Kurve hat für einen Punkt eine Lücke. Eine
  * Lücke ist die ehrliche Darstellung; eine 0 wäre ein erfundenes ruhiges
  * Fenster.
@@ -93,7 +93,7 @@ const lastSeen = g.__hapm_haproxy_stat;
  *
  * Die Selbstheilung steckt in der Bedingung: liefert `show stat` über den
  * gemerkten Pfad nichts, wird die Datei neu gelesen. Damit findet die nächste
- * Runde einen umgezogenen Socket von selbst, ohne dass jemand HAPM neu
+ * Runde einen umgezogenen Socket von selbst, ohne dass jemand Tyto neu
  * starten muss.
  */
 const socketOf = g.__hapm_haproxy_socket;

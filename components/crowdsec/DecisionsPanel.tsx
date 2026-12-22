@@ -147,7 +147,7 @@ export default function DecisionsPanel({ onFreed }: { onFreed?: () => void }) {
               value={reason}
               maxLength={120}
               onChange={(e) => setReason(e.target.value)}
-              placeholder={t('Gesperrt in HAPM')}
+              placeholder={t('Gesperrt in Tyto')}
             />
           </div>
           <button type="submit" className="btn btn-primary" disabled={busy || !value.trim() || !valid}>

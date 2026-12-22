@@ -42,7 +42,7 @@ describe('checkGate', () => {
     expect(checkGate('unknown')).toBe('confirm');
   });
 
-  it('hält ohne Eintrag an: danach wäre HAPM unter keiner Adresse erreichbar', () => {
+  it('hält ohne Eintrag an: danach wäre Tyto unter keiner Adresse erreichbar', () => {
     expect(checkGate('unresolved')).toBe('blocked');
   });
 });

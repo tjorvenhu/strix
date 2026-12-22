@@ -44,7 +44,7 @@ describe('backupFileName', () => {
     expect(backupFileName(new Date(2026, 10, 4, 2, 30, 5))).toBe('hapm-backup-20261104-023005.tar.gz');
   });
 
-  it('kennzeichnet die Sicherung vor dem Zurückspielen, und auch sie gilt als Archiv von HAPM', () => {
+  it('kennzeichnet die Sicherung vor dem Zurückspielen, und auch sie gilt als Archiv von Tyto', () => {
     const name = backupFileName(new Date(2026, 10, 4, 2, 30, 5), BEFORE_RESTORE_SUFFIX);
     expect(name).toBe('hapm-backup-20261104-023005-vor-ruecksicherung.tar.gz');
     expect(isBackupArchiveName(name)).toBe(true);
@@ -52,7 +52,7 @@ describe('backupFileName', () => {
     expect(isBackupArchiveName('../hapm-backup-20261104-023005.tar.gz')).toBe(false);
   });
 
-  it('hängt bei einem verschlüsselten Archiv .gpg an, und auch das gilt als Archiv von HAPM', () => {
+  it('hängt bei einem verschlüsselten Archiv .gpg an, und auch das gilt als Archiv von Tyto', () => {
     const plain = backupFileName(new Date(2026, 10, 4, 2, 30, 5), '', true);
     expect(plain).toBe('hapm-backup-20261104-023005.tar.gz.gpg');
     const before = backupFileName(new Date(2026, 10, 4, 2, 30, 5), BEFORE_RESTORE_SUFFIX, true);

@@ -357,7 +357,7 @@ describe('replaceZoneToken', () => {
 describe('ensureAddressRecord', () => {
   it('sagt dem Anbieter, um welchen Namen es geht', async () => {
     const id = await zoneWith('rfc2136', []);
-    await ensureAddressRecord(id, { name: 'HAPM.example.org', address: '203.0.113.10' });
+    await ensureAddressRecord(id, { name: 'Tyto.example.org', address: '203.0.113.10' });
     // Ein Nameserver über RFC 2136 liest nur, was unter den genannten Namen steht.
     expect(providers.rfc2136.names).toEqual([['hapm.example.org']]);
   });
@@ -370,7 +370,7 @@ describe('ensureAddressRecord', () => {
     expect(result).toEqual({ outcome: 'created', type: 'A' });
     expect(providers.hetzner.records.get('zone-1')).toMatchObject([
       // Die Vorgabe der Zone und kein `proxied`: beides kennt Hetzner nicht anders.
-      { type: 'A', name: 'hapm.example.org', content: '203.0.113.10', ttl: null, comment: 'HAPM' },
+      { type: 'A', name: 'hapm.example.org', content: '203.0.113.10', ttl: null, comment: 'Tyto' },
     ]);
   });
 

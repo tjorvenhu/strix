@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 /**
- * Wo HAPM seinen eigenen Zustand ablegt: Datenbank, Geheimnisse, Zähler der
+ * Wo Tyto seinen eigenen Zustand ablegt: Datenbank, Geheimnisse, Zähler der
  * Anmeldeversuche. Im Container ein Volume unter `/data`, in der Entwicklung
  * `.data` im Projektordner.
  */

@@ -3,7 +3,7 @@ import { ok, handleError, jsonBody } from '@/lib/api';
 import { getClientIP } from '@/lib/audit';
 import { listAllowlist, addAllowlist, removeAllowlist } from '@/lib/crowdsec/actions';
 
-/** Die Freigabeliste von HAPM. Freigegebene Adressen sperrt CrowdSec nicht, die WAF prüft sie nicht. */
+/** Die Freigabeliste von Tyto. Freigegebene Adressen sperrt CrowdSec nicht, die WAF prüft sie nicht. */
 export async function GET() {
   try {
     await requireSession();

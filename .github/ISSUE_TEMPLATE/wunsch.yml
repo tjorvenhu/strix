@@ -1,5 +1,5 @@
 name: Wunsch · Feature request
-description: Eine Idee für HAPM · An idea for HAPM
+description: Eine Idee für Tyto · An idea for Tyto
 labels: ["enhancement"]
 body:
   - type: textarea
@@ -13,7 +13,7 @@ body:
     id: vorschlag
     attributes:
       label: Vorschlag · Proposal
-      description: Wie könnte HAPM das lösen? · How could HAPM solve it?
+      description: Wie könnte Tyto das lösen? · How could Tyto solve it?
   - type: textarea
     id: alternativen
     attributes:

@@ -33,7 +33,7 @@ export default function LoginPage() {
   const [recoveryCode, setRecoveryCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [csrfToken, setCsrfToken] = useState('');
-  // Passkeys gibt es nur, wenn die Adresse von HAPM und ein SMTP-Konto eingerichtet sind.
+  // Passkeys gibt es nur, wenn die Adresse von Tyto und ein SMTP-Konto eingerichtet sind.
   const [passkeys, setPasskeys] = useState(false);
   const codeInputRef = useRef<HTMLInputElement>(null);
 

@@ -196,7 +196,7 @@ describe('inspectCaUpload', () => {
   it('nimmt eine Root der Fassung 1 als Zertifizierungsstelle, wie OpenSSL', () => {
     // Ohne Erweiterungen gibt es kein CA:TRUE. Selbst signiert gilt sie trotzdem als CA.
     const upload = ok('alt', CA_CERT);
-    expect(upload.certificates[0]).toMatchObject({ subject: 'HAPM Test CA', selfSigned: true, ca: true });
+    expect(upload.certificates[0]).toMatchObject({ subject: 'Tyto Test CA', selfSigned: true, ca: true });
     expect(upload.warnings).toEqual([]);
     // Das Zertifikat darunter bleibt, was es ist.
     expect(refused('alt', LEAF_CERT)).toContain('keine Zertifizierungsstelle');
@@ -226,13 +226,13 @@ describe('auf der Platte', () => {
     { file: 'intern.pem', pem: `${ISSUING_CERT}\n${ROOT_CERT}` },
     { file: 'alt.pem', pem: EXPIRED_ROOT_CERT },
     { file: 'kaputt.pem', pem: 'kein Zertifikat' },
-    // Kein Name, den HAPM vergibt: nicht angefasst und nicht gezeigt.
+    // Kein Name, den Tyto vergibt: nicht angefasst und nicht gezeigt.
     { file: 'Fremd.pem', pem: ROOT_CERT },
     { file: 'notiz.txt', pem: ROOT_CERT },
     { file: 'a.b.pem', pem: ROOT_CERT },
   ];
 
-  it('zählt nur Dateien mit einem Namen von HAPM, nach Namen sortiert', () => {
+  it('zählt nur Dateien mit einem Namen von Tyto, nach Namen sortiert', () => {
     expect(listedCas(listing).map((ca) => ca.name)).toEqual(['alt', 'intern', 'kaputt']);
   });
 

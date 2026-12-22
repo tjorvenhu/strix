@@ -26,7 +26,7 @@ const EXPOSURE_CHOICES: { value: Exposure; title: string; text: string }[] = [
   {
     value: 'internal',
     title: msgid('Nur im eigenen Netz'),
-    text: msgid("Let's Encrypt erreicht den Server nicht. Neue Zertifikate gehen über den DNS-Anbieter, über einen eigenen ACME-Server, der HAPM über Port 80 erreicht, oder werden hochgeladen."),
+    text: msgid("Let's Encrypt erreicht den Server nicht. Neue Zertifikate gehen über den DNS-Anbieter, über einen eigenen ACME-Server, der Tyto über Port 80 erreicht, oder werden hochgeladen."),
   },
   {
     value: 'public',
@@ -36,7 +36,7 @@ const EXPOSURE_CHOICES: { value: Exposure; title: string; text: string }[] = [
 ];
 
 /**
- * Die Reiter: die Adresse von HAPM, alles, was bestimmt, wie Zertifikate
+ * Die Reiter: die Adresse von Tyto, alles, was bestimmt, wie Zertifikate
  * entstehen (Art der Installation, Herkunft, Kontakt beim ACME-Server), und,
  * wo CrowdSec im Stack ist, der Schalter dafür. Er steht hier und nicht nur
  * auf der Seite CrowdSec, weil die abgeschaltet aus der Seitenleiste fällt.
@@ -123,7 +123,7 @@ function GeneralSettings() {
   async function removeUrl() {
     if (!settings?.publicUrl) return;
     const confirmed = await confirm({
-      title: t('Adresse von HAPM entfernen?'),
+      title: t('Adresse von Tyto entfernen?'),
       message: t(
         'Alle hinterlegten Passkeys werden entfernt, sie sind an die Domain gebunden. Links in schon verschickten Mails zeigen weiter auf die alte Adresse. Das Ziel, über das die bisherige Adresse läuft, lässt sich danach wieder entfernen: geschützt ist immer das Ziel der aktuellen Adresse.'
       ),
@@ -187,7 +187,7 @@ function GeneralSettings() {
       message:
         next === 'internal'
           ? t(
-              'Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht HAPM über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.'
+              'Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht Tyto über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.'
             )
           : t(
               "Neue Zertifikate werden danach über Port 80 geprüft. Erreicht Let's Encrypt den Server nicht, scheitert jeder neue Antrag. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung."
@@ -213,7 +213,7 @@ function GeneralSettings() {
     <div className="page-header">
       <div>
         <h1 className="page-title">{t('Allgemein')}</h1>
-        <p className="page-subtitle">{t('Adresse von HAPM, Art der Installation und Zertifikate.')}</p>
+        <p className="page-subtitle">{t('Adresse von Tyto, Art der Installation und Zertifikate.')}</p>
       </div>
     </div>
   );
@@ -248,7 +248,7 @@ function GeneralSettings() {
           <div>
             <h2 className="card-title">
               <Globe size={17} strokeWidth={1.5} />
-              {t('Adresse von HAPM')}
+              {t('Adresse von Tyto')}
             </h2>
             <p className="card-subtitle">{t('Steht in den Links der Mails. An ihre Domain sind Passkeys gebunden.')}</p>
           </div>
@@ -277,7 +277,7 @@ function GeneralSettings() {
                 {settings.publicUrl}
               </a>
             ) : (
-              <span className="hapm-muted">{t('Noch keine Adresse. HAPM ist nur über IP und Port erreichbar.')}</span>
+              <span className="hapm-muted">{t('Noch keine Adresse. Tyto ist nur über IP und Port erreichbar.')}</span>
             )}
           </div>
 
@@ -308,7 +308,7 @@ function GeneralSettings() {
           onClose={closeWizard}
           onSavedWithoutMove={(url) => {
             setWizardOpen(false);
-            notify({ variant: 'success', message: t('HAPM gilt als erreichbar unter {url}.', { url }) });
+            notify({ variant: 'success', message: t('Tyto gilt als erreichbar unter {url}.', { url }) });
             void load();
           }}
         />
@@ -372,7 +372,7 @@ function GeneralSettings() {
                   {t('E-Mail-Adresse')}
                   <InfoHint
                     text={t(
-                      "Let's Encrypt verschickt keine Warnungen vor dem Ablauf eines Zertifikats mehr. Wer gewarnt werden will, richtet die Benachrichtigungen von HAPM ein."
+                      "Let's Encrypt verschickt keine Warnungen vor dem Ablauf eines Zertifikats mehr. Wer gewarnt werden will, richtet die Benachrichtigungen von Tyto ein."
                     )}
                   />
                 </label>

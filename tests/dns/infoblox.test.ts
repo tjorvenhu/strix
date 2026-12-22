@@ -17,7 +17,7 @@ import type { DnsRecord } from '@/lib/dns/records';
  *
  * Gegen ein echtes Gerät lief das nie (docs/dns.md). Was hier feststeht, ist
  * die Form der Aufrufe, wie die WAPI-Dokumentation sie beschreibt, und was
- * HAPM aus den Antworten macht. Der letzte Abschnitt prüft die Verbindung
+ * Tyto aus den Antworten macht. Der letzte Abschnitt prüft die Verbindung
  * selbst gegen einen echten HTTPS-Server: dort entscheidet sich, ob einer
  * eigenen Zertifizierungsstelle vertraut wird.
  */
@@ -147,7 +147,7 @@ beforeEach(() => {
   appliance.add('zone_auth', { fqdn: '2.0.192.in-addr.arpa', zone_format: 'IPV4' });
   appliance.add('zone_auth', { fqdn: 'example.org', zone_format: 'FORWARD', view: 'Intern' });
   appliance.add('record:a', { name: 'old.example.org', ipv4addr: '192.0.2.20', ttl: 120, use_ttl: true });
-  appliance.add('record:cname', { name: 'alias.example.org', canonical: 'example.org', use_ttl: false, ttl: 28800, comment: 'HAPM' });
+  appliance.add('record:cname', { name: 'alias.example.org', canonical: 'example.org', use_ttl: false, ttl: 28800, comment: 'Tyto' });
   appliance.add('record:host', { name: 'server.example.org', ipv4addrs: [{ ipv4addr: '192.0.2.30' }], ipv6addrs: [{ ipv6addr: '2001:db8::30' }] });
   provider = createInfoblox(appliance.send);
 });
@@ -226,7 +226,7 @@ describe('listRecords', () => {
     const [old] = await provider.listRecords(access(), ZONE, ['old.example.org']);
     expect(old).toMatchObject({ type: 'A', name: 'old.example.org', content: '192.0.2.20', ttl: 120, locked: false });
     const [alias] = await provider.listRecords(access(), ZONE, ['alias.example.org']);
-    expect(alias).toMatchObject({ type: 'CNAME', content: 'example.org', ttl: null, comment: 'HAPM' });
+    expect(alias).toMatchObject({ type: 'CNAME', content: 'example.org', ttl: null, comment: 'Tyto' });
     expect(alias.id.startsWith('record:cname/')).toBe(true);
   });
 
@@ -249,13 +249,13 @@ describe('Schreiben', () => {
       name: 'App.Example.org',
       content: 'example.org.',
       ttl: null,
-      comment: 'HAPM',
+      comment: 'Tyto',
     });
-    expect(created).toMatchObject({ type: 'CNAME', name: 'app.example.org', content: 'example.org', ttl: null, comment: 'HAPM' });
+    expect(created).toMatchObject({ type: 'CNAME', name: 'app.example.org', content: 'example.org', ttl: null, comment: 'Tyto' });
 
     const post = appliance.calls.find((call) => call.method === 'POST')!;
     expect(post.path).toBe('/wapi/v2.2.2/record:cname');
-    expect(JSON.parse(post.body!)).toEqual({ name: 'app.example.org', canonical: 'example.org', use_ttl: false, comment: 'HAPM', view: 'default' });
+    expect(JSON.parse(post.body!)).toEqual({ name: 'app.example.org', canonical: 'example.org', use_ttl: false, comment: 'Tyto', view: 'default' });
   });
 
   it('schreibt eine eigene TTL mit use_ttl', async () => {
@@ -316,10 +316,10 @@ describe('Fehler der Verbindung', () => {
       throw error;
     });
 
-  it('nennt ein Zertifikat, dem HAPM nicht vertraut, beim Namen', async () => {
+  it('nennt ein Zertifikat, dem Tyto nicht vertraut, beim Namen', async () => {
     for (const code of ['SELF_SIGNED_CERT_IN_CHAIN', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE']) {
       const told = await failure(() => failing(code).listZones(access(), 'example.org'));
-      expect(told.message).toContain('vertraut HAPM nicht');
+      expect(told.message).toContain('vertraut Tyto nicht');
     }
   });
 
@@ -419,6 +419,6 @@ describe('httpsSend', () => {
     if (!material) return context.skip();
     const real = createInfoblox();
     const told = await failure(() => real.listZones(access({ server: `localhost:${port}` }), 'example.org'));
-    expect(told.message).toContain('vertraut HAPM nicht');
+    expect(told.message).toContain('vertraut Tyto nicht');
   });
 });

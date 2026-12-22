@@ -38,7 +38,7 @@ export async function backupOverview() {
       hostPath: settings.hostPath,
       time: settings.time,
       keep: settings.keep,
-      // Vom Sicherungsschlüssel nur, ob einer gesetzt ist, und ob HAPM ihn noch lesen kann.
+      // Vom Sicherungsschlüssel nur, ob einer gesetzt ist, und ob Tyto ihn noch lesen kann.
       ...passphraseState(settings),
     },
     // Ohne Container gibt es keinen Helfer, der in den Ordner schreiben könnte.

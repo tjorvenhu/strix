@@ -1,5 +1,5 @@
 /**
- * Was HAPM von selbst tut, in diesem Prozess. Es darf deshalb genau eine
+ * Was Tyto von selbst tut, in diesem Prozess. Es darf deshalb genau eine
  * Instanz laufen.
  *
  *  - jede Minute: die Zähler von HAProxy einsammeln (Statistik)
@@ -54,7 +54,7 @@ import { reconcileSync } from './sync/apply';
 import { isReplica } from './sync/role';
 import { pruneSyncRuns } from './sync/store';
 
-/** CrowdSec startet nach HAPM. Angemeldet wird der Bouncer danach, und
+/** CrowdSec startet nach Tyto. Angemeldet wird der Bouncer danach, und
  *  nachgesehen wird regelmäßig, falls jemand den Container neu angelegt hat. */
 const CROWDSEC_RECONCILE_MS = 15 * 60_000;
 
@@ -82,7 +82,7 @@ async function tickCrowdsec(): Promise<void> {
   const notes = await reconcileCrowdsec();
   for (const note of notes) log(note);
   // Einmal je Start, sobald CrowdSec läuft: holt aus dem Hub, was die
-  // Anwendungen der Ziele brauchen (etwa nach einem Update von HAPM oder
+  // Anwendungen der Ziele brauchen (etwa nach einem Update von Tyto oder
   // einer von Hand geänderten haproxy.cfg). Danach erledigt das jeder Vorgang
   // an einem Ziel selbst.
   if (!crowdsecTick.appsChecked) {
@@ -253,8 +253,8 @@ async function tickMinute(): Promise<void> {
 /**
  * Zur Uhrzeit der Updates: erst nachholen, was beim Angleichen an die
  * mitgelieferten Fassungen offen blieb (das geschieht auch ohne den Schalter,
- * es gehört zur laufenden Fassung von HAPM), dann HAPM selbst, wenn
- * eingeschaltet und ein neues Abbild da ist. HAPM zuletzt: es ersetzt den
+ * es gehört zur laufenden Fassung von Tyto), dann Tyto selbst, wenn
+ * eingeschaltet und ein neues Abbild da ist. Tyto zuletzt: es ersetzt den
  * Prozess, in dem diese Schleife läuft, und der neue gleicht beim Start an,
  * was er mitbringt.
  */
@@ -263,12 +263,12 @@ async function runDailyUpdate(selfUpdate: boolean): Promise<void> {
   if (!selfUpdate) return;
   const states = await checkUpdates();
   if (states.find((entry) => entry.component === 'hapm')?.updateAvailable !== true) return;
-  log('Selbsttätiges Update von HAPM beginnt');
+  log('Selbsttätiges Update von Tyto beginnt');
   try {
     const run = await startUpdate('hapm', systemActor());
     await waitForUpdateRun(run.$id);
   } catch (err) {
-    log(`Selbsttätiges Update von HAPM nicht gestartet: ${err instanceof Error ? err.message : String(err)}`);
+    log(`Selbsttätiges Update von Tyto nicht gestartet: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -333,13 +333,13 @@ export async function initializeScheduler(): Promise<void> {
 
   // Die erste Prüfung kurz nach dem Start, damit die Übersicht nicht sechs Stunden leer ist.
   setTimeout(() => void checkUpdates().catch(() => undefined), 20_000);
-  // Nach einem Update von HAPM bringt der neue Container HAProxy, CrowdSec und
+  // Nach einem Update von Tyto bringt der neue Container HAProxy, CrowdSec und
   // acme.sh auf seine Fassungen. Erst nach dem Start von CrowdSec (Compose
-  // startet es, sobald HAPM gesund ist) und nach der ersten Prüfung.
+  // startet es, sobald Tyto gesund ist) und nach der ersten Prüfung.
   setTimeout(() => void alignBundled((line) => log(`Angleichen: ${line}`)), 90_000);
   // Eine frische Installation bringt den Stand des Abbilds mit: gleich nachsehen.
   setTimeout(() => void maybeRefreshGeoip(), 30_000);
-  // Compose startet CrowdSec, sobald HAPM gesund ist; eine Minute reicht dafür.
+  // Compose startet CrowdSec, sobald Tyto gesund ist; eine Minute reicht dafür.
   setTimeout(() => void tickCrowdsec(), 60_000);
   log('gestartet');
 }

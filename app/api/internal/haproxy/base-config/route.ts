@@ -5,7 +5,7 @@ import { getClientIP, serviceActor } from '@/lib/audit';
 import { applyBaseConfig, readBaseConfigRows } from '@/lib/haproxy/maintenance-actions';
 
 /**
- * Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die HAPM heute
+ * Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die Tyto heute
  * schriebe, wie unter „Reverse-Proxy → Einstellungen". GET liest ihn, POST
  * übernimmt ausgewählte Abweichungen (`{ "ids": [...] }` aus dem Abgleich).
  * Synchron: die Schritte (`haproxy -c`, Reload) stehen in der Antwort.

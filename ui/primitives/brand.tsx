@@ -7,15 +7,15 @@ import { createContext, useContext, type ReactNode } from "react"
  * Name. Das Wurzel-Layout liest es auf dem Server und legt es hier ab, damit
  * die erste Antwort schon das richtige Logo trägt.
  *
- * Ohne Provider gilt alles von HAPM. Die Farben kommen nicht hier durch,
+ * Ohne Provider gilt alles von Tyto. Die Farben kommen nicht hier durch,
  * sondern als CSS-Variablen an der Wurzel.
  */
 export interface Brand {
-  /** Name des Werkzeugs, etwa für den Browser-Tab. `null`: HAPM. */
+  /** Name des Werkzeugs, etwa für den Browser-Tab. `null`: Tyto. */
   name: string | null
   /** Kurzer Text neben dem Logo. `null`: keine Pille. */
   pill: string | null
-  /** Adresse des eigenen Logos. `null`: das von HAPM. */
+  /** Adresse des eigenen Logos. `null`: das von Tyto. */
   logo: string | null
   /** Die helle Fassung für dunkle Flächen. Fehlt sie, steht dort das Logo selbst. */
   logoDark: string | null

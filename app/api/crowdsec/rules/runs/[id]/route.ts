@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 /**
  * Ein Lauf, der Regeln von CrowdSec ändert, für das Fenster der Läufe
  * (`components/runs/RunOverlay.tsx`). Die Läufe stehen im Speicher
- * (`lib/crowdsec/rule-jobs.ts`): nach einem Neustart von HAPM gibt es sie nicht mehr.
+ * (`lib/crowdsec/rule-jobs.ts`): nach einem Neustart von Tyto gibt es sie nicht mehr.
  */
 export async function GET(_request: Request, { params }: Params) {
   try {

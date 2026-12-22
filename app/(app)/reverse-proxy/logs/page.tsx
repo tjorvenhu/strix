@@ -18,7 +18,7 @@ import '../../../logs.css';
 /**
  * Reverse-Proxy → Logs: drei Quellen, drei Reiter (der dritte: CrowdSec).
  *
- * „Vorgänge" ist, was HAPM an der Konfiguration geändert hat
+ * „Vorgänge" ist, was Tyto an der Konfiguration geändert hat
  * (`haproxy_runs`). „HAProxy-Log" ist, was HAProxy selbst schreibt: jede
  * Anfrage und jede Meldung des Prozesses, aus der Datei des Mitschnitts
  * (`lib/haproxy-log.ts`). Getrennt, weil das eine eine Historie mit Schritten
@@ -73,7 +73,6 @@ function LogsPage() {
       <div className="page-header">
         <div>
           <PageHeading
-            icon={<ScrollText size={20} />}
             title={
               <>
                 {t('Logs')} {hint && <InfoHint text={hint} />}
@@ -83,7 +82,7 @@ function LogsPage() {
           />
           <p className="page-subtitle">
             {view === 'runs'
-              ? t('Was HAPM an HAProxy geändert hat, jeder Vorgang mit seinen Schritten.')
+              ? t('Was Tyto an HAProxy geändert hat, jeder Vorgang mit seinen Schritten.')
               : view === 'haproxy'
                 ? t('Was HAProxy selbst schreibt: Anfragen und Meldungen, die neueste oben.')
                 : t('Was CrowdSec und sein Bouncer melden, die neueste Zeile oben.')}

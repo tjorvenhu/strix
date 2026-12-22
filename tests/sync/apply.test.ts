@@ -224,7 +224,7 @@ describe('wenn es scheitert, gilt wieder der alte Stand', () => {
 
 describe('ein Abbruch mitten im Tausch', () => {
   it('wird beim nächsten Anwenden zurückgenommen, bevor der neue Stand kommt', async () => {
-    // HAPM wurde beendet, nachdem getauscht, aber bevor neu geladen war.
+    // Tyto wurde beendet, nachdem getauscht, aber bevor neu geladen war.
     const unpacked = bundleOf();
     stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
     swapIn('haproxy', replica.haproxy);
@@ -263,7 +263,7 @@ describe('CrowdSec auf dem Folgeknoten', () => {
     ...CROWDSEC_LINES.map((line) => `    ${line}`),
     '    server web1 10.0.0.5:8080 check',
     '',
-    '# CrowdSec: Verbindung zum Bouncer (HAPM)',
+    '# CrowdSec: Verbindung zum Bouncer (Tyto)',
     'backend hapm_crowdsec_spoa',
     '    mode tcp',
     '    timeout connect 1s',

@@ -1,5 +1,5 @@
 /**
- * Ein selbst signiertes Zertifikat nur für Tests (CN=HAPM Test CA, 100 Jahre gültig).
+ * Ein selbst signiertes Zertifikat nur für Tests (CN=Tyto Test CA, 100 Jahre gültig).
  * Der Schlüssel dazu wurde nach dem Erzeugen verworfen: geprüft wird damit nur,
  * ob ein PEM gelesen und in Form gebracht wird.
  */

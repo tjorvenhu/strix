@@ -9,7 +9,7 @@ import { useT } from '@/lib/i18n/react';
  * ausblenden lassen.
  *
  * Mit CrowdSec kamen weitere Kennzahlen und Karten dazu, und eine Seite, auf
- * der alles untereinander steht, liest niemand mehr bis unten. Wer HAPM vor
+ * der alles untereinander steht, liest niemand mehr bis unten. Wer Tyto vor
  * allem für Zertifikate öffnet, holt sie nach oben; wer TCP-Weiterleitungen
  * nicht nutzt, klappt den Bereich zu. Gespeichert wird im Browser
  * (`localStorage`): die Anordnung ist eine Vorliebe am Arbeitsplatz und kein
@@ -79,6 +79,7 @@ export function DashSection({
   collapsed,
   onToggle,
   tools,
+  headless = false,
   children,
 }: {
   title: string;
@@ -86,8 +87,17 @@ export function DashSection({
   collapsed: boolean;
   onToggle: () => void;
   tools?: ReactNode;
+  /** Die Karten darin tragen eigene Titel: die Überschrift steht dann nur zugeklappt da. */
+  headless?: boolean;
   children: ReactNode;
 }) {
+  if (headless && !collapsed) {
+    return (
+      <section className="dash-section" aria-label={title}>
+        {children}
+      </section>
+    );
+  }
   return (
     <section className="dash-section">
       <div className="dash-section-head">

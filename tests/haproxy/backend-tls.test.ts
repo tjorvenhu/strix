@@ -364,7 +364,7 @@ describe('Lesen und Rundreise', () => {
 });
 
 describe('Abwandlungen von Hand bleiben nur lesbar', () => {
-  /** Eine Datei, wie HAPM sie schreibt, mit einer anderen server-Zeile. */
+  /** Eine Datei, wie Tyto sie schreibt, mit einer anderen server-Zeile. */
   function withServerLine(line: string, healthcheck = true): string {
     const text = addService(CONFIG, { ...INPUT, backendTls: 'off', healthcheck });
     return text.replace(/^ {4}server .*$/m, `    ${line}`);
@@ -374,7 +374,7 @@ describe('Abwandlungen von Hand bleiben nur lesbar', () => {
     ['ssl ohne verify', 'server server1 10.0.0.5:8006 check ssl'],
     ['verify none ohne SNI', 'server server1 10.0.0.5:8006 check ssl verify none'],
     ['eine eigene CA-Datei', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/ca.pem sni req.hdr(host) check-sni pve.example.org'],
-    ['eine Datei im Ordner der Zertifizierungsstellen mit einem Namen, den HAPM nicht vergibt', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/Intern.Root.pem sni req.hdr(host) check-sni pve.example.org'],
+    ['eine Datei im Ordner der Zertifizierungsstellen mit einem Namen, den Tyto nicht vergibt', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/Intern.Root.pem sni req.hdr(host) check-sni pve.example.org'],
     ['eine Datei neben dem Ordner der Zertifizierungsstellen', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/../certs/app.pem sni req.hdr(host) check-sni pve.example.org'],
     ['eine hinterlegte Zertifizierungsstelle ohne SNI', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/intern-root.pem check-sni pve.example.org'],
     ['eine hinterlegte Zertifizierungsstelle mit verifyhost', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/intern-root.pem sni req.hdr(host) check-sni pve.example.org verifyhost pve.lan'],
@@ -602,7 +602,7 @@ describe('Prüfen und Umformen', () => {
     expect('backendVerifyHost' in readServiceInput({ redirect: { to: 'https://example.org' }, backendTls: 'verify', backendVerifyHost: 'x.example' })).toBe(false);
   });
 
-  it('lehnt einen Namen ab, der kein Dateiname von HAPM wäre', () => {
+  it('lehnt einen Namen ab, der kein Dateiname von Tyto wäre', () => {
     for (const value of ['ca:', 'ca:../../etc/passwd', 'ca:Intern', 'ca:intern root', 'ca:a/b']) {
       expect(de(validateCreateInput({ ...INPUT, backendTls: value as never })), value).toMatch(/Unbekannte Angabe/);
       expect(

@@ -21,7 +21,7 @@ export interface TwoFactorSetupProps {
   verify: (code: string) => Promise<{ recoveryCodes?: string[] } | void>
   onComplete: () => void
   onCancel?: () => void
-  /** Pflicht oder freiwillig: ändert nur den ersten Satz. In HAPM ist der zweite Faktor freiwillig. */
+  /** Pflicht oder freiwillig: ändert nur den ersten Satz. In Tyto ist der zweite Faktor freiwillig. */
   required?: boolean
   /** Zusätzliche Klasse an der Fläche. Außerhalb des Rahmens `shell-page`, damit dessen Werte gelten. */
   className?: string

@@ -12,10 +12,10 @@ import { useT } from '@/lib/i18n/react';
  * Der Zugang über MCP auf der Seite „API und MCP": Adresse des Endpunkts und
  * fertige Konfigurationen zum Kopieren.
  *
- * Die Adresse kommt aus der Adresse von HAPM in den Einstellungen und nicht
+ * Die Adresse kommt aus der Adresse von Tyto in den Einstellungen und nicht
  * aus dem Browser wie die Basis-URL der API darüber: ein MCP-Client von
  * Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet, und
- * eine Adresse, unter der nur dieser Browser HAPM gerade erreicht (eine
+ * eine Adresse, unter der nur dieser Browser Tyto gerade erreicht (eine
  * interne IP, ein Tunnel), stünde dort falsch. Fehlt sie, steht ein Hinweis
  * statt einer Adresse, die nur halb stimmt. Ließ sie sich nicht laden
  * (`failed`), steht genau das da: unbekannt ist nicht „nicht eingetragen“.
@@ -24,7 +24,7 @@ import { useT } from '@/lib/i18n/react';
 
 type Client = 'claude-code' | 'connector' | 'mcp-json' | 'mcp-remote';
 
-/** Platzhalter in den Schnipseln. Ersetzt ihn der Nutzer nicht, antwortet HAPM mit 401. */
+/** Platzhalter in den Schnipseln. Ersetzt ihn der Nutzer nicht, antwortet Tyto mit 401. */
 const TOKEN_PLACEHOLDER = '<API-Key>';
 
 /** `https://hapm.example.org` → `https://hapm.example.org/api/mcp`. `null` ohne gültige Adresse. */
@@ -108,7 +108,7 @@ export default function McpAccess({
         <div>
           <div className="form-section-title">{t('MCP')}</div>
           <div className="form-section-sub">
-            {t('Steuert HAPM aus MCP-Clients wie Claude, mit denselben API-Keys.')}
+            {t('Steuert Tyto aus MCP-Clients wie Claude, mit denselben API-Keys.')}
           </div>
         </div>
       </div>
@@ -124,7 +124,7 @@ export default function McpAccess({
           {t('Adresse des Endpunkts')}
           <InfoHint
             text={t(
-              'Kommt aus der Adresse von HAPM unter Allgemein. Ein Client von Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet: die Adresse muss von dort über HTTPS auf Port 443 erreichbar sein.'
+              'Kommt aus der Adresse von Tyto unter Allgemein. Ein Client von Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet: die Adresse muss von dort über HTTPS auf Port 443 erreichbar sein.'
             )}
           />
         </label>
@@ -137,12 +137,12 @@ export default function McpAccess({
           <input className="form-input" value="" readOnly disabled />
         ) : failed ? (
           <div className="alert alert-danger">
-            <span>{t('Die Adresse von HAPM konnte nicht geladen werden. Bitte laden Sie die Seite neu.')}</span>
+            <span>{t('Die Adresse von Tyto konnte nicht geladen werden. Bitte laden Sie die Seite neu.')}</span>
           </div>
         ) : (
           <div className="alert alert-info">
             <span>
-              {rich('Die Adresse von HAPM ist noch nicht eingetragen. Sie steht unter {link}.', {
+              {rich('Die Adresse von Tyto ist noch nicht eingetragen. Sie steht unter {link}.', {
                 link: <Link href="/system">{t('Allgemein')}</Link>,
               })}
             </span>

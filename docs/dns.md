@@ -3,7 +3,7 @@
 **Lies das, bevor du an /dns, lib/dns/ oder der DNS-Anbindung des Reverse-Proxys etwas
 änderst.**
 
-Der Bereich „DNS" ist eine **Anbindung**, keine Verwaltung von Einträgen. HAPM hält den
+Der Bereich „DNS" ist eine **Anbindung**, keine Verwaltung von Einträgen. Tyto hält den
 Zugang zu Zonen bei vier Anbietern und schreibt damit nur, was es selbst braucht:
 
 | Anbieter | Kennung | Zugang | acme.sh-Hook |
@@ -20,7 +20,7 @@ Geschrieben wird:
   weg (aus dem Lauf, `lib/haproxy/runner.ts`).
 - **den Eintrag der Oberfläche im Einrichtungsassistenten.** `ensureAddressRecord`
   (`lib/dns/connect.ts`) setzt auf Knopfdruck den A- oder AAAA-Eintrag der Adresse von
-  HAPM.
+  Tyto.
 
 Alle übrigen Einträge verwaltet man beim Anbieter. `/dns` zeigt je angebundener Zone den
 Anbieter, ob der Zugang funktioniert (zuletzt geprüft, Fehler) und ob die Nameserver auf
@@ -46,7 +46,7 @@ AdGuard Home oder dem Router trägt seine Einträge von Hand ein, und ein BIND,
 für den niemand einen TSIG-Schlüssel freigeben will, ebenso. (Mit TSIG-Schlüssel
 ist ein eigener Nameserver ein Anbieter wie die anderen, siehe „RFC 2136".)
 Dafür steht im Assistenten neben den Anbietern die Karte „Eigener
-DNS-Server" (`SetupState.dns: 'manual'`). Gewählt heißt: HAPM legt bei keinem
+DNS-Server" (`SetupState.dns: 'manual'`). Gewählt heißt: Tyto legt bei keinem
 Anbieter etwas an, es gibt keine Zone unter „DNS", und überall, wo sonst ein
 Eintrag entstünde, steht, was einzutragen ist (der Schritt „Adresse der
 Oberfläche" nennt Name, Typ und Wert, „Wo" sagt „In Ihrem DNS-Server").
@@ -55,14 +55,14 @@ Was es nicht gibt, und warum: DNS-01 von Hand (acme.sh `--dns` ohne Hook, der
 TXT-Eintrag wird abgetippt). Damit ließe sich ein Zertifikat einmal ausstellen,
 aber nie erneuern, ohne dass alle 60 Tage jemand einen TXT-Eintrag setzt. Ohne
 Anbieter mit API kommen Zertifikate deshalb über HTTP-01 (öffentlich, oder intern
-mit einem eigenen ACME-Server, der HAPM über Port 80 erreicht) oder werden
+mit einem eigenen ACME-Server, der Tyto über Port 80 erreicht) oder werden
 hochgeladen, siehe [`reverse-proxy.md`](reverse-proxy.md), „Hochgeladene
 Zertifikate" und „Ein eigener ACME-Server". Eine Wildcard geht dann nur
 hochgeladen.
 
 ## Ein Anbieter ist eine Schnittstelle, kein zweiter Bereich
 
-`lib/dns/provider.ts` beschreibt, was HAPM von einem Anbieter braucht: die Zonen eines
+`lib/dns/provider.ts` beschreibt, was Tyto von einem Anbieter braucht: die Zonen eines
 Zugangs nennen, die Einträge einer Zone lesen, einen Eintrag anlegen, ändern, löschen.
 Gelesen wird, um zu wissen, was unter einem Namen schon steht; geschrieben wird nur von
 `sync.ts` und `ensureAddressRecord`. Dahinter stehen `cloudflare.ts`, `hetzner.ts`,
@@ -120,7 +120,7 @@ und deshalb liest jede Stelle über `providerOf(zone)` und nie über das Feld
 
 | | Cloudflare | Hetzner | RFC 2136 | Infoblox |
 |---|---|---|---|---|
-| Proxy über die Server des Anbieters (`proxied`) | ja, HAPM schreibt immer `false` | gibt es nicht | gibt es nicht | gibt es nicht |
+| Proxy über die Server des Anbieters (`proxied`) | ja, Tyto schreibt immer `false` | gibt es nicht | gibt es nicht | gibt es nicht |
 | „keine eigene TTL" | `ttl: 1` („automatisch", keine Sekunde) | `ttl: null`, es gilt die TTL der Zone | `ttl: null`: die TTL, die der Name schon hat, sonst eine Stunde | `ttl: null` (`use_ttl: false`), es gilt die der Zone |
 | wem die TTL gehört | dem Eintrag | dem Namen samt Art (RRSet) | dem Namen samt Art (RRSet) | dem Eintrag |
 | zählt Zonen und Einträge auf (`listsZones`) | ja | ja | nein | nein, gefragt wird gezielt |
@@ -130,7 +130,7 @@ und deshalb liest jede Stelle über `providerOf(zone)` und nie über das Feld
 
 **Name, Zeichen, Konsole und Felder stehen genau einmal**, bei den Zugangsdaten für
 acme.sh (`DNS_PROVIDERS` in `lib/haproxy/dns-credentials.ts`): es ist derselbe Anbieter
-und derselbe Zugang, ob acme.sh damit eine Wildcard ausstellt oder HAPM damit Einträge
+und derselbe Zugang, ob acme.sh damit eine Wildcard ausstellt oder Tyto damit Einträge
 schreibt. `provider-info.ts` schlägt über den Hook nach, `dnsProviderForHook` und
 `hookForDnsProvider` in `zones.ts` sind die Brücke. RFC 2136 und Infoblox haben kein
 Zeichen unter `public/providers/`: `components/dns/ProviderName.tsx` zeigt für sie ein
@@ -153,13 +153,13 @@ die Nameserver auf den Anbieter zeigen. Der Preis ist eine Abfrage je Zone und
 Poll-Takt, deshalb läuft die Seite im 60-Sekunden-Takt und nicht in 30. Bei RFC 2136
 ist die Abfrage eine unterschriebene Frage nach dem SOA der Zone, bei Infoblox eine
 Suche nach genau dieser Zone. Die „Zone-ID" ist dort keine Kennung des Anbieters,
-sondern nennt, wen HAPM anspricht: den Nameserver (`ns1.example.org`, mit Port, wenn er
+sondern nennt, wen Tyto anspricht: den Nameserver (`ns1.example.org`, mit Port, wenn er
 nicht 53 ist) oder Appliance und View (`infoblox.example.org/default`). Die Karte zeigt
 sie unter diesem Namen und lässt die Zeile „Nameserver zeigen auf …" weg.
 
 ## Der Token wird gespeichert, und das ist der Unterschied zu acme.sh
 
-Bei den DNS-Zugangsdaten des Reverse-Proxys ist HAPM **Durchreiche und nicht
+Bei den DNS-Zugangsdaten des Reverse-Proxys ist Tyto **Durchreiche und nicht
 Tresor** ([`reverse-proxy.md`](reverse-proxy.md)): der Token geht in einem Vorgang in die
 `account.conf` von acme.sh und steht danach nicht in der Datenbank. Hier ist es umgekehrt,
 und zwar notwendigerweise: der Eintrag eines Ziels entsteht bei jedem neuen Ziel, nicht
@@ -273,10 +273,10 @@ arbeitet auf dem Namen der Zone, und den führen alle gleich.
 - **Der Name einer Zone ist eng geprüft** (`validateZoneName`): eine Zone `de` deckte jede
   deutsche Domain ab, und ein Name mit `*` oder `/` darin ist keiner.
 
-## Hetzner rechnet in RRSets, HAPM in Einträgen
+## Hetzner rechnet in RRSets, Tyto in Einträgen
 
 Hetzner kennt keinen einzelnen Eintrag mit Kennung. Es führt je Name und Art einen Satz
-von Werten (`www/A` mit zwei Adressen), und die TTL gehört dem Satz. HAPM rechnet wie bei
+von Werten (`www/A` mit zwei Adressen), und die TTL gehört dem Satz. Tyto rechnet wie bei
 Cloudflare mit einem Eintrag je Wert. Die Abbildung steht in
 `lib/dns/hetzner-rrsets.ts`, rein und ohne Netz (`tests/dns/hetzner-rrsets.test.ts`).
 
@@ -326,9 +326,9 @@ Namens beim Anbieter gepflegt werden und nicht hier.
   der Eintrag steht, weiß dann niemand, und „gespeichert" wäre geraten. Für
   `sync.ts` zählt das doppelt, weil nach dem Eintrag das Zertifikat kommt.
 
-**Wie Hetzner Werte schreibt**, und was HAPM daraus macht (`readValue`, `writeValue`):
+**Wie Hetzner Werte schreibt**, und was Tyto daraus macht (`readValue`, `writeValue`):
 
-| Art | bei Hetzner | in HAPM |
+| Art | bei Hetzner | in Tyto |
 |---|---|---|
 | Name des Eintrags | relativ zur Zone, `@` für die Zone selbst | voller Name |
 | CNAME, NS | Ziel mit Punkt am Ende: `example.org.` | Ziel ohne Punkt |
@@ -339,10 +339,10 @@ Namens beim Anbieter gepflegt werden und nicht hier.
 Der Name eines Satzes ist bei Hetzner immer relativ, auch wenn er wie ein voller
 aussieht: `app.example.org` in der Zone `example.org` ist
 `app.example.org.example.org` (`rrsetFqdn`). Als voller Name gelesen stünde er als
-Eintrag des Ziels `app.example.org` da, und HAPM hielte ihn für seinen eigenen.
+Eintrag des Ziels `app.example.org` da, und Tyto hielte ihn für seinen eigenen.
 
 Ein Ziel OHNE Punkt am Ende wird beim Lesen relativ zur Zone verstanden (`www` ist
-`www.example.org`, `@` die Zone), wie in einer Zonendatei. HAPM schreibt Ziele immer mit
+`www.example.org`, `@` die Zone), wie in einer Zonendatei. Tyto schreibt Ziele immer mit
 Punkt, der Fall kommt also nur von Einträgen, die jemand anderes gesetzt hat.
 
 **Benutzte Endpunkte** (alle unter `https://api.hetzner.cloud/v1`, Token als Bearer):
@@ -370,7 +370,7 @@ TSIG-Schlüssel (RFC 8945) annimmt. Eingegeben werden der primäre Nameserver (N
 Adresse, Port 53 als Vorgabe), der Name des Schlüssels, das Verfahren (HMAC-SHA256 als
 Vorgabe, dazu SHA384 und SHA512) und das Geheimnis als Base64.
 
-**HAPM spricht den Nameserver selbst**, in Node (`rfc2136.ts`, die Bytes in
+**Tyto spricht den Nameserver selbst**, in Node (`rfc2136.ts`, die Bytes in
 `dns-wire.ts`), und ruft dafür kein `nsupdate` auf. Das Geheimnis geht so durch kein
 Kommando und liegt für HAPMs eigene Aufrufe in keiner Datei, die Antwort wird geprüft
 statt aus Text gelesen, und es läuft auch unter `pnpm dev` und in den Tests. `nsupdate`
@@ -395,7 +395,7 @@ liegt trotzdem im Abbild (`bind9-dnsutils`): acme.sh ruft es für die Challenge 
   Nameserver: die Änderung trägt die Vorbedingung „unter dem Namen steht nichts"
   (RFC 2136, 2.4.5). Ohne sie nimmt ein Nameserver einen CNAME neben anderen Daten an
   und wirft ihn still weg (3.4.2.2). Ein A-Eintrag trägt umgekehrt „hier steht kein
-  CNAME". Nach jeder Änderung liest HAPM nach: steht der Eintrag nicht da, ist das ein
+  CNAME". Nach jeder Änderung liest Tyto nach: steht der Eintrag nicht da, ist das ein
   Fehler.
 - **Ändern ist eine Nachricht** (alter Wert weg, neuer hin): der Nameserver führt sie
   ganz aus oder gar nicht. Anders als bei Hetzner gibt es keinen Zwischenstand.
@@ -403,9 +403,9 @@ liegt trotzdem im Abbild (`bind9-dnsutils`): acme.sh ruft es für die Challenge 
   Hat der Name noch keine, ist es eine Stunde (`RFC2136_DEFAULT_TTL`): eine Vorgabe der
   Zone kennt das Protokoll nicht.
 - **Ein Stern in der Zone antwortet für jeden Namen darunter**, und die Antwort trägt
-  den erfragten Namen. Sie sähe aus wie ein Eintrag, den es nicht gibt, und HAPM
+  den erfragten Namen. Sie sähe aus wie ein Eintrag, den es nicht gibt, und Tyto
   meldete beim Anlegen eines Ziels „steht bereits". Deshalb die Gegenprobe
-  (`synthesized`): antwortet ein erfundener Nachbarname genauso, fragt HAPM den
+  (`synthesized`): antwortet ein erfundener Nachbarname genauso, fragt Tyto den
   Nameserver, ob es den Namen wirklich gibt, mit einer Änderung, die nur aus der
   Vorbedingung „der Name ist belegt" besteht und nichts ändert.
 - **Was es nicht gibt:** GSS-TSIG (das Verfahren von Windows DNS mit Active Directory),
@@ -419,7 +419,7 @@ Stern, dazu der Weg von acme.sh bis zum ausgestellten und erneuerten Zertifikat.
 Nameserver (Knot, PowerDNS) liefen nicht mit. Was dort abweichen kann: wie eine leere
 Änderung beantwortet wird und ob eine verneinende Antwort den SOA der Zone nennt. Die
 Tests gegen den nachgestellten Nameserver (`tests/dns/fake-nameserver.ts`) halten fest,
-was HAPM erwartet.
+was Tyto erwartet.
 
 Eingerichtet wird der Schlüssel auf dem Nameserver, bei BIND etwa so:
 
@@ -448,12 +448,12 @@ Zertifikat einer eigenen Zertifizierungsstelle als PEM.
   `record:txt`), gelesen mit vollem Namen und View. Ein Eintrag hat eine Kennung
   (`_ref`), Ändern und Entfernen gehen über sie.
 - **Zonen werden gesucht, nicht gelistet**: `zone_auth?fqdn=` für die Domain und ihre
-  Eltern. Findet sich keine, fragt HAPM nach der View: „die View gibt es nicht" ist eine
+  Eltern. Findet sich keine, fragt Tyto nach der View: „die View gibt es nicht" ist eine
   andere Meldung als „keine Zone". Rückwärtszonen bleiben außen vor.
 - **Ein Host-Eintrag** (`record:host`) ist bei Infoblox ein eigenes Objekt mit Adressen.
-  Er erscheint als A oder AAAA und gesperrt: HAPM sieht ihn, damit unter dem Namen kein
+  Er erscheint als A oder AAAA und gesperrt: Tyto sieht ihn, damit unter dem Namen kein
   zweiter Eintrag entsteht, und ändert ihn nicht.
-- **Nach dem Schreiben liest HAPM den Eintrag über seine Kennung**, statt die Eingabe zu
+- **Nach dem Schreiben liest Tyto den Eintrag über seine Kennung**, statt die Eingabe zu
   glauben.
 - **Das Zertifikat der Appliance wird geprüft, immer.** Einen Schalter dagegen gibt es
   nicht: darüber gehen Benutzer und Passwort. Die eigene CA gilt zusätzlich zu den

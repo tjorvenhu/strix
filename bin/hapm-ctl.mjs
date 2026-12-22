@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Das Kommando, mit dem der HAPM-Container sein HAProxy erreicht.
+ * Das Kommando, mit dem der Tyto-Container sein HAProxy erreicht.
  *
  *   hapm-ctl haproxy <argumente>   führt `haproxy <argumente>` im HAProxy-Container aus
  *   hapm-ctl reload                lädt HAProxy neu und meldet, ob es geklappt hat
@@ -171,10 +171,10 @@ const DELETE_SESSIONS =
  * Das Schema wird geleert und nicht nur überschrieben: eine Sicherung aus einer
  * älteren Fassung kennt nicht jede Tabelle, und eine Tabelle von heute bliebe
  * sonst mit ihrem heutigen Inhalt neben dem alten Stand stehen. Was fehlt,
- * legt HAPM beim Start an.
+ * legt Tyto beim Start an.
  *
  * Die Datei geht über die Engine in den Postgres-Container (`/tmp`), dort liest
- * sie `psql`. Das Abbild von HAPM hat kein `psql`, und die Engine reicht kein
+ * sie `psql`. Das Abbild von Tyto hat kein `psql`, und die Engine reicht kein
  * stdin durch.
  *
  * @param {string} file
@@ -211,7 +211,7 @@ async function restoreDb(file, keepSessions) {
 }
 
 /**
- * Das bisherige Abbild, wie HAPM es vor dem Holen des neuen gelesen hat. Der
+ * Das bisherige Abbild, wie Tyto es vor dem Holen des neuen gelesen hat. Der
  * Helfer bekommt es mit, weil das alte Abbild danach verschwunden sein kann.
  */
 function oldImageFromEnv() {

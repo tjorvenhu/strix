@@ -14,7 +14,7 @@
  * einreiht, beginnt den nächsten Lauf: `cscli` im neu startenden Container
  * scheiterte.
  *
- * Im Speicher und nicht in der Datenbank: HAPM ist ein Prozess, und eine
+ * Im Speicher und nicht in der Datenbank: Tyto ist ein Prozess, und eine
  * wartende Änderung überlebte seinen Neustart ohnehin nicht. Die letzten Läufe
  * bleiben stehen, damit das Fenster der Läufe ihr Ergebnis noch zeigen kann.
  *

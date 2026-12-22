@@ -13,7 +13,7 @@ import { CUSTOM_PAGE_STARTER, renderCustomPage } from '@/lib/haproxy/custom-page
 import { renderErrorPage } from '@/ui/static/page';
 
 /**
- * Die drei Arten der Fehlerseiten: die Seite von HAPM, „Selbst gestalten“ und
+ * Die drei Arten der Fehlerseiten: die Seite von Tyto, „Selbst gestalten“ und
  * eigenes HTML und CSS. Was hier steht, fiele sonst erst auf einer Maschine
  * auf: eine bestehende Installation, die nach dem Update eine andere Art hat,
  * eine Vorlage, die HAProxy ablehnt, oder eine Passwortabfrage ohne Formular.
@@ -54,7 +54,7 @@ describe('eine Zeile von vor der Wahl', () => {
 });
 
 describe('Standard', () => {
-  it('schreibt die Seite von HAPM, auch wenn ein Design gespeichert ist', () => {
+  it('schreibt die Seite von Tyto, auch wenn ein Design gespeichert ist', () => {
     const standard = parsed({ ...OWN, mode: 'standard' });
     expect(errorFiles(standard)).toEqual(errorFiles(defaultPageDesign()));
     expect(lockPages(standard)).toEqual(lockPages(defaultPageDesign()));
@@ -78,7 +78,7 @@ describe('Standard', () => {
   });
 });
 
-describe('die Seite von HAPM', () => {
+describe('die Seite von Tyto', () => {
   const html = renderErrorPage(503);
 
   it('steht in der Schrift des Systems, ohne Serif', () => {
@@ -95,7 +95,7 @@ describe('die Seite von HAPM', () => {
     }
   });
 
-  it('hellt das Logo von HAPM auf einem dunklen eigenen Grund auf, auf hellem nicht', () => {
+  it('hellt das Logo von Tyto auf einem dunklen eigenen Grund auf, auf hellem nicht', () => {
     expect(renderErrorPage(503, {}, { background: '#101418' })).toContain('.logo path[fill="#042d20"]{fill:');
     expect(renderErrorPage(503, {}, { background: '#ffffff' })).not.toContain('.logo path[');
   });
@@ -129,7 +129,7 @@ describe('eigene HTML-Datei', () => {
     expect(renderCustomPage({ html: '<h1>{{title}}</h1>' })).toBe('<h1>{{title}}</h1>\n');
   });
 
-  it('lässt die Passwortabfrage bei der von HAPM', () => {
+  it('lässt die Passwortabfrage bei der von Tyto', () => {
     expect(lockPages({ ...custom, ...OWN, mode: 'custom' } as PageDesign)).toEqual(lockPages(defaultPageDesign()));
     expect(renderLockPage('ask', custom)).toContain('<form method="post">');
   });

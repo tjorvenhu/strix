@@ -156,7 +156,7 @@ export function normalizeCaName(input: string): string {
   return input.trim().toLowerCase();
 }
 
-/** Die Meldung zu einem Namen, den HAPM nicht nimmt, oder `null`. Erwartet die normalisierte Form. */
+/** Die Meldung zu einem Namen, den Tyto nicht nimmt, oder `null`. Erwartet die normalisierte Form. */
 export function validateCaName(name: string): Message | null {
   if (!name) return msg('Bitte geben Sie der Zertifizierungsstelle einen Namen.');
   if (!isValidCaName(name)) {
@@ -304,7 +304,7 @@ export function parseCaListing(raw: string): { file: string; pem: string }[] {
 
 /**
  * Die hinterlegten Zertifizierungsstellen aus der Liste des Ordners. Eine
- * Datei, deren Name keiner ist, den HAPM vergibt, gehört nicht dazu. Eine
+ * Datei, deren Name keiner ist, den Tyto vergibt, gehört nicht dazu. Eine
  * unlesbare gehört dazu und hat keine Zertifikate: sie liegt da, und ein Ziel
  * könnte sie nennen.
  */
@@ -331,7 +331,7 @@ export function caUsers(name: string, services: HaproxyService[]): HaproxyServic
 }
 
 /**
- * Ob `haproxy.cfg` die Datei irgendwo nennt, auch in einer Zeile, die HAPM
+ * Ob `haproxy.cfg` die Datei irgendwo nennt, auch in einer Zeile, die Tyto
  * nicht geschrieben hat. Danach richtet sich, ob sie entfernt werden darf und
  * ob nach dem Ersetzen neu geladen wird: fehlte sie, lüde HAProxy die
  * Konfiguration nicht mehr.

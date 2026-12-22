@@ -33,7 +33,7 @@ export async function updatesOverview() {
       autoUpdate: settings.autoUpdate,
       autoUpdateTime: settings.autoUpdateTime,
     },
-    // Aus der Historie und nicht aus dem Prozess: bei der Übergabe von HAPM
+    // Aus der Historie und nicht aus dem Prozess: bei der Übergabe von Tyto
     // bleibt der Lauf offen, bis der neue Container ihn schließt.
     running: runs.some((run) => run.status === 'running'),
     checking: isCheckRunning(),
@@ -42,15 +42,15 @@ export async function updatesOverview() {
 
 export type UpdatesOverview = Awaited<ReturnType<typeof updatesOverview>>;
 
-/** Jetzt prüfen. Fragt die Registry von HAPM und Docker, geholt wird nichts. */
+/** Jetzt prüfen. Fragt die Registry von Tyto und Docker, geholt wird nichts. */
 export async function checkUpdatesNow(): Promise<UpdatesOverview> {
   await checkUpdates();
   return updatesOverview();
 }
 
 /**
- * Ein Update beginnen: HAPM auf das neue Abbild, jeden anderen Bestandteil auf
- * die Fassung, die HAPM mitbringt (nur wenn er abweicht, sonst 409). Die
+ * Ein Update beginnen: Tyto auf das neue Abbild, jeden anderen Bestandteil auf
+ * die Fassung, die Tyto mitbringt (nur wenn er abweicht, sonst 409). Die
  * Antwort trägt nur den Lauf: er läuft abgekoppelt weiter, und das Protokoll
  * schreibt `startUpdate` selbst.
  */
@@ -70,7 +70,7 @@ export async function startComponentUpdate(component: unknown, actor: UpdateActo
  * Ein Update-Lauf, in der Form von `getRun` (`lib/haproxy/api-actions.ts`):
  * Schritte, dazu Fehler und Protokolltext übersetzt.
  *
- * Bei einem Update von HAPM bleibt der Lauf nach der Übergabe offen, bis der
+ * Bei einem Update von Tyto bleibt der Lauf nach der Übergabe offen, bis der
  * neue Container ihn beim Start schließt (`reconcileUpdateRuns`). Wer hier
  * pollt, sieht also `running`, dann eine Weile keine Antwort, dann den
  * geschlossenen Lauf.

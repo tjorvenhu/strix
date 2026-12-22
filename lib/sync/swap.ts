@@ -177,7 +177,7 @@ export function commit(dir: string): void {
 }
 
 /**
- * Nach einem Abbruch mitten im Tausch (HAPM wurde beendet): liegt
+ * Nach einem Abbruch mitten im Tausch (Tyto wurde beendet): liegt
  * `.hapm-sync-old` noch da, hat HAProxy den neuen Stand nie bestätigt. Dann
  * gilt wieder der alte. `true`, wenn etwas zurückgetauscht wurde.
  */

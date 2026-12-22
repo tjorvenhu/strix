@@ -129,7 +129,7 @@ function ApiPage() {
   }, []);
 
   /**
-   * Die Adresse von HAPM aus den Einstellungen, für den MCP-Endpunkt.
+   * Die Adresse von Tyto aus den Einstellungen, für den MCP-Endpunkt.
    *
    * Drei Zustände: `publicUrl: null` heißt nur bei `ready` „nicht eingetragen“.
    * Ließen sich die Einstellungen nicht lesen (`failed`), ist sie unbekannt.
@@ -221,7 +221,7 @@ function ApiPage() {
     } catch (err: unknown) {
       notify({
         title: t('Anlegen fehlgeschlagen'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
         variant: 'error',
       });
     } finally {
@@ -248,7 +248,7 @@ function ApiPage() {
     } catch (err: unknown) {
       notify({
         title: t('Speichern fehlgeschlagen'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
         variant: 'error',
       });
     } finally {
@@ -286,7 +286,6 @@ function ApiPage() {
       <div className="page-header">
         <div>
           <PageHeading
-            icon={<Plug size={20} />}
             title={t('API und MCP')}
             back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           />
@@ -382,7 +381,7 @@ function ApiPage() {
                 <div className="form-section-title">{t('Zugang')}</div>
                 <div className="form-section-sub">
                   {rich(
-                    'Die Basis-URL ist die Adresse, unter der HAPM erreichbar ist. Der Parameter {param} ist überall optional: ohne ihn gilt dieser Server.',
+                    'Die Basis-URL ist die Adresse, unter der Tyto erreichbar ist. Der Parameter {param} ist überall optional: ohne ihn gilt dieser Server.',
                     { param: <code>serverId</code> }
                   )}
                 </div>
@@ -555,7 +554,7 @@ function ApiPage() {
                 {t('Adressen für „{name}“', { name: editing.name })}
                 <InfoHint
                   text={t(
-                    'Verglichen wird gegen die Adresse, die bei HAPM ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.'
+                    'Verglichen wird gegen die Adresse, die bei Tyto ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.'
                   )}
                 />
               </h2>

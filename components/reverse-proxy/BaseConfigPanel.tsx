@@ -14,7 +14,7 @@ import { useT } from '@/lib/i18n/react';
 import type { BaseConfigDiff, BaseConfigDrift } from '@/lib/haproxy/base-config-diff';
 
 /**
- * Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die HAPM heute
+ * Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die Tyto heute
  * schreiben würde.
  *
  * Die Grundkonfiguration entsteht nur, wenn die Datei fehlt. Neue Vorgaben
@@ -146,7 +146,7 @@ export default function BaseConfigPanel() {
       notify({
         variant: 'error',
         title: t('Übernehmen fehlgeschlagen'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setBusy(false);
@@ -165,11 +165,11 @@ export default function BaseConfigPanel() {
             {t('Grundkonfiguration')}
             <InfoHint
               text={t(
-                'HAPM schreibt die Grundkonfiguration nur, wenn haproxy.cfg fehlt. Neue Vorgaben kommen bei einer bestehenden Installation deshalb nicht von selbst an. Verglichen werden global, defaults und die beiden Frontends, ohne die Bereiche der Gruppen und ohne die Einstellungen auf dieser Seite.'
+                'Tyto schreibt die Grundkonfiguration nur, wenn haproxy.cfg fehlt. Neue Vorgaben kommen bei einer bestehenden Installation deshalb nicht von selbst an. Verglichen werden global, defaults und die beiden Frontends, ohne die Bereiche der Gruppen und ohne die Einstellungen auf dieser Seite.'
               )}
             />
           </h2>
-          <p className="card-subtitle">{t('Wo haproxy.cfg von den Vorgaben von HAPM abweicht.')}</p>
+          <p className="card-subtitle">{t('Wo haproxy.cfg von den Vorgaben von Tyto abweicht.')}</p>
         </div>
         {row && applicable.length > 0 && (
           <button
@@ -205,7 +205,7 @@ export default function BaseConfigPanel() {
           )}
 
           {diff.drifts.length === 0 ? (
-            <span className="form-hint">{t('Die Datei entspricht der Grundkonfiguration von HAPM.')}</span>
+            <span className="form-hint">{t('Die Datei entspricht der Grundkonfiguration von Tyto.')}</span>
           ) : (
             <div className="table-wrap">
               <table className="table table-cards">

@@ -173,12 +173,12 @@ describe('was als Datenteil angenommen wird', () => {
 });
 
 describe('Sperren von Hand auf dem Folgeknoten', () => {
-  const ban = (value: string, until: string, createdAt = at(-HOUR)) => ({ value, scope: 'ip' as const, reason: 'Gesperrt in HAPM', createdAt, until });
+  const ban = (value: string, until: string, createdAt = at(-HOUR)) => ({ value, scope: 'ip' as const, reason: 'Gesperrt in Tyto', createdAt, until });
 
   it('setzt, was fehlt, mit der Restdauer', () => {
     expect(planBans([ban('203.0.113.7', at(4 * HOUR))], [], NOW)).toEqual({
       remove: [],
-      add: [{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in HAPM', seconds: 4 * 3600 }],
+      add: [{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', seconds: 4 * 3600 }],
     });
   });
 
@@ -194,12 +194,12 @@ describe('Sperren von Hand auf dem Folgeknoten', () => {
   it('setzt neu, was dort verlängert oder verkürzt wurde', () => {
     const plan = planBans([ban('203.0.113.7', at(24 * HOUR))], [{ id: 5, value: '203.0.113.7', until: at(HOUR) }], NOW);
     expect(plan.remove).toEqual([5]);
-    expect(plan.add).toEqual([{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in HAPM', seconds: 24 * 3600 }]);
+    expect(plan.add).toEqual([{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', seconds: 24 * 3600 }]);
   });
 
   it('nimmt je Adresse die längste und nichts, was gleich abläuft', () => {
     const plan = planBans([ban('203.0.113.7', at(HOUR)), ban('203.0.113.7', at(8 * HOUR)), ban('203.0.113.8', at(30_000)), ban('203.0.113.9', 'kein Datum')], [], NOW);
-    expect(plan.add).toEqual([{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in HAPM', seconds: 8 * 3600 }]);
+    expect(plan.add).toEqual([{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', seconds: 8 * 3600 }]);
   });
 });
 

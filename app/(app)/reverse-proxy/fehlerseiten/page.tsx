@@ -75,7 +75,7 @@ import type { ProvisionStep } from '@/lib/haproxy/provision';
  * (`useT()`) für alles hier, und die der Seiten (`design.locale`) für deren
  * Vorgabetexte, auch in den Feldern und in der Vorschau.
  *
- * Oben steht die Art (`design.mode`): die Seite von HAPM, „Selbst gestalten“
+ * Oben steht die Art (`design.mode`): die Seite von Tyto, „Selbst gestalten“
  * oder eine eigene HTML-Datei. Gezeigt werden nur die Felder der gewählten Art,
  * die der anderen bleiben im Entwurf und werden mit gespeichert.
  */
@@ -108,12 +108,12 @@ const MODES: { mode: PageMode; label: string; hint: string }[] = [
   {
     mode: 'standard',
     label: msgid('Standard'),
-    hint: msgid('Die Fehlerseite von HAPM, hell oder dunkel nach dem Gerät des Besuchers.'),
+    hint: msgid('Die Fehlerseite von Tyto, hell oder dunkel nach dem Gerät des Besuchers.'),
   },
   {
     mode: 'designed',
     label: msgid('Selbst gestalten'),
-    hint: msgid('Die Seite von HAPM mit eigenen Farben, Logo und Texten.'),
+    hint: msgid('Die Seite von Tyto mit eigenen Farben, Logo und Texten.'),
   },
   {
     mode: 'custom',
@@ -222,8 +222,8 @@ function OverrideField({ label, value, fallback, max, multiline, onChange }: Ove
         <button
           type="button"
           className="btn btn-ghost btn-icon"
-          data-tooltip={t('Zurück auf den Text von HAPM')}
-          aria-label={t('{label}: zurück auf den Text von HAPM', { label })}
+          data-tooltip={t('Zurück auf den Text von Tyto')}
+          aria-label={t('{label}: zurück auf den Text von Tyto', { label })}
           disabled={!custom}
           onClick={() => onChange(null)}
         >
@@ -391,7 +391,7 @@ export default function ErrorPagesDesignPage() {
     if (!current) return;
     const ok = await confirm({
       title: t('Vorlage einsetzen?'),
-      message: t('Das HTML wird durch die Vorlage von HAPM ersetzt. Gespeichert ist damit noch nichts.'),
+      message: t('Das HTML wird durch die Vorlage von Tyto ersetzt. Gespeichert ist damit noch nichts.'),
       confirmLabel: t('Einsetzen'),
       variant: 'warning',
     });
@@ -522,9 +522,9 @@ export default function ErrorPagesDesignPage() {
 
   async function reset() {
     const ok = await confirm({
-      title: t('Zurück auf das Design von HAPM?'),
+      title: t('Zurück auf das Design von Tyto?'),
       message: t(
-        'Art, Farben, Logo, Schriftzug, Fußzeile, Sprache, alle Texte und die eigene HTML-Datei gehen auf die Vorgabe zurück. Danach schreibt HAPM die Seiten neu und lädt HAProxy neu.'
+        'Art, Farben, Logo, Schriftzug, Fußzeile, Sprache, alle Texte und die eigene HTML-Datei gehen auf die Vorgabe zurück. Danach schreibt Tyto die Seiten neu und lädt HAProxy neu.'
       ),
       confirmLabel: t('Zurücksetzen'),
       variant: 'warning',
@@ -536,7 +536,7 @@ export default function ErrorPagesDesignPage() {
       const res = await apiFetch('/api/haproxy/error-pages/design', { method: 'DELETE' });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || t('Zurücksetzen fehlgeschlagen.'));
-      report(data.data as DesignResult, t('Design von HAPM'));
+      report(data.data as DesignResult, t('Design von Tyto'));
     } catch (err) {
       notify({
         variant: 'error',
@@ -569,7 +569,6 @@ export default function ErrorPagesDesignPage() {
     <>
       <div className="page-header">
         <PageHeading
-          icon={<FileWarning size={20} />}
           title={t('Fehlerseiten')}
           back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           note={t('Was Besucher sehen, wenn HAProxy selbst antwortet')}
@@ -582,7 +581,7 @@ export default function ErrorPagesDesignPage() {
           {saved && !isDefaultDesign(saved) && (
             <button className="btn btn-secondary" onClick={reset} disabled={busy !== null}>
               {busy === 'reset' ? <Loader2 size={16} className="spin" /> : <RotateCcw size={16} />}
-              {t('Zurück auf das Design von HAPM')}
+              {t('Zurück auf das Design von Tyto')}
             </button>
           )}
           {dirty && (
@@ -657,7 +656,7 @@ export default function ErrorPagesDesignPage() {
                   <label className="form-label" htmlFor="design-locale">
                     {t('Sprache der Vorgabetexte')}
                   </label>
-                  <InfoHint text={t('Gilt für alles, was HAPM auf den Seiten selbst schreibt: Vorgabetexte, Knöpfe, Hinweise. Eigene Texte bleiben, wie sie eingegeben sind.')} />
+                  <InfoHint text={t('Gilt für alles, was Tyto auf den Seiten selbst schreibt: Vorgabetexte, Knöpfe, Hinweise. Eigene Texte bleiben, wie sie eingegeben sind.')} />
                 </div>
                 <Select
                   id="design-locale"
@@ -677,7 +676,7 @@ export default function ErrorPagesDesignPage() {
                   <div>
                     <div className="form-section-title">
                       {t('Eigene HTML-Datei')}
-                      <InfoHint text={t('Die Datei geht unverändert hinaus, für jeden Fehler dieselbe. HAPM setzt nichts ein und legt keinen Rahmen darum. CSS steht in einem <style> der Datei. Bilder und Schriften von anderen Adressen lädt der Browser des Besuchers nach.')} />
+                      <InfoHint text={t('Die Datei geht unverändert hinaus, für jeden Fehler dieselbe. Tyto setzt nichts ein und legt keinen Rahmen darum. CSS steht in einem <style> der Datei. Bilder und Schriften von anderen Adressen lädt der Browser des Besuchers nach.')} />
                     </div>
                     <div className="form-section-sub">{t('Eine Datei für jeden Status, so wie sie hier steht.')}</div>
                   </div>
@@ -712,7 +711,7 @@ export default function ErrorPagesDesignPage() {
                 )}
 
                 <span className="form-hint">
-                  {t('Die Passwortabfrage behält das Design von HAPM.')}
+                  {t('Die Passwortabfrage behält das Design von Tyto.')}
                 </span>
               </section>
             )}
@@ -728,8 +727,8 @@ export default function ErrorPagesDesignPage() {
                       <div className="form-section-title">{t('Farben')}</div>
                       <div className="form-section-sub">
                         {brand?.accent
-                          ? t('Leer heißt: Akzent aus der Darstellung, sonst die Farbe von HAPM.')
-                          : t('Leer heißt: die Farbe von HAPM.')}
+                          ? t('Leer heißt: Akzent aus der Darstellung, sonst die Farbe von Tyto.')
+                          : t('Leer heißt: die Farbe von Tyto.')}
                       </div>
                     </div>
                   </div>
@@ -753,7 +752,7 @@ export default function ErrorPagesDesignPage() {
                     <div>
                       <div className="form-section-title">
                         {t('Logo und Name')}
-                        <InfoHint text={t('Das Logo steckt als Data-URI in jeder Seite: HAProxy liefert eine Fehlerseite als eine Datei aus und lädt nichts nach. Erlaubt sind SVG, PNG, JPEG und WebP, geprüft am Inhalt der Datei. Ein SVG wird als Bild eingebunden und führt kein Skript aus. HAPM verkleinert keine Bilder.')} />
+                        <InfoHint text={t('Das Logo steckt als Data-URI in jeder Seite: HAProxy liefert eine Fehlerseite als eine Datei aus und lädt nichts nach. Erlaubt sind SVG, PNG, JPEG und WebP, geprüft am Inhalt der Datei. Ein SVG wird als Bild eingebunden und führt kein Skript aus. Tyto verkleinert keine Bilder.')} />
                       </div>
                       <div className="form-section-sub">{t('Oben auf jeder Seite.')}</div>
                     </div>
@@ -762,7 +761,7 @@ export default function ErrorPagesDesignPage() {
                   <div className="choice-group" role="group" aria-label={t('Logo')}>
                     {(
                       [
-                        ['hapm', brand ? msgid('Aus der Darstellung') : msgid('Logo von HAPM')],
+                        ['hapm', brand ? msgid('Aus der Darstellung') : msgid('Logo von Tyto')],
                         ['custom', msgid('Eigenes')],
                         ['none', msgid('Keines')],
                       ] as const

@@ -1,12 +1,12 @@
 /**
  * Die Mails der Anmeldung: neues Passwort festlegen, Passkey hinterlegt oder
- * entfernt. Derselbe Rahmen und derselbe Versand wie jede andere Mail von HAPM
+ * entfernt. Derselbe Rahmen und derselbe Versand wie jede andere Mail von Tyto
  * (`lib/mail`).
  *
  * ── Warum der Text nicht unverändert aus `./core/mail` kommt ──
  *
  * `./core/mail` liefert einen fertigen reinen Text samt Unterschrift. Die Mails
- * von HAPM tragen aber alle denselben Rahmen, und wer sie verschickt, steht
+ * von Tyto tragen aber alle denselben Rahmen, und wer sie verschickt, steht
  * dort im Fuß. Aus `./core/mail` kommen deshalb die Bestandteile (Überschrift,
  * Absätze, Adresse). Der Hinweis für den Fall, dass es nicht der Empfänger
  * war, steht hier, und die Textfassung entsteht mit dem Rahmen.
@@ -109,10 +109,10 @@ export function passkeyChangeMail(
   const subject = added ? t('Neuer Passkey an Ihrem Konto') : t('Passkey von Ihrem Konto entfernt');
   const greeting = mail.userName ? t('Hallo {name},', { name: mail.userName }) : t('Hallo,');
   const sentence = added
-    ? t('an Ihrem Konto bei HAPM wurde ein Passkey hinterlegt: {name}. Damit ist die Anmeldung ohne Passwort und ohne Code möglich.', {
+    ? t('an Ihrem Konto bei Tyto wurde ein Passkey hinterlegt: {name}. Damit ist die Anmeldung ohne Passwort und ohne Code möglich.', {
         name: `<strong>${escapeHtml(mail.passkeyName)}</strong>`,
       })
-    : t('von Ihrem Konto bei HAPM wurde ein Passkey entfernt: {name}. Mit ihm ist keine Anmeldung mehr möglich.', {
+    : t('von Ihrem Konto bei Tyto wurde ein Passkey entfernt: {name}. Mit ihm ist keine Anmeldung mehr möglich.', {
         name: `<strong>${escapeHtml(mail.passkeyName)}</strong>`,
       });
   const advice = t(

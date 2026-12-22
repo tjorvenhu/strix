@@ -24,7 +24,7 @@ import { useT } from '@/lib/i18n/react';
 /**
  * Die angebundenen Domains: der Zugang zum DNS-Anbieter, nicht ihre Einträge.
  *
- * HAPM schreibt nur, was es selbst braucht (den CNAME eines Ziels, den
+ * Tyto schreibt nur, was es selbst braucht (den CNAME eines Ziels, den
  * Adress-Eintrag aus dem Assistenten). Alles andere verwaltet man beim
  * Anbieter, deshalb gibt es hier keine Liste der Einträge.
  *
@@ -218,7 +218,7 @@ export default function DnsZonesPage() {
     await confirm({
       title: t('Anbindung entfernen?'),
       message: t(
-        'Bei {provider} ändert sich nichts: die Zone {zone} und ihre Einträge bleiben. HAPM legt danach für Ziele unter dieser Domain keinen DNS-Eintrag mehr an. Der gespeicherte Zugang wird entfernt.',
+        'Bei {provider} ändert sich nichts: die Zone {zone} und ihre Einträge bleiben. Tyto legt danach für Ziele unter dieser Domain keinen DNS-Eintrag mehr an. Der gespeicherte Zugang wird entfernt.',
         { provider: dnsProviderInfo(zone.provider).label, zone: zone.name }
       ),
       confirmLabel: t('Entfernen'),
@@ -239,13 +239,12 @@ export default function DnsZonesPage() {
       <div className="page-header">
         <div>
           <PageHeading
-            icon={<Globe size={20} />}
             title={
               <>
                 {t('DNS')}
                 <InfoHint
                   text={t(
-                    'Mit dem Zugang legt HAPM den DNS-Eintrag eines Ziels an, und der Einrichtungsassistent den Eintrag der Oberfläche. Die übrigen Einträge verwalten Sie beim Anbieter.'
+                    'Mit dem Zugang legt Tyto den DNS-Eintrag eines Ziels an, und der Einrichtungsassistent den Eintrag der Oberfläche. Die übrigen Einträge verwalten Sie beim Anbieter.'
                   )}
                 />
               </>
@@ -322,7 +321,7 @@ export default function DnsZonesPage() {
               </EntityField>
               {/* Ein eigener Nameserver und eine Appliance sind selbst die Stelle,
                   die antwortet: wohin die Domain delegiert ist, sagen sie nicht.
-                  Ihre Kennung nennt dafür, wen HAPM anspricht. */}
+                  Ihre Kennung nennt dafür, wen Tyto anspricht. */}
               {PROVIDER_RULES[zone.provider].listsZones ? (
                 <>
                   <EntityField label={t('Nameserver')}>

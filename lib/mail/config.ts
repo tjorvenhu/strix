@@ -28,7 +28,7 @@ export const SMTP_SECURITY_CHOICES: { value: SmtpSecurity; label: string; hint: 
 ];
 
 /** Der Name, unter dem die Mails im Postfach stehen, wenn der Absender keinen eigenen trägt. */
-export const MAIL_SENDER_NAME = 'HAPM';
+export const MAIL_SENDER_NAME = 'Tyto';
 
 export type MailSettings = Pick<
   Settings,
@@ -67,7 +67,7 @@ export function parseSender(value: string): Sender | null {
   return validateEmail(raw) ? { name: null, address: raw } : null;
 }
 
-/** `fallback` gilt, wenn der Absender keinen Namen nennt: der Name aus der Darstellung oder HAPM. */
+/** `fallback` gilt, wenn der Absender keinen Namen nennt: der Name aus der Darstellung oder Tyto. */
 export function formatSender(sender: Sender, fallback: string = MAIL_SENDER_NAME): string {
   return `"${(sender.name ?? fallback).replace(/["\\\r\n]/g, '')}" <${sender.address}>`;
 }

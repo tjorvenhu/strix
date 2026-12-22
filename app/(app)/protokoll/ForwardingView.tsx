@@ -263,7 +263,7 @@ export default function ForwardingView({
   async function clearHeaderValue() {
     const confirmed = await confirm({
       title: t('Wert der Kopfzeile entfernen?'),
-      message: t('HAPM schickt die Kopfzeile danach nicht mehr mit. Verlangt der Endpunkt sie, lehnt er jede Nachricht ab.'),
+      message: t('Tyto schickt die Kopfzeile danach nicht mehr mit. Verlangt der Endpunkt sie, lehnt er jede Nachricht ab.'),
       confirmLabel: t('Wert entfernen'),
       variant: 'danger',
       failedTitle: t('Entfernen fehlgeschlagen'),
@@ -433,7 +433,7 @@ export default function ForwardingView({
                 <div className="form-group">
                   <label className="form-label" htmlFor="syslog-app">
                     {t('Name der Anwendung')}
-                    <InfoHint text={t('Steht im Kopf jeder Nachricht (APP-NAME). Daran erkennt der Empfänger, was von HAPM kommt.')} />
+                    <InfoHint text={t('Steht im Kopf jeder Nachricht (APP-NAME). Daran erkennt der Empfänger, was von Tyto kommt.')} />
                   </label>
                   <input
                     id="syslog-app"
@@ -590,7 +590,7 @@ export default function ForwardingView({
                 <div className="form-group">
                   <label className="form-label" htmlFor="http-header-name">
                     {t('Kopfzeile')}
-                    <InfoHint text={t('Der Name der Kopfzeile, mit der sich HAPM am Endpunkt ausweist. Meist Authorization.')} />
+                    <InfoHint text={t('Der Name der Kopfzeile, mit der sich Tyto am Endpunkt ausweist. Meist Authorization.')} />
                   </label>
                   <input
                     id="http-header-name"
@@ -688,7 +688,7 @@ export default function ForwardingView({
           </div>
           {settings.syslog.enabled && settings.syslog.haproxyLog && overview.haproxyLog.dropped > 0 && (
             <div className="alert alert-warning">
-              {t('Seit dem Start von HAPM sind {count} Zeilen von HAProxy weggefallen, weil der Syslog-Server sie nicht annahm.', {
+              {t('Seit dem Start von Tyto sind {count} Zeilen von HAProxy weggefallen, weil der Syslog-Server sie nicht annahm.', {
                 count: formatCount(locale, overview.haproxyLog.dropped),
               })}
             </div>

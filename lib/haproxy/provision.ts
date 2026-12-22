@@ -22,10 +22,10 @@
  *
  * ── Zwei Schreiber auf dieselbe Datei ──
  *
- * HAPM liest die Konfiguration, rechnet, schreibt sie zurück. Wer in
+ * Tyto liest die Konfiguration, rechnet, schreibt sie zurück. Wer in
  * dieser Zeitspanne von Hand editiert, verlöre seine Änderung. Dagegen zwei
- * Riegel: ein Lock im Prozess (HAPM läuft als genau eine Instanz)
- * gegen HAPM selbst, und ein Prüfsummenvergleich unmittelbar vor dem
+ * Riegel: ein Lock im Prozess (Tyto läuft als genau eine Instanz)
+ * gegen Tyto selbst, und ein Prüfsummenvergleich unmittelbar vor dem
  * Einsetzen gegen alle anderen. Der zweite ist der wichtigere — er kann einen
  * Mensch mit einem `vim` nicht verhindern, aber er weigert sich, ihn zu
  * überschreiben.
@@ -686,7 +686,7 @@ export async function writeDnsCredentials(
       throw new ApiError(
         res.code === 3
           ? msg(
-              'Es gibt keine acme.sh-Konfiguration ({file}). HAPM richtet acme.sh beim Start ein. Ob das geklappt hat, steht in der Übersicht.',
+              'Es gibt keine acme.sh-Konfiguration ({file}). Tyto richtet acme.sh beim Start ein. Ob das geklappt hat, steht in der Übersicht.',
               { file: `${ACME_HOME}/account.conf` }
             )
           : msg('Die Zugangsdaten ließen sich nicht ablegen: {detail}', { detail: tail(res.stderr || res.stdout) })
@@ -915,7 +915,7 @@ async function ensureLockPages(
  *
  * Dasselbe wie bei den Seiten der Passwortsperre: HAProxy liest die Dateien
  * beim Laden, eine fehlende lässt die ganze Konfiguration scheitern. Sie
- * entstehen aus der GeoIP-Tabelle von HAPM (`lib/geoip/networks.ts`) und
+ * entstehen aus der GeoIP-Tabelle von Tyto (`lib/geoip/networks.ts`) und
  * werden nur geschrieben, wenn die Prüfsumme abweicht. So kommt auch eine neue
  * Tabelle mit dem nächsten Vorgang an. Sofort kommt sie über
  * `refreshGeoBlockFiles`.
@@ -1037,7 +1037,7 @@ export async function refreshCrowdsecAllowFile(server: Server, content: string):
 
 /**
  * HAProxy neu laden, wenn die Konfiguration CrowdSec benutzt: nach einer neuen
- * SPOE-Datei beim Start von HAPM (`lib/bootstrap.ts`). HAProxy liest sie nur
+ * SPOE-Datei beim Start von Tyto (`lib/bootstrap.ts`). HAProxy liest sie nur
  * beim Laden, ohne diesen Schritt gälte sie erst nach dem nächsten Vorgang.
  * Geprüft wird vor dem Neuladen.
  */
@@ -1399,7 +1399,7 @@ async function assertIssuable(
   if (!probe.acmeReady && challenge.source === 'acme') {
     throw new ApiError(
       msg(
-        'acme.sh ({acme}) oder das Zertifikatsverzeichnis ({dir}) fehlt. Ohne beides lässt sich kein Zertifikat ausstellen. HAPM legt beides beim Start an. Ob das geklappt hat, steht in der Übersicht.',
+        'acme.sh ({acme}) oder das Zertifikatsverzeichnis ({dir}) fehlt. Ohne beides lässt sich kein Zertifikat ausstellen. Tyto legt beides beim Start an. Ob das geklappt hat, steht in der Übersicht.',
         { acme: ACME, dir: HAPROXY_CERT_DIR }
       )
     );
@@ -1521,7 +1521,7 @@ async function issueAndDeploy(
   return deployCertificate(ssh, mainDomain, true, steps);
 }
 
-/** Ob acme.sh das Zertifikat unter `<domain>_ecc` führt. Ohne Angabe: wie HAPM beantragt, `ec-384`. */
+/** Ob acme.sh das Zertifikat unter `<domain>_ecc` führt. Ohne Angabe: wie Tyto beantragt, `ec-384`. */
 function isEccKey(keyLength: string | null): boolean {
   return keyLength === null || keyLength.toLowerCase().startsWith('ec');
 }
@@ -1980,10 +1980,10 @@ export async function updateService(
  * Frage darf nicht aus einer Momentaufnahme von vorhin kommen.
  */
 
-/** Ein Dienst, den HAPM nicht angelegt hat: ohne erkennbares Schema kein Entfernen. */
+/** Ein Dienst, den Tyto nicht angelegt hat: ohne erkennbares Schema kein Entfernen. */
 function serviceNotRemovable(id: string): Message {
   return msg(
-    '"{id}" wurde nicht über HAPM angelegt und lässt sich hier nicht entfernen. ACL, Weiche oder Backend folgen nicht dem erwarteten Schema.',
+    '"{id}" wurde nicht über Tyto angelegt und lässt sich hier nicht entfernen. ACL, Weiche oder Backend folgen nicht dem erwarteten Schema.',
     { id }
   );
 }
@@ -2011,7 +2011,7 @@ async function readableProbe(server: Server): Promise<ProxyProbe> {
 }
 
 /**
- * Das Ziel, über das die Oberfläche von HAPM läuft, bleibt stehen
+ * Das Ziel, über das die Oberfläche von Tyto läuft, bleibt stehen
  * (`protected.ts`). 409 und nicht 400: an der Eingabe ist nichts falsch, der
  * Stand der Installation steht ihr entgegen.
  */
@@ -2155,7 +2155,7 @@ export async function issueCertificate(
  * der private Schlüssel stünde dann in der Datenbank. So geht er aus der
  * Anfrage über stdin in die Datei und nirgends sonst hin.
  *
- * Dieselben Riegel wie an `haproxy.cfg`: der Lock gegen HAPM selbst, die
+ * Dieselben Riegel wie an `haproxy.cfg`: der Lock gegen Tyto selbst, die
  * bisherige Datei neben dem Verzeichnis als Rückweg, `haproxy -c` vor dem
  * Neuladen, und ein Neuladen, das scheitert, spielt den alten Stand zurück.
  *
@@ -2511,7 +2511,7 @@ export async function removeBackendCa(server: Server, name: string): Promise<Bac
               'Die Zertifizierungsstelle {name} wird noch benutzt: {list}. Stellen Sie diese Ziele zuerst auf eine andere Prüfung um.',
               { name, list: users.join(', ') }
             )
-          : msg('Die Zertifizierungsstelle {name} steht noch in {file}, in einer Zeile, die HAPM nicht geschrieben hat.', {
+          : msg('Die Zertifizierungsstelle {name} steht noch in {file}, in einer Zeile, die Tyto nicht geschrieben hat.', {
               name,
               file: HAPROXY_CFG,
             }),
@@ -3014,7 +3014,7 @@ export async function updateGlobalSettings(
 
 /** Die Optionen, mit denen `renderBaseConfig` diese Datei geschrieben hätte.
  *  IPv6 steht in der Datei, die Fehlerseiten legt `bootstrap.ts` für jeden
- *  Status an, den HAPM kennt. */
+ *  Status an, den Tyto kennt. */
 export function baseConfigOptions(raw: string): BaseConfigOptions {
   return { ipv6: detectIpv6(raw), errorStatuses: errorPageStatuses() };
 }
@@ -3086,7 +3086,7 @@ export async function updateBaseConfig(
  */
 
 /**
- * Was mit einer Gruppe geschieht. Das Entfernen trägt die Adresse von HAPM mit:
+ * Was mit einer Gruppe geschieht. Das Entfernen trägt die Adresse von Tyto mit:
  * die Gruppe mit dem Ziel der Oberfläche bleibt stehen (`protected.ts`).
  */
 export type ScopeChange =
@@ -3122,7 +3122,7 @@ export async function precheckScope(
     scopeConfig(probe, name, { action });
     return;
   }
-  if (!protection) throw new Error(msgid('Das Entfernen einer Gruppe braucht die Adresse von HAPM.'));
+  if (!protection) throw new Error(msgid('Das Entfernen einer Gruppe braucht die Adresse von Tyto.'));
   scopeConfig(probe, name, { action, protection });
 }
 
@@ -3197,7 +3197,7 @@ export async function precheckDelete(
 
 /* ── Fehlerseiten ──
  *
- * Die Dateien hinter den `errorfile`-Zeilen ins Aussehen von HAPM bringen.
+ * Die Dateien hinter den `errorfile`-Zeilen ins Aussehen von Tyto bringen.
  * Was dabei gilt und warum, steht in `error-pages.ts`; hier steht der Vorgang.
  *
  * Synchron wie die DNS-Zugangsdaten und nicht als abgekoppelter Lauf: kein
@@ -3249,7 +3249,7 @@ export interface ErrorPagesUpdate {
   entries: ErrorPageEntry[];
   /** Die Pfade, die neu geschrieben wurden und jetzt so stehen. */
   written: string[];
-  /** Bei `onlyOwn`: Dateien, die abweichen, aber nicht von HAPM stammen. Sie blieben, wie sie sind. */
+  /** Bei `onlyOwn`: Dateien, die abweichen, aber nicht von Tyto stammen. Sie blieben, wie sie sind. */
   skipped: string[];
 }
 
@@ -3267,7 +3267,7 @@ export interface ErrorPagesUpdate {
  * DNS-Zugangsdaten.
  *
  * `onlyOwn` ist das Nachziehen ohne Rückfrage (nach einem Update, einer
- * geänderten Darstellung): geschrieben wird dann nur, was HAPM selbst dort
+ * geänderten Darstellung): geschrieben wird dann nur, was Tyto selbst dort
  * hinterlassen hat (`isOwnErrorFile`). Eine Seite von Hand bleibt stehen und
  * kommt in `skipped` zurück.
  */

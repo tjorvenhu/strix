@@ -12,7 +12,7 @@ import { useT } from '@/lib/i18n/react';
 type Availability = boolean | null;
 
 /**
- * Passwort vergessen. Per Mail geht das nur, wenn die Adresse von HAPM und ein
+ * Passwort vergessen. Per Mail geht das nur, wenn die Adresse von Tyto und ein
  * SMTP-Konto eingerichtet sind. Sonst nennt die Seite den Weg über den Server.
  */
 export default function ForgotPasswordPage() {

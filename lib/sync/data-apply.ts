@@ -257,7 +257,7 @@ export async function applyData(data: SyncData, onStep?: (step: SyncStep) => voi
     }
   };
 
-  // Die Einstellungen zuerst: an der Adresse von HAPM hängen die Passkeys der Konten.
+  // Die Einstellungen zuerst: an der Adresse von Tyto hängen die Passkeys der Konten.
   const results = [
     await part('Einstellungen', msgid('Einstellungen übernommen'), msgid('Einstellungen übernehmen'), () => applySettings(data.settings)),
     await part('Konten', msgid('Konten übernommen'), msgid('Konten übernehmen'), () => applyAccounts(data.accounts)),

@@ -137,14 +137,14 @@ export async function applyPageDesign(
 }
 
 /**
- * Die Seiten nachziehen, ohne zu fragen: beim Start (ein Update von HAPM kann
+ * Die Seiten nachziehen, ohne zu fragen: beim Start (ein Update von Tyto kann
  * die Standardseite geändert haben) und nach dem Speichern der Darstellung.
  *
- * Geschrieben wird nur, was HAPM selbst hinterlassen hat (`onlyOwn`, Regel in
+ * Geschrieben wird nur, was Tyto selbst hinterlassen hat (`onlyOwn`, Regel in
  * `isOwnErrorFile`): eine Seite von Hand bleibt, wie sie ist, und steht danach
  * auf der Seite „Fehlerseiten“ als „Andere Seite“. Eine eigene HTML-Datei
  * ändert sich mit der Darstellung nicht und gilt deshalb gar nicht erst als
- * abweichend. Danach die Seiten der Passwortabfrage, die HAPM ohnehin bei jeder
+ * abweichend. Danach die Seiten der Passwortabfrage, die Tyto ohnehin bei jeder
  * Abweichung schreibt.
  *
  * Derselbe Weg wie der Knopf: Sicherung, `haproxy -c`, Reload, bei einem

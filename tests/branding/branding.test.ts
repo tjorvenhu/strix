@@ -96,7 +96,7 @@ describe('parseBrandingInput', () => {
     expect('value' in parsed && 'logoDark' in parsed.value.images).toBe(false);
   });
 
-  it('leerer Name heißt HAPM', () => {
+  it('leerer Name heißt Tyto', () => {
     expect(parseBrandingInput({ name: '  ', pill: { text: '', enabled: false }, accent: null })).toMatchObject({
       value: { name: null },
     });
@@ -143,12 +143,12 @@ describe('Was die Seiten sehen', () => {
     images: { logo: { mime: 'image/svg+xml', hash: 'abc', bytes: 1200 } },
   };
 
-  it('ohne Einstellung bleibt alles wie bei HAPM', () => {
+  it('ohne Einstellung bleibt alles wie bei Tyto', () => {
     const plain = defaultBranding();
     expect(hasBranding(plain)).toBe(false);
     expect(brandingStyle(plain)).toBeNull();
     expect(faviconHref(plain)).toBeNull();
-    expect(toolName(plain)).toBe('HAPM');
+    expect(toolName(plain)).toBe('Tyto');
     expect(publicBranding(plain)).toEqual({ name: null, pill: null, logo: null, logoDark: null });
   });
 
@@ -168,7 +168,7 @@ describe('Was die Seiten sehen', () => {
     expect(brandingStyle({ accent: '#7c3aed;}body{display:none' })).toBeNull();
   });
 
-  it('erzeugt das Symbol: Buchstabe mit Namen, sonst das Zeichen von HAPM', () => {
+  it('erzeugt das Symbol: Buchstabe mit Namen, sonst das Zeichen von Tyto', () => {
     expect(faviconHref(custom)).toMatch(/^\/api\/branding\/favicon\?v=/);
     const letter = faviconSvg({ name: 'acme', accent: '#7c3aed' });
     expect(letter).toContain('>A</text>');

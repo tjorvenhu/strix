@@ -1,7 +1,7 @@
 /**
  * Shell command construction.
  *
- * Every command HAPM runs is built here. The API takes argv arrays, never a
+ * Every command Tyto runs is built here. The API takes argv arrays, never a
  * pre-built string, because a `command: string` parameter invites callers to
  * concatenate untrusted input into it — and a domain or path typed into a form
  * then ends up as shell syntax in a command running as root.

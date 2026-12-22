@@ -19,7 +19,7 @@ import {
 
 export const COMPONENT_LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
-  hapm: 'HAPM',
+  hapm: 'Tyto',
   acme: 'acme.sh',
   crowdsec: 'CrowdSec',
   'crowdsec-bouncer': 'CrowdSec-Bouncer',

@@ -1,4 +1,4 @@
-// Kleiner Client für die Prüfung: meldet sich an und ruft Routen von HAPM auf.
+// Kleiner Client für die Prüfung: meldet sich an und ruft Routen von Tyto auf.
 //   node api.mjs <METHODE> <pfad> [json]
 import fs from 'node:fs';
 import path from 'node:path';

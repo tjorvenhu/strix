@@ -282,7 +282,7 @@ function bump(map: Map<string, number>, key: string | null, by = 1): void {
 /**
  * Die Statistik aus den Alarmen eines Zeitraums. Ein WAF-Treffer ist eine
  * abgewiesene Anfrage, ein Szenario eine erkannte Adresse (mit Sperre), ein
- * Eintrag von Hand eine Sperre aus HAPM oder `cscli`.
+ * Eintrag von Hand eine Sperre aus Tyto oder `cscli`.
  */
 export function crowdsecStats(
   alerts: readonly CrowdsecAlert[],
@@ -417,7 +417,7 @@ export interface BanToRestore {
 /**
  * Die Sperren von Hand, die das Leeren der Ereignisse überstehen sollen.
  * `cscli alerts delete` nimmt die Sperre mit ihrem Ereignis weg, deshalb setzt
- * HAPM sie danach mit der Restdauer neu. Je Adresse die längste, Abgelaufenes
+ * Tyto sie danach mit der Restdauer neu. Je Adresse die längste, Abgelaufenes
  * und was keine Adresse ist, fällt weg.
  */
 export function bansToRestore(decisions: readonly CrowdsecDecision[], now: number): BanToRestore[] {
@@ -432,7 +432,7 @@ export function bansToRestore(decisions: readonly CrowdsecDecision[], now: numbe
     if (known && known.left >= left) continue;
     byValue.set(address.value, {
       left,
-      ban: { ...address, duration: `${left}s`, reason: cleanNote(decision.reason) || 'Gesperrt in HAPM' },
+      ban: { ...address, duration: `${left}s`, reason: cleanNote(decision.reason) || 'Gesperrt in Tyto' },
     });
   }
   return [...byValue.values()].map((entry) => entry.ban);

@@ -3,7 +3,7 @@
  *
  * Die Engine selbst steht in `engine.mjs` (ohne Build, weil `bin/hapm-ctl.mjs`
  * sie ebenfalls benutzt). Hier steht, welche Container gemeint sind und was
- * HAPM über sie wissen will.
+ * Tyto über sie wissen will.
  */
 
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ export function haproxyContainerName(): string {
 
 let ownId: string | null | undefined;
 
-/** Der Container, in dem HAPM selbst läuft. `null` außerhalb von Docker. */
+/** Der Container, in dem Tyto selbst läuft. `null` außerhalb von Docker. */
 export function ownContainer(): string | null {
   if (ownId === undefined) {
     ownId = process.env.HAPM_CONTAINER || engine.ownContainerId((p) => fs.readFileSync(p, 'utf8'));

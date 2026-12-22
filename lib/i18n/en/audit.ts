@@ -5,8 +5,8 @@ export const audit: Dictionary = {
   /* ── Seite ── */
   'Protokoll': 'Audit log',
   'Wer was wann getan hat.': 'Who did what and when.',
-  'Jede Anmeldung und jede Änderung an HAPM steht hier mit Zeitpunkt, Konto oder API-Key und Adresse. Was HAProxy an Anfragen sieht, steht unter „Logs“.':
-    'Every sign-in and every change to HAPM is listed here with time, account or API key, and address. The requests HAProxy sees are under "Logs".',
+  'Jede Anmeldung und jede Änderung an Tyto steht hier mit Zeitpunkt, Konto oder API-Key und Adresse. Was HAProxy an Anfragen sieht, steht unter „Logs“.':
+    'Every sign-in and every change to Tyto is listed here with time, account or API key, and address. The requests HAProxy sees are under "Logs".',
   'Aufbewahrung': 'Retention',
   'Weiterleitung an SIEM': 'Forwarding to SIEM',
   'Die Einstellungen des Protokolls konnten nicht geladen werden.': 'The audit log settings could not be loaded.',
@@ -61,8 +61,8 @@ export const audit: Dictionary = {
   'Gespeichert. Neue Einträge gehen ab jetzt an den Endpunkt.': 'Saved. New entries now go to the endpoint.',
   'Gespeichert. An den Endpunkt geht nichts.': 'Saved. Nothing goes to the endpoint.',
   'Wert der Kopfzeile entfernen?': 'Remove the header value?',
-  'HAPM schickt die Kopfzeile danach nicht mehr mit. Verlangt der Endpunkt sie, lehnt er jede Nachricht ab.':
-    'HAPM then no longer sends the header. If the endpoint requires it, it rejects every message.',
+  'Tyto schickt die Kopfzeile danach nicht mehr mit. Verlangt der Endpunkt sie, lehnt er jede Nachricht ab.':
+    'Tyto then no longer sends the header. If the endpoint requires it, it rejects every message.',
   'Wert entfernen': 'Remove value',
   'Der Wert der Kopfzeile ist entfernt.': 'The header value has been removed.',
   'Testnachricht senden': 'Send test message',
@@ -87,8 +87,8 @@ export const audit: Dictionary = {
   'Die Einordnung der Nachricht beim Empfänger. Viele Syslog-Server sortieren danach in Dateien.':
     'How the receiver classifies the message. Many syslog servers sort into files by it.',
   'Name der Anwendung': 'Application name',
-  'Steht im Kopf jeder Nachricht (APP-NAME). Daran erkennt der Empfänger, was von HAPM kommt.':
-    'Part of every message header (APP-NAME). The receiver uses it to tell what comes from HAPM.',
+  'Steht im Kopf jeder Nachricht (APP-NAME). Daran erkennt der Empfänger, was von Tyto kommt.':
+    'Part of every message header (APP-NAME). The receiver uses it to tell what comes from Tyto.',
   'Trennung der Nachrichten': 'Message framing',
   'Woran der Empfänger auf einer Verbindung das Ende einer Nachricht erkennt. Kommt dort nur eine einzige lange Zeile an, ist es die falsche Wahl.':
     'How the receiver tells where a message ends on a connection. If only one long line arrives there, it is the wrong choice.',
@@ -108,16 +108,16 @@ export const audit: Dictionary = {
   'Über http:// gehen das Protokoll und der Wert der Kopfzeile unverschlüsselt durchs Netz.':
     'Over http:// the audit log and the header value cross the network unencrypted.',
   'Aufbau': 'Body',
-  'Der Name der Kopfzeile, mit der sich HAPM am Endpunkt ausweist. Meist Authorization.':
-    'The name of the header HAPM uses to identify itself to the endpoint. Usually Authorization.',
+  'Der Name der Kopfzeile, mit der sich Tyto am Endpunkt ausweist. Meist Authorization.':
+    'The name of the header Tyto uses to identify itself to the endpoint. Usually Authorization.',
   'Der ganze Wert, etwa „Splunk <Token>“ oder „Bearer <Token>“. Er liegt verschlüsselt in der Datenbank und wird nach dem Speichern nicht mehr angezeigt.':
     'The whole value, for example "Splunk <token>" or "Bearer <token>". It is stored encrypted in the database and is not shown again after saving.',
   'Leer lassen, um ihn zu behalten': 'Leave empty to keep it',
   'Nur nötig, wenn das Zertifikat des Endpunkts aus einer eigenen PKI stammt. Leer: geprüft wird gegen die CAs des Systems. Das Zertifikat wird immer geprüft.':
     'Only needed when the endpoint certificate comes from your own PKI. Empty: it is verified against the system CAs. The certificate is always verified.',
   'Erst die Adresse speichern.': 'Save the address first.',
-  'Seit dem Start von HAPM sind {count} Zeilen von HAProxy weggefallen, weil der Syslog-Server sie nicht annahm.':
-    'Since HAPM started, {count} HAProxy lines were dropped because the syslog server did not accept them.',
+  'Seit dem Start von Tyto sind {count} Zeilen von HAProxy weggefallen, weil der Syslog-Server sie nicht annahm.':
+    'Since Tyto started, {count} HAProxy lines were dropped because the syslog server did not accept them.',
   'Selbst abholen': 'Pull it yourself',
   'Ein SIEM kann das Protokoll auch selbst holen: GET /api/internal/audit mit einem API-Key. Mit after=<cursor> liefert jede Anfrage, was seit der vorigen dazukam, jeden Eintrag genau einmal.':
     'A SIEM can also fetch the audit log itself: GET /api/internal/audit with an API key. With after=<cursor>, every request returns what was added since the previous one, each entry exactly once.',
@@ -137,14 +137,14 @@ export const audit: Dictionary = {
   /* ── Aufbewahrung ── */
   'Zwischen {min} und {max} Tagen.': 'Between {min} and {max} days.',
   'Aufbewahrung verkürzen?': 'Shorten retention?',
-  'Einträge, die älter als {days} Tage sind, entfernt HAPM beim nächsten täglichen Aufräumen. Sie lassen sich nicht zurückholen.':
-    'HAPM removes entries older than {days} days at the next daily cleanup. They cannot be brought back.',
+  'Einträge, die älter als {days} Tage sind, entfernt Tyto beim nächsten täglichen Aufräumen. Sie lassen sich nicht zurückholen.':
+    'Tyto removes entries older than {days} days at the next daily cleanup. They cannot be brought back.',
   'Verkürzen': 'Shorten',
   'Das Protokoll wird einen Tag aufgehoben.': 'The audit log is kept for one day.',
   'Das Protokoll wird {count} Tage aufgehoben.': 'The audit log is kept for {count} days.',
   'Die Aufbewahrung ließ sich nicht speichern.': 'Retention could not be saved.',
-  'Einmal am Tag entfernt HAPM, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.':
-    'Once a day HAPM removes what is older. What was forwarded to a SIEM or exported by then stays there.',
+  'Einmal am Tag entfernt Tyto, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.':
+    'Once a day Tyto removes what is older. What was forwarded to a SIEM or exported by then stays there.',
   'Wie lange ein Eintrag im Protokoll bleibt.': 'How long an entry stays in the audit log.',
   'Tage': 'Days',
   'Bestand': 'Stored',
@@ -176,7 +176,7 @@ export const audit: Dictionary = {
   'Neben den Zertifikaten steht im Feld noch anderer Text.': 'The field contains other text besides the certificates.',
   'Das CA-Zertifikat lässt sich nicht lesen.': 'The CA certificate cannot be read.',
   'Der Name der Kopfzeile enthält Zeichen, die dort nicht vorkommen dürfen.': 'The header name contains characters that are not allowed there.',
-  'Die Kopfzeile {name} setzt HAPM selbst.': 'HAPM sets the header {name} itself.',
+  'Die Kopfzeile {name} setzt Tyto selbst.': 'Tyto sets the header {name} itself.',
   'Der Wert der Kopfzeile ist zu lang.': 'The header value is too long.',
   'Der Wert der Kopfzeile darf nur druckbare ASCII-Zeichen enthalten.': 'The header value may only contain printable ASCII characters.',
   'Die Adresse des Endpunkts ist zu lang.': 'The endpoint address is too long.',
@@ -298,8 +298,8 @@ export const audit: Dictionary = {
   'Weiterleitung gescheitert': 'Forwarding failed',
   'Syslog-Server oder HTTP-Endpunkt nimmt seit 15 Minuten nichts an.': 'Syslog server or HTTP endpoint has accepted nothing for 15 minutes.',
   'Weiterleitung des Protokolls gescheitert': 'Audit log forwarding failed',
-  'HAPM auf {node} kann das Protokoll nicht an {target} weiterleiten. Die Einträge bleiben in HAPM und gehen hinaus, sobald der Empfänger wieder annimmt.':
-    'HAPM on {node} cannot forward the audit log to {target}. The entries stay in HAPM and are sent as soon as the receiver accepts again.',
+  'Tyto auf {node} kann das Protokoll nicht an {target} weiterleiten. Die Einträge bleiben in Tyto und gehen hinaus, sobald der Empfänger wieder annimmt.':
+    'Tyto on {node} cannot forward the audit log to {target}. The entries stay in Tyto and are sent as soon as the receiver accepts again.',
   'Was zu tun ist: Unter „Protokoll“, Reiter „Weiterleitung an SIEM“, stehen Rückstand und der letzte Fehler. Eine Testnachricht zeigt, ob der Empfänger wieder antwortet.':
     'What to do: under "Audit log", tab "Forwarding to SIEM", you find the backlog and the last error. A test message shows whether the receiver answers again.',
   'Protokoll ansehen': 'View audit log',

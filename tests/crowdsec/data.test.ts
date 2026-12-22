@@ -267,7 +267,7 @@ describe('bansToRestore', () => {
       )
     ).toEqual([
       { value: '192.0.2.44', scope: 'ip', duration: '14400s', reason: 'Brute Force' },
-      { value: '198.51.100.0/24', scope: 'range', duration: '14400s', reason: 'Gesperrt in HAPM' },
+      { value: '198.51.100.0/24', scope: 'range', duration: '14400s', reason: 'Gesperrt in Tyto' },
     ]);
   });
 

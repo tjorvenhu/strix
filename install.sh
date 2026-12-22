@@ -1,13 +1,13 @@
 #!/bin/sh
-# HAPM auf einem Server installieren oder wieder entfernen.
+# Tyto auf einem Server installieren oder wieder entfernen.
 #
 #   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh
 #   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh -s -- --dir /srv/hapm
 #   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh -s -- --uninstall
 #
-# Installiert Docker, wenn es fehlt (Debian und Ubuntu), dann HAPM. Das Skript
+# Installiert Docker, wenn es fehlt (Debian und Ubuntu), dann Tyto. Das Skript
 # lässt sich wiederholen: ein zweiter Lauf holt die neuen Abbilder und startet
-# neu, ohne Daten anzufassen. `--uninstall` entfernt alles, was zu HAPM gehört.
+# neu, ohne Daten anzufassen. `--uninstall` entfernt alles, was zu Tyto gehört.
 # Docker selbst und andere Container bleiben.
 #
 # Aufbau der Datei:
@@ -110,7 +110,7 @@ show_log() {
 
 usage() {
   cat <<'EOF'
-HAPM installieren oder entfernen.
+Tyto installieren oder entfernen.
 
   sh install.sh [Optionen]
 
@@ -120,7 +120,7 @@ Installieren:
   --storage ORDNER   Ordner der Daten, wenn sie woanders liegen sollen als unter
                      <dir>/data: Konfiguration, Zertifikate, Datenbank.
   --port PORT        Port der Oberfläche (Vorgabe 7080)
-  --image ABBILD     ein anderes Abbild von HAPM
+  --image ABBILD     ein anderes Abbild von Tyto
   --crowdsec         CrowdSec (WAF, experimentell) mitinstallieren. Es prüft
                      nichts, bis es in der Oberfläche eingeschaltet wird. Ohne
                      die Angabe kein CrowdSec, auch eine bestehende
@@ -130,7 +130,7 @@ Installieren:
   --yes              nichts nachfragen, die Vorgaben nehmen
 
 Entfernen:
-  --uninstall        Container, Abbilder, Daten und Installation von HAPM
+  --uninstall        Container, Abbilder, Daten und Installation von Tyto
                      entfernen. Docker und andere Container bleiben.
   --keep-data        beim Entfernen die Daten liegen lassen
   --yes              ohne Rückfrage entfernen
@@ -361,7 +361,7 @@ installed_dir() {
 project_containers() {
   {
     docker ps -aq --filter "label=com.docker.compose.project=$PROJECT"
-    # Helfer, die HAPM für Updates, Prüfungen und Sicherungen selbst startet.
+    # Helfer, die Tyto für Updates, Prüfungen und Sicherungen selbst startet.
     docker ps -aq --filter 'name=^/?hapm-updater$'
     docker ps -aq --filter 'name=^/?hapm-(backup|check)-[0-9]+$'
   } 2>/dev/null | sort -u
@@ -401,7 +401,7 @@ remove_dir_if_empty() {
 }
 
 uninstall() {
-  title "HAPM entfernen"
+  title "Tyto entfernen"
   note_gone_dir
 
   DOCKER=0
@@ -446,7 +446,7 @@ uninstall() {
   fi
 
   if [ -z "$CONTAINERS$VOLUMES" ] && [ "$HAS_STORAGE" = 0 ] && [ "$HAS_DIR" = 0 ]; then
-    printf '\nVon HAPM ist auf diesem Server nichts zu finden (gesucht in %s).\n' "$DIR"
+    printf '\nVon Tyto ist auf diesem Server nichts zu finden (gesucht in %s).\n' "$DIR"
     printf 'Liegt die Installation woanders: sh install.sh --uninstall --dir ORDNER\n'
     exit 0
   fi
@@ -476,7 +476,7 @@ uninstall() {
 
   printf '\n  %sEs bleibt%s\n' "$BOLD" "$RESET"
   note "Docker und alle anderen Container"
-  note "Sicherungen, die HAPM in einen eigenen Ordner geschrieben hat"
+  note "Sicherungen, die Tyto in einen eigenen Ordner geschrieben hat"
   if [ "$KEEP_DATA" = 1 ]; then
     if [ "$HAS_STORAGE" = 1 ]; then
       note "Die Daten in $STORAGE (--keep-data)"
@@ -485,7 +485,7 @@ uninstall() {
       note "Die alten Docker-Volumes (--keep-data)"
     fi
   elif [ -d "$STORAGE" ] && [ "$HAS_STORAGE" = 0 ]; then
-    note "$STORAGE: der Ordner trägt keine Kennung von HAPM. Bitte von Hand löschen."
+    note "$STORAGE: der Ordner trägt keine Kennung von Tyto. Bitte von Hand löschen."
   fi
 
   # ── Rückfrage ──
@@ -536,7 +536,7 @@ uninstall() {
   if [ "$KEEP_DATA" != 1 ] && { [ "$HAS_STORAGE" = 1 ] || [ -n "$VOLUMES" ]; }; then
     step "Daten"
     if [ "$HAS_STORAGE" = 1 ]; then
-      # Nur die Ordner, die HAPM angelegt hat. Liegt daneben etwas anderes,
+      # Nur die Ordner, die Tyto angelegt hat. Liegt daneben etwas anderes,
       # etwa ein Ordner mit Sicherungen, bleibt es liegen.
       for part in hapm haproxy acme postgres log run crowdsec; do
         rm -rf "${STORAGE:?}/$part"
@@ -575,14 +575,14 @@ uninstall() {
 
 # ══ 5. Installieren ═══════════════════════════════════════════════════════════
 
-title "HAPM installieren"
+title "Tyto installieren"
 note_gone_dir
 
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
 # ── Der Ordner ────────────────────────────────────────────────────────────────
-# Ohne Angabe: dort, wo HAPM schon läuft. Sonst die Vorgabe, auf Nachfrage.
+# Ohne Angabe: dort, wo Tyto schon läuft. Sonst die Vorgabe, auf Nachfrage.
 # Gefragt wird als Erstes, nicht erst nach der Installation von Docker.
 if [ -z "$DIR" ]; then
   DIR="$(installed_dir)"
@@ -591,7 +591,7 @@ if [ -z "$DIR" ]; then
   DIR="$DEFAULT_DIR"
   if [ ! -f "$DIR/docker-compose.yml" ] && can_ask; then
     {
-      printf '\nWohin soll HAPM installiert werden?\n'
+      printf '\nWohin soll Tyto installiert werden?\n'
       printf '%sDort liegen docker-compose.yml, .env und unter data/ alle Daten:%s\n' "$DIM" "$RESET"
       printf '%sKonfiguration, Zertifikate, Datenbank.%s\n\n' "$DIM" "$RESET"
     } >/dev/tty
@@ -609,7 +609,7 @@ if [ -f "$DIR/docker-compose.yml" ]; then
 fi
 
 # Wo die Daten einer vorhandenen Installation liegen, ändert kein zweiter Lauf:
-# HAPM fände sie sonst nicht wieder und sähe aus wie frisch installiert.
+# Tyto fände sie sonst nicht wieder und sähe aus wie frisch installiert.
 if [ "$EXISTING" = 1 ]; then
   CURRENT="$(env_value HAPM_STORAGE "$DIR/.env")"
   CURRENT="${CURRENT:-$DIR/data}"
@@ -693,7 +693,7 @@ fi
 # ── Ports 80 und 443 ──────────────────────────────────────────────────────────
 # HAProxy läuft im Netz des Servers und braucht beide. Lauscht dort schon ein
 # anderer Webserver, startet HAProxy nicht, und das sähe aus wie ein Fehler von
-# HAPM.
+# Tyto.
 own_haproxy_running() {
   [ "$(docker inspect -f '{{.State.Running}}' hapm-haproxy 2>/dev/null || true)" = "true" ]
 }
@@ -798,7 +798,7 @@ if grep -q '^HAPM_CROWDSEC_OFF=' .env; then
   sed -i '/^HAPM_CROWDSEC_OFF=/d' .env
 fi
 # Eine Installation von davor (ohne Zeile COMPOSE_PROFILES) hatte CrowdSec ohne
-# Wahl. Ohne Angabe verliert sie es: die Container gehen weg, HAPM nimmt es nach
+# Wahl. Ohne Angabe verliert sie es: die Container gehen weg, Tyto nimmt es nach
 # dem Start aus haproxy.cfg (dropOrphanedCrowdsec). Daten bleiben liegen.
 if [ -z "$CROWDSEC" ] && ! grep -q '^COMPOSE_PROFILES=' .env && docker inspect hapm-crowdsec >/dev/null 2>&1; then
   warn "CrowdSec ist jetzt experimentell und gehört nicht mehr zur Grundinstallation. Es wird entfernt."
@@ -833,7 +833,7 @@ mkdir -p "$STORAGE"
 # Dort liegen private Schlüssel. Die Container bekommen ihre Unterordner
 # einzeln eingebunden und brauchen den Zugang von außen nicht.
 chmod 700 "$STORAGE"
-# An dieser Kennung erkennt --uninstall, dass der Ordner HAPM gehört.
+# An dieser Kennung erkennt --uninstall, dass der Ordner Tyto gehört.
 if [ ! -f "$STORAGE/$MARKER" ]; then
   printf 'Daten von HAPM. Angelegt von install.sh.\n' >"$STORAGE/$MARKER"
 fi
@@ -841,7 +841,7 @@ note "Daten liegen in $STORAGE."
 
 # ── Umzug aus den Volumes ─────────────────────────────────────────────────────
 # Bis 0.2.0 lagen die Daten in Docker-Volumes. Die neue docker-compose.yml liest
-# sie aus dem Ordner: ohne Umzug stünde HAPM leer da.
+# sie aus dem Ordner: ohne Umzug stünde Tyto leer da.
 copy_volume() {
   docker run --rm --network none --entrypoint sh \
     -v "$1:/from:ro" -v "$2:/to" \
@@ -871,13 +871,13 @@ migrate_volumes() {
     note "$volume nach $target"
   done
 
-  warn "Die alten Volumes bleiben liegen. Läuft HAPM danach wie gewohnt, räumt sie weg:"
+  warn "Die alten Volumes bleiben liegen. Läuft Tyto danach wie gewohnt, räumt sie weg:"
   note "  docker volume ls -q --filter label=com.docker.compose.project=$PROJECT | xargs docker volume rm"
 }
 migrate_volumes
 
 # ── Starten ───────────────────────────────────────────────────────────────────
-step "HAPM starten"
+step "Tyto starten"
 
 if ! progress "Abbilder werden geholt" docker compose pull; then
   # Ein lokal gebautes Abbild (--image) liegt in keiner Registry.
@@ -897,7 +897,7 @@ if ! progress "Container werden gestartet" docker compose up -d --remove-orphans
     "Mehr sagt: cd $DIR && docker compose logs"
 fi
 
-# Bis zu drei Minuten: beim ersten Start richtet HAPM HAProxy und acme.sh ein.
+# Bis zu drei Minuten: beim ersten Start richtet Tyto HAProxy und acme.sh ein.
 wait_until_healthy() {
   for _ in $(seq 1 90); do
     if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
@@ -910,7 +910,7 @@ wait_until_healthy() {
 
 if ! progress "Warte auf die Oberfläche" wait_until_healthy; then
   docker compose ps >&2 || true
-  fail "HAPM antwortet nach drei Minuten nicht." \
+  fail "Tyto antwortet nach drei Minuten nicht." \
     "Mehr sagt: cd $DIR && docker compose logs hapm"
 fi
 
@@ -926,7 +926,7 @@ fi
 
 cat <<EOF
 
-${GREEN}${BOLD}HAPM läuft.${RESET}
+${GREEN}${BOLD}Tyto läuft.${RESET}
 
     Oberfläche    ${BOLD}http://$ADDRESS:$PORT${RESET}
     Installation  $DIR

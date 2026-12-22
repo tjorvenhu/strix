@@ -264,7 +264,7 @@ export async function addDecision(body: unknown, actor: CrowdsecActor) {
   }
   const duration = String(raw.duration ?? '4h');
   if (!(BAN_DURATIONS as readonly string[]).includes(duration)) throw new ApiError(msg('Diese Dauer gibt es nicht.'));
-  const reason = cleanNote(raw.reason) || 'Gesperrt in HAPM';
+  const reason = cleanNote(raw.reason) || 'Gesperrt in Tyto';
 
   await cscliOk([
     'decisions',
@@ -344,7 +344,7 @@ export async function addAllowlist(body: unknown, actor: CrowdsecActor) {
   if (duration !== null && !(ALLOW_DURATIONS as readonly string[]).includes(duration)) {
     throw new ApiError(msg('Diese Dauer gibt es nicht.'));
   }
-  const description = cleanNote(raw.description) || 'HAPM';
+  const description = cleanNote(raw.description) || 'Tyto';
 
   await ensureAllowlist();
   const current = parseAllowlist(await cscliJson(['allowlists', 'inspect', ALLOWLIST_NAME]));
@@ -745,7 +745,7 @@ export async function crowdsecRules() {
     apps,
     crs: currentCrsMode(),
     base: BASE_COLLECTIONS.map((name) => ({ name, installed: installed.has(name), version: versions.get(name) || null })),
-    /** Feste Ausnahmen von HAPM für alle Ziele. `installed`: die Datei liegt in der Fassung dieses HAPM. */
+    /** Feste Ausnahmen von Tyto für alle Ziele. `installed`: die Datei liegt in der Fassung dieses Tyto. */
     own: GLOBAL_RULES.map((rule) => ({ name: `hapm/${rule.id}`, label: rule.label, hint: rule.hint, installed: globalWhitelistCurrent() })),
     optional: OPTIONAL_COLLECTIONS.map((entry) => ({
       ...entry,
@@ -1034,7 +1034,7 @@ async function finishSwitchOff(runId: string, actor: CrowdsecActor, stop: boolea
  * aus jedem Ziel, mit Prüfung und Reload). Die Antwort kommt sofort mit
  * `pending: true` und der Kennung des Laufs: er kann hinter einem anderen
  * anstehen, und eine Anfrage, die so lange wartet, schnitte HAProxy ab. Ist er
- * durch, hält HAPM beide Container an und setzt die Marke (`finishSwitchOff`).
+ * durch, hält Tyto beide Container an und setzt die Marke (`finishSwitchOff`).
  * Scheitert er, bleibt alles, wie es war: eine Konfiguration, die einen
  * angehaltenen Bouncer fragt, bremste jede Anfrage, ohne dass es jemand sieht.
  * Solange das läuft, nimmt kein Ziel CrowdSec neu auf (`crowdsecUsable`).

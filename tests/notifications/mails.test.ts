@@ -83,8 +83,8 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
       latestVersion: '0.7.0',
       latestDigest: 'sha256:abc',
     },
-    subject: 'Update verfügbar: HAPM 0.7.0',
-    text: ['HAPM', 'Läuft: 0.6.0', 'Verfügbar: 0.7.0', 'Von selbst geschieht nichts'],
+    subject: 'Update verfügbar: Tyto 0.7.0',
+    text: ['Tyto', 'Läuft: 0.6.0', 'Verfügbar: 0.7.0', 'Von selbst geschieht nichts'],
     path: '/updates',
   },
   {
@@ -96,7 +96,7 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
       toVersion: '0.2.0',
       triggeredBy: 'scheduler',
     },
-    subject: 'HAPM aktualisiert auf 0.2.0',
+    subject: 'Tyto aktualisiert auf 0.2.0',
     text: ['Vorher: 0.1.0', 'Jetzt: 0.2.0', 'Zeitplan'],
     path: '/updates',
   },
@@ -127,7 +127,7 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
       error: 'siem.example.org:6514: connect ECONNREFUSED',
     },
     subject: 'Weiterleitung des Protokolls gescheitert',
-    text: ['proxy01', 'tls://siem.example.org:6514', 'connect ECONNREFUSED', 'Die Einträge bleiben in HAPM', 'Was zu tun ist'],
+    text: ['proxy01', 'tls://siem.example.org:6514', 'connect ECONNREFUSED', 'Die Einträge bleiben in Tyto', 'Was zu tun ist'],
     path: '/protokoll?bereich=weiterleitung',
   },
   {
@@ -208,7 +208,7 @@ describe('notificationMail', () => {
       }
     });
 
-    it('hat keinen Knopf, solange die Adresse von HAPM fehlt', () => {
+    it('hat keinen Knopf, solange die Adresse von Tyto fehlt', () => {
       const plain = notificationMail(event, { ...ctx, publicUrl: null });
       expect(plain.html).not.toContain('class="v-btn"');
       expect(plain.text).not.toContain('https://');
@@ -224,7 +224,7 @@ describe('notificationMail', () => {
     });
 
     it('nennt den Absender und wo sich die Mails abstellen lassen', () => {
-      expect(mail.text).toContain('HAPM-Installation auf dem Server proxy01');
+      expect(mail.text).toContain('Tyto-Installation auf dem Server proxy01');
       expect(mail.text).toContain('unter „Benachrichtigungen“');
     });
   });
@@ -302,7 +302,7 @@ describe('notificationMail', () => {
   it('nennt die Uhrzeit des selbsttätigen Updates, wenn es eingeschaltet ist', () => {
     const event = SAMPLES[6].event;
     const mail = notificationMail(event, { ...ctx, autoUpdate: true, autoUpdateTime: '04:30' });
-    expect(mail.text).toContain('HAPM wird um 04:30 Uhr selbsttätig');
+    expect(mail.text).toContain('Tyto wird um 04:30 Uhr selbsttätig');
   });
 
   it('behauptet keine neue Fassung, wenn die Nummer gleich geblieben ist', () => {
@@ -319,7 +319,7 @@ describe('notificationMail', () => {
       { type: 'update_available', component: 'hapm', currentVersion: null, latestVersion: null, latestDigest: 'sha256:abc' },
       ctx
     );
-    expect(mail.subject).toBe('Update verfügbar: neues Abbild für HAPM');
+    expect(mail.subject).toBe('Update verfügbar: neues Abbild für Tyto');
     expect(mail.text).toContain('Läuft: Version unbekannt');
   });
 });
@@ -330,7 +330,7 @@ describe('auf Englisch', () => {
   it.each(SAMPLES)('$event.type: Betreff, Text und Rahmen sind englisch', ({ event }) => {
     const mail = notificationMail(event, en);
     expect(mail.html).toContain('<html lang="en"');
-    expect(mail.text).toContain('This email comes from the HAPM installation on the server proxy01.');
+    expect(mail.text).toContain('This email comes from the Tyto installation on the server proxy01.');
     expect(mail.text).toContain('under “Notifications”');
     const visible = `${mail.subject}\n${mail.text}`;
     expect(visible).not.toMatch(/[–—]/);
@@ -358,7 +358,7 @@ describe('auf Englisch', () => {
 
   it('gilt auch für die Testmail', () => {
     const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://hapm.example.org', locale: 'en' });
-    expect(mail.subject).toBe('Test email from HAPM');
+    expect(mail.subject).toBe('Test email from Tyto');
     expect(mail.text).toContain('Open notifications: https://hapm.example.org/notifications');
     expect(mail.text).toContain('Interface: https://hapm.example.org');
   });
@@ -367,7 +367,7 @@ describe('auf Englisch', () => {
 describe('testMail', () => {
   it('sagt, was sie beweist, und verspricht nicht mehr', () => {
     const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://hapm.example.org' });
-    expect(mail.subject).toBe('Testmail von HAPM');
+    expect(mail.subject).toBe('Testmail von Tyto');
     expect(mail.text).toContain('proxy01');
     expect(mail.text).toContain('https://hapm.example.org/notifications');
     expect(mail.text).not.toMatch(/[–—]/);

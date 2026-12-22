@@ -18,7 +18,7 @@ import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store
  * (`manual`), oder den Schritt überspringen (`skip`, aus der Zeit vor
  * `manual`; nur eine öffentliche Installation darf es).
  *
- * „Eigener DNS-Server" heißt: HAPM richtet bei keinem Anbieter etwas ein und
+ * „Eigener DNS-Server" heißt: Tyto richtet bei keinem Anbieter etwas ein und
  * nennt stattdessen die Einträge, die von Hand gesetzt werden. Das geht intern
  * wie öffentlich. Wie dann Zertifikate entstehen, fragt der nächste Schritt.
  *

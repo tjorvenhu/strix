@@ -5,7 +5,7 @@ import { getClientIP } from '@/lib/audit';
 import { applyBaseConfig, readBaseConfigRows } from '@/lib/haproxy/maintenance-actions';
 
 /**
- * Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die HAPM heute
+ * Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die Tyto heute
  * schreiben würde (`lib/haproxy/base-config-diff.ts`), und das Übernehmen
  * einzelner Abweichungen.
  *

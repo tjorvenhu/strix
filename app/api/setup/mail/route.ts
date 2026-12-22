@@ -45,7 +45,7 @@ export async function PUT(request: Request) {
     }
 
     const input = readSmtpInput(body);
-    // Ohne Server und Absender verschickt HAPM nichts (`isMailConfigured`). Das
+    // Ohne Server und Absender verschickt Tyto nichts (`isMailConfigured`). Das
     // soll im Assistenten nicht als eingerichtet durchgehen: dafür gibt es „Überspringen".
     if (typeof input.smtpHost !== 'string' || !input.smtpHost.trim()) {
       throw new ApiError(msg('Bitte geben Sie den SMTP-Server ein oder überspringen Sie den Schritt.'));

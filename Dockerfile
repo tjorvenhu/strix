@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# HAPM: die Oberfläche, acme.sh und das Kommando, mit dem der Container sein
+# Tyto: die Oberfläche, acme.sh und das Kommando, mit dem der Container sein
 # HAProxy erreicht. HAProxy selbst läuft im offiziellen Abbild daneben, siehe
 # docker-compose.yml.
 
@@ -21,7 +21,7 @@ RUN pnpm run build
 
 # ── acme.sh ──────────────────────────────────────────────────────────────────
 # Die Fassung aus lib/updates/bundle.json, aus der beim ersten Start ins Volume
-# installiert wird. Mit einem neuen Abbild von HAPM zieht HAPM das Volume nach
+# installiert wird. Mit einem neuen Abbild von Tyto zieht Tyto das Volume nach
 # (installBundledAcme); acme.sh holt sich nichts selbst von GitHub.
 FROM ${NODE_IMAGE} AS acme
 COPY lib/updates/bundle.json /tmp/bundle.json
@@ -49,7 +49,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 ARG HAPM_VERSION=dev
-LABEL org.opencontainers.image.title="HAPM" \
+LABEL org.opencontainers.image.title="Tyto" \
       org.opencontainers.image.description="Weboberfläche für HAProxy mit automatischen Zertifikaten" \
       org.opencontainers.image.source="https://github.com/tjorvenhu/HAPM" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \

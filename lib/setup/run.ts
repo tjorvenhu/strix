@@ -18,7 +18,7 @@
  *
  * ── Im Prozess ──
  *
- * Wie jeder Lauf überlebt auch diese Folge keinen Neustart von HAPM. Die Zeile
+ * Wie jeder Lauf überlebt auch diese Folge keinen Neustart von Tyto. Die Zeile
  * trägt dann weiter `running`; `settleExecution` liest sie als abgebrochen,
  * sobald dieser Prozess nichts davon weiß (`setupExecutionAlive`).
  */
@@ -168,7 +168,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
     if (existing) return `Schon vorhanden: ${existing.domains.join(', ')}.`;
     if (context.challenge.source === 'upload') {
       throw new ApiError(
-        msg('Für {domains} ist kein Zertifikat hochgeladen. HAPM stellt in dieser Installation keins selbst aus.', {
+        msg('Für {domains} ist kein Zertifikat hochgeladen. Tyto stellt in dieser Installation keins selbst aus.', {
           domains: domains.join(', '),
         })
       );
@@ -312,7 +312,7 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
     state = await getSetupState();
     settings = await getSettings();
     // Abgeschlossen und übersprungen sind endgültig: ein Assistent, der in einem
-    // zweiten Fenster noch offen ist, setzte sonst die Adresse von HAPM zurück
+    // zweiten Fenster noch offen ist, setzte sonst die Adresse von Tyto zurück
     // und löschte damit alle Passkeys.
     if (settings.setupStatus !== 'open') throw new ApiError(msg('Die Einrichtung ist schon abgeschlossen.'), 409);
     const certificates = certificateFactsOf(settings);

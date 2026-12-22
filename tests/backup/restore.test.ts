@@ -152,7 +152,7 @@ function expectToday() {
 // fünf Sekunden dafür nicht immer: der Fall scheiterte dann an der Zeit, nicht
 // am Skript.
 describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
-  it('spielt zurück: Datenbank, dann Dateien, prüft vor dem Neuladen und startet HAPM', () => {
+  it('spielt zurück: Datenbank, dann Dateien, prüft vor dem Neuladen und startet Tyto', () => {
     const { code, progress, calls } = runScript();
     expect(code).toBe(0);
     expect(calls).toEqual([
@@ -221,7 +221,7 @@ describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
     expect(progress.steps.find((s) => s.step === 'database')?.detail).toContain('psql: ERROR: kaputt');
   });
 
-  it('hält HAPM nicht an, wenn das Archiv sich nicht auspacken lässt', () => {
+  it('hält Tyto nicht an, wenn das Archiv sich nicht auspacken lässt', () => {
     fs.writeFileSync(path.join(dataDir, '.restore', 'archive.tar.gz'), 'kein archiv');
     const { code, progress, calls } = runScript();
     expect(code).toBe(1);

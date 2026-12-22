@@ -433,7 +433,7 @@ function ScopeView({ slug }: { slug: string }) {
       notify({
         variant: 'error',
         title: t('Ändern fehlgeschlagen'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setLockingId(null);
@@ -629,7 +629,7 @@ function ScopeView({ slug }: { slug: string }) {
       notify({
         variant: 'error',
         title: t('Entfernen fehlgeschlagen'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setRemoving(false);
@@ -690,7 +690,6 @@ function ScopeView({ slug }: { slug: string }) {
       <>
         <div className="page-header">
           <PageHeading
-            icon={<Globe size={20} />}
             title={error ? t('Gruppe') : t('Gruppe nicht gefunden')}
             back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           />
@@ -717,7 +716,6 @@ function ScopeView({ slug }: { slug: string }) {
     <>
       <div className="page-header">
         <PageHeading
-          icon={<Globe size={20} />}
           /* Solange die Konfiguration nicht gelesen ist, steht hier ein Balken
              und nicht der Adressteil. Der wäre zwar da, aber falsch:
              `scopeSlug` schreibt klein, `scopeLabel` schreibt groß — die
@@ -744,10 +742,10 @@ function ScopeView({ slug }: { slug: string }) {
                 {t('Gruppe')}
                 <span
                   className="badge-status badge-neutral"
-                  data-tooltip={t('HAPM ist über ein Ziel dieser Gruppe erreichbar ({url})', { url: page.surface.url })}
+                  data-tooltip={t('Tyto ist über ein Ziel dieser Gruppe erreichbar ({url})', { url: page.surface.url })}
                 >
                   <ShieldCheck size={13} />
-                  {t('Oberfläche von HAPM')}
+                  {t('Oberfläche von Tyto')}
                 </span>
               </span>
             ) : (
@@ -818,7 +816,7 @@ function ScopeView({ slug }: { slug: string }) {
               className="btn btn-danger btn-icon"
               disabled
               aria-label={t('Gruppe entfernen')}
-              data-tooltip={t('Nicht entfernbar: hier liegt das Ziel der Oberfläche von HAPM')}
+              data-tooltip={t('Nicht entfernbar: hier liegt das Ziel der Oberfläche von Tyto')}
             >
               <FolderMinus size={16} />
             </button>
@@ -988,7 +986,7 @@ function ScopeView({ slug }: { slug: string }) {
                 variant: 'warning',
                 title: t('acme.sh ist nicht eingerichtet'),
                 message: t(
-                  'Für einen Eintrag mit Domain braucht es ein Zertifikat. HAPM richtet acme.sh beim Start selbst ein, der Zustand steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.'
+                  'Für einen Eintrag mit Domain braucht es ein Zertifikat. Tyto richtet acme.sh beim Start selbst ein, der Zustand steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.'
                 ),
                 action: { label: t('Übersicht'), onClick: () => router.push('/dashboard') },
               });

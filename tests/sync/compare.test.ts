@@ -107,7 +107,7 @@ describe('was auffällt, ohne zu hindern', () => {
     expect(warningsFor(report(), meta())).toEqual([]);
   });
 
-  it('verschiedene Fassungen von HAPM und HAProxy', () => {
+  it('verschiedene Fassungen von Tyto und HAProxy', () => {
     expect(warningsFor(report({ hapmVersion: '0.6.0', haproxyVersion: '3.0.9' }), meta())).toEqual([
       { code: 'hapm_version', here: '0.6.1', there: '0.6.0' },
       { code: 'haproxy_version', here: '3.2.4', there: '3.0.9' },
@@ -206,7 +206,7 @@ function service(id: string, domain: string, crowdsec: boolean): CreateServiceIn
   };
 }
 
-/** Eine `haproxy.cfg`, wie HAPM sie schreibt: ein Ziel mit CrowdSec, eines ohne, dazu der globale Schalter. */
+/** Eine `haproxy.cfg`, wie Tyto sie schreibt: ein Ziel mit CrowdSec, eines ohne, dazu der globale Schalter. */
 function primaryConfig(global: boolean): string {
   let text = addScope(renderBaseConfig({ ipv6: false, errorStatuses: [403, 404] }), 'WEB');
   text = addService(text, service('shop', 'shop.example.org', true));
@@ -245,7 +245,7 @@ describe('die haproxy.cfg an den Folgeknoten anpassen', () => {
   });
 
   it('meldet, wenn es sich nicht herausnehmen lässt, und lässt die Datei dann unberührt', () => {
-    // Ohne den Marker der globalen Einstellungen weiß HAPM nicht, wo es schreiben dürfte.
+    // Ohne den Marker der globalen Einstellungen weiß Tyto nicht, wo es schreiben dürfte.
     const text = primaryConfig(false).replace('# Globale HTTPS-Settings', '# von Hand umbenannt');
     expect(adaptConfig(text, { crowdsec: false, spoaAddress: '127.0.0.1:7423' })).toEqual({ text, crowdsec: 'stuck' });
   });

@@ -14,13 +14,13 @@
  * anfasst — Adressbereiche werden ständig neu vergeben.
  *
  * Deshalb kann eine neuere Fassung **hochgeladen** werden, und die liegt in
- * Postgres und nicht auf der Platte. Der Grund ist der Betrieb: HAPM läuft als
+ * Postgres und nicht auf der Platte. Der Grund ist der Betrieb: Tyto läuft als
  * Container aus einem Abbild, und ein Update ersetzt den Container samt
  * Dateisystem. Eine hochgeladene Datei neben dem Build wäre beim nächsten
  * Update weg — und zwar still, mit einer Tabelle, die danach wieder den Stand
  * des Repositories hat.
  *
- * Im Normalfall kommt die neuere Fassung nicht von Hand: HAPM holt sie sich
+ * Im Normalfall kommt die neuere Fassung nicht von Hand: Tyto holt sie sich
  * jeden Monat selbst (`./fetch.ts`). Sie liegt an derselben
  * Stelle wie eine hochgeladene und trägt `fetched`, damit die Oberfläche
  * sagen kann, auf welchem Weg sie kam.

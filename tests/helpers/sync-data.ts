@@ -43,7 +43,7 @@ export function sampleSyncData(): SyncData {
       smtpSecurity: 'starttls',
       smtpUser: 'hapm',
       smtpPass: 'geheim',
-      mailFrom: 'HAPM <hapm@example.org>',
+      mailFrom: 'Tyto <hapm@example.org>',
       notifyRecipients: ['ops@example.org'],
       notifyEvents: { sync_failed: true } as SyncData['settings']['notifyEvents'],
       mailLocale: 'de',
@@ -69,7 +69,7 @@ export function sampleSyncData(): SyncData {
       },
     ],
     crowdsec: {
-      bans: [{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in HAPM', createdAt: '2026-11-20T10:00:00.000Z', until: '2026-12-20T10:00:00.000Z' }],
+      bans: [{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', createdAt: '2026-11-20T10:00:00.000Z', until: '2026-12-20T10:00:00.000Z' }],
       allowlist: [{ value: '198.51.100.0/24', description: 'Büro', expiresAt: null }],
       crs: 'block',
       collections: ['crowdsecurity/http-dos'],

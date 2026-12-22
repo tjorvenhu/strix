@@ -1,7 +1,7 @@
 /**
  * Die Konfiguration, mit der eine frische Installation beginnt.
  *
- * HAPM legt sie genau einmal an: wenn `/etc/haproxy/haproxy.cfg` fehlt. Danach
+ * Tyto legt sie genau einmal an: wenn `/etc/haproxy/haproxy.cfg` fehlt. Danach
  * ist die Datei die Wahrheit, und nichts hier schreibt sie je wieder als
  * Ganzes. Neue Vorgaben bringt `base-config-diff.ts` Zeile für Zeile in eine
  * bestehende Datei, auf Wunsch unter Reverse-Proxy, Einstellungen. Eine neue
@@ -73,7 +73,7 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '# und die Zeile "acl admin_ips". Alles andere bleibt, wie es ist.',
     '',
     'global',
-    // `raw` und nicht `short`: HAPM schreibt das Log des Containers selbst mit
+    // `raw` und nicht `short`: Tyto schreibt das Log des Containers selbst mit
     // und setzt den Kopf davor (lib/haproxy-log.ts).
     '    log stdout format raw local0 info',
     '',

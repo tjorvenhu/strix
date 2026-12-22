@@ -10,6 +10,7 @@ import type { SessionData } from '@/lib/types';
 import SecurityPrompt from './SecurityPrompt';
 import ErrorDetails from './ErrorDetails';
 import ReplicaNotice from './ReplicaNotice';
+import PageCrumbs from './PageCrumbs';
 
 /** Sitzung und `apiFetch` (mit CSRF-Token). Für jeden Aufruf an /api. */
 export function useApp() {
@@ -34,7 +35,7 @@ function SessionLocale() {
  * Das Gerüst ist `ToolShell` (`ui/tool/ToolShell.tsx`): Sitzung laden, ohne
  * Sitzung zur Anmeldung, Meldungen und Bestätigungen, Rahmen.
  *
- * Kein `gate`: der zweite Faktor ist in HAPM freiwillig und wird auf der
+ * Kein `gate`: der zweite Faktor ist in Tyto freiwillig und wird auf der
  * Kontoseite eingerichtet, nicht vor dem ersten Blick auf die Oberfläche.
  */
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -60,6 +61,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       }
     >
       <ReplicaNotice />
+      <PageCrumbs />
       {children}
     </ToolShell>
   );

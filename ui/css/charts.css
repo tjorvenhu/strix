@@ -9,26 +9,29 @@
      sind reserviert und stehen hier nicht: sonst sähe ein Container „kritisch" aus, nur weil
      er der vierte in der Liste ist.
 
-     Die REIHENFOLGE ist der Mechanismus: benachbarte Plätze sind gegen Rot-Grün- und
-     Blau-Gelb-Schwäche geprüft (Validator der Datenvisualisierung, gegen Weiß: schlechtestes
-     benachbartes Paar ΔE 16 simuliert, 18,8 normalsichtig). Platz 1 ist das Grün der Marke,
-     eine Stufe heller als `--accent`, weil das Markengrün für eine Reihe unter anderen zu
-     dunkel und zu grau ist. Eine Reihe allein steht im `--accent`.
+     Die REIHENFOLGE ist der Mechanismus: benachbarte Plätze unterscheiden sich in Ton UND
+     Helligkeit, damit sie auch bei Rot-Grün- und Blau-Gelb-Schwäche auseinanderzuhalten
+     sind. Im Dunkeln dieselben Töne, heller. Eine Reihe allein steht im `--accent`.
 
-     Magenta und Gelb liegen unter 3:1 zur Fläche. Deshalb hat jedes Diagramm ab zwei Reihen
-     eine beschriftete Legende. */
-  --viz-1: #1f8a6c;
-  --viz-2: #2a78d6;
-  --viz-3: #eb6834;
-  --viz-4: #6250d6;
-  --viz-5: #e87ba4;
-  --viz-6: #eda100;
-  --viz-7: #0e8fae;
-  --viz-8: #a8642a;
-  /* Mischpartner für die Stufen ab der neunten Reihe (`seriesColor`). Kein reines Schwarz:
-     gegen hellen Grund liest sich #16130f als dunkler Ton derselben Farbe, #000 als Loch. */
-  --viz-tint: #ffffff;
-  --viz-shade: #16130f;
+     Einige Plätze liegen im Hellen unter 3:1 zur Fläche. Deshalb hat jedes Diagramm ab zwei
+     Reihen eine beschriftete Legende. */
+  --viz-1: light-dark(#1d5fd1, #5ea4ff);
+  --viz-2: light-dark(#0f8f82, #4ccabb);
+  --viz-3: light-dark(#d96b1a, #ff9d5c);
+  --viz-4: light-dark(#7446b8, #b996eb);
+  --viz-5: light-dark(#d9a000, #f6c444);
+  --viz-6: light-dark(#c2417f, #f08bb8);
+  --viz-7: light-dark(#4b7f1c, #9bcf63);
+  --viz-8: light-dark(#6a7079, #a7adb7);
+  /* Mischpartner für die Stufen ab der neunten Reihe (`seriesColor`). */
+  --viz-tint: light-dark(#ffffff, #f2f4f7);
+  --viz-shade: light-dark(#14181f, #1a1c20);
+
+  /* Statusklassen: immer dieselbe Farbe, auf der Übersicht wie in der Statistik. */
+  --viz-2xx: light-dark(#0f8f82, #4ccabb);
+  --viz-3xx: light-dark(#1d5fd1, #5ea4ff);
+  --viz-4xx: light-dark(#d9a000, #f6c444);
+  --viz-5xx: light-dark(#c42b22, #ff7a70);
 }
 
 /* ── Karte und Raster ── */
@@ -50,7 +53,7 @@
 
 .viz-card {
   min-width: 0;
-  padding: 1.25rem 1.5rem 1.25rem;
+  padding: 1rem 1.125rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-card, 1.5rem);
   background: var(--surface);
@@ -189,7 +192,7 @@
   flex-shrink: 0;
   width: 9px;
   height: 9px;
-  border-radius: 3px;
+  border-radius: var(--radius);
   /* Ein Ring in der Flächenfarbe trennt die Marke von dem, was darunter liegt. */
   box-shadow: 0 0 0 1px var(--surface);
 }
@@ -200,7 +203,7 @@
   max-width: 340px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
   color: var(--text-secondary);
@@ -323,7 +326,7 @@
   width: 100%;
   padding: 6px 8px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -400,7 +403,7 @@
   display: block;
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--bg-alt, var(--border));
 }
 
@@ -408,7 +411,7 @@
   display: block;
   height: 100%;
   min-width: 3px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   transform-origin: left center;
   animation: viz-grow-x 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -506,6 +509,10 @@
   width: 100%;
   color: var(--accent);
 }
+
+.viz-spark--teal { color: var(--viz-2); }
+.viz-spark--violet { color: var(--viz-4); }
+.viz-spark--amber { color: var(--viz-5); }
 
 .viz-spark--warning {
   color: var(--warning);

@@ -26,7 +26,7 @@ body:
   - type: input
     id: fassung
     attributes:
-      label: Fassung von HAPM · HAPM version
+      label: Fassung von Tyto · Tyto version
       description: Steht unter „Updates“ · Shown under "Updates"
       placeholder: 0.6.1
     validations:

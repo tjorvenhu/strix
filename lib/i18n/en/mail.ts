@@ -64,8 +64,8 @@ export const mail: Dictionary = {
   '„{page}“ hätte {bytes} Bytes, HAProxy lädt höchstens {max}. Kürzen Sie die Texte.':
     '“{page}” would have {bytes} bytes, and HAProxy loads at most {max}. Please shorten the texts.',
   '{name} ist kein Text.': '{name} is not text.',
-  '{name} darf nicht leer sein. Für den Text von HAPM setzen Sie das Feld zurück.':
-    '{name} must not be empty. To use the text from HAPM, reset the field.',
+  '{name} darf nicht leer sein. Für den Text von Tyto setzen Sie das Feld zurück.':
+    '{name} must not be empty. To use the text from Tyto, reset the field.',
   '{name} ist länger als {max} Zeichen.': '{name} is longer than {max} characters.',
   '{name} ist keine Farbe in der Form #rrggbb.': '{name} is not a color in the form #rrggbb.',
   'Das Logo ist zu groß. Die ganze Seite darf samt Logo höchstens {max} Bytes haben.':
@@ -73,7 +73,7 @@ export const mail: Dictionary = {
   'Das Logo ist ungültig.': 'The logo is invalid.',
   'Das Logo ließ sich nicht lesen.': 'The logo could not be read.',
   'Das Logo ist kein SVG, PNG, JPEG oder WebP. Geprüft wird der Inhalt der Datei, nicht ihre Endung.':
-    'The logo is not an SVG, PNG, JPEG, or WebP file. HAPM checks the content of the file, not its extension.',
+    'The logo is not an SVG, PNG, JPEG, or WebP file. Tyto checks the content of the file, not its extension.',
   'Das Design ist ungültig.': 'The design is invalid.',
   'Die Akzentfarbe': 'The accent color',
   'Der Hintergrund': 'The background',
@@ -101,8 +101,8 @@ export const mail: Dictionary = {
   'Überschrift und Fließtext. Gedämpfter Text und Rahmen entstehen als Mischung aus Text und Hintergrund.':
     'Heading and body text. Muted text and borders are a mix of text and background.',
   'Eigener Text': 'Custom text',
-  'Zurück auf den Text von HAPM': 'Back to the text from HAPM',
-  '{label}: zurück auf den Text von HAPM': '{label}: back to the text from HAPM',
+  'Zurück auf den Text von Tyto': 'Back to the text from Tyto',
+  '{label}: zurück auf den Text von Tyto': '{label}: back to the text from Tyto',
   'Das Design ließ sich nicht laden.': 'The design could not be loaded.',
   'Die Fehlerdateien ließen sich nicht lesen.': 'The error files could not be read.',
   'Logo zu groß': 'Logo too large',
@@ -110,7 +110,7 @@ export const mail: Dictionary = {
     'The file has {size} bytes. With the current texts, a logo of up to {budget} bytes fits. Please choose a smaller file, such as an SVG.',
   'Kein Bild': 'Not an image',
   'Die Datei ist kein SVG, PNG, JPEG oder WebP. Geprüft wird der Inhalt der Datei, nicht ihre Endung.':
-    'The file is not an SVG, PNG, JPEG, or WebP file. HAPM checks the content of the file, not its extension.',
+    'The file is not an SVG, PNG, JPEG, or WebP file. Tyto checks the content of the file, not its extension.',
   'Gespeichert, aber nicht ausgeliefert': 'Saved, but not delivered',
   'fehlgeschlagen': 'failed',
   'Geschrieben, geprüft und von HAProxy übernommen.': 'Written, checked, and loaded by HAProxy.',
@@ -123,21 +123,21 @@ export const mail: Dictionary = {
   'Speichern und ausliefern': 'Save and deliver',
   'Speichern fehlgeschlagen.': 'Saving failed.',
   'Design gespeichert': 'Design saved',
-  'Zurück auf das Design von HAPM?': 'Back to the design from HAPM?',
+  'Zurück auf das Design von Tyto?': 'Back to the design from Tyto?',
   'Zurücksetzen fehlgeschlagen.': 'Reset failed.',
   'Zurücksetzen fehlgeschlagen': 'Reset failed',
-  'Design von HAPM': 'Design from HAPM',
+  'Design von Tyto': 'Design from Tyto',
   'Was Besucher sehen, wenn HAProxy selbst antwortet': 'What visitors see when HAProxy answers itself',
-  'Zurück auf das Design von HAPM': 'Back to the design from HAPM',
+  'Zurück auf das Design von Tyto': 'Back to the design from Tyto',
   'Verwerfen': 'Discard',
   'Farben': 'Colors',
-  'Leer heißt: die Farbe von HAPM.': 'Empty means the color from HAPM.',
+  'Leer heißt: die Farbe von Tyto.': 'Empty means the color from Tyto.',
   'Logo und Name': 'Logo and name',
-  'Das Logo steckt als Data-URI in jeder Seite: HAProxy liefert eine Fehlerseite als eine Datei aus und lädt nichts nach. Erlaubt sind SVG, PNG, JPEG und WebP, geprüft am Inhalt der Datei. Ein SVG wird als Bild eingebunden und führt kein Skript aus. HAPM verkleinert keine Bilder.':
-    'The logo is embedded in every page as a data URI: HAProxy serves an error page as a single file and loads nothing else. SVG, PNG, JPEG, and WebP are allowed, checked by the content of the file. An SVG is embedded as an image and runs no script. HAPM does not resize images.',
+  'Das Logo steckt als Data-URI in jeder Seite: HAProxy liefert eine Fehlerseite als eine Datei aus und lädt nichts nach. Erlaubt sind SVG, PNG, JPEG und WebP, geprüft am Inhalt der Datei. Ein SVG wird als Bild eingebunden und führt kein Skript aus. Tyto verkleinert keine Bilder.':
+    'The logo is embedded in every page as a data URI: HAProxy serves an error page as a single file and loads nothing else. SVG, PNG, JPEG, and WebP are allowed, checked by the content of the file. An SVG is embedded as an image and runs no script. Tyto does not resize images.',
   'Oben auf jeder Seite.': 'At the top of every page.',
   'Logo': 'Logo',
-  'Logo von HAPM': 'HAPM logo',
+  'Logo von Tyto': 'Tyto logo',
   'Eigenes': 'Custom',
   'Keines': 'None',
   '{type}, {bytes} Bytes': '{type}, {bytes} bytes',
@@ -151,8 +151,8 @@ export const mail: Dictionary = {
   'Je Fall eine Überschrift und ein Text. Die Passwortabfrage hat drei Fassungen (Abfrage, falsches Passwort, zu viele Versuche), die sich Überschrift, Text und Knopf teilen. Die Hinweise darin und der Knopf der Fehlerseiten folgen der Sprache der Vorgabetexte.':
     'One heading and one text per case. The password prompt has three versions (prompt, wrong password, too many attempts) that share heading, text, and button. The notices in it and the button on the error pages follow the language of the default texts.',
   'Sprache der Vorgabetexte': 'Language of the default texts',
-  'Gilt für alles, was HAPM auf den Seiten selbst schreibt: Vorgabetexte, Knöpfe, Hinweise. Eigene Texte bleiben, wie sie eingegeben sind.':
-    'Applies to everything HAPM writes on the pages itself: default texts, buttons, notices. Custom texts stay as entered.',
+  'Gilt für alles, was Tyto auf den Seiten selbst schreibt: Vorgabetexte, Knöpfe, Hinweise. Eigene Texte bleiben, wie sie eingegeben sind.':
+    'Applies to everything Tyto writes on the pages itself: default texts, buttons, notices. Custom texts stay as entered.',
   'Ein Fall nach dem anderen, wie in der Vorschau.': 'One case at a time, as in the preview.',
   'Überschrift': 'Heading',
   'Knopf': 'Button',
@@ -170,8 +170,8 @@ export const mail: Dictionary = {
   'Handy': 'Phone',
   'Vorschau: {page}': 'Preview: {page}',
   'Größte Seite: {bytes} von {max} Bytes': 'Largest page: {bytes} of {max} bytes',
-  'HAProxy hält jede dieser Seiten samt Logo in einem Puffer von {buffer} Bytes. Eine größere Fehlerdatei lehnt es beim Laden ab, eine größere Passwortabfrage beantwortet es mit dem Fehler 500. HAPM speichert deshalb kein Design, bei dem eine Seite über {max} Bytes kommt.':
-    'HAProxy keeps each of these pages, including the logo, in a buffer of {buffer} bytes. It rejects a larger error file when loading and answers a larger password prompt with error 500. HAPM therefore saves no design in which a page exceeds {max} bytes.',
+  'HAProxy hält jede dieser Seiten samt Logo in einem Puffer von {buffer} Bytes. Eine größere Fehlerdatei lehnt es beim Laden ab, eine größere Passwortabfrage beantwortet es mit dem Fehler 500. Tyto speichert deshalb kein Design, bei dem eine Seite über {max} Bytes kommt.':
+    'HAProxy keeps each of these pages, including the logo, in a buffer of {buffer} bytes. It rejects a larger error file when loading and answers a larger password prompt with error 500. Tyto therefore saves no design in which a page exceeds {max} bytes.',
   'Am größten ist „{page}“.': 'The largest is “{page}”.',
   'Die Datei trägt das gespeicherte Design.': 'The file carries the saved design.',
   'Andere Seite': 'Other page',
@@ -191,8 +191,8 @@ export const mail: Dictionary = {
   'Schreiben fehlgeschlagen': 'Writing failed',
   'Geschrieben, geprüft und HAProxy neu geladen.': 'Written, checked, and HAProxy reloaded.',
   'Dateien auf dem Server': 'Files on the server',
-  'Geschrieben wird nur, was haproxy.cfg mit einer errorfile-Zeile nennt und unter /etc/haproxy liegt. HAPM legt keine Datei an und schreibt keine solche Zeile. Welchen Status eine Seite trägt, steht in der Datei selbst und bleibt beim Schreiben derselbe.':
-    'HAPM only writes files that haproxy.cfg names in an errorfile line and that are located under /etc/haproxy. It creates no file and writes no such line. The status a page carries is in the file itself and stays the same when writing.',
+  'Geschrieben wird nur, was haproxy.cfg mit einer errorfile-Zeile nennt und unter /etc/haproxy liegt. Tyto legt keine Datei an und schreibt keine solche Zeile. Welchen Status eine Seite trägt, steht in der Datei selbst und bleibt beim Schreiben derselbe.':
+    'Tyto only writes files that haproxy.cfg names in an errorfile line and that are located under /etc/haproxy. It creates no file and writes no such line. The status a page carries is in the file itself and stays the same when writing.',
   'Was die Konfiguration von HAProxy an Fehlerdateien nennt.': 'The error files named in the HAProxy configuration.',
   '{count} auf den gespeicherten Stand bringen': 'Bring {count} up to the saved version',
   'Keine errorfile-Zeile in haproxy.cfg. HAProxy zeigt eigene Seiten.':
@@ -210,8 +210,8 @@ export const mail: Dictionary = {
   'Gespeichert. Ohne Server und Absender wird nichts verschickt.': 'Saved. Without a server and sender, nothing is sent.',
   'Das SMTP-Konto ließ sich nicht speichern.': 'The SMTP account could not be saved.',
   'SMTP-Passwort entfernen?': 'Remove SMTP password?',
-  'HAPM meldet sich danach ohne Passwort am Mailserver an. Verlangt der Server eines, scheitert der Versand.':
-    'HAPM will then sign in to the mail server without a password. If the server requires one, sending fails.',
+  'Tyto meldet sich danach ohne Passwort am Mailserver an. Verlangt der Server eines, scheitert der Versand.':
+    'Tyto will then sign in to the mail server without a password. If the server requires one, sending fails.',
   'Passwort entfernen': 'Remove password',
   'Das SMTP-Passwort ist entfernt.': 'The SMTP password is removed.',
   'Das Passwort ließ sich nicht entfernen.': 'The password could not be removed.',
@@ -223,7 +223,7 @@ export const mail: Dictionary = {
   '„{label}“ ist eingeschaltet.': '“{label}” is turned on.',
   '„{label}“ ist ausgeschaltet.': '“{label}” is turned off.',
   'Der Schalter ließ sich nicht speichern.': 'The switch could not be saved.',
-  'Mails von HAPM gehen ab jetzt auf {language} hinaus.': 'Emails from HAPM are now sent in {language}.',
+  'Mails von Tyto gehen ab jetzt auf {language} hinaus.': 'Emails from Tyto are now sent in {language}.',
   'Mails zu Ausfällen, Zertifikaten, Updates und Sicherung.': 'Emails about outages, certificates, updates, and backups.',
   'Testmail': 'Test email',
   'verschickt': 'sent',
@@ -235,13 +235,13 @@ export const mail: Dictionary = {
   'Keiner. Es werden keine Benachrichtigungen verschickt.': 'None. No notifications are sent.',
   'Letzter Versand': 'Last sent',
   '{kind}, {ago}, {outcome}': '{kind}, {ago}, {outcome}',
-  'Über dieses Konto verschickt HAPM alle Mails.': 'HAPM sends all emails through this account.',
+  'Über dieses Konto verschickt Tyto alle Mails.': 'Tyto sends all emails through this account.',
   'Server': 'Server',
   'Port': 'Port',
   'Verschlüsselung': 'Encryption',
   'Absender': 'Sender',
-  'Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: HAPM <hapm@example.org>. Ohne Namen steht im Postfach „HAPM“.':
-    'An address the SMTP account is allowed to send from. Optionally with a name in front: HAPM <hapm@example.org>. Without a name, the inbox shows “HAPM”.',
+  'Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <hapm@example.org>. Ohne Namen steht im Postfach „Tyto“.':
+    'An address the SMTP account is allowed to send from. Optionally with a name in front: Tyto <hapm@example.org>. Without a name, the inbox shows “Tyto”.',
   'Leer, wenn der Server keine Anmeldung verlangt.': 'Leave empty if the server does not require sign-in.',
   'Gesetzt': 'Set',
   'Nicht gesetzt': 'Not set',
@@ -256,8 +256,8 @@ export const mail: Dictionary = {
     'The mail server accepted the test email to {to}. Only the inbox shows whether it arrives.',
   'Die Testmail wurde nicht verschickt.': 'The test email was not sent.',
   'Sprache der Mails': 'Email language',
-  'Gilt für jede Mail von HAPM: Benachrichtigungen, Testmail und die Mails zum Konto. Eine Mail zum Konto (neues Passwort, Passkey) geht in der Sprache, die der Inhaber unter „Konto“ gewählt hat, wenn er eine gewählt hat.':
-    'Applies to every email from HAPM: notifications, the test email, and account emails. An account email (new password, passkey) uses the language the account owner chose under “Account”, if they chose one.',
+  'Gilt für jede Mail von Tyto: Benachrichtigungen, Testmail und die Mails zum Konto. Eine Mail zum Konto (neues Passwort, Passkey) geht in der Sprache, die der Inhaber unter „Konto“ gewählt hat, wenn er eine gewählt hat.':
+    'Applies to every email from Tyto: notifications, the test email, and account emails. An account email (new password, passkey) uses the language the account owner chose under “Account”, if they chose one.',
   'Eine Sprache für alle Empfänger.': 'One language for all recipients.',
   'Jede Adresse bekommt jede Benachrichtigung als eigene Mail.': 'Each address receives every notification as a separate email.',
   'Noch kein Empfänger. Ohne Empfänger wird keine Benachrichtigung verschickt.': 'No recipient yet. Without recipients, no notification is sent.',
@@ -337,10 +337,10 @@ export const mail: Dictionary = {
     'If this was not you, you can ignore this message. Your current password stays valid.',
   'Neuer Passkey an Ihrem Konto': 'New passkey on your account',
   'Passkey von Ihrem Konto entfernt': 'Passkey removed from your account',
-  'an Ihrem Konto bei HAPM wurde ein Passkey hinterlegt: {name}. Damit ist die Anmeldung ohne Passwort und ohne Code möglich.':
-    'A passkey was added to your account at HAPM: {name}. It allows signing in without a password and without a code.',
-  'von Ihrem Konto bei HAPM wurde ein Passkey entfernt: {name}. Mit ihm ist keine Anmeldung mehr möglich.':
-    'A passkey was removed from your account at HAPM: {name}. It can no longer be used to sign in.',
+  'an Ihrem Konto bei Tyto wurde ein Passkey hinterlegt: {name}. Damit ist die Anmeldung ohne Passwort und ohne Code möglich.':
+    'A passkey was added to your account at Tyto: {name}. It allows signing in without a password and without a code.',
+  'von Ihrem Konto bei Tyto wurde ein Passkey entfernt: {name}. Mit ihm ist keine Anmeldung mehr möglich.':
+    'A passkey was removed from your account at Tyto: {name}. It can no longer be used to sign in.',
   'Ändern Sie bitte sofort Ihr Passwort (auf der Anmeldeseite über „Passwort vergessen?“) und entfernen Sie unbekannte Passkeys unter „Konto“.':
     'Please change your password right away (on the sign-in page via “Forgot password?”) and remove unknown passkeys under “Account”.',
   'Das waren nicht Sie?': 'This was not you?',
@@ -431,8 +431,8 @@ export const mail: Dictionary = {
     'What to do: On the server, {logs} shows why it stopped. {start} starts it again.',
   'Was zu tun ist: Auf dem Server legt {command} im Ordner der Installation den Container wieder an.':
     'What to do: On the server, {command} in the installation folder creates the container again.',
-  'Läuft die Oberfläche von HAPM über HAProxy, ist sie so lange nur direkt über den Port von HAPM erreichbar.':
-    'If the HAPM interface runs through HAProxy, it is only reachable directly through the HAPM port until then.',
+  'Läuft die Oberfläche von Tyto über HAProxy, ist sie so lange nur direkt über den Port von Tyto erreichbar.':
+    'If the Tyto interface runs through HAProxy, it is only reachable directly through the Tyto port until then.',
   'Vorgang gescheitert: {action}': 'Task failed: {action}',
   'Vorgang gescheitert: {action} ({entry})': 'Task failed: {action} ({entry})',
   'Vorgang am Reverse-Proxy gescheitert': 'Task on the reverse proxy failed',
@@ -458,16 +458,16 @@ export const mail: Dictionary = {
   'Fassung vor dem Update': 'Version before the update',
   'Was zu tun ist: Unter „Updates“ steht der Lauf in der Historie, mit jedem Schritt und dessen Ausgabe.':
     'What to do: Under “Updates”, the run is listed in the history, with every step and its output.',
-  'Die Sicherung von HAPM auf {node} ist am {when} gescheitert.': 'The HAPM backup on {node} failed on {when}.',
+  'Die Sicherung von Tyto auf {node} ist am {when} gescheitert.': 'The Tyto backup on {node} failed on {when}.',
   'Was zu tun ist: Unter „Sicherung“ steht, was eingestellt ist und wie der letzte Lauf ausging.':
     'What to do: Under “Backup”, you can see what is configured and how the last run went.',
   'Sicherung ansehen': 'View backup',
-  'Welche Ereignisse eine Mail auslösen, steht in HAPM unter „Benachrichtigungen“.':
-    'Which events trigger an email is set in HAPM under “Notifications”.',
-  'Testmail von HAPM': 'Test email from HAPM',
+  'Welche Ereignisse eine Mail auslösen, steht in Tyto unter „Benachrichtigungen“.':
+    'Which events trigger an email is set in Tyto under “Notifications”.',
+  'Testmail von Tyto': 'Test email from Tyto',
   'Der Versand funktioniert': 'Sending works',
-  'Diese Mail hat HAPM auf {node} über das eingerichtete SMTP-Konto verschickt. Kommt sie an, stimmen Server, Anmeldung und Absender.':
-    'HAPM on {node} sent this email through the configured SMTP account. If it arrives, server, sign-in, and sender are correct.',
+  'Diese Mail hat Tyto auf {node} über das eingerichtete SMTP-Konto verschickt. Kommt sie an, stimmen Server, Anmeldung und Absender.':
+    'Tyto on {node} sent this email through the configured SMTP account. If it arrives, server, sign-in, and sender are correct.',
   'Wer sie bekommt und zu welchen Ereignissen, steht unter „Benachrichtigungen“.':
     'Who receives them and for which events is set under “Notifications”.',
   'Benachrichtigungen öffnen': 'Open notifications',
@@ -479,8 +479,8 @@ export const mail: Dictionary = {
   "Was zu tun ist: acme.sh erneuert seine Zertifikate von selbst vor dem Ablauf. Steht eines davon hier, ist das bisher nicht gelungen, die Ausgabe der letzten Erneuerung steht in der Übersicht. Hochgeladene erneuert niemand: ersetzen Sie sie unter Reverse-Proxy, Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.": "What to do: acme.sh renews its certificates automatically before they expire. If one of them is listed here, that has not worked so far; the output of the last renewal is on the overview. Nobody renews uploaded ones: replace them under Reverse proxy, Certificates. After expiry, browsers show a warning for the domain.",
 
   /* ── Fehlerseiten: was aus der Darstellung kommt ── */
-  "Eine Seite von Hand, die von HAProxy oder ein Stand, den HAPM nicht nachziehen konnte. Wird beim Schreiben ersetzt, das Original bleibt daneben liegen.": "A page written by hand, the one from HAProxy or a version HAPM could not update. Replaced when writing, the original stays next to it.",
-  "Leer heißt: Akzent aus der Darstellung, sonst die Farbe von HAPM.": "Empty means the accent from Appearance, otherwise the color from HAPM.",
+  "Eine Seite von Hand, die von HAProxy oder ein Stand, den Tyto nicht nachziehen konnte. Wird beim Schreiben ersetzt, das Original bleibt daneben liegen.": "A page written by hand, the one from HAProxy or a version Tyto could not update. Replaced when writing, the original stays next to it.",
+  "Leer heißt: Akzent aus der Darstellung, sonst die Farbe von Tyto.": "Empty means the accent from Appearance, otherwise the color from Tyto.",
   "Aus der Darstellung": "From Appearance",
   "Zur Darstellung": "Go to Appearance",
   "Die eigene HTML-Datei bleibt, wie sie ist. Die Passwortabfrage zeigt Logo, Name und Akzentfarbe aus der Darstellung.": "Your own HTML file stays as it is. The password prompt shows logo, name and accent color from Appearance.",
@@ -491,6 +491,6 @@ export const mail: Dictionary = {
   "Das Logo aus der Darstellung passt mit den jetzigen Texten nicht in die Seiten, die höchstens {max} Bytes haben dürfen. Statt seiner steht der Name.": "With the current texts, the logo from Appearance does not fit into the pages, which may have at most {max} bytes. The name is shown instead.",
   "Das Logo aus der Darstellung passt mit den jetzigen Texten nicht in die Seiten, die höchstens {max} Bytes haben dürfen. Die Seiten zeigen deshalb kein Logo, und einen Namen gibt es in der Darstellung nicht.": "With the current texts, the logo from Appearance does not fit into the pages, which may have at most {max} bytes. The pages therefore show no logo, and Appearance has no name set.",
   "Die helle Fassung des Logos passt nicht zusätzlich in die Seiten. Im dunklen Modus steht deshalb das Logo selbst.": "The light version of the logo does not fit into the pages as well. In dark mode the logo itself is shown.",
-  "HAPM wird um {time} Uhr selbsttätig aktualisiert. Unter „Updates“ geht es auch sofort.":
-    "HAPM is updated automatically at {time}. Under “Updates” you can do it right away.",
+  "Tyto wird um {time} Uhr selbsttätig aktualisiert. Unter „Updates“ geht es auch sofort.":
+    "Tyto is updated automatically at {time}. Under “Updates” you can do it right away.",
 };

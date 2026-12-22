@@ -1,5 +1,5 @@
 /**
- * HAPM holt sich die Länder-Tabelle selbst.
+ * Tyto holt sich die Länder-Tabelle selbst.
  *
  * DB-IP veröffentlicht den Datensatz „IP to Country Lite" jeden Monat unter
  * einer Adresse, die sich aus dem Monat ergibt. Die Datei von Hand

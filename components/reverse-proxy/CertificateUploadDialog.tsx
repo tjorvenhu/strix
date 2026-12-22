@@ -149,7 +149,7 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
               {t('Privater Schlüssel (PEM)')}
               <InfoHint
                 text={t(
-                  'Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in HAPM nicht gespeichert.'
+                  'Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Tyto nicht gespeichert.'
                 )}
               />
             </label>

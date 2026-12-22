@@ -3,7 +3,7 @@
  *
  * Ihre Form steht in `lib/auth/core/schema.ts` (Drizzle) und folgt dem, was
  * Better-Auth erwartet. Gelesen und geschrieben werden sie nur durch den
- * Anmeldedienst, HAPM legt sie beim Start an.
+ * Anmeldedienst, Tyto legt sie beim Start an.
  *
  * ── Warum das SQL ausgeschrieben dasteht und nicht aus Drizzle entsteht ──
  *
@@ -19,7 +19,7 @@
  * Installationen) und als `alter table … add column if not exists …` ans Ende
  * von `AUTH_TABLE_STATEMENTS` (für bestehende).
  *
- * `auth_two_factors` gehört zu den Tabellen des Kerns, HAPM benutzt sie nicht: der zweite
+ * `auth_two_factors` gehört zu den Tabellen des Kerns, Tyto benutzt sie nicht: der zweite
  * Faktor steht in `two_factor` (`lib/two-factor.ts`).
  */
 
@@ -117,7 +117,7 @@ export async function pruneAuthTables(db: Sql = sql()): Promise<number> {
  * Wie viele Passkeys an welchem Konto hängen. Konten ohne Passkey fehlen.
  *
  * Als SQL und nicht über den Adapter des Anmeldedienstes: der kennt die Tabelle
- * nur, solange die Adresse von HAPM eingerichtet ist. Die Zeilen gibt es auch
+ * nur, solange die Adresse von Tyto eingerichtet ist. Die Zeilen gibt es auch
  * danach noch, und die Benutzerliste soll sie zählen.
  */
 export async function countPasskeysByUser(db: Sql = sql()): Promise<Map<string, number>> {
@@ -129,7 +129,7 @@ export async function countPasskeysByUser(db: Sql = sql()): Promise<Map<string, 
 
 /**
  * Alle Passkeys löschen. Ein Passkey ist an die Domain gebunden, unter der er
- * entstand; nach einem Wechsel der Adresse von HAPM meldet er niemanden mehr an
+ * entstand; nach einem Wechsel der Adresse von Tyto meldet er niemanden mehr an
  * und stünde nur noch als Eintrag ohne Wirkung unter „Konto". Gerufen von
  * `updateSettings`, sobald sich der Host der Adresse ändert.
  */

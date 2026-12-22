@@ -1,7 +1,7 @@
 /**
- * Was ein DNS-Eintrag ist, wie HAPM ihn vom Anbieter liest und schreibt.
+ * Was ein DNS-Eintrag ist, wie Tyto ihn vom Anbieter liest und schreibt.
  *
- * Geschrieben wird nur, was HAPM selbst setzt: der CNAME eines Ziels
+ * Geschrieben wird nur, was Tyto selbst setzt: der CNAME eines Ziels
  * (`sync.ts`) und der Adress-Eintrag aus dem Assistenten (`connect.ts`). Die
  * übrigen Einträge einer Zone verwaltet man beim Anbieter.
  *
@@ -43,7 +43,7 @@ export const PROVIDER_RULES: Record<DnsProviderId, ProviderRules> = {
   infoblox: { proxy: false, defaultTtl: null, listsZones: false },
 };
 
-/** Ein Eintrag, wie HAPM ihn führt, bei jedem Anbieter gleich. */
+/** Ein Eintrag, wie Tyto ihn führt, bei jedem Anbieter gleich. */
 export interface DnsRecord {
   /**
    * Die Kennung beim Anbieter. Bei Cloudflare und Infoblox seine eigene, bei
@@ -60,7 +60,7 @@ export interface DnsRecord {
   proxied: boolean;
   priority: number | null;
   comment: string | null;
-  /** Vom Anbieter gepflegt oder dort geschützt (z. B. der SOA): HAPM ändert ihn nicht. */
+  /** Vom Anbieter gepflegt oder dort geschützt (z. B. der SOA): Tyto ändert ihn nicht. */
   locked: boolean;
 }
 

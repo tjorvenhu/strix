@@ -20,7 +20,7 @@
  * - **Ob ein Name frei ist, entscheidet der Nameserver beim Schreiben.** Ein
  *   CNAME entsteht mit der Vorbedingung „unter dem Namen steht nichts"
  *   (RFC 2136, 2.4.5). Ohne sie nimmt ein Nameserver einen CNAME neben anderen
- *   Daten an und wirft ihn still weg (3.4.2.2), und HAPM meldete einen
+ *   Daten an und wirft ihn still weg (3.4.2.2), und Tyto meldete einen
  *   Eintrag, den es nicht gibt. Nach jeder Änderung wird nachgelesen.
  *
  * ── Ein Stern in der Zone antwortet für jeden Namen ──
@@ -81,7 +81,7 @@ export const RFC2136_DEFAULT_TTL = 3600;
 /** Was unter einem Namen gelesen wird. CNAME zuerst: seine Antwort entscheidet, ob es den Namen gibt. */
 const READ_TYPES = [TYPE.CNAME, TYPE.A, TYPE.AAAA, TYPE.TXT, TYPE.MX, TYPE.NS] as const;
 
-/** Was HAPM schreibt. */
+/** Was Tyto schreibt. */
 const WRITE_TYPES = new Set<number>([TYPE.A, TYPE.AAAA, TYPE.CNAME, TYPE.TXT]);
 
 /** Eine Anfrage hin, eine Antwort zurück. Im Test ein nachgestellter Nameserver. */
@@ -263,7 +263,7 @@ export function createRfc2136(
       verdict = verifyTsig(response, key, mac, now);
     } catch {
       throw new ApiError(
-        msg('Der Nameserver {server} hat eine Antwort geschickt, die HAPM nicht lesen kann.', {
+        msg('Der Nameserver {server} hat eine Antwort geschickt, die Tyto nicht lesen kann.', {
           server: serverLabel(access),
         }),
         502
@@ -438,7 +438,7 @@ export function createRfc2136(
     const name = canonicalName(input.name);
     const type = typeCode(input.type);
     if (type === null || !WRITE_TYPES.has(type)) {
-      throw new ApiError(msg('Einen {type}-Eintrag schreibt HAPM über RFC 2136 nicht.', { type: input.type }));
+      throw new ApiError(msg('Einen {type}-Eintrag schreibt Tyto über RFC 2136 nicht.', { type: input.type }));
     }
     if (!within(name, zoneName)) {
       throw new ApiError(msg('{name} liegt nicht in der Zone {zone}.', { name, zone: zoneName }));
@@ -474,7 +474,7 @@ export function createRfc2136(
     const known = decodeRecordId(current.id);
     if (known) return known;
     const type = typeCode(current.type);
-    if (type === null) throw new ApiError(msg('Diesen Eintrag kann HAPM nicht benennen.'), 400);
+    if (type === null) throw new ApiError(msg('Diesen Eintrag kann Tyto nicht benennen.'), 400);
     return { name: canonicalName(current.name), type, rdata: encodeRdata(type, current.content, current.priority) };
   }
 

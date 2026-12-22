@@ -7,7 +7,7 @@
  * „Standard“ nimmt alles aus der Darstellung. „Selbst gestalten“ nimmt nur,
  * was dort nicht gesetzt ist: eine eigene Akzentfarbe, ein eigenes Logo oder
  * „Kein Logo“ und ein eigener Schriftzug gewinnen. Die eigene HTML-Datei
- * bekommt nichts, die Passwortabfrage daneben bleibt die Seite von HAPM und
+ * bekommt nichts, die Passwortabfrage daneben bleibt die Seite von Tyto und
  * folgt damit der Darstellung wie bei „Standard“.
  *
  * Ohne Darstellung (`null`) entsteht Byte für Byte die Seite von vorher.
@@ -110,7 +110,7 @@ export function usesBrandLogo(design: PageDesign, brand: PageBrand | null): bool
 
 /**
  * Was `ui/static/page.ts` bekommt. `design` ist das Design, nach dem die Seite
- * im Aufbau von HAPM entsteht (`builtInDesign`), `fit` kommt aus
+ * im Aufbau von Tyto entsteht (`builtInDesign`), `fit` kommt aus
  * `brandLogoFit`.
  */
 export function brandedTheme(design: PageDesign, brand: PageBrand | null, fit: BrandLogoFit = 'both'): StaticTheme {
@@ -126,7 +126,7 @@ export function brandedTheme(design: PageDesign, brand: PageBrand | null, fit: B
         ...(fit === 'both' && brand.logoDark ? { darkSrc: logoDataUri(brand.logoDark) } : {}),
       };
     } else if (brand.logo || brand.logoTooLarge || brand.name) {
-      // Ein Logo, das nicht passt, oder ein Name ohne Logo: das Zeichen von HAPM
+      // Ein Logo, das nicht passt, oder ein Name ohne Logo: das Zeichen von Tyto
       // gehört nicht auf die Seite eines anderen Namens.
       theme.logo = null;
       if (!theme.brand && brand.name) theme.brand = brand.name;

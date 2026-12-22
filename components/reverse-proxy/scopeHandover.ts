@@ -21,7 +21,7 @@
 export interface ScopeRunHandover {
   /** Der Name der Gruppe, wie er im Marker steht. */
   name: string;
-  /** Die Route antwortet mit einer Liste von Läufen; in HAPM ist es einer. */
+  /** Die Route antwortet mit einer Liste von Läufen; in Tyto ist es einer. */
   runIds: string[];
   action: 'add' | 'remove';
 }

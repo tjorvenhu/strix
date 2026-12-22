@@ -3,9 +3,9 @@
  * Ordner auf dem Server.
  *
  * Im Archiv:
- *  - `manifest.json`  Fassung von HAPM, Zeitpunkt, Fingerabdruck des Schlüssels
+ *  - `manifest.json`  Fassung von Tyto, Zeitpunkt, Fingerabdruck des Schlüssels
  *                     (`./manifest.ts`, seit 0.5)
- *  - `database.sql`   die Datenbank von HAPM (Konten, Einstellungen, Historie)
+ *  - `database.sql`   die Datenbank von Tyto (Konten, Einstellungen, Historie)
  *  - `data/`          `secrets.json`, der Schlüssel zu den verschlüsselten Werten
  *  - `haproxy/`       `/etc/haproxy`: Konfiguration, Zertifikate, Fehlerseiten
  *  - `.acme.sh/`      acme.sh mit Konto, Zertifikaten und Erneuerungseinträgen
@@ -21,8 +21,8 @@
  *
  * Der Ordner liegt auf dem Server, nicht im Container, und er wird in der
  * Oberfläche eingestellt. Ein Container kann sich nachträglich keinen Ordner
- * einbinden. Also startet HAPM für jeden Lauf einen zweiten Container aus dem
- * eigenen Abbild, der die Volumes von HAPM (nur lesend) und den Ordner bekommt
+ * einbinden. Also startet Tyto für jeden Lauf einen zweiten Container aus dem
+ * eigenen Abbild, der die Volumes von Tyto (nur lesend) und den Ordner bekommt
  * und nichts tut, als das Archiv zu schreiben und alte wegzuräumen. So braucht
  * es für einen anderen Ordner weder eine Änderung an Compose noch einen Neustart.
  *
@@ -85,7 +85,7 @@ export interface BackupActor {
 
 /**
  * Wohin ein Archiv geht: in den eingestellten Ordner auf dem Server, oder,
- * nur vor dem Zurückspielen und ohne Ordner, in den Daten-Ordner von HAPM.
+ * nur vor dem Zurückspielen und ohne Ordner, in den Daten-Ordner von Tyto.
  */
 export type BackupTarget =
   | { kind: 'folder'; hostPath: string; keep: number; prune: boolean }
@@ -125,7 +125,7 @@ export const BEFORE_RESTORE_DATA_FILE = 'hapm-before-restore.tar.gz';
 
 const ARCHIVE_NAME = /^hapm-backup-\d{8}-\d{6}(?:-vor-ruecksicherung)?\.tar\.gz(?:\.gpg)?$/;
 
-/** Ein Archiv von HAPM im Ordner, mit oder ohne Zusatz, verschlüsselt oder nicht. */
+/** Ein Archiv von Tyto im Ordner, mit oder ohne Zusatz, verschlüsselt oder nicht. */
 export function isBackupArchiveName(name: string): boolean {
   return ARCHIVE_NAME.test(name);
 }
@@ -286,7 +286,7 @@ async function runHelper(
   encrypt: boolean
 ): Promise<{ output: string; code: number }> {
   const own = ownContainer();
-  if (!own) throw new Error(msgid('HAPM läuft nicht in einem Container. Die Sicherung braucht Docker.'));
+  if (!own) throw new Error(msgid('Tyto läuft nicht in einem Container. Die Sicherung braucht Docker.'));
   const self: any = await engine.inspectContainer(own);
   const folder = target.kind === 'folder';
 
@@ -307,7 +307,7 @@ async function runHelper(
     User: 'root',
     HostConfig: folder
       ? {
-          // Alle Volumes von HAPM, nur lesend. Geschrieben wird allein in den Ordner.
+          // Alle Volumes von Tyto, nur lesend. Geschrieben wird allein in den Ordner.
           VolumesFrom: [`${self.Id}:ro`],
           Binds: [`${target.hostPath}:/backup`],
           NetworkMode: 'none',
@@ -495,7 +495,7 @@ const restoreFlag = globalThis as unknown as { __hapmRestoreRunning?: boolean };
 export async function startBackup(actor: BackupActor): Promise<BackupRun> {
   const settings = await getBackupSettings();
   if (!settings.hostPath) throw new ApiError(msg('Es ist kein Ordner für die Sicherung eingestellt.'));
-  if (!ownContainer()) throw new ApiError(msg('HAPM läuft nicht in einem Container. Die Sicherung braucht Docker.'));
+  if (!ownContainer()) throw new ApiError(msg('Tyto läuft nicht in einem Container. Die Sicherung braucht Docker.'));
   if (restoreFlag.__hapmRestoreRunning) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
   if (!claimBackupLock()) throw new ApiError(msg('Es läuft schon eine Sicherung.'), 409);
 
@@ -528,7 +528,7 @@ export async function listBackupRuns(limit = 20): Promise<BackupRun[]> {
   return listDocuments<BackupRun>(BACKUP_RUNS, [Query.orderDesc('startedAt'), Query.limit(limit)]);
 }
 
-export const BACKUP_INTERRUPTED = msgid('HAPM wurde während der Sicherung neu gestartet.');
+export const BACKUP_INTERRUPTED = msgid('Tyto wurde während der Sicherung neu gestartet.');
 
 /** Beim Start: ein offener Lauf ist mit dem vorigen Prozess gestorben. Gibt die Kennungen dieser Läufe zurück. */
 export async function reconcileBackupRuns(): Promise<string[]> {

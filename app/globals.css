@@ -1,5 +1,5 @@
 /*
- * Das Stylesheet von HAPM.
+ * Das Stylesheet von Tyto.
  *
  * Das Design liegt unter `ui/`: `tool.css` bringt den Rahmen (Seitenleiste,
  * Menüs, Schublade), den Wortschatz der Seiten (Knöpfe, Felder, Karten,
@@ -17,7 +17,7 @@
 /* Die Schrift lädt `next/font` (app/layout.tsx) und legt sie als Variable an
    `<html>`. `ui/css/` nennt sie beim Namen, und den vergibt `next/font` selbst. */
 :root {
-  --font-sans: var(--font-instrument-sans, 'Instrument Sans'), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 /* ── Reverse-Proxy-Karte ──
@@ -35,7 +35,7 @@
    passte keine zweite Reihe mehr auf den Bildschirm. */
 .rp-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-sm);
+  border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow-sm);
   display: flex; flex-direction: column; gap: 8px; min-width: 0;
   transition: border-color var(--transition), box-shadow var(--transition);
 }
@@ -74,7 +74,7 @@
 }
 
 /* Die Adresse eines Ziels in der Backend-Zeile: dieselbe Schrift wie in der Datei. */
-.rp-row-address { font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace; font-size: 0.8125rem; }
+.rp-row-address { font-family: var(--font-mono); font-size: 0.8125rem; }
 
 /* EINE Zeile, nie zwei: `nowrap` plus abgeschnittene Marken halten alle Karten
    einer Reihe auf derselben Höhe. Was nicht hineinpasst, zählt die Komponente
@@ -86,7 +86,7 @@
 
 .rp-tag {
   display: inline-flex; align-items: center; gap: 7px; flex-shrink: 1; min-width: 0;
-  padding: 7px 12px; border-radius: 10px;
+  padding: 7px 12px; border-radius: var(--radius);
   background: var(--accent-light); color: var(--accent);
   font-size: 0.8125rem; font-weight: 500; max-width: 100%;
   white-space: nowrap;
@@ -148,7 +148,7 @@
 .rp-section-toggle:hover { color: var(--accent); }
 
 .rp-section-count {
-  margin-left: auto; padding: 1px 8px; border-radius: 20px;
+  margin-left: auto; padding: 1px 8px; border-radius: var(--radius);
   background: var(--bg-alt); color: var(--text-secondary);
   font-size: 0.75rem; font-weight: 600;
 }
@@ -157,12 +157,12 @@
 
 .rp-row {
   display: flex; align-items: center; gap: 10px; min-width: 0;
-  padding: 6px 10px; border: 1px solid var(--border); border-radius: 12px;
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius);
 }
 
 .rp-row-icon {
   display: grid; place-items: center; flex-shrink: 0;
-  width: 24px; height: 24px; border-radius: 7px;
+  width: 24px; height: 24px; border-radius: var(--radius);
   background: var(--accent-light); color: var(--accent);
 }
 
@@ -173,9 +173,9 @@
 
 .rp-chip {
   display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
-  padding: 5px 10px; border-radius: 8px;
+  padding: 5px 10px; border-radius: var(--radius);
   background: var(--bg-warm); color: var(--text-secondary);
-  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace; font-size: 0.8125rem;
+  font-family: var(--font-mono); font-size: 0.8125rem;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
@@ -203,7 +203,7 @@
 
 .rp-action {
   display: grid; place-items: center; cursor: pointer;
-  width: 38px; height: 34px; border-radius: 8px;
+  width: 38px; height: 34px; border-radius: var(--radius);
   border: 1px solid var(--border); background: var(--surface);
   color: var(--text-secondary);
   transition: border-color var(--transition), background var(--transition), color var(--transition);
@@ -273,7 +273,7 @@ a.rp-action { color: var(--text-secondary); text-decoration: none; }
 
 .activity-pill {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 14px; border-radius: 999px;
+  padding: 8px 14px; border-radius: var(--radius);
   background: var(--surface); border: 1px solid var(--border);
   box-shadow: var(--shadow-lg); cursor: pointer;
   font-size: 0.8125rem; font-weight: 500; color: var(--text);
@@ -380,7 +380,7 @@ a.rp-action { color: var(--text-secondary); text-decoration: none; }
  * Tabelle: bei Adressen untereinander soll die Stelle einer Ziffer etwas
  * bedeuten, und ein Pfad ist Code. */
 .ranking-mono {
-  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 0.8rem;
 }
 
@@ -426,7 +426,7 @@ button.sys-back:hover { color: var(--accent-hover); }
 }
 
 .form-textarea.mono {
-  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem; line-height: 1.55;
   white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 2;
 }
@@ -435,7 +435,7 @@ button.sys-back:hover { color: var(--accent-hover); }
 
 .hapm-placeholders code {
   padding: 1px 6px; border-radius: var(--radius); background: var(--surface-muted);
-  font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace; font-size: 0.75rem; color: var(--text);
+  font-family: var(--font-mono); font-size: 0.75rem; color: var(--text);
 }
 
 /* „Vorlage einsetzen" steht in der Zeile des Labels, rechts. */

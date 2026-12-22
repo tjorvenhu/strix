@@ -4,7 +4,7 @@ import type { SSHConnectionConfig } from './ssh';
 import type { Server } from './types';
 
 /**
- * Die eine Maschine, die HAPM verwaltet.
+ * Die eine Maschine, die Tyto verwaltet.
  *
  * `lib/haproxy/` fragt überall nach einem Server über seine Kennung. Es gibt
  * genau einen, und er steht in keiner Tabelle.

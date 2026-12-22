@@ -11,9 +11,9 @@ import {
 } from '@/lib/updates/bundle';
 
 /**
- * Die Fassungen, die HAPM mitbringt, stehen in `lib/updates/bundle.json`. Was
+ * Die Fassungen, die Tyto mitbringt, stehen in `lib/updates/bundle.json`. Was
  * Compose bei der Installation holt und was das Dockerfile unter `/opt/acme.sh`
- * legt, muss dasselbe sein: sonst tauschte HAPM gleich nach der Installation
+ * legt, muss dasselbe sein: sonst tauschte Tyto gleich nach der Installation
  * die Container, die Compose eben angelegt hat.
  */
 

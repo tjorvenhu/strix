@@ -1,14 +1,14 @@
 /**
- * Reverse-Proxy-Läufe, die ein Neustart von HAPM zerrissen hat.
+ * Reverse-Proxy-Läufe, die ein Neustart von Tyto zerrissen hat.
  *
- * Der ganze Vorgang läuft IM Prozess von HAPM, Kommando für Kommando. Stirbt
+ * Der ganze Vorgang läuft IM Prozess von Tyto, Kommando für Kommando. Stirbt
  * der Prozess, stirbt der Vorgang mit ihm: eine `running`-Zeile beim Start ist
  * ohne jede Rückfrage tot.
  *
  * Was auf der Maschine angekommen ist, sagt der letzte erfolgreiche Schritt.
  * Die Schrittliste wird deshalb nach jedem Schritt geschrieben und nicht erst
  * am Ende (siehe `ProvisionReporter`) — genau für diesen Fall. Zurückgerollt
- * wird nichts: HAPM weiß nach dem Neustart nicht mehr, ob das
+ * wird nichts: Tyto weiß nach dem Neustart nicht mehr, ob das
  * abgebrochene `cp` durchkam, und ein Rollback auf Verdacht wäre auf einem
  * Reverse-Proxy die Sorte Handlung, die fremde Domains offline nimmt. Die
  * Seite liest die Konfiguration ohnehin bei jedem Aufruf direkt von der
@@ -22,7 +22,7 @@ import { msgid } from '../i18n/translate';
 
 /** Gespeichert als deutscher Schlüssel, die Seite übersetzt ihn beim Zeigen. */
 const INTERRUPTED = msgid(
-  'HAPM wurde neu gestartet, während der Vorgang lief. Die Schritte unten sind die, die noch abgeschlossen wurden; ob der letzte begonnene durchkam, sagt die Konfiguration von HAProxy.'
+  'Tyto wurde neu gestartet, während der Vorgang lief. Die Schritte unten sind die, die noch abgeschlossen wurden; ob der letzte begonnene durchkam, sagt die Konfiguration von HAProxy.'
 );
 
 export async function reconcileOrphanedHaproxyRuns(): Promise<void> {

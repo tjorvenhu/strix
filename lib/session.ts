@@ -65,7 +65,7 @@ export async function getSession(): Promise<Session> {
     name: result.user.name,
     // Ohne eingerichteten zweiten Faktor gibt es nichts zu bestätigen.
     twoFactorVerified: (await has2FAEnabled(userId)) ? await check2FAVerified(userId, token) : true,
-    // In HAPM ist der zweite Faktor freiwillig.
+    // In Tyto ist der zweite Faktor freiwillig.
     twoFactorSetupRequired: false,
     csrfToken: csrfFor(token),
   });
@@ -94,7 +94,7 @@ export async function requireSession(): Promise<Session> {
  * Für alles, was einen neuen Zugang zum Konto anlegt oder einen vorhandenen
  * verwaltet (Passkeys).
  *
- * Heute dasselbe wie `requireSession`: der zweite Faktor ist in HAPM
+ * Heute dasselbe wie `requireSession`: der zweite Faktor ist in Tyto
  * freiwillig, und wer keinen hat, hat mit dem Passwort alles gezeigt, was das
  * Konto verlangt. Die Funktion steht trotzdem für sich, damit diese Routen
  * sagen, was sie meinen, und damit eine spätere Pflicht zum zweiten Faktor an

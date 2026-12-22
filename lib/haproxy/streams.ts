@@ -344,7 +344,7 @@ export function parseBindPorts(text: string): { port: number; section: string }[
  *
  * `null` heißt **unbekannt** und nicht „keiner": eine leere Ausgabe kommt
  * daher, dass `ss` fehlt oder nichts liefert, denn es lauscht immer mindestens
- * HAPM selbst. Ein leeres Ergebnis als „alle Ports frei" zu lesen wäre eine
+ * Tyto selbst. Ein leeres Ergebnis als „alle Ports frei" zu lesen wäre eine
  * beruhigende Zahl ohne Deckung: die Prüfung ginge dann still durch und der
  * Reload scheiterte.
  *

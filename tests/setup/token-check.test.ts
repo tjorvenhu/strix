@@ -90,8 +90,8 @@ describe('checkDnsToken für Infoblox', () => {
     });
   });
 
-  it('liest ein Zertifikat, dem HAPM nicht vertraut, als Ablehnung der Eingabe', async () => {
-    probes.infoblox.mockRejectedValue(new ApiError(msg('Dem Zertifikat der Appliance {server} vertraut HAPM nicht.', { server: 'x' }), 502));
+  it('liest ein Zertifikat, dem Tyto nicht vertraut, als Ablehnung der Eingabe', async () => {
+    probes.infoblox.mockRejectedValue(new ApiError(msg('Dem Zertifikat der Appliance {server} vertraut Tyto nicht.', { server: 'x' }), 502));
     expect((await checkDnsToken('dns_infoblox', INFOBLOX)).result).toBe('rejected');
   });
 

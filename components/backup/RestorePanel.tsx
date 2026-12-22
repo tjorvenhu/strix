@@ -120,7 +120,7 @@ interface Props {
 /**
  * Die Karte „Sicherung zurückspielen" auf der Seite „Sicherung". Der Ablauf
  * steht in `lib/backup/restore.ts`. Der laufende Vorgang steht im Fenster der
- * Läufe (`components/runs/`): dort wartet er auch auf den Neustart von HAPM und
+ * Läufe (`components/runs/`): dort wartet er auch auf den Neustart von Tyto und
  * lädt danach die Seite neu. Ohne Sitzung führt das Neuladen zur Anmeldung.
  */
 export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }: Props) {
@@ -187,7 +187,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
       notify({
         variant: 'error',
         title: failedTitle,
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
       return null;
     } finally {
@@ -214,7 +214,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
       notify({
         variant: 'error',
         title: t('Hochladen fehlgeschlagen'),
-        message: t('Das Archiv ist größer als {max}. So groß wird eine Sicherung von HAPM nicht.', {
+        message: t('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Tyto nicht.', {
           max: formatBytes(locale, data.maxBytes),
         }),
       });
@@ -254,16 +254,16 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
     if (!data) return;
     const where =
       data.beforeTarget.kind === 'folder'
-        ? t('Vorher sichert HAPM den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.', {
+        ? t('Vorher sichert Tyto den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.', {
             path: data.beforeTarget.path,
           })
-        : t('Vorher sichert HAPM den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.', {
+        : t('Vorher sichert Tyto den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.', {
             path: data.beforeTarget.path,
           });
     const confirmed = await confirm({
       title: t('Sicherung zurückspielen?'),
       message: `${t(
-        'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. HAPM startet dafür kurz neu.'
+        'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Tyto startet dafür kurz neu.'
       )} ${where}`,
       confirmLabel: t('Zurückspielen'),
       variant: 'danger',
@@ -308,7 +308,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
           {offline ? (
             <div className="alert alert-warning">
               <AlertTriangle size={16} strokeWidth={1.5} />
-              <span>{t('HAPM antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
+              <span>{t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
             </div>
           ) : loadError ? (
             <div className="alert alert-danger"><ErrorNote text={loadError} /></div>
@@ -333,7 +333,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
         {!data.available && (
           <div className="alert alert-warning">
             <AlertTriangle size={16} strokeWidth={1.5} />
-            <span>{t('Das Zurückspielen braucht Docker. HAPM läuft gerade nicht in einem Container.')}</span>
+            <span>{t('Das Zurückspielen braucht Docker. Tyto läuft gerade nicht in einem Container.')}</span>
           </div>
         )}
 
@@ -363,7 +363,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               <dd>{staged.source === 'folder' ? t('Aus dem Ordner {path}', { path: hostPath ?? '' }) : t('Hochgeladen')}</dd>
               <dt>{t('Gesichert am')}</dt>
               <dd>{archiveTime(staged.check.createdAt, staged.check.createdLocal, locale)}</dd>
-              <dt>{t('Fassung von HAPM')}</dt>
+              <dt>{t('Fassung von Tyto')}</dt>
               <dd>
                 {staged.check.version ?? (
                   <span className="hapm-muted">
@@ -410,13 +410,13 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                   <AlertTriangle size={16} strokeWidth={1.5} />
                   <span>
                     {t(
-                      'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. HAPM startet dafür kurz neu.'
+                      'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Tyto startet dafür kurz neu.'
                     )}{' '}
                     {data.beforeTarget.kind === 'folder'
-                      ? t('Vorher sichert HAPM den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.', {
+                      ? t('Vorher sichert Tyto den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.', {
                           path: data.beforeTarget.path,
                         })
-                      : t('Vorher sichert HAPM den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.', {
+                      : t('Vorher sichert Tyto den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.', {
                           path: data.beforeTarget.path,
                         })}{' '}
                     {data.beforeTarget.encrypted && (
@@ -537,7 +537,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                         : t('Stand nach dem letzten Lauf.')}
                   <InfoHint
                     text={t(
-                      'HAPM liest den Ordner nicht laufend. Die Liste stammt aus dem letzten Lauf. Was danach von Hand entfernt oder dazugelegt wurde, steht hier nicht.'
+                      'Tyto liest den Ordner nicht laufend. Die Liste stammt aus dem letzten Lauf. Was danach von Hand entfernt oder dazugelegt wurde, steht hier nicht.'
                     )}
                   />
                 </span>
@@ -634,7 +634,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                 {t('Archiv hochladen')}
               </button>
               <span className="form-hint">
-                {t('Ein Archiv von HAPM (.tar.gz oder .tar.gz.gpg), höchstens {max}.', {
+                {t('Ein Archiv von Tyto (.tar.gz oder .tar.gz.gpg), höchstens {max}.', {
                   max: formatBytes(locale, data.maxBytes),
                 })}
                 <InfoHint

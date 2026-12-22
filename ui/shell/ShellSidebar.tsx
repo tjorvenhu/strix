@@ -1,29 +1,53 @@
 "use client"
 
-import { useEffect, useState, type MouseEvent } from "react"
-import Image from "next/image"
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react"
 import Link from "next/link"
-import { Menu, Search, X } from "lucide-react"
+import { ChevronsLeft, ChevronsRight, Menu, Search, X } from "lucide-react"
+import { Logo } from "../primitives/Logo"
 import { useT } from "@/lib/i18n/react"
 import { ShellSidebarPanel, type ShellSidebarPanelProps } from "./ShellSidebarPanel"
+import { ThemeToggle } from "./ThemeToggle"
 
 export type { ShellNavArea, ShellNavGroup, ShellNavSection, ShellCount } from "./ShellSidebarPanel"
 
-type Props = Omit<ShellSidebarPanelProps, "headerEnd" | "search" | "badge"> & {
-  /** Kennzeichnung neben dem Logo: ein Wort mit Symbol. */
-  badge?: ShellSidebarPanelProps["badge"]
+type Props = Omit<ShellSidebarPanelProps, "footer" | "narrow"> & {
+  /** Das Logo in der Kopfzeile. Vorgabe: das eingestellte. */
+  logo?: ReactNode
+  /** Öffnet die Suche in einem Dialog. Zeigt das Feld „Suchen". */
+  onSearch?: () => void
+  /** Zustände in der Kopfzeile (`ShellStatus`). */
+  status?: ReactNode
+  /** Rechts in der Kopfzeile, nach dem Umschalter der Farben: das Profil. */
+  profile?: ReactNode
+  /** Klein am Fuß der Leiste, etwa die Fassung. */
+  version?: string
+}
+
+const NARROW_KEY = "hapm-nav-narrow"
+
+function readNarrow(): boolean {
+  try {
+    return window.localStorage.getItem(NARROW_KEY) === "1"
+  } catch {
+    return false
+  }
 }
 
 /**
- * Seitenleiste des App-Rahmens. Ab 1024 px steht sie links, darunter liegt sie in
- * einer Schublade hinter dem Menü-Knopf der Kopfzeile.
+ * Kopfzeile und Seitenleiste des App-Rahmens.
  *
- * Der Inhalt (Logo, Suche, Bereiche, Fuß) kommt aus `ShellSidebarPanel`. Der
- * Aufrufer gibt nur die Gliederung herein.
+ * Die Kopfzeile geht über die ganze Breite: Menü-Knopf, Logo, Suche, Zustände,
+ * Farben, Profil. Ab 1024 px macht der Knopf die Leiste schmal (nur Symbole, der
+ * Name als Tooltip), darunter öffnet er sie als Schublade. Gemerkt wird das je
+ * Browser. Die Hülle entsteht erst im Browser, nach der Sitzung (`ToolShell`):
+ * deshalb darf der erste Stand aus dem Speicher kommen.
+ *
+ * Der Inhalt der Leiste kommt aus `ShellSidebarPanel`.
  */
-export function ShellSidebar({ onSearch, ...panel }: Props) {
+export function ShellSidebar({ onSearch, logo, status, profile, version, ...panel }: Props) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
+  const [narrow, setNarrow] = useState(readNarrow)
 
   useEffect(() => {
     if (!open) return
@@ -38,32 +62,60 @@ export function ShellSidebar({ onSearch, ...panel }: Props) {
     }
   }, [open])
 
+  function toggleNarrow() {
+    const next = !narrow
+    setNarrow(next)
+    try {
+      window.localStorage.setItem(NARROW_KEY, next ? "1" : "0")
+    } catch {
+      // Ohne Speicher gilt es bis zum Neuladen.
+    }
+  }
+
   // Ein Klick auf einen Link schließt die Schublade. Kein Effekt auf `pathname`:
   // der liefe erst nach dem Seitenwechsel und setzte Zustand im Effekt.
   function closeOnLink(event: MouseEvent<HTMLElement>) {
     if ((event.target as HTMLElement).closest("a")) setOpen(false)
   }
 
+  const narrowLabel = narrow ? t("Leiste ausklappen") : t("Leiste einklappen")
+
   return (
     <>
       <header className="shell-topbar">
         <button
           type="button"
-          className="shell-icon-btn"
+          className="shell-icon-btn shell-topbar__drawer"
           aria-label={open ? t("Navigation schließen") : t("Navigation öffnen")}
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
         >
           {open ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
         </button>
+        <button
+          type="button"
+          className="shell-icon-btn shell-topbar__narrow"
+          aria-label={narrowLabel}
+          aria-expanded={!narrow}
+          onClick={toggleNarrow}
+        >
+          <Menu size={20} strokeWidth={1.5} />
+        </button>
         <Link href={panel.root} className="shell-topbar__logo">
-          {panel.logo ?? <Image src="/hapm-logo.svg" alt="HAPM" width={132} height={26} />}
+          {logo ?? <Logo width={104} />}
         </Link>
         {onSearch && (
-          <button type="button" className="shell-icon-btn shell-topbar__search" aria-label={t("Suche öffnen")} onClick={onSearch}>
-            <Search size={18} strokeWidth={1.5} />
+          <button type="button" className="shell-search" aria-label={t("Suche öffnen")} onClick={onSearch}>
+            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span className="shell-search__label">{t("Suchen")}</span>
+            <kbd className="shell-search__kbd">{t("Strg K")}</kbd>
           </button>
         )}
+        <div className="shell-topbar__end">
+          {status && <div className="shell-topbar__status">{status}</div>}
+          <ThemeToggle />
+          {profile}
+        </div>
       </header>
 
       <div
@@ -73,22 +125,40 @@ export function ShellSidebar({ onSearch, ...panel }: Props) {
       />
 
       <aside
-        className={open ? "app-shell__sidebar app-shell__sidebar--open" : "app-shell__sidebar"}
+        className={["app-shell__sidebar", open ? "app-shell__sidebar--open" : "", narrow ? "app-shell__sidebar--narrow" : ""].join(" ")}
         aria-label={t("Seitenleiste")}
         onClick={closeOnLink}
       >
         <ShellSidebarPanel
           {...panel}
-          onSearch={
-            onSearch
-              ? () => {
-                  setOpen(false)
-                  onSearch()
-                }
-              : undefined
+          narrow={narrow}
+          footer={
+            <>
+              {version && <span className="shell-sidebar__version">{version}</span>}
+              <button
+                type="button"
+                className="shell-icon-btn shell-sidebar__collapse"
+                aria-label={narrowLabel}
+                aria-expanded={!narrow}
+                onClick={toggleNarrow}
+              >
+                {narrow ? <ChevronsRight size={16} strokeWidth={1.5} /> : <ChevronsLeft size={16} strokeWidth={1.5} />}
+              </button>
+            </>
           }
         />
       </aside>
     </>
+  )
+}
+
+/** Ein Zustand in der Kopfzeile: Punkt, Name, Wert. `unknown` ist grau, nicht grün. */
+export function ShellStatus({ tone, label, value }: { tone: "ok" | "warning" | "danger" | "unknown"; label: string; value: string }) {
+  return (
+    <span className="shell-status">
+      <span className={`shell-status__dot shell-status__dot--${tone}`} aria-hidden="true" />
+      {label}
+      <span className="shell-status__value">{value}</span>
+    </span>
   )
 }

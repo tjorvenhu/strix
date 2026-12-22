@@ -17,7 +17,7 @@ import { SYNC_PROTOCOL, type NodeReport, type SyncWarning } from './types';
 /** Warum eine Gegenstelle nichts annimmt, als Satz. `null`: sie nimmt an. */
 export function refusalOf(report: NodeReport, ownNodeId: string): string | null {
   if (report.protocol !== SYNC_PROTOCOL) {
-    return `${report.name} spricht eine andere Fassung des Abgleichs (${report.protocol} statt ${SYNC_PROTOCOL}). Beide Knoten brauchen dieselbe Fassung von HAPM.`;
+    return `${report.name} spricht eine andere Fassung des Abgleichs (${report.protocol} statt ${SYNC_PROTOCOL}). Beide Knoten brauchen dieselbe Fassung von Tyto.`;
   }
   if (report.nodeId === ownNodeId) return 'Die Adresse führt zu diesem Knoten selbst.';
   if (report.role === 'primary') {

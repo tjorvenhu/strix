@@ -216,7 +216,7 @@ export default function ReverseProxyPage() {
       notify({
         variant: 'error',
         title: t('Anlegen fehlgeschlagen'),
-        message: errorText(err, t('HAPM hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setCreating(false);
@@ -344,7 +344,7 @@ export default function ReverseProxyPage() {
                     const services = servicesInScope(proxies, page.scope).length;
                     const streams = streamsInScope(proxies, page.scope).length;
                     const count = services + streams;
-                    // Die Gruppe, über die HAPM selbst erreichbar ist. Erkannt an `publicUrl`
+                    // Die Gruppe, über die Tyto selbst erreichbar ist. Erkannt an `publicUrl`
                     // (`surface`) und nicht am Namen, wie der Schutz in `protected.ts`.
                     const system = !!page.surface;
                     return (
@@ -352,7 +352,7 @@ export default function ReverseProxyPage() {
                         <EntityCard
                           icon={system ? <ShieldCheck size={17} /> : <Globe size={17} />}
                           name={page.title}
-                          subtitle={system ? t('Gruppe von HAPM') : t('Gruppe')}
+                          subtitle={system ? t('Gruppe von Tyto') : t('Gruppe')}
                           tone={system ? 'system' : undefined}
                           badge={<ChevronRight size={16} className="entity-card-chevron" />}
                         >
@@ -373,11 +373,11 @@ export default function ReverseProxyPage() {
                               <EntityTag
                                 icon={<ShieldCheck size={13} />}
                                 tooltip={t(
-                                  'HAPM ist über ein Ziel dieser Gruppe erreichbar ({url}). Sie lässt sich nicht entfernen.',
+                                  'Tyto ist über ein Ziel dieser Gruppe erreichbar ({url}). Sie lässt sich nicht entfernen.',
                                   { url: page.surface.url }
                                 )}
                               >
-                                <span>{t('Oberfläche von HAPM')}</span>
+                                <span>{t('Oberfläche von Tyto')}</span>
                               </EntityTag>
                             </EntityTags>
                           )}
@@ -446,7 +446,7 @@ export default function ReverseProxyPage() {
                     {!proxy.error && !proxy.acmeReady && (
                       <EntityTag
                         tooltip={t(
-                          'Ohne acme.sh und Zertifikatsverzeichnis lässt sich kein Ziel mit Domain anlegen. HAPM richtet beides beim Start selbst ein.'
+                          'Ohne acme.sh und Zertifikatsverzeichnis lässt sich kein Ziel mit Domain anlegen. Tyto richtet beides beim Start selbst ein.'
                         )}
                         danger
                       >
@@ -456,7 +456,7 @@ export default function ReverseProxyPage() {
                     {!proxy.error && (proxy.baseConfigMissing ?? 0) > 0 && (
                       <EntityTag
                         tooltip={t(
-                          'In haproxy.cfg fehlen Zeilen, die HAPM heute in die Grundkonfiguration schreibt. Unter Einstellungen lassen sie sich einzeln übernehmen.'
+                          'In haproxy.cfg fehlen Zeilen, die Tyto heute in die Grundkonfiguration schreibt. Unter Einstellungen lassen sie sich einzeln übernehmen.'
                         )}
                       >
                         <Link href="/reverse-proxy/einstellungen?bereich=grundkonfiguration">

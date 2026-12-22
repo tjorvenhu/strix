@@ -1,7 +1,7 @@
 /**
  * Wer den Zugriffsschutz speichert, soll sich damit nicht selbst aussperren.
  *
- * Die Oberfläche von HAPM läuft über dasselbe HAProxy. Eine Sperre auf die
+ * Die Oberfläche von Tyto läuft über dasselbe HAProxy. Eine Sperre auf die
  * eigene Adresse oder das eigene Land wirkte also nach dem Neuladen auch auf
  * die Seite, auf der man sie zurücknehmen könnte. Abgelehnt wird deshalb vor
  * dem Vorgang, mit dem Grund und dem Ausweg.

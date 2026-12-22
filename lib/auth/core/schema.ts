@@ -1,8 +1,8 @@
 /**
  * Die Tabellen, die Better-Auth erwartet — als Drizzle-Schema.
  *
- * Ihre Form gibt die Bibliothek vor, nicht HAPM. Deshalb liegen sie hier beim
- * Anmeldedienst und nicht bei den Daten von HAPM (`lib/db`): ändert ein
+ * Ihre Form gibt die Bibliothek vor, nicht Tyto. Deshalb liegen sie hier beim
+ * Anmeldedienst und nicht bei den Daten von Tyto (`lib/db`): ändert ein
  * Better-Auth-Update eine Tabelle, ist das die eine Stelle, die mitzieht.
  * Angelegt werden sie durch `lib/db/auth-tables.ts`.
  *
@@ -13,7 +13,7 @@
  * statt einer Fehlermeldung — die stillste Art, eine Abfrage falsch zu
  * beantworten. `session` und `account` sind nicht reserviert, werden hier aber
  * mitgezogen, weil ein Präfix die Tabellen der Anmeldung in `\dt` beieinander
- * hält, statt sie zwischen die Tabellen von HAPM zu mischen.
+ * hält, statt sie zwischen die Tabellen von Tyto zu mischen.
  *
  * Das kostet nichts: der `drizzleAdapter` bekommt die Tabellenobjekte über
  * `authSchemaMap()` und nimmt den physischen Namen von dort. Die Modellnamen
@@ -77,7 +77,7 @@ export const authUserColumns = {
  * Tabellen der Anmeldung deshalb in ein eigenes Schema.
  *
  * Ohne Argument liegen die Tabellen in dem Schema, das der Suchpfad vorgibt,
- * also üblicherweise "public". So benutzt HAPM sie, und das ist Absicht: eine
+ * also üblicherweise "public". So benutzt Tyto sie, und das ist Absicht: eine
  * bestehende Datenbank soll sich durch ein Update nicht verschieben. Ein
  * Update, das die Tabellenauflösung ändert, ist genau die Art Überraschung,
  * die eine Anmeldung stilllegt.
@@ -246,7 +246,7 @@ export function createAuthTables(schemaName?: string) {
 /**
  * Die Tabellen im Vorgabeschema.
  *
- * Das sind die Tabellen, mit denen HAPM arbeitet: `createAuth` nimmt sie,
+ * Das sind die Tabellen, mit denen Tyto arbeitet: `createAuth` nimmt sie,
  * wenn unter `tables` nichts anderes steht.
  */
 export const { authUsers, authSessions, authAccounts, authVerifications, authTwoFactors, authPasskeys } =

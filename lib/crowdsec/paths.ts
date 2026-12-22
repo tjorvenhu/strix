@@ -26,7 +26,7 @@ export const CROWDSEC_PROFILE = 'crowdsec';
 
 /**
  * Ob der Stack CrowdSec mitbringt. Compose reicht `COMPOSE_PROFILES` als
- * `HAPM_COMPOSE_PROFILES` durch, auch leer. Fehlt die Variable ganz, läuft HAPM
+ * `HAPM_COMPOSE_PROFILES` durch, auch leer. Fehlt die Variable ganz, läuft Tyto
  * mit einer `docker-compose.yml` von davor: dort gehörte CrowdSec dazu, außer
  * `HAPM_CROWDSEC_OFF` war gesetzt. Ein Update nur des Abbilds ändert an der
  * Datei nichts: die Container sind dann noch da, und `retireLegacyCrowdsec`
@@ -42,7 +42,7 @@ export function crowdsecInStack(): boolean {
 
 /**
  * Ob CrowdSec auf dieser Installation da ist: nicht abgewählt UND der Ordner
- * eingebunden. Ohne Ordner läuft HAPM mit einer `docker-compose.yml` von vor
+ * eingebunden. Ohne Ordner läuft Tyto mit einer `docker-compose.yml` von vor
  * CrowdSec; dann gibt es auch die Container nicht, und die Oberfläche blendet
  * CrowdSec aus wie bei einer abgewählten Installation. Nachrüsten:
  * `install.sh` erneut ausführen (docs/crowdsec.md).
@@ -68,7 +68,7 @@ export function crowdsecDisabled(): boolean {
 
 export const DISABLED_FILE = 'hapm-disabled';
 
-/** Ob HAPM mit einer `docker-compose.yml` von vor dem Profil `crowdsec` läuft. */
+/** Ob Tyto mit einer `docker-compose.yml` von vor dem Profil `crowdsec` läuft. */
 export function legacyCompose(): boolean {
   return process.env.HAPM_COMPOSE_PROFILES === undefined;
 }
@@ -107,7 +107,7 @@ export function crowdsecUsable(): boolean {
   return crowdsecInstalled() && !crowdsecSwitchingOff();
 }
 
-/** Der Ordner im HAPM-Container, in dem die Dateien für beide Container liegen
+/** Der Ordner im Tyto-Container, in dem die Dateien für beide Container liegen
  *  (auf dem Server `HAPM_STORAGE/crowdsec`). */
 export function crowdsecDir(): string {
   return process.env.HAPM_CROWDSEC_DIR || '/crowdsec';
@@ -122,7 +122,7 @@ export function spoaAddress(): string {
 
 /** Unter diesem Namen meldet sich der Bouncer bei der lokalen API an. */
 export const BOUNCER_NAME = 'hapm';
-/** Die Freigabeliste, die HAPM führt. Andere Listen werden gelesen, nicht geändert. */
+/** Die Freigabeliste, die Tyto führt. Andere Listen werden gelesen, nicht geändert. */
 export const ALLOWLIST_NAME = 'hapm';
 
 export const ACQUIS_FILE = 'config/acquis.d/hapm.yaml';

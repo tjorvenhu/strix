@@ -21,7 +21,7 @@ import type { AddressMoveStage } from '@/lib/types';
 import '@/app/setup/setup.css';
 
 /**
- * Die Adresse von HAPM ändern, als Assistent in einem Fenster: Adresse,
+ * Die Adresse von Tyto ändern, als Assistent in einem Fenster: Adresse,
  * Prüfung, Umzug, dann der Weg zur neuen Adresse. Aufbau und Abschluss wie
  * in der Einrichtung (`app/setup`), der Ablauf in `lib/address-move/`.
  *
@@ -136,7 +136,7 @@ export default function AddressMoveWizard({
     const ok = await confirm({
       title: t('Nur die Adresse eintragen?'),
       message: t(
-        'HAPM legt dann weder Zertifikat noch Ziel an und lässt das alte Ziel stehen. Das passt, wenn HAPM hinter einem anderen Reverse-Proxy steht. Alle hinterlegten Passkeys werden entfernt.'
+        'Tyto legt dann weder Zertifikat noch Ziel an und lässt das alte Ziel stehen. Das passt, wenn Tyto hinter einem anderen Reverse-Proxy steht. Alle hinterlegten Passkeys werden entfernt.'
       ),
       confirmLabel: t('Nur eintragen'),
       variant: currentUrl ? 'warning' : 'default',
@@ -183,7 +183,7 @@ export default function AddressMoveWizard({
     const address = (recordAddress ?? view.serverAddresses[0] ?? '').trim();
     const ok = await confirm({
       title: t('DNS-Eintrag anlegen?'),
-      message: t('HAPM legt in der Zone {zone} den Eintrag {domain} → {address} an.', {
+      message: t('Tyto legt in der Zone {zone} den Eintrag {domain} → {address} an.', {
         zone: check.zone?.name ?? '',
         domain: check.domain,
         address,
@@ -311,7 +311,7 @@ export default function AddressMoveWizard({
       <div className="modal hapm-move">
         <div className="modal-header">
           <h2 className="modal-title">
-            {done ? t('Umzug abgeschlossen') : initial.currentUrl ? t('Adresse von HAPM ändern') : t('Adresse von HAPM einrichten')}
+            {done ? t('Umzug abgeschlossen') : initial.currentUrl ? t('Adresse von Tyto ändern') : t('Adresse von Tyto einrichten')}
           </h2>
           <button type="button" className="modal-close" onClick={onClose} aria-label={t('Dialog schließen')} disabled={busy}>
             <X size={18} />
@@ -333,13 +333,13 @@ export default function AddressMoveWizard({
               {step === 'address' && (
                 <form id="hapm-move-address" className="hapm-move-step hapm-step-enter" onSubmit={toCheck}>
                   <div className="hapm-move-lead">
-                    <h3>{t('Unter welcher Domain soll HAPM erreichbar sein?')}</h3>
+                    <h3>{t('Unter welcher Domain soll Tyto erreichbar sein?')}</h3>
                     <p>
                       {currentUrl
-                        ? t('Bisher: {url}. HAPM stellt das Zertifikat aus, legt das Ziel an und entfernt danach das alte.', {
+                        ? t('Bisher: {url}. Tyto stellt das Zertifikat aus, legt das Ziel an und entfernt danach das alte.', {
                             url: currentUrl,
                           })
-                        : t('HAPM stellt das Zertifikat aus und legt das Ziel an.')}
+                        : t('Tyto stellt das Zertifikat aus und legt das Ziel an.')}
                     </p>
                   </div>
                   <input
@@ -370,7 +370,7 @@ export default function AddressMoveWizard({
                 <div className="hapm-move-step hapm-step-enter">
                   <div className="hapm-move-lead">
                     <h3>{t('Ist {domain} erreichbar?', { domain })}</h3>
-                    <p>{t('HAPM fragt das DNS, worauf die Domain zeigt.')}</p>
+                    <p>{t('Tyto fragt das DNS, worauf die Domain zeigt.')}</p>
                   </div>
 
                   {checking && !check && (
@@ -386,7 +386,7 @@ export default function AddressMoveWizard({
                         <div className="hapm-setup-note">
                           <div className="hapm-setup-note-head">
                             <strong>
-                              {t('HAPM kann den Eintrag bei {provider} anlegen', {
+                              {t('Tyto kann den Eintrag bei {provider} anlegen', {
                                 provider: PROVIDER_LABELS[check.zone?.provider ?? ''] ?? check.zone?.provider ?? '',
                               })}
                             </strong>
@@ -444,10 +444,10 @@ export default function AddressMoveWizard({
               {step === 'move' && (
                 <div className="hapm-move-step hapm-step-enter">
                   <div className="hapm-move-lead">
-                    <h3>{outcome === 'failed' ? t('Der Umzug ist nicht durchgelaufen') : t('HAPM zieht nach {domain} um', { domain: moved })}</h3>
+                    <h3>{outcome === 'failed' ? t('Der Umzug ist nicht durchgelaufen') : t('Tyto zieht nach {domain} um', { domain: moved })}</h3>
                     <p>
                       {outcome === 'failed'
-                        ? t('Was einen Haken trägt, bleibt bestehen. Die bisherige Adresse gilt weiter, bis der Schritt „Adresse von HAPM umstellen“ durch ist.')
+                        ? t('Was einen Haken trägt, bleibt bestehen. Die bisherige Adresse gilt weiter, bis der Schritt „Adresse von Tyto umstellen“ durch ist.')
                         : t('Das dauert einige Minuten. Das Fenster darf zu, der Umzug läuft weiter.')}
                     </p>
                   </div>
@@ -456,7 +456,7 @@ export default function AddressMoveWizard({
                     <div className="alert alert-info">
                       <span>
                         {stageDone(view, 'service')
-                          ? t('Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, und unter der neuen Adresse ist HAPM schon erreichbar.')
+                          ? t('Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, und unter der neuen Adresse ist Tyto schon erreichbar.')
                           : t('Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, die Anzeige holt auf, sobald sie wieder antwortet.')}
                       </span>
                     </div>
@@ -552,8 +552,8 @@ function CheckResult({
           ? {
               tone: 'alert-danger',
               text: check.recordOffer
-                ? t('Für {domain} gibt es noch keinen DNS-Eintrag. Ohne ihn wäre HAPM nach dem Umzug nicht mehr erreichbar.', { domain: check.domain })
-                : t('Für {domain} gibt es noch keinen DNS-Eintrag. Legen Sie ihn an und prüfen Sie dann erneut. Ohne ihn wäre HAPM nach dem Umzug nicht mehr erreichbar.', {
+                ? t('Für {domain} gibt es noch keinen DNS-Eintrag. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.', { domain: check.domain })
+                : t('Für {domain} gibt es noch keinen DNS-Eintrag. Legen Sie ihn an und prüfen Sie dann erneut. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.', {
                     domain: check.domain,
                   }),
             }
@@ -585,7 +585,7 @@ function CheckResult({
           <dd>
             {check.domain}
             <div className="detail-sub">
-              {t('leitet an {target}, die Oberfläche von HAPM', { target: `127.0.0.1:${view.listenPort}` })}
+              {t('leitet an {target}, die Oberfläche von Tyto', { target: `127.0.0.1:${view.listenPort}` })}
             </div>
           </dd>
           {view.currentUrl && (
@@ -656,7 +656,7 @@ function Done({
             </svg>
           </span>
         </div>
-        <h3 className="hapm-move-done-title">{t('HAPM ist umgezogen')}</h3>
+        <h3 className="hapm-move-done-title">{t('Tyto ist umgezogen')}</h3>
         <p className="hapm-move-done-sub">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
       </div>
 
@@ -687,7 +687,7 @@ function Done({
       <div className="hapm-done-actions">
         <a className="btn btn-primary hapm-move-open" href={url}>
           <ExternalLink size={16} />
-          <span>{t('HAPM unter {url} öffnen', { url })}</span>
+          <span>{t('Tyto unter {url} öffnen', { url })}</span>
           <ArrowRight size={16} className="hapm-done-arrow" />
         </a>
         {passkeysGone && (

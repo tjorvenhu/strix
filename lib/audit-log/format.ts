@@ -17,7 +17,7 @@
  * ── Keine strukturierten Daten im Kopf ──
  *
  * RFC 5424 verlangt für eigene SD-Elemente eine bei der IANA eingetragene
- * Nummer (`name@nummer`), und HAPM hat keine. Die Felder stehen deshalb als
+ * Nummer (`name@nummer`), und Tyto hat keine. Die Felder stehen deshalb als
  * JSON oder CEF im Text, was jedes SIEM zerlegen kann.
  */
 

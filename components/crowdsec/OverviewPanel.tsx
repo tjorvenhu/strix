@@ -117,7 +117,7 @@ export default function OverviewPanel({ data, onChanged }: { data: CrowdsecOverv
       title: on ? t('CrowdSec für alle Ziele einschalten?') : t('CrowdSec für alle Ziele ausschalten?'),
       message: on
         ? t(
-            'HAProxy fragt danach für jede Anfrage an jedes Ziel bei CrowdSec nach, auch für die Oberfläche von HAPM. Eine WAF kann harmlose Anfragen fälschlich sperren. Die eigene Adresse lässt sich unter „Freigaben“ ausnehmen.'
+            'HAProxy fragt danach für jede Anfrage an jedes Ziel bei CrowdSec nach, auch für die Oberfläche von Tyto. Eine WAF kann harmlose Anfragen fälschlich sperren. Die eigene Adresse lässt sich unter „Freigaben“ ausnehmen.'
           )
         : t('Danach prüft CrowdSec nur noch Ziele mit eigenem Schalter.'),
       confirmLabel: on ? t('Einschalten') : t('Ausschalten'),
@@ -293,7 +293,7 @@ export default function OverviewPanel({ data, onChanged }: { data: CrowdsecOverv
                       ? status.bouncerLastPull
                         ? t('Ja, zuletzt {ago}', { ago: formatRelative(locale, now, status.bouncerLastPull) })
                         : t('Ja')
-                      : t('Nein. HAPM holt das in den nächsten Minuten nach.')}
+                      : t('Nein. Tyto holt das in den nächsten Minuten nach.')}
                 </span>
               </div>
               <div className="dash-kv-row">

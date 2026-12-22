@@ -16,7 +16,7 @@ import { appUsage } from '@/lib/crowdsec/apps';
 
 /**
  * Die Anwendung hinter einem Ziel steht als Kommentar im Backend
- * (`# hapm-app: <id>`). HAProxy liest ihn nicht, HAPM richtet danach die
+ * (`# hapm-app: <id>`). HAProxy liest ihn nicht, Tyto richtet danach die
  * Ausnahmen von CrowdSec für dieses Ziel ein.
  */
 
@@ -72,7 +72,7 @@ describe('Anwendung am Ziel', () => {
   });
 
   it('nimmt nur bekannte Anwendungen an', () => {
-    expect(validateCreateInput({ ...SERVICE, app: 'gibt-es-nicht' })?.text).toContain('Diese Anwendung kennt HAPM nicht');
+    expect(validateCreateInput({ ...SERVICE, app: 'gibt-es-nicht' })?.text).toContain('Diese Anwendung kennt Tyto nicht');
     expect(readServiceInput({ ...SERVICE, app: ' Plex ' }).app).toBe('plex');
     expect(readServiceInput({ ...SERVICE, app: '' }).app).toBeNull();
     expect(readServiceInput({ ...SERVICE, app: undefined }).app).toBeNull();

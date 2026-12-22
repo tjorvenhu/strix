@@ -2,7 +2,7 @@
  * Die DNS-Zugangsdaten, mit denen acme.sh eine Wildcard ausstellt — im Formular
  * eingegeben, auf der Maschine abgelegt.
  *
- * ── HAPM ist Durchreiche, nicht Tresor ──
+ * ── Tyto ist Durchreiche, nicht Tresor ──
  *
  * Der Token wird **nicht** gespeichert. Er kommt aus dem Formular, geht in einem
  * Vorgang nach `/root/.acme.sh/account.conf` und ist danach hier weg. Das ist
@@ -12,7 +12,7 @@
  * Geheimnis, von denen nur eine zählt — und die zweite wäre die, die niemand
  * anfasst, wenn der Token rotiert wird.
  *
- * Was HAPM dafür kann: ihn hinschreiben, ohne dass jemand eine Shell im
+ * Was Tyto dafür kann: ihn hinschreiben, ohne dass jemand eine Shell im
  * Container öffnet, und sagen, ob einer da ist. Eine neue Domain in derselben
  * Zone braucht danach gar nichts mehr.
  *
@@ -359,14 +359,14 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
         required: false,
         kind: 'text',
         placeholder: DEFAULT_WAPI_VERSION,
-        hint: msgid('Nur für die Einträge, die HAPM selbst setzt. acme.sh spricht immer mit 2.2.2.'),
+        hint: msgid('Nur für die Einträge, die Tyto selbst setzt. acme.sh spricht immer mit 2.2.2.'),
       },
       {
         name: 'Infoblox_CA',
         label: msgid('CA-Zertifikat'),
         required: false,
         kind: 'pem',
-        hint: msgid('Nur bei einer eigenen Zertifizierungsstelle: ihr Zertifikat als PEM. HAPM und acme.sh vertrauen ihr dann.'),
+        hint: msgid('Nur bei einer eigenen Zertifizierungsstelle: ihr Zertifikat als PEM. Tyto und acme.sh vertrauen ihr dann.'),
       },
     ],
     savedNames: ['Infoblox_Server'],
@@ -567,10 +567,10 @@ export function removeCredentialFileCommand(path: string): string {
 
 /**
  * Die Zertifizierungsstellen aus `TRUST_DIR` in den Bestand des Containers
- * legen, dem `curl` (und damit acme.sh) vertraut, und was dort von HAPM liegt
+ * legen, dem `curl` (und damit acme.sh) vertraut, und was dort von Tyto liegt
  * und keine Datei mehr hat, wieder herausnehmen.
  *
- * Läuft nach dem Schreiben der Zugangsdaten und bei jedem Start von HAPM
+ * Läuft nach dem Schreiben der Zugangsdaten und bei jedem Start von Tyto
  * (`lib/bootstrap.ts`): der Bestand gehört zum Container, und ein neuer
  * Container (nach einem Update) kennt die eigene CA sonst nicht mehr. Die
  * Quelle liegt im Volume von acme.sh.

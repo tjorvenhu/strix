@@ -17,7 +17,7 @@
  * ── Warum Marker ──
  *
  * Eingefügt wird vor `# END AUTO … `, und jeder Eintrag trägt `# AUTO: <id>`.
- * Die Datei selbst ist damit die einzige Quelle: was HAPM angelegt hat, erkennt
+ * Die Datei selbst ist damit die einzige Quelle: was Tyto angelegt hat, erkennt
  * es an den Markern wieder, und was jemand von Hand dazugeschrieben hat, bleibt
  * lesbar daneben stehen.
  */
@@ -59,7 +59,7 @@ export function scopeLabel(name: string): string {
     .split(/[_-]+/)
     .filter(Boolean)
     .map((word) =>
-      // Die eine Ausnahme: HAPM ist der Name des Produkts und eine Abkürzung,
+      // Die eine Ausnahme: Tyto ist der Name des Produkts und eine Abkürzung,
       // und die Einrichtung legt eine Gruppe dieses Namens an.
       word.toLowerCase() === 'hapm'
         ? 'HAPM'
@@ -225,7 +225,7 @@ export const TUNNEL_LINE = 'timeout tunnel 1h';
 
 /**
  * Welche Anwendung hinter einem Ziel läuft: ein Kommentar direkt unter
- * `backend <id>`. HAProxy liest ihn nicht, HAPM richtet danach die Ausnahmen
+ * `backend <id>`. HAProxy liest ihn nicht, Tyto richtet danach die Ausnahmen
  * von CrowdSec für dieses Ziel ein (`lib/crowdsec/app-sync.ts`). Ein Kommentar
  * und keine Datenbank: `haproxy.cfg` ist die Wahrheit über die Ziele, und mit
  * dem Ziel geht auch seine Anwendung. Steht auf der Platte, nicht umbenennen.
@@ -272,7 +272,7 @@ export const CROWDSEC_BODY_MAX = 8192;
  * `hapm_crowdsec_done`: hat das Frontend schon gefragt (global an), fragt das
  * Backend nicht noch einmal. Ein zweiter Durchlauf durch die WAF zählte jeden
  * Treffer doppelt. Die Ablehnung gilt für `ban` und `captcha`: ein Captcha
- * kann HAPM nicht anzeigen, und durchlassen hieße, eine Sperre zu übergehen.
+ * kann Tyto nicht anzeigen, und durchlassen hieße, eine Sperre zu übergehen.
  * Antwortet der Bouncer nicht, setzt SPOE nur `txn.crowdsec.error`, und die
  * Anfrage geht durch.
  */
@@ -359,7 +359,7 @@ export function usesCrowdsec(text: string): boolean {
  *
  * Ein vorhandenes Backend bleibt, wie es ist, auch mit anderem Ziel: wer den
  * Port von Hand geändert hat, meint es so. Entfernt wird nur der Block, den
- * HAPM selbst geschrieben hat (mit Marker).
+ * Tyto selbst geschrieben hat (mit Marker).
  */
 export function syncCrowdsecBackend(text: string, address: string): string {
   const lines = text.split('\n');
@@ -1041,7 +1041,7 @@ export function caNameFromFile(file: string): string | null {
   return isValidCaName(name) ? name : null;
 }
 
-/** Ob ein Wert eine Art ist, die HAPM schreibt: eine der festen oder `ca:` mit gültigem Namen. */
+/** Ob ein Wert eine Art ist, die Tyto schreibt: eine der festen oder `ca:` mit gültigem Namen. */
 export function isBackendTls(value: unknown): value is BackendTls {
   if (typeof value !== 'string') return false;
   if ((BACKEND_TLS as readonly string[]).includes(value)) return true;
@@ -1102,7 +1102,7 @@ function backendSniWords(verifyHost: string | null): readonly string[] {
   return verifyHost === null ? BACKEND_SNI : ['sni', `str(${verifyHost})`];
 }
 
-/** Der feste Name aus `str(<name>)`, wenn er einer ist, den HAPM schreibt. */
+/** Der feste Name aus `str(<name>)`, wenn er einer ist, den Tyto schreibt. */
 function verifyHostFromSni(value: string | undefined): string | null {
   const match = /^str\(([^()]+)\)$/.exec(value ?? '');
   return match && isValidVerifyHost(match[1]) ? match[1] : null;
@@ -1329,7 +1329,7 @@ export interface HaproxyService {
    *  Ziels, auch wenn es global aus ist. */
   crowdsec: boolean;
   /** Welche Anwendung hinter dem Ziel läuft (`APP_RULES`), aus `APP_LINE` im
-   *  Backend. Danach richtet HAPM die Ausnahmen von CrowdSec für dieses Ziel
+   *  Backend. Danach richtet Tyto die Ausnahmen von CrowdSec für dieses Ziel
    *  ein. `null`: keine oder eine, die diese Version nicht kennt. */
   app: string | null;
   /** Wie die Ziele des eigenen Backends angesprochen werden. Stehen dort
@@ -1529,7 +1529,7 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
   if (hostInvalid) return hostInvalid;
   // Auch die Anwendung geht als Wort in die Datei.
   if (input.app !== null && knownApp(input.app) === null) {
-    return msg('Diese Anwendung kennt HAPM nicht: {app}', { app: input.app });
+    return msg('Diese Anwendung kennt Tyto nicht: {app}', { app: input.app });
   }
 
   if (input.domains.length === 0) return msg('Mindestens eine Domain wird benötigt.');
@@ -2930,7 +2930,7 @@ export function serviceHealth(
  *
  * Die Umleitung aus `backend default_404` gehört bewusst nicht dazu: der
  * Fehlerfall wird mit einer eigenen Fehlerdatei bedient, und ein Feld, das
- * eine Zeile überschreibt, die sonst niemand über HAPM pflegt, ist nur ein
+ * eine Zeile überschreibt, die sonst niemand über Tyto pflegt, ist nur ein
  * Weg, sie versehentlich zu ändern.
  *
  * Warum überhaupt hier und nicht von Hand in der Datei: es sind genau die
@@ -2993,9 +2993,9 @@ export function lockAclFor(id: string): string {
  * zeigt HAProxy eine Passwortabfrage. Wer das Passwort eingibt, bekommt einen
  * Cookie und kommt damit durch.
  *
- * Alles daran erledigt HAProxy selbst. HAPM schreibt die Zeilen und ist
+ * Alles daran erledigt HAProxy selbst. Tyto schreibt die Zeilen und ist
  * danach nicht mehr beteiligt: eine gesperrte Seite soll nicht davon abhängen,
- * ob HAPM gerade läuft.
+ * ob Tyto gerade läuft.
  *
  * Was je gesperrtem Eintrag in der Datei steht:
  *
@@ -3327,11 +3327,11 @@ export interface GlobalSettings {
    *  macht die Konfiguration ungültig. */
   lockedServices: string[];
   /** Der Block unter `# Zugriffsschutz`. Ohne Block: alles leer. `null` heißt:
-   *  der Block steht da, aber nicht so, wie HAPM ihn schreibt. Dann wird er
+   *  der Block steht da, aber nicht so, wie Tyto ihn schreibt. Dann wird er
    *  nicht angefasst, siehe `parseProtection`. */
   protection: AccessProtection | null;
   /** Ob CrowdSec jede Anfrage des HTTPS-Frontends prüft (Block unter
-   *  `# CrowdSec`). `null` heißt: der Block steht da, aber nicht so, wie HAPM
+   *  `# CrowdSec`). `null` heißt: der Block steht da, aber nicht so, wie Tyto
    *  ihn schreibt. Er wirkt dann weiter und wird nicht angefasst. */
   crowdsec: boolean | null;
 }
@@ -3372,7 +3372,7 @@ export interface GlobalSettingsInput {
  * ließe HTTP-01 scheitern. Wer über HTTP kommt, wird ohnehin nach HTTPS
  * umgeleitet und trifft dort auf die Sperre.
  *
- * Wie die Passwortsperre läuft das ohne HAPM: HAProxy liest die Länderlisten
+ * Wie die Passwortsperre läuft das ohne Tyto: HAProxy liest die Länderlisten
  * beim Laden aus Dateien (`GEO_BLOCK_DIR`, eine je Land, erzeugt aus der
  * GeoIP-Tabelle in `lib/geoip/networks.ts`) und zählt die Anfragen in einer
  * eigenen `stick-table` des Frontends.
@@ -3488,7 +3488,7 @@ export function protectionBlockRange(lines: string[]): { start: number; end: num
  * Zeile für Zeile so dasteht. Eine von Hand geänderte Zahl oder eine fremde
  * Zeile im Block machen ihn unlesbar (`null`), und dann wird er nicht
  * angefasst. Sonst würde aus einer Regel, die jemand bewusst anders
- * geschrieben hat, beim nächsten Speichern still die von HAPM.
+ * geschrieben hat, beim nächsten Speichern still die von Tyto.
  */
 export function parseProtection(text: string): AccessProtection | null {
   const lines = text.split('\n');
@@ -3696,7 +3696,7 @@ export function crowdsecBlockRange(lines: string[]): { start: number; end: numbe
 }
 
 /** `true`: der Block steht vollständig da. `false`: es gibt keinen. `null`:
- *  er steht anders da, als HAPM ihn schreibt (dann bleibt er unberührt). */
+ *  er steht anders da, als Tyto ihn schreibt (dann bleibt er unberührt). */
 export function parseCrowdsecGlobal(text: string): boolean | null {
   const lines = text.split('\n');
   const range = crowdsecBlockRange(lines);
@@ -3863,7 +3863,7 @@ export function parseGlobalHeaders(text: string): Record<HeaderDirection, string
 
 /**
  * Das `timeout tunnel` aus dem `defaults`-Abschnitt, der für die Backends von
- * HAPM gilt, oder `null`.
+ * Tyto gilt, oder `null`.
  *
  * HAProxy wendet auf einen Abschnitt den letzten `defaults` davor an. Gezählt
  * wird deshalb der letzte vor dem ersten Backend-Block einer Gruppe (ohne
@@ -4034,7 +4034,7 @@ export function applyGlobalSettings(text: string, given: GlobalSettingsInput): s
     if (input.protection) {
       throw new HaproxyConfigError(
         msg(
-          'Der Block "{marker}" in {file} steht nicht so da, wie HAPM ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von HAPM bringen oder entfernen.',
+          'Der Block "{marker}" in {file} steht nicht so da, wie Tyto ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von Tyto bringen oder entfernen.',
           { marker: PROTECTION_MARKER, file: HAPROXY_CFG }
         )
       );
@@ -4048,7 +4048,7 @@ export function applyGlobalSettings(text: string, given: GlobalSettingsInput): s
     if (current.crowdsec === null && !removeAll) {
       throw new HaproxyConfigError(
         msg(
-          'Der Block "{marker}" in {file} steht nicht so da, wie HAPM ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von HAPM bringen oder entfernen.',
+          'Der Block "{marker}" in {file} steht nicht so da, wie Tyto ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von Tyto bringen oder entfernen.',
           { marker: CROWDSEC_MARKER, file: HAPROXY_CFG }
         )
       );

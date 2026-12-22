@@ -1,7 +1,7 @@
 # Die interne API außerhalb des Reverse-Proxys
 
 `/api/internal/**` ohne `haproxy/`: Updates, Sicherung, Einstellungen von
-HAPM, GeoIP-Tabelle, Systemstatus, der Container von HAProxy, die
+Tyto, GeoIP-Tabelle, Systemstatus, der Container von HAProxy, die
 DNS-Zonen und das Protokoll. Dazu unter `/api/internal/haproxy/` die Teile, die nicht zu einem
 Ziel gehören: Grundkonfiguration, Fehlerseiten, Log, Statistik, Zertifikate
 entfernen und erneut beantragen.
@@ -34,7 +34,7 @@ hier, die Tabelle dort sagt, welche.
 | `GET /settings` | `{ settings, notifications }`, ohne SMTP-Passwort (`smtpPassSet`) |
 | `PATCH /settings` | Teil-Patch wie `/api/settings`, ohne `publicUrl`, `smtpPass` und den SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`). Dazu gehört `dnsWait`: Sekunden, die acme.sh bei DNS-01 über `dns_nsupdate` oder `dns_infoblox` nach dem TXT-Eintrag wartet (5 bis 900) |
 | `PUT /settings/certificates` | `source`, `acmeDirectory`, `httpReachable`, ohne EAB-Schlüssel |
-| `GET /settings/address?domain=` | Prüfung einer neuen Adresse für HAPM, nur lesend |
+| `GET /settings/address?domain=` | Prüfung einer neuen Adresse für Tyto, nur lesend |
 | `POST /mail/test` | `{ "to": "…" }`: Testmail, fünf je zehn Minuten und Key |
 | `GET /geoip` | Stand der Länder-Tabelle |
 | `PATCH /geoip` | `{ "autoRefresh": true }` |
@@ -59,7 +59,7 @@ sucht, findet sie in der jeweiligen Funktion.
 
 ## Überwachung
 
-Zwei lesende Endpunkte für Werkzeuge, die HAPM von außen beobachten. Beide
+Zwei lesende Endpunkte für Werkzeuge, die Tyto von außen beobachten. Beide
 rechnen aus derselben Übersicht wie `GET /system` (`lib/system/monitoring.ts`)
 und brauchen ein Token wie jede Route hier. Ohne Token antwortet nur
 `/api/health`: das ist der Healthcheck des Containers und sagt allein, ob der
@@ -154,7 +154,7 @@ scrape_configs:
   oder `hapm_check_status{status="unknown"} == 1`.
 - Ein Zertifikat, das in 14 Tagen abläuft:
   `hapm_certificate_expiry_timestamp_seconds - time() < 14 * 86400`.
-- **Die Zahlen des Verkehrs stehen hier nicht.** HAPM führt davon Minutenwerte
+- **Die Zahlen des Verkehrs stehen hier nicht.** Tyto führt davon Minutenwerte
   (`GET /haproxy/stats`). Wer Anfragen und Antwortzeiten in Prometheus will,
   nimmt den Exporter, den HAProxy mitbringt.
 - Namen und Labels bleiben: fremde Regeln und Tafeln hängen daran.
@@ -174,11 +174,11 @@ curl -H "Authorization: Bearer $KEY" "https://hapm.example.org/api/internal/audi
 Aufsteigend endet die Antwort anderthalb Sekunden vor jetzt, damit jeder
 Eintrag genau einmal kommt. Kam nichts Neues, ist `cursor` der alte. Die
 Felder eines Eintrags, die Bereiche und der Grund für die Lücke am Rand
-stehen in [`protokoll.md`](protokoll.md), „Lesen". Statt abzuholen kann HAPM
+stehen in [`protokoll.md`](protokoll.md), „Lesen". Statt abzuholen kann Tyto
 auch selbst schicken (Syslog, HTTP-Endpunkt): das wird in der Oberfläche
 eingerichtet.
 
-## Update von HAPM
+## Update von Tyto
 
 `POST /updates/hapm` ersetzt den Container, der die Anfrage beantwortet. Die
 Antwort mit `runId` kommt noch, danach ist die API etwa eine Minute nicht

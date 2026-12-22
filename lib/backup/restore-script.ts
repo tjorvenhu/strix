@@ -1,5 +1,5 @@
 /**
- * Was der Helfer `hapm-restore` ausführt, und wie HAPM seinen Fortschritt liest.
+ * Was der Helfer `hapm-restore` ausführt, und wie Tyto seinen Fortschritt liest.
  *
  * Rein (kein `lib/db`, kein Docker), damit `tests/backup/restore.test.ts` das
  * Skript mit einer echten Shell über ein Temp-Verzeichnis nachrechnen kann:
@@ -10,7 +10,7 @@
  * Eine Textdatei im Daten-Ordner (`/data/.restore/progress`), eine Zeile je
  * Schritt: `ok <schritt> <detail>` oder `fail <schritt> <detail>`, am Ende
  * `done success` oder `done error <schritt>`. In einer Datei und nicht in der
- * Datenbank, weil die gerade ersetzt wird. HAPM schreibt die ersten beiden
+ * Datenbank, weil die gerade ersetzt wird. Tyto schreibt die ersten beiden
  * Schritte selbst (`backup`, `handover`), den Rest der Helfer.
  */
 
@@ -39,12 +39,12 @@ export const RESTORE_STEP_LABELS: Record<RestoreStep, string> = {
   backup: msgid('Aktuellen Stand sichern'),
   handover: msgid('Helfer starten'),
   prepare: msgid('Archiv auspacken'),
-  stop: msgid('HAPM anhalten'),
+  stop: msgid('Tyto anhalten'),
   database: msgid('Datenbank einspielen'),
   files: msgid('Dateien tauschen'),
   check: msgid('Konfiguration prüfen'),
   reload: msgid('HAProxy neu laden'),
-  start: msgid('HAPM starten'),
+  start: msgid('Tyto starten'),
   key: msgid('Schlüssel prüfen'),
   rollback_files: msgid('Dateien zurücktauschen'),
   rollback_database: msgid('Bisherige Datenbank einspielen'),
@@ -57,7 +57,7 @@ export const RESTORE_FAILURES: Partial<Record<RestoreStep, string>> = {
   backup: msgid('Die Sicherung des aktuellen Stands ist gescheitert. Es wurde nichts zurückgespielt.'),
   handover: msgid('Der Helfer ließ sich nicht starten. Es wurde nichts zurückgespielt.'),
   prepare: msgid('Das Archiv ließ sich nicht auspacken. Es wurde nichts zurückgespielt.'),
-  stop: msgid('HAPM ließ sich nicht anhalten. Es wurde nichts zurückgespielt.'),
+  stop: msgid('Tyto ließ sich nicht anhalten. Es wurde nichts zurückgespielt.'),
   database: msgid('Die Datenbank ließ sich nicht einspielen. Postgres hat alles zurückgerollt, es gilt der bisherige Stand.'),
   files: msgid('Die Dateien ließen sich nicht tauschen. Der bisherige Stand ist wiederhergestellt.'),
   check: msgid('HAProxy lehnt die Konfiguration aus der Sicherung ab. Der bisherige Stand ist wiederhergestellt.'),
@@ -104,7 +104,7 @@ export function parseProgress(text: string): Progress {
 
 /**
  * Der Helfer, der ein Archiv aus dem Sicherungsordner in den Daten-Ordner
- * kopiert. HAPM selbst sieht den Ordner nicht. Der Name kommt über die
+ * kopiert. Tyto selbst sieht den Ordner nicht. Der Name kommt über die
  * Umgebung, der Ordner ist eine Einbindung (nur lesend).
  */
 export const STAGE_SCRIPT = [
@@ -121,14 +121,14 @@ export const STAGE_SCRIPT = [
 /**
  * Das Zurückspielen. Fester Text, alles Veränderliche kommt aus der Umgebung:
  *
- *  - `RESTORE_HAPM`  Kennung des HAPM-Containers, den der Helfer anhält und startet
+ *  - `RESTORE_HAPM`  Kennung des Tyto-Containers, den der Helfer anhält und startet
  *  - `RESTORE_DATA`, `RESTORE_HAPROXY`, `RESTORE_ACME`  die Ordner (Vorgaben wie im Container)
  *  - `RESTORE_CTL`   wie `hapm-ctl` aufgerufen wird (die Tests setzen eine Attrappe)
  *
- * Reihenfolge: erst auspacken und neben die Ordner legen, solange HAPM noch
- * läuft und nichts verändert ist. Dann HAPM anhalten (Postgres läuft weiter),
+ * Reihenfolge: erst auspacken und neben die Ordner legen, solange Tyto noch
+ * läuft und nichts verändert ist. Dann Tyto anhalten (Postgres läuft weiter),
  * die Datenbank in einer Transaktion einspielen, die Dateien tauschen, die
- * Konfiguration mit HAProxy prüfen, HAProxy neu laden, HAPM starten.
+ * Konfiguration mit HAProxy prüfen, HAProxy neu laden, Tyto starten.
  *
  * Getauscht wird innerhalb jedes Volumes: der neue Stand liegt in
  * `.hapm-restore-new`, der alte geht nach `.hapm-restore-old`. Beides sind
@@ -226,7 +226,7 @@ trap 'fail aborted "Der Helfer wurde beendet."' TERM INT HUP
 mkdir -p "$R"
 if [ -z "${'$'}{RESTORE_HAPM:-}" ]; then fail prepare "RESTORE_HAPM fehlt."; fi
 
-# 1. Auspacken und neben die Ordner legen. HAPM läuft noch, verändert ist nichts.
+# 1. Auspacken und neben die Ordner legen. Tyto läuft noch, verändert ist nichts.
 if [ -e "$H/.hapm-restore-old" ] || [ -e "$A/.hapm-restore-old" ] || [ -e "$SO" ]; then
   note fail prepare "Ein früheres Zurückspielen hat .hapm-restore-old hinterlassen. Bitte von Hand prüfen und entfernen."
   finish error prepare
@@ -244,7 +244,7 @@ if ! out=$(mkdir "$H/.hapm-restore-new" 2>&1 && cp -a "$NEW/haproxy/." "$H/.hapm
 fi
 note ok prepare
 
-# 2. HAPM anhalten: während die Datenbank ersetzt wird, schreibt niemand hinein.
+# 2. Tyto anhalten: während die Datenbank ersetzt wird, schreibt niemand hinein.
 stopped=1
 if out=$($CTL stop "$RESTORE_HAPM" 2>&1); then note ok stop; else fail stop "$out"; fi
 
@@ -262,7 +262,7 @@ if out=$($CTL check "$H/haproxy.cfg" 2>&1); then note ok check "$out"; else fail
 reload=1
 if out=$($CTL reload 2>&1); then note ok reload "$out"; else fail reload "$out"; fi
 
-# 6. Aufräumen, dann HAPM starten.
+# 6. Aufräumen, dann Tyto starten.
 rm -rf -- "$H/.hapm-restore-old" "$A/.hapm-restore-old" "$NEW"
 rm -f -- "$SO"
 finish success

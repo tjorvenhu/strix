@@ -7,7 +7,7 @@ import { ShellContent } from "./ShellContent"
 interface ShellFrameProps {
   /** Zusätzliche Klassen an der Wurzel. `app-shell` setzt der Rahmen selbst. */
   className?: string
-  /** Die Seitenleiste (`ShellSidebar`) oder ihr Platzhalter. Ohne steht der Inhalt allein (Anmeldung). */
+  /** Kopfzeile und Leiste (`ShellSidebar`) oder ihr Platzhalter. Ohne steht der Inhalt allein (Anmeldung). */
   sidebar?: ReactNode
   /** Über der Inhaltsfläche, innerhalb der Fläche (ein Hinweis, der auf jeder Seite steht). */
   banner?: ReactNode
@@ -42,24 +42,25 @@ export function ShellFrame({ className, sidebar, banner, after, children }: Shel
   )
 }
 
-/** Platzhalter in den Maßen der Seitenleiste, damit die Inhaltsfläche beim Laden nicht springt. */
-export function ShellSidebarSkeleton({ rows = 5, badge = false }: { rows?: number; badge?: boolean }) {
+/** Platzhalter in den Maßen von Kopfzeile und Leiste, damit beim Laden nichts springt. */
+export function ShellSidebarSkeleton({ rows = 12 }: { rows?: number }) {
   return (
-    <aside className="app-shell__sidebar" aria-hidden="true">
-      <div className="shell-sidebar">
-        <div className="shell-sidebar__header">
-          <div className="skeleton shell-skeleton shell-skeleton--logo" />
-          {badge && <div className="skeleton shell-skeleton shell-skeleton--pill" />}
-        </div>
-        <div className="shell-sidebar__content">
-          <div className="shell-skeleton__stack">
-            {Array.from({ length: rows }, (_, i) => (
-              <div key={i} className="skeleton shell-skeleton shell-skeleton--row" />
-            ))}
+    <>
+      <header className="shell-topbar" aria-hidden="true">
+        <div className="skeleton shell-skeleton shell-skeleton--logo" />
+      </header>
+      <aside className="app-shell__sidebar" aria-hidden="true">
+        <div className="shell-sidebar">
+          <div className="shell-sidebar__content">
+            <div className="shell-skeleton__stack">
+              {Array.from({ length: rows }, (_, i) => (
+                <div key={i} className="skeleton shell-skeleton shell-skeleton--row" />
+              ))}
+            </div>
           </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   )
 }
 

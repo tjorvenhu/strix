@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
     const declared = Number(request.headers.get('content-length') ?? '');
     if (Number.isFinite(declared) && declared > RESTORE_MAX_BYTES) {
-      throw new ApiError(msg('Das Archiv ist größer als {max}. So groß wird eine Sicherung von HAPM nicht.', { max: '512 MB' }), 413);
+      throw new ApiError(msg('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Tyto nicht.', { max: '512 MB' }), 413);
     }
 
     const ip = getClientIP(request);

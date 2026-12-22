@@ -172,7 +172,7 @@ const EMPTY_ROUTE: RouteRow = {
 };
 
 interface Props {
-  /** Die Antwort von `/api/haproxy/services`: in HAPM genau ein Eintrag. */
+  /** Die Antwort von `/api/haproxy/services`: in Tyto genau ein Eintrag. */
   proxies: ProxyRow[];
   /** Gesetzt heißt bearbeiten. */
   edit: { proxy: ProxyRow; service: HaproxyService } | null;
@@ -604,7 +604,7 @@ export default function ServiceFormModal({
     erweitert: input.routes.length + addonCount,
   };
 
-  /* Das Ziel, über das die Adresse von HAPM läuft, behält deren Domain
+  /* Das Ziel, über das die Adresse von Tyto läuft, behält deren Domain
    * (`lib/haproxy/protected.ts`). Dieselbe Funktion wie in der Route, hier
    * vorweg: sonst ginge der Dialog erst nach dem Speichern mit der Absage
    * wieder auf. */
@@ -626,7 +626,7 @@ export default function ServiceFormModal({
    * geänderten Domains. DNS-01 ist es bei einer Wildcard und bei jeder Domain
    * einer internen Installation (`needsDnsChallenge`, dieselbe Regel wie in der
    * Route). Die Liste kommt aus der Probe: welche Hooks acme.sh kennt, steht
-   * in dessen Konfiguration, und HAPM hält die Zugangsdaten nicht selbst. */
+   * in dessen Konfiguration, und Tyto hält die Zugangsdaten nicht selbst. */
   const healthcheckAllowed = healthcheckPossible(input.domains);
   const selectedProxy = proxies.find((p) => p.$id === serverId) ?? null;
   const hasWildcard = input.domains.some(isWildcardDomain);
@@ -784,7 +784,7 @@ export default function ServiceFormModal({
 
   /**
    * Worauf die Domain gerade zeigt, in einem Satz. Löst sie nicht auf und kann
-   * HAPM den Eintrag setzen, ist das der Vorschlag dazu: der Schalter daneben
+   * Tyto den Eintrag setzen, ist das der Vorschlag dazu: der Schalter daneben
    * steht dann schon an.
    */
   /**
@@ -1129,7 +1129,7 @@ export default function ServiceFormModal({
                     <ShieldCheck size={14} />
                     <span>
                       {rich(
-                        'Über dieses Ziel ist die Oberfläche von HAPM erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.',
+                        'Über dieses Ziel ist die Oberfläche von Tyto erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.',
                         { url: surface.url, host: <code>{surface.host}</code> }
                       )}
                     </span>
@@ -1222,7 +1222,7 @@ export default function ServiceFormModal({
                             />
                           )}
                         </div>
-                        <div className="form-section-sub">{t('Worauf jede Domain zeigt, und ob HAPM den Eintrag setzt.')}</div>
+                        <div className="form-section-sub">{t('Worauf jede Domain zeigt, und ob Tyto den Eintrag setzt.')}</div>
                       </div>
                     </div>
                     <div className="form-list hapm-dns-rows">
@@ -2219,7 +2219,7 @@ export default function ServiceFormModal({
                         </label>
                         <InfoHint
                           text={t(
-                            'Manche Anwendungen sehen im normalen Betrieb für CrowdSec wie ein Angriff aus, etwa viele Antworten mit 404 beim Laden von Vorschaubildern. Kennt HAPM die Anwendung, nimmt es diese Fälle für dieses Ziel aus der Prüfung. Bei WordPress kommen virtuelle Patches gegen bekannte Lücken dazu.'
+                            'Manche Anwendungen sehen im normalen Betrieb für CrowdSec wie ein Angriff aus, etwa viele Antworten mit 404 beim Laden von Vorschaubildern. Kennt Tyto die Anwendung, nimmt es diese Fälle für dieses Ziel aus der Prüfung. Bei WordPress kommen virtuelle Patches gegen bekannte Lücken dazu.'
                           )}
                         />
                       </div>

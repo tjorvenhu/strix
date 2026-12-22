@@ -1,5 +1,5 @@
 /**
- * Ein verschlüsseltes Archiv erkennen und entschlüsseln, im Container von HAPM.
+ * Ein verschlüsseltes Archiv erkennen und entschlüsseln, im Container von Tyto.
  *
  * Verschlüsselt wird im Helfer (`./run.ts`). Entschlüsselt wird hier, beim
  * Bereitlegen für das Zurückspielen und bevor irgendetwas geprüft wird: danach

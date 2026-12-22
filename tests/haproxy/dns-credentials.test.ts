@@ -514,7 +514,7 @@ describe('Infoblox (dns_infoblox)', () => {
     expect(text).not.toContain('alt:alt');
     expect(text).not.toContain("'Alt'");
     expect(text).toContain("Infoblox_Creds_Backup='bleibt'");
-    // Ein von Hand gesetztes CA_BUNDLE gehört nicht HAPM.
+    // Ein von Hand gesetztes CA_BUNDLE gehört nicht Tyto.
     expect(text).toContain("CA_BUNDLE='/x.pem'");
   });
 
@@ -634,21 +634,21 @@ describe('Dateien neben account.conf', () => {
       }
     };
 
-    // Ohne Dateien geschieht nichts: der Start von HAPM kostet dann nichts.
+    // Ohne Dateien geschieht nichts: der Start von Tyto kostet dann nichts.
     run();
     expect(runs()).toBe(0);
 
     writeFileSync(join(trust, 'infoblox.pem'), `${PEM}\n`);
-    writeFileSync(join(store, 'fremd.crt'), 'gehört nicht HAPM');
+    writeFileSync(join(store, 'fremd.crt'), 'gehört nicht Tyto');
     run();
     expect(readFileSync(join(store, 'hapm-trust-infoblox.crt'), 'utf8')).toBe(`${PEM}\n`);
     expect(runs()).toBe(1);
 
-    // Entfernt: die Kopie geht, was HAPM nicht hingelegt hat, bleibt.
+    // Entfernt: die Kopie geht, was Tyto nicht hingelegt hat, bleibt.
     rmSync(join(trust, 'infoblox.pem'));
     run();
     expect(() => statSync(join(store, 'hapm-trust-infoblox.crt'))).toThrow();
-    expect(readFileSync(join(store, 'fremd.crt'), 'utf8')).toBe('gehört nicht HAPM');
+    expect(readFileSync(join(store, 'fremd.crt'), 'utf8')).toBe('gehört nicht Tyto');
     expect(runs()).toBe(2);
 
     run();

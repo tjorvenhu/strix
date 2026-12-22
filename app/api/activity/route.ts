@@ -19,7 +19,7 @@ export interface ActivityJob {
   name: string;
   /** Nur ein Reverse-Proxy-Vorgang kennt Phasen, die anderen Läufe nur Schritte. */
   phase: string | null;
-  /** Der Bestandteil eines Updates: beim Tausch von HAPM ist die Oberfläche kurz weg. */
+  /** Der Bestandteil eines Updates: beim Tausch von Tyto ist die Oberfläche kurz weg. */
   component?: UpdateComponent;
   /** Nur Regeln von CrowdSec: der Schritt, der gerade läuft, schon übersetzt. */
   step?: string | null;

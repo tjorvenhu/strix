@@ -135,9 +135,9 @@ function forBrowser(html: string): string {
     .split(`cid:${MAIL_BRAND_LOGO_CID}`)
     .join(brandLogoUri ?? '')
     .split(`cid:${MAIL_LOGO_DARK_CID}`)
-    .join(logo('hapm-logo-dark.png'))
+    .join(logo('tyto-logo-dark.png'))
     .split(`cid:${MAIL_LOGO_CID}`)
-    .join(logo('hapm-logo.png'));
+    .join(logo('tyto-logo.png'));
 }
 
 mkdirSync(OUT, { recursive: true });
@@ -147,7 +147,7 @@ const locales: readonly Locale[] = isLocale(wanted) ? [wanted] : LOCALES;
 
 function mailsIn(locale: Locale): [string, NotificationMail][] {
   const reset = resetPasswordMail({
-    appName: 'HAPM',
+    appName: 'Tyto',
     userName: 'Erika Mustermann',
     url: `${ctx.publicUrl}/reset-password?token=beispiel`,
     expiresInSeconds: 3600,
@@ -175,6 +175,6 @@ for (const [name, mail] of mails) {
 const rows = mails
   .map(([name, mail]) => `<li><a href="${name}.html">${mail.subject}</a> (<a href="${name}.txt">Text</a>)</li>`)
   .join('\n');
-writeFileSync(resolve(OUT, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Mails von HAPM</title><ul>\n${rows}\n</ul>\n`);
+writeFileSync(resolve(OUT, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Mails von Tyto</title><ul>\n${rows}\n</ul>\n`);
 
 console.log(`${mails.length} Mails unter ${OUT}`);

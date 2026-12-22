@@ -25,7 +25,7 @@ import { useT } from '@/lib/i18n/react';
  * weil ein Server Dienste in mehreren Gruppen tragen kann.
  *
  * In der Oberfläche heißen sie „Backend-Server" und nicht „Ziele": ein Ziel ist
- * in HAPM der Eintrag am Reverse-Proxy, und dasselbe Wort für zwei Dinge auf
+ * in Tyto der Eintrag am Reverse-Proxy, und dasselbe Wort für zwei Dinge auf
  * einer Seite wäre eine Verwechslung mit Ansage.
  */
 

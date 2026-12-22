@@ -2,9 +2,9 @@
  * Die Datenbank beim Start: warten, bis Postgres antwortet, dann die Tabellen
  * sicherstellen.
  *
- * Compose startet HAPM erst, wenn Postgres gesund ist. Verlassen kann sich der
+ * Compose startet Tyto erst, wenn Postgres gesund ist. Verlassen kann sich der
  * Start darauf nicht: nach einem Neustart des Servers oder einem Update von
- * Postgres kommt HAPM manchmal zuerst hoch. Deshalb wird gewartet und nicht
+ * Postgres kommt Tyto manchmal zuerst hoch. Deshalb wird gewartet und nicht
  * beim ersten Fehlversuch aufgegeben.
  */
 
@@ -56,7 +56,7 @@ export async function waitForDatabase(timeoutMs = WAIT_MS): Promise<void> {
   const reason = lastError instanceof Error ? lastError.message : String(lastError);
   throw new Error(
     `Postgres ist nach ${Math.round(timeoutMs / 1000)} Sekunden nicht erreichbar über ${describeTarget()}: ${reason}. ` +
-      `Läuft der Container ${process.env.HAPM_POSTGRES_CONTAINER || 'hapm-postgres'}, und bindet HAPM ` +
+      `Läuft der Container ${process.env.HAPM_POSTGRES_CONTAINER || 'hapm-postgres'}, und bindet Tyto ` +
       'dessen Ordner mit dem Socket unter /var/run/postgresql ein?'
   );
 }

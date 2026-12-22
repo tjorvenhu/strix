@@ -11,7 +11,7 @@ import {
 
 /**
  * Der Rahmen steht in `ui/mail/layout.ts`, `renderHapmMail` nennt ihm den
- * Absender: diese Installation. HAPM betreibt, wer es installiert hat. Die
+ * Absender: diese Installation. Tyto betreibt, wer es installiert hat. Die
  * Prüfungen halten fest, dass im Fuß der Server und die Adresse der Oberfläche
  * stehen und dass keine Mail Angaben oder die Grußformel einer Firma trägt.
  */
@@ -60,8 +60,8 @@ describe('renderHapmMail', () => {
 
   it('nennt im Fuß diese Installation', () => {
     const footer = /<td class="v-foot"[^>]*>([\s\S]*?)<\/td><\/tr>/.exec(html)?.[1] ?? '';
-    expect(footer).toContain('>HAPM</p>');
-    expect(footer).toContain('Diese Mail kommt von der HAPM-Installation auf dem Server proxy01.');
+    expect(footer).toContain('>Tyto</p>');
+    expect(footer).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
     expect(footer).toContain('<a href="https://hapm.example.org"');
     expect(footer).toContain('hapm.example.org</a>');
     // Zwei Absätze: der Name und die Zeilen zum Absender. Der Link trägt die
@@ -93,7 +93,7 @@ describe('renderHapmMail', () => {
     expect(text).toContain('Zustand: exited');
     expect(text).toContain('Ausgabe <leer>');
     expect(text).toContain('Übersicht öffnen: https://hapm.example.org/dashboard');
-    expect(text).toContain('Diese Mail kommt von der HAPM-Installation auf dem Server proxy01.');
+    expect(text).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
     expect(text.endsWith('Oberfläche: https://hapm.example.org')).toBe(true);
     expect(text).not.toMatch(/<\/?(p|table|tr|td|div|span|strong|a)\b/i);
   });
@@ -103,7 +103,7 @@ describe('renderHapmMail', () => {
     const footer = /<td class="v-foot"[^>]*>([\s\S]*?)<\/td><\/tr>/.exec(plain.html)?.[1] ?? '';
     expect(footer).toContain('auf dem Server proxy01');
     expect(footer).not.toContain('<a ');
-    expect(plain.text).toContain('HAPM-Installation auf dem Server proxy01');
+    expect(plain.text).toContain('Tyto-Installation auf dem Server proxy01');
     expect(plain.text).not.toContain('Oberfläche');
     expect(plain.text).not.toContain('https://');
   });
@@ -124,7 +124,7 @@ describe('renderHapmMail', () => {
     const mail = renderHapmMail({ ...content, footerNote: 'Einstellbar unter „Benachrichtigungen“.' }, installation);
     const footer = /<td class="v-foot"[^>]*>([\s\S]*?)<\/td><\/tr>/.exec(mail.html)?.[1] ?? '';
     expect(footer.indexOf('Einstellbar')).toBeGreaterThanOrEqual(0);
-    expect(footer.indexOf('Einstellbar')).toBeLessThan(footer.indexOf('>HAPM</p>'));
+    expect(footer.indexOf('Einstellbar')).toBeLessThan(footer.indexOf('>Tyto</p>'));
     expect(mail.text).toContain('Einstellbar unter „Benachrichtigungen“.');
   });
 
@@ -135,7 +135,7 @@ describe('renderHapmMail', () => {
     );
     expect(mail.html).toContain('<html lang="en"');
     expect(mail.html).toContain('Or open this link in your browser:');
-    expect(mail.text).toContain('This email comes from the HAPM installation on the server proxy01.');
+    expect(mail.text).toContain('This email comes from the Tyto installation on the server proxy01.');
     expect(mail.text.endsWith('Interface: https://hapm.example.org')).toBe(true);
     expect(mail.html).not.toMatch(/Diese Mail|Oberfl|Oder diesen Link/);
     expect(html).toContain('<html lang="de"');

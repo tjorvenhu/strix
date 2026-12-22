@@ -93,8 +93,8 @@ describe('settingsPatch', () => {
     expect(() => settingsPatch({ smtpPort: 70000 }, current, encryptPass)).toThrow('Port');
     expect(() => settingsPatch({ smtpPort: 58.7 }, current, encryptPass)).toThrow('Port');
     expect(() => settingsPatch({ smtpSecurity: 'ssl' as never }, current, encryptPass)).toThrow('Verschlüsselung');
-    expect(settingsPatch({ mailFrom: 'HAPM <hapm@example.org>' }, current, encryptPass).mailFrom).toBe(
-      'HAPM <hapm@example.org>'
+    expect(settingsPatch({ mailFrom: 'Tyto <hapm@example.org>' }, current, encryptPass).mailFrom).toBe(
+      'Tyto <hapm@example.org>'
     );
     expect(() => settingsPatch({ mailFrom: 'kein absender' }, current, encryptPass)).toThrow('Absender');
   });

@@ -34,7 +34,7 @@ export async function loadBranding(): Promise<Branding> {
 
 /**
  * Für das Layout: scheitert nie. Ist die Datenbank nicht erreichbar, zeigt die
- * Seite das Aussehen von HAPM statt eines Fehlers. Liest, ohne anzulegen.
+ * Seite das Aussehen von Tyto statt eines Fehlers. Liest, ohne anzulegen.
  */
 export async function loadBrandingSafe(): Promise<Branding> {
   try {

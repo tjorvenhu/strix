@@ -65,7 +65,7 @@ export function brandLogoFit(stored: PageDesign, brand: PageBrand | null): Brand
   return fit;
 }
 
-/** Das Aussehen einer Seite im Aufbau von HAPM. */
+/** Das Aussehen einer Seite im Aufbau von Tyto. */
 export function pageTheme(stored: PageDesign, brand: PageBrand | null): StaticTheme {
   return brandedTheme(builtInDesign(stored), brand, brandLogoFit(stored, brand));
 }

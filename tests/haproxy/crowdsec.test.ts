@@ -27,7 +27,7 @@ import { diffBaseConfig } from '@/lib/haproxy/base-config-diff';
 
 /**
  * CrowdSec steht in der Datei wie jeder andere Zusatz: als feste Zeilen, die
- * HAPM schreibt und genau so zurückliest. Global im HTTPS-Frontend, je Ziel in
+ * Tyto schreibt und genau so zurückliest. Global im HTTPS-Frontend, je Ziel in
  * jedem seiner Backends. Ob HAProxy die Zeilen annimmt, prüft
  * `scripts/verify-crowdsec.ts` gegen echtes HAProxy, CrowdSec und den Bouncer.
  */

@@ -159,7 +159,7 @@ const MARK_PATHS = '__HAPM_PATHS__';
  *
  * ── Woher die Stunde kommt ──
  *
- * Vom Kopf der Zeile, den HAPM beim Mitschreiben davorsetzt (UTC, ISO), wo es
+ * Vom Kopf der Zeile, den Tyto beim Mitschreiben davorsetzt (UTC, ISO), wo es
  * ihn gibt: die Zeit in der eckigen Klammer ist die Ortszeit des
  * HAProxy-Containers, und der läuft ohne `TZ` in UTC, der Browser aber nicht.
  * Die Kurve läge sonst ein oder zwei Stunden daneben. Für Anfang und Ende des
@@ -372,7 +372,7 @@ const MONTHS: Record<string, string> = {
  * das ist bei einer Flotte in einer Zeitzone die richtige Antwort.
  */
 export function toIsoHour(stamp: string): string | null {
-  // Aus dem Kopf der Zeile, den HAPM schreibt: das ist UTC und sagt es auch.
+  // Aus dem Kopf der Zeile, den Tyto schreibt: das ist UTC und sagt es auch.
   if (/^\d{4}-\d{2}-\d{2}T\d{2}$/.test(stamp)) return `${stamp}:00:00Z`;
   const match = /^(\d{2})\/([A-Za-z]{3})\/(\d{4}):(\d{2})$/.exec(stamp);
   if (!match) return null;

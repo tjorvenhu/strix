@@ -8,7 +8,7 @@ import { msg } from '@/lib/i18n';
 /**
  * Das Fenster „Konto absichern“: ob es erscheinen soll, und „Nicht jetzt“.
  *
- * Es erscheint erst unter der Adresse von HAPM (`origin`), nicht in der
+ * Es erscheint erst unter der Adresse von Tyto (`origin`), nicht in der
  * Einrichtung: dort läuft die Oberfläche noch unter IP und Port, ein
  * Passwortmanager speicherte die Anmeldung für die falsche Adresse, und ein
  * Passkey hängt ohnehin an der Domain. Ob die Seite gerade dort offen ist,

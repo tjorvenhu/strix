@@ -14,7 +14,7 @@
  *
  * `gpg --symmetric` (OpenPGP, AES-256, Integritätsschutz über MDC), die Datei
  * heißt danach `….tar.gz.gpg`. Gewählt, weil sich so ein Archiv auf jedem
- * Linux ohne HAPM entschlüsseln lässt (`gpg -o x.tar.gz -d x.tar.gz.gpg`):
+ * Linux ohne Tyto entschlüsseln lässt (`gpg -o x.tar.gz -d x.tar.gz.gpg`):
  * `docs/betrieb.md` beschreibt das Zurückspielen von Hand, und ein eigenes
  * Format wäre dort ein Werkzeug, das im Ernstfall fehlt. `openssl enc` kennt
  * keinen Integritätsschutz.

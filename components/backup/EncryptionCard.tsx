@@ -20,7 +20,7 @@ type Mode = 'idle' | 'set' | 'remove';
 
 interface Props {
   encrypted: boolean;
-  /** Gespeichert, aber mit dem Schlüssel, mit dem HAPM läuft, nicht mehr zu lesen. */
+  /** Gespeichert, aber mit dem Schlüssel, mit dem Tyto läuft, nicht mehr zu lesen. */
   unreadable: boolean;
   /** Nach dem Speichern: die Seite lädt ihren Stand neu. */
   onSaved: () => Promise<void>;
@@ -144,7 +144,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
           {t('Verschlüsselung')}
           <InfoHint
             text={t(
-              'Verschlüsselt wird mit gpg (AES-256), die Datei endet dann auf .tar.gz.gpg. Sie lässt sich auch ohne HAPM mit gpg und dem Sicherungsschlüssel entschlüsseln.'
+              'Verschlüsselt wird mit gpg (AES-256), die Datei endet dann auf .tar.gz.gpg. Sie lässt sich auch ohne Tyto mit gpg und dem Sicherungsschlüssel entschlüsseln.'
             )}
           />
         </h2>

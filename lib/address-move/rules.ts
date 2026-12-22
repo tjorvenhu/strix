@@ -15,7 +15,7 @@ import type { AddressVerdict } from '../setup/rules';
 export const MOVE_STAGE_LABELS: Record<AddressMoveStageKey, string> = {
   certificate: msgid('Zertifikat für die neue Adresse'),
   service: msgid('Ziel für die neue Adresse anlegen'),
-  publicUrl: msgid('Adresse von HAPM umstellen'),
+  publicUrl: msgid('Adresse von Tyto umstellen'),
   cleanup: msgid('Ziel der alten Adresse entfernen'),
 };
 

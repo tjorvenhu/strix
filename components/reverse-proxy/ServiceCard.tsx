@@ -231,7 +231,7 @@ export default function ServiceCard({
    * WIE gesperrt ist (Admin-IPs oder Passwort), ändert an den drei Zuständen
    * nichts, nur an den Wörtern. Beim Sperren fragt die Seite danach
    * (`LockDialog`), beim Lösen nicht. */
-  /* Über dieses Ziel läuft die Adresse von HAPM (`lib/haproxy/protected.ts`).
+  /* Über dieses Ziel läuft die Adresse von Tyto (`lib/haproxy/protected.ts`).
    * Die Route lehnt das Entfernen ab. Die Karte sagt es vorher, statt einen
    * Knopf anzubieten, der dann scheitert. */
   const surface = proxy.surface?.serviceId === service.id ? proxy.surface : null;
@@ -274,8 +274,8 @@ export default function ServiceCard({
       ? [{
           key: 'surface',
           icon: <ShieldCheck size={14} />,
-          label: t('Oberfläche von HAPM'),
-          tooltip: t('HAPM ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.', { url: surface.url }),
+          label: t('Oberfläche von Tyto'),
+          tooltip: t('Tyto ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.', { url: surface.url }),
           className: 'is-muted',
         }]
       : []),
@@ -650,10 +650,10 @@ export default function ServiceCard({
           className="rp-action is-danger"
           data-tooltip={
             surface
-              ? t('Nicht entfernbar: Oberfläche von HAPM. Die Adresse steht unter Allgemein.')
+              ? t('Nicht entfernbar: Oberfläche von Tyto. Die Adresse steht unter Allgemein.')
               : service.removable
                 ? t('Entfernen')
-                : t('Nicht über HAPM angelegt: ACL, Weiche oder Backend folgen nicht dem erwarteten Schema')
+                : t('Nicht über Tyto angelegt: ACL, Weiche oder Backend folgen nicht dem erwarteten Schema')
           }
           disabled={!service.removable || surface !== null || pending}
           onClick={onDelete}

@@ -72,10 +72,10 @@ const CONSEQUENCES: Record<UpdateComponent, string> = {
     'Vor dem Tausch prüft das neue Abbild die vorhandene Konfiguration. Lehnt es sie ab, bleibt alles unverändert. Beim Tausch ist HAProxy für wenige Sekunden nicht erreichbar. Startet der neue Container nicht, kommt der bisherige zurück.'
   ),
   hapm: msgid(
-    'HAPM ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt HAPM HAProxy, CrowdSec und acme.sh auf die Fassungen, die es mitbringt.'
+    'Tyto ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Tyto HAProxy, CrowdSec und acme.sh auf die Fassungen, die es mitbringt.'
   ),
   acme: msgid(
-    'acme.sh wird aus dem Abbild von HAPM neu installiert. Konto, Zertifikate und Einstellungen bleiben.'
+    'acme.sh wird aus dem Abbild von Tyto neu installiert. Konto, Zertifikate und Einstellungen bleiben.'
   ),
   crowdsec: msgid(
     'Der Container von CrowdSec wird durch das neue Abbild ersetzt. Sperren, Freigaben und Regeln bleiben, sie liegen im Ordner der Daten. Während des Tauschs gehen Anfragen ungeprüft durch.'
@@ -209,7 +209,7 @@ export default function UpdatesPage() {
    * Der Lauf selbst steht im Fenster der Läufe (`components/runs/`), nicht auf
    * dieser Seite: es geht beim Start auf, die Pille unten rechts öffnet es
    * wieder. Dort stehen auch die Meldung am Ende und das Neuladen nach dem
-   * Tausch von HAPM.
+   * Tausch von Tyto.
    */
 
   async function check() {
@@ -241,7 +241,7 @@ export default function UpdatesPage() {
           }),
         });
       } else {
-        notify({ variant: 'success', title: t('Geprüft'), message: t('HAPM ist aktuell, alles läuft in der mitgelieferten Fassung.') });
+        notify({ variant: 'success', title: t('Geprüft'), message: t('Tyto ist aktuell, alles läuft in der mitgelieferten Fassung.') });
       }
     } catch {
       notify({ variant: 'error', message: t('Die Prüfung ist fehlgeschlagen.') });
@@ -307,10 +307,10 @@ export default function UpdatesPage() {
       notify({
         variant: 'success',
         message: saved.autoUpdate
-          ? t('HAPM aktualisiert sich täglich um {time} Uhr selbst, wenn es ein neues Abbild gibt.', {
+          ? t('Tyto aktualisiert sich täglich um {time} Uhr selbst, wenn es ein neues Abbild gibt.', {
               time: saved.autoUpdateTime,
             })
-          : t('HAPM aktualisiert sich nicht selbst. Neue Fassungen gibt es hier auf Klick.'),
+          : t('Tyto aktualisiert sich nicht selbst. Neue Fassungen gibt es hier auf Klick.'),
       });
     } catch {
       notify({ variant: 'error', message: t('Die Einstellung ließ sich nicht speichern.') });
@@ -332,7 +332,7 @@ export default function UpdatesPage() {
     <div className="page-header">
       <div>
         <h1 className="page-title">{t('Updates')}</h1>
-        <p className="page-subtitle">{t('HAPM und die mitgelieferten Fassungen von HAProxy, CrowdSec und acme.sh.')}</p>
+        <p className="page-subtitle">{t('Tyto und die mitgelieferten Fassungen von HAProxy, CrowdSec und acme.sh.')}</p>
       </div>
       <div className="page-actions">
         <button type="button" className="btn btn-secondary" onClick={check} disabled={!data || checking || locked}>
@@ -356,7 +356,7 @@ export default function UpdatesPage() {
         ) : offline ? (
           <div className="alert alert-warning sys-block">
             <AlertTriangle size={16} strokeWidth={1.5} />
-            <span>{t('HAPM antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
+            <span>{t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
           </div>
         ) : (
           <>
@@ -380,10 +380,10 @@ export default function UpdatesPage() {
         <div className="alert alert-warning sys-block">
           <AlertTriangle size={16} strokeWidth={1.5} />
           <span>
-            {t('HAPM antwortet gerade nicht. Die Seite versucht es weiter.')}
+            {t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.')}
             {activeRun?.component === 'haproxy' &&
               ` ${t('Läuft die Oberfläche über HAProxy, ist das beim Tausch zu erwarten.')}`}
-            {activeRun?.component === 'hapm' && ` ${t('Beim Update von HAPM ist das zu erwarten.')}`}
+            {activeRun?.component === 'hapm' && ` ${t('Beim Update von Tyto ist das zu erwarten.')}`}
           </span>
         </div>
       )}
@@ -536,13 +536,13 @@ export default function UpdatesPage() {
                 {bundled && state && !stale && state.relation === 'newer' && (
                   <div className="form-note">
                     <Info size={14} strokeWidth={1.5} />
-                    <span>{t('Von Hand eingespielt. HAPM spielt keine ältere Fassung darüber.')}</span>
+                    <span>{t('Von Hand eingespielt. Tyto spielt keine ältere Fassung darüber.')}</span>
                   </div>
                 )}
                 {bundled && state && !stale && state.relation === 'foreign' && (
                   <div className="form-note">
                     <Info size={14} strokeWidth={1.5} />
-                    <span>{t('Aus einem eigenen Abbild, eingestellt in der .env. HAPM ersetzt es nicht.')}</span>
+                    <span>{t('Aus einem eigenen Abbild, eingestellt in der .env. Tyto ersetzt es nicht.')}</span>
                   </div>
                 )}
                 {state?.error && !stale && (
@@ -568,7 +568,7 @@ export default function UpdatesPage() {
             {t('Selbsttätig aktualisieren')}
             <InfoHint
               text={t(
-                'Zur eingestellten Uhrzeit sieht HAPM nach, ob es ein neues Abbild von HAPM gibt, und spielt es ein. HAProxy, CrowdSec und acme.sh folgen nicht ihren eigenen Veröffentlichungen: jede Fassung von HAPM bringt geprüfte Fassungen mit und gleicht sie nach dem Start an.'
+                'Zur eingestellten Uhrzeit sieht Tyto nach, ob es ein neues Abbild von Tyto gibt, und spielt es ein. HAProxy, CrowdSec und acme.sh folgen nicht ihren eigenen Veröffentlichungen: jede Fassung von Tyto bringt geprüfte Fassungen mit und gleicht sie nach dem Start an.'
               )}
             />
           </h2>
@@ -590,7 +590,7 @@ export default function UpdatesPage() {
                   type="checkbox"
                   checked={data.settings.autoUpdate}
                   disabled={savingSettings}
-                  aria-label={t('HAPM selbsttätig aktualisieren')}
+                  aria-label={t('Tyto selbsttätig aktualisieren')}
                   onChange={(event) => void saveSettings({ autoUpdate: event.target.checked })}
                 />
                 <span className="toggle-slider" />

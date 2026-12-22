@@ -1,24 +1,24 @@
 "use client"
 
-import Image from "next/image"
+import { STATIC_LOGO_SVG } from "../static/logo"
 import { useBrand, type Brand } from "./brand"
 
 /**
  * Das Logo, samt Pille daneben, wenn eine eingeschaltet ist.
  *
- * Ohne eigenes Logo das von HAPM als SVG aus `public/`: die Dateien liegen
- * unter `public/hapm-logo.svg` und `public/hapm-logo-white.svg`, die Vorlage
- * unter `assets/brand/`. Dieselbe Zeichnung steht als Text in
- * `ui/static/logo.ts`: wer das Logo tauscht, tauscht beide.
+ * Ohne eigenes Logo das von Tyto, als Zeichnung im Dokument und nicht als Bild:
+ * seine Farben sind CSS-Variablen (`--logo-*`) und folgen damit hell und dunkel.
+ * Die Zeichnung kommt aus `ui/static/logo.ts`, gebaut von `assets/brand/build.mjs`.
  *
  * Ein eigenes Logo (`brand.tsx`) hat ein Seitenverhältnis, das hier niemand
  * kennt. Es steht deshalb als `<img>` mit fester Höhe und größter Breite
- * (`.brand-logo__img` in `app/branding.css`, `object-fit: contain`).
+ * (`.brand-logo__img` in `app/branding.css`, `object-fit: contain`). Gibt es dazu
+ * eine helle Fassung, stehen beide im Dokument, und CSS zeigt eine.
  */
 
-/** Seitenverhältnis der Datei. Die Höhe folgt daraus, wenn nur die Breite kommt. */
-const NATURAL_WIDTH = 1779
-const NATURAL_HEIGHT = 351
+const VIEW_BOX = /viewBox="([^"]+)"/.exec(STATIC_LOGO_SVG)?.[1] ?? "0 0 1 1"
+const [, , BOX_WIDTH = 1, BOX_HEIGHT = 1] = VIEW_BOX.split(" ").map(Number)
+const PATHS = [...STATIC_LOGO_SVG.matchAll(/ d="([^"]+)"/g)].map((match) => match[1])
 
 /**
  * Höhe eines eigenen Logos im Verhältnis zur Breite, die der Platz vorgibt. Ein
@@ -27,51 +27,65 @@ const NATURAL_HEIGHT = 351
  */
 const CUSTOM_HEIGHT_SHARE = 0.28
 
-const SOURCES = {
-  light: "/hapm-logo.svg",
-  dark: "/hapm-logo-white.svg",
-} as const
-
 interface LogoProps {
-  /** Worauf das Logo steht: auf dunklem Grund kommt die helle Fassung. */
-  background?: "light" | "dark"
+  /** Worauf das Logo steht. Vorgabe: folgt hell und dunkel. */
+  background?: "auto" | "light" | "dark"
   width?: number
   height?: number
   className?: string
-  priority?: boolean
   /** Die Pille daneben zeigen, wenn eine eingeschaltet ist. Vorgabe: ja. */
   pill?: boolean
   /** Statt des eingestellten Aussehens, etwa für eine Vorschau. */
   brand?: Brand
 }
 
-export function Logo({ background = "light", width = 160, height, className, priority = true, pill = true, brand }: LogoProps) {
+export function Logo({ background = "auto", width = 160, height, className, pill = true, brand }: LogoProps) {
   const context = useBrand()
   const current = brand ?? context
-  const name = current.name ?? "HAPM"
-  const custom = background === "dark" ? (current.logoDark ?? current.logo) : current.logo
-  const naturalHeight = height ?? Math.round((width * NATURAL_HEIGHT) / NATURAL_WIDTH)
+  const name = current.name ?? "Tyto"
 
-  const image = custom ? (
-    // Kein `next/image`: das verlangt eine feste Größe, und das Seitenverhältnis ist unbekannt.
-    <img
-      src={custom}
-      alt={name}
-      className={["brand-logo__img", className].filter(Boolean).join(" ")}
-      // Feste Höhe, Breite aus dem Seitenverhältnis: ein SVG ohne eigene Maße hätte sonst keine Breite.
-      style={{ height: height ?? Math.round(width * CUSTOM_HEIGHT_SHARE), maxWidth: width }}
-    />
-  ) : (
-    <Image
-      src={SOURCES[background]}
-      alt={name}
-      width={width}
-      height={naturalHeight}
-      className={className}
-      priority={priority}
-      unoptimized
-    />
-  )
+  function customImage(src: string, variant?: string) {
+    return (
+      <img
+        key={src}
+        src={src}
+        alt={name}
+        className={["brand-logo__img", variant, className].filter(Boolean).join(" ")}
+        // Feste Höhe, Breite aus dem Seitenverhältnis: ein SVG ohne eigene Maße hätte sonst keine Breite.
+        style={{ height: height ?? Math.round(width * CUSTOM_HEIGHT_SHARE), maxWidth: width }}
+      />
+    )
+  }
+
+  let image
+  if (current.logo) {
+    const dark = current.logoDark ?? current.logo
+    if (background === "light" || dark === current.logo) image = customImage(current.logo)
+    else if (background === "dark") image = customImage(dark)
+    else {
+      image = (
+        <>
+          {customImage(current.logo, "logo-on-light")}
+          {customImage(dark, "logo-on-dark")}
+        </>
+      )
+    }
+  } else {
+    image = (
+      <svg
+        viewBox={VIEW_BOX}
+        width={width}
+        height={height ?? Math.round((width * BOX_HEIGHT) / BOX_WIDTH)}
+        role="img"
+        aria-label={name}
+        className={["tyto-logo", background === "auto" ? "" : `tyto-logo--${background}`, className].filter(Boolean).join(" ")}
+      >
+        {PATHS.map((d, index) => (
+          <path key={index} fillRule="evenodd" d={d} />
+        ))}
+      </svg>
+    )
+  }
 
   if (!pill || !current.pill) return image
   return (

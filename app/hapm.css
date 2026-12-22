@@ -1,4 +1,4 @@
-/* Regeln, die es nur in HAPM gibt: Übersicht, Updates, Konto. */
+/* Regeln, die es nur in Tyto gibt: Übersicht, Updates, Konto. */
 
 /* ── Hinweisfläche mit Handlung ──
  * Eine `.alert`, die mehr trägt als einen Satz: Überschrift und
@@ -60,9 +60,8 @@
  * gleich breite gedacht. */
 .hapm-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 
-/* Die Seitenleiste nimmt 280 px: darunter passt die Tabelle der Bestandteile
-   nicht mehr neben die zweite Karte, ohne seitlich zu rollen. */
-@media (max-width: 1560px) {
+/* Darunter wird die breite Spalte zu schmal für ihre Tabelle. */
+@media (max-width: 1240px) {
   .hapm-cols { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -100,13 +99,7 @@
 
 .live-kpis-dot.is-stale { background: var(--warning); }
 
-.live-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-
-/* Zwei Spalten auf dem Handy: ohne das Symbol bleibt Platz für „1.023 KB/s"
-   und eine Beschriftung in zwei Zeilen. */
-@container (max-width: 559px) {
-  .live-kpi .kpi-icon { display: none; }
-}
+.live-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 
 @container (min-width: 560px) {
   .live-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -116,12 +109,10 @@
   .live-kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* Die Verlaufslinie unter Zahl und Beschriftung, über die ganze Breite der Kachel. */
-.kpi.live-kpi { flex-direction: column; align-items: stretch; gap: 8px; padding-bottom: 10px; }
+/* Die Verlaufslinie steht am Fuß der Kachel, bis an ihren Rand. */
+.kpi.live-kpi { display: flex; flex-direction: column; justify-content: space-between; padding: 0; overflow: hidden; }
 
-.live-kpi-top { display: flex; align-items: center; gap: 11px; min-width: 0; }
-
-.live-kpi .kpi-value small { margin-left: 1px; }
+.live-kpi-top { padding: 0.875rem 1rem 0.5rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .live-kpis-dot.is-live { animation: none; }
@@ -342,7 +333,7 @@
 .hapm-provider-logo { flex-shrink: 0; border-radius: var(--radius); }
 /* Das Zeichen von HAProxy oder CrowdSec neben dem Namen (components/BrandLogo.tsx). */
 .hapm-brand { display: inline-flex; align-items: center; gap: 6px; }
-.hapm-brand-logo { flex-shrink: 0; border-radius: 3px; vertical-align: -3px; }
+.hapm-brand-logo { flex-shrink: 0; border-radius: var(--radius); vertical-align: -3px; }
 .form-section-title .hapm-brand-logo,
 .hapm-switch-text .hapm-brand-logo,
 .dash-kv-label .hapm-brand-logo { margin-right: 6px; }
@@ -396,7 +387,7 @@
  * kurz, eine Zeile über die ganze Breite ließ fast alles leer. */
 .hapm-target-row {
   display: flex; align-items: center; gap: 10px; min-width: 0;
-  padding: 10px 8px 10px 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+  padding: 10px 8px 10px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 
@@ -410,7 +401,7 @@
 .hapm-target-row.is-editing { display: block; }
 
 .hapm-target-icon {
-  display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px;
+  display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: var(--radius);
   background: var(--accent-light); color: var(--accent);
 }
 
@@ -499,7 +490,7 @@
 .hapm-color-swatch::-moz-color-swatch { border: 0; border-radius: var(--radius); }
 
 /* Die Größe der größten Seite gegen die Grenze von HAProxy. */
-.hapm-meter { height: 6px; overflow: hidden; border-radius: var(--radius-full); background: var(--surface-muted); }
+.hapm-meter { height: 6px; overflow: hidden; border-radius: var(--radius); background: var(--surface-muted); }
 
 .hapm-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 
@@ -522,7 +513,7 @@
 
 .hapm-chip-remove {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-full);
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text-tertiary); cursor: pointer;
 }
 
@@ -742,8 +733,8 @@
    sortierbar (app/(app)/dashboard/page.tsx). */
 .dash-section { margin-bottom: 1.25rem; }
 .dash-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 0.625rem; }
-.dash-section-title { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; background: none; border: 0; padding: 0; cursor: pointer; }
-.dash-section-title:hover { color: var(--text); }
+.dash-section-title { display: inline-flex; align-items: center; gap: 8px; font: 600 0.8125rem/1.4 var(--font-sans); color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; }
+.dash-section-title > svg { color: var(--text-tertiary); }
 .dash-section-tools { margin-left: auto; display: inline-flex; gap: 2px; }
 .dash-layout-list { display: flex; flex-direction: column; gap: 6px; }
 .dash-layout-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }

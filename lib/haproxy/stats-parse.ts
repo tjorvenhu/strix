@@ -270,7 +270,7 @@ export function parseProcessInfo(text: string): ProcessInfo {
  * `show stat` liefert Zähler seit dem Start des Prozesses, kein Fenster. Ein
  * Balken ist immer die Differenz zweier Stände.
  *
- * Die Konsequenz: die **erste** Probe nach dem Start von HAPM hat keine
+ * Die Konsequenz: die **erste** Probe nach dem Start von Tyto hat keine
  * Vorgängerin und liefert `null`, nicht 0. Ein Balken der Höhe null behauptet
  * „in diesem Fenster kam keine einzige Anfrage" — die Wahrheit ist „wir wissen
  * es nicht".
@@ -279,7 +279,7 @@ export function parseProcessInfo(text: string): ProcessInfo {
 /**
  * Ab wann die Differenz keine Aussage über EIN Fenster mehr ist.
  *
- * Fünf Minuten, also fünf Takte. Stand HAPM
+ * Fünf Minuten, also fünf Takte. Stand Tyto
  * dazwischen, ergäbe die nächste Probe eine saubere Summe über die ganze
  * Auszeit — nur würde die als EIN Punkt gezeichnet und stünde als Spitze da,
  * die es nie gab.

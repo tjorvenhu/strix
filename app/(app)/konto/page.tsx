@@ -65,14 +65,14 @@ interface PasskeyState {
 /** Was fehlt, wo es eingerichtet wird und wozu Passkeys es brauchen. */
 const REQUIREMENTS: Record<PasskeyRequirement, { label: string; href: string; reason: string }> = {
   publicUrl: {
-    label: msgid('Adresse von HAPM'),
+    label: msgid('Adresse von Tyto'),
     href: '/system',
     reason: msgid('An ihrer Domain hängt jeder Passkey.'),
   },
   mail: {
     label: msgid('SMTP-Konto'),
     href: '/notifications',
-    reason: msgid('HAPM meldet per Mail, wenn an Ihrem Konto ein Passkey dazukommt oder wegfällt.'),
+    reason: msgid('Tyto meldet per Mail, wenn an Ihrem Konto ein Passkey dazukommt oder wegfällt.'),
   },
 };
 

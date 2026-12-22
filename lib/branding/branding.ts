@@ -54,11 +54,11 @@ export interface BrandingImageMeta {
 }
 
 export interface Branding {
-  /** Name im Browser-Tab statt „HAPM". `null`: HAPM. */
+  /** Name im Browser-Tab statt „Tyto". `null`: Tyto. */
   name: string | null;
   /** Der Text bleibt beim Ausschalten stehen. */
   pill: { text: string; enabled: boolean };
-  /** `#rrggbb` oder `null` für das Grün von HAPM. */
+  /** `#rrggbb` oder `null` für das Blau von Tyto. */
   accent: string | null;
   images: Partial<Record<BrandingImageSlot, BrandingImageMeta>>;
 }
@@ -74,7 +74,7 @@ export function defaultBranding(): Branding {
 }
 
 /** Der Name, der im Tab steht. */
-export const DEFAULT_TOOL_NAME = 'HAPM';
+export const DEFAULT_TOOL_NAME = 'Tyto';
 
 export function toolName(branding: Pick<Branding, 'name'>): string {
   return branding.name ?? DEFAULT_TOOL_NAME;
@@ -330,8 +330,8 @@ export function brandingStyle(branding: Pick<Branding, 'accent'>): string | null
  * Das Symbol im Tab. `null`: die Favicons aus `public/`.
  *
  * Ein hochgeladenes Symbol gilt immer. Sonst entsteht eines, sobald es etwas
- * gibt, das das Grün von HAPM ersetzen soll: mit Namen der Anfangsbuchstabe auf
- * der Akzentfarbe, mit Farbe allein das Zeichen von HAPM in dieser Farbe. Aus
+ * gibt, das das Blau von Tyto ersetzen soll: mit Namen der Anfangsbuchstabe auf
+ * der Akzentfarbe, mit Farbe allein das Zeichen von Tyto in dieser Farbe. Aus
  * einem breiten Logo lässt sich kein Quadrat schneiden, deshalb wird es nicht
  * verkleinert.
  */
@@ -346,7 +346,7 @@ function escapeXml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-/** Die beiden Teile des Zeichens von HAPM aus `ui/static/logo.ts`, ohne den Schriftzug. */
+/** Die beiden Teile des Zeichens von Tyto aus `ui/static/logo.ts`, ohne den Schriftzug. */
 const MARK_PATHS = [...STATIC_LOGO_SVG.matchAll(/<path fill="(#[0-9a-f]{6})"([^>]*)\/>/g)].slice(0, 2);
 
 /** Das erzeugte Symbol als SVG. Nur aufrufen, wenn `faviconHref` kein hochgeladenes nennt. */

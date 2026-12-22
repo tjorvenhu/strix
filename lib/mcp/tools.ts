@@ -323,7 +323,7 @@ const serviceFields = {
     .nullable()
     .optional()
     .describe(
-      'The application behind this service, an id from get_crowdsec_rules (apps), e.g. "nextcloud". HAPM then exempts its known ' +
+      'The application behind this service, an id from get_crowdsec_rules (apps), e.g. "nextcloud". Tyto then exempts its known ' +
         'false bans from CrowdSec for this service only. Omit or null: none. Ignored with redirect.'
     ),
   healthcheck: z
@@ -401,7 +401,7 @@ const waitSecondsInput = z
 /** Hinweis an das Modell nach einem gestarteten Update. */
 const UPDATE_NEXT =
   'The update runs in the background. Call get_update_run with this runId and waitSeconds=50 until status is no longer "running". ' +
-  'For component "hapm" the HAPM container replaces itself: this MCP connection fails for about a minute, ' +
+  'For component "hapm" the Tyto container replaces itself: this MCP connection fails for about a minute, ' +
   'then call get_update_run again; the new container closes the run when it starts.';
 
 /** Ein Lauf in der Übersicht, ohne seine Schritte: die liefern get_update_run und get_backup_run. */
@@ -418,7 +418,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_proxy',
     title: 'HAProxy overview',
     description:
-      'Start here. Returns the one HAProxy that HAPM manages: version, scopes (groups) with their names, admin IPs, ' +
+      'Start here. Returns the one HAProxy that Tyto manages: version, scopes (groups) with their names, admin IPs, ' +
       'configured acme.sh DNS hooks, acmeReady and the number of targets and TCP forwards. ' +
       'You need a scope name from this list to create a target or a TCP forward. ' +
       'acmeReady=false means certificates cannot be issued, so targets with domains cannot be created. ' +
@@ -450,7 +450,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Returns one target with all its fields. Use it before update_service: the update takes the COMPLETE definition, ' +
       'so read, change what you need, send everything back. editable=false means update_service will be refused (see extras). ' +
-      'surface=true means HAPM itself is reached through this target: it cannot be deleted and must keep the HAPM domain.',
+      'surface=true means Tyto itself is reached through this target: it cannot be deleted and must keep the Tyto domain.',
     input: { id: z.string().describe('Target ID (= backend name), e.g. "shop_example_com".') },
     annotations: READ_ONLY,
     run: (args) => getService(args.id),
@@ -484,8 +484,8 @@ export const TOOLS: ToolDefinition[] = [
       'Replaces a target with a COMPLETE new definition. This is not a partial patch: every field you omit is reset ' +
       '(servers, routes, headers, tunnel, healthcheck, backendTls, backendVerifyHost, lockedDomains). Always call get_service first, modify its result, and send all fields. ' +
       'Exception: omitting passwordLock keeps the current lock type and password. ' +
-      'Domains removed from the list lose their DNS record if HAPM created it. ' +
-      'Refused when editable=false, and for the surface target when the HAPM domain would be removed. ' +
+      'Domains removed from the list lose their DNS record if Tyto created it. ' +
+      'Refused when editable=false, and for the surface target when the Tyto domain would be removed. ' +
       'Side effects: may change DNS records, may request a certificate, rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run.',
     input: {
       id: z.string().describe('CURRENT target ID.'),
@@ -508,11 +508,11 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Removes a target from haproxy.cfg and reloads HAProxy: its domains stop being served. ' +
       'The certificate is removed unless another target still uses it (e.g. a shared wildcard). ' +
-      'DNS records stay unless removeDns=true, and even then only records HAPM created itself are removed. ' +
-      'The surface target (through which HAPM itself is reached) cannot be deleted. Returns { runId }; poll get_run.',
+      'DNS records stay unless removeDns=true, and even then only records Tyto created itself are removed. ' +
+      'The surface target (through which Tyto itself is reached) cannot be deleted. Returns { runId }; poll get_run.',
     input: {
       id: z.string().describe('Target ID.'),
-      removeDns: z.boolean().optional().describe('Also remove the DNS records HAPM created for its domains. Default false.'),
+      removeDns: z.boolean().optional().describe('Also remove the DNS records Tyto created for its domains. Default false.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: async (args, ctx) =>
@@ -731,7 +731,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_system_status',
     title: 'System status',
     description:
-      'Health of the whole installation in one call: HAProxy container (running, restarts), Docker, HAPM version, acme.sh, ' +
+      'Health of the whole installation in one call: HAProxy container (running, restarts), Docker, Tyto version, acme.sh, ' +
       'targets that are down or partially down, certificates expiring soon or overdue for renewal, recent and failed runs, ' +
       'available image updates. null means unknown, not zero.',
     input: {},
@@ -773,9 +773,9 @@ export const TOOLS: ToolDefinition[] = [
     name: 'list_dns_zones',
     title: 'List DNS zones',
     description:
-      'DNS zones connected to HAPM (Cloudflare or Hetzner) and whether their access works right now; asks the provider live. ' +
+      'DNS zones connected to Tyto (Cloudflare or Hetzner) and whether their access works right now; asks the provider live. ' +
       'Domains inside these zones can get DNS records automatically (dnsDomains on create_service). ' +
-      'Connecting a zone needs a provider token and is only possible in the HAPM web interface.',
+      'Connecting a zone needs a provider token and is only possible in the Tyto web interface.',
     input: {},
     annotations: { ...READ_ONLY, idempotentHint: true, openWorldHint: true },
     run: (_args, ctx) => checkZones(ctx.locale),
@@ -787,15 +787,15 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_updates',
     title: 'Updates overview',
     description:
-      'Update state of HAPM and the components it ships: "hapm" follows its registry tag; "haproxy", "acme", "crowdsec" and ' +
-      '"crowdsec-bouncer" run in the version this HAPM release bundles (tested beforehand) and never follow their own releases. ' +
+      'Update state of Tyto and the components it ships: "hapm" follows its registry tag; "haproxy", "acme", "crowdsec" and ' +
+      '"crowdsec-bouncer" run in the version this Tyto release bundles (tested beforehand) and never follow their own releases. ' +
       'Per component: currentVersion, latestVersion (for bundled components: the bundled version), updateAvailable ' +
-      '(for "hapm": a new image exists, null means unknown; for bundled components: it differs from the bundled version and HAPM will align it), ' +
+      '(for "hapm": a new image exists, null means unknown; for bundled components: it differs from the bundled version and Tyto will align it), ' +
       'target and relation (bundled only: same, differs, newer = installed by hand and left alone, foreign = own image from .env, left alone), checkedAt and error. ' +
       'Also the recent update runs (without steps), whether one is running, and the automatic update settings. ' +
       'check=true checks first, like "check now" in the web interface; nothing is downloaded or installed.',
     input: {
-      check: z.boolean().optional().describe('Ask the HAPM registry and Docker before answering. Takes a few seconds. Default false.'),
+      check: z.boolean().optional().describe('Ask the Tyto registry and Docker before answering. Takes a few seconds. Default false.'),
     },
     annotations: { ...READ_ONLY, openWorldHint: true },
     run: async (args) => {
@@ -808,11 +808,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'start_update',
     title: 'Start update',
     description:
-      '"hapm": installs the new HAPM image and replaces the HAPM container itself. THIS MCP CONNECTION BREAKS FOR ABOUT A MINUTE; ' +
+      '"hapm": installs the new Tyto image and replaces the Tyto container itself. THIS MCP CONNECTION BREAKS FOR ABOUT A MINUTE; ' +
       'afterwards call get_update_run, the new container closes the run when it starts and then aligns the bundled components. ' +
-      'Any other component: brings it to the version bundled with this HAPM, only if get_updates shows relation "differs" (409 otherwise). ' +
+      'Any other component: brings it to the version bundled with this Tyto, only if get_updates shows relation "differs" (409 otherwise). ' +
       '"haproxy" checks the existing configuration with the bundled version first (nothing changes if it is rejected) and replaces the container; ' +
-      'the old one comes back if the new one does not start. Open connections drop. "acme" reinstalls acme.sh from the HAPM image. ' +
+      'the old one comes back if the new one does not start. Open connections drop. "acme" reinstalls acme.sh from the Tyto image. ' +
       'Only one update runs at a time (409 otherwise). Returns { runId }.',
     input: {
       component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy", "hapm", "acme", "crowdsec" or "crowdsec-bouncer".'),
@@ -859,7 +859,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Switch CrowdSec on or off entirely',
     description:
       '{"enabled":false} switches CrowdSec off entirely: a reverse-proxy run removes it from haproxy.cfg (global and every service). ' +
-      'The call returns at once with pending=true and the runId: poll get_run. When the run succeeds, HAPM stops both containers and hides ' +
+      'The call returns at once with pending=true and the runId: poll get_run. When the run succeeds, Tyto stops both containers and hides ' +
       'CrowdSec in the UI; if it fails, nothing changes and CrowdSec stays on. Without a run (pending=false, runId=null) it is off immediately. ' +
       '{"enabled":true} starts the containers again; which services are checked stays off until switched on per service or globally.',
     input: { enabled: z.boolean() },
@@ -906,7 +906,7 @@ export const TOOLS: ToolDefinition[] = [
   defineTool({
     name: 'list_crowdsec_allowlist',
     title: 'List CrowdSec allowlist',
-    description: 'Addresses HAPM allows: CrowdSec never bans them, and HAProxy does not send their requests to the WAF.',
+    description: 'Addresses Tyto allows: CrowdSec never bans them, and HAProxy does not send their requests to the WAF.',
     input: {},
     annotations: READ_ONLY,
     run: async () => ({ entries: await listAllowlist() }),
@@ -955,7 +955,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Clear CrowdSec alerts and automatic bans',
     description:
       'Fresh start: removes every alert and lifts the bans CrowdSec imposed from them, so statistics start at zero. ' +
-      'Manual bans, the allowlist, rules and the community blocklist stay. Takes up to a minute: HAPM waits until the bouncer ' +
+      'Manual bans, the allowlist, rules and the community blocklist stay. Takes up to a minute: Tyto waits until the bouncer ' +
       'has fetched the lifted bans. Returns alerts (removed), lifted (bans), kept (manual bans) and lost (manual bans that could not be set again).',
     input: {},
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
@@ -975,7 +975,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_crowdsec_rules',
     title: 'CrowdSec rules',
     description:
-      'The OWASP CRS mode (off or block), the base collections, own (fixed exclusions by HAPM for every service), rules per application (apps: exclusions against known false bans, ' +
+      'The OWASP CRS mode (off or block), the base collections, own (fixed exclusions by Tyto for every service), rules per application (apps: exclusions against known false bans, ' +
       'for WordPress also virtual patches; services = the services that name this app in their "app" field, the rules are ' +
       'installed while at least one does; partial = only some parts installed) and further optional collections.',
     input: {},
@@ -1010,7 +1010,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Backup settings (enabled, hostPath = folder on the host, time HH:MM, keep = how many archives stay, ' +
       'encrypted = archives are encrypted with a backup passphrase and end in .tar.gz.gpg), whether backups are available ' +
-      '(HAPM must run in a container), whether one is running, the recent runs (without steps) and the archives in the folder after the last run. ' +
+      '(Tyto must run in a container), whether one is running, the recent runs (without steps) and the archives in the folder after the last run. ' +
       'An archive contains the database and the HAProxy files. The backup passphrase is a secret: it can only be set, changed or removed ' +
       'in the web interface and is never returned. passphraseUnreadable = true means it has to be entered there again before backups work.',
     input: {},
@@ -1117,9 +1117,9 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'get_settings',
-    title: 'HAPM settings',
+    title: 'Tyto settings',
     description:
-      'Settings of HAPM itself: publicUrl (the HAPM address), exposure ("internal": every certificate via DNS-01, "public": HTTP-01), ' +
+      'Settings of Tyto itself: publicUrl (the Tyto address), exposure ("internal": every certificate via DNS-01, "public": HTTP-01), ' +
       'certificateSource ("acme" or "upload"), acmeDirectory (null: Let\'s Encrypt), acmeHttpReachable, acmeEmail, dnsWait, ' +
       'automatic HAProxy updates, the SMTP account (smtpPassSet instead of the password), notification recipients and events, mailLocale. ' +
       'notifications tells whether mail is configured and how the last delivery went.',
@@ -1130,10 +1130,10 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'update_settings',
-    title: 'Update HAPM settings',
+    title: 'Update Tyto settings',
     description:
-      'Partial update of the HAPM settings: only the fields you send change. ' +
-      'Not possible here: the HAPM address (moving it is a guided process in the web interface), the SMTP server and its password ' +
+      'Partial update of the Tyto settings: only the fields you send change. ' +
+      'Not possible here: the Tyto address (moving it is a guided process in the web interface), the SMTP server and its password ' +
       '(whoever redirects the mail server receives password reset links), and the certificate source ' +
       '(use update_certificate_settings). Changing exposure changes how future certificates are requested, existing ones stay. ' +
       'A new acmeEmail is registered with acme.sh; the result is in "acme". Example: {"notifyRecipients":["ops@example.com"]}.',
@@ -1143,7 +1143,7 @@ export const TOOLS: ToolDefinition[] = [
       autoUpdate: z
         .boolean()
         .optional()
-        .describe('Whether HAPM updates itself once a day at autoUpdateTime. HAProxy, CrowdSec and acme.sh come with HAPM and have no switch.'),
+        .describe('Whether Tyto updates itself once a day at autoUpdateTime. HAProxy, CrowdSec and acme.sh come with Tyto and have no switch.'),
       autoUpdateTime: z.string().optional().describe('Time for the automatic update, HH:MM. Differing bundled components are also aligned then.'),
       mailFrom: z.string().nullable().optional().describe('Sender address of notification mails.'),
       notifyRecipients: z.array(z.string()).optional().describe('Replace the list of recipients (max 20 addresses).'),
@@ -1166,9 +1166,9 @@ export const TOOLS: ToolDefinition[] = [
     name: 'update_certificate_settings',
     title: 'Update certificate source',
     description:
-      'Where certificates come from: source "acme" (HAPM requests them) or "upload" (only uploaded certificates, HAPM never requests one). ' +
+      'Where certificates come from: source "acme" (Tyto requests them) or "upload" (only uploaded certificates, Tyto never requests one). ' +
       'acmeDirectory: URL of an own ACME server, empty or null for Let\'s Encrypt; a new server gets an account registered first, ' +
-      'and nothing is saved if that fails. httpReachable: the ACME server reaches HAPM on port 80, so HTTP-01 works even for an internal installation. ' +
+      'and nothing is saved if that fails. httpReachable: the ACME server reaches Tyto on port 80, so HTTP-01 works even for an internal installation. ' +
       'External Account Binding keys are not accepted here (they are secrets): set those in the web interface.',
     input: {
       source: z.enum(CERTIFICATE_SOURCES as [string, ...string[]]).describe('"acme" or "upload".'),
@@ -1196,9 +1196,9 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'check_address',
-    title: 'Check HAPM address',
+    title: 'Check Tyto address',
     description:
-      'Checks whether a domain could become the address of HAPM: where it resolves, which DNS zone it is in, whether a certificate covers it ' +
+      'Checks whether a domain could become the address of Tyto: where it resolves, which DNS zone it is in, whether a certificate covers it ' +
       'and how one would be issued. Read-only. The move itself is only possible in the web interface: it changes the address this MCP server ' +
       'is reached through and deletes all passkeys.',
     input: { domain: z.string().describe('Domain, e.g. "hapm.example.com".') },
@@ -1251,12 +1251,12 @@ export const TOOLS: ToolDefinition[] = [
     name: 'list_audit_log',
     title: 'Audit log',
     description:
-      'The HAPM audit log: who did what and when (sign-ins, changes to targets, certificates, DNS, backups, updates, settings, API keys). ' +
+      'The Tyto audit log: who did what and when (sign-ins, changes to targets, certificates, DNS, backups, updates, settings, API keys). ' +
       'Each entry: id, timestamp (UTC), action (e.g. "login_failed"), area, actorType (user, service = API key, system), actor, resource, details, ip, outcome. ' +
       'Default: newest first; pass the returned cursor as "before" for older entries. ' +
       'To collect everything without gaps, pass "after" (or order "asc"): entries then come oldest first and end about two seconds before now; ' +
       'pass the returned cursor as "after" on the next call. more=true means there is another page. ' +
-      'Details are stored in German. Retention and forwarding to a SIEM can only be changed in the HAPM web interface.',
+      'Details are stored in German. Retention and forwarding to a SIEM can only be changed in the Tyto web interface.',
     input: {
       from: z.string().optional().describe('Only entries at or after this time, ISO 8601, e.g. "2026-11-26T00:00:00Z".'),
       to: z.string().optional().describe('Only entries at or before this time, ISO 8601.'),
@@ -1358,7 +1358,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_base_config_diff',
     title: 'Base configuration check',
     description:
-      'Compares haproxy.cfg with the base configuration HAPM would write today (global and defaults sections, TLS, headers, timeouts). ' +
+      'Compares haproxy.cfg with the base configuration Tyto would write today (global and defaults sections, TLS, headers, timeouts). ' +
       'Each difference has an id, a section, missing or changed, and the lines. Nothing is changed. Apply selected ones with apply_base_config.',
     input: {},
     annotations: READ_ONLY,
@@ -1381,7 +1381,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Error pages',
     description:
       'The error pages HAProxy serves (errorfile entries in haproxy.cfg) and the password prompt pages, each with its state compared ' +
-      'to the design stored in HAPM. The design itself is edited only in the web interface.',
+      'to the design stored in Tyto. The design itself is edited only in the web interface.',
     input: {},
     annotations: READ_ONLY,
     run: async (_args, ctx) => (await readErrorPageRows(ctx.t, ctx.locale))[0] ?? null,

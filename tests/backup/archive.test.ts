@@ -132,7 +132,7 @@ describe('inspectArchive mit echtem tar', () => {
 
   it('lehnt ein Archiv ohne database.sql ab', async () => {
     const file = makeArchive('ohne-db.tar.gz', { dump: null });
-    expect(await rejection(inspect(file, 'ohne-db.tar.gz'))).toBe('Im Archiv fehlt {file}. Eine Sicherung von HAPM enthält es immer.');
+    expect(await rejection(inspect(file, 'ohne-db.tar.gz'))).toBe('Im Archiv fehlt {file}. Eine Sicherung von Tyto enthält es immer.');
   });
 
   it('lehnt eine abgeschnittene Datenbank ab', async () => {
@@ -164,7 +164,7 @@ describe('inspectArchive mit echtem tar', () => {
     const file = path.join(root, 'urlaub.tar.gz');
     execFileSync('sh', ['-c', 'tar -czf "$T" -C "$S" .'], { env: { ...process.env, S: shPath(other), T: shPath(file) } });
     expect(await rejection(inspect(file, 'urlaub.tar.gz'))).toBe(
-      'Das ist keine Sicherung von HAPM. Es fehlen Datenbank, Schlüssel und Konfiguration.'
+      'Das ist keine Sicherung von Tyto. Es fehlen Datenbank, Schlüssel und Konfiguration.'
     );
   });
 
@@ -184,7 +184,7 @@ describe('inspectArchive mit echtem tar', () => {
     const manifest = { ...buildManifest({ kind: 'manual', encryptionKey: FILE_KEY, keyFromEnvironment: false }), version: '0.9.0' };
     const file = makeArchive('neuer.tar.gz', { manifest });
     const check = await inspect(file, 'neuer.tar.gz');
-    expect(check.warnings.map((m) => m.text)).toEqual(['Die Sicherung stammt aus HAPM {archive}. Hier läuft die ältere Fassung {current}.']);
+    expect(check.warnings.map((m) => m.text)).toEqual(['Die Sicherung stammt aus Tyto {archive}. Hier läuft die ältere Fassung {current}.']);
     expect(check.blockers).toEqual([]);
   });
 });

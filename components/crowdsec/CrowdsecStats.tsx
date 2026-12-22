@@ -143,7 +143,7 @@ export default function CrowdsecStats() {
             <ChartCard
               title={stats.bucketMs >= 86_400_000 ? t('Ereignisse je Tag') : t('Ereignisse je Stunde')}
               info={t(
-                'WAF-Treffer sind abgelehnte Anfragen mit einem bekannten Angriff. Szenarien sind Adressen, die im Log von HAProxy aufgefallen sind, meist mit Sperre. Von Hand sind Sperren aus HAPM oder cscli.'
+                'WAF-Treffer sind abgelehnte Anfragen mit einem bekannten Angriff. Szenarien sind Adressen, die im Log von HAProxy aufgefallen sind, meist mit Sperre. Von Hand sind Sperren aus Tyto oder cscli.'
               )}
             >
               <MetricChart

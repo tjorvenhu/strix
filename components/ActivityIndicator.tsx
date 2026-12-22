@@ -56,8 +56,8 @@ function elapsedLabel(startedAt: string, now: number): string {
  * den Regeln von CrowdSec, die die Pille hat laufen sehen. Vorgänge am
  * Reverse-Proxy melden ihre Seiten selbst.
  *
- * Beim Tausch von HAPM und beim Zurückspielen antwortet danach ein anderer
- * Prozess: die Seite lädt neu, sobald HAPM wieder antwortet, und das Fenster
+ * Beim Tausch von Tyto und beim Zurückspielen antwortet danach ein anderer
+ * Prozess: die Seite lädt neu, sobald Tyto wieder antwortet, und das Fenster
  * geht danach wieder auf.
  */
 export default function ActivityIndicator() {
@@ -82,7 +82,7 @@ export default function ActivityIndicator() {
   const checking = useRef(new Set<string>());
   /** Läufe, die diese Seite laufen gesehen hat. Nur nach ihrem Ende wird neu geladen, sonst nach jedem Neuladen wieder. */
   const seenRunning = useRef(new Set<string>());
-  /** HAPM hat seit der letzten Antwort nicht geantwortet. */
+  /** Tyto hat seit der letzten Antwort nicht geantwortet. */
   const sawDown = useRef(false);
 
   useEffect(() => {
@@ -119,14 +119,14 @@ export default function ActivityIndicator() {
 
   const show = useCallback((ref: RunRef) => setModal({ ...ref, watch: false }), []);
 
-  /** Ob gerade ein Lauf HAPM ersetzt. Dann heißt „antwortet wieder": neu laden. */
+  /** Ob gerade ein Lauf Tyto ersetzt. Dann heißt „antwortet wieder": neu laden. */
   const replacing = useCallback(() => {
     return jobsRef.current.some((job) => replacesHapm(job.kind, job.component));
   }, []);
 
   /**
    * Neu laden und danach weitermachen: das offene Fenster geht wieder auf, und
-   * der Lauf, der HAPM ersetzt, bleibt verfolgt, damit sein Ende als Meldung kommt.
+   * der Lauf, der Tyto ersetzt, bleibt verfolgt, damit sein Ende als Meldung kommt.
    */
   const reload = useCallback((fallback?: RunRef) => {
     const current = modalRef.current;

@@ -1,6 +1,6 @@
 # Den ganzen Stack lokal prüfen
 
-Was Tests nicht zeigen können: ob HAPM mit einem echten HAProxy, einem echten
+Was Tests nicht zeigen können: ob Tyto mit einem echten HAProxy, einem echten
 acme.sh und der Docker-Engine zusammen funktioniert. Die Dateien hier bauen den
 Stack unter Docker Desktop auf, mit einer Test-Zertifizierungsstelle (Pebble) und
 einer lokalen Registry für die Updates. Alle Befehle aus Git Bash, im
@@ -46,7 +46,7 @@ Dazu den Stack mit `HAPM_ACME_SERVER=https://pebble:14000/dir` starten (vor dem
 ersten Start, die Vorgabe wird bei der Installation von acme.sh gesetzt). Pebble
 prüft wirklich: es löst die Domain über das DNS von Docker auf und ruft Port 80
 auf. Die Domains `demo.hapmtest.example` und `www.hapmtest.example` sind in `compose.yml`
-als Aliase des HAPM-Containers eingetragen, `/etc/hosts` liest Pebble nicht.
+als Aliase des Tyto-Containers eingetragen, `/etc/hosts` liest Pebble nicht.
 `HTTPS_INSECURE` in `account.conf` ignoriert acme.sh, es braucht `CA_BUNDLE`.
 
 ## Updates
@@ -56,7 +56,7 @@ als Aliase des HAPM-Containers eingetragen, `/etc/hosts` liest Pebble nicht.
   (`docker exec hapm-verify node /app/bin/hapm-ctl.mjs replace hapm-verify-haproxy haproxy:3.0`),
   dann in der Oberfläche prüfen und aktualisieren. Der Lauf entfernt danach das
   alte Abbild vom Rechner.
-- **HAPM selbst:** braucht eine Registry, aus der die Engine holen kann.
+- **Tyto selbst:** braucht eine Registry, aus der die Engine holen kann.
   `docker run -d --name hapm-registry -p 5000:5000 registry:2`, das Abbild als
   `localhost:5000/hapm:verify` bauen und schieben, den Stack mit
   `HAPM_VERIFY_IMAGE=localhost:5000/hapm:verify` starten. Die neue Fassung unter

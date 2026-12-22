@@ -294,7 +294,7 @@ describe('nach einer Änderung und bei der regelmäßigen Prüfung', () => {
 
   it('überträgt erneut, sobald sich hier eine Sperre von CrowdSec geändert hat', async () => {
     await finish(checkPeers('change'));
-    state.data!.crowdsec!.bans.push({ value: '203.0.113.9', scope: 'ip', reason: 'Gesperrt in HAPM', createdAt: '2026-11-26T11:00:00.000Z', until: '2026-11-27T11:00:00.000Z' });
+    state.data!.crowdsec!.bans.push({ value: '203.0.113.9', scope: 'ip', reason: 'Gesperrt in Tyto', createdAt: '2026-11-26T11:00:00.000Z', until: '2026-11-27T11:00:00.000Z' });
     await finish(checkPeers('change'));
     expect(replica.received).toHaveLength(2);
   });

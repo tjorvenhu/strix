@@ -182,7 +182,7 @@ function Notifications() {
   async function clearPassword() {
     const confirmed = await confirm({
       title: t('SMTP-Passwort entfernen?'),
-      message: t('HAPM meldet sich danach ohne Passwort am Mailserver an. Verlangt der Server eines, scheitert der Versand.'),
+      message: t('Tyto meldet sich danach ohne Passwort am Mailserver an. Verlangt der Server eines, scheitert der Versand.'),
       confirmLabel: t('Passwort entfernen'),
       variant: 'danger',
     });
@@ -292,7 +292,7 @@ function Notifications() {
     setSavingLocale(true);
     try {
       await patch({ mailLocale: next });
-      notify({ variant: 'success', message: t('Mails von HAPM gehen ab jetzt auf {language} hinaus.', { language: LOCALE_NAMES[next] }) });
+      notify({ variant: 'success', message: t('Mails von Tyto gehen ab jetzt auf {language} hinaus.', { language: LOCALE_NAMES[next] }) });
     } catch (err: unknown) {
       notify({ variant: 'error', message: errorText(err, t('Die Sprache ließ sich nicht speichern.')) });
     } finally {
@@ -406,7 +406,7 @@ function Notifications() {
                 <Mail size={17} strokeWidth={1.5} />
                 {t('SMTP-Konto')}
               </h2>
-              <p className="card-subtitle">{t('Über dieses Konto verschickt HAPM alle Mails.')}</p>
+              <p className="card-subtitle">{t('Über dieses Konto verschickt Tyto alle Mails.')}</p>
             </div>
           </div>
 
@@ -470,7 +470,7 @@ function Notifications() {
               <div className="form-group">
                 <label className="form-label" htmlFor="mail-from">
                   {t('Absender')}
-                  <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: HAPM <hapm@example.org>. Ohne Namen steht im Postfach „HAPM“.')} />
+                  <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <hapm@example.org>. Ohne Namen steht im Postfach „Tyto“.')} />
                 </label>
                 <input
                   id="mail-from"
@@ -651,7 +651,7 @@ function Notifications() {
                 <h2 className="card-title">
                   <Languages size={17} strokeWidth={1.5} />
                   {t('Sprache der Mails')}
-                  <InfoHint text={t('Gilt für jede Mail von HAPM: Benachrichtigungen, Testmail und die Mails zum Konto. Eine Mail zum Konto (neues Passwort, Passkey) geht in der Sprache, die der Inhaber unter „Konto“ gewählt hat, wenn er eine gewählt hat.')} />
+                  <InfoHint text={t('Gilt für jede Mail von Tyto: Benachrichtigungen, Testmail und die Mails zum Konto. Eine Mail zum Konto (neues Passwort, Passkey) geht in der Sprache, die der Inhaber unter „Konto“ gewählt hat, wenn er eine gewählt hat.')} />
                 </h2>
                 <p className="card-subtitle">{t('Eine Sprache für alle Empfänger.')}</p>
               </div>

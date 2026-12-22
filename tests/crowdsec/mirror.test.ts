@@ -117,7 +117,7 @@ afterEach(() => {
 describe('was ein Hauptknoten weitergibt', () => {
   it('die Sperren von Hand, die Freigaben und die Regeln', async () => {
     world.decisions = [
-      { id: 1, value: '203.0.113.7', origin: 'cscli', duration: '4h0m0s', scenario: 'Gesperrt in HAPM', createdAt: '2026-11-26T09:00:00Z' },
+      { id: 1, value: '203.0.113.7', origin: 'cscli', duration: '4h0m0s', scenario: 'Gesperrt in Tyto', createdAt: '2026-11-26T09:00:00Z' },
       { id: 2, value: '198.51.100.0/24', origin: 'cscli-import', duration: '24h0m0s', scenario: 'Liste' },
     ];
     world.allow = [
@@ -129,7 +129,7 @@ describe('was ein Hauptknoten weitergibt', () => {
 
     expect(await readCrowdsecState()).toEqual({
       bans: [
-        { value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in HAPM', createdAt: '2026-11-26T09:00:00.000Z', until: '2026-11-26T14:00:00.000Z' },
+        { value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', createdAt: '2026-11-26T09:00:00.000Z', until: '2026-11-26T14:00:00.000Z' },
         { value: '198.51.100.0/24', scope: 'range', reason: 'Liste', createdAt: '2026-11-26T08:00:00.000Z', until: '2026-11-27T10:00:00.000Z' },
       ],
       allowlist: [
@@ -137,7 +137,7 @@ describe('was ein Hauptknoten weitergibt', () => {
         { value: '192.0.2.5', description: 'kurz', expiresAt: '2026-12-03T07:28:03.629Z' },
       ],
       crs: 'block',
-      // Nur, was sich in HAPM schalten lässt: die Grundausstattung hat jeder Knoten.
+      // Nur, was sich in Tyto schalten lässt: die Grundausstattung hat jeder Knoten.
       collections: [HTTP_DOS],
     });
   });
@@ -155,13 +155,13 @@ describe('was ein Hauptknoten weitergibt', () => {
 
 describe('was ein Folgeknoten daraus macht', () => {
   it('nichts, wenn es schon so vorliegt', async () => {
-    world.decisions = [{ id: 1, value: '203.0.113.7', origin: 'cscli', duration: '4h0m30s', scenario: 'Gesperrt in HAPM' }];
+    world.decisions = [{ id: 1, value: '203.0.113.7', origin: 'cscli', duration: '4h0m30s', scenario: 'Gesperrt in Tyto' }];
     world.allow = [{ value: '192.0.2.4', description: 'Büro', expiration: '0001-01-01T00:00:00.000Z' }];
     world.collections = [HTTP_DOS];
     world.crs = 'block';
     const notes = await applyCrowdsecState(
       wanted({
-        bans: [{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in HAPM', createdAt: null, until: '2026-11-26T14:00:00.000Z' }],
+        bans: [{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', createdAt: null, until: '2026-11-26T14:00:00.000Z' }],
         allowlist: [{ value: '192.0.2.4', description: 'Büro', expiresAt: null }],
         crs: 'block',
         collections: [HTTP_DOS],
@@ -184,7 +184,7 @@ describe('was ein Folgeknoten daraus macht', () => {
     const notes = await applyCrowdsecState(
       wanted({
         bans: [
-          { value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in HAPM', createdAt: null, until: '2026-11-26T14:00:00.000Z' },
+          { value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', createdAt: null, until: '2026-11-26T14:00:00.000Z' },
           { value: '198.51.100.0/24', scope: 'range', reason: '', createdAt: null, until: '2026-11-27T10:00:00.000Z' },
         ],
         allowlist: [
@@ -198,10 +198,10 @@ describe('was ein Folgeknoten daraus macht', () => {
     expect(world.calls).toEqual([
       'allowlists remove hapm 192.0.2.99',
       'allowlists add hapm 192.0.2.4 -d Büro',
-      'allowlists add hapm 192.0.2.5 -d HAPM -e 86400s',
+      'allowlists add hapm 192.0.2.5 -d Tyto -e 86400s',
       'decisions delete --id 1',
-      'decisions add --ip 203.0.113.7 --duration 14400s --type ban --reason Gesperrt in HAPM',
-      'decisions add --range 198.51.100.0/24 --duration 86400s --type ban --reason Gesperrt in HAPM',
+      'decisions add --ip 203.0.113.7 --duration 14400s --type ban --reason Gesperrt in Tyto',
+      'decisions add --range 198.51.100.0/24 --duration 86400s --type ban --reason Gesperrt in Tyto',
     ]);
     expect(notes).toEqual(['Freigaben: 2 gesetzt, 1 entfernt', 'Sperren: 2 gesetzt, 1 aufgehoben']);
   });

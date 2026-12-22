@@ -1,5 +1,5 @@
 /**
- * Der ACME-Server, bei dem HAPM Zertifikate beantragt: die Regeln ohne Netz.
+ * Der ACME-Server, bei dem Tyto Zertifikate beantragt: die Regeln ohne Netz.
  *
  * Rein, damit Route, Seite „Allgemein" und Assistent dieselbe Prüfung
  * benutzen und `tests/acme-server.test.ts` sie nachrechnen kann. Was acme.sh
@@ -19,7 +19,7 @@
  * Manche CAs (ZeroSSL, Sectigo, Google, eigene step-ca mit Provisioner) nehmen
  * ein Konto nur mit Key-ID und HMAC-Schlüssel an. Gebraucht wird beides genau
  * einmal, bei der Anmeldung des Kontos. acme.sh legt es danach selbst in
- * seiner `ca.conf` ab. HAPM ist dabei Durchreiche und nicht Tresor, wie bei
+ * seiner `ca.conf` ab. Tyto ist dabei Durchreiche und nicht Tresor, wie bei
  * den DNS-Zugangsdaten: der Schlüssel geht über stdin an acme.sh und steht
  * danach weder in der Datenbank noch im Protokoll.
  */
@@ -53,7 +53,7 @@ export function validateAcmeDirectory(url: string): Message | null {
     return msg('Die Directory-URL beginnt mit https://, zum Beispiel https://ca.example.org/acme/acme/directory.');
   }
   if (url.length > MAX_URL || !URL_CHARS.test(url)) {
-    return msg('Die Directory-URL enthält Zeichen, die HAPM nicht an acme.sh weitergibt. Erlaubt sind Buchstaben, Ziffern und . _ ~ : / -');
+    return msg('Die Directory-URL enthält Zeichen, die Tyto nicht an acme.sh weitergibt. Erlaubt sind Buchstaben, Ziffern und . _ ~ : / -');
   }
   let parsed: URL;
   try {

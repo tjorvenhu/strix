@@ -20,7 +20,7 @@ import type { AddressVerdict } from '../setup/rules';
 export const PROXY_RECORD_TYPE = 'CNAME';
 
 /**
- * Die Anbieter, bei denen HAPM Zonen verwaltet. `rfc2136` ist ein eigener
+ * Die Anbieter, bei denen Tyto Zonen verwaltet. `rfc2136` ist ein eigener
  * Nameserver (BIND und andere, Änderungen über RFC 2136 mit TSIG), `infoblox`
  * eine Infoblox-Appliance (WAPI).
  */

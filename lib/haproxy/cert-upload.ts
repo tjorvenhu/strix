@@ -175,7 +175,7 @@ export function inspectUpload(input: UploadInput, now: number): UploadCheck {
   const { mainDomain, domains } = certificateNames(leaf);
   if (!mainDomain) return fail(msg('Das Zertifikat nennt keinen Domainnamen. Für eine IP-Adresse allein taugt es hier nicht.'));
   const invalid = domains.find((domain) => !isValidDomain(domain));
-  if (invalid) return fail(msg('"{domain}" im Zertifikat ist kein Domainname, den HAPM einem Ziel zuordnen kann.', { domain: invalid }));
+  if (invalid) return fail(msg('"{domain}" im Zertifikat ist kein Domainname, den Tyto einem Ziel zuordnen kann.', { domain: invalid }));
 
   const exported = key.export({ type: 'pkcs8', format: 'pem' }).toString().trim();
   return {
@@ -314,7 +314,7 @@ export function servedFiles(
 /**
  * Die hochgeladenen Zertifikate in der Form, die `findCertificateFor` und
  * `certificateUsers` lesen. Nur gültige: ein abgelaufenes deckt nichts ab,
- * sonst beantragte HAPM für die Domain nie wieder eins.
+ * sonst beantragte Tyto für die Domain nie wieder eins.
  */
 export function uploadedCoverage(uploaded: UploadedCertificate[], now: number): AcmeCertificate[] {
   return uploaded

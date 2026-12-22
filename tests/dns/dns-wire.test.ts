@@ -79,7 +79,7 @@ describe('Inhalte', () => {
     expect(hex(encodeRdata(TYPE.CNAME, 'example.org'))).toBe('076578616d706c65036f726700');
   });
 
-  it('schreibt nur die Arten, die HAPM kennt', () => {
+  it('schreibt nur die Arten, die Tyto kennt', () => {
     expect(() => encodeRdata(TYPE.SOA, 'x')).toThrow();
   });
 });
@@ -163,7 +163,7 @@ describe('TSIG', () => {
   });
 
   it('führt den Namen des Schlüssels klein, wie der Empfänger ihn vergleicht', () => {
-    const upper = signMessage(message, { ...KEY, name: 'HAPM-Key.' }, time);
+    const upper = signMessage(message, { ...KEY, name: 'Tyto-Key.' }, time);
     expect(hex(upper.mac)).toBe(hex(signMessage(message, KEY, time).mac));
   });
 

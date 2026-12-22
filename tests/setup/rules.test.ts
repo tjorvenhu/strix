@@ -354,7 +354,7 @@ describe('executionPlan', () => {
     ).toBe('dns');
   });
 
-  it('intern mit einem ACME-Server, der HAPM über Port 80 erreicht: ohne DNS-Schritt', () => {
+  it('intern mit einem ACME-Server, der Tyto über Port 80 erreicht: ohne DNS-Schritt', () => {
     expect(
       executionPlan({ ...base, exposure: 'internal' }, { source: 'acme', customServer: true, httpReachable: true })[0]
     ).toBe('scope');

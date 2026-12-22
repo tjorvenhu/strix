@@ -69,7 +69,7 @@ interface ProxyCertificates {
    *  Zertifikate" statt „nicht gefragt". */
   acmeReady: boolean;
   dnsHooks: string[];
-  /** `upload`: HAPM beantragt nie selbst. */
+  /** `upload`: Tyto beantragt nie selbst. */
   source: CertificateSource;
   certificates: CertificateRow[];
   uploaded: UploadedRow[];

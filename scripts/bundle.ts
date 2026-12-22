@@ -1,5 +1,5 @@
 /**
- * Die Fassungen, die HAPM mitbringt (`lib/updates/bundle.json`), ansehen und
+ * Die Fassungen, die Tyto mitbringt (`lib/updates/bundle.json`), ansehen und
  * anheben.
  *
  *   pnpm bundle                         # mitgeliefert gegen das Neueste
@@ -12,7 +12,7 @@
  * Erfolg entsteht kein Abbild):
  *   pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm crowdsec:verify
  *
- * Mit dem nächsten Abbild von HAPM gleicht jede Installation ihre Container
+ * Mit dem nächsten Abbild von Tyto gleicht jede Installation ihre Container
  * daran an (`lib/updates/align.ts`).
  */
 

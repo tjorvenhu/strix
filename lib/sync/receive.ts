@@ -2,7 +2,7 @@
  * Der Endpunkt, über den ein anderer Knoten diesen anspricht
  * (`POST /api/sync/node`).
  *
- * Die einzige Route in HAPM, die weder Sitzung noch API-Key verlangt und
+ * Die einzige Route in Tyto, die weder Sitzung noch API-Key verlangt und
  * trotzdem die Konfiguration des Proxys ersetzen kann. Ihr Zugang ist der
  * Kopplungsschlüssel, und die Reihenfolge der Prüfungen ist der Schutz
  * (`tests/security/sync-api.test.ts` hält sie fest):

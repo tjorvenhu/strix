@@ -43,7 +43,7 @@ const de = (message: Message | null) => (message ? germanText(message) : message
  * für lange Verbindungen, dazu die Dienst-ID, die sich aus der Hauptdomain
  * ergibt.
  *
- * Die Klammer um alles ist `LEGACY`: genau so hat HAPM vor dem Umbau die
+ * Die Klammer um alles ist `LEGACY`: genau so hat Tyto vor dem Umbau die
  * Presets „Nextcloud" und „Coolify" geschrieben (erzeugt mit dem alten
  * `addService`). Solche Dateien liegen auf bestehenden Servern, und ein
  * Speichern ohne Änderung darf an ihnen kein Zeichen ändern.

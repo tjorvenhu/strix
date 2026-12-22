@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { EllipsisVertical, LogOut } from "lucide-react"
+import { ChevronDown, LogOut } from "lucide-react"
 import { useT } from "@/lib/i18n/react"
 import { ShellMenu } from "./ShellMenu"
 
@@ -16,7 +16,7 @@ interface Props {
    * und funktioniert auch ohne JavaScript.
    */
   logoutAction?: (formData: FormData) => void | Promise<void>
-  /** Abmelden per Aufruf an eine API-Route. So macht es HAPM. */
+  /** Abmelden per Aufruf an eine API-Route. So macht es Tyto. */
   onLogout?: () => void
 }
 
@@ -30,7 +30,7 @@ function initials(value: string): string {
 }
 
 /**
- * Profil im Fuß der Seitenleiste: Name und Adresse öffnen das Menü. Abmelden
+ * Profil in der Kopfzeile: der Name öffnet das Menü, die Adresse steht darin. Abmelden
  * steht immer darin, die übrigen Einträge gibt der Bereich herein.
  */
 export function ShellProfileMenu({ name, email, children, logoutAction, onLogout }: Props) {
@@ -47,14 +47,12 @@ export function ShellProfileMenu({ name, email, children, logoutAction, onLogout
     <div className="shell-profile">
       <ShellMenu
         triggerClassName="shell-profile__btn"
+        ariaLabel={t("Konto: {name}", { name: displayName })}
         trigger={
           <>
             <span className="shell-avatar" aria-hidden="true">{initials(displayName)}</span>
-            <span className="shell-profile__text">
-              <span className="shell-profile__name">{displayName}</span>
-              {name && email && <span className="shell-profile__mail">{email}</span>}
-            </span>
-            <EllipsisVertical size={16} strokeWidth={1.5} aria-hidden="true" className="shell-profile__more" />
+            <span className="shell-profile__name">{displayName}</span>
+            <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" className="shell-profile__more" />
           </>
         }
       >

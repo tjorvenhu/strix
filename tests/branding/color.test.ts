@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   accentVariables,
   contrastRatio,
+  darkAccent,
   deriveAccent,
   HAPM_ACCENT,
   MIN_CONTRAST,
-  neutralScale,
   readableAccent,
 } from '@/lib/branding/color';
 
@@ -50,7 +50,7 @@ describe('deriveAccent', () => {
     }
   });
 
-  it('hellt beim Grün von HAPM auf, wie das Stylesheet', () => {
+  it('hellt beim Blau von Tyto auf, wie das Stylesheet', () => {
     const palette = deriveAccent(HAPM_ACCENT);
     expect(palette.adjusted).toBe(false);
     expect(contrastRatio(palette.hover, '#ffffff')).toBeLessThan(palette.contrast);
@@ -62,25 +62,25 @@ describe('deriveAccent', () => {
     expect(palette.subtle).toBe('rgba(29, 78, 216, 0.06)');
     expect(palette.glow).toBe('rgba(29, 78, 216, 0.12)');
   });
+});
 
-  it('kennt den Farbton, außer bei Grau', () => {
-    expect(deriveAccent(HAPM_ACCENT).hue).toBeGreaterThan(160);
-    expect(deriveAccent(HAPM_ACCENT).hue).toBeLessThan(185);
-    expect(deriveAccent('#555555').hue).toBeNull();
+describe('darkAccent', () => {
+  it('ist auf der dunklen Karte lesbar und trägt dunkle Schrift', () => {
+    for (const color of [HAPM_ACCENT, '#000000', '#374151', '#7c3aed', '#ffd400', '#ffffff']) {
+      const dark = darkAccent(color);
+      expect(contrastRatio(dark.accent, '#1a1c20')).toBeGreaterThanOrEqual(5.9);
+      expect(contrastRatio(dark.accent, '#0d1117')).toBeGreaterThanOrEqual(MIN_CONTRAST);
+      expect(contrastRatio(dark.hover, '#0d1117')).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    }
   });
 });
 
-describe('neutralScale und accentVariables', () => {
-  it('trifft beim Grün von HAPM die Werte des Stylesheets bis auf den Farbton', () => {
-    expect(neutralScale(175)['--n-150']).toBe('oklch(0.952 0.003 175)');
-    expect(neutralScale(null)['--n-950']).toBe('oklch(0.145 0 0)');
-  });
-
-  it('setzt jede Variable, die der Rahmen vom Akzent liest', () => {
+describe('accentVariables', () => {
+  it('setzt jede Variable, die der Rahmen vom Akzent liest, für hell und dunkel', () => {
     const vars = accentVariables('#7c3aed');
-    for (const name of ['--accent', '--accent-hover', '--accent-light', '--accent-subtle', '--accent-glow', '--brand-tint', '--n-50', '--n-950', '--overlay']) {
-      expect(vars[name]).toBeTruthy();
+    for (const name of ['--accent', '--accent-hover', '--accent-light', '--accent-subtle', '--accent-glow', '--primary-fg']) {
+      expect(vars[name]).toMatch(/^light-dark\(.+, .+\)$/);
     }
-    expect(Object.values(vars).join(';')).not.toMatch(/[<>{}]/);
+    expect(Object.values(vars).join(';')).not.toMatch(/[<>{};]{2}|[<>{}]/);
   });
 });

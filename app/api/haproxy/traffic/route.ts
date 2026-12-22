@@ -180,7 +180,7 @@ async function analyse(
         logPath: null,
         stats: null,
         error: msgid(
-          'Es wurde kein HAProxy-Log gefunden. HAPM schreibt das Log des HAProxy-Containers nach /var/log/haproxy/haproxy.log mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert oder läuft nicht.'
+          'Es wurde kein HAProxy-Log gefunden. Tyto schreibt das Log des HAProxy-Containers nach /var/log/haproxy/haproxy.log mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert oder läuft nicht.'
         ),
       };
     }

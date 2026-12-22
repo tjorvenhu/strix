@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
-import { Instrument_Sans } from 'next/font/google';
+import { cookies } from 'next/headers';
+import { Inter } from 'next/font/google';
 import { I18nProvider } from '@/lib/i18n/react';
 import { TooltipLayer } from '@/ui/tool/TooltipLayer';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { translate } from '@/lib/i18n';
 import { BrandProvider } from '@/ui/primitives/brand';
+import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import { loadBrandingSafe } from '@/lib/branding/store';
 import { brandingStyle, faviconHref, publicBranding } from '@/lib/branding/branding';
 import './globals.css';
@@ -15,9 +17,9 @@ import 'flag-icons/css/flag-icons.min.css';
 
 // `next/font` holt die Schrift beim Bauen und liefert sie vom eigenen Server.
 // `globals.css` hängt die Variable an `--font-sans`.
-const instrumentSans = Instrument_Sans({
-  subsets: ['latin'],
-  variable: '--font-instrument-sans',
+const inter = Inter({
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-inter',
   display: 'swap',
 });
 
@@ -38,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /*
  * Das eigene Aussehen (`lib/branding/`) liest das Layout bei jeder Seite aus
  * der Datenbank, eine Zeile über ihren Schlüssel. Ohne Datenbank gilt das von
- * HAPM (`loadBrandingSafe`).
+ * Tyto (`loadBrandingSafe`).
  *
  * Die Sprache aus Cookie oder Browser, ohne Blick auf das Konto: das Layout
  * läuft bei jeder Seite, und das Cookie spiegelt die Wahl am Konto
@@ -49,12 +51,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Nacheinander: erst die Kopfzeilen der Anfrage. Ohne Anfrage (Vorab-Rendern
   // beim Bauen) bricht Next dort ab, bevor jemand die Datenbank fragt.
   const locale = await getRequestLocale();
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const branding = await loadBrandingSafe();
-  // Farben und Symbol stehen schon in der ersten Antwort: nichts blitzt im Grün von HAPM auf.
+  // Farben und Symbol stehen schon in der ersten Antwort: nichts blitzt im Blau von Tyto auf.
   const style = brandingStyle(branding);
   const favicon = faviconHref(branding);
   return (
-    <html lang={locale} className={instrumentSans.variable}>
+    <html lang={locale} className={inter.variable} data-theme={theme === 'system' ? undefined : theme}>
       <head>
         {style && <style id="hapm-branding" dangerouslySetInnerHTML={{ __html: style }} />}
         {favicon ? (

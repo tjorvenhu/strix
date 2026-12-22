@@ -92,7 +92,7 @@ export function geoBlockFileContent(table: GeoTable, country: string): string {
   const networks = countryNetworks(table, country);
   return [
     `# ${country}: ${networks.length} Netze aus ${table.source} ${table.version}.`,
-    '# Erzeugt von HAPM aus der GeoIP-Tabelle. Nicht von Hand ändern, HAPM schreibt die Datei neu.',
+    '# Erzeugt von Tyto aus der GeoIP-Tabelle. Nicht von Hand ändern, Tyto schreibt die Datei neu.',
     ...networks,
     '',
   ].join('\n');

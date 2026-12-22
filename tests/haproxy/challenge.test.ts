@@ -18,7 +18,7 @@ import { germanText, msg, type Message } from '@/lib/i18n/translate';
  * Installation scheitert bei Let's Encrypt und zählt gegen das Kontingent, und
  * ein geratener Hook bei mehreren Anbietern setzt die Challenge in der falschen
  * Zone. Dazu kommen zwei Angaben aus den Einstellungen: ein eigener ACME-Server,
- * der HAPM über Port 80 erreicht (HTTP-01 auch intern), und „nur hochladen"
+ * der Tyto über Port 80 erreicht (HTTP-01 auch intern), und „nur hochladen"
  * (nie beantragen).
  */
 
@@ -48,14 +48,14 @@ describe('needsDnsChallenge', () => {
     expect(needsDnsChallenge(PLAIN, 'public')).toBe(false);
   });
 
-  it('eine Wildcard braucht DNS-01, egal wo, auch wenn der ACME-Server HAPM erreicht', () => {
+  it('eine Wildcard braucht DNS-01, egal wo, auch wenn der ACME-Server Tyto erreicht', () => {
     expect(needsDnsChallenge(WILDCARD, 'public')).toBe(true);
     expect(needsDnsChallenge(WILDCARD, 'internal')).toBe(true);
     expect(needsDnsChallenge(WILDCARD, 'internal', true)).toBe(true);
     expect(needsDnsChallenge(WILDCARD, 'public', true)).toBe(true);
   });
 
-  it('intern braucht jede Domain DNS-01, außer der ACME-Server erreicht HAPM über Port 80', () => {
+  it('intern braucht jede Domain DNS-01, außer der ACME-Server erreicht Tyto über Port 80', () => {
     expect(needsDnsChallenge(PLAIN, 'internal')).toBe(true);
     expect(needsDnsChallenge(PLAIN, 'internal', true)).toBe(false);
   });
@@ -146,7 +146,7 @@ describe('planChallenge', () => {
     expect(text(result)).toContain('eigenen ACME-Server');
   });
 
-  describe('ein eigener ACME-Server, der HAPM über Port 80 erreicht', () => {
+  describe('ein eigener ACME-Server, der Tyto über Port 80 erreicht', () => {
     it('intern ohne Wildcard: HTTP-01, mit und ohne Hooks', () => {
       for (const hooks of [[], ['dns_cf'], ['dns_cf', 'dns_hetznercloud']]) {
         expect(plan(PLAIN, 'internal', hooks, null, { httpReachable: true })).toEqual({ method: 'http' });

@@ -69,7 +69,7 @@ export function buildManifest(input: {
   };
 }
 
-/** `null`, wenn der Text kein Manifest von HAPM ist. */
+/** `null`, wenn der Text kein Manifest von Tyto ist. */
 export function parseManifest(text: string): BackupManifest | null {
   let raw: unknown;
   try {

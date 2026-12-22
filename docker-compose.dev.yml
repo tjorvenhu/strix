@@ -1,11 +1,11 @@
-# HAPM lokal bauen und ausprobieren, auch unter Docker Desktop (Windows, macOS).
+# Tyto lokal bauen und ausprobieren, auch unter Docker Desktop (Windows, macOS).
 #
 #   docker compose -f docker-compose.dev.yml up -d --build
 #
 # Oberfläche: http://localhost:7080, HAProxy: http://localhost:8080 und https://localhost:8443
 #
 # Anders als im Betrieb läuft hier nichts im Netz des Hosts: HAProxy teilt sich
-# das Netz mit dem HAPM-Container, und der veröffentlicht die Ports. Für die
+# das Netz mit dem Tyto-Container, und der veröffentlicht die Ports. Für die
 # beiden Container ist das dasselbe Bild (127.0.0.1 erreicht den jeweils
 # anderen). TCP-Weiterleitungen sind von außen nur auf den Ports erreichbar, die
 # unten stehen.
@@ -83,7 +83,7 @@ services:
 
 
   # CrowdSec wie im Betrieb (nur mit COMPOSE_PROFILES=crowdsec, nicht mit
-  # `--profile`: HAPM liest die Variable), nur dass der Bouncer im Netz von HAPM lauscht:
+  # `--profile`: Tyto liest die Variable), nur dass der Bouncer im Netz von Tyto lauscht:
   # HAProxy teilt sich hier dieses Netz (unter Docker Desktop gibt es kein
   # Netz des Hosts), und 127.0.0.1:7423 ist dann derselbe Ort wie im Betrieb.
   crowdsec:

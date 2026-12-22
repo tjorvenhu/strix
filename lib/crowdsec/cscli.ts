@@ -1,7 +1,7 @@
 /**
  * `cscli` im Container von CrowdSec.
  *
- * HAPM spricht CrowdSec nicht über die lokale API an, sondern über `cscli` per
+ * Tyto spricht CrowdSec nicht über die lokale API an, sondern über `cscli` per
  * `exec` (Docker-Socket, wie `haproxy -c` im HAProxy-Container). Die API kennt
  * zwei Arten Zugang: ein Bouncer darf nur Sperren lesen, eine Maschine braucht
  * eigene Zugangsdaten und kann Freigabelisten trotzdem nicht ändern. `cscli`

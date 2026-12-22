@@ -25,9 +25,9 @@ export function useCrowdsecSwitch(onDone?: (enabled: boolean) => void) {
   const [busy, setBusy] = useState(false);
 
   /**
-   * Warten, bis der Lauf CrowdSec aus `haproxy.cfg` genommen hat und HAPM die
+   * Warten, bis der Lauf CrowdSec aus `haproxy.cfg` genommen hat und Tyto die
    * Container anhält. Gefragt wird der Zustand und nicht der Lauf: was zählt,
-   * ist, ob die Datei CrowdSec noch nennt. Antwortet HAPM zwischendurch nicht
+   * ist, ob die Datei CrowdSec noch nennt. Antwortet Tyto zwischendurch nicht
    * (HAProxy lädt neu), wird weitergefragt.
    */
   async function waitUntilSwitched(): Promise<boolean> {
@@ -83,7 +83,7 @@ export function useCrowdsecSwitch(onDone?: (enabled: boolean) => void) {
     void confirm({
       title: t('CrowdSec ganz abschalten?'),
       message: t(
-        'HAPM nimmt CrowdSec aus allen Zielen und aus der globalen Einstellung, lädt HAProxy neu und hält beide Container an. Danach prüft niemand mehr Anfragen, und CrowdSec verschwindet aus Übersicht, Logs, Statistik und Benachrichtigungen. Sperren, Freigaben und Regeln bleiben gespeichert. Wieder einschalten lässt es sich unter System, Allgemein.'
+        'Tyto nimmt CrowdSec aus allen Zielen und aus der globalen Einstellung, lädt HAProxy neu und hält beide Container an. Danach prüft niemand mehr Anfragen, und CrowdSec verschwindet aus Übersicht, Logs, Statistik und Benachrichtigungen. Sperren, Freigaben und Regeln bleiben gespeichert. Wieder einschalten lässt es sich unter System, Allgemein.'
       ),
       confirmLabel: t('Abschalten'),
       variant: 'danger',
@@ -111,7 +111,7 @@ export function CrowdsecSwitchCard() {
             <ExperimentalBadge />
             <InfoHint
               text={t(
-                'Abgeschaltet nimmt HAPM CrowdSec aus jedem Ziel, hält beide Container an und blendet CrowdSec in der Oberfläche aus. Sperren, Freigaben und Regeln bleiben gespeichert. Eingeschaltet laufen die Container wieder, welche Ziele geprüft werden, stellen Sie danach unter Reverse-Proxy, CrowdSec ein.'
+                'Abgeschaltet nimmt Tyto CrowdSec aus jedem Ziel, hält beide Container an und blendet CrowdSec in der Oberfläche aus. Sperren, Freigaben und Regeln bleiben gespeichert. Eingeschaltet laufen die Container wieder, welche Ziele geprüft werden, stellen Sie danach unter Reverse-Proxy, CrowdSec ein.'
               )}
             />
           </h2>

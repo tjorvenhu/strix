@@ -39,10 +39,10 @@ function allEvents(enabled: boolean): Record<NotificationEventType, boolean> {
 }
 
 /**
- * Ob HAPM sich selbst aktualisiert. Eine Zeile von vor dem Schalter hatte eine
+ * Ob Tyto sich selbst aktualisiert. Eine Zeile von vor dem Schalter hatte eine
  * Liste je Bestandteil (oder den Schalter `autoUpdateHaproxy`): wer dort etwas
- * selbsttätig aktualisieren ließ, bekommt jetzt HAPM selbsttätig, denn HAProxy
- * und die übrigen kommen nur noch mit HAPM (`lib/updates/bundle.ts`).
+ * selbsttätig aktualisieren ließ, bekommt jetzt Tyto selbsttätig, denn HAProxy
+ * und die übrigen kommen nur noch mit Tyto (`lib/updates/bundle.ts`).
  */
 function readAutoUpdate(row: { autoUpdate?: unknown; autoUpdateHaproxy?: unknown }): boolean {
   if (typeof row.autoUpdate === 'boolean') return row.autoUpdate;
@@ -126,7 +126,7 @@ export async function getSettings(): Promise<Settings> {
 /** Was der Browser von den Einstellungen sieht: alles außer dem SMTP-Passwort. */
 export interface SettingsView extends Omit<SettingsData, 'smtpPass'> {
   smtpPassSet: boolean;
-  /** Der Port, auf dem HAPM lauscht. `null`, wenn er nicht gesetzt ist. */
+  /** Der Port, auf dem Tyto lauscht. `null`, wenn er nicht gesetzt ist. */
   listenPort: number | null;
 }
 
@@ -161,37 +161,37 @@ export function validateTime(value: string): boolean {
 }
 
 /**
- * Die Adresse von HAPM in der Form, in der sie gespeichert wird:
+ * Die Adresse von Tyto in der Form, in der sie gespeichert wird:
  * `https://hapm.example.org`, klein, ohne Pfad und ohne Schrägstrich am Ende.
  *
  * Nur `https`: an der Adresse hängen Passkeys, und die gibt es nur über eine
  * verschlüsselte Verbindung. Ein Schrägstrich am Ende wird abgeschnitten, weil
  * ihn jede kopierte Adresse trägt. Ein Pfad wird abgelehnt und nicht
- * abgeschnitten: wer einen eingibt, erwartet HAPM dort, und das geht nicht.
+ * abgeschnitten: wer einen eingibt, erwartet Tyto dort, und das geht nicht.
  */
 export function normalizePublicUrl(input: string): string {
   const raw = input.trim();
   if (!/^https:\/\//i.test(raw)) {
-    throw new ApiError(msg('Die Adresse von HAPM beginnt mit https://, zum Beispiel https://hapm.example.org.'));
+    throw new ApiError(msg('Die Adresse von Tyto beginnt mit https://, zum Beispiel https://hapm.example.org.'));
   }
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    throw new ApiError(msg('Die Adresse von HAPM ist keine gültige Adresse.'));
+    throw new ApiError(msg('Die Adresse von Tyto ist keine gültige Adresse.'));
   }
   if (url.username || url.password) {
-    throw new ApiError(msg('Die Adresse von HAPM darf keine Zugangsdaten enthalten.'));
+    throw new ApiError(msg('Die Adresse von Tyto darf keine Zugangsdaten enthalten.'));
   }
   if (url.pathname !== '/' || url.search || url.hash || /[?#]/.test(raw)) {
-    throw new ApiError(msg('Die Adresse von HAPM besteht nur aus https:// und der Domain, ohne Pfad dahinter.'));
+    throw new ApiError(msg('Die Adresse von Tyto besteht nur aus https:// und der Domain, ohne Pfad dahinter.'));
   }
   const host = url.hostname;
   if (host.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-    throw new ApiError(msg('Die Adresse von HAPM braucht einen Domainnamen. An eine IP-Adresse lässt sich kein Passkey binden.'));
+    throw new ApiError(msg('Die Adresse von Tyto braucht einen Domainnamen. An eine IP-Adresse lässt sich kein Passkey binden.'));
   }
   if (!validateHostname(host)) {
-    throw new ApiError(msg('Die Adresse von HAPM enthält keinen gültigen Domainnamen.'));
+    throw new ApiError(msg('Die Adresse von Tyto enthält keinen gültigen Domainnamen.'));
   }
   return url.origin;
 }
@@ -349,7 +349,7 @@ export function settingsPatch(
   if (input.mailFrom !== undefined) {
     const from = input.mailFrom?.trim() || null;
     if (from && !parseSender(from)) {
-      throw new ApiError(msg('Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: HAPM <hapm@example.org>.'));
+      throw new ApiError(msg('Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Tyto <hapm@example.org>.'));
     }
     patch.mailFrom = from;
   }

@@ -6,7 +6,7 @@ import { changeCertificateSettings } from '@/lib/settings-actions';
 /**
  * Woher Zertifikate kommen (`source`: `acme` oder `upload`), bei welchem
  * ACME-Server beantragt wird (`acmeDirectory`, leer: Let's Encrypt) und ob er
- * HAPM über Port 80 erreicht (`httpReachable`). Dieselbe Funktion wie unter
+ * Tyto über Port 80 erreicht (`httpReachable`). Dieselbe Funktion wie unter
  * „Allgemein", nur ohne EAB-Schlüssel: der ist ein Geheimnis und wird in der
  * Oberfläche eingegeben.
  */

@@ -18,7 +18,7 @@ export interface StatsOverview {
   hours: number;
   bucketMinutes: number;
   series: Point[];
-  /** Wie viele Messpunkte dahinterstehen. Nach dem Start von HAPM gibt es genau
+  /** Wie viele Messpunkte dahinterstehen. Nach dem Start von Tyto gibt es genau
    *  einen, und der ist ein Zählerstand und kein Zeitraum: die Momentanwerte
    *  stehen dann schon da, jede Differenz erst nach der zweiten Runde. */
   samples: number;

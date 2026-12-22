@@ -436,7 +436,6 @@ function Certificates() {
       <div className="page-header">
         <div>
           <PageHeading
-            icon={<ShieldCheck size={20} />}
             title={
               <>
                 {t('Zertifikate')}{' '}
@@ -519,7 +518,7 @@ function Certificates() {
                       {plural(row.uploaded.length, { one: '{count} Zertifikat', other: '{count} Zertifikate' })}
                     </span>
                   </h2>
-                  <span className="section-hint">{t('Erneuert niemand von selbst. HAPM erinnert vor dem Ablauf.')}</span>
+                  <span className="section-hint">{t('Erneuert niemand von selbst. Tyto erinnert vor dem Ablauf.')}</span>
                 </div>
 
                 {row.uploaded.length === 0 ? (
@@ -611,7 +610,7 @@ function Certificates() {
                   <div className="alert alert-warning">
                     <span>
                       {rich(
-                        'acme.sh oder das Zertifikatsverzeichnis fehlt. HAPM richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.',
+                        'acme.sh oder das Zertifikatsverzeichnis fehlt. Tyto richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.',
                         { overview: <Link href="/dashboard">{t('Übersicht')}</Link> }
                       )}
                     </span>

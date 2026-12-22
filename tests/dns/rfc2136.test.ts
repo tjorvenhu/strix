@@ -12,7 +12,7 @@ import { FakeNameserver, rr } from './fake-nameserver';
  * liest, die Unterschrift prüft und selbst unterschrieben antwortet.
  *
  * Geprüft wird, was an der Auslegung hängt: wie die Zone gefunden wird, welche
- * Vorbedingungen eine Änderung trägt, und was HAPM aus den Antworten macht.
+ * Vorbedingungen eine Änderung trägt, und was Tyto aus den Antworten macht.
  * Dasselbe gegen ein echtes BIND: `pnpm dns:verify`.
  */
 
@@ -205,7 +205,7 @@ describe('listRecords', () => {
 });
 
 describe('createRecord', () => {
-  const cname = { type: 'CNAME', name: 'app.example.org', content: 'example.org', ttl: null, comment: 'HAPM' };
+  const cname = { type: 'CNAME', name: 'app.example.org', content: 'example.org', ttl: null, comment: 'Tyto' };
 
   it('legt einen CNAME nur an, wenn unter dem Namen nichts steht', async () => {
     const created = await provider.createRecord(access(), ZONE, cname);
@@ -255,7 +255,7 @@ describe('createRecord', () => {
     expect(lost.message).toContain('steht danach aber nicht in der Zone');
   });
 
-  it('schreibt nur die Arten, die HAPM setzt, und nur in der Zone', async () => {
+  it('schreibt nur die Arten, die Tyto setzt, und nur in der Zone', async () => {
     expect((await failure(() => provider.createRecord(access(), ZONE, { ...cname, type: 'MX' }))).message).toContain('MX-Eintrag');
     expect((await failure(() => provider.createRecord(access(), ZONE, { ...cname, name: 'app.fremd.example' }))).message).toContain(
       'liegt nicht in der Zone'

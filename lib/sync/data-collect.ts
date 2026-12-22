@@ -87,7 +87,7 @@ const lastCrowdsec = globalThis as unknown as { __hapmSyncCrowdsec?: SyncCrowdse
 
 /**
  * CrowdSec, wie dieser Knoten es weitergibt. `null`: es gibt hier keines, oder
- * es antwortet gerade nicht und hat seit dem Start von HAPM noch nie
+ * es antwortet gerade nicht und hat seit dem Start von Tyto noch nie
  * geantwortet. Dann fehlt der Teil im Paket, und der Folgeknoten behält, was er
  * hat.
  *

@@ -351,7 +351,7 @@ function TimeSeriesChartImpl<T extends Row>({
             // Ein Band im Stapel ist eine Fläche, keine Kurve: dünne Kontur, deckende Farbe.
             strokeWidth={stacked ? 1 : 2}
             fill={stacked ? colors[i] : `url(#${gradientBase}-${i})`}
-            fillOpacity={1}
+            fillOpacity={stacked ? 0.42 : 1}
             dot={stacked ? false : dot(colors[i] ?? "var(--accent)")}
             activeDot={stacked ? false : activeDot(colors[i] ?? "var(--accent)")}
             connectNulls={false}

@@ -44,7 +44,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
     if (days < current) {
       const confirmed = await confirm({
         title: t('Aufbewahrung verkürzen?'),
-        message: t('Einträge, die älter als {days} Tage sind, entfernt HAPM beim nächsten täglichen Aufräumen. Sie lassen sich nicht zurückholen.', { days }),
+        message: t('Einträge, die älter als {days} Tage sind, entfernt Tyto beim nächsten täglichen Aufräumen. Sie lassen sich nicht zurückholen.', { days }),
         confirmLabel: t('Verkürzen'),
         variant: 'warning',
       });
@@ -81,7 +81,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
               <h2 className="card-title">
                 <Archive size={17} strokeWidth={1.5} />
                 {t('Aufbewahrung')}
-                <InfoHint text={t('Einmal am Tag entfernt HAPM, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.')} />
+                <InfoHint text={t('Einmal am Tag entfernt Tyto, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.')} />
               </h2>
               <p className="card-subtitle">{t('Wie lange ein Eintrag im Protokoll bleibt.')}</p>
             </div>

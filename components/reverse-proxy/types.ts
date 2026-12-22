@@ -30,16 +30,16 @@ export interface ProxyRow {
   dnsHooks: string[];
   /** Intern oder öffentlich. Bei `internal` geht jedes Zertifikat über DNS-01. */
   exposure: Exposure;
-  /** `upload`: HAPM beantragt nie selbst, ein Ziel braucht ein vorhandenes Zertifikat. */
+  /** `upload`: Tyto beantragt nie selbst, ein Ziel braucht ein vorhandenes Zertifikat. */
   certificateSource: CertificateSource;
-  /** Ein eigener ACME-Server erreicht HAPM über Port 80: HTTP-01 auch intern. */
+  /** Ein eigener ACME-Server erreicht Tyto über Port 80: HTTP-01 auch intern. */
   httpChallenge: boolean;
   /** Die Domains jeder gültigen PEM-Datei auf der Maschine. */
   presentCertificates: string[][];
   /** Die Namen der hinterlegten Zertifizierungsstellen. Fehlt das Feld (andere Routen), ist keine bekannt. */
   backendCas?: string[];
   services: HaproxyService[];
-  /** Das Ziel, über das die Adresse von HAPM läuft. Es und seine Gruppe lassen
+  /** Das Ziel, über das die Adresse von Tyto läuft. Es und seine Gruppe lassen
    *  sich nicht entfernen (`lib/haproxy/protected.ts`). `null`: es gibt keins. */
   surface: SurfaceTarget | null;
   /** Die TCP-Weiterleitungen derselben Datei: `listen`-Abschnitte in `mode tcp`.

@@ -69,7 +69,7 @@ export default function CertificateSourceCard({
       const confirmed = await confirm({
         title: t('Nur noch hochgeladene Zertifikate?'),
         message: t(
-          'HAPM beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate von acme.sh werden weiter erneuert.'
+          'Tyto beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate von acme.sh werden weiter erneuert.'
         ),
         confirmLabel: t('Umstellen'),
         variant: 'warning',
@@ -139,7 +139,7 @@ export default function CertificateSourceCard({
             <ShieldCheck size={18} strokeWidth={1.5} />
             <span className="hapm-choice-text">
               <strong>{t('Über ACME ausstellen')}</strong>
-              <span>{t('HAPM beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.')}</span>
+              <span>{t('Tyto beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.')}</span>
             </span>
           </button>
           <button
@@ -153,7 +153,7 @@ export default function CertificateSourceCard({
             <span className="hapm-choice-text">
               <strong>{t('Nur hochladen')}</strong>
               <span>
-                {t('HAPM beantragt nie selbst. Zertifikate laden Sie unter Reverse-Proxy, Zertifikate hoch.')}
+                {t('Tyto beantragt nie selbst. Zertifikate laden Sie unter Reverse-Proxy, Zertifikate hoch.')}
               </span>
             </span>
           </button>
@@ -226,7 +226,7 @@ export default function CertificateSourceCard({
                   <div className="form-group">
                     <label className="form-label" htmlFor="acme-eab-hmac">
                       {t('EAB HMAC-Schlüssel (optional)')}
-                      <InfoHint text={t('Geht an acme.sh und wird in HAPM nicht gespeichert.')} />
+                      <InfoHint text={t('Geht an acme.sh und wird in Tyto nicht gespeichert.')} />
                     </label>
                     <input
                       id="acme-eab-hmac"
@@ -244,7 +244,7 @@ export default function CertificateSourceCard({
                 <label className="hapm-switch-row">
                   <span className="hapm-switch-text">
                     <span>
-                      {t('Dieser ACME-Server erreicht HAPM über HTTP (Port 80)')}
+                      {t('Dieser ACME-Server erreicht Tyto über HTTP (Port 80)')}
                       <InfoHint
                         text={t(
                           'Wirkt nur in einer internen Installation: dann geht jedes Zertifikat über HTTP-01 statt über DNS, typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS.'

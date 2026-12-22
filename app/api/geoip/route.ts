@@ -11,7 +11,7 @@ import { followGeoipChange } from '@/lib/geoip/follow';
 /**
  * Die Länder-Tabelle der Reverse-Proxy-Statistik.
  *
- * Im Normalfall holt HAPM sie sich selbst (`lib/geoip/fetch.ts`, „jetzt holen"
+ * Im Normalfall holt Tyto sie sich selbst (`lib/geoip/fetch.ts`, „jetzt holen"
  * liegt unter `./refresh`). Hier stehen der Zustand, der Schalter dafür und der
  * Nebenweg für Server ohne Zugang nach außen: der Upload von Hand. Beide Wege
  * legen die Fassung in der Datenbank ab, wo sie gegen die mitgelieferte gewinnt

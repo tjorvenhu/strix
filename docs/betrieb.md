@@ -1,6 +1,6 @@
 # Betrieb: Container, Ersteinrichtung, Updates
 
-HAPM bringt HAProxy mit. Hier steht, wie die Container zusammenhängen, was beim
+Tyto bringt HAProxy mit. Hier steht, wie die Container zusammenhängen, was beim
 ersten Start geschieht und wie Updates, Benachrichtigungen und Sicherung
 ablaufen.
 
@@ -10,7 +10,7 @@ ablaufen.
 |---|---|---|
 | `hapm` | `ghcr.io/tjorvenhu/hapm` | Oberfläche, Scheduler, acme.sh, das Kommando `hapm-ctl` |
 | `hapm-haproxy` | `haproxy:3.4.9` (offiziell, unverändert; die Fassung steht fest, siehe „Updates“) | HAProxy |
-| `hapm-postgres` | `postgres:17-alpine` (offiziell, unverändert) | Die Datenbank von HAPM |
+| `hapm-postgres` | `postgres:17-alpine` (offiziell, unverändert) | Die Datenbank von Tyto |
 | `hapm-crowdsec` | `crowdsecurity/crowdsec:v1.8.3` (offiziell, unverändert) | CrowdSec: liest das Log von HAProxy, lokale API, WAF. Abschaltbar, siehe [`crowdsec.md`](crowdsec.md) |
 | `hapm-crowdsec-bouncer` | `crowdsecurity/spoa-bouncer:v0.3.1` (offiziell, unverändert) | Der SPOE-Agent, den HAProxy je Anfrage fragt. Abschaltbar |
 
@@ -27,16 +27,16 @@ Alle Daten liegen in einem Ordner auf dem Server: `HAPM_STORAGE`, ohne Angabe
 | `acme/` | `/root/.acme.sh` | | | acme.sh, Konto, Zertifikate, Erneuerungseinträge |
 | `postgres/` | | | `/var/lib/postgresql/data` | Die Datenbank: Konten, Sitzungen, Passkeys, Einstellungen, Protokoll, Statistik |
 | `run/postgres/` | `/var/run/postgresql` | | `/var/run/postgresql` | Der Unix-Socket von Postgres, sonst nichts |
-| `crowdsec/` | `/crowdsec` | | | Alles für CrowdSec. HAPM schreibt dort bei jedem Start seine Dateien (`lib/crowdsec/setup.ts`) |
+| `crowdsec/` | `/crowdsec` | | | Alles für CrowdSec. Tyto schreibt dort bei jedem Start seine Dateien (`lib/crowdsec/setup.ts`) |
 
 Die Unterordner von `crowdsec/` in den beiden CrowdSec-Containern:
 
 | Unterordner | In `hapm-crowdsec` | In `hapm-crowdsec-bouncer` | Inhalt |
 |---|---|---|---|
-| `crowdsec/config/` | `/etc/crowdsec` | | Konfiguration, Hub, installierte Sammlungen, dazu `acquis.d/hapm.yaml` und `parsers/s02-enrich/hapm-backend.yaml` von HAPM |
+| `crowdsec/config/` | `/etc/crowdsec` | | Konfiguration, Hub, installierte Sammlungen, dazu `acquis.d/hapm.yaml` und `parsers/s02-enrich/hapm-backend.yaml` von Tyto |
 | `crowdsec/data/` | `/var/lib/crowdsec/data` | | SQLite-Datenbank mit Sperren, Ereignissen und Freigabelisten, dazu die Daten der Regeln |
 | `crowdsec/secrets/` | `/run/secrets` | | `bouncer_key_hapm`, der Schlüssel des Bouncers. CrowdSec meldet ihn beim Start damit an |
-| `crowdsec/bouncer/` | | eingebunden als Konfiguration | `crowdsec-spoa-bouncer.yaml`, von HAPM geschrieben |
+| `crowdsec/bouncer/` | | eingebunden als Konfiguration | `crowdsec-spoa-bouncer.yaml`, von Tyto geschrieben |
 | `log/` | `/var/log/haproxy` (nur lesend) | | Das Log von HAProxy, Quelle der Szenarien |
 
 Die SPOE-Datei und die Freigaben für HAProxy liegen nicht dort, sondern unter
@@ -53,7 +53,7 @@ eingebundener Ordner des Rechners keinen Unix-Socket.
 **`install.sh`** legt den Ordner nur für root lesbar an (dort liegen private
 Schlüssel, die Container brauchen den Zugang von außen nicht) und schreibt eine
 Kennung hinein (`.hapm-storage`). An ihr erkennt `--uninstall`, dass der Ordner
-HAPM gehört. Gelöscht werden dort nur die Unterordner aus der Tabelle: liegt
+Tyto gehört. Gelöscht werden dort nur die Unterordner aus der Tabelle: liegt
 daneben etwas anderes, etwa ein Ordner mit Sicherungen, bleibt es liegen. Ein
 Abbild entfernt `--uninstall` nur, wenn kein anderer Container daraus läuft,
 und fragt das vorher ab: trägt ein Abbild zwei Namen, löst `docker image rm`
@@ -80,19 +80,19 @@ Skript beginnt. Es arbeitet dann von `/` aus weiter und erklärt die Zeile
 noch keine Datenbank im Ordner, hält es den Stack an und kopiert die Volumes
 hinein, bevor es mit der neuen `docker-compose.yml` startet. Die Volumes bleiben
 liegen, bis jemand sie löscht. Wer von Hand aktualisiert (`docker compose pull`
-mit neuer `docker-compose.yml`), ohne das Skript, stünde vor einem leeren HAPM.
+mit neuer `docker-compose.yml`), ohne das Skript, stünde vor einem leeren Tyto.
 
-Dieselben Pfade in HAPM und HAProxy sind der Punkt: `lib/haproxy/` schreibt
+Dieselben Pfade in Tyto und HAProxy sind der Punkt: `lib/haproxy/` schreibt
 `/etc/haproxy/haproxy.cfg.hapm-new` und lässt `haproxy -c -f` darauf laufen,
 und das Kommando findet die Datei im anderen Container unter demselben Namen.
 
-**HAPM und HAProxy laufen im Netz des Hosts** (`network_mode: host`). HAProxy, weil eine
+**Tyto und HAProxy laufen im Netz des Hosts** (`network_mode: host`). HAProxy, weil eine
 TCP-Weiterleitung jeden Port der Maschine belegen kann und ein veröffentlichter
-Port ein neu angelegter Container wäre. HAPM, weil acme.sh die HTTP-01-Anfrage
+Port ein neu angelegter Container wäre. Tyto, weil acme.sh die HTTP-01-Anfrage
 auf `127.0.0.1:8888` annimmt (HAProxy leitet sie dorthin) und weil `ss -Hltn`
 die Ports des Servers zeigen muss, nicht die eines Container-Netzes. Das gibt es
 nur unter Linux. `docker-compose.dev.yml` stellt dasselbe Bild für Docker
-Desktop nach: HAProxy teilt sich das Netz mit dem HAPM-Container.
+Desktop nach: HAProxy teilt sich das Netz mit dem Tyto-Container.
 
 **HAProxy startet als root** (`user: root` in Compose), um 80 und 443 im Netz
 des Hosts zu binden, und gibt die Rechte danach ab (`user haproxy` in der
@@ -112,46 +112,46 @@ Compose sie nicht, holt keine Abbilder und legt keine Container an.
 Bestehende Installationen schalten CrowdSec nach dem Update ab, wie, steht in
 [`crowdsec.md`](crowdsec.md).
 
-**Was HAPM zu CrowdSec wissen muss**, alles mit Vorgabe:
+**Was Tyto zu CrowdSec wissen muss**, alles mit Vorgabe:
 
 | Variable | Vorgabe | Wofür |
 |---|---|---|
-| `COMPOSE_PROFILES` | leer | `crowdsec`: der Stack bringt CrowdSec mit. Compose liest sie, HAPM als `HAPM_COMPOSE_PROFILES` (`crowdsecInStack`) |
+| `COMPOSE_PROFILES` | leer | `crowdsec`: der Stack bringt CrowdSec mit. Compose liest sie, Tyto als `HAPM_COMPOSE_PROFILES` (`crowdsecInStack`) |
 | `HAPM_SPOA_PORT` | `7423` | Port des Bouncers auf `127.0.0.1` des Servers, für Compose und `backend hapm_crowdsec_spoa` |
 | `HAPM_CROWDSEC_CONTAINER` | `hapm-crowdsec` | Name des Containers, in dem `cscli` läuft |
 | `HAPM_CROWDSEC_BOUNCER_CONTAINER` | `hapm-crowdsec-bouncer` | Name des Bouncers, für Log und Updates |
-| `HAPM_CROWDSEC_DIR` | `/crowdsec` | Wo HAPM den Ordner `crowdsec/` sieht |
+| `HAPM_CROWDSEC_DIR` | `/crowdsec` | Wo Tyto den Ordner `crowdsec/` sieht |
 
 ## Postgres
 
 Die Anmeldung läuft über Better-Auth (`lib/auth/`, mit Passkeys), und das setzt
 eine SQL-Datenbank voraus. Damit es bei einer Datenbank bleibt, liegen auch alle
-anderen Daten von HAPM dort (`lib/db/`).
+anderen Daten von Tyto dort (`lib/db/`).
 
 **Kein Netz, kein Port, kein Passwort.** Der Container läuft mit
 `network_mode: none`, Postgres lauscht nur auf seinem Unix-Socket
-(`listen_addresses=''`). Der Socket liegt im Ordner `run/postgres`, den HAPM
-unter demselben Pfad einbindet. Wer den Socket erreicht, ist HAPM, deshalb
+(`listen_addresses=''`). Der Socket liegt im Ordner `run/postgres`, den Tyto
+unter demselben Pfad einbindet. Wer den Socket erreicht, ist Tyto, deshalb
 `POSTGRES_HOST_AUTH_METHOD: trust`: ein Passwort schützte hier vor niemandem
 und wäre nur ein Wert mehr, der in einer Umgebungsvariable steht. Von außen
-führt kein Weg zur Datenbank. HAPM läuft als root und darf den Socket deshalb
+führt kein Weg zur Datenbank. Tyto läuft als root und darf den Socket deshalb
 öffnen, obwohl dessen Verzeichnis dem Benutzer `postgres` gehört.
 
 **Die Hauptversion steht fest** (`postgres:17-alpine`, kein `latest`). Postgres
 liest das Datenverzeichnis einer älteren Hauptversion nicht: ein Sprung von 17
 auf 18 braucht einen Umzug der Daten (`pg_upgrade`, oder sichern und in eine
 leere Datenbank einspielen). Neue Abbilder derselben Hauptversion holt
-`docker compose pull`. HAPM aktualisiert Postgres nicht selbst.
+`docker compose pull`. Tyto aktualisiert Postgres nicht selbst.
 
-**Kleine Werte.** HAPM ist ein Werkzeug mit einer Handvoll Benutzern und einer
+**Kleine Werte.** Tyto ist ein Werkzeug mit einer Handvoll Benutzern und einer
 Zeile Statistik je Minute und Abschnitt. Postgres läuft deshalb mit
 `shared_buffers=32MB`, höchstens 20 Verbindungen, einem Autovacuum-Prozess,
-ohne parallele Abfragen und ohne JIT, und HAPM hält höchstens fünf Verbindungen
+ohne parallele Abfragen und ohne JIT, und Tyto hält höchstens fünf Verbindungen
 offen, die sich im Leerlauf nach 20 Sekunden schließen (`lib/db/postgres-driver.ts`).
 Im Leerlauf belegt der Container damit rund 25 MiB, während einer Anfrage
 kurzzeitig mehr.
 
-**Was HAPM dazu wissen muss**, alles mit Vorgabe:
+**Was Tyto dazu wissen muss**, alles mit Vorgabe:
 
 | Variable | Vorgabe | Wofür |
 |---|---|---|
@@ -171,8 +171,8 @@ entstehen beim Start, falls sie fehlen.
 
 **Start.** `instrumentation.ts` wartet als Erstes bis zu 60 Sekunden auf
 Postgres (`lib/setup-db.ts`) und legt dann die Tabellen an. Compose startet
-HAPM zwar erst, wenn Postgres gesund ist, nach einem Neustart des Servers kommt
-HAPM aber manchmal zuerst hoch. Antwortet Postgres in der Zeit nicht, steht der
+Tyto zwar erst, wenn Postgres gesund ist, nach einem Neustart des Servers kommt
+Tyto aber manchmal zuerst hoch. Antwortet Postgres in der Zeit nicht, steht der
 Grund im Log und der Prozess beendet sich: Docker startet ihn neu und versucht
 es damit wieder. `/api/health` meldet erst gesund, wenn die Datenbank bereit
 ist.
@@ -193,15 +193,15 @@ Sicherung gelten die Codes weiter, weil `secrets.json` mitkommt.
 
 ## Der Docker-Socket
 
-HAPM bindet `/var/run/docker.sock` ein. Das ist voller Zugriff auf Docker und
+Tyto bindet `/var/run/docker.sock` ein. Das ist voller Zugriff auf Docker und
 damit auf den Host. Gebraucht wird er für drei Dinge, und ohne ihn gibt es keines
 davon:
 
 - **Prüfen mit dem HAProxy, das läuft.** `haproxy -c` muss dieselbe Fassung sein,
   die die Datei danach lädt. Also `exec` im HAProxy-Container statt einer zweiten
-  Installation im HAPM-Abbild, die bei jedem Update auseinanderliefe.
+  Installation im Tyto-Abbild, die bei jedem Update auseinanderliefe.
 - **Updates.** Abbild holen, Container ersetzen.
-- **Das Log.** HAProxy schreibt auf stdout, HAPM folgt dem Log des Containers.
+- **Das Log.** HAProxy schreibt auf stdout, Tyto folgt dem Log des Containers.
 
 Die Engine wird nur über `lib/docker/` angesprochen (`engine.mjs`, HTTP über den
 Socket, keine Abhängigkeit, kein Docker-CLI im Abbild).
@@ -243,7 +243,7 @@ Anfragen annimmt, und tut nur, was fehlt:
    Ersteinrichtung.
 6. HAProxy starten, falls sein Container steht.
 
-Der HAProxy-Container wartet in Compose auf `service_healthy` von HAPM, und der
+Der HAProxy-Container wartet in Compose auf `service_healthy` von Tyto, und der
 Healthcheck (`/api/health`) antwortet erst nach diesen Schritten. Das Ergebnis
 steht in der Übersicht.
 
@@ -263,7 +263,7 @@ bleiben.
    und nur, solange es kein Konto gibt). Die E-Mail-Adresse des Kontos wird
    Empfänger der Benachrichtigungen, bis jemand die Empfänger ändert.
    Den zweiten Faktor bietet nicht der Assistent an, sondern ein Fenster beim
-   ersten Aufruf unter der Adresse von HAPM (`components/SecurityPrompt.tsx`,
+   ersten Aufruf unter der Adresse von Tyto (`components/SecurityPrompt.tsx`,
    `/api/account/security`): in der Einrichtung läuft die Oberfläche noch unter
    IP und Port, ein Passwortmanager speicherte die Anmeldung für diese Adresse,
    und ein Passkey hängt an der Domain. Das Fenster erscheint ohne zweiten
@@ -289,7 +289,7 @@ bleiben.
    Anbieter selbst (`probe`): eine unterschriebene Frage an den Nameserver,
    eine Anmeldung an der Appliance. Abgelehnt heißt auch hier: nichts wird
    abgelegt. Nicht erreichbar heißt unbekannt, dann wird trotzdem abgelegt.
-   **„Eigener DNS-Server"** (`dns: 'manual'`) heißt: HAPM richtet bei keinem
+   **„Eigener DNS-Server"** (`dns: 'manual'`) heißt: Tyto richtet bei keinem
    Anbieter etwas ein und nennt stattdessen die Einträge (Name, Typ, Wert), die
    von Hand gesetzt werden. Die Karte ersetzt „Überspringen", das dasselbe hieß,
    ohne es zu sagen, und intern nicht erlaubt war. Jetzt ist es intern wie
@@ -307,7 +307,7 @@ bleiben.
    Infoblox, steht unter der Auswahl eine Warnung: Let's Encrypt fragt den
    TXT-Eintrag aus dem Internet ab und sieht eine Zone im eigenen Netz nicht.
    Gesperrt wird die Karte nicht, die Zone kann auch öffentlich ausgeliefert sein. Ein eigener Server braucht intern ohne
-   DNS-Anbieter den Schalter „erreicht HAPM über HTTP (Port 80)"; er ist in dem
+   DNS-Anbieter den Schalter „erreicht Tyto über HTTP (Port 80)"; er ist in dem
    Fall vorbelegt, und ohne ihn lehnt die Route die Wahl ab. Ein eigener Server
    wird erst übernommen, wenn acme.sh ein Konto bei ihm hat (siehe
    [`reverse-proxy.md`](reverse-proxy.md), „Ein eigener ACME-Server").
@@ -322,7 +322,7 @@ bleiben.
    keinen an. **Er lässt sich überspringen:** solange kein Server eingetragen
    ist, heißt „Weiter" „Überspringen" (`skip: true`, `mail: 'skipped'`), und
    übersprungen gilt als erledigt. Gespeichert wird nur mit Server und
-   Absender, sonst verschickte HAPM nichts (`isMailConfigured`). „Testmail
+   Absender, sonst verschickte Tyto nichts (`isMailConfigured`). „Testmail
    senden" speichert zuerst (`advance: false`, der Schritt bleibt offen) und
    schickt dann über `/api/mail/test` an die Adresse des Kontos.
    Der Schritt steht vor der Adresse und nicht dahinter: eine öffentliche
@@ -332,7 +332,7 @@ bleiben.
    beantwortet oder das Ausführen begonnen hat, wird nicht zurückgeschickt, der
    Schritt gilt als übersprungen. Nach der Einrichtung nimmt die Route nichts
    mehr an, das Konto gehört dann der Seite „Benachrichtigungen".
-6. **Adresse der Oberfläche:** die Domain für HAPM, auf Wunsch mit einem
+6. **Adresse der Oberfläche:** die Domain für Tyto, auf Wunsch mit einem
    Wildcard-Zertifikat für die Basis darüber. Die Basis ist kein Feld, sondern
    immer die Domain eine Ebene über der Oberfläche (`wildcardBaseOf`: aus
    `hapm.example.org` wird `*.example.org`). Eine andere Basis deckte die
@@ -411,7 +411,7 @@ dort, wo noch etwas fehlt.
 **Scheitern ist kein Ende.** Jeder Schritt des Ausführens fragt zuerst die
 Maschine, ob er schon getan ist. Nach einem falschen Token wird dieselbe Folge
 noch einmal gestartet, und Gruppe oder Zertifikat werden vorgefunden. Die Folge
-läuft im Prozess: nach einem Neustart von HAPM gilt sie als abgebrochen und
+läuft im Prozess: nach einem Neustart von Tyto gilt sie als abgebrochen und
 lässt sich erneut starten.
 
 **Offen, abgeschlossen, übersprungen** (`setupStatus` in den Einstellungen).
@@ -426,7 +426,7 @@ Anbindung unter „DNS", das Ziel unter „Reverse-Proxy".
 
 ### Die Seite „Allgemein“: `/system`
 
-Zwei Reiter: „Adresse“ (die Adresse von HAPM mit dem Assistenten unten) und
+Zwei Reiter: „Adresse“ (die Adresse von Tyto mit dem Assistenten unten) und
 „Zertifikate“ (`?bereich=zertifikate`: Art der Installation, Herkunft der
 Zertifikate, E-Mail für Let's Encrypt). Links, die auf die Herkunft der
 Zertifikate zeigen, nehmen den zweiten Reiter. Der Assistent hängt nicht am
@@ -440,7 +440,7 @@ Unter „Allgemein“, Reiter „Adresse“, steht die gültige Adresse mit dem 
 Schrittleiste und Abschluss kommen aus `app/setup/setup.css`.
 
 1. **Adresse:** die neue Domain. Darunter „Nur die Adresse eintragen, ohne
-   Zertifikat und Ziel" für HAPM hinter einem anderen Reverse-Proxy, über
+   Zertifikat und Ziel" für Tyto hinter einem anderen Reverse-Proxy, über
    `PATCH /api/settings` wie bisher.
 2. **Prüfung** (`GET /api/settings/address?domain=`): worauf die Domain im DNS
    zeigt (dieselbe Abfrage wie in der Einrichtung), wie das Zertifikat entsteht
@@ -449,8 +449,8 @@ Schrittleiste und Abschluss kommen aus `app/setup/setup.css`.
    oder ging die Abfrage nicht, nur mit ausdrücklicher Bestätigung (hinter
    einer Adressumsetzung ist das richtig); **ohne Eintrag gar nicht**, auch
    wenn das Zertifikat über DNS-01 entstünde: am Ende ist das alte Ziel weg,
-   und HAPM wäre unter keiner Adresse mehr erreichbar. Eine Domain, die schon
-   ein Ziel bedient, das nicht zu HAPM führt, wird abgelehnt.
+   und Tyto wäre unter keiner Adresse mehr erreichbar. Eine Domain, die schon
+   ein Ziel bedient, das nicht zu Tyto führt, wird abgelehnt.
    **Fehlt der Eintrag, bietet der Assistent an, ihn anzulegen**
    (`offerRecord`): nur bei einer Installation aus dem Internet und nur, wenn
    die Zone unter „DNS" eingerichtet ist. Gesetzt wird erst nach Bestätigung
@@ -514,13 +514,13 @@ wird dabei vorgefunden. Läuft er, öffnet „Allgemein" das Fenster beim Laden.
 
 ## Updates: `lib/updates/`
 
-**Nur HAPM folgt einer Registry.** HAProxy, CrowdSec, der Bouncer und acme.sh
-laufen in den Fassungen, die das Abbild von HAPM mitbringt
+**Nur Tyto folgt einer Registry.** HAProxy, CrowdSec, der Bouncer und acme.sh
+laufen in den Fassungen, die das Abbild von Tyto mitbringt
 (`lib/updates/bundle.json`), und folgen nicht ihren eigenen Veröffentlichungen.
 Grund: zweimal hat ein selbsttätiges Update je Bestandteil Installationen still
 kaputt gemacht (acme.sh 3.1.8 lehnte über Nacht ec-256 ab, CrowdSec 1.8.3 jede
 Anfrage über HTTP/2 und 3). Eine neue Fassung kommt erst in `bundle.json`, wenn
-sie gegen echte Container besteht, und mit dem nächsten Abbild von HAPM auf die
+sie gegen echte Container besteht, und mit dem nächsten Abbild von Tyto auf die
 Server.
 
 **Eine neue Fassung mitliefern:**
@@ -538,16 +538,16 @@ Die Prüfskripte nehmen ohne Angabe die Fassungen aus `bundle.json`, die CI
 nie `latest` oder `lts`.
 
 **Erkennen** (`check.ts`): alle sechs Stunden, nach jedem Lauf und auf
-Knopfdruck. Für HAPM wird der Digest seines Tags in der Registry (`HEAD` auf das
+Knopfdruck. Für Tyto wird der Digest seines Tags in der Registry (`HEAD` auf das
 Manifest, anonym) mit dem des lokalen Abbilds verglichen, geholt wird nichts.
-Gibt es einen neuen, liest HAPM aus dessen Beschreibung die Version (Label
+Gibt es einen neuen, liest Tyto aus dessen Beschreibung die Version (Label
 `org.opencontainers.image.version`). Die mitgelieferten Bestandteile vergleicht
 es ohne Netz mit `bundle.json` (`bundleRelation` in `bundle.ts`):
 
 - `same`: gleicher Tag, gleiches Abbild oder gleiche Nummer. `haproxy:lts` in
   3.4.9 gilt als 3.4.9 und wird nicht getauscht.
 - `differs`: älter oder unbekannt (der Bouncer nennt seine Fassung nicht, unter
-  `latest` gilt er als abweichend). HAPM gleicht an.
+  `latest` gilt er als abweichend). Tyto gleicht an.
 - `newer`: nachweislich neuer, von Hand eingespielt. Bleibt stehen: CrowdSec
   etwa ändert beim Start seine Datenbank, ein Rückschritt geht nicht sicher.
 - `foreign`: ein Abbild aus einem anderen Repository (`HAPROXY_IMAGE`,
@@ -558,10 +558,10 @@ Die Fassung von CrowdSec kommt aus `cscli version`, die von HAProxy aus
 so angezeigt.
 
 **Angleichen** (`align.ts`): 90 Sekunden nach jedem Start, also auch gleich
-nach einem Update von HAPM, und täglich zur Uhrzeit der Updates (holt nach, was
+nach einem Update von Tyto, und täglich zur Uhrzeit der Updates (holt nach, was
 beim Start scheiterte, etwa weil die Registry nicht antwortete). Das geschieht
 auch ohne den Schalter fürs selbsttätige Update: die Fassungen gehören zur
-laufenden Fassung von HAPM. Nacheinander, acme.sh zuerst, HAProxy zuletzt, jeder
+laufenden Fassung von Tyto. Nacheinander, acme.sh zuerst, HAProxy zuletzt, jeder
 als gewöhnlicher Update-Lauf mit „Ausgelöst von: Mitgelieferte Fassung“
 (`BUNDLE_TRIGGER`). Scheitert einer, kommt die Mail `update_failed`, und er
 wird beim nächsten Mal wieder versucht. Auf der Seite gibt es für einen
@@ -577,15 +577,15 @@ und lehnt alles außer `differs` ab (409).
   beiseitelegen, neu anlegen mit derselben Einrichtung und dem neuen Tag,
   starten. Steht der neue nach 90 Sekunden nicht, kommt der alte zurück.
   HAProxy ist dabei wenige Sekunden nicht erreichbar.
-- **HAPM selbst:** ein Prozess kann den Container, in dem er läuft, nicht
+- **Tyto selbst:** ein Prozess kann den Container, in dem er läuft, nicht
   ersetzen. Er startet aus dem neuen Abbild einen Helfer (`hapm-updater`), der
-  nur `hapm-ctl replace` ausführt. Der neue HAPM findet den Lauf beim Start
+  nur `hapm-ctl replace` ausführt. Der neue Tyto findet den Lauf beim Start
   offen vor und schließt ihn (`reconcileUpdateRuns`): läuft er in einem anderen
   Abbild als vorher, ist es gelungen. Danach gleicht er an, was er mitbringt.
 - **acme.sh:** `acme.sh --install` aus `/opt/acme.sh` über die vorhandene
   Installation (`installBundledAcme`), so wie `--upgrade` es nach dem
   Herunterladen selbst tut: Konto, Zertifikate und `account.conf` bleiben.
-  `--upgrade` ruft HAPM nicht mehr auf.
+  `--upgrade` ruft Tyto nicht mehr auf.
 - **CrowdSec und der Bouncer:** wie HAProxy, ohne Prüfung vorab, sofern der
   Stack sie mitbringt (Profil `crowdsec`). Solange der Bouncer getauscht
   wird, gehen Anfragen ungeprüft durch (fail-open, siehe
@@ -597,7 +597,7 @@ Abbild vorgab (`recreateBody`): sonst stünde im neuen Container
 ein späteres `docker compose up -d` mit einer älteren `docker-compose.yml`
 legt den Container deshalb nicht neu an.
 
-**Selbsttätig** aktualisiert sich nur HAPM, einmal am Tag zur eingestellten
+**Selbsttätig** aktualisiert sich nur Tyto, einmal am Tag zur eingestellten
 Uhrzeit, wenn es ein neues Abbild gibt (`Settings.autoUpdate`, ein Schalter,
 Vorgabe an). Vorher gleicht der Scheduler an, was noch abweicht
 (`runDailyUpdate`). Eine Zeile von vor dem Schalter hatte eine Liste je
@@ -605,14 +605,14 @@ Bestandteil: etwas darin heißt an, leer heißt aus (`readAutoUpdate`). Die API
 lehnt die Liste und `autoUpdateHaproxy` mit einer Meldung ab, statt sie still
 zu übergehen.
 
-**`latest` von HAPM folgt `main`.** Mit dem Schalter an spielt jede Installation
+**`latest` von Tyto folgt `main`.** Mit dem Schalter an spielt jede Installation
 nachts ein, was auf `main` gelandet ist, samt neuer Fassungen aus
 `bundle.json`.
 
 **In der Oberfläche** steht ein laufendes Update nicht auf der Seite, sondern im
 Fenster der Läufe (siehe unten, „Läufe im Hintergrund“). Auf der Karte des
-Bestandteils bleibt nur die Marke „Wird aktualisiert“. Beim Tausch von HAPM ist
-die Oberfläche kurz weg: das Fenster sagt das, fragt weiter, und sobald HAPM
+Bestandteils bleibt nur die Marke „Wird aktualisiert“. Beim Tausch von Tyto ist
+die Oberfläche kurz weg: das Fenster sagt das, fragt weiter, und sobald Tyto
 wieder antwortet (oder der Lauf mit dem Schritt „Übergabe“ endet), lädt die
 Seite neu, weil sie noch aus dem alten Abbild stammt. Danach ist das Fenster
 wieder offen und zeigt das Ergebnis.
@@ -630,7 +630,7 @@ einer Seite, sondern in einem Fenster (`RunOverlay.tsx`):
   `/api/activity`) zeigt jeden laufenden Lauf, ein Klick öffnet sein Fenster
   wieder. Eine Meldung oder die Historie öffnet es über `openRun`.
 - **Ein Neuladen der Seite öffnet kein Fenster**, wie beim Reverse-Proxy: dann
-  zeigt nur die Pille den Lauf. Ausnahme ist das Neuladen, das HAPM selbst nach
+  zeigt nur die Pille den Lauf. Ausnahme ist das Neuladen, das Tyto selbst nach
   dem Tausch oder dem Zurückspielen auslöst (`reloadKeepingRun`, in
   `sessionStorage`, 30 Minuten gültig, auch über die Anmeldung hinweg).
 - **Am Ende** zeigt das Fenster Erfolg oder Fehler, bei einem Fehler den ersten
@@ -646,16 +646,16 @@ einer Seite, sondern in einem Fenster (`RunOverlay.tsx`):
   Protokoll, die anderen ihre Schritte untereinander (`RunStepList.tsx`, auch
   in den Historien), samt der noch kommenden aus `lib/updates/plan.ts` und
   `lib/backup/plan.ts`.
-- Antwortet HAPM nicht (Tausch von HAPM oder HAProxy, Zurückspielen), bleibt
+- Antwortet Tyto nicht (Tausch von Tyto oder HAProxy, Zurückspielen), bleibt
   das Fenster stehen und sagt, warum. Neu lädt die Pille: sie weiß, welcher
-  laufende Lauf HAPM ersetzt.
+  laufende Lauf Tyto ersetzt.
 
 ## Das Log
 
 `log stdout format raw local0` in der Grundkonfiguration. `lib/haproxy-log.ts`
 folgt dem Log des Containers über die Engine und schreibt
 `/var/log/haproxy/haproxy.log`, mit einem Kopf wie von syslog. Das ist einer der
-Orte, an denen `lib/haproxy/access-log.ts` sucht. Nach einem Neustart von HAPM
+Orte, an denen `lib/haproxy/access-log.ts` sucht. Nach einem Neustart von Tyto
 geht es beim Zeitstempel der letzten geschriebenen Zeile weiter. Ab 256 MB wird
 die Datei beiseitegelegt, eine Vorgängerin bleibt liegen.
 
@@ -686,7 +686,7 @@ ersetzen sie.
 
 ## Benachrichtigungen: `lib/notifications/`, `lib/mail/`
 
-HAPM verschickt Mails über ein SMTP-Konto, das unter „Benachrichtigungen"
+Tyto verschickt Mails über ein SMTP-Konto, das unter „Benachrichtigungen"
 eingetragen wird. Es gibt keine Vorgabe aus der Umgebung: ohne Server und
 Absender geht nichts raus, ohne Empfänger auch nicht. Das Passwort liegt
 verschlüsselt in der Datenbank (`encryptionKey` aus `lib/secrets.ts`), die
@@ -714,7 +714,7 @@ bekommt eine eigene Mail.
 | `backend_down` | kein Ziel eines Eintrags antwortet, bei zwei Prüfungen in Folge | alle zwei Minuten |
 | `backend_recovered` | ein Eintrag, dessen Ausfall gemeldet wurde, antwortet zweimal in Folge wieder | alle zwei Minuten |
 | `run_failed` | ein Vorgang am Reverse-Proxy endet mit einem Fehler | `lib/haproxy/runner.ts` |
-| `update_available` | die Update-Prüfung findet ein neues Abbild von HAPM, einmal je Fassung | `lib/updates/check.ts` |
+| `update_available` | die Update-Prüfung findet ein neues Abbild von Tyto, einmal je Fassung | `lib/updates/check.ts` |
 | `update_completed`, `update_failed` | Ende eines Update-Laufs, auch beim Abgleich nach dem Start | `lib/updates/apply.ts` |
 | `backup_failed` | die Sicherung ruft `notify({ type: 'backup_failed', detail })` | Sicherung |
 | `audit_forward_failed` | Syslog-Server oder HTTP-Endpunkt nimmt seit 15 Minuten nichts vom Protokoll an ([`protokoll.md`](protokoll.md)) | Weiterleitung des Protokolls |
@@ -736,15 +736,15 @@ Mailservers steht auf der Seite, alles Weitere im Protokoll des Containers
 der beim Update ersetzt wird, löst so nichts aus. Ist der Zustand unbekannt (Docker-Socket weg, kein
 Stats-Socket, Ziel ohne Healthcheck), wird nichts gemeldet.
 
-**Was die Mails nicht können.** Läuft HAPM selbst nicht, verschickt niemand
-etwas: einen Ausfall von HAPM oder des ganzen Servers meldet nur eine
+**Was die Mails nicht können.** Läuft Tyto selbst nicht, verschickt niemand
+etwas: einen Ausfall von Tyto oder des ganzen Servers meldet nur eine
 Überwachung von außen. Ein Mailserver, der über das eigene HAProxy erreichbar
 ist, bekommt die Meldung über dessen Ausfall nicht.
 
 Die Mails tragen den Rahmen aus `ui/mail/layout.ts` (`lib/mail/layout.ts`,
 `renderHapmMail`). Im Fuß steht diese Installation (Name des Servers, Adresse
 der Oberfläche). Links in die Oberfläche gibt es nur, wenn unter „Allgemein"
-die Adresse von HAPM eingetragen ist. Alle
+die Adresse von Tyto eingetragen ist. Alle
 Mails ansehen, ohne etwas zu verschicken:
 `node node_modules/tsx/dist/cli.mjs scripts/preview-mail.ts`, mit einer
 Darstellung `… scripts/preview-mail.ts de --brand` (Name, Farbe und Logo
@@ -754,7 +754,7 @@ einzeln mit `--brand-name=`, `--brand-color=`, `--brand-logo=`).
 `mailAccent` in `lib/mail/layout.ts`):
 
 - **Logo als Anhang, nicht als Adresse.** Ein eigenes Logo hängt wie das von
-  HAPM mit `cid:` an der Mail (`brand-logo`, die helle Fassung
+  Tyto mit `cid:` an der Mail (`brand-logo`, die helle Fassung
   `brand-logo-dark` für dunkles Design). Erwogen war ein Bild über
   `publicUrl` + `/api/branding/logo/light?v=…`. Dagegen sprach: der Rahmen lädt
   bewusst nichts nach (das Öffnen überträgt sonst die IP des Empfängers), viele
@@ -765,13 +765,13 @@ einzeln mit `--brand-name=`, `--brand-color=`, `--brand-logo=`).
   stand dann ein leerer Rahmen mit dem Namen darin in der Mail. Deshalb rechnet
   der Versand ein solches Logo mit `sharp` in ein PNG um (96 px hoch, dreimal
   die Anzeigehöhe, im Prozess gemerkt); gelingt das nicht, hängt unter
-  derselben Kennung das Logo von HAPM.
+  derselben Kennung das Logo von Tyto.
 - **Größe.** Aus dem Kopf der Datei gelesen (`imageDimensions`), angezeigt 32
   Pixel hoch und höchstens 200 breit, mit `width` und `height` für Outlook.
-  Lässt sie sich nicht lesen, bleibt der Kopf von HAPM.
+  Lässt sie sich nicht lesen, bleibt der Kopf von Tyto.
 - **Name** fett im Fuß und als Alternativtext am Logo, und als Anzeigename des
   Absenders, wenn der eingetragene Absender keinen eigenen nennt. Der Satz
-  „Diese Mail kommt von der HAPM-Installation …“ bleibt: er meint die Software.
+  „Diese Mail kommt von der Tyto-Installation …“ bleibt: er meint die Software.
 - **Farbe.** Dieselbe Regel wie in der Oberfläche (`deriveAccent`): Weiß auf dem
   Akzent mindestens 4,5:1, dazu Töne für Hinweisflächen und dunkles Design,
   jeweils mit 4,5:1 für die Schrift darauf. Die Bausteine schreiben das Grün als
@@ -820,13 +820,13 @@ Layout schreibt dann nichts in den Kopf der Seite und lässt die Favicons aus
   eigene Regel in `next.config.ts`: die allgemeine CSP von dort überschriebe
   eine, die die Route selbst setzt.
 - **Symbol im Tab.** Ein hochgeladenes gilt immer. Sonst mit Namen dessen
-  Anfangsbuchstabe auf dem Akzent, mit Farbe allein das Zeichen von HAPM in
+  Anfangsbuchstabe auf dem Akzent, mit Farbe allein das Zeichen von Tyto in
   der Farbe. Aus einem breiten Logo wird kein Quadrat geschnitten.
 - **Mails und Fehlerseiten folgen.** Die Mails nehmen Name, Logo und Farbe
   (siehe „Benachrichtigungen“), die Fehlerseiten von HAProxy und die
   Passwortabfrage ebenso, soweit dort unter „Selbst gestalten“ nichts anderes
   gesetzt ist ([`reverse-proxy.md`](reverse-proxy.md), „Die Fehlerseiten“).
-  Speichern schreibt die Fehlerdateien neu, die HAPM selbst geschrieben hat,
+  Speichern schreibt die Fehlerdateien neu, die Tyto selbst geschrieben hat,
   mit Sicherung, `haproxy -c` und Reload; eine Seite von Hand bleibt stehen.
   Die Route antwortet mit `pages` (geschrieben, stehen geblieben, Fehler), und
   die Seite meldet ein Scheitern in einem eigenen Toast.
@@ -837,7 +837,7 @@ Layout schreibt dann nichts in den Kopf der Seite und lässt die Favicons aus
   `<Logo background="dark">`; die Oberfläche hat heute keine dunkle Fläche,
   zu sehen ist sie in der Vorschau.
 - **Der Name** steht im Tab (`DocumentTitle`, `generateMetadata` der Seiten
-  außerhalb der Hülle) und als Alternativtext des Logos. Texte, die „HAPM"
+  außerhalb der Hülle) und als Alternativtext des Logos. Texte, die „Tyto"
   sagen, bleiben: sie meinen die Software.
 - **Was nicht folgt.** Der Name in Authenticator-Apps (`lib/totp.ts`) und bei
   Passkeys: ein geänderter Name dort passte nicht mehr zu schon eingerichteten
@@ -858,7 +858,7 @@ Sicherungsschlüssel verschlüsselt als `….tar.gz.gpg` (siehe „Verschlüssel
 
 | Im Archiv | Inhalt |
 |---|---|
-| `manifest.json` | Fassung von HAPM, Zeitpunkt, Art des Laufs, Fingerabdruck des Schlüssels, ob verschlüsselt geschrieben wurde (seit 0.5, `lib/backup/manifest.ts`) |
+| `manifest.json` | Fassung von Tyto, Zeitpunkt, Art des Laufs, Fingerabdruck des Schlüssels, ob verschlüsselt geschrieben wurde (seit 0.5, `lib/backup/manifest.ts`) |
 | `database.sql` | die Datenbank, mit `pg_dump` im Postgres-Container geschrieben |
 | `data/secrets.json` | der Schlüssel zu den verschlüsselten Werten |
 | `haproxy/` | `/etc/haproxy`: Konfiguration, Zertifikate, Fehlerseiten |
@@ -866,10 +866,10 @@ Sicherungsschlüssel verschlüsselt als `….tar.gz.gpg` (siehe „Verschlüssel
 
 Nicht im Archiv: das Zugriffsprotokoll und die Abbilder.
 
-- **Ein Helfer-Container schreibt, nicht HAPM.** Der Ordner liegt auf dem
+- **Ein Helfer-Container schreibt, nicht Tyto.** Der Ordner liegt auf dem
   Server und wird in der Oberfläche eingestellt, und ein laufender Container
-  kann sich keinen Ordner nachträglich einbinden. Also startet HAPM je Lauf
-  einen zweiten Container aus dem eigenen Abbild, der die Volumes von HAPM nur
+  kann sich keinen Ordner nachträglich einbinden. Also startet Tyto je Lauf
+  einen zweiten Container aus dem eigenen Abbild, der die Volumes von Tyto nur
   lesend und den Ordner bekommt. Ein anderer Ordner braucht damit weder eine
   Änderung an Compose noch einen Neustart.
 - **Der Ordner geht als Einbindung an Docker und nie in ein Kommando.** Geprüft
@@ -879,12 +879,12 @@ Nicht im Archiv: das Zugriffsprotokoll und die Abbilder.
 - **Geschrieben wird unter einem vorläufigen Namen**, erst danach umbenannt.
   Ein abgebrochener Lauf hinterlässt kein Archiv, das wie ein fertiges aussieht
   und als jüngstes ein gutes verdrängt.
-- **Aufgeräumt wird nur, was wie ein Archiv von HAPM heißt.** Was sonst im
+- **Aufgeräumt wird nur, was wie ein Archiv von Tyto heißt.** Was sonst im
   Ordner liegt, bleibt liegen. `tests/backup/backup.test.ts` lässt eine echte
   Shell das Skript des Helfers nachrechnen.
 - **Das Archiv enthält private Schlüssel und ist in der Vorgabe nicht
-  verschlüsselt.** Es hat die Rechte 600, mehr Schutz gibt HAPM ihm ohne
-  Sicherungsschlüssel nicht. Mit einem verschlüsselt HAPM es, siehe unten.
+  verschlüsselt.** Es hat die Rechte 600, mehr Schutz gibt Tyto ihm ohne
+  Sicherungsschlüssel nicht. Mit einem verschlüsselt Tyto es, siehe unten.
 - Scheitert ein Lauf, geht eine Mail hinaus (`backup_failed`), wenn
   Benachrichtigungen eingerichtet sind.
 
@@ -905,7 +905,7 @@ einen **Sicherungsschlüssel** einträgt (eine Passphrase, mindestens 12 Zeichen
   über MDC, der Sicherungsschlüssel wird mit SHA-512 und der höchsten Zahl an
   Runden zum AES-Schlüssel, `GPG_ENCRYPT_FLAGS` in `lib/backup/run.ts`). Kein
   eigenes Format: das Archiv lässt sich auf jedem Linux mit gpg entschlüsseln,
-  auch wenn es HAPM nicht mehr gibt. `openssl enc` schied aus, weil es
+  auch wenn es Tyto nicht mehr gibt. `openssl enc` schied aus, weil es
   Veränderungen am Archiv nicht bemerkt. Im Abbild liegt dafür das Paket `gpg`
   (rund 3 MB), ohne gpg-agent: mit `--no-symkey-cache` und einem Schlüssel aus
   einer Datei fragt gpg keinen Agenten.
@@ -921,7 +921,7 @@ einen **Sicherungsschlüssel** einträgt (eine Passphrase, mindestens 12 Zeichen
   Oberfläche (`PUT /api/backup/encryption`) und verlangt das Passwort des
   Kontos, wie das Zurückspielen. Ändern und Abschalten fragen vorher nach.
 - **Er steht in keiner Kommandozeile und in keiner Umgebung.** Der Helfer liest
-  ihn aus `/data/.backup-passphrase` (600), die HAPM für die Dauer des Laufs
+  ihn aus `/data/.backup-passphrase` (600), die Tyto für die Dauer des Laufs
   schreibt und danach löscht (auch beim Start, falls ein Lauf abbrach). In der
   Umgebung des Helfers stünde er in `docker inspect`. Die Datei liegt neben
   `secrets.json`, mit dem sich der gespeicherte Schlüssel ohnehin lesen lässt.
@@ -958,7 +958,7 @@ Unter „Sicherung", Reiter „Zurückspielen" (`lib/backup/restore.ts`,
 das Skript des Helfers in `lib/backup/restore-script.ts`). Der Ablauf:
 
 1. **Bereitlegen.** Ein Archiv aus dem Ordner (die Liste stammt aus dem
-   letzten Lauf; ein kurzer Helfer kopiert es, denn HAPM sieht den Ordner
+   letzten Lauf; ein kurzer Helfer kopiert es, denn Tyto sieht den Ordner
    nicht) oder hochgeladen, etwa beim Umzug von einem anderen Server. Der
    Upload geht gestreamt auf die Platte, höchstens 512 MB: eine Sicherung ist
    ein paar MB plus die Datenbank, und die wächst vor allem mit Statistik und
@@ -993,7 +993,7 @@ das Skript des Helfers in `lib/backup/restore-script.ts`). Der Ablauf:
 3. **Bestätigen** mit dem Passwort des Kontos und einem abgetippten Wort. Die
    Seite sagt vorher sichtbar, was ersetzt wird, dass alle Sitzungen enden und
    dass man sich danach mit den Konten aus der Sicherung anmeldet.
-4. **Vorher sichern.** HAPM sichert den aktuellen Stand über den gewöhnlichen
+4. **Vorher sichern.** Tyto sichert den aktuellen Stand über den gewöhnlichen
    Weg. Mit eingestelltem Ordner dorthin, als
    `hapm-backup-…-vor-ruecksicherung.tar.gz`: die Aufbewahrung räumt nur Namen
    ohne Zusatz weg, diese Archive bleiben also, bis jemand sie löscht. Ohne
@@ -1003,20 +1003,20 @@ das Skript des Helfers in `lib/backup/restore-script.ts`). Der Ablauf:
    `before.sql` für ein Zurückrollen liegen. Im Ordner wird sie mit dem jetzt
    gespeicherten Sicherungsschlüssel verschlüsselt (`….tar.gz.gpg`), im
    Daten-Ordner nicht. Die Seite sagt das vor dem Start.
-5. **Der Helfer.** HAPM startet `hapm-restore` (Name des eigenen Containers mit
-   `-restore` dahinter) aus dem eigenen Abbild, mit allen Volumes von HAPM
+5. **Der Helfer.** Tyto startet `hapm-restore` (Name des eigenen Containers mit
+   `-restore` dahinter) aus dem eigenen Abbild, mit allen Volumes von Tyto
    schreibend und darüber dem Docker-Socket, wie `hapm-updater` beim
    Selbst-Update. Er packt das Archiv aus und legt den neuen Stand in jedem
-   Volume neben den alten (`.hapm-restore-new`), solange HAPM noch läuft und
+   Volume neben den alten (`.hapm-restore-new`), solange Tyto noch läuft und
    nichts verändert ist. Dann der Reihe nach:
-   - **HAPM anhalten** (`hapm-ctl stop`), Postgres läuft weiter.
+   - **Tyto anhalten** (`hapm-ctl stop`), Postgres läuft weiter.
    - **Datenbank einspielen** (`hapm-ctl restore-db`): die Datei geht über die
      Engine nach `/tmp` im Postgres-Container, dort `psql
      --single-transaction -v ON_ERROR_STOP=1` mit `DROP SCHEMA public
      CASCADE`, `CREATE SCHEMA public`, der Datei und dem Löschen der
      Sitzungen, alles in einer Transaktion. Geleert wird das Schema, weil eine
      Sicherung aus einer älteren Fassung nicht jede Tabelle kennt; was fehlt,
-     legt HAPM beim Start an. Scheitert eine Zeile, ist nichts verändert.
+     legt Tyto beim Start an. Scheitert eine Zeile, ist nichts verändert.
    - **Dateien tauschen**: in `/etc/haproxy` und `/root/.acme.sh` geht der
      alte Stand nach `.hapm-restore-old`, der neue hinein, alles Umbenennungen
      auf demselben Dateisystem. Dazu `secrets.json`.
@@ -1024,29 +1024,29 @@ das Skript des Helfers in `lib/backup/restore-script.ts`). Der Ablauf:
      in einem einmaligen Container aus seinem Abbild), dann **neu laden**
      (`hapm-ctl reload`). HAProxy lädt die Konfiguration aus der Sicherung nie
      ungeprüft.
-   - **HAPM starten.**
+   - **Tyto starten.**
 
    Scheitert ein Schritt nach dem Anhalten, tauscht der Helfer die Dateien
    zurück, spielt `before.sql` ein (ohne die Sitzungen zu löschen: wer
    zurückspielen wollte, bleibt angemeldet), lädt HAProxy noch einmal, falls
-   es den neuen Stand schon geladen hatte, und startet HAPM. Scheitert das
+   es den neuen Stand schon geladen hatte, und startet Tyto. Scheitert das
    Zurücktauschen selbst, bleibt `.hapm-restore-old` liegen, und ein neuer Lauf
    beginnt erst, wenn es von Hand geprüft und entfernt ist.
 6. **Abschluss.** Der Helfer schreibt jeden Schritt nach
    `/data/.restore/progress`, weil die Datenbank gerade ersetzt wird. Der neue
-   HAPM-Prozess liest die Datei beim Start (`reconcileRestore`), trägt den Lauf
+   Tyto-Prozess liest die Datei beim Start (`reconcileRestore`), trägt den Lauf
    in `restore_runs` und ins Protokoll der zurückgespielten Datenbank ein, dazu
    den Lauf der Sicherung von vorher in `backup_runs`, und räumt
-   `/data/.restore/` auf. Scheitert der Helfer, bevor er HAPM anhält, schließt
+   `/data/.restore/` auf. Scheitert der Helfer, bevor er Tyto anhält, schließt
    der laufende Prozess den Lauf bei der nächsten Abfrage der Seite.
 
 **Der Schlüssel.** `encryptionKey` kommt mit `data/secrets.json` aus der
 Sicherung zurück. `ENCRYPTION_KEY` aus der Umgebung gewinnt aber auch danach.
 Das Manifest nennt den Fingerabdruck des Schlüssels, mit dem die Datenbank der
-Sicherung verschlüsselt ist; passt der, mit dem HAPM danach liefe, nicht dazu,
+Sicherung verschlüsselt ist; passt der, mit dem Tyto danach liefe, nicht dazu,
 wird nicht zurückgespielt (die Seite sagt, welche Variable zu setzen oder zu
 entfernen ist). Ohne Manifest bleibt es bei einer Warnung, falls
-`ENCRYPTION_KEY` gesetzt ist. Nach dem Neustart vergleicht HAPM den Schlüssel,
+`ENCRYPTION_KEY` gesetzt ist. Nach dem Neustart vergleicht Tyto den Schlüssel,
 mit dem es läuft, noch einmal und schreibt das Ergebnis als Schritt in den Lauf.
 
 **Der Sicherungsschlüssel danach.** Er steht in der Datenbank, und die kommt
@@ -1061,18 +1061,18 @@ unterscheidet, bewahrt beide auf.
 
 Der laufende Vorgang steht im Fenster der Läufe; auf dem Reiter steht nur eine
 Zeile mit „Fortschritt ansehen“. Die Seite verliert die Verbindung, während
-HAPM neu startet. Das Fenster sagt das und fragt weiter, die Pille lädt neu,
-sobald HAPM antwortet; ohne Sitzung führt das zur Anmeldung, und danach geht das
+Tyto neu startet. Das Fenster sagt das und fragt weiter, die Pille lädt neu,
+sobald Tyto antwortet; ohne Sitzung führt das zur Anmeldung, und danach geht das
 Fenster mit dem Ergebnis wieder auf. Das Ergebnis steht außerdem auf dem Reiter.
 
-Steht der Helfer mitten im Lauf still (Neustart von Docker), bleibt HAPM
-angehalten: `docker start hapm`, beim Start schließt HAPM den Lauf als
+Steht der Helfer mitten im Lauf still (Neustart von Docker), bleibt Tyto
+angehalten: `docker start hapm`, beim Start schließt Tyto den Lauf als
 abgebrochen ab, und die Schritte zeigen, wie weit er kam.
 
 #### Von Hand
 
-Der Rückfall, wenn HAPM selbst nicht mehr läuft oder der Server neu ist und
-die Oberfläche nicht starten soll. Auf einem Server mit Docker, auf dem HAPM
+Der Rückfall, wenn Tyto selbst nicht mehr läuft oder der Server neu ist und
+die Oberfläche nicht starten soll. Auf einem Server mit Docker, auf dem Tyto
 noch nicht läuft, in einem leeren Ordner mit `docker-compose.yml` (hier
 `/opt/hapm`):
 
@@ -1107,7 +1107,7 @@ docker compose up -d
 
 Die Namen im Archiv sind die aus dem Container (`data/`, `haproxy/`,
 `.acme.sh/`), die Unterordner auf dem Server heißen `hapm/`, `haproxy/` und
-`acme/`: daher das Kopieren Stück für Stück. HAPM darf erst starten, wenn die
+`acme/`: daher das Kopieren Stück für Stück. Tyto darf erst starten, wenn die
 Datenbank eingespielt ist, sonst legt es eine frische an.
 
 **Zum Entschlüsseln von Hand:** erst in eine Datei, dann auspacken, nicht
@@ -1124,7 +1124,7 @@ alles entfernt,
 zurückgespielt, danach Anmeldung, Ziele und das ausgestellte Zertifikat wieder
 da. Der Lauf, aus dem das Archiv stammt, steht nach dem Zurückspielen von Hand
 als abgebrochen in der Historie: der Stand der Datenbank wurde mitten in ihm
-herausgeschrieben. Über die Oberfläche schließt HAPM ihn danach als gelungen
+herausgeschrieben. Über die Oberfläche schließt Tyto ihn danach als gelungen
 ab (`settleArchiveRun`).
 
 Das Zurückspielen über die Oberfläche ist im November 2026 gegen einen eigenen
@@ -1136,7 +1136,7 @@ die Sicherung `…-vor-ruecksicherung` lag im Ordner. Ebenso geprüft: ein
 beschädigtes und ein fremdes Archiv werden beim Hochladen abgelehnt und nichts
 ändert sich; ein Archiv mit ungültiger Konfiguration endet am Schritt „Prüfen",
 Dateien und Datenbank kommen zurück, die Sitzung bleibt; ein Archiv ohne
-Manifest und ohne zwei Tabellen spielt sich ein, die Tabellen legt HAPM beim
+Manifest und ohne zwei Tabellen spielt sich ein, die Tabellen legt Tyto beim
 Start an; ohne Ordner landet die Sicherung von vorher in
 `hapm-before-restore.tar.gz` im Daten-Ordner. Der Zähler der Anmeldeversuche
 liegt im Daten-Ordner und gehört nicht zur Sicherung: er bleibt beim
@@ -1153,7 +1153,7 @@ CDNs (Cloudflare, CloudFront, Fastly) mit wechselnden Adressen. Eine Freigabe
 nach IP veraltet ohne Vorwarnung. Die Firewall braucht Regeln nach Hostname
 (FQDN, SNI) oder einen Proxy, der nach Namen filtert.
 
-Die Liste ist im November 2026 aus dem Code von HAPM, dem Quelltext von
+Die Liste ist im November 2026 aus dem Code von Tyto, dem Quelltext von
 acme.sh und den Dokumentationen von Docker und CrowdSec zusammengestellt. Die
 Weiterleitungen von Docker Hub und GHCR sind nachgemessen.
 
@@ -1179,19 +1179,19 @@ Vorschlag, und die Adresse wird von Hand eingetragen.
 
 ### Abbilder
 
-Abbilder holt die **Docker-Engine auf dem Host**, nicht HAPM: bei der
+Abbilder holt die **Docker-Engine auf dem Host**, nicht Tyto: bei der
 Installation, bei `docker compose pull` und bei jedem Update aus der
-Oberfläche. Ob es ein neues gibt, fragt dagegen **HAPM selbst** (alle sechs
+Oberfläche. Ob es ein neues gibt, fragt dagegen **Tyto selbst** (alle sechs
 Stunden, `lib/docker/registry.ts`), und zwar dieselben Hosts.
 
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
-| `ghcr.io` | 443 | Docker-Engine, HAPM | Abbild von HAPM, Token für den anonymen Abruf | ja |
-| `pkg-containers.githubusercontent.com` | 443 | Docker-Engine, HAPM | Schichten der Abbilder von GHCR (`ghcr.io` leitet dorthin weiter) | ja |
-| `registry-1.docker.io` | 443 | Docker-Engine, HAPM | HAProxy, Postgres, CrowdSec, Bouncer von Docker Hub | ja |
-| `auth.docker.io` | 443 | Docker-Engine, HAPM | Token für den anonymen Abruf | ja |
-| `production.cloudfront.docker.com` | 443 | Docker-Engine, HAPM | Schichten von Docker Hub (Weiterleitung) | ja |
-| `production.cloudflare.docker.com` | 443 | Docker-Engine, HAPM | Schichten von Docker Hub, je nach Ort und Zeitpunkt statt CloudFront | empfohlen |
+| `ghcr.io` | 443 | Docker-Engine, Tyto | Abbild von Tyto, Token für den anonymen Abruf | ja |
+| `pkg-containers.githubusercontent.com` | 443 | Docker-Engine, Tyto | Schichten der Abbilder von GHCR (`ghcr.io` leitet dorthin weiter) | ja |
+| `registry-1.docker.io` | 443 | Docker-Engine, Tyto | HAProxy, Postgres, CrowdSec, Bouncer von Docker Hub | ja |
+| `auth.docker.io` | 443 | Docker-Engine, Tyto | Token für den anonymen Abruf | ja |
+| `production.cloudfront.docker.com` | 443 | Docker-Engine, Tyto | Schichten von Docker Hub (Weiterleitung) | ja |
+| `production.cloudflare.docker.com` | 443 | Docker-Engine, Tyto | Schichten von Docker Hub, je nach Ort und Zeitpunkt statt CloudFront | empfohlen |
 
 Docker nennt die Hosts in der [Freigabeliste für Docker Desktop](https://docs.docker.com/desktop/enterprise/allow-list/),
 die Engine braucht davon nur die zum Holen. Gemessen im November 2026 leitete
@@ -1206,16 +1206,16 @@ Namen schon benutzt, deshalb stehen beide hier.
 | `acme-staging-v02.api.letsencrypt.org` | 443 | acme.sh | `HAPM_ACME_SERVER=letsencrypt_test` | nur zum Testen |
 | `acme.zerossl.com` | 443 | acme.sh | `HAPM_ACME_SERVER=zerossl` | nur dann |
 | Eigener ACME-Server | sein Port | acme.sh | Eintrag unter „Allgemein“ | nur dann |
-| `api.cloudflare.com` | 443 | HAPM, acme.sh (`dns_cf`) | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
-| `api.hetzner.cloud` | 443 | HAPM, acme.sh (`dns_hetznercloud`) | dasselbe bei Hetzner | mit Hetzner |
-| Der eigene Nameserver (primär) | 53 TCP und UDP, oder der eingetragene Port | HAPM (TCP), acme.sh über `nsupdate` (UDP, bei großen Nachrichten TCP) | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |
-| Die Infoblox-Appliance (Grid Master) | 443, oder der eingetragene Port | HAPM, acme.sh (`dns_infoblox`) | dasselbe über die WAPI | mit Infoblox |
+| `api.cloudflare.com` | 443 | Tyto, acme.sh (`dns_cf`) | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
+| `api.hetzner.cloud` | 443 | Tyto, acme.sh (`dns_hetznercloud`) | dasselbe bei Hetzner | mit Hetzner |
+| Der eigene Nameserver (primär) | 53 TCP und UDP, oder der eingetragene Port | Tyto (TCP), acme.sh über `nsupdate` (UDP, bei großen Nachrichten TCP) | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |
+| Die Infoblox-Appliance (Grid Master) | 443, oder der eingetragene Port | Tyto, acme.sh (`dns_infoblox`) | dasselbe über die WAPI | mit Infoblox |
 | `cloudflare-dns.com`, sonst `dns.google`, `dns.alidns.com` oder `doh.pub` | 443 | acme.sh | Nach dem Setzen des TXT-Eintrags fragt acme.sh über DNS over HTTPS, ob er sichtbar ist | für DNS-01 bei Hetzner und Cloudflare einer davon |
 
 **Der letzte Punkt fällt leicht durch.** acme.sh nimmt den ersten der vier
 DoH-Dienste, der antwortet. Erreicht es keinen, wartet es 20 Minuten auf einen
 Eintrag, den es nie sieht, und bricht ab (`_check_dns_entries` in `acme.sh`).
-Bei Hetzner und Cloudflare setzt HAPM `--dnssleep` nicht, die Prüfung läuft
+Bei Hetzner und Cloudflare setzt Tyto `--dnssleep` nicht, die Prüfung läuft
 dort also bei jedem Zertifikat über DNS-01. Für eine interne Installation mit
 einem dieser beiden heißt das: ohne `cloudflare-dns.com` (oder einen der
 anderen) kein Zertifikat.
@@ -1232,16 +1232,16 @@ und die Appliance stehen im eigenen Netz und gehören in `NO_PROXY`.
 
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
-| `download.db-ip.com` | 443 | HAPM (`lib/geoip/fetch.ts`) | Neue Länder-Tabelle. HAPM folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte gilt weiter |
-| SMTP-Server | 587, 465 oder der eingetragene Port | HAPM | Mails | wenn Mails eingerichtet sind |
-| Syslog-Server oder HTTP-Endpunkt des SIEM | der eingetragene Port (üblich 6514, 514, 443) | HAPM | Weiterleitung des Protokolls ([`protokoll.md`](protokoll.md)) | wenn sie eingerichtet ist |
+| `download.db-ip.com` | 443 | Tyto (`lib/geoip/fetch.ts`) | Neue Länder-Tabelle. Tyto folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte gilt weiter |
+| SMTP-Server | 587, 465 oder der eingetragene Port | Tyto | Mails | wenn Mails eingerichtet sind |
+| Syslog-Server oder HTTP-Endpunkt des SIEM | der eingetragene Port (üblich 6514, 514, 443) | Tyto | Weiterleitung des Protokolls ([`protokoll.md`](protokoll.md)) | wenn sie eingerichtet ist |
 
-**SMTP geht nicht über einen HTTP-Proxy.** HAPM verbindet sich direkt mit dem
+**SMTP geht nicht über einen HTTP-Proxy.** Tyto verbindet sich direkt mit dem
 Mailserver. Ist das gesperrt, braucht es eine Freigabe in der Firewall oder
 einen Mailserver im eigenen Netz.
 
 **Die Weiterleitung des Protokolls geht ebenfalls direkt**, an Syslog wie an
-einen HTTP-Endpunkt: ein SIEM steht im eigenen Netz, und HAPM benutzt dafür
+einen HTTP-Endpunkt: ein SIEM steht im eigenen Netz, und Tyto benutzt dafür
 keinen Proxy aus der Umgebung.
 
 ### CrowdSec (Container `hapm-crowdsec`)
@@ -1269,7 +1269,7 @@ des Stacks und braucht nach außen nichts.
 | 80 TCP | HAProxy | HTTP, Weiterleitung auf HTTPS, HTTP-01 von Let's Encrypt |
 | 443 TCP | HAProxy | HTTPS |
 | 443 UDP | HAProxy | HTTP/3 (QUIC) |
-| 7080 TCP | HAPM | Oberfläche, bis sie unter ihrer Domain erreichbar ist |
+| 7080 TCP | Tyto | Oberfläche, bis sie unter ihrer Domain erreichbar ist |
 | Ports der TCP-Weiterleitungen | HAProxy | was dort eingerichtet ist |
 
 HAProxy selbst braucht nach außen nichts außer den Zielen, zu denen es
@@ -1320,8 +1320,8 @@ services:
 
 Danach `docker compose up -d`.
 
-- **HAPM** läuft auf Node 24 (`node:24-bookworm-slim` im `Dockerfile`). Dessen
-  `fetch`, über das HAPM alle eigenen Abrufe macht (Registry, GitHub, Cloudflare,
+- **Tyto** läuft auf Node 24 (`node:24-bookworm-slim` im `Dockerfile`). Dessen
+  `fetch`, über das Tyto alle eigenen Abrufe macht (Registry, GitHub, Cloudflare,
   Hetzner, db-ip), beachtet `HTTP_PROXY` und `HTTPS_PROXY` **nur mit
   `NODE_USE_ENV_PROXY=1`** ([Node.js, `NODE_USE_ENV_PROXY`](https://nodejs.org/docs/latest-v24.x/api/cli.html#node_use_env_proxy1),
   seit 24.0.0, Stabilität „Active Development“). Der Docker-Socket ist ein
@@ -1337,7 +1337,7 @@ Danach `docker compose up -d`.
   daher `0.0.0.0` in `NO_PROXY`; ohne das ginge auch dieser Aufruf an den Proxy.
 - **Der Bouncer, HAProxy und Postgres** brauchen keinen Proxy.
 
-Was am Container von HAPM eingestellt ist, übernimmt ein Update aus der
+Was am Container von Tyto eingestellt ist, übernimmt ein Update aus der
 Oberfläche (`recreateBody`, siehe „Updates“), die Variablen bleiben also.
 
 **3. SMTP** geht an keinem Proxy vorbei und durch keinen hindurch, siehe oben.

@@ -10,7 +10,7 @@ import { dataDir, dataPath } from './paths';
  * stehen soll (TOTP-Geheimnisse, DNS-Tokens) und darf sich nie ändern: es gibt
  * keinen Weg, alte Werte umzuschlüsseln.
  *
- * Beide entstehen beim ersten Start und liegen im Daten-Volume. Wer HAPM
+ * Beide entstehen beim ersten Start und liegen im Daten-Volume. Wer Tyto
  * aufsetzt, muss dafür nichts eintragen. `SESSION_SECRET` und `ENCRYPTION_KEY`
  * aus der Umgebung gewinnen, falls jemand sie lieber selbst verwaltet.
  */
@@ -35,7 +35,7 @@ function readFile(): Partial<Secrets> {
     text = fs.readFileSync(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return {};
-    throw new Error(`${file} ist nicht lesbar (${(err as Error).message}). HAPM startet nicht, um die Schlüssel darin nicht zu überschreiben.`);
+    throw new Error(`${file} ist nicht lesbar (${(err as Error).message}). Tyto startet nicht, um die Schlüssel darin nicht zu überschreiben.`);
   }
   try {
     const parsed: unknown = JSON.parse(text);
@@ -43,7 +43,7 @@ function readFile(): Partial<Secrets> {
   } catch {
     // Unten dieselbe Meldung.
   }
-  throw new Error(`${file} ist kein gültiges JSON. HAPM startet nicht, um die Schlüssel darin nicht zu überschreiben. Die Datei von Hand richten oder aus einer Sicherung holen.`);
+  throw new Error(`${file} ist kein gültiges JSON. Tyto startet nicht, um die Schlüssel darin nicht zu überschreiben. Die Datei von Hand richten oder aus einer Sicherung holen.`);
 }
 
 export function secrets(): Secrets {

@@ -3,7 +3,7 @@ import type { Settings } from '@/lib/types';
 
 /**
  * Die Mails mit der Darstellung: Name, Logo und Akzentfarbe. Ohne Darstellung
- * ist jede Mail Byte für Byte die von HAPM, das halten `layout.test.ts` und
+ * ist jede Mail Byte für Byte die von Tyto, das halten `layout.test.ts` und
  * `send.test.ts` fest, ohne davon zu wissen. Hier steht, was sich mit ihr
  * ändert und was nicht.
  */
@@ -74,7 +74,7 @@ describe('ohne Darstellung', () => {
   it('ist die Mail dieselbe, ob keine angegeben oder ausdrücklich keine', () => {
     const implicit = renderHapmMail(content, installation);
     expect(renderHapmMail(content, { ...installation, branding: null })).toEqual(implicit);
-    expect(implicit.html).toContain('cid:hapm-logo');
+    expect(implicit.html).toContain('cid:tyto-logo');
     expect(implicit.html).toContain('#1a5c4c');
   });
 
@@ -89,16 +89,16 @@ describe('mit Darstellung', () => {
 
   it('zeigt das eigene Logo als Anhang, mit dem Namen als Alternativtext', () => {
     expect(html).toContain('src="cid:brand-logo" width="128" height="32" alt="Beispiel GmbH"');
-    expect(html).not.toContain('cid:hapm-logo');
+    expect(html).not.toContain('cid:tyto-logo');
     // Ohne helle Fassung gibt es keine Umschaltung in dunklem Design.
     expect(html).not.toContain('brand-logo-dark');
     expect(html).not.toContain('class="v-logo-dark"');
   });
 
-  it('nennt den Namen im Fuß, die Herkunft bleibt bei HAPM', () => {
+  it('nennt den Namen im Fuß, die Herkunft bleibt bei Tyto', () => {
     expect(html).toContain('font-weight:600;color:#090b0a">Beispiel GmbH</p>');
-    expect(html).toContain('Diese Mail kommt von der HAPM-Installation auf dem Server proxy01.');
-    expect(text).toContain('Diese Mail kommt von der HAPM-Installation auf dem Server proxy01.');
+    expect(html).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
+    expect(text).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
   });
 
   it('färbt Knöpfe, Links und Stichwort in der Akzentfarbe, nirgends bleibt das Grün', () => {
@@ -124,9 +124,9 @@ describe('mit Darstellung', () => {
     expect(dark).toContain('class="v-logo-light"');
   });
 
-  it('nimmt ohne eigenes Logo den Kopf von HAPM, mit Name und Farbe', () => {
+  it('nimmt ohne eigenes Logo den Kopf von Tyto, mit Name und Farbe', () => {
     const plain = renderHapmMail(content, { ...installation, branding: { ...BRANDING, logo: null } }).html;
-    expect(plain).toContain('cid:hapm-logo');
+    expect(plain).toContain('cid:tyto-logo');
     expect(plain).toContain('alt="Beispiel GmbH"');
     expect(plain).toContain('background-color:#c2410c');
   });
@@ -199,8 +199,8 @@ describe('der Versand', () => {
     expect(sent[0].from).toBe('"Proxy" <hapm@example.org>');
   });
 
-  it('ohne Darstellung bleibt HAPM der Absender', () => {
-    expect(formatSender({ name: null, address: 'hapm@example.org' })).toBe('"HAPM" <hapm@example.org>');
+  it('ohne Darstellung bleibt Tyto der Absender', () => {
+    expect(formatSender({ name: null, address: 'hapm@example.org' })).toBe('"Tyto" <hapm@example.org>');
     expect(formatSender({ name: null, address: 'a@b.de' }, 'Firma "X"')).toBe('"Firma X" <a@b.de>');
   });
 });

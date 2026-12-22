@@ -48,7 +48,7 @@ export function SetupSuccess({ setup }: { setup: SetupView }) {
             </svg>
           </span>
         </div>
-        <h1 className="auth-title">{t('HAPM ist eingerichtet')}</h1>
+        <h1 className="auth-title">{t('Tyto ist eingerichtet')}</h1>
         <p className="auth-subtitle">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
       </div>
 
@@ -66,7 +66,7 @@ export function SetupSuccess({ setup }: { setup: SetupView }) {
       <div className="hapm-done-actions">
         <a className="auth-submit hapm-done-open" href={url}>
           <ExternalLink size={16} />
-          <span>{t('HAPM unter {url} öffnen', { url })}</span>
+          <span>{t('Tyto unter {url} öffnen', { url })}</span>
           <ArrowRight size={16} className="hapm-done-arrow" />
         </a>
         {setup.exposure === 'internal' && (
