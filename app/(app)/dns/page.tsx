@@ -24,7 +24,7 @@ import { useT } from '@/lib/i18n/react';
 /**
  * Die angebundenen Domains: der Zugang zum DNS-Anbieter, nicht ihre Einträge.
  *
- * Tyto schreibt nur, was es selbst braucht (den CNAME eines Ziels, den
+ * Strix schreibt nur, was es selbst braucht (den CNAME eines Ziels, den
  * Adress-Eintrag aus dem Assistenten). Alles andere verwaltet man beim
  * Anbieter, deshalb gibt es hier keine Liste der Einträge.
  *
@@ -220,7 +220,7 @@ export default function DnsZonesPage() {
     await confirm({
       title: t('Anbindung entfernen?'),
       message: t(
-        'Bei {provider} ändert sich nichts: die Zone {zone} und ihre Einträge bleiben. Tyto legt danach für Ziele unter dieser Domain keinen DNS-Eintrag mehr an. Der gespeicherte Zugang wird entfernt.',
+        'Bei {provider} ändert sich nichts: die Zone {zone} und ihre Einträge bleiben. Strix legt danach für Ziele unter dieser Domain keinen DNS-Eintrag mehr an. Der gespeicherte Zugang wird entfernt.',
         { provider: dnsProviderInfo(zone.provider).label, zone: zone.name }
       ),
       confirmLabel: t('Entfernen'),
@@ -246,7 +246,7 @@ export default function DnsZonesPage() {
                 {t('DNS')}
                 <InfoHint
                   text={t(
-                    'Mit dem Zugang legt Tyto den DNS-Eintrag eines Ziels an, und der Einrichtungsassistent den Eintrag der Oberfläche. Die übrigen Einträge verwalten Sie beim Anbieter.'
+                    'Mit dem Zugang legt Strix den DNS-Eintrag eines Ziels an, und der Einrichtungsassistent den Eintrag der Oberfläche. Die übrigen Einträge verwalten Sie beim Anbieter.'
                   )}
                 />
               </>
@@ -322,7 +322,7 @@ export default function DnsZonesPage() {
               </EntityField>
               {/* Ein eigener Nameserver und eine Appliance sind selbst die Stelle,
                   die antwortet: wohin die Domain delegiert ist, sagen sie nicht.
-                  Ihre Kennung nennt dafür, wen Tyto anspricht. */}
+                  Ihre Kennung nennt dafür, wen Strix anspricht. */}
               {PROVIDER_RULES[zone.provider].listsZones ? (
                 // Zeigen sie auf den Anbieter, ist nichts zu tun, und die Zeile entfällt.
                 zone.delegated !== true && (
@@ -361,12 +361,12 @@ export default function DnsZonesPage() {
 
                 <div className="form-group">
                   <span className="form-label">{t('Anbieter')}</span>
-                  <div className="tyto-choices tyto-choices-row">
+                  <div className="strix-choices strix-choices-row">
                     {DNS_PROVIDER_INFOS.filter((option) => ownServers || !option.form).map((option) => (
                       <button
                         key={option.id}
                         type="button"
-                        className={`tyto-choice${provider === option.id ? ' is-selected' : ''}`}
+                        className={`strix-choice${provider === option.id ? ' is-selected' : ''}`}
                         aria-pressed={provider === option.id}
                         disabled={saving}
                         onClick={() => {
@@ -375,7 +375,7 @@ export default function DnsZonesPage() {
                         }}
                       >
                         <ProviderLogo provider={option.id} size={28} />
-                        <span className="tyto-choice-text">
+                        <span className="strix-choice-text">
                           <strong>{option.label}</strong>
                         </span>
                       </button>

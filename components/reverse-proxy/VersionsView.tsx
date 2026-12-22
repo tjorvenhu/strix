@@ -106,7 +106,7 @@ export default function VersionsView() {
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
       {list?.changedOutside && (
         <div className="alert alert-info sys-block">
-          {t('haproxy.cfg wurde außerhalb von Tyto geändert. Vor der nächsten Änderung hält Tyto diesen Stand als eigene Fassung fest.')}
+          {t('haproxy.cfg wurde außerhalb von Strix geändert. Vor der nächsten Änderung hält Strix diesen Stand als eigene Fassung fest.')}
         </div>
       )}
 
@@ -115,7 +115,7 @@ export default function VersionsView() {
           {t('Frühere Stände von haproxy.cfg, die neueste Fassung oben.')}
           <InfoHint
             text={t(
-              'Nach jeder Änderung speichert Tyto den Stand, die letzten 50 bleiben. Zertifikate, Fehlerseiten und DNS-Einträge gehören nicht dazu und kommen beim Zurückholen nicht mit.'
+              'Nach jeder Änderung speichert Strix den Stand, die letzten 50 bleiben. Zertifikate, Fehlerseiten und DNS-Einträge gehören nicht dazu und kommen beim Zurückholen nicht mit.'
             )}
           />
         </p>

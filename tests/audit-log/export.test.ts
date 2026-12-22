@@ -180,7 +180,7 @@ describe('Strom des Exports', () => {
 describe('Dateiname', () => {
   it('trägt Zeitpunkt und Endung', () => {
     const now = new Date(Date.UTC(2026, 10, 26, 8, 5, 9));
-    expect(exportFileName('csv', now)).toBe('tyto-protokoll-20261126-080509.csv');
-    expect(exportFileName('jsonl', now)).toBe('tyto-protokoll-20261126-080509.jsonl');
+    expect(exportFileName('csv', now)).toBe('strix-protokoll-20261126-080509.csv');
+    expect(exportFileName('jsonl', now)).toBe('strix-protokoll-20261126-080509.jsonl');
   });
 });

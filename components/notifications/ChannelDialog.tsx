@@ -194,19 +194,19 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
                     )}
                   </div>
                   {secret && secretVisible && (
-                    <p className="form-hint">{t('Jetzt kopieren. Nach dem Speichern zeigt Tyto ihn nicht mehr.')}</p>
+                    <p className="form-hint">{t('Jetzt kopieren. Nach dem Speichern zeigt Strix ihn nicht mehr.')}</p>
                   )}
                 </div>
               );
             })}
 
             <div className="form-group">
-              <div className="tyto-channel-events-head">
+              <div className="strix-channel-events-head">
                 <span className="form-label">
                   {t('Ereignisse')}
                   <InfoHint text={t('Die Auswahl gilt nur für diesen Kanal. Wozu eine Mail hinausgeht, steht im Reiter „Ereignisse“.')} />
                 </span>
-                <span className="tyto-inline-actions">
+                <span className="strix-inline-actions">
                   <button className="btn btn-ghost btn-sm" type="button" disabled={saving} onClick={() => setAll(true)}>
                     {t('Alle')}
                   </button>
@@ -215,13 +215,13 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
                   </button>
                 </span>
               </div>
-              <div className="tyto-channel-events">
+              <div className="strix-channel-events">
                 {groups.map((group) => (
                   <div key={group.title}>
                     <div className="form-section-title">{t(group.title)}</div>
-                    <div className="tyto-switch-list">
+                    <div className="strix-switch-list">
                       {group.events.map((event) => (
-                        <label className="tyto-switch-row" key={event.type}>
+                        <label className="strix-switch-row" key={event.type}>
                           <span className="form-label">{t(event.label)}</span>
                           <span className="toggle-switch">
                             <input

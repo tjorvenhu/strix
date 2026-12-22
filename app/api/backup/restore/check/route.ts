@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Ein Archiv aus dem Sicherungsordner bereitlegen und prüfen. Es wird dabei
- * nichts zurückgespielt. Der Name muss wie ein Archiv von Tyto aussehen, der
+ * nichts zurückgespielt. Der Name muss wie ein Archiv von Strix aussehen, der
  * Ordner ist der eingestellte.
  */
 export async function POST(request: Request) {

@@ -122,14 +122,14 @@ export default function LiveTraffic({
             : !live
               ? ''
               : !live.latestAt
-                ? t('Noch keine Messung. Tyto liest die Zähler von HAProxy jede Minute.')
+                ? t('Noch keine Messung. Strix liest die Zähler von HAProxy jede Minute.')
                 : live.stale
                   ? t('Letzte Messung {ago}. Seitdem kam keine neue.', { ago: formatAgo(now, live.latestAt, locale) })
                   : t('Messung von {time}', { time: formatTime(locale, live.latestAt, true) })}
       </span>
       <InfoHint
         text={t(
-          'Solange diese Seite offen ist, liest Tyto die Zähler von HAProxy jede Sekunde. Anfragen und Datenrate gelten für die letzten {seconds} Sekunden, die Fehlerquoten für die letzten {minutes} Minuten. Fehlt ein Sekundenwert, steht der aus der letzten Minute da. Die Linie zeigt die letzte halbe Stunde, ein Punkt je Minute.',
+          'Solange diese Seite offen ist, liest Strix die Zähler von HAProxy jede Sekunde. Anfragen und Datenrate gelten für die letzten {seconds} Sekunden, die Fehlerquoten für die letzten {minutes} Minuten. Fehlt ein Sekundenwert, steht der aus der letzten Minute da. Die Linie zeigt die letzte halbe Stunde, ein Punkt je Minute.',
           { seconds: SECONDS_RATE_MS / 1000, minutes: LIVE_ERROR_MINUTES }
         )}
       />

@@ -39,7 +39,7 @@ const FILE_KEY = 'a'.repeat(64);
 let root: string;
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-archive-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-archive-'));
 });
 
 afterEach(() => {
@@ -72,7 +72,7 @@ function makeArchive(name: string, layout: Layout = {}): string {
   }
   if (layout.manifest) fs.writeFileSync(path.join(staging, 'manifest.json'), JSON.stringify(layout.manifest));
   fs.writeFileSync(path.join(etc, 'haproxy', 'haproxy.cfg'), 'global\n');
-  fs.writeFileSync(path.join(etc, 'haproxy', 'certs', '000-tyto-default.pem'), 'pem');
+  fs.writeFileSync(path.join(etc, 'haproxy', 'certs', '000-strix-default.pem'), 'pem');
   fs.writeFileSync(path.join(etc, 'haproxy', 'certs', 'demo.example.pem'), 'pem');
   fs.writeFileSync(path.join(home, '.acme.sh', 'account.conf'), '');
 
@@ -116,8 +116,8 @@ describe('inspectArchive mit echtem tar', () => {
   });
 
   it('nimmt eine ältere Sicherung ohne Manifest: Fassung unbekannt, Zeitpunkt aus dem Namen', async () => {
-    const file = makeArchive('tyto-backup-20261103-021500.tar.gz');
-    const check = await inspect(file, 'tyto-backup-20261103-021500.tar.gz');
+    const file = makeArchive('strix-backup-20261103-021500.tar.gz');
+    const check = await inspect(file, 'strix-backup-20261103-021500.tar.gz');
     expect(check.manifest).toBeNull();
     expect(check.version).toBeNull();
     expect(check.createdLocal).toBe('2026-11-03T02:15:00');
@@ -132,7 +132,7 @@ describe('inspectArchive mit echtem tar', () => {
 
   it('lehnt ein Archiv ohne database.sql ab', async () => {
     const file = makeArchive('ohne-db.tar.gz', { dump: null });
-    expect(await rejection(inspect(file, 'ohne-db.tar.gz'))).toBe('Im Archiv fehlt {file}. Eine Sicherung von Tyto enthält es immer.');
+    expect(await rejection(inspect(file, 'ohne-db.tar.gz'))).toBe('Im Archiv fehlt {file}. Eine Sicherung von Strix enthält es immer.');
   });
 
   it('lehnt eine abgeschnittene Datenbank ab', async () => {
@@ -164,7 +164,7 @@ describe('inspectArchive mit echtem tar', () => {
     const file = path.join(root, 'urlaub.tar.gz');
     execFileSync('sh', ['-c', 'tar -czf "$T" -C "$S" .'], { env: { ...process.env, S: shPath(other), T: shPath(file) } });
     expect(await rejection(inspect(file, 'urlaub.tar.gz'))).toBe(
-      'Das ist keine Sicherung von Tyto. Es fehlen Datenbank, Schlüssel und Konfiguration.'
+      'Das ist keine Sicherung von Strix. Es fehlen Datenbank, Schlüssel und Konfiguration.'
     );
   });
 
@@ -184,7 +184,7 @@ describe('inspectArchive mit echtem tar', () => {
     const manifest = { ...buildManifest({ kind: 'manual', encryptionKey: FILE_KEY, keyFromEnvironment: false }), version: '0.9.0' };
     const file = makeArchive('neuer.tar.gz', { manifest });
     const check = await inspect(file, 'neuer.tar.gz');
-    expect(check.warnings.map((m) => m.text)).toEqual(['Die Sicherung stammt aus Tyto {archive}. Hier läuft die ältere Fassung {current}.']);
+    expect(check.warnings.map((m) => m.text)).toEqual(['Die Sicherung stammt aus Strix {archive}. Hier läuft die ältere Fassung {current}.']);
     expect(check.blockers).toEqual([]);
   });
 });
@@ -265,7 +265,7 @@ describe('Manifest und Schlüssel', () => {
   });
 
   it('liest den Zeitpunkt aus dem Namen, auch mit Zusatz', () => {
-    expect(createdFromName('tyto-backup-20261124-101500-vor-ruecksicherung.tar.gz')).toBe('2026-11-24T10:15:00');
+    expect(createdFromName('strix-backup-20261124-101500-vor-ruecksicherung.tar.gz')).toBe('2026-11-24T10:15:00');
     expect(createdFromName('irgendwas.tar.gz')).toBeNull();
   });
 });

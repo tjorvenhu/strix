@@ -52,7 +52,7 @@ export interface ConfigVersionList {
   versions: ConfigVersionView[];
   /** So viele bleiben höchstens stehen. */
   keep: number;
-  /** `haproxy.cfg` entspricht keiner Fassung: außerhalb von Tyto geändert. `null`: nicht lesbar oder noch keine Fassung. */
+  /** `haproxy.cfg` entspricht keiner Fassung: außerhalb von Strix geändert. `null`: nicht lesbar oder noch keine Fassung. */
   changedOutside: boolean | null;
 }
 
@@ -99,7 +99,7 @@ async function versionWithText(id: string): Promise<{ row: WithMeta<HaproxyConfi
     row = await getDocument<HaproxyConfigVersion>(COLLECTIONS.HAPROXY_VERSIONS, id);
   } catch (err) {
     if (!(err instanceof NotFoundError)) throw err;
-    throw new ApiError(msg('Diese Fassung gibt es nicht mehr. Tyto behält die letzten {count}.', { count: VERSIONS_KEEP }), 404);
+    throw new ApiError(msg('Diese Fassung gibt es nicht mehr. Strix behält die letzten {count}.', { count: VERSIONS_KEEP }), 404);
   }
   try {
     return { row, text: renameConfig(openConfig(row.content)) };

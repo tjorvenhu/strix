@@ -84,11 +84,11 @@ export const account: Dictionary = {
   'Mehr als {max} Passkeys je Konto sind nicht möglich. Bitte entfernen Sie zuerst einen.':
     'No more than {max} passkeys per account. Please remove one first.',
   'Passkeys lassen sich erst benutzen, wenn das eingerichtet ist:': 'Passkeys can only be used once this is set up:',
-  'Adresse von Tyto': 'Tyto address',
+  'Adresse von Strix': 'Strix address',
   'An ihrer Domain hängt jeder Passkey.': 'Every passkey is bound to its domain.',
   'SMTP-Konto': 'SMTP account',
-  'Tyto meldet per Mail, wenn an Ihrem Konto ein Passkey dazukommt oder wegfällt.':
-    'Tyto sends an email when a passkey is added to or removed from your account.',
+  'Strix meldet per Mail, wenn an Ihrem Konto ein Passkey dazukommt oder wegfällt.':
+    'Strix sends an email when a passkey is added to or removed from your account.',
   'Noch kein Passkey hinterlegt.':
     'No passkey added yet.',
   'Ihr Gerät fragt gleich nach Fingerabdruck, Gesicht oder PIN.': 'Your device will ask for your fingerprint, face or PIN.',
@@ -112,10 +112,10 @@ export const account: Dictionary = {
     'For your security, please sign in again. After that you can add the passkey.',
   'Dieses Gerät hat Sie nicht per Fingerabdruck, Gesicht oder PIN bestätigt. Ein solcher Passkey ersetzt keinen zweiten Faktor und wird nicht gespeichert.':
     'This device did not verify you by fingerprint, face or PIN. Such a passkey does not replace a second factor and is not saved.',
-  'Passkeys stehen erst zur Verfügung, wenn die Adresse von Tyto und ein SMTP-Konto eingerichtet sind.':
-    'Passkeys are only available once the Tyto address and an SMTP account are set up.',
-  'Passkeys stehen erst zur Verfügung, wenn die Adresse von Tyto eingerichtet ist.':
-    'Passkeys are only available once the Tyto address is set up.',
+  'Passkeys stehen erst zur Verfügung, wenn die Adresse von Strix und ein SMTP-Konto eingerichtet sind.':
+    'Passkeys are only available once the Strix address and an SMTP account are set up.',
+  'Passkeys stehen erst zur Verfügung, wenn die Adresse von Strix eingerichtet ist.':
+    'Passkeys are only available once the Strix address is set up.',
   'Passkeys stehen erst zur Verfügung, wenn ein SMTP-Konto eingerichtet ist.':
     'Passkeys are only available once an SMTP account is set up.',
 
@@ -130,14 +130,14 @@ export const account: Dictionary = {
   'Dieses Gerät hat für Ihr Konto schon einen Passkey.': 'This device already has a passkey for your account.',
   'Dieses Gerät kann keinen Passkey anlegen, der Sie per Fingerabdruck, Gesicht oder PIN bestätigt.':
     'This device cannot create a passkey that verifies you by fingerprint, face or PIN.',
-  'Passkeys funktionieren nur unter der eingerichteten Adresse von Tyto und über eine sichere Verbindung.':
-    'Passkeys only work at the configured Tyto address and over a secure connection.',
+  'Passkeys funktionieren nur unter der eingerichteten Adresse von Strix und über eine sichere Verbindung.':
+    'Passkeys only work at the configured Strix address and over a secure connection.',
   'Der Passkey konnte nicht angelegt werden.': 'The passkey could not be created.',
   'Der zweite Faktor ist eingerichtet.': 'The second factor is set up.',
-  'Dafür braucht Tyto ein SMTP-Konto. Es wird unter Benachrichtigungen eingerichtet.':
-    'Tyto needs an SMTP account for this. Set it up under Notifications.',
-  'Tyto läuft jetzt unter seiner Adresse. Sichern Sie das Konto ab:':
-    'Tyto now runs at its own address. Secure your account:',
+  'Dafür braucht Strix ein SMTP-Konto. Es wird unter Benachrichtigungen eingerichtet.':
+    'Strix needs an SMTP account for this. Set it up under Notifications.',
+  'Strix läuft jetzt unter seiner Adresse. Sichern Sie das Konto ab:':
+    'Strix now runs at its own address. Secure your account:',
   'Anmelden mit Fingerabdruck, Gesicht oder Gerätesperre.': 'Sign in with fingerprint, face or device lock.',
   'Zweiten Faktor einrichten': 'Set up a second factor',
   'Beides geht jederzeit unter Konto.': 'Both are available any time under Account.',

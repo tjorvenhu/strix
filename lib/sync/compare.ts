@@ -17,7 +17,7 @@ import { SYNC_PROTOCOL, type NodeReport, type SyncWarning } from './types';
 /** Warum eine Gegenstelle nichts annimmt, als Satz. `null`: sie nimmt an. */
 export function refusalOf(report: NodeReport, ownNodeId: string): string | null {
   if (report.protocol !== SYNC_PROTOCOL) {
-    return `${report.name} spricht eine andere Fassung des Abgleichs (${report.protocol} statt ${SYNC_PROTOCOL}). Beide Knoten brauchen dieselbe Fassung von Tyto.`;
+    return `${report.name} spricht eine andere Fassung des Abgleichs (${report.protocol} statt ${SYNC_PROTOCOL}). Beide Knoten brauchen dieselbe Fassung von Strix.`;
   }
   if (report.nodeId === ownNodeId) return 'Die Adresse führt zu diesem Knoten selbst.';
   if (report.role === 'primary') {
@@ -34,8 +34,8 @@ export function refusalOf(report: NodeReport, ownNodeId: string): string | null 
 export function warningsFor(report: NodeReport, meta: BundleMeta): SyncWarning[] {
   const warnings: SyncWarning[] = [];
   const { sender } = meta;
-  if (report.tytoVersion !== sender.tytoVersion) {
-    warnings.push({ code: 'tyto_version', here: sender.tytoVersion, there: report.tytoVersion });
+  if (report.strixVersion !== sender.strixVersion) {
+    warnings.push({ code: 'strix_version', here: sender.strixVersion, there: report.strixVersion });
   }
   if (report.haproxyVersion && sender.haproxyVersion && report.haproxyVersion !== sender.haproxyVersion) {
     warnings.push({ code: 'haproxy_version', here: sender.haproxyVersion, there: report.haproxyVersion });

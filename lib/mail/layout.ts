@@ -1,9 +1,9 @@
 /**
- * Der Rahmen aller Mails von Tyto.
+ * Der Rahmen aller Mails von Strix.
  *
  * Aufbau, Bausteine und Farben stehen in `ui/mail/layout.ts` und werden dort
  * geändert. Hier steht, wer der Absender ist: diese Installation, mit dem Namen
- * ihres Servers und der Adresse ihrer Oberfläche. Tyto betreibt, wer es
+ * ihres Servers und der Adresse ihrer Oberfläche. Strix betreibt, wer es
  * installiert hat. Im Fuß stehen deshalb keine Firmenangaben, und eine Mail
  * endet ohne Grußformel.
  *
@@ -15,7 +15,7 @@
  * Ohne Angabe Deutsch.
  *
  * Ebenso die Darstellung (`MailInstallation.branding`): Name, Logo und
- * Akzentfarbe. Ohne sie ist jede Mail Byte für Byte die von Tyto.
+ * Akzentfarbe. Ohne sie ist jede Mail Byte für Byte die von Strix.
  */
 
 import { createTranslator, msgid, type Locale } from '../i18n';
@@ -53,20 +53,20 @@ export {
 } from '@/ui/mail/layout';
 export type { MailAction, MailFact, MailNoteTone } from '@/ui/mail/layout';
 
-export const MAIL_PRODUCT = 'Tyto';
+export const MAIL_PRODUCT = 'Strix';
 
 /**
- * Warum jemand eine Mail von Tyto bekommt. Es gibt genau zwei Wege: die Adresse
+ * Warum jemand eine Mail von Strix bekommt. Es gibt genau zwei Wege: die Adresse
  * gehört zu einem Konto, oder jemand hat sie unter „Benachrichtigungen"
  * angegeben (als Empfänger oder für die Testmail). Der Satz steht im Fuß hinter
- * „Diese Mail kommt von der Tyto-Installation auf dem Server …" und bezieht
+ * „Diese Mail kommt von der Strix-Installation auf dem Server …" und bezieht
  * sich darauf.
  */
 export const MAIL_REASON = msgid(
   'Sie bekommen sie, weil Ihre Adresse dort bei einem Konto oder als Empfänger von Benachrichtigungen angegeben ist.'
 );
 
-export interface TytoMailContent {
+export interface StrixMailContent {
   subject: string;
   heading: string;
   /** HTML aus den Bausteinen des Rahmens. */
@@ -133,14 +133,14 @@ export function mailBrand(branding: MailBranding | null): MailBrand | undefined 
 const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
 
 /**
- * Eine Mail von Tyto: das HTML im Rahmen und eine Textfassung mit demselben
+ * Eine Mail von Strix: das HTML im Rahmen und eine Textfassung mit demselben
  * Inhalt.
  *
- * Ohne `installation` gilt der Server, auf dem Tyto läuft, und die zuletzt
+ * Ohne `installation` gilt der Server, auf dem Strix läuft, und die zuletzt
  * gelesene Adresse der Oberfläche (`lib/mail/installation.ts`).
  */
-export function renderTytoMail(
-  content: TytoMailContent,
+export function renderStrixMail(
+  content: StrixMailContent,
   installation: MailInstallation = currentInstallation()
 ): { html: string; text: string } {
   const action = content.action && isHttpUrl(content.action.url) ? content.action : undefined;

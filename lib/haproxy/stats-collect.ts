@@ -67,7 +67,7 @@ const PROBE_MS = 30_000;
  * Abschnitt und Takt verdoppelte den Datenverkehr für eine Zahl, die zwei
  * Zeiger weiter im Speicher liegt.
  *
- * Der Preis ist sichtbar und gewollt: nach einem Neustart von Tyto hat die
+ * Der Preis ist sichtbar und gewollt: nach einem Neustart von Strix hat die
  * erste Runde keine Differenzen, die Kurve hat für einen Punkt eine Lücke. Eine
  * Lücke ist die ehrliche Darstellung; eine 0 wäre ein erfundenes ruhiges
  * Fenster.
@@ -76,12 +76,12 @@ const PROBE_MS = 30_000;
  * damit ein HMR-Neuaufbau im Dev-Modus die Historie nicht wegwirft.
  */
 const g = globalThis as typeof globalThis & {
-  __tyto_haproxy_stat?: Map<string, StatSnapshot>;
-  __tyto_haproxy_socket?: Map<string, string>;
+  __strix_haproxy_stat?: Map<string, StatSnapshot>;
+  __strix_haproxy_socket?: Map<string, string>;
 };
-if (!g.__tyto_haproxy_stat) g.__tyto_haproxy_stat = new Map();
-if (!g.__tyto_haproxy_socket) g.__tyto_haproxy_socket = new Map();
-const lastSeen = g.__tyto_haproxy_stat;
+if (!g.__strix_haproxy_stat) g.__strix_haproxy_stat = new Map();
+if (!g.__strix_haproxy_socket) g.__strix_haproxy_socket = new Map();
+const lastSeen = g.__strix_haproxy_stat;
 
 /**
  * Der Pfad des Stats-Sockets, gemerkt.
@@ -93,10 +93,10 @@ const lastSeen = g.__tyto_haproxy_stat;
  *
  * Die Selbstheilung steckt in der Bedingung: liefert `show stat` über den
  * gemerkten Pfad nichts, wird die Datei neu gelesen. Damit findet die nächste
- * Runde einen umgezogenen Socket von selbst, ohne dass jemand Tyto neu
+ * Runde einen umgezogenen Socket von selbst, ohne dass jemand Strix neu
  * starten muss.
  */
-const socketOf = g.__tyto_haproxy_socket;
+const socketOf = g.__strix_haproxy_socket;
 
 function keyFor(serverId: string, counters: StatCounters): string {
   return `${serverId}|${counters.kind}|${counters.scope}`;
@@ -201,7 +201,7 @@ async function askSocket(
  * keinem `Name: Wert` von `show info` vorkommt — träfe die Marke eine echte
  * Zeile, landete der halbe `show stat` im Info-Teil.
  */
-const SPLIT = '__TYTO_SPLIT__';
+const SPLIT = '__STRIX_SPLIT__';
 
 /* ══════════════════════════════════════════════════════════════════════
  * Der Durchlauf

@@ -18,7 +18,7 @@ import type { SyncData } from '@/lib/sync/data';
  * Die Fälle bauen aufeinander auf und teilen sich die Datenbank.
  */
 
-const SCHEMA = `tyto_test_syncdata_${process.pid}`;
+const SCHEMA = `strix_test_syncdata_${process.pid}`;
 const PASSWORD = 'Erstes-Passwort-1';
 const NEW_PASSWORD = 'Zweites-Passwort-2';
 const TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
@@ -64,8 +64,8 @@ async function snapshot(): Promise<SyncData> {
 
 suite('der Datenteil gegen Postgres', () => {
   beforeAll(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-syncdata-'));
-    process.env.TYTO_DATA_DIR = dataDir;
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-syncdata-'));
+    process.env.STRIX_DATA_DIR = dataDir;
     await createTestSchema(SCHEMA);
 
     const { ensureAuthTables } = await import('@/lib/db/auth-tables');
@@ -88,7 +88,7 @@ suite('der Datenteil gegen Postgres', () => {
     await driver.closeDatabase();
     await dropTestSchema(SCHEMA);
     fs.rmSync(dataDir, { recursive: true, force: true });
-    delete process.env.TYTO_DATA_DIR;
+    delete process.env.STRIX_DATA_DIR;
   });
 
   it('sammelt ein, was ein Hauptknoten weitergibt, mit lesbaren Geheimnissen', async () => {
@@ -105,7 +105,7 @@ suite('der Datenteil gegen Postgres', () => {
       acmeEmail: 'acme@example.org',
       smtpHost: 'mail.example.org',
       smtpPass: 'smtp-geheim',
-      mailFrom: 'tyto@example.org',
+      mailFrom: 'strix@example.org',
       notifyRecipients: ['ops@example.org'],
       exposure: 'internal',
       autoUpdateTime: '03:30',
@@ -129,7 +129,7 @@ suite('der Datenteil gegen Postgres', () => {
     await db.createDocument(types.COLLECTIONS.SERVICE_TOKENS, {
       name: 'deploy',
       tokenHash: 'a'.repeat(64),
-      prefix: 'tyto_abcdefg',
+      prefix: 'strix_abcdefg',
       description: null,
       createdBy: 'ada@example.org',
       lastUsedAt: '2026-11-25T10:00:00.000Z',
@@ -188,7 +188,7 @@ suite('der Datenteil gegen Postgres', () => {
     await db.createDocument(types.COLLECTIONS.NOTIFICATION_CHANNELS, { name: 'Lokal', kind: 'slack', enabled: true, events: ['haproxy_down'], access: crypto.encrypt('{"url":"https://hooks.example.org/lokal"}') }, 'chan-lokal');
     await db.deleteDocument(types.COLLECTIONS.DNS_ZONES, 'zone-1');
     await db.createDocument(types.COLLECTIONS.DNS_ZONES, { provider: 'cloudflare', name: 'example.org', zoneId: 'cf-9', apiToken: crypto.encrypt('alt'), status: 'ok', lastCheckedAt: null, lastError: null }, 'zone-lokal');
-    await db.createDocument(types.COLLECTIONS.SERVICE_TOKENS, { name: 'lokal', tokenHash: 'b'.repeat(64), prefix: 'tyto_lokal', description: null, createdBy: null, lastUsedAt: null, lastUsedIp: null, revokedAt: null, scopes: null, areas: null, allowedIps: null }, 'tok-lokal');
+    await db.createDocument(types.COLLECTIONS.SERVICE_TOKENS, { name: 'lokal', tokenHash: 'b'.repeat(64), prefix: 'strix_lokal', description: null, createdBy: null, lastUsedAt: null, lastUsedIp: null, revokedAt: null, scopes: null, areas: null, allowedIps: null }, 'tok-lokal');
     expect(await collect.localDataFingerprint()).not.toBe(data.dataFingerprint(primary));
 
     // Auf dem Hauptknoten hat Ben inzwischen sein Passwort geändert.

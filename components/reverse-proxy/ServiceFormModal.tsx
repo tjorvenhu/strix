@@ -168,7 +168,7 @@ const EMPTY_ROUTE: RouteRow = {
 };
 
 interface Props {
-  /** Die Antwort von `/api/haproxy/services`: in Tyto genau ein Eintrag. */
+  /** Die Antwort von `/api/haproxy/services`: in Strix genau ein Eintrag. */
   proxies: ProxyRow[];
   /** Gesetzt heißt bearbeiten. */
   edit: { proxy: ProxyRow; service: HaproxyService } | null;
@@ -226,10 +226,10 @@ interface Props {
 
 /** Ausgeschrieben, damit `tests/ui/css-classes.test.ts` jede Klasse findet. */
 const DNS_STATE_CLASS = {
-  matches: 'tyto-dns-state is-matches',
-  elsewhere: 'tyto-dns-state is-elsewhere',
-  unresolved: 'tyto-dns-state is-unresolved',
-  unknown: 'tyto-dns-state is-unknown',
+  matches: 'strix-dns-state is-matches',
+  elsewhere: 'strix-dns-state is-elsewhere',
+  unresolved: 'strix-dns-state is-unresolved',
+  unknown: 'strix-dns-state is-unknown',
 } as const;
 
 export default function ServiceFormModal({
@@ -468,7 +468,7 @@ export default function ServiceFormModal({
     if (value === '' || !effectiveLocked.includes(value)) return null;
     return (
       <span
-        className="tyto-row-mark"
+        className="strix-row-mark"
         data-tooltip-pos="left"
         data-tooltip={
           t(access === 'password' ? 'Mit Passwort gesperrt, siehe Zugriff' : 'Nur für Admin-IPs, siehe Zugriff')
@@ -604,7 +604,7 @@ export default function ServiceFormModal({
     erweitert: input.routes.length + addonCount,
   };
 
-  /* Das Ziel, über das die Adresse von Tyto läuft, behält deren Domain
+  /* Das Ziel, über das die Adresse von Strix läuft, behält deren Domain
    * (`lib/haproxy/protected.ts`). Dieselbe Funktion wie in der Route, hier
    * vorweg: sonst ginge der Dialog erst nach dem Speichern mit der Absage
    * wieder auf. */
@@ -626,7 +626,7 @@ export default function ServiceFormModal({
    * geänderten Domains. DNS-01 ist es bei einer Wildcard und bei jeder Domain
    * einer internen Installation (`needsDnsChallenge`, dieselbe Regel wie in der
    * Route). Die Liste kommt aus der Probe: welche Hooks acme.sh kennt, steht
-   * in dessen Konfiguration, und Tyto hält die Zugangsdaten nicht selbst. */
+   * in dessen Konfiguration, und Strix hält die Zugangsdaten nicht selbst. */
   const healthcheckAllowed = healthcheckPossible(input.domains);
   const selectedProxy = proxies.find((p) => p.$id === serverId) ?? null;
   const hasWildcard = input.domains.some(isWildcardDomain);
@@ -784,7 +784,7 @@ export default function ServiceFormModal({
 
   /**
    * Worauf die Domain gerade zeigt, in einem Satz. Löst sie nicht auf und kann
-   * Tyto den Eintrag setzen, ist das der Vorschlag dazu: der Schalter daneben
+   * Strix den Eintrag setzen, ist das der Vorschlag dazu: der Schalter daneben
    * steht dann schon an.
    */
   /**
@@ -967,7 +967,7 @@ export default function ServiceFormModal({
             <ShieldCheck size={14} />
             <span>
               {rich(
-                'Über dieses Ziel ist die Oberfläche von Tyto erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.',
+                'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.',
                 { url: surface.url, host: <code>{surface.host}</code> }
               )}
             </span>
@@ -1060,16 +1060,16 @@ export default function ServiceFormModal({
                     />
                   )}
                 </div>
-                <div className="form-section-sub">{t('Worauf jede Domain zeigt, und ob Tyto den Eintrag setzt.')}</div>
+                <div className="form-section-sub">{t('Worauf jede Domain zeigt, und ob Strix den Eintrag setzt.')}</div>
               </div>
             </div>}
-            <div className="form-list tyto-dns-rows">
+            <div className="form-list strix-dns-rows">
               {dnsPending.map((domain) => (
                 <div className="form-list-row" key={domain}>
-                  <span className="tyto-dns-state is-checking">
+                  <span className="strix-dns-state is-checking">
                     <Loader2 size={16} className="spin" />
                   </span>
-                  <span className="tyto-dns-text">
+                  <span className="strix-dns-text">
                     <strong>{domain}</strong>
                     <span className="form-hint">{t('DNS wird abgefragt…')}</span>
                   </span>
@@ -1090,7 +1090,7 @@ export default function ServiceFormModal({
                           <CircleAlert size={16} />
                         )}
                       </span>
-                      <span className="tyto-dns-text">
+                      <span className="strix-dns-text">
                         <strong>{match.domain}</strong>
                         {resolution && <span className="form-hint">{resolution}</span>}
                       </span>
@@ -1147,7 +1147,7 @@ export default function ServiceFormModal({
                     <span className={settled ? DNS_STATE_CLASS.matches : locked ? DNS_STATE_CLASS.elsewhere : DNS_STATE_CLASS.unresolved}>
                       {settled ? <CircleCheck size={16} /> : locked ? <CircleAlert size={16} /> : <CircleDashed size={16} />}
                     </span>
-                    <span className="tyto-dns-text">
+                    <span className="strix-dns-text">
                       <strong>{match.domain}</strong>
                       <span className="form-hint">{[resolution, state].filter(Boolean).join(' ')}</span>
                     </span>
@@ -2369,7 +2369,7 @@ export default function ServiceFormModal({
                           })}
                         </div>
                       )}
-                      <div className="tyto-inline-actions">
+                      <div className="strix-inline-actions">
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"

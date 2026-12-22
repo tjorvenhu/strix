@@ -33,7 +33,7 @@
   margin: 0 auto;
 }
 
-/* Mit Pille muss das Logo von Tyto Platz machen: die Leiste ist 16rem breit. */
+/* Mit Pille muss das Logo von Strix Platz machen: die Leiste ist 16rem breit. */
 .shell-sidebar__logo .brand-logo img:not(.brand-logo__img) {
   width: 7.5rem;
 }

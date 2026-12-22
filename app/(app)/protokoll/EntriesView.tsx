@@ -169,7 +169,7 @@ export default function EntriesView() {
         const body = await res.json().catch(() => null);
         throw new Error(body?.error);
       }
-      await saveResponse(res, `tyto-protokoll.${format}`);
+      await saveResponse(res, `strix-protokoll.${format}`);
       notify({ variant: 'success', message: t('Der Export ist heruntergeladen.') });
       void load(true);
     } catch (err: unknown) {

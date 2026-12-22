@@ -11,7 +11,7 @@ import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
 
 /**
- * „Konto absichern“: einmal, beim ersten Aufruf unter der Adresse von Tyto.
+ * „Konto absichern“: einmal, beim ersten Aufruf unter der Adresse von Strix.
  *
  * Nicht in der Einrichtung, wo es einmal stand: dort läuft die Oberfläche
  * unter IP und Port, ein Passwortmanager speicherte die Anmeldung für diese
@@ -89,7 +89,7 @@ export default function SecurityPrompt() {
 
   const passkeyReason = state.passkeysAvailable
     ? null
-    : t('Dafür braucht Tyto ein SMTP-Konto. Es wird unter Benachrichtigungen eingerichtet.');
+    : t('Dafür braucht Strix ein SMTP-Konto. Es wird unter Benachrichtigungen eingerichtet.');
 
   return (
     <div className="modal-overlay">
@@ -107,12 +107,12 @@ export default function SecurityPrompt() {
         </div>
         <div className="modal-body">
           <p className="security-prompt-lead">
-            {t('Tyto läuft jetzt unter seiner Adresse. Sichern Sie das Konto ab:')}
+            {t('Strix läuft jetzt unter seiner Adresse. Sichern Sie das Konto ab:')}
           </p>
-          <div className="tyto-choices">
+          <div className="strix-choices">
             <button
               type="button"
-              className="tyto-choice"
+              className="strix-choice"
               disabled={!state.passkeysAvailable}
               data-tooltip={passkeyReason ?? undefined}
               onClick={() => {
@@ -124,14 +124,14 @@ export default function SecurityPrompt() {
               }}
             >
               <KeyRound size={18} strokeWidth={1.5} />
-              <span className="tyto-choice-text">
+              <span className="strix-choice-text">
                 <strong>{t('Passkey hinterlegen')}</strong>
                 <span>{passkeyReason ?? t('Anmelden mit Fingerabdruck, Gesicht oder Gerätesperre.')}</span>
               </span>
             </button>
             <button
               type="button"
-              className="tyto-choice"
+              className="strix-choice"
               onClick={() => {
                 setOpen(false);
                 void dismiss();
@@ -139,7 +139,7 @@ export default function SecurityPrompt() {
               }}
             >
               <ShieldCheck size={18} strokeWidth={1.5} />
-              <span className="tyto-choice-text">
+              <span className="strix-choice-text">
                 <strong>{t('Zweiten Faktor einrichten')}</strong>
                 <span>{t('Ein Code aus einer Authenticator-App zusätzlich zum Passwort.')}</span>
               </span>

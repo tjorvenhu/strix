@@ -20,7 +20,7 @@ type Mode = 'idle' | 'set' | 'remove';
 
 interface Props {
   encrypted: boolean;
-  /** Gespeichert, aber mit dem Schlüssel, mit dem Tyto läuft, nicht mehr zu lesen. */
+  /** Gespeichert, aber mit dem Schlüssel, mit dem Strix läuft, nicht mehr zu lesen. */
   unreadable: boolean;
   /** Nach dem Speichern: die Seite lädt ihren Stand neu. */
   onSaved: () => Promise<void>;
@@ -144,7 +144,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
           {t('Verschlüsselung')}
           <InfoHint
             text={t(
-              'Verschlüsselt wird mit gpg (AES-256), die Datei endet dann auf .tar.gz.gpg. Sie lässt sich auch ohne Tyto mit gpg und dem Sicherungsschlüssel entschlüsseln.'
+              'Verschlüsselt wird mit gpg (AES-256), die Datei endet dann auf .tar.gz.gpg. Sie lässt sich auch ohne Strix mit gpg und dem Sicherungsschlüssel entschlüsseln.'
             )}
           />
         </h2>
@@ -162,10 +162,10 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
           </div>
         )}
 
-        {/* `.tyto-auto` wie bei „Täglich sichern": der Kasten des Schalters misst sich
+        {/* `.strix-auto` wie bei „Täglich sichern": der Kasten des Schalters misst sich
             dort an der Breite. Direkt in der Karte stünde seine Basis für die Höhe. */}
-        <div className="tyto-auto">
-          <label className="form-subsection tyto-auto-switch">
+        <div className="strix-auto">
+          <label className="form-subsection strix-auto-switch">
             <div className="form-subsection-head">
               <div>
                 <div className="form-section-title">{t('Sicherung verschlüsseln')}</div>
@@ -192,7 +192,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
         </div>
 
         {mode === 'idle' && encrypted && (
-          <div className="tyto-form-actions">
+          <div className="strix-form-actions">
             <button className="btn btn-secondary" type="button" onClick={() => setMode('set')}>
               <KeyRound size={16} strokeWidth={1.5} />
               {t('Sicherungsschlüssel ändern')}
@@ -300,7 +300,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
               />
             </div>
 
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button className={mode === 'remove' ? 'btn btn-danger' : 'btn btn-primary'} type="submit" disabled={!ready || saving}>
                 {saving ? (
                   <Loader2 size={16} strokeWidth={1.5} className="spin" />

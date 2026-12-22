@@ -31,16 +31,16 @@ import type { PageBrand } from '@/lib/haproxy/page-brand';
  * (`next.config.ts`) erlaubt ein solches Dokument samt eingebettetem Logo
  * (`img-src data:`), ohne dass sie sich dafür ändern müsste.
  *
- * `inert`: ein Klick auf „Zur Startseite" lüde sonst Tyto in den Rahmen.
+ * `inert`: ein Klick auf „Zur Startseite" lüde sonst Strix in den Rahmen.
  *
  * Die Seite im Rahmen spricht die Sprache des Designs (`design.locale`), alles
  * drumherum die der Oberfläche.
  *
  * ── Hell und dunkel ──
  *
- * Die Seite von Tyto folgt `prefers-color-scheme` des Besuchers, eine eigene
+ * Die Seite von Strix folgt `prefers-color-scheme` des Besuchers, eine eigene
  * Vorlage kann es auch. Im Rahmen gilt dafür das `color-scheme` des `iframe`
- * selbst, nicht das des Rechners, an dem jemand Tyto bedient: so zeigt der
+ * selbst, nicht das des Rechners, an dem jemand Strix bedient: so zeigt der
  * Umschalter beide Fassungen, ohne das Dokument anzufassen.
  *
  * ── Warum verkleinert ──
@@ -92,8 +92,8 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
   const over = largest.bytes > PAGE_MAX_BYTES;
 
   return (
-    <div className="card tyto-design-preview">
-      <div className="tyto-design-bar">
+    <div className="card strix-design-preview">
+      <div className="strix-design-bar">
         <Select
           value={page.id}
           onChange={onPageChange}
@@ -147,9 +147,9 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
         </div>
       </div>
 
-      <div className="tyto-design-stage" ref={stage} style={{ height: height * scale }}>
+      <div className="strix-design-stage" ref={stage} style={{ height: height * scale }}>
         <iframe
-          className="tyto-design-frame"
+          className="strix-design-frame"
           title={t('Vorschau: {page}', { page: designPageLabel(page, t) })}
           sandbox=""
           inert
@@ -175,12 +175,12 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
           <InfoHint
             position="left"
             text={t(
-              'HAProxy hält jede dieser Seiten samt Logo in einem Puffer von {buffer} Bytes. Eine größere Fehlerdatei lehnt es beim Laden ab, eine größere Passwortabfrage beantwortet es mit dem Fehler 500. Tyto speichert deshalb kein Design, bei dem eine Seite über {max} Bytes kommt.',
+              'HAProxy hält jede dieser Seiten samt Logo in einem Puffer von {buffer} Bytes. Eine größere Fehlerdatei lehnt es beim Laden ab, eine größere Passwortabfrage beantwortet es mit dem Fehler 500. Strix speichert deshalb kein Design, bei dem eine Seite über {max} Bytes kommt.',
               { buffer: formatNumber(locale, 16_384), max: formatNumber(locale, PAGE_MAX_BYTES) }
             )}
           />
         </div>
-        <div className={`tyto-meter${over ? ' is-over' : ''}`}>
+        <div className={`strix-meter${over ? ' is-over' : ''}`}>
           <i style={{ width: `${Math.min(100, (largest.bytes / PAGE_MAX_BYTES) * 100)}%` }} />
         </div>
         <span className="form-hint">{t('Am größten ist „{page}“.', { page: designPageLabel(largest.page, t) })}</span>

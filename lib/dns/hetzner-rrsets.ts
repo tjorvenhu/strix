@@ -1,10 +1,10 @@
 /**
- * RRSet ↔ Einträge: wie aus dem, was Hetzner führt, das wird, womit Tyto
+ * RRSet ↔ Einträge: wie aus dem, was Hetzner führt, das wird, womit Strix
  * rechnet, und zurück.
  *
  * Hetzner kennt keinen einzelnen Eintrag mit Kennung. Es führt je Name und Art
  * einen Satz von Werten (`www/A` mit zwei Adressen), und die TTL gehört dem
- * Satz. Tyto rechnet wie bei Cloudflare mit einem Eintrag je Wert.
+ * Satz. Strix rechnet wie bei Cloudflare mit einem Eintrag je Wert.
  * Rein und ohne Netz, damit sich genau diese Abbildung prüfen lässt
  * (`tests/dns/hetzner-rrsets.test.ts`).
  *
@@ -37,7 +37,7 @@
  * In der Schreibweise einer Zonendatei. Ziele von CNAME, MX und NS enden auf
  * einen Punkt (`mail.example.org.`), die Priorität steht vor dem Ziel
  * (`10 mail.example.org.`), ein TXT-Wert steht in Anführungszeichen und wird ab
- * 255 Zeichen geteilt. Tyto rechnet in der Form, die Cloudflare auch hat: Ziel
+ * 255 Zeichen geteilt. Strix rechnet in der Form, die Cloudflare auch hat: Ziel
  * ohne Punkt, Priorität als eigenes Feld, Text ohne Anführungszeichen.
  */
 
@@ -165,7 +165,7 @@ export function parseTxt(value: string): string {
  * Ein Ziel als voller Name ohne Punkt.
  *
  * Ohne Punkt am Ende ist ein Ziel in einer Zonendatei relativ zur Zone, `@` ist
- * die Zone selbst. Tyto schreibt Ziele immer mit Punkt, diese Fälle kommen also
+ * die Zone selbst. Strix schreibt Ziele immer mit Punkt, diese Fälle kommen also
  * nur von Einträgen, die jemand anderes gesetzt hat.
  */
 function absoluteTarget(target: string, zoneName: string): string {
@@ -179,7 +179,7 @@ function writtenTarget(target: string): string {
   return `${target.trim().replace(/\.+$/, '')}.`;
 }
 
-/** Aus dem Wert, wie Hetzner ihn führt, die Form, mit der Tyto rechnet. */
+/** Aus dem Wert, wie Hetzner ihn führt, die Form, mit der Strix rechnet. */
 export function readValue(
   type: string,
   value: string,
@@ -221,7 +221,7 @@ export function rrsetName(fqdn: string, zoneName: string): string {
  *
  * Nicht `recordFqdn`: das hält einen Namen, der auf die Zone endet, für schon
  * vollständig. Der vertippte Eintrag stünde dann als `app.example.org` in der
- * Liste, und Tyto hielte ihn für den Eintrag des Ziels: mit dem Ziel ginge
+ * Liste, und Strix hielte ihn für den Eintrag des Ziels: mit dem Ziel ginge
  * der falsche weg. Die Gegenrichtung (`rrsetName`) nimmt genau eine Zone weg und
  * passt damit dazu.
  */

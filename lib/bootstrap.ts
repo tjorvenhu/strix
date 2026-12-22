@@ -1,11 +1,11 @@
 /**
  * Die Ersteinrichtung der Maschine.
  *
- * Läuft bei jedem Start von Tyto und tut nur, was fehlt: Verzeichnisse,
+ * Läuft bei jedem Start von Strix und tut nur, was fehlt: Verzeichnisse,
  * Fehlerseiten, ein Platzhalter-Zertifikat, die Grundkonfiguration und acme.sh.
  * Danach kann HAProxy starten, und in der Oberfläche lässt sich das erste Ziel
  * anlegen. Vorhandenes wird hier nie überschrieben. Danach zieht
- * `followPagesAfterStart` die Fehlerseiten nach, die Tyto selbst geschrieben
+ * `followPagesAfterStart` die Fehlerseiten nach, die Strix selbst geschrieben
  * hat und die nach einem Update anders aussähen.
  *
  * Geschrieben wird hier direkt über `fs` und nicht über Kommandos: `/etc/haproxy`
@@ -46,14 +46,14 @@ export interface BootstrapState {
   finishedAt: string | null;
 }
 
-const globalState = globalThis as unknown as { __tytoBootstrap?: BootstrapState };
+const globalState = globalThis as unknown as { __strixBootstrap?: BootstrapState };
 
 export function bootstrapState(): BootstrapState {
-  return (globalState.__tytoBootstrap ??= { status: 'pending', steps: [], finishedAt: null });
+  return (globalState.__strixBootstrap ??= { status: 'pending', steps: [], finishedAt: null });
 }
 
 /** Das Zertifikat, das HAProxy zeigt, solange es für eine Domain kein eigenes gibt. */
-const FALLBACK_PEM = `${HAPROXY_CERT_DIR}/000-tyto-default.pem`;
+const FALLBACK_PEM = `${HAPROXY_CERT_DIR}/000-strix-default.pem`;
 
 /**
  * HAProxy lädt `crt /etc/haproxy/certs/` als Ganzes und startet nicht, wenn das
@@ -65,12 +65,12 @@ async function ensureFallbackCertificate(): Promise<BootstrapStep> {
   const present = fs.readdirSync(HAPROXY_CERT_DIR).some((name) => name.endsWith('.pem'));
   if (present) return { label: msgid('Platzhalter-Zertifikat'), ok: true, detail: msgid('Es liegen schon Zertifikate vor.') };
 
-  const dir = fs.mkdtempSync('/tmp/tyto-cert-');
+  const dir = fs.mkdtempSync('/tmp/strix-cert-');
   try {
     const res = await localExec(
       buildCommand([
         'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '3650',
-        '-subj', '/CN=tyto.invalid',
+        '-subj', '/CN=strix.invalid',
         '-keyout', `${dir}/key.pem`, '-out', `${dir}/cert.pem`,
       ]) + ' 2>&1',
       60_000
@@ -92,7 +92,7 @@ async function ensureFallbackCertificate(): Promise<BootstrapStep> {
  * die Seiten der Passwortsperre entstehen bei jedem Schreibvorgang daraus
  * (`lib/haproxy/page-design.ts`).
  *
- * Lässt es sich nicht lesen, entstehen fehlende Dateien im Design von Tyto:
+ * Lässt es sich nicht lesen, entstehen fehlende Dateien im Design von Strix:
  * ohne sie startete HAProxy nicht.
  */
 async function storedDesign(): Promise<{ design: PageDesign; note: string }> {
@@ -102,7 +102,7 @@ async function storedDesign(): Promise<{ design: PageDesign; note: string }> {
     console.error('[bootstrap] Design der Fehlerseiten nicht lesbar:', err);
     return {
       design: defaultPageDesign(),
-      note: ' Das gespeicherte Design ließ sich nicht lesen, es gilt das von Tyto.',
+      note: ' Das gespeicherte Design ließ sich nicht lesen, es gilt das von Strix.',
     };
   }
 }
@@ -155,7 +155,15 @@ async function renameAfterStart(): Promise<void> {
         return { code: done.code ?? 1, output: done.stdout };
       })
     );
-    if (result === 'done') console.log('[bootstrap] Dateien einer älteren Fassung umgestellt.');
+    if (result === 'done') {
+      console.log('[bootstrap] Dateien einer älteren Fassung umgestellt.');
+      const text = await fs.promises.readFile(HAPROXY_CFG, 'utf8');
+      if (/^\s*# AUTO: strix\s*$/m.test(text)) {
+        await (await import('./db/legacy')).renameSurfaceMetrics().catch((err: unknown) => {
+          console.error('[bootstrap] Die Statistik der Oberfläche behält ihren alten Namen:', err);
+        });
+      }
+    }
     if (typeof result === 'string') {
       removeOldAcmeFiles(ACME_DIR);
       return;
@@ -169,10 +177,10 @@ async function renameAfterStart(): Promise<void> {
 }
 
 /**
- * Die Fehlerseiten nachziehen, die Tyto selbst geschrieben hat und die nach
+ * Die Fehlerseiten nachziehen, die Strix selbst geschrieben hat und die nach
  * einem Update anders aussähen (`followPageChanges`). Mit Abstand zum Start
  * und ohne ihn aufzuhalten: beim allerersten `compose up` startet HAProxy erst,
- * wenn Tyto bereit ist, und ein Reload davor scheiterte. Scheitert es trotzdem,
+ * wenn Strix bereit ist, und ein Reload davor scheiterte. Scheitert es trotzdem,
  * stehen die Dateien wie vorher, und der nächste Start versucht es wieder.
  */
 function followPagesAfterStart(): void {
@@ -212,7 +220,7 @@ function ensureBaseConfig(errorStatuses: number[]): BootstrapStep {
 
 /**
  * HAProxy starten, falls sein Container steht. Beim allerersten Start wartet
- * Compose mit ihm ohnehin, bis Tyto bereit ist. Hier geht es um den Fall, dass
+ * Compose mit ihm ohnehin, bis Strix bereit ist. Hier geht es um den Fall, dass
  * er ohne Konfiguration schon einmal gescheitert ist.
  */
 async function ensureHaproxyRunning(): Promise<BootstrapStep> {
@@ -239,7 +247,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
   await loadMailBranding().catch((err) => console.error('[bootstrap] Darstellung für die Mails nicht lesbar:', err));
 
   // Auf einem Entwicklungsrechner ohne Container gibt es nichts einzurichten.
-  if (process.platform !== 'linux' || process.env.TYTO_BOOTSTRAP === '0') {
+  if (process.platform !== 'linux' || process.env.STRIX_BOOTSTRAP === '0') {
     state.status = 'skipped';
     state.finishedAt = new Date().toISOString();
     return state;

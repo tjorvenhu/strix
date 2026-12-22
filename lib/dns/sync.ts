@@ -186,7 +186,7 @@ export async function ensureProxyRecords(domains: string[]): Promise<HaproxyStep
           content: plan.content,
           ttl: rules.defaultTtl,
           ...(rules.proxy ? { proxied: plan.proxied } : {}),
-          comment: 'Tyto',
+          comment: 'Strix',
         })
       );
       zones.forget(zone);
@@ -239,7 +239,7 @@ export async function removeProxyRecords(domains: string[]): Promise<HaproxyStep
         steps.push({
           label: `DNS-Eintrag ${plan.fqdn}`,
           ok: true,
-          detail: `Bleibt stehen: dort steht ein ${existing.type}-Eintrag, den Tyto nicht gesetzt hat.`,
+          detail: `Bleibt stehen: dort steht ein ${existing.type}-Eintrag, den Strix nicht gesetzt hat.`,
         });
         continue;
       }

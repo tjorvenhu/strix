@@ -91,9 +91,9 @@ export default function SetupReminder() {
   const position = path.findIndex((step) => step === setup.step) + 1;
 
   return (
-    <div className="alert alert-info sys-block tyto-flag">
+    <div className="alert alert-info sys-block strix-flag">
       <ListChecks size={16} strokeWidth={1.5} />
-      <div className="tyto-flag-body">
+      <div className="strix-flag-body">
         <strong>{t('Einrichtung abschließen')}</strong>
         <span>
           {t('Es fehlt noch Schritt {step} von {total}: {name}.', {
@@ -103,7 +103,7 @@ export default function SetupReminder() {
           })}
         </span>
       </div>
-      <div className="tyto-flag-actions">
+      <div className="strix-flag-actions">
         <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={skip}>
           {t('Überspringen')}
         </button>

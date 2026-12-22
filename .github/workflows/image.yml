@@ -59,7 +59,7 @@ jobs:
 
   # Was nur echte Container zeigen können: Fehler- und Sperrseiten, Ziele mit
   # HTTPS, die Schutzregeln. Geprüft werden
-  # die Fassungen, die das Abbild mitbringt (lib/updates/bundle.json): Tyto
+  # die Fassungen, die das Abbild mitbringt (lib/updates/bundle.json): Strix
   # spielt sie auf jedem Server ein, also müssen sie hier bestehen. Die Runner
   # haben Docker, lokal fehlt es oft. Ein Abbild entsteht erst, wenn auch das
   # besteht.
@@ -124,7 +124,7 @@ jobs:
           tags: ${{ env.IMAGE }}
           outputs: type=image,push-by-digest=true,name-canonical=true,push=true
           build-args: |
-            TYTO_VERSION=${{ steps.version.outputs.value }}
+            STRIX_VERSION=${{ steps.version.outputs.value }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - name: Prüfsumme weiterreichen
@@ -169,13 +169,15 @@ jobs:
           # shellcheck disable=SC2046
           docker buildx imagetools create             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON")             $(printf "$IMAGE@sha256:%s " *)
       - run: docker buildx imagetools inspect "$IMAGE:${{ steps.meta.outputs.version }}"
-      # Bestehende Installationen suchen ihr Update unter dem früheren Namen des Abbilds.
+      # Bestehende Installationen suchen ihr Update unter dem Namen, den das Abbild damals hatte.
       # Ohne diesen Schritt fänden sie nie wieder eins. Er kann weg, wenn keine mehr
       # darunter läuft (install.sh stellt sie um).
-      - name: Auch unter dem früheren Namen veröffentlichen
+      - name: Auch unter den früheren Namen veröffentlichen
         env:
-          OLD_IMAGE: ghcr.io/${{ github.repository_owner }}/hapm
+          OWNER: ${{ github.repository_owner }}
         run: |
           for tag in $(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON"); do
-            docker buildx imagetools create -t "${OLD_IMAGE,,}:${tag##*:}" "$tag"
+            for old in tyto hapm; do
+              docker buildx imagetools create -t "ghcr.io/${OWNER,,}/$old:${tag##*:}" "$tag"
+            done
           done

@@ -12,12 +12,12 @@ import { FakeNameserver, rr } from './fake-nameserver';
  * liest, die Unterschrift prüft und selbst unterschrieben antwortet.
  *
  * Geprüft wird, was an der Auslegung hängt: wie die Zone gefunden wird, welche
- * Vorbedingungen eine Änderung trägt, und was Tyto aus den Antworten macht.
+ * Vorbedingungen eine Änderung trägt, und was Strix aus den Antworten macht.
  * Dasselbe gegen ein echtes BIND: `pnpm dns:verify`.
  */
 
 const SECRET = 'c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMzQ=';
-const KEY: TsigKey = { name: 'tyto-key', algorithm: 'hmac-sha256', secret: Buffer.from(SECRET, 'base64') };
+const KEY: TsigKey = { name: 'strix-key', algorithm: 'hmac-sha256', secret: Buffer.from(SECRET, 'base64') };
 const OTHER: TsigKey = { name: 'other-key', algorithm: 'hmac-sha512', secret: Buffer.from('ein-anderes-geheimnis-123') };
 
 const ZONE = { id: 'ns1.example.org', name: 'example.org' };
@@ -26,7 +26,7 @@ let server: FakeNameserver;
 let provider: Rfc2136Provider;
 
 const access = (over: Partial<Rfc2136Access> = {}): string =>
-  packAccess({ server: 'ns1.example.org', port: 53, keyName: 'tyto-key', algorithm: 'hmac-sha256', secret: SECRET, ...over });
+  packAccess({ server: 'ns1.example.org', port: 53, keyName: 'strix-key', algorithm: 'hmac-sha256', secret: SECRET, ...over });
 
 const describeRecords = (records: DnsRecord[]) =>
   records.map((record) => `${record.type} ${record.content}`).sort().join(' | ');
@@ -42,7 +42,7 @@ async function failure(work: () => Promise<unknown>): Promise<{ message: string;
 
 beforeEach(() => {
   server = new FakeNameserver().addKey(KEY).addKey(OTHER);
-  server.addZone('example.org', ['tyto-key'], [
+  server.addZone('example.org', ['strix-key'], [
     rr('example.org', 'A', '192.0.2.10'),
     rr('old.example.org', 'A', '192.0.2.20', 120),
     rr('old.example.org', 'A', '192.0.2.21', 120),
@@ -51,7 +51,7 @@ beforeEach(() => {
     rr('*.wild.example.org', 'CNAME', 'example.org'),
     rr('real.wild.example.org', 'CNAME', 'example.org'),
   ]);
-  server.addZone('intern.example.org', ['tyto-key']);
+  server.addZone('intern.example.org', ['strix-key']);
   provider = createRfc2136(server.exchange, () => server.now * 1000);
 });
 
@@ -86,7 +86,7 @@ describe('listZones', () => {
   it('sagt bei einem falschen Geheimnis, dass es das Geheimnis ist', async () => {
     const wrong = Buffer.from('falsch-falsch-falsch-falsch').toString('base64');
     expect((await failure(() => provider.listZones(access({ secret: wrong }), 'example.org'))).message).toContain(
-      'Das Geheimnis des Schlüssels tyto-key stimmt nicht'
+      'Das Geheimnis des Schlüssels strix-key stimmt nicht'
     );
   });
 
@@ -205,7 +205,7 @@ describe('listRecords', () => {
 });
 
 describe('createRecord', () => {
-  const cname = { type: 'CNAME', name: 'app.example.org', content: 'example.org', ttl: null, comment: 'Tyto' };
+  const cname = { type: 'CNAME', name: 'app.example.org', content: 'example.org', ttl: null, comment: 'Strix' };
 
   it('legt einen CNAME nur an, wenn unter dem Namen nichts steht', async () => {
     const created = await provider.createRecord(access(), ZONE, cname);
@@ -255,7 +255,7 @@ describe('createRecord', () => {
     expect(lost.message).toContain('steht danach aber nicht in der Zone');
   });
 
-  it('schreibt nur die Arten, die Tyto setzt, und nur in der Zone', async () => {
+  it('schreibt nur die Arten, die Strix setzt, und nur in der Zone', async () => {
     expect((await failure(() => provider.createRecord(access(), ZONE, { ...cname, type: 'MX' }))).message).toContain('MX-Eintrag');
     expect((await failure(() => provider.createRecord(access(), ZONE, { ...cname, name: 'app.fremd.example' }))).message).toContain(
       'liegt nicht in der Zone'
@@ -312,7 +312,7 @@ describe('updateRecord und deleteRecord', () => {
 
 describe('probe', () => {
   it('nimmt jede unterschriebene Antwort als Beweis für den Schlüssel', async () => {
-    await expect(provider.probe({ server: 'ns1', port: 53, keyName: 'tyto-key', algorithm: 'hmac-sha256', secret: SECRET })).resolves.toBeUndefined();
+    await expect(provider.probe({ server: 'ns1', port: 53, keyName: 'strix-key', algorithm: 'hmac-sha256', secret: SECRET })).resolves.toBeUndefined();
   });
 
   it('scheitert mit einem falschen Schlüssel', async () => {

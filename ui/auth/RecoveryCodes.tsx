@@ -30,7 +30,7 @@ export function RecoveryCodeGrid({ codes }: { codes: string[] }) {
 
 /**
  * Kopieren scheitert ohne HTTPS: die Zwischenablage gibt es nur in einem
- * sicheren Kontext, und Tyto läuft in der Einrichtung unter IP und Port. Dann
+ * sicheren Kontext, und Strix läuft in der Einrichtung unter IP und Port. Dann
  * sagt die Meldung von `copy`, wie es weitergeht, und das Herunterladen geht
  * trotzdem. Braucht den `ToastProvider` des Rahmens.
  */
@@ -51,11 +51,11 @@ export function useRecoveryCodeActions(codes: string[]) {
   }
 
   function download() {
-    const text = [t("Wiederherstellungscodes für Tyto ({host})", { host: window.location.host }), "", ...codes, ""].join("\n")
+    const text = [t("Wiederherstellungscodes für Strix ({host})", { host: window.location.host }), "", ...codes, ""].join("\n")
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }))
     const link = document.createElement("a")
     link.href = url
-    link.download = "tyto-recovery-codes.txt"
+    link.download = "strix-recovery-codes.txt"
     link.click()
     URL.revokeObjectURL(url)
   }

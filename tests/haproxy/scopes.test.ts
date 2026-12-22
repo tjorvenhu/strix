@@ -89,11 +89,11 @@ describe('parseScopes', () => {
   });
 
   it('macht aus dem Marker eine lesbare Beschriftung', () => {
-    expect(scopeLabel('TYTO')).toBe('Tyto');
+    expect(scopeLabel('STRIX')).toBe('Strix');
     expect(scopeLabel('INTERNE-TOOLS')).toBe('Interne Tools');
     expect(scopeLabel('interne_tools')).toBe('Interne Tools');
-    expect(scopeSlug('TYTO')).toBe('tyto');
-    expect(parseScopes(CONFIG.replace(/KUNDEN/g, 'TYTO'))[1].label).toBe('Tyto');
+    expect(scopeSlug('STRIX')).toBe('strix');
+    expect(parseScopes(CONFIG.replace(/KUNDEN/g, 'STRIX'))[1].label).toBe('Strix');
   });
 
   it('kommt mit einem Bindestrich im Markernamen zurecht', () => {

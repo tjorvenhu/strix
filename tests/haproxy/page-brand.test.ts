@@ -64,7 +64,7 @@ describe('„Standard“ mit Darstellung', () => {
     expect(file).toContain('data:image/svg+xml');
     expect(file).toContain('alt="Beispiel GmbH"');
     expect(file).toContain('--accent:#c2410c');
-    // Das Zeichen von Tyto steht nicht mehr daneben.
+    // Das Zeichen von Strix steht nicht mehr daneben.
     expect(file).not.toContain('fill="#14181f"');
   });
 
@@ -80,14 +80,14 @@ describe('„Standard“ mit Darstellung', () => {
     expect(renderErrorFile(503)).toBe(renderErrorFile(503, defaultPageDesign(), brand()));
   });
 
-  it('setzt ohne Logo den Namen als Text an die Stelle des Zeichens von Tyto', () => {
+  it('setzt ohne Logo den Namen als Text an die Stelle des Zeichens von Strix', () => {
     const file = renderErrorFile(503, defaultPageDesign(), brand({ logo: null }));
     expect(file).toContain('<p class="brand">Beispiel GmbH</p>');
     expect(file).not.toContain('<img');
     expect(file).not.toContain('fill="#14181f"');
   });
 
-  it('lässt mit einer Farbe allein das Logo von Tyto stehen', () => {
+  it('lässt mit einer Farbe allein das Logo von Strix stehen', () => {
     const file = renderErrorFile(503, defaultPageDesign(), brand({ name: null, logo: null }));
     expect(file).toContain('fill="#14181f"');
     expect(file).toContain('--accent:#c2410c');

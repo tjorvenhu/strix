@@ -28,7 +28,7 @@ export const SMTP_SECURITY_CHOICES: { value: SmtpSecurity; label: string; hint: 
 ];
 
 /** Der Name, unter dem die Mails im Postfach stehen, wenn der Absender keinen eigenen trägt. */
-export const MAIL_SENDER_NAME = 'Tyto';
+export const MAIL_SENDER_NAME = 'Strix';
 
 export type MailSettings = Pick<
   Settings,
@@ -53,7 +53,7 @@ export interface Sender {
   address: string;
 }
 
-/** `tyto@example.org` oder `Name <tyto@example.org>`. Alles andere ist `null`. */
+/** `strix@example.org` oder `Name <strix@example.org>`. Alles andere ist `null`. */
 export function parseSender(value: string): Sender | null {
   const raw = value.trim();
   // Ein Zeilenumbruch im Absender wäre eine zweite Kopfzeile.
@@ -67,7 +67,7 @@ export function parseSender(value: string): Sender | null {
   return validateEmail(raw) ? { name: null, address: raw } : null;
 }
 
-/** `fallback` gilt, wenn der Absender keinen Namen nennt: der Name aus der Darstellung oder Tyto. */
+/** `fallback` gilt, wenn der Absender keinen Namen nennt: der Name aus der Darstellung oder Strix. */
 export function formatSender(sender: Sender, fallback: string = MAIL_SENDER_NAME): string {
   return `"${(sender.name ?? fallback).replace(/["\\\r\n]/g, '')}" <${sender.address}>`;
 }

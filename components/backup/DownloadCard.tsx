@@ -28,7 +28,7 @@ export function DownloadBackupDialog({ name, onClose }: { name: string | null; o
         body: JSON.stringify({ password, ...(name ? { name } : {}) }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error);
-      await saveResponse(res, name ?? 'tyto-backup.tar.gz');
+      await saveResponse(res, name ?? 'strix-backup.tar.gz');
       notify({ variant: 'success', message: t('Die Sicherung ist heruntergeladen.') });
       onClose();
     } catch (err: unknown) {
@@ -110,8 +110,8 @@ export default function DownloadCard({ available }: { available: boolean }) {
           {t('Herunterladen')}
         </h2>
       </div>
-      <div className="card-body tyto-download-list">
-        <div className="tyto-download">
+      <div className="card-body strix-download-list">
+        <div className="strix-download">
           <Archive size={20} strokeWidth={1.5} />
           <div>
             <strong>
@@ -120,14 +120,14 @@ export default function DownloadCard({ available }: { available: boolean }) {
                 text={t('Datenbank, Schlüssel, HAProxy mit Zertifikaten und Fehlerseiten, acme.sh. Nicht dabei: Zugriffsprotokoll und Abbilder.')}
               />
             </strong>
-            <span>{t('Damit steht Tyto auf einem neuen Server wieder genauso da.')}</span>
+            <span>{t('Damit steht Strix auf einem neuen Server wieder genauso da.')}</span>
           </div>
           <button type="button" className="btn btn-primary" disabled={!available} onClick={() => setOpen(true)}>
             <Download size={16} />
             {t('Herunterladen')}
           </button>
         </div>
-        <div className="tyto-download">
+        <div className="strix-download">
           <FileCode size={20} strokeWidth={1.5} />
           <div>
             <strong>{t('Nur die HAProxy-Konfiguration')}</strong>

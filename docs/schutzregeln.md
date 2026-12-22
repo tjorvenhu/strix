@@ -1,7 +1,7 @@
 # Schutzregeln: Angriffsmuster, Verhalten, Sperrlisten, Bot-Prüfung
 
 Was HAProxy selbst abweist, ohne weiteren Container und ohne Lua. Nach außen geht nur
-Tyto, und nur um eine eingeschaltete Sperrliste zu holen. Der Kern steht in
+Strix, und nur um eine eingeschaltete Sperrliste zu holen. Der Kern steht in
 `lib/haproxy/shield.ts`, die Seite unter „Sicherheit, Schutzregeln"
 (`app/(app)/reverse-proxy/schutz`). Der Zugriffsschutz (Adressen, Länder, Rate) steht in
 [`reverse-proxy.md`](reverse-proxy.md) und unter „Zugriff".
@@ -16,15 +16,15 @@ experimentell: ein Schalter nimmt es auf einmal weg (siehe „Experimentell").
   beim Lesen nur, wenn er neu geschrieben Zeile für Zeile so dasteht (`parseShield`).
   Sonst gilt er als von Hand geändert, wirkt weiter und wird nicht angefasst, bis jemand
   auf der Seite „Block ersetzen“ wählt (`replace: true`).
-- Bis zu drei Backends, die nur eine `stick-table` tragen: `tyto_bans` für die Treffer der
-  Angriffsmuster, `tyto_watch` und `tyto_caught` für auffälliges Verhalten. Jedes steht nur
+- Bis zu drei Backends, die nur eine `stick-table` tragen: `strix_bans` für die Treffer der
+  Angriffsmuster, `strix_watch` und `strix_caught` für auffälliges Verhalten. Jedes steht nur
   da, solange es gebraucht wird.
 - `BOT_LINE` im Backend eines Ziels mit eigener Bot-Prüfung, `CALM_LINE` im Backend eines
   Ziels, dessen Fehler nicht zählen.
-- Die Dateien unter `/etc/haproxy/tyto-shield/`: drei Listen mit Mustern, die Seite der
+- Die Dateien unter `/etc/haproxy/strix-shield/`: drei Listen mit Mustern, die Seite der
   Bot-Prüfung und je eingeschalteter Sperrliste eine Datei `list-<id>.lst`.
   `ensureShieldFiles` (`provision.ts`) schreibt Muster und Seite vor jeder Prüfung der Datei,
-  wenn sie abweichen. Eine neue Fassung von Tyto kommt so mit dem nächsten Vorgang an.
+  wenn sie abweichen. Eine neue Fassung von Strix kommt so mit dem nächsten Vorgang an.
 
 **Wer `shieldLines` ändert, muss die alte Fassung weiter erkennen.** Sonst gilt der Block jeder
 bestehenden Installation nach dem Update als von Hand geändert und lässt sich nicht mehr
@@ -35,8 +35,8 @@ bearbeiten.
 diesem Ziel niemand mehr durch, und `haproxy -c` sähe daran nichts Falsches.
 
 Namen, die feststehen, weil bestehende Dateien daran hängen: `# Schutzregeln`,
-`tyto_bans`, `tyto_watch`, `tyto_caught`, `/etc/haproxy/tyto-shield`, Cookie `tyto_bot`,
-Variablen `txn.tyto_*`.
+`strix_bans`, `strix_watch`, `strix_caught`, `/etc/haproxy/strix-shield`, Cookie `strix_bot`,
+Variablen `txn.strix_*`.
 
 ### Die Reihenfolge der Zeilen
 
@@ -46,7 +46,7 @@ Sie ist nicht beliebig (`shieldLines`):
    HAProxy ab.
 2. **Alle Gründe, dann ein Vermerk, dann die Absagen.** Nach einer Absage liest HAProxy
    nicht weiter, der Grund käme nicht mehr ins Log. Es gibt ein Feld für alle Gründe
-   (`txn.tyto_why`, im Log `{liste}`, `{muster}` oder `{sperre}`): jede eigene
+   (`txn.strix_why`, im Log `{liste}`, `{muster}` oder `{sperre}`): jede eigene
    `capture`-Regel hinge der Logzeile ein weiteres an.
 3. **Zählen und Absage der Angriffsmuster.** Wer schon gesperrt ist, kommt nicht bis
    hierher. Seine Anfragen verlängern die Sperre also nicht.
@@ -55,8 +55,8 @@ Sie ist nicht beliebig (`shieldLines`):
 
 **Drei Tabellen, ein Zähler.** Alle drei zählen über `sc0`. HAProxy nimmt je Anfrage nur die
 erste Regel mit `track-sc0`, und die Reihenfolge sorgt dafür, dass es die richtige ist: ein
-Treffer der Muster oder ein neuer Eintrag in `tyto_caught` endet mit 403, bevor
-`tyto_watch` an die Reihe kommt. `sc1` gehört der Ratenbegrenzung, `sc2` der Passwortsperre.
+Treffer der Muster oder ein neuer Eintrag in `strix_caught` endet mit 403, bevor
+`strix_watch` an die Reihe kommt. `sc1` gehört der Ratenbegrenzung, `sc2` der Passwortsperre.
 Steht in der Datei schon eine eigene Regel mit `track-sc0`, lehnt `syncShield` eine Sperre ab:
 eine der beiden Regeln zählte sonst still nichts.
 
@@ -76,15 +76,15 @@ Gesucht wird im dekodierten Pfad, in den Parametern und im User-Agent
 
 ## Sperren auf Zeit
 
-Gemeint ist die Sperre nach Angriffsmustern (`ban`). `tyto_bans` zählt nur Treffer, keine
-gewöhnlichen Anfragen. Die Abfrage `src,table_gpc0(tyto_bans)` verlängert den Eintrag nicht:
+Gemeint ist die Sperre nach Angriffsmustern (`ban`). `strix_bans` zählt nur Treffer, keine
+gewöhnlichen Anfragen. Die Abfrage `src,table_gpc0(strix_bans)` verlängert den Eintrag nicht:
 die Dauer zählt ab dem letzten Treffer.
 
 Alle Tabellen gehören dem Prozess. Nach jedem Neuladen von HAProxy beginnen sie leer, also
 auch nach jedem Vorgang und nach dem täglichen Holen der Sperrlisten, wenn sich eine
 geändert hat. Wer weitermacht, ist nach denselben Treffern wieder gesperrt. Gelesen und
 geleert werden sie über den Stats-Socket (`lib/haproxy/bans.ts`). Eine Freigabe leert alle
-drei: bliebe der Zähler in `tyto_watch` stehen, wäre die Adresse mit der nächsten Anfrage
+drei: bliebe der Zähler in `strix_watch` stehen, wäre die Adresse mit der nächsten Anfrage
 wieder gesperrt.
 
 ## Auffälliges Verhalten
@@ -106,24 +106,24 @@ etwas abschickt (`POST`) oder ein Passwort mitträgt (`Authorization: Basic`). E
 gewöhnliches `GET` zählt nicht: das ist meist eine App, die noch nicht angemeldet ist.
 Anwendungen, die ein falsches Passwort mit 200 beantworten, erkennt die Prüfung nicht.
 HAProxys eigene Antworten zählen auch nicht, weil `http-response` nur Antworten der Ziele
-sieht. Die Passwortsperre von Tyto zählt ihre Fehlversuche selbst.
+sieht. Die Passwortsperre von Strix zählt ihre Fehlversuche selbst.
 
-**Warum zwei Tabellen.** `tyto_watch` führt jede Adresse mit ihren Zählern, und jede Anfrage
+**Warum zwei Tabellen.** `strix_watch` führt jede Adresse mit ihren Zählern, und jede Anfrage
 erneuert den Eintrag. Eine Sperre daraus liefe nie ab, solange jemand weiter anfragt, und
 endete zu früh, sobald die Rate sinkt. Wer zu weit ging, kommt deshalb einmal in
-`tyto_caught`. Dort zählt danach nichts mehr, und die Sperre läuft ab diesem Augenblick.
-`tyto_watch` hält Einträge 20 Minuten, das Doppelte des längeren Zeitraums, damit die Rate
+`strix_caught`. Dort zählt danach nichts mehr, und die Sperre läuft ab diesem Augenblick.
+`strix_watch` hält Einträge 20 Minuten, das Doppelte des längeren Zeitraums, damit die Rate
 über die ganzen zehn Minuten zählt.
 
 **Was nicht zählt:**
 
 - **Admin-IPs und freie Pfade.** Sie kommen gar nicht erst in die Tabelle.
-- **Die Oberfläche von Tyto** (`freeHost` aus `publicUrl`). Anmeldungen dort begrenzt Tyto
+- **Die Oberfläche von Strix** (`freeHost` aus `publicUrl`). Anmeldungen dort begrenzt Strix
   selbst.
 - **Ziele mit `guardExempt`** („Von der Verhaltensprüfung ausnehmen"), in der Datei
   `CALM_LINE` im Backend. Für Anwendungen, die im normalen Betrieb oft mit 404 oder 401
   antworten, etwa Fotos ohne Vorschaubild. `CALM_LINE` setzt nur eine Variable
-  (`txn.tyto_calm`), die das Frontend beim Zählen der Antwort liest: erst das Backend weiß,
+  (`txn.strix_calm`), die das Frontend beim Zählen der Antwort liest: erst das Backend weiß,
   welches Ziel die Anfrage bekam.
 
 **Ausgenommen heißt nur: zählt nicht.** Wer anderswo gesperrt wurde, ist es an jedem Ziel,
@@ -179,7 +179,7 @@ nach, ohne sich etwas zu merken:
 
     aufgabe = HMAC-SHA256(schlüssel, netz | fenster)      fenster = Zeit / 4 Stunden
     gelöst  = SHA-256(aufgabe.zahl) beginnt mit 3, 4 oder 5 Nullen (hexadezimal)
-    cookie  = tyto_bot=fenster.zahl
+    cookie  = strix_bot=fenster.zahl
 
 - **An das Netz gebunden** (IPv4 ganz, IPv6 nach `/64`: Geräte wechseln ihre Adresse darin
   von selbst). Ein kopiertes Cookie nützt anderswo nichts.
@@ -193,7 +193,7 @@ nach, ohne sich etwas zu merken:
   Sonderzeichen, `escapeLogFormat` verdoppelt jedes. SHA-256 rechnet das Skript selbst:
   `crypto.subtle` gibt je Versuch ein Promise zurück und wäre viel langsamer.
 
-„Bei Andrang" vergleicht `fe_req_rate` mit dem Schwellwert, ganz ohne Tyto. Was die Prüfung
+„Bei Andrang" vergleicht `fe_req_rate` mit dem Schwellwert, ganz ohne Strix. Was die Prüfung
 nicht kann: einen Angreifer aufhalten, der einen echten Browser fernsteuert. Suchmaschinen
 kommen nicht durch, das sagt die Oberfläche an beiden Schaltern.
 
@@ -208,12 +208,12 @@ welche Regel es war. Vorgabe ist an: jede Regel ist für sich aus.
 **Ausschalten verliert nichts.** Die Einstellungen liegen bis zum Einschalten in der
 Datenbank (`shieldParked`). In der Datei können sie nicht bleiben: der Block ist dort die
 Wahrheit, und was dasteht, wirkt. Geschrieben wird mit `replace: true`, der Schalter räumt
-also auch einen von Hand geänderten Block weg. Was Tyto darin nicht erkennt, ist danach weg.
+also auch einen von Hand geänderten Block weg. Was Strix darin nicht erkennt, ist danach weg.
 
 **`BOT_LINE` bleibt an den Zielen stehen**, sonst wüsste nach dem Einschalten niemand mehr,
 welche Ziele geprüft wurden. Allein ließe sie niemanden durch, denn die Rechnung im Frontend
 fehlt. Deshalb bleibt vom Block dann genau eine Zeile (`PAUSED_LINE`): sie setzt für jeden
-`txn.tyto_bot_ok`. Ohne Ziel mit Bot-Prüfung verschwindet der Block ganz. `CALM_LINE` bleibt
+`txn.strix_bot_ok`. Ohne Ziel mit Bot-Prüfung verschwindet der Block ganz. `CALM_LINE` bleibt
 ebenfalls und tut nichts, weil niemand ihre Variable liest.
 
 **Der Schalter gilt für jeden Schreibweg.** `shieldContext` gibt ihn jeder Prüfung der Datei

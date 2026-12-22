@@ -17,7 +17,7 @@ export default function PageCrumbs() {
   if (!page) return null;
   return (
     <p className="page-crumb-bar">
-      {section ? t(section) : 'Tyto'}
+      {section ? t(section) : 'Strix'}
       <span aria-hidden="true">/</span>
       <span className="page-crumb-bar__page">{t(page)}</span>
     </p>

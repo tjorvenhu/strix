@@ -170,7 +170,7 @@ export default function AcmeCredentialsCard() {
       notify({
         variant: 'error',
         title: provider.label,
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setSavingCred(null);
@@ -210,7 +210,7 @@ export default function AcmeCredentialsCard() {
       notify({
         variant: 'error',
         title: provider.label,
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setSavingCred(null);

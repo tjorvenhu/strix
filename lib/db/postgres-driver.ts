@@ -3,13 +3,13 @@
  *
  * Die Anmeldung läuft über Better-Auth (`lib/auth`), und das setzt eine
  * SQL-Datenbank voraus. Damit es bei einer Datenbank bleibt, liegen auch die
- * Daten von Tyto dort. Die Fassade spricht in Dokumenten, und so liegen sie
+ * Daten von Strix dort. Die Fassade spricht in Dokumenten, und so liegen sie
  * auch in den Tabellen: Dokumente als `jsonb`, keine Spalte je Feld und kein
  * Schema-Abgleich. Wie daraus SQL wird, steht in `sql.ts`.
  *
  * Die Verbindung geht über den Unix-Socket, den sich beide Container über ein
  * Volume teilen. Postgres lauscht auf keinem Port und kennt kein Passwort: wer
- * den Socket erreicht, ist Tyto. `DATABASE_URL` gewinnt, wenn gesetzt, und ist
+ * den Socket erreicht, ist Strix. `DATABASE_URL` gewinnt, wenn gesetzt, und ist
  * für Tests und die Entwicklung ohne Compose gedacht.
  */
 
@@ -36,10 +36,10 @@ export type Sql = ReturnType<typeof postgres>;
 /**
  * Wenige Verbindungen, und sie schließen sich im Leerlauf bald wieder.
  *
- * Jede offene Verbindung ist ein Prozess im Postgres-Container. Tyto hat eine
+ * Jede offene Verbindung ist ein Prozess im Postgres-Container. Strix hat eine
  * Handvoll Benutzer und schreibt eine Zeile Statistik je Minute und Abschnitt:
  * dafür reichen fünf, und meistens ist keine offen. Postgres selbst lässt
- * zwanzig zu (Compose), damit `tyto-admin` und eine Sicherung daneben Platz haben.
+ * zwanzig zu (Compose), damit `strix-admin` und eine Sicherung daneben Platz haben.
  */
 const POOL = {
   max: 5,
@@ -61,37 +61,37 @@ export function databaseTarget(): { url: string } | { host: string; database: st
   const url = process.env.DATABASE_URL;
   if (url) return { url };
   return {
-    host: process.env.TYTO_DATABASE_SOCKET || '/var/run/postgresql',
-    database: process.env.TYTO_DATABASE_NAME || 'tyto',
-    username: process.env.TYTO_DATABASE_USER || 'tyto',
+    host: process.env.STRIX_DATABASE_SOCKET || '/var/run/postgresql',
+    database: process.env.STRIX_DATABASE_NAME || 'strix',
+    username: process.env.STRIX_DATABASE_USER || 'strix',
   };
 }
 
 // Next hält den Modulzustand in der Entwicklung nicht über ein Neuladen hinweg.
 // Ohne den globalen Platz entstünde bei jeder Änderung ein neuer Pool.
 const globalForDb = globalThis as unknown as {
-  __tytoSql?: Sql;
-  __tytoTables?: Map<string, Promise<void>>;
+  __strixSql?: Sql;
+  __strixTables?: Map<string, Promise<void>>;
 };
 
 export function sql(): Sql {
-  if (!globalForDb.__tytoSql) {
+  if (!globalForDb.__strixSql) {
     const target = databaseTarget();
-    globalForDb.__tytoSql = 'url' in target ? postgres(target.url, POOL) : postgres({ ...target, ...POOL });
+    globalForDb.__strixSql = 'url' in target ? postgres(target.url, POOL) : postgres({ ...target, ...POOL });
   }
-  return globalForDb.__tytoSql;
+  return globalForDb.__strixSql;
 }
 
 function tables(): Map<string, Promise<void>> {
-  globalForDb.__tytoTables ??= new Map();
-  return globalForDb.__tytoTables;
+  globalForDb.__strixTables ??= new Map();
+  return globalForDb.__strixTables;
 }
 
 /** Für Tests und Skripte: sonst hält der offene Pool den Prozess am Leben. */
 export async function closeDatabase(): Promise<void> {
-  const client = globalForDb.__tytoSql;
-  globalForDb.__tytoSql = undefined;
-  globalForDb.__tytoTables = undefined;
+  const client = globalForDb.__strixSql;
+  globalForDb.__strixSql = undefined;
+  globalForDb.__strixTables = undefined;
   if (client) await client.end({ timeout: 5 });
 }
 

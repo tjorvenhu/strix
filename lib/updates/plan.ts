@@ -14,12 +14,12 @@ import { msgid } from '../i18n';
 import type { UpdateComponent } from '../types';
 
 /**
- * `triggeredBy` eines Laufs, mit dem Tyto einen Bestandteil an die
+ * `triggeredBy` eines Laufs, mit dem Strix einen Bestandteil an die
  * mitgelieferte Fassung angleicht (`align.ts`). Seite und Mails übersetzen es.
  */
 export const BUNDLE_TRIGGER = 'bundle';
 
-/** Nach diesem Schritt ersetzt ein Helfer den Container von Tyto, und die Oberfläche ist kurz weg. */
+/** Nach diesem Schritt ersetzt ein Helfer den Container von Strix, und die Oberfläche ist kurz weg. */
 export const HANDOVER_STEP = msgid('Übergabe');
 
 export const UPDATE_PLAN: Record<UpdateComponent, readonly string[]> = {
@@ -29,7 +29,7 @@ export const UPDATE_PLAN: Record<UpdateComponent, readonly string[]> = {
     msgid('Container ersetzen'),
     msgid('Altes Abbild entfernen'),
   ],
-  tyto: [msgid('Abbild holen'), HANDOVER_STEP, msgid('Neuer Container')],
+  strix: [msgid('Abbild holen'), HANDOVER_STEP, msgid('Neuer Container')],
   acme: [msgid('acme.sh aktualisieren')],
 };
 

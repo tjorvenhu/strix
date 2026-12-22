@@ -20,19 +20,19 @@ export function SetupStepper({ labels, current }: { labels: string[]; current: n
   const fill = total > 1 ? Math.min(1, current / (total - 1)) : 1;
 
   return (
-    <div className="tyto-stepper">
+    <div className="strix-stepper">
       {!finished && (
-        <span className="tyto-stepper-count">{t('Schritt {step} von {total}', { step: current + 1, total })}</span>
+        <span className="strix-stepper-count">{t('Schritt {step} von {total}', { step: current + 1, total })}</span>
       )}
       <ol style={{ '--fill': fill, '--count': total } as CSSProperties}>
         {labels.map((label, index) => {
           const state = index < current ? 'is-done' : index === current ? 'is-current' : 'is-next';
           return (
             <li key={label} className={STEP_CLASS[state]} aria-current={index === current ? 'step' : undefined}>
-              <span className="tyto-stepper-dot">
+              <span className="strix-stepper-dot">
                 {index < current ? <Check size={12} strokeWidth={3} /> : index + 1}
               </span>
-              <span className="tyto-stepper-label">{label}</span>
+              <span className="strix-stepper-label">{label}</span>
             </li>
           );
         })}

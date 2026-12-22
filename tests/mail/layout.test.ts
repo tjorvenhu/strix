@@ -6,12 +6,12 @@ import {
   mailNote,
   mailText,
   MAIL_REASON,
-  renderTytoMail,
+  renderStrixMail,
 } from '@/lib/mail/layout';
 
 /**
- * Der Rahmen steht in `ui/mail/layout.ts`, `renderTytoMail` nennt ihm den
- * Absender: diese Installation. Tyto betreibt, wer es installiert hat. Die
+ * Der Rahmen steht in `ui/mail/layout.ts`, `renderStrixMail` nennt ihm den
+ * Absender: diese Installation. Strix betreibt, wer es installiert hat. Die
  * Prüfungen halten fest, dass im Fuß der Server und die Adresse der Oberfläche
  * stehen und dass keine Mail Angaben oder die Grußformel einer Firma trägt.
  */
@@ -32,20 +32,20 @@ const COMPANY_FRAGMENTS = [
 /** „Ihr …-Team" und „Ihr … Team": die Unterschrift einer Firma. */
 const COMPANY_CLOSING = /\b(Ihr|Dein|Euer)\s+\S+[- ]Team\b/;
 
-const installation = { nodeName: 'proxy01', publicUrl: 'https://tyto.example.org' };
+const installation = { nodeName: 'proxy01', publicUrl: 'https://strix.example.org' };
 
 const content = {
   subject: 'HAProxy läuft nicht',
   heading: 'HAProxy läuft nicht',
   body:
-    mailText('Der Container <strong>tyto-haproxy</strong> läuft nicht.') +
+    mailText('Der Container <strong>strix-haproxy</strong> läuft nicht.') +
     mailFacts([{ label: 'Zustand', value: 'exited' }]) +
     mailNote('Ausgabe &lt;leer&gt;', 'danger', 'Fehler'),
 };
 
-describe('renderTytoMail', () => {
-  const { html, text } = renderTytoMail(
-    { ...content, eyebrow: 'Reverse-Proxy', action: { label: 'Übersicht öffnen', url: 'https://tyto.example.org/dashboard' } },
+describe('renderStrixMail', () => {
+  const { html, text } = renderStrixMail(
+    { ...content, eyebrow: 'Reverse-Proxy', action: { label: 'Übersicht öffnen', url: 'https://strix.example.org/dashboard' } },
     installation
   );
 
@@ -55,19 +55,19 @@ describe('renderTytoMail', () => {
     expect(html).toContain('Reverse-Proxy');
     expect(html).toContain(`cid:${MAIL_LOGO_CID}`);
     expect(html).toContain(`cid:${MAIL_LOGO_DARK_CID}`);
-    expect(html).toContain('https://tyto.example.org/dashboard');
+    expect(html).toContain('https://strix.example.org/dashboard');
   });
 
   it('nennt im Fuß diese Installation', () => {
     const footer = /<td class="v-foot"[^>]*>([\s\S]*?)<\/td><\/tr>/.exec(html)?.[1] ?? '';
-    expect(footer).toContain('>Tyto</p>');
-    expect(footer).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
-    expect(footer).toContain('<a href="https://tyto.example.org"');
-    expect(footer).toContain('tyto.example.org</a>');
+    expect(footer).toContain('>Strix</p>');
+    expect(footer).toContain('Diese Mail kommt von der Strix-Installation auf dem Server proxy01.');
+    expect(footer).toContain('<a href="https://strix.example.org"');
+    expect(footer).toContain('strix.example.org</a>');
     // Zwei Absätze: der Name und die Zeilen zum Absender. Der Link trägt die
     // Schreibweise des Fußes (gedämpft, unterstrichen), nicht die des Inhalts.
     expect(footer.match(/<p\b/g)?.length).toBe(2);
-    expect(footer).toMatch(/<a href="https:\/\/tyto\.example\.org" class="v-muted" style="[^"]+">/);
+    expect(footer).toMatch(/<a href="https:\/\/strix\.example\.org" class="v-muted" style="[^"]+">/);
   });
 
   it('sagt im Fuß, warum man die Mail bekommt', () => {
@@ -89,60 +89,60 @@ describe('renderTytoMail', () => {
 
   it('liefert eine Textfassung mit demselben Inhalt', () => {
     expect(text.startsWith('HAProxy läuft nicht')).toBe(true);
-    expect(text).toContain('Der Container tyto-haproxy läuft nicht.');
+    expect(text).toContain('Der Container strix-haproxy läuft nicht.');
     expect(text).toContain('Zustand: exited');
     expect(text).toContain('Ausgabe <leer>');
-    expect(text).toContain('Übersicht öffnen: https://tyto.example.org/dashboard');
-    expect(text).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
-    expect(text.endsWith('Oberfläche: https://tyto.example.org')).toBe(true);
+    expect(text).toContain('Übersicht öffnen: https://strix.example.org/dashboard');
+    expect(text).toContain('Diese Mail kommt von der Strix-Installation auf dem Server proxy01.');
+    expect(text.endsWith('Oberfläche: https://strix.example.org')).toBe(true);
     expect(text).not.toMatch(/<\/?(p|table|tr|td|div|span|strong|a)\b/i);
   });
 
   it('kommt ohne Adresse der Oberfläche aus', () => {
-    const plain = renderTytoMail(content, { nodeName: 'proxy01', publicUrl: null });
+    const plain = renderStrixMail(content, { nodeName: 'proxy01', publicUrl: null });
     const footer = /<td class="v-foot"[^>]*>([\s\S]*?)<\/td><\/tr>/.exec(plain.html)?.[1] ?? '';
     expect(footer).toContain('auf dem Server proxy01');
     expect(footer).not.toContain('<a ');
-    expect(plain.text).toContain('Tyto-Installation auf dem Server proxy01');
+    expect(plain.text).toContain('Strix-Installation auf dem Server proxy01');
     expect(plain.text).not.toContain('Oberfläche');
     expect(plain.text).not.toContain('https://');
   });
 
   it('lässt einen Knopf ohne http-Adresse weg, im HTML wie im Text', () => {
-    const mail = renderTytoMail({ ...content, action: { label: 'Öffnen', url: '/dashboard' } }, installation);
+    const mail = renderStrixMail({ ...content, action: { label: 'Öffnen', url: '/dashboard' } }, installation);
     expect(mail.html).not.toContain('>Öffnen<');
     expect(mail.text).not.toContain('Öffnen');
   });
 
   it('maskiert den Namen des Servers', () => {
-    const mail = renderTytoMail(content, { nodeName: '<script>x</script>', publicUrl: null });
+    const mail = renderStrixMail(content, { nodeName: '<script>x</script>', publicUrl: null });
     expect(mail.html).not.toContain('<script>x</script>');
     expect(mail.html).toContain('&lt;script&gt;');
   });
 
   it('nimmt die Zeile des Aufrufers über dem Absender mit', () => {
-    const mail = renderTytoMail({ ...content, footerNote: 'Einstellbar unter „Benachrichtigungen“.' }, installation);
+    const mail = renderStrixMail({ ...content, footerNote: 'Einstellbar unter „Benachrichtigungen“.' }, installation);
     const footer = /<td class="v-foot"[^>]*>([\s\S]*?)<\/td><\/tr>/.exec(mail.html)?.[1] ?? '';
     expect(footer.indexOf('Einstellbar')).toBeGreaterThanOrEqual(0);
-    expect(footer.indexOf('Einstellbar')).toBeLessThan(footer.indexOf('>Tyto</p>'));
+    expect(footer.indexOf('Einstellbar')).toBeLessThan(footer.indexOf('>Strix</p>'));
     expect(mail.text).toContain('Einstellbar unter „Benachrichtigungen“.');
   });
 
   it('schreibt den Rahmen in der Sprache der Installation', () => {
-    const mail = renderTytoMail(
-      { ...content, action: { label: 'Open', url: 'https://tyto.example.org/dashboard' } },
+    const mail = renderStrixMail(
+      { ...content, action: { label: 'Open', url: 'https://strix.example.org/dashboard' } },
       { ...installation, locale: 'en' }
     );
     expect(mail.html).toContain('<html lang="en"');
     expect(mail.html).toContain('Or open this link in your browser:');
-    expect(mail.text).toContain('This email comes from the Tyto installation on the server proxy01.');
-    expect(mail.text.endsWith('Interface: https://tyto.example.org')).toBe(true);
+    expect(mail.text).toContain('This email comes from the Strix installation on the server proxy01.');
+    expect(mail.text.endsWith('Interface: https://strix.example.org')).toBe(true);
     expect(mail.html).not.toMatch(/Diese Mail|Oberfl|Oder diesen Link/);
     expect(html).toContain('<html lang="de"');
   });
 
   it('geht mit der Zusage aus drei Feldern und ohne zweite Angabe', () => {
-    const mail = renderTytoMail({ subject: 'Betreff', heading: 'Überschrift', body: mailText('Inhalt.') });
+    const mail = renderStrixMail({ subject: 'Betreff', heading: 'Überschrift', body: mailText('Inhalt.') });
     expect(mail.html).toContain('Überschrift');
     expect(mail.text).toContain('Inhalt.');
     expect(mail.html).not.toMatch(COMPANY_CLOSING);

@@ -43,29 +43,29 @@ import { renderErrorPage, renderStaticPage } from '@/ui/static/page';
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 /**
- * Die Prüfsummen der Seiten von Tyto ohne eigenes Design („Standard“). Ändert
+ * Die Prüfsummen der Seiten von Strix ohne eigenes Design („Standard“). Ändert
  * sich die Vorlage absichtlich, ändern sich diese Zahlen mit, und jede
  * Installation sieht ihre Dateien danach als „Andere Seite“. Das ist dann eine
  * Entscheidung, kein Versehen: zuletzt die gemeinsame Karte mit beiden Sprachen.
  */
 const STANDARD: Record<string, string> = {
-  'error-400': '60a0878b1580818e61b2505c48e945827b1f9d756a8dc05e60f8bdbc1159d566',
-  'error-401': '3df2b43bb1765a06fdeb1e91790ee05c7ac97904f2821bacd37fbd600c04d7f9',
-  'error-403': '85a94f8ca4f715f8ed7f48f8289ebecabc36db9e81c3cf17bb415c46faa49de3',
-  'error-404': '761c97c213943ffd25d2e9db5fcec7155fb75c00a6a26775ea7e3092b7e3cb5d',
-  'error-405': 'e45178b841a8e2a50952e0e19cec5389d64d46398aba9f3f36ad14296782397f',
-  'error-408': 'f80cf514cd9165c8c56d0b2207f2cf07c6069a136a240a550928e59301502c72',
-  'error-410': 'cbb00260f5f426fffb9bf5bcb32b62470204bf7933ebcb28b43922f3fe139115',
-  'error-413': '98a370b9add2ecb5b8b1b7117bef57be1f68820f84b7a8f46edc640ce0e715d1',
-  'error-429': '7e7d006f0cafc3cc1e9afec56dfada4b596f4f842d262552522502b5cf6ff373',
-  'error-500': '957803904c9e94fb8379de8cee4db18a244b955e0362ccc7aff113107d65d768',
-  'error-501': 'c6ddbfb6565c422cb70b18d3b0979159b3dac6f3e107eb1c935a9e3d382a8b9f',
-  'error-502': '94b9b6a42031768bbddb3456b261749c8a6cb37c6b268e5660388bc8c2e2ccfe',
-  'error-503': '2d5b93f4c79a7ef98a25a7f997dc87d9380a5d8a0069b511c6fd772e7ef9cc29',
-  'error-504': 'b062f2ae5394a21ae36419cb138d82bb02dd4e27decc1963afb75ce5c56ecee2',
-  'lock.html': 'ff84e22ee091d4b4f9bb90cf7c72d5ba789166950b23e793fca4fe7387bf66b8',
-  'lock-wrong.html': '0e28e44c6dae32e49d0b80087d01fda6e813358a4b01eb647a2db981fe320f09',
-  'lock-throttled.html': '614b601c0f0d25eb8e1731479f163b663e6b4b4ff73b5726745fa0e634a28dc2',
+  'error-400': 'be32d25de71e3281878307edd3b844c79defc6083d29c2c26a0ad36afbcb2496',
+  'error-401': '5a78a286a144468d224cb475c77be7abc458e0573b3d66de4bf96263b0058a31',
+  'error-403': '4679ed45354c01bd91e345caf93bae882b283c847b89d22dbfbb510593054bad',
+  'error-404': '92723645edec60c2b870e3eff049b0a7c1ebca3b058d878252ae963e169e555e',
+  'error-405': 'a22b67a9f94e6fc174e6759df63767e6f64c4faeea8c131a7fc4ffab512a7086',
+  'error-408': 'c6a52600b5cba67b1391a1fa82db045ad8d6d34970dfa5ed53ef49ccddc67787',
+  'error-410': '8d2b208129a98d80e2ce0a4f00a3bcda1a375b69519078b786c90a0bf8a94471',
+  'error-413': 'c2fb6fa38dee6facde7687e0720d9c043a67266494bafb6b216c2a542b4bf2be',
+  'error-429': 'fa86f94052f723640f7b34e38a065ba550aca7cdbf638182a9c3fe0bbf39bf19',
+  'error-500': 'a036b1801cbe09390e96d5b58ce3e06acfd715451e901d78bf1b6256a49ee5e4',
+  'error-501': '79165d056e339aabc865577181a6623e30f9a47bef1aa0f9291c8c834335b94a',
+  'error-502': 'ea3117c120b730b91820fef4f99713c1bfb21ea37fdb1659f12e89468e016a99',
+  'error-503': 'e8d6c658735cc28cf1abead3335cc485b93d24576812ed03ef0a834acbcbdc8d',
+  'error-504': '91c841d9b53f7ab4a484770903588068577f8feadbd813261c6dd88efb471a53',
+  'lock.html': '821f66288af334a6d92bf258fcc051e6aa9eaf7150ac93e89893891a61ed0780',
+  'lock-wrong.html': '97ae265732f8cf18e257de72f55bc2f7f958e46672c4f6c243dc138d04938864',
+  'lock-throttled.html': 'd43553d2ecfab9ae1a0173c6f5af87e9cde65e1921ee7196062a28d72ef577e5',
 };
 
 function digests(design?: PageDesign): Record<string, string> {
@@ -127,23 +127,23 @@ describe('die Vorgabe', () => {
  * „Andere Seite“.
  */
 const ENGLISH: Record<string, string> = {
-  'error-400': 'ed899880790fc23acec205fff7940f8f1ad4f03a074f11a5c3189bfe1b90ae2f',
-  'error-401': '7a765c86798dc74146a8607cf8fd08dfa3f78f097cd9b6e77d65a718cc1c26b0',
-  'error-403': 'a729568cad8f5401c512c78acf6b463448425f39031add047b8425817f5f8feb',
-  'error-404': '53ed611e79879ca0a50698566ae6a9821e83dc77c7d9a33364343275922ed6c4',
-  'error-405': '290b719292ea6175d37c19302c834b3d921e657eac10e2a3a831bf0f4135a059',
-  'error-408': 'e99880cd9f6a99fdd86f3a655c6905b728f1b1567cf6be79eb134df6b0e37da3',
-  'error-410': '3cf885ac9156473bc652b49103fad8c9f38e0b5449c1a600aedd95521c9d9432',
-  'error-413': 'aa23231d2d2d90f5a23d15e68d27d867e97f464dfa287bd5d058e6fa0513900a',
-  'error-429': '51687657b4ecb5f3916c3340adfcaedda797fffcde5893be97f1244068c1ce0f',
-  'error-500': '5aa65a760b67ad8208748885f6d94cc3ef5c8527d3a64dbae90e0e6e7ad085ce',
-  'error-501': 'a54db0968ac27f93bbbeb3ba14fad8d614886f464e2031123cd93cf2d522b1a7',
-  'error-502': '1b5d4a95df4c3c311f48f8d6406f3d6ac3bdc2e0009ac2c7476554b663f9c770',
-  'error-503': '37338f832e6771d8a674757a5f7c3182b6e077d567a29ead8c894f12bec5fcba',
-  'error-504': 'dbf1ff3c14d5ae5f26ae46e7dc71d1efdeb1aeeb15b851559faca94a29784cbd',
-  'lock.html': 'f7bbbc32e6192a986d3ba3644235843808fc8065b5170be6f7918a7dfb338163',
-  'lock-wrong.html': '03ade9f9f243d194b085bcb7b0c19ca2149a864618c144970e404845c2361e36',
-  'lock-throttled.html': 'd8993f8ad67424da6969c36c9889380ef4edb32437dc84e32bed35eca05a8c24',
+  'error-400': 'a7465b331aae59ef94116d4963e4ddfd7aa041a35e52dee001fc3489c21b3dea',
+  'error-401': '43cfdf3084463f1795c81d65529f854e947a2acf7391d05e9d344eb121a85d65',
+  'error-403': '3d2d8e9649f12df1ebf218843dc105516f9aa172a66cd3c3825ec2df72dba194',
+  'error-404': 'b7c024cc55b720c5c29041654027f93a84098cf829b1655fc2dc1e8d351a31de',
+  'error-405': '5a724f2d912fce34c5548e17fafc9bab7b7df4d262a4b97bd27d5a97aefd065b',
+  'error-408': 'b4591b8e72c59709c31127dba98dec370ea260b4f02a3d5fce6e1665fc4bab92',
+  'error-410': '42b7348b123f71f077a095d92e5706aab949932d80391f404331e000e2c437c6',
+  'error-413': 'c725d6b0363e1eb254320277e6af605dcc91490c81cf8e9c817cb62b945c56af',
+  'error-429': '6a5e4cefb5518707a19fa5c4610d601de8f7cf352242a49cd9b75c7609005af2',
+  'error-500': 'f858e7f2aa42f8b4cb26c043f92425da9640aae5cb7620b290b2577487eac09d',
+  'error-501': '49680072523b327874a0f71f27e927f2fde6e697108e2b1a481472b6f409cef3',
+  'error-502': '9387511464cfcfe872b35ee90f27d6c764c05796ab39d13038f3c9780d7898ac',
+  'error-503': '29fc71503ee7ad34790e1db749d1a8e1314330fbd048902df646996d1c82e41f',
+  'error-504': '2ed4f90acb9d3801ceb674cea6f7553f885b75209c66c456e6bd7ee5fca21514',
+  'lock.html': 'd60946b9a4dfbdd4a5db842ccc36c18f5278d136714e0b6fe90b76efb7b2e7cb',
+  'lock-wrong.html': 'a10900892f0efccdea30336d27a330959229e640b6c7bf25994a24c0d59f8d8d',
+  'lock-throttled.html': '6bfa4d9e6517f843c31965f48566a2ec57e71e9dafe7d2e91a4be00322440ca5',
 };
 
 describe('die Sprache der Vorgabetexte', () => {
@@ -172,7 +172,7 @@ describe('die Sprache der Vorgabetexte', () => {
     expect(parsePageDesign({ locale: 'fr' }).ok).toBe(false);
   });
 
-  it('setzt <html lang> und die Texte von Tyto auf Englisch', () => {
+  it('setzt <html lang> und die Texte von Strix auf Englisch', () => {
     const file = renderErrorFile(503, english);
     expect(file).toContain('<html lang="en">');
     expect(file).toContain('<title>Temporarily unavailable (503)</title>');
@@ -330,7 +330,7 @@ describe('rendern mit eigenem Design', () => {
     expect(renderErrorFile(503, parsed({ colors: { accent: '#202060' } }))).toContain('--on-accent:#fff');
   });
 
-  it('zeigt ohne Logo keines, auch nicht das von Tyto', () => {
+  it('zeigt ohne Logo keines, auch nicht das von Strix', () => {
     const none = parsed({ logo: { kind: 'none' } });
     const html = designPageHtml(DESIGN_PAGES[0], none);
     expect(html).not.toContain('<img');
@@ -390,7 +390,7 @@ describe('Data-URI des Logos', () => {
     expect(logoDataUri({ mime: 'image/png', data: png(20) })).toBe(`data:image/png;base64,${png(20)}`);
   });
 
-  it('gibt dem Baustein das Logo von Tyto, wenn keines gewählt ist', () => {
+  it('gibt dem Baustein das Logo von Strix, wenn keines gewählt ist', () => {
     expect('logo' in designTheme(defaultPageDesign())).toBe(false);
     expect(designTheme(parsed({ logo: { kind: 'none' } })).logo).toBeNull();
   });
@@ -402,7 +402,7 @@ describe('die Größe', () => {
     expect(logoByteBudget(defaultPageDesign())).toBeGreaterThan(5_000);
   });
 
-  it('passt mit jedem Text in voller Länge und dem Logo von Tyto', () => {
+  it('passt mit jedem Text in voller Länge und dem Logo von Strix', () => {
     // Zwei Bytes je Zeichen, wie ein Text aus Umlauten.
     const long = (max: number) => 'ü'.repeat(max);
     const errors = Object.fromEntries(
@@ -455,7 +455,7 @@ describe('die Größe', () => {
     expect(designPageFile(lock, custom)).toBe(renderLockPage('ask', custom));
   });
 
-  it('bietet jede Seite an, die Tyto schreibt, und jede genau einmal', () => {
+  it('bietet jede Seite an, die Strix schreibt, und jede genau einmal', () => {
     const ids = DESIGN_PAGES.map((page) => page.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const file of errorFiles()) expect(ids).toContain(`error-${file.status}`);

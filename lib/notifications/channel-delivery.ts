@@ -3,7 +3,7 @@
  *
  * Jeder Kanal für sich und alle zugleich: ein Dienst, der nicht antwortet, hält
  * weder die Mail noch die anderen Kanäle auf. Auch die Dämpfung gilt je Kanal:
- * kam eine Meldung bei Slack an und bei Telegram nicht, versucht es Tyto nur
+ * kam eine Meldung bei Slack an und bei Telegram nicht, versucht es Strix nur
  * bei Telegram noch einmal. Die Regeln sind die der Mail (`events.ts`).
  *
  * Nichts hier wirft. Der Ausgang steht am Kanal (`state.ts`) und ein Fehler

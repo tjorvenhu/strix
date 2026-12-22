@@ -1,6 +1,6 @@
 /**
  * Aus der Länder-Tabelle die Netze eines Landes machen, für die Ländersperre
- * in HAProxy (`acl tyto_blocked_countries src -f /etc/haproxy/tyto-geo/XX.lst`).
+ * in HAProxy (`acl strix_blocked_countries src -f /etc/haproxy/strix-geo/XX.lst`).
  *
  * Rein wie `./format.ts`, damit der Test ohne Datenbank nachrechnen kann.
  *
@@ -92,7 +92,7 @@ export function geoBlockFileContent(table: GeoTable, country: string): string {
   const networks = countryNetworks(table, country);
   return [
     `# ${country}: ${networks.length} Netze aus ${table.source} ${table.version}.`,
-    '# Erzeugt von Tyto aus der GeoIP-Tabelle. Nicht von Hand ändern, Tyto schreibt die Datei neu.',
+    '# Erzeugt von Strix aus der GeoIP-Tabelle. Nicht von Hand ändern, Strix schreibt die Datei neu.',
     ...networks,
     '',
   ].join('\n');

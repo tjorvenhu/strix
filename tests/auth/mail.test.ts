@@ -3,19 +3,19 @@ import { resetPasswordMail } from '@/lib/auth/core/mail';
 import { authMail, passkeyChangeMail } from '@/lib/auth/mail';
 
 /**
- * Die Mails der Anmeldung. Tyto betreibt, wer es installiert hat: in keiner
+ * Die Mails der Anmeldung. Strix betreibt, wer es installiert hat: in keiner
  * Mail darf deshalb eine Firma als Absender stehen.
  */
 
-const URL = 'https://tyto.example.org/reset-password?token=abc123';
+const URL = 'https://strix.example.org/reset-password?token=abc123';
 
 const reset = authMail(
-  resetPasswordMail({ appName: 'Tyto', userName: 'Anna <b>', url: URL, expiresInSeconds: 3600 })
+  resetPasswordMail({ appName: 'Strix', userName: 'Anna <b>', url: URL, expiresInSeconds: 3600 })
 );
 
 describe('Mail zum Zurücksetzen des Passworts', () => {
   it('nennt Anlass, Frist und die Adresse lesbar', () => {
-    expect(reset.subject).toBe('Tyto: neues Passwort festlegen');
+    expect(reset.subject).toBe('Strix: neues Passwort festlegen');
     for (const body of [reset.html, reset.text]) {
       expect(body).toContain('eine Stunde');
       expect(body).toContain('abc123');
@@ -27,7 +27,7 @@ describe('Mail zum Zurücksetzen des Passworts', () => {
   it('nennt keinen fremden Absender', () => {
     for (const body of [reset.html, reset.text]) {
       expect(body).not.toMatch(/haftungsbeschränkt|GmbH|\bUG\b|Impressum|Mit freundlichen/);
-      expect(body).toContain('Tyto-Installation auf dem Server');
+      expect(body).toContain('Strix-Installation auf dem Server');
     }
   });
 
@@ -39,8 +39,8 @@ describe('Mail zum Zurücksetzen des Passworts', () => {
 
 describe('auf Englisch', () => {
   it('baut die Mail zum Zurücksetzen in der Sprache neu, die der Versand nennt', () => {
-    const mail = authMail(resetPasswordMail({ appName: 'Tyto', userName: 'Anna', url: URL, expiresInSeconds: 3600 }), 'en');
-    expect(mail.subject).toBe('Tyto: set a new password');
+    const mail = authMail(resetPasswordMail({ appName: 'Strix', userName: 'Anna', url: URL, expiresInSeconds: 3600 }), 'en');
+    expect(mail.subject).toBe('Strix: set a new password');
     expect(mail.html).toContain('<html lang="en"');
     for (const body of [mail.html, mail.text]) {
       expect(body).toContain('one hour');
@@ -51,9 +51,9 @@ describe('auf Englisch', () => {
   });
 
   it('übersetzt auch die Mail über einen Passkey', () => {
-    const mail = passkeyChangeMail({ userName: 'Anna', passkeyName: 'iPhone', change: 'removed' }, 'https://tyto.example.org', 'en');
+    const mail = passkeyChangeMail({ userName: 'Anna', passkeyName: 'iPhone', change: 'removed' }, 'https://strix.example.org', 'en');
     expect(mail.subject).toBe('Passkey removed from your account');
-    expect(mail.text).toContain('Open account: https://tyto.example.org/konto');
+    expect(mail.text).toContain('Open account: https://strix.example.org/konto');
     expect(mail.text).not.toMatch(/Konto öffnen|Hallo/);
   });
 });
@@ -62,13 +62,13 @@ describe('Mail über einen Passkey', () => {
   it('sagt, was geschah, welcher Passkey es war und was zu tun ist', () => {
     const added = passkeyChangeMail(
       { userName: 'Anna', passkeyName: 'Mein <Mac>', change: 'added' },
-      'https://tyto.example.org'
+      'https://strix.example.org'
     );
     expect(added.subject).toBe('Neuer Passkey an Ihrem Konto');
     expect(added.html).toContain('Mein &lt;Mac&gt;');
     expect(added.html).not.toContain('Mein <Mac>');
     expect(added.text).toContain('Das waren nicht Sie?');
-    expect(added.text).toContain('Konto öffnen: https://tyto.example.org/konto');
+    expect(added.text).toContain('Konto öffnen: https://strix.example.org/konto');
 
     const removed = passkeyChangeMail({ userName: '', passkeyName: 'iPhone', change: 'removed' }, null);
     expect(removed.subject).toBe('Passkey von Ihrem Konto entfernt');

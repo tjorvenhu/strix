@@ -20,12 +20,12 @@ export interface BlocklistState {
   /** `null`: noch nie geholt. */
   at: string | null;
   entries: number | null;
-  /** Warum der letzte Versuch seit dem Start von Tyto scheiterte. */
+  /** Warum der letzte Versuch seit dem Start von Strix scheiterte. */
   error: string | null;
 }
 
-const memory = globalThis as unknown as { __tytoBlocklistErrors?: Map<BlocklistId, string> };
-const errors = () => (memory.__tytoBlocklistErrors ??= new Map());
+const memory = globalThis as unknown as { __strixBlocklistErrors?: Map<BlocklistId, string> };
+const errors = () => (memory.__strixBlocklistErrors ??= new Map());
 
 function sourceOf(id: BlocklistId): BlocklistSource {
   const source = BLOCKLIST_SOURCES.find((entry) => entry.id === id);
@@ -34,7 +34,7 @@ function sourceOf(id: BlocklistId): BlocklistSource {
 }
 
 async function download(url: string): Promise<string> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'Tyto' } });
+  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'Strix' } });
   if (!res.ok) throw new Error(`${new URL(url).host} antwortet mit ${res.status}.`);
   const body = Buffer.from(await res.arrayBuffer());
   if (body.length > MAX_BYTES) throw new Error(`${new URL(url).host} liefert mehr als ${MAX_BYTES / 1024 / 1024} MB.`);

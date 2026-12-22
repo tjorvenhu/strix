@@ -124,7 +124,7 @@ describe('Token', () => {
   it('trägt ein erkennbares Präfix', () => {
     // Secret-Scanner in Git-Hosts und CI erkennen Token an ihrer Form. Ein
     // Token ohne Form fällt beim versehentlichen Commit niemandem auf.
-    expect(generateServiceToken()).toMatch(/^tyto_[A-Za-z0-9_-]{40,}$/);
+    expect(generateServiceToken()).toMatch(/^strix_[A-Za-z0-9_-]{40,}$/);
   });
 
   it('ist bei jedem Aufruf ein anderes', () => {
@@ -143,7 +143,7 @@ describe('Token', () => {
     const token = generateServiceToken();
     const prefix = tokenPrefix(token);
     expect(token.startsWith(prefix)).toBe(true);
-    // 12 Zeichen, davon 4 das feste `tyto_` — acht Zeichen Rest bei 43 Zeichen
+    // 12 Zeichen, davon 4 das feste `strix_` — acht Zeichen Rest bei 43 Zeichen
     // Zufall reichen zum Wiedererkennen und nicht zum Rekonstruieren.
     expect(prefix).toHaveLength(12);
     expect(prefix.length).toBeLessThan(token.length / 2);
@@ -156,16 +156,16 @@ describe('extractToken', () => {
   }
 
   it('liest den Authorization-Header', () => {
-    expect(extractToken(req({ authorization: 'Bearer tyto_abc' }))).toBe('tyto_abc');
+    expect(extractToken(req({ authorization: 'Bearer strix_abc' }))).toBe('strix_abc');
   });
 
   it('nimmt Bearer unabhängig von der Schreibweise', () => {
-    expect(extractToken(req({ authorization: 'bearer tyto_abc' }))).toBe('tyto_abc');
+    expect(extractToken(req({ authorization: 'bearer strix_abc' }))).toBe('strix_abc');
   });
 
   it('liest ersatzweise X-Service-Token', () => {
     // Manche Proxys räumen den Authorization-Header ab oder beanspruchen ihn.
-    expect(extractToken(req({ 'x-service-token': 'tyto_abc' }))).toBe('tyto_abc');
+    expect(extractToken(req({ 'x-service-token': 'strix_abc' }))).toBe('strix_abc');
   });
 
   it('ist null ohne Header und bei leerem Bearer', () => {

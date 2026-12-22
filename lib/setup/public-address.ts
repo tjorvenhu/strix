@@ -25,7 +25,7 @@ const TIMEOUT_MS = 3000;
 const KEEP_MS = 10 * 60_000;
 const RETRY_MS = 60_000;
 
-const cache = globalThis as unknown as { __tytoPublicAddress?: { at: number; value: string | null } };
+const cache = globalThis as unknown as { __strixPublicAddress?: { at: number; value: string | null } };
 
 /** Aus der Antwort eines Dienstes die Adresse, oder `null`, wenn es keine öffentliche ist. Rein. */
 export function readPublicAddress(body: string): string | null {
@@ -44,13 +44,13 @@ async function ask(url: string): Promise<string | null> {
 }
 
 export async function lookupPublicAddress(now = Date.now()): Promise<string | null> {
-  const known = cache.__tytoPublicAddress;
+  const known = cache.__strixPublicAddress;
   if (known && now - known.at < (known.value ? KEEP_MS : RETRY_MS)) return known.value;
   let value: string | null = null;
   for (const url of SOURCES) {
     value = await ask(url);
     if (value) break;
   }
-  cache.__tytoPublicAddress = { at: now, value };
+  cache.__strixPublicAddress = { at: now, value };
   return value;
 }

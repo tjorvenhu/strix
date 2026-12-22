@@ -117,7 +117,7 @@ export default function IssuancePanel() {
       message:
         next === 'internal'
           ? t(
-              'Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht Tyto über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.'
+              'Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht Strix über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.'
             )
           : t(
               "Neue Zertifikate werden danach über Port 80 geprüft. Erreicht Let's Encrypt den Server nicht, scheitert jeder neue Antrag. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung."
@@ -160,18 +160,18 @@ export default function IssuancePanel() {
         </div>
 
         <div className="card-body">
-          <div className="tyto-choices tyto-choices-pair">
+          <div className="strix-choices strix-choices-pair">
             {EXPOSURE_CHOICES.map((option) => (
               <button
                 key={option.value}
                 type="button"
-                className={`tyto-choice${settings.exposure === option.value ? ' is-selected' : ''}`}
+                className={`strix-choice${settings.exposure === option.value ? ' is-selected' : ''}`}
                 aria-pressed={settings.exposure === option.value}
                 disabled={savingExposure}
                 onClick={() => void saveExposure(option.value)}
               >
                 {option.value === 'internal' ? <Home size={18} strokeWidth={1.5} /> : <Globe size={18} strokeWidth={1.5} />}
-                <span className="tyto-choice-text">
+                <span className="strix-choice-text">
                   <strong>{t(option.title)}</strong>
                   <span>{t(option.text)}</span>
                 </span>
@@ -205,7 +205,7 @@ export default function IssuancePanel() {
               {t('E-Mail-Adresse')}
               <InfoHint
                 text={t(
-                  "Let's Encrypt verschickt keine Warnungen vor dem Ablauf eines Zertifikats mehr. Wer gewarnt werden will, richtet die Benachrichtigungen von Tyto ein."
+                  "Let's Encrypt verschickt keine Warnungen vor dem Ablauf eines Zertifikats mehr. Wer gewarnt werden will, richtet die Benachrichtigungen von Strix ein."
                 )}
               />
             </label>
@@ -222,7 +222,7 @@ export default function IssuancePanel() {
             />
           </div>
 
-          <div className="tyto-form-actions">
+          <div className="strix-form-actions">
             <button className="btn btn-primary" type="submit" disabled={savingEmail || !emailChanged}>
               {savingEmail ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
               {t('Speichern')}

@@ -38,7 +38,7 @@ const ahead = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000
 
 const ctx: NotificationMailContext = {
   nodeName: 'proxy01',
-  publicUrl: 'https://tyto.example.org',
+  publicUrl: 'https://strix.example.org',
   now,
   recoveryEnabled: true,
   autoUpdate: false,
@@ -79,7 +79,7 @@ const EVENTS: NotificationEvent[] = [
     total: 2,
     downSince: ago(125),
   },
-  { type: 'haproxy_down', container: 'tyto-haproxy', exists: true, status: 'exited', since: ago(4) },
+  { type: 'haproxy_down', container: 'strix-haproxy', exists: true, status: 'exited', since: ago(4) },
   {
     type: 'run_failed',
     action: 'create',
@@ -88,7 +88,7 @@ const EVENTS: NotificationEvent[] = [
     error: 'Zertifikat ausstellen\nshop.example.org: Verify error: 203.0.113.7: Invalid response from http://shop.example.org/.well-known/acme-challenge/x: 404',
     triggeredBy: 'admin@example.org',
   },
-  { type: 'update_available', component: 'tyto', currentVersion: '0.6.0', latestVersion: '0.7.0', latestDigest: 'sha256:abc' },
+  { type: 'update_available', component: 'strix', currentVersion: '0.6.0', latestVersion: '0.7.0', latestDigest: 'sha256:abc' },
   { type: 'update_completed', component: 'haproxy', runId: 'run', fromVersion: '3.4.8', toVersion: '3.4.9', triggeredBy: 'bundle' },
   {
     type: 'update_failed',
@@ -97,7 +97,7 @@ const EVENTS: NotificationEvent[] = [
     error: 'Die neue Fassung von HAProxy lehnt die vorhandene Konfiguration ab. Es wurde nichts geändert.',
     triggeredBy: 'scheduler',
   },
-  { type: 'backup_failed', detail: 'Der Ordner /srv/tyto-backup ist nicht beschreibbar.' },
+  { type: 'backup_failed', detail: 'Der Ordner /srv/strix-backup ist nicht beschreibbar.' },
 ];
 
 function logo(name: string): string {
@@ -135,9 +135,9 @@ function forBrowser(html: string): string {
     .split(`cid:${MAIL_BRAND_LOGO_CID}`)
     .join(brandLogoUri ?? '')
     .split(`cid:${MAIL_LOGO_DARK_CID}`)
-    .join(logo('tyto-logo-dark.png'))
+    .join(logo('strix-logo-dark.png'))
     .split(`cid:${MAIL_LOGO_CID}`)
-    .join(logo('tyto-logo.png'));
+    .join(logo('strix-logo.png'));
 }
 
 mkdirSync(OUT, { recursive: true });
@@ -147,7 +147,7 @@ const locales: readonly Locale[] = isLocale(wanted) ? [wanted] : LOCALES;
 
 function mailsIn(locale: Locale): [string, NotificationMail][] {
   const reset = resetPasswordMail({
-    appName: 'Tyto',
+    appName: 'Strix',
     userName: 'Erika Mustermann',
     url: `${ctx.publicUrl}/reset-password?token=beispiel`,
     expiresInSeconds: 3600,
@@ -175,6 +175,6 @@ for (const [name, mail] of mails) {
 const rows = mails
   .map(([name, mail]) => `<li><a href="${name}.html">${mail.subject}</a> (<a href="${name}.txt">Text</a>)</li>`)
   .join('\n');
-writeFileSync(resolve(OUT, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Mails von Tyto</title><ul>\n${rows}\n</ul>\n`);
+writeFileSync(resolve(OUT, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Mails von Strix</title><ul>\n${rows}\n</ul>\n`);
 
 console.log(`${mails.length} Mails unter ${OUT}`);

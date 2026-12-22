@@ -104,7 +104,7 @@ export default function DomainInput({
   }
 
   return (
-    <div className="custom-select tyto-domain-input">
+    <div className="custom-select strix-domain-input">
       <input
         ref={inputRef}
         className="form-input"

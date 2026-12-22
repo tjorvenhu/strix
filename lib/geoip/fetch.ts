@@ -1,5 +1,5 @@
 /**
- * Tyto holt sich die Länder-Tabelle selbst.
+ * Strix holt sich die Länder-Tabelle selbst.
  *
  * DB-IP veröffentlicht den Datensatz „IP to Country Lite" jeden Monat unter
  * einer Adresse, die sich aus dem Monat ergibt. Die Datei von Hand
@@ -106,10 +106,10 @@ interface RefreshMemory {
   lastAttemptError: string | null;
 }
 
-const g = globalThis as typeof globalThis & { __tytoGeoipRefresh?: RefreshMemory };
+const g = globalThis as typeof globalThis & { __strixGeoipRefresh?: RefreshMemory };
 
 function memory(): RefreshMemory {
-  return (g.__tytoGeoipRefresh ??= {
+  return (g.__strixGeoipRefresh ??= {
     running: null,
     lastStartedAt: null,
     lastAttemptAt: null,

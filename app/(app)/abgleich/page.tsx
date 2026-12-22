@@ -56,7 +56,7 @@ const POLL_IDLE_MS = 30_000;
 const POLL_RUNNING_MS = 2000;
 
 const ROLE_CHOICES: { value: SyncRole; text: string; icon: typeof Server }[] = [
-  { value: 'single', text: msgid('Kein Abgleich. Tyto verwaltet nur diesen Knoten.'), icon: Server },
+  { value: 'single', text: msgid('Kein Abgleich. Strix verwaltet nur diesen Knoten.'), icon: Server },
   { value: 'primary', text: msgid('Hier wird geändert. Der Stand geht an die Folgeknoten.'), icon: ArrowUpFromLine },
   { value: 'replica', text: msgid('Übernimmt den Stand des Hauptknotens. Hier wird nichts geändert.'), icon: ArrowDownToLine },
 ];
@@ -65,8 +65,8 @@ type Plural = Translator['plural'];
 
 function warningText(warning: SyncWarning, t: Translator['t'], plural: Plural): string {
   switch (warning.code) {
-    case 'tyto_version':
-      return t('Tyto: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
+    case 'strix_version':
+      return t('Strix: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
     case 'haproxy_version':
       return t('HAProxy: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
     case 'skipped':
@@ -402,8 +402,8 @@ function Sync() {
           <dd>{t(SYNC_ROLE_LABELS[data.role])}</dd>
           <dt>{t('Name')}</dt>
           <dd>{data.node.name}</dd>
-          <dt>Tyto</dt>
-          <dd>{data.node.tytoVersion}</dd>
+          <dt>Strix</dt>
+          <dd>{data.node.strixVersion}</dd>
         </dl>
       </div>
     </div>
@@ -450,8 +450,8 @@ function Sync() {
       )}
 
       {area === 'zustand' && data.role === 'primary' && (
-        <div className="tyto-fit">
-          <div className="tyto-main-side">
+        <div className="strix-fit">
+          <div className="strix-main-side">
             <div className="card">
               <div className="card-header">
                 <h2 className="card-title">
@@ -517,11 +517,11 @@ function Sync() {
                               )}
                             </td>
                             <td data-label={t('Fassungen')}>
-                              <span className="sys-num">Tyto {peer.tytoVersion ?? MISSING}</span>
+                              <span className="sys-num">Strix {peer.strixVersion ?? MISSING}</span>
                               <div className="detail-sub">HAProxy {peer.haproxyVersion ?? MISSING}</div>
                             </td>
                             <td data-label="actions">
-                              <div className="actions tyto-actions-end">
+                              <div className="actions strix-actions-end">
                                 <button
                                   type="button"
                                   className="btn btn-ghost btn-icon btn-sm"
@@ -543,14 +543,14 @@ function Sync() {
               )}
             </div>
 
-            <div className="tyto-side">{nodeCard}</div>
+            <div className="strix-side">{nodeCard}</div>
           </div>
         </div>
       )}
 
       {area === 'zustand' && data.role === 'replica' && (
-        <div className="tyto-fit">
-          <div className="tyto-main-side">
+        <div className="strix-fit">
+          <div className="strix-main-side">
             <div className="card">
               <div className="card-header">
                 <h2 className="card-title">
@@ -619,7 +619,7 @@ function Sync() {
               </div>
             </div>
 
-            <div className="tyto-side">
+            <div className="strix-side">
               {nodeCard}
               <div className="card">
                 <div className="card-header">
@@ -638,7 +638,7 @@ function Sync() {
                     <dt>{t('Erzeugt')}</dt>
                     <dd>{replica.keyCreatedAt ? formatDateTime(locale, replica.keyCreatedAt) : t('Noch keiner')}</dd>
                   </dl>
-                  <div className="tyto-form-actions">
+                  <div className="strix-form-actions">
                     <button type="button" className="btn btn-secondary" disabled={creatingKey} onClick={() => void createKey()}>
                       {creatingKey ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <KeyRound size={16} strokeWidth={1.5} />}
                       {replica.keySet ? t('Neuen Schlüssel erzeugen') : t('Schlüssel erzeugen')}
@@ -664,20 +664,20 @@ function Sync() {
               </div>
             </div>
             <div className="card-body">
-              <div className="tyto-choices">
+              <div className="strix-choices">
                 {ROLE_CHOICES.map((option) => {
                   const Icon = option.icon;
                   return (
                     <button
                       key={option.value}
                       type="button"
-                      className={`tyto-choice${data.role === option.value ? ' is-selected' : ''}`}
+                      className={`strix-choice${data.role === option.value ? ' is-selected' : ''}`}
                       aria-pressed={data.role === option.value}
                       disabled={switching || busy}
                       onClick={() => void changeRole(option.value)}
                     >
                       <Icon size={18} strokeWidth={1.5} />
-                      <span className="tyto-choice-text">
+                      <span className="strix-choice-text">
                         <strong>{t(SYNC_ROLE_LABELS[option.value])}</strong>
                         <span>{t(option.text)}</span>
                       </span>
@@ -688,7 +688,7 @@ function Sync() {
               <div className="alert alert-info">
                 <span>
                   {t(
-                    'Welcher Knoten die gemeinsame Adresse hält, entscheidet nicht Tyto, sondern keepalived oder ein Load Balancer davor.'
+                    'Welcher Knoten die gemeinsame Adresse hält, entscheidet nicht Strix, sondern keepalived oder ein Load Balancer davor.'
                   )}
                 </span>
               </div>
@@ -785,7 +785,7 @@ function Sync() {
                           </td>
                           <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run, t)}</td>
                           <td data-label="actions">
-                            <div className="actions tyto-actions-end">
+                            <div className="actions strix-actions-end">
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-icon btn-sm"
@@ -801,7 +801,7 @@ function Sync() {
                           </td>
                         </tr>
                         {open && (
-                          <tr className="tyto-run-detail">
+                          <tr className="strix-run-detail">
                             <td colSpan={7} data-label="primary">
                               <RunStepList steps={run.steps} pending={[]} />
                             </td>
@@ -871,7 +871,7 @@ function Sync() {
                     className="form-input"
                     type="password"
                     required
-                    placeholder="tytosync_…"
+                    placeholder="strixsync_…"
                     value={peerForm.key}
                     disabled={adding}
                     onChange={(event) => setPeerForm({ ...peerForm, key: event.target.value })}
@@ -922,7 +922,7 @@ function Sync() {
             <div className="modal-body">
               <div className="alert alert-warning sys-block">
                 {t(
-                  'Jetzt kopieren und auf dem Hauptknoten unter „Abgleich“ eintragen. Nach dem Schließen zeigt Tyto ihn nicht wieder, es bleibt nur, einen neuen zu erzeugen.'
+                  'Jetzt kopieren und auf dem Hauptknoten unter „Abgleich“ eintragen. Nach dem Schließen zeigt Strix ihn nicht wieder, es bleibt nur, einen neuen zu erzeugen.'
                 )}
               </div>
               <div className="form-group">

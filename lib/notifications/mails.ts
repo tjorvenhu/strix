@@ -4,9 +4,9 @@
  * Rein: aus einem Ereignis wird Betreff, HTML und Text, ohne Einstellungen zu
  * lesen und ohne etwas zu verschicken. Jede Mail sagt im Betreff, was los ist,
  * und im Text was, wo, seit wann und was zu tun ist. Der Knopf in die
- * Oberfläche steht nur da, wenn die Adresse von Tyto eingerichtet ist.
+ * Oberfläche steht nur da, wenn die Adresse von Strix eingerichtet ist.
  *
- * Behauptet wird nur, was Tyto an dieser Stelle weiß. „Es wurde nichts
+ * Behauptet wird nur, was Strix an dieser Stelle weiß. „Es wurde nichts
  * geändert" steht in einer Mail nur, wenn der Lauf selbst es so meldet.
  *
  * Die Sprache kommt mit dem Kontext (`ctx.locale`, die Einstellung „Sprache der
@@ -22,7 +22,7 @@ import {
   mailFacts,
   mailNote,
   mailText,
-  renderTytoMail,
+  renderStrixMail,
   type MailAction,
   type MailFact,
   type MailInstallation,
@@ -37,7 +37,7 @@ export interface NotificationMailContext extends MailInstallation {
   now: Date;
   /** Ob „Ziele antworten wieder" eingeschaltet ist: nur dann kündigt die Ausfallmail es an. */
   recoveryEnabled: boolean;
-  /** Ob Tyto sich selbst aktualisiert. */
+  /** Ob Strix sich selbst aktualisiert. */
   autoUpdate: boolean;
   autoUpdateTime: string;
 }
@@ -50,7 +50,7 @@ export interface NotificationMail {
 
 export const COMPONENT_LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
-  tyto: 'Tyto',
+  strix: 'Strix',
   acme: 'acme.sh',
 };
 
@@ -69,7 +69,7 @@ const RUN_ACTION_LABELS: Record<HaproxyAction, string> = {
   'version-restore': msgid('Fassung zurückholen'),
 };
 
-export const NOTIFICATION_FOOTER_NOTE = msgid('Welche Ereignisse eine Mail auslösen, steht in Tyto unter „Benachrichtigungen“.');
+export const NOTIFICATION_FOOTER_NOTE = msgid('Welche Ereignisse eine Mail auslösen, steht in Strix unter „Benachrichtigungen“.');
 
 /** Was eine Mail zum Schreiben braucht: die Übersetzung und die Formate in ihrer Sprache. */
 interface Writer extends Translator {
@@ -403,7 +403,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
                 })
           ) +
           mailText(
-            t('Läuft die Oberfläche von Tyto über HAProxy, ist sie so lange nur direkt über den Port von Tyto erreichbar.')
+            t('Läuft die Oberfläche von Strix über HAProxy, ist sie so lange nur direkt über den Port von Strix erreichbar.')
           ),
       };
 
@@ -434,7 +434,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
     case 'update_available': {
       const component = COMPONENT_LABELS[event.component];
       const newVersion = event.latestVersion && event.latestVersion !== event.currentVersion ? event.latestVersion : null;
-      const automatic = event.component === 'tyto' && ctx.autoUpdate;
+      const automatic = event.component === 'strix' && ctx.autoUpdate;
       return {
         subject: newVersion
           ? t('Update verfügbar: {component} {version}', { component, version: newVersion })
@@ -449,7 +449,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
           ]) +
           mailText(
             automatic
-              ? t('Tyto wird um {time} Uhr selbsttätig aktualisiert. Unter „Updates“ geht es auch sofort.', {
+              ? t('Strix wird um {time} Uhr selbsttätig aktualisiert. Unter „Updates“ geht es auch sofort.', {
                   time: escapeHtml(ctx.autoUpdateTime),
                 })
               : t('Eingespielt wird es unter „Updates“. Von selbst geschieht nichts.')
@@ -513,7 +513,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
         eyebrow: t('Sicherung'),
         heading: t('Sicherung gescheitert'),
         body:
-          mailText(t('Die Sicherung von Tyto auf {node} ist am {when} gescheitert.', { node, when: w.when(ctx.now) })) +
+          mailText(t('Die Sicherung von Strix auf {node} ist am {when} gescheitert.', { node, when: w.when(ctx.now) })) +
           mailNote(machineHead(event.detail, w), 'danger', t('Fehler')) +
           mailText(t('Was zu tun ist: Unter „Sicherung“ steht, was eingestellt ist und wie der letzte Lauf ausging.')),
         action: { label: t('Sicherung ansehen'), path: '/backup' },
@@ -526,7 +526,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
         heading: t('Weiterleitung des Protokolls gescheitert'),
         body:
           mailText(
-            t('Tyto auf {node} kann das Protokoll nicht an {target} weiterleiten. Die Einträge bleiben in Tyto und gehen hinaus, sobald der Empfänger wieder annimmt.', {
+            t('Strix auf {node} kann das Protokoll nicht an {target} weiterleiten. Die Einträge bleiben in Strix und gehen hinaus, sobald der Empfänger wieder annimmt.', {
               node,
               target: code(event.target),
             })
@@ -586,7 +586,7 @@ export function notificationMail(event: NotificationEvent, ctx: NotificationMail
   const action: MailAction | undefined =
     content.action && ctx.publicUrl ? { label: content.action.label, url: `${ctx.publicUrl}${content.action.path}` } : undefined;
 
-  const rendered = renderTytoMail(
+  const rendered = renderStrixMail(
     {
       subject: content.subject,
       eyebrow: content.eyebrow,
@@ -603,8 +603,8 @@ export function notificationMail(event: NotificationEvent, ctx: NotificationMail
 /** Die Testmail von der Seite „Benachrichtigungen". */
 export function testMail(installation: MailInstallation): NotificationMail {
   const { t } = createTranslator(installation.locale);
-  const subject = t('Testmail von Tyto');
-  const rendered = renderTytoMail(
+  const subject = t('Testmail von Strix');
+  const rendered = renderStrixMail(
     {
       subject,
       eyebrow: t('Benachrichtigungen'),
@@ -612,7 +612,7 @@ export function testMail(installation: MailInstallation): NotificationMail {
       body:
         mailText(
           t(
-            'Diese Mail hat Tyto auf {node} über das eingerichtete SMTP-Konto verschickt. Kommt sie an, stimmen Server, Anmeldung und Absender.',
+            'Diese Mail hat Strix auf {node} über das eingerichtete SMTP-Konto verschickt. Kommt sie an, stimmen Server, Anmeldung und Absender.',
             { node: strong(installation.nodeName) }
           )
         ) + mailText(t('Wer sie bekommt und zu welchen Ereignissen, steht unter „Benachrichtigungen“.')),

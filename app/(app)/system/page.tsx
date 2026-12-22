@@ -24,7 +24,7 @@ interface SaveResult {
 }
 
 /**
- * „Allgemein“: unter welcher Adresse Tyto steht und was die Installation zeigt.
+ * „Allgemein“: unter welcher Adresse Strix steht und was die Installation zeigt.
  * Wie Zertifikate entstehen, steht unter „Zertifikate, Ausstellung“.
  */
 export default function GeneralSettingsPage() {
@@ -81,7 +81,7 @@ export default function GeneralSettingsPage() {
   async function removeUrl() {
     if (!settings?.publicUrl) return;
     const confirmed = await confirm({
-      title: t('Adresse von Tyto entfernen?'),
+      title: t('Adresse von Strix entfernen?'),
       message: t(
         'Alle hinterlegten Passkeys werden entfernt, sie sind an die Domain gebunden. Links in schon verschickten Mails zeigen weiter auf die alte Adresse. Das Ziel, über das die bisherige Adresse läuft, lässt sich danach wieder entfernen: geschützt ist immer das Ziel der aktuellen Adresse.'
       ),
@@ -111,7 +111,7 @@ export default function GeneralSettingsPage() {
     <div className="page-header">
       <div>
         <h1 className="page-title">{t('Allgemein')}</h1>
-        <p className="page-subtitle">{t('Adresse von Tyto und welche Funktionen zu sehen sind.')}</p>
+        <p className="page-subtitle">{t('Adresse von Strix und welche Funktionen zu sehen sind.')}</p>
       </div>
     </div>
   );
@@ -139,7 +139,7 @@ export default function GeneralSettingsPage() {
           <div>
             <h2 className="card-title">
               <Globe size={17} strokeWidth={1.5} />
-              {t('Adresse von Tyto')}
+              {t('Adresse von Strix')}
             </h2>
             <p className="card-subtitle">{t('Steht in den Links der Mails. An ihre Domain sind Passkeys gebunden.')}</p>
           </div>
@@ -162,17 +162,17 @@ export default function GeneralSettingsPage() {
             </div>
           )}
 
-          <div className="tyto-address-current">
+          <div className="strix-address-current">
             {settings.publicUrl ? (
               <a href={settings.publicUrl} className="mono" target="_blank" rel="noreferrer">
                 {settings.publicUrl}
               </a>
             ) : (
-              <span className="tyto-muted">{t('Noch keine Adresse. Tyto ist nur über IP und Port erreichbar.')}</span>
+              <span className="strix-muted">{t('Noch keine Adresse. Strix ist nur über IP und Port erreichbar.')}</span>
             )}
           </div>
 
-          <div className="tyto-form-actions">
+          <div className="strix-form-actions">
             <button className="btn btn-primary" type="button" onClick={() => setWizardOpen(true)} disabled={!moveView || removingUrl}>
               <ArrowRightLeft size={16} strokeWidth={1.5} />
               {settings.publicUrl ? t('Adresse ändern') : t('Adresse einrichten')}
@@ -212,7 +212,7 @@ export default function GeneralSettingsPage() {
           onClose={closeWizard}
           onSavedWithoutMove={(url) => {
             setWizardOpen(false);
-            notify({ variant: 'success', message: t('Tyto gilt als erreichbar unter {url}.', { url }) });
+            notify({ variant: 'success', message: t('Strix gilt als erreichbar unter {url}.', { url }) });
             void load();
           }}
         />

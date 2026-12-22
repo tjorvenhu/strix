@@ -4,7 +4,7 @@ import { getClientIP, serviceActor } from '@/lib/audit';
 import { changeSettings, readServiceSettingsInput, settingsOverview } from '@/lib/settings-actions';
 
 /**
- * Die Einstellungen von Tyto: Art der Installation, Herkunft der Zertifikate,
+ * Die Einstellungen von Strix: Art der Installation, Herkunft der Zertifikate,
  * E-Mail für Let's Encrypt, SMTP-Konto, Empfänger und Ereignisse der
  * Benachrichtigungen, selbsttätige Updates. Dazu der Stand des Mailversands.
  *

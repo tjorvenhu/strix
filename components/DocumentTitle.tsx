@@ -6,10 +6,10 @@ import { useBrand } from '@/ui/primitives/brand';
 import { activeArea } from './Sidebar';
 
 /** Der Produktname, wie er im Tab steht, solange unter „Darstellung" kein eigener gesetzt ist. */
-export const APP_SHORT_NAME = 'Tyto';
+export const APP_SHORT_NAME = 'Strix';
 
 /**
- * Der Browsertitel zu einer Adresse: „Zertifikate · Tyto". Die Seite kommt aus
+ * Der Browsertitel zu einer Adresse: „Zertifikate · Strix". Die Seite kommt aus
  * der Navigation, `translate` übersetzt ihren Namen (ohne Angabe bleibt er deutsch).
  */
 export function documentTitle(

@@ -110,7 +110,7 @@ describe('accessFromInput', () => {
   it('baut bei einem Anbieter mit Feldern den Zugang aus ihnen und prüft sie dabei', () => {
     const values = {
       NSUPDATE_SERVER: ' ns1.example.org ',
-      TSIG_NAME: 'tyto-key',
+      TSIG_NAME: 'strix-key',
       TSIG_SECRET: 'c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMzQ=',
       // Ein Feld, das der Anbieter nicht kennt, geht nicht mit.
       Fremd: 'x',
@@ -119,7 +119,7 @@ describe('accessFromInput', () => {
     expect('access' in built && JSON.parse(built.access)).toMatchObject({
       server: 'ns1.example.org',
       port: 53,
-      keyName: 'tyto-key',
+      keyName: 'strix-key',
       algorithm: 'hmac-sha256',
     });
 

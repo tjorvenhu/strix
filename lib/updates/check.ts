@@ -1,9 +1,9 @@
 /**
  * Prüfen, wie es um die Bestandteile steht.
  *
- * Nur Tyto folgt einer Registry: der Digest seines Tags dort wird mit dem des
+ * Nur Strix folgt einer Registry: der Digest seines Tags dort wird mit dem des
  * lokalen Abbilds verglichen, geholt wird dabei nichts. HAProxy und
- * acme.sh werden mit der Fassung verglichen, die Tyto mitbringt
+ * acme.sh werden mit der Fassung verglichen, die Strix mitbringt
  * (`bundle.ts`), ohne Netz. Das Ergebnis steht je Bestandteil in
  * `update_state`, damit Übersicht und Seitenleiste es zeigen können, ohne bei
  * jedem Aufruf eine Registry oder Docker zu fragen.
@@ -67,11 +67,11 @@ function emptyState(component: UpdateComponent): StateData {
   };
 }
 
-/** Tyto selbst: der Digest des eigenen Tags in der Registry gegen den des laufenden Abbilds. */
-async function checkTyto(): Promise<StateData> {
-  const empty = emptyState('tyto');
+/** Strix selbst: der Digest des eigenen Tags in der Registry gegen den des laufenden Abbilds. */
+async function checkStrix(): Promise<StateData> {
+  const empty = emptyState('strix');
   const container = ownContainer();
-  if (!container) return { ...empty, error: msgid('Tyto läuft nicht in einem Container.') };
+  if (!container) return { ...empty, error: msgid('Strix läuft nicht in einem Container.') };
 
   let info;
   try {
@@ -108,7 +108,7 @@ async function checkTyto(): Promise<StateData> {
     return { ...base, latestDigest: digest, latestVersion: details?.version ?? null, updateAvailable: true };
   } catch (err) {
     // Die letzte bekannte Auskunft bleibt stehen, der Fehler steht daneben.
-    const before = await previous('tyto');
+    const before = await previous('strix');
     const stillValid = before && before.currentDigest === base.currentDigest;
     return {
       ...base,
@@ -197,20 +197,20 @@ export function checkUpdates(): Promise<UpdateState[]> {
     try {
       const results = await Promise.all([
         bundledState('haproxy'),
-        checkTyto(),
+        checkStrix(),
         bundledState('acme'),
       ]);
       for (const result of results) await save(result);
-      // Nur für Tyto: die übrigen gleicht Tyto selbst an, dafür braucht es keine Mail.
+      // Nur für Strix: die übrigen gleicht Strix selbst an, dafür braucht es keine Mail.
       // Einmal je neuer Fassung, das regelt `notify`. Hält die Prüfung nicht auf und wirft nie.
-      const tyto = results.find((result) => result.component === 'tyto');
-      if (tyto?.updateAvailable === true) {
+      const strix = results.find((result) => result.component === 'strix');
+      if (strix?.updateAvailable === true) {
         void notify({
           type: 'update_available',
-          component: 'tyto',
-          currentVersion: tyto.currentVersion,
-          latestVersion: tyto.latestVersion,
-          latestDigest: tyto.latestDigest,
+          component: 'strix',
+          currentVersion: strix.currentVersion,
+          latestVersion: strix.latestVersion,
+          latestDigest: strix.latestDigest,
         });
       }
       return readUpdateStates();
@@ -267,7 +267,7 @@ export function settleAfterRuns(
   void checkUpdates().catch(() => undefined);
 }
 
-const ORDER: UpdateComponent[] = ['haproxy', 'tyto', 'acme'];
+const ORDER: UpdateComponent[] = ['haproxy', 'strix', 'acme'];
 
 export async function readUpdateStates(): Promise<UpdateState[]> {
   const rows = await listAll<UpdateState>(COLLECTIONS.UPDATE_STATE);

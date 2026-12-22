@@ -1,12 +1,12 @@
 /**
  * Dienst-zu-Dienst-Authentifizierung für `/api/internal/**`.
  *
- * Die einzige Fläche in Tyto, die nicht an `requireSession` hängt und trotzdem
+ * Die einzige Fläche in Strix, die nicht an `requireSession` hängt und trotzdem
  * schreibt. Deshalb hier die Regeln, aus denen alles Weitere folgt.
  *
  * **Warum es sie gibt.** Ein Deploy-Skript oder eine Pipeline soll eine Domain
  * am Reverse-Proxy anlegen können, ohne dass jemand einen Dialog ausfüllt. Die
- * Richtung ist **Aufrufer → Tyto**, nie umgekehrt.
+ * Richtung ist **Aufrufer → Strix**, nie umgekehrt.
  *
  * **Nur der Hash wird gespeichert.** Der Klartext existiert genau einmal, in
  * der Antwort auf das Anlegen. Ein Token mit Schreibzugriff auf den
@@ -24,9 +24,9 @@
  * und nicht gelöscht.
  *
  * **Ein Token gilt für alles unter `/api/internal`**: Reverse-Proxy, Updates,
- * Sicherung, Einstellungen (docs/tyto-api.md). Bereiche oder Scopes je Token
+ * Sicherung, Einstellungen (docs/strix-api.md). Bereiche oder Scopes je Token
  * gibt es nicht. Was kein Token darf (Geheimnisse, Konten, die Adresse von
- * Tyto), fehlt in der API ganz und steht in docs/mcp.md. Einschränken lässt sich ein Token über die Liste der Adressen,
+ * Strix), fehlt in der API ganz und steht in docs/mcp.md. Einschränken lässt sich ein Token über die Liste der Adressen,
  * von denen es gelten darf (`lib/ip-allow.ts`); ein leeres Feld heißt dort
  * „keine Einschränkung".
  */
@@ -47,7 +47,7 @@ import type { ServiceToken } from './types';
  * Commit niemandem auf. Geprüft wird es nicht: ein früher ausgestelltes Token mit anderem
  * Präfix gilt weiter.
  */
-const TOKEN_PREFIX = 'tyto_';
+const TOKEN_PREFIX = 'strix_';
 const TOKEN_BYTES = 32;
 
 /** So viele Zeichen des Klartexts sind später noch sichtbar. */

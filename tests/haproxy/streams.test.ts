@@ -21,7 +21,7 @@ const de = (message: Message | null) => (message ? germanText(message) : message
 
 /**
  * Eine TCP-Weiterleitung ist ein `listen`-Abschnitt im BACKENDS-Teil einer
- * Gruppe. Diese Datei rechnet nach, was Tyto daran ändert.
+ * Gruppe. Diese Datei rechnet nach, was Strix daran ändert.
  *
  * Das Fixture hat die Form einer gewachsenen Datei: ein Frontend mit
  * seinen `bind`-Zeilen, zwei Marker-Blöcke, ein Dienst-Backend daneben und ein
@@ -199,7 +199,7 @@ describe('parseListeningPorts', () => {
   });
 
   it('gibt null zurück, wenn nichts dasteht', () => {
-    /* Und nicht die leere Liste. Es lauscht immer mindestens Tyto selbst —
+    /* Und nicht die leere Liste. Es lauscht immer mindestens Strix selbst —
      * eine leere Ausgabe heißt „ss fehlt", und das
      * als „alle Ports frei" zu lesen ließe die Prüfung still durchgehen und den
      * Reload scheitern. */

@@ -201,7 +201,7 @@ function Notifications() {
   async function clearPassword() {
     const confirmed = await confirm({
       title: t('SMTP-Passwort entfernen?'),
-      message: t('Tyto meldet sich danach ohne Passwort am Mailserver an. Verlangt der Server eines, scheitert der Versand.'),
+      message: t('Strix meldet sich danach ohne Passwort am Mailserver an. Verlangt der Server eines, scheitert der Versand.'),
       confirmLabel: t('Passwort entfernen'),
       variant: 'danger',
     });
@@ -311,7 +311,7 @@ function Notifications() {
     setSavingLocale(true);
     try {
       await patch({ mailLocale: next });
-      notify({ variant: 'success', message: t('Mails von Tyto gehen ab jetzt auf {language} hinaus.', { language: LOCALE_NAMES[next] }) });
+      notify({ variant: 'success', message: t('Mails von Strix gehen ab jetzt auf {language} hinaus.', { language: LOCALE_NAMES[next] }) });
     } catch (err: unknown) {
       notify({ variant: 'error', message: errorText(err, t('Die Sprache ließ sich nicht speichern.')) });
     } finally {
@@ -442,7 +442,7 @@ function Notifications() {
                 <Mail size={17} strokeWidth={1.5} />
                 {t('SMTP-Konto')}
               </h2>
-              <p className="card-subtitle">{t('Über dieses Konto verschickt Tyto alle Mails.')}</p>
+              <p className="card-subtitle">{t('Über dieses Konto verschickt Strix alle Mails.')}</p>
             </div>
           </div>
 
@@ -506,13 +506,13 @@ function Notifications() {
               <div className="form-group">
                 <label className="form-label" htmlFor="mail-from">
                   {t('Absender')}
-                  <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <tyto@example.org>. Ohne Namen steht im Postfach „Tyto“.')} />
+                  <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Strix <strix@example.org>. Ohne Namen steht im Postfach „Strix“.')} />
                 </label>
                 <input
                   id="mail-from"
                   className="form-input"
                   type="text"
-                  placeholder="tyto@example.org"
+                  placeholder="strix@example.org"
                   value={form.mailFrom}
                   disabled={saving}
                   onChange={(event) => edit({ mailFrom: event.target.value })}
@@ -559,7 +559,7 @@ function Notifications() {
               </div>
             </div>
 
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
                 {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                 {t('Speichern')}
@@ -687,7 +687,7 @@ function Notifications() {
                 <h2 className="card-title">
                   <Languages size={17} strokeWidth={1.5} />
                   {t('Sprache der Mails')}
-                  <InfoHint text={t('Gilt für jede Mail von Tyto: Benachrichtigungen, Testmail und die Mails zum Konto. Eine Mail zum Konto (neues Passwort, Passkey) geht in der Sprache, die der Inhaber unter „Konto“ gewählt hat, wenn er eine gewählt hat.')} />
+                  <InfoHint text={t('Gilt für jede Mail von Strix: Benachrichtigungen, Testmail und die Mails zum Konto. Eine Mail zum Konto (neues Passwort, Passkey) geht in der Sprache, die der Inhaber unter „Konto“ gewählt hat, wenn er eine gewählt hat.')} />
                 </h2>
                 <p className="card-subtitle">{t('Eine Sprache für alle Empfänger.')}</p>
               </div>
@@ -726,10 +726,10 @@ function Notifications() {
             {NOTIFICATION_EVENT_GROUPS.map((group) => (
               <div key={group.title}>
                 <div className="form-section-title">{t(group.title)}</div>
-                <div className="tyto-switch-list">
+                <div className="strix-switch-list">
                   {group.events.map((event) => (
-                    <label className="tyto-switch-row" key={event.type}>
-                      <span className="tyto-switch-text">
+                    <label className="strix-switch-row" key={event.type}>
+                      <span className="strix-switch-text">
                         <span className="form-label">{t(event.label)}</span>
                         <span className="form-hint">{t(event.description)}</span>
                       </span>

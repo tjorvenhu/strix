@@ -307,7 +307,7 @@ export async function applyData(data: SyncData, onStep?: (step: SyncStep) => voi
     }
   };
 
-  // Die Einstellungen zuerst: an der Adresse von Tyto hängen die Passkeys der Konten.
+  // Die Einstellungen zuerst: an der Adresse von Strix hängen die Passkeys der Konten.
   const results = [
     await part('Einstellungen', msgid('Einstellungen übernommen'), msgid('Einstellungen übernehmen'), () => applySettings(data.settings)),
     await part('Kanäle', msgid('Kanäle übernommen'), msgid('Kanäle übernehmen'), () => applyChannels(data.channels)),

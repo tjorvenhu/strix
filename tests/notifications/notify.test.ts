@@ -40,13 +40,13 @@ const HOUR = 60 * 60 * 1000;
 const START = new Date('2026-11-24T12:00:00.000Z');
 
 const READY: Partial<Settings> = {
-  publicUrl: 'https://tyto.example.org',
+  publicUrl: 'https://strix.example.org',
   smtpHost: 'smtp.example.org',
   smtpPort: 587,
   smtpSecurity: 'starttls',
-  smtpUser: 'tyto',
+  smtpUser: 'strix',
   smtpPass: 'enc:streng-geheim',
-  mailFrom: 'tyto@example.org',
+  mailFrom: 'strix@example.org',
   notifyRecipients: ['a@example.org', 'b@example.org'],
 };
 
@@ -71,7 +71,7 @@ beforeEach(() => {
   resetFakeDb();
   outbox.length = 0;
   sendFailure = null;
-  delete (globalThis as { __tytoNotify?: unknown }).__tytoNotify;
+  delete (globalThis as { __strixNotify?: unknown }).__strixNotify;
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -86,7 +86,7 @@ describe('notify: ob überhaupt etwas rausgeht', () => {
     expect(await notify(down('shop'))).toBe('sent');
     expect(outbox.map((mail) => mail.to)).toEqual(['a@example.org', 'b@example.org']);
     expect(outbox[0].subject).toBe('shop.example.org: kein Ziel antwortet');
-    expect(outbox[0].text).toContain('https://tyto.example.org/reverse-proxy');
+    expect(outbox[0].text).toContain('https://strix.example.org/reverse-proxy');
   });
 
   it('schweigt, wenn das Ereignis ausgeschaltet ist, und lässt die anderen durch', async () => {
@@ -148,7 +148,7 @@ describe('notify: Dämpfung', () => {
   it('gilt auch nach einem Neustart, weil der Stand in der Datenbank liegt', async () => {
     await install(READY);
     await notify(down('shop'));
-    delete (globalThis as { __tytoNotify?: unknown }).__tytoNotify;
+    delete (globalThis as { __strixNotify?: unknown }).__strixNotify;
     vi.setSystemTime(new Date(START.getTime() + HOUR));
     expect(await notify(down('shop'))).toBe('dampened');
   });
@@ -278,7 +278,7 @@ describe('sendTestMail', () => {
   it('meldet den Erfolg und hält ihn als letzten Versand fest', async () => {
     await install(READY);
     expect(await sendTestMail('ich@example.org')).toEqual({ sent: true, to: 'ich@example.org', error: null });
-    expect(outbox[0]).toMatchObject({ to: 'ich@example.org', subject: 'Testmail von Tyto' });
+    expect(outbox[0]).toMatchObject({ to: 'ich@example.org', subject: 'Testmail von Strix' });
     expect((await notificationStatus()).lastDelivery).toMatchObject({ ok: true, kind: 'test', delivered: 1 });
   });
 

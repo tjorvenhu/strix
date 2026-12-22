@@ -15,7 +15,7 @@ import { useT } from '@/lib/i18n/react';
  * Weggeklickt gilt für diese eine Domain in diesem Browser. Auf einem Folgeknoten stammt
  * die Adresse vom Hauptknoten und passt hier nie.
  */
-const SEEN = 'tyto-address-notice';
+const SEEN = 'strix-address-notice';
 
 /** Ob der Browser über einen Namen hier ist und nicht über IP oder `localhost`. */
 export function isDomain(hostname: string): boolean {
@@ -45,7 +45,7 @@ export default function AddressNotice() {
       variant: 'warning',
       title: t('Andere Adresse als eingetragen'),
       message: t(
-        'Sie nutzen Tyto unter {here}, eingetragen ist {saved}. Passkeys und Links in Mails gelten nur für die eingetragene Adresse.',
+        'Sie nutzen Strix unter {here}, eingetragen ist {saved}. Passkeys und Links in Mails gelten nur für die eingetragene Adresse.',
         { here: host, saved: new URL(saved).host }
       ),
       duration: 0,

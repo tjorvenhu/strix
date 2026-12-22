@@ -5,7 +5,7 @@
  * HTTP-01 aus (RFC 8555 lässt es nicht zu). Und eine interne Installation:
  * dort erreicht Let's Encrypt den Server nicht, HTTP-01 scheiterte bei jeder
  * Domain. Die Ausnahme davon ist ein eigener ACME-Server im selben Netz, der
- * Tyto über Port 80 erreicht (`httpReachable`): dann geht HTTP-01 auch intern.
+ * Strix über Port 80 erreicht (`httpReachable`): dann geht HTTP-01 auch intern.
  *
  * Und eine Installation, die nur hochgeladene Zertifikate nimmt
  * (`source: 'upload'`), beantragt gar nicht. Ob schon ein passendes
@@ -43,11 +43,11 @@ export interface ChallengeChoice {
   exposure: Exposure;
   /** Der gewählte acme.sh-Hook. `null` heißt: nicht genannt. */
   dnsHook: string | null;
-  /** `upload`: Tyto beantragt nie selbst. */
+  /** `upload`: Strix beantragt nie selbst. */
   source: CertificateSource;
   /** Was an `acme.sh --server` geht: ein Name, den acme.sh kennt, oder eine Directory-URL. */
   acmeServer: string;
-  /** Der ACME-Server erreicht Tyto über Port 80, auch wenn die Installation intern ist. */
+  /** Der ACME-Server erreicht Strix über Port 80, auch wenn die Installation intern ist. */
   httpReachable: boolean;
   /**
    * Sekunden, die acme.sh nach dem TXT-Eintrag wartet, bei einem Hook mit
@@ -139,7 +139,7 @@ export function planChallenge(
             'Eine Wildcard-Domain lässt sich nur über DNS-01 ausstellen, und dafür sind noch keine DNS-Zugangsdaten hinterlegt. Sie werden unter Zertifikate, Ausstellung eingetragen. Einmal hinterlegt, merkt acme.sh sie sich für jede Erneuerung. Ohne sie bleibt ein hochgeladenes Zertifikat (Zertifikate).'
           )
         : msg(
-            "Diese Installation ist als intern eingerichtet: Let's Encrypt erreicht den Server nicht, jedes Zertifikat wird über DNS-01 ausgestellt. Dafür fehlen die DNS-Zugangsdaten. Sie werden unter Zertifikate, Ausstellung eingetragen. Ohne sie geht es nur mit einem eigenen ACME-Server, der Tyto über Port 80 erreicht (Zertifikate, Ausstellung), oder mit einem hochgeladenen Zertifikat (Zertifikate)."
+            "Diese Installation ist als intern eingerichtet: Let's Encrypt erreicht den Server nicht, jedes Zertifikat wird über DNS-01 ausgestellt. Dafür fehlen die DNS-Zugangsdaten. Sie werden unter Zertifikate, Ausstellung eingetragen. Ohne sie geht es nur mit einem eigenen ACME-Server, der Strix über Port 80 erreicht (Zertifikate, Ausstellung), oder mit einem hochgeladenen Zertifikat (Zertifikate)."
           ),
     };
   }

@@ -69,7 +69,7 @@ interface ProxyCertificates {
    *  Zertifikate" statt „nicht gefragt". */
   acmeReady: boolean;
   dnsHooks: string[];
-  /** `upload`: Tyto beantragt nie selbst. */
+  /** `upload`: Strix beantragt nie selbst. */
   source: CertificateSource;
   certificates: CertificateRow[];
   uploaded: UploadedRow[];

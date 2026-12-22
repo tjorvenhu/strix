@@ -38,7 +38,7 @@ export default function ErrorDetails() {
       setDetail(
         body?.success
           ? { state: 'found', entry: body.data as LoggedError }
-          : { state: 'missing', reason: body?.error || t('Tyto hat nicht geantwortet.') }
+          : { state: 'missing', reason: body?.error || t('Strix hat nicht geantwortet.') }
       );
     },
     [apiFetch, t]

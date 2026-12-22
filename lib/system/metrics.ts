@@ -6,19 +6,19 @@
  *
  * ── Unbekannt fehlt, statt 0 zu sein ──
  *
- * Eine Zeile steht nur da, wenn der Wert bekannt ist. `tyto_haproxy_up 0`
+ * Eine Zeile steht nur da, wenn der Wert bekannt ist. `strix_haproxy_up 0`
  * hieße „HAProxy steht", und das stimmt nicht, wenn nur der Docker-Socket
  * fehlt. Eine Regel, die den Ausfall der Messung bemerken soll, fragt
- * `absent(tyto_haproxy_up)` oder `tyto_check_status{status="unknown"}`.
+ * `absent(strix_haproxy_up)` oder `strix_check_status{status="unknown"}`.
  *
  * ── Namen bleiben ──
  *
  * Auf diesen Namen und Labels stehen fremde Regeln und Tafeln. Was hier einmal
  * hinausging, wird nicht umbenannt. Namen und Hilfetexte sind englisch, wie
- * bei jedem Exporter: gelesen werden sie in Prometheus, nicht in Tyto.
+ * bei jedem Exporter: gelesen werden sie in Prometheus, nicht in Strix.
  *
  * Die Zahlen des Verkehrs (Anfragen, Statuscodes, Antwortzeiten) stehen hier
- * nicht: die liefert HAProxy selbst genauer, und Tyto führt davon nur
+ * nicht: die liefert HAProxy selbst genauer, und Strix führt davon nur
  * Minutenwerte (`GET /api/internal/haproxy/stats`).
  */
 
@@ -114,19 +114,19 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
 
   const families: Family[] = [
     {
-      name: 'tyto_info',
-      help: 'Constant 1, labelled with the running Tyto version.',
+      name: 'strix_info',
+      help: 'Constant 1, labelled with the running Strix version.',
       type: 'gauge',
-      samples: [{ labels: { version: overview.tyto.version }, value: 1 }],
+      samples: [{ labels: { version: overview.strix.version }, value: 1 }],
     },
     {
-      name: 'tyto_health_status',
+      name: 'strix_health_status',
       help: 'Overall verdict of GET /api/internal/health: 0 ok, 1 warn, 2 fail.',
       type: 'gauge',
       samples: [{ value: STATUS_VALUE[health.status] }],
     },
     {
-      name: 'tyto_check_status',
+      name: 'strix_check_status',
       help: 'One series per health check and state, 1 for the state the check is in.',
       type: 'gauge',
       samples: health.checks.flatMap((entry) =>
@@ -134,19 +134,19 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'tyto_docker_up',
-      help: 'Whether Tyto reaches the Docker engine.',
+      name: 'strix_docker_up',
+      help: 'Whether Strix reaches the Docker engine.',
       type: 'gauge',
       samples: [{ value: bool(overview.docker.available) }],
     },
     {
-      name: 'tyto_haproxy_up',
+      name: 'strix_haproxy_up',
       help: 'Whether the HAProxy container is running. Absent when unknown.',
       type: 'gauge',
       samples: single(overview.haproxy.running === null ? null : bool(overview.haproxy.running)),
     },
     {
-      name: 'tyto_container_running',
+      name: 'strix_container_running',
       help: 'Whether a container of the stack is running. Absent when unknown.',
       type: 'gauge',
       samples: containers.flatMap(({ role, container }) =>
@@ -154,7 +154,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'tyto_container_restarts',
+      name: 'strix_container_restarts',
       help: 'Restart count of a container as reported by Docker. Resets when the container is replaced.',
       type: 'gauge',
       samples: containers.flatMap(({ role, container }) =>
@@ -162,7 +162,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'tyto_container_start_time_seconds',
+      name: 'strix_container_start_time_seconds',
       help: 'Start time of a container as Unix time.',
       type: 'gauge',
       samples: containers.flatMap(({ role, container }) => {
@@ -171,25 +171,25 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       }),
     },
     {
-      name: 'tyto_targets',
+      name: 'strix_targets',
       help: 'Configured targets (kind="service") and TCP forwards (kind="stream").',
       type: 'gauge',
       samples: targetCounts,
     },
     {
-      name: 'tyto_targets_checked',
+      name: 'strix_targets_checked',
       help: 'Targets and forwards whose backends HAProxy health-checks.',
       type: 'gauge',
       samples: single(proxy.checked),
     },
     {
-      name: 'tyto_targets_unhealthy',
+      name: 'strix_targets_unhealthy',
       help: 'Checked targets without any reachable backend (state="down") or with only some (state="partial").',
       type: 'gauge',
       samples: targetStates,
     },
     {
-      name: 'tyto_target_unhealthy',
+      name: 'strix_target_unhealthy',
       help: 'One series per target that is down or partially down. Absent for healthy targets.',
       type: 'gauge',
       samples: proxy.unhealthy.map((target) => ({
@@ -198,43 +198,43 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       })),
     },
     {
-      name: 'tyto_certificates',
-      help: 'Certificates Tyto knows: issued through ACME or uploaded.',
+      name: 'strix_certificates',
+      help: 'Certificates Strix knows: issued through ACME or uploaded.',
       type: 'gauge',
       samples: single(overview.certificates.total),
     },
     {
-      name: 'tyto_certificates_due',
+      name: 'strix_certificates_due',
       help: 'Certificates that expire soon or whose renewal is overdue.',
       type: 'gauge',
       samples: overview.certificates.total === null ? [] : [{ value: overview.certificates.due.length }],
     },
     {
-      name: 'tyto_certificate_expiry_timestamp_seconds',
+      name: 'strix_certificate_expiry_timestamp_seconds',
       help: 'Expiration of a certificate as Unix time, read from the file HAProxy loads.',
       type: 'gauge',
       samples: expiries,
     },
     {
-      name: 'tyto_certificate_renewal_ok',
-      help: 'Whether the last daily renewal run succeeded. Absent until it has run once since the start of Tyto.',
+      name: 'strix_certificate_renewal_ok',
+      help: 'Whether the last daily renewal run succeeded. Absent until it has run once since the start of Strix.',
       type: 'gauge',
       samples: single(overview.scheduler.lastRenewal ? bool(overview.scheduler.lastRenewal.ok) : null),
     },
     {
-      name: 'tyto_runs_failed',
+      name: 'strix_runs_failed',
       help: 'Failed runs that nobody acknowledged and that no later run for the same entry replaced.',
       type: 'gauge',
       samples: single(overview.runs.failed),
     },
     {
-      name: 'tyto_runs_running',
+      name: 'strix_runs_running',
       help: 'Runs in progress.',
       type: 'gauge',
       samples: single(overview.runs.running),
     },
     {
-      name: 'tyto_update_available',
+      name: 'strix_update_available',
       help: 'Whether a newer image or version exists for a component. Absent when the registry could not be asked.',
       type: 'gauge',
       samples: (overview.updates ?? []).flatMap((state) =>
@@ -244,37 +244,37 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'tyto_scheduler_up',
-      help: 'Whether the scheduler of Tyto is running.',
+      name: 'strix_scheduler_up',
+      help: 'Whether the scheduler of Strix is running.',
       type: 'gauge',
       samples: [{ value: bool(overview.scheduler.started) }],
     },
     {
-      name: 'tyto_stats_last_run_timestamp_seconds',
-      help: 'Last time Tyto read the counters of HAProxy, as Unix time.',
+      name: 'strix_stats_last_run_timestamp_seconds',
+      help: 'Last time Strix read the counters of HAProxy, as Unix time.',
       type: 'gauge',
       samples: single(seconds(overview.scheduler.lastStatsRun)),
     },
     {
-      name: 'tyto_log_follower_connected',
-      help: 'Whether Tyto is following the log of the HAProxy container.',
+      name: 'strix_log_follower_connected',
+      help: 'Whether Strix is following the log of the HAProxy container.',
       type: 'gauge',
       samples: [{ value: bool(overview.logFollower.connected) }],
     },
     {
-      name: 'tyto_backup_enabled',
+      name: 'strix_backup_enabled',
       help: 'Whether the daily backup is switched on.',
       type: 'gauge',
       samples: single(backup ? bool(backup.enabled) : null),
     },
     {
-      name: 'tyto_backup_last_success_timestamp_seconds',
+      name: 'strix_backup_last_success_timestamp_seconds',
       help: 'Last successful backup as Unix time. Absent when there is none.',
       type: 'gauge',
       samples: single(backup ? seconds(backup.lastSuccessAt) : null),
     },
     {
-      name: 'tyto_backup_last_run_ok',
+      name: 'strix_backup_last_run_ok',
       help: 'Whether the most recent finished backup run succeeded.',
       type: 'gauge',
       samples: single(
@@ -282,7 +282,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'tyto_audit_forward_failing',
+      name: 'strix_audit_forward_failing',
       help: 'Whether forwarding the audit log to a destination (syslog, http) currently fails. Only for enabled destinations.',
       type: 'gauge',
       samples: forwards.map((target) => ({
@@ -291,7 +291,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       })),
     },
     {
-      name: 'tyto_audit_forward_backlog',
+      name: 'strix_audit_forward_backlog',
       help: 'Audit entries not yet delivered to a destination, counted up to 5000.',
       type: 'gauge',
       samples: forwards.flatMap((target) =>
@@ -299,13 +299,13 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'tyto_sync_role',
+      name: 'strix_sync_role',
       help: 'Role of this node in the configuration sync: single, primary or replica.',
       type: 'gauge',
       samples: sync ? [{ labels: { role: sync.role }, value: 1 }] : [],
     },
     {
-      name: 'tyto_sync_peer_reachable',
+      name: 'strix_sync_peer_reachable',
       help: 'Primary node only: whether a replica answered the last check. Absent when unknown.',
       type: 'gauge',
       samples: peers.flatMap((peer) =>
@@ -313,7 +313,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'tyto_sync_peer_in_sync',
+      name: 'strix_sync_peer_in_sync',
       help: 'Primary node only: whether a replica carries the state of this node. Absent when unknown.',
       type: 'gauge',
       samples: peers.flatMap((peer) =>
@@ -321,7 +321,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'tyto_sync_last_applied_timestamp_seconds',
+      name: 'strix_sync_last_applied_timestamp_seconds',
       help: 'Replica only: last time a state from the primary node was applied, as Unix time.',
       type: 'gauge',
       samples: single(sync?.role === 'replica' ? seconds(sync.appliedAt) : null),

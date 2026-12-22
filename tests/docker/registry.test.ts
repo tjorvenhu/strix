@@ -14,9 +14,9 @@ describe('parseReference', () => {
   });
 
   it('erkennt eine fremde Registry am Punkt im ersten Teil', () => {
-    expect(parseReference('ghcr.io/tjorvenhu/tyto:latest')).toEqual({
+    expect(parseReference('ghcr.io/tjorvenhu/strix:latest')).toEqual({
       registry: 'ghcr.io',
-      repository: 'tjorvenhu/tyto',
+      repository: 'tjorvenhu/strix',
       tag: 'latest',
     });
   });
@@ -53,9 +53,9 @@ describe('parseReference', () => {
 
   it('lässt einen Digest weg und behält den Tag davor', () => {
     expect(parseReference(`haproxy:lts@${DIGEST}`)).toEqual({ registry: HUB, repository: 'library/haproxy', tag: 'lts' });
-    expect(parseReference(`ghcr.io/tjorvenhu/tyto@${DIGEST}`)).toEqual({
+    expect(parseReference(`ghcr.io/tjorvenhu/strix@${DIGEST}`)).toEqual({
       registry: 'ghcr.io',
-      repository: 'tjorvenhu/tyto',
+      repository: 'tjorvenhu/strix',
       tag: 'latest',
     });
     expect(parseReference(`localhost:5000/x/y@${DIGEST}`)).toEqual({
@@ -105,7 +105,7 @@ describe('versionOf', () => {
     );
   });
 
-  it('nimmt sonst das Label, wie Tyto es trägt', () => {
+  it('nimmt sonst das Label, wie Strix es trägt', () => {
     expect(versionOf(['NODE_ENV=production'], { 'org.opencontainers.image.version': '0.1.0' })).toBe('0.1.0');
     expect(versionOf(null, { 'org.opencontainers.image.version': '0.1.0' })).toBe('0.1.0');
   });

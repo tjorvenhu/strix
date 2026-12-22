@@ -1,13 +1,13 @@
 #!/bin/sh
-# Tyto auf einem Server installieren oder wieder entfernen.
+# Strix auf einem Server installieren oder wieder entfernen.
 #
-#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh -s -- --dir /srv/tyto
-#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh -s -- --dir /srv/strix
+#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh -s -- --uninstall
 #
-# Installiert Docker, wenn es fehlt (Debian und Ubuntu), dann Tyto. Das Skript
+# Installiert Docker, wenn es fehlt (Debian und Ubuntu), dann Strix. Das Skript
 # lässt sich wiederholen: ein zweiter Lauf holt die neuen Abbilder und startet
-# neu, ohne Daten anzufassen. `--uninstall` entfernt alles, was zu Tyto gehört.
+# neu, ohne Daten anzufassen. `--uninstall` entfernt alles, was zu Strix gehört.
 # Docker selbst und andere Container bleiben.
 #
 # Aufbau der Datei:
@@ -19,17 +19,22 @@
 
 set -eu
 
-SOURCE="${TYTO_SOURCE:-https://raw.githubusercontent.com/tjorvenhu/tyto/main}"
-DEFAULT_DIR=/opt/tyto
+SOURCE="${STRIX_SOURCE:-https://raw.githubusercontent.com/tjorvenhu/strix/main}"
+DEFAULT_DIR=/opt/strix
 DEFAULT_PORT=7080
-PROJECT=tyto
-MARKER=.tyto-storage
+PROJECT=strix
+MARKER=.strix-storage
 
-# So hieß Tyto bis 0.6. Eine Installation von damals stellt ein Lauf dieses Skripts um
-# (`rename_installation`), und --uninstall findet sie.
-OLD=hapm
-OLD_ENV=HAPM_
-OLD_DIR=/opt/hapm
+# So hieß Strix früher, der jüngste Name zuerst. Eine Installation von damals stellt ein
+# Lauf dieses Skripts um (`rename_installation`), und --uninstall findet sie. Unter welchem
+# der Namen sie läuft, steht nach `is_old_install` oder `find_old_container` in $OLD.
+OLD_NAMES="tyto hapm"
+use_old() {
+  OLD="$1"
+  OLD_ENV="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')_"
+  OLD_DIR="/opt/$1"
+}
+use_old tyto
 
 # ══ 1. Ausgabe ════════════════════════════════════════════════════════════════
 
@@ -77,8 +82,8 @@ fail() {
 }
 
 # Eine Zeile je Eintrag, die Bezeichnung steht nur vor dem ersten:
-#     Container     tyto
-#                   tyto-haproxy
+#     Container     strix
+#                   strix-haproxy
 rows() {
   row_label="$1"
   printf '%s\n' "$2" | while IFS= read -r row_item; do
@@ -116,28 +121,28 @@ show_log() {
 
 usage() {
   cat <<'EOF'
-Tyto installieren oder entfernen.
+Strix installieren oder entfernen.
 
   sh install.sh [Optionen]
 
 Installieren:
-  --dir ORDNER       Ordner der Installation (Vorgabe /opt/tyto). Dort liegen
+  --dir ORDNER       Ordner der Installation (Vorgabe /opt/strix). Dort liegen
                      docker-compose.yml, .env und unter data/ alle Daten.
   --storage ORDNER   Ordner der Daten, wenn sie woanders liegen sollen als unter
                      <dir>/data: Konfiguration, Zertifikate, Datenbank.
   --port PORT        Port der Oberfläche (Vorgabe 7080)
-  --image ABBILD     ein anderes Abbild von Tyto
+  --image ABBILD     ein anderes Abbild von Strix
   --force            auch starten, wenn Port 80 oder 443 schon belegt ist
   --yes              nichts nachfragen, die Vorgaben nehmen
 
 Entfernen:
-  --uninstall        Container, Abbilder, Daten und Installation von Tyto
+  --uninstall        Container, Abbilder, Daten und Installation von Strix
                      entfernen. Docker und andere Container bleiben.
   --keep-data        beim Entfernen die Daten liegen lassen
   --yes              ohne Rückfrage entfernen
 
-Dieselben Angaben über die Umgebung: TYTO_DIR, TYTO_STORAGE, TYTO_PORT,
-TYTO_IMAGE, TYTO_FORCE=1, TYTO_YES=1. TYTO_SOURCE nennt, woher docker-compose.yml
+Dieselben Angaben über die Umgebung: STRIX_DIR, STRIX_STORAGE, STRIX_PORT,
+STRIX_IMAGE, STRIX_FORCE=1, STRIX_YES=1. STRIX_SOURCE nennt, woher docker-compose.yml
 kommt (Vorgabe das Repository auf GitHub).
 EOF
 }
@@ -145,12 +150,12 @@ EOF
 # ══ 2. Angaben ════════════════════════════════════════════════════════════════
 
 MODE=install
-DIR="${TYTO_DIR:-}"
-STORAGE="${TYTO_STORAGE:-}"
-PORT="${TYTO_PORT:-}"
-IMAGE="${TYTO_IMAGE:-}"
-FORCE="${TYTO_FORCE:-0}"
-YES="${TYTO_YES:-0}"
+DIR="${STRIX_DIR:-}"
+STORAGE="${STRIX_STORAGE:-}"
+PORT="${STRIX_PORT:-}"
+IMAGE="${STRIX_IMAGE:-}"
+FORCE="${STRIX_FORCE:-0}"
+YES="${STRIX_YES:-0}"
 KEEP_DATA=0
 
 while [ $# -gt 0 ]; do
@@ -189,7 +194,7 @@ done
 [ "$(id -u)" -eq 0 ] || fail "Bitte als root ausführen (oder mit sudo)."
 
 # Wo die Shell des Aufrufers steht. Leer, wenn es den Ordner nicht mehr gibt:
-# wer nach dem Entfernen noch in /opt/tyto steht und neu installiert, steht in
+# wer nach dem Entfernen noch in /opt/strix steht und neu installiert, steht in
 # einem gelöschten Ordner. Die Shell meldet das selbst beim Start
 # ("getcwd() failed"), bevor dieses Skript etwas tun kann. Es arbeitet dann von
 # / aus weiter, damit kein Aufruf darunter an derselben Stelle scheitert, und
@@ -258,7 +263,7 @@ check_path() {
     /opt | /proc | /root | /run | /sbin | /srv | /sys | /tmp | /usr | /var | \
     /var/lib | /var/lib/docker | /var/log | /var/run | \
     /dev/* | /proc/* | /sys/* | /run/* | /var/run/* | /var/lib/docker/*)
-      fail "$1 muss ein eigener Ordner sein, nicht $2." "Zum Beispiel ${2%/}/tyto."
+      fail "$1 muss ein eigener Ordner sein, nicht $2." "Zum Beispiel ${2%/}/strix."
       ;;
   esac
 }
@@ -352,12 +357,42 @@ installed_dir() {
     "$1" 2>/dev/null || true
 }
 
-# Ob in einem Ordner eine Installation unter dem früheren Namen liegt.
+# Ob in einem Ordner eine Installation unter einem früheren Namen liegt.
 # Die .env zählt mit: eine alte Kopie dieses Skripts kann die docker-compose.yml schon
 # durch die neue ersetzt haben, bevor sie daran scheiterte.
 is_old_install() {
-  grep -q "container_name: $OLD\$" "$1/docker-compose.yml" 2>/dev/null \
-    || grep -q "^$OLD_ENV" "$1/.env" 2>/dev/null
+  for old_name in $OLD_NAMES; do
+    use_old "$old_name"
+    if grep -q "container_name: $OLD\$" "$1/docker-compose.yml" 2>/dev/null \
+      || grep -q "^$OLD_ENV" "$1/.env" 2>/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Der Ordner einer Installation unter einem früheren Namen, in $DIR: am Container, sonst
+# im alten Vorgabeordner.
+find_old_dir() {
+  for old_name in $OLD_NAMES; do
+    use_old "$old_name"
+    DIR="$(installed_dir "$OLD")"
+    [ -z "$DIR" ] || return 0
+  done
+  [ ! -f "$DEFAULT_DIR/docker-compose.yml" ] || return 0
+  for old_name in $OLD_NAMES; do
+    if is_old_install "/opt/$old_name"; then
+      DIR="/opt/$old_name"
+      return 0
+    fi
+  done
+}
+
+old_haproxy_exists() {
+  for old_name in $OLD_NAMES; do
+    ! docker inspect "$old_name-haproxy" >/dev/null 2>&1 || return 0
+  done
+  return 1
 }
 
 # ══ 4. Entfernen ══════════════════════════════════════════════════════════════
@@ -365,7 +400,7 @@ is_old_install() {
 project_containers() {
   {
     docker ps -aq --filter "label=com.docker.compose.project=$PROJECT"
-    # Helfer, die Tyto für Updates, Prüfungen und Sicherungen selbst startet.
+    # Helfer, die Strix für Updates, Prüfungen und Sicherungen selbst startet.
     docker ps -aq --filter "name=^/?$PROJECT-updater\$"
     docker ps -aq --filter "name=^/?$PROJECT-(backup|check)-[0-9]+\$"
   } 2>/dev/null | sort -u
@@ -390,7 +425,10 @@ project_images() {
 }
 
 storage_is_ours() {
-  [ -f "$1/$MARKER" ] || [ -f "$1/tyto/secrets.json" ] || [ -f "$1/.$OLD-storage" ] || [ -f "$1/$OLD/secrets.json" ]
+  for own_name in strix $OLD_NAMES; do
+    if [ -f "$1/.$own_name-storage" ] || [ -f "$1/$own_name/secrets.json" ]; then return 0; fi
+  done
+  return 1
 }
 
 remove_dir_if_empty() {
@@ -405,7 +443,7 @@ remove_dir_if_empty() {
 }
 
 uninstall() {
-  title "Tyto entfernen"
+  title "Strix entfernen"
   note_gone_dir
 
   DOCKER=0
@@ -415,11 +453,10 @@ uninstall() {
 
   # ── Wo liegt die Installation? ──
   if [ -z "$DIR" ] && [ "$DOCKER" = 1 ]; then
-    DIR="$(installed_dir tyto)"
-    [ -n "$DIR" ] || DIR="$(installed_dir "$OLD")"
+    DIR="$(installed_dir strix)"
   fi
-  if [ -z "$DIR" ] && [ ! -d "$DEFAULT_DIR" ] && is_old_install "$OLD_DIR"; then
-    DIR="$OLD_DIR"
+  if [ -z "$DIR" ]; then
+    find_old_dir
   fi
   DIR="${DIR:-$DEFAULT_DIR}"
   trim_slashes "$DIR"
@@ -430,7 +467,7 @@ uninstall() {
     PROJECT="$OLD"
   fi
 
-  [ -n "$STORAGE" ] || STORAGE="$(env_value TYTO_STORAGE "$DIR/.env")"
+  [ -n "$STORAGE" ] || STORAGE="$(env_value STRIX_STORAGE "$DIR/.env")"
   [ -n "$STORAGE" ] || STORAGE="$(env_value "${OLD_ENV}STORAGE" "$DIR/.env")"
   STORAGE="${STORAGE:-$DIR/data}"
   trim_slashes "$STORAGE"
@@ -459,7 +496,7 @@ uninstall() {
   fi
 
   if [ -z "$CONTAINERS$VOLUMES" ] && [ "$HAS_STORAGE" = 0 ] && [ "$HAS_DIR" = 0 ]; then
-    printf '\nVon Tyto ist auf diesem Server nichts zu finden (gesucht in %s).\n' "$DIR"
+    printf '\nVon Strix ist auf diesem Server nichts zu finden (gesucht in %s).\n' "$DIR"
     printf 'Liegt die Installation woanders: sh install.sh --uninstall --dir ORDNER\n'
     exit 0
   fi
@@ -489,7 +526,7 @@ uninstall() {
 
   printf '\n  %sEs bleibt%s\n' "$BOLD" "$RESET"
   note "Docker und alle anderen Container"
-  note "Sicherungen, die Tyto in einen eigenen Ordner geschrieben hat"
+  note "Sicherungen, die Strix in einen eigenen Ordner geschrieben hat"
   if [ "$KEEP_DATA" = 1 ]; then
     if [ "$HAS_STORAGE" = 1 ]; then
       note "Die Daten in $STORAGE (--keep-data)"
@@ -498,7 +535,7 @@ uninstall() {
       note "Die alten Docker-Volumes (--keep-data)"
     fi
   elif [ -d "$STORAGE" ] && [ "$HAS_STORAGE" = 0 ]; then
-    note "$STORAGE: der Ordner trägt keine Kennung von Tyto. Bitte von Hand löschen."
+    note "$STORAGE: der Ordner trägt keine Kennung von Strix. Bitte von Hand löschen."
   fi
 
   # ── Rückfrage ──
@@ -549,12 +586,12 @@ uninstall() {
   if [ "$KEEP_DATA" != 1 ] && { [ "$HAS_STORAGE" = 1 ] || [ -n "$VOLUMES" ]; }; then
     step "Daten"
     if [ "$HAS_STORAGE" = 1 ]; then
-      # Nur die Ordner, die Tyto angelegt hat. Liegt daneben etwas anderes,
+      # Nur die Ordner, die Strix angelegt hat. Liegt daneben etwas anderes,
       # etwa ein Ordner mit Sicherungen, bleibt es liegen.
-      for part in tyto "$OLD" haproxy acme postgres log run crowdsec; do
+      for part in strix $OLD_NAMES haproxy acme postgres log run crowdsec; do
         rm -rf "${STORAGE:?}/$part"
       done
-      rm -f "$STORAGE/$MARKER" "$STORAGE/.$OLD-storage"
+      rm -f "$STORAGE/$MARKER" "$STORAGE/.tyto-storage" "$STORAGE/.hapm-storage"
       remove_dir_if_empty "$STORAGE"
     fi
     for volume in $VOLUMES; do
@@ -572,7 +609,7 @@ uninstall() {
     remove_dir_if_empty "$DIR"
   fi
 
-  printf '\n%s%sTyto ist entfernt.%s Docker läuft weiter.\n\n' "$GREEN" "$BOLD" "$RESET"
+  printf '\n%s%sStrix ist entfernt.%s Docker läuft weiter.\n\n' "$GREEN" "$BOLD" "$RESET"
 
   # Die Shell des Aufrufers steht noch in einem Ordner, den es nicht mehr gibt.
   # Herausholen kann sie nur der Aufrufer selbst.
@@ -588,29 +625,26 @@ uninstall() {
 
 # ══ 5. Installieren ═══════════════════════════════════════════════════════════
 
-title "Tyto installieren"
+title "Strix installieren"
 note_gone_dir
 
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
 # ── Der Ordner ────────────────────────────────────────────────────────────────
-# Ohne Angabe: dort, wo Tyto schon läuft. Sonst die Vorgabe, auf Nachfrage.
+# Ohne Angabe: dort, wo Strix schon läuft. Sonst die Vorgabe, auf Nachfrage.
 # Gefragt wird als Erstes, nicht erst nach der Installation von Docker.
 if [ -z "$DIR" ]; then
-  DIR="$(installed_dir tyto)"
+  DIR="$(installed_dir strix)"
 fi
 
-# Eine Installation unter dem früheren Namen. $OLD_FROM ist ihr Ordner, bis sie umgestellt ist.
+# Eine Installation unter einem früheren Namen. $OLD_FROM ist ihr Ordner, bis sie umgestellt ist.
 OLD_FROM=""
 if [ -n "$DIR" ]; then
   trim_slashes "$DIR"
   DIR="$TRIMMED"
 else
-  DIR="$(installed_dir "$OLD")"
-  if [ -z "$DIR" ] && [ ! -f "$DEFAULT_DIR/docker-compose.yml" ] && is_old_install "$OLD_DIR"; then
-    DIR="$OLD_DIR"
-  fi
+  find_old_dir
   # Nach einem abgebrochenen Lauf kann sie schon im neuen Ordner liegen.
   if [ -z "$DIR" ] && is_old_install "$DEFAULT_DIR"; then
     DIR="$DEFAULT_DIR"
@@ -622,8 +656,8 @@ if [ -n "$DIR" ] && is_old_install "$DIR"; then
   if [ "$DIR" = "$OLD_DIR" ] && [ ! -e "$DEFAULT_DIR" ]; then
     DIR="$DEFAULT_DIR"
   fi
-elif docker inspect "$OLD-haproxy" >/dev/null 2>&1; then
-  fail "Auf diesem Server läuft Tyto schon, noch unter seinem früheren Namen." \
+elif old_haproxy_exists; then
+  fail "Auf diesem Server läuft Strix schon, noch unter einem früheren Namen." \
     "Seine docker-compose.yml ist nicht in ${DIR:-dem Ordner, den der Container nennt}." \
     "Bitte den Ordner nennen, in dem sie liegt: sh install.sh --dir ORDNER"
 fi
@@ -632,7 +666,7 @@ if [ -z "$DIR" ]; then
   DIR="$DEFAULT_DIR"
   if [ ! -f "$DIR/docker-compose.yml" ] && can_ask; then
     {
-      printf '\nWohin soll Tyto installiert werden?\n'
+      printf '\nWohin soll Strix installiert werden?\n'
       printf '%sDort liegen docker-compose.yml, .env und unter data/ alle Daten:%s\n' "$DIM" "$RESET"
       printf '%sKonfiguration, Zertifikate, Datenbank.%s\n\n' "$DIM" "$RESET"
     } >/dev/tty
@@ -650,9 +684,9 @@ if [ -f "$DIR/docker-compose.yml" ] || [ -n "$OLD_FROM" ]; then
 fi
 
 # Wo die Daten einer vorhandenen Installation liegen, ändert kein zweiter Lauf:
-# Tyto fände sie sonst nicht wieder und sähe aus wie frisch installiert.
+# Strix fände sie sonst nicht wieder und sähe aus wie frisch installiert.
 if [ "$EXISTING" = 1 ]; then
-  CURRENT="$(env_value TYTO_STORAGE "${OLD_FROM:-$DIR}/.env")"
+  CURRENT="$(env_value STRIX_STORAGE "${OLD_FROM:-$DIR}/.env")"
   [ -n "$CURRENT" ] || CURRENT="$(env_value "${OLD_ENV}STORAGE" "${OLD_FROM:-$DIR}/.env")"
   CURRENT="${CURRENT:-${OLD_FROM:-$DIR}/data}"
   if [ -n "$STORAGE" ] && [ "$STORAGE" != "$CURRENT" ]; then
@@ -660,7 +694,7 @@ if [ "$EXISTING" = 1 ]; then
       "Zum Umziehen:" \
       "  cd $DIR && docker compose down" \
       "  den Ordner verschieben" \
-      "  TYTO_STORAGE in $DIR/.env ändern" \
+      "  STRIX_STORAGE in $DIR/.env ändern" \
       "  docker compose up -d"
   fi
   STORAGE="$CURRENT"
@@ -741,10 +775,10 @@ fi
 # ── Ports 80 und 443 ──────────────────────────────────────────────────────────
 # HAProxy läuft im Netz des Servers und braucht beide. Lauscht dort schon ein
 # anderer Webserver, startet HAProxy nicht, und das sähe aus wie ein Fehler von
-# Tyto.
+# Strix.
 own_haproxy_running() {
-  for name in tyto-haproxy "$OLD-haproxy"; do
-    [ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || true)" != "true" ] || return 0
+  for name in strix $OLD_NAMES; do
+    [ "$(docker inspect -f '{{.State.Running}}' "$name-haproxy" 2>/dev/null || true)" != "true" ] || return 0
   done
   return 1
 }
@@ -775,14 +809,14 @@ if ! own_haproxy_running && command -v ss >/dev/null 2>&1; then
 fi
 
 # ── Umbenennung ───────────────────────────────────────────────────────────────
-# Container, Ordner und .env einer Installation unter dem früheren Namen. Datenbank und
-# haproxy.cfg stellt Tyto beim Start selbst um. Die Abbilder kommen vorher, damit die
+# Container, Ordner und .env einer Installation unter einem früheren Namen. Datenbank und
+# haproxy.cfg stellt Strix beim Start selbst um. Die Abbilder kommen vorher, damit die
 # Ziele nur so lange weg sind, wie der Tausch der Container dauert. Jeder Schritt lässt
 # sich wiederholen: bricht der Lauf ab, macht der nächste dort weiter.
 rename_installation() {
   [ -n "$OLD_FROM" ] || return 0
   step "Umstellung auf den neuen Namen"
-  note "Diese Installation trägt noch den früheren Namen von Tyto."
+  note "Diese Installation trägt noch einen früheren Namen von Strix."
 
   NEW_COMPOSE="$(mktemp)"
   curl -fsSL "$SOURCE/docker-compose.yml" -o "$NEW_COMPOSE" \
@@ -792,7 +826,7 @@ rename_installation() {
   OLD_IMAGE="$(env_value "${OLD_ENV}IMAGE" "$OLD_FROM/.env")"
   case "$OLD_IMAGE" in "ghcr.io/tjorvenhu/$OLD" | "ghcr.io/tjorvenhu/$OLD:"*) OLD_IMAGE="" ;; esac
   new_compose() {
-    env TYTO_STORAGE="$STORAGE" TYTO_IMAGE="$OLD_IMAGE" \
+    env STRIX_STORAGE="$STORAGE" STRIX_IMAGE="$OLD_IMAGE" \
       docker compose --env-file "$OLD_FROM/.env" -f "$NEW_COMPOSE" "$@"
   }
   if ! progress "Neue Abbilder werden geholt" new_compose pull; then
@@ -826,8 +860,8 @@ rename_installation() {
     mv "$OLD_FROM" "$DIR"
     note "$OLD_FROM liegt jetzt in $DIR."
   fi
-  if [ -d "$STORAGE/$OLD" ] && [ ! -e "$STORAGE/tyto" ]; then
-    mv "$STORAGE/$OLD" "$STORAGE/tyto"
+  if [ -d "$STORAGE/$OLD" ] && [ ! -e "$STORAGE/strix" ]; then
+    mv "$STORAGE/$OLD" "$STORAGE/strix"
   fi
   if [ -f "$STORAGE/.$OLD-storage" ]; then
     mv "$STORAGE/.$OLD-storage" "$STORAGE/$MARKER"
@@ -835,11 +869,11 @@ rename_installation() {
   # Das offizielle Abbild nennt die neue docker-compose.yml selbst. Ein eigenes bleibt.
   sed -i \
     -e "/^${OLD_ENV}IMAGE=ghcr.io\/tjorvenhu\/$OLD\(:.*\)\{0,1\}\$/d" \
-    -e "s|^$OLD_ENV|TYTO_|" \
-    -e "s|^TYTO_STORAGE=.*|TYTO_STORAGE=$STORAGE|" \
+    -e "s|^$OLD_ENV|STRIX_|" \
+    -e "s|^STRIX_STORAGE=.*|STRIX_STORAGE=$STORAGE|" \
     "$DIR/.env"
   if [ -f "$DIR/docker-compose.override.yml" ]; then
-    warn "$DIR/docker-compose.override.yml bitte prüfen: der Dienst heißt jetzt tyto."
+    warn "$DIR/docker-compose.override.yml bitte prüfen: der Dienst heißt jetzt strix."
   fi
   note "Einstellungen und Daten sind übernommen."
 }
@@ -876,34 +910,34 @@ if [ ! -f .env ]; then
   PORT="${PORT:-$DEFAULT_PORT}"
   ZONE="$(server_timezone)"
   {
-    printf 'TYTO_PORT=%s\n' "$PORT"
-    printf 'TYTO_STORAGE=%s\n' "$STORAGE"
+    printf 'STRIX_PORT=%s\n' "$PORT"
+    printf 'STRIX_STORAGE=%s\n' "$STORAGE"
     [ -z "$ZONE" ] || printf 'TZ=%s\n' "$ZONE"
-    [ -z "$IMAGE" ] || printf 'TYTO_IMAGE=%s\n' "$IMAGE"
+    [ -z "$IMAGE" ] || printf 'STRIX_IMAGE=%s\n' "$IMAGE"
   } >.env
   note ".env angelegt."
 else
   note ".env gibt es schon und bleibt, wie sie ist."
   # Von Hand geändert und ohne Zeilenende: was unten angehängt wird
-  # (TYTO_STORAGE), klebte sonst an ihrer letzten Zeile.
+  # (STRIX_STORAGE), klebte sonst an ihrer letzten Zeile.
   [ -z "$(tail -c 1 .env)" ] || printf '\n' >>.env
   WANTED="$PORT"
-  PORT="$(env_value TYTO_PORT .env)"
+  PORT="$(env_value STRIX_PORT .env)"
   PORT="${PORT:-$DEFAULT_PORT}"
   if [ -n "$WANTED" ] && [ "$WANTED" != "$PORT" ]; then
-    warn "Der Port bleibt $PORT. Ändern: TYTO_PORT in $DIR/.env, dann docker compose up -d."
+    warn "Der Port bleibt $PORT. Ändern: STRIX_PORT in $DIR/.env, dann docker compose up -d."
   fi
-  if [ -z "$(env_value TYTO_STORAGE .env)" ]; then
-    printf 'TYTO_STORAGE=%s\n' "$STORAGE" >>.env
+  if [ -z "$(env_value STRIX_STORAGE .env)" ]; then
+    printf 'STRIX_STORAGE=%s\n' "$STORAGE" >>.env
     note "Der Ordner der Daten steht jetzt in .env."
   fi
 fi
 
-# CrowdSec gehörte in früheren Fassungen dazu. Tyto nimmt es beim Start aus
+# CrowdSec gehörte in früheren Fassungen dazu. Strix nimmt es beim Start aus
 # haproxy.cfg, die Container räumt `--remove-orphans` unten weg.
-sed -i '/^TYTO_CROWDSEC=/d; /^TYTO_CROWDSEC_OFF=/d; /^TYTO_SPOA_PORT=/d; /^COMPOSE_PROFILES=crowdsec$/d; /^COMPOSE_PROFILES=$/d' .env
+sed -i '/^STRIX_CROWDSEC=/d; /^STRIX_CROWDSEC_OFF=/d; /^STRIX_SPOA_PORT=/d; /^COMPOSE_PROFILES=crowdsec$/d; /^COMPOSE_PROFILES=$/d' .env
 if [ -d "$STORAGE/crowdsec" ]; then
-  note "CrowdSec ist nicht mehr Teil von Tyto, die Schutzregeln ersetzen es."
+  note "CrowdSec ist nicht mehr Teil von Strix, die Schutzregeln ersetzen es."
   note "Seine Daten liegen noch in $STORAGE/crowdsec. Entfernen: rm -r $STORAGE/crowdsec"
 fi
 
@@ -911,15 +945,15 @@ mkdir -p "$STORAGE"
 # Dort liegen private Schlüssel. Die Container bekommen ihre Unterordner
 # einzeln eingebunden und brauchen den Zugang von außen nicht.
 chmod 700 "$STORAGE"
-# An dieser Kennung erkennt --uninstall, dass der Ordner Tyto gehört.
+# An dieser Kennung erkennt --uninstall, dass der Ordner Strix gehört.
 if [ ! -f "$STORAGE/$MARKER" ]; then
-  printf 'Daten von Tyto. Angelegt von install.sh.\n' >"$STORAGE/$MARKER"
+  printf 'Daten von Strix. Angelegt von install.sh.\n' >"$STORAGE/$MARKER"
 fi
 note "Daten liegen in $STORAGE."
 
 # ── Umzug aus den Volumes ─────────────────────────────────────────────────────
-# Bis 0.2.0 lagen die Daten in Docker-Volumes, noch unter dem früheren Namen. Die neue docker-compose.yml liest
-# sie aus dem Ordner: ohne Umzug stünde Tyto leer da.
+# Bis 0.2.0 lagen die Daten in Docker-Volumes, unter dem ersten Namen. Die neue docker-compose.yml liest
+# sie aus dem Ordner: ohne Umzug stünde Strix leer da.
 copy_volume() {
   docker run --rm --network none --entrypoint sh \
     -v "$1:/from:ro" -v "$2:/to" \
@@ -927,14 +961,14 @@ copy_volume() {
 }
 
 migrate_volumes() {
-  docker volume inspect "${OLD}_postgres-data" >/dev/null 2>&1 || return 0
+  docker volume inspect hapm_postgres-data >/dev/null 2>&1 || return 0
   [ ! -e "$STORAGE/postgres/PG_VERSION" ] || return 0
 
   step "Umzug aus den Docker-Volumes"
   HELPER=postgres:17-alpine
 
-  for pair in data:tyto haproxy-etc:haproxy haproxy-log:log acme:acme postgres-data:postgres; do
-    volume="${OLD}_${pair%%:*}"
+  for pair in data:strix haproxy-etc:haproxy haproxy-log:log acme:acme postgres-data:postgres; do
+    volume="hapm_${pair%%:*}"
     target="$STORAGE/${pair##*:}"
     docker volume inspect "$volume" >/dev/null 2>&1 || continue
     mkdir -p "$target"
@@ -947,13 +981,13 @@ migrate_volumes() {
     note "$volume nach $target"
   done
 
-  warn "Die alten Volumes bleiben liegen. Läuft Tyto danach wie gewohnt, räumt sie weg:"
-  note "  docker volume ls -q --filter label=com.docker.compose.project=$OLD | xargs docker volume rm"
+  warn "Die alten Volumes bleiben liegen. Läuft Strix danach wie gewohnt, räumt sie weg:"
+  note "  docker volume ls -q --filter label=com.docker.compose.project=hapm | xargs docker volume rm"
 }
 migrate_volumes
 
 # ── Starten ───────────────────────────────────────────────────────────────────
-step "Tyto starten"
+step "Strix starten"
 
 if ! progress "Abbilder werden geholt" docker compose pull; then
   # Ein lokal gebautes Abbild (--image) liegt in keiner Registry.
@@ -966,7 +1000,7 @@ if ! progress "Container werden gestartet" docker compose up -d --remove-orphans
     "Mehr sagt: cd $DIR && docker compose logs"
 fi
 
-# Bis zu drei Minuten: beim ersten Start richtet Tyto HAProxy und acme.sh ein.
+# Bis zu drei Minuten: beim ersten Start richtet Strix HAProxy und acme.sh ein.
 wait_until_healthy() {
   for _ in $(seq 1 90); do
     if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
@@ -979,8 +1013,8 @@ wait_until_healthy() {
 
 if ! progress "Warte auf die Oberfläche" wait_until_healthy; then
   docker compose ps >&2 || true
-  fail "Tyto antwortet nach drei Minuten nicht." \
-    "Mehr sagt: cd $DIR && docker compose logs tyto"
+  fail "Strix antwortet nach drei Minuten nicht." \
+    "Mehr sagt: cd $DIR && docker compose logs strix"
 fi
 
 # ── Fertig ────────────────────────────────────────────────────────────────────
@@ -995,7 +1029,7 @@ fi
 
 cat <<EOF
 
-${GREEN}${BOLD}Tyto läuft.${RESET}
+${GREEN}${BOLD}Strix läuft.${RESET}
 
     Oberfläche    ${BOLD}http://$ADDRESS:$PORT${RESET}
     Installation  $DIR

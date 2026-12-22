@@ -115,7 +115,7 @@ export function reasonFrom(answer: string, secrets: readonly string[]): string |
 
 function statusError(status: number, answer: string, request: ChannelRequest): ChannelError {
   if (status >= 300 && status < 400) {
-    return new ChannelError(msg('Status {status}: Der Server leitet weiter, und Tyto folgt keiner Weiterleitung.', { status }));
+    return new ChannelError(msg('Status {status}: Der Server leitet weiter, und Strix folgt keiner Weiterleitung.', { status }));
   }
   const reason = reasonFrom(answer, secretsOf(request)) ?? http.STATUS_CODES[status] ?? null;
   return new ChannelError(reason ? msg('Status {status}: {reason}', { status, reason }) : msg('Status {status}', { status }));
@@ -156,7 +156,7 @@ export function sendChannelRequest(request: ChannelRequest, timeoutMs = CHANNEL_
             ...request.headers,
             'Content-Type': 'application/json',
             'Content-Length': Buffer.byteLength(request.body),
-            'User-Agent': 'Tyto',
+            'User-Agent': 'Strix',
           },
           agent: false,
           ...(secure ? {} : { lookup: ownNetworkLookup }),

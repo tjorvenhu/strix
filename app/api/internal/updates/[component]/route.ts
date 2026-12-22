@@ -4,15 +4,15 @@ import { getClientIP, serviceActor } from '@/lib/audit';
 import { startComponentUpdate } from '@/lib/updates/actions';
 
 /**
- * Ein Update beginnen: `tyto` auf das neue Abbild, `haproxy` oder
- * `acme` auf die Fassung, die Tyto mitbringt (409,
+ * Ein Update beginnen: `strix` auf das neue Abbild, `haproxy` oder
+ * `acme` auf die Fassung, die Strix mitbringt (409,
  * wenn sie nicht abweicht). Dieselbe Funktion wie der Knopf auf der Seite
  * „Updates", also dieselben Regeln: immer nur ein Update, HAProxy erst nach
  * `haproxy -c` mit dem neuen Abbild, der alte Container kommt zurück, wenn der
  * neue nicht steht.
  *
  * Die Antwort trägt nur `runId`, der Lauf läuft abgekoppelt. Ein Update von
- * Tyto ersetzt den Container, der diese Anfrage beantwortet: die API ist dann
+ * Strix ersetzt den Container, der diese Anfrage beantwortet: die API ist dann
  * etwa eine Minute nicht erreichbar, und den Lauf schließt der neue Container
  * beim Start. Danach `GET ./runs/{runId}`.
  */

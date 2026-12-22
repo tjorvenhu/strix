@@ -4,7 +4,7 @@ import type { SSHConnectionConfig } from './ssh';
 import type { Server } from './types';
 
 /**
- * Die eine Maschine, die Tyto verwaltet.
+ * Die eine Maschine, die Strix verwaltet.
  *
  * `lib/haproxy/` fragt überall nach einem Server über seine Kennung. Es gibt
  * genau einen, und er steht in keiner Tabelle.
@@ -14,7 +14,7 @@ export const LOCAL_SERVER_ID = 'local';
 export function localServer(): Server {
   return {
     $id: LOCAL_SERVER_ID,
-    name: process.env.TYTO_NODE_NAME || os.hostname(),
+    name: process.env.STRIX_NODE_NAME || os.hostname(),
     host: '127.0.0.1',
     roleReverseProxy: true,
   };

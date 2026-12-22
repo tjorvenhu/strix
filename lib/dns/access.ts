@@ -23,7 +23,7 @@
 import { msg, type Message } from '../i18n/translate';
 
 /**
- * Die TSIG-Verfahren, die Tyto anbietet. HMAC-MD5 und HMAC-SHA1 fehlen mit
+ * Die TSIG-Verfahren, die Strix anbietet. HMAC-MD5 und HMAC-SHA1 fehlen mit
  * Absicht: RFC 8945 führt beide nur noch aus Rücksicht auf alte Installationen.
  */
 export const TSIG_ALGORITHMS = ['hmac-sha256', 'hmac-sha384', 'hmac-sha512'] as const;
@@ -38,7 +38,7 @@ export const DEFAULT_DNS_PORT = 53;
 export const DEFAULT_INFOBLOX_VIEW = 'default';
 
 /**
- * Die Fassung der WAPI, mit der Tyto die Appliance anspricht, wenn keine
+ * Die Fassung der WAPI, mit der Strix die Appliance anspricht, wenn keine
  * genannt ist. Dieselbe, die der acme.sh-Hook `dns_infoblox` fest benutzt:
  * eine Appliance, an der der Hook arbeitet, kennt sie.
  */

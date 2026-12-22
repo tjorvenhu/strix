@@ -1,104 +1,104 @@
 /* ── Einrichtungsassistent: Aussehen ──
  * Der Assistent ist die Anmeldekarte (`AuthCard`), nur breiter und mit der Schrittleiste.
  * Knöpfe, Felder, Flächen und Radien sind die der übrigen Oberfläche: keine Verläufe,
- * kein Schein, keine eigene Fassung eines Bausteins. Maße stehen in `app/tyto.css`
+ * kein Schein, keine eigene Fassung eines Bausteins. Maße stehen in `app/strix.css`
  * („Einrichtung“). Schrittleiste und Abschluss nimmt auch der Umzug der Adresse
  * (`components/system/AddressMoveWizard`). */
 
 /* ── Schritte ── */
 
-.tyto-stepper {
+.strix-stepper {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   margin-bottom: clamp(1rem, 3vh, 1.75rem);
 }
 
-.tyto-stepper-count { font-size: 0.75rem; color: var(--text-tertiary); }
+.strix-stepper-count { font-size: 0.75rem; color: var(--text-tertiary); }
 
-.tyto-stepper ol {
+.strix-stepper ol {
   position: relative; display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr));
   width: 100%; margin: 0; padding: 0; list-style: none;
 }
 
 /* Die Linie verbindet die Mitten des ersten und letzten Punkts. */
-.tyto-stepper ol::before,
-.tyto-stepper ol::after {
+.strix-stepper ol::before,
+.strix-stepper ol::after {
   content: ""; position: absolute; top: 12px; height: 2px;
   left: calc(100% / var(--count) / 2);
 }
 
-.tyto-stepper ol::before { right: calc(100% / var(--count) / 2); background: var(--border); }
+.strix-stepper ol::before { right: calc(100% / var(--count) / 2); background: var(--border); }
 
-.tyto-stepper ol::after {
+.strix-stepper ol::after {
   width: calc((100% - 100% / var(--count)) * var(--fill)); background: var(--accent);
   transition: width var(--shell-slow) ease-out;
 }
 
-.tyto-stepper li { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.strix-stepper li { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 
-.tyto-stepper-dot {
+.strix-stepper-dot {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
   border: 2px solid var(--border-strong); background: var(--surface);
   font-size: 0.75rem; font-weight: 600; color: var(--text-tertiary);
   transition: background-color var(--shell-slow) ease-out, border-color var(--shell-slow) ease-out, color var(--shell-slow) ease-out;
 }
 
-.tyto-stepper li.is-done .tyto-stepper-dot { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+.strix-stepper li.is-done .strix-stepper-dot { border-color: var(--accent); background: var(--accent); color: var(--surface); }
 
-.tyto-stepper li.is-current .tyto-stepper-dot { border-color: var(--accent); color: var(--accent); }
+.strix-stepper li.is-current .strix-stepper-dot { border-color: var(--accent); color: var(--accent); }
 
-.tyto-stepper-label {
+.strix-stepper-label {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 0.75rem; color: var(--text-tertiary);
 }
 
-.tyto-stepper li.is-done .tyto-stepper-label { color: var(--text-secondary); }
+.strix-stepper li.is-done .strix-stepper-label { color: var(--text-secondary); }
 
-.tyto-stepper li.is-current .tyto-stepper-label { color: var(--text); font-weight: 600; }
+.strix-stepper li.is-current .strix-stepper-label { color: var(--text); font-weight: 600; }
 
 @media (max-width: 560px) {
-  .tyto-stepper li:not(.is-current) .tyto-stepper-label { visibility: hidden; }
+  .strix-stepper li:not(.is-current) .strix-stepper-label { visibility: hidden; }
 }
 
 /* ── Unter einem Schritt ──
  * Der Hauptknopf über die ganze Breite, darunter Zurück und Später nebeneinander. Im
  * Markup steht Zurück zuerst (es kommt aus der Seite), `order` stellt den Hauptknopf nach oben. */
-.tyto-setup-more { align-self: center; }
+.strix-setup-more { align-self: center; }
 
-.tyto-setup-nav { display: flex; flex-wrap: wrap; gap: 10px; margin-top: clamp(0px, 1vh, 0.5rem); }
+.strix-setup-nav { display: flex; flex-wrap: wrap; gap: 10px; margin-top: clamp(0px, 1vh, 0.5rem); }
 
-.tyto-setup-nav .auth-submit { order: -1; flex: 1 1 100%; margin-top: 0; }
+.strix-setup-nav .auth-submit { order: -1; flex: 1 1 100%; margin-top: 0; }
 
-.tyto-setup-nav .tyto-setup-back,
-.tyto-setup-nav .tyto-setup-later { flex: 1 1 0; min-height: 2.625rem; justify-content: center; }
+.strix-setup-nav .strix-setup-back,
+.strix-setup-nav .strix-setup-later { flex: 1 1 0; min-height: 2.625rem; justify-content: center; }
 
 /* ── Fertig ──
  * Die neue Adresse steht groß in einer Fläche, darunter der Weg dorthin. */
-.tyto-done { display: flex; flex-direction: column; gap: 1rem; }
+.strix-done { display: flex; flex-direction: column; gap: 1rem; }
 
-.tyto-done-address {
+.strix-done-address {
   display: flex; align-items: center; gap: 0.875rem; padding: 1rem 1.125rem;
   border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-muted);
 }
 
-.tyto-done-address > svg { flex-shrink: 0; color: var(--success); }
+.strix-done-address > svg { flex-shrink: 0; color: var(--success); }
 
-.tyto-done-address > div { display: grid; min-width: 0; }
+.strix-done-address > div { display: grid; min-width: 0; }
 
-.tyto-done-address small { font-size: 0.8125rem; color: var(--text-secondary); }
+.strix-done-address small { font-size: 0.8125rem; color: var(--text-secondary); }
 
-.tyto-done-address strong { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
+.strix-done-address strong { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
 
-.tyto-done .auth-hint,
-.tyto-done .form-hint { margin: 0; text-align: center; }
+.strix-done .auth-hint,
+.strix-done .form-hint { margin: 0; text-align: center; }
 
-.tyto-done-list { display: grid; gap: 0.625rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
+.strix-done-list { display: grid; gap: 0.625rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
 
-.tyto-done-list li { display: flex; align-items: flex-start; gap: 0.625rem; }
+.strix-done-list li { display: flex; align-items: flex-start; gap: 0.625rem; }
 
-.tyto-done-list svg { flex-shrink: 0; margin-top: 3px; color: var(--success); }
+.strix-done-list svg { flex-shrink: 0; margin-top: 3px; color: var(--success); }
 
-.tyto-done-list .is-failed svg { color: var(--danger); }
+.strix-done-list .is-failed svg { color: var(--danger); }
 
 @media (prefers-reduced-motion: reduce) {
-  .tyto-stepper ol::after { transition: none; }
+  .strix-stepper ol::after { transition: none; }
 }

@@ -8,10 +8,10 @@
  *
  * ── Was hier gezeigt wird und in `tests/dns/` nicht ──
  *
- * Die Tests rechnen nach, welche Bytes hinausgehen und was Tyto aus einer
+ * Die Tests rechnen nach, welche Bytes hinausgehen und was Strix aus einer
  * Antwort liest, gegen einen nachgestellten Nameserver. Ob ein echter
  * Nameserver die Unterschrift annimmt, die Vorbedingungen so auslegt und die
- * Antwort so unterschreibt, wie Tyto sie prüft, sagt nur der Nameserver:
+ * Antwort so unterschreibt, wie Strix sie prüft, sagt nur der Nameserver:
  *
  *  - Die Zone zu einer Domain wird gefunden, eine fremde Domain nicht.
  *  - Ein falsches Geheimnis, ein unbekannter Schlüssel und ein Schlüssel ohne
@@ -21,12 +21,12 @@
  *  - Ein Stern in der Zone (`*.wild`) gilt nicht als Eintrag des Namens.
  *
  * Der zweite Teil lässt den Hook von acme.sh (`dns_nsupdate`) mit genau den
- * Zeilen und der Schlüsseldatei arbeiten, die Tyto ablegt
+ * Zeilen und der Schlüsseldatei arbeiten, die Strix ablegt
  * (`lib/haproxy/dns-credentials.ts`): den TXT-Eintrag setzen und entfernen,
  * mit dem `nsupdate` aus dem Container.
  *
  * Der dritte Teil stellt ein Zertifikat aus und erneuert es: acme.sh in einem
- * Container wie dem von Tyto, Pebble als Zertifizierungsstelle, BIND als
+ * Container wie dem von Strix, Pebble als Zertifizierungsstelle, BIND als
  * Nameserver. Er zeigt, dass acme.sh mit der festen Wartezeit (`--dnssleep`)
  * nicht bei öffentlichen Resolvern nachfragt, dass die Erneuerung genauso
  * wartet, und dass eine eigene Zertifizierungsstelle über `TRUST_SYNC` bei
@@ -62,16 +62,16 @@ import {
 } from '../lib/haproxy/dns-credentials';
 import { buildCommand } from '../lib/shell';
 
-const IMAGE = process.env.TYTO_VERIFY_BIND_IMAGE ?? 'internetsystemsconsortium/bind9:9.20';
-const PEBBLE_IMAGE = process.env.TYTO_VERIFY_PEBBLE_IMAGE ?? 'ghcr.io/letsencrypt/pebble:latest';
-/** Dasselbe Abbild, auf dem Tyto läuft (`NODE_IMAGE` im Dockerfile). */
-const CLIENT_IMAGE = process.env.TYTO_VERIFY_CLIENT_IMAGE ?? 'node:24-bookworm-slim';
-const PREFIX = process.env.TYTO_VERIFY_PREFIX ?? 'tyto-dns-verify';
+const IMAGE = process.env.STRIX_VERIFY_BIND_IMAGE ?? 'internetsystemsconsortium/bind9:9.20';
+const PEBBLE_IMAGE = process.env.STRIX_VERIFY_PEBBLE_IMAGE ?? 'ghcr.io/letsencrypt/pebble:latest';
+/** Dasselbe Abbild, auf dem Strix läuft (`NODE_IMAGE` im Dockerfile). */
+const CLIENT_IMAGE = process.env.STRIX_VERIFY_CLIENT_IMAGE ?? 'node:24-bookworm-slim';
+const PREFIX = process.env.STRIX_VERIFY_PREFIX ?? 'strix-dns-verify';
 const NAME = `${PREFIX}-bind`;
 const PEBBLE = `${PREFIX}-pebble`;
 const CLIENT = `${PREFIX}-acme`;
 const NETWORK = `${PREFIX}-net`;
-const PORT = Number(process.env.TYTO_VERIFY_DNS_PORT ?? 15353);
+const PORT = Number(process.env.STRIX_VERIFY_DNS_PORT ?? 15353);
 
 const KEY_SECRET = 'c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMzQ=';
 const OTHER_SECRET = 'YW5vdGhlci1zZWNyZXQtYW5vdGhlci1zZWNyZXQtYW5vdGhlci1zZWNyZXQtMTIzNDU2Nzg5MA==';
@@ -84,9 +84,9 @@ const NAMED_CONF = `options {
   allow-query { any; };
   dnssec-validation no;
 };
-key "tyto-key" { algorithm hmac-sha256; secret "${KEY_SECRET}"; };
+key "strix-key" { algorithm hmac-sha256; secret "${KEY_SECRET}"; };
 key "other-key" { algorithm hmac-sha512; secret "${OTHER_SECRET}"; };
-zone "example.test" { type primary; file "/var/lib/bind/example.test.zone"; allow-update { key "tyto-key"; }; };
+zone "example.test" { type primary; file "/var/lib/bind/example.test.zone"; allow-update { key "strix-key"; }; };
 zone "policy.test" { type primary; file "/var/lib/bind/policy.test.zone"; update-policy { grant other-key zonesub ANY; }; };
 zone "closed.test" { type primary; file "/var/lib/bind/closed.test.zone"; };
 `;
@@ -108,7 +108,7 @@ const access = (over: Partial<Rfc2136Access> = {}): string =>
   packAccess({
     server: '127.0.0.1',
     port: PORT,
-    keyName: 'tyto-key',
+    keyName: 'strix-key',
     algorithm: 'hmac-sha256',
     secret: KEY_SECRET,
     ...over,
@@ -152,7 +152,7 @@ async function waitForBind(): Promise<void> {
 }
 
 async function provider(): Promise<void> {
-  console.log('\nTyto gegen BIND (lib/dns/rfc2136.ts)');
+  console.log('\nStrix gegen BIND (lib/dns/rfc2136.ts)');
 
   const found = await rfc2136.listZones(access(), 'app.sub.example.test');
   check('die Zone zu einer Domain wird gefunden', found.length === 1 && found[0].name === 'example.test', JSON.stringify(found));
@@ -190,7 +190,7 @@ async function provider(): Promise<void> {
   const star = await read('*.wild.example.test');
   check('der Stern selbst auch', describe(star) === 'CNAME example.test', describe(star));
 
-  const cname = { type: 'CNAME', name: 'app.example.test', content: 'example.test', ttl: null, comment: 'TYTO' };
+  const cname = { type: 'CNAME', name: 'app.example.test', content: 'example.test', ttl: null, comment: 'STRIX' };
   const created = await rfc2136.createRecord(access(), ZONE, cname);
   check('CNAME anlegen', created.type === 'CNAME' && created.content === 'example.test' && created.ttl === 3600, JSON.stringify(created));
   check('und wieder lesen', describe(await read('app.example.test')) === 'CNAME example.test');
@@ -293,7 +293,7 @@ function putCredentials(input: DnsCredentialInput, container: string): void {
   const provider = findDnsProvider(input.hook)!;
   for (const file of credentialFiles(input)) {
     const written = inContainer(writeCredentialFileCommand(file.path), file.content ?? '', container);
-    check(`Tyto legt ${file.path} ab`, written.ok, written.output);
+    check(`Strix legt ${file.path} ab`, written.ok, written.output);
   }
   const lines = inContainer(
     writeCredentialsCommand(credentialNamesToClear(provider, false), plainNamesToClear(provider)),
@@ -308,7 +308,7 @@ const nsupdateInput = (server: string): DnsCredentialInput => ({
   values: {
     NSUPDATE_SERVER: server,
     NSUPDATE_SERVER_PORT: '',
-    TSIG_NAME: 'tyto-key',
+    TSIG_NAME: 'strix-key',
     TSIG_ALGORITHM: '',
     TSIG_SECRET: KEY_SECRET,
   },
@@ -316,14 +316,14 @@ const nsupdateInput = (server: string): DnsCredentialInput => ({
 });
 
 function acmeHook(dir: string): Promise<void> {
-  console.log('\nacme.sh gegen BIND (dns_nsupdate mit den Zeilen von Tyto)');
+  console.log('\nacme.sh gegen BIND (dns_nsupdate mit den Zeilen von Strix)');
   const prepared = installAcme(dir, NAME);
   check('acme.sh liegt im Container', prepared.ok, prepared.output);
 
   const input = nsupdateInput('127.0.0.1');
   const nsupdate = findDnsProvider(input.hook)!;
   putCredentials(input, NAME);
-  const mode = inContainer('stat -c %a /root/.acme.sh/tyto-nsupdate.key');
+  const mode = inContainer('stat -c %a /root/.acme.sh/strix-nsupdate.key');
   check('die Schlüsseldatei ist nur für root lesbar', mode.output === '600', mode.output);
 
   // acme.sh endet mit `main "$@"`: ohne Argumente zeigt es die Hilfe und
@@ -332,10 +332,10 @@ function acmeHook(dir: string): Promise<void> {
     `export LE_WORKING_DIR=/root/.acme.sh; . /root/.acme.sh/acme.sh >/dev/null 2>&1; _initpath; . /root/.acme.sh/dnsapi/dns_nsupdate.sh; ${call}`;
   const name = '_acme-challenge.app.example.test';
   return (async () => {
-    const added = inContainer(harness(`dns_nsupdate_add ${name} tyto-verify-token`));
+    const added = inContainer(harness(`dns_nsupdate_add ${name} strix-verify-token`));
     check('der Hook setzt den TXT-Eintrag', added.ok, added.output.slice(-300));
     const seen = await rfc2136.listRecords(access(), ZONE, [name]);
-    check('und er steht in der Zone', describe(seen) === 'TXT tyto-verify-token', describe(seen));
+    check('und er steht in der Zone', describe(seen) === 'TXT strix-verify-token', describe(seen));
     const removed = inContainer(harness(`dns_nsupdate_rm ${name}`));
     check('der Hook entfernt ihn wieder', removed.ok && (await rfc2136.listRecords(access(), ZONE, [name])).length === 0, removed.output.slice(-300));
     const saved = inContainer("grep -c '^SAVED_NSUPDATE_KEY=' /root/.acme.sh/account.conf");
@@ -348,8 +348,8 @@ function acmeHook(dir: string): Promise<void> {
 }
 
 /**
- * Ein Zertifikat ausstellen und erneuern, mit allem, was Tyto dafür ablegt:
- * acme.sh in einem Container wie dem von Tyto (Debian, `curl`, `nsupdate`),
+ * Ein Zertifikat ausstellen und erneuern, mit allem, was Strix dafür ablegt:
+ * acme.sh in einem Container wie dem von Strix (Debian, `curl`, `nsupdate`),
  * Pebble als Zertifizierungsstelle, die den TXT-Eintrag beim BIND nachfragt.
  *
  * Gezeigt wird, was sonst erst auf einem Server auffiele: dass acme.sh mit
@@ -398,7 +398,7 @@ async function issue(dir: string): Promise<void> {
   const minica = readFileSync(join(dir, 'minica.pem'), 'utf8');
   const stored = inContainer(writeCredentialFileCommand(`${TRUST_DIR}/pebble.pem`), minica, CLIENT);
   const synced = inContainer(TRUST_SYNC, '', CLIENT);
-  check('Tyto legt die Stelle ab und in den Bestand des Containers', stored.ok && synced.ok, `${stored.output} ${synced.output}`);
+  check('Strix legt die Stelle ab und in den Bestand des Containers', stored.ok && synced.ok, `${stored.output} ${synced.output}`);
   const trusted = inContainer(`curl -fsS ${DIRECTORY} >/dev/null`, '', CLIENT);
   check('danach vertraut curl ihr', trusted.ok, trusted.output.slice(-200));
 
@@ -455,7 +455,7 @@ async function main(): Promise<void> {
     process.exit(2);
   }
 
-  const dir = mkdtempSync(join(tmpdir(), 'tyto-dns-'));
+  const dir = mkdtempSync(join(tmpdir(), 'strix-dns-'));
   remove(NAME, PEBBLE, CLIENT);
   try {
     docker(['network', 'rm', NETWORK]);

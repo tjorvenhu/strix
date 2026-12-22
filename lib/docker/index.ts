@@ -1,9 +1,9 @@
 /**
  * Die beiden Container des Stacks, wie die Anwendung sie sieht.
  *
- * Die Engine selbst steht in `engine.mjs` (ohne Build, weil `bin/tyto-ctl.mjs`
+ * Die Engine selbst steht in `engine.mjs` (ohne Build, weil `bin/strix-ctl.mjs`
  * sie ebenfalls benutzt). Hier steht, welche Container gemeint sind und was
- * Tyto über sie wissen will.
+ * Strix über sie wissen will.
  */
 
 import fs from 'node:fs';
@@ -15,15 +15,15 @@ export { engine };
 export { DockerError } from './engine.mjs';
 
 export function haproxyContainerName(): string {
-  return process.env.TYTO_HAPROXY_CONTAINER || 'tyto-haproxy';
+  return process.env.STRIX_HAPROXY_CONTAINER || 'strix-haproxy';
 }
 
 let ownId: string | null | undefined;
 
-/** Der Container, in dem Tyto selbst läuft. `null` außerhalb von Docker. */
+/** Der Container, in dem Strix selbst läuft. `null` außerhalb von Docker. */
 export function ownContainer(): string | null {
   if (ownId === undefined) {
-    ownId = process.env.TYTO_CONTAINER || engine.ownContainerId((p) => fs.readFileSync(p, 'utf8'));
+    ownId = process.env.STRIX_CONTAINER || engine.ownContainerId((p) => fs.readFileSync(p, 'utf8'));
   }
   return ownId;
 }

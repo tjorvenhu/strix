@@ -13,8 +13,8 @@
  *
  * Farben, Logo und die drei Texte der Abfrage (Überschrift, Text, Knopf)
  * kommen aus dem gespeicherten Design (`page-design.ts`), wenn es „Selbst
- * gestalten“ ist. Bei der Seite von Tyto und bei eigenem HTML für die
- * Fehlerseiten bleibt die Abfrage die von Tyto (`builtInDesign`): sie braucht
+ * gestalten“ ist. Bei der Seite von Strix und bei eigenem HTML für die
+ * Fehlerseiten bleibt die Abfrage die von Strix (`builtInDesign`): sie braucht
  * ein Formular, das die Regel in `haproxy.cfg` versteht. Logo, Name und
  * Akzentfarbe der Darstellung kommen in jeder Art dazu, soweit das Design sie
  * nicht selbst setzt (`page-brand.ts`).
@@ -23,7 +23,7 @@
  * (`page-design-apply.ts`) und vor jedem Schreibvorgang am Reverse-Proxy
  * (`ensureLockPages` in `provision.ts`): dort über die Prüfsumme, also nur bei
  * einer Abweichung. So kommt auch eine neue Fassung der Vorlage an, nach einem
- * neuen Abbild von Tyto mit dem nächsten Vorgang.
+ * neuen Abbild von Strix mit dem nächsten Vorgang.
  */
 
 import {
@@ -50,7 +50,7 @@ export const LOCK_PAGE_MAX_BYTES = PAGE_MAX_BYTES;
 
 export type LockPageKind = keyof typeof LOCK_PAGE_FILES;
 
-/** Die Texte, wie Tyto sie ohne eigenes Design schreibt. Deutsch, die Schlüssel für `lockPageDefaults`. */
+/** Die Texte, wie Strix sie ohne eigenes Design schreibt. Deutsch, die Schlüssel für `lockPageDefaults`. */
 export const LOCK_PAGE_DEFAULTS = {
   title: msgid('Geschützter Bereich'),
   subtitle: msgid('Diese Seite ist mit einem Passwort geschützt.'),

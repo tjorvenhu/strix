@@ -30,7 +30,7 @@ const PROBE_MS = 120_000;
 
 /** Meldung für „es gibt kein Log": eine Auskunft, keine Null. */
 export const NO_LOG = msgid(
-  'Es wurde kein HAProxy-Log gefunden. Tyto schreibt das Log des HAProxy-Containers nach /var/log/haproxy/haproxy.log mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert oder läuft nicht.'
+  'Es wurde kein HAProxy-Log gefunden. Strix schreibt das Log des HAProxy-Containers nach /var/log/haproxy/haproxy.log mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert oder läuft nicht.'
 );
 
 export async function analyseLog(

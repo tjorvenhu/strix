@@ -67,9 +67,9 @@ describe('switchExperimental', () => {
   });
 
   it('nimmt mit einer Zeile von Hand auch den ganzen Block heraus', async () => {
-    const edited = (await configured()).replace('# Schutzregeln\n', '# Schutzregeln\n    acl tyto_shield_free path /von-hand\n');
+    const edited = (await configured()).replace('# Schutzregeln\n', '# Schutzregeln\n    acl strix_shield_free path /von-hand\n');
     const { syncShield } = await import('@/lib/haproxy/config');
-    expect(syncShield(edited, { newKey: 'k'.repeat(48), freeHost: null, paused: true })).not.toContain('tyto_listed');
+    expect(syncShield(edited, { newKey: 'k'.repeat(48), freeHost: null, paused: true })).not.toContain('strix_listed');
   });
 
   it('schaltet nicht um, wenn die Datei nicht lesbar ist: die Einstellungen wären verloren', async () => {

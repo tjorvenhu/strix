@@ -1,79 +1,79 @@
-/* Regeln, die es nur in Tyto gibt: Übersicht, Updates, Konto. */
+/* Regeln, die es nur in Strix gibt: Übersicht, Updates, Konto. */
 
 /* ── Hinweisfläche mit Handlung ──
  * Eine `.alert`, die mehr trägt als einen Satz: Überschrift und
  * Erklärung, rechts Knöpfe, darunter über die ganze Breite eine Ausgabe oder
  * eine Liste von Schritten. Für die Zustände oben auf der Übersicht und die
  * Übergabe auf der Seite „Updates". */
-.tyto-flag { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
+.strix-flag { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
 
-.tyto-flag-body { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.strix-flag-body { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 
-.tyto-flag-body strong { font-weight: 600; }
+.strix-flag-body strong { font-weight: 600; }
 
 /* Die Meldung des Systems unter der eigenen Erklärung, wörtlich und deshalb in Festbreite. */
-.tyto-flag-reason { font-family: var(--font-mono); font-size: 0.75rem; opacity: 0.85; }
+.strix-flag-reason { font-family: var(--font-mono); font-size: 0.75rem; opacity: 0.85; }
 
 /* Ohne `margin-left: auto`: der Text daneben wächst und schiebt die Knöpfe in
    derselben Zeile nach rechts. Brechen sie um, stehen sie links unter dem
    Text (eingerückt um das Symbol), nicht rechtsbündig in einer eigenen Reihe. */
-.tyto-flag-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tyto-flag > svg ~ .tyto-flag-actions { padding-left: 26px; }
+.strix-flag-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strix-flag > svg ~ .strix-flag-actions { padding-left: 26px; }
 
-.tyto-flag-detail { flex: 0 0 100%; min-width: 0; }
+.strix-flag-detail { flex: 0 0 100%; min-width: 0; }
 
 /* ── Schritte eines Laufs ──
  * Untereinander, mit Ergebnis je Schritt. Die Reihe aus Kreisen (`.run-steps`)
  * passt hier nicht: ein Update hat je Bestandteil andere Schritte, und jeder
  * trägt einen Text, der gelesen werden soll. */
-.tyto-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.strix-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 
-.tyto-step { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8125rem; line-height: 1.45; }
+.strix-step { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8125rem; line-height: 1.45; }
 
-.tyto-step > svg { flex-shrink: 0; margin-top: 3px; }
+.strix-step > svg { flex-shrink: 0; margin-top: 3px; }
 
-.tyto-step.is-ok > svg { color: var(--success); }
+.strix-step.is-ok > svg { color: var(--success); }
 
-.tyto-step.is-failed > svg { color: var(--danger); }
+.strix-step.is-failed > svg { color: var(--danger); }
 
-.tyto-step.is-running > svg { color: var(--accent); }
+.strix-step.is-running > svg { color: var(--accent); }
 
-.tyto-step.is-pending { color: var(--text-tertiary); }
+.strix-step.is-pending { color: var(--text-tertiary); }
 
-.tyto-step-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.strix-step-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
-.tyto-step-label { font-weight: 500; }
+.strix-step-label { font-weight: 500; }
 
-.tyto-step.is-running .tyto-step-label { font-weight: 600; }
+.strix-step.is-running .strix-step-label { font-weight: 600; }
 
-.tyto-step-detail {
+.strix-step-detail {
   font-size: 0.75rem; color: var(--text-secondary);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 
 /* Die aufgeklappten Schritte einer Zeile der Historie. */
-.table tr.tyto-run-detail td,
-.table tr.tyto-run-detail:hover td { background: var(--surface-muted); padding-top: 1rem; padding-bottom: 1rem; }
+.table tr.strix-run-detail td,
+.table tr.strix-run-detail:hover td { background: var(--surface-muted); padding-top: 1rem; padding-bottom: 1rem; }
 
 /* ── Übersicht ──
  * Zwei Karten nebeneinander, die breite links. `.dash-cols` ist für genau vier
  * gleich breite gedacht. */
-.tyto-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
+.strix-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
 
 /* Darunter wird die breite Spalte zu schmal für ihre Tabelle. */
 @media (max-width: 1240px) {
-  .tyto-cols { grid-template-columns: minmax(0, 1fr); }
+  .strix-cols { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Symbol und Name eines Bestandteils in der ersten Spalte. */
-.tyto-part { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.strix-part { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-.tyto-actions-end { justify-content: flex-end; }
+.strix-actions-end { justify-content: flex-end; }
 
-.tyto-muted { color: var(--text-secondary); }
+.strix-muted { color: var(--text-secondary); }
 
 /* Zeilen einer Liste in einer Karte schließen mit deren Rand ab. */
-.tyto-list .activity-row { padding-left: 0; padding-right: 0; }
+.strix-list .activity-row { padding-left: 0; padding-right: 0; }
 
 /* ── Live-Kennzahlen (Übersicht und Statistik) ──
  * Sechs Kacheln: in voller Breite eine Reihe, darunter drei und zwei Spalten,
@@ -95,7 +95,7 @@
   background: var(--text-tertiary);
 }
 
-.live-kpis-dot.is-live { background: var(--success); animation: tyto-breathe 2.4s ease-in-out infinite; }
+.live-kpis-dot.is-live { background: var(--success); animation: strix-breathe 2.4s ease-in-out infinite; }
 
 .live-kpis-dot.is-stale { background: var(--warning); }
 
@@ -119,268 +119,268 @@
 }
 
 /* ── Updates ── */
-.tyto-version { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.strix-version { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 
-.tyto-digest { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-tertiary); cursor: help; }
+.strix-digest { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-tertiary); cursor: help; }
 
 /* Ein Digest hat 71 Zeichen. In einer Zeile ragte er aus der Karte. */
-.tyto-digest[data-tooltip]::before {
+.strix-digest[data-tooltip]::before {
   width: max-content; max-width: 15rem;
   white-space: normal; overflow-wrap: anywhere; text-align: left;
 }
 
 /* Schalter und Uhrzeit nebeneinander, die Uhrzeit so schmal wie ihr Inhalt. */
-.tyto-auto { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.strix-auto { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
 
-.tyto-auto-switch { flex: 1 1 22rem; cursor: pointer; }
+.strix-auto-switch { flex: 1 1 22rem; cursor: pointer; }
 
-.tyto-auto-time { flex: 0 0 10rem; }
+.strix-auto-time { flex: 0 0 10rem; }
 
 /* ── Sicherung ──
- * „Aufbewahren" neben Schalter und Uhrzeit (`.tyto-auto`). Breiter als die
+ * „Aufbewahren" neben Schalter und Uhrzeit (`.strix-auto`). Breiter als die
  * Uhrzeit, weil darunter steht, was mit älteren Sicherungen geschieht. */
-.tyto-auto-keep { flex: 0 1 16rem; }
+.strix-auto-keep { flex: 0 1 16rem; }
 
 /* ── Allgemein, Benachrichtigungen ──
  * Knöpfe unter einem Formular in einer Karte, links wie die Felder darüber.
  * `.page-actions` rückt nach rechts und gehört in den Seitenkopf. */
-.tyto-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strix-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* Ein Schalter je Zeile: Name und Satz links, Schalter rechts, Linie dazwischen.
    `.form-subsection` wäre ein Kasten je Ereignis, bei zehn Ereignissen eine Wand. */
-.tyto-switch-list { display: flex; flex-direction: column; }
+.strix-switch-list { display: flex; flex-direction: column; }
 
-.tyto-switch-row {
+.strix-switch-row {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 12px 0; border-bottom: 1px solid var(--border); cursor: pointer;
 }
 
-.tyto-switch-row:last-child { border-bottom: none; }
+.strix-switch-row:last-child { border-bottom: none; }
 
-.tyto-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.strix-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* Kanäle: Name und Dienst untereinander, der Grund eines Fehlers unter dem Zustand. */
-.tyto-channel-name,
-.tyto-channel-state { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; overflow-wrap: break-word; }
+.strix-channel-name,
+.strix-channel-state { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; overflow-wrap: break-word; }
 
 /* Die Ereignisse im Dialog eines Kanals: eine Gruppe je Spalte, solange zwei nebeneinander passen. */
-.tyto-channel-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px 32px; align-items: start; }
+.strix-channel-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px 32px; align-items: start; }
 
-.tyto-channel-events-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.strix-channel-events-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 
 /* ── Konto ──
  * Die Karte „Passkeys", solange ihre Voraussetzungen fehlen: rot hinterlegt,
  * wie `.entity-card.is-danger`, und mit der Liste dessen, was einzurichten ist. */
-.card.tyto-card-blocked { border-color: var(--danger); background: var(--danger-light); }
+.card.strix-card-blocked { border-color: var(--danger); background: var(--danger-light); }
 
-.tyto-requirements { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.strix-requirements { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
-.tyto-requirements li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.strix-requirements li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 
-.tyto-requirements a { font-weight: 600; color: var(--danger-fg); text-decoration: underline; }
+.strix-requirements a { font-weight: 600; color: var(--danger-fg); text-decoration: underline; }
 
-.tyto-requirements span { color: var(--text-secondary); font-size: 0.875rem; }
+.strix-requirements span { color: var(--text-secondary); font-size: 0.875rem; }
 
 /* ── Einrichtung ──
  * Der Assistent steht in der Anmeldekarte, braucht aber mehr Breite als ein
  * Anmeldeformular: Auswahlkarten und die Schritte des Ausführens. */
-.tyto-setup .auth-card { max-width: 46rem; }
+.strix-setup .auth-card { max-width: 46rem; }
 
 /* Ein Schritt soll möglichst ohne Scrollen ins Fenster passen. Die festen
  * Abstände der Anmeldekarte sind für ein Formular mit zwei Feldern gemacht;
  * hier folgen sie der Höhe des Fensters und erreichen ihren Wert erst auf
  * einem hohen Bildschirm. Die Breite nutzen zweispaltige Felder und Auswahlkarten. */
-.tyto-setup.auth-page { padding: clamp(0.75rem, 3vh, 1.5rem); }
+.strix-setup.auth-page { padding: clamp(0.75rem, 3vh, 1.5rem); }
 
-.tyto-setup .auth-card { padding: clamp(1.25rem, 4.5vh, 2.5rem) clamp(1.25rem, 5vw, 2.5rem); }
+.strix-setup .auth-card { padding: clamp(1.25rem, 4.5vh, 2.5rem) clamp(1.25rem, 5vw, 2.5rem); }
 
-.tyto-setup .auth-logo { margin-bottom: clamp(0.5rem, 2.5vh, 1.5rem); }
+.strix-setup .auth-logo { margin-bottom: clamp(0.5rem, 2.5vh, 1.5rem); }
 
-.tyto-setup .auth-logo img { width: clamp(140px, 22vh, 200px); height: auto; }
+.strix-setup .auth-logo img { width: clamp(140px, 22vh, 200px); height: auto; }
 
-.tyto-setup .auth-title { font-size: clamp(1.375rem, 3.5vh, 1.75rem); }
+.strix-setup .auth-title { font-size: clamp(1.375rem, 3.5vh, 1.75rem); }
 
-.tyto-setup .auth-subtitle { margin-bottom: clamp(0.75rem, 3vh, 2rem); }
+.strix-setup .auth-subtitle { margin-bottom: clamp(0.75rem, 3vh, 2rem); }
 
-.tyto-setup .auth-form { gap: clamp(0.75rem, 2.2vh, 1.25rem); }
+.strix-setup .auth-form { gap: clamp(0.75rem, 2.2vh, 1.25rem); }
 
-.tyto-setup .auth-submit { margin-top: clamp(0px, 1vh, 0.5rem); }
+.strix-setup .auth-submit { margin-top: clamp(0px, 1vh, 0.5rem); }
 
-.tyto-setup .auth-footer { margin-top: clamp(0.5rem, 2vh, 1.5rem); }
+.strix-setup .auth-footer { margin-top: clamp(0.5rem, 2vh, 1.5rem); }
 
-.tyto-setup .auth-language { margin-top: clamp(0.5rem, 2vh, 1.5rem); }
+.strix-setup .auth-language { margin-top: clamp(0.5rem, 2vh, 1.5rem); }
 
 /* Zwei Felder nebeneinander, auf schmalen Bildschirmen untereinander. */
-.tyto-setup-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: inherit; }
+.strix-setup-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: inherit; }
 
 /* ── Bewegung im Assistenten ──
  * Die Karte gleitet beim ersten Laden herein, jeder Schritt aus der Richtung,
  * in die es geht. Farbflächen im Hintergrund gab es einmal, sie wirkten verspielt. */
-.tyto-setup .auth-card { animation: tyto-card-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.strix-setup .auth-card { animation: strix-card-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
-.tyto-step-enter { animation: tyto-step-forward 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.strix-step-enter { animation: strix-step-forward 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
-.tyto-step-enter.is-back { animation-name: tyto-step-back; }
+.strix-step-enter.is-back { animation-name: strix-step-back; }
 
-.tyto-setup .tyto-step.is-running { animation: tyto-breathe 1.6s ease-in-out infinite; }
+.strix-setup .strix-step.is-running { animation: strix-breathe 1.6s ease-in-out infinite; }
 
-@keyframes tyto-card-in {
+@keyframes strix-card-in {
   from { transform: translateY(14px) scale(0.985); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
-@keyframes tyto-step-forward {
+@keyframes strix-step-forward {
   from { transform: translateX(18px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
-@keyframes tyto-step-back {
+@keyframes strix-step-back {
   from { transform: translateX(-18px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
-@keyframes tyto-breathe { 50% { opacity: 0.55; } }
+@keyframes strix-breathe { 50% { opacity: 0.55; } }
 
 /* Eine Auswahl aus wenigen Möglichkeiten, jede mit ihrer Folge darunter. */
-.tyto-choices { display: flex; flex-direction: column; gap: 12px; }
+.strix-choices { display: flex; flex-direction: column; gap: 12px; }
 
-.tyto-choice {
+.strix-choice {
   display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 16px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-panel);
   background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
 
-.tyto-choice:hover:not(:disabled) { border-color: var(--accent); }
+.strix-choice:hover:not(:disabled) { border-color: var(--accent); }
 
 /* In der Einrichtung: die gewählte Karte trägt einen Haken. */
-.tyto-setup .tyto-choice {
+.strix-setup .strix-choice {
   position: relative; padding-right: 36px;
   transition: border-color var(--shell-fast) ease-out, box-shadow var(--shell-fast) ease-out, transform var(--shell-fast) ease-out;
 }
 
-.tyto-setup .tyto-choice > svg {
+.strix-setup .strix-choice > svg {
   box-sizing: content-box; padding: 8px; margin-top: 0;
   border-radius: var(--radius); background: var(--accent-light);
 }
 
-.tyto-choice-check {
+.strix-choice-check {
   position: absolute; top: 10px; right: 10px; display: grid; place-items: center;
   width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--surface);
-  animation: tyto-check-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: strix-check-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-@keyframes tyto-check-pop { from { transform: scale(0); } }
+@keyframes strix-check-pop { from { transform: scale(0); } }
 
-.tyto-choice.is-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.strix-choice.is-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
-.tyto-choice:disabled { opacity: 0.6; cursor: not-allowed; }
+.strix-choice:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.tyto-choice > svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
+.strix-choice > svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
 
-.tyto-choice-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.strix-choice-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 
-.tyto-choice-text strong { font-weight: 600; }
+.strix-choice-text strong { font-weight: 600; }
 
-.tyto-choice-text span { font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
+.strix-choice-text span { font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
 
 /* In der Einrichtung nebeneinander, solange jede Karte 15rem behält. */
-.tyto-setup .tyto-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.strix-setup .strix-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
 
 /* Drei Karten (DNS-Anbieter, Zertifikate) passen nur schmaler in eine Zeile. */
-.tyto-setup .tyto-choices.tyto-choices-three { grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
+.strix-setup .strix-choices.strix-choices-three { grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
 
-.tyto-setup .tyto-choices-three .tyto-choice { padding: 14px 32px 14px 14px; }
+.strix-setup .strix-choices-three .strix-choice { padding: 14px 32px 14px 14px; }
 
 /* Der DNS-Eintrag, den der Benutzer selbst anlegt, und die Zusammenfassung vor
  * dem Ausführen: dieselbe Fläche wie die Auswahlkarten, innen Bezeichnung und
  * Wert aus `.detail-grid`. */
-.tyto-setup-note {
+.strix-setup-note {
   display: flex; flex-direction: column; gap: 14px; padding: 16px 18px;
   border: 1px solid var(--border); border-radius: var(--radius-panel);
   background: var(--surface); font-size: 0.875rem; line-height: 1.45;
 }
 
-.tyto-setup-note-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.strix-setup-note-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 
-.tyto-setup-note-head strong { font-weight: 600; }
+.strix-setup-note-head strong { font-weight: 600; }
 
 /* Schmaler als in einer Seite: die Karte der Einrichtung ist 36rem breit. */
-.tyto-setup-note .detail-grid { grid-template-columns: minmax(96px, max-content) 1fr; column-gap: 20px; row-gap: 12px; }
+.strix-setup-note .detail-grid { grid-template-columns: minmax(96px, max-content) 1fr; column-gap: 20px; row-gap: 12px; }
 
-.tyto-setup-note .detail-grid dd { font-size: 0.875rem; overflow-wrap: anywhere; }
+.strix-setup-note .detail-grid dd { font-size: 0.875rem; overflow-wrap: anywhere; }
 
 /* Der Wert des DNS-Eintrags: Feld (oder Adresse) und das „i“ nebeneinander. */
-.tyto-setup-note .detail-grid dd.tyto-record-value { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.strix-setup-note .detail-grid dd.strix-record-value { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
-.tyto-record-value > .auth-field { flex: 1; min-width: 0; }
+.strix-record-value > .auth-field { flex: 1; min-width: 0; }
 
 /* Der DNS-Eintrag hat vier kurze Angaben: auf breiten Bildschirmen zwei je Zeile. */
 @media (min-width: 720px) {
-  .tyto-setup-note .detail-grid.tyto-setup-record { grid-template-columns: repeat(2, minmax(48px, max-content) 1fr); }
+  .strix-setup-note .detail-grid.strix-setup-record { grid-template-columns: repeat(2, minmax(48px, max-content) 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tyto-setup .auth-card,
-  .tyto-step-enter,
-  .tyto-choice-check,
-  .tyto-setup .tyto-step.is-running { animation: none !important; }
+  .strix-setup .auth-card,
+  .strix-step-enter,
+  .strix-choice-check,
+  .strix-setup .strix-step.is-running { animation: none !important; }
 }
 
 /* Das Zeichen eines DNS-Anbieters, in der Auswahl und neben seinem Namen. */
-.tyto-provider-logo { flex-shrink: 0; border-radius: var(--radius); }
+.strix-provider-logo { flex-shrink: 0; border-radius: var(--radius); }
 /* Das Zeichen von HAProxy oder acme.sh neben dem Namen (components/BrandLogo.tsx). */
-.tyto-brand { display: inline-flex; align-items: center; gap: 6px; }
-.tyto-brand-logo { flex-shrink: 0; border-radius: var(--radius); vertical-align: -3px; }
-.form-section-title .tyto-brand-logo,
-.tyto-switch-text .tyto-brand-logo,
-.dash-kv-label .tyto-brand-logo { margin-right: 6px; }
+.strix-brand { display: inline-flex; align-items: center; gap: 6px; }
+.strix-brand-logo { flex-shrink: 0; border-radius: var(--radius); vertical-align: -3px; }
+.form-section-title .strix-brand-logo,
+.strix-switch-text .strix-brand-logo,
+.dash-kv-label .strix-brand-logo { margin-right: 6px; }
 
-.tyto-provider { display: inline-flex; align-items: center; gap: 8px; }
+.strix-provider { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Die Anbieter im Dialog „Domain hinzufügen" unter „DNS": nur Zeichen und Name,
  * deshalb nebeneinander und mittig statt untereinander mit Text darunter. Vier
  * passen nicht in eine Zeile des Dialogs: sie brechen um, zwei je Zeile. */
 /* Zwei Möglichkeiten nebeneinander, gleich hoch. */
-.tyto-choices-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.strix-choices-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 
-.tyto-choices-row { flex-flow: row wrap; }
+.strix-choices-row { flex-flow: row wrap; }
 
-.tyto-choices-row .tyto-choice { align-items: center; flex: 1 1 11rem; width: auto; }
+.strix-choices-row .strix-choice { align-items: center; flex: 1 1 11rem; width: auto; }
 
 /* Ein Anbieter ohne eigenes Zeichen trägt ein Symbol. Es ist kleiner als ein
  * Zeichen (18 statt 28 px, `ProviderLogo`): der Rand füllt den Unterschied,
  * damit Karten und Namen aller Anbieter gleich hoch und gleich eingerückt sind. */
-.tyto-choices-row .tyto-choice > svg { margin: 5px; }
+.strix-choices-row .strix-choice > svg { margin: 5px; }
 
 /* In einem Fließtext (Kopf einer Zone) sitzt das Zeichen auf der Zeile. */
-.page-subtitle .tyto-provider { gap: 6px; vertical-align: bottom; color: var(--text); }
+.page-subtitle .strix-provider { gap: 6px; vertical-align: bottom; color: var(--text); }
 
 /* ── Dialog eines Reverse-Proxy-Ziels ──
  * Knöpfe unter einer Liste: „hinzufügen" und daneben die Vorschläge. */
-.tyto-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strix-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* Die DNS-Zeile einer Domain: Name, darunter worauf sie auflöst. Ohne Zone steht
  * statt des Schalters ein Zeichen, gleich breit, damit die Texte untereinander beginnen. */
-.tyto-dns-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.strix-dns-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
-.tyto-dns-state { display: inline-flex; flex-shrink: 0; justify-content: center; width: 28px; color: var(--text-tertiary); }
+.strix-dns-state { display: inline-flex; flex-shrink: 0; justify-content: center; width: 28px; color: var(--text-tertiary); }
 /* Je Domain eine Zeile mit Linie dazwischen: Zustand, Name mit Satz, Schalter. */
-.tyto-dns-rows { gap: 0; padding-block: 2px; }
-.tyto-dns-rows > .form-list-row { padding: 10px 2px; gap: 10px; }
-.tyto-dns-rows > .form-list-row + .form-list-row { border-top: 1px solid var(--border); }
-.tyto-dns-rows strong { font-weight: 600; }
+.strix-dns-rows { gap: 0; padding-block: 2px; }
+.strix-dns-rows > .form-list-row { padding: 10px 2px; gap: 10px; }
+.strix-dns-rows > .form-list-row + .form-list-row { border-top: 1px solid var(--border); }
+.strix-dns-rows strong { font-weight: 600; }
 
-.tyto-dns-state.is-matches { color: var(--success); }
+.strix-dns-state.is-matches { color: var(--success); }
 
-.tyto-dns-state.is-unresolved { color: var(--text-tertiary); }
+.strix-dns-state.is-unresolved { color: var(--text-tertiary); }
 
-.tyto-dns-state.is-checking { color: var(--accent); }
+.strix-dns-state.is-checking { color: var(--accent); }
 
-.tyto-dns-state.is-elsewhere,
-.tyto-dns-state.is-unknown { color: var(--warning); }
+.strix-dns-state.is-elsewhere,
+.strix-dns-state.is-unknown { color: var(--warning); }
 
 /* Ein Kennzeichen am Ende einer Zeile, das nichts tut: die Domain ist gesperrt. */
-.tyto-row-mark { display: inline-flex; flex-shrink: 0; padding: 0 9px; color: var(--text-tertiary); }
+.strix-row-mark { display: inline-flex; flex-shrink: 0; padding: 0 9px; color: var(--text-tertiary); }
 
 /* Eine Wahl, die gerade nicht geht (Zugriff ohne Admin-IPs). Der Grund steht darunter. */
 .segmented button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -389,63 +389,63 @@
  * Erst ab dieser Breite nebeneinander: darunter wäre die Vorschau so schmal,
  * dass man an ihr nichts mehr erkennt. Sie bleibt beim Scrollen stehen, damit
  * jede Änderung links neben ihrer Wirkung steht. */
-.tyto-design { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.strix-design { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 
 /* Links die Eingaben, rechts die Vorschau: beide enden auf derselben Höhe. */
-.tyto-design > .form-columns > .form-section:last-child { flex: 1; }
-.tyto-design .tyto-mode { grid-template-columns: minmax(0, 1fr); }
+.strix-design > .form-columns > .form-section:last-child { flex: 1; }
+.strix-design .strix-mode { grid-template-columns: minmax(0, 1fr); }
 
 @media (min-width: 1100px) {
-  .tyto-design { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-  .tyto-design-preview { position: sticky; top: 16px; align-self: start; }
+  .strix-design { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .strix-design-preview { position: sticky; top: 16px; align-self: start; }
 }
 
-.tyto-design-preview { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.strix-design-preview { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
-.tyto-design-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strix-design-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-.tyto-design-bar > :first-child { flex: 1 1 14rem; min-width: 0; }
+.strix-design-bar > :first-child { flex: 1 1 14rem; min-width: 0; }
 
 /* Der Rahmen hat die Maße eines Bildschirms und wird verkleinert (`DesignPreview`).
  * Seine Breite im Fluss bleibt die volle, deshalb schneidet die Bühne ab. */
-.tyto-design-stage {
+.strix-design-stage {
   position: relative; overflow: hidden;
   border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-muted);
 }
 
-.tyto-design-frame { display: block; border: 0; transform-origin: 0 0; background: var(--surface); }
+.strix-design-frame { display: block; border: 0; transform-origin: 0 0; background: var(--surface); }
 
 /* Ein Feld mit Knopf daneben: das Feld nimmt den Platz, der Knopf bleibt oben. */
-.tyto-design-field { display: flex; align-items: flex-start; gap: 8px; }
+.strix-design-field { display: flex; align-items: flex-start; gap: 8px; }
 
-.tyto-design-field > :first-child { flex: 1 1 auto; min-width: 0; }
+.strix-design-field > :first-child { flex: 1 1 auto; min-width: 0; }
 
 /* Eine Farbe: Farbwahl, Wert als Text, zurück auf die Vorgabe. */
-.tyto-color { display: flex; align-items: center; gap: 8px; }
+.strix-color { display: flex; align-items: center; gap: 8px; }
 
-.tyto-color .form-input { flex: 1 1 auto; min-width: 0; }
+.strix-color .form-input { flex: 1 1 auto; min-width: 0; }
 
-.tyto-color-swatch {
+.strix-color-swatch {
   flex-shrink: 0; width: 2.75rem; height: var(--control-height); padding: 3px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-input);
   background: var(--field); cursor: pointer;
 }
 
-.tyto-color-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.strix-color-swatch::-webkit-color-swatch-wrapper { padding: 0; }
 
-.tyto-color-swatch::-webkit-color-swatch { border: 0; border-radius: var(--radius); }
+.strix-color-swatch::-webkit-color-swatch { border: 0; border-radius: var(--radius); }
 
-.tyto-color-swatch::-moz-color-swatch { border: 0; border-radius: var(--radius); }
+.strix-color-swatch::-moz-color-swatch { border: 0; border-radius: var(--radius); }
 
 /* Die Größe der größten Seite gegen die Grenze von HAProxy. */
-.tyto-meter { height: 6px; overflow: hidden; border-radius: var(--radius); background: var(--surface-muted); }
+.strix-meter { height: 6px; overflow: hidden; border-radius: var(--radius); background: var(--surface-muted); }
 
-.tyto-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.strix-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 
-.tyto-meter.is-over > i { background: var(--danger); }
+.strix-meter.is-over > i { background: var(--danger); }
 
 /* Die Wahl der Sprache unter „Konto": zwei Einträge brauchen keine volle Breite. */
-.tyto-locale-field { max-width: 20rem; margin-bottom: 0; }
+.strix-locale-field { max-width: 20rem; margin-bottom: 0; }
 
 /* PEM im Dialog „Zertifikat hochladen": Spalten wie in der Datei. */
 .form-textarea.mono { font-family: var(--font-mono); font-size: 0.8125rem; }
@@ -457,64 +457,64 @@
 .ca-fingerprint { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-tertiary); overflow-wrap: anywhere; }
 
 /* Ein gesperrtes Land als Chip mit eigenem Entfernen-Knopf (Zugriffsschutz). */
-.tyto-country-chip { padding-right: 4px; }
+.strix-country-chip { padding-right: 4px; }
 
-.tyto-chip-remove {
+.strix-chip-remove {
   display: inline-flex; align-items: center; justify-content: center;
   width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text-tertiary); cursor: pointer;
 }
 
-.tyto-chip-remove:hover { background: var(--surface-muted); color: var(--text); }
+.strix-chip-remove:hover { background: var(--surface-muted); color: var(--text); }
 
 /* ── Adresse ändern: der Assistent im Fenster (`AddressMoveWizard`) ──
    Schrittleiste und Abschluss kommen aus `app/setup/setup.css`. Hier steht
    nur, was das Fenster anders braucht als die Karte der Einrichtung. */
-.modal.tyto-move { max-width: 40rem; }
+.modal.strix-move { max-width: 40rem; }
 
-.tyto-move .tyto-stepper { margin-bottom: 0.5rem; }
+.strix-move .strix-stepper { margin-bottom: 0.5rem; }
 
-.tyto-move-step { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.strix-move-step { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
-.tyto-move-lead { display: flex; flex-direction: column; gap: 4px; }
+.strix-move-lead { display: flex; flex-direction: column; gap: 4px; }
 
-.tyto-move-lead h3 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; }
+.strix-move-lead h3 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; }
 
-.tyto-move-lead p { margin: 0; font-size: 0.875rem; color: var(--text-secondary); }
+.strix-move-lead p { margin: 0; font-size: 0.875rem; color: var(--text-secondary); }
 
-.tyto-move-domain { min-height: 3rem; font-size: 1rem; }
+.strix-move-domain { min-height: 3rem; font-size: 1rem; }
 
-.tyto-move-aside { align-self: flex-start; color: var(--text-tertiary); }
+.strix-move-aside { align-self: flex-start; color: var(--text-tertiary); }
 
-.tyto-move-waiting { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--text-secondary); }
+.strix-move-waiting { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--text-secondary); }
 
-.tyto-move-record { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strix-move-record { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-.tyto-move-record-name { font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
+.strix-move-record-name { font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
 
-.tyto-move-record > .form-input { flex: 1 1 10rem; min-width: 0; }
+.strix-move-record > .form-input { flex: 1 1 10rem; min-width: 0; }
 
-.tyto-move-open { justify-content: center; min-height: 2.75rem; }
+.strix-move-open { justify-content: center; min-height: 2.75rem; }
 
 /* Die gültige Adresse unter „Allgemein“, über den Knöpfen des Assistenten. */
-.tyto-address-current { font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
+.strix-address-current { font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
 
 /* Reverse-Proxy, Einstellungen: die Nummer vor jeder HTTPS-Zeile, wie in einer Datei. */
-.tyto-line-no {
+.strix-line-no {
   flex-shrink: 0; min-width: 2.25rem; padding: 4px 8px; border-radius: var(--radius);
   background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--accent);
   font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600; text-align: center;
 }
 
 /* Ein Reiter mit Änderungen, die noch nicht gespeichert sind. */
-.tyto-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+.strix-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
 
 /* Ein Hinweis mit Knopf am Ende der Zeile (Konto: Wiederherstellungscodes). */
-.tyto-alert-action { align-items: center; }
+.strix-alert-action { align-items: center; }
 
-.tyto-alert-action > span { flex: 1; min-width: 0; }
+.strix-alert-action > span { flex: 1; min-width: 0; }
 
-.tyto-alert-action > .btn { flex-shrink: 0; }
+.strix-alert-action > .btn { flex-shrink: 0; }
 
 /* Reiter im Dialog eines Ziels (ServiceFormModal). */
 .form-tabs { flex-wrap: wrap; margin-bottom: 16px; }
@@ -522,74 +522,74 @@
 /* Fünf Kennzahlen in vollen Reihen: fünf nebeneinander, sonst drei und zwei
    (die zwei teilen sich die Breite), auf dem Handy zwei, zwei und eine breite.
    Nie eine einzelne Kachel allein in der letzten Reihe neben leerem Platz. */
-.tyto-kpis-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.tyto-kpis-5 > * { grid-column: span 2; }
-.tyto-kpis-5 > :nth-child(n + 4) { grid-column: span 3; }
+.strix-kpis-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.strix-kpis-5 > * { grid-column: span 2; }
+.strix-kpis-5 > :nth-child(n + 4) { grid-column: span 3; }
 @media (min-width: 1400px) {
-  .tyto-kpis-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .tyto-kpis-5 > *, .tyto-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
+  .strix-kpis-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .strix-kpis-5 > *, .strix-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
 }
 @media (max-width: 640px) {
-  .tyto-kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tyto-kpis-5 > *, .tyto-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
-  .tyto-kpis-5 > :last-child { grid-column: 1 / -1; }
+  .strix-kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strix-kpis-5 > *, .strix-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
+  .strix-kpis-5 > :last-child { grid-column: 1 / -1; }
 }
 
 /* Acht Kennzahlen in vollen Reihen: acht, vier, zwei oder eine je Reihe. Das
    Raster von `.kpi-grid` füllt nach Breite und ließe sonst zwei einzelne
    Kacheln in der zweiten Reihe stehen. */
-.tyto-kpis-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (min-width: 1760px) { .tyto-kpis-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .tyto-kpis-8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 360px) { .tyto-kpis-8 { grid-template-columns: minmax(0, 1fr); } }
+.strix-kpis-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 1760px) { .strix-kpis-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .strix-kpis-8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 360px) { .strix-kpis-8 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── Hauptspalte und Seitenspalte ──
  * Für jede Seite, auf der etwas Langes (Liste, Tabelle) neben Kurzem (Zustand,
  * Erklärung) steht. Die Hauptspalte nimmt den Platz, die Seitenspalte bleibt
  * schmal und stapelt ihre Karten. Beide enden auf derselben Höhe.
  *
- * Umgebrochen wird nach dem Platz, den der Bereich wirklich hat (`.tyto-fit`
+ * Umgebrochen wird nach dem Platz, den der Bereich wirklich hat (`.strix-fit`
  * ist der Container), nicht nach der Breite des Fensters: die Seitenleiste
  * nimmt 280 px, und dieselbe Seite steht mal mit, mal ohne sie da. Unter 980 px
  * rutscht die Seitenspalte unter die Hauptspalte und legt ihre Karten dort
  * nebeneinander, solange jede 280 px bekommt, sonst untereinander.
  *
- * `.tyto-fit` nie um etwas legen, das ein Fenster öffnet (`position: fixed`):
+ * `.strix-fit` nie um etwas legen, das ein Fenster öffnet (`position: fixed`):
  * ein Container ist dessen Bezugsrahmen. Rückfragen und Meldungen hängen am
  * Rahmen der Anwendung und sind davon nicht betroffen. */
-.tyto-fit { container-type: inline-size; }
-.tyto-main-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--gap); }
-.tyto-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.strix-fit { container-type: inline-size; }
+.strix-main-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--gap); }
+.strix-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 /* Beide Spalten enden auf derselben Höhe: die letzte Karte der kürzeren nimmt den Rest. */
-.tyto-side > .card:last-child, .tyto-stack > .card:last-child { flex: 1 0 auto; }
+.strix-side > .card:last-child, .strix-stack > .card:last-child { flex: 1 0 auto; }
 /* Dasselbe gespiegelt: die schmale Spalte steht links.
    Sie wird mit dem Platz schmaler (260 bis 340 px) und bleibt deshalb länger
    neben der Hauptspalte stehen: drei ungleich hohe Karten nebeneinander über
    einer Liste sähen zerrissen aus. */
-.tyto-side-main { display: grid; grid-template-columns: clamp(260px, 30%, 340px) minmax(0, 1fr); gap: var(--gap); }
-.tyto-main-side > .card, .tyto-side-main > .card, .tyto-side > .card { margin: 0; min-width: 0; }
+.strix-side-main { display: grid; grid-template-columns: clamp(260px, 30%, 340px) minmax(0, 1fr); gap: var(--gap); }
+.strix-main-side > .card, .strix-side-main > .card, .strix-side > .card { margin: 0; min-width: 0; }
 /* Mehrere Karten in der Hauptspalte, untereinander (Protokoll, Weiterleitung). */
-.tyto-stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-.tyto-stack > .card { margin: 0; min-width: 0; }
+.strix-stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.strix-stack > .card { margin: 0; min-width: 0; }
 @container (max-width: 980px) {
-  .tyto-main-side { grid-template-columns: minmax(0, 1fr); }
-  .tyto-main-side > .tyto-side { flex-flow: row wrap; }
-  .tyto-main-side > .tyto-side > .card { flex: 1 1 280px; }
+  .strix-main-side { grid-template-columns: minmax(0, 1fr); }
+  .strix-main-side > .strix-side { flex-flow: row wrap; }
+  .strix-main-side > .strix-side > .card { flex: 1 1 280px; }
 }
 /* Schmal: alles untereinander. Die erste kurze Karte (Status) bleibt oben,
    dann die Hauptkarte, dann der Rest. Sonst stünde die Liste unter drei Karten. */
 @container (max-width: 720px) {
-  .tyto-side-main { grid-template-columns: minmax(0, 1fr); }
-  .tyto-side-main > .tyto-side { display: contents; }
-  .tyto-side-main > .tyto-side > .card:first-child { order: 1; }
-  .tyto-side-main > .card { order: 2; }
-  .tyto-side-main > .tyto-side > .card:not(:first-child) { order: 3; }
+  .strix-side-main { grid-template-columns: minmax(0, 1fr); }
+  .strix-side-main > .strix-side { display: contents; }
+  .strix-side-main > .strix-side > .card:first-child { order: 1; }
+  .strix-side-main > .card { order: 2; }
+  .strix-side-main > .strix-side > .card:not(:first-child) { order: 3; }
 }
 /* Ein Schalter mit Spinner davor, solange die Änderung läuft. */
 .switch-busy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .form-columns > .form-col:empty { display: none; }
 /* Updates: je Bestandteil ein Schalter für das selbsttätige Update. */
-.tyto-auto-icon { display: inline-flex; vertical-align: -3px; margin-right: 8px; }
+.strix-auto-icon { display: inline-flex; vertical-align: -3px; margin-right: 8px; }
 .form-hint.is-error { color: var(--danger); padding: 0 1.25rem 1rem; }
 
 /* Übersicht: eine Gruppe von Kennzahlen mit Überschrift, aufklappbar und
@@ -605,22 +605,22 @@
 .dash-layout-row .dash-layout-name { flex: 1; min-width: 0; }
 
 /* Sicherung: was sich herunterladen lässt, je Zeile ein Angebot mit seinem Knopf. */
-.tyto-download-list { display: grid; gap: 0; padding-block: 4px; }
+.strix-download-list { display: grid; gap: 0; padding-block: 4px; }
 
-.tyto-download { display: flex; align-items: center; gap: 14px; padding: 14px 0; }
+.strix-download { display: flex; align-items: center; gap: 14px; padding: 14px 0; }
 
-.tyto-download + .tyto-download { border-top: 1px solid var(--border); }
+.strix-download + .strix-download { border-top: 1px solid var(--border); }
 
-.tyto-download > svg { flex-shrink: 0; color: var(--accent); }
+.strix-download > svg { flex-shrink: 0; color: var(--accent); }
 
-.tyto-download > div { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.strix-download > div { display: grid; flex: 1; gap: 2px; min-width: 0; }
 
-.tyto-download > div > strong { font-weight: 600; }
+.strix-download > div > strong { font-weight: 600; }
 
-.tyto-download > div > span { font-size: 0.8125rem; color: var(--text-secondary); }
+.strix-download > div > span { font-size: 0.8125rem; color: var(--text-secondary); }
 
 @media (max-width: 560px) {
-  .tyto-download { flex-wrap: wrap; }
+  .strix-download { flex-wrap: wrap; }
 
-  .tyto-download > .btn { width: 100%; justify-content: center; }
+  .strix-download > .btn { width: 100%; justify-content: center; }
 }

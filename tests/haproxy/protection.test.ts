@@ -60,17 +60,17 @@ describe('Zugriffsschutz in haproxy.cfg', () => {
     const next = applyGlobalSettings(BASE, input(FULL));
     const https = section(next, 'public_https');
     expect(https).toContain(`    ${PROTECTION_MARKER}`);
-    expect(https).toContain('    acl tyto_blocked_ips src 203.0.113.7 198.51.100.0/24');
-    expect(https).toContain('    http-request deny deny_status 403 if tyto_blocked_ips');
+    expect(https).toContain('    acl strix_blocked_ips src 203.0.113.7 198.51.100.0/24');
+    expect(https).toContain('    http-request deny deny_status 403 if strix_blocked_ips');
     expect(https).toContain(
-      '    acl tyto_blocked_countries src -f /etc/haproxy/tyto-geo/CN.lst -f /etc/haproxy/tyto-geo/RU.lst'
+      '    acl strix_blocked_countries src -f /etc/haproxy/strix-geo/CN.lst -f /etc/haproxy/strix-geo/RU.lst'
     );
     expect(https).toContain('    stick-table type ipv6 size 100k expire 20s store http_req_rate(10s)');
     expect(https).toContain('    http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 }');
     // Ohne Admin-IPs gibt es keine ACL, auf die eine Ausnahme zeigen könnte.
     expect(next).not.toContain('!admin_ips');
     // Die ACME-Prüfung im HTTP-Frontend bleibt offen.
-    expect(section(next, 'public_http')).not.toContain('tyto_blocked');
+    expect(section(next, 'public_http')).not.toContain('strix_blocked');
 
     expect(parseProtection(next)).toEqual(FULL);
     expect(applyGlobalSettings(next, input(FULL))).toBe(next);
@@ -85,8 +85,8 @@ describe('Zugriffsschutz in haproxy.cfg', () => {
 
   it('nimmt die Admin-IPs von Länder- und Ratensperre aus, nicht von der Adresssperre', () => {
     const next = applyGlobalSettings(BASE, input(FULL, ['192.0.2.10']));
-    expect(next).toContain('http-request deny deny_status 403 if tyto_blocked_ips\n');
-    expect(next).toContain('http-request deny deny_status 403 if tyto_blocked_countries !admin_ips');
+    expect(next).toContain('http-request deny deny_status 403 if strix_blocked_ips\n');
+    expect(next).toContain('http-request deny deny_status 403 if strix_blocked_countries !admin_ips');
     expect(next).toContain('http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 } !admin_ips');
     // Die ACL steht vor ihrer ersten Verwendung.
     expect(next.indexOf('acl admin_ips')).toBeLessThan(next.indexOf(PROTECTION_MARKER));
@@ -120,8 +120,8 @@ describe('Zugriffsschutz in haproxy.cfg', () => {
       blockedCountries: Array.from({ length: 25 }, (_, i) => `A${String.fromCharCode(65 + i)}`),
     };
     const lines = protectionLines(many, false);
-    expect(lines.filter((l) => l.startsWith('acl tyto_blocked_ips'))).toHaveLength(3);
-    expect(lines.filter((l) => l.startsWith('acl tyto_blocked_countries'))).toHaveLength(2);
+    expect(lines.filter((l) => l.startsWith('acl strix_blocked_ips'))).toHaveLength(3);
+    expect(lines.filter((l) => l.startsWith('acl strix_blocked_countries'))).toHaveLength(2);
     for (const line of lines) expect(line.split(/\s+/).length).toBeLessThanOrEqual(64);
     const next = applyGlobalSettings(BASE, input(many));
     expect(parseProtection(next)).toEqual(many);

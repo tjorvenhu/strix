@@ -1,15 +1,15 @@
-# Tyto
+# Strix
 
-(Bis 0.6 hieß das Projekt anders. Der frühere Name steht in `bin/legacy-name.mjs`,
-auch die Doku nennt ihn nicht. Die wenigen anderen Stellen, an denen er stehen darf:
+(Das Projekt hieß bis 0.6 und in 0.7 anders. Beide Namen stehen in `bin/legacy-name.mjs`,
+auch die Doku nennt sie nicht. Die wenigen anderen Stellen, an denen sie stehen dürfen:
 [`docs/betrieb.md`](docs/betrieb.md), „Installationen von vor der Umbenennung".)
 
 Weboberfläche für **ein** HAProxy, das im selben Compose-Stack läuft. Zertifikate
 über acme.sh, alles Weitere (Grundkonfiguration, acme.sh, Updates der Abbilder)
-richtet Tyto selbst ein. Gedacht für `docker compose up -d` auf dem Server, der
+richtet Strix selbst ein. Gedacht für `docker compose up -d` auf dem Server, der
 der Reverse-Proxy sein soll.
 
-Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
+Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 (offizielles Abbild) und Postgres.
 
 ## Wo was steht
@@ -19,22 +19,22 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
 | `lib/haproxy/`, `app/(app)/reverse-proxy/`, `components/reverse-proxy/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md): dort steht zu fast jeder Zeile, warum die naheliegende Lösung einmal danebenging |
 | `lib/dns/`, `app/(app)/dns/` | [`docs/dns.md`](docs/dns.md) |
 | `app/api/internal/haproxy/` | [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) |
-| `app/api/internal/` außerhalb von `haproxy/`, die `actions.ts`/`*-actions.ts` in `lib/` | [`docs/tyto-api.md`](docs/tyto-api.md), dazu [`docs/mcp.md`](docs/mcp.md), „Keine eigene Logik in den Werkzeugen" und „Was es bewusst nicht gibt" |
-| `app/api/mcp/`, `lib/mcp/`, `lib/haproxy/api-actions.ts` | [`docs/mcp.md`](docs/mcp.md), dazu [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) und [`docs/tyto-api.md`](docs/tyto-api.md) |
+| `app/api/internal/` außerhalb von `haproxy/`, die `actions.ts`/`*-actions.ts` in `lib/` | [`docs/strix-api.md`](docs/strix-api.md), dazu [`docs/mcp.md`](docs/mcp.md), „Keine eigene Logik in den Werkzeugen" und „Was es bewusst nicht gibt" |
+| `app/api/mcp/`, `lib/mcp/`, `lib/haproxy/api-actions.ts` | [`docs/mcp.md`](docs/mcp.md), dazu [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) und [`docs/strix-api.md`](docs/strix-api.md) |
 | `lib/docker/`, `lib/updates/`, `lib/bootstrap.ts`, `Dockerfile`, Compose, `install.sh` | [`docs/betrieb.md`](docs/betrieb.md) |
 | `lib/sync/`, `app/api/sync/`, `app/(app)/abgleich/`, `withProxyLock` in `lib/haproxy/provision.ts` | [`docs/hochverfuegbarkeit.md`](docs/hochverfuegbarkeit.md): Hauptknoten und Folgeknoten, was übertragen wird, warum ein Folgeknoten nichts ändert |
 | `app/setup/`, `app/api/setup/`, `lib/setup/`, `lib/address-move/`, `lib/haproxy/challenge.ts` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Ersteinrichtung", und [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Interne Installation" |
-| `lib/db/`, `lib/setup-db.ts`, `bin/tyto-admin.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Postgres" |
+| `lib/db/`, `lib/setup-db.ts`, `bin/strix-admin.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Postgres" |
 | `lib/legacy/`, `lib/db/legacy.ts`, `bin/legacy-name.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Installationen von vor der Umbenennung" |
 | `lib/haproxy/shield.ts`, `shield-actions.ts`, `bot-page.ts`, `bans.ts`, `blocklist*.ts`, `experimental.ts`, `app/(app)/reverse-proxy/schutz/`, `app/api/haproxy/shield/` | [`docs/schutzregeln.md`](docs/schutzregeln.md): Angriffsmuster, Sperren auf Zeit, auffälliges Verhalten, Sperrlisten, Bot-Prüfung, der Schalter für Experimentelles |
 | `lib/audit.ts`, `lib/audit-log/`, `lib/db/audit-query.ts`, `app/(app)/protokoll/`, `app/api/audit/`, `app/api/internal/audit/` | [`docs/protokoll.md`](docs/protokoll.md): Lesen, Export, Weiterleitung an ein SIEM, Aufbewahrung, was nur mit Sitzung geht |
 | `lib/notifications/`, `components/notifications/`, `app/api/notifications/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Benachrichtigungen“ mit „Kanäle“: die Adresse eines Webhooks ist ein Geheimnis und steht in keiner Meldung |
 | `lib/branding/`, `app/(app)/system/darstellung/`, `app/branding.css`, `ui/primitives/Logo.tsx` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Darstellung" |
 | `lib/auth/`, `lib/session.ts`, `lib/two-factor.ts`, `app/api/auth/`, `app/api/account/` | die Köpfe der Dateien: dort steht zu jeder Stelle, warum sie so ist |
-| `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/tyto.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
+| `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/strix.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
 | `lib/i18n/`, jeder Text für Nutzer (Seiten, Meldungen, Datum, Zahlen) | [`docs/i18n.md`](docs/i18n.md): `t()`, `msg()`, Wörterbuch, Glossar |
 
-## Wie Tyto gebaut ist
+## Wie Strix gebaut ist
 
 - **Hochverfügbarkeit ist ein Abgleich, keine Serverliste** (`lib/sync/`,
   abschaltbar, Vorgabe aus): zwei vollständige Installationen, der Hauptknoten
@@ -51,19 +51,19 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   `lib/helpers.ts` kennt genau einen Server (`LOCAL_SERVER_ID`, `getServer`).
   `serverId` in Routen und Läufen ist immer dieser, in der API darf sie fehlen.
   In der Oberfläche gibt es keine Auswahl einer Maschine.
-- **„Auf der Maschine" heißt: im Tyto-Container.** Er teilt sich `/etc/haproxy`,
+- **„Auf der Maschine" heißt: im Strix-Container.** Er teilt sich `/etc/haproxy`,
   `/run/haproxy` (Sockets) und das Log über Volumes mit dem HAProxy-Container
-  (auf dem Server Unterordner von `TYTO_STORAGE`, Vorgabe `data/` neben
+  (auf dem Server Unterordner von `STRIX_STORAGE`, Vorgabe `data/` neben
   `docker-compose.yml`).
-  `haproxy …` im Tyto-Container ist ein Verweis auf `bin/tyto-ctl.mjs` und läuft
-  im HAProxy-Container, `tyto-reload` lädt über den Master-Socket neu und meldet,
+  `haproxy …` im Strix-Container ist ein Verweis auf `bin/strix-ctl.mjs` und läuft
+  im HAProxy-Container, `strix-reload` lädt über den Master-Socket neu und meldet,
   ob der neue Prozess steht. Kein `systemctl`.
-- **Tyto richtet HAProxy selbst ein:** Grundkonfiguration
+- **Strix richtet HAProxy selbst ein:** Grundkonfiguration
   (`lib/haproxy/base-config.ts`, nur wenn `haproxy.cfg` fehlt), Fehlerseiten,
   Platzhalter-Zertifikat, acme.sh (`lib/bootstrap.ts`, `lib/acme.ts`). Danach
   ist `haproxy.cfg` die Wahrheit: gelesen wird bei jedem Aufruf aus der Datei,
   es gibt keine Kopie in der Datenbank. Eine frische Installation hat keine
-  Gruppe: die erste entsteht mit dem ersten Ziel (`STANDARD`), dazu `TYTO`, wenn der
+  Gruppe: die erste entsteht mit dem ersten Ziel (`STANDARD`), dazu `STRIX`, wenn der
   Assistent die Oberfläche als Ziel einrichtet.
 - **Die Ersteinrichtung ist ein Assistent** (`app/setup/`, `lib/setup/`): Konto,
   Art der Installation, intern der DNS-Anbieter, Adresse der Oberfläche, Ausführen.
@@ -93,12 +93,12 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   nur über einen Unix-Socket.
 - **Anmeldung über Better-Auth** (`lib/auth/config.ts`, `lib/auth/users.ts`,
   `lib/session.ts`). Der Kern liegt unter `lib/auth/core/`, seine Tabellen
-  (`auth_*`) legt `lib/db/auth-tables.ts` an. Die Adresse von Tyto steht nicht
+  (`auth_*`) legt `lib/db/auth-tables.ts` an. Die Adresse von Strix steht nicht
   in der Umgebung, sondern in den Einstellungen (`publicUrl`), und `auth()` baut
   die Instanz danach.
 - **Der zweite Faktor ist freiwillig** (`lib/two-factor.ts`): wer keinen hat, ist
   nach dem Passwort angemeldet. **Passkeys gibt es nur, wenn die Adresse von
-  Tyto und ein SMTP-Konto eingerichtet sind** (`lib/auth/passkey-rules.ts`,
+  Strix und ein SMTP-Konto eingerichtet sind** (`lib/auth/passkey-rules.ts`,
   `requirePasskeys()`).
 - **Die Geheimnisse entstehen beim ersten Start** und liegen im Daten-Volume
   (`lib/secrets.ts`). `encryptionKey` darf sich nie ändern.
@@ -109,11 +109,11 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   (`buildCommand`, `withEnv`, `withStdin`), nie als zusammengesetzter Text.
 - **Alles geht über `lib/db`.** Kein `postgres` außerhalb von `lib/db/`. Zwei
   Ausnahmen: `lib/auth/config.ts` reicht die Verbindung an den Anmeldedienst
-  weiter, und `bin/tyto-admin.mjs` läuft ohne den Server.
+  weiter, und `bin/strix-admin.mjs` läuft ohne den Server.
   `listDocuments` ohne `Query.limit` liefert 25 Zeilen, wer alles will, nimmt
   `listAll`.
 - **Die Docker-Engine nur über `lib/docker/`.** `engine.mjs` und `replace.mjs`
-  sind reines JavaScript ohne Abhängigkeiten, weil `bin/tyto-ctl.mjs` sie ohne
+  sind reines JavaScript ohne Abhängigkeiten, weil `bin/strix-ctl.mjs` sie ohne
   Build benutzt (auch aus dem Deploy-Hook von acme.sh heraus).
 - **Ehrliche Nullwerte.** `updateAvailable: null` heißt unbekannt, nicht
   „aktuell". Eine leere `ss`-Ausgabe heißt unbekannt, nicht „alle Ports frei".
@@ -151,11 +151,11 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   der breiten Spalte, kurze Karten übereinander in einer schmalen daneben. Raster brechen
   nach der Breite um. Vor „fertig" jede geänderte Seite in drei Breiten
   ansehen (1440, 1024, 400) und mit vielen wie mit wenigen Einträgen.
-- **Design:** `ui/` ist das Design von Tyto: Rahmen (`ToolShell`, Seitenleiste),
+- **Design:** `ui/` ist das Design von Strix: Rahmen (`ToolShell`, Seitenleiste),
   Bausteine (`ui/tool/`, `ui/primitives/`, `ui/charts/`, `ui/auth/`), die
   Stylesheets hinter `ui/css/tool.css`, der Rahmen der Mails (`ui/mail/`) und
   die Fehlerseiten (`ui/static/`). Erst dort nachsehen, dann bauen.
-  `app/globals.css` und `app/tyto.css` halten nur, was einzelne Seiten
+  `app/globals.css` und `app/strix.css` halten nur, was einzelne Seiten
   brauchen. Farben und Abstände über die CSS-Variablen, keine Hex-Literale: jede steht als `light-dark(hell, dunkel)` in `ui/css/08-shell-tokens.css`, und jede Seite muss in beiden stimmen.
   Die Klassennamen der Seiten prüft `tests/ui/css-classes.test.ts` gegen die
   Stylesheets.
@@ -165,10 +165,10 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   `msg()` (Meldung einer Route) oder `msgid()`, Datum und Zahlen über
   `lib/i18n/format.ts`; Englisch steht in `lib/i18n/en/`. Siehe
   [`docs/i18n.md`](docs/i18n.md).
-- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`tyto_lock_…`,
-  `/etc/haproxy/tyto-lock`, `/etc/haproxy/tyto-ca/<name>.pem`, `/etc/haproxy/tyto-geo`,
-  `/etc/haproxy/tyto-shield`, `tyto_blocked_…`, die Backends `tyto_bans`, `tyto_watch` und
-  `tyto_caught`, Cookie `tyto_bot`, die Gruppe `TYTO`, Cookie `TYTOSRV`, `.tyto-original`),
+- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`,
+  `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
+  `/etc/haproxy/strix-shield`, `strix_blocked_…`, die Backends `strix_bans`, `strix_watch` und
+  `strix_caught`, Cookie `strix_bot`, die Gruppe `STRIX`, Cookie `STRIXSRV`, `.strix-original`),
   werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
   Umbenennung braucht eine Umstellung in `lib/legacy/config.ts`.
 
@@ -179,7 +179,7 @@ pnpm lint && pnpm typecheck && pnpm test
 ```
 
 `pnpm test` braucht eine echte Bash im PATH (unter Windows: aus Git Bash starten).
-Die Tests gegen die Datenbank (Treiber, Konten, `tyto-admin`) laufen nur, wenn
+Die Tests gegen die Datenbank (Treiber, Konten, `strix-admin`) laufen nur, wenn
 `TEST_DATABASE_URL` auf ein Postgres zeigt, sonst werden sie übersprungen und
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft

@@ -22,7 +22,7 @@ import { msg } from '../i18n/translate';
 import { getSyncSettings } from './store';
 import type { SyncRole } from './types';
 
-const warned = globalThis as unknown as { __tytoSyncRoleWarned?: boolean };
+const warned = globalThis as unknown as { __strixSyncRoleWarned?: boolean };
 
 /**
  * Die Rolle. Lässt sie sich nicht lesen, gilt „einzeln": ohne Datenbank
@@ -33,8 +33,8 @@ export async function getSyncRole(): Promise<SyncRole> {
   try {
     return (await getSyncSettings()).role;
   } catch (err) {
-    if (!warned.__tytoSyncRoleWarned) {
-      warned.__tytoSyncRoleWarned = true;
+    if (!warned.__strixSyncRoleWarned) {
+      warned.__strixSyncRoleWarned = true;
       console.error('[abgleich] Die Rolle dieses Knotens ließ sich nicht lesen, es gilt „einzeln":', err instanceof Error ? err.message : err);
     }
     return 'single';

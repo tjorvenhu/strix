@@ -26,7 +26,7 @@ body:
   - type: input
     id: fassung
     attributes:
-      label: Fassung von Tyto · Tyto version
+      label: Fassung von Strix · Strix version
       description: Steht unter „Updates“ · Shown under "Updates"
       placeholder: 0.6.1
     validations:
@@ -50,5 +50,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: "Ausgabe von · Output of: docker compose logs --tail 200 tyto"
+      description: "Ausgabe von · Output of: docker compose logs --tail 200 strix"
       render: text

@@ -97,7 +97,7 @@ const STEP_LABELS: Record<Shown, string> = {
 };
 
 const TITLES: Record<Shown, string> = {
-  account: msgid('Tyto einrichten'),
+  account: msgid('Strix einrichten'),
   exposure: msgid('Erreichbarkeit'),
   dns: msgid('DNS-Anbieter'),
   certificates: msgid('Zertifikate'),
@@ -186,7 +186,7 @@ export default function SetupPage() {
 
   if (shown === null) {
     return (
-      <AuthCard standalone className="tyto-setup" title={t('Tyto einrichten')}>
+      <AuthCard standalone className="strix-setup" title={t('Strix einrichten')}>
         <AuthFormSkeleton />
       </AuthCard>
     );
@@ -202,7 +202,7 @@ export default function SetupPage() {
   // Übersicht erinnert daran. Er steht als Knopf neben „Zurück“, unter dem
   // Hauptknopf; ein Textlink darunter kostete eine Zeile mehr.
   const later = (
-    <Link className="btn btn-secondary tyto-setup-later" href="/dashboard">
+    <Link className="btn btn-secondary strix-setup-later" href="/dashboard">
       {t('Später')}
     </Link>
   );
@@ -210,7 +210,7 @@ export default function SetupPage() {
   const back = (
     <>
       <button
-        className="btn btn-secondary tyto-setup-back"
+        className="btn btn-secondary strix-setup-back"
         type="button"
         onClick={() => {
           setMotion('back');
@@ -233,7 +233,7 @@ export default function SetupPage() {
 
   if (shown === 'account') {
     return (
-      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Legen Sie zuerst das Konto an, mit dem Sie Tyto verwalten.')}>
+      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Legen Sie zuerst das Konto an, mit dem Sie Strix verwalten.')}>
         <AccountStep
           onCreated={(token) => {
             setCsrf(token);
@@ -257,7 +257,7 @@ export default function SetupPage() {
         progress={progress}
         subtitle={
           <>
-            {t('Davon hängt ab, wie Tyto Zertifikate ausstellt.')}
+            {t('Davon hängt ab, wie Strix Zertifikate ausstellt.')}
             <InfoHint
               text={t(
                 "Im eigenen Netz erreicht Let's Encrypt den Server nicht, Zertifikate kommen deshalb über Ihren DNS-Anbieter. Im Internet prüft Let's Encrypt jede Domain über Port 80."
@@ -288,7 +288,7 @@ export default function SetupPage() {
 
   if (shown === 'certificates') {
     return (
-      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Woher Tyto die Zertifikate für Ihre Domains bekommt.')}>
+      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Woher Strix die Zertifikate für Ihre Domains bekommt.')}>
         <CertificatesStep setup={setup} csrf={csrf} onSaved={advance} back={back} />
       </Frame>
     );
@@ -296,7 +296,7 @@ export default function SetupPage() {
 
   if (shown === 'address') {
     return (
-      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Unter dieser Domain ist Tyto danach per HTTPS erreichbar.')}>
+      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Unter dieser Domain ist Strix danach per HTTPS erreichbar.')}>
         <AddressStep setup={setup} csrf={csrf} onSaved={advance} back={back} />
       </Frame>
     );
@@ -334,10 +334,10 @@ function Frame({
 }) {
   const { t } = useT();
   return (
-    <AuthCard standalone className="tyto-setup" title={title ?? t(TITLES[step])} subtitle={subtitle}>
+    <AuthCard standalone className="strix-setup" title={title ?? t(TITLES[step])} subtitle={subtitle}>
       {progress}
       {/* Der Schlüssel macht aus jedem Schritt ein neues Element, und nur ein neues gleitet herein. */}
-      <div key={step} className={motion === 'back' ? 'auth-form tyto-step-enter is-back' : 'auth-form tyto-step-enter'}>
+      <div key={step} className={motion === 'back' ? 'auth-form strix-step-enter is-back' : 'auth-form strix-step-enter'}>
         {children}
       </div>
     </AuthCard>
@@ -386,7 +386,7 @@ function AccountStep({
 
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
-      <div className="tyto-setup-pair">
+      <div className="strix-setup-pair">
         <div className="auth-field">
           <label htmlFor="name">{t('Name')}</label>
           <input
@@ -414,7 +414,7 @@ function AccountStep({
           />
         </div>
       </div>
-      <div className="tyto-setup-pair">
+      <div className="strix-setup-pair">
         <div className="auth-field">
           <label htmlFor="password">{t('Passwort')}</label>
           <input
@@ -507,23 +507,23 @@ function ExposureStep({
 
   return (
     <>
-      <div className="tyto-choices">
+      <div className="strix-choices">
         {EXPOSURE_CHOICES.map((option) => (
           <button
             key={option.value}
             type="button"
-            className={`tyto-choice${choice === option.value ? ' is-selected' : ''}`}
+            className={`strix-choice${choice === option.value ? ' is-selected' : ''}`}
             aria-pressed={choice === option.value}
             disabled={saving}
             onClick={() => setChoice(option.value)}
           >
             {option.icon}
-            <span className="tyto-choice-text">
+            <span className="strix-choice-text">
               <strong>{t(option.title)}</strong>
               <span>{t(option.text)}</span>
             </span>
             {choice === option.value && (
-              <span className="tyto-choice-check">
+              <span className="strix-choice-check">
                 <Check size={12} strokeWidth={3} />
               </span>
             )}
@@ -531,7 +531,7 @@ function ExposureStep({
         ))}
       </div>
       {error && <FormHint>{error}</FormHint>}
-      <div className="tyto-setup-nav">
+      <div className="strix-setup-nav">
         {later}
         <button className="auth-submit" type="button" disabled={saving || !choice} onClick={save}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -610,13 +610,13 @@ function DnsStep({
   return (
     <form className="auth-form" onSubmit={save}>
       {configured.length > 0 && (
-        <div className="tyto-setup-note">
+        <div className="strix-setup-note">
           <span>
             {t('Schon eingerichtet: {providers}.', {
               providers: configured.map((name) => findDnsProvider(name)?.label ?? name).join(', '),
             })}
           </span>
-          <div className="tyto-form-actions">
+          <div className="strix-form-actions">
             {configured.map((name) => (
               <button
                 key={name}
@@ -632,12 +632,12 @@ function DnsStep({
         </div>
       )}
 
-      <div className="tyto-choices tyto-choices-three">
+      <div className="strix-choices strix-choices-three">
         {DNS_PROVIDERS.filter((option) => !option.fixedWait || more || hook === option.hook).map((option) => (
           <button
             key={option.hook}
             type="button"
-            className={`tyto-choice${hook === option.hook ? ' is-selected' : ''}`}
+            className={`strix-choice${hook === option.hook ? ' is-selected' : ''}`}
             aria-pressed={hook === option.hook}
             disabled={saving}
             onClick={() => {
@@ -647,12 +647,12 @@ function DnsStep({
             }}
           >
             <ProviderLogo hook={option.hook} size={32} />
-            <span className="tyto-choice-text">
+            <span className="strix-choice-text">
               <strong>{option.label}</strong>
               {option.note && <span>{t(option.note)}</span>}
             </span>
             {hook === option.hook && (
-              <span className="tyto-choice-check">
+              <span className="strix-choice-check">
                 <Check size={12} strokeWidth={3} />
               </span>
             )}
@@ -660,7 +660,7 @@ function DnsStep({
         ))}
         <button
           type="button"
-          className={`tyto-choice${hook === MANUAL_DNS ? ' is-selected' : ''}`}
+          className={`strix-choice${hook === MANUAL_DNS ? ' is-selected' : ''}`}
           aria-pressed={hook === MANUAL_DNS}
           disabled={saving}
           onClick={() => {
@@ -670,12 +670,12 @@ function DnsStep({
           }}
         >
           <Server size={18} strokeWidth={1.5} />
-          <span className="tyto-choice-text">
+          <span className="strix-choice-text">
             <strong>{t('Anderer Anbieter')}</strong>
             <span>{t('Zertifikate kommen dann von einer eigenen CA, oder Sie laden sie hoch.')}</span>
           </span>
           {hook === MANUAL_DNS && (
-            <span className="tyto-choice-check">
+            <span className="strix-choice-check">
               <Check size={12} strokeWidth={3} />
             </span>
           )}
@@ -683,14 +683,14 @@ function DnsStep({
       </div>
 
       {!more && (
-        <button type="button" className="btn btn-ghost btn-sm tyto-setup-more" disabled={saving} onClick={() => setMore(true)}>
+        <button type="button" className="btn btn-ghost btn-sm strix-setup-more" disabled={saving} onClick={() => setMore(true)}>
           {t('Eigener Nameserver mit API (RFC 2136, Infoblox)')}
         </button>
       )}
 
       {provider && (
         <>
-          <div className="tyto-setup-pair">
+          <div className="strix-setup-pair">
             <CredentialFields
               fields={provider.fields}
               values={values}
@@ -703,24 +703,24 @@ function DnsStep({
           <p className="auth-hint">
             {hasCredentialForm(provider) ? (
               <>
-                {t('Tyto speichert die Zugangsdaten verschlüsselt.')}
+                {t('Strix speichert die Zugangsdaten verschlüsselt.')}
                 <InfoHint
                   text={t(
-                    'Mit den Zugangsdaten stellt acme.sh Zertifikate aus. Tyto richtet damit auch die Zone unter „DNS“ ein und speichert sie dafür verschlüsselt.'
+                    'Mit den Zugangsdaten stellt acme.sh Zertifikate aus. Strix richtet damit auch die Zone unter „DNS“ ein und speichert sie dafür verschlüsselt.'
                   )}
                 />
               </>
             ) : provider.apiTokenField ? (
               <>
-                {t('Tyto speichert den Token verschlüsselt.')}
+                {t('Strix speichert den Token verschlüsselt.')}
                 <InfoHint
                   text={t(
-                    'Mit dem Token stellt acme.sh Zertifikate aus. Tyto richtet damit auch die Zone unter „DNS“ ein und speichert ihn dafür verschlüsselt.'
+                    'Mit dem Token stellt acme.sh Zertifikate aus. Strix richtet damit auch die Zone unter „DNS“ ein und speichert ihn dafür verschlüsselt.'
                   )}
                 />
               </>
             ) : (
-              t('Der Token geht an acme.sh und wird in Tyto nicht gespeichert.')
+              t('Der Token geht an acme.sh und wird in Strix nicht gespeichert.')
             )}
             {provider.consoleUrl && (
               <>
@@ -736,7 +736,7 @@ function DnsStep({
 
       {error && <FormHint>{error}</FormHint>}
 
-      <div className="tyto-setup-nav">
+      <div className="strix-setup-nav">
         {back}
         <button className="auth-submit" type="submit" disabled={saving || !hook}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -748,7 +748,7 @@ function DnsStep({
 }
 
 /**
- * Ein Anbieter ohne API als dritte Karte. Kein Hook: Tyto richtet dann bei
+ * Ein Anbieter ohne API als dritte Karte. Kein Hook: Strix richtet dann bei
  * keinem Anbieter etwas ein und nennt die Einträge (`dns: 'manual'`). Er
  * ersetzt „Überspringen", das dasselbe hieß, nur ohne es zu sagen.
  */
@@ -756,7 +756,7 @@ const MANUAL_DNS = 'manual';
 
 /**
  * Das Zeichen des Anbieters, oder sein Symbol, wenn er kein eigenes hat
- * (`components/dns/ProviderName.tsx`). Ein Hook, den Tyto nicht kennt (von Hand
+ * (`components/dns/ProviderName.tsx`). Ein Hook, den Strix nicht kennt (von Hand
  * eingerichtet), bekommt keines.
  */
 function ProviderLogo({ hook, size }: { hook: string; size: number }) {
@@ -839,7 +839,7 @@ function CertificatesStep({
     {
       value: 'upload',
       title: t('Zertifikate hochladen'),
-      text: t('Tyto beantragt nichts, Sie laden Zertifikat und Schlüssel hoch.'),
+      text: t('Strix beantragt nichts, Sie laden Zertifikat und Schlüssel hoch.'),
       icon: <Upload size={18} strokeWidth={1.5} />,
     },
   ];
@@ -878,12 +878,12 @@ function CertificatesStep({
 
   return (
     <form className="auth-form" onSubmit={save}>
-      <div className="tyto-choices tyto-choices-three">
+      <div className="strix-choices strix-choices-three">
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
-            className={`tyto-choice${choice === option.value ? ' is-selected' : ''}`}
+            className={`strix-choice${choice === option.value ? ' is-selected' : ''}`}
             aria-pressed={choice === option.value}
             disabled={saving || option.disabled}
             onClick={() => {
@@ -892,12 +892,12 @@ function CertificatesStep({
             }}
           >
             {option.icon}
-            <span className="tyto-choice-text">
+            <span className="strix-choice-text">
               <strong>{option.title}</strong>
               <span>{option.text}</span>
             </span>
             {choice === option.value && (
-              <span className="tyto-choice-check">
+              <span className="strix-choice-check">
                 <Check size={12} strokeWidth={3} />
               </span>
             )}
@@ -940,7 +940,7 @@ function CertificatesStep({
               spellCheck={false}
             />
           </div>
-          <div className="tyto-setup-pair">
+          <div className="strix-setup-pair">
             <div className="auth-field">
               <label htmlFor="eab-kid">
                 {t('EAB Key-ID')} {t('(optional)')}
@@ -963,7 +963,7 @@ function CertificatesStep({
             <div className="auth-field">
               <label htmlFor="eab-hmac">
                 {t('EAB HMAC-Schlüssel')} {t('(optional)')}
-                <InfoHint text={t('Geht an acme.sh und wird in Tyto nicht gespeichert.')} />
+                <InfoHint text={t('Geht an acme.sh und wird in Strix nicht gespeichert.')} />
               </label>
               <input
                 id="eab-hmac"
@@ -977,10 +977,10 @@ function CertificatesStep({
             </div>
           </div>
           {internal && (
-            <label className="tyto-switch-row">
-              <span className="tyto-switch-text">
+            <label className="strix-switch-row">
+              <span className="strix-switch-text">
                 <span>
-                  {t('Dieser ACME-Server erreicht Tyto über HTTP (Port 80)')}
+                  {t('Dieser ACME-Server erreicht Strix über HTTP (Port 80)')}
                   <InfoHint
                     text={t(
                       "Dann prüft er jede Domain über Port 80, wie Let's Encrypt es im Internet tut. Typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS."
@@ -1013,7 +1013,7 @@ function CertificatesStep({
 
       {error && <FormHint>{error}</FormHint>}
 
-      <div className="tyto-setup-nav">
+      <div className="strix-setup-nav">
         {back}
         <button className="auth-submit" type="submit" disabled={saving || !choice || !pathOpen}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -1124,9 +1124,9 @@ function useAddressWatch(csrf: string, domain: string, active: boolean): Address
 function DnsWaiting({ domain, firstAnswer }: { domain: string; firstAnswer: boolean }) {
   const { t } = useT();
   return (
-    <div className="alert alert-info tyto-flag" role="status">
+    <div className="alert alert-info strix-flag" role="status">
       <Loader2 size={16} className="spin" />
-      <div className="tyto-flag-body">
+      <div className="strix-flag-body">
         <strong>
           {firstAnswer
             ? t('Warte auf den DNS-Eintrag für {domain}', { domain })
@@ -1196,7 +1196,7 @@ function AddressStep({
   const domain = normalizeSetupDomain(domainDraft);
   const suggestedBase = wildcardBaseOf(domain);
   // Die Basis ist immer die Domain eine Ebene darüber: `*.example.org` für
-  // `tyto.example.org`. Sie war einmal ein Feld, das fast nie jemand änderte,
+  // `strix.example.org`. Sie war einmal ein Feld, das fast nie jemand änderte,
   // und jede andere Basis deckte die Oberfläche nicht ab (`validateWildcardBase`).
   const base = suggestedBase ?? '';
   const wildcardOn = dnsReady && wildcard && base !== '';
@@ -1309,7 +1309,7 @@ function AddressStep({
   // Fehlen heißt, und die Prüfung läuft still weiter.
   const waitingRow = checking && (check === null || (check.verdict === 'unresolved' && issuance === 'http'));
   const verdict = watching && check && !waitingRow ? verdictText(check, issuance, t) : null;
-  const shownDomain = domain || 'tyto.example.org';
+  const shownDomain = domain || 'strix.example.org';
 
   return (
     <form className="auth-form" onSubmit={save}>
@@ -1321,7 +1321,7 @@ function AddressStep({
           inputMode="url"
           value={domainDraft}
           onChange={(e) => setDomainDraft(e.target.value)}
-          placeholder="tyto.example.org"
+          placeholder="strix.example.org"
           disabled={saving}
           autoComplete="off"
           spellCheck={false}
@@ -1336,8 +1336,8 @@ function AddressStep({
       )}
 
       {dnsReady && base && (
-        <label className="tyto-switch-row">
-          <span className="tyto-switch-text">
+        <label className="strix-switch-row">
+          <span className="strix-switch-text">
             <span>
               {t('Wildcard-Zertifikat für *.{base} ausstellen', { base })}
               <InfoHint
@@ -1359,10 +1359,10 @@ function AddressStep({
         </label>
       )}
 
-      <div className="tyto-setup-note">
-        <div className="tyto-setup-note-head">
+      <div className="strix-setup-note">
+        <div className="strix-setup-note-head">
           <strong>{recordProvider ? t('Der DNS-Eintrag der Oberfläche') : t('Diesen DNS-Eintrag legen Sie selbst an')}</strong>
-          <div className="tyto-form-actions">
+          <div className="strix-form-actions">
             {recordProvider && (
               <button
                 className="btn btn-secondary btn-sm"
@@ -1389,7 +1389,7 @@ function AddressStep({
             </button>
           </div>
         </div>
-        <dl className="detail-grid tyto-setup-record">
+        <dl className="detail-grid strix-setup-record">
           <dt>{t('Name')}</dt>
           <dd>{shownDomain}</dd>
           <dt>{t('Typ')}</dt>
@@ -1397,7 +1397,7 @@ function AddressStep({
           <dt>{t('Wert')}</dt>
           {/* Feld und „i“ in einer Zeile: das Feld stand als Block da, und das
               „i“ rutschte darunter. */}
-          <dd className="tyto-record-value">
+          <dd className="strix-record-value">
             {recordProvider ? (
               <div className="auth-field">
                 <input
@@ -1465,8 +1465,8 @@ function AddressStep({
       </div>
 
       {!internal && (
-        <label className="tyto-switch-row">
-          <span className="tyto-switch-text">
+        <label className="strix-switch-row">
+          <span className="strix-switch-text">
             <span>
               {t('Oberfläche nur von bestimmten Adressen aufrufbar')}
               <InfoHint
@@ -1488,7 +1488,7 @@ function AddressStep({
         </label>
       )}
       {!internal && restricted && (
-        <div className="tyto-setup-note">
+        <div className="strix-setup-note">
           <IpAllowList
             value={surfaceIps}
             onChange={setSurfaceIps}
@@ -1497,7 +1497,7 @@ function AddressStep({
             emptyHint={t('Noch keine Adresse eingetragen.')}
           />
           {setup.clientIp && !allowedIps.includes(setup.clientIp) && (
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -1523,7 +1523,7 @@ function AddressStep({
       {verdict && <div className={`alert ${verdict.tone}`}>{verdict.text}</div>}
       {error && <FormHint>{error}</FormHint>}
 
-      <div className="tyto-setup-nav">
+      <div className="strix-setup-nav">
         {back}
         <button className="auth-submit" type="submit" disabled={saving}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -1629,14 +1629,14 @@ function RunStep({
       subtitle={
         outcome === 'running'
           ? t('Das dauert einige Minuten. Die Seite dürfen Sie neu laden.')
-          : t('Tyto legt jetzt an, was Sie gewählt haben.')
+          : t('Strix legt jetzt an, was Sie gewählt haben.')
       }
       progress={progress}
     >
       {outcome === 'idle' && (
         <>
           {acmeWarning}
-          <div className="tyto-setup-note">
+          <div className="strix-setup-note">
             <dl className="detail-grid">
               <dt>{t('Adresse')}</dt>
               <dd>{`https://${domain}`}</dd>
@@ -1654,7 +1654,7 @@ function RunStep({
                     t('noch nicht hochgeladen')
                   )
                 ) : issuance === 'dns' ? (
-                  <span className="tyto-provider">
+                  <span className="strix-provider">
                     {setup.dnsHook && <ProviderLogo hook={setup.dnsHook} size={18} />}
                     {t('über DNS bei {provider}', { provider: providerLabel })}
                   </span>
@@ -1685,9 +1685,9 @@ function RunStep({
           {verdict && <div className={`alert ${verdict.tone}`}>{verdict.text}</div>}
           {unresolvedNote && <div className={`alert ${unresolvedNote.tone}`}>{unresolvedNote.text}</div>}
           {uploadMissing && (
-            <div className="tyto-setup-note">
-              <div className="tyto-setup-note-head">
-                <span>{t('Tyto stellt in dieser Installation keine Zertifikate aus. Laden Sie das für {domain} hoch.', { domain })}</span>
+            <div className="strix-setup-note">
+              <div className="strix-setup-note-head">
+                <span>{t('Strix stellt in dieser Installation keine Zertifikate aus. Laden Sie das für {domain} hoch.', { domain })}</span>
                 <button className="btn btn-secondary btn-sm" type="button" onClick={() => setUploading(true)}>
                   <Upload size={14} />
                   {t('Zertifikat hochladen')}
@@ -1711,7 +1711,7 @@ function RunStep({
 
       {outcome !== 'running' && (
         <>
-          <div className="tyto-setup-nav">
+          <div className="strix-setup-nav">
             {back}
             <button
               className="auth-submit"
@@ -1730,7 +1730,7 @@ function RunStep({
             </button>
           </div>
           {recordMissing && patient && (
-            <div className="tyto-setup-nav">
+            <div className="strix-setup-nav">
               <button className="btn btn-ghost btn-sm" type="button" disabled={starting} onClick={start}>
                 {t('Ohne sichtbaren Eintrag einrichten')}
               </button>
@@ -1744,7 +1744,7 @@ function RunStep({
         </>
       )}
       {/* Während des Laufs gibt es nichts zu wählen, aber gehen darf man. */}
-      {outcome === 'running' && <div className="tyto-setup-nav">{later}</div>}
+      {outcome === 'running' && <div className="strix-setup-nav">{later}</div>}
       {uploading && (
         <CertificateUploadDialog
           replace={null}
@@ -1761,7 +1761,7 @@ function Stages({ setup }: { setup: SetupView }) {
   const { t } = useT();
   const stages = setup.execution?.stages ?? [];
   return (
-    <ul className="tyto-steps">
+    <ul className="strix-steps">
       {stages.map((stage, index) => {
         const state =
           stage.status === 'ok'
@@ -1772,7 +1772,7 @@ function Stages({ setup }: { setup: SetupView }) {
                 ? 'is-running'
                 : 'is-pending';
         return (
-          <li key={stage.key} className={`tyto-step ${state}`} style={{ '--i': index } as CSSProperties}>
+          <li key={stage.key} className={`strix-step ${state}`} style={{ '--i': index } as CSSProperties}>
             {stage.status === 'ok' ? (
               <Check size={14} strokeWidth={1.5} />
             ) : stage.status === 'error' ? (
@@ -1782,10 +1782,10 @@ function Stages({ setup }: { setup: SetupView }) {
             ) : (
               <Circle size={14} strokeWidth={1.5} />
             )}
-            <span className="tyto-step-text">
-              <span className="tyto-step-label">{t(STAGE_LABELS[stage.key])}</span>
+            <span className="strix-step-text">
+              <span className="strix-step-label">{t(STAGE_LABELS[stage.key])}</span>
               {/* Gespeichert auf Deutsch: ein Satz ohne eingesetzte Werte wird hier nachgeschlagen. */}
-              {stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
+              {stage.detail && <span className="strix-step-detail">{t(stage.detail)}</span>}
             </span>
           </li>
         );

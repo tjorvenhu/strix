@@ -6,8 +6,8 @@ import path from 'node:path';
 import { RESTORE_SCRIPT, STAGE_SCRIPT, parseProgress, progressLine } from '@/lib/backup/restore-script';
 
 /**
- * Das Skript des Helfers `tyto-restore`, von einer echten Shell über ein
- * Temp-Verzeichnis nachgerechnet. `tyto-ctl` ist eine Attrappe, die jeden
+ * Das Skript des Helfers `strix-restore`, von einer echten Shell über ein
+ * Temp-Verzeichnis nachgerechnet. `strix-ctl` ist eine Attrappe, die jeden
  * Aufruf mitschreibt und auf Wunsch an einer Stelle scheitert. Geprüft wird,
  * was danach auf der Platte liegt: der Stand der Sicherung, oder, an jeder
  * Stelle, an der es scheitern kann, wieder der alte.
@@ -18,7 +18,7 @@ function shPath(p: string): string {
   return p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
 }
 
-/** Die Attrappe von `tyto-ctl`. */
+/** Die Attrappe von `strix-ctl`. */
 const FAKE_CTL = String.raw`#!/bin/sh
 echo "$*" >> "$CTL_LOG"
 case "$1" in
@@ -73,7 +73,7 @@ function tree(dir: string): string[] {
 }
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-restore-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-restore-'));
   dataDir = path.join(root, 'data');
   haproxyDir = path.join(root, 'etc', 'haproxy');
   acmeDir = path.join(root, 'root', '.acme.sh');
@@ -96,7 +96,7 @@ beforeEach(() => {
   write(path.join(root, 'src', 'etc', 'haproxy', 'haproxy.cfg'), 'global # zurueck');
   write(path.join(root, 'src', 'etc', 'haproxy', 'certs', 'damals.example.pem'), 'damals');
   write(path.join(root, 'src', 'etc', 'haproxy', 'errors', '503.http'), 'damals');
-  write(path.join(root, 'src', 'etc', 'haproxy', 'tyto-lock', 'demo.json'), 'damals');
+  write(path.join(root, 'src', 'etc', 'haproxy', 'strix-lock', 'demo.json'), 'damals');
   write(path.join(root, 'src', 'home', '.acme.sh', 'account.conf'), 'damals');
   execFileSync('sh', ['-c', 'tar -czf "$T" -C "$S" . -C "$E" haproxy -C "$H" .acme.sh'], {
     env: {
@@ -125,7 +125,7 @@ function runScript(env: Record<string, string> = {}) {
       ...process.env,
       PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH ?? ''}`,
       REAL_MV: realMv,
-      RESTORE_TYTO: 'tyto-id',
+      RESTORE_STRIX: 'strix-id',
       RESTORE_DATA: shPath(dataDir),
       RESTORE_HAPROXY: shPath(haproxyDir),
       RESTORE_ACME: shPath(acmeDir),
@@ -152,16 +152,16 @@ function expectToday() {
 // fünf Sekunden dafür nicht immer: der Fall scheiterte dann an der Zeit, nicht
 // am Skript.
 describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
-  it('spielt zurück: Datenbank, dann Dateien, prüft vor dem Neuladen und startet Tyto', () => {
+  it('spielt zurück: Datenbank, dann Dateien, prüft vor dem Neuladen und startet Strix', () => {
     const { code, progress, calls } = runScript();
     expect(code).toBe(0);
     expect(calls).toEqual([
-      'stop tyto-id',
+      'stop strix-id',
       'restore-db new/database.sql',
       `check ${shPath(haproxyDir)}/haproxy.cfg`,
       'check sieht den Stand der Sicherung',
       'reload',
-      'start tyto-id',
+      'start strix-id',
     ]);
     expect(progress.done).toEqual({ status: 'success', step: null });
     expect(progress.steps.map((s) => `${s.ok ? 'ok' : 'fail'} ${s.step}`)).toEqual([
@@ -178,7 +178,7 @@ describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
       'certs/damals.example.pem=damals',
       'errors/503.http=damals',
       'haproxy.cfg=global # zurueck',
-      'tyto-lock/demo.json=damals',
+      'strix-lock/demo.json=damals',
     ]);
     expect(tree(acmeDir)).toEqual(['account.conf=damals']);
     expect(fs.readFileSync(path.join(dataDir, 'secrets.json'), 'utf8')).toBe('schluessel-der-sicherung');
@@ -193,14 +193,14 @@ describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
     expectToday();
     expect(calls).toContain('restore-db before.sql --keep-sessions');
     expect(calls).not.toContain('reload');
-    expect(calls[calls.length - 1]).toBe('start tyto-id');
+    expect(calls[calls.length - 1]).toBe('start strix-id');
     expect(progress.done).toEqual({ status: 'error', step: 'check' });
     expect(progress.steps.filter((s) => s.step.startsWith('rollback_')).map((s) => `${s.ok} ${s.step}`)).toEqual([
       'true rollback_files',
       'true rollback_database',
     ]);
-    expect(fs.existsSync(path.join(haproxyDir, '.tyto-restore-old'))).toBe(false);
-    expect(fs.existsSync(path.join(haproxyDir, '.tyto-restore-new'))).toBe(false);
+    expect(fs.existsSync(path.join(haproxyDir, '.strix-restore-old'))).toBe(false);
+    expect(fs.existsSync(path.join(haproxyDir, '.strix-restore-new'))).toBe(false);
   });
 
   it('lädt HAProxy nach dem Zurücktauschen noch einmal, wenn das Neuladen scheitert', () => {
@@ -216,12 +216,12 @@ describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
     const { code, progress, calls } = runScript({ FAIL_DB: 'database.sql' });
     expect(code).toBe(1);
     expectToday();
-    expect(calls).toEqual(['stop tyto-id', 'restore-db new/database.sql', 'start tyto-id']);
+    expect(calls).toEqual(['stop strix-id', 'restore-db new/database.sql', 'start strix-id']);
     expect(progress.done).toEqual({ status: 'error', step: 'database' });
     expect(progress.steps.find((s) => s.step === 'database')?.detail).toContain('psql: ERROR: kaputt');
   });
 
-  it('hält Tyto nicht an, wenn das Archiv sich nicht auspacken lässt', () => {
+  it('hält Strix nicht an, wenn das Archiv sich nicht auspacken lässt', () => {
     fs.writeFileSync(path.join(dataDir, '.restore', 'archive.tar.gz'), 'kein archiv');
     const { code, progress, calls } = runScript();
     expect(code).toBe(1);
@@ -237,16 +237,16 @@ describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
     expect(progress.done).toEqual({ status: 'error', step: 'files' });
     expectToday();
     expect(calls).toContain('restore-db before.sql --keep-sessions');
-    expect(fs.existsSync(path.join(haproxyDir, '.tyto-restore-old'))).toBe(false);
+    expect(fs.existsSync(path.join(haproxyDir, '.strix-restore-old'))).toBe(false);
   });
 
   it('tauscht zurück, wenn das Hineinlegen des neuen Stands mittendrin scheitert', () => {
-    // Der alte Stand liegt schon beiseite, ein Teil des neuen ist drin: `tyto-lock` gibt es nur in der Sicherung.
-    const { code, progress } = runScript({ FAIL_MV: 'tyto-lock' });
+    // Der alte Stand liegt schon beiseite, ein Teil des neuen ist drin: `strix-lock` gibt es nur in der Sicherung.
+    const { code, progress } = runScript({ FAIL_MV: 'strix-lock' });
     expect(code).toBe(1);
     expect(progress.done).toEqual({ status: 'error', step: 'files' });
     expectToday();
-    expect(fs.existsSync(path.join(haproxyDir, '.tyto-restore-new'))).toBe(false);
+    expect(fs.existsSync(path.join(haproxyDir, '.strix-restore-new'))).toBe(false);
   });
 
   it('tauscht beide Ordner zurück, wenn erst acme.sh scheitert', () => {
@@ -258,19 +258,19 @@ describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
     expectToday();
   });
 
-  it('beginnt nicht, solange ein früherer Lauf .tyto-restore-old hinterlassen hat', () => {
-    write(path.join(haproxyDir, '.tyto-restore-old', 'haproxy.cfg'), 'von damals');
+  it('beginnt nicht, solange ein früherer Lauf .strix-restore-old hinterlassen hat', () => {
+    write(path.join(haproxyDir, '.strix-restore-old', 'haproxy.cfg'), 'von damals');
     const { code, progress, calls } = runScript();
     expect(code).toBe(1);
     expect(calls).toEqual([]);
     expect(progress.done).toEqual({ status: 'error', step: 'prepare' });
-    expect(fs.readFileSync(path.join(haproxyDir, '.tyto-restore-old', 'haproxy.cfg'), 'utf8')).toBe('von damals');
+    expect(fs.readFileSync(path.join(haproxyDir, '.strix-restore-old', 'haproxy.cfg'), 'utf8')).toBe('von damals');
     expect(fs.readFileSync(path.join(haproxyDir, 'haproxy.cfg'), 'utf8')).toBe('global # heute');
   });
 
   it('setzt nichts Veränderliches in den Text ein', () => {
     expect(RESTORE_SCRIPT).toContain('${RESTORE_DATA:-/data}');
-    expect(RESTORE_SCRIPT).toContain('"$RESTORE_TYTO"');
+    expect(RESTORE_SCRIPT).toContain('"$RESTORE_STRIX"');
     expect(STAGE_SCRIPT).toContain('"/backup/$RESTORE_NAME"');
   });
 });

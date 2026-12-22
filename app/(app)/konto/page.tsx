@@ -65,14 +65,14 @@ interface PasskeyState {
 /** Was fehlt, wo es eingerichtet wird und wozu Passkeys es brauchen. */
 const REQUIREMENTS: Record<PasskeyRequirement, { label: string; href: string; reason: string }> = {
   publicUrl: {
-    label: msgid('Adresse von Tyto'),
+    label: msgid('Adresse von Strix'),
     href: '/system',
     reason: msgid('An ihrer Domain hängt jeder Passkey.'),
   },
   mail: {
     label: msgid('SMTP-Konto'),
     href: '/notifications',
-    reason: msgid('Tyto meldet per Mail, wenn an Ihrem Konto ein Passkey dazukommt oder wegfällt.'),
+    reason: msgid('Strix meldet per Mail, wenn an Ihrem Konto ein Passkey dazukommt oder wegfällt.'),
   },
 };
 
@@ -455,7 +455,7 @@ function Account() {
           einem Klick sieht, warnt niemanden. Der Knopf öffnet denselben Dialog
           wie der im Reiter. */}
       {account?.totpEnabled && account.recoveryCodesLeft <= FEW_RECOVERY_CODES && (
-        <div className="alert alert-warning sys-block tyto-alert-action">
+        <div className="alert alert-warning sys-block strix-alert-action">
           <span>
             {account.recoveryCodesLeft === 0
               ? t(
@@ -579,10 +579,10 @@ function Account() {
               <p className="form-hint">
                 {rich(
                   'Gehen App und Wiederherstellungscodes verloren, hilft nur noch der Zugang zum Server: dort setzt {command} mit der E-Mail-Adresse dahinter ein neues Passwort, schaltet den zweiten Faktor ab und entfernt die Passkeys.',
-                  { command: <code>docker exec -it tyto tyto-admin reset-password</code> }
+                  { command: <code>docker exec -it strix strix-admin reset-password</code> }
                 )}
               </p>
-              <div className="tyto-form-actions">
+              <div className="strix-form-actions">
                 {account.totpEnabled ? (
                   <>
                     <button
@@ -613,7 +613,7 @@ function Account() {
       )}
 
       {area === 'passkeys' && (
-        <div className={`card sys-block${passkeysBlocked ? ' tyto-card-blocked' : ''}`}>
+        <div className={`card sys-block${passkeysBlocked ? ' strix-card-blocked' : ''}`}>
           <div className="card-header">
             <div>
               <h2 className="card-title">
@@ -651,7 +651,7 @@ function Account() {
           ) : passkeyState && !passkeyState.available ? (
             <div className="card-body">
               <p>{t('Passkeys lassen sich erst benutzen, wenn das eingerichtet ist:')}</p>
-              <ul className="tyto-requirements">
+              <ul className="strix-requirements">
                 {passkeyState.missing.map((item) => (
                   <li key={item}>
                     <Link href={REQUIREMENTS[item].href}>{t(REQUIREMENTS[item].label)}</Link>
@@ -682,7 +682,7 @@ function Account() {
                       <td data-label={t('Ablage')}>{t(passkey.storage)}</td>
                       <td data-label={t('Hinterlegt am')}>{formatDate(locale, passkey.createdAt)}</td>
                       <td data-label="actions">
-                        <div className="actions tyto-actions-end">
+                        <div className="actions strix-actions-end">
                           <button
                             className="btn btn-ghost btn-icon btn-sm"
                             type="button"
@@ -726,7 +726,7 @@ function Account() {
             </div>
           </div>
           <div className="card-body">
-            <div className="form-group tyto-locale-field">
+            <div className="form-group strix-locale-field">
               <label className="form-label" htmlFor="accountLocale">
                 {t('Sprache der Oberfläche')}
               </label>

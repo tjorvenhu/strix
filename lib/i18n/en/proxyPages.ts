@@ -73,20 +73,20 @@ export const proxyPages: Dictionary = {
   'Diese Gruppe gibt es nicht': 'This group does not exist',
   'In der Konfiguration steht kein Marker-Block {slug}. Entweder wurde die Gruppe entfernt, oder die Konfiguration ließ sich nicht lesen. Der Zustand von HAProxy steht in der {overview}.':
     'The configuration has no marker block {slug}. Either the group was removed or the configuration could not be read. The {overview} shows the state of HAProxy.',
-  'Tyto ist über ein Ziel dieser Gruppe erreichbar ({url})': 'Tyto is reachable through a target in this group ({url})',
+  'Strix ist über ein Ziel dieser Gruppe erreichbar ({url})': 'Strix is reachable through a target in this group ({url})',
   'Ziele suchen…': 'Search targets…',
   'Ziele suchen': 'Search targets',
   'Suche leeren': 'Clear search',
   'Alle Typen': 'All types',
-  'Nicht entfernbar: hier liegt das Ziel der Oberfläche von Tyto': 'Cannot be removed: the target of the Tyto interface is here',
+  'Nicht entfernbar: hier liegt das Ziel der Oberfläche von Strix': 'Cannot be removed: the target of the Strix interface is here',
   'Noch kein Eintrag': 'No entry yet',
   'Hier stehen die Dienste dieser Gruppe, sobald der erste angelegt ist.': 'The services of this group appear here once the first one is created.',
   'Kein Eintrag dieser Gruppe passt zur Suche und zum Typ „{kind}“.': 'No entry in this group matches the search and the type “{kind}”.',
   'Kein Eintrag dieser Gruppe passt zur Suche.': 'No entry in this group matches the search.',
   'Ports dieses Servers, durchgereicht ohne HTTP und ohne Zertifikat': 'Ports on this server, passed through without HTTP and without a certificate',
   'acme.sh ist nicht eingerichtet': 'acme.sh is not set up',
-  'Für einen Eintrag mit Domain braucht es ein Zertifikat. Tyto richtet acme.sh beim Start selbst ein, der Zustand steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.':
-    'An entry with a domain needs a certificate. Tyto sets up acme.sh itself at startup, and the overview shows its state. A TCP forward works anyway.',
+  'Für einen Eintrag mit Domain braucht es ein Zertifikat. Strix richtet acme.sh beim Start selbst ein, der Zustand steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.':
+    'An entry with a domain needs a certificate. Strix sets up acme.sh itself at startup, and the overview shows its state. A TCP forward works anyway.',
 
   // Statistik (`statistiken/page.tsx`)
   'Letzte 6 Stunden': 'Last 6 hours',
@@ -115,12 +115,12 @@ export const proxyPages: Dictionary = {
   // Live-Kennzahlen (components/reverse-proxy/LiveTraffic.tsx), auch auf der Übersicht
   'Die Live-Werte konnten nicht geladen werden.': 'The live figures could not be loaded.',
   'Live': 'Live',
-  'Noch keine Messung. Tyto liest die Zähler von HAProxy jede Minute.': 'No measurement yet. Tyto reads the HAProxy counters every minute.',
+  'Noch keine Messung. Strix liest die Zähler von HAProxy jede Minute.': 'No measurement yet. Strix reads the HAProxy counters every minute.',
   'Letzte Messung {ago}. Seitdem kam keine neue.': 'Last measurement {ago}. None since.',
   'Messung von {time}': 'Measured at {time}',
   'Sekundenwerte, Stand {time}': 'Per-second figures as of {time}',
-  'Solange diese Seite offen ist, liest Tyto die Zähler von HAProxy jede Sekunde. Anfragen und Datenrate gelten für die letzten {seconds} Sekunden, die Fehlerquoten für die letzten {minutes} Minuten. Fehlt ein Sekundenwert, steht der aus der letzten Minute da. Die Linie zeigt die letzte halbe Stunde, ein Punkt je Minute.':
-    'While this page is open, Tyto reads the HAProxy counters every second. Requests and data rates cover the last {seconds} seconds, the error rates the last {minutes} minutes. If a per-second figure is missing, the one from the last minute is shown. The line shows the last half hour, one point per minute.',
+  'Solange diese Seite offen ist, liest Strix die Zähler von HAProxy jede Sekunde. Anfragen und Datenrate gelten für die letzten {seconds} Sekunden, die Fehlerquoten für die letzten {minutes} Minuten. Fehlt ein Sekundenwert, steht der aus der letzten Minute da. Die Linie zeigt die letzte halbe Stunde, ein Punkt je Minute.':
+    'While this page is open, Strix reads the HAProxy counters every second. Requests and data rates cover the last {seconds} seconds, the error rates the last {minutes} minutes. If a per-second figure is missing, the one from the last minute is shown. The line shows the last half hour, one point per minute.',
   'Anfragen pro Sekunde': 'Requests per second',
   'Ausgehend, an die Besucher': 'Outgoing, to visitors',
   'Eingehend, von den Besuchern': 'Incoming, from visitors',
@@ -164,8 +164,8 @@ export const proxyPages: Dictionary = {
   '{parsed} von {lines} gelesenen Zeilen ausgewertet, zuletzt {time}.': '{parsed} of {lines} lines read were analyzed, last at {time}.',
   'Aus dem Access-Log von HAProxy. Wird alle zwei Minuten neu ausgewertet, solange die Seite offen ist.': 'From the HAProxy access log. Analyzed again every two minutes while the page is open.',
   'Neu auswerten': 'Analyze again',
-  'Es wurde kein HAProxy-Log gefunden. Tyto schreibt das Log des HAProxy-Containers mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert. Die Zahlen oben (aus HAProxys eigener Statistik) stimmen trotzdem.':
-    'No HAProxy log was found. Tyto records the log of the HAProxy container. If it is empty, HAProxy has not logged a request yet. The numbers above (from HAProxy’s own statistics) are still correct.',
+  'Es wurde kein HAProxy-Log gefunden. Strix schreibt das Log des HAProxy-Containers mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert. Die Zahlen oben (aus HAProxys eigener Statistik) stimmen trotzdem.':
+    'No HAProxy log was found. Strix records the log of the HAProxy container. If it is empty, HAProxy has not logged a request yet. The numbers above (from HAProxy’s own statistics) are still correct.',
   'Keine auswertbaren Zeilen': 'No lines to analyze',
   'Für diesen Dienst stand im gelesenen Fenster des Logs keine Anfrage.': 'The log window that was read contains no request for this service.',
   'Im gelesenen Fenster des Logs stand keine Anfrage, oder das Format ist keines, das sich lesen lässt.':
@@ -188,8 +188,8 @@ export const proxyPages: Dictionary = {
   'Weitergeleitet (3xx)': 'Redirected (3xx)',
   'Anfragefehler (4xx)': 'Client errors (4xx)',
   'Noch keine Messwerte': 'No measurements yet',
-  'Die Zeitreihe wird jede Minute erfasst. Nach dem Start von Tyto steht der erste Punkt nach zwei Runden: eine einzelne Probe ist ein Zählerstand, kein Zeitraum.':
-    'The time series is collected every minute. After Tyto starts, the first point appears after two rounds: a single sample is a counter reading, not a period.',
+  'Die Zeitreihe wird jede Minute erfasst. Nach dem Start von Strix steht der erste Punkt nach zwei Runden: eine einzelne Probe ist ein Zählerstand, kein Zeitraum.':
+    'The time series is collected every minute. After Strix starts, the first point appears after two rounds: a single sample is a counter reading, not a period.',
   'Anfragen der letzten Stunde, je Backend.':
     'Requests in the last hour, per backend.',
   'Anfragen der letzten {count} Stunden, je Backend.':
@@ -201,8 +201,8 @@ export const proxyPages: Dictionary = {
     'Without HAProxy there is nothing to show here. The {overview} shows its state.',
   '{count} Zertifikat': '{count} certificate',
   '{count} Zertifikate': '{count} certificates',
-  'acme.sh oder das Zertifikatsverzeichnis fehlt. Tyto richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.':
-    'acme.sh or the certificate directory is missing. Tyto sets up both itself at startup, and the {overview} shows the state. Until then, no certificate can be issued, and this list is empty because nothing could be queried, not because there are none.',
+  'acme.sh oder das Zertifikatsverzeichnis fehlt. Strix richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.':
+    'acme.sh or the certificate directory is missing. Strix sets up both itself at startup, and the {overview} shows the state. Until then, no certificate can be issued, and this list is empty because nothing could be queried, not because there are none.',
   'Noch kein Zertifikat': 'No certificate yet',
   'Abgedeckte Domains': 'Covered domains',
   'Benutzt von': 'Used by',
@@ -210,8 +210,8 @@ export const proxyPages: Dictionary = {
 
   // Logs (`logs/page.tsx`)
   'Die Vorgänge konnten nicht geladen werden.': 'The tasks could not be loaded.',
-  'Was Tyto an HAProxy geändert hat, jeder Vorgang mit seinen Schritten.':
-    'What Tyto changed in HAProxy, every task with its steps.',
+  'Was Strix an HAProxy geändert hat, jeder Vorgang mit seinen Schritten.':
+    'What Strix changed in HAProxy, every task with its steps.',
   'Alle Vorgänge': 'All tasks',
   'Alle Status': 'All statuses',
   'Keine Vorgänge': 'No tasks',
@@ -296,8 +296,8 @@ export const proxyPages: Dictionary = {
     'How another service or an AI assistant creates, changes and removes domains and targets in HAProxy. The guides are in {api} and {mcp}.',
   'API-Key anlegen': 'Create API key',
   'Zugang': 'Access',
-  'Die Basis-URL ist die Adresse, unter der Tyto erreichbar ist. Der Parameter {param} ist überall optional: ohne ihn gilt dieser Server.':
-    'The base URL is the address where Tyto is reachable. The parameter {param} is optional everywhere: without it, this server applies.',
+  'Die Basis-URL ist die Adresse, unter der Strix erreichbar ist. Der Parameter {param} ist überall optional: ohne ihn gilt dieser Server.':
+    'The base URL is the address where Strix is reachable. The parameter {param} is optional everywhere: without it, this server applies.',
   'Basis-URL': 'Base URL',
   'Jeder Endpunkt der Tabelle unten hängt daran. Kein CSRF-Token: der schützt einen Browser mit Cookie, und hier gibt es weder das eine noch das andere.':
     'Every endpoint in the table below is appended to it. No CSRF token: that protects a browser with a cookie, and here there is neither.',
@@ -364,8 +364,8 @@ export const proxyPages: Dictionary = {
   'Oder den Text einfügen': 'Or paste the text',
   'Vorschau berechnen': 'Compute preview',
   'Der Text hat sich geändert. Die Vorschau gilt noch für den vorigen.': 'The text has changed. The preview still belongs to the previous one.',
-  'Globale Abschnitte (global, defaults), TLS-Einstellungen und die bind-Zeilen der Frontends werden nicht übernommen: Tyto bringt eigene mit. Übernommen werden Domains, Ziele und TCP-Ports, und nur, wo sie sich in Tyto genauso verhalten wie bisher.':
-    'Global sections (global, defaults), TLS settings, and the bind lines of the frontends are not taken over: Tyto brings its own. Domains, targets, and TCP ports are taken over, and only where they behave in Tyto exactly as before.',
+  'Globale Abschnitte (global, defaults), TLS-Einstellungen und die bind-Zeilen der Frontends werden nicht übernommen: Strix bringt eigene mit. Übernommen werden Domains, Ziele und TCP-Ports, und nur, wo sie sich in Strix genauso verhalten wie bisher.':
+    'Global sections (global, defaults), TLS settings, and the bind lines of the frontends are not taken over: Strix brings its own. Domains, targets, and TCP ports are taken over, and only where they behave in Strix exactly as before.',
   'acme.sh fehlt. Ohne lässt sich kein Zertifikat ausstellen, und kein Eintrag mit Domain ist übernehmbar. Der Zustand steht in der {overview}.':
     'acme.sh is missing. Without it, no certificate can be issued, and no entry with a domain can be imported. The {overview} shows the state.',
   'Bestehende Zertifikate werden nicht übernommen, sondern neu ausgestellt: jeder Eintrag mit Domain bekommt sein Zertifikat wie beim Anlegen im Dialog.':
@@ -389,8 +389,8 @@ export const proxyPages: Dictionary = {
   'Vorschau': 'Preview',
   '{ready} von {total} übernehmbar': '{ready} of {total} importable',
   'Die Kennung vergibt der Server beim Anlegen': 'The server assigns the identifier on creation',
-  'In dem Text steht kein Frontend mit Domains und kein TCP-Port, den Tyto übernehmen könnte.':
-    'The text contains no frontend with domains and no TCP port that Tyto could take over.',
+  'In dem Text steht kein Frontend mit Domains und kein TCP-Port, den Strix übernehmen könnte.':
+    'The text contains no frontend with domains and no TCP port that Strix could take over.',
   'Alle übernehmbaren': 'All importable',
   'Alle übernehmbaren auswählen': 'Select all importable',
   'Art': 'Kind',
@@ -472,7 +472,7 @@ export const proxyPages: Dictionary = {
   "Hochladen": "Upload",
   "Diese Installation stellt keine Zertifikate selbst aus. Ein neues Ziel braucht ein hochgeladenes Zertifikat, das seine Domains abdeckt. Umstellen lässt sich das unter {general}.": "This installation does not issue certificates itself. A new target needs an uploaded certificate that covers its domains. You can change this under {general}.",
   "Zertifikate von acme.sh entstehen mit ihrem Ziel. Eins, das kein Ziel mehr braucht, entfernen Sie in seiner Zeile. Hochgeladene ersetzen und entfernen Sie hier, acme.sh beantragt dann für ihre Domains keins.": "Certificates from acme.sh are created with their target. Remove one that no target needs anymore in its row. Uploaded ones you replace and remove here, and acme.sh then requests none for their domains.",
-  "Erneuert niemand von selbst. Tyto erinnert vor dem Ablauf.": "Nobody renews these automatically. Tyto reminds you before they expire.",
+  "Erneuert niemand von selbst. Strix erinnert vor dem Ablauf.": "Nobody renews these automatically. Strix reminds you before they expire.",
   "Kein hochgeladenes Zertifikat": "No uploaded certificate",
   "Ein eigenes Zertifikat laden Sie mit dem Knopf oben hoch: PEM mit Kette und den privaten Schlüssel.": "Upload your own certificate with the button above: PEM with chain and the private key.",
   "Ausgestellt von": "Issued by",
@@ -487,7 +487,7 @@ export const proxyPages: Dictionary = {
   "Zuerst das Zertifikat der Domain, danach die Zwischenzertifikate. Eine fertige PEM-Datei für HAProxy mit dem Schlüssel darin geht auch, dann bleibt das Feld darunter leer.": "First the certificate of the domain, then the intermediate certificates. A complete PEM file for HAProxy with the key inside works too; then leave the field below empty.",
   "Aus Datei laden": "Load from file",
   "Privater Schlüssel (PEM)": "Private key (PEM)",
-  "Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Tyto nicht gespeichert.": "Unencrypted, HAProxy asks for no password when loading. It goes straight into the file on the server and is not stored in Tyto.",
+  "Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Strix nicht gespeichert.": "Unencrypted, HAProxy asks for no password when loading. It goes straight into the file on the server and is not stored in Strix.",
 
   // Grundkonfiguration (`components/reverse-proxy/BaseConfigPanel.tsx`)
   'Ausgewählte Zeilen übernehmen?': 'Apply the selected lines?',
@@ -499,14 +499,14 @@ export const proxyPages: Dictionary = {
   'Übernehmen fehlgeschlagen': 'Apply failed',
   'Grundkonfiguration': 'Base configuration',
   'Übernommen, geprüft und HAProxy neu geladen.': 'Applied, checked and HAProxy reloaded.',
-  'Tyto schreibt die Grundkonfiguration nur, wenn haproxy.cfg fehlt. Neue Vorgaben kommen bei einer bestehenden Installation deshalb nicht von selbst an. Verglichen werden global, defaults und die beiden Frontends, ohne die Bereiche der Gruppen und ohne die Einstellungen auf dieser Seite.':
-    'Tyto writes the base configuration only when haproxy.cfg is missing. New defaults therefore do not reach an existing installation on their own. Compared are global, defaults and the two frontends, without the group sections and without the settings on this page.',
-  'Wo haproxy.cfg von den Vorgaben von Tyto abweicht.': 'Where haproxy.cfg differs from the Tyto defaults.',
+  'Strix schreibt die Grundkonfiguration nur, wenn haproxy.cfg fehlt. Neue Vorgaben kommen bei einer bestehenden Installation deshalb nicht von selbst an. Verglichen werden global, defaults und die beiden Frontends, ohne die Bereiche der Gruppen und ohne die Einstellungen auf dieser Seite.':
+    'Strix writes the base configuration only when haproxy.cfg is missing. New defaults therefore do not reach an existing installation on their own. Compared are global, defaults and the two frontends, without the group sections and without the settings on this page.',
+  'Wo haproxy.cfg von den Vorgaben von Strix abweicht.': 'Where haproxy.cfg differs from the Strix defaults.',
   'Ausgewählte übernehmen': 'Apply selected',
   'Der Abgleich konnte nicht geladen werden.': 'The comparison could not be loaded.',
   'Nicht gefunden: {sections}. Diese Abschnitte werden nicht abgeglichen und nicht angelegt.':
     'Not found: {sections}. These sections are neither compared nor created.',
-  'Die Datei entspricht der Grundkonfiguration von Tyto.': 'The file matches the Tyto base configuration.',
+  'Die Datei entspricht der Grundkonfiguration von Strix.': 'The file matches the Strix base configuration.',
   'Vorschlag': 'Proposed',
   'In der Datei': 'In the file',
   'Auswählen': 'Select',
@@ -532,8 +532,8 @@ export const proxyPages: Dictionary = {
     '1 minute',
   '10 Minuten':
     '10 minutes',
-  'Der Block {marker} steht nicht so in der Konfiguration, wie Tyto ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet, damit keine Änderung von Hand verloren geht.':
-    'The {marker} block in the configuration is not the way Tyto writes it. It stays in effect but is not edited here, so no manual change gets lost.',
+  'Der Block {marker} steht nicht so in der Konfiguration, wie Strix ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet, damit keine Änderung von Hand verloren geht.':
+    'The {marker} block in the configuration is not the way Strix writes it. It stays in effect but is not edited here, so no manual change gets lost.',
   'Gesperrte Adressen':
     'Blocked addresses',
   'IPs oder Netze, die keinen Dienst erreichen. Gilt auch für Admin-IPs.':
@@ -578,7 +578,7 @@ export const proxyPages: Dictionary = {
   'Gesperrte Adressen und Länder, Ratenbegrenzung. Gilt für jeden Dienst.':
     'Blocked addresses and countries, rate limit. Applies to every service.',
   'Wird übernommen': 'Applying',
-  'Verglichen wird gegen die Adresse, die bei Tyto ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.': 'The check uses the address that reaches Tyto. If it is not on the list, the request gets 403 and names the address.',
+  'Verglichen wird gegen die Adresse, die bei Strix ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.': 'The check uses the address that reaches Strix. If it is not on the list, the request gets 403 and names the address.',
   'Eine Regel auf eine Adressliste, die es nicht mehr gibt, lässt HAProxy beim nächsten Start stehen.': 'A rule pointing to an address list that no longer exists keeps HAProxy from starting next time.',
   'Domains und Ziele stehen mit in der Zeile, damit auch ein entferntes Ziel noch lesbar ist.': 'Domains and targets are part of the row, so a removed target stays readable.',
   'Gelesen wird direkt aus der HAProxy-Konfiguration, nicht aus einer Kopie.': 'Read directly from the HAProxy configuration, not from a copy.',

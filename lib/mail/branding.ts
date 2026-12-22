@@ -3,7 +3,7 @@
  *
  * ── Das Logo hängt an, es wird nicht geladen ──
  *
- * Ein eigenes Logo geht wie das von Tyto als Anhang mit der Mail (`cid:`,
+ * Ein eigenes Logo geht wie das von Strix als Anhang mit der Mail (`cid:`,
  * `lib/mail/index.ts`), nicht als Adresse auf `/api/branding/logo/light`:
  *
  *  - Ein Bild von einem Server lädt das Mailprogramm beim Öffnen und
@@ -13,20 +13,20 @@
  *  - Viele Programme zeigen Bilder von außen erst nach einem Klick. Ein Anhang
  *    steht sofort da.
  *  - Bei einer internen Installation erreicht ein Telefon unterwegs die
- *    Adresse von Tyto nicht, und ohne eingetragene Adresse gäbe es gar keine.
+ *    Adresse von Strix nicht, und ohne eingetragene Adresse gäbe es gar keine.
  *
  * Der Preis ist die Größe: das Logo (bis 256 KB) reist mit jeder Mail. Ein SVG
  * zeigen Gmail und das klassische Outlook in keinem der beiden Wege, WebP das
  * klassische Outlook nicht. Solche Logos rechnet der Versand vorher in ein PNG
  * um (`asMailPng` in `lib/mail/index.ts`); gelingt das nicht, steht dort das
- * Logo von Tyto statt eines leeren Rahmens.
+ * Logo von Strix statt eines leeren Rahmens.
  *
  * ── Die Größe ──
  *
  * Das klassische Outlook zeigt ein Bild ohne `width` und `height` in seiner
  * natürlichen Größe. Gelesen wird sie aus dem Kopf der Datei
  * (`imageDimensions`), angezeigt wird das Logo 32 Pixel hoch und höchstens
- * 200 breit. Lässt sie sich nicht lesen, bleibt der Kopf von Tyto.
+ * 200 breit. Lässt sie sich nicht lesen, bleibt der Kopf von Strix.
  */
 
 import { loadBrandingImage, loadBrandingSafe } from '../branding/store';

@@ -7,9 +7,9 @@ export const system: Dictionary = {
   "{name} ist angebunden.": "{name} is connected.",
   "{name} war schon angebunden. Der Zugang wurde ersetzt.": "{name} was already connected. The access was replaced.",
   "Anbindung entfernen": "Remove connection",
-  "Bei {provider} ändert sich nichts: die Zone {zone} und ihre Einträge bleiben. Tyto legt danach für Ziele unter dieser Domain keinen DNS-Eintrag mehr an. Der gespeicherte Zugang wird entfernt.": "Nothing changes at {provider}: the zone {zone} and its records stay. After this, Tyto no longer creates a DNS record for targets under this domain. The stored access is removed.",
+  "Bei {provider} ändert sich nichts: die Zone {zone} und ihre Einträge bleiben. Strix legt danach für Ziele unter dieser Domain keinen DNS-Eintrag mehr an. Der gespeicherte Zugang wird entfernt.": "Nothing changes at {provider}: the zone {zone} and its records stay. After this, Strix no longer creates a DNS record for targets under this domain. The stored access is removed.",
   "{name} ist nicht mehr angebunden.": "{name} is no longer connected.",
-  "Mit dem Zugang legt Tyto den DNS-Eintrag eines Ziels an, und der Einrichtungsassistent den Eintrag der Oberfläche. Die übrigen Einträge verwalten Sie beim Anbieter.": "Tyto uses the access to create the DNS record of a target, and the setup assistant to create the record of the web interface. You manage all other records at the provider.",
+  "Mit dem Zugang legt Strix den DNS-Eintrag eines Ziels an, und der Einrichtungsassistent den Eintrag der Oberfläche. Die übrigen Einträge verwalten Sie beim Anbieter.": "Strix uses the access to create the DNS record of a target, and the setup assistant to create the record of the web interface. You manage all other records at the provider.",
   "Domain anbinden": "Connect domain",
   "Die Anbindung ließ sich nicht entfernen.": "The connection could not be removed.",
   "Der Zugang ließ sich nicht austauschen.": "The access could not be replaced.",
@@ -116,7 +116,7 @@ export const system: Dictionary = {
   "Die gespeicherten Zugangsdaten des Nameservers sind unvollständig. Bitte neu hinterlegen.": "The stored credentials of the name server are incomplete. Please add them again.",
   "Der Nameserver {server} hat nicht rechtzeitig geantwortet.": "The name server {server} did not answer in time.",
   "Der Nameserver {server} ist über TCP nicht erreichbar.": "The name server {server} cannot be reached over TCP.",
-  "Der Nameserver {server} hat eine Antwort geschickt, die Tyto nicht lesen kann.": "The name server {server} sent an answer Tyto cannot read.",
+  "Der Nameserver {server} hat eine Antwort geschickt, die Strix nicht lesen kann.": "The name server {server} sent an answer Strix cannot read.",
   "Die Antwort des Nameservers {server} gehört nicht zu dieser Anfrage. Sie wurde verworfen.": "The answer of the name server {server} does not belong to this request. It was discarded.",
   "Der Nameserver {server} lässt den Schlüssel {key} die Zone {zone} nicht ändern. Dort fehlt die Freigabe (allow-update oder update-policy).": "The name server {server} does not let the key {key} change the zone {zone}. The permission is missing there (allow-update or update-policy).",
   "Der Nameserver {server} führt {zone} nicht als primäre Zone. Änderungen nimmt nur der primäre Nameserver an.": "The name server {server} does not hold {zone} as a primary zone. Only the primary name server accepts changes.",
@@ -125,10 +125,10 @@ export const system: Dictionary = {
   "Der Nameserver {server} hat die Änderung an {zone} abgelehnt ({rcode}).": "The name server {server} rejected the change to {zone} ({rcode}).",
   "Der Nameserver {server} beantwortet die Frage nach {name} nicht ({rcode}).": "The name server {server} does not answer the question for {name} ({rcode}).",
   "Der Nameserver {server} führt {name} nicht selbst. Angebunden werden kann nur der Nameserver, der die Zone führt.": "The name server {server} does not hold {name} itself. Only the name server that holds the zone can be connected.",
-  "Einen {type}-Eintrag schreibt Tyto über RFC 2136 nicht.": "Tyto does not write a {type} record over RFC 2136.",
+  "Einen {type}-Eintrag schreibt Strix über RFC 2136 nicht.": "Strix does not write a {type} record over RFC 2136.",
   "Der Wert \"{content}\" passt nicht zu einem {type}-Eintrag.": "The value \"{content}\" does not fit a {type} record.",
   "Der Nameserver {server} hat die Änderung angenommen, der Eintrag {name} steht danach aber nicht in der Zone. Gespeichert ist nichts.": "The name server {server} accepted the change, but the record {name} is not in the zone afterwards. Nothing is stored.",
-  "Diesen Eintrag kann Tyto nicht benennen.": "Tyto cannot name this record.",
+  "Diesen Eintrag kann Strix nicht benennen.": "Strix cannot name this record.",
   "Diesen Eintrag gibt es beim Nameserver nicht (mehr).": "This record does not exist at the name server (anymore).",
   "Ein Nameserver nennt über RFC 2136 seine Zonen nicht. Bitte die Domain angeben.": "A name server does not list its zones over RFC 2136. Please enter the domain.",
   "Ein Nameserver nennt über RFC 2136 nicht alle Einträge einer Zone. Gelesen wird je Name.": "A name server does not list all records of a zone over RFC 2136. Records are read per name.",
@@ -136,7 +136,7 @@ export const system: Dictionary = {
   "Unter {name} steht beim Nameserver ein CNAME-Eintrag. Daneben ist kein weiterer Eintrag möglich.": "There is a CNAME record under {name} at the name server. No other record is possible next to it.",
   "Die Appliance {server} hat nicht rechtzeitig geantwortet.": "The appliance {server} did not answer in time.",
   "Die Appliance {server} ist nicht erreichbar.": "The appliance {server} cannot be reached.",
-  "Dem Zertifikat der Appliance {server} vertraut Tyto nicht. Hinterlegen Sie das Zertifikat der Zertifizierungsstelle, die es ausgestellt hat.": "Tyto does not trust the certificate of the appliance {server}. Add the certificate of the certificate authority that issued it.",
+  "Dem Zertifikat der Appliance {server} vertraut Strix nicht. Hinterlegen Sie das Zertifikat der Zertifizierungsstelle, die es ausgestellt hat.": "Strix does not trust the certificate of the appliance {server}. Add the certificate of the certificate authority that issued it.",
   "Das Zertifikat der Appliance ist nicht auf {server} ausgestellt. Tragen Sie den Namen ein, der im Zertifikat steht.": "The certificate of the appliance is not issued for {server}. Enter the name that is in the certificate.",
   "Das Zertifikat der Appliance {server} ist abgelaufen.": "The certificate of the appliance {server} has expired.",
   "Das hinterlegte CA-Zertifikat lässt sich nicht lesen. Bitte als PEM neu hinterlegen.": "The stored CA certificate cannot be read. Please add it again as PEM.",
@@ -146,11 +146,11 @@ export const system: Dictionary = {
   "Diesen Eintrag gibt es bei Infoblox nicht (mehr).": "This record does not exist at Infoblox (anymore).",
   "Infoblox: {message}": "Infoblox: {message}",
   "Infoblox hat mit {status} geantwortet.": "Infoblox answered with {status}.",
-  "Infoblox liefert mehr als {count} Objekte. So viele liest Tyto nicht.": "Infoblox returns more than {count} objects. Tyto does not read that many.",
+  "Infoblox liefert mehr als {count} Objekte. So viele liest Strix nicht.": "Infoblox returns more than {count} objects. Strix does not read that many.",
   "Die DNS-View \"{view}\" gibt es auf der Appliance nicht.": "The DNS view \"{view}\" does not exist on the appliance.",
-  "Einen {type}-Eintrag schreibt Tyto bei Infoblox nicht.": "Tyto does not write a {type} record at Infoblox.",
+  "Einen {type}-Eintrag schreibt Strix bei Infoblox nicht.": "Strix does not write a {type} record at Infoblox.",
   "Infoblox hat keine Kennung des Eintrags zurückgegeben. Ob er gespeichert ist, ist unbekannt.": "Infoblox returned no reference for the record. Whether it is stored is unknown.",
-  "{name} ist bei Infoblox ein Host-Eintrag. Tyto ändert ihn nicht.": "{name} is a host record at Infoblox. Tyto does not change it.",
+  "{name} ist bei Infoblox ein Host-Eintrag. Strix ändert ihn nicht.": "{name} is a host record at Infoblox. Strix does not change it.",
   "Der API-Token darf diese Zone nicht bearbeiten. Er braucht die Berechtigung „Zone → DNS → Bearbeiten\".": "The API token may not edit this zone. It needs the permission \"Zone → DNS → Edit\".",
   "Cloudflare hat mit {status} geantwortet.": "Cloudflare responded with {status}.",
   "Hetzner hat den API-Token abgelehnt. Ist er vollständig kopiert, und stammt er aus dem Projekt der Zone?": "Hetzner rejected the API token. Was it copied completely, and does it come from the zone’s project?",
@@ -168,7 +168,7 @@ export const system: Dictionary = {
   "Hetzner hat die Änderung nicht ausgeführt: ohne Angabe eines Grundes.": "Hetzner did not carry out the change: no reason given.",
   "Hetzner hat die Änderung angenommen, aber noch nicht ausgeführt. Ob der Eintrag steht, zeigt die Liste in ein paar Sekunden.": "Hetzner accepted the change but has not carried it out yet. The list shows in a few seconds whether the record is in place.",
   "{reason} Ein Teil der Änderung ist bereits ausgeführt, bitte den Stand in der Liste prüfen.": "{reason} Part of the change has already been carried out, please check the current state in the list.",
-  "Die Zone {zone} hat mehr Einträge, als Tyto liest ({count} Namen).": "The zone {zone} has more records than Tyto reads ({count} names).",
+  "Die Zone {zone} hat mehr Einträge, als Strix liest ({count} Namen).": "The zone {zone} has more records than Strix reads ({count} names).",
   "Ein Eintrag mit diesem Namen, dieser Art und diesem Wert steht dort bereits.": "A record with this name, type, and value already exists there.",
   "Unter diesem Namen steht bereits ein {type}-Eintrag, und ein Name trägt nur einen.": "There is already a {type} record under this name, and a name holds only one.",
 
@@ -188,7 +188,7 @@ export const system: Dictionary = {
   "Import": "Import",
   "Die Ausgabe ließ sich nicht lesen.": "The output could not be read.",
   "Der Container von HAProxy fehlt.": "The HAProxy container is missing.",
-  "Docker kennt keinen Container mit dem Namen „{name}“. Tyto legt ihn nicht an, er gehört zum Compose-Stack.": "Docker knows no container named “{name}”. Tyto does not create it, it belongs to the Compose stack.",
+  "Docker kennt keinen Container mit dem Namen „{name}“. Strix legt ihn nicht an, er gehört zum Compose-Stack.": "Docker knows no container named “{name}”. Strix does not create it, it belongs to the Compose stack.",
   "HAProxy startet immer wieder neu.": "HAProxy keeps restarting.",
   "HAProxy läuft nicht.": "HAProxy is not running.",
   "HAProxy läuft nicht": "HAProxy is not running",
@@ -257,7 +257,7 @@ export const system: Dictionary = {
   "{count} Zertifikate sind abgelaufen.": "{count} certificates have expired.",
   "Ein Zertifikat läuft bald ab oder wurde nicht erneuert.": "One certificate expires soon or was not renewed.",
   "{count} Zertifikate laufen bald ab oder wurden nicht erneuert.": "{count} certificates expire soon or were not renewed.",
-  "Der Zeitplan von Tyto läuft nicht.": "The Tyto scheduler is not running.",
+  "Der Zeitplan von Strix läuft nicht.": "The Strix scheduler is not running.",
   "Der letzte Abruf der Statistik ist gescheitert.": "The last statistics collection failed.",
   "Die Historie der Vorgänge ist nicht zu lesen.": "The run history cannot be read.",
   "Ein Vorgang ist gescheitert und noch offen.": "One run failed and is still open.",
@@ -282,14 +282,14 @@ export const system: Dictionary = {
   "HAProxy neu starten?": "Restart HAProxy?",
   "Alle offenen Verbindungen werden getrennt. HAProxy ist für wenige Sekunden nicht erreichbar. Läuft diese Oberfläche über HAProxy, bricht auch sie kurz ab.": "All open connections will be closed. HAProxy is unreachable for a few seconds. If this interface runs through HAProxy, it is briefly interrupted too.",
   "HAProxy auf {node}. Stand {time}.": "HAProxy on {node}. As of {time}.",
-  "Zustand von HAProxy, Tyto und acme.sh.": "Status of HAProxy, Tyto, and acme.sh.",
+  "Zustand von HAProxy, Strix und acme.sh.": "Status of HAProxy, Strix, and acme.sh.",
   "Aktualisieren": "Refresh",
   "Ziel anlegen": "Create target",
   "Die Angaben sind nicht aktuell: {error}": "This information is out of date: {error}",
   "Der Docker-Socket ist nicht erreichbar.": "The Docker socket is unreachable.",
-  "Ohne ihn kann Tyto den Zustand von HAProxy nicht lesen, die Konfiguration nicht prüfen und keine Updates einspielen.": "Without it, Tyto cannot read the HAProxy status, check the configuration, or apply updates.",
+  "Ohne ihn kann Strix den Zustand von HAProxy nicht lesen, die Konfiguration nicht prüfen und keine Updates einspielen.": "Without it, Strix cannot read the HAProxy status, check the configuration, or apply updates.",
   "Die Ersteinrichtung ist mit Fehlern beendet.": "The initial setup finished with errors.",
-  "Sie läuft bei jedem Start von Tyto erneut und holt nach, was fehlt.": "It runs again at every start of Tyto and catches up on what is missing.",
+  "Sie läuft bei jedem Start von Strix erneut und holt nach, was fehlt.": "It runs again at every start of Strix and catches up on what is missing.",
   "Die Konfiguration von HAProxy war nicht zu lesen.": "The HAProxy configuration could not be read.",
   "Ziele, Gruppen und Weiterleitungen sind deshalb unbekannt.": "Targets, groups, and TCP forwards are therefore unknown.",
   "Zu den Zielen": "Go to targets",
@@ -319,16 +319,16 @@ export const system: Dictionary = {
   "Version {version}": "Version {version}",
   "Nicht erreichbar": "Unreachable",
   "Ersteinrichtung": "Initial setup",
-  "Tyto sammelt die Zähler von HAProxy im Minutentakt ein. Die Angabe gilt seit dem letzten Start von Tyto.": "Tyto collects the HAProxy counters every minute. This applies since the last start of Tyto.",
+  "Strix sammelt die Zähler von HAProxy im Minutentakt ein. Die Angabe gilt seit dem letzten Start von Strix.": "Strix collects the HAProxy counters every minute. This applies since the last start of Strix.",
   "Fehler": "Error",
   "Noch keine Runde": "No round yet",
   "Erneuerung": "Renewal",
-  "acme.sh erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Tyto.": "acme.sh renews due certificates once a day at 3:17 AM. This applies since the last start of Tyto.",
+  "acme.sh erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Strix.": "acme.sh renews due certificates once a day at 3:17 AM. This applies since the last start of Strix.",
   "{ago}, ohne Fehler": "{ago}, no errors",
   "{ago}, mit Fehler": "{ago}, with an error",
   "Noch kein Lauf": "No run yet",
   "Log-Mitschnitt": "Log capture",
-  "Tyto schreibt die Ausgabe von HAProxy in eine Datei mit. Daraus liest die Statistik, wer zugreift: Adressen, Länder und Pfade.": "Tyto records the HAProxy output to a file. The statistics read from it who is accessing: addresses, countries, and paths.",
+  "Strix schreibt die Ausgabe von HAProxy in eine Datei mit. Daraus liest die Statistik, wer zugreift: Adressen, Länder und Pfade.": "Strix records the HAProxy output to a file. The statistics read from it who is accessing: addresses, countries, and paths.",
   "Verbunden, {count} Zeile": "Connected, {count} line",
   "Verbunden, {count} Zeilen": "Connected, {count} lines",
   "Getrennt": "Disconnected",
@@ -374,7 +374,7 @@ export const system: Dictionary = {
   'Jetzt aktualisieren': 'Update now',
   'Das Update ließ sich nicht starten.': 'The update could not be started.',
   'Die Einstellung ließ sich nicht speichern.': 'The setting could not be saved.',
-  'Tyto antwortet gerade nicht. Die Seite versucht es weiter.': 'Tyto is not responding right now. The page keeps trying.',
+  'Strix antwortet gerade nicht. Die Seite versucht es weiter.': 'Strix is not responding right now. The page keeps trying.',
   'Das dauert länger als üblich. Die Ausgabe des Containers auf dem Server zeigt, woran es hängt.': 'This is taking longer than usual. The container output on the server shows where it is stuck.',
   'Läuft die Oberfläche über HAProxy, ist das beim Tausch zu erwarten.': 'If the interface runs through HAProxy, this is expected during the swap.',
   '{component} wird aktualisiert': 'Updating {component}',
@@ -418,26 +418,26 @@ export const system: Dictionary = {
   'Die neue Fassung von HAProxy lehnt die vorhandene Konfiguration ab. Es wurde nichts geändert.': 'The new HAProxy version rejects the existing configuration. Nothing was changed.',
   'Der neue Container ist nicht gestartet. Der bisherige läuft wieder.': 'The new container did not start. The previous one is running again.',
   'Bleibt liegen, es wird noch benutzt.': 'Kept, it is still in use.',
-  'Tyto läuft nicht in einem Container.': 'Tyto is not running in a container.',
-  'Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. Tyto ist gleich wieder da.': 'A helper from the new image is now replacing the container. Tyto will be back shortly.',
+  'Strix läuft nicht in einem Container.': 'Strix is not running in a container.',
+  'Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. Strix ist gleich wieder da.': 'A helper from the new image is now replacing the container. Strix will be back shortly.',
   'acme.sh ließ sich nicht aktualisieren.': 'acme.sh could not be updated.',
   'Der Lauf nennt keinen Grund.': 'The run gives no reason.',
   'Es läuft schon ein Update. Bitte warten, bis es fertig ist.': 'An update is already running. Please wait until it is finished.',
   'Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.':
     'A backup or a restore is running. The update is possible afterwards.',
-  'Der Helfer hat den Container nicht ersetzt. Tyto läuft weiter in der bisherigen Fassung.': 'The helper did not replace the container. Tyto keeps running in the previous version.',
+  'Der Helfer hat den Container nicht ersetzt. Strix läuft weiter in der bisherigen Fassung.': 'The helper did not replace the container. Strix keeps running in the previous version.',
   'Die Übergabe an den Helfer ist nicht zustande gekommen.': 'The handover to the helper did not happen.',
-  'Die Übergabe an den Helfer ist nicht zustande gekommen. Tyto läuft weiter in der bisherigen Fassung.': 'The handover to the helper did not happen. Tyto keeps running in the previous version.',
-  'Tyto läuft weiter in der bisherigen Fassung.': 'Tyto keeps running in the previous version.',
+  'Die Übergabe an den Helfer ist nicht zustande gekommen. Strix läuft weiter in der bisherigen Fassung.': 'The handover to the helper did not happen. Strix keeps running in the previous version.',
+  'Strix läuft weiter in der bisherigen Fassung.': 'Strix keeps running in the previous version.',
   'Der neue Container ist nicht gestartet, der bisherige läuft wieder.': 'The new container did not start, the previous one is running again.',
-  'Tyto wurde während des Updates neu gestartet. Der Zustand steht unter „Updates“.': 'Tyto was restarted during the update. The status is under “Updates”.',
+  'Strix wurde während des Updates neu gestartet. Der Zustand steht unter „Updates“.': 'Strix was restarted during the update. The status is under “Updates”.',
   'Das Abbild ist auf einen Digest festgelegt. Ein Update gibt es dann nur von Hand.': 'The image is pinned to a digest. Updates are then manual only.',
   'Das Abbild ist lokal gebaut und stammt aus keiner Registry.': 'The image was built locally and does not come from a registry.',
   'acme.sh ist nicht installiert.': 'acme.sh is not installed.',
   // Fenster der Läufe: `components/runs/`
   'Diesen Lauf gibt es nicht.': 'This run does not exist.',
   'Fehlgeschlagen bei: {step}': 'Failed at: {step}',
-  'Beim Update von Tyto ist das zu erwarten.': 'This is expected during an update of Tyto.',
+  'Beim Update von Strix ist das zu erwarten.': 'This is expected during an update of Strix.',
   'Gerade wird {name} zurückgespielt.': 'Restoring {name}.',
   '{noun} läuft': '{noun} running',
   '{noun} fehlgeschlagen': '{noun} failed',
@@ -457,7 +457,7 @@ export const system: Dictionary = {
   'Gespeichert. Täglich gesichert wird nicht. Von Hand geht es mit „Jetzt sichern“.':
     'Saved. No daily backup. To back up manually, use “Back up now”.',
   'Bitte zuerst einen Ordner auf dem Server eintragen.': 'Please enter a folder on the server first.',
-  'Die Sicherung braucht Docker. Tyto läuft gerade nicht in einem Container.': 'The backup needs Docker. Tyto is not running in a container right now.',
+  'Die Sicherung braucht Docker. Strix läuft gerade nicht in einem Container.': 'The backup needs Docker. Strix is not running in a container right now.',
   'Sicherung läuft': 'Backup running',
   'Ordner auf dem Server': 'Folder on the server',
   'Ein eingebundenes Netzlaufwerk geht genauso, wenn es auf dem Server unter diesem Pfad liegt.':
@@ -476,8 +476,8 @@ export const system: Dictionary = {
   'Sicherung verschlüsseln': 'Encrypt backups',
   'Neue Archive werden mit dem Sicherungsschlüssel verschlüsselt.': 'New archives are encrypted with the backup passphrase.',
   'Die Archive liegen unverschlüsselt im Ordner.': 'The archives are stored unencrypted in the folder.',
-  'Verschlüsselt wird mit gpg (AES-256), die Datei endet dann auf .tar.gz.gpg. Sie lässt sich auch ohne Tyto mit gpg und dem Sicherungsschlüssel entschlüsseln.':
-    'Encryption uses gpg (AES-256), and the file then ends in .tar.gz.gpg. It can also be decrypted without Tyto, using gpg and the backup passphrase.',
+  'Verschlüsselt wird mit gpg (AES-256), die Datei endet dann auf .tar.gz.gpg. Sie lässt sich auch ohne Strix mit gpg und dem Sicherungsschlüssel entschlüsseln.':
+    'Encryption uses gpg (AES-256), and the file then ends in .tar.gz.gpg. It can also be decrypted without Strix, using gpg and the backup passphrase.',
   'Der gespeicherte Sicherungsschlüssel ist nicht mehr lesbar. Bis er neu eingetragen ist, scheitert jede Sicherung.':
     'The stored backup passphrase can no longer be read. Every backup fails until it is entered again.',
   'Der gespeicherte Sicherungsschlüssel ist nicht mehr lesbar. Bitte tragen Sie ihn unter „Sicherung“ neu ein.':
@@ -514,8 +514,8 @@ export const system: Dictionary = {
   'Stand nach dem letzten Lauf in {path}.': 'As of the last run in {path}.',
   'Stand nach dem letzten Lauf vom {date}.': 'As of the last run on {date}.',
   'Stand nach dem letzten Lauf vom {date} in {path}.': 'As of the last run on {date} in {path}.',
-  'Tyto liest den Ordner nicht laufend. Die Liste stammt aus dem letzten Lauf. Was danach von Hand entfernt oder dazugelegt wurde, steht hier nicht.':
-    'Tyto does not read the folder continuously. The list comes from the last run. Anything removed or added by hand since then is not shown here.',
+  'Strix liest den Ordner nicht laufend. Die Liste stammt aus dem letzten Lauf. Was danach von Hand entfernt oder dazugelegt wurde, steht hier nicht.':
+    'Strix does not read the folder continuously. The list comes from the last run. Anything removed or added by hand since then is not shown here.',
   'Noch keine Sicherung geschrieben': 'No backup written yet',
   'Nach dem ersten erfolgreichen Lauf steht hier, was im Ordner liegt.': 'After the first successful run, this shows what is in the folder.',
   'Keine Sicherung im Ordner': 'No backup in the folder',
@@ -536,18 +536,18 @@ export const system: Dictionary = {
   'Schlüssel dazugelegt': 'Key added',
   'Archiv geschrieben': 'Archive written',
   'Alte Sicherungen aufgeräumt': 'Old backups cleaned up',
-  'Tyto läuft nicht in einem Container. Die Sicherung braucht Docker.': 'Tyto is not running in a container. The backup needs Docker.',
+  'Strix läuft nicht in einem Container. Die Sicherung braucht Docker.': 'Strix is not running in a container. The backup needs Docker.',
   'Es ist kein Ordner für die Sicherung eingestellt.': 'No backup folder is set.',
   'Es läuft schon eine Sicherung.': 'A backup is already running.',
-  'Tyto wurde während der Sicherung neu gestartet.': 'Tyto was restarted during the backup.',
+  'Strix wurde während der Sicherung neu gestartet.': 'Strix was restarted during the backup.',
   'Der Sicherungsschlüssel wurde entfernt, als die Sicherung begann.': 'The backup passphrase was removed as the backup started.',
   'Der Ordner fehlt.': 'The folder is missing.',
   'Der Ordner muss mit / beginnen (ein Pfad auf dem Server).': 'The folder must start with / (a path on the server).',
   'Der Pfad ist zu lang.': 'The path is too long.',
   'Der Pfad darf nur Buchstaben, Ziffern, Leerzeichen und / _ . - enthalten.': 'Only letters, digits, spaces, and / _ . - are allowed in the path.',
   'Der Pfad darf kein . oder .. enthalten.': 'The path must not contain a . or .. segment.',
-  'In {path} legt Tyto keine Sicherungen ab. Bitte einen eigenen Ordner angeben, etwa /srv/tyto-backup.':
-    'Tyto does not store backups in {path}. Please specify a dedicated folder, such as /srv/tyto-backup.',
+  'In {path} legt Strix keine Sicherungen ab. Bitte einen eigenen Ordner angeben, etwa /srv/strix-backup.':
+    'Strix does not store backups in {path}. Please specify a dedicated folder, such as /srv/strix-backup.',
   'Die Uhrzeit hat nicht die Form HH:MM.': 'The time is not in the format HH:MM.',
   'Aufbewahrt werden zwischen {min} und {max} Sicherungen.': 'Between {min} and {max} backups can be kept.',
   'Das Feld {field} hat nicht die erwartete Form ({expected}).': 'The field {field} does not have the expected form ({expected}).',
@@ -557,7 +557,7 @@ export const system: Dictionary = {
   'Sicherung zurückspielen': 'Restore backup',
   'Ein Archiv aus dem Ordner oder ein hochgeladenes.':
     'An archive from the folder or an uploaded one.',
-  'Das Zurückspielen braucht Docker. Tyto läuft gerade nicht in einem Container.': 'Restoring needs Docker. Tyto is not running in a container right now.',
+  'Das Zurückspielen braucht Docker. Strix läuft gerade nicht in einem Container.': 'Restoring needs Docker. Strix is not running in a container right now.',
   'Wird zurückgespielt: {name}': 'Restoring: {name}',
   'Zurückspielen fehlgeschlagen: {name}': 'Restore failed: {name}',
   'Zurückgespielt: {name}': 'Restored: {name}',
@@ -568,22 +568,22 @@ export const system: Dictionary = {
   'Verwerfen fehlgeschlagen': 'Discard failed',
   'Prüfen fehlgeschlagen': 'Check failed',
   'Das Zurückspielen konnte nicht geladen werden.': 'The restore could not be loaded.',
-  'Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.': 'Tyto did not respond. Please try again.',
-  'Vorher sichert Tyto den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.':
-    'Before that, Tyto backs up the current state to the folder {path}. Retention does not delete this backup.',
-  'Vorher sichert Tyto den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.':
-    'Before that, Tyto backs up the current state to {path}. An earlier file there is replaced.',
+  'Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.': 'Strix did not respond. Please try again.',
+  'Vorher sichert Strix den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.':
+    'Before that, Strix backs up the current state to the folder {path}. Retention does not delete this backup.',
+  'Vorher sichert Strix den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.':
+    'Before that, Strix backs up the current state to {path}. An earlier file there is replaced.',
   'Scheitert diese Sicherung, wird nichts zurückgespielt.': 'If this backup fails, nothing is restored.',
   'Sicherung zurückspielen?': 'Restore backup?',
-  'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Tyto startet dafür kurz neu.':
-    'Accounts, settings, targets, certificates, and the HAProxy configuration are replaced by the state of the backup. All sessions end, and afterward you sign in with an account from the backup. Tyto restarts briefly for this.',
+  'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Strix startet dafür kurz neu.':
+    'Accounts, settings, targets, certificates, and the HAProxy configuration are replaced by the state of the backup. All sessions end, and afterward you sign in with an account from the backup. Strix restarts briefly for this.',
   'Zurückspielen': 'Restore',
   'ZURÜCKSPIELEN': 'RESTORE',
   'Geprüft: {name}': 'Checked: {name}',
   'Quelle': 'Source',
   'Aus dem Ordner {path}': 'From the folder {path}',
   'Gesichert am': 'Backed up on',
-  'Fassung von Tyto': 'Tyto version',
+  'Fassung von Strix': 'Strix version',
   'Unbekannt. Ältere Sicherungen nennen ihre Fassung nicht.': 'Unknown. Older backups do not state their version.',
   'Enthalten': 'Contents',
   'Datenbank ({size}), Schlüssel, HAProxy mit {files} Dateien und {certs} Zertifikaten, acme.sh mit {acme} Dateien.':
@@ -592,8 +592,8 @@ export const system: Dictionary = {
   'Die Liste stammt aus einem früheren Ordner.': 'The list comes from an earlier folder.',
   'Ein Archiv lässt sich auch hochladen, etwa von einem anderen Server.': 'You can also upload an archive, for example from another server.',
   'Archiv hochladen': 'Upload archive',
-  'Ein Archiv von Tyto (.tar.gz oder .tar.gz.gpg), höchstens {max}.':
-    'A Tyto archive (.tar.gz or .tar.gz.gpg), up to {max}.',
+  'Ein Archiv von Strix (.tar.gz oder .tar.gz.gpg), höchstens {max}.':
+    'A Strix archive (.tar.gz or .tar.gz.gpg), up to {max}.',
   // Ein verschlüsseltes Archiv bereitlegen (`lib/backup/restore.ts`, `lib/backup/decrypt.ts`, `app/api/backup/restore/unlock`)
   'Verschlüsselt: {name}': 'Encrypted: {name}',
   'Ja, entschlüsselt mit dem gespeicherten Sicherungsschlüssel.': 'Yes, decrypted with the stored backup passphrase.',
@@ -616,18 +616,18 @@ export const system: Dictionary = {
   // Prüfung des Archivs (`lib/backup/archive.ts`)
   'Das Archiv lässt sich nicht vollständig lesen. Es ist beschädigt, unvollständig oder kein .tar.gz-Archiv.':
     'The archive cannot be read completely. It is damaged, incomplete, or not a .tar.gz archive.',
-  'Das Archiv enthält Namen außerhalb seines Ordners, Verweise dorthin oder Geräte. Tyto spielt es nicht zurück.':
-    'The archive contains names outside its folder, links pointing there, or devices. Tyto does not restore it.',
-  'Das ist keine Sicherung von Tyto. Es fehlen Datenbank, Schlüssel und Konfiguration.':
-    'This is not a Tyto backup. The database, key, and configuration are missing.',
-  'Im Archiv fehlt {file}. Eine Sicherung von Tyto enthält es immer.': 'The archive is missing {file}. A Tyto backup always contains it.',
+  'Das Archiv enthält Namen außerhalb seines Ordners, Verweise dorthin oder Geräte. Strix spielt es nicht zurück.':
+    'The archive contains names outside its folder, links pointing there, or devices. Strix does not restore it.',
+  'Das ist keine Sicherung von Strix. Es fehlen Datenbank, Schlüssel und Konfiguration.':
+    'This is not a Strix backup. The database, key, and configuration are missing.',
+  'Im Archiv fehlt {file}. Eine Sicherung von Strix enthält es immer.': 'The archive is missing {file}. A Strix backup always contains it.',
   'Die Datenbank im Archiv ist unvollständig: die Schlusszeile von pg_dump fehlt.':
     'The database in the archive is incomplete: the final line from pg_dump is missing.',
   'Der Schlüssel im Archiv (data/secrets.json) ist nicht lesbar.': 'The key in the archive (data/secrets.json) cannot be read.',
-  'Die Sicherung stammt aus Tyto {archive}. Hier läuft die ältere Fassung {current}.':
-    'The backup comes from Tyto {archive}. This installation runs the older version {current}.',
-  'Der Schlüssel, mit dem Tyto danach liefe, ist nicht der, mit dem die Datenbank der Sicherung verschlüsselt ist. Zweiter Faktor, DNS-Tokens und SMTP-Passwort wären nicht mehr lesbar.':
-    'The key Tyto would run with afterward is not the key the backup database is encrypted with. The second factor, DNS tokens, and SMTP password would no longer be readable.',
+  'Die Sicherung stammt aus Strix {archive}. Hier läuft die ältere Fassung {current}.':
+    'The backup comes from Strix {archive}. This installation runs the older version {current}.',
+  'Der Schlüssel, mit dem Strix danach liefe, ist nicht der, mit dem die Datenbank der Sicherung verschlüsselt ist. Zweiter Faktor, DNS-Tokens und SMTP-Passwort wären nicht mehr lesbar.':
+    'The key Strix would run with afterward is not the key the backup database is encrypted with. The second factor, DNS tokens, and SMTP password would no longer be readable.',
   'ENCRYPTION_KEY ist am Container gesetzt und gilt vor dem Schlüssel aus dem Archiv. Entfernen Sie die Variable oder setzen Sie sie auf den Schlüssel der Sicherung, dann prüfen Sie erneut.':
     'ENCRYPTION_KEY is set on the container and takes precedence over the key from the archive. Remove the variable or set it to the key of the backup, then check again.',
   'Die Sicherung wurde mit ENCRYPTION_KEY aus der Umgebung geschrieben. Setzen Sie die Variable am Container auf diesen Schlüssel, dann prüfen Sie erneut.':
@@ -638,10 +638,10 @@ export const system: Dictionary = {
   'Aktuellen Stand sichern': 'Back up current state',
   'Helfer starten': 'Start helper',
   'Archiv auspacken': 'Unpack archive',
-  'Tyto anhalten': 'Stop Tyto',
+  'Strix anhalten': 'Stop Strix',
   'Datenbank einspielen': 'Load database',
   'Dateien tauschen': 'Swap files',
-  'Tyto starten': 'Start Tyto',
+  'Strix starten': 'Start Strix',
   'Schlüssel prüfen': 'Check key',
   'Dateien zurücktauschen': 'Swap files back',
   'Bisherige Datenbank einspielen': 'Load previous database',
@@ -649,7 +649,7 @@ export const system: Dictionary = {
   'Die Sicherung des aktuellen Stands ist gescheitert. Es wurde nichts zurückgespielt.': 'Backing up the current state failed. Nothing was restored.',
   'Der Helfer ließ sich nicht starten. Es wurde nichts zurückgespielt.': 'The helper could not be started. Nothing was restored.',
   'Das Archiv ließ sich nicht auspacken. Es wurde nichts zurückgespielt.': 'The archive could not be unpacked. Nothing was restored.',
-  'Tyto ließ sich nicht anhalten. Es wurde nichts zurückgespielt.': 'Tyto could not be stopped. Nothing was restored.',
+  'Strix ließ sich nicht anhalten. Es wurde nichts zurückgespielt.': 'Strix could not be stopped. Nothing was restored.',
   'Die Datenbank ließ sich nicht einspielen. Postgres hat alles zurückgerollt, es gilt der bisherige Stand.':
     'The database could not be loaded. Postgres rolled everything back, the previous state applies.',
   'Die Dateien ließen sich nicht tauschen. Der bisherige Stand ist wiederhergestellt.': 'The files could not be swapped. The previous state is restored.',
@@ -659,28 +659,28 @@ export const system: Dictionary = {
     'HAProxy could not be reloaded with the state of the backup. The previous state is restored.',
   'Der Helfer wurde mitten im Zurückspielen beendet. Die Schritte zeigen, was wiederhergestellt ist.':
     'The helper was stopped in the middle of the restore. The steps show what was put back.',
-  'Das Zurücktauschen ist nicht vollständig gelungen. Die Schritte zeigen, was fehlt. Der alte Stand der Dateien liegt in .tyto-restore-old.':
-    'Swapping back did not fully succeed. The steps show what is missing. The previous files are in .tyto-restore-old.',
+  'Das Zurücktauschen ist nicht vollständig gelungen. Die Schritte zeigen, was fehlt. Der alte Stand der Dateien liegt in .strix-restore-old.':
+    'Swapping back did not fully succeed. The steps show what is missing. The previous files are in .strix-restore-old.',
   'Der Helfer endete ohne Ergebnis. Die Schritte zeigen, wie weit er kam.': 'The helper ended without a result. The steps show how far it got.',
-  'Der Helfer hält Tyto jetzt an und spielt die Sicherung zurück. Tyto ist gleich wieder da.':
-    'The helper is now stopping Tyto and restoring the backup. Tyto will be back shortly.',
-  'Tyto läuft mit ENCRYPTION_KEY aus der Umgebung, und er passt zur Sicherung.': 'Tyto runs with ENCRYPTION_KEY from the environment, and it matches the backup.',
-  'Tyto läuft mit dem Schlüssel aus der Sicherung.': 'Tyto runs with the key from the backup.',
+  'Der Helfer hält Strix jetzt an und spielt die Sicherung zurück. Strix ist gleich wieder da.':
+    'The helper is now stopping Strix and restoring the backup. Strix will be back shortly.',
+  'Strix läuft mit ENCRYPTION_KEY aus der Umgebung, und er passt zur Sicherung.': 'Strix runs with ENCRYPTION_KEY from the environment, and it matches the backup.',
+  'Strix läuft mit dem Schlüssel aus der Sicherung.': 'Strix runs with the key from the backup.',
   'Die Datenbank im Archiv stammt aus der Mitte dieses Laufs. Das Archiv ist vollständig und wurde zurückgespielt.':
     'The database in the archive comes from the middle of this run. The archive is complete and was restored.',
-  'Tyto läuft nicht mit dem Schlüssel, den die Prüfung erwartet hat. Verschlüsselte Werte sind womöglich nicht lesbar.':
-    'Tyto is not running with the key the check expected. Encrypted values may not be readable.',
-  'Zurückgespielt, aber Tyto läuft nicht mit dem erwarteten Schlüssel. Zweiter Faktor, DNS-Tokens und SMTP-Passwort sind womöglich nicht lesbar.':
-    'Restored, but Tyto is not running with the expected key. The second factor, DNS tokens, and SMTP password may not be readable.',
-  'Tyto läuft nicht in einem Container. Das Zurückspielen braucht Docker.': 'Tyto is not running in a container. Restoring needs Docker.',
+  'Strix läuft nicht mit dem Schlüssel, den die Prüfung erwartet hat. Verschlüsselte Werte sind womöglich nicht lesbar.':
+    'Strix is not running with the key the check expected. Encrypted values may not be readable.',
+  'Zurückgespielt, aber Strix läuft nicht mit dem erwarteten Schlüssel. Zweiter Faktor, DNS-Tokens und SMTP-Passwort sind womöglich nicht lesbar.':
+    'Restored, but Strix is not running with the expected key. The second factor, DNS tokens, and SMTP password may not be readable.',
+  'Strix läuft nicht in einem Container. Das Zurückspielen braucht Docker.': 'Strix is not running in a container. Restoring needs Docker.',
   'Es läuft gerade ein Zurückspielen.': 'A restore is running right now.',
   'Es wird gerade ein Archiv bereitgelegt.': 'An archive is being prepared right now.',
   'Es kam keine Datei an.': 'No file arrived.',
-  'Das Archiv ist größer als {max}. So groß wird eine Sicherung von Tyto nicht.': 'The archive is larger than {max}. A Tyto backup does not get that large.',
+  'Das Archiv ist größer als {max}. So groß wird eine Sicherung von Strix nicht.': 'The archive is larger than {max}. A Strix backup does not get that large.',
   'Die Datei kam nicht vollständig an.': 'The file did not arrive completely.',
   'Die Datei ist leer.': 'The file is empty.',
   'Es fehlt der Name des Archivs.': 'The archive name is missing.',
-  'Das ist kein Name eines Archivs von Tyto.': 'This is not the name of a Tyto archive.',
+  'Das ist kein Name eines Archivs von Strix.': 'This is not the name of a Strix archive.',
   '{name} liegt nicht mehr in {path}.': '{name} is no longer in {path}.',
   'Das Archiv ließ sich nicht aus dem Ordner holen.': 'The archive could not be fetched from the folder.',
   'Das geprüfte Archiv liegt nicht mehr bereit. Bitte wählen Sie es erneut.': 'The checked archive is no longer ready. Please select it again.',
@@ -689,10 +689,10 @@ export const system: Dictionary = {
   'Es läuft gerade eine Sicherung. Bitte warten, bis sie fertig ist.': 'A backup is running right now. Please wait until it is finished.',
 
   // Allgemein und Benutzer: `app/(app)/system`, `app/(app)/users`, `lib/settings.ts`, `app/api/settings`, `app/api/users`, `app/api/activity`, `app/api/search`
-  'Adresse von Tyto entfernen?': 'Remove the Tyto address?',
+  'Adresse von Strix entfernen?': 'Remove the Strix address?',
   'Adresse ändern': 'Change address',
   'Adresse entfernen': 'Remove address',
-  'Tyto gilt als erreichbar unter {url}.': 'Tyto is now considered reachable at {url}.',
+  'Strix gilt als erreichbar unter {url}.': 'Strix is now considered reachable at {url}.',
   'Die Adresse ist entfernt. Mails enthalten keinen Link in die Oberfläche.': 'The address is removed. Emails contain no link to the interface.',
   'Gespeichert, aber nicht bei acme.sh angekommen': 'Saved, but not applied in acme.sh',
   "Die Adresse für Let's Encrypt ist gespeichert.": "The address for Let's Encrypt is saved.",
@@ -706,8 +706,8 @@ export const system: Dictionary = {
   'Art der Installation': 'Installation type',
   'Sie bestimmt, wie neue Zertifikate ausgestellt werden.': 'It determines how new certificates are issued.',
   'Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.': 'Existing certificates keep their method, including on renewal.',
-  "Let's Encrypt verschickt keine Warnungen vor dem Ablauf eines Zertifikats mehr. Wer gewarnt werden will, richtet die Benachrichtigungen von Tyto ein.":
-    "Let's Encrypt no longer sends warnings before a certificate expires. To be warned, set up the Tyto notifications.",
+  "Let's Encrypt verschickt keine Warnungen vor dem Ablauf eines Zertifikats mehr. Wer gewarnt werden will, richtet die Benachrichtigungen von Strix ein.":
+    "Let's Encrypt no longer sends warnings before a certificate expires. To be warned, set up the Strix notifications.",
   'Die Benutzer konnten nicht geladen werden.': 'The users could not be loaded.',
   'Das Konto ließ sich nicht anlegen.': 'The account could not be created.',
   'Das Konto für {email} ist angelegt.': 'The account for {email} is created.',
@@ -726,7 +726,7 @@ export const system: Dictionary = {
   'noch nie': 'never',
   'Das eigene Konto lässt sich nicht entfernen': 'You cannot remove your own account',
   'max@example.com': 'jane@example.com',
-  'Das Passwort geben Sie selbst an die Person weiter. Tyto verschickt es nicht.': 'You pass the password on to the person yourself. Tyto does not send it.',
+  'Das Passwort geben Sie selbst an die Person weiter. Strix verschickt es nicht.': 'You pass the password on to the person yourself. Strix does not send it.',
   'Das Feld {field} erwartet einen Text.': 'The field {field} expects text.',
   'Der SMTP-Port ist eine Zahl zwischen 1 und 65535.': 'The SMTP port is a number between 1 and 65535.',
   'Die Verschlüsselung ist STARTTLS, TLS oder keine.': 'The encryption is STARTTLS, TLS, or none.',
@@ -743,19 +743,19 @@ export const system: Dictionary = {
   'Ein zurückgezogenes Token lässt sich nicht ändern.': 'A revoked token cannot be changed.',
   'Es wurde nichts zum Ändern angegeben.': 'Nothing to change was specified.',
   'Dieses Konto gibt es nicht.': 'This account does not exist.',
-  'Die Adresse von Tyto beginnt mit https://, zum Beispiel https://tyto.example.org.': 'The Tyto address starts with https://, for example https://tyto.example.org.',
-  'Die Adresse von Tyto ist keine gültige Adresse.': 'The Tyto address is not a valid address.',
-  'Die Adresse von Tyto darf keine Zugangsdaten enthalten.': 'The Tyto address must not contain credentials.',
-  'Die Adresse von Tyto besteht nur aus https:// und der Domain, ohne Pfad dahinter.': 'The Tyto address consists only of https:// and the domain, with no path after it.',
-  'Die Adresse von Tyto braucht einen Domainnamen. An eine IP-Adresse lässt sich kein Passkey binden.': 'The Tyto address needs a domain name. A passkey cannot be bound to an IP address.',
-  'Die Adresse von Tyto enthält keinen gültigen Domainnamen.': 'The Tyto address does not contain a valid domain name.',
+  'Die Adresse von Strix beginnt mit https://, zum Beispiel https://strix.example.org.': 'The Strix address starts with https://, for example https://strix.example.org.',
+  'Die Adresse von Strix ist keine gültige Adresse.': 'The Strix address is not a valid address.',
+  'Die Adresse von Strix darf keine Zugangsdaten enthalten.': 'The Strix address must not contain credentials.',
+  'Die Adresse von Strix besteht nur aus https:// und der Domain, ohne Pfad dahinter.': 'The Strix address consists only of https:// and the domain, with no path after it.',
+  'Die Adresse von Strix braucht einen Domainnamen. An eine IP-Adresse lässt sich kein Passkey binden.': 'The Strix address needs a domain name. A passkey cannot be bound to an IP address.',
+  'Die Adresse von Strix enthält keinen gültigen Domainnamen.': 'The Strix address does not contain a valid domain name.',
   'Ein Empfänger ist eine E-Mail-Adresse.': 'A recipient is an email address.',
   '„{address}“ ist keine gültige E-Mail-Adresse.': '"{address}" is not a valid email address.',
   'Mehr als {max} Empfänger gehen nicht.': 'No more than {max} recipients are allowed.',
   'Der SMTP-Server ist kein gültiger Name und keine gültige Adresse.': 'The SMTP server is not a valid name or address.',
   'Der SMTP-Benutzer ist ungültig.': 'The SMTP user is invalid.',
   'Das SMTP-Passwort ist zu lang.': 'The SMTP password is too long.',
-  'Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Tyto <tyto@example.org>.': 'The sender is an email address, optionally with a name in front: Tyto <tyto@example.org>.',
+  'Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Strix <strix@example.org>.': 'The sender is an email address, optionally with a name in front: Strix <strix@example.org>.',
   'Das Ereignis „{type}“ gibt es nicht.': 'The event "{type}" does not exist.',
   'Der Schalter eines Ereignisses kennt nur an und aus.': 'An event switch is either on or off.',
   'Die Sprache der Mails ist Deutsch oder Englisch.': 'The email language is German or English.',
@@ -778,7 +778,7 @@ export const system: Dictionary = {
   "Einrichtung überspringen?": "Skip setup?",
   "Danach lässt sie sich nicht wieder öffnen. Die Adresse stellen Sie unter „Allgemein“ ein, die Ausstellung unter „Zertifikate“, Ziele legen Sie unter „Ziele“ an.": "It cannot be reopened afterwards. Set the address under “General” and issuance under “Certificates”, create targets under “Targets”.",
   // Zertifikate: hochladen, eigener ACME-Server, eigener DNS-Server
-  "Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht Tyto über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.": "Every new certificate will then be issued through the DNS provider, unless your own ACME server reaches Tyto on port 80 or certificates are uploaded. Without one of these ways, no new target can be created. Existing certificates keep their method, including on renewal.",
+  "Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht Strix über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.": "Every new certificate will then be issued through the DNS provider, unless your own ACME server reaches Strix on port 80 or certificates are uploaded. Without one of these ways, no new target can be created. Existing certificates keep their method, including on renewal.",
   "Eigener ACME-Server": "Own ACME server",
    "Directory-URL": "Directory URL",
   "Die Adresse, unter der der ACME-Server sein Verzeichnis anbietet. Bei step-ca etwa https://ca.example.org/acme/acme/directory. acme.sh muss sie über HTTPS mit einem Zertifikat erreichen, dem es vertraut.": "The address at which the ACME server offers its directory. For step-ca, for example https://ca.example.org/acme/acme/directory. acme.sh must reach it over HTTPS with a certificate it trusts.",
@@ -787,24 +787,24 @@ export const system: Dictionary = {
   "External Account Binding: nur nötig, wenn die CA es verlangt. Sie zeigt Key-ID und HMAC-Schlüssel beim Anlegen des Zugangs an.": "External Account Binding: only needed if the CA requires it. The CA shows the key ID and HMAC key when you create the access.",
   "EAB HMAC-Schlüssel": "EAB HMAC key",
   "EAB HMAC-Schlüssel (optional)": "EAB HMAC key (optional)",
-  "Geht an acme.sh und wird in Tyto nicht gespeichert.": "Goes to acme.sh and is not stored in Tyto.",
-  "Dieser ACME-Server erreicht Tyto über HTTP (Port 80)": "This ACME server reaches Tyto over HTTP (port 80)",
+  "Geht an acme.sh und wird in Strix nicht gespeichert.": "Goes to acme.sh and is not stored in Strix.",
+  "Dieser ACME-Server erreicht Strix über HTTP (Port 80)": "This ACME server reaches Strix over HTTP (port 80)",
   "ACME-Server": "ACME server",
   "Nur noch hochgeladene Zertifikate?": "Only uploaded certificates from now on?",
-  "Tyto beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate von acme.sh werden weiter erneuert.": "Tyto will then request no more certificates. A new target can only be created if one is already uploaded for its domains. Existing certificates from acme.sh keep being renewed.",
+  "Strix beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate von acme.sh werden weiter erneuert.": "Strix will then request no more certificates. A new target can only be created if one is already uploaded for its domains. Existing certificates from acme.sh keep being renewed.",
   "Gespeichert. acme.sh hat ein Konto beim ACME-Server angemeldet.": "Saved. acme.sh registered an account with the ACME server.",
   "Gespeichert. Es gilt für neue Zertifikate.": "Saved. It applies to new certificates.",
   "Woher neue Zertifikate kommen: über ACME oder hochgeladen.": "Where new certificates come from: through ACME or uploaded.",
   "Über ACME ausstellen": "Issue through ACME",
-  "Tyto beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.": "Tyto requests certificates itself through acme.sh and renews them before they expire.",
+  "Strix beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.": "Strix requests certificates itself through acme.sh and renews them before they expire.",
   "Nur hochladen": "Upload only",
-  "Tyto beantragt nie selbst. Zertifikate laden Sie im ersten Reiter hoch.": "Tyto never requests anything itself. You upload certificates in the first tab.",
+  "Strix beantragt nie selbst. Zertifikate laden Sie im ersten Reiter hoch.": "Strix never requests anything itself. You upload certificates in the first tab.",
   "Wirkt nur in einer internen Installation: dann geht jedes Zertifikat über HTTP-01 statt über DNS, typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS.": "Only has an effect in an internal installation: every certificate then goes over HTTP-01 instead of DNS, typical for a CA in the same network. Wildcards still need DNS.",
   "acme.sh merkt sich den Server je Zertifikat. Ein Wechsel gilt für neue Zertifikate, bestehende werden weiter beim bisherigen Server erneuert.": "acme.sh remembers the server for each certificate. A change applies to new certificates; existing ones keep being renewed at the previous server.",
   "Zu den Zertifikaten": "Go to certificates",
   "Bitte geben Sie die Directory-URL des ACME-Servers ein.": "Please enter the directory URL of the ACME server.",
   "Die Directory-URL beginnt mit https://, zum Beispiel https://ca.example.org/acme/acme/directory.": "The directory URL starts with https://, for example https://ca.example.org/acme/acme/directory.",
-  "Die Directory-URL enthält Zeichen, die Tyto nicht an acme.sh weitergibt. Erlaubt sind Buchstaben, Ziffern und . _ ~ : / -": "The directory URL contains characters Tyto does not pass on to acme.sh. Allowed are letters, digits and . _ ~ : / -",
+  "Die Directory-URL enthält Zeichen, die Strix nicht an acme.sh weitergibt. Erlaubt sind Buchstaben, Ziffern und . _ ~ : / -": "The directory URL contains characters Strix does not pass on to acme.sh. Allowed are letters, digits and . _ ~ : / -",
   "Die Directory-URL ist keine gültige Adresse.": "The directory URL is not a valid address.",
   "Die Directory-URL enthält keinen gültigen Servernamen.": "The directory URL contains no valid server name.",
   "External Account Binding braucht beides: die Key-ID und den HMAC-Schlüssel.": "External Account Binding needs both: the key ID and the HMAC key.",
@@ -816,18 +816,18 @@ export const system: Dictionary = {
   "External Account Binding gibt es nur zusammen mit einem eigenen ACME-Server.": "External Account Binding is only available with your own ACME server.",
   "Der Schalter für HTTP über Port 80 kennt nur an und aus.": "The switch for HTTP on port 80 only knows on and off.",
   "Die Wartezeit nach dem DNS-Eintrag ist eine ganze Zahl von {min} bis {max} Sekunden.": "The wait after the DNS record is a whole number from {min} to {max} seconds.",
-  'Abgebrochen: Tyto wurde neu gestartet. Der Umzug lässt sich erneut starten.':
-    'Cancelled: Tyto was restarted. The move can be started again.',
+  'Abgebrochen: Strix wurde neu gestartet. Der Umzug lässt sich erneut starten.':
+    'Cancelled: Strix was restarted. The move can be started again.',
   'Adresse einrichten':
     'Set up address',
-  'Adresse von Tyto umstellen':
-    'Switch the Tyto address',
-  'Adresse von Tyto ändern':
-    'Change the Tyto address',
+  'Adresse von Strix umstellen':
+    'Switch the Strix address',
+  'Adresse von Strix ändern':
+    'Change the Strix address',
   'Bei einer internen Installation gehört der Eintrag in den DNS-Server des eigenen Netzes.':
     'For an internal installation the record belongs in the DNS server of your own network.',
-  'Bisher: {url}. Tyto stellt das Zertifikat aus, legt das Ziel an und entfernt danach das alte.':
-    'Currently: {url}. Tyto issues the certificate, creates the target and then removes the old one.',
+  'Bisher: {url}. Strix stellt das Zertifikat aus, legt das Ziel an und entfernt danach das alte.':
+    'Currently: {url}. Strix issues the certificate, creates the target and then removes the old one.',
   'DNS-Eintrag anlegen?':
     'Create DNS record?',
   'Danach entfernt':
@@ -862,28 +862,28 @@ export const system: Dictionary = {
     'It must be the public address of this server. Behind address translation (NAT) that is not the address the server carries itself.',
   'Für die alte Adresse gab es kein Ziel mehr.':
     'There was no target left for the old address.',
-  'Für {domain} gibt es keinen DNS-Eintrag. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.':
-    'There is no DNS record for {domain}. Without it Tyto would no longer be reachable after the move.',
-  'Für {domain} gibt es noch keinen DNS-Eintrag. Legen Sie ihn an und prüfen Sie dann erneut. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.':
-    'There is no DNS record for {domain} yet. Create it and check again. Without it Tyto would no longer be reachable after the move.',
-  'Für {domain} gibt es noch keinen DNS-Eintrag. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.':
-    'There is no DNS record for {domain} yet. Without it Tyto would no longer be reachable after the move.',
+  'Für {domain} gibt es keinen DNS-Eintrag. Ohne ihn wäre Strix nach dem Umzug nicht mehr erreichbar.':
+    'There is no DNS record for {domain}. Without it Strix would no longer be reachable after the move.',
+  'Für {domain} gibt es noch keinen DNS-Eintrag. Legen Sie ihn an und prüfen Sie dann erneut. Ohne ihn wäre Strix nach dem Umzug nicht mehr erreichbar.':
+    'There is no DNS record for {domain} yet. Create it and check again. Without it Strix would no longer be reachable after the move.',
+  'Für {domain} gibt es noch keinen DNS-Eintrag. Ohne ihn wäre Strix nach dem Umzug nicht mehr erreichbar.':
+    'There is no DNS record for {domain} yet. Without it Strix would no longer be reachable after the move.',
   'Für {domain} liegt kein Zertifikat vor. Laden Sie es zuerst unter Zertifikate hoch.':
     'There is no certificate for {domain}. Upload it first under Certificates.',
-  'Tyto fragt das DNS, worauf die Domain zeigt.':
-    'Tyto asks DNS where the domain points to.',
-  'Tyto kann den Eintrag bei {provider} anlegen':
-    'Tyto can create the record at {provider}',
-  'Tyto legt in der Zone {zone} den Eintrag {domain} → {address} an.':
-    'Tyto creates the record {domain} → {address} in the zone {zone}.',
-  'Tyto stellt das Zertifikat aus und legt das Ziel an.':
-    'Tyto issues the certificate and creates the target.',
-  'Tyto zieht nach {domain} um':
-    'Tyto is moving to {domain}',
+  'Strix fragt das DNS, worauf die Domain zeigt.':
+    'Strix asks DNS where the domain points to.',
+  'Strix kann den Eintrag bei {provider} anlegen':
+    'Strix can create the record at {provider}',
+  'Strix legt in der Zone {zone} den Eintrag {domain} → {address} an.':
+    'Strix creates the record {domain} → {address} in the zone {zone}.',
+  'Strix stellt das Zertifikat aus und legt das Ziel an.':
+    'Strix issues the certificate and creates the target.',
+  'Strix zieht nach {domain} um':
+    'Strix is moving to {domain}',
   'Ist {domain} erreichbar?':
     'Is {domain} reachable?',
-  'Noch keine Adresse. Tyto ist nur über IP und Port erreichbar.':
-    'No address yet. Tyto is only reachable via IP and port.',
+  'Noch keine Adresse. Strix ist nur über IP und Port erreichbar.':
+    'No address yet. Strix is only reachable via IP and port.',
   'Nur die Adresse eintragen, ohne Zertifikat und Ziel':
     'Only enter the address, without certificate and target',
   'Nur die Adresse eintragen?':
@@ -896,10 +896,10 @@ export const system: Dictionary = {
     'Start move',
   'Umzug':
     'Move',
-  'Unter welcher Domain soll Tyto erreichbar sein?':
-    'Under which domain should Tyto be reachable?',
-  'Was einen Haken trägt, bleibt bestehen. Die bisherige Adresse gilt weiter, bis der Schritt „Adresse von Tyto umstellen“ durch ist.':
-    'Everything with a check mark stays in place. The previous address remains valid until the step “Switch the Tyto address” is done.',
+  'Unter welcher Domain soll Strix erreichbar sein?':
+    'Under which domain should Strix be reachable?',
+  'Was einen Haken trägt, bleibt bestehen. Die bisherige Adresse gilt weiter, bis der Schritt „Adresse von Strix umstellen“ durch ist.':
+    'Everything with a check mark stays in place. The previous address remains valid until the step “Switch the Strix address” is done.',
   'Zertifikat für die neue Adresse':
     'Certificate for the new address',
   'Ziel der alten Adresse entfernen':
@@ -914,23 +914,23 @@ export const system: Dictionary = {
     'is issued via DNS at {provider}',
   'wird über HTTP auf Port 80 ausgestellt':
     'is issued via HTTP on port 80',
-  '{domain} gehört schon zum Ziel {id}, das nicht zu Tyto führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.':
-    '{domain} already belongs to the target {id}, which does not lead to Tyto. Choose another domain or remove it there.',
-  '{domain} ist schon die Adresse von Tyto.':
-    '{domain} already is the Tyto address.',
+  '{domain} gehört schon zum Ziel {id}, das nicht zu Strix führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.':
+    '{domain} already belongs to the target {id}, which does not lead to Strix. Choose another domain or remove it there.',
+  '{domain} ist schon die Adresse von Strix.':
+    '{domain} already is the Strix address.',
   '{domain} liegt in keiner Zone, die unter DNS eingerichtet ist.':
     '{domain} is not in any zone set up under DNS.',
-  'Adresse von Tyto einrichten': 'Set up the Tyto address',
+  'Adresse von Strix einrichten': 'Set up the Strix address',
   'Alle hinterlegten Passkeys werden entfernt, sie sind an die Domain gebunden. Links in schon verschickten Mails zeigen weiter auf die alte Adresse. Das Ziel, über das die bisherige Adresse läuft, lässt sich danach wieder entfernen: geschützt ist immer das Ziel der aktuellen Adresse.':
     'All stored passkeys are removed, they are bound to the domain. Links in mails already sent keep pointing to the old address. The target serving the previous address can be removed afterwards: protected is always the target of the current address.',
   'Eine Änderung der Domain entfernt alle hinterlegten Passkeys.':
     'Changing the domain removes all stored passkeys.',
-  'Tyto legt dann weder Zertifikat noch Ziel an und lässt das alte Ziel stehen. Das passt, wenn Tyto hinter einem anderen Reverse-Proxy steht. Alle hinterlegten Passkeys werden entfernt.':
-    'Tyto then creates neither certificate nor target and keeps the old target. That fits when Tyto runs behind another reverse proxy. All stored passkeys are removed.',
+  'Strix legt dann weder Zertifikat noch Ziel an und lässt das alte Ziel stehen. Das passt, wenn Strix hinter einem anderen Reverse-Proxy steht. Alle hinterlegten Passkeys werden entfernt.':
+    'Strix then creates neither certificate nor target and keeps the old target. That fits when Strix runs behind another reverse proxy. All stored passkeys are removed.',
   'Alle hinterlegten Passkeys werden dabei entfernt. Sie sind an die bisherige Domain gebunden und melden unter der neuen niemanden an.':
     'All stored passkeys are removed in the process. They are bound to the previous domain and sign nobody in under the new one.',
-  'Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, und unter der neuen Adresse ist Tyto schon erreichbar.':
-    'This address is not responding right now, for example because HAProxy is reloading. The move continues on the server, and Tyto is already reachable at the new address.',
+  'Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, und unter der neuen Adresse ist Strix schon erreichbar.':
+    'This address is not responding right now, for example because HAProxy is reloading. The move continues on the server, and Strix is already reachable at the new address.',
   'Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, die Anzeige holt auf, sobald sie wieder antwortet.':
     'This address is not responding right now, for example because HAProxy is reloading. The move continues on the server, and the display catches up as soon as it responds again.',
   'Neue Adresse öffnen':
@@ -941,21 +941,21 @@ export const system: Dictionary = {
     'Test mail sent',
   'DNS-Eintrag angelegt':
     'DNS record created',
-  // Updates: Tyto und die mitgelieferten Fassungen
-  "acme.sh wird aus dem Abbild von Tyto neu installiert. Konto, Zertifikate und Einstellungen bleiben.":
-    "acme.sh is reinstalled from the Tyto image. Account, certificates and settings stay.",
+  // Updates: Strix und die mitgelieferten Fassungen
+  "acme.sh wird aus dem Abbild von Strix neu installiert. Konto, Zertifikate und Einstellungen bleiben.":
+    "acme.sh is reinstalled from the Strix image. Account, certificates and settings stay.",
   "Mitgelieferte Fassung":
     "Bundled version",
-  "Tyto ist aktuell, alles läuft in der mitgelieferten Fassung.":
-    "Tyto is up to date, everything runs in the bundled version.",
+  "Strix ist aktuell, alles läuft in der mitgelieferten Fassung.":
+    "Strix is up to date, everything runs in the bundled version.",
   "{component} angleichen?":
     "Align {component}?",
   "Jetzt angleichen":
     "Align now",
-  "Tyto aktualisiert sich täglich um {time} Uhr selbst, wenn es ein neues Abbild gibt.":
-    "Tyto updates itself every day at {time} when there is a new image.",
-  "Tyto aktualisiert sich nicht selbst. Neue Fassungen gibt es hier auf Klick.":
-    "Tyto does not update itself. New versions are installed here on click.",
+  "Strix aktualisiert sich täglich um {time} Uhr selbst, wenn es ein neues Abbild gibt.":
+    "Strix updates itself every day at {time} when there is a new image.",
+  "Strix aktualisiert sich nicht selbst. Neue Fassungen gibt es hier auf Klick.":
+    "Strix does not update itself. New versions are installed here on click.",
   "Neuer als mitgeliefert":
     "Newer than bundled",
   "Eigenes Abbild":
@@ -964,24 +964,24 @@ export const system: Dictionary = {
     "Align",
   "Mitgeliefert":
     "Bundled",
-  "Von Hand eingespielt. Tyto spielt keine ältere Fassung darüber.":
-    "Installed by hand. Tyto does not install an older version over it.",
-  "Aus einem eigenen Abbild, eingestellt in der .env. Tyto ersetzt es nicht.":
-    "From your own image, set in the .env. Tyto does not replace it.",
+  "Von Hand eingespielt. Strix spielt keine ältere Fassung darüber.":
+    "Installed by hand. Strix does not install an older version over it.",
+  "Aus einem eigenen Abbild, eingestellt in der .env. Strix ersetzt es nicht.":
+    "From your own image, set in the .env. Strix does not replace it.",
   "Die Oberfläche ist etwa eine Minute weg, HAProxy wenige Sekunden.":
     "The interface is gone for about a minute, HAProxy for a few seconds.",
-  "Tyto selbsttätig aktualisieren":
-    "Update Tyto automatically",
-  "Einzelne Bestandteile lassen sich nicht mehr selbsttätig aktualisieren. HAProxy kommt mit Tyto, siehe autoUpdate.":
-    "Single components can no longer be updated automatically. HAProxy comes with Tyto, see autoUpdate.",
-  "Der Schalter für das selbsttätige Update von Tyto kennt nur an und aus.":
-    "The switch for the automatic update of Tyto is either on or off.",
-  "{component} läuft schon in der Fassung, die Tyto mitbringt.":
-    "{component} already runs in the version Tyto ships with.",
-  "{component} läuft in einer neueren Fassung, als Tyto mitbringt. Tyto ersetzt sie nicht.":
-    "{component} runs in a newer version than Tyto ships with. Tyto does not replace it.",
-  "{component} läuft aus einem eigenen Abbild. Tyto ersetzt es nicht.":
-    "{component} runs from its own image. Tyto does not replace it.",
+  "Strix selbsttätig aktualisieren":
+    "Update Strix automatically",
+  "Einzelne Bestandteile lassen sich nicht mehr selbsttätig aktualisieren. HAProxy kommt mit Strix, siehe autoUpdate.":
+    "Single components can no longer be updated automatically. HAProxy comes with Strix, see autoUpdate.",
+  "Der Schalter für das selbsttätige Update von Strix kennt nur an und aus.":
+    "The switch for the automatic update of Strix is either on or off.",
+  "{component} läuft schon in der Fassung, die Strix mitbringt.":
+    "{component} already runs in the version Strix ships with.",
+  "{component} läuft in einer neueren Fassung, als Strix mitbringt. Strix ersetzt sie nicht.":
+    "{component} runs in a newer version than Strix ships with. Strix does not replace it.",
+  "{component} läuft aus einem eigenen Abbild. Strix ersetzt es nicht.":
+    "{component} runs from its own image. Strix does not replace it.",
   "Der Stand von {component} ist unbekannt: {error}":
     "The state of {component} is unknown: {error}",
   'Anbindung entfernen?': 'Remove connection?',
@@ -991,6 +991,6 @@ export const system: Dictionary = {
   'Ob der letzte Schritt ganz durchgelaufen ist, steht unter der neuen Adresse in Allgemein.': 'Whether the last step fully completed is shown at the new address under General.',
   'Unbekannter Fehler. Kennung: {code}': 'Unknown error. Reference: {code}',
   'Zu dieser Kennung liegt nichts mehr vor. Im Log des Containers steht der Fehler unter derselben Kennung.': 'Nothing is stored for this reference any more. The container log has the error under the same reference.',
-  'Tyto hat nicht geantwortet.': 'Tyto did not respond.',
+  'Strix hat nicht geantwortet.': 'Strix did not respond.',
   'Aufgetreten am {when}. Dasselbe steht im Log des Containers.': 'Occurred on {when}. The container log has the same.',
 };

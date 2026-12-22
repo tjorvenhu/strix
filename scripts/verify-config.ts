@@ -1,5 +1,5 @@
 /**
- * Die Konfiguration, die Tyto schreibt, gegen ein echtes HAProxy prüfen: Grundkonfiguration
+ * Die Konfiguration, die Strix schreibt, gegen ein echtes HAProxy prüfen: Grundkonfiguration
  * und jeder Zusatz, den die Oberfläche anbietet, in einer Datei. Eine Warnung zählt als Fehler:
  * HAProxy nimmt vieles an, was es im nächsten Zweig ablehnt oder was nichts bewirkt.
  *
@@ -87,18 +87,18 @@ function fullConfig(): string {
       freePaths: ['/api/'],
     },
     newKey: 'k'.repeat(44),
-    freeHost: 'tyto.example.org',
+    freeHost: 'strix.example.org',
   });
 }
 
 const text = fullConfig();
 const odd = parseHaproxyConfig(text).filter((entry) => !entry.editable || entry.extras.length > 0);
 if (odd.length > 0) {
-  console.error(`Tyto liest seine eigene Ausgabe nicht vollständig zurück: ${JSON.stringify(odd.map((e) => [e.id, e.extras]))}`);
+  console.error(`Strix liest seine eigene Ausgabe nicht vollständig zurück: ${JSON.stringify(odd.map((e) => [e.id, e.extras]))}`);
   process.exit(1);
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'tyto-config-'));
+const dir = mkdtempSync(join(tmpdir(), 'strix-config-'));
 const put = (name: string, content: string) => {
   mkdirSync(dirname(join(dir, name)), { recursive: true });
   writeFileSync(join(dir, name), content);
@@ -106,15 +106,15 @@ const put = (name: string, content: string) => {
 let failed = false;
 try {
   for (const file of errorFiles()) put(`errors/${file.status}.http`, file.content);
-  for (const page of lockPages()) put(`tyto-lock/${page.file}`, page.html);
-  put('tyto-geo/CN.lst', '198.51.100.0/24\n');
-  for (const kind of ['paths', 'queries', 'agents'] as const) put(`tyto-shield/${kind}.lst`, patternFile(kind));
-  for (const id of ['spamhaus', 'attackers', 'tor']) put(`tyto-shield/list-${id}.lst`, '198.51.100.9\n');
-  put('tyto-shield/challenge.html', renderBotPage('normal'));
+  for (const page of lockPages()) put(`strix-lock/${page.file}`, page.html);
+  put('strix-geo/CN.lst', '198.51.100.0/24\n');
+  for (const kind of ['paths', 'queries', 'agents'] as const) put(`strix-shield/${kind}.lst`, patternFile(kind));
+  for (const id of ['spamhaus', 'attackers', 'tor']) put(`strix-shield/list-${id}.lst`, '198.51.100.9\n');
+  put('strix-shield/challenge.html', renderBotPage('normal'));
 
   const versions = process.argv.length > 2 ? process.argv.slice(2) : ['2.8', '3.0', bundle.haproxy.split(':')[1]];
   for (const version of versions) {
-    const name = `tyto-verify-config-${process.pid}`;
+    const name = `strix-verify-config-${process.pid}`;
     // Die offiziellen Abbilder vor 3.3 sind ohne QUIC gebaut, auch `limited-quic` hilft dort nicht.
     put('haproxy.cfg', /^(2\.|3\.[0-2](\.|$))/.test(version) ? text.replace(/^ *bind quic.*\n/gm, '') : text);
     execFileSync('docker', ['run', '-d', '--rm', '--name', name, '--user', 'root', `haproxy:${version}`, 'sleep', '60'], { stdio: 'ignore' });

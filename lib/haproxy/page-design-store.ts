@@ -44,7 +44,7 @@ export async function loadPageDesign(): Promise<PageDesign> {
   if (!parsed.ok) {
     // Eine Zeile, die die eigene Prüfung nicht mehr besteht, etwa nach einer
     // enger gewordenen Regel. Die Seiten müssen trotzdem entstehen können.
-    console.error(`[fehlerseiten] Das gespeicherte Design ist ungültig, es gilt das von Tyto: ${parsed.error}`);
+    console.error(`[fehlerseiten] Das gespeicherte Design ist ungültig, es gilt das von Strix: ${parsed.error}`);
   }
   const design = parsed.ok ? parsed.design : defaultPageDesign();
   setActiveDesign(design);

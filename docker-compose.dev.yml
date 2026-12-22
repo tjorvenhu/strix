@@ -1,29 +1,29 @@
-# Tyto lokal bauen und ausprobieren, auch unter Docker Desktop (Windows, macOS).
+# Strix lokal bauen und ausprobieren, auch unter Docker Desktop (Windows, macOS).
 #
 #   docker compose -f docker-compose.dev.yml up -d --build
 #
 # Oberfläche: http://localhost:7080, HAProxy: http://localhost:8080 und https://localhost:8443
 #
 # Anders als im Betrieb läuft hier nichts im Netz des Hosts: HAProxy teilt sich
-# das Netz mit dem Tyto-Container, und der veröffentlicht die Ports. Für die
+# das Netz mit dem Strix-Container, und der veröffentlicht die Ports. Für die
 # beiden Container ist das dasselbe Bild (127.0.0.1 erreicht den jeweils
 # anderen). TCP-Weiterleitungen sind von außen nur auf den Ports erreichbar, die
 # unten stehen.
 
-name: tyto-dev
+name: strix-dev
 
 services:
-  tyto:
+  strix:
     build:
       context: .
-    image: tyto:dev
-    container_name: tyto-dev
+    image: strix:dev
+    container_name: strix-dev
     restart: unless-stopped
     environment:
       PORT: "7080"
       TZ: Europe/Berlin
-      TYTO_HAPROXY_CONTAINER: tyto-dev-haproxy
-      TYTO_POSTGRES_CONTAINER: tyto-dev-postgres
+      STRIX_HAPROXY_CONTAINER: strix-dev-haproxy
+      STRIX_POSTGRES_CONTAINER: strix-dev-postgres
     ports:
       - "7080:7080"
       - "8080:80"
@@ -43,21 +43,21 @@ services:
 
   postgres:
     image: postgres:17-alpine
-    container_name: tyto-dev-postgres
+    container_name: strix-dev-postgres
     restart: unless-stopped
     network_mode: none
     command: >-
       postgres -c listen_addresses='' -c shared_buffers=32MB -c max_connections=20
       -c max_worker_processes=4 -c max_parallel_workers=0 -c autovacuum_max_workers=1 -c jit=off
     environment:
-      POSTGRES_DB: tyto
-      POSTGRES_USER: tyto
+      POSTGRES_DB: strix
+      POSTGRES_USER: strix
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - postgres-run:/var/run/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tyto -d tyto"]
+      test: ["CMD-SHELL", "pg_isready -U strix -d strix"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -65,13 +65,13 @@ services:
 
   haproxy:
     image: haproxy:3.4.9
-    container_name: tyto-dev-haproxy
+    container_name: strix-dev-haproxy
     restart: unless-stopped
-    network_mode: service:tyto
+    network_mode: service:strix
     user: root
     command: ["haproxy", "-f", "/etc/haproxy/haproxy.cfg", "-S", "/run/haproxy/master.sock"]
     depends_on:
-      tyto:
+      strix:
         condition: service_healthy
     volumes:
       - haproxy-etc:/etc/haproxy:ro

@@ -25,8 +25,8 @@ import { parseBanTable } from '../lib/haproxy/bans';
 import { bundledVersion } from '../lib/updates/bundle';
 
 const VERSIONS = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ['2.8', '3.0', bundledVersion('haproxy')];
-const NAME = 'tyto-verify-shield';
-const PORT = 18481;
+const NAME = 'strix-verify-shield';
+const PORT = 18482;
 const KEY = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
 
 const base = (botTarget: boolean) => `global
@@ -129,10 +129,10 @@ async function withProxy(
   /** Was auf der Sperrliste steht, und ob Experimentelles ausgeschaltet ist. */
   extra: { listed?: string; paused?: boolean } = {}
 ) {
-  const dir = mkdtempSync(join(tmpdir(), 'tyto-shield-'));
+  const dir = mkdtempSync(join(tmpdir(), 'strix-shield-'));
   try {
-    mkdirSync(join(dir, 'tyto-shield'));
-    writeFileSync(join(dir, 'haproxy.cfg'), syncShield(base(botTarget), { settings, newKey: KEY, freeHost: 'tyto.test', paused: extra.paused }));
+    mkdirSync(join(dir, 'strix-shield'));
+    writeFileSync(join(dir, 'haproxy.cfg'), syncShield(base(botTarget), { settings, newKey: KEY, freeHost: 'strix.test', paused: extra.paused }));
     for (const [file, content] of [
       ['paths.lst', patternFile('paths')],
       ['queries.lst', patternFile('queries')],
@@ -140,7 +140,7 @@ async function withProxy(
       ['challenge.html', renderBotPage(settings.difficulty)],
       ['list-spamhaus.lst', `# Kopf\n${extra.listed ?? '192.0.2.1'}\n2001:db8::/32\n`],
     ]) {
-      writeFileSync(join(dir, 'tyto-shield', file), content);
+      writeFileSync(join(dir, 'strix-shield', file), content);
     }
     remove();
     // Als root wie im Stack: `mkdtemp` legt den Ordner unter Linux nur für den Besitzer lesbar an.
@@ -167,8 +167,8 @@ const logs = () => {
   return out.stdout + out.stderr;
 };
 const socket = (command: string) => docker('exec', NAME, 'sh', '-c', `echo "${command}" | socat - /tmp/admin.sock`);
-const table = (name = 'tyto_bans') => parseBanTable(socket(`show table ${name}`));
-const clear = () => ['tyto_watch', 'tyto_caught'].forEach((name) => socket(`clear table ${name}`));
+const table = (name = 'strix_bans') => parseBanTable(socket(`show table ${name}`));
+const clear = () => ['strix_watch', 'strix_caught'].forEach((name) => socket(`clear table ${name}`));
 
 async function verify(version: string) {
   console.log(`HAProxy ${version}`);
@@ -202,7 +202,7 @@ async function verify(version: string) {
     await get('/');
     const after = table();
     check('eine gewöhnliche Anfrage verlängert die Sperre nicht', after[0].expiresIn < before[0].expiresIn, JSON.stringify([before, after]));
-    docker('exec', NAME, 'sh', '-c', `echo "clear table tyto_bans key ::ffff:${before[0].address}" | socat - /tmp/admin.sock`);
+    docker('exec', NAME, 'sh', '-c', `echo "clear table strix_bans key ::ffff:${before[0].address}" | socat - /tmp/admin.sock`);
     check('gibt nach dem Leeren wieder frei', (await get('/')).status === 200);
   });
 
@@ -215,16 +215,16 @@ async function verify(version: string) {
     for (let i = 0; i < 6; i++) await get('/login', calm, 'POST');
     for (let i = 0; i < 15; i++) await get('/fehlt', calm);
     check('ein ausgenommenes Ziel zählt nicht', (await get('/', app)).body === 'app');
-    for (let i = 0; i < 6; i++) await get('/login', { host: 'tyto.test' }, 'POST');
+    for (let i = 0; i < 6; i++) await get('/login', { host: 'strix.test' }, 'POST');
     for (let i = 0; i < 3; i++) await get('/login', app, 'POST');
     check('drei Fehlversuche sperren noch nicht', (await get('/', app)).body === 'app');
     await get('/login', { ...app, authorization: 'Basic eDp5' });
     check('der vierte sperrt, auch an anderen Zielen', (await get('/')).status === 403);
-    const caught = table('tyto_caught');
+    const caught = table('strix_caught');
     check('nennt die Adresse', caught.length === 1 && caught[0].hits === 1, JSON.stringify(caught));
     await new Promise((resolve) => setTimeout(resolve, 2100));
     await get('/');
-    const later = table('tyto_caught');
+    const later = table('strix_caught');
     check('die Sperre läuft ab, auch wenn weiter Anfragen kommen', later[0].expiresIn < caught[0].expiresIn, JSON.stringify([caught, later]));
     check('der Vermerk steht im Log', /\{sperre\}/.test(logs()));
     clear();
@@ -261,7 +261,7 @@ async function verify(version: string) {
     check('lehnt Unsinn ab', (await get('/', { cookie: `${name}=x.y.z` })).status === 403);
     check('nimmt freie Pfade aus', (await get('/api/x')).status === 200);
     check('nimmt den Abgleich zwischen Knoten aus', (await get('/api/sync/apply', { host: 'knoten.test' })).status === 200);
-    check('nimmt die Oberfläche aus', (await get('/', { host: 'tyto.test' })).status === 200);
+    check('nimmt die Oberfläche aus', (await get('/', { host: 'strix.test' })).status === 200);
   });
 
   await withProxy(version, DEFAULT_SHIELD, true, async () => {

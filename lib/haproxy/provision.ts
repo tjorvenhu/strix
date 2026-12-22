@@ -22,10 +22,10 @@
  *
  * ── Zwei Schreiber auf dieselbe Datei ──
  *
- * Tyto liest die Konfiguration, rechnet, schreibt sie zurück. Wer in
+ * Strix liest die Konfiguration, rechnet, schreibt sie zurück. Wer in
  * dieser Zeitspanne von Hand editiert, verlöre seine Änderung. Dagegen zwei
- * Riegel: ein Lock im Prozess (Tyto läuft als genau eine Instanz)
- * gegen Tyto selbst, und ein Prüfsummenvergleich unmittelbar vor dem
+ * Riegel: ein Lock im Prozess (Strix läuft als genau eine Instanz)
+ * gegen Strix selbst, und ein Prüfsummenvergleich unmittelbar vor dem
  * Einsetzen gegen alle anderen. Der zweite ist der wichtigere — er kann einen
  * Mensch mit einem `vim` nicht verhindern, aber er weigert sich, ihn zu
  * überschreiben.
@@ -181,10 +181,10 @@ import { captureConfig } from './config-version-store';
 import { domainsWithoutCertificate, missingFilesMessage, referencedFiles } from './config-version-check';
 
 /**
- * HAProxy neu laden. Das Kommando kommt aus `bin/tyto-ctl.mjs`: es lädt über
+ * HAProxy neu laden. Das Kommando kommt aus `bin/strix-ctl.mjs`: es lädt über
  * den Master-Socket neu und meldet, ob der neue Prozess steht.
  */
-const RELOAD_ARGV = ['tyto-reload'];
+const RELOAD_ARGV = ['strix-reload'];
 
 /** acme.sh, wie `lib/acme.ts` es einrichtet. */
 const ACME = '/root/.acme.sh/acme.sh';
@@ -231,7 +231,7 @@ export const DNS_HOOK_PROBE = [
  * in das sonst niemand schreiben darf, ist kein Angriffsweg. In `/tmp` wäre
  * derselbe feste Name einer.
  */
-const STAGING_CFG = `${HAPROXY_CFG}.tyto-new`;
+const STAGING_CFG = `${HAPROXY_CFG}.strix-new`;
 
 /**
  * Wie viele `haproxy.cfg.backup-*` auf der Maschine stehen bleiben.
@@ -269,9 +269,9 @@ interface LockState {
   queued: Map<string, number>;
 }
 
-const g = globalThis as typeof globalThis & { __tyto_haproxy_locks?: LockState };
-if (!g.__tyto_haproxy_locks) g.__tyto_haproxy_locks = { chains: new Map(), queued: new Map() };
-const locks = g.__tyto_haproxy_locks;
+const g = globalThis as typeof globalThis & { __strix_haproxy_locks?: LockState };
+if (!g.__strix_haproxy_locks) g.__strix_haproxy_locks = { chains: new Map(), queued: new Map() };
+const locks = g.__strix_haproxy_locks;
 // Ein Zustand aus einem älteren Stand des Moduls (Hot Reload) kennt die Zählung nicht.
 locks.queued ??= new Map();
 
@@ -314,7 +314,7 @@ export async function withProxyLock<T>(
     });
   } finally {
     try {
-      changeHook.__tyto_proxy_change?.();
+      changeHook.__strix_proxy_change?.();
     } catch {
       // Der Anstoß darf den Vorgang nicht scheitern lassen.
     }
@@ -330,7 +330,7 @@ export function withProxyLockLocal<T>(serverId: string, fn: () => Promise<T>, re
   return lockChain(serverId, reporter, fn);
 }
 
-const changeHook = globalThis as typeof globalThis & { __tyto_proxy_change?: (() => void) | null };
+const changeHook = globalThis as typeof globalThis & { __strix_proxy_change?: (() => void) | null };
 
 /**
  * Wer nach jedem Vorgang am Proxy Bescheid bekommen will (der Abgleich, über
@@ -338,7 +338,7 @@ const changeHook = globalThis as typeof globalThis & { __tyto_proxy_change?: (()
  * nicht kennen muss: das importiert sie selbst.
  */
 export function onProxyChange(hook: (() => void) | null): void {
-  changeHook.__tyto_proxy_change = hook;
+  changeHook.__strix_proxy_change = hook;
 }
 
 async function lockChain<T>(
@@ -384,12 +384,12 @@ async function lockChain<T>(
 const RESERVATION_MS = 30 * 60_000;
 
 const reservedGlobal = globalThis as typeof globalThis & {
-  __tyto_haproxy_reserved_ids?: Map<string, number>;
+  __strix_haproxy_reserved_ids?: Map<string, number>;
 };
-if (!reservedGlobal.__tyto_haproxy_reserved_ids) {
-  reservedGlobal.__tyto_haproxy_reserved_ids = new Map();
+if (!reservedGlobal.__strix_haproxy_reserved_ids) {
+  reservedGlobal.__strix_haproxy_reserved_ids = new Map();
 }
-const reservedIds = reservedGlobal.__tyto_haproxy_reserved_ids;
+const reservedIds = reservedGlobal.__strix_haproxy_reserved_ids;
 
 function currentlyReserved(): string[] {
   const now = Date.now();
@@ -687,7 +687,7 @@ export async function writeDnsCredentials(
       throw new ApiError(
         res.code === 3
           ? msg(
-              'Es gibt keine acme.sh-Konfiguration ({file}). Tyto richtet acme.sh beim Start ein. Ob das geklappt hat, steht in der Übersicht.',
+              'Es gibt keine acme.sh-Konfiguration ({file}). Strix richtet acme.sh beim Start ein. Ob das geklappt hat, steht in der Übersicht.',
               { file: `${ACME_HOME}/account.conf` }
             )
           : msg('Die Zugangsdaten ließen sich nicht ablegen: {detail}', { detail: tail(res.stderr || res.stdout) })
@@ -923,7 +923,7 @@ async function shieldContext(): Promise<ShieldContext> {
 
 /**
  * Die Listen der Angriffsmuster und die Seite der Bot-Prüfung auf die Maschine
- * legen, nur bei Abweichung. Wie `ensureLockPages`: eine neue Fassung von Tyto
+ * legen, nur bei Abweichung. Wie `ensureLockPages`: eine neue Fassung von Strix
  * kommt mit dem nächsten Vorgang an, und aufgeräumt wird nicht.
  */
 async function ensureShieldFiles(
@@ -961,7 +961,7 @@ async function ensureShieldFiles(
  *
  * Dasselbe wie bei den Seiten der Passwortsperre: HAProxy liest die Dateien
  * beim Laden, eine fehlende lässt die ganze Konfiguration scheitern. Sie
- * entstehen aus der GeoIP-Tabelle von Tyto (`lib/geoip/networks.ts`) und
+ * entstehen aus der GeoIP-Tabelle von Strix (`lib/geoip/networks.ts`) und
  * werden nur geschrieben, wenn die Prüfsumme abweicht. So kommt auch eine neue
  * Tabelle mit dem nächsten Vorgang an. Sofort kommt sie über
  * `refreshGeoBlockFiles`.
@@ -1264,7 +1264,7 @@ async function installAndReload(
     await steps.push({
       label: msgid('Fassung nicht gespeichert'),
       ok: true,
-      detail: msgid('Der Stand fehlt unter HAProxy, Fassungen. Der Grund steht im Log von Tyto.'),
+      detail: msgid('Der Stand fehlt unter HAProxy, Fassungen. Der Grund steht im Log von Strix.'),
     });
   };
   await versions('before');
@@ -1411,7 +1411,7 @@ async function assertIssuable(
   if (!probe.acmeReady && challenge.source === 'acme') {
     throw new ApiError(
       msg(
-        'acme.sh ({acme}) oder das Zertifikatsverzeichnis ({dir}) fehlt. Ohne beides lässt sich kein Zertifikat ausstellen. Tyto legt beides beim Start an. Ob das geklappt hat, steht in der Übersicht.',
+        'acme.sh ({acme}) oder das Zertifikatsverzeichnis ({dir}) fehlt. Ohne beides lässt sich kein Zertifikat ausstellen. Strix legt beides beim Start an. Ob das geklappt hat, steht in der Übersicht.',
         { acme: ACME, dir: HAPROXY_CERT_DIR }
       )
     );
@@ -1533,7 +1533,7 @@ async function issueAndDeploy(
   return deployCertificate(ssh, mainDomain, true, steps);
 }
 
-/** Ob acme.sh das Zertifikat unter `<domain>_ecc` führt. Ohne Angabe: wie Tyto beantragt, `ec-384`. */
+/** Ob acme.sh das Zertifikat unter `<domain>_ecc` führt. Ohne Angabe: wie Strix beantragt, `ec-384`. */
 function isEccKey(keyLength: string | null): boolean {
   return keyLength === null || keyLength.toLowerCase().startsWith('ec');
 }
@@ -1563,7 +1563,7 @@ async function deployCertificate(
         // Er prüft deshalb selbst, bevor er neu lädt — ein erneuertes
         // Zertifikat darf HAProxy nicht mit einer Konfiguration hochfahren,
         // die inzwischen jemand anders kaputtgemacht hat.
-        DEPLOY_HAPROXY_RELOAD: `haproxy -c -f ${HAPROXY_CFG} && tyto-reload`,
+        DEPLOY_HAPROXY_RELOAD: `haproxy -c -f ${HAPROXY_CFG} && strix-reload`,
       },
       [ACME, '--deploy', '-d', mainDomain, ...(ecc ? ['--ecc'] : []), '--deploy-hook', 'haproxy']
     ),
@@ -1764,7 +1764,7 @@ export async function deleteService(
 
     const keepCertificate = sharedWith.length > 0 || uploadedHere;
     const pem = mainDomain && !keepCertificate ? pemPath(mainDomain) : null;
-    const parked = pem ? `${pem}.tyto-removing` : null;
+    const parked = pem ? `${pem}.strix-removing` : null;
 
     let pemParked = false;
     if (pem && parked) {
@@ -1990,10 +1990,10 @@ export async function updateService(
  * Frage darf nicht aus einer Momentaufnahme von vorhin kommen.
  */
 
-/** Ein Dienst, den Tyto nicht angelegt hat: ohne erkennbares Schema kein Entfernen. */
+/** Ein Dienst, den Strix nicht angelegt hat: ohne erkennbares Schema kein Entfernen. */
 function serviceNotRemovable(id: string): Message {
   return msg(
-    '"{id}" wurde nicht über Tyto angelegt und lässt sich hier nicht entfernen. ACL, Weiche oder Backend folgen nicht dem erwarteten Schema.',
+    '"{id}" wurde nicht über Strix angelegt und lässt sich hier nicht entfernen. ACL, Weiche oder Backend folgen nicht dem erwarteten Schema.',
     { id }
   );
 }
@@ -2021,7 +2021,7 @@ async function readableProbe(server: Server): Promise<ProxyProbe> {
 }
 
 /**
- * Das Ziel, über das die Oberfläche von Tyto läuft, bleibt stehen
+ * Das Ziel, über das die Oberfläche von Strix läuft, bleibt stehen
  * (`protected.ts`). 409 und nicht 400: an der Eingabe ist nichts falsch, der
  * Stand der Installation steht ihr entgegen.
  */
@@ -2163,7 +2163,7 @@ export async function issueCertificate(
  * der private Schlüssel stünde dann in der Datenbank. So geht er aus der
  * Anfrage über stdin in die Datei und nirgends sonst hin.
  *
- * Dieselben Riegel wie an `haproxy.cfg`: der Lock gegen Tyto selbst, die
+ * Dieselben Riegel wie an `haproxy.cfg`: der Lock gegen Strix selbst, die
  * bisherige Datei neben dem Verzeichnis als Rückweg, `haproxy -c` vor dem
  * Neuladen, und ein Neuladen, das scheitert, spielt den alten Stand zurück.
  *
@@ -2171,9 +2171,9 @@ export async function issueCertificate(
  * `/etc/haproxy/certs`: HAProxy lädt das Verzeichnis als Ganzes, jede Datei
  * darin wäre beim nächsten Neuladen ein Zertifikat, auch eine halbe. */
 
-const UPLOAD_STAGING = '/etc/haproxy/tyto-upload.pem.tyto-new';
-const UPLOAD_PREVIOUS = '/etc/haproxy/tyto-upload.pem.tyto-previous';
-const UPLOAD_OLD = '/etc/haproxy/tyto-upload-old.pem.tyto-previous';
+const UPLOAD_STAGING = '/etc/haproxy/strix-upload.pem.strix-new';
+const UPLOAD_PREVIOUS = '/etc/haproxy/strix-upload.pem.strix-previous';
+const UPLOAD_OLD = '/etc/haproxy/strix-upload-old.pem.strix-previous';
 
 /** Die Dienste, die nach dem Wegnehmen dieses Zertifikats ohne eines dastünden. */
 function strandedServices(
@@ -2395,8 +2395,8 @@ export async function removeUploadedCertificate(server: Server, file: string): P
  */
 
 /** Neben dem Ordner, nicht darin: was im Ordner liegt und `.pem` heißt, ist eine Zertifizierungsstelle. */
-const CA_STAGING = '/etc/haproxy/tyto-ca.pem.tyto-new';
-const CA_PREVIOUS = '/etc/haproxy/tyto-ca.pem.tyto-previous';
+const CA_STAGING = '/etc/haproxy/strix-ca.pem.strix-new';
+const CA_PREVIOUS = '/etc/haproxy/strix-ca.pem.strix-previous';
 
 async function probeCas(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<BackendCa[] | null> {
   const res = await sshExec(ssh, caListingCommand(BACKEND_CA_DIR), SHORT_MS).catch(() => null);
@@ -2519,7 +2519,7 @@ export async function removeBackendCa(server: Server, name: string): Promise<Bac
               'Die Zertifizierungsstelle {name} wird noch benutzt: {list}. Stellen Sie diese Ziele zuerst auf eine andere Prüfung um.',
               { name, list: users.join(', ') }
             )
-          : msg('Die Zertifizierungsstelle {name} steht noch in {file}, in einer Zeile, die Tyto nicht geschrieben hat.', {
+          : msg('Die Zertifizierungsstelle {name} steht noch in {file}, in einer Zeile, die Strix nicht geschrieben hat.', {
               name,
               file: HAPROXY_CFG,
             }),
@@ -2538,7 +2538,7 @@ export async function removeBackendCa(server: Server, name: string): Promise<Bac
 }
 
 /** Wohin die PEM-Datei eines Zertifikats von acme.sh beim Löschen bis zum Neuladen geht: neben das Verzeichnis, nicht hinein. */
-const ACME_OLD = '/etc/haproxy/tyto-acme-old.pem.tyto-previous';
+const ACME_OLD = '/etc/haproxy/strix-acme-old.pem.strix-previous';
 
 /** Was `removeAcmeCertificate` getan hat, für Protokoll und Meldung. */
 export interface AcmeRemoval {
@@ -2999,7 +2999,7 @@ export async function updateGlobalSettings(
 
 /** Die Optionen, mit denen `renderBaseConfig` diese Datei geschrieben hätte.
  *  IPv6 steht in der Datei, die Fehlerseiten legt `bootstrap.ts` für jeden
- *  Status an, den Tyto kennt. */
+ *  Status an, den Strix kennt. */
 export function baseConfigOptions(raw: string): BaseConfigOptions {
   return { ipv6: detectIpv6(raw), errorStatuses: errorPageStatuses() };
 }
@@ -3071,7 +3071,7 @@ export async function updateBaseConfig(
  */
 
 /**
- * Was mit einer Gruppe geschieht. Das Entfernen trägt die Adresse von Tyto mit:
+ * Was mit einer Gruppe geschieht. Das Entfernen trägt die Adresse von Strix mit:
  * die Gruppe mit dem Ziel der Oberfläche bleibt stehen (`protected.ts`).
  */
 export type ScopeChange =
@@ -3107,7 +3107,7 @@ export async function precheckScope(
     scopeConfig(probe, name, { action });
     return;
   }
-  if (!protection) throw new Error(msgid('Das Entfernen einer Gruppe braucht die Adresse von Tyto.'));
+  if (!protection) throw new Error(msgid('Das Entfernen einer Gruppe braucht die Adresse von Strix.'));
   scopeConfig(probe, name, { action, protection });
 }
 
@@ -3182,7 +3182,7 @@ export async function precheckDelete(
 
 /* ── Fehlerseiten ──
  *
- * Die Dateien hinter den `errorfile`-Zeilen ins Aussehen von Tyto bringen.
+ * Die Dateien hinter den `errorfile`-Zeilen ins Aussehen von Strix bringen.
  * Was dabei gilt und warum, steht in `error-pages.ts`; hier steht der Vorgang.
  *
  * Synchron wie die DNS-Zugangsdaten und nicht als abgekoppelter Lauf: kein
@@ -3234,7 +3234,7 @@ export interface ErrorPagesUpdate {
   entries: ErrorPageEntry[];
   /** Die Pfade, die neu geschrieben wurden und jetzt so stehen. */
   written: string[];
-  /** Bei `onlyOwn`: Dateien, die abweichen, aber nicht von Tyto stammen. Sie blieben, wie sie sind. */
+  /** Bei `onlyOwn`: Dateien, die abweichen, aber nicht von Strix stammen. Sie blieben, wie sie sind. */
   skipped: string[];
 }
 
@@ -3252,7 +3252,7 @@ export interface ErrorPagesUpdate {
  * DNS-Zugangsdaten.
  *
  * `onlyOwn` ist das Nachziehen ohne Rückfrage (nach einem Update, einer
- * geänderten Darstellung): geschrieben wird dann nur, was Tyto selbst dort
+ * geänderten Darstellung): geschrieben wird dann nur, was Strix selbst dort
  * hinterlassen hat (`isOwnErrorFile`). Eine Seite von Hand bleibt stehen und
  * kommt in `skipped` zurück.
  */
@@ -3381,7 +3381,7 @@ async function assertRestorable(
     );
   }
 
-  // Nur, wenn HAProxy den Ordner lädt, den Tyto füllt. Nicht lesbar heißt unbekannt, nicht „keins da".
+  // Nur, wenn HAProxy den Ordner lädt, den Strix füllt. Nicht lesbar heißt unbekannt, nicht „keins da".
   if (!files.some((file) => file.path === HAPROXY_CERT_DIR)) return;
   const listing = await probeListing(ssh);
   if (!listing) return;

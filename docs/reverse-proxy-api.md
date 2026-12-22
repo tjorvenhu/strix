@@ -20,28 +20,28 @@ Zwei Dinge vorweg:
   gilt die lokale Maschine. Ein anderer Wert als `local` gibt `404`.
 - **Ein Token hat keine Bereiche.** Es gilt für diesen Baum und alles andere
   unter `/api/internal` (Updates, Sicherung, Einstellungen, Log,
-  Grundkonfiguration: [`tyto-api.md`](tyto-api.md)). Es lässt sich an
+  Grundkonfiguration: [`strix-api.md`](strix-api.md)). Es lässt sich an
   Adressen binden.
 
 ## Zugang
 
-Ein API-Key, ausgestellt in Tyto unter **Reverse-Proxy → API und MCP**
+Ein API-Key, ausgestellt in Strix unter **Reverse-Proxy → API und MCP**
 (`/reverse-proxy/api`). Im Reiter „Endpunkte“ (`?bereich=endpunkte`) stehen
 auch die fertige Basis-URL zum Kopieren und die Liste der Endpunkte. Verwaltet werden dieselben Token auch unter
 `/service-tokens`. Der Klartext erscheint genau einmal, in der Antwort auf
 das Anlegen — verloren heißt neu ausstellen, nicht wiederherstellen. Er beginnt
-mit `tyto_`.
+mit `strix_`.
 
 ```http
-Authorization: Bearer tyto_…
+Authorization: Bearer strix_…
 ```
 
-Ersatzweise `X-Service-Token: tyto_…`, falls ein Proxy dazwischen den
+Ersatzweise `X-Service-Token: strix_…`, falls ein Proxy dazwischen den
 Authorization-Header für sich beansprucht.
 
 - **Kein CSRF-Token.** Der schützt einen Browser mit Cookie; hier gibt es
   weder das eine noch das andere.
-- **Basis-URL ist die Adresse, unter der Tyto erreichbar ist.**
+- **Basis-URL ist die Adresse, unter der Strix erreichbar ist.**
 - **20 Fehlversuche je Adresse und Stunde**, danach `429`. Gezählt werden nur
   Fehlversuche, ein Dienst sperrt sich also nicht durch Arbeit selbst aus.
 - Ein zurückgezogenes Token antwortet mit `401`, genau wie ein unbekanntes. Der
@@ -60,11 +60,11 @@ Adresse, die angekommen ist:
 
 Zwei Dinge sind dabei zu wissen, bevor man eine Liste einträgt:
 
-- **Verglichen wird die Adresse, die bei Tyto ankommt** (`getClientIP` in
+- **Verglichen wird die Adresse, die bei Strix ankommt** (`getClientIP` in
   `lib/audit.ts`): über das eigene HAProxy der **rechteste**
-  `X-Forwarded-For`-Eintrag, direkt über den Port von Tyto die Gegenstelle der
+  `X-Forwarded-For`-Eintrag, direkt über den Port von Strix die Gegenstelle der
   Verbindung. Der linkeste Eintrag ist vom Aufrufer frei wählbar; eine Freigabe,
-  die sich mit einem Header umgehen lässt, wäre keine. `X-Real-IP` liest Tyto
+  die sich mit einem Header umgehen lässt, wäre keine. `X-Real-IP` liest Strix
   nie. Daraus folgt eine Bedingung an die globalen HTTPS-Zeilen: sie müssen
   `X-Forwarded-For` setzen (so die Grundkonfiguration) oder anhängen
   (`option forwardfor`). Wenn unklar ist,
@@ -97,7 +97,7 @@ gedacht, nicht zum Auswerten — verzweigt wird über den HTTP-Status:
 | `401` | Token fehlt, ist unbekannt oder zurückgezogen |
 | `403` | Das Token gilt, aber die Adresse des Aufrufers ist nicht freigegeben |
 | `404` | Diese Dienst-ID oder diesen Lauf gibt es nicht, oder `serverId` ist nicht `local` |
-| `409` | Konflikt in der Konfiguration: ID belegt, Domain gehört einem anderen Eintrag, Eintrag nicht bearbeitbar, Ziel der Oberfläche von Tyto (`surface`) |
+| `409` | Konflikt in der Konfiguration: ID belegt, Domain gehört einem anderen Eintrag, Eintrag nicht bearbeitbar, Ziel der Oberfläche von Strix (`surface`) |
 | `429` | Zu viele Fehlversuche |
 | `502` | Die Konfiguration von HAProxy ist nicht lesbar |
 
@@ -156,7 +156,7 @@ Alle unter `/api/internal/haproxy/`.
 | `GET`/`POST`/`DELETE /certificate-authorities` | Zertifizierungsstellen für die Prüfung der Ziele: auflisten, hinterlegen oder ersetzen, entfernen |
 
 Grundkonfiguration, Fehlerseiten, Log und Statistik liegen ebenfalls unter
-`/api/internal/haproxy/`, beschrieben in [`tyto-api.md`](tyto-api.md).
+`/api/internal/haproxy/`, beschrieben in [`strix-api.md`](strix-api.md).
 
 ### `GET /proxies`
 
@@ -168,7 +168,7 @@ und die erste entsteht über `POST /scopes` oder in der Oberfläche.
 ```ts
 type Proxy = {
   id: string;              // immer "local"; die serverId für alle anderen Aufrufe
-  name: string;            // TYTO_NODE_NAME oder der Hostname
+  name: string;            // STRIX_NODE_NAME oder der Hostname
   host: string;            // "127.0.0.1"
   version: string | null;  // null heißt unbekannt, nicht "nicht installiert"
   acmeReady: boolean;      // false → Anlegen scheitert, acme.sh fehlt
@@ -190,7 +190,7 @@ type Proxy = {
 
 `acmeReady: false` schließt nur die Einträge **mit Domain** aus. Eine
 TCP-Weiterleitung braucht kein Zertifikat und geht auch dann. acme.sh richtet
-Tyto beim Start selbst ein; `false` heißt, dass diese Einrichtung gescheitert
+Strix beim Start selbst ein; `false` heißt, dass diese Einrichtung gescheitert
 ist.
 
 ### `GET /services`
@@ -247,7 +247,7 @@ type Service = {
   backendVerifyHost: string | null;
   editable: boolean;           // false → PATCH wird abgelehnt
   removable: boolean;          // false → DELETE wird abgelehnt
-  // true: über dieses Ziel läuft die Adresse von Tyto. DELETE wird abgelehnt,
+  // true: über dieses Ziel läuft die Adresse von Strix. DELETE wird abgelehnt,
   // auch bei removable: true, ebenso ein PATCH ohne die Domain der Adresse.
   surface: boolean;
   shadowedBy: string | null;   // ein Eintrag weiter oben nimmt ihm den Verkehr weg
@@ -296,7 +296,7 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
 ```
 
 **`serviceId` in der Antwort ist die ID, unter der der Eintrag angelegt wird.**
-Ohne `id` im Rumpf vergibt Tyto sie aus der Hauptdomain, wie im Dialog:
+Ohne `id` im Rumpf vergibt Strix sie aus der Hauptdomain, wie im Dialog:
 `shop.kunde.example` wird `shop_kunde_example`, `*.kunde.example` wird
 `wildcard_kunde_example`, ist sie vergeben, kommt `_2`, `_3` dran. Unter dieser
 ID steht der Eintrag danach in `GET /services/<id>`, und sie ändert sich nicht,
@@ -356,9 +356,9 @@ Zeilen, die dieser Weg nicht abbilden kann (`extras` sagt welche), und sie ginge
 beim Speichern verloren. Löschen bleibt trotzdem erlaubt.
 
 Domains, die aus der Liste fallen, verlieren ihren DNS-Eintrag — aber nur, wenn
-Tyto ihn selbst gesetzt hat.
+Strix ihn selbst gesetzt hat.
 
-Bei `surface: true` muss die Domain aus der Adresse von Tyto in `domains`
+Bei `surface: true` muss die Domain aus der Adresse von Strix in `domains`
 bleiben (oder von einer Wildcard darin getroffen werden), sonst `409`. Alles
 andere an dem Eintrag lässt sich ändern.
 
@@ -370,13 +370,13 @@ andere an dem Eintrag lässt sich ändern.
 
 **`removeDns` fehlt heißt: die DNS-Einträge bleiben stehen.** Der Dialog belegt
 den Haken mit „ja" vor, weil ein Mensch ihn sieht und abwählen kann; ein Aufruf
-ohne das Feld hat nichts gesagt. Entfernt wird ohnehin nur, was Tyto
+ohne das Feld hat nichts gesagt. Entfernt wird ohnehin nur, was Strix
 selbst gesetzt hat — ein A-Eintrag von Hand bleibt stehen und sagt das als
 Schritt.
 
 **Das Ziel der Oberfläche lässt sich nicht entfernen** (`surface: true`, `409`).
-Über es ist Tyto selbst erreichbar. Welches Ziel das ist, ergibt sich aus der
-Adresse von Tyto in den Einstellungen, nicht aus einem Namen. Wer es wirklich
+Über es ist Strix selbst erreichbar. Welches Ziel das ist, ergibt sich aus der
+Adresse von Strix in den Einstellungen, nicht aus einem Namen. Wer es wirklich
 loswerden will, ändert zuerst diese Adresse in der Oberfläche unter
 „Allgemein". Danach lässt sich das Ziel entfernen. Über die API geht das nicht. Siehe
 [`reverse-proxy.md`](reverse-proxy.md), „Das Ziel der Oberfläche ist geschützt".
@@ -438,11 +438,11 @@ POST /streams
 → data: { runId: string; serverId: string; streamId: string }
 ```
 
-Ohne `id` vergibt Tyto die Kennung aus dem Port (`tcp_5432`, ist sie vergeben,
+Ohne `id` vergibt Strix die Kennung aus dem Port (`tcp_5432`, ist sie vergeben,
 `tcp_5432_2`) und nennt sie als `streamId`. Sie bleibt, auch wenn sich der Port
 später ändert.
 
-**`allowedSources` wegzulassen ist erlaubt und heißt „von überall".** Tyto setzt
+**`allowedSources` wegzulassen ist erlaubt und heißt „von überall".** Strix setzt
 dir nichts vor: welche Absender an diesen Port dürfen, weißt nur
 du. Welche der beiden Formen es war, steht im Protokoll.
 
@@ -521,7 +521,7 @@ sich die Adresse lesen ließe, unter der sie erreichbar war.
 
 ### `GET /versions`, `GET /versions/<id>`, `POST /versions/<id>/restore`
 
-Nach jedem Schreiben an `haproxy.cfg` speichert Tyto den Stand, je Inhalt
+Nach jedem Schreiben an `haproxy.cfg` speichert Strix den Stand, je Inhalt
 einmal, die letzten 50.
 
 ```ts
@@ -563,7 +563,7 @@ anders, sehen die beiden Zeilen gleich aus.
 `{ runId, serverId, versionId }`. Er ersetzt die ganze Datei: jede spätere
 Änderung fällt weg, der heutige Stand bleibt als Fassung stehen. Zertifikate und
 DNS-Einträge kommen nicht zurück. `409` mit Grund und ohne Änderung, wenn etwas
-fehlt, worauf die Fassung zeigt, wenn die Oberfläche von Tyto nicht mehr
+fehlt, worauf die Fassung zeigt, wenn die Oberfläche von Strix nicht mehr
 erreichbar wäre, auf einem Folgeknoten und für den heutigen Stand. `404`: die
 Fassung gibt es nicht (mehr).
 
@@ -654,9 +654,9 @@ Ganzes: `{ "guard": { "logins": 10 } }` zählt danach keine fehlenden Seiten meh
 
 - **Sind experimentelle Funktionen ausgeschaltet, endet jedes `shield` mit `409`.**
   `GET` zeigt dann alles als aus. Der Schalter ist `experimental` in
-  `PATCH /api/internal/settings` ([`tyto-api.md`](tyto-api.md)).
+  `PATCH /api/internal/settings` ([`strix-api.md`](strix-api.md)).
 - `409` auch, wenn der Block von Hand geändert ist (`shield: null`) oder schon eine
-  eigene Regel `track-sc0` benutzt. Mit `"replace": true` im Objekt schreibt Tyto den
+  eigene Regel `track-sc0` benutzt. Mit `"replace": true` im Objekt schreibt Strix den
   geänderten Block neu, eigene Zeilen darin gehen verloren.
 - Wer gerade gesperrt ist, eine Sperre aufheben und die Listen sofort holen gibt es nur in
   der Oberfläche.
@@ -714,7 +714,7 @@ type CertificateAuthorities = {
   warnDays: number;            // ab so vielen Tagen vor dem Ablauf gilt eine Stelle als „läuft bald ab"
   authorities: {
     name: string;              // "intern-root": so heißt sie in backendTls ("ca:intern-root")
-    file: string;              // "/etc/haproxy/tyto-ca/intern-root.pem"
+    file: string;              // "/etc/haproxy/strix-ca/intern-root.pem"
     certificates: {            // leer: die Datei ist nicht lesbar
       subject: string;
       issuer: string;
@@ -790,7 +790,7 @@ Token weg, und auffallen würde es zwei Monate später.
 | `guardExempt` | `true`: Fehler dieses Ziels (401, 403, 404) zählen nicht als auffälliges Verhalten (`shield.guard`, docs/schutzregeln.md). Für Anwendungen, die im normalen Betrieb oft so antworten. Eine bestehende Sperre gilt auch an diesem Ziel. Fehlt das Feld: aus, die Fehler zählen mit. Bei einer Weiterleitung fällt es weg. |
 | `preset` | Nur noch angenommen, nie gemeldet: `nextcloud` wird zu den beiden Headern der Antwort, `coolify` zu `tunnel: true`, `default` zu nichts. Ein anderer Wert ergibt `400`. |
 | `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
-| `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/tyto-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
+| `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
 | `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen): wer es bei `PATCH` nicht zurückschickt, nimmt den Namen weg. |
 | `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Eine Liste → genau diese, geschnitten mit `domains`. |
 | `dnsHook` | Der acme.sh-Hook für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein. |
@@ -819,7 +819,7 @@ Token weg, und auffallen würde es zwei Monate später.
   deshalb stehen, solange ein anderer Eintrag es braucht — das steht als Schritt
   im Lauf und ist kein Fehler.
 - **Umbenennen einer Gruppe gibt es nicht.** Anlegen und Entfernen, sonst nichts.
-- **Das Ziel der Oberfläche von Tyto bleibt stehen.** `DELETE` darauf, ein
+- **Das Ziel der Oberfläche von Strix bleibt stehen.** `DELETE` darauf, ein
   `PATCH`, das ihm die Domain der Oberfläche nimmt, und `DELETE /scopes` auf
   seine Gruppe enden mit `409`. Vorher `surface` am Eintrag lesen.
 - **Ein belegter Port fällt `haproxy -c` nicht auf.** Die Prüfung liest die
@@ -841,10 +841,10 @@ Token weg, und auffallen würde es zwei Monate später.
 ## Ein Client, der reicht
 
 ```ts
-const BASE = process.env.TYTO_URL!;      // https://tyto.example.com
-const TOKEN = process.env.TYTO_TOKEN!;   // tyto_…
+const BASE = process.env.STRIX_URL!;      // https://strix.example.com
+const TOKEN = process.env.STRIX_TOKEN!;   // strix_…
 
-async function tyto<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function strix<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${BASE}/api/internal/haproxy${path}`, {
     ...init,
     headers: {
@@ -857,7 +857,7 @@ async function tyto<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = await res.json();
   // Die Meldung ist bereits ein deutscher Satz — durchreichen, nicht ersetzen.
   if (!res.ok || !body.success) {
-    throw new Error(body.error ?? `Tyto antwortete mit ${res.status}`);
+    throw new Error(body.error ?? `Strix antwortete mit ${res.status}`);
   }
   return body.data as T;
 }
@@ -866,7 +866,7 @@ async function tyto<T>(path: string, init: RequestInit = {}): Promise<T> {
 async function awaitRun(runId: string, timeoutMs = 6 * 60_000): Promise<Run> {
   const until = Date.now() + timeoutMs;
   for (;;) {
-    const run = await tyto<Run>(`/runs/${runId}`);
+    const run = await strix<Run>(`/runs/${runId}`);
     if (run.status !== 'running') {
       if (run.status !== 'success') {
         // Die fehlgeschlagenen Schritte sagen, WAS nicht durchkam — und was
@@ -886,8 +886,8 @@ export async function createProxyTarget(input: {
   domains: string[];
   target: string;
 }) {
-  // Ohne `id`: Tyto leitet sie aus domains[0] ab und nennt sie in der Antwort.
-  const { runId, serviceId } = await tyto<{ runId: string; serviceId: string }>('/services', {
+  // Ohne `id`: Strix leitet sie aus domains[0] ab und nennt sie in der Antwort.
+  const { runId, serviceId } = await strix<{ runId: string; serviceId: string }>('/services', {
     method: 'POST',
     body: JSON.stringify({
       scope: input.scope,
@@ -905,7 +905,7 @@ export async function createProxyTarget(input: {
 
 Zwei Dinge daran sind Absicht: das Timeout liegt **über** den fünf Minuten, die
 allein die Zertifikatsausstellung dauern darf, und ein Timeout wirft, ohne
-aufzuräumen — der Vorgang läuft in Tyto weiter, und ihn hier für gescheitert
+aufzuräumen — der Vorgang läuft in Strix weiter, und ihn hier für gescheitert
 zu erklären hieße, ihn zweimal zu starten.
 
 ## Für den, der die Routen ändert
@@ -915,7 +915,7 @@ zu erklären hieße, ihn zweimal zu starten.
 Der Baum ist die einzige Fläche, die an `requireSession` vorbeiläuft und dabei
 **schreibt**. Es gibt ihn, damit ein Skript oder ein anderer Dienst ein Ziel
 anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
-**Aufrufer → Tyto**, nie umgekehrt.
+**Aufrufer → Strix**, nie umgekehrt.
 
 ### Authentifizierung (`lib/service-auth.ts`)
 
@@ -941,7 +941,7 @@ anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
   einem Bearer-Token und gegen einen fremden Reiter immun.
 - **Nur der Hash steht in der Datenbank** (`service_tokens.tokenHash`,
   SHA-256). Der Klartext existiert genau einmal, in der Antwort auf das
-  Anlegen. Verloren heißt neu ausstellen. Das Präfix `tyto_` ist kein Schmuck:
+  Anlegen. Verloren heißt neu ausstellen. Das Präfix `strix_` ist kein Schmuck:
   Secret-Scanner erkennen Token an ihrer Form, und ein Token ohne Form fällt
   beim versehentlichen Commit niemandem auf. Nachgeschlagen wird über den Hash
   (Index auf `tokenHash`), nicht über einen Vergleich in JavaScript.

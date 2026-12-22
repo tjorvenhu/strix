@@ -4,7 +4,7 @@
  * Die Angaben stehen genau einmal, bei den Zugangsdaten für acme.sh
  * (`DNS_PROVIDERS` in `lib/haproxy/dns-credentials.ts`): es ist derselbe
  * Anbieter und derselbe Zugang, ob acme.sh damit eine Wildcard ausstellt oder
- * Tyto damit Einträge schreibt. Diese Datei schlägt nur über den Hook nach.
+ * Strix damit Einträge schreibt. Diese Datei schlägt nur über den Hook nach.
  *
  * Ohne Import, der `lib/db` erreicht: der Dialog unter `/dns` lädt sie.
  */

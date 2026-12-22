@@ -9,7 +9,7 @@ import { backupOverview, changeBackupSettings, startBackupRun } from '@/lib/back
  * (`lib/backup/actions.ts`), dieselben Antworten.
  *
  * Das Zurückspielen gibt es hier bewusst nicht: es verlangt das Passwort eines
- * Menschen, ersetzt die Datenbank samt Konten und API-Keys und startet Tyto
+ * Menschen, ersetzt die Datenbank samt Konten und API-Keys und startet Strix
  * neu (docs/mcp.md, „Was es bewusst nicht gibt").
  */
 

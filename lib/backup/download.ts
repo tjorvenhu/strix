@@ -44,7 +44,7 @@ function streamOnce(file: string, fileName: string): Download {
 /* eslint-disable @typescript-eslint/no-explicit-any -- Antworten der Engine */
 async function copyFromFolder(own: string, hostPath: string, name: string, target: string): Promise<void> {
   const self: any = await engine.inspectContainer(own);
-  const helper = `tyto-backup-${Date.now()}`;
+  const helper = `strix-backup-${Date.now()}`;
   await engine.createContainer(helper, {
     Image: self.Image,
     Entrypoint: ['sh', '-c'],
@@ -68,13 +68,13 @@ async function copyFromFolder(own: string, hostPath: string, name: string, targe
 
 export async function downloadBackup(name: string | null, actor: BackupActor): Promise<Download> {
   const own = ownContainer();
-  if (!own) throw new ApiError(msg('Tyto läuft nicht in einem Container. Die Sicherung braucht Docker.'));
+  if (!own) throw new ApiError(msg('Strix läuft nicht in einem Container. Die Sicherung braucht Docker.'));
   if (restoreActive()) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
 
   const target = `${DOWNLOAD_PREFIX}${Date.now()}`;
   let fileName: string;
   if (name !== null) {
-    if (!isBackupArchiveName(name)) throw new ApiError(msg('Das ist kein Name eines Archivs von Tyto.'));
+    if (!isBackupArchiveName(name)) throw new ApiError(msg('Das ist kein Name eines Archivs von Strix.'));
     const { hostPath } = await getBackupSettings();
     if (!hostPath) throw new ApiError(msg('Es ist kein Ordner für die Sicherung eingestellt.'));
     await copyFromFolder(own, hostPath, name, target);

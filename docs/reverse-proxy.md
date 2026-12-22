@@ -3,7 +3,7 @@
 Jede Entscheidung des Bereichs, mit ihrem Grund. **Lies das, bevor du an
 /reverse-proxy oder lib/haproxy/ etwas änderst.**
 
-Tyto verwaltet genau **ein** HAProxy: das im selben Compose-Stack. Eine Seite
+Strix verwaltet genau **ein** HAProxy: das im selben Compose-Stack. Eine Seite
 (`/reverse-proxy`), drei Vorgänge: anlegen, ändern, löschen. Gegliedert nach den
 Marker-Blöcken der Konfiguration, mit einer Suche über Domain, Dienst-ID und
 Backend-Adresse (`matchesSearch`, rein und getestet).
@@ -13,7 +13,7 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
 - **Eine Maschine, und zwar diese.** `localServer()` /
   `LOCAL_SERVER_ID = 'local'` (`lib/helpers.ts`) ist die eine, sie steht in
   keiner Tabelle. `sshExec` in `lib/ssh.ts` führt jedes Kommando lokal aus
-  (`bash -c` im Tyto-Container). „Auf der Maschine"
+  (`bash -c` im Strix-Container). „Auf der Maschine"
   heißt in diesem Dokument: in diesem Container, der `/etc/haproxy` und
   `/run/haproxy` als Volumes mit dem HAProxy-Container teilt und
   `/var/log/haproxy` und `/root/.acme.sh` selbst hält. Beide Container laufen im
@@ -22,29 +22,29 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   `local`), die Routen liefern eine Liste `proxies` mit einem Eintrag. In der
   Oberfläche gibt es keine Auswahl und keine Spalte „Maschine".
 - **`haproxy` und der Reload sind Kommandos des Abbilds.** `haproxy -c -f …`
-  läuft über `/usr/local/bin/haproxy` → `bin/tyto-ctl.mjs` **im
+  läuft über `/usr/local/bin/haproxy` → `bin/strix-ctl.mjs` **im
   HAProxy-Container**, also mit genau der Version, die die Datei danach laden
-  muss. Neu geladen wird mit `tyto-reload` (`RELOAD_ARGV` in `provision.ts`):
+  muss. Neu geladen wird mit `strix-reload` (`RELOAD_ARGV` in `provision.ts`):
   über den Master-Socket
   (`/run/haproxy/master.sock`), der erst antwortet, wenn der neue Prozess steht
   oder gescheitert ist; ohne Socket über `SIGHUP` an den Container. Ein
   gestopptes HAProxy wird stattdessen gestartet. Auch der Deploy-Hook von
-  acme.sh ruft `tyto-reload` auf.
-- **Die Ersteinrichtung macht Tyto selbst** (`lib/bootstrap.ts`, bei jedem
+  acme.sh ruft `strix-reload` auf.
+- **Die Ersteinrichtung macht Strix selbst** (`lib/bootstrap.ts`, bei jedem
   Start, nur was fehlt, nie überschreibend): Verzeichnisse, Fehlerseiten unter
   `/etc/haproxy/errors/`, ein selbst signiertes Platzhalter-Zertifikat
-  (`000-tyto-default.pem`, damit `crt /etc/haproxy/certs/` nie leer ist), die
+  (`000-strix-default.pem`, damit `crt /etc/haproxy/certs/` nie leer ist), die
   Grundkonfiguration (`lib/haproxy/base-config.ts`, nur wenn `haproxy.cfg`
   fehlt) und acme.sh.
 - **Vorbild der Grundkonfiguration und jedes geschriebenen Blocks** ist die
-  Konfiguration, die der Betreiber von Tyto produktiv fährt: TLS-Optionen,
+  Konfiguration, die der Betreiber von Strix produktiv fährt: TLS-Optionen,
   Timeouts, errorfiles, Umleitung auf HTTPS mit Ausnahme für ACME,
   `strict-sni`, HTTP/3 mit `alt-svc` und `limited-quic`, die globalen Header,
-  dazu Healthcheck, Sperren, Wildcards und Pfad-Regeln je Ziel. Was Tyto
+  dazu Healthcheck, Sperren, Wildcards und Pfad-Regeln je Ziel. Was Strix
   schreibt, soll dort genauso stehen. Bewusst anders sind zwei Zeilen im
   `global`-Block, beide wegen des Containers: kein `daemon` (HAProxy läuft im
   Vordergrund unter dem Master-Socket) und `log stdout format raw` statt
-  `short` (Tyto schreibt das Log selbst mit, `lib/haproxy-log.ts`). Dazu kommt
+  `short` (Strix schreibt das Log selbst mit, `lib/haproxy-log.ts`). Dazu kommt
   eine Zeile mehr unter den globalen Headern:
   `http-request set-header X-Real-IP %[src]`. HAProxy setzt `X-Real-IP` nie von
   selbst und reicht eines vom Aufrufer unverändert durch. Ein Ziel, das die
@@ -54,7 +54,7 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   Kopfzeile mit der echten Adresse an, auch wenn der Client zwei mitschickt. Eine
   bestehende `haproxy.cfg` fasst das nicht an: die Grundkonfiguration entsteht
   nur, wenn die Datei fehlt.
-- **acme.sh richtet Tyto ein und hält es aktuell** (`lib/acme.ts`): installiert
+- **acme.sh richtet Strix ein und hält es aktuell** (`lib/acme.ts`): installiert
   aus `/opt/acme.sh` im Abbild in das Volume `/root/.acme.sh`, mit `--no-cron`
   (im Container gibt es keinen Cron) und Let's Encrypt als Vorgabe. Die tägliche
   Erneuerung (`acme.sh --cron`) stößt der Scheduler an (`lib/scheduler.ts`).
@@ -70,10 +70,10 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   (`/api/internal/haproxy/**`), andere Teilbäume gibt es nicht. Er lässt sich an
   Adressen binden. Siehe [`reverse-proxy-api.md`](reverse-proxy-api.md).
 - **Feste Kennungen**, die in `haproxy.cfg` oder auf der Platte stehen und
-  zurückgelesen werden: die Gruppe `TYTO`, Cookie `TYTOSRV`, `tyto_lock_<id>`,
-  `/etc/haproxy/tyto-lock/`, `/etc/haproxy/tyto-ca/<name>.pem` (hinterlegte
-  Zertifizierungsstellen), `.tyto-original` / `.tyto-previous`,
-  `haproxy.cfg.tyto-new`, dazu die der Schutzregeln
+  zurückgelesen werden: die Gruppe `STRIX`, Cookie `STRIXSRV`, `strix_lock_<id>`,
+  `/etc/haproxy/strix-lock/`, `/etc/haproxy/strix-ca/<name>.pem` (hinterlegte
+  Zertifizierungsstellen), `.strix-original` / `.strix-previous`,
+  `haproxy.cfg.strix-new`, dazu die der Schutzregeln
   ([`schutzregeln.md`](schutzregeln.md)). Sie zu ändern hieße, dass bestehende
   Einträge nicht mehr wiedererkannt werden: das braucht eine Umstellung in
   `lib/legacy/config.ts` ([`betrieb.md`](betrieb.md#installationen-von-vor-der-umbenennung)).
@@ -148,7 +148,7 @@ Eintrag unbearbeitbar.
   durch und macht den Eintrag nur lesbar — der Parameter käme beim
   Neuschreiben nicht mit.
 - **Die Sitzungsbindung zählt nur vollständig.** Sie besteht aus zwei Hälften,
-  die zueinander gehören: `cookie TYTOSRV insert indirect nocache httponly secure`
+  die zueinander gehören: `cookie STRIXSRV insert indirect nocache httponly secure`
   im Backend und `cookie <servername>` auf **jeder** server-Zeile. Die Zeile
   allein setzt einen Cookie, den niemand einlöst; die Marken allein werden nie
   gesetzt. Was halb dasteht, wird gelesen und nicht neu geschrieben.
@@ -197,7 +197,7 @@ Schalter „Lange Verbindungen“ schreibt `TUNNEL_LINE` in die Backends eines
 Ziels. In die globalen Einstellungen gehört es nicht: die stehen im Frontend,
 und dort erlaubt HAProxy `timeout tunnel` nicht.
 
-Steht `timeout tunnel` schon im `defaults`-Block, der für die Backends von Tyto
+Steht `timeout tunnel` schon im `defaults`-Block, der für die Backends von Strix
 gilt (der letzte vor dem ersten Backend-Block, `parseDefaultsTunnel`), meldet
 `/api/haproxy/services` den Wert als `defaultsTunnel`. Der Schalter steht dann
 an und gesperrt mit „Gilt schon für alle Ziele“, solange das Ziel keine eigene
@@ -218,7 +218,7 @@ wird es auf **jede** server-Zeile des Backends (`serverParams`,
 | `off` (Vorgabe) | HTTP | nichts |
 | `insecure` | HTTPS | `ssl verify none sni req.hdr(host)` |
 | `verify` | HTTPS, Zertifikat prüfen, geprüft gegen „Die CAs des Systems" | `ssl verify required ca-file @system-ca sni req.hdr(host)` |
-| `ca:<name>` | HTTPS, Zertifikat prüfen, geprüft gegen eine hinterlegte Zertifizierungsstelle | `ssl verify required ca-file /etc/haproxy/tyto-ca/<name>.pem sni req.hdr(host)` |
+| `ca:<name>` | HTTPS, Zertifikat prüfen, geprüft gegen eine hinterlegte Zertifizierungsstelle | `ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem sni req.hdr(host)` |
 
 Mit Healthcheck (beim Dienst) bzw. Verbindungsprüfung (bei einer Regel) kommt
 `check-sni <Hauptdomain>` dazu, siehe unten. Die Belege stehen im Handbuch der
@@ -261,7 +261,7 @@ mitgelieferten Fassung (heute 3.4,
   mit Zertifikat aus einer internen CA (siehe „Hinterlegte
   Zertifizierungsstellen" weiter unten). Der Pfad in `ca-file` ist absolut,
   ein `ca-base` in `global` stört ihn nicht. Zurückgelesen wird nur ein Pfad
-  in `/etc/haproxy/tyto-ca/` mit einem Namen, den Tyto vergibt
+  in `/etc/haproxy/strix-ca/` mit einem Namen, den Strix vergibt
   (`caNameFromFile`); eine Zeile mit einer anderen `ca-file` wird gelesen und
   ist nur lesbar. Sonst gilt für `ca:<name>` alles, was für `verify` gilt:
   derselbe SNI, derselbe `check-sni`, derselbe feste Name
@@ -278,7 +278,7 @@ mitgelieferten Fassung (heute 3.4,
 
   `ssl verify required ca-file <…> sni str(app01.intern.example) check-sni app01.intern.example`
 
-  - **`sni str(<name>)` genügt, `verifyhost` schreibt Tyto nicht.** HAProxy
+  - **`sni str(<name>)` genügt, `verifyhost` schreibt Strix nicht.** HAProxy
     prüft das Zertifikat gegen den SNI, den es schickt („the resulting name
     will also be matched against the server certificate's names").
     `verifyhost` gilt laut Handbuch nur, „when no SNI was used". Nachgemessen
@@ -384,17 +384,17 @@ mitgelieferten Fassung (heute 3.4,
     ab, steht ein Hinweis am Eintrag.
   - `verify required ca-file @system-ca` mit SNI aus dem Host
     (`req.hdr(host)`, auch mit `,field(1,:)` oder `,lower`) wird `verify`.
-    Ohne `sni` oder mit festem prüfte HAProxy den Namen anders als Tyto
+    Ohne `sni` oder mit festem prüfte HAProxy den Namen anders als Strix
     danach, und ein Ziel, das heute durchkommt, fiele durch: ein Grund, kein
     Hinweis.
-  - `verify required ca-file /etc/haproxy/tyto-ca/<name>.pem` mit SNI aus dem
+  - `verify required ca-file /etc/haproxy/strix-ca/<name>.pem` mit SNI aus dem
     Host wird `ca:<name>`. Ob die Datei auf dieser Maschine liegt, prüft die
     Vorabprüfung beim Anlegen (`assertCasPresent`). Eine `ca-file` an einem
-    anderen Ort ist ein Grund: die Datei gehört Tyto nicht, und der Hinweis
+    anderen Ort ist ein Grund: die Datei gehört Strix nicht, und der Hinweis
     sagt, wo sie hinterlegt wird.
   - `verify required` mit einem festen SNI (`sni str(<name>)`), mit oder ohne
     `verifyhost <derselbe Name>`, wird `backendVerifyHost`. Nur `verifyhost`
-    ohne `sni` ebenso, mit dem Hinweis, dass Tyto den Namen jetzt als SNI
+    ohne `sni` ebenso, mit dem Hinweis, dass Strix den Namen jetzt als SNI
     schickt (siehe oben, ab 3.3 prüfte die Zeile sonst gegen die Domain der
     Anfrage). Ein Grund bleiben: zwei verschiedene Namen (`sni str(a)
     verifyhost b`), `verifyhost` neben einem SNI aus dem Host (Anfragen und
@@ -403,7 +403,7 @@ mitgelieferten Fassung (heute 3.4,
   - `ssl` ohne `verify` gilt nach `ssl-server-verify none` in `global` als
     `insecure`, sonst lädt HAProxy die Zeile nicht.
   - `check-ssl` und `check-sni` entfallen: das eine ist bei `ssl` die
-    Vorgabe, das andere schreibt Tyto selbst (`backendCheckSni`).
+    Vorgabe, das andere schreibt Strix selbst (`backendCheckSni`).
   - `alpn`, Client-Zertifikate (`crt`) und alles Weitere
     bleiben ein Grund. HTTP und HTTPS gemischt in einem Backend auch, und
     `ssl` an einer TCP-Weiterleitung.
@@ -419,7 +419,7 @@ gespeichert — zwei Quellen für denselben Namen wären genau dann verschieden,
 wenn jemand in der Datei einen Block umbenennt. `INTERNE-TOOLS` heißt „Interne
 Tools" und liegt unter `/reverse-proxy/interne-tools`. Eine Tabelle mit eigenen
 Schreibweisen gibt es nicht: eine Gruppe heißt so, wie sie im Marker steht.
-Aus `TYTO`, der Gruppe der Einrichtung, wird so „Tyto". Der Adressteil ist klein.
+Aus `STRIX`, der Gruppe der Einrichtung, wird so „Strix". Der Adressteil ist klein.
 
 **Eine frische Installation hat keine Gruppe.** Die Grundkonfiguration
 (`base-config.ts`) bringt keine mit. Ohne Gruppe lässt sich kein Ziel anlegen, aber
@@ -451,7 +451,7 @@ hinter dem Verweis darunter.
   entfernbar, und das Entfernen stellt die Datei Zeichen für Zeichen wieder her.
   Fehlt auch dieser Marker, ist das eine Meldung und keine Vermutung darüber,
   wo im Frontend ein Block hingehört.
-- **Entfernt wird nur, was Tyto angelegt hat**: BEGIN **und** END in
+- **Entfernt wird nur, was Strix angelegt hat**: BEGIN **und** END in
   beiden Teilen und nichts als Leerzeilen dazwischen (`removable`). Ein
   vorgefundener Block ohne BEGIN fängt nirgends sichtbar an — sein Anfang ist
   „hinter dem Marker davor", und das ist im Frontend der ganze Kopf mit `bind`
@@ -461,7 +461,7 @@ hinter dem Verweis darunter.
 - **Umbenennen gibt es nicht.** Der Name steht im Marker, in der Adresse der
   Seite und in jeder Historienzeile; ihn zu ändern hieße, drei Dinge gleichzeitig
   umzuschreiben, von denen eines (die Historie) gar nicht geändert werden darf.
-- **Einträge außerhalb aller Marker sind keine Gruppe.** Tyto fasst sie nicht
+- **Einträge außerhalb aller Marker sind keine Gruppe.** Strix fasst sie nicht
   an, also gibt es für sie keine eigene Seite. Dass es sie gibt, bleibt trotzdem
   sichtbar — die Übersicht nennt ihre **Anzahl** (`unmanagedCount`) und listet
   sie nicht. Ganz wegzulassen wäre ein stiller blinder Fleck, und der fällt erst
@@ -469,20 +469,20 @@ hinter dem Verweis darunter.
 
 ### Das Ziel der Oberfläche ist geschützt
 
-Die Einrichtung legt die Gruppe `TYTO` und darin das Ziel `tyto` an: die Domain
-der Oberfläche auf den Port von Tyto. Wer dieses Ziel entfernt, ihm die Domain
+Die Einrichtung legt die Gruppe `STRIX` und darin das Ziel `strix` an: die Domain
+der Oberfläche auf den Port von Strix. Wer dieses Ziel entfernt, ihm die Domain
 nimmt oder seine Gruppe abräumt, sperrt sich aus. Die Oberfläche, in der sich
 das rückgängig machen ließe, ist danach nicht mehr erreichbar. Deshalb lehnt
-Tyto das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`).
+Strix das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`).
 
-- **Geschützt ist das Ziel, über das die Adresse von Tyto läuft**: das, dessen
+- **Geschützt ist das Ziel, über das die Adresse von Strix läuft**: das, dessen
   Domains den Host aus `publicUrl` (Einstellungen) treffen, exakt oder über eine
   Wildcard des Ziels (`ownsDomain`, die Semantik der ACL). Treffen zwei, gilt
   die obere Weiche, wie bei HAProxy. Ist `publicUrl` leer oder trägt kein Ziel
   die Domain, ist nichts geschützt.
 - **An `publicUrl` und nicht am Namen.** Ein Name sagt nichts darüber, worüber
   die Oberfläche läuft: wer das Ziel von Hand angelegt oder umbenannt hat, wäre
-  ungeschützt, und ein beliebiges Ziel namens `tyto` wäre unlöschbar. Die
+  ungeschützt, und ein beliebiges Ziel namens `strix` wäre unlöschbar. Die
   Konstanten `SETUP_SCOPE` und `SETUP_SERVICE_ID` kommen in der Regel nicht vor.
 - **Drei Absagen** (jeweils `409` mit der Adresse und dem Ausweg im Text): das
   Ziel entfernen, das Ziel so ändern, dass es die Domain aus `publicUrl` nicht
@@ -496,7 +496,7 @@ Tyto das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`
   bleibt änderbar. Die Gruppenseite zeigt dort kein „Ziel anlegen“, und die
   Dialoge bieten die Gruppe nicht an. Nur die Einrichtung legt dort an: sie ruft
   die Vorabprüfung ohne `SurfaceProtection` auf.
-- **Der Ausweg** steht in jeder Meldung: unter „Allgemein" die Adresse von Tyto
+- **Der Ausweg** steht in jeder Meldung: unter „Allgemein" die Adresse von Strix
   ändern. Danach trifft kein Ziel mehr die alte Adresse, und der Schutz greift
   dort nicht mehr. Die Einrichtung lässt sich nicht erneut öffnen und ist kein
   Ausweg.
@@ -514,7 +514,7 @@ Tyto das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`
 - **Die Oberfläche zeigt den Stand, statt einen Knopf anzubieten, der
   scheitert.** `/api/haproxy/services` trägt je Proxy `surface` (Ziel, Gruppe,
   Host, Adresse oder `null`). Die Karte des Ziels trägt die Marke „Oberfläche von
-  Tyto", ihr Löschen-Knopf ist gesperrt. Die Gruppe trägt dieselbe Marke, und
+  Strix", ihr Löschen-Knopf ist gesperrt. Die Gruppe trägt dieselbe Marke, und
   „Gruppe entfernen" steht gesperrt da (bei jeder anderen nicht leeren Gruppe
   fehlt der Knopf). Der Bearbeiten-Dialog prüft mit derselben Funktion wie die
   Route (`refuseSurfaceUpdate`) und sperrt das Speichern, solange die Domain
@@ -546,7 +546,7 @@ Konfigurationstext rein, Konfigurationstext raus, keine Importe — und
 Konfigurationstext nach.
 
 - **Eingefügt wird vor `# END AUTO … `, und jeder Eintrag trägt
-  `# AUTO: <id>`.** Was Tyto angelegt hat, erkennt es an den Markern wieder;
+  `# AUTO: <id>`.** Was Strix angelegt hat, erkennt es an den Markern wieder;
   was jemand von Hand danebengeschrieben hat, bleibt lesbar stehen. Die Gruppe
   sagt nur, vor welchem Marker der Block landet.
 - **Die Dienst-ID ergibt sich aus der Hauptdomain** (`serviceIdFor`): klein
@@ -573,20 +573,20 @@ Konfigurationstext nach.
   der Historie; sie mitzuziehen hieße, all das umzubenennen. Der
   Bearbeiten-Dialog zeigt sie nur lesend. Die interne API nimmt `id` weiter an
   (siehe [`reverse-proxy-api.md`](reverse-proxy-api.md)), und die Einrichtung
-  gibt `tyto` fest mit.
+  gibt `strix` fest mit.
   Eine TCP-Weiterleitung hält es genauso, nur aus dem Port: `tcp_5432`
   (`streamIdFor`, `assignStreamId`).
 - **Der Bereich einer Zeile ergibt sich aus dem nächsten Marker DARUNTER**, nicht
   aus einem Zustand beim Lesen. Das ist die Semantik des Einfügens und stimmt
   auch ohne `# BEGIN`-Marker und bei vertauschten Blöcken.
 - **Geprüft wird, bevor eingesetzt wird.** Die neue Datei geht als
-  `haproxy.cfg.tyto-new` daneben und durch `haproxy -c -f`; erst danach
+  `haproxy.cfg.strix-new` daneben und durch `haproxy -c -f`; erst danach
   Backup und `cp`. Wer erst schreibt und dann prüft, hat ein Fenster mit
   ungültiger Konfiguration und einen Rollback-Pfad, der selbst scheitern kann.
   So kann nur noch der Reload danebengehen, und dann kommt das Backup zurück.
 - **`cp` und nicht `mv`**: der Zielinode bleibt derselbe, also Besitzer, Rechte
   und Kontext der Datei.
-- **Zwei Riegel gegen den zweiten Schreiber.** Ein Lock im Prozess gegen Tyto
+- **Zwei Riegel gegen den zweiten Schreiber.** Ein Lock im Prozess gegen Strix
   selbst (es darf genau eine Instanz laufen, das setzt auch der Scheduler
   voraus), und ein
   SHA-256-Vergleich unmittelbar vor dem Einsetzen gegen alle anderen. Zwischen
@@ -712,7 +712,7 @@ Konfigurationstext nach.
   **Warum keine Presets mehr.** Ein Preset war eine feste Liste Zeilen, die es
   nur ganz oder gar nicht gab („Nextcloud" = zwei Header, „Coolify" = das
   Timeout). Wer nur einen der beiden Header wollte oder einen dritten, hatte
-  einen Eintrag, den Tyto nicht mehr anfassen konnte. Einzelne Zeilen lassen
+  einen Eintrag, den Strix nicht mehr anfassen konnte. Einzelne Zeilen lassen
   sich einzeln zurücklesen, und damit fällt die Bedingung „vollständig oder gar
   nicht" weg.
   **Warum nur diese.** Ein Zusatz kommt nur dazu, wenn er sich als genau
@@ -816,11 +816,11 @@ statt hier ein zweites Mal geschrieben.
   nicht die Form der Zeile) und `parseListeningPorts` gegen `ss -Hltn`. Beide
   laufen im Formular **und** noch einmal im Lauf innerhalb des
   Locks: nur im Formular wäre es eine Momentaufnahme von vorhin, nur im Lauf käme
-  die Antwort zu spät, um im Feld zu stehen. (`ss` läuft im Tyto-Container. Es
+  die Antwort zu spät, um im Feld zu stehen. (`ss` läuft im Strix-Container. Es
   sieht die Ports des Servers, weil beide Container im Netz des Hosts laufen,
   `network_mode: host` in `docker-compose.yml`.)
 - **Eine leere `ss`-Ausgabe heißt unbekannt, nicht frei.** Es lauscht immer
-  etwas, mindestens Tyto selbst; leer
+  etwas, mindestens Strix selbst; leer
   heißt, `ss` fehlt. Als
   „alle Ports frei" gelesen ginge die Prüfung still durch. Der Vorgang läuft
   trotzdem weiter, mit dem, was die Datei hergibt — behauptet wird nur nichts.
@@ -831,7 +831,7 @@ statt hier ein zweites Mal geschrieben.
   schreibt eine Zeile in `haproxy.cfg` und lädt HAProxy neu, mehr nicht. Eine
   Firewall, die den Port verwirft, sieht davon nichts: `haproxy -c` geht durch,
   der Reload geht durch, die Karte steht grün — und von außen kommt trotzdem
-  niemand an. Tyto fasst weder nftables noch die Firewall eines Anbieters
+  niemand an. Strix fasst weder nftables noch die Firewall eines Anbieters
   an; beides ist eine Einrichtung und keine Nebenwirkung eines Klicks, dieselbe
   Überlegung wie bei acme.sh. Also steht der Satz dort, wo der Port eingetragen
   wird, und noch einmal im Tooltip der Karte: nach dem Anlegen ist sie das
@@ -895,13 +895,13 @@ Liegt eine Domain des Dienstes in einer Zone, die unter `/dns` eingerichtet ist,
 der Dialog an, den passenden Eintrag gleich mit zu setzen: einen CNAME auf die Zone
 selbst, deren A-Eintrag von Hand auf diesen Server zeigt. Angelegt wird er **vor** dem
 Zertifikat (HTTP-01 prüft über die Domain); beim Löschen des Ziels fragt der
-Bestätigungsdialog, ob er mitgeht — vorbelegt auf ja, und nur, wenn Tyto ihn
+Bestätigungsdialog, ob er mitgeht — vorbelegt auf ja, und nur, wenn Strix ihn
 selbst gesetzt hat. Alles Weitere, samt der Tabelle der vier Zustände des Schalters, steht
 in [`dns.md`](dns.md).
 
 Das ist **nicht** dasselbe wie die DNS-Zugangsdaten weiter unten: die gehören acme.sh
 (`account.conf`) und lösen eine Wildcard-Challenge. Der Cloudflare-Token unter `/dns` gehört
-Tyto (verschlüsselt in `dns_zones`) und legt Einträge an. Zwei Tokens, zwei Zwecke, zwei Orte.
+Strix (verschlüsselt in `dns_zones`) und legt Einträge an. Zwei Tokens, zwei Zwecke, zwei Orte.
 
 ### Wildcards
 
@@ -951,7 +951,7 @@ DNS-01 und damit Zugriff auf die Zone. acme.sh legt die Zugangsdaten als `SAVED_
 in `account.conf` ab (im Volume `/root/.acme.sh`) und schreibt sie in die
 Erneuerungskonfiguration der Domain —
 die Erneuerung braucht danach keine erneute Eingabe, genau wie beim Deploy-Hook.
-**Tyto ist dabei Durchreiche und nicht Tresor**: der Token kommt aus dem
+**Strix ist dabei Durchreiche und nicht Tresor**: der Token kommt aus dem
 Formular, geht in einem Vorgang in `account.conf` und steht danach weder in der
 Datenbank noch im Protokoll. Ihn zusätzlich zu speichern wären zwei Quellen
 für ein Geheimnis, von denen nur eine zählt — und die zweite wäre die, die niemand
@@ -984,7 +984,7 @@ Feld so eng, wie die Stelle es verlangt, an der der Wert landet.
 
 - **RFC 2136 (`dns_nsupdate`)**: acme.sh ruft `nsupdate -k <Datei>` auf. Name,
   Verfahren und Geheimnis des TSIG-Schlüssels sind deshalb Felder des Formulars
-  und keine Variablen: aus ihnen entsteht `/root/.acme.sh/tyto-nsupdate.key`
+  und keine Variablen: aus ihnen entsteht `/root/.acme.sh/strix-nsupdate.key`
   (Rechte 600, in der Form von `tsig-keygen`). In `account.conf` stehen
   `SAVED_NSUPDATE_SERVER`, `SAVED_NSUPDATE_SERVER_PORT` und `SAVED_NSUPDATE_KEY`
   mit dem Pfad der Datei. **`NSUPDATE_ZONE` bleibt leer** und wird beim Setzen
@@ -1008,10 +1008,10 @@ Feld so eng, wie die Stelle es verlangt, an der der Wert landet.
   in jeder Sicherung.
 - **Die Zertifizierungsstelle der Appliance** (`Infoblox_CA`, wahlweise): acme.sh
   prüft das Zertifikat der Appliance über `curl` gegen den Bestand des
-  Containers. Die eigene CA liegt als `/root/.acme.sh/tyto-trust/infoblox.pem`
+  Containers. Die eigene CA liegt als `/root/.acme.sh/strix-trust/infoblox.pem`
   im Volume und wird von dort in den Bestand gelegt (`TRUST_SYNC`:
   `/usr/local/share/ca-certificates`, dann `update-ca-certificates`), nach dem
-  Speichern und bei jedem Start von Tyto (`ensureAcme`), weil ein neuer
+  Speichern und bei jedem Start von Strix (`ensureAcme`), weil ein neuer
   Container sie sonst nicht kennt. **Nicht über `CA_BUNDLE`**: das gälte auch
   für den ACME-Server und nähme ihm die öffentlichen Stellen weg. Wer in
   `account.conf` von Hand ein `CA_BUNDLE` gesetzt hat, muss die CA der
@@ -1134,7 +1134,7 @@ dort **jedes** Zertifikat über DNS-01, nicht nur die Wildcard.
 
 - **Die Regel steht an einer Stelle** (`lib/haproxy/challenge.ts`,
   `planChallenge`): DNS-01, wenn eine Wildcard dabei ist **oder** die
-  Installation intern ist und kein eigener ACME-Server Tyto über Port 80
+  Installation intern ist und kein eigener ACME-Server Strix über Port 80
   erreicht, sonst HTTP-01; bei „nur hochladen" nie ein Antrag. Sie ist rein, und
   `tests/haproxy/challenge.test.ts` rechnet jede Kombination aus Art, Wildcard,
   HTTP-Schalter, Herkunft und Zahl der Hooks nach.
@@ -1275,7 +1275,7 @@ im letzten Schritt des Assistenten.
   alte Stand zurück. **Die Zwischendateien liegen in `/etc/haproxy`, nicht in
   `/etc/haproxy/certs`**: HAProxy lädt das Verzeichnis als Ganzes, jede Datei
   darin wäre beim nächsten Neuladen ein Zertifikat. Scheitert auch der
-  Rückweg, bleiben die Sicherungen (`tyto-upload*.tyto-previous`) liegen.
+  Rückweg, bleiben die Sicherungen (`strix-upload*.strix-previous`) liegen.
 - **Ersetzen nur ausdrücklich** (`replace`: der Dateiname der Zeile). Eine
   vorhandene Datei gleichen Namens wird sonst nicht überschrieben. Was die
   bisherige Datei für ein Ziel abgedeckt hat, muss das neue abdecken oder ein
@@ -1292,7 +1292,7 @@ im letzten Schritt des Assistenten.
   acme.sh beim Löschen gelöscht: bei einem hochgeladenen Zertifikat wäre das ein
   Verlust, den niemand von selbst wiederherstellt.
 - **`findCertificateFor` sieht nur gültige** (`uploadedCoverage`). Ein
-  abgelaufenes hochgeladenes Zertifikat deckt nichts ab, sonst beantragte Tyto
+  abgelaufenes hochgeladenes Zertifikat deckt nichts ab, sonst beantragte Strix
   für die Domain nie wieder eins. Beantragt acme.sh dann eins mit derselben
   Hauptdomain, schreibt der Deploy-Hook über die hochgeladene Datei; der Lauf
   sagt das.
@@ -1302,7 +1302,7 @@ im letzten Schritt des Assistenten.
   zeigen es ebenso.
 
 **„Nur hochladen" als Art der Installation** (`certificateSource: 'upload'`,
-unter „Zertifikate, Ausstellung" oder im Assistenten): Tyto beantragt dann nie selbst.
+unter „Zertifikate, Ausstellung" oder im Assistenten): Strix beantragt dann nie selbst.
 `planChallenge` sagt für jede Domain „erst hochladen", und weil
 `assertIssuable` vorher nachsieht, geht ein Ziel genau dann, wenn ein
 vorhandenes Zertifikat es abdeckt. Der Dialog sagt das vor dem Speichern, mit
@@ -1323,10 +1323,10 @@ dort stehen Zertifikate, die HAProxy Besuchern ausliefert, hier
 Vertrauensanker, gegen die es selbst prüft.
 
 - **Die Platte ist die Wahrheit, auch hier.** Eine Zertifizierungsstelle ist
-  eine Datei `/etc/haproxy/tyto-ca/<name>.pem`. Keine Collection, aus demselben
+  eine Datei `/etc/haproxy/strix-ca/<name>.pem`. Keine Collection, aus demselben
   Grund wie bei den hochgeladenen Zertifikaten. Der Ordner liegt unter
   `/etc/haproxy`, weil HAProxy nur den sieht. Eine Datei, die jemand von Hand
-  dorthin legt, zählt genauso; eine, deren Name keiner ist, den Tyto vergibt,
+  dorthin legt, zählt genauso; eine, deren Name keiner ist, den Strix vergibt,
   wird nicht gezeigt und nicht angefasst (`listedCas`).
 - **Der Name ist eine feste Kennung.** Kleinbuchstaben, Ziffern, Bindestriche,
   höchstens 40 Zeichen (`isValidCaName`). Eng, weil er Dateiname wird und als
@@ -1362,7 +1362,7 @@ Vertrauensanker, gegen die es selbst prüft.
 - **Synchron und ohne Lauf**, wie die hochgeladenen Zertifikate
   (`uploadBackendCa`, `removeBackendCa` in `provision.ts`): es wird nichts
   beantragt. Dieselben Riegel: der Lock, die bisherige Datei als Rückweg
-  (`tyto-ca.pem.tyto-previous`, **neben** dem Ordner: was darin liegt und
+  (`strix-ca.pem.strix-previous`, **neben** dem Ordner: was darin liegt und
   `.pem` heißt, ist eine Zertifizierungsstelle), `haproxy -c` vor dem Neuladen.
 - **Neu geladen wird nur, wenn `haproxy.cfg` die Datei nennt** (`caReferenced`).
   HAProxy liest eine `ca-file` beim Laden der Konfiguration. Eine neue, die noch
@@ -1411,12 +1411,12 @@ Vertrauensanker, gegen die es selbst prüft.
 
 Für die ganze Installation, nicht je Ziel: eine Directory-URL (etwa step-ca im
 eigenen Netz), wahlweise mit External Account Binding, und der Schalter „Dieser
-ACME-Server erreicht Tyto über HTTP (Port 80)". Eingestellt unter „Zertifikate, Ausstellung"
+ACME-Server erreicht Strix über HTTP (Port 80)". Eingestellt unter „Zertifikate, Ausstellung"
 oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`).
 
 - **Der Server geht als Wert in jeden Antrag** (`ChallengeChoice.acmeServer`,
   `acme.sh --issue --server`). `acmeServer()` in `lib/acme.ts` ist nur noch die
-  Vorgabe (`TYTO_ACME_SERVER`, sonst Let's Encrypt); die Einstellung steht davor
+  Vorgabe (`STRIX_ACME_SERVER`, sonst Let's Encrypt); die Einstellung steht davor
   (`effectiveAcmeServer`). `provision.ts` liest die Einstellungen weiter nicht.
 - **Die Adresse ist eng geprüft** (`validateAcmeDirectory`): nur `https://`,
   nur `[A-Za-z0-9._~:/-]`. Nicht wegen der Kommandozeile (das macht
@@ -1429,7 +1429,7 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
   acme.sh nicht vertraut, oder ein abgelehnter EAB-Schlüssel fallen beim
   Speichern auf und nicht beim ersten Ziel in einem Lauf. Das ist der
   Rückabgleich dieser Einstellung.
-- **EAB: Tyto ist Durchreiche und nicht Tresor**, wie bei den
+- **EAB: Strix ist Durchreiche und nicht Tresor**, wie bei den
   DNS-Zugangsdaten. Gebraucht werden Key-ID und HMAC-Schlüssel genau einmal, bei
   der Anmeldung; acme.sh legt sie danach selbst in der `ca.conf` dieses Servers
   ab. In der Datenbank und im Protokoll steht keins von beiden, zurück an den
@@ -1441,9 +1441,9 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
   acme.sh nachrechnen. Nicht zu verhindern ist, was acme.sh selbst tut: es
   rechnet die Signatur mit `openssl dgst -mac HMAC -macopt hexkey:…` und gibt den
   Schlüssel dafür für einen Augenblick als Argument an openssl. Der Container
-  gehört Tyto allein; wer dort `ps` lesen kann, ist ohnehin root.
+  gehört Strix allein; wer dort `ps` lesen kann, ist ohnehin root.
 - **Der HTTP-Schalter** gilt nur mit eigenem Server und nur intern: öffentlich
-  ist HTTP-01 ohnehin der Weg. Typisch ist eine CA im selben Netz, die Tyto über
+  ist HTTP-01 ohnehin der Weg. Typisch ist eine CA im selben Netz, die Strix über
   Port 80 erreicht wie Let's Encrypt einen öffentlichen Server. Wildcards gehen
   auch dann nur über DNS-01 (RFC 8555).
 - **Ein Wechsel ändert nur künftige Anträge.** acme.sh merkt sich den Server je
@@ -1455,7 +1455,7 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
   das Ereignis `certificate_renewal_failed` meldet es. Das steht auch auf der
   Seite „Zertifikate", Reiter „Ausstellung", neben dem Schalter.
 - **Vertrauen in die eigene CA** ist Sache des Abbilds: acme.sh spricht die
-  Directory-URL über HTTPS an, mit den Zertifikaten, denen der Tyto-Container
+  Directory-URL über HTTPS an, mit den Zertifikaten, denen der Strix-Container
   vertraut. Eine CA, deren Wurzel dort fehlt, scheitert bei der Anmeldung mit
   der Meldung von curl. Ein Feld dafür gibt es beim ACME-Server nicht. Die CA,
   die bei den Zugangsdaten von Infoblox hinterlegt wird, landet allerdings im
@@ -1497,7 +1497,7 @@ Verzeichnis als Ganzes und wählt per SNI zuerst ein Zertifikat mit genau dem
 Namen, erst danach eine Wildcard. Ein Ziel mit eigenem Zertifikat unter
 `*.kunde.example` bekommt das eigene, und die Wildcard bedient es nicht.
 Vorher zählte die Seite jedes abdeckende Zertifikat: das eigene **und** die
-Wildcard standen beim Ziel, und es sah aus, als schriebe Tyto jedes Ziel unter
+Wildcard standen beim Ziel, und es sah aus, als schriebe Strix jedes Ziel unter
 beide. Gezählt wird außerdem nur, was HAProxy überhaupt lädt: ein nie
 ausgestellter Antrag (Spalte „Erneuerung": „Nie ausgestellt") und ein
 ausgestelltes, aber nicht ausgerolltes Zertifikat („Nicht ausgerollt") haben
@@ -1538,7 +1538,7 @@ durch. Automatisch aufgeräumt wird weiter nichts.
   laufender „Erneut beantragen"-Lauf hält den Lock, das Löschen sieht danach
   das ausgestellte Zertifikat.
 - **Erst die Datei, dann acme.sh.** Eine ausgestellte PEM-Datei geht neben das
-  Verzeichnis (`tyto-acme-old.pem.tyto-previous`), dann `haproxy -c` und
+  Verzeichnis (`strix-acme-old.pem.strix-previous`), dann `haproxy -c` und
   Neuladen (`checkAndReload`, scheitert es, kommt sie zurück). Danach
   `acme.sh --remove` und das Domainverzeichnis (`<domain>_ecc`, bei RSA ohne
   Endung): `--remove` meldet nur ab und ließe den Schlüssel liegen. Die Datei
@@ -1563,7 +1563,7 @@ Zweck der Seite. Es ist derselbe Lauf wie aus dem Assistenten
 **Ziele mit eigenem Zertifikat wechseln danach nicht von selbst auf die
 Wildcard**, und das ist Absicht: ihr Zertifikat ist gültig, wird erneuert, und
 HAProxy liefert es vor der Wildcard aus. Auf die Wildcard käme ein Ziel nur,
-wenn sein eigenes Zertifikat abgeräumt wird; das macht Tyto nicht ungefragt.
+wenn sein eigenes Zertifikat abgeräumt wird; das macht Strix nicht ungefragt.
 Ein Ziel neu zu speichern ändert daran nichts (`certificateChanged`: gleiche
 Domains, kein Antrag).
 
@@ -1597,7 +1597,7 @@ Eine Umleitung für unbekannte Domains (`backend default_404`) gehört bewusst
 nicht dazu: der Fehlerfall wird mit einer eigenen Fehlerdatei bedient (in der
 Grundkonfiguration: `http-request deny deny_status 404` im
 `backend default_404`, die Seite dazu nennt der `defaults`-Block). Ein Feld, das
-eine Zeile überschreibt, die sonst niemand über Tyto pflegt, wäre nur ein Weg,
+eine Zeile überschreibt, die sonst niemand über Strix pflegt, wäre nur ein Weg,
 sie versehentlich zu ändern.
 
 - **Der Marker ist die Bedingung, nicht der Block.** Fehlt
@@ -1653,7 +1653,7 @@ Konfiguration gelesen wird, die ohnehin schon im Speicher liegt
 (`parseStatsSocket`). Geraten wird er nicht: `/run/haproxy/admin.sock` und
 `/var/run/haproxy.sock` sind beide üblich, und wer rät, findet bei der Hälfte
 der Installationen nichts und hielte das für „alles unten" (die
-Grundkonfiguration von Tyto schreibt `/run/haproxy/admin.sock`; gelesen wird
+Grundkonfiguration von Strix schreibt `/run/haproxy/admin.sock`; gelesen wird
 der Pfad trotzdem aus der Datei, sie darf von Hand geändert sein). Fehlt der
 Socket, fehlt
 `socat`, oder trägt kein Server ein `check`, bleibt die Marke **farblos** statt
@@ -1705,10 +1705,10 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
 
 ```
     # Zugriffsschutz
-    acl tyto_blocked_ips src 203.0.113.7 198.51.100.0/24
-    http-request deny deny_status 403 if tyto_blocked_ips
-    acl tyto_blocked_countries src -f /etc/haproxy/tyto-geo/CN.lst -f /etc/haproxy/tyto-geo/RU.lst
-    http-request deny deny_status 403 if tyto_blocked_countries !admin_ips
+    acl strix_blocked_ips src 203.0.113.7 198.51.100.0/24
+    http-request deny deny_status 403 if strix_blocked_ips
+    acl strix_blocked_countries src -f /etc/haproxy/strix-geo/CN.lst -f /etc/haproxy/strix-geo/RU.lst
+    http-request deny deny_status 403 if strix_blocked_countries !admin_ips
     stick-table type ipv6 size 100k expire 20s store http_req_rate(10s)
     http-request track-sc1 src
     http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 } !admin_ips
@@ -1742,8 +1742,8 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   von Hand geschrieben, lehnt `haproxy -c` ab. Vorschlag beim Einschalten:
   300 Anfragen in 10 Sekunden, weil eine Seite beim ersten Laden leicht hundert
   Dateien holt und mehrere Menschen hinter einem Anschluss eine Adresse teilen.
-- **Die Länder kommen als Dateien, eine je Land** (`/etc/haproxy/tyto-geo/XX.lst`,
-  `lib/geoip/networks.ts`), erzeugt aus der GeoIP-Tabelle von Tyto als
+- **Die Länder kommen als Dateien, eine je Land** (`/etc/haproxy/strix-geo/XX.lst`,
+  `lib/geoip/networks.ts`), erzeugt aus der GeoIP-Tabelle von Strix als
   CIDR-Netze, IPv6 höchstens /64 (die Tabelle führt nur die oberen 64 Bit).
   Keine Map aller Bereiche: die hielte die ganze Welt im Speicher von HAProxy,
   auch für ein einziges Land, und welche Länder gesperrt sind, stünde nicht
@@ -1773,7 +1773,7 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
 ### Abgleich mit der Grundkonfiguration: `lib/haproxy/base-config-diff.ts`
 
 Die Grundkonfiguration (`base-config.ts`) entsteht nur, wenn `haproxy.cfg`
-fehlt. Danach ist die Datei die Wahrheit, und eine neue Vorgabe von Tyto
+fehlt. Danach ist die Datei die Wahrheit, und eine neue Vorgabe von Strix
 (zuletzt `limited-quic` in `global`) kommt bei einer bestehenden Installation
 nie an. Die Karte „Grundkonfiguration" auf `/reverse-proxy/einstellungen` zeigt,
 wo die Datei von dem abweicht, was `renderBaseConfig` mit den Optionen dieser
@@ -1787,7 +1787,7 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   `bind :80` für HTTP). Ein Abschnitt, der so nicht zu finden ist, wird
   genannt und nicht angelegt. Kommentare, Leerzeilen und die Reihenfolge zählen
   nicht. Die IPv6-Option steht in der Datei (`detectIpv6`), die Fehlerseiten
-  sind alle, die Tyto kennt (`bootstrap.ts` legt die Dateien beim Start an).
+  sind alle, die Strix kennt (`bootstrap.ts` legt die Dateien beim Start an).
 - **Drei Arten Abweichung**: eine Zeile fehlt, sie hat einen anderen Wert, oder
   es gibt sie nur in der Datei. „Dieselbe Zeile" heißt derselbe Schlüssel
   (`directiveKey`): `timeout client`, `bind :443`,
@@ -1840,12 +1840,12 @@ gibt (die Host-ACL oder `lock_<id>`), und an ihr hängt entweder die eine
 Deny-Regel oder die Abfrage. Das Schloss auf der Karte fragt deshalb beim Sperren
 nach der Art (`LockDialog`) und löst mit einem Klick.
 
-**HAProxy macht alles selbst, Tyto ist danach nicht beteiligt.** Eine
-gesperrte Seite soll nicht davon abhängen, ob Tyto läuft. Was je Eintrag in der
+**HAProxy macht alles selbst, Strix ist danach nicht beteiligt.** Eine
+gesperrte Seite soll nicht davon abhängen, ob Strix läuft. Was je Eintrag in der
 Datei steht
 (`passwordLockRules`, `passAclLine`, `LOCK_TABLE_LINE`):
 
-- eine ACL auf einen Cookie (`pass_<id>`, Cookie `tyto_lock_<id>`), die den
+- eine ACL auf einen Cookie (`pass_<id>`, Cookie `strix_lock_<id>`), die den
   Durchlass erkennt,
 - sechs `http-request`-Regeln im Frontend, alle nur ohne gültigen Cookie: Versuch
   zählen, bei zu vielen 429, auf den Rumpf warten, bei richtigem Passwort Cookie
@@ -1910,7 +1910,7 @@ Wer durchgelassen ist, erreicht das Ziel, als gäbe es die Sperre nicht.
   dann entscheidet `haproxy -c`.
 
 **Die Seite, die der Besucher sieht, liegt als Datei neben der Konfiguration**
-(`/etc/haproxy/tyto-lock/`, drei Fassungen: Abfrage, falsches Passwort, zu viele
+(`/etc/haproxy/strix-lock/`, drei Fassungen: Abfrage, falsches Passwort, zu viele
 Versuche). **Ihr Aufbau kommt aus `ui/static/page.ts`** und wird dort
 geändert; `lib/haproxy/lock-page.ts` gibt die Texte und den Namen des Feldes
 herein. Farben, Logo, Name, Fußzeile, Überschrift, Text und Knopf kommen aus dem
@@ -1929,14 +1929,14 @@ die Dateien beim Laden der Konfiguration ein, und daraus folgt:
   (`tune.bufsize`, 16.384 Bytes). Gemessen mit 2.4 bis 3.4: ab 15.361 Bytes
   warnt `haproxy -c`, nimmt die Seite aber an, und ab rund 16.160 Bytes
   antwortet HAProxy dem Besucher mit 500. Diese zweite Grenze sieht keine
-  Prüfung von HAProxy, deshalb prüft Tyto jede Seite vor dem Speichern selbst.
+  Prüfung von HAProxy, deshalb prüft Strix jede Seite vor dem Speichern selbst.
 - **Ein geändertes Design wirkt sofort, eine geänderte Darstellung auch.**
   Speichern schreibt die drei Seiten mit (`page-design-apply.ts`), wenn die
   Konfiguration auf sie verweist, mit Sicherung, `haproxy -c`, Reload und
   Rückstellen bei einem Fehlschlag. Dasselbe tut das Speichern unter
-  „Darstellung" und der Start von Tyto (`followPageChanges`, siehe „Nachziehen
+  „Darstellung" und der Start von Strix (`followPageChanges`, siehe „Nachziehen
   ohne Rückfrage" bei den Fehlerseiten). Die Seiten der Passwortabfrage gehören
-  immer Tyto: von Hand geändert werden sie nicht, und jede Abweichung wird
+  immer Strix: von Hand geändert werden sie nicht, und jede Abweichung wird
   ersetzt.
 - **Die Dateien müssen liegen, bevor `haproxy -c` läuft.** Fehlt eine, lehnt
   HAProxy die ganze Konfiguration ab. `stageAndCheck` stellt sie deshalb vor
@@ -1994,7 +1994,7 @@ nichts ein, und mit Code, Domain und Uhrzeit findet sich die Anfrage im Log.
 
 **Drei Arten** (`PageDesign.mode`, oben auf der Seite als Karten):
 
-- **Standard** (`standard`, Vorgabe): die Seite von Tyto, mit Logo, Name und
+- **Standard** (`standard`, Vorgabe): die Seite von Strix, mit Logo, Name und
   Akzentfarbe aus der Darstellung, siehe „Die Darstellung". Wählbar ist nur die
   Sprache der Vorgabetexte.
 - **Selbst gestalten** (`designed`): dieselbe Seite mit eigenen Farben, Logo,
@@ -2009,7 +2009,7 @@ nur `mode` (`builtInDesign`). Eine Zeile ohne `mode` (von vor der Wahl) ist
 `designed`, wenn sie eigene Farben, Logo, Name, Fußzeile oder Texte trägt, sonst
 `standard`: beides schreibt dieselben Seiten wie vorher.
 
-**Die Seite von Tyto** steht in der Schrift des Systems (`system-ui`,
+**Die Seite von Strix** steht in der Schrift des Systems (`system-ui`,
 `-apple-system`, `Segoe UI`, Roboto, Helvetica, Arial). Eine Webschrift kann sie
 nicht laden, und für eine eingebettete fehlt der Platz; die frühere Serif fiel
 deshalb fast überall auf Times zurück. **Hell und dunkel** folgt
@@ -2017,8 +2017,8 @@ deshalb fast überall auf Times zurück. **Hell und dunkel** folgt
 Akzent setzt, hat eine Fassung gewählt. In der dunklen Fassung (und auf einem
 eigenen dunklen Hintergrund) färbt CSS den Schriftzug des Logos hell. Die
 Vorschau zeigt beide Fassungen über `color-scheme` am `iframe`, unabhängig vom
-Rechner, an dem jemand Tyto bedient. Ändert sich die Vorlage, ändern sich die
-Prüfsummen aller Seiten. Tyto zieht eine solche Änderung selbst nach, siehe „Nachziehen ohne
+Rechner, an dem jemand Strix bedient. Ändert sich die Vorlage, ändern sich die
+Prüfsummen aller Seiten. Strix zieht eine solche Änderung selbst nach, siehe „Nachziehen ohne
 Rückfrage“.
 
 **Die Darstellung** (`lib/haproxy/page-brand.ts`, `page-theme.ts`): Logo, Name
@@ -2034,8 +2034,8 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
   und die Prüfsummen in `tests/haproxy/page-design.test.ts` gelten
   unverändert. Eine Pille oder ein Symbol für den Tab allein zählen nicht.
 - **Was wohin geht.** Mit Logo: das Logo als Data-URI, der Name als
-  Alternativtext, kein Zeichen von Tyto. Ohne Logo, aber mit Name: der Name als
-  Text an der Stelle des Logos. Mit einer Farbe allein: das Logo von Tyto in
+  Alternativtext, kein Zeichen von Strix. Ohne Logo, aber mit Name: der Name als
+  Text an der Stelle des Logos. Mit einer Farbe allein: das Logo von Strix in
   dieser Farbe. Die Farbe ist die, die auch die Oberfläche zeigt
   (`readableAccent`, weiße Schrift mindestens 4,5:1). Eine helle Fassung des
   Logos steht nur auf einer Seite, die hell und dunkel dem System folgt
@@ -2062,7 +2062,7 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
 **Eigene HTML-Datei** (`custom-page.ts`):
 
 - **Die Datei geht so hinaus, wie sie eingegeben wurde**, für jeden Status
-  dieselbe. Tyto setzt nichts ein und legt keinen Rahmen darum: kein Doctype,
+  dieselbe. Strix setzt nichts ein und legt keinen Rahmen darum: kein Doctype,
   kein Titel, kein `noindex`, keine Platzhalter. CSS gehört in ein `<style>` der
   Datei. Eine erste Fassung trennte HTML (Inhalt von `<body>`) und CSS, legte den
   Rahmen selbst darum und setzte Status und Texte über `{{status}}`, `{{title}}`
@@ -2070,7 +2070,7 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
   will genau diese Datei ausgeliefert sehen. Ein früher gespeichertes `css`
   fällt beim Lesen weg.
 - Den Zeichensatz nennt der Kopf der Antwort (`Content-Type: text/html;
-  charset=utf-8`), den Tyto vor die Datei schreibt. Umlaute stimmen also auch
+  charset=utf-8`), den Strix vor die Datei schreibt. Umlaute stimmen also auch
   ohne `<meta charset>` in der Datei.
 - Gespeichert wird mit LF, ohne Steuerzeichen außer Tab, ohne Leerraum an den
   Enden: ein CR im Rumpf gäbe je nach Weg auf die Platte eine andere Prüfsumme.
@@ -2083,10 +2083,10 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
 - Geprüft wird nur, wenn `custom` gewählt ist: eine leere Datei hält das
   Speichern bei einer anderen Art nicht auf.
 - Nicht geprüft und nicht verändert wird, was das HTML tut. Ein Skript bleibt
-  stehen (wer Tyto bedient, bestimmt ohnehin, was der Proxy ausliefert), ein
+  stehen (wer Strix bedient, bestimmt ohnehin, was der Proxy ausliefert), ein
   Bild oder eine Schrift von einer anderen Adresse lädt der Browser des
   Besuchers nach. Die Vorschau zeigt die Seite im `sandbox` ohne Skript.
-- **Die Passwortabfrage bleibt die von Tyto.** Sie braucht ein Formular, das
+- **Die Passwortabfrage bleibt die von Strix.** Sie braucht ein Formular, das
   die Regel in `haproxy.cfg` versteht, und eine Vorlage dafür wäre ein zweiter
   Ort, an dem das Feld `LOCK_FIELD` stimmen muss.
 
@@ -2096,7 +2096,7 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
 
 - Einstellbar: drei Farben (Akzent, Hintergrund, Text; alles Weitere wie Fläche
   der Karte, Rahmen, gedämpfter Text, Schrift auf dem Knopf wird daraus
-  abgeleitet), das Logo (das von Tyto, ein eigenes als SVG, PNG, JPEG oder WebP,
+  abgeleitet), das Logo (das von Strix, ein eigenes als SVG, PNG, JPEG oder WebP,
   oder keines), ein Name daneben, eine Fußzeile, je Fall Überschrift und Text,
   bei der Passwortabfrage auch der Knopf. Eine helle und eine dunkle Fassung
   kennen die Seiten nicht: ein dunkles Design ist ein dunkler Hintergrund.
@@ -2118,7 +2118,7 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
   vorher, gelten als „Andere Seite", und der Knopf versucht es erneut. Weichen
   vor dem Speichern Dateien vom gespeicherten Stand ab (eine Seite von Hand),
   fragt die Seite nach, denn sie werden mit ersetzt. „Zurück auf das Design von
-  Tyto" ist `DELETE` auf dieselbe Route.
+  Strix" ist `DELETE` auf dieselbe Route.
 - **Die Vorschau ist das Ergebnis, keine Nachbildung.** Sie rechnet im Browser
   mit denselben Funktionen, mit denen die Route schreibt (`design-pages.ts`), und
   zeigt das Dokument in einem `iframe` mit leerem `sandbox` über `srcDoc`: ohne
@@ -2137,7 +2137,7 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
   Abschnitt zur Passwortsperre und im Kopf von `page-design.ts`). Die Seite
   zeigt die größte Seite gegen diese Zahl, ein zu großes Logo wird beim Wählen
   abgelehnt, und die Meldung nennt, wie groß die Datei mit den jetzigen Texten
-  sein darf (`logoByteBudget`). Die Route prüft dasselbe noch einmal. Tyto
+  sein darf (`logoByteBudget`). Die Route prüft dasselbe noch einmal. Strix
   verkleinert kein Bild und installiert dafür nichts: ein Bild, das hier nicht
   passt, wäre nach einer stillen Verkleinerung ein Ergebnis, das niemand
   gesehen hat.
@@ -2168,8 +2168,8 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
   überschrieben wird. Alles andere wird angezeigt und nicht angefasst, und auch
   nicht gelesen.
 - **Die bisherige Seite bleibt liegen.** Vor dem Schreiben entstehen zwei
-  Sicherungen daneben: `.tyto-original` genau einmal (die Seite von Hand, sie wird
-  von späteren Läufen nicht überschrieben) und `.tyto-previous` bei jedem Lauf (der
+  Sicherungen daneben: `.strix-original` genau einmal (die Seite von Hand, sie wird
+  von späteren Läufen nicht überschrieben) und `.strix-previous` bei jedem Lauf (der
   Stand, auf den dieser eine Vorgang zurückstellt).
 - **Nach dem Schreiben wird geprüft, und bei einem Fehlschlag zurückgestellt.**
   HAProxy liest die Dateien beim Laden ein. Eine kaputte lässt es die ganze
@@ -2188,19 +2188,19 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
 - **Synchron und nicht als abgekoppelter Lauf**, wie die DNS-Zugangsdaten: kein
   Zertifikat, keine neue Konfiguration. Die Schritte kommen in der Antwort zurück
   und stehen im Audit, in der Historie der Läufe stehen sie nicht.
-- **Eine neue Fassung der Seiten zieht Tyto selbst nach**, wenn die Datei von
-  Tyto stammt, sonst zeigt sie sich als „Andere Seite" und der Knopf schreibt
+- **Eine neue Fassung der Seiten zieht Strix selbst nach**, wenn die Datei von
+  Strix stammt, sonst zeigt sie sich als „Andere Seite" und der Knopf schreibt
   sie neu. Siehe den nächsten Absatz.
 
 **Nachziehen ohne Rückfrage** (`followPageChanges` in `page-design-apply.ts`):
-ändert ein Update von Tyto die Standardseite, oder ändert jemand die
-Darstellung, schreibt Tyto die Fehlerdateien neu, die es selbst hinterlassen
+ändert ein Update von Strix die Standardseite, oder ändert jemand die
+Darstellung, schreibt Strix die Fehlerdateien neu, die es selbst hinterlassen
 hat. Ausgelöst beim Start (`lib/bootstrap.ts`, 20 Sekunden danach und ohne den
-Start aufzuhalten: beim ersten `compose up` startet HAProxy erst, wenn Tyto
+Start aufzuhalten: beim ersten `compose up` startet HAProxy erst, wenn Strix
 bereit ist) und nach dem Speichern unter „Darstellung“. Ein geändertes Design
 braucht das nicht, sein Speichern schreibt ohnehin alles und fragt vorher.
 
-- **Was Tyto hinterlassen hat, steht in der Collection `page_files`**
+- **Was Strix hinterlassen hat, steht in der Collection `page_files`**
   (`page-files.ts`): je Pfad die Prüfsumme des zuletzt Geschriebenen, vermerkt
   nach jedem erfolgreichen Schreiben (nach `haproxy -c` und Reload) und beim
   ersten Anlegen. Ein gescheiterter Vorgang stellt die Dateien zurück und
@@ -2212,13 +2212,13 @@ braucht das nicht, sein Speichern schreibt ohnehin alles und fragt vorher.
   für Byte eine Standardseite einer früheren oder der jetzigen Fassung ist
   (`page-history.ts`, de und en, gerechnet über jeden Commit: es gab zwei
   frühere Fassungen). Dateien aus einem früheren „Selbst gestalten“ ohne
-  Eintrag kennt Tyto nicht und lässt sie stehen.
-- **Warum das sicher ist.** Ersetzt wird nur, was nachweislich von Tyto stammt
+  Eintrag kennt Strix nicht und lässt sie stehen.
+- **Warum das sicher ist.** Ersetzt wird nur, was nachweislich von Strix stammt
   und seitdem niemand angefasst hat: dieselbe Prüfsumme wie beim Schreiben, oder
-  eine Seite, die Tyto selbst so ausgeliefert hat. Was dabei verloren gehen
-  kann, ist also nur eine ältere Fassung von Tyto. Der Weg ist derselbe wie
-  beim Knopf: nur unter `/etc/haproxy/`, Sicherung `.tyto-previous` und
-  `.tyto-original`, `haproxy -c`, Reload, bei einem Fehlschlag alles zurück.
+  eine Seite, die Strix selbst so ausgeliefert hat. Was dabei verloren gehen
+  kann, ist also nur eine ältere Fassung von Strix. Der Weg ist derselbe wie
+  beim Knopf: nur unter `/etc/haproxy/`, Sicherung `.strix-previous` und
+  `.strix-original`, `haproxy -c`, Reload, bei einem Fehlschlag alles zurück.
   Läuft HAProxy beim Start noch nicht, scheitert der Reload, die Dateien
   stehen wie vorher, und der nächste Start versucht es wieder. Die eigene
   HTML-Datei ändert sich mit der Darstellung nicht und gilt deshalb gar nicht
@@ -2389,7 +2389,7 @@ Zahl herauskommt.
     Minutensammlers kann daneben laufen, sie ist eine eigene Verbindung und
     stört nicht.
   - **`node:net` statt `socat`.** Der Stats-Socket liegt im geteilten Volume
-    `/run/haproxy`, Tyto erreicht ihn direkt wie `tyto-ctl` den Master-Socket
+    `/run/haproxy`, Strix erreicht ihn direkt wie `strix-ctl` den Master-Socket
     (`stats-socket.ts`). `show info;show stat` geht in **einer** Verbindung,
     damit zwischen Laufzeit und Zählern kein Reload liegt. Gemessen gegen
     HAProxy 3.0 mit 80 Abschnitten (40 Frontends, 40 Backends, 33 KB
@@ -2491,7 +2491,7 @@ Herkunft, Land und Pfad keine Zähler; das steht ausschließlich in den Zeilen, 
   schreibt im Container auf stdout (`log stdout format raw local0 info` in der
   Grundkonfiguration), also ins Log von Docker. Der Mitschnitt folgt diesem Log
   und schreibt es nach `/var/log/haproxy/haproxy.log`; ab 256 MB wird die Datei
-  beiseitegelegt (`.1`, eine Vorgängerin bleibt). Nach einem Neustart von Tyto
+  beiseitegelegt (`.1`, eine Vorgängerin bleibt). Nach einem Neustart von Strix
   geht es beim Zeitstempel der letzten Zeile weiter.
 - **Gerechnet wird mit `awk` und nicht im Node-Prozess.** Ein Proxy mit ein
   paar Seiten
@@ -2531,7 +2531,7 @@ Herkunft, Land und Pfad keine Zähler; das steht ausschließlich in den Zeilen, 
   eigenen Knopf und seinen eigenen Zeitstempel, während die Zeitreihe darüber im
   Minutentakt nachlädt.
 
-**Die Länder rechnet Tyto im eigenen Prozess und kein Dritter.**
+**Die Länder rechnet Strix im eigenen Prozess und kein Dritter.**
 `lib/geoip/` trägt eine Adressbereich-Tabelle, die im Prozess nachgeschlagen
 wird. Der naheliegende Weg wäre ein Aufruf gegen einen Dienst wie ip-api.com;
 dagegen spricht, was dabei abfließt: die Client-Adressen der
@@ -2546,7 +2546,7 @@ Besucher, einzeln und zeitgestempelt, an einen Dritten.
   Adressen; Länder werden nicht feiner als ein /64 vergeben (59 von 348 330
   Bereichen liegen darunter). Mit Delta und Varint sind es am Ende 773 KB im
   Repository statt 9,3 MB.
-- **Tyto holt sich die Tabelle selbst** (`lib/geoip/fetch.ts`). Ein Upload von
+- **Strix holt sich die Tabelle selbst** (`lib/geoip/fetch.ts`). Ein Upload von
   Hand, jeden Monat, ist genau die Sorte Aufgabe, die unterbleibt. Der Scheduler ruft `maybeRefreshGeoip()` kurz nach dem
   Start und einmal am Tag. Es tut nichts, wenn das Holen abgeschaltet ist, wenn
   die Tabelle vom laufenden Monat ist oder wenn der letzte Versuch keinen Tag
@@ -2586,7 +2586,7 @@ Besucher, einzeln und zeitgestempelt, an einen Dritten.
 - **Der Hinweis (`components/GeoipReminder.tsx`) gehört über die ÜBERSICHT
   (`/dashboard`) und nicht auf diese Seite.** Hier sähe
   man ihn erst, wenn man die Zahlen schon liest — also zu spät, um ihnen nicht zu
-  glauben. Er ist nicht wegklickbar. Weil Tyto selbst holt, ist „alt" allein
+  glauben. Er ist nicht wegklickbar. Weil Strix selbst holt, ist „alt" allein
   kein Anlass: er steht nur, wenn die Tabelle alt ist UND das Holen
   abgeschaltet ist oder der letzte Versuch scheiterte, und er nennt diesen
   Grund. `pnpm geoip:build` ist der Weg, mit dem der Ausgangsstand im
@@ -2614,7 +2614,7 @@ gehört (siehe [`betrieb.md`](betrieb.md)): eine Zeile in `haproxy_runs`, ein Ei
   **denormalisiert** mit: nach dem Löschen gibt es nichts mehr, woraus sie sich
   lesen ließen.
 - **Der Abgleich beim Start braucht keine Rückfrage.** Der Vorgang läuft IN
-  Tyto, es gibt kein Skript, das den Prozess überlebt: eine
+  Strix, es gibt kein Skript, das den Prozess überlebt: eine
   `running`-Zeile beim Start ist tot. Zurückgerollt wird trotzdem
   nichts — was durchkam, sagt der letzte Schritt, und ein Rollback auf Verdacht
   nimmt auf einem Reverse-Proxy fremde Domains offline.
@@ -2699,15 +2699,15 @@ Einträge entstehen in einem Lauf. Der Parser steht in `lib/haproxy/import.ts`
 `app/api/haproxy/import/`.
 
 **Es wird nicht geraten.** Eine fremde Konfiguration kann alles, was HAProxy
-kann; Tyto bildet einen kleinen Teil davon ab. Zu übernehmen, was passt, und
+kann; Strix bildet einen kleinen Teil davon ab. Zu übernehmen, was passt, und
 den Rest wegzulassen, ergäbe Einträge, die grün in der Vorschau stehen und
 kaputt sind: aus `server web 10.0.0.1:443 check ssl verify none` würde ein
 Ziel, das Klartext mit einem TLS-Server spricht. Deshalb gilt die Regel von
 `extras`, nur strenger: **ein halb erkannter Eintrag ist ein nicht übernommener
 Eintrag**, mit Zeile und Grund. Was übernommen wird, verhält sich wie vorher.
-Wo Tyto etwas bewusst selbst festlegt, steht ein Hinweis am Eintrag und nicht
+Wo Strix etwas bewusst selbst festlegt, steht ein Hinweis am Eintrag und nicht
 still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
-(`TYTOSRV`), die Form des Healthchecks, `option forwardfor`.
+(`STRIXSRV`), die Form des Healthchecks, `option forwardfor`.
 
 **Was erkannt wird:**
 
@@ -2716,7 +2716,7 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
   Zeilen je ACL, ein Port in der Domain (`example.org:443`), Inline-ACLs
   (`{ … }`). `hdr_end(host) -i .example.org` (oder `-m end`) wird
   `*.example.org`; ohne führenden Punkt und bei `hdr_dom` werden es Domain
-  **und** Wildcard, mit Hinweis, denn beide treffen auch Namen, die Tyto nicht
+  **und** Wildcard, mit Hinweis, denn beide treffen auch Namen, die Strix nicht
   träfe.
 - Weichen: `use_backend b if acl`, auch `acl1 or acl2`/`||`. Eine Weiche
   `if host_acl path_acl` (mit `path_beg`) wird eine Pfad-Regel des Eintrags,
@@ -2727,7 +2727,7 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
   einer hinterlegten Zertifizierungsstelle als `ca-file`), `balance` aus der
   Allow-Liste, `cookie … insert` mit Marke auf jeder server-Zeile (als
   Sitzungsbindung), `option httpchk`/`http-check` (nur als „Healthcheck an",
-  Tyto prüft GET /, Antwort unter 500), `http-request`/`http-response set-header`
+  Strix prüft GET /, Antwort unter 500), `http-request`/`http-response set-header`
   mit festem Text, `timeout tunnel` von genau einer Stunde in jeder
   Schreibweise.
 - Weiterleitungen: `http-request redirect location|prefix … code 301|302 if
@@ -2741,14 +2741,14 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
   hinter einem HTTP-Frontend ist deshalb ein Grund und keine Annahme.
 
 **Die Reihenfolge der Regeln wird gelesen**, weil HAProxy die erste passende
-Weiche nimmt. Eine Regel, die Tyto nicht abbilden kann, nimmt jeder Domain
+Weiche nimmt. Eine Regel, die Strix nicht abbilden kann, nimmt jeder Domain
 darunter etwas weg, wenn sie sie treffen kann (`use_backend x if
 hdr_beg(host) -i dyn.`, eine Weiche nach `src`, eine ohne Bedingung): alles
 darunter wird dann nicht übernommen. Eine Regel, die nie zum Zug kam (dieselbe
 Domain zweimal, eine Pfad-Regel unter der Hauptweiche), fällt dagegen weg und
 steht als „kam nie zum Zug" in der Liste: ohne sie verhält sich der Eintrag
 genau wie vorher. Ebenso eine Domain, die eine Wildcard davor schon bedient:
-Tyto sortiert exakte Domains vor Wildcards, sie käme danach zum Zug, und das
+Strix sortiert exakte Domains vor Wildcards, sie käme danach zum Zug, und das
 wäre eine Änderung. `http-request`-Regeln laufen in HAProxy vor jedem
 `use_backend`, egal wo sie stehen; der Parser liest die Weiterleitungen
 deshalb zuerst. Zwei Frontends (HTTP und HTTPS), die dieselbe Domain gleich
@@ -2757,14 +2757,14 @@ routen, ergeben einen Eintrag; routen sie verschieden, ist das ein Grund.
 **Was bewusst nicht übernommen wird**, jeweils mit Grund in der Liste:
 `global` und `defaults` (einmal je Abschnitt, nicht je Zeile), Ports, TLS und
 Zertifikate der Frontends (`bind … ssl crt …`), die Umleitung auf HTTPS (macht
-Tyto selbst), `default_backend` eines HTTP-Frontends (in Tyto antwortet dort die
+Strix selbst), `default_backend` eines HTTP-Frontends (in Strix antwortet dort die
 Seite für unbekannte Domains), `stats`, `userlist`, Lua, Regeln mit Ausdrücken
 oder Umgebungsvariablen (`%[src]`, `"$NAME"`), Map-Dateien, Weichen nach SNI in
 `mode tcp` (Durchreichen von TLS nach Namen), IPv6-Ziele (`BACKEND_TARGET` in
 `config.ts` kennt sie nicht), Parameter auf der server-Zeile außer `check`,
 `weight`, `cookie` und den HTTPS-Wörtern (`inter`, `send-proxy`, `backup`, …;
 was von `ssl` übernommen wird, steht unter „Ziele, die HTTPS sprechen"), TCP-Ports an
-einer festen Adresse (Tyto bände an alle, der Port stünde weiter offen), Backends
+einer festen Adresse (Strix bände an alle, der Port stünde weiter offen), Backends
 ohne Weiche. Ein `\` am Zeilenende ist keine Fortsetzung: HAProxy kennt keine
 (geprüft gegen 3.4) und lädt so eine Datei nicht, also wird nichts verbunden.
 
@@ -2813,7 +2813,7 @@ mit Mail wie bei jedem anderen. Die Seite verfolgt den Lauf über
 
 ### Fassungen der Konfiguration: `lib/haproxy/config-versions.ts`
 
-Nach jedem gelungenen Schreiben an `haproxy.cfg` speichert Tyto den Stand als
+Nach jedem gelungenen Schreiben an `haproxy.cfg` speichert Strix den Stand als
 Fassung. Unter „HAProxy", Reiter „Fassungen" (`?bereich=fassungen`) steht die
 Liste, je Fassung der Unterschied zu heute und „Zurückholen". Die Datei bleibt
 die Wahrheit: gelesen und gerechnet wird weiter nur aus ihr, die Fassungen sind
@@ -2830,7 +2830,7 @@ Historie.
 - **Festgehalten wird in `installAndReload`**, der einen Stelle, die jeder
   Schreibweg nimmt, und dort zweimal. Vor dem Backup der Stand, der gleich
   ersetzt wird: ist er nicht die neueste Fassung, hat ihn jemand außerhalb von
-  Tyto geändert, und er bekommt eine eigene Fassung (`manual`). Nach dem
+  Strix geändert, und er bekommt eine eigene Fassung (`manual`). Nach dem
   gelungenen Reload der neue Stand. Scheitert der Reload, entsteht keine
   Fassung: der Stand hat nie gegolten.
 - **Wer und welcher Vorgang** kommt über `withConfigOrigin` (ein
@@ -2866,7 +2866,7 @@ Reload, bei Fehler zurück. Vorher wird abgelehnt (`409`, nichts geändert), wen
 - eine Domain zurückkäme, für die im Ordner `certs` kein gültiges Zertifikat
   liegt. `haproxy -c` sagt dazu nichts, und mit `strict-sni` käme keine
   Verbindung zustande,
-- die Oberfläche von Tyto nicht mehr am selben Backend landete
+- die Oberfläche von Strix nicht mehr am selben Backend landete
   (`refuseSurfaceLoss` in `protected.ts`: verglichen wird das Backend, denn in
   einer alten Fassung kann eine Wildcard dieselbe Domain bedienen),
 - der alte Zugriffsschutz den träfe, der gerade zurückholt (`lockoutReason`),
@@ -2882,7 +2882,7 @@ was nicht in `haproxy.cfg` steht.
 
 ### Die Logs: `/reverse-proxy/logs`
 
-Je Quelle ein Reiter. **„Vorgänge"** ist die Historie dessen, was Tyto an
+Je Quelle ein Reiter. **„Vorgänge"** ist die Historie dessen, was Strix an
 der Konfiguration geändert hat (`haproxy_runs`, `GET /api/haproxy/runs`).
 **„HAProxy-Log"** ist, was HAProxy selbst schreibt: jede Anfrage und jede
 Meldung des Prozesses (`GET /api/haproxy/log`). Der Reiter steht in der Adresse
@@ -2944,7 +2944,7 @@ prüfen. Eine Warnung zählt dabei als Fehler.
 - **`timeout tunnel 1h`, `timeout client-fin 30s`**: sonst trennt HAProxy einen WebSocket
   nach 50 Sekunden Stille.
 - **`hard-stop-after 1h`**: nach jedem Neuladen lebt der alte Prozess, bis seine letzte
-  Verbindung zu ist. Tyto lädt bei jeder Änderung neu.
+  Verbindung zu ist. Strix lädt bei jeder Änderung neu.
 - **`http-check expect status 200-499`**: auch 401, 403 und 404 heißt, das Ziel lebt. Bis 0.6
   stand dort `200-399`, und eine Anwendung mit Anmeldung auf `/` bekam 503. Die alte Zeile
   wird weiter gelesen und beim nächsten Speichern des Ziels ersetzt.

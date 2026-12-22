@@ -155,13 +155,13 @@ function KvRow({
 function StepList({ steps }: { steps: BootstrapState['steps'] }) {
   const { t } = useT();
   return (
-    <ul className="tyto-steps tyto-flag-detail">
+    <ul className="strix-steps strix-flag-detail">
       {steps.map((step, index) => (
-        <li key={`${index}-${step.label}`} className={`tyto-step ${step.ok ? 'is-ok' : 'is-failed'}`}>
+        <li key={`${index}-${step.label}`} className={`strix-step ${step.ok ? 'is-ok' : 'is-failed'}`}>
           {step.ok ? <Check size={14} strokeWidth={1.5} /> : <X size={14} strokeWidth={1.5} />}
-          <span className="tyto-step-text">
-            <span className="tyto-step-label">{t(step.label)}</span>
-            {step.detail && <span className="tyto-step-detail">{t(step.detail)}</span>}
+          <span className="strix-step-text">
+            <span className="strix-step-label">{t(step.label)}</span>
+            {step.detail && <span className="strix-step-detail">{t(step.detail)}</span>}
           </span>
         </li>
       ))}
@@ -224,13 +224,13 @@ function HaproxyDown({
 
   if (haproxy.exists === false) {
     return (
-      <div className="alert alert-danger sys-block tyto-flag">
+      <div className="alert alert-danger sys-block strix-flag">
         <AlertTriangle size={16} strokeWidth={1.5} />
-        <div className="tyto-flag-body">
+        <div className="strix-flag-body">
           <strong>{t('Der Container von HAProxy fehlt.')}</strong>
           <span>
             {t(
-              'Docker kennt keinen Container mit dem Namen „{name}“. Tyto legt ihn nicht an, er gehört zum Compose-Stack.',
+              'Docker kennt keinen Container mit dem Namen „{name}“. Strix legt ihn nicht an, er gehört zum Compose-Stack.',
               { name: haproxy.name }
             )}
           </span>
@@ -241,9 +241,9 @@ function HaproxyDown({
 
   const looping = haproxy.status === 'restarting';
   return (
-    <div className="alert alert-danger sys-block tyto-flag">
+    <div className="alert alert-danger sys-block strix-flag">
       <AlertTriangle size={16} strokeWidth={1.5} />
-      <div className="tyto-flag-body">
+      <div className="strix-flag-body">
         <strong>{looping ? t('HAProxy startet immer wieder neu.') : t('HAProxy läuft nicht.')}</strong>
         <span>
           {looping
@@ -253,7 +253,7 @@ function HaproxyDown({
               })}
         </span>
       </div>
-      <div className="tyto-flag-actions">
+      <div className="strix-flag-actions">
         <button type="button" className="btn btn-secondary btn-sm" onClick={toggle} aria-expanded={open}>
           {open ? <ChevronDown size={14} strokeWidth={1.5} /> : <ChevronRight size={14} strokeWidth={1.5} />}
           {t('Ausgabe')}
@@ -271,22 +271,22 @@ function HaproxyDown({
       </div>
       {open &&
         (logError ? (
-          <span className="tyto-flag-detail">{logError}</span>
+          <span className="strix-flag-detail">{logError}</span>
         ) : logs === null ? (
-          <div className="tyto-flag-detail">
+          <div className="strix-flag-detail">
             <Skeleton height={96} radius="var(--radius)" />
           </div>
         ) : (
           <>
             {/* Der häufigste Grund nach einem Neustart des Servers, in Worten statt nur im Log. */}
             {logs.includes('cannot bind socket (Address already in use)') && (
-              <div className="alert alert-warning tyto-flag-detail">
+              <div className="alert alert-warning strix-flag-detail">
                 {t(
                   'Ein anderes Programm belegt Port 80 oder 443 dieses Servers. Meist ist es ein zweiter Webserver (Caddy, nginx, Apache), der mit dem Server startet. Auf dem Server zeigt ihn der Befehl ss -ltnp. Ist er abgeschaltet, startet HAProxy von selbst.'
                 )}
               </div>
             )}
-            <pre className="run-log tyto-flag-detail">
+            <pre className="run-log strix-flag-detail">
               {logs.trim() || t('Der Container hat nichts ausgegeben.')}
             </pre>
           </>
@@ -299,9 +299,9 @@ function RenewalFailed({ at, output }: { at: string; output: string | null }) {
   const { t, locale } = useT();
   const [open, setOpen] = useState(false);
   return (
-    <div className="alert alert-warning sys-block tyto-flag">
+    <div className="alert alert-warning sys-block strix-flag">
       <AlertTriangle size={16} strokeWidth={1.5} />
-      <div className="tyto-flag-body">
+      <div className="strix-flag-body">
         <strong>{t('Die letzte Erneuerung der Zertifikate meldet einen Fehler.')}</strong>
         <span>
           {t('Lauf vom {date}. acme.sh versucht es beim nächsten täglichen Lauf erneut.', {
@@ -310,7 +310,7 @@ function RenewalFailed({ at, output }: { at: string; output: string | null }) {
         </span>
       </div>
       {output && (
-        <div className="tyto-flag-actions">
+        <div className="strix-flag-actions">
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -322,7 +322,7 @@ function RenewalFailed({ at, output }: { at: string; output: string | null }) {
           </button>
         </div>
       )}
-      {open && output && <pre className="run-log tyto-flag-detail">{output}</pre>}
+      {open && output && <pre className="run-log strix-flag-detail">{output}</pre>}
     </div>
   );
 }
@@ -334,9 +334,9 @@ function UnhealthyTargets({ proxy }: { proxy: SystemProxy }) {
   const rest = proxy.unhealthy.length - shown.length;
   const allDown = proxy.unhealthy.every((target) => target.health === 'down');
   return (
-    <div className={`alert ${allDown ? 'alert-danger' : 'alert-warning'} sys-block tyto-flag`}>
+    <div className={`alert ${allDown ? 'alert-danger' : 'alert-warning'} sys-block strix-flag`}>
       <Unplug size={16} strokeWidth={1.5} />
-      <div className="tyto-flag-body">
+      <div className="strix-flag-body">
         <strong>
           {plural(proxy.unhealthy.length, {
             one: 'Ein Ziel erreicht sein Backend nicht.',
@@ -375,9 +375,9 @@ function UpdatesAvailable({ states }: { states: UpdateState[] }) {
   const pending = states.filter((state) => state.updateAvailable === true);
   if (pending.length === 0) return null;
   return (
-    <div className="alert alert-info sys-block tyto-flag">
+    <div className="alert alert-info sys-block strix-flag">
       <Download size={16} strokeWidth={1.5} />
-      <div className="tyto-flag-body">
+      <div className="strix-flag-body">
         <strong>{pending.length === 1 ? t('Update verfügbar') : t('Updates verfügbar')}</strong>
         <span>
           {pending
@@ -388,7 +388,7 @@ function UpdatesAvailable({ states }: { states: UpdateState[] }) {
             .join(', ')}
         </span>
       </div>
-      <div className="tyto-flag-actions">
+      <div className="strix-flag-actions">
         <Link className="btn btn-primary btn-sm" href="/updates">
           {t('Zu den Updates')}
           <ArrowRight size={14} strokeWidth={1.5} />
@@ -508,7 +508,7 @@ function CertificatesCard({ certificates }: { certificates: SystemCertificates }
       <div className="card-body">
         <p className="form-hint">{summary}</p>
         {certRows(certificates).length > 0 && (
-          <div className="tyto-list">
+          <div className="strix-list">
             {certRows(certificates).map(({ cert, urgent }) => {
               const badge = urgent
                 ? certBadge(cert, t)
@@ -682,10 +682,10 @@ export default function DashboardPage() {
         <p className="page-subtitle">
           {data
             ? t('HAProxy auf {node}. Stand {time}.', {
-                node: data.tyto.nodeName,
+                node: data.strix.nodeName,
                 time: formatTime(locale, data.generatedAt, true),
               })
-            : t('Zustand von HAProxy, Tyto und acme.sh.')}
+            : t('Zustand von HAProxy, Strix und acme.sh.')}
         </p>
       </div>
       <div className="page-actions">
@@ -718,7 +718,7 @@ export default function DashboardPage() {
     );
   }
 
-  const { docker, haproxy, tyto, acme, bootstrap, scheduler, logFollower, proxy, certificates, runs } = data;
+  const { docker, haproxy, strix, acme, bootstrap, scheduler, logFollower, proxy, certificates, runs } = data;
   const updates = data.updates ?? [];
   const stateOf = (component: UpdateComponent) => updates.find((state) => state.component === component);
 
@@ -748,16 +748,16 @@ export default function DashboardPage() {
       <SetupReminder />
 
       {!docker.available && (
-        <div className="alert alert-danger sys-block tyto-flag">
+        <div className="alert alert-danger sys-block strix-flag">
           <AlertTriangle size={16} strokeWidth={1.5} />
-          <div className="tyto-flag-body">
+          <div className="strix-flag-body">
             <strong>{t('Der Docker-Socket ist nicht erreichbar.')}</strong>
             <span>
               {t(
-                'Ohne ihn kann Tyto den Zustand von HAProxy nicht lesen, die Konfiguration nicht prüfen und keine Updates einspielen.'
+                'Ohne ihn kann Strix den Zustand von HAProxy nicht lesen, die Konfiguration nicht prüfen und keine Updates einspielen.'
               )}
             </span>
-            {docker.error && <span className="tyto-flag-reason">{t(docker.error)}</span>}
+            {docker.error && <span className="strix-flag-reason">{t(docker.error)}</span>}
           </div>
         </div>
       )}
@@ -765,23 +765,23 @@ export default function DashboardPage() {
       {haproxyDown && <HaproxyDown haproxy={haproxy} onRestart={restartHaproxy} />}
 
       {bootstrap.status === 'error' && (
-        <div className="alert alert-danger sys-block tyto-flag">
+        <div className="alert alert-danger sys-block strix-flag">
           <AlertTriangle size={16} strokeWidth={1.5} />
-          <div className="tyto-flag-body">
+          <div className="strix-flag-body">
             <strong>{t('Die Ersteinrichtung ist mit Fehlern beendet.')}</strong>
-            <span>{t('Sie läuft bei jedem Start von Tyto erneut und holt nach, was fehlt.')}</span>
+            <span>{t('Sie läuft bei jedem Start von Strix erneut und holt nach, was fehlt.')}</span>
           </div>
           <StepList steps={bootstrap.steps} />
         </div>
       )}
 
       {proxy.error && (
-        <div className="alert alert-warning sys-block tyto-flag">
+        <div className="alert alert-warning sys-block strix-flag">
           <AlertTriangle size={16} strokeWidth={1.5} />
-          <div className="tyto-flag-body">
+          <div className="strix-flag-body">
             <strong>{t('Die Konfiguration von HAProxy war nicht zu lesen.')}</strong>
             <span>{t('Ziele, Gruppen und Weiterleitungen sind deshalb unbekannt.')}</span>
-            <span className="tyto-flag-reason">{t(proxy.error)}</span>
+            <span className="strix-flag-reason">{t(proxy.error)}</span>
           </div>
         </div>
       )}
@@ -802,7 +802,7 @@ export default function DashboardPage() {
           <h3>{t('Noch kein Ziel angelegt')}</h3>
           <p>
             {t(
-              'Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Tyto dabei selbst aus.'
+              'Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Strix dabei selbst aus.'
             )}
           </p>
           <Link className="btn btn-primary" href="/reverse-proxy">
@@ -816,13 +816,13 @@ export default function DashboardPage() {
         const sections: Record<DashKey, ReactNode> = {
           live: empty ? null : <LiveTraffic href="/reverse-proxy/statistiken" />,
           traffic: (
-            <div className="tyto-cols">
+            <div className="strix-cols">
               <TrafficChart />
               <CertificatesCard certificates={certificates} />
             </div>
           ),
           proxy: (
-            <div className="kpi-grid tyto-kpis-8">
+            <div className="kpi-grid strix-kpis-8">
               <Kpi
                 href="/reverse-proxy"
                 icon={<Network size={16} strokeWidth={1.5} />}
@@ -879,7 +879,7 @@ export default function DashboardPage() {
             </div>
           ),
           parts: (
-                  <div className="tyto-cols">
+                  <div className="strix-cols">
                     <div className="card">
                       <div className="card-header">
                         <h2 className="card-title">{t('Bestandteile')}</h2>
@@ -902,7 +902,7 @@ export default function DashboardPage() {
                           <tbody>
                             <tr>
                               <td data-label="primary">
-                                <div className="tyto-part">
+                                <div className="strix-part">
                                   <span className="kpi-icon">
                                     <BrandLogo brand="haproxy" size={16} />
                                   </span>
@@ -946,7 +946,7 @@ export default function DashboardPage() {
                               </td>
                               <td data-label="actions">
                                 {haproxy.running && (
-                                  <div className="actions tyto-actions-end">
+                                  <div className="actions strix-actions-end">
                                     <button
                                       type="button"
                                       className="btn btn-ghost btn-icon btn-sm"
@@ -963,19 +963,19 @@ export default function DashboardPage() {
                             </tr>
                             <tr>
                               <td data-label="primary">
-                                <div className="tyto-part">
+                                <div className="strix-part">
                                   <span className="kpi-icon">
                                     <LayoutDashboard size={16} strokeWidth={1.5} />
                                   </span>
                                   <div>
-                                    <strong>Tyto</strong>
+                                    <strong>Strix</strong>
                                     <div className="detail-sub mono">
-                                      {tyto.image ?? (tyto.containerized ? t('Abbild unbekannt') : t('Läuft ohne Container'))}
+                                      {strix.image ?? (strix.containerized ? t('Abbild unbekannt') : t('Läuft ohne Container'))}
                                     </div>
                                   </div>
                                 </div>
                               </td>
-                              <td data-label={t('Version')}>{tyto.version}</td>
+                              <td data-label={t('Version')}>{strix.version}</td>
                               <td data-label={t('Zustand')}>
                                 <span className="badge-status badge-success">
                                   <span className="dot" />
@@ -983,22 +983,22 @@ export default function DashboardPage() {
                                 </span>
                               </td>
                               <td data-label={t('Läuft seit')}>
-                                {tyto.startedAt ? (
-                                  <span data-tooltip={formatDateTime(tyto.startedAt, locale)}>
-                                    {formatUptime(now, tyto.startedAt, locale)}
+                                {strix.startedAt ? (
+                                  <span data-tooltip={formatDateTime(strix.startedAt, locale)}>
+                                    {formatUptime(now, strix.startedAt, locale)}
                                   </span>
                                 ) : (
                                   t('Unbekannt')
                                 )}
                               </td>
                               <td data-label={t('Update')}>
-                                <UpdateBadge state={stateOf('tyto')} />
+                                <UpdateBadge state={stateOf('strix')} />
                               </td>
                               <td data-label="actions" />
                             </tr>
                             <tr>
                               <td data-label="primary">
-                                <div className="tyto-part">
+                                <div className="strix-part">
                                   <span className="kpi-icon">
                                     <BrandLogo brand="acme" size={16} />
                                   </span>
@@ -1032,7 +1032,7 @@ export default function DashboardPage() {
                                 )}
                               </td>
                               <td data-label={t('Läuft seit')}>
-                                <span className="tyto-muted">{t('Läuft bei Bedarf')}</span>
+                                <span className="strix-muted">{t('Läuft bei Bedarf')}</span>
                               </td>
                               <td data-label={t('Update')}>
                                 <UpdateBadge state={stateOf('acme')} />
@@ -1063,7 +1063,7 @@ export default function DashboardPage() {
                         <KvRow
                           label={t('Statistik')}
                           hint={t(
-                            'Tyto sammelt die Zähler von HAProxy im Minutentakt ein. Die Angabe gilt seit dem letzten Start von Tyto.'
+                            'Strix sammelt die Zähler von HAProxy im Minutentakt ein. Die Angabe gilt seit dem letzten Start von Strix.'
                           )}
                           value={
                             scheduler.lastStatsError
@@ -1078,7 +1078,7 @@ export default function DashboardPage() {
                         <KvRow
                           label={t('Erneuerung')}
                           hint={t(
-                            'acme.sh erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Tyto.'
+                            'acme.sh erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Strix.'
                           )}
                           value={
                             scheduler.lastRenewal
@@ -1093,7 +1093,7 @@ export default function DashboardPage() {
                         <KvRow
                           label={t('Log-Mitschnitt')}
                           hint={t(
-                            'Tyto schreibt die Ausgabe von HAProxy in eine Datei mit. Daraus liest die Statistik, wer zugreift: Adressen, Länder und Pfade.'
+                            'Strix schreibt die Ausgabe von HAProxy in eine Datei mit. Daraus liest die Statistik, wer zugreift: Adressen, Länder und Pfade.'
                           )}
                           value={
                             logFollower.connected

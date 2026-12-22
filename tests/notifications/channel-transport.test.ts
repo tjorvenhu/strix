@@ -62,10 +62,10 @@ describe('sendChannelRequest', () => {
   it('schickt den Rumpf als JSON samt Kopfzeilen und nimmt jedes 2xx als zugestellt', async () => {
     for (const code of [200, 202, 204]) {
       const server = await endpoint(status(code));
-      await sendChannelRequest({ url: server.url, headers: { 'X-Tyto-Id': 'id-1' }, body: '{"title":"für später"}' });
+      await sendChannelRequest({ url: server.url, headers: { 'X-Strix-Id': 'id-1' }, body: '{"title":"für später"}' });
       expect(server.seen).toHaveLength(1);
       expect(server.seen[0]).toMatchObject({ method: 'POST', url: SECRET_PATH, body: '{"title":"für später"}' });
-      expect(server.seen[0].headers).toMatchObject({ 'content-type': 'application/json', 'x-tyto-id': 'id-1', 'user-agent': 'Tyto' });
+      expect(server.seen[0].headers).toMatchObject({ 'content-type': 'application/json', 'x-strix-id': 'id-1', 'user-agent': 'Strix' });
     }
   });
 

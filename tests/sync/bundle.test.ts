@@ -22,7 +22,7 @@ import {
 /**
  * Das Paket des Abgleichs: was hineingeht, was nie hineingeht, und dass der
  * Empfänger jede Angabe prüft, bevor er etwas schreibt. Die bösartigen Pakete
- * weiter unten baut kein Tyto: sie stehen für einen Fehler im Packen oder für
+ * weiter unten baut kein Strix: sie stehen für einen Fehler im Packen oder für
  * jemanden, der den Kopplungsschlüssel hat.
  */
 
@@ -36,18 +36,18 @@ function write(dir: string, rel: string, content: string): void {
   fs.writeFileSync(full, content);
 }
 
-const SENDER = { nodeId: 'a'.repeat(32), name: 'proxy01', tytoVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
+const SENDER = { nodeId: 'a'.repeat(32), name: 'proxy01', strixVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
 
 beforeEach(() => {
-  base = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-sync-bundle-'));
+  base = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-sync-bundle-'));
   haproxy = path.join(base, 'haproxy');
   acme = path.join(base, 'acme');
   write(haproxy, 'haproxy.cfg', 'global\n    log stdout format raw local0\n');
   write(haproxy, 'certs/example.org.pem', 'CERT+KEY');
   write(haproxy, 'errors/404.http', 'HTTP/1.0 404 Not Found\r\n\r\nnichts');
-  write(haproxy, 'errors/404.http.tyto-original', 'eigene Seite');
-  write(haproxy, 'tyto-geo/de.lst', '203.0.113.7\n');
-  write(haproxy, 'tyto-geo/CN.lst', '1.0.1.0/24\n');
+  write(haproxy, 'errors/404.http.strix-original', 'eigene Seite');
+  write(haproxy, 'strix-geo/de.lst', '203.0.113.7\n');
+  write(haproxy, 'strix-geo/CN.lst', '1.0.1.0/24\n');
   write(acme, 'account.conf', "SAVED_CF_Token='geheim'\n");
   write(acme, 'example.org_ecc/example.org.conf', "Le_Domain='example.org'\n");
 });
@@ -63,11 +63,11 @@ function packed() {
 describe('Ausschlussliste', () => {
   it('überträgt nicht, was jeder Knoten selbst führt', () => {
     write(haproxy, 'haproxy.cfg.backup-20261126-101500', 'alt');
-    write(haproxy, 'haproxy.cfg.tyto-new', 'vorläufig');
-    write(haproxy, 'tyto-upload.pem.tyto-previous', 'zwischenstand');
-    write(haproxy, '.tyto-restore-old/haproxy.cfg', 'liegengeblieben');
-    write(haproxy, '.tyto-sync-new/haproxy.cfg', 'liegengeblieben');
-    write(haproxy, 'errors/500.http.tyto-new', 'vorläufig');
+    write(haproxy, 'haproxy.cfg.strix-new', 'vorläufig');
+    write(haproxy, 'strix-upload.pem.strix-previous', 'zwischenstand');
+    write(haproxy, '.strix-restore-old/haproxy.cfg', 'liegengeblieben');
+    write(haproxy, '.strix-sync-new/haproxy.cfg', 'liegengeblieben');
+    write(haproxy, 'errors/500.http.strix-new', 'vorläufig');
     write(acme, 'acme.sh', '#!/bin/sh');
     write(acme, 'acme.sh.env', 'export LE_WORKING_DIR');
     write(acme, 'dnsapi/dns_cf.sh', '#!/bin/sh');
@@ -84,30 +84,30 @@ describe('Ausschlussliste', () => {
       'haproxy/certs/example.org.pem',
       'haproxy/errors',
       'haproxy/errors/404.http',
-      'haproxy/errors/404.http.tyto-original',
+      'haproxy/errors/404.http.strix-original',
       'haproxy/haproxy.cfg',
-      'haproxy/tyto-geo',
-      'haproxy/tyto-geo/CN.lst',
-      'haproxy/tyto-geo/de.lst',
+      'haproxy/strix-geo',
+      'haproxy/strix-geo/CN.lst',
+      'haproxy/strix-geo/de.lst',
     ]);
   });
 
   it('nimmt einen Ordner mit, den es heute noch nicht gibt', () => {
     // Die Regel heißt „alles außer“: ein neuer Ordner (etwa für eigene CAs) geht von selbst mit.
-    write(haproxy, 'tyto-ca/intern.pem', 'CA');
+    write(haproxy, 'strix-ca/intern.pem', 'CA');
     const paths = collect({ haproxy }).entries.map((entry) => entry.path);
-    expect(paths).toContain('tyto-ca/intern.pem');
+    expect(paths).toContain('strix-ca/intern.pem');
   });
 
   it('gilt für alles unter einem ausgeschlossenen Ordner', () => {
     expect(isExcluded('acme', 'dnsapi')).toBe(true);
     expect(isExcluded('acme', 'dnsapi/dns_cf.sh')).toBe(false);
     expect(isExcludedPath('acme', 'dnsapi/dns_cf.sh')).toBe(true);
-    expect(isExcludedPath('haproxy', '.tyto-sync-old/haproxy.cfg')).toBe(true);
+    expect(isExcludedPath('haproxy', '.strix-sync-old/haproxy.cfg')).toBe(true);
     expect(isExcludedPath('haproxy', 'certs/example.org.pem')).toBe(false);
     // Nur in der obersten Ebene: der Stand vor einer geänderten Fehlerseite gehört zum Stand.
-    expect(isExcludedPath('haproxy', 'errors/404.http.tyto-previous')).toBe(false);
-    expect(isExcludedPath('haproxy', 'tyto-upload.pem.tyto-previous')).toBe(true);
+    expect(isExcludedPath('haproxy', 'errors/404.http.strix-previous')).toBe(false);
+    expect(isExcludedPath('haproxy', 'strix-upload.pem.strix-previous')).toBe(true);
   });
 
   it('übergeht Verweise und nennt sie', () => {
@@ -173,9 +173,9 @@ describe('Packen und Auspacken', () => {
   });
 
   it('überträgt auch eine leere Datei', () => {
-    write(haproxy, 'tyto-geo/de.lst', '');
+    write(haproxy, 'strix-geo/de.lst', '');
     const unpacked = unpack(packed().bundle);
-    expect(unpacked.contents.get('haproxy:tyto-geo/de.lst')!.length).toBe(0);
+    expect(unpacked.contents.get('haproxy:strix-geo/de.lst')!.length).toBe(0);
   });
 });
 
@@ -210,7 +210,7 @@ describe('der Datenteil', () => {
   });
 });
 
-/** Ein Paket von Hand, an Tytos eigenem Packen vorbei. */
+/** Ein Paket von Hand, an Strixs eigenem Packen vorbei. */
 function forge(entries: Partial<BundleEntry>[], contents: Buffer[], metaPatch: Record<string, unknown> = {}): Buffer {
   const full = entries as BundleEntry[];
   const meta = {
@@ -273,10 +273,10 @@ describe('ein Paket, dem nicht zu trauen ist', () => {
     ['acme', 'acme.sh'],
     ['acme', 'dnsapi/dns_bose.sh'],
     ['acme', 'deploy/haproxy.sh'],
-    ['haproxy', '.tyto-sync-old/haproxy.cfg'],
-    ['haproxy', 'haproxy.cfg.tyto-new'],
+    ['haproxy', '.strix-sync-old/haproxy.cfg'],
+    ['haproxy', 'haproxy.cfg.strix-new'],
   ])('lehnt %s/%s ab: das überträgt der Abgleich nie', (root, rel) => {
-    // `acme.sh` und die Hooks führt Tyto als root aus. Ein Paket darf sie nicht ersetzen.
+    // `acme.sh` und die Hooks führt Strix als root aus. Ein Paket darf sie nicht ersetzen.
     const parent = rel.includes('/') ? [{ root: root as BundleEntry['root'], path: rel.split('/')[0], type: 'dir' as const, mode: 0o755, size: 0, sha256: '' }] : [];
     const evil = file(root, rel, '#!/bin/sh\nboese');
     expect(() => unpack(forge([CFG.entry, ...parent, evil.entry], [CFG.content, evil.content]))).toThrow(/überträgt der Abgleich nie/);

@@ -9,9 +9,9 @@ import { doneText, runSubject } from './progress';
 import { RunRing, SwapText, type VisualTone } from './RunVisual';
 import { useRunProgress } from './useRunProgress';
 import type { RunRef } from './runs';
-import { firstFailedStep, replacesTyto, runContext, runTitle } from './sources';
+import { firstFailedStep, replacesStrix, runContext, runTitle } from './sources';
 
-/** Ab hier sagt das Fenster, dass der Tausch von Tyto länger dauert als üblich. */
+/** Ab hier sagt das Fenster, dass der Tausch von Strix länger dauert als üblich. */
 const HANDOVER_SLOW_MS = 3 * 60 * 1000;
 /** Bis hier zählt niemand mit. Danach zeigt die Uhr, dass noch etwas geschieht. */
 const CLOCK_AFTER_SEC = 5;
@@ -126,14 +126,14 @@ export default function RunOverlay({ run, onClose }: { run: RunRef; onClose: () 
   function offlineText(): string {
     if (run.kind === 'restore') {
       return t(
-        'Tyto startet mit dem Stand der Sicherung neu. Diese Seite lädt von selbst, sobald es wieder antwortet. Danach melden Sie sich mit einem Konto aus der Sicherung an.'
+        'Strix startet mit dem Stand der Sicherung neu. Diese Seite lädt von selbst, sobald es wieder antwortet. Danach melden Sie sich mit einem Konto aus der Sicherung an.'
       );
     }
-    if (replacesTyto(run.kind, view?.component)) {
+    if (replacesStrix(run.kind, view?.component)) {
       return view && now - Date.parse(view.startedAt) > HANDOVER_SLOW_MS
         ? t('Das dauert länger als üblich. Die Ausgabe des Containers auf dem Server zeigt, woran es hängt.')
-        : t('Tyto wird gerade ausgetauscht. Diese Seite lädt von selbst, sobald es wieder antwortet.');
+        : t('Strix wird gerade ausgetauscht. Diese Seite lädt von selbst, sobald es wieder antwortet.');
     }
-    return t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.');
+    return t('Strix antwortet gerade nicht. Die Seite versucht es weiter.');
   }
 }

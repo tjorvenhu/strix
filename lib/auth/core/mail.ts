@@ -15,7 +15,7 @@
  * haben, hat genau eine Frage, und die soll dort beantwortet stehen statt in
  * einem Hilfeartikel.
  *
- * Unterschrieben wird mit dem Namen der Anwendung. Tyto betreibt, wer es
+ * Unterschrieben wird mit dem Namen der Anwendung. Strix betreibt, wer es
  * installiert hat: wer unsicher ist, wird an den Betreiber der Installation
  * verwiesen, nicht an eine Firma.
  *
@@ -59,7 +59,7 @@ export interface MailContent {
 }
 
 export interface MailContext {
-  /** Anzeigename der Anwendung: "Tyto". Steht im Betreff und als Unterschrift. */
+  /** Anzeigename der Anwendung: "Strix". Steht im Betreff und als Unterschrift. */
   appName: string;
   userName: string;
   url: string;

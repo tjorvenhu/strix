@@ -96,14 +96,14 @@ export const CHANNEL_KIND_INFOS: readonly ChannelKindInfo[] = [
     label: msgid('Allgemeiner Webhook'),
     fields: [
       url(
-        'https://example.org/hooks/tyto',
-        msgid('Tyto schickt JSON per POST. Mit http:// geht es nur an Adressen im eigenen Netz.')
+        'https://example.org/hooks/strix',
+        msgid('Strix schickt JSON per POST. Mit http:// geht es nur an Adressen im eigenen Netz.')
       ),
       {
         name: 'secret',
         label: msgid('Schlüssel für die Signatur'),
         placeholder: '',
-        hint: msgid('Damit prüft der Empfänger, dass die Nachricht von Tyto kommt und keine Wiederholung ist. Er braucht denselben Schlüssel, mindestens 16 Zeichen.'),
+        hint: msgid('Damit prüft der Empfänger, dass die Nachricht von Strix kommt und keine Wiederholung ist. Er braucht denselben Schlüssel, mindestens 16 Zeichen.'),
       },
     ],
   },

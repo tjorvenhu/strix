@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { resetPasswordMail, verifyEmailMail, changeEmailMail } from '@/lib/auth/core/mail';
 
 const base = {
-  appName: 'Tyto',
+  appName: 'Strix',
   userName: 'Erika Mustermann',
   url: 'https://example.test/passwort-neu?token=abc',
   expiresInSeconds: 3600,
@@ -31,7 +31,7 @@ describe('resetPasswordMail', () => {
   });
 
   it('unterschreibt mit dem Namen der Anwendung, nicht mit einer Firma', () => {
-    // Tyto betreibt, wer es installiert hat. Wer unsicher ist, wird an den
+    // Strix betreibt, wer es installiert hat. Wer unsicher ist, wird an den
     // Betreiber der Installation verwiesen.
     expect(mail.text.endsWith(`\n${base.appName}`)).toBe(true);
     expect(mail.text).toContain('den Betreiber dieser Installation');
@@ -39,7 +39,7 @@ describe('resetPasswordMail', () => {
   });
 
   it('trägt den Namen der Anwendung im Betreff', () => {
-    expect(mail.subject).toContain('Tyto');
+    expect(mail.subject).toContain('Strix');
   });
 });
 
@@ -85,9 +85,9 @@ describe('changeEmailMail', () => {
  */
 describe('Bestandteile und Text bleiben deckungsgleich', () => {
   const ctx = {
-    appName: 'Tyto',
+    appName: 'Strix',
     userName: 'Erika Mustermann',
-    url: 'https://tyto.example.org/reset-password?token=abc123',
+    url: 'https://strix.example.org/reset-password?token=abc123',
     expiresInSeconds: 3600,
   };
 

@@ -10,29 +10,29 @@ import {
 } from '@/lib/auth/passkey-rules';
 
 describe('Domain und Herkunft eines Passkeys', () => {
-  it('kommen aus der Adresse von Tyto, mit dem ganzen Hostnamen', () => {
-    expect(passkeyRelyingParty('https://tyto.example.org')).toEqual({
-      rpID: 'tyto.example.org',
-      origin: 'https://tyto.example.org',
+  it('kommen aus der Adresse von Strix, mit dem ganzen Hostnamen', () => {
+    expect(passkeyRelyingParty('https://strix.example.org')).toEqual({
+      rpID: 'strix.example.org',
+      origin: 'https://strix.example.org',
     });
     // Ein abweichender Port gehört zur Herkunft, nicht zur Domain.
-    expect(passkeyRelyingParty('https://tyto.example.org:8443')).toEqual({
-      rpID: 'tyto.example.org',
-      origin: 'https://tyto.example.org:8443',
+    expect(passkeyRelyingParty('https://strix.example.org:8443')).toEqual({
+      rpID: 'strix.example.org',
+      origin: 'https://strix.example.org:8443',
     });
   });
 
   it('gibt es nicht ohne Adresse, ohne HTTPS oder mit Unsinn', () => {
     expect(passkeyRelyingParty(null)).toBeNull();
     expect(passkeyRelyingParty('')).toBeNull();
-    expect(passkeyRelyingParty('http://tyto.example.org')).toBeNull();
-    expect(passkeyRelyingParty('tyto.example.org')).toBeNull();
+    expect(passkeyRelyingParty('http://strix.example.org')).toBeNull();
+    expect(passkeyRelyingParty('strix.example.org')).toBeNull();
   });
 });
 
 describe('Voraussetzungen für Passkeys', () => {
   it('sind erfüllt mit Adresse und SMTP-Konto', () => {
-    expect(passkeyAvailability({ publicUrl: 'https://tyto.example.org', mailConfigured: true })).toEqual({
+    expect(passkeyAvailability({ publicUrl: 'https://strix.example.org', mailConfigured: true })).toEqual({
       available: true,
       missing: [],
     });
@@ -43,7 +43,7 @@ describe('Voraussetzungen für Passkeys', () => {
       available: false,
       missing: ['publicUrl'],
     });
-    expect(passkeyAvailability({ publicUrl: 'https://tyto.example.org', mailConfigured: false })).toEqual({
+    expect(passkeyAvailability({ publicUrl: 'https://strix.example.org', mailConfigured: false })).toEqual({
       available: false,
       missing: ['mail'],
     });
@@ -76,7 +76,7 @@ describe('Namen und Meldungen', () => {
   it('übersetzt die Fehler des Browsers', () => {
     expect(passkeyBrowserError('NotAllowedError', 'login')).toBe('Die Anmeldung wurde abgebrochen.');
     expect(passkeyBrowserError('NotAllowedError', 'register')).toBe('Das Anlegen wurde abgebrochen.');
-    expect(passkeyBrowserError('SecurityError', 'register')).toContain('Adresse von Tyto');
+    expect(passkeyBrowserError('SecurityError', 'register')).toContain('Adresse von Strix');
     expect(passkeyBrowserError(undefined, 'login')).toBe('Die Anmeldung mit Passkey ist fehlgeschlagen.');
   });
 });

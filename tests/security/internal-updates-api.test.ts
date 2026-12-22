@@ -38,9 +38,9 @@ const component = await import('@/app/api/internal/updates/[component]/route');
 const backup = await import('@/app/api/internal/backup/route');
 
 function request(path: string, method = 'GET'): Request {
-  return new Request(`https://tyto.example.test${path}`, {
+  return new Request(`https://strix.example.test${path}`, {
     method,
-    headers: { authorization: 'Bearer tyto_x', 'x-forwarded-for': '203.0.113.9' },
+    headers: { authorization: 'Bearer strix_x', 'x-forwarded-for': '203.0.113.9' },
   });
 }
 
@@ -62,18 +62,18 @@ describe('/api/internal/updates', () => {
   });
 
   it('startet ein Update unter dem Namen des Tokens', async () => {
-    const res = await component.POST(request('/api/internal/updates/tyto', 'POST'), {
-      params: Promise.resolve({ component: 'tyto' }),
+    const res = await component.POST(request('/api/internal/updates/strix', 'POST'), {
+      params: Promise.resolve({ component: 'strix' }),
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true, data: { runId: 'u1' } });
-    expect(calls.startComponentUpdate).toHaveBeenCalledWith('tyto', tokenActor);
+    expect(calls.startComponentUpdate).toHaveBeenCalledWith('strix', tokenActor);
   });
 
   it('tut ohne gültiges Token nichts', async () => {
     calls.token = false;
-    const res = await component.POST(request('/api/internal/updates/tyto', 'POST'), {
-      params: Promise.resolve({ component: 'tyto' }),
+    const res = await component.POST(request('/api/internal/updates/strix', 'POST'), {
+      params: Promise.resolve({ component: 'strix' }),
     });
     expect(res.status).toBe(401);
     expect(calls.startComponentUpdate).not.toHaveBeenCalled();

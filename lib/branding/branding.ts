@@ -26,7 +26,7 @@
 import { sniffLogoType, base64ToBytes, type LogoMime } from '@/lib/haproxy/page-design';
 import { STATIC_LOGO_SVG } from '@/ui/static/logo';
 import { createTranslator, formatNumber, DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
-import { accentVariables, deriveAccent, isHexColor, TYTO_ACCENT } from './color';
+import { accentVariables, deriveAccent, isHexColor, STRIX_ACCENT } from './color';
 
 export const BRANDING_IMAGE_SLOTS = ['logo', 'logoDark', 'icon'] as const;
 export type BrandingImageSlot = (typeof BRANDING_IMAGE_SLOTS)[number];
@@ -54,11 +54,11 @@ export interface BrandingImageMeta {
 }
 
 export interface Branding {
-  /** Name im Browser-Tab statt „Tyto". `null`: Tyto. */
+  /** Name im Browser-Tab statt „Strix". `null`: Strix. */
   name: string | null;
   /** Der Text bleibt beim Ausschalten stehen. */
   pill: { text: string; enabled: boolean };
-  /** `#rrggbb` oder `null` für das Blau von Tyto. */
+  /** `#rrggbb` oder `null` für das Blau von Strix. */
   accent: string | null;
   images: Partial<Record<BrandingImageSlot, BrandingImageMeta>>;
 }
@@ -74,7 +74,7 @@ export function defaultBranding(): Branding {
 }
 
 /** Der Name, der im Tab steht. */
-export const DEFAULT_TOOL_NAME = 'Tyto';
+export const DEFAULT_TOOL_NAME = 'Strix';
 
 export function toolName(branding: Pick<Branding, 'name'>): string {
   return branding.name ?? DEFAULT_TOOL_NAME;
@@ -330,8 +330,8 @@ export function brandingStyle(branding: Pick<Branding, 'accent'>): string | null
  * Das Symbol im Tab. `null`: die Favicons aus `public/`.
  *
  * Ein hochgeladenes Symbol gilt immer. Sonst entsteht eines, sobald es etwas
- * gibt, das das Blau von Tyto ersetzen soll: mit Namen der Anfangsbuchstabe auf
- * der Akzentfarbe, mit Farbe allein das Zeichen von Tyto in dieser Farbe. Aus
+ * gibt, das das Blau von Strix ersetzen soll: mit Namen der Anfangsbuchstabe auf
+ * der Akzentfarbe, mit Farbe allein das Zeichen von Strix in dieser Farbe. Aus
  * einem breiten Logo lässt sich kein Quadrat schneiden, deshalb wird es nicht
  * verkleinert.
  */
@@ -346,12 +346,12 @@ function escapeXml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-/** Die beiden Teile des Zeichens von Tyto aus `ui/static/logo.ts`, ohne den Schriftzug. */
+/** Die beiden Teile des Zeichens von Strix aus `ui/static/logo.ts`, ohne den Schriftzug. */
 const MARK_PATHS = [...STATIC_LOGO_SVG.matchAll(/<path fill="(#[0-9a-f]{6})"([^>]*)\/>/g)].slice(0, 2);
 
 /** Das erzeugte Symbol als SVG. Nur aufrufen, wenn `faviconHref` kein hochgeladenes nennt. */
 export function faviconSvg(branding: Pick<Branding, 'name' | 'accent'>): string {
-  const palette = deriveAccent(branding.accent ?? TYTO_ACCENT);
+  const palette = deriveAccent(branding.accent ?? STRIX_ACCENT);
   const letter = branding.name ? [...branding.name.trim()][0]?.toLocaleUpperCase() : undefined;
   if (letter) {
     return (

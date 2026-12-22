@@ -1,5 +1,5 @@
 /**
- * Was Tyto von selbst tut, in diesem Prozess. Es darf deshalb genau eine
+ * Was Strix von selbst tut, in diesem Prozess. Es darf deshalb genau eine
  * Instanz laufen.
  *
  *  - jede Minute: die Zähler von HAProxy einsammeln (Statistik)
@@ -77,10 +77,10 @@ interface SchedulerState {
   lastBackupDay: string | null;
 }
 
-const globalState = globalThis as unknown as { __tytoScheduler?: SchedulerState };
+const globalState = globalThis as unknown as { __strixScheduler?: SchedulerState };
 
 function state(): SchedulerState {
-  return (globalState.__tytoScheduler ??= {
+  return (globalState.__strixScheduler ??= {
     started: false,
     timers: [],
     statsRunning: false,
@@ -216,8 +216,8 @@ async function tickMinute(): Promise<void> {
 /**
  * Zur Uhrzeit der Updates: erst nachholen, was beim Angleichen an die
  * mitgelieferten Fassungen offen blieb (das geschieht auch ohne den Schalter,
- * es gehört zur laufenden Fassung von Tyto), dann Tyto selbst, wenn
- * eingeschaltet und ein neues Abbild da ist. Tyto zuletzt: es ersetzt den
+ * es gehört zur laufenden Fassung von Strix), dann Strix selbst, wenn
+ * eingeschaltet und ein neues Abbild da ist. Strix zuletzt: es ersetzt den
  * Prozess, in dem diese Schleife läuft, und der neue gleicht beim Start an,
  * was er mitbringt.
  */
@@ -225,13 +225,13 @@ async function runDailyUpdate(selfUpdate: boolean): Promise<void> {
   await alignBundled((line) => log(`Angleichen: ${line}`));
   if (!selfUpdate) return;
   const states = await checkUpdates();
-  if (states.find((entry) => entry.component === 'tyto')?.updateAvailable !== true) return;
-  log('Selbsttätiges Update von Tyto beginnt');
+  if (states.find((entry) => entry.component === 'strix')?.updateAvailable !== true) return;
+  log('Selbsttätiges Update von Strix beginnt');
   try {
-    const run = await startUpdate('tyto', systemActor());
+    const run = await startUpdate('strix', systemActor());
     await waitForUpdateRun(run.$id);
   } catch (err) {
-    log(`Selbsttätiges Update von Tyto nicht gestartet: ${err instanceof Error ? err.message : String(err)}`);
+    log(`Selbsttätiges Update von Strix nicht gestartet: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -295,7 +295,7 @@ export async function initializeScheduler(): Promise<void> {
 
   // Die erste Prüfung kurz nach dem Start, damit die Übersicht nicht sechs Stunden leer ist.
   setTimeout(() => void checkUpdates().catch(() => undefined), 20_000);
-  // Nach einem Update von Tyto bringt der neue Container HAProxy und acme.sh auf
+  // Nach einem Update von Strix bringt der neue Container HAProxy und acme.sh auf
   // seine Fassungen, nach der ersten Prüfung.
   setTimeout(() => void alignBundled((line) => log(`Angleichen: ${line}`)), 90_000);
   // Eine frische Installation bringt den Stand des Abbilds mit: gleich nachsehen.

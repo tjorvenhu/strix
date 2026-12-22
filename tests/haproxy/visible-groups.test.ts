@@ -13,11 +13,11 @@ function names(groups: Record<string, number>, surface: string | null = null): s
 }
 
 describe('visibleGroups', () => {
-  it('nennt keine, solange es nur die gibt, die Tyto selbst angelegt hat', () => {
+  it('nennt keine, solange es nur die gibt, die Strix selbst angelegt hat', () => {
     expect(names({})).toEqual([]);
     expect(names({ STANDARD: 3 })).toEqual([]);
-    expect(names({ TYTO: 1 }, 'TYTO')).toEqual([]);
-    expect(names({ TYTO: 1, STANDARD: 3 }, 'TYTO')).toEqual([]);
+    expect(names({ STRIX: 1 }, 'STRIX')).toEqual([]);
+    expect(names({ STRIX: 1, STANDARD: 3 }, 'STRIX')).toEqual([]);
   });
 
   it('nennt eine selbst angelegte, auch wenn sie die einzige oder leer ist', () => {
@@ -26,7 +26,7 @@ describe('visibleGroups', () => {
   });
 
   it('lässt die Gruppe der Oberfläche weg, außer es liegt noch anderes darin', () => {
-    expect(names({ TYTO: 1, PUBLIC: 8 }, 'TYTO')).toEqual(['PUBLIC']);
+    expect(names({ STRIX: 1, PUBLIC: 8 }, 'STRIX')).toEqual(['PUBLIC']);
     expect(names({ INTERN: 12 }, 'INTERN')).toEqual(['INTERN']);
   });
 });

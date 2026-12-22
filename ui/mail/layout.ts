@@ -1,5 +1,5 @@
 /**
- * Der Rahmen aller E-Mails von Tyto: Kopf mit Logo, Karte, Bausteine für den
+ * Der Rahmen aller E-Mails von Strix: Kopf mit Logo, Karte, Bausteine für den
  * Inhalt, Knopf, Fußzeile.
  *
  * Hellgraue Seitenfläche, weiße Karte mit 24 px Radius, Flächen in der Karte mit
@@ -24,7 +24,7 @@ import { translate, type Locale } from "@/lib/i18n"
 /**
  * Wer die Mail verschickt. Daraus entsteht die Fußzeile.
  *
- * Tyto betreibt, wer es installiert hat. Der Absender ist deshalb eine
+ * Strix betreibt, wer es installiert hat. Der Absender ist deshalb eine
  * Installation auf einem Server und keine Firma: der Fuß nennt, woher die Mail
  * kommt und warum man sie bekommt, sonst nichts.
  */
@@ -42,7 +42,7 @@ export interface MailSender {
   reason?: string
   /** Sprache der Mail. Vorgabe `de`. */
   locale?: Locale
-  /** Eigenes Aussehen der Installation. Ohne es entsteht Byte für Byte die Mail von Tyto. */
+  /** Eigenes Aussehen der Installation. Ohne es entsteht Byte für Byte die Mail von Strix. */
   brand?: MailBrand
 }
 
@@ -50,12 +50,12 @@ export interface MailSender {
  * Das eigene Aussehen: Name, Logo und Akzentfarbe aus der Darstellung.
  *
  * Der Name steht fett im Fuß und als Alternativtext am Logo. Der Satz zur
- * Herkunft („Diese Mail kommt von der Tyto-Installation …") bleibt bei
+ * Herkunft („Diese Mail kommt von der Strix-Installation …") bleibt bei
  * `MailSender.name`: er meint die Software.
  */
 export interface MailBrand {
   name?: string
-  /** Ein eigenes Logo, als Anhang wie das von Tyto (`MAIL_BRAND_LOGO_CID`). */
+  /** Ein eigenes Logo, als Anhang wie das von Strix (`MAIL_BRAND_LOGO_CID`). */
   logo?: MailBrandLogo
   /** Farben, die das Grün ersetzen. Fertig berechnet, siehe `MailAccent`. */
   accent?: MailAccent
@@ -90,14 +90,14 @@ export interface MailAccent {
 }
 
 /** Verweise auf die beiden Logo-Anhänge, die der Versand an jede Mail hängt. */
-export const MAIL_LOGO_CID = "tyto-logo"
-export const MAIL_LOGO_DARK_CID = "tyto-logo-dark"
+export const MAIL_LOGO_CID = "strix-logo"
+export const MAIL_LOGO_DARK_CID = "strix-logo-dark"
 /** Dasselbe für ein eigenes Logo aus der Darstellung. */
 export const MAIL_BRAND_LOGO_CID = "brand-logo"
 export const MAIL_BRAND_LOGO_DARK_CID = "brand-logo-dark"
 
 /**
- * Anzeigegröße des Logos (Dateien unter `public/email/`, 212 × 64, erzeugt mit
+ * Anzeigegröße des Logos (Dateien unter `public/email/`, 226 × 64, erzeugt mit
  * `assets/brand/build.mjs`). Das Logo steht frei, ohne Fläche dahinter.
  * Dafür gibt es zwei: das dunkle für helle Darstellung und das weiße, auf das
  * Programme mit dunklem Design umschalten (Media Query und `[data-ogsc]`).
@@ -106,7 +106,7 @@ export const MAIL_BRAND_LOGO_DARK_CID = "brand-logo-dark"
  * Saum, der auf Weiß nicht zu sehen ist. Das klassische Outlook bekommt nur das
  * dunkle, das weiße steht in einem Kommentar, den es überspringt.
  */
-const LOGO_SIZE = { width: 106, height: 32 } as const
+const LOGO_SIZE = { width: 113, height: 32 } as const
 
 /** Breite der Karte in Pixeln. */
 const COLUMN_WIDTH = 600
@@ -630,7 +630,7 @@ export function renderMailHtml(frame: MailFrame, sender: MailSender): string {
  * Das Grün durch die Farben der Darstellung ersetzen.
  *
  * Die Bausteine (`mailLink`, `mailButtons`, `mailNote` …) entstehen vor dem
- * Rahmen und wissen nichts vom Absender: sie schreiben die Farben von Tyto als
+ * Rahmen und wissen nichts vom Absender: sie schreiben die Farben von Strix als
  * feste Werte in `style`, `bgcolor` und `fillcolor`. Statt jedem Baustein den
  * Absender mitzugeben, tauscht der Rahmen diese Werte am Ende, und zwar nur
  * dort, wo sie als Wert stehen (`:#…` und `="#…"`): ein Text in der Mail, der

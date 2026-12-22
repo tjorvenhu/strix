@@ -12,7 +12,7 @@ import { mcpLocale } from '@/lib/mcp/locale';
  * Der MCP-Endpunkt: „Streamable HTTP" nach der Spezifikation, zustandslos.
  *
  * Anmeldung wie unter `/api/internal`: ein Service-Token
- * (`Authorization: Bearer tyto_…`), samt Bindung an Adressen und
+ * (`Authorization: Bearer strix_…`), samt Bindung an Adressen und
  * Fehlversuchszähler. Kein zweites Token-System, kein OAuth. Schreibende
  * Werkzeuge reichen `serviceActor` in den Lauf, Historie und Audit tragen den
  * Namen des Tokens. Warum es so gebaut ist: docs/mcp.md.
@@ -21,17 +21,17 @@ import { mcpLocale } from '@/lib/mcp/locale';
  * geschlossen. Es gibt keine Sitzung (`sessionIdGenerator: undefined`) und
  * keinen SSE-Strom (`enableJsonResponse`): kein Werkzeug schickt
  * Zwischenstände, und eine Sitzung im Speicher hielte nach einem Neustart von
- * Tyto nichts mehr, wovon der Client etwas wüsste.
+ * Strix nichts mehr, wovon der Client etwas wüsste.
  */
 
 /**
  * Ein 401 sagt dem Client, dass er ein Bearer-Token schicken soll
  * (RFC 6750). Ohne `resource_metadata`: es gibt kein OAuth, das ein Client
- * entdecken könnte, das Token kommt aus Tyto unter „API und MCP".
+ * entdecken könnte, das Token kommt aus Strix unter „API und MCP".
  */
 function withAuthChallenge(response: NextResponse): NextResponse {
   if (response.status === 401) {
-    response.headers.set('WWW-Authenticate', 'Bearer realm="Tyto"');
+    response.headers.set('WWW-Authenticate', 'Bearer realm="Strix"');
   }
   return response;
 }

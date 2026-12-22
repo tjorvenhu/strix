@@ -1,11 +1,11 @@
 /**
- * Was Tyto zuletzt in jede Fehlerdatei geschrieben hat: Collection
+ * Was Strix zuletzt in jede Fehlerdatei geschrieben hat: Collection
  * `page_files`, je Pfad eine Zeile mit der Prüfsumme.
  *
  * Danach entscheidet `isOwnErrorFile` (`error-pages.ts`), ob eine Datei nach
  * einem Update oder einer geänderten Darstellung ohne Rückfrage neu
  * geschrieben werden darf. Die Datei bleibt die Wahrheit: hier steht nur, was
- * Tyto hinterlassen hat, nicht was dort steht.
+ * Strix hinterlassen hat, nicht was dort steht.
  *
  * Geschrieben wird nach jedem erfolgreichen Schreibvorgang
  * (`updateErrorPages`, nach Prüfung und Reload) und beim ersten Anlegen
@@ -26,7 +26,7 @@ export function pageFileDigest(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
-/** Pfad → Prüfsumme dessen, was Tyto zuletzt dort geschrieben hat. */
+/** Pfad → Prüfsumme dessen, was Strix zuletzt dort geschrieben hat. */
 export async function writtenPageDigests(): Promise<Map<string, string>> {
   const rows = await listAll<PageFileRow>(COLLECTIONS.PAGE_FILES);
   return new Map(rows.map((row) => [row.path, row.digest]));

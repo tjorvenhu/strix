@@ -105,7 +105,7 @@ describe('parseImport: was übernommen wird', () => {
       redirect: null,
       routes: [],
     });
-    // Die bisherige Prüfung war eine andere als die von Tyto. Das steht da.
+    // Die bisherige Prüfung war eine andere als die von Strix. Das steht da.
     expect(shop.notes.join(' ')).toContain('GET /health');
   });
 
@@ -148,7 +148,7 @@ describe('parseImport: was übernommen wird', () => {
         { name: 'lb2', target: '10.0.0.42:80', weight: 1 },
       ],
     });
-    expect(lb.notes.join(' ')).toContain('TYTOSRV');
+    expect(lb.notes.join(' ')).toContain('STRIXSRV');
   });
 
   it('eine Weiche mit „or", ein Kommentar hinter der server-Zeile', () => {
@@ -200,7 +200,7 @@ describe('parseImport: was übernommen wird', () => {
 });
 
 describe('parseImport: was nicht übernommen wird, mit Grund', () => {
-  it('eine Regel für die Domain, die Tyto nicht abbildet, macht den Eintrag unvollständig', () => {
+  it('eine Regel für die Domain, die Strix nicht abbildet, macht den Eintrag unvollständig', () => {
     const admin = entry('http:admin.example.org');
     expect(admin.service).toBeNull();
     expect(admin.problems.join(' ')).toContain('Zeile 48');
@@ -217,7 +217,7 @@ describe('parseImport: was nicht übernommen wird, mit Grund', () => {
     expect(skippedAt(62)[0]).toContain('kam nie zum Zug');
   });
 
-  it('IPv6-Ziele kennt Tyto nicht', () => {
+  it('IPv6-Ziele kennt Strix nicht', () => {
     expect(entry('http:inline.example.org').problems.join(' ')).toContain('IPv6');
   });
 
@@ -316,7 +316,7 @@ describe('parseImport: Einzelheiten', () => {
     expect(r.skipped.some((s) => s.reason.includes('kam nie zum Zug'))).toBe(true);
   });
 
-  it('eine Domain, die eine Wildcard davor schon bedient: in Tyto käme sie zuerst, also nicht übernommen', () => {
+  it('eine Domain, die eine Wildcard davor schon bedient: in Strix käme sie zuerst, also nicht übernommen', () => {
     const r = frontend(
       '    acl w hdr_end(host) -i .example.org\n    acl a hdr(host) -i app.example.org\n    use_backend web if w\n    use_backend web2 if a',
       'backend web\n    server web 10.0.0.1:80\nbackend web2\n    server web 10.0.0.2:80\n'
@@ -344,7 +344,7 @@ describe('parseImport: Einzelheiten', () => {
     expect(r.entries[0].problems.join(' ')).toContain('setzt in HAProxy keine Zeile fort');
   });
 
-  it('Code 308 und eine Weiterleitung mit drop-query kennt Tyto nicht', () => {
+  it('Code 308 und eine Weiterleitung mit drop-query kennt Strix nicht', () => {
     const r = frontend(
       '    acl a hdr(host) -i a.example.org\n    acl b hdr(host) -i b.example.org\n' +
         '    http-request redirect prefix https://x.example.org code 308 if a\n' +
@@ -383,7 +383,7 @@ describe('parseImport: Einzelheiten', () => {
     expect(ok.entries[0].service?.responseHeaders).toEqual([{ name: 'X-Rate', value: '100%' }]);
   });
 
-  it('Parameter auf der server-Zeile, die Tyto nicht schreibt, machen den Eintrag nicht übernehmbar', () => {
+  it('Parameter auf der server-Zeile, die Strix nicht schreibt, machen den Eintrag nicht übernehmbar', () => {
     const r = frontend(
       '    acl a hdr(host) -i a.example.org\n    use_backend web if a',
       'backend web\n    server web 10.0.0.1:443 check inter 2s ssl verify none\n'
@@ -428,7 +428,7 @@ describe('parseImport: Einzelheiten', () => {
 
     it('verify required gegen eine hinterlegte Zertifizierungsstelle: übernommen, mit ihrem Namen', () => {
       for (const sni of ['req.hdr(host)', 'req.hdr(host),field(1,:)']) {
-        const e = one(`server web 10.0.0.1:443 ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem sni ${sni}`);
+        const e = one(`server web 10.0.0.1:443 ssl verify required ca-file /etc/haproxy/strix-ca/intern-root.pem sni ${sni}`);
         expect(e.problems, sni).toEqual([]);
         expect(e.service?.backendTls, sni).toBe('ca:intern-root');
         expect(e.extras, sni).toContain('HTTPS zum Ziel, Zertifikat geprüft gegen intern-root');
@@ -439,8 +439,8 @@ describe('parseImport: Einzelheiten', () => {
       const cases: [string, string, string][] = [
         ['ca-file @system-ca sni str(intern.lan)', 'verify', 'intern.lan'],
         ['ca-file @system-ca sni str(Intern.LAN) verifyhost intern.lan', 'verify', 'intern.lan'],
-        ['ca-file /etc/haproxy/tyto-ca/intern-root.pem sni str(app01.intern.example)', 'ca:intern-root', 'app01.intern.example'],
-        ['verifyhost app01.intern.example ca-file /etc/haproxy/tyto-ca/intern-root.pem sni str(app01.intern.example) check-sni app01.intern.example', 'ca:intern-root', 'app01.intern.example'],
+        ['ca-file /etc/haproxy/strix-ca/intern-root.pem sni str(app01.intern.example)', 'ca:intern-root', 'app01.intern.example'],
+        ['verifyhost app01.intern.example ca-file /etc/haproxy/strix-ca/intern-root.pem sni str(app01.intern.example) check-sni app01.intern.example', 'ca:intern-root', 'app01.intern.example'],
       ];
       for (const [words, tls, host] of cases) {
         const e = one(`server web 10.0.0.1:443 ssl verify required ${words}`);
@@ -473,11 +473,11 @@ describe('parseImport: Einzelheiten', () => {
       expect(e.problems.join(' ')).toContain('verschiedene Namen');
     });
 
-    it('eine Prüfung, die Tyto anders hielte, wird nicht übernommen', () => {
+    it('eine Prüfung, die Strix anders hielte, wird nicht übernommen', () => {
       const cases: [string, string][] = [
         ['server web 10.0.0.1:443 ssl verify required ca-file /etc/ssl/intern.pem sni req.hdr(host)', 'liegt nicht bei den hinterlegten Zertifizierungsstellen'],
-        ['server web 10.0.0.1:443 ssl verify required ca-file /etc/haproxy/tyto-ca/Intern.pem sni req.hdr(host)', 'liegt nicht bei den hinterlegten Zertifizierungsstellen'],
-        ['server web 10.0.0.1:443 ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem', 'anders geprüft'],
+        ['server web 10.0.0.1:443 ssl verify required ca-file /etc/haproxy/strix-ca/Intern.pem sni req.hdr(host)', 'liegt nicht bei den hinterlegten Zertifizierungsstellen'],
+        ['server web 10.0.0.1:443 ssl verify required ca-file /etc/haproxy/strix-ca/intern-root.pem', 'anders geprüft'],
         ['server web 10.0.0.1:443 ssl verify required ca-file @system-ca', 'anders geprüft'],
         ['server web 10.0.0.1:443 ssl verify required ca-file @system-ca sni ssl_fc_sni', 'anders geprüft'],
         ['server web 10.0.0.1:443 ssl verify required ca-file @system-ca sni str(intern.lan) verifyhost anders.lan', 'verschiedene Namen'],
@@ -521,7 +521,7 @@ describe('parseImport: Einzelheiten', () => {
       expect(e.service?.routes[0]).toMatchObject({ name: 'api', check: true, backendTls: 'insecure' });
     });
 
-    it('wird so geschrieben, dass Tyto es wieder liest und bearbeiten kann', () => {
+    it('wird so geschrieben, dass Strix es wieder liest und bearbeiten kann', () => {
       const e = one('server web 10.0.0.1:8006 check ssl verify none sni req.hdr(host)');
       const input = { ...e.service!, scope: 'IMPORTIERT', id: 'web' };
       const service = parseHaproxyConfig(addService(FRESH, input)).find((s) => s.id === 'web')!;
@@ -544,7 +544,7 @@ describe('parseImport: Einzelheiten', () => {
     expect(r.entries[0].problems.join(' ')).toContain('eine Stunde');
   });
 
-  it('TCP an eine feste Adresse gebunden: Tyto bände breiter', () => {
+  it('TCP an eine feste Adresse gebunden: Strix bände breiter', () => {
     const r = parseImport('listen db\n    mode tcp\n    bind 10.0.0.5:5432\n    server db 10.0.0.70:5432\n');
     expect(r.entries[0].problems.join(' ')).toContain('bestimmte Adresse');
   });
@@ -580,7 +580,7 @@ describe('parseImport: Einzelheiten', () => {
   });
 });
 
-describe('assessImport: gegen den Stand von Tyto', () => {
+describe('assessImport: gegen den Stand von Strix', () => {
   it('in einer frischen Installation ist alles Übernehmbare übernehmbar, mit Kennungen ohne Doppel', () => {
     const assessed = assessImport(RESULT.entries, env());
     const ready = assessed.filter((e) => e.state === 'ready');

@@ -1,6 +1,6 @@
 /**
  * Öffentliche Sperrlisten: Adressen und Netze, von denen erfahrungsgemäß nur Angriffe
- * kommen. Tyto holt sie täglich, HAProxy lädt sie als Datei (`acl … src -f`).
+ * kommen. Strix holt sie täglich, HAProxy lädt sie als Datei (`acl … src -f`).
  *
  * Rein: was eine Quelle liefert, wird hier geprüft, bevor es eine Datei wird. Eine
  * kaputte oder gekaperte Liste darf niemanden aussperren, der nicht darauf gehört:
@@ -68,7 +68,7 @@ export function parseBlocklist(body: string): string[] {
 
 /** Der Kopf nennt Stand und Zahl: so weiß die Oberfläche beides, ohne sie anderswo zu führen. */
 export function blocklistContent(source: BlocklistSource, entries: readonly string[], at: Date): string {
-  return `# Von Tyto geschrieben. Quelle: ${source.homepage}\n# Stand: ${at.toISOString()}, Einträge: ${entries.length}\n${entries.join('\n')}\n`;
+  return `# Von Strix geschrieben. Quelle: ${source.homepage}\n# Stand: ${at.toISOString()}, Einträge: ${entries.length}\n${entries.join('\n')}\n`;
 }
 
 export function readBlocklistHead(text: string): { at: string; entries: number } | null {

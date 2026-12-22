@@ -26,7 +26,7 @@ const machine = vi.hoisted(() => ({
 }));
 
 const CFG = '/etc/haproxy/haproxy.cfg';
-const DIR = '/etc/haproxy/tyto-ca';
+const DIR = '/etc/haproxy/strix-ca';
 
 /** `'a' 'b'` in seine Wörter zerlegen: `buildCommand` setzt jedes Argument in einfache Anführungszeichen. */
 function words(command: string): string[] {
@@ -85,7 +85,7 @@ vi.mock('@/lib/ssh', () => ({
       machine.log.push('check');
       return out(machine.checkCode === 0 ? 'Configuration file is valid' : 'unable to load CA file', machine.checkCode);
     }
-    if (command === "'tyto-reload'") {
+    if (command === "'strix-reload'") {
       machine.log.push('reload');
       return out('', machine.reloadCode);
     }
@@ -261,7 +261,7 @@ describe('entfernen', () => {
     machine.files.set(CFG, `${BASE}\nbackend von_hand\n    server s 10.0.0.9:443 ssl verify required ca-file ${FILE} verifyhost x.lan\n`);
     const answer = await refused(removeBackendCa(server, 'intern'));
     expect(answer.status).toBe(409);
-    expect(answer.text).toContain('in einer Zeile, die Tyto nicht geschrieben hat');
+    expect(answer.text).toContain('in einer Zeile, die Strix nicht geschrieben hat');
     expect(machine.files.has(FILE)).toBe(true);
   });
 

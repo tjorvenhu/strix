@@ -1,14 +1,14 @@
 /**
  * acme.sh einrichten und aktuell halten.
  *
- * Niemand soll acme.sh von Hand auf der Maschine einrichten müssen: Tyto macht
+ * Niemand soll acme.sh von Hand auf der Maschine einrichten müssen: Strix macht
  * das selbst. `lib/haproxy/` setzt ein eingerichtetes acme.sh voraus und tut
  * damit den Rest (ausstellen, ausrollen, entfernen).
  *
  * acme.sh liegt in einem Volume unter `/root/.acme.sh`, zusammen mit Konto,
  * Zertifikaten und Erneuerungseinträgen. Das Abbild bringt eine feste Fassung
  * unter `/opt/acme.sh` mit (`lib/updates/bundle.json`), aus der beim ersten
- * Start installiert wird. Mit einem neuen Abbild von Tyto zieht Tyto sie nach
+ * Start installiert wird. Mit einem neuen Abbild von Strix zieht Strix sie nach
  * (`installBundledAcme`), von GitHub holt es nichts.
  */
 
@@ -20,20 +20,20 @@ import { TRUST_SYNC } from './haproxy/dns-credentials';
 
 export const ACME_HOME = '/root/.acme.sh';
 export const ACME = `${ACME_HOME}/acme.sh`;
-const ACME_SOURCE = process.env.TYTO_ACME_SOURCE || '/opt/acme.sh';
+const ACME_SOURCE = process.env.STRIX_ACME_SOURCE || '/opt/acme.sh';
 
 /**
  * Die Vorgabe für die Zertifizierungsstelle, wenn unter „Allgemein" kein
  * eigener ACME-Server eingestellt ist: ein Name, den acme.sh kennt
- * (`letsencrypt`, `letsencrypt_test`, `zerossl`) aus `TYTO_ACME_SERVER`, sonst
- * Let's Encrypt. `letsencrypt_test` ist der Weg, Tyto auszuprobieren, ohne das
+ * (`letsencrypt`, `letsencrypt_test`, `zerossl`) aus `STRIX_ACME_SERVER`, sonst
+ * Let's Encrypt. `letsencrypt_test` ist der Weg, Strix auszuprobieren, ohne das
  * Kontingent von Let's Encrypt anzufassen.
  *
  * Für einen Antrag gilt nicht diese Funktion, sondern `challengeFor` in
  * `lib/settings.ts`: dort steht die Einstellung vor der Umgebung.
  */
 export function acmeServer(): string {
-  return process.env.TYTO_ACME_SERVER?.trim() || DEFAULT_ACME_SERVER;
+  return process.env.STRIX_ACME_SERVER?.trim() || DEFAULT_ACME_SERVER;
 }
 
 export interface AcmeStatus {
@@ -92,7 +92,7 @@ export async function ensureAcme(email: string | null): Promise<{ ok: boolean; d
     `chmod 600 ${shellEscape(`${ACME_HOME}/account.conf`)}`,
   ];
   // Nur bei der Installation: wer danach eine andere Zertifizierungsstelle
-  // einstellt, soll sie nicht bei jedem Start von Tyto wieder verlieren.
+  // einstellt, soll sie nicht bei jedem Start von Strix wieder verlieren.
   if (!status.installed) {
     steps.unshift(buildCommand([ACME, '--home', ACME_HOME, '--set-default-ca', '--server', acmeServer()]));
   }
@@ -126,7 +126,7 @@ export async function ensureAcme(email: string | null): Promise<{ ok: boolean; d
  * angemeldet hat.
  *
  * Der HMAC-Schlüssel geht über stdin (`registerAccountScript`). acme.sh legt
- * ihn danach selbst in seiner `ca.conf` zu diesem Server ab; Tyto speichert ihn
+ * ihn danach selbst in seiner `ca.conf` zu diesem Server ab; Strix speichert ihn
  * nirgends.
  */
 export async function registerAcmeAccount(
@@ -160,7 +160,7 @@ export async function renewCertificates(): Promise<{ ok: boolean; output: string
 
 /**
  * acme.sh im Volume auf die Fassung unter `/opt/acme.sh` bringen, die das
- * Abbild von Tyto mitbringt (`lib/updates/bundle.json`). Nicht `--upgrade`:
+ * Abbild von Strix mitbringt (`lib/updates/bundle.json`). Nicht `--upgrade`:
  * das holte den neuesten Stand von GitHub, ungeprüft (acme.sh 3.1.8 lehnte
  * auf diesem Weg über Nacht jeden Antrag mit ec-256 ab).
  *

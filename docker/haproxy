@@ -1,4 +1,4 @@
 #!/bin/sh
-# `haproxy` im Tyto-Container: führt das Kommando im HAProxy-Container aus,
+# `haproxy` im Strix-Container: führt das Kommando im HAProxy-Container aus,
 # also mit genau der Fassung, die die Konfiguration danach laden muss.
-exec node /app/bin/tyto-ctl.mjs haproxy "$@"
+exec node /app/bin/strix-ctl.mjs haproxy "$@"

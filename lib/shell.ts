@@ -1,7 +1,7 @@
 /**
  * Shell command construction.
  *
- * Every command Tyto runs is built here. The API takes argv arrays, never a
+ * Every command Strix runs is built here. The API takes argv arrays, never a
  * pre-built string, because a `command: string` parameter invites callers to
  * concatenate untrusted input into it — and a domain or path typed into a form
  * then ends up as shell syntax in a command running as root.
@@ -46,7 +46,7 @@ export function withEnv(env: Record<string, string>, argv: string[]): string {
  * command output that happens to contain the same text on its own line —
  * splitting on it is only safe because we control every command in the batch.
  */
-export const SECTION_SEP = '---TYTO_SEP---';
+export const SECTION_SEP = '---STRIX_SEP---';
 
 export function batchCommands(commands: string[]): string {
   return commands.join(`; echo ${shellEscape(SECTION_SEP)}; `);
@@ -60,7 +60,7 @@ export function splitSections(stdout: string, expected: number): string[] {
 }
 
 /** Marker for a heredoc body. Quoted at the `<<`, so nothing inside is expanded. */
-export const HEREDOC_DELIMITER = 'TYTO_STDIN_EOF';
+export const HEREDOC_DELIMITER = 'STRIX_STDIN_EOF';
 
 /**
  * Feed `body` to a command on stdin instead of passing it as an argument.

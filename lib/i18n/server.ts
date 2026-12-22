@@ -2,7 +2,7 @@
  * Die Sprache einer Anfrage, auf dem Server: Server-Komponenten, Routen und
  * `handleError` (`lib/api.ts`).
  *
- * Reihenfolge: die Wahl am Konto der Sitzung, sonst das Cookie `tyto-lang`,
+ * Reihenfolge: die Wahl am Konto der Sitzung, sonst das Cookie `strix-lang`,
  * sonst `Accept-Language`. Außerhalb einer Anfrage (Start, Scheduler, Tests)
  * gibt es keine Kopfzeilen: dann Deutsch.
  *

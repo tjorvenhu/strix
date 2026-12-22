@@ -4,7 +4,7 @@
  * `init-addr last,libc,none` (Grundkonfiguration) lässt HAProxy trotzdem starten, das Ziel
  * bleibt aber abgeschaltet, bis neu geladen wird. Der übliche Fall ist ein Neustart des
  * Servers: HAProxy ist schneller oben als der DNS-Server im Netz. Der Scheduler fragt
- * deshalb jede Minute nach, und sobald ein solcher Name eine Adresse hat, lädt Tyto neu.
+ * deshalb jede Minute nach, und sobald ein solcher Name eine Adresse hat, lädt Strix neu.
  */
 
 import { lookup } from 'node:dns/promises';
@@ -43,7 +43,7 @@ export async function reloadWhenResolved(): Promise<boolean> {
   const back = found.filter(Boolean);
   if (back.length === 0) return false;
   const result = await withProxyLockLocal(LOCAL_SERVER_ID, async () =>
-    sshExec(await getSSHConfig(server), buildCommand(['tyto-reload']), 90_000)
+    sshExec(await getSSHConfig(server), buildCommand(['strix-reload']), 90_000)
   );
   console.log(`[haproxy] Wieder auflösbar: ${back.join(', ')}. ${result.code === 0 ? 'Neu geladen.' : 'Neuladen gescheitert.'}`);
   return result.code === 0;

@@ -157,7 +157,7 @@ export default function ReverseProxyImportPage() {
       notify({
         variant: 'error',
         title: t('Vorschau fehlgeschlagen'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setPreviewing(false);
@@ -275,7 +275,7 @@ export default function ReverseProxyImportPage() {
       notify({
         variant: 'error',
         title: t('Import nicht gestartet'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setStarting(false);
@@ -307,7 +307,7 @@ export default function ReverseProxyImportPage() {
         </div>
         <div className="card-body">
           {inputError && <div className="alert alert-danger"><ErrorNote text={inputError} /></div>}
-          <div className="tyto-inline-actions">
+          <div className="strix-inline-actions">
             <button
               type="button"
               className="btn btn-secondary"
@@ -347,7 +347,7 @@ export default function ReverseProxyImportPage() {
               }}
             />
           </div>
-          <div className="tyto-inline-actions">
+          <div className="strix-inline-actions">
             <button
               type="button"
               className="btn btn-primary"
@@ -368,7 +368,7 @@ export default function ReverseProxyImportPage() {
         <>
           <div className="alert alert-info sys-block">
             {t(
-              'Globale Abschnitte (global, defaults), TLS-Einstellungen und die bind-Zeilen der Frontends werden nicht übernommen: Tyto bringt eigene mit. Übernommen werden Domains, Ziele und TCP-Ports, und nur, wo sie sich in Tyto genauso verhalten wie bisher.'
+              'Globale Abschnitte (global, defaults), TLS-Einstellungen und die bind-Zeilen der Frontends werden nicht übernommen: Strix bringt eigene mit. Übernommen werden Domains, Ziele und TCP-Ports, und nur, wo sie sich in Strix genauso verhalten wie bisher.'
             )}
           </div>
 
@@ -492,7 +492,7 @@ export default function ReverseProxyImportPage() {
               <div className="empty-state">
                 <FileInput size={40} />
                 <h3>{t('Nichts gefunden')}</h3>
-                <p>{t('In dem Text steht kein Frontend mit Domains und kein TCP-Port, den Tyto übernehmen könnte.')}</p>
+                <p>{t('In dem Text steht kein Frontend mit Domains und kein TCP-Port, den Strix übernehmen könnte.')}</p>
               </div>
             ) : (
               <div className="table-wrap">
@@ -535,7 +535,7 @@ export default function ReverseProxyImportPage() {
               </div>
             )}
 
-            <div className="tyto-inline-actions" style={{ marginTop: 16 }}>
+            <div className="strix-inline-actions" style={{ marginTop: 16 }}>
               <button
                 type="button"
                 className="btn btn-primary"

@@ -13,14 +13,14 @@ describe('maskSecrets', () => {
       for (const secret of Object.values(lock)) expect(line).not.toContain(secret);
     }
     // Woran man die Regel erkennt, bleibt stehen.
-    expect(lines[0]).toBe('acl pass_app req.cook(tyto_lock_app) -m str ***');
-    expect(lines.join('\n')).toContain('file /etc/haproxy/tyto-lock/lock.html');
+    expect(lines[0]).toBe('acl pass_app req.cook(strix_lock_app) -m str ***');
+    expect(lines.join('\n')).toContain('file /etc/haproxy/strix-lock/lock.html');
   });
 
   it('blendet den Schlüssel der Bot-Prüfung aus und lässt die Regeln sonst stehen', () => {
     // Base64 mit allen Sonderzeichen: mit dem Schlüssel ließe sich jede Aufgabe vorab lösen.
     const botKey = 'q+/Zx8Kd3vT1nB5hYw7RsLm2PcE9uGfA4jXoQ6iMtk0=';
-    const state = { ...DEFAULT_SHIELD, probes: 'block' as const, ban: { hits: 5, duration: '1h' as const }, bot: 'always' as const, botKey, freeHost: 'tyto.example.org' };
+    const state = { ...DEFAULT_SHIELD, probes: 'block' as const, ban: { hits: 5, duration: '1h' as const }, bot: 'always' as const, botKey, freeHost: 'strix.example.org' };
     const lines = shieldLines(state, 'admin_ips', true);
     const keyed = lines.filter((line) => line.includes(botKey));
     expect(keyed.length).toBeGreaterThan(0);
@@ -55,7 +55,7 @@ describe('maskSecrets', () => {
     const text = renderBaseConfig({ ipv6: true, errorStatuses: [404, 503] });
     for (const line of text.split('\n')) expect(maskSecrets(line)).toBe(line);
     for (const line of [
-      '    server server1 10.0.0.5:8443 check ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem',
+      '    server server1 10.0.0.5:8443 check ssl verify required ca-file /etc/haproxy/strix-ca/intern-root.pem',
       '    acl host_app hdr(host) -i app.example.org',
       '    http-response set-header Strict-Transport-Security "max-age=31536000; includeSubDomains"',
       '    use_backend app if host_app',

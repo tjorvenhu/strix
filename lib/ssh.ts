@@ -1,7 +1,7 @@
 /**
  * Kommandos auf der Maschine ausführen.
  *
- * Trotz des Namens gibt es hier kein SSH. Tyto läuft auf der Maschine, die es
+ * Trotz des Namens gibt es hier kein SSH. Strix läuft auf der Maschine, die es
  * verwaltet: der Container teilt sich `/etc/haproxy`, die Sockets und das Log
  * über Volumes mit dem HAProxy-Container. „Auf der Maschine" heißt also: in
  * diesem Container, und jedes Kommando läuft lokal.
@@ -63,7 +63,7 @@ export function localExec(
     let script: string | null = null;
     let args: string[];
     if (Buffer.byteLength(command) > INLINE_LIMIT) {
-      script = path.join(os.tmpdir(), `tyto-${randomBytes(8).toString('hex')}.sh`);
+      script = path.join(os.tmpdir(), `strix-${randomBytes(8).toString('hex')}.sh`);
       fs.writeFileSync(script, command, { mode: 0o600 });
       args = [script];
     } else {

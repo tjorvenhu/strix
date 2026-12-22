@@ -19,25 +19,25 @@ const current = { notifyEvents: withDefaults({}).notifyEvents };
 
 describe('normalizePublicUrl', () => {
   it('nimmt https mit Domain und speichert sie klein, ohne Schrägstrich am Ende', () => {
-    expect(normalizePublicUrl('https://tyto.example.org')).toBe('https://tyto.example.org');
-    expect(normalizePublicUrl('  https://Tyto.Example.ORG/  ')).toBe('https://tyto.example.org');
-    expect(normalizePublicUrl('HTTPS://tyto.example.org')).toBe('https://tyto.example.org');
+    expect(normalizePublicUrl('https://strix.example.org')).toBe('https://strix.example.org');
+    expect(normalizePublicUrl('  https://Strix.Example.ORG/  ')).toBe('https://strix.example.org');
+    expect(normalizePublicUrl('HTTPS://strix.example.org')).toBe('https://strix.example.org');
   });
 
   it('behält einen eigenen Port und lässt den üblichen weg', () => {
-    expect(normalizePublicUrl('https://tyto.example.org:8443')).toBe('https://tyto.example.org:8443');
-    expect(normalizePublicUrl('https://tyto.example.org:443')).toBe('https://tyto.example.org');
+    expect(normalizePublicUrl('https://strix.example.org:8443')).toBe('https://strix.example.org:8443');
+    expect(normalizePublicUrl('https://strix.example.org:443')).toBe('https://strix.example.org');
   });
 
   it.each([
-    ['http://tyto.example.org', 'https://'],
-    ['tyto.example.org', 'https://'],
-    ['ftp://tyto.example.org', 'https://'],
-    ['https://tyto.example.org/admin', 'ohne Pfad'],
-    ['https://tyto.example.org/?a=1', 'ohne Pfad'],
-    ['https://tyto.example.org/#oben', 'ohne Pfad'],
-    ['https://tyto.example.org?', 'ohne Pfad'],
-    ['https://benutzer:geheim@tyto.example.org', 'Zugangsdaten'],
+    ['http://strix.example.org', 'https://'],
+    ['strix.example.org', 'https://'],
+    ['ftp://strix.example.org', 'https://'],
+    ['https://strix.example.org/admin', 'ohne Pfad'],
+    ['https://strix.example.org/?a=1', 'ohne Pfad'],
+    ['https://strix.example.org/#oben', 'ohne Pfad'],
+    ['https://strix.example.org?', 'ohne Pfad'],
+    ['https://benutzer:geheim@strix.example.org', 'Zugangsdaten'],
     ['https://192.168.1.10', 'Domainnamen'],
     ['https://[::1]', 'Domainnamen'],
     ['https://', 'gültige Adresse'],
@@ -53,25 +53,25 @@ describe('publicOrigin und publicHost', () => {
   });
 
   it('trennen Herkunft und Domain', () => {
-    const settings = { publicUrl: 'https://tyto.example.org:8443' };
-    expect(publicOrigin(settings)).toBe('https://tyto.example.org:8443');
-    expect(publicHost(settings)).toBe('tyto.example.org');
+    const settings = { publicUrl: 'https://strix.example.org:8443' };
+    expect(publicOrigin(settings)).toBe('https://strix.example.org:8443');
+    expect(publicHost(settings)).toBe('strix.example.org');
   });
 
   it('trauen einem gespeicherten Wert nicht blind', () => {
-    expect(publicOrigin({ publicUrl: 'http://tyto.example.org' })).toBeNull();
+    expect(publicOrigin({ publicUrl: 'http://strix.example.org' })).toBeNull();
     expect(publicHost({ publicUrl: 'kein-url' })).toBeNull();
   });
 });
 
 describe('settingsPatch', () => {
   it('normalisiert die Adresse und nimmt leer als entfernt', () => {
-    expect(settingsPatch({ publicUrl: 'https://Tyto.example.org/' }, current, encryptPass).publicUrl).toBe(
-      'https://tyto.example.org'
+    expect(settingsPatch({ publicUrl: 'https://Strix.example.org/' }, current, encryptPass).publicUrl).toBe(
+      'https://strix.example.org'
     );
     expect(settingsPatch({ publicUrl: '  ' }, current, encryptPass).publicUrl).toBeNull();
     expect(settingsPatch({ publicUrl: null }, current, encryptPass).publicUrl).toBeNull();
-    expect(() => settingsPatch({ publicUrl: 'http://tyto.example.org' }, current, encryptPass)).toThrow();
+    expect(() => settingsPatch({ publicUrl: 'http://strix.example.org' }, current, encryptPass)).toThrow();
   });
 
   it('verschlüsselt ein neues Passwort und speichert es nie im Klartext', () => {
@@ -93,8 +93,8 @@ describe('settingsPatch', () => {
     expect(() => settingsPatch({ smtpPort: 70000 }, current, encryptPass)).toThrow('Port');
     expect(() => settingsPatch({ smtpPort: 58.7 }, current, encryptPass)).toThrow('Port');
     expect(() => settingsPatch({ smtpSecurity: 'ssl' as never }, current, encryptPass)).toThrow('Verschlüsselung');
-    expect(settingsPatch({ mailFrom: 'Tyto <tyto@example.org>' }, current, encryptPass).mailFrom).toBe(
-      'Tyto <tyto@example.org>'
+    expect(settingsPatch({ mailFrom: 'Strix <strix@example.org>' }, current, encryptPass).mailFrom).toBe(
+      'Strix <strix@example.org>'
     );
     expect(() => settingsPatch({ mailFrom: 'kein absender' }, current, encryptPass)).toThrow('Absender');
   });

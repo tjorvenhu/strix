@@ -71,12 +71,12 @@ describe('Gruppen der Seitenleiste', () => {
     const nav = await load();
     nav.setNavGroupClosed(SYSTEM, true, null);
     nav.setNavGroupClosed(PROXY, true, null);
-    expect(JSON.parse(local.getItem('tyto-sidebar-groups-v1') ?? '')).toEqual([SYSTEM, PROXY]);
+    expect(JSON.parse(local.getItem('strix-sidebar-groups-v1') ?? '')).toEqual([SYSTEM, PROXY]);
     expect(nav.navGroupClosed(nav.readNavGroups(), SYSTEM, 'gruppeuebersicht', '/dashboard')).toBe(true);
 
     nav.setNavGroupClosed(SYSTEM, false, null);
     nav.setNavGroupClosed(PROXY, false, null);
-    expect(local.getItem('tyto-sidebar-groups-v1')).toBeNull();
+    expect(local.getItem('strix-sidebar-groups-v1')).toBeNull();
   });
 
   it('liefert dasselbe Objekt, solange sich nichts ändert', async () => {
@@ -148,15 +148,15 @@ describe('Gruppen der Seitenleiste', () => {
     nav.setNavGroupClosed(SYSTEM, true, '/updates');
     nav.setNavGroupClosed(SYSTEM, false, '/updates');
     expect(nav.readNavGroups()).toEqual({ collapsed: [], held: null });
-    expect(session.getItem('tyto-sidebar-held-v1')).toBeNull();
+    expect(session.getItem('strix-sidebar-held-v1')).toBeNull();
   });
 
   it('übersteht einen kaputten gespeicherten Stand', async () => {
-    local.setItem('tyto-sidebar-groups-v1', '{"nicht":"eine Liste"');
+    local.setItem('strix-sidebar-groups-v1', '{"nicht":"eine Liste"');
     const nav = await load();
     expect(nav.readNavGroups().collapsed).toEqual([]);
 
-    local.setItem('tyto-sidebar-groups-v1', JSON.stringify([SYSTEM, 7, null]));
+    local.setItem('strix-sidebar-groups-v1', JSON.stringify([SYSTEM, 7, null]));
     expect(nav.readNavGroups().collapsed).toEqual([SYSTEM]);
   });
 

@@ -31,10 +31,10 @@ interface CheckState {
   targets: Map<string, Streak>;
 }
 
-const globalState = globalThis as unknown as { __tytoNotifyChecks?: CheckState };
+const globalState = globalThis as unknown as { __strixNotifyChecks?: CheckState };
 
 function state(): CheckState {
-  const s = (globalState.__tytoNotifyChecks ??= { running: false, haproxy: new Map(), targets: new Map() });
+  const s = (globalState.__strixNotifyChecks ??= { running: false, haproxy: new Map(), targets: new Map() });
   return s;
 }
 

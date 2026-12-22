@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Sicherheitslücke melden · Report a vulnerability
-    url: https://github.com/tjorvenhu/tyto/security/advisories/new
+    url: https://github.com/tjorvenhu/strix/security/advisories/new
     about: Vertraulich, nicht als öffentliches Issue · Private, not as a public issue
   - name: Anleitung · Documentation
-    url: https://github.com/tjorvenhu/tyto#readme
+    url: https://github.com/tjorvenhu/strix#readme
     about: Installation, Einrichtung und Fehlerbehebung · Installation, setup and troubleshooting

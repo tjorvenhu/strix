@@ -4,7 +4,7 @@ import { checkUpdatesNow, updatesOverview } from '@/lib/updates/actions';
 
 /**
  * Der Stand der Updates, wie ihn die Seite „Updates" zeigt: je Bestandteil
- * (`haproxy`, `tyto`, `acme`) die laufende und die neueste Fassung, die
+ * (`haproxy`, `strix`, `acme`) die laufende und die neueste Fassung, die
  * letzten Läufe, die Schalter für selbsttätige Updates.
  *
  * `?check=1` fragt vorher die Registries und GitHub, wie „Jetzt prüfen".

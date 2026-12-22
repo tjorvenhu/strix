@@ -47,8 +47,8 @@ function kindOf(keyword: string, path: string): ReferenceKind {
 /**
  * Die Dateien und Ordner unter `/etc/haproxy`, die HAProxy beim Laden liest.
  *
- * Nur dieser Ordner: er ist der, den Tyto und HAProxy teilen. Was sonst wo im
- * Abbild von HAProxy liegt, sieht Tyto nicht und behauptet darüber nichts, das
+ * Nur dieser Ordner: er ist der, den Strix und HAProxy teilen. Was sonst wo im
+ * Abbild von HAProxy liegt, sieht Strix nicht und behauptet darüber nichts, das
  * sagt `haproxy -c`.
  */
 export function referencedFiles(config: string): FileReference[] {

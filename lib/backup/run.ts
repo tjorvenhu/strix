@@ -3,9 +3,9 @@
  * Ordner auf dem Server.
  *
  * Im Archiv:
- *  - `manifest.json`  Fassung von Tyto, Zeitpunkt, Fingerabdruck des Schlüssels
+ *  - `manifest.json`  Fassung von Strix, Zeitpunkt, Fingerabdruck des Schlüssels
  *                     (`./manifest.ts`, seit 0.5)
- *  - `database.sql`   die Datenbank von Tyto (Konten, Einstellungen, Historie)
+ *  - `database.sql`   die Datenbank von Strix (Konten, Einstellungen, Historie)
  *  - `data/`          `secrets.json`, der Schlüssel zu den verschlüsselten Werten
  *  - `haproxy/`       `/etc/haproxy`: Konfiguration, Zertifikate, Fehlerseiten
  *  - `.acme.sh/`      acme.sh mit Konto, Zertifikaten und Erneuerungseinträgen
@@ -21,8 +21,8 @@
  *
  * Der Ordner liegt auf dem Server, nicht im Container, und er wird in der
  * Oberfläche eingestellt. Ein Container kann sich nachträglich keinen Ordner
- * einbinden. Also startet Tyto für jeden Lauf einen zweiten Container aus dem
- * eigenen Abbild, der die Volumes von Tyto (nur lesend) und den Ordner bekommt
+ * einbinden. Also startet Strix für jeden Lauf einen zweiten Container aus dem
+ * eigenen Abbild, der die Volumes von Strix (nur lesend) und den Ordner bekommt
  * und nichts tut, als das Archiv zu schreiben und alte wegzuräumen. So braucht
  * es für einen anderen Ordner weder eine Änderung an Compose noch einen Neustart.
  *
@@ -42,7 +42,7 @@
  * Werten bleiben deutsch (docs/i18n.md).
  */
 
-import { OLD_NAME } from '@/bin/legacy-name.mjs';
+import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createDocument, deleteWhere, getDocument, listDocuments, updateDocument, Query } from '../db';
@@ -86,7 +86,7 @@ export interface BackupActor {
 
 /**
  * Wohin ein Archiv geht: in den eingestellten Ordner auf dem Server, oder,
- * nur vor dem Zurückspielen und ohne Ordner, in den Daten-Ordner von Tyto.
+ * nur vor dem Zurückspielen und ohne Ordner, in den Daten-Ordner von Strix.
  */
 export type BackupTarget =
   | { kind: 'folder'; hostPath: string; keep: number; prune: boolean }
@@ -111,7 +111,7 @@ const STAGING = '.backup-staging';
  * nicht schon da liegt.
  */
 const KEY_FILE = '.backup-passphrase';
-const LIST_MARK = '---TYTO-BACKUP-LIST---';
+const LIST_MARK = '---STRIX-BACKUP-LIST---';
 const HELPER_TIMEOUT_MS = 20 * 60 * 1000;
 
 /**
@@ -122,40 +122,40 @@ const HELPER_TIMEOUT_MS = 20 * 60 * 1000;
  */
 export const BEFORE_RESTORE_SUFFIX = '-vor-ruecksicherung';
 /** Ohne eingestellten Ordner: eine Datei im Daten-Ordner, die vorige wird ersetzt. */
-export const BEFORE_RESTORE_DATA_FILE = 'tyto-before-restore.tar.gz';
+export const BEFORE_RESTORE_DATA_FILE = 'strix-before-restore.tar.gz';
 
 /** Archive von vor der Umbenennung zählen mit: beim Anzeigen, Zurückspielen und Aufräumen. */
-const ARCHIVE_PREFIX = `(tyto|${OLD_NAME})-backup-`;
+const ARCHIVE_PREFIX = `(${['strix', ...OLD_NAMES.map(({ name }) => name)].join('|')})-backup-`;
 const ARCHIVE_NAME = new RegExp(`^${ARCHIVE_PREFIX}\\d{8}-\\d{6}(?:-vor-ruecksicherung)?\\.tar\\.gz(?:\\.gpg)?$`);
 
-/** Ein Archiv von Tyto im Ordner, mit oder ohne Zusatz, verschlüsselt oder nicht. */
+/** Ein Archiv von Strix im Ordner, mit oder ohne Zusatz, verschlüsselt oder nicht. */
 export function isBackupArchiveName(name: string): boolean {
   return ARCHIVE_NAME.test(name);
 }
 
-const globalLock = globalThis as unknown as { __tytoBackupRunning?: boolean };
+const globalLock = globalThis as unknown as { __strixBackupRunning?: boolean };
 
 export function backupRunning(): boolean {
-  return Boolean(globalLock.__tytoBackupRunning);
+  return Boolean(globalLock.__strixBackupRunning);
 }
 
 /** Die Sperre, die auch das Zurückspielen für seine Sicherung nimmt. `false`, wenn sie schon vergeben ist. */
 export function claimBackupLock(): boolean {
-  if (globalLock.__tytoBackupRunning) return false;
-  globalLock.__tytoBackupRunning = true;
+  if (globalLock.__strixBackupRunning) return false;
+  globalLock.__strixBackupRunning = true;
   return true;
 }
 
 export function releaseBackupLock(): void {
-  globalLock.__tytoBackupRunning = false;
+  globalLock.__strixBackupRunning = false;
 }
 
 function postgresContainer(): string {
-  return process.env.TYTO_POSTGRES_CONTAINER || 'tyto-postgres';
+  return process.env.STRIX_POSTGRES_CONTAINER || 'strix-postgres';
 }
 
 /**
- * `tyto-backup-20261124-023000.tar.gz`: der Zeitpunkt sortiert die Archive.
+ * `strix-backup-20261124-023000.tar.gz`: der Zeitpunkt sortiert die Archive.
  * Verschlüsselt mit `.gpg` dahinter, wie gpg selbst die Datei nennen würde.
  */
 export function backupFileName(now: Date, suffix = '', encrypted = false): string {
@@ -163,7 +163,7 @@ export function backupFileName(now: Date, suffix = '', encrypted = false): strin
   const stamp =
     `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-` +
     `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `tyto-backup-${stamp}${suffix}.tar.gz${encrypted ? ENCRYPTED_SUFFIX : ''}`;
+  return `strix-backup-${stamp}${suffix}.tar.gz${encrypted ? ENCRYPTED_SUFFIX : ''}`;
 }
 
 /**
@@ -226,15 +226,15 @@ export const HELPER_SCRIPT = [
   `  tar -czf "$tmp" -C "/data/${STAGING}" . -C /etc haproxy -C /root .acme.sh`,
   'fi',
   'mv "$tmp" "$dir/${BACKUP_NAME}"',
-  // Älteste zuerst weg. Der Name trägt den Zeitpunkt, also sortiert `ls` richtig.
+  // Älteste zuerst weg. Sortiert wird nach dem Zeitpunkt im Namen (`-k 3`) und nicht nach
+  // dem ganzen: vorn steht auch einmal ein früherer Name des Projekts.
   'if [ "${BACKUP_PRUNE:-1}" = 1 ]; then',
-  // `tyto` steht im Alphabet hinter dem früheren Namen, `sort -r` nennt die neuen also zuerst.
   `  ls -1 "$dir" | { grep -E "^${ARCHIVE_PREFIX}[0-9]{8}-[0-9]{6}\\.tar\\.gz(\\.gpg)?$" || true; }` +
-    ' | sort -r | tail -n "+$((BACKUP_KEEP + 1))" | while IFS= read -r old; do rm -f -- "$dir/$old"; done',
+    ' | sort -r -t - -k 3 | tail -n "+$((BACKUP_KEEP + 1))" | while IFS= read -r old; do rm -f -- "$dir/$old"; done',
   'fi',
   `echo '${LIST_MARK}'`,
   `ls -1 "$dir" | { grep -E "^${ARCHIVE_PREFIX}[0-9]{8}-[0-9]{6}(-vor-ruecksicherung)?\\.tar\\.gz(\\.gpg)?$" || true; }` +
-    ' | sort -r | while IFS= read -r f; do printf "%s %s\\n" "$(stat -c %s "$dir/$f")" "$f"; done',
+    ' | sort -r -t - -k 3 | while IFS= read -r f; do printf "%s %s\\n" "$(stat -c %s "$dir/$f")" "$f"; done',
 ].join('\n');
 
 /** Die Liste am Ende der Ausgabe des Helfers: `<bytes> <name>` je Zeile. */
@@ -269,8 +269,8 @@ function message(err: unknown): string {
 
 /** Schreibt die Datenbank in den Zwischenordner. */
 async function dumpDatabase(staging: string): Promise<number> {
-  const name = process.env.TYTO_DATABASE_NAME || 'tyto';
-  const user = process.env.TYTO_DATABASE_USER || 'tyto';
+  const name = process.env.STRIX_DATABASE_NAME || 'strix';
+  const user = process.env.STRIX_DATABASE_USER || 'strix';
   const result = await engine.exec(
     postgresContainer(),
     // `--clean --if-exists`: beim Einspielen wird ersetzt, was schon da ist.
@@ -292,11 +292,11 @@ async function runHelper(
   encrypt: boolean
 ): Promise<{ output: string; code: number }> {
   const own = ownContainer();
-  if (!own) throw new Error(msgid('Tyto läuft nicht in einem Container. Die Sicherung braucht Docker.'));
+  if (!own) throw new Error(msgid('Strix läuft nicht in einem Container. Die Sicherung braucht Docker.'));
   const self: any = await engine.inspectContainer(own);
   const folder = target.kind === 'folder';
 
-  const helper = `tyto-backup-${Date.now()}`;
+  const helper = `strix-backup-${Date.now()}`;
   await engine.createContainer(helper, {
     Image: self.Image,
     // bash wegen `pipefail`, siehe `HELPER_SCRIPT`.
@@ -313,7 +313,7 @@ async function runHelper(
     User: 'root',
     HostConfig: folder
       ? {
-          // Alle Volumes von Tyto, nur lesend. Geschrieben wird allein in den Ordner.
+          // Alle Volumes von Strix, nur lesend. Geschrieben wird allein in den Ordner.
           VolumesFrom: [`${self.Id}:ro`],
           Binds: [`${target.hostPath}:/backup`],
           NetworkMode: 'none',
@@ -496,13 +496,13 @@ async function onFailure(detail: string): Promise<void> {
 }
 
 /** Gesetzt von `./restore.ts`, solange ein Zurückspielen läuft. Ohne Import, sonst hingen beide Module aneinander. */
-const restoreFlag = globalThis as unknown as { __tytoRestoreRunning?: boolean };
+const restoreFlag = globalThis as unknown as { __strixRestoreRunning?: boolean };
 
 export async function startBackup(actor: BackupActor): Promise<BackupRun> {
   const settings = await getBackupSettings();
   if (!settings.hostPath) throw new ApiError(msg('Es ist kein Ordner für die Sicherung eingestellt.'));
-  if (!ownContainer()) throw new ApiError(msg('Tyto läuft nicht in einem Container. Die Sicherung braucht Docker.'));
-  if (restoreFlag.__tytoRestoreRunning) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
+  if (!ownContainer()) throw new ApiError(msg('Strix läuft nicht in einem Container. Die Sicherung braucht Docker.'));
+  if (restoreFlag.__strixRestoreRunning) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
   if (!claimBackupLock()) throw new ApiError(msg('Es läuft schon eine Sicherung.'), 409);
 
   let run: BackupRun;
@@ -534,7 +534,7 @@ export async function listBackupRuns(limit = 20): Promise<BackupRun[]> {
   return listDocuments<BackupRun>(BACKUP_RUNS, [Query.orderDesc('startedAt'), Query.limit(limit)]);
 }
 
-export const BACKUP_INTERRUPTED = msgid('Tyto wurde während der Sicherung neu gestartet.');
+export const BACKUP_INTERRUPTED = msgid('Strix wurde während der Sicherung neu gestartet.');
 
 /** Beim Start: ein offener Lauf ist mit dem vorigen Prozess gestorben. Gibt die Kennungen dieser Läufe zurück. */
 export async function reconcileBackupRuns(): Promise<string[]> {

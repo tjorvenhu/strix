@@ -13,7 +13,7 @@ import { TEST_DATABASE_URL, announceSkip, createTestSchema, dropTestSchema } fro
  * räumt es wieder ab.
  */
 
-const SCHEMA = `tyto_test_driver_${process.pid}`;
+const SCHEMA = `strix_test_driver_${process.pid}`;
 
 type Db = typeof import('@/lib/db');
 type Driver = typeof import('@/lib/db/postgres-driver');

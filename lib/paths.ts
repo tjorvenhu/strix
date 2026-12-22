@@ -1,12 +1,12 @@
 import path from 'node:path';
 
 /**
- * Wo Tyto seinen eigenen Zustand ablegt: Datenbank, Geheimnisse, Zähler der
+ * Wo Strix seinen eigenen Zustand ablegt: Datenbank, Geheimnisse, Zähler der
  * Anmeldeversuche. Im Container ein Volume unter `/data`, in der Entwicklung
  * `.data` im Projektordner.
  */
 export function dataDir(): string {
-  if (process.env.TYTO_DATA_DIR) return process.env.TYTO_DATA_DIR;
+  if (process.env.STRIX_DATA_DIR) return process.env.STRIX_DATA_DIR;
   return process.env.NODE_ENV === 'production' ? '/data' : path.join(process.cwd(), '.data');
 }
 

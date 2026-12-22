@@ -159,7 +159,7 @@ export function serviceActor(service: { id: string; name: string }) {
 }
 
 /** Gesetzt von `bin/remote-addr.mjs`: die Gegenstelle des Sockets, nicht fälschbar. */
-const REMOTE_ADDR_HEADER = 'x-tyto-remote-addr';
+const REMOTE_ADDR_HEADER = 'x-strix-remote-addr';
 
 function isLoopback(address: string): boolean {
   return address === '::1' || address.startsWith('127.');
@@ -168,7 +168,7 @@ function isLoopback(address: string): boolean {
 /**
  * Die Adresse des Aufrufers.
  *
- * Zwei Wege führen zu Tyto. Direkt über seinen Port: dann ist die Gegenstelle
+ * Zwei Wege führen zu Strix. Direkt über seinen Port: dann ist die Gegenstelle
  * des Sockets der Aufrufer, und `X-Forwarded-For` ist eine Behauptung von ihm,
  * die nicht zählt. Oder über das eigene HAProxy: dann kommt die Anfrage von
  * 127.0.0.1, und der letzte Eintrag in `X-Forwarded-For` ist der, den HAProxy

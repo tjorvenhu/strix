@@ -300,7 +300,7 @@ function Backup() {
       {!data.available && (
         <div className="alert alert-warning sys-block">
           <AlertTriangle size={16} strokeWidth={1.5} />
-          <span>{t('Die Sicherung braucht Docker. Tyto läuft gerade nicht in einem Container.')}</span>
+          <span>{t('Die Sicherung braucht Docker. Strix läuft gerade nicht in einem Container.')}</span>
         </div>
       )}
 
@@ -338,7 +338,7 @@ function Backup() {
                 id="backup-path"
                 className="form-input"
                 type="text"
-                placeholder="/srv/tyto-backup"
+                placeholder="/srv/strix-backup"
                 value={form.hostPath}
                 disabled={saving}
                 onChange={(event) => edit({ hostPath: event.target.value })}
@@ -348,8 +348,8 @@ function Backup() {
               <p className="form-hint">{t('Liegt auf dem Server, nicht im Container. Fehlt er, wird er angelegt.')}</p>
             </div>
 
-            <div className="tyto-auto">
-              <label className="form-subsection tyto-auto-switch">
+            <div className="strix-auto">
+              <label className="form-subsection strix-auto-switch">
                 <div className="form-subsection-head">
                   <div>
                     <div className="form-section-title">{t('Täglich sichern')}</div>
@@ -366,7 +366,7 @@ function Backup() {
                   </span>
                 </div>
               </label>
-              <div className="form-group tyto-auto-time">
+              <div className="form-group strix-auto-time">
                 <label className="form-label" htmlFor="backup-time">
                   {t('Uhrzeit')}
                   <InfoHint
@@ -385,7 +385,7 @@ function Backup() {
                   onChange={(event) => edit({ time: event.target.value })}
                 />
               </div>
-              <div className="form-group tyto-auto-keep">
+              <div className="form-group strix-auto-keep">
                 <label className="form-label" htmlFor="backup-keep">
                   {t('Aufbewahren')}
                 </label>
@@ -404,7 +404,7 @@ function Backup() {
               </div>
             </div>
 
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
                 {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                 {t('Speichern')}
@@ -480,7 +480,7 @@ function Backup() {
                           </td>
                           <td data-label={t('Datei')}>
                             {run.status === 'success' && run.fileName ? (
-                              <span className="tyto-inline-actions">
+                              <span className="strix-inline-actions">
                                 <span className="ranking-mono">{run.fileName}</span>
                                 {run.encrypted && (
                                   <span className="badge-status badge-neutral">
@@ -490,9 +490,9 @@ function Backup() {
                                 )}
                               </span>
                             ) : run.status === 'running' ? (
-                              <span className="tyto-muted">{t('Wird geschrieben')}</span>
+                              <span className="strix-muted">{t('Wird geschrieben')}</span>
                             ) : (
-                              <span className="tyto-muted">{t('Keine')}</span>
+                              <span className="strix-muted">{t('Keine')}</span>
                             )}
                           </td>
                           <td data-label={t('Größe')} className="sys-td-num">
@@ -505,7 +505,7 @@ function Backup() {
                           </td>
                           <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run.triggeredBy, t)}</td>
                           <td data-label="actions">
-                            <div className="actions tyto-actions-end">
+                            <div className="actions strix-actions-end">
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-icon btn-sm"
@@ -525,7 +525,7 @@ function Backup() {
                           </td>
                         </tr>
                         {open && (
-                          <tr className="tyto-run-detail">
+                          <tr className="strix-run-detail">
                             <td colSpan={7} data-label="primary">
                               <RunSteps run={run} />
                             </td>

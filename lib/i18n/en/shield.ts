@@ -92,7 +92,7 @@ export const shield: Dictionary = {
   'Schutz': 'Protection',
   'Kein Ziel passt zur Suche.': 'No target matches the search.',
   'Die Schutzregeln in der Konfiguration sind von Hand geändert.': 'The protection rules in the configuration were edited by hand.',
-  'Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Tyto den Block neu schreiben darf.': 'They stay in effect. They can only be edited here once Tyto may rewrite the block.',
+  'Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Strix den Block neu schreiben darf.': 'They stay in effect. They can only be edited here once Strix may rewrite the block.',
   'Speichern ersetzt den Block „# Schutzregeln“. Eigene Zeilen darin gehen verloren.': 'Saving replaces the block “# Schutzregeln”. Custom lines in it are lost.',
   'Block ersetzen': 'Replace block',
 
@@ -104,7 +104,7 @@ export const shield: Dictionary = {
   "Die Listen sind auf dem neuesten Stand.": "The lists are up to date.",
   "Holen fehlgeschlagen": "Fetching failed",
   "Auffälliges Verhalten": "Suspicious behavior",
-  "Eine gescheiterte Anmeldung ist eine Antwort 401 oder 403 auf ein abgeschicktes Formular oder ein mitgesendetes Passwort. Anwendungen, die ein falsches Passwort anders beantworten, bleiben unbemerkt. Mehrere Menschen hinter einem Anschluss zählen zusammen. Admin-IPs und die Oberfläche von Tyto sind ausgenommen.": "A failed login is a 401 or 403 response to a submitted form or a password sent along. Applications that answer a wrong password differently go unnoticed. Several people behind one connection count together. Admin IPs and the Tyto interface are exempt.",
+  "Eine gescheiterte Anmeldung ist eine Antwort 401 oder 403 auf ein abgeschicktes Formular oder ein mitgesendetes Passwort. Anwendungen, die ein falsches Passwort anders beantworten, bleiben unbemerkt. Mehrere Menschen hinter einem Anschluss zählen zusammen. Admin-IPs und die Oberfläche von Strix sind ausgenommen.": "A failed login is a 401 or 403 response to a submitted form or a password sent along. Applications that answer a wrong password differently go unnoticed. Several people behind one connection count together. Admin IPs and the Strix interface are exempt.",
   "Sperrt Adressen, die Passwörter raten oder nach Lücken suchen.": "Bans addresses that guess passwords or look for vulnerabilities.",
   "Gescheiterte Anmeldungen": "Failed logins",
   "Nicht zählen": "Do not count",
@@ -115,7 +115,7 @@ export const shield: Dictionary = {
   "Hier stehen Adressen, sobald eine Sperre eingeschaltet ist.": "Addresses appear here once a ban is switched on.",
   "Verhalten": "Behavior",
   "Öffentliche Sperrlisten": "Public blocklists",
-  "Tyto holt die eingeschalteten Listen einmal am Tag. Dabei geht nur die Anfrage nach der Datei hinaus, nichts über Ihre Besucher. Private Netze und Admin-IPs trifft keine Liste.": "Tyto fetches the lists that are switched on once a day. Only the request for the file goes out, nothing about your visitors. No list affects private networks or admin IPs.",
+  "Strix holt die eingeschalteten Listen einmal am Tag. Dabei geht nur die Anfrage nach der Datei hinaus, nichts über Ihre Besucher. Private Netze und Admin-IPs trifft keine Liste.": "Strix fetches the lists that are switched on once a day. Only the request for the file goes out, nothing about your visitors. No list affects private networks or admin IPs.",
   "Wer darauf steht, bekommt 403 an jedem Ziel.": "Whoever is on them gets 403 at every target.",
   "Jetzt holen": "Fetch now",
   "{count} Einträge, geholt {when}": "{count} entries, fetched {when}",
@@ -148,12 +148,12 @@ export const shield: Dictionary = {
   "Mindestens eins muss zählen: gescheiterte Anmeldungen oder fehlende Seiten.": "At least one must count: failed logins or missing pages.",
   "Gescheiterte Anmeldungen brauchen eine ganze Zahl von {min} bis {max}.": "Failed logins need a whole number from {min} to {max}.",
   "Fehlende Seiten brauchen eine ganze Zahl von {min} bis {max}.": "Missing pages need a whole number from {min} to {max}.",
-  "Diese Sperrliste kennt Tyto nicht: {id}.": "Tyto does not know this blocklist: {id}.",
+  "Diese Sperrliste kennt Strix nicht: {id}.": "Strix does not know this blocklist: {id}.",
   "Der Schalter für experimentelle Funktionen kennt nur an und aus.": "The switch for experimental features only knows on and off.",
 
   'Port {port} (TCP)': 'Port {port} (TCP)',
-  'Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Tyto dabei selbst aus.':
-    'A target connects a domain with a service behind it. Tyto issues the certificate along the way.',
+  'Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Strix dabei selbst aus.':
+    'A target connects a domain with a service behind it. Strix issues the certificate along the way.',
 
   // Die kurze Maske für ein neues Ziel
   'IP-Adresse oder Name des Dienstes, mit Port.': 'IP address or name of the service, with port.',

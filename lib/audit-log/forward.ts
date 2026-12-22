@@ -8,9 +8,9 @@
  * es in der Reihenfolge des Protokolls und setzt die Marke erst nach der
  * Abgabe weiter. Scheitert die Abgabe, bleibt die Marke stehen und der nächste
  * Durchgang beginnt an derselben Stelle. Was im Protokoll steht, geht also
- * hinaus, sobald das Ziel wieder antwortet, auch nach einem Neustart von Tyto.
+ * hinaus, sobald das Ziel wieder antwortet, auch nach einem Neustart von Strix.
  *
- * Das heißt mindestens einmal, nicht genau einmal: stürzt Tyto zwischen Abgabe
+ * Das heißt mindestens einmal, nicht genau einmal: stürzt Strix zwischen Abgabe
  * und Marke ab, kommt ein Eintrag doppelt. Jeder trägt deshalb seine Kennung
  * (`id`), an der ein SIEM Doppelte erkennt.
  *
@@ -27,7 +27,7 @@
  *
  * ── Eine Instanz ──
  *
- * Der Zustand eines laufenden Durchgangs steht im Prozess. Tyto läuft als
+ * Der Zustand eines laufenden Durchgangs steht im Prozess. Strix läuft als
  * genau ein Prozess (`lib/scheduler.ts`), zwei würden doppelt schicken.
  */
 
@@ -104,10 +104,10 @@ interface Memory {
   onFailing: ((destination: ForwardDestination, since: string, error: string) => void) | null;
 }
 
-const globalMemory = globalThis as unknown as { __tytoAuditForward?: Memory };
+const globalMemory = globalThis as unknown as { __strixAuditForward?: Memory };
 
 function memory(): Memory {
-  return (globalMemory.__tytoAuditForward ??= {
+  return (globalMemory.__strixAuditForward ??= {
     running: false,
     runAfter: 0,
     timer: null,
@@ -414,7 +414,7 @@ export function testEntry(actor: { userId: string; userEmail: string; ip?: strin
     actorId: actor.userId,
     resource: 'audit_forwarding',
     resourceId: null,
-    details: 'Testnachricht von Tyto. Kein Eintrag des Protokolls.',
+    details: 'Testnachricht von Strix. Kein Eintrag des Protokolls.',
     ip: actor.ip ?? null,
     outcome: 'success',
   };
@@ -527,7 +527,7 @@ async function drainHaproxy(): Promise<void> {
   }
 }
 
-/** Für die Seite: wie viele Zeilen von HAProxy weggefallen sind, seit Tyto läuft. */
+/** Für die Seite: wie viele Zeilen von HAProxy weggefallen sind, seit Strix läuft. */
 export function haproxyForwardStatus(): { queued: number; dropped: number } {
   const m = memory();
   return { queued: m.haproxy.queue.length, dropped: m.haproxy.dropped };
@@ -540,5 +540,5 @@ export function resetForwardingMemory(): void {
   m.syslog?.close();
   m.haproxy.connection?.close();
   setAuditKick(null);
-  globalMemory.__tytoAuditForward = undefined;
+  globalMemory.__strixAuditForward = undefined;
 }

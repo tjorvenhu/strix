@@ -4,7 +4,7 @@ import { msg } from '@/lib/i18n';
 import { checkAddressMove } from '@/lib/address-move';
 
 /**
- * Die Prüfung einer neuen Adresse für Tyto (`?domain=`): DNS, Zone,
+ * Die Prüfung einer neuen Adresse für Strix (`?domain=`): DNS, Zone,
  * Zertifikat, wie im Umzugsassistenten. Nur lesend.
  *
  * Den Umzug selbst gibt es hier nicht: er ändert die Adresse, über die API und

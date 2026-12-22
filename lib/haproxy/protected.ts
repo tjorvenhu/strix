@@ -1,18 +1,18 @@
 /**
- * Das Ziel, über das die Oberfläche von Tyto erreichbar ist, bleibt stehen.
+ * Das Ziel, über das die Oberfläche von Strix erreichbar ist, bleibt stehen.
  *
  * Die Einrichtung legt ein Ziel an, das die Domain der Oberfläche auf den Port
- * von Tyto führt. Wer es entfernt, ihm die Domain nimmt oder seine Gruppe
+ * von Strix führt. Wer es entfernt, ihm die Domain nimmt oder seine Gruppe
  * abräumt, sperrt sich aus: die Oberfläche, in der sich das rückgängig machen
  * ließe, ist danach nicht mehr erreichbar.
  *
  * ── Woran das Ziel erkannt wird ──
  *
- * An der Adresse von Tyto aus den Einstellungen (`publicUrl`), nicht an einem
+ * An der Adresse von Strix aus den Einstellungen (`publicUrl`), nicht an einem
  * Namen. Geschützt ist das Ziel, dessen Domains den Host dieser Adresse
- * treffen. Ein Name (`tyto`, Gruppe `TYTO`) sagte nichts darüber, worüber die
+ * treffen. Ein Name (`strix`, Gruppe `STRIX`) sagte nichts darüber, worüber die
  * Oberfläche wirklich läuft: wer das Ziel von Hand angelegt oder umbenannt hat,
- * wäre ungeschützt, und ein beliebiges Ziel namens `tyto` wäre unlöschbar.
+ * wäre ungeschützt, und ein beliebiges Ziel namens `strix` wäre unlöschbar.
  * Ohne Adresse ist nichts geschützt.
  *
  * ── Der Ausweg ──
@@ -51,7 +51,7 @@ export interface SurfaceTarget {
   url: string;
 }
 
-/** Der Host aus der Adresse von Tyto. `null` ohne Adresse und bei einer, die keine ist. */
+/** Der Host aus der Adresse von Strix. `null` ohne Adresse und bei einer, die keine ist. */
 export function surfaceHost(publicUrl: string | null | undefined): string | null {
   if (!publicUrl) return null;
   try {
@@ -107,7 +107,7 @@ export function refuseSurfaceScopeEntry(
   if (id !== null && id === surface.serviceId) return null;
   if (currentScope !== null && currentScope.toUpperCase() === target) return null;
   return msg(
-    'Die Gruppe {scope} gehört der Oberfläche von Tyto. Weitere Ziele und Weiterleitungen kommen in eine andere Gruppe.',
+    'Die Gruppe {scope} gehört der Oberfläche von Strix. Weitere Ziele und Weiterleitungen kommen in eine andere Gruppe.',
     { scope: surface.scope }
   );
 }
@@ -116,7 +116,7 @@ export function refuseSurfaceScopeEntry(
 export function refuseSurfaceDelete(surface: SurfaceTarget | null, id: string): Message | null {
   if (!surface || surface.serviceId !== id) return null;
   return msg(
-    'Über dieses Ziel ist die Oberfläche von Tyto erreichbar ({url}). Es lässt sich nicht entfernen. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich dieses Ziel entfernen.',
+    'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Es lässt sich nicht entfernen. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich dieses Ziel entfernen.',
     { url: surface.url }
   );
 }
@@ -133,7 +133,7 @@ export function refuseSurfaceUpdate(
   if (!surface || surface.serviceId !== id) return null;
   if (ownsDomain(nextDomains, surface.host)) return null;
   return msg(
-    'Über dieses Ziel ist die Oberfläche von Tyto erreichbar ({url}). Die Domain {host} muss deshalb bei diesem Ziel bleiben. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich die Domain ändern.',
+    'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Die Domain {host} muss deshalb bei diesem Ziel bleiben. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich die Domain ändern.',
     { url: surface.url, host: surface.host }
   );
 }
@@ -154,7 +154,7 @@ export interface SurfaceCandidate {
  *
  * Verglichen wird das Backend und nicht nur die Domain. In einer alten Fassung
  * kann die Domain an einem anderen Ziel hängen (eine Wildcard darüber) oder auf
- * einen Port zeigen, auf dem Tyto nicht mehr antwortet.
+ * einen Port zeigen, auf dem Strix nicht mehr antwortet.
  */
 export function refuseSurfaceLoss(
   current: readonly SurfaceCandidate[],
@@ -169,7 +169,7 @@ export function refuseSurfaceLoss(
   const then = targets(next, surfaceTarget(next, protection)?.serviceId);
   if (then.some((target) => today.includes(target))) return null;
   return msg(
-    'Mit dieser Fassung wäre die Oberfläche von Tyto nicht mehr erreichbar ({url}): das Ziel {id} fehlt darin oder zeigt woanders hin. Es wurde nichts geändert.',
+    'Mit dieser Fassung wäre die Oberfläche von Strix nicht mehr erreichbar ({url}): das Ziel {id} fehlt darin oder zeigt woanders hin. Es wurde nichts geändert.',
     { url: surface.url, id: surface.serviceId }
   );
 }
@@ -179,7 +179,7 @@ export function refuseSurfaceScopeRemoval(surface: SurfaceTarget | null, scope: 
   if (!surface || surface.scope === null) return null;
   if (surface.scope.toUpperCase() !== scope.trim().toUpperCase()) return null;
   return msg(
-    'In dieser Gruppe liegt das Ziel, über das die Oberfläche von Tyto erreichbar ist ({url}). Sie lässt sich nicht entfernen. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich die Gruppe entfernen.',
+    'In dieser Gruppe liegt das Ziel, über das die Oberfläche von Strix erreichbar ist ({url}). Sie lässt sich nicht entfernen. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich die Gruppe entfernen.',
     { url: surface.url }
   );
 }

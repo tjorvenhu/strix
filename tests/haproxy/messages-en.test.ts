@@ -92,12 +92,12 @@ describe('Meldungen des Reverse-Proxys über handleError', () => {
   });
 
   it('nennt beim Schutz der Oberfläche Adresse und Ausweg', async () => {
-    const surface = { serviceId: 'tyto', scope: 'TYTO', host: 'tyto.example.org', url: 'https://tyto.example.org' };
-    const refused = refuseSurfaceDelete(surface, 'tyto')!;
+    const surface = { serviceId: 'strix', scope: 'STRIX', host: 'strix.example.org', url: 'https://strix.example.org' };
+    const refused = refuseSurfaceDelete(surface, 'strix')!;
 
     request.acceptLanguage = 'en';
     const text = await errorOf(new ApiError(refused, 409));
-    expect(text).toContain('(https://tyto.example.org)');
+    expect(text).toContain('(https://strix.example.org)');
     expect(text).toContain('change it under General');
     expect(text).not.toContain('setup');
   });

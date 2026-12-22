@@ -21,7 +21,7 @@
  *   Entfernen gehen über sie.
  * - **Ein Host-Eintrag** (`record:host`) ist bei Infoblox ein eigenes Objekt,
  *   das Adressen trägt. Er erscheint hier als A oder AAAA und gesperrt
- *   (`locked`): Tyto sieht ihn, damit unter dem Namen kein zweiter Eintrag
+ *   (`locked`): Strix sieht ihn, damit unter dem Namen kein zweiter Eintrag
  *   entsteht, und ändert ihn nicht.
  * - **Keine eigene TTL** heißt `use_ttl: false`: es gilt die der Zone.
  *
@@ -112,7 +112,7 @@ export const httpsSend: WapiSend = (input) =>
 
 /**
  * Was eine gescheiterte Verbindung heißt. Der Code kommt von Node (TLS oder
- * Netz). Ein Zertifikat, dem Tyto nicht vertraut, ist eine Auskunft über die
+ * Netz). Ein Zertifikat, dem Strix nicht vertraut, ist eine Auskunft über die
  * Eingabe. Nicht erreichbar zu sein ist keine (`DnsUnreachableError`).
  */
 function transportFailure(err: unknown, server: string): ApiError {
@@ -136,7 +136,7 @@ function tlsFailure(code: unknown, server: string): Message | null {
     case 'UNABLE_TO_GET_ISSUER_CERT':
     case 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY':
       return msg(
-        'Dem Zertifikat der Appliance {server} vertraut Tyto nicht. Hinterlegen Sie das Zertifikat der Zertifizierungsstelle, die es ausgestellt hat.',
+        'Dem Zertifikat der Appliance {server} vertraut Strix nicht. Hinterlegen Sie das Zertifikat der Zertifizierungsstelle, die es ausgestellt hat.',
         { server }
       );
     case 'ERR_TLS_CERT_ALTNAME_INVALID':
@@ -315,7 +315,7 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
       if (!pageId) return found;
     }
     // Eine abgeschnittene Liste sähe aus wie „gibt es nicht".
-    throw new ApiError(msg('Infoblox liefert mehr als {count} Objekte. So viele liest Tyto nicht.', { count: PAGE_SIZE * MAX_PAGES }), 502);
+    throw new ApiError(msg('Infoblox liefert mehr als {count} Objekte. So viele liest Strix nicht.', { count: PAGE_SIZE * MAX_PAGES }), 502);
   }
 
   async function viewExists(access: InfobloxAccess): Promise<boolean> {
@@ -357,7 +357,7 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
 
   function writeBody(access: InfobloxAccess, input: RecordWrite): { object: string; body: Record<string, unknown> } {
     const target = OBJECTS[input.type.toUpperCase()];
-    if (!target) throw new ApiError(msg('Einen {type}-Eintrag schreibt Tyto bei Infoblox nicht.', { type: input.type }));
+    if (!target) throw new ApiError(msg('Einen {type}-Eintrag schreibt Strix bei Infoblox nicht.', { type: input.type }));
     return {
       object: target.object,
       body: {
@@ -369,7 +369,7 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
     };
   }
 
-  /** Nach dem Schreiben liest Tyto den Eintrag über seine Kennung, statt die Eingabe zu glauben. */
+  /** Nach dem Schreiben liest Strix den Eintrag über seine Kennung, statt die Eingabe zu glauben. */
   async function readBack(access: InfobloxAccess, ref: unknown, type: string): Promise<DnsRecord> {
     if (typeof ref !== 'string' || ref === '') {
       throw new ApiError(msg('Infoblox hat keine Kennung des Eintrags zurückgegeben. Ob er gespeichert ist, ist unbekannt.'), 502);
@@ -382,7 +382,7 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
   function assertOwn(current: DnsRecord): void {
     if (current.locked || current.id.includes('#')) {
       throw new ApiError(
-        msg('{name} ist bei Infoblox ein Host-Eintrag. Tyto ändert ihn nicht.', { name: current.name }),
+        msg('{name} ist bei Infoblox ein Host-Eintrag. Strix ändert ihn nicht.', { name: current.name }),
         409
       );
     }

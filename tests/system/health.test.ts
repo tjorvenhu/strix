@@ -36,8 +36,8 @@ function healthy(patch: Partial<SystemOverview> = {}): SystemOverview {
   return {
     generatedAt: new Date(NOW).toISOString(),
     docker: { available: true, version: '29.0.0', error: null },
-    haproxy: container('tyto-haproxy'),
-    tyto: { version: '0.7.0', containerized: true, image: null, startedAt: null, nodeName: 'lb1' },
+    haproxy: container('strix-haproxy'),
+    strix: { version: '0.7.0', containerized: true, image: null, startedAt: null, nodeName: 'lb1' },
     acme: { installed: true, version: '3.1.2', accountEmail: null, error: null },
     bootstrap: { status: 'ok', steps: [], finishedAt: null },
     scheduler: {
@@ -84,15 +84,15 @@ describe('judge', () => {
   });
 
   it('ist fail, wenn HAProxy steht oder es den Container nicht gibt', () => {
-    expect(statusOf(healthy({ haproxy: container('tyto-haproxy', { running: false }) }), 'haproxy')).toBe('fail');
+    expect(statusOf(healthy({ haproxy: container('strix-haproxy', { running: false }) }), 'haproxy')).toBe('fail');
     expect(
-      statusOf(healthy({ haproxy: container('tyto-haproxy', { exists: false, running: false }) }), 'haproxy')
+      statusOf(healthy({ haproxy: container('strix-haproxy', { exists: false, running: false }) }), 'haproxy')
     ).toBe('fail');
     expect(judge(healthy({ haproxy: container('x', { running: false }) }), { backup: NO_BACKUP }, de, NOW).status).toBe('fail');
   });
 
   it('nennt einen unbekannten Zustand von HAProxy unbekannt, nicht ausgefallen', () => {
-    const overview = healthy({ haproxy: container('tyto-haproxy', { exists: null, running: null }) });
+    const overview = healthy({ haproxy: container('strix-haproxy', { exists: null, running: null }) });
     expect(statusOf(overview, 'haproxy')).toBe('unknown');
     // Unbekannt ist nicht ok: das Gesamturteil wird warn, aber nicht fail.
     expect(judge(overview, { backup: NO_BACKUP }, de, NOW).status).toBe('warn');
@@ -183,7 +183,7 @@ describe('judge', () => {
 
   it('übersetzt die Meldungen', () => {
     const report = judge(
-      healthy({ haproxy: container('tyto-haproxy', { running: false }) }),
+      healthy({ haproxy: container('strix-haproxy', { running: false }) }),
       { backup: NO_BACKUP },
       createTranslator('en'),
       NOW
@@ -222,12 +222,12 @@ describe('renderMetrics', () => {
 
   it('schreibt HELP, TYPE und Wert je Metrik und endet mit einem Zeilenumbruch', () => {
     const text = metrics(healthy());
-    expect(text).toContain('# HELP tyto_haproxy_up ');
-    expect(text).toContain('# TYPE tyto_haproxy_up gauge\ntyto_haproxy_up 1\n');
-    expect(text).toContain('tyto_info{version="0.7.0"} 1');
-    expect(text).toContain('tyto_health_status 0');
-    expect(text).toContain('tyto_targets{kind="service"} 3');
-    expect(text).toContain('tyto_targets_unhealthy{state="down"} 0');
+    expect(text).toContain('# HELP strix_haproxy_up ');
+    expect(text).toContain('# TYPE strix_haproxy_up gauge\nstrix_haproxy_up 1\n');
+    expect(text).toContain('strix_info{version="0.7.0"} 1');
+    expect(text).toContain('strix_health_status 0');
+    expect(text).toContain('strix_targets{kind="service"} 3');
+    expect(text).toContain('strix_targets_unhealthy{state="down"} 0');
     expect(text.endsWith('\n')).toBe(true);
     // Jede Zeile ist Kommentar oder `name{labels} wert`.
     for (const line of text.trimEnd().split('\n')) {
@@ -238,7 +238,7 @@ describe('renderMetrics', () => {
   it('lässt weg, was unbekannt ist, statt 0 zu schreiben', () => {
     const text = metrics(
       healthy({
-        haproxy: container('tyto-haproxy', { exists: null, running: null, restartCount: null }),
+        haproxy: container('strix-haproxy', { exists: null, running: null, restartCount: null }),
         proxy: { ...healthy().proxy, services: null, streams: null, checked: null, down: null, partial: null },
         certificates: { ...healthy().certificates, total: null },
         runs: { recent: null, running: null, failed: null },
@@ -246,19 +246,19 @@ describe('renderMetrics', () => {
       { backup: null }
     );
     for (const name of [
-      'tyto_haproxy_up',
-      'tyto_container_running',
-      'tyto_targets',
-      'tyto_targets_unhealthy',
-      'tyto_certificates',
-      'tyto_certificates_due',
-      'tyto_runs_failed',
-      'tyto_backup_enabled',
+      'strix_haproxy_up',
+      'strix_container_running',
+      'strix_targets',
+      'strix_targets_unhealthy',
+      'strix_certificates',
+      'strix_certificates_due',
+      'strix_runs_failed',
+      'strix_backup_enabled',
     ]) {
       expect(text, name).not.toMatch(new RegExp('^' + name + '[ {]', 'm'));
     }
-    expect(text).toContain('tyto_check_status{check="haproxy",status="unknown"} 1');
-    expect(text).toContain('tyto_health_status 1');
+    expect(text).toContain('strix_check_status{check="haproxy",status="unknown"} 1');
+    expect(text).toContain('strix_health_status 1');
   });
 
   it('führt den Ablauf je Zertifikat als Unix-Zeit', () => {
@@ -269,9 +269,9 @@ describe('renderMetrics', () => {
         due({ mainDomain: 'c.example.org', expiresAt: null }),
       ],
     });
-    expect(text).toContain('tyto_certificate_expiry_timestamp_seconds{domain="a.example.org",source="acme"} 1798761600');
+    expect(text).toContain('strix_certificate_expiry_timestamp_seconds{domain="a.example.org",source="acme"} 1798761600');
     expect(text).toContain(
-      'tyto_certificate_expiry_timestamp_seconds{domain="b.example.org",source="uploaded"} 1798848000'
+      'strix_certificate_expiry_timestamp_seconds{domain="b.example.org",source="uploaded"} 1798848000'
     );
     expect(text).not.toContain('c.example.org');
   });
@@ -288,10 +288,10 @@ describe('renderMetrics', () => {
       }),
       { backup: { enabled: true, lastRun: { status: 'error', startedAt: fresh }, lastSuccessAt: fresh } }
     );
-    expect(text).toContain('tyto_target_unhealthy{target="shop_example_org",kind="service",state="down"} 1');
-    expect(text).toContain('tyto_backup_enabled 1');
-    expect(text).toContain('tyto_backup_last_run_ok 0');
-    expect(text).toContain('tyto_backup_last_success_timestamp_seconds ' + Math.floor((NOW - HOUR) / 1000));
+    expect(text).toContain('strix_target_unhealthy{target="shop_example_org",kind="service",state="down"} 1');
+    expect(text).toContain('strix_backup_enabled 1');
+    expect(text).toContain('strix_backup_last_run_ok 0');
+    expect(text).toContain('strix_backup_last_success_timestamp_seconds ' + Math.floor((NOW - HOUR) / 1000));
   });
 
   it('führt Störung und Rückstand je eingeschaltetem Ziel der Weiterleitung', () => {
@@ -307,8 +307,8 @@ describe('renderMetrics', () => {
       backup: NO_BACKUP,
       forwarding,
     });
-    expect(text).toContain('tyto_audit_forward_failing{destination="syslog"} 1');
-    expect(text).toContain('tyto_audit_forward_backlog{destination="syslog"} 12');
+    expect(text).toContain('strix_audit_forward_failing{destination="syslog"} 1');
+    expect(text).toContain('strix_audit_forward_backlog{destination="syslog"} 12');
     expect(text).not.toContain('destination="http"');
   });
 
@@ -330,11 +330,11 @@ describe('renderMetrics', () => {
       backup: NO_BACKUP,
       sync,
     });
-    expect(text).toContain('tyto_sync_role{role="primary"} 1');
-    expect(text).toContain('tyto_sync_peer_reachable{peer="lb2"} 1');
-    expect(text).toContain('tyto_sync_peer_in_sync{peer="lb2"} 0');
+    expect(text).toContain('strix_sync_role{role="primary"} 1');
+    expect(text).toContain('strix_sync_peer_reachable{peer="lb2"} 1');
+    expect(text).toContain('strix_sync_peer_in_sync{peer="lb2"} 0');
     expect(text).not.toContain('peer="lb3"');
-    expect(text).not.toContain('tyto_sync_last_applied_timestamp_seconds');
+    expect(text).not.toContain('strix_sync_last_applied_timestamp_seconds');
   });
 
   it('maskiert Labels', () => {

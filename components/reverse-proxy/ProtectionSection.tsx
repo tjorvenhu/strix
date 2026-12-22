@@ -87,7 +87,7 @@ export default function ProtectionSection({
       <div className="alert alert-warning">
         <span>
           {rich(
-            'Der Block {marker} steht nicht so in der Konfiguration, wie Tyto ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet, damit keine Änderung von Hand verloren geht.',
+            'Der Block {marker} steht nicht so in der Konfiguration, wie Strix ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet, damit keine Änderung von Hand verloren geht.',
             { marker: <code>{PROTECTION_MARKER}</code> }
           )}
         </span>
@@ -184,12 +184,12 @@ export default function ProtectionSection({
             {[...value.blockedCountries]
               .sort((a, b) => countryName(a, locale).localeCompare(countryName(b, locale), locale))
               .map((code) => (
-              <span className="entity-card-tag tyto-country-chip" key={code} data-tooltip={code}>
+              <span className="entity-card-tag strix-country-chip" key={code} data-tooltip={code}>
                 <CountryFlag code={code} />
                 <span>{countryName(code, locale)}</span>
                 <button
                   type="button"
-                  className="tyto-chip-remove"
+                  className="strix-chip-remove"
                   aria-label={t('{country} entfernen', { country: countryName(code, locale) })}
                   onClick={() =>
                     onChange({ ...value, blockedCountries: value.blockedCountries.filter((c) => c !== code) })

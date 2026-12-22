@@ -8,7 +8,7 @@
  * benutzen dieselben Funktionen.
  */
 
-import { OLD_NAME } from '@/bin/legacy-name.mjs';
+import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import { createHash } from 'node:crypto';
 
 export const MANIFEST_NAME = 'manifest.json';
@@ -17,9 +17,9 @@ const FORMAT = 1;
 export type BackupKind = 'manual' | 'scheduled' | 'before-restore';
 
 export interface BackupManifest {
-  app: 'tyto';
+  app: 'strix';
   format: number;
-  /** `TYTO_VERSION` des Abbilds, `null` außerhalb eines gebauten Abbilds. */
+  /** `STRIX_VERSION` des Abbilds, `null` außerhalb eines gebauten Abbilds. */
   version: string | null;
   createdAt: string;
   kind: BackupKind;
@@ -43,12 +43,12 @@ export interface BackupManifest {
  * Ein Hash über den Schlüssel, gekürzt. Er verrät nichts über einen
  * Zufallswert von 256 Bit, reicht aber, um zwei Schlüssel zu unterscheiden.
  */
-export function keyFingerprint(key: string, name = 'tyto'): string {
+export function keyFingerprint(key: string, name = 'strix'): string {
   return createHash('sha256').update(`${name}-encryption-key:${key}`).digest('hex').slice(0, 16);
 }
 
-export function tytoVersion(): string | null {
-  return process.env.TYTO_VERSION || null;
+export function strixVersion(): string | null {
+  return process.env.STRIX_VERSION || null;
 }
 
 export function buildManifest(input: {
@@ -59,9 +59,9 @@ export function buildManifest(input: {
   now?: Date;
 }): BackupManifest {
   return {
-    app: 'tyto',
+    app: 'strix',
     format: FORMAT,
-    version: tytoVersion(),
+    version: strixVersion(),
     createdAt: (input.now ?? new Date()).toISOString(),
     kind: input.kind,
     keyFingerprint: keyFingerprint(input.encryptionKey),
@@ -70,7 +70,7 @@ export function buildManifest(input: {
   };
 }
 
-/** `null`, wenn der Text kein Manifest von Tyto ist. */
+/** `null`, wenn der Text kein Manifest von Strix ist. */
 export function parseManifest(text: string): BackupManifest | null {
   let raw: unknown;
   try {
@@ -81,12 +81,12 @@ export function parseManifest(text: string): BackupManifest | null {
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as Record<string, unknown>;
   // Sicherungen von vor der Umbenennung bleiben lesbar.
-  if ((value.app !== 'tyto' && value.app !== OLD_NAME) || typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) {
+  if ((value.app !== 'strix' && !OLD_NAMES.some(({ name }) => name === value.app)) || typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) {
     return null;
   }
   const kind = value.kind === 'scheduled' || value.kind === 'before-restore' ? value.kind : 'manual';
   return {
-    app: 'tyto',
+    app: 'strix',
     format: typeof value.format === 'number' ? value.format : FORMAT,
     version: typeof value.version === 'string' && value.version ? value.version : null,
     createdAt: value.createdAt,

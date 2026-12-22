@@ -1,5 +1,5 @@
 /**
- * Ein verschlüsseltes Archiv erkennen und entschlüsseln, im Container von Tyto.
+ * Ein verschlüsseltes Archiv erkennen und entschlüsseln, im Container von Strix.
  *
  * Verschlüsselt wird im Helfer (`./run.ts`). Entschlüsselt wird hier, beim
  * Bereitlegen für das Zurückspielen und bevor irgendetwas geprüft wird: danach
@@ -82,7 +82,7 @@ export async function decryptArchive(
   target: string,
   passphrase: string
 ): Promise<{ result: DecryptResult; detail: string }> {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-gpg-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-gpg-'));
   const part = `${target}.part`;
   try {
     const keyFile = path.join(home, 'key');

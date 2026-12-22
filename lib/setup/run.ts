@@ -18,7 +18,7 @@
  *
  * ── Im Prozess ──
  *
- * Wie jeder Lauf überlebt auch diese Folge keinen Neustart von Tyto. Die Zeile
+ * Wie jeder Lauf überlebt auch diese Folge keinen Neustart von Strix. Die Zeile
  * trägt dann weiter `running`; `settleExecution` liest sie als abgebrochen,
  * sobald dieser Prozess nichts davon weiß (`setupExecutionAlive`).
  */
@@ -58,7 +58,7 @@ import {
   certificateDomains,
   certificateFactsOf,
   executionPlan,
-  tytoServiceInput,
+  strixServiceInput,
   listenPort,
   newExecution,
   resumeStep,
@@ -70,11 +70,11 @@ import { getSetupState, setDnsAccess, updateSetupState } from './store';
 /** Ein Zertifikat darf fünf Minuten brauchen, dazu Prüfung und Neuladen. */
 const RUN_TIMEOUT_MS = 8 * 60_000;
 
-const g = globalThis as typeof globalThis & { __tyto_setup_alive?: boolean };
+const g = globalThis as typeof globalThis & { __strix_setup_alive?: boolean };
 
 /** Ob dieser Prozess die Einrichtung gerade ausführt. */
 export function setupExecutionAlive(): boolean {
-  return g.__tyto_setup_alive === true;
+  return g.__strix_setup_alive === true;
 }
 
 /**
@@ -168,7 +168,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
     if (existing) return `Schon vorhanden: ${existing.domains.join(', ')}.`;
     if (context.challenge.source === 'upload') {
       throw new ApiError(
-        msg('Für {domains} ist kein Zertifikat hochgeladen. Tyto stellt in dieser Installation keins selbst aus.', {
+        msg('Für {domains} ist kein Zertifikat hochgeladen. Strix stellt in dieser Installation keins selbst aus.', {
           domains: domains.join(', '),
         })
       );
@@ -219,7 +219,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
   async service(context) {
     const server = localServer();
     const adminOnly = surfaceRestricted(context.state);
-    const input = tytoServiceInput(context.state.domain!, listenPort(process.env.PORT), adminOnly);
+    const input = strixServiceInput(context.state.domain!, listenPort(process.env.PORT), adminOnly);
     const invalid = validateCreateInput(input);
     if (invalid) throw new ApiError(invalid);
 
@@ -285,7 +285,7 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
   if (setupExecutionAlive()) throw new ApiError(msg('Die Einrichtung läuft bereits.'), 409);
   // Gleich hier und nicht erst nach den Abfragen: zwei Aufrufe kurz
   // nacheinander kämen sonst beide an der Prüfung vorbei.
-  g.__tyto_setup_alive = true;
+  g.__strix_setup_alive = true;
 
   let state: Awaited<ReturnType<typeof getSetupState>>;
   let settings: Awaited<ReturnType<typeof getSettings>>;
@@ -295,7 +295,7 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
     state = await getSetupState();
     settings = await getSettings();
     // Abgeschlossen und übersprungen sind endgültig: ein Assistent, der in einem
-    // zweiten Fenster noch offen ist, setzte sonst die Adresse von Tyto zurück
+    // zweiten Fenster noch offen ist, setzte sonst die Adresse von Strix zurück
     // und löschte damit alle Passkeys.
     if (settings.setupStatus !== 'open') throw new ApiError(msg('Die Einrichtung ist schon abgeschlossen.'), 409);
     const certificates = certificateFactsOf(settings);
@@ -307,7 +307,7 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
     execution = newExecution(executionPlan(state, certificates), new Date().toISOString());
     await updateSetupState({ execution });
   } catch (err) {
-    g.__tyto_setup_alive = false;
+    g.__strix_setup_alive = false;
     throw err;
   }
 
@@ -360,7 +360,7 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
       return updateSetupState({ execution: { ...execution, running: false } }).catch(() => {});
     })
     .finally(() => {
-      g.__tyto_setup_alive = false;
+      g.__strix_setup_alive = false;
     });
 
   return execution;

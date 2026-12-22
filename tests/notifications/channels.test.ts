@@ -113,12 +113,12 @@ let errors: ReturnType<typeof vi.spyOn>;
 beforeEach(async () => {
   resetFakeDb();
   Object.assign(state, { replica: false, audit: [], mails: [], mailFails: false });
-  delete (globalThis as { __tytoNotify?: unknown }).__tytoNotify;
+  delete (globalThis as { __strixNotify?: unknown }).__strixNotify;
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const settings: Partial<Settings> = {
-    publicUrl: 'https://tyto.example.org',
+    publicUrl: 'https://strix.example.org',
     smtpHost: 'smtp.example.org',
-    mailFrom: 'tyto@example.org',
+    mailFrom: 'strix@example.org',
     notifyRecipients: ['a@example.org'],
   };
   await createDocument('settings', settings as Record<string, unknown>, 'main');
@@ -194,8 +194,8 @@ describe('Kanäle verwalten', () => {
     ]);
     await testChannel(id, actor);
     const [sent] = target.seen;
-    const expected = createHmac('sha256', `${SECRET}-neu`).update(`${sent.headers['x-tyto-timestamp']}.${sent.body}`).digest('hex');
-    expect(sent.headers['x-tyto-signature']).toBe(`sha256=${expected}`);
+    const expected = createHmac('sha256', `${SECRET}-neu`).update(`${sent.headers['x-strix-timestamp']}.${sent.body}`).digest('hex');
+    expect(sent.headers['x-strix-signature']).toBe(`sha256=${expected}`);
   });
 
   it('entfernt den Kanal samt Zustand, und es gibt ihn danach nicht mehr', async () => {
@@ -263,7 +263,7 @@ describe('notify an die Kanäle', () => {
       event: 'backend_down',
       title: 'shop.example.org: kein Ziel antwortet',
       target: 'shop.example.org',
-      url: 'https://tyto.example.org/reverse-proxy',
+      url: 'https://strix.example.org/reverse-proxy',
     });
     expect(other.seen).toHaveLength(0);
     expect(off.seen).toHaveLength(0);
@@ -301,7 +301,7 @@ describe('notify an die Kanäle', () => {
     await notify(down('shop'));
     expect([broken.seen.length, fine.seen.length]).toEqual([1, 1]);
 
-    delete (globalThis as { __tytoNotify?: unknown }).__tytoNotify;
+    delete (globalThis as { __strixNotify?: unknown }).__strixNotify;
     broken.status = 200;
     await notify(down('shop'));
     expect([broken.seen.length, fine.seen.length]).toEqual([2, 1]);

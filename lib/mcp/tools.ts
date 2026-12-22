@@ -382,7 +382,7 @@ const waitSecondsInput = z
 /** Hinweis an das Modell nach einem gestarteten Update. */
 const UPDATE_NEXT =
   'The update runs in the background. Call get_update_run with this runId and waitSeconds=50 until status is no longer "running". ' +
-  'For component "tyto" the Tyto container replaces itself: this MCP connection fails for about a minute, ' +
+  'For component "strix" the Strix container replaces itself: this MCP connection fails for about a minute, ' +
   'then call get_update_run again; the new container closes the run when it starts.';
 
 /** Ein Lauf in der Übersicht, ohne seine Schritte: die liefern get_update_run und get_backup_run. */
@@ -399,7 +399,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_proxy',
     title: 'HAProxy overview',
     description:
-      'Start here. Returns the one HAProxy that Tyto manages: version, scopes (groups) with their names, admin IPs, ' +
+      'Start here. Returns the one HAProxy that Strix manages: version, scopes (groups) with their names, admin IPs, ' +
       'configured acme.sh DNS hooks, acmeReady and the number of targets and TCP forwards. ' +
       'You need a scope name from this list to create a target or a TCP forward. ' +
       'acmeReady=false means certificates cannot be issued, so targets with domains cannot be created. ' +
@@ -431,7 +431,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Returns one target with all its fields. Use it before update_service: the update takes the COMPLETE definition, ' +
       'so read, change what you need, send everything back. editable=false means update_service will be refused (see extras). ' +
-      'surface=true means Tyto itself is reached through this target: it cannot be deleted and must keep the Tyto domain.',
+      'surface=true means Strix itself is reached through this target: it cannot be deleted and must keep the Strix domain.',
     input: { id: z.string().describe('Target ID (= backend name), e.g. "shop_example_com".') },
     annotations: READ_ONLY,
     run: (args) => getService(args.id),
@@ -465,8 +465,8 @@ export const TOOLS: ToolDefinition[] = [
       'Replaces a target with a COMPLETE new definition. This is not a partial patch: every field you omit is reset ' +
       '(servers, routes, headers, tunnel, healthcheck, backendTls, backendVerifyHost, lockedDomains). Always call get_service first, modify its result, and send all fields. ' +
       'Exception: omitting passwordLock keeps the current lock type and password. ' +
-      'Domains removed from the list lose their DNS record if Tyto created it. ' +
-      'Refused when editable=false, and for the surface target when the Tyto domain would be removed. ' +
+      'Domains removed from the list lose their DNS record if Strix created it. ' +
+      'Refused when editable=false, and for the surface target when the Strix domain would be removed. ' +
       'Side effects: may change DNS records, may request a certificate, rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run.',
     input: {
       id: z.string().describe('CURRENT target ID.'),
@@ -489,11 +489,11 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Removes a target from haproxy.cfg and reloads HAProxy: its domains stop being served. ' +
       'The certificate is removed unless another target still uses it (e.g. a shared wildcard). ' +
-      'DNS records stay unless removeDns=true, and even then only records Tyto created itself are removed. ' +
-      'The surface target (through which Tyto itself is reached) cannot be deleted. Returns { runId }; poll get_run.',
+      'DNS records stay unless removeDns=true, and even then only records Strix created itself are removed. ' +
+      'The surface target (through which Strix itself is reached) cannot be deleted. Returns { runId }; poll get_run.',
     input: {
       id: z.string().describe('Target ID.'),
-      removeDns: z.boolean().optional().describe('Also remove the DNS records Tyto created for its domains. Default false.'),
+      removeDns: z.boolean().optional().describe('Also remove the DNS records Strix created for its domains. Default false.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: async (args, ctx) =>
@@ -738,7 +738,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_system_status',
     title: 'System status',
     description:
-      'Health of the whole installation in one call: HAProxy container (running, restarts), Docker, Tyto version, acme.sh, ' +
+      'Health of the whole installation in one call: HAProxy container (running, restarts), Docker, Strix version, acme.sh, ' +
       'targets that are down or partially down, certificates expiring soon or overdue for renewal, recent and failed runs, ' +
       'available image updates. null means unknown, not zero.',
     input: {},
@@ -780,9 +780,9 @@ export const TOOLS: ToolDefinition[] = [
     name: 'list_dns_zones',
     title: 'List DNS zones',
     description:
-      'DNS zones connected to Tyto (Cloudflare or Hetzner) and whether their access works right now; asks the provider live. ' +
+      'DNS zones connected to Strix (Cloudflare or Hetzner) and whether their access works right now; asks the provider live. ' +
       'Domains inside these zones can get DNS records automatically (dnsDomains on create_service). ' +
-      'Connecting a zone needs a provider token and is only possible in the Tyto web interface.',
+      'Connecting a zone needs a provider token and is only possible in the Strix web interface.',
     input: {},
     annotations: { ...READ_ONLY, idempotentHint: true, openWorldHint: true },
     run: (_args, ctx) => checkZones(ctx.locale),
@@ -794,15 +794,15 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_updates',
     title: 'Updates overview',
     description:
-      'Update state of Tyto and the components it ships: "tyto" follows its registry tag; "haproxy" and "acme" ' +
-      'run in the version this Tyto release bundles (tested beforehand) and never follow their own releases. ' +
+      'Update state of Strix and the components it ships: "strix" follows its registry tag; "haproxy" and "acme" ' +
+      'run in the version this Strix release bundles (tested beforehand) and never follow their own releases. ' +
       'Per component: currentVersion, latestVersion (for bundled components: the bundled version), updateAvailable ' +
-      '(for "tyto": a new image exists, null means unknown; for bundled components: it differs from the bundled version and Tyto will align it), ' +
+      '(for "strix": a new image exists, null means unknown; for bundled components: it differs from the bundled version and Strix will align it), ' +
       'target and relation (bundled only: same, differs, newer = installed by hand and left alone, foreign = own image from .env, left alone), checkedAt and error. ' +
       'Also the recent update runs (without steps), whether one is running, and the automatic update settings. ' +
       'check=true checks first, like "check now" in the web interface; nothing is downloaded or installed.',
     input: {
-      check: z.boolean().optional().describe('Ask the Tyto registry and Docker before answering. Takes a few seconds. Default false.'),
+      check: z.boolean().optional().describe('Ask the Strix registry and Docker before answering. Takes a few seconds. Default false.'),
     },
     annotations: { ...READ_ONLY, openWorldHint: true },
     run: async (args) => {
@@ -815,14 +815,14 @@ export const TOOLS: ToolDefinition[] = [
     name: 'start_update',
     title: 'Start update',
     description:
-      '"tyto": installs the new Tyto image and replaces the Tyto container itself. THIS MCP CONNECTION BREAKS FOR ABOUT A MINUTE; ' +
+      '"strix": installs the new Strix image and replaces the Strix container itself. THIS MCP CONNECTION BREAKS FOR ABOUT A MINUTE; ' +
       'afterwards call get_update_run, the new container closes the run when it starts and then aligns the bundled components. ' +
-      'Any other component: brings it to the version bundled with this Tyto, only if get_updates shows relation "differs" (409 otherwise). ' +
+      'Any other component: brings it to the version bundled with this Strix, only if get_updates shows relation "differs" (409 otherwise). ' +
       '"haproxy" checks the existing configuration with the bundled version first (nothing changes if it is rejected) and replaces the container; ' +
-      'the old one comes back if the new one does not start. Open connections drop. "acme" reinstalls acme.sh from the Tyto image. ' +
+      'the old one comes back if the new one does not start. Open connections drop. "acme" reinstalls acme.sh from the Strix image. ' +
       'Only one update runs at a time (409 otherwise). Returns { runId }.',
     input: {
-      component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy", "tyto" or "acme".'),
+      component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy", "strix" or "acme".'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: async (args, ctx) => ({
@@ -837,7 +837,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Status of an update run started by start_update: status (running, success, error), fromVersion, toVersion, steps and a text log. ' +
       `With waitSeconds (max ${MAX_WAIT_SECONDS}) the call waits until the run is finished or the time is up. ` +
-      'During a "tyto" update the call itself can fail while the container is replaced; wait a minute and call again.',
+      'During a "strix" update the call itself can fail while the container is replaced; wait a minute and call again.',
     input: {
       runId: z.string().describe('runId returned by start_update.'),
       waitSeconds: waitSecondsInput,
@@ -854,7 +854,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Backup settings (enabled, hostPath = folder on the host, time HH:MM, keep = how many archives stay, ' +
       'encrypted = archives are encrypted with a backup passphrase and end in .tar.gz.gpg), whether backups are available ' +
-      '(Tyto must run in a container), whether one is running, the recent runs (without steps) and the archives in the folder after the last run. ' +
+      '(Strix must run in a container), whether one is running, the recent runs (without steps) and the archives in the folder after the last run. ' +
       'An archive contains the database and the HAProxy files. The backup passphrase is a secret: it can only be set, changed or removed ' +
       'in the web interface and is never returned. passphraseUnreadable = true means it has to be entered there again before backups work.',
     input: {},
@@ -874,7 +874,7 @@ export const TOOLS: ToolDefinition[] = [
       'Lowering keep means the next backup deletes the oldest archives beyond that number. Returns the backup overview.',
     input: {
       enabled: z.boolean().optional().describe('Daily backup on or off.'),
-      hostPath: z.string().nullable().optional().describe('Absolute folder on the host, e.g. "/srv/backups/tyto". null: no folder.'),
+      hostPath: z.string().nullable().optional().describe('Absolute folder on the host, e.g. "/srv/backups/strix". null: no folder.'),
       time: z.string().optional().describe('Time of the daily backup, HH:MM (24 h, server time).'),
       keep: z.number().int().optional().describe('How many archives to keep, 1 to 365.'),
     },
@@ -961,9 +961,9 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'get_settings',
-    title: 'Tyto settings',
+    title: 'Strix settings',
     description:
-      'Settings of Tyto itself: publicUrl (the Tyto address), exposure ("internal": every certificate via DNS-01, "public": HTTP-01), ' +
+      'Settings of Strix itself: publicUrl (the Strix address), exposure ("internal": every certificate via DNS-01, "public": HTTP-01), ' +
       'certificateSource ("acme" or "upload"), acmeDirectory (null: Let\'s Encrypt), acmeHttpReachable, acmeEmail, dnsWait, ' +
       'automatic HAProxy updates, the SMTP account (smtpPassSet instead of the password), notification recipients and events, mailLocale. ' +
       'notifications tells whether mail is configured and how the last delivery went.',
@@ -974,10 +974,10 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'update_settings',
-    title: 'Update Tyto settings',
+    title: 'Update Strix settings',
     description:
-      'Partial update of the Tyto settings: only the fields you send change. ' +
-      'Not possible here: the Tyto address (moving it is a guided process in the web interface), the SMTP server and its password ' +
+      'Partial update of the Strix settings: only the fields you send change. ' +
+      'Not possible here: the Strix address (moving it is a guided process in the web interface), the SMTP server and its password ' +
       '(whoever redirects the mail server receives password reset links), and the certificate source ' +
       '(use update_certificate_settings). Changing exposure changes how future certificates are requested, existing ones stay. ' +
       'A new acmeEmail is registered with acme.sh; the result is in "acme". Example: {"notifyRecipients":["ops@example.com"]}.',
@@ -993,7 +993,7 @@ export const TOOLS: ToolDefinition[] = [
       autoUpdate: z
         .boolean()
         .optional()
-        .describe('Whether Tyto updates itself once a day at autoUpdateTime. HAProxy and acme.sh come with Tyto and have no switch.'),
+        .describe('Whether Strix updates itself once a day at autoUpdateTime. HAProxy and acme.sh come with Strix and have no switch.'),
       autoUpdateTime: z.string().optional().describe('Time for the automatic update, HH:MM. Differing bundled components are also aligned then.'),
       mailFrom: z.string().nullable().optional().describe('Sender address of notification mails.'),
       notifyRecipients: z.array(z.string()).optional().describe('Replace the list of recipients (max 20 addresses).'),
@@ -1016,9 +1016,9 @@ export const TOOLS: ToolDefinition[] = [
     name: 'update_certificate_settings',
     title: 'Update certificate source',
     description:
-      'Where certificates come from: source "acme" (Tyto requests them) or "upload" (only uploaded certificates, Tyto never requests one). ' +
+      'Where certificates come from: source "acme" (Strix requests them) or "upload" (only uploaded certificates, Strix never requests one). ' +
       'acmeDirectory: URL of an own ACME server, empty or null for Let\'s Encrypt; a new server gets an account registered first, ' +
-      'and nothing is saved if that fails. httpReachable: the ACME server reaches Tyto on port 80, so HTTP-01 works even for an internal installation. ' +
+      'and nothing is saved if that fails. httpReachable: the ACME server reaches Strix on port 80, so HTTP-01 works even for an internal installation. ' +
       'External Account Binding keys are not accepted here (they are secrets): set those in the web interface.',
     input: {
       source: z.enum(CERTIFICATE_SOURCES as [string, ...string[]]).describe('"acme" or "upload".'),
@@ -1046,12 +1046,12 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'check_address',
-    title: 'Check Tyto address',
+    title: 'Check Strix address',
     description:
-      'Checks whether a domain could become the address of Tyto: where it resolves, which DNS zone it is in, whether a certificate covers it ' +
+      'Checks whether a domain could become the address of Strix: where it resolves, which DNS zone it is in, whether a certificate covers it ' +
       'and how one would be issued. Read-only. The move itself is only possible in the web interface: it changes the address this MCP server ' +
       'is reached through and deletes all passkeys.',
-    input: { domain: z.string().describe('Domain, e.g. "tyto.example.com".') },
+    input: { domain: z.string().describe('Domain, e.g. "strix.example.com".') },
     annotations: { ...READ_ONLY, openWorldHint: true },
     run: (args) => checkAddressMove(args.domain),
   }),
@@ -1101,12 +1101,12 @@ export const TOOLS: ToolDefinition[] = [
     name: 'list_audit_log',
     title: 'Audit log',
     description:
-      'The Tyto audit log: who did what and when (sign-ins, changes to targets, certificates, DNS, backups, updates, settings, API keys). ' +
+      'The Strix audit log: who did what and when (sign-ins, changes to targets, certificates, DNS, backups, updates, settings, API keys). ' +
       'Each entry: id, timestamp (UTC), action (e.g. "login_failed"), area, actorType (user, service = API key, system), actor, resource, details, ip, outcome. ' +
       'Default: newest first; pass the returned cursor as "before" for older entries. ' +
       'To collect everything without gaps, pass "after" (or order "asc"): entries then come oldest first and end about two seconds before now; ' +
       'pass the returned cursor as "after" on the next call. more=true means there is another page. ' +
-      'Details are stored in German. Retention and forwarding to a SIEM can only be changed in the Tyto web interface.',
+      'Details are stored in German. Retention and forwarding to a SIEM can only be changed in the Strix web interface.',
     input: {
       from: z.string().optional().describe('Only entries at or after this time, ISO 8601, e.g. "2026-11-26T00:00:00Z".'),
       to: z.string().optional().describe('Only entries at or before this time, ISO 8601.'),
@@ -1208,7 +1208,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_base_config_diff',
     title: 'Base configuration check',
     description:
-      'Compares haproxy.cfg with the base configuration Tyto would write today (global and defaults sections, TLS, headers, timeouts). ' +
+      'Compares haproxy.cfg with the base configuration Strix would write today (global and defaults sections, TLS, headers, timeouts). ' +
       'Each difference has an id, a section, missing or changed, and the lines. Nothing is changed. Apply selected ones with apply_base_config.',
     input: {},
     annotations: READ_ONLY,
@@ -1231,7 +1231,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Configuration versions',
     description:
       'The stored versions of haproxy.cfg, newest first (at most 50, one per distinct content). Each has an id, savedAt, cause ' +
-      '(the run action, or base-config, sync, manual = edited outside Tyto, initial = state before the first version), by, subject, runId and sha256. ' +
+      '(the run action, or base-config, sync, manual = edited outside Strix, initial = state before the first version), by, subject, runId and sha256. ' +
       'current=true is what haproxy.cfg contains now. changedOutside=true: the file was edited by hand since the newest version. The text itself is never returned.',
     input: {},
     annotations: READ_ONLY,
@@ -1256,7 +1256,7 @@ export const TOOLS: ToolDefinition[] = [
       'Replaces the whole haproxy.cfg with a stored version: every target, forward, scope and setting changed since then is undone. ' +
       'Look at get_config_version_diff first and only restore when asked to. The current state stays available as a version. ' +
       'Refused with a reason, without any change, when a certificate, certificate authority or error page it needs is gone, ' +
-      'or when Tyto itself would no longer be reachable. DNS records and certificates are not restored. ' +
+      'or when Strix itself would no longer be reachable. DNS records and certificates are not restored. ' +
       'Side effects: rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run.',
     input: { id: z.string().describe('id from list_config_versions.') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
@@ -1268,7 +1268,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Error pages',
     description:
       'The error pages HAProxy serves (errorfile entries in haproxy.cfg) and the password prompt pages, each with its state compared ' +
-      'to the design stored in Tyto. The design itself is edited only in the web interface.',
+      'to the design stored in Strix. The design itself is edited only in the web interface.',
     input: {},
     annotations: READ_ONLY,
     run: async (_args, ctx) => (await readErrorPageRows(ctx.t, ctx.locale))[0] ?? null,

@@ -61,9 +61,9 @@ interface ProxyRow {
   /** Intern oder öffentlich. Bei `internal` geht jedes Zertifikat über DNS-01,
    *  und das Formular zeigt die Auswahl des Hooks auch ohne Wildcard. */
   exposure: Exposure;
-  /** `upload`: Tyto beantragt nie selbst, ein Ziel braucht ein vorhandenes Zertifikat. */
+  /** `upload`: Strix beantragt nie selbst, ein Ziel braucht ein vorhandenes Zertifikat. */
   certificateSource: CertificateSource;
-  /** Ein eigener ACME-Server erreicht Tyto über Port 80: HTTP-01 auch intern. */
+  /** Ein eigener ACME-Server erreicht Strix über Port 80: HTTP-01 auch intern. */
   httpChallenge: boolean;
   /** Die Domains jeder gültigen PEM-Datei. Deckt eine davon ein Ziel ab, wird nichts beantragt. */
   presentCertificates: string[][];
@@ -71,7 +71,7 @@ interface ProxyRow {
   backendCas: string[];
   services: HaproxyService[];
   /**
-   * Das Ziel, über das die Adresse von Tyto läuft, und seine Gruppe. Beide
+   * Das Ziel, über das die Adresse von Strix läuft, und seine Gruppe. Beide
    * lassen sich nicht entfernen (`lib/haproxy/protected.ts`), und die Seite
    * zeigt das, statt einen Knopf anzubieten, der dann scheitert. `null`: es
    * gibt keins, oder die Adresse ist nicht eingerichtet.
@@ -259,7 +259,7 @@ export async function POST(request: Request) {
 
     let input;
     try {
-      // Mit der Adresse von Tyto: in die Gruppe der Oberfläche legt niemand von Hand an.
+      // Mit der Adresse von Strix: in die Gruppe der Oberfläche legt niemand von Hand an.
       input = await precheckCreate(server, draft, challenge, { publicUrl: settings.publicUrl });
     } catch (err) {
       // Ein Namens- oder Domainkonflikt ist eine Auskunft an den Benutzer und

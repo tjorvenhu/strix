@@ -14,7 +14,7 @@ import { TEST_DATABASE_URL, announceSkip, createTestSchema, dropTestSchema } fro
 
 type TwoFactor = typeof import('@/lib/two-factor');
 
-const SCHEMA = `tyto_test_totp_${process.pid}`;
+const SCHEMA = `strix_test_totp_${process.pid}`;
 const USER = 'konto-totp';
 const NOW = Date.UTC(2026, 10, 26, 12, 0, 10);
 const STEP = 30_000;
@@ -30,8 +30,8 @@ if (!TEST_DATABASE_URL) announceSkip('tests/auth/totp-once');
 
 suite('ein Code aus der App meldet einmal an', () => {
   beforeAll(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-totp-'));
-    process.env.TYTO_DATA_DIR = dataDir;
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-totp-'));
+    process.env.STRIX_DATA_DIR = dataDir;
     await createTestSchema(SCHEMA);
     const { ensureCollections } = await import('@/lib/db/postgres-driver');
     await ensureCollections();
@@ -43,7 +43,7 @@ suite('ein Code aus der App meldet einmal an', () => {
     await closeDatabase();
     await dropTestSchema(SCHEMA);
     fs.rmSync(dataDir, { recursive: true, force: true });
-    delete process.env.TYTO_DATA_DIR;
+    delete process.env.STRIX_DATA_DIR;
   });
 
   it('gilt nicht, solange der zweite Faktor nicht eingeschaltet ist', async () => {

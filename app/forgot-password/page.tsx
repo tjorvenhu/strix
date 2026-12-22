@@ -12,7 +12,7 @@ import { useT } from '@/lib/i18n/react';
 type Availability = boolean | null;
 
 /**
- * Passwort vergessen. Per Mail geht das nur, wenn die Adresse von Tyto und ein
+ * Passwort vergessen. Per Mail geht das nur, wenn die Adresse von Strix und ein
  * SMTP-Konto eingerichtet sind. Sonst nennt die Seite den Weg über den Server.
  */
 export default function ForgotPasswordPage() {
@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
         <div className="auth-form">
           <p className="auth-hint">{t('Ein neues Passwort setzt dieses Kommando auf dem Server:')}</p>
           <p className="auth-hint">
-            <code>docker exec -it tyto tyto-admin reset-password &lt;{t('e-mail')}&gt;</code>
+            <code>docker exec -it strix strix-admin reset-password &lt;{t('e-mail')}&gt;</code>
           </p>
           <div className="alert alert-warning">
             {t('Es schaltet auch den zweiten Faktor des Kontos ab, entfernt seine Passkeys und beendet seine Sitzungen.')}

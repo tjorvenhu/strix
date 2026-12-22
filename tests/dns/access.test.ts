@@ -26,7 +26,7 @@ const SECRET = 'c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMzQ=';
 const nameserver = (over: Partial<Rfc2136Input> = {}): Rfc2136Input => ({
   server: 'ns1.example.org',
   port: '',
-  keyName: 'tyto-key',
+  keyName: 'strix-key',
   algorithm: '',
   secret: SECRET,
   ...over,
@@ -34,7 +34,7 @@ const nameserver = (over: Partial<Rfc2136Input> = {}): Rfc2136Input => ({
 
 const appliance = (over: Partial<InfobloxInput> = {}): InfobloxInput => ({
   server: 'infoblox.example.org',
-  username: 'tyto',
+  username: 'strix',
   password: 'geh3im!',
   view: '',
   wapiVersion: '',
@@ -47,10 +47,10 @@ const PEM = '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ0Fh\n-----END CER
 describe('RFC 2136', () => {
   it('setzt die Vorgaben ein: Port 53 und HMAC-SHA256', () => {
     expect(validateRfc2136(nameserver())).toBeNull();
-    expect(rfc2136Access(nameserver({ server: ' NS1.Example.org ', keyName: 'Tyto-Key.' }))).toEqual({
+    expect(rfc2136Access(nameserver({ server: ' NS1.Example.org ', keyName: 'Strix-Key.' }))).toEqual({
       server: 'ns1.example.org',
       port: 53,
-      keyName: 'tyto-key',
+      keyName: 'strix-key',
       algorithm: 'hmac-sha256',
       secret: SECRET,
     });
@@ -85,7 +85,7 @@ describe('RFC 2136', () => {
 
   it('schreibt die Schlüsseldatei in der Form von tsig-keygen', () => {
     expect(tsigKeyFile(rfc2136Access(nameserver()))).toBe(
-      `key "tyto-key" {\n\talgorithm hmac-sha256;\n\tsecret "${SECRET}";\n};\n`
+      `key "strix-key" {\n\talgorithm hmac-sha256;\n\tsecret "${SECRET}";\n};\n`
     );
   });
 
@@ -104,7 +104,7 @@ describe('Infoblox', () => {
     expect(validateInfoblox(appliance())).toBeNull();
     expect(infobloxAccess(appliance({ server: ' Infoblox.Example.org ' }))).toEqual({
       server: 'infoblox.example.org',
-      username: 'tyto',
+      username: 'strix',
       password: 'geh3im!',
       view: 'default',
       wapiVersion: '2.2.2',

@@ -12,10 +12,10 @@ import { useT } from '@/lib/i18n/react';
  * Der Zugang über MCP auf der Seite „API und MCP": Adresse des Endpunkts und
  * fertige Konfigurationen zum Kopieren.
  *
- * Die Adresse kommt aus der Adresse von Tyto in den Einstellungen und nicht
+ * Die Adresse kommt aus der Adresse von Strix in den Einstellungen und nicht
  * aus dem Browser wie die Basis-URL der API darüber: ein MCP-Client von
  * Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet, und
- * eine Adresse, unter der nur dieser Browser Tyto gerade erreicht (eine
+ * eine Adresse, unter der nur dieser Browser Strix gerade erreicht (eine
  * interne IP, ein Tunnel), stünde dort falsch. Fehlt sie, steht ein Hinweis
  * statt einer Adresse, die nur halb stimmt. Ließ sie sich nicht laden
  * (`failed`), steht genau das da: unbekannt ist nicht „nicht eingetragen“.
@@ -24,10 +24,10 @@ import { useT } from '@/lib/i18n/react';
 
 type Client = 'claude-code' | 'connector' | 'mcp-json' | 'mcp-remote';
 
-/** Platzhalter in den Schnipseln. Ersetzt ihn der Nutzer nicht, antwortet Tyto mit 401. */
+/** Platzhalter in den Schnipseln. Ersetzt ihn der Nutzer nicht, antwortet Strix mit 401. */
 const TOKEN_PLACEHOLDER = '<API-Key>';
 
-/** `https://tyto.example.org` → `https://tyto.example.org/api/mcp`. `null` ohne gültige Adresse. */
+/** `https://strix.example.org` → `https://strix.example.org/api/mcp`. `null` ohne gültige Adresse. */
 export function mcpEndpoint(publicUrl: string | null): string | null {
   if (!publicUrl) return null;
   try {
@@ -42,14 +42,14 @@ export function mcpEndpoint(publicUrl: string | null): string | null {
 /** Die Schnipsel je Client. Kennungen und JSON bleiben, wie die Clients sie lesen. */
 export function mcpSnippets(endpoint: string): Record<Exclude<Client, 'connector'>, string> {
   return {
-    'claude-code': `claude mcp add --scope user --transport http tyto ${endpoint} --header "Authorization: Bearer ${TOKEN_PLACEHOLDER}"`,
+    'claude-code': `claude mcp add --scope user --transport http strix ${endpoint} --header "Authorization: Bearer ${TOKEN_PLACEHOLDER}"`,
     'mcp-json': JSON.stringify(
       {
         mcpServers: {
-          tyto: {
+          strix: {
             type: 'http',
             url: endpoint,
-            headers: { Authorization: 'Bearer ${TYTO_TOKEN}' },
+            headers: { Authorization: 'Bearer ${STRIX_TOKEN}' },
           },
         },
       },
@@ -59,10 +59,10 @@ export function mcpSnippets(endpoint: string): Record<Exclude<Client, 'connector
     'mcp-remote': JSON.stringify(
       {
         mcpServers: {
-          tyto: {
+          strix: {
             command: 'npx',
-            args: ['mcp-remote', endpoint, '--header', 'Authorization:${TYTO_AUTH}'],
-            env: { TYTO_AUTH: `Bearer ${TOKEN_PLACEHOLDER}` },
+            args: ['mcp-remote', endpoint, '--header', 'Authorization:${STRIX_AUTH}'],
+            env: { STRIX_AUTH: `Bearer ${TOKEN_PLACEHOLDER}` },
           },
         },
       },
@@ -108,7 +108,7 @@ export default function McpAccess({
         <div>
           <div className="form-section-title">{t('MCP')}</div>
           <div className="form-section-sub">
-            {t('Steuert Tyto aus MCP-Clients wie Claude, mit denselben API-Keys.')}
+            {t('Steuert Strix aus MCP-Clients wie Claude, mit denselben API-Keys.')}
           </div>
         </div>
       </div>
@@ -124,7 +124,7 @@ export default function McpAccess({
           {t('Adresse des Endpunkts')}
           <InfoHint
             text={t(
-              'Kommt aus der Adresse von Tyto unter Allgemein. Ein Client von Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet: die Adresse muss von dort über HTTPS auf Port 443 erreichbar sein.'
+              'Kommt aus der Adresse von Strix unter Allgemein. Ein Client von Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet: die Adresse muss von dort über HTTPS auf Port 443 erreichbar sein.'
             )}
           />
         </label>
@@ -137,12 +137,12 @@ export default function McpAccess({
           <input className="form-input" value="" readOnly disabled />
         ) : failed ? (
           <div className="alert alert-danger">
-            <span>{t('Die Adresse von Tyto konnte nicht geladen werden. Bitte laden Sie die Seite neu.')}</span>
+            <span>{t('Die Adresse von Strix konnte nicht geladen werden. Bitte laden Sie die Seite neu.')}</span>
           </div>
         ) : (
           <div className="alert alert-info">
             <span>
-              {rich('Die Adresse von Tyto ist noch nicht eingetragen. Sie steht unter {link}.', {
+              {rich('Die Adresse von Strix ist noch nicht eingetragen. Sie steht unter {link}.', {
                 link: <Link href="/system">{t('Allgemein')}</Link>,
               })}
             </span>
@@ -211,7 +211,7 @@ export default function McpAccess({
               <Snippet text={snippets['mcp-json']} label={copyLabel} onCopy={copy} />
               <span className="form-hint">
                 {rich('Den Key als Umgebungsvariable {variable} setzen, dann steht er in keiner Datei.', {
-                  variable: <code>TYTO_TOKEN</code>,
+                  variable: <code>STRIX_TOKEN</code>,
                 })}
               </span>
             </div>

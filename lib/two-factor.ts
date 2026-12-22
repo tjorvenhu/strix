@@ -6,7 +6,7 @@
  *
  * Die Sitzung liegt in `auth_sessions` und gehört dem Anmeldedienst. „In dieser
  * Sitzung bestätigt" dort als Spalte zu führen hieße, dessen Tabelle um etwas
- * zu erweitern, das nur Tyto kennt. Also ein eigener, signierter Cookie mit
+ * zu erweitern, das nur Strix kennt. Also ein eigener, signierter Cookie mit
  * genau einer Aussage: dieses Konto hat in dieser Sitzung seinen zweiten Faktor
  * gezeigt, und zwar bis dann. Kein Speicher, nichts aufzuräumen, der Nachweis
  * verfällt von selbst.
@@ -29,7 +29,7 @@
  * lassen sich neue erzeugen, die alten gelten dann nicht mehr.
  *
  * Wer App und Codes verliert, braucht den Zugang zum Server
- * (`tyto-admin reset-password`).
+ * (`strix-admin reset-password`).
  *
  * ── Ein Code aus der App gilt einmal ──
  *
@@ -46,7 +46,7 @@
  *
  * `lib/db` kennt keine bedingte Änderung („nur wenn die Liste noch so
  * aussieht“). Zwei gleichzeitige Anmeldungen mit demselben Code läsen beide die
- * Liste mit dem Code darin und kämen beide durch. Tyto ist ein einziger
+ * Liste mit dem Code darin und kämen beide durch. Strix ist ein einziger
  * Prozess, also reicht eine Warteschlange je Konto: lesen, prüfen und
  * schreiben laufen für ein Konto nacheinander. Das Erzeugen neuer Codes steht
  * in derselben Schlange, sonst schriebe ein Verbrauchen mit der alten Liste die
@@ -70,7 +70,7 @@ import { findRecoveryCode, generateRecoveryCodes, hashRecoveryCode } from './rec
 import { COLLECTIONS, type TwoFactorConfig } from './types';
 import { assertDataWritable } from './sync/role';
 
-const COOKIE_NAME = 'tyto_2fa';
+const COOKIE_NAME = 'strix_2fa';
 
 /**
  * 24 Stunden, bewusst kürzer als die Sitzung (eine Woche, bei Nutzung länger).

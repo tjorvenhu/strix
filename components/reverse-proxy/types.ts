@@ -30,16 +30,16 @@ export interface ProxyRow {
   dnsHooks: string[];
   /** Intern oder öffentlich. Bei `internal` geht jedes Zertifikat über DNS-01. */
   exposure: Exposure;
-  /** `upload`: Tyto beantragt nie selbst, ein Ziel braucht ein vorhandenes Zertifikat. */
+  /** `upload`: Strix beantragt nie selbst, ein Ziel braucht ein vorhandenes Zertifikat. */
   certificateSource: CertificateSource;
-  /** Ein eigener ACME-Server erreicht Tyto über Port 80: HTTP-01 auch intern. */
+  /** Ein eigener ACME-Server erreicht Strix über Port 80: HTTP-01 auch intern. */
   httpChallenge: boolean;
   /** Die Domains jeder gültigen PEM-Datei auf der Maschine. */
   presentCertificates: string[][];
   /** Die Namen der hinterlegten Zertifizierungsstellen. Fehlt das Feld (andere Routen), ist keine bekannt. */
   backendCas?: string[];
   services: HaproxyService[];
-  /** Das Ziel, über das die Adresse von Tyto läuft. Es und seine Gruppe lassen
+  /** Das Ziel, über das die Adresse von Strix läuft. Es und seine Gruppe lassen
    *  sich nicht entfernen (`lib/haproxy/protected.ts`). `null`: es gibt keins. */
   surface: SurfaceTarget | null;
   /** Die TCP-Weiterleitungen derselben Datei: `listen`-Abschnitte in `mode tcp`.
@@ -121,7 +121,7 @@ export const DEFAULT_SCOPE = 'STANDARD';
 /**
  * Die Gruppen, von denen die Seite „Ziele“ spricht: leer heißt, sie nennt keine.
  *
- * Die Gruppe der Oberfläche gehört nicht dazu, sie ist Tytos eigene Sache. Liegt in ihr noch
+ * Die Gruppe der Oberfläche gehört nicht dazu, sie ist Strixs eigene Sache. Liegt in ihr noch
  * anderes, bleibt sie stehen: sonst fände niemand dessen Gruppe. Gibt es daneben nur
  * `DEFAULT_SCOPE`, hat noch niemand eine angelegt. Eine einzelne Gruppe mit eigenem Namen
  * zählt dagegen: wer sie angelegt hat, sucht sie auch.

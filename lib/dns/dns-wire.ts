@@ -6,9 +6,9 @@
  * ── Warum es das gibt, obwohl `nsupdate` im Abbild liegt ──
  *
  * acme.sh ruft `nsupdate` selbst auf und braucht dafür eine Schlüsseldatei.
- * Tyto selbst (Zone prüfen, den Eintrag eines Ziels setzen) spricht den
+ * Strix selbst (Zone prüfen, den Eintrag eines Ziels setzen) spricht den
  * Nameserver von hier aus an: das Geheimnis geht dann durch kein Kommando und
- * liegt für Tytos eigene Aufrufe in keiner Datei, die Antwort wird geprüft und
+ * liegt für Strixs eigene Aufrufe in keiner Datei, die Antwort wird geprüft und
  * nicht aus Text gelesen, und es läuft auch dort, wo es kein `nsupdate` gibt
  * (`pnpm dev`, die Tests).
  *
@@ -204,7 +204,7 @@ function txtRdata(text: string): Buffer {
 
 /**
  * Der Inhalt eines Eintrags in der Form, in der er geschrieben wird: ohne
- * gekürzte Namen. Nur die Arten, die Tyto schreibt oder zum Entfernen wieder
+ * gekürzte Namen. Nur die Arten, die Strix schreibt oder zum Entfernen wieder
  * benennen muss.
  */
 export function encodeRdata(type: number, content: string, priority?: number | null): Buffer {
@@ -230,7 +230,7 @@ export function encodeRdata(type: number, content: string, priority?: number | n
     case TYPE.TXT:
       return txtRdata(content);
     default:
-      throw new Error(`Die Eintragsart ${typeName(type)} schreibt Tyto nicht.`);
+      throw new Error(`Die Eintragsart ${typeName(type)} schreibt Strix nicht.`);
   }
 }
 
@@ -241,7 +241,7 @@ export interface WireRecord {
   ttl: number;
   /** Der Inhalt ohne gekürzte Namen: so lässt er sich in einer Änderung wieder benennen. */
   rdata: Buffer;
-  /** Der Inhalt als Text, für die Arten, die Tyto liest. Sonst `null`. */
+  /** Der Inhalt als Text, für die Arten, die Strix liest. Sonst `null`. */
   content: string | null;
   /** Nur MX. */
   priority: number | null;

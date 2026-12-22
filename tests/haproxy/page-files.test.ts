@@ -13,7 +13,7 @@ import { isFormerStandardPage } from '@/lib/haproxy/page-history';
 import type { PageBrand } from '@/lib/haproxy/page-brand';
 
 /**
- * Das Nachziehen ohne Rückfrage: welche Fehlerdatei Tyto nach einem Update
+ * Das Nachziehen ohne Rückfrage: welche Fehlerdatei Strix nach einem Update
  * oder einer geänderten Darstellung selbst neu schreibt, und welche nicht.
  *
  * Die Regel steht in `isOwnErrorFile`, die Auswahl in `followableErrorPages`.
@@ -25,7 +25,7 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
 
 const BRAND: PageBrand = { name: 'Beispiel GmbH', accent: '#c2410c', logo: null, logoDark: null, logoTooLarge: false };
 
-/** Eine 503 und eine 404 aus Tyto 0.5 (Prüfsummen aus `page-history.ts`). */
+/** Eine 503 und eine 404 aus Strix 0.5 (Prüfsummen aus `page-history.ts`). */
 const OLD_503 = '332cfdbdbac9c4e8d80463645ae382a3544cc1318988878ae01fe8e0a0734958';
 const OLD_404 = '9c263ffcf2c7bd2f1e120928160a212a62a64c723cf32155c35842c16e1270f3';
 
@@ -57,7 +57,7 @@ function plan(files: Record<string, { status: number; digest: string }>, design:
 }
 
 describe('isOwnErrorFile', () => {
-  it('nimmt eine Datei, die genau das ist, was Tyto zuletzt schrieb', () => {
+  it('nimmt eine Datei, die genau das ist, was Strix zuletzt schrieb', () => {
     expect(isOwnErrorFile('a'.repeat(64), 'a'.repeat(64))).toBe(true);
   });
 
@@ -104,7 +104,7 @@ describe('nach einer geänderten Darstellung', () => {
     expect(skipped).toEqual([]);
   });
 
-  it('wird eine Datei, die Tyto selbst geschrieben hat, nachgezogen', () => {
+  it('wird eine Datei, die Strix selbst geschrieben hat, nachgezogen', () => {
     const designed = { ...defaultPageDesign(), mode: 'designed' as const, footer: 'Kontakt: it@example.org' };
     const written = sha256(renderErrorFile(503, designed, null));
     const { entries, digests } = plan({ '/etc/haproxy/errors/503.http': { status: 503, digest: written } }, designed, BRAND);
@@ -121,7 +121,7 @@ describe('nach einer geänderten Darstellung', () => {
       defaultPageDesign(),
       BRAND
     );
-    // Die 503 hat Tyto einmal geschrieben, danach hat sie jemand geändert.
+    // Die 503 hat Strix einmal geschrieben, danach hat sie jemand geändert.
     const { targets, skipped } = followableErrorPages(
       entries,
       digests,

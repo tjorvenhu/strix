@@ -33,7 +33,7 @@ interface EntityCardProps {
    * card that merely needs attention says so with a badge, and a tinted card
    * among twenty plain ones reads as broken rather than busy.
    *
-   * `system`: an entry Tyto set up for itself (the group of its own surface).
+   * `system`: an entry Strix set up for itself (the group of its own surface).
    * It stays tinted for good, because it behaves differently for good: it
    * cannot be removed.
    */

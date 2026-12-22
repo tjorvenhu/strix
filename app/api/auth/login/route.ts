@@ -36,7 +36,7 @@ const TOO_MANY = msg('Zu viele Anmeldeversuche. Bitte warten Sie 15 Minuten.');
  * rät, hat mit dieser Grenze am Tag dreißig Versuche. Gezählt wird, was als
  * E-Mail eingegeben wurde, ob es das Konto gibt oder nicht: die Antwort verrät
  * so nichts. Eine gelungene Anmeldung leert den Zähler. Passkeys und
- * `tyto-admin reset-password` gehen an der Sperre vorbei.
+ * `strix-admin reset-password` gehen an der Sperre vorbei.
  */
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FAILURES_PER_DAY = 30;

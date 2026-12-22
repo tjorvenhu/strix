@@ -1,5 +1,5 @@
 name: Wunsch · Feature request
-description: Eine Idee für Tyto · An idea for Tyto
+description: Eine Idee für Strix · An idea for Strix
 labels: ["enhancement"]
 body:
   - type: textarea
@@ -13,7 +13,7 @@ body:
     id: vorschlag
     attributes:
       label: Vorschlag · Proposal
-      description: Wie könnte Tyto das lösen? · How could Tyto solve it?
+      description: Wie könnte Strix das lösen? · How could Strix solve it?
   - type: textarea
     id: alternativen
     attributes:

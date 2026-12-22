@@ -532,7 +532,7 @@ function Certificates() {
               <div className="sys-block">
                 <div className="section-header">
                   <h2 className="section-title">
-                    {t('Von Tyto ausgestellt')}
+                    {t('Von Strix ausgestellt')}
                     <span className="section-count">
                       {plural(row.certificates.length, { one: '{count} Zertifikat', other: '{count} Zertifikate' })}
                     </span>
@@ -555,7 +555,7 @@ function Certificates() {
                   <div className="alert alert-warning">
                     <span>
                       {rich(
-                        'acme.sh oder das Zertifikatsverzeichnis fehlt. Tyto richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.',
+                        'acme.sh oder das Zertifikatsverzeichnis fehlt. Strix richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.',
                         { overview: <Link href="/dashboard">{t('Übersicht')}</Link> }
                       )}
                     </span>
@@ -598,7 +598,7 @@ function Certificates() {
                             <td data-label={t('Benutzt von')}>{acmeUsersCell(cert)}</td>
                             <td data-label="actions">
                               {/* Ohne `nowrap` stehen die zwei Knöpfe eines nie ausgestellten Antrags untereinander. */}
-                              <div className="tyto-form-actions" style={{ flexWrap: 'nowrap' }}>
+                              <div className="strix-form-actions" style={{ flexWrap: 'nowrap' }}>
                                 {cert.createdAt === null && row.source === 'acme' && (
                                   <button
                                     className="btn btn-ghost btn-icon btn-sm"
@@ -644,7 +644,7 @@ function Certificates() {
                       {plural(row.uploaded.length, { one: '{count} Zertifikat', other: '{count} Zertifikate' })}
                     </span>
                   </h2>
-                  <span className="section-hint">{t('Erneuern Sie selbst. Tyto erinnert vor dem Ablauf.')}</span>
+                  <span className="section-hint">{t('Erneuern Sie selbst. Strix erinnert vor dem Ablauf.')}</span>
                 </div>
 
                 {row.uploaded.length === 0 ? (
@@ -677,7 +677,7 @@ function Certificates() {
                             <td data-label={t('Gültig bis')}>{expiryCell(cert)}</td>
                             <td data-label={t('Benutzt von')}>{usersCell(cert.usedBy)}</td>
                             <td data-label="actions">
-                              <div className="tyto-form-actions">
+                              <div className="strix-form-actions">
                                 <button
                                   className="btn btn-ghost btn-icon btn-sm"
                                   data-tooltip={t('Ersetzen')}

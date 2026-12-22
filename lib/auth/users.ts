@@ -1,7 +1,7 @@
 /**
  * Konten. Ein Konto entsteht, ändert sich und vergeht nur über diese Datei.
  *
- * Wer sich anmelden kann, darf alles: es gibt keine Rollen. Tyto verwaltet eine
+ * Wer sich anmelden kann, darf alles: es gibt keine Rollen. Strix verwaltet eine
  * Maschine, und wer ihre Konfiguration schreiben darf, hat sie ohnehin ganz.
  *
  * ── Warum nicht über `auth().api.*` ──
@@ -19,7 +19,7 @@
  *
  * Konto und Passwort stehen in `auth_users` und `auth_accounts`. Der zweite
  * Faktor (`two_factor`), die letzte Anmeldung und die Sprache (`user_state`) sind Zeilen von
- * Tyto, gekoppelt über die Kennung des Kontos. Wer ein Konto löscht, nimmt sie
+ * Strix, gekoppelt über die Kennung des Kontos. Wer ein Konto löscht, nimmt sie
  * hier mit.
  *
  * ── Auf einem Folgeknoten ──

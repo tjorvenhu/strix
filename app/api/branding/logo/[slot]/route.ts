@@ -5,7 +5,7 @@ import { imageResponse } from '@/lib/branding/response';
  * Das eigene Logo, ohne Anmeldung: die Anmeldeseite zeigt es. Liefert nur das
  * Bild, sonst nichts. `light` ist das Logo für helle Flächen, `dark` die helle
  * Fassung für dunkle. Ohne eigenes Bild 404: die Seiten nehmen dann das Logo
- * von Tyto aus `public/`.
+ * von Strix aus `public/`.
  */
 const SLOTS = { light: 'logo', dark: 'logoDark' } as const;
 

@@ -1,15 +1,15 @@
 /**
- * Eine fremde HAProxy-Konfiguration lesen und in Einträge von Tyto übersetzen.
+ * Eine fremde HAProxy-Konfiguration lesen und in Einträge von Strix übersetzen.
  *
  * Der Fall: jemand zieht von einem HAProxy, das er bisher von Hand gepflegt
- * hat, zu Tyto um und will seine Domains nicht einzeln abtippen. Gelesen wird
- * eine beliebige `haproxy.cfg`, herauskommen Vorschläge im Modell von Tyto
+ * hat, zu Strix um und will seine Domains nicht einzeln abtippen. Gelesen wird
+ * eine beliebige `haproxy.cfg`, herauskommen Vorschläge im Modell von Strix
  * (`CreateServiceInput`, `CreateStreamInput`) und eine Liste dessen, was nicht
  * übernommen wird, mit Zeile und Grund.
  *
  * ── Es wird nicht geraten ──
  *
- * Eine fremde Konfiguration kann alles, was HAProxy kann, Tyto bildet einen
+ * Eine fremde Konfiguration kann alles, was HAProxy kann, Strix bildet einen
  * kleinen Teil davon ab. Der naheliegende Weg wäre, zu übernehmen, was passt,
  * und den Rest wegzulassen: aus `server web1 10.0.0.1:80 check inter 2s
  * maxconn 50 ssl verify none` würde `server web1 10.0.0.1:80`, und das Ziel
@@ -18,14 +18,14 @@
  *
  * Deshalb gilt dieselbe Regel wie bei `extras` in `config.ts`, nur strenger:
  * **ein halb erkannter Eintrag ist ein nicht übernommener Eintrag**, und sein
- * Grund steht daneben. Was übernommen wird, verhält sich in Tyto so wie vorher.
- * Ausnahmen gibt es nur dort, wo Tyto etwas bewusst selbst festlegt (TLS, das
+ * Grund steht daneben. Was übernommen wird, verhält sich in Strix so wie vorher.
+ * Ausnahmen gibt es nur dort, wo Strix etwas bewusst selbst festlegt (TLS, das
  * Zertifikat, der Name des Cookies, die Form des Healthchecks); sie stehen als
  * Hinweis am Eintrag und nicht still darin.
  *
  * ── Warum die Reihenfolge der Regeln gelesen wird ──
  *
- * HAProxy nimmt die ERSTE passende Weiche. Eine Regel, die Tyto nicht abbilden
+ * HAProxy nimmt die ERSTE passende Weiche. Eine Regel, die Strix nicht abbilden
  * kann und VOR der Weiche einer Domain steht, nimmt dieser Domain einen Teil
  * ihres Verkehrs weg (`use_backend admin if host_x buero_ips`). Die Weiche
  * allein zu übernehmen hieße, dieses Stück still zu verlieren. Eine Regel, die
@@ -168,7 +168,7 @@ export interface ImportEntry {
   targets: string[];
   /** Zur Anzeige: Verfahren, Bindung, Healthcheck, Header, Absender. */
   extras: string[];
-  /** Was Tyto anders macht als bisher und der Eintrag trotzdem übernimmt. */
+  /** Was Strix anders macht als bisher und der Eintrag trotzdem übernimmt. */
   notes: string[];
   /** Warum er nicht übernommen wird. Leer heißt übernehmbar. */
   problems: string[];
@@ -460,7 +460,7 @@ function splitCriterion(criterion: string): { fetch: string; arg: string | null;
   };
 }
 
-/** Umwandlungen, die am Vergleich eines Hostnamens nichts ändern, das Tyto
+/** Umwandlungen, die am Vergleich eines Hostnamens nichts ändern, das Strix
  *  nicht auch so vergleicht: klein schreiben, den Port abschneiden. */
 const HOST_CONVERTERS = new Set(['lower', 'field(1,:)']);
 
@@ -479,7 +479,7 @@ function classifyAcl(words: string[]): Meaning {
       return { kind: 'other', reason: t('Die Werte stehen in einer Datei (-f), die hier nicht vorliegt.') };
     } else if (values.length === 0 && word === '--') continue;
     else if (values.length === 0 && /^-[a-zA-Z]$/.test(word)) {
-      return { kind: 'other', reason: t('Den Schalter {flag} kennt Tyto an einer Bedingung nicht.', { flag: word }) };
+      return { kind: 'other', reason: t('Den Schalter {flag} kennt Strix an einer Bedingung nicht.', { flag: word }) };
     } else values.push(word);
   }
 
@@ -502,10 +502,10 @@ function classifyAcl(words: string[]): Meaning {
       };
     }
     const unknown = converters.find((c) => !HOST_CONVERTERS.has(c));
-    if (unknown) return { kind: 'other', reason: t('Die Umwandlung {converter} kennt Tyto nicht.', { converter: unknown }) };
+    if (unknown) return { kind: 'other', reason: t('Die Umwandlung {converter} kennt Strix nicht.', { converter: unknown }) };
     if (values.length === 0) return { kind: 'other', reason: t('Die Bedingung nennt keine Domain.') };
 
-    // Ob mit `-i` oder ohne: Tyto vergleicht klein, und Domains sind es auch.
+    // Ob mit `-i` oder ohne: Strix vergleicht klein, und Domains sind es auch.
     const domains: string[] = [];
     const notes: string[] = [];
     for (const raw of values) {
@@ -534,7 +534,7 @@ function classifyAcl(words: string[]): Meaning {
       }
     }
     const bad = domains.find((d) => !isValidDomain(d));
-    if (bad) return { kind: 'other', reason: t('{domain} ist keine Domain, die Tyto anlegen kann.', { domain: bad }) };
+    if (bad) return { kind: 'other', reason: t('{domain} ist keine Domain, die Strix anlegen kann.', { domain: bad }) };
     return { kind: 'host', domains: unique(domains), notes };
   }
 
@@ -547,14 +547,14 @@ function classifyAcl(words: string[]): Meaning {
       };
     }
     if (caseInsensitive) {
-      return { kind: 'other', reason: t('Einen Pfadvergleich ohne Groß- und Kleinschreibung (-i) kennt Tyto nicht.') };
+      return { kind: 'other', reason: t('Einen Pfadvergleich ohne Groß- und Kleinschreibung (-i) kennt Strix nicht.') };
     }
     if (converters.length > 0) {
-      return { kind: 'other', reason: t('Die Umwandlung {converter} kennt Tyto nicht.', { converter: converters[0] }) };
+      return { kind: 'other', reason: t('Die Umwandlung {converter} kennt Strix nicht.', { converter: converters[0] }) };
     }
     if (values.length === 0) return { kind: 'other', reason: t('Die Bedingung nennt keinen Pfad.') };
     const bad = values.find((p) => !isValidRoutePath(p));
-    if (bad) return { kind: 'other', reason: t('{path} ist kein Pfad, wie Tyto ihn vergleicht.', { path: bad }) };
+    if (bad) return { kind: 'other', reason: t('{path} ist kein Pfad, wie Strix ihn vergleicht.', { path: bad }) };
     return { kind: 'path', paths: values };
   }
 
@@ -570,7 +570,7 @@ function classifyAcl(words: string[]): Meaning {
 
   return {
     kind: 'other',
-    reason: t('Die Bedingung {condition} lässt sich in Tyto nicht abbilden.', { condition: words.join(' ') }),
+    reason: t('Die Bedingung {condition} lässt sich in Strix nicht abbilden.', { condition: words.join(' ') }),
   };
 }
 
@@ -632,7 +632,7 @@ function parseCondition(words: string[], acls: Map<string, Meaning>): Term[][] {
     }
     const meaning = acls.get(word) ?? {
       kind: 'other' as const,
-      reason: t('Die ACL {acl} ist nicht definiert oder eine eingebaute, die Tyto nicht abbildet.', { acl: word }),
+      reason: t('Die ACL {acl} ist nicht definiert oder eine eingebaute, die Strix nicht abbildet.', { acl: word }),
     };
     groups[groups.length - 1].push({ negated, meaning, label: word });
   }
@@ -709,7 +709,7 @@ interface GlobalRead {
 
 const NO_GLOBAL: GlobalRead = { serverVerifyNone: false };
 
-/** Ein SNI, der die Domain der Anfrage ist: so, wie Tyto ihn schreibt, oder
+/** Ein SNI, der die Domain der Anfrage ist: so, wie Strix ihn schreibt, oder
  *  gleichwertig (ohne Port, kleingeschrieben). */
 const HOST_SNI = /^(?:req\.)?hdr\(host\)(?:,field\(1,:\))?(?:,lower)?$/i;
 
@@ -724,7 +724,7 @@ const STR_SNI = /^str\(([^()]+)\)$/i;
  * welches das Ziel zeigt), `verify required` gegen die CAs des Systems oder
  * eine hinterlegte Zertifizierungsstelle, mit der Domain der Anfrage als SNI
  * oder mit einem festen Namen (`sni str(<name>)`, `verifyhost <name>`): der
- * wird `backendVerifyHost`. Wo HAProxy den Namen anders prüfte als Tyto
+ * wird `backendVerifyHost`. Wo HAProxy den Namen anders prüfte als Strix
  * danach (ein anderer SNI-Ausdruck, zwei verschiedene Namen, gar keiner),
  * fiele ein Ziel, das heute durchkommt, womöglich durch: ein Grund.
  */
@@ -744,18 +744,18 @@ function readServerTls(
   const plain = (tls: BackendTls) => ({ tls, verifyHost: null });
   if (!params.ssl) {
     if (params.tlsWords.length === 0) return plain('off');
-    return { problem: t('server {name}: {options} ohne ssl kennt Tyto nicht.', { name, options: params.tlsWords.join(' ') }) };
+    return { problem: t('server {name}: {options} ohne ssl kennt Strix nicht.', { name, options: params.tlsWords.join(' ') }) };
   }
   const verify = params.verify ?? (global.serverVerifyNone ? 'none' : 'required');
   if (verify === 'none') {
-    if (params.caFile) return { problem: t('server {name}: ca-file mit verify none kennt Tyto nicht.', { name }) };
+    if (params.caFile) return { problem: t('server {name}: ca-file mit verify none kennt Strix nicht.', { name }) };
     // Ohne Prüfung prüft auch `verifyhost` nichts. Stillschweigend wegzulassen
     // hieße, eine Zeile umzuschreiben, die jemand für geprüft hält.
     if (params.verifyHost !== null) {
       return { problem: t('server {name}: verifyhost wirkt nur mit verify required. Hier wird das Zertifikat nicht geprüft.', { name }) };
     }
     if (!params.sni || !HOST_SNI.test(params.sni)) {
-      notes.push(t('server {name}: Tyto schickt dem Ziel die Domain der Anfrage als SNI.', { name }));
+      notes.push(t('server {name}: Strix schickt dem Ziel die Domain der Anfrage als SNI.', { name }));
     }
     return plain('insecure');
   }
@@ -768,7 +768,7 @@ function readServerTls(
     };
   }
   // Eine Datei im Ordner der hinterlegten Zertifizierungsstellen ist eine von
-  // Tyto (`backend-ca.ts`). Ob sie auf dieser Maschine liegt, prüft die
+  // Strix (`backend-ca.ts`). Ob sie auf dieser Maschine liegt, prüft die
   // Vorabprüfung beim Anlegen (`assertCasPresent`).
   const ca = caNameFromFile(params.caFile);
   if (params.caFile !== '@system-ca' && ca === null) {
@@ -782,7 +782,7 @@ function readServerTls(
   const tls = ca === null ? 'verify' : backendCaTls(ca);
   const differently = {
     problem: t(
-      'server {name}: Tyto prüft das Zertifikat gegen die Domain der Anfrage (sni req.hdr(host)) oder gegen einen festen Namen (sni str(name)). Hier wird es anders geprüft, das Ziel könnte danach durchfallen.',
+      'server {name}: Strix prüft das Zertifikat gegen die Domain der Anfrage (sni req.hdr(host)) oder gegen einen festen Namen (sni str(name)). Hier wird es anders geprüft, das Ziel könnte danach durchfallen.',
       { name }
     ),
   };
@@ -792,11 +792,11 @@ function readServerTls(
 
   if (fromHost) {
     // Anfragen prüft HAProxy dann gegen den SNI, nur den Healthcheck gegen
-    // `verifyhost`: zwei Namen, Tyto kennt einen.
+    // `verifyhost`: zwei Namen, Strix kennt einen.
     if (verifyHost !== null) {
       return {
         problem: t(
-          'server {name}: verifyhost {host} neben einem SNI aus der Domain der Anfrage. Tyto prüft gegen einen Namen, nicht gegen zwei.',
+          'server {name}: verifyhost {host} neben einem SNI aus der Domain der Anfrage. Strix prüft gegen einen Namen, nicht gegen zwei.',
           { name, host: verifyHost }
         ),
       };
@@ -808,7 +808,7 @@ function readServerTls(
   if (host === null) return differently;
   if (fixedSni !== null && verifyHost !== null && fixedSni !== verifyHost) {
     return {
-      problem: t('server {name}: SNI {sni} und verifyhost {host} nennen verschiedene Namen. Tyto prüft gegen einen.', {
+      problem: t('server {name}: SNI {sni} und verifyhost {host} nennen verschiedene Namen. Strix prüft gegen einen.', {
         name,
         sni: fixedSni,
         host: verifyHost,
@@ -816,13 +816,13 @@ function readServerTls(
     };
   }
   if (!isValidVerifyHost(host)) {
-    return { problem: t('server {name}: {host} ist kein Name, gegen den Tyto ein Zertifikat prüft.', { name, host }) };
+    return { problem: t('server {name}: {host} ist kein Name, gegen den Strix ein Zertifikat prüft.', { name, host }) };
   }
-  // Nur `verifyhost`: bis HAProxy 3.2 ging die Verbindung ohne SNI hinaus. Tyto
+  // Nur `verifyhost`: bis HAProxy 3.2 ging die Verbindung ohne SNI hinaus. Strix
   // schickt den Namen als SNI, sonst prüfte HAProxy ab 3.3 gegen die Domain
   // der Anfrage (`sni-auto`) und nicht gegen ihn.
   if (fixedSni === null) {
-    notes.push(t('server {name}: Tyto schickt dem Ziel {host} als SNI und prüft das Zertifikat dagegen.', { name, host }));
+    notes.push(t('server {name}: Strix schickt dem Ziel {host} als SNI und prüft das Zertifikat dagegen.', { name, host }));
   }
   return { tls, verifyHost: host };
 }
@@ -834,7 +834,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
     return null;
   }
   if (!isValidBackendName(name)) {
-    problems.push(t('Der Servername {name} enthält Zeichen, die Tyto nicht schreibt.', { name }));
+    problems.push(t('Der Servername {name} enthält Zeichen, die Strix nicht schreibt.', { name }));
     return null;
   }
 
@@ -844,7 +844,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
     return null;
   }
   if (addr.startsWith('[') || (addr.match(/:/g) ?? []).length > 1) {
-    problems.push(t('server {name}: IPv6-Ziele ({address}) kennt Tyto noch nicht.', { name, address }));
+    problems.push(t('server {name}: IPv6-Ziele ({address}) kennt Strix noch nicht.', { name, address }));
     return null;
   }
   if (!addr.includes(':')) {
@@ -852,7 +852,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
     return null;
   }
   if (!isValidBackendTarget(addr)) {
-    problems.push(t('server {name}: {address} ist kein Ziel, wie Tyto es schreibt (host:port).', { name, address }));
+    problems.push(t('server {name}: {address} ist kein Ziel, wie Strix es schreibt (host:port).', { name, address }));
     return null;
   }
 
@@ -880,7 +880,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
       weight = value;
     } else if (param === 'cookie') cookie = params[++i] ?? '';
     else if (param === 'ssl') tls.ssl = true;
-    // `check-ssl` ist bei `ssl` die Vorgabe, `check-sni` schreibt Tyto selbst
+    // `check-ssl` ist bei `ssl` die Vorgabe, `check-sni` schreibt Strix selbst
     // (die Hauptdomain, `backendCheckSni`).
     else if (param === 'check-ssl') tls.tlsWords.push(param);
     else if (param === 'check-sni') tls.tlsWords.push(param, params[++i] ?? '');
@@ -891,7 +891,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
     else rest.push(param);
   }
   if (rest.length > 0) {
-    problems.push(t('server {name}: {options} bildet Tyto nicht ab.', { name, options: rest.join(' ') }));
+    problems.push(t('server {name}: {options} bildet Strix nicht ab.', { name, options: rest.join(' ') }));
     return null;
   }
   const notes: string[] = [];
@@ -966,13 +966,13 @@ function readRedirect(
     if (words[i] === 'code') {
       const code = words[++i];
       if (code === '301') permanent = true;
-      else if (code !== '302') problems.push(t('Den Code {code} kennt Tyto nicht, nur 301 und 302.', { code: code ?? '?' }));
+      else if (code !== '302') problems.push(t('Den Code {code} kennt Strix nicht, nur 301 und 302.', { code: code ?? '?' }));
     } else {
-      problems.push(t('Die Angabe {option} an der Weiterleitung kennt Tyto nicht.', { option: String(words[i]) }));
+      problems.push(t('Die Angabe {option} an der Weiterleitung kennt Strix nicht.', { option: String(words[i]) }));
     }
   }
   if (!isValidRedirectUrl(to)) {
-    problems.push(t('Das Ziel {target} ist keine vollständige Adresse, wie Tyto sie verlangt (https://…).', { target: to }));
+    problems.push(t('Das Ziel {target} ist keine vollständige Adresse, wie Strix sie verlangt (https://…).', { target: to }));
   }
   return {
     kind: 'target',
@@ -1036,7 +1036,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     if (kw === 'log' && w[1] === 'global' && w.length === 2) continue;
     if (kw === 'balance') {
       if (w.length === 2 && read.balance === null) read.balance = w[1].toLowerCase();
-      else problem(line, t('„{line}": ein Verfahren mit Parameter oder ein zweites kennt Tyto nicht.', { line: line.text }));
+      else problem(line, t('„{line}": ein Verfahren mit Parameter oder ein zweites kennt Strix nicht.', { line: line.text }));
       continue;
     }
     if (kw === 'cookie' && !tcp) {
@@ -1053,7 +1053,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     }
     if (kw === 'option' && w[1] === 'forwardfor' && !tcp) {
       read.notes.push(
-        t('option forwardfor entfällt: Tyto setzt X-Forwarded-For in seinen globalen Einstellungen für alle Ziele.')
+        t('option forwardfor entfällt: Strix setzt X-Forwarded-For in seinen globalen Einstellungen für alle Ziele.')
       );
       continue;
     }
@@ -1064,7 +1064,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     }
     if (kw === 'timeout' && w[1] === 'tunnel' && !tcp) {
       if (w.length === 3 && durationMs(w[2]) === 3_600_000) read.tunnel = true;
-      else problem(line, t('timeout tunnel {value}: Tyto kennt für lange Verbindungen genau eine Stunde.', { value: w[2] ?? '' }));
+      else problem(line, t('timeout tunnel {value}: Strix kennt für lange Verbindungen genau eine Stunde.', { value: w[2] ?? '' }));
       continue;
     }
     if ((kw === 'http-request' || kw === 'http-response') && w[1] === 'set-header' && !tcp) {
@@ -1111,7 +1111,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
         read.sources = src;
         read.sourceRules++;
       } else {
-        problem(line, t('„{line}": Tyto kennt hier nur eine Liste erlaubter Absender.', { line: line.text }));
+        problem(line, t('„{line}": Strix kennt hier nur eine Liste erlaubter Absender.', { line: line.text }));
       }
       continue;
     }
@@ -1121,12 +1121,12 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
       continue;
     }
     if (kw === 'stats') {
-      problem(line, t('Die Statistikseite von HAProxy übernimmt Tyto nicht. Es zeigt eigene Zahlen.'));
+      problem(line, t('Die Statistikseite von HAProxy übernimmt Strix nicht. Es zeigt eigene Zahlen.'));
       continue;
     }
-    problem(line, t('„{line}" bildet Tyto nicht ab.', { line: line.text }));
+    problem(line, t('„{line}" bildet Strix nicht ab.', { line: line.text }));
   }
-  if (read.sourceRules > 1) read.problems.push(t('Mehrere Absenderlisten: Tyto kennt eine.'));
+  if (read.sourceRules > 1) read.problems.push(t('Mehrere Absenderlisten: Strix kennt eine.'));
   return read;
 }
 
@@ -1150,7 +1150,7 @@ function emptyRoute(line: number): DomainRoute {
 const ACCESS_ACTIONS = /^((connection|content|session) )?(deny|auth|tarpit|reject|silent-drop|return)( |$)/i;
 
 /** Zeilen eines Frontends, die nur es selbst betreffen und keine Domain:
- *  Ports, Timeouts, Log. Tyto bringt eigene mit. Sie stehen gesammelt in
+ *  Ports, Timeouts, Log. Strix bringt eigene mit. Sie stehen gesammelt in
  *  einer Zeile, nicht je einzeln. */
 const FRONTEND_SETTINGS = new Set([
   'bind', 'mode', 'option', 'no', 'timeout', 'log', 'maxconn', 'compression', 'capture', 'errorfile',
@@ -1162,7 +1162,7 @@ const FRONTEND_SETTINGS = new Set([
 /** Der Hinweis auf ein Frontend ohne TLS. Er fällt weg, sobald dieselbe Domain
  *  auch über HTTPS lief (`isNoTlsNote`). */
 function noTlsNote(section: string): string {
-  return t('Lief bisher ohne TLS ({section}). In Tyto läuft es über HTTPS mit eigenem Zertifikat, Port 80 leitet um.', {
+  return t('Lief bisher ohne TLS ({section}). In Strix läuft es über HTTPS mit eigenem Zertifikat, Port 80 leitet um.', {
     section,
   });
 }
@@ -1227,7 +1227,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     else if (FRONTEND_SETTINGS.has(kw)) settings.push(line);
     else if (kw === 'stats') {
       // Eine Zeile für die ganze Statistikseite, nicht eine je `stats …`.
-      if (!stats) skip(line, t('Die Statistikseite von HAProxy übernimmt Tyto nicht. Es zeigt eigene Zahlen.'));
+      if (!stats) skip(line, t('Die Statistikseite von HAProxy übernimmt Strix nicht. Es zeigt eigene Zahlen.'));
       stats = true;
     } else if (kw === 'default_backend') defaultBackend = line;
     else if (kw === 'use_backend') rules.push(line);
@@ -1242,14 +1242,14 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
       text: `${label}: ${keywords.join(', ')}`,
       reason: t(
         binds.some((b) => b.ssl)
-          ? 'Ports, TLS, Timeouts und Protokoll eines Frontends übernimmt Tyto nicht: es bringt sein eigenes Frontend mit. Auch die Zertifikate hinter „crt" nicht, sie werden neu ausgestellt.'
-          : 'Ports, TLS, Timeouts und Protokoll eines Frontends übernimmt Tyto nicht: es bringt sein eigenes Frontend mit.'
+          ? 'Ports, TLS, Timeouts und Protokoll eines Frontends übernimmt Strix nicht: es bringt sein eigenes Frontend mit. Auch die Zertifikate hinter „crt" nicht, sie werden neu ausgestellt.'
+          : 'Ports, TLS, Timeouts und Protokoll eines Frontends übernimmt Strix nicht: es bringt sein eigenes Frontend mit.'
       ),
     });
   }
 
   /* Eine Regel ohne Domain vor den Weichen: sie nimmt jeder Domain dieses
-   * Frontends etwas weg, und Tyto hat keine Stelle dafür. */
+   * Frontends etwas weg, und Strix hat keine Stelle dafür. */
   let catchAll: Line | null = null;
 
   /* Erst die Weiterleitungen: `http-request` läuft in HAProxy vor jedem
@@ -1259,11 +1259,11 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     const { action, cond, unless } = splitRule(line.words.slice(legacy ? 1 : 2));
     const redirect = readRedirect(action);
     if (redirect?.kind === 'scheme') {
-      skip(line, t('Die Umleitung auf HTTPS macht Tyto selbst, auf Port 80.'));
+      skip(line, t('Die Umleitung auf HTTPS macht Strix selbst, auf Port 80.'));
       continue;
     }
     if (!redirect) {
-      skip(line, t('Diese Art Weiterleitung kennt Tyto nicht.'));
+      skip(line, t('Diese Art Weiterleitung kennt Strix nicht.'));
       continue;
     }
     if (line.env) {
@@ -1278,7 +1278,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
       groups.length > 0 &&
       groups.every((g) => g.length === 1 && !g[0].negated && g[0].meaning.kind === 'host');
     if (domains.length === 0) {
-      skip(line, t('Die Weiterleitung hängt an keiner Domain und gälte für alle. Das kennt Tyto nicht.'));
+      skip(line, t('Die Weiterleitung hängt an keiner Domain und gälte für alle. Das kennt Strix nicht.'));
       catchAll ??= line;
       continue;
     }
@@ -1293,12 +1293,12 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     for (const domain of domains) {
       const route = routeOf(domain, line.no);
       // Wie bei den Weichen: leitet eine Wildcard davor schon weiter, kam diese
-      // Regel bisher nicht zum Zug. In Tyto stünde die genaue Domain davor.
+      // Regel bisher nicht zum Zug. In Strix stünde die genaue Domain davor.
       const earlier = [...local.entries()].find(([other, r]) => other !== domain && r.redirect && shadows(other, domain));
       if (earlier && !route.redirect) {
         route.problems.push(
           t(
-            'Zeile {line}: {domain} (Zeile {earlier}) greift vorher. In Tyto käme diese Domain zuerst zum Zug, das änderte, wohin ihr Verkehr geht.',
+            'Zeile {line}: {domain} (Zeile {earlier}) greift vorher. In Strix käme diese Domain zuerst zum Zug, das änderte, wohin ihr Verkehr geht.',
             { line: line.no, domain: earlier[0], earlier: String(earlier[1].redirect?.line ?? earlier[1].line) }
           )
         );
@@ -1322,7 +1322,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     const { action, cond, unless } = splitRule(line.words.slice(1));
     const backend = action[0] ?? '';
     if (line.env || backend.includes('%[')) {
-      skip(line, t('Die Weiche bestimmt ihr Backend erst zur Laufzeit (Ausdruck oder Map-Datei). Das kennt Tyto nicht.'));
+      skip(line, t('Die Weiche bestimmt ihr Backend erst zur Laufzeit (Ausdruck oder Map-Datei). Das kennt Strix nicht.'));
       catchAll ??= line;
       continue;
     }
@@ -1332,7 +1332,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
       continue;
     }
     if (!cond) {
-      skip(line, t('Eine Weiche ohne Bedingung nimmt allen Domains darunter den Verkehr. Das kennt Tyto nicht.'));
+      skip(line, t('Eine Weiche ohne Bedingung nimmt allen Domains darunter den Verkehr. Das kennt Strix nicht.'));
       catchAll ??= line;
       continue;
     }
@@ -1344,13 +1344,13 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
         line,
         other?.meaning.kind === 'other'
           ? t('{reason} Die Weiche kann damit jede Domain treffen.', { reason: other.meaning.reason })
-          : t('Die Weiche hängt an keiner Domain und gälte für alle. Das kennt Tyto nicht.')
+          : t('Die Weiche hängt an keiner Domain und gälte für alle. Das kennt Strix nicht.')
       );
       catchAll ??= line;
       continue;
     }
     if (unless) {
-      const reason = t('Eine Weiche mit „unless" kennt Tyto nicht.');
+      const reason = t('Eine Weiche mit „unless" kennt Strix nicht.');
       skip(line, reason);
       taint(domains, line, reason);
       continue;
@@ -1386,12 +1386,12 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
         if (catchAll) {
           route.problems.push(
             t(
-              'Zeile {line} steht davor und kann auch diese Domain treffen. Tyto übernimmt sie nicht, ohne sie ginge ein Teil des Verkehrs woanders hin als bisher.',
+              'Zeile {line} steht davor und kann auch diese Domain treffen. Strix übernimmt sie nicht, ohne sie ginge ein Teil des Verkehrs woanders hin als bisher.',
               { line: catchAll.no }
             )
           );
         }
-        // Eine Domain, die eine frühere Wildcard schon bedient: in Tyto stünde
+        // Eine Domain, die eine frühere Wildcard schon bedient: in Strix stünde
         // sie davor und käme zum Zug, vorher kam sie es nicht.
         // Auch eine Wildcard, die bisher nur Pfad-Regeln hat, greift vorher.
         const shadow = [...local.entries()].find(
@@ -1400,7 +1400,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
         if (shadow && !route.main) {
           route.problems.push(
             t(
-              'Zeile {line}: {domain} (Zeile {earlier}) greift vorher. In Tyto käme diese Domain zuerst zum Zug, das änderte, wohin ihr Verkehr geht.',
+              'Zeile {line}: {domain} (Zeile {earlier}) greift vorher. In Strix käme diese Domain zuerst zum Zug, das änderte, wohin ihr Verkehr geht.',
               { line: line.no, domain: shadow[0], earlier: String(shadow[1].main?.line ?? shadow[1].redirect?.line ?? shadow[1].line) }
             )
           );
@@ -1456,16 +1456,16 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
       const domains = cond ? hostDomains(parseCondition(cond, acls).flat()) : [];
       if (domains.length > 0) {
         const reason = lua
-          ? t('Eine Lua-Aktion für diese Domain übernimmt Tyto nicht.')
-          : t('Die Regel „{rule}" für diese Domain bildet Tyto nicht ab.', { rule: line.words.slice(0, 2).join(' ') });
+          ? t('Eine Lua-Aktion für diese Domain übernimmt Strix nicht.')
+          : t('Die Regel „{rule}" für diese Domain bildet Strix nicht ab.', { rule: line.words.slice(0, 2).join(' ') });
         skip(line, reason);
         taint(domains, line, reason);
       } else {
         skip(
           line,
           lua
-            ? t('Lua-Aktionen übernimmt Tyto nicht.')
-            : t('Die Regel gilt für alle Domains des Frontends. Was für alle gelten soll, steht in Tyto unter Einstellungen, HAProxy.')
+            ? t('Lua-Aktionen übernimmt Strix nicht.')
+            : t('Die Regel gilt für alle Domains des Frontends. Was für alle gelten soll, steht in Strix unter Einstellungen, HAProxy.')
         );
         // Eine Regel, die Besucher abweist (nur aus dem Büro, nur mit Passwort),
         // fiele beim Import weg, und die Domain wäre danach für jeden offen.
@@ -1474,7 +1474,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
           frontendWide.push({
             line,
             reason: t(
-              'Die Regel „{rule}“ beschränkt den Zugriff für alle Domains dieses Frontends. Tyto übernimmt sie nicht, importiert wäre die Domain für jeden erreichbar. Erst unter Zugriff den Zugriffsschutz einrichten oder die Sperre am Ziel setzen.',
+              'Die Regel „{rule}“ beschränkt den Zugriff für alle Domains dieses Frontends. Strix übernimmt sie nicht, importiert wäre die Domain für jeden erreichbar. Erst unter Zugriff den Zugriffsschutz einrichten oder die Sperre am Ziel setzen.',
               { rule: line.words.slice(0, 2).join(' ') }
             ),
           });
@@ -1483,10 +1483,10 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
       continue;
     }
     if (kw === 'use-server' || kw === 'stick' || kw === 'stick-table') {
-      skip(line, t('Bindungen und Tabellen im Frontend bildet Tyto nicht ab.'));
+      skip(line, t('Bindungen und Tabellen im Frontend bildet Strix nicht ab.'));
       continue;
     }
-    skip(line, t('„{line}" bildet Tyto nicht ab.', { line: line.text }));
+    skip(line, t('„{line}" bildet Strix nicht ab.', { line: line.text }));
   }
 
   if (defaultBackend) {
@@ -1494,13 +1494,13 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     ctx.usedBackends.add(name);
     skip(
       defaultBackend,
-      t('Was keine Weiche trifft, ging an {backend}. In Tyto antwortet an dieser Stelle die Seite für unbekannte Domains.', {
+      t('Was keine Weiche trifft, ging an {backend}. In Strix antwortet an dieser Stelle die Seite für unbekannte Domains.', {
         backend: name,
       })
     );
   }
   if (section.kind === 'listen' && section.body.some((l) => l.words[0].toLowerCase() === 'server')) {
-    skip(section.head, t('Die Ziele dieses listen-Abschnitts bekommen alles, was keine Weiche trifft. Das kennt Tyto nicht.'));
+    skip(section.head, t('Die Ziele dieses listen-Abschnitts bekommen alles, was keine Weiche trifft. Das kennt Strix nicht.'));
   }
 
   /* Was dieses Frontend über seine Domains sagt, mit dem zusammenlegen, was
@@ -1520,14 +1520,14 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     }
     if (!route.main && !route.redirect && route.paths.length > 0) {
       route.problems.push(
-        t('{domain} hat nur Pfad-Regeln und keine Weiche für den Rest. Tyto braucht für jede Domain ein Ziel.', { domain })
+        t('{domain} hat nur Pfad-Regeln und keine Weiche für den Rest. Strix braucht für jede Domain ein Ziel.', { domain })
       );
     }
     const unusual = ports.filter((p) => p !== 80 && p !== 443);
     if (!tls) {
       route.notes.push(noTlsNote(label));
     } else if (unusual.length > 0) {
-      route.notes.push(t('Lief bisher auf Port {ports}. In Tyto läuft es auf 443.', { ports: unusual.join(', ') }));
+      route.notes.push(t('Lief bisher auf Port {ports}. In Strix läuft es auf 443.', { ports: unusual.join(', ') }));
     }
     if (section.modeAssumed) {
       route.notes.push(
@@ -1545,7 +1545,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     }
     if (routeSignature(previous) !== routeSignature(route)) {
       previous.problems.push(
-        t('{domain} geht in {sources} woanders hin als in {section}. Tyto kennt einen Weg je Domain.', {
+        t('{domain} geht in {sources} woanders hin als in {section}. Strix kennt einen Weg je Domain.', {
           domain,
           sources: previous.sources.join(', '),
           section: label,
@@ -1585,7 +1585,7 @@ function sameHeaders(a: HeaderRule[], b: HeaderRule[]): boolean {
 }
 
 /**
- * Ob geprüft wird, und wie Tyto es abbildet. Tyto kennt am Hauptziel genau
+ * Ob geprüft wird, und wie Strix es abbildet. Strix kennt am Hauptziel genau
  * eine Prüfung: `option httpchk` mit GET / und dem Host-Header der
  * Hauptdomain, und `check` auf jeder server-Zeile.
  */
@@ -1597,7 +1597,7 @@ function healthcheckOf(
 ): boolean {
   const checks = read.servers.filter((s) => s.check).length;
   if (checks > 0 && checks < read.servers.length) {
-    problems.push(t('Nur ein Teil der Ziele wird geprüft. Tyto prüft alle oder keins.'));
+    problems.push(t('Nur ein Teil der Ziele wird geprüft. Strix prüft alle oder keins.'));
     return false;
   }
   const all = checks > 0;
@@ -1611,7 +1611,7 @@ function healthcheckOf(
       return false;
     }
     notes.push(
-      t('Healthcheck an. Bisher: „{line}". Tyto prüft GET / mit dem Host-Header {domain} und erwartet eine Antwort unter 500.', {
+      t('Healthcheck an. Bisher: „{line}". Strix prüft GET / mit dem Host-Header {domain} und erwartet eine Antwort unter 500.', {
         line: read.httpchk,
         domain: domains[0],
       })
@@ -1621,7 +1621,7 @@ function healthcheckOf(
   if (all) {
     if (read.servers.length > 1) {
       problems.push(
-        t('Die Ziele werden über die Verbindung geprüft (check ohne option httpchk). Tyto kennt am Hauptziel nur die HTTP-Prüfung.')
+        t('Die Ziele werden über die Verbindung geprüft (check ohne option httpchk). Strix kennt am Hauptziel nur die HTTP-Prüfung.')
       );
     } else {
       notes.push(t('Die Verbindungsprüfung entfällt. Bei einem einzigen Ziel ändert das nichts daran, wohin der Verkehr geht.'));
@@ -1639,7 +1639,7 @@ function stickyOf(read: ProxyRead, problems: string[], notes: string[]): boolean
   const allowed = new Set(['insert', 'indirect', 'nocache', 'httponly', 'secure']);
   if (!read.cookie.options.includes('insert')) {
     problems.push(
-      t('cookie {name} {options}: Tyto kennt nur einen Cookie, den HAProxy selbst setzt (insert).', {
+      t('cookie {name} {options}: Strix kennt nur einen Cookie, den HAProxy selbst setzt (insert).', {
         name: read.cookie.name,
         options: read.cookie.options.join(' '),
       })
@@ -1648,7 +1648,7 @@ function stickyOf(read: ProxyRead, problems: string[], notes: string[]): boolean
   }
   const foreign = read.cookie.options.filter((o) => !allowed.has(o));
   if (foreign.length > 0) {
-    problems.push(t('Die Angaben {options} am Cookie kennt Tyto nicht.', { options: foreign.join(' ') }));
+    problems.push(t('Die Angaben {options} am Cookie kennt Strix nicht.', { options: foreign.join(' ') }));
     return false;
   }
   if (marked.length !== read.servers.length) {
@@ -1658,7 +1658,7 @@ function stickyOf(read: ProxyRead, problems: string[], notes: string[]): boolean
   if (read.cookie.name !== STICKY_COOKIE || marked.some((s) => s.cookie !== s.name)) {
     notes.push(
       t(
-        'Die Sitzungsbindung heißt in Tyto {cookie} und trägt den Servernamen. Bestehende Bindungen gehen beim ersten Aufruf einmal verloren.',
+        'Die Sitzungsbindung heißt in Strix {cookie} und trägt den Servernamen. Bestehende Bindungen gehen beim ersten Aufruf einmal verloren.',
         { cookie: STICKY_COOKIE }
       )
     );
@@ -1666,21 +1666,21 @@ function stickyOf(read: ProxyRead, problems: string[], notes: string[]): boolean
   return true;
 }
 
-/** Eine Art für alle Ziele eines Backends: Tyto schreibt sie auf jede Zeile. */
+/** Eine Art für alle Ziele eines Backends: Strix schreibt sie auf jede Zeile. */
 function backendTlsOf(read: ProxyRead, problems: string[], where?: string): BackendTls {
   const modes = unique(read.servers.map((s) => s.tls));
   if (modes.length > 1) {
-    const reason = t('Die Ziele sprechen teils HTTP, teils HTTPS. Tyto kennt eine Art je Backend.');
+    const reason = t('Die Ziele sprechen teils HTTP, teils HTTPS. Strix kennt eine Art je Backend.');
     problems.push(where ? `${where}: ${reason}` : reason);
   }
   return modes[0] ?? 'off';
 }
 
-/** Ein Name für alle Ziele eines Backends: Tyto schreibt ihn auf jede Zeile. */
+/** Ein Name für alle Ziele eines Backends: Strix schreibt ihn auf jede Zeile. */
 function verifyHostOf(read: ProxyRead, problems: string[], where?: string): string | null {
   const hosts = unique(read.servers.map((s) => s.verifyHost ?? ''));
   if (hosts.length > 1) {
-    const reason = t('Die Zertifikate der Ziele werden gegen verschiedene Namen geprüft. Tyto kennt einen Namen je Backend.');
+    const reason = t('Die Zertifikate der Ziele werden gegen verschiedene Namen geprüft. Strix kennt einen Namen je Backend.');
     problems.push(where ? `${where}: ${reason}` : reason);
   }
   return hosts[0] || null;
@@ -1758,7 +1758,7 @@ function httpEntry(
           problems.push(t('Das Backend {backend} hat kein Ziel.', { backend: route.main.backend }));
         }
         if (read.balance !== null && !(HAPROXY_BALANCE as readonly string[]).includes(read.balance)) {
-          problems.push(t('Das Verfahren balance {balance} kennt Tyto nicht.', { balance: read.balance }));
+          problems.push(t('Das Verfahren balance {balance} kennt Strix nicht.', { balance: read.balance }));
         }
         service.servers = read.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight }));
         service.balance = (HAPROXY_BALANCE as readonly string[]).includes(read.balance ?? '')
@@ -1788,33 +1788,33 @@ function httpEntry(
     const where = t('Pfad-Regel {paths} (backend {backend})', { paths: path.paths.join(' '), backend: path.backend });
     problems.push(...read.problems.map((p) => `${where}: ${p}`));
     notes.push(...read.notes);
-    if (read.redirect) problems.push(t('{rule}: eine Weiterleitung als Pfad-Regel kennt Tyto nicht.', { rule: where }));
+    if (read.redirect) problems.push(t('{rule}: eine Weiterleitung als Pfad-Regel kennt Strix nicht.', { rule: where }));
     if (read.servers.length === 0) problems.push(t('{rule}: kein Ziel.', { rule: where }));
-    if (read.balance) problems.push(t('{rule}: ein Verfahren an einer Pfad-Regel kennt Tyto nicht.', { rule: where }));
-    if (read.cookie) problems.push(t('{rule}: eine Sitzungsbindung an einer Pfad-Regel kennt Tyto nicht.', { rule: where }));
+    if (read.balance) problems.push(t('{rule}: ein Verfahren an einer Pfad-Regel kennt Strix nicht.', { rule: where }));
+    if (read.cookie) problems.push(t('{rule}: eine Sitzungsbindung an einer Pfad-Regel kennt Strix nicht.', { rule: where }));
     if (read.httpchk) {
-      problems.push(t('{rule}: eine HTTP-Prüfung an einer Pfad-Regel kennt Tyto nicht, nur check.', { rule: where }));
+      problems.push(t('{rule}: eine HTTP-Prüfung an einer Pfad-Regel kennt Strix nicht, nur check.', { rule: where }));
     }
     if (read.servers.some((s) => s.weight !== null)) {
-      problems.push(t('{rule}: eine Gewichtung an einer Pfad-Regel kennt Tyto nicht.', { rule: where }));
+      problems.push(t('{rule}: eine Gewichtung an einer Pfad-Regel kennt Strix nicht.', { rule: where }));
     }
     const checks = read.servers.filter((s) => s.check).length;
     if (checks > 0 && checks < read.servers.length) {
       problems.push(t('{rule}: nur ein Teil der Ziele wird geprüft.', { rule: where }));
     }
-    // Tyto schreibt die Zusätze in JEDES Backend des Eintrags.
+    // Strix schreibt die Zusätze in JEDES Backend des Eintrags.
     if (
       read.tunnel !== service.tunnel ||
       !sameHeaders(read.requestHeaders, service.requestHeaders) ||
       !sameHeaders(read.responseHeaders, service.responseHeaders)
     ) {
       problems.push(
-        t('{rule}: Header und lange Verbindungen stehen dort anders als am Hauptziel. Tyto setzt sie für alle gleich.', {
+        t('{rule}: Header und lange Verbindungen stehen dort anders als am Hauptziel. Strix setzt sie für alle gleich.', {
           rule: where,
         })
       );
     }
-    // `coolify_terminal` neben `coolify` heißt in Tyto `terminal`: der Name der
+    // `coolify_terminal` neben `coolify` heißt in Strix `terminal`: der Name der
     // Regel steht ohnehin hinter der Kennung des Eintrags.
     const main = route.main?.backend;
     const short =
@@ -1835,7 +1835,7 @@ function httpEntry(
   }
 
   if (service.redirect && service.routes.length > 0) {
-    problems.push(t('Eine Weiterleitung mit Pfad-Regeln kennt Tyto nicht.'));
+    problems.push(t('Eine Weiterleitung mit Pfad-Regeln kennt Strix nicht.'));
   }
 
   if (problems.length === 0) {
@@ -1899,31 +1899,31 @@ function streamEntry(
   const ports = unique(binds.map((b) => b.port));
   if (binds.length === 0) problems.push(t('Der Abschnitt hat keine bind-Zeile.'));
   else if (ports.length !== 1 || ports[0] === null) {
-    problems.push(t('Der Abschnitt bindet mehrere oder keine lesbaren Ports. Tyto kennt einen je Weiterleitung.'));
+    problems.push(t('Der Abschnitt bindet mehrere oder keine lesbaren Ports. Strix kennt einen je Weiterleitung.'));
   }
   if (binds.some((b) => b.ssl)) {
-    problems.push(t('TLS am Port (bind … ssl) kennt Tyto bei einer TCP-Weiterleitung nicht: es reicht durch.'));
+    problems.push(t('TLS am Port (bind … ssl) kennt Strix bei einer TCP-Weiterleitung nicht: es reicht durch.'));
   }
   if (binds.some((b) => !b.wildcard)) {
     problems.push(
-      t('Der Port ist an eine bestimmte Adresse gebunden. Tyto bindet an alle, der Port stünde danach weiter offen als vorher.')
+      t('Der Port ist an eine bestimmte Adresse gebunden. Strix bindet an alle, der Port stünde danach weiter offen als vorher.')
     );
   }
   const foreign = unique(binds.flatMap((b) => b.params.filter((p) => p !== 'v4v6' && p !== 'v6only' && p !== 'ssl')));
-  if (foreign.length > 0) problems.push(t('Die Angaben {options} an bind kennt Tyto nicht.', { options: foreign.join(' ') }));
+  if (foreign.length > 0) problems.push(t('Die Angaben {options} an bind kennt Strix nicht.', { options: foreign.join(' ') }));
   if (binds.some((b) => b.ipv6)) {
-    notes.push(t('Tyto bindet den Port mit „bind :Port" wie jede TCP-Weiterleitung, ohne eigene IPv6-Zeile.'));
+    notes.push(t('Strix bindet den Port mit „bind :Port" wie jede TCP-Weiterleitung, ohne eigene IPv6-Zeile.'));
   }
 
   if (read.servers.length === 0) problems.push(t('Die Weiterleitung hat kein Ziel.'));
   if (read.balance !== null && !(STREAM_BALANCE as readonly string[]).includes(read.balance)) {
-    problems.push(t('Das Verfahren balance {balance} kennt Tyto in mode tcp nicht.', { balance: read.balance }));
+    problems.push(t('Das Verfahren balance {balance} kennt Strix in mode tcp nicht.', { balance: read.balance }));
   }
   const checks = read.servers.filter((s) => s.check).length;
-  if (checks > 0 && checks < read.servers.length) problems.push(t('Nur ein Teil der Ziele wird geprüft. Tyto prüft alle oder keins.'));
+  if (checks > 0 && checks < read.servers.length) problems.push(t('Nur ein Teil der Ziele wird geprüft. Strix prüft alle oder keins.'));
   if (read.servers.some((s) => s.cookie !== null)) problems.push(t('Eine Cookie-Marke gibt es in mode tcp nicht.'));
   if (read.servers.some((s) => s.tls !== 'off')) {
-    problems.push(t('ssl an einer server-Zeile kennt Tyto bei einer TCP-Weiterleitung nicht: sie reicht durch, was kommt.'));
+    problems.push(t('ssl an einer server-Zeile kennt Strix bei einer TCP-Weiterleitung nicht: sie reicht durch, was kommt.'));
   }
 
   const port = ports.length === 1 ? ports[0] : null;
@@ -1969,10 +1969,10 @@ function streamEntry(
 
 /** Deutsche Schlüssel (`msgid`), übersetzt beim Einsetzen. */
 const SECTION_REASONS: Record<string, string> = {
-  global: msgid('Globale Einstellungen übernimmt Tyto nicht: es bringt eigene mit (Prozess, Log, Statistik, TLS-Vorgaben).'),
-  defaults: msgid('Die Vorgaben (Timeouts, Log, Fehlerseiten) übernimmt Tyto nicht: es bringt eigene mit.'),
+  global: msgid('Globale Einstellungen übernimmt Strix nicht: es bringt eigene mit (Prozess, Log, Statistik, TLS-Vorgaben).'),
+  defaults: msgid('Die Vorgaben (Timeouts, Log, Fehlerseiten) übernimmt Strix nicht: es bringt eigene mit.'),
   userlist: msgid(
-    'Benutzerlisten für Basic-Auth kennt Tyto nicht. Für einen Zugang mit Passwort gibt es am Eintrag die Passwortsperre.'
+    'Benutzerlisten für Basic-Auth kennt Strix nicht. Für einen Zugang mit Passwort gibt es am Eintrag die Passwortsperre.'
   ),
 };
 
@@ -2026,7 +2026,7 @@ function readImport(text: string): ImportResult {
       skipped.push({ line: section.head.no, text: range, reason: t(SECTION_REASONS.global) });
       for (const line of section.body) {
         if (/^lua-/.test(line.words[0])) {
-          skipped.push({ line: line.no, text: line.text, reason: t('Lua-Skripte übernimmt Tyto nicht.') });
+          skipped.push({ line: line.no, text: line.text, reason: t('Lua-Skripte übernimmt Strix nicht.') });
         }
       }
       continue;
@@ -2037,7 +2037,7 @@ function readImport(text: string): ImportResult {
         text: range,
         reason: SECTION_REASONS[section.kind]
           ? t(SECTION_REASONS[section.kind])
-          : t('Abschnitte der Art {kind} kennt Tyto nicht.', { kind: section.kind }),
+          : t('Abschnitte der Art {kind} kennt Strix nicht.', { kind: section.kind }),
       });
       continue;
     }
@@ -2048,14 +2048,14 @@ function readImport(text: string): ImportResult {
       continue;
     }
     if (section.mode !== 'tcp') {
-      skipped.push({ line: section.head.no, text: range, reason: t('mode {mode} kennt Tyto nicht.', { mode: section.mode }) });
+      skipped.push({ line: section.head.no, text: range, reason: t('mode {mode} kennt Strix nicht.', { mode: section.mode }) });
       continue;
     }
 
     /* TCP: ein `listen` mit eigenen Zielen, oder ein `frontend` mit
      * `default_backend`. Weichen (meist nach SNI) heißen, dass der Port je
      * nach Name woanders hingeht: das ist Durchreichen von TLS nach Namen,
-     * und das kennt Tyto nicht. */
+     * und das kennt Strix nicht. */
     const label = `${section.kind} ${section.name ?? ''}`.trim();
     if (section.kind === 'listen') {
       const read = readProxyBody(section, global);
@@ -2072,7 +2072,7 @@ function readImport(text: string): ImportResult {
     });
     const extra: string[] = [];
     if (section.body.some((l) => l.words[0].toLowerCase() === 'use_backend')) {
-      extra.push(t('Weichen in mode tcp (etwa nach SNI, TLS wird durchgereicht) kennt Tyto nicht.'));
+      extra.push(t('Weichen in mode tcp (etwa nach SNI, TLS wird durchgereicht) kennt Strix nicht.'));
     }
     const defaultLine = section.body.find((l) => l.words[0].toLowerCase() === 'default_backend');
     const backendName = defaultLine?.words[1] ?? '';
@@ -2096,7 +2096,7 @@ function readImport(text: string): ImportResult {
       notes: [...own.notes, ...(target?.read.notes ?? [])],
     };
     if (target && target.read.sources.length > 0) {
-      extra.push(t('Die Absenderliste steht im Backend. Tyto erwartet sie am Port.'));
+      extra.push(t('Die Absenderliste steht im Backend. Strix erwartet sie am Port.'));
     }
     entries.push(streamEntry(section, own.binds, read, extra, `${label} → backend ${backendName}`));
   }
@@ -2155,9 +2155,9 @@ function readImport(text: string): ImportResult {
   return { entries, skipped };
 }
 
-/* ── Gegen den Stand von Tyto ── */
+/* ── Gegen den Stand von Strix ── */
 
-/** übernehmbar · Konflikt mit etwas, das es in Tyto schon gibt · hier nicht
+/** übernehmbar · Konflikt mit etwas, das es in Strix schon gibt · hier nicht
  *  möglich (Zugangsdaten, acme.sh) · nicht übernehmbar. */
 export type ImportState = 'ready' | 'conflict' | 'blocked' | 'unsupported';
 
@@ -2185,7 +2185,7 @@ export interface ImportEnvironment {
   busyPorts: Record<number, string>;
 }
 
-/** Gegen den Stand von Tyto. Die Gründe stehen in der Sprache von `translator`, ohne ihn auf Deutsch. */
+/** Gegen den Stand von Strix. Die Gründe stehen in der Sprache von `translator`, ohne ihn auf Deutsch. */
 export function assessImport(
   entries: ImportEntry[],
   env: ImportEnvironment,
@@ -2208,7 +2208,7 @@ function assessEntries(entries: ImportEntry[], env: ImportEnvironment): Assessed
         return {
           ...entry,
           state: 'conflict',
-          reason: t('Die Domain {domain} wird in Tyto schon von „{service}" bedient.', {
+          reason: t('Die Domain {domain} wird in Strix schon von „{service}" bedient.', {
             domain: conflict.domain,
             service: conflict.service.id,
           }),
@@ -2251,7 +2251,7 @@ function assessEntries(entries: ImportEntry[], env: ImportEnvironment): Assessed
       return {
         ...entry,
         state: 'conflict',
-        reason: t('Port {port} ist in Tyto schon gebunden ({section}).', { port: stream.port, section: bound }),
+        reason: t('Port {port} ist in Strix schon gebunden ({section}).', { port: stream.port, section: bound }),
         id: null,
       };
     }

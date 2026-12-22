@@ -40,7 +40,7 @@ import { isValidDomain } from './config';
 import { pemFileName, type AcmeCertificate } from './certs';
 
 /** Das Platzhalter-Zertifikat aus `lib/bootstrap.ts`. Es gehört niemandem und wird nie angezeigt. */
-export const FALLBACK_PEM_NAME = '000-tyto-default.pem';
+export const FALLBACK_PEM_NAME = '000-strix-default.pem';
 
 /** Ein Zertifikat und sein Schlüssel zusammen: mehr ist eine Kette nie. */
 const MAX_INPUT = 100_000;
@@ -175,7 +175,7 @@ export function inspectUpload(input: UploadInput, now: number): UploadCheck {
   const { mainDomain, domains } = certificateNames(leaf);
   if (!mainDomain) return fail(msg('Das Zertifikat nennt keinen Domainnamen. Für eine IP-Adresse allein taugt es hier nicht.'));
   const invalid = domains.find((domain) => !isValidDomain(domain));
-  if (invalid) return fail(msg('"{domain}" im Zertifikat ist kein Domainname, den Tyto einem Ziel zuordnen kann.', { domain: invalid }));
+  if (invalid) return fail(msg('"{domain}" im Zertifikat ist kein Domainname, den Strix einem Ziel zuordnen kann.', { domain: invalid }));
 
   const exported = key.export({ type: 'pkcs8', format: 'pem' }).toString().trim();
   return {
@@ -314,7 +314,7 @@ export function servedFiles(
 /**
  * Die hochgeladenen Zertifikate in der Form, die `findCertificateFor` und
  * `certificateUsers` lesen. Nur gültige: ein abgelaufenes deckt nichts ab,
- * sonst beantragte Tyto für die Domain nie wieder eins.
+ * sonst beantragte Strix für die Domain nie wieder eins.
  */
 export function uploadedCoverage(uploaded: UploadedCertificate[], now: number): AcmeCertificate[] {
   return uploaded

@@ -48,9 +48,9 @@ export type LoadResult =
   | { state: 'ok'; view: RunView }
   /** Den Lauf gibt es nicht (mehr). */
   | { state: 'missing' }
-  /** Tyto hat nicht oder nicht mit JSON geantwortet: beim Tausch und beim Zurückspielen zu erwarten. */
+  /** Strix hat nicht oder nicht mit JSON geantwortet: beim Tausch und beim Zurückspielen zu erwarten. */
   | { state: 'offline' }
-  /** Tyto antwortet, aber ohne Sitzung: nach dem Zurückspielen sind alle Sitzungen weg. */
+  /** Strix antwortet, aber ohne Sitzung: nach dem Zurückspielen sind alle Sitzungen weg. */
   | { state: 'signed-out' };
 
 const ENDPOINTS: Record<RunKind, string> = {
@@ -143,11 +143,11 @@ export async function loadRun(apiFetch: ApiFetch, ref: RunRef): Promise<LoadResu
 }
 
 /** Ob die Oberfläche bei diesem Lauf kurz weg ist und danach ein anderer Prozess antwortet. */
-export function replacesTyto(kind: RunKind, component: UpdateComponent | null | undefined): boolean {
-  return kind === 'restore' || (kind === 'update' && component === 'tyto');
+export function replacesStrix(kind: RunKind, component: UpdateComponent | null | undefined): boolean {
+  return kind === 'restore' || (kind === 'update' && component === 'strix');
 }
 
-/** Ob ein Update von Tyto bis zur Übergabe gekommen ist: dann läuft danach ein neues Abbild. */
+/** Ob ein Update von Strix bis zur Übergabe gekommen ist: dann läuft danach ein neues Abbild. */
 export function handedOver(view: RunView): boolean {
   return view.steps.some((step) => step.label === HANDOVER_STEP);
 }

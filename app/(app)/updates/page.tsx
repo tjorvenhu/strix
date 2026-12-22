@@ -53,11 +53,11 @@ interface UpdatesData {
   checking: boolean;
 }
 
-const COMPONENTS: UpdateComponent[] = ['tyto', 'haproxy', 'acme'];
+const COMPONENTS: UpdateComponent[] = ['strix', 'haproxy', 'acme'];
 
 const COMPONENT_ICONS: Record<UpdateComponent, ReactNode> = {
   haproxy: <BrandLogo brand="haproxy" size={17} />,
-  tyto: <LayoutDashboard size={17} strokeWidth={1.5} />,
+  strix: <LayoutDashboard size={17} strokeWidth={1.5} />,
   acme: <BrandLogo brand="acme" size={17} />,
 };
 
@@ -66,11 +66,11 @@ const CONSEQUENCES: Record<UpdateComponent, string> = {
   haproxy: msgid(
     'Vor dem Tausch prüft das neue Abbild die vorhandene Konfiguration. Lehnt es sie ab, bleibt alles unverändert. Beim Tausch ist HAProxy für wenige Sekunden nicht erreichbar. Startet der neue Container nicht, kommt der bisherige zurück.'
   ),
-  tyto: msgid(
-    'Tyto ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Tyto HAProxy und acme.sh auf die Fassungen, die es mitbringt.'
+  strix: msgid(
+    'Strix ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Strix HAProxy und acme.sh auf die Fassungen, die es mitbringt.'
   ),
   acme: msgid(
-    'acme.sh wird aus dem Abbild von Tyto neu installiert. Konto, Zertifikate und Einstellungen bleiben.'
+    'acme.sh wird aus dem Abbild von Strix neu installiert. Konto, Zertifikate und Einstellungen bleiben.'
   ),
 };
 
@@ -86,7 +86,7 @@ function shortDigest(digest: string): string {
 function Digest({ digest }: { digest: string | null }) {
   if (!digest) return null;
   return (
-    <code className="tyto-digest" data-tooltip={digest}>
+    <code className="strix-digest" data-tooltip={digest}>
       {shortDigest(digest)}
     </code>
   );
@@ -198,7 +198,7 @@ export default function UpdatesPage() {
    * Der Lauf selbst steht im Fenster der Läufe (`components/runs/`), nicht auf
    * dieser Seite: es geht beim Start auf, die Pille unten rechts öffnet es
    * wieder. Dort stehen auch die Meldung am Ende und das Neuladen nach dem
-   * Tausch von Tyto.
+   * Tausch von Strix.
    */
 
   async function check() {
@@ -230,7 +230,7 @@ export default function UpdatesPage() {
           }),
         });
       } else {
-        notify({ variant: 'success', title: t('Geprüft'), message: t('Tyto ist aktuell, alles läuft in der mitgelieferten Fassung.') });
+        notify({ variant: 'success', title: t('Geprüft'), message: t('Strix ist aktuell, alles läuft in der mitgelieferten Fassung.') });
       }
     } catch {
       notify({ variant: 'error', message: t('Die Prüfung ist fehlgeschlagen.') });
@@ -242,7 +242,7 @@ export default function UpdatesPage() {
   async function update(component: UpdateComponent, state: UpdateState) {
     const label = COMPONENT_LABELS[component];
     const step = versionStep(state);
-    const bundled = component !== 'tyto';
+    const bundled = component !== 'strix';
     const confirmed = await confirm({
       title: bundled
         ? t('{component} angleichen?', { component: label })
@@ -296,10 +296,10 @@ export default function UpdatesPage() {
       notify({
         variant: 'success',
         message: saved.autoUpdate
-          ? t('Tyto aktualisiert sich täglich um {time} Uhr selbst, wenn es ein neues Abbild gibt.', {
+          ? t('Strix aktualisiert sich täglich um {time} Uhr selbst, wenn es ein neues Abbild gibt.', {
               time: saved.autoUpdateTime,
             })
-          : t('Tyto aktualisiert sich nicht selbst. Neue Fassungen gibt es hier auf Klick.'),
+          : t('Strix aktualisiert sich nicht selbst. Neue Fassungen gibt es hier auf Klick.'),
       });
     } catch {
       notify({ variant: 'error', message: t('Die Einstellung ließ sich nicht speichern.') });
@@ -321,7 +321,7 @@ export default function UpdatesPage() {
     <div className="page-header">
       <div>
         <h1 className="page-title">{t('Updates')}</h1>
-        <p className="page-subtitle">{t('Tyto und die mitgelieferten Fassungen von HAProxy und acme.sh.')}</p>
+        <p className="page-subtitle">{t('Strix und die mitgelieferten Fassungen von HAProxy und acme.sh.')}</p>
       </div>
       <div className="page-actions">
         <button type="button" className="btn btn-secondary" onClick={check} disabled={!data || checking || locked}>
@@ -345,7 +345,7 @@ export default function UpdatesPage() {
         ) : offline ? (
           <div className="alert alert-warning sys-block">
             <AlertTriangle size={16} strokeWidth={1.5} />
-            <span>{t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
+            <span>{t('Strix antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
           </div>
         ) : (
           <>
@@ -369,10 +369,10 @@ export default function UpdatesPage() {
         <div className="alert alert-warning sys-block">
           <AlertTriangle size={16} strokeWidth={1.5} />
           <span>
-            {t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.')}
+            {t('Strix antwortet gerade nicht. Die Seite versucht es weiter.')}
             {activeRun?.component === 'haproxy' &&
               ` ${t('Läuft die Oberfläche über HAProxy, ist das beim Tausch zu erwarten.')}`}
-            {activeRun?.component === 'tyto' && ` ${t('Beim Update von Tyto ist das zu erwarten.')}`}
+            {activeRun?.component === 'strix' && ` ${t('Beim Update von Strix ist das zu erwarten.')}`}
           </span>
         </div>
       )}
@@ -383,7 +383,7 @@ export default function UpdatesPage() {
         <EntityGrid size="three">
           {COMPONENTS.map((component) => {
             const state = data.states.find((entry) => entry.component === component);
-            const bundled = component !== 'tyto';
+            const bundled = component !== 'strix';
             const updating = activeRun?.component === component || starting === component;
             const stale = isSettling(component, state);
             const available = state?.updateAvailable === true && !stale;
@@ -476,7 +476,7 @@ export default function UpdatesPage() {
                 }
               >
                 <EntityField label={t('Läuft')}>
-                  <span className="tyto-version">
+                  <span className="strix-version">
                     {state?.currentVersion ?? t('Version unbekannt')}
                     <Digest digest={state?.currentDigest ?? null} />
                   </span>
@@ -484,30 +484,30 @@ export default function UpdatesPage() {
                 {bundled ? (
                   <EntityField label={t('Mitgeliefert')}>
                     {state?.latestVersion ? (
-                      <span className="tyto-version" data-tooltip={state.target ?? undefined}>
+                      <span className="strix-version" data-tooltip={state.target ?? undefined}>
                         {state.latestVersion}
                       </span>
                     ) : (
-                      <span className="tyto-muted">{t('Noch nicht geprüft')}</span>
+                      <span className="strix-muted">{t('Noch nicht geprüft')}</span>
                     )}
                   </EntityField>
                 ) : (
                   <EntityField label={t('Verfügbar')}>
                     {!state ? (
-                      <span className="tyto-muted">{t('Noch nicht geprüft')}</span>
+                      <span className="strix-muted">{t('Noch nicht geprüft')}</span>
                     ) : stale ? (
-                      <span className="tyto-muted">{t('Seit dem letzten Lauf nicht geprüft')}</span>
+                      <span className="strix-muted">{t('Seit dem letzten Lauf nicht geprüft')}</span>
                     ) : state.updateAvailable === true ? (
-                      <span className="tyto-version">
+                      <span className="strix-version">
                         {state.latestVersion && state.latestVersion !== state.currentVersion
                           ? state.latestVersion
                           : t('Neues Abbild derselben Fassung')}
                         <Digest digest={state.latestDigest} />
                       </span>
                     ) : state.updateAvailable === false ? (
-                      <span className="tyto-muted">{t('Keine neuere Fassung')}</span>
+                      <span className="strix-muted">{t('Keine neuere Fassung')}</span>
                     ) : (
-                      <span className="tyto-muted">{t('Unbekannt')}</span>
+                      <span className="strix-muted">{t('Unbekannt')}</span>
                     )}
                   </EntityField>
                 )}
@@ -517,19 +517,19 @@ export default function UpdatesPage() {
                       {formatAgo(now, state.checkedAt, locale)}
                     </span>
                   ) : (
-                    <span className="tyto-muted">{t('Noch nie. Die erste Prüfung läuft kurz nach dem Start.')}</span>
+                    <span className="strix-muted">{t('Noch nie. Die erste Prüfung läuft kurz nach dem Start.')}</span>
                   )}
                 </EntityField>
                 {bundled && state && !stale && state.relation === 'newer' && (
                   <div className="form-note">
                     <Info size={14} strokeWidth={1.5} />
-                    <span>{t('Von Hand eingespielt. Tyto spielt keine ältere Fassung darüber.')}</span>
+                    <span>{t('Von Hand eingespielt. Strix spielt keine ältere Fassung darüber.')}</span>
                   </div>
                 )}
                 {bundled && state && !stale && state.relation === 'foreign' && (
                   <div className="form-note">
                     <Info size={14} strokeWidth={1.5} />
-                    <span>{t('Aus einem eigenen Abbild, eingestellt in der .env. Tyto ersetzt es nicht.')}</span>
+                    <span>{t('Aus einem eigenen Abbild, eingestellt in der .env. Strix ersetzt es nicht.')}</span>
                   </div>
                 )}
                 {state?.error && !stale && (
@@ -555,18 +555,18 @@ export default function UpdatesPage() {
             {t('Selbsttätig aktualisieren')}
             <InfoHint
               text={t(
-                'Zur eingestellten Uhrzeit sieht Tyto nach, ob es ein neues Abbild von Tyto gibt, und spielt es ein. HAProxy und acme.sh folgen nicht ihren eigenen Veröffentlichungen: jede Fassung von Tyto bringt geprüfte Fassungen mit und gleicht sie nach dem Start an.'
+                'Zur eingestellten Uhrzeit sieht Strix nach, ob es ein neues Abbild von Strix gibt, und spielt es ein. HAProxy und acme.sh folgen nicht ihren eigenen Veröffentlichungen: jede Fassung von Strix bringt geprüfte Fassungen mit und gleicht sie nach dem Start an.'
               )}
             />
           </h2>
         </div>
-        <div className="tyto-auto">
-          <label className="form-subsection tyto-auto-switch">
+        <div className="strix-auto">
+          <label className="form-subsection strix-auto-switch">
             <div className="form-subsection-head">
               <div>
                 <div className="form-section-title">
-                  <span className="tyto-auto-icon">{COMPONENT_ICONS.tyto}</span>
-                  {COMPONENT_LABELS.tyto}
+                  <span className="strix-auto-icon">{COMPONENT_ICONS.strix}</span>
+                  {COMPONENT_LABELS.strix}
                 </div>
                 <div className="form-section-sub">
                   {t('Die Oberfläche ist etwa eine Minute weg, HAProxy wenige Sekunden.')}
@@ -577,14 +577,14 @@ export default function UpdatesPage() {
                   type="checkbox"
                   checked={data.settings.autoUpdate}
                   disabled={savingSettings}
-                  aria-label={t('Tyto selbsttätig aktualisieren')}
+                  aria-label={t('Strix selbsttätig aktualisieren')}
                   onChange={(event) => void saveSettings({ autoUpdate: event.target.checked })}
                 />
                 <span className="toggle-slider" />
               </span>
             </div>
           </label>
-          <div className="form-group tyto-auto-time">
+          <div className="form-group strix-auto-time">
             <label className="form-label" htmlFor="auto-update-time">
               {t('Uhrzeit')}
               <InfoHint
@@ -663,7 +663,7 @@ export default function UpdatesPage() {
                       </td>
                       <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run.triggeredBy, t)}</td>
                       <td data-label="actions">
-                        <div className="actions tyto-actions-end">
+                        <div className="actions strix-actions-end">
                           <button
                             type="button"
                             className="btn btn-ghost btn-icon btn-sm"
@@ -683,7 +683,7 @@ export default function UpdatesPage() {
                       </td>
                     </tr>
                     {open && (
-                      <tr className="tyto-run-detail">
+                      <tr className="strix-run-detail">
                         <td colSpan={7} data-label="primary">
                           <RunSteps run={run} />
                         </td>

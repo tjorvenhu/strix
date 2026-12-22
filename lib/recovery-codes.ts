@@ -17,7 +17,7 @@
  *   online begrenzt das Rate-Limit der Anmeldung.
  *
  * - **Gehasht statt verschlüsselt.** Better-Auth legt die Codes verschlüsselt
- *   ab, weil es sie später noch einmal anzeigen kann. Tyto zeigt sie genau
+ *   ab, weil es sie später noch einmal anzeigen kann. Strix zeigt sie genau
  *   einmal und braucht danach nur noch die Frage „ist dieser Code dabei?“.
  *   HMAC-SHA256 statt eines nackten SHA-256: der Schlüssel liegt im
  *   Daten-Volume (`secrets.json`), nicht in der Datenbank. Ein Abzug der
@@ -31,14 +31,14 @@
  */
 
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import { OLD_NAME } from '@/bin/legacy-name.mjs';
+import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import { secrets } from './secrets';
 
 export const RECOVERY_CODE_COUNT = 10;
 const CODE_LENGTH = 10;
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
-function digest(plain: string, name = 'tyto'): string {
+function digest(plain: string, name = 'strix'): string {
   return createHmac('sha256', `${name}-recovery-codes:${secrets().encryptionKey}`).update(plain).digest('hex');
 }
 
@@ -84,7 +84,7 @@ export function findRecoveryCode(hashes: readonly string[], input: string): numb
   const plain = normaliseRecoveryCode(input);
   if (!plain) return -1;
   // Codes auf Papier von vor der Umbenennung gelten weiter.
-  const candidates = [digest(plain), digest(plain, OLD_NAME)].map((hash) => Buffer.from(hash));
+  const candidates = [digest(plain), ...OLD_NAMES.map(({ name }) => digest(plain, name))].map((hash) => Buffer.from(hash));
   let found = -1;
   hashes.forEach((hash, index) => {
     const stored = Buffer.from(hash);

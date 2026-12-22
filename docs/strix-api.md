@@ -1,7 +1,7 @@
 # Die interne API außerhalb des Reverse-Proxys
 
 `/api/internal/**` ohne `haproxy/`: Updates, Sicherung, Einstellungen von
-Tyto, GeoIP-Tabelle, Systemstatus, der Container von HAProxy, die
+Strix, GeoIP-Tabelle, Systemstatus, der Container von HAProxy, die
 DNS-Zonen und das Protokoll. Dazu unter `/api/internal/haproxy/` die Teile, die nicht zu einem
 Ziel gehören: Grundkonfiguration, Fehlerseiten, Log, Statistik, Zertifikate
 entfernen und erneut beantragen.
@@ -22,7 +22,7 @@ hier, die Tabelle dort sagt, welche.
 | `GET /system/haproxy` | der Container von HAProxy; `?logs=1` samt 200 Zeilen Ausgabe |
 | `POST /system/haproxy` | `{ "action": "restart" }`: Neustart, Antwort mit dem Zustand danach |
 | `GET /updates` | Stand je Bestandteil, letzte Läufe, Schalter; `?check=1` prüft vorher |
-| `POST /updates/<component>` | Update von `haproxy`, `tyto` oder `acme` → `{ runId }` |
+| `POST /updates/<component>` | Update von `haproxy`, `strix` oder `acme` → `{ runId }` |
 | `GET /updates/runs/<id>` | Stand eines Update-Laufs: `status`, `steps`, `log` |
 | `GET /backup` | Einstellungen, Läufe, Archive im Ordner. `settings.encrypted` sagt, ob mit einem Sicherungsschlüssel verschlüsselt wird |
 | `PATCH /backup` | Teil-Patch: `enabled`, `hostPath`, `time`, `keep`. Den Sicherungsschlüssel ändert er nicht |
@@ -34,7 +34,7 @@ hier, die Tabelle dort sagt, welche.
 | `GET /settings` | `{ settings, notifications }`, ohne SMTP-Passwort (`smtpPassSet`) |
 | `PATCH /settings` | Teil-Patch wie `/api/settings`, ohne `publicUrl`, `smtpPass` und den SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`). Dazu gehört `dnsWait`: Sekunden, die acme.sh bei DNS-01 über `dns_nsupdate` oder `dns_infoblox` nach dem TXT-Eintrag wartet (5 bis 900). Und `experimental`: `false` nimmt alle Schutzregeln samt Bot-Prüfung aus HAProxy und hebt ihre Einstellungen auf, `true` bringt sie zurück ([`schutzregeln.md`](schutzregeln.md#experimentell)). Antwort `{ settings, acme, runId }`; `runId` ist der Lauf am Reverse-Proxy (`GET /haproxy/runs/<id>`), `null`, wenn dort nichts zu ändern ist |
 | `PUT /settings/certificates` | `source`, `acmeDirectory`, `httpReachable`, ohne EAB-Schlüssel |
-| `GET /settings/address?domain=` | Prüfung einer neuen Adresse für Tyto, nur lesend |
+| `GET /settings/address?domain=` | Prüfung einer neuen Adresse für Strix, nur lesend |
 | `POST /mail/test` | `{ "to": "…" }`: Testmail, fünf je zehn Minuten und Key |
 | `GET /geoip` | Stand der Länder-Tabelle |
 | `PATCH /geoip` | `{ "autoRefresh": true }` |
@@ -59,7 +59,7 @@ sucht, findet sie in der jeweiligen Funktion.
 
 ## Überwachung
 
-Zwei lesende Endpunkte für Werkzeuge, die Tyto von außen beobachten. Beide
+Zwei lesende Endpunkte für Werkzeuge, die Strix von außen beobachten. Beide
 rechnen aus derselben Übersicht wie `GET /system` (`lib/system/monitoring.ts`)
 und brauchen ein Token wie jede Route hier. Ohne Token antwortet nur
 `/api/health`: das ist der Healthcheck des Containers und sagt allein, ob der
@@ -68,7 +68,7 @@ Prozess läuft.
 ### `GET /health`
 
 ```bash
-curl -H "Authorization: Bearer tyto_…" https://tyto.example.org/api/internal/health
+curl -H "Authorization: Bearer strix_…" https://strix.example.org/api/internal/health
 ```
 
 ```json
@@ -119,40 +119,40 @@ Text im Format von Prometheus (`lib/system/metrics.ts`), nicht die Hülle
 
 ```yaml
 scrape_configs:
-  - job_name: tyto
+  - job_name: strix
     scheme: https
     metrics_path: /api/internal/metrics
     authorization:
-      credentials: tyto_…
+      credentials: strix_…
     static_configs:
-      - targets: ['tyto.example.org']
+      - targets: ['strix.example.org']
 ```
 
 | Metrik | Bedeutung |
 |---|---|
-| `tyto_info{version}` | immer 1 |
-| `tyto_health_status` | Gesamturteil: 0 `ok`, 1 `warn`, 2 `fail` |
-| `tyto_check_status{check,status}` | je Prüfung und Zustand, 1 beim aktuellen |
-| `tyto_docker_up`, `tyto_haproxy_up`, `tyto_scheduler_up`, `tyto_log_follower_connected` | 1 oder 0 |
-| `tyto_container_running{container}`, `tyto_container_restarts{container}`, `tyto_container_start_time_seconds{container}` | der Container von HAProxy (`haproxy`) |
-| `tyto_targets{kind}`, `tyto_targets_checked`, `tyto_targets_unhealthy{state}` | Ziele (`service`) und TCP-Weiterleitungen (`stream`), davon `down` und `partial` |
-| `tyto_target_unhealthy{target,kind,state}` | je Ziel ohne oder mit einem Teil der Backends, sonst keine Zeile |
-| `tyto_certificates`, `tyto_certificates_due` | Zertifikate, davon fällig |
-| `tyto_certificate_expiry_timestamp_seconds{domain,source}` | Ablauf je Zertifikat, `source` ist `acme` oder `uploaded` |
-| `tyto_certificate_renewal_ok` | Ergebnis des letzten täglichen Laufs |
-| `tyto_runs_failed`, `tyto_runs_running` | Vorgänge am Reverse-Proxy |
-| `tyto_update_available{component}` | 1, wenn es ein neueres Abbild gibt |
-| `tyto_stats_last_run_timestamp_seconds` | wann die Zähler von HAProxy zuletzt gelesen wurden |
-| `tyto_backup_enabled`, `tyto_backup_last_success_timestamp_seconds`, `tyto_backup_last_run_ok` | Sicherung |
-| `tyto_audit_forward_failing{destination}`, `tyto_audit_forward_backlog{destination}` | Weiterleitung des Protokolls je eingeschaltetem Ziel (`syslog`, `http`) |
-| `tyto_sync_role{role}`, `tyto_sync_peer_reachable{peer}`, `tyto_sync_peer_in_sync{peer}`, `tyto_sync_last_applied_timestamp_seconds` | Abgleich zwischen Knoten: Rolle, je Folgeknoten erreichbar und auf Stand (Hauptknoten), letzter übernommener Stand (Folgeknoten) |
+| `strix_info{version}` | immer 1 |
+| `strix_health_status` | Gesamturteil: 0 `ok`, 1 `warn`, 2 `fail` |
+| `strix_check_status{check,status}` | je Prüfung und Zustand, 1 beim aktuellen |
+| `strix_docker_up`, `strix_haproxy_up`, `strix_scheduler_up`, `strix_log_follower_connected` | 1 oder 0 |
+| `strix_container_running{container}`, `strix_container_restarts{container}`, `strix_container_start_time_seconds{container}` | der Container von HAProxy (`haproxy`) |
+| `strix_targets{kind}`, `strix_targets_checked`, `strix_targets_unhealthy{state}` | Ziele (`service`) und TCP-Weiterleitungen (`stream`), davon `down` und `partial` |
+| `strix_target_unhealthy{target,kind,state}` | je Ziel ohne oder mit einem Teil der Backends, sonst keine Zeile |
+| `strix_certificates`, `strix_certificates_due` | Zertifikate, davon fällig |
+| `strix_certificate_expiry_timestamp_seconds{domain,source}` | Ablauf je Zertifikat, `source` ist `acme` oder `uploaded` |
+| `strix_certificate_renewal_ok` | Ergebnis des letzten täglichen Laufs |
+| `strix_runs_failed`, `strix_runs_running` | Vorgänge am Reverse-Proxy |
+| `strix_update_available{component}` | 1, wenn es ein neueres Abbild gibt |
+| `strix_stats_last_run_timestamp_seconds` | wann die Zähler von HAProxy zuletzt gelesen wurden |
+| `strix_backup_enabled`, `strix_backup_last_success_timestamp_seconds`, `strix_backup_last_run_ok` | Sicherung |
+| `strix_audit_forward_failing{destination}`, `strix_audit_forward_backlog{destination}` | Weiterleitung des Protokolls je eingeschaltetem Ziel (`syslog`, `http`) |
+| `strix_sync_role{role}`, `strix_sync_peer_reachable{peer}`, `strix_sync_peer_in_sync{peer}`, `strix_sync_last_applied_timestamp_seconds` | Abgleich zwischen Knoten: Rolle, je Folgeknoten erreichbar und auf Stand (Hauptknoten), letzter übernommener Stand (Folgeknoten) |
 
-- **Unbekannt fehlt, statt 0 zu sein.** `tyto_haproxy_up 0` heißt, HAProxy
-  steht. Fehlt die Zeile, war es nicht zu erfahren: dafür `absent(tyto_haproxy_up)`
-  oder `tyto_check_status{status="unknown"} == 1`.
+- **Unbekannt fehlt, statt 0 zu sein.** `strix_haproxy_up 0` heißt, HAProxy
+  steht. Fehlt die Zeile, war es nicht zu erfahren: dafür `absent(strix_haproxy_up)`
+  oder `strix_check_status{status="unknown"} == 1`.
 - Ein Zertifikat, das in 14 Tagen abläuft:
-  `tyto_certificate_expiry_timestamp_seconds - time() < 14 * 86400`.
-- **Die Zahlen des Verkehrs stehen hier nicht.** Tyto führt davon Minutenwerte
+  `strix_certificate_expiry_timestamp_seconds - time() < 14 * 86400`.
+- **Die Zahlen des Verkehrs stehen hier nicht.** Strix führt davon Minutenwerte
   (`GET /haproxy/stats`). Wer Anfragen und Antwortzeiten in Prometheus will,
   nimmt den Exporter, den HAProxy mitbringt.
 - Namen und Labels bleiben: fremde Regeln und Tafeln hängen daran.
@@ -164,21 +164,21 @@ zuerst. Ein SIEM, das nichts verpassen will, liest aufsteigend:
 
 ```bash
 # Erster Abruf: vom Ältesten an (oder ab einem Zeitpunkt mit ?from=).
-curl -H "Authorization: Bearer $KEY" "https://tyto.example.org/api/internal/audit?order=asc&limit=500"
+curl -H "Authorization: Bearer $KEY" "https://strix.example.org/api/internal/audit?order=asc&limit=500"
 # Jeder weitere: was seit dem letzten cursor dazukam.
-curl -H "Authorization: Bearer $KEY" "https://tyto.example.org/api/internal/audit?after=$CURSOR&limit=500"
+curl -H "Authorization: Bearer $KEY" "https://strix.example.org/api/internal/audit?after=$CURSOR&limit=500"
 ```
 
 Aufsteigend endet die Antwort anderthalb Sekunden vor jetzt, damit jeder
 Eintrag genau einmal kommt. Kam nichts Neues, ist `cursor` der alte. Die
 Felder eines Eintrags, die Bereiche und der Grund für die Lücke am Rand
-stehen in [`protokoll.md`](protokoll.md), „Lesen". Statt abzuholen kann Tyto
+stehen in [`protokoll.md`](protokoll.md), „Lesen". Statt abzuholen kann Strix
 auch selbst schicken (Syslog, HTTP-Endpunkt): das wird in der Oberfläche
 eingerichtet.
 
-## Update von Tyto
+## Update von Strix
 
-`POST /updates/tyto` ersetzt den Container, der die Anfrage beantwortet. Die
+`POST /updates/strix` ersetzt den Container, der die Anfrage beantwortet. Die
 Antwort mit `runId` kommt noch, danach ist die API etwa eine Minute nicht
 erreichbar. Der alte Prozess übergibt an einen Helfer und schließt den Lauf
 nicht; der neue Container schließt ihn beim Start (`reconcileUpdateRuns` in

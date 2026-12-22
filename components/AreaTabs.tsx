@@ -106,7 +106,7 @@ export default function AreaTabs<K extends string>({
           >
             <Icon size={15} />
             {t(entry.label)}
-            {dirty?.(entry.key) && <span className="tyto-tab-dot" aria-label={t('Ungespeicherte Änderungen')} />}
+            {dirty?.(entry.key) && <span className="strix-tab-dot" aria-label={t('Ungespeicherte Änderungen')} />}
           </button>
         );
       })}

@@ -14,8 +14,8 @@ describe('UPDATE_PLAN', () => {
     }
   });
 
-  it('führt die Übergabe im Ablauf von Tyto', () => {
-    expect(UPDATE_PLAN.tyto).toContain(HANDOVER_STEP);
+  it('führt die Übergabe im Ablauf von Strix', () => {
+    expect(UPDATE_PLAN.strix).toContain(HANDOVER_STEP);
   });
 });
 
@@ -42,7 +42,7 @@ describe('remainingSteps', () => {
   });
 
   it('lässt sich von einem unbekannten Schritt nicht beirren', () => {
-    expect(remainingSteps('tyto', [{ label: 'Abbild holen', ok: true }, { label: 'Etwas Neues', ok: true }])).toEqual([
+    expect(remainingSteps('strix', [{ label: 'Abbild holen', ok: true }, { label: 'Etwas Neues', ok: true }])).toEqual([
       HANDOVER_STEP,
       'Neuer Container',
     ]);

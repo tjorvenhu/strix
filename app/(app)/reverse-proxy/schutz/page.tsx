@@ -331,18 +331,18 @@ function Shield() {
         </div>
       )}
       {data && !data.error && !saved && (
-        <div className="alert alert-warning sys-block tyto-flag">
+        <div className="alert alert-warning sys-block strix-flag">
           <AlertTriangle size={16} strokeWidth={1.5} />
-          <div className="tyto-flag-body">
+          <div className="strix-flag-body">
             <strong>{t('Die Schutzregeln in der Konfiguration sind von Hand geändert.')}</strong>
             <span>
               {draft
                 ? t('Speichern ersetzt den Block „# Schutzregeln“. Eigene Zeilen darin gehen verloren.')
-                : t('Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Tyto den Block neu schreiben darf.')}
+                : t('Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Strix den Block neu schreiben darf.')}
             </span>
           </div>
           {!draft && data.guess && (
-            <div className="tyto-flag-actions">
+            <div className="strix-flag-actions">
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft(toDraft(data.guess!))}>
                 {t('Block ersetzen')}
               </button>
@@ -355,10 +355,10 @@ function Shield() {
       {form && (
         <>
           <AreaTabs areas={AREAS} value={area} onChange={selectArea} dirty={areaDirty} />
-          <div className="tyto-fit">
+          <div className="strix-fit">
             {area === 'angriffe' && (
-              <div className="tyto-main-side">
-                <div className="tyto-stack">
+              <div className="strix-main-side">
+                <div className="strix-stack">
                   <section className="card">
                     <div className="card-header">
                       <div>
@@ -440,7 +440,7 @@ function Shield() {
                           {t('Auffälliges Verhalten')}
                           <InfoHint
                             text={t(
-                              'Eine gescheiterte Anmeldung ist eine Antwort 401 oder 403 auf ein abgeschicktes Formular oder ein mitgesendetes Passwort. Anwendungen, die ein falsches Passwort anders beantworten, bleiben unbemerkt. Mehrere Menschen hinter einem Anschluss zählen zusammen. Admin-IPs und die Oberfläche von Tyto sind ausgenommen.'
+                              'Eine gescheiterte Anmeldung ist eine Antwort 401 oder 403 auf ein abgeschicktes Formular oder ein mitgesendetes Passwort. Anwendungen, die ein falsches Passwort anders beantworten, bleiben unbemerkt. Mehrere Menschen hinter einem Anschluss zählen zusammen. Admin-IPs und die Oberfläche von Strix sind ausgenommen.'
                             )}
                           />
                         </h2>
@@ -510,7 +510,7 @@ function Shield() {
                     )}
                   </section>
                 </div>
-                <div className="tyto-side">
+                <div className="strix-side">
                   <section className="card">
                     <div className="card-header">
                       <h2 className="card-title">
@@ -539,7 +539,7 @@ function Shield() {
                         {hits.slice(0, 50).map((hit) => (
                           <div className="dash-kv-row" key={`${hit.reason}-${hit.address}`}>
                             <span className="dash-kv-label mono">{hit.address}</span>
-                            <span className="tyto-form-actions">
+                            <span className="strix-form-actions">
                               {hit.reason === 'behaviour' ? (
                                 <span className="badge-status badge-danger">{t('Verhalten')}</span>
                               ) : saved?.ban && hit.hits >= saved.ban.hits ? (
@@ -572,7 +572,7 @@ function Shield() {
               </div>
             )}
             {area === 'sperrlisten' && (
-              <div className="tyto-stack">
+              <div className="strix-stack">
                 <section className="card">
                   <div className="card-header">
                     <div>
@@ -581,7 +581,7 @@ function Shield() {
                         {t('Öffentliche Sperrlisten')}
                         <InfoHint
                           text={t(
-                            'Tyto holt die eingeschalteten Listen einmal am Tag. Dabei geht nur die Anfrage nach der Datei hinaus, nichts über Ihre Besucher. Private Netze und Admin-IPs trifft keine Liste.'
+                            'Strix holt die eingeschalteten Listen einmal am Tag. Dabei geht nur die Anfrage nach der Datei hinaus, nichts über Ihre Besucher. Private Netze und Admin-IPs trifft keine Liste.'
                           )}
                         />
                       </h2>
@@ -594,13 +594,13 @@ function Shield() {
                       </button>
                     )}
                   </div>
-                  <div className="tyto-switch-list">
+                  <div className="strix-switch-list">
                     {BLOCKLIST_SOURCES.map((source) => {
                       const state = data?.lists.find((entry) => entry.id === source.id);
                       const on = form.lists.includes(source.id);
                       return (
-                        <label className="tyto-switch-row" key={source.id}>
-                          <span className="tyto-switch-text">
+                        <label className="strix-switch-row" key={source.id}>
+                          <span className="strix-switch-text">
                             <span className="form-label">{t(source.label)}</span>
                             <span className="form-hint">{t(source.text)}</span>
                             {state?.at && (
@@ -629,7 +629,7 @@ function Shield() {
               </div>
             )}
             {area === 'bots' && (
-              <div className="tyto-cols">
+              <div className="strix-cols">
                 <section className="card">
                   <div className="card-header">
                     <div>
@@ -703,7 +703,7 @@ function Shield() {
               </div>
             )}
             {area === 'ausnahmen' && (
-              <div className="tyto-stack">
+              <div className="strix-stack">
                 <section className="card">
                   <div className="card-header">
                     <div>

@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   /**
    * Zwei Dinge, die zur Laufzeit gelesen und nicht importiert werden: die
    * mitgelieferte Länder-Tabelle (lib/geoip/store.ts) und die Docker-Anbindung,
-   * die auch `bin/tyto-ctl.mjs` benutzt.
+   * die auch `bin/strix-ctl.mjs` benutzt.
    */
   outputFileTracingIncludes: {
     '/api/**': ['./lib/geoip/data/**', './lib/docker/*.mjs'],

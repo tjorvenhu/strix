@@ -7,7 +7,7 @@
  * Übertragen wird, was HAProxy zum Ausliefern braucht (`/etc/haproxy`) und was
  * acme.sh zum Erneuern braucht (`/root/.acme.sh`). Beschrieben ist das als
  * Ausschlussliste und nicht als Liste der Ordner: ein Ordner, den eine spätere
- * Fassung von Tyto dort anlegt, geht damit von selbst mit, statt vergessen zu
+ * Fassung von Strix dort anlegt, geht damit von selbst mit, statt vergessen zu
  * werden. Was auf der Liste steht, steht dort mit Grund (`EXCLUDED`).
  *
  * Dazu kommt der Datenteil (`data.ts`): Konten, Einstellungen, DNS-Zonen,
@@ -25,7 +25,7 @@
  *
  * Es kommt verschlüsselt von jemandem mit dem Kopplungsschlüssel. Geprüft wird
  * trotzdem: ein Pfad mit `..`, ein absoluter Pfad, ein Pfad auf der
- * Ausschlussliste (dort liegt auf dem Folgeknoten acme.sh selbst, das Tyto als
+ * Ausschlussliste (dort liegt auf dem Folgeknoten acme.sh selbst, das Strix als
  * root ausführt) oder eine Prüfsumme, die nicht stimmt, und das ganze Paket
  * wird abgelehnt. Der Preis für einen Fehler im Packen soll eine Meldung sein
  * und keine Datei an falscher Stelle.
@@ -44,15 +44,15 @@ import { SYNC_PROTOCOL } from './types';
 export const ROOT_NAMES = ['haproxy', 'acme'] as const;
 export type RootName = (typeof ROOT_NAMES)[number];
 
-/** Die Ordner im Container von Tyto. Dieselben Pfade auf jedem Knoten. */
+/** Die Ordner im Container von Strix. Dieselben Pfade auf jedem Knoten. */
 export const ROOT_DIRS: Record<RootName, string> = {
   haproxy: '/etc/haproxy',
   acme: '/root/.acme.sh',
 };
 
 /** Wo ein neuer Stand liegt, bevor er getauscht wird, und wohin der alte geht. */
-export const STAGE_NEW = '.tyto-sync-new';
-export const STAGE_OLD = '.tyto-sync-old';
+export const STAGE_NEW = '.strix-sync-new';
+export const STAGE_OLD = '.strix-sync-old';
 
 /**
  * Was nicht übertragen wird. Geprüft wird der Pfad unter dem Ordner, mit `/`
@@ -61,18 +61,18 @@ export const STAGE_OLD = '.tyto-sync-old';
 export const EXCLUDED: Record<RootName, readonly { pattern: RegExp; reason: string }[]> = {
   haproxy: [
     { pattern: /^haproxy\.cfg\.backup-[^/]*$/, reason: 'Sicherungskopien, die jeder Schreibvorgang anlegt' },
-    { pattern: /(^|\/)[^/]*\.tyto-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
-    { pattern: /^[^/]*\.tyto-previous$/, reason: 'Zwischenstände beim Hochladen und Entfernen von Zertifikaten' },
-    { pattern: /^\.tyto-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
+    { pattern: /(^|\/)[^/]*\.strix-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
+    { pattern: /^[^/]*\.strix-previous$/, reason: 'Zwischenstände beim Hochladen und Entfernen von Zertifikaten' },
+    { pattern: /^\.strix-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
   ],
   acme: [
     // Das Programm installiert und aktualisiert jeder Knoten selbst
     // (`ensureAcme`, „Updates"). Aus dem Paket käme nach jedem Update dort die
-    // Fassung von hier zurück, und umgekehrt führt Tyto diese Dateien als root aus.
+    // Fassung von hier zurück, und umgekehrt führt Strix diese Dateien als root aus.
     { pattern: /^(acme\.sh|acme\.sh\.env|dnsapi|deploy|notify)$/, reason: 'acme.sh selbst, je Knoten installiert' },
     { pattern: /^http\.header$/, reason: 'Arbeitsdatei von acme.sh' },
-    { pattern: /(^|\/)[^/]*\.tyto-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
-    { pattern: /^\.tyto-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
+    { pattern: /(^|\/)[^/]*\.strix-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
+    { pattern: /^\.strix-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
   ],
 };
 
@@ -104,7 +104,7 @@ export interface BundleEntry {
 export interface BundleSender {
   nodeId: string;
   name: string;
-  tytoVersion: string;
+  strixVersion: string;
   haproxyVersion: string | null;
   exposure: string;
 }
@@ -224,7 +224,7 @@ export function collect(dirs: Partial<Record<RootName, string>> = ROOT_DIRS): Co
 /**
  * Der Fingerabdruck eines Stands: eine Zeile je Eintrag, sortiert, darüber
  * SHA-256. Rechte und Zeitstempel gehören nicht dazu. Ein `chmod` oder ein
- * `touch` ist kein anderer Stand, und ein Neustart von Tyto fasst
+ * `touch` ist kein anderer Stand, und ein Neustart von Strix fasst
  * `account.conf` an, ohne etwas daran zu ändern.
  */
 export function fingerprintOf(entries: readonly Pick<BundleEntry, 'root' | 'path' | 'type' | 'sha256'>[]): string {

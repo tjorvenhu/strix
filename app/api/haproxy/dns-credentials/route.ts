@@ -19,7 +19,7 @@ import { findDnsProvider } from '@/lib/haproxy/dns-credentials';
  *
  * ── Was NICHT zurückkommt ──
  *
- * Der Token. Er wird auch nicht gespeichert — Tyto reicht ihn durch und
+ * Der Token. Er wird auch nicht gespeichert — Strix reicht ihn durch und
  * vergisst ihn (siehe `lib/haproxy/dns-credentials.ts`). Zurück kommen die Hooks,
  * die die Maschine danach kennt: das ist der Rückabgleich und zugleich das
  * einzige, was die Oberfläche über den Zustand sagen darf.

@@ -6,7 +6,7 @@ import { setLocaleCookie } from '@/lib/i18n/server';
 
 /**
  * Die Sprache der Oberfläche für das eigene Konto. Gespeichert am Konto
- * (`user_state`) und gespiegelt ins Cookie `tyto-lang`, damit das erste HTML
+ * (`user_state`) und gespiegelt ins Cookie `strix-lang`, damit das erste HTML
  * jeder Seite sie schon kennt.
  *
  * Ohne Eintrag im Protokoll: eine Vorliebe der Anzeige ändert keinen Zugang.

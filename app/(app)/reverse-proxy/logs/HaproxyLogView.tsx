@@ -223,7 +223,7 @@ function LogBody({
   const { t, plural, locale } = useT();
   if (!log.exists) {
     const reason = !log.follower.started
-      ? t('Der Mitschnitt des Logs läuft nicht, und die Datei {file} gibt es nicht. Tyto startet den Mitschnitt mit dem Server und liest das Log über die Docker-Engine aus dem HAProxy-Container.', { file: log.file })
+      ? t('Der Mitschnitt des Logs läuft nicht, und die Datei {file} gibt es nicht. Strix startet den Mitschnitt mit dem Server und liest das Log über die Docker-Engine aus dem HAProxy-Container.', { file: log.file })
       : !log.follower.connected
         ? t('Der Mitschnitt ist nicht mit dem HAProxy-Container verbunden, und die Datei {file} gibt es noch nicht. Läuft HAProxy, und ist die Docker-Engine erreichbar?', { file: log.file })
         : t('Der Mitschnitt ist verbunden, HAProxy hat aber noch keine Zeile geschrieben. Die Datei {file} entsteht mit der ersten Zeile.', { file: log.file });

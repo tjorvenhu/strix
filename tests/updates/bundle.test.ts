@@ -11,9 +11,9 @@ import {
 } from '@/lib/updates/bundle';
 
 /**
- * Die Fassungen, die Tyto mitbringt, stehen in `lib/updates/bundle.json`. Was
+ * Die Fassungen, die Strix mitbringt, stehen in `lib/updates/bundle.json`. Was
  * Compose bei der Installation holt und was das Dockerfile unter `/opt/acme.sh`
- * legt, muss dasselbe sein: sonst tauschte Tyto gleich nach der Installation
+ * legt, muss dasselbe sein: sonst tauschte Strix gleich nach der Installation
  * die Container, die Compose eben angelegt hat.
  */
 
@@ -47,7 +47,7 @@ describe('bundle.json und die Stellen, die es kennen müssen', () => {
 
   it('gleicht in einer Reihenfolge an, in der HAProxy zuletzt kommt', () => {
     expect(BUNDLED_COMPONENTS.at(-1)).toBe('haproxy');
-    expect(BUNDLED_COMPONENTS).not.toContain('tyto');
+    expect(BUNDLED_COMPONENTS).not.toContain('strix');
   });
 });
 

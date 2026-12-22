@@ -18,7 +18,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
     <AuthCard
       standalone
       title={t('Das hat nicht geklappt')}
-      subtitle={t('Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers tyto.')}
+      subtitle={t('Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers strix.')}
     >
       <button className="auth-submit" type="button" onClick={reset}>
         <RefreshCw size={15} />

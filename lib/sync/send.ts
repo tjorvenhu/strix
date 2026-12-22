@@ -39,7 +39,7 @@ import { msg, msgid } from '../i18n/translate';
 import { ROOT_DIRS, collect, pack, type BundleMeta } from './bundle';
 import { collectData } from './data-collect';
 import { ENVELOPE_OVERHEAD, SYNC_HEADER, openResponse, sealRequest, type EnvelopeKind } from './envelope';
-import { TYTO_VERSION, haproxyVersion, nodeName } from './node';
+import { STRIX_VERSION, haproxyVersion, nodeName } from './node';
 import { MAX_APPLY_BYTES } from './receive';
 import { RunLog, createSyncRun, getSyncSettings, listPeers, openKey, updatePeer, updateSyncRun, type SyncPeer } from './store';
 import { carriesState, refusalOf, tookState, warningsFor } from './compare';
@@ -107,10 +107,10 @@ export async function callNode(target: NodeTarget, kind: EnvelopeKind, payload: 
       const body = (await res.json()) as { error?: unknown };
       if (typeof body.error === 'string') detail = body.error;
     } catch {
-      // Keine Antwort von Tyto: dann sagt der Status alles, was zu sagen ist.
+      // Keine Antwort von Strix: dann sagt der Status alles, was zu sagen ist.
     }
     if (res.status === 401) throw new NodeCallError('Der Knoten lehnt den Kopplungsschlüssel ab.', false);
-    if (res.status === 404) throw new NodeCallError(`Unter ${target.url} läuft kein Tyto mit Abgleich (404).`, false);
+    if (res.status === 404) throw new NodeCallError(`Unter ${target.url} läuft kein Strix mit Abgleich (404).`, false);
     throw new NodeCallError(detail || `Der Knoten antwortet mit ${res.status}.`, false);
   }
 
@@ -145,7 +145,7 @@ export interface Packed {
 }
 
 const globalState = globalThis as unknown as {
-  __tytoSyncSend?: {
+  __strixSyncSend?: {
     running: boolean;
     again: boolean;
     timer: ReturnType<typeof setTimeout> | null;
@@ -156,7 +156,7 @@ const globalState = globalThis as unknown as {
 };
 
 function state() {
-  return (globalState.__tytoSyncSend ??= { running: false, again: false, timer: null, lastSeq: 0, repaired: new Map() });
+  return (globalState.__strixSyncSend ??= { running: false, again: false, timer: null, lastSeq: 0, repaired: new Map() });
 }
 
 /** Der Stand dieses Knotens als Paket. Gelesen hinter der Sperre: kein Vorgang schreibt währenddessen. */
@@ -177,7 +177,7 @@ export async function packState(): Promise<Packed> {
       sender: {
         nodeId: sync.nodeId,
         name: nodeName(),
-        tytoVersion: TYTO_VERSION,
+        strixVersion: STRIX_VERSION,
         haproxyVersion: version,
         exposure: settings.exposure,
       },
@@ -274,7 +274,7 @@ async function syncPeer(peer: SyncPeer, ctx: RoundContext): Promise<PeerOutcome>
   }
   const { meta, bundle } = packed;
   const warnings = warningsFor(report, meta);
-  const seen = { nodeId: report.nodeId, tytoVersion: report.tytoVersion, haproxyVersion: report.haproxyVersion, warnings };
+  const seen = { nodeId: report.nodeId, strixVersion: report.strixVersion, haproxyVersion: report.haproxyVersion, warnings };
 
   if (!ctx.force && carriesState(report, meta)) {
     await updatePeer(peer.$id, { ...seen, lastCheckAt: now(), reachable: true, inSync: true, lastError: null }).catch(() => undefined);

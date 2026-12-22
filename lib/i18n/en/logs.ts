@@ -42,7 +42,7 @@ export const logs: Dictionary = {
   // Zustand von Datei und Mitschnitt
   "Das HAProxy-Log konnte nicht gelesen werden.": "The HAProxy log could not be read.",
   "Kein HAProxy-Log": "No HAProxy log",
-  "Der Mitschnitt des Logs läuft nicht, und die Datei {file} gibt es nicht. Tyto startet den Mitschnitt mit dem Server und liest das Log über die Docker-Engine aus dem HAProxy-Container.": "The log capture is not running, and the file {file} does not exist. Tyto starts the capture with the server and reads the log from the HAProxy container through the Docker Engine.",
+  "Der Mitschnitt des Logs läuft nicht, und die Datei {file} gibt es nicht. Strix startet den Mitschnitt mit dem Server und liest das Log über die Docker-Engine aus dem HAProxy-Container.": "The log capture is not running, and the file {file} does not exist. Strix starts the capture with the server and reads the log from the HAProxy container through the Docker Engine.",
   "Der Mitschnitt ist nicht mit dem HAProxy-Container verbunden, und die Datei {file} gibt es noch nicht. Läuft HAProxy, und ist die Docker-Engine erreichbar?": "The log capture is not connected to the HAProxy container, and the file {file} does not exist yet. Is HAProxy running, and can the Docker Engine be reached?",
   "Der Mitschnitt ist verbunden, HAProxy hat aber noch keine Zeile geschrieben. Die Datei {file} entsteht mit der ersten Zeile.": "The log capture is connected, but HAProxy has not written a line yet. The file {file} is created with the first line.",
   "Der Mitschnitt ist gerade nicht mit dem HAProxy-Container verbunden. Die Zeilen unten sind der letzte Stand der Datei. Neue kommen erst wieder an, wenn er sich verbunden hat.": "The log capture is currently not connected to the HAProxy container. The lines below are the last state of the file. New lines arrive once it has reconnected.",
@@ -61,9 +61,9 @@ export const logs: Dictionary = {
 
   // Fassungen
   "Frühere Stände von haproxy.cfg, die neueste Fassung oben.": "Earlier states of haproxy.cfg, newest version first.",
-  "Nach jeder Änderung speichert Tyto den Stand, die letzten 50 bleiben. Zertifikate, Fehlerseiten und DNS-Einträge gehören nicht dazu und kommen beim Zurückholen nicht mit.": "Tyto saves the state after every change and keeps the last 50. Certificates, error pages and DNS records are not part of it and do not come back with a restore.",
+  "Nach jeder Änderung speichert Strix den Stand, die letzten 50 bleiben. Zertifikate, Fehlerseiten und DNS-Einträge gehören nicht dazu und kommen beim Zurückholen nicht mit.": "Strix saves the state after every change and keeps the last 50. Certificates, error pages and DNS records are not part of it and do not come back with a restore.",
   "Die Fassungen konnten nicht geladen werden.": "The versions could not be loaded.",
-  "haproxy.cfg wurde außerhalb von Tyto geändert. Vor der nächsten Änderung hält Tyto diesen Stand als eigene Fassung fest.": "haproxy.cfg was changed outside Tyto. Before the next change, Tyto saves this state as its own version.",
+  "haproxy.cfg wurde außerhalb von Strix geändert. Vor der nächsten Änderung hält Strix diesen Stand als eigene Fassung fest.": "haproxy.cfg was changed outside Strix. Before the next change, Strix saves this state as its own version.",
   "Noch keine Fassung": "No version yet",
   "Die erste entsteht mit der nächsten Änderung am Reverse-Proxy.": "The first one is created with the next change to the reverse proxy.",
   "Fassung zurückgeholt": "Version restored",

@@ -129,7 +129,7 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
               spellCheck={false}
               autoComplete="off"
             />
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => certFile.current?.click()}>
                 <FileUp size={14} />
                 {t('Aus Datei laden')}
@@ -149,7 +149,7 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
               {t('Privater Schlüssel (PEM)')}
               <InfoHint
                 text={t(
-                  'Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Tyto nicht gespeichert.'
+                  'Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Strix nicht gespeichert.'
                 )}
               />
             </label>
@@ -164,7 +164,7 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
               spellCheck={false}
               autoComplete="off"
             />
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => keyFile.current?.click()}>
                 <FileUp size={14} />
                 {t('Aus Datei laden')}

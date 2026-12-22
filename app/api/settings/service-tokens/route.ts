@@ -95,7 +95,7 @@ export async function POST(request: Request) {
       lastUsedIp: null,
       revokedAt: null,
       // Ein Token gilt für die ganze Schnittstelle: Bereiche und Scopes vergibt
-      // Tyto nicht. Die Felder stehen am Typ und bleiben leer.
+      // Strix nicht. Die Felder stehen am Typ und bleiben leer.
       scopes: null,
       areas: null,
       allowedIps: cleanIps.length > 0 ? serialiseAllowedIps(cleanIps) : null,

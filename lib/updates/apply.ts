@@ -1,7 +1,7 @@
 /**
- * Ein Update einspielen: Tyto selbst auf das neue Abbild seines Tags, HAProxy,
- * acme.sh auf die Fassung, die Tyto mitbringt
- * (`bundle.ts`). Den neuesten Stand ihrer Registries holt Tyto nie.
+ * Ein Update einspielen: Strix selbst auf das neue Abbild seines Tags, HAProxy,
+ * acme.sh auf die Fassung, die Strix mitbringt
+ * (`bundle.ts`). Den neuesten Stand ihrer Registries holt Strix nie.
  *
  * Jeder Lauf ist eine Zeile in `update_runs` mit seinen Schritten, wie die
  * Vorgänge am Reverse-Proxy. Er läuft abgekoppelt von der Anfrage: ein Abbild
@@ -42,13 +42,13 @@ export interface UpdateActor {
 
 const LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
-  tyto: 'Tyto',
+  strix: 'Strix',
   acme: 'acme.sh',
 };
 
 function containerOf(component: UpdateComponent): string | null {
   if (component === 'haproxy') return haproxyContainerName();
-  if (component === 'tyto') return ownContainer();
+  if (component === 'strix') return ownContainer();
   return null;
 }
 
@@ -56,7 +56,7 @@ export function componentLabel(component: UpdateComponent): string {
   return LABELS[component];
 }
 
-const globalLock = globalThis as unknown as { __tytoUpdateRunning?: boolean };
+const globalLock = globalThis as unknown as { __strixUpdateRunning?: boolean };
 
 class StepLog {
   readonly steps: HaproxyStep[] = [];
@@ -97,7 +97,7 @@ async function pull(log: StepLog, reference: string, currentImageId: string): Pr
  * angehalten wird. Ein einmaliger Container mit denselben Volumes, ohne Netz.
  */
 async function checkConfigWith(reference: string, current: any): Promise<{ ok: boolean; output: string }> {
-  const name = `tyto-check-${Date.now()}`;
+  const name = `strix-check-${Date.now()}`;
   await engine.createContainer(name, {
     Image: reference,
     Cmd: ['haproxy', '-c', '-f', HAPROXY_CFG],
@@ -169,17 +169,17 @@ async function updateHaproxy(log: StepLog): Promise<string | null> {
 }
 
 /**
- * Tyto ersetzt sich selbst über einen Helfer.
+ * Strix ersetzt sich selbst über einen Helfer.
  *
  * Ein Prozess kann den Container, in dem er läuft, nicht anhalten und danach
  * noch einen neuen starten. Also startet er aus dem neuen Abbild einen zweiten
- * Container, der nur `tyto-ctl replace` ausführt, und wird von diesem ersetzt.
- * Wie es ausging, stellt der neue Tyto beim Start fest
+ * Container, der nur `strix-ctl replace` ausführt, und wird von diesem ersetzt.
+ * Wie es ausging, stellt der neue Strix beim Start fest
  * (`reconcileUpdateRuns`).
  */
 async function updateSelf(log: StepLog): Promise<'handover' | null> {
   const own = ownContainer();
-  if (!own) throw new UpdateFailure(msgid('Tyto läuft nicht in einem Container.'));
+  if (!own) throw new UpdateFailure(msgid('Strix läuft nicht in einem Container.'));
   const current: any = await engine.inspectContainer(own);
   const reference: string = current.Config.Image;
   const oldImage = await engine.inspectImage(current.Image).catch(() => null);
@@ -189,20 +189,20 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
   const socketMount = (current.Mounts ?? []).find((m: any) => m.Destination === '/var/run/docker.sock');
   const socketSource: string = socketMount?.Source ?? '/var/run/docker.sock';
 
-  const helper = 'tyto-updater';
+  const helper = 'strix-updater';
   const stale = await engine.findContainer(helper);
   if (stale) await engine.removeContainer(helper, { force: true });
 
   await engine.createContainer(helper, {
     Image: reference,
-    Entrypoint: ['node', '/app/bin/tyto-ctl.mjs'],
+    Entrypoint: ['node', '/app/bin/strix-ctl.mjs'],
     Cmd: ['replace', current.Id, reference],
     Env: [
-      'TYTO_BOOTSTRAP=0',
+      'STRIX_BOOTSTRAP=0',
       // Nur die Einrichtung des Abbilds, nicht seine Schichten: daran erkennt der
       // Helfer, was am Container eingestellt wurde und was das Abbild vorgab.
       ...(oldImage
-        ? [`TYTO_OLD_IMAGE=${Buffer.from(JSON.stringify({ Config: oldImage.Config })).toString('base64')}`]
+        ? [`STRIX_OLD_IMAGE=${Buffer.from(JSON.stringify({ Config: oldImage.Config })).toString('base64')}`]
         : []),
     ],
     HostConfig: {
@@ -214,7 +214,7 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
   await log.add(
     HANDOVER_STEP,
     true,
-    msgid('Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. Tyto ist gleich wieder da.')
+    msgid('Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. Strix ist gleich wieder da.')
   );
   await engine.start(helper);
   return 'handover';
@@ -299,9 +299,9 @@ async function finish(
 async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
   const log = new StepLog(run.$id);
   try {
-    if (run.component === 'tyto') {
+    if (run.component === 'strix') {
       const outcome = await updateSelf(log);
-      // Bei einer Übergabe bleibt der Lauf offen, der neue Tyto schließt ihn.
+      // Bei einer Übergabe bleibt der Lauf offen, der neue Strix schließt ihn.
       if (outcome === 'handover') return;
       await finish(run, 'success', { toVersion: run.fromVersion }, actor);
     } else {
@@ -315,32 +315,32 @@ async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
     if (!(err instanceof UpdateFailure)) await log.add(msgid('Abbruch'), false, message(err));
     await finish(run, 'error', { error: message(err) }, actor);
   } finally {
-    globalLock.__tytoUpdateRunning = false;
+    globalLock.__strixUpdateRunning = false;
     await checkUpdatesAfterNow().catch(() => undefined);
   }
 }
 
 /**
  * Einen mitgelieferten Bestandteil nur tauschen, wenn er von der Fassung
- * abweicht, die Tyto mitbringt. Frisch nachgesehen, nicht aus der letzten
+ * abweicht, die Strix mitbringt. Frisch nachgesehen, nicht aus der letzten
  * Prüfung: ein Klick auf eine alte Seite soll nichts Neueres überschreiben.
  */
-async function assertBundleDiffers(component: Exclude<UpdateComponent, 'tyto'>): Promise<void> {
+async function assertBundleDiffers(component: Exclude<UpdateComponent, 'strix'>): Promise<void> {
   const state = await bundledState(component);
   const label = LABELS[component];
   if (state.relation === 'differs') return;
   if (state.relation === 'same') {
-    throw new ApiError(msg('{component} läuft schon in der Fassung, die Tyto mitbringt.', { component: label }), 409);
+    throw new ApiError(msg('{component} läuft schon in der Fassung, die Strix mitbringt.', { component: label }), 409);
   }
   if (state.relation === 'newer') {
     throw new ApiError(
-      msg('{component} läuft in einer neueren Fassung, als Tyto mitbringt. Tyto ersetzt sie nicht.', { component: label }),
+      msg('{component} läuft in einer neueren Fassung, als Strix mitbringt. Strix ersetzt sie nicht.', { component: label }),
       409
     );
   }
   if (state.relation === 'foreign') {
     throw new ApiError(
-      msg('{component} läuft aus einem eigenen Abbild. Tyto ersetzt es nicht.', { component: label }),
+      msg('{component} läuft aus einem eigenen Abbild. Strix ersetzt es nicht.', { component: label }),
       409
     );
   }
@@ -353,19 +353,19 @@ export async function startUpdate(component: UpdateComponent, actor: UpdateActor
     Query.equal('status', 'running'),
     Query.limit(1),
   ]);
-  // Die Zeile zählt mit, nicht nur die Sperre im Prozess: während Tyto sich
+  // Die Zeile zählt mit, nicht nur die Sperre im Prozess: während Strix sich
   // selbst ersetzt, ist die Sperre schon frei und der Lauf noch offen.
-  if (globalLock.__tytoUpdateRunning || open.length > 0) {
+  if (globalLock.__strixUpdateRunning || open.length > 0) {
     throw new ApiError(msg('Es läuft schon ein Update. Bitte warten, bis es fertig ist.'), 409);
   }
   // Ein Update tauscht Container, während Sicherung oder Zurückspielen sie
   // anhalten, lesen oder ersetzen: das Zurückspielen fände HAProxy nicht mehr,
-  // die Sicherung bräche mit Tyto ab.
+  // die Sicherung bräche mit Strix ab.
   if (restoreActive() || backupRunning()) {
     throw new ApiError(msg('Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.'), 409);
   }
   if (isBundled(component)) await assertBundleDiffers(component);
-  globalLock.__tytoUpdateRunning = true;
+  globalLock.__strixUpdateRunning = true;
 
   let run: UpdateRun;
   try {
@@ -382,7 +382,7 @@ export async function startUpdate(component: UpdateComponent, actor: UpdateActor
       triggeredBy: actor.userEmail,
     });
   } catch (err) {
-    globalLock.__tytoUpdateRunning = false;
+    globalLock.__strixUpdateRunning = false;
     throw err;
   }
 
@@ -399,7 +399,7 @@ const HANDOVER_TIMEOUT_MS = 10 * 60 * 1000;
 /**
  * Eine Übergabe, die nie stattfand, schließen.
  *
- * Bei einem Update von Tyto bleibt der Lauf offen, bis der neue Container ihn
+ * Bei einem Update von Strix bleibt der Lauf offen, bis der neue Container ihn
  * beim Start schließt. Stirbt der Helfer vorher, startet nie ein neuer
  * Container, und der Lauf bliebe für immer offen und sperrte jedes weitere
  * Update. Läuft dieser Prozess nach zehn Minuten noch, hat ihn niemand ersetzt.
@@ -410,7 +410,7 @@ export async function expireStaleUpdateRuns(): Promise<void> {
     Query.limit(50),
   ]);
   for (const run of open) {
-    if (run.component !== 'tyto') continue;
+    if (run.component !== 'strix') continue;
     const steps = JSON.parse(run.steps ?? '[]') as HaproxyStep[];
     // Die Frist läuft ab der Übergabe, nicht ab dem Beginn: das Abbild zu holen
     // dauert über eine langsame Leitung länger als zehn Minuten, und der Lauf
@@ -421,7 +421,7 @@ export async function expireStaleUpdateRuns(): Promise<void> {
     steps.push({
       label: msgid('Neuer Container'),
       ok: false,
-      detail: msgid('Der Helfer hat den Container nicht ersetzt. Tyto läuft weiter in der bisherigen Fassung.'),
+      detail: msgid('Der Helfer hat den Container nicht ersetzt. Strix läuft weiter in der bisherigen Fassung.'),
     });
     await updateDocument<UpdateRun>(COLLECTIONS.UPDATE_RUNS, run.$id, {
       status: 'error',
@@ -431,7 +431,7 @@ export async function expireStaleUpdateRuns(): Promise<void> {
     });
     announce(
       run,
-      msgid('Die Übergabe an den Helfer ist nicht zustande gekommen. Tyto läuft weiter in der bisherigen Fassung.'),
+      msgid('Die Übergabe an den Helfer ist nicht zustande gekommen. Strix läuft weiter in der bisherigen Fassung.'),
       null
     );
   }
@@ -444,7 +444,7 @@ export async function listUpdateRuns(limit = 20): Promise<UpdateRun[]> {
 /**
  * Beim Start: offene Läufe schließen.
  *
- * Ein Lauf für Tyto selbst ist beim Start der Normalfall, der neue Container
+ * Ein Lauf für Strix selbst ist beim Start der Normalfall, der neue Container
  * findet ihn offen vor. Ob er gelungen ist, sagt das Abbild, in dem dieser
  * Prozess läuft. Jeder andere offene Lauf ist mit dem alten Prozess gestorben.
  */
@@ -455,18 +455,18 @@ export async function reconcileUpdateRuns(): Promise<void> {
   ]);
   for (const run of open) {
     const completedAt = new Date().toISOString();
-    if (run.component === 'tyto') {
-      const version = await currentVersion('tyto');
+    if (run.component === 'strix') {
+      const version = await currentVersion('strix');
       const steps = JSON.parse(run.steps ?? '[]') as HaproxyStep[];
-      const image = await currentImage('tyto');
+      const image = await currentImage('strix');
       const changed = image !== null && image !== run.fromImage;
       steps.push(
         changed
-          ? { label: msgid('Neuer Container'), ok: true, detail: `Tyto ${version ?? ''} läuft.`.replace('  ', ' ') }
+          ? { label: msgid('Neuer Container'), ok: true, detail: `Strix ${version ?? ''} läuft.`.replace('  ', ' ') }
           : {
               label: msgid('Neuer Container'),
               ok: false,
-              detail: msgid('Tyto läuft weiter in der bisherigen Fassung.'),
+              detail: msgid('Strix läuft weiter in der bisherigen Fassung.'),
             }
       );
       const failed = msgid('Der neue Container ist nicht gestartet, der bisherige läuft wieder.');
@@ -478,7 +478,7 @@ export async function reconcileUpdateRuns(): Promise<void> {
         error: changed ? null : failed,
       });
       announce(run, changed ? null : failed, version);
-      // Das alte Abbild bliebe sonst nach jedem Update von Tyto liegen. Erst
+      // Das alte Abbild bliebe sonst nach jedem Update von Strix liegen. Erst
       // etwas später: der Helfer räumt den alten Container noch weg, und
       // solange der existiert, lässt sich sein Abbild nicht entfernen.
       if (changed && run.fromImage) {
@@ -486,7 +486,7 @@ export async function reconcileUpdateRuns(): Promise<void> {
         setTimeout(() => void engine.removeImage(old).catch(() => undefined), 2 * 60_000).unref?.();
       }
     } else {
-      const restarted = msgid('Tyto wurde während des Updates neu gestartet. Der Zustand steht unter „Updates“.');
+      const restarted = msgid('Strix wurde während des Updates neu gestartet. Der Zustand steht unter „Updates“.');
       await updateDocument<UpdateRun>(COLLECTIONS.UPDATE_RUNS, run.$id, {
         status: 'error',
         completedAt,

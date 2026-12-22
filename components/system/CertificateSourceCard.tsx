@@ -70,7 +70,7 @@ export default function CertificateSourceCard({
       const confirmed = await confirm({
         title: t('Nur noch hochgeladene Zertifikate?'),
         message: t(
-          'Tyto beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate von acme.sh werden weiter erneuert.'
+          'Strix beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate von acme.sh werden weiter erneuert.'
         ),
         confirmLabel: t('Umstellen'),
         variant: 'warning',
@@ -130,32 +130,32 @@ export default function CertificateSourceCard({
       <form className="card-body" onSubmit={save}>
         {error && <div className="alert alert-danger"><ErrorNote text={error} /></div>}
 
-        <div className="tyto-choices tyto-choices-pair">
+        <div className="strix-choices strix-choices-pair">
           <button
             type="button"
-            className={`tyto-choice${source === 'acme' ? ' is-selected' : ''}`}
+            className={`strix-choice${source === 'acme' ? ' is-selected' : ''}`}
             aria-pressed={source === 'acme'}
             disabled={saving}
             onClick={() => setSource('acme')}
           >
             <ShieldCheck size={18} strokeWidth={1.5} />
-            <span className="tyto-choice-text">
+            <span className="strix-choice-text">
               <strong>{t('Über ACME ausstellen')}</strong>
-              <span>{t('Tyto beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.')}</span>
+              <span>{t('Strix beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.')}</span>
             </span>
           </button>
           <button
             type="button"
-            className={`tyto-choice${source === 'upload' ? ' is-selected' : ''}`}
+            className={`strix-choice${source === 'upload' ? ' is-selected' : ''}`}
             aria-pressed={source === 'upload'}
             disabled={saving}
             onClick={() => setSource('upload')}
           >
             <Upload size={18} strokeWidth={1.5} />
-            <span className="tyto-choice-text">
+            <span className="strix-choice-text">
               <strong>{t('Nur hochladen')}</strong>
               <span>
-                {t('Tyto beantragt nie selbst. Zertifikate laden Sie im ersten Reiter hoch.')}
+                {t('Strix beantragt nie selbst. Zertifikate laden Sie im ersten Reiter hoch.')}
               </span>
             </span>
           </button>
@@ -230,7 +230,7 @@ export default function CertificateSourceCard({
                   <div className="form-group">
                     <label className="form-label" htmlFor="acme-eab-hmac">
                       {t('EAB HMAC-Schlüssel (optional)')}
-                      <InfoHint text={t('Geht an acme.sh und wird in Tyto nicht gespeichert.')} />
+                      <InfoHint text={t('Geht an acme.sh und wird in Strix nicht gespeichert.')} />
                     </label>
                     <input
                       id="acme-eab-hmac"
@@ -245,10 +245,10 @@ export default function CertificateSourceCard({
                   </div>
                 </div>
 
-                <label className="tyto-switch-row">
-                  <span className="tyto-switch-text">
+                <label className="strix-switch-row">
+                  <span className="strix-switch-text">
                     <span>
-                      {t('Dieser ACME-Server erreicht Tyto über HTTP (Port 80)')}
+                      {t('Dieser ACME-Server erreicht Strix über HTTP (Port 80)')}
                       <InfoHint
                         text={t(
                           'Wirkt nur in einer internen Installation: dann geht jedes Zertifikat über HTTP-01 statt über DNS, typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS.'
@@ -272,7 +272,7 @@ export default function CertificateSourceCard({
         )}
 
 
-        <div className="tyto-form-actions">
+        <div className="strix-form-actions">
           <button className="btn btn-primary" type="submit" disabled={saving || !changed}>
             {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
             {t('Speichern')}

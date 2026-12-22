@@ -1,5 +1,5 @@
 /**
- * Der MCP-Server von Tyto: die Werkzeuge aus `tools.ts`, angemeldet an einem
+ * Der MCP-Server von Strix: die Werkzeuge aus `tools.ts`, angemeldet an einem
  * `McpServer` des offiziellen SDK.
  *
  * Je Anfrage entsteht ein neuer Server (`app/api/mcp/route.ts`). Er kennt den
@@ -16,20 +16,20 @@ import { ApiError } from '../api';
 import { translate } from '../i18n';
 import { TOOLS, type ToolContext, type ToolDefinition } from './tools';
 
-export const MCP_SERVER_NAME = 'tyto';
+export const MCP_SERVER_NAME = 'strix';
 
 /** Was ein Client beim Verbinden liest, bevor er ein Werkzeug sieht. */
 const INSTRUCTIONS = [
-  'Tyto manages exactly one HAProxy reverse proxy with Let\'s Encrypt certificates (acme.sh) and optional DNS records.',
+  'Strix manages exactly one HAProxy reverse proxy with Let\'s Encrypt certificates (acme.sh) and optional DNS records.',
   'Start with get_proxy to learn the scope names and whether certificates can be issued.',
   'Every write tool for targets, TCP forwards, scopes and proxy settings starts a background run and returns a runId.',
   'Poll get_run with waitSeconds=50 until status is not "running"; issuing a certificate can take up to 5 minutes.',
   'update_service and update_stream replace the whole definition: read with get_service/get_stream first and send every field back.',
-  'The target through which Tyto itself is reached (surface=true) cannot be deleted.',
+  'The target through which Strix itself is reached (surface=true) cannot be deleted.',
   'Beyond the proxy: get_system_status for health, get_updates/start_update/get_update_run for image updates ' +
-    '(updating "tyto" restarts this server, the connection drops for about a minute), get_backup/start_backup for backups, ' +
-    'get_settings/update_settings for Tyto settings, plus logs, base configuration, error pages, certificates and the GeoIP table.',
-  'Every tool runs with the full rights of the service token; write actions appear in the Tyto audit log under the token name.',
+    '(updating "strix" restarts this server, the connection drops for about a minute), get_backup/start_backup for backups, ' +
+    'get_settings/update_settings for Strix settings, plus logs, base configuration, error pages, certificates and the GeoIP table.',
+  'Every tool runs with the full rights of the service token; write actions appear in the Strix audit log under the token name.',
 ].join(' ');
 
 /** Kurz und lesbar: eingerückt, damit ein Mensch im Client es auch lesen kann. */
@@ -75,7 +75,7 @@ export async function callTool(
 
 export function createMcpServer(ctx: ToolContext): McpServer {
   const server = new McpServer(
-    { name: MCP_SERVER_NAME, title: 'Tyto', version: pkg.version },
+    { name: MCP_SERVER_NAME, title: 'Strix', version: pkg.version },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS }
   );
 

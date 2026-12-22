@@ -41,9 +41,9 @@ const SHORT_MS = 30_000;
 const RELOAD_MS = 60_000;
 
 /** Dasselbe Kommando wie `RELOAD_ARGV` in `provision.ts`. */
-const RELOAD_ARGV = ['tyto-reload'];
+const RELOAD_ARGV = ['strix-reload'];
 
-const previousOf = (path: string) => `${path}.tyto-previous`;
+const previousOf = (path: string) => `${path}.strix-previous`;
 
 function tail(text: string, max = 600): string {
   const trimmed = text.trim();
@@ -137,14 +137,14 @@ export async function applyPageDesign(
 }
 
 /**
- * Die Seiten nachziehen, ohne zu fragen: beim Start (ein Update von Tyto kann
+ * Die Seiten nachziehen, ohne zu fragen: beim Start (ein Update von Strix kann
  * die Standardseite geändert haben) und nach dem Speichern der Darstellung.
  *
- * Geschrieben wird nur, was Tyto selbst hinterlassen hat (`onlyOwn`, Regel in
+ * Geschrieben wird nur, was Strix selbst hinterlassen hat (`onlyOwn`, Regel in
  * `isOwnErrorFile`): eine Seite von Hand bleibt, wie sie ist, und steht danach
  * auf der Seite „Fehlerseiten“ als „Andere Seite“. Eine eigene HTML-Datei
  * ändert sich mit der Darstellung nicht und gilt deshalb gar nicht erst als
- * abweichend. Danach die Seiten der Passwortabfrage, die Tyto ohnehin bei jeder
+ * abweichend. Danach die Seiten der Passwortabfrage, die Strix ohnehin bei jeder
  * Abweichung schreibt.
  *
  * Derselbe Weg wie der Knopf: Sicherung, `haproxy -c`, Reload, bei einem

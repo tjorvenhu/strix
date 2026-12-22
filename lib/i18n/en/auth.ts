@@ -56,8 +56,8 @@ export const auth: Dictionary = {
   'E-Mail und Passwort sind erforderlich.': 'Email and password are required.',
   'Ungültige Anmeldedaten.': 'Invalid credentials.',
   'Bitte geben Sie eine gültige E-Mail-Adresse ein.': 'Please enter a valid email address.',
-  'Das Zurücksetzen per E-Mail ist auf dieser Installation nicht eingerichtet. Ein neues Passwort setzt auf dem Server: docker exec -it tyto tyto-admin reset-password <e-mail>':
-    'Resetting by email is not set up on this installation. To set a new password on the server, run: docker exec -it tyto tyto-admin reset-password <email>',
+  'Das Zurücksetzen per E-Mail ist auf dieser Installation nicht eingerichtet. Ein neues Passwort setzt auf dem Server: docker exec -it strix strix-admin reset-password <e-mail>':
+    'Resetting by email is not set up on this installation. To set a new password on the server, run: docker exec -it strix strix-admin reset-password <email>',
   'Der Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.':
     'The link is invalid or has expired. Please request a new one.',
   'Der Link und das neue Passwort sind erforderlich.': 'The link and the new password are required.',
@@ -109,7 +109,7 @@ export const auth: Dictionary = {
   'Herunterladen': 'Download',
   'Kopieren nicht möglich. Bitte laden Sie die Codes herunter oder markieren Sie sie von Hand.':
     'Copying is not possible. Please download the codes or select them by hand.',
-  'Wiederherstellungscodes für Tyto ({host})': 'Recovery codes for Tyto ({host})',
+  'Wiederherstellungscodes für Strix ({host})': 'Recovery codes for Strix ({host})',
   'Wiederherstellungscode': 'Recovery code',
   'Geben Sie einen Wiederherstellungscode ein. Er ist danach verbraucht.':
     'Enter a recovery code. It is used up afterwards.',

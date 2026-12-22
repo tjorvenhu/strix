@@ -401,7 +401,7 @@ a { color: var(--accent); text-decoration: none; }
    gleich weg". Kein Ton für Warnungen: das sagt ein Badge. */
 .entity-card.is-danger { border-color: var(--danger); background: var(--danger-light); }
 
-/* Ein Eintrag, den Tyto für sich selbst angelegt hat (die Gruppe der Oberfläche). */
+/* Ein Eintrag, den Strix für sich selbst angelegt hat (die Gruppe der Oberfläche). */
 .entity-card.is-system {
   border-color: color-mix(in srgb, var(--accent), transparent 55%);
   background: linear-gradient(135deg, var(--accent-light), var(--surface) 70%);
@@ -892,9 +892,9 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 .form-simple-other:hover { text-decoration: underline; }
 
 /* Das Domainfeld mit Vorschlägen: füllt die Zeile wie ein gewöhnliches Feld. */
-.tyto-domain-input { flex: 1 1 auto; min-width: 0; }
+.strix-domain-input { flex: 1 1 auto; min-width: 0; }
 
-.tyto-domain-input > .form-input { width: 100%; background: var(--surface); }
+.strix-domain-input > .form-input { width: 100%; background: var(--surface); }
 
 @media (max-width: 640px) {
   /* Der Kopf in einer Zeile: Symbol, Titel, Schließen. Der Satz darunter fällt
@@ -2543,13 +2543,13 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   --logo-word: light-dark(#14181f, #f2f4f7);
 }
 
-.tyto-logo { display: block; }
-.tyto-logo > path:nth-child(1) { fill: var(--logo-shield); }
-.tyto-logo > path:nth-child(2) { fill: var(--logo-face); }
-.tyto-logo > path:nth-child(3) { fill: var(--logo-word); }
-.tyto-logo--light { color-scheme: light; }
-.tyto-logo--dark { color-scheme: dark; }
-.auth-logo .tyto-logo { margin: 0 auto; }
+.strix-logo { display: block; }
+.strix-logo > path:nth-child(1) { fill: var(--logo-shield); }
+.strix-logo > path:nth-child(2) { fill: var(--logo-face); }
+.strix-logo > path:nth-child(3) { fill: var(--logo-word); }
+.strix-logo--light { color-scheme: light; }
+.strix-logo--dark { color-scheme: dark; }
+.auth-logo .strix-logo { margin: 0 auto; }
 
 /* Ein eigenes Logo mit heller Fassung: beide Bilder stehen da, eines ist zu sehen. */
 .logo-on-dark { display: none; }
@@ -2565,8 +2565,8 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 /* ── Karten in einer Reihe ──
    Stehen zwei Karten nebeneinander, enden sie auf derselben Höhe, und ein leerer Zustand
    steht in der Mitte des Platzes, den die Nachbarin vorgibt. */
-.metrics-row > .card, .tyto-cols > .card, .tyto-main-side > .card, .tyto-side-main > .card,
-.tyto-side > .card, .tyto-stack > .card { display: flex; flex-direction: column; }
+.metrics-row > .card, .strix-cols > .card, .strix-main-side > .card, .strix-side-main > .card,
+.strix-side > .card, .strix-stack > .card { display: flex; flex-direction: column; }
 
 .card > .viz-empty, .viz-card > .viz-empty, .card > .empty-state { flex: 1; }
 
@@ -2581,7 +2581,7 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 /* Vor einer Überschrift steht mehr Luft als zwischen zwei Karten. */
 .card.sys-block + .sys-block:has(> .section-header) { margin-top: 1.5rem; }
 
-.tyto-stack > .tyto-cols > .card > .empty-state { padding-block: 1rem; }
+.strix-stack > .strix-cols > .card > .empty-state { padding-block: 1rem; }
 
 /* Auf dem Handy stehen die Knöpfe des Seitenkopfs links: ihr Menü klappt nach rechts auf. */
 @media (max-width: 640px) {

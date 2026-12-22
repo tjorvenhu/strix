@@ -1,6 +1,6 @@
 # Betrieb: Container, Ersteinrichtung, Updates
 
-Tyto bringt HAProxy mit. Hier steht, wie die Container zusammenhängen, was beim
+Strix bringt HAProxy mit. Hier steht, wie die Container zusammenhängen, was beim
 ersten Start geschieht und wie Updates, Benachrichtigungen und Sicherung
 ablaufen.
 
@@ -8,18 +8,18 @@ ablaufen.
 
 | Container | Abbild | Aufgabe |
 |---|---|---|
-| `tyto` | `ghcr.io/tjorvenhu/tyto` | Oberfläche, Scheduler, acme.sh, das Kommando `tyto-ctl` |
-| `tyto-haproxy` | `haproxy:3.4.9` (offiziell, unverändert; die Fassung steht fest, siehe „Updates“) | HAProxy |
-| `tyto-postgres` | `postgres:17-alpine` (offiziell, unverändert) | Die Datenbank von Tyto |
+| `strix` | `ghcr.io/tjorvenhu/strix` | Oberfläche, Scheduler, acme.sh, das Kommando `strix-ctl` |
+| `strix-haproxy` | `haproxy:3.4.9` (offiziell, unverändert; die Fassung steht fest, siehe „Updates“) | HAProxy |
+| `strix-postgres` | `postgres:17-alpine` (offiziell, unverändert) | Die Datenbank von Strix |
 
-Alle Daten liegen in einem Ordner auf dem Server: `TYTO_STORAGE`, ohne Angabe
+Alle Daten liegen in einem Ordner auf dem Server: `STRIX_STORAGE`, ohne Angabe
 `data` neben `docker-compose.yml` (mit dem Installationsskript also
-`/opt/tyto/data`). Die Container bekommen seine Unterordner einzeln eingebunden:
+`/opt/strix/data`). Die Container bekommen seine Unterordner einzeln eingebunden:
 
-| Unterordner | In `tyto` | In `tyto-haproxy` | In `tyto-postgres` | Inhalt |
+| Unterordner | In `strix` | In `strix-haproxy` | In `strix-postgres` | Inhalt |
 |---|---|---|---|---|
-| `tyto/` | `/data` | | | `secrets.json`, Zähler der Anmeldeversuche |
-| `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `tyto-lock/`, `tyto-geo/`, `tyto-ca/`, `tyto-shield/`, Sicherungen |
+| `strix/` | `/data` | | | `secrets.json`, Zähler der Anmeldeversuche |
+| `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/`, Sicherungen |
 | `run/haproxy/` | `/run/haproxy` | `/run/haproxy` | | `admin.sock` (Stats), `master.sock` (Neuladen) |
 | `log/` | `/var/log/haproxy` | | | `haproxy.log`, der Mitschnitt für die Statistik |
 | `acme/` | `/root/.acme.sh` | | | acme.sh, Konto, Zertifikate, Erneuerungseinträge |
@@ -35,8 +35,8 @@ eingebundener Ordner des Rechners keinen Unix-Socket.
 
 **`install.sh`** legt den Ordner nur für root lesbar an (dort liegen private
 Schlüssel, die Container brauchen den Zugang von außen nicht) und schreibt eine
-Kennung hinein (`.tyto-storage`). An ihr erkennt `--uninstall`, dass der Ordner
-Tyto gehört. Gelöscht werden dort nur die Unterordner aus der Tabelle: liegt
+Kennung hinein (`.strix-storage`). An ihr erkennt `--uninstall`, dass der Ordner
+Strix gehört. Gelöscht werden dort nur die Unterordner aus der Tabelle: liegt
 daneben etwas anderes, etwa ein Ordner mit Sicherungen, bleibt es liegen. Ein
 Abbild entfernt `--uninstall` nur, wenn kein anderer Container daraus läuft,
 und fragt das vorher ab: trägt ein Abbild zwei Namen, löst `docker image rm`
@@ -63,19 +63,19 @@ früheren Namen (siehe „Installationen von vor der Umbenennung“). Findet
 `install.sh` das Volume der Datenbank und noch keine Datenbank im Ordner, hält es den Stack an und kopiert die Volumes
 hinein, bevor es mit der neuen `docker-compose.yml` startet. Die Volumes bleiben
 liegen, bis jemand sie löscht. Wer von Hand aktualisiert (`docker compose pull`
-mit neuer `docker-compose.yml`), ohne das Skript, stünde vor einem leeren Tyto.
+mit neuer `docker-compose.yml`), ohne das Skript, stünde vor einem leeren Strix.
 
-Dieselben Pfade in Tyto und HAProxy sind der Punkt: `lib/haproxy/` schreibt
-`/etc/haproxy/haproxy.cfg.tyto-new` und lässt `haproxy -c -f` darauf laufen,
+Dieselben Pfade in Strix und HAProxy sind der Punkt: `lib/haproxy/` schreibt
+`/etc/haproxy/haproxy.cfg.strix-new` und lässt `haproxy -c -f` darauf laufen,
 und das Kommando findet die Datei im anderen Container unter demselben Namen.
 
-**Tyto und HAProxy laufen im Netz des Hosts** (`network_mode: host`). HAProxy, weil eine
+**Strix und HAProxy laufen im Netz des Hosts** (`network_mode: host`). HAProxy, weil eine
 TCP-Weiterleitung jeden Port der Maschine belegen kann und ein veröffentlichter
-Port ein neu angelegter Container wäre. Tyto, weil acme.sh die HTTP-01-Anfrage
+Port ein neu angelegter Container wäre. Strix, weil acme.sh die HTTP-01-Anfrage
 auf `127.0.0.1:8888` annimmt (HAProxy leitet sie dorthin) und weil `ss -Hltn`
 die Ports des Servers zeigen muss, nicht die eines Container-Netzes. Das gibt es
 nur unter Linux. `docker-compose.dev.yml` stellt dasselbe Bild für Docker
-Desktop nach: HAProxy teilt sich das Netz mit dem Tyto-Container.
+Desktop nach: HAProxy teilt sich das Netz mit dem Strix-Container.
 
 **HAProxy startet als root** (`user: root` in Compose), um 80 und 443 im Netz
 des Hosts zu binden, und gibt die Rechte danach ab (`user haproxy` in der
@@ -86,38 +86,38 @@ sonst unprivilegierten Containern niedrige Ports erlaubt.
 
 Die Anmeldung läuft über Better-Auth (`lib/auth/`, mit Passkeys), und das setzt
 eine SQL-Datenbank voraus. Damit es bei einer Datenbank bleibt, liegen auch alle
-anderen Daten von Tyto dort (`lib/db/`).
+anderen Daten von Strix dort (`lib/db/`).
 
 **Kein Netz, kein Port, kein Passwort.** Der Container läuft mit
 `network_mode: none`, Postgres lauscht nur auf seinem Unix-Socket
-(`listen_addresses=''`). Der Socket liegt im Ordner `run/postgres`, den Tyto
-unter demselben Pfad einbindet. Wer den Socket erreicht, ist Tyto, deshalb
+(`listen_addresses=''`). Der Socket liegt im Ordner `run/postgres`, den Strix
+unter demselben Pfad einbindet. Wer den Socket erreicht, ist Strix, deshalb
 `POSTGRES_HOST_AUTH_METHOD: trust`: ein Passwort schützte hier vor niemandem
 und wäre nur ein Wert mehr, der in einer Umgebungsvariable steht. Von außen
-führt kein Weg zur Datenbank. Tyto läuft als root und darf den Socket deshalb
+führt kein Weg zur Datenbank. Strix läuft als root und darf den Socket deshalb
 öffnen, obwohl dessen Verzeichnis dem Benutzer `postgres` gehört.
 
 **Die Hauptversion steht fest** (`postgres:17-alpine`, kein `latest`). Postgres
 liest das Datenverzeichnis einer älteren Hauptversion nicht: ein Sprung von 17
 auf 18 braucht einen Umzug der Daten (`pg_upgrade`, oder sichern und in eine
 leere Datenbank einspielen). Neue Abbilder derselben Hauptversion holt
-`docker compose pull`. Tyto aktualisiert Postgres nicht selbst.
+`docker compose pull`. Strix aktualisiert Postgres nicht selbst.
 
-**Kleine Werte.** Tyto ist ein Werkzeug mit einer Handvoll Benutzern und einer
+**Kleine Werte.** Strix ist ein Werkzeug mit einer Handvoll Benutzern und einer
 Zeile Statistik je Minute und Abschnitt. Postgres läuft deshalb mit
 `shared_buffers=32MB`, höchstens 20 Verbindungen, einem Autovacuum-Prozess,
-ohne parallele Abfragen und ohne JIT, und Tyto hält höchstens fünf Verbindungen
+ohne parallele Abfragen und ohne JIT, und Strix hält höchstens fünf Verbindungen
 offen, die sich im Leerlauf nach 20 Sekunden schließen (`lib/db/postgres-driver.ts`).
 Im Leerlauf belegt der Container damit rund 25 MiB, während einer Anfrage
 kurzzeitig mehr.
 
-**Was Tyto dazu wissen muss**, alles mit Vorgabe:
+**Was Strix dazu wissen muss**, alles mit Vorgabe:
 
 | Variable | Vorgabe | Wofür |
 |---|---|---|
-| `TYTO_DATABASE_SOCKET` | `/var/run/postgresql` | Verzeichnis des Sockets |
-| `TYTO_DATABASE_NAME`, `TYTO_DATABASE_USER` | `tyto` | Datenbank und Benutzer |
-| `TYTO_POSTGRES_CONTAINER` | `tyto-postgres` | Name des Containers, für die Sicherung |
+| `STRIX_DATABASE_SOCKET` | `/var/run/postgresql` | Verzeichnis des Sockets |
+| `STRIX_DATABASE_NAME`, `STRIX_DATABASE_USER` | `strix` | Datenbank und Benutzer |
+| `STRIX_POSTGRES_CONTAINER` | `strix-postgres` | Name des Containers, für die Sicherung |
 | `DATABASE_URL` | nicht gesetzt | Gewinnt, wenn gesetzt. Für Tests und die Entwicklung ohne Compose (TCP) |
 
 **Tabellen.** Jede Collection aus `lib/types.ts` ist eine Tabelle mit vier
@@ -131,8 +131,8 @@ entstehen beim Start, falls sie fehlen.
 
 **Start.** `instrumentation.ts` wartet als Erstes bis zu 60 Sekunden auf
 Postgres (`lib/setup-db.ts`) und legt dann die Tabellen an. Compose startet
-Tyto zwar erst, wenn Postgres gesund ist, nach einem Neustart des Servers kommt
-Tyto aber manchmal zuerst hoch. Antwortet Postgres in der Zeit nicht, steht der
+Strix zwar erst, wenn Postgres gesund ist, nach einem Neustart des Servers kommt
+Strix aber manchmal zuerst hoch. Antwortet Postgres in der Zeit nicht, steht der
 Grund im Log und der Prozess beendet sich: Docker startet ihn neu und versucht
 es damit wieder. `/api/health` meldet erst gesund, wenn die Datenbank bereit
 ist.
@@ -141,7 +141,7 @@ ist.
 `TEST_DATABASE_URL` gesetzt ist (`tests/helpers/test-database.ts`). Ohne die
 Variable werden diese Tests übersprungen und sagen das in einer Zeile.
 
-**Der Notweg.** `docker exec -it tyto tyto-admin users` zeigt die Konten,
+**Der Notweg.** `docker exec -it strix strix-admin users` zeigt die Konten,
 `… reset-password <e-mail>` setzt ein neues Passwort, schaltet den zweiten
 Faktor ab, entfernt die Passkeys und beendet die Sitzungen des Kontos. Das
 Kommando spricht ohne die Oberfläche mit der Datenbank. Vorher kommt der Weg
@@ -153,26 +153,26 @@ Sicherung gelten die Codes weiter, weil `secrets.json` mitkommt.
 
 ## Der Docker-Socket
 
-Tyto bindet `/var/run/docker.sock` ein. Das ist voller Zugriff auf Docker und
+Strix bindet `/var/run/docker.sock` ein. Das ist voller Zugriff auf Docker und
 damit auf den Host. Gebraucht wird er für drei Dinge, und ohne ihn gibt es keines
 davon:
 
 - **Prüfen mit dem HAProxy, das läuft.** `haproxy -c` muss dieselbe Fassung sein,
   die die Datei danach lädt. Also `exec` im HAProxy-Container statt einer zweiten
-  Installation im Tyto-Abbild, die bei jedem Update auseinanderliefe.
+  Installation im Strix-Abbild, die bei jedem Update auseinanderliefe.
 - **Updates.** Abbild holen, Container ersetzen.
-- **Das Log.** HAProxy schreibt auf stdout, Tyto folgt dem Log des Containers.
+- **Das Log.** HAProxy schreibt auf stdout, Strix folgt dem Log des Containers.
 
 Die Engine wird nur über `lib/docker/` angesprochen (`engine.mjs`, HTTP über den
 Socket, keine Abhängigkeit, kein Docker-CLI im Abbild).
 
-## `tyto-ctl`: prüfen und neu laden
+## `strix-ctl`: prüfen und neu laden
 
-`bin/tyto-ctl.mjs` steht im Abbild hinter zwei Verweisen:
+`bin/strix-ctl.mjs` steht im Abbild hinter zwei Verweisen:
 
 - `/usr/local/bin/haproxy` führt `haproxy <argumente>` im HAProxy-Container aus
   und reicht Ausgabe und Exit-Code durch.
-- `/usr/local/bin/tyto-reload` lädt neu. Über den Master-Socket
+- `/usr/local/bin/strix-reload` lädt neu. Über den Master-Socket
   (`-S /run/haproxy/master.sock`), denn der antwortet erst, wenn der neue Prozess
   steht oder gescheitert ist, und sagt welches (`Success=1` oder `Success=0` mit
   der Ausgabe des Starts). Ein Signal (`SIGHUP`) wäre nur ein Auftrag ohne
@@ -181,7 +181,7 @@ Socket, keine Abhängigkeit, kein Docker-CLI im Abbild).
 
 Beide sind Kommandos und keine Funktionen der Anwendung, weil der Deploy-Hook
 von acme.sh sie bei jeder Erneuerung aufruft
-(`DEPLOY_HAPROXY_RELOAD='haproxy -c -f … && tyto-reload'`), auch wenn die
+(`DEPLOY_HAPROXY_RELOAD='haproxy -c -f … && strix-reload'`), auch wenn die
 Oberfläche gerade etwas anderes tut.
 
 ## Ersteinrichtung: `lib/bootstrap.ts`
@@ -191,7 +191,7 @@ Anfragen annimmt, und tut nur, was fehlt:
 
 1. Verzeichnisse.
 2. Fehlerseiten unter `/etc/haproxy/errors` (aus `lib/haproxy/error-pages.ts`).
-3. Ein selbst signiertes Zertifikat `certs/000-tyto-default.pem`, wenn das
+3. Ein selbst signiertes Zertifikat `certs/000-strix-default.pem`, wenn das
    Verzeichnis leer ist. HAProxy lädt `crt /etc/haproxy/certs/` als Ganzes und
    startet mit einem leeren Verzeichnis nicht. Der Name sortiert es nach vorn:
    es ist das Zertifikat für Anfragen, zu deren Namen keines passt.
@@ -203,7 +203,7 @@ Anfragen annimmt, und tut nur, was fehlt:
    Ersteinrichtung.
 6. HAProxy starten, falls sein Container steht.
 
-Der HAProxy-Container wartet in Compose auf `service_healthy` von Tyto, und der
+Der HAProxy-Container wartet in Compose auf `service_healthy` von Strix, und der
 Healthcheck (`/api/health`) antwortet erst nach diesen Schritten. Das Ergebnis
 steht in der Übersicht.
 
@@ -230,7 +230,7 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    Seine Adresse ist auch der Kontakt bei Let's Encrypt. Die E-Mail-Adresse des Kontos wird
    Empfänger der Benachrichtigungen, bis jemand die Empfänger ändert.
    Den zweiten Faktor bietet nicht der Assistent an, sondern ein Fenster beim
-   ersten Aufruf unter der Adresse von Tyto (`components/SecurityPrompt.tsx`,
+   ersten Aufruf unter der Adresse von Strix (`components/SecurityPrompt.tsx`,
    `/api/account/security`): in der Einrichtung läuft die Oberfläche noch unter
    IP und Port, ein Passwortmanager speicherte die Anmeldung für diese Adresse,
    und ein Passkey hängt an der Domain. Das Fenster erscheint ohne zweiten
@@ -256,7 +256,7 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    Anbieter selbst (`probe`): eine unterschriebene Frage an den Nameserver,
    eine Anmeldung an der Appliance. Abgelehnt heißt auch hier: nichts wird
    abgelegt. Nicht erreichbar heißt unbekannt, dann wird trotzdem abgelegt.
-   **„Anderer Anbieter“** (`dns: 'manual'`) heißt: Tyto richtet bei keinem
+   **„Anderer Anbieter“** (`dns: 'manual'`) heißt: Strix richtet bei keinem
    Anbieter etwas ein und nennt stattdessen die Einträge (Name, Typ, Wert), die
    von Hand gesetzt werden. Die Karte ersetzt „Überspringen", das dasselbe hieß,
    ohne es zu sagen, und intern nicht erlaubt war. Jetzt ist es intern wie
@@ -274,16 +274,16 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    Infoblox, steht unter der Auswahl eine Warnung: Let's Encrypt fragt den
    TXT-Eintrag aus dem Internet ab und sieht eine Zone im eigenen Netz nicht.
    Gesperrt wird die Karte nicht, die Zone kann auch öffentlich ausgeliefert sein. Ein eigener Server braucht intern ohne
-   DNS-Anbieter den Schalter „erreicht Tyto über HTTP (Port 80)"; er ist in dem
+   DNS-Anbieter den Schalter „erreicht Strix über HTTP (Port 80)"; er ist in dem
    Fall vorbelegt, und ohne ihn lehnt die Route die Wahl ab. Ein eigener Server
    wird erst übernommen, wenn acme.sh ein Konto bei ihm hat (siehe
    [`reverse-proxy.md`](reverse-proxy.md), „Ein eigener ACME-Server").
    `resumeStep` zählt die Antwort nur, solange sie einen Weg zum Zertifikat
    hat: wer danach auf „intern" umstellt, landet wieder hier.
-5. **Adresse der Oberfläche:** die Domain für Tyto, auf Wunsch mit einem
+5. **Adresse der Oberfläche:** die Domain für Strix, auf Wunsch mit einem
    Wildcard-Zertifikat für die Basis darüber. Die Basis ist kein Feld, sondern
    immer die Domain eine Ebene über der Oberfläche (`wildcardBaseOf`: aus
-   `tyto.example.org` wird `*.example.org`). Eine andere Basis deckte die
+   `strix.example.org` wird `*.example.org`). Eine andere Basis deckte die
    Oberfläche nicht ab, und das Feld änderte fast nie jemand. Liegt die Domain
    direkt unter der Top-Level-Domain, fehlt der Schalter. Die Seite zeigt den DNS-Eintrag
    auf diesen Server und legt ihn auf Knopfdruck beim Anbieter an
@@ -324,9 +324,9 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    (`lockedDomains`). Es ist dieselbe Sperre wie im Dialog eines Ziels und
    steht danach unter „Zugriff“. Sie gilt für die
    Domain, nicht für den Port der Oberfläche: der bleibt offen, bis
-   `TYTO_BIND=127.0.0.1` gesetzt ist, und ist damit auch der Weg zurück, wenn
+   `STRIX_BIND=127.0.0.1` gesetzt ist, und ist damit auch der Weg zurück, wenn
    sich jemand ausgesperrt hat.
-6. **Ausführen** (`lib/setup/run.ts`): Gruppe `TYTO`, Zertifikat, Ziel `tyto`
+6. **Ausführen** (`lib/setup/run.ts`): Gruppe `STRIX`, Zertifikat, Ziel `strix`
    auf `127.0.0.1:<PORT>`, `publicUrl`. Jeder Schritt ist ein gewöhnlicher Lauf
    mit derselben Vorabprüfung wie in der Oberfläche und steht in der Historie.
    **Bei „nur hochladen" stellt der Schritt das Zertifikat nicht aus**, er kann
@@ -358,7 +358,7 @@ dort, wo noch etwas fehlt.
 **Scheitern ist kein Ende.** Jeder Schritt des Ausführens fragt zuerst die
 Maschine, ob er schon getan ist. Nach einem falschen Token wird dieselbe Folge
 noch einmal gestartet, und Gruppe oder Zertifikat werden vorgefunden. Die Folge
-läuft im Prozess: nach einem Neustart von Tyto gilt sie als abgebrochen und
+läuft im Prozess: nach einem Neustart von Strix gilt sie als abgebrochen und
 lässt sich erneut starten.
 
 **Offen, abgeschlossen, übersprungen** (`setupStatus` in den Einstellungen).
@@ -373,7 +373,7 @@ Was sie eingerichtet hat, ändert man danach an seiner Stelle: die Adresse unter
 
 ### Die Seite „Allgemein“: `/system`
 
-Die Adresse von Tyto mit dem Assistenten unten, der Schalter „Experimentelle
+Die Adresse von Strix mit dem Assistenten unten, der Schalter „Experimentelle
 Funktionen“ ([`schutzregeln.md`](schutzregeln.md#experimentell), „Experimentell“) und
 der Enterprise-Modus (`lib/enterprise.ts`). Läuft ein Umzug,
 geht der Assistent beim Laden auf. Art der Installation, Herkunft der
@@ -389,7 +389,7 @@ Unter „Allgemein“ steht die gültige Adresse mit dem Knopf „Adresse änder
 Schrittleiste und Abschluss kommen aus `app/setup/setup.css`.
 
 1. **Adresse:** die neue Domain. Darunter „Nur die Adresse eintragen, ohne
-   Zertifikat und Ziel" für Tyto hinter einem anderen Reverse-Proxy, über
+   Zertifikat und Ziel" für Strix hinter einem anderen Reverse-Proxy, über
    `PATCH /api/settings` wie bisher.
 2. **Prüfung** (`GET /api/settings/address?domain=`): worauf die Domain im DNS
    zeigt (dieselbe Abfrage wie in der Einrichtung), wie das Zertifikat entsteht
@@ -398,8 +398,8 @@ Schrittleiste und Abschluss kommen aus `app/setup/setup.css`.
    oder ging die Abfrage nicht, nur mit ausdrücklicher Bestätigung (hinter
    einer Adressumsetzung ist das richtig); **ohne Eintrag gar nicht**, auch
    wenn das Zertifikat über DNS-01 entstünde: am Ende ist das alte Ziel weg,
-   und Tyto wäre unter keiner Adresse mehr erreichbar. Eine Domain, die schon
-   ein Ziel bedient, das nicht zu Tyto führt, wird abgelehnt.
+   und Strix wäre unter keiner Adresse mehr erreichbar. Eine Domain, die schon
+   ein Ziel bedient, das nicht zu Strix führt, wird abgelehnt.
    **Fehlt der Eintrag, bietet der Assistent an, ihn anzulegen**
    (`offerRecord`): nur bei einer Installation aus dem Internet und nur, wenn
    die Zone unter „DNS" eingerichtet ist. Gesetzt wird erst nach Bestätigung
@@ -417,7 +417,7 @@ lädt, und beide Domains an einem Ziel verlangten ein Zertifikat für beide
 (`findCertificateFor` sucht eins, das alle Domains eines Ziels abdeckt). Das
 neue Ziel übernimmt vom alten Sperre, Kopfzeilen und Ziele (`toCreateInput`),
 sonst stünde die Oberfläche nach dem Umzug offen, wo sie gesperrt war. Es heißt
-`tyto`, wenn der Name frei ist, sonst nach der Domain. Das alte Ziel geht als
+`strix`, wenn der Name frei ist, sonst nach der Domain. Das alte Ziel geht als
 letzter Schritt, und zwar erst, wenn `publicUrl` schon umgestellt ist: vorher
 schützt `protected.ts` es. Trägt es weitere Domains, wird nur die alte
 entfernt; lief die alte Adresse über eine Wildcard, bleibt es stehen. Sein
@@ -431,7 +431,7 @@ alte Adresse, und jedes Neuladen von HAProxy kostet es ein, zwei Abfragen. Ohne
 Warten war die alte Adresse weg, bevor eine Abfrage „Adresse umgestellt“
 gesehen hatte, und das Fenster stand auf „Zertifikat“, obwohl alles durch war.
 Deshalb wartet der letzte Schritt, bis eine Abfrage des Stands die umgestellte
-Adresse gelesen hat (`__tyto_move_seen`), höchstens 90 Sekunden; danach geht er
+Adresse gelesen hat (`__strix_move_seen`), höchstens 90 Sekunden; danach geht er
 auch ohne Zuschauer.
 
 **Das Fenster fragt den Stand über die alte Adresse ab, und die geht durch
@@ -463,12 +463,12 @@ wird dabei vorgefunden. Läuft er, öffnet „Allgemein" das Fenster beim Laden.
 
 ## Updates: `lib/updates/`
 
-**Nur Tyto folgt einer Registry.** HAProxy und acme.sh laufen in den Fassungen,
-die das Abbild von Tyto mitbringt (`lib/updates/bundle.json`), und folgen nicht
+**Nur Strix folgt einer Registry.** HAProxy und acme.sh laufen in den Fassungen,
+die das Abbild von Strix mitbringt (`lib/updates/bundle.json`), und folgen nicht
 ihren eigenen Veröffentlichungen. Grund: selbsttätige Updates je Bestandteil
 haben Installationen still kaputt gemacht (acme.sh 3.1.8 lehnte über Nacht
 ec-256 ab). Eine neue Fassung kommt erst in `bundle.json`, wenn
-sie gegen echte Container besteht, und mit dem nächsten Abbild von Tyto auf die
+sie gegen echte Container besteht, und mit dem nächsten Abbild von Strix auf die
 Server.
 
 **Eine neue Fassung mitliefern:**
@@ -486,16 +486,16 @@ Die Prüfskripte nehmen ohne Angabe die Fassungen aus `bundle.json`, die CI
 nie `latest` oder `lts`.
 
 **Erkennen** (`check.ts`): alle sechs Stunden, nach jedem Lauf und auf
-Knopfdruck. Für Tyto wird der Digest seines Tags in der Registry (`HEAD` auf das
+Knopfdruck. Für Strix wird der Digest seines Tags in der Registry (`HEAD` auf das
 Manifest, anonym) mit dem des lokalen Abbilds verglichen, geholt wird nichts.
-Gibt es einen neuen, liest Tyto aus dessen Beschreibung die Version (Label
+Gibt es einen neuen, liest Strix aus dessen Beschreibung die Version (Label
 `org.opencontainers.image.version`). Die mitgelieferten Bestandteile vergleicht
 es ohne Netz mit `bundle.json` (`bundleRelation` in `bundle.ts`):
 
 - `same`: gleicher Tag, gleiches Abbild oder gleiche Nummer. `haproxy:lts` in
   3.4.9 gilt als 3.4.9 und wird nicht getauscht.
-- `differs`: älter oder unbekannt. Tyto gleicht an.
-- `newer`: nachweislich neuer, von Hand eingespielt. Bleibt stehen: Tyto spielt
+- `differs`: älter oder unbekannt. Strix gleicht an.
+- `newer`: nachweislich neuer, von Hand eingespielt. Bleibt stehen: Strix spielt
   nichts Älteres darüber.
 - `foreign`: ein Abbild aus einem anderen Repository (`HAPROXY_IMAGE` in der
   `.env`). Bleibt stehen.
@@ -504,10 +504,10 @@ Die Fassung von HAProxy kommt aus `HAPROXY_VERSION` im Abbild.
 `updateAvailable: null` heißt unbekannt und wird so angezeigt.
 
 **Angleichen** (`align.ts`): 90 Sekunden nach jedem Start, also auch gleich
-nach einem Update von Tyto, und täglich zur Uhrzeit der Updates (holt nach, was
+nach einem Update von Strix, und täglich zur Uhrzeit der Updates (holt nach, was
 beim Start scheiterte, etwa weil die Registry nicht antwortete). Das geschieht
 auch ohne den Schalter fürs selbsttätige Update: die Fassungen gehören zur
-laufenden Fassung von Tyto. Nacheinander, acme.sh zuerst, HAProxy zuletzt, jeder
+laufenden Fassung von Strix. Nacheinander, acme.sh zuerst, HAProxy zuletzt, jeder
 als gewöhnlicher Update-Lauf mit „Ausgelöst von: Mitgelieferte Fassung“
 (`BUNDLE_TRIGGER`). Scheitert einer, kommt die Mail `update_failed`, und er
 wird beim nächsten Mal wieder versucht. Auf der Seite gibt es für einen
@@ -523,15 +523,15 @@ und lehnt alles außer `differs` ab (409).
   beiseitelegen, neu anlegen mit derselben Einrichtung und dem neuen Tag,
   starten. Steht der neue nach 90 Sekunden nicht, kommt der alte zurück.
   HAProxy ist dabei wenige Sekunden nicht erreichbar.
-- **Tyto selbst:** ein Prozess kann den Container, in dem er läuft, nicht
-  ersetzen. Er startet aus dem neuen Abbild einen Helfer (`tyto-updater`), der
-  nur `tyto-ctl replace` ausführt. Der neue Tyto findet den Lauf beim Start
+- **Strix selbst:** ein Prozess kann den Container, in dem er läuft, nicht
+  ersetzen. Er startet aus dem neuen Abbild einen Helfer (`strix-updater`), der
+  nur `strix-ctl replace` ausführt. Der neue Strix findet den Lauf beim Start
   offen vor und schließt ihn (`reconcileUpdateRuns`): läuft er in einem anderen
   Abbild als vorher, ist es gelungen. Danach gleicht er an, was er mitbringt.
 - **acme.sh:** `acme.sh --install` aus `/opt/acme.sh` über die vorhandene
   Installation (`installBundledAcme`), so wie `--upgrade` es nach dem
   Herunterladen selbst tut: Konto, Zertifikate und `account.conf` bleiben.
-  `--upgrade` ruft Tyto nicht mehr auf.
+  `--upgrade` ruft Strix nicht mehr auf.
 
 Beim Ersetzen bleibt nur, was am Container eingestellt wurde, nicht was sein
 Abbild vorgab (`recreateBody`): sonst stünde im neuen Container
@@ -539,7 +539,7 @@ Abbild vorgab (`recreateBody`): sonst stünde im neuen Container
 ein späteres `docker compose up -d` mit einer älteren `docker-compose.yml`
 legt den Container deshalb nicht neu an.
 
-**Selbsttätig** aktualisiert sich nur Tyto, einmal am Tag zur eingestellten
+**Selbsttätig** aktualisiert sich nur Strix, einmal am Tag zur eingestellten
 Uhrzeit, wenn es ein neues Abbild gibt (`Settings.autoUpdate`, ein Schalter,
 Vorgabe an). Vorher gleicht der Scheduler an, was noch abweicht
 (`runDailyUpdate`). Eine Zeile von vor dem Schalter hatte eine Liste je
@@ -547,24 +547,29 @@ Bestandteil: etwas darin heißt an, leer heißt aus (`readAutoUpdate`). Die API
 lehnt die Liste und `autoUpdateHaproxy` mit einer Meldung ab, statt sie still
 zu übergehen.
 
-**`latest` von Tyto folgt `main`.** Mit dem Schalter an spielt jede Installation
+**`latest` von Strix folgt `main`.** Mit dem Schalter an spielt jede Installation
 nachts ein, was auf `main` gelandet ist, samt neuer Fassungen aus
 `bundle.json`.
 
 **In der Oberfläche** steht ein laufendes Update nicht auf der Seite, sondern im
 Fenster der Läufe (siehe unten, „Läufe im Hintergrund“). Auf der Karte des
-Bestandteils bleibt nur die Marke „Wird aktualisiert“. Beim Tausch von Tyto ist
-die Oberfläche kurz weg: das Fenster sagt das, fragt weiter, und sobald Tyto
+Bestandteils bleibt nur die Marke „Wird aktualisiert“. Beim Tausch von Strix ist
+die Oberfläche kurz weg: das Fenster sagt das, fragt weiter, und sobald Strix
 wieder antwortet (oder der Lauf mit dem Schritt „Übergabe“ endet), lädt die
 Seite neu, weil sie noch aus dem alten Abbild stammt. Danach ist das Fenster
 wieder offen und zeigt das Ergebnis.
 
 ## Installationen von vor der Umbenennung
 
-Bis 0.6 hieß das Projekt anders. Der frühere Name steht in
-`bin/legacy-name.mjs` und sonst nur, wo die Liste am Ende dieses Abschnitts ihn
-erlaubt. Bestehende Server tragen ihn noch: in der Compose-Datei, als Namen von
-Containern und Datenbank, in `haproxy.cfg` und in alten Sicherungen.
+Das Projekt hieß zweimal anders: bis 0.6 und in 0.7. Beide Namen stehen in
+`bin/legacy-name.mjs` und sonst nur, wo die Liste am Ende dieses Abschnitts sie
+erlaubt. Bestehende Server tragen sie noch: in der Compose-Datei, als Namen von
+Containern und Datenbank, in `haproxy.cfg` und in alten Sicherungen. **Auch
+gemischt:** wer von 0.6 auf 0.7 nur das Abbild getauscht hat, trägt an Containern
+und Datenbank den ersten Namen und in `haproxy.cfg` den zweiten. Jede Umstellung
+sieht deshalb nach beiden, jede für sich. Welchen Namen die Container haben, sagen
+nur die Variablen aus der Compose-Datei, nicht die, die ein Abbild selbst setzt
+(`FROM_IMAGE`).
 
 **Zwei Wege führen auf die heutige Fassung:**
 
@@ -577,7 +582,7 @@ Containern und Datenbank, in `haproxy.cfg` und in alten Sicherungen.
   neuen Abbilder, damit die Ziele nur so lange weg sind, wie der Tausch der
   Container dauert. Dann hält es die alten Container an und entfernt sie,
   verschiebt den Ordner und schreibt die `.env` um. Aus dem alten Vorgabeordner
-  wird `/opt/tyto`, ein selbst gewählter bleibt. Jeder Schritt lässt sich
+  wird `/opt/strix`, ein selbst gewählter bleibt. Jeder Schritt lässt sich
   wiederholen: bricht der Lauf ab, macht der nächste dort weiter. Eine
   `docker-compose.override.yml` ändert es nicht, es weist nur darauf hin.
 
@@ -585,42 +590,44 @@ Die neue `docker-compose.yml` neben einer alten `.env` ist kein dritter Weg: sie
 startete zweite Container auf denselben Daten. Sie bricht deshalb ab und verweist
 auf `install.sh` (`x-umzug`).
 
-**Beim Start stellt Tyto um, was noch alt ist**, auf beiden Wegen und nach dem
+**Beim Start stellt Strix um, was noch alt ist**, auf beiden Wegen und nach dem
 Zurückspielen einer alten Sicherung, in dieser Reihenfolge:
 
 1. **Datenbank und Benutzer** (`renameOldDatabase` in `lib/db/legacy.ts`), nur wenn
    Postgres den heutigen Namen nicht kennt, also nach `install.sh`. Die neue
    Compose-Datei allein genügt nicht: Postgres liest `POSTGRES_DB` nur beim
    ersten Start. Ein Benutzer kann sich nicht selbst umbenennen, das tut ein
-   Helfer (`tyto_umzug`), der danach wieder verschwindet.
+   Helfer (`strix_umzug`), der danach wieder verschwindet.
 2. **Werte in Dokumenten** (`renameInDocuments`): der Bestandteil in den
    Update-Läufen, das Logo im Design der Fehlerseiten.
 3. **Der Merker des Logs** (`renameLogPosition`), vor dem Scheduler: sonst
    zählte die Statistik das Log von vorn.
 4. **`haproxy.cfg` und die Dateien daneben** (`renameAfterStart` in
    `lib/bootstrap.ts`, `lib/legacy/files.ts`), 20 Sekunden später. Danach erst
-   zieht Tyto die Fehlerseiten nach.
+   zieht Strix die Fehlerseiten nach.
 
 **Warum 20 Sekunden.** HAProxy muss stehen, bevor es neu lädt: beim ersten
-`compose up` startet es erst, wenn Tyto bereit ist. Und scheitert ein Update
+`compose up` startet es erst, wenn Strix bereit ist. Und scheitert ein Update
 gleich nach dem Start, findet das alte Abbild seine Datei noch so vor, wie es sie
-kennt. Klappt es nicht, versucht Tyto es bis zu sechsmal im selben Abstand,
+kennt. Klappt es nicht, versucht Strix es bis zu sechsmal im selben Abstand,
 danach wieder beim nächsten Start. Der Grund steht im Log des Containers.
 
 **Warum kopiert und nicht verschoben wird.** Bis die neue `haproxy.cfg` gilt, liest
 HAProxy die alten Pfade. Also erst kopieren, dann `haproxy -c` auf die neue Datei,
 einsetzen, neu laden, und zuletzt die alten Ordner entfernen. Lehnt HAProxy ab,
-bleibt alles, wie es war. Das Formular der Sperrseiten wechselt zusammen mit der
-Datei: es schickt das Passwort unter einem Namen, den auch `haproxy.cfg` nennt.
+bleibt alles, wie es war. Das Formular der Sperrseiten und die Seite der Bot-Prüfung
+wechseln zusammen mit der Datei: Feld, Variablen und Cookie nennt auch `haproxy.cfg`.
 
-Umbenannt wird in `haproxy.cfg` nur, was Tyto selbst geschrieben hat
+Umbenannt wird in `haproxy.cfg` nur, was Strix selbst geschrieben hat
 (`renameConfig`). Eine Domain oder ein Backend, in dem das Wort zufällig vorkommt,
-bleibt. Gibt es schon eine Gruppe `TYTO`, behält die alte Gruppe ihren Namen.
+bleibt. Eine Ausnahme: ein Ziel, das genau wie das Projekt heißt, hat der Assistent für
+die Oberfläche angelegt, es wird mit umbenannt, samt seiner Statistik. Gibt es schon
+eine Gruppe `STRIX` oder ein Ziel `strix`, behält das alte seinen Namen.
 Besucher merken davon eines: die Cookies heißen anders. Wer durch eine
 Passwortsperre war, gibt das Passwort einmal neu ein. **Ist die Datei umgestellt,
-erkennt ein altes Abbild von Tyto die Einträge darin nicht mehr als seine.**
+erkennt ein altes Abbild von Strix die Einträge darin nicht mehr als seine.**
 
-**Alte Sicherungen, API-Keys und Kopplungsschlüssel** nimmt Tyto weiter an, und
+**Alte Sicherungen, API-Keys und Kopplungsschlüssel** nimmt Strix weiter an, und
 eine alte Fassung von `haproxy.cfg` geht beim Zurückholen durch dieselbe
 Umstellung. Zwei Knoten brauchen beide die neue Fassung: die Kopfzeile des
 Abgleichs heißt anders.
@@ -638,17 +645,17 @@ liegen, bis jemand den Ordner löscht oder `--uninstall` läuft.
   Verweis scheitert jedes Update von dort. Und acme.sh hat sich das Kommando zum
   Neuladen je Zertifikat gemerkt: ohne den Verweis lüde HAProxy ein erneuertes
   Zertifikat nicht.
-- **Der zweite Name in der CI** („Auch unter dem früheren Namen veröffentlichen“).
+- **Die früheren Namen in der CI** („Auch unter den früheren Namen veröffentlichen“).
   Bestehende Installationen suchen ihr Update unter dem alten Namen des Abbilds
-  und fänden ohne ihn nie wieder eins. Er kann weg, wenn keine mehr darunter
+  und fänden ohne ihn nie wieder eins. Einer kann weg, wenn keine mehr darunter
   läuft.
 
-**Wo der frühere Name stehen darf:** `bin/legacy-name.mjs`, dazu `install.sh`,
+**Wo die früheren Namen stehen dürfen:** `bin/legacy-name.mjs`, dazu `install.sh`,
 `docker-compose.yml`, `Dockerfile` und `.github/workflows/image.yml`, die kein
-JavaScript lesen, und die Tests unter `tests/legacy/`. Jeder andere Code nimmt `OLD_NAME` von dort.
+JavaScript lesen, und die Tests unter `tests/legacy/`. Jeder andere Code nimmt `OLD_NAMES` von dort.
 
 **Wer eine Kennung umbenennt, die in `haproxy.cfg` oder auf der Platte steht,**
-ergänzt die Umstellung in `lib/legacy/` samt Test. Sonst erkennt Tyto bestehende
+ergänzt die Umstellung in `lib/legacy/` samt Test. Sonst erkennt Strix bestehende
 Einträge nicht wieder.
 
 ## Läufe im Hintergrund: `components/runs/`
@@ -664,7 +671,7 @@ einer Seite, sondern in einem Fenster (`RunOverlay.tsx`):
   `/api/activity`) zeigt jeden laufenden Lauf, ein Klick öffnet sein Fenster
   wieder. Eine Meldung oder die Historie öffnet es über `openRun`.
 - **Ein Neuladen der Seite öffnet kein Fenster**, wie beim Reverse-Proxy: dann
-  zeigt nur die Pille den Lauf. Ausnahme ist das Neuladen, das Tyto selbst nach
+  zeigt nur die Pille den Lauf. Ausnahme ist das Neuladen, das Strix selbst nach
   dem Tausch oder dem Zurückspielen auslöst (`reloadKeepingRun`, in
   `sessionStorage`, 30 Minuten gültig, auch über die Anmeldung hinweg).
 - **Am Ende** zeigt das Fenster Erfolg oder Fehler, bei einem Fehler den ersten
@@ -680,16 +687,16 @@ einer Seite, sondern in einem Fenster (`RunOverlay.tsx`):
   Protokoll, die anderen ihre Schritte untereinander (`RunStepList.tsx`, auch
   in den Historien), samt der noch kommenden aus `lib/updates/plan.ts` und
   `lib/backup/plan.ts`.
-- Antwortet Tyto nicht (Tausch von Tyto oder HAProxy, Zurückspielen), bleibt
+- Antwortet Strix nicht (Tausch von Strix oder HAProxy, Zurückspielen), bleibt
   das Fenster stehen und sagt, warum. Neu lädt die Pille: sie weiß, welcher
-  laufende Lauf Tyto ersetzt.
+  laufende Lauf Strix ersetzt.
 
 ## Das Log
 
 `log stdout format raw local0` in der Grundkonfiguration. `lib/haproxy-log.ts`
 folgt dem Log des Containers über die Engine und schreibt
 `/var/log/haproxy/haproxy.log`, mit einem Kopf wie von syslog. Das ist einer der
-Orte, an denen `lib/haproxy/access-log.ts` sucht. Nach einem Neustart von Tyto
+Orte, an denen `lib/haproxy/access-log.ts` sucht. Nach einem Neustart von Strix
 geht es beim Zeitstempel der letzten geschriebenen Zeile weiter. Ab 256 MB wird
 die Datei beiseitegelegt, eine Vorgängerin bleibt liegen.
 
@@ -725,7 +732,7 @@ Zwei Wege nach draußen: Mails über ein SMTP-Konto und Kanäle (Slack,
 Mattermost, Discord, Microsoft Teams, Telegram, allgemeiner Webhook), siehe
 „Kanäle“ weiter unten. Beide hängen nicht aneinander.
 
-Tyto verschickt Mails über ein SMTP-Konto, das unter „Benachrichtigungen"
+Strix verschickt Mails über ein SMTP-Konto, das unter „Benachrichtigungen"
 eingetragen wird. Es gibt keine Vorgabe aus der Umgebung: ohne Server und
 Absender geht nichts raus, ohne Empfänger auch nicht. Das Passwort liegt
 verschlüsselt in der Datenbank (`encryptionKey` aus `lib/secrets.ts`), die
@@ -754,7 +761,7 @@ bekommt eine eigene Mail.
 | `backend_down` | kein Ziel eines Eintrags antwortet, bei zwei Prüfungen in Folge | alle zwei Minuten |
 | `backend_recovered` | ein Eintrag, dessen Ausfall gemeldet wurde, antwortet zweimal in Folge wieder | alle zwei Minuten |
 | `run_failed` | ein Vorgang am Reverse-Proxy endet mit einem Fehler | `lib/haproxy/runner.ts` |
-| `update_available` | die Update-Prüfung findet ein neues Abbild von Tyto, einmal je Fassung | `lib/updates/check.ts` |
+| `update_available` | die Update-Prüfung findet ein neues Abbild von Strix, einmal je Fassung | `lib/updates/check.ts` |
 | `update_completed`, `update_failed` | Ende eines Update-Laufs, auch beim Abgleich nach dem Start | `lib/updates/apply.ts` |
 | `backup_failed` | die Sicherung ruft `notify({ type: 'backup_failed', detail })` | Sicherung |
 | `audit_forward_failed` | Syslog-Server oder HTTP-Endpunkt nimmt seit 15 Minuten nichts vom Protokoll an ([`protokoll.md`](protokoll.md)) | Weiterleitung des Protokolls |
@@ -794,19 +801,19 @@ Höchstens 20 Kanäle, Collection `notification_channels`.
   erfährt nur, ob er lesbar ist. In Protokoll, Log und Fehlermeldungen steht er
   nie. Die Meldungen von Node nennen den Server („getaddrinfo ENOTFOUND …“),
   `channel-transport.ts` übersetzt sie deshalb in eigene Sätze. Den Grund, den
-  der Dienst selbst nennt, zeigt Tyto nur, wenn nichts aus der Adresse darin
+  der Dienst selbst nennt, zeigt Strix nur, wenn nichts aus der Adresse darin
   vorkommt.
 - **Nur https.** Der allgemeine Webhook darf auch http, aber nur an Adressen im
   eigenen Netz (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `127/8`, `::1`,
   `fc00::/7`). Geprüft wird die Adresse, zu der verbunden wird, auch wenn ein
   Name eingetragen ist. Link-lokale Adressen gehören nicht dazu: unter
   `169.254.169.254` geben Cloud-Anbieter Zugangsdaten der Maschine heraus.
-  Weiterleitungen folgt Tyto nicht. Bei https prüft es das Zertifikat immer,
+  Weiterleitungen folgt Strix nicht. Bei https prüft es das Zertifikat immer,
   eine eigene CA lässt sich hier nicht hinterlegen.
 - **Zehn Sekunden** für die ganze Anfrage. Mail und Kanäle gehen zugleich
   hinaus, ein Fehlschlag hält die anderen nicht auf.
 - **Dämpfung je Kanal**, mit denselben Regeln wie bei der Mail. Kam eine
-  Meldung bei einem Kanal nicht an, versucht es Tyto nur dort noch einmal. Die
+  Meldung bei einem Kanal nicht an, versucht es Strix nur dort noch einmal. Die
   Entwarnung („Ziele antworten wieder“) bekommt nur, wer den Ausfall gemeldet
   bekam (`resolveOutage`).
 - **Titel und Link sind die der Mail** zum selben Ereignis
@@ -830,7 +837,7 @@ Höchstens 20 Kanäle, Collection `notification_channels`.
   "text": "Anfragen bekommen eine Fehlerseite.",
   "target": "shop.example.org",
   "server": "proxy01",
-  "url": "https://tyto.example.org/reverse-proxy",
+  "url": "https://strix.example.org/reverse-proxy",
   "at": "2026-12-22T11:22:58.650Z"
 }
 ```
@@ -841,9 +848,9 @@ Zugestellt heißt: Antwort mit 2xx.
 
 | Kopfzeile | Inhalt |
 |---|---|
-| `X-Tyto-Id` | dieselbe Kennung wie `id` |
-| `X-Tyto-Timestamp` | Unix-Zeit in Sekunden |
-| `X-Tyto-Signature` | `sha256=` und HMAC-SHA256 (hex) über `<Zeitstempel>.<Rumpf>` mit dem Schlüssel des Kanals |
+| `X-Strix-Id` | dieselbe Kennung wie `id` |
+| `X-Strix-Timestamp` | Unix-Zeit in Sekunden |
+| `X-Strix-Signature` | `sha256=` und HMAC-SHA256 (hex) über `<Zeitstempel>.<Rumpf>` mit dem Schlüssel des Kanals |
 
 Der Empfänger rechnet die Signatur über den **unveränderten** Rumpf nach,
 vergleicht in konstanter Zeit und lehnt einen Zeitstempel ab, der älter als
@@ -860,16 +867,16 @@ eine Funktion für das Format in `channel-format.ts`, die maskiert, was von
 außen kommt. **Ein neues Ereignis** braucht zusätzlich zur Mail einen Text in
 `channel-message.ts`.
 
-**Was die Mails nicht können.** Läuft Tyto selbst nicht, verschickt niemand
-etwas: einen Ausfall von Tyto oder des ganzen Servers meldet nur eine
+**Was die Mails nicht können.** Läuft Strix selbst nicht, verschickt niemand
+etwas: einen Ausfall von Strix oder des ganzen Servers meldet nur eine
 Überwachung von außen. Ein Mailserver, der über das eigene HAProxy erreichbar
 ist, bekommt die Meldung über dessen Ausfall nicht. Für einen Kanal gilt
 dasselbe.
 
 Die Mails tragen den Rahmen aus `ui/mail/layout.ts` (`lib/mail/layout.ts`,
-`renderTytoMail`). Im Fuß steht diese Installation (Name des Servers, Adresse
+`renderStrixMail`). Im Fuß steht diese Installation (Name des Servers, Adresse
 der Oberfläche). Links in die Oberfläche gibt es nur, wenn unter „Allgemein"
-die Adresse von Tyto eingetragen ist. Alle
+die Adresse von Strix eingetragen ist. Alle
 Mails ansehen, ohne etwas zu verschicken:
 `node node_modules/tsx/dist/cli.mjs scripts/preview-mail.ts`, mit einer
 Darstellung `… scripts/preview-mail.ts de --brand` (Name, Farbe und Logo
@@ -879,7 +886,7 @@ einzeln mit `--brand-name=`, `--brand-color=`, `--brand-logo=`).
 `mailAccent` in `lib/mail/layout.ts`):
 
 - **Logo als Anhang, nicht als Adresse.** Ein eigenes Logo hängt wie das von
-  Tyto mit `cid:` an der Mail (`brand-logo`, die helle Fassung
+  Strix mit `cid:` an der Mail (`brand-logo`, die helle Fassung
   `brand-logo-dark` für dunkles Design). Erwogen war ein Bild über
   `publicUrl` + `/api/branding/logo/light?v=…`. Dagegen sprach: der Rahmen lädt
   bewusst nichts nach (das Öffnen überträgt sonst die IP des Empfängers), viele
@@ -890,13 +897,13 @@ einzeln mit `--brand-name=`, `--brand-color=`, `--brand-logo=`).
   stand dann ein leerer Rahmen mit dem Namen darin in der Mail. Deshalb rechnet
   der Versand ein solches Logo mit `sharp` in ein PNG um (96 px hoch, dreimal
   die Anzeigehöhe, im Prozess gemerkt); gelingt das nicht, hängt unter
-  derselben Kennung das Logo von Tyto.
+  derselben Kennung das Logo von Strix.
 - **Größe.** Aus dem Kopf der Datei gelesen (`imageDimensions`), angezeigt 32
   Pixel hoch und höchstens 200 breit, mit `width` und `height` für Outlook.
-  Lässt sie sich nicht lesen, bleibt der Kopf von Tyto.
+  Lässt sie sich nicht lesen, bleibt der Kopf von Strix.
 - **Name** fett im Fuß und als Alternativtext am Logo, und als Anzeigename des
   Absenders, wenn der eingetragene Absender keinen eigenen nennt. Der Satz
-  „Diese Mail kommt von der Tyto-Installation …“ bleibt: er meint die Software.
+  „Diese Mail kommt von der Strix-Installation …“ bleibt: er meint die Software.
 - **Farbe.** Dieselbe Regel wie in der Oberfläche (`deriveAccent`): Weiß auf dem
   Akzent mindestens 4,5:1, dazu Töne für Hinweisflächen und dunkles Design,
   jeweils mit 4,5:1 für die Schrift darauf. Die Bausteine schreiben das Grün als
@@ -944,13 +951,13 @@ Layout schreibt dann nichts in den Kopf der Seite und lässt die Favicons aus
   eigene Regel in `next.config.ts`: die allgemeine CSP von dort überschriebe
   eine, die die Route selbst setzt.
 - **Symbol im Tab.** Ein hochgeladenes gilt immer. Sonst mit Namen dessen
-  Anfangsbuchstabe auf dem Akzent, mit Farbe allein das Zeichen von Tyto in
+  Anfangsbuchstabe auf dem Akzent, mit Farbe allein das Zeichen von Strix in
   der Farbe. Aus einem breiten Logo wird kein Quadrat geschnitten.
 - **Mails und Fehlerseiten folgen.** Die Mails nehmen Name, Logo und Farbe
   (siehe „Benachrichtigungen“), die Fehlerseiten von HAProxy und die
   Passwortabfrage ebenso, soweit dort unter „Selbst gestalten“ nichts anderes
   gesetzt ist ([`reverse-proxy.md`](reverse-proxy.md), „Die Fehlerseiten“).
-  Speichern schreibt die Fehlerdateien neu, die Tyto selbst geschrieben hat,
+  Speichern schreibt die Fehlerdateien neu, die Strix selbst geschrieben hat,
   mit Sicherung, `haproxy -c` und Reload; eine Seite von Hand bleibt stehen.
   Die Route antwortet mit `pages` (geschrieben, stehen geblieben, Fehler), und
   die Seite meldet ein Scheitern in einem eigenen Toast.
@@ -958,11 +965,11 @@ Layout schreibt dann nichts in den Kopf der Seite und lässt die Favicons aus
   (`ui/primitives/brand.tsx`, Provider im Wurzel-Layout) und zeigt das eigene
   Logo samt Pille. Seitenleiste, Anmeldung, Assistent und die Fehlerseiten der
   Oberfläche bekommen es damit ohne Änderung. Die helle Fassung
-  zeigt es im dunklen Design (`.logo-on-dark`). Das Logo von Tyto selbst ist
+  zeigt es im dunklen Design (`.logo-on-dark`). Das Logo von Strix selbst ist
   eine Zeichnung im Dokument mit Farben aus `--logo-*`, gebaut von
   `assets/brand/build.mjs`.
 - **Der Name** steht im Tab (`DocumentTitle`, `generateMetadata` der Seiten
-  außerhalb der Hülle) und als Alternativtext des Logos. Texte, die „Tyto"
+  außerhalb der Hülle) und als Alternativtext des Logos. Texte, die „Strix"
   sagen, bleiben: sie meinen die Software.
 - **Was nicht folgt.** Der Name in Authenticator-Apps (`lib/totp.ts`) und bei
   Passkeys: ein geänderter Name dort passte nicht mehr zu schon eingerichteten
@@ -984,12 +991,12 @@ Darunter stellt man einen Ordner **auf dem Server** ein, eine Uhrzeit und wie vi
 Reiter: „Zurückspielen“ (`?bereich=zurueckspielen`) und „Historie“
 (`?bereich=historie`, die Läufe mit ihren Schritten). Ein laufender Lauf steht
 im Fenster der Läufe, nicht auf der Seite. Ein Lauf (täglich oder auf Knopfdruck)
-schreibt `tyto-backup-JJJJMMTT-HHMMSS.tar.gz` dorthin, mit einem
+schreibt `strix-backup-JJJJMMTT-HHMMSS.tar.gz` dorthin, mit einem
 Sicherungsschlüssel verschlüsselt als `….tar.gz.gpg` (siehe „Verschlüsselung“):
 
 | Im Archiv | Inhalt |
 |---|---|
-| `manifest.json` | Fassung von Tyto, Zeitpunkt, Art des Laufs, Fingerabdruck des Schlüssels, ob verschlüsselt geschrieben wurde (seit 0.5, `lib/backup/manifest.ts`) |
+| `manifest.json` | Fassung von Strix, Zeitpunkt, Art des Laufs, Fingerabdruck des Schlüssels, ob verschlüsselt geschrieben wurde (seit 0.5, `lib/backup/manifest.ts`) |
 | `database.sql` | die Datenbank, mit `pg_dump` im Postgres-Container geschrieben |
 | `data/secrets.json` | der Schlüssel zu den verschlüsselten Werten |
 | `haproxy/` | `/etc/haproxy`: Konfiguration, Zertifikate, Fehlerseiten |
@@ -997,10 +1004,10 @@ Sicherungsschlüssel verschlüsselt als `….tar.gz.gpg` (siehe „Verschlüssel
 
 Nicht im Archiv: das Zugriffsprotokoll und die Abbilder.
 
-- **Ein Helfer-Container schreibt, nicht Tyto.** Der Ordner liegt auf dem
+- **Ein Helfer-Container schreibt, nicht Strix.** Der Ordner liegt auf dem
   Server und wird in der Oberfläche eingestellt, und ein laufender Container
-  kann sich keinen Ordner nachträglich einbinden. Also startet Tyto je Lauf
-  einen zweiten Container aus dem eigenen Abbild, der die Volumes von Tyto nur
+  kann sich keinen Ordner nachträglich einbinden. Also startet Strix je Lauf
+  einen zweiten Container aus dem eigenen Abbild, der die Volumes von Strix nur
   lesend und den Ordner bekommt. Ein anderer Ordner braucht damit weder eine
   Änderung an Compose noch einen Neustart.
 - **Der Ordner geht als Einbindung an Docker und nie in ein Kommando.** Geprüft
@@ -1010,12 +1017,12 @@ Nicht im Archiv: das Zugriffsprotokoll und die Abbilder.
 - **Geschrieben wird unter einem vorläufigen Namen**, erst danach umbenannt.
   Ein abgebrochener Lauf hinterlässt kein Archiv, das wie ein fertiges aussieht
   und als jüngstes ein gutes verdrängt.
-- **Aufgeräumt wird nur, was wie ein Archiv von Tyto heißt.** Was sonst im
+- **Aufgeräumt wird nur, was wie ein Archiv von Strix heißt.** Was sonst im
   Ordner liegt, bleibt liegen. `tests/backup/backup.test.ts` lässt eine echte
   Shell das Skript des Helfers nachrechnen.
 - **Das Archiv enthält private Schlüssel und ist in der Vorgabe nicht
-  verschlüsselt.** Es hat die Rechte 600, mehr Schutz gibt Tyto ihm ohne
-  Sicherungsschlüssel nicht. Mit einem verschlüsselt Tyto es, siehe unten.
+  verschlüsselt.** Es hat die Rechte 600, mehr Schutz gibt Strix ihm ohne
+  Sicherungsschlüssel nicht. Mit einem verschlüsselt Strix es, siehe unten.
 - Scheitert ein Lauf, geht eine Mail hinaus (`backup_failed`), wenn
   Benachrichtigungen eingerichtet sind.
 
@@ -1024,7 +1031,7 @@ Nicht im Archiv: das Zugriffsprotokoll und die Abbilder.
 Auf dem Reiter „Einstellungen“ steht die Karte „Verschlüsselung“. Wer dort
 einen **Sicherungsschlüssel** einträgt (eine Passphrase, mindestens 12 Zeichen,
 `lib/backup/passphrase.ts`), bekommt ab dem nächsten Lauf
-`tyto-backup-JJJJMMTT-HHMMSS.tar.gz.gpg` statt `.tar.gz`.
+`strix-backup-JJJJMMTT-HHMMSS.tar.gz.gpg` statt `.tar.gz`.
 
 - **Zwei Schlüssel, zwei Namen.** „Schlüssel“ heißt auf der Seite und im
   Archiv `encryptionKey` aus `secrets.json`: er verschlüsselt Werte in der
@@ -1036,7 +1043,7 @@ einen **Sicherungsschlüssel** einträgt (eine Passphrase, mindestens 12 Zeichen
   über MDC, der Sicherungsschlüssel wird mit SHA-512 und der höchsten Zahl an
   Runden zum AES-Schlüssel, `GPG_ENCRYPT_FLAGS` in `lib/backup/run.ts`). Kein
   eigenes Format: das Archiv lässt sich auf jedem Linux mit gpg entschlüsseln,
-  auch wenn es Tyto nicht mehr gibt. `openssl enc` schied aus, weil es
+  auch wenn es Strix nicht mehr gibt. `openssl enc` schied aus, weil es
   Veränderungen am Archiv nicht bemerkt. Im Abbild liegt dafür das Paket `gpg`
   (rund 3 MB), ohne gpg-agent: mit `--no-symkey-cache` und einem Schlüssel aus
   einer Datei fragt gpg keinen Agenten.
@@ -1052,7 +1059,7 @@ einen **Sicherungsschlüssel** einträgt (eine Passphrase, mindestens 12 Zeichen
   Oberfläche (`PUT /api/backup/encryption`) und verlangt das Passwort des
   Kontos, wie das Zurückspielen. Ändern und Abschalten fragen vorher nach.
 - **Er steht in keiner Kommandozeile und in keiner Umgebung.** Der Helfer liest
-  ihn aus `/data/.backup-passphrase` (600), die Tyto für die Dauer des Laufs
+  ihn aus `/data/.backup-passphrase` (600), die Strix für die Dauer des Laufs
   schreibt und danach löscht (auch beim Start, falls ein Lauf abbrach). In der
   Umgebung des Helfers stünde er in `docker inspect`. Die Datei liegt neben
   `secrets.json`, mit dem sich der gespeicherte Schlüssel ohnehin lesen lässt.
@@ -1089,7 +1096,7 @@ Unter „Sicherung", Reiter „Zurückspielen" (`lib/backup/restore.ts`,
 das Skript des Helfers in `lib/backup/restore-script.ts`). Der Ablauf:
 
 1. **Bereitlegen.** Ein Archiv aus dem Ordner (die Liste stammt aus dem
-   letzten Lauf; ein kurzer Helfer kopiert es, denn Tyto sieht den Ordner
+   letzten Lauf; ein kurzer Helfer kopiert es, denn Strix sieht den Ordner
    nicht) oder hochgeladen, etwa beim Umzug von einem anderen Server. Der
    Upload geht gestreamt auf die Platte, höchstens 512 MB: eine Sicherung ist
    ein paar MB plus die Datenbank, und die wächst vor allem mit Statistik und
@@ -1124,60 +1131,60 @@ das Skript des Helfers in `lib/backup/restore-script.ts`). Der Ablauf:
 3. **Bestätigen** mit dem Passwort des Kontos und einem abgetippten Wort. Die
    Seite sagt vorher sichtbar, was ersetzt wird, dass alle Sitzungen enden und
    dass man sich danach mit den Konten aus der Sicherung anmeldet.
-4. **Vorher sichern.** Tyto sichert den aktuellen Stand über den gewöhnlichen
+4. **Vorher sichern.** Strix sichert den aktuellen Stand über den gewöhnlichen
    Weg. Mit eingestelltem Ordner dorthin, als
-   `tyto-backup-…-vor-ruecksicherung.tar.gz`: die Aufbewahrung räumt nur Namen
+   `strix-backup-…-vor-ruecksicherung.tar.gz`: die Aufbewahrung räumt nur Namen
    ohne Zusatz weg, diese Archive bleiben also, bis jemand sie löscht. Ohne
-   Ordner nach `tyto-before-restore.tar.gz` im Daten-Ordner (`data/tyto/` auf
+   Ordner nach `strix-before-restore.tar.gz` im Daten-Ordner (`data/strix/` auf
    dem Server), eine frühere wird ersetzt. Scheitert diese Sicherung, wird
    nicht zurückgespielt. Die herausgeschriebene Datenbank bleibt als
    `before.sql` für ein Zurückrollen liegen. Im Ordner wird sie mit dem jetzt
    gespeicherten Sicherungsschlüssel verschlüsselt (`….tar.gz.gpg`), im
    Daten-Ordner nicht. Die Seite sagt das vor dem Start.
-5. **Der Helfer.** Tyto startet `tyto-restore` (Name des eigenen Containers mit
-   `-restore` dahinter) aus dem eigenen Abbild, mit allen Volumes von Tyto
-   schreibend und darüber dem Docker-Socket, wie `tyto-updater` beim
+5. **Der Helfer.** Strix startet `strix-restore` (Name des eigenen Containers mit
+   `-restore` dahinter) aus dem eigenen Abbild, mit allen Volumes von Strix
+   schreibend und darüber dem Docker-Socket, wie `strix-updater` beim
    Selbst-Update. Er packt das Archiv aus und legt den neuen Stand in jedem
-   Volume neben den alten (`.tyto-restore-new`), solange Tyto noch läuft und
+   Volume neben den alten (`.strix-restore-new`), solange Strix noch läuft und
    nichts verändert ist. Dann der Reihe nach:
-   - **Tyto anhalten** (`tyto-ctl stop`), Postgres läuft weiter.
-   - **Datenbank einspielen** (`tyto-ctl restore-db`): die Datei geht über die
+   - **Strix anhalten** (`strix-ctl stop`), Postgres läuft weiter.
+   - **Datenbank einspielen** (`strix-ctl restore-db`): die Datei geht über die
      Engine nach `/tmp` im Postgres-Container, dort `psql
      --single-transaction -v ON_ERROR_STOP=1` mit `DROP SCHEMA public
      CASCADE`, `CREATE SCHEMA public`, der Datei und dem Löschen der
      Sitzungen, alles in einer Transaktion. Geleert wird das Schema, weil eine
      Sicherung aus einer älteren Fassung nicht jede Tabelle kennt; was fehlt,
-     legt Tyto beim Start an. Scheitert eine Zeile, ist nichts verändert.
+     legt Strix beim Start an. Scheitert eine Zeile, ist nichts verändert.
    - **Dateien tauschen**: in `/etc/haproxy` und `/root/.acme.sh` geht der
-     alte Stand nach `.tyto-restore-old`, der neue hinein, alles Umbenennungen
+     alte Stand nach `.strix-restore-old`, der neue hinein, alles Umbenennungen
      auf demselben Dateisystem. Dazu `secrets.json`.
-   - **Prüfen** (`tyto-ctl check`, `haproxy -c` im HAProxy-Container, steht er,
+   - **Prüfen** (`strix-ctl check`, `haproxy -c` im HAProxy-Container, steht er,
      in einem einmaligen Container aus seinem Abbild), dann **neu laden**
-     (`tyto-ctl reload`). HAProxy lädt die Konfiguration aus der Sicherung nie
+     (`strix-ctl reload`). HAProxy lädt die Konfiguration aus der Sicherung nie
      ungeprüft.
-   - **Tyto starten.**
+   - **Strix starten.**
 
    Scheitert ein Schritt nach dem Anhalten, tauscht der Helfer die Dateien
    zurück, spielt `before.sql` ein (ohne die Sitzungen zu löschen: wer
    zurückspielen wollte, bleibt angemeldet), lädt HAProxy noch einmal, falls
-   es den neuen Stand schon geladen hatte, und startet Tyto. Scheitert das
-   Zurücktauschen selbst, bleibt `.tyto-restore-old` liegen, und ein neuer Lauf
+   es den neuen Stand schon geladen hatte, und startet Strix. Scheitert das
+   Zurücktauschen selbst, bleibt `.strix-restore-old` liegen, und ein neuer Lauf
    beginnt erst, wenn es von Hand geprüft und entfernt ist.
 6. **Abschluss.** Der Helfer schreibt jeden Schritt nach
    `/data/.restore/progress`, weil die Datenbank gerade ersetzt wird. Der neue
-   Tyto-Prozess liest die Datei beim Start (`reconcileRestore`), trägt den Lauf
+   Strix-Prozess liest die Datei beim Start (`reconcileRestore`), trägt den Lauf
    in `restore_runs` und ins Protokoll der zurückgespielten Datenbank ein, dazu
    den Lauf der Sicherung von vorher in `backup_runs`, und räumt
-   `/data/.restore/` auf. Scheitert der Helfer, bevor er Tyto anhält, schließt
+   `/data/.restore/` auf. Scheitert der Helfer, bevor er Strix anhält, schließt
    der laufende Prozess den Lauf bei der nächsten Abfrage der Seite.
 
 **Der Schlüssel.** `encryptionKey` kommt mit `data/secrets.json` aus der
 Sicherung zurück. `ENCRYPTION_KEY` aus der Umgebung gewinnt aber auch danach.
 Das Manifest nennt den Fingerabdruck des Schlüssels, mit dem die Datenbank der
-Sicherung verschlüsselt ist; passt der, mit dem Tyto danach liefe, nicht dazu,
+Sicherung verschlüsselt ist; passt der, mit dem Strix danach liefe, nicht dazu,
 wird nicht zurückgespielt (die Seite sagt, welche Variable zu setzen oder zu
 entfernen ist). Ohne Manifest bleibt es bei einer Warnung, falls
-`ENCRYPTION_KEY` gesetzt ist. Nach dem Neustart vergleicht Tyto den Schlüssel,
+`ENCRYPTION_KEY` gesetzt ist. Nach dem Neustart vergleicht Strix den Schlüssel,
 mit dem es läuft, noch einmal und schreibt das Ergebnis als Schritt in den Lauf.
 
 **Der Sicherungsschlüssel danach.** Er steht in der Datenbank, und die kommt
@@ -1192,53 +1199,53 @@ unterscheidet, bewahrt beide auf.
 
 Der laufende Vorgang steht im Fenster der Läufe; auf dem Reiter steht nur eine
 Zeile mit „Fortschritt ansehen“. Die Seite verliert die Verbindung, während
-Tyto neu startet. Das Fenster sagt das und fragt weiter, die Pille lädt neu,
-sobald Tyto antwortet; ohne Sitzung führt das zur Anmeldung, und danach geht das
+Strix neu startet. Das Fenster sagt das und fragt weiter, die Pille lädt neu,
+sobald Strix antwortet; ohne Sitzung führt das zur Anmeldung, und danach geht das
 Fenster mit dem Ergebnis wieder auf. Das Ergebnis steht außerdem auf dem Reiter.
 
-Steht der Helfer mitten im Lauf still (Neustart von Docker), bleibt Tyto
-angehalten: `docker start tyto`, beim Start schließt Tyto den Lauf als
+Steht der Helfer mitten im Lauf still (Neustart von Docker), bleibt Strix
+angehalten: `docker start strix`, beim Start schließt Strix den Lauf als
 abgebrochen ab, und die Schritte zeigen, wie weit er kam.
 
 #### Von Hand
 
-Der Rückfall, wenn Tyto selbst nicht mehr läuft oder der Server neu ist und
-die Oberfläche nicht starten soll. Auf einem Server mit Docker, auf dem Tyto
+Der Rückfall, wenn Strix selbst nicht mehr läuft oder der Server neu ist und
+die Oberfläche nicht starten soll. Auf einem Server mit Docker, auf dem Strix
 noch nicht läuft, in einem leeren Ordner mit `docker-compose.yml` (hier
-`/opt/tyto`):
+`/opt/strix`):
 
 ```bash
-cd /opt/tyto
+cd /opt/strix
 
 # 1. Das Archiv auspacken
-mkdir /tmp/tyto-restore
-tar -xzf /srv/tyto-backup/tyto-backup-JJJJMMTT-HHMMSS.tar.gz -C /tmp/tyto-restore
+mkdir /tmp/strix-restore
+tar -xzf /srv/strix-backup/strix-backup-JJJJMMTT-HHMMSS.tar.gz -C /tmp/strix-restore
 
 #    Ein verschlüsseltes Archiv (….tar.gz.gpg) stattdessen erst entschlüsseln:
 #    read -rsp 'Sicherungsschlüssel: ' KEY && echo
 #    printf '%s\n' "$KEY" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
-#      -o /tmp/tyto-backup.tar.gz -d /srv/tyto-backup/tyto-backup-JJJJMMTT-HHMMSS.tar.gz.gpg
+#      -o /tmp/strix-backup.tar.gz -d /srv/strix-backup/strix-backup-JJJJMMTT-HHMMSS.tar.gz.gpg
 #    unset KEY
-#    tar -xzf /tmp/tyto-backup.tar.gz -C /tmp/tyto-restore && rm /tmp/tyto-backup.tar.gz
+#    tar -xzf /tmp/strix-backup.tar.gz -C /tmp/strix-restore && rm /tmp/strix-backup.tar.gz
 
 # 2. Nur die Datenbank starten und einspielen
 docker compose up -d --wait postgres
-docker exec -i tyto-postgres psql -U tyto -d tyto -q -v ON_ERROR_STOP=1 < /tmp/tyto-restore/database.sql
+docker exec -i strix-postgres psql -U strix -d strix -q -v ON_ERROR_STOP=1 < /tmp/strix-restore/database.sql
 
 # 3. Schlüssel, HAProxy und acme.sh in den Ordner der Daten legen
-mkdir -p data/tyto data/haproxy data/acme
-cp -a /tmp/tyto-restore/data/. data/tyto/
-cp -a /tmp/tyto-restore/haproxy/. data/haproxy/
-cp -a /tmp/tyto-restore/.acme.sh/. data/acme/
-rm -rf /tmp/tyto-restore
+mkdir -p data/strix data/haproxy data/acme
+cp -a /tmp/strix-restore/data/. data/strix/
+cp -a /tmp/strix-restore/haproxy/. data/haproxy/
+cp -a /tmp/strix-restore/.acme.sh/. data/acme/
+rm -rf /tmp/strix-restore
 
 # 4. Starten
 docker compose up -d
 ```
 
 Die Namen im Archiv sind die aus dem Container (`data/`, `haproxy/`,
-`.acme.sh/`), die Unterordner auf dem Server heißen `tyto/`, `haproxy/` und
-`acme/`: daher das Kopieren Stück für Stück. Tyto darf erst starten, wenn die
+`.acme.sh/`), die Unterordner auf dem Server heißen `strix/`, `haproxy/` und
+`acme/`: daher das Kopieren Stück für Stück. Strix darf erst starten, wenn die
 Datenbank eingespielt ist, sonst legt es eine frische an.
 
 **Zum Entschlüsseln von Hand:** erst in eine Datei, dann auspacken, nicht
@@ -1255,7 +1262,7 @@ alles entfernt,
 zurückgespielt, danach Anmeldung, Ziele und das ausgestellte Zertifikat wieder
 da. Der Lauf, aus dem das Archiv stammt, steht nach dem Zurückspielen von Hand
 als abgebrochen in der Historie: der Stand der Datenbank wurde mitten in ihm
-herausgeschrieben. Über die Oberfläche schließt Tyto ihn danach als gelungen
+herausgeschrieben. Über die Oberfläche schließt Strix ihn danach als gelungen
 ab (`settleArchiveRun`).
 
 Das Zurückspielen über die Oberfläche ist im November 2026 gegen einen eigenen
@@ -1267,9 +1274,9 @@ die Sicherung `…-vor-ruecksicherung` lag im Ordner. Ebenso geprüft: ein
 beschädigtes und ein fremdes Archiv werden beim Hochladen abgelehnt und nichts
 ändert sich; ein Archiv mit ungültiger Konfiguration endet am Schritt „Prüfen",
 Dateien und Datenbank kommen zurück, die Sitzung bleibt; ein Archiv ohne
-Manifest und ohne zwei Tabellen spielt sich ein, die Tabellen legt Tyto beim
+Manifest und ohne zwei Tabellen spielt sich ein, die Tabellen legt Strix beim
 Start an; ohne Ordner landet die Sicherung von vorher in
-`tyto-before-restore.tar.gz` im Daten-Ordner. Der Zähler der Anmeldeversuche
+`strix-before-restore.tar.gz` im Daten-Ordner. Der Zähler der Anmeldeversuche
 liegt im Daten-Ordner und gehört nicht zur Sicherung: er bleibt beim
 Zurückspielen, wie er ist.
 
@@ -1284,7 +1291,7 @@ CDNs (Cloudflare, CloudFront, Fastly) mit wechselnden Adressen. Eine Freigabe
 nach IP veraltet ohne Vorwarnung. Die Firewall braucht Regeln nach Hostname
 (FQDN, SNI) oder einen Proxy, der nach Namen filtert.
 
-Die Liste ist aus dem Code von Tyto, dem Quelltext von acme.sh und der
+Die Liste ist aus dem Code von Strix, dem Quelltext von acme.sh und der
 Dokumentation von Docker zusammengestellt (Stand Dezember 2026). Die Weiterleitungen von Docker Hub und GHCR sind nachgemessen.
 
 ### Allgemein
@@ -1296,7 +1303,7 @@ Dokumentation von Docker zusammengestellt (Stand Dezember 2026). Die Weiterleitu
 | Paketquellen der Distribution, `download.docker.com` | 443 (oder 80) | `install.sh` | Docker installieren, falls es fehlt | nur bei der Installation |
 | `raw.githubusercontent.com` | 443 | `install.sh`, `curl` von Hand | `install.sh` und `docker-compose.yml` holen | nur bei der Installation |
 
-### Öffentliche Adresse des Servers (Container `tyto`)
+### Öffentliche Adresse des Servers (Container `strix`)
 
 | Ziel | Port | Wofür | Nötig |
 |---|---|---|---|
@@ -1309,43 +1316,43 @@ Vorschlag, und die Adresse wird von Hand eingetragen.
 
 ### Abbilder
 
-Abbilder holt die **Docker-Engine auf dem Host**, nicht Tyto: bei der
+Abbilder holt die **Docker-Engine auf dem Host**, nicht Strix: bei der
 Installation, bei `docker compose pull` und bei jedem Update aus der
-Oberfläche. Ob es ein neues gibt, fragt dagegen **Tyto selbst** (alle sechs
+Oberfläche. Ob es ein neues gibt, fragt dagegen **Strix selbst** (alle sechs
 Stunden, `lib/docker/registry.ts`), und zwar dieselben Hosts.
 
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
-| `ghcr.io` | 443 | Docker-Engine, Tyto | Abbild von Tyto, Token für den anonymen Abruf | ja |
-| `pkg-containers.githubusercontent.com` | 443 | Docker-Engine, Tyto | Schichten der Abbilder von GHCR (`ghcr.io` leitet dorthin weiter) | ja |
-| `registry-1.docker.io` | 443 | Docker-Engine, Tyto | HAProxy und Postgres von Docker Hub | ja |
-| `auth.docker.io` | 443 | Docker-Engine, Tyto | Token für den anonymen Abruf | ja |
-| `production.cloudfront.docker.com` | 443 | Docker-Engine, Tyto | Schichten von Docker Hub (Weiterleitung) | ja |
-| `production.cloudflare.docker.com` | 443 | Docker-Engine, Tyto | Schichten von Docker Hub, je nach Ort und Zeitpunkt statt CloudFront | empfohlen |
+| `ghcr.io` | 443 | Docker-Engine, Strix | Abbild von Strix, Token für den anonymen Abruf | ja |
+| `pkg-containers.githubusercontent.com` | 443 | Docker-Engine, Strix | Schichten der Abbilder von GHCR (`ghcr.io` leitet dorthin weiter) | ja |
+| `registry-1.docker.io` | 443 | Docker-Engine, Strix | HAProxy und Postgres von Docker Hub | ja |
+| `auth.docker.io` | 443 | Docker-Engine, Strix | Token für den anonymen Abruf | ja |
+| `production.cloudfront.docker.com` | 443 | Docker-Engine, Strix | Schichten von Docker Hub (Weiterleitung) | ja |
+| `production.cloudflare.docker.com` | 443 | Docker-Engine, Strix | Schichten von Docker Hub, je nach Ort und Zeitpunkt statt CloudFront | empfohlen |
 
 Docker nennt die Hosts in der [Freigabeliste für Docker Desktop](https://docs.docker.com/desktop/enterprise/allow-list/),
 die Engine braucht davon nur die zum Holen. Gemessen im November 2026 leitete
 Docker Hub auf `production.cloudfront.docker.com` weiter; Docker hat beide
 Namen schon benutzt, deshalb stehen beide hier.
 
-### Zertifikate und DNS (Container `tyto`)
+### Zertifikate und DNS (Container `strix`)
 
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
 | `acme-v02.api.letsencrypt.org` | 443 | acme.sh | Zertifikate von Let's Encrypt | mit Let's Encrypt |
-| `acme-staging-v02.api.letsencrypt.org` | 443 | acme.sh | `TYTO_ACME_SERVER=letsencrypt_test` | nur zum Testen |
-| `acme.zerossl.com` | 443 | acme.sh | `TYTO_ACME_SERVER=zerossl` | nur dann |
+| `acme-staging-v02.api.letsencrypt.org` | 443 | acme.sh | `STRIX_ACME_SERVER=letsencrypt_test` | nur zum Testen |
+| `acme.zerossl.com` | 443 | acme.sh | `STRIX_ACME_SERVER=zerossl` | nur dann |
 | Eigener ACME-Server | sein Port | acme.sh | Eintrag unter „Zertifikate“, „Ausstellung“ | nur dann |
-| `api.cloudflare.com` | 443 | Tyto, acme.sh (`dns_cf`) | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
-| `api.hetzner.cloud` | 443 | Tyto, acme.sh (`dns_hetznercloud`) | dasselbe bei Hetzner | mit Hetzner |
-| Der eigene Nameserver (primär) | 53 TCP und UDP, oder der eingetragene Port | Tyto (TCP), acme.sh über `nsupdate` (UDP, bei großen Nachrichten TCP) | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |
-| Die Infoblox-Appliance (Grid Master) | 443, oder der eingetragene Port | Tyto, acme.sh (`dns_infoblox`) | dasselbe über die WAPI | mit Infoblox |
+| `api.cloudflare.com` | 443 | Strix, acme.sh (`dns_cf`) | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
+| `api.hetzner.cloud` | 443 | Strix, acme.sh (`dns_hetznercloud`) | dasselbe bei Hetzner | mit Hetzner |
+| Der eigene Nameserver (primär) | 53 TCP und UDP, oder der eingetragene Port | Strix (TCP), acme.sh über `nsupdate` (UDP, bei großen Nachrichten TCP) | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |
+| Die Infoblox-Appliance (Grid Master) | 443, oder der eingetragene Port | Strix, acme.sh (`dns_infoblox`) | dasselbe über die WAPI | mit Infoblox |
 | `cloudflare-dns.com`, sonst `dns.google`, `dns.alidns.com` oder `doh.pub` | 443 | acme.sh | Nach dem Setzen des TXT-Eintrags fragt acme.sh über DNS over HTTPS, ob er sichtbar ist | für DNS-01 bei Hetzner und Cloudflare einer davon |
 
 **Der letzte Punkt fällt leicht durch.** acme.sh nimmt den ersten der vier
 DoH-Dienste, der antwortet. Erreicht es keinen, wartet es 20 Minuten auf einen
 Eintrag, den es nie sieht, und bricht ab (`_check_dns_entries` in `acme.sh`).
-Bei Hetzner und Cloudflare setzt Tyto `--dnssleep` nicht, die Prüfung läuft
+Bei Hetzner und Cloudflare setzt Strix `--dnssleep` nicht, die Prüfung läuft
 dort also bei jedem Zertifikat über DNS-01. Für eine interne Installation mit
 einem dieser beiden heißt das: ohne `cloudflare-dns.com` (oder einen der
 anderen) kein Zertifikat.
@@ -1358,23 +1365,23 @@ können: ein ACME-Server im eigenen Netz über den Nameserver des Netzes, Let's
 Encrypt nur, wenn die Zone auch im Internet ausgeliefert wird. Der Nameserver
 und die Appliance stehen im eigenen Netz und gehören in `NO_PROXY`.
 
-### Länder, Sperrlisten, Mails (Container `tyto`)
+### Länder, Sperrlisten, Mails (Container `strix`)
 
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
-| `download.db-ip.com` | 443 | Tyto (`lib/geoip/fetch.ts`) | Neue Länder-Tabelle. Tyto folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte gilt weiter |
-| `www.spamhaus.org` | 443 | Tyto (`lib/haproxy/blocklist-fetch.ts`) | Sperrliste „Spamhaus DROP“, einmal am Tag | nur mit dieser Liste |
-| `lists.blocklist.de` | 443 | Tyto | Sperrliste „blocklist.de“ | nur mit dieser Liste |
-| `check.torproject.org` | 443 | Tyto | Sperrliste „Tor-Ausgänge“ | nur mit dieser Liste |
-| SMTP-Server | 587, 465 oder der eingetragene Port | Tyto | Mails | wenn Mails eingerichtet sind |
-| Syslog-Server oder HTTP-Endpunkt des SIEM | der eingetragene Port (üblich 6514, 514, 443) | Tyto | Weiterleitung des Protokolls ([`protokoll.md`](protokoll.md)) | wenn sie eingerichtet ist |
+| `download.db-ip.com` | 443 | Strix (`lib/geoip/fetch.ts`) | Neue Länder-Tabelle. Strix folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte gilt weiter |
+| `www.spamhaus.org` | 443 | Strix (`lib/haproxy/blocklist-fetch.ts`) | Sperrliste „Spamhaus DROP“, einmal am Tag | nur mit dieser Liste |
+| `lists.blocklist.de` | 443 | Strix | Sperrliste „blocklist.de“ | nur mit dieser Liste |
+| `check.torproject.org` | 443 | Strix | Sperrliste „Tor-Ausgänge“ | nur mit dieser Liste |
+| SMTP-Server | 587, 465 oder der eingetragene Port | Strix | Mails | wenn Mails eingerichtet sind |
+| Syslog-Server oder HTTP-Endpunkt des SIEM | der eingetragene Port (üblich 6514, 514, 443) | Strix | Weiterleitung des Protokolls ([`protokoll.md`](protokoll.md)) | wenn sie eingerichtet ist |
 
-**SMTP geht nicht über einen HTTP-Proxy.** Tyto verbindet sich direkt mit dem
+**SMTP geht nicht über einen HTTP-Proxy.** Strix verbindet sich direkt mit dem
 Mailserver. Ist das gesperrt, braucht es eine Freigabe in der Firewall oder
 einen Mailserver im eigenen Netz.
 
 **Die Weiterleitung des Protokolls geht ebenfalls direkt**, an Syslog wie an
-einen HTTP-Endpunkt: ein SIEM steht im eigenen Netz, und Tyto benutzt dafür
+einen HTTP-Endpunkt: ein SIEM steht im eigenen Netz, und Strix benutzt dafür
 keinen Proxy aus der Umgebung.
 
 ### Eingehend, der Vollständigkeit halber
@@ -1384,7 +1391,7 @@ keinen Proxy aus der Umgebung.
 | 80 TCP | HAProxy | HTTP, Weiterleitung auf HTTPS, HTTP-01 von Let's Encrypt |
 | 443 TCP | HAProxy | HTTPS |
 | 443 UDP | HAProxy | HTTP/3 (QUIC) |
-| 7080 TCP | Tyto | Oberfläche, bis sie unter ihrer Domain erreichbar ist |
+| 7080 TCP | Strix | Oberfläche, bis sie unter ihrer Domain erreichbar ist |
 | Ports der TCP-Weiterleitungen | HAProxy | was dort eingerichtet ist |
 
 HAProxy selbst braucht nach außen nichts außer den Zielen, zu denen es
@@ -1420,7 +1427,7 @@ Das gilt nur für die Engine, nicht für die Container.
 
 ```yaml
 services:
-  tyto:
+  strix:
     environment:
       HTTP_PROXY: http://proxy.example.org:3128
       HTTPS_PROXY: http://proxy.example.org:3128
@@ -1430,20 +1437,20 @@ services:
 
 Danach `docker compose up -d`.
 
-- **Tyto** läuft auf Node 24 (`node:24-bookworm-slim` im `Dockerfile`). Dessen
-  `fetch`, über das Tyto alle eigenen Abrufe macht (Registry, Cloudflare,
+- **Strix** läuft auf Node 24 (`node:24-bookworm-slim` im `Dockerfile`). Dessen
+  `fetch`, über das Strix alle eigenen Abrufe macht (Registry, Cloudflare,
   Hetzner, db-ip, Sperrlisten), beachtet `HTTP_PROXY` und `HTTPS_PROXY` **nur mit
   `NODE_USE_ENV_PROXY=1`** ([Node.js, `NODE_USE_ENV_PROXY`](https://nodejs.org/docs/latest-v24.x/api/cli.html#node_use_env_proxy1),
   seit 24.0.0, Stabilität „Active Development“). Der Docker-Socket ist ein
   Unix-Socket und geht nie über den Proxy. acme.sh benutzt `curl`, und `curl`
   liest `HTTPS_PROXY` und `NO_PROXY` selbst. Ein eigener ACME-Server im
   eigenen Netz gehört mit in `NO_PROXY`, eine Infoblox-Appliance ebenso
-  (acme.sh spricht sie über `curl` an). Tytos eigene Aufrufe an die Appliance
+  (acme.sh spricht sie über `curl` an). Strixs eigene Aufrufe an die Appliance
   (`node:https`) und an den Nameserver (DNS über TCP) gehen an keinem Proxy
   vorbei und durch keinen hindurch: beide müssen direkt erreichbar sein.
 - **HAProxy und Postgres** brauchen keinen Proxy.
 
-Was am Container von Tyto eingestellt ist, übernimmt ein Update aus der
+Was am Container von Strix eingestellt ist, übernimmt ein Update aus der
 Oberfläche (`recreateBody`, siehe „Updates“), die Variablen bleiben also.
 
 **3. SMTP** geht an keinem Proxy vorbei und durch keinen hindurch, siehe oben.
@@ -1454,16 +1461,16 @@ Oberfläche (`recreateBody`, siehe „Updates“), die Variablen bleiben also.
 antwortet. Von Hand (401 heißt hier: erreichbar):
 
 ```bash
-docker exec tyto node -e "fetch('https://ghcr.io/v2/').then(r => console.log(r.status))"
+docker exec strix node -e "fetch('https://ghcr.io/v2/').then(r => console.log(r.status))"
 ```
 
 ## Bauen
 
 ```bash
-docker build -t tyto .
+docker build -t strix .
 ```
 
-Ohne Secret und ohne Build-Argument, das nötig wäre (`TYTO_VERSION` setzt die
+Ohne Secret und ohne Build-Argument, das nötig wäre (`STRIX_VERSION` setzt die
 Versionsangabe). Die CI (`.github/workflows/image.yml`) baut für amd64 und arm64
 und veröffentlicht nach GHCR. Jede Architektur baut auf einem Rechner ihrer Art
 (`ubuntu-latest`, `ubuntu-24.04-arm`) und legt ihr Abbild unter seiner

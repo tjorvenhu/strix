@@ -36,9 +36,9 @@ vi.mock('@/lib/audit', () => ({
     store.audit.push(entry);
   }),
 }));
-vi.mock('@/lib/docker', () => ({ ownContainer: () => 'tyto', engine: {} }));
+vi.mock('@/lib/docker', () => ({ ownContainer: () => 'strix', engine: {} }));
 
-process.env.TYTO_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-backup-settings-'));
+process.env.STRIX_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-backup-settings-'));
 process.env.ENCRYPTION_KEY = 'test-encryption-key-at-least-32-characters-long';
 
 const { ApiError } = await import('@/lib/api');
@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  fs.rmSync(process.env.TYTO_DATA_DIR!, { recursive: true, force: true });
+  fs.rmSync(process.env.STRIX_DATA_DIR!, { recursive: true, force: true });
 });
 
 describe('der Sicherungsschlüssel in den Einstellungen', () => {
@@ -63,7 +63,7 @@ describe('der Sicherungsschlüssel in den Einstellungen', () => {
     const overview = await backupOverview();
     expect(overview.settings).toMatchObject({ encrypted: false, passphraseUnreadable: false });
     expect(readPassphrase(await getBackupSettings())).toBeNull();
-    expect((await archiveNameFor(new Date(2026, 10, 24, 2, 30, 0))).fileName).toBe('tyto-backup-20261124-023000.tar.gz');
+    expect((await archiveNameFor(new Date(2026, 10, 24, 2, 30, 0))).fileName).toBe('strix-backup-20261124-023000.tar.gz');
   });
 
   it('liegt verschlüsselt in der Datenbank, und die Übersicht nennt ihn nicht', async () => {
@@ -81,7 +81,7 @@ describe('der Sicherungsschlüssel in den Einstellungen', () => {
 
     expect(readPassphrase(await getBackupSettings())).toBe(PASSPHRASE);
     expect(await archiveNameFor(new Date(2026, 10, 24, 2, 30, 0), '-vor-ruecksicherung')).toEqual({
-      fileName: 'tyto-backup-20261124-023000-vor-ruecksicherung.tar.gz.gpg',
+      fileName: 'strix-backup-20261124-023000-vor-ruecksicherung.tar.gz.gpg',
       passphrase: PASSPHRASE,
     });
   });

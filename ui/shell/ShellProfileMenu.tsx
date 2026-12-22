@@ -16,7 +16,7 @@ interface Props {
    * und funktioniert auch ohne JavaScript.
    */
   logoutAction?: (formData: FormData) => void | Promise<void>
-  /** Abmelden per Aufruf an eine API-Route. So macht es Tyto. */
+  /** Abmelden per Aufruf an eine API-Route. So macht es Strix. */
   onLogout?: () => void
 }
 

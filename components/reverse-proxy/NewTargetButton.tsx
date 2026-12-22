@@ -48,7 +48,7 @@ export default function NewTargetButton({ groups }: { groups: { slug: string; ti
       notify({
         variant: 'error',
         title: t('Anlegen fehlgeschlagen'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
       setBusy(false);
     }

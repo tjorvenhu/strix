@@ -135,7 +135,7 @@ function settings(patch: { syslog?: Record<string, unknown>; http?: Record<strin
       protocol: 'tls',
       framing: 'octet',
       facility: 'local0',
-      appName: 'tyto',
+      appName: 'strix',
       format: 'json',
       caPem: null,
       haproxyLog: false,
@@ -393,7 +393,7 @@ describe('HTTP-Endpunkt', () => {
     expect(store.httpSent).toHaveLength(1);
     const events = store.httpSent[0].split('\n').map((line) => JSON.parse(line));
     expect(events.map((event) => event.event.details)).toEqual(['Eintrag 1', 'Eintrag 2']);
-    expect(events[0]).toMatchObject({ host: 'proxy01', sourcetype: 'tyto:audit' });
+    expect(events[0]).toMatchObject({ host: 'proxy01', sourcetype: 'strix:audit' });
   });
 });
 
@@ -467,13 +467,13 @@ describe('Nachricht', () => {
   it('trägt als JSON die Kennung des Eintrags, an der ein SIEM Doppelte erkennt', () => {
     const entry = row();
     const line = syslogLine(entry, settings().syslog as never, 'proxy01');
-    expect(line.startsWith('<132>1 2026-11-26T08:00:01.000Z proxy01 tyto - login_failed - {')).toBe(true);
-    expect(JSON.parse(line.slice(line.indexOf('{')))).toMatchObject({ id: entry.id, source: 'tyto', host: 'proxy01', outcome: 'failure' });
+    expect(line.startsWith('<132>1 2026-11-26T08:00:01.000Z proxy01 strix - login_failed - {')).toBe(true);
+    expect(JSON.parse(line.slice(line.indexOf('{')))).toMatchObject({ id: entry.id, source: 'strix', host: 'proxy01', outcome: 'failure' });
   });
 
   it('schreibt CEF mit dem deutschen Text der Handlung als Namen', () => {
     const line = syslogLine(row(), settings({ syslog: { format: 'cef' } }).syslog as never, 'proxy01');
-    expect(line).toContain(' - CEF:0|Tyto|Tyto|');
+    expect(line).toContain(' - CEF:0|Strix|Strix|');
     expect(line).toContain('|login_failed|Anmeldung gescheitert|6|');
   });
 });

@@ -214,7 +214,7 @@ export function judge(
   );
 
   if (!overview.scheduler.started) {
-    checks.push(check('scheduler', 'fail', t('Der Zeitplan von Tyto läuft nicht.')));
+    checks.push(check('scheduler', 'fail', t('Der Zeitplan von Strix läuft nicht.')));
   } else if (overview.scheduler.lastStatsError) {
     checks.push(check('scheduler', 'warn', t('Der letzte Abruf der Statistik ist gescheitert.')));
   } else {
@@ -308,7 +308,7 @@ export function judge(
   return {
     status: overall(checks),
     generatedAt: overview.generatedAt,
-    version: overview.tyto.version,
+    version: overview.strix.version,
     checks,
   };
 }

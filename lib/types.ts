@@ -20,7 +20,7 @@ export interface SessionData {
   csrfToken: string;
   /** Die gewählte Sprache der Oberfläche, `null` ohne Wahl. Nur in `/api/auth/me`. */
   locale?: 'de' | 'en' | null;
-  /** Die eingetragene Adresse von Tyto (Protokoll und Host), `null` ohne. Nur in `/api/auth/me`. */
+  /** Die eingetragene Adresse von Strix (Protokoll und Host), `null` ohne. Nur in `/api/auth/me`. */
   publicOrigin?: string | null;
   /** Was diese Installation mitbringt. Nur in `/api/auth/me`. */
   /** `replica`: dieser Knoten ist ein Folgeknoten, der Proxy wird am Hauptknoten geändert (`lib/sync/`). */
@@ -32,7 +32,7 @@ export interface SessionData {
  *
  * Konten, Passwörter, Sitzungen und Passkeys gehören dem Anmeldedienst
  * (`lib/auth`) und liegen in dessen Tabellen (`auth_*`, siehe `lib/db/auth-tables.ts`). Hier steht nur,
- * was Tyto daneben je Konto hält.
+ * was Strix daneben je Konto hält.
  */
 
 /** Der zweite Faktor (TOTP) eines Kontos. Freiwillig, also oft gar keine Zeile. */
@@ -67,7 +67,7 @@ export interface UserState extends DbDoc {
 
 /* ── Die Maschine ──
  *
- * Tyto verwaltet genau ein HAProxy: das im selben Compose-Stack. `lib/haproxy/`
+ * Strix verwaltet genau ein HAProxy: das im selben Compose-Stack. `lib/haproxy/`
  * ist für mehrere Proxy-Maschinen geschrieben und reicht überall eine
  * `serverId` durch. Sie bleibt als Feld erhalten (Historie, Metriken) und trägt
  * immer `LOCAL_SERVER_ID`.
@@ -143,7 +143,7 @@ export type ConfigVersionCause =
   | 'base-config'
   /** Vom Hauptknoten gekommen (`lib/sync/apply.ts`). */
   | 'sync'
-  /** Außerhalb von Tyto geändert, vor dem nächsten Schreiben festgehalten. */
+  /** Außerhalb von Strix geändert, vor dem nächsten Schreiben festgehalten. */
   | 'manual'
   /** Der Stand vor der ersten Fassung. */
   | 'initial';
@@ -257,34 +257,34 @@ export interface Settings extends DbDoc {
   /** Kontaktadresse, mit der acme.sh das Konto bei Let's Encrypt anmeldet. */
   acmeEmail: string | null;
   /**
-   * Die Adresse, unter der Tyto von außen erreichbar ist: `https://tyto.example.org`,
+   * Die Adresse, unter der Strix von außen erreichbar ist: `https://strix.example.org`,
    * ohne Schrägstrich am Ende. `null`, solange keine eingerichtet ist. An ihr
    * hängen Links in Mails und die Domain, an die Passkeys gebunden werden.
    */
   publicUrl: string | null;
   /**
-   * Ob Tyto sich zur Uhrzeit `autoUpdateTime` selbst aktualisiert. HAProxy
-   * und acme.sh kommen in der Fassung, die Tyto mitbringt
+   * Ob Strix sich zur Uhrzeit `autoUpdateTime` selbst aktualisiert. HAProxy
+   * und acme.sh kommen in der Fassung, die Strix mitbringt
    * (`lib/updates/bundle.ts`), und haben keinen eigenen Schalter.
    */
   autoUpdate: boolean;
   /** Uhrzeit (HH:MM, Ortszeit des Containers) für das selbsttätige Update. */
   autoUpdateTime: string;
-  /** SMTP-Konto für alle Mails von Tyto. Ohne Host und Absender wird nichts verschickt. */
+  /** SMTP-Konto für alle Mails von Strix. Ohne Host und Absender wird nichts verschickt. */
   smtpHost: string | null;
   smtpPort: number;
   smtpSecurity: SmtpSecurity;
   smtpUser: string | null;
   /** Verschlüsselt (`lib/crypto.ts`). Verlässt den Server nie, die Route nennt nur `smtpPassSet`. */
   smtpPass: string | null;
-  /** Absender: `tyto@example.org` oder `Name <tyto@example.org>`. */
+  /** Absender: `strix@example.org` oder `Name <strix@example.org>`. */
   mailFrom: string | null;
   /** Wer die Benachrichtigungen bekommt. Leer heißt: es wird keine verschickt. */
   notifyRecipients: string[];
   /** Je Ereignis ein Schalter. Ein Ereignis, das hier fehlt, gilt als eingeschaltet. */
   notifyEvents: Record<NotificationEventType, boolean>;
   /**
-   * Die Sprache aller Mails von Tyto. Eine für alle: eine Benachrichtigung geht
+   * Die Sprache aller Mails von Strix. Eine für alle: eine Benachrichtigung geht
    * an mehrere Empfänger. Fehlt sie (Zeile von vor der Einstellung), Deutsch.
    */
   mailLocale: 'de' | 'en';
@@ -294,19 +294,19 @@ export interface Settings extends DbDoc {
    */
   exposure: Exposure;
   /**
-   * Woher Zertifikate kommen. `acme`: Tyto beantragt sie über acme.sh.
-   * `upload`: Tyto beantragt nie selbst, ein Ziel braucht ein hochgeladenes
+   * Woher Zertifikate kommen. `acme`: Strix beantragt sie über acme.sh.
+   * `upload`: Strix beantragt nie selbst, ein Ziel braucht ein hochgeladenes
    * (oder schon vorhandenes) Zertifikat.
    */
   certificateSource: CertificateSource;
   /**
    * Die Directory-URL eines eigenen ACME-Servers, etwa einer CA im eigenen
-   * Netz. `null`: Let's Encrypt, oder was `TYTO_ACME_SERVER` nennt. Gilt für
+   * Netz. `null`: Let's Encrypt, oder was `STRIX_ACME_SERVER` nennt. Gilt für
    * künftige Anträge, acme.sh merkt sich den Server je Zertifikat.
    */
   acmeDirectory: string | null;
   /**
-   * Ob der eigene ACME-Server Tyto über Port 80 erreicht. Dann gilt HTTP-01
+   * Ob der eigene ACME-Server Strix über Port 80 erreicht. Dann gilt HTTP-01
    * auch in einer internen Installation (`lib/haproxy/challenge.ts`). Ohne
    * eigenen Server bedeutungslos.
    */
@@ -386,7 +386,7 @@ export interface SetupState extends DbDoc {
   /** `null`, solange im Assistenten nichts gewählt wurde. */
   exposure: Exposure | null;
   /**
-   * `manual`: eigener DNS-Server, Tyto legt bei keinem Anbieter etwas an und
+   * `manual`: eigener DNS-Server, Strix legt bei keinem Anbieter etwas an und
    * nennt stattdessen die Einträge. `skipped` steht in Zeilen von vor dieser
    * Wahl und heißt dasselbe, nur für eine öffentliche Installation.
    */
@@ -514,9 +514,9 @@ export interface ChannelDelivery extends DbDoc {
 /* ── Updates ──
  *
  * Was die letzte Prüfung über die Abbilder und acme.sh ergeben hat. Eine Zeile
- * je Bestandteil, Kennung ist der Name (`haproxy`, `tyto`, `acme`).
+ * je Bestandteil, Kennung ist der Name (`haproxy`, `strix`, `acme`).
  */
-export type UpdateComponent = 'haproxy' | 'tyto' | 'acme';
+export type UpdateComponent = 'haproxy' | 'strix' | 'acme';
 
 export interface UpdateState extends DbDoc {
   component: UpdateComponent;
@@ -528,7 +528,7 @@ export interface UpdateState extends DbDoc {
   latestDigest: string | null;
   /**
    * `null` heißt unbekannt (Registry nicht erreichbar), nicht „aktuell". Bei
-   * den mitgelieferten Bestandteilen: ob Tyto sie noch angleichen muss.
+   * den mitgelieferten Bestandteilen: ob Strix sie noch angleichen muss.
    */
   updateAvailable: boolean | null;
   checkedAt: string | null;

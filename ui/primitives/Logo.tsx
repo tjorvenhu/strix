@@ -6,7 +6,7 @@ import { useBrand, type Brand } from "./brand"
 /**
  * Das Logo, samt Pille daneben, wenn eine eingeschaltet ist.
  *
- * Ohne eigenes Logo das von Tyto, als Zeichnung im Dokument und nicht als Bild:
+ * Ohne eigenes Logo das von Strix, als Zeichnung im Dokument und nicht als Bild:
  * seine Farben sind CSS-Variablen (`--logo-*`) und folgen damit hell und dunkel.
  * Die Zeichnung kommt aus `ui/static/logo.ts`, gebaut von `assets/brand/build.mjs`.
  *
@@ -42,7 +42,7 @@ interface LogoProps {
 export function Logo({ background = "auto", width = 160, height, className, pill = true, brand }: LogoProps) {
   const context = useBrand()
   const current = brand ?? context
-  const name = current.name ?? "Tyto"
+  const name = current.name ?? "Strix"
 
   function customImage(src: string, variant?: string) {
     return (
@@ -78,7 +78,7 @@ export function Logo({ background = "auto", width = 160, height, className, pill
         height={height ?? Math.round((width * BOX_HEIGHT) / BOX_WIDTH)}
         role="img"
         aria-label={name}
-        className={["tyto-logo", background === "auto" ? "" : `tyto-logo--${background}`, className].filter(Boolean).join(" ")}
+        className={["strix-logo", background === "auto" ? "" : `strix-logo--${background}`, className].filter(Boolean).join(" ")}
       >
         {PATHS.map((d, index) => (
           <path key={index} fillRule="evenodd" d={d} />

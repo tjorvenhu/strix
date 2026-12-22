@@ -123,7 +123,7 @@ function Audit() {
         <div>
           <h1 className="page-title">
             {t('Audit-Log')}{' '}
-            <InfoHint text={t('Jede Anmeldung und jede Änderung an Tyto steht hier mit Zeitpunkt, Konto oder API-Key und Adresse. Was HAProxy an Anfragen sieht, steht unter „Logs“.')} />
+            <InfoHint text={t('Jede Anmeldung und jede Änderung an Strix steht hier mit Zeitpunkt, Konto oder API-Key und Adresse. Was HAProxy an Anfragen sieht, steht unter „Logs“.')} />
           </h1>
           <p className="page-subtitle">{t('Wer was wann getan hat.')}</p>
         </div>

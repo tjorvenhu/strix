@@ -13,9 +13,9 @@
  * Plugins, und die prüfen bei jedem Aufruf, dass der Passkey dem Konto der
  * Sitzung gehört.
  *
- * ── Was Tyto dazu verlangt ──
+ * ── Was Strix dazu verlangt ──
  *
- * Passkeys gibt es nur, wenn die Adresse von Tyto und ein SMTP-Konto
+ * Passkeys gibt es nur, wenn die Adresse von Strix und ein SMTP-Konto
  * eingerichtet sind (`passkey-rules.ts`). Jede Route fragt das über
  * `requirePasskeys()` ab, bevor sie etwas tut: fehlt eines von beiden, gibt es
  * weder Anmeldung noch Verwaltung, auch wenn noch Passkeys hinterlegt sind.
@@ -43,10 +43,10 @@ export async function passkeyStatus(): Promise<PasskeyAvailability> {
 /** Die Absage je nachdem, was fehlt. Ganze Sätze, damit jeder einen Eintrag im Wörterbuch hat. */
 function missingMessage(missing: PasskeyAvailability['missing']) {
   if (missing.includes('publicUrl') && missing.includes('mail')) {
-    return msg('Passkeys stehen erst zur Verfügung, wenn die Adresse von Tyto und ein SMTP-Konto eingerichtet sind.');
+    return msg('Passkeys stehen erst zur Verfügung, wenn die Adresse von Strix und ein SMTP-Konto eingerichtet sind.');
   }
   if (missing.includes('publicUrl')) {
-    return msg('Passkeys stehen erst zur Verfügung, wenn die Adresse von Tyto eingerichtet ist.');
+    return msg('Passkeys stehen erst zur Verfügung, wenn die Adresse von Strix eingerichtet ist.');
   }
   return msg('Passkeys stehen erst zur Verfügung, wenn ein SMTP-Konto eingerichtet ist.');
 }

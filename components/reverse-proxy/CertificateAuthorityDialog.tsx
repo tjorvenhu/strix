@@ -159,7 +159,7 @@ export default function CertificateAuthorityDialog({ replace, onSave, onError, o
               spellCheck={false}
               autoComplete="off"
             />
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => file.current?.click()}>
                 <FileUp size={14} />
                 {t('Aus Datei laden')}

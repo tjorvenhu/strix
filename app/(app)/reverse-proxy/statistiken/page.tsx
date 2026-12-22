@@ -480,7 +480,7 @@ function StatsView() {
             Der eine Fall, der wie ein Fehler aussieht und keiner ist.
 
             `show stat` liefert Zählerstände, kein Fenster. Nach dem Start von
-            Tyto gibt es genau eine Probe, und aus einer Probe lässt sich
+            Strix gibt es genau eine Probe, und aus einer Probe lässt sich
             keine Differenz bilden: die Momentanwerte stehen schon da, alles
             andere erst nach der zweiten Runde. Ohne diesen Satz stehen fünf
             Diagramme auf „keine Messwerte", und das liest sich wie „kaputt".
@@ -501,7 +501,7 @@ function StatsView() {
           <div className="live-kpis-head">
             <strong>{t(RANGES.find((range) => range.value === hours)?.label ?? RANGES[1].label)}</strong>
           </div>
-          <div className="kpi-grid tyto-kpis-8 sys-block">
+          <div className="kpi-grid strix-kpis-8 sys-block">
             <Kpi
               icon={<Activity size={16} />}
               label={t('Anfragen')}
@@ -872,7 +872,7 @@ function TrafficSection({
       {!loading && traffic && withoutLog.length > 0 && failed.length === 0 && (
         <div className="alert alert-info sys-block">
           {t(
-            'Es wurde kein HAProxy-Log gefunden. Tyto schreibt das Log des HAProxy-Containers mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert. Die Zahlen oben (aus HAProxys eigener Statistik) stimmen trotzdem.'
+            'Es wurde kein HAProxy-Log gefunden. Strix schreibt das Log des HAProxy-Containers mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert. Die Zahlen oben (aus HAProxys eigener Statistik) stimmen trotzdem.'
           )}
         </div>
       )}
@@ -1077,7 +1077,7 @@ function ServiceTable({
         <h3>{t('Noch keine Messwerte')}</h3>
         <p>
           {t(
-            'Die Zeitreihe wird jede Minute erfasst. Nach dem Start von Tyto steht der erste Punkt nach zwei Runden: eine einzelne Probe ist ein Zählerstand, kein Zeitraum.'
+            'Die Zeitreihe wird jede Minute erfasst. Nach dem Start von Strix steht der erste Punkt nach zwei Runden: eine einzelne Probe ist ein Zählerstand, kein Zeitraum.'
           )}
         </p>
       </div>

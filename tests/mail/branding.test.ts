@@ -3,7 +3,7 @@ import type { Settings } from '@/lib/types';
 
 /**
  * Die Mails mit der Darstellung: Name, Logo und Akzentfarbe. Ohne Darstellung
- * ist jede Mail Byte für Byte die von Tyto, das halten `layout.test.ts` und
+ * ist jede Mail Byte für Byte die von Strix, das halten `layout.test.ts` und
  * `send.test.ts` fest, ohne davon zu wissen. Hier steht, was sich mit ihr
  * ändert und was nicht.
  */
@@ -43,7 +43,7 @@ vi.mock('@/lib/branding/store', () => ({
 }));
 
 import { sendMail } from '@/lib/mail';
-import { mailAccent, mailText, renderTytoMail, type MailInstallation } from '@/lib/mail/layout';
+import { mailAccent, mailText, renderStrixMail, type MailInstallation } from '@/lib/mail/layout';
 import { rememberMailBranding, type MailBranding } from '@/lib/mail/installation';
 import { mailLogoSize } from '@/lib/mail/branding';
 import { formatSender } from '@/lib/mail/config';
@@ -56,10 +56,10 @@ const content = {
   heading: 'Überschrift',
   eyebrow: 'Zertifikate',
   body: mailText('Inhalt mit <a href="https://example.org">Link</a>.'),
-  action: { label: 'Öffnen', url: 'https://tyto.example.org/' },
+  action: { label: 'Öffnen', url: 'https://strix.example.org/' },
 };
 
-const installation: MailInstallation = { nodeName: 'proxy01', publicUrl: 'https://tyto.example.org' };
+const installation: MailInstallation = { nodeName: 'proxy01', publicUrl: 'https://strix.example.org' };
 
 const BRANDING: MailBranding = {
   name: 'Beispiel GmbH',
@@ -72,33 +72,33 @@ afterEach(() => rememberMailBranding(null));
 
 describe('ohne Darstellung', () => {
   it('ist die Mail dieselbe, ob keine angegeben oder ausdrücklich keine', () => {
-    const implicit = renderTytoMail(content, installation);
-    expect(renderTytoMail(content, { ...installation, branding: null })).toEqual(implicit);
-    expect(implicit.html).toContain('cid:tyto-logo');
+    const implicit = renderStrixMail(content, installation);
+    expect(renderStrixMail(content, { ...installation, branding: null })).toEqual(implicit);
+    expect(implicit.html).toContain('cid:strix-logo');
     expect(implicit.html).toContain('#1d5fd1');
   });
 
   it('auch mit einer Darstellung, die nichts davon setzt', () => {
     const empty: MailBranding = { name: null, accent: null, logo: null, logoDark: false };
-    expect(renderTytoMail(content, { ...installation, branding: empty })).toEqual(renderTytoMail(content, installation));
+    expect(renderStrixMail(content, { ...installation, branding: empty })).toEqual(renderStrixMail(content, installation));
   });
 });
 
 describe('mit Darstellung', () => {
-  const { html, text } = renderTytoMail(content, { ...installation, branding: BRANDING });
+  const { html, text } = renderStrixMail(content, { ...installation, branding: BRANDING });
 
   it('zeigt das eigene Logo als Anhang, mit dem Namen als Alternativtext', () => {
     expect(html).toContain('src="cid:brand-logo" width="128" height="32" alt="Beispiel GmbH"');
-    expect(html).not.toContain('cid:tyto-logo');
+    expect(html).not.toContain('cid:strix-logo');
     // Ohne helle Fassung gibt es keine Umschaltung in dunklem Design.
     expect(html).not.toContain('brand-logo-dark');
     expect(html).not.toContain('class="v-logo-dark"');
   });
 
-  it('nennt den Namen im Fuß, die Herkunft bleibt bei Tyto', () => {
+  it('nennt den Namen im Fuß, die Herkunft bleibt bei Strix', () => {
     expect(html).toContain('font-weight:600;color:#15171b">Beispiel GmbH</p>');
-    expect(html).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
-    expect(text).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
+    expect(html).toContain('Diese Mail kommt von der Strix-Installation auf dem Server proxy01.');
+    expect(text).toContain('Diese Mail kommt von der Strix-Installation auf dem Server proxy01.');
   });
 
   it('färbt Knöpfe, Links und Stichwort in der Akzentfarbe, nirgends bleibt das Grün', () => {
@@ -111,7 +111,7 @@ describe('mit Darstellung', () => {
   });
 
   it('lässt einen Farbwert im Text stehen', () => {
-    const mail = renderTytoMail(
+    const mail = renderStrixMail(
       { ...content, body: mailText('Die alte Farbe war #1d5fd1.') },
       { ...installation, branding: BRANDING }
     );
@@ -119,21 +119,21 @@ describe('mit Darstellung', () => {
   });
 
   it('nimmt mit heller Fassung beide Logos und schaltet in dunklem Design um', () => {
-    const dark = renderTytoMail(content, { ...installation, branding: { ...BRANDING, logoDark: true } }).html;
+    const dark = renderStrixMail(content, { ...installation, branding: { ...BRANDING, logoDark: true } }).html;
     expect(dark).toContain('cid:brand-logo-dark');
     expect(dark).toContain('class="v-logo-light"');
   });
 
-  it('nimmt ohne eigenes Logo den Kopf von Tyto, mit Name und Farbe', () => {
-    const plain = renderTytoMail(content, { ...installation, branding: { ...BRANDING, logo: null } }).html;
-    expect(plain).toContain('cid:tyto-logo');
+  it('nimmt ohne eigenes Logo den Kopf von Strix, mit Name und Farbe', () => {
+    const plain = renderStrixMail(content, { ...installation, branding: { ...BRANDING, logo: null } }).html;
+    expect(plain).toContain('cid:strix-logo');
     expect(plain).toContain('alt="Beispiel GmbH"');
     expect(plain).toContain('background-color:#c2410c');
   });
 
   it('gilt auch ohne Angabe, wenn die Darstellung im Prozess bekannt ist', () => {
     rememberMailBranding(BRANDING);
-    expect(renderTytoMail(content, installation).html).toBe(html);
+    expect(renderStrixMail(content, installation).html).toBe(html);
   });
 });
 
@@ -177,30 +177,30 @@ describe('der Versand', () => {
       smtpHost: 'smtp.example.org',
       smtpPort: 465,
       smtpSecurity: 'tls',
-      mailFrom: 'tyto@example.org',
+      mailFrom: 'strix@example.org',
     };
   });
 
   it('hängt das eigene Logo an und nennt den Namen als Absender', async () => {
     rememberMailBranding(BRANDING);
-    const mail = renderTytoMail(content, installation);
+    const mail = renderStrixMail(content, installation);
     await sendMail({ to: 'admin@example.org', subject: 'Betreff', ...mail });
     const attachments = sent[0].attachments as { cid: string; contentType?: string; content: Buffer }[];
     expect(attachments.map((entry) => entry.cid)).toEqual(['brand-logo']);
     expect(attachments[0].contentType).toBe('image/png');
     expect(attachments[0].content.equals(Buffer.from(LOGO_PNG, 'base64'))).toBe(true);
-    expect(sent[0].from).toBe('"Beispiel GmbH" <tyto@example.org>');
+    expect(sent[0].from).toBe('"Beispiel GmbH" <strix@example.org>');
   });
 
   it('ein Name im Absender gewinnt', async () => {
     rememberMailBranding(BRANDING);
-    row = { ...row, mailFrom: 'Proxy <tyto@example.org>' };
-    await sendMail({ to: 'admin@example.org', subject: 'Betreff', ...renderTytoMail(content, installation) });
-    expect(sent[0].from).toBe('"Proxy" <tyto@example.org>');
+    row = { ...row, mailFrom: 'Proxy <strix@example.org>' };
+    await sendMail({ to: 'admin@example.org', subject: 'Betreff', ...renderStrixMail(content, installation) });
+    expect(sent[0].from).toBe('"Proxy" <strix@example.org>');
   });
 
-  it('ohne Darstellung bleibt Tyto der Absender', () => {
-    expect(formatSender({ name: null, address: 'tyto@example.org' })).toBe('"Tyto" <tyto@example.org>');
+  it('ohne Darstellung bleibt Strix der Absender', () => {
+    expect(formatSender({ name: null, address: 'strix@example.org' })).toBe('"Strix" <strix@example.org>');
     expect(formatSender({ name: null, address: 'a@b.de' }, 'Firma "X"')).toBe('"Firma X" <a@b.de>');
   });
 });

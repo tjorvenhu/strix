@@ -25,10 +25,10 @@ export interface LoggedError {
 }
 
 const KEEP = 200;
-const store = globalThis as unknown as { __tytoErrorLog?: LoggedError[] };
+const store = globalThis as unknown as { __strixErrorLog?: LoggedError[] };
 
 function entries(): LoggedError[] {
-  return (store.__tytoErrorLog ??= []);
+  return (store.__strixErrorLog ??= []);
 }
 
 /** Einen Fehler ablegen und ins Log schreiben. Gibt die Kennung zurück. */

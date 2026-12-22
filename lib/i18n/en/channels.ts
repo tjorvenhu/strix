@@ -43,7 +43,7 @@ export const channels: Dictionary = {
   'Der Kanal ließ sich nicht speichern.': 'The channel could not be saved.',
   'Gespeichert. Leer lassen, um nichts zu ändern.': 'Saved. Leave empty to keep it.',
   'Erzeugen': 'Generate',
-  'Jetzt kopieren. Nach dem Speichern zeigt Tyto ihn nicht mehr.': 'Copy it now. Tyto does not show it again after saving.',
+  'Jetzt kopieren. Nach dem Speichern zeigt Strix ihn nicht mehr.': 'Copy it now. Strix does not show it again after saving.',
   'Die Auswahl gilt nur für diesen Kanal. Wozu eine Mail hinausgeht, steht im Reiter „Ereignisse“.':
     'The selection applies to this channel only. Which events trigger an email is set in the “Events” tab.',
   'Webhook-Adresse': 'Webhook address',
@@ -61,11 +61,11 @@ export const channels: Dictionary = {
   'Die Nummer des Chats oder der Name eines öffentlichen Channels mit @ davor. Der Bot muss dort Mitglied sein.':
     'The number of the chat, or the name of a public channel with @ in front. The bot must be a member there.',
   'Allgemeiner Webhook': 'Generic webhook',
-  'Tyto schickt JSON per POST. Mit http:// geht es nur an Adressen im eigenen Netz.':
-    'Tyto sends JSON via POST. http:// only works for addresses in your own network.',
+  'Strix schickt JSON per POST. Mit http:// geht es nur an Adressen im eigenen Netz.':
+    'Strix sends JSON via POST. http:// only works for addresses in your own network.',
   'Schlüssel für die Signatur': 'Signing key',
-  'Damit prüft der Empfänger, dass die Nachricht von Tyto kommt und keine Wiederholung ist. Er braucht denselben Schlüssel, mindestens 16 Zeichen.':
-    'The receiver uses it to check that the message comes from Tyto and is not a replay. It needs the same key, at least 16 characters.',
+  'Damit prüft der Empfänger, dass die Nachricht von Strix kommt und keine Wiederholung ist. Er braucht denselben Schlüssel, mindestens 16 Zeichen.':
+    'The receiver uses it to check that the message comes from Strix and is not a replay. It needs the same key, at least 16 characters.',
 
   /* ── Prüfung der Eingabe (`lib/notifications/channels.ts`, `channel-access.ts`) ── */
   'Diese Art von Kanal gibt es nicht.': 'This type of channel does not exist.',
@@ -102,8 +102,8 @@ export const channels: Dictionary = {
   'Der Server hat die Verbindung abgebrochen.': 'The server closed the connection.',
   'Das Zertifikat des Servers ist nicht gültig ({code}).': 'The server certificate is not valid ({code}).',
   'Die Verbindung ist gescheitert ({code}).': 'The connection failed ({code}).',
-  'Status {status}: Der Server leitet weiter, und Tyto folgt keiner Weiterleitung.':
-    'Status {status}: The server redirects, and Tyto does not follow redirects.',
+  'Status {status}: Der Server leitet weiter, und Strix folgt keiner Weiterleitung.':
+    'Status {status}: The server redirects, and Strix does not follow redirects.',
   'Status {status}: {reason}': 'Status {status}: {reason}',
   'Status {status}': 'Status {status}',
   'Keine Antwort innerhalb von {seconds} Sekunden.': 'No response within {seconds} seconds.',
@@ -119,9 +119,9 @@ export const channels: Dictionary = {
   'Über diesen Server ist keine Domain und keine Weiterleitung erreichbar.': 'No domain and no forward is reachable through this server.',
   'Läuft: {current}. Verfügbar: {latest}.': 'Running: {current}. Available: {latest}.',
   'Das Update ist ohne Fehler durchgelaufen.': 'The update completed without errors.',
-  'Der Empfänger nimmt nichts an. Die Einträge bleiben in Tyto und gehen später hinaus.':
-    'The receiver accepts nothing. The entries stay in Tyto and are sent later.',
-  'Testnachricht von Tyto': 'Test message from Tyto',
+  'Der Empfänger nimmt nichts an. Die Einträge bleiben in Strix und gehen später hinaus.':
+    'The receiver accepts nothing. The entries stay in Strix and are sent later.',
+  'Testnachricht von Strix': 'Test message from Strix',
   'Der Kanal funktioniert. Benachrichtigungen kommen ab jetzt hier an.': 'The channel works. Notifications will arrive here from now on.',
 
   /* ── Protokoll ── */

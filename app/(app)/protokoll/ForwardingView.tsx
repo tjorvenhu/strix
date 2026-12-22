@@ -263,7 +263,7 @@ export default function ForwardingView({
   async function clearHeaderValue() {
     const confirmed = await confirm({
       title: t('Wert der Kopfzeile entfernen?'),
-      message: t('Tyto schickt die Kopfzeile danach nicht mehr mit. Verlangt der Endpunkt sie, lehnt er jede Nachricht ab.'),
+      message: t('Strix schickt die Kopfzeile danach nicht mehr mit. Verlangt der Endpunkt sie, lehnt er jede Nachricht ab.'),
       confirmLabel: t('Wert entfernen'),
       variant: 'danger',
       failedTitle: t('Entfernen fehlgeschlagen'),
@@ -313,9 +313,9 @@ export default function ForwardingView({
   const plainHttp = /^http:\/\//i.test(http.url.trim());
 
   return (
-    <div className="tyto-fit">
-      <div className="tyto-main-side sys-block">
-        <div className="tyto-stack">
+    <div className="strix-fit">
+      <div className="strix-main-side sys-block">
+        <div className="strix-stack">
           <div className="card">
             <div className="card-header">
               <div>
@@ -331,8 +331,8 @@ export default function ForwardingView({
             <form className="card-body" onSubmit={saveSyslog}>
               {syslogError && <div className="alert alert-danger">{syslogError}</div>}
 
-              <label className="tyto-switch-row">
-                <span className="tyto-switch-text">
+              <label className="strix-switch-row">
+                <span className="strix-switch-text">
                   <span className="form-label">{t('An den Syslog-Server weiterleiten')}</span>
                 </span>
                 <span className="toggle-switch">
@@ -433,7 +433,7 @@ export default function ForwardingView({
                 <div className="form-group">
                   <label className="form-label" htmlFor="syslog-app">
                     {t('Name der Anwendung')}
-                    <InfoHint text={t('Steht im Kopf jeder Nachricht (APP-NAME). Daran erkennt der Empfänger, was von Tyto kommt.')} />
+                    <InfoHint text={t('Steht im Kopf jeder Nachricht (APP-NAME). Daran erkennt der Empfänger, was von Strix kommt.')} />
                   </label>
                   <input
                     id="syslog-app"
@@ -484,8 +484,8 @@ export default function ForwardingView({
                 </div>
               )}
 
-              <label className="tyto-switch-row">
-                <span className="tyto-switch-text">
+              <label className="strix-switch-row">
+                <span className="strix-switch-text">
                   <span className="form-label">
                     {t('Zugriffslog von HAProxy mitschicken')}
                     <InfoHint text={t('Jede Zeile, die HAProxy schreibt, geht zusätzlich an diesen Server, mit dem Namen „haproxy“. Ohne Garantie: nimmt der Server nichts an, warten die letzten 5.000 Zeilen, ältere fallen weg.')} />
@@ -503,7 +503,7 @@ export default function ForwardingView({
                 </span>
               </label>
 
-              <div className="tyto-form-actions">
+              <div className="strix-form-actions">
                 <button className="btn btn-primary" type="submit" disabled={saving !== null || !syslogDraft}>
                   {saving === 'syslog' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                   {t('Speichern')}
@@ -539,8 +539,8 @@ export default function ForwardingView({
             <form className="card-body" onSubmit={saveHttp}>
               {httpError && <div className="alert alert-danger">{httpError}</div>}
 
-              <label className="tyto-switch-row">
-                <span className="tyto-switch-text">
+              <label className="strix-switch-row">
+                <span className="strix-switch-text">
                   <span className="form-label">{t('An den Endpunkt weiterleiten')}</span>
                 </span>
                 <span className="toggle-switch">
@@ -590,7 +590,7 @@ export default function ForwardingView({
                 <div className="form-group">
                   <label className="form-label" htmlFor="http-header-name">
                     {t('Kopfzeile')}
-                    <InfoHint text={t('Der Name der Kopfzeile, mit der sich Tyto am Endpunkt ausweist. Meist Authorization.')} />
+                    <InfoHint text={t('Der Name der Kopfzeile, mit der sich Strix am Endpunkt ausweist. Meist Authorization.')} />
                   </label>
                   <input
                     id="http-header-name"
@@ -645,7 +645,7 @@ export default function ForwardingView({
                 </div>
               )}
 
-              <div className="tyto-form-actions">
+              <div className="strix-form-actions">
                 <button className="btn btn-primary" type="submit" disabled={saving !== null || !httpDraft}>
                   {saving === 'http' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                   {t('Speichern')}
@@ -673,7 +673,7 @@ export default function ForwardingView({
           </div>
         </div>
 
-        <div className="tyto-side">
+        <div className="strix-side">
           <div className="card">
             <div className="card-header">
               <h2 className="card-title">
@@ -688,7 +688,7 @@ export default function ForwardingView({
           </div>
           {settings.syslog.enabled && settings.syslog.haproxyLog && overview.haproxyLog.dropped > 0 && (
             <div className="alert alert-warning">
-              {t('Seit dem Start von Tyto sind {count} Zeilen von HAProxy weggefallen, weil der Syslog-Server sie nicht annahm.', {
+              {t('Seit dem Start von Strix sind {count} Zeilen von HAProxy weggefallen, weil der Syslog-Server sie nicht annahm.', {
                 count: formatCount(locale, overview.haproxyLog.dropped),
               })}
             </div>
@@ -704,7 +704,7 @@ export default function ForwardingView({
             <p className="form-list-empty">
               {t('Statt der Weiterleitung oder zusätzlich: über die API mit einem API-Key.')}
             </p>
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <Link className="btn btn-secondary btn-sm" href="/reverse-proxy/api">
                 {t('API und MCP')}
               </Link>

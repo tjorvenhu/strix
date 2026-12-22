@@ -24,9 +24,9 @@ import type { ErrorPageEntry, ErrorPageState } from '@/lib/haproxy/error-pages';
  * Gründe im Einzelnen stehen in `lib/haproxy/error-pages.ts`.
  *
  * Gebraucht wird der Knopf, wenn eine Datei von dem abweicht, was aus dem
- * gespeicherten Design entstünde und Tyto sie nicht selbst nachzieht: nach
+ * gespeicherten Design entstünde und Strix sie nicht selbst nachzieht: nach
  * einer Änderung von Hand, oder wenn das Ausliefern gescheitert ist. Dateien,
- * die Tyto selbst geschrieben hat, zieht es nach einem Update und nach einer
+ * die Strix selbst geschrieben hat, zieht es nach einem Update und nach einer
  * geänderten Darstellung selbst nach (`followPageChanges`). Geladen wird die Liste von der Seite
  * (`/reverse-proxy/fehlerseiten`), die sie auch nach dem Speichern erneuert.
  */
@@ -49,7 +49,7 @@ const STATE: Record<ErrorPageState, { label: string; className: string; hint: st
   other: {
     label: msgid('Andere Seite'),
     className: 'badge-warning',
-    hint: msgid('Eine Seite von Hand, die von HAProxy oder ein Stand, den Tyto nicht nachziehen konnte. Wird beim Schreiben ersetzt, das Original bleibt daneben liegen.'),
+    hint: msgid('Eine Seite von Hand, die von HAProxy oder ein Stand, den Strix nicht nachziehen konnte. Wird beim Schreiben ersetzt, das Original bleibt daneben liegen.'),
   },
   foreign: {
     label: msgid('Wird nicht angefasst'),
@@ -86,8 +86,8 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
     const ok = await confirm({
       title: t('Fehlerseiten neu schreiben?'),
       message: plural(count, {
-        one: '{count} Fehlerdatei wird durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status der Datei bleibt derselbe. Die bisherige Fassung bleibt als .tyto-original daneben liegen.',
-        other: '{count} Fehlerdateien werden durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status jeder Datei bleibt derselbe. Die bisherige Fassung bleibt als .tyto-original daneben liegen.',
+        one: '{count} Fehlerdatei wird durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status der Datei bleibt derselbe. Die bisherige Fassung bleibt als .strix-original daneben liegen.',
+        other: '{count} Fehlerdateien werden durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status jeder Datei bleibt derselbe. Die bisherige Fassung bleibt als .strix-original daneben liegen.',
       }),
       confirmLabel: t('Schreiben'),
       variant: 'warning',
@@ -140,7 +140,7 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
           <h2 className="card-title">
             <FileWarning size={16} />
             {t('Dateien auf dem Server')}
-            <InfoHint text={t('Geschrieben wird nur, was haproxy.cfg mit einer errorfile-Zeile nennt und unter /etc/haproxy liegt. Tyto legt keine Datei an und schreibt keine solche Zeile. Welchen Status eine Seite trägt, steht in der Datei selbst und bleibt beim Schreiben derselbe.')} />
+            <InfoHint text={t('Geschrieben wird nur, was haproxy.cfg mit einer errorfile-Zeile nennt und unter /etc/haproxy liegt. Strix legt keine Datei an und schreibt keine solche Zeile. Welchen Status eine Seite trägt, steht in der Datei selbst und bleibt beim Schreiben derselbe.')} />
           </h2>
           <p className="card-subtitle">{t('Was die Konfiguration von HAProxy an Fehlerdateien nennt.')}</p>
         </div>

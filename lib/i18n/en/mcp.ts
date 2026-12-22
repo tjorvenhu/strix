@@ -3,15 +3,15 @@ import type { Dictionary } from './index';
 /** Der Zugang über MCP auf der Seite „API und MCP" (`components/reverse-proxy/McpAccess.tsx`). */
 export const mcp: Dictionary = {
   'MCP': 'MCP',
-  'Steuert Tyto aus MCP-Clients wie Claude, mit denselben API-Keys.':
-    'Controls Tyto from MCP clients such as Claude, with the same API keys.',
+  'Steuert Strix aus MCP-Clients wie Claude, mit denselben API-Keys.':
+    'Controls Strix from MCP clients such as Claude, with the same API keys.',
   'Jedes Werkzeug läuft mit allen Rechten des Keys: Ziele entfernen, Updates einspielen, HAProxy neu starten, Einstellungen ändern. Am besten einen eigenen Key für MCP anlegen.':
     'Every tool runs with the full rights of the key: remove targets, install updates, restart HAProxy, change settings. Best create a separate key for MCP.',
   'Adresse des Endpunkts': 'Endpoint address',
-  'Kommt aus der Adresse von Tyto unter Allgemein. Ein Client von Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet: die Adresse muss von dort über HTTPS auf Port 443 erreichbar sein.':
-    'Taken from the Tyto address under General. A client from Anthropic (claude.ai, Claude Desktop) connects from the internet: the address must be reachable from there over HTTPS on port 443.',
-  'Die Adresse von Tyto ist noch nicht eingetragen. Sie steht unter {link}.':
-    'The Tyto address is not set yet. It is under {link}.',
+  'Kommt aus der Adresse von Strix unter Allgemein. Ein Client von Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet: die Adresse muss von dort über HTTPS auf Port 443 erreichbar sein.':
+    'Taken from the Strix address under General. A client from Anthropic (claude.ai, Claude Desktop) connects from the internet: the address must be reachable from there over HTTPS on port 443.',
+  'Die Adresse von Strix ist noch nicht eingetragen. Sie steht unter {link}.':
+    'The Strix address is not set yet. It is under {link}.',
   'Befehl im Terminal': 'Command in the terminal',
   'Eigener Connector': 'Custom connector',
   'Claude Code im Projekt, VS Code und andere': 'Claude Code in a project, VS Code and others',
@@ -29,8 +29,8 @@ export const mcp: Dictionary = {
   // Meldungen der internen API außerhalb des Reverse-Proxys (`/api/internal/…`, MCP).
   'Update-Lauf nicht gefunden.': 'Update run not found.',
   'Sicherungslauf nicht gefunden.': 'Backup run not found.',
-  'Die Adresse von Tyto lässt sich über die API nicht ändern. Der Umzug steht in der Oberfläche unter Allgemein.':
-    'The Tyto address cannot be changed through the API. Moving it is done in the web interface under General.',
+  'Die Adresse von Strix lässt sich über die API nicht ändern. Der Umzug steht in der Oberfläche unter Allgemein.':
+    'The Strix address cannot be changed through the API. Moving it is done in the web interface under General.',
   'Das SMTP-Passwort lässt sich über die API nicht setzen. Es steht in der Oberfläche unter Benachrichtigungen.':
     'The SMTP password cannot be set through the API. It is set in the web interface under Notifications.',
   'Der SMTP-Server lässt sich über die API nicht ändern ({field}). Er steht in der Oberfläche unter Benachrichtigungen.':
@@ -38,6 +38,6 @@ export const mcp: Dictionary = {
   'Ein Schlüssel für External Account Binding lässt sich über die API nicht setzen. Er steht in der Oberfläche unter Zertifikate, Ausstellung.':
     'An External Account Binding key cannot be set through the API. It is set in the web interface under General.',
   'Es fehlt die Domain, die geprüft werden soll.': 'The domain to check is missing.',
-  'Die Adresse von Tyto konnte nicht geladen werden. Bitte laden Sie die Seite neu.': 'The Tyto address could not be loaded. Please reload the page.',
+  'Die Adresse von Strix konnte nicht geladen werden. Bitte laden Sie die Seite neu.': 'The Strix address could not be loaded. Please reload the page.',
   'In Claude unter Connectors einen „Custom connector“ hinzufügen. Die Kopfzeile gehört unter „Request headers“. OAuth bleibt aus.': 'In Claude, add a “Custom connector” under Connectors. The header goes under “Request headers”. Leave OAuth off.',
 };

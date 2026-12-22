@@ -17,7 +17,7 @@ import type { DnsRecord } from '@/lib/dns/records';
  *
  * Gegen ein echtes Gerät lief das nie (docs/dns.md). Was hier feststeht, ist
  * die Form der Aufrufe, wie die WAPI-Dokumentation sie beschreibt, und was
- * Tyto aus den Antworten macht. Der letzte Abschnitt prüft die Verbindung
+ * Strix aus den Antworten macht. Der letzte Abschnitt prüft die Verbindung
  * selbst gegen einen echten HTTPS-Server: dort entscheidet sich, ob einer
  * eigenen Zertifizierungsstelle vertraut wird.
  */
@@ -33,7 +33,7 @@ interface Stored {
 class FakeAppliance {
   objects: Stored[] = [];
   calls: WapiRequest[] = [];
-  user = 'tyto';
+  user = 'strix';
   password = 'geh3im!';
   /** So viele Objekte je Seite, um das Blättern zu erzwingen. */
   pageSize = 500;
@@ -118,7 +118,7 @@ let provider: InfobloxProvider;
 const access = (over: Partial<InfobloxAccess> = {}): string =>
   packAccess({
     server: 'infoblox.example.org',
-    username: 'tyto',
+    username: 'strix',
     password: 'geh3im!',
     view: 'default',
     wapiVersion: '2.2.2',
@@ -147,7 +147,7 @@ beforeEach(() => {
   appliance.add('zone_auth', { fqdn: '2.0.192.in-addr.arpa', zone_format: 'IPV4' });
   appliance.add('zone_auth', { fqdn: 'example.org', zone_format: 'FORWARD', view: 'Intern' });
   appliance.add('record:a', { name: 'old.example.org', ipv4addr: '192.0.2.20', ttl: 120, use_ttl: true });
-  appliance.add('record:cname', { name: 'alias.example.org', canonical: 'example.org', use_ttl: false, ttl: 28800, comment: 'Tyto' });
+  appliance.add('record:cname', { name: 'alias.example.org', canonical: 'example.org', use_ttl: false, ttl: 28800, comment: 'Strix' });
   appliance.add('record:host', { name: 'server.example.org', ipv4addrs: [{ ipv4addr: '192.0.2.30' }], ipv6addrs: [{ ipv6addr: '2001:db8::30' }] });
   provider = createInfoblox(appliance.send);
 });
@@ -159,7 +159,7 @@ describe('Anmeldung und Adresse', () => {
     expect(call.host).toBe('infoblox.example.org');
     expect(call.port).toBe(443);
     expect(call.path.startsWith('/wapi/v2.2.2/zone_auth?')).toBe(true);
-    expect(call.headers.Authorization).toBe(`Basic ${Buffer.from('tyto:geh3im!').toString('base64')}`);
+    expect(call.headers.Authorization).toBe(`Basic ${Buffer.from('strix:geh3im!').toString('base64')}`);
     // Die Zugangsdaten stehen in keiner URL.
     expect(call.path).not.toContain('geh3im');
   });
@@ -226,7 +226,7 @@ describe('listRecords', () => {
     const [old] = await provider.listRecords(access(), ZONE, ['old.example.org']);
     expect(old).toMatchObject({ type: 'A', name: 'old.example.org', content: '192.0.2.20', ttl: 120, locked: false });
     const [alias] = await provider.listRecords(access(), ZONE, ['alias.example.org']);
-    expect(alias).toMatchObject({ type: 'CNAME', content: 'example.org', ttl: null, comment: 'Tyto' });
+    expect(alias).toMatchObject({ type: 'CNAME', content: 'example.org', ttl: null, comment: 'Strix' });
     expect(alias.id.startsWith('record:cname/')).toBe(true);
   });
 
@@ -249,13 +249,13 @@ describe('Schreiben', () => {
       name: 'App.Example.org',
       content: 'example.org.',
       ttl: null,
-      comment: 'Tyto',
+      comment: 'Strix',
     });
-    expect(created).toMatchObject({ type: 'CNAME', name: 'app.example.org', content: 'example.org', ttl: null, comment: 'Tyto' });
+    expect(created).toMatchObject({ type: 'CNAME', name: 'app.example.org', content: 'example.org', ttl: null, comment: 'Strix' });
 
     const post = appliance.calls.find((call) => call.method === 'POST')!;
     expect(post.path).toBe('/wapi/v2.2.2/record:cname');
-    expect(JSON.parse(post.body!)).toEqual({ name: 'app.example.org', canonical: 'example.org', use_ttl: false, comment: 'Tyto', view: 'default' });
+    expect(JSON.parse(post.body!)).toEqual({ name: 'app.example.org', canonical: 'example.org', use_ttl: false, comment: 'Strix', view: 'default' });
   });
 
   it('schreibt eine eigene TTL mit use_ttl', async () => {
@@ -300,7 +300,7 @@ describe('Schreiben', () => {
 
 describe('probe', () => {
   it('prüft Anmeldung und View', async () => {
-    const base = { server: 'infoblox.example.org', username: 'tyto', password: 'geh3im!', wapiVersion: '2.2.2', ca: null };
+    const base = { server: 'infoblox.example.org', username: 'strix', password: 'geh3im!', wapiVersion: '2.2.2', ca: null };
     await expect(provider.probe({ ...base, view: 'default' })).resolves.toBeUndefined();
     await expect(provider.probe({ ...base, view: 'fehlt' })).rejects.toThrow('gibt es auf der Appliance nicht');
     await expect(provider.probe({ ...base, view: 'default', password: 'x' })).rejects.toThrow('Anmeldung abgelehnt');
@@ -316,10 +316,10 @@ describe('Fehler der Verbindung', () => {
       throw error;
     });
 
-  it('nennt ein Zertifikat, dem Tyto nicht vertraut, beim Namen', async () => {
+  it('nennt ein Zertifikat, dem Strix nicht vertraut, beim Namen', async () => {
     for (const code of ['SELF_SIGNED_CERT_IN_CHAIN', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE']) {
       const told = await failure(() => failing(code).listZones(access(), 'example.org'));
-      expect(told.message).toContain('vertraut Tyto nicht');
+      expect(told.message).toContain('vertraut Strix nicht');
     }
   });
 
@@ -367,7 +367,7 @@ describe('httpsSend', () => {
   let port = 0;
 
   beforeAll(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'tyto-wapi-'));
+    dir = mkdtempSync(join(tmpdir(), 'strix-wapi-'));
     material = selfSigned(dir);
     if (!material) {
       console.warn('[infoblox] httpsSend übersprungen: openssl ist nicht im PATH.');
@@ -419,6 +419,6 @@ describe('httpsSend', () => {
     if (!material) return context.skip();
     const real = createInfoblox();
     const told = await failure(() => real.listZones(access({ server: `localhost:${port}` }), 'example.org'));
-    expect(told.message).toContain('vertraut Tyto nicht');
+    expect(told.message).toContain('vertraut Strix nicht');
   });
 });

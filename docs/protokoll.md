@@ -4,12 +4,12 @@
 `app/(app)/protokoll/`, `app/api/audit/` oder `app/api/internal/audit/` etwas änderst.**
 
 Das Protokoll hält fest, wer was wann getan hat: jede Anmeldung, jede Änderung an
-Tyto, jeder Lauf, den der Scheduler von selbst beginnt. Geschrieben wird es von
+Strix, jeder Lauf, den der Scheduler von selbst beginnt. Geschrieben wird es von
 `logAudit` (`lib/audit.ts`) in die Collection `audit_logs`. Dieses Dokument
 beschreibt, wie es gelesen, exportiert, weitergeleitet und aufgeräumt wird.
 
 Was HAProxy an Anfragen sieht, ist etwas anderes und steht unter „Logs"
-(`lib/haproxy-log.ts`). Was Tyto an HAProxy geändert hat, mit Schritten, steht
+(`lib/haproxy-log.ts`). Was Strix an HAProxy geändert hat, mit Schritten, steht
 dort unter „Vorgänge" (`haproxy_runs`). Das Protokoll ist die eine Liste über
 alles, auch über das, was kein Lauf ist: Anmeldungen, Konten, API-Keys,
 Einstellungen.
@@ -131,7 +131,7 @@ Marke stehen.
   Der Scheduler ruft zusätzlich jede Minute nach.
 - **Über einen Neustart hinweg:** die Marke steht in der Datenbank. Was
   während des Stillstands liegen blieb, geht beim Start hinaus.
-- **Mindestens einmal, nicht genau einmal:** stürzt Tyto zwischen Abgabe und
+- **Mindestens einmal, nicht genau einmal:** stürzt Strix zwischen Abgabe und
   Marke ab, kommt ein Eintrag doppelt. Jeder trägt seine Kennung (`id`), an
   der ein SIEM Doppelte erkennt.
 - **Ab dem Einschalten:** die Marke beginnt bei „jetzt". Das Protokoll von
@@ -141,7 +141,7 @@ Marke stehen.
   (Ereignis `audit_forward_failed`, abschaltbar unter „Benachrichtigungen").
 - **Der Anstoß hängt nicht an `lib/audit.ts`.** `kick.ts` hält nur einen Platz
   für eine Funktion, die der Scheduler beim Start einträgt
-  (`startAuditForwarding`). Ohne ihn (Tests, `tyto-admin`) stößt ein Eintrag
+  (`startAuditForwarding`). Ohne ihn (Tests, `strix-admin`) stößt ein Eintrag
   nichts an. Sonst lüde jede Datei, die `logAudit` ruft, Netz und
   Verschlüsselung mit.
 - **Ein Zeitgeber, kein verlorener Anstoß.** Kommt ein Anstoß, während ein
@@ -159,17 +159,17 @@ steht, auch wenn das Ziel nicht eingeschaltet ist.
 Nachrichten nach RFC 5424 über UDP, TCP oder TLS:
 
 ```
-<134>1 2026-11-26T08:15:30.123Z proxy01 tyto - login - {"source":"tyto","host":"proxy01","id":"…","action":"login",…}
+<134>1 2026-11-26T08:15:30.123Z proxy01 strix - login - {"source":"strix","host":"proxy01","id":"…","action":"login",…}
 ```
 
 - **Priorität:** die gewählte Facility (`auth`, `authpriv`, `daemon`,
   `audit`, `local0` bis `local7`), Dringlichkeit `info`, bei einem Fehlschlag
   `warning`.
-- **Kopf:** Hostname ist `TYTO_NODE_NAME`, sonst der Name des Servers.
-  APP-NAME ist einstellbar (Vorgabe `tyto`), MSGID ist der Name der Handlung.
+- **Kopf:** Hostname ist `STRIX_NODE_NAME`, sonst der Name des Servers.
+  APP-NAME ist einstellbar (Vorgabe `strix`), MSGID ist der Name der Handlung.
   Im Kopf steht nur druckbares ASCII.
 - **Keine strukturierten Daten:** RFC 5424 verlangt für eigene Elemente eine
-  bei der IANA eingetragene Nummer, Tyto hat keine. Die Felder stehen als JSON
+  bei der IANA eingetragene Nummer, Strix hat keine. Die Felder stehen als JSON
   oder CEF im Text.
 - **Der Text ist immer eine Zeile.** Jedes Steuerzeichen wird ein Leerzeichen,
   auch NEL, U+2028 und U+2029. Ein Zeilenumbruch in `details` wäre bei einem
@@ -178,7 +178,7 @@ Nachrichten nach RFC 5424 über UDP, TCP oder TLS:
 - **Trennung auf TCP und TLS** (RFC 6587): die Länge in Bytes voran (Vorgabe,
   für rsyslog und syslog-ng) oder ein Zeilenende (Graylog, Splunk). Über UDP
   ist ein Datagramm eine Nachricht.
-- **CEF** (`CEF:0|Tyto|Tyto|<Fassung>|<Handlung>|<Text>|<3 oder 6>|…`): der
+- **CEF** (`CEF:0|Strix|Strix|<Fassung>|<Handlung>|<Text>|<3 oder 6>|…`): der
   Text der Handlung steht auf Deutsch, wie `details`. Woran ein SIEM eine
   Regel hängt, ist die Kennung der Signatur, der Name der Handlung.
 - **TLS prüft immer.** Es gibt keinen Schalter „Zertifikat nicht prüfen". Ein
@@ -206,14 +206,14 @@ JSON per POST. Zugestellt heißt: der Endpunkt antwortet mit 2xx.
   und `host`. Scheitert der dritte von fünf, steht die Marke hinter dem
   zweiten.
 - **Splunk HEC:** für `/services/collector/event`. Ein Stapel in einem Rumpf,
-  je Zeile `{ time, host, source, sourcetype: "tyto:audit", event }`.
+  je Zeile `{ time, host, source, sourcetype: "strix:audit", event }`.
 - **Eine Kopfzeile mit Geheimnis:** Name und Wert sind frei, also
   `Authorization: Splunk <Token>` ebenso wie `Authorization: Bearer <Token>`
   oder `X-Api-Key`. Der Wert liegt verschlüsselt in der Zeile der
   Einstellungen (`lib/crypto.ts`), die Oberfläche erfährt nur, ob einer
   gesetzt ist. Ein Zeilenumbruch im Wert wird abgelehnt: er wäre eine zweite
   Kopfzeile.
-- **Keine Weiterleitung:** einer Antwort mit 3xx folgt Tyto nicht, der Wert
+- **Keine Weiterleitung:** einer Antwort mit 3xx folgt Strix nicht, der Wert
   der Kopfzeile geht nur an die eingetragene Adresse.
 - `http://` geht (ein Sammler im eigenen Netz), die Seite warnt dann sichtbar.
   Für `https://` mit eigener PKI das CA-Zertifikat als PEM.

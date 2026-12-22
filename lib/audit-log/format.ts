@@ -17,7 +17,7 @@
  * ── Keine strukturierten Daten im Kopf ──
  *
  * RFC 5424 verlangt für eigene SD-Elemente eine bei der IANA eingetragene
- * Nummer (`name@nummer`), und Tyto hat keine. Die Felder stehen deshalb als
+ * Nummer (`name@nummer`), und Strix hat keine. Die Felder stehen deshalb als
  * JSON oder CEF im Text, was jedes SIEM zerlegen kann.
  */
 
@@ -116,7 +116,7 @@ export function frame(message: string, framing: SyslogFraming): Buffer {
 
 /** Der Eintrag als JSON-Objekt, mit Herkunft: das steht in einem Webhook sonst nirgends. */
 export function auditPayload(entry: AuditEntry, host: string): Record<string, unknown> {
-  return { source: 'tyto', host, ...entry };
+  return { source: 'strix', host, ...entry };
 }
 
 function cefHeader(value: string): string {
@@ -145,8 +145,8 @@ function isIp(value: string): boolean {
 export function formatCef(entry: AuditEntry, context: { host: string; version: string; name: string }): string {
   const header = [
     'CEF:0',
-    'Tyto',
-    'Tyto',
+    'Strix',
+    'Strix',
     cefHeader(context.version),
     cefHeader(entry.action),
     cefHeader(context.name),
@@ -183,8 +183,8 @@ export function hecEvent(entry: AuditEntry, host: string): Record<string, unknow
   return {
     time: Date.parse(entry.timestamp) / 1000,
     host,
-    source: 'tyto',
-    sourcetype: 'tyto:audit',
+    source: 'strix',
+    sourcetype: 'strix:audit',
     event: entry,
   };
 }

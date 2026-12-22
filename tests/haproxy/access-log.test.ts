@@ -203,7 +203,7 @@ describe('analyseCommand', () => {
     expect(stats.statusCodes.find((entry) => entry.key === '51234' || entry.key === '512')).toBeUndefined();
   });
 
-  it('nimmt die Stunde aus dem Kopf, den Tyto schreibt (UTC), nicht aus der Ortszeit von HAProxy', () => {
+  it('nimmt die Stunde aus dem Kopf, den Strix schreibt (UTC), nicht aus der Ortszeit von HAProxy', () => {
     const own = (iso: string, local: string) =>
       `${iso} haproxy: 203.0.113.7:54321 [${local}] https-in~ kunde_shop/srv1 0/0/1/23/24 200 10 - - ---- 1/1/0/0/0 0/0 "GET / HTTP/1.1"`;
     const stats = analyse(
@@ -321,7 +321,7 @@ describe('Einzelheiten: Filter', () => {
   });
 
   it('hält eine Marke im Pfad nicht für das Ende eines Abschnitts', () => {
-    const log = ['__TYTO_IPS__', '__TYTO_PATHS__', '__TYTO_LINES__']
+    const log = ['__STRIX_IPS__', '__STRIX_PATHS__', '__STRIX_LINES__']
       .map((path) => line({ ip: '203.0.113.7', backend: 'app', status: 200, bytes: 1, path }))
       .join('\n');
     const stats = analyse(undefined, log, { detail: true });

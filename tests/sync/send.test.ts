@@ -79,7 +79,7 @@ vi.mock('@/lib/sync/bundle', async (importActual) => {
 });
 
 vi.mock('@/lib/sync/data-collect', () => ({ collectData: async () => structuredClone(state.data) }));
-vi.mock('@/lib/sync/node', () => ({ TYTO_VERSION: '0.6.1', haproxyVersion: async () => '3.2.4', nodeName: () => 'proxy01' }));
+vi.mock('@/lib/sync/node', () => ({ STRIX_VERSION: '0.6.1', haproxyVersion: async () => '3.2.4', nodeName: () => 'proxy01' }));
 vi.mock('@/lib/haproxy/provision', () => ({ withProxyLockLocal: async (_id: string, fn: () => Promise<unknown>) => fn() }));
 vi.mock('@/lib/settings', () => ({ getSettings: async () => ({ exposure: 'public' }) }));
 vi.mock('@/lib/audit', () => ({
@@ -107,7 +107,7 @@ const replica = {
   applied: null as NodeReport['applied'],
   intact: true as boolean | null,
   dataIntact: true as boolean | null,
-  tytoVersion: '0.6.1',
+  strixVersion: '0.6.1',
   apply: null as ApplyState | null,
   /** Was er mit einem Paket tut. */
   outcome: 'success' as 'success' | 'error',
@@ -121,7 +121,7 @@ function report(): NodeReport {
     nodeId: '2'.repeat(32),
     name: 'proxy02',
     role: replica.role,
-    tytoVersion: replica.tytoVersion,
+    strixVersion: replica.strixVersion,
     haproxyVersion: '3.2.4',
     exposure: 'public',
     primary: replica.primary,
@@ -213,7 +213,7 @@ beforeEach(() => {
   state.config = 'global\n';
   state.data = sampleSyncData();
   // Wann zuletzt nachgezogen wurde, merkt sich `send.ts` über die Tests hinweg.
-  (globalThis as unknown as { __tytoSyncSend?: { repaired: Map<string, number> } }).__tytoSyncSend?.repaired.clear();
+  (globalThis as unknown as { __strixSyncSend?: { repaired: Map<string, number> } }).__strixSyncSend?.repaired.clear();
   Object.assign(replica, {
     reachable: true,
     key: KEY,
@@ -222,7 +222,7 @@ beforeEach(() => {
     applied: null,
       intact: true,
     dataIntact: true,
-    tytoVersion: '0.6.1',
+    strixVersion: '0.6.1',
     apply: null,
     outcome: 'success',
     received: [],
@@ -242,7 +242,7 @@ describe('nach einer Änderung und bei der regelmäßigen Prüfung', () => {
     expect(replica.received).toHaveLength(1);
     expect(replica.received[0].config).toBe('global\n');
     expect(replica.received[0].fingerprint).toBe(fingerprintOf(collect().entries));
-    expect(peer()).toMatchObject({ reachable: true, inSync: true, lastError: null, tytoVersion: '0.6.1' });
+    expect(peer()).toMatchObject({ reachable: true, inSync: true, lastError: null, strixVersion: '0.6.1' });
     expect(peer().lastSyncAt).toEqual(expect.any(String));
 
     expect(state.runs).toHaveLength(1);
@@ -394,10 +394,10 @@ describe('wenn es scheitert', () => {
   });
 
   it('verschiedene Fassungen sind ein Hinweis, kein Hindernis', async () => {
-    replica.tytoVersion = '0.6.0';
+    replica.strixVersion = '0.6.0';
     await finish(checkPeers('change'));
     expect(replica.received).toHaveLength(1);
-    expect(peer().warnings).toEqual([{ code: 'tyto_version', here: '0.6.1', there: '0.6.0' }]);
+    expect(peer().warnings).toEqual([{ code: 'strix_version', here: '0.6.1', there: '0.6.0' }]);
     expect(peer().inSync).toBe(true);
   });
 });

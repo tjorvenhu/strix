@@ -38,13 +38,13 @@ import {
   type BrandingImageSlot,
   type BrandingView,
 } from '@/lib/branding/branding';
-import { deriveAccent, TYTO_ACCENT, isHexColor, MIN_CONTRAST } from '@/lib/branding/color';
+import { deriveAccent, STRIX_ACCENT, isHexColor, MIN_CONTRAST } from '@/lib/branding/color';
 import { createTranslator, formatNumber, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 
 /** Vorschläge für die Akzentfarbe. Jeder trägt weiße Schrift mit mindestens 4,5:1. */
 const SUGGESTIONS: { color: string; label: string }[] = [
-  { color: TYTO_ACCENT, label: msgid('Blau von Tyto') },
+  { color: STRIX_ACCENT, label: msgid('Blau von Strix') },
   { color: '#0e7490', label: msgid('Petrol') },
   { color: '#1d4ed8', label: msgid('Blau') },
   { color: '#4338ca', label: msgid('Indigo') },
@@ -57,8 +57,8 @@ const SUGGESTIONS: { color: string; label: string }[] = [
 const SLOT_TEXT: Record<BrandingImageSlot, { title: string; hint: string; empty: string }> = {
   logo: {
     title: msgid('Logo'),
-    hint: msgid('In der Seitenleiste, bei der Anmeldung, im Einrichtungsassistenten, in Mails und auf den Seiten von HAProxy. Am besten quer, etwa 4:1, mit durchsichtigem Grund. Ein SVG rechnet Tyto für Mails in ein PNG um, weil Gmail und Outlook dort kein SVG zeigen. Auf den Seiten von HAProxy steht es nur, wenn die ganze Seite samt Logo unter 15.000 Bytes bleibt, sonst steht dort der Name.'),
-    empty: msgid('Logo von Tyto'),
+    hint: msgid('In der Seitenleiste, bei der Anmeldung, im Einrichtungsassistenten, in Mails und auf den Seiten von HAProxy. Am besten quer, etwa 4:1, mit durchsichtigem Grund. Ein SVG rechnet Strix für Mails in ein PNG um, weil Gmail und Outlook dort kein SVG zeigen. Auf den Seiten von HAProxy steht es nur, wenn die ganze Seite samt Logo unter 15.000 Bytes bleibt, sonst steht dort der Name.'),
+    empty: msgid('Logo von Strix'),
   },
   logoDark: {
     title: msgid('Helle Fassung'),
@@ -67,7 +67,7 @@ const SLOT_TEXT: Record<BrandingImageSlot, { title: string; hint: string; empty:
   },
   icon: {
     title: msgid('Symbol im Tab'),
-    hint: msgid('Quadratisch, etwa 64 × 64 Pixel oder ein SVG. Ohne Symbol zeigt der Tab mit Namen dessen Anfangsbuchstaben auf der Akzentfarbe, sonst das Zeichen von Tyto in der Akzentfarbe.'),
+    hint: msgid('Quadratisch, etwa 64 × 64 Pixel oder ein SVG. Ohne Symbol zeigt der Tab mit Namen dessen Anfangsbuchstaben auf der Akzentfarbe, sonst das Zeichen von Strix in der Akzentfarbe.'),
     empty: msgid('Erzeugt'),
   },
 };
@@ -113,7 +113,7 @@ function imageSrc(image: ImageState): string | null {
   return image.kind === 'saved' ? image.url : `data:${image.mime};base64,${image.data}`;
 }
 
-/** Die Farbe, die gerade gilt: eine gültige Eingabe, sonst das Blau von Tyto (`null`). */
+/** Die Farbe, die gerade gilt: eine gültige Eingabe, sonst das Blau von Strix (`null`). */
 function effectiveAccent(value: string | null): string | null {
   return value !== null && isHexColor(value) ? value.toLowerCase() : null;
 }
@@ -220,7 +220,7 @@ export default function AppearancePage() {
   }
 
   const accent = effectiveAccent(draft.accent);
-  const palette = deriveAccent(accent ?? TYTO_ACCENT);
+  const palette = deriveAccent(accent ?? STRIX_ACCENT);
   const name = draft.name.trim() || null;
   const brand: Brand = {
     name,
@@ -290,7 +290,7 @@ export default function AppearancePage() {
 
   async function resetAll() {
     const confirmed = await confirm({
-      title: t('Darstellung von Tyto wiederherstellen?'),
+      title: t('Darstellung von Strix wiederherstellen?'),
       message: t('Logo, helle Fassung, Symbol, Pille, Name und Farbe gehen auf die Vorgabe zurück. Hochgeladene Bilder werden entfernt.'),
       confirmLabel: t('Wiederherstellen'),
       variant: 'danger',
@@ -304,7 +304,7 @@ export default function AppearancePage() {
         accent: null,
         images: { logo: null, logoDark: null, icon: null },
       },
-      t('Die Oberfläche zeigt wieder das Aussehen von Tyto.')
+      t('Die Oberfläche zeigt wieder das Aussehen von Strix.')
     );
   }
 
@@ -315,7 +315,7 @@ export default function AppearancePage() {
     <>
       {header}
 
-      <div className="tyto-design sys-block">
+      <div className="strix-design sys-block">
         <div className="form-columns">
           <section className="form-section">
             <div className="form-section-head">
@@ -327,12 +327,12 @@ export default function AppearancePage() {
                   {t('Logo und Symbol')}
                   <InfoHint
                     text={t(
-                      'Erlaubt sind SVG, PNG und WebP bis {max} KB, geprüft am Inhalt der Datei. Ein SVG mit Skripten oder eingebetteten Dokumenten wird abgelehnt. Tyto verkleinert keine Bilder.',
+                      'Erlaubt sind SVG, PNG und WebP bis {max} KB, geprüft am Inhalt der Datei. Ein SVG mit Skripten oder eingebetteten Dokumenten wird abgelehnt. Strix verkleinert keine Bilder.',
                       { max: number(BRANDING_IMAGE_MAX_BYTES / 1024) }
                     )}
                   />
                 </div>
-                <div className="form-section-sub">{t('Ohne eigenes Bild gilt das von Tyto.')}</div>
+                <div className="form-section-sub">{t('Ohne eigenes Bild gilt das von Strix.')}</div>
               </div>
             </div>
 
@@ -342,7 +342,7 @@ export default function AppearancePage() {
                 const src = imageSrc(image);
                 const text = SLOT_TEXT[slot];
                 const fallback =
-                  slot === 'icon' ? favicon : slot === 'logoDark' ? (brand.logo ?? '/tyto-logo-white.svg') : '/tyto-logo.svg';
+                  slot === 'icon' ? favicon : slot === 'logoDark' ? (brand.logo ?? '/strix-logo-white.svg') : '/strix-logo.svg';
                 const thumb = src ?? fallback;
                 const thumbClass = `brand-asset__thumb${slot === 'logoDark' ? ' brand-asset__thumb--dark' : ''}${slot === 'icon' ? ' brand-asset__thumb--icon' : ''}`;
                 return (
@@ -363,7 +363,7 @@ export default function AppearancePage() {
                               size: number(Math.max(1, Math.round(image.bytes / 1024))),
                             })
                           : slot === 'icon' && !name && !accent
-                            ? t('Symbol von Tyto')
+                            ? t('Symbol von Strix')
                             : t(text.empty)}
                         {image?.kind === 'new' && <span className="badge-status badge-neutral">{t('Neu')}</span>}
                       </div>
@@ -431,14 +431,14 @@ export default function AppearancePage() {
               <div>
                 <div className="form-section-title">
                   {t('Pille neben dem Logo')}
-                  <InfoHint text={t('Die Pille passt zu jedem Logo, auch zu dem von Tyto.')} />
+                  <InfoHint text={t('Die Pille passt zu jedem Logo, auch zu dem von Strix.')} />
                 </div>
                 <div className="form-section-sub">{t('Ein kurzes Wort, etwa RevProxy oder Kunde A.')}</div>
               </div>
             </div>
 
-            <label className="tyto-switch-row">
-              <span className="tyto-switch-text">
+            <label className="strix-switch-row">
+              <span className="strix-switch-text">
                 <span>{t('Pille zeigen')}</span>
               </span>
               <span className="toggle-switch">
@@ -484,7 +484,7 @@ export default function AppearancePage() {
               </span>
               <div>
                 <div className="form-section-title">{t('Name des Werkzeugs')}</div>
-                <div className="form-section-sub">{t('Steht im Browser-Tab statt Tyto.')}</div>
+                <div className="form-section-sub">{t('Steht im Browser-Tab statt Strix.')}</div>
               </div>
             </div>
             <div className="form-group">
@@ -492,7 +492,7 @@ export default function AppearancePage() {
                 {t('Name')}
                 <InfoHint
                   text={t(
-                    'Vorleser nennen ihn als Namen des Logos. Name, Logo und Farbe stehen auch in den Mails und auf den Seiten von HAProxy, soweit unter Fehlerseiten nichts anderes eingestellt ist. Authenticator-Apps und Passkeys zeigen weiter Tyto: ein neuer Name passte dort nicht mehr zu eingerichteten Geräten.'
+                    'Vorleser nennen ihn als Namen des Logos. Name, Logo und Farbe stehen auch in den Mails und auf den Seiten von HAProxy, soweit unter Fehlerseiten nichts anderes eingestellt ist. Authenticator-Apps und Passkeys zeigen weiter Strix: ein neuer Name passte dort nicht mehr zu eingerichteten Geräten.'
                   )}
                 />
               </label>
@@ -501,7 +501,7 @@ export default function AppearancePage() {
                 className="form-input"
                 value={draft.name}
                 maxLength={BRANDING_LIMITS.name + 4}
-                placeholder="Tyto"
+                placeholder="Strix"
                 autoComplete="off"
                 disabled={saving}
                 aria-invalid={Boolean(checks.name)}
@@ -524,7 +524,7 @@ export default function AppearancePage() {
 
             <div className="brand-swatches" role="group" aria-label={t('Vorschläge')}>
               {SUGGESTIONS.map((suggestion) => {
-                const active = (accent ?? TYTO_ACCENT) === suggestion.color;
+                const active = (accent ?? STRIX_ACCENT) === suggestion.color;
                 return (
                   <button
                     key={suggestion.color}
@@ -535,7 +535,7 @@ export default function AppearancePage() {
                     aria-label={t(suggestion.label)}
                     aria-pressed={active}
                     disabled={saving}
-                    onClick={() => edit({ accent: suggestion.color === TYTO_ACCENT ? null : suggestion.color })}
+                    onClick={() => edit({ accent: suggestion.color === STRIX_ACCENT ? null : suggestion.color })}
                   >
                     {active && <Check size={14} strokeWidth={2.25} />}
                   </button>
@@ -546,7 +546,7 @@ export default function AppearancePage() {
             <ColorField
               label={t('Eigene Farbe')}
               value={draft.accent}
-              fallback={TYTO_ACCENT}
+              fallback={STRIX_ACCENT}
               onChange={(value) => edit({ accent: value })}
             />
 
@@ -586,7 +586,7 @@ export default function AppearancePage() {
             )}
           </section>
 
-          <div className="tyto-form-actions">
+          <div className="strix-form-actions">
             <button
               className="btn btn-primary"
               type="button"
@@ -609,13 +609,13 @@ export default function AppearancePage() {
               onClick={() => void resetAll()}
             >
               <RotateCcw size={16} strokeWidth={1.5} />
-              {t('Aussehen von Tyto')}
+              {t('Aussehen von Strix')}
             </button>
           </div>
         </div>
 
-        <div className="tyto-design-preview">
-          <div className="tyto-design-bar">
+        <div className="strix-design-preview">
+          <div className="strix-design-bar">
             <div>
               <div className="form-section-title">{t('Vorschau')}</div>
               <div className="form-section-sub">

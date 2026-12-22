@@ -88,7 +88,7 @@ const more = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/updates/actions', () => ({
-  UPDATE_COMPONENTS: ['haproxy', 'tyto', 'acme'],
+  UPDATE_COMPONENTS: ['haproxy', 'strix', 'acme'],
   updatesOverview: more.updatesOverview,
   checkUpdatesNow: more.checkUpdatesNow,
   startComponentUpdate: more.startComponentUpdate,
@@ -355,7 +355,7 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
   const auditActor = { userId: 'service:tok1', userEmail: 'deploy-skript', ip: '203.0.113.9' };
 
   const CALLS: [string, Record<string, unknown>, keyof typeof more, unknown][] = [
-    ['start_update', { component: 'tyto' }, 'startComponentUpdate', auditActor],
+    ['start_update', { component: 'strix' }, 'startComponentUpdate', auditActor],
     ['update_backup_settings', { keep: 7 }, 'changeBackupSettings', auditActor],
     ['start_backup', {}, 'startBackupRun', auditActor],
     ['start_sync', {}, 'startSyncRun', auditActor],
@@ -388,8 +388,8 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     if (last !== auditActor && last !== actor) expect(calls[0]).toContainEqual(auditActor);
   });
 
-  it('start_update sagt, dass die Verbindung bei einem Update von Tyto abbricht', async () => {
-    const result = (await tool('start_update').run({ component: 'tyto' }, ctx)) as { runId: string; next: string };
+  it('start_update sagt, dass die Verbindung bei einem Update von Strix abbricht', async () => {
+    const result = (await tool('start_update').run({ component: 'strix' }, ctx)) as { runId: string; next: string };
     expect(result.runId).toBe('u1');
     expect(result.next).toContain('get_update_run');
     expect(tool('start_update').description).toMatch(/CONNECTION BREAKS/);

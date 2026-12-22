@@ -66,14 +66,14 @@ export const shell: Dictionary = {
   // Fehlerseiten der Oberfläche und Kopf des Dokuments
   'Weboberfläche für HAProxy mit automatischen Zertifikaten': 'Web interface for HAProxy with automatic certificates',
   'Seite nicht gefunden': 'Page not found',
-  'Unter dieser Adresse gibt es in Tyto nichts. Vielleicht ist der Link veraltet oder falsch geschrieben.':
-    'There is nothing in Tyto at this address. The link may be outdated or mistyped.',
+  'Unter dieser Adresse gibt es in Strix nichts. Vielleicht ist der Link veraltet oder falsch geschrieben.':
+    'There is nothing in Strix at this address. The link may be outdated or mistyped.',
   'Zur Übersicht': 'Go to overview',
   'Das hat nicht geklappt': 'That did not work',
-  'Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers tyto.':
-    'An error occurred while loading the page. The log of the tyto container says what happened.',
+  'Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers strix.':
+    'An error occurred while loading the page. The log of the strix container says what happened.',
   'Sprache': 'Language',
   'Andere Adresse als eingetragen': 'Different address than configured',
-  'Sie nutzen Tyto unter {here}, eingetragen ist {saved}. Passkeys und Links in Mails gelten nur für die eingetragene Adresse.': 'You are using Tyto at {here}, but {saved} is configured. Passkeys and links in emails only work for the configured address.',
+  'Sie nutzen Strix unter {here}, eingetragen ist {saved}. Passkeys und Links in Mails gelten nur für die eingetragene Adresse.': 'You are using Strix at {here}, but {saved} is configured. Passkeys and links in emails only work for the configured address.',
   'Adresse anpassen': 'Update address',
 };

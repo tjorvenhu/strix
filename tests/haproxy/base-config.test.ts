@@ -16,7 +16,7 @@ import { addStream, parseStreams, removeStream, type CreateStreamInput } from '@
 import { parseErrorFiles } from '@/lib/haproxy/error-pages';
 
 /**
- * Die Grundkonfiguration ist die eine Datei, die Tyto selbst als Ganzes schreibt.
+ * Die Grundkonfiguration ist die eine Datei, die Strix selbst als Ganzes schreibt.
  * Alles danach liest und ändert sie über `config.ts`. Sie bringt keine Gruppe
  * mit: die erste legt der Nutzer an. Passt die Form nicht zu dem, was
  * `addScope` erwartet, fällt das nicht beim Anlegen der Datei auf, sondern bei

@@ -16,7 +16,7 @@ import { formatDateTimeMedium, formatNumber, msgid, type Locale, type Translator
 import { useT } from '@/lib/i18n/react';
 
 /**
- * Die Länder-Tabelle der Statistik: ihr Stand, und dass Tyto sie selbst holt.
+ * Die Länder-Tabelle der Statistik: ihr Stand, und dass Strix sie selbst holt.
  *
  * ── Warum das hier steht und nicht bei den Systemeinstellungen ──
  *
@@ -27,7 +27,7 @@ import { useT } from '@/lib/i18n/react';
  * ── Warum der Zustand vorn steht und der Upload hinten ──
  *
  * Früher war diese Karte ein Formular: Datei bei DB-IP holen, hier hochladen,
- * jeden Monat. Das unterblieb. Jetzt holt Tyto die Datei selbst
+ * jeden Monat. Das unterblieb. Jetzt holt Strix die Datei selbst
  * (`lib/geoip/fetch.ts`), und die Karte sagt, ob das klappt. Der Upload bleibt
  * für Server, die nicht nach außen dürfen.
  *
@@ -44,7 +44,7 @@ import { useT } from '@/lib/i18n/react';
 const ORIGIN_LABELS: Record<GeoipOverview['origin'], string> = {
   fetched: msgid('Von db-ip.com geholt'),
   uploaded: msgid('Von Hand hochgeladen'),
-  bundled: msgid('Mit Tyto mitgeliefert'),
+  bundled: msgid('Mit Strix mitgeliefert'),
   none: msgid('Keine'),
 };
 
@@ -151,7 +151,7 @@ export default function GeoipPanel() {
       notify({
         variant: 'success',
         message: t(
-          enabled ? 'Tyto erneuert die Länder-Tabelle wieder selbst.' : 'Tyto lädt die Länder-Tabelle nicht mehr selbst.'
+          enabled ? 'Strix erneuert die Länder-Tabelle wieder selbst.' : 'Strix lädt die Länder-Tabelle nicht mehr selbst.'
         ),
       });
     } catch (err) {
@@ -217,7 +217,7 @@ export default function GeoipPanel() {
       title: t('Auf die mitgelieferte Tabelle zurück?'),
       message: t(
         status?.autoRefresh
-          ? 'Danach gilt die mitgelieferte Fassung. Sie ist in der Regel älter. Beim nächsten selbsttätigen Abruf holt Tyto wieder die aktuelle.'
+          ? 'Danach gilt die mitgelieferte Fassung. Sie ist in der Regel älter. Beim nächsten selbsttätigen Abruf holt Strix wieder die aktuelle.'
           : 'Danach gilt wieder die mitgelieferte Fassung. Sie ist in der Regel älter, die Länder in der Statistik werden dadurch ungenauer. Sonst ändert sich nichts.'
       ),
       confirmLabel: t('Zurücksetzen'),
@@ -255,7 +255,7 @@ export default function GeoipPanel() {
             {t('Länder-Tabelle')}
             <InfoHint
               text={t(
-                'Aus ihr macht die Statistik aus einer Adresse ein Land. Nachgeschlagen wird in Tyto selbst: keine Besucheradresse geht an einen fremden Dienst.'
+                'Aus ihr macht die Statistik aus einer Adresse ein Land. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.'
               )}
             />
           </h2>
@@ -288,7 +288,7 @@ export default function GeoipPanel() {
                     : t('Der letzte Abruf ist gescheitert.')}
                 </strong>{' '}
                 {t(status.lastAttemptError)}
-                {status.autoRefresh ? ` ${t('Tyto versucht es einmal am Tag wieder.')}` : ''}
+                {status.autoRefresh ? ` ${t('Strix versucht es einmal am Tag wieder.')}` : ''}
               </span>
             </div>
           ) : (
@@ -375,11 +375,11 @@ export default function GeoipPanel() {
                     {t('Selbsttätig erneuern')}
                     <InfoHint
                       text={t(
-                        'Solange die Tabelle nicht vom laufenden Monat ist, fragt Tyto einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt die Tabelle auf ihrem Stand, bis sie von Hand erneuert wird.'
+                        'Solange die Tabelle nicht vom laufenden Monat ist, fragt Strix einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt die Tabelle auf ihrem Stand, bis sie von Hand erneuert wird.'
                       )}
                     />
                   </div>
-                  <div className="form-section-sub">{t('Tyto lädt einmal im Monat eine Datei von db-ip.com.')}</div>
+                  <div className="form-section-sub">{t('Strix lädt einmal im Monat eine Datei von db-ip.com.')}</div>
                 </div>
                 <span className="toggle-switch">
                   <input

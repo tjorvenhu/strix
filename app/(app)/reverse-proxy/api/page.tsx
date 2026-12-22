@@ -27,7 +27,7 @@ import { useT } from '@/lib/i18n/react';
  *
  * Die Schlüssel liegen in `service_tokens` und werden nur hier verwaltet. Ein
  * Schlüssel hat keine Bereiche, er gilt für alles unter `/api/internal`
- * (Reverse-Proxy, Updates, Sicherung, Einstellungen, docs/tyto-api.md).
+ * (Reverse-Proxy, Updates, Sicherung, Einstellungen, docs/strix-api.md).
  */
 
 interface TokenRow {
@@ -129,7 +129,7 @@ function ApiPage() {
   }, []);
 
   /**
-   * Die Adresse von Tyto aus den Einstellungen, für den MCP-Endpunkt.
+   * Die Adresse von Strix aus den Einstellungen, für den MCP-Endpunkt.
    *
    * Drei Zustände: `publicUrl: null` heißt nur bei `ready` „nicht eingetragen“.
    * Ließen sich die Einstellungen nicht lesen (`failed`), ist sie unbekannt.
@@ -221,7 +221,7 @@ function ApiPage() {
     } catch (err: unknown) {
       notify({
         title: t('Anlegen fehlgeschlagen'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
         variant: 'error',
       });
     } finally {
@@ -248,7 +248,7 @@ function ApiPage() {
     } catch (err: unknown) {
       notify({
         title: t('Speichern fehlgeschlagen'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
         variant: 'error',
       });
     } finally {
@@ -380,7 +380,7 @@ function ApiPage() {
                 <div className="form-section-title">{t('Zugang')}</div>
                 <div className="form-section-sub">
                   {rich(
-                    'Die Basis-URL ist die Adresse, unter der Tyto erreichbar ist. Der Parameter {param} ist überall optional: ohne ihn gilt dieser Server.',
+                    'Die Basis-URL ist die Adresse, unter der Strix erreichbar ist. Der Parameter {param} ist überall optional: ohne ihn gilt dieser Server.',
                     { param: <code>serverId</code> }
                   )}
                 </div>
@@ -421,7 +421,7 @@ function ApiPage() {
               <div className="form-list-row">
                 <input
                   className="form-input"
-                  value="Authorization: Bearer tyto_…"
+                  value="Authorization: Bearer strix_…"
                   readOnly
                   onFocus={(e) => e.target.select()}
                 />
@@ -438,7 +438,7 @@ function ApiPage() {
               <span className="form-hint">
                 {rich(
                   'Ersatzweise {header}, falls ein Proxy dazwischen den Authorization-Header für sich beansprucht.',
-                  { header: <code>X-Service-Token: tyto_…</code> }
+                  { header: <code>X-Service-Token: strix_…</code> }
                 )}
               </span>
             </div>
@@ -553,7 +553,7 @@ function ApiPage() {
                 {t('Adressen für „{name}“', { name: editing.name })}
                 <InfoHint
                   text={t(
-                    'Verglichen wird gegen die Adresse, die bei Tyto ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.'
+                    'Verglichen wird gegen die Adresse, die bei Strix ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.'
                   )}
                 />
               </h2>

@@ -1,5 +1,5 @@
 /**
- * Die Adresse von Tyto ändern: prüfen, Zertifikat, neues Ziel, Adresse, altes
+ * Die Adresse von Strix ändern: prüfen, Zertifikat, neues Ziel, Adresse, altes
  * Ziel weg. Der Assistent dazu steht unter „Allgemein"
  * (`components/system/AddressMoveWizard.tsx`).
  *
@@ -36,7 +36,7 @@ import { COLLECTIONS, type AddressMoveStage, type AddressMoveStageKey, type Addr
 import { localServer } from '../helpers';
 import { challengeFor, getSettings, passkeysDroppedBy, updateSettings } from '../settings';
 import { checkDomainAddress, recordAddresses, type AddressCheck } from '../setup/address';
-import { SETUP_SCOPE, SETUP_SERVICE_ID, tytoServiceInput, listenPort, normalizeSetupDomain, validateSetupDomain } from '../setup/rules';
+import { SETUP_SCOPE, SETUP_SERVICE_ID, strixServiceInput, listenPort, normalizeSetupDomain, validateSetupDomain } from '../setup/rules';
 import { needsDnsChallenge, type ChallengeChoice } from '../haproxy/challenge';
 import { findCertificateFor } from '../haproxy/certs';
 import { uploadedCoverage } from '../haproxy/cert-upload';
@@ -76,13 +76,13 @@ const RUN_TIMEOUT_MS = 8 * 60_000;
 const CLIENT_WAIT_MS = 90_000;
 
 const g = globalThis as typeof globalThis & {
-  __tyto_move_alive?: boolean;
+  __strix_move_alive?: boolean;
   /** Eine Abfrage des Stands hat „Adresse umgestellt“ gesehen, siehe `cleanup`. */
-  __tyto_move_seen?: boolean;
+  __strix_move_seen?: boolean;
 };
 
 function moveAlive(): boolean {
-  return g.__tyto_move_alive === true;
+  return g.__strix_move_alive === true;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -114,7 +114,7 @@ function settle(move: AddressMoveState): AddressMoveView['move'] {
     running: false,
     stages: stages.map((stage) =>
       stage.status === 'running'
-        ? { ...stage, status: 'error', detail: msgid('Abgebrochen: Tyto wurde neu gestartet. Der Umzug lässt sich erneut starten.') }
+        ? { ...stage, status: 'error', detail: msgid('Abgebrochen: Strix wurde neu gestartet. Der Umzug lässt sich erneut starten.') }
         : stage
     ),
   };
@@ -125,7 +125,7 @@ export async function readAddressMoveView(): Promise<AddressMoveView> {
   // Wer den Stand mit umgestellter Adresse gelesen hat, weiß, wohin es geht:
   // ab jetzt darf das alte Ziel weg (`cleanup`).
   if (move?.running && move.stages.some((stage) => stage.key === 'publicUrl' && stage.status === 'ok')) {
-    g.__tyto_move_seen = true;
+    g.__strix_move_seen = true;
   }
   return {
     currentUrl: settings.publicUrl,
@@ -152,8 +152,8 @@ export interface AddressMoveCheck extends AddressCheck {
   certificate: string[] | null;
 }
 
-/** Ob ein Ziel zu Tyto selbst führt: jedes seiner Ziele auf den Port von Tyto auf diesem Rechner. */
-function leadsToTyto(service: HaproxyService): boolean {
+/** Ob ein Ziel zu Strix selbst führt: jedes seiner Ziele auf den Port von Strix auf diesem Rechner. */
+function leadsToStrix(service: HaproxyService): boolean {
   const port = listenPort(process.env.PORT);
   return (
     service.servers.length > 0 &&
@@ -172,7 +172,7 @@ function readDomain(input: string, currentUrl: string | null): string {
   const invalid = validateSetupDomain(domain);
   if (invalid) throw new ApiError(invalid);
   if (surfaceHost(currentUrl) === domain) {
-    throw new ApiError(msg('{domain} ist schon die Adresse von Tyto.', { domain }));
+    throw new ApiError(msg('{domain} ist schon die Adresse von Strix.', { domain }));
   }
   return domain;
 }
@@ -192,9 +192,9 @@ export async function checkAddressMove(input: string): Promise<AddressMoveCheck>
   // Eine Domain, die schon ein anderes Ziel bedient, kann nicht zur Oberfläche
   // werden, ohne dass dieses Ziel aufhört zu antworten.
   const owner = probe.configReadable ? exactOwner(probe.services, domain) : null;
-  if (owner && !leadsToTyto(owner)) {
+  if (owner && !leadsToStrix(owner)) {
     throw new ApiError(
-      msg('{domain} gehört schon zum Ziel {id}, das nicht zu Tyto führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.', {
+      msg('{domain} gehört schon zum Ziel {id}, das nicht zu Strix führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.', {
         domain,
         id: owner.id,
       }),
@@ -283,7 +283,7 @@ function newServiceInput(
   const base =
     previous && previous.editable && previous.scope
       ? toCreateInput(previous)
-      : tytoServiceInput(domain, listenPort(process.env.PORT));
+      : strixServiceInput(domain, listenPort(process.env.PORT));
   const input: CreateServiceInput = {
     ...base,
     domains: [domain],
@@ -306,7 +306,7 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
     if (existing) return `Schon vorhanden: ${existing.domains.join(', ')}.`;
     if (context.challenge.source === 'upload') {
       throw new ApiError(
-        msg('Für {domains} ist kein Zertifikat hochgeladen. Tyto stellt in dieser Installation keins selbst aus.', {
+        msg('Für {domains} ist kein Zertifikat hochgeladen. Strix stellt in dieser Installation keins selbst aus.', {
           domains: domains.join(', '),
         })
       );
@@ -332,7 +332,7 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
     }
 
     const owner = exactOwner(probe.services, context.domain);
-    if (owner) return `Das Ziel ${owner.id} führt schon zu Tyto.`;
+    if (owner) return `Das Ziel ${owner.id} führt schon zu Strix.`;
 
     const surface = context.previousUrl ? surfaceTarget(probe.services, { publicUrl: context.previousUrl }) : null;
     const previous = surface ? (probe.services.find((service) => service.id === surface.serviceId) ?? null) : null;
@@ -369,7 +369,7 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
       userEmail: context.actor.email,
       action: 'settings_updated',
       resource: 'settings',
-      details: `Adresse von Tyto: ${context.previousUrl ?? ''} → ${settings.publicUrl ?? ''}${dropped ? ', alle Passkeys gelöscht' : ''}`,
+      details: `Adresse von Strix: ${context.previousUrl ?? ''} → ${settings.publicUrl ?? ''}${dropped ? ', alle Passkeys gelöscht' : ''}`,
       ip: context.actor.ip ?? undefined,
     });
     return dropped ? `${settings.publicUrl}, alle Passkeys gelöscht.` : `${settings.publicUrl}`;
@@ -385,7 +385,7 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
      * und jedes Neuladen von HAProxy kostet das Fenster ein, zwei Abfragen. Es
      * bliebe auf „Zertifikat“ stehen, obwohl alles durch ist. */
     const deadline = Date.now() + CLIENT_WAIT_MS;
-    while (!g.__tyto_move_seen && Date.now() < deadline) {
+    while (!g.__strix_move_seen && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
 
@@ -463,11 +463,11 @@ export async function startAddressMove(
   if (moveAlive()) throw new ApiError(msg('Der Umzug läuft bereits.'), 409);
   // Gleich vormerken: zwei Aufrufe kurz nacheinander (zwei Fenster, zwei
   // Domains) kämen sonst beide an der Prüfung vorbei.
-  g.__tyto_move_alive = true;
+  g.__strix_move_alive = true;
   try {
     return await beginAddressMove(domainInput, confirmed, actor);
   } catch (err) {
-    g.__tyto_move_alive = false;
+    g.__strix_move_alive = false;
     throw err;
   }
 }
@@ -483,7 +483,7 @@ async function beginAddressMove(
     throw new ApiError(
       check.issuance === 'upload' && !check.certificate
         ? msg('Für {domain} liegt kein Zertifikat vor. Laden Sie es zuerst unter Zertifikate hoch.', { domain })
-        : msg('Für {domain} gibt es keinen DNS-Eintrag. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.', { domain })
+        : msg('Für {domain} gibt es keinen DNS-Eintrag. Ohne ihn wäre Strix nach dem Umzug nicht mehr erreichbar.', { domain })
     );
   }
   if (check.gate === 'confirm' && !confirmed) {
@@ -504,14 +504,14 @@ async function beginAddressMove(
     stages: newMoveStages(movePlan(previousUrl !== null)),
   };
 
-  g.__tyto_move_alive = true;
-  g.__tyto_move_seen = false;
+  g.__strix_move_alive = true;
+  g.__strix_move_seen = false;
   try {
     const exists = await readMove();
     if (exists) await updateDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, MOVE_ID, row);
     else await createDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, row, MOVE_ID);
   } catch (err) {
-    g.__tyto_move_alive = false;
+    g.__strix_move_alive = false;
     throw err;
   }
 
@@ -548,7 +548,7 @@ async function beginAddressMove(
       userEmail: actor.email,
       action: failure ? 'address_move_failed' : 'address_move_finished',
       resource: 'settings',
-      details: failure ? `Umzug nach ${domain} abgebrochen: ${failure}` : `Tyto unter https://${domain}`,
+      details: failure ? `Umzug nach ${domain} abgebrochen: ${failure}` : `Strix unter https://${domain}`,
       ip: actor.ip ?? undefined,
     });
   })();
@@ -560,7 +560,7 @@ async function beginAddressMove(
       return updateDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, MOVE_ID, { running: false }).catch(() => {});
     })
     .finally(() => {
-      g.__tyto_move_alive = false;
+      g.__strix_move_alive = false;
     });
 
   return readAddressMoveView();

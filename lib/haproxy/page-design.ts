@@ -11,10 +11,10 @@
  *
  * ── Drei Arten (`mode`) ──
  *
- *  - `standard`: die Seite von Tyto, nur die Sprache ist wählbar.
+ *  - `standard`: die Seite von Strix, nur die Sprache ist wählbar.
  *  - `designed`: dieselbe Seite mit eigenen Farben, Logo und Texten.
  *  - `custom`: eine eigene HTML-Datei für alle Fehlerseiten (`custom-page.ts`).
- *    Die Passwortabfrage bleibt dabei die von Tyto: sie braucht ein Formular,
+ *    Die Passwortabfrage bleibt dabei die von Strix: sie braucht ein Formular,
  *    das die Regel in `haproxy.cfg` versteht.
  *
  * Die Felder der anderen Arten bleiben beim Wechsel gespeichert: wer zurück
@@ -27,7 +27,7 @@
  *
  * ── Vorgabe heißt: nichts gesetzt ──
  *
- * Eine Farbe `null`, ein Text ohne Eintrag, das Logo `tyto`, die Sprache `de`:
+ * Eine Farbe `null`, ein Text ohne Eintrag, das Logo `strix`, die Sprache `de`:
  * daraus entsteht dieselbe Seite wie bei `standard`. `designed` ohne jede
  * Änderung und `standard` schreiben also dieselben Dateien.
  * `tests/haproxy/page-design.test.ts` hält die Prüfsummen fest, auch die der
@@ -36,7 +36,7 @@
  *
  * ── Die Sprache ──
  *
- * `locale` gilt nur für die Texte, die Tyto mitbringt: die Vorgaben je Status
+ * `locale` gilt nur für die Texte, die Strix mitbringt: die Vorgaben je Status
  * und der Passwortabfrage, Knöpfe, Hinweise, `<html lang>`. Ein eigener Text
  * bleibt, wie er eingegeben wurde. Eine Zeile ohne das Feld (gespeichert, bevor
  * es die Wahl gab) ist deutsch.
@@ -88,7 +88,7 @@ export const LOGO_TYPES = {
 export type LogoMime = keyof typeof LOGO_TYPES;
 
 export type DesignLogo =
-  | { kind: 'tyto' }
+  | { kind: 'strix' }
   | { kind: 'none' }
   /** `data` ist die Datei als Base64. `mime` kommt aus ihrem Inhalt, nie aus der Endung. */
   | { kind: 'custom'; mime: LogoMime; data: string };
@@ -136,7 +136,7 @@ export function defaultPageDesign(): PageDesign {
   return {
     mode: 'standard',
     colors: { accent: null, background: null, text: null },
-    logo: { kind: 'tyto' },
+    logo: { kind: 'strix' },
     brand: '',
     footer: '',
     errors: {},
@@ -159,7 +159,7 @@ export function hasOwnDesign(design: Pick<PageDesign, 'colors' | 'logo' | 'brand
 }
 
 /**
- * Das Design, nach dem eine Seite im Aufbau von Tyto entsteht. Bei `designed`
+ * Das Design, nach dem eine Seite im Aufbau von Strix entsteht. Bei `designed`
  * das eigene, sonst die Vorgabe in der gewählten Sprache: bei `standard` für
  * alle Seiten, bei `custom` für die Passwortabfrage.
  */
@@ -259,7 +259,7 @@ export function designTheme(design: PageDesign): StaticTheme {
     accent: design.colors.accent,
     background: design.colors.background,
     text: design.colors.text,
-    ...(design.logo.kind === 'tyto'
+    ...(design.logo.kind === 'strix'
       ? {}
       : { logo: design.logo.kind === 'none' ? null : { src: logoDataUri(design.logo) } }),
     ...(design.brand ? { brand: design.brand } : {}),
@@ -293,7 +293,7 @@ function readText(value: unknown, name: string, max: number, t: T): { value: str
   if (value === null || value === undefined) return { value: null };
   if (typeof value !== 'string') return { error: t('{name} ist kein Text.', { name }) };
   const text = cleanText(value);
-  if (!text) return { error: t('{name} darf nicht leer sein. Für den Text von Tyto setzen Sie das Feld zurück.', { name }) };
+  if (!text) return { error: t('{name} darf nicht leer sein. Für den Text von Strix setzen Sie das Feld zurück.', { name }) };
   if (text.length > max) return { error: t('{name} ist länger als {max} Zeichen.', { name, max }) };
   return { value: text };
 }
@@ -368,9 +368,9 @@ export function requestTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string 
 }
 
 function readLogo(value: unknown, t: T, locale: Locale): { value: DesignLogo } | { error: string } {
-  if (value === null || value === undefined) return { value: { kind: 'tyto' } };
+  if (value === null || value === undefined) return { value: { kind: 'strix' } };
   if (!isRecord(value)) return { error: t('Das Logo ist ungültig.') };
-  if (value.kind === 'tyto' || value.kind === 'none') return { value: { kind: value.kind } };
+  if (value.kind === 'strix' || value.kind === 'none') return { value: { kind: value.kind } };
   if (value.kind !== 'custom' || typeof value.data !== 'string') return { error: t('Das Logo ist ungültig.') };
 
   if (value.data.length > LOGO_BASE64_MAX) return { error: logoTooLargeMessage(locale) };
@@ -492,16 +492,16 @@ export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE)
  * Gesetzt wird es beim Start (`lib/bootstrap.ts`) und bei jedem Lesen und
  * Speichern (`page-design-store.ts`). Am globalen Objekt und nicht im Modul:
  * Next baut die Routen einzeln, und jede hätte sonst ihre eigene Fassung.
- * Tyto läuft als genau eine Instanz, das setzt auch der Lock in `provision.ts`
+ * Strix läuft als genau eine Instanz, das setzt auch der Lock in `provision.ts`
  * voraus.
  */
 
-const holder = globalThis as typeof globalThis & { __tytoPageDesign?: PageDesign };
+const holder = globalThis as typeof globalThis & { __strixPageDesign?: PageDesign };
 
 export function activeDesign(): PageDesign {
-  return holder.__tytoPageDesign ?? defaultPageDesign();
+  return holder.__strixPageDesign ?? defaultPageDesign();
 }
 
 export function setActiveDesign(design: PageDesign): void {
-  holder.__tytoPageDesign = design;
+  holder.__strixPageDesign = design;
 }

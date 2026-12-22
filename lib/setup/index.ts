@@ -70,7 +70,7 @@ export interface SetupView extends Omit<SetupChoices, 'execution'> {
  */
 async function callerAddress(): Promise<string | null> {
   try {
-    const ip = getClientIP(new Request('http://tyto.invalid/', { headers: await headers() }));
+    const ip = getClientIP(new Request('http://strix.invalid/', { headers: await headers() }));
     return isPublicAddress(ip) ? ip : null;
   } catch {
     return null;

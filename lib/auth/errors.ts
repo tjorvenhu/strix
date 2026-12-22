@@ -1,5 +1,5 @@
 /**
- * Fehler des Anmeldedienstes, als Meldung von Tyto.
+ * Fehler des Anmeldedienstes, als Meldung von Strix.
  *
  * Better-Auth antwortet mit einem Code und einem englischen Satz. Der Satz geht
  * nie in die Oberfläche: er passt nicht zum Rest und verrät manchmal mehr, als

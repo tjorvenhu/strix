@@ -194,7 +194,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
               {plural(authorities.length, { one: '{count} Stelle', other: '{count} Stellen' })}
             </span>
           </h2>
-          <span className="section-hint">{t('Erneuert niemand von selbst. Tyto erinnert vor dem Ablauf.')}</span>
+          <span className="section-hint">{t('Erneuert niemand von selbst. Strix erinnert vor dem Ablauf.')}</span>
           <button
             className="btn btn-primary btn-sm"
             style={{ marginLeft: 'auto' }}
@@ -253,7 +253,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
                     <td data-label={t('Gültig bis')}>{expiryCell(ca, warnDays)}</td>
                     <td data-label={t('Benutzt von')}>{usersCell(ca)}</td>
                     <td data-label="actions">
-                      <div className="tyto-form-actions" style={{ flexWrap: 'nowrap' }}>
+                      <div className="strix-form-actions" style={{ flexWrap: 'nowrap' }}>
                         <button
                           className="btn btn-ghost btn-icon btn-sm"
                           data-tooltip={t('Ersetzen')}

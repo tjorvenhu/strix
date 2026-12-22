@@ -44,7 +44,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
     if (days < current) {
       const confirmed = await confirm({
         title: t('Aufbewahrung verkürzen?'),
-        message: t('Einträge, die älter als {days} Tage sind, entfernt Tyto beim nächsten täglichen Aufräumen. Sie lassen sich nicht zurückholen.', { days }),
+        message: t('Einträge, die älter als {days} Tage sind, entfernt Strix beim nächsten täglichen Aufräumen. Sie lassen sich nicht zurückholen.', { days }),
         confirmLabel: t('Verkürzen'),
         variant: 'warning',
       });
@@ -73,15 +73,15 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
   }
 
   return (
-    <div className="tyto-fit">
-      <div className="tyto-main-side sys-block">
+    <div className="strix-fit">
+      <div className="strix-main-side sys-block">
         <div className="card">
           <div className="card-header">
             <div>
               <h2 className="card-title">
                 <Archive size={17} strokeWidth={1.5} />
                 {t('Aufbewahrung')}
-                <InfoHint text={t('Einmal am Tag entfernt Tyto, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.')} />
+                <InfoHint text={t('Einmal am Tag entfernt Strix, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.')} />
               </h2>
               <p className="card-subtitle">{t('Wie lange ein Eintrag im Protokoll bleibt.')}</p>
             </div>
@@ -103,7 +103,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
               />
               <p className="form-hint">{t('Zwischen {min} und {max} Tagen.', { min: retentionMin, max: retentionMax })}</p>
             </div>
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || draft === null || draft === String(current)}>
                 {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                 {t('Speichern')}
@@ -112,7 +112,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
           </form>
         </div>
 
-        <div className="tyto-side">
+        <div className="strix-side">
           <div className="card">
             <div className="card-header">
               <h2 className="card-title">

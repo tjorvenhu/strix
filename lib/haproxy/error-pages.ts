@@ -6,7 +6,7 @@
  * ── Was dieses Modul tut und was nicht ──
  *
  * Es bringt die Fehlerdateien, auf die `haproxy.cfg` BEREITS verweist, in das
- * Aussehen von Tyto (`ui/static/page.ts`). Es legt keine an und
+ * Aussehen von Strix (`ui/static/page.ts`). Es legt keine an und
  * schreibt keine `errorfile`-Zeile. Welche Fehler der Proxy mit einer
  * eigenen Seite beantwortet und wo die Dateien liegen, ist eine Einrichtung,
  * und die steht in der Datei: geraten wird nichts, dieselbe Regel wie beim
@@ -31,7 +31,7 @@
  * ── Das Design ──
  *
  * Unter „Reverse-Proxy → Fehlerseiten" gibt es drei Arten (`page-design.ts`):
- * die Seite von Tyto, dieselbe mit eigenen Farben, Logo und Texten, oder
+ * die Seite von Strix, dieselbe mit eigenen Farben, Logo und Texten, oder
  * eigenes HTML und CSS (`custom-page.ts`). Hier ändert das nur, WAS in einer
  * Datei steht: `renderErrorFile` nimmt das Design, das gerade gilt. Welche
  * Dateien es gibt, wie geschrieben und wie zurückgestellt wird, bleibt davon
@@ -85,7 +85,7 @@ export function parseErrorFiles(config: string): ErrorFileRef[] {
 }
 
 /**
- * Ob Tyto eine Datei anfasst.
+ * Ob Strix eine Datei anfasst.
  *
  * Nur unter `/etc/haproxy/`, und nur Namen aus einem engen Zeichensatz. Der
  * Pfad kommt aus `haproxy.cfg`, die jeder von Hand ändern darf, und geht in ein Kommando, das als
@@ -152,7 +152,7 @@ const PROXY_TEXTS: Partial<Record<number, Partial<ErrorPageText>>> = {
   },
 };
 
-/** Überschrift und Text, wie Tyto sie ohne eigenes Design schreibt. */
+/** Überschrift und Text, wie Strix sie ohne eigenes Design schreibt. */
 export function defaultErrorPageText(status: number, locale: Locale = DEFAULT_LOCALE): { title: string; text: string } {
   const base = ERROR_PAGE_TEXTS[status];
   const proxy = PROXY_TEXTS[status];
@@ -161,7 +161,7 @@ export function defaultErrorPageText(status: number, locale: Locale = DEFAULT_LO
   return { title: title ? translate(locale, title) : '', text: text ? translate(locale, text) : '' };
 }
 
-/** Die Codes, für die Tyto eine Datei schreiben kann, aufsteigend. */
+/** Die Codes, für die Strix eine Datei schreiben kann, aufsteigend. */
 export function errorPageStatuses(): number[] {
   return ERROR_PAGE_STATUSES.filter(hasErrorPage);
 }
@@ -212,7 +212,7 @@ function errorPageDocument(status: number, design: PageDesign, theme: StaticThem
   );
 }
 
-/** Alle Fehlerdateien, die Tyto schreiben kann. Für den ersten Start, für
+/** Alle Fehlerdateien, die Strix schreiben kann. Für den ersten Start, für
  *  Tests und für die Prüfung gegen ein echtes HAProxy. */
 export function errorFiles(
   design: PageDesign = activeDesign(),
@@ -231,7 +231,7 @@ export const ERROR_FILE_MAX_BYTES = PAGE_MAX_BYTES;
 /* ── Was auf der Maschine steht ── */
 
 export type ErrorPageState =
-  /** Die Datei trägt schon die Seite, die Tyto schriebe. */
+  /** Die Datei trägt schon die Seite, die Strix schriebe. */
   | 'current'
   /** Eine andere Seite: eine eigene von Hand, die von HAProxy oder eine ältere Fassung. */
   | 'other'
@@ -293,15 +293,15 @@ export function writableErrorPages(entries: ErrorPageEntry[]): ErrorPageEntry[] 
 }
 
 /**
- * Ob Tyto eine Datei ohne Rückfrage ersetzen darf: nach einem Update, einer
+ * Ob Strix eine Datei ohne Rückfrage ersetzen darf: nach einem Update, einer
  * geänderten Darstellung oder beim Start.
  *
  * `digest` ist die Prüfsumme der Datei auf der Platte, `written` die dessen,
- * was Tyto zuletzt unter diesem Pfad geschrieben hat (Collection `page_files`).
+ * was Strix zuletzt unter diesem Pfad geschrieben hat (Collection `page_files`).
  * Gibt es diesen Eintrag, entscheidet nur er: jede Abweichung davon hat jemand
  * anderes geschrieben, und eine Seite von Hand wird nicht ohne Rückfrage
  * ersetzt. Ohne Eintrag (geschrieben vor dieser Fassung) gilt nur eine Datei,
- * die Byte für Byte eine Standardseite von Tyto ist (`page-history.ts`).
+ * die Byte für Byte eine Standardseite von Strix ist (`page-history.ts`).
  */
 export function isOwnErrorFile(digest: string | undefined, written: string | undefined): boolean {
   if (!digest) return false;
@@ -365,7 +365,7 @@ export function parseDigests(output: string): Map<string, string> {
 /** Wie die Sicherungen heißen: der Stand vor diesem Vorgang (für das
  *  Zurückstellen) und der allererste (die Seite von Hand, die bleiben soll). */
 export function errorPageBackups(path: string): { previous: string; original: string } {
-  return { previous: `${path}.tyto-previous`, original: `${path}.tyto-original` };
+  return { previous: `${path}.strix-previous`, original: `${path}.strix-original` };
 }
 
 /**

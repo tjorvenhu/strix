@@ -2,7 +2,7 @@
  * Die DNS-Zugangsdaten, mit denen acme.sh eine Wildcard ausstellt — im Formular
  * eingegeben, auf der Maschine abgelegt.
  *
- * ── Tyto ist Durchreiche, nicht Tresor ──
+ * ── Strix ist Durchreiche, nicht Tresor ──
  *
  * Der Token wird **nicht** gespeichert. Er kommt aus dem Formular, geht in einem
  * Vorgang nach `/root/.acme.sh/account.conf` und ist danach hier weg. Das ist
@@ -12,7 +12,7 @@
  * Geheimnis, von denen nur eine zählt — und die zweite wäre die, die niemand
  * anfasst, wenn der Token rotiert wird.
  *
- * Was Tyto dafür kann: ihn hinschreiben, ohne dass jemand eine Shell im
+ * Was Strix dafür kann: ihn hinschreiben, ohne dass jemand eine Shell im
  * Container öffnet, und sagen, ob einer da ist. Eine neue Domain in derselben
  * Zone braucht danach gar nichts mehr.
  *
@@ -153,10 +153,10 @@ export interface DnsProvider {
 const ACME_DIR = '/root/.acme.sh';
 
 /** Der TSIG-Schlüssel für `nsupdate -k`. acme.sh merkt sich den Pfad (`SAVED_NSUPDATE_KEY`). */
-export const NSUPDATE_KEY_FILE = `${ACME_DIR}/tyto-nsupdate.key`;
+export const NSUPDATE_KEY_FILE = `${ACME_DIR}/strix-nsupdate.key`;
 
 /** Zertifizierungsstellen, denen der Container zusätzlich vertraut, je Datei ein PEM. */
-export const TRUST_DIR = `${ACME_DIR}/tyto-trust`;
+export const TRUST_DIR = `${ACME_DIR}/strix-trust`;
 export const INFOBLOX_CA_FILE = `${TRUST_DIR}/infoblox.pem`;
 
 function rfc2136Input(values: Record<string, string>): Rfc2136Input {
@@ -279,8 +279,8 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
         label: msgid('Name des TSIG-Schlüssels'),
         required: true,
         kind: 'text',
-        placeholder: 'tyto',
-        hint: msgid('Wie er in der Konfiguration des Nameservers steht, etwa in key "tyto" { … }.'),
+        placeholder: 'strix',
+        hint: msgid('Wie er in der Konfiguration des Nameservers steht, etwa in key "strix" { … }.'),
       },
       {
         name: 'TSIG_ALGORITHM',
@@ -361,14 +361,14 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
         required: false,
         kind: 'text',
         placeholder: DEFAULT_WAPI_VERSION,
-        hint: msgid('Nur für die Einträge, die Tyto selbst setzt. acme.sh spricht immer mit 2.2.2.'),
+        hint: msgid('Nur für die Einträge, die Strix selbst setzt. acme.sh spricht immer mit 2.2.2.'),
       },
       {
         name: 'Infoblox_CA',
         label: msgid('CA-Zertifikat'),
         required: false,
         kind: 'pem',
-        hint: msgid('Nur bei einer eigenen Zertifizierungsstelle: ihr Zertifikat als PEM. Tyto und acme.sh vertrauen ihr dann.'),
+        hint: msgid('Nur bei einer eigenen Zertifizierungsstelle: ihr Zertifikat als PEM. Strix und acme.sh vertrauen ihr dann.'),
       },
     ],
     savedNames: ['Infoblox_Server'],
@@ -557,8 +557,8 @@ export function writeCredentialFileCommand(path: string): string {
     'umask 077',
     `file=${shellQuote(path)}`,
     'mkdir -p "$(dirname "$file")"',
-    'cat > "$file.tyto-new"',
-    'mv -f "$file.tyto-new" "$file"',
+    'cat > "$file.strix-new"',
+    'mv -f "$file.strix-new" "$file"',
   ].join('\n');
 }
 
@@ -569,10 +569,10 @@ export function removeCredentialFileCommand(path: string): string {
 
 /**
  * Die Zertifizierungsstellen aus `TRUST_DIR` in den Bestand des Containers
- * legen, dem `curl` (und damit acme.sh) vertraut, und was dort von Tyto liegt
+ * legen, dem `curl` (und damit acme.sh) vertraut, und was dort von Strix liegt
  * und keine Datei mehr hat, wieder herausnehmen.
  *
- * Läuft nach dem Schreiben der Zugangsdaten und bei jedem Start von Tyto
+ * Läuft nach dem Schreiben der Zugangsdaten und bei jedem Start von Strix
  * (`lib/bootstrap.ts`): der Bestand gehört zum Container, und ein neuer
  * Container (nach einem Update) kennt die eigene CA sonst nicht mehr. Die
  * Quelle liegt im Volume von acme.sh.
@@ -584,10 +584,10 @@ export const TRUST_SYNC = [
   `src=${TRUST_DIR}; dst=/usr/local/share/ca-certificates`,
   'command -v update-ca-certificates >/dev/null 2>&1 || exit 0',
   '[ -d "$dst" ] || exit 0',
-  'have=$(ls "$src"/*.pem 2>/dev/null | wc -l); had=$(ls "$dst"/tyto-trust-*.crt 2>/dev/null | wc -l)',
+  'have=$(ls "$src"/*.pem 2>/dev/null | wc -l); had=$(ls "$dst"/strix-trust-*.crt 2>/dev/null | wc -l)',
   '[ "$have" -gt 0 ] || [ "$had" -gt 0 ] || exit 0',
-  'rm -f "$dst"/tyto-trust-*.crt',
-  'for f in "$src"/*.pem; do [ -f "$f" ] || continue; cp "$f" "$dst/tyto-trust-$(basename "$f" .pem).crt"; done',
+  'rm -f "$dst"/strix-trust-*.crt',
+  'for f in "$src"/*.pem; do [ -f "$f" ] || continue; cp "$f" "$dst/strix-trust-$(basename "$f" .pem).crt"; done',
   'update-ca-certificates >/dev/null 2>&1',
 ].join('\n');
 
@@ -640,7 +640,7 @@ export function writeCredentialsCommand(names: string[], plainNames: string[] = 
   return [
     'set -e',
     `conf=${ACCOUNT_CONF}`,
-    'tmp="$conf.tyto-new"',
+    'tmp="$conf.strix-new"',
     // Ohne account.conf ist acme.sh nicht eingerichtet. Die Datei anzulegen wäre
     // eine halbe Installation: acme.sh richtet `lib/acme.ts` ein, nicht dieses Kommando.
     'test -f "$conf" || { echo "account.conf fehlt" >&2; exit 3; }',

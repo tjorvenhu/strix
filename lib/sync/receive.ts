@@ -2,7 +2,7 @@
  * Der Endpunkt, über den ein anderer Knoten diesen anspricht
  * (`POST /api/sync/node`).
  *
- * Die einzige Route in Tyto, die weder Sitzung noch API-Key verlangt und
+ * Die einzige Route in Strix, die weder Sitzung noch API-Key verlangt und
  * trotzdem die Konfiguration des Proxys ersetzen kann. Ihr Zugang ist der
  * Kopplungsschlüssel, und die Reihenfolge der Prüfungen ist der Schutz
  * (`tests/security/sync-api.test.ts` hält sie fest):
@@ -48,10 +48,10 @@ interface Memory {
   nonces: NonceCache;
 }
 
-const globalMemory = globalThis as unknown as { __tytoSyncReceive?: Memory };
+const globalMemory = globalThis as unknown as { __strixSyncReceive?: Memory };
 
 function memory(): Memory {
-  return (globalMemory.__tytoSyncReceive ??= { failures: new Map(), nonces: new NonceCache() });
+  return (globalMemory.__strixSyncReceive ??= { failures: new Map(), nonces: new NonceCache() });
 }
 
 function recentFailures(ip: string): number {
@@ -78,7 +78,7 @@ function noteFailure(ip: string): void {
 
 /** Nur für Tests: Zähler und Einmalwerte leben im Prozess. */
 export function resetSyncReceive(): void {
-  globalMemory.__tytoSyncReceive = undefined;
+  globalMemory.__strixSyncReceive = undefined;
 }
 
 /** Dieselbe Absage für jeden, der den Schlüssel nicht zeigt: ob es hier einen gibt, geht ihn nichts an. */

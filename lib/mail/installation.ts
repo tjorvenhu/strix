@@ -1,20 +1,20 @@
 /**
- * Die zuletzt gelesene Adresse von Tyto, für den Fuß der Mails.
+ * Die zuletzt gelesene Adresse von Strix, für den Fuß der Mails.
  *
- * `renderTytoMail` ist synchron und kann die Einstellungen nicht selbst lesen.
+ * `renderStrixMail` ist synchron und kann die Einstellungen nicht selbst lesen.
  * `getSettings` legt die Adresse deshalb bei jedem Lesen hier ab. Am
  * Prozessobjekt und nicht in einer Modulvariablen: Next lädt ein Modul je
  * Route neu, der Wert soll aber für alle derselbe sein.
  */
-const store = globalThis as unknown as { __tytoPublicUrl?: string | null };
+const store = globalThis as unknown as { __strixPublicUrl?: string | null };
 
 export function rememberPublicUrl(publicUrl: string | null): void {
-  store.__tytoPublicUrl = publicUrl;
+  store.__strixPublicUrl = publicUrl;
 }
 
 /** `null` heißt: keine Adresse eingerichtet, oder die Einstellungen wurden noch nie gelesen. */
 export function knownPublicUrl(): string | null {
-  return store.__tytoPublicUrl ?? null;
+  return store.__strixPublicUrl ?? null;
 }
 
 /**
@@ -33,13 +33,13 @@ export interface MailBranding {
   logoDark: boolean;
 }
 
-const brandingStore = globalThis as unknown as { __tytoMailBranding?: MailBranding | null };
+const brandingStore = globalThis as unknown as { __strixMailBranding?: MailBranding | null };
 
 export function rememberMailBranding(branding: MailBranding | null): void {
-  brandingStore.__tytoMailBranding = branding;
+  brandingStore.__strixMailBranding = branding;
 }
 
 /** `null`: keine Darstellung, oder sie wurde noch nicht gelesen. */
 export function knownMailBranding(): MailBranding | null {
-  return brandingStore.__tytoMailBranding ?? null;
+  return brandingStore.__strixMailBranding ?? null;
 }

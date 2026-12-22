@@ -10,7 +10,7 @@ import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import { loadBrandingSafe } from '@/lib/branding/store';
 import { brandingStyle, faviconHref, publicBranding } from '@/lib/branding/branding';
 import './globals.css';
-import './tyto.css';
+import './strix.css';
 import './branding.css';
 // Flaggen als SVG: Emoji-Flaggen zeigt Windows nur als Buchstabenpaar.
 import 'flag-icons/css/flag-icons.min.css';
@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /*
  * Das eigene Aussehen (`lib/branding/`) liest das Layout bei jeder Seite aus
  * der Datenbank, eine Zeile über ihren Schlüssel. Ohne Datenbank gilt das von
- * Tyto (`loadBrandingSafe`).
+ * Strix (`loadBrandingSafe`).
  *
  * Die Sprache aus Cookie oder Browser, ohne Blick auf das Konto: das Layout
  * läuft bei jeder Seite, und das Cookie spiegelt die Wahl am Konto
@@ -53,13 +53,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getRequestLocale();
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const branding = await loadBrandingSafe();
-  // Farben und Symbol stehen schon in der ersten Antwort: nichts blitzt im Blau von Tyto auf.
+  // Farben und Symbol stehen schon in der ersten Antwort: nichts blitzt im Blau von Strix auf.
   const style = brandingStyle(branding);
   const favicon = faviconHref(branding);
   return (
     <html lang={locale} className={inter.variable} data-theme={theme === 'system' ? undefined : theme}>
       <head>
-        {style && <style id="tyto-branding" dangerouslySetInnerHTML={{ __html: style }} />}
+        {style && <style id="strix-branding" dangerouslySetInnerHTML={{ __html: style }} />}
         {favicon ? (
           <>
             <link rel="icon" href={favicon} />

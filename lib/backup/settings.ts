@@ -42,7 +42,7 @@ const DEFAULTS: Omit<BackupSettings, keyof DbDoc> = {
   passphrase: null,
 };
 
-/** Gespeichert, aber mit dem Schlüssel, mit dem Tyto gerade läuft, nicht zu lesen. */
+/** Gespeichert, aber mit dem Schlüssel, mit dem Strix gerade läuft, nicht zu lesen. */
 export const PASSPHRASE_UNREADABLE = msgid(
   'Der gespeicherte Sicherungsschlüssel ist nicht mehr lesbar. Bitte tragen Sie ihn unter „Sicherung“ neu ein.'
 );
@@ -115,7 +115,7 @@ export function checkHostPath(input: string): { path: string } | { error: Messag
   const path = `/${parts.join('/')}`;
   if (FORBIDDEN_ROOTS.includes(path) || ['/proc/', '/sys/', '/dev/'].some((root) => path.startsWith(root))) {
     return {
-      error: msg('In {path} legt Tyto keine Sicherungen ab. Bitte einen eigenen Ordner angeben, etwa /srv/tyto-backup.', {
+      error: msg('In {path} legt Strix keine Sicherungen ab. Bitte einen eigenen Ordner angeben, etwa /srv/strix-backup.', {
         path,
       }),
     };

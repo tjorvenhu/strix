@@ -124,9 +124,9 @@ const IP_LIMIT = 3000;
 const PATH_LIMIT = 100;
 const DETAIL_PATHS = 1000;
 
-const MARK_IPS = '__TYTO_IPS__';
-const MARK_PATHS = '__TYTO_PATHS__';
-const MARK_LINES = '__TYTO_LINES__';
+const MARK_IPS = '__STRIX_IPS__';
+const MARK_PATHS = '__STRIX_PATHS__';
+const MARK_LINES = '__STRIX_LINES__';
 
 /** Wie viele der neuesten Anfragen eine Einzelansicht im Wortlaut mitbringt. */
 export const DETAIL_ENTRIES = 50;
@@ -164,7 +164,7 @@ export const DETAIL_ENTRIES = 50;
  *
  * ── Woher die Stunde kommt ──
  *
- * Vom Kopf der Zeile, den Tyto beim Mitschreiben davorsetzt (UTC, ISO), wo es
+ * Vom Kopf der Zeile, den Strix beim Mitschreiben davorsetzt (UTC, ISO), wo es
  * ihn gibt: die Zeit in der eckigen Klammer ist die Ortszeit des
  * HAProxy-Containers, und der läuft ohne `TZ` in UTC, der Browser aber nicht.
  * Die Kurve läge sonst ein oder zwei Stunden daneben. Für Anfang und Ende des
@@ -185,13 +185,13 @@ export const DETAIL_ENTRIES = 50;
  */
 const AWK_PROGRAM = String.raw`
 BEGIN {
-  only = ENVIRON["TYTO_BACKEND"] ""
-  wantIp = ENVIRON["TYTO_IP"] ""
-  wantStatus = ENVIRON["TYTO_STATUS"] ""
-  wantMethod = ENVIRON["TYTO_METHOD"] ""
-  wantPath = ENVIRON["TYTO_PATH"] ""
-  picking = ENVIRON["TYTO_PICK"] == "1"
-  detail = ENVIRON["TYTO_DETAIL"] == "1"
+  only = ENVIRON["STRIX_BACKEND"] ""
+  wantIp = ENVIRON["STRIX_IP"] ""
+  wantStatus = ENVIRON["STRIX_STATUS"] ""
+  wantMethod = ENVIRON["STRIX_METHOD"] ""
+  wantPath = ENVIRON["STRIX_PATH"] ""
+  picking = ENVIRON["STRIX_PICK"] == "1"
+  detail = ENVIRON["STRIX_DETAIL"] == "1"
   if (picking) while ((getline picked < (tmp "/pick")) > 0) pick[picked] = 1
 }
 {
@@ -376,13 +376,13 @@ export function analyseCommand(options: AnalyseOptions): string {
   const { filter = {}, ips } = options;
   const awk = withEnv(
     {
-      TYTO_BACKEND: options.backend ?? '',
-      TYTO_IP: filter.ip ?? '',
-      TYTO_STATUS: filter.status ?? '',
-      TYTO_METHOD: filter.method ?? '',
-      TYTO_PATH: filter.path ?? '',
-      TYTO_PICK: ips ? '1' : '',
-      TYTO_DETAIL: options.detail ? '1' : '',
+      STRIX_BACKEND: options.backend ?? '',
+      STRIX_IP: filter.ip ?? '',
+      STRIX_STATUS: filter.status ?? '',
+      STRIX_METHOD: filter.method ?? '',
+      STRIX_PATH: filter.path ?? '',
+      STRIX_PICK: ips ? '1' : '',
+      STRIX_DETAIL: options.detail ? '1' : '',
     },
     ['awk']
   );
@@ -491,7 +491,7 @@ const MONTHS: Record<string, string> = {
  * das ist bei einer Flotte in einer Zeitzone die richtige Antwort.
  */
 export function toIsoHour(stamp: string): string | null {
-  // Aus dem Kopf der Zeile, den Tyto schreibt: das ist UTC und sagt es auch.
+  // Aus dem Kopf der Zeile, den Strix schreibt: das ist UTC und sagt es auch.
   if (/^\d{4}-\d{2}-\d{2}T\d{2}$/.test(stamp)) return `${stamp}:00:00Z`;
   const match = /^(\d{2})\/([A-Za-z]{3})\/(\d{4}):(\d{2})$/.exec(stamp);
   if (!match) return null;

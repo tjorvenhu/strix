@@ -71,7 +71,7 @@ export default function DnsWaitSetting() {
       notify({
         variant: 'error',
         title: t('Speichern fehlgeschlagen'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setSaving(false);

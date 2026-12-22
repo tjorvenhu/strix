@@ -1,6 +1,6 @@
 # Den ganzen Stack lokal prüfen
 
-Was Tests nicht zeigen können: ob Tyto mit einem echten HAProxy, einem echten
+Was Tests nicht zeigen können: ob Strix mit einem echten HAProxy, einem echten
 acme.sh und der Docker-Engine zusammen funktioniert. Die Dateien hier bauen den
 Stack unter Docker Desktop auf, mit einer Test-Zertifizierungsstelle (Pebble) und
 einer lokalen Registry für die Updates. Alle Befehle aus Git Bash, im
@@ -9,7 +9,7 @@ Projektordner, mit `export MSYS_NO_PATHCONV=1`.
 ## Bauen
 
 ```bash
-docker build -t tyto:verify --build-arg TYTO_VERSION=0.0.1-verify .
+docker build -t strix:verify --build-arg STRIX_VERSION=0.0.1-verify .
 ```
 
 ## Starten
@@ -20,7 +20,7 @@ docker compose -f scripts/verify/compose.yml up -d
 
 Oberfläche: http://localhost:7080. HAProxy: Port 8080 (HTTP) und 8443 (HTTPS).
 `node scripts/verify/api.mjs POST /api/haproxy/streams '{…}'` ruft Routen mit
-Anmeldung und CSRF-Token auf (Zugangsdaten über `TYTO_EMAIL`, `TYTO_PASSWORD`).
+Anmeldung und CSRF-Token auf (Zugangsdaten über `STRIX_EMAIL`, `STRIX_PASSWORD`).
 Jede Anmeldung zählt gegen die Sperre (fünf in 15 Minuten je Adresse): die
 gespeicherte Sitzung `.session.json` nicht ohne Not löschen.
 
@@ -28,40 +28,40 @@ Ein Aufruf über Port 8443 trägt den Port im Host-Header und trifft deshalb kei
 Ziel. So stimmt beides, Name und Kopfzeile:
 
 ```bash
-curl -sk --connect-to demo.tytotest.example:443:127.0.0.1:8443 https://demo.tytotest.example/
+curl -sk --connect-to demo.strixtest.example:443:127.0.0.1:8443 https://demo.strixtest.example/
 ```
 
 ## Zertifikate: Pebble
 
 ```bash
-docker run -d --name tyto-pebble --network tyto-verify_default --network-alias pebble \
+docker run -d --name strix-pebble --network strix-verify_default --network-alias pebble \
   -e PEBBLE_VA_NOSLEEP=1 -e PEBBLE_WFE_NONCEREJECT=0 \
   -v "$(pwd -W)/scripts/verify:/cfg:ro" ghcr.io/letsencrypt/pebble:latest -config /cfg/pebble.json
-docker cp tyto-pebble:/test/certs/pebble.minica.pem .data/minica.pem
-docker cp .data/minica.pem tyto-verify:/root/.acme.sh/pebble.minica.pem
-docker exec tyto-verify sh -c "echo \"CA_BUNDLE='/root/.acme.sh/pebble.minica.pem'\" >> /root/.acme.sh/account.conf"
+docker cp strix-pebble:/test/certs/pebble.minica.pem .data/minica.pem
+docker cp .data/minica.pem strix-verify:/root/.acme.sh/pebble.minica.pem
+docker exec strix-verify sh -c "echo \"CA_BUNDLE='/root/.acme.sh/pebble.minica.pem'\" >> /root/.acme.sh/account.conf"
 ```
 
-Dazu den Stack mit `TYTO_ACME_SERVER=https://pebble:14000/dir` starten (vor dem
+Dazu den Stack mit `STRIX_ACME_SERVER=https://pebble:14000/dir` starten (vor dem
 ersten Start, die Vorgabe wird bei der Installation von acme.sh gesetzt). Pebble
 prüft wirklich: es löst die Domain über das DNS von Docker auf und ruft Port 80
-auf. Die Domains `demo.tytotest.example` und `www.tytotest.example` sind in `compose.yml`
-als Aliase des Tyto-Containers eingetragen, `/etc/hosts` liest Pebble nicht.
+auf. Die Domains `demo.strixtest.example` und `www.strixtest.example` sind in `compose.yml`
+als Aliase des Strix-Containers eingetragen, `/etc/hosts` liest Pebble nicht.
 `HTTPS_INSECURE` in `account.conf` ignoriert acme.sh, es braucht `CA_BUNDLE`.
 
 ## Updates
 
 - **HAProxy:** ein altes Abbild unter den Tag legen, den der Container benutzt
   (`docker tag haproxy:3.0.11 haproxy:3.0`), Container darauf setzen
-  (`docker exec tyto-verify node /app/bin/tyto-ctl.mjs replace tyto-verify-haproxy haproxy:3.0`),
+  (`docker exec strix-verify node /app/bin/strix-ctl.mjs replace strix-verify-haproxy haproxy:3.0`),
   dann in der Oberfläche prüfen und aktualisieren. Der Lauf entfernt danach das
   alte Abbild vom Rechner.
-- **Tyto selbst:** braucht eine Registry, aus der die Engine holen kann.
-  `docker run -d --name tyto-registry -p 5000:5000 registry:2`, das Abbild als
-  `localhost:5000/tyto:verify` bauen und schieben, den Stack mit
-  `TYTO_VERIFY_IMAGE=localhost:5000/tyto:verify` starten. Die neue Fassung unter
+- **Strix selbst:** braucht eine Registry, aus der die Engine holen kann.
+  `docker run -d --name strix-registry -p 5000:5000 registry:2`, das Abbild als
+  `localhost:5000/strix:verify` bauen und schieben, den Stack mit
+  `STRIX_VERIFY_IMAGE=localhost:5000/strix:verify` starten. Die neue Fassung unter
   einem ANDEREN Tag bauen und schieben (`…:next`) und in der Registry umhängen:
-  `node scripts/verify/retag.mjs tyto next verify`. Baut man sie lokal unter
+  `node scripts/verify/retag.mjs strix next verify`. Baut man sie lokal unter
   demselben Tag, verschwindet das alte Abbild sofort vom Rechner, und der Test
   prüft nicht mehr den Ablauf, den es im Betrieb gibt.
 
@@ -69,5 +69,5 @@ als Aliase des Tyto-Containers eingetragen, `/etc/hosts` liest Pebble nicht.
 
 ```bash
 docker compose -f scripts/verify/compose.yml down -v
-docker rm -f tyto-pebble tyto-registry
+docker rm -f strix-pebble strix-registry
 ```

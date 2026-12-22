@@ -3,7 +3,7 @@ import postgres from 'postgres';
 /**
  * Ein eigenes Schema in dem Postgres, auf das `TEST_DATABASE_URL` zeigt.
  *
- *   docker run -d --rm --name tyto-test-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 55432:5432 postgres:17-alpine
+ *   docker run -d --rm --name strix-test-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 55432:5432 postgres:17-alpine
  *   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:55432/postgres pnpm test
  *
  * Ohne die Variable werden die Tests gegen die Datenbank übersprungen, mit

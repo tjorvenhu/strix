@@ -78,8 +78,8 @@ describe('Updates', () => {
   });
 
   it('reicht den Actor an startUpdate, das ins Protokoll schreibt', async () => {
-    await expect(startComponentUpdate('tyto', actor)).resolves.toEqual({ runId: 'run1' });
-    expect(calls.startUpdate).toHaveBeenCalledWith('tyto', actor);
+    await expect(startComponentUpdate('strix', actor)).resolves.toEqual({ runId: 'run1' });
+    expect(calls.startUpdate).toHaveBeenCalledWith('strix', actor);
   });
 
   it('liest einen Lauf mit übersetztem Fehler und Protokolltext', async () => {
@@ -108,7 +108,7 @@ describe('Updates', () => {
 });
 
 describe('Einstellungen über ein Token', () => {
-  it('lehnt die Adresse von Tyto ab', () => {
+  it('lehnt die Adresse von Strix ab', () => {
     expect(() => readServiceSettingsInput({ publicUrl: 'https://x.example' })).toThrow(ApiError);
   });
 
@@ -122,7 +122,7 @@ describe('Einstellungen über ein Token', () => {
       expect(() => readServiceSettingsInput(body), JSON.stringify(body)).toThrow(ApiError);
     }
     // Absender und Empfänger bleiben möglich.
-    expect(readServiceSettingsInput({ mailFrom: 'tyto@example.org' })).toEqual({ mailFrom: 'tyto@example.org' });
+    expect(readServiceSettingsInput({ mailFrom: 'strix@example.org' })).toEqual({ mailFrom: 'strix@example.org' });
   });
 
   it('nimmt alles andere wie die Oberfläche', () => {

@@ -1,5 +1,5 @@
 /**
- * Was unter dem früheren Namen auf der Platte liegt, auf den neuen umstellen.
+ * Was unter einem früheren Namen auf der Platte liegt, auf den neuen umstellen.
  *
  * Läuft bei jedem Start und tut nur etwas, wenn es noch etwas gibt: nach dem Update von
  * einer älteren Fassung, und nach dem Zurückspielen einer Sicherung aus einer solchen.
@@ -10,12 +10,15 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { OLD_NAME } from '@/bin/legacy-name.mjs';
+import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import { RENAMED_DIRS, renameConfig } from './config';
 
 type Run = (argv: string[]) => Promise<{ code: number; output: string }>;
 
-const OLD_SUFFIX = new RegExp(`\\.${OLD_NAME}-(original|previous)$`);
+const NAMES = OLD_NAMES.map((old) => old.name);
+const ANY = NAMES.join('|');
+const OLD_SUFFIX = new RegExp(`\\.(?:${ANY})-(original|previous)$`);
+const OLD_FALLBACK = new RegExp(`^000-(?:${ANY})-default\\.pem$`);
 
 function copyIfMissing(from: string, to: string): void {
   if (fs.existsSync(from) && !fs.existsSync(to)) fs.cpSync(from, to, { recursive: true, preserveTimestamps: true });
@@ -23,20 +26,21 @@ function copyIfMissing(from: string, to: string): void {
 
 /** Der Merker, bis wohin das Log gelesen ist. Vor dem Scheduler, sonst zählte es von vorn. */
 export function renameLogPosition(logDir: string): void {
-  copyIfMissing(path.join(logDir, `.${OLD_NAME}-position`), path.join(logDir, '.tyto-position'));
+  for (const name of NAMES) copyIfMissing(path.join(logDir, `.${name}-position`), path.join(logDir, '.strix-position'));
 }
 
 /**
  * Das Formular der Sperrseiten schickt das Passwort unter einem Namen, den auch `haproxy.cfg`
- * nennt. Beide müssen zusammen wechseln, sonst käme niemand mehr durch die Abfrage.
+ * nennt, und die Seite der Bot-Prüfung liest Variablen und Cookie, die dort stehen. Beide
+ * müssen zusammen mit der Datei wechseln, sonst käme niemand mehr durch die Abfrage.
  */
-function renameLockField(dir: string): void {
+function renameInPages(dir: string): void {
   if (!fs.existsSync(dir)) return;
   for (const name of fs.readdirSync(dir)) {
     if (!name.endsWith('.html')) continue;
     const file = path.join(dir, name);
     const text = fs.readFileSync(file, 'utf8');
-    const next = text.replaceAll(`${OLD_NAME}_lock_`, 'tyto_lock_');
+    const next = text.replace(new RegExp(`(?<![\\w-])(?:${ANY})_(?=lock_|bot)`, 'g'), 'strix_');
     if (next !== text) fs.writeFileSync(file, next);
   }
 }
@@ -47,17 +51,21 @@ function renameLockField(dir: string): void {
  * Die alten Dateien räumt `removeOldAcmeFiles` weg, wenn die neue Fassung steht.
  */
 export function renameAcmeFiles(dir: string): void {
-  for (const name of ['nsupdate.key', 'trust']) copyIfMissing(path.join(dir, `${OLD_NAME}-${name}`), path.join(dir, `tyto-${name}`));
+  for (const old of NAMES) {
+    for (const name of ['nsupdate.key', 'trust']) copyIfMissing(path.join(dir, `${old}-${name}`), path.join(dir, `strix-${name}`));
+  }
   const account = path.join(dir, 'account.conf');
   if (!fs.existsSync(account)) return;
   const text = fs.readFileSync(account, 'utf8');
-  const next = text.replaceAll(`/${OLD_NAME}-nsupdate.key`, '/tyto-nsupdate.key');
+  const next = text.replace(new RegExp(`/(?:${ANY})-nsupdate\\.key`, 'g'), '/strix-nsupdate.key');
   // Derselbe Inode: Besitzer und Rechte der Datei mit den Zugangsdaten bleiben.
   if (next !== text) fs.writeFileSync(account, next);
 }
 
 export function removeOldAcmeFiles(dir: string): void {
-  for (const name of ['nsupdate.key', 'trust']) fs.rmSync(path.join(dir, `${OLD_NAME}-${name}`), { recursive: true, force: true });
+  for (const old of NAMES) {
+    for (const name of ['nsupdate.key', 'trust']) fs.rmSync(path.join(dir, `${old}-${name}`), { recursive: true, force: true });
+  }
 }
 
 export type RenameResult = 'nothing' | 'done' | { problem: string };
@@ -70,14 +78,18 @@ export async function renameProxyFiles(dir: string, run: Run): Promise<RenameRes
 
   if (next !== text) {
     for (const name of RENAMED_DIRS) {
-      const from = path.join(dir, `${OLD_NAME}-${name}`);
-      // Zusammenführen: den Ordner der Sperrseiten legt der Start schon leer an.
-      if (fs.existsSync(from)) {
-        fs.cpSync(from, path.join(dir, `tyto-${name}`), { recursive: true, force: false, preserveTimestamps: true });
+      // Der jüngste Name zuerst, und nichts wird überschrieben: liegen beide da, gilt er.
+      for (const old of NAMES) {
+        const from = path.join(dir, `${old}-${name}`);
+        // Zusammenführen: den Ordner der Sperrseiten legt der Start schon leer an.
+        if (fs.existsSync(from)) {
+          fs.cpSync(from, path.join(dir, `strix-${name}`), { recursive: true, force: false, preserveTimestamps: true });
+        }
       }
     }
-    renameLockField(path.join(dir, 'tyto-lock'));
-    const candidate = path.join(dir, 'haproxy.cfg.tyto-new');
+    renameInPages(path.join(dir, 'strix-lock'));
+    renameInPages(path.join(dir, 'strix-shield'));
+    const candidate = path.join(dir, 'haproxy.cfg.strix-new');
     fs.writeFileSync(candidate, next, { mode: fs.statSync(config).mode & 0o777 });
     const checked = await run(['haproxy', '-c', '-f', candidate]);
     if (checked.code !== 0) {
@@ -85,18 +97,18 @@ export async function renameProxyFiles(dir: string, run: Run): Promise<RenameRes
       return { problem: checked.output.trim().slice(-600) || `Exit-Code ${checked.code}` };
     }
     fs.renameSync(candidate, config);
-    const reloaded = await run(['tyto-reload']);
+    const reloaded = await run(['strix-reload']);
     if (reloaded.code !== 0) {
       fs.writeFileSync(config, text);
-      await run(['tyto-reload']);
+      await run(['strix-reload']);
       return { problem: reloaded.output.trim().slice(-600) || `Exit-Code ${reloaded.code}` };
     }
   }
 
   // Ab hier zeigt nichts mehr auf die alten Namen.
   let changed = next !== text;
-  for (const name of [...RENAMED_DIRS, 'crowdsec']) {
-    const from = path.join(dir, `${OLD_NAME}-${name}`);
+  for (const name of NAMES.flatMap((old) => [...RENAMED_DIRS, 'crowdsec'].map((part) => `${old}-${part}`))) {
+    const from = path.join(dir, name);
     if (!fs.existsSync(from)) continue;
     fs.rmSync(from, { recursive: true, force: true });
     changed = true;
@@ -106,7 +118,7 @@ export async function renameProxyFiles(dir: string, run: Run): Promise<RenameRes
     const from = path.join(entry.parentPath, entry.name);
     const to = path.join(
       entry.parentPath,
-      entry.name === `000-${OLD_NAME}-default.pem` ? '000-tyto-default.pem' : entry.name.replace(OLD_SUFFIX, '.tyto-$1')
+      OLD_FALLBACK.test(entry.name) ? '000-strix-default.pem' : entry.name.replace(OLD_SUFFIX, '.strix-$1')
     );
     if (to === from) continue;
     if (fs.existsSync(to)) fs.rmSync(from, { force: true });

@@ -58,9 +58,9 @@ function archiveTime(createdAt: string | null, createdLocal: string | null, loca
   return createdAt ? formatDateTime(locale, createdAt) : localTime(createdLocal, locale);
 }
 
-/** `tyto-backup-20261124-023000(-vor-ruecksicherung).tar.gz` */
+/** `strix-backup-20261124-023000(-vor-ruecksicherung).tar.gz` */
 function fileLocal(name: string): string | null {
-  const match = /^tyto-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name);
+  const match = /^strix-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name);
   if (!match) return null;
   const [, y, mo, d, h, mi, s] = match;
   return `${y}-${mo}-${d}T${h}:${mi}:${s}`;
@@ -72,9 +72,9 @@ function LastRun({ run }: { run: RestoreRunView }) {
   const steps = JSON.parse(run.steps || '[]') as HaproxyStep[];
   const variant = run.status === 'success' ? 'alert-success' : run.status === 'warning' ? 'alert-warning' : 'alert-danger';
   return (
-    <div className={`alert ${variant} tyto-flag`}>
+    <div className={`alert ${variant} strix-flag`}>
       {run.status === 'success' ? <Check size={16} strokeWidth={1.5} /> : <AlertTriangle size={16} strokeWidth={1.5} />}
-      <div className="tyto-flag-body">
+      <div className="strix-flag-body">
         <strong>
           {run.status === 'error'
             ? t('Zurückspielen fehlgeschlagen: {name}', { name: run.fileName })
@@ -90,7 +90,7 @@ function LastRun({ run }: { run: RestoreRunView }) {
           </span>
         )}
       </div>
-      <div className="tyto-flag-actions">
+      <div className="strix-flag-actions">
         <button
           type="button"
           className="btn btn-ghost btn-sm"
@@ -102,7 +102,7 @@ function LastRun({ run }: { run: RestoreRunView }) {
         </button>
       </div>
       {open && (
-        <div className="tyto-flag-detail">
+        <div className="strix-flag-detail">
           <RunStepList steps={steps} />
         </div>
       )}
@@ -122,7 +122,7 @@ interface Props {
 /**
  * Die Karte „Sicherung zurückspielen" auf der Seite „Sicherung". Der Ablauf
  * steht in `lib/backup/restore.ts`. Der laufende Vorgang steht im Fenster der
- * Läufe (`components/runs/`): dort wartet er auch auf den Neustart von Tyto und
+ * Läufe (`components/runs/`): dort wartet er auch auf den Neustart von Strix und
  * lädt danach die Seite neu. Ohne Sitzung führt das Neuladen zur Anmeldung.
  */
 export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }: Props) {
@@ -191,7 +191,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
       notify({
         variant: 'error',
         title: failedTitle,
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
       return null;
     } finally {
@@ -218,7 +218,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
       notify({
         variant: 'error',
         title: t('Hochladen fehlgeschlagen'),
-        message: t('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Tyto nicht.', {
+        message: t('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Strix nicht.', {
           max: formatBytes(locale, data.maxBytes),
         }),
       });
@@ -258,16 +258,16 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
     if (!data) return;
     const where =
       data.beforeTarget.kind === 'folder'
-        ? t('Vorher sichert Tyto den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.', {
+        ? t('Vorher sichert Strix den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.', {
             path: data.beforeTarget.path,
           })
-        : t('Vorher sichert Tyto den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.', {
+        : t('Vorher sichert Strix den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.', {
             path: data.beforeTarget.path,
           });
     const confirmed = await confirm({
       title: t('Sicherung zurückspielen?'),
       message: `${t(
-        'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Tyto startet dafür kurz neu.'
+        'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Strix startet dafür kurz neu.'
       )} ${where}`,
       confirmLabel: t('Zurückspielen'),
       variant: 'danger',
@@ -312,7 +312,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
           {offline ? (
             <div className="alert alert-warning">
               <AlertTriangle size={16} strokeWidth={1.5} />
-              <span>{t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
+              <span>{t('Strix antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
             </div>
           ) : loadError ? (
             <div className="alert alert-danger"><ErrorNote text={loadError} /></div>
@@ -337,12 +337,12 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
         {!data.available && (
           <div className="alert alert-warning">
             <AlertTriangle size={16} strokeWidth={1.5} />
-            <span>{t('Das Zurückspielen braucht Docker. Tyto läuft gerade nicht in einem Container.')}</span>
+            <span>{t('Das Zurückspielen braucht Docker. Strix läuft gerade nicht in einem Container.')}</span>
           </div>
         )}
 
         {active && running && (
-          <div className="tyto-inline-actions">
+          <div className="strix-inline-actions">
             <span className="form-hint">{t('Gerade wird {name} zurückgespielt.', { name: active.archive.name })}</span>
             <button
               type="button"
@@ -367,10 +367,10 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               <dd>{staged.source === 'folder' ? t('Aus dem Ordner {path}', { path: hostPath ?? '' }) : t('Hochgeladen')}</dd>
               <dt>{t('Gesichert am')}</dt>
               <dd>{archiveTime(staged.check.createdAt, staged.check.createdLocal, locale)}</dd>
-              <dt>{t('Fassung von Tyto')}</dt>
+              <dt>{t('Fassung von Strix')}</dt>
               <dd>
                 {staged.check.version ?? (
-                  <span className="tyto-muted">
+                  <span className="strix-muted">
                     {staged.check.manifest ? t('Unbekannt') : t('Unbekannt. Ältere Sicherungen nennen ihre Fassung nicht.')}
                   </span>
                 )}
@@ -414,13 +414,13 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                   <AlertTriangle size={16} strokeWidth={1.5} />
                   <span>
                     {t(
-                      'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Tyto startet dafür kurz neu.'
+                      'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Strix startet dafür kurz neu.'
                     )}{' '}
                     {data.beforeTarget.kind === 'folder'
-                      ? t('Vorher sichert Tyto den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.', {
+                      ? t('Vorher sichert Strix den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.', {
                           path: data.beforeTarget.path,
                         })
-                      : t('Vorher sichert Tyto den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.', {
+                      : t('Vorher sichert Strix den aktuellen Stand nach {path}. Eine frühere Datei dort wird ersetzt.', {
                           path: data.beforeTarget.path,
                         })}{' '}
                     {data.beforeTarget.encrypted && (
@@ -451,7 +451,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               </>
             )}
 
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               {staged.check.blockers.length === 0 && (
                 <button className="btn btn-danger" type="submit" disabled={locked || !password}>
                   {busy === 'start' ? (
@@ -503,7 +503,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                 autoComplete="off"
               />
             </div>
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button className="btn btn-primary" type="submit" disabled={locked || !passphrase}>
                 {busy === 'unlock' ? (
                   <Loader2 size={16} strokeWidth={1.5} className="spin" />
@@ -541,7 +541,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                         : t('Stand nach dem letzten Lauf.')}
                   <InfoHint
                     text={t(
-                      'Tyto liest den Ordner nicht laufend. Die Liste stammt aus dem letzten Lauf. Was danach von Hand entfernt oder dazugelegt wurde, steht hier nicht.'
+                      'Strix liest den Ordner nicht laufend. Die Liste stammt aus dem letzten Lauf. Was danach von Hand entfernt oder dazugelegt wurde, steht hier nicht.'
                     )}
                   />
                 </span>
@@ -562,7 +562,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                     {files.map((file) => (
                       <tr key={file.name}>
                         <td data-label="primary">
-                          <span className="tyto-inline-actions">
+                          <span className="strix-inline-actions">
                             <span className="ranking-mono">{file.name}</span>
                             {isEncryptedName(file.name) && (
                               <span className="badge-status badge-neutral">
@@ -577,7 +577,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                           <span className="sys-num">{formatBytes(locale, file.sizeBytes)}</span>
                         </td>
                         <td data-label="actions">
-                          <div className="actions tyto-actions-end">
+                          <div className="actions strix-actions-end">
                             <button
                               type="button"
                               className="btn btn-ghost btn-icon btn-sm"
@@ -637,7 +637,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                 if (file) void upload(file);
               }}
             />
-            <div className="tyto-form-actions">
+            <div className="strix-form-actions">
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -648,7 +648,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                 {t('Archiv hochladen')}
               </button>
               <span className="form-hint">
-                {t('Ein Archiv von Tyto (.tar.gz oder .tar.gz.gpg), höchstens {max}.', {
+                {t('Ein Archiv von Strix (.tar.gz oder .tar.gz.gpg), höchstens {max}.', {
                   max: formatBytes(locale, data.maxBytes),
                 })}
                 <InfoHint

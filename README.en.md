@@ -1,18 +1,18 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/tyto-logo-white.svg">
-  <img src="public/tyto-logo.svg" alt="Tyto" width="240">
+  <source media="(prefers-color-scheme: dark)" srcset="public/strix-logo-white.svg">
+  <img src="public/strix-logo.svg" alt="Strix" width="240">
 </picture>
 
 ### HAProxy with a web interface. One server, one command, done.
 
 Create domains, certificates and redirects in your browser.<br>
-Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself.
+Strix sets up HAProxy, Let's Encrypt and the base configuration by itself.
 
-[![Build](https://github.com/tjorvenhu/tyto/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/tjorvenhu/tyto/actions/workflows/image.yml)
+[![Build](https://github.com/tjorvenhu/strix/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/tjorvenhu/strix/actions/workflows/image.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
-[![Image](https://img.shields.io/badge/ghcr.io-tjorvenhu%2Ftyto-2a7d5f?logo=docker&logoColor=white)](https://github.com/tjorvenhu/tyto/pkgs/container/tyto)
+[![Image](https://img.shields.io/badge/ghcr.io-tjorvenhu%2Fstrix-2a7d5f?logo=docker&logoColor=white)](https://github.com/tjorvenhu/strix/pkgs/container/strix)
 ![Platforms](https://img.shields.io/badge/platform-linux%2Famd64%20%7C%20linux%2Farm64-555)
 ![HAProxy](https://img.shields.io/badge/HAProxy-LTS-1f6feb)
 
@@ -23,17 +23,17 @@ Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself.
 ---
 
 <p align="center">
-  <img src="docs/images/uebersicht.jpg" alt="The Tyto overview with live traffic, certificates and inventory" width="49%">
+  <img src="docs/images/uebersicht.jpg" alt="The Strix overview with live traffic, certificates and inventory" width="49%">
   <img src="docs/images/schutzregeln.jpg" alt="Protection rules: attack patterns, bans and bot check (German interface)" width="49%">
 </p>
 <p align="center">
   <img src="docs/images/ziele.jpg" alt="All targets in one list (German interface)" width="49%">
-  <img src="docs/images/fehlerseiten.jpg" alt="Error pages in Tyto with preview" width="49%">
+  <img src="docs/images/fehlerseiten.jpg" alt="Error pages in Strix with preview" width="49%">
 </p>
 
 ## Contents
 
-- [What is Tyto?](#what-is-tyto)
+- [What is Strix?](#what-is-strix)
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Installation](#installation)
@@ -55,16 +55,16 @@ Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself.
 - [Contributing](#contributing)
 - [License](#license)
 
-## What is Tyto?
+## What is Strix?
 
-Tyto is a web interface for [HAProxy](https://www.haproxy.org). It runs as a
+Strix is a web interface for [HAProxy](https://www.haproxy.org). It runs as a
 small Docker stack on the server that should be your reverse proxy. In the
-browser you decide which domain points where. Tyto writes the configuration,
+browser you decide which domain points where. Strix writes the configuration,
 has HAProxy check it, reloads and fetches the certificates.
 
 - **No configuration knowledge required.** A wizard guides you through the
-  setup. At the end, Tyto itself is reachable over HTTPS.
-- **`haproxy.cfg` stays the source of truth.** Tyto reads the file on every
+  setup. At the end, Strix itself is reachable over HTTPS.
+- **`haproxy.cfg` stays the source of truth.** Strix reads the file on every
   request and only writes between its own markers. Anything you add by hand
   next to them stays untouched.
 - **Safe changes.** HAProxy checks every change before it takes effect. If
@@ -102,9 +102,9 @@ has HAProxy check it, reloads and fetches the certificates.
 - See in the dialog where a domain currently points
 - Servers on a private network only: every certificate via DNS-01
 - Your own ACME server, for example step-ca on your network
-- Upload certificates if Tyto should not request any
+- Upload certificates if Strix should not request any
 - Add your own certificate authorities: targets with a certificate from an internal CA are verified instead of connected unverified
-- Your own DNS server: Tyto tells you the records instead of creating them
+- Your own DNS server: Strix tells you the records instead of creating them
 
 </td>
 </tr>
@@ -134,17 +134,17 @@ has HAProxy check it, reloads and fetches the certificates.
 - Versions of `haproxy.cfg`: the last 50 states, compare with today, restore
 - Audit log: who changed what and when, with filters and export (CSV, JSON Lines)
 - Audit log forwarding to a SIEM: syslog (UDP, TCP, TLS) and HTTP, for example Splunk HEC
-- Tyto updates on click or automatically, with tested versions of HAProxy and acme.sh
+- Strix updates on click or automatically, with tested versions of HAProxy and acme.sh
 - Daily backups, optionally encrypted, and restore from the web interface
 - High availability: a second server takes over configuration and certificates
 - Email alerts on outages, expiring certificates and errors
 - The same alerts to Slack, Mattermost, Discord, Microsoft Teams, Telegram or a signed webhook
 - API with tokens for scripts and other services
 - External monitoring: health endpoint with a verdict per check, metrics for Prometheus
-- MCP server: control Tyto from Claude and other AI clients
+- MCP server: control Strix from Claude and other AI clients
 - Web interface in German and English
 - Light and dark, following the system or set by hand
-- Your own logo, name and accent color to present Tyto as your own tool
+- Your own logo, name and accent color to present Strix as your own tool
 
 </td>
 </tr>
@@ -155,8 +155,8 @@ has HAProxy check it, reloads and fetches the certificates.
 On a Linux server with Docker, as root:
 
 ```bash
-mkdir -p /opt/tyto && cd /opt/tyto
-curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/tyto/main/docker-compose.yml
+mkdir -p /opt/strix && cd /opt/strix
+curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/strix/main/docker-compose.yml
 docker compose up -d
 ```
 
@@ -173,7 +173,7 @@ the rest.
 
 | What | Why |
 |---|---|
-| A **Linux** server, `amd64` or `arm64` | Tyto and HAProxy use the host network. That only works on Linux, not with Docker Desktop on Mac or Windows |
+| A **Linux** server, `amd64` or `arm64` | Strix and HAProxy use the host network. That only works on Linux, not with Docker Desktop on Mac or Windows |
 | **Docker** with the **Compose plugin** (Compose v2) | `docker compose version` shows whether it is installed. 2.20 or newer is recommended |
 | Ports **80** and **443** free | HAProxy listens there. For HTTP/3, also 443 over UDP |
 | Port **7080** reachable | For the setup. You can close it afterwards, see [Security](#security) |
@@ -189,7 +189,7 @@ connections and on traffic.
 
 | Container | Memory |
 |---|---|
-| Tyto (web interface, scheduler) | about 120 MB |
+| Strix (web interface, scheduler) | about 120 MB |
 | HAProxy | about 95 MB |
 | Postgres | about 35 MB |
 | **Total** | **about 250 MB** |
@@ -217,16 +217,16 @@ On Debian and Ubuntu, Docker's official script works too:
 curl -fsSL https://get.docker.com | sh
 ```
 
-**2. Create a folder for Tyto** and change into it:
+**2. Create a folder for Strix** and change into it:
 
 ```bash
-mkdir -p /opt/tyto && cd /opt/tyto
+mkdir -p /opt/strix && cd /opt/strix
 ```
 
 **3. Download `docker-compose.yml`:**
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/tyto/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/strix/main/docker-compose.yml
 ```
 
 <details>
@@ -236,48 +236,48 @@ Create the file with `nano docker-compose.yml` and paste this. The full
 version with comments is [`docker-compose.yml`](docker-compose.yml).
 
 ```yaml
-name: tyto
+name: strix
 
 services:
-  tyto:
-    image: ${TYTO_IMAGE:-ghcr.io/tjorvenhu/tyto:latest}
-    container_name: tyto
+  strix:
+    image: ${STRIX_IMAGE:-ghcr.io/tjorvenhu/strix:latest}
+    container_name: strix
     restart: unless-stopped
     network_mode: host
     environment:
-      PORT: ${TYTO_PORT:-7080}
-      HOSTNAME: ${TYTO_BIND:-0.0.0.0}
+      PORT: ${STRIX_PORT:-7080}
+      HOSTNAME: ${STRIX_BIND:-0.0.0.0}
       TZ: ${TZ:-Europe/Berlin}
-      TYTO_ACME_SERVER: ${TYTO_ACME_SERVER:-letsencrypt}
+      STRIX_ACME_SERVER: ${STRIX_ACME_SERVER:-letsencrypt}
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - ${TYTO_STORAGE:-./data}/tyto:/data
-      - ${TYTO_STORAGE:-./data}/haproxy:/etc/haproxy
-      - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
-      - ${TYTO_STORAGE:-./data}/log:/var/log/haproxy
-      - ${TYTO_STORAGE:-./data}/acme:/root/.acme.sh
-      - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
+      - ${STRIX_STORAGE:-./data}/strix:/data
+      - ${STRIX_STORAGE:-./data}/haproxy:/etc/haproxy
+      - ${STRIX_STORAGE:-./data}/run/haproxy:/run/haproxy
+      - ${STRIX_STORAGE:-./data}/log:/var/log/haproxy
+      - ${STRIX_STORAGE:-./data}/acme:/root/.acme.sh
+      - ${STRIX_STORAGE:-./data}/run/postgres:/var/run/postgresql
       - /var/run/docker.sock:/var/run/docker.sock
 
   postgres:
     image: postgres:17-alpine
-    container_name: tyto-postgres
+    container_name: strix-postgres
     restart: unless-stopped
     network_mode: none
     command: >-
       postgres -c listen_addresses='' -c shared_buffers=32MB -c max_connections=20
       -c max_worker_processes=4 -c max_parallel_workers=0 -c autovacuum_max_workers=1 -c jit=off
     environment:
-      POSTGRES_DB: tyto
-      POSTGRES_USER: tyto
+      POSTGRES_DB: strix
+      POSTGRES_USER: strix
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
-      - ${TYTO_STORAGE:-./data}/postgres:/var/lib/postgresql/data
-      - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
+      - ${STRIX_STORAGE:-./data}/postgres:/var/lib/postgresql/data
+      - ${STRIX_STORAGE:-./data}/run/postgres:/var/run/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tyto -d tyto"]
+      test: ["CMD-SHELL", "pg_isready -U strix -d strix"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -285,17 +285,17 @@ services:
 
   haproxy:
     image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
-    container_name: tyto-haproxy
+    container_name: strix-haproxy
     restart: unless-stopped
     network_mode: host
     user: root
     command: ["haproxy", "-f", "/etc/haproxy/haproxy.cfg", "-S", "/run/haproxy/master.sock"]
     depends_on:
-      tyto:
+      strix:
         condition: service_healthy
     volumes:
-      - ${TYTO_STORAGE:-./data}/haproxy:/etc/haproxy:ro
-      - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
+      - ${STRIX_STORAGE:-./data}/haproxy:/etc/haproxy:ro
+      - ${STRIX_STORAGE:-./data}/run/haproxy:/run/haproxy
     ulimits:
       nofile:
         soft: 65536
@@ -313,7 +313,7 @@ services:
 For example, a different port for the web interface:
 
 ```bash
-echo "TYTO_PORT=9000" > .env
+echo "STRIX_PORT=9000" > .env
 ```
 
 All values are listed under [Configuration](#configuration).
@@ -324,52 +324,52 @@ All values are listed under [Configuration](#configuration).
 docker compose up -d
 ```
 
-On the first start, Docker pulls three images and Tyto sets up HAProxy. This
+On the first start, Docker pulls three images and Strix sets up HAProxy. This
 takes about a minute. To check that everything runs:
 
 ```bash
 docker compose ps
 ```
 
-All three containers should show `running`, and `tyto` also `healthy`.
+All three containers should show `running`, and `strix` also `healthy`.
 
 **6. Open it in your browser:** `http://<server-ip>:7080`. Continue with
 [First steps](#first-steps).
 
 > [!NOTE]
-> All data then lives in `/opt/tyto/data`: configuration, certificates and
+> All data then lives in `/opt/strix/data`: configuration, certificates and
 > database. Back up this folder and you have everything.
 
 ### Option 2: Install script
 
 For a fresh Debian or Ubuntu server. The script installs Docker if it is
 missing, checks ports 80 and 443, downloads `docker-compose.yml` and starts
-Tyto. As root:
+Strix. As root:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh
 ```
 
 At the end it prints the address of the web interface. Running it again
-updates Tyto without touching data or settings.
+updates Strix without touching data or settings.
 
 <details>
 <summary><b>Script options</b></summary>
 
 | Option | Variable | Default | Meaning |
 |---|---|---|---|
-| `--dir DIR` | `TYTO_DIR` | `/opt/tyto` | Installation folder |
-| `--storage DIR` | `TYTO_STORAGE` | `<dir>/data` | Data folder, for example on a separate disk |
-| `--port PORT` | `TYTO_PORT` | `7080` | Port of the web interface |
-| `--image IMAGE` | `TYTO_IMAGE` | `ghcr.io/tjorvenhu/tyto:latest` | A different Tyto image |
-| `--force` | `TYTO_FORCE=1` | | Start even if port 80 or 443 is in use |
-| `--yes` | `TYTO_YES=1` | | Do not ask, use the defaults |
-| `--uninstall` | | | Remove Tyto again, see [Uninstall](#uninstall) |
+| `--dir DIR` | `STRIX_DIR` | `/opt/strix` | Installation folder |
+| `--storage DIR` | `STRIX_STORAGE` | `<dir>/data` | Data folder, for example on a separate disk |
+| `--port PORT` | `STRIX_PORT` | `7080` | Port of the web interface |
+| `--image IMAGE` | `STRIX_IMAGE` | `ghcr.io/tjorvenhu/strix:latest` | A different Strix image |
+| `--force` | `STRIX_FORCE=1` | | Start even if port 80 or 443 is in use |
+| `--yes` | `STRIX_YES=1` | | Do not ask, use the defaults |
+| `--uninstall` | | | Remove Strix again, see [Uninstall](#uninstall) |
 
 Example with options:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh -s -- --dir /srv/tyto --port 9000
+curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh -s -- --dir /srv/strix --port 9000
 ```
 
 The first installation decides where the data lives. Running the script again
@@ -379,12 +379,12 @@ does not change that.
 
 ### Option 3: Portainer, Dockge and other UIs
 
-Tyto is a regular Compose stack. Create a new stack in your UI and paste the
+Strix is a regular Compose stack. Create a new stack in your UI and paste the
 contents of [`docker-compose.yml`](docker-compose.yml).
 
 > [!IMPORTANT]
-> Set the variable `TYTO_STORAGE` to a fixed path, for example
-> `/opt/tyto/data`. Without it, the UI stores the data relative to its own
+> Set the variable `STRIX_STORAGE` to a fixed path, for example
+> `/opt/strix/data`. Without it, the UI stores the data relative to its own
 > working folder, where it is hard to find and to back up.
 
 ### Corporate networks: firewall and proxy
@@ -408,8 +408,8 @@ Plus DNS (53), NTP (123 UDP), if mail is set up, the SMTP server (587 or
 SIEM. Allow hosts by name, not by IP address: they sit behind CDNs with
 changing addresses.
 
-Behind a proxy, the Docker engine needs it for the images, and the `tyto`
-container needs it for its own requests. Tyto only honors `HTTPS_PROXY`
+Behind a proxy, the Docker engine needs it for the images, and the `strix`
+container needs it for its own requests. Strix only honors `HTTPS_PROXY`
 together with `NODE_USE_ENV_PROXY=1`. The full list with the
 purpose of each host and the proxy setup is in
 [`docs/betrieb.md`](docs/betrieb.md#ausgehende-verbindungen-firmennetz-firewall-proxy)
@@ -421,25 +421,25 @@ After the start, `http://<server-ip>:7080` opens the wizard:
 
 | Step | What happens |
 |---|---|
-| **1. Account** | You create the first account to manage Tyto |
+| **1. Account** | You create the first account to manage Strix |
 | **2. Reachability** | Reachable from the internet or only on your private network? This decides how certificates are issued |
 | **3. DNS** (private network only) | Cloudflare or Hetzner with an API token, if you like your own name server (RFC 2136) or Infoblox. Without such a provider you choose your own ACME server or upload certificates |
-| **4. Address** | The domain for Tyto itself, for example `tyto.example.org`. Tyto shows the required DNS record |
-| **5. Set up** | Tyto issues the certificate and is reachable over HTTPS afterwards |
+| **4. Address** | The domain for Strix itself, for example `strix.example.org`. Strix shows the required DNS record |
+| **5. Set up** | Strix issues the certificate and is reachable over HTTPS afterwards |
 
 Everything else has its own page: email under "Notifications", DNS providers under "DNS", your own ACME server under "Certificates".
 
-When you then open Tyto at its own address for the first time, a dialog offers to set up a passkey or a second factor. Only there, because your password manager then saves the sign-in for the right address.
+When you then open Strix at its own address for the first time, a dialog offers to set up a passkey or a second factor. Only there, because your password manager then saves the sign-in for the right address.
 
 If a step fails, the account stays. You can change your input and try again,
 or continue later: the overview reminds you.
 
 **Afterwards:** "Create target" asks for two things: the domain and the service
-behind it. Tyto takes care of certificate and configuration.
+behind it. Strix takes care of certificate and configuration.
 
 > [!TIP]
 > To try things out without using your Let's Encrypt rate limits, set
-> `TYTO_ACME_SERVER=letsencrypt_test` in `.env`. The certificates are not
+> `STRIX_ACME_SERVER=letsencrypt_test` in `.env`. The certificates are not
 > trusted then, but every step can be tested.
 
 ## Configuration
@@ -450,13 +450,13 @@ After a change: `docker compose up -d`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TYTO_PORT` | `7080` | Port of the web interface |
-| `TYTO_BIND` | `0.0.0.0` | Address the web interface listens on. With `127.0.0.1` it is only reachable through its domain |
-| `TYTO_STORAGE` | `./data` | Folder for all data on the server |
+| `STRIX_PORT` | `7080` | Port of the web interface |
+| `STRIX_BIND` | `0.0.0.0` | Address the web interface listens on. With `127.0.0.1` it is only reachable through its domain |
+| `STRIX_STORAGE` | `./data` | Folder for all data on the server |
 | `TZ` | `Europe/Berlin` | Time zone for display and scheduled updates |
-| `TYTO_ACME_SERVER` | `letsencrypt` | Default certificate authority: `letsencrypt`, `letsencrypt_test`, `zerossl` or the URL of an ACME directory. An ACME server set under "General" takes precedence |
-| `HAPROXY_IMAGE` | `haproxy:3.4.9` | HAProxy image. Tyto never replaces an image from another repository |
-| `TYTO_IMAGE` | `ghcr.io/tjorvenhu/tyto:latest` | Tyto image |
+| `STRIX_ACME_SERVER` | `letsencrypt` | Default certificate authority: `letsencrypt`, `letsencrypt_test`, `zerossl` or the URL of an ACME directory. An ACME server set under "General" takes precedence |
+| `HAPROXY_IMAGE` | `haproxy:3.4.9` | HAProxy image. Strix never replaces an image from another repository |
+| `STRIX_IMAGE` | `ghcr.io/tjorvenhu/strix:latest` | Strix image |
 
 Everything else is configured in the web interface, under "Settings" and
 "Access".
@@ -472,7 +472,7 @@ switch it on.**
 | **Attack patterns** | Rejects requests with 403 that look like a break-in: paths such as `/.env` and `/.git`, attempts to leave the directory, known attacks in the parameters, scanners that name themselves. "Log only" writes hits to the log and rejects nothing |
 | **Temporary bans** | Bans an address for 10 minutes, 1 hour or 24 hours after several hits |
 | **Suspicious behavior** | Bans addresses that guess passwords (many failed logins) or look for vulnerabilities (many pages that do not exist) |
-| **Public blocklists** | Rejects addresses listed by [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/), by [blocklist.de](https://www.blocklist.de/) or in the list of [Tor exits](https://check.torproject.org/). Tyto fetches every list you switch on once a day |
+| **Public blocklists** | Rejects addresses listed by [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/), by [blocklist.de](https://www.blocklist.de/) or in the list of [Tor exits](https://check.torproject.org/). Strix fetches every list you switch on once a day |
 | **Bot check** | New visitors first solve a small computing task in the browser: for selected targets, during surges or for everyone |
 
 > [!WARNING]
@@ -491,21 +491,21 @@ Details are in [`docs/schutzregeln.md`](docs/schutzregeln.md) (German).
 
 ## Control with Claude (MCP)
 
-Tyto ships an MCP server. You can control it from Claude (Claude Code, Claude
+Strix ships an MCP server. You can control it from Claude (Claude Code, Claude
 Desktop, claude.ai) and other MCP clients: list, create, change and remove
 targets, TCP forwards and groups, and read certificates, system status,
 statistics and DNS zones.
 
-1. In Tyto, create an API key under **"API & MCP"**. These are the same keys as
+1. In Strix, create an API key under **"API & MCP"**. These are the same keys as
    for the API.
 2. Connect your client, for Claude Code for example:
 
    ```bash
-   claude mcp add --scope user --transport http tyto https://tyto.example.org/api/mcp \
-     --header "Authorization: Bearer tyto_…"
+   claude mcp add --scope user --transport http strix https://strix.example.org/api/mcp \
+     --header "Authorization: Bearer strix_…"
    ```
 
-Ready-made configurations for other clients are on the same page in Tyto, ready
+Ready-made configurations for other clients are on the same page in Strix, ready
 to copy. Details in [`docs/mcp.md`](docs/mcp.md) (German).
 
 > [!WARNING]
@@ -514,7 +514,7 @@ to copy. Details in [`docs/mcp.md`](docs/mcp.md) (German).
 > trust with that.
 
 > [!NOTE]
-> Claude Desktop and claude.ai connect from Anthropic's cloud, so Tyto must be
+> Claude Desktop and claude.ai connect from Anthropic's cloud, so Strix must be
 > reachable over HTTPS from the internet. Claude Code connects from your own
 > machine and works on a private network too.
 
@@ -525,34 +525,34 @@ Three containers and one folder for the data:
 ```mermaid
 flowchart LR
     Visitors([Visitors]) -->|80, 443| HAProxy
-    Admin([You in the browser]) -->|7080 or via its own domain| Tyto
+    Admin([You in the browser]) -->|7080 or via its own domain| Strix
 
     subgraph Server["Your server"]
-        HAProxy["tyto-haproxy<br/>official HAProxy image"]
-        Tyto["tyto<br/>web interface, acme.sh"]
-        Postgres[("tyto-postgres<br/>no network")]
+        HAProxy["strix-haproxy<br/>official HAProxy image"]
+        Strix["strix<br/>web interface, acme.sh"]
+        Postgres[("strix-postgres<br/>no network")]
         Data[("data/")]
     end
 
-    Tyto -->|Docker socket: check, reload, updates| HAProxy
-    Tyto -->|Unix socket| Postgres
+    Strix -->|Docker socket: check, reload, updates| HAProxy
+    Strix -->|Unix socket| Postgres
     HAProxy --> Targets([Your services])
-    Tyto --- Data
+    Strix --- Data
     HAProxy --- Data
 ```
 
 | Container | Role |
 |---|---|
-| `tyto` | The web interface. Writes `haproxy.cfg`, fetches certificates with acme.sh, collects statistics |
-| `tyto-haproxy` | The official HAProxy image. Accepts traffic on ports 80 and 443 |
-| `tyto-postgres` | The database: accounts, settings, history. No network, reachable only through a Unix socket |
+| `strix` | The web interface. Writes `haproxy.cfg`, fetches certificates with acme.sh, collects statistics |
+| `strix-haproxy` | The official HAProxy image. Accepts traffic on ports 80 and 443 |
+| `strix-postgres` | The database: accounts, settings, history. No network, reachable only through a Unix socket |
 
 <details>
 <summary><b>What is inside <code>data/</code></b></summary>
 
 | Subfolder | Contents |
 |---|---|
-| `tyto/` | Keys and secrets of Tyto. The key in there must never change |
+| `strix/` | Keys and secrets of Strix. The key in there must never change |
 | `haproxy/` | `haproxy.cfg`, certificates, error pages |
 | `acme/` | acme.sh with account and renewal entries |
 | `postgres/` | The database |
@@ -565,39 +565,39 @@ flowchart LR
 
 ### Updating
 
-In the web interface under **"Updates"**. Only Tyto itself is updated. Every
-Tyto release ships fixed, tested versions of HAProxy and acme.sh and switches
+In the web interface under **"Updates"**. Only Strix itself is updated. Every
+Strix release ships fixed, tested versions of HAProxy and acme.sh and switches
 both to them after starting. New versions of these components therefore arrive
-with the next Tyto update, not on their own. A new HAProxy checks the existing
+with the next Strix update, not on their own. A new HAProxy checks the existing
 configuration before the switch. If it does not start, the old one keeps
 running.
 
-**Automatically:** once a day at a fixed time, Tyto installs a new image of
+**Automatically:** once a day at a fixed time, Strix installs a new image of
 itself if there is one (default: on). The interface is unreachable for about a
 minute, HAProxy for a few seconds.
 
-If you run HAProxy from your own image (`HAPROXY_IMAGE` in `.env`), Tyto does
+If you run HAProxy from your own image (`HAPROXY_IMAGE` in `.env`), Strix does
 not replace that container. A newer version installed by hand stays as well.
 
 Manually:
 
 ```bash
-cd /opt/tyto
+cd /opt/strix
 docker compose pull && docker compose up -d
 ```
 
 **Installations from before the project was renamed** keep running with their old
 Compose file after an image update. The current install script switches
-containers, folder (now `/opt/tyto`) and `.env` over. A folder you chose yourself
+containers, folder (now `/opt/strix`) and `.env` over. A folder you chose yourself
 stays. Your targets are briefly unreachable during the switch.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh
 ```
 
 Metrics and API fields already have new names after the image update, metrics
-start with `tyto_`. You have to adjust dashboards, alerts and scripts that use
-the old names. The new names are in [`docs/tyto-api.md`](docs/tyto-api.md)
+start with `strix_`. You have to adjust dashboards, alerts and scripts that use
+the old names. The new names are in [`docs/strix-api.md`](docs/strix-api.md)
 (German).
 
 If you used CrowdSec, it is taken out of `haproxy.cfg` on the first start, and its data stays in `data/crowdsec` until you delete it.
@@ -605,11 +605,11 @@ The install script removes its two containers.
 
 ### Backups
 
-Under **"Backup"**, set a folder on the server. Tyto then backs up daily or on
+Under **"Backup"**, set a folder on the server. Strix then backs up daily or on
 demand: database, keys, HAProxy with certificates, and acme.sh.
 
 **Encryption:** on the same page, under "Encryption", enter a backup
-passphrase. From then on Tyto encrypts every archive with gpg (AES-256), and
+passphrase. From then on Strix encrypts every archive with gpg (AES-256), and
 the file is named `….tar.gz.gpg`. This is recommended whenever the folder is on
 a network share or another server.
 
@@ -622,41 +622,41 @@ a network share or another server.
 ### Restoring
 
 **From the web interface:** under "Backup", card "Restore backup". Pick an
-archive or upload one, for example when moving to a new server. Tyto decrypts
+archive or upload one, for example when moving to a new server. Strix decrypts
 an encrypted archive with the stored backup passphrase and asks for it if none
-is stored or it does not match. Tyto backs up the current state first and
+is stored or it does not match. Strix backs up the current state first and
 restores it if a step fails.
 
 <details>
-<summary><b>Manually</b>, when Tyto is not running</summary>
+<summary><b>Manually</b>, when Strix is not running</summary>
 
-On a server with Docker, in a folder with `docker-compose.yml` where Tyto is
-not running yet. Here `/opt/tyto`, with the backup in `/srv/tyto-backup`:
+On a server with Docker, in a folder with `docker-compose.yml` where Strix is
+not running yet. Here `/opt/strix`, with the backup in `/srv/strix-backup`:
 
 ```bash
-cd /opt/tyto
+cd /opt/strix
 
 # 1. Unpack the archive
-mkdir /tmp/tyto-restore
-tar -xzf /srv/tyto-backup/tyto-backup-YYYYMMDD-HHMMSS.tar.gz -C /tmp/tyto-restore
+mkdir /tmp/strix-restore
+tar -xzf /srv/strix-backup/strix-backup-YYYYMMDD-HHMMSS.tar.gz -C /tmp/strix-restore
 
 #    For an encrypted archive (….tar.gz.gpg), decrypt it first instead:
 #    read -rsp 'Backup passphrase: ' KEY && echo
 #    printf '%s\n' "$KEY" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
-#      -o /tmp/tyto-backup.tar.gz -d /srv/tyto-backup/tyto-backup-YYYYMMDD-HHMMSS.tar.gz.gpg
+#      -o /tmp/strix-backup.tar.gz -d /srv/strix-backup/strix-backup-YYYYMMDD-HHMMSS.tar.gz.gpg
 #    unset KEY
-#    tar -xzf /tmp/tyto-backup.tar.gz -C /tmp/tyto-restore && rm /tmp/tyto-backup.tar.gz
+#    tar -xzf /tmp/strix-backup.tar.gz -C /tmp/strix-restore && rm /tmp/strix-backup.tar.gz
 
 # 2. Start only the database and import it
 docker compose up -d --wait postgres
-docker exec -i tyto-postgres psql -U tyto -d tyto -q -v ON_ERROR_STOP=1 < /tmp/tyto-restore/database.sql
+docker exec -i strix-postgres psql -U strix -d strix -q -v ON_ERROR_STOP=1 < /tmp/strix-restore/database.sql
 
 # 3. Put keys, HAProxy and acme.sh into the data folder
-mkdir -p data/tyto data/haproxy data/acme
-cp -a /tmp/tyto-restore/data/. data/tyto/
-cp -a /tmp/tyto-restore/haproxy/. data/haproxy/
-cp -a /tmp/tyto-restore/.acme.sh/. data/acme/
-rm -rf /tmp/tyto-restore
+mkdir -p data/strix data/haproxy data/acme
+cp -a /tmp/strix-restore/data/. data/strix/
+cp -a /tmp/strix-restore/haproxy/. data/haproxy/
+cp -a /tmp/strix-restore/.acme.sh/. data/acme/
+rm -rf /tmp/strix-restore
 
 # 4. Start
 docker compose up -d
@@ -671,14 +671,14 @@ Accounts, settings, targets and certificates are back afterwards.
 To put the data folder somewhere else:
 
 ```bash
-cd /opt/tyto
+cd /opt/strix
 docker compose down
-mv data /srv/tyto-data
-echo "TYTO_STORAGE=/srv/tyto-data" >> .env
+mv data /srv/strix-data
+echo "STRIX_STORAGE=/srv/strix-data" >> .env
 docker compose up -d
 ```
 
-Moving to another server is easiest with a backup: install Tyto there and
+Moving to another server is easiest with a backup: install Strix there and
 upload the archive under "Backup".
 
 ### High availability
@@ -702,7 +702,7 @@ can be changed on the replica. The first sync also replaces its accounts: from
 then on you sign in there with an account of the primary node.
 
 > [!IMPORTANT]
-> Tyto syncs, it does not fail over. Which server holds the shared address is
+> Strix syncs, it does not fail over. Which server holds the shared address is
 > decided by keepalived or a load balancer in front. Statistics, logs, audit log,
 > backups and updates stay per server, and so do the temporary bans of the
 > protection rules. Setup, a keepalived example and all limits:
@@ -710,18 +710,18 @@ then on you sign in there with an account of the primary node.
 
 ### Forgotten password
 
-If the Tyto address and an SMTP account are set up, the login page sends a link
+If the Strix address and an SMTP account are set up, the login page sends a link
 by email. If the authenticator app is lost, one of the recovery codes replaces
 the code from the app when signing in ("Use a recovery code"). Afterwards, create
 new codes under "Account" or set up the second factor again. If the codes are
 gone too, or there is no email, run on the server:
 
 ```bash
-docker exec -it tyto tyto-admin reset-password admin@example.org
+docker exec -it strix strix-admin reset-password admin@example.org
 ```
 
 This sets a new password, turns off the account's second factor (its recovery
-codes become invalid) and removes its passkeys. `docker exec -it tyto tyto-admin users` lists all accounts.
+codes become invalid) and removes its passkeys. `docker exec -it strix strix-admin users` lists all accounts.
 
 ### Uninstall
 
@@ -729,15 +729,15 @@ codes become invalid) and removes its passkeys. `docker exec -it tyto tyto-admin
 `--keep-data` the data stays.
 
 ```bash
-sh /opt/tyto/install.sh --uninstall
+sh /opt/strix/install.sh --uninstall
 ```
 
 **With Compose only:**
 
 ```bash
-cd /opt/tyto
+cd /opt/strix
 docker compose down
-cd / && rm -rf /opt/tyto   # also deletes all data and certificates
+cd / && rm -rf /opt/strix   # also deletes all data and certificates
 docker image prune -a      # optional: remove images that are no longer used
 ```
 
@@ -745,19 +745,19 @@ Docker itself and other containers stay untouched in both cases.
 
 ## Security
 
-What you should know before running Tyto in production:
+What you should know before running Strix in production:
 
 1. **Close port 7080.** As long as the web interface has no domain of its own,
    it speaks unencrypted HTTP on port 7080. Open it in your firewall only for
-   your own address. Once Tyto is reachable through its domain:
+   your own address. Once Strix is reachable through its domain:
 
    ```bash
-   echo "TYTO_BIND=127.0.0.1" >> .env && docker compose up -d
+   echo "STRIX_BIND=127.0.0.1" >> .env && docker compose up -d
    ```
 
    Port 7080 is then no longer reachable from outside.
-2. **The Docker socket is mounted.** Tyto uses it to check the configuration,
-   read logs and install updates. Anyone who can log in to Tyto therefore has
+2. **The Docker socket is mounted.** Strix uses it to check the configuration,
+   read logs and install updates. Anyone who can log in to Strix therefore has
    access to the server. Hand out accounts accordingly and enable the second
    factor.
 3. **The data folder contains private keys.** The install script makes it
@@ -765,9 +765,9 @@ What you should know before running Tyto in production:
    start does the same:
 
    ```bash
-   chmod 700 /opt/tyto/data
+   chmod 700 /opt/strix/data
    ```
-4. **Tyto does not open firewalls.** A TCP forward is only reachable from
+4. **Strix does not open firewalls.** A TCP forward is only reachable from
    outside once the server's firewall and your provider's firewall allow the
    port.
 
@@ -794,10 +794,10 @@ with `systemctl disable --now apache2`. Then `docker compose up -d`.
 <summary><b>The web interface does not open</b></summary>
 
 1. Are the containers running? `docker compose ps`
-2. What does Tyto say? `docker compose logs --tail 100 tyto`
+2. What does Strix say? `docker compose logs --tail 100 strix`
 3. Does the firewall allow port 7080? Many providers have an additional
    firewall in their console.
-4. Did you set `TYTO_BIND=127.0.0.1` and the domain no longer works? Remove the
+4. Did you set `STRIX_BIND=127.0.0.1` and the domain no longer works? Remove the
    line from `.env` and run `docker compose up -d`. The web interface is then
    reachable on port 7080 again.
 
@@ -816,15 +816,15 @@ with `systemctl disable --now apache2`. Then `docker compose up -d`.
   source under "Issuance". Your own ACME server and name servers appear in
   enterprise mode ("General").
 - **Too many attempts?** Let's Encrypt limits failed requests. Use
-  `TYTO_ACME_SERVER=letsencrypt_test` for testing.
+  `STRIX_ACME_SERVER=letsencrypt_test` for testing.
 - The steps of every operation, with the exact message, are under "Logs".
 
 </details>
 
 <details>
-<summary><b>Does Tyto run on Docker Desktop for Mac or Windows?</b></summary>
+<summary><b>Does Strix run on Docker Desktop for Mac or Windows?</b></summary>
 
-No. Tyto and HAProxy need the host network (`network_mode: host`), which only
+No. Strix and HAProxy need the host network (`network_mode: host`), which only
 exists on Linux. For development there is a separate stack that also runs on
 Docker Desktop, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -858,16 +858,16 @@ explains for almost every decision why it was made.
 
 ## Contributing
 
-Bug reports and ideas are welcome as an [issue](https://github.com/tjorvenhu/tyto/issues).
-How to develop Tyto locally, run the tests and build the image is described in
+Bug reports and ideas are welcome as an [issue](https://github.com/tjorvenhu/strix/issues).
+How to develop Strix locally, run the tests and build the image is described in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 
 Copyright (C) 2026 Tjorven Hüther
 
-Tyto is free software under the [GNU Affero General Public License,
-version 3](LICENSE) (AGPL-3.0). Anyone may use, modify and share Tyto. If you
+Strix is free software under the [GNU Affero General Public License,
+version 3](LICENSE) (AGPL-3.0). Anyone may use, modify and share Strix. If you
 distribute a modified version or offer it to others over a network, you must
 make the source code of that version available to them under the same license.
 There is no warranty.
@@ -876,14 +876,14 @@ There is no warranty.
 <summary><b>Third-party licenses</b></summary>
 
 - The bundled country table comes from [DB-IP](https://db-ip.com)
-  ("IP to Country Lite", CC BY 4.0). Tyto fetches new versions from there.
+  ("IP to Country Lite", CC BY 4.0). Strix fetches new versions from there.
 - The flags come from [`flag-icons`](https://github.com/lipis/flag-icons) (MIT).
 - The Hetzner and Cloudflare logos come from
   [Simple Icons](https://simpleicons.org) (CC0). The trademarks belong to their
-  owners. Tyto is not affiliated with either of them.
-- Infoblox and BIND are trademarks of their owners. Tyto talks to their
+  owners. Strix is not affiliated with either of them.
+- Infoblox and BIND are trademarks of their owners. Strix talks to their
   interfaces and is not affiliated with either of them.
 - HAProxy is a trademark of its owner. Its logo appears in the web interface only
-  to identify the program. Tyto is not affiliated with the owner.
+  to identify the program. Strix is not affiliated with the owner.
 
 </details>

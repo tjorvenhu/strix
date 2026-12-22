@@ -13,7 +13,7 @@ import { TEST_DATABASE_URL, announceSkip, createTestSchema, dropTestSchema } fro
  * (`tests/helpers/test-database.ts`).
  */
 
-const SCHEMA = `tyto_test_sync_${process.pid}`;
+const SCHEMA = `strix_test_sync_${process.pid}`;
 
 type Store = typeof import('@/lib/sync/store');
 type Driver = typeof import('@/lib/db/postgres-driver');
@@ -26,8 +26,8 @@ if (!TEST_DATABASE_URL) announceSkip('tests/sync/store');
 
 suite('Abgleich: Datenbank', () => {
   beforeAll(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-sync-store-'));
-    process.env.TYTO_DATA_DIR = dataDir;
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-sync-store-'));
+    process.env.STRIX_DATA_DIR = dataDir;
     await createTestSchema(SCHEMA);
     driver = await import('@/lib/db/postgres-driver');
     store = await import('@/lib/sync/store');
@@ -36,7 +36,7 @@ suite('Abgleich: Datenbank', () => {
   afterAll(async () => {
     await driver.closeDatabase();
     await dropTestSchema(SCHEMA);
-    delete process.env.TYTO_DATA_DIR;
+    delete process.env.STRIX_DATA_DIR;
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -56,7 +56,7 @@ suite('Abgleich: Datenbank', () => {
   });
 
   it('hält den Kopplungsschlüssel verschlüsselt', async () => {
-    const key = 'tytosync_' + 'k'.repeat(43);
+    const key = 'strixsync_' + 'k'.repeat(43);
     await store.updateSyncSettings({ pairingKey: store.sealKey(key) });
     const stored = (await store.getSyncSettings()).pairingKey!;
     expect(stored).not.toContain(key);
@@ -69,7 +69,7 @@ suite('Abgleich: Datenbank', () => {
   it('führt Gegenstellen einzeln, damit Zustand und Anlegen einander nicht überschreiben', async () => {
     const data = {
       url: 'http://10.0.0.2:7080',
-      key: store.sealKey('tytosync_' + 'a'.repeat(43)),
+      key: store.sealKey('strixsync_' + 'a'.repeat(43)),
       nodeId: 'b'.repeat(32),
       addedAt: new Date().toISOString(),
       lastCheckAt: null,
@@ -78,7 +78,7 @@ suite('Abgleich: Datenbank', () => {
       lastSyncAt: null,
       lastError: null,
       warnings: [],
-      tytoVersion: null,
+      strixVersion: null,
       haproxyVersion: null,
     };
     const a = await store.createPeer({ ...data, name: 'proxy02' });

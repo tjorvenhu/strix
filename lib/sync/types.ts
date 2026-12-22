@@ -10,7 +10,7 @@
 import { msgid } from '../i18n/translate';
 
 /**
- * `single`: die Vorgabe, Tyto verwaltet eine Maschine und spricht mit keiner
+ * `single`: die Vorgabe, Strix verwaltet eine Maschine und spricht mit keiner
  * anderen. `primary`: hier wird geändert, der Stand geht an die Folgeknoten.
  * `replica`: nimmt den Stand eines Hauptknotens an und ändert selbst nichts
  * daran.
@@ -41,7 +41,7 @@ export interface NodeReport {
   nodeId: string;
   name: string;
   role: SyncRole;
-  tytoVersion: string;
+  strixVersion: string;
   /** `null` heißt unbekannt (HAProxy antwortet gerade nicht), nicht „keins". */
   haproxyVersion: string | null;
   /** Art der Installation: `internal` oder `public`. */
@@ -105,7 +105,7 @@ export type NodeAnswer =
  * der Sprache des Betrachters.
  */
 export type SyncWarning =
-  | { code: 'tyto_version'; here: string; there: string }
+  | { code: 'strix_version'; here: string; there: string }
   | { code: 'haproxy_version'; here: string; there: string }
   /** Verweise und Sonderdateien, die nicht übertragen werden. */
   | { code: 'skipped'; count: number };

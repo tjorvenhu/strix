@@ -172,7 +172,7 @@ describe('usableGap', () => {
   });
 
   it('eine zu große Lücke ist kein Fünf-Minuten-Fenster mehr', () => {
-    // Stand Tyto dazwischen, ergäbe die Differenz eine saubere Summe
+    // Stand Strix dazwischen, ergäbe die Differenz eine saubere Summe
     // über die ganze Auszeit — gezeichnet als EIN Balken wäre das eine Spitze,
     // die es nie gab.
     expect(usableGap({ at: 0 }, MAX_GAP_MS + 1)).toBeNull();

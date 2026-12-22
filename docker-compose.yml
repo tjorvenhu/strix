@@ -1,83 +1,83 @@
-# Tyto: HAProxy mit Weboberfläche.
+# Strix: HAProxy mit Weboberfläche.
 #
 #   docker compose up -d
 #
 # Danach ist die Oberfläche unter http://<adresse-des-servers>:7080 erreichbar
 # und fragt nach dem ersten Konto. HAProxy, die Grundkonfiguration und acme.sh
-# richtet Tyto beim ersten Start selbst ein.
+# richtet Strix beim ersten Start selbst ein.
 #
-# Tyto und HAProxy laufen im Netz des Hosts. HAProxy braucht das für
-# TCP-Weiterleitungen auf beliebigen Ports, Tyto für die ACME-Challenge
+# Strix und HAProxy laufen im Netz des Hosts. HAProxy braucht das für
+# TCP-Weiterleitungen auf beliebigen Ports, Strix für die ACME-Challenge
 # (127.0.0.1:8888) und um zu sehen, welche Ports auf dem Server belegt sind.
-# Das geht nur unter Linux. Postgres, die Datenbank von Tyto, hat gar kein Netz:
-# Tyto erreicht es über einen Unix-Socket in einem geteilten Ordner.
+# Das geht nur unter Linux. Postgres, die Datenbank von Strix, hat gar kein Netz:
+# Strix erreicht es über einen Unix-Socket in einem geteilten Ordner.
 #
-# Alle Daten liegen in einem Ordner auf dem Server: TYTO_STORAGE, ohne Angabe
+# Alle Daten liegen in einem Ordner auf dem Server: STRIX_STORAGE, ohne Angabe
 # `data` neben dieser Datei. Wer ihn sichert oder umzieht, hat alles.
 
-name: tyto
+name: strix
 
 # Eine Installation von vor der Umbenennung hat noch die alten Namen in ihrer .env. Diese
 # Datei startete dort zweite Container auf denselben Daten, also bricht sie vorher ab.
 # `sh install.sh`, frisch geholt, stellt die Installation um.
-x-umzug: ${HAPM_STORAGE:+${TYTO_STORAGE:?Diese Installation trägt noch den früheren Namen. Bitte install.sh noch einmal ausführen}}
+x-umzug: ${TYTO_STORAGE:+${STRIX_STORAGE:?Diese Installation trägt noch einen früheren Namen. Bitte install.sh noch einmal ausführen}}${HAPM_STORAGE:+${STRIX_STORAGE:?Diese Installation trägt noch einen früheren Namen. Bitte install.sh noch einmal ausführen}}
 
 services:
-  tyto:
-    image: ${TYTO_IMAGE:-ghcr.io/tjorvenhu/tyto:latest}
-    container_name: tyto
+  strix:
+    image: ${STRIX_IMAGE:-ghcr.io/tjorvenhu/strix:latest}
+    container_name: strix
     restart: unless-stopped
     network_mode: host
     environment:
       # Port der Oberfläche auf dem Server.
-      PORT: ${TYTO_PORT:-7080}
-      # Auf welcher Adresse sie lauscht. 127.0.0.1, sobald Tyto hinter dem eigenen HAProxy steht.
-      HOSTNAME: ${TYTO_BIND:-0.0.0.0}
+      PORT: ${STRIX_PORT:-7080}
+      # Auf welcher Adresse sie lauscht. 127.0.0.1, sobald Strix hinter dem eigenen HAProxy steht.
+      HOSTNAME: ${STRIX_BIND:-0.0.0.0}
       TZ: ${TZ:-Europe/Berlin}
       # Zertifizierungsstelle. `letsencrypt_test` zum Ausprobieren ohne Kontingent.
-      TYTO_ACME_SERVER: ${TYTO_ACME_SERVER:-letsencrypt}
+      STRIX_ACME_SERVER: ${STRIX_ACME_SERVER:-letsencrypt}
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - ${TYTO_STORAGE:-./data}/tyto:/data
-      - ${TYTO_STORAGE:-./data}/haproxy:/etc/haproxy
-      - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
-      - ${TYTO_STORAGE:-./data}/log:/var/log/haproxy
-      - ${TYTO_STORAGE:-./data}/acme:/root/.acme.sh
-      # Der Unix-Socket von Postgres. Darüber, und nur darüber, spricht Tyto mit der Datenbank.
-      - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
-      # Darüber prüft Tyto die Konfiguration im HAProxy-Container, liest dessen
+      - ${STRIX_STORAGE:-./data}/strix:/data
+      - ${STRIX_STORAGE:-./data}/haproxy:/etc/haproxy
+      - ${STRIX_STORAGE:-./data}/run/haproxy:/run/haproxy
+      - ${STRIX_STORAGE:-./data}/log:/var/log/haproxy
+      - ${STRIX_STORAGE:-./data}/acme:/root/.acme.sh
+      # Der Unix-Socket von Postgres. Darüber, und nur darüber, spricht Strix mit der Datenbank.
+      - ${STRIX_STORAGE:-./data}/run/postgres:/var/run/postgresql
+      # Darüber prüft Strix die Konfiguration im HAProxy-Container, liest dessen
       # Log und spielt Updates ein. Der Socket gibt vollen Zugriff auf Docker.
       - /var/run/docker.sock:/var/run/docker.sock
 
   postgres:
-    # Die Datenbank von Tyto: Konten, Sitzungen, Einstellungen, Protokoll, Statistik.
+    # Die Datenbank von Strix: Konten, Sitzungen, Einstellungen, Protokoll, Statistik.
     # Die Hauptversion steht fest, kein `latest`: ein Sprung auf die nächste braucht
     # einen Umzug der Daten (pg_upgrade oder Sichern und Einspielen).
     image: postgres:17-alpine
-    container_name: tyto-postgres
+    container_name: strix-postgres
     restart: unless-stopped
     # Kein Netz. Postgres lauscht auf keinem Port (`listen_addresses=` leer),
     # sondern nur auf seinem Unix-Socket, und den teilt es über den Ordner
-    # `run/postgres` mit Tyto.
+    # `run/postgres` mit Strix.
     network_mode: none
     # Kleine Werte: ein Werkzeug mit einer Handvoll Benutzern und einer Zeile
-    # Statistik je Minute und Abschnitt. Tyto hält höchstens fünf Verbindungen.
+    # Statistik je Minute und Abschnitt. Strix hält höchstens fünf Verbindungen.
     command: >-
       postgres -c listen_addresses='' -c shared_buffers=32MB -c max_connections=20
       -c max_worker_processes=4 -c max_parallel_workers=0 -c autovacuum_max_workers=1 -c jit=off
     environment:
-      POSTGRES_DB: tyto
-      POSTGRES_USER: tyto
-      # Kein Passwort: wer den Socket erreicht, ist Tyto. Von außen führt kein Weg
+      POSTGRES_DB: strix
+      POSTGRES_USER: strix
+      # Kein Passwort: wer den Socket erreicht, ist Strix. Von außen führt kein Weg
       # dorthin, es gibt keinen Port.
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
-      - ${TYTO_STORAGE:-./data}/postgres:/var/lib/postgresql/data
-      - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
+      - ${STRIX_STORAGE:-./data}/postgres:/var/lib/postgresql/data
+      - ${STRIX_STORAGE:-./data}/run/postgres:/var/run/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tyto -d tyto"]
+      test: ["CMD-SHELL", "pg_isready -U strix -d strix"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -85,11 +85,11 @@ services:
 
   haproxy:
     # Die Fassung von HAProxy steht fest: dieselbe wie in lib/updates/bundle.json,
-    # geprüft vor jeder Veröffentlichung von Tyto. Ein neues Abbild von Tyto
+    # geprüft vor jeder Veröffentlichung von Strix. Ein neues Abbild von Strix
     # bringt eine neue mit und gleicht den Container an.
-    # Ein eigenes Abbild (HAPROXY_IMAGE in .env) lässt Tyto stehen.
+    # Ein eigenes Abbild (HAPROXY_IMAGE in .env) lässt Strix stehen.
     image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
-    container_name: tyto-haproxy
+    container_name: strix-haproxy
     restart: unless-stopped
     network_mode: host
     # root, um die Ports 80 und 443 im Netz des Hosts zu binden. Die Arbeit
@@ -97,11 +97,11 @@ services:
     user: root
     command: ["haproxy", "-f", "/etc/haproxy/haproxy.cfg", "-S", "/run/haproxy/master.sock"]
     depends_on:
-      tyto:
+      strix:
         condition: service_healthy
     volumes:
-      - ${TYTO_STORAGE:-./data}/haproxy:/etc/haproxy:ro
-      - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
+      - ${STRIX_STORAGE:-./data}/haproxy:/etc/haproxy:ro
+      - ${STRIX_STORAGE:-./data}/run/haproxy:/run/haproxy
     ulimits:
       nofile:
         soft: 65536

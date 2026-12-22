@@ -23,7 +23,7 @@ export const MAX_PASSKEYS_PER_USER = 10;
 export const PASSKEY_NAME_MAX = 40;
 
 /**
- * Domain und erlaubte Herkunft aus der Adresse von Tyto (`publicUrl` in den
+ * Domain und erlaubte Herkunft aus der Adresse von Strix (`publicUrl` in den
  * Einstellungen). `null`, solange keine eingerichtet ist oder sie nicht über
  * HTTPS läuft: Browser legen Passkeys nur in einem sicheren Kontext an, und
  * eine IP-Adresse nimmt WebAuthn als Domain nicht.
@@ -32,7 +32,7 @@ export const PASSKEY_NAME_MAX = 40;
  *
  * Ein Passkey für `example.org` ließe sich von jeder Unterdomäne aus anfragen,
  * also von jedem Dienst, der hinter demselben HAProxy unter dieser Domain
- * läuft. Tyto hat genau eine Adresse, und nur unter der soll ein Gerät den
+ * läuft. Strix hat genau eine Adresse, und nur unter der soll ein Gerät den
  * Schlüssel herausgeben.
  *
  * **Ändert sich die Adresse, sind alle hinterlegten Passkeys wertlos.** Ein
@@ -62,7 +62,7 @@ export interface PasskeyAvailability {
 }
 
 /**
- * Passkeys gibt es nur mit beidem: der Adresse von Tyto und einem SMTP-Konto.
+ * Passkeys gibt es nur mit beidem: der Adresse von Strix und einem SMTP-Konto.
  *
  * Die Adresse, weil an ihrer Domain jeder Passkey hängt. Das SMTP-Konto, weil
  * ein Passkey ein Weg ins Konto ist, der an Passwort und Code vorbeiführt: wird
@@ -133,7 +133,7 @@ export function passkeyBrowserError(name: string | undefined, purpose: 'register
     case 'NotSupportedError':
       return msgid('Dieses Gerät kann keinen Passkey anlegen, der Sie per Fingerabdruck, Gesicht oder PIN bestätigt.');
     case 'SecurityError':
-      return msgid('Passkeys funktionieren nur unter der eingerichteten Adresse von Tyto und über eine sichere Verbindung.');
+      return msgid('Passkeys funktionieren nur unter der eingerichteten Adresse von Strix und über eine sichere Verbindung.');
     default:
       return purpose === 'login'
         ? msgid('Die Anmeldung mit Passkey ist fehlgeschlagen.')

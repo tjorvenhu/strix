@@ -4,7 +4,7 @@
  * ── Der Ablauf ──
  *
  *  1. Bereitlegen: ein Archiv aus dem Sicherungsordner (ein Helfer kopiert es,
- *     Tyto sieht den Ordner nicht) oder hochgeladen (gestreamt, höchstens
+ *     Strix sieht den Ordner nicht) oder hochgeladen (gestreamt, höchstens
  *     `RESTORE_MAX_BYTES`). Es liegt in `/data/.restore/archive.tar.gz`, immer
  *     höchstens eins, und wird sofort geprüft (`./archive.ts`). Ein Archiv,
  *     das die Prüfung nicht besteht, wird gleich wieder gelöscht.
@@ -14,19 +14,19 @@
  *     anderen Server, ein inzwischen geänderter Schlüssel), bleibt die Datei
  *     als `archive.tar.gz.gpg` liegen, und die Seite fragt nach dem Schlüssel
  *     (`unlockStaged`). Ab dann ist alles wie bei einem unverschlüsselten.
- *  2. Starten (nach Bestätigung und Passwort): Tyto sichert den aktuellen Stand
+ *  2. Starten (nach Bestätigung und Passwort): Strix sichert den aktuellen Stand
  *     über den gewöhnlichen Weg (`writeArchive`). Scheitert das, wird nicht
  *     zurückgespielt. Die herausgeschriebene Datenbank bleibt als
  *     `before.sql` liegen, für den Fall, dass der Helfer zurückrollen muss.
- *  3. Übergabe: Tyto startet den Helfer `tyto-restore` aus dem eigenen Abbild,
- *     mit den Volumes von Tyto (schreibend) und damit dem Docker-Socket. Ein
+ *  3. Übergabe: Strix startet den Helfer `strix-restore` aus dem eigenen Abbild,
+ *     mit den Volumes von Strix (schreibend) und damit dem Docker-Socket. Ein
  *     Prozess kann den Container, in dem er läuft, nicht anhalten und danach
  *     weiterarbeiten. Was der Helfer tut, steht in `./restore-script.ts`.
  *  4. Abschluss: der Helfer schreibt seinen Fortschritt in eine Datei, weil die
- *     Datenbank gerade ersetzt wird. Nach dem Neustart liest Tyto sie
+ *     Datenbank gerade ersetzt wird. Nach dem Neustart liest Strix sie
  *     (`finalizeRestore`), trägt den Lauf in die zurückgespielte Datenbank ein
  *     (`restore_runs`, Protokoll), prüft den Schlüssel und räumt auf. Scheitert
- *     der Helfer, bevor er Tyto anhält, tut das der laufende Prozess.
+ *     der Helfer, bevor er Strix anhält, tut das der laufende Prozess.
  *
  * Schritte und Fehler stehen als deutscher Text im Lauf (`msgid`), die Seite
  * übersetzt sie. Ausgaben von Kommandos bleiben, wie sie sind.
@@ -64,7 +64,7 @@ import {
   type BackupTarget,
 } from './run';
 import { ArchiveError, inspectArchive, type ArchiveCheck } from './archive';
-import { tytoVersion, keyFingerprint } from './manifest';
+import { strixVersion, keyFingerprint } from './manifest';
 import {
   NO_RESULT,
   RESTORE_FAILURES,
@@ -87,9 +87,9 @@ import {
  */
 export const RESTORE_MAX_BYTES = 512 * 1024 * 1024;
 
-/** Der Name des Helfers: der von Tyto mit `-restore` dahinter, im Stack aus Compose also `tyto-restore`. */
+/** Der Name des Helfers: der von Strix mit `-restore` dahinter, im Stack aus Compose also `strix-restore`. */
 export function restoreHelperName(ownName: string | null | undefined): string {
-  return `${(ownName || 'tyto').replace(/^\//, '')}-restore`;
+  return `${(ownName || 'strix').replace(/^\//, '')}-restore`;
 }
 const DIR = '.restore';
 const ARCHIVE = 'archive.tar.gz';
@@ -169,9 +169,9 @@ export interface RestoreRun extends DbDoc {
 }
 
 const flags = globalThis as unknown as {
-  __tytoRestoreRunning?: boolean;
-  __tytoRestoreStaging?: boolean;
-  __tytoRestoreFinalizing?: Promise<void> | null;
+  __strixRestoreRunning?: boolean;
+  __strixRestoreStaging?: boolean;
+  __strixRestoreFinalizing?: Promise<void> | null;
 };
 
 function dir(...parts: string[]): string {
@@ -231,18 +231,18 @@ function clearStaged(): void {
 
 /** Ob gerade zurückgespielt wird: ein Lauf hat begonnen und hat noch kein Ergebnis. */
 export function restoreActive(): boolean {
-  return Boolean(flags.__tytoRestoreRunning) || (fs.existsSync(dir(STATE)) && !readProgress().done);
+  return Boolean(flags.__strixRestoreRunning) || (fs.existsSync(dir(STATE)) && !readProgress().done);
 }
 
 function requireDocker(): string {
   const own = ownContainer();
-  if (!own) throw new ApiError(msg('Tyto läuft nicht in einem Container. Das Zurückspielen braucht Docker.'));
+  if (!own) throw new ApiError(msg('Strix läuft nicht in einem Container. Das Zurückspielen braucht Docker.'));
   return own;
 }
 
 function guardIdle(): void {
   if (restoreActive()) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
-  if (flags.__tytoRestoreStaging) throw new ApiError(msg('Es wird gerade ein Archiv bereitgelegt.'), 409);
+  if (flags.__strixRestoreStaging) throw new ApiError(msg('Es wird gerade ein Archiv bereitgelegt.'), 409);
 }
 
 /** Das bereitgelegte Archiv verwerfen. Nicht, solange es zurückgespielt wird. */
@@ -271,7 +271,7 @@ async function inspectStaged(
   try {
     check = await inspectArchive(dir(ARCHIVE), {
       name,
-      currentVersion: tytoVersion(),
+      currentVersion: strixVersion(),
       envKey: process.env.ENCRYPTION_KEY || null,
     });
   } catch (err) {
@@ -359,7 +359,7 @@ async function admit(
 /**
  * Das wartende Archiv mit einem eingegebenen Sicherungsschlüssel entschlüsseln
  * und prüfen. Geprüft wird die Eingabe nur so weit, wie gpg sie als eine Zeile
- * lesen muss: die Regeln aus `./passphrase.ts` gelten für Schlüssel, die Tyto
+ * lesen muss: die Regeln aus `./passphrase.ts` gelten für Schlüssel, die Strix
  * speichert, nicht für einen, mit dem jemand von Hand verschlüsselt hat.
  */
 export async function unlockStaged(id: unknown, passphrase: unknown, actor: BackupActor): Promise<StagedArchive> {
@@ -373,14 +373,14 @@ export async function unlockStaged(id: unknown, passphrase: unknown, actor: Back
   if (passphrase.length > 1000 || /[\u0000-\u001f\u007f]/.test(passphrase)) {
     throw new ApiError(msg('Der Sicherungsschlüssel passt nicht zu diesem Archiv.'));
   }
-  flags.__tytoRestoreStaging = true;
+  flags.__strixRestoreStaging = true;
   try {
     if (!(await decryptLocked(passphrase, locked.name))) {
       throw new ApiError(msg('Der Sicherungsschlüssel passt nicht zu diesem Archiv.'));
     }
     return await inspectStaged(locked.source, locked.name, locked.sizeBytes, actor, 'entered');
   } finally {
-    flags.__tytoRestoreStaging = false;
+    flags.__strixRestoreStaging = false;
   }
 }
 
@@ -395,7 +395,7 @@ export async function stageUpload(
   requireDocker();
   guardIdle();
   if (!body) throw new ApiError(msg('Es kam keine Datei an.'));
-  flags.__tytoRestoreStaging = true;
+  flags.__strixRestoreStaging = true;
   try {
     fs.mkdirSync(dir(), { recursive: true, mode: 0o700 });
     clearStaged();
@@ -416,7 +416,7 @@ export async function stageUpload(
     } catch (err) {
       fs.rmSync(dir(PART), { force: true });
       if (err instanceof TooLarge) {
-        throw new ApiError(msg('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Tyto nicht.', { max: '512 MB' }), 413);
+        throw new ApiError(msg('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Strix nicht.', { max: '512 MB' }), 413);
       }
       throw new ApiError(msg('Die Datei kam nicht vollständig an.'));
     }
@@ -427,7 +427,7 @@ export async function stageUpload(
     fs.renameSync(dir(PART), dir(ARCHIVE));
     return await admit('upload', displayName(rawName), size, actor);
   } finally {
-    flags.__tytoRestoreStaging = false;
+    flags.__strixRestoreStaging = false;
   }
 }
 
@@ -436,17 +436,17 @@ export async function stageUpload(
 /** Ein Archiv aus dem Sicherungsordner bereitlegen. */
 export async function stageFromFolder(name: string, actor: BackupActor): Promise<StagedArchive | LockedArchive> {
   const own = requireDocker();
-  if (!isBackupArchiveName(name)) throw new ApiError(msg('Das ist kein Name eines Archivs von Tyto.'));
+  if (!isBackupArchiveName(name)) throw new ApiError(msg('Das ist kein Name eines Archivs von Strix.'));
   const settings = await getBackupSettings();
   if (!settings.hostPath) throw new ApiError(msg('Es ist kein Ordner für die Sicherung eingestellt.'));
   guardIdle();
-  flags.__tytoRestoreStaging = true;
+  flags.__strixRestoreStaging = true;
   try {
     fs.mkdirSync(dir(), { recursive: true, mode: 0o700 });
     clearStaged();
 
     const self: any = await engine.inspectContainer(own);
-    const helper = `tyto-restore-stage-${Date.now()}`;
+    const helper = `strix-restore-stage-${Date.now()}`;
     await engine.createContainer(helper, {
       Image: self.Image,
       Entrypoint: ['sh', '-c'],
@@ -480,7 +480,7 @@ export async function stageFromFolder(name: string, actor: BackupActor): Promise
     }
     return await admit('folder', name, size, actor);
   } finally {
-    flags.__tytoRestoreStaging = false;
+    flags.__strixRestoreStaging = false;
   }
 }
 
@@ -492,8 +492,8 @@ async function hostPathOfData(own: string, file: string): Promise<string | null>
 }
 
 async function updateRunning(): Promise<boolean> {
-  const updateLock = globalThis as unknown as { __tytoUpdateRunning?: boolean };
-  if (updateLock.__tytoUpdateRunning) return true;
+  const updateLock = globalThis as unknown as { __strixUpdateRunning?: boolean };
+  if (updateLock.__strixUpdateRunning) return true;
   const open = await listDocuments<UpdateRun>(COLLECTIONS.UPDATE_RUNS, [Query.equal('status', 'running'), Query.limit(1)]);
   return open.length > 0;
 }
@@ -519,7 +519,7 @@ export async function prepareRestore(id: unknown): Promise<PreparedRestore> {
   guardIdle();
   if (await updateRunning()) throw new ApiError(msg('Es läuft gerade ein Update. Bitte warten, bis es fertig ist.'), 409);
   if (!claimBackupLock()) throw new ApiError(msg('Es läuft gerade eine Sicherung. Bitte warten, bis sie fertig ist.'), 409);
-  flags.__tytoRestoreRunning = true;
+  flags.__strixRestoreRunning = true;
   return { staged, own };
 }
 
@@ -547,7 +547,7 @@ export function beginRestore(prepared: PreparedRestore, actor: BackupActor): { r
     fs.rmSync(dir(BEFORE_SQL), { force: true });
     writeJson(dir(STATE), state);
   } catch (err) {
-    flags.__tytoRestoreRunning = false;
+    flags.__strixRestoreRunning = false;
     releaseBackupLock();
     throw err;
   }
@@ -624,21 +624,21 @@ async function execute(state: RestoreState, own: string): Promise<void> {
       Entrypoint: ['sh', '-c'],
       Cmd: [RESTORE_SCRIPT],
       Env: [
-        // Dieselben Namen der Container und der Datenbank wie Tyto.
+        // Dieselben Namen der Container und der Datenbank wie Strix.
         ...((self.Config?.Env ?? []) as string[]).filter((entry) => !entry.startsWith('RESTORE_')),
-        `RESTORE_TYTO=${self.Id}`,
-        'TYTO_BOOTSTRAP=0',
+        `RESTORE_STRIX=${self.Id}`,
+        'STRIX_BOOTSTRAP=0',
       ],
       User: 'root',
       Healthcheck: { Test: ['NONE'] },
       HostConfig: {
-        // Alle Volumes von Tyto, schreibend, und darin der Docker-Socket.
+        // Alle Volumes von Strix, schreibend, und darin der Docker-Socket.
         VolumesFrom: [self.Id],
         NetworkMode: 'none',
       },
     });
     await engine.start(helper);
-    note('ok', 'handover', msgid('Der Helfer hält Tyto jetzt an und spielt die Sicherung zurück. Tyto ist gleich wieder da.'));
+    note('ok', 'handover', msgid('Der Helfer hält Strix jetzt an und spielt die Sicherung zurück. Strix ist gleich wieder da.'));
   } catch (err) {
     note('fail', 'handover', message(err));
     fs.appendFileSync(dir(PROGRESS), 'done error handover\n');
@@ -666,14 +666,14 @@ function toSteps(progress: Progress): HaproxyStep[] {
 /**
  * Den Lauf abschließen, wenn er ein Ergebnis hat oder sein Helfer ohne eines
  * verschwunden ist: in die Datenbank, ins Protokoll, aufräumen. Läuft nach
- * dem Start von Tyto und bei jeder Abfrage der Seite. Doppelt aufgerufen tut
+ * dem Start von Strix und bei jeder Abfrage der Seite. Doppelt aufgerufen tut
  * es nichts doppelt.
  */
 export function finalizeRestore(): Promise<void> {
-  flags.__tytoRestoreFinalizing ??= doFinalize().finally(() => {
-    flags.__tytoRestoreFinalizing = null;
+  flags.__strixRestoreFinalizing ??= doFinalize().finally(() => {
+    flags.__strixRestoreFinalizing = null;
   });
-  return flags.__tytoRestoreFinalizing;
+  return flags.__strixRestoreFinalizing;
 }
 
 async function doFinalize(): Promise<void> {
@@ -681,7 +681,7 @@ async function doFinalize(): Promise<void> {
   if (!state) return;
   const progress = readProgress();
   if (!progress.done) {
-    if (flags.__tytoRestoreRunning || (await helperRunning(state.helper))) return;
+    if (flags.__strixRestoreRunning || (await helperRunning(state.helper))) return;
   }
 
   const steps = toSteps(progress);
@@ -713,13 +713,13 @@ async function doFinalize(): Promise<void> {
       ok: keyOk,
       detail: keyOk
         ? fromEnvironment
-          ? msgid('Tyto läuft mit ENCRYPTION_KEY aus der Umgebung, und er passt zur Sicherung.')
-          : msgid('Tyto läuft mit dem Schlüssel aus der Sicherung.')
-        : msgid('Tyto läuft nicht mit dem Schlüssel, den die Prüfung erwartet hat. Verschlüsselte Werte sind womöglich nicht lesbar.'),
+          ? msgid('Strix läuft mit ENCRYPTION_KEY aus der Umgebung, und er passt zur Sicherung.')
+          : msgid('Strix läuft mit dem Schlüssel aus der Sicherung.')
+        : msgid('Strix läuft nicht mit dem Schlüssel, den die Prüfung erwartet hat. Verschlüsselte Werte sind womöglich nicht lesbar.'),
     });
     if (!keyOk) {
       status = 'warning';
-      error = msgid('Zurückgespielt, aber Tyto läuft nicht mit dem erwarteten Schlüssel. Zweiter Faktor, DNS-Tokens und SMTP-Passwort sind womöglich nicht lesbar.');
+      error = msgid('Zurückgespielt, aber Strix läuft nicht mit dem erwarteten Schlüssel. Zweiter Faktor, DNS-Tokens und SMTP-Passwort sind womöglich nicht lesbar.');
     }
   }
 
@@ -765,7 +765,7 @@ async function doFinalize(): Promise<void> {
     if (helper && !helper.State?.Running) await engine.removeContainer(state.helper, { force: true }).catch(() => undefined);
   }
   fs.rmSync(dir(), { recursive: true, force: true });
-  flags.__tytoRestoreRunning = false;
+  flags.__strixRestoreRunning = false;
 }
 
 /**
@@ -839,7 +839,7 @@ export async function restoreOverview() {
           path: (own ? await hostPathOfData(own, BEFORE_RESTORE_DATA_FILE) : null) ?? dataPath(BEFORE_RESTORE_DATA_FILE),
           encrypted: false,
         },
-    busy: backupRunning() || Boolean(flags.__tytoRestoreStaging),
+    busy: backupRunning() || Boolean(flags.__strixRestoreStaging),
     runs: await listRestoreRuns(),
   };
 }

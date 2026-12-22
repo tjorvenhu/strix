@@ -75,7 +75,7 @@ import type { ProvisionStep } from '@/lib/haproxy/provision';
  * (`useT()`) für alles hier, und die der Seiten (`design.locale`) für deren
  * Vorgabetexte, auch in den Feldern und in der Vorschau.
  *
- * Oben steht die Art (`design.mode`): die Seite von Tyto, „Selbst gestalten“
+ * Oben steht die Art (`design.mode`): die Seite von Strix, „Selbst gestalten“
  * oder eine eigene HTML-Datei. Gezeigt werden nur die Felder der gewählten Art,
  * die der anderen bleiben im Entwurf und werden mit gespeichert.
  */
@@ -108,12 +108,12 @@ const MODES: { mode: PageMode; label: string; hint: string }[] = [
   {
     mode: 'standard',
     label: msgid('Standard'),
-    hint: msgid('Die Fehlerseite von Tyto, hell oder dunkel nach dem Gerät des Besuchers.'),
+    hint: msgid('Die Fehlerseite von Strix, hell oder dunkel nach dem Gerät des Besuchers.'),
   },
   {
     mode: 'designed',
     label: msgid('Selbst gestalten'),
-    hint: msgid('Die Seite von Tyto mit eigenen Farben, Logo und Texten.'),
+    hint: msgid('Die Seite von Strix mit eigenen Farben, Logo und Texten.'),
   },
   {
     mode: 'custom',
@@ -200,7 +200,7 @@ function OverrideField({ label, value, fallback, max, multiline, onChange }: Ove
         <span className="form-label">{label}</span>
         {custom && <span className="badge-status badge-neutral">{t('Eigener Text')}</span>}
       </div>
-      <div className="tyto-design-field">
+      <div className="strix-design-field">
         {multiline ? (
           <textarea
             className="form-textarea"
@@ -222,8 +222,8 @@ function OverrideField({ label, value, fallback, max, multiline, onChange }: Ove
         <button
           type="button"
           className="btn btn-ghost btn-icon"
-          data-tooltip={t('Zurück auf den Text von Tyto')}
-          aria-label={t('{label}: zurück auf den Text von Tyto', { label })}
+          data-tooltip={t('Zurück auf den Text von Strix')}
+          aria-label={t('{label}: zurück auf den Text von Strix', { label })}
           disabled={!custom}
           onClick={() => onChange(null)}
         >
@@ -391,7 +391,7 @@ export default function ErrorPagesDesignPage() {
     if (!current) return;
     const ok = await confirm({
       title: t('Vorlage einsetzen?'),
-      message: t('Das HTML wird durch die Vorlage von Tyto ersetzt. Gespeichert ist damit noch nichts.'),
+      message: t('Das HTML wird durch die Vorlage von Strix ersetzt. Gespeichert ist damit noch nichts.'),
       confirmLabel: t('Einsetzen'),
       variant: 'warning',
     });
@@ -490,8 +490,8 @@ export default function ErrorPagesDesignPage() {
       const ok = await confirm({
         title: t('Auch abweichende Dateien ersetzen?'),
         message: plural(others, {
-          one: '{count} Fehlerdatei trägt gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie wird mit ersetzt. Die bisherige Fassung bleibt als .tyto-original daneben liegen.',
-          other: '{count} Fehlerdateien tragen gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie werden mit ersetzt. Die bisherige Fassung bleibt als .tyto-original daneben liegen.',
+          one: '{count} Fehlerdatei trägt gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie wird mit ersetzt. Die bisherige Fassung bleibt als .strix-original daneben liegen.',
+          other: '{count} Fehlerdateien tragen gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie werden mit ersetzt. Die bisherige Fassung bleibt als .strix-original daneben liegen.',
         }),
         confirmLabel: t('Speichern und ausliefern'),
         variant: 'warning',
@@ -522,9 +522,9 @@ export default function ErrorPagesDesignPage() {
 
   async function reset() {
     const ok = await confirm({
-      title: t('Zurück auf das Design von Tyto?'),
+      title: t('Zurück auf das Design von Strix?'),
       message: t(
-        'Art, Farben, Logo, Schriftzug, Fußzeile, Sprache, alle Texte und die eigene HTML-Datei gehen auf die Vorgabe zurück. Danach schreibt Tyto die Seiten neu und lädt HAProxy neu.'
+        'Art, Farben, Logo, Schriftzug, Fußzeile, Sprache, alle Texte und die eigene HTML-Datei gehen auf die Vorgabe zurück. Danach schreibt Strix die Seiten neu und lädt HAProxy neu.'
       ),
       confirmLabel: t('Zurücksetzen'),
       variant: 'warning',
@@ -536,7 +536,7 @@ export default function ErrorPagesDesignPage() {
       const res = await apiFetch('/api/haproxy/error-pages/design', { method: 'DELETE' });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || t('Zurücksetzen fehlgeschlagen.'));
-      report(data.data as DesignResult, t('Design von Tyto'));
+      report(data.data as DesignResult, t('Design von Strix'));
     } catch (err) {
       notify({
         variant: 'error',
@@ -580,7 +580,7 @@ export default function ErrorPagesDesignPage() {
           {saved && !isDefaultDesign(saved) && (
             <button className="btn btn-secondary" onClick={reset} disabled={busy !== null}>
               {busy === 'reset' ? <Loader2 size={16} className="spin" /> : <RotateCcw size={16} />}
-              {t('Zurück auf das Design von Tyto')}
+              {t('Zurück auf das Design von Strix')}
             </button>
           )}
           {dirty && (
@@ -607,7 +607,7 @@ export default function ErrorPagesDesignPage() {
       {!current ? (
         <SkeletonRows />
       ) : (
-        <div className="tyto-design sys-block">
+        <div className="strix-design sys-block">
           <div className="form-columns">
             <section className="form-section">
               <div className="form-section-head">
@@ -620,7 +620,7 @@ export default function ErrorPagesDesignPage() {
                 </div>
               </div>
 
-              <div className="kind-grid tyto-mode" role="radiogroup" aria-label={t('Art der Seiten')}>
+              <div className="kind-grid strix-mode" role="radiogroup" aria-label={t('Art der Seiten')}>
                 {MODES.map((entry) => (
                   <button
                     key={entry.mode}
@@ -655,7 +655,7 @@ export default function ErrorPagesDesignPage() {
                   <label className="form-label" htmlFor="design-locale">
                     {t('Sprache der Vorgabetexte')}
                   </label>
-                  <InfoHint text={t('Gilt für alles, was Tyto auf den Seiten selbst schreibt: Vorgabetexte, Knöpfe, Hinweise. Eigene Texte bleiben, wie sie eingegeben sind.')} />
+                  <InfoHint text={t('Gilt für alles, was Strix auf den Seiten selbst schreibt: Vorgabetexte, Knöpfe, Hinweise. Eigene Texte bleiben, wie sie eingegeben sind.')} />
                 </div>
                 <Select
                   id="design-locale"
@@ -675,7 +675,7 @@ export default function ErrorPagesDesignPage() {
                   <div>
                     <div className="form-section-title">
                       {t('Eigene HTML-Datei')}
-                      <InfoHint text={t('Die Datei geht unverändert hinaus, für jeden Fehler dieselbe. Tyto setzt nichts ein und legt keinen Rahmen darum. CSS steht in einem <style> der Datei. Bilder und Schriften von anderen Adressen lädt der Browser des Besuchers nach.')} />
+                      <InfoHint text={t('Die Datei geht unverändert hinaus, für jeden Fehler dieselbe. Strix setzt nichts ein und legt keinen Rahmen darum. CSS steht in einem <style> der Datei. Bilder und Schriften von anderen Adressen lädt der Browser des Besuchers nach.')} />
                     </div>
                     <div className="form-section-sub">{t('Eine Datei für jeden Status, so wie sie hier steht.')}</div>
                   </div>
@@ -710,7 +710,7 @@ export default function ErrorPagesDesignPage() {
                 )}
 
                 <span className="form-hint">
-                  {t('Die Passwortabfrage behält das Design von Tyto.')}
+                  {t('Die Passwortabfrage behält das Design von Strix.')}
                 </span>
               </section>
             )}
@@ -726,8 +726,8 @@ export default function ErrorPagesDesignPage() {
                       <div className="form-section-title">{t('Farben')}</div>
                       <div className="form-section-sub">
                         {brand?.accent
-                          ? t('Leer heißt: Akzent aus der Darstellung, sonst die Farbe von Tyto.')
-                          : t('Leer heißt: die Farbe von Tyto.')}
+                          ? t('Leer heißt: Akzent aus der Darstellung, sonst die Farbe von Strix.')
+                          : t('Leer heißt: die Farbe von Strix.')}
                       </div>
                     </div>
                   </div>
@@ -751,7 +751,7 @@ export default function ErrorPagesDesignPage() {
                     <div>
                       <div className="form-section-title">
                         {t('Logo und Name')}
-                        <InfoHint text={t('Das Logo steckt als Data-URI in jeder Seite: HAProxy liefert eine Fehlerseite als eine Datei aus und lädt nichts nach. Erlaubt sind SVG, PNG, JPEG und WebP, geprüft am Inhalt der Datei. Ein SVG wird als Bild eingebunden und führt kein Skript aus. Tyto verkleinert keine Bilder.')} />
+                        <InfoHint text={t('Das Logo steckt als Data-URI in jeder Seite: HAProxy liefert eine Fehlerseite als eine Datei aus und lädt nichts nach. Erlaubt sind SVG, PNG, JPEG und WebP, geprüft am Inhalt der Datei. Ein SVG wird als Bild eingebunden und führt kein Skript aus. Strix verkleinert keine Bilder.')} />
                       </div>
                       <div className="form-section-sub">{t('Oben auf jeder Seite.')}</div>
                     </div>
@@ -760,7 +760,7 @@ export default function ErrorPagesDesignPage() {
                   <div className="choice-group" role="group" aria-label={t('Logo')}>
                     {(
                       [
-                        ['tyto', brand ? msgid('Aus der Darstellung') : msgid('Logo von Tyto')],
+                        ['strix', brand ? msgid('Aus der Darstellung') : msgid('Logo von Strix')],
                         ['custom', msgid('Eigenes')],
                         ['none', msgid('Keines')],
                       ] as const
@@ -790,7 +790,7 @@ export default function ErrorPagesDesignPage() {
                   />
 
                   {current.logo.kind === 'custom' && (
-                    <div className="tyto-design-field">
+                    <div className="strix-design-field">
                       <span className="form-hint">
                         {t('{type}, {bytes} Bytes', {
                           type: LOGO_TYPES[current.logo.mime],

@@ -38,21 +38,21 @@ vi.mock('@/lib/crypto', () => ({
 }));
 
 import { MailError, mailConfigured, sendMail } from '@/lib/mail';
-import { mailText, renderTytoMail } from '@/lib/mail/layout';
+import { mailText, renderStrixMail } from '@/lib/mail/layout';
 
 const configured: Partial<Settings> = {
   smtpHost: 'smtp.example.org',
   smtpPort: 465,
   smtpSecurity: 'tls',
-  smtpUser: 'tyto',
+  smtpUser: 'strix',
   smtpPass: 'enc:streng-geheim',
-  mailFrom: 'Proxy <tyto@example.org>',
+  mailFrom: 'Proxy <strix@example.org>',
 };
 
 const mail = {
   to: 'admin@example.org',
   subject: 'Betreff',
-  ...renderTytoMail({ subject: 'Betreff', heading: 'Überschrift', body: mailText('Inhalt.') }, { nodeName: 'proxy01', publicUrl: null }),
+  ...renderStrixMail({ subject: 'Betreff', heading: 'Überschrift', body: mailText('Inhalt.') }, { nodeName: 'proxy01', publicUrl: null }),
 };
 
 beforeEach(() => {
@@ -87,13 +87,13 @@ describe('sendMail', () => {
       host: 'smtp.example.org',
       port: 465,
       secure: true,
-      auth: { user: 'tyto', pass: 'streng-geheim' },
+      auth: { user: 'strix', pass: 'streng-geheim' },
     });
     expect(transports[0].connectionTimeout).toBeGreaterThan(0);
     expect(transports[0].socketTimeout).toBeGreaterThan(0);
 
     expect(sent[0]).toMatchObject({
-      from: '"Proxy" <tyto@example.org>',
+      from: '"Proxy" <strix@example.org>',
       to: 'admin@example.org',
       subject: 'Betreff',
       text: mail.text,
@@ -105,7 +105,7 @@ describe('sendMail', () => {
     row = configured;
     await sendMail(mail);
     const attachments = sent[0].attachments as { cid: string; filename: string; content: Buffer }[];
-    expect(attachments.map((entry) => entry.cid).sort()).toEqual(['tyto-logo', 'tyto-logo-dark']);
+    expect(attachments.map((entry) => entry.cid).sort()).toEqual(['strix-logo', 'strix-logo-dark']);
     for (const entry of attachments) expect(entry.content.length).toBeGreaterThan(1000);
   });
 

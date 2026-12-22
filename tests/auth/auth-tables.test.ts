@@ -80,7 +80,7 @@ describe('die Tabellen der Anmeldung', () => {
   });
 });
 
-const SCHEMA = `tyto_test_authtables_${process.pid}`;
+const SCHEMA = `strix_test_authtables_${process.pid}`;
 const suite = TEST_DATABASE_URL ? describe : describe.skip;
 if (!TEST_DATABASE_URL) announceSkip('tests/auth/auth-tables');
 

@@ -15,7 +15,7 @@ export function SetupSuccess({ setup, progress }: { setup: SetupView; progress: 
   const url = `https://${domain}`;
 
   return (
-    <AuthCard standalone className="tyto-setup" title={t('Alles eingerichtet')} subtitle={t('Unter der neuen Adresse melden Sie sich einmal neu an.')}>
+    <AuthCard standalone className="strix-setup" title={t('Alles eingerichtet')} subtitle={t('Unter der neuen Adresse melden Sie sich einmal neu an.')}>
       {progress}
       <DoneAddress url={url}>
         <a className="auth-submit" href={url}>

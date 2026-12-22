@@ -1,18 +1,26 @@
 // @ts-check
 /**
- * Der frühere Name von Tyto.
+ * Die früheren Namen von Strix.
  *
- * Bis 0.6 hieß das Projekt anders, und auf bestehenden Servern steht dieser Name noch: in
- * der Compose-Datei, als Name von Containern und Datenbank, in `haproxy.cfg` und in alten
- * Sicherungen. Wer ihn erkennen muss, nimmt ihn von hier. Sonst steht er nur in
- * `install.sh`, im `Dockerfile` und in der CI, die kein JavaScript lesen.
+ * Das Projekt hieß zweimal anders: bis 0.6 und in 0.7. Auf bestehenden Servern stehen beide
+ * Namen noch: in der Compose-Datei, als Name von Containern und Datenbank, in `haproxy.cfg`
+ * und in alten Sicherungen. Auch gemischt: wer von 0.6 auf 0.7 nur das Abbild getauscht
+ * hat, trägt außen den ersten und in `haproxy.cfg` den zweiten. Wer sie erkennen muss,
+ * nimmt sie von hier. Sonst stehen sie nur in `install.sh`, `docker-compose.yml`, im
+ * `Dockerfile` und in der CI, die kein JavaScript lesen.
  *
- * Reines JavaScript ohne Abhängigkeiten, weil auch `bin/tyto-ctl.mjs` und
- * `bin/tyto-admin.mjs` ihn brauchen, bevor irgendetwas anderes läuft.
+ * Reines JavaScript ohne Abhängigkeiten, weil auch `bin/strix-ctl.mjs` und
+ * `bin/strix-admin.mjs` sie brauchen, bevor irgendetwas anderes läuft.
  */
 
-export const OLD_NAME = 'hapm';
-export const OLD_LABEL = 'HAPM';
+/** Der jüngste zuerst. `label` steht groß in Variablen und Gruppen, `word` in Sätzen. */
+export const OLD_NAMES = /** @type {const} */ ([
+  { name: 'tyto', label: 'TYTO', word: 'Tyto' },
+  { name: 'hapm', label: 'HAPM', word: 'HAPM' },
+]);
+
+/** Setzt das Abbild selbst, sagt also nichts darüber, wie die Compose-Datei ihre Container nennt. */
+const FROM_IMAGE = ['VERSION', 'DATA_DIR', 'ACME_SOURCE'];
 
 /**
  * Eine Installation, die nur das neue Abbild bekommen hat (Update über die Oberfläche oder
@@ -26,15 +34,18 @@ export const OLD_LABEL = 'HAPM';
  * @returns {boolean} ob es eine solche Installation ist
  */
 export function adoptOldEnvironment(env) {
-  const prefix = `${OLD_LABEL}_`;
-  const old = Object.keys(env).filter((key) => key.startsWith(prefix));
-  if (old.length === 0) return false;
-  for (const key of old) env[`TYTO_${key.slice(prefix.length)}`] ??= env[key];
-  env.TYTO_HAPROXY_CONTAINER ??= `${OLD_NAME}-haproxy`;
-  env.TYTO_POSTGRES_CONTAINER ??= `${OLD_NAME}-postgres`;
-  env.TYTO_DATABASE_NAME ??= OLD_NAME;
-  env.TYTO_DATABASE_USER ??= OLD_NAME;
-  return true;
+  for (const { name, label } of OLD_NAMES) {
+    const prefix = `${label}_`;
+    const old = Object.keys(env).filter((key) => key.startsWith(prefix) && !FROM_IMAGE.includes(key.slice(prefix.length)));
+    if (old.length === 0) continue;
+    for (const key of old) env[`STRIX_${key.slice(prefix.length)}`] ??= env[key];
+    env.STRIX_HAPROXY_CONTAINER ??= `${name}-haproxy`;
+    env.STRIX_POSTGRES_CONTAINER ??= `${name}-postgres`;
+    env.STRIX_DATABASE_NAME ??= name;
+    env.STRIX_DATABASE_USER ??= name;
+    return true;
+  }
+  return false;
 }
 
 adoptOldEnvironment(process.env);

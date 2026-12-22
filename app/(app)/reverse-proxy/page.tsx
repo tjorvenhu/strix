@@ -205,7 +205,7 @@ export default function ReverseProxyPage() {
       notify({
         variant: 'error',
         title: t('Anlegen fehlgeschlagen'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setCreating(false);
@@ -291,7 +291,7 @@ export default function ReverseProxyPage() {
                 <div className="empty-state sys-block">
                   <Network size={40} strokeWidth={1.5} />
                   <h3>{t('Noch kein Ziel angelegt')}</h3>
-                  <p>{t('Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Tyto dabei selbst aus.')}</p>
+                  <p>{t('Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Strix dabei selbst aus.')}</p>
                   <NewTargetButton groups={writable} />
                 </div>
               )}

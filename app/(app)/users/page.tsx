@@ -162,7 +162,7 @@ export default function UsersPage() {
                     <td data-label={t('Letzte Anmeldung')}>{user.lastLoginAt ? formatDateTimeMedium(locale, user.lastLoginAt) : t('noch nie')}</td>
                     <td data-label={t('Angelegt')}>{formatDate(locale, user.$createdAt)}</td>
                     <td data-label="actions">
-                      <div className="actions tyto-actions-end">
+                      <div className="actions strix-actions-end">
                         <button
                           className="btn btn-ghost btn-icon btn-sm"
                           data-tooltip={own ? t('Das eigene Konto lässt sich nicht entfernen') : t('Entfernen')}
@@ -235,7 +235,7 @@ export default function UsersPage() {
                 <div className="form-group">
                   <div className="form-label-row">
                     <label className="form-label" htmlFor="userPassword">{t('Passwort')}</label>
-                    <InfoHint text={t('Das Passwort geben Sie selbst an die Person weiter. Tyto verschickt es nicht.')} />
+                    <InfoHint text={t('Das Passwort geben Sie selbst an die Person weiter. Strix verschickt es nicht.')} />
                   </div>
                   <input
                     id="userPassword"

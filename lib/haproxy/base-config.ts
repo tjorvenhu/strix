@@ -1,7 +1,7 @@
 /**
  * Die Konfiguration, mit der eine frische Installation beginnt.
  *
- * Tyto legt sie genau einmal an: wenn `/etc/haproxy/haproxy.cfg` fehlt. Danach
+ * Strix legt sie genau einmal an: wenn `/etc/haproxy/haproxy.cfg` fehlt. Danach
  * ist die Datei die Wahrheit, und nichts hier schreibt sie je wieder als
  * Ganzes. Neue Vorgaben bringt `base-config-diff.ts` Zeile für Zeile in eine
  * bestehende Datei, auf Wunsch unter Zertifikate, Ausstellung. Eine neue
@@ -66,14 +66,14 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     .map((status) => `    errorfile ${status} ${ERROR_DIR}/${status}.http`);
 
   return [
-    '# HAProxy, verwaltet von Tyto.',
+    '# HAProxy, verwaltet von Strix.',
     '#',
-    '# Die Datei darf von Hand geändert werden. Tyto schreibt nur zwischen seine',
+    '# Die Datei darf von Hand geändert werden. Strix schreibt nur zwischen seine',
     '# Marker (BEGIN AUTO und END AUTO), in den Block der globalen HTTPS-Einstellungen',
     '# und die Zeile "acl admin_ips". Alles andere bleibt, wie es ist.',
     '',
     'global',
-    // `raw` und nicht `short`: Tyto schreibt das Log des Containers selbst mit
+    // `raw` und nicht `short`: Strix schreibt das Log des Containers selbst mit
     // und setzt den Kopf davor (lib/haproxy-log.ts).
     '    log stdout format raw local0 info',
     '',
@@ -123,7 +123,7 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '',
     // Ein Ziel mit Namen, der sich gerade nicht auflösen lässt, hielte sonst den Start von
     // HAProxy auf, und mit ihm jedes andere Ziel. So fehlt nur dieses eine. Sobald der Name
-    // wieder da ist, lädt Tyto neu (`unresolved.ts`).
+    // wieder da ist, lädt Strix neu (`unresolved.ts`).
     '    default-server init-addr last,libc,none',
     '',
     ...errorfiles,

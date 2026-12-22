@@ -10,27 +10,27 @@ stattdessen die vertrauliche Meldung bei GitHub:
 1. Im Repository auf **„Security“** gehen.
 2. **„Report a vulnerability“** wählen.
 3. Beschreiben, was passiert, wie es sich auslösen lässt und welche Fassung von
-   Tyto betroffen ist (steht unter „Updates“).
+   Strix betroffen ist (steht unter „Updates“).
 
 Die Meldung sieht nur der Betreuer des Projekts. Sie bekommen eine Antwort, und
 nach der Behebung wird die Lücke gemeinsam veröffentlicht.
 
 ## Unterstützte Fassungen
 
-Behoben wird in der jeweils neuesten Fassung (`ghcr.io/tjorvenhu/tyto:latest`
+Behoben wird in der jeweils neuesten Fassung (`ghcr.io/tjorvenhu/strix:latest`
 und das neueste Tag). Ältere Fassungen bekommen keine eigenen Korrekturen.
-Aktualisieren lässt sich Tyto unter „Updates“ mit einem Klick.
+Aktualisieren lässt sich Strix unter „Updates“ mit einem Klick.
 
 ## Was zum Aufbau gehört
 
 Einige Eigenschaften sind gewollt und keine Lücke. Sie stehen in der
 [README](README.md#sicherheit):
 
-- Tyto bindet den Docker-Socket ein. Wer sich an Tyto anmelden kann, hat damit
+- Strix bindet den Docker-Socket ein. Wer sich an Strix anmelden kann, hat damit
   Zugriff auf den Server.
 - Sicherungen enthalten private Schlüssel und sind in der Vorgabe nicht
   verschlüsselt. Mit einem Sicherungsschlüssel (unter „Sicherung“) verschlüsselt
-  Tyto sie mit gpg.
+  Strix sie mit gpg.
 - Bis eine Domain eingerichtet ist, spricht die Oberfläche unverschlüsselt auf
   Port 7080.
 
@@ -43,21 +43,21 @@ Einige Eigenschaften sind gewollt und keine Lücke. Sie stehen in der
 Please do **not** report security issues as a public issue. Use GitHub's
 private reporting instead: open the **"Security"** tab of this repository and
 choose **"Report a vulnerability"**. Describe what happens, how to trigger it
-and which Tyto version is affected (shown under "Updates").
+and which Strix version is affected (shown under "Updates").
 
 Only the project maintainer sees the report. You will get an answer, and the
 issue will be disclosed together once it is fixed.
 
 ### Supported versions
 
-Fixes go into the latest version (`ghcr.io/tjorvenhu/tyto:latest` and the
+Fixes go into the latest version (`ghcr.io/tjorvenhu/strix:latest` and the
 newest tag). Older versions do not receive separate fixes.
 
 ### By design
 
 Some properties are intended and not a vulnerability, see the
-[README](README.en.md#security): Tyto mounts the Docker socket, so anyone who
-can log in to Tyto has access to the server. Backups contain private keys and
+[README](README.en.md#security): Strix mounts the Docker socket, so anyone who
+can log in to Strix has access to the server. Backups contain private keys and
 are not encrypted by default; with a backup passphrase (set under "Backup"),
-Tyto encrypts them with gpg. Until a domain is set up, the web interface speaks
+Strix encrypts them with gpg. Until a domain is set up, the web interface speaks
 plain HTTP on port 7080.

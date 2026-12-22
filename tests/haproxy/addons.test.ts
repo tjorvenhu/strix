@@ -32,7 +32,7 @@ import {
   validateStreamInput,
   type CreateStreamInput,
 } from '@/lib/haproxy/streams';
-import { tytoServiceInput } from '@/lib/setup/rules';
+import { strixServiceInput } from '@/lib/setup/rules';
 import { germanText, type Message } from '@/lib/i18n/translate';
 
 /** Die Meldung einer Prüfung auf Deutsch, wie sie ohne Sprache herauskommt. */
@@ -43,7 +43,7 @@ const de = (message: Message | null) => (message ? germanText(message) : message
  * für lange Verbindungen, dazu die Dienst-ID, die sich aus der Hauptdomain
  * ergibt.
  *
- * Die Klammer um alles ist `LEGACY`: genau so hat Tyto vor dem Umbau die
+ * Die Klammer um alles ist `LEGACY`: genau so hat Strix vor dem Umbau die
  * Presets „Nextcloud" und „Coolify" geschrieben (erzeugt mit dem alten
  * `addService`). Solche Dateien liegen auf bestehenden Servern, und ein
  * Speichern ohne Änderung darf an ihnen kein Zeichen ändern.
@@ -586,8 +586,8 @@ backend nichts
 
 describe('Das Ziel der Einrichtung', () => {
   it('ist genau ein Backend ohne Zusätze', () => {
-    const input = tytoServiceInput('tyto.example.org', 7080);
-    expect(input).toMatchObject({ id: 'tyto', responseHeaders: [], requestHeaders: [], tunnel: false });
+    const input = strixServiceInput('strix.example.org', 7080);
+    expect(input).toMatchObject({ id: 'strix', responseHeaders: [], requestHeaders: [], tunnel: false });
     const block = renderBackendBlock(input).join('\n');
     expect(block.match(/^backend /gm)).toHaveLength(1);
     expect(block).not.toContain('set-header');

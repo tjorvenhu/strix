@@ -16,7 +16,7 @@ import '../../../logs.css';
 /**
  * Reverse-Proxy → Logs: je Quelle ein Reiter.
  *
- * „Vorgänge" ist, was Tyto an der Konfiguration geändert hat
+ * „Vorgänge" ist, was Strix an der Konfiguration geändert hat
  * (`haproxy_runs`). Wie `haproxy.cfg` danach aussah, steht unter „HAProxy“, Reiter
  * „Fassungen“. „HAProxy-Log" ist, was HAProxy selbst schreibt: jede
  * Anfrage und jede Meldung des Prozesses, aus der Datei des Mitschnitts
@@ -79,7 +79,7 @@ function LogsPage() {
           />
           <p className="page-subtitle">
             {view === 'runs'
-              ? t('Was Tyto an HAProxy geändert hat, jeder Vorgang mit seinen Schritten.')
+              ? t('Was Strix an HAProxy geändert hat, jeder Vorgang mit seinen Schritten.')
               : t('Was HAProxy selbst schreibt: Anfragen und Meldungen, die neueste oben.')}
           </p>
         </div>

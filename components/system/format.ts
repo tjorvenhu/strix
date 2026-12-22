@@ -19,7 +19,7 @@ import {
 
 export const COMPONENT_LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
-  tyto: 'Tyto',
+  strix: 'Strix',
   acme: 'acme.sh',
 };
 

@@ -1,25 +1,25 @@
 /**
  * Fehlerseiten aus einer eigenen HTML-Datei: die dritte Art neben der Seite von
- * Tyto und dem Design aus Farben, Logo und Texten (`page-design.ts`).
+ * Strix und dem Design aus Farben, Logo und Texten (`page-design.ts`).
  *
  * ── Die Datei, wie sie ist ──
  *
  * Was der Benutzer eingibt, ist die ganze Datei, und genau sie geht hinaus:
  * für jeden Status dieselbe, ohne Platzhalter, ohne Rahmen, ohne einen Titel
- * oder `noindex` von Tyto. CSS steht, wenn gewünscht, in einem `<style>` der
+ * oder `noindex` von Strix. CSS steht, wenn gewünscht, in einem `<style>` der
  * Datei selbst. Eine frühere Fassung setzte Status und Texte über Platzhalter
  * ein und legte Doctype und Kopf um den Inhalt. Gewünscht war das Gegenteil:
  * wer eigenes HTML hinterlegt, will genau dieses ausgeliefert sehen.
  *
- * Den Zeichensatz nennt ohnehin der Kopf der Antwort, den Tyto vor die Datei
+ * Den Zeichensatz nennt ohnehin der Kopf der Antwort, den Strix vor die Datei
  * schreibt (`Content-Type: text/html; charset=utf-8`), Umlaute stimmen also
  * auch ohne `<meta charset>`.
  *
- * ── Was Tyto prüft ──
+ * ── Was Strix prüft ──
  *
  * Nur, was HAProxy ablehnte: die Größe (`designSizeError`), dazu dass die
  * Datei nicht leer ist. Das HTML wird nicht gedeutet, auch ein Skript bleibt
- * stehen: wer Tyto bedient, bestimmt ohnehin, was der Proxy ausliefert.
+ * stehen: wer Strix bedient, bestimmt ohnehin, was der Proxy ausliefert.
  *
  * Rein und ohne Umgebung, wie `page-design.ts`.
  */

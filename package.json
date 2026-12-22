@@ -1,14 +1,14 @@
 {
-  "name": "tyto",
-  "version": "0.7.2",
+  "name": "strix",
+  "version": "0.8.0",
   "private": true,
-  "description": "Tyto: Weboberfläche für HAProxy mit automatischen Zertifikaten",
+  "description": "Strix: Weboberfläche für HAProxy mit automatischen Zertifikaten",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tjorvenhu/tyto.git"
+    "url": "git+https://github.com/tjorvenhu/strix.git"
   },
-  "homepage": "https://github.com/tjorvenhu/tyto",
+  "homepage": "https://github.com/tjorvenhu/strix",
   "packageManager": "pnpm@11.17.0",
   "scripts": {
     "dev": "next dev --turbopack",

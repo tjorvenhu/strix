@@ -1,5 +1,5 @@
 /**
- * Die Einstellungen von Tyto ändern, so wie es die Seiten „Allgemein",
+ * Die Einstellungen von Strix ändern, so wie es die Seiten „Allgemein",
  * „Benachrichtigungen" und „Updates" tun, die interne API
  * (`/api/internal/settings`) und der MCP-Server.
  *
@@ -11,7 +11,7 @@
  * ── Was ein Token nicht ändern darf ──
  *
  * `readServiceSettingsInput` lehnt zwei Felder ab, die die Oberfläche annimmt:
- *  - `publicUrl`: die Adresse von Tyto. Sie zu ändern löscht alle Passkeys und
+ *  - `publicUrl`: die Adresse von Strix. Sie zu ändern löscht alle Passkeys und
  *    ändert die Adresse, über die API und MCP selbst erreichbar sind. Dafür
  *    gibt es den Umzug in der Oberfläche, der Ziel und Zertifikat mitnimmt.
  *  - `smtpPass`: ein Geheimnis gehört nicht in den Verlauf eines Sprachmodells
@@ -49,8 +49,8 @@ const TEXT_FIELDS = ['acmeEmail', 'publicUrl'] as const;
 
 const FIELD_LABELS: Record<keyof SettingsInput, string> = {
   acmeEmail: 'E-Mail für Let\'s Encrypt',
-  publicUrl: 'Adresse von Tyto',
-  autoUpdate: 'Tyto selbsttätig aktualisieren',
+  publicUrl: 'Adresse von Strix',
+  autoUpdate: 'Strix selbsttätig aktualisieren',
   autoUpdateTime: 'Uhrzeit für das selbsttätige Update',
   smtpHost: 'SMTP-Server',
   smtpPort: 'SMTP-Port',
@@ -64,7 +64,7 @@ const FIELD_LABELS: Record<keyof SettingsInput, string> = {
   exposure: 'Art der Installation',
   certificateSource: 'Herkunft der Zertifikate',
   acmeDirectory: 'ACME-Server',
-  acmeHttpReachable: 'ACME-Server erreicht Tyto über Port 80',
+  acmeHttpReachable: 'ACME-Server erreicht Strix über Port 80',
   enterprise: 'Enterprise-Modus',
   experimental: 'Experimentelle Funktionen',
   shieldParked: 'Aufgehobene Schutzregeln',
@@ -83,16 +83,16 @@ export function readSettingsInput(body: Record<string, unknown>): SettingsInput 
     input[field] = value;
   }
   Object.assign(input, readSmtpInput(body));
-  // HAProxy und acme.sh kommen mit Tyto. Wer sie noch einzeln
+  // HAProxy und acme.sh kommen mit Strix. Wer sie noch einzeln
   // einschalten will, soll das erfahren, statt dass es still nichts tut.
   if ('autoUpdateHaproxy' in body) {
     throw new ApiError(
-      msg('Einzelne Bestandteile lassen sich nicht mehr selbsttätig aktualisieren. HAProxy kommt mit Tyto, siehe autoUpdate.')
+      msg('Einzelne Bestandteile lassen sich nicht mehr selbsttätig aktualisieren. HAProxy kommt mit Strix, siehe autoUpdate.')
     );
   }
   if ('autoUpdate' in body) {
     if (typeof body.autoUpdate !== 'boolean') {
-      throw new ApiError(msg('Der Schalter für das selbsttätige Update von Tyto kennt nur an und aus.'));
+      throw new ApiError(msg('Der Schalter für das selbsttätige Update von Strix kennt nur an und aus.'));
     }
     input.autoUpdate = body.autoUpdate;
   }
@@ -141,11 +141,11 @@ export function readSettingsInput(body: Record<string, unknown>): SettingsInput 
   return input;
 }
 
-/** Wie `readSettingsInput`, ohne Adresse von Tyto und SMTP-Passwort (siehe Kopf der Datei). */
+/** Wie `readSettingsInput`, ohne Adresse von Strix und SMTP-Passwort (siehe Kopf der Datei). */
 export function readServiceSettingsInput(body: Record<string, unknown>): SettingsInput {
   if ('publicUrl' in body) {
     throw new ApiError(
-      msg('Die Adresse von Tyto lässt sich über die API nicht ändern. Der Umzug steht in der Oberfläche unter Allgemein.')
+      msg('Die Adresse von Strix lässt sich über die API nicht ändern. Der Umzug steht in der Oberfläche unter Allgemein.')
     );
   }
   if ('smtpPass' in body) {

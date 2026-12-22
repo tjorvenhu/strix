@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Jede Adresse, die es in Tyto nicht gibt. Ohne diese Datei zeigt Next seine
+ * Jede Adresse, die es in Strix nicht gibt. Ohne diese Datei zeigt Next seine
  * eigene, schwarze Seite auf Englisch.
  *
  * Der Knopf führt zur Übersicht: wer nicht angemeldet ist, landet von dort bei
@@ -25,7 +25,7 @@ export default async function NotFound() {
     <AuthCard
       standalone
       title={t('Seite nicht gefunden')}
-      subtitle={t('Unter dieser Adresse gibt es in Tyto nichts. Vielleicht ist der Link veraltet oder falsch geschrieben.')}
+      subtitle={t('Unter dieser Adresse gibt es in Strix nichts. Vielleicht ist der Link veraltet oder falsch geschrieben.')}
     >
       <Link className="auth-submit" href="/dashboard">
         <ArrowLeft size={15} />

@@ -1,17 +1,25 @@
 /**
- * `haproxy.cfg` aus der Zeit vor der Umbenennung auf den heutigen Stand bringen: die Bezeichner
- * mit dem früheren Namen, und CrowdSec, das nicht mehr dazugehört.
+ * `haproxy.cfg` aus der Zeit vor einer Umbenennung auf den heutigen Stand bringen: die Bezeichner
+ * mit einem früheren Namen, und CrowdSec, das nicht mehr dazugehört.
  *
- * Rein, damit sich jede Zeile prüfen lässt. Umbenannt wird nur, was Tyto selbst
+ * Rein, damit sich jede Zeile prüfen lässt. Umbenannt wird nur, was Strix selbst
  * geschrieben hat. Eine Domain oder ein Backend des Benutzers, in dem das Wort zufällig
  * vorkommt, bleibt.
  */
 
-import { OLD_LABEL, OLD_NAME } from '@/bin/legacy-name.mjs';
+import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 
-const OLD_CROWDSEC = `${OLD_NAME}_crowdsec`;
-/** Die Ordner, die Tyto unter `/etc/haproxy` anlegt und auf die `haproxy.cfg` zeigt. */
-export const RENAMED_DIRS = ['lock', 'ca', 'geo'] as const;
+/** CrowdSec gab es nur unter dem ersten Namen. */
+const FIRST = OLD_NAMES[OLD_NAMES.length - 1].name;
+const OLD_CROWDSEC = `${FIRST}_crowdsec`;
+/** Die Ordner, die Strix unter `/etc/haproxy` anlegt und auf die `haproxy.cfg` zeigt. */
+export const RENAMED_DIRS = ['lock', 'ca', 'geo', 'shield'] as const;
+
+/** Die Bezeichner, die mit dem Namen beginnen: Sperren, Zugriffsschutz, Schutzregeln. */
+const TOKENS = [
+  'lock_', 'blocked_ips\\b', 'blocked_countries\\b',
+  'bans\\b', 'watch\\b', 'caught\\b', 'banned\\b', 'over\\b', 'listed\\b', 'probe\\b', 'shield_free\\b', 'bot\\b', 'bot_',
+];
 
 const SECTION = /^(global|defaults|frontend|backend|listen|userlist|peers|resolvers|cache|program|http-errors|ring|log-forward|mailers|crt-store|traces|fcgi-app)\b/;
 
@@ -21,7 +29,7 @@ function isCrowdsecLine(line: string): boolean {
     /^# CrowdSec(:|$)/.test(line) ||
     /^filter spoe engine crowdsec\b/.test(line) ||
     /^http-request send-spoe-group crowdsec\b/.test(line) ||
-    line.startsWith(`# ${OLD_NAME}-app:`) ||
+    line.startsWith(`# ${FIRST}-app:`) ||
     (/^(acl|http-request|http-response)\b/.test(line) && (line.includes(`${OLD_CROWDSEC}_`) || line.includes('txn.crowdsec.')))
   );
 }
@@ -45,19 +53,38 @@ function withoutCrowdsec(text: string): string {
   return out.join('\n');
 }
 
+/** Ein Ziel, das genau so heißt, legt nur der Assistent an: die Oberfläche selbst. */
+function renameSurfaceTarget(text: string, old: string): string {
+  const taken = new RegExp(`^\\s*(?:# AUTO: strix|backend strix|listen strix)\\s*$`, 'm');
+  if (!new RegExp(`^\\s*# AUTO: ${old}\\s*$`, 'm').test(text) || taken.test(text)) return text;
+  return text
+    .replace(new RegExp(`^(\\s*# AUTO: )${old}(?=\\s*$)`, 'gm'), '$1strix')
+    .replace(new RegExp(`^(\\s*backend )${old}(?=\\s*$)`, 'gm'), '$1strix')
+    .replace(new RegExp(`^(\\s*use_backend )${old}(?=\\s)`, 'gm'), '$1strix')
+    .replace(new RegExp(`(?<![\\w.-])(host_|pass_|strix_lock_)${old}(?![\\w.-])`, 'g'), '$1strix')
+    .replace(new RegExp(`(?<=\\btable |sc_http_req_rate\\(2,)${old}(?![\\w.-])`, 'g'), 'strix');
+}
+
 export function renameConfig(text: string): string {
-  const mentionsCrowdsec = /crowdsec/i.test(text) || text.includes(`# ${OLD_NAME}-app:`);
+  const mentionsCrowdsec = /crowdsec/i.test(text) || text.includes(`# ${FIRST}-app:`);
   let next = mentionsCrowdsec ? withoutCrowdsec(text) : text;
 
-  next = next
-    .replace(new RegExp(`/etc/haproxy/${OLD_NAME}-(${RENAMED_DIRS.join('|')})(?=/|\\s|$)`, 'gm'), '/etc/haproxy/tyto-$1')
-    .replace(new RegExp(`(?<![\\w.-])${OLD_NAME}_(lock_|blocked_ips\\b|blocked_countries\\b)`, 'g'), 'tyto_$1')
-    .replace(new RegExp(`\\b${OLD_LABEL}SRV\\b`, 'g'), 'TYTOSRV');
+  for (const { name, label, word } of OLD_NAMES) {
+    next = next
+      .replace(new RegExp(`/etc/haproxy/${name}-(${RENAMED_DIRS.join('|')})(?=/|\\s|$)`, 'gm'), '/etc/haproxy/strix-$1')
+      .replace(new RegExp(`\\btxn\\.${name}_`, 'g'), 'txn.strix_')
+      .replace(new RegExp(`(?<![\\w.-])${name}_(${TOKENS.join('|')})`, 'g'), 'strix_$1')
+      .replace(new RegExp(`\\b${label}SRV\\b`, 'g'), 'STRIXSRV');
+    next = renameSurfaceTarget(next, name);
 
-  // Die Gruppe, die der Assistent angelegt hat. Gibt es schon eine mit dem neuen Namen, bleibt sie.
-  if (!/^\s*#\s*(BEGIN|END)\s+AUTO\s+TYTO\s/im.test(next)) {
-    next = next.replace(new RegExp(`^(\\s*#\\s*(?:BEGIN|END)\\s+AUTO\\s+)${OLD_LABEL}(?=\\s)`, 'gim'), '$1TYTO');
+    // Die Gruppe, die der Assistent angelegt hat. Gibt es schon eine mit dem neuen Namen, bleibt sie.
+    if (!/^\s*#\s*(BEGIN|END)\s+AUTO\s+STRIX\s/im.test(next)) {
+      next = next.replace(new RegExp(`^(\\s*#\\s*(?:BEGIN|END)\\s+AUTO\\s+)${label}(?=\\s)`, 'gim'), '$1STRIX');
+    }
+    // In Kommentaren steht der Name als Wort, etwa im Kopf der Datei.
+    next = next.replace(/^\s*#.*$/gm, (line) =>
+      /\sAUTO\s/i.test(line) ? line : line.replace(new RegExp(`\\b${word}\\b`, 'g'), 'Strix')
+    );
   }
-  // In Kommentaren steht der Name als Wort, etwa im Kopf der Datei.
-  return next.replace(/^\s*#.*$/gm, (line) => (/\sAUTO\s/i.test(line) ? line : line.replace(new RegExp(`\\b${OLD_LABEL}\\b`, 'g'), 'Tyto')));
+  return next;
 }

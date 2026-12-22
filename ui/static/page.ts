@@ -2,7 +2,7 @@
  * Eine Seite, die für sich allein steht: ein Dokument, kein Stylesheet daneben, kein Skript,
  * das sie bräuchte, nichts zum Nachladen.
  *
- * Gedacht für alles, was nicht Tyto ausliefert, sondern HAProxy selbst: die Fehlerseiten
+ * Gedacht für alles, was nicht Strix ausliefert, sondern HAProxy selbst: die Fehlerseiten
  * (502, 503, 504, unbekannte Domain) und die Passwortabfrage vor einer gesperrten Seite.
  * Dort gibt es weder Next noch ein Stylesheet, und jede weitere Anfrage ginge an
  * denselben Proxy, der gerade die Fehlerseite schickt.
@@ -19,7 +19,7 @@
  * für die ganze Antwort, das Logo allein braucht 4,5).
  *
  * Ein `StaticTheme` ändert Farben, Logo, Schriftzug und Fußzeile. Ohne es entsteht die
- * Seite im Aussehen von Tyto.
+ * Seite im Aussehen von Strix.
  *
  * Hell und dunkel folgt dem System (`prefers-color-scheme`), aber nur ohne eigene
  * Farben: wer Hintergrund, Text oder Akzent setzt, hat eine Fassung gewählt, und eine
@@ -30,7 +30,7 @@
  *
  * ── Zwei Sprachen in einer Seite ──
  *
- * Jeder Text, den Tyto mitbringt, steht deutsch und englisch darin (`Said`, `both`), und
+ * Jeder Text, den Strix mitbringt, steht deutsch und englisch darin (`Said`, `both`), und
  * zwei Auswahlknöpfe am Fuß blenden einen davon aus. Das macht CSS allein: der Umschalter
  * geht auch ohne JavaScript. Das kleine Skript merkt sich nur die Wahl. Ein eigener Text steht in der Sprache da, in der ihn jemand geschrieben hat.
  */
@@ -73,7 +73,7 @@ export interface StaticTheme {
   /** Überschrift und Fließtext. `#rrggbb`. */
   text?: string | null
   /**
-   * `undefined`: das Logo von Tyto. `null`: keines. Sonst ein Bild als Data-URI. Es
+   * `undefined`: das Logo von Strix. `null`: keines. Sonst ein Bild als Data-URI. Es
    * steht in einem `<img>`: ein SVG führt dort kein Skript aus und lädt nichts nach.
    * `darkSrc` ist die Fassung für dunkle Flächen, nur wo die Seite hell und
    * dunkel dem System folgt. `alt` gilt ohne Schriftzug daneben, Vorgabe „Logo“.
@@ -171,7 +171,7 @@ const DARK = [
   "--info-fg:#a9cdff",
 ].join(";")
 
-/** Das Logo von Tyto ist für hellen Grund gezeichnet. Eine Regel in CSS schlägt die Farbe im Attribut. */
+/** Das Logo von Strix ist für hellen Grund gezeichnet. Eine Regel in CSS schlägt die Farbe im Attribut. */
 const LOGO_ON_DARK =
   '.logo path[fill="#14181f"]{fill:#f2f4f7}.logo path[fill="#1d5fd1"]{fill:#5ea4ff}.logo path[fill="#c97a08"]{fill:#ffbf4d}'
 
@@ -280,7 +280,7 @@ function themeLogoDarkSrc(theme: StaticTheme, adaptive: boolean): string | null 
   return adaptive && themeLogoSrc(theme) ? embeddedImage(theme.logo?.darkSrc) : null
 }
 
-/** Das Logo einer Seite: das von Tyto, ein eigenes Bild oder nichts. */
+/** Das Logo einer Seite: das von Strix, ein eigenes Bild oder nichts. */
 function themeLogo(theme: StaticTheme): string {
   if (theme.logo === null) return ""
   if (theme.logo === undefined) return STATIC_LOGO_SVG
@@ -301,13 +301,13 @@ export type Said = string | Record<Locale, string>
 
 const LANGUAGES: readonly [Locale, string][] = [["de", "Deutsch"], ["en", "English"]]
 
-/** Ein Text von Tyto (deutscher Schlüssel, `msgid`) in beiden Sprachen. */
+/** Ein Text von Strix (deutscher Schlüssel, `msgid`) in beiden Sprachen. */
 export function both(key: string): Said {
   return { de: translate("de", key), en: translate("en", key) }
 }
 
 /**
- * Ein eigener Text, oder der von Tyto. Wer den Vorgabetext unverändert gespeichert hat,
+ * Ein eigener Text, oder der von Strix. Wer den Vorgabetext unverändert gespeichert hat,
  * bekommt ihn weiter in beiden Sprachen.
  */
 export function ownOr(own: string | null | undefined, key: string): Said {
@@ -336,7 +336,7 @@ const ICON_HOME = icon("M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1
  * Speicher gilt auf jeder Seite wieder die Vorgabe, umschalten lässt sich trotzdem.
  */
 const SCRIPT =
-  '(function(d){var k="tyto-lang";d.querySelectorAll(".l").forEach(function(r){' +
+  '(function(d){var k="strix-lang";d.querySelectorAll(".l").forEach(function(r){' +
   "try{if(localStorage.getItem(k)===r.id)r.checked=true}catch(e){}" +
   "function u(){if(r.checked)d.documentElement.lang=r.id}u();" +
   "r.onchange=function(){u();try{localStorage.setItem(k,r.id)}catch(e){}}})})(document)"
@@ -549,7 +549,7 @@ export const ERROR_PAGE_STATUSES: number[] = Object.keys(ERROR_PAGE_TEXTS)
  * Die Fehlerseite zu einem Statuscode.
  *
  * Ein Code ohne eigenen Text bekommt einen allgemeinen: besser eine ehrliche Seite
- * „Fehler 507" als gar keine. `override` ersetzt einzelne Angaben: ein `Said` von Tyto
+ * „Fehler 507" als gar keine. `override` ersetzt einzelne Angaben: ein `Said` von Strix
  * gibt es in beiden Sprachen, ein eigener Text steht so da, wie ihn jemand geschrieben hat.
  */
 export function renderErrorPage(

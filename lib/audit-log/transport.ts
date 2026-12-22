@@ -225,7 +225,7 @@ export function postJson(target: HttpTarget, body: string): Promise<void> {
     const headers: Record<string, string | number> = {
       'Content-Type': 'application/json',
       'Content-Length': Buffer.byteLength(body),
-      'User-Agent': 'Tyto',
+      'User-Agent': 'Strix',
     };
     if (target.headerName && target.headerValue) headers[target.headerName] = target.headerValue;
 

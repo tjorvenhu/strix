@@ -1,12 +1,12 @@
 /**
- * Was diese Fassung von Tyto mitbringt: feste Fassungen von HAProxy und
+ * Was diese Fassung von Strix mitbringt: feste Fassungen von HAProxy und
  * acme.sh (`bundle.json`).
  *
- * Diese Bestandteile folgen nicht mehr ihren Registries, sondern Tyto. Selbsttätige
+ * Diese Bestandteile folgen nicht mehr ihren Registries, sondern Strix. Selbsttätige
  * Updates (acme.sh 3.1.8 etwa) haben Installationen still kaputt gemacht; eine neue Fassung kommt deshalb erst nach den Prüfungen
  * gegen echte Container (`pnpm haproxy:verify-*`) in
- * diese Datei und mit dem nächsten Abbild von Tyto auf die Server. Dort gleicht
- * Tyto die Container an (`align.ts`).
+ * diese Datei und mit dem nächsten Abbild von Strix auf die Server. Dort gleicht
+ * Strix die Container an (`align.ts`).
  *
  * `bundle.json` lesen auch das Dockerfile (acme.sh unter `/opt/acme.sh`), die
  * Compose-Dateien (geprüft in `tests/updates/bundle.test.ts`) und die
@@ -19,14 +19,14 @@ import BUNDLE from './bundle.json';
 import { parseReference } from '../docker/registry';
 import type { UpdateComponent } from '../types';
 
-export type BundledComponent = Exclude<UpdateComponent, 'tyto'>;
+export type BundledComponent = Exclude<UpdateComponent, 'strix'>;
 export type BundledImageComponent = Exclude<BundledComponent, 'acme'>;
 
 /** Die Reihenfolge beim Angleichen: was nichts unterbricht zuerst, HAProxy zuletzt. */
 export const BUNDLED_COMPONENTS: readonly BundledComponent[] = ['acme', 'haproxy'];
 
 export function isBundled(component: UpdateComponent): component is BundledComponent {
-  return component !== 'tyto';
+  return component !== 'strix';
 }
 
 /** Das mitgelieferte Abbild samt Tag, etwa `haproxy:3.4.9`. */
@@ -72,8 +72,8 @@ export function isNewerVersion(candidate: string, current: string): boolean {
  * Wie der laufende Stand zur mitgelieferten Fassung steht.
  *
  * - `same`: dieselbe Fassung (gleicher Tag, gleiches Abbild oder gleiche Nummer).
- * - `differs`: eine andere, ältere oder unbekannte. Tyto gleicht sie an.
- * - `newer`: nachweislich neuer, von Hand eingespielt. Tyto spielt nichts
+ * - `differs`: eine andere, ältere oder unbekannte. Strix gleicht sie an.
+ * - `newer`: nachweislich neuer, von Hand eingespielt. Strix spielt nichts
  *   Älteres darüber.
  * - `foreign`: ein Abbild aus einem anderen Repository (`HAPROXY_IMAGE` in
  *   der `.env`). Wer das einstellt, entscheidet selbst.

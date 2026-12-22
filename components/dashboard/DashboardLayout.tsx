@@ -9,7 +9,7 @@ import { useT } from '@/lib/i18n/react';
  * ausblenden lassen.
  *
  * Mit der Zeit kamen weitere Kennzahlen und Karten dazu, und eine Seite, auf
- * der alles untereinander steht, liest niemand mehr bis unten. Wer Tyto vor
+ * der alles untereinander steht, liest niemand mehr bis unten. Wer Strix vor
  * allem für Zertifikate öffnet, holt sie nach oben; wer TCP-Weiterleitungen
  * nicht nutzt, klappt den Bereich zu. Gespeichert wird im Browser
  * (`localStorage`): die Anordnung ist eine Vorliebe am Arbeitsplatz und kein
@@ -17,7 +17,7 @@ import { useT } from '@/lib/i18n/react';
  * erscheint an seiner Stelle der Vorgabe.
  */
 
-const STORAGE_KEY = 'tyto-dashboard-layout-v1';
+const STORAGE_KEY = 'strix-dashboard-layout-v1';
 
 export interface DashLayout<K extends string> {
   order: K[];

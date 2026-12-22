@@ -80,9 +80,9 @@ async function deliver(server: Server, design: PageDesign, locale: Locale): Prom
 }
 
 function describe(design: PageDesign): string {
-  if (isDefaultDesign(design)) return 'Design von Tyto';
+  if (isDefaultDesign(design)) return 'Design von Strix';
   const language = design.locale === 'en' ? 'Vorgabetexte englisch' : '';
-  if (design.mode === 'standard') return ['Seite von Tyto', language].filter(Boolean).join(', ');
+  if (design.mode === 'standard') return ['Seite von Strix', language].filter(Boolean).join(', ');
   if (design.mode === 'custom') {
     const size = (text: string) => new TextEncoder().encode(text).length;
     return [`eigene HTML-Datei (${size(design.custom.html)} Bytes)`, language]
@@ -97,7 +97,7 @@ function describe(design: PageDesign): string {
       ? `eigenes Logo (${LOGO_TYPES[design.logo.mime]})`
       : design.logo.kind === 'none'
         ? 'ohne Logo'
-        : 'Logo von Tyto';
+        : 'Logo von Strix';
   const texts = Object.keys(design.errors).length + Object.values(design.lock).filter(Boolean).length;
   return [
     ...colors,
@@ -168,7 +168,7 @@ export async function PUT(request: Request) {
   }
 }
 
-/** Zurück auf das Design von Tyto: Farben, Logo und jeder Text. */
+/** Zurück auf das Design von Strix: Farben, Logo und jeder Text. */
 export async function DELETE(request: Request) {
   try {
     await requireCsrf(request);

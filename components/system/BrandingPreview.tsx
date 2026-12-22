@@ -4,12 +4,12 @@ import type { CSSProperties } from 'react';
 import { BarChart3, LayoutDashboard, Network, Plus, Search, ShieldCheck, X } from 'lucide-react';
 import { Logo } from '@/ui/primitives/Logo';
 import type { Brand } from '@/ui/primitives/brand';
-import { accentVariables, TYTO_ACCENT } from '@/lib/branding/color';
+import { accentVariables, STRIX_ACCENT } from '@/lib/branding/color';
 import { useT } from '@/lib/i18n/react';
 
 interface Props {
   brand: Brand;
-  /** `null`: das Blau von Tyto. */
+  /** `null`: das Blau von Strix. */
   accent: string | null;
   /** Das Symbol im Tab, als Adresse. */
   favicon: string;
@@ -26,13 +26,13 @@ interface Props {
  */
 export default function BrandingPreview({ brand, accent, favicon }: Props) {
   const { t } = useT();
-  const chosen = accent ?? TYTO_ACCENT;
+  const chosen = accent ?? STRIX_ACCENT;
   const style = {
     ...accentVariables(chosen),
     '--primary': 'var(--accent)',
     '--primary-hover': 'var(--accent-hover)',
   } as CSSProperties;
-  const name = brand.name ?? 'Tyto';
+  const name = brand.name ?? 'Strix';
 
   return (
     <div className="brand-stage" style={style} aria-hidden="true">

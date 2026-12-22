@@ -5,7 +5,7 @@ import { NOTIFICATION_EVENT_TYPES } from '@/lib/types';
 
 const ctx: NotificationMailContext = {
   nodeName: 'proxy01',
-  publicUrl: 'https://tyto.example.org',
+  publicUrl: 'https://strix.example.org',
   now: new Date('2026-11-24T12:00:00.000Z'),
   recoveryEnabled: true,
   autoUpdate: false,
@@ -57,9 +57,9 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
     path: '/reverse-proxy',
   },
   {
-    event: { type: 'haproxy_down', container: 'tyto-haproxy', exists: true, status: 'exited', since: '2026-11-24T11:58:00.000Z' },
+    event: { type: 'haproxy_down', container: 'strix-haproxy', exists: true, status: 'exited', since: '2026-11-24T11:58:00.000Z' },
     subject: 'HAProxy läuft nicht',
-    text: ['tyto-haproxy', 'exited', 'proxy01', 'docker logs tyto-haproxy', 'docker start tyto-haproxy'],
+    text: ['strix-haproxy', 'exited', 'proxy01', 'docker logs strix-haproxy', 'docker start strix-haproxy'],
     path: null,
   },
   {
@@ -78,25 +78,25 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
   {
     event: {
       type: 'update_available',
-      component: 'tyto',
+      component: 'strix',
       currentVersion: '0.6.0',
       latestVersion: '0.7.0',
       latestDigest: 'sha256:abc',
     },
-    subject: 'Update verfügbar: Tyto 0.7.0',
-    text: ['Tyto', 'Läuft: 0.6.0', 'Verfügbar: 0.7.0', 'Von selbst geschieht nichts'],
+    subject: 'Update verfügbar: Strix 0.7.0',
+    text: ['Strix', 'Läuft: 0.6.0', 'Verfügbar: 0.7.0', 'Von selbst geschieht nichts'],
     path: '/updates',
   },
   {
     event: {
       type: 'update_completed',
-      component: 'tyto',
+      component: 'strix',
       runId: 'run_1',
       fromVersion: '0.1.0',
       toVersion: '0.2.0',
       triggeredBy: 'scheduler',
     },
-    subject: 'Tyto aktualisiert auf 0.2.0',
+    subject: 'Strix aktualisiert auf 0.2.0',
     text: ['Vorher: 0.1.0', 'Jetzt: 0.2.0', 'Zeitplan'],
     path: '/updates',
   },
@@ -113,9 +113,9 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
     path: '/updates',
   },
   {
-    event: { type: 'backup_failed', detail: 'Der Ordner /srv/tyto-backup ist nicht beschreibbar.' },
+    event: { type: 'backup_failed', detail: 'Der Ordner /srv/strix-backup ist nicht beschreibbar.' },
     subject: 'Sicherung gescheitert',
-    text: ['proxy01', 'Der Ordner /srv/tyto-backup ist nicht beschreibbar.', 'Was zu tun ist'],
+    text: ['proxy01', 'Der Ordner /srv/strix-backup ist nicht beschreibbar.', 'Was zu tun ist'],
     path: '/backup',
   },
   {
@@ -127,7 +127,7 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
       error: 'siem.example.org:6514: connect ECONNREFUSED',
     },
     subject: 'Weiterleitung des Protokolls gescheitert',
-    text: ['proxy01', 'tls://siem.example.org:6514', 'connect ECONNREFUSED', 'Die Einträge bleiben in Tyto', 'Was zu tun ist'],
+    text: ['proxy01', 'tls://siem.example.org:6514', 'connect ECONNREFUSED', 'Die Einträge bleiben in Strix', 'Was zu tun ist'],
     path: '/protokoll?bereich=weiterleitung',
   },
   {
@@ -171,14 +171,14 @@ describe('notificationMail', () => {
 
     it('führt in die Oberfläche, wenn es dort etwas zu sehen gibt', () => {
       if (path) {
-        expect(mail.text).toContain(`https://tyto.example.org${path}`);
-        expect(mail.html).toContain(`href="https://tyto.example.org${path}"`);
+        expect(mail.text).toContain(`https://strix.example.org${path}`);
+        expect(mail.html).toContain(`href="https://strix.example.org${path}"`);
       } else {
         expect(mail.html).not.toContain('class="v-btn"');
       }
     });
 
-    it('hat keinen Knopf, solange die Adresse von Tyto fehlt', () => {
+    it('hat keinen Knopf, solange die Adresse von Strix fehlt', () => {
       const plain = notificationMail(event, { ...ctx, publicUrl: null });
       expect(plain.html).not.toContain('class="v-btn"');
       expect(plain.text).not.toContain('https://');
@@ -194,7 +194,7 @@ describe('notificationMail', () => {
     });
 
     it('nennt den Absender und wo sich die Mails abstellen lassen', () => {
-      expect(mail.text).toContain('Tyto-Installation auf dem Server proxy01');
+      expect(mail.text).toContain('Strix-Installation auf dem Server proxy01');
       expect(mail.text).toContain('unter „Benachrichtigungen“');
     });
   });
@@ -272,7 +272,7 @@ describe('notificationMail', () => {
   it('nennt die Uhrzeit des selbsttätigen Updates, wenn es eingeschaltet ist', () => {
     const event = SAMPLES[6].event;
     const mail = notificationMail(event, { ...ctx, autoUpdate: true, autoUpdateTime: '04:30' });
-    expect(mail.text).toContain('Tyto wird um 04:30 Uhr selbsttätig');
+    expect(mail.text).toContain('Strix wird um 04:30 Uhr selbsttätig');
   });
 
   it('behauptet keine neue Fassung, wenn die Nummer gleich geblieben ist', () => {
@@ -286,10 +286,10 @@ describe('notificationMail', () => {
 
   it('nennt unbekannt, was unbekannt ist', () => {
     const mail = notificationMail(
-      { type: 'update_available', component: 'tyto', currentVersion: null, latestVersion: null, latestDigest: 'sha256:abc' },
+      { type: 'update_available', component: 'strix', currentVersion: null, latestVersion: null, latestDigest: 'sha256:abc' },
       ctx
     );
-    expect(mail.subject).toBe('Update verfügbar: neues Abbild für Tyto');
+    expect(mail.subject).toBe('Update verfügbar: neues Abbild für Strix');
     expect(mail.text).toContain('Läuft: Version unbekannt');
   });
 });
@@ -300,7 +300,7 @@ describe('auf Englisch', () => {
   it.each(SAMPLES)('$event.type: Betreff, Text und Rahmen sind englisch', ({ event }) => {
     const mail = notificationMail(event, en);
     expect(mail.html).toContain('<html lang="en"');
-    expect(mail.text).toContain('This email comes from the Tyto installation on the server proxy01.');
+    expect(mail.text).toContain('This email comes from the Strix installation on the server proxy01.');
     expect(mail.text).toContain('under “Notifications”');
     const visible = `${mail.subject}\n${mail.text}`;
     expect(visible).not.toMatch(/[–—]/);
@@ -327,19 +327,19 @@ describe('auf Englisch', () => {
   });
 
   it('gilt auch für die Testmail', () => {
-    const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://tyto.example.org', locale: 'en' });
-    expect(mail.subject).toBe('Test email from Tyto');
-    expect(mail.text).toContain('Open notifications: https://tyto.example.org/notifications');
-    expect(mail.text).toContain('Interface: https://tyto.example.org');
+    const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://strix.example.org', locale: 'en' });
+    expect(mail.subject).toBe('Test email from Strix');
+    expect(mail.text).toContain('Open notifications: https://strix.example.org/notifications');
+    expect(mail.text).toContain('Interface: https://strix.example.org');
   });
 });
 
 describe('testMail', () => {
   it('sagt, was sie beweist, und verspricht nicht mehr', () => {
-    const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://tyto.example.org' });
-    expect(mail.subject).toBe('Testmail von Tyto');
+    const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://strix.example.org' });
+    expect(mail.subject).toBe('Testmail von Strix');
     expect(mail.text).toContain('proxy01');
-    expect(mail.text).toContain('https://tyto.example.org/notifications');
+    expect(mail.text).toContain('https://strix.example.org/notifications');
     expect(mail.text).not.toMatch(/[–—]/);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Was der Helfer `tyto-restore` ausführt, und wie Tyto seinen Fortschritt liest.
+ * Was der Helfer `strix-restore` ausführt, und wie Strix seinen Fortschritt liest.
  *
  * Rein (kein `lib/db`, kein Docker), damit `tests/backup/restore.test.ts` das
  * Skript mit einer echten Shell über ein Temp-Verzeichnis nachrechnen kann:
@@ -10,7 +10,7 @@
  * Eine Textdatei im Daten-Ordner (`/data/.restore/progress`), eine Zeile je
  * Schritt: `ok <schritt> <detail>` oder `fail <schritt> <detail>`, am Ende
  * `done success` oder `done error <schritt>`. In einer Datei und nicht in der
- * Datenbank, weil die gerade ersetzt wird. Tyto schreibt die ersten beiden
+ * Datenbank, weil die gerade ersetzt wird. Strix schreibt die ersten beiden
  * Schritte selbst (`backup`, `handover`), den Rest der Helfer.
  */
 
@@ -39,12 +39,12 @@ export const RESTORE_STEP_LABELS: Record<RestoreStep, string> = {
   backup: msgid('Aktuellen Stand sichern'),
   handover: msgid('Helfer starten'),
   prepare: msgid('Archiv auspacken'),
-  stop: msgid('Tyto anhalten'),
+  stop: msgid('Strix anhalten'),
   database: msgid('Datenbank einspielen'),
   files: msgid('Dateien tauschen'),
   check: msgid('Konfiguration prüfen'),
   reload: msgid('HAProxy neu laden'),
-  start: msgid('Tyto starten'),
+  start: msgid('Strix starten'),
   key: msgid('Schlüssel prüfen'),
   rollback_files: msgid('Dateien zurücktauschen'),
   rollback_database: msgid('Bisherige Datenbank einspielen'),
@@ -57,7 +57,7 @@ export const RESTORE_FAILURES: Partial<Record<RestoreStep, string>> = {
   backup: msgid('Die Sicherung des aktuellen Stands ist gescheitert. Es wurde nichts zurückgespielt.'),
   handover: msgid('Der Helfer ließ sich nicht starten. Es wurde nichts zurückgespielt.'),
   prepare: msgid('Das Archiv ließ sich nicht auspacken. Es wurde nichts zurückgespielt.'),
-  stop: msgid('Tyto ließ sich nicht anhalten. Es wurde nichts zurückgespielt.'),
+  stop: msgid('Strix ließ sich nicht anhalten. Es wurde nichts zurückgespielt.'),
   database: msgid('Die Datenbank ließ sich nicht einspielen. Postgres hat alles zurückgerollt, es gilt der bisherige Stand.'),
   files: msgid('Die Dateien ließen sich nicht tauschen. Der bisherige Stand ist wiederhergestellt.'),
   check: msgid('HAProxy lehnt die Konfiguration aus der Sicherung ab. Der bisherige Stand ist wiederhergestellt.'),
@@ -66,7 +66,7 @@ export const RESTORE_FAILURES: Partial<Record<RestoreStep, string>> = {
 };
 
 export const ROLLBACK_INCOMPLETE = msgid(
-  'Das Zurücktauschen ist nicht vollständig gelungen. Die Schritte zeigen, was fehlt. Der alte Stand der Dateien liegt in .tyto-restore-old.'
+  'Das Zurücktauschen ist nicht vollständig gelungen. Die Schritte zeigen, was fehlt. Der alte Stand der Dateien liegt in .strix-restore-old.'
 );
 
 export const NO_RESULT = msgid('Der Helfer endete ohne Ergebnis. Die Schritte zeigen, wie weit er kam.');
@@ -104,7 +104,7 @@ export function parseProgress(text: string): Progress {
 
 /**
  * Der Helfer, der ein Archiv aus dem Sicherungsordner in den Daten-Ordner
- * kopiert. Tyto selbst sieht den Ordner nicht. Der Name kommt über die
+ * kopiert. Strix selbst sieht den Ordner nicht. Der Name kommt über die
  * Umgebung, der Ordner ist eine Einbindung (nur lesend).
  */
 export const STAGE_SCRIPT = [
@@ -121,21 +121,21 @@ export const STAGE_SCRIPT = [
 /**
  * Das Zurückspielen. Fester Text, alles Veränderliche kommt aus der Umgebung:
  *
- *  - `RESTORE_TYTO`  Kennung des Tyto-Containers, den der Helfer anhält und startet
+ *  - `RESTORE_STRIX`  Kennung des Strix-Containers, den der Helfer anhält und startet
  *  - `RESTORE_DATA`, `RESTORE_HAPROXY`, `RESTORE_ACME`  die Ordner (Vorgaben wie im Container)
- *  - `RESTORE_CTL`   wie `tyto-ctl` aufgerufen wird (die Tests setzen eine Attrappe)
+ *  - `RESTORE_CTL`   wie `strix-ctl` aufgerufen wird (die Tests setzen eine Attrappe)
  *
- * Reihenfolge: erst auspacken und neben die Ordner legen, solange Tyto noch
- * läuft und nichts verändert ist. Dann Tyto anhalten (Postgres läuft weiter),
+ * Reihenfolge: erst auspacken und neben die Ordner legen, solange Strix noch
+ * läuft und nichts verändert ist. Dann Strix anhalten (Postgres läuft weiter),
  * die Datenbank in einer Transaktion einspielen, die Dateien tauschen, die
- * Konfiguration mit HAProxy prüfen, HAProxy neu laden, Tyto starten.
+ * Konfiguration mit HAProxy prüfen, HAProxy neu laden, Strix starten.
  *
  * Getauscht wird innerhalb jedes Volumes: der neue Stand liegt in
- * `.tyto-restore-new`, der alte geht nach `.tyto-restore-old`. Beides sind
+ * `.strix-restore-new`, der alte geht nach `.strix-restore-old`. Beides sind
  * Umbenennungen auf demselben Dateisystem. Scheitert etwas, kommt der alte
  * Stand zurück, und war die Datenbank schon ersetzt, wird die Sicherung von
  * unmittelbar vorher eingespielt (`before.sql`). Erst nach einem gelungenen
- * Lauf verschwindet `.tyto-restore-old`; scheitert das Zurücktauschen, bleibt
+ * Lauf verschwindet `.strix-restore-old`; scheitert das Zurücktauschen, bleibt
  * es liegen, und ein neuer Lauf beginnt nicht, solange es da ist.
  */
 export const RESTORE_SCRIPT = String.raw`set -u
@@ -143,7 +143,7 @@ umask 077
 D="${'$'}{RESTORE_DATA:-/data}"
 H="${'$'}{RESTORE_HAPROXY:-/etc/haproxy}"
 A="${'$'}{RESTORE_ACME:-/root/.acme.sh}"
-CTL="${'$'}{RESTORE_CTL:-node /app/bin/tyto-ctl.mjs}"
+CTL="${'$'}{RESTORE_CTL:-node /app/bin/strix-ctl.mjs}"
 R="$D/.restore"
 P="$R/progress"
 NEW="$R/new"
@@ -157,14 +157,14 @@ note() {
 move_all() {
   for e in "$1"/* "$1"/.[!.]* "$1"/..?*; do
     [ -e "$e" ] || [ -L "$e" ] || continue
-    case "${'$'}{e##*/}" in .tyto-restore-new|.tyto-restore-old) continue ;; esac
+    case "${'$'}{e##*/}" in .strix-restore-new|.strix-restore-old) continue ;; esac
     mv -T -- "$e" "$2/${'$'}{e##*/}" || return 1
   done
   return 0
 }
 
 swap_in() {
-  N="$1/.tyto-restore-new"; O="$1/.tyto-restore-old"
+  N="$1/.strix-restore-new"; O="$1/.strix-restore-old"
   mkdir "$O" || return 1
   if ! move_all "$1" "$O"; then move_all "$O" "$1"; rmdir "$O"; return 1; fi
   if ! move_all "$N" "$1"; then move_all "$1" "$N"; move_all "$O" "$1"; rmdir "$O"; return 1; fi
@@ -172,7 +172,7 @@ swap_in() {
 }
 
 swap_back() {
-  N="$1/.tyto-restore-new"; O="$1/.tyto-restore-old"
+  N="$1/.strix-restore-new"; O="$1/.strix-restore-old"
   mkdir -p "$N" && move_all "$1" "$N" && move_all "$O" "$1" && rmdir "$O"
 }
 
@@ -191,7 +191,7 @@ secrets_back() {
 finish() {
   note done "$1" "${'$'}{2:-}"
   if [ "$stopped" = 1 ]; then
-    if out=$($CTL start "$RESTORE_TYTO" 2>&1); then note ok start; else note fail start "$out"; fi
+    if out=$($CTL start "$RESTORE_STRIX" 2>&1); then note ok start; else note fail start "$out"; fi
   fi
   if [ "$1" = success ]; then exit 0; fi
   exit 1
@@ -204,7 +204,7 @@ rollback() {
   if [ "$sw_a" = 1 ]; then swap_back "$A" || ok=0; fi
   if [ "$sw_h" = 1 ]; then swap_back "$H" || ok=0; fi
   if [ "$sw_s$sw_a$sw_h" != 000 ]; then
-    if [ "$ok" = 1 ]; then note ok rollback_files; else note fail rollback_files "Der alte Stand liegt in .tyto-restore-old."; fi
+    if [ "$ok" = 1 ]; then note ok rollback_files; else note fail rollback_files "Der alte Stand liegt in .strix-restore-old."; fi
   fi
   if [ "$db" = 1 ]; then
     if out=$($CTL restore-db "$R/before.sql" --keep-sessions 2>&1); then note ok rollback_database; else note fail rollback_database "$out"; fi
@@ -212,7 +212,7 @@ rollback() {
   if [ "$reload" = 1 ]; then
     if out=$($CTL reload 2>&1); then note ok rollback_reload; else note fail rollback_reload "$out"; fi
   fi
-  rm -rf -- "$NEW" "$H/.tyto-restore-new" "$A/.tyto-restore-new"
+  rm -rf -- "$NEW" "$H/.strix-restore-new" "$A/.strix-restore-new"
 }
 
 fail() {
@@ -224,29 +224,29 @@ fail() {
 trap 'fail aborted "Der Helfer wurde beendet."' TERM INT HUP
 
 mkdir -p "$R"
-if [ -z "${'$'}{RESTORE_TYTO:-}" ]; then fail prepare "RESTORE_TYTO fehlt."; fi
+if [ -z "${'$'}{RESTORE_STRIX:-}" ]; then fail prepare "RESTORE_STRIX fehlt."; fi
 
-# 1. Auspacken und neben die Ordner legen. Tyto läuft noch, verändert ist nichts.
-if [ -e "$H/.tyto-restore-old" ] || [ -e "$A/.tyto-restore-old" ] || [ -e "$SO" ]; then
-  note fail prepare "Ein früheres Zurückspielen hat .tyto-restore-old hinterlassen. Bitte von Hand prüfen und entfernen."
+# 1. Auspacken und neben die Ordner legen. Strix läuft noch, verändert ist nichts.
+if [ -e "$H/.strix-restore-old" ] || [ -e "$A/.strix-restore-old" ] || [ -e "$SO" ]; then
+  note fail prepare "Ein früheres Zurückspielen hat .strix-restore-old hinterlassen. Bitte von Hand prüfen und entfernen."
   finish error prepare
 fi
-rm -rf -- "$NEW" "$H/.tyto-restore-new" "$A/.tyto-restore-new"
+rm -rf -- "$NEW" "$H/.strix-restore-new" "$A/.strix-restore-new"
 if ! out=$(mkdir -p "$NEW" 2>&1 && tar -xzf "$R/archive.tar.gz" -C "$NEW" 2>&1); then fail prepare "$out"; fi
 for f in database.sql data/secrets.json haproxy/haproxy.cfg; do
   [ -f "$NEW/$f" ] || fail prepare "Im Archiv fehlt $f."
 done
 [ -d "$NEW/.acme.sh" ] || fail prepare "Im Archiv fehlt .acme.sh/."
 [ -f "$R/before.sql" ] || fail prepare "Die Sicherung des aktuellen Stands fehlt."
-if ! out=$(mkdir "$H/.tyto-restore-new" 2>&1 && cp -a "$NEW/haproxy/." "$H/.tyto-restore-new/" 2>&1 \
-    && mkdir "$A/.tyto-restore-new" 2>&1 && cp -a "$NEW/.acme.sh/." "$A/.tyto-restore-new/" 2>&1); then
+if ! out=$(mkdir "$H/.strix-restore-new" 2>&1 && cp -a "$NEW/haproxy/." "$H/.strix-restore-new/" 2>&1 \
+    && mkdir "$A/.strix-restore-new" 2>&1 && cp -a "$NEW/.acme.sh/." "$A/.strix-restore-new/" 2>&1); then
   fail prepare "$out"
 fi
 note ok prepare
 
-# 2. Tyto anhalten: während die Datenbank ersetzt wird, schreibt niemand hinein.
+# 2. Strix anhalten: während die Datenbank ersetzt wird, schreibt niemand hinein.
 stopped=1
-if out=$($CTL stop "$RESTORE_TYTO" 2>&1); then note ok stop; else fail stop "$out"; fi
+if out=$($CTL stop "$RESTORE_STRIX" 2>&1); then note ok stop; else fail stop "$out"; fi
 
 # 3. Die Datenbank, in einer Transaktion. Scheitert sie, ist nichts verändert.
 if out=$($CTL restore-db "$NEW/database.sql" 2>&1); then db=1; note ok database; else fail database "$out"; fi
@@ -262,8 +262,8 @@ if out=$($CTL check "$H/haproxy.cfg" 2>&1); then note ok check "$out"; else fail
 reload=1
 if out=$($CTL reload 2>&1); then note ok reload "$out"; else fail reload "$out"; fi
 
-# 6. Aufräumen, dann Tyto starten.
-rm -rf -- "$H/.tyto-restore-old" "$A/.tyto-restore-old" "$NEW"
+# 6. Aufräumen, dann Strix starten.
+rm -rf -- "$H/.strix-restore-old" "$A/.strix-restore-old" "$NEW"
 rm -f -- "$SO"
 finish success
 `;

@@ -70,14 +70,14 @@ export function subscribeRunFinished(listener: FinishedListener): () => void {
 }
 
 /*
- * Neu laden mitten im Lauf. Beim Tausch von Tyto und beim Zurückspielen ist
+ * Neu laden mitten im Lauf. Beim Tausch von Strix und beim Zurückspielen ist
  * die Seite danach ein anderer Prozess, oft ein anderes Abbild: sie lädt neu,
- * sobald Tyto wieder antwortet. Das Fenster soll danach wieder offen sein, aber
+ * sobald Strix wieder antwortet. Das Fenster soll danach wieder offen sein, aber
  * nur nach diesem Neuladen, nicht nach einem F5 (da zeigt die Pille den Lauf).
  * Nach dem Zurückspielen liegt die Anmeldung dazwischen, deshalb
  * `sessionStorage` und eine Frist.
  */
-const REOPEN_KEY = 'tyto-reopen-run';
+const REOPEN_KEY = 'strix-reopen-run';
 const REOPEN_MAX_AGE_MS = 30 * 60 * 1000;
 
 export interface ReopenRun {

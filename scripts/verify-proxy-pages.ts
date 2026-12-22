@@ -27,14 +27,14 @@
  * ob es sie annimmt und mit dem Status ausliefert, der in ihr steht, sagt nur
  * HAProxy.
  *
- * Dazu ein Durchgang mit dem größten Design, das Tyto speichern lässt: ein
+ * Dazu ein Durchgang mit dem größten Design, das Strix speichern lässt: ein
  * Logo genau bis zur Grenze (`PAGE_MAX_BYTES`). Knapp darüber nimmt
  * `haproxy -c` die Passwortabfrage noch an, und HAProxy beantwortet sie mit 500
  * (`lib/haproxy/page-design.ts`). Hier zeigt sich, ob die Grenze trägt.
  *
  * Dazu eigenes HTML und CSS (`custom-page.ts`), so lang, dass die größte
  * Fehlerseite genau an der Grenze liegt: jede muss mit ihrem Status und Byte
- * für Byte ankommen, und die Passwortabfrage bleibt die von Tyto.
+ * für Byte ankommen, und die Passwortabfrage bleibt die von Strix.
  *
  * Wer `passwordLockRules`, `renderErrorFile` oder das Design der Seiten
  * ändert, lässt dieses Skript laufen.
@@ -200,7 +200,7 @@ async function verify(version: string): Promise<void> {
   const partial = createPasswordLock('nur für eine Domain');
   const { dir, mounts } = stage(full, partial, defaultPageDesign());
 
-  const name = `tyto-lock-verify-${version.replace(/\W/g, '-')}`;
+  const name = `strix-lock-verify-${version.replace(/\W/g, '-')}`;
   try {
     docker(['rm', '-f', name]);
   } catch {
@@ -311,7 +311,7 @@ function stage(full: PasswordLock, partial: PasswordLock, design: PageDesign): {
       passwordLock: partial,
     })
   );
-  const dir = mkdtempSync(join(tmpdir(), 'tyto-lock-'));
+  const dir = mkdtempSync(join(tmpdir(), 'strix-lock-'));
   mkdirSync(join(dir, 'pages'));
   writeFileSync(join(dir, 'haproxy.cfg'), config);
   for (const page of lockPages(design)) writeFileSync(join(dir, 'pages', page.file), page.html);
@@ -363,7 +363,7 @@ async function verifyLargest(version: string, kind: 'lock' | 'error'): Promise<v
   );
 
   const { dir, mounts } = stage(createPasswordLock(PASSWORD), createPasswordLock('zweites'), design);
-  const name = `tyto-lock-verify-gross-${version.replace(/\W/g, '-')}`;
+  const name = `strix-lock-verify-gross-${version.replace(/\W/g, '-')}`;
   try {
     docker(['rm', '-f', name]);
   } catch {
@@ -418,7 +418,7 @@ async function verifyEnglish(version: string): Promise<void> {
   console.log(`\nHAProxy ${version}, englische Vorgabetexte`);
 
   const { dir, mounts } = stage(createPasswordLock(PASSWORD), createPasswordLock('zweites'), design);
-  const name = `tyto-lock-verify-en-${version.replace(/\W/g, '-')}`;
+  const name = `strix-lock-verify-en-${version.replace(/\W/g, '-')}`;
   try {
     docker(['rm', '-f', name]);
   } catch {
@@ -486,7 +486,7 @@ async function verifyCustom(version: string): Promise<void> {
   console.log(`\nHAProxy ${version}, eigene HTML-Datei (${largest.bytes} von ${PAGE_MAX_BYTES} Bytes)`);
 
   const { dir, mounts } = stage(createPasswordLock(PASSWORD), createPasswordLock('zweites'), design);
-  const name = `tyto-lock-verify-html-${version.replace(/\W/g, '-')}`;
+  const name = `strix-lock-verify-html-${version.replace(/\W/g, '-')}`;
   try {
     docker(['rm', '-f', name]);
   } catch {
@@ -519,7 +519,7 @@ async function verifyCustom(version: string): Promise<void> {
 
     const ask = await call({ host: 'ganz.test' });
     const askPage = lockPages(defaultPageDesign()).find((entry) => entry.file === 'lock.html')!.html;
-    check('die Passwortabfrage bleibt die von Tyto', ask.status === 401 && ask.body === askPage, `Status ${ask.status}`);
+    check('die Passwortabfrage bleibt die von Strix', ask.status === 401 && ask.body === askPage, `Status ${ask.status}`);
   } finally {
     try {
       docker(['rm', '-f', name]);

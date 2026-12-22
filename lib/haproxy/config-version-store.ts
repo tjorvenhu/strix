@@ -4,7 +4,7 @@
  * ── Wann eine Fassung entsteht ──
  *
  * An der einen Stelle, an der die Datei geschrieben wird (`installAndReload` in
- * `provision.ts`), zweimal: davor, falls jemand sie außerhalb von Tyto geändert
+ * `provision.ts`), zweimal: davor, falls jemand sie außerhalb von Strix geändert
  * hat, und nach dem gelungenen Reload der neue Stand. Dazu nach einem Abgleich
  * auf einem Folgeknoten (`lib/sync/apply.ts`).
  *
@@ -17,7 +17,7 @@
  * ── Der Text ist verschlüsselt ──
  *
  * In der Datei stehen Hashes und Cookie-Werte der Passwortsperren. Er geht nie
- * in ein Protokoll und verlässt Tyto nur maskiert (`config-secrets.ts`).
+ * in ein Protokoll und verlässt Strix nur maskiert (`config-secrets.ts`).
  * Gepackt wird vorher: eine Liste liest die ganzen Zeilen.
  *
  * Ein Fehler hier hält keinen Vorgang auf: das Backup neben der Datei gibt es
@@ -50,8 +50,8 @@ export interface ConfigOrigin {
  * jede Funktion dazwischen. Am `globalThis`, weil Next dieses Modul je Bündel
  * einmal lädt.
  */
-const g = globalThis as typeof globalThis & { __tyto_config_origin?: AsyncLocalStorage<ConfigOrigin> };
-const origins = (g.__tyto_config_origin ??= new AsyncLocalStorage<ConfigOrigin>());
+const g = globalThis as typeof globalThis & { __strix_config_origin?: AsyncLocalStorage<ConfigOrigin> };
+const origins = (g.__strix_config_origin ??= new AsyncLocalStorage<ConfigOrigin>());
 
 export function withConfigOrigin<T>(origin: ConfigOrigin, fn: () => Promise<T>): Promise<T> {
   return origins.run(origin, fn);
@@ -124,9 +124,9 @@ export async function saveVersion(text: string, origin: ConfigOrigin): Promise<v
  * Den Stand festhalten, der gerade in der Datei steht. Aufgerufen unter dem Lock.
  *
  * `before`: was gleich ersetzt wird. Ist es die neueste Fassung, passiert
- * nichts, sonst hat sie jemand außerhalb von Tyto geändert. Ohne jede Fassung
+ * nichts, sonst hat sie jemand außerhalb von Strix geändert. Ohne jede Fassung
  * ist es der Stand, mit dem alles anfing: ob von Hand oder von einer älteren
- * Version von Tyto, weiß dann niemand.
+ * Version von Strix, weiß dann niemand.
  */
 export async function captureConfig(ssh: SSHConnectionConfig, moment: 'before' | 'after'): Promise<boolean> {
   try {

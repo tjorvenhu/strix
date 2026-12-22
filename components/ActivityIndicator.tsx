@@ -14,7 +14,7 @@ import {
   subscribeOpenRun,
   type RunRef,
 } from '@/components/runs/runs';
-import { handedOver, replacesTyto, type RunView } from '@/components/runs/sources';
+import { handedOver, replacesStrix, type RunView } from '@/components/runs/sources';
 import type { ActivityJob } from '@/app/api/activity/route';
 
 const POLL_MS = 4000;
@@ -30,8 +30,8 @@ const MAX_CARDS = 3;
  * erscheint hier von selbst. Jede Karte verfolgt ihren Lauf selbst und sagt sein
  * Ende. Ein Fenster geht nur auf Klick auf.
  *
- * Beim Tausch von Tyto und beim Zurückspielen antwortet danach ein anderer
- * Prozess: die Seite lädt neu, sobald Tyto wieder antwortet, und Karte oder
+ * Beim Tausch von Strix und beim Zurückspielen antwortet danach ein anderer
+ * Prozess: die Seite lädt neu, sobald Strix wieder antwortet, und Karte oder
  * Fenster sind danach wieder da.
  */
 export default function ActivityIndicator() {
@@ -52,7 +52,7 @@ export default function ActivityIndicator() {
   const seenRunning = useRef(new Set<string>());
   /** Schon gezeigt und wieder weg: der nächste Takt soll die Karte nicht noch einmal bringen. */
   const gone = useRef(new Set<string>());
-  /** Tyto hat seit der letzten Antwort nicht geantwortet. */
+  /** Strix hat seit der letzten Antwort nicht geantwortet. */
   const sawDown = useRef(false);
 
   useEffect(() => {
@@ -73,19 +73,19 @@ export default function ActivityIndicator() {
     [add]
   );
 
-  /** Ob gerade ein Lauf Tyto ersetzt. Dann heißt „antwortet wieder": neu laden. */
-  const replacing = useCallback(() => jobsRef.current.some((job) => replacesTyto(job.kind, job.component)), []);
+  /** Ob gerade ein Lauf Strix ersetzt. Dann heißt „antwortet wieder": neu laden. */
+  const replacing = useCallback(() => jobsRef.current.some((job) => replacesStrix(job.kind, job.component)), []);
 
   /** Neu laden und danach weitermachen: die Karte ist wieder da, ein offenes Fenster auch. */
   const reload = useCallback((fallback?: RunRef) => {
-    const job = jobsRef.current.find((entry) => replacesTyto(entry.kind, entry.component));
+    const job = jobsRef.current.find((entry) => replacesStrix(entry.kind, entry.component));
     const target: RunRef | null = modalRef.current ?? fallback ?? (job ? { kind: job.kind, id: job.id } : null);
     reloadKeepingRun(target ? { request: { ...target, watch: true }, open: modalRef.current !== null } : null);
   }, []);
 
   const finished = useCallback(
     (ref: RunRef, view: RunView) => {
-      if (ref.kind === 'update' && view.component === 'tyto' && handedOver(view) && seenRunning.current.has(runKey(ref))) {
+      if (ref.kind === 'update' && view.component === 'strix' && handedOver(view) && seenRunning.current.has(runKey(ref))) {
         // Die Seite stammt noch aus dem alten Abbild.
         reload(ref);
         return;

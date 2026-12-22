@@ -102,7 +102,7 @@ const SYSLOG_DEFAULTS: SyslogSettings = {
   protocol: 'tls',
   framing: 'octet',
   facility: 'local0',
-  appName: 'tyto',
+  appName: 'strix',
   format: 'json',
   caPem: null,
   haproxyLog: false,
@@ -185,7 +185,7 @@ const RESERVED_HEADERS = ['host', 'content-length', 'content-type', 'transfer-en
 export function checkHeaderName(value: string): Message | null {
   if (!HEADER_NAME.test(value)) return msg('Der Name der Kopfzeile enthält Zeichen, die dort nicht vorkommen dürfen.');
   if (RESERVED_HEADERS.includes(value.toLowerCase())) {
-    return msg('Die Kopfzeile {name} setzt Tyto selbst.', { name: value });
+    return msg('Die Kopfzeile {name} setzt Strix selbst.', { name: value });
   }
   return null;
 }

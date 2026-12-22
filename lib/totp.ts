@@ -2,7 +2,7 @@ import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import { encrypt, decrypt } from './crypto';
 
-const ISSUER = 'Tyto';
+const ISSUER = 'Strix';
 
 /** Generate a new TOTP secret for a user. */
 export function generateTOTPSecret(email: string): {

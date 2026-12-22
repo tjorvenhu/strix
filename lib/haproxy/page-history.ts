@@ -1,11 +1,11 @@
 /**
- * Die Prüfsummen der Fehlerdateien, die Tyto in früheren Fassungen ohne eigenes
+ * Die Prüfsummen der Fehlerdateien, die Strix in früheren Fassungen ohne eigenes
  * Design geschrieben hat („Standard“), je Sprache und Status.
  *
  * ── Wofür ──
  *
- * Tyto zieht eine Fehlerdatei selbst nach (`isOwnErrorFile` in
- * `error-pages.ts`), wenn sie genau das ist, was Tyto zuletzt geschrieben hat.
+ * Strix zieht eine Fehlerdatei selbst nach (`isOwnErrorFile` in
+ * `error-pages.ts`), wenn sie genau das ist, was Strix zuletzt geschrieben hat.
  * Das merkt sich die Collection `page_files`, aber erst seit dieser Fassung.
  * Eine Installation von vorher hat dort nichts. Für sie gilt: eine Datei, die
  * Byte für Byte eine frühere Standardseite ist, hat niemand von Hand gebaut,
@@ -17,7 +17,7 @@
  * Geschichte: das letzte Aussehen ist das jetzige. Fassungen
  * mit eigenem Design („Selbst gestalten“) stehen nicht hier, ihre Dateien
  * kennt nur `page_files`. Die Passwortabfrage fehlt ebenfalls: ihre Seiten
- * schreibt Tyto ohnehin bei jeder Abweichung neu (`ensureLockPages`).
+ * schreibt Strix ohnehin bei jeder Abweichung neu (`ensureLockPages`).
  *
  * ── Wenn sich die Standardseite ändert ──
  *
@@ -90,8 +90,8 @@ const SINCE_0_6: Record<string, string> = {
   'en-504': '1e1e94ef0fe5fac5b1940acab690f02472ef812633a01b5480f55fd993d41f3d',
 };
 
-/** 0.7.0, die erste Fassung mit dem Namen Tyto: neues Logo, neue Farben, runde Ecken. */
-const SINCE_TYTO: Record<string, string> = {
+/** 0.7.0: neues Logo, neue Farben, runde Ecken. */
+const IN_0_7_0: Record<string, string> = {
   'de-400': '79537157f0c3b197e3dffb0df21931aa9ebc145cbf6ea3174c48408e1f6e5c6e',
   'de-401': 'e3e4c180644bf0c76a86daca1157c4ef2638a0a6e333a736ff8b8840fb8f0c56',
   'de-403': '4153744999ea839d901a200ebc5d03914b076102b5db434449b0f3d2cceee1c8',
@@ -122,8 +122,8 @@ const SINCE_TYTO: Record<string, string> = {
   'en-504': 'd3bd3d27f1a448918bf2f2dd43dfaf6162f064601f32d8a26c797dfaf56dcb3f',
 };
 
-/** Seit 0.7.1: „Zurück“ nur noch, wo es eine Seite davor gibt. */
-const SINCE_0_7_1: Record<string, string> = {
+/** 0.7.1: „Zurück“ nur noch, wo es eine Seite davor gibt. */
+const IN_0_7_1: Record<string, string> = {
   'de-400': '60a0878b1580818e61b2505c48e945827b1f9d756a8dc05e60f8bdbc1159d566',
   'de-401': '3df2b43bb1765a06fdeb1e91790ee05c7ac97904f2821bacd37fbd600c04d7f9',
   'de-403': '85a94f8ca4f715f8ed7f48f8289ebecabc36db9e81c3cf17bb415c46faa49de3',
@@ -154,8 +154,40 @@ const SINCE_0_7_1: Record<string, string> = {
   'en-504': 'dbf1ff3c14d5ae5f26ae46e7dc71d1efdeb1aeeb15b851559faca94a29784cbd',
 };
 
+/** Seit 0.8.0: Name und Logo von Strix. */
+const SINCE_0_8: Record<string, string> = {
+  'de-400': 'be32d25de71e3281878307edd3b844c79defc6083d29c2c26a0ad36afbcb2496',
+  'de-401': '5a78a286a144468d224cb475c77be7abc458e0573b3d66de4bf96263b0058a31',
+  'de-403': '4679ed45354c01bd91e345caf93bae882b283c847b89d22dbfbb510593054bad',
+  'de-404': '92723645edec60c2b870e3eff049b0a7c1ebca3b058d878252ae963e169e555e',
+  'de-405': 'a22b67a9f94e6fc174e6759df63767e6f64c4faeea8c131a7fc4ffab512a7086',
+  'de-408': 'c6a52600b5cba67b1391a1fa82db045ad8d6d34970dfa5ed53ef49ccddc67787',
+  'de-410': '8d2b208129a98d80e2ce0a4f00a3bcda1a375b69519078b786c90a0bf8a94471',
+  'de-413': 'c2fb6fa38dee6facde7687e0720d9c043a67266494bafb6b216c2a542b4bf2be',
+  'de-429': 'fa86f94052f723640f7b34e38a065ba550aca7cdbf638182a9c3fe0bbf39bf19',
+  'de-500': 'a036b1801cbe09390e96d5b58ce3e06acfd715451e901d78bf1b6256a49ee5e4',
+  'de-501': '79165d056e339aabc865577181a6623e30f9a47bef1aa0f9291c8c834335b94a',
+  'de-502': 'ea3117c120b730b91820fef4f99713c1bfb21ea37fdb1659f12e89468e016a99',
+  'de-503': 'e8d6c658735cc28cf1abead3335cc485b93d24576812ed03ef0a834acbcbdc8d',
+  'de-504': '91c841d9b53f7ab4a484770903588068577f8feadbd813261c6dd88efb471a53',
+  'en-400': 'a7465b331aae59ef94116d4963e4ddfd7aa041a35e52dee001fc3489c21b3dea',
+  'en-401': '43cfdf3084463f1795c81d65529f854e947a2acf7391d05e9d344eb121a85d65',
+  'en-403': '3d2d8e9649f12df1ebf218843dc105516f9aa172a66cd3c3825ec2df72dba194',
+  'en-404': 'b7c024cc55b720c5c29041654027f93a84098cf829b1655fc2dc1e8d351a31de',
+  'en-405': '5a724f2d912fce34c5548e17fafc9bab7b7df4d262a4b97bd27d5a97aefd065b',
+  'en-408': 'b4591b8e72c59709c31127dba98dec370ea260b4f02a3d5fce6e1665fc4bab92',
+  'en-410': '42b7348b123f71f077a095d92e5706aab949932d80391f404331e000e2c437c6',
+  'en-413': 'c725d6b0363e1eb254320277e6af605dcc91490c81cf8e9c817cb62b945c56af',
+  'en-429': '6a5e4cefb5518707a19fa5c4610d601de8f7cf352242a49cd9b75c7609005af2',
+  'en-500': 'f858e7f2aa42f8b4cb26c043f92425da9640aae5cb7620b290b2577487eac09d',
+  'en-501': '49680072523b327874a0f71f27e927f2fde6e697108e2b1a481472b6f409cef3',
+  'en-502': '9387511464cfcfe872b35ee90f27d6c764c05796ab39d13038f3c9780d7898ac',
+  'en-503': '29fc71503ee7ad34790e1db749d1a8e1314330fbd048902df646996d1c82e41f',
+  'en-504': '2ed4f90acb9d3801ceb674cea6f7553f885b75209c66c456e6bd7ee5fca21514',
+};
+
 const FORMER_STANDARD = new Set(
-  [UNTIL_0_5, SINCE_0_6, SINCE_TYTO, SINCE_0_7_1].flatMap((pages) => Object.values(pages))
+  [UNTIL_0_5, SINCE_0_6, IN_0_7_0, IN_0_7_1, SINCE_0_8].flatMap((pages) => Object.values(pages))
 );
 
 /** Ob eine Datei Byte für Byte eine Standardseite einer früheren oder der jetzigen Fassung ist. */

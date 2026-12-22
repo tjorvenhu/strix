@@ -36,10 +36,10 @@ export default function ColorField({ label, hint, value, fallback, onChange }: C
         </label>
         {hint && <InfoHint text={hint} />}
       </div>
-      <div className="tyto-color">
+      <div className="strix-color">
         <input
           type="color"
-          className="tyto-color-swatch"
+          className="strix-color-swatch"
           aria-label={t('{label} wählen', { label })}
           // Die Farbwahl kennt nur gültige Werte. Steht im Feld gerade keiner,
           // zeigt sie die Vorgabe.

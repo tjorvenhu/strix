@@ -176,7 +176,7 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
                   </span>
                 </td>
                 <td data-label={t('Schutz')}>
-                  {locks.length > 0 ? <span className="target-badges">{locks}</span> : <span className="tyto-muted">–</span>}
+                  {locks.length > 0 ? <span className="target-badges">{locks}</span> : <span className="strix-muted">–</span>}
                 </td>
                 <td data-label={t('Zustand')}>
                   {service?.redirect ? (
@@ -190,7 +190,7 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
                 </td>
                 {groups.length > 0 && (
                   <td data-label={t('Gruppe')}>
-                    {group ? <Link href={`/reverse-proxy/${slug}`}>{group.title}</Link> : <span className="tyto-muted">–</span>}
+                    {group ? <Link href={`/reverse-proxy/${slug}`}>{group.title}</Link> : <span className="strix-muted">–</span>}
                   </td>
                 )}
               </tr>

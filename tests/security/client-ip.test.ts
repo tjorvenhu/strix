@@ -7,7 +7,7 @@ import { getClientIP } from '@/lib/audit';
  * nur, wenn die Anfrage vom eigenen HAProxy kommt.
  */
 function request(headers: Record<string, string>): Request {
-  return new Request('http://tyto.test/api/x', { headers });
+  return new Request('http://strix.test/api/x', { headers });
 }
 
 describe('getClientIP', () => {
@@ -15,7 +15,7 @@ describe('getClientIP', () => {
     expect(
       getClientIP(
         request({
-          'x-tyto-remote-addr': '203.0.113.9',
+          'x-strix-remote-addr': '203.0.113.9',
           'x-forwarded-for': '10.0.0.1',
           'x-real-ip': '10.0.0.2',
         })
@@ -25,22 +25,22 @@ describe('getClientIP', () => {
 
   it('nimmt hinter dem eigenen HAProxy den letzten Eintrag, den es angehängt hat', () => {
     expect(
-      getClientIP(request({ 'x-tyto-remote-addr': '127.0.0.1', 'x-forwarded-for': '10.9.9.9, 198.51.100.7' }))
+      getClientIP(request({ 'x-strix-remote-addr': '127.0.0.1', 'x-forwarded-for': '10.9.9.9, 198.51.100.7' }))
     ).toBe('198.51.100.7');
-    expect(getClientIP(request({ 'x-tyto-remote-addr': '::1', 'x-forwarded-for': '198.51.100.7' }))).toBe(
+    expect(getClientIP(request({ 'x-strix-remote-addr': '::1', 'x-forwarded-for': '198.51.100.7' }))).toBe(
       '198.51.100.7'
     );
   });
 
   it('kürzt die IPv4-Schreibweise in IPv6', () => {
-    expect(getClientIP(request({ 'x-tyto-remote-addr': '::ffff:192.0.2.4' }))).toBe('192.0.2.4');
+    expect(getClientIP(request({ 'x-strix-remote-addr': '::ffff:192.0.2.4' }))).toBe('192.0.2.4');
     expect(
-      getClientIP(request({ 'x-tyto-remote-addr': '::ffff:127.0.0.1', 'x-forwarded-for': '198.51.100.7' }))
+      getClientIP(request({ 'x-strix-remote-addr': '::ffff:127.0.0.1', 'x-forwarded-for': '198.51.100.7' }))
     ).toBe('198.51.100.7');
   });
 
   it('bleibt bei einem lokalen Aufruf ohne Proxy bei der lokalen Adresse', () => {
-    expect(getClientIP(request({ 'x-tyto-remote-addr': '127.0.0.1' }))).toBe('127.0.0.1');
+    expect(getClientIP(request({ 'x-strix-remote-addr': '127.0.0.1' }))).toBe('127.0.0.1');
   });
 
   it('liest X-Real-IP nie', () => {

@@ -1,6 +1,6 @@
 /**
  * Die Zertifikatsfrage der Installation speichern: woher Zertifikate kommen,
- * bei welchem ACME-Server beantragt wird, und ob er Tyto über Port 80
+ * bei welchem ACME-Server beantragt wird, und ob er Strix über Port 80
  * erreicht. Ein Weg für die Seite „Allgemein" und den Assistenten.
  *
  * Ein eigener ACME-Server wird erst gespeichert, wenn acme.sh ein Konto bei
@@ -18,7 +18,7 @@ import type { CertificateSource, Settings } from './types';
 
 export interface CertificateSettingsInput {
   source: CertificateSource;
-  /** Leer oder `null`: Let's Encrypt (oder `TYTO_ACME_SERVER`). */
+  /** Leer oder `null`: Let's Encrypt (oder `STRIX_ACME_SERVER`). */
   acmeDirectory: string | null;
   httpReachable: boolean;
   /** Nur zur Anmeldung. Leer heißt: ohne External Account Binding. */

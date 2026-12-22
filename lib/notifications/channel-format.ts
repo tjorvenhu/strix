@@ -5,7 +5,7 @@
  * ── Was von außen kommt, wird maskiert ──
  *
  * Domains, Namen von Einträgen und vor allem Fehlermeldungen schreibt nicht
- * Tyto. Ein `<!channel>`, ein `@everyone` oder ein `[Link](…)` darin soll
+ * Strix. Ein `<!channel>`, ein `@everyone` oder ein `[Link](…)` darin soll
  * niemanden rufen und nirgends hinführen. Wo ein Dienst Felder ohne Auszeichnung
  * kennt (Slack `plain_text`, Teams `TextRun`), stehen die Texte dort.
  *
@@ -194,9 +194,9 @@ export function webhookPayload(message: ChannelMessage): Record<string, unknown>
   };
 }
 
-export const TIMESTAMP_HEADER = 'X-Tyto-Timestamp';
-export const SIGNATURE_HEADER = 'X-Tyto-Signature';
-export const ID_HEADER = 'X-Tyto-Id';
+export const TIMESTAMP_HEADER = 'X-Strix-Timestamp';
+export const SIGNATURE_HEADER = 'X-Strix-Signature';
+export const ID_HEADER = 'X-Strix-Id';
 
 /**
  * HMAC-SHA256 über `<Zeitstempel>.<Rumpf>`. Der Zeitstempel ist mit

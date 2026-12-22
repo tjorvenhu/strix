@@ -29,8 +29,8 @@ import type {
 } from '../types';
 
 /** Die Gruppe und das Ziel, die der Assistent anlegt. */
-export const SETUP_SCOPE = 'TYTO';
-export const SETUP_SERVICE_ID = 'tyto';
+export const SETUP_SCOPE = 'STRIX';
+export const SETUP_SERVICE_ID = 'strix';
 export const DEFAULT_LISTEN_PORT = 7080;
 
 export type SetupChoices = Pick<
@@ -86,7 +86,7 @@ export interface CertificateFacts {
   source: CertificateSource;
   /** Ein eigener ACME-Server statt Let's Encrypt. */
   customServer: boolean;
-  /** Der eigene Server erreicht Tyto über Port 80. Ohne eigenen Server immer `false`. */
+  /** Der eigene Server erreicht Strix über Port 80. Ohne eigenen Server immer `false`. */
   httpReachable: boolean;
 }
 
@@ -107,7 +107,7 @@ export function certificateFactsOf(
  * Ob mit dieser Wahl ein Zertifikat für die Oberfläche entstehen kann.
  *
  * Hochladen geht immer. Über ACME geht es öffentlich (HTTP-01), mit einem
- * DNS-Anbieter (DNS-01) oder mit einem eigenen ACME-Server, der Tyto über Port
+ * DNS-Anbieter (DNS-01) oder mit einem eigenen ACME-Server, der Strix über Port
  * 80 erreicht. Eine interne Installation mit eigenem DNS-Server und
  * Let's Encrypt hat keinen dieser Wege: Let's Encrypt erreicht sie weder über
  * HTTP noch über DNS.
@@ -190,7 +190,7 @@ export function stepReached(step: SetupStep, resume: SetupStep): boolean {
 
 /* ── Die Domain der Oberfläche ── */
 
-/** `https://Tyto.Example.org/` wird zu `tyto.example.org`. */
+/** `https://Strix.Example.org/` wird zu `strix.example.org`. */
 export function normalizeSetupDomain(input: string): string {
   return input
     .trim()
@@ -205,13 +205,13 @@ export function normalizeSetupDomain(input: string): string {
  * Eine `Message`: die Seite übersetzt sie mit `t()`, die Route wirft sie als `ApiError`.
  */
 export function validateSetupDomain(domain: string): Message | null {
-  if (!domain) return msg('Bitte geben Sie die Domain ein, unter der Tyto erreichbar sein soll.');
+  if (!domain) return msg('Bitte geben Sie die Domain ein, unter der Strix erreichbar sein soll.');
   if (isWildcardDomain(domain)) return msg('Die Oberfläche braucht eine einzelne Domain, keine Wildcard.');
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(domain) || domain.includes(':')) {
     return msg('Für eine IP-Adresse gibt es kein Zertifikat. Bitte geben Sie einen Domainnamen ein.');
   }
   if (!isValidDomain(domain) || !domain.includes('.')) {
-    return msg('"{domain}" ist kein gültiger Domainname. Erwartet wird etwas wie tyto.example.org.', { domain });
+    return msg('"{domain}" ist kein gültiger Domainname. Erwartet wird etwas wie strix.example.org.', { domain });
   }
   return null;
 }
@@ -219,7 +219,7 @@ export function validateSetupDomain(domain: string): Message | null {
 /**
  * Die vorgeschlagene Basis der Wildcard: die Domain ohne ihr erstes Label.
  *
- * `tyto.example.org` ergibt `example.org`, und `*.example.org` deckt die Domain
+ * `strix.example.org` ergibt `example.org`, und `*.example.org` deckt die Domain
  * dann ab. `null`, wenn dabei nur noch eine Endung übrig bliebe
  * (`example.org` ergäbe `org`): dafür stellt niemand eine Wildcard aus.
  */
@@ -258,7 +258,7 @@ export function certificateDomains(state: Pick<SetupChoices, 'domain' | 'wildcar
  * Das Ziel, unter dem die Oberfläche hinter dem eigenen HAProxy steht.
  * `adminOnly`: nur von den Admin-IPs aufrufbar (`lockedDomains`, ohne Passwort).
  */
-export function tytoServiceInput(domain: string, listenPort: number, adminOnly = false): CreateServiceInput {
+export function strixServiceInput(domain: string, listenPort: number, adminOnly = false): CreateServiceInput {
   return {
     scope: SETUP_SCOPE,
     id: SETUP_SERVICE_ID,
@@ -273,9 +273,9 @@ export function tytoServiceInput(domain: string, listenPort: number, adminOnly =
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
-    // Der Check ruft `GET /` mit dem Host der Domain auf. Tyto antwortet dort mit einer Weiterleitung auf die Übersicht.
+    // Der Check ruft `GET /` mit dem Host der Domain auf. Strix antwortet dort mit einer Weiterleitung auf die Übersicht.
     healthcheck: true,
-    // Tyto selbst spricht HTTP auf seinem Port.
+    // Strix selbst spricht HTTP auf seinem Port.
     backendTls: 'off',
   };
 }
@@ -418,14 +418,14 @@ export const STAGE_LABELS: Record<SetupStageKey, string> = {
   scope: msgid('HAProxy vorbereiten'),
   certificate: msgid('Zertifikat ausstellen'),
   access: msgid('Zugriff beschränken'),
-  service: msgid('Tyto unter der Adresse einrichten'),
+  service: msgid('Strix unter der Adresse einrichten'),
   publicUrl: msgid('Adresse übernehmen'),
 };
 
 /**
  * Die Schritte des Ausführens. Die DNS-Zugangsdaten nur, wenn das Zertifikat
  * über DNS-01 beantragt wird: nicht bei „nur hochladen" und nicht, wenn ein
- * eigener ACME-Server Tyto über Port 80 erreicht.
+ * eigener ACME-Server Strix über Port 80 erreicht.
  */
 export function executionPlan(
   state: Pick<SetupChoices, 'exposure' | 'domain' | 'wildcard' | 'wildcardBase'> &
@@ -464,13 +464,13 @@ export function newExecution(stages: SetupStageKey[], startedAt: string): SetupE
 
 /** Gespeichert als deutscher Schlüssel, die Seite übersetzt ihn beim Zeigen. */
 export const INTERRUPTED = msgid(
-  'Tyto wurde neu gestartet, während die Einrichtung lief. Bitte führen Sie sie erneut aus. Was schon eingerichtet ist, wird dabei nicht wiederholt.'
+  'Strix wurde neu gestartet, während die Einrichtung lief. Bitte führen Sie sie erneut aus. Was schon eingerichtet ist, wird dabei nicht wiederholt.'
 );
 
 /**
  * Ein gespeichertes Ausführen so lesen, wie es wirklich steht.
  *
- * Das Ausführen läuft im Prozess von Tyto. Stirbt der Prozess, steht in der
+ * Das Ausführen läuft im Prozess von Strix. Stirbt der Prozess, steht in der
  * Zeile weiter `running`, und niemand arbeitet mehr daran. `alive` sagt, ob
  * dieser Prozess es gerade ausführt.
  */

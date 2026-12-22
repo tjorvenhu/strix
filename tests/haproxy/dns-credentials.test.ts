@@ -381,7 +381,7 @@ const NSUPDATE = {
   values: {
     NSUPDATE_SERVER: 'NS1.example.org',
     NSUPDATE_SERVER_PORT: '',
-    TSIG_NAME: 'tyto-key',
+    TSIG_NAME: 'strix-key',
     TSIG_ALGORITHM: '',
     TSIG_SECRET: SECRET,
   },
@@ -394,7 +394,7 @@ const INFOBLOX = {
   hook: 'dns_infoblox',
   values: {
     Infoblox_Server: 'infoblox.example.org',
-    Infoblox_User: 'tyto',
+    Infoblox_User: 'strix',
     // Jedes Zeichen, das in einer Shell etwas bedeutet und trotzdem erlaubt ist.
     Infoblox_Password: 'p@ss"w$rd&|;`#%(x)',
     Infoblox_View: '',
@@ -420,7 +420,7 @@ describe('RFC 2136 (dns_nsupdate)', () => {
     expect(credentialFiles(NSUPDATE)).toEqual([
       {
         path: NSUPDATE_KEY_FILE,
-        content: `key "tyto-key" {\n\talgorithm hmac-sha256;\n\tsecret "${SECRET}";\n};\n`,
+        content: `key "strix-key" {\n\talgorithm hmac-sha256;\n\tsecret "${SECRET}";\n};\n`,
       },
     ]);
     const other = { ...NSUPDATE, values: { ...NSUPDATE.values, TSIG_ALGORITHM: 'hmac-sha512' } };
@@ -465,7 +465,7 @@ describe('RFC 2136 (dns_nsupdate)', () => {
 
   it('baut für den Bereich „DNS" denselben Zugang als Text', () => {
     const access = readRfc2136Access(zoneAccess(findDnsProvider('dns_nsupdate')!, NSUPDATE.values));
-    expect(access).toEqual({ server: 'ns1.example.org', port: 53, keyName: 'tyto-key', algorithm: 'hmac-sha256', secret: SECRET });
+    expect(access).toEqual({ server: 'ns1.example.org', port: 53, keyName: 'strix-key', algorithm: 'hmac-sha256', secret: SECRET });
   });
 
   it('nimmt beim Entfernen Zeilen und Schlüsseldatei mit', () => {
@@ -482,7 +482,7 @@ describe('Infoblox (dns_infoblox)', () => {
   it('schreibt die Variablen ohne SAVED_, wie der Hook sie liest, und den Namen der Appliance als Kennzeichen', () => {
     expect(validateDnsCredentials(INFOBLOX)).toBeNull();
     expect(credentialLines(INFOBLOX)).toEqual([
-      `Infoblox_Creds='tyto:${INFOBLOX.values.Infoblox_Password}'`,
+      `Infoblox_Creds='strix:${INFOBLOX.values.Infoblox_Password}'`,
       "Infoblox_Server='infoblox.example.org'",
       // Immer geschrieben: beim Entfernen des TXT-Eintrags setzt der Hook keine Vorgabe ein.
       "Infoblox_View='default'",
@@ -500,7 +500,7 @@ describe('Infoblox (dns_infoblox)', () => {
     );
     // So liest acme.sh die Datei: als Shell-Skript.
     const read = execFileSync('bash', ['-c', `. '${posix(conf)}'; printf '%s' "$Infoblox_Creds"`]).toString();
-    expect(read).toBe(`tyto:${INFOBLOX.values.Infoblox_Password}`);
+    expect(read).toBe(`strix:${INFOBLOX.values.Infoblox_Password}`);
   });
 
   it('ersetzt beim Setzen die Zeilen des Hooks und lässt fremde stehen', () => {
@@ -514,7 +514,7 @@ describe('Infoblox (dns_infoblox)', () => {
     expect(text).not.toContain('alt:alt');
     expect(text).not.toContain("'Alt'");
     expect(text).toContain("Infoblox_Creds_Backup='bleibt'");
-    // Ein von Hand gesetztes CA_BUNDLE gehört nicht Tyto.
+    // Ein von Hand gesetztes CA_BUNDLE gehört nicht Strix.
     expect(text).toContain("CA_BUNDLE='/x.pem'");
   });
 
@@ -544,7 +544,7 @@ describe('Infoblox (dns_infoblox)', () => {
       { Infoblox_Server: 'infoblox.example.org/wapi' },
       { Infoblox_Server: "x'; id; '" },
       { Infoblox_User: 'ha:pm' },
-      { Infoblox_User: 'DOMAIN\\tyto' },
+      { Infoblox_User: 'DOMAIN\\strix' },
       { Infoblox_Password: "mit'apostroph" },
       { Infoblox_Password: 'mit\\backslash' },
       { Infoblox_Password: 'mit leerzeichen' },
@@ -565,7 +565,7 @@ describe('Infoblox (dns_infoblox)', () => {
     const access = readInfobloxAccess(zoneAccess(findDnsProvider('dns_infoblox')!, { ...INFOBLOX.values, Infoblox_WAPI: 'v2.12' }));
     expect(access).toEqual({
       server: 'infoblox.example.org',
-      username: 'tyto',
+      username: 'strix',
       password: INFOBLOX.values.Infoblox_Password,
       view: 'default',
       wapiVersion: '2.12',
@@ -584,21 +584,21 @@ describe('Dateien neben account.conf', () => {
     const home = mkdtempSync(join(tmpdir(), 'acme-'));
     dir = home;
     execFileSync('bash', ['-c', fileScript(writeCredentialFileCommand(INFOBLOX_CA_FILE), home)], { input: `${PEM}\n` });
-    expect(readFileSync(join(home, 'tyto-trust', 'infoblox.pem'), 'utf8')).toBe(`${PEM}\n`);
+    expect(readFileSync(join(home, 'strix-trust', 'infoblox.pem'), 'utf8')).toBe(`${PEM}\n`);
 
     execFileSync('bash', ['-c', fileScript(writeCredentialFileCommand(NSUPDATE_KEY_FILE), home)], { input: 'erste\n' });
     execFileSync('bash', ['-c', fileScript(writeCredentialFileCommand(NSUPDATE_KEY_FILE), home)], { input: 'zweite\n' });
-    expect(readFileSync(join(home, 'tyto-nsupdate.key'), 'utf8')).toBe('zweite\n');
+    expect(readFileSync(join(home, 'strix-nsupdate.key'), 'utf8')).toBe('zweite\n');
     // Keine halbe Datei bleibt liegen.
-    expect(() => statSync(join(home, 'tyto-nsupdate.key.tyto-new'))).toThrow();
+    expect(() => statSync(join(home, 'strix-nsupdate.key.strix-new'))).toThrow();
   });
 
   it('entfernt sie wieder und scheitert nicht, wenn sie fehlt', () => {
     const home = mkdtempSync(join(tmpdir(), 'acme-'));
     dir = home;
-    writeFileSync(join(home, 'tyto-nsupdate.key'), 'x');
+    writeFileSync(join(home, 'strix-nsupdate.key'), 'x');
     execFileSync('bash', ['-c', fileScript(removeCredentialFileCommand(NSUPDATE_KEY_FILE), home)]);
-    expect(() => statSync(join(home, 'tyto-nsupdate.key'))).toThrow();
+    expect(() => statSync(join(home, 'strix-nsupdate.key'))).toThrow();
     execFileSync('bash', ['-c', fileScript(removeCredentialFileCommand(NSUPDATE_KEY_FILE), home)]);
   });
 
@@ -612,7 +612,7 @@ describe('Dateien neben account.conf', () => {
   it('legt die Zertifizierungsstellen in den Bestand des Containers und nimmt entfernte wieder heraus', () => {
     const home = mkdtempSync(join(tmpdir(), 'acme-'));
     dir = home;
-    const trust = join(home, 'tyto-trust');
+    const trust = join(home, 'strix-trust');
     const store = join(home, 'store');
     const bin = join(home, 'bin');
     mkdirSync(trust);
@@ -620,7 +620,7 @@ describe('Dateien neben account.conf', () => {
     mkdirSync(bin);
     // Ein Platzhalter für `update-ca-certificates`: er vermerkt nur, dass er lief.
     writeFileSync(join(bin, 'update-ca-certificates'), `#!/bin/sh\necho lief >> '${posix(join(home, 'log'))}'\n`, { mode: 0o755 });
-    const script = TRUST_SYNC.replace('/root/.acme.sh/tyto-trust', posix(trust)).replace(
+    const script = TRUST_SYNC.replace('/root/.acme.sh/strix-trust', posix(trust)).replace(
       '/usr/local/share/ca-certificates',
       posix(store)
     );
@@ -634,21 +634,21 @@ describe('Dateien neben account.conf', () => {
       }
     };
 
-    // Ohne Dateien geschieht nichts: der Start von Tyto kostet dann nichts.
+    // Ohne Dateien geschieht nichts: der Start von Strix kostet dann nichts.
     run();
     expect(runs()).toBe(0);
 
     writeFileSync(join(trust, 'infoblox.pem'), `${PEM}\n`);
-    writeFileSync(join(store, 'fremd.crt'), 'gehört nicht Tyto');
+    writeFileSync(join(store, 'fremd.crt'), 'gehört nicht Strix');
     run();
-    expect(readFileSync(join(store, 'tyto-trust-infoblox.crt'), 'utf8')).toBe(`${PEM}\n`);
+    expect(readFileSync(join(store, 'strix-trust-infoblox.crt'), 'utf8')).toBe(`${PEM}\n`);
     expect(runs()).toBe(1);
 
-    // Entfernt: die Kopie geht, was Tyto nicht hingelegt hat, bleibt.
+    // Entfernt: die Kopie geht, was Strix nicht hingelegt hat, bleibt.
     rmSync(join(trust, 'infoblox.pem'));
     run();
-    expect(() => statSync(join(store, 'tyto-trust-infoblox.crt'))).toThrow();
-    expect(readFileSync(join(store, 'fremd.crt'), 'utf8')).toBe('gehört nicht Tyto');
+    expect(() => statSync(join(store, 'strix-trust-infoblox.crt'))).toThrow();
+    expect(readFileSync(join(store, 'fremd.crt'), 'utf8')).toBe('gehört nicht Strix');
     expect(runs()).toBe(2);
 
     run();

@@ -3,8 +3,8 @@
 **Lies das, bevor du an `lib/sync/`, `app/api/sync/`, `app/(app)/abgleich/` oder
 an `withProxyLock` in `lib/haproxy/provision.ts` etwas änderst.**
 
-Tyto bleibt „eine Maschine, und zwar diese". Hochverfügbarkeit heißt deshalb
-nicht, dass ein Tyto mehrere Server verwaltet, sondern: zwei (oder mehr)
+Strix bleibt „eine Maschine, und zwar diese". Hochverfügbarkeit heißt deshalb
+nicht, dass ein Strix mehrere Server verwaltet, sondern: zwei (oder mehr)
 vollständige Installationen, von denen eine der **Hauptknoten** ist und die
 anderen **Folgeknoten**. Am Hauptknoten wird geändert. Er überträgt nach jeder
 Änderung an die Folgeknoten, was HAProxy zum Ausliefern braucht, und dazu, was
@@ -16,7 +16,7 @@ Konten und Zugängen weiter.
 Ohne Einrichtung ändert sich nichts: die Vorgabe ist „einzeln", und ein
 einzelner Knoten spricht mit keinem anderen.
 
-**Was Tyto dabei nicht tut:** die gemeinsame Adresse umschalten. Wer sie gerade
+**Was Strix dabei nicht tut:** die gemeinsame Adresse umschalten. Wer sie gerade
 hält, regelt keepalived (VRRP) auf den Servern oder ein Load Balancer davor,
 siehe „Die gemeinsame Adresse".
 
@@ -54,8 +54,8 @@ Fassung unter `/etc/haproxy` anlegt, geht damit von selbst mit.
 
 | Ordner | Was mitgeht | Was nicht, und warum |
 |---|---|---|
-| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.tyto-previous` und `.tyto-original`), `tyto-lock/`, `tyto-geo/`, `tyto-ca/`, `tyto-shield/` (samt Sperrlisten), jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.tyto-new` (vorläufige Dateien), `*.tyto-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.tyto-*` (Ordner von Zurückspielen und Abgleich) |
-| `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei eines DNS-Hooks | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/` (das Programm installiert und aktualisiert jeder Knoten selbst, und Tyto führt es als root aus), `http.header` |
+| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.strix-previous` und `.strix-original`), `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/` (samt Sperrlisten), jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.strix-new` (vorläufige Dateien), `*.strix-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.strix-*` (Ordner von Zurückspielen und Abgleich) |
+| `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei eines DNS-Hooks | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/` (das Programm installiert und aktualisiert jeder Knoten selbst, und Strix führt es als root aus), `http.header` |
 
 Verweise und Sonderdateien (Sockets) gehen nie mit. Was übergangen wurde,
 steht als Hinweis am Folgeknoten.
@@ -73,7 +73,7 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 | Was | Was mitgeht | Was je Knoten bleibt |
 |---|---|---|
 | Konten | Benutzer, Passwort-Hash, zweiter Faktor (TOTP), Passkeys | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
-| Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Tyto, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails, der Schalter „Experimentelle Funktionen“ samt aufgehobenen Schutzregeln (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
+| Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Strix, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails, der Schalter „Experimentelle Funktionen“ samt aufgehobenen Schutzregeln (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
 | Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
@@ -108,7 +108,7 @@ Passwort enden die Sitzungen dieses Kontos auch auf dem Folgeknoten
 
 | In der Datenbank | Auf dem Folgeknoten |
 |---|---|
-| Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `tyto-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
+| Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `strix-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
 | Sicherung, Updates, Weiterleitung des Protokolls | Je Knoten eingestellt. |
 | Statistik, Logs, Protokoll, Historie | Je Knoten: jeder zählt, was er selbst ausliefert und tut. |
 | Fassungen von `haproxy.cfg` | Je Knoten. Der Folgeknoten hält jeden übernommenen Stand selbst fest (`sync`), davor auch einen von Hand geänderten. Zurückholen geht nur auf dem Hauptknoten. |
@@ -122,7 +122,7 @@ Ein Paket trägt die privaten Schlüssel aller Zertifikate, und ein Folgeknoten
 ist oft nur über `http://…:7080` erreichbar. Der Schutz hängt deshalb nicht an
 der Leitung:
 
-- **Der Kopplungsschlüssel** (`tytosync_…`, 256 Bit) entsteht auf dem
+- **Der Kopplungsschlüssel** (`strixsync_…`, 256 Bit) entsteht auf dem
   Folgeknoten, wird dort einmal gezeigt und auf dem Hauptknoten eingetragen.
   Wer ihn hat, ersetzt auf dem Folgeknoten nicht nur Konfiguration und
   Zertifikate, sondern auch die Konten: er ist so viel wert wie ein Konto dort.
@@ -136,7 +136,7 @@ der Leitung:
   einer für Antworten). Die Antwort ist an den Einmalwert der Anfrage
   gebunden: der Hauptknoten weiß damit, dass der richtige Knoten geantwortet
   hat.
-- **Die Kopfzeile `X-Tyto-Sync`** trägt Zeit, Einmalwert, Art, Länge und einen
+- **Die Kopfzeile `X-Strix-Sync`** trägt Zeit, Einmalwert, Art, Länge und einen
   MAC darüber. Sie wird geprüft, bevor der Rumpf gelesen wird: GCM sagt erst am
   Ende, ob etwas stimmt, und ein Fremder soll keinen Rumpf von vielen Megabyte
   abladen können.
@@ -176,9 +176,9 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
    Neuladen eine Minute dauern kann und eine Anfrage über das HAProxy des
    Knotens nach 50 Sekunden abgeschnitten würde. Den Stand fragt der
    Hauptknoten über die Auskunft.
-2. **Bereitlegen** nach `.tyto-sync-new` in jedem Ordner, **tauschen** (der
-   alte Stand geht nach `.tyto-sync-old`), **prüfen** (`haproxy -c`), **neu
-   laden** (`tyto-reload`). Erst tauschen, dann prüfen: `haproxy.cfg` nennt
+2. **Bereitlegen** nach `.strix-sync-new` in jedem Ordner, **tauschen** (der
+   alte Stand geht nach `.strix-sync-old`), **prüfen** (`haproxy -c`), **neu
+   laden** (`strix-reload`). Erst tauschen, dann prüfen: `haproxy.cfg` nennt
    Zertifikate und Fehlerseiten mit festen Pfaden. Derselbe Gedanke wie beim
    Zurückspielen einer Sicherung.
 3. **Lehnt HAProxy ab oder lädt nicht neu, kommt der alte Stand zurück**, und
@@ -193,8 +193,8 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
    soll nicht daran hängen, ob eine `haproxy.cfg` dort lädt. Geschrieben wird
    nur, was abweicht.
 
-Die Schritte 2 bis 4 hinter der Sperre der Läufe (`withProxyLockLocal`). Wird Tyto mitten im
-Tausch beendet, liegt `.tyto-sync-old` noch da: beim nächsten Start
+Die Schritte 2 bis 4 hinter der Sperre der Läufe (`withProxyLockLocal`). Wird Strix mitten im
+Tausch beendet, liegt `.strix-sync-old` noch da: beim nächsten Start
 (`reconcileSync`) und vor jedem Anwenden kommt dann der alte Stand zurück.
 
 **Ein Folgeknoten lehnt ein Paket ab,** wenn
@@ -228,7 +228,7 @@ Passworts in ihren Routen. Die Antwort ist `409` mit dem Grund. Was jeder Knoten
 für sich führt, geht weiter: selbsttätige Updates, Sprache, DNS-Einträge bei
 einem Anbieter, eine Sperre der Schutzregeln aufheben.
 
-**`tyto-admin reset-password` auf einem Folgeknoten** schreibt an Tyto vorbei
+**`strix-admin reset-password` auf einem Folgeknoten** schreibt an Strix vorbei
 in die Datenbank. Der Hauptknoten bemerkt die Abweichung und überträgt seinen
 Stand erneut, spätestens nach einer Stunde. Ein Passwort setzt man deshalb auf
 dem Hauptknoten zurück. Ist der nicht mehr da: erst befördern.
@@ -298,7 +298,7 @@ gebunden, die Adresse führt zu diesem Knoten selbst (die gemeinsame Adresse
 statt der des Folgeknotens), eine andere Fassung des Abgleichs
 (`SYNC_PROTOCOL`).
 
-**Ein Hinweis** ist: eine andere Fassung von Tyto oder HAProxy, und wenn beim
+**Ein Hinweis** ist: eine andere Fassung von Strix oder HAProxy, und wenn beim
 Packen Verweise oder Sonderdateien übergangen wurden. Die Art der Installation
 ist keiner mehr: sie kommt mit dem Abgleich. Ob eine neuere
 `haproxy.cfg` auf einem älteren HAProxy lädt, lässt sich aus zwei
@@ -329,14 +329,14 @@ Bleibt er länger weg:
 
 ## Die gemeinsame Adresse
 
-Tyto und HAProxy laufen im Netz des Hosts (`network_mode: host`). Eine Adresse,
+Strix und HAProxy laufen im Netz des Hosts (`network_mode: host`). Eine Adresse,
 die keepalived dem Server gibt, sieht HAProxy deshalb wie jede andere: `bind
 :443` aus der Grundkonfiguration gilt auch für sie. Ein Beispiel für
 keepalived auf beiden Servern (auf dem Host installiert, nicht im Stack). **Es
-ist ein Ausgangspunkt, Tyto richtet es nicht ein und prüft es nicht:**
+ist ein Ausgangspunkt, Strix richtet es nicht ein und prüft es nicht:**
 
 ```
-vrrp_script tyto_haproxy {
+vrrp_script strix_haproxy {
     # Nimmt HAProxy auf 443 Verbindungen an? Ohne zusätzliches Programm.
     script "/bin/bash -c '</dev/tcp/127.0.0.1/443'"
     interval 2
@@ -344,7 +344,7 @@ vrrp_script tyto_haproxy {
     rise 2
 }
 
-vrrp_instance Tyto {
+vrrp_instance Strix {
     state BACKUP              # auf beiden: wer die Adresse hat, behält sie
     nopreempt
     interface eth0
@@ -359,7 +359,7 @@ vrrp_instance Tyto {
         203.0.113.10/24
     }
     track_script {
-        tyto_haproxy
+        strix_haproxy
     }
 }
 ```
@@ -377,11 +377,11 @@ vrrp_instance Tyto {
 
 ## Grenzen
 
-- **Tyto schaltet die Adresse nicht um** und weiß nicht, wer sie hält.
+- **Strix schaltet die Adresse nicht um** und weiß nicht, wer sie hält.
 - **Kein geteilter Zustand in HAProxy:** Stick-Tables (auch die Sperren der
   Schutzregeln), Sitzungsbindung über
   Tabellen, Zähler der Anfragebegrenzung und offene Verbindungen gibt es je
-  Knoten. Die Sitzungsbindung über den Cookie `TYTOSRV` trägt, weil sie im
+  Knoten. Die Sitzungsbindung über den Cookie `STRIXSRV` trägt, weil sie im
   Cookie steht und die Namen der Ziele auf beiden Knoten dieselben sind. Eine
   Passwortsperre gilt auf beiden: Hash und Cookie-Wert stehen in den
   abgeglichenen Dateien. Die Zähler der Fehlversuche führt jeder Knoten selbst.

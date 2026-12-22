@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { adoptOldEnvironment } from '@/bin/legacy-name.mjs';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
 import { addScope, addService, applyGlobalSettings, parseGlobalSettings, parseHaproxyConfig, parseScopes, type CreateServiceInput } from '@/lib/haproxy/config';
+import { syncShield } from '@/lib/haproxy/config';
+import { BAN_DEFAULT, DEFAULT_SHIELD, GUARD_DEFAULT, type ShieldSettings } from '@/lib/haproxy/shield';
 import { renameConfig } from '@/lib/legacy/config';
 
 /**
- * Eine Datei aus der Zeit vor der Umbenennung. Was Tyto selbst geschrieben hat, heißt
+ * Eine Datei aus der Zeit vor der Umbenennung. Was Strix selbst geschrieben hat, heißt
  * danach neu, was dem Benutzer gehört, bleibt Zeichen für Zeichen.
  */
 
@@ -60,34 +62,34 @@ listen eigenes
     bind :8080
 `;
 
-const NEW = `# HAProxy, verwaltet von Tyto.
+const NEW = `# HAProxy, verwaltet von Strix.
 global
     log stdout format raw local0
 
 frontend https_in
     bind :443 ssl crt /etc/haproxy/certs/
     # Zugriffsschutz
-    acl tyto_blocked_ips src 198.51.100.7
-    acl tyto_blocked_countries src -f /etc/haproxy/tyto-geo/CN.lst
-    http-request deny deny_status 403 if tyto_blocked_ips || tyto_blocked_countries
+    acl strix_blocked_ips src 198.51.100.7
+    acl strix_blocked_countries src -f /etc/haproxy/strix-geo/CN.lst
+    http-request deny deny_status 403 if strix_blocked_ips || strix_blocked_countries
 
     # Globale HTTPS-Settings
     option forwardfor
-# BEGIN AUTO TYTO SERVICES
+# BEGIN AUTO STRIX SERVICES
     # AUTO: hapm_intern_example
     use_backend hapm_intern_example if { hdr(host) -i hapm.intern.example }
-# END AUTO TYTO SERVICES
+# END AUTO STRIX SERVICES
 
-# BEGIN AUTO TYTO BACKENDS
+# BEGIN AUTO STRIX BACKENDS
 
 # AUTO: hapm_intern_example
 backend hapm_intern_example
-    acl tyto_lock_auth http_auth(tyto_lock_hapm_intern_example)
-    http-request return status 401 content-type text/html file /etc/haproxy/tyto-lock/lock.html if !tyto_lock_auth
-    cookie TYTOSRV insert indirect nocache
-    server a hapm-server.intern.example:443 ssl verify required ca-file /etc/haproxy/tyto-ca/intern.pem
+    acl strix_lock_auth http_auth(strix_lock_hapm_intern_example)
+    http-request return status 401 content-type text/html file /etc/haproxy/strix-lock/lock.html if !strix_lock_auth
+    cookie STRIXSRV insert indirect nocache
+    server a hapm-server.intern.example:443 ssl verify required ca-file /etc/haproxy/strix-ca/intern.pem
 
-# END AUTO TYTO BACKENDS
+# END AUTO STRIX BACKENDS
 
 # Von Hand
 listen eigenes
@@ -95,7 +97,7 @@ listen eigenes
 `;
 
 describe('renameConfig', () => {
-  it('benennt um, was Tyto gehört, nimmt CrowdSec heraus und lässt den Rest', () => {
+  it('benennt um, was Strix gehört, nimmt CrowdSec heraus und lässt den Rest', () => {
     expect(renameConfig(OLD)).toBe(NEW);
   });
 
@@ -110,7 +112,7 @@ describe('renameConfig', () => {
 
   it('ergibt aus einer Datei mit allen Zusätzen wieder genau die heutige', () => {
     const input: CreateServiceInput = {
-      scope: 'TYTO', id: 'shop', domains: ['shop.example.org'],
+      scope: 'STRIX', id: 'shop', domains: ['shop.example.org'],
       servers: [
         { name: 'server1', target: '10.0.0.5:80', weight: null },
         { name: 'server2', target: '10.0.0.6:80', weight: null },
@@ -118,24 +120,62 @@ describe('renameConfig', () => {
       redirect: null, routes: [], balance: 'roundrobin', sticky: true, lockedDomains: [], passwordLock: null,
       responseHeaders: [], requestHeaders: [], tunnel: false, botCheck: false, healthcheck: false, backendTls: 'off',
     };
-    const today = addService(addScope(renderBaseConfig({ ipv6: false, errorStatuses: [] }), 'TYTO'), input);
-    const before = today.replace(/TYTOSRV/g, 'HAPMSRV').replace(/AUTO TYTO/g, 'AUTO HAPM').replace(/^#.*/gm, (line) => line.replace(/\bTyto\b/g, 'HAPM'));
+    const today = addService(addScope(renderBaseConfig({ ipv6: false, errorStatuses: [] }), 'STRIX'), input);
+    const before = today.replace(/STRIXSRV/g, 'HAPMSRV').replace(/AUTO STRIX/g, 'AUTO HAPM').replace(/^#.*/gm, (line) => line.replace(/\bStrix\b/g, 'HAPM'));
     expect(before).not.toBe(today);
     expect(renameConfig(before)).toBe(today);
     expect(parseHaproxyConfig(renameConfig(before))[0]).toMatchObject({ id: 'shop', sticky: true, editable: true, extras: [] });
   });
 
+  it('stellt auch die Schutzregeln aus 0.7 um, und danach gelten sie als unverändert', () => {
+    const settings: ShieldSettings = {
+      ...DEFAULT_SHIELD, probes: 'block', lists: ['spamhaus'],
+      ban: BAN_DEFAULT, guard: GUARD_DEFAULT, bot: 'always',
+    };
+    const today = syncShield(renderBaseConfig({ ipv6: false, errorStatuses: [] }), { settings, newKey: 'a2V5', freeHost: 'strix.example.org' });
+    const before = today.replaceAll('strix', 'tyto').replaceAll('Strix', 'Tyto').replaceAll('tyto.example.org', 'strix.example.org');
+    expect(before).toContain('tyto_bans');
+    expect(before).toContain('txn.tyto_bot_ok');
+    expect(renameConfig(before)).toBe(today);
+  });
+
+  it('benennt das Ziel der Oberfläche mit um, unter beiden früheren Namen und auch gemischt', () => {
+    const target = (id: string, group: string) => `    # BEGIN AUTO ${group} SERVICES
+
+    # AUTO: ${id}
+    acl host_${id} hdr(host),lower -i ${'proxy.example.org'}
+    http-request deny deny_status 403 if host_${id} !admin_ips
+    use_backend ${id} if host_${id}
+    # END AUTO ${group} SERVICES
+
+# BEGIN AUTO ${group} BACKENDS
+
+# AUTO: ${id}
+backend ${id}
+    server server1 127.0.0.1:7080 check
+# END AUTO ${group} BACKENDS
+`;
+    for (const [id, group] of [['hapm', 'HAPM'], ['hapm', 'TYTO'], ['tyto', 'TYTO']]) {
+      expect(renameConfig(target(id, group)), `${id} in ${group}`).toBe(target('strix', 'STRIX'));
+    }
+  });
+
+  it('lässt ein Ziel der Oberfläche, wenn der neue Name vergeben ist', () => {
+    const text = '# AUTO: tyto\nbackend tyto\n# AUTO: strix\nbackend strix\n';
+    expect(renameConfig(text)).toBe(text);
+  });
+
   it('lässt die Gruppe, wenn es schon eine mit dem neuen Namen gibt', () => {
-    const text = '# END AUTO HAPM SERVICES\n# END AUTO TYTO SERVICES\n';
+    const text = '# END AUTO HAPM SERVICES\n# END AUTO STRIX SERVICES\n';
     expect(renameConfig(text)).toBe(text);
   });
 
   it('liest danach Gruppen und Schutz wie jede heutige Datei', () => {
-    expect(parseScopes(NEW).map((scope) => scope.label)).toEqual(['Tyto']);
+    expect(parseScopes(NEW).map((scope) => scope.label)).toEqual(['Strix']);
     const base = renderBaseConfig({ ipv6: false, errorStatuses: [] });
     const protection = { ...parseGlobalSettings(base).protection!, blockedIps: ['198.51.100.7'], blockedCountries: ['CN'] };
     const today = applyGlobalSettings(base, { httpsLines: parseGlobalSettings(base).httpsLines ?? [], adminIps: [], protection });
-    const before = today.replace(/tyto_blocked/g, 'hapm_blocked').replace(/tyto-geo/g, 'hapm-geo');
+    const before = today.replace(/strix_blocked/g, 'hapm_blocked').replace(/strix-geo/g, 'hapm-geo');
     expect(before).not.toBe(today);
     expect(renameConfig(before)).toBe(today);
   });
@@ -143,21 +183,34 @@ describe('renameConfig', () => {
 
 describe('adoptOldEnvironment', () => {
   it('übernimmt Variablen und die Namen der alten Container', () => {
-    const env: Record<string, string | undefined> = { HAPM_ACME_SERVER: 'letsencrypt_test', HAPM_VERSION: '0.6.1', TYTO_VERSION: '0.7.0' };
+    const env: Record<string, string | undefined> = { HAPM_ACME_SERVER: 'letsencrypt_test', HAPM_VERSION: '0.6.1', STRIX_VERSION: '0.7.0' };
     expect(adoptOldEnvironment(env)).toBe(true);
     expect(env).toMatchObject({
-      TYTO_ACME_SERVER: 'letsencrypt_test',
-      TYTO_VERSION: '0.7.0',
-      TYTO_HAPROXY_CONTAINER: 'hapm-haproxy',
-      TYTO_POSTGRES_CONTAINER: 'hapm-postgres',
-      TYTO_DATABASE_NAME: 'hapm',
-      TYTO_DATABASE_USER: 'hapm',
+      STRIX_ACME_SERVER: 'letsencrypt_test',
+      STRIX_VERSION: '0.7.0',
+      STRIX_HAPROXY_CONTAINER: 'hapm-haproxy',
+      STRIX_POSTGRES_CONTAINER: 'hapm-postgres',
+      STRIX_DATABASE_NAME: 'hapm',
+      STRIX_DATABASE_USER: 'hapm',
     });
   });
 
+  it('nimmt die Namen der Compose-Datei und nicht die, die das Abbild aus 0.7 mitbrachte', () => {
+    const env: Record<string, string | undefined> = { HAPM_ACME_SERVER: 'letsencrypt', TYTO_VERSION: '0.7.1', TYTO_DATA_DIR: '/data' };
+    expect(adoptOldEnvironment(env)).toBe(true);
+    expect(env).toMatchObject({ STRIX_HAPROXY_CONTAINER: 'hapm-haproxy', STRIX_DATABASE_NAME: 'hapm' });
+    expect(env.STRIX_VERSION).toBeUndefined();
+  });
+
+  it('erkennt eine Installation aus 0.7', () => {
+    const env: Record<string, string | undefined> = { TYTO_ACME_SERVER: 'letsencrypt_test' };
+    expect(adoptOldEnvironment(env)).toBe(true);
+    expect(env).toMatchObject({ STRIX_ACME_SERVER: 'letsencrypt_test', STRIX_POSTGRES_CONTAINER: 'tyto-postgres' });
+  });
+
   it('ändert an einer heutigen Installation nichts', () => {
-    const env = { TYTO_ACME_SERVER: 'letsencrypt' };
+    const env = { STRIX_ACME_SERVER: 'letsencrypt' };
     expect(adoptOldEnvironment(env)).toBe(false);
-    expect(env).toEqual({ TYTO_ACME_SERVER: 'letsencrypt' });
+    expect(env).toEqual({ STRIX_ACME_SERVER: 'letsencrypt' });
   });
 });

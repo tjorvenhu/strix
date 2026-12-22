@@ -48,7 +48,7 @@ import { applyUnpacked, type ApplyDeps, type ApplyResult } from '../lib/sync/app
 import { collect, pack, unpack, type RootName } from '../lib/sync/bundle';
 import { bundledVersion } from '../lib/updates/bundle';
 
-const PREFIX = process.env.TYTO_VERIFY_PREFIX || 'tyto-verify-sync';
+const PREFIX = process.env.STRIX_VERIFY_PREFIX || 'strix-verify-sync';
 const NAME = `${PREFIX}-haproxy`;
 const PORT = 18643;
 const MASTER_PORT = 18699;
@@ -171,7 +171,7 @@ function get(host: string): Promise<Reply> {
   });
 }
 
-/** `reload` am Master-Socket, wie `bin/tyto-ctl.mjs` es tut, hier über TCP. */
+/** `reload` am Master-Socket, wie `bin/strix-ctl.mjs` es tut, hier über TCP. */
 function masterReload(): Promise<{ ok: boolean; detail: string }> {
   return new Promise((resolve) => {
     const socket = connect(MASTER_PORT, '127.0.0.1');
@@ -216,7 +216,7 @@ async function main(): Promise<void> {
     process.exit(2);
   }
   cleanup();
-  const base = mkdtempSync(join(tmpdir(), 'tyto-sync-'));
+  const base = mkdtempSync(join(tmpdir(), 'strix-sync-'));
   console.log(`Arbeitsordner ${base}, Abbild ${IMAGE}`);
 
   try {
@@ -256,7 +256,7 @@ async function main(): Promise<void> {
     check('seine Sicherungskopie bleibt liegen', 'haproxy.cfg.backup-20261126-101500' in afterFirst);
     check('acme.sh selbst bleibt das des Folgeknotens', readFileSync(join(replica.acme, 'acme.sh'), 'utf8').includes('des Folgeknotens'));
     check('Konto und Erneuerungseinträge von acme.sh sind da', 'shop.example.org_ecc/shop.example.org.conf' in snapshot(replica.acme));
-    check('nichts vom Tausch bleibt liegen', !Object.keys(afterFirst).some((name) => name.startsWith('.tyto-sync')));
+    check('nichts vom Tausch bleibt liegen', !Object.keys(afterFirst).some((name) => name.startsWith('.strix-sync')));
 
     console.log('\nDerselbe Stand noch einmal');
     const again = await applyUnpacked(bundleOf(), deps);
@@ -305,6 +305,6 @@ async function main(): Promise<void> {
   process.exit(failures === 0 ? 0 : 1);
 }
 
-const SENDER = { nodeId: 'a'.repeat(32), name: 'hauptknoten', tytoVersion: 'verify', haproxyVersion: null, exposure: 'public' };
+const SENDER = { nodeId: 'a'.repeat(32), name: 'hauptknoten', strixVersion: 'verify', haproxyVersion: null, exposure: 'public' };
 
 void main();

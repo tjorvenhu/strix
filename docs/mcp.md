@@ -1,37 +1,37 @@
 # Der MCP-Server
 
-`/api/mcp`: Tyto als Server für das Model Context Protocol. Damit steuert ein
+`/api/mcp`: Strix als Server für das Model Context Protocol. Damit steuert ein
 Sprachmodell (Claude Code, Claude Desktop, claude.ai, jeder andere MCP-Client)
-Tyto mit denselben Möglichkeiten wie die interne API: den Reverse-Proxy
+Strix mit denselben Möglichkeiten wie die interne API: den Reverse-Proxy
 ([Reverse-Proxy-API](reverse-proxy-api.md)) und alles Weitere, was sich
 automatisieren lässt, etwa Updates, Sicherung und Einstellungen
-([`tyto-api.md`](tyto-api.md)). Nur als Werkzeuge statt als HTTP-Endpunkte.
+([`strix-api.md`](strix-api.md)). Nur als Werkzeuge statt als HTTP-Endpunkte.
 
 Der erste Teil ist die Anleitung für den, der einen Client verbindet. Der
 zweite („Für den, der den Server ändert") sagt, warum er so gebaut ist.
 
 ## Verbinden
 
-Ein API-Key aus Tyto unter **Reverse-Proxy → API und MCP**
+Ein API-Key aus Strix unter **Reverse-Proxy → API und MCP**
 (`/reverse-proxy/api`). Es sind **dieselben Keys wie für die API**, es gibt
 kein zweites Token-System. Auf derselben Seite steht im Reiter „MCP"
 (`?bereich=mcp`) die
 Adresse des Endpunkts und für jeden Client die fertige Konfiguration zum
 Kopieren.
 
-Die Adresse ist die Adresse von Tyto aus den Einstellungen (**Allgemein**,
-`publicUrl`) mit `/api/mcp` dahinter, etwa `https://tyto.example.org/api/mcp`.
+Die Adresse ist die Adresse von Strix aus den Einstellungen (**Allgemein**,
+`publicUrl`) mit `/api/mcp` dahinter, etwa `https://strix.example.org/api/mcp`.
 Ist dort nichts eingetragen, zeigt die Seite einen Hinweis statt einer Adresse.
 
 **Claude Code**
 
 ```bash
-claude mcp add --scope user --transport http tyto https://tyto.example.org/api/mcp \
-  --header "Authorization: Bearer tyto_…"
+claude mcp add --scope user --transport http strix https://strix.example.org/api/mcp \
+  --header "Authorization: Bearer strix_…"
 ```
 
 `--scope user`, weil ohne Angabe `local` gilt: der Server stünde dann nur im
-Ordner, in dem der Befehl lief. Tyto ist der Proxy für alle Projekte, der Key
+Ordner, in dem der Befehl lief. Strix ist der Proxy für alle Projekte, der Key
 gehört nicht in eine Datei im Repo.
 
 Oder im Projekt als `.mcp.json`, mit dem Key in einer Umgebungsvariablen statt
@@ -41,10 +41,10 @@ Form):
 ```json
 {
   "mcpServers": {
-    "tyto": {
+    "strix": {
       "type": "http",
-      "url": "https://tyto.example.org/api/mcp",
-      "headers": { "Authorization": "Bearer ${TYTO_TOKEN}" }
+      "url": "https://strix.example.org/api/mcp",
+      "headers": { "Authorization": "Bearer ${STRIX_TOKEN}" }
     }
   }
 }
@@ -52,9 +52,9 @@ Form):
 
 **Claude Desktop und claude.ai**: unter Connectors einen eigenen Connector
 („Custom connector") anlegen, als Adresse die von oben, unter „Request
-headers" `Authorization: Bearer tyto_…`, ohne OAuth. Die Verbindung kommt dann
+headers" `Authorization: Bearer strix_…`, ohne OAuth. Die Verbindung kommt dann
 **aus der Cloud von Anthropic**, nicht vom eigenen Rechner. Daraus folgen zwei
-Bedingungen: Tyto muss aus dem Internet über HTTPS auf Port 443 erreichbar
+Bedingungen: Strix muss aus dem Internet über HTTPS auf Port 443 erreichbar
 sein (eine als „intern" eingerichtete Installation ist es meist nicht), und
 eine Adressliste am Key muss die Adressen von Anthropic enthalten oder leer
 sein.
@@ -66,10 +66,10 @@ braucht.
 ```json
 {
   "mcpServers": {
-    "tyto": {
+    "strix": {
       "command": "npx",
-      "args": ["mcp-remote", "https://tyto.example.org/api/mcp", "--header", "Authorization:${TYTO_AUTH}"],
-      "env": { "TYTO_AUTH": "Bearer tyto_…" }
+      "args": ["mcp-remote", "https://strix.example.org/api/mcp", "--header", "Authorization:${STRIX_AUTH}"],
+      "env": { "STRIX_AUTH": "Bearer strix_…" }
     }
   }
 }
@@ -83,7 +83,7 @@ Leerzeichen in Argumenten nicht maskieren (steht so in der README von
 
 **Alles, was die API kann.** Ein Key hat keine Bereiche, und jedes Werkzeug
 läuft mit seinen vollen Rechten: Ziele anlegen, ändern und entfernen, Gruppen,
-die Admin-Adressliste, Updates einspielen (auch von Tyto selbst), HAProxy neu
+die Admin-Adressliste, Updates einspielen (auch von Strix selbst), HAProxy neu
 starten, Sicherungen, Einstellungen. Die Seite sagt das sichtbar über dem Endpunkt. Empfohlen
 ist ein eigener Key für MCP: dann steht im Protokoll und in der Liste der
 Vorgänge, was über ein Sprachmodell kam, und er lässt sich zurückziehen, ohne
@@ -115,7 +115,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `get_traffic_stats` | lesen | Summen und meistbesuchte Ziele aus der Statistik |
 | `list_dns_zones` | lesen | angebundene Zonen und ob ihr Zugang gerade geht |
 | `get_updates` | lesen | Stand je Bestandteil, letzte Läufe; `check: true` fragt vorher die Registries |
-| `start_update` | schreiben | Update von `haproxy`, `tyto` oder `acme` → `runId` |
+| `start_update` | schreiben | Update von `haproxy`, `strix` oder `acme` → `runId` |
 | `get_update_run` | lesen | Stand eines Update-Laufs, mit `waitSeconds` |
 | `get_backup` | lesen | Einstellungen, Läufe, Archive der Sicherung |
 | `update_backup_settings` | schreiben | Teil-Patch der Sicherung |
@@ -124,11 +124,11 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `get_sync` | lesen | Abgleich zwischen Knoten: Rolle, Folgeknoten mit Zustand, Läufe |
 | `start_sync` | schreiben | „Jetzt abgleichen", nur auf einem Hauptknoten → `runId` |
 | `get_sync_run` | lesen | Stand eines Laufs des Abgleichs, mit `waitSeconds` |
-| `get_settings` | lesen | Einstellungen von Tyto und Stand des Mailversands |
+| `get_settings` | lesen | Einstellungen von Strix und Stand des Mailversands |
 | `update_settings` | schreiben | Teil-Patch, mit `experimental` (nimmt alle Schutzregeln auf einmal aus HAProxy oder bringt sie zurück, `runId` nur bei Bedarf), ohne Adresse, SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`) und SMTP-Passwort. Wer den Server umstellt, bekommt die Mails zum Zurücksetzen eines Passworts, also ein Konto. |
 | `update_certificate_settings` | schreiben | Herkunft der Zertifikate, ACME-Server, ohne EAB |
 | `send_test_mail` | schreiben | Testmail an eine Adresse |
-| `check_address` | lesen | Prüfung einer neuen Adresse für Tyto |
+| `check_address` | lesen | Prüfung einer neuen Adresse für Strix |
 | `get_haproxy_container` | lesen | Container von HAProxy, auf Wunsch mit Ausgabe |
 | `restart_haproxy` | schreiben | Neustart des Containers |
 | `get_haproxy_log` | lesen | letzte Zeilen des Logs, gefiltert |
@@ -159,7 +159,7 @@ Welche Route zu welchem Werkzeug gehört:
 | Abgleich zwischen Knoten | `GET`/`POST sync`, `GET sync/runs/<id>` | `get_sync`, `start_sync`, `get_sync_run` |
 | Einstellungen | `GET`/`PATCH settings`, `PUT settings/certificates` | `get_settings`, `update_settings`, `update_certificate_settings` |
 | Benachrichtigungen | `POST mail/test` (Stand in `GET settings`) | `send_test_mail` |
-| Adresse von Tyto | `GET settings/address?domain=` | `check_address` |
+| Adresse von Strix | `GET settings/address?domain=` | `check_address` |
 | HAProxy-Container | `GET`/`POST system/haproxy` | `get_haproxy_container`, `restart_haproxy` |
 | Log | `GET haproxy/log` | `get_haproxy_log` |
 | Protokoll | `GET audit` | `list_audit_log` |
@@ -233,15 +233,15 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 | Den Text einer Fassung von `haproxy.cfg` ausgeben | Darin stehen Hashes und Cookie-Werte der Passwortsperren. Den Unterschied zu heute gibt es (`get_config_version_diff`), mit `***` an ihrer Stelle. |
 | Kanäle der Benachrichtigungen (Slack, Webhook und andere) | Adresse und Token sind Geheimnisse, und wer einen Kanal anlegt, bekommt ab dann jede Meldung. Ein gestohlener Key könnte sie so mitlesen oder den Kanal entfernen, der ihn verrät. Siehe [`betrieb.md`](betrieb.md), „Kanäle“. |
 | Zertifikate hochladen, hochgeladene entfernen | Der private Schlüssel stünde im Rumpf oder im Verlauf. Und was die API nicht hochladen kann, soll sie nicht löschen, weil sie es nicht zurückbringt. Zertifikate von acme.sh entfernen geht (`delete_certificate`), aber nur, wenn kein Ziel sie hält. Zertifizierungsstellen für die Prüfung der Ziele gehen dagegen (`upload_certificate_authority`): in ihrer Datei steht kein Schlüssel, ein privater wird abgelehnt, und ein Key kann ein Ziel ohnehin auf „nicht prüfen" stellen. |
-| Sicherung zurückspielen | Die Oberfläche verlangt dafür das Passwort eines Menschen, und ein Key hat keins. Das Zurückspielen ersetzt die Datenbank samt Konten und API-Keys (der Key, der es auslöst, ist danach womöglich ungültig) und startet Tyto neu. Wer zurückspielt, sieht vorher in der Oberfläche, was im Archiv steht. Sichern, Einstellungen und Läufe gehen. |
-| Adresse von Tyto ändern (Umzug) | Er ändert die Adresse, über die API und MCP selbst erreichbar sind, und löscht alle Passkeys. Den Stand eines laufenden Umzugs liest die API auch nicht: wer ihn liest, gibt das alte Ziel zum Entfernen frei, und das soll das Fenster tun, das umzieht. Die Prüfung einer neuen Domain geht (`check_address`), die aktuelle Adresse steht in `get_settings`. |
+| Sicherung zurückspielen | Die Oberfläche verlangt dafür das Passwort eines Menschen, und ein Key hat keins. Das Zurückspielen ersetzt die Datenbank samt Konten und API-Keys (der Key, der es auslöst, ist danach womöglich ungültig) und startet Strix neu. Wer zurückspielt, sieht vorher in der Oberfläche, was im Archiv steht. Sichern, Einstellungen und Läufe gehen. |
+| Adresse von Strix ändern (Umzug) | Er ändert die Adresse, über die API und MCP selbst erreichbar sind, und löscht alle Passkeys. Den Stand eines laufenden Umzugs liest die API auch nicht: wer ihn liest, gibt das alte Ziel zum Entfernen frei, und das soll das Fenster tun, das umzieht. Die Prüfung einer neuen Domain geht (`check_address`), die aktuelle Adresse steht in `get_settings`. |
 | Benutzer, Passwörter, zweiter Faktor, Passkeys, Konto | Ein Key ist kein Mensch. Wer über einen Key Konten anlegen oder Passwörter setzen könnte, hätte aus einem zurückziehbaren Schlüssel einen Zugang gemacht, der nach dem Zurückziehen bleibt. |
 | Design der Fehlerseiten, Darstellung (Logo, Farben) | Gestaltung mit Vorschau und Datei-Upload, keine Automatisierung. Die Fehlerseiten im gespeicherten Design neu schreiben geht (`redeploy_error_pages`). |
 | GeoIP-Tabelle hochladen oder zurücksetzen | Der Upload ist eine Datei von 4,5 MB für Server ohne Zugang nach außen, das Zurücksetzen der Weg zurück nach einem falschen Upload. Erneuern und der Schalter gehen. |
 | Konfiguration importieren | Einmalige Übernahme einer fremden `haproxy.cfg` mit Vorschau, die ein Mensch durchsieht. |
 | Protokoll: Aufbewahrung, Weiterleitung an ein SIEM, Testnachricht, Export | Das Protokoll ist die Stelle, an der man nachliest, was ein gestohlener Key getan hat. Ein Key, der die Aufbewahrung kürzen oder die Weiterleitung umbiegen könnte, räumte hinter sich auf. Der Wert der Kopfzeile eines HTTP-Endpunkts ist außerdem ein Geheimnis. Lesen geht (`list_audit_log`), siehe [`protokoll.md`](protokoll.md). |
 | Fehlgeschlagene Läufe als gesehen markieren | Ein Zustand der Anzeige in der Oberfläche, kein Zustand des Proxys. |
-| Schutzregeln: wer gerade gesperrt ist, eine Sperre aufheben, die Sperrlisten sofort holen | Dafür gibt es keine Route unter `/api/internal`, also auch kein Werkzeug. Die Regeln selbst ändert `update_proxy_settings`, die Listen holt Tyto täglich. Einen von Hand geänderten Block ersetzt das Werkzeug nicht (`shield: null`), die API nur mit `replace: true`. Siehe [`schutzregeln.md`](schutzregeln.md). |
+| Schutzregeln: wer gerade gesperrt ist, eine Sperre aufheben, die Sperrlisten sofort holen | Dafür gibt es keine Route unter `/api/internal`, also auch kein Werkzeug. Die Regeln selbst ändert `update_proxy_settings`, die Listen holt Strix täglich. Einen von Hand geänderten Block ersetzt das Werkzeug nicht (`shield: null`), die API nur mit `replace: true`. Siehe [`schutzregeln.md`](schutzregeln.md). |
 | Live-Kennzahlen (Sekundenwerte) | Noch nicht: daran wird parallel gearbeitet. `get_traffic_stats` liefert die gespeicherte Zeitreihe. |
 | Einrichtungsassistent | Läuft einmal, vor dem ersten Key. |
 | Abgleich zwischen Knoten: Rolle, Kopplungsschlüssel, Folgeknoten eintragen und entfernen | Der Kopplungsschlüssel ist ein Geheimnis, mit dem sich die Konfiguration samt Zertifikaten und die Konten eines Knotens ersetzen lassen. Und wer die Rolle umstellt, entscheidet, welcher Knoten den anderen überschreibt. Lesen und „Jetzt abgleichen" gehen (`get_sync`, `start_sync`). Siehe [`hochverfuegbarkeit.md`](hochverfuegbarkeit.md). |
@@ -250,7 +250,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 
 - **Dasselbe Token wie die API, kein OAuth.** Ein zweites Token-System hieße
   zwei Seiten zum Zurückziehen, und das eine, das man vergisst. OAuth bräuchte
-  einen Autorisierungsserver in Tyto für einen Zugang, den ein Mensch ohnehin
+  einen Autorisierungsserver in Strix für einen Zugang, den ein Mensch ohnehin
   einmal einträgt. Die Clients, um die es geht, können einen festen
   `Authorization`-Header schicken.
 - **`requireServiceToken(request)` steht als Erstes im POST**, wie unter
@@ -260,7 +260,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
   Historie und Audit tragen damit den Namen des Tokens, genau wie bei der API.
   Lesende Werkzeuge schreiben kein Audit, aus demselben Grund wie die lesenden
   Routen: `get_run` wird gepollt.
-- **Ein 401 trägt `WWW-Authenticate: Bearer realm="Tyto"`**, ohne
+- **Ein 401 trägt `WWW-Authenticate: Bearer realm="Strix"`**, ohne
   `resource_metadata`. Ein Client, der das liest, weiß, dass er ein Token
   schicken soll, und sucht keinen Autorisierungsserver, den es nicht gibt.
 
@@ -274,7 +274,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
   JSON-RPC-Umsetzung war damit nicht nötig.
 - **Zustandslos.** Je POST entstehen `McpServer` und Transport neu
   (`sessionIdGenerator: undefined`) und werden nach der Antwort geschlossen.
-  Eine Sitzung im Speicher hielte nach einem Neustart von Tyto nichts mehr,
+  Eine Sitzung im Speicher hielte nach einem Neustart von Strix nichts mehr,
   wovon der Client etwas wüsste, und ein Server, der den Actor eines anderen
   Tokens festhält, wäre die eine Stelle, an der ein Aufruf unter fremdem Namen
   ins Audit gerät.
@@ -319,7 +319,7 @@ Zwei Abbildungen sind Absicht:
 - Ein fehlendes `passwordLock` bleibt fehlend und wird nicht zu `null`: fehlt
   es, bleibt die Art der Sperre, `null` stellt auf Admin-IPs um.
 
-`serverId` gibt es in den Werkzeugen nicht. Tyto verwaltet genau ein HAProxy,
+`serverId` gibt es in den Werkzeugen nicht. Strix verwaltet genau ein HAProxy,
 und ein Parameter, der nur einen Wert kennt, ist für ein Modell eine Frage zu
 viel.
 

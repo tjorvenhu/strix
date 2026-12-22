@@ -10,16 +10,16 @@ import { renderErrorPage, renderStaticPage, staticPasswordForm } from '@/ui/stat
  * anderes Logo als die Oberfläche.
  */
 describe('STATIC_LOGO_SVG', () => {
-  const file = readFileSync('public/tyto-logo.svg', 'utf8').trim();
+  const file = readFileSync('public/strix-logo.svg', 'utf8').trim();
 
-  it('ist dieselbe Zeichnung wie public/tyto-logo.svg', () => {
+  it('ist dieselbe Zeichnung wie public/strix-logo.svg', () => {
     const paths = (svg: string) => [...svg.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
     expect(paths(STATIC_LOGO_SVG)).toEqual(paths(file));
     expect(paths(file).length).toBe(3);
   });
 
-  it('trägt den Namen von Tyto, und die Seiten zeigen kein anderes Logo', () => {
-    expect(STATIC_LOGO_SVG).toContain('aria-label="Tyto"');
+  it('trägt den Namen von Strix, und die Seiten zeigen kein anderes Logo', () => {
+    expect(STATIC_LOGO_SVG).toContain('aria-label="Strix"');
     const pages = [
       renderErrorPage(503),
       renderStaticPage({
@@ -31,7 +31,7 @@ describe('STATIC_LOGO_SVG', () => {
       // Genau ein Bild mit Namen, und es ist dieses. Nachgeladen wird nichts.
       expect(page).toContain(STATIC_LOGO_SVG);
       expect(page.match(/role="img"/g)?.length).toBe(1);
-      expect(page.match(/aria-label="(?!Deutsch"|English")[^"]*"/g)).toEqual(['aria-label="Tyto"']);
+      expect(page.match(/aria-label="(?!Deutsch"|English")[^"]*"/g)).toEqual(['aria-label="Strix"']);
       expect(page).not.toMatch(/<img\b|url\(/);
     }
   });

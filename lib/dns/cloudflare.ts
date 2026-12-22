@@ -167,7 +167,7 @@ async function listZones(token: string): Promise<ProviderZone[]> {
     page += 1;
   }
   // Eine abgeschnittene Liste sähe aus wie „der Token sieht die Zone nicht".
-  throw new Error('Cloudflare liefert mehr als 1000 Zonen. So viele liest Tyto nicht.');
+  throw new Error('Cloudflare liefert mehr als 1000 Zonen. So viele liest Strix nicht.');
 }
 
 /**
@@ -193,8 +193,8 @@ async function listRecords(token: string, zoneId: string): Promise<DnsRecord[]> 
     if (page >= total) return records;
     page += 1;
   }
-  // Mit einer abgeschnittenen Liste legte Tyto einen Eintrag doppelt an, statt ihn zu ändern.
-  throw new Error('Die Zone hat mehr als 2000 Einträge. So viele liest Tyto nicht.');
+  // Mit einer abgeschnittenen Liste legte Strix einen Eintrag doppelt an, statt ihn zu ändern.
+  throw new Error('Die Zone hat mehr als 2000 Einträge. So viele liest Strix nicht.');
 }
 
 function payload(input: RecordWrite): string {

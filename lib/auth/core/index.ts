@@ -1,5 +1,5 @@
 /**
- * Der Kern der Anmeldung: Better-Auth mit den Vorgaben von Tyto.
+ * Der Kern der Anmeldung: Better-Auth mit den Vorgaben von Strix.
  *
  * **Keine eigene Authentifizierung.** Das war die Entscheidung, und sie steht:
  * OAuth-State und PKCE, Token-Rotation mit Reuse-Detection, Session-Fixation,
@@ -12,7 +12,7 @@
  * Stelle fest — wie lange ein Reset-Link gilt, wie eine Sitzung altert, wie die
  * Cookies über Unterdomänen hinweg gesetzt werden, wie die Mails klingen. Und
  * er ist die Fassade, hinter der Better-Auth austauschbar bleibt: der Rest von
- * Tyto importiert `createAuth`, nicht `betterAuth`. Was Tyto selbst festlegt
+ * Strix importiert `createAuth`, nicht `betterAuth`. Was Strix selbst festlegt
  * (Adresse, Tabellen, Versand, Passkeys), steht in `lib/auth/config.ts`.
  */
 
@@ -91,7 +91,7 @@ export interface LegacyPasswordSupport {
  * das Gerät die Person wirklich geprüft hat. WebAuthn überlässt das dem
  * Aufrufer: ohne Vorgabe genügt es, einen Sicherheitsschlüssel zu berühren,
  * und das ist ein Faktor, nicht zwei. Das Plugin fragt nur „bevorzugt" danach
- * und prüft es nicht. Tyto verlangt es beim Hinterlegen und lehnt jede
+ * und prüft es nicht. Strix verlangt es beim Hinterlegen und lehnt jede
  * Anmeldung ab, bei der das Gerät die Prüfung nicht bestätigt.
  */
 export interface PasskeySupport {
@@ -137,7 +137,7 @@ export interface AuthOptions {
    */
   tables?: Parameters<typeof authSchemaMap>[0];
 
-  /** Anzeigename in Mails, z. B. "Tyto". */
+  /** Anzeigename in Mails, z. B. "Strix". */
   appName: string;
   /** Signaturgeheimnis. Rotieren loggt alle aus, mehr nicht. */
   secret: string;
@@ -155,7 +155,7 @@ export interface AuthOptions {
   resetPasswordUrl: (token: string) => string;
   verifyEmailUrl?: (token: string) => string;
 
-  /** Versand. Der Kern bringt keinen mit: Tyto verschickt über `lib/mail`. */
+  /** Versand. Der Kern bringt keinen mit: Strix verschickt über `lib/mail`. */
   sendMail: (mail: MailContent & { to: string }) => Promise<unknown>;
 
   /** Erlaubte Herkünfte, wenn Web und API auf verschiedenen Adressen liegen. */
@@ -302,7 +302,7 @@ function makeVerify(options: AuthOptions, legacy: LegacyPasswordSupport) {
 }
 
 /**
- * Das Plugin mit den Vorgaben von Tyto.
+ * Das Plugin mit den Vorgaben von Strix.
  *
  * `residentKey: 'required'` macht den Passkey auffindbar: die Anmeldung fragt
  * dann nicht nach der E-Mail-Adresse, das Gerät bietet die passenden Konten
@@ -454,7 +454,7 @@ export function createAuth(options: AuthOptions) {
      * Als `BetterAuthPlugin` und nicht mit dem eigenen Typ des Plugins.
      *
      * Dessen Typ zeigt auf `@simplewebauthn/server` und `zod`, beides
-     * Abhängigkeiten des Plugins und nicht von Tyto. Der abgeleitete
+     * Abhängigkeiten des Plugins und nicht von Strix. Der abgeleitete
      * Rückgabetyp von `createAuth` verwiese damit auf Pfade unter
      * `.pnpm/`, und TypeScript kann einen solchen Typ nicht benennen
      * (TS2742, dieselbe Falle wie bei `scryptHash`). Die Endpunkte sind
@@ -506,7 +506,7 @@ export interface WithHeaders<T> {
  * Die Passkey-Endpunkte, serverseitig aufrufbar.
  *
  * Eigene Typen statt der des Plugins, aus dem Grund, der bei `plugins` steht.
- * Sie beschreiben, was die Routen von Tyto benutzen: wechselt das Plugin,
+ * Sie beschreiben, was die Routen von Strix benutzen: wechselt das Plugin,
  * bleibt diese Fläche stehen.
  *
  * Die beiden `generate…`-Aufrufe setzen ein signiertes Cookie mit der

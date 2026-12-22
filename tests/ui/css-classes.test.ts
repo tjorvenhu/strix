@@ -6,7 +6,7 @@ import { join } from 'path';
  * Fängt zwei Fehler an Klassennamen ab, die TypeScript nicht sieht.
  *
  * Der erste: eine Seite benutzt eine Klasse, die es nirgends gibt. Die Regeln
- * stehen an drei Stellen (`ui/css/`, `app/globals.css`, `app/tyto.css`, dazu
+ * stehen an drei Stellen (`ui/css/`, `app/globals.css`, `app/strix.css`, dazu
  * die Stylesheets einzelner Seiten in `PAGE_CSS`), und alle außer `ui/css/`
  * kennen nur, was einzelne Seiten brauchen. Eine Klasse, die in keiner davon
  * steht, fällt beim Schreiben nicht auf: das sieht man erst im
@@ -33,7 +33,7 @@ const PAGE_CSS = ['app/logs.css', 'app/setup/setup.css', 'app/branding.css'];
 const CSS = [
   uiCss('tool.css'),
   GLOBALS,
-  readFileSync('app/tyto.css', 'utf8'),
+  readFileSync('app/strix.css', 'utf8'),
   ...PAGE_CSS.map((file) => readFileSync(file, 'utf8')),
 ].join('\n');
 
@@ -94,7 +94,7 @@ describe('CSS-Klassen', () => {
     expect(GLOBALS).not.toMatch(/@import\s+url\(/);
   });
 
-  it('benutzt nur Klassen, die ui/css, globals.css oder tyto.css kennt', () => {
+  it('benutzt nur Klassen, die ui/css, globals.css oder strix.css kennt', () => {
     const missing = new Map<string, string[]>();
     for (const usage of USAGES) {
       for (const cls of usage.classes) {

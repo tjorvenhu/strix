@@ -17,7 +17,7 @@
  * ── Warum Marker ──
  *
  * Eingefügt wird vor `# END AUTO … `, und jeder Eintrag trägt `# AUTO: <id>`.
- * Die Datei selbst ist damit die einzige Quelle: was Tyto angelegt hat, erkennt
+ * Die Datei selbst ist damit die einzige Quelle: was Strix angelegt hat, erkennt
  * es an den Markern wieder, und was jemand von Hand dazugeschrieben hat, bleibt
  * lesbar daneben stehen.
  */
@@ -504,7 +504,7 @@ export const BALANCE_HINTS: Record<HaproxyBalance, string> = {
  * niemand eine andere Antwort hat. `__Host-` scheidet aus: das Präfix verlangt
  * `Path=/` ohne `Domain`, und HAProxy setzt beides nicht.
  */
-export const STICKY_COOKIE = 'TYTOSRV';
+export const STICKY_COOKIE = 'STRIXSRV';
 
 /**
  * Die Zeile, die die Sitzungsbindung anschaltet.
@@ -819,7 +819,7 @@ export interface HaproxyBackendServer {
  * Proxmox oder TrueNAS), `verify` HTTPS mit Prüfung gegen die CAs des Systems
  * (`ssl verify required ca-file @system-ca`), `ca:<name>` HTTPS mit Prüfung
  * gegen eine hinterlegte Zertifizierungsstelle
- * (`ssl verify required ca-file /etc/haproxy/tyto-ca/<name>.pem`, siehe
+ * (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`, siehe
  * `lib/haproxy/backend-ca.ts`).
  *
  * EIN Feld und nicht zwei Schalter: „prüfen ohne HTTPS" gibt es nicht, und ein
@@ -843,9 +843,9 @@ export type BackendTlsKind = (typeof BACKEND_TLS_KINDS)[number];
 /**
  * Wo die hinterlegten Zertifizierungsstellen liegen. Der Ordner steht in jeder
  * server-Zeile, die eine benutzt, und wird von dort zurückgelesen: er ändert
- * sich nicht mehr (feste Kennung wie `/etc/haproxy/tyto-lock`).
+ * sich nicht mehr (feste Kennung wie `/etc/haproxy/strix-lock`).
  */
-export const BACKEND_CA_DIR = '/etc/haproxy/tyto-ca';
+export const BACKEND_CA_DIR = '/etc/haproxy/strix-ca';
 
 /**
  * Der Name einer Zertifizierungsstelle: Kleinbuchstaben, Ziffern und
@@ -880,7 +880,7 @@ export function caNameFromFile(file: string): string | null {
   return isValidCaName(name) ? name : null;
 }
 
-/** Ob ein Wert eine Art ist, die Tyto schreibt: eine der festen oder `ca:` mit gültigem Namen. */
+/** Ob ein Wert eine Art ist, die Strix schreibt: eine der festen oder `ca:` mit gültigem Namen. */
 export function isBackendTls(value: unknown): value is BackendTls {
   if (typeof value !== 'string') return false;
   if ((BACKEND_TLS as readonly string[]).includes(value)) return true;
@@ -941,7 +941,7 @@ function backendSniWords(verifyHost: string | null): readonly string[] {
   return verifyHost === null ? BACKEND_SNI : ['sni', `str(${verifyHost})`];
 }
 
-/** Der feste Name aus `str(<name>)`, wenn er einer ist, den Tyto schreibt. */
+/** Der feste Name aus `str(<name>)`, wenn er einer ist, den Strix schreibt. */
 function verifyHostFromSni(value: string | undefined): string | null {
   const match = /^str\(([^()]+)\)$/.exec(value ?? '');
   return match && isValidVerifyHost(match[1]) ? match[1] : null;
@@ -2751,7 +2751,7 @@ export function serviceHealth(
  *
  * Die Umleitung aus `backend default_404` gehört bewusst nicht dazu: der
  * Fehlerfall wird mit einer eigenen Fehlerdatei bedient, und ein Feld, das
- * eine Zeile überschreibt, die sonst niemand über Tyto pflegt, ist nur ein
+ * eine Zeile überschreibt, die sonst niemand über Strix pflegt, ist nur ein
  * Weg, sie versehentlich zu ändern.
  *
  * Warum überhaupt hier und nicht von Hand in der Datei: es sind genau die
@@ -2814,9 +2814,9 @@ export function lockAclFor(id: string): string {
  * zeigt HAProxy eine Passwortabfrage. Wer das Passwort eingibt, bekommt einen
  * Cookie und kommt damit durch.
  *
- * Alles daran erledigt HAProxy selbst. Tyto schreibt die Zeilen und ist
+ * Alles daran erledigt HAProxy selbst. Strix schreibt die Zeilen und ist
  * danach nicht mehr beteiligt: eine gesperrte Seite soll nicht davon abhängen,
- * ob Tyto gerade läuft.
+ * ob Strix gerade läuft.
  *
  * Was je gesperrtem Eintrag in der Datei steht:
  *
@@ -2879,14 +2879,14 @@ export type PasswordLockInput = PasswordLock | typeof KEEP_PASSWORD | typeof INH
 
 /** Wo die drei Seiten der Abfrage auf der Maschine liegen. HAProxy liest sie
  *  beim Laden der Konfiguration ein, nicht bei jeder Anfrage. */
-export const LOCK_PAGE_DIR = '/etc/haproxy/tyto-lock';
+export const LOCK_PAGE_DIR = '/etc/haproxy/strix-lock';
 export const LOCK_PAGE_FILES = {
   ask: 'lock.html',
   wrong: 'lock-wrong.html',
   throttled: 'lock-throttled.html',
 } as const;
 /** Der Name des Passwortfelds im Formular der Seite. */
-export const LOCK_FIELD = 'tyto_lock_password';
+export const LOCK_FIELD = 'strix_lock_password';
 /** Wie lange der Cookie gilt: 30 Tage, in Sekunden. */
 export const LOCK_COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
 /** Wie viele Eingaben eine Adresse in zehn Minuten hat, bevor 429 kommt. */
@@ -2905,7 +2905,7 @@ export function passAclFor(id: string): string {
 }
 
 export function lockCookieFor(id: string): string {
-  return `tyto_lock_${id}`;
+  return `strix_lock_${id}`;
 }
 
 const LOCK_SALT = /^[0-9a-f]{32}$/;
@@ -3148,7 +3148,7 @@ export interface GlobalSettings {
    *  macht die Konfiguration ungültig. */
   lockedServices: string[];
   /** Der Block unter `# Zugriffsschutz`. Ohne Block: alles leer. `null` heißt:
-   *  der Block steht da, aber nicht so, wie Tyto ihn schreibt. Dann wird er
+   *  der Block steht da, aber nicht so, wie Strix ihn schreibt. Dann wird er
    *  nicht angefasst, siehe `parseProtection`. */
   protection: AccessProtection | null;
   /** Der Block unter `# Schutzregeln` (`shield.ts`). `null`: von Hand geändert. */
@@ -3196,7 +3196,7 @@ export interface ShieldContext {
  * ließe HTTP-01 scheitern. Wer über HTTP kommt, wird ohnehin nach HTTPS
  * umgeleitet und trifft dort auf die Sperre.
  *
- * Wie die Passwortsperre läuft das ohne Tyto: HAProxy liest die Länderlisten
+ * Wie die Passwortsperre läuft das ohne Strix: HAProxy liest die Länderlisten
  * beim Laden aus Dateien (`GEO_BLOCK_DIR`, eine je Land, erzeugt aus der
  * GeoIP-Tabelle in `lib/geoip/networks.ts`) und zählt die Anfragen in einer
  * eigenen `stick-table` des Frontends.
@@ -3208,9 +3208,9 @@ export interface ShieldContext {
  */
 
 export const PROTECTION_MARKER = '# Zugriffsschutz';
-export const BLOCKED_IPS_ACL = 'tyto_blocked_ips';
-export const BLOCKED_COUNTRIES_ACL = 'tyto_blocked_countries';
-export const GEO_BLOCK_DIR = '/etc/haproxy/tyto-geo';
+export const BLOCKED_IPS_ACL = 'strix_blocked_ips';
+export const BLOCKED_COUNTRIES_ACL = 'strix_blocked_countries';
+export const GEO_BLOCK_DIR = '/etc/haproxy/strix-geo';
 
 export const RATE_PERIODS = ['10s', '1m', '10m'] as const;
 export type RatePeriod = (typeof RATE_PERIODS)[number];
@@ -3312,7 +3312,7 @@ export function protectionBlockRange(lines: string[]): { start: number; end: num
  * Zeile für Zeile so dasteht. Eine von Hand geänderte Zahl oder eine fremde
  * Zeile im Block machen ihn unlesbar (`null`), und dann wird er nicht
  * angefasst. Sonst würde aus einer Regel, die jemand bewusst anders
- * geschrieben hat, beim nächsten Speichern still die von Tyto.
+ * geschrieben hat, beim nächsten Speichern still die von Strix.
  */
 export function parseProtection(text: string): AccessProtection | null {
   const lines = text.split('\n');
@@ -3536,7 +3536,7 @@ export function syncShield(
     if (!options.settings) return text;
     throw new HaproxyConfigError(
       msg(
-        'Der Block "{marker}" in {file} steht nicht so da, wie Tyto ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von Tyto bringen oder entfernen.',
+        'Der Block "{marker}" in {file} steht nicht so da, wie Strix ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von Strix bringen oder entfernen.',
         { marker: SHIELD_MARKER, file: HAPROXY_CFG }
       )
     );
@@ -3554,7 +3554,7 @@ export function syncShield(
 
   const lines = text.split('\n');
   const counts = (state.ban && state.probes === 'block') || state.guard;
-  if (counts && lines.some((line) => /\btrack-sc0\b/.test(line) && !/\btyto_(bans|watch|caught)\b/.test(line))) {
+  if (counts && lines.some((line) => /\btrack-sc0\b/.test(line) && !/\bstrix_(bans|watch|caught)\b/.test(line))) {
     throw new HaproxyConfigError(
       msg('In {file} zählt schon eine eigene Regel über track-sc0. Sperren auf Zeit brauchen diesen Zähler.', {
         file: HAPROXY_CFG,
@@ -3706,7 +3706,7 @@ export function parseGlobalHeaders(text: string): Record<HeaderDirection, string
 
 /**
  * Das `timeout tunnel` aus dem `defaults`-Abschnitt, der für die Backends von
- * Tyto gilt, oder `null`.
+ * Strix gilt, oder `null`.
  *
  * HAProxy wendet auf einen Abschnitt den letzten `defaults` davor an. Gezählt
  * wird deshalb der letzte vor dem ersten Backend-Block einer Gruppe (ohne
@@ -3874,7 +3874,7 @@ export function applyGlobalSettings(text: string, given: GlobalSettingsInput): s
     if (input.protection) {
       throw new HaproxyConfigError(
         msg(
-          'Der Block "{marker}" in {file} steht nicht so da, wie Tyto ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von Tyto bringen oder entfernen.',
+          'Der Block "{marker}" in {file} steht nicht so da, wie Strix ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von Strix bringen oder entfernen.',
           { marker: PROTECTION_MARKER, file: HAPROXY_CFG }
         )
       );

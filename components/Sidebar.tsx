@@ -193,7 +193,7 @@ interface SidebarProps {
 
 /**
  * Die Seitenleiste. Aufbau, Verhalten und Aussehen stehen in
- * `ui/shell/ShellSidebar.tsx`. Hier steht nur, was Tyto hereingibt: Gliederung,
+ * `ui/shell/ShellSidebar.tsx`. Hier steht nur, was Strix hereingibt: Gliederung,
  * Zähler, Logo und Abmelden.
  */
 export default function Sidebar({ userName, userEmail, apiFetch, onSearch, features = {} }: SidebarProps) {
@@ -236,7 +236,7 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
       groups={navigation.groups}
       counts={[{ key: 'updates', count: state.updates ?? 0 }]}
       onSearch={onSearch}
-      version={state.version ? `Tyto ${state.version}` : undefined}
+      version={state.version ? `Strix ${state.version}` : undefined}
       status={
         state.proxy && (
           <>

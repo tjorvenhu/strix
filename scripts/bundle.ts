@@ -1,5 +1,5 @@
 /**
- * Die Fassungen, die Tyto mitbringt (`lib/updates/bundle.json`), ansehen und
+ * Die Fassungen, die Strix mitbringt (`lib/updates/bundle.json`), ansehen und
  * anheben.
  *
  *   pnpm bundle                         # mitgeliefert gegen das Neueste
@@ -10,7 +10,7 @@
  * Erfolg entsteht kein Abbild):
  *   pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm haproxy:verify-shield
  *
- * Mit dem nächsten Abbild von Tyto gleicht jede Installation ihre Container
+ * Mit dem nächsten Abbild von Strix gleicht jede Installation ihre Container
  * daran an (`lib/updates/align.ts`).
  */
 
@@ -34,7 +34,7 @@ const COMPOSE_FILES = ['docker-compose.yml', 'docker-compose.dev.yml', 'scripts/
 async function newest(component: BundledComponent): Promise<string | null> {
   if (component === 'acme') {
     const res = await fetch('https://api.github.com/repos/acmesh-official/acme.sh/releases/latest', {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'tyto-bundle' },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'strix-bundle' },
     });
     if (!res.ok) throw new Error(`GitHub antwortet mit ${res.status}.`);
     return ((await res.json()) as { tag_name?: string }).tag_name ?? null;

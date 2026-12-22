@@ -434,7 +434,7 @@ function ScopeView({ slug }: { slug: string }) {
       notify({
         variant: 'error',
         title: t('Ändern fehlgeschlagen'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setLockingId(null);
@@ -630,7 +630,7 @@ function ScopeView({ slug }: { slug: string }) {
       notify({
         variant: 'error',
         title: t('Entfernen fehlgeschlagen'),
-        message: errorText(err, t('Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
       setRemoving(false);
@@ -739,14 +739,14 @@ function ScopeView({ slug }: { slug: string }) {
              die Plakette darin ohne Abstand am Wort, deshalb die Zeile darum. */
           note={
             page?.surface ? (
-              <span className="tyto-inline-actions">
+              <span className="strix-inline-actions">
                 {t('Gruppe')}
                 <span
                   className="badge-status badge-neutral"
-                  data-tooltip={t('Tyto ist über ein Ziel dieser Gruppe erreichbar ({url})', { url: page.surface.url })}
+                  data-tooltip={t('Strix ist über ein Ziel dieser Gruppe erreichbar ({url})', { url: page.surface.url })}
                 >
                   <ShieldCheck size={13} />
-                  {t('Oberfläche von Tyto')}
+                  {t('Oberfläche von Strix')}
                 </span>
               </span>
             ) : (
@@ -817,7 +817,7 @@ function ScopeView({ slug }: { slug: string }) {
               className="btn btn-danger btn-icon"
               disabled
               aria-label={t('Gruppe entfernen')}
-              data-tooltip={t('Nicht entfernbar: hier liegt das Ziel der Oberfläche von Tyto')}
+              data-tooltip={t('Nicht entfernbar: hier liegt das Ziel der Oberfläche von Strix')}
             >
               <FolderMinus size={16} />
             </button>
@@ -992,7 +992,7 @@ function ScopeView({ slug }: { slug: string }) {
                 variant: 'warning',
                 title: t('acme.sh ist nicht eingerichtet'),
                 message: t(
-                  'Für einen Eintrag mit Domain braucht es ein Zertifikat. Tyto richtet acme.sh beim Start selbst ein, der Zustand steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.'
+                  'Für einen Eintrag mit Domain braucht es ein Zertifikat. Strix richtet acme.sh beim Start selbst ein, der Zustand steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.'
                 ),
                 action: { label: t('Übersicht'), onClick: () => router.push('/dashboard') },
               });

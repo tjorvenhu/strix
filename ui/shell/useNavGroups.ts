@@ -17,8 +17,8 @@ import { useSyncExternalStore } from "react"
  * Laden der Sitzung (`ToolShell`): dort gilt der gespeicherte Stand ab dem
  * ersten Bild, ohne Sprung.
  */
-const GROUPS_KEY = "tyto-sidebar-groups-v1"
-const HELD_KEY = "tyto-sidebar-held-v1"
+const GROUPS_KEY = "strix-sidebar-groups-v1"
+const HELD_KEY = "strix-sidebar-held-v1"
 
 type StorageName = "localStorage" | "sessionStorage"
 

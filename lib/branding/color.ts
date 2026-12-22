@@ -19,8 +19,8 @@ import { contrastRatio, isHexColor } from '@/ui/static/page';
 
 export { contrastRatio, isHexColor };
 
-/** Das Blau von Tyto, wie es in `ui/css/08-shell-tokens.css` steht. */
-export const TYTO_ACCENT = '#1d5fd1';
+/** Das Blau von Strix, wie es in `ui/css/08-shell-tokens.css` steht. */
+export const STRIX_ACCENT = '#1d5fd1';
 
 /** Die Karte im dunklen Design (`--surface`) und die Schrift auf vollen Farbflächen dort. */
 const DARK_SURFACE = '#1a1c20';
@@ -155,7 +155,7 @@ export function deriveAccent(chosen: string): AccentPalette {
   const accent = readableAccent(chosen);
   const base = rgbToOklch(hexToRgb(accent));
 
-  // Wie bei Tyto heller beim Überfahren, solange Weiß darauf lesbar bleibt. Sonst dunkler.
+  // Wie bei Strix heller beim Überfahren, solange Weiß darauf lesbar bleibt. Sonst dunkler.
   const lighter = oklchToHex({ ...base, l: Math.min(1, base.l + HOVER_STEP) });
   const hover =
     contrastRatio(lighter, WHITE) >= MIN_CONTRAST ? lighter : oklchToHex({ ...base, l: Math.max(0, base.l - HOVER_STEP) });

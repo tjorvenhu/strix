@@ -13,7 +13,7 @@ import { sampleSyncData } from '../helpers/sync-data';
  * steht in `tests/sync/apply.test.ts` und `pnpm sync:verify`.
  */
 
-const PRIMARY = { nodeId: 'a'.repeat(32), name: 'proxy01', tytoVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
+const PRIMARY = { nodeId: 'a'.repeat(32), name: 'proxy01', strixVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
 
 const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,

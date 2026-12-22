@@ -6,19 +6,19 @@
  * (Netz, Verschlüsselung, eigene Abfragen) direkt daran, lüde sie jeder Test
  * und jedes Skript mit. So steht hier nur ein Platz für eine Funktion: der
  * Scheduler trägt sie beim Start ein (`startAuditForwarding`), und ohne ihn
- * (Tests, `tyto-admin`) stößt ein neuer Eintrag nichts an.
+ * (Tests, `strix-admin`) stößt ein neuer Eintrag nichts an.
  */
 
-const globalKick = globalThis as unknown as { __tytoAuditKick?: () => void };
+const globalKick = globalThis as unknown as { __strixAuditKick?: () => void };
 
 export function setAuditKick(kick: (() => void) | null): void {
-  globalKick.__tytoAuditKick = kick ?? undefined;
+  globalKick.__strixAuditKick = kick ?? undefined;
 }
 
 /** Nach einem neuen Eintrag. Wirft nie und wartet auf nichts. */
 export function auditWritten(): void {
   try {
-    globalKick.__tytoAuditKick?.();
+    globalKick.__strixAuditKick?.();
   } catch {
     // Die Weiterleitung darf das Schreiben des Protokolls nicht stören.
   }

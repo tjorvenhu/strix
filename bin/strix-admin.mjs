@@ -3,8 +3,8 @@
 /**
  * Der Weg zurück, wenn sich niemand mehr anmelden kann.
  *
- *   docker exec -it tyto tyto-admin users
- *   docker exec -it tyto tyto-admin reset-password <e-mail>
+ *   docker exec -it strix strix-admin users
+ *   docker exec -it strix strix-admin reset-password <e-mail>
  *
  * `reset-password` setzt ein neues, zufälliges Passwort, schaltet den zweiten
  * Faktor des Kontos ab, entfernt seine Passkeys und beendet seine Sitzungen.
@@ -18,7 +18,7 @@
  * Anmeldeseite braucht ein eingerichtetes SMTP-Konto und ersetzt nur das
  * Passwort.
  *
- * Reines JavaScript ohne Build, wie `tyto-ctl.mjs`. Die Verbindung ist die aus
+ * Reines JavaScript ohne Build, wie `strix-ctl.mjs`. Die Verbindung ist die aus
  * `lib/db/postgres-driver.ts`, die Tabellen sind die aus `lib/db/auth-tables.ts`
  * und `lib/db/sql.ts` (`two_factor` als Dokument): wer dort etwas ändert,
  * ändert es hier mit.
@@ -28,16 +28,16 @@ import './legacy-name.mjs';
 import postgres from 'postgres';
 import { hashPassword, newPassword } from './admin-password.mjs';
 
-/** Postgres: undefined_table. Tyto legt die Tabellen beim ersten Start an. */
+/** Postgres: undefined_table. Strix legt die Tabellen beim ersten Start an. */
 const UNDEFINED_TABLE = '42P01';
 
 function connect() {
   const options = { max: 1, idle_timeout: 5, connect_timeout: 10, onnotice: () => {} };
   if (process.env.DATABASE_URL) return postgres(process.env.DATABASE_URL, options);
   return postgres({
-    host: process.env.TYTO_DATABASE_SOCKET || '/var/run/postgresql',
-    database: process.env.TYTO_DATABASE_NAME || 'tyto',
-    username: process.env.TYTO_DATABASE_USER || 'tyto',
+    host: process.env.STRIX_DATABASE_SOCKET || '/var/run/postgresql',
+    database: process.env.STRIX_DATABASE_NAME || 'strix',
+    username: process.env.STRIX_DATABASE_USER || 'strix',
     ...options,
   });
 }
@@ -92,7 +92,7 @@ async function users(db) {
  */
 async function resetPassword(db, email) {
   if (!email) {
-    console.error('Aufruf: tyto-admin reset-password <e-mail>');
+    console.error('Aufruf: strix-admin reset-password <e-mail>');
     return 2;
   }
   const wanted = email.trim().toLowerCase();
@@ -101,7 +101,7 @@ async function resetPassword(db, email) {
     /** @type {any[]} */ ([])
   );
   if (found.length === 0) {
-    console.error(`Kein Konto mit der Adresse ${wanted}. Vorhandene Konten zeigt "tyto-admin users".`);
+    console.error(`Kein Konto mit der Adresse ${wanted}. Vorhandene Konten zeigt "strix-admin users".`);
     return 1;
   }
   const userId = found[0].id;
@@ -126,7 +126,7 @@ async function resetPassword(db, email) {
     }
     await tx`delete from auth_passkeys where user_id = ${userId}`;
     await tx`delete from auth_sessions where user_id = ${userId}`;
-    // Die Tabelle entsteht erst, wenn Tyto einmal gestartet ist. Ein Fehler
+    // Die Tabelle entsteht erst, wenn Strix einmal gestartet ist. Ein Fehler
     // mitten in der Transaktion bräche sie ab, deshalb vorher nachsehen.
     const [{ present }] = await tx`select to_regclass('two_factor') is not null as present`;
     if (present) await tx`delete from two_factor where data->>'userId' = ${userId}`;
@@ -151,7 +151,7 @@ async function resetPassword(db, email) {
 
 /**
  * Ob dieser Knoten ein Folgeknoten ist (docs/hochverfuegbarkeit.md). Die Zeile
- * gibt es erst, wenn Tyto einmal gestartet ist. Ohne sie und bei jedem Fehler:
+ * gibt es erst, wenn Strix einmal gestartet ist. Ohne sie und bei jedem Fehler:
  * nein, der Hinweis ist eine Hilfe und keine Bedingung.
  *
  * @param {ReturnType<typeof postgres>} db
@@ -173,7 +173,7 @@ const db = connect();
 try {
   if (command === 'users') code = await users(db);
   else if (command === 'reset-password') code = await resetPassword(db, argument);
-  else console.error('Aufruf: tyto-admin users | reset-password <e-mail>');
+  else console.error('Aufruf: strix-admin users | reset-password <e-mail>');
 } catch (err) {
   const message = err instanceof Error ? err.message : String(err);
   console.error(

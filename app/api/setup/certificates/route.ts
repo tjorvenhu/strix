@@ -17,7 +17,7 @@ import { readCertificateSettings, saveCertificateSettings } from '@/lib/certific
  *
  * Abgelehnt wird eine Wahl, mit der kein Zertifikat entstehen kann
  * (`certificatePathOpen`): intern, ohne DNS-Anbieter, bei Let's Encrypt oder
- * bei einem eigenen Server, der Tyto nicht über Port 80 erreicht. Geprüft wird
+ * bei einem eigenen Server, der Strix nicht über Port 80 erreicht. Geprüft wird
  * vor dem Speichern, damit eine abgelehnte Wahl auch die Einstellungen nicht
  * ändert.
  */
@@ -39,7 +39,7 @@ export async function PUT(request: Request) {
     if (!certificatePathOpen(state, facts)) {
       throw new ApiError(
         msg(
-          "So entsteht kein Zertifikat: Let's Encrypt erreicht eine interne Installation nur über einen DNS-Anbieter. Wählen Sie einen eigenen ACME-Server, der Tyto über Port 80 erreicht, oder laden Sie Zertifikate hoch."
+          "So entsteht kein Zertifikat: Let's Encrypt erreicht eine interne Installation nur über einen DNS-Anbieter. Wählen Sie einen eigenen ACME-Server, der Strix über Port 80 erreicht, oder laden Sie Zertifikate hoch."
         )
       );
     }

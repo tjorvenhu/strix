@@ -22,7 +22,7 @@ import type { AddressMoveStage } from '@/lib/types';
 import '@/app/setup/setup.css';
 
 /**
- * Die Adresse von Tyto ändern, als Assistent in einem Fenster: Adresse,
+ * Die Adresse von Strix ändern, als Assistent in einem Fenster: Adresse,
  * Prüfung, Umzug, dann der Weg zur neuen Adresse. Aufbau und Abschluss wie
  * in der Einrichtung (`app/setup`), der Ablauf in `lib/address-move/`.
  *
@@ -127,7 +127,7 @@ export default function AddressMoveWizard({
     const ok = await confirm({
       title: t('Nur die Adresse eintragen?'),
       message: t(
-        'Tyto legt dann weder Zertifikat noch Ziel an und lässt das alte Ziel stehen. Das passt, wenn Tyto hinter einem anderen Reverse-Proxy steht. Alle hinterlegten Passkeys werden entfernt.'
+        'Strix legt dann weder Zertifikat noch Ziel an und lässt das alte Ziel stehen. Das passt, wenn Strix hinter einem anderen Reverse-Proxy steht. Alle hinterlegten Passkeys werden entfernt.'
       ),
       confirmLabel: t('Nur eintragen'),
       variant: currentUrl ? 'warning' : 'default',
@@ -174,7 +174,7 @@ export default function AddressMoveWizard({
     const address = (recordAddress ?? view.serverAddresses[0] ?? '').trim();
     const ok = await confirm({
       title: t('DNS-Eintrag anlegen?'),
-      message: t('Tyto legt in der Zone {zone} den Eintrag {domain} → {address} an.', {
+      message: t('Strix legt in der Zone {zone} den Eintrag {domain} → {address} an.', {
         zone: check.zone?.name ?? '',
         domain: check.domain,
         address,
@@ -299,10 +299,10 @@ export default function AddressMoveWizard({
 
   return (
     <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal tyto-move">
+      <div className="modal strix-move">
         <div className="modal-header">
           <h2 className="modal-title">
-            {done ? t('Umzug abgeschlossen') : initial.currentUrl ? t('Adresse von Tyto ändern') : t('Adresse von Tyto einrichten')}
+            {done ? t('Umzug abgeschlossen') : initial.currentUrl ? t('Adresse von Strix ändern') : t('Adresse von Strix einrichten')}
           </h2>
           <button type="button" className="modal-close" onClick={onClose} aria-label={t('Dialog schließen')} disabled={busy}>
             <X size={18} />
@@ -322,24 +322,24 @@ export default function AddressMoveWizard({
               <SetupStepper labels={STEP_LABELS.map((label) => t(label))} current={STEP_INDEX[step]} />
 
               {step === 'address' && (
-                <form id="tyto-move-address" className="tyto-move-step tyto-step-enter" onSubmit={toCheck}>
-                  <div className="tyto-move-lead">
-                    <h3>{t('Unter welcher Domain soll Tyto erreichbar sein?')}</h3>
+                <form id="strix-move-address" className="strix-move-step strix-step-enter" onSubmit={toCheck}>
+                  <div className="strix-move-lead">
+                    <h3>{t('Unter welcher Domain soll Strix erreichbar sein?')}</h3>
                     <p>
                       {currentUrl
-                        ? t('Bisher: {url}. Tyto stellt das Zertifikat aus, legt das Ziel an und entfernt danach das alte.', {
+                        ? t('Bisher: {url}. Strix stellt das Zertifikat aus, legt das Ziel an und entfernt danach das alte.', {
                             url: currentUrl,
                           })
-                        : t('Tyto stellt das Zertifikat aus und legt das Ziel an.')}
+                        : t('Strix stellt das Zertifikat aus und legt das Ziel an.')}
                     </p>
                   </div>
                   <input
-                    className="form-input tyto-move-domain"
+                    className="form-input strix-move-domain"
                     type="text"
                     inputMode="url"
                     value={domainDraft}
                     onChange={(e) => setDomainDraft(e.target.value)}
-                    placeholder="tyto.example.org"
+                    placeholder="strix.example.org"
                     aria-label={t('Domain')}
                     autoComplete="off"
                     spellCheck={false}
@@ -351,21 +351,21 @@ export default function AddressMoveWizard({
                       <span>{t('Alle hinterlegten Passkeys werden dabei entfernt. Sie sind an die bisherige Domain gebunden und melden unter der neuen niemanden an.')}</span>
                     </div>
                   )}
-                  <button type="button" className="btn btn-ghost btn-sm tyto-move-aside" onClick={saveOnly} disabled={busy || !domain}>
+                  <button type="button" className="btn btn-ghost btn-sm strix-move-aside" onClick={saveOnly} disabled={busy || !domain}>
                     {t('Nur die Adresse eintragen, ohne Zertifikat und Ziel')}
                   </button>
                 </form>
               )}
 
               {step === 'check' && (
-                <div className="tyto-move-step tyto-step-enter">
-                  <div className="tyto-move-lead">
+                <div className="strix-move-step strix-step-enter">
+                  <div className="strix-move-lead">
                     <h3>{t('Ist {domain} erreichbar?', { domain })}</h3>
-                    <p>{t('Tyto fragt das DNS, worauf die Domain zeigt.')}</p>
+                    <p>{t('Strix fragt das DNS, worauf die Domain zeigt.')}</p>
                   </div>
 
                   {checking && !check && (
-                    <div className="tyto-move-waiting">
+                    <div className="strix-move-waiting">
                       <Loader2 size={16} className="spin" />
                       {t('Wird geprüft')}
                     </div>
@@ -374,17 +374,17 @@ export default function AddressMoveWizard({
                   {check && (
                     <CheckResult check={check} view={view}>
                       {check?.recordOffer && (
-                        <div className="tyto-setup-note">
-                          <div className="tyto-setup-note-head">
+                        <div className="strix-setup-note">
+                          <div className="strix-setup-note-head">
                             <strong>
-                              {t('Tyto kann den Eintrag bei {provider} anlegen', {
+                              {t('Strix kann den Eintrag bei {provider} anlegen', {
                                 provider: PROVIDER_LABELS[check.zone?.provider ?? ''] ?? check.zone?.provider ?? '',
                               })}
                             </strong>
                           </div>
-                          <div className="tyto-move-record">
-                            <span className="tyto-move-record-name">
-                              {check.domain} <span className="tyto-muted">→</span>
+                          <div className="strix-move-record">
+                            <span className="strix-move-record-name">
+                              {check.domain} <span className="strix-muted">→</span>
                             </span>
                             <input
                               className="form-input"
@@ -409,8 +409,8 @@ export default function AddressMoveWizard({
 
 
                   {check?.gate === 'confirm' && (
-                    <label className="tyto-switch-row">
-                      <span className="tyto-switch-text">
+                    <label className="strix-switch-row">
+                      <span className="strix-switch-text">
                         <span>{t('Die Domain führt trotzdem zu diesem Server, etwa über eine Adressumsetzung (NAT).')}</span>
                       </span>
                       <span className="toggle-switch">
@@ -433,12 +433,12 @@ export default function AddressMoveWizard({
               )}
 
               {step === 'move' && (
-                <div className="tyto-move-step tyto-step-enter">
-                  <div className="tyto-move-lead">
-                    <h3>{outcome === 'failed' ? t('Der Umzug ist nicht durchgelaufen') : t('Tyto zieht nach {domain} um', { domain: moved })}</h3>
+                <div className="strix-move-step strix-step-enter">
+                  <div className="strix-move-lead">
+                    <h3>{outcome === 'failed' ? t('Der Umzug ist nicht durchgelaufen') : t('Strix zieht nach {domain} um', { domain: moved })}</h3>
                     <p>
                       {outcome === 'failed'
-                        ? t('Was einen Haken trägt, bleibt bestehen. Die bisherige Adresse gilt weiter, bis der Schritt „Adresse von Tyto umstellen“ durch ist.')
+                        ? t('Was einen Haken trägt, bleibt bestehen. Die bisherige Adresse gilt weiter, bis der Schritt „Adresse von Strix umstellen“ durch ist.')
                         : t('Das dauert einige Minuten. Das Fenster darf zu, der Umzug läuft weiter.')}
                     </p>
                   </div>
@@ -447,7 +447,7 @@ export default function AddressMoveWizard({
                     <div className="alert alert-info">
                       <span>
                         {stageDone(view, 'service')
-                          ? t('Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, und unter der neuen Adresse ist Tyto schon erreichbar.')
+                          ? t('Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, und unter der neuen Adresse ist Strix schon erreichbar.')
                           : t('Diese Adresse antwortet gerade nicht, etwa weil HAProxy neu lädt. Der Umzug läuft auf dem Server weiter, die Anzeige holt auf, sobald sie wieder antwortet.')}
                       </span>
                     </div>
@@ -464,7 +464,7 @@ export default function AddressMoveWizard({
                   <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
                     {t('Abbrechen')}
                   </button>
-                  <button type="submit" form="tyto-move-address" className="btn btn-primary" disabled={busy || !domain}>
+                  <button type="submit" form="strix-move-address" className="btn btn-primary" disabled={busy || !domain}>
                     <ArrowRight size={16} />
                     {t('Weiter')}
                   </button>
@@ -543,8 +543,8 @@ function CheckResult({
           ? {
               tone: 'alert-danger',
               text: check.recordOffer
-                ? t('Für {domain} gibt es noch keinen DNS-Eintrag. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.', { domain: check.domain })
-                : t('Für {domain} gibt es noch keinen DNS-Eintrag. Legen Sie ihn an und prüfen Sie dann erneut. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.', {
+                ? t('Für {domain} gibt es noch keinen DNS-Eintrag. Ohne ihn wäre Strix nach dem Umzug nicht mehr erreichbar.', { domain: check.domain })
+                : t('Für {domain} gibt es noch keinen DNS-Eintrag. Legen Sie ihn an und prüfen Sie dann erneut. Ohne ihn wäre Strix nach dem Umzug nicht mehr erreichbar.', {
                     domain: check.domain,
                   }),
             }
@@ -556,7 +556,7 @@ function CheckResult({
         <span>{verdict.text}</span>
       </div>
       {children}
-      <div className="tyto-setup-note">
+      <div className="strix-setup-note">
         <dl className="detail-grid">
           <dt>{t('Dieser Server')}</dt>
           <dd>{view.serverAddresses.join(', ') || t('Die Adresse ließ sich nicht ermitteln.')}</dd>
@@ -576,7 +576,7 @@ function CheckResult({
           <dd>
             {check.domain}
             <div className="detail-sub">
-              {t('leitet an {target}, die Oberfläche von Tyto', { target: `127.0.0.1:${view.listenPort}` })}
+              {t('leitet an {target}, die Oberfläche von Strix', { target: `127.0.0.1:${view.listenPort}` })}
             </div>
           </dd>
           {view.currentUrl && (
@@ -594,12 +594,12 @@ function CheckResult({
 function MoveStages({ stages }: { stages: AddressMoveStage[] }) {
   const { t } = useT();
   return (
-    <ul className="tyto-steps">
+    <ul className="strix-steps">
       {stages.map((stage, index) => {
         const state =
           stage.status === 'ok' ? 'is-ok' : stage.status === 'error' ? 'is-failed' : stage.status === 'running' ? 'is-running' : 'is-pending';
         return (
-          <li key={stage.key} className={`tyto-step ${state}`} style={{ '--i': index } as CSSProperties}>
+          <li key={stage.key} className={`strix-step ${state}`} style={{ '--i': index } as CSSProperties}>
             {stage.status === 'ok' ? (
               <Check size={14} strokeWidth={1.5} />
             ) : stage.status === 'error' ? (
@@ -609,10 +609,10 @@ function MoveStages({ stages }: { stages: AddressMoveStage[] }) {
             ) : (
               <Circle size={14} strokeWidth={1.5} />
             )}
-            <span className="tyto-step-text">
-              <span className="tyto-step-label">{t(MOVE_STAGE_LABELS[stage.key])}</span>
+            <span className="strix-step-text">
+              <span className="strix-step-label">{t(MOVE_STAGE_LABELS[stage.key])}</span>
               {/* Gespeichert auf Deutsch: ein Satz ohne eingesetzte Werte wird hier nachgeschlagen. */}
-              {stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
+              {stage.detail && <span className="strix-step-detail">{t(stage.detail)}</span>}
             </span>
           </li>
         );
@@ -641,19 +641,19 @@ function Done({
         <p className="form-hint">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
         {/* Nur was nicht geklappt hat: der Rest steht mit der Adresse da. */}
         {failed.length > 0 && (
-          <ul className="tyto-done-list">
+          <ul className="strix-done-list">
             {failed.map((stage) => (
               <li key={stage.key} className="is-failed">
                 <X size={16} />
-                <span className="tyto-step-text">
+                <span className="strix-step-text">
                   <span>{t(MOVE_STAGE_LABELS[stage.key])}</span>
-                  {stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
+                  {stage.detail && <span className="strix-step-detail">{t(stage.detail)}</span>}
                 </span>
               </li>
             ))}
           </ul>
         )}
-        <a className="btn btn-primary tyto-move-open" href={url}>
+        <a className="btn btn-primary strix-move-open" href={url}>
           {t('Zur Anmeldung')}
           <ArrowRight size={16} />
         </a>

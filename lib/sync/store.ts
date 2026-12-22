@@ -113,7 +113,7 @@ export interface SyncPeer extends DbDoc {
   lastError: string | null;
   /** Was auffiel, ohne den Abgleich zu verhindern. */
   warnings: SyncWarning[];
-  tytoVersion: string | null;
+  strixVersion: string | null;
   haproxyVersion: string | null;
 }
 
@@ -178,7 +178,7 @@ export function pruneSyncRuns(olderThanIso: string): Promise<number> {
   return deleteWhere(COLLECTIONS.SYNC_RUNS, [Query.lessThan('startedAt', olderThanIso)]);
 }
 
-export const SYNC_INTERRUPTED = msgid('Tyto wurde während des Abgleichs neu gestartet.');
+export const SYNC_INTERRUPTED = msgid('Strix wurde während des Abgleichs neu gestartet.');
 
 /** Beim Start: ein offener Lauf ist mit dem vorigen Prozess gestorben. */
 export async function closeOpenSyncRuns(): Promise<number> {

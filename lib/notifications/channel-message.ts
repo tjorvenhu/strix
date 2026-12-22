@@ -138,7 +138,7 @@ function content(event: NotificationEvent, { t }: Translator): { text: string; t
     // Ohne die Adresse des Empfängers: in ihr kann ein Token stehen.
     case 'audit_forward_failed':
       return {
-        text: t('Der Empfänger nimmt nichts an. Die Einträge bleiben in Tyto und gehen später hinaus.'),
+        text: t('Der Empfänger nimmt nichts an. Die Einträge bleiben in Strix und gehen später hinaus.'),
         target: event.destination === 'syslog' ? 'Syslog' : t('HTTP-Endpunkt'),
       };
     case 'sync_failed':
@@ -171,7 +171,7 @@ export function channelTestMessage(ctx: ChannelMessageContext): ChannelMessage {
     id: randomUUID(),
     event: 'test',
     severity: 'info',
-    title: t('Testnachricht von Tyto'),
+    title: t('Testnachricht von Strix'),
     text: t('Der Kanal funktioniert. Benachrichtigungen kommen ab jetzt hier an.'),
     target: null,
     node: ctx.nodeName,

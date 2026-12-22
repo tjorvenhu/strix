@@ -39,10 +39,10 @@ function allEvents(enabled: boolean): Record<NotificationEventType, boolean> {
 }
 
 /**
- * Ob Tyto sich selbst aktualisiert. Eine Zeile von vor dem Schalter hatte eine
+ * Ob Strix sich selbst aktualisiert. Eine Zeile von vor dem Schalter hatte eine
  * Liste je Bestandteil (oder den Schalter `autoUpdateHaproxy`): wer dort etwas
- * selbsttätig aktualisieren ließ, bekommt jetzt Tyto selbsttätig, denn HAProxy
- * und die übrigen kommen nur noch mit Tyto (`lib/updates/bundle.ts`).
+ * selbsttätig aktualisieren ließ, bekommt jetzt Strix selbsttätig, denn HAProxy
+ * und die übrigen kommen nur noch mit Strix (`lib/updates/bundle.ts`).
  */
 function readAutoUpdate(row: { autoUpdate?: unknown; autoUpdateHaproxy?: unknown }): boolean {
   if (typeof row.autoUpdate === 'boolean') return row.autoUpdate;
@@ -131,7 +131,7 @@ export async function getSettings(): Promise<Settings> {
 /** Was der Browser von den Einstellungen sieht: alles außer dem SMTP-Passwort. */
 export interface SettingsView extends Omit<SettingsData, 'smtpPass' | 'shieldParked'> {
   smtpPassSet: boolean;
-  /** Der Port, auf dem Tyto lauscht. `null`, wenn er nicht gesetzt ist. */
+  /** Der Port, auf dem Strix lauscht. `null`, wenn er nicht gesetzt ist. */
   listenPort: number | null;
 }
 
@@ -168,42 +168,42 @@ export function validateTime(value: string): boolean {
 }
 
 /**
- * Die Adresse von Tyto in der Form, in der sie gespeichert wird:
- * `https://tyto.example.org`, klein, ohne Pfad und ohne Schrägstrich am Ende.
+ * Die Adresse von Strix in der Form, in der sie gespeichert wird:
+ * `https://strix.example.org`, klein, ohne Pfad und ohne Schrägstrich am Ende.
  *
  * Nur `https`: an der Adresse hängen Passkeys, und die gibt es nur über eine
  * verschlüsselte Verbindung. Ein Schrägstrich am Ende wird abgeschnitten, weil
  * ihn jede kopierte Adresse trägt. Ein Pfad wird abgelehnt und nicht
- * abgeschnitten: wer einen eingibt, erwartet Tyto dort, und das geht nicht.
+ * abgeschnitten: wer einen eingibt, erwartet Strix dort, und das geht nicht.
  */
 export function normalizePublicUrl(input: string): string {
   const raw = input.trim();
   if (!/^https:\/\//i.test(raw)) {
-    throw new ApiError(msg('Die Adresse von Tyto beginnt mit https://, zum Beispiel https://tyto.example.org.'));
+    throw new ApiError(msg('Die Adresse von Strix beginnt mit https://, zum Beispiel https://strix.example.org.'));
   }
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    throw new ApiError(msg('Die Adresse von Tyto ist keine gültige Adresse.'));
+    throw new ApiError(msg('Die Adresse von Strix ist keine gültige Adresse.'));
   }
   if (url.username || url.password) {
-    throw new ApiError(msg('Die Adresse von Tyto darf keine Zugangsdaten enthalten.'));
+    throw new ApiError(msg('Die Adresse von Strix darf keine Zugangsdaten enthalten.'));
   }
   if (url.pathname !== '/' || url.search || url.hash || /[?#]/.test(raw)) {
-    throw new ApiError(msg('Die Adresse von Tyto besteht nur aus https:// und der Domain, ohne Pfad dahinter.'));
+    throw new ApiError(msg('Die Adresse von Strix besteht nur aus https:// und der Domain, ohne Pfad dahinter.'));
   }
   const host = url.hostname;
   if (host.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-    throw new ApiError(msg('Die Adresse von Tyto braucht einen Domainnamen. An eine IP-Adresse lässt sich kein Passkey binden.'));
+    throw new ApiError(msg('Die Adresse von Strix braucht einen Domainnamen. An eine IP-Adresse lässt sich kein Passkey binden.'));
   }
   if (!validateHostname(host)) {
-    throw new ApiError(msg('Die Adresse von Tyto enthält keinen gültigen Domainnamen.'));
+    throw new ApiError(msg('Die Adresse von Strix enthält keinen gültigen Domainnamen.'));
   }
   return url.origin;
 }
 
-/** Schema, Domain und gegebenenfalls Port: `https://tyto.example.org`. `null`, solange nichts eingerichtet ist. */
+/** Schema, Domain und gegebenenfalls Port: `https://strix.example.org`. `null`, solange nichts eingerichtet ist. */
 export function publicOrigin(settings: Pick<Settings, 'publicUrl'>): string | null {
   if (!settings.publicUrl) return null;
   try {
@@ -257,7 +257,7 @@ export interface SettingsInput {
   mailLocale?: Locale;
   exposure?: Exposure;
   certificateSource?: CertificateSource;
-  /** `null` heißt: zurück zu Let's Encrypt (oder `TYTO_ACME_SERVER`). */
+  /** `null` heißt: zurück zu Let's Encrypt (oder `STRIX_ACME_SERVER`). */
   acmeDirectory?: string | null;
   acmeHttpReachable?: boolean;
   enterprise?: boolean;
@@ -360,7 +360,7 @@ export function settingsPatch(
   if (input.mailFrom !== undefined) {
     const from = input.mailFrom?.trim() || null;
     if (from && !parseSender(from)) {
-      throw new ApiError(msg('Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Tyto <tyto@example.org>.'));
+      throw new ApiError(msg('Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Strix <strix@example.org>.'));
     }
     patch.mailFrom = from;
   }
@@ -442,7 +442,7 @@ export function challengeFor(
   settings: Parameters<typeof challengeChoice>[0],
   dnsHook: string | null
 ): ChallengeChoice {
-  return challengeChoice(settings, dnsHook, process.env.TYTO_ACME_SERVER);
+  return challengeChoice(settings, dnsHook, process.env.STRIX_ACME_SERVER);
 }
 
 /**

@@ -2,9 +2,9 @@
  * Die Datenbank beim Start: warten, bis Postgres antwortet, dann die Tabellen
  * sicherstellen.
  *
- * Compose startet Tyto erst, wenn Postgres gesund ist. Verlassen kann sich der
+ * Compose startet Strix erst, wenn Postgres gesund ist. Verlassen kann sich der
  * Start darauf nicht: nach einem Neustart des Servers oder einem Update von
- * Postgres kommt Tyto manchmal zuerst hoch. Deshalb wird gewartet und nicht
+ * Postgres kommt Strix manchmal zuerst hoch. Deshalb wird gewartet und nicht
  * beim ersten Fehlversuch aufgegeben.
  */
 
@@ -18,11 +18,11 @@ export interface DatabaseState {
 }
 
 // Die Health-Route und der Start laufen in getrennt gebauten Modulen.
-const globalState = globalThis as unknown as { __tytoDatabase?: DatabaseState };
+const globalState = globalThis as unknown as { __strixDatabase?: DatabaseState };
 
 export function databaseState(): DatabaseState {
-  globalState.__tytoDatabase ??= { status: 'pending', error: null };
-  return globalState.__tytoDatabase;
+  globalState.__strixDatabase ??= { status: 'pending', error: null };
+  return globalState.__strixDatabase;
 }
 
 const WAIT_MS = 60_000;
@@ -63,7 +63,7 @@ export async function waitForDatabase(timeoutMs = WAIT_MS): Promise<void> {
   const reason = lastError instanceof Error ? lastError.message : String(lastError);
   throw new Error(
     `Postgres ist nach ${Math.round(timeoutMs / 1000)} Sekunden nicht erreichbar über ${describeTarget()}: ${reason}. ` +
-      `Läuft der Container ${process.env.TYTO_POSTGRES_CONTAINER || 'tyto-postgres'}, und bindet Tyto ` +
+      `Läuft der Container ${process.env.STRIX_POSTGRES_CONTAINER || 'strix-postgres'}, und bindet Strix ` +
       'dessen Ordner mit dem Socket unter /var/run/postgresql ein?'
   );
 }

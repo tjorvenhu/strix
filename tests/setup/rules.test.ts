@@ -7,7 +7,7 @@ import {
   certificatePathOpen,
   executionOutcome,
   executionPlan,
-  tytoServiceInput,
+  strixServiceInput,
   judgeAddresses,
   listenPort,
   newExecution,
@@ -89,7 +89,7 @@ describe('resumeStep', () => {
       dnsHook: 'dns_cf',
       certificates: 'set',
       address: 'set',
-      domain: 'tyto.example.org',
+      domain: 'strix.example.org',
       wildcard: true,
       wildcardBase: 'example.org',
     });
@@ -114,7 +114,7 @@ describe('resumeStep', () => {
       dns: 'skipped',
       certificates: 'set',
       address: 'set',
-      domain: 'tyto.example.org',
+      domain: 'strix.example.org',
       wildcard: true,
       wildcardBase: 'example.org',
     });
@@ -128,7 +128,7 @@ describe('resumeStep', () => {
       dns: 'skipped',
       certificates: 'set',
       address: 'set',
-      domain: 'tyto.example.org',
+      domain: 'strix.example.org',
       execution: {
         startedAt: '2026-11-24T10:00:00.000Z',
         running: false,
@@ -199,7 +199,7 @@ describe('die Zertifikatsfrage', () => {
       dnsHook: 'dns_cf',
       certificates: 'set',
       address: 'set',
-      domain: 'tyto.example.org',
+      domain: 'strix.example.org',
       wildcard: true,
       wildcardBase: 'example.org',
     });
@@ -224,16 +224,16 @@ describe('stepReached', () => {
 
 describe('die Domain der Oberfläche', () => {
   it('nimmt eine eingefügte Adresse', () => {
-    expect(normalizeSetupDomain('  https://Tyto.Example.org/ ')).toBe('tyto.example.org');
-    expect(normalizeSetupDomain('tyto.example.org.')).toBe('tyto.example.org');
+    expect(normalizeSetupDomain('  https://Strix.Example.org/ ')).toBe('strix.example.org');
+    expect(normalizeSetupDomain('strix.example.org.')).toBe('strix.example.org');
   });
 
   it('lässt einen Domainnamen durch', () => {
-    expect(validateSetupDomain('tyto.example.org')).toBeNull();
-    expect(validateSetupDomain('tyto.intern.example.org')).toBeNull();
+    expect(validateSetupDomain('strix.example.org')).toBeNull();
+    expect(validateSetupDomain('strix.intern.example.org')).toBeNull();
   });
 
-  it.each(['', '*.example.org', '10.0.0.5', '2001:db8::1', 'tyto', 'tyto example.org', 'tyto.example.org/pfad'])(
+  it.each(['', '*.example.org', '10.0.0.5', '2001:db8::1', 'strix', 'strix example.org', 'strix.example.org/pfad'])(
     'lehnt %j ab',
     (domain) => {
       expect(validateSetupDomain(domain)).not.toBeNull();
@@ -243,49 +243,49 @@ describe('die Domain der Oberfläche', () => {
 
 describe('die Basis der Wildcard', () => {
   it('ist die Domain ohne ihr erstes Label', () => {
-    expect(wildcardBaseOf('tyto.example.org')).toBe('example.org');
-    expect(wildcardBaseOf('tyto.intern.example.org')).toBe('intern.example.org');
+    expect(wildcardBaseOf('strix.example.org')).toBe('example.org');
+    expect(wildcardBaseOf('strix.intern.example.org')).toBe('intern.example.org');
   });
 
   it('gibt es nicht, wenn nur eine Endung übrig bliebe', () => {
     expect(wildcardBaseOf('example.org')).toBeNull();
-    expect(wildcardBaseOf('tyto')).toBeNull();
+    expect(wildcardBaseOf('strix')).toBeNull();
   });
 
   it('muss die Domain der Oberfläche abdecken', () => {
-    expect(validateWildcardBase('tyto.example.org', 'example.org')).toBeNull();
+    expect(validateWildcardBase('strix.example.org', 'example.org')).toBeNull();
     // Eine Wildcard gilt für genau eine Ebene.
-    expect(validateWildcardBase('tyto.intern.example.org', 'example.org')).not.toBeNull();
-    expect(validateWildcardBase('tyto.example.org', 'example.net')).not.toBeNull();
+    expect(validateWildcardBase('strix.intern.example.org', 'example.org')).not.toBeNull();
+    expect(validateWildcardBase('strix.example.org', 'example.net')).not.toBeNull();
   });
 
   it('lehnt einen Stern, eine Endung und Leeres ab', () => {
-    expect(validateWildcardBase('tyto.example.org', '*.example.org')).not.toBeNull();
-    expect(validateWildcardBase('tyto.org', 'org')).not.toBeNull();
-    expect(validateWildcardBase('tyto.example.org', '')).not.toBeNull();
+    expect(validateWildcardBase('strix.example.org', '*.example.org')).not.toBeNull();
+    expect(validateWildcardBase('strix.org', 'org')).not.toBeNull();
+    expect(validateWildcardBase('strix.example.org', '')).not.toBeNull();
   });
 });
 
 describe('certificateDomains', () => {
   it('ohne Wildcard nur die eine Domain', () => {
-    expect(certificateDomains({ domain: 'tyto.example.org', wildcard: false, wildcardBase: null })).toEqual([
-      'tyto.example.org',
+    expect(certificateDomains({ domain: 'strix.example.org', wildcard: false, wildcardBase: null })).toEqual([
+      'strix.example.org',
     ]);
   });
 
   it('mit Wildcard die Basis samt Wildcard', () => {
     expect(
-      certificateDomains({ domain: 'tyto.example.org', wildcard: true, wildcardBase: 'example.org' })
+      certificateDomains({ domain: 'strix.example.org', wildcard: true, wildcardBase: 'example.org' })
     ).toEqual(['example.org', '*.example.org']);
   });
 });
 
 describe('das Ziel der Oberfläche', () => {
   it('ist eine Eingabe, die die Prüfung der Ziele besteht', () => {
-    const input = tytoServiceInput('tyto.example.org', 7080);
+    const input = strixServiceInput('strix.example.org', 7080);
     expect(validateCreateInput(input)).toBeNull();
-    expect(input.id).toBe('tyto');
-    expect(input.scope).toBe('TYTO');
+    expect(input.id).toBe('strix');
+    expect(input.scope).toBe('STRIX');
     expect(input.servers.map((server) => server.target)).toEqual(['127.0.0.1:7080']);
   });
 
@@ -298,7 +298,7 @@ describe('das Ziel der Oberfläche', () => {
 });
 
 describe('executionPlan', () => {
-  const base = { domain: 'tyto.example.org', wildcard: false, wildcardBase: null };
+  const base = { domain: 'strix.example.org', wildcard: false, wildcardBase: null };
 
   it('öffentlich ohne Wildcard: ohne DNS-Schritt', () => {
     expect(executionPlan({ ...base, exposure: 'public' })).toEqual([
@@ -315,11 +315,11 @@ describe('executionPlan', () => {
 
   it('öffentlich mit Wildcard: ebenfalls', () => {
     expect(
-      executionPlan({ exposure: 'public', domain: 'tyto.example.org', wildcard: true, wildcardBase: 'example.org' })[0]
+      executionPlan({ exposure: 'public', domain: 'strix.example.org', wildcard: true, wildcardBase: 'example.org' })[0]
     ).toBe('dns');
   });
 
-  it('intern mit einem ACME-Server, der Tyto über Port 80 erreicht: ohne DNS-Schritt', () => {
+  it('intern mit einem ACME-Server, der Strix über Port 80 erreicht: ohne DNS-Schritt', () => {
     expect(
       executionPlan({ ...base, exposure: 'internal' }, { source: 'acme', customServer: true, httpReachable: true })[0]
     ).toBe('scope');
@@ -329,7 +329,7 @@ describe('executionPlan', () => {
     const upload = { source: 'upload' as const, customServer: false, httpReachable: false };
     expect(executionPlan({ ...base, exposure: 'internal' }, upload)).not.toContain('dns');
     expect(
-      executionPlan({ exposure: 'public', domain: 'tyto.example.org', wildcard: true, wildcardBase: 'example.org' }, upload)
+      executionPlan({ exposure: 'public', domain: 'strix.example.org', wildcard: true, wildcardBase: 'example.org' }, upload)
     ).not.toContain('dns');
   });
 });

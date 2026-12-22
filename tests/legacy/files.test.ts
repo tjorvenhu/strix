@@ -30,7 +30,7 @@ beforeEach(() => {
   put('errors/404.http', 'heute');
   put('errors/404.http.hapm-original', 'damals');
   put('certs/000-hapm-default.pem', 'PEM');
-  fs.mkdirSync(path.join(dir, 'tyto-lock'));
+  fs.mkdirSync(path.join(dir, 'strix-lock'));
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
@@ -44,18 +44,32 @@ describe('renameProxyFiles', () => {
       return { code: 0, output: '' };
     });
     expect(result).toBe('done');
-    expect(calls).toEqual(['haproxy', 'tyto-reload']);
+    expect(calls).toEqual(['haproxy', 'strix-reload']);
     expect(tree()).toEqual([
-      'certs/000-tyto-default.pem',
+      'certs/000-strix-default.pem',
       'errors/404.http',
-      'errors/404.http.tyto-original',
+      'errors/404.http.strix-original',
       'haproxy.cfg',
-      'tyto-lock/lock.html',
+      'strix-lock/lock.html',
     ]);
-    expect(fs.readFileSync(path.join(dir, 'haproxy.cfg'), 'utf8')).toContain('/etc/haproxy/tyto-lock/lock.html');
+    expect(fs.readFileSync(path.join(dir, 'haproxy.cfg'), 'utf8')).toContain('/etc/haproxy/strix-lock/lock.html');
     // Sonst schickte die Seite ein Feld, das die Konfiguration nicht mehr kennt.
-    expect(fs.readFileSync(path.join(dir, 'tyto-lock/lock.html'), 'utf8')).toContain('name="tyto_lock_password"');
+    expect(fs.readFileSync(path.join(dir, 'strix-lock/lock.html'), 'utf8')).toContain('name="strix_lock_password"');
     expect(await renameProxyFiles(dir, async () => ({ code: 1, output: 'nie' }))).toBe('nothing');
+  });
+
+  it('nimmt aus 0.7 auch die Schutzregeln mit, samt der Seite der Bot-Prüfung', async () => {
+    put('haproxy.cfg', 'acl tyto_probe path -f /etc/haproxy/tyto-shield/paths.lst\n');
+    put('tyto-shield/paths.lst', 'a');
+    put('tyto-shield/challenge.html', 'var task="%[var(txn.tyto_bot_key)]";document.cookie="tyto_bot="');
+    put('tyto-lock/lock.html', '<input name="tyto_lock_password">');
+    put('errors/404.http.tyto-previous', 'gestern');
+    expect(await renameProxyFiles(dir, async () => ({ code: 0, output: '' }))).toBe('done');
+    expect(fs.readFileSync(path.join(dir, 'haproxy.cfg'), 'utf8')).toBe('acl strix_probe path -f /etc/haproxy/strix-shield/paths.lst\n');
+    expect(fs.readFileSync(path.join(dir, 'strix-shield/challenge.html'), 'utf8')).toBe('var task="%[var(txn.strix_bot_key)]";document.cookie="strix_bot="');
+    // Beide Vorgänger haben eine Sperrseite: die jüngere gilt.
+    expect(fs.readFileSync(path.join(dir, 'strix-lock/lock.html'), 'utf8')).toBe('<input name="strix_lock_password">');
+    expect(tree().filter((name) => /tyto|hapm/.test(name))).toEqual([]);
   });
 
   it('lässt alles stehen, wenn HAProxy die Datei ablehnt', async () => {
@@ -83,10 +97,10 @@ describe('acme.sh', () => {
     const acme = path.join(dir, 'acme');
     renameAcmeFiles(acme);
     renameAcmeFiles(acme);
-    expect(fs.readFileSync(path.join(acme, 'account.conf'), 'utf8')).toBe("SAVED_NSUPDATE_KEY='/root/.acme.sh/tyto-nsupdate.key'\nSAVED_CF_Token='x'\n");
+    expect(fs.readFileSync(path.join(acme, 'account.conf'), 'utf8')).toBe("SAVED_NSUPDATE_KEY='/root/.acme.sh/strix-nsupdate.key'\nSAVED_CF_Token='x'\n");
     expect(tree()).toContain('acme/hapm-trust/infoblox.pem');
     removeOldAcmeFiles(acme);
-    expect(tree().filter((name) => name.startsWith('acme/'))).toEqual(['acme/account.conf', 'acme/tyto-nsupdate.key', 'acme/tyto-trust/infoblox.pem']);
+    expect(tree().filter((name) => name.startsWith('acme/'))).toEqual(['acme/account.conf', 'acme/strix-nsupdate.key', 'acme/strix-trust/infoblox.pem']);
   });
 });
 
@@ -95,7 +109,8 @@ describe('Sicherungen und Schlüssel von vor der Umbenennung', () => {
 
   it('erkennt die Archive am Namen, neue wie alte', () => {
     expect(isBackupArchiveName('hapm-backup-20261124-023000.tar.gz')).toBe(true);
-    expect(isBackupArchiveName('tyto-backup-20261224-023000.tar.gz.gpg')).toBe(true);
+    expect(isBackupArchiveName('tyto-backup-20261222-023000.tar.gz')).toBe(true);
+    expect(isBackupArchiveName('strix-backup-20261224-023000.tar.gz.gpg')).toBe(true);
     expect(isBackupArchiveName('fremd-backup-20261224-023000.tar.gz')).toBe(false);
   });
 
@@ -111,6 +126,7 @@ describe('Sicherungen und Schlüssel von vor der Umbenennung', () => {
   it('nimmt einen Kopplungsschlüssel, den beide Knoten schon kennen', () => {
     expect(isPairingKey(generatePairingKey())).toBe(true);
     expect(isPairingKey(`hapmsync_${'x'.repeat(43)}`)).toBe(true);
+    expect(isPairingKey(`tytosync_${'x'.repeat(43)}`)).toBe(true);
     expect(isPairingKey(`fremdsync_${'x'.repeat(43)}`)).toBe(false);
   });
 });

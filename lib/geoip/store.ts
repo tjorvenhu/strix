@@ -14,13 +14,13 @@
  * anfasst — Adressbereiche werden ständig neu vergeben.
  *
  * Deshalb kann eine neuere Fassung **hochgeladen** werden, und die liegt in
- * Postgres und nicht auf der Platte. Der Grund ist der Betrieb: Tyto läuft als
+ * Postgres und nicht auf der Platte. Der Grund ist der Betrieb: Strix läuft als
  * Container aus einem Abbild, und ein Update ersetzt den Container samt
  * Dateisystem. Eine hochgeladene Datei neben dem Build wäre beim nächsten
  * Update weg — und zwar still, mit einer Tabelle, die danach wieder den Stand
  * des Repositories hat.
  *
- * Im Normalfall kommt die neuere Fassung nicht von Hand: Tyto holt sie sich
+ * Im Normalfall kommt die neuere Fassung nicht von Hand: Strix holt sie sich
  * jeden Monat selbst (`./fetch.ts`). Sie liegt an derselben
  * Stelle wie eine hochgeladene und trägt `fetched`, damit die Oberfläche
  * sagen kann, auf welchem Weg sie kam.
@@ -50,7 +50,7 @@ import type { GeoipTable } from '../types';
 const BUNDLED_FILE = 'dbip-country-lite.bin.gz';
 
 const g = globalThis as typeof globalThis & {
-  __tyto_geoip?: { key: string; table: GeoTable } | null;
+  __strix_geoip?: { key: string; table: GeoTable } | null;
 };
 
 /**
@@ -153,25 +153,25 @@ export async function geoipTable(): Promise<GeoTable | null> {
 
   if (row.payload) {
     const key = `uploaded:${row.uploadedAt}`;
-    if (g.__tyto_geoip?.key === key) return g.__tyto_geoip.table;
+    if (g.__strix_geoip?.key === key) return g.__strix_geoip.table;
     try {
       const table = decodeGeoTable(unpackTable(Buffer.from(row.payload, 'base64')));
-      g.__tyto_geoip = { key, table };
+      g.__strix_geoip = { key, table };
       return table;
     } catch {
       // Eine unlesbare hochgeladene Fassung darf die mitgelieferte nicht
       // mitreißen. Sie kann nur durch einen Upload entstanden sein, der die
       // Prüfung bestanden hat — also ist hier etwas anderes kaputt.
-      g.__tyto_geoip = null;
+      g.__strix_geoip = null;
     }
   }
 
-  if (g.__tyto_geoip?.key === 'bundled') return g.__tyto_geoip.table;
+  if (g.__strix_geoip?.key === 'bundled') return g.__strix_geoip.table;
   const bytes = await bundledBytes();
   if (!bytes) return null;
   try {
     const table = decodeGeoTable(unpackTable(bytes));
-    g.__tyto_geoip = { key: 'bundled', table };
+    g.__strix_geoip = { key: 'bundled', table };
     return table;
   } catch {
     return null;
@@ -276,7 +276,7 @@ export async function storeGeoipTable(input: {
   // Der Schlüssel enthält `uploadedAt`, der alte Eintrag ist damit ohnehin tot.
   // Ihn hier zu löschen spart trotzdem die 700 000 Bereiche im Speicher, bis
   // das nächste Mal jemand fragt.
-  g.__tyto_geoip = null;
+  g.__strix_geoip = null;
 }
 
 /** Die geholte oder hochgeladene Fassung verwerfen und wieder die mitgelieferte
@@ -295,7 +295,7 @@ export async function clearGeoipTable(): Promise<void> {
     v6Count: 0,
     payload: '',
   });
-  g.__tyto_geoip = null;
+  g.__strix_geoip = null;
 }
 
 /* ══════════════════════════════════════════════════════════════════════

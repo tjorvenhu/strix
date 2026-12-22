@@ -1,12 +1,12 @@
 /**
  * Die Mails der Anmeldung: neues Passwort festlegen, Passkey hinterlegt oder
- * entfernt. Derselbe Rahmen und derselbe Versand wie jede andere Mail von Tyto
+ * entfernt. Derselbe Rahmen und derselbe Versand wie jede andere Mail von Strix
  * (`lib/mail`).
  *
  * ── Warum der Text nicht unverändert aus `./core/mail` kommt ──
  *
  * `./core/mail` liefert einen fertigen reinen Text samt Unterschrift. Die Mails
- * von Tyto tragen aber alle denselben Rahmen, und wer sie verschickt, steht
+ * von Strix tragen aber alle denselben Rahmen, und wer sie verschickt, steht
  * dort im Fuß. Aus `./core/mail` kommen deshalb die Bestandteile (Überschrift,
  * Absätze, Adresse). Der Hinweis für den Fall, dass es nicht der Empfänger
  * war, steht hier, und die Textfassung entsteht mit dem Rahmen.
@@ -21,7 +21,7 @@
  */
 
 import { sendMail } from '../mail';
-import { currentInstallation, escapeHtml, mailNote, mailSmall, mailText, renderTytoMail } from '../mail/layout';
+import { currentInstallation, escapeHtml, mailNote, mailSmall, mailText, renderStrixMail } from '../mail/layout';
 import { createTranslator, msgid, type Locale } from '../i18n';
 import { getSettings } from '../settings';
 import { mailInLocale, type MailContent } from './core/mail';
@@ -56,7 +56,7 @@ export async function accountMailLocale(email: string): Promise<Locale> {
 export function authMail(mail: MailContent, locale: Locale = mail.locale): { subject: string; html: string; text: string } {
   const content = mailInLocale(mail, locale);
   const { t } = createTranslator(locale);
-  const rendered = renderTytoMail(
+  const rendered = renderStrixMail(
     {
       subject: content.subject,
       eyebrow: t('Konto'),
@@ -109,17 +109,17 @@ export function passkeyChangeMail(
   const subject = added ? t('Neuer Passkey an Ihrem Konto') : t('Passkey von Ihrem Konto entfernt');
   const greeting = mail.userName ? t('Hallo {name},', { name: mail.userName }) : t('Hallo,');
   const sentence = added
-    ? t('an Ihrem Konto bei Tyto wurde ein Passkey hinterlegt: {name}. Damit ist die Anmeldung ohne Passwort und ohne Code möglich.', {
+    ? t('an Ihrem Konto bei Strix wurde ein Passkey hinterlegt: {name}. Damit ist die Anmeldung ohne Passwort und ohne Code möglich.', {
         name: `<strong>${escapeHtml(mail.passkeyName)}</strong>`,
       })
-    : t('von Ihrem Konto bei Tyto wurde ein Passkey entfernt: {name}. Mit ihm ist keine Anmeldung mehr möglich.', {
+    : t('von Ihrem Konto bei Strix wurde ein Passkey entfernt: {name}. Mit ihm ist keine Anmeldung mehr möglich.', {
         name: `<strong>${escapeHtml(mail.passkeyName)}</strong>`,
       });
   const advice = t(
     'Ändern Sie bitte sofort Ihr Passwort (auf der Anmeldeseite über „Passwort vergessen?“) und entfernen Sie unbekannte Passkeys unter „Konto“.'
   );
 
-  const rendered = renderTytoMail(
+  const rendered = renderStrixMail(
     {
       subject,
       eyebrow: t('Konto'),

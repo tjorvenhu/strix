@@ -73,7 +73,7 @@ export const sync: Readonly<Record<string, string>> = {
     'It keeps its last state, it just receives no further ones. Its role does not change.',
   'Der Folgeknoten ließ sich nicht entfernen.': 'The replica could not be removed.',
   'Der Folgeknoten ist entfernt.': 'The replica has been removed.',
-  'Tyto: hier {here}, dort {there}.': 'Tyto: {here} here, {there} there.',
+  'Strix: hier {here}, dort {there}.': 'Strix: {here} here, {there} there.',
   'HAProxy: hier {here}, dort {there}.': 'HAProxy: {here} here, {there} there.',
   '{count} Verweis oder Sonderdatei wird nicht übertragen.': '{count} symlink or special file is not transferred.',
   '{count} Verweise oder Sonderdateien werden nicht übertragen.': '{count} symlinks or special files are not transferred.',
@@ -101,17 +101,17 @@ export const sync: Readonly<Record<string, string>> = {
   'Der bisherige Schlüssel gilt danach nicht mehr, und die Bindung an den bisherigen Hauptknoten ist gelöst. Bis ein Hauptknoten den neuen Schlüssel eingetragen hat, kommt hier kein Stand mehr an.':
     'The previous key is no longer valid afterwards, and the binding to the previous primary node is removed. Until a primary node has entered the new key, no state arrives here.',
   'Der Kopplungsschlüssel ließ sich nicht erzeugen.': 'The pairing key could not be created.',
-  'Jetzt kopieren und auf dem Hauptknoten unter „Abgleich“ eintragen. Nach dem Schließen zeigt Tyto ihn nicht wieder, es bleibt nur, einen neuen zu erzeugen.':
-    'Copy it now and enter it on the primary node under “Sync”. After closing, Tyto does not show it again, the only way left is to create a new one.',
+  'Jetzt kopieren und auf dem Hauptknoten unter „Abgleich“ eintragen. Nach dem Schließen zeigt Strix ihn nicht wieder, es bleibt nur, einen neuen zu erzeugen.':
+    'Copy it now and enter it on the primary node under “Sync”. After closing, Strix does not show it again, the only way left is to create a new one.',
 
   // Reiter Rolle
   'Rolle dieses Knotens': 'Role of this node',
   'Sie bestimmt, ob hier geändert oder nur übernommen wird.': 'It decides whether changes are made here or only applied.',
-  'Kein Abgleich. Tyto verwaltet nur diesen Knoten.': 'No sync. Tyto manages only this node.',
+  'Kein Abgleich. Strix verwaltet nur diesen Knoten.': 'No sync. Strix manages only this node.',
   'Hier wird geändert. Der Stand geht an die Folgeknoten.': 'Changes are made here. The state goes to the replicas.',
   'Übernimmt den Stand des Hauptknotens. Hier wird nichts geändert.': 'Applies the state of the primary node. Nothing is changed here.',
-  'Welcher Knoten die gemeinsame Adresse hält, entscheidet nicht Tyto, sondern keepalived oder ein Load Balancer davor.':
-    'Which node holds the shared address is not decided by Tyto but by keepalived or a load balancer in front.',
+  'Welcher Knoten die gemeinsame Adresse hält, entscheidet nicht Strix, sondern keepalived oder ein Load Balancer davor.':
+    'Which node holds the shared address is not decided by Strix but by keepalived or a load balancer in front.',
   'Was übertragen wird': 'What is transferred',
   '{path}: Konfiguration, Zertifikate, Fehlerseiten, Sperrlisten.': '{path}: configuration, certificates, error pages, block lists.',
   'Konto, Zertifikate und Erneuerungseinträge. Erneuert wird nur auf dem Hauptknoten.':
@@ -189,7 +189,7 @@ export const sync: Readonly<Record<string, string>> = {
   'HAProxy mit dem bisherigen Stand neu geladen': 'HAProxy reloaded with the previous state',
   'Der Abgleich nennt keinen Grund.': 'The sync gives no reason.',
   'Es gibt keinen Folgeknoten mehr, an den abgeglichen würde.': 'There is no replica left to sync to.',
-  'Tyto wurde während des Abgleichs neu gestartet.': 'Tyto was restarted during the sync.',
+  'Strix wurde während des Abgleichs neu gestartet.': 'Strix was restarted during the sync.',
 
   // Meldungen der Routen
   'Erwartet wird role: single, primary oder replica.': 'Expected role: single, primary or replica.',
@@ -203,8 +203,8 @@ export const sync: Readonly<Record<string, string>> = {
   'Die Adresse darf keine Zugangsdaten enthalten.': 'The address must not contain credentials.',
   'Die Adresse besteht nur aus Schema, Name und Port, ohne Pfad dahinter.': 'The address consists only of scheme, name and port, without a path.',
   'Folgeknoten trägt nur ein Hauptknoten ein. Bitte zuerst die Rolle umstellen.': 'Only a primary node adds replicas. Please switch the role first.',
-  'Das ist kein Kopplungsschlüssel. Er beginnt mit tytosync_ und wird auf dem Folgeknoten erzeugt.':
-    'This is not a pairing key. It starts with tytosync_ and is created on the replica.',
+  'Das ist kein Kopplungsschlüssel. Er beginnt mit strixsync_ und wird auf dem Folgeknoten erzeugt.':
+    'This is not a pairing key. It starts with strixsync_ and is created on the replica.',
   'Unter {url} ist schon ein Folgeknoten eingetragen.': 'A replica has already been added under {url}.',
   'Die Kopplung ist nicht zustande gekommen: {detail}': 'Pairing failed: {detail}',
   '{name} ist schon als Folgeknoten eingetragen.': '{name} has already been added as a replica.',

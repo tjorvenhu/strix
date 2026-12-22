@@ -1,9 +1,9 @@
 /**
- * Der Anmeldedienst von Tyto: Better-Auth mit den Vorgaben aus `./core`.
+ * Der Anmeldedienst von Strix: Better-Auth mit den Vorgaben aus `./core`.
  *
  * ── Warum es nicht eine Instanz gibt, die beim Start gebaut wird ──
  *
- * Tyto kennt seine Adresse beim Start nicht. Nach der Installation ist es
+ * Strix kennt seine Adresse beim Start nicht. Nach der Installation ist es
  * zuerst über `http://<adresse>:7080` zu erreichen und bekommt seine Adresse
  * erst später, in den Einstellungen (`publicUrl`), nicht aus der Umgebung.
  * Zwei Dinge hängen daran und stehen deshalb nicht fest:
@@ -22,7 +22,7 @@
  * ── `baseURL` ──
  *
  * `publicUrl`, sonst ein lokaler Platzhalter. Gebraucht wird sie hier fast
- * nicht: Tyto hängt den HTTP-Handler von Better-Auth nirgends ein, jeder Aufruf
+ * nicht: Strix hängt den HTTP-Handler von Better-Auth nirgends ein, jeder Aufruf
  * geht als `auth().api.*` durch eine eigene Route. Die Herkunftsprüfung von
  * Better-Auth läuft dabei nicht (sie braucht die Anfrage, übergeben werden nur
  * die Kopfzeilen), den Schutz vor fremden Seiten leistet `requireCsrf`. Deshalb
@@ -42,14 +42,14 @@ import { getSettings } from '../settings';
 import { sendAuthMail } from './mail';
 import { passkeyRelyingParty } from './passkey-rules';
 
-export const APP_NAME = 'Tyto';
+export const APP_NAME = 'Strix';
 
 /** Steht in keiner Mail und in keinem Cookie, siehe „baseURL" oben. */
 const LOCAL_BASE_URL = `http://localhost:${process.env.PORT || '7080'}`;
 
 /**
  * Ob die Anfrage über HTTPS kam. Das eigene HAProxy setzt `X-Forwarded-Proto`,
- * direkt über den Port von Tyto fehlt die Kopfzeile.
+ * direkt über den Port von Strix fehlt die Kopfzeile.
  *
  * Außerhalb einer Anfrage (Start, Tests) gibt es keine Kopfzeilen: dann nein.
  */
@@ -83,13 +83,13 @@ interface Built {
 }
 
 // Next lädt ein Modul je Route neu. Die Instanzen sollen für alle dieselben sein.
-const globalForAuth = globalThis as unknown as { __tytoAuth?: Built };
+const globalForAuth = globalThis as unknown as { __strixAuth?: Built };
 
 function build(publicUrl: string | null, secure: boolean): AuthInstance {
   const relyingParty = passkeyRelyingParty(publicUrl);
 
   return createAuth({
-    // Dieselbe Verbindung wie der Rest von Tyto, kein zweiter Pool.
+    // Dieselbe Verbindung wie der Rest von Strix, kein zweiter Pool.
     db: drizzle(sql()),
 
     appName: APP_NAME,
@@ -99,7 +99,7 @@ function build(publicUrl: string | null, secure: boolean): AuthInstance {
 
     resetPasswordUrl: (token) => {
       // `/api/auth/forgot-password` lehnt vorher ab, wenn die Adresse fehlt.
-      if (!publicUrl) throw new Error('Ohne die Adresse von Tyto gibt es keinen Link zum Zurücksetzen.');
+      if (!publicUrl) throw new Error('Ohne die Adresse von Strix gibt es keinen Link zum Zurücksetzen.');
       return `${publicUrl}/reset-password?token=${encodeURIComponent(token)}`;
     },
 
@@ -108,7 +108,7 @@ function build(publicUrl: string | null, secure: boolean): AuthInstance {
     useSecureCookies: secure,
 
     /*
-     * Die Domain kommt aus der Adresse von Tyto. Ändert sie sich, sind die
+     * Die Domain kommt aus der Adresse von Strix. Ändert sie sich, sind die
      * hinterlegten Passkeys wertlos (`passkey-rules.ts`).
      *
      * `./core` nimmt nur Passkeys an, bei denen das Gerät die Person geprüft
@@ -128,10 +128,10 @@ export async function auth(): Promise<AuthInstance> {
   const { publicUrl } = await getSettings();
   const secure = await isSecureRequest();
 
-  let built = globalForAuth.__tytoAuth;
+  let built = globalForAuth.__strixAuth;
   if (!built || built.publicUrl !== publicUrl) {
     built = { publicUrl, bySecure: new Map() };
-    globalForAuth.__tytoAuth = built;
+    globalForAuth.__strixAuth = built;
   }
 
   let instance = built.bySecure.get(secure);
@@ -144,5 +144,5 @@ export async function auth(): Promise<AuthInstance> {
 
 /** Nur für Tests: die Instanzen halten eine Verbindung fest. */
 export function resetAuth(): void {
-  globalForAuth.__tytoAuth = undefined;
+  globalForAuth.__strixAuth = undefined;
 }

@@ -7,9 +7,9 @@
  * Dieser Mitschnitt folgt dem Log des Containers und schreibt es nach
  * `/var/log/haproxy/haproxy.log`, einen der Orte, an denen die Auswertung sucht.
  *
- * Nach einem Neustart von Tyto geht es dort weiter, wo die Datei aufhört: Docker
+ * Nach einem Neustart von Strix geht es dort weiter, wo die Datei aufhört: Docker
  * hebt das Log auf, und jede Zeile trägt ihren Zeitstempel. Es geht also nichts
- * verloren, solange Tyto kürzer aus ist, als Docker Log aufbewahrt.
+ * verloren, solange Strix kürzer aus ist, als Docker Log aufbewahrt.
  */
 
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ import { engine, haproxyContainerName } from './docker';
 import { forwardHaproxyLines } from './audit-log/forward';
 
 export const HAPROXY_LOG_FILE = '/var/log/haproxy/haproxy.log';
-const STATE_FILE = '/var/log/haproxy/.tyto-position';
+const STATE_FILE = '/var/log/haproxy/.strix-position';
 
 /** Ab dieser Größe wird die Datei beiseitegelegt. Eine Vorgängerin bleibt liegen. */
 const ROTATE_BYTES = 256 * 1024 * 1024;
@@ -32,10 +32,10 @@ interface FollowerState {
   lines: number;
 }
 
-const globalState = globalThis as unknown as { __tytoLogFollower?: FollowerState };
+const globalState = globalThis as unknown as { __strixLogFollower?: FollowerState };
 
 function state(): FollowerState {
-  return (globalState.__tytoLogFollower ??= { started: false, last: '', connected: false, lines: 0 });
+  return (globalState.__strixLogFollower ??= { started: false, last: '', connected: false, lines: 0 });
 }
 
 export function logFollowerStatus(): {
