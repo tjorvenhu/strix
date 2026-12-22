@@ -2,153 +2,42 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/strix-logo-white.svg">
-  <img src="public/strix-logo.svg" alt="Strix" width="240">
+  <img src="public/strix-logo.svg" alt="Strix" width="260">
 </picture>
 
-### HAProxy with a web interface. One server, one command, done.
+### The reverse proxy with a web interface. HAProxy, without a line of configuration.
 
-Create domains, certificates and redirects in your browser.<br>
-Strix sets up HAProxy, Let's Encrypt and the base configuration by itself.
+Enter a domain, enter a target, done. Strix takes care of certificate, configuration and reload.
 
 [![Build](https://github.com/tjorvenhu/strix/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/tjorvenhu/strix/actions/workflows/image.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![Image](https://img.shields.io/badge/ghcr.io-tjorvenhu%2Fstrix-2a7d5f?logo=docker&logoColor=white)](https://github.com/tjorvenhu/strix/pkgs/container/strix)
-![Platforms](https://img.shields.io/badge/platform-linux%2Famd64%20%7C%20linux%2Farm64-555)
-![HAProxy](https://img.shields.io/badge/HAProxy-LTS-1f6feb)
+![Platforms](https://img.shields.io/badge/linux-amd64%20%7C%20arm64-555)
+[![Built with Anthropic Claude](https://img.shields.io/badge/Built_with-Anthropic_Claude-D97757?logo=claude&logoColor=white)](#built-with-anthropic-claude)
 
 [Deutsch](README.md) · **English**
 
+[Quick start](#quick-start) · [Features](#features) · [Installation](docs/installation.en.md) · [Documentation](#documentation) · [Contributing](#contributing)
+
 </div>
 
----
-
 <p align="center">
-  <img src="docs/images/uebersicht.jpg" alt="The Strix overview with live traffic, certificates and inventory" width="49%">
-  <img src="docs/images/schutzregeln.jpg" alt="Protection rules: attack patterns, bans and bot check (German interface)" width="49%">
+  <img src="docs/images/en/ziel.webp" alt="Video: entering a domain and its target in Strix. Strix fetches the certificate and puts the target live." width="100%">
 </p>
-<p align="center">
-  <img src="docs/images/ziele.jpg" alt="All targets in one list (German interface)" width="49%">
-  <img src="docs/images/fehlerseiten.jpg" alt="Error pages in Strix with preview" width="49%">
-</p>
+<p align="center"><sub>A new target in real time: enter domain and service, Strix fetches the certificate and goes live. All recordings show sample data.</sub></p>
 
-## Contents
+## Built with Anthropic Claude
 
-- [What is Strix?](#what-is-strix)
-- [Features](#features)
-- [Quick start](#quick-start)
-- [Installation](#installation)
-  - [Requirements](#requirements)
-  - [Memory and disk space](#memory-and-disk-space)
-  - [Option 1: Docker Compose only](#option-1-docker-compose-only)
-  - [Option 2: Install script](#option-2-install-script)
-  - [Option 3: Portainer, Dockge and other UIs](#option-3-portainer-dockge-and-other-uis)
-  - [Corporate networks: firewall and proxy](#corporate-networks-firewall-and-proxy)
-- [First steps](#first-steps)
-- [Configuration](#configuration)
-- [Protection rules](#protection-rules)
-- [Control with Claude (MCP)](#control-with-claude-mcp)
-- [Architecture](#architecture)
-- [Operations](#operations)
-- [Security](#security)
-- [Troubleshooting](#troubleshooting)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [License](#license)
+**Strix was created with the help of [Claude](https://claude.com/claude-code), the AI model by Anthropic:** code, tests, interface and documentation. A human decides what gets built and what gets released. How this works and how the code is checked is described under [How Strix is made](#how-strix-is-made).
 
 ## What is Strix?
 
-Strix is a web interface for [HAProxy](https://www.haproxy.org). It runs as a
-small Docker stack on the server that should be your reverse proxy. In the
-browser you decide which domain points where. Strix writes the configuration,
-has HAProxy check it, reloads and fetches the certificates.
+Strix is a web interface for [HAProxy](https://www.haproxy.org). It runs as a small Docker stack on the server that is meant to be your reverse proxy. In the browser you decide which domain points where.
 
-- **No configuration knowledge required.** A wizard guides you through the
-  setup. At the end, Strix itself is reachable over HTTPS.
-- **`haproxy.cfg` stays the source of truth.** Strix reads the file on every
-  request and only writes between its own markers. Anything you add by hand
-  next to them stays untouched.
-- **Safe changes.** HAProxy checks every change before it takes effect. If
-  HAProxy rejects it, the previous configuration stays active.
-
-> [!NOTE]
-> The web interface is available in German and English. You can switch the
-> language on the login page and per account.
-
-## Features
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-**Reverse proxy**
-- Domains to a target on your network, with certificate
-- Load balancing across several targets, with weights and sticky sessions
-- HTTP redirects (301, 302)
-- TCP forwarding for any port, for example databases
-- Path rules: one path of the same domain to another port
-- Groups, for example "Websites" and "Internal"
-- Import an existing `haproxy.cfg` with a preview
-
-</td>
-<td width="50%" valign="top">
-
-**Certificates and DNS**
-- Let's Encrypt via acme.sh, renewed automatically
-- Wildcard certificates via DNS-01
-- Connect zones at Cloudflare and Hetzner
-- Your own name server over RFC 2136 (BIND with a TSIG key)
-- Infoblox through the WAPI (not yet tried against a real appliance)
-- Create the DNS record for a target in the same step
-- See in the dialog where a domain currently points
-- Servers on a private network only: every certificate via DNS-01
-- Your own ACME server, for example step-ca on your network
-- Upload certificates if Strix should not request any
-- Add your own certificate authorities: targets with a certificate from an internal CA are verified instead of connected unverified
-- Your own DNS server: Strix tells you the records instead of creating them
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-**Protection and appearance**
-- Block attack patterns, ban repeated hits: in HAProxy itself, without another container
-- Ban addresses that guess passwords or look for vulnerabilities
-- Public blocklists: Spamhaus DROP, blocklist.de, Tor exits
-- Bot check in the browser, for selected targets, during surges or for everyone, without a third party
-- These four [protection rules](#protection-rules) are experimental and off until you switch them on
-- Block addresses, countries and too many requests (access protection)
-- Allow domains only for specific IP addresses
-- Password prompt in front of a domain, served by HAProxy itself
-- Error pages: standard, custom design, or your own HTML file
-- Accounts with password, second factor and passkeys
-
-</td>
-<td valign="top">
-
-**Operations**
-- Overview in sections you can reorder, collapse and hide
-- Statistics: requests, status codes, response times, countries
-- History of every operation with its steps
-- The HAProxy log in your browser, with search and filters
-- Versions of `haproxy.cfg`: the last 50 states, compare with today, restore
-- Audit log: who changed what and when, with filters and export (CSV, JSON Lines)
-- Audit log forwarding to a SIEM: syslog (UDP, TCP, TLS) and HTTP, for example Splunk HEC
-- Strix updates on click or automatically, with tested versions of HAProxy and acme.sh
-- Daily backups, optionally encrypted, and restore from the web interface
-- High availability: a second server takes over configuration and certificates
-- Email alerts on outages, expiring certificates and errors
-- The same alerts to Slack, Mattermost, Discord, Microsoft Teams, Telegram or a signed webhook
-- API with tokens for scripts and other services
-- External monitoring: health endpoint with a verdict per check, metrics for Prometheus
-- MCP server: control Strix from Claude and other AI clients
-- Web interface in German and English
-- Light and dark, following the system or set by hand
-- Your own logo, name and accent color to present Strix as your own tool
-
-</td>
-</tr>
-</table>
+- **No prior knowledge needed.** A wizard guides you through the setup. A new target takes two fields.
+- **Nothing breaks.** HAProxy checks every change before it applies. If it rejects one, the previous configuration keeps running.
+- **Everything in one place.** Certificates, sign-in in front of websites, protection rules, statistics and backups are built in. No extra container, no third-party service.
+- **You stay independent.** Strix writes a regular `haproxy.cfg`. If you like, download a package that starts HAProxy entirely without Strix.
 
 ## Quick start
 
@@ -160,730 +49,203 @@ curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/strix/main/docker-compos
 docker compose up -d
 ```
 
-Then open `http://<server-ip>:7080` in your browser. The wizard takes care of
-the rest.
-
-> [!TIP]
-> No Docker yet? Use the [install script](#option-2-install-script). It
-> installs Docker as well.
-
-## Installation
-
-### Requirements
-
-| What | Why |
-|---|---|
-| A **Linux** server, `amd64` or `arm64` | Strix and HAProxy use the host network. That only works on Linux, not with Docker Desktop on Mac or Windows |
-| **Docker** with the **Compose plugin** (Compose v2) | `docker compose version` shows whether it is installed. 2.20 or newer is recommended |
-| Ports **80** and **443** free | HAProxy listens there. For HTTP/3, also 443 over UDP |
-| Port **7080** reachable | For the setup. You can close it afterwards, see [Security](#security) |
-| For Let's Encrypt certificates: port 80 reachable from the internet | Let's Encrypt validates every domain over port 80. On a private network, certificates use DNS-01 instead |
-| Outbound HTTPS (TCP 443) | For images, certificates, updates and, if switched on, the public blocklists. The exact hosts: [Corporate networks](#corporate-networks-firewall-and-proxy) |
-| **1 GB** of memory | The stack itself needs about 250 MB, see [Memory and disk space](#memory-and-disk-space) |
-
-### Memory and disk space
-
-Measured with `docker stats` on an idle test installation (amd64, November
-2026). The figures are guidance, not a promise: they depend on the number of
-connections and on traffic.
-
-| Container | Memory |
-|---|---|
-| Strix (web interface, scheduler) | about 120 MB |
-| HAProxy | about 95 MB |
-| Postgres | about 35 MB |
-| **Total** | **about 250 MB** |
-
-- **A server with 1 GB is enough**, operating system and Docker included.
-- **What raises the need:** many concurrent connections (HAProxy). During an
-  update or a backup a helper container runs briefly.
-- **Measure it yourself:** `docker stats --no-stream` shows the usage of every
-  container.
-
-On disk the images take about 1.1 GB. On top comes the data in `data/`
-(database, certificates, logs): at most about 100 MB freshly installed, growing
-with logs and statistics. Before an update the new image briefly sits next to
-the old one.
-
-### Option 1: Docker Compose only
-
-No script, exactly one file. These steps work on any Linux with Docker.
-
-**1. Install Docker** if it is missing. The guide for your distribution is at
-[docs.docker.com/engine/install](https://docs.docker.com/engine/install/).
-On Debian and Ubuntu, Docker's official script works too:
-
-```bash
-curl -fsSL https://get.docker.com | sh
-```
-
-**2. Create a folder for Strix** and change into it:
-
-```bash
-mkdir -p /opt/strix && cd /opt/strix
-```
-
-**3. Download `docker-compose.yml`:**
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/strix/main/docker-compose.yml
-```
+Then open `http://<server-ip>:7080`. The wizard guides you through the rest.
 
 <details>
-<summary><b>Without downloading:</b> the file to paste</summary>
+<summary><b>No Docker yet?</b> The install script brings it along</summary>
 
-Create the file with `nano docker-compose.yml` and paste this. The full
-version with comments is [`docker-compose.yml`](docker-compose.yml).
-
-```yaml
-name: strix
-
-services:
-  strix:
-    image: ${STRIX_IMAGE:-ghcr.io/tjorvenhu/strix:latest}
-    container_name: strix
-    restart: unless-stopped
-    network_mode: host
-    environment:
-      PORT: ${STRIX_PORT:-7080}
-      HOSTNAME: ${STRIX_BIND:-0.0.0.0}
-      TZ: ${TZ:-Europe/Berlin}
-      STRIX_ACME_SERVER: ${STRIX_ACME_SERVER:-letsencrypt}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - ${STRIX_STORAGE:-./data}/strix:/data
-      - ${STRIX_STORAGE:-./data}/haproxy:/etc/haproxy
-      - ${STRIX_STORAGE:-./data}/run/haproxy:/run/haproxy
-      - ${STRIX_STORAGE:-./data}/log:/var/log/haproxy
-      - ${STRIX_STORAGE:-./data}/acme:/root/.acme.sh
-      - ${STRIX_STORAGE:-./data}/run/postgres:/var/run/postgresql
-      - /var/run/docker.sock:/var/run/docker.sock
-
-  postgres:
-    image: postgres:17-alpine
-    container_name: strix-postgres
-    restart: unless-stopped
-    network_mode: none
-    command: >-
-      postgres -c listen_addresses='' -c shared_buffers=32MB -c max_connections=20
-      -c max_worker_processes=4 -c max_parallel_workers=0 -c autovacuum_max_workers=1 -c jit=off
-    environment:
-      POSTGRES_DB: strix
-      POSTGRES_USER: strix
-      POSTGRES_HOST_AUTH_METHOD: trust
-    volumes:
-      - ${STRIX_STORAGE:-./data}/postgres:/var/lib/postgresql/data
-      - ${STRIX_STORAGE:-./data}/run/postgres:/var/run/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U strix -d strix"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 20s
-
-  haproxy:
-    image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
-    container_name: strix-haproxy
-    restart: unless-stopped
-    network_mode: host
-    user: root
-    command: ["haproxy", "-f", "/etc/haproxy/haproxy.cfg", "-S", "/run/haproxy/master.sock"]
-    depends_on:
-      strix:
-        condition: service_healthy
-    volumes:
-      - ${STRIX_STORAGE:-./data}/haproxy:/etc/haproxy:ro
-      - ${STRIX_STORAGE:-./data}/run/haproxy:/run/haproxy
-    ulimits:
-      nofile:
-        soft: 65536
-        hard: 65536
-    logging:
-      driver: json-file
-      options:
-        max-size: "50m"
-        max-file: "3"
-```
-
-</details>
-
-**4. Optional: settings in `.env`.** Without this file, the defaults apply.
-For example, a different port for the web interface:
-
-```bash
-echo "STRIX_PORT=9000" > .env
-```
-
-All values are listed under [Configuration](#configuration).
-
-**5. Start:**
-
-```bash
-docker compose up -d
-```
-
-On the first start, Docker pulls three images and Strix sets up HAProxy. This
-takes about a minute. To check that everything runs:
-
-```bash
-docker compose ps
-```
-
-All three containers should show `running`, and `strix` also `healthy`.
-
-**6. Open it in your browser:** `http://<server-ip>:7080`. Continue with
-[First steps](#first-steps).
-
-> [!NOTE]
-> All data then lives in `/opt/strix/data`: configuration, certificates and
-> database. Back up this folder and you have everything.
-
-### Option 2: Install script
-
-For a fresh Debian or Ubuntu server. The script installs Docker if it is
-missing, checks ports 80 and 443, downloads `docker-compose.yml` and starts
-Strix. As root:
+For a fresh Debian or Ubuntu server, as root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh
 ```
 
-At the end it prints the address of the web interface. Running it again
-updates Strix without touching data or settings.
+</details>
+
+| You need | |
+|---|---|
+| **Server** | Linux, `amd64` or `arm64`, 1 GB of memory or more |
+| **Software** | Docker with the Compose plugin |
+| **Ports** | 80 and 443 free, 7080 for the setup |
+
+Portainer and Dockge, corporate networks with a proxy, all settings, moving and troubleshooting: [Installation and operations](docs/installation.en.md).
+
+## Features
+
+### Everything at a glance
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/uebersicht-dunkel.webp">
+    <img src="docs/images/en/uebersicht.webp" alt="The Strix overview: live traffic, requests of the last hour and certificates with their remaining validity" width="100%">
+  </picture>
+</p>
+
+Live traffic by the second, health of your targets, validity of your certificates. Light and dark, in English and German, on your phone too.
+
+### Websites for selected people only
+
+<p align="center">
+  <img src="docs/images/en/sperren.webp" alt="Video: restricting a website to two users. One of them then signs in and sees the page." width="100%">
+</p>
+
+Choose who may open a website. Visitors sign in with their Strix account before they see the page. This also works for services without a sign-in of their own. For simple cases, a shared password or a list of allowed IP addresses is enough.
+
+### See who visits, and act right away
+
+<p align="center">
+  <img src="docs/images/en/statistik.webp" alt="Video: clicking a country in the statistics, looking at the requested paths and blocking the country." width="100%">
+</p>
+
+Click a country, address, path or status code and look deeper and deeper. Block an address or a whole country straight from the statistics.
+
+### Reject attacks, with a reason
+
+<p align="center">
+  <img src="docs/images/en/abgewiesen.webp" alt="The list of rejected requests: address, reason, requested page and the button to add an exception" width="100%">
+</p>
+
+HAProxy recognizes typical attacks, addresses on public blocklists and attempts to guess passwords. A bot check without any third-party service comes on top. Every rejection shows its reason. If it hit the wrong visitor, add an exception right next to it.
+
+> [!WARNING]
+> The protection rules are **experimental** and off until you switch them on. They can also lock out wanted visitors and do not replace a full web application firewall. What they recognize and what they do not: [`docs/schutzregeln.md`](docs/schutzregeln.md) (German).
+
+### And more
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/en/ziele-dunkel.webp" alt="All targets with health and lock, dark appearance"></td>
+<td width="50%"><img src="docs/images/en/fehlerseiten.webp" alt="Choosing error pages, with preview"></td>
+</tr>
+<tr>
+<td align="center"><sub>Targets with health and lock</sub></td>
+<td align="center"><sub>Error pages: ready-made, your own design or your own file</sub></td>
+</tr>
+<tr>
+<td><img src="docs/images/en/sicherung.webp" alt="Downloading a backup, storing one daily or taking HAProxy without Strix"></td>
+<td><img src="docs/images/en/schutzregeln.webp" alt="Setting up protection rules: attack patterns, bans and suspicious behavior"></td>
+</tr>
+<tr>
+<td align="center"><sub>Backup, also as HAProxy without Strix</sub></td>
+<td align="center"><sub>Protection rules in a few switches</sub></td>
+</tr>
+</table>
+
+| Area | What Strix can do |
+|---|---|
+| **Routing** | Domains to services on your network, load balancing, HTTP redirects, TCP ports, single paths to another port, import of an existing `haproxy.cfg` with preview |
+| **Certificates** | Let's Encrypt, ZeroSSL or your own ACME server, renewed automatically, wildcards included. Strix speaks ACME itself, without an extra program. You can also upload your own certificates |
+| **DNS** | Read and create records at Cloudflare, Hetzner, on your own name server (RFC 2136) or in Infoblox |
+| **Access** | Users, password or allowed addresses per website, country blocking, a limit for too many requests |
+| **Accounts** | Second factor, passkeys, separate accounts for websites only |
+| **Monitoring** | Statistics, searchable log, alerts by email, Slack, Teams, Discord, Telegram, Mattermost or webhook, metrics for Prometheus |
+| **Operations** | Updates on click or automatically, daily and encrypted backups, the last 50 versions of the configuration to go back to |
+| **Larger environments** | A second server as standby, forwarding of the audit log to a SIEM, your own logo and color |
+| **Automation** | API with tokens and an [MCP server](docs/mcp.md) to control Strix from Claude and other AI clients |
+
+The Infoblox integration has not been tested against a real appliance yet.
 
 <details>
-<summary><b>Script options</b></summary>
+<summary><b>Control Strix from Claude</b></summary>
 
-| Option | Variable | Default | Meaning |
-|---|---|---|---|
-| `--dir DIR` | `STRIX_DIR` | `/opt/strix` | Installation folder |
-| `--storage DIR` | `STRIX_STORAGE` | `<dir>/data` | Data folder, for example on a separate disk |
-| `--port PORT` | `STRIX_PORT` | `7080` | Port of the web interface |
-| `--image IMAGE` | `STRIX_IMAGE` | `ghcr.io/tjorvenhu/strix:latest` | A different Strix image |
-| `--force` | `STRIX_FORCE=1` | | Start even if port 80 or 443 is in use |
-| `--yes` | `STRIX_YES=1` | | Do not ask, use the defaults |
-| `--uninstall` | | | Remove Strix again, see [Uninstall](#uninstall) |
-
-Example with options:
+Create an API key in Strix under "API & MCP", then for example in Claude Code:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh -s -- --dir /srv/strix --port 9000
+claude mcp add --scope user --transport http strix https://strix.example.org/api/mcp \
+  --header "Authorization: Bearer strix_…"
 ```
 
-The first installation decides where the data lives. Running the script again
-does not change that.
+A key may do everything Strix can, including removing targets and installing updates. Only give it to clients you trust with that. More clients and all tools: [`docs/mcp.md`](docs/mcp.md) (German).
 
 </details>
 
-### Option 3: Portainer, Dockge and other UIs
-
-Strix is a regular Compose stack. Create a new stack in your UI and paste the
-contents of [`docker-compose.yml`](docker-compose.yml).
-
-> [!IMPORTANT]
-> Set the variable `STRIX_STORAGE` to a fixed path, for example
-> `/opt/strix/data`. Without it, the UI stores the data relative to its own
-> working folder, where it is hard to find and to back up.
-
-### Corporate networks: firewall and proxy
-
-If the firewall only lets approved outbound traffic through, the server mainly
-needs HTTPS (TCP 443) to these hosts:
-
-- **Images:** `ghcr.io`, `pkg-containers.githubusercontent.com`,
-  `registry-1.docker.io`, `auth.docker.io`, `production.cloudfront.docker.com`,
-  `production.cloudflare.docker.com`
-- **Certificates:** `acme-v02.api.letsencrypt.org`, with DNS-01 also
-  `cloudflare-dns.com` and the API of the DNS provider (`api.cloudflare.com` or
-  `api.hetzner.cloud`). With your own name server (RFC 2136) port 53 (TCP and
-  UDP) to it instead, with Infoblox port 443 to the appliance
-- **Countries:** `download.db-ip.com`
-- **Public blocklists**, only if you switch them on under "Protection rules":
-  `www.spamhaus.org`, `lists.blocklist.de`, `check.torproject.org`
-
-Plus DNS (53), NTP (123 UDP), if mail is set up, the SMTP server (587 or
-465), and if the audit log is forwarded, the syslog server or endpoint of the
-SIEM. Allow hosts by name, not by IP address: they sit behind CDNs with
-changing addresses.
-
-Behind a proxy, the Docker engine needs it for the images, and the `strix`
-container needs it for its own requests. Strix only honors `HTTPS_PROXY`
-together with `NODE_USE_ENV_PROXY=1`. The full list with the
-purpose of each host and the proxy setup is in
-[`docs/betrieb.md`](docs/betrieb.md#ausgehende-verbindungen-firmennetz-firewall-proxy)
-(German).
-
-## First steps
-
-After the start, `http://<server-ip>:7080` opens the wizard:
-
-| Step | What happens |
-|---|---|
-| **1. Account** | You create the first account to manage Strix |
-| **2. Reachability** | Reachable from the internet or only on your private network? This decides how certificates are issued |
-| **3. DNS** (private network only) | Cloudflare or Hetzner with an API token, if you like your own name server (RFC 2136) or Infoblox. Without such a provider you choose your own ACME server or upload certificates |
-| **4. Address** | The domain for Strix itself, for example `strix.example.org`. Strix shows the required DNS record |
-| **5. Set up** | Strix issues the certificate and is reachable over HTTPS afterwards |
-
-Everything else has its own page: email under "Notifications", DNS providers under "DNS", your own ACME server under "Certificates".
-
-When you then open Strix at its own address for the first time, a dialog offers to set up a passkey or a second factor. Only there, because your password manager then saves the sign-in for the right address.
-
-If a step fails, the account stays. You can change your input and try again,
-or continue later: the overview reminds you.
-
-**Afterwards:** "Create target" asks for two things: the domain and the service
-behind it. Strix takes care of certificate and configuration.
-
-> [!TIP]
-> To try things out without using your Let's Encrypt rate limits, set
-> `STRIX_ACME_SERVER=letsencrypt_test` in `.env`. The certificates are not
-> trusted then, but every step can be tested.
-
-## Configuration
-
-All settings in `.env` next to `docker-compose.yml` are optional. A template
-with explanations is in [`.env.example`](.env.example) (comments in German).
-After a change: `docker compose up -d`.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `STRIX_PORT` | `7080` | Port of the web interface |
-| `STRIX_BIND` | `0.0.0.0` | Address the web interface listens on. With `127.0.0.1` it is only reachable through its domain |
-| `STRIX_STORAGE` | `./data` | Folder for all data on the server |
-| `TZ` | `Europe/Berlin` | Time zone for display and scheduled updates |
-| `STRIX_ACME_SERVER` | `letsencrypt` | Default certificate authority: `letsencrypt`, `letsencrypt_test`, `zerossl` or the URL of an ACME directory. An ACME server set under "General" takes precedence |
-| `HAPROXY_IMAGE` | `haproxy:3.4.9` | HAProxy image. Strix never replaces an image from another repository |
-| `STRIX_IMAGE` | `ghcr.io/tjorvenhu/strix:latest` | Strix image |
-
-Everything else is configured in the web interface, under "Settings" and
-"Access".
-
-## Protection rules
-
-HAProxy can reject unwanted requests by itself, without another container. The
-rules are under "Security, Protection rules". **Everything is off until you
-switch it on.**
-
-| Rule | What it does |
-|---|---|
-| **Attack patterns** | Rejects requests with 403 that look like a break-in: paths such as `/.env` and `/.git`, attempts to leave the directory, known attacks in the parameters, scanners that name themselves. "Log only" writes hits to the log and rejects nothing |
-| **Temporary bans** | Bans an address for 10 minutes, 1 hour or 24 hours after several hits |
-| **Suspicious behavior** | Bans addresses that guess passwords (many failed logins) or look for vulnerabilities (many pages that do not exist) |
-| **Public blocklists** | Rejects addresses listed by [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/), by [blocklist.de](https://www.blocklist.de/) or in the list of [Tor exits](https://check.torproject.org/). Strix fetches every list you switch on once a day |
-| **Bot check** | New visitors first solve a small computing task in the browser: for selected targets, during surges or for everyone |
-
-> [!WARNING]
-> **The protection rules are experimental.** They can also lock out wanted
-> visitors. Several people behind one connection count together. Anything without
-> JavaScript fails the bot check, including apps, APIs and search engines. You
-> can enter exceptions for single paths on the same page.
-
-**Switch everything off at once:** the "Experimental features" switch under
-"General". It takes the protection rules out of HAProxy and lifts their bans. The
-settings are kept for later.
-
-**Limits:** path, parameters and user agent are checked, not the body of a
-request, for example a submitted form. The protection rules are not a full WAF.
-Details are in [`docs/schutzregeln.md`](docs/schutzregeln.md) (German).
-
-## Control with Claude (MCP)
-
-Strix ships an MCP server. You can control it from Claude (Claude Code, Claude
-Desktop, claude.ai) and other MCP clients: list, create, change and remove
-targets, TCP forwards and groups, and read certificates, system status,
-statistics and DNS zones.
-
-1. In Strix, create an API key under **"API & MCP"**. These are the same keys as
-   for the API.
-2. Connect your client, for Claude Code for example:
-
-   ```bash
-   claude mcp add --scope user --transport http strix https://strix.example.org/api/mcp \
-     --header "Authorization: Bearer strix_…"
-   ```
-
-Ready-made configurations for other clients are on the same page in Strix, ready
-to copy. Details in [`docs/mcp.md`](docs/mcp.md) (German).
-
-> [!WARNING]
-> Every tool runs with all permissions of the key: it can remove targets, install
-> updates, restart HAProxy and change settings. Only give a key to clients you
-> trust with that.
-
-> [!NOTE]
-> Claude Desktop and claude.ai connect from Anthropic's cloud, so Strix must be
-> reachable over HTTPS from the internet. Claude Code connects from your own
-> machine and works on a private network too.
-
-## Architecture
+## How it works
 
 Three containers and one folder for the data:
 
 ```mermaid
 flowchart LR
     Visitors([Visitors]) -->|80, 443| HAProxy
-    Admin([You in the browser]) -->|7080 or via its own domain| Strix
+    Admin([You in the browser]) -->|its own domain or port 7080| Strix
 
     subgraph Server["Your server"]
-        HAProxy["strix-haproxy<br/>official HAProxy image"]
-        Strix["strix<br/>web interface, acme.sh"]
-        Postgres[("strix-postgres<br/>no network")]
-        Data[("data/")]
+        HAProxy["<b>strix-haproxy</b><br/>official HAProxy image"]
+        Strix["<b>strix</b><br/>interface and certificates"]
+        Postgres[("<b>strix-postgres</b><br/>no network")]
     end
 
-    Strix -->|Docker socket: check, reload, updates| HAProxy
+    Strix -->|check, reload| HAProxy
     Strix -->|Unix socket| Postgres
     HAProxy --> Targets([Your services])
-    Strix --- Data
-    HAProxy --- Data
 ```
 
-| Container | Role |
+If Strix stops, HAProxy keeps running and your websites stay reachable. Only new sign-ins in front of websites for selected users then wait for Strix. Anyone already signed in still gets through.
+
+| Folder in `data/` | Contents |
 |---|---|
-| `strix` | The web interface. Writes `haproxy.cfg`, fetches certificates with acme.sh, collects statistics |
-| `strix-haproxy` | The official HAProxy image. Accepts traffic on ports 80 and 443 |
-| `strix-postgres` | The database: accounts, settings, history. No network, reachable only through a Unix socket |
+| `haproxy/` | Configuration, certificates, error pages, blocklists |
+| `strix/` | Keys and secrets of Strix |
+| `acme/` | Accounts at the certificate authorities, renewal state |
+| `postgres/` | Accounts, settings, history |
+| `log/` | HAProxy log, source of the statistics |
 
-<details>
-<summary><b>What is inside <code>data/</code></b></summary>
+**Built on:** Next.js, TypeScript, PostgreSQL, HAProxy 3.4.
 
-| Subfolder | Contents |
-|---|---|
-| `strix/` | Keys and secrets of Strix. The key in there must never change |
-| `haproxy/` | `haproxy.cfg`, certificates, error pages |
-| `acme/` | acme.sh with account and renewal entries |
-| `postgres/` | The database |
-| `log/` | The HAProxy log, source of the statistics |
-| `run/` | Sockets of HAProxy and Postgres |
+## How Strix is made
 
-</details>
+Strix is developed with **[Claude Code](https://claude.com/claude-code)** by Anthropic. Contributions by Claude carry the note `Co-Authored-By: Claude` in the Git history.
 
-## Operations
+What is made with AI has to pass the same checks as any other code. Before every release, these run automatically:
 
-### Updating
+- more than 3000 tests, plus type checking and a linter
+- checks against real HAProxy in several versions: configuration, sign-in, protection rules, error pages
+- issuing certificates against a test server for ACME (Pebble) and a real name server (BIND)
 
-In the web interface under **"Updates"**. Only Strix itself is updated. Every
-Strix release ships fixed, tested versions of HAProxy and acme.sh and switches
-both to them after starting. New versions of these components therefore arrive
-with the next Strix update, not on their own. A new HAProxy checks the existing
-configuration before the switch. If it does not start, the old one keeps
-running.
-
-**Automatically:** once a day at a fixed time, Strix installs a new image of
-itself if there is one (default: on). The interface is unreachable for about a
-minute, HAProxy for a few seconds.
-
-If you run HAProxy from your own image (`HAPROXY_IMAGE` in `.env`), Strix does
-not replace that container. A newer version installed by hand stays as well.
-
-Manually:
-
-```bash
-cd /opt/strix
-docker compose pull && docker compose up -d
-```
-
-**Installations from before the project was renamed** keep running with their old
-Compose file after an image update. The current install script switches
-containers, folder (now `/opt/strix`) and `.env` over. A folder you chose yourself
-stays. Your targets are briefly unreachable during the switch.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh
-```
-
-Metrics and API fields already have new names after the image update, metrics
-start with `strix_`. You have to adjust dashboards, alerts and scripts that use
-the old names. The new names are in [`docs/strix-api.md`](docs/strix-api.md)
-(German).
-
-If you used CrowdSec, it is taken out of `haproxy.cfg` on the first start, and its data stays in `data/crowdsec` until you delete it.
-The install script removes its two containers.
-
-### Backups
-
-Under **"Backup"**, set a folder on the server. Strix then backs up daily or on
-demand: database, keys, HAProxy with certificates, and acme.sh.
-
-**Encryption:** on the same page, under "Encryption", enter a backup
-passphrase. From then on Strix encrypts every archive with gpg (AES-256), and
-the file is named `….tar.gz.gpg`. This is recommended whenever the folder is on
-a network share or another server.
-
-> [!WARNING]
-> The archive contains private keys. Without a backup passphrase it is not
-> encrypted: store it only where nobody but you has access. With a backup
-> passphrase: a backup cannot be restored without it. It is not part of any
-> archive, so keep it separate from the server.
-
-### Restoring
-
-**From the web interface:** under "Backup", card "Restore backup". Pick an
-archive or upload one, for example when moving to a new server. Strix decrypts
-an encrypted archive with the stored backup passphrase and asks for it if none
-is stored or it does not match. Strix backs up the current state first and
-restores it if a step fails.
-
-<details>
-<summary><b>Manually</b>, when Strix is not running</summary>
-
-On a server with Docker, in a folder with `docker-compose.yml` where Strix is
-not running yet. Here `/opt/strix`, with the backup in `/srv/strix-backup`:
-
-```bash
-cd /opt/strix
-
-# 1. Unpack the archive
-mkdir /tmp/strix-restore
-tar -xzf /srv/strix-backup/strix-backup-YYYYMMDD-HHMMSS.tar.gz -C /tmp/strix-restore
-
-#    For an encrypted archive (….tar.gz.gpg), decrypt it first instead:
-#    read -rsp 'Backup passphrase: ' KEY && echo
-#    printf '%s\n' "$KEY" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
-#      -o /tmp/strix-backup.tar.gz -d /srv/strix-backup/strix-backup-YYYYMMDD-HHMMSS.tar.gz.gpg
-#    unset KEY
-#    tar -xzf /tmp/strix-backup.tar.gz -C /tmp/strix-restore && rm /tmp/strix-backup.tar.gz
-
-# 2. Start only the database and import it
-docker compose up -d --wait postgres
-docker exec -i strix-postgres psql -U strix -d strix -q -v ON_ERROR_STOP=1 < /tmp/strix-restore/database.sql
-
-# 3. Put keys, HAProxy and acme.sh into the data folder
-mkdir -p data/strix data/haproxy data/acme
-cp -a /tmp/strix-restore/data/. data/strix/
-cp -a /tmp/strix-restore/haproxy/. data/haproxy/
-cp -a /tmp/strix-restore/.acme.sh/. data/acme/
-rm -rf /tmp/strix-restore
-
-# 4. Start
-docker compose up -d
-```
-
-Accounts, settings, targets and certificates are back afterwards.
-
-</details>
-
-### Moving the data
-
-To put the data folder somewhere else:
-
-```bash
-cd /opt/strix
-docker compose down
-mv data /srv/strix-data
-echo "STRIX_STORAGE=/srv/strix-data" >> .env
-docker compose up -d
-```
-
-Moving to another server is easiest with a backup: install Strix there and
-upload the archive under "Backup".
-
-### High availability
-
-Two servers, each with a complete installation. One is the primary node, where
-changes are made. The other is a replica: after every change it receives
-`haproxy.cfg`, certificates, error pages and the acme.sh state, and serves
-traffic with them when the primary node fails. Accounts, settings, DNS zones and
-API keys are transferred as well.
-
-First switch on enterprise mode under "General" on both servers, then "Sync"
-appears in the sidebar.
-
-1. On the second server, choose the role "Replica" under "Sync" and create a
-   pairing key.
-2. On the first server, choose the role "Primary node" under "Sync" and add
-   the replica with its address (`http://<IP>:7080`) and the key.
-
-The transfer is encrypted with the pairing key, even without HTTPS. None of this
-can be changed on the replica. The first sync also replaces its accounts: from
-then on you sign in there with an account of the primary node.
-
-> [!IMPORTANT]
-> Strix syncs, it does not fail over. Which server holds the shared address is
-> decided by keepalived or a load balancer in front. Statistics, logs, audit log,
-> backups and updates stay per server, and so do the temporary bans of the
-> protection rules. Setup, a keepalived example and all limits:
-> [`docs/hochverfuegbarkeit.md`](docs/hochverfuegbarkeit.md) (German).
-
-### Forgotten password
-
-If the Strix address and an SMTP account are set up, the login page sends a link
-by email. If the authenticator app is lost, one of the recovery codes replaces
-the code from the app when signing in ("Use a recovery code"). Afterwards, create
-new codes under "Account" or set up the second factor again. If the codes are
-gone too, or there is no email, run on the server:
-
-```bash
-docker exec -it strix strix-admin reset-password admin@example.org
-```
-
-This sets a new password, turns off the account's second factor (its recovery
-codes become invalid) and removes its passkeys. `docker exec -it strix strix-admin users` lists all accounts.
-
-### Uninstall
-
-**With the script:** it shows what it removes and asks first. With
-`--keep-data` the data stays.
-
-```bash
-sh /opt/strix/install.sh --uninstall
-```
-
-**With Compose only:**
-
-```bash
-cd /opt/strix
-docker compose down
-cd / && rm -rf /opt/strix   # also deletes all data and certificates
-docker image prune -a      # optional: remove images that are no longer used
-```
-
-Docker itself and other containers stay untouched in both cases.
+The guidelines Claude follows here are public in [`CLAUDE.md`](CLAUDE.md) (German). Strix is an independent project and not a product of Anthropic.
 
 ## Security
 
-What you should know before running Strix in production:
+Three things before you go into production:
 
-1. **Close port 7080.** As long as the web interface has no domain of its own,
-   it speaks unencrypted HTTP on port 7080. Open it in your firewall only for
-   your own address. Once Strix is reachable through its domain:
+1. **Close port 7080** once Strix runs on its own domain. Until then, the interface is unencrypted there.
 
    ```bash
    echo "STRIX_BIND=127.0.0.1" >> .env && docker compose up -d
    ```
 
-   Port 7080 is then no longer reachable from outside.
-2. **The Docker socket is mounted.** Strix uses it to check the configuration,
-   read logs and install updates. Anyone who can log in to Strix therefore has
-   access to the server. Hand out accounts accordingly and enable the second
-   factor.
-3. **The data folder contains private keys.** The install script makes it
-   readable for root only. For options 1 and 3, one command after the first
-   start does the same:
+2. **Hand out admin accounts sparingly and turn on the second factor.** Strix has access to the Docker socket. Anyone who manages Strix therefore has access to the server. Accounts for websites only cannot open the interface.
+3. **Protect the data folder.** It contains private keys. The install script takes care of it, otherwise: `chmod 700 /opt/strix/data`.
 
-   ```bash
-   chmod 700 /opt/strix/data
-   ```
-4. **Strix does not open firewalls.** A TCP forward is only reachable from
-   outside once the server's firewall and your provider's firewall allow the
-   port.
-
-Found a security issue? Please do not open a public issue, follow
-[`SECURITY.md`](SECURITY.md) instead.
-
-## Troubleshooting
-
-<details>
-<summary><b>Port 80 or 443 is already in use</b></summary>
-
-Another web server is listening. To find out which one:
-
-```bash
-ss -tlnp | grep -E ':(80|443)\s'
-```
-
-Often it is a preinstalled Apache or nginx. Stop and disable it, for example
-with `systemctl disable --now apache2`. Then `docker compose up -d`.
-
-</details>
-
-<details>
-<summary><b>The web interface does not open</b></summary>
-
-1. Are the containers running? `docker compose ps`
-2. What does Strix say? `docker compose logs --tail 100 strix`
-3. Does the firewall allow port 7080? Many providers have an additional
-   firewall in their console.
-4. Did you set `STRIX_BIND=127.0.0.1` and the domain no longer works? Remove the
-   line from `.env` and run `docker compose up -d`. The web interface is then
-   reachable on port 7080 again.
-
-</details>
-
-<details>
-<summary><b>A certificate cannot be issued</b></summary>
-
-- **Does the domain point to this server?** The target dialog shows what it
-  resolves to. A new DNS record can take a few minutes.
-- **Is port 80 reachable from the internet?** Let's Encrypt validates through
-  it. If the server is only on your private network, there are three ways: a DNS
-  provider with an API (Cloudflare, Hetzner, your own name server over RFC 2136,
-  Infoblox), your own ACME server on the network, or uploaded certificates. All of it is
-  under "Certificates": uploads in the first tab, DNS provider, ACME server and
-  source under "Issuance". Your own ACME server and name servers appear in
-  enterprise mode ("General").
-- **Too many attempts?** Let's Encrypt limits failed requests. Use
-  `STRIX_ACME_SERVER=letsencrypt_test` for testing.
-- The steps of every operation, with the exact message, are under "Logs".
-
-</details>
-
-<details>
-<summary><b>Does Strix run on Docker Desktop for Mac or Windows?</b></summary>
-
-No. Strix and HAProxy need the host network (`network_mode: host`), which only
-exists on Linux. For development there is a separate stack that also runs on
-Docker Desktop, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-</details>
-
-<details>
-<summary><b>I already have a <code>haproxy.cfg</code></b></summary>
-
-Read it in under "Targets", "Import configuration". A preview shows what will
-be taken over. Anything that cannot be mapped exactly is listed with its line
-and the reason.
-
-</details>
+Strix does not open firewalls. Found a vulnerability? Please do not open a public issue, follow [`SECURITY.md`](SECURITY.md) instead.
 
 ## Documentation
 
-The detailed documentation is in [`docs/`](docs) and written in German. It
-explains for almost every decision why it was made.
+Apart from the installation guide, the documentation is written in German.
 
 | Document | Contents |
 |---|---|
-| [`docs/betrieb.md`](docs/betrieb.md) | Containers, volumes, updates, database, initial setup, backups, outbound connections and proxy |
-| [`docs/reverse-proxy.md`](docs/reverse-proxy.md) | Targets, groups, certificates, wildcards, access rules, error pages, statistics, import |
-| [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) | The API for scripts and other services |
-| [`docs/mcp.md`](docs/mcp.md) | The MCP server for Claude and other clients |
-| [`docs/dns.md`](docs/dns.md) | DNS at Cloudflare, Hetzner, your own name server (RFC 2136) and Infoblox |
-| [`docs/schutzregeln.md`](docs/schutzregeln.md) | Protection rules: attack patterns, temporary bans, bot check, limits |
-| [`docs/protokoll.md`](docs/protokoll.md) | Audit log: reading, export, forwarding to a SIEM (syslog, HTTP), retention |
-| [`docs/hochverfuegbarkeit.md`](docs/hochverfuegbarkeit.md) | High availability: primary node and replicas, sync, shared address, limits |
-| [`docs/i18n.md`](docs/i18n.md) | Translations of the web interface |
+| [Installation and operations](docs/installation.en.md) | All ways to install, settings, updates, backups, moving, troubleshooting |
+| [Protection rules](docs/schutzregeln.md) | What is recognized, bans, bot check, limits |
+| [High availability](docs/hochverfuegbarkeit.md) | A second server as standby |
+| [DNS](docs/dns.md) | Cloudflare, Hetzner, your own name server, Infoblox |
+| [API](docs/reverse-proxy-api.md) and [MCP](docs/mcp.md) | Control Strix from scripts and AI clients |
+| [Audit log](docs/protokoll.md) | Reading, export, forwarding to a SIEM |
+| [Reverse proxy](docs/reverse-proxy.md) and [Operations](docs/betrieb.md) | How Strix works inside and why |
 
 ## Contributing
 
-Bug reports and ideas are welcome as an [issue](https://github.com/tjorvenhu/strix/issues).
-How to develop Strix locally, run the tests and build the image is described in
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+Bug reports and ideas are welcome as an [issue](https://github.com/tjorvenhu/strix/issues), changes as a pull request. How to run, test and build Strix locally is described in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 
-Copyright (C) 2026 Tjorven Hüther
-
-Strix is free software under the [GNU Affero General Public License,
-version 3](LICENSE) (AGPL-3.0). Anyone may use, modify and share Strix. If you
-distribute a modified version or offer it to others over a network, you must
-make the source code of that version available to them under the same license.
-There is no warranty.
+Copyright (C) 2026 Tjorven Hüther. Strix is free software under the [GNU Affero General Public License, version 3](LICENSE). You may use, modify and share Strix. If you distribute a modified version or offer it to others over a network, you must make its source code available under the same license. There is no warranty.
 
 <details>
-<summary><b>Third-party licenses</b></summary>
+<summary><b>Third-party licenses and trademarks</b></summary>
 
-- The bundled country table comes from [DB-IP](https://db-ip.com)
-  ("IP to Country Lite", CC BY 4.0). Strix fetches new versions from there.
+- The bundled country table comes from [DB-IP](https://db-ip.com) ("IP to Country Lite", CC BY 4.0). Strix fetches new versions from there.
 - The flags come from [`flag-icons`](https://github.com/lipis/flag-icons) (MIT).
-- The Hetzner and Cloudflare logos come from
-  [Simple Icons](https://simpleicons.org) (CC0). The trademarks belong to their
-  owners. Strix is not affiliated with either of them.
-- Infoblox and BIND are trademarks of their owners. Strix talks to their
-  interfaces and is not affiliated with either of them.
-- HAProxy is a trademark of its owner. Its logo appears in the web interface only
-  to identify the program. Strix is not affiliated with the owner.
+- The Hetzner and Cloudflare logos come from [Simple Icons](https://simpleicons.org) (CC0).
+- HAProxy, Hetzner, Cloudflare, Infoblox, BIND, Claude and Anthropic are trademarks of their owners. Strix is not affiliated with any of them.
 
 </details>

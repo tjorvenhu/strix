@@ -23,6 +23,7 @@ import MetricChart, { ChartCard } from '@/components/systems/MetricChart';
 import { seriesColor } from '@/lib/systems/series';
 import LiveTraffic from '@/components/reverse-proxy/LiveTraffic';
 import TrafficSheet, { type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
+import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import { statusColor, statusName, type Dimension } from '@/lib/haproxy/traffic-detail';
 import type { ChartPoint } from '@/lib/systems/series';
 import { MISSING, formatBytes, formatCount, formatDateTime, formatShare, formatTime, msgid } from '@/lib/i18n';
@@ -253,6 +254,7 @@ function StatsView() {
     [router]
   );
 
+  const nameOf = useTargetNames();
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -410,7 +412,7 @@ function StatsView() {
             Richtung: er sprang zwei Ebenen und verlor den Zeitraum dazu.
           */}
           <PageHeading
-            title={scope ? t('Statistik: {scope}', { scope }) : t('Statistik')}
+            title={scope ? t('Statistik: {scope}', { scope: nameOf(scope) }) : t('Statistik')}
             back={
               scope
                 ? { label: t('Alle Dienste'), onClick: () => selectScope('') }
@@ -447,7 +449,7 @@ function StatsView() {
                   { value: '', label: t('Alle Dienste') },
                   ...(stats?.services ?? []).map((service) => ({
                     value: service.scope,
-                    label: service.scope,
+                    label: nameOf(service.scope),
                   })),
                 ]}
               />
@@ -718,6 +720,7 @@ function StatsView() {
           {/* ── Die Dienste ── */}
           {!scope && stats && (
             <ServiceTable
+              nameOf={nameOf}
               services={stats.services}
               onSelect={selectScope}
               hours={Number(hours)}
@@ -726,7 +729,7 @@ function StatsView() {
         </>
       )}
 
-      {opening && <TrafficSheet scope={scope} opening={opening} onClose={closeSheet} />}
+      {opening && <TrafficSheet nameOf={nameOf} scope={scope} opening={opening} onClose={closeSheet} />}
     </>
   );
 }
@@ -1060,10 +1063,12 @@ function TrafficSection({
  */
 function ServiceTable({
   services,
+  nameOf,
   onSelect,
   hours,
 }: {
   services: StatsResponse['services'];
+  nameOf: (backend: string) => string;
   onSelect: (scope: string) => void;
   hours: number;
 }) {
@@ -1101,8 +1106,8 @@ function ServiceTable({
       <BarList
         items={services.map((service) => ({
           key: `${service.serverId}|${service.scope}`,
-          label: service.scope,
-          title: service.scope,
+          label: nameOf(service.scope),
+          title: nameOf(service.scope),
           value: service.requests,
         }))}
         onSelect={(key) => onSelect(key.slice(key.indexOf('|') + 1))}

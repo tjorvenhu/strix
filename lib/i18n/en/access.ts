@@ -61,6 +61,7 @@ export const access: Dictionary = {
   'Anmeldung für: {domains}': 'Sign-in for: {domains}',
   'Nur für ausgewählte Benutzer, siehe Zugriff': 'Selected users only, see Access',
   'Nur ausgewählte Benutzer kommen hinein, nach der Anmeldung.': 'Only selected users get in, after signing in.',
+  'Zugriff sperren': 'Block',
   '{name} sperren?': 'Block {name}?',
   'Die Sperre gilt für das ganze Netz {name} und wird ganz aufgehoben.': 'The block covers the whole network {name} and is lifted entirely.',
   'Alle Besucher aus diesem Land bekommen 403, auf jeder Website. Admin-IPs kommen weiter durch.': 'All visitors from this country get a 403 on every website. Admin IPs still get through.',

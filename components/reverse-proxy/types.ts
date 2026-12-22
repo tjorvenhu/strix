@@ -153,9 +153,12 @@ export function servicesInScope(
   proxies: ProxyRow[],
   scope: HaproxyScope
 ): { proxy: ProxyRow; service: HaproxyService }[] {
+  // Nach Namen: in der Datei rückt ein geändertes Ziel ans Ende, auf der Seite soll es stehen bleiben.
+  const nameOf = (service: HaproxyService) => service.domains[0] ?? service.id;
   return proxies.flatMap((proxy) =>
     proxy.services
       .filter((service) => service.scope?.toUpperCase() === scope.toUpperCase())
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
       .map((service) => ({ proxy, service }))
   );
 }

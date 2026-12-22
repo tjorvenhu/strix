@@ -6,7 +6,7 @@ import { visibleGroups, type ProxyRow } from '@/components/reverse-proxy/types';
 function names(groups: Record<string, number>, surface: string | null = null): string[] {
   const proxy = {
     scopes: Object.keys(groups).map((name) => ({ name, slug: name.toLowerCase(), label: name, removable: true })),
-    services: Object.entries(groups).flatMap(([scope, count]) => Array.from({ length: count }, () => ({ scope }))),
+    services: Object.entries(groups).flatMap(([scope, count]) => Array.from({ length: count }, (_, i) => ({ scope, id: `${scope}_${i}`, domains: [`z${i}.example.org`] }))),
     streams: [],
     surface: surface ? { scope: surface } : null,
   } as unknown as ProxyRow;

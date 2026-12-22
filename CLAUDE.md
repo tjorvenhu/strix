@@ -36,6 +36,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | `lib/auth/roles.ts`, `app/api/users/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Zwei Arten von Konten“ |
 | `lib/auth/`, `lib/session.ts`, `lib/two-factor.ts`, `app/api/auth/`, `app/api/account/` | die Köpfe der Dateien: dort steht zu jeder Stelle, warum sie so ist |
 | `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/strix.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
+| `README.md`, `README.en.md`, `docs/installation*.md`, `docs/images/` | Beide Sprachen gemeinsam ändern. Die README zeigt und wirbt, Anleitungen stehen in `docs/installation*.md`. Aufnahmen nur mit Beispieldaten (`example.org`, Dokumentations-IPs) |
 | `lib/i18n/`, jeder Text für Nutzer (Seiten, Meldungen, Datum, Zahlen) | [`docs/i18n.md`](docs/i18n.md): `t()`, `msg()`, Wörterbuch, Glossar |
 
 ## Wie Strix gebaut ist

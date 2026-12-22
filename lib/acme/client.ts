@@ -169,7 +169,7 @@ export class AcmeClient {
       if (res.status < 400) return res;
       const problem = parse<Problem>(res) ?? undefined;
       // Eine verbrauchte Einmalzahl ist kein Fehler: die Antwort bringt die nächste mit.
-      if (problem?.type === 'urn:ietf:params:acme:error:badNonce' && attempt < 4) continue;
+      if (problem?.type === 'urn:ietf:params:acme:error:badNonce' && attempt < 9) continue;
       throw new AcmeError(problemText(problem) || `Der ACME-Server antwortet mit ${res.status}.`, problem?.type ?? null, res.status);
     }
   }

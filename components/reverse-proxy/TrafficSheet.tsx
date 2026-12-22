@@ -128,11 +128,14 @@ function requestSeries(name: string): ChartSeries[] {
 export default function TrafficSheet({
   scope,
   opening,
+  nameOf,
   onClose,
 }: {
   /** Der Dienst, für den die Seite gerade steht. Leer: alle. */
   scope: string;
   opening: TrafficOpening;
+  /** Der Name eines Ziels, wie ihn jemand kennt: seine Domain. */
+  nameOf: (backend: string) => string;
   onClose: () => void;
 }) {
   const { apiFetch } = useApp();
@@ -253,7 +256,7 @@ export default function TrafficSheet({
           )}
           <div className="sheet__heading">
             <h2 className="sheet__title">
-              {last ? <PinLabel pin={last} locale={locale} full /> : scope || t('Alle Zugriffe')}
+              {last ? <PinLabel pin={last} locale={locale} nameOf={nameOf} full /> : nameOf(scope) || t('Alle Zugriffe')}
             </h2>
             <p className="sheet__sub">
               {detail?.from && detail.to
@@ -286,7 +289,7 @@ export default function TrafficSheet({
           <nav className="sheet__trail" aria-label={t('Eingrenzung')}>
             {levels.map((entry, index) => {
               const pin = entry.pins[entry.pins.length - 1];
-              const label = pin ? <PinLabel pin={pin} locale={locale} /> : scope || t('Alle Zugriffe');
+              const label = pin ? <PinLabel pin={pin} locale={locale} nameOf={nameOf} /> : nameOf(scope) || t('Alle Zugriffe');
               const current = index === levels.length - 1;
               return (
                 <span className="sheet__crumb" key={index}>
@@ -347,9 +350,10 @@ export default function TrafficSheet({
               </div>
               <div className="sheet__panel">
                 {tab === 'requests' ? (
-                  <Requests detail={detail} showIp={!filter.ip} onIp={(ip, from) => narrow({ dim: 'ip', value: ip }, from)} />
+                  <Requests detail={detail} nameOf={nameOf} showIp={!filter.ip} onIp={(ip, from) => narrow({ dim: 'ip', value: ip }, from)} />
                 ) : (
                   <Breakdown
+                    nameOf={nameOf}
                     key={tab}
                     dim={tab}
                     detail={detail}
@@ -393,7 +397,7 @@ function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null })
         : country
           ? t('Alle Besucher aus diesem Land bekommen 403, auf jeder Website. Admin-IPs kommen weiter durch.')
           : t('Diese Adresse bekommt 403, auf jeder Website. Aufheben geht jederzeit hier oder unter Zugriff.'),
-      confirmLabel: blocked ? t('Zulassen') : t('Sperren'),
+      confirmLabel: blocked ? t('Zulassen') : t('Zugriff sperren'),
       variant: 'warning',
       onConfirm: async () => {
         const res = await apiFetch('/api/haproxy/blocks', {
@@ -417,14 +421,24 @@ function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null })
       {blocked && <span className="badge-status badge-danger">{t('Gesperrt')}</span>}
       <button type="button" className="btn btn-secondary btn-sm" onClick={ask}>
         {blocked ? <Undo2 size={14} /> : <Ban size={14} />}
-        {blocked ? t('Zulassen') : t('Sperren')}
+        {blocked ? t('Zulassen') : t('Zugriff sperren')}
       </button>
     </span>
   );
 }
 
 /** Der Name einer Eingrenzung. `full`: mit dem, was in der Überschrift Platz hat. */
-function PinLabel({ pin, locale, full = false }: { pin: Pin; locale: Locale; full?: boolean }): ReactNode {
+function PinLabel({
+  pin,
+  locale,
+  nameOf,
+  full = false,
+}: {
+  pin: Pin;
+  locale: Locale;
+  nameOf: (backend: string) => string;
+  full?: boolean;
+}): ReactNode {
   const { t } = useT();
   if (pin.dim === 'country') {
     if (pin.value === NO_COUNTRY) return t('Ohne Land');
@@ -443,7 +457,7 @@ function PinLabel({ pin, locale, full = false }: { pin: Pin; locale: Locale; ful
       </>
     );
   }
-  return pin.dim === 'ip' || pin.dim === 'path' ? <span className="mono">{pin.value}</span> : t(ownTargetName(pin.value) ?? pin.value);
+  return pin.dim === 'ip' || pin.dim === 'path' ? <span className="mono">{pin.value}</span> : nameOf(pin.value);
 }
 
 /** Oben auf jeder Ebene: vier Zahlen, die Statusklassen als ein Band, der Verlauf. */
@@ -527,10 +541,12 @@ function Breakdown({
   dim,
   detail,
   showBackend,
+  nameOf,
   onSelect,
 }: {
   dim: Dimension;
   detail: TrafficDetail;
+  nameOf: (backend: string) => string;
   showBackend: boolean;
   onSelect: (pin: Pin, from?: Element | null) => void;
 }) {
@@ -551,7 +567,8 @@ function Breakdown({
       case 'backend':
         return detail.backends.map((entry) =>
           row(entry.key, entry.count, {
-            label: t(ownTargetName(entry.key) ?? entry.key),
+            label: nameOf(entry.key),
+            text: nameOf(entry.key),
             detail:
               entry.errors > 0
                 ? t('{count} Fehler', { count: formatCount(locale, entry.errors) })
@@ -564,8 +581,8 @@ function Breakdown({
             key: `${entry.backend}\t${entry.key}`,
             label: <span className="mono">{entry.key}</span>,
             title: entry.key,
-            detail: showBackend ? t(ownTargetName(entry.backend) ?? entry.backend) : undefined,
-            text: showBackend ? `${entry.key} ${entry.backend}` : entry.key,
+            detail: showBackend ? nameOf(entry.backend) : undefined,
+            text: showBackend ? `${entry.key} ${nameOf(entry.backend)}` : entry.key,
             pin: { dim, value: entry.key, backend: entry.backend },
           })
         );
@@ -595,7 +612,7 @@ function Breakdown({
       case 'method':
         return detail.methods.map((entry) => row(entry.key, entry.count));
     }
-  }, [dim, detail, showBackend, locale, t]);
+  }, [dim, detail, showBackend, locale, nameOf, t]);
 
   const needle = query.trim().toLowerCase();
   const hits = needle ? rows.filter((entry) => entry.text.toLowerCase().includes(needle)) : rows;
@@ -648,10 +665,12 @@ function badge(status: number | null): string {
 /** Die neuesten Anfragen, eine Zeile je Anfrage. */
 function Requests({
   detail,
+  nameOf,
   showIp,
   onIp,
 }: {
   detail: TrafficDetail;
+  nameOf: (backend: string) => string;
   showIp: boolean;
   onIp: (ip: string, from: Element) => void;
 }) {
@@ -674,7 +693,7 @@ function Requests({
                   {entry.rejection.match && <span className="mono">{entry.rejection.match}</span>}
                 </span>
               )}
-              {entry.backend && !ownTargetName(entry.backend) && <span>{entry.backend}</span>}
+              {entry.backend && !ownTargetName(entry.backend) && <span>{nameOf(entry.backend)}</span>}
               {entry.durationMs !== null && <span>{formatMs(locale, entry.durationMs)}</span>}
               {showIp && (
                 <button

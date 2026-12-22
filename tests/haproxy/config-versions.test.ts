@@ -41,7 +41,7 @@ vi.mock('@/lib/ssh', () => ({
     const sum = () => createHash('sha256').update(files.get(CFG) ?? '').digest('hex');
 
     if (command.includes(SECTION_SEP) || command.startsWith('haproxy -v')) {
-      return out(['HAProxy version 3.4.0-abc 2026/01/01', 'ja', sum(), '', files.get(CFG) ?? ''].join(`\n${SECTION_SEP}\n`));
+      return out(['HAProxy version 3.4.0-abc 2026/01/01', 'ja', sum(), files.get(CFG) ?? ''].join(`\n${SECTION_SEP}\n`));
     }
     // Die Seiten der Passwortsperre: noch keine da, also schreibt der Vorgang sie.
     if (/^'(sha256sum|mkdir)' .*strix-lock/.test(command.split('\n')[0])) return out('');
