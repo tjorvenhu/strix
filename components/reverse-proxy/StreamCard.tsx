@@ -7,7 +7,6 @@ import type { ServiceHealth } from '@/lib/haproxy/config';
 import { STREAM_BALANCE_LABELS, type HaproxyStream } from '@/lib/haproxy/streams';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
-import { findSavedTarget, type SavedTarget } from '@/lib/haproxy/saved-targets';
 
 /**
  * Eine TCP-Weiterleitung als Karte.
@@ -29,12 +28,12 @@ import { findSavedTarget, type SavedTarget } from '@/lib/haproxy/saved-targets';
 
 interface Props {
   stream: HaproxyStream;
-  /** Die hinterlegten Backend-Server, siehe `ServiceCard`. */
-  savedTargets?: SavedTarget[];
   /** Der Eintrag wird gerade geschrieben. Bis das durch ist, steht auf der
    *  Karte noch der ALTE Stand — deshalb sagt sie das auch. */
   pendingPhase?: string | null;
   pendingKind?: 'write' | 'delete';
+  /** Eben angelegt oder geändert: der Rand leuchtet einmal auf. */
+  fresh?: boolean;
   /** Was HAProxys eigene Verbindungsprüfung über die Ziele sagt. `unknown`
    *  heißt: es wurde nicht geprüft, und das ist nicht „in Ordnung". */
   health: ServiceHealth;
@@ -60,9 +59,9 @@ const MAX_TAGS = 2;
 
 export default function StreamCard({
   stream,
-  savedTargets = [],
   pendingPhase,
   pendingKind = 'write',
+  fresh = false,
   health,
   onEdit,
   onDelete,
@@ -136,7 +135,7 @@ export default function StreamCard({
   const hidden = tags.slice(MAX_TAGS);
 
   return (
-    <div className="rp-card">
+    <div className={`rp-card${pending ? ' is-working' : fresh ? ' is-fresh' : ''}`}>
       <div className="rp-card-head">
         <span className="rp-card-icon">
           {pending ? <Loader2 size={20} className="spin" /> : <Cable size={20} />}
@@ -205,20 +204,17 @@ export default function StreamCard({
           <div className="rp-empty-line">{t('kein Ziel eingetragen')}</div>
         ) : (
           stream.servers.map((server) => {
-            // Wie bei einem Dienst: die Adresse statt `server1`, dazu der Name,
-            // wenn sie als Backend-Server hinterlegt ist.
-            const saved = findSavedTarget(server.target, savedTargets);
+            // Wie bei einem Dienst: die Adresse statt `server1`.
             return (
               <div
                 className="rp-row"
                 key={server.name}
-                data-tooltip={saved ? `${saved.name} · ${server.target}` : server.target}
+                data-tooltip={server.target}
               >
                 <span className="rp-row-icon">
                   <Server size={14} />
                 </span>
                 <span className="rp-row-name rp-row-address">{server.target}</span>
-                {saved && <span className="rp-chip">{saved.name}</span>}
               </div>
             );
           })

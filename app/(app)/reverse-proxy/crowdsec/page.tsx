@@ -109,7 +109,6 @@ function CrowdsecView() {
               CrowdSec <ExperimentalBadge />
             </>
           }
-          back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           note={t('WAF, Sperren und Freigaben')}
         />
         <div className="page-actions">

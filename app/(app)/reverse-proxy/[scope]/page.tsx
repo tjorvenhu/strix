@@ -13,12 +13,11 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import { useConfirm } from '@/components/ConfirmDialog';
-import { openRun } from '@/components/runs/runs';
+import { startRun } from '@/components/runs/runs';
 import Select from '@/components/Select';
 import { SkeletonTitle, SkeletonCards } from '@/components/Skeleton';
 import { EntityGrid } from '@/components/EntityCard';
 import ServiceCard, { PendingCard } from '@/components/reverse-proxy/ServiceCard';
-import { useSavedTargets } from '@/components/reverse-proxy/SavedTargetPick';
 import ServiceFormModal from '@/components/reverse-proxy/ServiceFormModal';
 import StreamCard from '@/components/reverse-proxy/StreamCard';
 import StreamFormModal from '@/components/reverse-proxy/StreamFormModal';
@@ -97,7 +96,6 @@ export default function ReverseProxyScopePage({
 function ScopeView({ slug }: { slug: string }) {
   const { apiFetch } = useApp();
   // Einmal für alle Karten der Seite, nicht je Karte.
-  const savedTargets = useSavedTargets();
   const { notify } = useToast();
   const confirm = useConfirm();
   const router = useRouter();
@@ -135,7 +133,8 @@ function ScopeView({ slug }: { slug: string }) {
    * Unterscheider: es sind zwei Formulare, und ein gemeinsamer Typ hieße, in
    * jedem Zweig zu prüfen, welche Hälfte gerade gefüllt ist.
    */
-  const [kindDialog, setKindDialog] = useState(false);
+  // `?neu=1`: „Ziel anlegen“ auf der Seite „Ziele“ führt direkt in die Auswahl.
+  const [kindDialog, setKindDialog] = useState(() => searchParams.get('neu') === '1');
   const [dialog, setDialog] = useState<
     | {
         /** Nur beim Anlegen: welches der drei Formulare aufgeht. Beim
@@ -162,14 +161,12 @@ function ScopeView({ slug }: { slug: string }) {
    * als wäre nichts passiert.
    */
   const [pendingRuns, setPendingRuns] = useState<PendingRun[]>([]);
-  const showRun = (id: string) => openRun({ kind: 'haproxy', id });
 
-  /** Der Vorgang läuft ab jetzt abgekoppelt: sein Fenster geht auf, und nach dem
-   *  Schließen zeigt ihn die Pille unten rechts. Keine Memoisierung, die
+  /** Der Vorgang läuft ab jetzt abgekoppelt: die Karte unten rechts zeigt ihn. Keine Memoisierung, die
    *  Funktion wird nur aus Klick-Handlern gerufen, nie aus einem Effekt. */
-  function startRun(run: PendingRun) {
+  function follow(run: PendingRun) {
     setPendingRuns((current) => addPendingRun(current, run));
-    showRun(run.id);
+    startRun({ kind: 'haproxy', id: run.id, label: run.title });
   }
   /** Welches Schloss gerade umgelegt wird — `<proxyId>:<serviceId>`. */
   const [lockingId, setLockingId] = useState<string | null>(null);
@@ -178,6 +175,8 @@ function ScopeView({ slug }: { slug: string }) {
     null
   );
   const [removing, setRemoving] = useState(false);
+  /** Was der letzte eigene Vorgang geschrieben hat. Seine Karte leuchtet einmal auf. */
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
 
   // Stille Variante, sonst blitzt bei jedem Poll-Takt der Ladebildschirm auf.
   const load = useCallback(
@@ -227,6 +226,11 @@ function ScopeView({ slug }: { slug: string }) {
    * hat. Genau einmal, deshalb das Flag: sonst ginge der Dialog nach jedem
    * Poll-Takt wieder auf.
    */
+  // Aus der Adresse genommen, sonst öffnet ein Neuladen den Dialog noch einmal.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('neu')) router.replace(`/reverse-proxy/${slug}`, { scroll: false });
+  }, [router, slug]);
+
   const [deepLinkHandled, setDeepLinkHandled] = useState(false);
   useEffect(() => {
     if (deepLinkHandled || !requestedService || loading) return;
@@ -330,16 +334,8 @@ function ScopeView({ slug }: { slug: string }) {
         const done = new Set([...finished.map(({ run }) => run.id), ...lost.map((run) => run.id)]);
         for (const id of done) unread.delete(id);
         setPendingRuns((current) => removePendingRuns(current, done));
-        for (const { run, ok } of finished) {
-          notify({
-            variant: ok ? 'success' : 'error',
-            title: run.label,
-            message: ok
-              ? t('Durchgelaufen, HAProxy hat die neue Konfiguration übernommen.')
-              : t('Nicht durchgelaufen. Der erste fehlgeschlagene Schritt steht im Fenster des Laufs.'),
-            action: { label: t('Schritte ansehen'), onClick: () => showRun(run.id) },
-          });
-        }
+        const written = finished.filter(({ run, ok }) => ok && run.kind === 'write').map(({ run }) => run.serviceId);
+        if (written.length > 0) setFresh(new Set(written));
         for (const run of lost) {
           notify({
             variant: 'error',
@@ -352,7 +348,7 @@ function ScopeView({ slug }: { slug: string }) {
       }
     };
 
-    const interval = setInterval(poll, 2000);
+    const interval = setInterval(poll, 700);
     return () => {
       cancelled = true;
       clearInterval(interval);
@@ -414,7 +410,7 @@ function ScopeView({ slug }: { slug: string }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Der Vorgang ist fehlgeschlagen.'));
-      startRun({
+      follow({
         id: data.data.runId,
         label:
           choice === null
@@ -520,7 +516,7 @@ function ScopeView({ slug }: { slug: string }) {
           // (Titel `failedTitle`) und lässt den Dialog offen.
           throw new Error(data.error || t('Das Ziel konnte nicht entfernt werden.'));
         }
-        startRun({
+        follow({
           id: data.data.runId,
           label: t('Ziel „{id}“ entfernen', { id: service.id }),
           serviceId: service.id,
@@ -562,7 +558,7 @@ function ScopeView({ slug }: { slug: string }) {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || t('Die TCP-Weiterleitung konnte nicht entfernt werden.'));
-        startRun({
+        follow({
           id: data.data.runId,
           label: t('TCP-Weiterleitung „{id}“ entfernen', { id: stream.id }),
           serviceId: stream.id,
@@ -622,8 +618,8 @@ function ScopeView({ slug }: { slug: string }) {
       // Liste, bis der nächste Takt sie abholt.
       const runIds: string[] = data.data.runs.map((r: { runId: string }) => r.runId);
       handOverScopeRun({ name: page.scope, runIds, action: 'remove' });
-      // Das Fenster hängt am Rahmen und bleibt über den Seitenwechsel offen.
-      if (runIds[0]) showRun(runIds[0]);
+      // Die Karte hängt am Rahmen und bleibt über den Seitenwechsel stehen.
+      if (runIds[0]) startRun({ kind: 'haproxy', id: runIds[0], label: page.title });
       router.push('/reverse-proxy');
     } catch (err) {
       notify({
@@ -726,7 +722,7 @@ function ScopeView({ slug }: { slug: string }) {
               <>
                 {page.title}
                 <span className="section-count">
-                  {plural(entries.length, { one: '{count} Dienst', other: '{count} Dienste' })}
+                  {plural(entries.length, { one: '{count} Ziel', other: '{count} Ziele' })}
                 </span>
               </>
             ) : (
@@ -904,7 +900,6 @@ function ScopeView({ slug }: { slug: string }) {
                       key={`${proxy.$id}:${service.id}`}
                       proxy={proxy}
                       service={service}
-                      savedTargets={savedTargets}
                       busy={lockingId === `${proxy.$id}:${service.id}`}
                       health={proxy.health[service.id] ?? 'unknown'}
                       pendingPhase={run ? (run.phase ?? msgid('Wird geschrieben')) : null}
@@ -912,6 +907,7 @@ function ScopeView({ slug }: { slug: string }) {
                       // macht jede Karte kurz „pending", und die dürfte dabei
                       // nicht rot werden, weil daneben etwas gelöscht wird.
                       pendingKind={run?.kind ?? 'write'}
+                      fresh={fresh.has(service.id)}
                       onToggleLock={() => toggleLock(proxy, service)}
                       onEdit={() => setDialog({ kind: null, edit: { proxy, service } })}
                       onDelete={() => handleDelete(proxy, service)}
@@ -947,10 +943,10 @@ function ScopeView({ slug }: { slug: string }) {
                 <StreamCard
                   key={`${proxy.$id}:${stream.id}`}
                   stream={stream}
-                  savedTargets={savedTargets}
                   health={proxy.health[stream.id] ?? 'unknown'}
                   pendingPhase={run ? (run.phase ?? msgid('Wird geschrieben')) : null}
                   pendingKind={run?.kind ?? 'write'}
+                  fresh={fresh.has(stream.id)}
                   onEdit={() => setStreamDialog({ edit: { proxy, stream } })}
                   onDelete={() => handleDeleteStream(proxy, stream)}
                 />
@@ -1012,7 +1008,7 @@ function ScopeView({ slug }: { slug: string }) {
           onClose={() => setDialog(null)}
           onStarted={(run) => {
             setDialog(null);
-            startRun({ ...run, kind: 'write', phase: null, steps: [] });
+            follow({ ...run, kind: 'write', phase: null, steps: [] });
           }}
         />
       )}
@@ -1025,7 +1021,7 @@ function ScopeView({ slug }: { slug: string }) {
           onClose={() => setStreamDialog(null)}
           onStarted={(run) => {
             setStreamDialog(null);
-            startRun({ ...run, kind: 'write', phase: null, steps: [] });
+            follow({ ...run, kind: 'write', phase: null, steps: [] });
           }}
         />
       )}

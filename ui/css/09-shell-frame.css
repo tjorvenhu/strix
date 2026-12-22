@@ -86,7 +86,8 @@
   height: var(--shell-topbar-height);
   padding: 0 1rem 0 0.625rem;
   border-bottom: 1px solid var(--border);
-  background: light-dark(var(--surface), var(--bg));
+  background: color-mix(in srgb, light-dark(var(--surface), var(--bg)) 82%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
 }
 
 .shell-topbar__logo {
@@ -141,7 +142,7 @@
   background: var(--text-tertiary);
 }
 
-.shell-status__dot--ok { background: var(--success); }
+.shell-status__dot--ok { background: var(--success); animation: status-pulse 2.6s ease-out infinite; }
 .shell-status__dot--warning { background: var(--warning); }
 .shell-status__dot--danger { background: var(--danger); }
 .shell-status__dot--unknown { background: var(--text-tertiary); }
@@ -252,8 +253,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.5rem 0 1rem;
+  gap: 0.625rem;
+  padding: 0.75rem 0.625rem 1rem;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -288,8 +289,8 @@
   align-items: center;
   gap: 0.5rem;
   width: 100%;
-  min-height: 2rem;
-  padding: 0 0.875rem 0 1rem;
+  min-height: 1.875rem;
+  padding: 0 0.5rem 0 0.75rem;
   border: 0;
   background: none;
   color: var(--text-tertiary);
@@ -352,6 +353,7 @@
 .shell-nav__list {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -370,8 +372,9 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-height: 2.25rem;
-  padding: 0.25rem 1rem;
+  min-height: 2.125rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius);
   color: var(--text-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -400,10 +403,26 @@
 .shell-nav__pill {
   position: absolute;
   inset: 0;
-  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
   background: light-dark(var(--accent-light), var(--secondary));
   pointer-events: none;
 }
+
+.shell-nav__pill::before {
+  content: "";
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  left: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+/* Das Symbol des aktiven Eintrags trägt den Akzent, beim Zeigen rückt es eine Spur. */
+.shell-nav__item svg { transition: transform var(--shell-base) var(--shell-ease), color var(--shell-fast); }
+.shell-nav__item:hover svg { transform: scale(1.1); }
+.shell-nav__item--active svg { color: var(--accent); }
 
 .shell-nav__item--active,
 .shell-nav__item--active:hover {

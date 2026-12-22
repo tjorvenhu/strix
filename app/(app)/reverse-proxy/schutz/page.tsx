@@ -261,8 +261,9 @@ export default function ShieldPage() {
 
       {form && (
         <div className="hapm-fit">
-          <div className="hapm-main-side">
-            <div className="hapm-stack">
+          <div className="hapm-stack">
+            {/* Links die Regel, rechts daneben, wen sie gerade trifft. */}
+            <div className="hapm-cols">
               <section className="card">
                 <div className="card-header">
                   <div>
@@ -336,106 +337,6 @@ export default function ShieldPage() {
                   </div>
                 )}
               </section>
-
-              <section className="card">
-                <div className="card-header">
-                  <div>
-                    <h2 className="card-title">
-                      <Bot size={16} strokeWidth={1.5} />
-                      {t('Bot-Prüfung')}
-                      <InfoHint
-                        text={t(
-                          'Der Browser löst eine kleine Rechenaufgabe und merkt sich das Ergebnis in einem Cookie, das vier bis acht Stunden und nur für sein Netz gilt. Es geht nichts an einen fremden Dienst. Programme ohne JavaScript kommen nicht durch.'
-                        )}
-                      />
-                    </h2>
-                    <p className="card-subtitle">{t(BOT_TEXT[form.bot])}</p>
-                  </div>
-                  <Segments label={t('Bot-Prüfung')} value={form.bot} options={BOT_OPTIONS} onChange={(bot) => change({ bot })} />
-                </div>
-                {form.bot === 'always' && (
-                  <div className="alert alert-warning">
-                    <span>
-                      {t(
-                        'Auch Apps, Suchmaschinen und Schnittstellen kommen dann nicht mehr durch. Deren Pfade unten eintragen, sonst fallen sie aus.'
-                      )}
-                    </span>
-                  </div>
-                )}
-                <div className="form-row">
-                  <div className="form-group">
-                    <span className="form-label">{t('Schwierigkeit')}</span>
-                    <Select
-                      value={form.difficulty}
-                      onChange={(difficulty) => change({ difficulty: difficulty as BotDifficulty })}
-                      options={DIFFICULTY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
-                    />
-                  </div>
-                  {form.bot === 'surge' && (
-                    <div className="form-group">
-                      <label className="form-label" htmlFor="shield-surge">
-                        {t('Ab Anfragen pro Sekunde')}
-                      </label>
-                      <input
-                        id="shield-surge"
-                        className="form-input"
-                        type="number"
-                        min={SURGE_RATE.min}
-                        max={SURGE_RATE.max}
-                        value={form.surgeRate}
-                        onChange={(event) => change({ surgeRate: event.target.value })}
-                      />
-                    </div>
-                  )}
-                </div>
-              </section>
-
-              <section className="card">
-                <div className="card-header">
-                  <div>
-                    <h2 className="card-title">
-                      <Route size={16} strokeWidth={1.5} />
-                      {t('Pfade ohne Prüfung')}
-                    </h2>
-                    <p className="card-subtitle">{t('Anfang der Adresse, etwa /api/webhook. Gilt für alle Ziele.')}</p>
-                  </div>
-                </div>
-                <div className="form-list">
-                  {form.freePaths.map((path, index) => (
-                    <div className="form-list-row" key={index}>
-                      <input
-                        className="form-input mono"
-                        value={path}
-                        placeholder="/api/"
-                        aria-label={t('Pfad {index}', { index: index + 1 })}
-                        onChange={(event) =>
-                          change({ freePaths: form.freePaths.map((entry, i) => (i === index ? event.target.value : entry)) })
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon btn-sm"
-                        aria-label={t('Entfernen')}
-                        onClick={() => {
-                          const rest = form.freePaths.filter((_, i) => i !== index);
-                          change({ freePaths: rest.length > 0 ? rest : [''] });
-                        }}
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                  ))}
-                  <div>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => change({ freePaths: [...form.freePaths, ''] })}>
-                      <Plus size={14} />
-                      {t('Pfad hinzufügen')}
-                    </button>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            <div className="hapm-side">
               <section className="card">
                 <div className="card-header">
                   <h2 className="card-title">
@@ -491,13 +392,66 @@ export default function ShieldPage() {
                   </div>
                 )}
               </section>
-
+            </div>
+            <div className="hapm-cols">
+              <section className="card">
+                <div className="card-header">
+                  <div>
+                    <h2 className="card-title">
+                      <Bot size={16} strokeWidth={1.5} />
+                      {t('Bot-Prüfung')}
+                      <InfoHint
+                        text={t(
+                          'Der Browser löst eine kleine Rechenaufgabe und merkt sich das Ergebnis in einem Cookie, das vier bis acht Stunden und nur für sein Netz gilt. Es geht nichts an einen fremden Dienst. Programme ohne JavaScript kommen nicht durch.'
+                        )}
+                      />
+                    </h2>
+                    <p className="card-subtitle">{t(BOT_TEXT[form.bot])}</p>
+                  </div>
+                  <Segments label={t('Bot-Prüfung')} value={form.bot} options={BOT_OPTIONS} onChange={(bot) => change({ bot })} />
+                </div>
+                {form.bot === 'always' && (
+                  <div className="alert alert-warning">
+                    <span>
+                      {t(
+                        'Auch Apps, Suchmaschinen und Schnittstellen kommen dann nicht mehr durch. Deren Pfade unten eintragen, sonst fallen sie aus.'
+                      )}
+                    </span>
+                  </div>
+                )}
+                <div className="form-row">
+                  <div className="form-group">
+                    <span className="form-label">{t('Schwierigkeit')}</span>
+                    <Select
+                      value={form.difficulty}
+                      onChange={(difficulty) => change({ difficulty: difficulty as BotDifficulty })}
+                      options={DIFFICULTY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                    />
+                  </div>
+                  {form.bot === 'surge' && (
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="shield-surge">
+                        {t('Ab Anfragen pro Sekunde')}
+                      </label>
+                      <input
+                        id="shield-surge"
+                        className="form-input"
+                        type="number"
+                        min={SURGE_RATE.min}
+                        max={SURGE_RATE.max}
+                        value={form.surgeRate}
+                        onChange={(event) => change({ surgeRate: event.target.value })}
+                      />
+                    </div>
+                  )}
+                </div>
+              </section>
               <section className="card">
                 <div className="card-header">
                   <h2 className="card-title">{t('Ziele mit Bot-Prüfung')}</h2>
                 </div>
                 {checked.length === 0 ? (
-                  <p className="form-hint">{t('Keins. Einschalten lässt sie sich am Ziel unter „Schutz“.')}</p>
+                  <p className="form-hint">{t('Keins. Einschalten lässt sie sich am Ziel unter „Zugriff und Schutz“.')}</p>
                 ) : (
                   <div className="dash-kv">
                     {checked.map((target) => (
@@ -511,6 +465,49 @@ export default function ShieldPage() {
                 )}
               </section>
             </div>
+            <section className="card">
+              <div className="card-header">
+                <div>
+                  <h2 className="card-title">
+                    <Route size={16} strokeWidth={1.5} />
+                    {t('Pfade ohne Prüfung')}
+                  </h2>
+                  <p className="card-subtitle">{t('Anfang der Adresse, etwa /api/webhook. Gilt für alle Ziele.')}</p>
+                </div>
+              </div>
+              <div className="form-list">
+                {form.freePaths.map((path, index) => (
+                  <div className="form-list-row" key={index}>
+                    <input
+                      className="form-input mono"
+                      value={path}
+                      placeholder="/api/"
+                      aria-label={t('Pfad {index}', { index: index + 1 })}
+                      onChange={(event) =>
+                        change({ freePaths: form.freePaths.map((entry, i) => (i === index ? event.target.value : entry)) })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon btn-sm"
+                      aria-label={t('Entfernen')}
+                      onClick={() => {
+                        const rest = form.freePaths.filter((_, i) => i !== index);
+                        change({ freePaths: rest.length > 0 ? rest : [''] });
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                ))}
+                <div>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => change({ freePaths: [...form.freePaths, ''] })}>
+                    <Plus size={14} />
+                    {t('Pfad hinzufügen')}
+                  </button>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       )}

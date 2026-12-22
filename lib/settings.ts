@@ -72,6 +72,7 @@ const DEFAULTS: SettingsData = {
   certificateSource: 'acme',
   acmeDirectory: null,
   acmeHttpReachable: false,
+  enterprise: false,
   dnsWait: DEFAULT_DNS_WAIT,
   setupStatus: null,
 };
@@ -106,6 +107,7 @@ export function withDefaults(row: Partial<Settings>): SettingsData {
       : DEFAULTS.certificateSource,
     acmeDirectory: typeof merged.acmeDirectory === 'string' && merged.acmeDirectory ? merged.acmeDirectory : null,
     acmeHttpReachable: merged.acmeHttpReachable === true,
+    enterprise: merged.enterprise === true,
     dnsWait: validDnsWait(merged.dnsWait) ? merged.dnsWait : DEFAULTS.dnsWait,
     setupStatus: SETUP_STATUSES.includes(merged.setupStatus as SetupStatus) ? merged.setupStatus : null,
   };
@@ -150,6 +152,7 @@ export function settingsView(settings: Settings): SettingsView {
     certificateSource: settings.certificateSource,
     acmeDirectory: settings.acmeDirectory,
     acmeHttpReachable: settings.acmeHttpReachable,
+    enterprise: settings.enterprise,
     dnsWait: settings.dnsWait,
     setupStatus: settings.setupStatus,
     listenPort: Number.isInteger(port) ? port : null,
@@ -253,6 +256,7 @@ export interface SettingsInput {
   /** `null` heißt: zurück zu Let's Encrypt (oder `HAPM_ACME_SERVER`). */
   acmeDirectory?: string | null;
   acmeHttpReachable?: boolean;
+  enterprise?: boolean;
   /** Sekunden, siehe `Settings.dnsWait`. */
   dnsWait?: number;
   setupStatus?: SetupStatus;
@@ -394,6 +398,7 @@ export function settingsPatch(
     }
     patch.acmeDirectory = url || null;
   }
+  if (input.enterprise !== undefined) patch.enterprise = input.enterprise;
   if (input.acmeHttpReachable !== undefined) {
     if (typeof input.acmeHttpReachable !== 'boolean') {
       throw new ApiError(msg('Der Schalter für HTTP über Port 80 kennt nur an und aus.'));

@@ -15,7 +15,6 @@ export const system: Dictionary = {
   "Der Zugang ließ sich nicht austauschen.": "The access could not be replaced.",
   "Die Domain ließ sich nicht anbinden.": "The domain could not be connected.",
   "Noch keine Domain angebunden": "No domain connected yet",
-  "Dafür braucht es die Domain und den Zugang zu ihrer Zone: einen API-Token von Hetzner oder Cloudflare, einen TSIG-Schlüssel des eigenen Nameservers oder ein Konto bei Infoblox.": "This needs the domain and the access to its zone: an API token from Hetzner or Cloudflare, a TSIG key of your own name server or an account at Infoblox.",
   "Verbunden": "Connected",
   "Nameserver": "Name servers",
   "Zeigen auf {provider}": "Point to {provider}",
@@ -355,14 +354,8 @@ export const system: Dictionary = {
   "Dauer": "Duration",
   "Zeitpunkt": "Time",
   "Ausgelöst von": "Triggered by",
-  "Schnellzugriffe": "Shortcuts",
-  "Domain, Backend und Zertifikat in einem Vorgang.": "Domain, backend, and certificate in one step.",
-  "Anfragen, Statuscodes, Antwortzeiten und wer zugreift.": "Requests, status codes, response times, and who is accessing.",
-  "Jeder Vorgang am Reverse-Proxy mit seinen Schritten.": "Every reverse proxy task with its steps.",
-  "Was für alle Ziele gilt.": "What applies to all targets.",
-  "Neue Abbilder prüfen und einspielen.": "Check for new images and apply them.",
   "Das ließ sich nicht speichern.": "That could not be saved.",
-  "Die Einrichtung ist übersprungen. Adresse und Art der Installation stehen unter „Allgemein“.": "The setup is skipped. The address and the installation type are under “General”.",
+  "Die Einrichtung ist übersprungen. Die Adresse steht unter „Allgemein“, die Ausstellung unter „Zertifikate“.": "The setup is skipped. The address is under “General”, issuance under “Certificates”.",
   "Einrichtung abschließen": "Finish setup",
   "Es fehlt noch Schritt {step} von {total}: {name}.": "Step {step} of {total} is still missing: {name}.",
   "Einrichtung fortsetzen": "Continue setup",
@@ -378,10 +371,7 @@ export const system: Dictionary = {
     'Before the swap, the new image checks the existing configuration. If it rejects it, everything stays unchanged. During the swap, HAProxy is unreachable for a few seconds. If the new container does not start, the previous one comes back.',
   'Die Updates konnten nicht geladen werden.': 'The updates could not be loaded.',
   '{component}: Update fehlgeschlagen': '{component}: update failed',
-  'Das laufende Abbild ist schon das neueste. Es wurde nichts getauscht.': 'The running image is already the latest. Nothing was swapped.',
   '{component} aktualisiert': '{component} updated',
-  'Es läuft jetzt {version}.': 'Now running {version}.',
-  'Das neue Abbild läuft.': 'The new image is running.',
   'Geprüft': 'Checked',
   'Ein Update ist verfügbar.': 'One update is available.',
   '{count} Updates sind verfügbar.': '{count} updates are available.',
@@ -392,9 +382,6 @@ export const system: Dictionary = {
   'Das Update ließ sich nicht starten.': 'The update could not be started.',
   'Die Einstellung ließ sich nicht speichern.': 'The setting could not be saved.',
   'Tyto antwortet gerade nicht. Die Seite versucht es weiter.': 'Tyto is not responding right now. The page keeps trying.',
-  'Tyto wird ersetzt': 'Tyto is being replaced',
-  'Ein Helfer aus dem neuen Abbild tauscht gerade den Container. Die Oberfläche ist kurz nicht erreichbar. Diese Seite lädt neu, sobald Tyto wieder antwortet.':
-    'A helper from the new image is swapping the container. The interface is briefly unreachable. This page reloads as soon as Tyto responds again.',
   'Das dauert länger als üblich. Die Ausgabe des Containers auf dem Server zeigt, woran es hängt.': 'This is taking longer than usual. The container output on the server shows where it is stuck.',
   'Läuft die Oberfläche über HAProxy, ist das beim Tausch zu erwarten.': 'If the interface runs through HAProxy, this is expected during the swap.',
   '{component} wird aktualisiert': 'Updating {component}',
@@ -419,7 +406,6 @@ export const system: Dictionary = {
   // Läufe von Updates und Sicherung
   'Zeitplan': 'Schedule',
   'Zu diesem Lauf sind keine Schritte festgehalten.': 'No steps were recorded for this run.',
-  'Der Lauf geht weiter, auch wenn diese Seite geschlossen wird.': 'The run continues even if this page is closed.',
   'Uhrzeit': 'Time',
   'Historie': 'History',
   'Die letzten Läufe, der neueste zuerst.': 'The latest runs, newest first.',
@@ -458,15 +444,12 @@ export const system: Dictionary = {
   // Fenster der Läufe: `components/runs/`
   'Diesen Lauf gibt es nicht.': 'This run does not exist.',
   'Fehlgeschlagen bei: {step}': 'Failed at: {step}',
-  'Die Schritte stehen im Fenster des Laufs.': 'The steps are in the run window.',
   'Beim Update von Tyto ist das zu erwarten.': 'This is expected during an update of Tyto.',
   'Gerade wird {name} zurückgespielt.': 'Restoring {name}.',
   '{noun} läuft': '{noun} running',
   '{noun} fehlgeschlagen': '{noun} failed',
   '{noun} abgeschlossen': '{noun} completed',
   'Wird gestartet': 'Starting',
-  'Mit Hinweisen abgeschlossen': 'Completed with warnings',
-  'Warte auf Ausgabe…': 'Waiting for output…',
   'Im Hintergrund weiterlaufen lassen': 'Keep running in the background',
   'Schließen': 'Close',
 
@@ -474,7 +457,6 @@ export const system: Dictionary = {
   'Datenbank, Schlüssel, Konfiguration und Zertifikate in einem Archiv.':
     'Database, key, configuration, and certificates in one archive.',
   'Jetzt sichern': 'Back up now',
-  'Erst einen Ordner eintragen und speichern.': 'Enter and save a folder first.',
   'Die Sicherung konnte nicht geladen werden.': 'The backup could not be loaded.',
   'Sicherung fehlgeschlagen': 'Backup failed',
   'Sicherung geschrieben': 'Backup written',
@@ -600,9 +582,6 @@ export const system: Dictionary = {
   'Ein Archiv aus dem Ordner oder ein hochgeladenes.':
     'An archive from the folder or an uploaded one.',
   'Das Zurückspielen braucht Docker. Tyto läuft gerade nicht in einem Container.': 'Restoring needs Docker. Tyto is not running in a container right now.',
-  'Tyto startet mit dem Stand der Sicherung neu': 'Tyto is restarting with the state of the backup',
-  'Die Oberfläche ist kurz nicht erreichbar. Diese Seite lädt neu, sobald Tyto wieder antwortet. Danach melden Sie sich mit einem Konto aus der Sicherung an.':
-    'The interface is unavailable for a moment. This page reloads as soon as Tyto responds again. Then sign in with an account from the backup.',
   'Wird zurückgespielt: {name}': 'Restoring: {name}',
   'Zurückspielen fehlgeschlagen: {name}': 'Restore failed: {name}',
   'Zurückgespielt: {name}': 'Restored: {name}',
@@ -613,7 +592,6 @@ export const system: Dictionary = {
   'Verwerfen fehlgeschlagen': 'Discard failed',
   'Prüfen fehlgeschlagen': 'Check failed',
   'Das Zurückspielen konnte nicht geladen werden.': 'The restore could not be loaded.',
-  'Zurückgespielt': 'Restored',
   'Tyto hat nicht geantwortet. Bitte versuchen Sie es erneut.': 'Tyto did not respond. Please try again.',
   'Vorher sichert Tyto den aktuellen Stand in den Ordner {path}. Diese Sicherung räumt die Aufbewahrung nicht weg.':
     'Before that, Tyto backs up the current state to the folder {path}. Retention does not delete this backup.',
@@ -825,11 +803,10 @@ export const system: Dictionary = {
   "Unter {link} lässt sich die Tabelle holen oder hochladen.": "Under {link} you can download or upload the table.",
   // components/SetupReminder.tsx, Rückfrage vor dem Überspringen
   "Einrichtung überspringen?": "Skip setup?",
-  "Danach lässt sie sich nicht wieder öffnen. Adresse und Art der Installation stellen Sie unter „Allgemein“ ein, Ziele legen Sie unter „Ziele“ an.": "It cannot be reopened afterwards. Set the address and the type of installation under “General”, create targets under “Targets”.",
+  "Danach lässt sie sich nicht wieder öffnen. Die Adresse stellen Sie unter „Allgemein“ ein, die Ausstellung unter „Zertifikate“, Ziele legen Sie unter „Ziele“ an.": "It cannot be reopened afterwards. Set the address under “General” and issuance under “Certificates”, create targets under “Targets”.",
   // Zertifikate: hochladen, eigener ACME-Server, eigener DNS-Server
   "Let's Encrypt erreicht den Server nicht. Neue Zertifikate gehen über den DNS-Anbieter, über einen eigenen ACME-Server, der Tyto über Port 80 erreicht, oder werden hochgeladen.": "Let's Encrypt cannot reach the server. New certificates go through the DNS provider, through your own ACME server that reaches Tyto on port 80, or are uploaded.",
   "Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht Tyto über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.": "Every new certificate will then be issued through the DNS provider, unless your own ACME server reaches Tyto on port 80 or certificates are uploaded. Without one of these ways, no new target can be created. Existing certificates keep their method, including on renewal.",
-  "Adresse von Tyto, Art der Installation und Zertifikate.": "Tyto address, installation type, and certificates.",
   "Eigener ACME-Server": "Own ACME server",
    "Directory-URL": "Directory URL",
   "Die Adresse, unter der der ACME-Server sein Verzeichnis anbietet. Bei step-ca etwa https://ca.example.org/acme/acme/directory. acme.sh muss sie über HTTPS mit einem Zertifikat erreichen, dem es vertraut.": "The address at which the ACME server offers its directory. For step-ca, for example https://ca.example.org/acme/acme/directory. acme.sh must reach it over HTTPS with a certificate it trusts.",
@@ -849,7 +826,7 @@ export const system: Dictionary = {
   "Über ACME ausstellen": "Issue through ACME",
   "Tyto beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.": "Tyto requests certificates itself through acme.sh and renews them before they expire.",
   "Nur hochladen": "Upload only",
-  "Tyto beantragt nie selbst. Zertifikate laden Sie unter Reverse-Proxy, Zertifikate hoch.": "Tyto never requests anything itself. You upload certificates under Reverse proxy, Certificates.",
+  "Tyto beantragt nie selbst. Zertifikate laden Sie im ersten Reiter hoch.": "Tyto never requests anything itself. You upload certificates in the first tab.",
   "Wirkt nur in einer internen Installation: dann geht jedes Zertifikat über HTTP-01 statt über DNS, typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS.": "Only has an effect in an internal installation: every certificate then goes over HTTP-01 instead of DNS, typical for a CA in the same network. Wildcards still need DNS.",
   "acme.sh merkt sich den Server je Zertifikat. Ein Wechsel gilt für neue Zertifikate, bestehende werden weiter beim bisherigen Server erneuert.": "acme.sh remembers the server for each certificate. A change applies to new certificates; existing ones keep being renewed at the previous server.",
   "Zu den Zertifikaten": "Go to certificates",
@@ -919,8 +896,8 @@ export const system: Dictionary = {
     'There is no DNS record for {domain} yet. Create it and check again. Without it Tyto would no longer be reachable after the move.',
   'Für {domain} gibt es noch keinen DNS-Eintrag. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.':
     'There is no DNS record for {domain} yet. Without it Tyto would no longer be reachable after the move.',
-  'Für {domain} liegt kein Zertifikat vor. Laden Sie es zuerst unter Reverse-Proxy, Zertifikate hoch.':
-    'There is no certificate for {domain}. Upload it first under Reverse proxy, Certificates.',
+  'Für {domain} liegt kein Zertifikat vor. Laden Sie es zuerst unter Zertifikate hoch.':
+    'There is no certificate for {domain}. Upload it first under Certificates.',
   'Tyto fragt das DNS, worauf die Domain zeigt.':
     'Tyto asks DNS where the domain points to.',
   'Tyto ist umgezogen':

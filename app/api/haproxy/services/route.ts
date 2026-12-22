@@ -112,7 +112,7 @@ interface ProxyRow {
   health: Record<string, ServiceHealth>;
   /** Wie viele Zeilen der Grundkonfiguration in der Datei fehlen
    *  (`base-config-diff.ts`). Die Karte von HAProxy verweist dann auf
-   *  Reverse-Proxy, Einstellungen. Aus demselben Text gerechnet, ohne Runde. */
+   *  Zertifikate, Ausstellung. Aus demselben Text gerechnet, ohne Runde. */
   baseConfigMissing: number;
   error: string | null;
 }

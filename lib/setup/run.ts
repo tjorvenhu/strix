@@ -282,7 +282,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
       actor: context.actor,
     });
     await finished(run, context);
-    return msgid('Eingeschaltet. Sperren und Freigaben stehen unter Reverse-Proxy, CrowdSec.');
+    return msgid('Eingeschaltet. Sperren und Freigaben stehen unter CrowdSec.');
   },
 
   async publicUrl({ state }) {

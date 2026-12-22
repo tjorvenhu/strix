@@ -48,10 +48,7 @@ export const shell: Dictionary = {
   '{key} zum Schließen': '{key} to close',
 
   // Laufende Vorgänge (`components/ActivityIndicator.tsx`)
-  '{count} Vorgang': '{count} task',
-  '{count} Vorgänge': '{count} tasks',
   'Laufende Vorgänge': 'Running tasks',
-  'Laufende Vorgänge anzeigen': 'Show running tasks',
 
   // Bausteine aus `ui/tool/`
   'Zum Bestätigen abtippen:': 'Type to confirm:',

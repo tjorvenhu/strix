@@ -58,11 +58,11 @@ export const HAPROXY_PHASE_LABELS: Record<string, string> = {
   // Nicht in `HAPROXY_PHASES`: Warten ist kein Schritt des Ablaufs, sondern
   // die Zeit davor. Im Overlay steht es nur als Zeile unter dem Stepper.
   queued: msgid('Wartet'),
-  dns: msgid('DNS-Eintrag'),
-  preflight: msgid('Konfiguration lesen'),
+  dns: msgid('DNS'),
+  preflight: msgid('Vorbereiten'),
   certificate: msgid('Zertifikat'),
-  checking: msgid('Prüfung'),
-  installing: msgid('Einsetzen und neu laden'),
+  checking: msgid('Prüfen'),
+  installing: msgid('Live schalten'),
   cleanup: msgid('Aufräumen'),
   done: msgid('Fertig'),
 };

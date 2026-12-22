@@ -23,7 +23,7 @@ Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself, CrowdS
 ---
 
 <p align="center">
-  <img src="docs/images/uebersicht.jpg" alt="The Tyto overview in sections, with figures for targets, CrowdSec and certificates" width="49%">
+  <img src="docs/images/uebersicht.jpg" alt="The Tyto overview with live traffic, certificates and inventory" width="49%">
   <img src="docs/images/schutzregeln.jpg" alt="Protection rules: attack patterns, bans and bot check (German interface)" width="49%">
 </p>
 <p align="center">
@@ -90,7 +90,6 @@ has HAProxy check it, reloads and fetches the certificates.
 - TCP forwarding for any port, for example databases
 - Path rules: one path of the same domain to another port
 - Groups, for example "Websites" and "Internal"
-- Store backend servers once and pick them in every target
 - Import an existing `haproxy.cfg` with a preview
 
 </td>
@@ -516,8 +515,8 @@ After a change: `docker compose up -d`.
 | `COMPOSE_PROFILES` | empty | `crowdsec`: CrowdSec is part of the stack. Without it, Compose neither pulls its images nor creates containers. See [CrowdSec (WAF)](#crowdsec-waf) |
 | `HAPM_SPOA_PORT` | `7423` | Port on which HAProxy reaches the CrowdSec bouncer. Only on `127.0.0.1` |
 
-Everything else is configured in the web interface, under "General" and
-"Reverse proxy, Settings".
+Everything else is configured in the web interface, under "Settings" and
+"Access".
 
 ## CrowdSec (WAF)
 
@@ -574,7 +573,7 @@ an installation switches it off after the update:
 - **Update through the web interface** (Updates page): Tyto removes CrowdSec
   from all targets once and stops both containers, like "Switch off CrowdSec".
   The audit log shows "CrowdSec: aus". To keep it, switch it on again under
-  System, General, tab "CrowdSec". It then stays on.
+  "General". It then stays on.
 - **Update with `install.sh`:** the script removes both containers, and Tyto
   then takes CrowdSec out of `haproxy.cfg` by itself. To keep it:
   `sh /opt/hapm/install.sh --crowdsec`.
@@ -585,7 +584,7 @@ again as soon as CrowdSec runs.
 **Switch it off in the web interface:** "Switch off CrowdSec" at the top of
 the CrowdSec page removes it from every target, stops both containers and hides
 CrowdSec everywhere. Bans, allowlist and rules stay stored. Switch it on again
-under System, General, tab "CrowdSec".
+under "General".
 
 **Remove it entirely later:** switch it off in the web interface, then
 `sh /opt/hapm/install.sh --no-crowdsec`. This takes `crowdsec` out of
@@ -788,6 +787,9 @@ changes are made. The other is a replica: after every change it receives
 `haproxy.cfg`, certificates, error pages and the acme.sh state, and serves
 traffic with them when the primary node fails.
 
+First switch on enterprise mode under "General" on both servers, then "Sync"
+appears in the sidebar.
+
 1. On the second server, choose the role "Replica" under "Sync" and create a
    pairing key.
 2. On the first server, choose the role "Primary node" under "Sync" and add
@@ -903,9 +905,10 @@ with `systemctl disable --now apache2`. Then `docker compose up -d`.
 - **Is port 80 reachable from the internet?** Let's Encrypt validates through
   it. If the server is only on your private network, there are three ways: a DNS
   provider with an API (Cloudflare, Hetzner, your own name server over RFC 2136,
-  Infoblox), your own ACME server on the network, or uploaded certificates. The DNS provider goes under "Reverse proxy,
-  Settings", the ACME server and the certificate source under "General",
-  uploads under "Certificates".
+  Infoblox), your own ACME server on the network, or uploaded certificates. All of it is
+  under "Certificates": uploads in the first tab, DNS provider, ACME server and
+  source under "Issuance". Your own ACME server and name servers appear in
+  enterprise mode ("General").
 - **Too many attempts?** Let's Encrypt limits failed requests. Use
   `HAPM_ACME_SERVER=letsencrypt_test` for testing.
 - The steps of every operation, with the exact message, are under "Logs".

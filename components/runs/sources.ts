@@ -28,6 +28,8 @@ export interface RunView {
   /** Nur Reverse-Proxy: Phase für die Reihe aus Kreisen und das Protokoll als Text. */
   phase: string | null;
   output: string | null;
+  /** Der Name, den ein Mensch erkennt: die Domain statt der Dienst-ID. `null`: es gibt keinen. */
+  title: string | null;
   /** Wofür der Lauf ist: Dienst, Bestandteil, Ordner, Archiv. */
   subject: string | null;
   /** Nur Reverse-Proxy: die Art (`settings`, `create`, …), sie bestimmt die Phasen. */
@@ -69,6 +71,8 @@ interface RawRun {
   phase?: string | null;
   output?: string;
   serverName?: string;
+  /** Nur Reverse-Proxy: die Hauptdomain. */
+  domain?: string | null;
   action?: string;
   component?: UpdateComponent;
   fromVersion?: string | null;
@@ -118,6 +122,7 @@ function toView(kind: RunKind, raw: RawRun): RunView {
     pending,
     phase: kind === 'haproxy' ? (raw.phase ?? null) : null,
     output: kind === 'haproxy' ? (raw.output ?? '') : null,
+    title: kind === 'haproxy' ? (raw.domain ?? subject) : kind === 'update' ? subject : null,
     subject,
     action: kind === 'haproxy' ? (raw.action ?? null) : null,
     component: raw.component ?? null,
@@ -205,87 +210,4 @@ export function runContext(view: RunView | null): string | null {
     return `${view.fromVersion} → ${view.toVersion}`;
   }
   return null;
-}
-
-export interface FinishedToast {
-  variant: 'success' | 'error' | 'warning' | 'info';
-  title: string;
-  message: string;
-}
-
-/** Die Meldung am Ende eines Laufs. */
-export function finishedToast(view: RunView, ref: RunRef, t: Translator['t']): FinishedToast {
-  const failed = view.status === 'error';
-  const failedStep = firstFailedStep(view);
-  const failure = view.error
-    ? t(view.error)
-    : failedStep
-      ? t('Fehlgeschlagen bei: {step}', { step: t(failedStep.label) })
-      : t('Die Schritte stehen im Fenster des Laufs.');
-
-  switch (ref.kind) {
-    case 'update': {
-      const label = view.subject ?? '';
-      if (failed) return { variant: 'error', title: t('{component}: Update fehlgeschlagen', { component: label }), message: failure };
-      if (view.component !== 'acme' && view.steps.length <= 1) {
-        return {
-          variant: 'info',
-          title: label,
-          message: t('Das laufende Abbild ist schon das neueste. Es wurde nichts getauscht.'),
-        };
-      }
-      return {
-        variant: view.status === 'warning' ? 'warning' : 'success',
-        title: t('{component} aktualisiert', { component: label }),
-        message: view.toVersion ? t('Es läuft jetzt {version}.', { version: view.toVersion }) : t('Das neue Abbild läuft.'),
-      };
-    }
-    case 'backup':
-      return failed
-        ? { variant: 'error', title: t('Sicherung fehlgeschlagen'), message: failure }
-        : {
-            variant: view.status === 'warning' ? 'warning' : 'success',
-            title: t('Sicherung geschrieben'),
-            message: view.fileName ? `${view.subject ?? ''}/${view.fileName}` : (view.subject ?? ''),
-          };
-    case 'restore':
-      return failed
-        ? { variant: 'error', title: t('Zurückspielen fehlgeschlagen'), message: failure }
-        : {
-            variant: view.status === 'warning' ? 'warning' : 'success',
-            title: t('Zurückgespielt'),
-            message: view.status === 'warning' && view.error ? t(view.error) : (view.subject ?? ''),
-          };
-    case 'crowdsec':
-      // Ein Lauf trägt mehrere Änderungen: die Meldung nennt die gescheiterte, der Grund steht im Fenster.
-      return failed
-        ? {
-            variant: 'error',
-            title: t('CrowdSec-Regeln: Änderung fehlgeschlagen'),
-            message: failedStep ? t('Fehlgeschlagen bei: {step}', { step: t(failedStep.label) }) : failure,
-          }
-        : {
-            variant: 'success',
-            title: t('CrowdSec-Regeln geändert'),
-            message: t('CrowdSec hat die Regeln neu geladen.'),
-          };
-    case 'sync':
-      return failed
-        ? { variant: 'error', title: t('Abgleich fehlgeschlagen'), message: failure }
-        : {
-            variant: 'success',
-            title: t('Abgleich abgeschlossen'),
-            message: view.incoming
-              ? t('Der Stand von {name} ist übernommen.', { name: view.subject ?? '' })
-              : t('Übernommen von: {names}', { names: view.subject ?? '' }),
-          };
-    default:
-      return failed
-        ? { variant: 'error', title: ref.label ?? view.subject ?? t('Reverse-Proxy'), message: failure }
-        : {
-            variant: view.status === 'warning' ? 'warning' : 'success',
-            title: ref.label ?? view.subject ?? t('Reverse-Proxy'),
-            message: t('Durchgelaufen, HAProxy hat die neue Konfiguration übernommen.'),
-          };
-  }
 }

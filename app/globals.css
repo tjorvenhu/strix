@@ -35,12 +35,11 @@
    passte keine zweite Reihe mehr auf den Bildschirm. */
 .rp-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-card); padding: 14px 16px; box-shadow: var(--shadow-raised);
   display: flex; flex-direction: column; gap: 8px; min-width: 0;
-  transition: border-color var(--transition), box-shadow var(--transition);
 }
 
-.rp-card:hover { border-color: var(--border-hover); box-shadow: var(--shadow-md); }
+.rp-card:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lift); }
 
 /* Solange etwas läuft, ändert sich am Aussehen der Karte NICHTS außer dem
    Symbol: dort dreht sich ein Spinner statt des Globus, und eine Marke nennt
@@ -264,116 +263,15 @@ a.rp-action { color: var(--text-secondary); text-decoration: none; }
   .form-section .form-pair { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ── Laufende Vorgänge (unten rechts) ──
- * Die Zeilen der Liste (`.activity-row*`) stehen in `ui/css/tool-vocabulary.css`. */
-.activity-indicator {
-  position: fixed; bottom: 24px; right: 24px; z-index: 90;
-  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
-}
-
-.activity-pill {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 14px; border-radius: var(--radius);
-  background: var(--surface); border: 1px solid var(--border);
-  box-shadow: var(--shadow-lg); cursor: pointer;
-  font-size: 0.8125rem; font-weight: 500; color: var(--text);
-}
-
-.activity-pill:hover { border-color: var(--border-hover); }
-
-.activity-pill .spin { color: var(--accent); }
-
-.activity-chevron-open { transform: rotate(180deg); }
-
-.activity-panel {
-  width: 300px; max-width: calc(100vw - 48px);
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
-  overflow: hidden;
-}
-
-.activity-panel-head {
-  padding: 10px 14px; font-size: 0.75rem; font-weight: 600;
-  color: var(--text-secondary); border-bottom: 1px solid var(--border);
-}
-
-.run-timer {
-  font: 500 0.8125rem/1 'SF Mono', monospace;
-  color: var(--text-tertiary);
-  background: var(--bg-warm); padding: 6px 14px;
-  border-radius: var(--radius);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── Ablauf eines Laufs ── */
-.run-steps {
-  display: flex; align-items: flex-start;
-  margin: 4px 0 20px;
-}
-
-.run-step {
-  flex: 1; position: relative;
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-}
-
-/* Connector to the next step, drawn behind the markers. */
-.run-step-line {
-  position: absolute; top: 15px; left: 50%; width: 100%; height: 2px;
-  background: var(--border); z-index: 0;
-}
-
-.run-step-marker {
-  position: relative; z-index: 1;
-  width: 32px; height: 32px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--surface); border: 2px solid var(--border);
-  color: var(--text-tertiary);
-}
-
-.run-step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
-
-.run-step-label {
-  font-size: 0.75rem; color: var(--text-secondary); text-align: center;
-  line-height: 1.2; max-width: 90px;
-}
-
-.run-step-done .run-step-marker { background: var(--accent); border-color: var(--accent); color: var(--primary-fg); }
-
-.run-step-done .run-step-line { background: var(--accent); }
-
-.run-step-done .run-step-label { color: var(--text); }
-
-.run-step-active .run-step-marker {
-  border-color: var(--accent); color: var(--accent);
-  animation: run-step-pulse 1.6s ease-in-out infinite;
-}
-
-.run-step-active .run-step-label { color: var(--text); font-weight: 600; }
-
-@keyframes run-step-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
-  50% { box-shadow: 0 0 0 6px var(--accent-subtle); }
-}
-
-.run-status-line { display: flex; align-items: center; gap: 12px; }
-
-.run-phase-name { font-size: 0.8125rem; color: var(--text-secondary); }
-
-.run-result { display: flex; align-items: center; gap: 12px; }
-
-.run-result-meta { display: inline-flex; align-items: center; color: var(--text-secondary); margin-left: 8px; }
-
 /* ── Statistik ──
- * Zwei Ranglisten nebeneinander. Jede Karte ist so hoch wie ihr Inhalt: eine
- * leere („Keine Daten") neben einer langen Liste wird nicht auf deren Höhe
- * gezogen. `minmax(0, 1fr)`, damit ein langer Eintrag die Spalte nicht
- * breiter drückt als die andere. */
+ * Zwei Ranglisten nebeneinander, beide gleich hoch (`docs/oberflaeche.md`, „Aufbau").
+ * `minmax(0, 1fr)`, damit ein langer Eintrag die Spalte nicht breiter drückt als die
+ * andere. */
 .metrics-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
-  align-items: start;
+  gap: var(--gap);
+  margin-bottom: var(--gap);
 }
 
 /* Eine Adresse oder ein Pfad in einer Rangliste. Dieselbe Schrift wie in der

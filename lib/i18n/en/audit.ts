@@ -300,9 +300,9 @@ export const audit: Dictionary = {
   'Weiterleitung des Protokolls gescheitert': 'Audit log forwarding failed',
   'Tyto auf {node} kann das Protokoll nicht an {target} weiterleiten. Die Einträge bleiben in Tyto und gehen hinaus, sobald der Empfänger wieder annimmt.':
     'Tyto on {node} cannot forward the audit log to {target}. The entries stay in Tyto and are sent as soon as the receiver accepts again.',
-  'Was zu tun ist: Unter „Protokoll“, Reiter „Weiterleitung an SIEM“, stehen Rückstand und der letzte Fehler. Eine Testnachricht zeigt, ob der Empfänger wieder antwortet.':
+  'Was zu tun ist: Unter „Audit-Log“, Reiter „Weiterleitung an SIEM“, stehen Rückstand und der letzte Fehler. Eine Testnachricht zeigt, ob der Empfänger wieder antwortet.':
     'What to do: under "Audit log", tab "Forwarding to SIEM", you find the backlog and the last error. A test message shows whether the receiver answers again.',
-  'Protokoll ansehen': 'View audit log',
+  'Audit-Log ansehen': 'View audit log',
 
   // Fassungen der Konfiguration
   "Fassung der Konfiguration zurückgeholt": "Configuration version restored",

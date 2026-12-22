@@ -761,7 +761,7 @@ function Sync() {
                 </dd>
                 <dt>{t('Nicht übertragen')}</dt>
                 <dd className="muted">
-                  {t('Statistik, Logs, Protokoll und Historie. Dazu Sicherung, Updates, Darstellung und hinterlegte Backend-Server.')}
+                  {t('Statistik, Logs, Audit-Log und Historie. Dazu Sicherung, Updates und Darstellung.')}
                 </dd>
               </dl>
             </div>

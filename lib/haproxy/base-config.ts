@@ -4,7 +4,7 @@
  * Tyto legt sie genau einmal an: wenn `/etc/haproxy/haproxy.cfg` fehlt. Danach
  * ist die Datei die Wahrheit, und nichts hier schreibt sie je wieder als
  * Ganzes. Neue Vorgaben bringt `base-config-diff.ts` Zeile für Zeile in eine
- * bestehende Datei, auf Wunsch unter Reverse-Proxy, Einstellungen. Eine neue
+ * bestehende Datei, auf Wunsch unter Zertifikate, Ausstellung. Eine neue
  * Zeile hier braucht dort eine Begründung (`HINTS`).
  *
  * Die Form ist die, die `config.ts` erwartet: der Marker der globalen

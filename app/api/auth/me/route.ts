@@ -4,6 +4,8 @@ import { ok, handleError, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { crowdsecInstalled, crowdsecPresent } from '@/lib/crowdsec/paths';
 import { isReplica } from '@/lib/sync/role';
+import { enterpriseState } from '@/lib/enterprise';
+import { visibleFeatures } from '@/lib/enterprise-features';
 
 /**
  * Die Sitzung, in der Form, die `ToolShell` (`ui/tool/ToolShell.tsx`) liest: ohne
@@ -15,6 +17,7 @@ export async function GET() {
     const session = await getSession();
     if (!session.userId) throw new ApiError(msg('Nicht authentifiziert'), 401);
 
+    const enterprise = await enterpriseState();
     return ok({
       userId: session.userId,
       email: session.email,
@@ -24,7 +27,12 @@ export async function GET() {
       csrfToken: session.csrfToken,
       locale: await getUserLocale(session.userId),
       // Abgewählt oder von vor CrowdSec: dann blendet die Oberfläche es aus.
-      features: { crowdsec: crowdsecInstalled(), crowdsecPresent: crowdsecPresent(), replica: await isReplica() },
+      features: {
+        crowdsec: crowdsecInstalled(),
+        crowdsecPresent: crowdsecPresent(),
+        replica: await isReplica(),
+        ...visibleFeatures(enterprise),
+      },
     });
   } catch (err) {
     return handleError(err);

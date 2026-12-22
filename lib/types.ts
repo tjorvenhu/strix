@@ -1,3 +1,4 @@
+import type { EnterpriseFeature } from './enterprise-features';
 import type { BundleRelation } from './updates/bundle';
 
 export interface DbDoc {
@@ -22,7 +23,8 @@ export interface SessionData {
   /** Was diese Installation mitbringt. Nur in `/api/auth/me`. */
   /** `crowdsec`: da und eingeschaltet. `crowdsecPresent`: da, auch wenn abgeschaltet. */
   /** `replica`: dieser Knoten ist ein Folgeknoten, der Proxy wird am Hauptknoten geändert (`lib/sync/`). */
-  features?: { crowdsec: boolean; crowdsecPresent?: boolean; replica?: boolean };
+  /** `enterprise`: eingeschaltet, oder eine dieser Funktionen ist schon eingerichtet (`lib/enterprise.ts`). */
+  features?: { crowdsec: boolean; crowdsecPresent?: boolean; replica?: boolean } & Partial<Record<EnterpriseFeature, boolean>>;
 }
 
 /* ── Konten ──
@@ -235,13 +237,6 @@ export interface DnsZone extends DbDoc {
   lastError: string | null;
 }
 
-/** Ein gespeichertes Ziel, siehe `lib/haproxy/saved-targets.ts`. */
-export interface SavedTargetDoc extends DbDoc {
-  name: string;
-  host: string;
-  port: number | null;
-}
-
 export interface ServiceToken extends DbDoc {
   name: string;
   tokenHash: string;
@@ -315,6 +310,8 @@ export interface Settings extends DbDoc {
    * eigenen Server bedeutungslos.
    */
   acmeHttpReachable: boolean;
+  /** Funktionen für größere Umgebungen zeigen (Abgleich, Weiterleitung an ein SIEM). Vorgabe aus. */
+  enterprise: boolean;
   /**
    * Sekunden, die acme.sh bei DNS-01 nach dem TXT-Eintrag wartet, wenn der
    * Anbieter ein eigener Nameserver oder Infoblox ist
@@ -590,7 +587,6 @@ export const COLLECTIONS = {
   SYNC_PEERS: 'sync_peers',
   SYNC_RUNS: 'sync_runs',
   SETUP_STATE: 'setup_state',
-  SAVED_TARGETS: 'saved_targets',
   BRANDING: 'branding',
   PAGE_FILES: 'page_files',
   ADDRESS_MOVE: 'address_move',

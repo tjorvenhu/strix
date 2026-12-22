@@ -49,7 +49,7 @@ export const shield: Dictionary = {
   '{address} freigeben': 'Release {address}',
   'Und {count} weitere.': 'And {count} more.',
   'Ziele mit Bot-Prüfung': 'Targets with bot check',
-  'Keins. Einschalten lässt sie sich am Ziel unter „Schutz“.': 'None. Turn it on at the target under “Protection”.',
+  'Keins. Einschalten lässt sie sich am Ziel unter „Zugriff und Schutz“.': 'None. Turn it on at the target under “Protection”.',
   '1 Std.': '1 h',
   '6 Std.': '6 h',
   '24 Std.': '24 h',

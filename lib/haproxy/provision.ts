@@ -979,7 +979,7 @@ async function ensureGeoBlockFiles(
     return {
       ok: false,
       changed: false,
-      detail: 'Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich unter Reverse-Proxy, Einstellungen holen.',
+      detail: 'Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen.',
     };
   }
 
@@ -1145,7 +1145,7 @@ export function assertNothingShadowed(before: string, after: string, id: string,
 function assertCrowdsecAvailable(wanted: boolean | undefined, already: boolean): void {
   if (wanted !== true || already || crowdsecUsable()) return;
   throw new ApiError(
-    msg('CrowdSec ist auf dieser Installation nicht eingeschaltet. Einschalten lässt es sich unter System, Allgemein.'),
+    msg('CrowdSec ist auf dieser Installation nicht eingeschaltet. Einschalten lässt es sich unter Allgemein.'),
     409
   );
 }
@@ -1319,7 +1319,7 @@ async function installAndReload(
     await steps.push({
       label: msgid('Fassung nicht gespeichert'),
       ok: true,
-      detail: msgid('Der Stand fehlt unter Logs, Fassungen. Der Grund steht im Log von Tyto.'),
+      detail: msgid('Der Stand fehlt unter HAProxy, Fassungen. Der Grund steht im Log von Tyto.'),
     });
   };
   await versions('before');
@@ -1804,7 +1804,7 @@ export async function deleteService(
       await steps.push({
         label: msgid('Hochgeladenes Zertifikat bleibt stehen'),
         ok: true,
-        detail: `${pemFileName(mainDomain!)} wird unter Reverse-Proxy, Zertifikate entfernt, nicht mit dem Ziel.`,
+        detail: `${pemFileName(mainDomain!)} wird unter Zertifikate entfernt, nicht mit dem Ziel.`,
       });
     }
 
@@ -2008,7 +2008,7 @@ export async function updateService(
         await steps.push({
           label: msgid('Hochgeladenes Zertifikat bleibt stehen'),
           ok: true,
-          detail: `${pemFileName(oldMain)} wird unter Reverse-Proxy, Zertifikate entfernt, nicht mit dem Ziel.`,
+          detail: `${pemFileName(oldMain)} wird unter Zertifikate entfernt, nicht mit dem Ziel.`,
         });
       } else if (sharedWith.length > 0) {
         await steps.push({
@@ -3458,7 +3458,7 @@ async function assertRestorable(
   if (geoBlockCountries(text).length > 0 && !(await geoipTable())) {
     throw new ApiError(
       msg(
-        'Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Reverse-Proxy, Einstellungen holen. Es wurde nichts geändert.'
+        'Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen. Es wurde nichts geändert.'
       ),
       409
     );

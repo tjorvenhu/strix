@@ -16,6 +16,7 @@ import { SkeletonRows } from '@/components/Skeleton';
 import Select from '@/components/Select';
 import { BarList } from '@/ui/charts/BarList';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import { Roll } from '@/ui/primitives/Roll';
 import CountryFlag from '@/components/CountryFlag';
 import { countryName } from '@/lib/country-flags';
 import MetricChart, { ChartCard } from '@/components/systems/MetricChart';
@@ -268,7 +269,6 @@ function StatsSwitch() {
           <div>
             <PageHeading
               title={t('Statistik')}
-              back={{ label: t('Ziele'), href: '/reverse-proxy' }}
             />
             <p className="page-subtitle">{t('Was CrowdSec erkannt und abgelehnt hat: WAF-Treffer, Szenarien, Sperren.')}</p>
           </div>
@@ -799,7 +799,7 @@ function Kpi({ icon, label, value }: { icon: React.ReactNode; label: string; val
     <div className="kpi">
       <span className="kpi-icon">{icon}</span>
       <div className="kpi-body">
-        <span className="kpi-value">{value}</span>
+        <span className="kpi-value"><Roll value={value} /></span>
         <span className="kpi-label">{label}</span>
       </div>
     </div>

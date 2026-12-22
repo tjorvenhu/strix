@@ -1,0 +1,98 @@
+/* ── Bewegung, die überall gilt ──
+   Als Letztes eingebunden. Drei Regeln:
+   - Bewegung sagt etwas: woher etwas kommt, dass etwas geschieht, was sich geändert hat.
+   - Beim Auftauchen einmal, nicht bei jedem Nachladen: die Regeln hängen am Einhängen des
+     Elements, und Zahlen bewegen nur die Ziffern, die sich ändern (`ui/primitives/Roll.tsx`).
+   - `backwards` und nie `forwards`: eine stehende Transform-Animation wäre der Bezugsrahmen
+     für Dialoge darin. */
+
+@keyframes rise-in { from { opacity: 0; transform: translateY(0.625rem); } }
+@keyframes status-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 45%, transparent); } 60%, 100% { box-shadow: 0 0 0 6px transparent; } }
+
+/* Kacheln, Karten und Zeilen kommen nacheinander, höchstens zwölf versetzt. */
+:is(.kpi-grid, .live-kpi-grid, .entity-grid, .viz-grid, .metrics-row, .hapm-side, .hapm-stack, .hapm-cols, .kind-grid) > *,
+.table tbody > tr {
+  animation: rise-in 420ms var(--shell-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+:is(.kpi-grid, .live-kpi-grid, .entity-grid, .viz-grid, .metrics-row, .hapm-side, .hapm-stack, .hapm-cols, .kind-grid) > :nth-child(2), .table tbody > tr:nth-child(2) { --i: 1; }
+:is(.kpi-grid, .live-kpi-grid, .entity-grid, .viz-grid, .metrics-row, .hapm-side, .hapm-stack, .hapm-cols, .kind-grid) > :nth-child(3), .table tbody > tr:nth-child(3) { --i: 2; }
+:is(.kpi-grid, .live-kpi-grid, .entity-grid, .viz-grid, .hapm-side, .hapm-stack, .kind-grid) > :nth-child(4), .table tbody > tr:nth-child(4) { --i: 3; }
+:is(.kpi-grid, .live-kpi-grid, .entity-grid, .viz-grid, .hapm-stack) > :nth-child(5), .table tbody > tr:nth-child(5) { --i: 4; }
+:is(.kpi-grid, .live-kpi-grid, .entity-grid, .viz-grid) > :nth-child(6), .table tbody > tr:nth-child(6) { --i: 5; }
+:is(.kpi-grid, .entity-grid) > :nth-child(7), .table tbody > tr:nth-child(7) { --i: 6; }
+:is(.kpi-grid, .entity-grid) > :nth-child(8), .table tbody > tr:nth-child(8) { --i: 7; }
+.entity-grid > :nth-child(n + 9), .table tbody > tr:nth-child(n + 9) { --i: 8; }
+
+/* Kurven und Balken zeichnen sich von links. */
+.viz-spark__svg, .viz-card .recharts-surface { animation: wipe-in 900ms var(--shell-ease) backwards; }
+@keyframes wipe-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* Was man anklicken kann, hebt sich. */
+.entity-link .entity-card, .kind-card, .rp-card { transition: border-color var(--shell-base), box-shadow var(--shell-base), transform var(--shell-base) var(--shell-ease); }
+.entity-link:hover .entity-card, .kind-card:hover:not(:disabled) { box-shadow: var(--shadow-lift); transform: translateY(-2px); }
+.kind-card:active:not(:disabled) { transform: scale(0.985); }
+.entity-link .entity-card-chevron { transition: transform var(--shell-base) var(--shell-ease); }
+.entity-link:hover .entity-card-chevron { transform: translateX(3px); }
+
+/* Symbole in Knöpfen antworten mit. */
+.btn svg, .rp-action svg { transition: transform var(--shell-base) var(--shell-ease); }
+.btn:hover:not(:disabled) .lucide-plus { transform: rotate(90deg); }
+.btn:hover:not(:disabled) .lucide-refresh-cw { transform: rotate(60deg); }
+.btn:hover:not(:disabled) .lucide-arrow-right { transform: translateX(3px); }
+.modal-close svg { transition: transform var(--shell-base) var(--shell-ease); }
+.modal-close:hover svg { transform: rotate(90deg); }
+
+/* Fenster kommen aus der Tiefe und gehen dorthin zurück (`ui/tool/ExitLayer.tsx`). */
+.modal, .confirm-dialog { animation: modal-in 360ms var(--shell-spring); }
+@keyframes modal-in { from { opacity: 0; transform: translateY(1rem) scale(0.95); } }
+.exit-layer { pointer-events: none; }
+.exit-layer.modal-overlay { animation: exit-fade 180ms ease-out forwards; }
+.exit-layer > :is(.modal, .confirm-dialog) { animation: exit-sink 180ms ease-in forwards; }
+@keyframes exit-fade { to { opacity: 0; } }
+@keyframes exit-sink { to { opacity: 0; transform: translateY(0.5rem) scale(0.97); } }
+
+/* Meldungen federn herein. */
+.toast-item { animation: run-card-in 420ms var(--shell-spring); }
+
+/* Ein Eintrag, an dem gerade gearbeitet wird: ein Licht wandert um seinen Rand. */
+@property --trace { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.is-working { position: relative; }
+.is-working::after {
+  content: ''; position: absolute; inset: -1px; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--trace), transparent 0 68%, var(--accent) 88%, transparent);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: trace 2s linear infinite;
+}
+@keyframes trace { to { --trace: 360deg; } }
+
+/* Eben fertig geworden: der Rand leuchtet einmal auf. */
+.is-fresh { animation: fresh 1.8s var(--shell-ease); }
+@keyframes fresh { 0% { border-color: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 30%, transparent); } }
+
+/* Eine Ziffer, die sich geändert hat, rollt von unten herein. */
+.roll { display: inline-block; white-space: pre; }
+.roll__char { display: inline-block; animation: roll-in 360ms var(--shell-ease); }
+@keyframes roll-in { from { opacity: 0; transform: translateY(0.45em); } }
+
+/* Platzhalter: ein Schein zieht darüber. */
+.skeleton { position: relative; overflow: hidden; animation: none; }
+.skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 7%, transparent), transparent); animation: run-sweep 1.5s ease-in-out infinite; }
+
+/* Hell und dunkel: die neue Fassung wächst aus dem Knopf (`ui/shell/ThemeToggle.tsx`). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* Funktionen unter „Allgemein, Umfang". */
+.feature-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.75rem; }
+.feature-row { display: flex; gap: 0.75rem; padding: 0.875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text-tertiary); transition: color var(--shell-slow), border-color var(--shell-slow), background-color var(--shell-slow); }
+.feature-row > svg { flex-shrink: 0; margin-top: 0.125rem; }
+.feature-row > span { display: grid; align-content: start; gap: 0.125rem; font-size: 0.8125rem; }
+.feature-row strong { font-weight: 600; }
+.feature-row small { font-size: 0.75rem; }
+.feature-row.is-on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-subtle); color: var(--text); }
+.feature-row.is-on > svg { color: var(--accent); }
+
+/* Wer weniger Bewegung will, bekommt keine. Fortschritt bleibt an Balken und Text zu sehen. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

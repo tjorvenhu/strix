@@ -9,7 +9,6 @@ export const proxyForms: Dictionary = {
   'Zeile entfernen': 'Remove row',
   'Unbekannter Fehler.': 'Unknown error.',
   'Das hat nicht geklappt.': 'That did not work.',
-  'Einstellungen öffnen': 'Open settings',
   'Wird entfernt · {phase}': 'Removing · {phase}',
   'Nicht abgebildet: {extras}': 'Not represented: {extras}',
   'Nicht änderbar. {reason}.': 'Cannot be changed. {reason}.',
@@ -56,8 +55,8 @@ export const proxyForms: Dictionary = {
   'Wie soll gesperrt werden?': 'How do you want to lock it?',
   'Mit Passwort sperren': 'Lock with password',
   'Nur erreichbar von {addresses}. Alle anderen bekommen 403.': 'Only reachable from {addresses}. Everyone else gets 403.',
-  'Es sind keine Admin-IPs gesetzt. Sie stehen unter Reverse-Proxy, Einstellungen.':
-    'No admin IPs are set. They are under Reverse proxy, Settings.',
+  'Es sind keine Admin-IPs gesetzt. Sie stehen unter Zugriff.':
+    'No admin IPs are set. They are under Access.',
   'Mit Passwort': 'With password',
   'Besucher geben ein Passwort ein und kommen danach 30 Tage lang durch.':
     'Visitors enter a password and then get through for 30 days.',
@@ -69,10 +68,6 @@ export const proxyForms: Dictionary = {
 
   // Karte eines Ziels (`ServiceCard.tsx`)
   'Wird eingerichtet': 'Setting up',
-  'Zertifikat, Prüfung und Reload laufen. Der Eintrag erscheint vollständig, sobald HAProxy die neue Konfiguration übernommen hat.':
-    'Certificate, check and reload are running. The entry appears in full once HAProxy has taken over the new configuration.',
-  'Ein anderer Vorgang an HAProxy läuft noch. Dieser beginnt, sobald er fertig ist.':
-    'Another HAProxy task is still running. This one starts as soon as it has finished.',
   'HAProxy erreicht alle Ziele dieses Eintrags': 'HAProxy reaches all targets of this entry',
   'HAProxy erreicht kein Ziel dieses Eintrags': 'HAProxy reaches no target of this entry',
   'HAProxy prüft die Ziele. Ihr Zustand ist hier nicht bekannt: kein stats socket in der Konfiguration, kein socat oder kein check auf der server-Zeile.':
@@ -164,7 +159,6 @@ export const proxyForms: Dictionary = {
   'Die TCP-Weiterleitung ließ sich nicht speichern.': 'The TCP forward could not be saved.',
   'Das Ziel ließ sich nicht anlegen.': 'The target could not be created.',
   'Das Ziel ließ sich nicht speichern.': 'The target could not be saved.',
-  'Der Server ließ sich nicht speichern.': 'The server could not be saved.',
   'Kennung: {id}': 'Identifier: {id}',
   'Die Firewall macht dieser Vorgang nicht auf.': 'This task does not open the firewall.',
   'Er ändert nur die HAProxy-Konfiguration. Damit der Port von außen erreichbar ist, muss er zusätzlich freigegeben sein: auf diesem Server selbst (nftables, ufw, firewalld) und, falls davor eine liegt, in der Firewall des Anbieters oder der Cloud. Ohne das läuft der Eintrag hier durch und die Verbindung von außen bleibt trotzdem hängen.':
@@ -212,10 +206,10 @@ export const proxyForms: Dictionary = {
     'The global settings set {header} for all targets and override the value here. It does not reach the visitor.',
   'Für die Sperre ist keine Domain ausgewählt.': 'No domain is selected for the lock.',
   'Für die Passwortsperre fehlt das Passwort.': 'The password lock has no password.',
-  'Eine Wildcard-Domain lässt Let’s Encrypt nur über DNS-01 ausstellen, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Reverse-Proxy, Einstellungen.':
-    'Let’s Encrypt issues a wildcard domain only via DNS-01, and no acme.sh DNS hook is set up. The credentials are under Reverse proxy, Settings.',
-  'In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Reverse-Proxy, Einstellungen.':
-    'In this internal installation every certificate is issued via DNS-01, and no acme.sh DNS hook is set up. The credentials are under Reverse proxy, Settings.',
+  'Eine Wildcard-Domain lässt Let’s Encrypt nur über DNS-01 ausstellen, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Zertifikate, Ausstellung.':
+    'Let’s Encrypt issues a wildcard domain only via DNS-01, and no acme.sh DNS hook is set up. The credentials are under Certificates, Issuance.',
+  'In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Zertifikate, Ausstellung.':
+    'In this internal installation every certificate is issued via DNS-01, and no acme.sh DNS hook is set up. The credentials are under Certificates, Issuance.',
   'Bitte wählen Sie den DNS-Hook, der die Challenge setzt.': 'Please select the DNS hook that sets the challenge.',
   'Die Domains ändern sich. Dafür wird ein neues Zertifikat beantragt.':
     'The domains change. A new certificate will be requested for this.',
@@ -237,8 +231,8 @@ export const proxyForms: Dictionary = {
     'No acme.sh DNS hook is set up. Let’s Encrypt issues a wildcard only via DNS-01.',
   'Es ist kein DNS-Hook von acme.sh eingerichtet. In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt.':
     'No acme.sh DNS hook is set up. In this internal installation every certificate is issued via DNS-01.',
-  'Die Zugangsdaten der Zone werden unter Reverse-Proxy, Einstellungen hinterlegt: einmal dort eingetragen, merkt acme.sh sie sich für jede Erneuerung.':
-    'The credentials of the zone are added under Reverse proxy, Settings: once entered there, acme.sh remembers them for every renewal.',
+  'Die Zugangsdaten der Zone werden unter Zertifikate, Ausstellung hinterlegt: einmal dort eingetragen, merkt acme.sh sie sich für jede Erneuerung.':
+    'The credentials of the zone are added under Certificates, Issuance: once entered there, acme.sh remembers them for every renewal.',
   'Interne Installation: das Zertifikat wird über DNS ausgestellt.': 'Internal installation: the certificate is issued via DNS.',
   'Interne Installation: ausgestellt wird über {hook}.': 'Internal installation: issued via {hook}.',
   'DNS-Einträge': 'DNS records',
@@ -265,29 +259,6 @@ export const proxyForms: Dictionary = {
     'Already applies to all targets: “timeout tunnel {value}” in the defaults block.',
   'Gilt schon für alle Ziele. Die eigene Zeile ist überflüssig.':
     'Already applies to all targets. This target’s own line is redundant.',
-  'Backend-Server legen Sie auf der Seite Ziele an.': 'Add backend servers on the Targets page.',
-  '{host}, Port frei': '{host}, any port',
-  'Der Server {name} ist hinterlegt.': 'The server {name} has been added.',
-  'Der Server {name} ist geändert.': 'The server {name} has been changed.',
-  'Server {name} entfernen?': 'Remove server {name}?',
-  'Ziele, die diese Adresse benutzen, bleiben unverändert. Der Server steht danach nur nicht mehr zur Auswahl.':
-    'Targets that use this address stay as they are. The server is just no longer offered.',
-  'Der Server {name} ist entfernt.': 'The server {name} is removed.',
-  'Name, z. B. NAS': 'Name, e.g. NAS',
-  'IP-Adresse oder Hostname': 'IP address or host name',
-  'Port (frei)': 'Port (optional)',
-  'Backend-Server': 'Backend servers',
-  'Ein Server, auf dem mehrere Dienste laufen, wird hier einmal mit Namen hinterlegt. Im Dialog eines Ziels wählen Sie ihn dann neben dem Adressfeld aus, statt IP und Port zu tippen. Ohne Port bleibt der Port im Dialog frei. In der HAProxy-Konfiguration steht weiter die Adresse selbst, eine Änderung hier ändert also kein bestehendes Ziel.':
-    'A server that runs several services is stored here once with a name. In a target dialog you then pick it next to the address field instead of typing IP and port. Without a port, the port stays open in the dialog. The HAProxy configuration still contains the address itself, so a change here does not change any existing target.',
-  'Einmal hinterlegt, in jedem Ziel auswählbar': 'Stored once, available in every target',
-  'Die Backend-Server konnten nicht geladen werden.': 'The backend servers could not be loaded.',
-  'Noch keine Backend-Server hinterlegt.': 'No backend servers yet.',
-  'Ein Ziel namens „{name}" gibt es schon.': 'A target named “{name}” already exists.',
-  'Bitte einen Namen angeben.': 'Please enter a name.',
-  'Der Name ist zu lang.': 'The name is too long.',
-  'Bitte eine IP-Adresse oder einen Hostnamen angeben.': 'Please enter an IP address or a host name.',
-  'Erlaubt sind für den Host a-z, 0-9, Bindestrich und Punkt.': 'The host may contain a-z, 0-9, hyphen and dot.',
-  'Der Port liegt zwischen 1 und 65535.': 'The port must be between 1 and 65535.',
   'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein, {apex} selbst auch nicht: die gehört als eigene Zeile dazu.':
     'A wildcard covers exactly one level: {one} yes, {two} no, and not {apex} itself: add it as a separate row.',
   'Die Domains werden nicht bedient, sondern woanders hingeschickt.': 'The domains are not served but sent elsewhere.',
@@ -445,7 +416,7 @@ export const proxyForms: Dictionary = {
   'Auf mitgelieferte zurück': 'Back to bundled table',
   'Länderdaten: {link}, Lizenz CC BY 4.0.': 'Country data: {link}, license CC BY 4.0.',
   // Zertifikate: hochladen, eigener ACME-Server, eigener DNS-Server
-  "Diese Installation stellt keine Zertifikate selbst aus. Laden Sie zuerst unter Reverse-Proxy, Zertifikate eins hoch, das die Domains abdeckt.": "This installation does not issue certificates itself. First upload one under Reverse proxy, Certificates that covers the domains.",
+  "Diese Installation stellt keine Zertifikate selbst aus. Laden Sie zuerst unter Zertifikate eins hoch, das die Domains abdeckt.": "This installation does not issue certificates itself. First upload one under Certificates that covers the domains.",
   "Diese Installation stellt keine Zertifikate selbst aus, und für diese Domains liegt keins vor. Laden Sie es zuerst unter {page} hoch.": "This installation does not issue certificates itself, and there is none for these domains. Upload it first under {page}.",
   "Ein Zertifikat für diese Domains liegt vor. Es wird keins beantragt.": "A certificate for these domains exists. None will be requested.",
   // HTTPS zum Ziel (BackendTlsPick, ServiceCard)

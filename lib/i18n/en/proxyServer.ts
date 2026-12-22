@@ -321,10 +321,10 @@ export const proxyServer: Dictionary = {
   'Die Regel „{rule}" für diese Domain bildet Tyto nicht ab.':
     'Tyto does not represent the rule "{rule}" for this domain.',
   'Lua-Aktionen übernimmt Tyto nicht.': 'Tyto does not import Lua actions.',
-  'Die Regel gilt für alle Domains des Frontends. Was für alle gelten soll, steht in Tyto unter Reverse-Proxy, Einstellungen.':
-    'The rule applies to all domains of the frontend. In Tyto, what applies to all is under Reverse proxy, Settings.',
-  'Die Regel „{rule}“ beschränkt den Zugriff für alle Domains dieses Frontends. Tyto übernimmt sie nicht, importiert wäre die Domain für jeden erreichbar. Erst unter Reverse-Proxy, Einstellungen den Zugriffsschutz einrichten oder die Sperre am Ziel setzen.':
-    'The rule “{rule}” restricts access for all domains of this frontend. Tyto does not import it; imported, the domain would be reachable for everyone. First set up access protection under Reverse proxy, Settings, or set the lock on the target.',
+  'Die Regel gilt für alle Domains des Frontends. Was für alle gelten soll, steht in Tyto unter Einstellungen, HAProxy.':
+    'The rule applies to all domains of the frontend. In Tyto, what applies to all is under Settings, HAProxy.',
+  'Die Regel „{rule}“ beschränkt den Zugriff für alle Domains dieses Frontends. Tyto übernimmt sie nicht, importiert wäre die Domain für jeden erreichbar. Erst unter Zugriff den Zugriffsschutz einrichten oder die Sperre am Ziel setzen.':
+    'The rule “{rule}” restricts access for all domains of this frontend. Tyto does not import it; imported, the domain would be reachable for everyone. First set up access protection under Access, or set the lock on the target.',
   'Das Frontend ist abgeschaltet (disabled). Importiert liefe die Domain.': 'The frontend is switched off (disabled). Imported, the domain would be live.',
   'Das Ziel bekäme keine Anfrage: {other} steht in der Konfiguration weiter oben und bedient {domains} schon mit einer Wildcard. Legen Sie es in dieselbe Gruppe wie {other}, dort stehen genaue Domains vor der Wildcard.':
     'The target would receive no requests: {other} is further up in the configuration and already serves {domains} with a wildcard. Put it into the same group as {other}; there, exact domains come before the wildcard.',
@@ -442,10 +442,7 @@ export const proxyServer: Dictionary = {
   'Es wurde kein HAProxy-Log gefunden. Tyto schreibt das Log des HAProxy-Containers nach /var/log/haproxy/haproxy.log mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert oder läuft nicht.': 'No HAProxy log was found. Tyto copies the log of the HAProxy container to /var/log/haproxy/haproxy.log. If nothing is there, HAProxy has not logged a request yet or is not running.',
   'Auf "{server}" gibt es kein Ziel mit der ID "{id}".': 'There is no target with the ID "{id}" on "{server}".',
   'Wartet': 'Waiting',
-  'DNS-Eintrag': 'DNS record',
-  'Konfiguration lesen': 'Read configuration',
   'Prüfung': 'Check',
-  'Einsetzen und neu laden': 'Install and reload',
   'Aufräumen': 'Clean up',
   'Fertig': 'Done',
   'Der DNS-Hook "{hook}" ist nicht eingerichtet. Zur Auswahl stehen: {hooks}.': 'The DNS hook "{hook}" is not set up. Available: {hooks}.',
@@ -590,9 +587,9 @@ export const proxyServer: Dictionary = {
   "Das Zertifikat gilt erst ab dem {date}.": "The certificate is only valid from {date}.",
   "Das Zertifikat nennt keinen Domainnamen. Für eine IP-Adresse allein taugt es hier nicht.": "The certificate names no domain. A certificate for an IP address alone does not work here.",
   "\"{domain}\" im Zertifikat ist kein Domainname, den Tyto einem Ziel zuordnen kann.": "\"{domain}\" in the certificate is not a domain name Tyto can assign to a target.",
-  "Diese Installation stellt keine Zertifikate selbst aus, und für {domains} ist keins hochgeladen. Laden Sie es zuerst unter Reverse-Proxy, Zertifikate hoch.": "This installation does not issue certificates itself, and none is uploaded for {domains}. Upload it first under Reverse proxy, Certificates.",
-  "Eine Wildcard-Domain lässt sich nur über DNS-01 ausstellen, und dafür sind noch keine DNS-Zugangsdaten hinterlegt. Sie werden unter Reverse-Proxy, Einstellungen eingetragen. Einmal hinterlegt, merkt acme.sh sie sich für jede Erneuerung. Ohne sie bleibt ein hochgeladenes Zertifikat (Reverse-Proxy, Zertifikate).": "A wildcard domain can only be issued over DNS-01, and no DNS credentials have been added for that yet. Enter them under Reverse proxy, Settings. Once added, acme.sh keeps them for every renewal. Without them, an uploaded certificate remains (Reverse proxy, Certificates).",
-  "Diese Installation ist als intern eingerichtet: Let's Encrypt erreicht den Server nicht, jedes Zertifikat wird über DNS-01 ausgestellt. Dafür fehlen die DNS-Zugangsdaten. Sie werden unter Reverse-Proxy, Einstellungen eingetragen. Ohne sie geht es nur mit einem eigenen ACME-Server, der Tyto über Port 80 erreicht (Allgemein), oder mit einem hochgeladenen Zertifikat (Reverse-Proxy, Zertifikate).": "This installation is set up as internal: Let's Encrypt cannot reach the server, so every certificate is issued over DNS-01. The DNS credentials for that are missing. Enter them under Reverse proxy, Settings. Without them, the only ways are your own ACME server that reaches Tyto on port 80 (General) or an uploaded certificate (Reverse proxy, Certificates).",
+  "Diese Installation stellt keine Zertifikate selbst aus, und für {domains} ist keins hochgeladen. Laden Sie es zuerst unter Zertifikate hoch.": "This installation does not issue certificates itself, and none is uploaded for {domains}. Upload it first under Certificates.",
+  "Eine Wildcard-Domain lässt sich nur über DNS-01 ausstellen, und dafür sind noch keine DNS-Zugangsdaten hinterlegt. Sie werden unter Zertifikate, Ausstellung eingetragen. Einmal hinterlegt, merkt acme.sh sie sich für jede Erneuerung. Ohne sie bleibt ein hochgeladenes Zertifikat (Zertifikate).": "A wildcard domain can only be issued over DNS-01, and no DNS credentials have been added for that yet. Enter them under Certificates, Issuance. Once added, acme.sh keeps them for every renewal. Without them, an uploaded certificate remains (Certificates).",
+  "Diese Installation ist als intern eingerichtet: Let's Encrypt erreicht den Server nicht, jedes Zertifikat wird über DNS-01 ausgestellt. Dafür fehlen die DNS-Zugangsdaten. Sie werden unter Zertifikate, Ausstellung eingetragen. Ohne sie geht es nur mit einem eigenen ACME-Server, der Tyto über Port 80 erreicht (Zertifikate, Ausstellung), oder mit einem hochgeladenen Zertifikat (Zertifikate).": "This installation is set up as internal: Let's Encrypt cannot reach the server, so every certificate is issued over DNS-01. The DNS credentials for that are missing. Enter them under Certificates, Issuance. Without them, the only ways are your own ACME server that reaches Tyto on port 80 (Certificates, Issuance) or an uploaded certificate (Certificates).",
   "Hochgeladenes Zertifikat bleibt stehen": "Uploaded certificate is kept",
   "HAProxy nimmt die Zertifikate so nicht an. Es wurde nichts geändert: {detail}": "HAProxy does not accept the certificates like this. Nothing was changed: {detail}",
   "HAProxy ließ sich nicht neu laden. Der vorherige Stand ist zurückgespielt: {detail}": "HAProxy could not be reloaded. The previous state is restored: {detail}",
@@ -758,7 +755,7 @@ export const proxyServer: Dictionary = {
 
   // Eine ältere Fassung zurückholen
   "Fassung nicht gespeichert": "Version not saved",
-  "Der Stand fehlt unter Logs, Fassungen. Der Grund steht im Log von Tyto.": "The state is missing under Logs, Versions. The reason is in the Tyto log.",
+  "Der Stand fehlt unter HAProxy, Fassungen. Der Grund steht im Log von Tyto.": "The state is missing under HAProxy, Versions. The reason is in the Tyto log.",
   "Diese Fassung ist der heutige Stand. Es gibt nichts zurückzuholen.": "This version is the current state. There is nothing to restore.",
   "Diese Fassung gibt es nicht mehr. Tyto behält die letzten {count}.": "This version no longer exists. Tyto keeps the last {count}.",
   "Diese Fassung lässt sich nicht entschlüsseln. Sie wurde mit einem anderen Schlüssel gespeichert.": "This version cannot be decrypted. It was saved with a different key.",
@@ -767,6 +764,6 @@ export const proxyServer: Dictionary = {
   "Diese Fassung braucht eine Zertifizierungsstelle, die nicht mehr hinterlegt ist: {files}. Hinterlegen Sie sie unter Zertifikate, Reiter Zertifizierungsstellen, und holen Sie die Fassung danach zurück. Es wurde nichts geändert.": "This version needs a certificate authority that is no longer stored: {files}. Add it under Certificates, tab Certificate authorities, then restore the version. Nothing was changed.",
   "Diese Fassung braucht eine Fehlerseite, die es nicht mehr gibt: {files}. Es wurde nichts geändert.": "This version needs an error page that no longer exists: {files}. Nothing was changed.",
   "Diese Fassung braucht eine Datei in /etc/haproxy, die es nicht mehr gibt: {files}. Es wurde nichts geändert.": "This version needs a file in /etc/haproxy that no longer exists: {files}. Nothing was changed.",
-  "Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Reverse-Proxy, Einstellungen holen. Es wurde nichts geändert.": "This version blocks countries, and the GeoIP table for that is missing. It can be fetched under Reverse proxy, Settings. Nothing was changed.",
+  "Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen. Es wurde nichts geändert.": "This version blocks countries, and the GeoIP table for that is missing. It can be fetched under Access, Country table. Nothing was changed.",
   "Mit dieser Fassung kämen Domains zurück, für die es kein gültiges Zertifikat mehr gibt: {domains}. Stellen Sie es unter Zertifikate aus und holen Sie die Fassung danach zurück. Es wurde nichts geändert.": "This version would bring back domains that no longer have a valid certificate: {domains}. Issue it under Certificates, then restore the version. Nothing was changed.",
 };

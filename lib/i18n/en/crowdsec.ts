@@ -155,8 +155,8 @@ export const crowdsec: Readonly<Record<string, string>> = {
   '{names} ließ sich nicht starten, CrowdSec bleibt abgeschaltet. Auf dem Server legt docker compose up -d im Ordner der Installation die Container an.':
     '{names} could not be started, CrowdSec stays switched off. On the server, docker compose up -d in the installation folder creates the containers.',
   '{file} ist nicht lesbar. CrowdSec bleibt an.': '{file} cannot be read. CrowdSec stays on.',
-  'CrowdSec ist auf dieser Installation nicht eingeschaltet. Einschalten lässt es sich unter System, Allgemein.':
-    'CrowdSec is not switched on for this installation. You can switch it on under System, General.',
+  'CrowdSec ist auf dieser Installation nicht eingeschaltet. Einschalten lässt es sich unter Allgemein.':
+    'CrowdSec is not switched on for this installation. You can switch it on under General.',
   'CrowdSec ist auf dieser Installation nicht eingeschaltet.': 'CrowdSec is not switched on for this installation.',
   'In der Oberfläche abgeschaltet.': 'Switched off in the web interface.',
   'Das Netz {value} ist zu groß. Das größte erlaubte ist /{min}.': 'The network {value} is too large. The largest allowed is /{min}.',
@@ -175,10 +175,10 @@ export const crowdsec: Readonly<Record<string, string>> = {
   'CrowdSec ist abgeschaltet.': 'CrowdSec is switched off.',
   'CrowdSec ist abgeschaltet': 'CrowdSec is switched off',
   'CrowdSec ganz abschalten?': 'Switch off CrowdSec entirely?',
-  'Tyto nimmt CrowdSec aus allen Zielen und aus der globalen Einstellung, lädt HAProxy neu und hält beide Container an. Danach prüft niemand mehr Anfragen, und CrowdSec verschwindet aus Übersicht, Logs, Statistik und Benachrichtigungen. Sperren, Freigaben und Regeln bleiben gespeichert. Wieder einschalten lässt es sich unter System, Allgemein.':
-    'Tyto removes CrowdSec from all targets and from the global setting, reloads HAProxy and stops both containers. After that nothing checks requests, and CrowdSec disappears from the overview, logs, statistics and notifications. Bans, allowlist and rules stay stored. You can switch it on again under System, General.',
-  'Abgeschaltet nimmt Tyto CrowdSec aus jedem Ziel, hält beide Container an und blendet CrowdSec in der Oberfläche aus. Sperren, Freigaben und Regeln bleiben gespeichert. Eingeschaltet laufen die Container wieder, welche Ziele geprüft werden, stellen Sie danach unter Reverse-Proxy, CrowdSec ein.':
-    'When switched off, Tyto removes CrowdSec from every target, stops both containers and hides CrowdSec in the interface. Bans, allowlist and rules stay stored. When switched on, the containers run again; choose which targets are checked afterwards under Reverse proxy, CrowdSec.',
+  'Tyto nimmt CrowdSec aus allen Zielen und aus der globalen Einstellung, lädt HAProxy neu und hält beide Container an. Danach prüft niemand mehr Anfragen, und CrowdSec verschwindet aus Übersicht, Logs, Statistik und Benachrichtigungen. Sperren, Freigaben und Regeln bleiben gespeichert. Wieder einschalten lässt es sich unter Allgemein.':
+    'Tyto removes CrowdSec from all targets and from the global setting, reloads HAProxy and stops both containers. After that nothing checks requests, and CrowdSec disappears from the overview, logs, statistics and notifications. Bans, allowlist and rules stay stored. You can switch it on again under General.',
+  'Abgeschaltet nimmt Tyto CrowdSec aus jedem Ziel, hält beide Container an und blendet CrowdSec in der Oberfläche aus. Sperren, Freigaben und Regeln bleiben gespeichert. Eingeschaltet laufen die Container wieder, welche Ziele geprüft werden, stellen Sie danach unter CrowdSec ein.':
+    'When switched off, Tyto removes CrowdSec from every target, stops both containers and hides CrowdSec in the interface. Bans, allowlist and rules stay stored. When switched on, the containers run again; choose which targets are checked afterwards under CrowdSec.',
   'WAF und Sperren für die Ziele hinter HAProxy.': 'WAF and bans for the targets behind HAProxy.',
   'CrowdSec verwenden': 'Use CrowdSec',
   'CrowdSec ist experimentell und kann echte Benutzer fälschlich sperren. Kein Ziel wird geprüft, und beide Container stehen. Sperren, Freigaben und Regeln sind gespeichert und gelten wieder, sobald CrowdSec läuft.':
@@ -256,7 +256,6 @@ export const crowdsec: Readonly<Record<string, string>> = {
   'CrowdSec-Regeln werden geändert': 'Changing CrowdSec rules',
   'CrowdSec-Regeln geändert': 'CrowdSec rules changed',
   'CrowdSec-Regeln: Änderung fehlgeschlagen': 'CrowdSec rules: change failed',
-  'CrowdSec hat die Regeln neu geladen.': 'CrowdSec has reloaded the rules.',
   'OWASP-Regeln: aus': 'OWASP rules: off',
   '{name} einschalten': 'Switch on {name}',
   '{name} ausschalten': 'Switch off {name}',
@@ -360,8 +359,8 @@ export const crowdsec: Readonly<Record<string, string>> = {
   'CrowdSec prüft die Anfragen an dieses Ziel.': 'CrowdSec checks the requests to this target.',
   'CrowdSec prüft die Anfragen an alle Ziele.': 'CrowdSec checks the requests to all targets.',
   'CrowdSec-Ereignisse dieses Ziels': 'CrowdSec events of this target',
-  'CrowdSec prüft jede Anfrage an dieses Ziel: bekannte Angriffe (WAF) und Adressen, die gesperrt sind. Abgelehnt wird mit 403. Antwortet CrowdSec nicht, gehen Anfragen durch. Sperren und Freigaben stehen unter Reverse-Proxy, CrowdSec.':
-    'CrowdSec checks every request to this target: known attacks (WAF) and banned addresses. Rejections use 403. If CrowdSec does not respond, requests go through. Bans and allowlist are under Reverse proxy, CrowdSec.',
+  'CrowdSec prüft jede Anfrage an dieses Ziel: bekannte Angriffe (WAF) und Adressen, die gesperrt sind. Abgelehnt wird mit 403. Antwortet CrowdSec nicht, gehen Anfragen durch. Sperren und Freigaben stehen unter CrowdSec.':
+    'CrowdSec checks every request to this target: known attacks (WAF) and banned addresses. Rejections use 403. If CrowdSec does not respond, requests go through. Bans and allowlist are under CrowdSec.',
   'Gilt schon für alle Ziele.': 'Already applies to all targets.',
   'Gilt schon für alle Ziele. Der eigene Schalter ist überflüssig.':
     "Already applies to all targets. This target's own switch is redundant.",
@@ -371,8 +370,8 @@ export const crowdsec: Readonly<Record<string, string>> = {
   // Assistent und Einrichtung
   'CrowdSec (WAF) für alle Ziele einschalten': 'Turn on CrowdSec (WAF) for all targets',
   'CrowdSec für alle Ziele einschalten': 'Turn on CrowdSec for all targets',
-  'CrowdSec prüft jede Anfrage auf bekannte Angriffe und sperrt Adressen, die scannen oder Passwörter raten. Abgelehnt wird mit 403. CrowdSec ist experimentell: auch echte Benutzer können gesperrt werden. Später unter Reverse-Proxy, CrowdSec zu ändern, auch je Ziel.':
-    'CrowdSec checks every request for known attacks and bans addresses that scan or guess passwords. Rejections use 403. CrowdSec is experimental: real users can be banned too. Can be changed later under Reverse proxy, CrowdSec, also per target.',
+  'CrowdSec prüft jede Anfrage auf bekannte Angriffe und sperrt Adressen, die scannen oder Passwörter raten. Abgelehnt wird mit 403. CrowdSec ist experimentell: auch echte Benutzer können gesperrt werden. Später unter CrowdSec zu ändern, auch je Ziel.':
+    'CrowdSec checks every request for known attacks and bans addresses that scan or guess passwords. Rejections use 403. CrowdSec is experimental: real users can be banned too. Can be changed later under CrowdSec, also per target.',
   'Experimentell': 'Experimental',
   'Noch nicht ausgereift. Echte Benutzer können fälschlich gesperrt werden.': 'Not mature yet. Real users can be banned by mistake.',
   'CrowdSec ist auf diesem Server nicht installiert': 'CrowdSec is not installed on this server',
@@ -380,7 +379,7 @@ export const crowdsec: Readonly<Record<string, string>> = {
   'CrowdSec ist experimentell und gehört nicht zur Grundinstallation. Dazunehmen mit dem Installationsskript: es holt die neue docker-compose.yml und startet CrowdSec mit. Daten und Einstellungen bleiben.':
     'CrowdSec is experimental and not part of the base installation. Add it with the install script: it fetches the new docker-compose.yml and starts CrowdSec along. Data and settings are kept.',
   'Ist schon eingeschaltet.': 'Already turned on.',
-  'Eingeschaltet. Sperren und Freigaben stehen unter Reverse-Proxy, CrowdSec.': 'Turned on. Bans and allowlist are under Reverse proxy, CrowdSec.',
+  'Eingeschaltet. Sperren und Freigaben stehen unter CrowdSec.': 'Turned on. Bans and allowlist are under CrowdSec.',
   'Der Ordner für CrowdSec ist nicht eingebunden.': 'The CrowdSec folder is not mounted.',
 
   // Meldungen der Routen

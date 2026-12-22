@@ -446,7 +446,7 @@ export default function OverviewPanel({ data, onChanged }: { data: CrowdsecOverv
 }
 
 
-/** In der Oberfläche abgeschaltet: hier und unter System, Allgemein wieder einschalten. */
+/** In der Oberfläche abgeschaltet: hier und unter Allgemein wieder einschalten. */
 function DisabledState({ onChanged }: { onChanged: () => void }) {
   const { t } = useT();
   const power = useCrowdsecSwitch(onChanged);

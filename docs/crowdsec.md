@@ -599,7 +599,7 @@ damit es sie loswerden kann.
 ## Abschalten
 
 **Ganz, in der Oberfläche:** „CrowdSec abschalten“ oben auf der Seite CrowdSec,
-wieder einschalten unter System, Allgemein, Reiter „CrowdSec“ (oder auf der
+wieder einschalten unter „Allgemein“ (oder auf der
 Seite selbst, die bleibt über die Adresse erreichbar). `setCrowdsecEnabled` in
 `lib/crowdsec/actions.ts`, auch über `PATCH /api/internal/crowdsec` und das
 MCP-Werkzeug `set_crowdsec_enabled`.

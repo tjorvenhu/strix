@@ -82,9 +82,9 @@ describe('planChallenge', () => {
     it('ohne Hook nicht ausstellbar, mit dem Weg zu den Zugangsdaten', () => {
       const result = plan([...domains], exposure, []);
       expect(result.method).toBe('unavailable');
-      expect(text(result)).toContain('Reverse-Proxy, Einstellungen');
+      expect(text(result)).toContain('Zertifikate, Ausstellung');
       // Und mit dem Weg, der ohne DNS-Anbieter bleibt.
-      expect(text(result)).toContain('Reverse-Proxy, Zertifikate');
+      expect(text(result)).toContain('Zertifikate');
     });
 
     it('genau ein Hook gilt, ohne dass ihn jemand nennt', () => {
@@ -172,7 +172,7 @@ describe('planChallenge', () => {
     ] as const)('%s: nie beantragen, mit dem Weg zum Hochladen', (_name, domains, exposure, hooks) => {
       const result = plan([...domains], exposure, [...hooks], null, { source: 'upload', httpReachable: true });
       expect(result.method).toBe('unavailable');
-      expect(text(result)).toContain('Reverse-Proxy, Zertifikate');
+      expect(text(result)).toContain('Zertifikate');
       expect(text(result)).toContain(domains[0]);
     });
   });

@@ -25,7 +25,6 @@ import {
 } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
 import type { ProxyRow } from './types';
-import SavedTargetPick, { useSavedTargets } from './SavedTargetPick';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import { msgid } from '@/lib/i18n';
 
@@ -140,7 +139,6 @@ export default function StreamFormModal({
    *  die Routen und die Historie sie tragen. */
   const serverId = edit?.proxy.$id ?? usable[0]?.$id ?? '';
   const [port, setPort] = useState(edit?.stream.port ? String(edit.stream.port) : '');
-  const savedTargets = useSavedTargets();
   const [servers, setServers] = useState<ServerRow[]>(
     edit && edit.stream.servers.length > 0
       ? edit.stream.servers.map((s) => ({
@@ -541,7 +539,6 @@ export default function StreamFormModal({
                   <div className="form-list">
                     <div className="form-list-head">
                       <span style={{ flex: 1 }}>{t('Adresse')}</span>
-                      <span className="hapm-target-pick" />
                       {/* Erst ab dem zweiten Ziel: bei einem gibt es nichts zu
                           verteilen, und ein Feld ohne Frage füllt irgendwann
                           jemand aus. Dieselbe Regel wie im
@@ -563,13 +560,6 @@ export default function StreamFormModal({
                           }
                           placeholder="10.10.0.50:5432"
                           autoComplete="off"
-                        />
-                        <SavedTargetPick
-                          targets={savedTargets}
-                          address={server.target}
-                          onPick={(target) =>
-                            setServers(servers.map((s, i) => (i === index ? { ...s, target } : s)))
-                          }
                         />
                         {balancing && (
                           <input

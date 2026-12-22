@@ -70,19 +70,23 @@
   --code-bg: light-dark(#1b1e24, #0e1013);
   --code-text: #e3e6eb;
 
-  /* ── Ecken ── Klein und überall gleich. Rund ist nur, was ein Kreis ist. */
-  --radius: 3px;
-  --radius-input: 3px;
-  --radius-lg: 4px;
-  --radius-panel: 4px;
-  --radius-xl: 4px;
-  --radius-card: 4px;
+  /* ── Ecken ── Je größer die Fläche, desto runder: Marken 6, Knöpfe und Felder 8,
+     Flächen in Karten 10, Karten 12, Fenster 16. Nichts ist eine Pille. */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-input: 8px;
+  --radius-lg: 10px;
+  --radius-panel: 10px;
+  --radius-card: 12px;
+  --radius-xl: 16px;
   --radius-full: 9999px;
 
-  /* ── Schatten ── Flächen trennt eine Linie. Schatten hat nur, was darüber schwebt. */
-  --shadow-control: none;
-  --shadow-solid: none;
-  --shadow-raised: none;
+  /* ── Schatten ── Karten liegen eine Spur über der Seite, die Linie trennt sie. Einen
+     richtigen Schatten hat nur, was schwebt. */
+  --shadow-control: 0 1px 2px light-dark(rgb(15 18 24 / 0.05), rgb(0 0 0 / 0.25));
+  --shadow-solid: 0 1px 2px light-dark(rgb(15 18 24 / 0.14), rgb(0 0 0 / 0.35));
+  --shadow-raised: 0 1px 2px light-dark(rgb(15 18 24 / 0.04), rgb(0 0 0 / 0.22));
+  --shadow-lift: 0 10px 28px -12px light-dark(rgb(15 18 24 / 0.22), rgb(0 0 0 / 0.65));
   --shadow-overlay: 0 0 0 1px var(--border), 0 12px 32px -8px light-dark(rgb(15 18 24 / 0.28), rgb(0 0 0 / 0.7));
   --shadow-sm: var(--shadow-control);
   --shadow-md: var(--shadow-raised);
@@ -107,6 +111,8 @@
   --shell-sidebar-width: 15rem;
   --shell-sidebar-narrow: 3.5rem;
   --shell-gutter: 2rem;
+  /* Der eine Abstand zwischen zwei Karten, waagerecht wie senkrecht. */
+  --gap: 1rem;
   --control-height: 2.25rem;
 
   scroll-padding-top: 5rem;

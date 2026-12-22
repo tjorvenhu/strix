@@ -265,11 +265,11 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
           mailText(
             uploaded.length === certificates.length
               ? t(
-                  'Was zu tun ist: hochgeladene Zertifikate erneuert niemand von selbst. Beantragen Sie bei Ihrer CA ein neues und ersetzen Sie das alte unter Reverse-Proxy, Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
+                  'Was zu tun ist: hochgeladene Zertifikate erneuert niemand von selbst. Beantragen Sie bei Ihrer CA ein neues und ersetzen Sie das alte unter Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
                 )
               : uploaded.length > 0
                 ? t(
-                    'Was zu tun ist: acme.sh erneuert seine Zertifikate von selbst vor dem Ablauf. Steht eines davon hier, ist das bisher nicht gelungen, die Ausgabe der letzten Erneuerung steht in der Übersicht. Hochgeladene erneuert niemand: ersetzen Sie sie unter Reverse-Proxy, Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
+                    'Was zu tun ist: acme.sh erneuert seine Zertifikate von selbst vor dem Ablauf. Steht eines davon hier, ist das bisher nicht gelungen, die Ausgabe der letzten Erneuerung steht in der Übersicht. Hochgeladene erneuert niemand: ersetzen Sie sie unter Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
                   )
                 : t(
                     'Was zu tun ist: acme.sh erneuert Zertifikate von selbst vor dem Ablauf. Steht eines hier, ist das bisher nicht gelungen. Die Ausgabe der letzten Erneuerung steht in der Übersicht. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
@@ -302,7 +302,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
           ) +
           mailText(
             t(
-              'Was zu tun ist: eine hinterlegte Zertifizierungsstelle erneuert niemand von selbst. Holen Sie das neue Zertifikat der CA und ersetzen Sie die Datei unter Reverse-Proxy, Zertifikate, Reiter Zertifizierungsstellen. Nach dem Ablauf lehnt HAProxy die Ziele ab, die dagegen prüfen, und Besucher bekommen dort einen Fehler 503.'
+              'Was zu tun ist: eine hinterlegte Zertifizierungsstelle erneuert niemand von selbst. Holen Sie das neue Zertifikat der CA und ersetzen Sie die Datei unter Zertifikate, Reiter Zertifizierungsstellen. Nach dem Ablauf lehnt HAProxy die Ziele ab, die dagegen prüfen, und Besucher bekommen dort einen Fehler 503.'
             )
           ),
         action: { label: t('Zertifizierungsstellen ansehen'), path: '/reverse-proxy/zertifikate?bereich=zertifizierungsstellen' },
@@ -617,8 +617,8 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
             { label: t('Seit'), value: w.when(event.since) },
           ]) +
           mailNote(machineHead(event.error, w), 'danger', t('Fehler')) +
-          mailText(t('Was zu tun ist: Unter „Protokoll“, Reiter „Weiterleitung an SIEM“, stehen Rückstand und der letzte Fehler. Eine Testnachricht zeigt, ob der Empfänger wieder antwortet.')),
-        action: { label: t('Protokoll ansehen'), path: '/protokoll?bereich=weiterleitung' },
+          mailText(t('Was zu tun ist: Unter „Audit-Log“, Reiter „Weiterleitung an SIEM“, stehen Rückstand und der letzte Fehler. Eine Testnachricht zeigt, ob der Empfänger wieder antwortet.')),
+        action: { label: t('Audit-Log ansehen'), path: '/protokoll?bereich=weiterleitung' },
       };
 
     case 'sync_failed':

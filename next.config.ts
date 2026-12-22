@@ -21,6 +21,22 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/**': ['./lib/geoip/data/**', './lib/docker/*.mjs'],
   },
+  // Seiten, die umgezogen sind: Lesezeichen und Links in schon verschickten Mails.
+  redirects: async () => {
+    const moved = (source: string, key: string, value: string, destination: string) => ({
+      source,
+      has: [{ type: 'query' as const, key, value }],
+      destination,
+      permanent: false,
+    });
+    return [
+      moved('/reverse-proxy/einstellungen', 'bereich', 'zugriff', '/zugriff'),
+      moved('/reverse-proxy/einstellungen', 'bereich', 'laender', '/zugriff?bereich=laender'),
+      moved('/reverse-proxy/einstellungen', 'bereich', 'dns', '/reverse-proxy/zertifikate?bereich=ausstellung'),
+      moved('/system', 'bereich', 'zertifikate', '/reverse-proxy/zertifikate?bereich=ausstellung'),
+      moved('/reverse-proxy/logs', 'ansicht', 'fassungen', '/reverse-proxy/einstellungen?bereich=fassungen'),
+    ];
+  },
   headers: async () => [
     {
       source: '/(.*)',

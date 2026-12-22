@@ -9,7 +9,7 @@ import BrandLogo from '@/components/BrandLogo';
 import ExperimentalBadge from './ExperimentalBadge';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
-import { openRun } from '@/components/runs/runs';
+import { startRun } from '@/components/runs/runs';
 import type { CrowdsecOverview } from './types';
 
 /**
@@ -54,7 +54,7 @@ export function useCrowdsecSwitch(onDone?: (enabled: boolean) => void) {
       const body = await res.json().catch(() => null);
       if (!res.ok || !body?.success) throw new Error(body?.error || t('Speichern fehlgeschlagen'));
       if (body.data.pending && body.data.runId) {
-        openRun({ kind: 'haproxy', id: body.data.runId, label: t('CrowdSec für alle Ziele'), context: t('Abschalten') });
+        startRun({ kind: 'haproxy', id: body.data.runId, label: t('CrowdSec für alle Ziele'), context: t('Abschalten') });
         if (!(await waitUntilSwitched())) {
           throw new Error(t('HAProxy ließ sich nicht umstellen, CrowdSec bleibt an. Was gescheitert ist, steht unter Logs, Vorgänge.'));
         }
@@ -83,7 +83,7 @@ export function useCrowdsecSwitch(onDone?: (enabled: boolean) => void) {
     void confirm({
       title: t('CrowdSec ganz abschalten?'),
       message: t(
-        'Tyto nimmt CrowdSec aus allen Zielen und aus der globalen Einstellung, lädt HAProxy neu und hält beide Container an. Danach prüft niemand mehr Anfragen, und CrowdSec verschwindet aus Übersicht, Logs, Statistik und Benachrichtigungen. Sperren, Freigaben und Regeln bleiben gespeichert. Wieder einschalten lässt es sich unter System, Allgemein.'
+        'Tyto nimmt CrowdSec aus allen Zielen und aus der globalen Einstellung, lädt HAProxy neu und hält beide Container an. Danach prüft niemand mehr Anfragen, und CrowdSec verschwindet aus Übersicht, Logs, Statistik und Benachrichtigungen. Sperren, Freigaben und Regeln bleiben gespeichert. Wieder einschalten lässt es sich unter Allgemein.'
       ),
       confirmLabel: t('Abschalten'),
       variant: 'danger',
@@ -94,7 +94,7 @@ export function useCrowdsecSwitch(onDone?: (enabled: boolean) => void) {
   return { ask, busy };
 }
 
-/** Der Schalter unter System, Allgemein: dort bleibt er, auch wenn CrowdSec sonst überall ausgeblendet ist. */
+/** Der Schalter unter Allgemein: dort bleibt er, auch wenn CrowdSec sonst überall ausgeblendet ist. */
 export function CrowdsecSwitchCard() {
   const { session } = useApp();
   const { t } = useT();
@@ -111,7 +111,7 @@ export function CrowdsecSwitchCard() {
             <ExperimentalBadge />
             <InfoHint
               text={t(
-                'Abgeschaltet nimmt Tyto CrowdSec aus jedem Ziel, hält beide Container an und blendet CrowdSec in der Oberfläche aus. Sperren, Freigaben und Regeln bleiben gespeichert. Eingeschaltet laufen die Container wieder, welche Ziele geprüft werden, stellen Sie danach unter Reverse-Proxy, CrowdSec ein.'
+                'Abgeschaltet nimmt Tyto CrowdSec aus jedem Ziel, hält beide Container an und blendet CrowdSec in der Oberfläche aus. Sperren, Freigaben und Regeln bleiben gespeichert. Eingeschaltet laufen die Container wieder, welche Ziele geprüft werden, stellen Sie danach unter CrowdSec ein.'
               )}
             />
           </h2>

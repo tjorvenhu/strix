@@ -121,7 +121,7 @@ export function planChallenge(
     return {
       method: 'unavailable',
       message: msg(
-        'Diese Installation stellt keine Zertifikate selbst aus, und für {domains} ist keins hochgeladen. Laden Sie es zuerst unter Reverse-Proxy, Zertifikate hoch.',
+        'Diese Installation stellt keine Zertifikate selbst aus, und für {domains} ist keins hochgeladen. Laden Sie es zuerst unter Zertifikate hoch.',
         { domains: domains.join(', ') }
       ),
     };
@@ -136,10 +136,10 @@ export function planChallenge(
       method: 'unavailable',
       message: wildcard
         ? msg(
-            'Eine Wildcard-Domain lässt sich nur über DNS-01 ausstellen, und dafür sind noch keine DNS-Zugangsdaten hinterlegt. Sie werden unter Reverse-Proxy, Einstellungen eingetragen. Einmal hinterlegt, merkt acme.sh sie sich für jede Erneuerung. Ohne sie bleibt ein hochgeladenes Zertifikat (Reverse-Proxy, Zertifikate).'
+            'Eine Wildcard-Domain lässt sich nur über DNS-01 ausstellen, und dafür sind noch keine DNS-Zugangsdaten hinterlegt. Sie werden unter Zertifikate, Ausstellung eingetragen. Einmal hinterlegt, merkt acme.sh sie sich für jede Erneuerung. Ohne sie bleibt ein hochgeladenes Zertifikat (Zertifikate).'
           )
         : msg(
-            "Diese Installation ist als intern eingerichtet: Let's Encrypt erreicht den Server nicht, jedes Zertifikat wird über DNS-01 ausgestellt. Dafür fehlen die DNS-Zugangsdaten. Sie werden unter Reverse-Proxy, Einstellungen eingetragen. Ohne sie geht es nur mit einem eigenen ACME-Server, der Tyto über Port 80 erreicht (Allgemein), oder mit einem hochgeladenen Zertifikat (Reverse-Proxy, Zertifikate)."
+            "Diese Installation ist als intern eingerichtet: Let's Encrypt erreicht den Server nicht, jedes Zertifikat wird über DNS-01 ausgestellt. Dafür fehlen die DNS-Zugangsdaten. Sie werden unter Zertifikate, Ausstellung eingetragen. Ohne sie geht es nur mit einem eigenen ACME-Server, der Tyto über Port 80 erreicht (Zertifikate, Ausstellung), oder mit einem hochgeladenen Zertifikat (Zertifikate)."
           ),
     };
   }

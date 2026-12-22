@@ -5,9 +5,6 @@ export const proxyPages: Dictionary = {
   // Allgemein auf mehreren Seiten des Bereichs
   'Die Reverse-Proxy-Ziele konnten nicht geladen werden.': 'The reverse proxy targets could not be loaded.',
   'HAProxy antwortet nicht': 'HAProxy is not responding',
-  'Der Zustand von HAProxy steht in der {overview}.': 'The {overview} shows the state of HAProxy.',
-  'Durchgelaufen, HAProxy hat die neue Konfiguration übernommen.': 'Completed, HAProxy has applied the new configuration.',
-  'Nicht durchgelaufen. Der erste fehlgeschlagene Schritt steht im Fenster des Laufs.': 'Did not complete. The run window shows the first failed step.',
   'Schritte ansehen': 'View steps',
   'Ändern fehlgeschlagen': 'Change failed',
   'Die TCP-Weiterleitung konnte nicht entfernt werden.': 'The TCP forward could not be removed.',
@@ -17,25 +14,17 @@ export const proxyPages: Dictionary = {
   'Endgültig entfernen': 'Remove permanently',
   'Gruppe anlegen': 'Create group',
   'Gruppe entfernen': 'Remove group',
-  'Gruppe von Tyto': 'Tyto group',
   'Konfiguration importieren': 'Import configuration',
   'Dienst': 'Service',
   'Dienste': 'Services',
-  '{count} Dienst': '{count} service',
-  '{count} Dienste': '{count} services',
   '{count} Ziel': '{count} target',
   '{count} Ziele': '{count} targets',
   '{count} TCP-Port': '{count} TCP port',
   '{count} TCP-Ports': '{count} TCP ports',
-  'acme.sh fehlt': 'acme.sh missing',
   'keine': 'none',
 
   // Übersicht (`page.tsx`)
-  'Gruppe „{name}“': 'Group “{name}”',
-  'Der Vorgang ist fehlgeschlagen. Die Schritte stehen in den Logs.': 'The task failed. The logs show the steps.',
-  'Die Gruppe ist angelegt.': 'The group has been created.',
   'Der Stand des Vorgangs ließ sich nicht abfragen. Die Schritte stehen in den Logs.': 'The state of the task could not be read. The steps are in the logs.',
-  'Die Gruppe ist entfernt.': 'The group has been removed.',
   'Die Gruppe konnte nicht angelegt werden.': 'The group could not be created.',
   'Welche Domain auf welches Ziel zeigt.':
     'Which domain points to which target.',
@@ -45,7 +34,6 @@ export const proxyPages: Dictionary = {
   'Noch keine Gruppe': 'No group yet',
   'Eine Gruppe fasst Ziele zusammen, etwa „Websites“ oder „Intern“. Jedes Ziel gehört in eine Gruppe. Legen Sie deshalb zuerst eine Gruppe an.':
     'A group collects targets, such as “Websites” or “Internal”. Every target belongs to a group, so create a group first.',
-  'Die Marker-Blöcke der Konfiguration': 'The marker blocks of the configuration',
   'Wird angelegt…': 'Creating…',
   'Wird entfernt…': 'Removing…',
   'noch keiner': 'none yet',
@@ -55,16 +43,9 @@ export const proxyPages: Dictionary = {
     'One entry is outside the managed blocks and therefore belongs to no group. It is not shown or touched here. What matters is that it exists: its domains are taken.',
   '{count} Einträge stehen außerhalb der verwalteten Blöcke und gehören damit zu keiner Gruppe. Sie werden hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es sie gibt: ihre Domains sind vergeben.':
     '{count} entries are outside the managed blocks and therefore belong to no group. They are not shown or touched here. What matters is that they exist: their domains are taken.',
-  'Was die laufende Instanz über sich sagt': 'What the running instance reports about itself',
   'Dieser Server': 'This server',
-  'Weichen in der HAProxy-Konfiguration': 'Routes in the HAProxy configuration',
-  'Durchgereichte Ports dieses Servers': 'Ports passed through on this server',
-  'Ohne acme.sh und Zertifikatsverzeichnis lässt sich kein Ziel mit Domain anlegen. Tyto richtet beides beim Start selbst ein.':
-    'Without acme.sh and the certificate directory, no target with a domain can be created. Tyto sets up both itself at startup.',
   'Nur a-z, 0-9, _ und -. Lässt sich danach nicht umbenennen.':
     'Only a-z, 0-9, _ and -. Cannot be renamed afterwards.',
-  'Angelegt werden zwei Marker-Paare in der Konfiguration ({services} und dasselbe für {backends}). Bestehende Einträge werden dabei nicht angefasst.':
-    'Two marker pairs are added to the configuration ({services} and the same for {backends}). Existing entries are not touched.',
 
   // Gruppenseite (`[scope]/page.tsx`)
   'Eintrag nicht gefunden': 'Entry not found',
@@ -261,7 +242,6 @@ export const proxyPages: Dictionary = {
     'The credentials are removed from the acme.sh configuration. Existing certificates stay, but their automatic renewal over DNS fails from then on, and no new wildcard can be issued.',
   'Die Zugangsdaten sind entfernt.': 'The credentials are removed.',
   'Einstellungen speichern': 'Save settings',
-  'Was für alle Dienste gilt': 'What applies to all services',
   'Ohne HAProxy gibt es hier nichts einzustellen. Sein Zustand steht in der {overview}.':
     'Without HAProxy there is nothing to configure here. The {overview} shows its state.',
   'In der Konfiguration steht keine Zeile {marker}. Ohne sie ist nicht bestimmbar, wo die globalen Einstellungen hingehören. Hier wird deshalb nichts angeboten.':
@@ -544,10 +524,6 @@ export const proxyPages: Dictionary = {
   'Auswählen': 'Select',
   'fehlt': 'missing',
   'Nur hier, bleibt stehen': 'Only here, stays',
-  'In haproxy.cfg fehlen Zeilen, die Tyto heute in die Grundkonfiguration schreibt. Unter Einstellungen lassen sie sich einzeln übernehmen.':
-    'haproxy.cfg lacks lines that Tyto now writes into the base configuration. They can be applied one by one under Settings.',
-  '{count} neue Vorgabe': '{count} new default',
-  '{count} neue Vorgaben': '{count} new defaults',
   'Erneut beantragen': 'Request again',
   'Nie ausgestellt': 'Never issued',
   'Nicht ausgerollt': 'Not deployed',
@@ -618,7 +594,6 @@ export const proxyPages: Dictionary = {
   'Eine Regel auf eine Adressliste, die es nicht mehr gibt, lässt HAProxy beim nächsten Start stehen.': 'A rule pointing to an address list that no longer exists keeps HAProxy from starting next time.',
   'Domains und Ziele stehen mit in der Zeile, damit auch ein entferntes Ziel noch lesbar ist.': 'Domains and targets are part of the row, so a removed target stays readable.',
   'Gelesen wird direkt aus der HAProxy-Konfiguration, nicht aus einer Kopie.': 'Read directly from the HAProxy configuration, not from a copy.',
-  'Der Name steht im Marker der Konfiguration. Zum Umbenennen eine neue Gruppe anlegen und die alte entfernen.': 'The name appears in the marker of the configuration. To rename, create a new group and remove the old one.',
   'Die Auswertung nimmt die häufigsten Adressen, nicht alle.': 'The analysis uses the most frequent addresses, not all of them.',
   'Gezählt aus den Zeilen im gelesenen Fenster des Logs.': 'Counted from the lines in the window of the log that was read.',
   'Ein Klick auf eine Zeile öffnet die Auswertung dieses Dienstes.': 'A click on a row opens the analysis of that service.',

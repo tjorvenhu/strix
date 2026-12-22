@@ -589,7 +589,7 @@ function ExposureStep({
               <ExperimentalBadge />
               <InfoHint
                 text={t(
-                  'CrowdSec prüft jede Anfrage auf bekannte Angriffe und sperrt Adressen, die scannen oder Passwörter raten. Abgelehnt wird mit 403. CrowdSec ist experimentell: auch echte Benutzer können gesperrt werden. Später unter Reverse-Proxy, CrowdSec zu ändern, auch je Ziel.'
+                  'CrowdSec prüft jede Anfrage auf bekannte Angriffe und sperrt Adressen, die scannen oder Passwörter raten. Abgelehnt wird mit 403. CrowdSec ist experimentell: auch echte Benutzer können gesperrt werden. Später unter CrowdSec zu ändern, auch je Ziel.'
                 )}
               />
             </span>
@@ -1765,7 +1765,7 @@ function AddressStep({
               {t('Oberfläche nur von bestimmten Adressen aufrufbar')}
               <InfoHint
                 text={t(
-                  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Die Liste steht danach unter Reverse-Proxy, Einstellungen, Zugriff und lässt sich dort ändern.'
+                  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Die Liste steht danach unter Zugriff und lässt sich dort ändern.'
                 )}
               />
             </span>

@@ -30,7 +30,7 @@ sie ist mit Absicht weg: ein zweites Formular für Einträge neben dem des Anbie
 ein zweiter Ort, an dem etwas falsch stehen kann.
 
 **Zertifikate über DNS-01 laufen nicht über diese Anbindung**, sondern über die
-Zugangsdaten von acme.sh (Reverse-Proxy, Einstellungen, siehe
+Zugangsdaten von acme.sh („Zertifikate“, Reiter „Ausstellung“, siehe
 [`reverse-proxy.md`](reverse-proxy.md)). Es ist derselbe Anbieter und derselbe Zugang,
 und der Einrichtungsassistent richtet beides in einem Schritt ein: der Zugang geht an
 acme.sh, und die Zone wird hier angebunden.

@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { Fragment, useEffect, useState, useCallback } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
-  Network, Globe, Loader2, RefreshCw, ScrollText, ChevronRight, FolderPlus, Info, X, ShieldCheck,
-  FileInput,
+  Network, Globe, Loader2, RefreshCw, ChevronRight, FolderPlus, Info, X, ShieldCheck,
+  FileInput, Ellipsis, Plus,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -20,17 +20,17 @@ import {
   type ProxyRow,
 } from '@/components/reverse-proxy/types';
 import { takeScopeRun, type ScopeRunHandover } from '@/components/reverse-proxy/scopeHandover';
-import { openRun } from '@/components/runs/runs';
+import { startRun } from '@/components/runs/runs';
 import TargetTable from '@/components/reverse-proxy/TargetTable';
-import SavedTargetsPanel from '@/components/reverse-proxy/SavedTargetsPanel';
-import { shortVersion, validateScopeName, scopeLabel } from '@/lib/haproxy/config';
+import { validateScopeName, scopeLabel } from '@/lib/haproxy/config';
 import { SkeletonCards } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { useT } from '@/lib/i18n/react';
 
 /**
  * Die Seite „Ziele“: alle Ziele aller Gruppen in einer Liste (`TargetTable`),
- * darunter die Gruppen, die hinterlegten Server und was HAProxy über sich sagt.
+ * darunter die Gruppen.
  *
  * Bearbeitet wird auf der Seite der Gruppe. Die Liste hier beantwortet, wohin eine
  * Domain zeigt und wie es ihrem Ziel geht, ohne dass man die Gruppe kennen muss.
@@ -137,33 +137,22 @@ export default function ReverseProxyPage() {
         // die Karte für immer stehen, weil eine Antwort ausbleibt.
         if (states.some((s) => s?.success && s.data.status === 'running')) return;
 
-        const failed = states.filter((s) => s?.success && s.data.status !== 'success').length;
         await load(true);
         if (cancelled) return;
         // Das Ende ist behandelt: kein weiterer Takt, bis der Effekt abgeräumt ist.
         clearInterval(interval);
         setPendingScope(null);
-        notify({
-          variant: failed === 0 ? 'success' : 'error',
-          title: t('Gruppe „{name}“', { name: scopeLabel(pendingScope.name) }),
-          message:
-            failed !== 0
-              ? t('Der Vorgang ist fehlgeschlagen. Die Schritte stehen in den Logs.')
-              : pendingScope.action === 'add'
-                ? t('Die Gruppe ist angelegt.')
-                : t('Die Gruppe ist entfernt.'),
-        });
       } finally {
         busy = false;
       }
     };
 
-    const interval = setInterval(poll, 3000);
+    const interval = setInterval(poll, 700);
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [pendingScope, apiFetch, load, notify, t]);
+  }, [pendingScope, apiFetch, load]);
 
   /** Eigener Zustand statt `loading`: die Liste soll stehen bleiben, der Knopf
    *  trotzdem antworten. Die Mindestdauer verhindert ein Spinner-Flackern. */
@@ -210,7 +199,7 @@ export default function ReverseProxyPage() {
       const runIds: string[] = data.data.runs.map((r: { runId: string }) => r.runId);
       setNewScope(null);
       setPendingScope({ name, runIds, action: 'add' });
-      if (runIds[0]) openRun({ kind: 'haproxy', id: runIds[0] });
+      if (runIds[0]) startRun({ kind: 'haproxy', id: runIds[0], label: scopeLabel(name) });
     } catch (err) {
       notify({
         variant: 'error',
@@ -222,8 +211,9 @@ export default function ReverseProxyPage() {
     }
   }
 
-  const total = proxies.reduce((sum, proxy) => sum + proxy.services.length, 0);
   const pages = scopePages(proxies);
+  /** Wo sich etwas anlegen lässt: in der Gruppe der Oberfläche legt niemand von Hand an. */
+  const writable = pages.filter((page) => !page.surface);
   const unmanaged = unmanagedCount(proxies);
   /** Die Karte, an deren Stelle der laufende Vorgang steht. Beim Anlegen gibt
    *  es sie noch nicht — dann trägt die Platzhalter-Karte den Namen selbst. */
@@ -248,25 +238,64 @@ export default function ReverseProxyPage() {
         </div>
         <div className="page-actions">
           {proxies.length > 0 && (
-            <button className="btn btn-secondary" onClick={openNewScope}>
-              <FolderPlus size={16} />
-              {t('Gruppe anlegen')}
-            </button>
+            <ShellMenu
+              triggerClassName="btn btn-secondary btn-icon"
+              ariaLabel={t('Weitere Aktionen')}
+              trigger={refreshing ? <Loader2 size={16} className="spin" /> : <Ellipsis size={16} />}
+            >
+              {(close) => (
+                <>
+                  <button type="button" role="menuitem" className="shell-menu__item" onClick={() => { close(); openNewScope(); }}>
+                    <FolderPlus size={16} />
+                    {t('Gruppe anlegen')}
+                  </button>
+                  <Link role="menuitem" className="shell-menu__item" href="/reverse-proxy/import" onClick={close}>
+                    <FileInput size={16} />
+                    {t('Konfiguration importieren')}
+                  </Link>
+                  <button type="button" role="menuitem" className="shell-menu__item" onClick={() => { close(); void refresh(); }}>
+                    <RefreshCw size={16} />
+                    {t('Aktualisieren')}
+                  </button>
+                </>
+              )}
+            </ShellMenu>
           )}
-          {proxies.length > 0 && (
-            <Link className="btn btn-secondary" href="/reverse-proxy/import">
-              <FileInput size={16} />
-              {t('Konfiguration importieren')}
+          {writable.length === 1 && (
+            <Link className="btn btn-primary" href={`/reverse-proxy/${writable[0].slug}?neu=1`}>
+              <Plus size={16} />
+              {t('Ziel anlegen')}
             </Link>
           )}
-          <Link className="btn btn-secondary" href="/reverse-proxy/logs">
-            <ScrollText size={16} />
-            {t('Logs')}
-          </Link>
-          <button className="btn btn-secondary" onClick={refresh} disabled={refreshing}>
-            {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          {writable.length > 1 && (
+            <ShellMenu
+              triggerClassName="btn btn-primary"
+              trigger={
+                <>
+                  <Plus size={16} />
+                  {t('Ziel anlegen')}
+                </>
+              }
+            >
+              {(close) => (
+                <>
+                  <p className="shell-menu__label">{t('In welcher Gruppe?')}</p>
+                  {writable.map((page) => (
+                    <Link
+                      key={page.slug}
+                      role="menuitem"
+                      className="shell-menu__item"
+                      href={`/reverse-proxy/${page.slug}?neu=1`}
+                      onClick={close}
+                    >
+                      <Globe size={16} />
+                      {page.title}
+                    </Link>
+                  ))}
+                </>
+              )}
+            </ShellMenu>
+          )}
         </div>
       </div>
 
@@ -291,7 +320,10 @@ export default function ReverseProxyPage() {
       ) : (
         <>
           {proxies.map((proxy) => (
-            <TargetTable key={proxy.$id} proxy={proxy} />
+            <Fragment key={proxy.$id}>
+              {proxy.error && <div className="alert alert-danger sys-block"><ErrorNote text={proxy.error} /></div>}
+              <TargetTable proxy={proxy} />
+            </Fragment>
           ))}
 
           <div className="sys-block">
@@ -313,10 +345,9 @@ export default function ReverseProxyPage() {
                   <h2 className="section-title">
                     {t('Gruppen')}
                     <span className="section-count">
-                      {plural(total, { one: '{count} Ziel', other: '{count} Ziele' })}
+                      {pages.length}
                     </span>
                   </h2>
-                  <span className="section-hint">{t('Die Marker-Blöcke der Konfiguration')}</span>
                 </div>
                 <EntityGrid>
                   {/* Die Gruppe, an der gerade gearbeitet wird: dieselbe Stelle, an
@@ -350,27 +381,26 @@ export default function ReverseProxyPage() {
                     // Die Gruppe, über die Tyto selbst erreichbar ist. Erkannt an `publicUrl`
                     // (`surface`) und nicht am Namen, wie der Schutz in `protected.ts`.
                     const system = !!page.surface;
+                    const content =
+                      count === 0
+                              ? t('noch keiner')
+                              : [
+                                  services > 0 &&
+                                    plural(services, { one: '{count} Ziel', other: '{count} Ziele' }),
+                                  streams > 0 &&
+                                    plural(streams, { one: '{count} TCP-Port', other: '{count} TCP-Ports' }),
+                                ]
+                                  .filter(Boolean)
+                                  .join(', ');
                     return (
                       <Link key={page.slug} href={`/reverse-proxy/${page.slug}`} className="entity-link">
                         <EntityCard
                           icon={system ? <ShieldCheck size={17} /> : <Globe size={17} />}
                           name={page.title}
-                          subtitle={system ? t('Gruppe von Tyto') : t('Gruppe')}
+                          subtitle={content}
                           tone={system ? 'system' : undefined}
                           badge={<ChevronRight size={16} className="entity-card-chevron" />}
                         >
-                          <EntityField label={t('Einträge')}>
-                            {count === 0
-                              ? t('noch keiner')
-                              : [
-                                  services > 0 &&
-                                    plural(services, { one: '{count} Dienst', other: '{count} Dienste' }),
-                                  streams > 0 &&
-                                    plural(streams, { one: '{count} TCP-Port', other: '{count} TCP-Ports' }),
-                                ]
-                                  .filter(Boolean)
-                                  .join(', ')}
-                          </EntityField>
                           {page.surface && (
                             <EntityTags>
                               <EntityTag
@@ -403,85 +433,6 @@ export default function ReverseProxyPage() {
                 </span>
               </div>
             )}
-          </div>
-
-          {/* Zwischen Gruppen und HAProxy: Server im Backend, auf die Ziele aller Gruppen zeigen. */}
-          <SavedTargetsPanel />
-
-          <div className="sys-block">
-            <div className="section-header">
-              <h2 className="section-title">HAProxy</h2>
-              <span className="section-hint">{t('Was die laufende Instanz über sich sagt')}</span>
-            </div>
-            <EntityGrid>
-              {proxies.map((proxy) => (
-                <EntityCard
-                  key={proxy.$id}
-                  icon={<Network size={17} />}
-                  name={proxy.name}
-                  subtitle={t('Dieser Server')}
-                  badge={
-                    <span
-                      className={`badge-status ${proxy.error ? 'badge-danger' : 'badge-success'}`}
-                      data-tooltip={proxy.version ? `HAProxy ${proxy.version}` : undefined}
-                    >
-                      {proxy.error
-                        ? t('Fehler')
-                        : proxy.version
-                          ? `HAProxy ${shortVersion(proxy.version)}`
-                          : 'HAProxy'}
-                    </span>
-                  }
-                >
-                  <EntityTags>
-                    <EntityTag tooltip={t('Weichen in der HAProxy-Konfiguration')}>
-                      <span>{plural(proxy.services.length, { one: '{count} Ziel', other: '{count} Ziele' })}</span>
-                    </EntityTag>
-                    {/* Nur, wenn es welche gibt: „0 TCP-Ports" auf jeder Karte
-                        wäre eine Zeile, die nichts beantwortet. */}
-                    {proxy.streams.length > 0 && (
-                      <EntityTag tooltip={t('Durchgereichte Ports dieses Servers')}>
-                        <span>
-                          {plural(proxy.streams.length, { one: '{count} TCP-Port', other: '{count} TCP-Ports' })}
-                        </span>
-                      </EntityTag>
-                    )}
-                    {!proxy.error && !proxy.acmeReady && (
-                      <EntityTag
-                        tooltip={t(
-                          'Ohne acme.sh und Zertifikatsverzeichnis lässt sich kein Ziel mit Domain anlegen. Tyto richtet beides beim Start selbst ein.'
-                        )}
-                        danger
-                      >
-                        <span>{t('acme.sh fehlt')}</span>
-                      </EntityTag>
-                    )}
-                    {!proxy.error && (proxy.baseConfigMissing ?? 0) > 0 && (
-                      <EntityTag
-                        tooltip={t(
-                          'In haproxy.cfg fehlen Zeilen, die Tyto heute in die Grundkonfiguration schreibt. Unter Einstellungen lassen sie sich einzeln übernehmen.'
-                        )}
-                      >
-                        <Link href="/reverse-proxy/einstellungen?bereich=grundkonfiguration">
-                          {plural(proxy.baseConfigMissing ?? 0, {
-                            one: '{count} neue Vorgabe',
-                            other: '{count} neue Vorgaben',
-                          })}
-                        </Link>
-                      </EntityTag>
-                    )}
-                  </EntityTags>
-                  {proxy.error && (
-                    <EntityField label={t('Fehler')}>
-                      {proxy.error}{' '}
-                      {rich('Der Zustand von HAProxy steht in der {overview}.', {
-                        overview: <Link href="/dashboard">{t('Übersicht')}</Link>,
-                      })}
-                    </EntityField>
-                  )}
-                </EntityCard>
-              ))}
-            </EntityGrid>
           </div>
         </>
       )}
@@ -518,11 +469,6 @@ export default function ReverseProxyPage() {
                     <label className="form-label" htmlFor="newScopeName">
                       {t('Name')}
                     </label>
-                    <InfoHint
-                      text={t(
-                        'Der Name steht im Marker der Konfiguration. Zum Umbenennen eine neue Gruppe anlegen und die alte entfernen.'
-                      )}
-                    />
                   </div>
                   <input
                     id="newScopeName"
@@ -539,18 +485,6 @@ export default function ReverseProxyPage() {
                   </span>
                 </div>
 
-                <div className="form-note">
-                  <Info size={14} />
-                  <span>
-                    {rich(
-                      'Angelegt werden zwei Marker-Paare in der Konfiguration ({services} und dasselbe für {backends}). Bestehende Einträge werden dabei nicht angefasst.',
-                      {
-                        services: <code>{`# BEGIN AUTO ${(newScope || 'name').toUpperCase()} SERVICES`}</code>,
-                        backends: <code>BACKENDS</code>,
-                      }
-                    )}
-                  </span>
-                </div>
               </div>
               <div className="modal-footer">
                 <button

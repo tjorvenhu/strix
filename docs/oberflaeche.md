@@ -29,8 +29,12 @@ sie nur.
   System, der Umschalter in der Kopfzeile setzt ein Cookie (`lib/theme.ts`), das
   das Wurzel-Layout liest: nichts blitzt auf. Ein Teilbaum, der immer hell oder
   dunkel sein soll (Vorschau eines Logos), setzt `color-scheme`.
-- **Flächen trennt eine Linie**, kein Schatten. Schatten hat nur, was schwebt
-  (Menü, Dialog, Toast). Ecken sind 3 bis 4 px, rund ist nur ein Kreis.
+- **Flächen trennt eine Linie**, dazu eine Spur Schatten (`--shadow-raised`).
+  Einen richtigen Schatten hat nur, was schwebt (Menü, Dialog, Toast, laufender
+  Vorgang), und was man gerade anhebt (`--shadow-lift`).
+- **Ecken: je größer die Fläche, desto runder.** Marken 6 px, Knöpfe und Felder
+  8, Flächen in Karten 10, Karten 12, Fenster 16, immer über die Variablen
+  (`--radius-sm` bis `--radius-xl`). Keine Pillen.
 - **Volle Farbflächen tragen `--primary-fg`**, nie Weiß: im Dunkeln sind sie
   hell, und die Schrift darauf ist dunkel.
 - **Eine Kennzahl** (`.kpi`) zeigt oben die Beschriftung, rechts leise das
@@ -46,8 +50,22 @@ sie nur.
   „unbekannt" ist grau, nicht grün.
 - **Die Leiste wird schmal** (nur Symbole) über den Knopf links oben oder am
   Fuß, unter 1024 px ist sie eine Schublade. Gemerkt je Browser.
-- **Drei Gruppen:** „Verkehr" (was durchgeht), „Sicherheit" (was abweist),
-  „System" (was Tyto selbst betrifft).
+- **Vier Gruppen:** „Verkehr" (was durchgeht), „Sicherheit" (wer und was
+  abgewiesen wird), „Betrieb" (was im Alltag anfällt: aktuell halten, sichern,
+  nachsehen), „Einstellungen" (was man einmal einstellt).
+- **Jede Einstellung hat genau einen Ort**, und zwar dort, wo ihre Wirkung zu
+  sehen ist: wie Zertifikate entstehen unter „Zertifikate, Ausstellung", wer
+  hereinkommt unter „Zugriff", frühere Fassungen der Konfiguration unter
+  „HAProxy". Zwei Einträge dürfen nicht dasselbe heißen („Logs" und
+  „Protokoll" war einmal so, heute „Logs" und „Audit-Log"). Zieht eine Seite
+  um, leitet `next.config.ts` die alte Adresse weiter.
+- **Was nur große Umgebungen brauchen, blendet der Enterprise-Modus aus**
+  (Schalter unter „Allgemein", Vorgabe aus): Abgleich, Weiterleitung an SIEM,
+  Zertifizierungsstellen, eigener ACME-Server, eigene Nameserver (RFC 2136,
+  Infoblox), Darstellung. Die Liste und der Maßstab stehen in
+  `lib/enterprise-features.ts`. Er ist keine Sperre: API, MCP und Assistent
+  können weiter alles, und was eingerichtet ist, bleibt ohne ihn sichtbar
+  (`lib/enterprise.ts`). Die Oberfläche fragt `session.features`.
 
 - **Eine Gruppe mit Überschrift klappt zu**, die Überschrift ist der Knopf
   (`ui/shell/ShellSidebarPanel.tsx`, der Stand in `ui/shell/useNavGroups.ts`).
@@ -121,11 +139,17 @@ Das Glossar steht in [`i18n.md`](i18n.md). Für die Oberfläche zusätzlich:
 - **Ein Schalter, dessen Wirkung dauert, sperrt nicht die Seite.** Er zeigt
   sofort den gewünschten Zustand mit einem Spinner daneben, die Änderung läuft
   im Hintergrund, und jeder andere Schalter bleibt bedienbar (Regeln von
-  CrowdSec, `lib/crowdsec/rule-jobs.ts`). Der Lauf steht in der Pille unten
-  rechts und wird nur verfolgt (`watchRun`), nicht als Fenster aufgerissen:
-  an ihn hängen sich weitere Klicks an, und ein Fenster je Klick stünde im Weg.
-- Ein Lauf am Reverse-Proxy meldet sein Ende über `startRun`
-  (`components/runs/runs.ts`), nicht über einen eigenen Timer der Seite.
+  CrowdSec, `lib/crowdsec/rule-jobs.ts`).
+- **Ein laufender Vorgang ist eine Karte unten rechts** (`startRun` in
+  `components/runs/runs.ts`, `RunCard.tsx`), nie ein Fenster, das sich über die
+  Arbeit legt. Sie sagt live in einem Satz, was geschieht („Zertifikat wird
+  eingerichtet"), und am Ende, was jetzt gilt („Ist jetzt online"). Ein Erfolg
+  geht von selbst, ein Fehler bleibt stehen. Die Karte ist die Meldung: kein
+  Toast daneben.
+- **Kommandos, Pfade und Ausgaben sieht niemand ungefragt.** Sie stehen im
+  Fenster des Laufs (Klick auf die Karte) zugeklappt unter „Technische
+  Details". Die groben Schritte dazu bildet `components/runs/progress.ts`. Einen
+  Schritt, den der Lauf nicht tut, zeigt es nicht.
 
 ## Aufbau und Layout
 
@@ -133,10 +157,15 @@ Jede Seite wird vor „fertig" in drei Breiten angesehen: breit (1440), schmal
 (1024) und Handy (400), in hell und dunkel, und mit vielen UND mit wenigen
 Einträgen.
 
-- **Eine Karte ist so hoch wie ihr Inhalt.** Eine kurze Karte neben einer
-  langen wird nicht gestreckt: die leere Fläche darin sieht aus wie ein Fehler.
-  Raster aus zwei Spalten stehen deshalb auf `align-items: start`
-  (`.hapm-cols`).
+- **Karten in einer Reihe schließen bündig ab**, oben wie unten, und der Abstand
+  zwischen zwei Karten ist überall derselbe (`--gap`), nebeneinander wie
+  untereinander. Neben einer langen Spalte füllt die letzte Karte der kurzen
+  auf. Das macht `ui/css/tool-vocabulary.css`, keine Seite setzt eigene Werte.
+- **Bündig heißt nicht leer:** bliebe eine Karte dabei zur Hälfte leer, gehört
+  mehr Nützliches hinein (die nächsten Abläufe neben dem Verkehr) oder sie
+  gehört nicht neben die lange. Ein leerer Zustand steht in ihrer Mitte.
+- **Keine Karte in einer Karte:** hat eine Karte nur einen Abschnitt, ist sie
+  selbst sein Rahmen.
 - **Lang neben kurz heißt Hauptspalte und Seitenspalte:** was mit den Daten
   wächst (Liste, Tabelle), steht in der breiten Spalte. Kurze Karten (Zustand,
   Erklärung) stehen in einer schmalen Spalte übereinander, nicht jede in
@@ -152,8 +181,6 @@ Einträgen.
 - **Ein leerer Zustand steht mittig in der Karte**, in der sonst die Liste
   stünde (`empty-state`), mit dem Satz, was zu tun ist. Kein grauer Hinweis
   unter einer leeren Tabelle.
-- Nur gleichartige Karten in einer Reihe sind gleich hoch (Kennzahlen, die
-  Karten der Updates): dort ist das Raster die Aussage.
 - **Raster brechen nach der Breite um**, bis zu einer Spalte. Kennzahlen
   stehen in vollen Reihen: acht als vier, zwei, eine (`.hapm-kpis-8`), fünf
   als drei und zwei (`.hapm-kpis-5`). Nie eine einzelne Kachel allein neben
@@ -188,8 +215,17 @@ Einträgen.
   eine eigene Leiste (`.tabs`) nimmt `useTabMotion(value)` aus
   `components/AreaTabs.tsx`. Keine Seite baut dafür etwas Eigenes, und der
   Inhalt wird nicht neu aufgebaut (getippte Eingaben bleiben).
-- Animiert werden nur `transform` und `opacity`, 120/200/300 ms, ohne
-  Füllmodus. Mit `prefers-reduced-motion` fällt die Bewegung weg.
+- **Bewegung steht im Design, nicht in der Seite** (`ui/css/motion.css`): Karten,
+  Kacheln und Zeilen kommen beim Laden nacheinander, Kurven zeichnen sich,
+  Fenster kommen und gehen (`ui/tool/ExitLayer.tsx`), der gewählte Reiter und
+  das gewählte Feld gleiten. Eine Kennzahl, die sich ändert, nimmt `Roll`
+  (`ui/primitives/Roll.tsx`): es rollen nur die Ziffern, die anders sind.
+- **Bewegung sagt etwas**, sonst fehlt sie: woher etwas kommt, dass etwas
+  geschieht (`is-working`), was gerade fertig wurde (`is-fresh`). Nachladen im
+  Hintergrund bewegt nichts.
+- Animiert werden `transform` und `opacity`, 120 bis 420 ms. **Füllmodus nur
+  `backwards`:** ein stehender Transform wäre der Bezugsrahmen für Dialoge
+  darin. Mit `prefers-reduced-motion` fällt die Bewegung weg.
 
 ## Geführte Dialoge und die Hinweiszeile
 

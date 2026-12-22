@@ -9,6 +9,7 @@ import { useMountedLoad } from '@/components/useMountedLoad';
 import { useNow } from '@/components/useNow';
 import Skeleton from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import { Roll } from '@/ui/primitives/Roll';
 import { Sparkline, type SparkTone } from '@/ui/charts/Sparkline';
 import { formatAgo } from '@/components/system/format';
 import { formatBytes, formatCount, formatMs, formatPerSecond, formatShare, formatTime, MISSING } from '@/lib/i18n';
@@ -265,7 +266,7 @@ function LiveKpi({
         <span className="kpi-icon">{icon}</span>
         <span className="kpi-body">
           <span className="kpi-value">
-            {value}
+            <Roll value={value} />
             {unit && <small>{unit}</small>}
           </span>
           <span className="kpi-label">{label}</span>

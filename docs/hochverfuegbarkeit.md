@@ -73,7 +73,7 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 | Was | Was mitgeht | Was je Knoten bleibt |
 |---|---|---|
 | Konten | Benutzer, Passwort-Hash, zweiter Faktor (TOTP), Passkeys | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
-| Einstellungen | „Allgemein" und „Benachrichtigungen": Adresse von Tyto, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
+| Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Tyto, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
 | Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
@@ -105,7 +105,6 @@ Passwort enden die Sitzungen dieses Kontos auch auf dem Folgeknoten
 
 | In der Datenbank | Auf dem Folgeknoten |
 |---|---|
-| Hinterlegte Backend-Server (Eingabehilfe) | Nicht da. Sie stehen in keiner Zeile von `haproxy.cfg`, und die Dialoge, die sie anbieten, sind dort gesperrt. |
 | Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `hapm-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
 | Sicherung, Updates, Weiterleitung des Protokolls | Je Knoten eingestellt. |
 | Statistik, Logs, Protokoll, Historie | Je Knoten: jeder zählt, was er selbst ausliefert und tut. |

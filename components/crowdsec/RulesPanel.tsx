@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { SkeletonRows } from '@/components/Skeleton';
 import { usePolling } from '@/components/usePolling';
-import { subscribeRunFinished, watchRun } from '@/components/runs/runs';
+import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { MISSING, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
@@ -88,7 +88,7 @@ export default function RulesPanel() {
     setSent((prev) => ({ ...prev, [key]: wanted }));
     try {
       const queued = await send<{ runId: string }>('/api/crowdsec/rules', 'PATCH', body);
-      watchRun({ kind: 'crowdsec', id: queued.runId });
+      startRun({ kind: 'crowdsec', id: queued.runId });
     } catch (err) {
       notify({ variant: 'error', title: t('Ändern fehlgeschlagen'), message: err instanceof Error ? err.message : String(err) });
     } finally {

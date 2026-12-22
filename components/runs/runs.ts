@@ -2,15 +2,16 @@
  * Die Läufe im Hintergrund und ihr eines Fenster.
  *
  * Ein Vorgang, der länger dauert als eine Anfrage (Reverse-Proxy, Update,
- * Sicherung, Zurückspielen, Regeln von CrowdSec, Abgleich zwischen Knoten), steht nie als Kasten in einer
- * Seite, sondern im Fenster `RunOverlay`. Es hängt am Rahmen
- * (`ActivityIndicator`), nicht an der Seite: so übersteht es einen
- * Seitenwechsel, und die Pille unten rechts öffnet dasselbe Fenster wieder.
+ * Sicherung, Zurückspielen, Regeln von CrowdSec, Abgleich zwischen Knoten),
+ * läuft auf dem Server weiter, egal was der Browser tut. Zu sehen ist er als
+ * Karte unten rechts (`RunCard`), die nichts blockiert. Das Fenster
+ * (`RunOverlay`) öffnet nur, wer es will: ein Klick auf die Karte oder ein
+ * Eintrag der Historie. Beides hängt am Rahmen (`ActivityIndicator`), nicht an
+ * der Seite, und übersteht einen Seitenwechsel.
  *
- * Geöffnet wird von außen über `openRun` und `startRun`, wie die globale Suche
+ * Aufgerufen wird von außen über `startRun` und `openRun`, wie die globale Suche
  * (`openGlobalSearch`): ein Context um den ganzen Rahmen wäre für zwei Aufrufe
- * zu viel. `watchRun` verfolgt nur, ohne das Fenster zu öffnen. Kein React und
- * kein `lib/db` hier, die Seiten importieren es.
+ * zu viel. Kein React und kein `lib/db` hier, die Seiten importieren es.
  */
 
 export type RunKind = 'haproxy' | 'update' | 'backup' | 'restore' | 'crowdsec' | 'sync';
@@ -18,53 +19,38 @@ export type RunKind = 'haproxy' | 'update' | 'backup' | 'restore' | 'crowdsec' |
 export interface RunRef {
   kind: RunKind;
   id: string;
-  /** Titel der Meldung am Ende, schon übersetzt. Nur für Läufe, die ihre Art nicht selbst benennt (Import). */
+  /** Worum es geht, schon übersetzt. Ohne Angabe nennt der Lauf sich selbst (die Domain, der Bestandteil). */
   label?: string;
   /** Ein Wort neben dem Titel des Fensters, schon übersetzt, etwa „Einschalten“. */
   context?: string;
+  /** Eben ausgelöst: auch ein Lauf, der schon fertig ist, zeigt seine Schritte noch nacheinander. */
+  fresh?: boolean;
+  /** „Technische Details" gleich offen. Aus der Historie, dort sucht man sie. */
+  details?: boolean;
 }
 
 export interface RunRequest extends RunRef {
-  /** Am Ende eine Meldung absetzen. `startRun` setzt es, `openRun` nicht: wer nur nachsieht, wird nicht benachrichtigt. */
+  /** Als Karte zeigen (`startRun`) oder als Fenster (`openRun`). */
   watch: boolean;
 }
 
 type Listener = (request: RunRequest) => void;
 const openListeners = new Set<Listener>();
 
-/** Das Fenster für einen Lauf öffnen, etwa aus der Historie oder aus einer Meldung. */
+/** Das Fenster für einen Lauf öffnen, etwa aus der Historie. */
 export function openRun(ref: RunRef): void {
   for (const listener of openListeners) listener({ ...ref, watch: false });
 }
 
-/** Ein eben gestarteter Lauf: das Fenster geht auf, und sein Ende kommt als Meldung. */
+/** Ein eben gestarteter Lauf: seine Karte erscheint unten rechts und sagt am Ende, wie es ausging. */
 export function startRun(ref: RunRef): void {
-  for (const listener of openListeners) listener({ ...ref, watch: true });
+  for (const listener of openListeners) listener({ ...ref, fresh: true, watch: true });
 }
 
 export function subscribeOpenRun(listener: Listener): () => void {
   openListeners.add(listener);
   return () => {
     openListeners.delete(listener);
-  };
-}
-
-type WatchListener = (ref: RunRef) => void;
-const watchListeners = new Set<WatchListener>();
-
-/**
- * Ein eben gestarteter Lauf, ohne Fenster: die Pille zeigt ihn, sein Ende
- * kommt als Meldung. Für Läufe, die ein Schalter nebenbei auslöst und an die
- * sich weitere hängen (Regeln von CrowdSec): ein Fenster je Klick stünde im Weg.
- */
-export function watchRun(ref: RunRef): void {
-  for (const listener of watchListeners) listener(ref);
-}
-
-export function subscribeWatchRun(listener: WatchListener): () => void {
-  watchListeners.add(listener);
-  return () => {
-    watchListeners.delete(listener);
   };
 }
 

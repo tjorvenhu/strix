@@ -482,7 +482,7 @@ async function beginAddressMove(
   if (check.gate === 'blocked') {
     throw new ApiError(
       check.issuance === 'upload' && !check.certificate
-        ? msg('Für {domain} liegt kein Zertifikat vor. Laden Sie es zuerst unter Reverse-Proxy, Zertifikate hoch.', { domain })
+        ? msg('Für {domain} liegt kein Zertifikat vor. Laden Sie es zuerst unter Zertifikate hoch.', { domain })
         : msg('Für {domain} gibt es keinen DNS-Eintrag. Ohne ihn wäre Tyto nach dem Umzug nicht mehr erreichbar.', { domain })
     );
   }

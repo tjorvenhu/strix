@@ -61,7 +61,7 @@ export default function SetupReminder() {
     const confirmed = await confirm({
       title: t('Einrichtung überspringen?'),
       message: t(
-        'Danach lässt sie sich nicht wieder öffnen. Adresse und Art der Installation stellen Sie unter „Allgemein“ ein, Ziele legen Sie unter „Ziele“ an.'
+        'Danach lässt sie sich nicht wieder öffnen. Die Adresse stellen Sie unter „Allgemein“ ein, die Ausstellung unter „Zertifikate“, Ziele legen Sie unter „Ziele“ an.'
       ),
       confirmLabel: t('Überspringen'),
       variant: 'warning',
@@ -79,7 +79,7 @@ export default function SetupReminder() {
       setSetup(body.data.setup as SetupView);
       notify({
         variant: 'success',
-        message: t('Die Einrichtung ist übersprungen. Adresse und Art der Installation stehen unter „Allgemein“.'),
+        message: t('Die Einrichtung ist übersprungen. Die Adresse steht unter „Allgemein“, die Ausstellung unter „Zertifikate“.'),
       });
     } catch (err: unknown) {
       notify({ variant: 'error', message: errorText(err, t('Das ließ sich nicht speichern.')) });

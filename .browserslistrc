@@ -1,0 +1,8 @@
+# Ab hier versteht der Browser light-dark(). Darunter schriebe der Build jede Farbe um,
+# und zwar so, dass sie an der Wurzel feststeht: ein Teilbaum mit eigenem color-scheme
+# (Vorschau unter „Darstellung") zeigte dann die Farben des falschen Aussehens.
+chrome >= 123
+edge >= 123
+firefox >= 120
+safari >= 17.5
+ios_saf >= 17.5

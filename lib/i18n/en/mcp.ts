@@ -35,7 +35,7 @@ export const mcp: Dictionary = {
     'The SMTP password cannot be set through the API. It is set in the web interface under Notifications.',
   'Der SMTP-Server lässt sich über die API nicht ändern ({field}). Er steht in der Oberfläche unter Benachrichtigungen.':
     'The SMTP server cannot be changed through the API ({field}). It is in the web interface under Notifications.',
-  'Ein Schlüssel für External Account Binding lässt sich über die API nicht setzen. Er steht in der Oberfläche unter Allgemein.':
+  'Ein Schlüssel für External Account Binding lässt sich über die API nicht setzen. Er steht in der Oberfläche unter Zertifikate, Ausstellung.':
     'An External Account Binding key cannot be set through the API. It is set in the web interface under General.',
   'Es fehlt die Domain, die geprüft werden soll.': 'The domain to check is missing.',
   'Die Adresse von Tyto konnte nicht geladen werden. Bitte laden Sie die Seite neu.': 'The Tyto address could not be loaded. Please reload the page.',

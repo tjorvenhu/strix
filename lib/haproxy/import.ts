@@ -1465,7 +1465,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
           line,
           lua
             ? t('Lua-Aktionen übernimmt Tyto nicht.')
-            : t('Die Regel gilt für alle Domains des Frontends. Was für alle gelten soll, steht in Tyto unter Reverse-Proxy, Einstellungen.')
+            : t('Die Regel gilt für alle Domains des Frontends. Was für alle gelten soll, steht in Tyto unter Einstellungen, HAProxy.')
         );
         // Eine Regel, die Besucher abweist (nur aus dem Büro, nur mit Passwort),
         // fiele beim Import weg, und die Domain wäre danach für jeden offen.
@@ -1474,7 +1474,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
           frontendWide.push({
             line,
             reason: t(
-              'Die Regel „{rule}“ beschränkt den Zugriff für alle Domains dieses Frontends. Tyto übernimmt sie nicht, importiert wäre die Domain für jeden erreichbar. Erst unter Reverse-Proxy, Einstellungen den Zugriffsschutz einrichten oder die Sperre am Ziel setzen.',
+              'Die Regel „{rule}“ beschränkt den Zugriff für alle Domains dieses Frontends. Tyto übernimmt sie nicht, importiert wäre die Domain für jeden erreichbar. Erst unter Zugriff den Zugriffsschutz einrichten oder die Sperre am Ziel setzen.',
               { rule: line.words.slice(0, 2).join(' ') }
             ),
           });

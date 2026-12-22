@@ -54,25 +54,25 @@ describe('interpolate', () => {
 });
 
 describe('plural', () => {
-  const forms = { one: '{count} Vorgang', other: '{count} Vorgänge' };
+  const forms = { one: '{count} Ziel', other: '{count} Ziele' };
 
   it('wählt die Form nach der Anzahl, 0 ist Mehrzahl', () => {
-    expect(plural('de', 1, forms)).toBe('1 Vorgang');
-    expect(plural('de', 0, forms)).toBe('0 Vorgänge');
-    expect(plural('en', 1, forms)).toBe('1 task');
-    expect(plural('en', 3, forms)).toBe('3 tasks');
+    expect(plural('de', 1, forms)).toBe('1 Ziel');
+    expect(plural('de', 0, forms)).toBe('0 Ziele');
+    expect(plural('en', 1, forms)).toBe('1 target');
+    expect(plural('en', 3, forms)).toBe('3 targets');
   });
 
   it('trennt Tausender nach der Sprache', () => {
-    expect(plural('de', 1200, forms)).toBe('1.200 Vorgänge');
-    expect(plural('en', 1200, forms)).toBe('1,200 tasks');
+    expect(plural('de', 1200, forms)).toBe('1.200 Ziele');
+    expect(plural('en', 1200, forms)).toBe('1,200 targets');
   });
 
   it('steht auch am Translator', () => {
     const translator = createTranslator('en');
     expect(translator.locale).toBe('en');
     expect(translator.t('Konto')).toBe('Account');
-    expect(translator.plural(2, forms)).toBe('2 tasks');
+    expect(translator.plural(2, forms)).toBe('2 targets');
   });
 });
 

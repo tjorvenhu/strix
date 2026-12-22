@@ -225,8 +225,9 @@ function Backup() {
     });
   }
 
-  /** Der Knopf im Formular: ein geänderter Ordner gilt schon für diesen Lauf. */
+  /** Ein geänderter Ordner gilt schon für diesen Lauf: Getipptes wird vorher gespeichert. */
   async function saveAndStart() {
+    if (!draft) return start();
     const next = await persist();
     if (!next) return;
     if (!next.settings.hostPath) {
@@ -245,7 +246,7 @@ function Backup() {
     });
   }
 
-  const canStart = Boolean(data?.available && data.settings.hostPath) && !locked;
+  const canStart = Boolean(data?.available && (draft ?? data.settings).hostPath?.trim()) && !locked && !saving;
 
   const header = (
     <div className="page-header">
@@ -257,13 +258,13 @@ function Backup() {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => void start()}
+          onClick={() => void saveAndStart()}
           disabled={!canStart}
-          data-tooltip={data && !data.settings.hostPath ? t('Erst einen Ordner eintragen und speichern.') : undefined}
+          data-tooltip={data && !canStart && !locked && !saving ? t('Erst einen Ordner eintragen.') : undefined}
           data-tooltip-pos="left"
         >
           {locked ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Archive size={16} strokeWidth={1.5} />}
-          {t('Jetzt sichern')}
+          {draft ? t('Speichern und jetzt sichern') : t('Jetzt sichern')}
         </button>
       </div>
     </div>
@@ -405,15 +406,6 @@ function Backup() {
               <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
                 {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                 {t('Speichern')}
-              </button>
-              <button
-                className="btn btn-secondary"
-                type="button"
-                disabled={saving || locked || !data.available || !form.hostPath.trim()}
-                onClick={() => void saveAndStart()}
-              >
-                <Archive size={16} strokeWidth={1.5} />
-                {draft ? t('Speichern und jetzt sichern') : t('Jetzt sichern')}
               </button>
             </div>
             <p className="form-hint">{t('Eine Sicherung von Hand braucht nur den Ordner, keinen Zeitplan.')}</p>

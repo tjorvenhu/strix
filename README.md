@@ -23,7 +23,7 @@ HAProxy, Let's Encrypt und die Grundkonfiguration richtet Tyto selbst ein, Crowd
 ---
 
 <p align="center">
-  <img src="docs/images/uebersicht.jpg" alt="Die Übersicht von Tyto in Bereichen, mit Kennzahlen zu Zielen, CrowdSec und Zertifikaten" width="49%">
+  <img src="docs/images/uebersicht.jpg" alt="Die Übersicht von Tyto mit Live-Verkehr, Zertifikaten und Bestand" width="49%">
   <img src="docs/images/schutzregeln.jpg" alt="Die Schutzregeln: Angriffsmuster, Sperren und Bot-Prüfung" width="49%">
 </p>
 <p align="center">
@@ -86,7 +86,6 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 - TCP-Weiterleitungen für beliebige Ports, etwa Datenbanken
 - Pfad-Regeln: ein Pfad derselben Domain auf einen anderen Port
 - Gruppen, etwa „Websites“ und „Intern“
-- Backend-Server einmal hinterlegen und in jedem Ziel auswählen
 - Import einer bestehenden `haproxy.cfg` mit Vorschau
 
 </td>
@@ -519,8 +518,8 @@ mit Erklärungen steht in [`.env.example`](.env.example). Nach einer Änderung:
 | `COMPOSE_PROFILES` | leer | `crowdsec`: CrowdSec gehört zum Stack. Ohne holt Compose weder Abbilder noch legt es Container an. Siehe [CrowdSec (WAF)](#crowdsec-waf) |
 | `HAPM_SPOA_PORT` | `7423` | Port, auf dem HAProxy den Bouncer von CrowdSec erreicht. Nur auf `127.0.0.1` |
 
-Alles andere stellen Sie in der Oberfläche ein, unter „Allgemein“ und
-„Reverse-Proxy, Einstellungen“.
+Alles andere stellen Sie in der Oberfläche ein, unter „Einstellungen“ und
+„Zugriff“.
 
 ## CrowdSec (WAF)
 
@@ -575,9 +574,8 @@ Bis CrowdSec experimentell wurde, gehörte es ohne Angabe zum Stack. Eine
 solche Installation schaltet es nach dem Update ab:
 
 - **Update über die Oberfläche** (Seite „Updates“): Tyto nimmt CrowdSec einmal
-  aus allen Zielen und hält beide Container an, wie „CrowdSec abschalten“. Im
-  Protokoll steht das unter „CrowdSec: aus“. Wer es behalten will, schaltet es
-  danach unter System, Allgemein, Reiter „CrowdSec“ wieder ein. Dann bleibt es
+  aus allen Zielen und hält beide Container an, wie „CrowdSec abschalten“. Im Audit-Log steht das unter „CrowdSec: aus“. Wer es behalten will, schaltet es
+  danach unter „Allgemein“ wieder ein. Dann bleibt es
   an.
 - **Update mit `install.sh`:** das Skript entfernt beide Container, Tyto nimmt
   CrowdSec danach selbst aus `haproxy.cfg`. Behalten:
@@ -589,7 +587,7 @@ liegen und gelten wieder, sobald CrowdSec läuft.
 **In der Oberfläche abschalten:** „CrowdSec abschalten“ oben auf der Seite
 CrowdSec nimmt es aus jedem Ziel, hält beide Container an und blendet CrowdSec
 überall aus. Sperren, Freigaben und Regeln bleiben gespeichert. Wieder
-einschalten unter System, Allgemein, Reiter „CrowdSec“.
+einschalten unter „Allgemein“.
 
 **Später ganz entfernen:** in der Oberfläche abschalten, dann
 `sh /opt/hapm/install.sh --no-crowdsec`. Das nimmt `crowdsec` aus
@@ -801,6 +799,9 @@ acme.sh und liefert damit aus, wenn der Hauptknoten ausfällt. Dazu kommen
 Konten, Einstellungen, DNS-Zonen, API-Keys und von CrowdSec die Sperren von
 Hand, die Freigaben und die Regeln.
 
+Zuerst auf beiden Servern unter „Allgemein“ den Enterprise-Modus einschalten,
+dann erscheint „Abgleich“ in der Leiste.
+
 1. Auf dem zweiten Server unter „Abgleich“ die Rolle „Folgeknoten“ wählen und
    einen Kopplungsschlüssel erzeugen.
 2. Auf dem ersten Server unter „Abgleich“ die Rolle „Hauptknoten“ wählen und
@@ -924,9 +925,10 @@ etwa mit `systemctl disable --now apache2`. Danach `docker compose up -d`.
 - **Ist Port 80 aus dem Internet erreichbar?** Let's Encrypt prüft darüber.
   Steht der Server nur im eigenen Netz, gibt es drei Wege: einen DNS-Anbieter
   mit API (Cloudflare, Hetzner, ein eigener Nameserver über RFC 2136,
-  Infoblox), einen eigenen ACME-Server im Netz oder hochgeladene Zertifikate. Den DNS-Anbieter tragen Sie unter „Reverse-Proxy,
-  Einstellungen“ ein, ACME-Server und Herkunft der Zertifikate unter
-  „Allgemein“, hochgeladen wird unter „Zertifikate“.
+  Infoblox), einen eigenen ACME-Server im Netz oder hochgeladene Zertifikate. Das alles steht
+  unter „Zertifikate“: hochgeladen wird im ersten Reiter, DNS-Anbieter,
+  ACME-Server und Herkunft stehen unter „Ausstellung“. Ein eigener ACME-Server
+  und eigene Nameserver erscheinen im Enterprise-Modus („Allgemein“).
 - **Zu viele Versuche?** Let's Encrypt begrenzt fehlgeschlagene Anträge. Zum
   Testen `HAPM_ACME_SERVER=letsencrypt_test` verwenden.
 - Die Schritte jedes Vorgangs mit der genauen Meldung stehen unter „Logs“.

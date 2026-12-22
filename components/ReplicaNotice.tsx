@@ -15,6 +15,7 @@ import { useT } from '@/lib/i18n/react';
 const SYNCED_PAGES: { prefix: string; text: string | null }[] = [
   { prefix: '/dashboard', text: msgid('Ziele, Zertifikate und Einstellungen des Proxys kommen vom Hauptknoten und werden dort geändert.') },
   { prefix: '/reverse-proxy', text: msgid('Ziele, Zertifikate und Einstellungen des Proxys kommen vom Hauptknoten und werden dort geändert.') },
+  { prefix: '/zugriff', text: msgid('Diese Einstellungen kommen vom Hauptknoten und werden dort geändert.') },
   { prefix: '/reverse-proxy/statistiken', text: null },
   { prefix: '/reverse-proxy/logs', text: null },
   {

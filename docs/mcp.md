@@ -240,7 +240,6 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 | GeoIP-Tabelle hochladen oder zurücksetzen | Der Upload ist eine Datei von 4,5 MB für Server ohne Zugang nach außen, das Zurücksetzen der Weg zurück nach einem falschen Upload. Erneuern und der Schalter gehen. |
 | Konfiguration importieren | Einmalige Übernahme einer fremden `haproxy.cfg` mit Vorschau, die ein Mensch durchsieht. |
 | Protokoll: Aufbewahrung, Weiterleitung an ein SIEM, Testnachricht, Export | Das Protokoll ist die Stelle, an der man nachliest, was ein gestohlener Key getan hat. Ein Key, der die Aufbewahrung kürzen oder die Weiterleitung umbiegen könnte, räumte hinter sich auf. Der Wert der Kopfzeile eines HTTP-Endpunkts ist außerdem ein Geheimnis. Lesen geht (`list_audit_log`), siehe [`protokoll.md`](protokoll.md). |
-| Gespeicherte Ziele (Eingabehilfe der Dialoge) | `haproxy.cfg` erfährt davon nichts; wer automatisiert, schreibt die Adresse direkt. |
 | Fehlgeschlagene Läufe als gesehen markieren | Ein Zustand der Anzeige in der Oberfläche, kein Zustand des Proxys. |
 | Live-Kennzahlen (Sekundenwerte) | Noch nicht: daran wird parallel gearbeitet. `get_traffic_stats` liefert die gespeicherte Zeitreihe. |
 | Einrichtungsassistent | Läuft einmal, vor dem ersten Key. |

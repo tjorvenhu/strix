@@ -36,7 +36,8 @@ describe('documentTitle', () => {
     expect(documentTitle('/reverse-proxy/api')).toBe('API und MCP · Tyto');
     expect(documentTitle('/reverse-proxy/logs')).toBe('Logs · Tyto');
     expect(documentTitle('/reverse-proxy/statistiken')).toBe('Statistik · Tyto');
-    expect(documentTitle('/reverse-proxy/einstellungen')).toBe('Einstellungen · Tyto');
+    expect(documentTitle('/reverse-proxy/einstellungen')).toBe('HAProxy · Tyto');
+    expect(documentTitle('/zugriff')).toBe('Zugriff · Tyto');
   });
 
   it('nimmt den eigenen Namen aus „Darstellung“, die Seite selbst gewinnt gegen „Allgemein“', () => {
@@ -58,7 +59,7 @@ describe('NAV_PAGES', () => {
 
   it('nennt den Bereich als Nebenzeile, außer er hieße wie die Seite', () => {
     expect(NAV_PAGES.find((page) => page.href === '/reverse-proxy/logs')?.subtitle).toBe('Verkehr');
-    expect(NAV_PAGES.find((page) => page.href === '/reverse-proxy/zertifikate')?.subtitle).toBe('Sicherheit');
+    expect(NAV_PAGES.find((page) => page.href === '/zugriff')?.subtitle).toBe('Sicherheit');
     expect(NAV_PAGES.find((page) => page.href === '/dashboard')?.subtitle).toBeUndefined();
   });
 });

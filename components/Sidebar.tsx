@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
-  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ShieldAlert, ArrowLeftRight, type LucideIcon,
+  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ShieldAlert, ArrowLeftRight, Lock, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import { ShellSidebar, ShellStatus, type ShellNavArea, type ShellNavGroup } from '@/ui/shell/ShellSidebar';
@@ -14,6 +14,9 @@ import { useT } from '@/lib/i18n/react';
 
 /** Die Zähler aus `/api/nav-counts`. */
 type NavCount = 'updates';
+
+/** Was eine Seite voraussetzt: ein Modul, das da ist, oder eine Funktion des Enterprise-Modus (`lib/enterprise.ts`). */
+export type NavFeature = 'crowdsec' | 'sync' | 'branding';
 
 /** Was `/api/nav-counts` liefert. `null` heißt unbekannt, nicht „steht". */
 interface NavState {
@@ -28,7 +31,7 @@ interface NavItem {
   href: string;
   icon: LucideIcon;
   /** Nur zu sehen, wenn die Installation das mitbringt (`SessionData.features`). */
-  feature?: 'crowdsec';
+  feature?: NavFeature;
   badge?: NavCount;
 }
 
@@ -55,34 +58,42 @@ const NAV_SECTIONS: NavSection[] = [
     title: msgid('Verkehr'),
     items: [
       { label: msgid('Ziele'), href: '/reverse-proxy', icon: Network },
+      { label: msgid('Zertifikate'), href: '/reverse-proxy/zertifikate', icon: ShieldCheck },
+      { label: msgid('DNS'), href: '/dns', icon: Globe },
+      { label: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', icon: FileWarning },
       { label: msgid('Statistik'), href: '/reverse-proxy/statistiken', icon: Activity },
       { label: msgid('Logs'), href: '/reverse-proxy/logs', icon: ScrollText },
-      { label: msgid('DNS'), href: '/dns', icon: Globe },
-      { label: msgid('Einstellungen'), href: '/reverse-proxy/einstellungen', icon: SlidersHorizontal },
     ],
   },
   {
-    // Was Anfragen abweist und was der Besucher dann sieht.
+    // Wer und was abgewiesen wird.
     title: msgid('Sicherheit'),
     items: [
+      { label: msgid('Zugriff'), href: '/zugriff', icon: Lock },
       { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', icon: Shield },
       { label: msgid('CrowdSec'), href: '/reverse-proxy/crowdsec', icon: ShieldAlert, feature: 'crowdsec' },
-      { label: msgid('Zertifikate'), href: '/reverse-proxy/zertifikate', icon: ShieldCheck },
-      { label: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', icon: FileWarning },
     ],
   },
   {
-    title: msgid('System'),
+    // Was im Alltag anfällt: aktuell halten, sichern, nachsehen.
+    title: msgid('Betrieb'),
     items: [
       { label: msgid('Updates'), href: '/updates', icon: PackageCheck, badge: 'updates' },
       { label: msgid('Sicherung'), href: '/backup', icon: DatabaseBackup },
-      { label: msgid('Abgleich'), href: '/abgleich', icon: ArrowLeftRight },
-      { label: msgid('Protokoll'), href: '/protokoll', icon: ClipboardList },
+      { label: msgid('Abgleich'), href: '/abgleich', icon: ArrowLeftRight, feature: 'sync' },
+      { label: msgid('Audit-Log'), href: '/protokoll', icon: ClipboardList },
       { label: msgid('Benachrichtigungen'), href: '/notifications', icon: Bell },
+    ],
+  },
+  {
+    // Was man einmal einstellt.
+    title: msgid('Einstellungen'),
+    items: [
+      { label: msgid('Allgemein'), href: '/system', icon: Settings },
+      { label: msgid('HAProxy'), href: '/reverse-proxy/einstellungen', icon: SlidersHorizontal },
       { label: msgid('Benutzer'), href: '/users', icon: Users },
       { label: msgid('API und MCP'), href: '/reverse-proxy/api', icon: Plug },
-      { label: msgid('Allgemein'), href: '/system', icon: Settings },
-      { label: msgid('Darstellung'), href: '/system/darstellung', icon: Palette },
+      { label: msgid('Darstellung'), href: '/system/darstellung', icon: Palette, feature: 'branding' },
     ],
   },
 ];
@@ -98,7 +109,7 @@ const ACCOUNT_PAGE: NavItem = { label: msgid('Konto'), href: '/konto', icon: Use
  * Jede Seite der Navigation als Suchtreffer, mit ihrem Bereich als Nebenzeile.
  * Speist die Gruppe „Seiten" der globalen Suche.
  */
-export const NAV_PAGES: { title: string; subtitle?: string; href: string; feature?: 'crowdsec' }[] = [
+export const NAV_PAGES: { title: string; subtitle?: string; href: string; feature?: NavFeature }[] = [
   ...NAV_SECTIONS.flatMap((section) =>
     section.items.map((item) => ({
       title: item.label,
@@ -142,7 +153,7 @@ function slug(value: string): string {
 /** Aus den Bereichen wird die Gliederung für `ShellSidebar`: je Bereich eine Gruppe mit Überschrift. */
 function buildNavigation(
   t: (text: string) => string,
-  features: Partial<Record<'crowdsec', boolean>>
+  features: Partial<Record<NavFeature, boolean>>
 ): { groups: ShellNavGroup[]; areas: ShellNavArea[] } {
   const groups: ShellNavGroup[] = [];
   const areas: ShellNavArea[] = [];
@@ -178,7 +189,7 @@ interface SidebarProps {
   /** Öffnet die globale Suche. Zeigt den Knopf „Suchen". */
   onSearch?: () => void;
   /** Was die Installation mitbringt. Fehlt etwas, fehlt sein Eintrag. */
-  features?: Partial<Record<'crowdsec', boolean>>;
+  features?: Partial<Record<NavFeature, boolean>>;
 }
 
 /**
@@ -190,8 +201,8 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useT();
-  const crowdsec = features.crowdsec === true;
-  const navigation = useMemo(() => buildNavigation(t, { crowdsec }), [t, crowdsec]);
+  const { crowdsec, sync, branding } = features;
+  const navigation = useMemo(() => buildNavigation(t, { crowdsec, sync, branding }), [t, crowdsec, sync, branding]);
   const [state, setState] = useState<NavState>({});
 
   useEffect(() => {

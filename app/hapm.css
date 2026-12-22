@@ -58,7 +58,7 @@
 /* ── Übersicht ──
  * Zwei Karten nebeneinander, die breite links. `.dash-cols` ist für genau vier
  * gleich breite gedacht. */
-.hapm-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.hapm-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
 
 /* Darunter wird die breite Spalte zu schmal für ihre Tabelle. */
 @media (max-width: 1240px) {
@@ -99,7 +99,7 @@
 
 .live-kpis-dot.is-stale { background: var(--warning); }
 
-.live-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.live-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 
 @container (min-width: 560px) {
   .live-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -352,6 +352,9 @@
 /* Die Anbieter im Dialog „Domain hinzufügen" unter „DNS": nur Zeichen und Name,
  * deshalb nebeneinander und mittig statt untereinander mit Text darunter. Vier
  * passen nicht in eine Zeile des Dialogs: sie brechen um, zwei je Zeile. */
+/* Zwei Möglichkeiten nebeneinander, gleich hoch. */
+.hapm-choices-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+
 .hapm-choices-row { flex-flow: row wrap; }
 
 .hapm-choices-row .hapm-choice { align-items: center; flex: 1 1 11rem; width: auto; }
@@ -388,62 +391,6 @@
 .hapm-dns-state.is-elsewhere,
 .hapm-dns-state.is-unknown { color: var(--warning); }
 
-/* ── Gespeicherte Ziele (Reverse-Proxy, Einstellungen) ──
- * Eine Zeile je Ziel: Name, Adresse, Knöpfe. Bearbeitet wird in der Zeile selbst. */
-.hapm-target-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 10px; }
-
-/* Eine schmale Kachel je Server, mehrere nebeneinander: Name und Adresse sind
- * kurz, eine Zeile über die ganze Breite ließ fast alles leer. */
-.hapm-target-row {
-  display: flex; align-items: center; gap: 10px; min-width: 0;
-  padding: 10px 8px 10px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
-  transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.hapm-target-row:hover { border-color: var(--border-hover); box-shadow: var(--shadow-sm); }
-
-/* Bearbeiten, Anlegen, Leer und Fehler gehen über die ganze Breite. */
-.hapm-target-row.is-editing,
-.hapm-target-list > .form-list-empty,
-.hapm-target-list > .alert { grid-column: 1 / -1; }
-
-.hapm-target-row.is-editing { display: block; }
-
-.hapm-target-icon {
-  display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: var(--radius);
-  background: var(--accent-light); color: var(--accent);
-}
-
-.hapm-target-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
-
-.hapm-target-name {
-  font-size: 0.875rem; font-weight: 600; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-.hapm-target-list .form-list-empty { display: inline-flex; align-items: center; gap: 6px; }
-
-.hapm-target-address {
-  font-size: 0.75rem; color: var(--text-secondary);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-.hapm-target-actions { display: flex; gap: 2px; flex-shrink: 0; }
-
-/* Der Knopf im Kopf eines Abschnitts rückt ans rechte Ende. Auf dem Handy
-   bricht er unter die Überschrift um und steht dort links. */
-.hapm-section-action { margin-left: auto; align-self: center; }
-@media (max-width: 640px) { .hapm-section-action { margin-left: 0; } }
-
-.hapm-target-form { display: grid; grid-template-columns: 1fr 1.4fr 7rem auto; align-items: center; gap: 8px; }
-
-@media (max-width: 720px) {
-  .hapm-target-form { grid-template-columns: 1fr; }
-}
-
-/* Die Auswahl eines gespeicherten Ziels neben dem Adressfeld: schmal, sie ersetzt nur das Tippen. */
-.hapm-target-pick { flex: 0 0 10.5rem; min-width: 0; }
-
 /* Ein Kennzeichen am Ende einer Zeile, das nichts tut: die Domain ist gesperrt. */
 .hapm-row-mark { display: inline-flex; flex-shrink: 0; padding: 0 9px; color: var(--text-tertiary); }
 
@@ -454,11 +401,15 @@
  * Erst ab dieser Breite nebeneinander: darunter wäre die Vorschau so schmal,
  * dass man an ihr nichts mehr erkennt. Sie bleibt beim Scrollen stehen, damit
  * jede Änderung links neben ihrer Wirkung steht. */
-.hapm-design { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.hapm-design { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+
+/* Links die Eingaben, rechts die Vorschau: beide enden auf derselben Höhe. */
+.hapm-design > .form-columns > .form-section:last-child { flex: 1; }
+.hapm-design .hapm-mode { grid-template-columns: minmax(0, 1fr); }
 
 @media (min-width: 1100px) {
   .hapm-design { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-  .hapm-design-preview { position: sticky; top: 16px; }
+  .hapm-design-preview { position: sticky; top: 16px; align-self: start; }
 }
 
 .hapm-design-preview { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -637,7 +588,7 @@
 /* ── Hauptspalte und Seitenspalte ──
  * Für jede Seite, auf der etwas Langes (Liste, Tabelle) neben Kurzem (Zustand,
  * Erklärung) steht. Die Hauptspalte nimmt den Platz, die Seitenspalte bleibt
- * schmal und stapelt ihre Karten. Keine Karte wird gestreckt.
+ * schmal und stapelt ihre Karten. Beide enden auf derselben Höhe.
  *
  * Umgebrochen wird nach dem Platz, den der Bereich wirklich hat (`.hapm-fit`
  * ist der Container), nicht nach der Breite des Fensters: die Seitenleiste
@@ -649,19 +600,24 @@
  * ein Container ist dessen Bezugsrahmen. Rückfragen und Meldungen hängen am
  * Rahmen der Anwendung und sind davon nicht betroffen. */
 .hapm-fit { container-type: inline-size; }
-.hapm-main-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 16px; align-items: start; }
-.hapm-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; min-width: 0; }
+.hapm-main-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--gap); }
+.hapm-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+/* Beide Spalten enden auf derselben Höhe: die letzte Karte der kürzeren nimmt den Rest. */
+.hapm-side > .card:last-child, .hapm-stack > .card:last-child { flex: 1 0 auto; }
 /* Dasselbe gespiegelt: die schmale Spalte steht links (CrowdSec, Übersicht).
    Sie wird mit dem Platz schmaler (260 bis 340 px) und bleibt deshalb länger
    neben der Hauptspalte stehen: drei ungleich hohe Karten nebeneinander über
    einer Liste sähen zerrissen aus. */
-.hapm-side-main { display: grid; grid-template-columns: clamp(260px, 30%, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
-.hapm-side-main > .hapm-side { grid-template-columns: minmax(0, 1fr); }
+.hapm-side-main { display: grid; grid-template-columns: clamp(260px, 30%, 340px) minmax(0, 1fr); gap: var(--gap); }
 .hapm-main-side > .card, .hapm-side-main > .card, .hapm-side > .card { margin: 0; min-width: 0; }
 /* Mehrere Karten in der Hauptspalte, untereinander (Protokoll, Weiterleitung). */
-.hapm-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
+.hapm-stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .hapm-stack > .card { margin: 0; min-width: 0; }
-@container (max-width: 980px) { .hapm-main-side { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 980px) {
+  .hapm-main-side { grid-template-columns: minmax(0, 1fr); }
+  .hapm-main-side > .hapm-side { flex-flow: row wrap; }
+  .hapm-main-side > .hapm-side > .card { flex: 1 1 280px; }
+}
 /* Schmal: alles untereinander. Die erste kurze Karte (Status) bleibt oben,
    dann die Hauptkarte, dann der Rest. Sonst stünde die Liste unter drei Karten. */
 @container (max-width: 720px) {
@@ -738,8 +694,9 @@
 
 /* Übersicht: eine Gruppe von Kennzahlen mit Überschrift, aufklappbar und
    sortierbar (app/(app)/dashboard/page.tsx). */
-.dash-section { margin-bottom: 1.25rem; }
-.dash-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 0.625rem; }
+.dash-section { margin-bottom: 1.5rem; }
+.dash-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
+.dash-section > .sys-block, .dash-section .live-kpis { margin-bottom: 0; }
 .dash-section-title { display: inline-flex; align-items: center; gap: 8px; font: 600 0.8125rem/1.4 var(--font-sans); color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; }
 .dash-section-title > svg { color: var(--text-tertiary); }
 .dash-section-tools { margin-left: auto; display: inline-flex; gap: 2px; }

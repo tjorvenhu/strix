@@ -56,7 +56,9 @@ interface ZoneRow {
 }
 
 export default function DnsZonesPage() {
-  const { apiFetch } = useApp();
+  const { apiFetch, session } = useApp();
+  /** Eigene Nameserver stehen nur im Enterprise-Modus zur Wahl, oder wenn einer angebunden ist. */
+  const ownServers = session.features?.dnsServers === true;
   const confirm = useConfirm();
   const { notify } = useToast();
   const now = useNow(30_000);
@@ -249,7 +251,6 @@ export default function DnsZonesPage() {
                 />
               </>
             }
-            back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           />
           <p className="page-subtitle">{t('Angebundene Domains und ihr Zugang zum DNS-Anbieter.')}</p>
         </div>
@@ -273,7 +274,7 @@ export default function DnsZonesPage() {
           <h3>{t('Noch keine Domain angebunden')}</h3>
           <p>
             {t(
-              'Dafür braucht es die Domain und den Zugang zu ihrer Zone: einen API-Token von Hetzner oder Cloudflare, einen TSIG-Schlüssel des eigenen Nameservers oder ein Konto bei Infoblox.'
+              'Dafür braucht es die Domain und den Zugang zu ihrer Zone, etwa einen API-Token von Hetzner oder Cloudflare.'
             )}
           </p>
         </div>
@@ -365,7 +366,7 @@ export default function DnsZonesPage() {
                 <div className="form-group">
                   <span className="form-label">{t('Anbieter')}</span>
                   <div className="hapm-choices hapm-choices-row">
-                    {DNS_PROVIDER_INFOS.map((option) => (
+                    {DNS_PROVIDER_INFOS.filter((option) => ownServers || !option.form).map((option) => (
                       <button
                         key={option.id}
                         type="button"

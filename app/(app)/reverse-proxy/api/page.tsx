@@ -287,7 +287,6 @@ function ApiPage() {
         <div>
           <PageHeading
             title={t('API und MCP')}
-            back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           />
           <p className="page-subtitle">
             {rich(

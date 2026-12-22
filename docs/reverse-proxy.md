@@ -186,22 +186,6 @@ den Namen ihrer Position. Sonst hieße nach dem Entfernen von `server1` und dem
 Anhängen einer neuen Zeile die neue ebenfalls `server2`, und zwei gleich
 benannte Server lehnt HAProxy ab (`tests/haproxy/server-names.test.ts`).
 
-**Gespeicherte Ziele sind eine Eingabehilfe und keine Verknüpfung**
-(`lib/haproxy/saved-targets.ts`, Collection `saved_targets`, Routen
-`/api/haproxy/targets`). In der Oberfläche heißen sie **Backend-Server** und
-stehen als eigener Abschnitt auf `/reverse-proxy` zwischen Gruppen und HAProxy
-(`SavedTargetsPanel`): „Ziel" ist in Tyto der Eintrag am Reverse-Proxy, und
-dasselbe Wort für zwei Dinge auf einer Seite wäre eine Verwechslung. Nicht in
-einer Gruppe, weil ein Server Ziele in mehreren Gruppen tragen kann. Ein Eintrag hat
-Name, Host und einen freiwilligen Port. Neben jedem Adressfeld der Dialoge steht
-die Auswahl (`SavedTargetPick`): mit Port setzt sie die ganze Adresse ein, ohne
-Port nur den Host, und der Port im Feld bleibt stehen. Der Fall dafür ist ein
-Server mit mehreren Diensten auf verschiedenen Ports. In `haproxy.cfg` steht
-danach die Adresse selbst und keine Kennung: eine Verknüpfung müsste
-`toCreateInput` beim Zurücklesen erfinden. Ein gespeichertes Ziel zu ändern oder
-zu löschen fasst deshalb keinen Eintrag an. Die Auswahl zeigt beim Öffnen das
-Ziel, dessen Adresse im Feld steht (`findSavedTarget`, mit Port vor ohne).
-
 ### Lange Verbindungen und `timeout tunnel`
 
 WebSockets reicht HAProxy im HTTP-Modus ohne Zusatz durch. Was abbricht, ist die
@@ -789,7 +773,7 @@ Konfigurationstext nach.
   Zustand), sagt
   die Oberfläche das und der Knopf legt nichts an (`acmeReady`). **Die
   DNS-Zugangsdaten** gibt ein Mensch ein, unter
-  Reverse-Proxy → Einstellungen, siehe „Wildcards".
+  „Zertifikate", Reiter „Ausstellung", siehe „Wildcards".
 - **Die Sicherungen der Konfiguration werden aufgeräumt** (`BACKUP_KEEP`, zehn).
   Jeder Schreibvorgang legt ein `haproxy.cfg.backup-<stamp>` an, und sonst
   räumt sie niemand weg. Aufgeräumt wird **nach** dem erfolgreichen Reload und
@@ -1141,7 +1125,7 @@ statt einer einzigen Adresse. `locksEveryDomain` vergleicht die Mengen.
 ### Interne Installation: DNS-01 für jedes Zertifikat
 
 Eine Installation ist entweder **öffentlich** oder **intern** (`exposure` in den
-Einstellungen, gewählt in der Einrichtung, umschaltbar unter „Allgemein").
+Einstellungen, gewählt in der Einrichtung, umschaltbar unter „Zertifikate, Ausstellung").
 Intern heißt: Let's Encrypt erreicht den Server nicht. HTTP-01 scheiterte dort
 bei jeder Domain, und jeder Fehlversuch zählt gegen das Kontingent. Also geht
 dort **jedes** Zertifikat über DNS-01, nicht nur die Wildcard.
@@ -1192,7 +1176,7 @@ dort **jedes** Zertifikat über DNS-01, nicht nur die Wildcard.
 - **Die Erneuerung bleibt unberührt.** acme.sh merkt sich die Methode je
   Zertifikat in dessen Erneuerungseintrag. Wer die Art umstellt, ändert nur
   künftige Anträge: ein über HTTP-01 ausgestelltes Zertifikat wird weiter über
-  HTTP-01 erneuert. Das steht auch auf der Seite „Allgemein" neben dem Schalter.
+  HTTP-01 erneuert. Das steht auch neben dem Schalter.
 - **Bei einem eigenen Nameserver und bei Infoblox wartet acme.sh, statt
   nachzusehen.** Nach dem Setzen des TXT-Eintrags fragt acme.sh sonst
   öffentliche Resolver (DNS over HTTPS), ob er sichtbar ist, bis zu 20 Minuten
@@ -1316,7 +1300,7 @@ im letzten Schritt des Assistenten.
   zeigen es ebenso.
 
 **„Nur hochladen" als Art der Installation** (`certificateSource: 'upload'`,
-unter „Allgemein" oder im Assistenten): Tyto beantragt dann nie selbst.
+unter „Zertifikate, Ausstellung" oder im Assistenten): Tyto beantragt dann nie selbst.
 `planChallenge` sagt für jede Domain „erst hochladen", und weil
 `assertIssuable` vorher nachsieht, geht ein Ziel genau dann, wenn ein
 vorhandenes Zertifikat es abdeckt. Der Dialog sagt das vor dem Speichern, mit
@@ -1425,7 +1409,7 @@ Vertrauensanker, gegen die es selbst prüft.
 
 Für die ganze Installation, nicht je Ziel: eine Directory-URL (etwa step-ca im
 eigenen Netz), wahlweise mit External Account Binding, und der Schalter „Dieser
-ACME-Server erreicht Tyto über HTTP (Port 80)". Eingestellt unter „Allgemein"
+ACME-Server erreicht Tyto über HTTP (Port 80)". Eingestellt unter „Zertifikate, Ausstellung"
 oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`).
 
 - **Der Server geht als Wert in jeden Antrag** (`ChallengeChoice.acmeServer`,
@@ -1467,7 +1451,7 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
   Sonst laufen die alten beim bisherigen Server weiter, solange er erreichbar
   ist. Ist der alte Server weg, scheitert deren Erneuerung, und
   das Ereignis `certificate_renewal_failed` meldet es. Das steht auch auf der
-  Seite „Allgemein" neben dem Schalter.
+  Seite „Zertifikate", Reiter „Ausstellung", neben dem Schalter.
 - **Vertrauen in die eigene CA** ist Sache des Abbilds: acme.sh spricht die
   Directory-URL über HTTPS an, mit den Zertifikaten, denen der Tyto-Container
   vertraut. Eine CA, deren Wurzel dort fehlt, scheitert bei der Anmeldung mit
@@ -1585,13 +1569,17 @@ Eine eigene Route und kein Feld auf `/api/haproxy/services`, weil
 `acme.sh --list` über jedes Domainverzeichnis läuft: die Übersicht pollt im
 Minutentakt, diese Seite alle zwei Minuten und nur, wenn sie offen ist.
 
-### Was für alle Dienste gilt: `/reverse-proxy/einstellungen`
+### Was für alle Dienste gilt: `/reverse-proxy/einstellungen` und `/zugriff`
 
-**Fünf Reiter** statt einer langen Seite: HTTPS, Zugriff (Admin-IPs und
-Zugriffsschutz), DNS-Zugangsdaten, Länder-Tabelle, Grundkonfiguration. Der
-gewählte steht als `?bereich=` in der Adresse (`zugriff`, `dns`, `laender`,
-`grundkonfiguration`), Links anderswo führen damit direkt hin; ein alter Link
-auf `#grundkonfiguration` öffnet den Reiter auch. Reiter, Adresse und Punkt
+**Zwei Seiten, eine Komponente** (`components/reverse-proxy/ProxySettings.tsx`):
+„HAProxy" (`/reverse-proxy/einstellungen`: HTTPS, Grundkonfiguration, Fassungen)
+und „Zugriff" (`/zugriff`: Regeln mit Admin-IPs und Zugriffsschutz,
+Länder-Tabelle). „Zugriff" liegt nicht unter `/reverse-proxy/`: dort verdeckte es
+eine Gruppe, die so heißt. Die DNS-Zugangsdaten von acme.sh stehen unter
+„Zertifikate", Reiter „Ausstellung" (`AcmeCredentialsCard.tsx`). Der gewählte
+Reiter steht als `?bereich=` in der Adresse, alte Adressen leitet
+`next.config.ts` weiter; ein alter Link auf `#grundkonfiguration` öffnet den
+Reiter auch. Reiter, Adresse und Punkt
 kommen aus `components/AreaTabs.tsx`, den auch andere Seiten nehmen. HTTPS-Zeilen, Admin-IPs und
 Zugriffsschutz gehen in EINEM Vorgang in die Datei, deshalb steht ihr Speichern
 oben in der Kopfzeile, und ein Reiter mit ungespeicherten Änderungen trägt
@@ -1708,7 +1696,7 @@ schickt einen ausgesperrten Kollegen in die falsche Fehlersuche.
 
 ### Der Zugriffsschutz: Adressen, Länder, Ratenbegrenzung
 
-Drei Sperren für jeden Dienst, auf `/reverse-proxy/einstellungen` unter
+Drei Sperren für jeden Dienst, auf `/zugriff` unter
 „Zugriffsschutz" und im selben Speichern wie die Admin-IPs (`protection` in
 `GlobalSettings`). In der Datei ein Block unter `# Zugriffsschutz` im
 HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
@@ -2801,7 +2789,7 @@ mit Mail wie bei jedem anderen. Die Seite verfolgt den Lauf über
 ### Fassungen der Konfiguration: `lib/haproxy/config-versions.ts`
 
 Nach jedem gelungenen Schreiben an `haproxy.cfg` speichert Tyto den Stand als
-Fassung. Unter „Logs", Reiter „Fassungen" (`?ansicht=fassungen`) steht die
+Fassung. Unter „HAProxy", Reiter „Fassungen" (`?bereich=fassungen`) steht die
 Liste, je Fassung der Unterschied zu heute und „Zurückholen". Die Datei bleibt
 die Wahrheit: gelesen und gerechnet wird weiter nur aus ihr, die Fassungen sind
 Historie.
@@ -2865,12 +2853,12 @@ was nicht in `haproxy.cfg` steht.
 
 ### Die Logs: `/reverse-proxy/logs`
 
-Je Quelle ein Reiter. „Fassungen" steht im Abschnitt davor. **„Vorgänge"** ist die Historie dessen, was Tyto an
+Je Quelle ein Reiter. **„Vorgänge"** ist die Historie dessen, was Tyto an
 der Konfiguration geändert hat (`haproxy_runs`, `GET /api/haproxy/runs`).
 **„HAProxy-Log"** ist, was HAProxy selbst schreibt: jede Anfrage und jede
 Meldung des Prozesses (`GET /api/haproxy/log`). Der Reiter steht in der Adresse
 (`?ansicht=haproxy`). Die Seite liegt in `app/(app)/reverse-proxy/logs/`
-(`page.tsx` mit den Reitern, `RunsView.tsx`, `VersionsView.tsx`, `HaproxyLogView.tsx`), ihr CSS in
+(`page.tsx` mit den Reitern, `RunsView.tsx`, `HaproxyLogView.tsx`), ihr CSS in
 `app/logs.css`, das `tests/ui/css-classes.test.ts` über `PAGE_CSS` mitliest.
 
 - **Kein seitliches Scrollen.** Beide Tabellen haben `table-layout: fixed`,

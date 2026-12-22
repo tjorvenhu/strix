@@ -105,7 +105,7 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
                       ? t('Nur erreichbar von {addresses}. Alle anderen bekommen 403.', {
                           addresses: proxy.adminIps.join(', '),
                         })
-                      : t('Es sind keine Admin-IPs gesetzt. Sie stehen unter Reverse-Proxy, Einstellungen.')}
+                      : t('Es sind keine Admin-IPs gesetzt. Sie stehen unter Zugriff.')}
                   </span>
                 </span>
               </button>

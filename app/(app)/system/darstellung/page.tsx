@@ -492,7 +492,7 @@ export default function AppearancePage() {
                 {t('Name')}
                 <InfoHint
                   text={t(
-                    'Vorleser nennen ihn als Namen des Logos. Name, Logo und Farbe stehen auch in den Mails und auf den Seiten von HAProxy, soweit unter Reverse-Proxy, Fehlerseiten nichts anderes eingestellt ist. Authenticator-Apps und Passkeys zeigen weiter Tyto: ein neuer Name passte dort nicht mehr zu eingerichteten Geräten.'
+                    'Vorleser nennen ihn als Namen des Logos. Name, Logo und Farbe stehen auch in den Mails und auf den Seiten von HAProxy, soweit unter Fehlerseiten nichts anderes eingestellt ist. Authenticator-Apps und Passkeys zeigen weiter Tyto: ein neuer Name passte dort nicht mehr zu eingerichteten Geräten.'
                   )}
                 />
               </label>

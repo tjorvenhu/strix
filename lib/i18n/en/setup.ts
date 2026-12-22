@@ -184,8 +184,8 @@ export const setup: Dictionary = {
     'Please enter at least one address, or switch the restriction off.',
   'Oberfläche nur von bestimmten Adressen aufrufbar':
     'Interface only reachable from certain addresses',
-  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Die Liste steht danach unter Reverse-Proxy, Einstellungen, Zugriff und lässt sich dort ändern.':
-    'Under its domain the interface then only answers these addresses and networks, everyone else gets 403. This also applies to API and MCP. Afterwards the list is under Reverse proxy, Settings, Access and can be changed there.',
+  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Die Liste steht danach unter Zugriff und lässt sich dort ändern.':
+    'Under its domain the interface then only answers these addresses and networks, everyone else gets 403. This also applies to API and MCP. Afterwards the list is under Access and can be changed there.',
   'Noch keine Adresse eingetragen.':
     'No address entered yet.',
   'Eigene Adresse eintragen ({ip})':

@@ -103,6 +103,7 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   haproxy_version_failed: info('proxy', msgid('Zurückholen einer Fassung gescheitert')),
   geoip_table_updated: info('proxy', msgid('Länder-Tabelle erneuert')),
   geoip_table_reset: info('proxy', msgid('Länder-Tabelle zurückgesetzt')),
+  // Die Funktion gibt es nicht mehr. Alte Einträge im Protokoll behalten ihren Namen.
   saved_target_created: info('proxy', msgid('Backend-Server hinterlegt')),
   saved_target_changed: info('proxy', msgid('Backend-Server geändert')),
   saved_target_deleted: info('proxy', msgid('Backend-Server entfernt')),

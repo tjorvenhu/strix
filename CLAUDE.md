@@ -124,12 +124,17 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   `lib/` (sie schreibt auch das Audit) und wird nicht in eine Route kopiert.
 - **Oberfläche:** `apiFetch` aus `useApp()`, nie nacktes `fetch`. `<Select>`
   statt `<select>`, `useConfirm()` statt `confirm()`, Schalter ist
-  `.toggle-switch` in einem `label`. Meldungen nach einer Handlung sind Toasts.
+  `.toggle-switch` in einem `label`. Meldungen nach einer Handlung sind Toasts,
+  ein laufender Vorgang ist die Karte unten rechts (`startRun`), grob
+  beschrieben: Kommandos stehen nur unter „Technische Details".
   Jede Seite aktualisiert sich selbst (`usePolling`, `useNow`). Eine lange
   Seite mit getrennten Themen bekommt Reiter aus `components/AreaTabs.tsx`
   (`?bereich=` in der Adresse, Punkt für Ungespeichertes). Eine
   Client-Komponente importiert nichts, was `lib/db`, `lib/ssh` oder `lib/docker`
   erreicht (nur `import type`).
+- **Jede Einstellung hat genau einen Ort.** Was nur große Umgebungen brauchen
+  (`lib/enterprise-features.ts`), zeigt die Oberfläche erst im Enterprise-Modus
+  oder wenn es eingerichtet ist, API und MCP immer.
 - **Einheitlich, auf jeder Seite** ([`docs/oberflaeche.md`](docs/oberflaeche.md)):
   Der Titel einer Seite ist ihr Name in der Seitenleiste, Unterseiten nehmen
   `PageHeading`. Eine Erklärung über 72 Zeichen steht hinter dem „i"
@@ -138,9 +143,9 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   Ein Serverfehler nach dem Absenden ist ein Toast, ein unbekannter Fehler
   nennt nur eine Kennung mit „Anzeigen": was der Benutzer lesen soll, wirft die
   Route als `ApiError`.
-- **Layout:** Eine Karte ist so hoch wie ihr Inhalt, eine kurze wird neben
-  einer langen nie gestreckt. Was mit den Daten wächst, steht in der breiten
-  Spalte, kurze Karten übereinander in einer schmalen daneben. Raster brechen
+- **Layout:** Karten in einer Reihe schließen bündig ab, der Abstand ist überall
+  `--gap`, und keine bleibt dabei halb leer. Was mit den Daten wächst, steht in
+  der breiten Spalte, kurze Karten übereinander in einer schmalen daneben. Raster brechen
   nach der Breite um. Vor „fertig" jede geänderte Seite in drei Breiten
   ansehen (1440, 1024, 400) und mit vielen wie mit wenigen Einträgen.
 - **Design:** `ui/` ist das Design von Tyto: Rahmen (`ToolShell`, Seitenleiste),

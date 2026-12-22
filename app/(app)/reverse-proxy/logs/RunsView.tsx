@@ -11,6 +11,7 @@ import { usePolling } from '@/components/usePolling';
 import { openRun, subscribeRunFinished } from '@/components/runs/runs';
 import { errorText } from '@/components/errorText';
 import Select from '@/components/Select';
+import { ACTION_LABELS } from '@/components/reverse-proxy/runLabels';
 import type { HaproxyAction, HaproxyStep, RunStatus } from '@/lib/types';
 import { SkeletonRows } from '@/components/Skeleton';
 import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
@@ -50,24 +51,6 @@ interface RunView {
   error: string | null;
   triggeredBy: string | null;
 }
-
-export const ACTION_LABELS: Record<HaproxyAction, string> = {
-  create: msgid('Angelegt'),
-  update: msgid('Geändert'),
-  delete: msgid('Entfernt'),
-  settings: msgid('Einstellungen'),
-  'scope-add': msgid('Gruppe angelegt'),
-  'scope-remove': msgid('Gruppe entfernt'),
-  // Sie stehen als eigene Wörter da und nicht unter „Angelegt": in der Zeile
-  // steht statt einer Domain ein Port, und wer die Historie liest, soll das am
-  // Etikett sehen und nicht erst an der Spalte daneben.
-  'stream-create': msgid('TCP angelegt'),
-  'stream-update': msgid('TCP geändert'),
-  'stream-delete': msgid('TCP entfernt'),
-  certificate: msgid('Zertifikat'),
-  import: msgid('Import'),
-  'version-restore': msgid('Fassung zurückgeholt'),
-};
 
 const ACTION_ICONS: Record<HaproxyAction, React.ReactNode> = {
   create: <Plus size={14} />,
@@ -337,7 +320,7 @@ export default function RunsView() {
                       data-tooltip={t('Schritte ansehen')}
                       data-tooltip-pos="left"
                       aria-label={t('Schritte ansehen')}
-                      onClick={() => openRun({ kind: 'haproxy', id: run.$id })}
+                      onClick={() => openRun({ kind: 'haproxy', id: run.$id, details: true })}
                     >
                       <Eye size={16} />
                     </button>

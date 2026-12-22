@@ -16,7 +16,7 @@ const ROOT = process.cwd();
 /** Tabellen mit eigener Lösung für schmale Schirme. Jede Zeile hier ist eine Entscheidung. */
 const OWN_SOLUTION: { file: string; why: string }[] = [
   { file: 'app/(app)/reverse-proxy/logs/RunsView.tsx', why: 'eigene Karten nach der Breite des Bereichs (app/logs.css)' },
-  { file: 'app/(app)/reverse-proxy/logs/VersionsView.tsx', why: 'dieselben Karten wie die Vorgänge (logs-runs in app/logs.css)' },
+  { file: 'components/reverse-proxy/VersionsView.tsx', why: 'dieselben Karten wie die Vorgänge (logs-runs in app/logs.css)' },
   { file: 'app/(app)/reverse-proxy/logs/HaproxyLogView.tsx', why: 'eigene Karten nach der Breite des Bereichs (app/logs.css)' },
   { file: 'components/crowdsec/CrowdsecLogView.tsx', why: 'eigene Karten nach der Breite des Bereichs (app/logs.css)' },
   { file: 'app/(app)/protokoll/EntriesView.tsx', why: 'dieselben Karten wie die Vorgänge (logs-runs in app/logs.css)' },

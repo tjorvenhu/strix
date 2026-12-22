@@ -6,13 +6,11 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowRight,
-  BarChart3,
   Cable,
   CalendarClock,
   Check,
   ChevronDown,
   ChevronRight,
-  Container,
   Download,
   Layers,
   LayoutDashboard,
@@ -22,8 +20,6 @@ import {
   Plus,
   RefreshCw,
   RotateCw,
-  ScrollText,
-  Settings2,
   ShieldCheck,
   Unplug,
   X,
@@ -32,6 +28,7 @@ import {
   LayoutList,
 } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import { Roll } from '@/ui/primitives/Roll';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -117,7 +114,7 @@ function Kpi({
       <span className="kpi-icon">{icon}</span>
       <span className="kpi-body">
         <span className="kpi-value">
-          {value === null ? <small>{t('Unbekannt')}</small> : formatNumber(locale, value)}
+          {value === null ? <small>{t('Unbekannt')}</small> : <Roll value={formatNumber(locale, value)} />}
           {value !== null && sub && <small> {sub}</small>}
         </span>
         <span className="kpi-label">{label}</span>
@@ -463,6 +460,15 @@ function certBadge(cert: CertificateDue, t: Translator['t']): { label: string; c
   return { label: t('Läuft in {days} Tagen ab', { days: cert.daysLeft }), cls: 'badge-warning' };
 }
 
+/** Zeilen neben dem Verkehr: was zu tun ist, sonst die nächsten Abläufe. */
+function certRows(certificates: SystemCertificates): { cert: CertificateDue; urgent: boolean }[] {
+  const due = new Set(certificates.due.map((cert) => cert.mainDomain));
+  return [
+    ...certificates.due.map((cert) => ({ cert, urgent: true })),
+    ...certificates.next.filter((cert) => !due.has(cert.mainDomain)).map((cert) => ({ cert, urgent: false })),
+  ].slice(0, Math.max(5, certificates.due.length));
+}
+
 function CertificatesCard({ certificates }: { certificates: SystemCertificates }) {
   const { t, plural, locale } = useT();
   const days = certificates.warnDays;
@@ -504,10 +510,12 @@ function CertificatesCard({ certificates }: { certificates: SystemCertificates }
       </div>
       <div className="card-body">
         <p className="form-hint">{summary}</p>
-        {certificates.due.length > 0 && (
+        {certRows(certificates).length > 0 && (
           <div className="hapm-list">
-            {certificates.due.map((cert) => {
-              const badge = certBadge(cert, t);
+            {certRows(certificates).map(({ cert, urgent }) => {
+              const badge = urgent
+                ? certBadge(cert, t)
+                : { label: plural(cert.daysLeft ?? 0, { one: 'Noch {count} Tag', other: 'Noch {count} Tage' }), cls: 'badge-success' };
               return (
                 <div key={cert.mainDomain} className="activity-row">
                   <div className="activity-row-text">
@@ -562,7 +570,7 @@ function DashboardSkeleton() {
 }
 
 /** Die Bereiche der Übersicht, in der Reihenfolge der Vorgabe. */
-const DASH_SECTIONS = ['live', 'traffic', 'proxy', 'security', 'recent', 'parts', 'quick'] as const;
+const DASH_SECTIONS = ['live', 'traffic', 'proxy', 'security', 'recent', 'parts'] as const;
 type DashKey = (typeof DASH_SECTIONS)[number];
 
 /** Bereiche aus Karten, die ihren Titel selbst tragen. */
@@ -575,7 +583,6 @@ const SECTION_LABELS: Record<DashKey, string> = {
   security: msgid('Sicherheit (CrowdSec)'),
   recent: msgid('Letzte Vorgänge'),
   parts: msgid('Bestandteile und Betrieb'),
-  quick: msgid('Schnellzugriffe'),
 };
 
 /** Die Kennzahlen von CrowdSec. Ohne laufenden Container stehen Striche da, keine Nullen. */
@@ -989,57 +996,6 @@ export default function DashboardPage() {
             </div>
           ),
           security: <CrowdsecKpis crowdsec={crowdsec} />,
-          quick: (
-                  <div className="card">
-                    <div className="kind-grid">
-                      <Link className="kind-card" href="/reverse-proxy">
-                        <span className="kind-card-icon">
-                          <Plus size={17} strokeWidth={1.5} />
-                        </span>
-                        <span className="kind-card-text">
-                          <span className="kind-card-title">{t('Ziel anlegen')}</span>
-                          <span className="kind-card-sub">{t('Domain, Backend und Zertifikat in einem Vorgang.')}</span>
-                        </span>
-                      </Link>
-                      <Link className="kind-card" href="/reverse-proxy/statistiken">
-                        <span className="kind-card-icon">
-                          <BarChart3 size={17} strokeWidth={1.5} />
-                        </span>
-                        <span className="kind-card-text">
-                          <span className="kind-card-title">{t('Statistik')}</span>
-                          <span className="kind-card-sub">{t('Anfragen, Statuscodes, Antwortzeiten und wer zugreift.')}</span>
-                        </span>
-                      </Link>
-                      <Link className="kind-card" href="/reverse-proxy/logs">
-                        <span className="kind-card-icon">
-                          <ScrollText size={17} strokeWidth={1.5} />
-                        </span>
-                        <span className="kind-card-text">
-                          <span className="kind-card-title">{t('Logs')}</span>
-                          <span className="kind-card-sub">{t('Jeder Vorgang am Reverse-Proxy mit seinen Schritten.')}</span>
-                        </span>
-                      </Link>
-                      <Link className="kind-card" href="/reverse-proxy/einstellungen">
-                        <span className="kind-card-icon">
-                          <Settings2 size={17} strokeWidth={1.5} />
-                        </span>
-                        <span className="kind-card-text">
-                          <span className="kind-card-title">{t('Einstellungen')}</span>
-                          <span className="kind-card-sub">{t('Was für alle Ziele gilt.')}</span>
-                        </span>
-                      </Link>
-                      <Link className="kind-card" href="/updates">
-                        <span className="kind-card-icon">
-                          <Container size={17} strokeWidth={1.5} />
-                        </span>
-                        <span className="kind-card-text">
-                          <span className="kind-card-title">{t('Updates')}</span>
-                          <span className="kind-card-sub">{t('Neue Abbilder prüfen und einspielen.')}</span>
-                        </span>
-                      </Link>
-                    </div>
-                  </div>
-          ),
           parts: (
                   <div className="hapm-cols">
                     <div className="card">

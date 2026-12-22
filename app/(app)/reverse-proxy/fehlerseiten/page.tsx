@@ -570,7 +570,6 @@ export default function ErrorPagesDesignPage() {
       <div className="page-header">
         <PageHeading
           title={t('Fehlerseiten')}
-          back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           note={t('Was Besucher sehen, wenn HAProxy selbst antwortet')}
         />
         <div className="page-actions">

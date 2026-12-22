@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
-import { ShieldCheck, Loader2, RefreshCw, RotateCw, Network, Info, Upload, Replace, Trash2, BadgeCheck } from 'lucide-react';
+import { ShieldCheck, Loader2, RefreshCw, RotateCw, Network, Info, Upload, Replace, Trash2, BadgeCheck, FilePen } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
@@ -15,6 +15,7 @@ import { subscribeRunFinished } from '@/components/runs/runs';
 import CertificateUploadDialog, { type UploadBody } from '@/components/reverse-proxy/CertificateUploadDialog';
 import CertificateIssueDialog from '@/components/reverse-proxy/CertificateIssueDialog';
 import CertificateAuthoritiesPanel, { type AuthoritiesHandle } from '@/components/reverse-proxy/CertificateAuthoritiesPanel';
+import IssuancePanel from '@/components/system/IssuancePanel';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import type { AcmeCertificate } from '@/lib/haproxy/certs';
@@ -51,18 +52,20 @@ import { useT } from '@/lib/i18n/react';
  * Tabellen und keine Karten: hier wird verglichen (welche Domains, wann
  * erneuert oder abgelaufen, wer benutzt es).
  *
- * ── Zwei Reiter ──
+ * ── Die Reiter ──
  *
- * „Zertifikate" ist, was HAProxy den Besuchern ausliefert. Im zweiten Reiter
- * stehen die Zertifizierungsstellen, gegen die HAProxy das Zertifikat eines
+ * „Zertifikate" ist, was HAProxy den Besuchern ausliefert, „Ausstellung“, wie ein neues
+ * entsteht (`IssuancePanel`). Im dritten, nur im Enterprise-Modus oder wenn eine
+ * hinterlegt ist, stehen die Zertifizierungsstellen, gegen die HAProxy das Zertifikat eines
  * Ziels prüft (`CertificateAuthoritiesPanel`): die andere Richtung, mit
  * eigener Route und eigenem Takt.
  */
 
-type AreaKey = 'zertifikate' | 'zertifizierungsstellen';
+type AreaKey = 'zertifikate' | 'ausstellung' | 'zertifizierungsstellen';
 
 const AREAS: readonly Area<AreaKey>[] = [
   { key: 'zertifikate', label: msgid('Zertifikate'), icon: ShieldCheck },
+  { key: 'ausstellung', label: msgid('Ausstellung'), icon: FilePen },
   { key: 'zertifizierungsstellen', label: msgid('Zertifizierungsstellen'), icon: BadgeCheck },
 ];
 
@@ -113,8 +116,10 @@ export default function ReverseProxyCertificatesPage() {
 }
 
 function Certificates() {
-  const { apiFetch } = useApp();
-  const [area, selectArea] = useArea(AREAS, '/reverse-proxy/zertifikate');
+  const { apiFetch, session } = useApp();
+  const authoritiesVisible = session.features?.authorities === true;
+  const areas = AREAS.filter((entry) => entry.key !== 'zertifizierungsstellen' || authoritiesVisible);
+  const [area, selectArea] = useArea(areas, '/reverse-proxy/zertifikate');
   /** Der Reiter der Zertifizierungsstellen lädt selbst. „Aktualisieren" stößt ihn an. */
   const authorities = useRef<AuthoritiesHandle>(null);
   const { notify } = useToast();
@@ -448,15 +453,21 @@ function Certificates() {
                 )}
               </>
             }
-            back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           />
           <p className="page-subtitle">{t('Was acme.sh führt und was hochgeladen ist, gelesen bei jedem Aufruf.')}</p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={refresh} disabled={refreshing}>
-            {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          {area !== 'ausstellung' && (
+            <button
+              className="btn btn-secondary btn-icon"
+              onClick={refresh}
+              disabled={refreshing}
+              data-tooltip={t('Aktualisieren')}
+              aria-label={t('Aktualisieren')}
+            >
+              {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
+            </button>
+          )}
           {/* Hochgeladen wird hier ein Zertifikat für Besucher. Eine Zertifizierungsstelle hinterlegt ihr Reiter. */}
           {area === 'zertifikate' && (
             <button className="btn btn-primary" onClick={() => setUploading({ replace: null })} disabled={loading || rows.length === 0 || removing !== null}>
@@ -467,7 +478,9 @@ function Certificates() {
         </div>
       </div>
 
-      <AreaTabs areas={AREAS} value={area} onChange={selectArea} />
+      <AreaTabs areas={areas} value={area} onChange={selectArea} />
+
+      {area === 'ausstellung' && <IssuancePanel />}
 
       {area === 'zertifizierungsstellen' && <CertificateAuthoritiesPanel ref={authorities} />}
 
@@ -498,7 +511,7 @@ function Certificates() {
               <span>
                 {rich(
                   'Diese Installation stellt keine Zertifikate selbst aus. Ein neues Ziel braucht ein hochgeladenes Zertifikat, das seine Domains abdeckt. Umstellen lässt sich das unter {general}.',
-                  { general: <Link href="/system?bereich=zertifikate">{t('Allgemein')}</Link> }
+                  { general: <Link href="/reverse-proxy/zertifikate?bereich=ausstellung">{t('Ausstellung')}</Link> }
                 )}
               </span>
             </div>

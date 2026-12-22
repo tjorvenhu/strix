@@ -22,7 +22,7 @@ import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store
  * nennt stattdessen die Einträge, die von Hand gesetzt werden. Das geht intern
  * wie öffentlich. Wie dann Zertifikate entstehen, fragt der nächste Schritt.
  *
- * Geschrieben wird über denselben Weg wie unter Reverse-Proxy, Einstellungen
+ * Geschrieben wird über denselben Weg wie unter Zertifikate, Ausstellung
  * (`writeDnsCredentials`): der Token geht nach `account.conf`. Über Erfolg
  * entscheidet der Rückabgleich: was acme.sh danach über seine Hooks sagt.
  *

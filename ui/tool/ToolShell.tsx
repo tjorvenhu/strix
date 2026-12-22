@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { ShellFrame, ShellPageSkeleton, ShellSidebarSkeleton } from "../shell/ShellFrame"
 import { ToastProvider } from "./Toast"
 import { ConfirmProvider } from "./ConfirmDialog"
+import { ExitLayer } from "./ExitLayer"
 import { useT } from "@/lib/i18n/react"
 
 /** Was der Rahmen von einer Sitzung braucht. Weitere Felder legt `SessionData` in `lib/types.ts` fest. */
@@ -136,6 +137,7 @@ export function ToolShell<S extends ToolSession>({
           <ShellFrame sidebar={sidebar(context)} after={after}>
             {children}
           </ShellFrame>
+          <ExitLayer />
         </ConfirmProvider>
       </ToastProvider>
     </ToolContext.Provider>

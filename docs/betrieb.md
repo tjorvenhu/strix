@@ -374,7 +374,7 @@ bleiben.
    Ausführen trägt die Adressen in die Admin-IPs ein (Schritt `access`, dazu,
    nicht stattdessen) und legt das Ziel der Oberfläche gesperrt an
    (`lockedDomains`). Es ist dieselbe Sperre wie im Dialog eines Ziels und
-   steht danach unter Reverse-Proxy, Einstellungen, Zugriff. Sie gilt für die
+   steht danach unter „Zugriff“. Sie gilt für die
    Domain, nicht für den Port der Oberfläche: der bleibt offen, bis
    `HAPM_BIND=127.0.0.1` gesetzt ist, und ist damit auch der Weg zurück, wenn
    sich jemand ausgesperrt hat.
@@ -420,21 +420,22 @@ zurück in den Assistenten führt. Eine Installation, die es vor dem Assistenten
 gab, trägt keinen Wert und gilt als abgeschlossen. **Abgeschlossen und
 übersprungen sind endgültig**: die Einrichtung lässt sich nicht erneut öffnen
 (`/api/setup/status` nimmt nur noch `skipped`, und nur solange sie offen ist).
-Was sie eingerichtet hat, ändert man danach an seiner Stelle: Art und Adresse
-unter „Allgemein" (die Adresse über den Assistenten im nächsten Abschnitt), die
-Anbindung unter „DNS", das Ziel unter „Reverse-Proxy".
+Was sie eingerichtet hat, ändert man danach an seiner Stelle: die Adresse unter
+„Allgemein" (über den Assistenten im nächsten Abschnitt), die Art unter
+„Zertifikate", Reiter „Ausstellung", die Anbindung unter „DNS", das Ziel unter „Reverse-Proxy".
 
 ### Die Seite „Allgemein“: `/system`
 
-Zwei Reiter: „Adresse“ (die Adresse von Tyto mit dem Assistenten unten) und
-„Zertifikate“ (`?bereich=zertifikate`: Art der Installation, Herkunft der
-Zertifikate, E-Mail für Let's Encrypt). Links, die auf die Herkunft der
-Zertifikate zeigen, nehmen den zweiten Reiter. Der Assistent hängt nicht am
-Reiter: läuft ein Umzug, geht er beim Laden auf jedem Reiter auf.
+Die Adresse von Tyto mit dem Assistenten unten, der Schalter für CrowdSec (wo es
+im Stack ist) und der Enterprise-Modus (`lib/enterprise.ts`). Läuft ein Umzug,
+geht der Assistent beim Laden auf. Art der Installation, Herkunft der
+Zertifikate, DNS-Zugangsdaten für acme.sh und die E-Mail für Let's Encrypt
+stehen unter „Zertifikate“, Reiter „Ausstellung“
+(`components/system/IssuancePanel.tsx`).
 
 ### Die Adresse ändern: `lib/address-move/`
 
-Unter „Allgemein“, Reiter „Adresse“, steht die gültige Adresse mit dem Knopf „Adresse ändern"
+Unter „Allgemein“ steht die gültige Adresse mit dem Knopf „Adresse ändern"
 (ohne Adresse „Adresse einrichten"). Er öffnet einen Assistenten im Fenster
 (`components/system/AddressMoveWizard.tsx`), gebaut wie die Einrichtung:
 Schrittleiste und Abschluss kommen aus `app/setup/setup.css`.
@@ -1297,7 +1298,7 @@ Namen schon benutzt, deshalb stehen beide hier.
 | `acme-v02.api.letsencrypt.org` | 443 | acme.sh | Zertifikate von Let's Encrypt | mit Let's Encrypt |
 | `acme-staging-v02.api.letsencrypt.org` | 443 | acme.sh | `HAPM_ACME_SERVER=letsencrypt_test` | nur zum Testen |
 | `acme.zerossl.com` | 443 | acme.sh | `HAPM_ACME_SERVER=zerossl` | nur dann |
-| Eigener ACME-Server | sein Port | acme.sh | Eintrag unter „Allgemein“ | nur dann |
+| Eigener ACME-Server | sein Port | acme.sh | Eintrag unter „Zertifikate“, „Ausstellung“ | nur dann |
 | `api.cloudflare.com` | 443 | Tyto, acme.sh (`dns_cf`) | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
 | `api.hetzner.cloud` | 443 | Tyto, acme.sh (`dns_hetznercloud`) | dasselbe bei Hetzner | mit Hetzner |
 | Der eigene Nameserver (primär) | 53 TCP und UDP, oder der eingetragene Port | Tyto (TCP), acme.sh über `nsupdate` (UDP, bei großen Nachrichten TCP) | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |
@@ -1314,7 +1315,7 @@ anderen) kein Zertifikat.
 
 **Mit RFC 2136 und Infoblox braucht es die DoH-Dienste nicht.** Dort wartet
 acme.sh eine feste Zeit (`--dnssleep`, die „Wartezeit nach dem DNS-Eintrag"
-unter Reverse-Proxy, Einstellungen, DNS-Zugangsdaten, Vorgabe 30 Sekunden) und
+unter „Zertifikate“, „Ausstellung“, Vorgabe 30 Sekunden) und
 fragt dann die Zertifizierungsstelle. Die muss den TXT-Eintrag selbst auflösen
 können: ein ACME-Server im eigenen Netz über den Nameserver des Netzes, Let's
 Encrypt nur, wenn die Zone auch im Internet ausgeliefert wird. Der Nameserver

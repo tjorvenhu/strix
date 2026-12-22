@@ -113,6 +113,8 @@ export interface SystemCertificates {
   unreadable: number;
   /** Was Aufmerksamkeit braucht: läuft bald ab oder die Erneuerung ist überfällig. */
   due: CertificateDue[];
+  /** Die nächsten Abläufe, auch ohne dass etwas zu tun wäre. Höchstens `NEXT_CERTIFICATES`. */
+  next: CertificateDue[];
   warnDays: number;
   error: string | null;
 }
@@ -380,12 +382,16 @@ export async function listCertificateExpiries(): Promise<CertificateDue[] | null
   }
 }
 
+/** So viele stehen auf der Übersicht neben dem Verkehr. */
+const NEXT_CERTIFICATES = 5;
+
 async function readCertificateSummary(probe: Promise<ProxyProbe>): Promise<SystemCertificates> {
   const unknown: SystemCertificates = {
     total: null,
     expiring: null,
     unreadable: 0,
     due: [],
+    next: [],
     warnDays: CERT_WARN_DAYS,
     error: null,
   };
@@ -406,6 +412,7 @@ async function readCertificateSummary(probe: Promise<ProxyProbe>): Promise<Syste
       due: all
         .filter((cert) => cert.renewalOverdue || (cert.daysLeft !== null && cert.daysLeft < warnDaysFor(cert)))
         .sort((a, b) => (a.daysLeft ?? Number.MAX_SAFE_INTEGER) - (b.daysLeft ?? Number.MAX_SAFE_INTEGER)),
+      next: [...readable].sort((a, b) => (a.daysLeft as number) - (b.daysLeft as number)).slice(0, NEXT_CERTIFICATES),
       warnDays: CERT_WARN_DAYS,
       error: null,
     };

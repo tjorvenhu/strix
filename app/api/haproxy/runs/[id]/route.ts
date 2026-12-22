@@ -38,6 +38,8 @@ export async function GET(request: Request, { params }: Params) {
       $id: run.$id,
       serverId: run.serverId,
       serverName: run.serviceId,
+      // Die erste Domain nennt den Lauf in der Oberfläche: `shop_example_org` erkennt niemand wieder.
+      domain: run.domains?.split(/[\s,]+/)[0] || null,
       action: run.action,
       status: run.status,
       phase: run.phase,

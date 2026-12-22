@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import Link from 'next/link';
 import { Loader2, Save, ShieldCheck, Upload } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import Select from '@/components/Select';
@@ -35,7 +34,9 @@ export default function CertificateSourceCard({
   settings: SettingsView;
   onSaved: (next: SettingsView) => void;
 }) {
-  const { apiFetch } = useApp();
+  const { apiFetch, session } = useApp();
+  /** Ein eigener ACME-Server steht nur im Enterprise-Modus zur Wahl, oder wenn einer eingerichtet ist. */
+  const ownServer = session.features?.acmeServer === true;
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t } = useT();
@@ -119,7 +120,8 @@ export default function CertificateSourceCard({
         <div>
           <h2 className="card-title">
             <ShieldCheck size={17} strokeWidth={1.5} />
-            {t('Zertifikate')}
+            {t('Herkunft')}
+            <InfoHint text={t( 'acme.sh merkt sich den Server je Zertifikat. Ein Wechsel gilt für neue Zertifikate, bestehende werden weiter beim bisherigen Server erneuert.' )} />
           </h2>
           <p className="card-subtitle">{t('Woher neue Zertifikate kommen: über ACME oder hochgeladen.')}</p>
         </div>
@@ -128,7 +130,7 @@ export default function CertificateSourceCard({
       <form className="card-body" onSubmit={save}>
         {error && <div className="alert alert-danger"><ErrorNote text={error} /></div>}
 
-        <div className="hapm-choices">
+        <div className="hapm-choices hapm-choices-pair">
           <button
             type="button"
             className={`hapm-choice${source === 'acme' ? ' is-selected' : ''}`}
@@ -153,7 +155,7 @@ export default function CertificateSourceCard({
             <span className="hapm-choice-text">
               <strong>{t('Nur hochladen')}</strong>
               <span>
-                {t('Tyto beantragt nie selbst. Zertifikate laden Sie unter Reverse-Proxy, Zertifikate hoch.')}
+                {t('Tyto beantragt nie selbst. Zertifikate laden Sie im ersten Reiter hoch.')}
               </span>
             </span>
           </button>
@@ -161,6 +163,7 @@ export default function CertificateSourceCard({
 
         {source === 'acme' && (
           <>
+            {ownServer && (
             <div className="form-group">
               <label className="form-label" htmlFor="acme-server">
                 {t('ACME-Server')}
@@ -176,6 +179,7 @@ export default function CertificateSourceCard({
                 ]}
               />
             </div>
+            )}
 
             {custom && (
               <>
@@ -267,14 +271,6 @@ export default function CertificateSourceCard({
           </>
         )}
 
-        <div className="alert alert-info">
-          <span>
-            {t(
-              'acme.sh merkt sich den Server je Zertifikat. Ein Wechsel gilt für neue Zertifikate, bestehende werden weiter beim bisherigen Server erneuert.'
-            )}{' '}
-            <Link href="/reverse-proxy/zertifikate">{t('Zu den Zertifikaten')}</Link>
-          </span>
-        </div>
 
         <div className="hapm-form-actions">
           <button className="btn btn-primary" type="submit" disabled={saving || !changed}>

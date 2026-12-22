@@ -26,6 +26,7 @@ import { crowdsec } from './crowdsec';
 import { sync } from './sync';
 import { channels } from './channels';
 import { shield } from './shield';
+import { runs } from './runs';
 
 export type Dictionary = Readonly<Record<string, string>>;
 
@@ -50,6 +51,7 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   sync,
   channels,
   shield,
+  runs,
 };
 
 export const en: Dictionary = Object.freeze(Object.assign({}, ...Object.values(PARTS)));

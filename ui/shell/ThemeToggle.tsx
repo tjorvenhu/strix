@@ -18,6 +18,32 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
+function change(next: Theme) {
+  applyTheme(next)
+  listeners.forEach((listener) => listener())
+}
+
+/** Die neue Fassung wächst als Kreis aus dem Knopf. Ohne View Transitions wechselt sie sofort. */
+function reveal(button: HTMLElement, next: Theme) {
+  if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    change(next)
+    return
+  }
+  const box = button.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+  void document
+    .startViewTransition(() => change(next))
+    .ready.then(() =>
+      document.documentElement.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 520, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" },
+      ),
+    )
+    .catch(() => undefined)
+}
+
 /** Schaltet reihum: System, hell, dunkel. Der Stand ist `data-theme` am `<html>`. */
 export function ThemeToggle() {
   const { t } = useT()
@@ -29,10 +55,7 @@ export function ThemeToggle() {
       className="shell-icon-btn"
       aria-label={t(label)}
       data-tooltip={t(label)}
-      onClick={() => {
-        applyTheme(next)
-        listeners.forEach((listener) => listener())
-      }}
+      onClick={(event) => reveal(event.currentTarget, next)}
     >
       <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
     </button>

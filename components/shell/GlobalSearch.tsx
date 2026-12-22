@@ -3,7 +3,7 @@
 import { useCallback } from 'react';
 import SharedGlobalSearch, { type GlobalSearchGroup } from '@/ui/shell/GlobalSearch';
 import { useApp } from '@/components/AppShell';
-import { NAV_PAGES } from '@/components/Sidebar';
+import { NAV_PAGES, type NavFeature } from '@/components/Sidebar';
 import { useT } from '@/lib/i18n/react';
 import {
   SEARCH_MAX_PER_GROUP,
@@ -19,9 +19,9 @@ export { openGlobalSearch } from '@/ui/shell/GlobalSearch';
  * Die Seiten aus der Navigation, im Browser gefiltert: sie stehen sofort da.
  * Gesucht wird in den Namen der gewählten Sprache, denn die stehen in der Leiste.
  */
-function pagesFor(query: string, t: (text: string) => string, crowdsec: boolean): GlobalSearchGroup[] {
+function pagesFor(query: string, t: (text: string) => string, features: Partial<Record<NavFeature, boolean>>): GlobalSearchGroup[] {
   const words = searchWords(query);
-  const pages = NAV_PAGES.filter((page) => !page.feature || (page.feature === 'crowdsec' && crowdsec)).map((page) => ({
+  const pages = NAV_PAGES.filter((page) => !page.feature || features[page.feature] === true).map((page) => ({
     ...page,
     title: t(page.title),
     subtitle: page.subtitle ? t(page.subtitle) : undefined,
@@ -41,8 +41,8 @@ function pagesFor(query: string, t: (text: string) => string, crowdsec: boolean)
 export default function GlobalSearch() {
   const { apiFetch } = useApp();
   const { t } = useT();
-  const crowdsec = useApp().session.features?.crowdsec === true;
-  const localGroups = useCallback((query: string) => pagesFor(query, t, crowdsec), [t, crowdsec]);
+  const { crowdsec, sync, branding } = useApp().session.features ?? {};
+  const localGroups = useCallback((query: string) => pagesFor(query, t, { crowdsec, sync, branding }), [t, crowdsec, sync, branding]);
 
   const search = useCallback(
     async (query: string): Promise<GlobalSearchGroup[]> => {

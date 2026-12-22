@@ -22,7 +22,6 @@ import { useT } from '@/lib/i18n/react';
 import type { Translator } from '@/lib/i18n/translate';
 import type { ProxyRow } from './types';
 import BrandLogo from '@/components/BrandLogo';
-import { findSavedTarget, type SavedTarget } from '@/lib/haproxy/saved-targets';
 
 /**
  * Ein Reverse-Proxy-Ziel als Karte.
@@ -49,8 +48,6 @@ import { findSavedTarget, type SavedTarget } from '@/lib/haproxy/saved-targets';
 interface Props {
   proxy: ProxyRow;
   service: HaproxyService;
-  /** Die hinterlegten Backend-Server: steht eine Adresse darunter, nennt die Karte ihren Namen. */
-  savedTargets?: SavedTarget[];
   /** Während die Sperre umgelegt wird. */
   busy: boolean;
   /** Der Eintrag wird gerade geschrieben: Zertifikat, Prüfung, Reload. Bis das
@@ -66,6 +63,8 @@ interface Props {
    * „Wird entfernt" neben der Phase — und nicht in der Fläche dahinter.
    */
   pendingKind?: 'write' | 'delete';
+  /** Eben angelegt oder geändert: der Rand leuchtet einmal auf. */
+  fresh?: boolean;
   /** Was HAProxys eigener Healthcheck über die Ziele sagt. `unknown` heißt: es
    *  wurde nicht geprüft — und das ist nicht dasselbe wie „in Ordnung". */
   health: ServiceHealth;
@@ -101,7 +100,7 @@ export function PendingCard({
 }) {
   const { t } = useT();
   return (
-    <div className="rp-card">
+    <div className={`rp-card${queued ? '' : ' is-working'}`}>
       <div className="rp-card-head">
         <span className="rp-card-icon">
           <Loader2 size={20} className="spin" />
@@ -116,12 +115,9 @@ export function PendingCard({
           {phase ? t(phase) : t('Wird eingerichtet')}
         </span>
       </div>
-      <div className="rp-section">
-        <div className="rp-empty-line">
-          {queued
-            ? t('Ein anderer Vorgang an HAProxy läuft noch. Dieser beginnt, sobald er fertig ist.')
-            : t('Zertifikat, Prüfung und Reload laufen. Der Eintrag erscheint vollständig, sobald HAProxy die neue Konfiguration übernommen hat.')}
-        </div>
+      <div className="rp-section" aria-hidden="true">
+        <span className="skeleton" style={{ height: 12, width: '70%' }} />
+        <span className="skeleton" style={{ height: 12, width: '45%' }} />
       </div>
     </div>
   );
@@ -196,10 +192,10 @@ const HEALTH_TAG: Record<ServiceHealth, { className: string; tooltip: string }> 
 export default function ServiceCard({
   proxy,
   service,
-  savedTargets = [],
   busy,
   pendingPhase,
   pendingKind = 'write',
+  fresh = false,
   health,
   onToggleLock,
   onEdit,
@@ -405,7 +401,7 @@ export default function ServiceCard({
      stimme etwas nicht, statt dass etwas läuft. Was gerade geschieht, sagt die
      Marke — dieselbe Regel wie beim Schreiben. */
   return (
-    <div className="rp-card">
+    <div className={`rp-card${pending ? ' is-working' : fresh ? ' is-fresh' : ''}`}>
       <div className="rp-card-head">
         <span className="rp-card-icon">
           {pending ? <Loader2 size={20} className="spin" /> : <Globe size={20} />}
@@ -506,10 +502,8 @@ export default function ServiceCard({
         ) : (
           service.servers.map((server) => {
             // Der Name der server-Zeile (`server1`) sagt nichts, er entsteht
-            // beim Schreiben. Was zählt, ist die Adresse, und wenn sie als
-            // Backend-Server hinterlegt ist, dessen Name.
-            const saved = findSavedTarget(server.target, savedTargets);
-            const address = saved ? `${saved.name} · ${server.target}` : server.target;
+            // beim Schreiben. Was zählt, ist die Adresse.
+            const address = server.target;
             return (
               <div
                 className="rp-row"
@@ -520,7 +514,6 @@ export default function ServiceCard({
                   <Server size={14} />
                 </span>
                 <span className="rp-row-name rp-row-address">{server.target}</span>
-                {saved && <span className="rp-chip">{saved.name}</span>}
                 {/* HAProxy spricht HTTPS mit dem Ziel. Ein anderes Schloss als
                     das der Sperre: das hier sagt nichts darüber, wer
                     hereinkommt. */}

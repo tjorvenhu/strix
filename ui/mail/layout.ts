@@ -292,7 +292,7 @@ export function mailNote(html: string, tone: MailNoteTone = "neutral", title?: s
   const head = title
     ? `<p class="${t.text}" style="margin:0 0 2px;font-weight:600;color:${t.color}">${escapeHtml(title)}</p>`
     : ""
-  return `<table ${TABLE} class="${t.panel}" bgcolor="${t.bg}" style="margin:8px 0 24px;border-collapse:separate;background-color:${t.bg};border-radius:4px"><tr><td class="v-panel-pad ${t.text}" style="padding:14px 20px;${type(14, 22)};${WRAP};color:${t.color}">${head}${html}</td></tr></table>`
+  return `<table ${TABLE} class="${t.panel}" bgcolor="${t.bg}" style="margin:8px 0 24px;border-collapse:separate;background-color:${t.bg};border-radius:10px"><tr><td class="v-panel-pad ${t.text}" style="padding:14px 20px;${type(14, 22)};${WRAP};color:${t.color}">${head}${html}</td></tr></table>`
 }
 
 /** Nummerierte Schritte unter einer Zwischenüberschrift. */
@@ -319,7 +319,7 @@ export function mailLinkCard(card: { eyebrow?: string; title: string; text?: str
   const text = card.text
     ? `<p class="v-muted" style="margin:4px 0 0;${SMALL}">${escapeHtml(card.text)}</p>`
     : ""
-  return `<table ${TABLE} class="v-border" style="margin:8px 0 24px;border-collapse:separate;border:1px solid ${light.border};border-radius:4px"><tr><td class="v-panel-pad" style="padding:16px 20px">${eyebrow}<p style="margin:0;${type(16, 24)};${WRAP};font-weight:600"><a href="${escapeHtml(card.url)}" class="v-text" style="color:${light.text};text-decoration:none">${escapeHtml(card.title)} &rarr;</a></p>${text}</td></tr></table>`
+  return `<table ${TABLE} class="v-border" style="margin:8px 0 24px;border-collapse:separate;border:1px solid ${light.border};border-radius:10px"><tr><td class="v-panel-pad" style="padding:16px 20px">${eyebrow}<p style="margin:0;${type(16, 24)};${WRAP};font-weight:600"><a href="${escapeHtml(card.url)}" class="v-text" style="color:${light.text};text-decoration:none">${escapeHtml(card.title)} &rarr;</a></p>${text}</td></tr></table>`
 }
 
 /** Eine Wahlmöglichkeit mit eigenem Knopf, etwa ein Terminvorschlag. */
@@ -342,7 +342,7 @@ export function mailImage(image: { src: string; alt: string; label?: string }): 
   const label = image.label
     ? `<p class="v-muted" style="margin:0 0 6px;${type(13, 20)};font-weight:500;color:${light.muted}">${escapeHtml(image.label)}</p>`
     : ""
-  return `<div style="margin:0 0 20px">${label}<img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}" width="536" class="v-border" style="display:block;width:100%;max-width:536px;height:auto;border:1px solid ${light.border};border-radius:4px"></div>`
+  return `<div style="margin:0 0 20px">${label}<img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}" width="536" class="v-border" style="display:block;width:100%;max-width:536px;height:auto;border:1px solid ${light.border};border-radius:10px"></div>`
 }
 
 /** Zwischenüberschrift im Inhalt. */
@@ -351,7 +351,7 @@ export function mailSubheading(text: string): string {
 }
 
 const panel = (inner: string, margin: string) =>
-  `<table ${TABLE} class="v-panel" bgcolor="${light.panel}" style="margin:${margin};border-collapse:separate;background-color:${light.panel};border-radius:4px">${inner}</table>`
+  `<table ${TABLE} class="v-panel" bgcolor="${light.panel}" style="margin:${margin};border-collapse:separate;background-color:${light.panel};border-radius:10px">${inner}</table>`
 
 /* ── Knöpfe ────────────────────────────────────────────────────────────── */
 
@@ -393,7 +393,7 @@ export function mailButtons(actions: MailAction[], margin = "8px 0 24px"): strin
   const links = valid
     .map((a) => {
       const t = BUTTON_TONES[a.tone ?? "primary"]
-      return `<a class="${t.cls}" href="${escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-block;${many ? "margin:0 8px 8px 0;" : ""}padding:12px 20px;border-radius:4px;background-color:${t.bg};${t.shadow}${type(15, 20)};font-weight:600;letter-spacing:-0.08px;color:${t.color};text-decoration:none">${escapeHtml(a.label)}</a>`
+      return `<a class="${t.cls}" href="${escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-block;${many ? "margin:0 8px 8px 0;" : ""}padding:12px 20px;border-radius:8px;background-color:${t.bg};${t.shadow}${type(15, 20)};font-weight:600;letter-spacing:-0.08px;color:${t.color};text-decoration:none">${escapeHtml(a.label)}</a>`
     })
     .join("")
 
@@ -610,7 +610,7 @@ export function renderMailHtml(frame: MailFrame, sender: MailSender): string {
     `<tr><td class="v-outer" align="center" style="padding:40px 16px">`,
     `<!--[if mso]><table role="presentation" width="${COLUMN_WIDTH}" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->`,
     `<table ${TABLE} style="max-width:${COLUMN_WIDTH}px">`,
-    `<tr><td class="v-card" bgcolor="${light.card}" style="background-color:${light.card};border:1px solid ${light.border};border-radius:4px;box-shadow:${SHADOW_CARD}">`,
+    `<tr><td class="v-card" bgcolor="${light.card}" style="background-color:${light.card};border:1px solid ${light.border};border-radius:12px;box-shadow:${SHADOW_CARD}">`,
     `<table ${TABLE}>`,
     `<tr><td class="v-head v-border" align="left" style="padding:20px 32px;border-bottom:1px solid ${light.border}">${logo}</td></tr>`,
     `<tr><td class="v-pad" align="left" style="padding:36px 32px 40px">${content.join("")}</td></tr>`,

@@ -51,7 +51,10 @@ export default function AuditPage() {
 function Audit() {
   const { apiFetch } = useApp();
   const { t } = useT();
-  const [area, selectArea] = useArea(AREAS, '/protokoll');
+  // Die Weiterleitung gehört zum Enterprise-Modus. Eingerichtet steht sie immer da.
+  const enterprise = useApp().session.features?.siem === true;
+  const areas = enterprise ? AREAS : AREAS.filter((entry) => entry.key !== 'weiterleitung');
+  const [area, selectArea] = useArea(areas, '/protokoll');
   const now = useNow(30_000);
 
   const [overview, setOverview] = useState<AuditOverview | null>(null);
@@ -119,14 +122,14 @@ function Audit() {
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            {t('Protokoll')}{' '}
+            {t('Audit-Log')}{' '}
             <InfoHint text={t('Jede Anmeldung und jede Änderung an Tyto steht hier mit Zeitpunkt, Konto oder API-Key und Adresse. Was HAProxy an Anfragen sieht, steht unter „Logs“.')} />
           </h1>
           <p className="page-subtitle">{t('Wer was wann getan hat.')}</p>
         </div>
       </div>
 
-      <AreaTabs areas={AREAS} value={area} onChange={selectArea} dirty={dirty} />
+      <AreaTabs areas={areas} value={area} onChange={selectArea} dirty={dirty} />
 
       {area === 'eintraege' ? (
         <EntriesView />

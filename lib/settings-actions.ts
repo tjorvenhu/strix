@@ -65,6 +65,7 @@ const FIELD_LABELS: Record<keyof SettingsInput, string> = {
   certificateSource: 'Herkunft der Zertifikate',
   acmeDirectory: 'ACME-Server',
   acmeHttpReachable: 'ACME-Server erreicht Tyto über Port 80',
+  enterprise: 'Enterprise-Modus',
   dnsWait: 'Wartezeit nach dem DNS-Eintrag',
   setupStatus: 'Einrichtung',
 };
@@ -117,6 +118,11 @@ export function readSettingsInput(body: Record<string, unknown>): SettingsInput 
       throw new ApiError(msg('Die Installation ist entweder intern oder aus dem Internet erreichbar.'));
     }
     input.exposure = body.exposure as Exposure;
+  }
+
+  if ('enterprise' in body) {
+    if (typeof body.enterprise !== 'boolean') throw new ApiError(msg('Der Enterprise-Modus kennt nur an und aus.'));
+    input.enterprise = body.enterprise;
   }
 
   // Ob die Zahl im erlaubten Bereich liegt, prüft `updateSettings`.
@@ -218,7 +224,7 @@ export async function changeCertificateSettings(
 ): Promise<{ settings: SettingsView; registered: boolean }> {
   if (!options.allowEab && (body.eabKeyId || body.eabHmacKey)) {
     throw new ApiError(
-      msg('Ein Schlüssel für External Account Binding lässt sich über die API nicht setzen. Er steht in der Oberfläche unter Allgemein.')
+      msg('Ein Schlüssel für External Account Binding lässt sich über die API nicht setzen. Er steht in der Oberfläche unter Zertifikate, Ausstellung.')
     );
   }
   const input = readCertificateSettings(body);

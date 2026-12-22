@@ -8,18 +8,19 @@ import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
 import { SkeletonRows } from '@/components/Skeleton';
 import { usePolling } from '@/components/usePolling';
+import { InfoHint } from '@/ui/primitives/InfoHint';
 import { openRun, startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import type { ConfigVersionList, ConfigVersionView } from '@/lib/haproxy/config-versions';
 import type { ConfigVersionCause } from '@/lib/types';
-import { ACTION_LABELS } from './RunsView';
+import { ACTION_LABELS } from './runLabels';
 import VersionDiffDialog from './VersionDiffDialog';
 
 /**
- * Die gespeicherten Fassungen von `haproxy.cfg`: der Reiter „Fassungen".
+ * Die gespeicherten Fassungen von `haproxy.cfg`: „HAProxy“, Reiter „Fassungen“.
  *
- * „Vorgänge" daneben sagt, was getan wurde. Hier steht, wie die Datei danach
+ * „Vorgänge“ unter „Logs“ sagt, was getan wurde. Hier steht, wie die Datei danach
  * aussah, und jeder Stand lässt sich mit heute vergleichen und zurückholen. Die
  * Tabelle ist dieselbe wie dort (`logs-runs`), samt den Karten auf schmalem Platz.
  */
@@ -93,7 +94,7 @@ export default function VersionsView() {
         const body = await res.json();
         if (!res.ok || !body.success) throw new Error(body.error);
         setOpen(null);
-        startRun({ kind: 'haproxy', id: body.data.runId });
+        startRun({ kind: 'haproxy', id: body.data.runId, label: t('Konfiguration') });
       },
     });
   }
@@ -110,6 +111,14 @@ export default function VersionsView() {
       )}
 
       <div className="logs-toolbar">
+        <p className="section-hint">
+          {t('Frühere Stände von haproxy.cfg, die neueste Fassung oben.')}
+          <InfoHint
+            text={t(
+              'Nach jeder Änderung speichert Tyto den Stand, die letzten 50 bleiben. Zertifikate, Fehlerseiten und DNS-Einträge gehören nicht dazu und kommen beim Zurückholen nicht mit.'
+            )}
+          />
+        </p>
         <div className="logs-toolbar-end">
           <button className="btn btn-secondary" onClick={() => load()} disabled={loading}>
             {loading ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
@@ -183,7 +192,7 @@ export default function VersionsView() {
                           className="btn btn-ghost btn-icon btn-sm"
                           data-tooltip={t('Schritte ansehen')}
                           aria-label={t('Schritte ansehen')}
-                          onClick={() => openRun({ kind: 'haproxy', id: version.runId! })}
+                          onClick={() => openRun({ kind: 'haproxy', id: version.runId!, details: true })}
                         >
                           <Eye size={16} />
                         </button>

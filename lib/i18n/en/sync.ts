@@ -21,8 +21,6 @@ export const sync: Readonly<Record<string, string>> = {
   'Abgleich fehlgeschlagen': 'Sync failed',
   'Abgleich läuft': 'Sync running',
   'Abgleich abgeschlossen': 'Sync finished',
-  'Der Stand von {name} ist übernommen.': 'The state of {name} has been applied.',
-  'Übernommen von: {names}': 'Applied by: {names}',
 
   // Hinweis auf einem Folgeknoten
   'Dieser Knoten ist ein Folgeknoten': 'This node is a replica',
@@ -139,8 +137,6 @@ export const sync: Readonly<Record<string, string>> = {
     '“General” and “Notifications” including the SMTP account, plus DNS zones and API keys. Automatic updates are set on each node separately.',
   'Sperren von Hand, Freigaben, der Schalter der OWASP-Regeln und zugeschaltete Sammlungen. Was CrowdSec selbst sperrt, sperrt jeder Knoten für sich.':
     'Manual bans, the allowlist, the OWASP rules switch and enabled collections. What CrowdSec bans by itself, each node bans separately.',
-  'Statistik, Logs, Protokoll und Historie. Dazu Sicherung, Updates, Darstellung und hinterlegte Backend-Server.':
-    'Statistics, logs, audit log and history. Also backup, updates, appearance and saved backend servers.',
   'Zum Folgeknoten machen?': 'Make this node a replica?',
   'Zum Folgeknoten machen': 'Make replica',
   'Der erste Abgleich ersetzt Konfiguration, Zertifikate, Konten, Einstellungen, DNS-Zonen und API-Keys dieses Knotens durch die des Hauptknotens. Sie melden sich danach hier mit einem Konto des Hauptknotens an. Ändern lässt sich das alles nur noch dort, und Zertifikate werden hier nicht mehr erneuert. Legen Sie vorher eine Sicherung an.':

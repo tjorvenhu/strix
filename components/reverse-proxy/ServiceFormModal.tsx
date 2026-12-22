@@ -61,7 +61,6 @@ import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import type { ProxyRow } from './types';
-import SavedTargetPick, { useSavedTargets } from './SavedTargetPick';
 import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import FormHint from '@/components/FormHint';
@@ -313,7 +312,6 @@ export default function ServiceFormModal({
   const [domains, setDomains] = useState<string[]>(
     edit && edit.service.domains.length > 0 ? [...edit.service.domains] : ['']
   );
-  const savedTargets = useSavedTargets();
   /** Die angebundenen DNS-Zonen, als Vorschläge in den Domainfeldern. */
   const zoneNames = useZoneNames();
   const [backends, setBackends] = useState<ServerRow[]>(
@@ -859,7 +857,7 @@ export default function ServiceFormModal({
     // ein Feld daneben beantwortet.
     if (uploadMissing) {
       setFormError(
-        t('Diese Installation stellt keine Zertifikate selbst aus. Laden Sie zuerst unter Reverse-Proxy, Zertifikate eins hoch, das die Domains abdeckt.')
+        t('Diese Installation stellt keine Zertifikate selbst aus. Laden Sie zuerst unter Zertifikate eins hoch, das die Domains abdeckt.')
       );
       return;
     }
@@ -868,8 +866,8 @@ export default function ServiceFormModal({
         dnsHooks.length === 0
           ? t(
               hasWildcard
-                ? 'Eine Wildcard-Domain lässt Let’s Encrypt nur über DNS-01 ausstellen, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Reverse-Proxy, Einstellungen.'
-                : 'In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Reverse-Proxy, Einstellungen.'
+                ? 'Eine Wildcard-Domain lässt Let’s Encrypt nur über DNS-01 ausstellen, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Zertifikate, Ausstellung.'
+                : 'In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Zertifikate, Ausstellung.'
             )
           : t('Bitte wählen Sie den DNS-Hook, der die Challenge setzt.')
       );
@@ -1169,7 +1167,7 @@ export default function ServiceFormModal({
                             ? 'Es ist kein DNS-Hook von acme.sh eingerichtet. Eine Wildcard lässt Let’s Encrypt nur über DNS-01 ausstellen.'
                             : 'Es ist kein DNS-Hook von acme.sh eingerichtet. In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt.'
                         )}{' '}
-                        {t('Die Zugangsdaten der Zone werden unter Reverse-Proxy, Einstellungen hinterlegt: einmal dort eingetragen, merkt acme.sh sie sich für jede Erneuerung.')}
+                        {t('Die Zugangsdaten der Zone werden unter Zertifikate, Ausstellung hinterlegt: einmal dort eingetragen, merkt acme.sh sie sich für jede Erneuerung.')}
                       </div>
                     ) : (
                       <>
@@ -1489,7 +1487,6 @@ export default function ServiceFormModal({
                 <div className="form-list">
                   <div className="form-list-head">
                     <span style={{ flex: 1 }}>{t('Adresse')}</span>
-                    <span className="hapm-target-pick" />
                     {/* Die Spalte gibt es nur bei der Lastverteilung: ein
                         einzelnes Ziel bekommt ohnehin alles, und ein Feld ohne
                         Frage füllt irgendwann jemand aus. */}
@@ -1510,13 +1507,6 @@ export default function ServiceFormModal({
                         }
                         placeholder="10.10.0.20:80"
                         autoComplete="off"
-                      />
-                      <SavedTargetPick
-                        targets={savedTargets}
-                        address={backend.target}
-                        onPick={(target) =>
-                          setBackends(backends.map((b, i) => (i === index ? { ...b, target } : b)))
-                        }
                       />
                       {/* Leer und nicht 1 als Vorgabe: eine hingeschriebene 1
                           stünde danach in dreißig Zeilen, in denen sie vorher
@@ -1787,7 +1777,7 @@ export default function ServiceFormModal({
                           ? 'Es sind keine Admin-IPs hinterlegt. Ohne Adressen kommt niemand hinein.'
                           : 'Für „Nur Admin-IPs“ sind keine Adressen hinterlegt.'
                       )}{' '}
-                      <Link href="/reverse-proxy/einstellungen?bereich=zugriff">{t('Einstellungen öffnen')}</Link>
+                      <Link href="/zugriff">{t('Zugriff öffnen')}</Link>
                     </span>
                   )}
                   {!passwordPossible && (
@@ -1813,7 +1803,7 @@ export default function ServiceFormModal({
                         </>
                       )}
                       . {t('Die Liste gilt für alle Ziele.')}{' '}
-                      <Link href="/reverse-proxy/einstellungen?bereich=zugriff">{t('Einstellungen öffnen')}</Link>
+                      <Link href="/zugriff">{t('Zugriff öffnen')}</Link>
                     </span>
                   </div>
                 )}
@@ -2061,15 +2051,6 @@ export default function ServiceFormModal({
                                 placeholder="10.10.0.5:6002"
                                 autoComplete="off"
                               />
-                              <SavedTargetPick
-                                targets={savedTargets}
-                                address={server.target}
-                                onPick={(target) =>
-                                  update({
-                                    servers: route.servers.map((s, i) => (i === serverIndex ? { ...s, target } : s)),
-                                  })
-                                }
-                              />
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-icon"
@@ -2211,7 +2192,7 @@ export default function ServiceFormModal({
                         </div>
                         <InfoHint
                           text={t(
-                            'CrowdSec prüft jede Anfrage an dieses Ziel: bekannte Angriffe (WAF) und Adressen, die gesperrt sind. Abgelehnt wird mit 403. Antwortet CrowdSec nicht, gehen Anfragen durch. Sperren und Freigaben stehen unter Reverse-Proxy, CrowdSec.'
+                            'CrowdSec prüft jede Anfrage an dieses Ziel: bekannte Angriffe (WAF) und Adressen, die gesperrt sind. Abgelehnt wird mit 403. Antwortet CrowdSec nicht, gehen Anfragen durch. Sperren und Freigaben stehen unter CrowdSec.'
                           )}
                         />
                       </div>
