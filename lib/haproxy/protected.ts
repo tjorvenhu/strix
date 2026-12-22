@@ -128,9 +128,15 @@ export function refuseSurfaceDelete(surface: SurfaceTarget | null, id: string): 
 export function refuseSurfaceUpdate(
   surface: SurfaceTarget | null,
   id: string,
-  nextDomains: string[]
+  nextDomains: string[],
+  paused = false
 ): Message | null {
   if (!surface || surface.serviceId !== id) return null;
+  if (paused) {
+    return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Es lässt sich nicht pausieren.', {
+      url: surface.url,
+    });
+  }
   if (ownsDomain(nextDomains, surface.host)) return null;
   return msg(
     'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Die Domain {host} muss deshalb bei diesem Ziel bleiben. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich die Domain ändern.',

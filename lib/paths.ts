@@ -11,5 +11,5 @@ export function dataDir(): string {
 }
 
 export function dataPath(...parts: string[]): string {
-  return path.join(dataDir(), ...parts);
+  return path.join(/*turbopackIgnore: true*/ dataDir(), ...parts);
 }

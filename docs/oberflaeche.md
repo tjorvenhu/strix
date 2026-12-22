@@ -311,3 +311,14 @@ Einträgen.
 - **Ein leerer Abschnitt entfällt**, wenn dort nichts erwartet wird.
 - **Kein Schein, keine Verläufe, keine Jubel-Animation.** Auch der Abschluss eines Assistenten
   ist dieselbe Karte mit denselben Knöpfen wie jeder Schritt davor.
+
+## Flüssig
+
+- **Kein Muster ohne Ende.** Eine Bewegung, die nie aufhört, lässt den Browser auf jeder Seite
+  ununterbrochen zeichnen. Was läuft (ein Vorgang, ein Platzhalter), darf sich bewegen, solange es
+  läuft. Ein Zustand bewegt sich höchstens beim Erscheinen. Bewegt werden `transform` und `opacity`.
+- **Daten kommen vor dem Klick.** `apiFetch` merkt sich, was eine Seite beim Öffnen liest, und holt
+  es, sobald jemand auf ihren Link zeigt (`ui/tool/warmRequests.ts`). Eine neue Seite braucht dafür nichts.
+- **Schweres lädt nach.** Diagramme (`TimeSeriesChart`) und das englische Wörterbuch kommen erst,
+  wenn sie gebraucht werden. Was sonst groß ist und nicht jede Seite braucht, ebenso.
+- **Lesen, was zusammengehört, gleichzeitig.** Zwei unabhängige `await` nacheinander sind doppelte Wartezeit.

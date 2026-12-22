@@ -104,6 +104,8 @@ async function checkTargets(now: string): Promise<void> {
   };
 
   for (const service of probe.services) {
+    // Pausiert ist Absicht, kein Ausfall.
+    if (service.paused) continue;
     observe(
       {
         kind: 'service',

@@ -1,5 +1,5 @@
 import {
-  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Scale, ShieldCheck, SlidersHorizontal, Timer, Users,
+  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldCheck, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import type { Translator } from '@/lib/i18n/translate';
@@ -18,6 +18,15 @@ export function healthBadge(service: HaproxyService, health: ServiceHealth, t: T
       tooltip: t(service.redirect.keepPath ? '{code}, der Pfad geht mit' : '{code}, ohne den Pfad', {
         code: service.redirect.permanent ? '301' : '302',
       }),
+    };
+  }
+  if (service.paused) {
+    return {
+      key: 'health',
+      label: t('Pausiert'),
+      icon: <Pause size={SIZE} />,
+      tone: 'warning',
+      tooltip: t('Besucher sehen die Wartungsseite.'),
     };
   }
   const { label, tone, tooltip } = HEALTH_BADGES[health];

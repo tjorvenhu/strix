@@ -71,6 +71,13 @@ const LOCK_PAGES: DesignPage[] = [
     label: msgid('Passwortabfrage · zu viele Versuche'),
     hint: msgid('Nach zehn Eingaben in zehn Minuten.'),
   },
+  {
+    id: 'paused',
+    kind: 'lock',
+    lock: 'paused',
+    label: msgid('Wartungsseite'),
+    hint: msgid('Vor einem pausierten Ziel.'),
+  },
 ];
 
 /** „503 · Ziel nicht erreichbar" bzw. „Passwortabfrage", übersetzt mit `t`. */

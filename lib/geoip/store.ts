@@ -133,7 +133,7 @@ async function bundledBytes(): Promise<Uint8Array | null> {
   ];
   for (const candidate of candidates) {
     try {
-      return await readFile(candidate);
+      return await readFile(/*turbopackIgnore: true*/ candidate);
     } catch {
       // Nächster Kandidat.
     }

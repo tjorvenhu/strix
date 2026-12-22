@@ -212,7 +212,7 @@ export function collect(dirs: Partial<Record<RootName, string>> = ROOT_DIRS): Co
 
   for (const root of ROOT_NAMES) {
     const dir = dirs[root];
-    if (!dir || !fs.existsSync(dir)) continue;
+    if (!dir || !fs.existsSync(/*turbopackIgnore: true*/ dir)) continue;
     roots.push(root);
     walk(root, dir, '');
   }

@@ -30,6 +30,7 @@ export type RejectionKind =
   | 'no-site'
   | 'proxy'
   | 'app'
+  | 'paused'
   | 'target-down'
   | 'target-slow';
 
@@ -62,6 +63,7 @@ export const REJECTION_LABELS: Record<RejectionKind, string> = {
   'no-site': msgid('Unbekannte Domain'),
   proxy: msgid('Von HAProxy abgelehnt'),
   app: msgid('Von der Anwendung abgelehnt'),
+  paused: msgid('Ziel pausiert'),
   'target-down': msgid('Ziel nicht erreichbar'),
   'target-slow': msgid('Ziel antwortet zu langsam'),
 };
@@ -141,7 +143,7 @@ export function rejectionOf(entry: RequestEntry, context: RejectionContext): Rej
   }
   if (status === 429) return { kind: 'rate', match: null };
   if (status === 401) return { kind: 'login', match: null };
-  if (status === 503) return { kind: 'target-down', match: null };
+  if (status === 503) return { kind: by === 'L' ? 'paused' : 'target-down', match: null };
   if (status === 404) return { kind: 'no-site', match: null };
   return { kind: 'proxy', match: null };
 }
@@ -164,7 +166,7 @@ export interface RejectionGroup extends Rejection {
 }
 
 /** Das war niemand, der abgewehrt werden sollte. */
-const IGNORED: ReadonlySet<RejectionKind> = new Set(['app', 'login', 'no-site', 'target-down', 'target-slow']);
+const IGNORED: ReadonlySet<RejectionKind> = new Set(['app', 'login', 'no-site', 'paused', 'target-down', 'target-slow']);
 
 /** `entries` neueste zuerst. Was die Anwendung oder ein ausgefallenes Ziel war, gehört nicht dazu. */
 export function groupRejections(entries: readonly RequestEntry[], context: RejectionContext): RejectionGroup[] {

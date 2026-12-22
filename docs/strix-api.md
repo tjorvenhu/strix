@@ -43,6 +43,7 @@ hier, die Tabelle dort sagt, welche.
 | `GET /audit` | das Protokoll: `?from=` `?to=` `?actor=` `?area=` `?q=` `?limit=`, weiter mit `?before=` oder `?after=` |
 | `GET /haproxy/stats` | Zeitreihe aus der Datenbank, `?hours=` `?scope=` |
 | `GET /haproxy/log` | letzte Zeilen des Logs, `?lines=` `?filter=` `?q=` |
+| `GET /haproxy/target-check` | ob unter `?target=host:port` etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
 | `GET /haproxy/rejections` | wer zuletzt abgewiesen wurde und warum, je Adresse und Grund |
 | `GET /haproxy/base-config` | Abgleich mit der Grundkonfiguration |
 | `POST /haproxy/base-config` | `{ "ids": [...] }` übernehmen, synchron mit Schritten |

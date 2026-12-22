@@ -668,6 +668,11 @@
 .defense-calm strong { font-weight: 600; font-size: 0.875rem; }
 .defense-calm span { color: var(--text-secondary); font-size: 0.8125rem; }
 
+/* Die Adresse eines Ziels: Vorschläge und ob dort etwas antwortet (`TargetInput.tsx`). */
+.target-input { display: grid; flex: 1; gap: 0.375rem; min-width: 0; }
+.target-input__address { margin-left: auto; color: var(--text-tertiary); font-size: 0.75rem; }
+.target-input__state { width: auto; justify-content: flex-start; align-items: center; gap: 0.375rem; font-size: 0.8125rem; animation: shell-fade-in 180ms ease-out; }
+
 /* ── „Erweitert“ eines Ziels (`AdvancedTab.tsx`) ── */
 .extra-head { display: flex; align-items: center; gap: 0.625rem; }
 /* Schon anderswo entschieden: Auskunft statt Einstellung. */

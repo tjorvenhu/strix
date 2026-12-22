@@ -104,6 +104,8 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `delete_service` | schreiben | Ziel entfernen, DNS nur mit `removeDns: true` → `runId` |
 | `list_streams`, `get_stream` | lesen | TCP-Weiterleitungen |
 | `check_port` | lesen | ist der Port frei |
+| `check_target` | lesen | ob unter einer Adresse etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
+| `check_target` | lesen | ob unter einer Adresse etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
 | `create_stream`, `update_stream`, `delete_stream` | schreiben | TCP-Weiterleitungen → `runId` |
 | `create_scope`, `delete_scope` | schreiben | Gruppen → `runs` |
 | `get_proxy_settings` | lesen | HTTPS-Zeilen, Admin-Adressliste, Zugriffsschutz (`protection`) und Schutzregeln (`shield`) |
@@ -149,6 +151,7 @@ Welche Route zu welchem Werkzeug gehört:
 | Bereich | API-Route (`/api/internal/…`) | MCP-Werkzeug |
 |---|---|---|
 | Reverse-Proxy | `haproxy/proxies`, `services`, `streams`, `scopes`, `settings`, `runs` | `get_proxy` bis `list_runs` |
+| Adresse eines Ziels prüfen | `GET haproxy/target-check?target=` | `check_target` |
 | Zertifikate | `GET`/`DELETE haproxy/certificates`, `POST haproxy/certificates/issue` | `list_certificates`, `delete_certificate`, `reissue_certificate` |
 | Zertifizierungsstellen | `GET`/`POST`/`DELETE haproxy/certificate-authorities` | `list_certificate_authorities`, `upload_certificate_authority`, `delete_certificate_authority` |
 | Systemstatus | `GET system` | `get_system_status` |

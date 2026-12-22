@@ -187,6 +187,25 @@ den Namen ihrer Position. Sonst hieße nach dem Entfernen von `server1` und dem
 Anhängen einer neuen Zeile die neue ebenfalls `server2`, und zwei gleich
 benannte Server lehnt HAProxy ab (`tests/haproxy/server-names.test.ts`).
 
+### Ein Ziel pausieren: `PAUSE_LINE`
+
+Im Menü der Karte. Jedes Backend des Eintrags bekommt eine Zeile, die mit 503 und der Wartungsseite
+(`strix-lock/paused.html`, geschrieben wie die Passwortabfrage) antwortet. Alles andere bleibt
+stehen: Zertifikat, Sperre, Pfad-Regeln, Header.
+
+- **Im Backend und nicht an der Weiche:** Sperren stehen im Frontend und greifen davor. Wer nicht
+  hineindarf, erfährt auch nicht, dass gewartet wird.
+- **503 mit `Retry-After`:** Suchmaschinen kommen wieder, statt die Seite aus dem Index zu nehmen.
+- **Pausiert ist Absicht:** weder Mail noch Übersicht melden, dass das Ziel dahinter steht.
+- **Nicht für die Oberfläche von Strix** (`refuseSurfaceUpdate`) und nicht für eine Weiterleitung.
+
+### Hilfe beim Eintragen: `lib/haproxy/target-help.ts`
+
+Das Feld „Leitet an" schlägt die Container dieses Servers vor, die einen Port veröffentlichen, und
+sagt, ob unter der Adresse etwas antwortet. Container ohne veröffentlichten Port fehlen: ihre
+Adresse im Docker-Netz ändert sich mit jedem Neuanlegen. Antwortet HTTPS, stellt sich ein neuer
+Eintrag darauf ein. Beides ist Auskunft, speichern geht immer.
+
 ### Lange Verbindungen und `timeout tunnel`
 
 WebSockets reicht HAProxy im HTTP-Modus ohne Zusatz durch. Was abbricht, ist die

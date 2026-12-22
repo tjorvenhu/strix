@@ -205,7 +205,7 @@ const confFile = (dir: string, mainDomain: string) => path.join(/*turbopackIgnor
 export function listCertificates(): StoredCertificate[] {
   let names: string[];
   try {
-    names = fs.readdirSync(ACME_HOME);
+    names = fs.readdirSync(/*turbopackIgnore: true*/ ACME_HOME);
   } catch {
     return [];
   }

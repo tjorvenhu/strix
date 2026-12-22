@@ -143,6 +143,8 @@ function ScopeView({ slug }: { slug: string }) {
          *  Bearbeiten `null`, denn dann sagt der Eintrag, was er ist. */
         kind: ServiceKind | null;
         edit: { proxy: ProxyRow; service: HaproxyService } | null;
+        /** Anlegen als Kopie dieses Eintrags. */
+        template?: HaproxyService;
       }
     | null
     // `?neu=1`: der Knopf „Ziel anlegen“ auf der Seite „Ziele“.
@@ -436,6 +438,62 @@ function ScopeView({ slug }: { slug: string }) {
         phase: null,
         steps: [],
       });
+    } catch (err) {
+      notify({
+        variant: 'error',
+        title: t('Ändern fehlgeschlagen'),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+      });
+    } finally {
+      setLockingId(null);
+    }
+  }
+
+  /**
+   * Das Ziel pausieren oder fortsetzen. Gefragt wird nur vor dem Pausieren: danach sehen
+   * Besucher die Wartungsseite. Geschickt wird der ganze Eintrag wie bei `writeLock`, samt der
+   * Sperre, die gerade gilt.
+   */
+  async function togglePause(proxy: ProxyRow, service: HaproxyService) {
+    if (!service.editable) return;
+    const title = service.domains[0] ?? service.id;
+    const write = async () => {
+      const res = await apiFetch(`/api/haproxy/services/${encodeURIComponent(service.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serverId: proxy.$id,
+          ...toCreateInput(service),
+          paused: !service.paused,
+          ...(service.userLock ? { lockUsers: service.userLock.users } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || t('Der Vorgang ist fehlgeschlagen.'));
+      follow({
+        id: data.data.runId,
+        label: service.paused ? t('{name} fortsetzen', { name: title }) : t('{name} pausieren', { name: title }),
+        serviceId: service.id,
+        title,
+        isNew: false,
+        kind: 'write',
+        phase: null,
+        steps: [],
+      });
+    };
+    if (!service.paused) {
+      await confirm({
+        title: t('{name} pausieren?', { name: title }),
+        message: t('Besucher sehen eine Wartungsseite, bis Sie das Ziel fortsetzen. Alle Einstellungen bleiben.'),
+        confirmLabel: t('Pausieren'),
+        variant: 'warning',
+        onConfirm: write,
+      });
+      return;
+    }
+    setLockingId(`${proxy.$id}:${service.id}`);
+    try {
+      await write();
     } catch (err) {
       notify({
         variant: 'error',
@@ -882,6 +940,8 @@ function ScopeView({ slug }: { slug: string }) {
                     fresh={fresh.has(service.id)}
                     onToggleLock={() => toggleLock(proxy, service)}
                     onEdit={() => setDialog({ kind: null, edit: { proxy, service } })}
+                    onDuplicate={() => setDialog({ kind: null, edit: null, template: service })}
+                    onTogglePause={() => togglePause(proxy, service)}
                     onDelete={() => handleDelete(proxy, service)}
                   />
                 );
@@ -975,9 +1035,10 @@ function ScopeView({ slug }: { slug: string }) {
           /* Der `key` erzwingt beim Umstellen einen Neuaufbau: der Zustand des
              Formulars entsteht beim Einhängen aus `edit`, und ohne ihn stünden
              im Lastverteilungs-Formular die Felder des vorigen. */
-          key={dialog.kind ?? 'auto'}
+          key={`${dialog.kind ?? 'auto'} ${dialog.template?.id ?? ''}`}
           proxies={proxies}
           edit={dialog.edit}
+          template={dialog.template}
           kind={dialog.kind ?? undefined}
           onOtherKind={() => {
             setDialog(null);

@@ -27,7 +27,7 @@ import { HEREDOC_DELIMITER, withStdin } from '@/lib/shell';
 describe('Die Seiten der Passwortsperre', () => {
   const pages = lockPages();
 
-  it('sind drei, unter den Namen, auf die die Regeln zeigen', () => {
+  it('sind alle da, unter den Namen, auf die die Regeln zeigen', () => {
     expect(pages.map((p) => p.file).sort()).toEqual(Object.values(LOCK_PAGE_FILES).sort());
   });
 
@@ -129,10 +129,12 @@ describe('Die Seiten der Passwortsperre', () => {
   it('kommen aus dem gemeinsamen Baustein, mit Logo', () => {
     // Das Aussehen steht in `ui/static/page.ts` (kein Nachladen, Logo aus
     // `ui/static/logo.ts`). Hier nur: es ist diese Seite.
-    for (const { html } of pages) {
+    for (const { file, html } of pages) {
       expect(html).toContain('<main class="card">');
       expect(html).toContain('<svg');
-      expect(html).toContain('<h1><span lang="de">Geschützter Bereich</span><span lang="en">Protected area</span></h1>');
+      // Die Wartungsseite fragt nach nichts und hat ihre eigenen Worte.
+      if (file === LOCK_PAGE_FILES.paused) expect(html).toContain('Gleich wieder da');
+      else expect(html).toContain('<h1><span lang="de">Geschützter Bereich</span><span lang="en">Protected area</span></h1>');
     }
   });
 });

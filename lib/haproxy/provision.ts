@@ -1819,7 +1819,7 @@ export async function updateService(
     const current = probe.services.find((s) => s.id === oldId);
     if (!current) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id: oldId, file: HAPROXY_CFG }), 404);
     assertSurfaceKept(
-      refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains)
+      refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains, input.paused)
     );
     if (!current.editable) {
       throw new ApiError(serviceNotEditable(oldId, current.extras));
@@ -2039,7 +2039,7 @@ export async function precheckUpdate(
   const current = probe.services.find((s) => s.id === oldId);
   if (!current) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id: oldId, file: HAPROXY_CFG }), 404);
   assertSurfaceKept(
-    refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains)
+    refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains, input.paused)
   );
   assertSurfaceKept(
     refuseSurfaceScopeEntry(surfaceTarget(probe.services, protection), input.scope, oldId, current.scope)

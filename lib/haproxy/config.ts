@@ -395,12 +395,15 @@ interface ServiceAddons {
   tunnel: boolean;
   botCheck?: boolean;
   guardExempt?: boolean;
+  paused?: boolean;
 }
 
 /** In der Reihenfolge, in der eine Anfrage sie durchläuft: erst die
  *  Verbindung, dann der Weg zum Ziel, dann der Weg zurück. */
 function addonLines(addons: ServiceAddons): string[] {
   return [
+    // Zuerst: wer die Wartungsseite bekommt, löst vorher keine Aufgabe.
+    ...(addons.paused ? [PAUSE_LINE] : []),
     ...(addons.tunnel ? [TUNNEL_LINE] : []),
     ...(addons.botCheck ? [BOT_LINE] : []),
     ...(addons.guardExempt ? [CALM_LINE] : []),
@@ -1192,6 +1195,8 @@ export interface HaproxyService {
   botCheck: boolean;
   /** `CALM_LINE` steht im Backend: Fehler dieses Ziels zählen nicht als auffälliges Verhalten. */
   guardExempt: boolean;
+  /** `PAUSE_LINE` steht im Backend: Besucher sehen die Wartungsseite statt des Ziels. */
+  paused: boolean;
   /** Wie die Ziele des eigenen Backends angesprochen werden. Stehen dort
    *  verschiedene Arten nebeneinander, gilt die der ersten Zeile, und der
    *  Eintrag ist nur lesbar. */
@@ -1325,6 +1330,8 @@ export interface CreateServiceInput {
   botCheck?: boolean;
   /** Fehler dieses Ziels zählen nicht als auffälliges Verhalten. Fehlt das Feld, heißt das nein. */
   guardExempt?: boolean;
+  /** Besucher sehen die Wartungsseite statt des Ziels. Fehlt das Feld, heißt das nein. */
+  paused?: boolean;
   healthcheck: boolean;
   /** Wie HAProxy die Ziele des eigenen Backends anspricht. Gilt für jede
    *  server-Zeile darin, nicht für die der Pfad-Regeln (die haben ihr eigenes).
@@ -1843,6 +1850,7 @@ interface ParsedBackend {
   tunnel: boolean;
   botCheck: boolean;
   guardExempt: boolean;
+  paused: boolean;
   /** Die Weiterleitung, wenn genau eine dasteht. Eine zweite ist ein
    *  `extras`-Eintrag: das Formular kennt eine. */
   redirect: RedirectTarget | null;
@@ -1958,6 +1966,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
           tunnel: false,
           botCheck: false,
           guardExempt: false,
+          paused: false,
           redirect: null,
           balance: null,
           stickyLine: false,
@@ -2014,6 +2023,12 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       if (line === CALM_LINE) {
         if (entry.guardExempt) entry.extras.push(line);
         else entry.guardExempt = true;
+        return;
+      }
+
+      if (line === PAUSE_LINE) {
+        if (entry.paused) entry.extras.push(line);
+        else entry.paused = true;
         return;
       }
 
@@ -2387,6 +2402,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       tunnel: backend?.tunnel ?? false,
       botCheck: backend?.botCheck ?? false,
       guardExempt: backend?.guardExempt ?? false,
+      paused: backend?.paused ?? false,
       backendTls: backendTls.tls,
       backendVerifyHost: backendTls.verifyHost,
       auto: autoIds.has(id),
@@ -2952,7 +2968,16 @@ export const LOCK_PAGE_FILES = {
   ask: 'lock.html',
   wrong: 'lock-wrong.html',
   throttled: 'lock-throttled.html',
+  paused: 'paused.html',
 } as const;
+/**
+ * Ein pausiertes Ziel: jede Anfrage bekommt die Wartungsseite. Im Backend, damit alles andere
+ * am Eintrag stehen bleibt, und hinter jeder Sperre: wer nicht hineindarf, erfährt auch das nicht.
+ * 503 mit `Retry-After`: Suchmaschinen kommen wieder, statt die Seite aus dem Index zu nehmen.
+ */
+export const PAUSE_LINE =
+  'http-request return status 503 content-type "text/html; charset=utf-8" ' +
+  `hdr Cache-Control no-store hdr Retry-After 600 file ${LOCK_PAGE_DIR}/${LOCK_PAGE_FILES.paused}`;
 /** Der Name des Passwortfelds im Formular der Seite. */
 export const LOCK_FIELD = 'strix_lock_password';
 /** Wie lange der Cookie gilt: 30 Tage, in Sekunden. */
@@ -4686,6 +4711,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     // Nur, wenn er an ist: wie `backendVerifyHost` ein freiwilliges Feld der Eingabe.
     ...(service.botCheck ? { botCheck: true } : {}),
     ...(service.guardExempt ? { guardExempt: true } : {}),
+    ...(service.paused ? { paused: true } : {}),
     healthcheck: service.healthcheck,
     backendTls: service.backendTls,
     ...(service.backendVerifyHost !== null ? { backendVerifyHost: service.backendVerifyHost } : {}),
@@ -4893,6 +4919,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     // normalisiert statt abgelehnt: ihr Formular zeigt die Frage nicht.
     botCheck: raw.botCheck === true && !redirect,
     guardExempt: raw.guardExempt === true && !redirect,
+    paused: raw.paused === true && !redirect,
     // Eine Wildcard als Hauptdomain schließt den Healthcheck aus, siehe
     // `healthcheckPossible`. Normalisiert und nicht abgelehnt: das Formular
     // sperrt den Schalter bereits, und die Route soll dieselbe Eingabe

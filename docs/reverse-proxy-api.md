@@ -237,6 +237,7 @@ type Service = {
   tunnel: boolean;             // `timeout tunnel 1h`: offene Verbindungen bleiben
   botCheck: boolean;           // neue Besucher lösen zuerst eine Aufgabe (docs/schutzregeln.md)
   guardExempt: boolean;        // Fehler dieses Ziels zählen nicht als auffälliges Verhalten
+  paused: boolean;             // Besucher sehen die Wartungsseite (503) statt des Ziels
   healthcheck: boolean;
   // Wie HAProxy die Ziele anspricht: HTTP, HTTPS ohne Prüfung des Zertifikats,
   // HTTPS mit Prüfung gegen die CAs des Systems oder gegen eine hinterlegte
@@ -287,6 +288,7 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "tunnel": false,                    // optional: lange Verbindungen (WebSocket, Terminal)
   "botCheck": false,                  // optional: neue Besucher lösen zuerst eine Aufgabe
   "guardExempt": false,               // optional: Fehler dieses Ziels sperren niemanden
+  "paused": false,                    // optional: Wartungsseite statt des Ziels, nicht bei der Oberfläche von Strix
   "healthcheck": true,
   "backendTls": "off",                // optional: "insecure", "verify" oder "ca:<name>", wenn das Ziel HTTPS spricht
   "backendVerifyHost": null,          // optional: Name im Zertifikat des Ziels, wenn es nicht die Domain nennt
@@ -347,7 +349,7 @@ oben).
 bekommt einen Eintrag ohne Domains, und die Prüfung lehnt ihn ab. Der Weg ist:
 `GET`, das Ergebnis ändern, `PATCH`. Die `id` im Pfad ist die **alte** — fehlt
 sie im Rumpf, bleibt sie, steht dort eine andere, wird umbenannt. Das gilt auch
-für `responseHeaders`, `requestHeaders`, `tunnel`, `botCheck` und `guardExempt`: wer sie nicht mitschickt,
+für `responseHeaders`, `requestHeaders`, `tunnel`, `botCheck`, `guardExempt` und `paused`: wer sie nicht mitschickt,
 nimmt sie dem Eintrag weg. Ein Aufrufer, der noch `preset` schickt, sollte
 deshalb auf GET, ändern, PATCH umstellen, sonst gehen Header verloren, die
 jemand in der Oberfläche gesetzt hat.

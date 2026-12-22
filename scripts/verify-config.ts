@@ -73,6 +73,7 @@ function fullConfig(): string {
     service('wildcard', { domains: ['*.wild.example.org'], healthcheck: false }),
     service('umleitung', { servers: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: true, permanent: true } }),
     service('geprueft', { botCheck: true, guardExempt: true }),
+    service('pausiert', { paused: true, tunnel: true }),
   ];
   for (const input of services) text = addService(text, input);
   text = addStream(text, { scope: 'TEST', id: 'tcp_db', port: 5432, servers: [{ name: '', target: '10.0.0.10:5432', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'] });

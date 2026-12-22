@@ -95,6 +95,7 @@ import {
 import { getConfigVersionDiff, listConfigVersions, startConfigRestore } from '../haproxy/config-versions';
 import { readHaproxyLog } from '../haproxy/log-read';
 import { readRejections } from '../haproxy/rejections-read';
+import { checkTarget } from '../haproxy/target-help';
 import { LOG_FILTERS } from '../haproxy/log-view';
 import { AUDIT_ACTOR_TYPES, AUDIT_PAGE_MAX, readAuditLog, readAuditQuery } from '../audit-log/read';
 import { AUDIT_AREAS } from '../audit-log/labels';
@@ -314,6 +315,13 @@ const serviceFields = {
     .optional()
     .describe(
       'Errors of this service do not count as suspicious behaviour (shield.guard). For apps that answer many normal requests with 404 or 401. Ignored with redirect.'
+    ),
+  paused: z
+    .boolean()
+    .optional()
+    .describe(
+      'true: visitors get a maintenance page (503) instead of this service, everything else about it stays configured. Default false. ' +
+        'Not possible for the service through which Strix itself is reached. Ignored with redirect.'
     ),
   healthcheck: z
     .boolean()
@@ -541,6 +549,17 @@ export const TOOLS: ToolDefinition[] = [
     },
     annotations: READ_ONLY,
     run: (args, ctx) => checkPort(args.port, { exclude: args.exclude }, ctx.t),
+  }),
+
+  defineTool({
+    name: 'check_target',
+    title: 'Check target',
+    description:
+      'Tells whether something answers at host:port, seen from HAProxy, and whether it speaks HTTPS. ' +
+      'Ask before create_service: https=true means backendTls must not be "off". Changes nothing.',
+    input: { target: z.string().describe('Address as in servers[].target, e.g. "10.0.0.20:8080".') },
+    annotations: READ_ONLY,
+    run: (args) => checkTarget(args.target),
   }),
 
   defineTool({

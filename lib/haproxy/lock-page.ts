@@ -2,7 +2,7 @@
  * Die Seiten der Passwortsperre: was ein Besucher sieht, bevor er durch ist.
  *
  * Drei statische Fassungen derselben Karte (Abfrage, falsches Passwort, zu
- * viele Versuche). HAProxy liefert sie selbst aus, über `http-request return …
+ * viele Versuche), dazu die Wartungsseite eines pausierten Ziels. HAProxy liefert sie selbst aus, über `http-request return …
  * file`, siehe `passwordLockRules` in `config.ts`.
  *
  * **Das Aussehen kommt aus `ui/static/page.ts`** und wird dort geändert,
@@ -57,6 +57,12 @@ export const LOCK_PAGE_DEFAULTS = {
   submit: msgid('Öffnen'),
 } as const;
 
+/** Die Seite eines pausierten Ziels (`PAUSE_LINE`). */
+const PAUSED_TEXTS = {
+  title: msgid('Gleich wieder da'),
+  subtitle: msgid('Diese Seite wird gerade gewartet. Bitte versuchen Sie es in ein paar Minuten noch einmal.'),
+} as const;
+
 /** Die Vorgaben in der Sprache der Seiten. */
 export function lockPageDefaults(locale: Locale = DEFAULT_LOCALE): { title: string; subtitle: string; submit: string } {
   return {
@@ -67,6 +73,7 @@ export function lockPageDefaults(locale: Locale = DEFAULT_LOCALE): { title: stri
 }
 
 function body(kind: LockPageKind, submit: Said): string {
+  if (kind === 'paused') return '';
   const form = staticPasswordForm({ field: LOCK_FIELD, label: both(msgid('Passwort')), submit, maxLength: LOCK_PASSWORD_MAX });
   if (kind === 'ask') return form;
   if (kind === 'wrong') return staticNote(both(msgid('Das Passwort stimmt nicht.')), 'error') + form;
@@ -79,7 +86,7 @@ function body(kind: LockPageKind, submit: Said): string {
   );
 }
 
-/** Eine der drei Seiten als vollständiges Dokument. Ohne `design` gilt das
+/** Eine der Seiten als vollständiges Dokument. Ohne `design` gilt das
  *  gespeicherte, ohne `brand` die Darstellung, die gerade gilt. */
 export function renderLockPage(
   kind: LockPageKind,
@@ -92,18 +99,20 @@ export function renderLockPage(
 /** Dieselbe Seite mit einem fertigen Aussehen. Für `page-theme.ts`, das daran misst. */
 export function lockPageWithTheme(kind: LockPageKind, stored: PageDesign, theme: StaticTheme): string {
   const design = builtInDesign(stored);
+  // Die eigenen Texte der Abfrage reden von einem Passwort, die Wartungsseite hat ihre.
+  const paused = kind === 'paused';
   return renderStaticPage(
     {
       locale: design.locale,
-      title: ownOr(design.lock.title, LOCK_PAGE_DEFAULTS.title),
-      subtitle: ownOr(design.lock.subtitle, LOCK_PAGE_DEFAULTS.subtitle),
+      title: paused ? both(PAUSED_TEXTS.title) : ownOr(design.lock.title, LOCK_PAGE_DEFAULTS.title),
+      subtitle: paused ? both(PAUSED_TEXTS.subtitle) : ownOr(design.lock.subtitle, LOCK_PAGE_DEFAULTS.subtitle),
       body: body(kind, ownOr(design.lock.submit, LOCK_PAGE_DEFAULTS.submit)),
     },
     theme
   );
 }
 
-/** Alle drei, mit dem Dateinamen, unter dem die Regeln sie erwarten. */
+/** Alle, mit dem Dateinamen, unter dem die Regeln sie erwarten. */
 export function lockPages(
   design: PageDesign = activeDesign(),
   brand: PageBrand | null = activeBrand()

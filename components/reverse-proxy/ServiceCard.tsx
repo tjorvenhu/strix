@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BarChart3, ExternalLink, Lock, LockOpen, Pencil, Trash2 } from 'lucide-react';
+import { BarChart3, Copy, ExternalLink, Lock, LockOpen, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import { backendCaName, isWildcardDomain, type BackendTls, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { useT } from '@/lib/i18n/react';
 import type { Translator } from '@/lib/i18n/translate';
@@ -22,6 +22,8 @@ interface Props {
   health: ServiceHealth;
   onToggleLock: () => void;
   onEdit: () => void;
+  onDuplicate: () => void;
+  onTogglePause: () => void;
   onDelete: () => void;
 }
 
@@ -48,6 +50,8 @@ export default function ServiceCard({
   health,
   onToggleLock,
   onEdit,
+  onDuplicate,
+  onTogglePause,
   onDelete,
 }: Props) {
   const translator = useT();
@@ -105,15 +109,6 @@ export default function ServiceCard({
                 {t('Seite öffnen')}
               </a>
             )}
-            <button type="button" role="menuitem" className="shell-menu__item" onClick={run(onEdit)} disabled={!service.editable}>
-              <Pencil size={16} />
-              {t('Bearbeiten')}
-            </button>
-            {/* Der Knopf kennt zwei Handlungen: alles sperren oder alles öffnen. Einzelne Domains stehen im Dialog. */}
-            <button type="button" role="menuitem" className="shell-menu__item" onClick={run(onToggleLock)} disabled={!service.editable}>
-              {locked ? <LockOpen size={16} /> : <Lock size={16} />}
-              {locked ? t('Sperre lösen') : t('Sperren')}
-            </button>
             {/* Auch für einen Eintrag, den Strix nur lesen kann: gerade über den will man etwas wissen. */}
             <Link
               role="menuitem"
@@ -124,6 +119,31 @@ export default function ServiceCard({
               <BarChart3 size={16} />
               {t('Statistik')}
             </Link>
+            <div className="shell-menu__sep" role="separator" />
+            <button type="button" role="menuitem" className="shell-menu__item" onClick={run(onEdit)} disabled={!service.editable}>
+              <Pencil size={16} />
+              {t('Bearbeiten')}
+            </button>
+            {!surface && (
+              <button type="button" role="menuitem" className="shell-menu__item" onClick={run(onDuplicate)} disabled={!service.editable}>
+                <Copy size={16} />
+                {t('Duplizieren')}
+              </button>
+            )}
+            <div className="shell-menu__sep" role="separator" />
+            {/* Der Knopf kennt zwei Handlungen: alles sperren oder alles öffnen. Einzelne Domains stehen im Dialog. */}
+            <button type="button" role="menuitem" className="shell-menu__item" onClick={run(onToggleLock)} disabled={!service.editable}>
+              {locked ? <LockOpen size={16} /> : <Lock size={16} />}
+              {locked ? t('Sperre lösen') : t('Sperren')}
+            </button>
+            {/* Eine Weiterleitung hat nichts, was sich pausieren ließe, und ohne die Oberfläche käme niemand mehr hierher. */}
+            {!service.redirect && !surface && (
+              <button type="button" role="menuitem" className="shell-menu__item" onClick={run(onTogglePause)} disabled={!service.editable}>
+                {service.paused ? <Play size={16} /> : <Pause size={16} />}
+                {service.paused ? t('Fortsetzen') : t('Pausieren')}
+              </button>
+            )}
+            <div className="shell-menu__sep" role="separator" />
             <button
               type="button"
               role="menuitem"

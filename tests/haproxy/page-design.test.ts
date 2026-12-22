@@ -66,6 +66,7 @@ const STANDARD: Record<string, string> = {
   'lock.html': '426cb55a8721eadf2f6ae4abf7e92c102ff3950ff4d771d46f9ec80ca4010474',
   'lock-wrong.html': 'bf23c6025d5478e952dabd2ccae09de73247e931de9c6cf55d26ffe589380ef8',
   'lock-throttled.html': '54fab942ea66cf9ad685f9d414eb1158412d98d1b5251080e4958c2a6a4325e8',
+  'paused.html': '49b7641b1f3b1bb717e315cdf160ff83481b55db6c1c89df28e9c299ec60c8a7',
 };
 
 function digests(design?: PageDesign): Record<string, string> {
@@ -144,6 +145,7 @@ const ENGLISH: Record<string, string> = {
   'lock.html': 'b632a5743a036eef8da8a3551a030faaf18540fb0c3d582606008e9cc3e3e73b',
   'lock-wrong.html': 'eee07a1ac7b4a402e98c59d74d4c5c0f33c0c5b7de692e1091d76912427e64ce',
   'lock-throttled.html': '89cf0486055a94a58dfc9599870d3e90958db8f61b2d6bab43d336e63a91142f',
+  'paused.html': '7dca469b13d86f232c76d8556dbc4b4d5c6afd40ae3487c2e596d989433003c6',
 };
 
 describe('die Sprache der Vorgabetexte', () => {
@@ -459,7 +461,7 @@ describe('die Größe', () => {
     const ids = DESIGN_PAGES.map((page) => page.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const file of errorFiles()) expect(ids).toContain(`error-${file.status}`);
-    expect(ids).toEqual(expect.arrayContaining(['lock-ask', 'lock-wrong', 'lock-throttled']));
+    expect(ids).toEqual(expect.arrayContaining(['lock-ask', 'lock-wrong', 'lock-throttled', 'paused']));
     expect(ids.slice(0, 5)).toEqual(['error-404', 'error-403', 'error-502', 'error-503', 'error-504']);
   });
 });

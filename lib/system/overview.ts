@@ -266,7 +266,8 @@ function summarizeProxy(probe: ProxyProbe, publicUrl: string | null): SystemProx
       id: service.id,
       kind: 'service' as const,
       scope: service.scope,
-      health: serviceHealth(service, probe.serverStates),
+      // Pausiert ist Absicht: dahinter darf der Dienst stehen, ohne dass jemand davon hört.
+      health: service.paused ? ('unknown' as const) : serviceHealth(service, probe.serverStates),
     })),
     ...probe.streams.map((stream) => ({
       id: stream.id,

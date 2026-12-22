@@ -58,6 +58,7 @@ import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import FormHint from '@/components/FormHint';
 import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
 import BackendTlsPick from './BackendTlsPick';
+import TargetInput, { useTargetSuggestions } from './TargetInput';
 import UserPicker from './UserPicker';
 
 /**
@@ -142,6 +143,8 @@ interface Props {
   proxies: ProxyRow[];
   /** Gesetzt heißt bearbeiten. */
   edit: { proxy: ProxyRow; service: HaproxyService } | null;
+  /** Anlegen mit den Einstellungen dieses Eintrags. Die Domains bleiben leer, ein Passwort geht nicht mit. */
+  template?: HaproxyService | null;
   /**
    * Welches der drei Formulare gezeigt wird — die Wahl aus `TargetKindDialog`.
    *
@@ -205,6 +208,7 @@ const DNS_STATE_CLASS = {
 export default function ServiceFormModal({
   proxies,
   edit,
+  template = null,
   kind: wantedKind = 'proxy',
   onSwitchKind,
   onOtherKind,
@@ -228,7 +232,9 @@ export default function ServiceFormModal({
    * kleinere Formular nicht kennt. Deshalb steht die Regel hier und nicht beim
    * Aufrufer: eine falsch übergebene Art wäre sonst stiller Datenverlust.
    */
-  const derived = edit ? serviceKind(edit.service) : null;
+  /** Womit das Formular beginnt: der Eintrag selbst, oder der, von dem kopiert wird. */
+  const source = edit?.service ?? template ?? null;
+  const derived = source ? serviceKind(source) : null;
   const kind: ServiceKind =
     derived === null
       ? wantedKind
@@ -267,7 +273,7 @@ export default function ServiceFormModal({
       (surfaceScope === null || s.name.toUpperCase() !== surfaceScope || edit?.service.scope?.toUpperCase() === surfaceScope)
   );
   const [scope, setScope] = useState<HaproxyScope>(
-    edit?.service.scope ??
+    source?.scope ??
       (scopeOptions.some((s) => s.name === defaultScope) ? defaultScope : (scopeOptions[0]?.name ?? defaultScope))
   );
   /**
@@ -286,9 +292,10 @@ export default function ServiceFormModal({
   );
   /** Die angebundenen DNS-Zonen, als Vorschläge in den Domainfeldern. */
   const zoneNames = useZoneNames();
+  const targetSuggestions = useTargetSuggestions();
   const [backends, setBackends] = useState<ServerRow[]>(
-    edit && edit.service.servers.length > 0
-      ? edit.service.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight === null ? '' : String(s.weight) }))
+    source && source.servers.length > 0
+      ? source.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight === null ? '' : String(s.weight) }))
       : // Eine Lastverteilung startet mit zwei Zeilen. Sie ist die einzige der
         // Arten, bei der eine einzelne keinen Sinn ergibt, und eine Zeile plus
         // ein Knopf ist eine Aufforderung, die das Formular selbst erfüllen kann.
@@ -296,16 +303,16 @@ export default function ServiceFormModal({
         ? [{ ...EMPTY_SERVER }, { ...EMPTY_SERVER }]
         : [{ ...EMPTY_SERVER }]
   );
-  const [redirectTo, setRedirectTo] = useState(edit?.service.redirect?.to ?? '');
+  const [redirectTo, setRedirectTo] = useState(source?.redirect?.to ?? '');
   const [redirectKeepPath, setRedirectKeepPath] = useState(
-    edit?.service.redirect?.keepPath ?? false
+    source?.redirect?.keepPath ?? false
   );
   const [redirectPermanent, setRedirectPermanent] = useState(
-    edit?.service.redirect?.permanent ?? false
+    source?.redirect?.permanent ?? false
   );
   /** Die Pfad-Regeln: dieselbe Domain, ein anderer Port. Leer ist der Normalfall. */
   const [routes, setRoutes] = useState<RouteRow[]>(
-    edit?.service.routes.map((route) => ({
+    source?.routes.map((route) => ({
       name: route.name,
       paths: route.paths.length > 0 ? [...route.paths] : [''],
       servers:
@@ -326,32 +333,32 @@ export default function ServiceFormModal({
    * sieht.
    */
   const [balance, setBalance] = useState<HaproxyBalance | null>(
-    edit ? edit.service.balance : kind === 'balance' ? 'roundrobin' : null
+    source ? source.balance : kind === 'balance' ? 'roundrobin' : null
   );
   /** Nur die Lastverteilung kennt sie. Die anderen beiden Formulare schicken
    *  hart `null` bzw. `false`, egal was hier steht. */
-  const [sticky, setSticky] = useState(edit?.service.sticky ?? false);
+  const [sticky, setSticky] = useState(source?.sticky ?? false);
   /**
    * Die Zusätze: feste Header und das lange Timeout. Sie stehen in jedem
    * Backend des Eintrags, auch in denen der Pfad-Regeln. Im Normalfall leer.
    */
   const [headers, setHeaders] = useState<HeaderRow[]>([
-    ...(edit?.service.responseHeaders.map((rule) => ({ ...rule, direction: 'response' as const })) ?? []),
-    ...(edit?.service.requestHeaders.map((rule) => ({ ...rule, direction: 'request' as const })) ?? []),
+    ...(source?.responseHeaders.map((rule) => ({ ...rule, direction: 'response' as const })) ?? []),
+    ...(source?.requestHeaders.map((rule) => ({ ...rule, direction: 'request' as const })) ?? []),
   ]);
   /** Der Reiter des Dialogs. Beginnt bei den Domains, beim Bearbeiten auch. */
   const [tab, setTab] = useState<FormTab>('domains');
   /** Die kurze Maske: Domain und Ziel. Alles Weitere öffnet „Weitere Einstellungen“. */
-  const [simple, setSimple] = useState(!edit && wantedKind === 'proxy');
-  const [tunnel, setTunnel] = useState(edit?.service.tunnel ?? false);
-  const [botCheck, setBotCheck] = useState(edit?.service.botCheck ?? false);
-  const [guardExempt, setGuardExempt] = useState(edit?.service.guardExempt ?? false);
-  const [healthcheck, setHealthcheck] = useState(edit?.service.healthcheck ?? true);
+  const [simple, setSimple] = useState(!source && wantedKind === 'proxy');
+  const [tunnel, setTunnel] = useState(source?.tunnel ?? false);
+  const [botCheck, setBotCheck] = useState(source?.botCheck ?? false);
+  const [guardExempt, setGuardExempt] = useState(source?.guardExempt ?? false);
+  const [healthcheck, setHealthcheck] = useState(source?.healthcheck ?? true);
   /** Wie HAProxy mit den Zielen spricht. Beim Bearbeiten aus der Datei gelesen
    *  (`readServerParams`), sonst HTTP. */
-  const [backendTls, setBackendTls] = useState<BackendTls>(edit?.service.backendTls ?? 'off');
+  const [backendTls, setBackendTls] = useState<BackendTls>(source?.backendTls ?? 'off');
   /** Der Name, gegen den das Zertifikat der Ziele geprüft wird. Leer: die Domain der Anfrage. */
-  const [backendVerifyHost, setBackendVerifyHost] = useState(edit?.service.backendVerifyHost ?? '');
+  const [backendVerifyHost, setBackendVerifyHost] = useState(source?.backendVerifyHost ?? '');
   /**
    * Der Zugriff: offen, nur für die Admin-IPs oder mit Passwort.
    *
@@ -361,11 +368,11 @@ export default function ServiceFormModal({
    * `passwordLock`), nur die Frage steht jetzt an einer Stelle.
    */
   const [access, setAccess] = useState<Access>(
-    !edit || edit.service.lockedDomains.length === 0
+    !source || source.lockedDomains.length === 0
       ? 'open'
-      : edit.service.userLock
+      : source.userLock
         ? 'users'
-        : edit.service.passwordLock
+        : source.passwordLock
           ? 'password'
           : 'ip'
   );
@@ -374,9 +381,9 @@ export default function ServiceFormModal({
    * offen, `intern.kunde.example` gesperrt), wählt sie aus der Liste.
    */
   const [lockAll, setLockAll] = useState(
-    !edit ||
-      edit.service.lockedDomains.length === 0 ||
-      locksEveryDomain(edit.service.domains, edit.service.lockedDomains)
+    !source ||
+      source.lockedDomains.length === 0 ||
+      locksEveryDomain(source.domains, source.lockedDomains)
   );
   const [lockedDomains, setLockedDomains] = useState<string[]>(
     edit?.service.lockedDomains ?? []
@@ -388,7 +395,7 @@ export default function ServiceFormModal({
    */
   const [lockPassword, setLockPassword] = useState('');
   /** Wer hineindarf, bei der Sperre auf Benutzer. */
-  const [lockUsers, setLockUsers] = useState<string[]>(edit?.service.userLock?.users ?? []);
+  const [lockUsers, setLockUsers] = useState<string[]>(source?.userLock?.users ?? []);
   /** Ob der Eintrag schon ein Passwort hat, das stehen bleiben kann. */
   const hasStoredPassword = !!edit?.service.passwordLock;
 
@@ -544,6 +551,8 @@ export default function ServiceFormModal({
     tunnel: !redirecting && tunnel,
     botCheck: !redirecting && botCheck,
     guardExempt: !redirecting && guardExempt,
+    // Umgelegt wird das im Menü der Karte. Eine Änderung hier lässt es, wie es ist.
+    paused: !redirecting && (edit?.service.paused ?? false),
     // Eine Wildcard als Hauptdomain schließt ihn aus. Der Schalter behält
     // dabei seinen Wert im Zustand — wer die Domain wieder ändert, findet ihn
     // so vor, wie er ihn gesetzt hat, statt ihn erneut umlegen zu müssen.
@@ -577,7 +586,7 @@ export default function ServiceFormModal({
   const surface =
     edit && edit.proxy.surface?.serviceId === edit.service.id ? edit.proxy.surface : null;
   const surfaceError = surface
-    ? refuseSurfaceUpdate(surface, surface.serviceId, input.domains)
+    ? refuseSurfaceUpdate(surface, surface.serviceId, input.domains, input.paused)
     : null;
 
   /** Beim Bearbeiten: ob diese Änderung ein neues Zertifikat auslöst. Dieselbe
@@ -1161,6 +1170,12 @@ export default function ServiceFormModal({
   );
 
   /** Ein Feld für „Leitet an“: eine eingefügte Adresse mit Schema sagt gleich, was das Ziel spricht. */
+  /** Antwortet das Ziel mit HTTPS, stellt sich ein neuer Eintrag darauf ein. Einen bestehenden
+   *  ändert niemand nebenbei: dort steht die Auskunft am Feld. */
+  const adoptHttps = () => {
+    if (!editingId) setBackendTls((current) => (current === 'off' ? 'insecure' : current));
+  };
+
   function setTarget(index: number, value: string) {
     const url = /^(https?):\/\/([^/]*)/i.exec(value.trim());
     if (url) setBackendTls(url[1].toLowerCase() === 'https' ? (backendTls === 'off' ? 'insecure' : backendTls) : 'off');
@@ -1188,6 +1203,7 @@ export default function ServiceFormModal({
           <h2 className="modal-title">
             {simple ? t('Ziel anlegen') : t(edit ? KIND_TITLES[kind].edit : KIND_TITLES[kind].create)}
             {editingId && <span className="modal-subject">{editingId}</span>}
+            {template && <span className="modal-subject">{t('Kopie von {name}', { name: template.domains[0] ?? template.id })}</span>}
           </h2>
           <p className="form-wizard-sub">{t(KIND_HEAD[kind].sub)}</p>
         </div>
@@ -1242,20 +1258,21 @@ export default function ServiceFormModal({
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="simple-target">{t('Leitet an')}</label>
-                <input
+                <TargetInput
                   id="simple-target"
-                  className="form-input"
                   value={backends[0]?.target ?? ''}
-                  onChange={(e) => setTarget(0, e.target.value)}
-                  placeholder="10.0.0.20:8080"
-                  autoComplete="off"
-                  spellCheck={false}
+                  onChange={(next) => setTarget(0, next)}
+                  suggestions={targetSuggestions}
+                  onHttps={adoptHttps}
                 />
-                <span className="form-hint">
-                  {backendTls === 'off'
-                    ? t('IP-Adresse oder Name des Dienstes, mit Port.')
-                    : t('Das Ziel spricht HTTPS. Sein eigenes Zertifikat wird nicht geprüft.')}
-                </span>
+                {/* Steht eine Adresse da, sagt das Feld selbst, was mit ihr ist. */}
+                {(backendTls !== 'off' || !backends[0]?.target.includes(':')) && (
+                  <span className="form-hint">
+                    {backendTls === 'off'
+                      ? t('IP-Adresse oder Name des Dienstes, mit Port.')
+                      : t('Das Ziel spricht HTTPS. Sein eigenes Zertifikat wird nicht geprüft.')}
+                  </span>
+                )}
               </div>
               {domainNotes}
               {onOtherKind && (
@@ -1528,12 +1545,12 @@ export default function ServiceFormModal({
                   </div>
                   {backends.map((backend, index) => (
                     <div className="form-list-row" key={index}>
-                      <input
-                        className="form-input"
+                      <TargetInput
                         value={backend.target}
-                        onChange={(e) => setTarget(index, e.target.value)}
-                        placeholder="10.10.0.20:80"
-                        autoComplete="off"
+                        onChange={(next) => setTarget(index, next)}
+                        suggestions={targetSuggestions}
+                        onHttps={adoptHttps}
+                        ariaLabel={t('Adresse')}
                       />
                       {/* Leer und nicht 1 als Vorgabe: eine hingeschriebene 1
                           stünde danach in dreißig Zeilen, in denen sie vorher
