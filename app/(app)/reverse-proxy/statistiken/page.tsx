@@ -12,7 +12,7 @@ import {
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import { errorText } from '@/components/errorText';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonChart, SkeletonKpis, SkeletonRows } from '@/components/Skeleton';
 import Select from '@/components/Select';
 import { BarList, type BarListItem } from '@/ui/charts/BarList';
 import { InfoHint } from '@/ui/primitives/InfoHint';
@@ -434,7 +434,7 @@ function StatsView() {
             es die Liste nicht mehr, und ohne ihn müsste man erst zurück, um
             den nächsten Dienst anzusehen.
           */}
-          {(stats?.services.length ?? 0) > 0 && (
+          {(!stats || stats.services.length > 0) && (
             /*
               Breit genug für lange Dienstnamen (dreißig Zeichen und mehr): die
               Auswahl soll nicht kürzen müssen. Die Anzahl der Anfragen steht dabei NICHT im
@@ -447,9 +447,9 @@ function StatsView() {
                 onChange={selectScope}
                 options={[
                   { value: '', label: t('Alle Dienste') },
-                  ...(stats?.services ?? []).map((service) => ({
-                    value: service.scope,
-                    label: nameOf(service.scope),
+                  ...(stats?.services.map((service) => service.scope) ?? (scope ? [scope] : [])).map((value) => ({
+                    value,
+                    label: nameOf(value),
                   })),
                 ]}
               />
@@ -473,7 +473,13 @@ function StatsView() {
       <LiveTraffic key={scope} scope={scope || undefined} onRound={onRound} />
 
       {loading ? (
-        <SkeletonRows />
+        <>
+          <SkeletonKpis count={8} />
+          <div className="viz-grid">
+            <SkeletonChart />
+            <SkeletonChart />
+          </div>
+        </>
       ) : (
         <>
           {/*
@@ -879,7 +885,10 @@ function TrafficSection({
       )}
 
       {loading ? (
-        <SkeletonRows />
+        <div className="viz-grid">
+          <SkeletonChart />
+          <SkeletonChart />
+        </div>
       ) : !traffic || traffic.totals.parsed === 0 ? (
         <div className="empty-state">
           <FileText size={40} />

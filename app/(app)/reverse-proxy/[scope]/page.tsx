@@ -16,7 +16,7 @@ import { usePolling } from '@/components/usePolling';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { startRun } from '@/components/runs/runs';
 import Select from '@/components/Select';
-import { SkeletonTitle, SkeletonCards } from '@/components/Skeleton';
+import { SkeletonButton, SkeletonTargets, SkeletonTitle } from '@/components/Skeleton';
 import { EntityGrid } from '@/components/EntityCard';
 import ServiceCard from '@/components/reverse-proxy/ServiceCard';
 import { PendingCard } from '@/components/reverse-proxy/TargetCard';
@@ -873,6 +873,7 @@ function ScopeView({ slug }: { slug: string }) {
               <FolderMinus size={16} />
             </button>
           )}
+          {loading && !page && <SkeletonButton />}
           {canCreate && (
             <button className="btn btn-primary" onClick={() => setDialog({ kind: 'proxy', edit: null })}>
               <Plus size={16} />
@@ -910,7 +911,7 @@ function ScopeView({ slug }: { slug: string }) {
       )}
 
       {loading ? (
-        <SkeletonCards />
+        <SkeletonTargets />
       ) : entries.length + streamEntries.length === 0 ? (
         <div className="empty-state">
           <Globe size={40} />

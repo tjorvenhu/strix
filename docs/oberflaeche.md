@@ -325,6 +325,11 @@ Einträgen.
 
 ## Flüssig
 
+- **Ein Platzhalter hat die Form dessen, was kommt** (`components/Skeleton.tsx`): `SkeletonTable`,
+  `SkeletonTargets`, `SkeletonKpis`, `SkeletonChart`, `SkeletonForm`, `SkeletonRows`. Was ohne Daten
+  schon feststeht (Titel, Reiter, Filter), steht sofort echt da, und der Platz eines Knopfs, der erst
+  mit den Daten kommt, ist freigehalten (`SkeletonButton`). Nichts springt beim Eintreffen. Ein
+  Ladekreis steht nur in einem Knopf, der gerade arbeitet.
 - **Kein Muster ohne Ende.** Eine Bewegung, die nie aufhört, lässt den Browser auf jeder Seite
   ununterbrochen zeichnen. Was läuft (ein Vorgang, ein Platzhalter), darf sich bewegen, solange es
   läuft. Ein Zustand bewegt sich höchstens beim Erscheinen. Bewegt werden `transform` und `opacity`.

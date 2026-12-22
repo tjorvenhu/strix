@@ -15,7 +15,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonChart, SkeletonForm } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import ColorField from '@/components/reverse-proxy/ColorField';
 import DesignPreview from '@/components/reverse-proxy/DesignPreview';
@@ -603,7 +603,10 @@ export default function ErrorPagesDesignPage() {
       {problem && current?.mode !== 'custom' && <div className="alert alert-danger sys-block"><ErrorNote text={problem} /></div>}
 
       {!current ? (
-        <SkeletonRows />
+        <div className="strix-design sys-block">
+          <SkeletonForm fields={4} />
+          <SkeletonChart />
+        </div>
       ) : (
         <div className="strix-design sys-block">
           <div className="form-columns">

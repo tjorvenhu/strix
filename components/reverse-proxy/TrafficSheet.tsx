@@ -12,7 +12,7 @@ import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import CountryFlag from '@/components/CountryFlag';
 import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonChart, SkeletonKpis, SkeletonRows } from '@/components/Skeleton';
 import MetricChart from '@/components/systems/MetricChart';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
@@ -317,7 +317,11 @@ export default function TrafficSheet({
               <ErrorNote text={error} />
             </div>
           ) : !detail ? (
-            <SkeletonRows count={6} />
+            <div className="sheet__level">
+              <SkeletonKpis count={4} />
+              <SkeletonChart />
+              <SkeletonRows count={5} />
+            </div>
           ) : detail.requests === 0 ? (
             <div className="empty-state">
               <Activity size={40} />

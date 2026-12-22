@@ -153,7 +153,7 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
       </div>
 
       {!row ? (
-        <SkeletonRows count={3} />
+        <SkeletonRows count={5} />
       ) : row.error ? (
         <div className="alert alert-danger"><ErrorNote text={row.error} /></div>
       ) : row.entries.length === 0 ? (

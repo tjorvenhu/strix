@@ -7,7 +7,7 @@ import { FileText, Search, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonTable } from '@/components/Skeleton';
 import { MISSING, formatBytes, formatCount, formatDate, formatDateTime, formatMs, formatTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import {
@@ -197,7 +197,7 @@ export default function HaproxyLogView() {
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
       {loading && !log ? (
-        <SkeletonRows />
+        <SkeletonTable columns={4} rows={12} />
       ) : log ? (
         <LogBody
           log={log}

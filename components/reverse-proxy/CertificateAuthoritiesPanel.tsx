@@ -11,7 +11,7 @@ import { useNow } from '@/components/useNow';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonTable } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { subscribeRunFinished } from '@/components/runs/runs';
 import { MISSING, formatDate } from '@/lib/i18n';
@@ -165,7 +165,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
       <span style={{ color: 'var(--text-secondary)' }}>{t('Von keinem Eintrag benutzt')}</span>
     );
 
-  if (list === null && !error) return <SkeletonRows />;
+  if (list === null && !error) return <SkeletonTable rows={3} />;
 
   const authorities = list?.authorities ?? [];
   const warnDays = list?.warnDays ?? 30;

@@ -7,7 +7,7 @@ import { useApp } from '@/components/AppShell';
 import { useConfirm } from '@/components/ConfirmDialog';
 import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonTable } from '@/components/Skeleton';
 import { usePolling } from '@/components/usePolling';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { openRun, startRun, subscribeRunFinished } from '@/components/runs/runs';
@@ -130,7 +130,7 @@ export default function VersionsView() {
 
       {!list ? (
         // Nach einem gescheiterten Laden steht nur die Meldung oben.
-        error ? null : <SkeletonRows />
+        error ? null : <SkeletonTable rows={10} />
       ) : versions.length === 0 ? (
         <div className="empty-state">
           <FileClock size={40} />

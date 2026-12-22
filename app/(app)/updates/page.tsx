@@ -21,7 +21,7 @@ import { useNow } from '@/components/useNow';
 import EntityCard, { EntityField, EntityGrid } from '@/components/EntityCard';
 import RunStepList from '@/components/runs/RunStepList';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
-import { SkeletonCards, SkeletonRows } from '@/components/Skeleton';
+import { SkeletonCards, SkeletonForm } from '@/components/Skeleton';
 import {
   COMPONENT_LABELS,
   RUN_STATUS_CLASS,
@@ -345,9 +345,9 @@ export default function UpdatesPage() {
         ) : (
           <>
             <div className="sys-block">
-              <SkeletonCards count={3} actions={1} />
+              <SkeletonCards count={2} actions={0} size="three" />
             </div>
-            <SkeletonRows count={3} />
+            <SkeletonForm />
           </>
         )}
       </>

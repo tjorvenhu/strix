@@ -183,12 +183,6 @@
 .roll__char { display: inline-block; animation: roll-in 360ms var(--shell-ease); }
 @keyframes roll-in { from { opacity: 0; transform: translateY(0.45em); } }
 
-/* Platzhalter: ein Schein zieht darüber. */
-/* Erst nach einem Augenblick: kommt die Antwort sofort, blitzt kein Platzhalter auf. */
-.skeleton { position: relative; overflow: hidden; animation: shell-fade-in 180ms ease-out 140ms backwards; }
-.skeleton-card { animation: shell-fade-in 180ms ease-out 140ms backwards; }
-.skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 7%, transparent), transparent); animation: run-sweep 1.5s ease-in-out infinite; }
-
 /* Hell und dunkel: die neue Fassung wächst aus dem Knopf (`ui/shell/ThemeToggle.tsx`). */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 

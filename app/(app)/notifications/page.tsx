@@ -11,7 +11,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import Select from '@/components/Select';
-import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
+import { SkeletonDetail, SkeletonForm, SkeletonRows } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import ChannelsPanel from '@/components/notifications/ChannelsPanel';
 import { formatAgo, formatDateTime } from '@/components/system/format';
@@ -336,10 +336,11 @@ function Notifications() {
           <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>
         ) : (
           <>
-            <div className="sys-block">
-              <SkeletonDetail />
+            <div className="card sys-block">
+              <SkeletonRows count={3} />
             </div>
-            <SkeletonRows count={4} />
+            <AreaTabs areas={AREAS} value={area} onChange={selectArea} />
+            <SkeletonForm fields={6} />
           </>
         )}
       </>

@@ -9,7 +9,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonTable } from '@/components/Skeleton';
 import { formatDate, formatDateTimeMedium } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 // Nur der Typ: die Datei dahinter erreicht den Anmeldedienst und damit `lib/db`.
@@ -144,7 +144,7 @@ export default function UsersPage() {
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
       {loading ? (
-        <SkeletonRows />
+        <SkeletonTable columns={6} rows={4} />
       ) : (
         <div className="table-wrap">
           <table className="table table-cards">

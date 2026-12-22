@@ -14,7 +14,7 @@ import { errorText } from '@/components/errorText';
 import Select from '@/components/Select';
 import { ACTION_LABELS } from '@/components/reverse-proxy/runLabels';
 import type { HaproxyAction, HaproxyStep, RunStatus } from '@/lib/types';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonTable } from '@/components/Skeleton';
 import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 
@@ -225,7 +225,7 @@ export default function RunsView() {
       </div>
 
       {loading ? (
-        <SkeletonRows />
+        <SkeletonTable columns={6} rows={10} />
       ) : runs.length === 0 ? (
         // Nach einem gescheiterten Laden steht nur die Meldung oben: ob es Einträge gibt, ist dann unbekannt.
         error ? null : page > 0 ? (

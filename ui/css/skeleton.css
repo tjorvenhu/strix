@@ -1,0 +1,71 @@
+/* ── Platzhalter (`ui/tool/Skeleton.tsx`) ──
+   Ein Schein zieht über die ganze Seite, nicht über jeden Balken für sich: der Verlauf hängt am
+   Fenster (`background-attachment: fixed`), alle Balken zeigen denselben Ausschnitt davon.
+   Kommt die Antwort sofort, blitzt nichts auf: sichtbar werden sie erst nach 140 ms. */
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 7%, transparent) linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--text) 7%, transparent) 50%, transparent 65%) 0 0 / 200vw 100vh fixed;
+  animation: skeleton-in 200ms ease-out 140ms backwards, skeleton-sweep 1.6s linear infinite;
+}
+
+@keyframes skeleton-in { from { opacity: 0; } }
+
+@keyframes skeleton-sweep { from { background-position: -150vw 0; } to { background-position: 50vw 0; } }
+
+/* Auch die Fläche darum wartet, sonst stünde sie kurz leer da. Sie fährt nicht ein: gleich kommt der Inhalt. */
+:is(.skeleton-entity, .skeleton-target, .skeleton-list, .skeleton-table, .skeleton-kpi, .skeleton-chart, .skeleton-form) {
+  animation: skeleton-in 200ms ease-out 140ms backwards !important;
+}
+
+.skeleton-line { display: flex; align-items: center; gap: 0.75rem; }
+
+.skeleton-text { display: flex; flex: 1; flex-direction: column; gap: 0.5rem; min-width: 0; }
+
+.skeleton-entity, .skeleton-target, .skeleton-chart, .skeleton-form { display: flex; flex-direction: column; gap: 0.875rem; }
+
+.skeleton-target { min-height: 7.9rem; padding-top: 1.5rem; }
+
+.skeleton-target > .skeleton-line { gap: 0.375rem; margin-top: auto; }
+
+.skeleton-list { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-raised); }
+
+.skeleton-list > .skeleton-line { padding: 0.875rem 1.125rem; }
+
+.skeleton-list > .skeleton-line + .skeleton-line { border-top: 1px solid var(--line); }
+
+:is(.card, .modal, .sheet, .viz-card, .form-section) .skeleton-list { border: none; background: none; box-shadow: none; }
+
+:is(.card, .modal, .sheet, .viz-card, .form-section) .skeleton-list > .skeleton-line { padding-inline: 0; }
+
+.skeleton-table__tools { padding: 0.75rem; border-bottom: 1px solid var(--line); }
+
+.skeleton-table__tools > .skeleton { max-width: 100%; }
+
+.skeleton-table__row { display: flex; align-items: center; gap: 1.5rem; min-height: 3.1875rem; padding: 0 1.125rem; }
+
+.skeleton-table__row > span { flex: 1; min-width: 0; }
+
+.skeleton-table__row + .skeleton-table__row { border-top: 1px solid var(--line); }
+
+.skeleton-table__row.is-head { min-height: 2.5rem; }
+
+.skeleton-kpi { display: flex; flex-direction: column; gap: 0.75rem; min-height: 5rem; }
+
+.skeleton-kpi.is-live { min-height: 7.75rem; }
+
+.skeleton-chart__bars { display: flex; flex: none; align-items: flex-end; gap: 0.625rem; height: 15rem; margin-top: auto; }
+
+.skeleton-chart__bars > .skeleton { flex: 1; }
+
+.skeleton-form__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+
+@media (max-width: 640px) {
+  /* Wie `.table-cards`: je Zeile ein Block, der Kopf fällt weg. */
+  .skeleton-table__row { flex-direction: column; align-items: stretch; gap: 0.625rem; padding-block: 0.875rem; }
+  .skeleton-table__row > span { flex: none; }
+  .skeleton-table__row.is-head { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { background-image: none; }
+}

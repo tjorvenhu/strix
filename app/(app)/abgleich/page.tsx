@@ -26,7 +26,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
-import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
+import { SkeletonDetail } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import { RUN_STATUS_CLASS, RUN_STATUS_LABELS, formatClock } from '@/components/system/format';
 import RunStepList from '@/components/runs/RunStepList';
@@ -374,10 +374,7 @@ function Sync() {
           </div>
         ) : (
           <>
-            <div className="sys-block">
-              <SkeletonDetail />
-            </div>
-            <SkeletonRows count={3} />
+            <SkeletonDetail />
           </>
         )}
       </>

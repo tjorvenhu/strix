@@ -19,7 +19,7 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
-import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
+import { SkeletonDetail } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import { RUN_STATUS_CLASS, RUN_STATUS_LABELS, formatClock } from '@/components/system/format';
 import { MISSING, formatBytes, formatDateTime, msgid, type Translator } from '@/lib/i18n';
@@ -277,10 +277,8 @@ function Backup() {
           <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>
         ) : (
           <>
-            <div className="sys-block">
-              <SkeletonDetail />
-            </div>
-            <SkeletonRows count={3} />
+            <AreaTabs areas={AREAS} value={area} onChange={selectArea} />
+            <SkeletonDetail />
           </>
         )}
       </>

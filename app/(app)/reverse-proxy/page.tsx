@@ -25,7 +25,7 @@ import { startRun } from '@/components/runs/runs';
 import NewTargetButton from '@/components/reverse-proxy/NewTargetButton';
 import TargetTable, { managedCount } from '@/components/reverse-proxy/TargetTable';
 import { validateScopeName, scopeLabel } from '@/lib/haproxy/config';
-import { SkeletonCards } from '@/components/Skeleton';
+import { SkeletonButton, SkeletonTable } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { useT } from '@/lib/i18n/react';
@@ -260,6 +260,7 @@ export default function ReverseProxyPage() {
               )}
             </ShellMenu>
           )}
+          {loading && <SkeletonButton />}
           {proxies.length > 0 && !loading && <NewTargetButton groups={writable} />}
         </div>
       </div>
@@ -267,7 +268,7 @@ export default function ReverseProxyPage() {
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
       {loading ? (
-        <SkeletonCards />
+        <SkeletonTable columns={4} search />
       ) : proxies.length === 0 ? (
         // Nach einem Ladefehler ist die Liste leer, weil sie unbekannt ist: dann steht nur die Meldung oben.
         !error && (

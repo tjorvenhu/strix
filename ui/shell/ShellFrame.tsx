@@ -1,5 +1,6 @@
 "use client"
 
+import { SkeletonDetail } from "../tool/Skeleton"
 import type { ReactNode } from "react"
 import { useT } from "@/lib/i18n/react"
 import { ShellContent } from "./ShellContent"
@@ -71,9 +72,7 @@ export function ShellPageSkeleton() {
     <div className="shell-skeleton__page" aria-busy="true" aria-label={t("Wird geladen")}>
       <div className="skeleton shell-skeleton shell-skeleton--title" />
       <div className="skeleton shell-skeleton shell-skeleton--lead" />
-      <div className="skeleton shell-skeleton shell-skeleton--block" />
-      <div className="skeleton shell-skeleton shell-skeleton--block" />
-      <div className="skeleton shell-skeleton shell-skeleton--block shell-skeleton--short" />
+      <SkeletonDetail />
     </div>
   )
 }

@@ -22,7 +22,7 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import { useMountedLoad } from '@/components/useMountedLoad';
-import { SkeletonDetail } from '@/components/Skeleton';
+import { SkeletonRows } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { DownloadBackupDialog } from '@/components/backup/DownloadCard';
 import RunStepList from '@/components/runs/RunStepList';
@@ -316,7 +316,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
           ) : loadError ? (
             <div className="alert alert-danger"><ErrorNote text={loadError} /></div>
           ) : (
-            <SkeletonDetail />
+            <SkeletonRows count={3} />
           )}
         </div>
       </div>

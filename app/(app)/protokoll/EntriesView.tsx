@@ -5,7 +5,7 @@ import { ClipboardList, Download, Loader2, Search, X } from 'lucide-react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Select from '@/components/Select';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonTable } from '@/components/Skeleton';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { usePolling } from '@/components/usePolling';
@@ -305,7 +305,7 @@ export default function EntriesView() {
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
       {loading && !page ? (
-        <SkeletonRows />
+        <SkeletonTable rows={10} />
       ) : entries.length === 0 ? (
         // Nach einem gescheiterten Laden steht nur die Meldung oben: ob es Einträge gibt, ist dann unbekannt.
         error ? null : (

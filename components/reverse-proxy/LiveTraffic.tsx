@@ -7,7 +7,7 @@ import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { useNow } from '@/components/useNow';
-import Skeleton from '@/components/Skeleton';
+import { SkeletonKpis } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { Roll } from '@/ui/primitives/Roll';
 import { Sparkline, type SparkTone } from '@/ui/charts/Sparkline';
@@ -140,11 +140,7 @@ export default function LiveTraffic({
     return (
       <section className="live-kpis sys-block">
         {head}
-        <div className="live-kpi-grid">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} height={118} radius="var(--radius-lg)" />
-          ))}
-        </div>
+        <SkeletonKpis count={6} live />
       </section>
     );
   }

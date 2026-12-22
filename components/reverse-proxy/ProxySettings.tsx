@@ -15,7 +15,7 @@ import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import { startRun } from '@/components/runs/runs';
 import { HTTPS_MARKER, type GlobalSettings } from '@/lib/haproxy/config';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import AreaTabs, { useArea, type Area as AreaEntry } from '@/components/AreaTabs';
 import GeoipPanel from '@/components/reverse-proxy/GeoipPanel';
@@ -347,7 +347,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
 
       {(area === 'https' || area === 'zugriff') &&
         (loading ? (
-          <SkeletonRows />
+          <SkeletonDetail />
         ) : rows.length === 0 ? (
           // Nach einem Ladefehler ist die Liste leer, weil sie unbekannt ist: dann steht nur die Meldung oben.
           !error && (

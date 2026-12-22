@@ -209,7 +209,6 @@ a { color: var(--accent); text-decoration: none; }
  * prefers-reduced-motion stehen in `14-shell-motion.css`. */
 @keyframes shell-fade-in { from { opacity: 0; } }
 
-@keyframes shell-skeleton { 50% { opacity: 0.55; } }
 
 /* ── Seitenkopf ── Titel, Satz und Knöpfe frei auf dem Grund der Seite, ohne eigene Fläche
    und ohne Linie. Wo man ist, zeigt die Leiste. */
@@ -227,7 +226,7 @@ a { color: var(--accent); text-decoration: none; }
 
 /* Titel und Unterzeile geben nach, bevor die Aktionen in die nächste Zeile
    rutschen: die Unterzeile bricht dann um, die Knöpfe bleiben rechts. */
-.page-header > :first-child:not(:only-child) { flex: 1 1 20rem; }
+.page-header > :first-child:not(:only-child) { flex: 1 1 14rem; }
 
 .page-subtitle {
   max-width: 44rem; margin-top: 0.25rem;
@@ -1409,28 +1408,6 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 }
 
 .section-hint { font-size: 0.8125rem; color: var(--text-tertiary); }
-
-/* ── Skeleton Loading: ruhiges Pulsieren statt Lichtstreif ── */
-.skeleton {
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-  animation: shell-skeleton 1.6s ease-in-out infinite;
-  border-radius: var(--radius);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; }
-
-}
-
-.skeleton-text { height: 14px; border-radius: var(--radius); }
-
-.skeleton-text-sm { height: 11px; border-radius: 3px; }
-
-.skeleton-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-card); padding: 1.25rem 1.375rem;
-  display: flex; flex-direction: column; gap: 12px;
-}
 
 /* ── Confirm Dialog ──
  * Linksbündig, das Symbol oben links, die Knöpfe rechts. Mittig gesetzt mit

@@ -31,7 +31,7 @@ import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
-import Skeleton, { SkeletonRows } from '@/components/Skeleton';
+import Skeleton, { SkeletonChart, SkeletonForm, SkeletonKpis, SkeletonRows } from '@/components/Skeleton';
 import GeoipReminder from '@/components/GeoipReminder';
 import LiveTraffic from '@/components/reverse-proxy/LiveTraffic';
 import TrafficChart from '@/components/dashboard/TrafficChart';
@@ -550,19 +550,21 @@ function CertificatesCard({ certificates }: { certificates: SystemCertificates }
 
 function DashboardSkeleton() {
   return (
-    <>
-      <div className="kpi-grid sys-block">
-        {Array.from({ length: 8 }, (_, index) => (
-          <div key={index} className="kpi">
-            <div className="kpi-body">
-              <Skeleton width={48} height={18} radius={4} />
-              <Skeleton width={96} height={11} radius={4} />
-            </div>
-          </div>
-        ))}
+    <div className="strix-stack">
+      <SkeletonKpis count={6} live />
+      <div className="strix-cols">
+        <SkeletonChart />
+        <div className="card">
+          <SkeletonRows count={5} />
+        </div>
       </div>
-      <SkeletonRows count={4} />
-    </>
+      <div className="strix-cols">
+        <SkeletonForm fields={4} />
+        <div className="card">
+          <SkeletonRows count={4} />
+        </div>
+      </div>
+    </div>
   );
 }
 

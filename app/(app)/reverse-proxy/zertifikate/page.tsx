@@ -22,7 +22,7 @@ import { InfoHint } from '@/ui/primitives/InfoHint';
 import type { AcmeCertificate } from '@/lib/haproxy/certs';
 import type { UploadedCertificate } from '@/lib/haproxy/cert-upload';
 import type { CertificateSource } from '@/lib/types';
-import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
+import { SkeletonDetail, SkeletonTable } from '@/components/Skeleton';
 import { MISSING, formatDate, msgid } from '@/lib/i18n';
 import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import { useT } from '@/lib/i18n/react';
@@ -484,7 +484,7 @@ function Certificates() {
       {area === 'zertifikate' && error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
       {area !== 'zertifikate' ? null : loading ? (
-        <SkeletonRows />
+        <SkeletonTable />
       ) : rows.length === 0 ? (
         // Nach einem gescheiterten Laden steht nur die Meldung oben: über HAProxy ist dann nichts bekannt.
         !error && (

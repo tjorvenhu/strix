@@ -13,7 +13,7 @@ import { errorText } from '@/components/errorText';
 import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
 import Select from '@/components/Select';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
 import { usePolling } from '@/components/usePolling';
@@ -404,7 +404,12 @@ function Shield() {
           )}
         </div>
       )}
-      {!data && !error && <SkeletonRows />}
+      {!data && !error && (
+        <>
+          <AreaTabs areas={AREAS} value={area} onChange={selectArea} />
+          <SkeletonDetail />
+        </>
+      )}
 
       {form && (
         <>
