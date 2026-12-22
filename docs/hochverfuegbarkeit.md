@@ -74,12 +74,14 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 |---|---|---|
 | Konten | Benutzer, Passwort-Hash, zweiter Faktor (TOTP), Passkeys | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
 | Einstellungen | „Allgemein" und „Benachrichtigungen": Adresse von Tyto, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
+| Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
 | CrowdSec | Sperren von Hand, Freigaben, der Schalter der OWASP-Regeln, zugeschaltete Sammlungen | Was CrowdSec selbst sperrt, Ereignisse, Gemeinschaftsliste, Stand des Hubs, ob CrowdSec eingeschaltet ist |
 
 **Geheimnisse gehen im Klartext in das Paket.** Was verschlüsselt in der
-Datenbank liegt (TOTP-Geheimnis, Zugang einer Zone, SMTP-Passwort), ist mit dem
+Datenbank liegt (TOTP-Geheimnis, Zugang einer Zone oder eines Kanals,
+SMTP-Passwort), ist mit dem
 `encryptionKey` des Knotens verschlüsselt, und der ist auf jedem Knoten ein
 anderer. Der Hauptknoten entschlüsselt vor dem Packen, der Folgeknoten
 verschlüsselt mit seinem eigenen Schlüssel neu. Auf der Leitung schützt der
@@ -432,8 +434,8 @@ vrrp_instance Tyto {
   stellt jeder Knoten für sich ein.
 - **Angemeldet ist man je Knoten.** Wechselt die gemeinsame Adresse den
   Knoten, meldet man sich neu an: das Konto ist dasselbe, die Sitzung nicht.
-- **Beide Knoten brauchen dieselbe Fassung des Abgleichs.** Mit dem Datenteil
-  ist sie 2 (`SYNC_PROTOCOL`): bis beide Knoten aktualisiert sind, lehnt der
+- **Beide Knoten brauchen dieselbe Fassung des Abgleichs.** Mit den Kanälen der
+  Benachrichtigungen ist sie 3 (`SYNC_PROTOCOL`): bis beide Knoten aktualisiert sind, lehnt der
   Folgeknoten ab, und der Hauptknoten meldet das als gescheiterten Abgleich.
 - **HTTP-01 nur dort, wo die Adresse gerade liegt.** Let's Encrypt erreicht
   den Knoten, der die gemeinsame Adresse hält. acme.sh antwortet auf dem

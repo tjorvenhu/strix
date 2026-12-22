@@ -9,7 +9,7 @@ import { readAccountRows } from '../db/account-rows';
 import { decrypt } from '../crypto';
 import { getSettings } from '../settings';
 import { crowdsecInstalled } from '../crowdsec/paths';
-import { COLLECTIONS, type DnsZone, type ServiceToken, type TwoFactorConfig } from '../types';
+import { COLLECTIONS, type DnsZone, type NotificationChannel, type ServiceToken, type TwoFactorConfig } from '../types';
 import {
   SYNCED_SETTINGS,
   dataFingerprint,
@@ -31,10 +31,11 @@ function open(stored: string | null | undefined): string | null {
 
 /** Alles aus der Datenbank. CrowdSec liest `collectCrowdsec`. */
 export async function collectDbData(): Promise<Omit<SyncData, 'crowdsec'>> {
-  const [rows, twoFactor, settings, zones, tokens] = await Promise.all([
+  const [rows, twoFactor, settings, channels, zones, tokens] = await Promise.all([
     readAccountRows(),
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
     getSettings(),
+    listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS),
     listAll<DnsZone>(COLLECTIONS.DNS_ZONES),
     listAll<ServiceToken>(COLLECTIONS.SERVICE_TOKENS),
   ]);
@@ -61,6 +62,14 @@ export async function collectDbData(): Promise<Omit<SyncData, 'crowdsec'>> {
         })),
     },
     settings: settingsData,
+    channels: channels.map((channel) => ({
+      id: channel.$id,
+      name: channel.name,
+      kind: channel.kind,
+      enabled: channel.enabled === true,
+      events: Array.isArray(channel.events) ? channel.events : [],
+      access: open(channel.access),
+    })),
     dnsZones: zones.map((zone) => ({
       id: zone.$id,
       provider: zone.provider ?? null,

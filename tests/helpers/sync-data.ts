@@ -53,6 +53,16 @@ export function sampleSyncData(): SyncData {
       acmeHttpReachable: false,
       dnsWait: 60,
     },
+    channels: [
+      {
+        id: 'chan-a',
+        name: 'Bereitschaft',
+        kind: 'slack',
+        enabled: true,
+        events: ['haproxy_down', 'backend_down'],
+        access: '{"url":"https://hooks.example.org/services/abc"}',
+      },
+    ],
     dnsZones: [{ id: 'zone-a', provider: 'cloudflare', name: 'example.org', zoneId: 'cf-1', access: 'token-a' }],
     serviceTokens: [
       {

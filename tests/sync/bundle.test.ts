@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { crowdsecFingerprint, dataFingerprint, type SyncData } from '@/lib/sync/data';
+import { SYNC_PROTOCOL } from '@/lib/sync/types';
 import { sampleSyncData } from '../helpers/sync-data';
 import {
   BundleError,
@@ -222,7 +223,7 @@ describe('der Datenteil', () => {
 function forge(entries: Partial<BundleEntry>[], contents: Buffer[], metaPatch: Record<string, unknown> = {}): Buffer {
   const full = entries as BundleEntry[];
   const meta = {
-    protocol: 2,
+    protocol: SYNC_PROTOCOL,
     seq: 1_800_000_000_000,
     fingerprint: fingerprintOf(full.filter((entry) => typeof entry.path === 'string' && entry.root && entry.type)),
     dataFingerprint: null,
@@ -233,7 +234,7 @@ function forge(entries: Partial<BundleEntry>[], contents: Buffer[], metaPatch: R
     ...metaPatch,
   };
   const { data, ...metaOnly } = meta as typeof meta & { data?: unknown };
-  const head = Buffer.from(JSON.stringify({ v: 2, meta: metaOnly, data: data ?? null, entries }), 'utf8');
+  const head = Buffer.from(JSON.stringify({ v: SYNC_PROTOCOL, meta: metaOnly, data: data ?? null, entries }), 'utf8');
   const length = Buffer.alloc(4);
   length.writeUInt32BE(head.length);
   return gzipSync(Buffer.concat([length, head, ...contents]));
@@ -337,8 +338,8 @@ describe('ein Paket, dem nicht zu trauen ist', () => {
   });
 
   it('lehnt eine andere Fassung, eine fehlende Nummer und einen fehlenden Absender ab', () => {
-    expect(() => unpack(forge([CFG.entry], [CFG.content], { protocol: 1 }))).toThrow(/Fassung/);
-    expect(() => unpack(forge([CFG.entry], [CFG.content], { protocol: 3 }))).toThrow(/Fassung/);
+    expect(() => unpack(forge([CFG.entry], [CFG.content], { protocol: SYNC_PROTOCOL - 1 }))).toThrow(/Fassung/);
+    expect(() => unpack(forge([CFG.entry], [CFG.content], { protocol: SYNC_PROTOCOL + 1 }))).toThrow(/Fassung/);
     expect(() => unpack(forge([CFG.entry], [CFG.content], { seq: 0 }))).toThrow(/laufende Nummer/);
     expect(() => unpack(forge([CFG.entry], [CFG.content], { sender: { name: 'x' } }))).toThrow(/Absender/);
   });

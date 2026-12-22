@@ -6,7 +6,7 @@
  * ── Geheimnisse im Klartext ──
  *
  * Was in der Datenbank verschlüsselt liegt (TOTP-Geheimnis, Zugang einer Zone,
- * SMTP-Passwort), ist dort mit dem `encryptionKey` des Knotens verschlüsselt,
+ * SMTP-Passwort, Zugang eines Kanals), ist dort mit dem `encryptionKey` des Knotens verschlüsselt,
  * und der ist auf jedem Knoten ein anderer. Der Hauptknoten entschlüsselt
  * deshalb vor dem Packen, der Folgeknoten verschlüsselt mit seinem eigenen
  * Schlüssel neu. Auf der Leitung schützt der Umschlag (`envelope.ts`), wie die
@@ -17,7 +17,7 @@
  *
  * Sitzungen, letzte Anmeldung und Sprache eines Kontos, der Zähler eines
  * Passkeys, wann ein API-Key zuletzt benutzt wurde, der Zustand einer Zone
- * beim Anbieter. Von den Einstellungen die selbsttätigen Updates (zwei Knoten
+ * beim Anbieter und der eines Kanals der Benachrichtigungen. Von den Einstellungen die selbsttätigen Updates (zwei Knoten
  * sollen nicht in derselben Minute neu starten) und der Stand der Einrichtung.
  * Von CrowdSec die Sperren, die es selbst verhängt hat, und seine Ereignisse.
  *
@@ -122,6 +122,19 @@ export type SyncSettingsData = Pick<Settings, SyncedSettingKey> & {
   smtpPass: string | null;
 };
 
+/* ── Kanäle der Benachrichtigungen ── */
+
+/** Wie zuletzt etwas ankam, führt jeder Knoten für sich (`notification_state`). */
+export interface SyncChannel {
+  id: string;
+  name: string;
+  kind: string;
+  enabled: boolean;
+  events: string[];
+  /** Adresse, Token und Schlüssel als JSON im Klartext. `null`: auf dem Hauptknoten nicht lesbar. */
+  access: string | null;
+}
+
 /* ── DNS-Zonen und API-Keys ── */
 
 export interface SyncDnsZone {
@@ -177,6 +190,7 @@ export interface SyncCrowdsec {
 export interface SyncData {
   accounts: SyncAccounts;
   settings: SyncSettingsData;
+  channels: SyncChannel[];
   dnsZones: SyncDnsZone[];
   serviceTokens: SyncServiceToken[];
   /** `null`: CrowdSec gibt es auf dem Hauptknoten nicht, oder es antwortete beim Packen nicht. */
@@ -217,7 +231,7 @@ function sorted<T>(rows: readonly T[], key: (row: T) => string): T[] {
  * Passkeys gehört nicht dazu: er steigt mit jeder Anmeldung, auf jedem Knoten
  * für sich.
  */
-export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | 'dnsZones' | 'serviceTokens'>): string {
+export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | 'channels' | 'dnsZones' | 'serviceTokens'>): string {
   return digest({
     users: sorted(data.accounts.users, (row) => row.id),
     accounts: sorted(data.accounts.accounts, (row) => row.id),
@@ -227,6 +241,7 @@ export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | '
     }),
     twoFactor: sorted(data.accounts.twoFactor, (row) => row.userId).map((row) => ({ ...row, recoveryCodes: [...row.recoveryCodes].sort() })),
     settings: { ...data.settings, notifyRecipients: [...data.settings.notifyRecipients] },
+    channels: sorted(data.channels, (row) => row.id).map((row) => ({ ...row, events: [...row.events].sort() })),
     dnsZones: sorted(data.dnsZones, (row) => row.id),
     serviceTokens: sorted(data.serviceTokens, (row) => row.id),
   });
@@ -434,6 +449,22 @@ export function parseSyncData(value: unknown): SyncData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('Der Datenteil des Pakets hat nicht die erwartete Form.');
   const raw = value as Row;
 
+  const channels: SyncChannel[] = rows(raw.channels, 'Kanäle der Benachrichtigungen').map((row) => {
+    const events = row.events;
+    if (!Array.isArray(events) || events.length > 200 || events.some((type) => typeof type !== 'string' || type.length > 100)) {
+      fail('Kanal: die Ereignisse haben nicht die erwartete Form.');
+    }
+    return {
+      id: text(row, 'id', 'Kanal', 200),
+      name: text(row, 'name', 'Kanal', 200),
+      kind: text(row, 'kind', 'Kanal', 50),
+      enabled: flag(row, 'enabled', 'Kanal'),
+      events: events as string[],
+      access: textOrNull(row, 'access', 'Kanal', 8000),
+    };
+  });
+  unique(channels.map((channel) => channel.id), 'Kanäle der Benachrichtigungen');
+
   const dnsZones: SyncDnsZone[] = rows(raw.dnsZones, 'DNS-Zonen').map((row) => ({
     id: text(row, 'id', 'DNS-Zone', 200),
     provider: textOrNull(row, 'provider', 'DNS-Zone', 50),
@@ -466,6 +497,7 @@ export function parseSyncData(value: unknown): SyncData {
   return {
     accounts: parseAccounts(raw.accounts),
     settings: parseSettings(raw.settings),
+    channels,
     dnsZones,
     serviceTokens,
     crowdsec: parseCrowdsec(raw.crowdsec),

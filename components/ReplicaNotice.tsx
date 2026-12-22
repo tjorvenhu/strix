@@ -29,7 +29,7 @@ const SYNCED_PAGES: { prefix: string; text: string | null }[] = [
   { prefix: '/system/darstellung', text: null },
   {
     prefix: '/notifications',
-    text: msgid('SMTP-Konto, Empfänger und Ereignisse kommen vom Hauptknoten und werden dort geändert.'),
+    text: msgid('SMTP-Konto, Empfänger, Ereignisse und Kanäle kommen vom Hauptknoten und werden dort geändert.'),
   },
 ];
 

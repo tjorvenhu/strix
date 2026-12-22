@@ -1,16 +1,18 @@
 /**
  * Was die Benachrichtigungen sich merken: wann zu welcher Sache zuletzt eine
- * Mail rausging (Dämpfung) und wie der letzte Versand ausging (Oberfläche).
+ * Mail rausging (Dämpfung) und wie der letzte Versand ausging (Oberfläche),
+ * beides auch je Kanal.
  *
  * Jede Zeile wird über ihre Kennung gelesen, nie über ein Feld. Die Kennung
  * ist aus Ereignis und Sache abgeleitet.
  */
 
 import { createHash } from 'node:crypto';
-import { createDocument, deleteWhere, getDocument, updateDocument, NotFoundError, Query } from '../db';
+import { createDocument, deleteDocument, deleteWhere, getDocument, updateDocument, NotFoundError, Query } from '../db';
 import {
   COLLECTIONS,
   NOTIFICATION_DELIVERY_ID,
+  type ChannelDelivery,
   type NotificationDelivery,
   type NotificationEventType,
   type NotificationState,
@@ -75,7 +77,41 @@ export async function lastDelivery(): Promise<NotificationDelivery | null> {
   }
 }
 
-/** Die Zeile des letzten Versands trägt kein `lastSentAt` und bleibt deshalb stehen. */
+/* ── Zustand je Kanal ── */
+
+type ChannelDeliveryData = Omit<ChannelDelivery, '$id' | '$createdAt' | '$updatedAt'>;
+
+function channelDeliveryId(channelId: string): string {
+  return `channel_${channelId}`;
+}
+
+/** Ein Fehlschlag lässt stehen, wann zuletzt etwas ankam. */
+export async function recordChannelDelivery(channelId: string, delivery: Omit<ChannelDeliveryData, 'sentAt'>): Promise<void> {
+  const previous = delivery.ok ? null : await readChannelDelivery(channelId);
+  await upsert<ChannelDeliveryData>(channelDeliveryId(channelId), {
+    ...delivery,
+    sentAt: delivery.ok ? delivery.at : (previous?.sentAt ?? null),
+  });
+}
+
+export async function readChannelDelivery(channelId: string): Promise<ChannelDelivery | null> {
+  try {
+    return await getDocument<ChannelDelivery>(COLLECTIONS.NOTIFICATION_STATE, channelDeliveryId(channelId));
+  } catch (err) {
+    if (err instanceof NotFoundError) return null;
+    throw err;
+  }
+}
+
+export async function clearChannelDelivery(channelId: string): Promise<void> {
+  try {
+    await deleteDocument(COLLECTIONS.NOTIFICATION_STATE, channelDeliveryId(channelId));
+  } catch (err) {
+    if (!(err instanceof NotFoundError)) throw err;
+  }
+}
+
+/** Die Zeilen des letzten Versands (Mail, Kanäle) tragen kein `lastSentAt` und bleiben deshalb stehen. */
 export async function pruneStates(now = Date.now()): Promise<number> {
   const before = new Date(now - STATE_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
   return deleteWhere(COLLECTIONS.NOTIFICATION_STATE, [Query.lessThan('lastSentAt', before)]);

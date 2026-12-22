@@ -458,6 +458,40 @@ export interface NotificationDelivery extends DbDoc {
 
 export const NOTIFICATION_DELIVERY_ID = 'last_delivery';
 
+export const CHANNEL_KINDS = ['slack', 'mattermost', 'discord', 'teams', 'telegram', 'webhook'] as const;
+
+export type ChannelKind = (typeof CHANNEL_KINDS)[number];
+
+/** Ein Kanal neben der Mail (`lib/notifications/channels.ts`). */
+export interface NotificationChannel extends DbDoc {
+  name: string;
+  /** Steht mit dem Anlegen fest: an ihr hängt, was im Zugang steht. */
+  kind: ChannelKind;
+  enabled: boolean;
+  /** Welche Ereignisse dorthin gehen, unabhängig von den Schaltern der Mail. */
+  events: NotificationEventType[];
+  /**
+   * Adresse, Token und Schlüssel als JSON, verschlüsselt (`lib/crypto.ts`).
+   * Verlässt den Server nie. Leer: auf dem Hauptknoten nicht lesbar.
+   */
+  access: string;
+}
+
+/**
+ * Der letzte Versuch an einen Kanal, in `notification_state`, Kennung
+ * `channel_<id>`. Getrennt vom Kanal: der wird abgeglichen, das hier führt
+ * jeder Knoten für sich.
+ */
+export interface ChannelDelivery extends DbDoc {
+  at: string;
+  ok: boolean;
+  kind: NotificationEventType | 'test';
+  /** Wann zuletzt eine Nachricht ankam. `null`: noch keine. */
+  sentAt: string | null;
+  /** Schlüssel für `t()` samt Werten. Nie die Adresse. */
+  error: { text: string; params?: Readonly<Record<string, string | number>> } | null;
+}
+
 /* ── Updates ──
  *
  * Was die letzte Prüfung über die Abbilder und acme.sh ergeben hat. Eine Zeile
@@ -516,6 +550,7 @@ export const COLLECTIONS = {
   UPDATE_STATE: 'update_state',
   UPDATE_RUNS: 'update_runs',
   NOTIFICATION_STATE: 'notification_state',
+  NOTIFICATION_CHANNELS: 'notification_channels',
   BACKUP_SETTINGS: 'backup_settings',
   BACKUP_RUNS: 'backup_runs',
   RESTORE_RUNS: 'restore_runs',

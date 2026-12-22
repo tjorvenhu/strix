@@ -24,6 +24,7 @@ import { mcp } from './mcp';
 import { branding } from './branding';
 import { crowdsec } from './crowdsec';
 import { sync } from './sync';
+import { channels } from './channels';
 
 export type Dictionary = Readonly<Record<string, string>>;
 
@@ -46,6 +47,7 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   branding,
   crowdsec,
   sync,
+  channels,
 };
 
 export const en: Dictionary = Object.freeze(Object.assign({}, ...Object.values(PARTS)));

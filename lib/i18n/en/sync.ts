@@ -50,8 +50,8 @@ export const sync: Readonly<Record<string, string>> = {
   'Passwort, zweiter Faktor und Passkeys kommen vom Hauptknoten und werden dort geändert.':
     'Password, second factor and passkeys come from the primary node and are changed there.',
   'Diese Einstellungen kommen vom Hauptknoten und werden dort geändert.': 'These settings come from the primary node and are changed there.',
-  'SMTP-Konto, Empfänger und Ereignisse kommen vom Hauptknoten und werden dort geändert.':
-    'SMTP account, recipients and events come from the primary node and are changed there.',
+  'SMTP-Konto, Empfänger, Ereignisse und Kanäle kommen vom Hauptknoten und werden dort geändert.':
+    'SMTP account, recipients, events and channels come from the primary node and are changed there.',
 
   // Abgelehnter Abgleich
   'Der Knoten {name} wollte am {when} hierher abgleichen und wurde abgelehnt: dieser Knoten ist an einen anderen Hauptknoten gebunden. Ein neuer Kopplungsschlüssel löst die Bindung.':
@@ -189,6 +189,8 @@ export const sync: Readonly<Record<string, string>> = {
   'Einstellungen übernehmen': 'Apply settings',
   'Konten übernommen': 'Accounts applied',
   'Konten übernehmen': 'Apply accounts',
+  'Kanäle übernommen': 'Channels applied',
+  'Kanäle übernehmen': 'Apply channels',
   'DNS-Zonen übernommen': 'DNS zones applied',
   'DNS-Zonen übernehmen': 'Apply DNS zones',
   'API-Keys übernommen': 'API keys applied',
