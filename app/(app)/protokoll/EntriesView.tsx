@@ -9,6 +9,7 @@ import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { usePolling } from '@/components/usePolling';
 import { errorText } from '@/components/errorText';
+import { saveResponse } from '@/components/saveResponse';
 import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 // Rein: nur die Texte und Bereiche der Handlungen.
@@ -168,15 +169,7 @@ export default function EntriesView() {
         const body = await res.json().catch(() => null);
         throw new Error(body?.error);
       }
-      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1];
-      const url = URL.createObjectURL(await res.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = name ?? `tyto-protokoll.${format}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await saveResponse(res, `tyto-protokoll.${format}`);
       notify({ variant: 'success', message: t('Der Export ist heruntergeladen.') });
       void load(true);
     } catch (err: unknown) {

@@ -215,12 +215,19 @@ an und in der Gruppe das erste Ziel. Eine Gruppe ist ein Marker-Paar in
 
 ### Der Assistent: `/setup`, `lib/setup/`
 
-Sieben Schritte in einer Seite. Nach dem ersten besteht das Konto, alles danach
-sind angemeldete Aufrufe unter `/api/setup/*` und darf scheitern oder liegen
-bleiben.
+Eine Seite, und nur die Schritte, die diese Installation braucht (`setupPath`):
+öffentlich Konto, Erreichbarkeit, Adresse, Einrichten, intern dazu der
+DNS-Anbieter. Nach Zertifikaten fragt der Assistent nur, wenn es sonst keinen Weg zu
+einem gibt. Alles andere hat seine Seite: das SMTP-Konto steht unter
+„Benachrichtigungen“, der DNS-Anbieter einer öffentlichen Installation unter „DNS“,
+ein eigener ACME-Server unter „Zertifikate“, „Ausstellung“. Es waren einmal sieben
+Schritte für jeden, und die meisten klickten drei davon weg.
 
-1. **Konto** und die Adresse für Let's Encrypt (`POST /api/setup`, ohne Sitzung
-   und nur, solange es kein Konto gibt). Die E-Mail-Adresse des Kontos wird
+Nach dem ersten Schritt besteht das Konto, alles danach sind angemeldete Aufrufe
+unter `/api/setup/*` und darf scheitern oder liegen bleiben.
+
+1. **Konto** (`POST /api/setup`, ohne Sitzung und nur, solange es kein Konto gibt).
+   Seine Adresse ist auch der Kontakt bei Let's Encrypt. Die E-Mail-Adresse des Kontos wird
    Empfänger der Benachrichtigungen, bis jemand die Empfänger ändert.
    Den zweiten Faktor bietet nicht der Assistent an, sondern ein Fenster beim
    ersten Aufruf unter der Adresse von Tyto (`components/SecurityPrompt.tsx`,
@@ -239,8 +246,8 @@ bleiben.
    sofort in den Einstellungen (`exposure`). An ihr hängt, ob Zertifikate über
    HTTP-01 oder immer über DNS-01 ausgestellt werden, siehe
    [`reverse-proxy.md`](reverse-proxy.md), „Interne Installation".
-3. **DNS-Anbieter** (Hetzner, Cloudflare, RFC 2136, Infoblox oder „Eigener
-   DNS-Server"). Der Token eines Anbieters wird ihm einmal vorgezeigt
+3. **DNS-Anbieter**, nur intern (Hetzner, Cloudflare oder „Anderer Anbieter“, auf
+   Wunsch RFC 2136 und Infoblox). Der Token eines Anbieters wird ihm einmal vorgezeigt
    (`lib/setup/token-check.ts`) und geht dann über denselben Weg wie unter
    Reverse-Proxy, Einstellungen nach `account.conf`. Lehnt der Anbieter ihn ab,
    wird nichts abgelegt. **RFC 2136** (ein eigener Nameserver mit
@@ -249,14 +256,14 @@ bleiben.
    Anbieter selbst (`probe`): eine unterschriebene Frage an den Nameserver,
    eine Anmeldung an der Appliance. Abgelehnt heißt auch hier: nichts wird
    abgelegt. Nicht erreichbar heißt unbekannt, dann wird trotzdem abgelegt.
-   **„Eigener DNS-Server"** (`dns: 'manual'`) heißt: Tyto richtet bei keinem
+   **„Anderer Anbieter“** (`dns: 'manual'`) heißt: Tyto richtet bei keinem
    Anbieter etwas ein und nennt stattdessen die Einträge (Name, Typ, Wert), die
    von Hand gesetzt werden. Die Karte ersetzt „Überspringen", das dasselbe hieß,
    ohne es zu sagen, und intern nicht erlaubt war. Jetzt ist es intern wie
    öffentlich eine Antwort; was intern dann für Zertifikate fehlt, fragt der
    nächste Schritt. Zeilen mit `dns: 'skipped'` aus der Zeit davor gelten
    öffentlich weiter, `PUT /api/setup/dns` nimmt `skip` weiter an.
-4. **Zertifikate** (`PUT /api/setup/certificates`): Let's Encrypt, ein eigener
+4. **Zertifikate**, nur ohne anderen Weg (`PUT /api/setup/certificates`): Let's Encrypt, ein eigener
    ACME-Server oder hochladen. Gespeichert wird in den Einstellungen und sofort
    (`certificateSource`, `acmeDirectory`, `acmeHttpReachable`, derselbe Weg wie
    unter „Allgemein", `lib/certificate-settings.ts`); in `setup_state` steht nur,
@@ -273,26 +280,7 @@ bleiben.
    [`reverse-proxy.md`](reverse-proxy.md), „Ein eigener ACME-Server").
    `resumeStep` zählt die Antwort nur, solange sie einen Weg zum Zertifikat
    hat: wer danach auf „intern" umstellt, landet wieder hier.
-5. **SMTP-Konto** (`PUT /api/setup/mail`): Server, Port, Verschlüsselung,
-   Absender, Benutzer und Passwort, gespeichert in den Einstellungen über
-   dieselbe Regel wie unter „Benachrichtigungen" (`readSmtpInput`,
-   `updateSettings`, das Passwort verschlüsselt und nie zurückgegeben). Der
-   Grund für den Schritt: ohne SMTP-Konto gibt es keine Passkeys
-   (`lib/auth/passkey-rules.ts`), und das Fenster „Konto absichern" böte
-   keinen an. **Er lässt sich überspringen:** solange kein Server eingetragen
-   ist, heißt „Weiter" „Überspringen" (`skip: true`, `mail: 'skipped'`), und
-   übersprungen gilt als erledigt. Gespeichert wird nur mit Server und
-   Absender, sonst verschickte Tyto nichts (`isMailConfigured`). „Testmail
-   senden" speichert zuerst (`advance: false`, der Schritt bleibt offen) und
-   schickt dann über `/api/mail/test` an die Adresse des Kontos.
-   Der Schritt steht vor der Adresse und nicht dahinter: eine öffentliche
-   Installation ohne Adresse endet mit der Adresse (`/api/setup/address`,
-   `skip`), ein Schritt danach käme nie dran. Zeilen von vor dem Schritt
-   kennen das Feld `mail` nicht (`mailAnswerOf`): wer dort die Adresse schon
-   beantwortet oder das Ausführen begonnen hat, wird nicht zurückgeschickt, der
-   Schritt gilt als übersprungen. Nach der Einrichtung nimmt die Route nichts
-   mehr an, das Konto gehört dann der Seite „Benachrichtigungen".
-6. **Adresse der Oberfläche:** die Domain für Tyto, auf Wunsch mit einem
+5. **Adresse der Oberfläche:** die Domain für Tyto, auf Wunsch mit einem
    Wildcard-Zertifikat für die Basis darüber. Die Basis ist kein Feld, sondern
    immer die Domain eine Ebene über der Oberfläche (`wildcardBaseOf`: aus
    `tyto.example.org` wird `*.example.org`). Eine andere Basis deckte die
@@ -338,7 +326,7 @@ bleiben.
    Domain, nicht für den Port der Oberfläche: der bleibt offen, bis
    `TYTO_BIND=127.0.0.1` gesetzt ist, und ist damit auch der Weg zurück, wenn
    sich jemand ausgesperrt hat.
-7. **Ausführen** (`lib/setup/run.ts`): Gruppe `TYTO`, Zertifikat, Ziel `tyto`
+6. **Ausführen** (`lib/setup/run.ts`): Gruppe `TYTO`, Zertifikat, Ziel `tyto`
    auf `127.0.0.1:<PORT>`, `publicUrl`. Jeder Schritt ist ein gewöhnlicher Lauf
    mit derselben Vorabprüfung wie in der Oberfläche und steht in der Historie.
    **Bei „nur hochladen" stellt der Schritt das Zertifikat nicht aus**, er kann
@@ -351,8 +339,7 @@ bleiben.
 
 **Das Token liegt für die Dauer der Einrichtung beim Assistenten**
 (`SetupState.dnsAccess`, verschlüsselt wie die Tokens der Zonen). Der Grund ist
-die Reihenfolge: das Token kommt in Schritt 3, die Domain in Schritt 6, und
-erst mit der Domain steht fest, welche Zone gemeint ist. Mit dem Speichern der
+die Reihenfolge: das Token kommt vor der Domain, und erst mit der Domain steht fest, welche Zone gemeint ist. Mit dem Speichern der
 Adresse richtet der Assistent diese Zone unter „DNS" ein (`connectZone`), wo
 das Token danach wie bei jeder Zone liegt, und der Knopf setzt den Eintrag über
 denselben Weg wie die Seite dort (`ensureAddressRecord`). Der Wert des
@@ -363,7 +350,7 @@ es erreicht den Browser also nie, und mit dem Ende der Einrichtung
 („Mit Cloudflare weiter") bringt kein Token mit: dann gibt es den Knopf nicht.
 
 **Der Zustand liegt in der Datenbank**, in einer Zeile der Collection
-`setup_state`: Art, gewählter Hook, ob Zertifikate und SMTP-Konto beantwortet
+`setup_state`: Art, gewählter Hook, ob die Zertifikate beantwortet
 sind, Domain, Wildcard und der Stand des Ausführens. Welcher Schritt dran ist, wird daraus abgeleitet (`resumeStep`) und
 nicht gespeichert. Ein Neuladen oder eine Rückkehr nach Tagen landet deshalb
 dort, wo noch etwas fehlt.
@@ -489,7 +476,7 @@ Server.
 ```bash
 pnpm bundle                       # mitgeliefert gegen das Neueste
 pnpm bundle set haproxy 3.4.10    # trägt bundle.json und die Compose-Dateien ein
-pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm haproxy:verify-shield
+pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm haproxy:verify-shield && pnpm haproxy:verify-config
 ```
 
 Die Prüfskripte nehmen ohne Angabe die Fassungen aus `bundle.json`, die CI
@@ -986,8 +973,14 @@ Layout schreibt dann nichts in den Kopf der Seite und lässt die Favicons aus
 
 ## Sicherung: `lib/backup/`
 
-Unter „Sicherung", Reiter „Einstellungen“, stellt man einen Ordner **auf dem
-Server** ein, eine Uhrzeit und wie viele Archive liegen bleiben. Die anderen
+Unter „Sicherung", Reiter „Sichern“, lässt sich eine **komplette Sicherung
+herunterladen** oder nur `haproxy.cfg` (`lib/backup/download.ts`). Für die Sicherung
+verlangt die Route das Passwort des Kontos: im Archiv liegen private Schlüssel. Sie
+entsteht frisch im Daten-Ordner, geht als Strom hinaus und ist danach dort weg, ein
+Ordner auf dem Server ist nicht nötig. Ein Archiv aus dem Ordner lädt man in der Liste
+unter „Zurückspielen“. API und MCP können beides mit Absicht nicht.
+
+Darunter stellt man einen Ordner **auf dem Server** ein, eine Uhrzeit und wie viele Archive liegen bleiben. Die anderen
 Reiter: „Zurückspielen“ (`?bereich=zurueckspielen`) und „Historie“
 (`?bereich=historie`, die Läufe mit ihren Schritten). Ein laufender Lauf steht
 im Fenster der Läufe, nicht auf der Seite. Ein Lauf (täglich oder auf Knopfdruck)

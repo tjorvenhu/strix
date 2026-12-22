@@ -356,7 +356,8 @@ function Certificates() {
       /* Der Name ist der Weg dorthin: `?dienst=` öffnet den Bearbeiten-Dialog
          auf der Gruppenseite. Ohne das müsste man die Gruppe raten, die Seite
          suchen und dort die Karte finden. */
-      usedBy.map((user, index) => (
+      <span>
+      {usedBy.map((user, index) => (
         <span key={user.id}>
           {index > 0 && ', '}
           {user.slug ? (
@@ -365,7 +366,8 @@ function Certificates() {
             user.id
           )}
         </span>
-      ))
+      ))}
+      </span>
     ) : (
       /* Der Befund, für den es diese Spalte gibt: ein Zertifikat ohne Eintrag
          ist von Hand ausgestellt, im Voraus hochgeladen oder von einem
@@ -454,7 +456,7 @@ function Certificates() {
               </>
             }
           />
-          <p className="page-subtitle">{t('Was acme.sh führt und was hochgeladen ist, gelesen bei jedem Aufruf.')}</p>
+          <p className="page-subtitle">{t('Welche es gibt, wofür und bis wann sie gelten.')}</p>
         </div>
         <div className="page-actions">
           {area !== 'ausstellung' && (
@@ -519,93 +521,23 @@ function Certificates() {
 
           {rows.map((row) => {
             const unused = row.acmeReady ? row.certificates.filter((cert) => cert.keptBy.length === 0) : [];
+            // Ein leerer Abschnitt sagt nur etwas, wenn von dort Zertifikate kommen sollen.
+            const showIssued = source !== 'upload' || row.certificates.length > 0;
+            const showUploaded = source === 'upload' || row.uploaded.length > 0;
             return (
             <div key={row.$id}>
               {row.error && <div className="alert alert-danger sys-block"><ErrorNote text={row.error} /></div>}
 
+              {showIssued && (
               <div className="sys-block">
                 <div className="section-header">
                   <h2 className="section-title">
-                    {t('Hochgeladen')}
-                    <span className="section-count">
-                      {plural(row.uploaded.length, { one: '{count} Zertifikat', other: '{count} Zertifikate' })}
-                    </span>
-                  </h2>
-                  <span className="section-hint">{t('Erneuert niemand von selbst. Tyto erinnert vor dem Ablauf.')}</span>
-                </div>
-
-                {row.uploaded.length === 0 ? (
-                  <div className="empty-state">
-                    <Upload size={32} />
-                    <h3>{t('Kein hochgeladenes Zertifikat')}</h3>
-                    <p>{t('Ein eigenes Zertifikat laden Sie mit dem Knopf oben hoch: PEM mit Kette und den privaten Schlüssel.')}</p>
-                  </div>
-                ) : (
-                  <div className="table-wrap">
-                    <table className="table table-cards">
-                      <thead>
-                        <tr>
-                          <th>{t('Datei')}</th>
-                          <th>{t('Abgedeckte Domains')}</th>
-                          <th>{t('Ausgestellt von')}</th>
-                          <th>{t('Gültig bis')}</th>
-                          <th>{t('Benutzt von')}</th>
-                          <th aria-label={t('Aktionen')} />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {row.uploaded.map((cert) => (
-                          <tr key={cert.file}>
-                            <td data-label="primary">
-                              <code>{cert.file}</code>
-                            </td>
-                            <td data-label={t('Abgedeckte Domains')}>{cert.domains.join(', ') || MISSING}</td>
-                            <td data-label={t('Ausgestellt von')}>{cert.issuer ?? MISSING}</td>
-                            <td data-label={t('Gültig bis')}>{expiryCell(cert)}</td>
-                            <td data-label={t('Benutzt von')}>{usersCell(cert.usedBy)}</td>
-                            <td data-label="actions">
-                              <div className="tyto-form-actions">
-                                <button
-                                  className="btn btn-ghost btn-icon btn-sm"
-                                  data-tooltip={t('Ersetzen')}
-                                  aria-label={t('Ersetzen')}
-                                  disabled={removing !== null}
-                                  onClick={() => setUploading({ replace: cert })}
-                                >
-                                  <Replace size={16} />
-                                </button>
-                                <button
-                                  className="btn btn-ghost btn-icon btn-sm"
-                                  data-tooltip={t('Entfernen')}
-                                  aria-label={t('Entfernen')}
-                                  disabled={removing !== null}
-                                  onClick={() => void remove(cert)}
-                                >
-                                  {removing === cert.file ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              <div className="sys-block">
-                <div className="section-header">
-                  <h2 className="section-title">
-                    {t('Von acme.sh')}
+                    {t('Von Tyto ausgestellt')}
                     <span className="section-count">
                       {plural(row.certificates.length, { one: '{count} Zertifikat', other: '{count} Zertifikate' })}
                     </span>
                   </h2>
-                  <span className="section-hint">
-                    {row.dnsHooks.length > 0
-                      ? t('DNS-Hooks: {hooks}', { hooks: row.dnsHooks.join(', ') })
-                      : t('Kein DNS-Hook eingerichtet, keine Wildcard ausstellbar')}
-                  </span>
+                  <span className="section-hint">{t('Erneuern sich von selbst.')}</span>
                   {unused.length > 1 && (
                     <button
                       className="btn btn-secondary btn-sm"
@@ -632,7 +564,7 @@ function Certificates() {
                   <div className="empty-state">
                     <ShieldCheck size={32} />
                     <h3>{t('Noch kein Zertifikat')}</h3>
-                    <p>{t('acme.sh führt keins.')}</p>
+                    <p>{t('Das erste entsteht mit dem ersten Ziel.')}</p>
                   </div>
                 ) : (
                   <div className="table-wrap">
@@ -701,6 +633,79 @@ function Certificates() {
                   </div>
                 )}
               </div>
+              )}
+
+              {showUploaded && (
+              <div className="sys-block">
+                <div className="section-header">
+                  <h2 className="section-title">
+                    {t('Hochgeladen')}
+                    <span className="section-count">
+                      {plural(row.uploaded.length, { one: '{count} Zertifikat', other: '{count} Zertifikate' })}
+                    </span>
+                  </h2>
+                  <span className="section-hint">{t('Erneuern Sie selbst. Tyto erinnert vor dem Ablauf.')}</span>
+                </div>
+
+                {row.uploaded.length === 0 ? (
+                  <div className="empty-state">
+                    <Upload size={32} />
+                    <h3>{t('Kein hochgeladenes Zertifikat')}</h3>
+                    <p>{t('Ein eigenes Zertifikat laden Sie mit dem Knopf oben hoch: PEM mit Kette und den privaten Schlüssel.')}</p>
+                  </div>
+                ) : (
+                  <div className="table-wrap">
+                    <table className="table table-cards">
+                      <thead>
+                        <tr>
+                          <th>{t('Datei')}</th>
+                          <th>{t('Abgedeckte Domains')}</th>
+                          <th>{t('Ausgestellt von')}</th>
+                          <th>{t('Gültig bis')}</th>
+                          <th>{t('Benutzt von')}</th>
+                          <th aria-label={t('Aktionen')} />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {row.uploaded.map((cert) => (
+                          <tr key={cert.file}>
+                            <td data-label="primary">
+                              <code>{cert.file}</code>
+                            </td>
+                            <td data-label={t('Abgedeckte Domains')}>{cert.domains.join(', ') || MISSING}</td>
+                            <td data-label={t('Ausgestellt von')}>{cert.issuer ?? MISSING}</td>
+                            <td data-label={t('Gültig bis')}>{expiryCell(cert)}</td>
+                            <td data-label={t('Benutzt von')}>{usersCell(cert.usedBy)}</td>
+                            <td data-label="actions">
+                              <div className="tyto-form-actions">
+                                <button
+                                  className="btn btn-ghost btn-icon btn-sm"
+                                  data-tooltip={t('Ersetzen')}
+                                  aria-label={t('Ersetzen')}
+                                  disabled={removing !== null}
+                                  onClick={() => setUploading({ replace: cert })}
+                                >
+                                  <Replace size={16} />
+                                </button>
+                                <button
+                                  className="btn btn-ghost btn-icon btn-sm"
+                                  data-tooltip={t('Entfernen')}
+                                  aria-label={t('Entfernen')}
+                                  disabled={removing !== null}
+                                  onClick={() => void remove(cert)}
+                                >
+                                  {removing === cert.file ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+              )}
             </div>
             );
           })}

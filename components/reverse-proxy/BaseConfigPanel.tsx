@@ -55,7 +55,10 @@ export default function BaseConfigPanel() {
 
   const [row, setRow] = useState<BaseConfigRow | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  /** Was fehlt, ist vorausgewählt. Eine Zeile mit anderem Wert hat jemand gewollt, die nicht. */
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [touched, setTouched] = useState(false);
+  const firstLoad = useRef(true);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -66,8 +69,11 @@ export default function BaseConfigPanel() {
       const next = (data.data as BaseConfigRow[])[0] ?? null;
       setRow(next);
       // Eine Auswahl, deren Zeile es nicht mehr gibt, fällt weg.
-      const ids = new Set(next?.diff?.drifts.map((drift) => drift.id) ?? []);
-      setSelected((current) => new Set([...current].filter((id) => ids.has(id))));
+      const drifts = next?.diff?.drifts ?? [];
+      const ids = new Set(drifts.map((drift) => drift.id));
+      const missing = firstLoad.current ? drifts.filter((drift) => drift.current === null).map((drift) => drift.id) : [];
+      firstLoad.current = false;
+      setSelected((current) => new Set([...current, ...missing].filter((id) => ids.has(id))));
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -90,10 +96,11 @@ export default function BaseConfigPanel() {
     return () => clearTimeout(timer);
   }, [row]);
   usePolling(() => {
-    if (selected.size === 0 && !busy) void load();
+    if (!touched && !busy) void load();
   }, 60_000);
 
   function toggle(id: string, on: boolean) {
+    setTouched(true);
     setSelected((current) => {
       const next = new Set(current);
       if (on) next.add(id);

@@ -102,10 +102,11 @@ export function EntityGrid({
 }: {
   children: ReactNode;
   align?: 'stretch' | 'start';
-  /** `compact`: schmalere Spalten, mehr Karten je Reihe (die Karten der Ziele). */
-  size?: 'regular' | 'compact';
+  /** `compact`: schmalere Spalten, mehr Karten je Reihe (die Karten der Ziele). `three`: genau
+   *  drei Karten, nebeneinander oder untereinander, nie zwei und eine. */
+  size?: 'regular' | 'compact' | 'three';
 }) {
-  const classes = ['entity-grid', align === 'start' ? 'align-start' : '', size === 'compact' ? 'is-compact' : '']
+  const classes = ['entity-grid', align === 'start' ? 'align-start' : '', size === 'compact' ? 'is-compact' : '', size === 'three' ? 'is-three' : '']
     .filter(Boolean)
     .join(' ');
   return <div className={classes}>{children}</div>;

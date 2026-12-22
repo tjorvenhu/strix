@@ -380,7 +380,7 @@ export default function UpdatesPage() {
       {error && !offline && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
       <div className="sys-block">
-        <EntityGrid>
+        <EntityGrid size="three">
           {COMPONENTS.map((component) => {
             const state = data.states.find((entry) => entry.component === component);
             const bundled = component !== 'tyto';

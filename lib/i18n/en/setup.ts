@@ -197,4 +197,36 @@ export const setup: Dictionary = {
   'Adresse übernehmen': 'Apply the address',
   'Alles eingerichtet': 'All set up',
   'Neue Adresse': 'New address',
+
+  // Sicherung herunterladen
+  'Die Sicherung ist heruntergeladen.': 'The backup has been downloaded.',
+  'Herunterladen fehlgeschlagen': 'Download failed',
+  'Die Sicherung ließ sich nicht herunterladen.': 'The backup could not be downloaded.',
+  'Sicherung herunterladen': 'Download backup',
+  'Die Datei enthält private Schlüssel. Bitte sicher aufbewahren.': 'The file contains private keys. Please keep it in a safe place.',
+  'Passwort Ihres Kontos': 'Password of your account',
+  'Wird erstellt…': 'Being created…',
+  'Die Konfiguration ließ sich nicht herunterladen.': 'The configuration could not be downloaded.',
+  'Komplette Sicherung': 'Complete backup',
+  'Datenbank, Schlüssel, HAProxy mit Zertifikaten und Fehlerseiten, acme.sh. Nicht dabei: Zugriffsprotokoll und Abbilder.':
+    'Database, keys, HAProxy with certificates and error pages, acme.sh. Not included: access log and images.',
+  'Damit steht Tyto auf einem neuen Server wieder genauso da.': 'With it, Tyto is back exactly as it was on a new server.',
+  'Nur die HAProxy-Konfiguration': 'Only the HAProxy configuration',
+  'Die Datei haproxy.cfg, wie sie gerade gilt. Ohne Zertifikate.': 'The file haproxy.cfg as it applies right now. Without certificates.',
+  'Sicherung heruntergeladen': 'Backup downloaded',
+  'Konfiguration heruntergeladen': 'Configuration downloaded',
+  'Sichern': 'Back up',
+  'Auf dem Server sichern': 'Back up on the server',
+  'Herunterladen, täglich auf dem Server ablegen und zurückspielen.': 'Download, store on the server daily and restore.',
+
+  // Zertifikate
+  'Von Tyto ausgestellt': 'Issued by Tyto',
+  'Erneuern sich von selbst.': 'Renew by themselves.',
+  'Erneuern Sie selbst. Tyto erinnert vor dem Ablauf.': 'You renew these yourself. Tyto reminds you before they expire.',
+  'Das erste entsteht mit dem ersten Ziel.': 'The first one is created with the first target.',
+  'Welche es gibt, wofür und bis wann sie gelten.': 'Which ones exist, what for and until when they are valid.',
+  'Neue Zertifikate kommen über Ihren DNS-Anbieter.': 'New certificates come through your DNS provider.',
+  "Let's Encrypt prüft neue Zertifikate über Port 80.": "Let's Encrypt checks new certificates via port 80.",
+  "Unter dieser Adresse führt Let's Encrypt Ihr Konto.": "Let's Encrypt keeps your account under this address.",
+  'Ihre eigenen Adressen. Nur sie erreichen ein gesperrtes Ziel.': 'Your own addresses. Only they reach a locked target.',
 };

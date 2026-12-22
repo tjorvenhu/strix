@@ -9,7 +9,6 @@ import {
   ChevronRight,
   FolderClock,
   History,
-  ListChecks,
   Loader2,
   LockKeyhole,
   RotateCcw,
@@ -27,6 +26,7 @@ import { RUN_STATUS_CLASS, RUN_STATUS_LABELS, formatClock } from '@/components/s
 import { MISSING, formatBytes, formatDateTime, msgid, type Translator } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import RestorePanel from '@/components/backup/RestorePanel';
+import DownloadCard from '@/components/backup/DownloadCard';
 import EncryptionCard from '@/components/backup/EncryptionCard';
 import RunStepList from '@/components/runs/RunStepList';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
@@ -39,14 +39,14 @@ type RunView = Omit<BackupRunForClient, 'steps'> & { steps: HaproxyStep[] };
 type BackupData = Omit<BackupOverview, 'runs'> & { runs: RunView[] };
 
 /**
- * Je Reiter ein Thema: wohin und wann gesichert wird, das Zurückspielen und die
- * Läufe. Der gewählte steht als `?bereich=` in der Adresse. Ein laufender Lauf
+ * Je Reiter ein Thema: herunterladen und auf dem Server sichern, das Zurückspielen und
+ * die Läufe. Der gewählte steht als `?bereich=` in der Adresse. Ein laufender Lauf
  * steht im Fenster der Läufe (`components/runs/`), nicht auf der Seite.
  */
 type BackupArea = 'einstellungen' | 'zurueckspielen' | 'historie';
 
 const AREAS: Area<BackupArea>[] = [
-  { key: 'einstellungen', label: msgid('Einstellungen'), icon: FolderClock },
+  { key: 'einstellungen', label: msgid('Sichern'), icon: Archive },
   { key: 'zurueckspielen', label: msgid('Zurückspielen'), icon: RotateCcw },
   { key: 'historie', label: msgid('Historie'), icon: History },
 ];
@@ -110,7 +110,7 @@ function Backup() {
   const { apiFetch } = useApp();
   const [area, selectArea] = useArea(AREAS, '/backup');
   const { notify } = useToast();
-  const { t, rich, locale } = useT();
+  const { t, locale } = useT();
   const now = useNow(1000);
 
   const [data, setData] = useState<BackupData | null>(null);
@@ -252,21 +252,21 @@ function Backup() {
     <div className="page-header">
       <div>
         <h1 className="page-title">{t('Sicherung')}</h1>
-        <p className="page-subtitle">{t('Datenbank, Schlüssel, Konfiguration und Zertifikate in einem Archiv.')}</p>
+        <p className="page-subtitle">{t('Herunterladen, täglich auf dem Server ablegen und zurückspielen.')}</p>
       </div>
+      {(draft ?? data?.settings)?.hostPath?.trim() && (
       <div className="page-actions">
         <button
           type="button"
           className="btn btn-primary"
           onClick={() => void saveAndStart()}
           disabled={!canStart}
-          data-tooltip={data && !canStart && !locked && !saving ? t('Erst einen Ordner eintragen.') : undefined}
-          data-tooltip-pos="left"
         >
           {locked ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Archive size={16} strokeWidth={1.5} />}
           {draft ? t('Speichern und jetzt sichern') : t('Jetzt sichern')}
         </button>
       </div>
+      )}
     </div>
   );
 
@@ -316,11 +316,13 @@ function Backup() {
       {/* Bleibt eingehängt wie das Zurückspielen darunter: ein eingetippter
           Sicherungsschlüssel soll einen Wechsel des Reiters überstehen. */}
       <div hidden={area !== 'einstellungen'}>
+        <DownloadCard available={data.available} />
+
         <div className="card sys-block">
           <div className="card-header">
             <h2 className="card-title">
               <FolderClock size={17} strokeWidth={1.5} />
-              {t('Wohin und wann')}
+              {t('Auf dem Server sichern')}
             </h2>
           </div>
 
@@ -408,7 +410,6 @@ function Backup() {
                 {t('Speichern')}
               </button>
             </div>
-            <p className="form-hint">{t('Eine Sicherung von Hand braucht nur den Ordner, keinen Zeitplan.')}</p>
           </form>
         </div>
 
@@ -418,55 +419,6 @@ function Backup() {
           onSaved={load}
           onDirty={setEncryptionDirty}
         />
-
-        <div className="card sys-block">
-          <div className="card-header">
-            <h2 className="card-title">
-              <ListChecks size={17} strokeWidth={1.5} />
-              {t('Was gesichert wird')}
-            </h2>
-          </div>
-
-          <div className="card-body">
-            <dl className="detail-grid">
-              <dt>{t('Datenbank')}</dt>
-              <dd>{t('Die Datenbank von Tyto: Konten, Einstellungen, Historie.')}</dd>
-              <dt>{t('Schlüssel')}</dt>
-              <dd>
-                {rich('{file}, der Schlüssel zu den verschlüsselten Einstellungen.', {
-                  file: <code>secrets.json</code>,
-                })}
-              </dd>
-              <dt>HAProxy</dt>
-              <dd>{rich('{path}: Konfiguration, Zertifikate, Fehlerseiten.', { path: <code>/etc/haproxy</code> })}</dd>
-              <dt>acme.sh</dt>
-              <dd>{t('acme.sh mit Konto und Erneuerungseinträgen.')}</dd>
-              <dt>{t('Nicht gesichert')}</dt>
-              <dd className="muted">{t('Das Zugriffsprotokoll und die Abbilder.')}</dd>
-            </dl>
-
-            {data.settings.encrypted ? (
-              <div className="alert alert-info">
-                <LockKeyhole size={16} strokeWidth={1.5} />
-                <span>
-                  {t(
-                    'Das Archiv enthält private Schlüssel und den Schlüssel zu den verschlüsselten Einstellungen. Es wird mit dem Sicherungsschlüssel verschlüsselt, bevor es in den Ordner geht.'
-                  )}
-                </span>
-              </div>
-            ) : (
-              <div className="alert alert-warning">
-                <AlertTriangle size={16} strokeWidth={1.5} />
-                <span>
-                  {t(
-                    'Das Archiv enthält private Schlüssel und den Schlüssel zu den verschlüsselten Einstellungen. Es ist nicht verschlüsselt. Der Ordner gehört an einen Ort, an den nur Sie kommen.'
-                  )}
-                </span>
-              </div>
-            )}
-
-          </div>
-        </div>
       </div>
 
       {/* Bleibt auf jedem Reiter eingehängt: ein geprüftes Archiv und das

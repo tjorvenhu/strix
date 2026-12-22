@@ -63,11 +63,11 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   Platzhalter-Zertifikat, acme.sh (`lib/bootstrap.ts`, `lib/acme.ts`). Danach
   ist `haproxy.cfg` die Wahrheit: gelesen wird bei jedem Aufruf aus der Datei,
   es gibt keine Kopie in der Datenbank. Eine frische Installation hat keine
-  Gruppe: die erste legt der Benutzer an, oder der Assistent (Gruppe `TYTO`),
-  wenn er die Oberfläche als Ziel einrichtet.
+  Gruppe: die erste entsteht mit dem ersten Ziel (`STANDARD`), dazu `TYTO`, wenn der
+  Assistent die Oberfläche als Ziel einrichtet.
 - **Die Ersteinrichtung ist ein Assistent** (`app/setup/`, `lib/setup/`): Konto,
-  Art der Installation, DNS-Anbieter, Zertifikate, SMTP-Konto (überspringbar),
-  Adresse der Oberfläche, Ausführen. Die
+  Art der Installation, intern der DNS-Anbieter, Adresse der Oberfläche, Ausführen.
+  Er fragt nur, was er zum Einrichten braucht (`setupPath`). Die
   Art (`exposure` in den Einstellungen) entscheidet, wie Zertifikate
   ausgestellt werden: `internal` heißt DNS-01 für jedes, `public` HTTP-01 und
   DNS-01 nur für Wildcards. Die eine Regel dafür steht in
@@ -183,7 +183,7 @@ Die Tests gegen die Datenbank (Treiber, Konten, `tyto-admin`) laufen nur, wenn
 `TEST_DATABASE_URL` auf ein Postgres zeigt, sonst werden sie übersprungen und
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
-`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`,
+`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
 den Abgleich zwischen Knoten (anwenden, ablehnen,
 zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 samt acme.sh gegen BIND
 und Pebble `pnpm dns:verify`. Den ganzen Stack lokal:

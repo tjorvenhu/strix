@@ -203,12 +203,9 @@ export const proxyPages: Dictionary = {
     'Without HAProxy there is nothing to show here. The {overview} shows its state.',
   '{count} Zertifikat': '{count} certificate',
   '{count} Zertifikate': '{count} certificates',
-  'DNS-Hooks: {hooks}': 'DNS hooks: {hooks}',
-  'Kein DNS-Hook eingerichtet, keine Wildcard ausstellbar': 'No DNS hook set up, no wildcard can be issued',
   'acme.sh oder das Zertifikatsverzeichnis fehlt. Tyto richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.':
     'acme.sh or the certificate directory is missing. Tyto sets up both itself at startup, and the {overview} shows the state. Until then, no certificate can be issued, and this list is empty because nothing could be queried, not because there are none.',
   'Noch kein Zertifikat': 'No certificate yet',
-  'acme.sh führt keins.': 'acme.sh has none.',
   'Abgedeckte Domains': 'Covered domains',
   'Benutzt von': 'Used by',
   'Von keinem Eintrag benutzt': 'Not used by any entry',
@@ -250,8 +247,6 @@ export const proxyPages: Dictionary = {
   'Jede Zeile geht unverändert in die Konfiguration. Geprüft wird sie von HAProxy selbst ({check}). Ist etwas daran falsch, wird nichts eingesetzt und der Fehler steht im Protokoll des Vorgangs. Kommentare und Zeilen wie {backend} gehen hier nicht: sie würden den Block beenden, und alles darunter stünde danach außerhalb.':
     'Each line goes into the configuration unchanged. HAProxy itself checks it ({check}). If something is wrong, nothing is applied and the error appears in the task log. Comments and lines like {backend} do not work here: they would end the block, and everything below would then be outside it.',
   'Admin-IPs': 'Admin IPs',
-  'Die Adressen, die einen gesperrten Eintrag noch erreichen. Sie stehen einmal in der Konfiguration ({acl}) und gelten für jeden Eintrag, bei dem das Schloss zu ist.':
-    'The addresses that can still reach a locked entry. They appear once in the configuration ({acl}) and apply to every entry whose lock is closed.',
   'Gesperrt sind gerade: {services}. Solange das so ist, lässt sich die Liste nicht leeren.':
     'Currently locked: {services}. While that is the case, the list cannot be emptied.',
   'Kein Eintrag ist gesperrt. Das Schloss dafür sitzt auf der Karte des jeweiligen Ziels.':
@@ -476,7 +471,6 @@ export const proxyPages: Dictionary = {
   "Unbenutzte entfernen ({count})": "Remove unused ({count})",
   "Abgelaufen am {date}": "Expired on {date}",
   "Läuft am {date} ab": "Expires on {date}",
-  "Was acme.sh führt und was hochgeladen ist, gelesen bei jedem Aufruf.": "What acme.sh keeps and what was uploaded, read on every request.",
   "Hochladen": "Upload",
   "Diese Installation stellt keine Zertifikate selbst aus. Ein neues Ziel braucht ein hochgeladenes Zertifikat, das seine Domains abdeckt. Umstellen lässt sich das unter {general}.": "This installation does not issue certificates itself. A new target needs an uploaded certificate that covers its domains. You can change this under {general}.",
   "Zertifikate von acme.sh entstehen mit ihrem Ziel. Eins, das kein Ziel mehr braucht, entfernen Sie in seiner Zeile. Hochgeladene ersetzen und entfernen Sie hier, acme.sh beantragt dann für ihre Domains keins.": "Certificates from acme.sh are created with their target. Remove one that no target needs anymore in its row. Uploaded ones you replace and remove here, and acme.sh then requests none for their domains.",
@@ -486,7 +480,6 @@ export const proxyPages: Dictionary = {
   "Ausgestellt von": "Issued by",
   "Gültig bis": "Valid until",
   "Ersetzen": "Replace",
-  "Von acme.sh": "From acme.sh",
   "Die Datei ist größer als 100 KB. Ein Zertifikat mit Kette ist kleiner.": "The file is larger than 100 KB. A certificate with chain is smaller.",
   "Bitte fügen Sie das Zertifikat ein.": "Please paste the certificate.",
   "Zertifikat ersetzen": "Replace certificate",

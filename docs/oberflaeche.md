@@ -268,3 +268,14 @@ Einträgen.
 - Lange Listen zeigen das Wichtigste und klappen den Rest auf („Alle n
   anzeigen"), wie der Unterschied zwischen zwei Fassungen
   (`VersionDiffDialog.tsx`).
+
+## Einfach zuerst
+
+- **Ein Formular zeigt nur, was der Normalfall braucht.** Der Rest steht hinter „Weitere
+  Einstellungen“ und hat eine Vorgabe, die passt. Vorbild ist „Ziel anlegen“: zwei Felder.
+- **Eine Frage nur, wenn die Antwort etwas ändert.** Gibt es eine Gruppe, fragt niemand nach
+  der Gruppe. Gibt es einen Weg zum Zertifikat, fragt der Assistent nicht nach Zertifikaten.
+- **Keine Warnung vor der ersten Eingabe.** Ein leeres Formular ist nicht falsch ausgefüllt.
+- **Ein leerer Abschnitt entfällt**, wenn dort nichts erwartet wird.
+- **Kein Schein, keine Verläufe, keine Jubel-Animation.** Auch der Abschluss eines Assistenten
+  ist dieselbe Karte mit denselben Knöpfen wie jeder Schritt davor.

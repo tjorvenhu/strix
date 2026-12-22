@@ -2,7 +2,6 @@ import type { Dictionary } from './index';
 
 /** Laufende Vorgänge (`components/runs`), Enterprise-Modus und die Orte der Menüführung. */
 export const runs: Dictionary = {
-  "Erst einen Ordner eintragen.": "Enter a folder first.",
   "Noch {count} Tag": "{count} day left",
   "Noch {count} Tage": "{count} days left",
   "Statistik, Logs, Audit-Log und Historie. Dazu Sicherung, Updates und Darstellung.": "Statistics, logs, audit log and history. Plus backup, updates and appearance.",

@@ -415,18 +415,17 @@ mit Zweck je Host und die Einrichtung des Proxys stehen in
 
 ## Erste Schritte
 
-Nach dem Start öffnet `http://<IP-des-Servers>:7080` den Assistenten. Er hat
-sieben Schritte:
+Nach dem Start öffnet `http://<IP-des-Servers>:7080` den Assistenten:
 
 | Schritt | Was passiert |
 |---|---|
 | **1. Konto** | Sie legen das erste Konto an, mit dem Sie Tyto verwalten |
 | **2. Erreichbarkeit** | Aus dem Internet erreichbar oder nur im eigenen Netz? Davon hängt ab, wie Zertifikate entstehen |
-| **3. DNS** | Cloudflare oder Hetzner mit einem API-Token, ein eigener Nameserver mit TSIG-Schlüssel (RFC 2136) oder Infoblox: dann legt Tyto DNS-Einträge selbst an. Oder **eigener DNS-Server**: Tyto nennt Ihnen jeden Eintrag, den Sie selbst setzen |
-| **4. Zertifikate** | **Let's Encrypt** (Vorgabe), ein **eigener ACME-Server** mit Directory-URL, etwa step-ca im eigenen Netz, oder **hochladen**: Tyto beantragt nichts, Sie laden Zertifikat und Schlüssel hoch |
-| **5. E-Mail** | Das SMTP-Konto, über das Tyto Mails verschickt: für Passkeys, „Passwort vergessen“ und Benachrichtigungen. Lässt sich überspringen und später unter „Benachrichtigungen“ einrichten |
-| **6. Adresse der Oberfläche** | Die Domain für Tyto selbst, etwa `tyto.example.org`. Tyto zeigt den nötigen DNS-Eintrag und legt ihn beim Anbieter an, wenn einer verbunden ist |
-| **7. Einrichten** | Tyto stellt das Zertifikat aus und trägt sich selbst als Ziel ein. Danach ist die Oberfläche per HTTPS erreichbar |
+| **3. DNS** (nur im eigenen Netz) | Cloudflare oder Hetzner mit einem API-Token, auf Wunsch ein eigener Nameserver (RFC 2136) oder Infoblox. Ohne solchen Anbieter wählen Sie einen eigenen ACME-Server oder laden Zertifikate hoch |
+| **4. Adresse** | Die Domain für Tyto selbst, etwa `tyto.example.org`. Tyto zeigt den nötigen DNS-Eintrag |
+| **5. Einrichten** | Tyto stellt das Zertifikat aus und ist danach per HTTPS erreichbar |
+
+Alles Weitere hat seine Seite und Zeit: Mails unter „Benachrichtigungen“, DNS-Anbieter unter „DNS“, ein eigener ACME-Server unter „Zertifikate“.
 
 Wenn Sie Tyto danach zum ersten Mal unter seiner Adresse öffnen, bietet ein Fenster an, einen Passkey oder den zweiten Faktor einzurichten. Erst dort, weil Ihr Passwortmanager die Anmeldung dann für die richtige Adresse speichert.
 
@@ -434,9 +433,8 @@ Scheitert ein Schritt, bleibt das Konto bestehen. Sie können die Eingaben
 ändern und es erneut versuchen, oder später weitermachen: die Übersicht erinnert
 daran.
 
-**Danach:** Unter „Ziele“ legen Sie weitere Domains an. Jedes Ziel gehört in
-eine Gruppe. Wer den Assistenten übersprungen hat, legt dort zuerst eine Gruppe
-an.
+**Danach:** „Ziel anlegen“ fragt nach zwei Dingen: der Domain und dem Dienst
+dahinter. Um Zertifikat und Konfiguration kümmert sich Tyto.
 
 > [!TIP]
 > Zum Ausprobieren ohne das Kontingent von Let's Encrypt: `TYTO_ACME_SERVER=letsencrypt_test`

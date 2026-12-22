@@ -79,6 +79,8 @@ describe('renderBaseConfig', () => {
       'http-request set-header X-Forwarded-Proto https',
       'http-request set-header X-Forwarded-Port 443',
       'http-request set-header X-Forwarded-Host %[req.hdr(host)]',
+      'http-request del-header Forwarded',
+      'http-request del-header Proxy',
     ]);
     expect(settings.adminIps).toEqual([]);
     expect(settings.adminEditable).toBe(true);

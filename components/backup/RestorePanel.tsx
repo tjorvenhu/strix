@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Trash2,
   Upload,
+  Download,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -24,6 +25,7 @@ import { usePolling } from '@/components/usePolling';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { SkeletonDetail } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import { DownloadBackupDialog } from '@/components/backup/DownloadCard';
 import RunStepList from '@/components/runs/RunStepList';
 import { openRun, startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { formatBytes, formatDateTime, type Locale } from '@/lib/i18n';
@@ -127,6 +129,8 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
   const { apiFetch } = useApp();
   const confirm = useConfirm();
   const { notify } = useToast();
+  /** Das Archiv, das gerade heruntergeladen werden soll. */
+  const [downloading, setDownloading] = useState<string | null>(null);
   const { t, locale } = useT();
 
   const [data, setData] = useState<RestoreOverview | null>(null);
@@ -576,6 +580,16 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                           <div className="actions tyto-actions-end">
                             <button
                               type="button"
+                              className="btn btn-ghost btn-icon btn-sm"
+                              disabled={locked || !hostPath || listedPath !== hostPath}
+                              data-tooltip={t('Herunterladen')}
+                              aria-label={t('Herunterladen')}
+                              onClick={() => setDownloading(file.name)}
+                            >
+                              <Download size={16} strokeWidth={1.5} />
+                            </button>
+                            <button
+                              type="button"
                               className="btn btn-secondary btn-sm"
                               disabled={locked || !hostPath || listedPath !== hostPath}
                               data-tooltip={
@@ -645,6 +659,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
           </>
         )}
       </div>
+      {downloading && <DownloadBackupDialog name={downloading} onClose={() => setDownloading(null)} />}
     </div>
   );
 }

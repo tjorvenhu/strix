@@ -62,9 +62,9 @@ const PAGES: Record<SettingsPageKey, { title: string; note: string; path: string
     note: msgid('Was für alle Ziele gilt, dazu frühere Fassungen der Konfiguration.'),
     path: '/reverse-proxy/einstellungen',
     areas: [
-      { key: 'https', label: msgid('HTTPS'), icon: ShieldCheck },
-      { key: 'grundkonfiguration', label: msgid('Grundkonfiguration'), icon: FileCog },
       { key: 'fassungen', label: msgid('Fassungen'), icon: FileClock },
+      { key: 'grundkonfiguration', label: msgid('Grundkonfiguration'), icon: FileCog },
+      { key: 'https', label: msgid('HTTPS'), icon: ShieldCheck },
     ],
   },
   access: {
@@ -485,10 +485,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                               <div>
                                 <div className="form-section-title">{t('Admin-IPs')}</div>
                                 <div className="form-section-sub">
-                                  {rich(
-                                    'Die Adressen, die einen gesperrten Eintrag noch erreichen. Sie stehen einmal in der Konfiguration ({acl}) und gelten für jeden Eintrag, bei dem das Schloss zu ist.',
-                                    { acl: <code>acl admin_ips src …</code> }
-                                  )}
+                                  {t('Ihre eigenen Adressen. Nur sie erreichen ein gesperrtes Ziel.')}
                                 </div>
                               </div>
                             </div>

@@ -371,6 +371,10 @@ a { color: var(--accent); text-decoration: none; }
   gap: var(--gap); align-items: stretch;
 }
 
+.entity-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 1180px) { .entity-grid.is-three { grid-template-columns: 1fr; } }
+
 /* Die Karten der Ziele tragen kurze Zeilen (Domain, Adresse, Knöpfe): mit 22rem
    standen auf einem gewöhnlichen Bildschirm zwei breite Spalten mit viel Leere. */
 .entity-grid.is-compact { grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); }

@@ -297,6 +297,8 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
       },
     ],
     savedNames: ['NSUPDATE_SERVER', 'NSUPDATE_SERVER_PORT', 'NSUPDATE_KEY', 'NSUPDATE_ZONE', 'NSUPDATE_OPT'],
+    // Seit acme.sh 3.1.8.
+    alsoSaved: ['NSUPDATE_FOLLOW_CNAME'],
     files: [NSUPDATE_KEY_FILE],
     note: msgid('BIND und andere Nameserver, die Änderungen mit einem TSIG-Schlüssel annehmen.'),
     fixedWait: true,

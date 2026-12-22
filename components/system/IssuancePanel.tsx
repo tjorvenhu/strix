@@ -23,12 +23,12 @@ const EXPOSURE_CHOICES: { value: Exposure; title: string; text: string }[] = [
   {
     value: 'internal',
     title: msgid('Nur im eigenen Netz'),
-    text: msgid("Let's Encrypt erreicht den Server nicht. Neue Zertifikate gehen über den DNS-Anbieter, über einen eigenen ACME-Server, der Tyto über Port 80 erreicht, oder werden hochgeladen."),
+    text: msgid("Neue Zertifikate kommen über Ihren DNS-Anbieter."),
   },
   {
     value: 'public',
     title: msgid('Aus dem Internet erreichbar'),
-    text: msgid("Neue Zertifikate prüft Let's Encrypt über Port 80. Der DNS-Anbieter wird nur für Wildcards gebraucht."),
+    text: msgid("Let's Encrypt prüft neue Zertifikate über Port 80."),
   },
 ];
 
@@ -187,6 +187,7 @@ export default function IssuancePanel() {
 
       {settings.certificateSource === 'acme' && <AcmeCredentialsCard />}
 
+      {settings.certificateSource === 'acme' && (
       <div className="card sys-block">
         <div className="card-header">
           <div>
@@ -194,7 +195,7 @@ export default function IssuancePanel() {
               <AtSign size={17} strokeWidth={1.5} />
               {t("E-Mail für Let's Encrypt")}
             </h2>
-            <p className="card-subtitle">{t("Mit dieser Adresse meldet acme.sh das Konto bei Let's Encrypt an.")}</p>
+            <p className="card-subtitle">{t("Unter dieser Adresse führt Let's Encrypt Ihr Konto.")}</p>
           </div>
         </div>
 
@@ -229,6 +230,7 @@ export default function IssuancePanel() {
           </div>
         </form>
       </div>
+      )}
     </>
   );
 }

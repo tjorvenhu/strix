@@ -449,8 +449,6 @@ export const system: Dictionary = {
   'Schließen': 'Close',
 
   // Sicherung: `app/(app)/backup`, `lib/backup`, `app/api/backup`
-  'Datenbank, Schlüssel, Konfiguration und Zertifikate in einem Archiv.':
-    'Database, key, configuration, and certificates in one archive.',
   'Jetzt sichern': 'Back up now',
   'Die Sicherung konnte nicht geladen werden.': 'The backup could not be loaded.',
   'Sicherung fehlgeschlagen': 'Backup failed',
@@ -463,7 +461,6 @@ export const system: Dictionary = {
   'Bitte zuerst einen Ordner auf dem Server eintragen.': 'Please enter a folder on the server first.',
   'Die Sicherung braucht Docker. Tyto läuft gerade nicht in einem Container.': 'The backup needs Docker. Tyto is not running in a container right now.',
   'Sicherung läuft': 'Backup running',
-  'Wohin und wann': 'Where and when',
   'Ordner auf dem Server': 'Folder on the server',
   'Ein eingebundenes Netzlaufwerk geht genauso, wenn es auf dem Server unter diesem Pfad liegt.':
     'A mounted network drive works the same way if it is on the server at this path.',
@@ -475,21 +472,7 @@ export const system: Dictionary = {
   'Aufbewahren': 'Keep',
   'Anzahl Sicherungen. Ältere entfernt der nächste Lauf.': 'Number of backups. The next run removes older ones.',
   'Speichern und jetzt sichern': 'Save and back up now',
-  'Eine Sicherung von Hand braucht nur den Ordner, keinen Zeitplan.':
-    'A manual backup only needs the folder, no schedule.',
-  'Was gesichert wird': 'What is backed up',
-  'Datenbank': 'Database',
-  'Die Datenbank von Tyto: Konten, Einstellungen, Historie.': 'The Tyto database: accounts, settings, history.',
   'Schlüssel': 'Key',
-  '{file}, der Schlüssel zu den verschlüsselten Einstellungen.': '{file}, the key to the encrypted settings.',
-  '{path}: Konfiguration, Zertifikate, Fehlerseiten.': '{path}: configuration, certificates, error pages.',
-  'acme.sh mit Konto und Erneuerungseinträgen.': 'acme.sh with its account and renewal entries.',
-  'Nicht gesichert': 'Not backed up',
-  'Das Zugriffsprotokoll und die Abbilder.': 'The access log and the images.',
-  'Das Archiv enthält private Schlüssel und den Schlüssel zu den verschlüsselten Einstellungen. Es ist nicht verschlüsselt. Der Ordner gehört an einen Ort, an den nur Sie kommen.':
-    'The archive contains private keys and the key to the encrypted settings. It is not encrypted. Keep the folder in a place only you can access.',
-  'Das Archiv enthält private Schlüssel und den Schlüssel zu den verschlüsselten Einstellungen. Es wird mit dem Sicherungsschlüssel verschlüsselt, bevor es in den Ordner geht.':
-    'The archive contains private keys and the key to the encrypted settings. It is encrypted with the backup passphrase before it reaches the folder.',
   // Verschlüsselung der Sicherung: `components/backup/EncryptionCard.tsx`, `lib/backup/passphrase.ts`, `app/api/backup/encryption`
   'Verschlüsselt': 'Encrypted',
   'Sicherung verschlüsseln': 'Encrypt backups',
@@ -708,8 +691,6 @@ export const system: Dictionary = {
   'Es läuft gerade eine Sicherung. Bitte warten, bis sie fertig ist.': 'A backup is running right now. Please wait until it is finished.',
 
   // Allgemein und Benutzer: `app/(app)/system`, `app/(app)/users`, `lib/settings.ts`, `app/api/settings`, `app/api/users`, `app/api/activity`, `app/api/search`
-  "Neue Zertifikate prüft Let's Encrypt über Port 80. Der DNS-Anbieter wird nur für Wildcards gebraucht.":
-    "Let's Encrypt validates new certificates over port 80. The DNS provider is only needed for wildcards.",
   'Adresse von Tyto entfernen?': 'Remove the Tyto address?',
   'Adresse ändern': 'Change address',
   'Adresse entfernen': 'Remove address',
@@ -727,7 +708,6 @@ export const system: Dictionary = {
   'Art der Installation': 'Installation type',
   'Sie bestimmt, wie neue Zertifikate ausgestellt werden.': 'It determines how new certificates are issued.',
   'Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.': 'Existing certificates keep their method, including on renewal.',
-  "Mit dieser Adresse meldet acme.sh das Konto bei Let's Encrypt an.": "acme.sh registers the Let's Encrypt account with this address.",
   "Let's Encrypt verschickt keine Warnungen vor dem Ablauf eines Zertifikats mehr. Wer gewarnt werden will, richtet die Benachrichtigungen von Tyto ein.":
     "Let's Encrypt no longer sends warnings before a certificate expires. To be warned, set up the Tyto notifications.",
   'Die Benutzer konnten nicht geladen werden.': 'The users could not be loaded.',
@@ -800,7 +780,6 @@ export const system: Dictionary = {
   "Einrichtung überspringen?": "Skip setup?",
   "Danach lässt sie sich nicht wieder öffnen. Die Adresse stellen Sie unter „Allgemein“ ein, die Ausstellung unter „Zertifikate“, Ziele legen Sie unter „Ziele“ an.": "It cannot be reopened afterwards. Set the address under “General” and issuance under “Certificates”, create targets under “Targets”.",
   // Zertifikate: hochladen, eigener ACME-Server, eigener DNS-Server
-  "Let's Encrypt erreicht den Server nicht. Neue Zertifikate gehen über den DNS-Anbieter, über einen eigenen ACME-Server, der Tyto über Port 80 erreicht, oder werden hochgeladen.": "Let's Encrypt cannot reach the server. New certificates go through the DNS provider, through your own ACME server that reaches Tyto on port 80, or are uploaded.",
   "Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht Tyto über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.": "Every new certificate will then be issued through the DNS provider, unless your own ACME server reaches Tyto on port 80 or certificates are uploaded. Without one of these ways, no new target can be created. Existing certificates keep their method, including on renewal.",
   "Eigener ACME-Server": "Own ACME server",
    "Directory-URL": "Directory URL",

@@ -422,9 +422,16 @@ Schreibweisen gibt es nicht: eine Gruppe heißt so, wie sie im Marker steht.
 Aus `TYTO`, der Gruppe der Einrichtung, wird so „Tyto". Der Adressteil ist klein.
 
 **Eine frische Installation hat keine Gruppe.** Die Grundkonfiguration
-(`base-config.ts`) bringt keine mit, die erste legt der Nutzer in der
-Oberfläche an. Ohne Gruppe lässt sich kein Ziel anlegen; `/reverse-proxy` zeigt
-dann statt der Liste den Weg zur ersten.
+(`base-config.ts`) bringt keine mit. Ohne Gruppe lässt sich kein Ziel anlegen, aber
+danach fragt die Oberfläche nicht: „Ziel anlegen“ legt die erste mit an
+(`NewTargetButton.tsx`, `STANDARD`). Karten, Spalte und Auswahl der Gruppen erscheinen
+erst, wenn es mehrere gibt.
+
+**Ein neues Ziel ist zwei Felder:** Domain und „Leitet an“ (`simple` in
+`ServiceFormModal.tsx`). `https://…` im zweiten Feld stellt HTTPS zum Ziel mit ein.
+DNS und Zertifikat melden sich nur, wenn etwas zu entscheiden ist. Die vier Schritte
+stehen hinter „Weitere Einstellungen“, Lastverteilung, Weiterleitung und TCP-Port
+hinter dem Verweis darunter.
 
 - **Angelegt wird mit einem Lauf** (`POST /api/haproxy/scopes`). Vorabgeprüft
   wird, **bevor** der Lauf startet — sonst hinterließe ein Tippfehler eine Zeile
@@ -2897,3 +2904,30 @@ Meldung des Prozesses (`GET /api/haproxy/log`). Der Reiter steht in der Adresse
   wie bisher alle zwanzig Sekunden.
 - Die rotierte Vorgängerin (`haproxy.log.1`) wird nicht gelesen: direkt nach
   dem Beiseitelegen zeigt der Reiter deshalb nur die wenigen neuen Zeilen.
+
+## Warum die Grundkonfiguration so aussieht
+
+Was in `base-config.ts` steht, ist der heutige Stand der Empfehlungen, jede Zeile mit
+ihrem Grund. `pnpm haproxy:verify-config` schreibt eine Datei mit jedem Zusatz, den die
+Oberfläche anbietet, und lässt sie von HAProxy 2.8, 3.0 und der mitgelieferten Fassung
+prüfen. Eine Warnung zählt dabei als Fehler.
+
+- **`default-server init-addr last,libc,none`**: ohne die Zeile startet HAProxy nicht, wenn
+  sich der Name eines einzigen Ziels nicht auflösen lässt (nachgesehen mit 2.8, 3.0 und
+  3.4.9). Nach einem Stromausfall ist der DNS-Server im Netz oft langsamer oben, und dann
+  fehlten alle Ziele. So fehlt nur dieses eine (`MAINT (resolution)`), und der Scheduler lädt
+  neu, sobald der Name wieder eine Adresse hat (`unresolved.ts`). Kein `resolvers`-Abschnitt:
+  der fragt nur DNS und kennt `/etc/hosts` nicht, ein Name von dort fiele im Betrieb aus.
+- **`timeout tunnel 1h`, `timeout client-fin 30s`**: sonst trennt HAProxy einen WebSocket
+  nach 50 Sekunden Stille.
+- **`hard-stop-after 1h`**: nach jedem Neuladen lebt der alte Prozess, bis seine letzte
+  Verbindung zu ist. Tyto lädt bei jeder Änderung neu.
+- **`http-check expect status 200-499`**: auch 401, 403 und 404 heißt, das Ziel lebt. Bis 0.6
+  stand dort `200-399`, und eine Anwendung mit Anmeldung auf `/` bekam 503. Die alte Zeile
+  wird weiter gelesen und beim nächsten Speichern des Ziels ersetzt.
+- **`del-header Forwarded` und `Proxy`**: beides käme sonst ungeprüft vom Aufrufer an.
+- **`prefer-client-ciphers`**: alle angebotenen Verfahren sind stark, das schnellste kennt
+  der Client.
+
+Bestehende Installationen bekommen neue Zeilen unter „HAProxy“, „Grundkonfiguration“
+angeboten. Was fehlt, ist dort vorausgewählt.

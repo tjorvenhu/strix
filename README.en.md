@@ -417,25 +417,25 @@ purpose of each host and the proxy setup is in
 
 ## First steps
 
-After the start, `http://<server-ip>:7080` opens the wizard. It has seven steps:
+After the start, `http://<server-ip>:7080` opens the wizard:
 
 | Step | What happens |
 |---|---|
 | **1. Account** | You create the first account to manage Tyto |
 | **2. Reachability** | Reachable from the internet or only on your private network? This decides how certificates are issued |
-| **3. DNS** | Cloudflare or Hetzner with an API token, your own name server with a TSIG key (RFC 2136) or Infoblox: then Tyto creates DNS records itself. Or **your own DNS server**: Tyto tells you every record to set yourself |
-| **4. Certificates** | **Let's Encrypt** (default), **your own ACME server** with a directory URL, for example step-ca on your network, or **upload**: Tyto requests nothing, you upload certificate and key |
-| **5. Email** | The SMTP account Tyto sends email through: for passkeys, "Forgot password" and notifications. Can be skipped and set up later under "Notifications" |
-| **6. Web interface address** | The domain for Tyto itself, for example `tyto.example.org`. Tyto shows the required DNS record and creates it at the provider if one is connected |
-| **7. Set up** | Tyto issues the certificate and adds itself as a target. Afterwards the web interface is reachable over HTTPS |
+| **3. DNS** (private network only) | Cloudflare or Hetzner with an API token, if you like your own name server (RFC 2136) or Infoblox. Without such a provider you choose your own ACME server or upload certificates |
+| **4. Address** | The domain for Tyto itself, for example `tyto.example.org`. Tyto shows the required DNS record |
+| **5. Set up** | Tyto issues the certificate and is reachable over HTTPS afterwards |
+
+Everything else has its own page: email under "Notifications", DNS providers under "DNS", your own ACME server under "Certificates".
 
 When you then open Tyto at its own address for the first time, a dialog offers to set up a passkey or a second factor. Only there, because your password manager then saves the sign-in for the right address.
 
 If a step fails, the account stays. You can change your input and try again,
 or continue later: the overview reminds you.
 
-**Afterwards:** add more domains under "Targets". Every target belongs to a
-group. If you skipped the wizard, create a group there first.
+**Afterwards:** "Create target" asks for two things: the domain and the service
+behind it. Tyto takes care of certificate and configuration.
 
 > [!TIP]
 > To try things out without using your Let's Encrypt rate limits, set
