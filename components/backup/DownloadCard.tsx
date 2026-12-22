@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Archive, Download, FileCode, Loader2, X } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
@@ -36,7 +37,8 @@ export function DownloadBackupDialog({ name, onClose }: { name: string | null; o
     }
   }
 
-  return (
+  // Am Ende der Seite und nicht in der Karte: deren Abstand träfe sonst auch die Abdunklung.
+  return createPortal(
     <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && !busy && onClose()}>
       <div className="modal">
         <div className="modal-header">
@@ -74,7 +76,8 @@ export function DownloadBackupDialog({ name, onClose }: { name: string | null; o
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
