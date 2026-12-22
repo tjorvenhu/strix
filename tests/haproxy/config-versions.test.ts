@@ -269,8 +269,12 @@ suite('Fassungen der Konfiguration', () => {
       expect(rows[0]).toMatchObject({ $id: id, by: 'max@example.org', runId });
       expect(store.openConfig(rows[1].content)).toContain('# von Hand');
 
-      const audit = await db.listAll<{ action: string }>(COLLECTIONS.AUDIT_LOGS);
-      expect(audit.map((row) => row.action)).toContain('haproxy_version_restored');
+      // Der Eintrag im Protokoll entsteht neben dem Lauf und kann einen Augenblick später da sein.
+      const audit = await vi.waitFor(async () => {
+        const rows = await db.listAll<{ action: string }>(COLLECTIONS.AUDIT_LOGS);
+        expect(rows.map((row) => row.action)).toContain('haproxy_version_restored');
+        return rows;
+      });
       const written = JSON.stringify([audit, await db.listAll(COLLECTIONS.HAPROXY_RUNS)]);
       for (const secret of Object.values(LOCK)) expect(written).not.toContain(secret);
     });
