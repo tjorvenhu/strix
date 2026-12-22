@@ -1,8 +1,8 @@
 ---
-title: "Eigenheiten von gpg, HAProxy (SNI, Proben über HTTP/2 und 3), acme.sh, BIND, Pebble und Node BlockList"
-summary: "Was an fremden Werkzeugen erst gegen echte Container auffiel: gpg ohne Agent, verifyhost ab HAProxy 3.3, acme.sh mit eigenen Nameservern, curl und HTTP/3, BlockList mit IPv4 und IPv6. Vor Änderungen an lib/backup, lib/dns, dns-credentials, HTTPS zum Ziel und Prüfskripten lesen."
+title: "Eigenheiten von gpg, HAProxy (SNI, Proben über HTTP/2 und 3), BIND, Pebble und Node BlockList"
+summary: "Was an fremden Werkzeugen erst gegen echte Container auffiel: gpg ohne Agent, verifyhost ab HAProxy 3.3, curl und HTTP/3, BlockList mit IPv4 und IPv6. Vor Änderungen an lib/backup, lib/dns, HTTPS zum Ziel und Prüfskripten lesen."
 tags: ["stolperfalle","docker","haproxy","acme","tests"]
-updated: "2026-12-22T16:16:14.836Z"
+updated: "2026-12-22T18:15:55.263Z"
 ---
 
 # Eigenheiten fremder Werkzeuge
@@ -34,12 +34,11 @@ updated: "2026-12-22T16:16:14.836Z"
 
 `check()` prüft eine IPv4-Adresse auch in der Form `::ffff:…` gegen die IPv6-Netze derselben Liste. Mit `::/8` darin trifft jede IPv4-Adresse. Deshalb je eine Liste für IPv4 und IPv6 (`lib/haproxy/blocklists.ts`).
 
-## acme.sh über eigene Nameserver (`lib/haproxy/dns-credentials.ts`, `pnpm dns:verify`)
+## DNS-01 über eigene Nameserver (`lib/acme/dns-challenge.ts`)
 
-- Ohne `--dnssleep` fragt acme.sh öffentliche DoH-Dienste, ob der TXT-Eintrag sichtbar ist. Eine interne Zone sieht dort niemand. Für `dns_nsupdate` und `dns_infoblox` setzt Strix deshalb `--dnssleep` (`dnsWait`). Der Wert bleibt als `Le_DNSSleep` am Zertifikat und gilt auch bei der Erneuerung.
-- `dns_nsupdate`: `NSUPDATE_ZONE` bleibt leer, damit ein Schlüssel für mehrere Zonen gilt. Die Schlüsseldatei `strix-nsupdate.key` muss für die Erneuerung liegen bleiben.
-- `dns_infoblox` liest seine Variablen ohne `SAVED_`, und `dns_infoblox_rm` setzt keine Vorgabe für die View: `Infoblox_View` wird immer geschrieben. Gegen eine echte Appliance ist nichts davon geprüft.
-- Eigene CA der Appliance über den Bestand des Containers (`strix-trust`, `TRUST_SYNC`), nicht über `CA_BUNDLE`: das gälte auch für den ACME-Server. Ein von Hand gesetztes `CA_BUNDLE` schaltet `strix-trust` aus.
+- Strix setzt den TXT-Eintrag über `lib/dns/` und fragt die Nameserver der Zone selbst, höchstens fünf Minuten. Öffentliche Auflöser sehen eine interne Zone nicht.
+- Gegen eine echte Infoblox-Appliance ist nichts davon geprüft.
+- Eigene CA einer Appliance oder eines ACME-Servers liegt unter `/root/.acme.sh/strix-trust/`.
 
 ## BIND und Pebble unter Docker Desktop
 
