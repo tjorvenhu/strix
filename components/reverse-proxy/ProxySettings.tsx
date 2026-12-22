@@ -368,7 +368,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
               <div className="alert alert-warning sys-block">
                 <span>
                   {rich(
-                    'In der Konfiguration steht keine Zeile {marker}. Ohne sie ist nicht bestimmbar, wo die globalen Einstellungen hingehören. Hier wird deshalb nichts angeboten.',
+                    'Die globalen Einstellungen lassen sich hier nicht bearbeiten, weil die Konfiguration von Hand geändert wurde.',
                     { marker: <code>{HTTPS_MARKER}</code> }
                   )}
                 </span>
@@ -394,7 +394,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                                 <div className="form-section-title">{t('HTTPS-Einstellungen')}</div>
                                 <div className="form-section-sub">
                                   {rich(
-                                    'Die Zeilen unter {marker}, eine je Feld. Sie gelten für jeden Dienst und werden so übernommen, wie sie hier stehen.',
+                                    'Einstellungen, die auf diesem Reverse-Proxy für alle Ziele gelten.',
                                     { marker: <code>{HTTPS_MARKER}</code> }
                                   )}
                                 </div>
@@ -444,7 +444,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                                 onClick={() => edit(row, { httpsLines: [...value.httpsLines, ''] })}
                               >
                                 <Plus size={14} />
-                                {t('Zeile hinzufügen')}
+                                {t('Einstellung hinzufügen')}
                               </button>
                             </div>
 
@@ -452,7 +452,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                               <Info size={14} />
                               <span>
                                 {rich(
-                                  'Jede Zeile geht unverändert in die Konfiguration. Geprüft wird sie von HAProxy selbst ({check}). Ist etwas daran falsch, wird nichts eingesetzt und der Fehler steht im Protokoll des Vorgangs. Kommentare und Zeilen wie {backend} gehen hier nicht: sie würden den Block beenden, und alles darunter stünde danach außerhalb.',
+                                  'Für Fortgeschrittene: hier stehen Anweisungen für HAProxy. Strix prüft sie vor dem Übernehmen. Ist etwas falsch, ändert sich nichts.',
                                   { check: <code>haproxy -c</code>, backend: <code>backend …</code> }
                                 )}
                               </span>
@@ -559,7 +559,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                               <div className="alert alert-warning">
                                 <span>
                                   {rich(
-                                    '{acl} steht mehr als einmal in der Konfiguration. HAProxy verodert die Zeilen; sie hier zu einer zusammenzuschreiben wäre eine Änderung, die niemand angefordert hat.',
+                                    'Die Admin-IPs stehen mehrfach in der Konfiguration und lassen sich deshalb hier nicht bearbeiten.',
                                     { acl: <code>acl admin_ips src …</code> }
                                   )}
                                 </span>

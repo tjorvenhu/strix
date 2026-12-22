@@ -1,6 +1,7 @@
 import { msgid } from '../i18n/translate';
 import type { Counted, TrafficFilter } from './access-log';
 import type { RequestEntry } from './log-view';
+import type { Rejection } from './rejections';
 
 /**
  * Die Einzelheiten der Statistik: was die Route liefert und wie sich die Ebenen im
@@ -29,7 +30,22 @@ export interface TrafficDetail {
   statusCodes: Counted[];
   methods: Counted[];
   /** Die neuesten Anfragen, neueste zuerst. */
-  entries: RequestEntry[];
+  entries: (RequestEntry & { rejection: Rejection | null })[];
+  /** Zu der Adresse oder dem Land, auf das eingegrenzt ist: der Eintrag der Sperre, oder `null`, wenn keine gilt. */
+  blockedBy: string | null;
+}
+
+/** Was im Log als Ziel steht und keines ist: HAProxy selbst, die Anmeldung, die Seite für fremde Namen. */
+const OWN_TARGETS: Record<string, string> = {
+  public_https: msgid('Von HAProxy beantwortet'),
+  public_http: msgid('Von HAProxy beantwortet'),
+  default_404: msgid('Unbekannte Domain'),
+  strix_login: msgid('Anmeldung vor Websites'),
+};
+
+/** Der Name eines Ziels, wie ihn jemand versteht. Als Schlüssel für `t()`, `null`: der Name selbst. */
+export function ownTargetName(backend: string): string | null {
+  return OWN_TARGETS[backend] ?? null;
 }
 
 /** Wonach sich eingrenzen lässt. */

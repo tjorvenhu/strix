@@ -630,7 +630,7 @@ function StatsView() {
                 scope
                   ? t('Gleitende Mittel über die letzten 1024 Antworten, wie HAProxy sie führt, keine Summen.')
                   : t(
-                      'Aus den Backends: ein Frontend hat kein Ziel und misst deshalb keine Antwortzeit. Nach Anfragen gewichtet, damit ein Dienst mit drei Aufrufen die Kurve nicht so weit zieht wie einer mit zehntausend.'
+                      'So lange brauchen die Ziele im Mittel für eine Antwort. Ziele mit vielen Anfragen zählen mehr.'
                     )
               }
             >
@@ -660,7 +660,7 @@ function StatsView() {
             <ChartCard
               title={t('Fehler, Abweisungen, Wiederholungen')}
               subtitle={t(
-                'Abgewiesen heißt: von einer Regel gestoppt, etwa der Sperre auf Admin-Adressen. Wiederholt heißt: HAProxy hat es an einem anderen Ziel erneut versucht. Das kennt nur ein Backend. Fehler und Abweisungen sind die Eingangs- und die Zielseite zusammengezählt.'
+                'Abgewiesen heißt: von einer Regel gestoppt, etwa der Sperre auf Admin-IPs. Wiederholt heißt: das erste Ziel antwortete nicht, HAProxy hat ein anderes versucht.'
               )}
             >
               {/* Drei unabhängige Größen, also drei Linien mit je eigener
@@ -996,7 +996,7 @@ function TrafficSection({
                       {t('Dieser Dienst im Log')}
                       <InfoHint
                         text={t(
-                          'Eine andere Zählung als die Zeitreihe oben: hier zählt jede Zeile im gelesenen Fenster, dort HAProxys eigener Zähler über den gewählten Zeitraum. Zwei verschiedene Zahlen sind hier normal und kein Widerspruch.'
+                          'Gezählt aus dem Log. Die Kurven oben zählt HAProxy selbst, deshalb können die Zahlen abweichen.'
                         )}
                       />
                     </h3>
@@ -1092,8 +1092,8 @@ function ServiceTable({
           </h3>
           <p className="card-subtitle">
             {plural(hours, {
-              one: 'Anfragen der letzten Stunde, je Backend.',
-              other: 'Anfragen der letzten {count} Stunden, je Backend.',
+              one: 'Anfragen der letzten Stunde, je Ziel.',
+              other: 'Anfragen der letzten {count} Stunden, je Ziel.',
             })}
           </p>
         </div>

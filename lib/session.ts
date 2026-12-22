@@ -19,6 +19,7 @@
 import { headers } from 'next/headers';
 import { createHmac } from 'node:crypto';
 import { auth } from './auth/config';
+import { roleOf } from './auth/roles';
 import { validateCsrfToken } from './csrf';
 import { pruneAuthTables } from './db/auth-tables';
 import { secrets } from './secrets';
@@ -57,6 +58,8 @@ export async function getSession(): Promise<Session> {
   if (!result?.session || !result.user) return ANONYMOUS;
 
   const userId = result.user.id;
+  // Ein Konto nur für Websites hat hier nichts verloren, auch mit gültiger Sitzung nicht.
+  if ((await roleOf(userId)) !== 'admin') return ANONYMOUS;
   const token = result.session.token;
 
   return Object.freeze({

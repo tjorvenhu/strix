@@ -52,6 +52,36 @@
 @keyframes exit-fade { to { opacity: 0; } }
 @keyframes exit-sink { to { opacity: 0; transform: translateY(0.5rem) scale(0.97); } }
 
+/* Listen: was wegfällt, verblasst an seinem Platz, der Rest gleitet nach (`ui/tool/FlowLayer.tsx`). */
+.entity-grid, .reject-list, .dash-kv, .form-list, .feature-list { position: relative; }
+.flow-ghost { position: absolute !important; z-index: 0; margin: 0 !important; pointer-events: none; animation: none !important; }
+
+/* Was eine Wahl erst hervorbringt, schiebt sich unter ihr hervor. */
+.form-subsection > .form-row, .form-note, .form-list-row, .user-picker, .alert, .empty-state, .form-hint.is-error, .form-section > .form-group, .modal-body > .form-group, .card > .form-row {
+  animation: reveal 300ms var(--shell-ease) backwards;
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(-0.375rem); } }
+
+/* Die Teile eines Dialogs kommen kurz nach ihm, nacheinander. */
+.modal-body > :nth-child(2) { animation-delay: 40ms; }
+.modal-body > :nth-child(3) { animation-delay: 80ms; }
+.modal-body > :nth-child(n + 4) { animation-delay: 120ms; }
+
+/* Eine Marke, die dazukommt, springt auf. Wählbare Karten zeigen die Wahl am Symbol. */
+.target-card .badge-status { animation: chip-in 320ms var(--shell-spring) backwards; }
+.kind-card { position: relative; }
+.kind-card.active .kind-card-icon svg { animation: picked 380ms var(--shell-spring); }
+@keyframes picked { 40% { transform: scale(1.25) rotate(-6deg); } }
+
+/* Der Ladekreis löst das Symbol im Knopf ab, statt es zu ersetzen. */
+.btn > .spin { animation: spin 0.8s linear infinite, shell-fade-in 160ms; }
+
+/* Eine leere Liste: das Bild setzt sich zuerst. */
+.empty-state > svg { animation: run-icon-in 420ms 80ms var(--shell-spring) backwards; }
+
+/* Zeilen antworten auf den Zeiger. */
+.table tbody > tr > td { transition: background-color var(--shell-base); }
+
 /* Das Fenster vom Rand fährt herein und hinaus. */
 .sheet { animation: sheet-in 420ms var(--shell-ease); }
 .exit-layer > .sheet { animation: sheet-out 180ms ease-in forwards; }
@@ -85,7 +115,7 @@
 .class-band__bar { animation: wipe-in 900ms var(--shell-ease) backwards; }
 
 /* Ranglisten: die Zeilen kommen nacheinander, eine anklickbare zeigt beim Überfahren, wohin es geht. */
-.viz-bars__item, .request-list > li { animation: rise-in 360ms var(--shell-ease) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+.viz-bars__item, .request-list > li, .reject-list > li { animation: rise-in 360ms var(--shell-ease) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
 .viz-bars__fill { animation-delay: calc(var(--i, 0) * 28ms); animation-fill-mode: backwards; }
 .viz-bars__go { transition: transform var(--shell-base) var(--shell-ease), color var(--shell-base); }
 .viz-bars__row.is-clickable:hover .viz-bars__go { transform: translateX(3px); color: var(--accent); }

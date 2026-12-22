@@ -39,7 +39,8 @@ export const shell: Dictionary = {
   'Strg': 'Ctrl',
   'Globale Suche': 'Global search',
   'Seiten': 'Pages',
-  'Seiten, Domains, Dienste, Backend-Adressen': 'Pages, domains, services, backend addresses',
+  'Seiten, Domains, Ziele':
+    'Pages, domains, targets',
   'TCP-Weiterleitungen': 'TCP forwards',
   'Mindestens {count} Zeichen eingeben.': 'Type at least {count} characters.',
   'Suche läuft…': 'Searching…',

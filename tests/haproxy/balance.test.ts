@@ -322,7 +322,7 @@ describe('validateCreateInput', () => {
       redirect: { to: 'https://example.org', keepPath: false, permanent: false },
       healthcheck: false,
     };
-    expect(de(validateCreateInput(redirect))).toContain('Verteilverfahren');
+    expect(de(validateCreateInput(redirect))).toContain('nichts zu verteilen');
     expect(de(validateCreateInput({ ...redirect, balance: null }))).toContain('Sitzungsbindung');
     expect(de(validateCreateInput({ ...redirect, balance: null, sticky: false }))).toBeNull();
   });

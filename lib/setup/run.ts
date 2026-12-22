@@ -234,7 +234,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
         current.servers.length === 1 &&
         current.servers[0].target === target &&
         // Auch die Sperre: wer die Einrichtung mit anderen Adressen wiederholt, will sie so.
-        (current.lockedDomains.length > 0 && current.passwordLock === null) === adminOnly;
+        (current.lockedDomains.length > 0 && current.passwordLock === null && current.userLock === null) === adminOnly;
       if (same) return `Das Ziel besteht schon: ${input.domains[0]} → ${target}.`;
 
       // Eine geänderte Domain nach einem früheren Durchlauf: derselbe Eintrag, neu geschrieben.

@@ -24,7 +24,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import type { Settings } from '../types';
+import type { Settings, UserRole } from '../types';
 
 /* ── Konten ── */
 
@@ -35,6 +35,7 @@ export interface SyncUser {
   emailVerified: boolean;
   image: string | null;
   createdAt: string;
+  role: UserRole;
 }
 
 /** Der Zugang eines Kontos (`auth_accounts`). `password` ist der Hash, wie Better-Auth ihn ablegt. */
@@ -260,6 +261,11 @@ function unique(values: readonly string[], what: string): void {
   if (new Set(values).size !== values.length) fail(`Im Datenteil stehen ${what} doppelt.`);
 }
 
+function role(value: unknown): UserRole {
+  if (value !== 'admin' && value !== 'website') fail('Konto: die Art fehlt oder ist unbekannt.');
+  return value as UserRole;
+}
+
 function parseAccounts(value: unknown): SyncAccounts {
   if (!value || typeof value !== 'object') fail('Im Datenteil fehlen die Konten.');
   const raw = value as Row;
@@ -271,6 +277,7 @@ function parseAccounts(value: unknown): SyncAccounts {
     emailVerified: row.emailVerified === true,
     image: textOrNull(row, 'image', 'Konto'),
     createdAt: text(row, 'createdAt', 'Konto', 64),
+    role: role(row.role),
   }));
   // Ein Paket ohne Konto sperrte den Folgeknoten zu: dort käme niemand mehr hinein.
   if (users.length === 0) fail('Der Datenteil nennt kein Konto. Ein Knoten ohne Konto ließe sich nicht mehr bedienen.');
@@ -292,8 +299,9 @@ function parseAccounts(value: unknown): SyncAccounts {
     createdAt: text(row, 'createdAt', 'Zugang', 64),
   }));
   unique(accounts.map((account) => account.id), 'Zugänge');
-  if (!accounts.some((account) => account.providerId === 'credential' && account.password)) {
-    fail('Der Datenteil nennt kein Konto mit Passwort. Am Folgeknoten könnte sich niemand mehr anmelden.');
+  const admins = new Set(users.filter((user) => user.role === 'admin').map((user) => user.id));
+  if (!accounts.some((account) => account.providerId === 'credential' && account.password && admins.has(account.userId))) {
+    fail('Der Datenteil nennt kein Konto mit Passwort, das Strix verwaltet. Am Folgeknoten könnte sich niemand mehr anmelden.');
   }
 
   const passkeys: SyncPasskey[] = rows(raw.passkeys, 'Passkeys').map((row) => ({

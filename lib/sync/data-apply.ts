@@ -26,6 +26,7 @@
 
 import { createDocument, deleteDocument, listAll, updateDocument } from '../db';
 import { replaceAccountRows } from '../db/account-rows';
+import { websiteUsers, writeRole } from '../auth/roles';
 import { decrypt, encrypt } from '../crypto';
 import { msgid } from '../i18n/translate';
 import { getSettings, settingsPatch, type SettingsInput } from '../settings';
@@ -138,13 +139,21 @@ async function applyTwoFactor(wanted: readonly SyncTwoFactor[]): Promise<number>
 }
 
 async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult> {
+  // Die Einschränkungen zuerst, die Aufhebungen zuletzt: dazwischen darf kein Konto, das nur
+  // für Websites da ist, in die Oberfläche kommen.
+  const website = new Set(accounts.users.filter((user) => user.role === 'website').map((user) => user.id));
+  const before = await websiteUsers();
+  for (const id of website) await writeRole(id, 'website');
   const change = await replaceAccountRows(accounts);
+  for (const id of before) if (!website.has(id)) await writeRole(id, 'admin');
+  const roles = accounts.users.filter((user) => !change.added.includes(user.id) && before.has(user.id) !== website.has(user.id)).length;
   const twoFactor = await applyTwoFactor(accounts.twoFactor);
   for (const userId of change.removed) await deleteDocument(COLLECTIONS.USER_STATE, userId).catch(() => undefined);
   const parts = [count(accounts.users.length, 'Konto', 'Konten')];
   if (change.added.length > 0) parts.push(`${change.added.length} neu`);
   if (change.removed.length > 0) parts.push(`${change.removed.length} entfernt`);
   if (change.passwordChanged.length > 0) parts.push(`${count(change.passwordChanged.length, 'Passwort', 'Passwörter')} geändert`);
+  if (roles > 0) parts.push(`${count(roles, 'Art', 'Arten')} geändert`);
   if (twoFactor > 0) parts.push(`${count(twoFactor, 'zweiter Faktor', 'zweite Faktoren')} geändert`);
   return { detail: parts.join(', '), changed: parts.length > 1 };
 }

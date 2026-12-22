@@ -9,8 +9,8 @@ export function sampleSyncData(): SyncData {
   return {
     accounts: {
       users: [
-        { id: 'user-a', name: 'Ada', email: 'ada@example.org', emailVerified: true, image: null, createdAt: '2026-11-01T08:00:00.000Z' },
-        { id: 'user-b', name: 'Ben', email: 'ben@example.org', emailVerified: true, image: null, createdAt: '2026-11-02T08:00:00.000Z' },
+        { id: 'user-a', name: 'Ada', email: 'ada@example.org', emailVerified: true, image: null, createdAt: '2026-11-01T08:00:00.000Z', role: 'admin' },
+        { id: 'user-b', name: 'Ben', email: 'ben@example.org', emailVerified: true, image: null, createdAt: '2026-11-02T08:00:00.000Z', role: 'admin' },
       ],
       accounts: [
         { id: 'acc-a', accountId: 'user-a', providerId: 'credential', userId: 'user-a', password: 'salz-a:hash-a', createdAt: '2026-11-01T08:00:00.000Z' },

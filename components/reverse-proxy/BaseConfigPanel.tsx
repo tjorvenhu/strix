@@ -112,10 +112,10 @@ export default function BaseConfigPanel() {
   async function apply(target: BaseConfigRow) {
     const count = selected.size;
     const ok = await confirm({
-      title: t('Ausgewählte Zeilen übernehmen?'),
+      title: t('Vorgaben übernehmen?'),
       message: plural(count, {
-        one: '{count} Zeile wird in haproxy.cfg geschrieben. HAProxy prüft die Datei vorher und lädt danach neu. Scheitert das, bleibt die bisherige Fassung stehen.',
-        other: '{count} Zeilen werden in haproxy.cfg geschrieben. HAProxy prüft die Datei vorher und lädt danach neu. Scheitert das, bleibt die bisherige Fassung stehen.',
+        one: '{count} Einstellung wird angepasst. Klappt etwas nicht, bleibt der bisherige Stand.',
+        other: '{count} Einstellungen werden angepasst. Klappt etwas nicht, bleibt der bisherige Stand.',
       }),
       confirmLabel: t('Übernehmen'),
     });
@@ -171,11 +171,11 @@ export default function BaseConfigPanel() {
             {t('Grundkonfiguration')}
             <InfoHint
               text={t(
-                'Strix schreibt die Grundkonfiguration nur, wenn haproxy.cfg fehlt. Neue Vorgaben kommen bei einer bestehenden Installation deshalb nicht von selbst an. Verglichen werden global, defaults und die beiden Frontends, ohne die Bereiche der Gruppen und ohne die Einstellungen auf dieser Seite.'
+                'Neue Strix-Versionen bringen manchmal bessere Vorgaben für HAProxy mit. Hier sehen Sie, wo Ihre Einstellungen davon abweichen, und übernehmen, was Sie möchten.'
               )}
             />
           </h2>
-          <p className="card-subtitle">{t('Wo haproxy.cfg von den Vorgaben von Strix abweicht.')}</p>
+          <p className="card-subtitle">{t('Wo Ihre Einstellungen von den Empfehlungen von Strix abweichen.')}</p>
         </div>
         {row && applicable.length > 0 && (
           <button
@@ -203,7 +203,7 @@ export default function BaseConfigPanel() {
             <div className="alert alert-warning">
               <span>
                 {rich(
-                  'Nicht gefunden: {sections}. Diese Abschnitte werden nicht abgeglichen und nicht angelegt.',
+                  'Diese Teile fehlen in Ihrer Konfiguration und werden nicht verglichen: {sections}.',
                   { sections: <code>{diff.missingSections.join(', ')}</code> }
                 )}
               </span>

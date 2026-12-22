@@ -54,7 +54,7 @@ const STATE: Record<ErrorPageState, { label: string; className: string; hint: st
   foreign: {
     label: msgid('Wird nicht angefasst'),
     className: 'badge-neutral',
-    hint: msgid('Liegt außerhalb von /etc/haproxy oder heißt ungewöhnlich.'),
+    hint: msgid('Diese Seite verwaltet Strix nicht.'),
   },
   unreadable: {
     label: msgid('Nicht lesbar'),
@@ -140,7 +140,7 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
           <h2 className="card-title">
             <FileWarning size={16} />
             {t('Dateien auf dem Server')}
-            <InfoHint text={t('Geschrieben wird nur, was haproxy.cfg mit einer errorfile-Zeile nennt und unter /etc/haproxy liegt. Strix legt keine Datei an und schreibt keine solche Zeile. Welchen Status eine Seite trägt, steht in der Datei selbst und bleibt beim Schreiben derselbe.')} />
+            <InfoHint text={t('Strix schreibt nur die Seiten, die HAProxy auch benutzt.')} />
           </h2>
           <p className="card-subtitle">{t('Was die Konfiguration von HAProxy an Fehlerdateien nennt.')}</p>
         </div>
@@ -157,7 +157,7 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
       ) : row.error ? (
         <div className="alert alert-danger"><ErrorNote text={row.error} /></div>
       ) : row.entries.length === 0 ? (
-        <span className="form-hint">{t('Keine errorfile-Zeile in haproxy.cfg. HAProxy zeigt eigene Seiten.')}</span>
+        <span className="form-hint">{t('HAProxy zeigt seine eigenen Fehlerseiten.')}</span>
       ) : (
         <div className="table-wrap">
           <table className="table table-cards">

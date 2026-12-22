@@ -49,8 +49,8 @@ export const proxyPages: Dictionary = {
   '„{id}“ mit Passwort sperren': 'Lock “{id}” with a password',
   '„{id}“ auf Admin-IPs sperren': 'Lock “{id}” to admin IPs',
   'Reverse-Proxy-Ziel entfernen?': 'Remove reverse proxy target?',
-  'Das entfernt die Weiche für {domains} aus der HAProxy-Konfiguration, samt Backend, Zertifikat und dessen automatischer Erneuerung.':
-    'This removes the route for {domains} from the HAProxy configuration, along with the backend, the certificate, and its automatic renewal.',
+  'Danach ist {domains} nicht mehr erreichbar. Zertifikat und Erneuerung gehen mit weg.':
+    '{domains} is no longer reachable afterwards. Its certificate and renewal are removed too.',
   'Die Pfad-Regel ({paths}) geht mit.': 'The path rule ({paths}) goes with it.',
   'Die {count} Pfad-Regeln ({paths}) gehen mit.': 'The {count} path rules ({paths}) go with it.',
   'Die Domains sind danach nicht mehr erreichbar.': 'The domains will no longer be reachable.',
@@ -58,18 +58,18 @@ export const proxyPages: Dictionary = {
   'Zum Bestätigen die Dienst-ID abtippen:': 'Type the service ID to confirm:',
   'Ziel „{id}“ entfernen': 'Remove target “{id}”',
   'TCP-Weiterleitung entfernen?': 'Remove TCP forward?',
-  'Das nimmt den listen-Abschnitt „{id}“ aus der HAProxy-Konfiguration. Port {port} nimmt danach keine Verbindungen mehr an, und was gerade darüber läuft, bricht ab.':
-    'This removes the listen section “{id}” from the HAProxy configuration. Port {port} will no longer accept connections, and anything currently running over it is cut off.',
+  'Port {port} nimmt danach keine Verbindungen mehr an, und was gerade darüber läuft, bricht ab.':
+    'Port {port} no longer accepts connections afterwards, and whatever is using it is cut off.',
   'Zum Bestätigen die Kennung abtippen:': 'Type the identifier to confirm:',
   'TCP-Weiterleitung „{id}“ entfernen': 'Remove TCP forward “{id}”',
   'Gruppe „{name}“ entfernen?': 'Remove group “{name}”?',
-  'Die Marker-Paare werden aus der Konfiguration genommen. Es steht kein Eintrag darin, es geht also nichts offline. Danach lässt sich in dieser Gruppe nichts mehr anlegen.':
-    'The marker pairs are taken out of the configuration. There is no entry in them, so nothing goes offline. Afterwards nothing more can be created in this group.',
+  'Die Gruppe ist leer, es geht also nichts offline.':
+    'The group is empty, so nothing goes offline.',
   'Die Gruppe konnte nicht entfernt werden.': 'The group could not be removed.',
   'Gruppe nicht gefunden': 'Group not found',
   'Diese Gruppe gibt es nicht': 'This group does not exist',
-  'In der Konfiguration steht kein Marker-Block {slug}. Entweder wurde die Gruppe entfernt, oder die Konfiguration ließ sich nicht lesen. Der Zustand von HAProxy steht in der {overview}.':
-    'The configuration has no marker block {slug}. Either the group was removed or the configuration could not be read. The {overview} shows the state of HAProxy.',
+  'Die Gruppe {slug} gibt es nicht mehr, oder die Konfiguration ließ sich nicht lesen. Der Zustand von HAProxy steht in der {overview}.':
+    'The group {slug} no longer exists, or the configuration could not be read. The {overview} shows the state of HAProxy.',
   'Strix ist über ein Ziel dieser Gruppe erreichbar ({url})': 'Strix is reachable through a target in this group ({url})',
   'Ziele suchen…': 'Search targets…',
   'Ziele suchen': 'Search targets',
@@ -145,12 +145,12 @@ export const proxyPages: Dictionary = {
   'Antwortzeiten': 'Response times',
   'Gleitende Mittel über die letzten 1024 Antworten, wie HAProxy sie führt, keine Summen.':
     'Moving averages over the last 1024 responses, as HAProxy keeps them, not totals.',
-  'Aus den Backends: ein Frontend hat kein Ziel und misst deshalb keine Antwortzeit. Nach Anfragen gewichtet, damit ein Dienst mit drei Aufrufen die Kurve nicht so weit zieht wie einer mit zehntausend.':
-    'From the backends: a frontend has no target and therefore measures no response time. Weighted by requests, so a service with three requests does not pull the curve as far as one with ten thousand.',
+  'So lange brauchen die Ziele im Mittel für eine Antwort. Ziele mit vielen Anfragen zählen mehr.':
+    'How long the targets take to respond on average. Targets with many requests count more.',
   'Momentanwert zum Zeitpunkt jeder Probe, nicht der Höchstwert dazwischen.': 'The value at the time of each sample, not the peak in between.',
   'Fehler, Abweisungen, Wiederholungen': 'Errors, denials, retries',
-  'Abgewiesen heißt: von einer Regel gestoppt, etwa der Sperre auf Admin-Adressen. Wiederholt heißt: HAProxy hat es an einem anderen Ziel erneut versucht. Das kennt nur ein Backend. Fehler und Abweisungen sind die Eingangs- und die Zielseite zusammengezählt.':
-    'Denied means stopped by a rule, such as the lock to admin addresses. Retried means HAProxy tried again at another target. Only a backend knows that. Errors and denials add up the frontend and the backend side.',
+  'Abgewiesen heißt: von einer Regel gestoppt, etwa der Sperre auf Admin-IPs. Wiederholt heißt: das erste Ziel antwortete nicht, HAProxy hat ein anderes versucht.':
+    'Rejected means stopped by a rule, such as the admin IP lock. Retried means the first target did not respond and HAProxy tried another.',
   'Zugriffe je Stunde': 'Requests per hour',
   'Aus dem Access-Log, {from} bis {to}.': 'From the access log, {from} to {to}.',
   'Aus dem Access-Log.': 'From the access log.',
@@ -178,8 +178,8 @@ export const proxyPages: Dictionary = {
   'Womit angefragt wurde.': 'How the requests were made.',
   'Ohne Abfrageteil, sonst wäre jede Suche ein eigener Pfad.': 'Without the query string, otherwise every search would be its own path.',
   'Dieser Dienst im Log': 'This service in the log',
-  'Eine andere Zählung als die Zeitreihe oben: hier zählt jede Zeile im gelesenen Fenster, dort HAProxys eigener Zähler über den gewählten Zeitraum. Zwei verschiedene Zahlen sind hier normal und kein Widerspruch.':
-    'A different count than the time series above: here every line in the window that was read counts, there HAProxy’s own counter over the selected period. Two different numbers are normal here and not a contradiction.',
+  'Gezählt aus dem Log. Die Kurven oben zählt HAProxy selbst, deshalb können die Zahlen abweichen.':
+    'Counted from the log. The charts above are counted by HAProxy itself, so the numbers can differ.',
   'Übertragen': 'Transferred',
   'Erfolgreich (2xx)': 'Successful (2xx)',
   'Weitergeleitet (3xx)': 'Redirected (3xx)',
@@ -187,10 +187,10 @@ export const proxyPages: Dictionary = {
   'Noch keine Messwerte': 'No measurements yet',
   'Die Zeitreihe wird jede Minute erfasst. Nach dem Start von Strix steht der erste Punkt nach zwei Runden: eine einzelne Probe ist ein Zählerstand, kein Zeitraum.':
     'The time series is collected every minute. After Strix starts, the first point appears after two rounds: a single sample is a counter reading, not a period.',
-  'Anfragen der letzten Stunde, je Backend.':
-    'Requests in the last hour, per backend.',
-  'Anfragen der letzten {count} Stunden, je Backend.':
-    'Requests in the last {count} hours, per backend.',
+  'Anfragen der letzten Stunde, je Ziel.':
+    'Requests in the last hour, per target.',
+  'Anfragen der letzten {count} Stunden, je Ziel.':
+    'Requests in the last {count} hours, per target.',
 
   // Zertifikate (`zertifikate/page.tsx`)
   'Die Zertifikate konnten nicht geladen werden.': 'The certificates could not be loaded.',
@@ -233,21 +233,22 @@ export const proxyPages: Dictionary = {
   'Einstellungen speichern': 'Save settings',
   'Ohne HAProxy gibt es hier nichts einzustellen. Sein Zustand steht in der {overview}.':
     'Without HAProxy there is nothing to configure here. The {overview} shows its state.',
-  'In der Konfiguration steht keine Zeile {marker}. Ohne sie ist nicht bestimmbar, wo die globalen Einstellungen hingehören. Hier wird deshalb nichts angeboten.':
-    'The configuration has no line {marker}. Without it, there is no way to tell where the global settings belong, so nothing is offered here.',
+  'Die globalen Einstellungen lassen sich hier nicht bearbeiten, weil die Konfiguration von Hand geändert wurde.':
+    'The global settings cannot be edited here because the configuration was changed by hand.',
   'HTTPS-Einstellungen': 'HTTPS settings',
-  'Die Zeilen unter {marker}, eine je Feld. Sie gelten für jeden Dienst und werden so übernommen, wie sie hier stehen.':
-    'The lines below {marker}, one per field. They apply to every service and are applied exactly as they appear here.',
-  'Zeile hinzufügen': 'Add line',
-  'Jede Zeile geht unverändert in die Konfiguration. Geprüft wird sie von HAProxy selbst ({check}). Ist etwas daran falsch, wird nichts eingesetzt und der Fehler steht im Protokoll des Vorgangs. Kommentare und Zeilen wie {backend} gehen hier nicht: sie würden den Block beenden, und alles darunter stünde danach außerhalb.':
-    'Each line goes into the configuration unchanged. HAProxy itself checks it ({check}). If something is wrong, nothing is applied and the error appears in the task log. Comments and lines like {backend} do not work here: they would end the block, and everything below would then be outside it.',
+  'Einstellungen, die auf diesem Reverse-Proxy für alle Ziele gelten.':
+    'Settings that apply to every target on this reverse proxy.',
+  'Einstellung hinzufügen':
+    'Add setting',
+  'Für Fortgeschrittene: hier stehen Anweisungen für HAProxy. Strix prüft sie vor dem Übernehmen. Ist etwas falsch, ändert sich nichts.':
+    'For advanced users: these are instructions for HAProxy. Strix checks them before applying. If something is wrong, nothing changes.',
   'Admin-IPs': 'Admin IPs',
   'Gesperrt sind gerade: {services}. Solange das so ist, lässt sich die Liste nicht leeren.':
     'Currently locked: {services}. While that is the case, the list cannot be emptied.',
   'Kein Ziel ist gesperrt. Gesperrt wird im Menü auf der Karte eines Ziels.':
     'No entry is locked. The lock is on the card of each target.',
-  '{acl} steht mehr als einmal in der Konfiguration. HAProxy verodert die Zeilen; sie hier zu einer zusammenzuschreiben wäre eine Änderung, die niemand angefordert hat.':
-    '{acl} appears more than once in the configuration. HAProxy combines the lines with OR; merging them into one here would be a change nobody asked for.',
+  'Die Admin-IPs stehen mehrfach in der Konfiguration und lassen sich deshalb hier nicht bearbeiten.':
+    'The admin IPs appear more than once in the configuration, so they cannot be edited here.',
   'DNS-Zugangsdaten für Wildcards': 'DNS credentials for wildcards',
   'Eine Wildcard gibt es nur über DNS-01, und eine interne Installation stellt jedes Zertifikat so aus. Die Zugangsdaten liegen in der Konfiguration von {acme} und werden dort für jede Erneuerung wiederverwendet. Anzeigen lassen sie sich danach nicht mehr.':
     'A wildcard is only available over DNS-01, and an internal installation issues every certificate that way. The credentials are stored in the {acme} configuration and reused there for every renewal. They cannot be displayed afterwards.',
@@ -277,7 +278,8 @@ export const proxyPages: Dictionary = {
   'Stand des Vorgangs: status, phase, steps': 'state of the task: status, phase, steps',
   'Gruppe anlegen → { runs }': 'create group → { runs }',
   'Gruppe entfernen, nur wenn sie leer ist': 'remove group, only if it is empty',
-  'HTTPS-Zeilen und die Admin-Adressliste': 'HTTPS lines and the admin address list',
+  'Globale Einstellungen und die Admin-Adressliste':
+    'Global settings and the admin address list',
   'der einzige Teil-Patch der API': 'the only partial patch in the API',
   'was acme.sh führt, samt „benutzt von“': 'what acme.sh keeps, including “used by”',
   'Die Schlüssel konnten nicht geladen werden.': 'The keys could not be loaded.',
@@ -352,15 +354,15 @@ export const proxyPages: Dictionary = {
   'Importieren': 'Import',
   'Der Import ließ sich nicht starten.': 'The import could not be started.',
   'Import nicht gestartet': 'Import not started',
-  'Einträge aus einer bestehenden haproxy.cfg übernehmen.':
-    'Take over entries from an existing haproxy.cfg.',
+  'Ziele aus einem bestehenden HAProxy übernehmen.':
+    'Take over targets from an existing HAProxy.',
   'Eine haproxy.cfg als Text, höchstens 1 MB. Sie wird nur gelesen und nirgends gespeichert. Übernommen wird erst, was Sie in der Vorschau auswählen und importieren.':
     'A haproxy.cfg as text, at most 1 MB. It is only read and stored nowhere. Only what you select in the preview and import is taken over.',
   'Oder den Text einfügen': 'Or paste the text',
   'Vorschau berechnen': 'Compute preview',
   'Der Text hat sich geändert. Die Vorschau gilt noch für den vorigen.': 'The text has changed. The preview still belongs to the previous one.',
-  'Globale Abschnitte (global, defaults), TLS-Einstellungen und die bind-Zeilen der Frontends werden nicht übernommen: Strix bringt eigene mit. Übernommen werden Domains, Ziele und TCP-Ports, und nur, wo sie sich in Strix genauso verhalten wie bisher.':
-    'Global sections (global, defaults), TLS settings, and the bind lines of the frontends are not taken over: Strix brings its own. Domains, targets, and TCP ports are taken over, and only where they behave in Strix exactly as before.',
+  'Übernommen werden Domains, Ziele und TCP-Ports, soweit sie sich in Strix genauso verhalten wie bisher. Verschlüsselung und Grundeinstellungen bringt Strix selbst mit.':
+    'Domains, targets and TCP ports are taken over as long as they behave in Strix exactly as before. Strix brings its own encryption and base settings.',
   'acme.sh fehlt. Ohne lässt sich kein Zertifikat ausstellen, und kein Eintrag mit Domain ist übernehmbar. Der Zustand steht in der {overview}.':
     'acme.sh is missing. Without it, no certificate can be issued, and no entry with a domain can be imported. The {overview} shows the state.',
   'Bestehende Zertifikate werden nicht übernommen, sondern neu ausgestellt: jeder Eintrag mit Domain bekommt sein Zertifikat wie beim Anlegen im Dialog.':
@@ -384,8 +386,8 @@ export const proxyPages: Dictionary = {
   'Vorschau': 'Preview',
   '{ready} von {total} übernehmbar': '{ready} of {total} importable',
   'Die Kennung vergibt der Server beim Anlegen': 'The server assigns the identifier on creation',
-  'In dem Text steht kein Frontend mit Domains und kein TCP-Port, den Strix übernehmen könnte.':
-    'The text contains no frontend with domains and no TCP port that Strix could take over.',
+  'In dem Text stehen keine Domains und keine TCP-Ports, die Strix übernehmen könnte.':
+    'The text contains no domains or TCP ports that Strix could take over.',
   'Alle übernehmbaren': 'All importable',
   'Alle übernehmbaren auswählen': 'Select all importable',
   'Art': 'Kind',
@@ -441,8 +443,8 @@ export const proxyPages: Dictionary = {
   'Zertifizierungsstelle ersetzen': 'Replace certificate authority',
   'HAProxy lädt danach neu. Ziele, deren Zertifikat die neue Datei nicht bestätigt, sind dann nicht mehr erreichbar (503): {list}.':
     'HAProxy reloads afterwards. Targets whose certificate the new file does not confirm are then no longer reachable (503): {list}.',
-  'Unter diesem Namen wählen Sie die Stelle am Ziel aus. Kleinbuchstaben, Ziffern und Bindestriche, höchstens 40 Zeichen. Er wird zum Dateinamen, steht in haproxy.cfg und lässt sich danach nicht ändern.':
-    'You pick the authority on a target by this name. Lowercase letters, digits and hyphens, up to 40 characters. It becomes the file name, is written to haproxy.cfg and cannot be changed afterwards.',
+  'Unter diesem Namen wählen Sie die Stelle am Ziel aus. Kleinbuchstaben, Ziffern und Bindestriche, höchstens 40 Zeichen. Danach lässt er sich nicht ändern.':
+    'You select the authority at the target by this name. Lowercase letters, digits and hyphens, up to 40 characters. It cannot be changed later.',
   'Zertifikat der Zertifizierungsstelle (PEM)': 'Certificate of the certificate authority (PEM)',
   'Das Zertifikat der Stelle, die die Zertifikate Ihrer Ziele ausstellt. Stellt eine Zwischenstelle aus, fügen Sie Root und Zwischenstelle hintereinander ein. Kein privater Schlüssel: der gehört nicht auf diesen Server. Ein selbst signiertes Zertifikat eines Ziels geht auch, dann nimmt HAProxy genau dieses an.':
     'The certificate of the authority that issues the certificates of your targets. If an intermediate issues them, paste root and intermediate one after the other. No private key: it does not belong on this server. A self-signed certificate of a target works too, HAProxy then accepts exactly that one.',
@@ -485,22 +487,24 @@ export const proxyPages: Dictionary = {
   "Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Strix nicht gespeichert.": "Unencrypted, HAProxy asks for no password when loading. It goes straight into the file on the server and is not stored in Strix.",
 
   // Grundkonfiguration (`components/reverse-proxy/BaseConfigPanel.tsx`)
-  'Ausgewählte Zeilen übernehmen?': 'Apply the selected lines?',
-  '{count} Zeile wird in haproxy.cfg geschrieben. HAProxy prüft die Datei vorher und lädt danach neu. Scheitert das, bleibt die bisherige Fassung stehen.':
-    '{count} line will be written to haproxy.cfg. HAProxy checks the file first and reloads afterwards. If that fails, the previous version stays in place.',
-  '{count} Zeilen werden in haproxy.cfg geschrieben. HAProxy prüft die Datei vorher und lädt danach neu. Scheitert das, bleibt die bisherige Fassung stehen.':
-    '{count} lines will be written to haproxy.cfg. HAProxy checks the file first and reloads afterwards. If that fails, the previous version stays in place.',
+  'Vorgaben übernehmen?':
+    'Apply defaults?',
+  '{count} Einstellung wird angepasst. Klappt etwas nicht, bleibt der bisherige Stand.':
+    '{count} setting will be changed. If anything fails, the previous state stays.',
+  '{count} Einstellungen werden angepasst. Klappt etwas nicht, bleibt der bisherige Stand.':
+    '{count} settings will be changed. If anything fails, the previous state stays.',
   'Übernehmen': 'Apply',
   'Übernehmen fehlgeschlagen': 'Apply failed',
   'Grundkonfiguration': 'Base configuration',
   'Übernommen, geprüft und HAProxy neu geladen.': 'Applied, checked and HAProxy reloaded.',
-  'Strix schreibt die Grundkonfiguration nur, wenn haproxy.cfg fehlt. Neue Vorgaben kommen bei einer bestehenden Installation deshalb nicht von selbst an. Verglichen werden global, defaults und die beiden Frontends, ohne die Bereiche der Gruppen und ohne die Einstellungen auf dieser Seite.':
-    'Strix writes the base configuration only when haproxy.cfg is missing. New defaults therefore do not reach an existing installation on their own. Compared are global, defaults and the two frontends, without the group sections and without the settings on this page.',
-  'Wo haproxy.cfg von den Vorgaben von Strix abweicht.': 'Where haproxy.cfg differs from the Strix defaults.',
+  'Neue Strix-Versionen bringen manchmal bessere Vorgaben für HAProxy mit. Hier sehen Sie, wo Ihre Einstellungen davon abweichen, und übernehmen, was Sie möchten.':
+    'New Strix versions sometimes come with better defaults for HAProxy. Here you see where your settings differ and apply what you like.',
+  'Wo Ihre Einstellungen von den Empfehlungen von Strix abweichen.':
+    'Where your settings differ from what Strix recommends.',
   'Ausgewählte übernehmen': 'Apply selected',
   'Der Abgleich konnte nicht geladen werden.': 'The comparison could not be loaded.',
-  'Nicht gefunden: {sections}. Diese Abschnitte werden nicht abgeglichen und nicht angelegt.':
-    'Not found: {sections}. These sections are neither compared nor created.',
+  'Diese Teile fehlen in Ihrer Konfiguration und werden nicht verglichen: {sections}.':
+    'These parts are missing from your configuration and are not compared: {sections}.',
   'Die Datei entspricht der Grundkonfiguration von Strix.': 'The file matches the Strix base configuration.',
   'Vorschlag': 'Proposed',
   'In der Datei': 'In the file',
@@ -525,8 +529,8 @@ export const proxyPages: Dictionary = {
     '1 minute',
   '10 Minuten':
     '10 minutes',
-  'Der Block {marker} steht nicht so in der Konfiguration, wie Strix ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet, damit keine Änderung von Hand verloren geht.':
-    'The {marker} block in the configuration is not the way Strix writes it. It stays in effect but is not edited here, so no manual change gets lost.',
+  'Dieser Schutz wurde von Hand geändert. Er wirkt weiter, lässt sich hier aber nicht bearbeiten.':
+    'This protection was changed by hand. It still works but cannot be edited here.',
   'Gesperrte Adressen':
     'Blocked addresses',
   'IPs oder Netze, die keinen Dienst erreichen. Gilt auch für Admin-IPs.':
@@ -557,12 +561,12 @@ export const proxyPages: Dictionary = {
     'Period',
   'Eine Seite lädt beim ersten Aufruf oft hundert Dateien und mehr, und mehrere Menschen hinter einem Anschluss teilen sich eine Adresse.':
     'A page often loads a hundred files or more on first visit, and several people behind one connection share an address.',
-  'Gilt im HTTPS-Frontend für jeden Dienst. Ihre Adresse ist {ip} ({country}). Eine Sperre, die Sie selbst träfe, wird abgelehnt.':
-    'Applies to every service in the HTTPS frontend. Your address is {ip} ({country}). A block that would hit you is refused.',
-  'Gilt im HTTPS-Frontend für jeden Dienst. Ihre Adresse ist {ip}. Eine Sperre, die Sie selbst träfe, wird abgelehnt.':
-    'Applies to every service in the HTTPS frontend. Your address is {ip}. A block that would hit you is refused.',
-  'Gilt im HTTPS-Frontend für jeden Dienst. Eine Sperre, die Sie selbst träfe, wird abgelehnt.':
-    'Applies to every service in the HTTPS frontend. A block that would hit you is refused.',
+  'Gilt für alle Websites. Ihre Adresse ist {ip} ({country}), sich selbst können Sie nicht aussperren.':
+    'Applies to every website. Your address is {ip} ({country}); you cannot lock yourself out.',
+  'Gilt für alle Websites. Ihre Adresse ist {ip}, sich selbst können Sie nicht aussperren.':
+    'Applies to every website. Your address is {ip}; you cannot lock yourself out.',
+  'Gilt für alle Websites. Sich selbst können Sie nicht aussperren.':
+    'Applies to every website. You cannot lock yourself out.',
   '{country} entfernen': 'Remove {country}',
   'Gesperrte Länder ({count})': 'Blocked countries ({count})',
   'DNS-Zugangsdaten': 'DNS credentials',

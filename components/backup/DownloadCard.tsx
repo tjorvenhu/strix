@@ -131,7 +131,7 @@ export default function DownloadCard({ available }: { available: boolean }) {
           <FileCode size={20} strokeWidth={1.5} />
           <div>
             <strong>{t('Nur die HAProxy-Konfiguration')}</strong>
-            <span>{t('Die Datei haproxy.cfg, wie sie gerade gilt. Ohne Zertifikate.')}</span>
+            <span>{t('Alles, was HAProxy braucht, um ohne Strix zu laufen: Konfiguration, Zertifikate, Fehlerseiten und Listen.')}</span>
           </div>
           <button type="button" className="btn btn-secondary" disabled={config} onClick={() => void downloadConfig()}>
             {config ? <Loader2 size={16} className="spin" /> : <Download size={16} />}

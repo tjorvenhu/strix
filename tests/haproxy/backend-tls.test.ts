@@ -629,11 +629,11 @@ describe('Prüfen und Umformen', () => {
 
   it('nimmt HTTPS bei einer Weiterleitung nicht an', () => {
     const redirect = { ...INPUT, servers: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: false, permanent: false } };
-    expect(de(validateCreateInput(redirect))).toMatch(/Weiterleitung hat keine/);
+    expect(de(validateCreateInput(redirect))).toMatch(/Weiterleitung hat kein HTTPS/);
     expect(validateCreateInput({ ...redirect, backendTls: 'off' })).toBeNull();
     // Die Route biegt es wie `balance` auf den neutralen Wert.
     expect(readServiceInput({ redirect: { to: 'https://example.org' }, backendTls: 'verify' }).backendTls).toBe('off');
-    expect(de(validateCreateInput({ ...redirect, backendTls: 'ca:intern-root' }))).toMatch(/Weiterleitung hat keine/);
+    expect(de(validateCreateInput({ ...redirect, backendTls: 'ca:intern-root' }))).toMatch(/Weiterleitung hat kein HTTPS/);
   });
 
   it('kennt die Grenze für @system-ca', () => {

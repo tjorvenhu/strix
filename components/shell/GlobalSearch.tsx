@@ -55,7 +55,7 @@ export default function GlobalSearch() {
 
   return (
     <SharedGlobalSearch
-      placeholder={t('Seiten, Domains, Dienste, Backend-Adressen')}
+      placeholder={t('Seiten, Domains, Ziele')}
       minLength={SEARCH_MIN_LENGTH}
       localGroups={localGroups}
       search={search}

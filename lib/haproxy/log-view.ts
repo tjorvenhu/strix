@@ -80,6 +80,9 @@ export function tailCommand(path: string, lines: number): string {
  * Zerlegen
  * ══════════════════════════════════════════════════════════════════════ */
 
+/** Warum die Schutzregeln anschlugen: Sperrliste, Angriffsmuster, Sperre auf Zeit. */
+export type ShieldMark = 'liste' | 'muster' | 'sperre';
+
 export type LogLevel = 'notice' | 'warning' | 'alert';
 
 interface EntryBase {
@@ -99,6 +102,8 @@ export interface RequestEntry extends EntryBase {
   /** `null` bei `<BADREQ>` und einer Anfrage ohne Zeile. */
   method: string | null;
   path: string | null;
+  /** Der Name aus der Anfrage. Nur über HTTP/2 und 3 steht er im Log. */
+  host: string | null;
   /** `null`, wenn HAProxy -1 schreibt: es kam keine Antwort. */
   status: number | null;
   /** Gesamtdauer in ms (`Ta`). `null` bei -1. */
@@ -106,6 +111,8 @@ export interface RequestEntry extends EntryBase {
   bytes: number | null;
   /** Wie die Sitzung endete, `----` ist der Normalfall. */
   termination: string;
+  /** Der Vermerk der Schutzregeln (`shieldLines`), auch wo nur gemeldet wurde. */
+  mark: ShieldMark | null;
 }
 
 export interface TcpEntry extends EntryBase {
@@ -145,7 +152,9 @@ const MIRROR_HEAD = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) haproxy: 
 const SYSLOG_HEAD = /^[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \S+ haproxy(?:\[\d+\])?: /;
 
 const HTTP_LINE =
-  /^(\S+) \[([^\]]+)\] (\S+) (\S+) (\S+) (-?\d+) \+?(-?\d+) \S+ \S+ (\S+) \S+ \S+(?: \{.*?\})*(?: "(.*)")?\s*$/;
+  /^(\S+) \[([^\]]+)\] (\S+) (\S+) (\S+) (-?\d+) \+?(-?\d+) \S+ \S+ (\S+) \S+ \S+((?: \{.*?\})*)(?: "(.*)")?\s*$/;
+
+const MARK = /[{|](liste|muster|sperre)[}|]/;
 
 const TCP_LINE = /^(\S+) \[([^\]]+)\] (\S+) (\S+) (-?\d+\/-?\d+\/\+?-?\d+) \+?(-?\d+) (\S{2}) \S+ \S+\s*$/;
 
@@ -217,12 +226,16 @@ function frontendName(field: string): string {
   return field.endsWith('~') ? field.slice(0, -1) : field;
 }
 
-function parseRequestLine(request: string | undefined): { method: string | null; path: string | null } {
-  if (!request) return { method: null, path: null };
-  if (request === '<BADREQ>') return { method: null, path: request };
+/** Über HTTP/2 und 3 schreibt HAProxy die ganze Adresse, über HTTP/1.1 nur den Pfad. */
+const FULL_ADDRESS = /^https?:\/\/([^/?]+)(.*)$/;
+
+function parseRequestLine(request: string | undefined): { method: string | null; host: string | null; path: string | null } {
+  if (!request) return { method: null, host: null, path: null };
+  if (request === '<BADREQ>') return { method: null, host: null, path: request };
   const parts = request.split(' ');
-  if (parts.length === 1) return { method: null, path: parts[0] };
-  return { method: parts[0] || null, path: parts[1] || null };
+  if (parts.length === 1) return { method: null, host: null, path: parts[0] };
+  const full = FULL_ADDRESS.exec(parts[1] ?? '');
+  return { method: parts[0] || null, host: full?.[1] ?? null, path: full ? full[2] || '/' : parts[1] || null };
 }
 
 /** Eine Zeile der Datei. Leere Zeilen liefern `null`. */
@@ -254,11 +267,12 @@ export function parseLogLine(raw: string): LogEntry | null {
       frontend: frontendName(http[3]),
       backend,
       server,
-      ...parseRequestLine(http[9]),
+      ...parseRequestLine(http[10]),
       status: status >= 100 ? status : null,
       durationMs: totalTime(http[5]),
       bytes: count(http[7]),
       termination: http[8],
+      mark: (MARK.exec(http[9])?.[1] ?? null) as ShieldMark | null,
     };
   }
 

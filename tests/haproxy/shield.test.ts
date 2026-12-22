@@ -47,6 +47,7 @@ describe('Schutzregeln in haproxy.cfg', () => {
     ['Sperrlisten', settings({ lists: ['spamhaus', 'tor'] })],
     ['Bots bei Andrang', settings({ bot: 'surge', surgeRate: 350, difficulty: 'hard' })],
     ['Bots immer, mit Pfaden', settings({ bot: 'always', freePaths: ['/api/', '/hook'] })],
+    ['Ausnahmen für Adressen', settings({ probes: 'block', freeIps: ['203.0.113.7', '10.0.0.0/8', '2001:db8::/32'] })],
     ['alles', settings({ probes: 'block', ban: { hits: 3, duration: '10m' }, bot: 'always', difficulty: 'easy', guard: { logins: null, scans: 60, duration: '10m' }, lists: ['attackers'] })],
   ];
 
@@ -219,6 +220,9 @@ describe('Eingabe', () => {
     [settings({ freePaths: ['/%[src]'] }), /Pfad/],
     [settings({ freePaths: ['/'] }), /jede Anfrage/],
     [settings({ freePaths: ['/a', '/a'] }), /doppelt/],
+    [settings({ freeIps: ['203.0.113.300'] }), /Adresse/],
+    [settings({ freeIps: ['10.0.0.1 } deny'] }), /Adresse/],
+    [settings({ freeIps: ['10.0.0.1', '10.0.0.1'] }), /doppelt/],
     [settings({ ban: { hits: 5, duration: '1h' } }), /nur, wenn/],
     [settings({ probes: 'block', ban: { hits: 1, duration: '1h' } }), /Treffern/],
     [settings({ surgeRate: 1.5 }), /Schwellwert/],

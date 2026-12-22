@@ -339,8 +339,8 @@ function UnhealthyTargets({ proxy }: { proxy: SystemProxy }) {
       <div className="strix-flag-body">
         <strong>
           {plural(proxy.unhealthy.length, {
-            one: 'Ein Ziel erreicht sein Backend nicht.',
-            other: '{count} Ziele erreichen ihr Backend nicht.',
+            one: 'Ein Ziel antwortet nicht.',
+            other: '{count} Ziele antworten nicht.',
           })}
         </strong>
         <span>
@@ -747,7 +747,7 @@ export default function DashboardPage() {
         <div className="alert alert-danger sys-block strix-flag">
           <AlertTriangle size={16} strokeWidth={1.5} />
           <div className="strix-flag-body">
-            <strong>{t('Der Docker-Socket ist nicht erreichbar.')}</strong>
+            <strong>{t('Strix erreicht Docker nicht.')}</strong>
             <span>
               {t(
                 'Ohne ihn kann Strix den Zustand von HAProxy nicht lesen, die Konfiguration nicht prüfen und keine Updates einspielen.'
@@ -840,7 +840,7 @@ export default function DashboardPage() {
               <Kpi
                 href="/reverse-proxy"
                 icon={<Unplug size={16} strokeWidth={1.5} />}
-                label={t('Backend nicht erreichbar')}
+                label={t('Ziel nicht erreichbar')}
                 value={unhealthyCount}
                 sub={proxy.checked ? t('von {count} geprüften', { count: formatNumber(locale, proxy.checked) }) : undefined}
                 tone={proxy.down ? 'danger' : proxy.partial ? 'warning' : proxy.checked ? 'ok' : undefined}

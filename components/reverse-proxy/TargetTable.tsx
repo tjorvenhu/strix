@@ -54,7 +54,8 @@ export function managedCount(proxy: ProxyRow): number {
  * (das der Oberfläche) steht ohne sie da.
  */
 export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups: ScopePage[] }) {
-  const { t, plural } = useT();
+  const translator = useT();
+  const { t, plural } = translator;
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState('');
 
@@ -137,7 +138,7 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
             const state = service
               ? healthBadge(service, row.health, t)
               : { key: 'health', label: t(HEALTH_BADGES[row.health].label), tone: HEALTH_BADGES[row.health].tone, icon: <span className="dot" /> };
-            const locks = service ? protectionBadges(service, proxy, t) : [];
+            const locks = service ? protectionBadges(service, proxy, translator) : [];
             return (
               <tr key={row.id}>
                 <td data-label="primary">

@@ -6,6 +6,7 @@ import { ShellFrame, ShellPageSkeleton, ShellSidebarSkeleton } from "../shell/Sh
 import { ToastProvider } from "./Toast"
 import { ConfirmProvider } from "./ConfirmDialog"
 import { ExitLayer } from "./ExitLayer"
+import { FlowLayer } from "./FlowLayer"
 import { useT } from "@/lib/i18n/react"
 
 /** Was der Rahmen von einer Sitzung braucht. Weitere Felder legt `SessionData` in `lib/types.ts` fest. */
@@ -138,6 +139,7 @@ export function ToolShell<S extends ToolSession>({
             {children}
           </ShellFrame>
           <ExitLayer />
+          <FlowLayer />
         </ConfirmProvider>
       </ToastProvider>
     </ToolContext.Provider>

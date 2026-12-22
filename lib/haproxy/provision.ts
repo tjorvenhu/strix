@@ -78,6 +78,8 @@ import {
   validateGlobalSettings,
 } from './config';
 import { ADMIN_ACL } from './config';
+import { ACCESS_MARKER, INHERIT_USERS, syncAccess, usesUserLock } from './user-lock';
+import { accessContext } from '../auth/site-access';
 import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, usesShieldFiles } from './shield';
 import { ensureBlocklists, fetchBlocklist } from './blocklist-fetch';
 import { renderBotPage } from './bot-page';
@@ -1120,6 +1122,12 @@ export function assertNothingShadowed(before: string, after: string, id: string,
 function assertLockSupported(server: Server, probe: ProxyProbe, input: CreateServiceInput): void {
   // `INHERIT_LOCK` verlangt nichts: steht dort schon eine Passwortsperre, läuft
   // sie auf dieser Maschine bereits, und sonst bleibt es bei den Admin-IPs.
+  const users = Boolean(input.userLock) && input.userLock !== INHERIT_USERS;
+  if (users && supportsPasswordLock(probe.version) === false) {
+    throw new ApiError(
+      msg('Die Anmeldung vor einer Website braucht HAProxy 2.4 oder neuer. Hier läuft {version}.', { version: String(probe.version) })
+    );
+  }
   if (input.passwordLock === null || input.passwordLock === INHERIT_LOCK) return;
   if (supportsPasswordLock(probe.version) === false) {
     throw new ApiError(
@@ -1128,6 +1136,15 @@ function assertLockSupported(server: Server, probe: ProxyProbe, input: CreateSer
         { version: String(probe.version) }
       )
     );
+  }
+}
+
+/** Ein Konto, das es nicht gibt, fiele beim Schreiben still heraus, und niemand käme durch. */
+async function assertUsersExist(input: CreateServiceInput): Promise<void> {
+  if (!input.userLock || input.userLock === INHERIT_USERS) return;
+  const { generations } = await accessContext();
+  if (input.userLock.users.some((id) => !generations.has(id))) {
+    throw new ApiError(msg('Einen der ausgewählten Benutzer gibt es nicht mehr. Bitte die Auswahl prüfen.'), 409);
   }
 }
 
@@ -1203,6 +1220,8 @@ async function stageAndCheck(
     const shield = await ensureShieldFiles(ssh, text);
     if (!shield.ok) return shield;
   }
+  // Wer durch darf, hängt am heutigen Stand seines Kontos: ein neues Passwort meldet ab.
+  if (usesUserLock(text) || text.includes(ACCESS_MARKER)) text = syncAccess(text, await accessContext());
   const countries = geoBlockCountries(text);
   if (countries.length > 0) {
     const lists = await ensureGeoBlockFiles(ssh, countries);
@@ -1653,6 +1672,7 @@ export async function createService(
     }
     const plan = await assertIssuable(ssh, probe, input.domains, challenge);
     assertLockSupported(server, probe, input);
+    await assertUsersExist(input);
     assertTlsSupported(probe, input);
     await assertCasPresent(ssh, input);
 
@@ -1870,6 +1890,7 @@ export async function updateService(
     }
 
     assertLockSupported(server, probe, input);
+    await assertUsersExist(input);
     assertTlsSupported(probe, input);
     await assertCasPresent(ssh, input);
 
@@ -1993,7 +2014,7 @@ export async function updateService(
 /** Ein Dienst, den Strix nicht angelegt hat: ohne erkennbares Schema kein Entfernen. */
 function serviceNotRemovable(id: string): Message {
   return msg(
-    '"{id}" wurde nicht über Strix angelegt und lässt sich hier nicht entfernen. ACL, Weiche oder Backend folgen nicht dem erwarteten Schema.',
+    '„{id}“ wurde nicht über Strix angelegt und lässt sich hier nicht entfernen.',
     { id }
   );
 }
@@ -2002,10 +2023,10 @@ function serviceNotRemovable(id: string): Message {
 function serviceNotEditable(id: string, extras: string[]): Message {
   return extras.length > 0
     ? msg(
-        '"{id}" lässt sich nicht bearbeiten. Der Backend-Block enthält Einstellungen, die dieses Formular nicht abbildet: {extras}. Sie gingen beim Speichern verloren.',
+        '„{id}“ enthält von Hand ergänzte Einstellungen und lässt sich hier nicht bearbeiten: {extras}. Sie gingen beim Speichern verloren.',
         { id, extras: extras.join(', ') }
       )
-    : msg('"{id}" lässt sich nicht bearbeiten. ACL, Weiche oder Backend folgen nicht dem erwarteten Schema.', { id });
+    : msg('„{id}“ wurde von Hand geändert und lässt sich hier nicht bearbeiten.', { id });
 }
 
 async function readableProbe(server: Server): Promise<ProxyProbe> {
@@ -2047,6 +2068,7 @@ export async function precheckCreate(
   }
   await assertIssuable(await getSSHConfig(server), probe, input.domains, challenge);
   assertLockSupported(server, probe, input);
+  await assertUsersExist(input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
 
@@ -2093,6 +2115,7 @@ export async function precheckUpdate(
     await assertIssuable(await getSSHConfig(server), probe, input.domains, challenge);
   }
   assertLockSupported(server, probe, input);
+  await assertUsersExist(input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
   assertNothingShadowed(probe.raw, replaceService(probe.raw, oldId, input), input.id, oldId);
@@ -2256,7 +2279,7 @@ export async function uploadCertificate(
     const sameName = uploaded.find((cert) => cert.file === upload.file);
     if (sameName && sameName.file !== replace) {
       throw new ApiError(
-        msg('Unter {file} liegt schon ein hochgeladenes Zertifikat. Ersetzen Sie es über seine Zeile.', { file: upload.file }),
+        msg('Für diese Domain gibt es schon ein hochgeladenes Zertifikat. Ersetzen Sie es in der Liste.', { file: upload.file }),
         409
       );
     }
@@ -2432,7 +2455,7 @@ export async function uploadBackendCa(
     const present = existing.some((ca) => ca.name === upload.name);
     if (present && !replace) {
       throw new ApiError(
-        msg('Unter dem Namen {name} ist schon eine Zertifizierungsstelle hinterlegt. Ersetzen Sie sie über ihre Zeile.', {
+        msg('Unter dem Namen {name} gibt es schon eine Zertifizierungsstelle. Ersetzen Sie sie in der Liste.', {
           name: upload.name,
         }),
         409
@@ -2767,15 +2790,15 @@ export async function deleteStream(
 function notEditable(stream: HaproxyStream): Message {
   return stream.extras.length > 0
     ? msg(
-        '"{id}" lässt sich nicht bearbeiten. Der Abschnitt enthält Einstellungen, die dieses Formular nicht abbildet: {extras}. Sie gingen beim Speichern verloren.',
+        '„{id}“ enthält von Hand ergänzte Einstellungen und lässt sich hier nicht bearbeiten: {extras}. Sie gingen beim Speichern verloren.',
         { id: stream.id, extras: stream.extras.join(', ') }
       )
-    : msg('"{id}" lässt sich nicht bearbeiten. Der Abschnitt folgt nicht dem erwarteten Schema.', { id: stream.id });
+    : msg('„{id}“ wurde von Hand geändert und lässt sich hier nicht bearbeiten.', { id: stream.id });
 }
 
 function notRemovable(stream: HaproxyStream): Message {
   return msg(
-    '"{id}" steht außerhalb der Marker-Blöcke und lässt sich hier nicht entfernen. Wo der Abschnitt anfängt, wäre geraten, und geraten wird an einer Konfiguration nicht, die fremde Ports bedient.',
+    '„{id}“ wurde nicht über Strix angelegt und lässt sich hier nicht entfernen.',
     { id: stream.id }
   );
 }
@@ -2984,6 +3007,24 @@ export async function updateGlobalSettings(
     await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
 
     await steps.phase('installing');
+    await installAndReload(ssh, probe.digest, steps);
+    return { steps: steps.steps };
+  });
+}
+
+/** Die erlaubten Benutzer in der Datei auf den Stand der Konten bringen (`site-access-refresh.ts`). */
+export async function updateSiteAccess(server: Server): Promise<ProvisionResult> {
+  return withProxyLock(server.$id, async () => {
+    const steps = new StepLog();
+    const ssh = await getSSHConfig(server);
+    const probe = await readableProbe(server);
+    const nextConfig = syncAccess(probe.raw, await accessContext());
+    if (nextConfig === probe.raw) return { steps: steps.steps };
+    const staged = await stageAndCheck(ssh, nextConfig);
+    if (!staged.ok) {
+      await steps.push({ label: msgid('Neue Konfiguration prüfen'), ok: false, detail: staged.detail });
+      return { steps: steps.steps };
+    }
     await installAndReload(ssh, probe.digest, steps);
     return { steps: steps.steps };
   });

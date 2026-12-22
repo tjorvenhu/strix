@@ -93,7 +93,7 @@ suite('der Datenteil gegen Postgres', () => {
 
   it('sammelt ein, was ein Hauptknoten weitergibt, mit lesbaren Geheimnissen', async () => {
     ada = (await users.createUser({ email: 'ada@example.org', name: 'Ada', password: PASSWORD })).$id;
-    ben = (await users.createUser({ email: 'ben@example.org', name: 'Ben', password: PASSWORD })).$id;
+    ben = (await users.createUser({ email: 'ben@example.org', name: 'Ben', password: PASSWORD, role: 'website' })).$id;
     const twoFactor = await import('@/lib/two-factor');
     await twoFactor.store2FASecret(ada, TOTP_SECRET);
     await twoFactor.enable2FA((await twoFactor.get2FAConfig(ada))!);
@@ -239,6 +239,8 @@ suite('der Datenteil gegen Postgres', () => {
     expect(tokens).toMatchObject([{ $id: 'tok-1', name: 'deploy', lastUsedAt: expect.any(String), lastUsedIp: '10.0.0.9' }]);
     // Der Zähler eines Passkeys geht nicht zurück.
     expect((await collect.collectData()).accounts.passkeys[0].counter).toBe(7);
+    // Ben ist hier wie dort nur für Websites da.
+    expect((await users.listUsers()).map((user) => [user.$id, user.role]).sort()).toEqual([[ada, 'admin'], [ben, 'website']].sort());
   });
 
   it('fasst beim zweiten Mal nichts an', async () => {

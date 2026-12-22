@@ -35,6 +35,7 @@
  */
 
 import { msg, type Message } from '../i18n/translate';
+import { isValidSourceAddress } from './source-address';
 
 export const SHIELD_MARKER = '# Schutzregeln';
 const BANS_MARKER = '# Schutzregeln: gesperrte Adressen';
@@ -98,6 +99,8 @@ export interface ShieldSettings {
   difficulty: BotDifficulty;
   /** Pfade, für die keine dieser Regeln gilt (Webhooks, Schnittstellen). */
   freePaths: string[];
+  /** Adressen und Netze, für die keine dieser Regeln gilt. */
+  freeIps: string[];
 }
 
 /** Was in der Datei steht, dazu, was Strix selbst beisteuert. */
@@ -120,6 +123,7 @@ export const DEFAULT_SHIELD: ShieldSettings = {
   surgeRate: 200,
   difficulty: 'normal',
   freePaths: [],
+  freeIps: [],
 };
 
 /** Der Vorschlag beim Einschalten der Sperre. Ein Tippfehler in der Adresse sperrt noch niemanden. */
@@ -131,6 +135,8 @@ export const GUARD_LOGINS = { min: 3, max: 1000 } as const;
 export const GUARD_SCANS = { min: 10, max: 10_000 } as const;
 export const SURGE_RATE = { min: 10, max: 100_000 } as const;
 export const FREE_PATHS_MAX = 30;
+/** Eine Zeile in HAProxy fasst 64 Wörter. */
+export const FREE_IPS_MAX = 50;
 
 const clean = (line: string) => line.replace(/\r$/, '').trim();
 const SECTION =
@@ -167,6 +173,7 @@ export function shieldLines(state: ShieldState, admin: string | null, targets: b
   // Die ACL steht immer da: eine Bedingung auf eine unbekannte lehnt HAProxy ab.
   // Der erste Pfad gehört der Prüfung von Let's Encrypt und ähnlichen Diensten.
   out.push(`acl strix_shield_free path_beg ${['/.well-known/', ...state.freePaths].join(' ')}`);
+  if (state.freeIps.length > 0) out.push(`acl strix_shield_free src ${state.freeIps.join(' ')}`);
 
   const hit = `if strix_probe !strix_shield_free${unlessAdmin}`;
   const ban = state.probes === 'block' ? state.ban : null;
@@ -315,12 +322,13 @@ export function guessShield(text: string): ShieldState {
   const range = shieldBlockRange(lines);
   const body = range ? lines.slice(range.start + 1, range.end).map(clean) : [];
 
-  const state: ShieldState = { ...DEFAULT_SHIELD, freePaths: [], lists: [], botKey: null, freeHost: null };
+  const state: ShieldState = { ...DEFAULT_SHIELD, freePaths: [], freeIps: [], lists: [], botKey: null, freeHost: null };
   const has = (needle: string) => body.some((line) => line.includes(needle));
   const find = (pattern: RegExp) => body.map((line) => pattern.exec(line)).find(Boolean) ?? null;
 
   const free = find(/^acl strix_shield_free path_beg (.+)$/);
   state.freePaths = free ? free[1].split(/\s+/).slice(1) : [];
+  state.freeIps = find(/^acl strix_shield_free src (.+)$/)?.[1].split(/\s+/) ?? [];
   if (has('acl strix_probe ')) {
     state.probes = find(/^http-request deny deny_status 403 if strix_probe /) ? 'block' : 'log';
     const hits = find(/^acl strix_banned .* ge (\d+)$/);
@@ -489,6 +497,17 @@ export function validateShield(settings: ShieldSettings): Message | null {
     if (seen.has(path)) return msg('Der Pfad {path} steht doppelt in der Liste.', { path });
     seen.add(path);
   }
+  if (settings.freeIps.length > FREE_IPS_MAX) {
+    return msg('Es gehen höchstens {max} Adressen ohne Prüfung.', { max: FREE_IPS_MAX });
+  }
+  const addresses = new Set<string>();
+  for (const address of settings.freeIps) {
+    if (!isValidSourceAddress(address)) {
+      return msg('Keine gültige Adresse: {address}. Erwartet wird eine IP oder ein Netz wie 10.0.0.0/8.', { address });
+    }
+    if (addresses.has(address)) return msg('Die Adresse {address} steht doppelt in der Liste.', { address });
+    addresses.add(address);
+  }
   return null;
 }
 
@@ -497,6 +516,13 @@ function orderedLists(given: string[]): BlocklistId[] {
   const known = BLOCKLIST_IDS.filter((id) => given.includes(id));
   const unknown = given.filter((id) => !(BLOCKLIST_IDS as readonly string[]).includes(id));
   return [...known, ...(unknown as BlocklistId[])];
+}
+
+/** Eine Liste ganz ersetzen oder nur ergänzen. Was schon dasteht, kommt kein zweites Mal dazu. */
+function patchedList(whole: unknown, added: unknown, current: string[]): string[] {
+  const read = (value: unknown) => (Array.isArray(value) ? value.map((entry) => String(entry).trim()).filter(Boolean) : null);
+  const base = read(whole) ?? current;
+  return [...base, ...(read(added) ?? []).filter((entry, index, all) => !base.includes(entry) && all.indexOf(entry) === index)];
 }
 
 /** Aus einem Request-Rumpf, normalisiert und nicht geprüft. Was fehlt, bleibt, wie es ist. */
@@ -523,9 +549,8 @@ export function readShieldInput(value: unknown, current: ShieldSettings = DEFAUL
     bot: String(raw.bot ?? current.bot) as BotMode,
     surgeRate: Number(raw.surgeRate ?? current.surgeRate),
     difficulty: String(raw.difficulty ?? current.difficulty) as BotDifficulty,
-    freePaths: Array.isArray(raw.freePaths)
-      ? raw.freePaths.map((path) => String(path).trim()).filter(Boolean)
-      : current.freePaths,
+    freePaths: patchedList(raw.freePaths, raw.addFreePaths, current.freePaths),
+    freeIps: patchedList(raw.freeIps, raw.addFreeIps, current.freeIps),
   };
 }
 

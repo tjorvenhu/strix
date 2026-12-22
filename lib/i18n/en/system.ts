@@ -204,8 +204,10 @@ export const system: Dictionary = {
     'Another program is using port 80 or 443 of this server. Usually it is a second web server (Caddy, nginx, Apache) that starts with the server. On the server the command ss -ltnp shows it. Once it is switched off, HAProxy starts by itself.',
   "Die letzte Erneuerung der Zertifikate meldet einen Fehler.": "The last certificate renewal reported an error.",
   "Lauf vom {date}. acme.sh versucht es beim nächsten täglichen Lauf erneut.": "Run of {date}. acme.sh tries again on the next daily run.",
-  "Ein Ziel erreicht sein Backend nicht.": "One target cannot reach its backend.",
-  "{count} Ziele erreichen ihr Backend nicht.": "{count} targets cannot reach their backend.",
+  'Ein Ziel antwortet nicht.':
+    'One target is not responding.',
+  '{count} Ziele antworten nicht.':
+    '{count} targets are not responding.',
   "(teilweise)": "(partial)",
   "und {count} weitere": "and {count} more",
   "Update verfügbar": "Update available",
@@ -247,11 +249,16 @@ export const system: Dictionary = {
   "Den Container von HAProxy gibt es nicht.": "The HAProxy container does not exist.",
   "Der Zustand von HAProxy ist nicht zu erfahren.": "The state of HAProxy cannot be determined.",
   "HAProxy läuft, meldet sich aber als nicht bereit.": "HAProxy is running but reports as not ready.",
-  "Über die Backends der Ziele ist nichts bekannt.": "Nothing is known about the backends of the targets.",
-  "Ein Ziel hat kein erreichbares Backend.": "One target has no reachable backend.",
-  "{count} Ziele haben kein erreichbares Backend.": "{count} targets have no reachable backend.",
-  "Bei einem Ziel antwortet nur ein Teil der Backends.": "For one target only some of the backends respond.",
-  "Bei {count} Zielen antwortet nur ein Teil der Backends.": "For {count} targets only some of the backends respond.",
+  'Ob die Ziele antworten, ist unbekannt.':
+    'It is unknown whether the targets respond.',
+  'Ein Ziel ist nicht erreichbar.':
+    'One target is unreachable.',
+  '{count} Ziele sind nicht erreichbar.':
+    '{count} targets are unreachable.',
+  'Bei einem Ziel antwortet nur ein Teil der Server.':
+    'At one target only some servers respond.',
+  'Bei {count} Zielen antwortet nur ein Teil der Server.':
+    'At {count} targets only some servers respond.',
   "Die Zertifikate sind nicht zu lesen.": "The certificates cannot be read.",
   "Ein Zertifikat ist abgelaufen.": "One certificate has expired.",
   "{count} Zertifikate sind abgelaufen.": "{count} certificates have expired.",
@@ -286,7 +293,8 @@ export const system: Dictionary = {
   "Aktualisieren": "Refresh",
   "Ziel anlegen": "Create target",
   "Die Angaben sind nicht aktuell: {error}": "This information is out of date: {error}",
-  "Der Docker-Socket ist nicht erreichbar.": "The Docker socket is unreachable.",
+  'Strix erreicht Docker nicht.':
+    'Strix cannot reach Docker.',
   "Ohne ihn kann Strix den Zustand von HAProxy nicht lesen, die Konfiguration nicht prüfen und keine Updates einspielen.": "Without it, Strix cannot read the HAProxy status, check the configuration, or apply updates.",
   "Die Ersteinrichtung ist mit Fehlern beendet.": "The initial setup finished with errors.",
   "Sie läuft bei jedem Start von Strix erneut und holt nach, was fehlt.": "It runs again at every start of Strix and catches up on what is missing.",
@@ -295,7 +303,7 @@ export const system: Dictionary = {
   "Zu den Zielen": "Go to targets",
   "Noch kein Ziel angelegt": "No target yet",
   "Gruppen": "Groups",
-  "Backend nicht erreichbar": "Backend unreachable",
+
   "von {count} geprüften": "of {count} checked",
   "Laufen in {days} Tagen ab": "Expire within {days} days",
   "Vorgänge fehlgeschlagen": "Failed tasks",
@@ -716,7 +724,6 @@ export const system: Dictionary = {
     'The account of {name} ({email}) will be removed. The person is signed out immediately.',
   'Das Konto ließ sich nicht entfernen.': 'The account could not be removed.',
   'Das Konto von {name} ist entfernt.': 'The account of {name} is removed.',
-  'Jedes Konto darf alles. Es gibt keine Rollen.': 'Every account can do everything. There are no roles.',
   'Benutzer anlegen': 'Create user',
   'E-Mail': 'Email',
   'Letzte Anmeldung': 'Last sign-in',
@@ -923,8 +930,6 @@ export const system: Dictionary = {
   'Adresse von Strix einrichten': 'Set up the Strix address',
   'Alle hinterlegten Passkeys werden entfernt, sie sind an die Domain gebunden. Links in schon verschickten Mails zeigen weiter auf die alte Adresse. Das Ziel, über das die bisherige Adresse läuft, lässt sich danach wieder entfernen: geschützt ist immer das Ziel der aktuellen Adresse.':
     'All stored passkeys are removed, they are bound to the domain. Links in mails already sent keep pointing to the old address. The target serving the previous address can be removed afterwards: protected is always the target of the current address.',
-  'Eine Änderung der Domain entfernt alle hinterlegten Passkeys.':
-    'Changing the domain removes all stored passkeys.',
   'Strix legt dann weder Zertifikat noch Ziel an und lässt das alte Ziel stehen. Das passt, wenn Strix hinter einem anderen Reverse-Proxy steht. Alle hinterlegten Passkeys werden entfernt.':
     'Strix then creates neither certificate nor target and keeps the old target. That fits when Strix runs behind another reverse proxy. All stored passkeys are removed.',
   'Alle hinterlegten Passkeys werden dabei entfernt. Sie sind an die bisherige Domain gebunden und melden unter der neuen niemanden an.':

@@ -22,6 +22,7 @@
  * lesbar daneben stehen.
  */
 
+import { isValidSourceAddress } from './source-address';
 import { interpolate, msg, msgid, type Message, type Params } from '../i18n/translate';
 import {
   applyShieldBlock,
@@ -37,6 +38,17 @@ import {
   type ShieldSettings,
   type ShieldState,
 } from './shield';
+import {
+  ACCESS_BACKEND,
+  INHERIT_USERS,
+  accessKeyOf,
+  isUserId,
+  isValidUserLock,
+  readUserLock,
+  userLockRules,
+  userLockUse,
+  type UserLock,
+} from './user-lock';
 
 export const HAPROXY_CFG = '/etc/haproxy/haproxy.cfg';
 export const HAPROXY_CERT_DIR = '/etc/haproxy/certs';
@@ -479,19 +491,19 @@ export const BALANCE_LABELS: Record<HaproxyBalance, string> = {
  *  danach lässt sich in der HAProxy-Dokumentation suchen. */
 export const BALANCE_HINTS: Record<HaproxyBalance, string> = {
   roundrobin: msgid(
-    'balance roundrobin: jede Anfrage an das nächste Ziel, der Reihe nach. Der Normalfall für Webserver, die untereinander nichts teilen müssen.'
+    'Jede Anfrage geht an das nächste Ziel, der Reihe nach. Der Normalfall.'
   ),
   leastconn: msgid(
-    'balance leastconn: immer an das Ziel mit den wenigsten offenen Verbindungen. Passt, wenn Anfragen unterschiedlich lange dauern — etwa bei Downloads oder langen Abfragen.'
+    'Immer an das Ziel mit den wenigsten offenen Verbindungen. Gut, wenn Anfragen unterschiedlich lange dauern, etwa bei Downloads.'
   ),
   source: msgid(
     'balance source: aus der Quell-IP wird ein Hash, und der bestimmt das Ziel. Dieselbe Adresse landet damit immer beim selben Server, ohne Cookie. Die Bindung bricht allerdings, sobald ein Ziel ausfällt oder dazukommt — dann rechnet der Hash für alle neu.'
   ),
   uri: msgid(
-    'balance uri: aus dem angefragten Pfad wird ein Hash. Derselbe Pfad landet immer beim selben Ziel; gedacht für Caches vor statischen Inhalten.'
+    'Derselbe Pfad landet immer beim selben Ziel. Gedacht für Zwischenspeicher vor statischen Inhalten.'
   ),
   random: msgid(
-    'balance random: ein zufällig gewähltes Ziel. Verteilt auch dann gleichmäßig, wenn mehrere Proxys davorstehen und Round Robin bei jedem für sich läuft.'
+    'Ein zufällig gewähltes Ziel.'
   ),
 };
 
@@ -1156,6 +1168,8 @@ export interface HaproxyService {
    * dem Weg zum Browser wird daraus `KEEP_PASSWORD`, siehe `withoutLockSecret`.
    */
   passwordLock: PasswordLockInput | null;
+  /** Gesetzt heißt: durch kommen nur diese Benutzer von Strix. Der Schlüssel geht nie an den Browser (`withoutLockSecret`). */
+  userLock: UserLock | null;
   healthcheck: boolean;
   /** Feste Header an den Besucher, in der Reihenfolge der Datei. Sie stehen in
    *  jedem Backend-Block des Eintrags, siehe „Zusätze". */
@@ -1285,6 +1299,12 @@ export interface CreateServiceInput {
    * „das Passwort, das schon in der Datei steht" (`replaceService` löst es auf).
    */
   passwordLock: PasswordLockInput | null;
+  /**
+   * Gesetzt heißt: durch kommen nur diese Benutzer von Strix (`user-lock.ts`). Schließt
+   * `passwordLock` aus. `INHERIT_USERS` nur beim Ändern, von einem Aufrufer, der das Feld
+   * nicht kennt. Fehlt es, heißt das nein.
+   */
+  userLock?: UserLock | typeof INHERIT_USERS | null;
   /** Die Zusätze. Sie setzen ein Backend mit Zielen voraus: eine Weiterleitung
    *  beantwortet HAProxy selbst, und auf solche Antworten wirken
    *  `http-response`-Regeln nicht. */
@@ -1393,34 +1413,34 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     }
     if (input.servers.length > 0) {
       return msg(
-        'Eine Weiterleitung hat kein Backend-Ziel. Entweder die Domains gehen an einen Server, oder sie werden weitergeleitet.'
+        'Entweder die Domains gehen an ein Ziel, oder sie werden weitergeleitet. Beides zugleich geht nicht.'
       );
     }
     if (input.routes.length > 0) {
       return msg(
-        'Eine Weiterleitung und Pfad-Regeln schließen sich aus: es gibt kein Backend, auf das eine Regel zeigen könnte.'
+        'Eine Weiterleitung und Pfad-Regeln schließen sich aus.'
       );
     }
     // Die Weiterleitung beantwortet HAProxy selbst, und auf eigene Antworten
     // wirken `http-response`-Regeln nicht (geprüft gegen 2.4 und 3.0). Die
     // Zeilen stünden wirkungslos da, also ablehnen, statt sie still wegzulassen.
     if (input.botCheck) {
-      return msg('Die Bot-Prüfung gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.');
+      return msg('Eine Weiterleitung hat keine Bot-Prüfung.');
     }
     if (addonLines(input).length > 0) {
-      return msg('Header und lange Verbindungen gehören zu einem Backend mit Zielen. Eine Weiterleitung hat keine.');
+      return msg('Eine Weiterleitung hat keine Header und keine langen Verbindungen.');
     }
     // Beide beschreiben, wie Anfragen auf Ziele verteilt werden. Eine
     // Weiterleitung hat keine — die Zeilen stünden wirkungslos da und kämen
     // beim Zurücklesen als „von Hand geändert" wieder.
     if (input.balance !== null) {
-      return msg('Ein Verteilverfahren gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.');
+      return msg('Bei einer Weiterleitung gibt es nichts zu verteilen.');
     }
     if (input.sticky) {
-      return msg('Eine Sitzungsbindung gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.');
+      return msg('Eine Weiterleitung hat keine Sitzungsbindung.');
     }
     if (input.backendTls !== 'off') {
-      return msg('HTTPS zum Ziel gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.');
+      return msg('Eine Weiterleitung hat kein HTTPS zum Ziel.');
     }
   } else {
     const serversInvalid = validateServers(input.servers, null);
@@ -1461,6 +1481,17 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     }
   }
 
+  if (input.userLock && input.userLock !== INHERIT_USERS) {
+    if (input.lockedDomains.length === 0) {
+      return msg('Eine Sperre auf Benutzer braucht mindestens eine gesperrte Domain.');
+    }
+    if (input.passwordLock !== null) {
+      return msg('Entweder Benutzer oder ein Passwort: beides zugleich geht nicht.');
+    }
+    if (input.userLock.users.length === 0) return msg('Wählen Sie mindestens einen Benutzer aus.');
+    if (!input.userLock.users.every(isUserId)) return msg('Die Angaben zu den Benutzern haben nicht die erwartete Form.');
+  }
+
   const seenRouteNames = new Set<string>();
   const seenPaths = new Set<string>();
   for (const route of input.routes) {
@@ -1469,7 +1500,7 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
       return msg('Ungültiger Name der Pfad-Regel: „{name}". Erlaubt sind a-z, 0-9 und _.', { name });
     }
     if (seenRouteNames.has(name)) {
-      return msg('Die Pfad-Regel „{name}" steht doppelt. Aus zwei gleichen Namen würde ein Backend-Name.', { name });
+      return msg('Die Pfad-Regel „{name}“ steht doppelt.', { name });
     }
     seenRouteNames.add(name);
 
@@ -1534,7 +1565,7 @@ function validateServers(
 ): Message | null {
   if (servers.length === 0) {
     return route === null
-      ? msg('Mindestens ein Backend-Ziel wird benötigt.')
+      ? msg('Mindestens ein Ziel wird benötigt.')
       : msg('Mindestens ein Ziel der Pfad-Regel „{route}" wird benötigt.', { route });
   }
   const seenNames = new Set<string>();
@@ -1543,7 +1574,7 @@ function validateServers(
       if (!isValidBackendName(server.name)) return msg('Ungültiger Servername: {name}', { name: server.name });
       if (seenNames.has(server.name)) {
         return msg(
-          'Der Servername {name} steht doppelt. HAProxy lehnt zwei gleich benannte Server in einem Backend ab.',
+          'Der Servername {name} steht doppelt.',
           { name: server.name }
         );
       }
@@ -1551,7 +1582,7 @@ function validateServers(
     }
     if (!isValidBackendTarget(server.target)) {
       return route === null
-        ? msg('Ungültiges Backend-Ziel: {target}. Erwartet wird host:port.', { target: server.target })
+        ? msg('Ungültiges Ziel: {target}. Erwartet wird Adresse und Port, etwa 10.0.0.5:8080.', { target: server.target })
         : msg('Ungültiges Ziel der Pfad-Regel „{route}": {target}. Erwartet wird host:port.', {
             route,
             target: server.target,
@@ -2130,7 +2161,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     let routesClean = true;
 
     for (const other of useBackends) {
-      if (other === use || !other.conditions.includes(aclName)) continue;
+      // Die Weiche zur Anmeldung gehört zur Sperre, siehe `readUserLock` unten.
+      if (other === use || other.backend === ACCESS_BACKEND || !other.conditions.includes(aclName)) continue;
 
       const route = readRoute(
         id,
@@ -2189,14 +2221,33 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
         ? null
         : readPasswordLock(id, lockAcl, ruleTexts, passAclTexts);
     const passwordLock = fullPass ?? partialPass;
+
+    /* ── Und mit Benutzern ── */
+    const loginUses = useBackends.filter((other) => other.backend === ACCESS_BACKEND).map((other) => other.text);
+    const others = ipFull || ipPartial || passwordLock;
+    const fullUsers = others ? null : readUserLock(id, aclName, ruleTexts, loginUses);
+    const partialUsers = others || fullUsers || !lockedSubset ? null : readUserLock(id, lockAcl, ruleTexts, loginUses);
+    const userLock = fullUsers ?? partialUsers;
+    const ownLoginUse = userLock ? userLockUse(fullUsers ? aclName : lockAcl) : null;
+    // Eine zweite Weiche zur Anmeldung ginge beim Speichern verloren.
+    extras.push(
+      ...useBackends
+        .filter(
+          (other) =>
+            other.backend === ACCESS_BACKEND &&
+            (other.conditions.includes(aclName) || other.conditions.includes(lockAcl)) &&
+            other.text !== ownLoginUse
+        )
+        .map((other) => other.text)
+    );
     const passRules = passwordLock
       ? passwordLockRules(id, fullPass ? aclName : lockAcl, passwordLock)
       : [];
 
     let lockedDomains: string[] = [];
-    if (ipFull || fullPass) {
+    if (ipFull || fullPass || fullUsers) {
       lockedDomains = [...domains];
-    } else if ((ipPartial || partialPass) && lockedSubset) {
+    } else if ((ipPartial || partialPass || partialUsers) && lockedSubset) {
       // Eine Teil-Sperre auf Domains, die dem Dienst gar nicht gehören, ist
       // nicht das, was dieses Formular schreibt — dann lieber nur lesen.
       // „Gehört dazu" schließt die Adressen unter einer Wildcard des Dienstes
@@ -2208,7 +2259,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     }
     extras.push(
       ...ruleTexts.filter(
-        (text) => text !== fullLock && text !== partialLock && !passRules.includes(text)
+        (text) => text !== fullLock && text !== partialLock && !passRules.includes(text) && !userLock?.rules.includes(text)
       )
     );
     // Eine Cookie-ACL ohne die Regeln dazu ginge beim Speichern verloren, und
@@ -2304,7 +2355,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       backend !== undefined &&
       backendScope(backend.index) !== null &&
       // Eine fremde Weiche auf dieser ACL: siehe oben, das Löschen risse sie mit.
-      routes.length === useBackends.filter((u) => u !== use && u.conditions.includes(aclName)).length;
+      routes.length ===
+        useBackends.filter((u) => u !== use && u.backend !== ACCESS_BACKEND && u.conditions.includes(aclName)).length;
 
     services.push({
       id,
@@ -2318,6 +2370,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       sticky,
       lockedDomains,
       passwordLock: lockedDomains.length > 0 ? passwordLock : null,
+      userLock: lockedDomains.length > 0 ? (userLock?.lock ?? null) : null,
       healthcheck,
       responseHeaders: backend?.responseHeaders ?? [],
       requestHeaders: backend?.requestHeaders ?? [],
@@ -2509,7 +2562,12 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
     // und die sechs Regeln der Abfrage. Welche Domains gemeint sind, sagt in
     // beiden Fällen dieselbe ACL.
     const password = passwordLockOf(input);
-    if (password) {
+    const users = userLockOf(input);
+    if (users) {
+      // Ohne den Stand der Konten: den trägt `syncAccess` vor jeder Prüfung ein.
+      lines.push(...userLockRules(input.id, target, users.users, users.key).map((line) => `    ${line}`));
+      lines.push(`    ${userLockUse(target)}`);
+    } else if (password) {
       lines.push(`    ${passAclLine(input.id, password)}`);
       lines.push(...passwordLockRules(input.id, target, password).map((line) => `    ${line}`));
     } else {
@@ -3046,6 +3104,12 @@ function passwordLockOf(input: CreateServiceInput): PasswordLock | null {
   return input.lockedDomains.length > 0 ? input.passwordLock : null;
 }
 
+/** Die Sperre auf Benutzer, wie sie geschrieben wird. Ohne Stand in der Datei gibt es nichts zu erben. */
+function userLockOf(input: CreateServiceInput): UserLock | null {
+  if (!input.userLock || input.userLock === INHERIT_USERS || input.lockedDomains.length === 0) return null;
+  return input.userLock;
+}
+
 /**
  * Derselbe Eintrag ohne Salz, Hash und Cookie-Wert, für den Weg zum Browser.
  *
@@ -3054,7 +3118,13 @@ function passwordLockOf(input: CreateServiceInput): PasswordLock | null {
  * anmelden darf.
  */
 export function withoutLockSecret(service: HaproxyService): HaproxyService {
-  return service.passwordLock === null ? service : { ...service, passwordLock: KEEP_PASSWORD };
+  if (service.passwordLock === null && service.userLock === null) return service;
+  return {
+    ...service,
+    passwordLock: service.passwordLock === null ? null : KEEP_PASSWORD,
+    // Die Namen der Konten sind kein Geheimnis, der Schlüssel schon: mit ihm stellte sich jeder selbst einen Zugang aus.
+    userLock: service.userLock === null ? null : { users: service.userLock.users, key: '' },
+  };
 }
 
 /**
@@ -3112,23 +3182,7 @@ export function usesLockPages(text: string): boolean {
   return text.includes(`${LOCK_PAGE_DIR}/`);
 }
 
-const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(\/(\d{1,2}))?$/;
-const IPV6 = /^[0-9a-fA-F:]{2,}(\/(\d{1,3}))?$/;
-
-/** Eine Adresse oder ein Netz, wie `src` sie vergleicht. */
-export function isValidSourceAddress(value: string): boolean {
-  const v4 = IPV4.exec(value);
-  if (v4) {
-    const octets = [v4[1], v4[2], v4[3], v4[4]].map(Number);
-    if (octets.some((o) => o > 255)) return false;
-    return v4[6] === undefined || Number(v4[6]) <= 32;
-  }
-  const v6 = IPV6.exec(value);
-  if (v6 && value.includes(':')) {
-    return v6[2] === undefined || Number(v6[2]) <= 128;
-  }
-  return false;
-}
+export { isValidSourceAddress };
 
 export interface GlobalSettings {
   /** Die Zeilen unter dem Marker, so wie sie dastehen (ohne Einrückung).
@@ -3164,7 +3218,7 @@ export interface GlobalSettingsInput {
   protection?: AccessProtection;
   /** Fehlt das Feld, bleiben die Schutzregeln, wie sie sind. */
   shield?: ShieldSettings;
-  /** `true`: auch einen Block ersetzen, den jemand von Hand geändert hat. Nur mit `shield`. */
+  /** `true`: auch einen Neu schreiben, den jemand von Hand geändert hat. Nur mit `shield`. */
   shieldReplace?: boolean;
   /** Der Teil-Patch der API, wie er kam. Der Lauf rechnet ihn unter der Sperre
    *  gegen den Stand aus, der dann in der Datei steht (`readGlobalSettingsPatch`),
@@ -3515,8 +3569,8 @@ export function publicShield(state: ShieldState): ShieldSettings;
 export function publicShield(state: ShieldState | null): ShieldSettings | null;
 export function publicShield(state: ShieldState | null): ShieldSettings | null {
   if (!state) return null;
-  const { probes, ban, guard, lists, bot, surgeRate, difficulty, freePaths } = state;
-  return { probes, ban, guard, lists, bot, surgeRate, difficulty, freePaths };
+  const { probes, ban, guard, lists, bot, surgeRate, difficulty, freePaths, freeIps } = state;
+  return { probes, ban, guard, lists, bot, surgeRate, difficulty, freePaths, freeIps };
 }
 
 /**
@@ -3644,7 +3698,7 @@ export function parseGlobalSettings(text: string): GlobalSettings {
     lockedServices: parseHaproxyConfig(text)
       // Eine Passwortsperre benutzt die Adressliste nicht und steht dem Leeren
       // deshalb nicht im Weg.
-      .filter((service) => service.lockedDomains.length > 0 && service.passwordLock === null)
+      .filter((service) => service.lockedDomains.length > 0 && service.passwordLock === null && service.userLock === null)
       .map((service) => service.id),
     protection: parseProtection(text),
     shield: publicShield(parseShield(text, ADMIN_ACL)),
@@ -3759,13 +3813,13 @@ function badSettingsLine(line: string): Message | null {
   if (line.includes('\n')) return msg('Eine Zeile darf keinen Zeilenumbruch enthalten.');
   if (line.startsWith('#')) {
     return msg(
-      'Kommentarzeilen gehen hier nicht: "{line}". Der Block endet am ersten Kommentar, alles darunter stünde danach außerhalb.',
+      'Kommentare gehen hier nicht: „{line}“.',
       { line }
     );
   }
   if (SECTION_KEYWORDS.test(line)) {
     return msg(
-      '"{line}" beginnt einen neuen Konfigurationsabschnitt und beendet damit den Block. Diese Zeile gehört an eine andere Stelle der Datei.',
+      '„{line}“ gehört nicht in die globalen Einstellungen.',
       { line }
     );
   }
@@ -4258,7 +4312,7 @@ function serviceNameConflict(
     lines.some((line) => new RegExp(`^\\s*acl\\s+${escapeRegExp(name)}\\s`).test(line));
 
   for (const acl of [aclNameFor(id), lockAclFor(id), passAclFor(id)]) {
-    if (hasAcl(acl)) return msg('Die ACL "{acl}" gibt es bereits. Die Dienst-ID ist vergeben.', { acl });
+    if (hasAcl(acl)) return msg('Diese Kennung ist schon vergeben.', { acl });
   }
   /* Ein Abschnittsname gilt in HAProxy über `frontend`, `backend` und `listen`
    * hinweg. Nur gegen `backend` zu prüfen ließ einen Dienst entstehen, der so
@@ -4282,13 +4336,13 @@ function serviceNameConflict(
     const routeAcl = routeAclFor(id, route.name);
     const routeBackend = routeBackendFor(id, route.name);
     if (hasAcl(routeAcl)) {
-      return msg('Die ACL "{acl}" gibt es bereits. Der Name der Pfad-Regel „{route}" ist vergeben.', {
+      return msg('Der Name der Pfad-Regel „{route}“ ist schon vergeben.', {
         acl: routeAcl,
         route: route.name,
       });
     }
     if (lines.some((line) => new RegExp(`^\\s*backend\\s+${escapeRegExp(routeBackend)}\\s*$`).test(line))) {
-      return msg('Das Backend "{backend}" gibt es bereits. Der Name der Pfad-Regel „{route}" ist vergeben.', {
+      return msg('Der Name der Pfad-Regel „{route}“ ist schon vergeben.', {
         backend: routeBackend,
         route: route.name,
       });
@@ -4354,9 +4408,17 @@ export function addService(text: string, input: CreateServiceInput): string {
   // Nur für die Sperre auf Admin-IPs: eine Passwortsperre benutzt die Liste
   // nicht. Bei ihr wird hier dafür geprüft, dass ein Passwort da ist.
   const password = passwordLockOf(input);
+  const users = userLockOf(input);
+  if (users) {
+    // Ein Schlüssel für die ganze Datei, und einer muss da sein: ohne ihn wäre jedes Siegel zu fälschen.
+    const lock = { ...users, key: accessKeyOf(text) ?? users.key };
+    if (!isValidUserLock(lock)) throw new Error('Die Sperre auf Benutzer braucht einen Schlüssel.');
+    input = { ...input, userLock: lock };
+  }
   if (
     input.lockedDomains.length > 0 &&
     password === null &&
+    users === null &&
     parseGlobalSettings(text).adminIps.length === 0
   ) {
     throw new HaproxyConfigError(
@@ -4484,7 +4546,9 @@ export function removeService(text: string, id: string): string {
     }
 
     const useLine = /^use_backend\s+(\S+)(\s|$)/.exec(line);
-    if (useLine && ownBackends.has(useLine[1])) {
+    const ownLogin =
+      useLine?.[1] === ACCESS_BACKEND && [aclNameFor(id), lockAclFor(id)].some((acl) => line === userLockUse(acl));
+    if (useLine && (ownBackends.has(useLine[1]) || ownLogin)) {
       skip();
       continue;
     }
@@ -4555,6 +4619,14 @@ export function replaceService(
     }
     next = { ...input, passwordLock: current };
   }
+  const before = parseHaproxyConfig(text).find((s) => s.id === oldId)?.userLock ?? null;
+  // Wer die Art der Sperre ausdrücklich wählt, erbt keine andere.
+  if (input.userLock === INHERIT_USERS) {
+    next = { ...next, userLock: input.passwordLock === null || input.passwordLock === INHERIT_LOCK ? before : null };
+  }
+  // Ein Schlüssel für die ganze Datei: mit einem neuen wären alle anderen Websites abgemeldet.
+  const key = accessKeyOf(text);
+  if (key && next.userLock && next.userLock !== INHERIT_USERS) next = { ...next, userLock: { ...next.userLock, key } };
   return addService(removeService(text, oldId), next);
 }
 
@@ -4597,6 +4669,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
       service.passwordLock !== null && typeof service.passwordLock === 'object'
         ? { ...service.passwordLock }
         : service.passwordLock,
+    ...(service.userLock ? { userLock: { users: [...service.userLock.users], key: service.userLock.key } } : {}),
     responseHeaders: service.responseHeaders.map((rule) => ({ ...rule })),
     requestHeaders: service.requestHeaders.map((rule) => ({ ...rule })),
     tunnel: service.tunnel,
@@ -4739,6 +4812,12 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     raw.passwordLock === KEEP_PASSWORD ||
     (typeof raw.lockPassword === 'string' && raw.lockPassword !== '');
   const lockUnsaid = raw.passwordLock === undefined && !wantsPassword;
+  /* Benutzer kommen als `lockUsers`, eine Liste von Kennungen. Den Schlüssel setzt der Lauf
+   * ein (`readServiceRequest`, `replaceService`). Eine ausdrückliche leere Liste oder `null`
+   * heißt: nicht auf Benutzer. Fehlt das Feld, bleibt es, wie es ist. Ein zurückgeschickter
+   * Eintrag (`toCreateInput`) nennt sie unter `userLock`. */
+  const sentUsers = raw.lockUsers ?? (raw.lockUsers === undefined ? (raw.userLock as { users?: unknown } | null | undefined)?.users : []);
+  const lockUsers = Array.isArray(sentUsers) ? [...new Set(sentUsers.map(String))] : sentUsers === undefined ? undefined : [];
 
   /* Ein fehlendes Feld heißt „keine balance-Zeile" und nicht „roundrobin": ein
    * Aufrufer, der davon nichts weiß, soll den `defaults`-Block der Maschine
@@ -4784,8 +4863,18 @@ export function readServiceInput(body: unknown): CreateServiceInput {
         ? null
         : wantsPassword
           ? KEEP_PASSWORD
-          : lockUnsaid
+          : lockUnsaid && !lockUsers?.length
             ? INHERIT_LOCK
+            : null,
+    userLock:
+      lockedDomains.length === 0
+        ? null
+        : lockUsers === undefined
+          ? wantsPassword || !lockUnsaid
+            ? null
+            : INHERIT_USERS
+          : lockUsers.length > 0
+            ? { users: lockUsers, key: '' }
             : null,
     responseHeaders,
     requestHeaders: readHeaders(raw.requestHeaders),
@@ -4885,12 +4974,23 @@ export function readGlobalSettingsPatch(
   // Der Zugriffsschutz feldweise wie der Rest: was fehlt, bleibt stehen.
   // `rateLimit: null` schaltet die Begrenzung ab, ein fehlendes Feld nicht.
   let protection: AccessProtection | undefined;
-  const touchesProtection = ['blockedIps', 'blockedCountries', 'rateLimit'].some((key) => key in raw);
+  const touchesProtection = [
+    'blockedIps', 'blockedCountries', 'rateLimit', 'addBlockedIps', 'removeBlockedIps', 'addBlockedCountries', 'removeBlockedCountries',
+  ].some((key) => key in raw);
   if (touchesProtection) {
     const base = current.protection ?? EMPTY_PROTECTION;
+    const changed = (entries: string[], add: unknown, remove: unknown) => {
+      const drop = new Set(list(remove) ?? []);
+      const kept = entries.filter((entry) => !drop.has(entry));
+      return [...kept, ...(list(add) ?? []).filter((entry) => !kept.includes(entry))];
+    };
     const read = readProtectionInput({
-      blockedIps: 'blockedIps' in raw ? raw.blockedIps : base.blockedIps,
-      blockedCountries: 'blockedCountries' in raw ? raw.blockedCountries : base.blockedCountries,
+      blockedIps: changed('blockedIps' in raw ? (list(raw.blockedIps) ?? []) : base.blockedIps, raw.addBlockedIps, raw.removeBlockedIps),
+      blockedCountries: changed(
+        'blockedCountries' in raw ? (list(raw.blockedCountries) ?? []) : base.blockedCountries,
+        raw.addBlockedCountries,
+        raw.removeBlockedCountries
+      ),
       rateLimit: 'rateLimit' in raw ? raw.rateLimit : base.rateLimit,
     });
     protection = read;

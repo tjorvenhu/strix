@@ -175,7 +175,8 @@ export const mail: Dictionary = {
   'Die Datei trägt das gespeicherte Design.': 'The file carries the saved design.',
   'Andere Seite': 'Other page',
   'Wird nicht angefasst': 'Left alone',
-  'Liegt außerhalb von /etc/haproxy oder heißt ungewöhnlich.': 'Located outside /etc/haproxy or has an unusual name.',
+  'Diese Seite verwaltet Strix nicht.':
+    'Strix does not manage this page.',
   'Nicht lesbar': 'Not readable',
   'Die Datei fehlt oder beginnt nicht mit einer Statuszeile. Sie bleibt, wie sie ist.':
     'The file is missing or does not start with a status line. It stays as it is.',
@@ -190,12 +191,12 @@ export const mail: Dictionary = {
   'Schreiben fehlgeschlagen': 'Writing failed',
   'Geschrieben, geprüft und HAProxy neu geladen.': 'Written, checked, and HAProxy reloaded.',
   'Dateien auf dem Server': 'Files on the server',
-  'Geschrieben wird nur, was haproxy.cfg mit einer errorfile-Zeile nennt und unter /etc/haproxy liegt. Strix legt keine Datei an und schreibt keine solche Zeile. Welchen Status eine Seite trägt, steht in der Datei selbst und bleibt beim Schreiben derselbe.':
-    'Strix only writes files that haproxy.cfg names in an errorfile line and that are located under /etc/haproxy. It creates no file and writes no such line. The status a page carries is in the file itself and stays the same when writing.',
+  'Strix schreibt nur die Seiten, die HAProxy auch benutzt.':
+    'Strix only writes the pages HAProxy actually uses.',
   'Was die Konfiguration von HAProxy an Fehlerdateien nennt.': 'The error files named in the HAProxy configuration.',
   '{count} auf den gespeicherten Stand bringen': 'Bring {count} up to the saved version',
-  'Keine errorfile-Zeile in haproxy.cfg. HAProxy zeigt eigene Seiten.':
-    'No errorfile line in haproxy.cfg. HAProxy shows its own pages.',
+  'HAProxy zeigt seine eigenen Fehlerseiten.':
+    'HAProxy shows its own error pages.',
   'Status der Seite': 'Page status',
   'Gezeigt bei': 'Shown for',
 

@@ -78,7 +78,7 @@ describe('Meldungen des Reverse-Proxys über handleError', () => {
     expect(invalid).not.toBeNull();
 
     request.acceptLanguage = 'en';
-    expect(await errorOf(new ApiError(invalid!))).toBe('Invalid backend target: 10.0.0.1. Expected host:port.');
+    expect(await errorOf(new ApiError(invalid!))).toBe('Invalid target: 10.0.0.1. Expected an address and port, such as 10.0.0.5:8080.');
   });
 
   it('übersetzt den Namen einer Gruppe samt Grenze', async () => {

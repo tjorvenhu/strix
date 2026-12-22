@@ -3,19 +3,20 @@ import type { Dictionary } from './index';
 /** Reverse-Proxy auf dem Server: Meldungen aus `lib/haproxy/`, Routen und Phasen der Läufe. */
 export const proxyServer: Dictionary = {
   // lib/haproxy/streams.ts, lib/geoip, Routen der TCP-Weiterleitungen
-  'balance roundrobin: jede Verbindung an das nächste Ziel, der Reihe nach. Der Normalfall.':
-    'balance roundrobin: each connection goes to the next target in turn. The usual choice.',
-  'balance leastconn: immer an das Ziel mit den wenigsten offenen Verbindungen. Bei TCP meistens die richtige Wahl, denn eine Verbindung bleibt hier lange offen: eine Datenbanksitzung dauert Minuten, keine Millisekunden.':
-    'balance leastconn: always to the target with the fewest open connections. Usually the right choice for TCP, because a connection stays open for a long time here: a database session lasts minutes, not milliseconds.',
-  'balance source: aus der Quell-IP wird ein Hash, und der bestimmt das Ziel. In mode tcp ist das der einzige Weg zu einer Bindung: einen Cookie gibt es ohne HTTP nicht. Sie bricht, sobald ein Ziel ausfällt oder dazukommt.':
-    'balance source: a hash of the source IP determines the target. In mode tcp this is the only way to keep a client on one target: there is no cookie without HTTP. The binding breaks as soon as a target fails or is added.',
-  'balance random: ein zufällig gewähltes Ziel.': 'balance random: a randomly chosen target.',
+  'Jede Verbindung geht an das nächste Ziel, der Reihe nach. Der Normalfall.':
+    'Each connection goes to the next target in turn. The normal case.',
+  'Immer an das Ziel mit den wenigsten offenen Verbindungen. Gut für Datenbanken, deren Verbindungen lange offen bleiben.':
+    'Always to the target with the fewest open connections. Good for databases, whose connections stay open for a long time.',
+  'Dieselbe Adresse landet immer beim selben Ziel, bis eines ausfällt oder dazukommt.':
+    'The same address always reaches the same target, until one fails or is added.',
+  'Ein zufällig gewähltes Ziel.':
+    'A randomly chosen target.',
   'Port {port} ist auf einem Reverse-Proxy belegt: SSH. Darüber wird dieser Server verwaltet.':
     'Port {port} is in use on a reverse proxy: SSH. This server is managed through it.',
   'Port {port} ist auf einem Reverse-Proxy belegt: HTTP. Darüber läuft die Weiterleitung auf HTTPS.':
     'Port {port} is in use on a reverse proxy: HTTP. It carries the redirect to HTTPS.',
-  'Port {port} ist auf einem Reverse-Proxy belegt: HTTPS. Das ist das Frontend, in dem die Dienste liegen.':
-    'Port {port} is in use on a reverse proxy: HTTPS. This is the frontend that holds the services.',
+  'Port {port} ist belegt: darüber laufen die Websites.':
+    'Port {port} is taken: the websites use it.',
   'Port {port} ist auf einem Reverse-Proxy belegt: Die ACME-Challenge von acme.sh. Ohne den Port lässt sich kein Zertifikat mehr erneuern.':
     'Port {port} is in use on a reverse proxy: the ACME challenge of acme.sh. Without this port, no certificate can be renewed.',
   'Es wurde keine Gruppe ausgewählt.': 'No group was selected.',
@@ -25,8 +26,8 @@ export const proxyServer: Dictionary = {
   'Unbekanntes Verteilverfahren.': 'Unknown balancing method.',
   'Mindestens ein Ziel wird benötigt.': 'At least one target is required.',
   'Ungültiger Zielname: {name}': 'Invalid target name: {name}',
-  'Der Zielname {name} steht doppelt. HAProxy lehnt zwei gleich benannte Server in einem Abschnitt ab.':
-    'The target name {name} appears twice. HAProxy rejects two servers with the same name in one section.',
+  'Der Zielname {name} steht doppelt.':
+    'The target name {name} appears twice.',
   'Ungültiges Ziel: {target}. Erwartet wird host:port.': 'Invalid target: {target}. Expected host:port.',
   'Ungültige Gewichtung für {target}: {weight}. HAProxy nimmt eine ganze Zahl von {min} bis {max}.':
     'Invalid weight for {target}: {weight}. HAProxy accepts a whole number from {min} to {max}.',
@@ -40,13 +41,12 @@ export const proxyServer: Dictionary = {
   'server-Zeilen mit unterschiedlichem check': 'server lines with differing check',
   'Der Name "{name}" ist in der Konfiguration bereits vergeben ({line}).':
     'The name "{name}" is already taken in the configuration ({line}).',
-  'Port {port} wird in der Konfiguration bereits von "{section}" gebunden. Ein zweiter Abschnitt auf demselben Port kommt durch die Prüfung und scheitert erst beim Reload.':
-    'Port {port} is already bound by "{section}" in the configuration. A second section on the same port passes the check and only fails on reload.',
+  'Port {port} ist schon durch „{section}“ belegt.':
+    'Port {port} is already used by “{section}”.',
   'In der Konfiguration gibt es keinen Marker "# END AUTO {scope} BACKENDS". Ohne ihn ist nicht bestimmbar, wo der Abschnitt hingehört.':
     'The configuration has no marker "# END AUTO {scope} BACKENDS". Without it, there is no way to tell where the section belongs.',
   'Die TCP-Weiterleitung "{id}" steht nicht in der Konfiguration.': 'The TCP forward "{id}" is not in the configuration.',
-  '"{id}" lässt sich nicht bearbeiten: der Abschnitt enthält Einstellungen, die dieses Formular nicht abbildet.':
-    '"{id}" cannot be edited: the section contains settings this form does not cover.',
+
   'port muss eine ganze Zahl zwischen {min} und {max} sein.': 'port must be a whole number between {min} and {max}.',
   'HAProxy ist nicht erreichbar.': 'HAProxy is not reachable.',
   'Die HAProxy-Konfiguration auf "{server}" ist nicht lesbar.': 'The HAProxy configuration on "{server}" cannot be read.',
@@ -86,18 +86,13 @@ export const proxyServer: Dictionary = {
   '{file} ist nicht lesbar.': '{file} is not readable.',
   'Der Dienst "{id}" steht nicht in {file}.': 'The target "{id}" is not in {file}.',
   'Die TCP-Weiterleitung "{id}" steht nicht in {file}.': 'The TCP forward "{id}" is not in {file}.',
-  '"{id}" wurde nicht über Strix angelegt und lässt sich hier nicht entfernen. ACL, Weiche oder Backend folgen nicht dem erwarteten Schema.':
-    '"{id}" was not created by Strix and cannot be removed here. ACL, routing rule or backend do not follow the expected pattern.',
-  '"{id}" lässt sich nicht bearbeiten. Der Backend-Block enthält Einstellungen, die dieses Formular nicht abbildet: {extras}. Sie gingen beim Speichern verloren.':
-    '"{id}" cannot be edited. The backend block contains settings this form does not cover: {extras}. They would be lost on saving.',
-  '"{id}" lässt sich nicht bearbeiten. ACL, Weiche oder Backend folgen nicht dem erwarteten Schema.':
-    '"{id}" cannot be edited. ACL, routing rule or backend do not follow the expected pattern.',
-  '"{id}" lässt sich nicht bearbeiten. Der Abschnitt enthält Einstellungen, die dieses Formular nicht abbildet: {extras}. Sie gingen beim Speichern verloren.':
-    '"{id}" cannot be edited. The section contains settings this form does not cover: {extras}. They would be lost on saving.',
-  '"{id}" lässt sich nicht bearbeiten. Der Abschnitt folgt nicht dem erwarteten Schema.':
-    '"{id}" cannot be edited. The section does not follow the expected pattern.',
-  '"{id}" steht außerhalb der Marker-Blöcke und lässt sich hier nicht entfernen. Wo der Abschnitt anfängt, wäre geraten, und geraten wird an einer Konfiguration nicht, die fremde Ports bedient.':
-    '"{id}" is outside the marker blocks and cannot be removed here. Where the section starts would be a guess, and Strix does not guess on a configuration that serves other ports.',
+  '„{id}“ wurde nicht über Strix angelegt und lässt sich hier nicht entfernen.':
+    '“{id}” was not created through Strix and cannot be removed here.',
+  '„{id}“ enthält von Hand ergänzte Einstellungen und lässt sich hier nicht bearbeiten: {extras}. Sie gingen beim Speichern verloren.':
+    '“{id}” contains settings added by hand and cannot be edited here: {extras}. They would be lost when saving.',
+  '„{id}“ wurde von Hand geändert und lässt sich hier nicht bearbeiten.':
+    '“{id}” was changed by hand and cannot be edited here.',
+
   'Mindestens eine Domain wird benötigt.': 'At least one domain is required.',
   '"{domain}" ist keine gültige Domain.': '"{domain}" is not a valid domain.',
   'In der Konfiguration gebunden von "{name}".': 'Bound in the configuration by "{name}".',
@@ -259,7 +254,7 @@ export const proxyServer: Dictionary = {
   'Zeile {line}: {reason}': 'Line {line}: {reason}',
   '„{line}" setzt eine Umgebungsvariable ein, deren Wert hier niemand kennt.':
     '"{line}" uses an environment variable whose value is unknown here.',
-  'Der Servername {name} steht doppelt.': 'The server name {name} appears twice.',
+
   '„{line}": ein Verfahren mit Parameter oder ein zweites kennt Strix nicht.':
     '"{line}": Strix does not support an algorithm with a parameter or a second one.',
   'option forwardfor entfällt: Strix setzt X-Forwarded-For in seinen globalen Einstellungen für alle Ziele.':
@@ -464,44 +459,57 @@ export const proxyServer: Dictionary = {
   'Empfohlene Header (OWASP)': 'Recommended headers (OWASP)',
   'Übersicht der Header (MDN)': 'Header reference (MDN)',
   'Unbekanntes Preset.': 'Unknown preset.',
-  'balance roundrobin: jede Anfrage an das nächste Ziel, der Reihe nach. Der Normalfall für Webserver, die untereinander nichts teilen müssen.': 'balance roundrobin: each request goes to the next target in turn. The usual case for web servers that do not need to share anything.',
-  'balance leastconn: immer an das Ziel mit den wenigsten offenen Verbindungen. Passt, wenn Anfragen unterschiedlich lange dauern — etwa bei Downloads oder langen Abfragen.': 'balance leastconn: always to the target with the fewest open connections. Fits when requests take different amounts of time, for example downloads or long queries.',
+  'Jede Anfrage geht an das nächste Ziel, der Reihe nach. Der Normalfall.':
+    'Each request goes to the next target in turn. The normal case.',
+  'Immer an das Ziel mit den wenigsten offenen Verbindungen. Gut, wenn Anfragen unterschiedlich lange dauern, etwa bei Downloads.':
+    'Always to the target with the fewest open connections. Good when requests take different amounts of time, such as downloads.',
   'balance source: aus der Quell-IP wird ein Hash, und der bestimmt das Ziel. Dieselbe Adresse landet damit immer beim selben Server, ohne Cookie. Die Bindung bricht allerdings, sobald ein Ziel ausfällt oder dazukommt — dann rechnet der Hash für alle neu.': 'balance source: the source IP is hashed, and the hash picks the target. The same address always lands on the same server, without a cookie. The binding breaks as soon as a target fails or is added, because the hash is then recalculated for everyone.',
-  'balance uri: aus dem angefragten Pfad wird ein Hash. Derselbe Pfad landet immer beim selben Ziel; gedacht für Caches vor statischen Inhalten.': 'balance uri: the requested path is hashed. The same path always lands on the same target; meant for caches in front of static content.',
-  'balance random: ein zufällig gewähltes Ziel. Verteilt auch dann gleichmäßig, wenn mehrere Proxys davorstehen und Round Robin bei jedem für sich läuft.': 'balance random: a randomly chosen target. Distributes evenly even when several proxies sit in front and each runs Round Robin on its own.',
+  'Derselbe Pfad landet immer beim selben Ziel. Gedacht für Zwischenspeicher vor statischen Inhalten.':
+    'The same path always reaches the same target. Meant for caches in front of static content.',
+
   'Die Dienst-ID darf nur a-z, 0-9 und _ enthalten und muss mit einem Buchstaben oder einer Ziffer beginnen.': 'The service ID may only contain a-z, 0-9 and _ and must start with a letter or a digit.',
   'Eine Wildcard wird als *.beispiel.example geschrieben: {domain}': 'A wildcard is written as *.example.com: {domain}',
   'Ungültiger Domainname: {domain}': 'Invalid domain name: {domain}',
   'Die Domain {domain} steht doppelt in der Liste.': 'The domain {domain} appears twice in the list.',
   'Die Weiterleitung braucht ein Ziel.': 'The redirect needs a target.',
   'Ungültiges Weiterleitungsziel: {target}. Erwartet wird eine vollständige Adresse wie https://beispiel.example.': 'Invalid redirect target: {target}. Expected a full address like https://example.com.',
-  'Eine Weiterleitung hat kein Backend-Ziel. Entweder die Domains gehen an einen Server, oder sie werden weitergeleitet.': 'A redirect has no backend target. Either the domains go to a server, or they are redirected.',
-  'Eine Weiterleitung und Pfad-Regeln schließen sich aus: es gibt kein Backend, auf das eine Regel zeigen könnte.': 'A redirect and path rules exclude each other: there is no backend a rule could point to.',
-  'Header und lange Verbindungen gehören zu einem Backend mit Zielen. Eine Weiterleitung hat keine.': 'Headers and long-lived connections belong to a backend with targets. A redirect has none.',
-  'Ein Verteilverfahren gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.': 'A balancing method belongs to a backend with targets. A redirect has none.',
-  'Eine Sitzungsbindung gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.': 'Session persistence belongs to a backend with targets. A redirect has none.',
+  'Entweder die Domains gehen an ein Ziel, oder sie werden weitergeleitet. Beides zugleich geht nicht.':
+    'Either the domains go to a target or they are redirected. Both at once is not possible.',
+  'Eine Weiterleitung und Pfad-Regeln schließen sich aus.':
+    'A redirect and path rules exclude each other.',
+  'Eine Weiterleitung hat keine Header und keine langen Verbindungen.':
+    'A redirect has no headers and no long connections.',
+  'Bei einer Weiterleitung gibt es nichts zu verteilen.':
+    'There is nothing to balance for a redirect.',
+  'Eine Weiterleitung hat keine Sitzungsbindung.':
+    'A redirect has no session affinity.',
   'Die Domain {domain} gehört nicht zu diesem Eintrag und lässt sich hier nicht sperren.': 'The domain {domain} does not belong to this entry and cannot be locked here.',
   'Die Domain {domain} steht doppelt in der Sperrliste.': 'The domain {domain} appears twice in the lock list.',
   'Eine Passwortsperre braucht mindestens eine gesperrte Domain.': 'A password lock needs at least one locked domain.',
   'Die Angaben der Passwortsperre haben nicht die erwartete Form.': 'The password lock data does not have the expected form.',
   'Ungültiger Name der Pfad-Regel: „{name}". Erlaubt sind a-z, 0-9 und _.': 'Invalid path rule name: "{name}". Allowed are a-z, 0-9 and _.',
-  'Die Pfad-Regel „{name}" steht doppelt. Aus zwei gleichen Namen würde ein Backend-Name.': 'The path rule "{name}" appears twice. Two equal names would become one backend name.',
+  'Die Pfad-Regel „{name}“ steht doppelt.':
+    'The path rule “{name}” appears twice.',
   'Die Pfad-Regel „{name}" hat keinen Pfad. Ohne Pfad greift sie nie.': 'The path rule "{name}" has no path. Without a path it never applies.',
   'Ungültiger Pfad in „{name}": {path}. Er muss mit / beginnen und darf kein Leerzeichen enthalten.': 'Invalid path in "{name}": {path}. It must start with / and must not contain a space.',
   'Der Pfad {path} steht in zwei Regeln.': 'The path {path} appears in two rules.',
-  'Mindestens ein Backend-Ziel wird benötigt.': 'At least one backend target is required.',
+
   'Mindestens ein Ziel der Pfad-Regel „{route}" wird benötigt.': 'At least one target of the path rule "{route}" is required.',
   'Ungültiger Servername: {name}': 'Invalid server name: {name}',
-  'Der Servername {name} steht doppelt. HAProxy lehnt zwei gleich benannte Server in einem Backend ab.': 'The server name {name} appears twice. HAProxy rejects two servers with the same name in one backend.',
-  'Ungültiges Backend-Ziel: {target}. Erwartet wird host:port.': 'Invalid backend target: {target}. Expected host:port.',
+  'Der Servername {name} steht doppelt.':
+    'The server name {name} appears twice.',
+  'Ungültiges Ziel: {target}. Erwartet wird Adresse und Port, etwa 10.0.0.5:8080.':
+    'Invalid target: {target}. Expected an address and port, such as 10.0.0.5:8080.',
   'Ungültiges Ziel der Pfad-Regel „{route}": {target}. Erwartet wird host:port.': 'Invalid target of the path rule "{route}": {target}. Expected host:port.',
   'Das Passwort der Sperre braucht mindestens {min} Zeichen.': 'The lock password needs at least {min} characters.',
   'Das Passwort der Sperre darf höchstens {max} Zeichen lang sein.': 'The lock password may be at most {max} characters long.',
   'Das Passwort der Sperre darf keine Steuerzeichen enthalten.': 'The lock password must not contain control characters.',
   'Für die Passwortsperre von "{id}" ist kein Passwort gesetzt.': 'No password is set for the password lock of "{id}".',
   'Eine Zeile darf keinen Zeilenumbruch enthalten.': 'A line must not contain a line break.',
-  'Kommentarzeilen gehen hier nicht: "{line}". Der Block endet am ersten Kommentar, alles darunter stünde danach außerhalb.': 'Comment lines are not allowed here: "{line}". The block ends at the first comment, and everything below it would end up outside.',
-  '"{line}" beginnt einen neuen Konfigurationsabschnitt und beendet damit den Block. Diese Zeile gehört an eine andere Stelle der Datei.': '"{line}" starts a new configuration section and so ends the block. This line belongs somewhere else in the file.',
+  'Kommentare gehen hier nicht: „{line}“.':
+    'Comments are not allowed here: “{line}”.',
+  '„{line}“ gehört nicht in die globalen Einstellungen.':
+    '“{line}” does not belong in the global settings.',
   'Keine gültige Adresse: {address}. Erwartet wird eine IP oder ein Netz wie 10.0.0.0/8.': 'Not a valid address: {address}. Expected an IP or a network like 10.0.0.0/8.',
   'In {file} fehlt die Zeile "{marker}". Ohne sie ist nicht bestimmbar, wo die globalen Einstellungen stehen.': 'The line "{marker}" is missing in {file}. Without it, there is no way to tell where the global settings are.',
   '"acl {acl} src …" steht mehr als einmal in {file}. HAProxy verodert die Zeilen; sie zu einer zusammenzuschreiben wäre eine Änderung, die niemand angefordert hat.': '"acl {acl} src …" appears more than once in {file}. HAProxy combines the lines with OR; merging them into one would be a change nobody asked for.',
@@ -517,10 +525,12 @@ export const proxyServer: Dictionary = {
   'Die Gruppe "{name}" steht nicht in {file}.': 'The group "{name}" is not in {file}.',
   'In der Gruppe "{name}" stehen noch {count} Einträge: {entries}. Erst dort aufräumen.': 'The group "{name}" still has {count} entries: {entries}. Clean them up first.',
   'Die Gruppe "{name}" lässt sich hier nicht entfernen. Dafür müssen BEGIN- und END-Marker beider Teile dastehen und nichts als Leerzeilen dazwischen — sonst ist nicht bestimmbar, was zu ihr gehört und was zum Block darüber.': 'The group "{name}" cannot be removed here. For that, the BEGIN and END markers of both parts must be present with nothing but blank lines between them. Otherwise there is no way to tell what belongs to it and what belongs to the block above.',
-  'Die ACL "{acl}" gibt es bereits. Die Dienst-ID ist vergeben.': 'The ACL "{acl}" already exists. The service ID is taken.',
+  'Diese Kennung ist schon vergeben.':
+    'This ID is already taken.',
   'Der Name "{id}" ist in der Konfiguration bereits vergeben ({line}). Die Dienst-ID ist belegt.': 'The name "{id}" is already used in the configuration ({line}). The service ID is taken.',
-  'Die ACL "{acl}" gibt es bereits. Der Name der Pfad-Regel „{route}" ist vergeben.': 'The ACL "{acl}" already exists. The path rule name "{route}" is taken.',
-  'Das Backend "{backend}" gibt es bereits. Der Name der Pfad-Regel „{route}" ist vergeben.': 'The backend "{backend}" already exists. The path rule name "{route}" is taken.',
+  'Der Name der Pfad-Regel „{route}“ ist schon vergeben.':
+    'The name of the path rule “{route}” is already taken.',
+
   'Die Domain {domain} wird bereits von "{id}" bedient.': 'The domain {domain} is already served by "{id}".',
   'Es sind keine Admin-IPs gesetzt. Ohne mindestens eine Adresse lässt sich kein Eintrag sperren — die Liste steht unter Reverse-Proxy → Einstellungen.': 'No admin IPs are set. Without at least one address no entry can be locked. The list is under Reverse proxy → Settings.',
   'In {file} gibt es keine vollständige Gruppe "{name}". Erwartet werden "{services}" und "{backends}", jeweils genau einmal.': 'There is no complete group "{name}" in {file}. Expected "{services}" and "{backends}", each exactly once.',
@@ -595,7 +605,8 @@ export const proxyServer: Dictionary = {
   "HAProxy ließ sich nicht neu laden. Der vorherige Stand ist zurückgespielt: {detail}": "HAProxy could not be reloaded. The previous state is restored: {detail}",
   "Für {domain} führt acme.sh ein Zertifikat unter demselben Dateinamen. Ein hochgeladenes an seiner Stelle überschriebe die nächste Erneuerung.": "acme.sh keeps a certificate for {domain} under the same file name. The next renewal would overwrite an uploaded one in its place.",
   "Das Zertifikat {file} ist kein hochgeladenes. Ersetzt werden können nur hochgeladene.": "The certificate {file} is not an uploaded one. Only uploaded certificates can be replaced.",
-  "Unter {file} liegt schon ein hochgeladenes Zertifikat. Ersetzen Sie es über seine Zeile.": "An uploaded certificate already exists as {file}. Replace it from its row.",
+  'Für diese Domain gibt es schon ein hochgeladenes Zertifikat. Ersetzen Sie es in der Liste.':
+    'There is already an uploaded certificate for this domain. Replace it in the list.',
   "Das neue Zertifikat deckt nicht ab, was das bisherige für diese Ziele abgedeckt hat: {list}.": "The new certificate does not cover what the previous one covered for these targets: {list}.",
   "Das Zertifikat ließ sich nicht ablegen: {detail}": "The certificate could not be stored: {detail}",
   "Das Zertifikat ließ sich nicht einsetzen: {detail}": "The certificate could not be installed: {detail}",
@@ -621,8 +632,8 @@ export const proxyServer: Dictionary = {
     '"{subject}" is a self-signed certificate of a server. With it HAProxy accepts exactly this certificate, no other.',
   'Der Ordner der Zertifizierungsstellen ist nicht lesbar.': 'The folder of the certificate authorities is not readable.',
   'Der Ordner der Zertifizierungsstellen ({dir}) ist nicht lesbar.': 'The folder of the certificate authorities ({dir}) is not readable.',
-  'Unter dem Namen {name} ist schon eine Zertifizierungsstelle hinterlegt. Ersetzen Sie sie über ihre Zeile.':
-    'A certificate authority is already added under the name {name}. Replace it from its row.',
+  'Unter dem Namen {name} gibt es schon eine Zertifizierungsstelle. Ersetzen Sie sie in der Liste.':
+    'There is already a certificate authority named {name}. Replace it in the list.',
   'Eine Zertifizierungsstelle mit dem Namen {name} ist nicht hinterlegt.': 'No certificate authority is added under the name {name}.',
   'Die Zertifizierungsstelle ließ sich nicht ablegen: {detail}': 'The certificate authority could not be stored: {detail}',
   'Die bisherige Datei ließ sich nicht sichern. Es wurde nichts geändert: {detail}':
@@ -678,8 +689,8 @@ export const proxyServer: Dictionary = {
     'Unknown setting for how the target is addressed. Allowed are off, insecure, verify and ca: with the name of an added certificate authority.',
   'Die Zertifizierungsstelle {name} ist nicht hinterlegt. Hinterlegen Sie sie unter Zertifikate, Reiter Zertifizierungsstellen, oder wählen Sie eine andere.':
     'The certificate authority {name} is not added. Add it under Certificates, tab Certificate authorities, or pick another one.',
-  'HTTPS zum Ziel gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.':
-    'HTTPS to the target belongs to a backend with targets. A redirect has none.',
+  'Eine Weiterleitung hat kein HTTPS zum Ziel.':
+    'A redirect has no HTTPS to the target.',
   'Unbekannte Angabe, wie die Ziele der Pfad-Regel „{name}" angesprochen werden.':
     'Unknown setting for how the targets of the path rule "{name}" are addressed.',
   'Das Zertifikat des Ziels gegen die CAs des Systems zu prüfen braucht HAProxy 2.6 oder neuer. Hier läuft {version}. HTTPS ohne Prüfung geht dort.':

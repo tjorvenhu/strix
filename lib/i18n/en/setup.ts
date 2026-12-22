@@ -212,7 +212,8 @@ export const setup: Dictionary = {
     'Database, keys, HAProxy with certificates and error pages, acme.sh. Not included: access log and images.',
   'Damit steht Strix auf einem neuen Server wieder genauso da.': 'With it, Strix is back exactly as it was on a new server.',
   'Nur die HAProxy-Konfiguration': 'Only the HAProxy configuration',
-  'Die Datei haproxy.cfg, wie sie gerade gilt. Ohne Zertifikate.': 'The file haproxy.cfg as it applies right now. Without certificates.',
+  'Alles, was HAProxy braucht, um ohne Strix zu laufen: Konfiguration, Zertifikate, Fehlerseiten und Listen.':
+    'Everything HAProxy needs to run without Strix: configuration, certificates, error pages and lists.',
   'Sicherung heruntergeladen': 'Backup downloaded',
   'Konfiguration heruntergeladen': 'Configuration downloaded',
   'Sichern': 'Back up',

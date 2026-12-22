@@ -60,7 +60,8 @@ export const proxyForms: Dictionary = {
   'Wird eingerichtet': 'Setting up',
   'HAProxy erreicht alle Ziele dieses Eintrags': 'HAProxy reaches all targets of this entry',
   'HAProxy erreicht kein Ziel dieses Eintrags': 'HAProxy reaches no target of this entry',
-  'ACL, Weiche oder Backend folgen nicht dem erwarteten Schema': 'ACL, use_backend rule or backend do not follow the expected pattern',
+  'Von Hand geändert, deshalb hier nicht zu bearbeiten':
+    'Changed by hand, so it cannot be edited here',
   'Antwort: {name}': 'Response: {name}',
   'Anfrage: {name}': 'Request: {name}',
   'Lange Verbindungen': 'Long connections',
@@ -73,17 +74,18 @@ export const proxyForms: Dictionary = {
   'Nur erreichbar von {addresses}': 'Only reachable from {addresses}',
   'Nur von {addresses} erreichbar: {domains}': 'Only reachable from {addresses}: {domains}',
   'Verdeckt': 'Shadowed',
-  'Die Weiche von „{other}“ steht weiter oben und passt auch für diese Domains. HAProxy nimmt die erste, dieser Eintrag wird nie erreicht.':
-    'The use_backend rule of “{other}” comes earlier and also matches these domains. HAProxy takes the first one, so this entry is never reached.',
+  'Ein anderes Ziel („{other}“) bedient diese Domains schon. Dieses hier wird nie erreicht.':
+    'Another target (“{other}”) already serves these domains. This one is never reached.',
   'Ein Besucher bleibt über einen Cookie bei dem Ziel, auf dem er gelandet ist. HAProxy setzt ihn selbst und nimmt ihn aus der Anfrage, bevor sie hinten ankommt.':
     'A cookie keeps a visitor on the target they landed on. HAProxy sets it itself and removes it from the request before it reaches the target.',
   'Header': 'Headers',
   '{domains} · Dienst-ID {id}': '{domains} · Service ID {id}',
   'Der Vorgang läuft. Der Fortschritt steht unten rechts.': 'The task is running. Progress is shown at the bottom right.',
-  'kein Backend-Server eingetragen': 'no backend server configured',
+
 
   // Karte einer TCP-Weiterleitung (`StreamCard.tsx`)
-  'Der Abschnitt folgt nicht dem erwarteten Schema': 'The section does not follow the expected pattern',
+  'Außerhalb von Strix angelegt, deshalb hier nicht zu bearbeiten':
+    'Created outside Strix, so it cannot be edited here',
   'Von überall': 'From anywhere',
   'Keine Absenderliste: der Port nimmt Verbindungen von jeder Adresse an. Was dahinter liegt, ist die einzige Prüfung, die noch stattfindet.':
     'No source list: the port accepts connections from any address. Whatever is behind it is the only check left.',
@@ -104,10 +106,10 @@ export const proxyForms: Dictionary = {
   'Ein Port dieses Servers, durchgereicht an ein Ziel dahinter.':
     'A port of this server, passed through to a target behind it.',
   'Port auf diesem Server': 'Port on this server',
-  'Die Kennung des listen-Abschnitts bleibt, auch wenn sich der Port ändert.':
-    'The identifier of the listen section stays the same, even if the port changes.',
-  'Aus dem Port ergibt sich die Kennung des listen-Abschnitts, zum Beispiel tcp_5432.':
-    'The identifier of the listen section is derived from the port, for example tcp_5432.',
+  'Die Kennung bleibt, auch wenn sich der Port ändert.':
+    'The ID stays the same even if the port changes.',
+  'Aus dem Port ergibt sich die Kennung, zum Beispiel tcp_5432.':
+    'The ID comes from the port, for example tcp_5432.',
   'Wird auf dem Server geprüft…': 'Checking on the server…',
   '{min} bis {max}. HAProxy lauscht danach auf allen Adressen des Servers.':
     '{min} to {max}. HAProxy then listens on all addresses of this server.',
@@ -124,13 +126,13 @@ export const proxyForms: Dictionary = {
   'Er ändert nur die HAProxy-Konfiguration. Damit der Port von außen erreichbar ist, muss er zusätzlich freigegeben sein: auf diesem Server selbst (nftables, ufw, firewalld) und, falls davor eine liegt, in der Firewall des Anbieters oder der Cloud. Ohne das läuft der Eintrag hier durch und die Verbindung von außen bleibt trotzdem hängen.':
     'It only changes the HAProxy configuration. For the port to be reachable from outside, it must also be opened: on this server itself (nftables, ufw, firewalld) and, if there is one in front, in the firewall of the hosting provider or cloud. Without that, the entry goes through here and connections from outside still hang.',
   'Port {port} ist belegt.': 'Port {port} is in use.',
-  'Ein zweiter Abschnitt auf demselben Port kommt durch die Konfigurationsprüfung und scheitert erst beim Neuladen: sie liest die Datei, sie bindet keine Sockets. Der Vorgang wird deshalb hier abgelehnt.':
-    'A second section on the same port passes the configuration check and only fails on reload: the check reads the file, it does not bind sockets. That is why the task is refused here.',
+  'Jeder Port geht nur einmal. Wählen Sie einen anderen.':
+    'Each port can only be used once. Choose another one.',
   'Erreichbar von': 'Reachable from',
   'Leer heißt: von jeder Adresse im Internet.':
     'Empty means: from every address on the internet.',
-  'Adresse oder CIDR-Bereich, IPv4 und IPv6. Eine Zeile pro Absender.':
-    'Address or CIDR range, IPv4 and IPv6. One line per source.',
+  'Einzelne Adressen oder Netze wie 10.0.0.0/8, je Feld eine Angabe.':
+    'Single addresses or networks like 10.0.0.0/8, one per field.',
   'Der Port ist danach von überall erreichbar. Für einen Dienst, der selbst keine Anmeldung verlangt, ist das die Sorte Entscheidung, die man trifft, ohne sie zu treffen.':
     'The port is then reachable from anywhere. For a service that does not ask for a sign-in itself, this is the kind of decision you make without making it.',
   'Abgewiesen wird die Verbindung, bevor ein einziges Byte gelesen wird ({rule}). Für den Absender sieht das aus, als wäre nichts da.':
@@ -141,12 +143,12 @@ export const proxyForms: Dictionary = {
     'How HAProxy reaches the target. The port may differ from the one here.',
   'Das Gewicht ist der Anteil eines Ziels im Verhältnis zu den anderen. Leer heißt, dass keine {weight}-Angabe geschrieben wird und HAProxys Vorgabe gilt. {zero} nimmt ein Ziel aus der Verteilung, ohne bestehende Verbindungen zu trennen.':
     'The weight is the share of a target relative to the others. Empty means no {weight} setting is written and the HAProxy default applies. {zero} takes a target out of the rotation without closing existing connections.',
-  'Es wird keine balance-Zeile geschrieben. Dann gilt, was im defaults-Block der Konfiguration steht. URI Hash steht hier nicht zur Wahl: es liest den angefragten Pfad, und den gibt es ohne HTTP nicht.':
-    'No balance line is written. Then whatever is in the defaults block of the configuration applies. URI hash is not offered here: it reads the requested path, and there is none without HTTP.',
+  'Es gilt die Vorgabe dieses Reverse-Proxys. „URI Hash“ gibt es nur bei Websites.':
+    'The default of this reverse proxy applies. “URI hash” only exists for websites.',
   'Aus heißt: über den Zustand der Ziele ist nichts bekannt, und die Karte zeigt keine Farbe. HAProxy schickt Verbindungen auch an ein Ziel, das nicht antwortet.':
     'Off means: nothing is known about the state of the targets, and the card shows no color. HAProxy also sends connections to a target that does not respond.',
-  'Der Abschnitt landet im BACKENDS-Block der Gruppe. Geprüft wird die neue Konfiguration mit {command}, bevor sie eingesetzt wird; scheitert der Reload, kommt das Backup zurück.':
-    'The section goes into the BACKENDS block of the group. The new configuration is checked with {command} before it is put in place; if the reload fails, the backup is restored.',
+  'Strix prüft die Änderung, bevor sie gilt. Klappt etwas nicht, bleibt der bisherige Stand.':
+    'Strix checks the change before it takes effect. If anything fails, the previous state stays.',
 
   // Ziel anlegen und bearbeiten (`ServiceFormModal.tsx`)
   'Reverse-Proxy anlegen': 'Create reverse proxy',
@@ -177,10 +179,9 @@ export const proxyForms: Dictionary = {
   'Noch keine Gruppe. Gruppen legt man in der Übersicht an.':
     'No group yet. Groups are created in the overview.',
   'Hauptdomain': 'Primary domain',
-  'Nach ihr heißt das Zertifikat, und sie steht im Host-Header des Healthchecks. Die Dienst-ID bleibt, auch wenn sich die Hauptdomain ändert.':
-    'The certificate is named after it, and it is the Host header of the healthcheck. The service ID stays the same, even if the primary domain changes.',
-  'Nach ihr heißt das Zertifikat, sie steht im Host-Header des Healthchecks, und aus ihr ergibt sich die Dienst-ID, die ACL und Backend benennt.':
-    'The certificate is named after it, it is the Host header of the healthcheck, and the service ID that names ACL and backend is derived from it.',
+  'Nach ihr heißen Zertifikat und Ziel, und über sie prüft Strix, ob das Ziel antwortet.':
+    'The certificate and the target are named after it, and Strix uses it to check whether the target responds.',
+
   'Dienst-ID: {id}': 'Service ID: {id}',
   'Weitere Domains': 'Additional domains',
   'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.':
@@ -215,12 +216,12 @@ export const proxyForms: Dictionary = {
     'Already resolves ({addresses}), but not via {zone}. With the record, the domain resolves on the whole internet.',
   'Löst schon auf ({addresses}), aber nicht über {zone}, etwa über den DNS-Server Ihres Netzes. Eingeschaltet wird sie im ganzen Internet auflösbar.':
     'Already resolves ({addresses}), but not via {zone}, for example via your network’s DNS server. Switched on, it resolves on the whole internet.',
-  'Gilt schon für alle Ziele: „timeout tunnel {value}“ im defaults-Block.':
-    'Already applies to all targets: “timeout tunnel {value}” in the defaults block.',
-  'Gilt schon für alle Ziele. Die eigene Zeile ist überflüssig.':
-    'Already applies to all targets. This target’s own line is redundant.',
-  'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein, {apex} selbst auch nicht: die gehört als eigene Zeile dazu.':
-    'A wildcard covers exactly one level: {one} yes, {two} no, and not {apex} itself: add it as a separate row.',
+  'Gilt schon für alle Ziele, mit {value}.':
+    'Already applies to all targets, with {value}.',
+  'Gilt schon für alle Ziele. Die eigene Angabe ist überflüssig.':
+    'Already applies to all targets. The separate setting is not needed.',
+  'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein. {apex} selbst gehört zusätzlich in die Liste.':
+    'A wildcard covers exactly one level: {one} yes, {two} no. {apex} itself has to be added to the list.',
   'Die Domains werden nicht bedient, sondern woanders hingeschickt.': 'The domains are not served but sent elsewhere.',
   'Die Anfragen werden auf mehrere Ziele verteilt.': 'Requests are distributed across several targets.',
   'Wohin alles geht, was auf keine Pfad-Regel passt.': 'Where everything goes that matches no path rule.',
@@ -244,10 +245,10 @@ export const proxyForms: Dictionary = {
     'Opens the same target in the load balancer form, with algorithm, weights and session persistence.',
   'Das Gewicht ist der Anteil eines Ziels im Verhältnis zu den anderen: 2 gegen 1 heißt doppelt so viele Anfragen. Leer heißt, dass keine {weight}-Angabe geschrieben wird und HAProxys Vorgabe gilt (alle gleich). {zero} nimmt ein Ziel aus der Verteilung, ohne seine gebundenen Sitzungen abzuwerfen: der Weg, einen Server in Ruhe herauszunehmen.':
     'The weight is the share of a target relative to the others: 2 to 1 means twice as many requests. Empty means no {weight} setting is written and the HAProxy default applies (all equal). {zero} takes a target out of the rotation without dropping its persistent sessions: the way to take a server out calmly.',
-  'Es wird keine balance-Zeile geschrieben. Dann gilt, was im defaults-Block der Konfiguration steht, üblicherweise Round Robin. Was dort wirklich steht, weiß dieses Formular nicht, deshalb wird nichts hingeschrieben.':
-    'No balance line is written. Then whatever is in the defaults block of the configuration applies, usually round robin. This form does not know what is really there, so nothing is written.',
-  'HAProxy setzt einen eigenen Cookie und nimmt ihn aus der Anfrage, bevor sie beim Ziel ankommt. Nötig für Anwendungen, die Sitzungen im Arbeitsspeicher halten. Teilen die Ziele ihre Sitzungen (gemeinsame Datenbank, Redis), braucht es sie nicht. In der Konfiguration: „{line}“ im Backend und „cookie <Servername>“ an jeder server-Zeile.':
-    'HAProxy sets its own cookie and removes it from the request before it reaches the target. Needed for applications that keep sessions in memory. If the targets share their sessions (shared database, Redis), it is not needed. In the configuration: “{line}” in the backend and “cookie <server name>” on every server line.',
+  'Es gilt die Vorgabe dieses Reverse-Proxys, üblicherweise reihum.':
+    'The default of this reverse proxy applies, usually in turn.',
+  'Ein Besucher bleibt immer beim selben Ziel. Nötig für Anwendungen, die Anmeldungen im Arbeitsspeicher halten. Teilen sich die Ziele eine Datenbank, braucht es das nicht.':
+    'A visitor always stays with the same target. Needed for applications that keep sign-ins in memory. Not needed if the targets share a database.',
   'Ein Besucher bleibt bei dem Ziel, auf dem er gelandet ist.': 'A visitor stays on the target they landed on.',
   'Jede Anfrage kann bei einem anderen Ziel landen.': 'Each request may land on a different target.',
   'HAProxy prüft die Ziele und nimmt ein totes aus dem Betrieb.': 'HAProxy checks the targets and takes a dead one out of service.',
@@ -275,21 +276,25 @@ export const proxyForms: Dictionary = {
   'Alle Domains': 'All domains',
   'Nur einzelne': 'Selected only',
   '{domain} sperren': 'Lock {domain}',
-  'Eine Weiterleitung hat kein Backend, also weder Pfad-Regeln noch Header.':
-    'A redirect has no backend, so neither path rules nor headers.',
+  'Eine Weiterleitung hat keine Pfad-Regeln und keine Header.':
+    'A redirect has no path rules and no headers.',
   'Pfad-Regeln': 'Path rules',
-  'Alles geht an das Standard-Backend. Das ist der Normalfall.': 'Everything goes to the default backend. This is the usual case.',
+  'Alles geht an dasselbe Ziel. Das ist der Normalfall.':
+    'Everything goes to the same target. That is the normal case.',
   'Einzelne Pfade auf einen anderen Port desselben Ziels.': 'Single paths to another port of the same target.',
   'Keine Pfad-Regeln': 'No path rules',
   'Nötig, wenn ein Pfad auf einen anderen Port desselben Ziels gehört.':
     'Needed when a path belongs on another port of the same target.',
-  'Backend und ACL: {name}': 'Backend and ACL: {name}',
-  'Nur a-z, 0-9 und _. Er wird Teil des Backend-Namens.': 'Only a-z, 0-9 and _. It becomes part of the backend name.',
+  'Interner Name: {name}':
+    'Internal name: {name}',
+  'Nur a-z, 0-9 und _.':
+    'Only a-z, 0-9 and _.',
   'Regel entfernen': 'Remove rule',
   'Pfade': 'Paths',
   'Pfad hinzufügen': 'Add path',
   'Ziele dieser Regel': 'Targets of this rule',
-  'Nur `check` auf der server-Zeile, kein HTTP-Check.': 'Only `check` on the server line, no HTTP check.',
+  'Geprüft wird nur, ob der Port antwortet.':
+    'Only checks whether the port responds.',
   'Pfad-Regel hinzufügen': 'Add path rule',
   'Verglichen wird der Anfang des Pfads: /app trifft auch /app/socket.':
     'The start of the path is compared: /app also matches /app/socket.',
@@ -304,8 +309,8 @@ export const proxyForms: Dictionary = {
   'Name von Header {number}': 'Name of header {number}',
   'Wert von Header {number}': 'Value of header {number}',
   'Header hinzufügen': 'Add header',
-  'Für WebSocket, Terminal und Live-Ansicht. Ohne den Schalter beendet HAProxy eine offene Verbindung nach der Zeit aus dem defaults-Block, üblicherweise nach einer Minute ohne Daten. In der Konfiguration: „{line}“ in jedem Backend des Eintrags, auch in denen der Pfad-Regeln.':
-    'For WebSocket, terminal and live view. Without the switch, HAProxy closes an open connection after the time from the defaults block, usually after one minute without data. In the configuration: “{line}” in every backend of the entry, including those of the path rules.',
+  'Für WebSocket, Terminal und Live-Ansicht. Ohne den Schalter bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.':
+    'For WebSocket, terminals and live views. Without it, an open connection drops after about a minute without data.',
   'Eine offene Verbindung bleibt bis zu einer Stunde bestehen.': 'An open connection stays up for up to one hour.',
   'Es gilt die Zeit aus der Grundkonfiguration.': 'The time from the base configuration applies.',
 
@@ -423,10 +428,12 @@ export const proxyForms: Dictionary = {
   'DNS-Hook': 'DNS hook',
   'Beantragen': 'Request',
   'Einzelne Adresse oder CIDR-Bereich, IPv4 und IPv6. Leer heißt: von überall.': 'A single address or CIDR range, IPv4 and IPv6. Empty means: from anywhere.',
-  'Für ein Skript auf einem festen Server ist eine Zeile hier der Unterschied zwischen „gestohlen und nutzbar“ und „gestohlen und wertlos“.': 'For a script on a fixed server, one line here is the difference between “stolen and usable” and “stolen and worthless”.',
+  'Läuft das Skript auf einem festen Server, tragen Sie dessen Adresse ein. Ein gestohlener Key ist dann woanders wertlos.':
+    'If the script runs on a fixed server, enter its address. A stolen key is then useless elsewhere.',
   'Pfad-Regeln, Header, Healthcheck und Verteilverfahren gehören zu einem Eintrag mit Zielen. Wer sie braucht, legt einen Reverse-Proxy oder eine Lastverteilung an.': 'Path rules, headers, healthcheck and balancing algorithm belong to an entry with targets. If you need them, create a reverse proxy or a load balancer.',
   'Nicht gespeicherte Eingaben gehen dabei verloren.': 'Unsaved input is lost.',
-  'Eine WebSocket-Strecke antwortet auf ein GET auf / nicht mit 200. Deshalb hier kein HTTP-Check, sonst nähme HAProxy sie dauerhaft aus dem Betrieb.': 'A WebSocket endpoint does not answer a GET on / with 200. That is why there is no HTTP check here, otherwise HAProxy would take it out of service for good.',
+  'Geprüft wird nur der Port, nicht die Antwort: WebSocket-Dienste antworten auf einen normalen Aufruf nicht.':
+    'Only the port is checked, not the response: WebSocket services do not answer a normal request.',
   'Kein HTTP, kein Zertifikat: was durchgeht, sieht HAProxy nicht an.': 'No HTTP, no certificate: HAProxy does not look at what passes through.',
   'Eine eigene Liste je Eintrag und nicht die Admin-IPs. Wer an eine Datenbank darf, ist eine andere Frage als wer eine Verwaltungsoberfläche sehen darf.': 'A separate list per entry, not the admin IPs. Who may access a database is a different question from who may see an admin interface.',
   'Vorschläge aus Ihren DNS-Zonen': 'Suggestions from your DNS zones',

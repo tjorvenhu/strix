@@ -414,6 +414,7 @@ function ScopeView({ slug }: { slug: string }) {
           // Cookie-Wert. Hier entsteht keins von beiden.
           passwordLock: choice?.mode === 'password' ? KEEP_PASSWORD : null,
           lockPassword: choice?.mode === 'password' ? choice.password : '',
+          lockUsers: choice?.mode === 'users' ? choice.users : [],
         }),
       });
       const data = await res.json();
@@ -425,6 +426,8 @@ function ScopeView({ slug }: { slug: string }) {
             ? t('Sperre von „{id}“ lösen', { id: service.id })
             : choice.mode === 'password'
               ? t('„{id}“ mit Passwort sperren', { id: service.id })
+              : choice.mode === 'users'
+                ? t('„{id}“ auf Benutzer beschränken', { id: service.id })
               : t('„{id}“ auf Admin-IPs sperren', { id: service.id }),
         serviceId: service.id,
         title: service.domains[0] ?? service.id,
@@ -480,7 +483,7 @@ function ScopeView({ slug }: { slug: string }) {
       title: t('Reverse-Proxy-Ziel entfernen?'),
       message: [
         t(
-          'Das entfernt die Weiche für {domains} aus der HAProxy-Konfiguration, samt Backend, Zertifikat und dessen automatischer Erneuerung.',
+          'Danach ist {domains} nicht mehr erreichbar. Zertifikat und Erneuerung gehen mit weg.',
           { domains: service.domains.join(', ') }
         ),
         service.routes.length > 0
@@ -550,7 +553,7 @@ function ScopeView({ slug }: { slug: string }) {
     await confirm({
       title: t('TCP-Weiterleitung entfernen?'),
       message: t(
-        'Das nimmt den listen-Abschnitt „{id}“ aus der HAProxy-Konfiguration. Port {port} nimmt danach keine Verbindungen mehr an, und was gerade darüber läuft, bricht ab.',
+        'Port {port} nimmt danach keine Verbindungen mehr an, und was gerade darüber läuft, bricht ab.',
         { id: stream.id, port: stream.port ?? '?' }
       ),
       requireText: stream.id,
@@ -607,7 +610,7 @@ function ScopeView({ slug }: { slug: string }) {
     const okToGo = await confirm({
       title: t('Gruppe „{name}“ entfernen?', { name: page.title }),
       message: t(
-        'Die Marker-Paare werden aus der Konfiguration genommen. Es steht kein Eintrag darin, es geht also nichts offline. Danach lässt sich in dieser Gruppe nichts mehr anlegen.'
+        'Die Gruppe ist leer, es geht also nichts offline.'
       ),
       confirmLabel: t('Entfernen'),
       variant: 'danger',
@@ -691,7 +694,7 @@ function ScopeView({ slug }: { slug: string }) {
             <h3>{t('Diese Gruppe gibt es nicht')}</h3>
             <p>
               {rich(
-                'In der Konfiguration steht kein Marker-Block {slug}. Entweder wurde die Gruppe entfernt, oder die Konfiguration ließ sich nicht lesen. Der Zustand von HAProxy steht in der {overview}.',
+                'Die Gruppe {slug} gibt es nicht mehr, oder die Konfiguration ließ sich nicht lesen. Der Zustand von HAProxy steht in der {overview}.',
                 { slug: <code>{slug}</code>, overview: <Link href="/dashboard">{t('Übersicht')}</Link> }
               )}
             </p>

@@ -17,6 +17,9 @@ import {
   type TrafficFilter,
 } from './access-log';
 import { parseLogOutput } from './log-view';
+import { rejectionOf } from './rejections';
+import { rejectionContext } from './rejections-read';
+import { addressInNetwork } from '../geoip/networks';
 import type { TrafficDetail } from './traffic-detail';
 
 /**
@@ -75,7 +78,11 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
   const { stats } = await analyseLog(server, { backend, filter: rest, ips, detail: true });
   if (!stats) throw new ApiError(msg(NO_LOG), 409);
 
-  const table = await geoipTable();
+  const [table, context] = await Promise.all([geoipTable(), rejectionContext()]);
+  const { protection } = context;
+  const blockedBy = filter.ip
+    ? protection?.blockedIps.find((network) => addressInNetwork(filter.ip!, network))
+    : protection?.blockedCountries.find((code) => code === country);
   const withCountry = stats.ips.map((entry) => ({ ...entry, country: lookupCountry(table, entry.key) }));
   const countries = new Map<string, number>();
   for (const entry of withCountry) {
@@ -121,6 +128,9 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
     }),
     statusCodes: stats.statusCodes,
     methods: stats.methods,
-    entries: parseLogOutput(stats.rawLines.join('\n')).flatMap((entry) => (entry.kind === 'request' ? [entry] : [])),
+    entries: parseLogOutput(stats.rawLines.join('\n')).flatMap((entry) =>
+      entry.kind === 'request' ? [{ ...entry, rejection: rejectionOf(entry, context) }] : []
+    ),
+    blockedBy: blockedBy ?? null,
   };
 }

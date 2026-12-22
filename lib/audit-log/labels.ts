@@ -71,6 +71,7 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   '2fa_disabled': info('accounts', msgid('Zweiter Faktor abgeschaltet')),
   '2fa_recovery_codes_created': info('accounts', msgid('Wiederherstellungscodes erzeugt')),
   user_created: info('accounts', msgid('Benutzer angelegt')),
+  user_updated: info('accounts', msgid('Benutzer geändert')),
   user_deleted: info('accounts', msgid('Benutzer entfernt')),
 
   haproxy_service_created: info('proxy', msgid('Ziel angelegt')),
@@ -104,9 +105,9 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   geoip_table_updated: info('proxy', msgid('Länder-Tabelle erneuert')),
   geoip_table_reset: info('proxy', msgid('Länder-Tabelle zurückgesetzt')),
   // Die Funktion gibt es nicht mehr. Alte Einträge im Protokoll behalten ihren Namen.
-  saved_target_created: info('proxy', msgid('Backend-Server hinterlegt')),
-  saved_target_changed: info('proxy', msgid('Backend-Server geändert')),
-  saved_target_deleted: info('proxy', msgid('Backend-Server entfernt')),
+  saved_target_created: info('proxy', msgid('Server hinterlegt')),
+  saved_target_changed: info('proxy', msgid('Server geändert')),
+  saved_target_deleted: info('proxy', msgid('Server entfernt')),
 
   haproxy_certificate_issued: info('certificates', msgid('Zertifikat ausgestellt')),
   haproxy_certificate_failed: info('certificates', msgid('Zertifikat gescheitert')),

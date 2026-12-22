@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, Copy, KeyRound, Lock, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, Copy, KeyRound, Lock, RefreshCw, ShieldCheck, Users, X } from 'lucide-react';
 import { suggestPassword } from '@/components/suggestPassword';
 import { useToast } from '@/components/Toast';
 import {
@@ -12,14 +12,15 @@ import {
   type HaproxyService,
 } from '@/lib/haproxy/config';
 import { useT } from '@/lib/i18n/react';
+import UserPicker from './UserPicker';
 import type { ProxyRow } from './types';
 
 /**
- * Wie ein offenes Ziel gesperrt werden soll: auf die Admin-IPs oder mit
- * Passwort.
+ * Wie ein offenes Ziel gesperrt werden soll: auf bestimmte Benutzer, auf die
+ * Admin-IPs oder mit einem Passwort für alle.
  *
  * Die Stufe hinter dem Schloss auf der Karte. Vorher sperrte der Knopf sofort
- * auf die Admin-IPs, weil es nur diese eine Art gab. Mit zweien ist es eine
+ * auf die Admin-IPs, weil es nur diese eine Art gab. Mit dreien ist es eine
  * Frage, und die steht vor der Handlung, wie bei „Was soll angelegt werden?".
  *
  * Gelöst wird weiterhin mit einem Klick und ohne diesen Dialog: beim Öffnen
@@ -33,7 +34,7 @@ import type { ProxyRow } from './types';
  * Versuche auf der Maschine nicht das Einzige ist, was vor Raten schützt.
  */
 
-export type LockChoice = { mode: 'ip' } | { mode: 'password'; password: string };
+export type LockChoice = { mode: 'ip' } | { mode: 'password'; password: string } | { mode: 'users'; users: string[] };
 
 interface Props {
   proxy: ProxyRow;
@@ -45,12 +46,14 @@ interface Props {
 export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
   const { t } = useT();
   const { notify } = useToast();
-  const [step, setStep] = useState<'kind' | 'password'>('kind');
+  const [step, setStep] = useState<'kind' | 'password' | 'users'>('kind');
+  const [users, setUsers] = useState<string[]>([]);
   const [password, setPassword] = useState(suggestPassword);
 
   const hasAdminIps = proxy.adminIps.length > 0;
   // `null` heißt unbekannt, und dann wird nichts ausgegraut: ob die Maschine
   // es kann, sagt in dem Fall die Prüfung im Vorgang.
+  // Dieselbe Grenze gilt für die Anmeldung der Benutzer.
   const passwordPossible = supportsPasswordLock(proxy.version) !== false;
   const passwordError = validateLockPassword(password);
 
@@ -76,7 +79,7 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">
-            {t(step === 'kind' ? 'Wie soll gesperrt werden?' : 'Mit Passwort sperren')}
+            {t(step === 'kind' ? 'Wie soll gesperrt werden?' : step === 'users' ? 'Wer darf hinein?' : 'Mit Passwort sperren')}
             <span className="modal-subject">{service.domains[0] ?? service.id}</span>
           </h2>
           <button type="button" className="modal-close" onClick={onClose} aria-label={t('Dialog schließen')}>
@@ -87,6 +90,21 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
         {step === 'kind' ? (
           <div className="modal-body">
             <div className="kind-grid">
+              <button type="button" className="kind-card" disabled={!passwordPossible} onClick={() => setStep('users')}>
+                <span className="kind-card-icon">
+                  <Users size={18} />
+                </span>
+                <span className="kind-card-text">
+                  <span className="kind-card-title">{t('Bestimmte Benutzer')}</span>
+                  <span className="kind-card-sub">
+                    {passwordPossible
+                      ? t('Besucher melden sich mit ihrem Konto an. Sie wählen, wer darf.')
+                      : t('Braucht HAProxy 2.4 oder neuer. Hier läuft {version}.', {
+                          version: shortVersion(proxy.version ?? ''),
+                        })}
+                  </span>
+                </span>
+              </button>
               {/* Eine Karte, die nicht geht, bleibt stehen und nennt den Grund.
                   Fehlte sie, sähe es aus, als gäbe es die Art nicht. */}
               <button
@@ -138,6 +156,27 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
               </p>
             )}
           </div>
+        ) : step === 'users' ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (users.length > 0) onPick({ mode: 'users', users });
+            }}
+          >
+            <div className="modal-body">
+              <UserPicker selected={users} onChange={setUsers} />
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={() => setStep('kind')}>
+                <ArrowLeft size={16} />
+                {t('Zurück')}
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={users.length === 0}>
+                <Lock size={16} />
+                {t('Sperren')}
+              </button>
+            </div>
+          </form>
         ) : (
           <form onSubmit={handleSubmit}>
             <div className="modal-body">

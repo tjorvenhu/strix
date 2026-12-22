@@ -6,6 +6,7 @@
 
 import { listAll } from '../db';
 import { readAccountRows } from '../db/account-rows';
+import { websiteUsers } from '../auth/roles';
 import { decrypt } from '../crypto';
 import { getSettings } from '../settings';
 import { COLLECTIONS, type DnsZone, type NotificationChannel, type ServiceToken, type TwoFactorConfig } from '../types';
@@ -28,8 +29,9 @@ function open(stored: string | null | undefined): string | null {
 }
 
 export async function collectData(): Promise<SyncData> {
-  const [rows, twoFactor, settings, channels, zones, tokens] = await Promise.all([
+  const [rows, websiteOnly, twoFactor, settings, channels, zones, tokens] = await Promise.all([
     readAccountRows(),
+    websiteUsers(),
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
     getSettings(),
     listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS),
@@ -47,6 +49,7 @@ export async function collectData(): Promise<SyncData> {
   return {
     accounts: {
       ...rows,
+      users: rows.users.map((user) => ({ ...user, role: websiteOnly.has(user.id) ? 'website' : 'admin' })),
       twoFactor: twoFactor
         // Eine Zeile ohne Konto ist ein Rest und kein zweiter Faktor.
         .filter((row) => known.has(row.userId))

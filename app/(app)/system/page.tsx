@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ErrorNote from '@/components/ErrorNote';
-import { AlertTriangle, ArrowRightLeft, Globe, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Globe, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -199,11 +199,6 @@ export default function GeneralSettingsPage() {
                 {t('Adresse entfernen')}
               </button>
             )}
-          </div>
-
-          <div className="alert alert-warning">
-            <AlertTriangle size={16} strokeWidth={1.5} />
-            <span>{t('Eine Änderung der Domain entfernt alle hinterlegten Passkeys.')}</span>
           </div>
         </div>
       </div>

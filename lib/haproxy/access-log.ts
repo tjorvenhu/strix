@@ -224,6 +224,8 @@ BEGIN {
     split(q[n - 1], r, " ")
     method = r[1]
     path = r[2]
+    # Über HTTP/2 und 3 steht die ganze Adresse da, über HTTP/1.1 nur der Pfad.
+    sub(/^https?:\/\/[^\/]*/, "", path)
     sub(/\?.*/, "", path)
   }
   if (wantMethod != "" && method "" != wantMethod) next

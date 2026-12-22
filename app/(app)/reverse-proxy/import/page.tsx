@@ -290,7 +290,7 @@ export default function ReverseProxyImportPage() {
             title={t('Konfiguration importieren')}
             back={{ label: t('Ziele'), href: '/reverse-proxy' }}
           />
-          <p className="page-subtitle">{t('Einträge aus einer bestehenden haproxy.cfg übernehmen.')}</p>
+          <p className="page-subtitle">{t('Ziele aus einem bestehenden HAProxy übernehmen.')}</p>
         </div>
       </div>
 
@@ -368,7 +368,7 @@ export default function ReverseProxyImportPage() {
         <>
           <div className="alert alert-info sys-block">
             {t(
-              'Globale Abschnitte (global, defaults), TLS-Einstellungen und die bind-Zeilen der Frontends werden nicht übernommen: Strix bringt eigene mit. Übernommen werden Domains, Ziele und TCP-Ports, und nur, wo sie sich in Strix genauso verhalten wie bisher.'
+              'Übernommen werden Domains, Ziele und TCP-Ports, soweit sie sich in Strix genauso verhalten wie bisher. Verschlüsselung und Grundeinstellungen bringt Strix selbst mit.'
             )}
           </div>
 
@@ -492,7 +492,7 @@ export default function ReverseProxyImportPage() {
               <div className="empty-state">
                 <FileInput size={40} />
                 <h3>{t('Nichts gefunden')}</h3>
-                <p>{t('In dem Text steht kein Frontend mit Domains und kein TCP-Port, den Strix übernehmen könnte.')}</p>
+                <p>{t('In dem Text stehen keine Domains und keine TCP-Ports, die Strix übernehmen könnte.')}</p>
               </div>
             ) : (
               <div className="table-wrap">

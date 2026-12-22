@@ -315,7 +315,7 @@ describe('anlegen weist ab', () => {
       tunnel: false,
     });
     expect(() => addService(belegt, COOLIFY)).toThrow(HaproxyConfigError);
-    expect(() => addService(belegt, COOLIFY)).toThrow(/coolify_terminal/);
+    expect(() => addService(belegt, COOLIFY)).toThrow(/schon vergeben/);
   });
 });
 

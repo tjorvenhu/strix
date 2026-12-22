@@ -28,6 +28,7 @@ export type AuditAction =
   | '2fa_recovery_codes_created'
   | '2fa_recovery_code_used'
   | 'user_created'
+  | 'user_updated'
   | 'user_deleted'
   | 'haproxy_service_created'
   | 'haproxy_service_updated'

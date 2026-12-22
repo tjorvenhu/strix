@@ -262,3 +262,12 @@ describe('tailCommand in einer echten Bash', () => {
     expect(entries.map((entry) => entry.kind)).toEqual(['raw', 'system', 'request']);
   });
 });
+
+describe('Anfragen über HTTP/2', () => {
+  it('trennt den Namen vom Pfad, den HAProxy dort mitschreibt', () => {
+    const entry = parseLogLine(
+      '2026-12-22T14:00:00Z haproxy: 203.0.113.7:54321 [22/Dec/2026:14:00:00.123] https_in~ app/srv1 0/0/1/23/24 200 1500 - - ---- 1/1/0/0/0 0/0 {} "GET https://shop.example.org/a?b=1 HTTP/2.0"'
+    );
+    expect(entry).toMatchObject({ kind: 'request', method: 'GET', host: 'shop.example.org', path: '/a?b=1' });
+  });
+});

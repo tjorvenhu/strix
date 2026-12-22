@@ -367,7 +367,7 @@ describe('validateCreateInput', () => {
 
   it('lehnt ein Ziel ohne Port und einen Port außerhalb des Bereichs ab', () => {
     expect(de(validateCreateInput({ ...INPUT, servers: [{ name: '', target: '10.0.0.1', weight: null }] }))).toMatch(
-      /host:port/
+      /Adresse und Port/
     );
     expect(
       de(validateCreateInput({ ...INPUT, servers: [{ name: '', target: '10.0.0.1:99999', weight: null }] }))

@@ -380,8 +380,8 @@ export default function StreamFormModal({
                       <InfoHint
                         text={t(
                           editingId
-                            ? 'Die Kennung des listen-Abschnitts bleibt, auch wenn sich der Port ändert.'
-                            : 'Aus dem Port ergibt sich die Kennung des listen-Abschnitts, zum Beispiel tcp_5432.'
+                            ? 'Die Kennung bleibt, auch wenn sich der Port ändert.'
+                            : 'Aus dem Port ergibt sich die Kennung, zum Beispiel tcp_5432.'
                         )}
                       />
                     </label>
@@ -462,7 +462,7 @@ export default function StreamFormModal({
                       <span>
                         <strong>{t('Port {port} ist belegt.', { port: input.port })}</strong>{' '}
                         {portCheck.reason ? `${t(portCheck.reason)} ` : ''}
-                        {t('Ein zweiter Abschnitt auf demselben Port kommt durch die Konfigurationsprüfung und scheitert erst beim Neuladen: sie liest die Datei, sie bindet keine Sockets. Der Vorgang wird deshalb hier abgelehnt.')}
+                        {t('Jeder Port geht nur einmal. Wählen Sie einen anderen.')}
                       </span>
                     </div>
                   )}
@@ -495,7 +495,7 @@ export default function StreamFormModal({
                     value={allowedSources}
                     onChange={setAllowedSources}
                     heading={false}
-                    emptyHint={t('Adresse oder CIDR-Bereich, IPv4 und IPv6. Eine Zeile pro Absender.')}
+                    emptyHint={t('Einzelne Adressen oder Netze wie 10.0.0.0/8, je Feld eine Angabe.')}
                   />
 
                   {input.allowedSources.length === 0 ? (
@@ -626,7 +626,7 @@ export default function StreamFormModal({
                           text={
                             balance
                               ? t(STREAM_BALANCE_HINTS[balance])
-                              : t('Es wird keine balance-Zeile geschrieben. Dann gilt, was im defaults-Block der Konfiguration steht. URI Hash steht hier nicht zur Wahl: es liest den angefragten Pfad, und den gibt es ohne HTTP nicht.')
+                              : t('Es gilt die Vorgabe dieses Reverse-Proxys. „URI Hash“ gibt es nur bei Websites.')
                           }
                         />
                       </div>
@@ -675,7 +675,7 @@ export default function StreamFormModal({
                   <Info size={14} />
                   <span>
                     {rich(
-                      'Der Abschnitt landet im BACKENDS-Block der Gruppe. Geprüft wird die neue Konfiguration mit {command}, bevor sie eingesetzt wird; scheitert der Reload, kommt das Backup zurück.',
+                      'Strix prüft die Änderung, bevor sie gilt. Klappt etwas nicht, bleibt der bisherige Stand.',
                       { command: <code>{'haproxy -c'}</code> }
                     )}
                   </span>

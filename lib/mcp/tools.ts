@@ -284,6 +284,13 @@ const serviceFields = {
     .string()
     .optional()
     .describe('8 to 128 characters. Locks lockedDomains with a password prompt instead of admin IPs. Only a hash is stored.'),
+  lockUsers: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Strix accounts (email address or account ID) that may reach lockedDomains after signing in; everyone else sees a login page. ' +
+        'Not together with lockPassword. [] or null removes this lock type. Apps that do not sign in through a browser cannot get in.'
+    ),
   responseHeaders: z
     .array(headerRule)
     .max(20)
@@ -464,7 +471,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Replaces a target with a COMPLETE new definition. This is not a partial patch: every field you omit is reset ' +
       '(servers, routes, headers, tunnel, healthcheck, backendTls, backendVerifyHost, lockedDomains). Always call get_service first, modify its result, and send all fields. ' +
-      'Exception: omitting passwordLock keeps the current lock type and password. ' +
+      'Exception: omitting passwordLock and lockUsers keeps the current lock type. ' +
       'Domains removed from the list lose their DNS record if Strix created it. ' +
       'Refused when editable=false, and for the surface target when the Strix domain would be removed. ' +
       'Side effects: may change DNS records, may request a certificate, rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run.',
@@ -633,6 +640,10 @@ export const TOOLS: ToolDefinition[] = [
         .optional()
         .describe('Replace the global HTTPS lines, e.g. ["http-response set-header Strict-Transport-Security max-age=31536000"].'),
       blockedIps: z.array(z.string()).optional().describe('Replace the list of blocked IPs or CIDR ranges (403 for every service).'),
+      addBlockedIps: z.array(z.string()).optional().describe('Block these IPs or CIDR ranges in addition.'),
+      removeBlockedIps: z.array(z.string()).optional().describe('Unblock these entries of blockedIps.'),
+      addBlockedCountries: z.array(z.string()).optional().describe('Block these countries in addition.'),
+      removeBlockedCountries: z.array(z.string()).optional().describe('Unblock these countries.'),
       blockedCountries: z
         .array(z.string())
         .optional()
@@ -673,6 +684,9 @@ export const TOOLS: ToolDefinition[] = [
           surgeRate: z.number().int().optional().describe('Requests per second over all services, 10 to 100000.'),
           difficulty: z.enum(['easy', 'normal', 'hard']).optional(),
           freePaths: z.array(z.string()).optional().describe('Path prefixes exempt from all these rules, e.g. ["/api/webhook"].'),
+          freeIps: z.array(z.string()).optional().describe('IPs or CIDR ranges exempt from all these rules, up to 50.'),
+          addFreePaths: z.array(z.string()).optional().describe('Add path prefixes to freePaths.'),
+          addFreeIps: z.array(z.string()).optional().describe('Add addresses to freeIps.'),
         })
         .optional()
         .describe('Built-in protection rules enforced by HAProxy itself. Experimental: they can reject wanted visitors, so change them only when asked to. ' +

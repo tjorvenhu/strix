@@ -386,7 +386,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
           <span className="logs-tip" data-tooltip={entry.text}>
             <span className="sys-trunc">
               {entry.method && <span className="logs-method">{entry.method}</span>}
-              {entry.path ?? MISSING}
+              {entry.path === null ? MISSING : `${entry.host ?? ''}${entry.path}`}
             </span>
           </span>
         ) : entry.kind === 'tcp' ? (

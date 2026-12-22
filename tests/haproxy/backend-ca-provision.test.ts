@@ -171,7 +171,7 @@ describe('hinterlegen', () => {
     await uploadBackendCa(server, ROOT, false);
     const answer = await refused(uploadBackendCa(server, BUNDLE, false));
     expect(answer.status).toBe(409);
-    expect(answer.text).toContain('schon eine Zertifizierungsstelle hinterlegt');
+    expect(answer.text).toContain('schon eine Zertifizierungsstelle');
     expect(machine.files.get(FILE)).toBe(ROOT.pem);
   });
 

@@ -59,6 +59,7 @@ import {
   validateScopeName,
 } from './config';
 import { readServiceRequest } from './password-lock';
+import { findUserByEmail } from '../auth/users';
 import { readStreamInput, validateNewStream, validateStreamInput } from './streams';
 import { surfaceTarget } from './protected';
 import { certCovers } from './certs';
@@ -253,6 +254,21 @@ export interface ServiceRunStarted {
   serviceId: string;
 }
 
+/** `lockUsers` nennt Konten mit Kennung oder E-Mail-Adresse. In die Datei kommt die Kennung. */
+async function withUserIds(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!Array.isArray(body.lockUsers)) return body;
+  const lockUsers = await Promise.all(
+    body.lockUsers.map(async (entry) => {
+      const name = String(entry).trim();
+      if (!name.includes('@')) return name;
+      const user = await findUserByEmail(name);
+      if (!user) throw new ApiError(msg('Für {email} gibt es kein Konto.', { email: name }));
+      return user.$id;
+    })
+  );
+  return { ...body, lockUsers };
+}
+
 /**
  * Ein Ziel anlegen. Der Rumpf ist der von `POST /services` (siehe
  * docs/reverse-proxy-api.md), samt `dnsHook` und `dnsDomains`.
@@ -267,7 +283,7 @@ export async function createServiceRun(
   const server = await resolveProxy(body.serverId);
 
   // Mit dem Passwort der Sperre, falls eins mitkam (lib/haproxy/password-lock.ts).
-  const draft = readServiceRequest(body);
+  const draft = readServiceRequest(await withUserIds(body));
   const invalid = validateNewService(draft);
   if (invalid) throw new ApiError(invalid);
 
@@ -304,7 +320,7 @@ export async function updateServiceRun(
 ): Promise<ServiceRunStarted> {
   const server = await resolveProxy(body.serverId);
 
-  const sent = readServiceRequest(body);
+  const sent = readServiceRequest(await withUserIds(body));
   const input = sent.id === '' ? { ...sent, id } : sent;
   const invalid = validateCreateInput(input);
   if (invalid) throw new ApiError(invalid);

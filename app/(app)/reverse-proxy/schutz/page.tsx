@@ -2,8 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Ban, Bot, ListX, Loader2, Plus, RefreshCw, Route, ScanSearch, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
+import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, Plus, RefreshCw, Route, ScanSearch, ShieldAlert, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
 import RefreshButton from '@/components/RefreshButton';
+import RejectionsPanel from '@/components/reverse-proxy/RejectionsPanel';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -41,23 +42,25 @@ const POLL_MS = 15_000;
 
 /**
  * Drei Reiter nach der Frage, die jemand hat: was wird abgewehrt, wer darf nie herein, wer
- * muss sich erst ausweisen. Dazu, was davon ausgenommen ist. Gespeichert wird alles in einem
+ * muss sich erst ausweisen. Dazu, was davon ausgenommen ist und wen es zuletzt traf. Gespeichert wird alles in einem
  * Vorgang, der Punkt am Reiter zeigt, wo sich etwas geändert hat.
  */
-type ShieldArea = 'angriffe' | 'sperrlisten' | 'bots' | 'ausnahmen';
+type ShieldArea = 'angriffe' | 'sperrlisten' | 'bots' | 'ausnahmen' | 'abgewiesen';
 
 const AREAS: Area<ShieldArea>[] = [
   { key: 'angriffe', label: msgid('Angriffe'), icon: ScanSearch },
   { key: 'sperrlisten', label: msgid('Sperrlisten'), icon: ListX },
   { key: 'bots', label: msgid('Bot-Prüfung'), icon: Bot },
   { key: 'ausnahmen', label: msgid('Ausnahmen'), icon: ShieldCheck },
+  { key: 'abgewiesen', label: msgid('Abgewiesen'), icon: ShieldAlert },
 ];
 
 const AREA_FIELDS: Record<ShieldArea, (keyof ShieldSettings)[]> = {
   angriffe: ['probes', 'ban', 'guard'],
   sperrlisten: ['lists'],
   bots: ['bot', 'surgeRate', 'difficulty'],
-  ausnahmen: ['freePaths'],
+  ausnahmen: ['freePaths', 'freeIps'],
+  abgewiesen: [],
 };
 
 const PROBE_OPTIONS: { value: ProbeMode; label: string }[] = [
@@ -68,7 +71,7 @@ const PROBE_OPTIONS: { value: ProbeMode; label: string }[] = [
 
 const PROBE_TEXT: Record<ProbeMode, string> = {
   off: msgid('Anfragen werden nicht auf Angriffsmuster geprüft.'),
-  log: msgid('Treffer stehen im Log mit dem Vermerk {muster}. Abgelehnt wird nichts.'),
+  log: msgid('Treffer werden nur im Log vermerkt. Abgelehnt wird nichts.'),
   block: msgid('Treffer bekommen 403 und stehen im Log.'),
 };
 
@@ -117,6 +120,7 @@ function toDraft(settings: ShieldSettings): Draft {
       : null,
     surgeRate: String(settings.surgeRate),
     freePaths: settings.freePaths.length > 0 ? [...settings.freePaths] : [''],
+    freeIps: settings.freeIps.length > 0 ? [...settings.freeIps] : [''],
   };
 }
 
@@ -133,6 +137,7 @@ function toSettings(draft: Draft): ShieldSettings {
       : null,
     surgeRate: Number(draft.surgeRate),
     freePaths: draft.freePaths.map((path) => path.trim()).filter(Boolean),
+    freeIps: draft.freeIps.map((ip) => ip.trim()).filter(Boolean),
   };
 }
 
@@ -166,6 +171,55 @@ function Segments<T extends string>({
           {t(option.label)}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Eine Liste aus Textfeldern. Es bleibt immer eines stehen, in das man tippen kann. */
+function EntryList({
+  values,
+  onChange,
+  placeholder,
+  label,
+  add,
+}: {
+  values: string[];
+  onChange: (values: string[]) => void;
+  placeholder: string;
+  label: (index: number) => string;
+  add: string;
+}) {
+  const { t } = useT();
+  return (
+    <div className="form-list">
+      {values.map((value, index) => (
+        <div className="form-list-row" key={index}>
+          <input
+            className="form-input mono"
+            value={value}
+            placeholder={placeholder}
+            aria-label={label(index + 1)}
+            onChange={(event) => onChange(values.map((entry, i) => (i === index ? event.target.value : entry)))}
+          />
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon btn-sm"
+            aria-label={t('Entfernen')}
+            onClick={() => {
+              const rest = values.filter((_, i) => i !== index);
+              onChange(rest.length > 0 ? rest : ['']);
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      ))}
+      <div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange([...values, ''])}>
+          <Plus size={14} />
+          {add}
+        </button>
+      </div>
     </div>
   );
 }
@@ -335,14 +389,14 @@ function Shield() {
             <strong>{t('Die Schutzregeln in der Konfiguration sind von Hand geändert.')}</strong>
             <span>
               {draft
-                ? t('Speichern ersetzt den Block „# Schutzregeln“. Eigene Zeilen darin gehen verloren.')
-                : t('Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Strix den Block neu schreiben darf.')}
+                ? t('Speichern ersetzt die Regeln durch die von Strix. Eigene Ergänzungen gehen verloren.')
+                : t('Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Strix sie neu schreiben darf.')}
             </span>
           </div>
           {!draft && data.guess && (
             <div className="strix-flag-actions">
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft(toDraft(data.guess!))}>
-                {t('Block ersetzen')}
+                {t('Neu schreiben')}
               </button>
             </div>
           )}
@@ -700,6 +754,7 @@ function Shield() {
                 </section>
               </div>
             )}
+            {area === 'abgewiesen' && <RejectionsPanel />}
             {area === 'ausnahmen' && (
               <div className="strix-stack">
                 <section className="card">
@@ -712,38 +767,31 @@ function Shield() {
                       <p className="card-subtitle">{t('Anfang der Adresse, etwa /api/webhook. Gilt für alle Ziele.')}</p>
                     </div>
                   </div>
-                  <div className="form-list">
-                    {form.freePaths.map((path, index) => (
-                      <div className="form-list-row" key={index}>
-                        <input
-                          className="form-input mono"
-                          value={path}
-                          placeholder="/api/"
-                          aria-label={t('Pfad {index}', { index: index + 1 })}
-                          onChange={(event) =>
-                            change({ freePaths: form.freePaths.map((entry, i) => (i === index ? event.target.value : entry)) })
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-icon btn-sm"
-                          aria-label={t('Entfernen')}
-                          onClick={() => {
-                            const rest = form.freePaths.filter((_, i) => i !== index);
-                            change({ freePaths: rest.length > 0 ? rest : [''] });
-                          }}
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>
-                    ))}
+                  <EntryList
+                    values={form.freePaths}
+                    onChange={(freePaths) => change({ freePaths })}
+                    placeholder="/api/"
+                    label={(index) => t('Pfad {index}', { index })}
+                    add={t('Pfad hinzufügen')}
+                  />
+                </section>
+                <section className="card">
+                  <div className="card-header">
                     <div>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => change({ freePaths: [...form.freePaths, ''] })}>
-                        <Plus size={14} />
-                        {t('Pfad hinzufügen')}
-                      </button>
+                      <h2 className="card-title">
+                        <MapPin size={16} strokeWidth={1.5} />
+                        {t('Adressen ohne Prüfung')}
+                      </h2>
+                      <p className="card-subtitle">{t('Einzelne IPs oder Netze wie 10.0.0.0/8.')}</p>
                     </div>
                   </div>
+                  <EntryList
+                    values={form.freeIps}
+                    onChange={(freeIps) => change({ freeIps })}
+                    placeholder="203.0.113.7"
+                    label={(index) => t('Adresse {index}', { index })}
+                    add={t('Adresse hinzufügen')}
+                  />
                 </section>
                 <section className="card">
                   <div className="card-header">

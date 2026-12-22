@@ -65,6 +65,14 @@ export interface UserState extends DbDoc {
   securityPromptDismissedAt?: string | null;
 }
 
+/** `admin` verwaltet Strix, `website` kommt nur durch die Anmeldung vor Websites. */
+export type UserRole = 'admin' | 'website';
+
+/** Kennung ist die des Kontos. Nur Konten, die Strix nicht verwalten, haben eine Zeile. */
+export interface UserRoleRow extends DbDoc {
+  role: 'website';
+}
+
 /* ── Die Maschine ──
  *
  * Strix verwaltet genau ein HAProxy: das im selben Compose-Stack. `lib/haproxy/`
@@ -141,6 +149,8 @@ export type ConfigVersionCause =
   | HaproxyAction
   /** Übernommene Zeilen der Grundkonfiguration, synchron und ohne Lauf. */
   | 'base-config'
+  /** Erlaubte Benutzer angeglichen, nachdem sich ein Konto geändert hat. */
+  | 'users'
   /** Vom Hauptknoten gekommen (`lib/sync/apply.ts`). */
   | 'sync'
   /** Außerhalb von Strix geändert, vor dem nächsten Schreiben festgehalten. */
@@ -556,6 +566,7 @@ export interface UpdateRun extends DbDoc {
 export const COLLECTIONS = {
   TWO_FACTOR: 'two_factor',
   USER_STATE: 'user_state',
+  USER_ROLES: 'user_roles',
   SETTINGS: 'settings',
   AUDIT_LOGS: 'audit_logs',
   AUDIT_SETTINGS: 'audit_settings',

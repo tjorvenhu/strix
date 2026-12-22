@@ -50,7 +50,8 @@ export default function ServiceCard({
   onEdit,
   onDelete,
 }: Props) {
-  const { t } = useT();
+  const translator = useT();
+  const { t } = translator;
   const phase = pendingPhase ? t(pendingPhase) : t('Wird gestartet');
   const pending =
     busy || (pendingPhase !== undefined && pendingPhase !== null)
@@ -61,7 +62,7 @@ export default function ServiceCard({
   const readOnlyReason =
     service.extras.length > 0
       ? t('Nicht abgebildet: {extras}', { extras: service.extras.join(' · ') })
-      : t('ACL, Weiche oder Backend folgen nicht dem erwarteten Schema');
+      : t('Von Hand geändert, deshalb hier nicht zu bearbeiten');
   // Über dieses Ziel läuft die Adresse von Strix, die Route lehnt das Entfernen ab (`protected.ts`).
   const surface = proxy.surface?.serviceId === service.id;
   const locked = service.lockedDomains.length > 0;
@@ -81,10 +82,10 @@ export default function ServiceCard({
               secure: server.tls === 'off' ? undefined : tlsHint(server.tls, service.backendVerifyHost, t),
             }))
       }
-      emptyText={t('kein Backend-Server eingetragen')}
+      emptyText={t('kein Ziel eingetragen')}
       badges={[
         healthBadge(service, health, t),
-        ...protectionBadges(service, proxy, t),
+        ...protectionBadges(service, proxy, translator),
         ...extraBadges(service, proxy, readOnlyReason, t),
       ]}
       pending={pending}

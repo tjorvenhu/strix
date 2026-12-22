@@ -69,7 +69,7 @@ const ENDPOINTS: { method: string; path: string; what: string }[] = [
   { method: 'GET', path: '/scopes', what: msgid('Gruppen') },
   { method: 'POST', path: '/scopes', what: msgid('Gruppe anlegen → { runs }') },
   { method: 'DELETE', path: '/scopes', what: msgid('Gruppe entfernen, nur wenn sie leer ist') },
-  { method: 'GET', path: '/settings', what: msgid('HTTPS-Zeilen und die Admin-Adressliste') },
+  { method: 'GET', path: '/settings', what: msgid('Globale Einstellungen und die Admin-Adressliste') },
   { method: 'PATCH', path: '/settings', what: msgid('der einzige Teil-Patch der API') },
   { method: 'GET', path: '/certificates', what: msgid('was acme.sh führt, samt „benutzt von“') },
 ];

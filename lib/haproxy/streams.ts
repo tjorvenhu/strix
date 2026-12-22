@@ -90,15 +90,15 @@ export const STREAM_BALANCE_LABELS: Record<StreamBalance, string> = {
  *  Bindung überhaupt ist — einen Cookie gibt es ohne HTTP nicht. */
 export const STREAM_BALANCE_HINTS: Record<StreamBalance, string> = {
   roundrobin: msgid(
-    'balance roundrobin: jede Verbindung an das nächste Ziel, der Reihe nach. Der Normalfall.'
+    'Jede Verbindung geht an das nächste Ziel, der Reihe nach. Der Normalfall.'
   ),
   leastconn: msgid(
-    'balance leastconn: immer an das Ziel mit den wenigsten offenen Verbindungen. Bei TCP meistens die richtige Wahl, denn eine Verbindung bleibt hier lange offen: eine Datenbanksitzung dauert Minuten, keine Millisekunden.'
+    'Immer an das Ziel mit den wenigsten offenen Verbindungen. Gut für Datenbanken, deren Verbindungen lange offen bleiben.'
   ),
   source: msgid(
-    'balance source: aus der Quell-IP wird ein Hash, und der bestimmt das Ziel. In mode tcp ist das der einzige Weg zu einer Bindung: einen Cookie gibt es ohne HTTP nicht. Sie bricht, sobald ein Ziel ausfällt oder dazukommt.'
+    'Dieselbe Adresse landet immer beim selben Ziel, bis eines ausfällt oder dazukommt.'
   ),
-  random: msgid('balance random: ein zufällig gewähltes Ziel.'),
+  random: msgid('Ein zufällig gewähltes Ziel.'),
 };
 
 /** Ports, die auf dem Proxy bereits vergeben sind — nicht in der
@@ -110,7 +110,7 @@ const RESERVED_PORTS: Record<number, Message> = {
   80: msg('Port {port} ist auf einem Reverse-Proxy belegt: HTTP. Darüber läuft die Weiterleitung auf HTTPS.', {
     port: 80,
   }),
-  443: msg('Port {port} ist auf einem Reverse-Proxy belegt: HTTPS. Das ist das Frontend, in dem die Dienste liegen.', {
+  443: msg('Port {port} ist belegt: darüber laufen die Websites.', {
     port: 443,
   }),
   8888: msg(
@@ -255,7 +255,7 @@ function validateStream(input: CreateStreamInput, idGiven: boolean): Message | n
       if (!isValidBackendName(server.name)) return msg('Ungültiger Zielname: {name}', { name: server.name });
       if (seenNames.has(server.name)) {
         return msg(
-          'Der Zielname {name} steht doppelt. HAProxy lehnt zwei gleich benannte Server in einem Abschnitt ab.',
+          'Der Zielname {name} steht doppelt.',
           { name: server.name }
         );
       }
@@ -629,7 +629,7 @@ export function addStream(text: string, input: CreateStreamInput): string {
   if (conflict) {
     throw new HaproxyConfigError(
       msg(
-        'Port {port} wird in der Konfiguration bereits von "{section}" gebunden. Ein zweiter Abschnitt auf demselben Port kommt durch die Prüfung und scheitert erst beim Reload.',
+        'Port {port} ist schon durch „{section}“ belegt.',
         { port: input.port, section: conflict }
       )
     );
@@ -772,7 +772,7 @@ export function toStreamInput(stream: HaproxyStream): CreateStreamInput {
   if (!stream.editable || !stream.scope || stream.port === null) {
     throw new HaproxyConfigError(
       msg(
-        '"{id}" lässt sich nicht bearbeiten: der Abschnitt enthält Einstellungen, die dieses Formular nicht abbildet.',
+        '„{id}“ wurde von Hand geändert und lässt sich hier nicht bearbeiten.',
         { id: stream.id }
       )
     );

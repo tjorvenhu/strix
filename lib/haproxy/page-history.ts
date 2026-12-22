@@ -155,7 +155,7 @@ const IN_0_7_1: Record<string, string> = {
 };
 
 /** Seit 0.8.0: Name und Logo von Strix. */
-const SINCE_0_8: Record<string, string> = {
+const IN_0_8: Record<string, string> = {
   'de-400': 'be32d25de71e3281878307edd3b844c79defc6083d29c2c26a0ad36afbcb2496',
   'de-401': '5a78a286a144468d224cb475c77be7abc458e0573b3d66de4bf96263b0058a31',
   'de-403': '4679ed45354c01bd91e345caf93bae882b283c847b89d22dbfbb510593054bad',
@@ -186,8 +186,40 @@ const SINCE_0_8: Record<string, string> = {
   'en-504': '2ed4f90acb9d3801ceb674cea6f7553f885b75209c66c456e6bd7ee5fca21514',
 };
 
+/** Seit 0.9: die Karte kommt beim Öffnen kurz herein. */
+const SINCE_0_9: Record<string, string> = {
+  'de-400': '6b7bda54c39af077c52723da8b106356d1088cd7adf0c968ae40810de11bebd7',
+  'de-401': '967779674ba5bf51458a2c651cc561e4e214a5eafcb7eb04ad8bc8dfc6160d15',
+  'de-403': '747500dc68c93a1d2a8f33ac87e691d4f2d37bbd29fdf2771dbf41fb5ce730b3',
+  'de-404': 'ae4d60153cf23c6c7269e03c7144d3254c707713f27c09c39f187bd6916a24f1',
+  'de-405': 'f35ae26a0b54a10d9b81f1a62d90e7529c45eb02cc3506d3907adad82106ad80',
+  'de-408': '874650ea5c4dd77821fcbc7c95d88f6ffbee0928ceafd9b52dc8bf8d139d7086',
+  'de-410': 'afec3021e0b69092b8ff4683b16a45640510aac9aefbb387f0b9c7fa37219f61',
+  'de-413': '352080bba9f4522345daf4a22f8b9121a9c12d4dedc74010a1532268eae88c7c',
+  'de-429': '5fc1623388b785cfc48d4790ca89a5ddb495f0ba5a8d9af37bd77a2b67491740',
+  'de-500': '759db5290f0d42c3adddeff439f443530e0b85bba2fff473e113d5866b50a7d6',
+  'de-501': '3f1d18e1d43769cc269d8cec0718cb4a55fdde73c688a2be672a4925f18bd9b8',
+  'de-502': '2e51c64f5b5d095d83ae1d062c9cb035dcc068177f9513f925a6726a5170dae4',
+  'de-503': 'dc0af3eef39b7f6277b80826e081dbc4c665fece716e4206b5356598fc8fddcc',
+  'de-504': '80ef18103a476ad28244314c7b763b8b826fb5340c624625d1887262e9678f7e',
+  'en-400': '4143ae262831722e0f64aac262ea20781eeac7605beb3145ca4340635bd1a4db',
+  'en-401': 'ae332eb4ce8ed95fe1a40ec21bdccee39bd4177017f083e25062ae1f0545a96e',
+  'en-403': '3051e73d5663e8df3fdae1902ce9b9b028c379688b8e83b5a5e810b4ffc35f22',
+  'en-404': 'a359ad093ee3ffacc69b18d4494b4bcd254a25cba8fa719c2d99fcba804c5db5',
+  'en-405': 'ee6a492d31c55d6cded5f728b1f04e568fa4f8f55ccb568288ad9a52f1e6f06b',
+  'en-408': '96ddf003db09f67404cececead56720b4212d612ec8f0087ec2ecfec0ea97cf0',
+  'en-410': '7eba0bf5719588149eb8f39c86a1134036cf69a1e20810f104a3dd1bca325661',
+  'en-413': 'a944e86950cfe15db9d7a2ad0c913684ddfb2c3997dac888932fae26304b3af7',
+  'en-429': '8c40ec9179d6df53eff03434eae53886a597efcc583457818e8617c08a99908c',
+  'en-500': 'f3422dde94b7cd6270a20f5daf92bf47b26ead211b834475837824c7a012628d',
+  'en-501': 'e2b09e650a68cb4e76aaa308520dc1ed7917fc70ce860cfa013780f7e4e0e96d',
+  'en-502': 'a78d59cb3861d5d2d918829e3c59e7b6a621050f3b2feac8835474b962115977',
+  'en-503': '654f857dd29473b3266a5bed0cd4854d9c655d1d443ff92cf1ab7653cb5d47fd',
+  'en-504': 'bafeb14eabeb07e5413189e2c8e09cc291961dfc42036d1c57a090f9e923938e',
+};
+
 const FORMER_STANDARD = new Set(
-  [UNTIL_0_5, SINCE_0_6, IN_0_7_0, IN_0_7_1, SINCE_0_8].flatMap((pages) => Object.values(pages))
+  [UNTIL_0_5, SINCE_0_6, IN_0_7_0, IN_0_7_1, IN_0_8, SINCE_0_9].flatMap((pages) => Object.values(pages))
 );
 
 /** Ob eine Datei Byte für Byte eine Standardseite einer früheren oder der jetzigen Fassung ist. */

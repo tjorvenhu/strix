@@ -77,7 +77,7 @@ suite('Konten', () => {
     expect(new Date(user.$createdAt).toISOString()).toBe(user.$createdAt);
     expect(JSON.stringify(user)).not.toContain(PASSWORD);
     expect(Object.keys(user).sort()).toEqual(
-      ['$createdAt', '$id', 'email', 'lastLoginAt', 'name', 'passkeyCount', 'totpEnabled'].sort()
+      ['$createdAt', '$id', 'email', 'lastLoginAt', 'name', 'passkeyCount', 'role', 'totpEnabled'].sort()
     );
     expect(await users.countUsers()).toBe(1);
   });
@@ -216,6 +216,57 @@ suite('Konten', () => {
     expect(await (await config.auth()).api.getSession({ headers: cookieHeader(before!.headers) })).toBeNull();
 
     expect(() => admin('reset-password', 'niemand@example.com')).toThrow(/Kein Konto/);
+  });
+
+  it('kennt Konten, die nur auf Websites dürfen', async () => {
+    const roles = await import('@/lib/auth/roles');
+    const guest = await users.createUser({ email: 'gast@example.com', name: 'Gast', password: PASSWORD, role: 'website' });
+    expect(guest.role).toBe('website');
+    expect(await roles.roleOf(guest.$id)).toBe('website');
+    expect(await roles.roleOf(firstId)).toBe('admin');
+    expect((await users.checkCredentials(' Gast@example.com', PASSWORD))?.$id).toBe(guest.$id);
+    expect(await users.checkCredentials('gast@example.com', 'falsch')).toBeNull();
+    expect(await users.checkCredentials('niemand@example.com', PASSWORD)).toBeNull();
+
+    await expect(users.setRole(firstId, firstId, 'website')).rejects.toThrow(/eigenen Kontos/);
+    await expect(users.setPassword(firstId, firstId, NEW_PASSWORD)).rejects.toThrow(/eigene Passwort/);
+    await users.setPassword(guest.$id, firstId, NEW_PASSWORD);
+    expect(await users.checkCredentials('gast@example.com', PASSWORD)).toBeNull();
+    await users.setRole(guest.$id, firstId, 'admin');
+    expect(await roles.roleOf(guest.$id)).toBe('admin');
+    await users.setRole(guest.$id, firstId, 'website');
+    await users.deleteUser(guest.$id, firstId);
+    expect([...(await roles.websiteUsers())]).toEqual([]);
+  });
+
+  it('stellt den Cookie für eine Website nur Erlaubten aus und hängt ihn ans Passwort', async () => {
+    const access = await import('@/lib/auth/site-access');
+    const key = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
+    const guest = await users.createUser({ email: 'gast@example.com', name: 'Gast', password: PASSWORD, role: 'website' });
+    const service = { id: 'fotos', userLock: { users: [guest.$id], key } } as never;
+
+    const cookie = (await access.issueAccess(service, guest.$id))!;
+    expect(cookie).toMatch(/^strix_user=\S+\.[0-9a-f]{10}\|\d+\|[0-9a-f]{64}; .*HttpOnly; Secure; SameSite=Lax$/);
+    expect(await access.issueAccess(service, firstId)).toBeNull();
+    const before = (await access.accessContext()).generations.get(guest.$id);
+    await users.setPassword(guest.$id, firstId, NEW_PASSWORD);
+    expect((await access.accessContext()).generations.get(guest.$id)).not.toBe(before);
+
+    const ticket = access.issueTicket(guest.$id, 'fotos');
+    expect(access.readTicket(ticket, 'fotos')).toBe(guest.$id);
+    expect(access.readTicket(ticket, 'wiki')).toBeNull();
+    expect(access.readTicket(ticket, 'fotos', Date.now() + 6 * 60_000)).toBeNull();
+    expect(access.readTicket(`${ticket}x`, 'fotos')).toBeNull();
+    expect(access.readTicket('', 'fotos')).toBeNull();
+    await users.deleteUser(guest.$id, firstId);
+  });
+
+  it('schickt nach der Anmeldung nur auf dieselbe Website zurück', async () => {
+    const { safeReturn } = await import('@/lib/auth/site-access');
+    expect(safeReturn('/alben?a=1')).toBe('/alben?a=1');
+    for (const bad of ['//boese.example', '/\\boese.example', 'https://boese.example', '', null, '/a\nb', '/.strix/abmelden']) {
+      expect(safeReturn(bad), String(bad)).toBe('/');
+    }
   });
 
   it('räumt abgelaufene Sitzungen ab und lässt gültige stehen', async () => {

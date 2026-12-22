@@ -73,5 +73,5 @@ export async function clearShieldHits(address: string | null): Promise<void> {
   const key = address === null ? '' : ` key ${isIP(address) === 4 ? `::ffff:${address}` : address}`;
   // Auch die Zähler des Verhaltens: sonst wäre die Adresse mit der nächsten Anfrage wieder gesperrt.
   const answers = await Promise.all([BANS_BACKEND, WATCH_BACKEND, CAUGHT_BACKEND].map((table) => ask(`clear table ${table}${key}`)));
-  if (answers.includes(null)) throw new ApiError(msg('HAProxy antwortet nicht auf dem Stats-Socket.'), 502);
+  if (answers.includes(null)) throw new ApiError(msg('HAProxy antwortet gerade nicht.'), 502);
 }

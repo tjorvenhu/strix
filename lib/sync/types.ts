@@ -31,9 +31,10 @@ export const SYNC_ROLE_LABELS: Record<SyncRole, string> = {
 /**
  * Die Fassung dessen, was zwischen zwei Knoten gesprochen wird: Umschlag,
  * Paket und Auskunft. Zwei Knoten mit verschiedenen Zahlen gleichen nicht ab,
- * statt einander halb zu verstehen.
+ * statt einander halb zu verstehen. 4: Konten tragen ihre Art (`SyncUser.role`). Ein
+ * älterer Knoten überläse sie und ließe Konten in die Oberfläche, die nur für Websites da sind.
  */
-export const SYNC_PROTOCOL = 3;
+export const SYNC_PROTOCOL = 4;
 
 /** Was ein Knoten einem anderen über sich sagt. Nur mit Kopplungsschlüssel zu lesen. */
 export interface NodeReport {

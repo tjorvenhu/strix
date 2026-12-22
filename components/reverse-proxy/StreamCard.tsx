@@ -35,7 +35,7 @@ export default function StreamCard({
   const readOnlyReason =
     stream.extras.length > 0
       ? t('Nicht abgebildet: {extras}', { extras: stream.extras.join(' · ') })
-      : t('Der Abschnitt folgt nicht dem erwarteten Schema');
+      : t('Außerhalb von Strix angelegt, deshalb hier nicht zu bearbeiten');
   const state = HEALTH_BADGES[health];
   const badges: TargetBadge[] = [
     { key: 'health', label: t(state.label), icon: <span className="dot" />, tone: state.tone, tooltip: t(state.tooltip) },

@@ -1,5 +1,5 @@
 import {
-  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Scale, ShieldCheck, SlidersHorizontal, Timer,
+  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Scale, ShieldCheck, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import type { Translator } from '@/lib/i18n/translate';
@@ -28,22 +28,29 @@ export function healthBadge(service: HaproxyService, health: ServiceHealth, t: T
  * Was Besucher aufhält: die Sperre und die Bot-Prüfung, auch wenn sie nicht am Ziel steht,
  * sondern für alle gilt. Dieselben Marken in der Liste und auf der Karte.
  */
-export function protectionBadges(service: HaproxyService, proxy: ProxyRow, t: Translator['t']): TargetBadge[] {
+export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, plural }: Translator): TargetBadge[] {
   const badges: TargetBadge[] = [];
   const locked = service.lockedDomains;
   if (locked.length > 0) {
     const all = locked.length === service.domains.length;
     const password = service.passwordLock !== null;
+    const users = service.userLock?.users.length ?? null;
     const names = locked.join(', ');
     const addresses = proxy.adminIps.join(', ');
     badges.push({
       key: 'lock',
       tone: 'warning',
-      icon: password ? <KeyRound size={SIZE} /> : <Lock size={SIZE} />,
+      icon: users !== null ? <Users size={SIZE} /> : password ? <KeyRound size={SIZE} /> : <Lock size={SIZE} />,
       label: all
-        ? t(password ? 'Passwort' : 'Nur Admin-IPs')
+        ? users !== null
+          ? plural(users, { one: '1 Benutzer', other: '{count} Benutzer' })
+          : t(password ? 'Passwort' : 'Nur Admin-IPs')
         : t('{locked} von {total} gesperrt', { locked: locked.length, total: service.domains.length }),
-      tooltip: password
+      tooltip: users !== null
+        ? all
+          ? t('Nur ausgewählte Benutzer kommen hinein, nach der Anmeldung')
+          : t('Anmeldung für: {domains}', { domains: names })
+        : password
         ? all
           ? t('Besucher sehen eine Passwortabfrage')
           : t('Passwortabfrage für: {domains}', { domains: names })
@@ -80,7 +87,7 @@ export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyRe
       icon: <EyeOff size={SIZE} />,
       label: t('Verdeckt'),
       tooltip: t(
-        'Die Weiche von „{other}“ steht weiter oben und passt auch für diese Domains. HAProxy nimmt die erste, dieser Eintrag wird nie erreicht.',
+        'Ein anderes Ziel („{other}“) bedient diese Domains schon. Dieses hier wird nie erreicht.',
         { other: service.shadowedBy }
       ),
     },

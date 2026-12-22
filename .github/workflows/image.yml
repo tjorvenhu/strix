@@ -76,6 +76,7 @@ jobs:
       - run: pnpm haproxy:verify-pages
       - run: pnpm haproxy:verify-tls
       - run: pnpm haproxy:verify-shield
+      - run: pnpm haproxy:verify-access
       - run: pnpm haproxy:verify-config
 
   # Jede Architektur baut auf einem Rechner ihrer Art. Zusammen auf einem

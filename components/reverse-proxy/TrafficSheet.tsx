@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  Activity, AlertTriangle, ArrowDownUp, ArrowLeft, ChevronRight, Loader2, RefreshCw, Search, Timer, X,
+  Activity, AlertTriangle, ArrowDownUp, ArrowLeft, Ban, ChevronRight, Loader2, RefreshCw, Search, ShieldAlert, Timer, Undo2, X,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useTabMotion } from '@/components/AreaTabs';
+import { useConfirm } from '@/components/ConfirmDialog';
+import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import CountryFlag from '@/components/CountryFlag';
 import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
@@ -16,9 +18,11 @@ import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
 import { countryName } from '@/lib/country-flags';
 import { NO_COUNTRY } from '@/lib/haproxy/access-log';
+import { REJECTION_LABELS } from '@/lib/haproxy/rejections';
 import {
   filterOf,
   openDimensions,
+  ownTargetName,
   statusColor,
   statusName,
   type Dimension,
@@ -164,6 +168,8 @@ export default function TrafficSheet({
   const known = detail !== null;
   useMountedLoad(useCallback(() => (known ? undefined : load()), [known, load]));
   usePolling(load, POLL_MS);
+  // Nach dem Sperren oder Freigeben sagt der Kopf sofort, was gilt.
+  useEffect(() => subscribeRunFinished((ref) => void (ref.kind === 'haproxy' && load())), [load]);
 
   async function refresh() {
     setRefreshing(true);
@@ -258,6 +264,9 @@ export default function TrafficSheet({
                 : t('Aus dem Access-Log')}
             </p>
           </div>
+          {detail && last && (last.dim === 'ip' || (last.dim === 'country' && last.value !== NO_COUNTRY)) && (
+            <BlockButton pin={last} blockedBy={detail.blockedBy} />
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-icon"
@@ -363,6 +372,57 @@ export default function TrafficSheet({
   );
 }
 
+/** Diese Adresse oder dieses Land für alle Websites sperren, oder die Sperre aufheben. */
+function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null }) {
+  const { apiFetch } = useApp();
+  const confirm = useConfirm();
+  const { t, locale } = useT();
+  const country = pin.dim === 'country';
+  // Steht die Adresse nicht selbst in der Liste, sondern ihr Netz, fällt das ganze Netz weg.
+  const entry = blockedBy ?? pin.value;
+  const name = country ? countryName(pin.value, locale) : entry;
+  const blocked = blockedBy !== null;
+
+  function ask() {
+    void confirm({
+      title: blocked ? t('{name} wieder zulassen?', { name }) : t('{name} sperren?', { name }),
+      message: blocked
+        ? entry !== pin.value && !country
+          ? t('Die Sperre gilt für das ganze Netz {name} und wird ganz aufgehoben.', { name })
+          : t('Alle Websites sind von dort wieder erreichbar.')
+        : country
+          ? t('Alle Besucher aus diesem Land bekommen 403, auf jeder Website. Admin-IPs kommen weiter durch.')
+          : t('Diese Adresse bekommt 403, auf jeder Website. Aufheben geht jederzeit hier oder unter Zugriff.'),
+      confirmLabel: blocked ? t('Zulassen') : t('Sperren'),
+      variant: 'warning',
+      onConfirm: async () => {
+        const res = await apiFetch('/api/haproxy/blocks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [country ? 'country' : 'ip']: entry, blocked: !blocked }),
+        });
+        const body = await res.json();
+        if (!res.ok || !body.success) throw new Error(body.error);
+        startRun({
+          kind: 'haproxy',
+          id: body.data.runId as string,
+          label: blocked ? t('{name} zulassen', { name }) : t('{name} sperren', { name }),
+        });
+      },
+    });
+  }
+
+  return (
+    <span className="sheet__block">
+      {blocked && <span className="badge-status badge-danger">{t('Gesperrt')}</span>}
+      <button type="button" className="btn btn-secondary btn-sm" onClick={ask}>
+        {blocked ? <Undo2 size={14} /> : <Ban size={14} />}
+        {blocked ? t('Zulassen') : t('Sperren')}
+      </button>
+    </span>
+  );
+}
+
 /** Der Name einer Eingrenzung. `full`: mit dem, was in der Überschrift Platz hat. */
 function PinLabel({ pin, locale, full = false }: { pin: Pin; locale: Locale; full?: boolean }): ReactNode {
   const { t } = useT();
@@ -383,7 +443,7 @@ function PinLabel({ pin, locale, full = false }: { pin: Pin; locale: Locale; ful
       </>
     );
   }
-  return pin.dim === 'ip' || pin.dim === 'path' ? <span className="mono">{pin.value}</span> : pin.value;
+  return pin.dim === 'ip' || pin.dim === 'path' ? <span className="mono">{pin.value}</span> : t(ownTargetName(pin.value) ?? pin.value);
 }
 
 /** Oben auf jeder Ebene: vier Zahlen, die Statusklassen als ein Band, der Verlauf. */
@@ -491,6 +551,7 @@ function Breakdown({
       case 'backend':
         return detail.backends.map((entry) =>
           row(entry.key, entry.count, {
+            label: t(ownTargetName(entry.key) ?? entry.key),
             detail:
               entry.errors > 0
                 ? t('{count} Fehler', { count: formatCount(locale, entry.errors) })
@@ -503,7 +564,7 @@ function Breakdown({
             key: `${entry.backend}\t${entry.key}`,
             label: <span className="mono">{entry.key}</span>,
             title: entry.key,
-            detail: showBackend ? entry.backend : undefined,
+            detail: showBackend ? t(ownTargetName(entry.backend) ?? entry.backend) : undefined,
             text: showBackend ? `${entry.key} ${entry.backend}` : entry.key,
             pin: { dim, value: entry.key, backend: entry.backend },
           })
@@ -602,11 +663,18 @@ function Requests({
           <span className={`badge-status ${badge(entry.status)}`}>{entry.status ?? MISSING}</span>
           <span className="request-list__main">
             <span className="mono request-list__path" title={entry.path ?? undefined}>
-              {[entry.method, entry.path].filter(Boolean).join(' ') || MISSING}
+              {[entry.method, `${entry.host ?? ''}${entry.path ?? ''}`].filter(Boolean).join(' ') || MISSING}
             </span>
             <span className="request-list__meta">
               {entry.time && <span>{formatTime(locale, entry.time, true)}</span>}
-              {entry.backend && <span>{entry.backend}</span>}
+              {entry.rejection && (
+                <span className="request-list__why">
+                  <ShieldAlert size={12} aria-hidden="true" />
+                  {t(REJECTION_LABELS[entry.rejection.kind])}
+                  {entry.rejection.match && <span className="mono">{entry.rejection.match}</span>}
+                </span>
+              )}
+              {entry.backend && !ownTargetName(entry.backend) && <span>{entry.backend}</span>}
               {entry.durationMs !== null && <span>{formatMs(locale, entry.durationMs)}</span>}
               {showIp && (
                 <button

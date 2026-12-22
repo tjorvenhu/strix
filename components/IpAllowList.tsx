@@ -111,7 +111,7 @@ export default function IpAllowList({
               {t('Ohne Eintrag gilt das Token von jeder Adresse aus.')}
               <InfoHint
                 text={t(
-                  'Für ein Skript auf einem festen Server ist eine Zeile hier der Unterschied zwischen „gestohlen und nutzbar“ und „gestohlen und wertlos“.'
+                  'Läuft das Skript auf einem festen Server, tragen Sie dessen Adresse ein. Ein gestohlener Key ist dann woanders wertlos.'
                 )}
               />
             </>

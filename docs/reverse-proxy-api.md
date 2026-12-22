@@ -208,7 +208,8 @@ type Service = {
   scopeSlug: string | null;
   domains: string[];           // domains[0] ist die Hauptdomain
   lockedDomains: string[];     // die gesperrten Domains
-  lockMode: "ip" | "password" | null;   // wie sie gesperrt sind; null ohne gesperrte Domain
+  lockUsers: string[];                      // Kennungen der erlaubten Konten, mit lockMode "users"
+  lockMode: "ip" | "password" | "users" | null;   // wie sie gesperrt sind; null ohne gesperrte Domain
   // `weight: null` heißt: es steht KEINE weight-Angabe in der Zeile, es gilt
   // HAProxys Vorgabe. Nicht 1 — wer null als 1 zurückschickt, schreibt eine
   // Zahl in jede Zeile, in der vorher keine stand.
@@ -617,6 +618,7 @@ type Settings = {
     surgeRate: number;          // Anfragen je Sekunde, ab denen 'surge' jeden prüft
     difficulty: 'easy' | 'normal' | 'hard';
     freePaths: string[];        // Pfade ohne Prüfung
+    freeIps: string[];          // Adressen und Netze ohne Prüfung, höchstens 50
   } | null;
   editable: boolean;
   dnsHooks: string[];
@@ -630,6 +632,8 @@ entfernen.
 ```jsonc
 PATCH { "addAdminIps": ["203.0.113.7"] }      // dazu
 PATCH { "removeAdminIps": ["203.0.113.7"] }   // weg
+PATCH { "addBlockedIps": ["198.51.100.7"] }   // sperren, ebenso removeBlockedIps, addBlockedCountries, removeBlockedCountries
+PATCH { "shield": { "addFreePaths": ["/api/webhook"] } }   // ausnehmen, ebenso addFreeIps
 PATCH { "adminIps": ["10.0.0.0/8"] }          // die ganze Liste ersetzen
 PATCH { "httpsLines": ["option forwardfor", …] }
 PATCH { "blockedCountries": ["RU", "CN"] }    // die ganze Liste ersetzen
@@ -783,6 +787,7 @@ Token weg, und auffallen würde es zwei Monate später.
 | `routes` | Gleiche Domain, anderer Port (der Fall ist Coolify: Oberfläche 8000, Terminal 6002). `name` wie `id`, `paths` beginnen mit `/` und enthalten kein Leerzeichen, jeder Pfad nur einmal über alle Regeln. `check: true` ist ein reines TCP-`check` ohne HTTP-Prüfung — eine WebSocket-Strecke antwortet auf `GET /` nicht mit 200 und flöge sonst aus dem Betrieb. |
 | `lockedDomains` | Die gesperrten Domains. Ohne weitere Angabe beim Anlegen: nur für die Admin-IPs erreichbar (HTTP 403 für alle anderen), und das setzt voraus, dass Admin-IPs eingetragen sind. Jede muss zum Eintrag gehören — bei `*.kunde.example` zählt auch `intern.kunde.example` dazu. |
 | `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf die Admin-IPs. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |
+| `lockUsers` | Beschränkt die Domains aus `lockedDomains` auf Konten von Strix, genannt mit E-Mail-Adresse oder Kennung. Besucher melden sich unter `/.strix/anmelden` derselben Domain an. Zurück kommen die Kennungen (`lockMode: "users"`). Nicht zusammen mit `lockPassword`. Eine leere Liste nimmt diese Art der Sperre weg, ein fehlendes Feld lässt sie stehen, solange auch `passwordLock` fehlt. Unbekannte Konten: `400`. Programme, die sich nicht im Browser anmelden, kommen nicht durch. |
 | `passwordLock` | Nur beim Ändern von Belang. **Fehlt das Feld, bleibt die Art der Sperre, wie sie ist**: ein Eintrag mit Passwort behält es, einer auf Admin-IPs bleibt dort. Wer GET, ändern, PATCH macht, muss also nichts tun. `"unchanged"` verlangt ausdrücklich, dass das bestehende Passwort bleibt (`409`, wenn keins da ist). `null` stellt auf die Admin-IPs um. Ein Hash oder Cookie-Wert wird nie angenommen. |
 | `responseHeaders`, `requestHeaders` | Feste Header an den Besucher bzw. an das Ziel, je `{ name, value }`, höchstens 20 je Richtung. Sie stehen in jedem Backend des Eintrags, auch in denen der Pfad-Regeln. `name`: Buchstaben, Ziffern, Bindestrich, je Richtung nur einmal; Header der Übertragung (`Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade` …) werden abgelehnt. `value`: druckbares ASCII, bis 1024 Zeichen, **wörtlich**: `%[src]` kommt als Text an und wird nicht ausgewertet. Ein Header der Antwort, den die globalen Einstellungen auch setzen, wird von dort überschrieben; einer der Anfrage ersetzt den globalen. Leere Einträge (`name` und `value` leer) fallen weg. |
 | `tunnel` | `true` schreibt `timeout tunnel 1h` in jedes Backend des Eintrags. Ohne das reißen WebSocket, Terminal und Live-Ansicht nach der Zeit aus dem `defaults`-Block ab, üblicherweise nach einer Minute ohne Daten. |

@@ -164,7 +164,7 @@ describe('applyGlobalSettings', () => {
   it('weigert sich bei einer Zeile, die den Block zerschneiden würde', () => {
     const mit = { ...INPUT, httpsLines: [...LINES, 'backend etwas_anderes'] };
     expect(() => applyGlobalSettings(CONFIG, mit)).toThrow(HaproxyConfigError);
-    expect(() => applyGlobalSettings(CONFIG, mit)).toThrow(/Konfigurationsabschnitt/);
+    expect(() => applyGlobalSettings(CONFIG, mit)).toThrow(/gehört nicht in die globalen/);
   });
 
   it('weigert sich, wenn der Marker fehlt', () => {
@@ -197,7 +197,7 @@ describe('validateGlobalSettings', () => {
 
   it('lehnt eine Zeile ab, die einen neuen Abschnitt beginnt', () => {
     expect(de(validateGlobalSettings({ ...INPUT, httpsLines: ['frontend woanders'] }))).toMatch(
-      /Konfigurationsabschnitt/
+      /gehört nicht in die globalen/
     );
   });
 
@@ -250,6 +250,15 @@ describe('readGlobalSettingsPatch', () => {
       '203.0.113.4',
       '198.51.100.9',
     ]);
+  });
+
+  it('sperrt und entsperrt einzelne Adressen und Länder, ohne die übrige Liste zu kennen', () => {
+    const base = { ...CURRENT, protection: { blockedIps: ['198.51.100.7'], blockedCountries: ['RU'], rateLimit: null } };
+    const apply = (body: unknown) => (readGlobalSettingsPatch(body, base) as GlobalSettingsInput).protection;
+    expect(apply({ addBlockedIps: ['203.0.113.9', '198.51.100.7'] })?.blockedIps).toEqual(['198.51.100.7', '203.0.113.9']);
+    expect(apply({ removeBlockedIps: ['198.51.100.7'] })).toEqual({ blockedIps: [], blockedCountries: ['RU'], rateLimit: null });
+    expect(apply({ addBlockedCountries: ['cn'] })?.blockedCountries).toEqual(['CN', 'RU']);
+    expect(apply({ removeBlockedCountries: ['RU'] })?.blockedCountries).toEqual([]);
   });
 
   it('ersetzt die ganze Liste, wenn adminIps dasteht', () => {

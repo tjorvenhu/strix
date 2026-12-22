@@ -81,15 +81,21 @@ describe('was als Datenteil angenommen wird', () => {
 
   it('nichts, was die Typen nicht nennen', () => {
     const parsed = parse((data) => {
-      data.accounts.users[0].role = 'admin';
+      data.accounts.users[0].isAdmin = true;
       data.settings.setupStatus = 'open';
       data.settings.autoUpdateTime = '00:00';
       data.sessions = [{ token: 'x' }];
     })() as unknown as Record<string, any>;
-    expect(parsed.accounts.users[0]).not.toHaveProperty('role');
+    expect(parsed.accounts.users[0]).not.toHaveProperty('isAdmin');
     expect(parsed.settings).not.toHaveProperty('setupStatus');
     expect(parsed.settings).not.toHaveProperty('autoUpdateTime');
     expect(parsed).not.toHaveProperty('sessions');
+  });
+
+  it('kein Konto ohne Art: im Zweifel dürfte es sonst alles', () => {
+    expect(parse((data) => delete data.accounts.users[0].role)).toThrow(/Art/);
+    expect(parse((data) => (data.accounts.users[0].role = 'chef'))).toThrow(/Art/);
+    expect(parse((data) => data.accounts.users.forEach((user: any) => (user.role = 'website')))).toThrow(/das Strix verwaltet/);
   });
 
   it('kein Datenteil, nach dem sich niemand mehr anmelden könnte', () => {

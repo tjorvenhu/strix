@@ -1,0 +1,182 @@
+/**
+ * Warum eine Anfrage abgewiesen wurde.
+ *
+ * HAProxy schreibt den Grund nur bei den Schutzregeln ins Log (`{liste}`, `{muster}`,
+ * `{sperre}`, siehe `shieldLines`). Alles andere ergibt sich aus dem Ende der Sitzung (`P`:
+ * eine Regel lehnte ab, `L`: HAProxy antwortete selbst, `S`: das Ziel) zusammen mit dem, was
+ * gerade eingestellt ist. Wurde seither etwas umgestellt, kann der Grund ein anderer gewesen
+ * sein: die Zeile sagt dann, was heute zutrifft.
+ *
+ * Rein: Fenster, Route und Tests teilen sich die Datei.
+ */
+
+import { addressInNetwork } from '../geoip/networks';
+import { msgid } from '../i18n/translate';
+import type { AccessProtection } from './config';
+import type { RequestEntry } from './log-view';
+import { PROBE_PATTERNS } from './shield';
+import { ACCESS_BACKEND } from './user-lock';
+
+export type RejectionKind =
+  | 'blocked-ip'
+  | 'blocked-country'
+  | 'list'
+  | 'pattern'
+  | 'ban'
+  | 'rate'
+  | 'bot'
+  | 'login'
+  | 'admin-only'
+  | 'no-site'
+  | 'proxy'
+  | 'app'
+  | 'target-down'
+  | 'target-slow';
+
+export interface Rejection {
+  kind: RejectionKind;
+  /** Was genau traf: der Eintrag der Sperre, das Land, das Stück der Anfrage. */
+  match: string | null;
+}
+
+export interface RejectionContext {
+  protection: AccessProtection | null;
+  /** Ob es Ziele gibt, die nur für Admin-IPs offen sind, und solche mit Bot-Prüfung. */
+  adminOnly: boolean;
+  bot: boolean;
+  countryOf: (ip: string) => string | null;
+}
+
+export const REJECTION_LABELS: Record<RejectionKind, string> = {
+  'blocked-ip': msgid('Adresse gesperrt'),
+  'blocked-country': msgid('Land gesperrt'),
+  list: msgid('Steht auf einer Sperrliste'),
+  pattern: msgid('Angriffsmuster erkannt'),
+  ban: msgid('Auf Zeit gesperrt'),
+  rate: msgid('Zu viele Anfragen'),
+  bot: msgid('Bot-Prüfung nicht gelöst'),
+  login: msgid('Nicht angemeldet'),
+  'admin-only': msgid('Nur für Admin-IPs'),
+  'no-site': msgid('Unbekannte Domain'),
+  proxy: msgid('Von HAProxy abgelehnt'),
+  app: msgid('Von der Anwendung abgelehnt'),
+  'target-down': msgid('Ziel nicht erreichbar'),
+  'target-slow': msgid('Ziel antwortet zu langsam'),
+};
+
+/** Womit sich der Grund aus der Welt schaffen lässt: eine Ausnahme von den Schutzregeln oder
+ *  das Aufheben einer Sperre. Für die übrigen gibt es hier nichts zu tun. */
+export const FIXES: Partial<Record<RejectionKind, 'exception' | 'unblock'>> = {
+  'blocked-ip': 'unblock',
+  'blocked-country': 'unblock',
+  list: 'exception',
+  pattern: 'exception',
+  ban: 'exception',
+  bot: 'exception',
+};
+
+const compiled = (kind: keyof typeof PROBE_PATTERNS) =>
+  // POSIX-Klassen kennt JavaScript nicht, HAProxy (PCRE) schon.
+  PROBE_PATTERNS[kind].map((pattern) => new RegExp(pattern.replaceAll('[[:space:]]', '\\s'), 'i'));
+const PATHS = compiled('paths');
+const QUERIES = compiled('queries');
+
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text.replaceAll('+', ' '));
+  } catch {
+    return text;
+  }
+}
+
+/** Das Stück der Anfrage, das ein Muster traf. `null`: es war das Programm, das sich nannte. */
+export function patternMatch(request: string | null): string | null {
+  if (!request) return null;
+  const cut = request.indexOf('?');
+  const path = decoded(cut === -1 ? request : request.slice(0, cut));
+  const query = cut === -1 ? '' : decoded(request.slice(cut + 1));
+  for (const pattern of PATHS) {
+    const hit = pattern.exec(path);
+    if (hit) return hit[0].slice(0, 60);
+  }
+  for (const pattern of QUERIES) {
+    const hit = pattern.exec(query);
+    if (hit) return hit[0].trim().slice(0, 60);
+  }
+  return null;
+}
+
+export function rejectionOf(entry: RequestEntry, context: RejectionContext): Rejection | null {
+  const { status } = entry;
+  if (status === null || status < 400) return null;
+  const by = entry.termination[0];
+  const own = by === 'P' || by === 'L';
+  if (entry.backend === ACCESS_BACKEND) return { kind: 'login', match: null };
+
+  if (!own) {
+    if (entry.server !== null && (status === 401 || status === 403 || status === 429)) return { kind: 'app', match: null };
+    if (status === 503 && by !== '-') return { kind: 'target-down', match: null };
+    if (status === 502 && by !== '-') return { kind: 'target-down', match: null };
+    if (status === 504) return { kind: 'target-slow', match: null };
+    return null;
+  }
+
+  if (status === 403) {
+    if (by === 'L') return context.bot ? { kind: 'bot', match: null } : { kind: 'proxy', match: null };
+    const entryIp = context.protection?.blockedIps.find((network) => addressInNetwork(entry.clientIp, network));
+    if (entryIp) return { kind: 'blocked-ip', match: entryIp };
+    if (entry.mark === 'liste') return { kind: 'list', match: null };
+    if (entry.mark === 'sperre') return { kind: 'ban', match: null };
+    if (entry.mark === 'muster') return { kind: 'pattern', match: patternMatch(entry.path) };
+    const country = context.countryOf(entry.clientIp);
+    if (country && context.protection?.blockedCountries.includes(country)) return { kind: 'blocked-country', match: country };
+    return { kind: context.adminOnly ? 'admin-only' : 'proxy', match: null };
+  }
+  if (status === 429) return { kind: 'rate', match: null };
+  if (status === 401) return { kind: 'login', match: null };
+  if (status === 503) return { kind: 'target-down', match: null };
+  if (status === 404) return { kind: 'no-site', match: null };
+  return { kind: 'proxy', match: null };
+}
+
+/** Der Anfang des Pfads, den eine Ausnahme vorschlägt: ohne Parameter und nur, was in eine Regel darf. */
+export function exceptionPath(request: string | null): string {
+  const path = (request ?? '').split('?')[0];
+  return /^\/[A-Za-z0-9._~!$&'()*+,;=:@/-]+$/.test(path) ? path : '';
+}
+
+/** Dieselbe Adresse aus demselben Grund, zusammengefasst. */
+export interface RejectionGroup extends Rejection {
+  ip: string;
+  country: string | null;
+  count: number;
+  /** Die jüngste Anfrage. */
+  last: string | null;
+  /** Die jüngsten verschiedenen Pfade, höchstens drei. */
+  paths: { host: string | null; path: string }[];
+}
+
+/** Das war niemand, der abgewehrt werden sollte. */
+const IGNORED: ReadonlySet<RejectionKind> = new Set(['app', 'login', 'no-site', 'target-down', 'target-slow']);
+
+/** `entries` neueste zuerst. Was die Anwendung oder ein ausgefallenes Ziel war, gehört nicht dazu. */
+export function groupRejections(entries: readonly RequestEntry[], context: RejectionContext): RejectionGroup[] {
+  const groups = new Map<string, RejectionGroup>();
+  for (const entry of entries) {
+    const reason = rejectionOf(entry, context);
+    if (!reason || IGNORED.has(reason.kind)) continue;
+    const key = `${reason.kind} ${entry.clientIp}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { ...reason, ip: entry.clientIp, country: context.countryOf(entry.clientIp), count: 0, last: entry.time, paths: [] };
+      groups.set(key, group);
+    }
+    group.count++;
+    group.match ??= reason.match;
+    const { host, path } = entry;
+    if (path && group.paths.length < 3 && !group.paths.some((known) => known.path === path && known.host === host)) {
+      group.paths.push({ host, path });
+    }
+  }
+  return [...groups.values()];
+}

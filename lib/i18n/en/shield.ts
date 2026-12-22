@@ -6,7 +6,8 @@ export const shield: Dictionary = {
   'Nur melden': 'Log only',
   'Ablehnen': 'Block',
   'Anfragen werden nicht auf Angriffsmuster geprüft.': 'Requests are not checked for attack patterns.',
-  'Treffer stehen im Log mit dem Vermerk {muster}. Abgelehnt wird nichts.': 'Hits are marked {muster} in the log. Nothing is blocked.',
+  'Treffer werden nur im Log vermerkt. Abgelehnt wird nichts.':
+    'Hits are only noted in the log. Nothing is blocked.',
   'Treffer bekommen 403 und stehen im Log.': 'Hits get a 403 and are logged.',
   'Einzelne Ziele': 'Selected targets',
   'Bei Andrang': 'During surges',
@@ -58,13 +59,15 @@ export const shield: Dictionary = {
   'steht': 'stopped',
   'Sperre der Schutzregeln aufgehoben': 'Protection rule ban lifted',
   'Keine gültige Adresse: {address}.': 'Not a valid address: {address}.',
-  'HAProxy antwortet nicht auf dem Stats-Socket.': 'HAProxy is not responding on the stats socket.',
+  'HAProxy antwortet gerade nicht.':
+    'HAProxy is not responding right now.',
   'Ihr Browser nimmt keine Cookies an. Ohne sie geht es hier nicht weiter.': 'Your browser does not accept cookies. They are required to continue.',
   'Kurze Prüfung': 'Quick check',
   'Ihr Browser wird geprüft. Das dauert einen Moment.': 'Your browser is being checked. This takes a moment.',
   'Bitte warten. Die Seite öffnet sich von selbst.': 'Please wait. The page opens by itself.',
   'Diese Prüfung braucht JavaScript. Bitte einschalten und neu laden.': 'This check needs JavaScript. Please turn it on and reload.',
-  'Die Bot-Prüfung gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.': 'The bot check belongs to a backend with servers. A redirect has none.',
+  'Eine Weiterleitung hat keine Bot-Prüfung.':
+    'A redirect has no bot check.',
   'In {file} war keine Stelle für die Schutzregeln zu finden: gesucht wird die letzte bind-Zeile des Frontends mit "{marker}".': 'No place for the protection rules was found in {file}: looking for the last bind line of the frontend with "{marker}".',
   'Unbekannte Einstellung für die Angriffsmuster.': 'Unknown setting for the attack patterns.',
   'Unbekannte Einstellung für die Bot-Prüfung.': 'Unknown setting for the bot check.',
@@ -92,9 +95,12 @@ export const shield: Dictionary = {
   'Schutz': 'Protection',
   'Kein Ziel passt zur Suche.': 'No target matches the search.',
   'Die Schutzregeln in der Konfiguration sind von Hand geändert.': 'The protection rules in the configuration were edited by hand.',
-  'Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Strix den Block neu schreiben darf.': 'They stay in effect. They can only be edited here once Strix may rewrite the block.',
-  'Speichern ersetzt den Block „# Schutzregeln“. Eigene Zeilen darin gehen verloren.': 'Saving replaces the block “# Schutzregeln”. Custom lines in it are lost.',
-  'Block ersetzen': 'Replace block',
+  'Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Strix sie neu schreiben darf.':
+    'They still work. You can only edit them here once Strix may rewrite them.',
+  'Speichern ersetzt die Regeln durch die von Strix. Eigene Ergänzungen gehen verloren.':
+    'Saving replaces the rules with those of Strix. Your own additions are lost.',
+  'Neu schreiben':
+    'Rewrite',
 
   // Verhalten, Sperrlisten, Schalter für Experimentelles
   "Angriffe": "Attacks",

@@ -624,3 +624,34 @@
 
   .strix-download > .btn { width: 100%; justify-content: center; }
 }
+
+/* ── Wer eine Website aufrufen darf (`UserPicker.tsx`) ── */
+.user-picker { display: grid; max-height: 18rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.user-picker-row { display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.625rem 0.875rem; cursor: pointer; transition: background-color var(--shell-base); }
+.user-picker-row + .user-picker-row { border-top: 1px solid var(--border); }
+.user-picker-row:hover { background: var(--surface-muted); }
+.user-picker-row:has(input:checked) { background: var(--accent-subtle); }
+.user-picker-mark { display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--surface-muted); color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; transition: background-color var(--shell-base), color var(--shell-base); }
+.user-picker-row:has(input:checked) .user-picker-mark { background: var(--accent); color: var(--primary-fg); }
+.user-picker-text { display: grid; flex: 1; min-width: 0; font-size: 0.875rem; line-height: 1.35; }
+.user-picker-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-picker-mail { color: var(--text-tertiary); font-size: 0.8125rem; }
+.user-picker-wait { height: 3.25rem; margin: 0.25rem; }
+
+/* ── Zuletzt abgewiesen (`RejectionsPanel.tsx`) ── */
+.reject-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.reject-list > li { display: grid; grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1.25rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.reject-list > li:last-child { border-bottom: none; padding-bottom: 0; }
+.reject-list__who { display: grid; gap: 0.125rem; min-width: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.reject-list__meta { color: var(--text-tertiary); font-size: 0.75rem; }
+.reject-list__why { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; min-width: 0; }
+.reject-list__match { color: var(--text); font-size: 0.8125rem; }
+.reject-list__paths { display: grid; flex: 1 1 100%; gap: 0.0625rem; min-width: 0; color: var(--text-tertiary); font-size: 0.75rem; }
+.reject-list__paths > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reject-list__do:empty { display: none; }
+@media (max-width: 760px) {
+  .reject-list > li { grid-template-columns: minmax(0, 1fr); }
+  .reject-list__do { justify-self: start; }
+}
+.request-list__why { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--warning-fg); }
+.sheet__block { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.5rem; }

@@ -240,6 +240,11 @@ Einträgen.
   Fenster kommen und gehen (`ui/tool/ExitLayer.tsx`), der gewählte Reiter und
   das gewählte Feld gleiten. Eine Kennzahl, die sich ändert, nimmt `Roll`
   (`ui/primitives/Roll.tsx`): es rollen nur die Ziffern, die anders sind.
+- **In Listen gleiten die Einträge von selbst** (`ui/tool/FlowLayer.tsx`): kommt einer dazu oder
+  fällt einer weg, rücken die übrigen an ihren Platz. Gilt für `.entity-grid`, `.table`,
+  `.dash-kv`, `.form-list` und `.reject-list`. Ein Eintrag braucht dafür einen festen `key`, ein
+  Index als `key` bewegt den falschen.
+- **Was eine Wahl hervorbringt, schiebt sich hervor** (`reveal`): Felder, Hinweise, Meldungen.
 - **Einzelheiten, durch die man sich klickt, stehen im Fenster vom Rand** (`.sheet`,
   Vorbild `TrafficSheet.tsx`). Der angeklickte Name wandert in die Überschrift, der Inhalt
   gleitet in die Richtung, in die es geht (`document.startViewTransition`, `data-glide`).

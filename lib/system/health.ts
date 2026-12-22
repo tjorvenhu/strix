@@ -141,15 +141,15 @@ export function judge(
   if (proxy.error || proxy.services === null) {
     checks.push(check('targets', 'unknown', t('Die HAProxy-Konfiguration ist nicht lesbar.')));
   } else if (proxy.down === null || proxy.partial === null) {
-    checks.push(check('targets', 'unknown', t('Über die Backends der Ziele ist nichts bekannt.')));
+    checks.push(check('targets', 'unknown', t('Ob die Ziele antworten, ist unbekannt.')));
   } else if (proxy.down > 0) {
     checks.push(
       check(
         'targets',
         'warn',
         plural(proxy.down, {
-          one: 'Ein Ziel hat kein erreichbares Backend.',
-          other: '{count} Ziele haben kein erreichbares Backend.',
+          one: 'Ein Ziel ist nicht erreichbar.',
+          other: '{count} Ziele sind nicht erreichbar.',
         })
       )
     );
@@ -159,8 +159,8 @@ export function judge(
         'targets',
         'warn',
         plural(proxy.partial, {
-          one: 'Bei einem Ziel antwortet nur ein Teil der Backends.',
-          other: 'Bei {count} Zielen antwortet nur ein Teil der Backends.',
+          one: 'Bei einem Ziel antwortet nur ein Teil der Server.',
+          other: 'Bei {count} Zielen antwortet nur ein Teil der Server.',
         })
       )
     );

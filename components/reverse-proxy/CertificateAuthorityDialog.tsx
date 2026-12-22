@@ -119,7 +119,7 @@ export default function CertificateAuthorityDialog({ replace, onSave, onError, o
                 </label>
                 <InfoHint
                   text={t(
-                    'Unter diesem Namen wählen Sie die Stelle am Ziel aus. Kleinbuchstaben, Ziffern und Bindestriche, höchstens 40 Zeichen. Er wird zum Dateinamen, steht in haproxy.cfg und lässt sich danach nicht ändern.'
+                    'Unter diesem Namen wählen Sie die Stelle am Ziel aus. Kleinbuchstaben, Ziffern und Bindestriche, höchstens 40 Zeichen. Danach lässt er sich nicht ändern.'
                   )}
                 />
               </div>

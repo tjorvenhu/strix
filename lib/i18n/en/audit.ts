@@ -233,9 +233,12 @@ export const audit: Dictionary = {
   'Grundkonfiguration gescheitert': 'Base configuration failed',
   'Länder-Tabelle erneuert': 'Country table refreshed',
   'Länder-Tabelle zurückgesetzt': 'Country table reset',
-  'Backend-Server hinterlegt': 'Backend server added',
-  'Backend-Server geändert': 'Backend server changed',
-  'Backend-Server entfernt': 'Backend server removed',
+  'Server hinterlegt':
+    'Server added',
+  'Server geändert':
+    'Server changed',
+  'Server entfernt':
+    'Server removed',
   'Zertifikat gescheitert': 'Certificate failed',
   'Zertifikat hochgeladen': 'Certificate uploaded',
   'Zertifikat entfernt': 'Certificate removed',

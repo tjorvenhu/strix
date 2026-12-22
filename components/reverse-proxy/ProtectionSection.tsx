@@ -87,7 +87,7 @@ export default function ProtectionSection({
       <div className="alert alert-warning">
         <span>
           {rich(
-            'Der Block {marker} steht nicht so in der Konfiguration, wie Strix ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet, damit keine Änderung von Hand verloren geht.',
+            'Dieser Schutz wurde von Hand geändert. Er wirkt weiter, lässt sich hier aber nicht bearbeiten.',
             { marker: <code>{PROTECTION_MARKER}</code> }
           )}
         </span>
@@ -314,14 +314,14 @@ export default function ProtectionSection({
           <span>
             {clientKnown
               ? client.country
-                ? t('Gilt im HTTPS-Frontend für jeden Dienst. Ihre Adresse ist {ip} ({country}). Eine Sperre, die Sie selbst träfe, wird abgelehnt.', {
+                ? t('Gilt für alle Websites. Ihre Adresse ist {ip} ({country}), sich selbst können Sie nicht aussperren.', {
                     ip: client.ip,
                     country: countryName(client.country, locale),
                   })
-                : t('Gilt im HTTPS-Frontend für jeden Dienst. Ihre Adresse ist {ip}. Eine Sperre, die Sie selbst träfe, wird abgelehnt.', {
+                : t('Gilt für alle Websites. Ihre Adresse ist {ip}, sich selbst können Sie nicht aussperren.', {
                     ip: client.ip,
                   })
-              : t('Gilt im HTTPS-Frontend für jeden Dienst. Eine Sperre, die Sie selbst träfe, wird abgelehnt.')}
+              : t('Gilt für alle Websites. Sich selbst können Sie nicht aussperren.')}
           </span>
         </div>
       </section>

@@ -1,8 +1,9 @@
 /**
  * Konten. Ein Konto entsteht, ändert sich und vergeht nur über diese Datei.
  *
- * Wer sich anmelden kann, darf alles: es gibt keine Rollen. Strix verwaltet eine
- * Maschine, und wer ihre Konfiguration schreiben darf, hat sie ohnehin ganz.
+ * Wer in die Oberfläche kommt, darf dort alles: Strix verwaltet eine Maschine, und
+ * wer ihre Konfiguration schreiben darf, hat sie ohnehin ganz. Daneben gibt es Konten,
+ * die nur durch die Anmeldung vor Websites kommen (`roles.ts`).
  *
  * ── Warum nicht über `auth().api.*` ──
  *
@@ -37,8 +38,9 @@ import { isLocale, msg, type Locale } from '../i18n';
 import { remove2FA } from '../two-factor';
 import { assertDataWritable } from '../sync/role';
 import { validateEmail, validatePassword } from '../validation';
-import { COLLECTIONS, type TwoFactorConfig, type UserState } from '../types';
+import { COLLECTIONS, type TwoFactorConfig, type UserRole, type UserState } from '../types';
 import { auth } from './config';
+import { websiteUsers, writeRole } from './roles';
 
 /** Better-Auths Name für die Anmeldung mit E-Mail und Passwort. */
 const CREDENTIAL_PROVIDER = 'credential';
@@ -55,6 +57,7 @@ export interface PublicUser {
   $createdAt: string;
   email: string;
   name: string;
+  role: UserRole;
   totpEnabled: boolean;
   passkeyCount: number;
   lastLoginAt: string | null;
@@ -113,11 +116,12 @@ export async function countUsers(): Promise<number> {
  */
 export async function listUsers(): Promise<PublicUser[]> {
   const ctx = await context();
-  const [users, twoFactor, states, passkeys] = await Promise.all([
+  const [users, twoFactor, states, passkeys, websiteOnly] = await Promise.all([
     ctx.internalAdapter.listUsers() as Promise<AdapterUser[]>,
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
     listAll<UserState>(COLLECTIONS.USER_STATE),
     countPasskeysByUser(),
+    websiteUsers(),
   ]);
   const withTotp = new Set(twoFactor.filter((row) => row.enabled).map((row) => row.userId));
   const lastLogin = new Map(states.map((row) => [row.$id, row.lastLoginAt]));
@@ -126,6 +130,7 @@ export async function listUsers(): Promise<PublicUser[]> {
     .map(toRecord)
     .map((user) => ({
       ...user,
+      role: websiteOnly.has(user.$id) ? ('website' as const) : ('admin' as const),
       totpEnabled: withTotp.has(user.$id),
       passkeyCount: passkeys.get(user.$id) ?? 0,
       lastLoginAt: lastLogin.get(user.$id) ?? null,
@@ -160,6 +165,7 @@ export async function createUser(input: {
   name: string;
   password: string;
   id?: string;
+  role?: UserRole;
 }): Promise<PublicUser> {
   await assertDataWritable('accounts');
   const email = normaliseEmail(input.email);
@@ -188,6 +194,10 @@ export async function createUser(input: {
   // Ohne Zeile darf kein Zugang entstehen, sonst stünde ein Passwort ohne Konto da.
   if (!created) throw new Error('Das Konto konnte nicht angelegt werden.');
 
+  // Vor dem Zugang: scheiterte es danach, gäbe es sonst ein Konto mit Passwort, das alles darf.
+  const role = input.role ?? 'admin';
+  await writeRole(created.id, role);
+
   await ctx.internalAdapter.linkAccount({
     userId: created.id,
     providerId: CREDENTIAL_PROVIDER,
@@ -195,7 +205,7 @@ export async function createUser(input: {
     password: hash,
   });
 
-  return { ...toRecord(created), totpEnabled: false, passkeyCount: 0, lastLoginAt: null };
+  return { ...toRecord(created), role, totpEnabled: false, passkeyCount: 0, lastLoginAt: null };
 }
 
 async function credentialHash(userId: string): Promise<string | null> {
@@ -229,6 +239,50 @@ export async function changePassword(userId: string, current: string, next: stri
 
   const ctx = await context();
   await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(next));
+}
+
+/**
+ * Das Passwort eines anderen Kontos setzen, ohne das alte zu kennen. Seine Sitzungen
+ * enden, und mit dem nächsten Angleichen gilt auch keine Anmeldung vor Websites mehr.
+ */
+export async function setPassword(userId: string, actingUserId: string, next: string): Promise<void> {
+  await assertDataWritable('accounts');
+  if (userId === actingUserId) throw new ApiError(msg('Das eigene Passwort ändern Sie unter „Konto“.'));
+  const passwordError = validatePassword(next);
+  if (passwordError) throw new ApiError(passwordError);
+
+  const ctx = await context();
+  await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(next));
+  await ctx.internalAdapter.deleteUserSessions(userId);
+}
+
+/** Alle Sitzungen eines Kontos beenden. */
+export async function endSessions(userId: string): Promise<void> {
+  await (await context()).internalAdapter.deleteUserSessions(userId);
+}
+
+/** Die Art eines Kontos ändern. Wer es tut, verwaltet Strix selbst, also bleibt immer jemand übrig. */
+export async function setRole(userId: string, actingUserId: string, role: UserRole): Promise<void> {
+  await assertDataWritable('accounts');
+  if (userId === actingUserId) throw new ApiError(msg('Die Art des eigenen Kontos lässt sich nicht ändern.'));
+  await writeRole(userId, role);
+  if (role === 'website') await (await context()).internalAdapter.deleteUserSessions(userId);
+}
+
+/**
+ * E-Mail und Passwort prüfen, ohne eine Sitzung anzulegen: für die Anmeldung vor Websites.
+ * Gibt es das Konto nicht, wird trotzdem gerechnet, damit die Dauer es nicht verrät.
+ */
+export async function checkCredentials(
+  email: string,
+  password: string
+): Promise<{ $id: string; email: string; name: string } | null> {
+  const user = validateEmail(normaliseEmail(email)) ? await findUserByEmail(email) : null;
+  if (!user) {
+    await (await context()).password.hash(password);
+    return null;
+  }
+  return (await verifyPassword(user.$id, password)) ? user : null;
 }
 
 /**
@@ -314,4 +368,6 @@ export async function deleteUser(userId: string, actingUserId: string): Promise<
 
   await remove2FA(userId);
   await deleteDocument(COLLECTIONS.USER_STATE, userId);
+  // Zuletzt: bis das Konto weg ist, bleibt es, was es war.
+  await writeRole(userId, 'admin');
 }

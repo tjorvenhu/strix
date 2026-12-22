@@ -19,6 +19,7 @@ import {
   type CreateServiceInput,
   type PasswordLock,
 } from './config';
+import { INHERIT_USERS } from './user-lock';
 
 /**
  * Der Hash, wie HAProxy ihn nachrechnet: SHA-256 über die UTF-8-Bytes des
@@ -64,7 +65,11 @@ export function readServiceRequest(body: unknown): CreateServiceInput {
   const unknownPreset = legacyPresetError(body);
   if (unknownPreset) throw new ApiError(unknownPreset);
 
-  const input = readServiceInput(body);
+  let input = readServiceInput(body);
+  // Ein frischer Schlüssel, falls die Datei noch keinen hat (`addService`).
+  if (input.userLock && input.userLock !== INHERIT_USERS) {
+    input = { ...input, userLock: { ...input.userLock, key: randomBytes(32).toString('base64') } };
+  }
   const raw = (body ?? {}) as Record<string, unknown>;
   const password = typeof raw.lockPassword === 'string' ? raw.lockPassword : '';
   if (password === '' || input.passwordLock !== KEEP_PASSWORD) return input;

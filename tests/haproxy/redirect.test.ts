@@ -152,7 +152,7 @@ backend mix
   it('wird von der Prüfung abgelehnt', () => {
     expect(
       de(validateCreateInput({ ...INPUT, servers: [{ name: 'web', target: '10.0.0.5:80', weight: null }] }))
-    ).toMatch(/kein Backend-Ziel/);
+    ).toMatch(/Beides zugleich/);
     expect(
       de(validateCreateInput({
         ...INPUT,

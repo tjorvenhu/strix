@@ -254,6 +254,10 @@ function staticStyle(theme: StaticTheme): string {
     "#de:checked~.card [for=de],#en:checked~.card [for=en]{color:var(--text);font-weight:600}",
     "#de:focus-visible~.card [for=de],#en:focus-visible~.card [for=en]{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}",
     ".foot{margin:1.5rem 0 0;color:var(--text-tertiary);font-size:.8125rem;line-height:1.4}",
+    // Einmal beim Öffnen. Ein Formular, das mit einer Meldung zurückkommt, schüttelt sie kurz.
+    "@media(prefers-reduced-motion:no-preference){.card{animation:in .4s cubic-bezier(.22,1,.36,1)}.note.error{animation:no .4s}",
+    "@keyframes in{from{opacity:0;transform:translateY(.75rem)}}@keyframes no{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}}",
+    ".btn,form input{transition:background-color .15s,border-color .15s,box-shadow .15s,transform .15s}.btn:active{transform:scale(.98)}",
     "@media(max-width:480px){.card{padding:1.75rem}}",
     "@media(pointer:coarse){form input{font-size:1rem}}",
     adaptive ? `@media(prefers-color-scheme:dark){:root{${DARK}}${LOGO_ON_DARK}}` : "",
@@ -430,6 +434,37 @@ export function staticPasswordForm(form: {
     `<label for="pw">${say(form.label)}</label>` +
     `<input id="pw" name="${escapeHtml(form.field)}" type="password" required autofocus${max} autocomplete="current-password">` +
     "</div>" +
+    `<button class="btn" type="submit">${say(form.submit)}</button>` +
+    "</form>"
+  )
+}
+
+/**
+ * Ein Formular mit beliebigen Feldern, das an die eigene Adresse schickt. Für Seiten, die
+ * Strix selbst auswertet: dort gibt es mehr als ein Passwort.
+ */
+export function staticForm(form: {
+  fields: { name: string; label: Said; type: "text" | "email" | "password"; autocomplete: string; value?: string; numeric?: boolean }[]
+  hidden?: Record<string, string>
+  submit: Said
+}): string {
+  const focus = form.fields.findIndex((field) => !field.value)
+  return (
+    '<form method="post">' +
+    Object.entries(form.hidden ?? {})
+      .map(([name, value]) => `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`)
+      .join("") +
+    form.fields
+      .map(
+        (field, index) =>
+          "<div>" +
+          `<label for="f-${escapeHtml(field.name)}">${say(field.label)}</label>` +
+          `<input id="f-${escapeHtml(field.name)}" name="${escapeHtml(field.name)}" type="${field.type}" required maxlength="254"` +
+          ` autocomplete="${escapeHtml(field.autocomplete)}"${field.numeric ? ' inputmode="numeric"' : ""}` +
+          `${field.value ? ` value="${escapeHtml(field.value)}"` : ""}${index === focus ? " autofocus" : ""}>` +
+          "</div>"
+      )
+      .join("") +
     `<button class="btn" type="submit">${say(form.submit)}</button>` +
     "</form>"
   )

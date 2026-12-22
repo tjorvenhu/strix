@@ -48,6 +48,7 @@ import { localServer } from './helpers';
 import { onProxyChange, refreshBlocklists } from './haproxy/provision';
 import { checkPeers, requestSyncSoon } from './sync/send';
 import { onDataChange } from './sync/kick';
+import { refreshSiteAccess, refreshSiteAccessSoon } from './haproxy/site-access-refresh';
 import { reconcileSync } from './sync/apply';
 import { isReplica } from './sync/role';
 import { pruneSyncRuns } from './sync/store';
@@ -55,6 +56,7 @@ import { pruneSyncRuns } from './sync/store';
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 /** So oft fragt ein Hauptknoten seine Folgeknoten, welchen Stand sie tragen. */
 const SYNC_CHECK_MS = 5 * 60_000;
+const ACCESS_CHECK_MS = 5 * 60_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Wie lange Historie und Protokoll aufgehoben werden. */
@@ -283,7 +285,10 @@ export async function initializeScheduler(): Promise<void> {
   await reconcileSync().catch((err) => log(`Abgleich der Knoten nicht aufgeräumt: ${err}`));
   onProxyChange(requestSyncSoon);
   // Ebenso nach jeder Handlung an Konten, Einstellungen, Zonen und API-Keys.
-  onDataChange(requestSyncSoon);
+  onDataChange(() => {
+    requestSyncSoon();
+    refreshSiteAccessSoon();
+  });
 
   startLogFollower();
 
@@ -292,6 +297,7 @@ export async function initializeScheduler(): Promise<void> {
   s.timers.push(setInterval(() => void checkUpdates().catch(() => undefined), UPDATE_CHECK_MS));
   s.timers.push(setInterval(() => void runHealthChecks(), HEALTH_CHECK_INTERVAL_MS));
   s.timers.push(setInterval(() => void checkPeers('schedule'), SYNC_CHECK_MS));
+  s.timers.push(setInterval(() => void refreshSiteAccess(), ACCESS_CHECK_MS));
 
   // Die erste Prüfung kurz nach dem Start, damit die Übersicht nicht sechs Stunden leer ist.
   setTimeout(() => void checkUpdates().catch(() => undefined), 20_000);

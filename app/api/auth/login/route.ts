@@ -1,7 +1,9 @@
 import { isAPIError } from 'better-auth/api';
 import { auth, sessionHeaders } from '@/lib/auth/config';
 import { forwardAuthCookies } from '@/lib/auth/passkeys';
-import { getUserLocale, recordLogin } from '@/lib/auth/users';
+import { FAILURES_PER_DAY, FAILURE_WINDOW_MS, failureKeyFor, LOCKED, TOO_MANY } from '@/lib/auth/login-guard';
+import { roleOf } from '@/lib/auth/roles';
+import { endSessions, getUserLocale, recordLogin } from '@/lib/auth/users';
 import { csrfFor } from '@/lib/session';
 import { has2FAEnabled, clear2FACookie } from '@/lib/two-factor';
 import { logAudit, getClientIP } from '@/lib/audit';
@@ -28,25 +30,14 @@ import { setLocaleCookie } from '@/lib/i18n/server';
  * sie in die eigenen Antwortkopfzeilen, nicht in unsere.
  */
 const WINDOW_MS = 15 * 60 * 1000;
-const TOO_MANY = msg('Zu viele Anmeldeversuche. Bitte warten Sie 15 Minuten.');
-
-/**
- * Fehlversuche je Konto und Tag. Die Grenzen oben bremsen nur: zehn Versuche je
- * Viertelstunde sind am Tag fast tausend. Wer über viele Adressen ein Passwort
- * rät, hat mit dieser Grenze am Tag dreißig Versuche. Gezählt wird, was als
- * E-Mail eingegeben wurde, ob es das Konto gibt oder nicht: die Antwort verrät
- * so nichts. Eine gelungene Anmeldung leert den Zähler. Passkeys und
- * `strix-admin reset-password` gehen an der Sperre vorbei.
- */
-const DAY_MS = 24 * 60 * 60 * 1000;
-const FAILURES_PER_DAY = 30;
-const LOCKED = msg('Zu viele Fehlversuche für dieses Konto. Die Anmeldung mit Passwort ist bis zu 24 Stunden gesperrt.');
 
 /**
  * Die Fehlercodes, die „Anmeldedaten stimmen nicht" heißen, und nur die. Eine
  * nicht erreichbare Datenbank ist kein falsches Passwort und fliegt weiter.
  */
 const CREDENTIAL_ERRORS = new Set(['INVALID_EMAIL_OR_PASSWORD', 'INVALID_EMAIL']);
+
+const WEBSITE_ONLY = msg('Dieses Konto ist nur für Websites da. Melden Sie sich direkt auf der Website an.');
 
 export async function POST(request: Request) {
   try {
@@ -67,8 +58,8 @@ export async function POST(request: Request) {
     // Zusätzlich je Konto: wer über viele Adressen kommt, hat je Adresse fünf
     // Versuche, auf dasselbe Konto aber zusammen nur zehn.
     const account = email.trim().toLowerCase().slice(0, 254);
-    const failureKey = `login-failures:${account}`;
-    if (failuresBlocked(failureKey, FAILURES_PER_DAY, DAY_MS).blocked) throw new ApiError(LOCKED, 429);
+    const failureKey = failureKeyFor(account);
+    if (failuresBlocked(failureKey, FAILURES_PER_DAY, FAILURE_WINDOW_MS).blocked) throw new ApiError(LOCKED, 429);
     const perAccount = rateLimit(`login-account:${account}`, 10, WINDOW_MS);
     if (!perAccount.success) throw new ApiError(TOO_MANY, 429);
 
@@ -97,6 +88,11 @@ export async function POST(request: Request) {
 
     clearFailures(failureKey);
     const { token, user } = signIn.response;
+    if ((await roleOf(user.id)) !== 'admin') {
+      await endSessions(user.id);
+      await logAudit({ userId: user.id, userEmail: user.email, action: 'login_failed', ip, details: 'Konto ist nur für Websites' });
+      throw new ApiError(WEBSITE_ONLY, 403);
+    }
     const has2FA = await has2FAEnabled(user.id);
 
     await clear2FACookie();

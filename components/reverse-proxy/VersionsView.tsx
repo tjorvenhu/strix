@@ -29,6 +29,7 @@ import VersionDiffDialog from './VersionDiffDialog';
 const CAUSE_LABELS: Record<ConfigVersionCause, string> = {
   ...ACTION_LABELS,
   'base-config': msgid('Grundkonfiguration'),
+  users: msgid('Benutzer'),
   sync: msgid('Vom Hauptknoten'),
   manual: msgid('Von Hand geändert'),
   initial: msgid('Erster Stand'),
@@ -84,7 +85,7 @@ export default function VersionsView() {
     await confirm({
       title: t('Fassung zurückholen?'),
       message: t(
-        'haproxy.cfg wird durch die Fassung vom {date} ersetzt. Jede spätere Änderung an Zielen, Weiterleitungen, Gruppen und Einstellungen fällt weg. HAProxy prüft die Datei vorher und lädt danach neu. Der heutige Stand bleibt als Fassung stehen.',
+        'Die Konfiguration wird durch die Fassung vom {date} ersetzt. Jede spätere Änderung an Zielen, Weiterleitungen, Gruppen und Einstellungen fällt weg. Der heutige Stand bleibt als Fassung stehen.',
         { date: formatDateTime(locale, version.savedAt) }
       ),
       confirmLabel: t('Zurückholen'),
@@ -107,13 +108,13 @@ export default function VersionsView() {
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
       {list?.changedOutside && (
         <div className="alert alert-info sys-block">
-          {t('haproxy.cfg wurde außerhalb von Strix geändert. Vor der nächsten Änderung hält Strix diesen Stand als eigene Fassung fest.')}
+          {t('Die Konfiguration wurde außerhalb von Strix geändert. Vor der nächsten Änderung hält Strix diesen Stand als eigene Fassung fest.')}
         </div>
       )}
 
       <div className="logs-toolbar">
         <p className="section-hint">
-          {t('Frühere Stände von haproxy.cfg, die neueste Fassung oben.')}
+          {t('Frühere Stände der Konfiguration, der neueste oben.')}
           <InfoHint
             text={t(
               'Nach jeder Änderung speichert Strix den Stand, die letzten 50 bleiben. Zertifikate, Fehlerseiten und DNS-Einträge gehören nicht dazu und kommen beim Zurückholen nicht mit.'

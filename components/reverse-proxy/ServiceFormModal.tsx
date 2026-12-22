@@ -62,6 +62,7 @@ import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import FormHint from '@/components/FormHint';
 import BackendTlsPick from './BackendTlsPick';
+import UserPicker from './UserPicker';
 
 /**
  * Anlegen und Bearbeiten eines Reverse-Proxy-Ziels.
@@ -135,7 +136,7 @@ const KIND_TITLES: Record<ServiceKind, { create: string; edit: string }> = {
  * darunter: so stand die Art der Sperre auch dann im Formular, wenn gar nichts
  * gesperrt war.
  */
-type Access = 'open' | 'ip' | 'password';
+type Access = 'open' | 'users' | 'ip' | 'password';
 
 type FormTab = 'domains' | 'ziel' | 'schutz' | 'erweitert';
 
@@ -149,6 +150,7 @@ const FORM_TABS: FormStep<FormTab>[] = [
 
 const ACCESS_LABELS: Record<Access, string> = {
   open: msgid('Offen'),
+  users: msgid('Benutzer'),
   ip: msgid('Nur Admin-IPs'),
   password: msgid('Passwort'),
 };
@@ -399,9 +401,11 @@ export default function ServiceFormModal({
   const [access, setAccess] = useState<Access>(
     !edit || edit.service.lockedDomains.length === 0
       ? 'open'
-      : edit.service.passwordLock
-        ? 'password'
-        : 'ip'
+      : edit.service.userLock
+        ? 'users'
+        : edit.service.passwordLock
+          ? 'password'
+          : 'ip'
   );
   /**
    * Für welche Domains. Vorgabe: alle. Wer nur einzelne meint (`kunde.example`
@@ -421,6 +425,8 @@ export default function ServiceFormModal({
    * und auch der kommt nicht bis hierher.
    */
   const [lockPassword, setLockPassword] = useState('');
+  /** Wer hineindarf, bei der Sperre auf Benutzer. */
+  const [lockUsers, setLockUsers] = useState<string[]>(edit?.service.userLock?.users ?? []);
   /** Ob der Eintrag schon ein Passwort hat, das stehen bleiben kann. */
   const hasStoredPassword = !!edit?.service.passwordLock;
 
@@ -439,6 +445,7 @@ export default function ServiceFormModal({
    * die Voraussetzung fehlt. */
   const accessBlocked: Record<Access, boolean> = {
     open: false,
+    users: !passwordPossible && access !== 'users',
     ip: adminIps.length === 0 && access !== 'ip',
     password: !passwordPossible && access !== 'password',
   };
@@ -471,7 +478,7 @@ export default function ServiceFormModal({
         className="strix-row-mark"
         data-tooltip-pos="left"
         data-tooltip={
-          t(access === 'password' ? 'Mit Passwort gesperrt, siehe Zugriff' : 'Nur für Admin-IPs, siehe Zugriff')
+          t(access === 'password' ? 'Mit Passwort gesperrt, siehe Zugriff' : access === 'users' ? 'Nur für ausgewählte Benutzer, siehe Zugriff' : 'Nur für Admin-IPs, siehe Zugriff')
         }
       >
         <Lock size={15} />
@@ -535,6 +542,7 @@ export default function ServiceFormModal({
       : lockAll
         ? domainList
         : lockedDomains.filter((locked) => lockChoices.includes(locked));
+  const lockingByUsers = access === 'users' && effectiveLocked.length > 0;
   const lockingByPassword = access === 'password' && effectiveLocked.length > 0;
 
   const input: CreateServiceInput = {
@@ -571,6 +579,7 @@ export default function ServiceFormModal({
     // Nie ein Hash: hier steht nur der Verweis, und ein neues Passwort geht als
     // `lockPassword` daneben mit. Hash und Cookie-Wert entstehen in der Route.
     passwordLock: lockingByPassword ? KEEP_PASSWORD : null,
+    userLock: lockingByUsers ? { users: lockUsers, key: '' } : null,
     // Eine Weiterleitung hat kein Backend, in dem die Zeilen stünden, und ihr
     // Formular zeigt sie nicht.
     responseHeaders: redirecting ? [] : sentHeaders('response'),
@@ -885,6 +894,7 @@ export default function ServiceFormModal({
             serverId,
             ...input,
             lockPassword: lockingByPassword ? lockPassword : '',
+            lockUsers: lockingByUsers ? lockUsers : [],
             // Was das Formular nicht zeigt, schickt es nicht: ohne Auswahl
             // nimmt die Route den einen eingerichteten Hook selbst.
             dnsHook: dnsHookSelectShown ? effectiveDnsHook : '',
@@ -1180,7 +1190,7 @@ export default function ServiceFormModal({
             <Info size={14} />
             <span>
               {rich(
-                'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein, {apex} selbst auch nicht: die gehört als eigene Zeile dazu.',
+                'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein. {apex} selbst gehört zusätzlich in die Liste.',
                 {
                   one: <code>{'app.kunde.example'}</code>,
                   two: <code>{'a.b.kunde.example'}</code>,
@@ -1348,8 +1358,8 @@ export default function ServiceFormModal({
                     <InfoHint
                       text={t(
                         editingId
-                          ? 'Nach ihr heißt das Zertifikat, und sie steht im Host-Header des Healthchecks. Die Dienst-ID bleibt, auch wenn sich die Hauptdomain ändert.'
-                          : 'Nach ihr heißt das Zertifikat, sie steht im Host-Header des Healthchecks, und aus ihr ergibt sich die Dienst-ID, die ACL und Backend benennt.'
+                          ? 'Nach ihr heißen Zertifikat und Ziel, und über sie prüft Strix, ob das Ziel antwortet.'
+                          : 'Nach ihr heißen Zertifikat und Ziel, und über sie prüft Strix, ob das Ziel antwortet.'
                       )}
                     />
                   </label>
@@ -1682,7 +1692,7 @@ export default function ServiceFormModal({
                         text={
                           balance
                             ? t(BALANCE_HINTS[balance])
-                            : t('Es wird keine balance-Zeile geschrieben. Dann gilt, was im defaults-Block der Konfiguration steht, üblicherweise Round Robin. Was dort wirklich steht, weiß dieses Formular nicht, deshalb wird nichts hingeschrieben.')
+                            : t('Es gilt die Vorgabe dieses Reverse-Proxys, üblicherweise reihum.')
                         }
                       />
                     </div>
@@ -1704,7 +1714,7 @@ export default function ServiceFormModal({
                             für dieselbe Zeile laufen auseinander. */}
                         <InfoHint
                           text={t(
-                            'HAProxy setzt einen eigenen Cookie und nimmt ihn aus der Anfrage, bevor sie beim Ziel ankommt. Nötig für Anwendungen, die Sitzungen im Arbeitsspeicher halten. Teilen die Ziele ihre Sitzungen (gemeinsame Datenbank, Redis), braucht es sie nicht. In der Konfiguration: „{line}“ im Backend und „cookie <Servername>“ an jeder server-Zeile.',
+                            'Ein Besucher bleibt immer beim selben Ziel. Nötig für Anwendungen, die Anmeldungen im Arbeitsspeicher halten. Teilen sich die Ziele eine Datenbank, braucht es das nicht.',
                             { line: STICKY_BACKEND_LINE }
                           )}
                         />
@@ -1805,7 +1815,9 @@ export default function ServiceFormModal({
                           ? 'Jede Adresse kommt durch.'
                           : access === 'ip'
                             ? 'Nur die Admin-IPs kommen durch, alle anderen bekommen 403.'
-                            : 'Besucher sehen eine Passwortabfrage.'
+                            : access === 'users'
+                              ? 'Nur ausgewählte Benutzer kommen hinein, nach der Anmeldung.'
+                              : 'Besucher sehen eine Passwortabfrage.'
                       )}
                     </div>
                   </div>
@@ -1814,7 +1826,7 @@ export default function ServiceFormModal({
                 <div className="form-group">
                   <div>
                     <div className="segmented" role="group" aria-label={t('Zugriff')}>
-                      {(['open', 'ip', 'password'] as const).map((mode) => (
+                      {(['open', 'users', 'ip', 'password'] as const).map((mode) => (
                         <button
                           key={mode}
                           type="button"
@@ -1830,7 +1842,7 @@ export default function ServiceFormModal({
                   </div>
                   {/* Warum eine Art nicht zur Wahl steht, steht sichtbar da:
                       ein Tooltip auf einem gesperrten Knopf erscheint nicht. */}
-                  {adminIps.length === 0 && (
+                  {adminIps.length === 0 && access !== 'users' && (
                     <span className="form-hint">
                       {t(
                         access === 'ip'
@@ -1848,6 +1860,8 @@ export default function ServiceFormModal({
                     </span>
                   )}
                 </div>
+
+                {access === 'users' && <UserPicker selected={lockUsers} onChange={setLockUsers} />}
 
                 {access === 'ip' && adminIps.length > 0 && (
                   <div className="form-note">
@@ -1963,7 +1977,7 @@ export default function ServiceFormModal({
                 <div className="form-note">
                   <Info size={14} />
                   <span>
-                    {t('Eine Weiterleitung hat kein Backend, also weder Pfad-Regeln noch Header.')}
+                    {t('Eine Weiterleitung hat keine Pfad-Regeln und keine Header.')}
                   </span>
                 </div>
               )}
@@ -1989,7 +2003,7 @@ export default function ServiceFormModal({
                     <div className="form-section-sub">
                       {t(
                         routes.length === 0
-                          ? 'Alles geht an das Standard-Backend. Das ist der Normalfall.'
+                          ? 'Alles geht an dasselbe Ziel. Das ist der Normalfall.'
                           : 'Einzelne Pfade auf einen anderen Port desselben Ziels.'
                       )}
                     </div>
@@ -2028,8 +2042,8 @@ export default function ServiceFormModal({
                           />
                           <span className="form-hint">
                             {editingId
-                              ? t('Backend und ACL: {name}', { name: `${editingId}_${route.name || 'name'}` })
-                              : t('Nur a-z, 0-9 und _. Er wird Teil des Backend-Namens.')}
+                              ? t('Interner Name: {name}', { name: `${editingId}_${route.name || 'name'}` })
+                              : t('Nur a-z, 0-9 und _.')}
                           </span>
                         </div>
                         <button
@@ -2159,12 +2173,12 @@ export default function ServiceFormModal({
                             <div className="form-section-title">{t('Verbindungsprüfung')}</div>
                             <InfoHint
                               text={t(
-                                'Eine WebSocket-Strecke antwortet auf ein GET auf / nicht mit 200. Deshalb hier kein HTTP-Check, sonst nähme HAProxy sie dauerhaft aus dem Betrieb.'
+                                'Geprüft wird nur der Port, nicht die Antwort: WebSocket-Dienste antworten auf einen normalen Aufruf nicht.'
                               )}
                             />
                           </div>
                           <div className="form-section-sub">
-                            {t('Nur `check` auf der server-Zeile, kein HTTP-Check.')}
+                            {t('Geprüft wird nur, ob der Port antwortet.')}
                           </div>
                         </div>
                         <label className="toggle-switch">
@@ -2406,16 +2420,16 @@ export default function ServiceFormModal({
                           {/* Die Zeile aus der Konstante und nicht abgetippt. */}
                           <InfoHint
                             text={t(
-                              'Für WebSocket, Terminal und Live-Ansicht. Ohne den Schalter beendet HAProxy eine offene Verbindung nach der Zeit aus dem defaults-Block, üblicherweise nach einer Minute ohne Daten. In der Konfiguration: „{line}“ in jedem Backend des Eintrags, auch in denen der Pfad-Regeln.',
+                              'Für WebSocket, Terminal und Live-Ansicht. Ohne den Schalter bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.',
                               { line: TUNNEL_LINE }
                             )}
                           />
                         </div>
                         <div className="form-section-sub">
                           {globalTunnel && !tunnel
-                            ? t('Gilt schon für alle Ziele: „timeout tunnel {value}“ im defaults-Block.', { value: globalTunnel })
+                            ? t('Gilt schon für alle Ziele, mit {value}.', { value: globalTunnel })
                             : globalTunnel
-                              ? t('Gilt schon für alle Ziele. Die eigene Zeile ist überflüssig.')
+                              ? t('Gilt schon für alle Ziele. Die eigene Angabe ist überflüssig.')
                               : t(
                                   tunnel
                                     ? 'Eine offene Verbindung bleibt bis zu einer Stunde bestehen.'

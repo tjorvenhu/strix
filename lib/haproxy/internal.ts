@@ -169,7 +169,9 @@ export interface ServiceView {
    * Nur die Art. Hash und Cookie-Wert der Passwortsperre gehen nicht hinaus:
    * der Cookie-Wert ist der Durchlass selbst.
    */
-  lockMode: 'ip' | 'password' | null;
+  lockMode: 'ip' | 'password' | 'users' | null;
+  /** Kennungen der erlaubten Konten, mit `lockMode: 'users'`. */
+  lockUsers: string[];
   servers: ServerEntry[];
   /** Gesetzt heißt: der Eintrag leitet weiter, statt etwas zu bedienen. Dann
    *  sind `servers` und `routes` leer. */
@@ -242,7 +244,8 @@ export function serviceView(
     domains: service.domains,
     lockedDomains: service.lockedDomains,
     lockMode:
-      service.lockedDomains.length === 0 ? null : service.passwordLock ? 'password' : 'ip',
+      service.lockedDomains.length === 0 ? null : service.userLock ? 'users' : service.passwordLock ? 'password' : 'ip',
+    lockUsers: service.userLock?.users ?? [],
     servers: service.servers.map(serverEntry),
     redirect: service.redirect ? { ...service.redirect } : null,
     routes: service.routes.map((route) => ({

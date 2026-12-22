@@ -60,10 +60,12 @@ export const logs: Dictionary = {
   "In den letzten {scanned} Zeilen passt keine zu Suche und Filter.": "None of the last {scanned} lines matches the search and filter.",
 
   // Fassungen
-  "Frühere Stände von haproxy.cfg, die neueste Fassung oben.": "Earlier states of haproxy.cfg, newest version first.",
+  'Frühere Stände der Konfiguration, der neueste oben.':
+    'Earlier states of the configuration, newest first.',
   "Nach jeder Änderung speichert Strix den Stand, die letzten 50 bleiben. Zertifikate, Fehlerseiten und DNS-Einträge gehören nicht dazu und kommen beim Zurückholen nicht mit.": "Strix saves the state after every change and keeps the last 50. Certificates, error pages and DNS records are not part of it and do not come back with a restore.",
   "Die Fassungen konnten nicht geladen werden.": "The versions could not be loaded.",
-  "haproxy.cfg wurde außerhalb von Strix geändert. Vor der nächsten Änderung hält Strix diesen Stand als eigene Fassung fest.": "haproxy.cfg was changed outside Strix. Before the next change, Strix saves this state as its own version.",
+  'Die Konfiguration wurde außerhalb von Strix geändert. Vor der nächsten Änderung hält Strix diesen Stand als eigene Fassung fest.':
+    'The configuration was changed outside Strix. Before the next change Strix keeps this state as a version of its own.',
   "Noch keine Fassung": "No version yet",
   "Die erste entsteht mit der nächsten Änderung am Reverse-Proxy.": "The first one is created with the next change to the reverse proxy.",
   "Fassung zurückgeholt": "Version restored",
@@ -76,7 +78,8 @@ export const logs: Dictionary = {
   "Unterschied": "Compare",
   "Zurückholen": "Restore",
   "Fassung zurückholen?": "Restore this version?",
-  "haproxy.cfg wird durch die Fassung vom {date} ersetzt. Jede spätere Änderung an Zielen, Weiterleitungen, Gruppen und Einstellungen fällt weg. HAProxy prüft die Datei vorher und lädt danach neu. Der heutige Stand bleibt als Fassung stehen.": "haproxy.cfg is replaced with the version from {date}. Every later change to targets, forwards, groups and settings is lost. HAProxy checks the file first and then reloads. The current state is kept as a version.",
+  'Die Konfiguration wird durch die Fassung vom {date} ersetzt. Jede spätere Änderung an Zielen, Weiterleitungen, Gruppen und Einstellungen fällt weg. Der heutige Stand bleibt als Fassung stehen.':
+    'The configuration is replaced with the version from {date}. Every later change to targets, forwards, groups and settings is lost. The current state is kept as a version.',
   "Zurückholen fehlgeschlagen": "Restore failed",
   "Unterschied zu heute": "Difference from today",
   "Der Unterschied konnte nicht geladen werden.": "The difference could not be loaded.",
