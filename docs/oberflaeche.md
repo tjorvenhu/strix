@@ -10,16 +10,44 @@ sie nur.
 - **Der Titel einer Seite ist ihr Name in der Seitenleiste** (`components/Sidebar.tsx`)
   und im Titel des Browsers: „Ziele", „DNS", „Statistik", „Logs". Nicht eine
   zweite, längere Fassung („Reverse-Proxy-Protokolle").
-- **Unterseiten des Reverse-Proxys nehmen `components/PageHeading.tsx`**:
-  Symbol, Titel, darunter der Rückweg als Pille. Die Pille nennt die Seite,
-  auf die sie führt: „Ziele" für `/reverse-proxy`. „Übersicht" heißt nur das
-  Dashboard.
+- **Der Kopf ist eine Fläche über die ganze Breite** (`.page-header`): darüber
+  steht die Zeile „Bereich / Seite" (`components/PageCrumbs.tsx`), die aus der
+  Navigation kommt und die keine Seite selbst schreibt.
+- **Unterseiten nehmen `components/PageHeading.tsx`**: Titel, darunter ein
+  kurzer Satz. Den Rückweg zeigt er nur auf Seiten ohne eigenen Eintrag in der
+  Leiste (eine Gruppe, der Import), und er nennt die Seite, auf die er führt.
+  Kein Symbol neben dem Titel.
 - Unter dem Titel steht höchstens ein kurzer Satz, was die Seite ist. Die
   Erklärung dazu steht hinter dem „i" neben dem Titel (siehe „Lange Texte").
 - Der Knopf zum Neuladen heißt „Aktualisieren" (`btn btn-secondary`,
   `RefreshCw`) und steht rechts im Kopf.
 
-## Seitenleiste
+## Aussehen
+
+- **Hell und dunkel sind gleichwertig.** Jede Farbe steht einmal als
+  `light-dark(hell, dunkel)` in `ui/css/08-shell-tokens.css`. Ohne Wahl gilt das
+  System, der Umschalter in der Kopfzeile setzt ein Cookie (`lib/theme.ts`), das
+  das Wurzel-Layout liest: nichts blitzt auf. Ein Teilbaum, der immer hell oder
+  dunkel sein soll (Vorschau eines Logos), setzt `color-scheme`.
+- **Flächen trennt eine Linie**, kein Schatten. Schatten hat nur, was schwebt
+  (Menü, Dialog, Toast). Ecken sind 3 bis 4 px, rund ist nur ein Kreis.
+- **Volle Farbflächen tragen `--primary-fg`**, nie Weiß: im Dunkeln sind sie
+  hell, und die Schrift darauf ist dunkel.
+- **Eine Kennzahl** (`.kpi`) zeigt oben die Beschriftung, rechts leise das
+  Symbol, darunter die Zahl. Statusklassen haben überall dieselbe Farbe
+  (`--viz-2xx` bis `--viz-5xx`).
+- **Ein Hinweis** (`.alert`) hat Schrift in der Farbe der Seite. Den Ton tragen
+  Rahmen, Fläche und Symbol.
+
+## Kopfzeile und Seitenleiste
+
+- **Die Kopfzeile** (`ui/shell/ShellSidebar.tsx`) trägt Logo, Suche, die
+  Zustände von HAProxy und CrowdSec, den Umschalter der Farben und das Konto.
+  „unbekannt" ist grau, nicht grün.
+- **Die Leiste wird schmal** (nur Symbole) über den Knopf links oben oder am
+  Fuß, unter 1024 px ist sie eine Schublade. Gemerkt je Browser.
+- **Drei Gruppen:** „Verkehr" (was durchgeht), „Sicherheit" (was abweist),
+  „System" (was Tyto selbst betrifft).
 
 - **Eine Gruppe mit Überschrift klappt zu**, die Überschrift ist der Knopf
   (`ui/shell/ShellSidebarPanel.tsx`, der Stand in `ui/shell/useNavGroups.ts`).
@@ -102,7 +130,8 @@ Das Glossar steht in [`i18n.md`](i18n.md). Für die Oberfläche zusätzlich:
 ## Aufbau und Layout
 
 Jede Seite wird vor „fertig" in drei Breiten angesehen: breit (1440), schmal
-(1024) und Handy (400), und mit vielen UND mit wenigen Einträgen.
+(1024) und Handy (400), in hell und dunkel, und mit vielen UND mit wenigen
+Einträgen.
 
 - **Eine Karte ist so hoch wie ihr Inhalt.** Eine kurze Karte neben einer
   langen wird nicht gestreckt: die leere Fläche darin sieht aus wie ein Fehler.

@@ -31,7 +31,7 @@
  * überschreiben.
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { sshExec } from '../ssh';
 import { getSSHConfig, getServer } from '../helpers';
 import { buildCommand, withEnv, withStdin, batchCommands, splitSections, shellEscape } from '../shell';
@@ -79,10 +79,16 @@ import {
   syncCrowdsecBackend,
   usesCrowdsec,
   parseCrowdsecGlobal,
+  syncShield,
+  type ShieldContext,
   readGlobalSettingsPatch,
   validateGlobalSettings,
 } from './config';
 import { crowdsecUsable, spoaAddress } from '../crowdsec/paths';
+import { ADMIN_ACL } from './config';
+import { parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, usesShieldFiles } from './shield';
+import { renderBotPage } from './bot-page';
+import { getSettings } from '../settings';
 import { lockPages, lockPageDigestCommand, lockPageWriteCommand } from './lock-page';
 import { geoipTable } from '../geoip/store';
 import { geoBlockFileContent, knownCountries } from '../geoip/networks';
@@ -166,6 +172,7 @@ import {
   type ChallengePlan,
 } from './challenge';
 import {
+  surfaceHost,
   surfaceTarget,
   refuseSurfaceDelete,
   refuseSurfaceLoss,
@@ -913,6 +920,43 @@ async function ensureLockPages(
   return { ok: true, detail: '' };
 }
 
+/** Was die Schutzregeln außer ihren Einstellungen brauchen, siehe `syncShield`. */
+async function shieldContext(): Promise<ShieldContext> {
+  return {
+    newKey: randomBytes(32).toString('base64'),
+    freeHost: surfaceHost((await getSettings()).publicUrl),
+  };
+}
+
+/**
+ * Die Listen der Angriffsmuster und die Seite der Bot-Prüfung auf die Maschine
+ * legen, nur bei Abweichung. Wie `ensureLockPages`: eine neue Fassung von Tyto
+ * kommt mit dem nächsten Vorgang an, und aufgeräumt wird nicht.
+ */
+async function ensureShieldFiles(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  text: string
+): Promise<{ ok: boolean; detail: string }> {
+  const difficulty = parseShield(text, ADMIN_ACL)?.difficulty ?? 'normal';
+  const files = [
+    { path: SHIELD_FILES.paths, content: patternFile('paths') },
+    { path: SHIELD_FILES.queries, content: patternFile('queries') },
+    { path: SHIELD_FILES.agents, content: patternFile('agents') },
+    { path: SHIELD_FILES.challenge, content: renderBotPage(difficulty) },
+  ].map((file) => ({ ...file, digest: createHash('sha256').update(file.content, 'utf8').digest('hex') }));
+
+  const sums = await sshExec(ssh, lockPageDigestCommand(files.map((file) => file.path)), SHORT_MS);
+  const present = new Set(sums.stdout.split('\n').map((line) => line.trim().split(/\s+/)[0]));
+  for (const file of files) {
+    if (present.has(file.digest)) continue;
+    const write = await sshExec(ssh, lockPageWriteCommand(SHIELD_DIR, file.path, file.content), SHORT_MS);
+    if (write.code !== 0) {
+      return { ok: false, detail: `${file.path}: ${tail(write.stderr)}` };
+    }
+  }
+  return { ok: true, detail: '' };
+}
+
 /**
  * Die Länderlisten der Ländersperre auf die Maschine legen.
  *
@@ -1191,6 +1235,13 @@ async function stageAndCheck(
   if (usesLockPages(text)) {
     const pages = await ensureLockPages(ssh);
     if (!pages.ok) return pages;
+  }
+  // Die Bot-Prüfung eines Ziels braucht die Rechnung im Frontend, und die Listen
+  // und die Seite müssen vor der Prüfung liegen: `haproxy -c` lädt sie.
+  text = syncShield(text, await shieldContext());
+  if (usesShieldFiles(text)) {
+    const shield = await ensureShieldFiles(ssh, text);
+    if (!shield.ok) return shield;
   }
   // Das Backend des Bouncers folgt der Benutzung, und die SPOE-Datei muss vor
   // der Prüfung liegen: `haproxy -c` lädt sie.
@@ -2924,7 +2975,7 @@ export async function precheckSettings(
   assertCrowdsecAvailable(input.crowdsec, parseCrowdsecGlobal(probe.raw) === true);
   // Wirft als HaproxyConfigError bei fehlendem Marker, unbekannten Zeilen im
   // Block oder fehlendem default_404 — bevor irgendetwas geschrieben wird.
-  applyGlobalSettings(probe.raw, input);
+  applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() });
 
   // Ein Land, das die Tabelle nicht kennt, ergäbe eine leere Liste und eine
   // Sperre, die nichts sperrt. Das soll vorher auffallen.
@@ -2992,7 +3043,7 @@ export async function updateGlobalSettings(
     }
     assertCrowdsecAvailable(input.crowdsec, parseCrowdsecGlobal(probe.raw) === true);
 
-    const nextConfig = applyGlobalSettings(probe.raw, input);
+    const nextConfig = applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() });
     if (nextConfig === probe.raw) {
       await steps.push({
         label: msgid('Keine Änderung'),

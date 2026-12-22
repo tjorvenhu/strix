@@ -96,7 +96,7 @@ describe('die Seite von Tyto', () => {
   });
 
   it('hellt das Logo von Tyto auf einem dunklen eigenen Grund auf, auf hellem nicht', () => {
-    expect(renderErrorPage(503, {}, { background: '#101418' })).toContain('.logo path[fill="#042d20"]{fill:');
+    expect(renderErrorPage(503, {}, { background: '#101418' })).toContain('.logo path[fill="#14181f"]{fill:');
     expect(renderErrorPage(503, {}, { background: '#ffffff' })).not.toContain('.logo path[');
   });
 

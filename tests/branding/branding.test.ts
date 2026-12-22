@@ -164,7 +164,7 @@ describe('Was die Seiten sehen', () => {
 
   it('schreibt die Farben als Regel, die die Stylesheets schlägt', () => {
     const style = brandingStyle(custom);
-    expect(style).toMatch(/^:root:root\{--accent:#7c3aed;/);
+    expect(style).toMatch(/^:root:root\{--accent:light-dark\(#7c3aed, #[0-9a-f]{6}\);/);
     expect(brandingStyle({ accent: '#7c3aed;}body{display:none' })).toBeNull();
   });
 

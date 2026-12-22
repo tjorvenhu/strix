@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { maskSecrets } from '@/lib/haproxy/config-secrets';
 import { passAclLine, passwordLockRules } from '@/lib/haproxy/config';
+import { DEFAULT_SHIELD, shieldLines } from '@/lib/haproxy/shield';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
 
 /** Was im Unterschied einer Fassung nie stehen darf, egal ob Oberfläche, API oder MCP. */
@@ -14,6 +15,16 @@ describe('maskSecrets', () => {
     // Woran man die Regel erkennt, bleibt stehen.
     expect(lines[0]).toBe('acl pass_app req.cook(hapm_lock_app) -m str ***');
     expect(lines.join('\n')).toContain('file /etc/haproxy/hapm-lock/lock.html');
+  });
+
+  it('blendet den Schlüssel der Bot-Prüfung aus und lässt die Regeln sonst stehen', () => {
+    // Base64 mit allen Sonderzeichen: mit dem Schlüssel ließe sich jede Aufgabe vorab lösen.
+    const botKey = 'q+/Zx8Kd3vT1nB5hYw7RsLm2PcE9uGfA4jXoQ6iMtk0=';
+    const state = { ...DEFAULT_SHIELD, probes: 'block' as const, ban: { hits: 5, duration: '1h' as const }, bot: 'always' as const, botKey, freeHost: 'tyto.example.org' };
+    const lines = shieldLines(state, 'admin_ips', true);
+    const keyed = lines.filter((line) => line.includes(botKey));
+    expect(keyed.length).toBeGreaterThan(0);
+    for (const line of lines) expect(maskSecrets(line)).toBe(line.replaceAll(botKey, '***'));
   });
 
   const CASES: [string, string][] = [

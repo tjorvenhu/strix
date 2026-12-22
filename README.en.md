@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/tyto-logo-white.svg">
-  <img src="public/tyto-logo.svg" alt="Tyto" width="280">
+  <img src="public/tyto-logo.svg" alt="Tyto" width="240">
 </picture>
 
 ### HAProxy with a web interface. One server, one command, done.
@@ -113,6 +113,8 @@ has HAProxy check it, reloads and fetches the certificates.
 <td valign="top">
 
 **Protection and appearance**
+- Block attack patterns, ban repeated hits: in HAProxy itself, without another container
+- Bot check in the browser, for selected targets, during surges or for everyone, without a third party
 - WAF with CrowdSec (experimental, on request): for all targets or single ones, attacks are rejected with 403
 - Ban and allow addresses, events per target, OWASP rules if you want them
 - Block addresses, countries and too many requests (access protection)

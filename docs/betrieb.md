@@ -800,17 +800,16 @@ Layout schreibt dann nichts in den Kopf der Seite und lässt die Favicons aus
   Alte). Die Sicherung nimmt alles mit, es steht in der Datenbank.
 - **Farben an der Wurzel, Server-gerendert.** `brandingStyle` schreibt eine
   Regel `:root:root{--accent:…}` in den Kopf: die doppelte Pseudoklasse
-  schlägt `:root` und `html:has(.app-shell)` aus `ui/css`, unabhängig von der
-  Reihenfolge der Stylesheets. Gesetzt werden `--accent`, `--accent-hover`,
-  `--accent-light`, `--accent-subtle`, `--accent-glow`, die Neutralskala
-  `--n-*` im Farbton des Akzents, `--overlay` und `--brand-tint` (getönte
-  Flächen im Assistenten, ohne eigene Farbe `--success`). Alle Werte rechnet
+  schlägt `:root` aus `ui/css`, unabhängig von der Reihenfolge der Stylesheets.
+  Gesetzt werden `--accent`, `--accent-hover`, `--accent-light`,
+  `--accent-subtle`, `--accent-glow` und `--primary-fg`, jede als
+  `light-dark(hell, dunkel)`. Die neutralen Flächen bleiben. Alle Werte rechnet
   `lib/branding/color.ts` aus, aus der Eingabe geht nichts unverändert hinein.
-- **Kontrast.** Auf dem Akzent steht weiße Schrift, und derselbe Wert
-  (`--primary-fg`) steht auf „Löschen" und „Warnung". Erreicht Weiß auf der
-  gewählten Farbe nicht 4,5:1 (WCAG AA), nimmt die Oberfläche die hellste
-  dunklere Fassung in OKLCH, die es schafft. Die Seite zeigt beide Farben und
-  den Kontrast. Gespeichert bleibt die gewählte Farbe.
+- **Kontrast.** Im hellen Design steht weiße Schrift auf dem Akzent. Erreicht
+  Weiß darauf nicht 4,5:1 (WCAG AA), nimmt die Oberfläche die hellste dunklere
+  Fassung in OKLCH, die es schafft. Im dunklen Design ist es umgekehrt:
+  `darkAccent` hellt auf, bis die Farbe auf der dunklen Karte lesbar ist, und
+  die Schrift darauf ist dunkel. Gespeichert bleibt die gewählte Farbe.
 - **Bilder.** SVG, PNG und WebP bis 256 KB, geprüft an den ersten Bytes
   (`sniffLogoType` aus den Fehlerseiten). Ein SVG mit Skript, Ereignis,
   `javascript:`, `foreignObject` oder Entitäten wird abgelehnt. Ausgeliefert
@@ -833,9 +832,10 @@ Layout schreibt dann nichts in den Kopf der Seite und lässt die Favicons aus
 - **Logo in Bausteinen.** `ui/primitives/Logo.tsx` liest `useBrand()`
   (`ui/primitives/brand.tsx`, Provider im Wurzel-Layout) und zeigt das eigene
   Logo samt Pille. Seitenleiste, Anmeldung, Assistent und die Fehlerseiten der
-  Oberfläche bekommen es damit ohne Änderung. Die helle Fassung nimmt
-  `<Logo background="dark">`; die Oberfläche hat heute keine dunkle Fläche,
-  zu sehen ist sie in der Vorschau.
+  Oberfläche bekommen es damit ohne Änderung. Die helle Fassung
+  zeigt es im dunklen Design (`.logo-on-dark`). Das Logo von Tyto selbst ist
+  eine Zeichnung im Dokument mit Farben aus `--logo-*`, gebaut von
+  `assets/brand/build.mjs`.
 - **Der Name** steht im Tab (`DocumentTitle`, `generateMetadata` der Seiten
   außerhalb der Hülle) und als Alternativtext des Logos. Texte, die „Tyto"
   sagen, bleiben: sie meinen die Software.

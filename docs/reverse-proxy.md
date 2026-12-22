@@ -2847,7 +2847,8 @@ Reload, bei Fehler zurück. Vorher wird abgelehnt (`409`, nichts geändert), wen
 
 - die Fassung eine Datei unter `/etc/haproxy` nennt, die es nicht mehr gibt
   (Zertifikat, CA, Fehlerseite, andere). Seiten der Passwortsperre, Länderlisten
-  und die Dateien von CrowdSec schreibt der Vorgang selbst; für die Länderlisten
+  und die Dateien von CrowdSec und den Schutzregeln schreibt der Vorgang selbst
+  (`WRITTEN_BY_RUN`); für die Länderlisten
   muss die GeoIP-Tabelle da sein,
 - eine Domain zurückkäme, für die im Ordner `certs` kein gültiges Zertifikat
   liegt. `haproxy -c` sagt dazu nichts, und mit `strict-sni` käme keine

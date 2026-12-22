@@ -11,6 +11,8 @@ frontend https
     bind :443 ssl crt /etc/haproxy/certs/ strict-sni
     acl gesperrt src -f /etc/haproxy/hapm-geo/ru.lst
     http-request return status 401 file /etc/haproxy/hapm-lock/lock.html if gesperrt
+    acl hapm_probe path,url_dec -m reg -i -f /etc/haproxy/hapm-shield/paths.lst
+    http-request return status 403 content-type "text/html" lf-file /etc/haproxy/hapm-shield/challenge.html if hapm_probe
     use_backend %[req.hdr(host),map(/etc/haproxy/ziele.map,standard)]
 backend app
     server s1 10.0.0.5:443 ssl verify required ca-file /etc/haproxy/hapm-ca/intern.pem

@@ -1,8 +1,8 @@
 /**
  * Geheimnisse in Zeilen von `haproxy.cfg` unkenntlich machen.
  *
- * In der Datei stehen Salz, Hash und Cookie-Wert jeder Passwortsperre, dazu
- * was jemand von Hand einträgt: `userlist`, `stats auth`, ein API-Key in einem
+ * In der Datei stehen Salz, Hash und Cookie-Wert jeder Passwortsperre und der
+ * Schlüssel der Bot-Prüfung (`shield.ts`), dazu was jemand von Hand einträgt: `userlist`, `stats auth`, ein API-Key in einem
  * Header. Wer eine Fassung ansieht (Oberfläche, API, MCP), braucht davon nichts,
  * und der Verlauf eines Sprachmodells ist kein Ort dafür.
  *

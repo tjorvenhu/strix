@@ -1,5 +1,7 @@
 # Tyto
 
+(Früher HAPM. Kennungen auf der Platte, Container, Abbild und Umgebungsvariablen heißen weiter `hapm`, siehe unten.)
+
 Weboberfläche für **ein** HAProxy, das im selben Compose-Stack läuft. Zertifikate
 über acme.sh, alles Weitere (Grundkonfiguration, acme.sh, Updates der Abbilder)
 richtet Tyto selbst ein. Gedacht für `docker compose up -d` auf dem Server, der
@@ -24,6 +26,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
 | `app/setup/`, `app/api/setup/`, `lib/setup/`, `lib/address-move/`, `lib/haproxy/challenge.ts` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Ersteinrichtung", und [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Interne Installation" |
 | `lib/db/`, `lib/setup-db.ts`, `bin/hapm-admin.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Postgres" |
 | `lib/crowdsec/`, `app/(app)/reverse-proxy/crowdsec/`, `app/api/crowdsec/`, `app/api/internal/crowdsec/` | [`docs/crowdsec.md`](docs/crowdsec.md) |
+| `lib/haproxy/shield.ts`, `bot-page.ts`, `bans.ts`, `app/(app)/reverse-proxy/schutz/`, `app/api/haproxy/shield/` | [`docs/schutzregeln.md`](docs/schutzregeln.md): Angriffsmuster, Sperren auf Zeit, Bot-Prüfung |
 | `lib/audit.ts`, `lib/audit-log/`, `lib/db/audit-query.ts`, `app/(app)/protokoll/`, `app/api/audit/`, `app/api/internal/audit/` | [`docs/protokoll.md`](docs/protokoll.md): Lesen, Export, Weiterleitung an ein SIEM, Aufbewahrung, was nur mit Sitzung geht |
 | `lib/branding/`, `app/(app)/system/darstellung/`, `app/branding.css`, `ui/primitives/Logo.tsx` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Darstellung" |
 | `lib/auth/`, `lib/session.ts`, `lib/two-factor.ts`, `app/api/auth/`, `app/api/account/` | die Köpfe der Dateien: dort steht zu jeder Stelle, warum sie so ist |
@@ -144,7 +147,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   Stylesheets hinter `ui/css/tool.css`, der Rahmen der Mails (`ui/mail/`) und
   die Fehlerseiten (`ui/static/`). Erst dort nachsehen, dann bauen.
   `app/globals.css` und `app/hapm.css` halten nur, was einzelne Seiten
-  brauchen. Farben und Abstände über die CSS-Variablen, keine Hex-Literale.
+  brauchen. Farben und Abstände über die CSS-Variablen, keine Hex-Literale: jede steht als `light-dark(hell, dunkel)` in `ui/css/08-shell-tokens.css`, und jede Seite muss in beiden stimmen.
   Die Klassennamen der Seiten prüft `tests/ui/css-classes.test.ts` gegen die
   Stylesheets.
 - **Texte:** UI-Texte und Fehlermeldungen deutsch, Code englisch. Kurze,
@@ -154,7 +157,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   `lib/i18n/format.ts`; Englisch steht in `lib/i18n/en/`. Siehe
   [`docs/i18n.md`](docs/i18n.md).
 - Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`hapm_lock_…`,
-  `/etc/haproxy/hapm-lock`, `/etc/haproxy/hapm-ca/<name>.pem`, Cookie `HAPMSRV`, `.hapm-original`, `# hapm-app:`), werden nicht
+  `/etc/haproxy/hapm-lock`, `/etc/haproxy/hapm-ca/<name>.pem`, `/etc/haproxy/hapm-shield`, Backend `hapm_bans`, Cookie `hapm_bot`, die Gruppe `HAPM`, Cookie `HAPMSRV`, `.hapm-original`, `# hapm-app:`), werden nicht
   umbenannt: bestehende Konfigurationen hängen daran.
 
 ## Fertig heißt
@@ -168,7 +171,7 @@ Die Tests gegen die Datenbank (Treiber, Konten, `hapm-admin`) laufen nur, wenn
 `TEST_DATABASE_URL` auf ein Postgres zeigt, sonst werden sie übersprungen und
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
-`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`,
+`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`,
 CrowdSec (WAF über HTTP/1.1, 2 und 3, mit und ohne OWASP, Sperren, Freigaben)
 gegen echtes HAProxy, CrowdSec und Bouncer `pnpm crowdsec:verify`, den Abgleich zwischen Knoten (anwenden, ablehnen,
 zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 samt acme.sh gegen BIND
