@@ -1,30 +1,30 @@
 ---
-title: "light-dark() in Teilbäumen: Build schreibt Farben um (.browserslistrc), Bewegung und Menüführung von Tyto"
-summary: "Warum color-scheme auf einem Teilbaum im Produktions-Build wirkungslos war, und wo Bewegung, bündige Reihen, Enterprise-Modus und umgezogene Seiten geregelt sind. Vor Änderungen an ui/css, Seitenleiste oder Einstellungsseiten lesen."
+title: "Design: light-dark() in Teilbäumen (.browserslistrc), Farben, Standardseiten, Bedienung nach Wunsch des Nutzers"
+summary: "Warum color-scheme auf einem Teilbaum im Build wirkungslos war, was bei color-mix und --accent auffiel, was beim Ändern der Karte für Fehler- und Sperrseiten mitgezogen wird, wie Vorgänge und Menü gedacht sind. Vor Änderungen an ui/ lesen."
 tags: ["ui","stolperfalle","build","konvention","entscheidung"]
-updated: "2026-12-22T12:05:11.687Z"
+updated: "2026-12-22T13:34:20.488Z"
 ---
 
-## light-dark() und color-scheme auf einem Teilbaum
+## Farben
 
-- Ohne passende Browserliste schreibt Lightning CSS (Next, nur im Build) jedes `light-dark(a, b)` in `var(--lightningcss-light, a) var(--lightningcss-dark, b)` um. In Variablen an `:root` steht die Farbe dann an der Wurzel fest: `color-scheme: light` auf einem Teilbaum ändert nichts mehr. Aufgefallen an „Darstellung": dunkles Logo auf dunkler Fläche.
-- Lösung: `.browserslistrc` (Chrome 123, Firefox 120, Safari 17.5). Prüfen: im gebauten `.next/static` darf `lightningcss-light` nicht vorkommen.
+- Ohne passende Browserliste schreibt Lightning CSS (nur im Build) jedes `light-dark(a, b)` in `var(--lightningcss-light, a) var(--lightningcss-dark, b)` um. In Variablen an `:root` steht die Farbe dann an der Wurzel fest, `color-scheme` auf einem Teilbaum ändert nichts mehr. Deshalb `.browserslistrc`. Prüfen: im gebauten `.next/static` darf `lightningcss-light` nicht vorkommen.
+- `color-mix` in `srgb`, nicht `oklch`: fast graue Töne bekommen dort im Dunkeln einen roten Stich.
+- `var(--accent)` in einer Variablen an `:root` ist dort schon ausgerechnet. Wer in einem Teilbaum `--accent` ändert, muss `--primary` neu setzen.
+- Ein `badge-status` im Seitentitel erbt dessen Zeichenabstand als feste Länge: `.page-title .badge-status` setzt ihn zurück.
 
-## Menüführung (Dezember 2026)
+## Fehlerseiten, Passwortabfrage, Bot-Prüfung
 
-- Jede Einstellung hat einen Ort: Ausstellung von Zertifikaten samt DNS-Zugangsdaten unter „Zertifikate, Ausstellung" (`components/system/IssuancePanel.tsx`), Admin-IPs, Sperren und Länder unter `/zugriff`, Fassungen unter „HAProxy". `/zugriff` liegt nicht unter `/reverse-proxy/`, weil dort eine Gruppe gleichen Namens verdeckt würde.
-- Alte Adressen leitet `next.config.ts` weiter (`redirects`). Wer eine Seite umzieht, ergänzt dort eine Zeile und sucht nach Texten, die den Ort nennen (Meldungen in `lib/`, Mails, `lib/i18n/en`, README, docs).
-- Enterprise-Modus: Liste in `lib/enterprise-features.ts`, „eingerichtet bleibt sichtbar" in `lib/enterprise.ts`, Oberfläche fragt `session.features`. Er blendet nur aus, API und MCP können alles.
+Alle drei sind dieselbe Karte aus `ui/static/page.ts`, deutsch und englisch in einem Dokument. Der Umschalter ist reines CSS, die Antwort muss unter 16 KB bleiben.
 
-## Laufende Vorgänge
+Ändert sich die Karte oder das Logo, scheitern `tests/haproxy/page-design.test.ts` und `page-files.test.ts`: Prüfsummen für beide Sprachen (`locale`) neu rechnen und in `lib/haproxy/page-history.ts` als neuen Block ergänzen. Alte Blöcke bleiben, sonst zieht Tyto bestehende Fehlerseiten nicht nach.
 
-- Der Nutzer will keine Kommandoausgabe sehen: Karte unten rechts, grobe Schritte aus `components/runs/progress.ts`, Technik nur zugeklappt im Fenster.
-- Ein Lauf dauert lokal unter einer Sekunde. Damit man die Schritte sieht, hält `useRunProgress` jeden mindestens 420 ms.
+## Bedienung (Wünsche des Nutzers, Dezember 2026)
 
-## Ungenutzte Übersetzungen
+- Keine Kommandoausgabe: laufende Vorgänge zeigen grobe Schritte (`components/runs/progress.ts`), Technik nur zugeklappt. Ein Lauf dauert lokal unter einer Sekunde, deshalb hält `useRunProgress` jeden Schritt mindestens 420 ms.
+- „Ziel anlegen" sind zwei Felder, alles Weitere auf Wunsch. Nach der Gruppe fragt der Knopf nur, wenn es mehrere gibt, die erste (`STANDARD`) entsteht im selben Klick (`NewTargetButton.tsx`).
+- Der Assistent fragt nur, was er zum Einrichten braucht. Neue Fragen gehören auf ihre Seite, nicht in den Assistenten.
+- `/zugriff` liegt nicht unter `/reverse-proxy/`, weil dort eine Gruppe gleichen Namens verdeckt würde.
 
-- `tests/i18n/dictionary.test.ts` nennt fehlende und ungenutzte Schlüssel. Nach einem Umbau lohnt ein Wegwerf-Test, der die ungenutzten mit der TypeScript-API aus `lib/i18n/en/*.ts` entfernt, statt sie von Hand zu suchen.
+## Eine Seite umziehen
 
-## Standardseiten
-
-- Ändert sich `ui/static/page.ts`, scheitern `tests/haproxy/page-design.test.ts` und `page-files.test.ts`: Prüfsummen für beide Sprachen (`locale`, nicht `language`) neu rechnen und in `lib/haproxy/page-history.ts` ergänzen, veröffentlichte alte bleiben stehen.
+Eine Zeile in `redirects` (`next.config.ts`), dann nach Texten suchen, die den alten Ort nennen: Meldungen in `lib/`, Mails, `lib/i18n/en`, README, docs. Ungenutzte Übersetzungen entfernt `pnpm i18n:prune`.
