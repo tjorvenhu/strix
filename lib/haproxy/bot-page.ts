@@ -78,7 +78,7 @@ export function renderBotPage(
         title: t('Kurze Prüfung'),
         subtitle: t('Ihr Browser wird geprüft. Das dauert einen Moment.'),
         body:
-          `<p id="m" class="text" role="status">${escapeHtml(t('Bitte warten. Die Seite öffnet sich von selbst.'))}</p>` +
+          `<p id="m" class="text" role="status" style="text-align:center">${escapeHtml(t('Bitte warten. Die Seite öffnet sich von selbst.'))}</p>` +
           `<noscript><p class="note warning" role="alert">${escapeHtml(t('Diese Prüfung braucht JavaScript. Bitte einschalten und neu laden.'))}</p></noscript>` +
           `<script>${script}</script>`,
       },

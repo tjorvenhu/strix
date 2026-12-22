@@ -88,4 +88,12 @@ export const shield: Dictionary = {
   'Farben: wie das System': 'Colors: same as system',
   'Farben: hell': 'Colors: light',
   'Farben: dunkel': 'Colors: dark',
+  'Erreichbar': 'Reachable',
+  'Teilweise erreichbar': 'Partly reachable',
+  'Nicht geprüft': 'Not checked',
+  'Domain oder Ziel suchen': 'Search domain or destination',
+  'Alle Gruppen': 'All groups',
+  'Leitet an': 'Forwards to',
+  'Schutz': 'Protection',
+  'Kein Ziel passt zur Suche.': 'No target matches the search.',
 };

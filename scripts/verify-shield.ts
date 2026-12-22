@@ -190,6 +190,7 @@ async function verify(version: string) {
     check('lehnt ein fremdes Fenster ab', (await get('/', { cookie: `${name}=${Number(slot) + 1}.${nonce}` })).status === 403);
     check('lehnt Unsinn ab', (await get('/', { cookie: `${name}=x.y.z` })).status === 403);
     check('nimmt freie Pfade aus', (await get('/api/x')).status === 200);
+    check('nimmt den Abgleich zwischen Knoten aus', (await get('/api/sync/apply', { host: 'knoten.test' })).status === 200);
     check('nimmt die Oberfläche aus', (await get('/', { host: 'tyto.test' })).status === 200);
   });
 
