@@ -46,6 +46,18 @@ export interface ContainerInfo {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- die Antworten der Engine sind untypisiert */
+/** Nur, ob er läuft und seit wann. `containerInfo` liest dazu das Abbild, und das dauert zehnmal so lange. */
+export async function containerState(
+  nameOrId: string
+): Promise<{ id: string; running: boolean; startedAt: string | null } | null> {
+  const container: any = await engine.findContainer(nameOrId);
+  if (!container) return null;
+  // Docker meldet in der Pause einer Neustartschleife `Running` und `Restarting` zugleich.
+  // Ein Container, der immer wieder abbricht, läuft nicht.
+  const running = Boolean(container.State?.Running) && !container.State?.Restarting;
+  return { id: container.Id, running, startedAt: running ? (container.State?.StartedAt ?? null) : null };
+}
+
 export async function containerInfo(nameOrId: string): Promise<ContainerInfo | null> {
   const container: any = await engine.findContainer(nameOrId);
   if (!container) return null;

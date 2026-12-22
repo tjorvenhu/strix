@@ -9,7 +9,7 @@
  * `tests/i18n/dictionary.test.ts` meldet, welche Einträge fehlen.
  */
 
-import { en } from './en';
+import { dictionaries } from '#i18n-dictionaries';
 import { DEFAULT_LOCALE, INTL_TAGS, type Locale } from './locale';
 
 export type Params = Readonly<Record<string, string | number>>;
@@ -24,12 +24,6 @@ export interface Message {
 }
 
 export type Translatable = string | Message;
-
-/** Die Wörterbücher je Sprache. Deutsch hat keines, es ist die Quelle. */
-const DICTIONARIES: Readonly<Record<Locale, Readonly<Record<string, string>> | null>> = {
-  de: null,
-  en,
-};
 
 /**
  * Eine Meldung mit Platzhaltern, für später: `msg('Die Gruppe {name} gibt es
@@ -69,8 +63,9 @@ export function interpolate(template: string, params?: Params): string {
 
 /** Der Eintrag im Wörterbuch, ohne Rückfall. Für Tests und die Suche nach Lücken. */
 export function lookup(locale: Locale, text: string): string | undefined {
-  const dictionary = DICTIONARIES[locale];
-  if (!dictionary) return text;
+  if (locale === DEFAULT_LOCALE) return text;
+  const dictionary = dictionaries[locale];
+  if (!dictionary) return undefined;
   return Object.hasOwn(dictionary, text) ? dictionary[text] : undefined;
 }
 

@@ -10,7 +10,8 @@
  * nur das Cookie.
  */
 
-import { createContext, Fragment, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, Fragment, use, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { loadDictionary } from '#i18n-dictionaries';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, type Locale } from './locale';
 import { createTranslator, translate, type Translatable, type Translator } from './translate';
 
@@ -27,12 +28,22 @@ export function writeLocaleCookie(locale: Locale): void {
 }
 
 export function I18nProvider({ initialLocale, children }: { initialLocale: Locale; children: ReactNode }) {
+  // Das HTML vom Server steht schon in dieser Sprache da. Übernommen wird es erst mit dem
+  // Wörterbuch, sonst spränge es kurz ins Deutsche.
+  const missing = loadDictionary(initialLocale);
+  if (missing) use(missing);
+
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    document.documentElement.lang = next;
     writeLocaleCookie(next);
+    const show = () => {
+      setLocaleState(next);
+      document.documentElement.lang = next;
+    };
+    const pending = loadDictionary(next, true);
+    if (pending) void pending.then(show);
+    else show();
   }, []);
 
   const value = useMemo(() => ({ locale, setLocale }), [locale, setLocale]);

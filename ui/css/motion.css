@@ -7,7 +7,12 @@
      für Dialoge darin. */
 
 @keyframes rise-in { from { opacity: 0; transform: translateY(0.625rem); } }
-@keyframes status-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 45%, transparent); } 60%, 100% { box-shadow: 0 0 0 6px transparent; } }
+/* Ein Ring wächst aus dem Punkt, wenn er grün wird. Einmal, nicht ohne Ende: eine Bewegung, die nie
+   aufhört, lässt den Browser auf jeder Seite ununterbrochen zeichnen. Bewegt werden nur Größe und
+   Deckkraft, das übernimmt die Grafikkarte. */
+.shell-status__dot--ok, .live-kpis-dot.is-live { position: relative; }
+.shell-status__dot--ok::after, .live-kpis-dot.is-live::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--success); opacity: 0; animation: status-pulse 1.8s ease-out 3; }
+@keyframes status-pulse { 0% { transform: none; opacity: 0.45; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
 
 /* Kacheln, Karten und Zeilen kommen nacheinander, höchstens zwölf versetzt. */
 :is(.kpi-grid, .live-kpi-grid, .entity-grid, .viz-grid, .metrics-row, .strix-side, .strix-stack, .strix-cols, .kind-grid) > *,
@@ -153,7 +158,9 @@
 @keyframes roll-in { from { opacity: 0; transform: translateY(0.45em); } }
 
 /* Platzhalter: ein Schein zieht darüber. */
-.skeleton { position: relative; overflow: hidden; animation: none; }
+/* Erst nach einem Augenblick: kommt die Antwort sofort, blitzt kein Platzhalter auf. */
+.skeleton { position: relative; overflow: hidden; animation: shell-fade-in 180ms ease-out 140ms backwards; }
+.skeleton-card { animation: shell-fade-in 180ms ease-out 140ms backwards; }
 .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 7%, transparent), transparent); animation: run-sweep 1.5s ease-in-out infinite; }
 
 /* Hell und dunkel: die neue Fassung wächst aus dem Knopf (`ui/shell/ThemeToggle.tsx`). */

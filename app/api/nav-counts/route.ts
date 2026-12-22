@@ -1,13 +1,13 @@
 import { requireSession } from '@/lib/session';
 import { ok, handleError } from '@/lib/api';
 import { pendingUpdateCount } from '@/lib/updates/check';
-import { containerInfo, haproxyContainerName } from '@/lib/docker';
+import { containerState, haproxyContainerName } from '@/lib/docker';
 import pkg from '@/package.json';
 
 /** Läuft der Container? `null`, wenn Docker nicht antwortet: unbekannt ist nicht „steht". */
 async function running(name: string): Promise<boolean | null> {
   try {
-    return (await containerInfo(name))?.running === true;
+    return (await containerState(name))?.running === true;
   } catch {
     return null;
   }

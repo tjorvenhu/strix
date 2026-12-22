@@ -33,6 +33,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { sshExec } from '../ssh';
+import { containerState, haproxyContainerName } from '../docker';
 import { getSSHConfig, getServer } from '../helpers';
 import { buildCommand, withStdin, batchCommands, splitSections, shellEscape } from '../shell';
 import { ApiError } from '../api';
@@ -406,8 +407,10 @@ export interface ProxyProbe {
   raw: string;
 }
 
+const VERSION_COMMAND = 'haproxy -v 2>/dev/null | head -1';
+
 const PROBE = [
-  'haproxy -v 2>/dev/null | head -1',
+  VERSION_COMMAND,
   `test -d ${shellEscape(HAPROXY_CERT_DIR)} && echo ja`,
   `sha256sum ${shellEscape(HAPROXY_CFG)} 2>/dev/null | cut -d' ' -f1`,
   // Zuletzt, weil es das längste ist: die Trennmarke steht danach, nicht mittendrin.
@@ -684,10 +687,31 @@ async function probeServerStates(
   return res ? parseStatsCsv(res.stdout) : [];
 }
 
+/**
+ * Die Fassung von HAProxy, gemerkt je gestartetem Container.
+ *
+ * `haproxy -v` läuft im HAProxy-Container und startet dafür hier ein eigenes Programm: rund
+ * 110 ms, mehr als alles andere dieser Runde zusammen, bei jedem Öffnen einer Seite. Ändern
+ * kann sie sich nur mit einem neuen Container. Ist er nicht zu bestimmen, wird jedes Mal
+ * gefragt.
+ */
+let knownVersion: { container: string; line: string } | null = null;
+
+async function runningContainer(): Promise<string | null> {
+  const info = await containerState(haproxyContainerName()).catch(() => null);
+  return info?.startedAt ? `${info.id} ${info.startedAt}` : null;
+}
+
 export async function probeProxy(server: Server): Promise<ProxyProbe> {
   const ssh = await getSSHConfig(server);
-  const res = await sshExec(ssh, batchCommands(PROBE), SHORT_MS);
-  const [version, certDir, digest, raw] = splitSections(res.stdout, PROBE.length);
+  const container = await runningContainer();
+  const known = container !== null && knownVersion?.container === container ? knownVersion.line : null;
+  const commands = known === null ? PROBE : ['true', ...PROBE.slice(1)];
+  const res = await sshExec(ssh, batchCommands(commands), SHORT_MS);
+  const [asked, certDir, digest, raw] = splitSections(res.stdout, PROBE.length);
+  const version = known ?? asked;
+  // Nur eine lesbare Antwort: „unbekannt“ wird nicht gemerkt.
+  if (container !== null && known === null && parseHaproxyVersion(asked)) knownVersion = { container, line: asked };
 
   const configReadable = digest.length > 0;
   const socket = configReadable ? parseStatsSocket(raw) : null;

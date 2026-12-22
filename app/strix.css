@@ -95,7 +95,7 @@
   background: var(--text-tertiary);
 }
 
-.live-kpis-dot.is-live { background: var(--success); animation: strix-breathe 2.4s ease-in-out infinite; }
+.live-kpis-dot.is-live { background: var(--success); }
 
 .live-kpis-dot.is-stale { background: var(--warning); }
 

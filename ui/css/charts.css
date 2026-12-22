@@ -415,3 +415,7 @@
 .viz-spark__dot {
   fill: currentColor;
 }
+
+/* Der Platz eines Diagramms, bis es gezeichnet ist (`TimeSeriesChart.tsx`). */
+.viz-slot { min-width: 0; }
+.viz-slot > :not(.viz-pending) { animation: shell-fade-in 220ms ease-out; }

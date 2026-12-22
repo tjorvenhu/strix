@@ -1,12 +1,13 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactElement, type ReactNode } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { ShellFrame, ShellPageSkeleton, ShellSidebarSkeleton } from "../shell/ShellFrame"
 import { ToastProvider } from "./Toast"
 import { ConfirmProvider } from "./ConfirmDialog"
 import { ExitLayer } from "./ExitLayer"
 import { FlowLayer } from "./FlowLayer"
+import { dropWarm, pageOpened, rememberRequest, takeWarm, warmPage } from "./warmRequests"
 import { useT } from "@/lib/i18n/react"
 
 /** Was der Rahmen von einer Sitzung braucht. Weitere Felder legt `SessionData` in `lib/types.ts` fest. */
@@ -93,8 +94,20 @@ export function ToolShell<S extends ToolSession>({
       .finally(() => setLoading(false))
   }, [load, loginPath, router])
 
+  // Beim Rendern und nicht in einem Effekt: die Effekte der Seite laufen vor denen des Rahmens,
+  // und genau ihre ersten Anfragen sollen zu dieser Seite zählen.
+  const pathname = usePathname()
+  pageOpened(pathname)
+
   const apiFetch = useCallback(
     async (url: string, init?: RequestInit) => {
+      const reading = !init?.method || init.method.toUpperCase() === "GET"
+      if (!reading) dropWarm()
+      else if (!init?.signal && !init?.headers) {
+        rememberRequest(url)
+        const ready = await takeWarm(url)
+        if (ready) return ready
+      }
       const headers = new Headers(init?.headers)
       if (csrfToken) headers.set("X-CSRF-Token", csrfToken)
       const res = await fetch(url, { ...init, headers })
@@ -112,6 +125,34 @@ export function ToolShell<S extends ToolSession>({
     },
     [csrfToken, t]
   )
+
+  useEffect(() => {
+    if (!csrfToken) return
+    let timer = 0
+    const linkOf = (event: Event) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href^='/']") : null
+      return link && !link.target ? new URL(link.href).pathname : null
+    }
+    // Kurz warten: wer nur über das Menü fährt, soll nicht zehn Seiten laden.
+    const point = (event: Event) => {
+      window.clearTimeout(timer)
+      const path = linkOf(event)
+      if (path) timer = window.setTimeout(() => warmPage(path, (url) => fetch(url)), 60)
+    }
+    const press = (event: Event) => {
+      const path = linkOf(event)
+      if (path) warmPage(path, (url) => fetch(url))
+    }
+    document.addEventListener("pointerover", point, { passive: true })
+    document.addEventListener("focusin", point)
+    document.addEventListener("pointerdown", press, { passive: true })
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener("pointerover", point)
+      document.removeEventListener("focusin", point)
+      document.removeEventListener("pointerdown", press)
+    }
+  }, [csrfToken])
 
   const reload = useCallback(async () => {
     await load().catch(() => {})

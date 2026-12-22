@@ -132,7 +132,11 @@ export async function GET() {
       servers.map(async (server) => {
         const base = { $id: server.$id, name: server.name, host: server.host, exposure, ...certificateBase };
         try {
-          const probe = await probeProxy(server);
+          const [probe, presentCertificates, authorities] = await Promise.all([
+            probeProxy(server),
+            readPemCoverage(server),
+            readBackendCas(server),
+          ]);
           if (!probe.configReadable) {
             return {
               ...base,
@@ -159,8 +163,8 @@ export async function GET() {
             version: probe.version,
             acmeReady: probe.acmeReady,
             dnsHooks: probe.dnsHooks,
-            presentCertificates: await readPemCoverage(server),
-            backendCas: ((await readBackendCas(server)) ?? []).map((ca) => ca.name),
+            presentCertificates,
+            backendCas: (authorities ?? []).map((ca) => ca.name),
             // Ohne Hash und Cookie-Wert der Passwortsperre: der Cookie-Wert
             // ist der Durchlass selbst und gehört nicht in den Browser.
             services: probe.services.map(withoutLockSecret),

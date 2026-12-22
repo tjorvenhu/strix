@@ -10,6 +10,12 @@
   },
   "homepage": "https://github.com/tjorvenhu/strix",
   "packageManager": "pnpm@11.17.0",
+  "imports": {
+    "#i18n-dictionaries": {
+      "browser": "./lib/i18n/dictionaries.browser.ts",
+      "default": "./lib/i18n/dictionaries.server.ts"
+    }
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",

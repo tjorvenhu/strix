@@ -142,7 +142,7 @@
   background: var(--text-tertiary);
 }
 
-.shell-status__dot--ok { background: var(--success); animation: status-pulse 2.6s ease-out infinite; }
+.shell-status__dot--ok { background: var(--success); }
 .shell-status__dot--warning { background: var(--warning); }
 .shell-status__dot--danger { background: var(--danger); }
 .shell-status__dot--unknown { background: var(--text-tertiary); }

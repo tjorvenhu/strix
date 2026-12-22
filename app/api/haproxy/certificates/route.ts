@@ -107,8 +107,7 @@ export async function GET() {
     // Ein Proxy, der gerade nicht antwortet, ist eine Auskunft und kein Fehler der Seite.
     let row: ProxyCertificates;
     try {
-      const probe = await probeProxy(server);
-      const inventory = await readCertificateInventory(server);
+      const [probe, inventory] = await Promise.all([probeProxy(server), readCertificateInventory(server)]);
       const acme = probe.acmeReady ? inventory.acme : [];
       const files = servedFiles(acme, inventory.uploaded, inventory.deployed);
       const usersOf = usersByFile(files, probe.services);
