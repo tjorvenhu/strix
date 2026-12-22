@@ -34,7 +34,7 @@ const COMPOSE_FILES = ['docker-compose.yml', 'docker-compose.dev.yml', 'scripts/
 async function newest(component: BundledComponent): Promise<string | null> {
   if (component === 'acme') {
     const res = await fetch('https://api.github.com/repos/acmesh-official/acme.sh/releases/latest', {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'hapm-bundle' },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'tyto-bundle' },
     });
     if (!res.ok) throw new Error(`GitHub antwortet mit ${res.status}.`);
     return ((await res.json()) as { tag_name?: string }).tag_name ?? null;

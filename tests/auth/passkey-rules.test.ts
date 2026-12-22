@@ -11,28 +11,28 @@ import {
 
 describe('Domain und Herkunft eines Passkeys', () => {
   it('kommen aus der Adresse von Tyto, mit dem ganzen Hostnamen', () => {
-    expect(passkeyRelyingParty('https://hapm.example.org')).toEqual({
-      rpID: 'hapm.example.org',
-      origin: 'https://hapm.example.org',
+    expect(passkeyRelyingParty('https://tyto.example.org')).toEqual({
+      rpID: 'tyto.example.org',
+      origin: 'https://tyto.example.org',
     });
     // Ein abweichender Port gehört zur Herkunft, nicht zur Domain.
-    expect(passkeyRelyingParty('https://hapm.example.org:8443')).toEqual({
-      rpID: 'hapm.example.org',
-      origin: 'https://hapm.example.org:8443',
+    expect(passkeyRelyingParty('https://tyto.example.org:8443')).toEqual({
+      rpID: 'tyto.example.org',
+      origin: 'https://tyto.example.org:8443',
     });
   });
 
   it('gibt es nicht ohne Adresse, ohne HTTPS oder mit Unsinn', () => {
     expect(passkeyRelyingParty(null)).toBeNull();
     expect(passkeyRelyingParty('')).toBeNull();
-    expect(passkeyRelyingParty('http://hapm.example.org')).toBeNull();
-    expect(passkeyRelyingParty('hapm.example.org')).toBeNull();
+    expect(passkeyRelyingParty('http://tyto.example.org')).toBeNull();
+    expect(passkeyRelyingParty('tyto.example.org')).toBeNull();
   });
 });
 
 describe('Voraussetzungen für Passkeys', () => {
   it('sind erfüllt mit Adresse und SMTP-Konto', () => {
-    expect(passkeyAvailability({ publicUrl: 'https://hapm.example.org', mailConfigured: true })).toEqual({
+    expect(passkeyAvailability({ publicUrl: 'https://tyto.example.org', mailConfigured: true })).toEqual({
       available: true,
       missing: [],
     });
@@ -43,7 +43,7 @@ describe('Voraussetzungen für Passkeys', () => {
       available: false,
       missing: ['publicUrl'],
     });
-    expect(passkeyAvailability({ publicUrl: 'https://hapm.example.org', mailConfigured: false })).toEqual({
+    expect(passkeyAvailability({ publicUrl: 'https://tyto.example.org', mailConfigured: false })).toEqual({
       available: false,
       missing: ['mail'],
     });

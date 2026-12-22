@@ -20,6 +20,7 @@
 import { buildCommand, withEnv } from '../shell';
 import { localExec } from '../ssh';
 import { msg, type Message } from '../i18n';
+import { OLD_NAME } from '@/bin/legacy-name.mjs';
 import { MANIFEST_NAME, compareVersions, keyFingerprint, parseManifest, type BackupManifest } from './manifest';
 
 export interface ArchiveEntry {
@@ -163,9 +164,9 @@ export function checkEntries(entries: ArchiveEntry[]): { error: Message } | { co
   };
 }
 
-/** Der Zeitpunkt aus `hapm-backup-JJJJMMTT-HHMMSS….tar.gz`, ohne Zone. */
+/** Der Zeitpunkt aus `tyto-backup-JJJJMMTT-HHMMSS….tar.gz`, ohne Zone. */
 export function createdFromName(name: string): string | null {
-  const match = /hapm-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name);
+  const match = /-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name);
   if (!match) return null;
   const [, year, month, day, hour, minute, second] = match;
   return `${year}-${month}-${day}T${hour}:${minute}:${second}`;
@@ -191,7 +192,8 @@ export function assessKey(input: {
   const expected = input.manifest?.keyFingerprint || null;
 
   if (expected) {
-    if (expected !== effective) {
+    const sameKey = expected === effective || expected === keyFingerprint(input.envKey || input.fileKey, OLD_NAME);
+    if (!sameKey) {
       blockers.push(
         msg(
           'Der Schlüssel, mit dem Tyto danach liefe, ist nicht der, mit dem die Datenbank der Sicherung verschlüsselt ist. Zweiter Faktor, DNS-Tokens und SMTP-Passwort wären nicht mehr lesbar.'

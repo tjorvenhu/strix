@@ -20,7 +20,7 @@ Zwei Dinge vorweg:
   gilt die lokale Maschine. Ein anderer Wert als `local` gibt `404`.
 - **Ein Token hat keine Bereiche.** Es gilt für diesen Baum und alles andere
   unter `/api/internal` (Updates, Sicherung, Einstellungen, Log,
-  Grundkonfiguration: [`hapm-api.md`](hapm-api.md)). Es lässt sich an
+  Grundkonfiguration: [`tyto-api.md`](tyto-api.md)). Es lässt sich an
   Adressen binden.
 
 ## Zugang
@@ -30,13 +30,13 @@ Ein API-Key, ausgestellt in Tyto unter **Reverse-Proxy → API und MCP**
 auch die fertige Basis-URL zum Kopieren und die Liste der Endpunkte. Verwaltet werden dieselben Token auch unter
 `/service-tokens`. Der Klartext erscheint genau einmal, in der Antwort auf
 das Anlegen — verloren heißt neu ausstellen, nicht wiederherstellen. Er beginnt
-mit `hapm_`.
+mit `tyto_`.
 
 ```http
-Authorization: Bearer hapm_…
+Authorization: Bearer tyto_…
 ```
 
-Ersatzweise `X-Service-Token: hapm_…`, falls ein Proxy dazwischen den
+Ersatzweise `X-Service-Token: tyto_…`, falls ein Proxy dazwischen den
 Authorization-Header für sich beansprucht.
 
 - **Kein CSRF-Token.** Der schützt einen Browser mit Cookie; hier gibt es
@@ -156,7 +156,7 @@ Alle unter `/api/internal/haproxy/`.
 | `GET`/`POST`/`DELETE /certificate-authorities` | Zertifizierungsstellen für die Prüfung der Ziele: auflisten, hinterlegen oder ersetzen, entfernen |
 
 Grundkonfiguration, Fehlerseiten, Log und Statistik liegen ebenfalls unter
-`/api/internal/haproxy/`, beschrieben in [`hapm-api.md`](hapm-api.md).
+`/api/internal/haproxy/`, beschrieben in [`tyto-api.md`](tyto-api.md).
 
 ### `GET /proxies`
 
@@ -168,7 +168,7 @@ und die erste entsteht über `POST /scopes` oder in der Oberfläche.
 ```ts
 type Proxy = {
   id: string;              // immer "local"; die serverId für alle anderen Aufrufe
-  name: string;            // HAPM_NODE_NAME oder der Hostname
+  name: string;            // TYTO_NODE_NAME oder der Hostname
   host: string;            // "127.0.0.1"
   version: string | null;  // null heißt unbekannt, nicht "nicht installiert"
   acmeReady: boolean;      // false → Anlegen scheitert, acme.sh fehlt
@@ -683,7 +683,7 @@ type CertificateAuthorities = {
   warnDays: number;            // ab so vielen Tagen vor dem Ablauf gilt eine Stelle als „läuft bald ab"
   authorities: {
     name: string;              // "intern-root": so heißt sie in backendTls ("ca:intern-root")
-    file: string;              // "/etc/haproxy/hapm-ca/intern-root.pem"
+    file: string;              // "/etc/haproxy/tyto-ca/intern-root.pem"
     certificates: {            // leer: die Datei ist nicht lesbar
       subject: string;
       issuer: string;
@@ -756,10 +756,10 @@ Token weg, und auffallen würde es zwei Monate später.
 | `responseHeaders`, `requestHeaders` | Feste Header an den Besucher bzw. an das Ziel, je `{ name, value }`, höchstens 20 je Richtung. Sie stehen in jedem Backend des Eintrags, auch in denen der Pfad-Regeln. `name`: Buchstaben, Ziffern, Bindestrich, je Richtung nur einmal; Header der Übertragung (`Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade` …) werden abgelehnt. `value`: druckbares ASCII, bis 1024 Zeichen, **wörtlich**: `%[src]` kommt als Text an und wird nicht ausgewertet. Ein Header der Antwort, den die globalen Einstellungen auch setzen, wird von dort überschrieben; einer der Anfrage ersetzt den globalen. Leere Einträge (`name` und `value` leer) fallen weg. |
 | `tunnel` | `true` schreibt `timeout tunnel 1h` in jedes Backend des Eintrags. Ohne das reißen WebSocket, Terminal und Live-Ansicht nach der Zeit aus dem `defaults`-Block ab, üblicherweise nach einer Minute ohne Daten. |
 | `botCheck` | `true`: jeder neue Besucher löst im Browser zuerst eine Rechenaufgabe (docs/schutzregeln.md). Hält alles ohne JavaScript ab, auch gewollte Apps und Schnittstellen. Fehlt das Feld: aus. Bei einer Weiterleitung fällt es weg. |
-| `app` | Welche Anwendung hinter dem Ziel läuft, eine Kennung aus `apps` von `GET /crowdsec/rules` (etwa `nextcloud`, `wordpress`). Steht als `# hapm-app: <id>` im Backend. Tyto holt danach die Ausnahmen von CrowdSec gegen bekannte Fehlsperren und lässt sie, wo CrowdSec das erlaubt, nur für dieses Ziel gelten (siehe docs/crowdsec.md, „Anwendungen“). **Fehlt das Feld, `null` oder leer: keine.** Wie bei den übrigen Feldern heißt ein PATCH ohne `app`, dass die Anwendung entfernt wird. Eine unbekannte Kennung ergibt `400`, bei einer Weiterleitung fällt das Feld weg. |
+| `app` | Welche Anwendung hinter dem Ziel läuft, eine Kennung aus `apps` von `GET /crowdsec/rules` (etwa `nextcloud`, `wordpress`). Steht als `# tyto-app: <id>` im Backend. Tyto holt danach die Ausnahmen von CrowdSec gegen bekannte Fehlsperren und lässt sie, wo CrowdSec das erlaubt, nur für dieses Ziel gelten (siehe docs/crowdsec.md, „Anwendungen“). **Fehlt das Feld, `null` oder leer: keine.** Wie bei den übrigen Feldern heißt ein PATCH ohne `app`, dass die Anwendung entfernt wird. Eine unbekannte Kennung ergibt `400`, bei einer Weiterleitung fällt das Feld weg. |
 | `preset` | Nur noch angenommen, nie gemeldet: `nextcloud` wird zu den beiden Headern der Antwort, `coolify` zu `tunnel: true`, `default` zu nichts. Ein anderer Wert ergibt `400`. |
 | `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
-| `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/hapm-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
+| `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/tyto-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
 | `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen): wer es bei `PATCH` nicht zurückschickt, nimmt den Namen weg. |
 | `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Eine Liste → genau diese, geschnitten mit `domains`. |
 | `dnsHook` | Der acme.sh-Hook für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein. |
@@ -810,10 +810,10 @@ Token weg, und auffallen würde es zwei Monate später.
 ## Ein Client, der reicht
 
 ```ts
-const BASE = process.env.HAPM_URL!;      // https://hapm.example.com
-const TOKEN = process.env.HAPM_TOKEN!;   // hapm_…
+const BASE = process.env.TYTO_URL!;      // https://tyto.example.com
+const TOKEN = process.env.TYTO_TOKEN!;   // tyto_…
 
-async function hapm<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function tyto<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${BASE}/api/internal/haproxy${path}`, {
     ...init,
     headers: {
@@ -835,7 +835,7 @@ async function hapm<T>(path: string, init: RequestInit = {}): Promise<T> {
 async function awaitRun(runId: string, timeoutMs = 6 * 60_000): Promise<Run> {
   const until = Date.now() + timeoutMs;
   for (;;) {
-    const run = await hapm<Run>(`/runs/${runId}`);
+    const run = await tyto<Run>(`/runs/${runId}`);
     if (run.status !== 'running') {
       if (run.status !== 'success') {
         // Die fehlgeschlagenen Schritte sagen, WAS nicht durchkam — und was
@@ -856,7 +856,7 @@ export async function createProxyTarget(input: {
   target: string;
 }) {
   // Ohne `id`: Tyto leitet sie aus domains[0] ab und nennt sie in der Antwort.
-  const { runId, serviceId } = await hapm<{ runId: string; serviceId: string }>('/services', {
+  const { runId, serviceId } = await tyto<{ runId: string; serviceId: string }>('/services', {
     method: 'POST',
     body: JSON.stringify({
       scope: input.scope,
@@ -910,7 +910,7 @@ anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
   einem Bearer-Token und gegen einen fremden Reiter immun.
 - **Nur der Hash steht in der Datenbank** (`service_tokens.tokenHash`,
   SHA-256). Der Klartext existiert genau einmal, in der Antwort auf das
-  Anlegen. Verloren heißt neu ausstellen. Das Präfix `hapm_` ist kein Schmuck:
+  Anlegen. Verloren heißt neu ausstellen. Das Präfix `tyto_` ist kein Schmuck:
   Secret-Scanner erkennen Token an ihrer Form, und ein Token ohne Form fällt
   beim versehentlichen Commit niemandem auf. Nachgeschlagen wird über den Hash
   (Index auf `tokenHash`), nicht über einen Vergleich in JavaScript.

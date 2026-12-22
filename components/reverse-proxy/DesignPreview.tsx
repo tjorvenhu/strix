@@ -92,8 +92,8 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
   const over = largest.bytes > PAGE_MAX_BYTES;
 
   return (
-    <div className="card hapm-design-preview">
-      <div className="hapm-design-bar">
+    <div className="card tyto-design-preview">
+      <div className="tyto-design-bar">
         <Select
           value={page.id}
           onChange={onPageChange}
@@ -147,9 +147,9 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
         </div>
       </div>
 
-      <div className="hapm-design-stage" ref={stage} style={{ height: height * scale }}>
+      <div className="tyto-design-stage" ref={stage} style={{ height: height * scale }}>
         <iframe
-          className="hapm-design-frame"
+          className="tyto-design-frame"
           title={t('Vorschau: {page}', { page: designPageLabel(page, t) })}
           sandbox=""
           inert
@@ -180,7 +180,7 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
             )}
           />
         </div>
-        <div className={`hapm-meter${over ? ' is-over' : ''}`}>
+        <div className={`tyto-meter${over ? ' is-over' : ''}`}>
           <i style={{ width: `${Math.min(100, (largest.bytes / PAGE_MAX_BYTES) * 100)}%` }} />
         </div>
         <span className="form-hint">{t('Am größten ist „{page}“.', { page: designPageLabel(largest.page, t) })}</span>

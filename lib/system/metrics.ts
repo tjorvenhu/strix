@@ -6,10 +6,10 @@
  *
  * ── Unbekannt fehlt, statt 0 zu sein ──
  *
- * Eine Zeile steht nur da, wenn der Wert bekannt ist. `hapm_haproxy_up 0`
+ * Eine Zeile steht nur da, wenn der Wert bekannt ist. `tyto_haproxy_up 0`
  * hieße „HAProxy steht", und das stimmt nicht, wenn nur der Docker-Socket
  * fehlt. Eine Regel, die den Ausfall der Messung bemerken soll, fragt
- * `absent(hapm_haproxy_up)` oder `hapm_check_status{status="unknown"}`.
+ * `absent(tyto_haproxy_up)` oder `tyto_check_status{status="unknown"}`.
  *
  * ── Namen bleiben ──
  *
@@ -114,19 +114,19 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
 
   const families: Family[] = [
     {
-      name: 'hapm_info',
+      name: 'tyto_info',
       help: 'Constant 1, labelled with the running Tyto version.',
       type: 'gauge',
-      samples: [{ labels: { version: overview.hapm.version }, value: 1 }],
+      samples: [{ labels: { version: overview.tyto.version }, value: 1 }],
     },
     {
-      name: 'hapm_health_status',
+      name: 'tyto_health_status',
       help: 'Overall verdict of GET /api/internal/health: 0 ok, 1 warn, 2 fail.',
       type: 'gauge',
       samples: [{ value: STATUS_VALUE[health.status] }],
     },
     {
-      name: 'hapm_check_status',
+      name: 'tyto_check_status',
       help: 'One series per health check and state, 1 for the state the check is in.',
       type: 'gauge',
       samples: health.checks.flatMap((entry) =>
@@ -134,19 +134,19 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'hapm_docker_up',
+      name: 'tyto_docker_up',
       help: 'Whether Tyto reaches the Docker engine.',
       type: 'gauge',
       samples: [{ value: bool(overview.docker.available) }],
     },
     {
-      name: 'hapm_haproxy_up',
+      name: 'tyto_haproxy_up',
       help: 'Whether the HAProxy container is running. Absent when unknown.',
       type: 'gauge',
       samples: single(overview.haproxy.running === null ? null : bool(overview.haproxy.running)),
     },
     {
-      name: 'hapm_container_running',
+      name: 'tyto_container_running',
       help: 'Whether a container of the stack is running. Absent when unknown.',
       type: 'gauge',
       samples: containers.flatMap(({ role, container }) =>
@@ -154,7 +154,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'hapm_container_restarts',
+      name: 'tyto_container_restarts',
       help: 'Restart count of a container as reported by Docker. Resets when the container is replaced.',
       type: 'gauge',
       samples: containers.flatMap(({ role, container }) =>
@@ -162,7 +162,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'hapm_container_start_time_seconds',
+      name: 'tyto_container_start_time_seconds',
       help: 'Start time of a container as Unix time.',
       type: 'gauge',
       samples: containers.flatMap(({ role, container }) => {
@@ -171,25 +171,25 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       }),
     },
     {
-      name: 'hapm_targets',
+      name: 'tyto_targets',
       help: 'Configured targets (kind="service") and TCP forwards (kind="stream").',
       type: 'gauge',
       samples: targetCounts,
     },
     {
-      name: 'hapm_targets_checked',
+      name: 'tyto_targets_checked',
       help: 'Targets and forwards whose backends HAProxy health-checks.',
       type: 'gauge',
       samples: single(proxy.checked),
     },
     {
-      name: 'hapm_targets_unhealthy',
+      name: 'tyto_targets_unhealthy',
       help: 'Checked targets without any reachable backend (state="down") or with only some (state="partial").',
       type: 'gauge',
       samples: targetStates,
     },
     {
-      name: 'hapm_target_unhealthy',
+      name: 'tyto_target_unhealthy',
       help: 'One series per target that is down or partially down. Absent for healthy targets.',
       type: 'gauge',
       samples: proxy.unhealthy.map((target) => ({
@@ -198,43 +198,43 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       })),
     },
     {
-      name: 'hapm_certificates',
+      name: 'tyto_certificates',
       help: 'Certificates Tyto knows: issued through ACME or uploaded.',
       type: 'gauge',
       samples: single(overview.certificates.total),
     },
     {
-      name: 'hapm_certificates_due',
+      name: 'tyto_certificates_due',
       help: 'Certificates that expire soon or whose renewal is overdue.',
       type: 'gauge',
       samples: overview.certificates.total === null ? [] : [{ value: overview.certificates.due.length }],
     },
     {
-      name: 'hapm_certificate_expiry_timestamp_seconds',
+      name: 'tyto_certificate_expiry_timestamp_seconds',
       help: 'Expiration of a certificate as Unix time, read from the file HAProxy loads.',
       type: 'gauge',
       samples: expiries,
     },
     {
-      name: 'hapm_certificate_renewal_ok',
+      name: 'tyto_certificate_renewal_ok',
       help: 'Whether the last daily renewal run succeeded. Absent until it has run once since the start of Tyto.',
       type: 'gauge',
       samples: single(overview.scheduler.lastRenewal ? bool(overview.scheduler.lastRenewal.ok) : null),
     },
     {
-      name: 'hapm_runs_failed',
+      name: 'tyto_runs_failed',
       help: 'Failed runs that nobody acknowledged and that no later run for the same entry replaced.',
       type: 'gauge',
       samples: single(overview.runs.failed),
     },
     {
-      name: 'hapm_runs_running',
+      name: 'tyto_runs_running',
       help: 'Runs in progress.',
       type: 'gauge',
       samples: single(overview.runs.running),
     },
     {
-      name: 'hapm_update_available',
+      name: 'tyto_update_available',
       help: 'Whether a newer image or version exists for a component. Absent when the registry could not be asked.',
       type: 'gauge',
       samples: (overview.updates ?? []).flatMap((state) =>
@@ -244,37 +244,37 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'hapm_scheduler_up',
+      name: 'tyto_scheduler_up',
       help: 'Whether the scheduler of Tyto is running.',
       type: 'gauge',
       samples: [{ value: bool(overview.scheduler.started) }],
     },
     {
-      name: 'hapm_stats_last_run_timestamp_seconds',
+      name: 'tyto_stats_last_run_timestamp_seconds',
       help: 'Last time Tyto read the counters of HAProxy, as Unix time.',
       type: 'gauge',
       samples: single(seconds(overview.scheduler.lastStatsRun)),
     },
     {
-      name: 'hapm_log_follower_connected',
+      name: 'tyto_log_follower_connected',
       help: 'Whether Tyto is following the log of the HAProxy container.',
       type: 'gauge',
       samples: [{ value: bool(overview.logFollower.connected) }],
     },
     {
-      name: 'hapm_backup_enabled',
+      name: 'tyto_backup_enabled',
       help: 'Whether the daily backup is switched on.',
       type: 'gauge',
       samples: single(backup ? bool(backup.enabled) : null),
     },
     {
-      name: 'hapm_backup_last_success_timestamp_seconds',
+      name: 'tyto_backup_last_success_timestamp_seconds',
       help: 'Last successful backup as Unix time. Absent when there is none.',
       type: 'gauge',
       samples: single(backup ? seconds(backup.lastSuccessAt) : null),
     },
     {
-      name: 'hapm_backup_last_run_ok',
+      name: 'tyto_backup_last_run_ok',
       help: 'Whether the most recent finished backup run succeeded.',
       type: 'gauge',
       samples: single(
@@ -282,7 +282,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'hapm_audit_forward_failing',
+      name: 'tyto_audit_forward_failing',
       help: 'Whether forwarding the audit log to a destination (syslog, http) currently fails. Only for enabled destinations.',
       type: 'gauge',
       samples: forwards.map((target) => ({
@@ -291,7 +291,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       })),
     },
     {
-      name: 'hapm_audit_forward_backlog',
+      name: 'tyto_audit_forward_backlog',
       help: 'Audit entries not yet delivered to a destination, counted up to 5000.',
       type: 'gauge',
       samples: forwards.flatMap((target) =>
@@ -299,13 +299,13 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'hapm_sync_role',
+      name: 'tyto_sync_role',
       help: 'Role of this node in the configuration sync: single, primary or replica.',
       type: 'gauge',
       samples: sync ? [{ labels: { role: sync.role }, value: 1 }] : [],
     },
     {
-      name: 'hapm_sync_peer_reachable',
+      name: 'tyto_sync_peer_reachable',
       help: 'Primary node only: whether a replica answered the last check. Absent when unknown.',
       type: 'gauge',
       samples: peers.flatMap((peer) =>
@@ -313,7 +313,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'hapm_sync_peer_in_sync',
+      name: 'tyto_sync_peer_in_sync',
       help: 'Primary node only: whether a replica carries the state of this node. Absent when unknown.',
       type: 'gauge',
       samples: peers.flatMap((peer) =>
@@ -321,7 +321,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       ),
     },
     {
-      name: 'hapm_sync_last_applied_timestamp_seconds',
+      name: 'tyto_sync_last_applied_timestamp_seconds',
       help: 'Replica only: last time a state from the primary node was applied, as Unix time.',
       type: 'gauge',
       samples: single(sync?.role === 'replica' ? seconds(sync.appliedAt) : null),

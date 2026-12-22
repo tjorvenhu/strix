@@ -153,10 +153,10 @@ export interface DnsProvider {
 const ACME_DIR = '/root/.acme.sh';
 
 /** Der TSIG-Schlüssel für `nsupdate -k`. acme.sh merkt sich den Pfad (`SAVED_NSUPDATE_KEY`). */
-export const NSUPDATE_KEY_FILE = `${ACME_DIR}/hapm-nsupdate.key`;
+export const NSUPDATE_KEY_FILE = `${ACME_DIR}/tyto-nsupdate.key`;
 
 /** Zertifizierungsstellen, denen der Container zusätzlich vertraut, je Datei ein PEM. */
-export const TRUST_DIR = `${ACME_DIR}/hapm-trust`;
+export const TRUST_DIR = `${ACME_DIR}/tyto-trust`;
 export const INFOBLOX_CA_FILE = `${TRUST_DIR}/infoblox.pem`;
 
 function rfc2136Input(values: Record<string, string>): Rfc2136Input {
@@ -279,8 +279,8 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
         label: msgid('Name des TSIG-Schlüssels'),
         required: true,
         kind: 'text',
-        placeholder: 'hapm',
-        hint: msgid('Wie er in der Konfiguration des Nameservers steht, etwa in key "hapm" { … }.'),
+        placeholder: 'tyto',
+        hint: msgid('Wie er in der Konfiguration des Nameservers steht, etwa in key "tyto" { … }.'),
       },
       {
         name: 'TSIG_ALGORITHM',
@@ -555,8 +555,8 @@ export function writeCredentialFileCommand(path: string): string {
     'umask 077',
     `file=${shellQuote(path)}`,
     'mkdir -p "$(dirname "$file")"',
-    'cat > "$file.hapm-new"',
-    'mv -f "$file.hapm-new" "$file"',
+    'cat > "$file.tyto-new"',
+    'mv -f "$file.tyto-new" "$file"',
   ].join('\n');
 }
 
@@ -582,10 +582,10 @@ export const TRUST_SYNC = [
   `src=${TRUST_DIR}; dst=/usr/local/share/ca-certificates`,
   'command -v update-ca-certificates >/dev/null 2>&1 || exit 0',
   '[ -d "$dst" ] || exit 0',
-  'have=$(ls "$src"/*.pem 2>/dev/null | wc -l); had=$(ls "$dst"/hapm-trust-*.crt 2>/dev/null | wc -l)',
+  'have=$(ls "$src"/*.pem 2>/dev/null | wc -l); had=$(ls "$dst"/tyto-trust-*.crt 2>/dev/null | wc -l)',
   '[ "$have" -gt 0 ] || [ "$had" -gt 0 ] || exit 0',
-  'rm -f "$dst"/hapm-trust-*.crt',
-  'for f in "$src"/*.pem; do [ -f "$f" ] || continue; cp "$f" "$dst/hapm-trust-$(basename "$f" .pem).crt"; done',
+  'rm -f "$dst"/tyto-trust-*.crt',
+  'for f in "$src"/*.pem; do [ -f "$f" ] || continue; cp "$f" "$dst/tyto-trust-$(basename "$f" .pem).crt"; done',
   'update-ca-certificates >/dev/null 2>&1',
 ].join('\n');
 
@@ -638,7 +638,7 @@ export function writeCredentialsCommand(names: string[], plainNames: string[] = 
   return [
     'set -e',
     `conf=${ACCOUNT_CONF}`,
-    'tmp="$conf.hapm-new"',
+    'tmp="$conf.tyto-new"',
     // Ohne account.conf ist acme.sh nicht eingerichtet. Die Datei anzulegen wäre
     // eine halbe Installation: acme.sh richtet `lib/acme.ts` ein, nicht dieses Kommando.
     'test -f "$conf" || { echo "account.conf fehlt" >&2; exit 3; }',

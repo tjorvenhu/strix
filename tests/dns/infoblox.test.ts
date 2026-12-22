@@ -33,7 +33,7 @@ interface Stored {
 class FakeAppliance {
   objects: Stored[] = [];
   calls: WapiRequest[] = [];
-  user = 'hapm';
+  user = 'tyto';
   password = 'geh3im!';
   /** So viele Objekte je Seite, um das Blättern zu erzwingen. */
   pageSize = 500;
@@ -118,7 +118,7 @@ let provider: InfobloxProvider;
 const access = (over: Partial<InfobloxAccess> = {}): string =>
   packAccess({
     server: 'infoblox.example.org',
-    username: 'hapm',
+    username: 'tyto',
     password: 'geh3im!',
     view: 'default',
     wapiVersion: '2.2.2',
@@ -159,7 +159,7 @@ describe('Anmeldung und Adresse', () => {
     expect(call.host).toBe('infoblox.example.org');
     expect(call.port).toBe(443);
     expect(call.path.startsWith('/wapi/v2.2.2/zone_auth?')).toBe(true);
-    expect(call.headers.Authorization).toBe(`Basic ${Buffer.from('hapm:geh3im!').toString('base64')}`);
+    expect(call.headers.Authorization).toBe(`Basic ${Buffer.from('tyto:geh3im!').toString('base64')}`);
     // Die Zugangsdaten stehen in keiner URL.
     expect(call.path).not.toContain('geh3im');
   });
@@ -300,7 +300,7 @@ describe('Schreiben', () => {
 
 describe('probe', () => {
   it('prüft Anmeldung und View', async () => {
-    const base = { server: 'infoblox.example.org', username: 'hapm', password: 'geh3im!', wapiVersion: '2.2.2', ca: null };
+    const base = { server: 'infoblox.example.org', username: 'tyto', password: 'geh3im!', wapiVersion: '2.2.2', ca: null };
     await expect(provider.probe({ ...base, view: 'default' })).resolves.toBeUndefined();
     await expect(provider.probe({ ...base, view: 'fehlt' })).rejects.toThrow('gibt es auf der Appliance nicht');
     await expect(provider.probe({ ...base, view: 'default', password: 'x' })).rejects.toThrow('Anmeldung abgelehnt');
@@ -367,7 +367,7 @@ describe('httpsSend', () => {
   let port = 0;
 
   beforeAll(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'hapm-wapi-'));
+    dir = mkdtempSync(join(tmpdir(), 'tyto-wapi-'));
     material = selfSigned(dir);
     if (!material) {
       console.warn('[infoblox] httpsSend übersprungen: openssl ist nicht im PATH.');

@@ -4,14 +4,14 @@ import {
   contrastRatio,
   darkAccent,
   deriveAccent,
-  HAPM_ACCENT,
+  TYTO_ACCENT,
   MIN_CONTRAST,
   readableAccent,
 } from '@/lib/branding/color';
 
 describe('readableAccent', () => {
   it('lässt eine Farbe stehen, auf der weiße Schrift lesbar ist', () => {
-    expect(readableAccent(HAPM_ACCENT)).toBe(HAPM_ACCENT);
+    expect(readableAccent(TYTO_ACCENT)).toBe(TYTO_ACCENT);
     expect(readableAccent('#1d4ed8')).toBe('#1d4ed8');
   });
 
@@ -43,7 +43,7 @@ describe('deriveAccent', () => {
   });
 
   it('hält auch den Hover lesbar', () => {
-    for (const color of [HAPM_ACCENT, '#ffd400', '#7c3aed', '#000000', '#374151']) {
+    for (const color of [TYTO_ACCENT, '#ffd400', '#7c3aed', '#000000', '#374151']) {
       const palette = deriveAccent(color);
       expect(contrastRatio(palette.hover, '#ffffff')).toBeGreaterThanOrEqual(MIN_CONTRAST);
       expect(palette.hover).not.toBe(palette.accent);
@@ -66,7 +66,7 @@ describe('deriveAccent', () => {
 
 describe('darkAccent', () => {
   it('ist auf der dunklen Karte lesbar und trägt dunkle Schrift', () => {
-    for (const color of [HAPM_ACCENT, '#000000', '#374151', '#7c3aed', '#ffd400', '#ffffff']) {
+    for (const color of [TYTO_ACCENT, '#000000', '#374151', '#7c3aed', '#ffd400', '#ffffff']) {
       const dark = darkAccent(color);
       expect(contrastRatio(dark.accent, '#1a1c20')).toBeGreaterThanOrEqual(5.9);
       expect(contrastRatio(dark.accent, '#0d1117')).toBeGreaterThanOrEqual(MIN_CONTRAST);

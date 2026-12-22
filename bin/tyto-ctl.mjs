@@ -3,18 +3,18 @@
 /**
  * Das Kommando, mit dem der Tyto-Container sein HAProxy erreicht.
  *
- *   hapm-ctl haproxy <argumente>   führt `haproxy <argumente>` im HAProxy-Container aus
- *   hapm-ctl reload                lädt HAProxy neu und meldet, ob es geklappt hat
- *   hapm-ctl replace <container> <abbild>   ersetzt einen Container durch einen mit neuem Abbild
+ *   tyto-ctl haproxy <argumente>   führt `haproxy <argumente>` im HAProxy-Container aus
+ *   tyto-ctl reload                lädt HAProxy neu und meldet, ob es geklappt hat
+ *   tyto-ctl replace <container> <abbild>   ersetzt einen Container durch einen mit neuem Abbild
  *
  * Für den Helfer beim Zurückspielen einer Sicherung (`lib/backup/restore.ts`):
  *
- *   hapm-ctl check <datei>         prüft die Konfiguration, auch wenn HAProxy steht
- *   hapm-ctl stop|start <container>
- *   hapm-ctl restore-db <datei>    spielt eine Datenbank aus `pg_dump` in einer Transaktion ein
+ *   tyto-ctl check <datei>         prüft die Konfiguration, auch wenn HAProxy steht
+ *   tyto-ctl stop|start <container>
+ *   tyto-ctl restore-db <datei>    spielt eine Datenbank aus `pg_dump` in einer Transaktion ein
  *
  * Im Abbild liegen dafür zwei Verweise: `/usr/local/bin/haproxy` und
- * `/usr/local/bin/hapm-reload`. So bleiben die Kommandos aus `lib/haproxy/`
+ * `/usr/local/bin/tyto-reload`. So bleiben die Kommandos aus `lib/haproxy/`
  * dieselben wie auf einer Maschine mit installiertem HAProxy, und der
  * Deploy-Hook von acme.sh kann sie bei jeder Erneuerung aufrufen, auch wenn die
  * Oberfläche gerade nicht läuft.
@@ -23,13 +23,14 @@
  * nur so prüft genau die Version, die die Datei danach laden muss.
  */
 
+import './legacy-name.mjs';
 import net from 'node:net';
 import fs from 'node:fs';
 import * as docker from '../lib/docker/engine.mjs';
 import { replaceContainer } from '../lib/docker/replace.mjs';
 
-const HAPROXY = process.env.HAPM_HAPROXY_CONTAINER || 'hapm-haproxy';
-const MASTER_SOCKET = process.env.HAPM_MASTER_SOCKET || '/run/haproxy/master.sock';
+const HAPROXY = process.env.TYTO_HAPROXY_CONTAINER || 'tyto-haproxy';
+const MASTER_SOCKET = process.env.TYTO_MASTER_SOCKET || '/run/haproxy/master.sock';
 
 /**
  * Ein Kommando an den Master-Socket von HAProxy schicken.
@@ -130,7 +131,7 @@ async function check(file) {
   }
   if (container.State?.Running) return haproxy(['-c', '-f', file]);
 
-  const name = `hapm-check-${Date.now()}`;
+  const name = `tyto-check-${Date.now()}`;
   await docker.createContainer(name, {
     Image: container.Image,
     Cmd: ['haproxy', '-c', '-f', file],
@@ -181,10 +182,10 @@ const DELETE_SESSIONS =
  * @param {boolean} keepSessions
  */
 async function restoreDb(file, keepSessions) {
-  const container = process.env.HAPM_POSTGRES_CONTAINER || 'hapm-postgres';
-  const database = process.env.HAPM_DATABASE_NAME || 'hapm';
-  const user = process.env.HAPM_DATABASE_USER || 'hapm';
-  const name = `hapm-restore-${process.pid}-${Date.now()}.sql`;
+  const container = process.env.TYTO_POSTGRES_CONTAINER || 'tyto-postgres';
+  const database = process.env.TYTO_DATABASE_NAME || 'tyto';
+  const user = process.env.TYTO_DATABASE_USER || 'tyto';
+  const name = `tyto-restore-${process.pid}-${Date.now()}.sql`;
   await docker.putFile(container, '/tmp', name, file);
   try {
     const result = await docker.exec(
@@ -215,7 +216,7 @@ async function restoreDb(file, keepSessions) {
  * Helfer bekommt es mit, weil das alte Abbild danach verschwunden sein kann.
  */
 function oldImageFromEnv() {
-  const raw = process.env.HAPM_OLD_IMAGE;
+  const raw = process.env.TYTO_OLD_IMAGE;
   if (!raw) return undefined;
   try {
     return JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
@@ -226,7 +227,7 @@ function oldImageFromEnv() {
 
 function usage() {
   console.error(
-    'Aufruf: hapm-ctl haproxy <argumente> | reload | replace <container> <abbild> | check <datei> | stop <container> | start <container> | restore-db <datei> [--keep-sessions]'
+    'Aufruf: tyto-ctl haproxy <argumente> | reload | replace <container> <abbild> | check <datei> | stop <container> | start <container> | restore-db <datei> [--keep-sessions]'
   );
   return 2;
 }
@@ -241,7 +242,7 @@ async function main() {
     case 'replace': {
       const [container, image] = rest;
       if (!container || !image) {
-        console.error('Aufruf: hapm-ctl replace <container> <abbild>');
+        console.error('Aufruf: tyto-ctl replace <container> <abbild>');
         return 2;
       }
       const result = await replaceContainer(container, image, {

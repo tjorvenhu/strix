@@ -56,9 +56,9 @@ function archiveTime(createdAt: string | null, createdLocal: string | null, loca
   return createdAt ? formatDateTime(locale, createdAt) : localTime(createdLocal, locale);
 }
 
-/** `hapm-backup-20261124-023000(-vor-ruecksicherung).tar.gz` */
+/** `tyto-backup-20261124-023000(-vor-ruecksicherung).tar.gz` */
 function fileLocal(name: string): string | null {
-  const match = /^hapm-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name);
+  const match = /^tyto-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name);
   if (!match) return null;
   const [, y, mo, d, h, mi, s] = match;
   return `${y}-${mo}-${d}T${h}:${mi}:${s}`;
@@ -70,9 +70,9 @@ function LastRun({ run }: { run: RestoreRunView }) {
   const steps = JSON.parse(run.steps || '[]') as HaproxyStep[];
   const variant = run.status === 'success' ? 'alert-success' : run.status === 'warning' ? 'alert-warning' : 'alert-danger';
   return (
-    <div className={`alert ${variant} hapm-flag`}>
+    <div className={`alert ${variant} tyto-flag`}>
       {run.status === 'success' ? <Check size={16} strokeWidth={1.5} /> : <AlertTriangle size={16} strokeWidth={1.5} />}
-      <div className="hapm-flag-body">
+      <div className="tyto-flag-body">
         <strong>
           {run.status === 'error'
             ? t('Zurückspielen fehlgeschlagen: {name}', { name: run.fileName })
@@ -88,7 +88,7 @@ function LastRun({ run }: { run: RestoreRunView }) {
           </span>
         )}
       </div>
-      <div className="hapm-flag-actions">
+      <div className="tyto-flag-actions">
         <button
           type="button"
           className="btn btn-ghost btn-sm"
@@ -100,7 +100,7 @@ function LastRun({ run }: { run: RestoreRunView }) {
         </button>
       </div>
       {open && (
-        <div className="hapm-flag-detail">
+        <div className="tyto-flag-detail">
           <RunStepList steps={steps} />
         </div>
       )}
@@ -338,7 +338,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
         )}
 
         {active && running && (
-          <div className="hapm-inline-actions">
+          <div className="tyto-inline-actions">
             <span className="form-hint">{t('Gerade wird {name} zurückgespielt.', { name: active.archive.name })}</span>
             <button
               type="button"
@@ -366,7 +366,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               <dt>{t('Fassung von Tyto')}</dt>
               <dd>
                 {staged.check.version ?? (
-                  <span className="hapm-muted">
+                  <span className="tyto-muted">
                     {staged.check.manifest ? t('Unbekannt') : t('Unbekannt. Ältere Sicherungen nennen ihre Fassung nicht.')}
                   </span>
                 )}
@@ -447,7 +447,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               </>
             )}
 
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               {staged.check.blockers.length === 0 && (
                 <button className="btn btn-danger" type="submit" disabled={locked || !password}>
                   {busy === 'start' ? (
@@ -499,7 +499,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                 autoComplete="off"
               />
             </div>
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button className="btn btn-primary" type="submit" disabled={locked || !passphrase}>
                 {busy === 'unlock' ? (
                   <Loader2 size={16} strokeWidth={1.5} className="spin" />
@@ -558,7 +558,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                     {files.map((file) => (
                       <tr key={file.name}>
                         <td data-label="primary">
-                          <span className="hapm-inline-actions">
+                          <span className="tyto-inline-actions">
                             <span className="ranking-mono">{file.name}</span>
                             {isEncryptedName(file.name) && (
                               <span className="badge-status badge-neutral">
@@ -573,7 +573,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                           <span className="sys-num">{formatBytes(locale, file.sizeBytes)}</span>
                         </td>
                         <td data-label="actions">
-                          <div className="actions hapm-actions-end">
+                          <div className="actions tyto-actions-end">
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
@@ -623,7 +623,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                 if (file) void upload(file);
               }}
             />
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button
                 type="button"
                 className="btn btn-secondary"

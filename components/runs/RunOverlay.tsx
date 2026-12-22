@@ -9,7 +9,7 @@ import { doneText, runSubject } from './progress';
 import { RunRing, SwapText, type VisualTone } from './RunVisual';
 import { useRunProgress } from './useRunProgress';
 import type { RunRef } from './runs';
-import { firstFailedStep, replacesHapm, runContext, runTitle } from './sources';
+import { firstFailedStep, replacesTyto, runContext, runTitle } from './sources';
 
 /** Ab hier sagt das Fenster, dass der Tausch von Tyto länger dauert als üblich. */
 const HANDOVER_SLOW_MS = 3 * 60 * 1000;
@@ -129,7 +129,7 @@ export default function RunOverlay({ run, onClose }: { run: RunRef; onClose: () 
         'Tyto startet mit dem Stand der Sicherung neu. Diese Seite lädt von selbst, sobald es wieder antwortet. Danach melden Sie sich mit einem Konto aus der Sicherung an.'
       );
     }
-    if (replacesHapm(run.kind, view?.component)) {
+    if (replacesTyto(run.kind, view?.component)) {
       return view && now - Date.parse(view.startedAt) > HANDOVER_SLOW_MS
         ? t('Das dauert länger als üblich. Die Ausgabe des Containers auf dem Server zeigt, woran es hängt.')
         : t('Tyto wird gerade ausgetauscht. Diese Seite lädt von selbst, sobald es wieder antwortet.');

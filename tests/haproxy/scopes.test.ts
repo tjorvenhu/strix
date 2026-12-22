@@ -88,18 +88,12 @@ describe('parseScopes', () => {
     expect(scopeSlug('Alte_Seiten')).toBe('alte_seiten');
   });
 
-  it('schreibt HAPM groß, in jeder Schreibweise des Markers und nur als ganzes Wort', () => {
-    // Die Gruppe der Einrichtung heißt wie das Produkt, nicht „Hapm".
-    expect(scopeLabel('HAPM')).toBe('HAPM');
-    expect(scopeLabel('hapm')).toBe('HAPM');
-    expect(scopeLabel('Hapm')).toBe('HAPM');
-    expect(scopeLabel('HAPM-INTERN')).toBe('HAPM Intern');
-    expect(scopeLabel('interne_hapm_tools')).toBe('Interne HAPM Tools');
-    // Ein Wort, das nur so anfängt, folgt der allgemeinen Regel.
-    expect(scopeLabel('HAPMS')).toBe('Hapms');
-    // Der Adressteil bleibt klein: er steht in Links und in der Historie.
-    expect(scopeSlug('HAPM')).toBe('hapm');
-    expect(parseScopes(CONFIG.replace(/KUNDEN/g, 'HAPM'))[1].label).toBe('HAPM');
+  it('macht aus dem Marker eine lesbare Beschriftung', () => {
+    expect(scopeLabel('TYTO')).toBe('Tyto');
+    expect(scopeLabel('INTERNE-TOOLS')).toBe('Interne Tools');
+    expect(scopeLabel('interne_tools')).toBe('Interne Tools');
+    expect(scopeSlug('TYTO')).toBe('tyto');
+    expect(parseScopes(CONFIG.replace(/KUNDEN/g, 'TYTO'))[1].label).toBe('Tyto');
   });
 
   it('kommt mit einem Bindestrich im Markernamen zurecht', () => {

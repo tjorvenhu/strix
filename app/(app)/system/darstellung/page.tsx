@@ -38,13 +38,13 @@ import {
   type BrandingImageSlot,
   type BrandingView,
 } from '@/lib/branding/branding';
-import { deriveAccent, HAPM_ACCENT, isHexColor, MIN_CONTRAST } from '@/lib/branding/color';
+import { deriveAccent, TYTO_ACCENT, isHexColor, MIN_CONTRAST } from '@/lib/branding/color';
 import { createTranslator, formatNumber, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 
 /** Vorschläge für die Akzentfarbe. Jeder trägt weiße Schrift mit mindestens 4,5:1. */
 const SUGGESTIONS: { color: string; label: string }[] = [
-  { color: HAPM_ACCENT, label: msgid('Blau von Tyto') },
+  { color: TYTO_ACCENT, label: msgid('Blau von Tyto') },
   { color: '#0e7490', label: msgid('Petrol') },
   { color: '#1d4ed8', label: msgid('Blau') },
   { color: '#4338ca', label: msgid('Indigo') },
@@ -220,7 +220,7 @@ export default function AppearancePage() {
   }
 
   const accent = effectiveAccent(draft.accent);
-  const palette = deriveAccent(accent ?? HAPM_ACCENT);
+  const palette = deriveAccent(accent ?? TYTO_ACCENT);
   const name = draft.name.trim() || null;
   const brand: Brand = {
     name,
@@ -315,7 +315,7 @@ export default function AppearancePage() {
     <>
       {header}
 
-      <div className="hapm-design sys-block">
+      <div className="tyto-design sys-block">
         <div className="form-columns">
           <section className="form-section">
             <div className="form-section-head">
@@ -437,8 +437,8 @@ export default function AppearancePage() {
               </div>
             </div>
 
-            <label className="hapm-switch-row">
-              <span className="hapm-switch-text">
+            <label className="tyto-switch-row">
+              <span className="tyto-switch-text">
                 <span>{t('Pille zeigen')}</span>
               </span>
               <span className="toggle-switch">
@@ -524,7 +524,7 @@ export default function AppearancePage() {
 
             <div className="brand-swatches" role="group" aria-label={t('Vorschläge')}>
               {SUGGESTIONS.map((suggestion) => {
-                const active = (accent ?? HAPM_ACCENT) === suggestion.color;
+                const active = (accent ?? TYTO_ACCENT) === suggestion.color;
                 return (
                   <button
                     key={suggestion.color}
@@ -535,7 +535,7 @@ export default function AppearancePage() {
                     aria-label={t(suggestion.label)}
                     aria-pressed={active}
                     disabled={saving}
-                    onClick={() => edit({ accent: suggestion.color === HAPM_ACCENT ? null : suggestion.color })}
+                    onClick={() => edit({ accent: suggestion.color === TYTO_ACCENT ? null : suggestion.color })}
                   >
                     {active && <Check size={14} strokeWidth={2.25} />}
                   </button>
@@ -546,7 +546,7 @@ export default function AppearancePage() {
             <ColorField
               label={t('Eigene Farbe')}
               value={draft.accent}
-              fallback={HAPM_ACCENT}
+              fallback={TYTO_ACCENT}
               onChange={(value) => edit({ accent: value })}
             />
 
@@ -586,7 +586,7 @@ export default function AppearancePage() {
             )}
           </section>
 
-          <div className="hapm-form-actions">
+          <div className="tyto-form-actions">
             <button
               className="btn btn-primary"
               type="button"
@@ -614,8 +614,8 @@ export default function AppearancePage() {
           </div>
         </div>
 
-        <div className="hapm-design-preview">
-          <div className="hapm-design-bar">
+        <div className="tyto-design-preview">
+          <div className="tyto-design-bar">
             <div>
               <div className="form-section-title">{t('Vorschau')}</div>
               <div className="form-section-sub">

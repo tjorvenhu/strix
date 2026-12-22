@@ -30,7 +30,7 @@ import { parseBanTable } from '@/lib/haproxy/bans';
 import { PAGE_MAX_BYTES } from '@/lib/haproxy/page-design';
 
 const KEY = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
-const context = { newKey: KEY, freeHost: 'hapm.example.org' };
+const context = { newKey: KEY, freeHost: 'tyto.example.org' };
 const BASE = renderBaseConfig({ ipv6: false, errorStatuses: [] });
 
 const settings = (patch: Partial<ShieldSettings>): ShieldSettings => ({ ...DEFAULT_SHIELD, ...patch });
@@ -73,7 +73,7 @@ describe('Schutzregeln in haproxy.cfg', () => {
     expect(without).not.toContain('!admin_ips');
     const lines = parseGlobalSettings(without).httpsLines ?? [];
     const withAdmin = applyGlobalSettings(without, { httpsLines: lines, adminIps: ['192.0.2.7'] });
-    expect(withAdmin).toContain('if hapm_probe !hapm_shield_free !admin_ips');
+    expect(withAdmin).toContain('if tyto_probe !tyto_shield_free !admin_ips');
     expect(withAdmin.indexOf('acl admin_ips')).toBeLessThan(withAdmin.indexOf(SHIELD_MARKER));
     expect(read(withAdmin)).toEqual(shield);
     const again = applyGlobalSettings(withAdmin, { httpsLines: lines, adminIps: [] });
@@ -82,7 +82,7 @@ describe('Schutzregeln in haproxy.cfg', () => {
   });
 
   it('rührt einen von Hand geänderten Block nicht an', () => {
-    const text = write(BASE, settings({ probes: 'block' })).replace('deny_status 403 if hapm_probe', 'deny_status 418 if hapm_probe');
+    const text = write(BASE, settings({ probes: 'block' })).replace('deny_status 403 if tyto_probe', 'deny_status 418 if tyto_probe');
     expect(read(text)).toBeNull();
     expect(syncShield(text, context)).toBe(text);
     expect(() => write(text, settings({ probes: 'log' }))).toThrow(HaproxyConfigError);
@@ -90,7 +90,7 @@ describe('Schutzregeln in haproxy.cfg', () => {
 
   it('ersetzt ihn nur auf ausdrücklichen Wunsch, und der Schlüssel bleibt', () => {
     const shield = settings({ probes: 'block', ban: { hits: 4, duration: '10m' }, bot: 'always' });
-    const text = write(BASE, shield).replace('deny_status 403 if hapm_probe', 'deny_status 418 if hapm_probe');
+    const text = write(BASE, shield).replace('deny_status 403 if tyto_probe', 'deny_status 418 if tyto_probe');
     expect(guessShield(text)).toMatchObject({ ban: { hits: 4, duration: '10m' }, bot: 'always', botKey: KEY });
     const next = syncShield(text, { settings: shield, replace: true, newKey: 'bmV1' });
     expect(read(next)).toEqual(shield);
@@ -126,12 +126,12 @@ describe('Experimentelles ist ausgeschaltet', () => {
     const text = BASE.replace(/\n*$/, `\n\nbackend laden\n    ${BOT_LINE}\n    server a 127.0.0.1:1\n`);
     const paused = syncShield(write(text, everything), { ...context, paused: true });
     expect(paused).toContain(BOT_LINE);
-    expect(paused).toContain('http-request set-var(txn.hapm_bot_ok) bool(true)');
-    expect(paused).not.toMatch(/hapm_(probe|listed|caught|watch|bans|bot_proof)/);
+    expect(paused).toContain('http-request set-var(txn.tyto_bot_ok) bool(true)');
+    expect(paused).not.toMatch(/tyto_(probe|listed|caught|watch|bans|bot_proof)/);
     expect(read(paused)).toEqual(DEFAULT_SHIELD);
     expect(syncShield(paused, { ...context, paused: true })).toBe(paused);
     // Wieder ein: die Rechnung im Frontend kommt zurück.
-    expect(syncShield(paused, { ...context, paused: false })).toContain('hapm_bot_proof');
+    expect(syncShield(paused, { ...context, paused: false })).toContain('tyto_bot_proof');
   });
 });
 
@@ -164,10 +164,10 @@ describe('Bot-Prüfung an einem Ziel', () => {
   it('bringt die Rechnung im Frontend mit und nimmt sie mit dem letzten Ziel wieder weg', () => {
     const text = syncShield(added, context);
     expect(text).toContain(BOT_LINE);
-    expect(text).toContain('set-var(txn.hapm_bot_proof)');
+    expect(text).toContain('set-var(txn.tyto_bot_proof)');
     // Die Einstellung bleibt „einzelne Ziele": niemand sonst wird geprüft.
     expect(read(text)).toEqual(DEFAULT_SHIELD);
-    expect(syncShield(removeService(text, 'shop'), context)).not.toContain('hapm_bot');
+    expect(syncShield(removeService(text, 'shop'), context)).not.toContain('tyto_bot');
   });
 });
 
@@ -175,18 +175,18 @@ describe('Verhalten und Sperrlisten', () => {
   it('sperrt vor dem Zählen und zählt nur, wer durchkam', () => {
     const lines = write(BASE, settings({ probes: 'block', guard: { logins: 10, scans: 100, duration: '1h' }, lists: ['spamhaus'] })).split('\n');
     const at = (needle: string) => lines.findIndex((line) => line.includes(needle));
-    expect(at('deny deny_status 403 if hapm_listed')).toBeGreaterThan(at('http-request capture'));
-    expect(at('track-sc0 src table hapm_watch')).toBeGreaterThan(at('deny deny_status 403 if hapm_probe'));
+    expect(at('deny deny_status 403 if tyto_listed')).toBeGreaterThan(at('http-request capture'));
+    expect(at('track-sc0 src table tyto_watch')).toBeGreaterThan(at('deny deny_status 403 if tyto_probe'));
     expect(lines.filter((line) => line.includes('http-request capture'))).toHaveLength(1);
   });
 
   it('nimmt Admin-IPs und die Oberfläche von Tyto aus', () => {
     const text = write(BASE, settings({ guard: { logins: 10, scans: null, duration: '1h' } }));
-    expect(text).toContain('set-var(txn.hapm_calm) bool(true) if { req.hdr(host),host_only -i hapm.example.org }');
+    expect(text).toContain('set-var(txn.tyto_calm) bool(true) if { req.hdr(host),host_only -i tyto.example.org }');
     const lines = parseGlobalSettings(text).httpsLines ?? [];
     const withAdmin = applyGlobalSettings(text, { httpsLines: lines, adminIps: ['192.0.2.7'] });
-    expect(withAdmin).toContain('track-sc0 src table hapm_watch if !hapm_shield_free !admin_ips');
-    expect(withAdmin).toContain('deny deny_status 403 if hapm_caught !admin_ips');
+    expect(withAdmin).toContain('track-sc0 src table tyto_watch if !tyto_shield_free !admin_ips');
+    expect(withAdmin).toContain('deny deny_status 403 if tyto_caught !admin_ips');
   });
 
   it.each([
@@ -260,7 +260,7 @@ describe('Seite der Bot-Prüfung', () => {
 
   it('passt in den Puffer von HAProxy und setzt nur die beiden Werte ein', () => {
     expect(Buffer.byteLength(page)).toBeLessThan(PAGE_MAX_BYTES);
-    expect(page.replaceAll('%%', '').match(/%[^;]{0,28}/g)).toEqual(['%[var(txn.hapm_bot_key)]";s', '%[var(txn.hapm_bot_slot)]",'].map((v) => expect.stringContaining(v.slice(0, 20))));
+    expect(page.replaceAll('%%', '').match(/%[^;]{0,28}/g)).toEqual(['%[var(txn.tyto_bot_key)]";s', '%[var(txn.tyto_bot_slot)]",'].map((v) => expect.stringContaining(v.slice(0, 20))));
   });
 
   it('findet eine Zahl, die HAProxy annimmt', () => {
@@ -277,7 +277,7 @@ describe('Seite der Bot-Prüfung', () => {
       Date: { now: () => 0 },
       Math, Int32Array, JSON,
     });
-    const nonce = /^hapm_bot=124856\.(\d+);path=\/;max-age=28800;samesite=lax;secure$/.exec(document.cookie)?.[1];
+    const nonce = /^tyto_bot=124856\.(\d+);path=\/;max-age=28800;samesite=lax;secure$/.exec(document.cookie)?.[1];
     expect(nonce).toBeDefined();
     expect(createHash('sha256').update(`${task}.${nonce}`).digest('hex').startsWith('000')).toBe(true);
     expect(reloaded).toBe(true);
@@ -287,7 +287,7 @@ describe('Seite der Bot-Prüfung', () => {
 describe('parseBanTable', () => {
   it('liest Adressen, Treffer und Restzeit, die meisten Treffer zuerst', () => {
     const text = [
-      '# table: hapm_bans, type: ipv6, size:102400, used:2',
+      '# table: tyto_bans, type: ipv6, size:102400, used:2',
       '0x55: key=::ffff:192.0.2.1 use=0 exp=3599123 shard=0 gpc0=2',
       '0x56: key=2001:db8::5 use=0 exp=60000 shard=0 gpc0=9',
       '',

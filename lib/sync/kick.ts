@@ -43,7 +43,7 @@ export function changesSyncedData(action: string): boolean {
   return area !== null && SYNCED_AREAS[area];
 }
 
-const hook = globalThis as typeof globalThis & { __hapm_data_change?: (() => void) | null };
+const hook = globalThis as typeof globalThis & { __tyto_data_change?: (() => void) | null };
 
 /**
  * Wer nach einer Änderung an den Daten Bescheid bekommen will (der Abgleich,
@@ -51,13 +51,13 @@ const hook = globalThis as typeof globalThis & { __hapm_data_change?: (() => voi
  * Scheduler laufen in Next in getrennten Modulgraphen.
  */
 export function onDataChange(listener: (() => void) | null): void {
-  hook.__hapm_data_change = listener;
+  hook.__tyto_data_change = listener;
 }
 
 /** Von `logAudit` nach jeder Zeile gerufen. Wirft nie. */
 export function auditedChange(action: string): void {
   try {
-    if (changesSyncedData(action)) hook.__hapm_data_change?.();
+    if (changesSyncedData(action)) hook.__tyto_data_change?.();
   } catch {
     // Der Anstoß darf die Handlung nicht scheitern lassen.
   }

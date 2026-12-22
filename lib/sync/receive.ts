@@ -48,10 +48,10 @@ interface Memory {
   nonces: NonceCache;
 }
 
-const globalMemory = globalThis as unknown as { __hapmSyncReceive?: Memory };
+const globalMemory = globalThis as unknown as { __tytoSyncReceive?: Memory };
 
 function memory(): Memory {
-  return (globalMemory.__hapmSyncReceive ??= { failures: new Map(), nonces: new NonceCache() });
+  return (globalMemory.__tytoSyncReceive ??= { failures: new Map(), nonces: new NonceCache() });
 }
 
 function recentFailures(ip: string): number {
@@ -78,7 +78,7 @@ function noteFailure(ip: string): void {
 
 /** Nur für Tests: Zähler und Einmalwerte leben im Prozess. */
 export function resetSyncReceive(): void {
-  globalMemory.__hapmSyncReceive = undefined;
+  globalMemory.__tytoSyncReceive = undefined;
 }
 
 /** Dieselbe Absage für jeden, der den Schlüssel nicht zeigt: ob es hier einen gibt, geht ihn nichts an. */

@@ -30,8 +30,8 @@ vi.mock('@/lib/i18n/server', async () => {
   return { getLocale: async () => 'de', getT: async () => createTranslator('de') };
 });
 
-const SCHEMA = `hapm_test_audit_${process.pid}`;
-const DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'hapm-audit-data-'));
+const SCHEMA = `tyto_test_audit_${process.pid}`;
+const DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'tyto-audit-data-'));
 
 type Db = typeof import('@/lib/db');
 let db: Db;
@@ -109,7 +109,7 @@ function receiver(port = 0): Promise<Receiver> {
 }
 
 function jsonRequest(url: string, method: string, body?: unknown, headers: Record<string, string> = {}): Request {
-  return new Request(`http://hapm.test${url}`, {
+  return new Request(`http://tyto.test${url}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -118,7 +118,7 @@ function jsonRequest(url: string, method: string, body?: unknown, headers: Recor
 
 suite('Protokoll gegen Postgres', () => {
   beforeAll(async () => {
-    process.env.HAPM_DATA_DIR = DATA_DIR;
+    process.env.TYTO_DATA_DIR = DATA_DIR;
     await createTestSchema(SCHEMA);
     db = await import('@/lib/db');
     driver = await import('@/lib/db/postgres-driver');
@@ -134,9 +134,9 @@ suite('Protokoll gegen Postgres', () => {
       ['u1', 'admin@example.org', 'haproxy_service_created', '2026-11-03T08:00:00.000Z', 'shop.example.org → 10.0.0.5:8080'],
       ['service:t1', 'deploy', 'haproxy_service_updated', '2026-11-04T08:00:00.000Z', 'Rabatt 100% für shop_a'],
       ['service:t1', 'deploy', 'backup_started', '2026-11-05T08:00:00.000Z', null],
-      ['system', 'scheduler', 'backup_completed', '2026-11-06T08:00:00.000Z', 'hapm-backup-20261106.tar.gz'],
+      ['system', 'scheduler', 'backup_completed', '2026-11-06T08:00:00.000Z', 'tyto-backup-20261106.tar.gz'],
       ['system', 'scheduler', 'backup_failed', '2026-11-07T08:00:00.000Z', 'Ordner nicht beschreibbar'],
-      ['u2', 'zweite@example.org', 'service_token_created', '2026-11-08T08:00:00.000Z', 'deploy (hapm_abc…)'],
+      ['u2', 'zweite@example.org', 'service_token_created', '2026-11-08T08:00:00.000Z', 'deploy (tyto_abc…)'],
     ];
     for (const [userId, userEmail, action, timestamp, details] of rows) {
       await db.createDocument(AUDIT, { userId, userEmail, action, resource: null, resourceId: null, details, ip: '10.0.0.9', timestamp });
@@ -151,7 +151,7 @@ suite('Protokoll gegen Postgres', () => {
     forward?.resetForwardingMemory();
     await driver?.closeDatabase();
     await dropTestSchema(SCHEMA);
-    delete process.env.HAPM_DATA_DIR;
+    delete process.env.TYTO_DATA_DIR;
     rmSync(DATA_DIR, { recursive: true, force: true });
   });
 
@@ -310,7 +310,7 @@ suite('Protokoll gegen Postgres', () => {
       const response = await POST(jsonRequest('/api/audit/export', 'POST', { format: 'csv', actor: 'system' }));
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toContain('text/csv');
-      expect(response.headers.get('Content-Disposition')).toMatch(/attachment; filename="hapm-protokoll-\d{8}-\d{6}\.csv"/);
+      expect(response.headers.get('Content-Disposition')).toMatch(/attachment; filename="tyto-protokoll-\d{8}-\d{6}\.csv"/);
 
       const text = await response.text();
       const lines = text.replace(/^﻿/, '').split('\r\n').filter(Boolean);
@@ -351,7 +351,7 @@ suite('Protokoll gegen Postgres', () => {
       });
 
       expect((await GET(jsonRequest('/api/internal/audit', 'GET'))).status).toBe(401);
-      expect((await GET(jsonRequest('/api/internal/audit', 'GET', undefined, { Authorization: 'Bearer hapm_falsch' }))).status).toBe(401);
+      expect((await GET(jsonRequest('/api/internal/audit', 'GET', undefined, { Authorization: 'Bearer tyto_falsch' }))).status).toBe(401);
 
       const response = await GET(jsonRequest('/api/internal/audit?order=asc&limit=2', 'GET', undefined, { Authorization: `Bearer ${token}` }));
       const body = await response.json();
@@ -374,15 +374,15 @@ suite('Protokoll gegen Postgres', () => {
 
         const enabled = await PATCH(
           jsonRequest('/api/audit/settings', 'PATCH', {
-            syslog: { enabled: true, host: '127.0.0.1', port, protocol: 'tcp', framing: 'octet', format: 'json', appName: 'hapm-test' },
+            syslog: { enabled: true, host: '127.0.0.1', port, protocol: 'tcp', framing: 'octet', format: 'json', appName: 'tyto-test' },
           })
         );
         expect(enabled.status).toBe(200);
 
         // Das Einschalten selbst ist der erste Eintrag, der hinausgeht. Nichts von vorher.
         await waitFor(() => siem.lines().length >= 1, 8000, 'die erste Nachricht');
-        expect(siem.payloads()[0]).toMatchObject({ action: 'audit_settings_updated', actor: 'admin@example.org', source: 'hapm' });
-        expect(siem.lines()[0]).toMatch(/^<134>1 \d{4}-\d{2}-\d{2}T[\d:.]+Z \S+ hapm-test - audit_settings_updated - \{/);
+        expect(siem.payloads()[0]).toMatchObject({ action: 'audit_settings_updated', actor: 'admin@example.org', source: 'tyto' });
+        expect(siem.lines()[0]).toMatch(/^<134>1 \d{4}-\d{2}-\d{2}T[\d:.]+Z \S+ tyto-test - audit_settings_updated - \{/);
 
         await audit.logAudit({ userId: 'u1', userEmail: 'admin@example.org', action: 'login', ip: '10.0.0.1' });
         await sleep(5);

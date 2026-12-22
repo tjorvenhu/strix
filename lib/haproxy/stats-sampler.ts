@@ -19,7 +19,7 @@
  * Der Minutensammler geht über `sshExec` (bash, zweimal `socat`). Das sind drei
  * Prozesse je Probe, im Sekundentakt das Teuerste an der ganzen Sache. Der
  * Stats-Socket liegt im geteilten Volume `/run/haproxy` und ist von hier aus
- * direkt erreichbar, genauso wie `bin/hapm-ctl.mjs` den Master-Socket
+ * direkt erreichbar, genauso wie `bin/tyto-ctl.mjs` den Master-Socket
  * erreicht. Eine Verbindung je Probe, kein Kindprozess.
  *
  * Eine dauerhaft offene Verbindung (`prompt`-Modus) wäre noch billiger, aber
@@ -67,9 +67,9 @@ interface SamplerState {
   lookedUpAt: number;
 }
 
-const g = globalThis as typeof globalThis & { __hapm_stats_sampler?: SamplerState };
-if (!g.__hapm_stats_sampler) {
-  g.__hapm_stats_sampler = {
+const g = globalThis as typeof globalThis & { __tyto_stats_sampler?: SamplerState };
+if (!g.__tyto_stats_sampler) {
+  g.__tyto_stats_sampler = {
     samples: [],
     demandAt: 0,
     running: false,
@@ -77,7 +77,7 @@ if (!g.__hapm_stats_sampler) {
     lookedUpAt: 0,
   };
 }
-const state = g.__hapm_stats_sampler;
+const state = g.__tyto_stats_sampler;
 
 /**
  * Eine Seite will Sekundenwerte. Startet die Schleife, wenn sie nicht läuft,

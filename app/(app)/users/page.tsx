@@ -162,7 +162,7 @@ export default function UsersPage() {
                     <td data-label={t('Letzte Anmeldung')}>{user.lastLoginAt ? formatDateTimeMedium(locale, user.lastLoginAt) : t('noch nie')}</td>
                     <td data-label={t('Angelegt')}>{formatDate(locale, user.$createdAt)}</td>
                     <td data-label="actions">
-                      <div className="actions hapm-actions-end">
+                      <div className="actions tyto-actions-end">
                         <button
                           className="btn btn-ghost btn-icon btn-sm"
                           data-tooltip={own ? t('Das eigene Konto lässt sich nicht entfernen') : t('Entfernen')}

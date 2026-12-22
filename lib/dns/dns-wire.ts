@@ -8,7 +8,7 @@
  * acme.sh ruft `nsupdate` selbst auf und braucht dafür eine Schlüsseldatei.
  * Tyto selbst (Zone prüfen, den Eintrag eines Ziels setzen) spricht den
  * Nameserver von hier aus an: das Geheimnis geht dann durch kein Kommando und
- * liegt für HAPMs eigene Aufrufe in keiner Datei, die Antwort wird geprüft und
+ * liegt für Tytos eigene Aufrufe in keiner Datei, die Antwort wird geprüft und
  * nicht aus Text gelesen, und es läuft auch dort, wo es kein `nsupdate` gibt
  * (`pnpm dev`, die Tests).
  *

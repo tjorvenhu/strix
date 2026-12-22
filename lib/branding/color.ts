@@ -20,7 +20,7 @@ import { contrastRatio, isHexColor } from '@/ui/static/page';
 export { contrastRatio, isHexColor };
 
 /** Das Blau von Tyto, wie es in `ui/css/08-shell-tokens.css` steht. */
-export const HAPM_ACCENT = '#1d5fd1';
+export const TYTO_ACCENT = '#1d5fd1';
 
 /** Die Karte im dunklen Design (`--surface`) und die Schrift auf vollen Farbflächen dort. */
 const DARK_SURFACE = '#1a1c20';

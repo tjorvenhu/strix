@@ -26,6 +26,7 @@ import { loadPageDesign } from './haproxy/page-design-store';
 import { rememberWrittenPages } from './haproxy/page-files';
 import { loadMailBranding } from './mail/branding';
 import { ensureAcme } from './acme';
+import { renameLogPosition, renameProxyFiles } from './legacy/files';
 import { localExec } from './ssh';
 import { buildCommand } from './shell';
 import { engine, haproxyContainerName } from './docker';
@@ -45,14 +46,14 @@ export interface BootstrapState {
   finishedAt: string | null;
 }
 
-const globalState = globalThis as unknown as { __hapmBootstrap?: BootstrapState };
+const globalState = globalThis as unknown as { __tytoBootstrap?: BootstrapState };
 
 export function bootstrapState(): BootstrapState {
-  return (globalState.__hapmBootstrap ??= { status: 'pending', steps: [], finishedAt: null });
+  return (globalState.__tytoBootstrap ??= { status: 'pending', steps: [], finishedAt: null });
 }
 
 /** Das Zertifikat, das HAProxy zeigt, solange es für eine Domain kein eigenes gibt. */
-const FALLBACK_PEM = `${HAPROXY_CERT_DIR}/000-hapm-default.pem`;
+const FALLBACK_PEM = `${HAPROXY_CERT_DIR}/000-tyto-default.pem`;
 
 /**
  * HAProxy lädt `crt /etc/haproxy/certs/` als Ganzes und startet nicht, wenn das
@@ -64,12 +65,12 @@ async function ensureFallbackCertificate(): Promise<BootstrapStep> {
   const present = fs.readdirSync(HAPROXY_CERT_DIR).some((name) => name.endsWith('.pem'));
   if (present) return { label: msgid('Platzhalter-Zertifikat'), ok: true, detail: msgid('Es liegen schon Zertifikate vor.') };
 
-  const dir = fs.mkdtempSync('/tmp/hapm-cert-');
+  const dir = fs.mkdtempSync('/tmp/tyto-cert-');
   try {
     const res = await localExec(
       buildCommand([
         'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '3650',
-        '-subj', '/CN=hapm.invalid',
+        '-subj', '/CN=tyto.invalid',
         '-keyout', `${dir}/key.pem`, '-out', `${dir}/cert.pem`,
       ]) + ' 2>&1',
       60_000
@@ -134,6 +135,34 @@ function ensureErrorFiles(stored: { design: PageDesign; note: string }): {
 
 /** Wie lange das Nachziehen nach dem Start wartet: HAProxy soll stehen, bevor es neu lädt. */
 const FOLLOW_DELAY_MS = 20_000;
+const RENAME_ATTEMPTS = 6;
+
+/**
+ * Dateien und `haproxy.cfg` einer älteren Fassung umstellen (`lib/legacy/`). Auch das erst
+ * mit Abstand zum Start: scheitert ein Update und kommt das alte Abbild zurück, soll es
+ * seine Datei noch so vorfinden, wie es sie kennt. Läuft HAProxy noch nicht, wird gewartet.
+ */
+async function renameAfterStart(): Promise<void> {
+  const [{ withProxyLockLocal }, { LOCAL_SERVER_ID }] = await Promise.all([
+    import('./haproxy/provision'),
+    import('./helpers'),
+  ]);
+  for (let attempt = 1; ; attempt++) {
+    const result = await withProxyLockLocal(LOCAL_SERVER_ID, () =>
+      renameProxyFiles(path.posix.dirname(HAPROXY_CFG), async (argv) => {
+        const done = await localExec(`${buildCommand(argv)} 2>&1`, 90_000);
+        return { code: done.code ?? 1, output: done.stdout };
+      })
+    );
+    if (result === 'done') console.log('[bootstrap] Dateien einer älteren Fassung umgestellt.');
+    if (typeof result === 'string') return;
+    if (attempt === RENAME_ATTEMPTS) {
+      console.error(`[bootstrap] Die Konfiguration einer älteren Fassung ließ sich nicht umstellen: ${result.problem}`);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, FOLLOW_DELAY_MS));
+  }
+}
 
 /**
  * Die Fehlerseiten nachziehen, die Tyto selbst geschrieben hat und die nach
@@ -152,6 +181,7 @@ function followPagesAfterStart(): void {
           import('./audit'),
           import('./helpers'),
         ]);
+        await renameAfterStart();
         // Auf einem Folgeknoten kommen die Fehlerseiten mit dem Abgleich.
         if (await (await import('./sync/role')).isReplica()) return;
         await loadPageDesign();
@@ -205,7 +235,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
   await loadMailBranding().catch((err) => console.error('[bootstrap] Darstellung für die Mails nicht lesbar:', err));
 
   // Auf einem Entwicklungsrechner ohne Container gibt es nichts einzurichten.
-  if (process.platform !== 'linux' || process.env.HAPM_BOOTSTRAP === '0') {
+  if (process.platform !== 'linux' || process.env.TYTO_BOOTSTRAP === '0') {
     state.status = 'skipped';
     state.finishedAt = new Date().toISOString();
     return state;
@@ -222,6 +252,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
     for (const dir of [HAPROXY_CERT_DIR, ERROR_DIR, LOCK_PAGE_DIR, '/run/haproxy', '/var/log/haproxy']) {
       fs.mkdirSync(dir, { recursive: true });
     }
+    renameLogPosition('/var/log/haproxy');
     add({ label: msgid('Verzeichnisse'), ok: true });
 
     const errors = ensureErrorFiles(design);

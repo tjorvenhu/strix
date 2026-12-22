@@ -16,7 +16,7 @@ import { parseSteps, stepsAsLog } from '../haproxy/runner';
 import type { HaproxyStep } from '../types';
 import { currentApply } from './apply';
 import { generatePairingKey, isPairingKey } from './envelope';
-import { HAPM_VERSION, dataIntact, filesIntact, nodeName } from './node';
+import { TYTO_VERSION, dataIntact, filesIntact, nodeName } from './node';
 import { refusalOf } from './compare';
 import { NodeCallError, askNode, requestSyncSoon, startManualSync, syncRunning, type SyncActor } from './send';
 import {
@@ -56,7 +56,7 @@ export async function syncOverview() {
   const apply = currentApply();
   return {
     role: settings.role,
-    node: { id: settings.nodeId, name: nodeName(), hapmVersion: HAPM_VERSION },
+    node: { id: settings.nodeId, name: nodeName(), tytoVersion: TYTO_VERSION },
     running: syncRunning() || apply?.state === 'running' || runs.some((run) => run.status === 'running'),
     /** Was dieser Knoten als Folgeknoten weiß. Der Schlüssel selbst geht nie hinaus. */
     replica: {
@@ -182,7 +182,7 @@ export async function addSyncPeer(body: Record<string, unknown>, actor: SyncActo
   const url = normalizePeerUrl(body.url);
   const key = String(body.key ?? '').trim();
   if (!isPairingKey(key)) {
-    throw new ApiError(msg('Das ist kein Kopplungsschlüssel. Er beginnt mit hapmsync_ und wird auf dem Folgeknoten erzeugt.'));
+    throw new ApiError(msg('Das ist kein Kopplungsschlüssel. Er beginnt mit tytosync_ und wird auf dem Folgeknoten erzeugt.'));
   }
   const existing = await listPeers();
   if (existing.some((peer) => peer.url === url)) {
@@ -215,7 +215,7 @@ export async function addSyncPeer(body: Record<string, unknown>, actor: SyncActo
     lastSyncAt: null,
     lastError: null,
     warnings: [],
-    hapmVersion: report.hapmVersion,
+    tytoVersion: report.tytoVersion,
     haproxyVersion: report.haproxyVersion,
   });
   await logAudit({ ...actor, action: 'sync_peer_added', resource: 'sync', details: `Folgeknoten ${name} (${url})` });

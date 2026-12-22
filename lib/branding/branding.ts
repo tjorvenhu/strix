@@ -26,7 +26,7 @@
 import { sniffLogoType, base64ToBytes, type LogoMime } from '@/lib/haproxy/page-design';
 import { STATIC_LOGO_SVG } from '@/ui/static/logo';
 import { createTranslator, formatNumber, DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
-import { accentVariables, deriveAccent, isHexColor, HAPM_ACCENT } from './color';
+import { accentVariables, deriveAccent, isHexColor, TYTO_ACCENT } from './color';
 
 export const BRANDING_IMAGE_SLOTS = ['logo', 'logoDark', 'icon'] as const;
 export type BrandingImageSlot = (typeof BRANDING_IMAGE_SLOTS)[number];
@@ -351,7 +351,7 @@ const MARK_PATHS = [...STATIC_LOGO_SVG.matchAll(/<path fill="(#[0-9a-f]{6})"([^>
 
 /** Das erzeugte Symbol als SVG. Nur aufrufen, wenn `faviconHref` kein hochgeladenes nennt. */
 export function faviconSvg(branding: Pick<Branding, 'name' | 'accent'>): string {
-  const palette = deriveAccent(branding.accent ?? HAPM_ACCENT);
+  const palette = deriveAccent(branding.accent ?? TYTO_ACCENT);
   const letter = branding.name ? [...branding.name.trim()][0]?.toLocaleUpperCase() : undefined;
   if (letter) {
     return (

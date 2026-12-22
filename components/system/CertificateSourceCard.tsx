@@ -130,29 +130,29 @@ export default function CertificateSourceCard({
       <form className="card-body" onSubmit={save}>
         {error && <div className="alert alert-danger"><ErrorNote text={error} /></div>}
 
-        <div className="hapm-choices hapm-choices-pair">
+        <div className="tyto-choices tyto-choices-pair">
           <button
             type="button"
-            className={`hapm-choice${source === 'acme' ? ' is-selected' : ''}`}
+            className={`tyto-choice${source === 'acme' ? ' is-selected' : ''}`}
             aria-pressed={source === 'acme'}
             disabled={saving}
             onClick={() => setSource('acme')}
           >
             <ShieldCheck size={18} strokeWidth={1.5} />
-            <span className="hapm-choice-text">
+            <span className="tyto-choice-text">
               <strong>{t('Über ACME ausstellen')}</strong>
               <span>{t('Tyto beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.')}</span>
             </span>
           </button>
           <button
             type="button"
-            className={`hapm-choice${source === 'upload' ? ' is-selected' : ''}`}
+            className={`tyto-choice${source === 'upload' ? ' is-selected' : ''}`}
             aria-pressed={source === 'upload'}
             disabled={saving}
             onClick={() => setSource('upload')}
           >
             <Upload size={18} strokeWidth={1.5} />
-            <span className="hapm-choice-text">
+            <span className="tyto-choice-text">
               <strong>{t('Nur hochladen')}</strong>
               <span>
                 {t('Tyto beantragt nie selbst. Zertifikate laden Sie im ersten Reiter hoch.')}
@@ -245,8 +245,8 @@ export default function CertificateSourceCard({
                   </div>
                 </div>
 
-                <label className="hapm-switch-row">
-                  <span className="hapm-switch-text">
+                <label className="tyto-switch-row">
+                  <span className="tyto-switch-text">
                     <span>
                       {t('Dieser ACME-Server erreicht Tyto über HTTP (Port 80)')}
                       <InfoHint
@@ -272,7 +272,7 @@ export default function CertificateSourceCard({
         )}
 
 
-        <div className="hapm-form-actions">
+        <div className="tyto-form-actions">
           <button className="btn btn-primary" type="submit" disabled={saving || !changed}>
             {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
             {t('Speichern')}

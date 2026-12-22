@@ -6,7 +6,7 @@ import path from 'node:path';
  * `.data` im Projektordner.
  */
 export function dataDir(): string {
-  if (process.env.HAPM_DATA_DIR) return process.env.HAPM_DATA_DIR;
+  if (process.env.TYTO_DATA_DIR) return process.env.TYTO_DATA_DIR;
   return process.env.NODE_ENV === 'production' ? '/data' : path.join(process.cwd(), '.data');
 }
 

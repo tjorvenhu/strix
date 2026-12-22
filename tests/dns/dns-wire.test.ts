@@ -23,7 +23,7 @@ import { FakeNameserver, rr } from './fake-nameserver';
  */
 
 const KEY: TsigKey = {
-  name: 'hapm-key',
+  name: 'tyto-key',
   algorithm: 'hmac-sha256',
   secret: Buffer.from('c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMzQ=', 'base64'),
 };
@@ -111,7 +111,7 @@ describe('Nachrichten', () => {
 
   it('liest Inhalte als Text und merkt sich die ungekürzte Form', () => {
     const server = new FakeNameserver().addKey(KEY);
-    server.addZone('example.org', ['hapm-key'], [
+    server.addZone('example.org', ['tyto-key'], [
       rr('a.example.org', 'A', '192.0.2.10'),
       rr('v6.example.org', 'AAAA', '2001:db8:0:0:0:0:0:1'),
       rr('t.example.org', 'TXT', 'hallo welt'),
@@ -146,7 +146,7 @@ describe('TSIG', () => {
 
     // Name des Schlüssels, Klasse ANY, TTL 0, Verfahren, Zeit (48 Bit), Spielraum 300, Fehler 0, keine weiteren Daten.
     const variables = Buffer.concat([
-      Buffer.from('086861706d2d6b657900', 'hex'),
+      Buffer.from('087479746f2d6b657900', 'hex'),
       Buffer.from('00ff00000000', 'hex'),
       Buffer.from('0b686d61632d73686132353600', 'hex'),
       Buffer.from('00006b49d200', 'hex'),
@@ -159,11 +159,11 @@ describe('TSIG', () => {
     expect(wire.readUInt16BE(10)).toBe(1);
     expect(hex(wire.subarray(12, message.length))).toBe(hex(message.subarray(12)));
     const tsig = decodeMessage(wire).additional[0];
-    expect(tsig).toMatchObject({ name: 'hapm-key', type: TYPE.TSIG, class: CLASS.ANY, ttl: 0 });
+    expect(tsig).toMatchObject({ name: 'tyto-key', type: TYPE.TSIG, class: CLASS.ANY, ttl: 0 });
   });
 
   it('führt den Namen des Schlüssels klein, wie der Empfänger ihn vergleicht', () => {
-    const upper = signMessage(message, { ...KEY, name: 'HAPM-Key.' }, time);
+    const upper = signMessage(message, { ...KEY, name: 'Tyto-Key.' }, time);
     expect(hex(upper.mac)).toBe(hex(signMessage(message, KEY, time).mac));
   });
 

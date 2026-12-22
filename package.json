@@ -1,14 +1,14 @@
 {
-  "name": "hapm",
+  "name": "tyto",
   "version": "0.6.1",
   "private": true,
   "description": "Tyto: Weboberfläche für HAProxy mit automatischen Zertifikaten",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tjorvenhu/HAPM.git"
+    "url": "git+https://github.com/tjorvenhu/tyto.git"
   },
-  "homepage": "https://github.com/tjorvenhu/HAPM",
+  "homepage": "https://github.com/tjorvenhu/tyto",
   "packageManager": "pnpm@11.17.0",
   "scripts": {
     "dev": "next dev --turbopack",

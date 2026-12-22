@@ -76,12 +76,12 @@ const PROBE_MS = 30_000;
  * damit ein HMR-Neuaufbau im Dev-Modus die Historie nicht wegwirft.
  */
 const g = globalThis as typeof globalThis & {
-  __hapm_haproxy_stat?: Map<string, StatSnapshot>;
-  __hapm_haproxy_socket?: Map<string, string>;
+  __tyto_haproxy_stat?: Map<string, StatSnapshot>;
+  __tyto_haproxy_socket?: Map<string, string>;
 };
-if (!g.__hapm_haproxy_stat) g.__hapm_haproxy_stat = new Map();
-if (!g.__hapm_haproxy_socket) g.__hapm_haproxy_socket = new Map();
-const lastSeen = g.__hapm_haproxy_stat;
+if (!g.__tyto_haproxy_stat) g.__tyto_haproxy_stat = new Map();
+if (!g.__tyto_haproxy_socket) g.__tyto_haproxy_socket = new Map();
+const lastSeen = g.__tyto_haproxy_stat;
 
 /**
  * Der Pfad des Stats-Sockets, gemerkt.
@@ -96,7 +96,7 @@ const lastSeen = g.__hapm_haproxy_stat;
  * Runde einen umgezogenen Socket von selbst, ohne dass jemand Tyto neu
  * starten muss.
  */
-const socketOf = g.__hapm_haproxy_socket;
+const socketOf = g.__tyto_haproxy_socket;
 
 function keyFor(serverId: string, counters: StatCounters): string {
   return `${serverId}|${counters.kind}|${counters.scope}`;
@@ -201,7 +201,7 @@ async function askSocket(
  * keinem `Name: Wert` von `show info` vorkommt — träfe die Marke eine echte
  * Zeile, landete der halbe `show stat` im Info-Teil.
  */
-const SPLIT = '__HAPM_SPLIT__';
+const SPLIT = '__TYTO_SPLIT__';
 
 /* ══════════════════════════════════════════════════════════════════════
  * Der Durchlauf

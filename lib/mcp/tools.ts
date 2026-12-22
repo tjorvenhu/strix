@@ -382,7 +382,7 @@ const waitSecondsInput = z
 /** Hinweis an das Modell nach einem gestarteten Update. */
 const UPDATE_NEXT =
   'The update runs in the background. Call get_update_run with this runId and waitSeconds=50 until status is no longer "running". ' +
-  'For component "hapm" the Tyto container replaces itself: this MCP connection fails for about a minute, ' +
+  'For component "tyto" the Tyto container replaces itself: this MCP connection fails for about a minute, ' +
   'then call get_update_run again; the new container closes the run when it starts.';
 
 /** Ein Lauf in der Übersicht, ohne seine Schritte: die liefern get_update_run und get_backup_run. */
@@ -794,10 +794,10 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_updates',
     title: 'Updates overview',
     description:
-      'Update state of Tyto and the components it ships: "hapm" follows its registry tag; "haproxy" and "acme" ' +
+      'Update state of Tyto and the components it ships: "tyto" follows its registry tag; "haproxy" and "acme" ' +
       'run in the version this Tyto release bundles (tested beforehand) and never follow their own releases. ' +
       'Per component: currentVersion, latestVersion (for bundled components: the bundled version), updateAvailable ' +
-      '(for "hapm": a new image exists, null means unknown; for bundled components: it differs from the bundled version and Tyto will align it), ' +
+      '(for "tyto": a new image exists, null means unknown; for bundled components: it differs from the bundled version and Tyto will align it), ' +
       'target and relation (bundled only: same, differs, newer = installed by hand and left alone, foreign = own image from .env, left alone), checkedAt and error. ' +
       'Also the recent update runs (without steps), whether one is running, and the automatic update settings. ' +
       'check=true checks first, like "check now" in the web interface; nothing is downloaded or installed.',
@@ -815,14 +815,14 @@ export const TOOLS: ToolDefinition[] = [
     name: 'start_update',
     title: 'Start update',
     description:
-      '"hapm": installs the new Tyto image and replaces the Tyto container itself. THIS MCP CONNECTION BREAKS FOR ABOUT A MINUTE; ' +
+      '"tyto": installs the new Tyto image and replaces the Tyto container itself. THIS MCP CONNECTION BREAKS FOR ABOUT A MINUTE; ' +
       'afterwards call get_update_run, the new container closes the run when it starts and then aligns the bundled components. ' +
       'Any other component: brings it to the version bundled with this Tyto, only if get_updates shows relation "differs" (409 otherwise). ' +
       '"haproxy" checks the existing configuration with the bundled version first (nothing changes if it is rejected) and replaces the container; ' +
       'the old one comes back if the new one does not start. Open connections drop. "acme" reinstalls acme.sh from the Tyto image. ' +
       'Only one update runs at a time (409 otherwise). Returns { runId }.',
     input: {
-      component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy", "hapm" or "acme".'),
+      component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy", "tyto" or "acme".'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: async (args, ctx) => ({
@@ -837,7 +837,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Status of an update run started by start_update: status (running, success, error), fromVersion, toVersion, steps and a text log. ' +
       `With waitSeconds (max ${MAX_WAIT_SECONDS}) the call waits until the run is finished or the time is up. ` +
-      'During a "hapm" update the call itself can fail while the container is replaced; wait a minute and call again.',
+      'During a "tyto" update the call itself can fail while the container is replaced; wait a minute and call again.',
     input: {
       runId: z.string().describe('runId returned by start_update.'),
       waitSeconds: waitSecondsInput,
@@ -874,7 +874,7 @@ export const TOOLS: ToolDefinition[] = [
       'Lowering keep means the next backup deletes the oldest archives beyond that number. Returns the backup overview.',
     input: {
       enabled: z.boolean().optional().describe('Daily backup on or off.'),
-      hostPath: z.string().nullable().optional().describe('Absolute folder on the host, e.g. "/srv/backups/hapm". null: no folder.'),
+      hostPath: z.string().nullable().optional().describe('Absolute folder on the host, e.g. "/srv/backups/tyto". null: no folder.'),
       time: z.string().optional().describe('Time of the daily backup, HH:MM (24 h, server time).'),
       keep: z.number().int().optional().describe('How many archives to keep, 1 to 365.'),
     },
@@ -1051,7 +1051,7 @@ export const TOOLS: ToolDefinition[] = [
       'Checks whether a domain could become the address of Tyto: where it resolves, which DNS zone it is in, whether a certificate covers it ' +
       'and how one would be issued. Read-only. The move itself is only possible in the web interface: it changes the address this MCP server ' +
       'is reached through and deletes all passkeys.',
-    input: { domain: z.string().describe('Domain, e.g. "hapm.example.com".') },
+    input: { domain: z.string().describe('Domain, e.g. "tyto.example.com".') },
     annotations: { ...READ_ONLY, openWorldHint: true },
     run: (args) => checkAddressMove(args.domain),
   }),

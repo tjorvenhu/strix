@@ -12,36 +12,36 @@
 # Das geht nur unter Linux. Postgres, die Datenbank von Tyto, hat gar kein Netz:
 # Tyto erreicht es über einen Unix-Socket in einem geteilten Ordner.
 #
-# Alle Daten liegen in einem Ordner auf dem Server: HAPM_STORAGE, ohne Angabe
+# Alle Daten liegen in einem Ordner auf dem Server: TYTO_STORAGE, ohne Angabe
 # `data` neben dieser Datei. Wer ihn sichert oder umzieht, hat alles.
 
-name: hapm
+name: tyto
 
 services:
-  hapm:
-    image: ${HAPM_IMAGE:-ghcr.io/tjorvenhu/hapm:latest}
-    container_name: hapm
+  tyto:
+    image: ${TYTO_IMAGE:-ghcr.io/tjorvenhu/tyto:latest}
+    container_name: tyto
     restart: unless-stopped
     network_mode: host
     environment:
       # Port der Oberfläche auf dem Server.
-      PORT: ${HAPM_PORT:-7080}
+      PORT: ${TYTO_PORT:-7080}
       # Auf welcher Adresse sie lauscht. 127.0.0.1, sobald Tyto hinter dem eigenen HAProxy steht.
-      HOSTNAME: ${HAPM_BIND:-0.0.0.0}
+      HOSTNAME: ${TYTO_BIND:-0.0.0.0}
       TZ: ${TZ:-Europe/Berlin}
       # Zertifizierungsstelle. `letsencrypt_test` zum Ausprobieren ohne Kontingent.
-      HAPM_ACME_SERVER: ${HAPM_ACME_SERVER:-letsencrypt}
+      TYTO_ACME_SERVER: ${TYTO_ACME_SERVER:-letsencrypt}
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - ${HAPM_STORAGE:-./data}/hapm:/data
-      - ${HAPM_STORAGE:-./data}/haproxy:/etc/haproxy
-      - ${HAPM_STORAGE:-./data}/run/haproxy:/run/haproxy
-      - ${HAPM_STORAGE:-./data}/log:/var/log/haproxy
-      - ${HAPM_STORAGE:-./data}/acme:/root/.acme.sh
+      - ${TYTO_STORAGE:-./data}/tyto:/data
+      - ${TYTO_STORAGE:-./data}/haproxy:/etc/haproxy
+      - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
+      - ${TYTO_STORAGE:-./data}/log:/var/log/haproxy
+      - ${TYTO_STORAGE:-./data}/acme:/root/.acme.sh
       # Der Unix-Socket von Postgres. Darüber, und nur darüber, spricht Tyto mit der Datenbank.
-      - ${HAPM_STORAGE:-./data}/run/postgres:/var/run/postgresql
+      - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
       # Darüber prüft Tyto die Konfiguration im HAProxy-Container, liest dessen
       # Log und spielt Updates ein. Der Socket gibt vollen Zugriff auf Docker.
       - /var/run/docker.sock:/var/run/docker.sock
@@ -51,7 +51,7 @@ services:
     # Die Hauptversion steht fest, kein `latest`: ein Sprung auf die nächste braucht
     # einen Umzug der Daten (pg_upgrade oder Sichern und Einspielen).
     image: postgres:17-alpine
-    container_name: hapm-postgres
+    container_name: tyto-postgres
     restart: unless-stopped
     # Kein Netz. Postgres lauscht auf keinem Port (`listen_addresses=` leer),
     # sondern nur auf seinem Unix-Socket, und den teilt es über den Ordner
@@ -63,16 +63,16 @@ services:
       postgres -c listen_addresses='' -c shared_buffers=32MB -c max_connections=20
       -c max_worker_processes=4 -c max_parallel_workers=0 -c autovacuum_max_workers=1 -c jit=off
     environment:
-      POSTGRES_DB: hapm
-      POSTGRES_USER: hapm
+      POSTGRES_DB: tyto
+      POSTGRES_USER: tyto
       # Kein Passwort: wer den Socket erreicht, ist Tyto. Von außen führt kein Weg
       # dorthin, es gibt keinen Port.
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
-      - ${HAPM_STORAGE:-./data}/postgres:/var/lib/postgresql/data
-      - ${HAPM_STORAGE:-./data}/run/postgres:/var/run/postgresql
+      - ${TYTO_STORAGE:-./data}/postgres:/var/lib/postgresql/data
+      - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hapm -d hapm"]
+      test: ["CMD-SHELL", "pg_isready -U tyto -d tyto"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -84,7 +84,7 @@ services:
     # bringt eine neue mit und gleicht den Container an.
     # Ein eigenes Abbild (HAPROXY_IMAGE in .env) lässt Tyto stehen.
     image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
-    container_name: hapm-haproxy
+    container_name: tyto-haproxy
     restart: unless-stopped
     network_mode: host
     # root, um die Ports 80 und 443 im Netz des Hosts zu binden. Die Arbeit
@@ -92,11 +92,11 @@ services:
     user: root
     command: ["haproxy", "-f", "/etc/haproxy/haproxy.cfg", "-S", "/run/haproxy/master.sock"]
     depends_on:
-      hapm:
+      tyto:
         condition: service_healthy
     volumes:
-      - ${HAPM_STORAGE:-./data}/haproxy:/etc/haproxy:ro
-      - ${HAPM_STORAGE:-./data}/run/haproxy:/run/haproxy
+      - ${TYTO_STORAGE:-./data}/haproxy:/etc/haproxy:ro
+      - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
     ulimits:
       nofile:
         soft: 65536

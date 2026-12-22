@@ -27,7 +27,7 @@ import { useT } from '@/lib/i18n/react';
  *
  * Die Schlüssel liegen in `service_tokens` und werden nur hier verwaltet. Ein
  * Schlüssel hat keine Bereiche, er gilt für alles unter `/api/internal`
- * (Reverse-Proxy, Updates, Sicherung, Einstellungen, docs/hapm-api.md).
+ * (Reverse-Proxy, Updates, Sicherung, Einstellungen, docs/tyto-api.md).
  */
 
 interface TokenRow {
@@ -421,7 +421,7 @@ function ApiPage() {
               <div className="form-list-row">
                 <input
                   className="form-input"
-                  value="Authorization: Bearer hapm_…"
+                  value="Authorization: Bearer tyto_…"
                   readOnly
                   onFocus={(e) => e.target.select()}
                 />
@@ -438,7 +438,7 @@ function ApiPage() {
               <span className="form-hint">
                 {rich(
                   'Ersatzweise {header}, falls ein Proxy dazwischen den Authorization-Header für sich beansprucht.',
-                  { header: <code>X-Service-Token: hapm_…</code> }
+                  { header: <code>X-Service-Token: tyto_…</code> }
                 )}
               </span>
             </div>

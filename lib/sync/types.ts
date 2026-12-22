@@ -41,7 +41,7 @@ export interface NodeReport {
   nodeId: string;
   name: string;
   role: SyncRole;
-  hapmVersion: string;
+  tytoVersion: string;
   /** `null` heißt unbekannt (HAProxy antwortet gerade nicht), nicht „keins". */
   haproxyVersion: string | null;
   /** Art der Installation: `internal` oder `public`. */
@@ -105,7 +105,7 @@ export type NodeAnswer =
  * der Sprache des Betrachters.
  */
 export type SyncWarning =
-  | { code: 'hapm_version'; here: string; there: string }
+  | { code: 'tyto_version'; here: string; there: string }
   | { code: 'haproxy_version'; here: string; there: string }
   /** Verweise und Sonderdateien, die nicht übertragen werden. */
   | { code: 'skipped'; count: number };

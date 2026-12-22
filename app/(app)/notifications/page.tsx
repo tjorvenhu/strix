@@ -506,13 +506,13 @@ function Notifications() {
               <div className="form-group">
                 <label className="form-label" htmlFor="mail-from">
                   {t('Absender')}
-                  <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <hapm@example.org>. Ohne Namen steht im Postfach „Tyto“.')} />
+                  <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <tyto@example.org>. Ohne Namen steht im Postfach „Tyto“.')} />
                 </label>
                 <input
                   id="mail-from"
                   className="form-input"
                   type="text"
-                  placeholder="hapm@example.org"
+                  placeholder="tyto@example.org"
                   value={form.mailFrom}
                   disabled={saving}
                   onChange={(event) => edit({ mailFrom: event.target.value })}
@@ -559,7 +559,7 @@ function Notifications() {
               </div>
             </div>
 
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
                 {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                 {t('Speichern')}
@@ -726,10 +726,10 @@ function Notifications() {
             {NOTIFICATION_EVENT_GROUPS.map((group) => (
               <div key={group.title}>
                 <div className="form-section-title">{t(group.title)}</div>
-                <div className="hapm-switch-list">
+                <div className="tyto-switch-list">
                   {group.events.map((event) => (
-                    <label className="hapm-switch-row" key={event.type}>
-                      <span className="hapm-switch-text">
+                    <label className="tyto-switch-row" key={event.type}>
+                      <span className="tyto-switch-text">
                         <span className="form-label">{t(event.label)}</span>
                         <span className="form-hint">{t(event.description)}</span>
                       </span>

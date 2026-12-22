@@ -103,16 +103,16 @@ describe('der Name', () => {
   });
 
   it('ergibt genau einen Pfad, und nur der führt zurück', () => {
-    expect(backendCaFile('intern-root')).toBe('/etc/haproxy/hapm-ca/intern-root.pem');
-    expect(caNameFromFile('/etc/haproxy/hapm-ca/intern-root.pem')).toBe('intern-root');
+    expect(backendCaFile('intern-root')).toBe('/etc/haproxy/tyto-ca/intern-root.pem');
+    expect(caNameFromFile('/etc/haproxy/tyto-ca/intern-root.pem')).toBe('intern-root');
     for (const file of [
       '@system-ca',
       '/etc/ssl/intern.pem',
-      '/etc/haproxy/hapm-ca/intern-root.crt',
-      '/etc/haproxy/hapm-ca/../certs/x.pem',
-      '/etc/haproxy/hapm-ca/Intern.pem',
-      '/etc/haproxy/hapm-ca/a/b.pem',
-      'hapm-ca/intern-root.pem',
+      '/etc/haproxy/tyto-ca/intern-root.crt',
+      '/etc/haproxy/tyto-ca/../certs/x.pem',
+      '/etc/haproxy/tyto-ca/Intern.pem',
+      '/etc/haproxy/tyto-ca/a/b.pem',
+      'tyto-ca/intern-root.pem',
     ]) {
       expect(caNameFromFile(file), file).toBeNull();
     }
@@ -134,7 +134,7 @@ describe('der Name', () => {
 describe('inspectCaUpload', () => {
   it('nimmt eine Root und nennt Inhaber, Ablauf und Fingerabdruck', () => {
     const upload = ok('intern-root', ROOT_CERT);
-    expect(upload.file).toBe('/etc/haproxy/hapm-ca/intern-root.pem');
+    expect(upload.file).toBe('/etc/haproxy/tyto-ca/intern-root.pem');
     expect(upload.certificates).toHaveLength(1);
     expect(upload.certificates[0]).toMatchObject({
       subject: 'Example Internal Root',
@@ -196,7 +196,7 @@ describe('inspectCaUpload', () => {
   it('nimmt eine Root der Fassung 1 als Zertifizierungsstelle, wie OpenSSL', () => {
     // Ohne Erweiterungen gibt es kein CA:TRUE. Selbst signiert gilt sie trotzdem als CA.
     const upload = ok('alt', CA_CERT);
-    expect(upload.certificates[0]).toMatchObject({ subject: 'HAPM Test CA', selfSigned: true, ca: true });
+    expect(upload.certificates[0]).toMatchObject({ subject: 'Tyto Test CA', selfSigned: true, ca: true });
     expect(upload.warnings).toEqual([]);
     // Das Zertifikat darunter bleibt, was es ist.
     expect(refused('alt', LEAF_CERT)).toContain('keine Zertifizierungsstelle');
@@ -238,7 +238,7 @@ describe('auf der Platte', () => {
 
   it('liest jedes Zertifikat der Datei und den frühesten Ablauf', () => {
     const intern = listedCas(listing).find((ca) => ca.name === 'intern')!;
-    expect(intern.file).toBe('/etc/haproxy/hapm-ca/intern.pem');
+    expect(intern.file).toBe('/etc/haproxy/tyto-ca/intern.pem');
     expect(intern.certificates.map((cert) => cert.subject)).toEqual(['Example Issuing CA', 'Example Internal Root']);
     expect(intern.notAfter).toBe(ISSUING_NOT_AFTER);
   });
@@ -258,9 +258,9 @@ describe('auf der Platte', () => {
   });
 
   it('liest die Dateien mit einer echten Shell, ganz und je mit ihrem Namen', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hapm-ca-'));
+    const dir = mkdtempSync(join(tmpdir(), 'tyto-ca-'));
     try {
-      const cas = join(dir, 'hapm-ca');
+      const cas = join(dir, 'tyto-ca');
       mkdirSync(cas);
       writeFileSync(join(cas, 'intern.pem'), `${ISSUING_CERT}\n${ROOT_CERT}\n`);
       // Ohne Zeilenende: die nächste Marke darf nicht an der letzten Zeile kleben.

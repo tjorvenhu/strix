@@ -26,7 +26,7 @@ export interface ApplyDeps {
   dirs: Record<RootName, string>;
   /** `haproxy -c` auf die eingesetzte Datei. */
   check: () => Promise<{ ok: boolean; detail: string }>;
-  /** `hapm-reload`. */
+  /** `tyto-reload`. */
   reload: () => Promise<{ ok: boolean; detail: string }>;
   onStep?: (step: SyncStep) => void | Promise<void>;
 }
@@ -111,7 +111,7 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
       try {
         recoverInterrupted(root, deps.dirs[root]);
       } catch {
-        // Der gültige Stand ist unberührt, liegen bleibt höchstens `.hapm-sync-new`.
+        // Der gültige Stand ist unberührt, liegen bleibt höchstens `.tyto-sync-new`.
       }
     }
     await push(msgid('Dateien bereitlegen'), false, `${message(err)}. Es wurde nichts getauscht.`);
@@ -134,7 +134,7 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
       try {
         recoverInterrupted(root, deps.dirs[root]);
       } catch {
-        // Nur `.hapm-sync-new`, der gültige Stand ist unberührt.
+        // Nur `.tyto-sync-new`, der gültige Stand ist unberührt.
       }
     }
     return problem;
@@ -142,7 +142,7 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
   const rolledBack = async (): Promise<void> => {
     const problem = rollback();
     if (problem) {
-      await push(msgid('Bisherigen Stand wiederherstellen'), false, `${problem}. Der alte Stand liegt in .hapm-sync-old.`);
+      await push(msgid('Bisherigen Stand wiederherstellen'), false, `${problem}. Der alte Stand liegt in .tyto-sync-old.`);
     } else {
       await push(msgid('Bisheriger Stand wiederhergestellt'), true);
     }

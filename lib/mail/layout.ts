@@ -66,7 +66,7 @@ export const MAIL_REASON = msgid(
   'Sie bekommen sie, weil Ihre Adresse dort bei einem Konto oder als Empfänger von Benachrichtigungen angegeben ist.'
 );
 
-export interface HapmMailContent {
+export interface TytoMailContent {
   subject: string;
   heading: string;
   /** HTML aus den Bausteinen des Rahmens. */
@@ -139,8 +139,8 @@ const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
  * Ohne `installation` gilt der Server, auf dem Tyto läuft, und die zuletzt
  * gelesene Adresse der Oberfläche (`lib/mail/installation.ts`).
  */
-export function renderHapmMail(
-  content: HapmMailContent,
+export function renderTytoMail(
+  content: TytoMailContent,
   installation: MailInstallation = currentInstallation()
 ): { html: string; text: string } {
   const action = content.action && isHttpUrl(content.action.url) ? content.action : undefined;

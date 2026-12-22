@@ -27,7 +27,7 @@
  *
  * ── Vorgabe heißt: nichts gesetzt ──
  *
- * Eine Farbe `null`, ein Text ohne Eintrag, das Logo `hapm`, die Sprache `de`:
+ * Eine Farbe `null`, ein Text ohne Eintrag, das Logo `tyto`, die Sprache `de`:
  * daraus entsteht dieselbe Seite wie bei `standard`. `designed` ohne jede
  * Änderung und `standard` schreiben also dieselben Dateien.
  * `tests/haproxy/page-design.test.ts` hält die Prüfsummen fest, auch die der
@@ -88,7 +88,7 @@ export const LOGO_TYPES = {
 export type LogoMime = keyof typeof LOGO_TYPES;
 
 export type DesignLogo =
-  | { kind: 'hapm' }
+  | { kind: 'tyto' }
   | { kind: 'none' }
   /** `data` ist die Datei als Base64. `mime` kommt aus ihrem Inhalt, nie aus der Endung. */
   | { kind: 'custom'; mime: LogoMime; data: string };
@@ -136,7 +136,7 @@ export function defaultPageDesign(): PageDesign {
   return {
     mode: 'standard',
     colors: { accent: null, background: null, text: null },
-    logo: { kind: 'hapm' },
+    logo: { kind: 'tyto' },
     brand: '',
     footer: '',
     errors: {},
@@ -259,7 +259,7 @@ export function designTheme(design: PageDesign): StaticTheme {
     accent: design.colors.accent,
     background: design.colors.background,
     text: design.colors.text,
-    ...(design.logo.kind === 'hapm'
+    ...(design.logo.kind === 'tyto'
       ? {}
       : { logo: design.logo.kind === 'none' ? null : { src: logoDataUri(design.logo) } }),
     ...(design.brand ? { brand: design.brand } : {}),
@@ -368,9 +368,9 @@ export function requestTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string 
 }
 
 function readLogo(value: unknown, t: T, locale: Locale): { value: DesignLogo } | { error: string } {
-  if (value === null || value === undefined) return { value: { kind: 'hapm' } };
+  if (value === null || value === undefined) return { value: { kind: 'tyto' } };
   if (!isRecord(value)) return { error: t('Das Logo ist ungültig.') };
-  if (value.kind === 'hapm' || value.kind === 'none') return { value: { kind: value.kind } };
+  if (value.kind === 'tyto' || value.kind === 'none') return { value: { kind: value.kind } };
   if (value.kind !== 'custom' || typeof value.data !== 'string') return { error: t('Das Logo ist ungültig.') };
 
   if (value.data.length > LOGO_BASE64_MAX) return { error: logoTooLargeMessage(locale) };
@@ -496,12 +496,12 @@ export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE)
  * voraus.
  */
 
-const holder = globalThis as typeof globalThis & { __hapmPageDesign?: PageDesign };
+const holder = globalThis as typeof globalThis & { __tytoPageDesign?: PageDesign };
 
 export function activeDesign(): PageDesign {
-  return holder.__hapmPageDesign ?? defaultPageDesign();
+  return holder.__tytoPageDesign ?? defaultPageDesign();
 }
 
 export function setActiveDesign(design: PageDesign): void {
-  holder.__hapmPageDesign = design;
+  holder.__tytoPageDesign = design;
 }

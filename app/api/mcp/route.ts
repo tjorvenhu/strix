@@ -12,7 +12,7 @@ import { mcpLocale } from '@/lib/mcp/locale';
  * Der MCP-Endpunkt: „Streamable HTTP" nach der Spezifikation, zustandslos.
  *
  * Anmeldung wie unter `/api/internal`: ein Service-Token
- * (`Authorization: Bearer hapm_…`), samt Bindung an Adressen und
+ * (`Authorization: Bearer tyto_…`), samt Bindung an Adressen und
  * Fehlversuchszähler. Kein zweites Token-System, kein OAuth. Schreibende
  * Werkzeuge reichen `serviceActor` in den Lauf, Historie und Audit tragen den
  * Namen des Tokens. Warum es so gebaut ist: docs/mcp.md.

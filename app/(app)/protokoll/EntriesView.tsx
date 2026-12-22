@@ -172,7 +172,7 @@ export default function EntriesView() {
       const url = URL.createObjectURL(await res.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = name ?? `hapm-protokoll.${format}`;
+      link.download = name ?? `tyto-protokoll.${format}`;
       document.body.appendChild(link);
       link.click();
       link.remove();

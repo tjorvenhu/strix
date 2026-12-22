@@ -46,7 +46,7 @@ export function withEnv(env: Record<string, string>, argv: string[]): string {
  * command output that happens to contain the same text on its own line —
  * splitting on it is only safe because we control every command in the batch.
  */
-export const SECTION_SEP = '---HAPM_SEP---';
+export const SECTION_SEP = '---TYTO_SEP---';
 
 export function batchCommands(commands: string[]): string {
   return commands.join(`; echo ${shellEscape(SECTION_SEP)}; `);
@@ -60,7 +60,7 @@ export function splitSections(stdout: string, expected: number): string[] {
 }
 
 /** Marker for a heredoc body. Quoted at the `<<`, so nothing inside is expanded. */
-export const HEREDOC_DELIMITER = 'HAPM_STDIN_EOF';
+export const HEREDOC_DELIMITER = 'TYTO_STDIN_EOF';
 
 /**
  * Feed `body` to a command on stdin instead of passing it as an argument.

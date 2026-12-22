@@ -15,7 +15,7 @@ describe('UPDATE_PLAN', () => {
   });
 
   it('führt die Übergabe im Ablauf von Tyto', () => {
-    expect(UPDATE_PLAN.hapm).toContain(HANDOVER_STEP);
+    expect(UPDATE_PLAN.tyto).toContain(HANDOVER_STEP);
   });
 });
 
@@ -42,7 +42,7 @@ describe('remainingSteps', () => {
   });
 
   it('lässt sich von einem unbekannten Schritt nicht beirren', () => {
-    expect(remainingSteps('hapm', [{ label: 'Abbild holen', ok: true }, { label: 'Etwas Neues', ok: true }])).toEqual([
+    expect(remainingSteps('tyto', [{ label: 'Abbild holen', ok: true }, { label: 'Etwas Neues', ok: true }])).toEqual([
       HANDOVER_STEP,
       'Neuer Container',
     ]);

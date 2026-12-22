@@ -42,13 +42,13 @@ export interface UpdateActor {
 
 const LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
-  hapm: 'Tyto',
+  tyto: 'Tyto',
   acme: 'acme.sh',
 };
 
 function containerOf(component: UpdateComponent): string | null {
   if (component === 'haproxy') return haproxyContainerName();
-  if (component === 'hapm') return ownContainer();
+  if (component === 'tyto') return ownContainer();
   return null;
 }
 
@@ -56,7 +56,7 @@ export function componentLabel(component: UpdateComponent): string {
   return LABELS[component];
 }
 
-const globalLock = globalThis as unknown as { __hapmUpdateRunning?: boolean };
+const globalLock = globalThis as unknown as { __tytoUpdateRunning?: boolean };
 
 class StepLog {
   readonly steps: HaproxyStep[] = [];
@@ -97,7 +97,7 @@ async function pull(log: StepLog, reference: string, currentImageId: string): Pr
  * angehalten wird. Ein einmaliger Container mit denselben Volumes, ohne Netz.
  */
 async function checkConfigWith(reference: string, current: any): Promise<{ ok: boolean; output: string }> {
-  const name = `hapm-check-${Date.now()}`;
+  const name = `tyto-check-${Date.now()}`;
   await engine.createContainer(name, {
     Image: reference,
     Cmd: ['haproxy', '-c', '-f', HAPROXY_CFG],
@@ -173,7 +173,7 @@ async function updateHaproxy(log: StepLog): Promise<string | null> {
  *
  * Ein Prozess kann den Container, in dem er läuft, nicht anhalten und danach
  * noch einen neuen starten. Also startet er aus dem neuen Abbild einen zweiten
- * Container, der nur `hapm-ctl replace` ausführt, und wird von diesem ersetzt.
+ * Container, der nur `tyto-ctl replace` ausführt, und wird von diesem ersetzt.
  * Wie es ausging, stellt der neue Tyto beim Start fest
  * (`reconcileUpdateRuns`).
  */
@@ -189,20 +189,20 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
   const socketMount = (current.Mounts ?? []).find((m: any) => m.Destination === '/var/run/docker.sock');
   const socketSource: string = socketMount?.Source ?? '/var/run/docker.sock';
 
-  const helper = 'hapm-updater';
+  const helper = 'tyto-updater';
   const stale = await engine.findContainer(helper);
   if (stale) await engine.removeContainer(helper, { force: true });
 
   await engine.createContainer(helper, {
     Image: reference,
-    Entrypoint: ['node', '/app/bin/hapm-ctl.mjs'],
+    Entrypoint: ['node', '/app/bin/tyto-ctl.mjs'],
     Cmd: ['replace', current.Id, reference],
     Env: [
-      'HAPM_BOOTSTRAP=0',
+      'TYTO_BOOTSTRAP=0',
       // Nur die Einrichtung des Abbilds, nicht seine Schichten: daran erkennt der
       // Helfer, was am Container eingestellt wurde und was das Abbild vorgab.
       ...(oldImage
-        ? [`HAPM_OLD_IMAGE=${Buffer.from(JSON.stringify({ Config: oldImage.Config })).toString('base64')}`]
+        ? [`TYTO_OLD_IMAGE=${Buffer.from(JSON.stringify({ Config: oldImage.Config })).toString('base64')}`]
         : []),
     ],
     HostConfig: {
@@ -299,7 +299,7 @@ async function finish(
 async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
   const log = new StepLog(run.$id);
   try {
-    if (run.component === 'hapm') {
+    if (run.component === 'tyto') {
       const outcome = await updateSelf(log);
       // Bei einer Übergabe bleibt der Lauf offen, der neue Tyto schließt ihn.
       if (outcome === 'handover') return;
@@ -315,7 +315,7 @@ async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
     if (!(err instanceof UpdateFailure)) await log.add(msgid('Abbruch'), false, message(err));
     await finish(run, 'error', { error: message(err) }, actor);
   } finally {
-    globalLock.__hapmUpdateRunning = false;
+    globalLock.__tytoUpdateRunning = false;
     await checkUpdatesAfterNow().catch(() => undefined);
   }
 }
@@ -325,7 +325,7 @@ async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
  * abweicht, die Tyto mitbringt. Frisch nachgesehen, nicht aus der letzten
  * Prüfung: ein Klick auf eine alte Seite soll nichts Neueres überschreiben.
  */
-async function assertBundleDiffers(component: Exclude<UpdateComponent, 'hapm'>): Promise<void> {
+async function assertBundleDiffers(component: Exclude<UpdateComponent, 'tyto'>): Promise<void> {
   const state = await bundledState(component);
   const label = LABELS[component];
   if (state.relation === 'differs') return;
@@ -355,7 +355,7 @@ export async function startUpdate(component: UpdateComponent, actor: UpdateActor
   ]);
   // Die Zeile zählt mit, nicht nur die Sperre im Prozess: während Tyto sich
   // selbst ersetzt, ist die Sperre schon frei und der Lauf noch offen.
-  if (globalLock.__hapmUpdateRunning || open.length > 0) {
+  if (globalLock.__tytoUpdateRunning || open.length > 0) {
     throw new ApiError(msg('Es läuft schon ein Update. Bitte warten, bis es fertig ist.'), 409);
   }
   // Ein Update tauscht Container, während Sicherung oder Zurückspielen sie
@@ -365,7 +365,7 @@ export async function startUpdate(component: UpdateComponent, actor: UpdateActor
     throw new ApiError(msg('Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.'), 409);
   }
   if (isBundled(component)) await assertBundleDiffers(component);
-  globalLock.__hapmUpdateRunning = true;
+  globalLock.__tytoUpdateRunning = true;
 
   let run: UpdateRun;
   try {
@@ -382,7 +382,7 @@ export async function startUpdate(component: UpdateComponent, actor: UpdateActor
       triggeredBy: actor.userEmail,
     });
   } catch (err) {
-    globalLock.__hapmUpdateRunning = false;
+    globalLock.__tytoUpdateRunning = false;
     throw err;
   }
 
@@ -410,7 +410,7 @@ export async function expireStaleUpdateRuns(): Promise<void> {
     Query.limit(50),
   ]);
   for (const run of open) {
-    if (run.component !== 'hapm') continue;
+    if (run.component !== 'tyto') continue;
     const steps = JSON.parse(run.steps ?? '[]') as HaproxyStep[];
     // Die Frist läuft ab der Übergabe, nicht ab dem Beginn: das Abbild zu holen
     // dauert über eine langsame Leitung länger als zehn Minuten, und der Lauf
@@ -455,10 +455,10 @@ export async function reconcileUpdateRuns(): Promise<void> {
   ]);
   for (const run of open) {
     const completedAt = new Date().toISOString();
-    if (run.component === 'hapm') {
-      const version = await currentVersion('hapm');
+    if (run.component === 'tyto') {
+      const version = await currentVersion('tyto');
       const steps = JSON.parse(run.steps ?? '[]') as HaproxyStep[];
-      const image = await currentImage('hapm');
+      const image = await currentImage('tyto');
       const changed = image !== null && image !== run.fromImage;
       steps.push(
         changed

@@ -45,27 +45,27 @@ function tree(dir: string): Record<string, string> {
   return out;
 }
 
-const SENDER = { nodeId: 'a'.repeat(32), name: 'proxy01', hapmVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
+const SENDER = { nodeId: 'a'.repeat(32), name: 'proxy01', tytoVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
 const PRIMARY_CFG = 'global\n    log stdout format raw local0\n\nfrontend https\n    bind :443\n';
 
 beforeEach(() => {
-  base = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-sync-apply-'));
+  base = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-sync-apply-'));
   primary = { haproxy: path.join(base, 'a', 'haproxy'), acme: path.join(base, 'a', 'acme') };
   replica = { haproxy: path.join(base, 'b', 'haproxy'), acme: path.join(base, 'b', 'acme') };
 
   write(primary.haproxy, 'haproxy.cfg', PRIMARY_CFG);
   write(primary.haproxy, 'certs/example.org.pem', 'CERT vom Hauptknoten');
   write(primary.haproxy, 'errors/404.http', 'Seite vom Hauptknoten');
-  write(primary.haproxy, 'hapm-geo/de.lst', '203.0.113.0/24\n');
+  write(primary.haproxy, 'tyto-geo/de.lst', '203.0.113.0/24\n');
   write(primary.acme, 'account.conf', "SAVED_CF_Token='geheim'\n");
   write(primary.acme, 'example.org_ecc/example.org.conf', "Le_Domain='example.org'\n");
   write(primary.acme, 'acme.sh', 'acme.sh des Hauptknotens');
 
   write(replica.haproxy, 'haproxy.cfg', 'global\n    # alter Stand des Folgeknotens\n');
-  write(replica.haproxy, 'certs/000-hapm-default.pem', 'Platzhalter');
+  write(replica.haproxy, 'certs/000-tyto-default.pem', 'Platzhalter');
   write(replica.haproxy, 'certs/alt.example.pem', 'gibt es beim Hauptknoten nicht mehr');
   write(replica.haproxy, 'errors/404.http', 'alte Seite');
-  write(replica.haproxy, 'hapm-geo/de.lst', '');
+  write(replica.haproxy, 'tyto-geo/de.lst', '');
   write(replica.haproxy, 'haproxy.cfg.backup-20261126-101500', 'Sicherungskopie von hier');
   write(replica.acme, 'acme.sh', 'acme.sh dieses Knotens');
   write(replica.acme, 'dnsapi/dns_cf.sh', 'Hook dieses Knotens');
@@ -96,11 +96,11 @@ describe('ein Paket anwenden', () => {
     expect(result.changed).toBe(true);
     expect(read(replica.haproxy, 'haproxy.cfg')).toBe(PRIMARY_CFG);
     expect(read(replica.haproxy, 'certs/example.org.pem')).toBe('CERT vom Hauptknoten');
-    expect(read(replica.haproxy, 'hapm-geo/de.lst')).toBe('203.0.113.0/24\n');
+    expect(read(replica.haproxy, 'tyto-geo/de.lst')).toBe('203.0.113.0/24\n');
     expect(read(replica.acme, 'example.org_ecc/example.org.conf')).toBe("Le_Domain='example.org'\n");
     // Was der Hauptknoten nicht mehr hat, gibt es hier auch nicht mehr.
     expect(read(replica.haproxy, 'certs/alt.example.pem')).toBeNull();
-    expect(read(replica.haproxy, 'certs/000-hapm-default.pem')).toBeNull();
+    expect(read(replica.haproxy, 'certs/000-tyto-default.pem')).toBeNull();
   });
 
   it('lässt liegen, was jeder Knoten selbst führt', async () => {
@@ -113,7 +113,7 @@ describe('ein Paket anwenden', () => {
   it('räumt hinter sich auf', async () => {
     await applyUnpacked(bundleOf(), deps());
     for (const dir of [replica.haproxy, replica.acme]) {
-      expect(fs.readdirSync(dir).filter((name) => name.startsWith('.hapm-sync'))).toEqual([]);
+      expect(fs.readdirSync(dir).filter((name) => name.startsWith('.tyto-sync'))).toEqual([]);
     }
   });
 
@@ -207,7 +207,7 @@ describe('wenn es scheitert, gilt wieder der alte Stand', () => {
     );
     expect(result.ok).toBe(false);
     expect(tree(replica.haproxy)).toEqual(before);
-    expect(fs.readdirSync(replica.haproxy).filter((name) => name.startsWith('.hapm-sync'))).toEqual([]);
+    expect(fs.readdirSync(replica.haproxy).filter((name) => name.startsWith('.tyto-sync'))).toEqual([]);
   });
 
   it('meldet den Fingerabdruck des alten Stands', async () => {
@@ -223,13 +223,13 @@ describe('ein Abbruch mitten im Tausch', () => {
     const unpacked = bundleOf();
     stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
     swapIn('haproxy', replica.haproxy);
-    expect(fs.existsSync(path.join(replica.haproxy, '.hapm-sync-old'))).toBe(true);
+    expect(fs.existsSync(path.join(replica.haproxy, '.tyto-sync-old'))).toBe(true);
 
     const result = await applyUnpacked(bundleOf(), deps());
     expect(result.ok).toBe(true);
     expect(result.steps[0]).toMatchObject({ label: 'Abgebrochenen Abgleich zurückgenommen', ok: true });
     expect(read(replica.haproxy, 'haproxy.cfg')).toBe(PRIMARY_CFG);
-    expect(fs.existsSync(path.join(replica.haproxy, '.hapm-sync-old'))).toBe(false);
+    expect(fs.existsSync(path.join(replica.haproxy, '.tyto-sync-old'))).toBe(false);
   });
 
   it('stellt beim Start den alten Stand wieder her', () => {

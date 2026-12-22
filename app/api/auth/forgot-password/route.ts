@@ -24,7 +24,7 @@ import { assertDataWritable } from '@/lib/sync/role';
  *    Mail an einen echten Posteingang.
  *  - **Ohne Adresse von Tyto oder ohne SMTP-Konto geht es nicht.** Das sagt die
  *    Route offen, es ist eine Auskunft über die Installation und nicht über
- *    ein Konto. Der Weg ist dann `hapm-admin reset-password` auf dem Server.
+ *    ein Konto. Der Weg ist dann `tyto-admin reset-password` auf dem Server.
  */
 const WINDOW_MS = 15 * 60 * 1000;
 const TOO_MANY = msg('Zu viele Anfragen. Bitte warten Sie 15 Minuten.');
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const [settings, mail] = await Promise.all([getSettings(), mailConfigured()]);
     if (!settings.publicUrl || !mail) {
       throw new ApiError(
-        msg('Das Zurücksetzen per E-Mail ist auf dieser Installation nicht eingerichtet. Ein neues Passwort setzt auf dem Server: docker exec -it hapm hapm-admin reset-password <e-mail>'),
+        msg('Das Zurücksetzen per E-Mail ist auf dieser Installation nicht eingerichtet. Ein neues Passwort setzt auf dem Server: docker exec -it tyto tyto-admin reset-password <e-mail>'),
         409
       );
     }

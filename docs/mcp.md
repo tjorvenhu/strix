@@ -5,7 +5,7 @@ Sprachmodell (Claude Code, Claude Desktop, claude.ai, jeder andere MCP-Client)
 Tyto mit denselben Möglichkeiten wie die interne API: den Reverse-Proxy
 ([Reverse-Proxy-API](reverse-proxy-api.md)) und alles Weitere, was sich
 automatisieren lässt, etwa Updates, Sicherung und Einstellungen
-([`hapm-api.md`](hapm-api.md)). Nur als Werkzeuge statt als HTTP-Endpunkte.
+([`tyto-api.md`](tyto-api.md)). Nur als Werkzeuge statt als HTTP-Endpunkte.
 
 Der erste Teil ist die Anleitung für den, der einen Client verbindet. Der
 zweite („Für den, der den Server ändert") sagt, warum er so gebaut ist.
@@ -20,14 +20,14 @@ Adresse des Endpunkts und für jeden Client die fertige Konfiguration zum
 Kopieren.
 
 Die Adresse ist die Adresse von Tyto aus den Einstellungen (**Allgemein**,
-`publicUrl`) mit `/api/mcp` dahinter, etwa `https://hapm.example.org/api/mcp`.
+`publicUrl`) mit `/api/mcp` dahinter, etwa `https://tyto.example.org/api/mcp`.
 Ist dort nichts eingetragen, zeigt die Seite einen Hinweis statt einer Adresse.
 
 **Claude Code**
 
 ```bash
-claude mcp add --scope user --transport http hapm https://hapm.example.org/api/mcp \
-  --header "Authorization: Bearer hapm_…"
+claude mcp add --scope user --transport http tyto https://tyto.example.org/api/mcp \
+  --header "Authorization: Bearer tyto_…"
 ```
 
 `--scope user`, weil ohne Angabe `local` gilt: der Server stünde dann nur im
@@ -41,10 +41,10 @@ Form):
 ```json
 {
   "mcpServers": {
-    "hapm": {
+    "tyto": {
       "type": "http",
-      "url": "https://hapm.example.org/api/mcp",
-      "headers": { "Authorization": "Bearer ${HAPM_TOKEN}" }
+      "url": "https://tyto.example.org/api/mcp",
+      "headers": { "Authorization": "Bearer ${TYTO_TOKEN}" }
     }
   }
 }
@@ -52,7 +52,7 @@ Form):
 
 **Claude Desktop und claude.ai**: unter Connectors einen eigenen Connector
 („Custom connector") anlegen, als Adresse die von oben, unter „Request
-headers" `Authorization: Bearer hapm_…`, ohne OAuth. Die Verbindung kommt dann
+headers" `Authorization: Bearer tyto_…`, ohne OAuth. Die Verbindung kommt dann
 **aus der Cloud von Anthropic**, nicht vom eigenen Rechner. Daraus folgen zwei
 Bedingungen: Tyto muss aus dem Internet über HTTPS auf Port 443 erreichbar
 sein (eine als „intern" eingerichtete Installation ist es meist nicht), und
@@ -66,10 +66,10 @@ braucht.
 ```json
 {
   "mcpServers": {
-    "hapm": {
+    "tyto": {
       "command": "npx",
-      "args": ["mcp-remote", "https://hapm.example.org/api/mcp", "--header", "Authorization:${HAPM_AUTH}"],
-      "env": { "HAPM_AUTH": "Bearer hapm_…" }
+      "args": ["mcp-remote", "https://tyto.example.org/api/mcp", "--header", "Authorization:${TYTO_AUTH}"],
+      "env": { "TYTO_AUTH": "Bearer tyto_…" }
     }
   }
 }
@@ -115,7 +115,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `get_traffic_stats` | lesen | Summen und meistbesuchte Ziele aus der Statistik |
 | `list_dns_zones` | lesen | angebundene Zonen und ob ihr Zugang gerade geht |
 | `get_updates` | lesen | Stand je Bestandteil, letzte Läufe; `check: true` fragt vorher die Registries |
-| `start_update` | schreiben | Update von `haproxy`, `hapm` oder `acme` → `runId` |
+| `start_update` | schreiben | Update von `haproxy`, `tyto` oder `acme` → `runId` |
 | `get_update_run` | lesen | Stand eines Update-Laufs, mit `waitSeconds` |
 | `get_backup` | lesen | Einstellungen, Läufe, Archive der Sicherung |
 | `update_backup_settings` | schreiben | Teil-Patch der Sicherung |

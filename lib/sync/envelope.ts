@@ -22,7 +22,7 @@
  *
  * ── Die Kopfzeile ──
  *
- * `X-Hapm-Sync: v1;<zeit>;<einmalwert>;<art>;<länge>;<mac>`. Der MAC geht über
+ * `X-Tyto-Sync: v1;<zeit>;<einmalwert>;<art>;<länge>;<mac>`. Der MAC geht über
  * alle Felder davor. Er steht in der Kopfzeile und nicht nur im Rumpf, damit
  * der Empfänger einen Fremden abweist, bevor er einen Rumpf von vielen
  * Megabyte liest: GCM sagt erst am Ende, ob etwas stimmt. Die Länge ist mit
@@ -40,12 +40,14 @@
  * nachrechnen kann.
  */
 
+import { OLD_NAME } from '@/bin/legacy-name.mjs';
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
 
-/** Erkennbar wie ein API-Key (`hapm_`), aber nicht mit ihm zu verwechseln. */
-export const PAIRING_PREFIX = 'hapmsync_';
+/** Erkennbar wie ein API-Key (`tyto_`), aber nicht mit ihm zu verwechseln. */
+export const PAIRING_PREFIX = 'tytosync_';
 const PAIRING_BYTES = 32;
-const PAIRING_FORM = /^hapmsync_[A-Za-z0-9_-]{43}$/;
+/** Ein Schlüssel von vor der Umbenennung gilt weiter: beide Knoten kennen ihn schon. */
+const PAIRING_FORM = new RegExp(`^(tyto|${OLD_NAME})sync_[A-Za-z0-9_-]{43}$`);
 
 export function generatePairingKey(): string {
   return `${PAIRING_PREFIX}${randomBytes(PAIRING_BYTES).toString('base64url')}`;
@@ -55,7 +57,7 @@ export function isPairingKey(value: unknown): value is string {
   return typeof value === 'string' && PAIRING_FORM.test(value);
 }
 
-export const SYNC_HEADER = 'x-hapm-sync';
+export const SYNC_HEADER = 'x-tyto-sync';
 const VERSION = 'v1';
 
 /** So weit dürfen die Uhren zweier Knoten auseinanderliegen. */
@@ -78,7 +80,7 @@ interface Keys {
 
 function deriveKeys(pairingKey: string): Keys {
   const secret = Buffer.from(pairingKey, 'utf8');
-  const salt = Buffer.from('hapm-sync-v1', 'utf8');
+  const salt = Buffer.from('tyto-sync-v1', 'utf8');
   const derive = (info: string) => Buffer.from(hkdfSync('sha256', secret, salt, Buffer.from(info, 'utf8'), 32));
   return { mac: derive('header'), request: derive('request'), response: derive('response') };
 }
@@ -93,7 +95,7 @@ export interface EnvelopeHeader {
 }
 
 function canonical(header: Pick<EnvelopeHeader, 'ts' | 'nonce' | 'kind' | 'length'>): string {
-  return `hapm-sync ${VERSION}\n${header.ts}\n${header.nonce}\n${header.kind}\n${header.length}`;
+  return `tyto-sync ${VERSION}\n${header.ts}\n${header.nonce}\n${header.kind}\n${header.length}`;
 }
 
 function macOf(keys: Keys, header: Pick<EnvelopeHeader, 'ts' | 'nonce' | 'kind' | 'length'>): string {
@@ -117,7 +119,7 @@ function decrypt(key: Buffer, aad: string, body: Buffer): Buffer {
 }
 
 export interface SealedRequest {
-  /** Der Wert der Kopfzeile `X-Hapm-Sync`. */
+  /** Der Wert der Kopfzeile `X-Tyto-Sync`. */
   header: string;
   body: Buffer;
   /** Der Einmalwert: an ihn ist die Antwort gebunden. */
@@ -165,7 +167,7 @@ export function openRequest(pairingKey: string, header: EnvelopeHeader, body: Bu
 }
 
 function responseAad(nonce: string): string {
-  return `hapm-sync ${VERSION}\nresponse\n${nonce}`;
+  return `tyto-sync ${VERSION}\nresponse\n${nonce}`;
 }
 
 /** Die Antwort, gebunden an den Einmalwert der Anfrage: sie passt zu keiner anderen. */

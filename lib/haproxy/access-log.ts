@@ -123,8 +123,8 @@ export const MAX_LINE_LIMIT = 2_000_000;
 const IP_LIMIT = 3000;
 const PATH_LIMIT = 100;
 
-const MARK_IPS = '__HAPM_IPS__';
-const MARK_PATHS = '__HAPM_PATHS__';
+const MARK_IPS = '__TYTO_IPS__';
+const MARK_PATHS = '__TYTO_PATHS__';
 
 /**
  * Das awk-Programm.

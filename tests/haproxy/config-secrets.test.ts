@@ -13,8 +13,8 @@ describe('maskSecrets', () => {
       for (const secret of Object.values(lock)) expect(line).not.toContain(secret);
     }
     // Woran man die Regel erkennt, bleibt stehen.
-    expect(lines[0]).toBe('acl pass_app req.cook(hapm_lock_app) -m str ***');
-    expect(lines.join('\n')).toContain('file /etc/haproxy/hapm-lock/lock.html');
+    expect(lines[0]).toBe('acl pass_app req.cook(tyto_lock_app) -m str ***');
+    expect(lines.join('\n')).toContain('file /etc/haproxy/tyto-lock/lock.html');
   });
 
   it('blendet den Schlüssel der Bot-Prüfung aus und lässt die Regeln sonst stehen', () => {
@@ -55,7 +55,7 @@ describe('maskSecrets', () => {
     const text = renderBaseConfig({ ipv6: true, errorStatuses: [404, 503] });
     for (const line of text.split('\n')) expect(maskSecrets(line)).toBe(line);
     for (const line of [
-      '    server server1 10.0.0.5:8443 check ssl verify required ca-file /etc/haproxy/hapm-ca/intern-root.pem',
+      '    server server1 10.0.0.5:8443 check ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem',
       '    acl host_app hdr(host) -i app.example.org',
       '    http-response set-header Strict-Transport-Security "max-age=31536000; includeSubDomains"',
       '    use_backend app if host_app',

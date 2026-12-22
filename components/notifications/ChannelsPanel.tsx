@@ -178,7 +178,7 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
                   return (
                     <tr key={channel.id}>
                       <td data-label="primary">
-                        <div className="hapm-channel-name">
+                        <div className="tyto-channel-name">
                           <strong>{channel.name}</strong>
                           <span className="form-hint">{t(channelKindInfo(channel.kind).label)}</span>
                           <span className="form-hint">
@@ -190,7 +190,7 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
                         </div>
                       </td>
                       <td data-label={t('Zustand')}>
-                        <div className="hapm-channel-state">
+                        <div className="tyto-channel-state">
                           <span
                             className={`badge-status ${state.tone}`}
                             data-tooltip={channel.last ? formatDateTime(channel.last.at, locale) : undefined}
@@ -221,7 +221,7 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
                         </label>
                       </td>
                       <td data-label="actions">
-                        <div className="actions hapm-actions-end">
+                        <div className="actions tyto-actions-end">
                           <button
                             className="btn btn-secondary btn-sm"
                             type="button"

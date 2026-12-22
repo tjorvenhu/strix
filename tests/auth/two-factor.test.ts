@@ -16,15 +16,15 @@ const DAY = 24 * 60 * 60 * 1000;
 
 beforeAll(async () => {
   // Der Schlüssel der Signatur kommt aus `secrets()`, und die legen ihre Datei im Datenverzeichnis an.
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-2fa-'));
-  process.env.HAPM_DATA_DIR = dataDir;
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-2fa-'));
+  process.env.TYTO_DATA_DIR = dataDir;
   twoFactor = await import('@/lib/two-factor');
   // Der Import zieht den Anmeldedienst mit: unter der Last der ganzen Suite dauert er länger als zehn Sekunden.
 }, 60_000);
 
 afterAll(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
-  delete process.env.HAPM_DATA_DIR;
+  delete process.env.TYTO_DATA_DIR;
 });
 
 describe('Nachweis des zweiten Faktors', () => {

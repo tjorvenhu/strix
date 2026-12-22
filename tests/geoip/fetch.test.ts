@@ -25,7 +25,7 @@ let geoip: Fetch;
 let store: Store;
 let dir: string;
 
-const SCHEMA = `hapm_test_geoip_${process.pid}`;
+const SCHEMA = `tyto_test_geoip_${process.pid}`;
 const describeWithDatabase = TEST_DATABASE_URL ? describe : describe.skip;
 if (!TEST_DATABASE_URL) announceSkip('tests/geoip/fetch');
 
@@ -59,12 +59,12 @@ function at(iso: string): void {
 }
 
 function forgetProcessMemory(): void {
-  delete (globalThis as { __hapmGeoipRefresh?: unknown }).__hapmGeoipRefresh;
+  delete (globalThis as { __tytoGeoipRefresh?: unknown }).__tytoGeoipRefresh;
 }
 
 beforeAll(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-geoip-'));
-  process.env.HAPM_DATA_DIR = dir;
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-geoip-'));
+  process.env.TYTO_DATA_DIR = dir;
   if (TEST_DATABASE_URL) await createTestSchema(SCHEMA);
   geoip = await import('@/lib/geoip/fetch');
   store = await import('@/lib/geoip/store');

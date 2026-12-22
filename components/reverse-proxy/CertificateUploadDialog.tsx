@@ -129,7 +129,7 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
               spellCheck={false}
               autoComplete="off"
             />
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => certFile.current?.click()}>
                 <FileUp size={14} />
                 {t('Aus Datei laden')}
@@ -164,7 +164,7 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
               spellCheck={false}
               autoComplete="off"
             />
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => keyFile.current?.click()}>
                 <FileUp size={14} />
                 {t('Aus Datei laden')}

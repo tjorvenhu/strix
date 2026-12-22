@@ -10,9 +10,9 @@
 Create domains, certificates and redirects in your browser.<br>
 Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself, CrowdSec as a WAF on request.
 
-[![Build](https://github.com/tjorvenhu/HAPM/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/tjorvenhu/HAPM/actions/workflows/image.yml)
+[![Build](https://github.com/tjorvenhu/tyto/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/tjorvenhu/tyto/actions/workflows/image.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
-[![Image](https://img.shields.io/badge/ghcr.io-tjorvenhu%2Fhapm-2a7d5f?logo=docker&logoColor=white)](https://github.com/tjorvenhu/HAPM/pkgs/container/hapm)
+[![Image](https://img.shields.io/badge/ghcr.io-tjorvenhu%2Ftyto-2a7d5f?logo=docker&logoColor=white)](https://github.com/tjorvenhu/tyto/pkgs/container/tyto)
 ![Platforms](https://img.shields.io/badge/platform-linux%2Famd64%20%7C%20linux%2Farm64-555)
 ![HAProxy](https://img.shields.io/badge/HAProxy-LTS-1f6feb)
 
@@ -33,7 +33,7 @@ Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself, CrowdS
 
 ## Contents
 
-- [What is Tyto?](#what-is-hapm)
+- [What is Tyto?](#what-is-tyto)
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Installation](#installation)
@@ -57,8 +57,8 @@ Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself, CrowdS
 
 ## What is Tyto?
 
-> This project used to be called HAPM. The image, containers, folders and environment
-> variables are still named `hapm`, so existing installations keep working.
+> This project used to be called Tyto. The image, containers, folders and environment
+> variables are still named `tyto`, so existing installations keep working.
 
 Tyto is a web interface for [HAProxy](https://www.haproxy.org). It runs as a
 small Docker stack on the server that should be your reverse proxy. In the
@@ -156,8 +156,8 @@ has HAProxy check it, reloads and fetches the certificates.
 On a Linux server with Docker, as root:
 
 ```bash
-mkdir -p /opt/hapm && cd /opt/hapm
-curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/HAPM/main/docker-compose.yml
+mkdir -p /opt/tyto && cd /opt/tyto
+curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/tyto/main/docker-compose.yml
 docker compose up -d
 ```
 
@@ -230,13 +230,13 @@ curl -fsSL https://get.docker.com | sh
 **2. Create a folder for Tyto** and change into it:
 
 ```bash
-mkdir -p /opt/hapm && cd /opt/hapm
+mkdir -p /opt/tyto && cd /opt/tyto
 ```
 
 **3. Download `docker-compose.yml`:**
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/HAPM/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/tjorvenhu/tyto/main/docker-compose.yml
 ```
 
 <details>
@@ -246,51 +246,51 @@ Create the file with `nano docker-compose.yml` and paste this. The full
 version with comments is [`docker-compose.yml`](docker-compose.yml).
 
 ```yaml
-name: hapm
+name: tyto
 
 services:
-  hapm:
-    image: ${HAPM_IMAGE:-ghcr.io/tjorvenhu/hapm:latest}
-    container_name: hapm
+  tyto:
+    image: ${TYTO_IMAGE:-ghcr.io/tjorvenhu/tyto:latest}
+    container_name: tyto
     restart: unless-stopped
     network_mode: host
     environment:
-      PORT: ${HAPM_PORT:-7080}
-      HOSTNAME: ${HAPM_BIND:-0.0.0.0}
+      PORT: ${TYTO_PORT:-7080}
+      HOSTNAME: ${TYTO_BIND:-0.0.0.0}
       TZ: ${TZ:-Europe/Berlin}
-      HAPM_ACME_SERVER: ${HAPM_ACME_SERVER:-letsencrypt}
-      HAPM_COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
-      HAPM_SPOA_PORT: ${HAPM_SPOA_PORT:-7423}
+      TYTO_ACME_SERVER: ${TYTO_ACME_SERVER:-letsencrypt}
+      TYTO_COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
+      TYTO_SPOA_PORT: ${TYTO_SPOA_PORT:-7423}
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - ${HAPM_STORAGE:-./data}/hapm:/data
-      - ${HAPM_STORAGE:-./data}/haproxy:/etc/haproxy
-      - ${HAPM_STORAGE:-./data}/run/haproxy:/run/haproxy
-      - ${HAPM_STORAGE:-./data}/log:/var/log/haproxy
-      - ${HAPM_STORAGE:-./data}/acme:/root/.acme.sh
-      - ${HAPM_STORAGE:-./data}/crowdsec:/crowdsec
-      - ${HAPM_STORAGE:-./data}/run/postgres:/var/run/postgresql
+      - ${TYTO_STORAGE:-./data}/tyto:/data
+      - ${TYTO_STORAGE:-./data}/haproxy:/etc/haproxy
+      - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
+      - ${TYTO_STORAGE:-./data}/log:/var/log/haproxy
+      - ${TYTO_STORAGE:-./data}/acme:/root/.acme.sh
+      - ${TYTO_STORAGE:-./data}/crowdsec:/crowdsec
+      - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
       - /var/run/docker.sock:/var/run/docker.sock
 
   postgres:
     image: postgres:17-alpine
-    container_name: hapm-postgres
+    container_name: tyto-postgres
     restart: unless-stopped
     network_mode: none
     command: >-
       postgres -c listen_addresses='' -c shared_buffers=32MB -c max_connections=20
       -c max_worker_processes=4 -c max_parallel_workers=0 -c autovacuum_max_workers=1 -c jit=off
     environment:
-      POSTGRES_DB: hapm
-      POSTGRES_USER: hapm
+      POSTGRES_DB: tyto
+      POSTGRES_USER: tyto
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
-      - ${HAPM_STORAGE:-./data}/postgres:/var/lib/postgresql/data
-      - ${HAPM_STORAGE:-./data}/run/postgres:/var/run/postgresql
+      - ${TYTO_STORAGE:-./data}/postgres:/var/lib/postgresql/data
+      - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hapm -d hapm"]
+      test: ["CMD-SHELL", "pg_isready -U tyto -d tyto"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -298,17 +298,17 @@ services:
 
   haproxy:
     image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
-    container_name: hapm-haproxy
+    container_name: tyto-haproxy
     restart: unless-stopped
     network_mode: host
     user: root
     command: ["haproxy", "-f", "/etc/haproxy/haproxy.cfg", "-S", "/run/haproxy/master.sock"]
     depends_on:
-      hapm:
+      tyto:
         condition: service_healthy
     volumes:
-      - ${HAPM_STORAGE:-./data}/haproxy:/etc/haproxy:ro
-      - ${HAPM_STORAGE:-./data}/run/haproxy:/run/haproxy
+      - ${TYTO_STORAGE:-./data}/haproxy:/etc/haproxy:ro
+      - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
     ulimits:
       nofile:
         soft: 65536
@@ -321,20 +321,20 @@ services:
 
   crowdsec:
     image: ${CROWDSEC_IMAGE:-crowdsecurity/crowdsec:v1.8.3}
-    container_name: hapm-crowdsec
+    container_name: tyto-crowdsec
     restart: unless-stopped
     profiles: [crowdsec]
     environment:
       TZ: ${TZ:-Europe/Berlin}
       COLLECTIONS: crowdsecurity/haproxy crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
     depends_on:
-      hapm:
+      tyto:
         condition: service_healthy
     volumes:
-      - ${HAPM_STORAGE:-./data}/crowdsec/config:/etc/crowdsec
-      - ${HAPM_STORAGE:-./data}/crowdsec/data:/var/lib/crowdsec/data
-      - ${HAPM_STORAGE:-./data}/crowdsec/secrets:/run/secrets:ro
-      - ${HAPM_STORAGE:-./data}/log:/var/log/haproxy:ro
+      - ${TYTO_STORAGE:-./data}/crowdsec/config:/etc/crowdsec
+      - ${TYTO_STORAGE:-./data}/crowdsec/data:/var/lib/crowdsec/data
+      - ${TYTO_STORAGE:-./data}/crowdsec/secrets:/run/secrets:ro
+      - ${TYTO_STORAGE:-./data}/log:/var/log/haproxy:ro
     logging:
       driver: json-file
       options:
@@ -343,15 +343,15 @@ services:
 
   crowdsec-bouncer:
     image: ${CROWDSEC_BOUNCER_IMAGE:-crowdsecurity/spoa-bouncer:v0.3.1}
-    container_name: hapm-crowdsec-bouncer
+    container_name: tyto-crowdsec-bouncer
     restart: unless-stopped
     profiles: [crowdsec]
     depends_on:
       - crowdsec
     ports:
-      - "127.0.0.1:${HAPM_SPOA_PORT:-7423}:7423"
+      - "127.0.0.1:${TYTO_SPOA_PORT:-7423}:7423"
     volumes:
-      - ${HAPM_STORAGE:-./data}/crowdsec/bouncer:/etc/crowdsec/bouncers:ro
+      - ${TYTO_STORAGE:-./data}/crowdsec/bouncer:/etc/crowdsec/bouncers:ro
     logging:
       driver: json-file
       options:
@@ -365,7 +365,7 @@ services:
 For example, a different port for the web interface:
 
 ```bash
-echo "HAPM_PORT=9000" > .env
+echo "TYTO_PORT=9000" > .env
 ```
 
 All values are listed under [Configuration](#configuration).
@@ -383,14 +383,14 @@ takes about a minute. To check that everything runs:
 docker compose ps
 ```
 
-All containers should show `running`, and `hapm` also `healthy`. That is three
+All containers should show `running`, and `tyto` also `healthy`. That is three
 containers, five with CrowdSec.
 
 **6. Open it in your browser:** `http://<server-ip>:7080`. Continue with
 [First steps](#first-steps).
 
 > [!NOTE]
-> All data then lives in `/opt/hapm/data`: configuration, certificates and
+> All data then lives in `/opt/tyto/data`: configuration, certificates and
 > database. Back up this folder and you have everything.
 
 ### Option 2: Install script
@@ -400,7 +400,7 @@ missing, checks ports 80 and 443, downloads `docker-compose.yml` and starts
 Tyto. As root:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh
 ```
 
 At the end it prints the address of the web interface. Running it again
@@ -411,20 +411,20 @@ updates Tyto without touching data or settings.
 
 | Option | Variable | Default | Meaning |
 |---|---|---|---|
-| `--dir DIR` | `HAPM_DIR` | `/opt/hapm` | Installation folder |
-| `--storage DIR` | `HAPM_STORAGE` | `<dir>/data` | Data folder, for example on a separate disk |
-| `--port PORT` | `HAPM_PORT` | `7080` | Port of the web interface |
-| `--image IMAGE` | `HAPM_IMAGE` | `ghcr.io/tjorvenhu/hapm:latest` | A different Tyto image |
-| `--force` | `HAPM_FORCE=1` | | Start even if port 80 or 443 is in use |
-| `--yes` | `HAPM_YES=1` | | Do not ask, use the defaults |
-| `--crowdsec` | `HAPM_CROWDSEC=1` | | Also install CrowdSec (experimental), see [CrowdSec (WAF)](#crowdsec-waf) |
-| `--no-crowdsec` | `HAPM_CROWDSEC=0` | | Remove CrowdSec from the stack again |
+| `--dir DIR` | `TYTO_DIR` | `/opt/tyto` | Installation folder |
+| `--storage DIR` | `TYTO_STORAGE` | `<dir>/data` | Data folder, for example on a separate disk |
+| `--port PORT` | `TYTO_PORT` | `7080` | Port of the web interface |
+| `--image IMAGE` | `TYTO_IMAGE` | `ghcr.io/tjorvenhu/tyto:latest` | A different Tyto image |
+| `--force` | `TYTO_FORCE=1` | | Start even if port 80 or 443 is in use |
+| `--yes` | `TYTO_YES=1` | | Do not ask, use the defaults |
+| `--crowdsec` | `TYTO_CROWDSEC=1` | | Also install CrowdSec (experimental), see [CrowdSec (WAF)](#crowdsec-waf) |
+| `--no-crowdsec` | `TYTO_CROWDSEC=0` | | Remove CrowdSec from the stack again |
 | `--uninstall` | | | Remove Tyto again, see [Uninstall](#uninstall) |
 
 Example with options:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh -s -- --dir /srv/hapm --port 9000
+curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh -s -- --dir /srv/tyto --port 9000
 ```
 
 The first installation decides where the data lives. Running the script again
@@ -438,8 +438,8 @@ Tyto is a regular Compose stack. Create a new stack in your UI and paste the
 contents of [`docker-compose.yml`](docker-compose.yml).
 
 > [!IMPORTANT]
-> Set the variable `HAPM_STORAGE` to a fixed path, for example
-> `/opt/hapm/data`. Without it, the UI stores the data relative to its own
+> Set the variable `TYTO_STORAGE` to a fixed path, for example
+> `/opt/tyto/data`. Without it, the UI stores the data relative to its own
 > working folder, where it is hard to find and to back up.
 
 ### Corporate networks: firewall and proxy
@@ -463,7 +463,7 @@ Plus DNS (53), NTP (123 UDP), if mail is set up, the SMTP server (587 or
 SIEM. Allow hosts by name, not by IP address: they sit behind CDNs with
 changing addresses.
 
-Behind a proxy, the Docker engine needs it for the images, and the `hapm` and
+Behind a proxy, the Docker engine needs it for the images, and the `tyto` and
 `crowdsec` containers need it for their own requests. Tyto only honors
 `HTTPS_PROXY` together with `NODE_USE_ENV_PROXY=1`. The full list with the
 purpose of each host and the proxy setup is in
@@ -481,7 +481,7 @@ After the start, `http://<server-ip>:7080` opens the wizard. It has seven steps:
 | **3. DNS** | Cloudflare or Hetzner with an API token, your own name server with a TSIG key (RFC 2136) or Infoblox: then Tyto creates DNS records itself. Or **your own DNS server**: Tyto tells you every record to set yourself |
 | **4. Certificates** | **Let's Encrypt** (default), **your own ACME server** with a directory URL, for example step-ca on your network, or **upload**: Tyto requests nothing, you upload certificate and key |
 | **5. Email** | The SMTP account Tyto sends email through: for passkeys, "Forgot password" and notifications. Can be skipped and set up later under "Notifications" |
-| **6. Web interface address** | The domain for Tyto itself, for example `hapm.example.org`. Tyto shows the required DNS record and creates it at the provider if one is connected |
+| **6. Web interface address** | The domain for Tyto itself, for example `tyto.example.org`. Tyto shows the required DNS record and creates it at the provider if one is connected |
 | **7. Set up** | Tyto issues the certificate and adds itself as a target. Afterwards the web interface is reachable over HTTPS |
 
 When you then open Tyto at its own address for the first time, a dialog offers to set up a passkey or a second factor. Only there, because your password manager then saves the sign-in for the right address.
@@ -494,7 +494,7 @@ group. If you skipped the wizard, create a group there first.
 
 > [!TIP]
 > To try things out without using your Let's Encrypt rate limits, set
-> `HAPM_ACME_SERVER=letsencrypt_test` in `.env`. The certificates are not
+> `TYTO_ACME_SERVER=letsencrypt_test` in `.env`. The certificates are not
 > trusted then, but every step can be tested.
 
 ## Configuration
@@ -505,15 +505,15 @@ After a change: `docker compose up -d`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HAPM_PORT` | `7080` | Port of the web interface |
-| `HAPM_BIND` | `0.0.0.0` | Address the web interface listens on. With `127.0.0.1` it is only reachable through its domain |
-| `HAPM_STORAGE` | `./data` | Folder for all data on the server |
+| `TYTO_PORT` | `7080` | Port of the web interface |
+| `TYTO_BIND` | `0.0.0.0` | Address the web interface listens on. With `127.0.0.1` it is only reachable through its domain |
+| `TYTO_STORAGE` | `./data` | Folder for all data on the server |
 | `TZ` | `Europe/Berlin` | Time zone for display and scheduled updates |
-| `HAPM_ACME_SERVER` | `letsencrypt` | Default certificate authority: `letsencrypt`, `letsencrypt_test`, `zerossl` or the URL of an ACME directory. An ACME server set under "General" takes precedence |
+| `TYTO_ACME_SERVER` | `letsencrypt` | Default certificate authority: `letsencrypt`, `letsencrypt_test`, `zerossl` or the URL of an ACME directory. An ACME server set under "General" takes precedence |
 | `HAPROXY_IMAGE` | `haproxy:3.4.9` | HAProxy image. Tyto never replaces an image from another repository |
-| `HAPM_IMAGE` | `ghcr.io/tjorvenhu/hapm:latest` | Tyto image |
+| `TYTO_IMAGE` | `ghcr.io/tjorvenhu/tyto:latest` | Tyto image |
 | `COMPOSE_PROFILES` | empty | `crowdsec`: CrowdSec is part of the stack. Without it, Compose neither pulls its images nor creates containers. See [CrowdSec (WAF)](#crowdsec-waf) |
-| `HAPM_SPOA_PORT` | `7423` | Port on which HAProxy reaches the CrowdSec bouncer. Only on `127.0.0.1` |
+| `TYTO_SPOA_PORT` | `7423` | Port on which HAProxy reaches the CrowdSec bouncer. Only on `127.0.0.1` |
 
 Everything else is configured in the web interface, under "Settings" and
 "Access".
@@ -534,10 +534,10 @@ blocks them.
 **Install it along:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh -s -- --crowdsec
+curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh -s -- --crowdsec
 ```
 
-On an existing installation: `sh /opt/hapm/install.sh --crowdsec`. The script
+On an existing installation: `sh /opt/tyto/install.sh --crowdsec`. The script
 writes `COMPOSE_PROFILES=crowdsec` to `.env` and starts the two containers
 along. With options 1 and 3: `COMPOSE_PROFILES=crowdsec` in `.env` or in the
 variables of the stack, then `docker compose up -d`.
@@ -555,7 +555,7 @@ or allow addresses by hand and add rule sets, for example for WordPress.
 |---|---|
 | The images `crowdsecurity/crowdsec` and `crowdsecurity/spoa-bouncer` | Docker pulls them on the first start |
 | Outbound HTTPS to the CrowdSec hub | The rules come from `cdn-hub.crowdsec.net` and `hub-data.crowdsec.net`, see [Corporate networks](#corporate-networks-firewall-and-proxy) |
-| Port `127.0.0.1:7423` free | HAProxy reaches the bouncer there. A different port: `HAPM_SPOA_PORT` |
+| Port `127.0.0.1:7423` free | HAProxy reaches the bouncer there. A different port: `TYTO_SPOA_PORT` |
 | Roughly 100 MB of additional memory | Measured at idle: CrowdSec about 75 MB, the bouncer about 10 MB. More with the OWASP rules |
 | HAProxy 2.4 or newer | The bundled image meets this |
 
@@ -576,7 +576,7 @@ an installation switches it off after the update:
   "General". It then stays on.
 - **Update with `install.sh`:** the script removes both containers, and Tyto
   then takes CrowdSec out of `haproxy.cfg` by itself. To keep it:
-  `sh /opt/hapm/install.sh --crowdsec`.
+  `sh /opt/tyto/install.sh --crowdsec`.
 
 In both cases, bans, allowlist and rules stay in `data/crowdsec/` and apply
 again as soon as CrowdSec runs.
@@ -587,7 +587,7 @@ CrowdSec everywhere. Bans, allowlist and rules stay stored. Switch it on again
 under "General".
 
 **Remove it entirely later:** switch it off in the web interface, then
-`sh /opt/hapm/install.sh --no-crowdsec`. This takes `crowdsec` out of
+`sh /opt/tyto/install.sh --no-crowdsec`. This takes `crowdsec` out of
 `COMPOSE_PROFILES` in `.env` and removes both containers. To add it back:
 `sh install.sh --crowdsec`.
 Details on architecture, limits and troubleshooting are in
@@ -605,8 +605,8 @@ statistics and DNS zones.
 2. Connect your client, for Claude Code for example:
 
    ```bash
-   claude mcp add --scope user --transport http hapm https://hapm.example.org/api/mcp \
-     --header "Authorization: Bearer hapm_…"
+   claude mcp add --scope user --transport http tyto https://tyto.example.org/api/mcp \
+     --header "Authorization: Bearer tyto_…"
    ```
 
 Ready-made configurations for other clients are on the same page in Tyto, ready
@@ -631,11 +631,11 @@ flowchart LR
     Admin([You in the browser]) -->|7080 or via its own domain| Tyto
 
     subgraph Server["Your server"]
-        HAProxy["hapm-haproxy<br/>official HAProxy image"]
-        Tyto["hapm<br/>web interface, acme.sh"]
-        Postgres[("hapm-postgres<br/>no network")]
-        Bouncer["hapm-crowdsec-bouncer"]
-        CrowdSec["hapm-crowdsec<br/>WAF, blocks"]
+        HAProxy["tyto-haproxy<br/>official HAProxy image"]
+        Tyto["tyto<br/>web interface, acme.sh"]
+        Postgres[("tyto-postgres<br/>no network")]
+        Bouncer["tyto-crowdsec-bouncer"]
+        CrowdSec["tyto-crowdsec<br/>WAF, blocks"]
         Data[("data/")]
     end
 
@@ -651,18 +651,18 @@ flowchart LR
 
 | Container | Role |
 |---|---|
-| `hapm` | The web interface. Writes `haproxy.cfg`, fetches certificates with acme.sh, collects statistics |
-| `hapm-haproxy` | The official HAProxy image. Accepts traffic on ports 80 and 443 |
-| `hapm-postgres` | The database: accounts, settings, history. No network, reachable only through a Unix socket |
-| `hapm-crowdsec` | CrowdSec (experimental, on request): WAF, reads the HAProxy log, keeps blocks and allowlist |
-| `hapm-crowdsec-bouncer` | Takes the questions from HAProxy and passes them to CrowdSec. Not reachable from outside |
+| `tyto` | The web interface. Writes `haproxy.cfg`, fetches certificates with acme.sh, collects statistics |
+| `tyto-haproxy` | The official HAProxy image. Accepts traffic on ports 80 and 443 |
+| `tyto-postgres` | The database: accounts, settings, history. No network, reachable only through a Unix socket |
+| `tyto-crowdsec` | CrowdSec (experimental, on request): WAF, reads the HAProxy log, keeps blocks and allowlist |
+| `tyto-crowdsec-bouncer` | Takes the questions from HAProxy and passes them to CrowdSec. Not reachable from outside |
 
 <details>
 <summary><b>What is inside <code>data/</code></b></summary>
 
 | Subfolder | Contents |
 |---|---|
-| `hapm/` | Keys and secrets of Tyto. The key in there must never change |
+| `tyto/` | Keys and secrets of Tyto. The key in there must never change |
 | `haproxy/` | `haproxy.cfg`, certificates, error pages |
 | `acme/` | acme.sh with account and renewal entries |
 | `postgres/` | The database |
@@ -698,7 +698,7 @@ install script again instead, for CrowdSec with `--crowdsec`, see [CrowdSec (WAF
 Manually:
 
 ```bash
-cd /opt/hapm
+cd /opt/tyto
 docker compose pull && docker compose up -d
 ```
 
@@ -730,32 +730,32 @@ restores it if a step fails.
 <summary><b>Manually</b>, when Tyto is not running</summary>
 
 On a server with Docker, in a folder with `docker-compose.yml` where Tyto is
-not running yet. Here `/opt/hapm`, with the backup in `/srv/hapm-backup`:
+not running yet. Here `/opt/tyto`, with the backup in `/srv/tyto-backup`:
 
 ```bash
-cd /opt/hapm
+cd /opt/tyto
 
 # 1. Unpack the archive
-mkdir /tmp/hapm-restore
-tar -xzf /srv/hapm-backup/hapm-backup-YYYYMMDD-HHMMSS.tar.gz -C /tmp/hapm-restore
+mkdir /tmp/tyto-restore
+tar -xzf /srv/tyto-backup/tyto-backup-YYYYMMDD-HHMMSS.tar.gz -C /tmp/tyto-restore
 
 #    For an encrypted archive (….tar.gz.gpg), decrypt it first instead:
 #    read -rsp 'Backup passphrase: ' KEY && echo
 #    printf '%s\n' "$KEY" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
-#      -o /tmp/hapm-backup.tar.gz -d /srv/hapm-backup/hapm-backup-YYYYMMDD-HHMMSS.tar.gz.gpg
+#      -o /tmp/tyto-backup.tar.gz -d /srv/tyto-backup/tyto-backup-YYYYMMDD-HHMMSS.tar.gz.gpg
 #    unset KEY
-#    tar -xzf /tmp/hapm-backup.tar.gz -C /tmp/hapm-restore && rm /tmp/hapm-backup.tar.gz
+#    tar -xzf /tmp/tyto-backup.tar.gz -C /tmp/tyto-restore && rm /tmp/tyto-backup.tar.gz
 
 # 2. Start only the database and import it
 docker compose up -d --wait postgres
-docker exec -i hapm-postgres psql -U hapm -d hapm -q -v ON_ERROR_STOP=1 < /tmp/hapm-restore/database.sql
+docker exec -i tyto-postgres psql -U tyto -d tyto -q -v ON_ERROR_STOP=1 < /tmp/tyto-restore/database.sql
 
 # 3. Put keys, HAProxy and acme.sh into the data folder
-mkdir -p data/hapm data/haproxy data/acme
-cp -a /tmp/hapm-restore/data/. data/hapm/
-cp -a /tmp/hapm-restore/haproxy/. data/haproxy/
-cp -a /tmp/hapm-restore/.acme.sh/. data/acme/
-rm -rf /tmp/hapm-restore
+mkdir -p data/tyto data/haproxy data/acme
+cp -a /tmp/tyto-restore/data/. data/tyto/
+cp -a /tmp/tyto-restore/haproxy/. data/haproxy/
+cp -a /tmp/tyto-restore/.acme.sh/. data/acme/
+rm -rf /tmp/tyto-restore
 
 # 4. Start
 docker compose up -d
@@ -770,10 +770,10 @@ Accounts, settings, targets and certificates are back afterwards.
 To put the data folder somewhere else:
 
 ```bash
-cd /opt/hapm
+cd /opt/tyto
 docker compose down
-mv data /srv/hapm-data
-echo "HAPM_STORAGE=/srv/hapm-data" >> .env
+mv data /srv/tyto-data
+echo "TYTO_STORAGE=/srv/tyto-data" >> .env
 docker compose up -d
 ```
 
@@ -811,11 +811,11 @@ If the Tyto address and an SMTP account are set up, the login page sends a link
 by email. Otherwise, and also if the second factor is lost, run on the server:
 
 ```bash
-docker exec -it hapm hapm-admin reset-password admin@example.org
+docker exec -it tyto tyto-admin reset-password admin@example.org
 ```
 
 This sets a new password, turns off the account's second factor and removes its
-passkeys. `docker exec -it hapm hapm-admin users` lists all accounts.
+passkeys. `docker exec -it tyto tyto-admin users` lists all accounts.
 
 ### Uninstall
 
@@ -823,15 +823,15 @@ passkeys. `docker exec -it hapm hapm-admin users` lists all accounts.
 `--keep-data` the data stays.
 
 ```bash
-sh /opt/hapm/install.sh --uninstall
+sh /opt/tyto/install.sh --uninstall
 ```
 
 **With Compose only:**
 
 ```bash
-cd /opt/hapm
+cd /opt/tyto
 docker compose down
-cd / && rm -rf /opt/hapm   # also deletes all data and certificates
+cd / && rm -rf /opt/tyto   # also deletes all data and certificates
 docker image prune -a      # optional: remove images that are no longer used
 ```
 
@@ -846,7 +846,7 @@ What you should know before running Tyto in production:
    your own address. Once Tyto is reachable through its domain:
 
    ```bash
-   echo "HAPM_BIND=127.0.0.1" >> .env && docker compose up -d
+   echo "TYTO_BIND=127.0.0.1" >> .env && docker compose up -d
    ```
 
    Port 7080 is then no longer reachable from outside.
@@ -859,7 +859,7 @@ What you should know before running Tyto in production:
    start does the same:
 
    ```bash
-   chmod 700 /opt/hapm/data
+   chmod 700 /opt/tyto/data
    ```
 4. **Tyto does not open firewalls.** A TCP forward is only reachable from
    outside once the server's firewall and your provider's firewall allow the
@@ -888,10 +888,10 @@ with `systemctl disable --now apache2`. Then `docker compose up -d`.
 <summary><b>The web interface does not open</b></summary>
 
 1. Are the containers running? `docker compose ps`
-2. What does Tyto say? `docker compose logs --tail 100 hapm`
+2. What does Tyto say? `docker compose logs --tail 100 tyto`
 3. Does the firewall allow port 7080? Many providers have an additional
    firewall in their console.
-4. Did you set `HAPM_BIND=127.0.0.1` and the domain no longer works? Remove the
+4. Did you set `TYTO_BIND=127.0.0.1` and the domain no longer works? Remove the
    line from `.env` and run `docker compose up -d`. The web interface is then
    reachable on port 7080 again.
 
@@ -910,7 +910,7 @@ with `systemctl disable --now apache2`. Then `docker compose up -d`.
   source under "Issuance". Your own ACME server and name servers appear in
   enterprise mode ("General").
 - **Too many attempts?** Let's Encrypt limits failed requests. Use
-  `HAPM_ACME_SERVER=letsencrypt_test` for testing.
+  `TYTO_ACME_SERVER=letsencrypt_test` for testing.
 - The steps of every operation, with the exact message, are under "Logs".
 
 </details>
@@ -952,7 +952,7 @@ explains for almost every decision why it was made.
 
 ## Contributing
 
-Bug reports and ideas are welcome as an [issue](https://github.com/tjorvenhu/HAPM/issues).
+Bug reports and ideas are welcome as an [issue](https://github.com/tjorvenhu/tyto/issues).
 How to develop Tyto locally, run the tests and build the image is described in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

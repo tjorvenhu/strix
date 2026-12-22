@@ -106,10 +106,10 @@ interface RefreshMemory {
   lastAttemptError: string | null;
 }
 
-const g = globalThis as typeof globalThis & { __hapmGeoipRefresh?: RefreshMemory };
+const g = globalThis as typeof globalThis & { __tytoGeoipRefresh?: RefreshMemory };
 
 function memory(): RefreshMemory {
-  return (g.__hapmGeoipRefresh ??= {
+  return (g.__tytoGeoipRefresh ??= {
     running: null,
     lastStartedAt: null,
     lastAttemptAt: null,

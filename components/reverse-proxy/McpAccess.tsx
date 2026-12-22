@@ -27,7 +27,7 @@ type Client = 'claude-code' | 'connector' | 'mcp-json' | 'mcp-remote';
 /** Platzhalter in den Schnipseln. Ersetzt ihn der Nutzer nicht, antwortet Tyto mit 401. */
 const TOKEN_PLACEHOLDER = '<API-Key>';
 
-/** `https://hapm.example.org` → `https://hapm.example.org/api/mcp`. `null` ohne gültige Adresse. */
+/** `https://tyto.example.org` → `https://tyto.example.org/api/mcp`. `null` ohne gültige Adresse. */
 export function mcpEndpoint(publicUrl: string | null): string | null {
   if (!publicUrl) return null;
   try {
@@ -42,14 +42,14 @@ export function mcpEndpoint(publicUrl: string | null): string | null {
 /** Die Schnipsel je Client. Kennungen und JSON bleiben, wie die Clients sie lesen. */
 export function mcpSnippets(endpoint: string): Record<Exclude<Client, 'connector'>, string> {
   return {
-    'claude-code': `claude mcp add --scope user --transport http hapm ${endpoint} --header "Authorization: Bearer ${TOKEN_PLACEHOLDER}"`,
+    'claude-code': `claude mcp add --scope user --transport http tyto ${endpoint} --header "Authorization: Bearer ${TOKEN_PLACEHOLDER}"`,
     'mcp-json': JSON.stringify(
       {
         mcpServers: {
-          hapm: {
+          tyto: {
             type: 'http',
             url: endpoint,
-            headers: { Authorization: 'Bearer ${HAPM_TOKEN}' },
+            headers: { Authorization: 'Bearer ${TYTO_TOKEN}' },
           },
         },
       },
@@ -59,10 +59,10 @@ export function mcpSnippets(endpoint: string): Record<Exclude<Client, 'connector
     'mcp-remote': JSON.stringify(
       {
         mcpServers: {
-          hapm: {
+          tyto: {
             command: 'npx',
-            args: ['mcp-remote', endpoint, '--header', 'Authorization:${HAPM_AUTH}'],
-            env: { HAPM_AUTH: `Bearer ${TOKEN_PLACEHOLDER}` },
+            args: ['mcp-remote', endpoint, '--header', 'Authorization:${TYTO_AUTH}'],
+            env: { TYTO_AUTH: `Bearer ${TOKEN_PLACEHOLDER}` },
           },
         },
       },
@@ -211,7 +211,7 @@ export default function McpAccess({
               <Snippet text={snippets['mcp-json']} label={copyLabel} onCopy={copy} />
               <span className="form-hint">
                 {rich('Den Key als Umgebungsvariable {variable} setzen, dann steht er in keiner Datei.', {
-                  variable: <code>HAPM_TOKEN</code>,
+                  variable: <code>TYTO_TOKEN</code>,
                 })}
               </span>
             </div>

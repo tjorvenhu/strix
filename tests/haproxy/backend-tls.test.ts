@@ -89,7 +89,7 @@ describe('Schreiben', () => {
   it('schreibt die Prüfung gegen eine hinterlegte Zertifizierungsstelle mit ihrer Datei', () => {
     const text = addService(CONFIG, { ...INPUT, backendTls: 'ca:intern-root' });
     expect(serverLines(text)).toEqual([
-      'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/intern-root.pem sni req.hdr(host) check-sni pve.example.org',
+      'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem sni req.hdr(host) check-sni pve.example.org',
     ]);
   });
 
@@ -97,7 +97,7 @@ describe('Schreiben', () => {
     // Der Fall der internen PKI: das Zertifikat des Ziels nennt seinen eigenen Namen.
     const own = addService(CONFIG, { ...INPUT, backendTls: 'ca:intern-root', backendVerifyHost: 'app01.intern.example' });
     expect(serverLines(own)).toEqual([
-      'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/intern-root.pem sni str(app01.intern.example) check-sni app01.intern.example',
+      'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem sni str(app01.intern.example) check-sni app01.intern.example',
     ]);
     const system = addService(CONFIG, { ...INPUT, backendTls: 'verify', backendVerifyHost: 'app01.intern.example', healthcheck: false });
     expect(serverLines(system)).toEqual([
@@ -370,10 +370,10 @@ describe('Abwandlungen von Hand bleiben nur lesbar', () => {
     ['ssl ohne verify', 'server server1 10.0.0.5:8006 check ssl'],
     ['verify none ohne SNI', 'server server1 10.0.0.5:8006 check ssl verify none'],
     ['eine eigene CA-Datei', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/ca.pem sni req.hdr(host) check-sni pve.example.org'],
-    ['eine Datei im Ordner der Zertifizierungsstellen mit einem Namen, den Tyto nicht vergibt', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/Intern.Root.pem sni req.hdr(host) check-sni pve.example.org'],
-    ['eine Datei neben dem Ordner der Zertifizierungsstellen', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/../certs/app.pem sni req.hdr(host) check-sni pve.example.org'],
-    ['eine hinterlegte Zertifizierungsstelle ohne SNI', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/intern-root.pem check-sni pve.example.org'],
-    ['eine hinterlegte Zertifizierungsstelle mit verifyhost', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/hapm-ca/intern-root.pem sni req.hdr(host) check-sni pve.example.org verifyhost pve.lan'],
+    ['eine Datei im Ordner der Zertifizierungsstellen mit einem Namen, den Tyto nicht vergibt', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/tyto-ca/Intern.Root.pem sni req.hdr(host) check-sni pve.example.org'],
+    ['eine Datei neben dem Ordner der Zertifizierungsstellen', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/tyto-ca/../certs/app.pem sni req.hdr(host) check-sni pve.example.org'],
+    ['eine hinterlegte Zertifizierungsstelle ohne SNI', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem check-sni pve.example.org'],
+    ['eine hinterlegte Zertifizierungsstelle mit verifyhost', 'server server1 10.0.0.5:8006 check ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem sni req.hdr(host) check-sni pve.example.org verifyhost pve.lan'],
     ['ein fester Name mit dem check-sni der Hauptdomain', 'server server1 10.0.0.5:8006 check ssl verify required ca-file @system-ca sni str(app01.intern.example) check-sni pve.example.org'],
     ['ein fester Name ohne check-sni trotz Healthcheck', 'server server1 10.0.0.5:8006 check ssl verify required ca-file @system-ca sni str(app01.intern.example)'],
     ['ein fester Name mit verifyhost dahinter', 'server server1 10.0.0.5:8006 check ssl verify required ca-file @system-ca sni str(app01.intern.example) check-sni app01.intern.example verifyhost app01.intern.example'],
@@ -382,7 +382,7 @@ describe('Abwandlungen von Hand bleiben nur lesbar', () => {
     ['ein fester Name mit Stern', 'server server1 10.0.0.5:8006 check ssl verify required ca-file @system-ca sni str(*.intern.example) check-sni *.intern.example'],
     ['ein fester Name in Großbuchstaben', 'server server1 10.0.0.5:8006 check ssl verify required ca-file @system-ca sni str(App01.Intern.Example) check-sni App01.Intern.Example'],
     ['ein anderer SNI-Ausdruck', 'server server1 10.0.0.5:8006 check ssl verify required ca-file @system-ca sni req.hdr(x-backend) check-sni pve.example.org'],
-    ['eine hinterlegte Zertifizierungsstelle mit verify none', 'server server1 10.0.0.5:8006 check ssl verify none ca-file /etc/haproxy/hapm-ca/intern-root.pem sni req.hdr(host) check-sni pve.example.org'],
+    ['eine hinterlegte Zertifizierungsstelle mit verify none', 'server server1 10.0.0.5:8006 check ssl verify none ca-file /etc/haproxy/tyto-ca/intern-root.pem sni req.hdr(host) check-sni pve.example.org'],
     ['verify required ohne ca-file', 'server server1 10.0.0.5:8006 check ssl verify required sni req.hdr(host) check-sni pve.example.org'],
     ['ein fester SNI', 'server server1 10.0.0.5:8006 check ssl verify none sni str(pve.example.org) check-sni pve.example.org'],
     ['SNI ohne Port', 'server server1 10.0.0.5:8006 check ssl verify none sni req.hdr(host),field(1,:) check-sni pve.example.org'],
@@ -433,7 +433,7 @@ describe('Abwandlungen von Hand bleiben nur lesbar', () => {
     const service = find(text, 'pve');
     expect(service.backendTls).toBe('ca:intern-root');
     expect(service.extras).toEqual([
-      'server b 10.0.0.6:8006 ssl verify required ca-file /etc/haproxy/hapm-ca/zweite.pem sni req.hdr(host)',
+      'server b 10.0.0.6:8006 ssl verify required ca-file /etc/haproxy/tyto-ca/zweite.pem sni req.hdr(host)',
     ]);
     expect(service.editable).toBe(false);
   });
@@ -452,7 +452,7 @@ describe('Abwandlungen von Hand bleiben nur lesbar', () => {
     const service = find(text, 'pve');
     expect(service.backendVerifyHost).toBe('app01.intern.example');
     expect(service.extras).toEqual([
-      'server b 10.0.0.6:8006 ssl verify required ca-file /etc/haproxy/hapm-ca/intern-root.pem sni str(app02.intern.example)',
+      'server b 10.0.0.6:8006 ssl verify required ca-file /etc/haproxy/tyto-ca/intern-root.pem sni str(app02.intern.example)',
     ]);
     expect(service.editable).toBe(false);
   });

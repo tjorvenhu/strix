@@ -11,15 +11,15 @@ let secrets: SecretsModule;
 let dataDir: string;
 
 beforeAll(async () => {
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-session-'));
-  process.env.HAPM_DATA_DIR = dataDir;
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-session-'));
+  process.env.TYTO_DATA_DIR = dataDir;
   secrets = await import('@/lib/secrets');
   session = await import('@/lib/session');
 });
 
 afterAll(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
-  delete process.env.HAPM_DATA_DIR;
+  delete process.env.TYTO_DATA_DIR;
 });
 
 describe('CSRF-Token', () => {

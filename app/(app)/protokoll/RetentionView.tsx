@@ -73,8 +73,8 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
   }
 
   return (
-    <div className="hapm-fit">
-      <div className="hapm-main-side sys-block">
+    <div className="tyto-fit">
+      <div className="tyto-main-side sys-block">
         <div className="card">
           <div className="card-header">
             <div>
@@ -103,7 +103,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
               />
               <p className="form-hint">{t('Zwischen {min} und {max} Tagen.', { min: retentionMin, max: retentionMax })}</p>
             </div>
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || draft === null || draft === String(current)}>
                 {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                 {t('Speichern')}
@@ -112,7 +112,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
           </form>
         </div>
 
-        <div className="hapm-side">
+        <div className="tyto-side">
           <div className="card">
             <div className="card-header">
               <h2 className="card-title">

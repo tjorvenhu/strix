@@ -102,7 +102,7 @@ const SYSLOG_DEFAULTS: SyslogSettings = {
   protocol: 'tls',
   framing: 'octet',
   facility: 'local0',
-  appName: 'hapm',
+  appName: 'tyto',
   format: 'json',
   caPem: null,
   haproxyLog: false,

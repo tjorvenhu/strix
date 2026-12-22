@@ -15,25 +15,25 @@ export default function RunStepList({ steps, pending = [] }: { steps: HaproxySte
     return <p className="form-hint">{t('Zu diesem Lauf sind keine Schritte festgehalten.')}</p>;
   }
   return (
-    <ul className="hapm-steps">
+    <ul className="tyto-steps">
       {steps.map((step, index) => (
-        <li key={`${index}-${step.label}`} className={`hapm-step ${step.ok ? 'is-ok' : 'is-failed'}`}>
+        <li key={`${index}-${step.label}`} className={`tyto-step ${step.ok ? 'is-ok' : 'is-failed'}`}>
           {step.ok ? <Check size={14} strokeWidth={1.5} /> : <X size={14} strokeWidth={1.5} />}
-          <span className="hapm-step-text">
-            <span className="hapm-step-label">{t(step.label)}</span>
-            {step.detail && <span className="hapm-step-detail">{t(step.detail)}</span>}
+          <span className="tyto-step-text">
+            <span className="tyto-step-label">{t(step.label)}</span>
+            {step.detail && <span className="tyto-step-detail">{t(step.detail)}</span>}
           </span>
         </li>
       ))}
       {pending.map((label, index) => (
-        <li key={`pending-${label}`} className={`hapm-step ${index === 0 ? 'is-running' : 'is-pending'}`}>
+        <li key={`pending-${label}`} className={`tyto-step ${index === 0 ? 'is-running' : 'is-pending'}`}>
           {index === 0 ? (
             <Loader2 size={14} strokeWidth={1.5} className="spin" />
           ) : (
             <Circle size={14} strokeWidth={1.5} />
           )}
-          <span className="hapm-step-text">
-            <span className="hapm-step-label">{t(label)}</span>
+          <span className="tyto-step-text">
+            <span className="tyto-step-label">{t(label)}</span>
           </span>
         </li>
       ))}

@@ -43,7 +43,7 @@ vi.mock('@/lib/branding/store', () => ({
 }));
 
 import { sendMail } from '@/lib/mail';
-import { mailAccent, mailText, renderHapmMail, type MailInstallation } from '@/lib/mail/layout';
+import { mailAccent, mailText, renderTytoMail, type MailInstallation } from '@/lib/mail/layout';
 import { rememberMailBranding, type MailBranding } from '@/lib/mail/installation';
 import { mailLogoSize } from '@/lib/mail/branding';
 import { formatSender } from '@/lib/mail/config';
@@ -56,10 +56,10 @@ const content = {
   heading: 'Überschrift',
   eyebrow: 'Zertifikate',
   body: mailText('Inhalt mit <a href="https://example.org">Link</a>.'),
-  action: { label: 'Öffnen', url: 'https://hapm.example.org/' },
+  action: { label: 'Öffnen', url: 'https://tyto.example.org/' },
 };
 
-const installation: MailInstallation = { nodeName: 'proxy01', publicUrl: 'https://hapm.example.org' };
+const installation: MailInstallation = { nodeName: 'proxy01', publicUrl: 'https://tyto.example.org' };
 
 const BRANDING: MailBranding = {
   name: 'Beispiel GmbH',
@@ -72,20 +72,20 @@ afterEach(() => rememberMailBranding(null));
 
 describe('ohne Darstellung', () => {
   it('ist die Mail dieselbe, ob keine angegeben oder ausdrücklich keine', () => {
-    const implicit = renderHapmMail(content, installation);
-    expect(renderHapmMail(content, { ...installation, branding: null })).toEqual(implicit);
+    const implicit = renderTytoMail(content, installation);
+    expect(renderTytoMail(content, { ...installation, branding: null })).toEqual(implicit);
     expect(implicit.html).toContain('cid:tyto-logo');
     expect(implicit.html).toContain('#1d5fd1');
   });
 
   it('auch mit einer Darstellung, die nichts davon setzt', () => {
     const empty: MailBranding = { name: null, accent: null, logo: null, logoDark: false };
-    expect(renderHapmMail(content, { ...installation, branding: empty })).toEqual(renderHapmMail(content, installation));
+    expect(renderTytoMail(content, { ...installation, branding: empty })).toEqual(renderTytoMail(content, installation));
   });
 });
 
 describe('mit Darstellung', () => {
-  const { html, text } = renderHapmMail(content, { ...installation, branding: BRANDING });
+  const { html, text } = renderTytoMail(content, { ...installation, branding: BRANDING });
 
   it('zeigt das eigene Logo als Anhang, mit dem Namen als Alternativtext', () => {
     expect(html).toContain('src="cid:brand-logo" width="128" height="32" alt="Beispiel GmbH"');
@@ -111,7 +111,7 @@ describe('mit Darstellung', () => {
   });
 
   it('lässt einen Farbwert im Text stehen', () => {
-    const mail = renderHapmMail(
+    const mail = renderTytoMail(
       { ...content, body: mailText('Die alte Farbe war #1d5fd1.') },
       { ...installation, branding: BRANDING }
     );
@@ -119,13 +119,13 @@ describe('mit Darstellung', () => {
   });
 
   it('nimmt mit heller Fassung beide Logos und schaltet in dunklem Design um', () => {
-    const dark = renderHapmMail(content, { ...installation, branding: { ...BRANDING, logoDark: true } }).html;
+    const dark = renderTytoMail(content, { ...installation, branding: { ...BRANDING, logoDark: true } }).html;
     expect(dark).toContain('cid:brand-logo-dark');
     expect(dark).toContain('class="v-logo-light"');
   });
 
   it('nimmt ohne eigenes Logo den Kopf von Tyto, mit Name und Farbe', () => {
-    const plain = renderHapmMail(content, { ...installation, branding: { ...BRANDING, logo: null } }).html;
+    const plain = renderTytoMail(content, { ...installation, branding: { ...BRANDING, logo: null } }).html;
     expect(plain).toContain('cid:tyto-logo');
     expect(plain).toContain('alt="Beispiel GmbH"');
     expect(plain).toContain('background-color:#c2410c');
@@ -133,7 +133,7 @@ describe('mit Darstellung', () => {
 
   it('gilt auch ohne Angabe, wenn die Darstellung im Prozess bekannt ist', () => {
     rememberMailBranding(BRANDING);
-    expect(renderHapmMail(content, installation).html).toBe(html);
+    expect(renderTytoMail(content, installation).html).toBe(html);
   });
 });
 
@@ -177,30 +177,30 @@ describe('der Versand', () => {
       smtpHost: 'smtp.example.org',
       smtpPort: 465,
       smtpSecurity: 'tls',
-      mailFrom: 'hapm@example.org',
+      mailFrom: 'tyto@example.org',
     };
   });
 
   it('hängt das eigene Logo an und nennt den Namen als Absender', async () => {
     rememberMailBranding(BRANDING);
-    const mail = renderHapmMail(content, installation);
+    const mail = renderTytoMail(content, installation);
     await sendMail({ to: 'admin@example.org', subject: 'Betreff', ...mail });
     const attachments = sent[0].attachments as { cid: string; contentType?: string; content: Buffer }[];
     expect(attachments.map((entry) => entry.cid)).toEqual(['brand-logo']);
     expect(attachments[0].contentType).toBe('image/png');
     expect(attachments[0].content.equals(Buffer.from(LOGO_PNG, 'base64'))).toBe(true);
-    expect(sent[0].from).toBe('"Beispiel GmbH" <hapm@example.org>');
+    expect(sent[0].from).toBe('"Beispiel GmbH" <tyto@example.org>');
   });
 
   it('ein Name im Absender gewinnt', async () => {
     rememberMailBranding(BRANDING);
-    row = { ...row, mailFrom: 'Proxy <hapm@example.org>' };
-    await sendMail({ to: 'admin@example.org', subject: 'Betreff', ...renderHapmMail(content, installation) });
-    expect(sent[0].from).toBe('"Proxy" <hapm@example.org>');
+    row = { ...row, mailFrom: 'Proxy <tyto@example.org>' };
+    await sendMail({ to: 'admin@example.org', subject: 'Betreff', ...renderTytoMail(content, installation) });
+    expect(sent[0].from).toBe('"Proxy" <tyto@example.org>');
   });
 
   it('ohne Darstellung bleibt Tyto der Absender', () => {
-    expect(formatSender({ name: null, address: 'hapm@example.org' })).toBe('"Tyto" <hapm@example.org>');
+    expect(formatSender({ name: null, address: 'tyto@example.org' })).toBe('"Tyto" <tyto@example.org>');
     expect(formatSender({ name: null, address: 'a@b.de' }, 'Firma "X"')).toBe('"Firma X" <a@b.de>');
   });
 });

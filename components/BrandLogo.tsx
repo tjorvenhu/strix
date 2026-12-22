@@ -9,14 +9,14 @@ export type Brand = 'haproxy' | 'acme';
 
 export default function BrandLogo({ brand, size = 16 }: { brand: Brand; size?: number }) {
   return (
-    <Image src={`/brands/${brand}.png`} alt="" width={size} height={size} className="hapm-brand-logo" unoptimized />
+    <Image src={`/brands/${brand}.png`} alt="" width={size} height={size} className="tyto-brand-logo" unoptimized />
   );
 }
 
 /** Zeichen und Name nebeneinander. */
 export function BrandName({ brand, children, size = 16 }: { brand: Brand; children: React.ReactNode; size?: number }) {
   return (
-    <span className="hapm-brand">
+    <span className="tyto-brand">
       <BrandLogo brand={brand} size={size} />
       {children}
     </span>

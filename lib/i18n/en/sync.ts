@@ -203,8 +203,8 @@ export const sync: Readonly<Record<string, string>> = {
   'Die Adresse darf keine Zugangsdaten enthalten.': 'The address must not contain credentials.',
   'Die Adresse besteht nur aus Schema, Name und Port, ohne Pfad dahinter.': 'The address consists only of scheme, name and port, without a path.',
   'Folgeknoten trägt nur ein Hauptknoten ein. Bitte zuerst die Rolle umstellen.': 'Only a primary node adds replicas. Please switch the role first.',
-  'Das ist kein Kopplungsschlüssel. Er beginnt mit hapmsync_ und wird auf dem Folgeknoten erzeugt.':
-    'This is not a pairing key. It starts with hapmsync_ and is created on the replica.',
+  'Das ist kein Kopplungsschlüssel. Er beginnt mit tytosync_ und wird auf dem Folgeknoten erzeugt.':
+    'This is not a pairing key. It starts with tytosync_ and is created on the replica.',
   'Unter {url} ist schon ein Folgeknoten eingetragen.': 'A replica has already been added under {url}.',
   'Die Kopplung ist nicht zustande gekommen: {detail}': 'Pairing failed: {detail}',
   '{name} ist schon als Folgeknoten eingetragen.': '{name} has already been added as a replica.',

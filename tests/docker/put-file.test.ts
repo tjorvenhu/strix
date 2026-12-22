@@ -25,17 +25,17 @@ afterEach(() => {
 
 describe('tarFileHeader', () => {
   it('ergibt mit Inhalt und Auffüllung ein tar, das tar liest', () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-tar-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-tar-'));
     const content = Buffer.from('-- PostgreSQL database dump complete\n'.repeat(40));
     const padding = Buffer.alloc((512 - (content.length % 512)) % 512 + 1024, 0);
     const file = path.join(dir, 'x.tar');
-    fs.writeFileSync(file, Buffer.concat([tarFileHeader('hapm-restore-1.sql', content.length), content, padding]));
+    fs.writeFileSync(file, Buffer.concat([tarFileHeader('tyto-restore-1.sql', content.length), content, padding]));
 
     const env = { ...process.env, F: shPath(file), D: shPath(dir) };
     const listing = execFileSync('sh', ['-c', 'LC_ALL=C tar -tvf "$F"'], { env, encoding: 'utf8' });
-    expect(listing).toMatch(new RegExp(`^-rw------- \\S+\\s+${content.length} .* hapm-restore-1\\.sql\\s*$`));
+    expect(listing).toMatch(new RegExp(`^-rw------- \\S+\\s+${content.length} .* tyto-restore-1\\.sql\\s*$`));
     execFileSync('sh', ['-c', 'tar -xf "$F" -C "$D/"'], { env });
-    expect(fs.readFileSync(path.join(dir, 'hapm-restore-1.sql'))).toEqual(content);
+    expect(fs.readFileSync(path.join(dir, 'tyto-restore-1.sql'))).toEqual(content);
   });
 
   it('lehnt Namen mit Pfad ab', () => {

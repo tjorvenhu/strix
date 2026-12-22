@@ -203,7 +203,7 @@ Funktion, `connectZone` in `lib/dns/connect.ts`. Drei Entscheidungen stehen dort
 
 - **Gesucht wird die Zone, in der die Domain LIEGT**, nicht eine Zone dieses Namens:
   der längste Suffix unter den Zonen, die der Token sieht (`matchZone`, dieselbe
-  Funktion wie überall). Der Assistent kennt `hapm.example.org`, und wer unter `/dns`
+  Funktion wie überall). Der Assistent kennt `tyto.example.org`, und wer unter `/dns`
   den Namen eines Dienstes eintippt, meint dessen Zone. Deshalb listet der Anbieter
   seine Zonen (`listZones`, bis zur letzten Seite) und sucht nicht über `?name=`.
 - **Eine Domain, eine Zeile.** Steht die Zone schon, wird ihr Zugang ersetzt (Token,
@@ -372,7 +372,7 @@ Vorgabe, dazu SHA384 und SHA512) und das Geheimnis als Base64.
 
 **Tyto spricht den Nameserver selbst**, in Node (`rfc2136.ts`, die Bytes in
 `dns-wire.ts`), und ruft dafür kein `nsupdate` auf. Das Geheimnis geht so durch kein
-Kommando und liegt für HAPMs eigene Aufrufe in keiner Datei, die Antwort wird geprüft
+Kommando und liegt für Tytos eigene Aufrufe in keiner Datei, die Antwort wird geprüft
 statt aus Text gelesen, und es läuft auch unter `pnpm dev` und in den Tests. `nsupdate`
 liegt trotzdem im Abbild (`bind9-dnsutils`): acme.sh ruft es für die Challenge auf, siehe
 [`reverse-proxy.md`](reverse-proxy.md).
@@ -424,8 +424,8 @@ was Tyto erwartet.
 Eingerichtet wird der Schlüssel auf dem Nameserver, bei BIND etwa so:
 
 ```
-# tsig-keygen -a hmac-sha256 hapm
-key "hapm" {
+# tsig-keygen -a hmac-sha256 tyto
+key "tyto" {
     algorithm hmac-sha256;
     secret "…";
 };
@@ -433,7 +433,7 @@ key "hapm" {
 zone "example.org" {
     type primary;
     file "example.org.zone";
-    update-policy { grant hapm zonesub ANY; };
+    update-policy { grant tyto zonesub ANY; };
 };
 ```
 

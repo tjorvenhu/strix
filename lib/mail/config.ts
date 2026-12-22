@@ -53,7 +53,7 @@ export interface Sender {
   address: string;
 }
 
-/** `hapm@example.org` oder `Name <hapm@example.org>`. Alles andere ist `null`. */
+/** `tyto@example.org` oder `Name <tyto@example.org>`. Alles andere ist `null`. */
 export function parseSender(value: string): Sender | null {
   const raw = value.trim();
   // Ein Zeilenumbruch im Absender wäre eine zweite Kopfzeile.

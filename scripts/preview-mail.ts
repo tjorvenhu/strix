@@ -38,7 +38,7 @@ const ahead = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000
 
 const ctx: NotificationMailContext = {
   nodeName: 'proxy01',
-  publicUrl: 'https://hapm.example.org',
+  publicUrl: 'https://tyto.example.org',
   now,
   recoveryEnabled: true,
   autoUpdate: false,
@@ -79,7 +79,7 @@ const EVENTS: NotificationEvent[] = [
     total: 2,
     downSince: ago(125),
   },
-  { type: 'haproxy_down', container: 'hapm-haproxy', exists: true, status: 'exited', since: ago(4) },
+  { type: 'haproxy_down', container: 'tyto-haproxy', exists: true, status: 'exited', since: ago(4) },
   {
     type: 'run_failed',
     action: 'create',
@@ -88,7 +88,7 @@ const EVENTS: NotificationEvent[] = [
     error: 'Zertifikat ausstellen\nshop.example.org: Verify error: 203.0.113.7: Invalid response from http://shop.example.org/.well-known/acme-challenge/x: 404',
     triggeredBy: 'admin@example.org',
   },
-  { type: 'update_available', component: 'hapm', currentVersion: '0.6.0', latestVersion: '0.7.0', latestDigest: 'sha256:abc' },
+  { type: 'update_available', component: 'tyto', currentVersion: '0.6.0', latestVersion: '0.7.0', latestDigest: 'sha256:abc' },
   { type: 'update_completed', component: 'haproxy', runId: 'run', fromVersion: '3.4.8', toVersion: '3.4.9', triggeredBy: 'bundle' },
   {
     type: 'update_failed',
@@ -97,7 +97,7 @@ const EVENTS: NotificationEvent[] = [
     error: 'Die neue Fassung von HAProxy lehnt die vorhandene Konfiguration ab. Es wurde nichts geändert.',
     triggeredBy: 'scheduler',
   },
-  { type: 'backup_failed', detail: 'Der Ordner /srv/hapm-backup ist nicht beschreibbar.' },
+  { type: 'backup_failed', detail: 'Der Ordner /srv/tyto-backup ist nicht beschreibbar.' },
 ];
 
 function logo(name: string): string {

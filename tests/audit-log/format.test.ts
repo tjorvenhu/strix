@@ -44,12 +44,12 @@ describe('RFC 5424', () => {
       severity: 4,
       timestamp: ENTRY.timestamp,
       hostname: 'proxy01',
-      appName: 'hapm',
+      appName: 'tyto',
       msgId: 'login_failed',
       text: '{"a":1}',
     });
     // local0 = 16, Warnung = 4: 16 * 8 + 4.
-    expect(line).toBe('<132>1 2026-11-26T08:15:30.123Z proxy01 hapm - login_failed - {"a":1}');
+    expect(line).toBe('<132>1 2026-11-26T08:15:30.123Z proxy01 tyto - login_failed - {"a":1}');
   });
 
   it('rechnet die Priorität aus Facility und Dringlichkeit', () => {
@@ -140,7 +140,7 @@ describe('Rahmung nach RFC 6587', () => {
 
 describe('JSON', () => {
   it('trägt Herkunft und alle Felder des Eintrags', () => {
-    expect(auditPayload(ENTRY, 'proxy01')).toEqual({ source: 'hapm', host: 'proxy01', ...ENTRY });
+    expect(auditPayload(ENTRY, 'proxy01')).toEqual({ source: 'tyto', host: 'proxy01', ...ENTRY });
   });
 
   it('ist als Text eine einzige Zeile, auch mit Umbruch in den Einzelheiten', () => {
@@ -151,7 +151,7 @@ describe('JSON', () => {
 
   it('verpackt für Splunk HEC das Ereignis mit Zeit in Sekunden', () => {
     const event = hecEvent(ENTRY, 'proxy01');
-    expect(event).toMatchObject({ host: 'proxy01', source: 'hapm', sourcetype: 'hapm:audit', event: ENTRY });
+    expect(event).toMatchObject({ host: 'proxy01', source: 'tyto', sourcetype: 'tyto:audit', event: ENTRY });
     expect(event.time).toBe(Date.parse(ENTRY.timestamp) / 1000);
   });
 });
@@ -161,7 +161,7 @@ describe('CEF', () => {
 
   it('setzt sieben Felder im Kopf und danach die Erweiterung', () => {
     const line = formatCef(ENTRY, context);
-    expect(line.startsWith('CEF:0|HAPM|HAPM|0.6.1|login_failed|Anmeldung gescheitert|6|')).toBe(true);
+    expect(line.startsWith('CEF:0|Tyto|Tyto|0.6.1|login_failed|Anmeldung gescheitert|6|')).toBe(true);
     expect(line).toContain(`rt=${Date.parse(ENTRY.timestamp)}`);
     expect(line).toContain('suser=admin@example.org');
     expect(line).toContain('src=203.0.113.7');

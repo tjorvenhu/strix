@@ -85,14 +85,14 @@ export function pageBrandFrom(
  * des Designs und nach dem Speichern der Darstellung, am globalen Objekt, weil
  * Next die Routen einzeln baut. */
 
-const holder = globalThis as typeof globalThis & { __hapmPageBrand?: PageBrand | null };
+const holder = globalThis as typeof globalThis & { __tytoPageBrand?: PageBrand | null };
 
 export function activeBrand(): PageBrand | null {
-  return holder.__hapmPageBrand ?? null;
+  return holder.__tytoPageBrand ?? null;
 }
 
 export function setActiveBrand(brand: PageBrand | null): void {
-  holder.__hapmPageBrand = brand;
+  holder.__tytoPageBrand = brand;
 }
 
 /* ── Das Aussehen einer Seite ── */
@@ -105,7 +105,7 @@ export type BrandLogoFit = 'both' | 'light' | 'name';
 
 /** Ob die Seiten das Logo der Darstellung zeigen würden, wenn es passt. */
 export function usesBrandLogo(design: PageDesign, brand: PageBrand | null): boolean {
-  return !!brand && design.logo.kind === 'hapm' && (brand.logo !== null || brand.logoTooLarge);
+  return !!brand && design.logo.kind === 'tyto' && (brand.logo !== null || brand.logoTooLarge);
 }
 
 /**
@@ -119,7 +119,7 @@ export function brandedTheme(design: PageDesign, brand: PageBrand | null, fit: B
 
   if (!theme.accent && brand.accent) theme.accent = brand.accent;
 
-  if (design.logo.kind === 'hapm') {
+  if (design.logo.kind === 'tyto') {
     if (brand.logo && fit !== 'name') {
       theme.logo = {
         src: logoDataUri(brand.logo),

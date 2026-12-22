@@ -37,7 +37,7 @@ import type { SessionData } from './types';
  * nicht lesen darf.
  */
 export function csrfFor(sessionToken: string): string {
-  return createHmac('sha256', secrets().sessionSecret).update(`hapm-csrf:${sessionToken}`).digest('base64url');
+  return createHmac('sha256', secrets().sessionSecret).update(`tyto-csrf:${sessionToken}`).digest('base64url');
 }
 
 /** Nur lesend: Anmelden und Abmelden laufen über die Routen unter `/api/auth`. */

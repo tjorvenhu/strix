@@ -57,7 +57,7 @@ beforeEach(() => {
 describe('saveCertificateAuthority', () => {
   it('hinterlegt unter dem kleingeschriebenen Namen und schreibt ins Protokoll, was es war', async () => {
     const saved = await saveCertificateAuthority({ name: ' Intern-Root ', certificate: ROOT_CERT }, actor, de);
-    expect(saved).toMatchObject({ name: 'intern-root', file: '/etc/haproxy/hapm-ca/intern-root.pem', notAfter: ROOT_NOT_AFTER, reloaded: false });
+    expect(saved).toMatchObject({ name: 'intern-root', file: '/etc/haproxy/tyto-ca/intern-root.pem', notAfter: ROOT_NOT_AFTER, reloaded: false });
     expect(calls.uploadBackendCa).toHaveBeenCalledTimes(1);
     expect(calls.uploadBackendCa.mock.calls[0].slice(1)).toMatchObject([{ name: 'intern-root' }, false]);
 

@@ -9,13 +9,13 @@ defaults
     errorfile 503 /etc/haproxy/errors/503.http # Kommentar mit /etc/haproxy/nichts
 frontend https
     bind :443 ssl crt /etc/haproxy/certs/ strict-sni
-    acl gesperrt src -f /etc/haproxy/hapm-geo/ru.lst
-    http-request return status 401 file /etc/haproxy/hapm-lock/lock.html if gesperrt
-    acl hapm_probe path,url_dec -m reg -i -f /etc/haproxy/hapm-shield/paths.lst
-    http-request return status 403 content-type "text/html" lf-file /etc/haproxy/hapm-shield/challenge.html if hapm_probe
+    acl gesperrt src -f /etc/haproxy/tyto-geo/ru.lst
+    http-request return status 401 file /etc/haproxy/tyto-lock/lock.html if gesperrt
+    acl tyto_probe path,url_dec -m reg -i -f /etc/haproxy/tyto-shield/paths.lst
+    http-request return status 403 content-type "text/html" lf-file /etc/haproxy/tyto-shield/challenge.html if tyto_probe
     use_backend %[req.hdr(host),map(/etc/haproxy/ziele.map,standard)]
 backend app
-    server s1 10.0.0.5:443 ssl verify required ca-file /etc/haproxy/hapm-ca/intern.pem
+    server s1 10.0.0.5:443 ssl verify required ca-file /etc/haproxy/tyto-ca/intern.pem
     server s2 10.0.0.6:443 ssl verify required ca-file /etc/ssl/certs/ca-certificates.crt
 `;
 
@@ -25,7 +25,7 @@ describe('referencedFiles', () => {
       { kind: 'errorPage', path: '/etc/haproxy/errors/503.http' },
       { kind: 'certificate', path: '/etc/haproxy/certs' },
       { kind: 'other', path: '/etc/haproxy/ziele.map' },
-      { kind: 'ca', path: '/etc/haproxy/hapm-ca/intern.pem' },
+      { kind: 'ca', path: '/etc/haproxy/tyto-ca/intern.pem' },
     ]);
   });
 
@@ -63,13 +63,13 @@ describe('domainsWithoutCertificate', () => {
 describe('refuseSurfaceLoss', () => {
   const service = (id: string, domains: string[], target: string, redirect: unknown = null): SurfaceCandidate => ({
     id,
-    scope: 'HAPM',
+    scope: 'TYTO',
     domains,
     servers: redirect ? [] : [{ target }],
     redirect,
   });
   const protection = { publicUrl: 'https://tyto.example.org' };
-  const today = [service('hapm', ['tyto.example.org'], '127.0.0.1:7080')];
+  const today = [service('tyto', ['tyto.example.org'], '127.0.0.1:7080')];
 
   it('erlaubt es, solange die Adresse beim selben Backend landet', () => {
     expect(refuseSurfaceLoss(today, [service('anders', ['*.example.org'], '127.0.0.1:7080')], protection)).toBeNull();
@@ -77,8 +77,8 @@ describe('refuseSurfaceLoss', () => {
 
   it.each([
     ['das Ziel fehlt', [service('app', ['app.example.org'], '10.0.0.5:80')]],
-    ['es zeigt auf einen anderen Port', [service('hapm', ['tyto.example.org'], '127.0.0.1:3000')]],
-    ['es ist eine Weiterleitung', [service('hapm', ['tyto.example.org'], '', { to: 'https://x.example' })]],
+    ['es zeigt auf einen anderen Port', [service('tyto', ['tyto.example.org'], '127.0.0.1:3000')]],
+    ['es ist eine Weiterleitung', [service('tyto', ['tyto.example.org'], '', { to: 'https://x.example' })]],
     ['eine Wildcard darüber fängt die Adresse ab', [service('w', ['*.example.org'], '10.0.0.9:80'), ...today]],
   ])('lehnt ab: %s', (_name, next) => {
     expect(germanText(refuseSurfaceLoss(today, next, protection)!)).toContain('https://tyto.example.org');

@@ -9,7 +9,7 @@
  * Die CAs des Systems kennen sie nicht, also blieb bisher nur „HTTPS ohne
  * Prüfung". Hier wird die CA als PEM-Datei hinterlegt, und ein Ziel wählt sie
  * aus (`backendTls: 'ca:<name>'`, `config.ts`). Geschrieben wird
- * `ssl verify required ca-file /etc/haproxy/hapm-ca/<name>.pem`.
+ * `ssl verify required ca-file /etc/haproxy/tyto-ca/<name>.pem`.
  *
  * ── Die Platte ist die Wahrheit ──
  *

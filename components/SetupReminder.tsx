@@ -91,9 +91,9 @@ export default function SetupReminder() {
   const position = SETUP_STEPS.indexOf(setup.step as (typeof SETUP_STEPS)[number]) + 1;
 
   return (
-    <div className="alert alert-info sys-block hapm-flag">
+    <div className="alert alert-info sys-block tyto-flag">
       <ListChecks size={16} strokeWidth={1.5} />
-      <div className="hapm-flag-body">
+      <div className="tyto-flag-body">
         <strong>{t('Einrichtung abschließen')}</strong>
         <span>
           {t('Es fehlt noch Schritt {step} von {total}: {name}.', {
@@ -103,7 +103,7 @@ export default function SetupReminder() {
           })}
         </span>
       </div>
-      <div className="hapm-flag-actions">
+      <div className="tyto-flag-actions">
         <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={skip}>
           {t('Überspringen')}
         </button>

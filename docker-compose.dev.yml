@@ -10,20 +10,20 @@
 # anderen). TCP-Weiterleitungen sind von außen nur auf den Ports erreichbar, die
 # unten stehen.
 
-name: hapm-dev
+name: tyto-dev
 
 services:
-  hapm:
+  tyto:
     build:
       context: .
-    image: hapm:dev
-    container_name: hapm-dev
+    image: tyto:dev
+    container_name: tyto-dev
     restart: unless-stopped
     environment:
       PORT: "7080"
       TZ: Europe/Berlin
-      HAPM_HAPROXY_CONTAINER: hapm-dev-haproxy
-      HAPM_POSTGRES_CONTAINER: hapm-dev-postgres
+      TYTO_HAPROXY_CONTAINER: tyto-dev-haproxy
+      TYTO_POSTGRES_CONTAINER: tyto-dev-postgres
     ports:
       - "7080:7080"
       - "8080:80"
@@ -43,21 +43,21 @@ services:
 
   postgres:
     image: postgres:17-alpine
-    container_name: hapm-dev-postgres
+    container_name: tyto-dev-postgres
     restart: unless-stopped
     network_mode: none
     command: >-
       postgres -c listen_addresses='' -c shared_buffers=32MB -c max_connections=20
       -c max_worker_processes=4 -c max_parallel_workers=0 -c autovacuum_max_workers=1 -c jit=off
     environment:
-      POSTGRES_DB: hapm
-      POSTGRES_USER: hapm
+      POSTGRES_DB: tyto
+      POSTGRES_USER: tyto
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - postgres-run:/var/run/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hapm -d hapm"]
+      test: ["CMD-SHELL", "pg_isready -U tyto -d tyto"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -65,13 +65,13 @@ services:
 
   haproxy:
     image: haproxy:3.4.9
-    container_name: hapm-dev-haproxy
+    container_name: tyto-dev-haproxy
     restart: unless-stopped
-    network_mode: service:hapm
+    network_mode: service:tyto
     user: root
     command: ["haproxy", "-f", "/etc/haproxy/haproxy.cfg", "-S", "/run/haproxy/master.sock"]
     depends_on:
-      hapm:
+      tyto:
         condition: service_healthy
     volumes:
       - haproxy-etc:/etc/haproxy:ro

@@ -489,7 +489,7 @@ function StatsView() {
           <div className="live-kpis-head">
             <strong>{t(RANGES.find((range) => range.value === hours)?.label ?? RANGES[1].label)}</strong>
           </div>
-          <div className="kpi-grid hapm-kpis-8 sys-block">
+          <div className="kpi-grid tyto-kpis-8 sys-block">
             <Kpi
               icon={<Activity size={16} />}
               label={t('Anfragen')}

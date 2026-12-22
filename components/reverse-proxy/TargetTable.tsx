@@ -132,7 +132,7 @@ export default function TargetTable({ proxy }: { proxy: ProxyRow }) {
                   </span>
                 </td>
                 <td data-label={t('Schutz')}>
-                  {locks.length > 0 ? <span className="target-badges">{locks}</span> : <span className="hapm-muted">–</span>}
+                  {locks.length > 0 ? <span className="target-badges">{locks}</span> : <span className="tyto-muted">–</span>}
                 </td>
                 <td data-label={t('Zustand')}>
                   {service.redirect ? (

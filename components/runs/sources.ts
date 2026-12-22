@@ -143,8 +143,8 @@ export async function loadRun(apiFetch: ApiFetch, ref: RunRef): Promise<LoadResu
 }
 
 /** Ob die Oberfläche bei diesem Lauf kurz weg ist und danach ein anderer Prozess antwortet. */
-export function replacesHapm(kind: RunKind, component: UpdateComponent | null | undefined): boolean {
-  return kind === 'restore' || (kind === 'update' && component === 'hapm');
+export function replacesTyto(kind: RunKind, component: UpdateComponent | null | undefined): boolean {
+  return kind === 'restore' || (kind === 'update' && component === 'tyto');
 }
 
 /** Ob ein Update von Tyto bis zur Übergabe gekommen ist: dann läuft danach ein neues Abbild. */

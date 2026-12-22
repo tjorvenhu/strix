@@ -6,19 +6,19 @@
  * (Netz, Verschlüsselung, eigene Abfragen) direkt daran, lüde sie jeder Test
  * und jedes Skript mit. So steht hier nur ein Platz für eine Funktion: der
  * Scheduler trägt sie beim Start ein (`startAuditForwarding`), und ohne ihn
- * (Tests, `hapm-admin`) stößt ein neuer Eintrag nichts an.
+ * (Tests, `tyto-admin`) stößt ein neuer Eintrag nichts an.
  */
 
-const globalKick = globalThis as unknown as { __hapmAuditKick?: () => void };
+const globalKick = globalThis as unknown as { __tytoAuditKick?: () => void };
 
 export function setAuditKick(kick: (() => void) | null): void {
-  globalKick.__hapmAuditKick = kick ?? undefined;
+  globalKick.__tytoAuditKick = kick ?? undefined;
 }
 
 /** Nach einem neuen Eintrag. Wirft nie und wartet auf nichts. */
 export function auditWritten(): void {
   try {
-    globalKick.__hapmAuditKick?.();
+    globalKick.__tytoAuditKick?.();
   } catch {
     // Die Weiterleitung darf das Schreiben des Protokolls nicht stören.
   }

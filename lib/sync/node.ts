@@ -13,13 +13,13 @@ import { localDataFingerprint } from './data-collect';
 import { getSyncSettings, type SyncSettings } from './store';
 import { SYNC_PROTOCOL, type ApplyState, type NodeReport } from './types';
 
-export const HAPM_VERSION: string = pkg.version;
+export const TYTO_VERSION: string = pkg.version;
 
 export function nodeName(): string {
   return localServer().name;
 }
 
-const versionCache = globalThis as unknown as { __hapmSyncHaproxyVersion?: { at: number; value: string } };
+const versionCache = globalThis as unknown as { __tytoSyncHaproxyVersion?: { at: number; value: string } };
 const VERSION_CACHE_MS = 60_000;
 
 /**
@@ -29,11 +29,11 @@ const VERSION_CACHE_MS = 60_000;
  * ändert sich nur mit einem Update.
  */
 export async function haproxyVersion(): Promise<string | null> {
-  const cached = versionCache.__hapmSyncHaproxyVersion;
+  const cached = versionCache.__tytoSyncHaproxyVersion;
   if (cached && Date.now() - cached.at < VERSION_CACHE_MS) return cached.value;
   try {
     const value = (await probeProxy(localServer())).version;
-    if (value) versionCache.__hapmSyncHaproxyVersion = { at: Date.now(), value };
+    if (value) versionCache.__tytoSyncHaproxyVersion = { at: Date.now(), value };
     return value;
   } catch {
     return null;
@@ -73,7 +73,7 @@ export async function nodeReport(apply: ApplyState | null): Promise<NodeReport> 
     nodeId: sync.nodeId,
     name: nodeName(),
     role: sync.role,
-    hapmVersion: HAPM_VERSION,
+    tytoVersion: TYTO_VERSION,
     haproxyVersion: version,
     exposure: settings.exposure,
     primary: sync.primary,

@@ -55,7 +55,7 @@ export function useRecoveryCodeActions(codes: string[]) {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }))
     const link = document.createElement("a")
     link.href = url
-    link.download = "hapm-recovery-codes.txt"
+    link.download = "tyto-recovery-codes.txt"
     link.click()
     URL.revokeObjectURL(url)
   }

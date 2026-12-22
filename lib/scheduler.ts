@@ -76,10 +76,10 @@ interface SchedulerState {
   lastBackupDay: string | null;
 }
 
-const globalState = globalThis as unknown as { __hapmScheduler?: SchedulerState };
+const globalState = globalThis as unknown as { __tytoScheduler?: SchedulerState };
 
 function state(): SchedulerState {
-  return (globalState.__hapmScheduler ??= {
+  return (globalState.__tytoScheduler ??= {
     started: false,
     timers: [],
     statsRunning: false,
@@ -221,10 +221,10 @@ async function runDailyUpdate(selfUpdate: boolean): Promise<void> {
   await alignBundled((line) => log(`Angleichen: ${line}`));
   if (!selfUpdate) return;
   const states = await checkUpdates();
-  if (states.find((entry) => entry.component === 'hapm')?.updateAvailable !== true) return;
+  if (states.find((entry) => entry.component === 'tyto')?.updateAvailable !== true) return;
   log('Selbsttätiges Update von Tyto beginnt');
   try {
-    const run = await startUpdate('hapm', systemActor());
+    const run = await startUpdate('tyto', systemActor());
     await waitForUpdateRun(run.$id);
   } catch (err) {
     log(`Selbsttätiges Update von Tyto nicht gestartet: ${err instanceof Error ? err.message : String(err)}`);

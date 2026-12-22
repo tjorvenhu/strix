@@ -564,7 +564,7 @@ function Certificates() {
                             <td data-label={t('Gültig bis')}>{expiryCell(cert)}</td>
                             <td data-label={t('Benutzt von')}>{usersCell(cert.usedBy)}</td>
                             <td data-label="actions">
-                              <div className="hapm-form-actions">
+                              <div className="tyto-form-actions">
                                 <button
                                   className="btn btn-ghost btn-icon btn-sm"
                                   data-tooltip={t('Ersetzen')}
@@ -666,7 +666,7 @@ function Certificates() {
                             <td data-label={t('Benutzt von')}>{acmeUsersCell(cert)}</td>
                             <td data-label="actions">
                               {/* Ohne `nowrap` stehen die zwei Knöpfe eines nie ausgestellten Antrags untereinander. */}
-                              <div className="hapm-form-actions" style={{ flexWrap: 'nowrap' }}>
+                              <div className="tyto-form-actions" style={{ flexWrap: 'nowrap' }}>
                                 {cert.createdAt === null && row.source === 'acme' && (
                                   <button
                                     className="btn btn-ghost btn-icon btn-sm"

@@ -365,12 +365,12 @@ export default function DnsZonesPage() {
 
                 <div className="form-group">
                   <span className="form-label">{t('Anbieter')}</span>
-                  <div className="hapm-choices hapm-choices-row">
+                  <div className="tyto-choices tyto-choices-row">
                     {DNS_PROVIDER_INFOS.filter((option) => ownServers || !option.form).map((option) => (
                       <button
                         key={option.id}
                         type="button"
-                        className={`hapm-choice${provider === option.id ? ' is-selected' : ''}`}
+                        className={`tyto-choice${provider === option.id ? ' is-selected' : ''}`}
                         aria-pressed={provider === option.id}
                         disabled={saving}
                         onClick={() => {
@@ -379,7 +379,7 @@ export default function DnsZonesPage() {
                         }}
                       >
                         <ProviderLogo provider={option.id} size={28} />
-                        <span className="hapm-choice-text">
+                        <span className="tyto-choice-text">
                           <strong>{option.label}</strong>
                         </span>
                       </button>

@@ -4,11 +4,11 @@ import { hashPassword, newPassword } from '@/bin/admin-password.mjs';
 import { validatePassword } from '@/lib/validation';
 
 /**
- * `hapm-admin reset-password` schreibt seinen Hash am Anmeldedienst vorbei in
+ * `tyto-admin reset-password` schreibt seinen Hash am Anmeldedienst vorbei in
  * die Datenbank. Nimmt der Dienst ihn nicht an, merkt man das erst, wenn jemand
  * ausgesperrt ist und der Notweg nicht funktioniert.
  */
-describe('hapm-admin: Passwort und Hash', () => {
+describe('tyto-admin: Passwort und Hash', () => {
   it('schreibt einen Hash, den der Anmeldedienst annimmt', async () => {
     const hash = await hashPassword('Neues-Passwort-1');
     expect(await verifyPassword({ hash, password: 'Neues-Passwort-1' })).toBe(true);

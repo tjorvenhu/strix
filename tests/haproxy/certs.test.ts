@@ -199,20 +199,20 @@ describe('servedCertificate', () => {
 });
 
 describe('certificateUse', () => {
-  const hapm = { id: 'hapm', domains: ['hapm.example.org'] };
+  const tyto = { id: 'tyto', domains: ['tyto.example.org'] };
   const truenas = { id: 'truenas_example_org', domains: ['truenas.example.org'] };
   const unifi = { id: 'unifi_example_org', domains: ['unifi.example.org'] };
-  const services = [hapm, truenas, unifi];
+  const services = [tyto, truenas, unifi];
 
   const wildcard = { file: 'example.org.pem', domains: ['example.org', '*.example.org'] };
-  const ownHapm = { file: 'hapm.example.org.pem', domains: ['hapm.example.org'] };
+  const ownTyto = { file: 'tyto.example.org.pem', domains: ['tyto.example.org'] };
   const ownTruenas = { file: 'truenas.example.org.pem', domains: ['truenas.example.org'] };
   const ownUnifi = { file: 'unifi.example.org.pem', domains: ['unifi.example.org'] };
 
   it('schreibt einen Dienst mit eigenem Zertifikat nicht zusätzlich unter die Wildcard', () => {
-    const use = certificateUse([ownHapm, wildcard, ownTruenas, ownUnifi], services);
+    const use = certificateUse([ownTyto, wildcard, ownTruenas, ownUnifi], services);
     expect(use.get(wildcard)).toEqual([]);
-    expect(use.get(ownHapm)).toEqual([hapm]);
+    expect(use.get(ownTyto)).toEqual([tyto]);
     expect(use.get(ownTruenas)).toEqual([truenas]);
     expect(use.get(ownUnifi)).toEqual([unifi]);
   });

@@ -169,10 +169,10 @@ Einträgen.
 - **Lang neben kurz heißt Hauptspalte und Seitenspalte:** was mit den Daten
   wächst (Liste, Tabelle), steht in der breiten Spalte. Kurze Karten (Zustand,
   Erklärung) stehen in einer schmalen Spalte übereinander, nicht jede in
-  einer eigenen halben Seite: `.hapm-main-side` (schmale Spalte rechts) oder
-  `.hapm-side-main` (links, wie CrowdSec, Übersicht), die Karten der schmalen
-  Spalte in `.hapm-side`, alles in einem `.hapm-fit` (`app/hapm.css`).
-  Mehrere Karten in der Hauptspalte stehen in einem `.hapm-stack`.
+  einer eigenen halben Seite: `.tyto-main-side` (schmale Spalte rechts) oder
+  `.tyto-side-main` (links, wie CrowdSec, Übersicht), die Karten der schmalen
+  Spalte in `.tyto-side`, alles in einem `.tyto-fit` (`app/tyto.css`).
+  Mehrere Karten in der Hauptspalte stehen in einem `.tyto-stack`.
   Umgebrochen wird nach dem Platz des Bereichs (Container-Abfrage), nicht nach
   der Breite des Fensters.
 - **Was für alle Zeilen einer Liste gilt, steht einmal über der Liste**, nicht
@@ -182,8 +182,8 @@ Einträgen.
   stünde (`empty-state`), mit dem Satz, was zu tun ist. Kein grauer Hinweis
   unter einer leeren Tabelle.
 - **Raster brechen nach der Breite um**, bis zu einer Spalte. Kennzahlen
-  stehen in vollen Reihen: acht als vier, zwei, eine (`.hapm-kpis-8`), fünf
-  als drei und zwei (`.hapm-kpis-5`). Nie eine einzelne Kachel allein neben
+  stehen in vollen Reihen: acht als vier, zwei, eine (`.tyto-kpis-8`), fünf
+  als drei und zwei (`.tyto-kpis-5`). Nie eine einzelne Kachel allein neben
   leerem Platz. Zählen sie etwas, trägt die Achse des Diagramms daneben nur
   ganze Zahlen (`integers`). Eine Seitenspalte rutscht unter die Hauptspalte, sobald
   die Hauptspalte sonst zu schmal würde (um 1100 px).
@@ -196,7 +196,7 @@ Einträgen.
   Spalten braucht es nicht. Lange Kennungen ohne Leerzeichen brechen um
   (`overflow-wrap: anywhere`).
 - **Auf dem Handy steht nichts rechtsbündig in einer eigenen Reihe.** Knöpfe
-  im Seitenkopf, in einem Hinweis (`.hapm-flag-actions`) und am Ende einer
+  im Seitenkopf, in einem Hinweis (`.tyto-flag-actions`) und am Ende einer
   Leiste rücken nur dann nach rechts, wenn sie neben ihrem Text stehen.
   Brechen sie um, stehen sie links unter dem Text. Deshalb kein
   `margin-left: auto` ohne Rücknahme unter 640 px: besser wächst der Text
@@ -206,7 +206,7 @@ Einträgen.
 - Laden ist ein Skeleton (`SkeletonRows`, `SkeletonCards`), nichts ist ein
   `empty-state` mit Symbol, Überschrift und einem Satz, was zu tun ist.
 - Farben und Abstände über die CSS-Variablen, Klassen aus `ui/css/tool.css`,
-  seitenspezifisches in `app/hapm.css`. Kein Inline-Stil für Abstände.
+  seitenspezifisches in `app/tyto.css`. Kein Inline-Stil für Abstände.
 
 ## Bewegung
 

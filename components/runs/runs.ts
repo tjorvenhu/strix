@@ -77,7 +77,7 @@ export function subscribeRunFinished(listener: FinishedListener): () => void {
  * Nach dem Zurückspielen liegt die Anmeldung dazwischen, deshalb
  * `sessionStorage` und eine Frist.
  */
-const REOPEN_KEY = 'hapm-reopen-run';
+const REOPEN_KEY = 'tyto-reopen-run';
 const REOPEN_MAX_AGE_MS = 30 * 60 * 1000;
 
 export interface ReopenRun {

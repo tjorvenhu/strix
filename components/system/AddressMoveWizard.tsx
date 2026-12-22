@@ -308,7 +308,7 @@ export default function AddressMoveWizard({
 
   return (
     <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal hapm-move">
+      <div className="modal tyto-move">
         <div className="modal-header">
           <h2 className="modal-title">
             {done ? t('Umzug abgeschlossen') : initial.currentUrl ? t('Adresse von Tyto ändern') : t('Adresse von Tyto einrichten')}
@@ -331,8 +331,8 @@ export default function AddressMoveWizard({
               <SetupStepper labels={STEP_LABELS.map((label) => t(label))} current={STEP_INDEX[step]} />
 
               {step === 'address' && (
-                <form id="hapm-move-address" className="hapm-move-step hapm-step-enter" onSubmit={toCheck}>
-                  <div className="hapm-move-lead">
+                <form id="tyto-move-address" className="tyto-move-step tyto-step-enter" onSubmit={toCheck}>
+                  <div className="tyto-move-lead">
                     <h3>{t('Unter welcher Domain soll Tyto erreichbar sein?')}</h3>
                     <p>
                       {currentUrl
@@ -343,12 +343,12 @@ export default function AddressMoveWizard({
                     </p>
                   </div>
                   <input
-                    className="form-input hapm-move-domain"
+                    className="form-input tyto-move-domain"
                     type="text"
                     inputMode="url"
                     value={domainDraft}
                     onChange={(e) => setDomainDraft(e.target.value)}
-                    placeholder="hapm.example.org"
+                    placeholder="tyto.example.org"
                     aria-label={t('Domain')}
                     autoComplete="off"
                     spellCheck={false}
@@ -360,21 +360,21 @@ export default function AddressMoveWizard({
                       <span>{t('Alle hinterlegten Passkeys werden dabei entfernt. Sie sind an die bisherige Domain gebunden und melden unter der neuen niemanden an.')}</span>
                     </div>
                   )}
-                  <button type="button" className="btn btn-ghost btn-sm hapm-move-aside" onClick={saveOnly} disabled={busy || !domain}>
+                  <button type="button" className="btn btn-ghost btn-sm tyto-move-aside" onClick={saveOnly} disabled={busy || !domain}>
                     {t('Nur die Adresse eintragen, ohne Zertifikat und Ziel')}
                   </button>
                 </form>
               )}
 
               {step === 'check' && (
-                <div className="hapm-move-step hapm-step-enter">
-                  <div className="hapm-move-lead">
+                <div className="tyto-move-step tyto-step-enter">
+                  <div className="tyto-move-lead">
                     <h3>{t('Ist {domain} erreichbar?', { domain })}</h3>
                     <p>{t('Tyto fragt das DNS, worauf die Domain zeigt.')}</p>
                   </div>
 
                   {checking && !check && (
-                    <div className="hapm-move-waiting">
+                    <div className="tyto-move-waiting">
                       <Loader2 size={16} className="spin" />
                       {t('Wird geprüft')}
                     </div>
@@ -383,17 +383,17 @@ export default function AddressMoveWizard({
                   {check && (
                     <CheckResult check={check} view={view}>
                       {check?.recordOffer && (
-                        <div className="hapm-setup-note">
-                          <div className="hapm-setup-note-head">
+                        <div className="tyto-setup-note">
+                          <div className="tyto-setup-note-head">
                             <strong>
                               {t('Tyto kann den Eintrag bei {provider} anlegen', {
                                 provider: PROVIDER_LABELS[check.zone?.provider ?? ''] ?? check.zone?.provider ?? '',
                               })}
                             </strong>
                           </div>
-                          <div className="hapm-move-record">
-                            <span className="hapm-move-record-name">
-                              {check.domain} <span className="hapm-muted">→</span>
+                          <div className="tyto-move-record">
+                            <span className="tyto-move-record-name">
+                              {check.domain} <span className="tyto-muted">→</span>
                             </span>
                             <input
                               className="form-input"
@@ -418,8 +418,8 @@ export default function AddressMoveWizard({
 
 
                   {check?.gate === 'confirm' && (
-                    <label className="hapm-switch-row">
-                      <span className="hapm-switch-text">
+                    <label className="tyto-switch-row">
+                      <span className="tyto-switch-text">
                         <span>{t('Die Domain führt trotzdem zu diesem Server, etwa über eine Adressumsetzung (NAT).')}</span>
                       </span>
                       <span className="toggle-switch">
@@ -442,8 +442,8 @@ export default function AddressMoveWizard({
               )}
 
               {step === 'move' && (
-                <div className="hapm-move-step hapm-step-enter">
-                  <div className="hapm-move-lead">
+                <div className="tyto-move-step tyto-step-enter">
+                  <div className="tyto-move-lead">
                     <h3>{outcome === 'failed' ? t('Der Umzug ist nicht durchgelaufen') : t('Tyto zieht nach {domain} um', { domain: moved })}</h3>
                     <p>
                       {outcome === 'failed'
@@ -473,7 +473,7 @@ export default function AddressMoveWizard({
                   <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
                     {t('Abbrechen')}
                   </button>
-                  <button type="submit" form="hapm-move-address" className="btn btn-primary" disabled={busy || !domain}>
+                  <button type="submit" form="tyto-move-address" className="btn btn-primary" disabled={busy || !domain}>
                     <ArrowRight size={16} />
                     {t('Weiter')}
                   </button>
@@ -565,7 +565,7 @@ function CheckResult({
         <span>{verdict.text}</span>
       </div>
       {children}
-      <div className="hapm-setup-note">
+      <div className="tyto-setup-note">
         <dl className="detail-grid">
           <dt>{t('Dieser Server')}</dt>
           <dd>{view.serverAddresses.join(', ') || t('Die Adresse ließ sich nicht ermitteln.')}</dd>
@@ -603,12 +603,12 @@ function CheckResult({
 function MoveStages({ stages }: { stages: AddressMoveStage[] }) {
   const { t } = useT();
   return (
-    <ul className="hapm-steps">
+    <ul className="tyto-steps">
       {stages.map((stage, index) => {
         const state =
           stage.status === 'ok' ? 'is-ok' : stage.status === 'error' ? 'is-failed' : stage.status === 'running' ? 'is-running' : 'is-pending';
         return (
-          <li key={stage.key} className={`hapm-step ${state}`} style={{ '--i': index } as CSSProperties}>
+          <li key={stage.key} className={`tyto-step ${state}`} style={{ '--i': index } as CSSProperties}>
             {stage.status === 'ok' ? (
               <Check size={14} strokeWidth={1.5} />
             ) : stage.status === 'error' ? (
@@ -618,10 +618,10 @@ function MoveStages({ stages }: { stages: AddressMoveStage[] }) {
             ) : (
               <Circle size={14} strokeWidth={1.5} />
             )}
-            <span className="hapm-step-text">
-              <span className="hapm-step-label">{t(MOVE_STAGE_LABELS[stage.key])}</span>
+            <span className="tyto-step-text">
+              <span className="tyto-step-label">{t(MOVE_STAGE_LABELS[stage.key])}</span>
               {/* Gespeichert auf Deutsch: ein Satz ohne eingesetzte Werte wird hier nachgeschlagen. */}
-              {stage.detail && <span className="hapm-step-detail">{t(stage.detail)}</span>}
+              {stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
             </span>
           </li>
         );
@@ -644,29 +644,29 @@ function Done({
 }) {
   const { t } = useT();
   return (
-    <div className="modal-body hapm-move-done">
-      <div className="hapm-done-head">
-        <div className="hapm-done-mark" aria-hidden="true">
+    <div className="modal-body tyto-move-done">
+      <div className="tyto-done-head">
+        <div className="tyto-done-mark" aria-hidden="true">
           {RAYS.map((ray, index) => (
             <i key={index} style={{ '--ray-angle': `${ray.angle}deg`, '--ray-delay': `${ray.delay}ms` } as CSSProperties} />
           ))}
-          <span className="hapm-done-tile">
+          <span className="tyto-done-tile">
             <svg viewBox="0 0 48 48">
               <path d="M13 25.5 L21 33 L36 16" pathLength={1} />
             </svg>
           </span>
         </div>
-        <h3 className="hapm-move-done-title">{t('Tyto ist umgezogen')}</h3>
-        <p className="hapm-move-done-sub">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
+        <h3 className="tyto-move-done-title">{t('Tyto ist umgezogen')}</h3>
+        <p className="tyto-move-done-sub">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
       </div>
 
-      <ul className="hapm-done-steps">
+      <ul className="tyto-done-steps">
         {stages.map((stage, index) => {
           // Antwortet die alte Adresse nicht mehr, ist ihr Ziel weg: genau das tut der letzte Schritt.
           const ok = stage.status === 'ok' || (lostContact && stage.status === 'running');
           return (
             <li key={stage.key} style={{ '--i': index } as CSSProperties}>
-              <span className={`hapm-done-check${ok ? '' : stage.status === 'error' ? ' is-failed' : ' is-running'}`}>
+              <span className={`tyto-done-check${ok ? '' : stage.status === 'error' ? ' is-failed' : ' is-running'}`}>
                 {ok ? (
                   <Check size={13} strokeWidth={3} />
                 ) : stage.status === 'error' ? (
@@ -675,28 +675,28 @@ function Done({
                   <Loader2 size={13} strokeWidth={3} className="spin" />
                 )}
               </span>
-              <span className="hapm-step-text">
+              <span className="tyto-step-text">
                 <span>{t(MOVE_STAGE_LABELS[stage.key])}</span>
-                {stage.status === 'error' && stage.detail && <span className="hapm-step-detail">{t(stage.detail)}</span>}
+                {stage.status === 'error' && stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
               </span>
             </li>
           );
         })}
       </ul>
 
-      <div className="hapm-done-actions">
-        <a className="btn btn-primary hapm-move-open" href={url}>
+      <div className="tyto-done-actions">
+        <a className="btn btn-primary tyto-move-open" href={url}>
           <ExternalLink size={16} />
           <span>{t('Tyto unter {url} öffnen', { url })}</span>
-          <ArrowRight size={16} className="hapm-done-arrow" />
+          <ArrowRight size={16} className="tyto-done-arrow" />
         </a>
         {passkeysGone && (
-          <p className="form-hint hapm-move-done-hint">
+          <p className="form-hint tyto-move-done-hint">
             {t('Die bisherigen Passkeys sind entfernt. Neue legen Sie unter Konto an.')}
           </p>
         )}
         {lostContact && (
-          <p className="form-hint hapm-move-done-hint">
+          <p className="form-hint tyto-move-done-hint">
             {t('Die bisherige Adresse antwortet nicht mehr, ihr Ziel ist entfernt.')}
             <InfoHint text={t('Ob der letzte Schritt ganz durchgelaufen ist, steht unter der neuen Adresse in Allgemein.')} />
           </p>

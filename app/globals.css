@@ -10,7 +10,7 @@
  * die Anzeige laufender Vorgänge, der Ablauf eines Laufs (`.run-*`) und
  * einzelne Regeln der Statistik und der Tabellen.
  *
- * Regeln für Übersicht, Updates und Konto stehen in `hapm.css`.
+ * Regeln für Übersicht, Updates und Konto stehen in `tyto.css`.
  */
 @import "../ui/css/tool.css";
 
@@ -319,7 +319,7 @@ button.sys-back:hover { color: var(--accent-hover); }
  * Dialog eines Ziels führt die Wahl nicht weiter, sondern bleibt stehen.
  * HTML und CSS in derselben Schrift wie eine Konfigurationszeile
  * (`.form-input.mono`), Zeilen ohne Umbruch, damit Einrückung lesbar bleibt. */
-.hapm-mode .kind-card.active {
+.tyto-mode .kind-card.active {
   border-color: var(--accent); background: var(--accent-light);
 }
 
@@ -329,15 +329,15 @@ button.sys-back:hover { color: var(--accent-hover); }
   white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 2;
 }
 
-.hapm-placeholders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tyto-placeholders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
-.hapm-placeholders code {
+.tyto-placeholders code {
   padding: 1px 6px; border-radius: var(--radius); background: var(--surface-muted);
   font-family: var(--font-mono); font-size: 0.75rem; color: var(--text);
 }
 
 /* „Vorlage einsetzen" steht in der Zeile des Labels, rechts. */
-.hapm-design .form-label-row > .btn { margin-left: auto; margin-block: -0.25rem; }
+.tyto-design .form-label-row > .btn { margin-left: auto; margin-block: -0.25rem; }
 
 /* ── API und MCP: die Karten „Zugang“ und „MCP“ ──
  * Eine Spalte mit festem Abstand: Kopf, Warnung, Felder und Befehl stünden

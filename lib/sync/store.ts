@@ -113,7 +113,7 @@ export interface SyncPeer extends DbDoc {
   lastError: string | null;
   /** Was auffiel, ohne den Abgleich zu verhindern. */
   warnings: SyncWarning[];
-  hapmVersion: string | null;
+  tytoVersion: string | null;
   haproxyVersion: string | null;
 }
 

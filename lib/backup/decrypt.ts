@@ -82,7 +82,7 @@ export async function decryptArchive(
   target: string,
   passphrase: string
 ): Promise<{ result: DecryptResult; detail: string }> {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-gpg-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-gpg-'));
   const part = `${target}.part`;
   try {
     const keyFile = path.join(home, 'key');

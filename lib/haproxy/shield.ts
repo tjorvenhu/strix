@@ -4,9 +4,9 @@
  * außen.
  *
  * Alles steht als EIN Block unter `# Schutzregeln` im HTTPS-Frontend, hinter dem
- * Zugriffsschutz, dazu bis zu drei Backends, die nur eine `stick-table` tragen: `hapm_bans`
- * zählt die Treffer der Angriffsmuster, `hapm_watch` gescheiterte Anmeldungen und Seiten,
- * die es nicht gibt, und in `hapm_caught` steht, wer dabei zu weit ging. Gelesen wird wie überall aus der Datei: der Block zählt nur, wenn
+ * Zugriffsschutz, dazu bis zu drei Backends, die nur eine `stick-table` tragen: `tyto_bans`
+ * zählt die Treffer der Angriffsmuster, `tyto_watch` gescheiterte Anmeldungen und Seiten,
+ * die es nicht gibt, und in `tyto_caught` steht, wer dabei zu weit ging. Gelesen wird wie überall aus der Datei: der Block zählt nur, wenn
  * er neu geschrieben Zeile für Zeile so dasteht (`parseShield`).
  *
  * ── Pause ──
@@ -40,17 +40,17 @@ export const SHIELD_MARKER = '# Schutzregeln';
 const BANS_MARKER = '# Schutzregeln: gesperrte Adressen';
 const WATCH_MARKER = '# Schutzregeln: auffälliges Verhalten';
 const CAUGHT_MARKER = '# Schutzregeln: gesperrt nach auffälligem Verhalten';
-export const BANS_BACKEND = 'hapm_bans';
-export const WATCH_BACKEND = 'hapm_watch';
-export const CAUGHT_BACKEND = 'hapm_caught';
-export const SHIELD_DIR = '/etc/haproxy/hapm-shield';
+export const BANS_BACKEND = 'tyto_bans';
+export const WATCH_BACKEND = 'tyto_watch';
+export const CAUGHT_BACKEND = 'tyto_caught';
+export const SHIELD_DIR = '/etc/haproxy/tyto-shield';
 export const SHIELD_FILES = {
   paths: `${SHIELD_DIR}/paths.lst`,
   queries: `${SHIELD_DIR}/queries.lst`,
   agents: `${SHIELD_DIR}/agents.lst`,
   challenge: `${SHIELD_DIR}/challenge.html`,
 } as const;
-export const BOT_COOKIE = 'hapm_bot';
+export const BOT_COOKIE = 'tyto_bot';
 
 /** Länge eines Zeitfensters. Gelöst gilt eine Aufgabe in ihrem und im nächsten Fenster. */
 export const BOT_SLOT_SECONDS = 4 * 60 * 60;
@@ -138,13 +138,13 @@ const SECTION =
 
 /** Die Zeile im Backend eines Ziels, das jeden Besucher prüft. Das Ergebnis rechnet das Frontend aus. */
 export const BOT_LINE =
-  `http-request return status 403 content-type "text/html; charset=utf-8" hdr cache-control no-store lf-file ${SHIELD_FILES.challenge} unless { var(txn.hapm_bot_ok) -m bool }`;
+  `http-request return status 403 content-type "text/html; charset=utf-8" hdr cache-control no-store lf-file ${SHIELD_FILES.challenge} unless { var(txn.tyto_bot_ok) -m bool }`;
 
 /** Die Zeile im Backend eines Ziels, dessen Antworten nicht als auffällig zählen. */
-export const CALM_LINE = 'http-request set-var(txn.hapm_calm) bool(true)';
+export const CALM_LINE = 'http-request set-var(txn.tyto_calm) bool(true)';
 
 /** Was in der Pause übrig bleibt, solange ein Ziel `BOT_LINE` trägt: jeder kommt durch. */
-const PAUSED_LINE = 'http-request set-var(txn.hapm_bot_ok) bool(true)';
+const PAUSED_LINE = 'http-request set-var(txn.tyto_bot_ok) bool(true)';
 
 /** Ob irgendein Ziel seine Besucher selbst prüft. */
 export function usesBotLine(text: string): boolean {
@@ -166,53 +166,53 @@ export function shieldLines(state: ShieldState, admin: string | null, targets: b
 
   // Die ACL steht immer da: eine Bedingung auf eine unbekannte lehnt HAProxy ab.
   // Der erste Pfad gehört der Prüfung von Let's Encrypt und ähnlichen Diensten.
-  out.push(`acl hapm_shield_free path_beg ${['/.well-known/', ...state.freePaths].join(' ')}`);
+  out.push(`acl tyto_shield_free path_beg ${['/.well-known/', ...state.freePaths].join(' ')}`);
 
-  const hit = `if hapm_probe !hapm_shield_free${unlessAdmin}`;
+  const hit = `if tyto_probe !tyto_shield_free${unlessAdmin}`;
   const ban = state.probes === 'block' ? state.ban : null;
   /** Erst die Gründe fürs Log, dann ein Vermerk für alle, dann die Absagen. */
   const reasons: string[] = [];
   const denials: string[] = [];
 
   if (lists.length > 0) {
-    for (const id of lists) reasons.push(`acl hapm_listed src -f ${blocklistFile(id)}`);
-    const listed = `if hapm_listed !hapm_shield_free${unlessAdmin}`;
-    reasons.push(`http-request set-var(txn.hapm_why) str(liste) ${listed}`);
+    for (const id of lists) reasons.push(`acl tyto_listed src -f ${blocklistFile(id)}`);
+    const listed = `if tyto_listed !tyto_shield_free${unlessAdmin}`;
+    reasons.push(`http-request set-var(txn.tyto_why) str(liste) ${listed}`);
     denials.push(`http-request deny deny_status 403 ${listed}`);
   }
   if (state.probes !== 'off') {
     reasons.push(
-      `acl hapm_probe path,url_dec -m reg -i -f ${SHIELD_FILES.paths}`,
-      `acl hapm_probe query,url_dec -m reg -i -f ${SHIELD_FILES.queries}`,
-      `acl hapm_probe req.fhdr(user-agent) -m reg -i -f ${SHIELD_FILES.agents}`,
-      `http-request set-var(txn.hapm_why) str(muster) ${hit}`
+      `acl tyto_probe path,url_dec -m reg -i -f ${SHIELD_FILES.paths}`,
+      `acl tyto_probe query,url_dec -m reg -i -f ${SHIELD_FILES.queries}`,
+      `acl tyto_probe req.fhdr(user-agent) -m reg -i -f ${SHIELD_FILES.agents}`,
+      `http-request set-var(txn.tyto_why) str(muster) ${hit}`
     );
     if (ban) {
       reasons.push(
-        `acl hapm_banned src,table_gpc0(${BANS_BACKEND}) ge ${ban.hits}`,
-        `http-request set-var(txn.hapm_why) str(sperre) if hapm_banned${unlessAdmin}`
+        `acl tyto_banned src,table_gpc0(${BANS_BACKEND}) ge ${ban.hits}`,
+        `http-request set-var(txn.tyto_why) str(sperre) if tyto_banned${unlessAdmin}`
       );
-      denials.push(`http-request deny deny_status 403 if hapm_banned${unlessAdmin}`);
+      denials.push(`http-request deny deny_status 403 if tyto_banned${unlessAdmin}`);
     }
   }
   if (guard) {
-    reasons.push(`acl hapm_caught src,table_gpc0(${CAUGHT_BACKEND}) gt 0`);
-    if (guard.logins !== null) reasons.push(`acl hapm_over src,table_gpc0_rate(${WATCH_BACKEND}) ge ${guard.logins}`);
-    if (guard.scans !== null) reasons.push(`acl hapm_over src,table_gpc1_rate(${WATCH_BACKEND}) ge ${guard.scans}`);
+    reasons.push(`acl tyto_caught src,table_gpc0(${CAUGHT_BACKEND}) gt 0`);
+    if (guard.logins !== null) reasons.push(`acl tyto_over src,table_gpc0_rate(${WATCH_BACKEND}) ge ${guard.logins}`);
+    if (guard.scans !== null) reasons.push(`acl tyto_over src,table_gpc1_rate(${WATCH_BACKEND}) ge ${guard.scans}`);
     // Wer eben zu weit ging, kommt in die zweite Tabelle. Danach wird für ihn nichts mehr
     // gezählt, und die Sperre läuft ab diesem Augenblick.
-    const fresh = `if hapm_over !hapm_caught${unlessAdmin}`;
+    const fresh = `if tyto_over !tyto_caught${unlessAdmin}`;
     reasons.push(
       `http-request track-sc0 src table ${CAUGHT_BACKEND} ${fresh}`,
       `http-request sc-inc-gpc0(0) ${fresh}`,
-      `http-request set-var(txn.hapm_why) str(sperre) if hapm_caught${unlessAdmin}`
+      `http-request set-var(txn.tyto_why) str(sperre) if tyto_caught${unlessAdmin}`
     );
-    denials.push(`http-request deny deny_status 403 if hapm_caught${unlessAdmin}`);
+    denials.push(`http-request deny deny_status 403 if tyto_caught${unlessAdmin}`);
   }
   if (reasons.length > 0) {
     // Den Grund nennt das Log in geschweiften Klammern, auch wo nur gemeldet wird. Ein
     // Feld für alle Gründe: jede eigene `capture`-Regel hinge der Zeile ein weiteres an.
-    out.push(...reasons, 'http-request capture var(txn.hapm_why) len 6', ...denials);
+    out.push(...reasons, 'http-request capture var(txn.tyto_why) len 6', ...denials);
   }
   if (ban) {
     out.push(`http-request track-sc0 src table ${BANS_BACKEND} ${hit}`, `http-request sc-inc-gpc0(0) ${hit}`);
@@ -224,46 +224,46 @@ export function shieldLines(state: ShieldState, admin: string | null, targets: b
     // etwas abschickt oder ein Passwort mitträgt. Ein 401 auf ein gewöhnliches GET ist meist
     // eine App, die noch nicht angemeldet ist.
     out.push(
-      `http-request track-sc0 src table ${WATCH_BACKEND} if !hapm_shield_free${unlessAdmin}`,
+      `http-request track-sc0 src table ${WATCH_BACKEND} if !tyto_shield_free${unlessAdmin}`,
       ...(state.freeHost ? [`${CALM_LINE} if { req.hdr(host),host_only -i ${state.freeHost} }`] : [])
     );
     if (guard.logins !== null) {
       out.push(
-        'http-request set-var(txn.hapm_login) bool(true) if METH_POST',
-        'http-request set-var(txn.hapm_login) bool(true) if { req.hdr(authorization) -m beg -i basic }',
-        'http-response sc-inc-gpc0(0) if { var(txn.hapm_login) -m bool } { status 401 403 } !{ var(txn.hapm_calm) -m bool }'
+        'http-request set-var(txn.tyto_login) bool(true) if METH_POST',
+        'http-request set-var(txn.tyto_login) bool(true) if { req.hdr(authorization) -m beg -i basic }',
+        'http-response sc-inc-gpc0(0) if { var(txn.tyto_login) -m bool } { status 401 403 } !{ var(txn.tyto_calm) -m bool }'
       );
     }
     if (guard.scans !== null) {
-      out.push('http-response sc-inc-gpc1(0) if { status 404 } !{ var(txn.hapm_calm) -m bool }');
+      out.push('http-response sc-inc-gpc1(0) if { status 404 } !{ var(txn.tyto_calm) -m bool }');
     }
   }
 
   if (bot) {
     const key = state.botKey ?? '';
-    const task = (slot: string) => `var(txn.hapm_bot_net),concat(|,txn.${slot}),hmac(sha256,${key}),hex,lower`;
+    const task = (slot: string) => `var(txn.tyto_bot_net),concat(|,txn.${slot}),hmac(sha256,${key}),hex,lower`;
     out.push(
-      'http-request set-var(txn.hapm_bot_ok) bool(true) if hapm_shield_free',
-      ...(admin ? [`http-request set-var(txn.hapm_bot_ok) bool(true) if ${admin}`] : []),
+      'http-request set-var(txn.tyto_bot_ok) bool(true) if tyto_shield_free',
+      ...(admin ? [`http-request set-var(txn.tyto_bot_ok) bool(true) if ${admin}`] : []),
       ...(state.freeHost
-        ? [`http-request set-var(txn.hapm_bot_ok) bool(true) if { req.hdr(host),host_only -i ${state.freeHost} }`]
+        ? [`http-request set-var(txn.tyto_bot_ok) bool(true) if { req.hdr(host),host_only -i ${state.freeHost} }`]
         : []),
       // Der Abgleich zwischen Knoten, auf jedem Host: ein Folgeknoten hat seine eigene
       // Adresse, und dieselbe Datei gilt auf beiden.
-      'http-request set-var(txn.hapm_bot_ok) bool(true) if { path_beg /api/sync/ }',
+      'http-request set-var(txn.tyto_bot_ok) bool(true) if { path_beg /api/sync/ }',
       // IPv6 nach dem Netz: Geräte wechseln ihre Adresse darin von selbst.
-      'http-request set-var(txn.hapm_bot_net) src,ipmask(32,64)',
-      `http-request set-var(txn.hapm_bot_slot) date,div(${BOT_SLOT_SECONDS})`,
-      `http-request set-var(txn.hapm_bot_key) ${task('hapm_bot_slot')}`,
-      `http-request set-var(txn.hapm_bot_seen) req.cook(${BOT_COOKIE}),field(1,.)`,
-      `http-request set-var(txn.hapm_bot_nonce) req.cook(${BOT_COOKIE}),field(2,.)`,
-      'http-request set-var(txn.hapm_bot_age) var(txn.hapm_bot_slot),sub(txn.hapm_bot_seen)',
-      `http-request set-var(txn.hapm_bot_proof) ${task('hapm_bot_seen')},concat(.,txn.hapm_bot_nonce),sha2(256),hex,lower`,
-      `http-request set-var(txn.hapm_bot_ok) bool(true) if { var(txn.hapm_bot_age) -m int 0 1 } { var(txn.hapm_bot_proof) -m beg ${BOT_DIFFICULTY[state.difficulty]} }`
+      'http-request set-var(txn.tyto_bot_net) src,ipmask(32,64)',
+      `http-request set-var(txn.tyto_bot_slot) date,div(${BOT_SLOT_SECONDS})`,
+      `http-request set-var(txn.tyto_bot_key) ${task('tyto_bot_slot')}`,
+      `http-request set-var(txn.tyto_bot_seen) req.cook(${BOT_COOKIE}),field(1,.)`,
+      `http-request set-var(txn.tyto_bot_nonce) req.cook(${BOT_COOKIE}),field(2,.)`,
+      'http-request set-var(txn.tyto_bot_age) var(txn.tyto_bot_slot),sub(txn.tyto_bot_seen)',
+      `http-request set-var(txn.tyto_bot_proof) ${task('tyto_bot_seen')},concat(.,txn.tyto_bot_nonce),sha2(256),hex,lower`,
+      `http-request set-var(txn.tyto_bot_ok) bool(true) if { var(txn.tyto_bot_age) -m int 0 1 } { var(txn.tyto_bot_proof) -m beg ${BOT_DIFFICULTY[state.difficulty]} }`
     );
     if (state.bot !== 'targets') {
       const surge = state.bot === 'surge' ? ` { fe_req_rate gt ${state.surgeRate} }` : '';
-      out.push(BOT_LINE.replace(' unless { var(txn.hapm_bot_ok) -m bool }', ` if${surge} !{ var(txn.hapm_bot_ok) -m bool }`));
+      out.push(BOT_LINE.replace(' unless { var(txn.tyto_bot_ok) -m bool }', ` if${surge} !{ var(txn.tyto_bot_ok) -m bool }`));
     }
   }
   return out;
@@ -319,16 +319,16 @@ export function guessShield(text: string): ShieldState {
   const has = (needle: string) => body.some((line) => line.includes(needle));
   const find = (pattern: RegExp) => body.map((line) => pattern.exec(line)).find(Boolean) ?? null;
 
-  const free = find(/^acl hapm_shield_free path_beg (.+)$/);
+  const free = find(/^acl tyto_shield_free path_beg (.+)$/);
   state.freePaths = free ? free[1].split(/\s+/).slice(1) : [];
-  if (has('acl hapm_probe ')) {
-    state.probes = find(/^http-request deny deny_status 403 if hapm_probe /) ? 'block' : 'log';
-    const hits = find(/^acl hapm_banned .* ge (\d+)$/);
+  if (has('acl tyto_probe ')) {
+    state.probes = find(/^http-request deny deny_status 403 if tyto_probe /) ? 'block' : 'log';
+    const hits = find(/^acl tyto_banned .* ge (\d+)$/);
     if (hits) state.ban = { hits: Number(hits[1]), duration: tableExpire(lines, BANS_MARKER) };
   }
-  state.lists = BLOCKLIST_IDS.filter((id) => has(`acl hapm_listed src -f ${blocklistFile(id)}`));
-  const logins = find(/^acl hapm_over src,table_gpc0_rate\(\w+\) ge (\d+)$/);
-  const scans = find(/^acl hapm_over src,table_gpc1_rate\(\w+\) ge (\d+)$/);
+  state.lists = BLOCKLIST_IDS.filter((id) => has(`acl tyto_listed src -f ${blocklistFile(id)}`));
+  const logins = find(/^acl tyto_over src,table_gpc0_rate\(\w+\) ge (\d+)$/);
+  const scans = find(/^acl tyto_over src,table_gpc1_rate\(\w+\) ge (\d+)$/);
   if (logins || scans) {
     state.guard = {
       logins: logins ? Number(logins[1]) : null,
@@ -340,14 +340,14 @@ export function guessShield(text: string): ShieldState {
   const key = find(/hmac\(sha256,([A-Za-z0-9+/=]+)\)/);
   if (key) {
     state.botKey = key[1];
-    const zeros = find(/hapm_bot_proof\) -m beg (0+) \}$/)?.[1];
+    const zeros = find(/tyto_bot_proof\) -m beg (0+) \}$/)?.[1];
     const level = (Object.keys(BOT_DIFFICULTY) as BotDifficulty[]).find((name) => BOT_DIFFICULTY[name] === zeros);
     if (level) state.difficulty = level;
     const surge = find(/ if \{ fe_req_rate gt (\d+) \} !\{/);
     if (surge) {
       state.bot = 'surge';
       state.surgeRate = Number(surge[1]);
-    } else if (find(/^http-request return .* if !\{ var\(txn\.hapm_bot_ok\)/)) {
+    } else if (find(/^http-request return .* if !\{ var\(txn\.tyto_bot_ok\)/)) {
       state.bot = 'always';
     }
   }

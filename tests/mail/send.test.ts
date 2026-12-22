@@ -38,21 +38,21 @@ vi.mock('@/lib/crypto', () => ({
 }));
 
 import { MailError, mailConfigured, sendMail } from '@/lib/mail';
-import { mailText, renderHapmMail } from '@/lib/mail/layout';
+import { mailText, renderTytoMail } from '@/lib/mail/layout';
 
 const configured: Partial<Settings> = {
   smtpHost: 'smtp.example.org',
   smtpPort: 465,
   smtpSecurity: 'tls',
-  smtpUser: 'hapm',
+  smtpUser: 'tyto',
   smtpPass: 'enc:streng-geheim',
-  mailFrom: 'Proxy <hapm@example.org>',
+  mailFrom: 'Proxy <tyto@example.org>',
 };
 
 const mail = {
   to: 'admin@example.org',
   subject: 'Betreff',
-  ...renderHapmMail({ subject: 'Betreff', heading: 'Überschrift', body: mailText('Inhalt.') }, { nodeName: 'proxy01', publicUrl: null }),
+  ...renderTytoMail({ subject: 'Betreff', heading: 'Überschrift', body: mailText('Inhalt.') }, { nodeName: 'proxy01', publicUrl: null }),
 };
 
 beforeEach(() => {
@@ -87,13 +87,13 @@ describe('sendMail', () => {
       host: 'smtp.example.org',
       port: 465,
       secure: true,
-      auth: { user: 'hapm', pass: 'streng-geheim' },
+      auth: { user: 'tyto', pass: 'streng-geheim' },
     });
     expect(transports[0].connectionTimeout).toBeGreaterThan(0);
     expect(transports[0].socketTimeout).toBeGreaterThan(0);
 
     expect(sent[0]).toMatchObject({
-      from: '"Proxy" <hapm@example.org>',
+      from: '"Proxy" <tyto@example.org>',
       to: 'admin@example.org',
       subject: 'Betreff',
       text: mail.text,

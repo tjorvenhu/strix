@@ -331,9 +331,9 @@ function Shield() {
         </div>
       )}
       {data && !data.error && !saved && (
-        <div className="alert alert-warning sys-block hapm-flag">
+        <div className="alert alert-warning sys-block tyto-flag">
           <AlertTriangle size={16} strokeWidth={1.5} />
-          <div className="hapm-flag-body">
+          <div className="tyto-flag-body">
             <strong>{t('Die Schutzregeln in der Konfiguration sind von Hand geändert.')}</strong>
             <span>
               {draft
@@ -342,7 +342,7 @@ function Shield() {
             </span>
           </div>
           {!draft && data.guess && (
-            <div className="hapm-flag-actions">
+            <div className="tyto-flag-actions">
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft(toDraft(data.guess!))}>
                 {t('Block ersetzen')}
               </button>
@@ -355,10 +355,10 @@ function Shield() {
       {form && (
         <>
           <AreaTabs areas={AREAS} value={area} onChange={selectArea} dirty={areaDirty} />
-          <div className="hapm-fit">
+          <div className="tyto-fit">
             {area === 'angriffe' && (
-              <div className="hapm-main-side">
-                <div className="hapm-stack">
+              <div className="tyto-main-side">
+                <div className="tyto-stack">
                   <section className="card">
                     <div className="card-header">
                       <div>
@@ -510,7 +510,7 @@ function Shield() {
                     )}
                   </section>
                 </div>
-                <div className="hapm-side">
+                <div className="tyto-side">
                   <section className="card">
                     <div className="card-header">
                       <h2 className="card-title">
@@ -539,7 +539,7 @@ function Shield() {
                         {hits.slice(0, 50).map((hit) => (
                           <div className="dash-kv-row" key={`${hit.reason}-${hit.address}`}>
                             <span className="dash-kv-label mono">{hit.address}</span>
-                            <span className="hapm-form-actions">
+                            <span className="tyto-form-actions">
                               {hit.reason === 'behaviour' ? (
                                 <span className="badge-status badge-danger">{t('Verhalten')}</span>
                               ) : saved?.ban && hit.hits >= saved.ban.hits ? (
@@ -572,7 +572,7 @@ function Shield() {
               </div>
             )}
             {area === 'sperrlisten' && (
-              <div className="hapm-stack">
+              <div className="tyto-stack">
                 <section className="card">
                   <div className="card-header">
                     <div>
@@ -594,13 +594,13 @@ function Shield() {
                       </button>
                     )}
                   </div>
-                  <div className="hapm-switch-list">
+                  <div className="tyto-switch-list">
                     {BLOCKLIST_SOURCES.map((source) => {
                       const state = data?.lists.find((entry) => entry.id === source.id);
                       const on = form.lists.includes(source.id);
                       return (
-                        <label className="hapm-switch-row" key={source.id}>
-                          <span className="hapm-switch-text">
+                        <label className="tyto-switch-row" key={source.id}>
+                          <span className="tyto-switch-text">
                             <span className="form-label">{t(source.label)}</span>
                             <span className="form-hint">{t(source.text)}</span>
                             {state?.at && (
@@ -629,7 +629,7 @@ function Shield() {
               </div>
             )}
             {area === 'bots' && (
-              <div className="hapm-cols">
+              <div className="tyto-cols">
                 <section className="card">
                   <div className="card-header">
                     <div>
@@ -703,7 +703,7 @@ function Shield() {
               </div>
             )}
             {area === 'ausnahmen' && (
-              <div className="hapm-stack">
+              <div className="tyto-stack">
                 <section className="card">
                   <div className="card-header">
                     <div>

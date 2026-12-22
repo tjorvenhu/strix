@@ -48,7 +48,7 @@ function setup(count: number): { cfg: string; dir: string } {
     writeFileSync(`${cfg}.backup-202601${day}-120000`, `stand ${i}\n`);
   }
   // Eine Datei, die nicht zum Muster gehört: sie darf der Befehl nie anfassen.
-  writeFileSync(join(dir, 'haproxy.cfg.hapm-new'), 'entwurf\n');
+  writeFileSync(join(dir, 'haproxy.cfg.tyto-new'), 'entwurf\n');
   return { cfg, dir };
 }
 
@@ -90,7 +90,7 @@ describe('pruneBackupsCommand', () => {
 
     const left = readdirSync(d).sort();
     expect(left).toContain('haproxy.cfg');
-    expect(left).toContain('haproxy.cfg.hapm-new');
+    expect(left).toContain('haproxy.cfg.tyto-new');
     expect(left.filter((f) => f.includes('.backup-'))).toHaveLength(3);
   });
 

@@ -18,7 +18,7 @@
  *     über den gewöhnlichen Weg (`writeArchive`). Scheitert das, wird nicht
  *     zurückgespielt. Die herausgeschriebene Datenbank bleibt als
  *     `before.sql` liegen, für den Fall, dass der Helfer zurückrollen muss.
- *  3. Übergabe: Tyto startet den Helfer `hapm-restore` aus dem eigenen Abbild,
+ *  3. Übergabe: Tyto startet den Helfer `tyto-restore` aus dem eigenen Abbild,
  *     mit den Volumes von Tyto (schreibend) und damit dem Docker-Socket. Ein
  *     Prozess kann den Container, in dem er läuft, nicht anhalten und danach
  *     weiterarbeiten. Was der Helfer tut, steht in `./restore-script.ts`.
@@ -64,7 +64,7 @@ import {
   type BackupTarget,
 } from './run';
 import { ArchiveError, inspectArchive, type ArchiveCheck } from './archive';
-import { hapmVersion, keyFingerprint } from './manifest';
+import { tytoVersion, keyFingerprint } from './manifest';
 import {
   NO_RESULT,
   RESTORE_FAILURES,
@@ -87,9 +87,9 @@ import {
  */
 export const RESTORE_MAX_BYTES = 512 * 1024 * 1024;
 
-/** Der Name des Helfers: der von Tyto mit `-restore` dahinter, im Stack aus Compose also `hapm-restore`. */
+/** Der Name des Helfers: der von Tyto mit `-restore` dahinter, im Stack aus Compose also `tyto-restore`. */
 export function restoreHelperName(ownName: string | null | undefined): string {
-  return `${(ownName || 'hapm').replace(/^\//, '')}-restore`;
+  return `${(ownName || 'tyto').replace(/^\//, '')}-restore`;
 }
 const DIR = '.restore';
 const ARCHIVE = 'archive.tar.gz';
@@ -169,9 +169,9 @@ export interface RestoreRun extends DbDoc {
 }
 
 const flags = globalThis as unknown as {
-  __hapmRestoreRunning?: boolean;
-  __hapmRestoreStaging?: boolean;
-  __hapmRestoreFinalizing?: Promise<void> | null;
+  __tytoRestoreRunning?: boolean;
+  __tytoRestoreStaging?: boolean;
+  __tytoRestoreFinalizing?: Promise<void> | null;
 };
 
 function dir(...parts: string[]): string {
@@ -231,7 +231,7 @@ function clearStaged(): void {
 
 /** Ob gerade zurückgespielt wird: ein Lauf hat begonnen und hat noch kein Ergebnis. */
 export function restoreActive(): boolean {
-  return Boolean(flags.__hapmRestoreRunning) || (fs.existsSync(dir(STATE)) && !readProgress().done);
+  return Boolean(flags.__tytoRestoreRunning) || (fs.existsSync(dir(STATE)) && !readProgress().done);
 }
 
 function requireDocker(): string {
@@ -242,7 +242,7 @@ function requireDocker(): string {
 
 function guardIdle(): void {
   if (restoreActive()) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
-  if (flags.__hapmRestoreStaging) throw new ApiError(msg('Es wird gerade ein Archiv bereitgelegt.'), 409);
+  if (flags.__tytoRestoreStaging) throw new ApiError(msg('Es wird gerade ein Archiv bereitgelegt.'), 409);
 }
 
 /** Das bereitgelegte Archiv verwerfen. Nicht, solange es zurückgespielt wird. */
@@ -271,7 +271,7 @@ async function inspectStaged(
   try {
     check = await inspectArchive(dir(ARCHIVE), {
       name,
-      currentVersion: hapmVersion(),
+      currentVersion: tytoVersion(),
       envKey: process.env.ENCRYPTION_KEY || null,
     });
   } catch (err) {
@@ -373,14 +373,14 @@ export async function unlockStaged(id: unknown, passphrase: unknown, actor: Back
   if (passphrase.length > 1000 || /[\u0000-\u001f\u007f]/.test(passphrase)) {
     throw new ApiError(msg('Der Sicherungsschlüssel passt nicht zu diesem Archiv.'));
   }
-  flags.__hapmRestoreStaging = true;
+  flags.__tytoRestoreStaging = true;
   try {
     if (!(await decryptLocked(passphrase, locked.name))) {
       throw new ApiError(msg('Der Sicherungsschlüssel passt nicht zu diesem Archiv.'));
     }
     return await inspectStaged(locked.source, locked.name, locked.sizeBytes, actor, 'entered');
   } finally {
-    flags.__hapmRestoreStaging = false;
+    flags.__tytoRestoreStaging = false;
   }
 }
 
@@ -395,7 +395,7 @@ export async function stageUpload(
   requireDocker();
   guardIdle();
   if (!body) throw new ApiError(msg('Es kam keine Datei an.'));
-  flags.__hapmRestoreStaging = true;
+  flags.__tytoRestoreStaging = true;
   try {
     fs.mkdirSync(dir(), { recursive: true, mode: 0o700 });
     clearStaged();
@@ -427,7 +427,7 @@ export async function stageUpload(
     fs.renameSync(dir(PART), dir(ARCHIVE));
     return await admit('upload', displayName(rawName), size, actor);
   } finally {
-    flags.__hapmRestoreStaging = false;
+    flags.__tytoRestoreStaging = false;
   }
 }
 
@@ -440,13 +440,13 @@ export async function stageFromFolder(name: string, actor: BackupActor): Promise
   const settings = await getBackupSettings();
   if (!settings.hostPath) throw new ApiError(msg('Es ist kein Ordner für die Sicherung eingestellt.'));
   guardIdle();
-  flags.__hapmRestoreStaging = true;
+  flags.__tytoRestoreStaging = true;
   try {
     fs.mkdirSync(dir(), { recursive: true, mode: 0o700 });
     clearStaged();
 
     const self: any = await engine.inspectContainer(own);
-    const helper = `hapm-restore-stage-${Date.now()}`;
+    const helper = `tyto-restore-stage-${Date.now()}`;
     await engine.createContainer(helper, {
       Image: self.Image,
       Entrypoint: ['sh', '-c'],
@@ -480,7 +480,7 @@ export async function stageFromFolder(name: string, actor: BackupActor): Promise
     }
     return await admit('folder', name, size, actor);
   } finally {
-    flags.__hapmRestoreStaging = false;
+    flags.__tytoRestoreStaging = false;
   }
 }
 
@@ -492,8 +492,8 @@ async function hostPathOfData(own: string, file: string): Promise<string | null>
 }
 
 async function updateRunning(): Promise<boolean> {
-  const updateLock = globalThis as unknown as { __hapmUpdateRunning?: boolean };
-  if (updateLock.__hapmUpdateRunning) return true;
+  const updateLock = globalThis as unknown as { __tytoUpdateRunning?: boolean };
+  if (updateLock.__tytoUpdateRunning) return true;
   const open = await listDocuments<UpdateRun>(COLLECTIONS.UPDATE_RUNS, [Query.equal('status', 'running'), Query.limit(1)]);
   return open.length > 0;
 }
@@ -519,7 +519,7 @@ export async function prepareRestore(id: unknown): Promise<PreparedRestore> {
   guardIdle();
   if (await updateRunning()) throw new ApiError(msg('Es läuft gerade ein Update. Bitte warten, bis es fertig ist.'), 409);
   if (!claimBackupLock()) throw new ApiError(msg('Es läuft gerade eine Sicherung. Bitte warten, bis sie fertig ist.'), 409);
-  flags.__hapmRestoreRunning = true;
+  flags.__tytoRestoreRunning = true;
   return { staged, own };
 }
 
@@ -547,7 +547,7 @@ export function beginRestore(prepared: PreparedRestore, actor: BackupActor): { r
     fs.rmSync(dir(BEFORE_SQL), { force: true });
     writeJson(dir(STATE), state);
   } catch (err) {
-    flags.__hapmRestoreRunning = false;
+    flags.__tytoRestoreRunning = false;
     releaseBackupLock();
     throw err;
   }
@@ -626,8 +626,8 @@ async function execute(state: RestoreState, own: string): Promise<void> {
       Env: [
         // Dieselben Namen der Container und der Datenbank wie Tyto.
         ...((self.Config?.Env ?? []) as string[]).filter((entry) => !entry.startsWith('RESTORE_')),
-        `RESTORE_HAPM=${self.Id}`,
-        'HAPM_BOOTSTRAP=0',
+        `RESTORE_TYTO=${self.Id}`,
+        'TYTO_BOOTSTRAP=0',
       ],
       User: 'root',
       Healthcheck: { Test: ['NONE'] },
@@ -670,10 +670,10 @@ function toSteps(progress: Progress): HaproxyStep[] {
  * es nichts doppelt.
  */
 export function finalizeRestore(): Promise<void> {
-  flags.__hapmRestoreFinalizing ??= doFinalize().finally(() => {
-    flags.__hapmRestoreFinalizing = null;
+  flags.__tytoRestoreFinalizing ??= doFinalize().finally(() => {
+    flags.__tytoRestoreFinalizing = null;
   });
-  return flags.__hapmRestoreFinalizing;
+  return flags.__tytoRestoreFinalizing;
 }
 
 async function doFinalize(): Promise<void> {
@@ -681,7 +681,7 @@ async function doFinalize(): Promise<void> {
   if (!state) return;
   const progress = readProgress();
   if (!progress.done) {
-    if (flags.__hapmRestoreRunning || (await helperRunning(state.helper))) return;
+    if (flags.__tytoRestoreRunning || (await helperRunning(state.helper))) return;
   }
 
   const steps = toSteps(progress);
@@ -765,7 +765,7 @@ async function doFinalize(): Promise<void> {
     if (helper && !helper.State?.Running) await engine.removeContainer(state.helper, { force: true }).catch(() => undefined);
   }
   fs.rmSync(dir(), { recursive: true, force: true });
-  flags.__hapmRestoreRunning = false;
+  flags.__tytoRestoreRunning = false;
 }
 
 /**
@@ -839,7 +839,7 @@ export async function restoreOverview() {
           path: (own ? await hostPathOfData(own, BEFORE_RESTORE_DATA_FILE) : null) ?? dataPath(BEFORE_RESTORE_DATA_FILE),
           encrypted: false,
         },
-    busy: backupRunning() || Boolean(flags.__hapmRestoreStaging),
+    busy: backupRunning() || Boolean(flags.__tytoRestoreStaging),
     runs: await listRestoreRuns(),
   };
 }

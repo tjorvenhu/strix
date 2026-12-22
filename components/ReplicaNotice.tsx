@@ -61,13 +61,13 @@ export default function ReplicaNotice() {
   if (!text) return null;
 
   return (
-    <div className="alert alert-info sys-block hapm-flag">
+    <div className="alert alert-info sys-block tyto-flag">
       <ArrowLeftRight size={16} strokeWidth={1.5} />
-      <div className="hapm-flag-body">
+      <div className="tyto-flag-body">
         <strong>{t('Dieser Knoten ist ein Folgeknoten')}</strong>
         <span>{t(text)}</span>
       </div>
-      <div className="hapm-flag-actions">
+      <div className="tyto-flag-actions">
         <Link className="btn btn-secondary btn-sm" href="/abgleich">
           {t('Abgleich')}
           <ArrowRight size={14} strokeWidth={1.5} />

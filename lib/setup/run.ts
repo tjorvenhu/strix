@@ -58,7 +58,7 @@ import {
   certificateDomains,
   certificateFactsOf,
   executionPlan,
-  hapmServiceInput,
+  tytoServiceInput,
   listenPort,
   newExecution,
   resumeStep,
@@ -70,11 +70,11 @@ import { getSetupState, setDnsAccess, updateSetupState } from './store';
 /** Ein Zertifikat darf fünf Minuten brauchen, dazu Prüfung und Neuladen. */
 const RUN_TIMEOUT_MS = 8 * 60_000;
 
-const g = globalThis as typeof globalThis & { __hapm_setup_alive?: boolean };
+const g = globalThis as typeof globalThis & { __tyto_setup_alive?: boolean };
 
 /** Ob dieser Prozess die Einrichtung gerade ausführt. */
 export function setupExecutionAlive(): boolean {
-  return g.__hapm_setup_alive === true;
+  return g.__tyto_setup_alive === true;
 }
 
 /**
@@ -219,7 +219,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
   async service(context) {
     const server = localServer();
     const adminOnly = surfaceRestricted(context.state);
-    const input = hapmServiceInput(context.state.domain!, listenPort(process.env.PORT), adminOnly);
+    const input = tytoServiceInput(context.state.domain!, listenPort(process.env.PORT), adminOnly);
     const invalid = validateCreateInput(input);
     if (invalid) throw new ApiError(invalid);
 
@@ -285,7 +285,7 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
   if (setupExecutionAlive()) throw new ApiError(msg('Die Einrichtung läuft bereits.'), 409);
   // Gleich hier und nicht erst nach den Abfragen: zwei Aufrufe kurz
   // nacheinander kämen sonst beide an der Prüfung vorbei.
-  g.__hapm_setup_alive = true;
+  g.__tyto_setup_alive = true;
 
   let state: Awaited<ReturnType<typeof getSetupState>>;
   let settings: Awaited<ReturnType<typeof getSettings>>;
@@ -307,7 +307,7 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
     execution = newExecution(executionPlan(state, certificates), new Date().toISOString());
     await updateSetupState({ execution });
   } catch (err) {
-    g.__hapm_setup_alive = false;
+    g.__tyto_setup_alive = false;
     throw err;
   }
 
@@ -360,7 +360,7 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
       return updateSetupState({ execution: { ...execution, running: false } }).catch(() => {});
     })
     .finally(() => {
-      g.__hapm_setup_alive = false;
+      g.__tyto_setup_alive = false;
     });
 
   return execution;

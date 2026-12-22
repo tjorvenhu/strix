@@ -16,7 +16,7 @@ import { TEST_DATABASE_URL, announceSkip, createTestSchema, dropTestSchema } fro
 type UsersModule = typeof import('@/lib/auth/users');
 type ConfigModule = typeof import('@/lib/auth/config');
 
-const SCHEMA = `hapm_test_users_${process.pid}`;
+const SCHEMA = `tyto_test_users_${process.pid}`;
 const PASSWORD = 'Erstes-Passwort-1';
 const NEW_PASSWORD = 'Zweites-Passwort-2';
 
@@ -44,8 +44,8 @@ function cookieHeader(from: Headers): Headers {
 suite('Konten', () => {
   beforeAll(async () => {
     // `secrets()` legt seine Datei im Datenverzeichnis an.
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-users-'));
-    process.env.HAPM_DATA_DIR = dataDir;
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-users-'));
+    process.env.TYTO_DATA_DIR = dataDir;
     await createTestSchema(SCHEMA);
 
     const { ensureAuthTables } = await import('@/lib/db/auth-tables');
@@ -60,7 +60,7 @@ suite('Konten', () => {
     await closeDatabase();
     await dropTestSchema(SCHEMA);
     fs.rmSync(dataDir, { recursive: true, force: true });
-    delete process.env.HAPM_DATA_DIR;
+    delete process.env.TYTO_DATA_DIR;
   });
 
   it('legt ein Konto an', async () => {
@@ -189,9 +189,9 @@ suite('Konten', () => {
     await expect(users.deleteUser(firstId, 'jemand-anderes')).rejects.toThrow(/letzte Konto/);
   });
 
-  it('hapm-admin setzt ein Passwort, das die Anmeldung annimmt, und räumt das Konto ab', async () => {
+  it('tyto-admin setzt ein Passwort, das die Anmeldung annimmt, und räumt das Konto ab', async () => {
     const admin = (...args: string[]) =>
-      execFileSync(process.execPath, ['bin/hapm-admin.mjs', ...args], {
+      execFileSync(process.execPath, ['bin/tyto-admin.mjs', ...args], {
         env: process.env,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],

@@ -116,7 +116,7 @@ export function frame(message: string, framing: SyslogFraming): Buffer {
 
 /** Der Eintrag als JSON-Objekt, mit Herkunft: das steht in einem Webhook sonst nirgends. */
 export function auditPayload(entry: AuditEntry, host: string): Record<string, unknown> {
-  return { source: 'hapm', host, ...entry };
+  return { source: 'tyto', host, ...entry };
 }
 
 function cefHeader(value: string): string {
@@ -145,8 +145,8 @@ function isIp(value: string): boolean {
 export function formatCef(entry: AuditEntry, context: { host: string; version: string; name: string }): string {
   const header = [
     'CEF:0',
-    'HAPM',
-    'HAPM',
+    'Tyto',
+    'Tyto',
     cefHeader(context.version),
     cefHeader(entry.action),
     cefHeader(context.name),
@@ -183,8 +183,8 @@ export function hecEvent(entry: AuditEntry, host: string): Record<string, unknow
   return {
     time: Date.parse(entry.timestamp) / 1000,
     host,
-    source: 'hapm',
-    sourcetype: 'hapm:audit',
+    source: 'tyto',
+    sourcetype: 'tyto:audit',
     event: entry,
   };
 }

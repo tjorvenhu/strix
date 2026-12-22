@@ -190,7 +190,7 @@ export default function SetupPage() {
 
   if (shown === null) {
     return (
-      <AuthCard standalone className="hapm-setup" title={t('Tyto einrichten')}>
+      <AuthCard standalone className="tyto-setup" title={t('Tyto einrichten')}>
         <AuthFormSkeleton />
       </AuthCard>
     );
@@ -205,7 +205,7 @@ export default function SetupPage() {
   // Übersicht erinnert daran. Er steht als Knopf neben „Zurück“, unter dem
   // Hauptknopf; ein Textlink darunter kostete eine Zeile mehr.
   const later = (
-    <Link className="btn btn-secondary hapm-setup-later" href="/dashboard">
+    <Link className="btn btn-secondary tyto-setup-later" href="/dashboard">
       {t('Später')}
     </Link>
   );
@@ -213,7 +213,7 @@ export default function SetupPage() {
   const back = (to: Shown) => (
     <>
       <button
-        className="btn btn-secondary hapm-setup-back"
+        className="btn btn-secondary tyto-setup-back"
         type="button"
         onClick={() => {
           setMotion('back');
@@ -358,10 +358,10 @@ function Frame({
 }) {
   const { t } = useT();
   return (
-    <AuthCard standalone className="hapm-setup" title={title ?? t(TITLES[step])} subtitle={subtitle}>
+    <AuthCard standalone className="tyto-setup" title={title ?? t(TITLES[step])} subtitle={subtitle}>
       {progress}
       {/* Der Schlüssel macht aus jedem Schritt ein neues Element, und nur ein neues gleitet herein. */}
-      <div key={step} className={motion === 'back' ? 'auth-form hapm-step-enter is-back' : 'auth-form hapm-step-enter'}>
+      <div key={step} className={motion === 'back' ? 'auth-form tyto-step-enter is-back' : 'auth-form tyto-step-enter'}>
         {children}
       </div>
     </AuthCard>
@@ -412,7 +412,7 @@ function AccountStep({
 
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
-      <div className="hapm-setup-pair">
+      <div className="tyto-setup-pair">
         <div className="auth-field">
           <label htmlFor="name">{t('Name')}</label>
           <input
@@ -440,7 +440,7 @@ function AccountStep({
           />
         </div>
       </div>
-      <div className="hapm-setup-pair">
+      <div className="tyto-setup-pair">
         <div className="auth-field">
           <label htmlFor="password">{t('Passwort')}</label>
           <input
@@ -552,23 +552,23 @@ function ExposureStep({
 
   return (
     <>
-      <div className="hapm-choices">
+      <div className="tyto-choices">
         {EXPOSURE_CHOICES.map((option) => (
           <button
             key={option.value}
             type="button"
-            className={`hapm-choice${choice === option.value ? ' is-selected' : ''}`}
+            className={`tyto-choice${choice === option.value ? ' is-selected' : ''}`}
             aria-pressed={choice === option.value}
             disabled={saving}
             onClick={() => setChoice(option.value)}
           >
             {option.icon}
-            <span className="hapm-choice-text">
+            <span className="tyto-choice-text">
               <strong>{t(option.title)}</strong>
               <span>{t(option.text)}</span>
             </span>
             {choice === option.value && (
-              <span className="hapm-choice-check">
+              <span className="tyto-choice-check">
                 <Check size={12} strokeWidth={3} />
               </span>
             )}
@@ -576,7 +576,7 @@ function ExposureStep({
         ))}
       </div>
       {error && <FormHint>{error}</FormHint>}
-      <div className="hapm-setup-nav">
+      <div className="tyto-setup-nav">
         {later}
         <button className="auth-submit" type="button" disabled={saving || !choice} onClick={save}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -653,13 +653,13 @@ function DnsStep({
   return (
     <form className="auth-form" onSubmit={save}>
       {configured.length > 0 && (
-        <div className="hapm-setup-note">
+        <div className="tyto-setup-note">
           <span>
             {t('Schon eingerichtet: {providers}.', {
               providers: configured.map((name) => findDnsProvider(name)?.label ?? name).join(', '),
             })}
           </span>
-          <div className="hapm-form-actions">
+          <div className="tyto-form-actions">
             {configured.map((name) => (
               <button
                 key={name}
@@ -675,12 +675,12 @@ function DnsStep({
         </div>
       )}
 
-      <div className="hapm-choices hapm-choices-three">
+      <div className="tyto-choices tyto-choices-three">
         {DNS_PROVIDERS.map((option) => (
           <button
             key={option.hook}
             type="button"
-            className={`hapm-choice${hook === option.hook ? ' is-selected' : ''}`}
+            className={`tyto-choice${hook === option.hook ? ' is-selected' : ''}`}
             aria-pressed={hook === option.hook}
             disabled={saving}
             onClick={() => {
@@ -690,12 +690,12 @@ function DnsStep({
             }}
           >
             <ProviderLogo hook={option.hook} size={32} />
-            <span className="hapm-choice-text">
+            <span className="tyto-choice-text">
               <strong>{option.label}</strong>
               {option.note && <span>{t(option.note)}</span>}
             </span>
             {hook === option.hook && (
-              <span className="hapm-choice-check">
+              <span className="tyto-choice-check">
                 <Check size={12} strokeWidth={3} />
               </span>
             )}
@@ -703,7 +703,7 @@ function DnsStep({
         ))}
         <button
           type="button"
-          className={`hapm-choice${hook === MANUAL_DNS ? ' is-selected' : ''}`}
+          className={`tyto-choice${hook === MANUAL_DNS ? ' is-selected' : ''}`}
           aria-pressed={hook === MANUAL_DNS}
           disabled={saving}
           onClick={() => {
@@ -713,12 +713,12 @@ function DnsStep({
           }}
         >
           <Server size={18} strokeWidth={1.5} />
-          <span className="hapm-choice-text">
+          <span className="tyto-choice-text">
             <strong>{t('Eigener DNS-Server')}</strong>
             <span>{t('Tyto legt keine Einträge an und nennt Ihnen, was Sie eintragen.')}</span>
           </span>
           {hook === MANUAL_DNS && (
-            <span className="hapm-choice-check">
+            <span className="tyto-choice-check">
               <Check size={12} strokeWidth={3} />
             </span>
           )}
@@ -735,7 +735,7 @@ function DnsStep({
 
       {provider && (
         <>
-          <div className="hapm-setup-pair">
+          <div className="tyto-setup-pair">
             <CredentialFields
               fields={provider.fields}
               values={values}
@@ -781,7 +781,7 @@ function DnsStep({
 
       {error && <FormHint>{error}</FormHint>}
 
-      <div className="hapm-setup-nav">
+      <div className="tyto-setup-nav">
         {back}
         <button className="auth-submit" type="submit" disabled={saving || !hook}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -923,12 +923,12 @@ function CertificatesStep({
 
   return (
     <form className="auth-form" onSubmit={save}>
-      <div className="hapm-choices hapm-choices-three">
+      <div className="tyto-choices tyto-choices-three">
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
-            className={`hapm-choice${choice === option.value ? ' is-selected' : ''}`}
+            className={`tyto-choice${choice === option.value ? ' is-selected' : ''}`}
             aria-pressed={choice === option.value}
             disabled={saving || option.disabled}
             onClick={() => {
@@ -937,12 +937,12 @@ function CertificatesStep({
             }}
           >
             {option.icon}
-            <span className="hapm-choice-text">
+            <span className="tyto-choice-text">
               <strong>{option.title}</strong>
               <span>{option.text}</span>
             </span>
             {choice === option.value && (
-              <span className="hapm-choice-check">
+              <span className="tyto-choice-check">
                 <Check size={12} strokeWidth={3} />
               </span>
             )}
@@ -985,7 +985,7 @@ function CertificatesStep({
               spellCheck={false}
             />
           </div>
-          <div className="hapm-setup-pair">
+          <div className="tyto-setup-pair">
             <div className="auth-field">
               <label htmlFor="eab-kid">
                 {t('EAB Key-ID')} {t('(optional)')}
@@ -1022,8 +1022,8 @@ function CertificatesStep({
             </div>
           </div>
           {internal && (
-            <label className="hapm-switch-row">
-              <span className="hapm-switch-text">
+            <label className="tyto-switch-row">
+              <span className="tyto-switch-text">
                 <span>
                   {t('Dieser ACME-Server erreicht Tyto über HTTP (Port 80)')}
                   <InfoHint
@@ -1058,7 +1058,7 @@ function CertificatesStep({
 
       {error && <FormHint>{error}</FormHint>}
 
-      <div className="hapm-setup-nav">
+      <div className="tyto-setup-nav">
         {back}
         <button className="auth-submit" type="submit" disabled={saving || !choice || !pathOpen}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -1169,7 +1169,7 @@ function MailStep({
 
   return (
     <form className="auth-form" onSubmit={save}>
-      <div className="hapm-setup-trio">
+      <div className="tyto-setup-trio">
         <div className="auth-field">
           <label htmlFor="smtp-host">{t('Server')}</label>
           <input
@@ -1210,18 +1210,18 @@ function MailStep({
           />
         </div>
       </div>
-      <div className="hapm-setup-trio">
+      <div className="tyto-setup-trio">
         <div className="auth-field">
           <label htmlFor="mail-from">
             {t('Absender')}
-            <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <hapm@example.org>. Ohne Namen steht im Postfach „Tyto“.')} />
+            <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <tyto@example.org>. Ohne Namen steht im Postfach „Tyto“.')} />
           </label>
           <input
             id="mail-from"
             type="text"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            placeholder="hapm@example.org"
+            placeholder="tyto@example.org"
             disabled={busy}
             autoComplete="off"
             spellCheck={false}
@@ -1259,7 +1259,7 @@ function MailStep({
         </div>
       </div>
 
-      <div className="hapm-setup-test">
+      <div className="tyto-setup-test">
         <span className="auth-hint">{t('Die Testmail geht an die Adresse Ihres Kontos.')}</span>
         <button className="btn btn-secondary btn-sm" type="button" disabled={busy || skipping} onClick={() => void sendTest()}>
           {testing ? <Loader2 size={14} strokeWidth={1.5} className="spin" /> : <Send size={14} strokeWidth={1.5} />}
@@ -1277,7 +1277,7 @@ function MailStep({
         ))}
       {error && <FormHint>{error}</FormHint>}
 
-      <div className="hapm-setup-nav">
+      <div className="tyto-setup-nav">
         {back}
         <button className="auth-submit" type="submit" disabled={busy}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -1388,9 +1388,9 @@ function useAddressWatch(csrf: string, domain: string, active: boolean): Address
 function DnsWaiting({ domain, firstAnswer }: { domain: string; firstAnswer: boolean }) {
   const { t } = useT();
   return (
-    <div className="alert alert-info hapm-flag" role="status">
+    <div className="alert alert-info tyto-flag" role="status">
       <Loader2 size={16} className="spin" />
-      <div className="hapm-flag-body">
+      <div className="tyto-flag-body">
         <strong>
           {firstAnswer
             ? t('Warte auf den DNS-Eintrag für {domain}', { domain })
@@ -1460,7 +1460,7 @@ function AddressStep({
   const domain = normalizeSetupDomain(domainDraft);
   const suggestedBase = wildcardBaseOf(domain);
   // Die Basis ist immer die Domain eine Ebene darüber: `*.example.org` für
-  // `hapm.example.org`. Sie war einmal ein Feld, das fast nie jemand änderte,
+  // `tyto.example.org`. Sie war einmal ein Feld, das fast nie jemand änderte,
   // und jede andere Basis deckte die Oberfläche nicht ab (`validateWildcardBase`).
   const base = suggestedBase ?? '';
   const wildcardOn = dnsReady && wildcard && base !== '';
@@ -1573,7 +1573,7 @@ function AddressStep({
   // Fehlen heißt, und die Prüfung läuft still weiter.
   const waitingRow = checking && (check === null || (check.verdict === 'unresolved' && issuance === 'http'));
   const verdict = watching && check && !waitingRow ? verdictText(check, issuance, t) : null;
-  const shownDomain = domain || 'hapm.example.org';
+  const shownDomain = domain || 'tyto.example.org';
 
   return (
     <form className="auth-form" onSubmit={save}>
@@ -1585,7 +1585,7 @@ function AddressStep({
           inputMode="url"
           value={domainDraft}
           onChange={(e) => setDomainDraft(e.target.value)}
-          placeholder="hapm.example.org"
+          placeholder="tyto.example.org"
           disabled={saving}
           autoComplete="off"
           spellCheck={false}
@@ -1600,8 +1600,8 @@ function AddressStep({
       )}
 
       {dnsReady && base && (
-        <label className="hapm-switch-row">
-          <span className="hapm-switch-text">
+        <label className="tyto-switch-row">
+          <span className="tyto-switch-text">
             <span>
               {t('Wildcard-Zertifikat für *.{base} ausstellen', { base })}
               <InfoHint
@@ -1623,10 +1623,10 @@ function AddressStep({
         </label>
       )}
 
-      <div className="hapm-setup-note">
-        <div className="hapm-setup-note-head">
+      <div className="tyto-setup-note">
+        <div className="tyto-setup-note-head">
           <strong>{recordProvider ? t('Der DNS-Eintrag der Oberfläche') : t('Diesen DNS-Eintrag legen Sie selbst an')}</strong>
-          <div className="hapm-form-actions">
+          <div className="tyto-form-actions">
             {recordProvider && (
               <button
                 className="btn btn-secondary btn-sm"
@@ -1653,7 +1653,7 @@ function AddressStep({
             </button>
           </div>
         </div>
-        <dl className="detail-grid hapm-setup-record">
+        <dl className="detail-grid tyto-setup-record">
           <dt>{t('Name')}</dt>
           <dd>{shownDomain}</dd>
           <dt>{t('Typ')}</dt>
@@ -1661,7 +1661,7 @@ function AddressStep({
           <dt>{t('Wert')}</dt>
           {/* Feld und „i“ in einer Zeile: das Feld stand als Block da, und das
               „i“ rutschte darunter. */}
-          <dd className="hapm-record-value">
+          <dd className="tyto-record-value">
             {recordProvider ? (
               <div className="auth-field">
                 <input
@@ -1729,8 +1729,8 @@ function AddressStep({
       </div>
 
       {!internal && (
-        <label className="hapm-switch-row">
-          <span className="hapm-switch-text">
+        <label className="tyto-switch-row">
+          <span className="tyto-switch-text">
             <span>
               {t('Oberfläche nur von bestimmten Adressen aufrufbar')}
               <InfoHint
@@ -1752,7 +1752,7 @@ function AddressStep({
         </label>
       )}
       {!internal && restricted && (
-        <div className="hapm-setup-note">
+        <div className="tyto-setup-note">
           <IpAllowList
             value={surfaceIps}
             onChange={setSurfaceIps}
@@ -1761,7 +1761,7 @@ function AddressStep({
             emptyHint={t('Noch keine Adresse eingetragen.')}
           />
           {setup.clientIp && !allowedIps.includes(setup.clientIp) && (
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -1787,7 +1787,7 @@ function AddressStep({
       {verdict && <div className={`alert ${verdict.tone}`}>{verdict.text}</div>}
       {error && <FormHint>{error}</FormHint>}
 
-      <div className="hapm-setup-nav">
+      <div className="tyto-setup-nav">
         {back}
         <button className="auth-submit" type="submit" disabled={saving}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
@@ -1897,7 +1897,7 @@ function RunStep({
       {outcome === 'idle' && (
         <>
           {acmeWarning}
-          <div className="hapm-setup-note">
+          <div className="tyto-setup-note">
             <dl className="detail-grid">
               <dt>{t('Zertifikat')}</dt>
               <dd>
@@ -1918,7 +1918,7 @@ function RunStep({
                     t('noch nicht hochgeladen')
                   )
                 ) : issuance === 'dns' ? (
-                  <span className="hapm-provider">
+                  <span className="tyto-provider">
                     {setup.dnsHook && <ProviderLogo hook={setup.dnsHook} size={18} />}
                     {t('über DNS bei {provider}', { provider: providerLabel })}
                   </span>
@@ -1967,8 +1967,8 @@ function RunStep({
           {verdict && <div className={`alert ${verdict.tone}`}>{verdict.text}</div>}
           {unresolvedNote && <div className={`alert ${unresolvedNote.tone}`}>{unresolvedNote.text}</div>}
           {uploadMissing && (
-            <div className="hapm-setup-note">
-              <div className="hapm-setup-note-head">
+            <div className="tyto-setup-note">
+              <div className="tyto-setup-note-head">
                 <span>{t('Tyto stellt in dieser Installation keine Zertifikate aus. Laden Sie das für {domain} hoch.', { domain })}</span>
                 <button className="btn btn-secondary btn-sm" type="button" onClick={() => setUploading(true)}>
                   <Upload size={14} />
@@ -1993,7 +1993,7 @@ function RunStep({
 
       {outcome !== 'running' && (
         <>
-          <div className="hapm-setup-nav">
+          <div className="tyto-setup-nav">
             {back}
             <button
               className="auth-submit"
@@ -2012,7 +2012,7 @@ function RunStep({
             </button>
           </div>
           {recordMissing && patient && (
-            <div className="hapm-setup-nav">
+            <div className="tyto-setup-nav">
               <button className="btn btn-ghost btn-sm" type="button" disabled={starting} onClick={start}>
                 {t('Ohne sichtbaren Eintrag einrichten')}
               </button>
@@ -2026,7 +2026,7 @@ function RunStep({
         </>
       )}
       {/* Während des Laufs gibt es nichts zu wählen, aber gehen darf man. */}
-      {outcome === 'running' && <div className="hapm-setup-nav">{later}</div>}
+      {outcome === 'running' && <div className="tyto-setup-nav">{later}</div>}
       {uploading && (
         <CertificateUploadDialog
           replace={null}
@@ -2043,7 +2043,7 @@ function Stages({ setup }: { setup: SetupView }) {
   const { t } = useT();
   const stages = setup.execution?.stages ?? [];
   return (
-    <ul className="hapm-steps">
+    <ul className="tyto-steps">
       {stages.map((stage, index) => {
         const state =
           stage.status === 'ok'
@@ -2054,7 +2054,7 @@ function Stages({ setup }: { setup: SetupView }) {
                 ? 'is-running'
                 : 'is-pending';
         return (
-          <li key={stage.key} className={`hapm-step ${state}`} style={{ '--i': index } as CSSProperties}>
+          <li key={stage.key} className={`tyto-step ${state}`} style={{ '--i': index } as CSSProperties}>
             {stage.status === 'ok' ? (
               <Check size={14} strokeWidth={1.5} />
             ) : stage.status === 'error' ? (
@@ -2064,10 +2064,10 @@ function Stages({ setup }: { setup: SetupView }) {
             ) : (
               <Circle size={14} strokeWidth={1.5} />
             )}
-            <span className="hapm-step-text">
-              <span className="hapm-step-label">{t(STAGE_LABELS[stage.key], { scope: SETUP_SCOPE })}</span>
+            <span className="tyto-step-text">
+              <span className="tyto-step-label">{t(STAGE_LABELS[stage.key], { scope: SETUP_SCOPE })}</span>
               {/* Gespeichert auf Deutsch: ein Satz ohne eingesetzte Werte wird hier nachgeschlagen. */}
-              {stage.detail && <span className="hapm-step-detail">{t(stage.detail)}</span>}
+              {stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
             </span>
           </li>
         );

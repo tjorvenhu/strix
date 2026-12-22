@@ -1,6 +1,6 @@
 /**
- * Wen die Schutzregeln gerade sperren: die `stick-table`s von `hapm_bans` und
- * `hapm_caught`, gelesen und geleert über den Stats-Socket. Nichts davon liegt in der
+ * Wen die Schutzregeln gerade sperren: die `stick-table`s von `tyto_bans` und
+ * `tyto_caught`, gelesen und geleert über den Stats-Socket. Nichts davon liegt in der
  * Datenbank. Die Tabellen gehören dem laufenden Prozess: nach einem Neuladen von HAProxy sind sie leer,
  * und wer weitermacht, ist nach denselben Treffern wieder gesperrt.
  */

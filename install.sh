@@ -1,9 +1,9 @@
 #!/bin/sh
 # Tyto auf einem Server installieren oder wieder entfernen.
 #
-#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh -s -- --dir /srv/hapm
-#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/HAPM/main/install.sh | sh -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh -s -- --dir /srv/tyto
+#   curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh -s -- --uninstall
 #
 # Installiert Docker, wenn es fehlt (Debian und Ubuntu), dann Tyto. Das Skript
 # lässt sich wiederholen: ein zweiter Lauf holt die neuen Abbilder und startet
@@ -19,11 +19,17 @@
 
 set -eu
 
-SOURCE="${HAPM_SOURCE:-https://raw.githubusercontent.com/tjorvenhu/HAPM/main}"
-DEFAULT_DIR=/opt/hapm
+SOURCE="${TYTO_SOURCE:-https://raw.githubusercontent.com/tjorvenhu/tyto/main}"
+DEFAULT_DIR=/opt/tyto
 DEFAULT_PORT=7080
-PROJECT=hapm
-MARKER=.hapm-storage
+PROJECT=tyto
+MARKER=.tyto-storage
+
+# So hieß Tyto bis 0.6. Eine Installation von damals stellt ein Lauf dieses Skripts um
+# (`rename_installation`), und --uninstall findet sie.
+OLD=hapm
+OLD_ENV=HAPM_
+OLD_DIR=/opt/hapm
 
 # ══ 1. Ausgabe ════════════════════════════════════════════════════════════════
 
@@ -71,8 +77,8 @@ fail() {
 }
 
 # Eine Zeile je Eintrag, die Bezeichnung steht nur vor dem ersten:
-#     Container     hapm
-#                   hapm-haproxy
+#     Container     tyto
+#                   tyto-haproxy
 rows() {
   row_label="$1"
   printf '%s\n' "$2" | while IFS= read -r row_item; do
@@ -115,7 +121,7 @@ Tyto installieren oder entfernen.
   sh install.sh [Optionen]
 
 Installieren:
-  --dir ORDNER       Ordner der Installation (Vorgabe /opt/hapm). Dort liegen
+  --dir ORDNER       Ordner der Installation (Vorgabe /opt/tyto). Dort liegen
                      docker-compose.yml, .env und unter data/ alle Daten.
   --storage ORDNER   Ordner der Daten, wenn sie woanders liegen sollen als unter
                      <dir>/data: Konfiguration, Zertifikate, Datenbank.
@@ -130,8 +136,8 @@ Entfernen:
   --keep-data        beim Entfernen die Daten liegen lassen
   --yes              ohne Rückfrage entfernen
 
-Dieselben Angaben über die Umgebung: HAPM_DIR, HAPM_STORAGE, HAPM_PORT,
-HAPM_IMAGE, HAPM_FORCE=1, HAPM_YES=1. HAPM_SOURCE nennt, woher docker-compose.yml
+Dieselben Angaben über die Umgebung: TYTO_DIR, TYTO_STORAGE, TYTO_PORT,
+TYTO_IMAGE, TYTO_FORCE=1, TYTO_YES=1. TYTO_SOURCE nennt, woher docker-compose.yml
 kommt (Vorgabe das Repository auf GitHub).
 EOF
 }
@@ -139,12 +145,12 @@ EOF
 # ══ 2. Angaben ════════════════════════════════════════════════════════════════
 
 MODE=install
-DIR="${HAPM_DIR:-}"
-STORAGE="${HAPM_STORAGE:-}"
-PORT="${HAPM_PORT:-}"
-IMAGE="${HAPM_IMAGE:-}"
-FORCE="${HAPM_FORCE:-0}"
-YES="${HAPM_YES:-0}"
+DIR="${TYTO_DIR:-}"
+STORAGE="${TYTO_STORAGE:-}"
+PORT="${TYTO_PORT:-}"
+IMAGE="${TYTO_IMAGE:-}"
+FORCE="${TYTO_FORCE:-0}"
+YES="${TYTO_YES:-0}"
 KEEP_DATA=0
 
 while [ $# -gt 0 ]; do
@@ -183,7 +189,7 @@ done
 [ "$(id -u)" -eq 0 ] || fail "Bitte als root ausführen (oder mit sudo)."
 
 # Wo die Shell des Aufrufers steht. Leer, wenn es den Ordner nicht mehr gibt:
-# wer nach dem Entfernen noch in /opt/hapm steht und neu installiert, steht in
+# wer nach dem Entfernen noch in /opt/tyto steht und neu installiert, steht in
 # einem gelöschten Ordner. Die Shell meldet das selbst beim Start
 # ("getcwd() failed"), bevor dieses Skript etwas tun kann. Es arbeitet dann von
 # / aus weiter, damit kein Aufruf darunter an derselben Stelle scheitert, und
@@ -252,7 +258,7 @@ check_path() {
     /opt | /proc | /root | /run | /sbin | /srv | /sys | /tmp | /usr | /var | \
     /var/lib | /var/lib/docker | /var/log | /var/run | \
     /dev/* | /proc/* | /sys/* | /run/* | /var/run/* | /var/lib/docker/*)
-      fail "$1 muss ein eigener Ordner sein, nicht $2." "Zum Beispiel ${2%/}/hapm."
+      fail "$1 muss ein eigener Ordner sein, nicht $2." "Zum Beispiel ${2%/}/tyto."
       ;;
   esac
 }
@@ -343,7 +349,12 @@ install_docker() {
 installed_dir() {
   docker inspect \
     -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' \
-    hapm 2>/dev/null || true
+    "$1" 2>/dev/null || true
+}
+
+# Ob in einem Ordner eine Installation unter dem früheren Namen liegt.
+is_old_install() {
+  [ -f "$1/docker-compose.yml" ] && grep -q "container_name: $OLD\$" "$1/docker-compose.yml"
 }
 
 # ══ 4. Entfernen ══════════════════════════════════════════════════════════════
@@ -352,8 +363,8 @@ project_containers() {
   {
     docker ps -aq --filter "label=com.docker.compose.project=$PROJECT"
     # Helfer, die Tyto für Updates, Prüfungen und Sicherungen selbst startet.
-    docker ps -aq --filter 'name=^/?hapm-updater$'
-    docker ps -aq --filter 'name=^/?hapm-(backup|check)-[0-9]+$'
+    docker ps -aq --filter "name=^/?$PROJECT-updater\$"
+    docker ps -aq --filter "name=^/?$PROJECT-(backup|check)-[0-9]+\$"
   } 2>/dev/null | sort -u
 }
 
@@ -376,7 +387,7 @@ project_images() {
 }
 
 storage_is_ours() {
-  [ -f "$1/$MARKER" ] || [ -f "$1/hapm/secrets.json" ]
+  [ -f "$1/$MARKER" ] || [ -f "$1/tyto/secrets.json" ] || [ -f "$1/.$OLD-storage" ] || [ -f "$1/$OLD/secrets.json" ]
 }
 
 remove_dir_if_empty() {
@@ -401,14 +412,23 @@ uninstall() {
 
   # ── Wo liegt die Installation? ──
   if [ -z "$DIR" ] && [ "$DOCKER" = 1 ]; then
-    DIR="$(installed_dir)"
+    DIR="$(installed_dir tyto)"
+    [ -n "$DIR" ] || DIR="$(installed_dir "$OLD")"
+  fi
+  if [ -z "$DIR" ] && [ ! -d "$DEFAULT_DIR" ] && is_old_install "$OLD_DIR"; then
+    DIR="$OLD_DIR"
   fi
   DIR="${DIR:-$DEFAULT_DIR}"
   trim_slashes "$DIR"
   DIR="$TRIMMED"
   check_path "Der Ordner der Installation" "$DIR"
 
-  [ -n "$STORAGE" ] || STORAGE="$(env_value HAPM_STORAGE "$DIR/.env")"
+  if is_old_install "$DIR"; then
+    PROJECT="$OLD"
+  fi
+
+  [ -n "$STORAGE" ] || STORAGE="$(env_value TYTO_STORAGE "$DIR/.env")"
+  [ -n "$STORAGE" ] || STORAGE="$(env_value "${OLD_ENV}STORAGE" "$DIR/.env")"
   STORAGE="${STORAGE:-$DIR/data}"
   trim_slashes "$STORAGE"
   STORAGE="$TRIMMED"
@@ -528,10 +548,10 @@ uninstall() {
     if [ "$HAS_STORAGE" = 1 ]; then
       # Nur die Ordner, die Tyto angelegt hat. Liegt daneben etwas anderes,
       # etwa ein Ordner mit Sicherungen, bleibt es liegen.
-      for part in hapm haproxy acme postgres log run crowdsec; do
+      for part in tyto "$OLD" haproxy acme postgres log run crowdsec; do
         rm -rf "${STORAGE:?}/$part"
       done
-      rm -f "$STORAGE/$MARKER"
+      rm -f "$STORAGE/$MARKER" "$STORAGE/.$OLD-storage"
       remove_dir_if_empty "$STORAGE"
     fi
     for volume in $VOLUMES; do
@@ -549,7 +569,7 @@ uninstall() {
     remove_dir_if_empty "$DIR"
   fi
 
-  printf '\n%s%sHAPM ist entfernt.%s Docker läuft weiter.\n\n' "$GREEN" "$BOLD" "$RESET"
+  printf '\n%s%sTyto ist entfernt.%s Docker läuft weiter.\n\n' "$GREEN" "$BOLD" "$RESET"
 
   # Die Shell des Aufrufers steht noch in einem Ordner, den es nicht mehr gibt.
   # Herausholen kann sie nur der Aufrufer selbst.
@@ -575,8 +595,36 @@ trap 'rm -f "$LOG"' EXIT
 # Ohne Angabe: dort, wo Tyto schon läuft. Sonst die Vorgabe, auf Nachfrage.
 # Gefragt wird als Erstes, nicht erst nach der Installation von Docker.
 if [ -z "$DIR" ]; then
-  DIR="$(installed_dir)"
+  DIR="$(installed_dir tyto)"
 fi
+
+# Eine Installation unter dem früheren Namen. $OLD_FROM ist ihr Ordner, bis sie umgestellt ist.
+OLD_FROM=""
+if [ -n "$DIR" ]; then
+  trim_slashes "$DIR"
+  DIR="$TRIMMED"
+else
+  DIR="$(installed_dir "$OLD")"
+  if [ -z "$DIR" ] && [ ! -f "$DEFAULT_DIR/docker-compose.yml" ] && is_old_install "$OLD_DIR"; then
+    DIR="$OLD_DIR"
+  fi
+  # Nach einem abgebrochenen Lauf kann sie schon im neuen Ordner liegen.
+  if [ -z "$DIR" ] && is_old_install "$DEFAULT_DIR"; then
+    DIR="$DEFAULT_DIR"
+  fi
+fi
+if [ -n "$DIR" ] && is_old_install "$DIR"; then
+  OLD_FROM="$DIR"
+  # Aus dem alten Vorgabeordner wird der neue. Ein selbst gewählter bleibt.
+  if [ "$DIR" = "$OLD_DIR" ] && [ ! -e "$DEFAULT_DIR" ]; then
+    DIR="$DEFAULT_DIR"
+  fi
+elif docker inspect "$OLD-haproxy" >/dev/null 2>&1; then
+  fail "Auf diesem Server läuft Tyto schon, noch unter seinem früheren Namen." \
+    "Seine docker-compose.yml ist nicht in ${DIR:-dem Ordner, den der Container nennt}." \
+    "Bitte den Ordner nennen, in dem sie liegt: sh install.sh --dir ORDNER"
+fi
+
 if [ -z "$DIR" ]; then
   DIR="$DEFAULT_DIR"
   if [ ! -f "$DIR/docker-compose.yml" ] && can_ask; then
@@ -594,24 +642,31 @@ DIR="$TRIMMED"
 check_path "Der Ordner der Installation" "$DIR"
 
 EXISTING=0
-if [ -f "$DIR/docker-compose.yml" ]; then
+if [ -f "$DIR/docker-compose.yml" ] || [ -n "$OLD_FROM" ]; then
   EXISTING=1
 fi
 
 # Wo die Daten einer vorhandenen Installation liegen, ändert kein zweiter Lauf:
 # Tyto fände sie sonst nicht wieder und sähe aus wie frisch installiert.
 if [ "$EXISTING" = 1 ]; then
-  CURRENT="$(env_value HAPM_STORAGE "$DIR/.env")"
-  CURRENT="${CURRENT:-$DIR/data}"
+  CURRENT="$(env_value TYTO_STORAGE "${OLD_FROM:-$DIR}/.env")"
+  [ -n "$CURRENT" ] || CURRENT="$(env_value "${OLD_ENV}STORAGE" "${OLD_FROM:-$DIR}/.env")"
+  CURRENT="${CURRENT:-${OLD_FROM:-$DIR}/data}"
   if [ -n "$STORAGE" ] && [ "$STORAGE" != "$CURRENT" ]; then
     fail "Die Daten dieser Installation liegen in $CURRENT." \
       "Zum Umziehen:" \
       "  cd $DIR && docker compose down" \
       "  den Ordner verschieben" \
-      "  HAPM_STORAGE in $DIR/.env ändern" \
+      "  TYTO_STORAGE in $DIR/.env ändern" \
       "  docker compose up -d"
   fi
   STORAGE="$CURRENT"
+fi
+# Zieht der Ordner der Installation um, ziehen die Daten darin mit.
+if [ -n "$OLD_FROM" ]; then
+  case "$STORAGE" in
+    "$OLD_FROM"/*) STORAGE="$DIR${STORAGE#"$OLD_FROM"}" ;;
+  esac
 fi
 STORAGE="${STORAGE:-$DIR/data}"
 trim_slashes "$STORAGE"
@@ -685,7 +740,10 @@ fi
 # anderer Webserver, startet HAProxy nicht, und das sähe aus wie ein Fehler von
 # Tyto.
 own_haproxy_running() {
-  [ "$(docker inspect -f '{{.State.Running}}' hapm-haproxy 2>/dev/null || true)" = "true" ]
+  for name in tyto-haproxy "$OLD-haproxy"; do
+    [ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || true)" != "true" ] || return 0
+  done
+  return 1
 }
 
 busy_ports() {
@@ -712,6 +770,62 @@ if ! own_haproxy_running && command -v ss >/dev/null 2>&1; then
     fi
   fi
 fi
+
+# ── Umbenennung ───────────────────────────────────────────────────────────────
+# Container, Ordner und .env einer Installation unter dem früheren Namen. Datenbank und
+# haproxy.cfg stellt Tyto beim Start selbst um. Die Abbilder kommen vorher, damit die
+# Ziele nur so lange weg sind, wie der Tausch der Container dauert. Jeder Schritt lässt
+# sich wiederholen: bricht der Lauf ab, macht der nächste dort weiter.
+rename_installation() {
+  [ -n "$OLD_FROM" ] || return 0
+  step "Umstellung auf den neuen Namen"
+  note "Diese Installation trägt noch den früheren Namen von Tyto."
+
+  NEW_COMPOSE="$(mktemp)"
+  curl -fsSL "$SOURCE/docker-compose.yml" -o "$NEW_COMPOSE" \
+    || fail "docker-compose.yml ließ sich nicht von $SOURCE holen." "Es wurde nichts geändert."
+  [ -f "$OLD_FROM/.env" ] || : >"$OLD_FROM/.env"
+  if ! progress "Neue Abbilder werden geholt" \
+    docker compose --env-file "$OLD_FROM/.env" -f "$NEW_COMPOSE" pull; then
+    warn "Nicht alle Abbilder ließen sich holen. Es geht mit den vorhandenen weiter."
+  fi
+  rm -f "$NEW_COMPOSE"
+
+  OLD_CONTAINERS="$(docker ps -aq --filter "label=com.docker.compose.project=$OLD")"
+  if [ -n "$OLD_CONTAINERS" ]; then
+    # Erst anhalten, damit Postgres sauber schließt.
+    # shellcheck disable=SC2086
+    docker stop $OLD_CONTAINERS >/dev/null
+    # shellcheck disable=SC2086
+    docker rm $OLD_CONTAINERS >/dev/null
+  fi
+  for network in $(docker network ls -q --filter "label=com.docker.compose.project=$OLD"); do
+    docker network rm "$network" >/dev/null 2>&1 || true
+  done
+  note "Die bisherigen Container sind angehalten und entfernt."
+
+  if [ "$DIR" != "$OLD_FROM" ]; then
+    mv "$OLD_FROM" "$DIR"
+    note "$OLD_FROM liegt jetzt in $DIR."
+  fi
+  if [ -d "$STORAGE/$OLD" ] && [ ! -e "$STORAGE/tyto" ]; then
+    mv "$STORAGE/$OLD" "$STORAGE/tyto"
+  fi
+  if [ -f "$STORAGE/.$OLD-storage" ]; then
+    mv "$STORAGE/.$OLD-storage" "$STORAGE/$MARKER"
+  fi
+  # Das offizielle Abbild nennt die neue docker-compose.yml selbst. Ein eigenes bleibt.
+  sed -i \
+    -e "/^${OLD_ENV}IMAGE=ghcr.io\/tjorvenhu\/$OLD\(:.*\)\{0,1\}\$/d" \
+    -e "s|^$OLD_ENV|TYTO_|" \
+    -e "s|^TYTO_STORAGE=.*|TYTO_STORAGE=$STORAGE|" \
+    "$DIR/.env"
+  if [ -f "$DIR/docker-compose.override.yml" ]; then
+    warn "$DIR/docker-compose.override.yml bitte prüfen: der Dienst heißt jetzt tyto."
+  fi
+  note "Einstellungen und Daten sind übernommen."
+}
+rename_installation
 
 # ── Dateien ───────────────────────────────────────────────────────────────────
 step "Dateien in $DIR"
@@ -744,32 +858,32 @@ if [ ! -f .env ]; then
   PORT="${PORT:-$DEFAULT_PORT}"
   ZONE="$(server_timezone)"
   {
-    printf 'HAPM_PORT=%s\n' "$PORT"
-    printf 'HAPM_STORAGE=%s\n' "$STORAGE"
+    printf 'TYTO_PORT=%s\n' "$PORT"
+    printf 'TYTO_STORAGE=%s\n' "$STORAGE"
     [ -z "$ZONE" ] || printf 'TZ=%s\n' "$ZONE"
-    [ -z "$IMAGE" ] || printf 'HAPM_IMAGE=%s\n' "$IMAGE"
+    [ -z "$IMAGE" ] || printf 'TYTO_IMAGE=%s\n' "$IMAGE"
   } >.env
   note ".env angelegt."
 else
   note ".env gibt es schon und bleibt, wie sie ist."
   # Von Hand geändert und ohne Zeilenende: was unten angehängt wird
-  # (HAPM_STORAGE), klebte sonst an ihrer letzten Zeile.
+  # (TYTO_STORAGE), klebte sonst an ihrer letzten Zeile.
   [ -z "$(tail -c 1 .env)" ] || printf '\n' >>.env
   WANTED="$PORT"
-  PORT="$(env_value HAPM_PORT .env)"
+  PORT="$(env_value TYTO_PORT .env)"
   PORT="${PORT:-$DEFAULT_PORT}"
   if [ -n "$WANTED" ] && [ "$WANTED" != "$PORT" ]; then
-    warn "Der Port bleibt $PORT. Ändern: HAPM_PORT in $DIR/.env, dann docker compose up -d."
+    warn "Der Port bleibt $PORT. Ändern: TYTO_PORT in $DIR/.env, dann docker compose up -d."
   fi
-  if [ -z "$(env_value HAPM_STORAGE .env)" ]; then
-    printf 'HAPM_STORAGE=%s\n' "$STORAGE" >>.env
+  if [ -z "$(env_value TYTO_STORAGE .env)" ]; then
+    printf 'TYTO_STORAGE=%s\n' "$STORAGE" >>.env
     note "Der Ordner der Daten steht jetzt in .env."
   fi
 fi
 
 # CrowdSec gehörte in früheren Fassungen dazu. Tyto nimmt es beim Start aus
 # haproxy.cfg, die Container räumt `--remove-orphans` unten weg.
-sed -i '/^HAPM_CROWDSEC=/d; /^HAPM_CROWDSEC_OFF=/d; /^HAPM_SPOA_PORT=/d; /^COMPOSE_PROFILES=crowdsec$/d; /^COMPOSE_PROFILES=$/d' .env
+sed -i '/^TYTO_CROWDSEC=/d; /^TYTO_CROWDSEC_OFF=/d; /^TYTO_SPOA_PORT=/d; /^COMPOSE_PROFILES=crowdsec$/d; /^COMPOSE_PROFILES=$/d' .env
 if [ -d "$STORAGE/crowdsec" ]; then
   note "CrowdSec ist nicht mehr Teil von Tyto, die Schutzregeln ersetzen es."
   note "Seine Daten liegen noch in $STORAGE/crowdsec. Entfernen: rm -r $STORAGE/crowdsec"
@@ -781,12 +895,12 @@ mkdir -p "$STORAGE"
 chmod 700 "$STORAGE"
 # An dieser Kennung erkennt --uninstall, dass der Ordner Tyto gehört.
 if [ ! -f "$STORAGE/$MARKER" ]; then
-  printf 'Daten von HAPM. Angelegt von install.sh.\n' >"$STORAGE/$MARKER"
+  printf 'Daten von Tyto. Angelegt von install.sh.\n' >"$STORAGE/$MARKER"
 fi
 note "Daten liegen in $STORAGE."
 
 # ── Umzug aus den Volumes ─────────────────────────────────────────────────────
-# Bis 0.2.0 lagen die Daten in Docker-Volumes. Die neue docker-compose.yml liest
+# Bis 0.2.0 lagen die Daten in Docker-Volumes, noch unter dem früheren Namen. Die neue docker-compose.yml liest
 # sie aus dem Ordner: ohne Umzug stünde Tyto leer da.
 copy_volume() {
   docker run --rm --network none --entrypoint sh \
@@ -795,16 +909,14 @@ copy_volume() {
 }
 
 migrate_volumes() {
-  docker volume inspect "${PROJECT}_postgres-data" >/dev/null 2>&1 || return 0
+  docker volume inspect "${OLD}_postgres-data" >/dev/null 2>&1 || return 0
   [ ! -e "$STORAGE/postgres/PG_VERSION" ] || return 0
 
   step "Umzug aus den Docker-Volumes"
-  HELPER="$(docker inspect -f '{{.Config.Image}}' hapm-postgres 2>/dev/null || true)"
-  HELPER="${HELPER:-postgres:17-alpine}"
-  docker stop hapm-haproxy hapm hapm-postgres >/dev/null 2>&1 || true
+  HELPER=postgres:17-alpine
 
-  for pair in data:hapm haproxy-etc:haproxy haproxy-log:log acme:acme postgres-data:postgres; do
-    volume="${PROJECT}_${pair%%:*}"
+  for pair in data:tyto haproxy-etc:haproxy haproxy-log:log acme:acme postgres-data:postgres; do
+    volume="${OLD}_${pair%%:*}"
     target="$STORAGE/${pair##*:}"
     docker volume inspect "$volume" >/dev/null 2>&1 || continue
     mkdir -p "$target"
@@ -818,7 +930,7 @@ migrate_volumes() {
   done
 
   warn "Die alten Volumes bleiben liegen. Läuft Tyto danach wie gewohnt, räumt sie weg:"
-  note "  docker volume ls -q --filter label=com.docker.compose.project=$PROJECT | xargs docker volume rm"
+  note "  docker volume ls -q --filter label=com.docker.compose.project=$OLD | xargs docker volume rm"
 }
 migrate_volumes
 
@@ -850,7 +962,7 @@ wait_until_healthy() {
 if ! progress "Warte auf die Oberfläche" wait_until_healthy; then
   docker compose ps >&2 || true
   fail "Tyto antwortet nach drei Minuten nicht." \
-    "Mehr sagt: cd $DIR && docker compose logs hapm"
+    "Mehr sagt: cd $DIR && docker compose logs tyto"
 fi
 
 # ── Fertig ────────────────────────────────────────────────────────────────────

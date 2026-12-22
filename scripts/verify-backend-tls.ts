@@ -352,7 +352,7 @@ const read = (dir: string, file: string) => readFileSync(join(dir, file), 'utf8'
 function ownPki(dir: string): { targets: string; cas: string } {
   const work = join(dir, 'pki');
   const targets = join(dir, 'ziele');
-  const cas = join(dir, 'hapm-ca');
+  const cas = join(dir, 'tyto-ca');
   for (const path of [work, targets, cas]) mkdirSync(path);
 
   root(work, 'root', 'Tyto Test Root');
@@ -395,8 +395,8 @@ function ownPki(dir: string): { targets: string; cas: string } {
 
 async function verify(version: string): Promise<void> {
   console.log(`\nHAProxy ${version}`);
-  const dir = mkdtempSync(join(tmpdir(), 'hapm-tls-'));
-  const name = `hapm-tls-verify-${version.replace(/\W/g, '-')}`;
+  const dir = mkdtempSync(join(tmpdir(), 'tyto-tls-'));
+  const name = `tyto-tls-verify-${version.replace(/\W/g, '-')}`;
   try {
     docker(['rm', '-f', name]);
   } catch {

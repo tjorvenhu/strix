@@ -3,7 +3,7 @@
 **Deutsch** · [English](#english)
 
 Danke für Ihr Interesse an Tyto. Fehler und Wünsche gehören in ein
-[Issue](https://github.com/tjorvenhu/HAPM/issues), Änderungen in einen Pull
+[Issue](https://github.com/tjorvenhu/tyto/issues), Änderungen in einen Pull
 Request. Sicherheitslücken bitte nicht öffentlich melden, siehe
 [`SECURITY.md`](SECURITY.md).
 
@@ -46,7 +46,7 @@ Die Tests gegen die Datenbank laufen nur mit einem Postgres, sonst werden sie
 übersprungen und sagen das:
 
 ```bash
-docker run -d --rm --name hapm-test-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 55432:5432 postgres:17-alpine
+docker run -d --rm --name tyto-test-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 55432:5432 postgres:17-alpine
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:55432/postgres pnpm test
 ```
 
@@ -76,8 +76,8 @@ Kurz:
 Ein eigener Stand kommt als Abbild vom eigenen Rechner auf den Server:
 
 ```bash
-docker build -t hapm:test .
-docker save hapm:test | gzip | ssh root@<server> 'gunzip | docker load'
+docker build -t tyto:test .
+docker save tyto:test | gzip | ssh root@<server> 'gunzip | docker load'
 ```
 
 Das Abbild muss zur Architektur des Servers passen (auf einem ARM-Rechner für
@@ -85,10 +85,10 @@ einen gewöhnlichen Server mit `--platform linux/amd64` bauen). Dann:
 
 ```bash
 scp install.sh docker-compose.yml root@<server>:/root/
-ssh root@<server> 'HAPM_IMAGE=hapm:test HAPM_SOURCE=file:///root sh /root/install.sh'
+ssh root@<server> 'TYTO_IMAGE=tyto:test TYTO_SOURCE=file:///root sh /root/install.sh'
 ```
 
-`HAPM_SOURCE` sagt dem Skript, woher `docker-compose.yml` kommt. Unter „Updates“
+`TYTO_SOURCE` sagt dem Skript, woher `docker-compose.yml` kommt. Unter „Updates“
 steht für Tyto dann „Unbekannt“: ein lokal geladenes Abbild liegt in keiner
 Registry.
 
@@ -98,7 +98,7 @@ Das Abbild baut GitHub selbst ([`.github/workflows/image.yml`](.github/workflows
 und legt es in die Registry von GitHub (GHCR). Es braucht dafür kein Secret.
 
 1. Jeder Push auf `main` prüft den Code (Lint, Typen, Tests) und baut danach
-   `ghcr.io/tjorvenhu/hapm:latest` für `amd64` und `arm64`. Jede Installation
+   `ghcr.io/tjorvenhu/tyto:latest` für `amd64` und `arm64`. Jede Installation
    bekommt ihn unter „Updates“ angeboten.
 2. Eine Fassung mit Nummer entsteht aus einem Tag:
 
@@ -106,9 +106,9 @@ und legt es in die Registry von GitHub (GHCR). Es braucht dafür kein Secret.
    git tag v0.6.0 && git push origin v0.6.0
    ```
 
-   Das ergibt zusätzlich `ghcr.io/tjorvenhu/hapm:0.6.0` und `:0.6`.
+   Das ergibt zusätzlich `ghcr.io/tjorvenhu/tyto:0.6.0` und `:0.6`.
 3. **Einmalig nach dem ersten Bau:** Ein neues Paket ist bei GitHub zuerst
-   privat. Unter Profil, „Packages“, `hapm`, „Package settings“, „Change
+   privat. Unter Profil, „Packages“, `tyto`, „Package settings“, „Change
    visibility“ auf „Public“ stellen.
 
 ---
@@ -116,7 +116,7 @@ und legt es in die Registry von GitHub (GHCR). Es braucht dafür kein Secret.
 ## English
 
 Thank you for your interest in Tyto. Bugs and ideas go into an
-[issue](https://github.com/tjorvenhu/HAPM/issues), changes into a pull request.
+[issue](https://github.com/tjorvenhu/tyto/issues), changes into a pull request.
 Please do not report security issues publicly, see [`SECURITY.md`](SECURITY.md).
 
 **Requirements:** Node.js 24, pnpm (`corepack enable`), Docker.
@@ -146,5 +146,5 @@ what only a real HAProxy can show.
 [`docs/`](docs) (German). User-facing text is German in the code and translated
 in `lib/i18n/en/`.
 
-**Releases:** every push to `main` builds `ghcr.io/tjorvenhu/hapm:latest` for
+**Releases:** every push to `main` builds `ghcr.io/tjorvenhu/tyto:latest` for
 `amd64` and `arm64`. A tag `vX.Y.Z` additionally builds `:X.Y.Z` and `:X.Y`.

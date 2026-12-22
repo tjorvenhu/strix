@@ -18,29 +18,29 @@ const base: MailSettings = {
   smtpHost: 'smtp.example.org',
   smtpPort: 587,
   smtpSecurity: 'starttls',
-  smtpUser: 'hapm',
+  smtpUser: 'tyto',
   smtpPass: 'enc:streng-geheim',
-  mailFrom: 'hapm@example.org',
+  mailFrom: 'tyto@example.org',
 };
 
 describe('parseSender', () => {
   it('liest eine Adresse mit und ohne Namen', () => {
-    expect(parseSender('hapm@example.org')).toEqual({ name: null, address: 'hapm@example.org' });
-    expect(parseSender('Proxy Büro <hapm@example.org>')).toEqual({ name: 'Proxy Büro', address: 'hapm@example.org' });
-    expect(parseSender('"Proxy" <hapm@example.org>')).toEqual({ name: 'Proxy', address: 'hapm@example.org' });
-    expect(parseSender('<hapm@example.org>')).toEqual({ name: null, address: 'hapm@example.org' });
+    expect(parseSender('tyto@example.org')).toEqual({ name: null, address: 'tyto@example.org' });
+    expect(parseSender('Proxy Büro <tyto@example.org>')).toEqual({ name: 'Proxy Büro', address: 'tyto@example.org' });
+    expect(parseSender('"Proxy" <tyto@example.org>')).toEqual({ name: 'Proxy', address: 'tyto@example.org' });
+    expect(parseSender('<tyto@example.org>')).toEqual({ name: null, address: 'tyto@example.org' });
   });
 
   it('lehnt ab, was kein Absender ist oder eine zweite Kopfzeile wäre', () => {
     expect(parseSender('')).toBeNull();
     expect(parseSender('nur ein name')).toBeNull();
     expect(parseSender('Name <keine-adresse>')).toBeNull();
-    expect(parseSender('hapm@example.org\nBcc: x@example.org')).toBeNull();
+    expect(parseSender('tyto@example.org\nBcc: x@example.org')).toBeNull();
   });
 
   it('schreibt den Absender mit dem Produktnamen, wenn keiner angegeben ist', () => {
-    expect(formatSender({ name: null, address: 'hapm@example.org' })).toBe('"Tyto" <hapm@example.org>');
-    expect(formatSender({ name: 'Proxy', address: 'hapm@example.org' })).toBe('"Proxy" <hapm@example.org>');
+    expect(formatSender({ name: null, address: 'tyto@example.org' })).toBe('"Tyto" <tyto@example.org>');
+    expect(formatSender({ name: 'Proxy', address: 'tyto@example.org' })).toBe('"Proxy" <tyto@example.org>');
   });
 });
 
@@ -54,7 +54,7 @@ describe('isMailConfigured', () => {
   });
 
   it('verlangt weder Benutzer noch Passwort', () => {
-    expect(isMailConfigured({ smtpHost: 'relay.intern', mailFrom: 'hapm@example.org' })).toBe(true);
+    expect(isMailConfigured({ smtpHost: 'relay.intern', mailFrom: 'tyto@example.org' })).toBe(true);
   });
 });
 
@@ -64,9 +64,9 @@ describe('smtpConfig', () => {
       host: 'smtp.example.org',
       port: 587,
       security: 'starttls',
-      user: 'hapm',
+      user: 'tyto',
       pass: 'streng-geheim',
-      from: '"Tyto" <hapm@example.org>',
+      from: '"Tyto" <tyto@example.org>',
     });
   });
 
@@ -103,7 +103,7 @@ describe('transportOptions', () => {
   });
 
   it('meldet sich nur an, wenn ein Benutzer gesetzt ist', () => {
-    expect(transportOptions(config).auth).toEqual({ user: 'hapm', pass: 'streng-geheim' });
+    expect(transportOptions(config).auth).toEqual({ user: 'tyto', pass: 'streng-geheim' });
     expect('auth' in transportOptions({ ...config, user: null })).toBe(false);
   });
 });

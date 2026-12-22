@@ -27,7 +27,7 @@ interface Pair {
 }
 
 function selfSigned(): Pair | null {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'hapm-audit-tls-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'tyto-audit-tls-'));
   try {
     execFileSync(
       'openssl',
@@ -295,7 +295,7 @@ describe('HTTP-Endpunkt', () => {
       server.listen(0, '127.0.0.1', () => {
         const port = (server.address() as net.AddressInfo).port;
         resolve({
-          url: `${secure ? 'https://localhost' : 'http://127.0.0.1'}:${port}/in?quelle=hapm`,
+          url: `${secure ? 'https://localhost' : 'http://127.0.0.1'}:${port}/in?quelle=tyto`,
           seen,
           close: () =>
             new Promise((done) => {
@@ -314,7 +314,7 @@ describe('HTTP-Endpunkt', () => {
     await postJson({ url: server.url, headerName: 'Authorization', headerValue: 'Splunk abc-123', caPem: null }, '{"action":"login","details":"für später"}');
     expect(server.seen).toHaveLength(1);
     expect(server.seen[0].method).toBe('POST');
-    expect(server.seen[0].url).toBe('/in?quelle=hapm');
+    expect(server.seen[0].url).toBe('/in?quelle=tyto');
     expect(server.seen[0].headers.authorization).toBe('Splunk abc-123');
     expect(server.seen[0].headers['content-type']).toBe('application/json');
     expect(server.seen[0].headers['content-length']).toBe(String(Buffer.byteLength('{"action":"login","details":"für später"}')));

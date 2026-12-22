@@ -21,7 +21,7 @@
  */
 
 import { sendMail } from '../mail';
-import { currentInstallation, escapeHtml, mailNote, mailSmall, mailText, renderHapmMail } from '../mail/layout';
+import { currentInstallation, escapeHtml, mailNote, mailSmall, mailText, renderTytoMail } from '../mail/layout';
 import { createTranslator, msgid, type Locale } from '../i18n';
 import { getSettings } from '../settings';
 import { mailInLocale, type MailContent } from './core/mail';
@@ -56,7 +56,7 @@ export async function accountMailLocale(email: string): Promise<Locale> {
 export function authMail(mail: MailContent, locale: Locale = mail.locale): { subject: string; html: string; text: string } {
   const content = mailInLocale(mail, locale);
   const { t } = createTranslator(locale);
-  const rendered = renderHapmMail(
+  const rendered = renderTytoMail(
     {
       subject: content.subject,
       eyebrow: t('Konto'),
@@ -119,7 +119,7 @@ export function passkeyChangeMail(
     'Ändern Sie bitte sofort Ihr Passwort (auf der Anmeldeseite über „Passwort vergessen?“) und entfernen Sie unbekannte Passkeys unter „Konto“.'
   );
 
-  const rendered = renderHapmMail(
+  const rendered = renderTytoMail(
     {
       subject,
       eyebrow: t('Konto'),

@@ -50,8 +50,8 @@ export interface ConfigOrigin {
  * jede Funktion dazwischen. Am `globalThis`, weil Next dieses Modul je Bündel
  * einmal lädt.
  */
-const g = globalThis as typeof globalThis & { __hapm_config_origin?: AsyncLocalStorage<ConfigOrigin> };
-const origins = (g.__hapm_config_origin ??= new AsyncLocalStorage<ConfigOrigin>());
+const g = globalThis as typeof globalThis & { __tyto_config_origin?: AsyncLocalStorage<ConfigOrigin> };
+const origins = (g.__tyto_config_origin ??= new AsyncLocalStorage<ConfigOrigin>());
 
 export function withConfigOrigin<T>(origin: ConfigOrigin, fn: () => Promise<T>): Promise<T> {
   return origins.run(origin, fn);

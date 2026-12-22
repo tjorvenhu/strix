@@ -7,7 +7,7 @@ import { doneText, runSubject } from './progress';
 import { RunBars, RunRing, SwapText, type VisualTone } from './RunVisual';
 import { useRunProgress } from './useRunProgress';
 import type { RunRef } from './runs';
-import { firstFailedStep, replacesHapm, runTitle, type RunView } from './sources';
+import { firstFailedStep, replacesTyto, runTitle, type RunView } from './sources';
 
 /** So lange bleibt ein Erfolg stehen. Ein Fehler bleibt, bis ihn jemand schließt. */
 const STAY_MS = 4500;
@@ -71,7 +71,7 @@ export default function RunCard({
           : failed
             ? t('Fehlgeschlagen bei: {step}', { step: t(failed.label) })
             : t('Fehlgeschlagen')
-        : offline && replacesHapm(run.kind, view?.component)
+        : offline && replacesTyto(run.kind, view?.component)
           ? t('Tyto startet gerade neu')
           : queued
             ? t('Wartet auf den vorigen Vorgang')

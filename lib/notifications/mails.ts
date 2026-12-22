@@ -22,7 +22,7 @@ import {
   mailFacts,
   mailNote,
   mailText,
-  renderHapmMail,
+  renderTytoMail,
   type MailAction,
   type MailFact,
   type MailInstallation,
@@ -50,7 +50,7 @@ export interface NotificationMail {
 
 export const COMPONENT_LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
-  hapm: 'Tyto',
+  tyto: 'Tyto',
   acme: 'acme.sh',
 };
 
@@ -434,7 +434,7 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
     case 'update_available': {
       const component = COMPONENT_LABELS[event.component];
       const newVersion = event.latestVersion && event.latestVersion !== event.currentVersion ? event.latestVersion : null;
-      const automatic = event.component === 'hapm' && ctx.autoUpdate;
+      const automatic = event.component === 'tyto' && ctx.autoUpdate;
       return {
         subject: newVersion
           ? t('Update verfügbar: {component} {version}', { component, version: newVersion })
@@ -586,7 +586,7 @@ export function notificationMail(event: NotificationEvent, ctx: NotificationMail
   const action: MailAction | undefined =
     content.action && ctx.publicUrl ? { label: content.action.label, url: `${ctx.publicUrl}${content.action.path}` } : undefined;
 
-  const rendered = renderHapmMail(
+  const rendered = renderTytoMail(
     {
       subject: content.subject,
       eyebrow: content.eyebrow,
@@ -604,7 +604,7 @@ export function notificationMail(event: NotificationEvent, ctx: NotificationMail
 export function testMail(installation: MailInstallation): NotificationMail {
   const { t } = createTranslator(installation.locale);
   const subject = t('Testmail von Tyto');
-  const rendered = renderHapmMail(
+  const rendered = renderTytoMail(
     {
       subject,
       eyebrow: t('Benachrichtigungen'),

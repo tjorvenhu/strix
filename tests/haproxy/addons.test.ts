@@ -32,7 +32,7 @@ import {
   validateStreamInput,
   type CreateStreamInput,
 } from '@/lib/haproxy/streams';
-import { hapmServiceInput } from '@/lib/setup/rules';
+import { tytoServiceInput } from '@/lib/setup/rules';
 import { germanText, type Message } from '@/lib/i18n/translate';
 
 /** Die Meldung einer Prüfung auf Deutsch, wie sie ohne Sprache herauskommt. */
@@ -586,8 +586,8 @@ backend nichts
 
 describe('Das Ziel der Einrichtung', () => {
   it('ist genau ein Backend ohne Zusätze', () => {
-    const input = hapmServiceInput('hapm.example.org', 7080);
-    expect(input).toMatchObject({ id: 'hapm', responseHeaders: [], requestHeaders: [], tunnel: false });
+    const input = tytoServiceInput('tyto.example.org', 7080);
+    expect(input).toMatchObject({ id: 'tyto', responseHeaders: [], requestHeaders: [], tunnel: false });
     const block = renderBackendBlock(input).join('\n');
     expect(block.match(/^backend /gm)).toHaveLength(1);
     expect(block).not.toContain('set-header');

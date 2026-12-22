@@ -16,9 +16,9 @@ ungefragt Anfragen ablehnt, wäre ein Ausfall, den niemand bestellt hat.
   beim Lesen nur, wenn er neu geschrieben Zeile für Zeile so dasteht (`parseShield`).
   Sonst gilt er als von Hand geändert, wirkt weiter und wird nicht angefasst, bis jemand
   auf der Seite „Block ersetzen“ wählt (`replace: true`).
-- Das Backend `hapm_bans` mit der `stick-table` der Treffer, nur solange gesperrt wird.
+- Das Backend `tyto_bans` mit der `stick-table` der Treffer, nur solange gesperrt wird.
 - `BOT_LINE` im Backend eines Ziels mit eigenem Schalter.
-- Die Dateien unter `/etc/haproxy/hapm-shield/`: drei Listen mit Mustern und die Seite der
+- Die Dateien unter `/etc/haproxy/tyto-shield/`: drei Listen mit Mustern und die Seite der
   Bot-Prüfung. `ensureShieldFiles` (`provision.ts`) schreibt sie vor jeder Prüfung der
   Datei, wenn sie abweichen. Eine neue Fassung von Tyto kommt so mit dem nächsten Vorgang an.
 
@@ -31,7 +31,7 @@ bearbeiten.
 diesem Ziel niemand mehr durch, und `haproxy -c` sähe daran nichts Falsches.
 
 Namen, die feststehen, weil bestehende Dateien daran hängen: `# Schutzregeln`,
-`hapm_bans`, `/etc/haproxy/hapm-shield`, Cookie `hapm_bot`, Variablen `txn.hapm_bot_*`.
+`tyto_bans`, `/etc/haproxy/tyto-shield`, Cookie `tyto_bot`, Variablen `txn.tyto_bot_*`.
 
 ## Angriffsmuster
 
@@ -48,7 +48,7 @@ Gesucht wird im dekodierten Pfad, in den Parametern und im User-Agent
 ## Sperren auf Zeit
 
 `track-sc0` zählt nur Treffer, keine gewöhnlichen Anfragen. Die Abfrage
-`src,table_gpc0(hapm_bans)` verlängert den Eintrag nicht: die Dauer zählt ab dem letzten
+`src,table_gpc0(tyto_bans)` verlängert den Eintrag nicht: die Dauer zählt ab dem letzten
 Treffer. Zähler: `sc0` hier, `sc1` die Ratenbegrenzung, `sc2` die Passwortsperre. Steht in
 der Datei schon eine eigene Regel mit `track-sc0`, lehnt `syncShield` ab.
 
@@ -62,7 +62,7 @@ nach, ohne sich etwas zu merken:
 
     aufgabe = HMAC-SHA256(schlüssel, netz | fenster)      fenster = Zeit / 4 Stunden
     gelöst  = SHA-256(aufgabe.zahl) beginnt mit 3, 4 oder 5 Nullen (hexadezimal)
-    cookie  = hapm_bot=fenster.zahl
+    cookie  = tyto_bot=fenster.zahl
 
 - **An das Netz gebunden** (IPv4 ganz, IPv6 nach `/64`: Geräte wechseln ihre Adresse darin
   von selbst). Ein kopiertes Cookie nützt anderswo nichts.

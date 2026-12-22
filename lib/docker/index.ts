@@ -1,7 +1,7 @@
 /**
  * Die beiden Container des Stacks, wie die Anwendung sie sieht.
  *
- * Die Engine selbst steht in `engine.mjs` (ohne Build, weil `bin/hapm-ctl.mjs`
+ * Die Engine selbst steht in `engine.mjs` (ohne Build, weil `bin/tyto-ctl.mjs`
  * sie ebenfalls benutzt). Hier steht, welche Container gemeint sind und was
  * Tyto über sie wissen will.
  */
@@ -15,7 +15,7 @@ export { engine };
 export { DockerError } from './engine.mjs';
 
 export function haproxyContainerName(): string {
-  return process.env.HAPM_HAPROXY_CONTAINER || 'hapm-haproxy';
+  return process.env.TYTO_HAPROXY_CONTAINER || 'tyto-haproxy';
 }
 
 let ownId: string | null | undefined;
@@ -23,7 +23,7 @@ let ownId: string | null | undefined;
 /** Der Container, in dem Tyto selbst läuft. `null` außerhalb von Docker. */
 export function ownContainer(): string | null {
   if (ownId === undefined) {
-    ownId = process.env.HAPM_CONTAINER || engine.ownContainerId((p) => fs.readFileSync(p, 'utf8'));
+    ownId = process.env.TYTO_CONTAINER || engine.ownContainerId((p) => fs.readFileSync(p, 'utf8'));
   }
   return ownId;
 }

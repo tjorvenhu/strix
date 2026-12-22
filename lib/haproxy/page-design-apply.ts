@@ -41,9 +41,9 @@ const SHORT_MS = 30_000;
 const RELOAD_MS = 60_000;
 
 /** Dasselbe Kommando wie `RELOAD_ARGV` in `provision.ts`. */
-const RELOAD_ARGV = ['hapm-reload'];
+const RELOAD_ARGV = ['tyto-reload'];
 
-const previousOf = (path: string) => `${path}.hapm-previous`;
+const previousOf = (path: string) => `${path}.tyto-previous`;
 
 function tail(text: string, max = 600): string {
   const trimmed = text.trim();

@@ -42,10 +42,10 @@ import { RunLog, closeOpenSyncRuns, createSyncRun, getSyncSettings, updateSyncRu
 import { recoverInterrupted } from './swap';
 import { SYNC_PROTOCOL, type ApplyState, type NodeAnswer, type RefusalCode } from './types';
 
-const globalState = globalThis as unknown as { __hapmSyncApply?: { current: ApplyState | null } };
+const globalState = globalThis as unknown as { __tytoSyncApply?: { current: ApplyState | null } };
 
 function memory() {
-  return (globalState.__hapmSyncApply ??= { current: null });
+  return (globalState.__tytoSyncApply ??= { current: null });
 }
 
 /** Das Anwenden, das läuft oder zuletzt lief. Für die Auskunft an den Hauptknoten. */
@@ -69,7 +69,7 @@ async function checkConfig(): Promise<{ ok: boolean; detail: string }> {
 
 async function reloadHaproxy(): Promise<{ ok: boolean; detail: string }> {
   const ssh = await getSSHConfig(localServer());
-  const res = await sshExec(ssh, buildCommand(['hapm-reload']), RELOAD_MS);
+  const res = await sshExec(ssh, buildCommand(['tyto-reload']), RELOAD_MS);
   return { ok: res.code === 0, detail: tail(res.stderr || res.stdout) };
 }
 
@@ -250,7 +250,7 @@ async function runApply(unpacked: Unpacked): Promise<void> {
  * Beim Start von Tyto: was der vorige Prozess offen gelassen hat.
  *
  * Ein Lauf, der noch läuft, ist mit ihm gestorben. Und wurde er mitten im
- * Tausch beendet, liegt `.hapm-sync-old` noch da: dann hat HAProxy den neuen
+ * Tausch beendet, liegt `.tyto-sync-old` noch da: dann hat HAProxy den neuen
  * Stand nie bestätigt, und der alte kommt zurück. Der Hauptknoten sieht bei
  * seiner nächsten Prüfung, dass der Stand hier nicht seiner ist, und schickt
  * ihn erneut.

@@ -26,8 +26,8 @@ const SLOT = '@@SLOT@@';
 export function escapeLogFormat(html: string): string {
   return html
     .replace(/%/g, '%%')
-    .replace(TASK, '%[var(txn.hapm_bot_key)]')
-    .replace(SLOT, '%[var(txn.hapm_bot_slot)]');
+    .replace(TASK, '%[var(txn.tyto_bot_key)]')
+    .replace(SLOT, '%[var(txn.tyto_bot_slot)]');
 }
 
 /**
@@ -52,7 +52,7 @@ var e=v[4],a=v[0];t=v[7]+(r(e,6)^r(e,11)^r(e,25))+(e&v[5]^~e&v[6])+K[j]+W[j]|0;
 v=[t+(r(a,2)^r(a,13)^r(a,22))+(a&v[1]^a&v[2]^v[1]&v[2])|0,a,v[1],v[2],v[3]+t|0,e,v[5],v[6]]}
 for(j=0;j<8;j++)h[j]=h[j]+v[j]|0}
 return("0000000"+(h[0]>>>0).toString(16)).slice(-8)}
-var task="${TASK}",slot="${SLOT}",z="${zeros}",m=document.getElementById("m"),S="hapm_bot_tries",c=0;
+var task="${TASK}",slot="${SLOT}",z="${zeros}",m=document.getElementById("m"),S="tyto_bot_tries",c=0;
 try{c=+sessionStorage.getItem(S)||0}catch(e){}
 if(!navigator.cookieEnabled||c>=3){try{sessionStorage.removeItem(S)}catch(e){}m.textContent=${JSON.stringify(texts.cookies)};m.className="note warning";return}
 n=0;(function go(){var end=Date.now()+40;while(Date.now()<end)for(var k=0;k<200;k++,n++)if(sha(task+"."+n).slice(0,z.length)===z){

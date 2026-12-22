@@ -19,8 +19,8 @@ export function SetupStepper({ labels, current }: { labels: string[]; current: n
   const fill = total > 1 ? current / (total - 1) : 1;
 
   return (
-    <div className="hapm-stepper">
-      <span className="hapm-stepper-count">
+    <div className="tyto-stepper">
+      <span className="tyto-stepper-count">
         {t('Schritt {step} von {total}', { step: current + 1, total })}
       </span>
       <ol style={{ '--fill': fill, '--count': total } as CSSProperties}>
@@ -28,10 +28,10 @@ export function SetupStepper({ labels, current }: { labels: string[]; current: n
           const state = index < current ? 'is-done' : index === current ? 'is-current' : 'is-next';
           return (
             <li key={label} className={STEP_CLASS[state]} aria-current={index === current ? 'step' : undefined}>
-              <span className="hapm-stepper-dot">
+              <span className="tyto-stepper-dot">
                 {index < current ? <Check size={12} strokeWidth={3} /> : index + 1}
               </span>
-              <span className="hapm-stepper-label">{label}</span>
+              <span className="tyto-stepper-label">{label}</span>
             </li>
           );
         })}

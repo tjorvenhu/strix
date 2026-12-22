@@ -42,6 +42,7 @@
  * Werten bleiben deutsch (docs/i18n.md).
  */
 
+import { OLD_NAME } from '@/bin/legacy-name.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createDocument, deleteWhere, getDocument, listDocuments, updateDocument, Query } from '../db';
@@ -110,7 +111,7 @@ const STAGING = '.backup-staging';
  * nicht schon da liegt.
  */
 const KEY_FILE = '.backup-passphrase';
-const LIST_MARK = '---HAPM-BACKUP-LIST---';
+const LIST_MARK = '---TYTO-BACKUP-LIST---';
 const HELPER_TIMEOUT_MS = 20 * 60 * 1000;
 
 /**
@@ -121,38 +122,40 @@ const HELPER_TIMEOUT_MS = 20 * 60 * 1000;
  */
 export const BEFORE_RESTORE_SUFFIX = '-vor-ruecksicherung';
 /** Ohne eingestellten Ordner: eine Datei im Daten-Ordner, die vorige wird ersetzt. */
-export const BEFORE_RESTORE_DATA_FILE = 'hapm-before-restore.tar.gz';
+export const BEFORE_RESTORE_DATA_FILE = 'tyto-before-restore.tar.gz';
 
-const ARCHIVE_NAME = /^hapm-backup-\d{8}-\d{6}(?:-vor-ruecksicherung)?\.tar\.gz(?:\.gpg)?$/;
+/** Archive von vor der Umbenennung zählen mit: beim Anzeigen, Zurückspielen und Aufräumen. */
+const ARCHIVE_PREFIX = `(tyto|${OLD_NAME})-backup-`;
+const ARCHIVE_NAME = new RegExp(`^${ARCHIVE_PREFIX}\\d{8}-\\d{6}(?:-vor-ruecksicherung)?\\.tar\\.gz(?:\\.gpg)?$`);
 
 /** Ein Archiv von Tyto im Ordner, mit oder ohne Zusatz, verschlüsselt oder nicht. */
 export function isBackupArchiveName(name: string): boolean {
   return ARCHIVE_NAME.test(name);
 }
 
-const globalLock = globalThis as unknown as { __hapmBackupRunning?: boolean };
+const globalLock = globalThis as unknown as { __tytoBackupRunning?: boolean };
 
 export function backupRunning(): boolean {
-  return Boolean(globalLock.__hapmBackupRunning);
+  return Boolean(globalLock.__tytoBackupRunning);
 }
 
 /** Die Sperre, die auch das Zurückspielen für seine Sicherung nimmt. `false`, wenn sie schon vergeben ist. */
 export function claimBackupLock(): boolean {
-  if (globalLock.__hapmBackupRunning) return false;
-  globalLock.__hapmBackupRunning = true;
+  if (globalLock.__tytoBackupRunning) return false;
+  globalLock.__tytoBackupRunning = true;
   return true;
 }
 
 export function releaseBackupLock(): void {
-  globalLock.__hapmBackupRunning = false;
+  globalLock.__tytoBackupRunning = false;
 }
 
 function postgresContainer(): string {
-  return process.env.HAPM_POSTGRES_CONTAINER || 'hapm-postgres';
+  return process.env.TYTO_POSTGRES_CONTAINER || 'tyto-postgres';
 }
 
 /**
- * `hapm-backup-20261124-023000.tar.gz`: der Zeitpunkt sortiert die Archive.
+ * `tyto-backup-20261124-023000.tar.gz`: der Zeitpunkt sortiert die Archive.
  * Verschlüsselt mit `.gpg` dahinter, wie gpg selbst die Datei nennen würde.
  */
 export function backupFileName(now: Date, suffix = '', encrypted = false): string {
@@ -160,7 +163,7 @@ export function backupFileName(now: Date, suffix = '', encrypted = false): strin
   const stamp =
     `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-` +
     `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `hapm-backup-${stamp}${suffix}.tar.gz${encrypted ? ENCRYPTED_SUFFIX : ''}`;
+  return `tyto-backup-${stamp}${suffix}.tar.gz${encrypted ? ENCRYPTED_SUFFIX : ''}`;
 }
 
 /**
@@ -225,10 +228,13 @@ export const HELPER_SCRIPT = [
   'mv "$tmp" "$dir/${BACKUP_NAME}"',
   // Älteste zuerst weg. Der Name trägt den Zeitpunkt, also sortiert `ls` richtig.
   'if [ "${BACKUP_PRUNE:-1}" = 1 ]; then',
-  '  ls -1 "$dir" | { grep -E "^hapm-backup-[0-9]{8}-[0-9]{6}\\.tar\\.gz(\\.gpg)?$" || true; } | sort -r | tail -n "+$((BACKUP_KEEP + 1))" | while IFS= read -r old; do rm -f -- "$dir/$old"; done',
+  // `tyto` steht im Alphabet hinter dem früheren Namen, `sort -r` nennt die neuen also zuerst.
+  `  ls -1 "$dir" | { grep -E "^${ARCHIVE_PREFIX}[0-9]{8}-[0-9]{6}\\.tar\\.gz(\\.gpg)?$" || true; }` +
+    ' | sort -r | tail -n "+$((BACKUP_KEEP + 1))" | while IFS= read -r old; do rm -f -- "$dir/$old"; done',
   'fi',
   `echo '${LIST_MARK}'`,
-  'ls -1 "$dir" | { grep -E "^hapm-backup-[0-9]{8}-[0-9]{6}(-vor-ruecksicherung)?\\.tar\\.gz(\\.gpg)?$" || true; } | sort -r | while IFS= read -r f; do printf "%s %s\\n" "$(stat -c %s "$dir/$f")" "$f"; done',
+  `ls -1 "$dir" | { grep -E "^${ARCHIVE_PREFIX}[0-9]{8}-[0-9]{6}(-vor-ruecksicherung)?\\.tar\\.gz(\\.gpg)?$" || true; }` +
+    ' | sort -r | while IFS= read -r f; do printf "%s %s\\n" "$(stat -c %s "$dir/$f")" "$f"; done',
 ].join('\n');
 
 /** Die Liste am Ende der Ausgabe des Helfers: `<bytes> <name>` je Zeile. */
@@ -263,8 +269,8 @@ function message(err: unknown): string {
 
 /** Schreibt die Datenbank in den Zwischenordner. */
 async function dumpDatabase(staging: string): Promise<number> {
-  const name = process.env.HAPM_DATABASE_NAME || 'hapm';
-  const user = process.env.HAPM_DATABASE_USER || 'hapm';
+  const name = process.env.TYTO_DATABASE_NAME || 'tyto';
+  const user = process.env.TYTO_DATABASE_USER || 'tyto';
   const result = await engine.exec(
     postgresContainer(),
     // `--clean --if-exists`: beim Einspielen wird ersetzt, was schon da ist.
@@ -290,7 +296,7 @@ async function runHelper(
   const self: any = await engine.inspectContainer(own);
   const folder = target.kind === 'folder';
 
-  const helper = `hapm-backup-${Date.now()}`;
+  const helper = `tyto-backup-${Date.now()}`;
   await engine.createContainer(helper, {
     Image: self.Image,
     // bash wegen `pipefail`, siehe `HELPER_SCRIPT`.
@@ -490,13 +496,13 @@ async function onFailure(detail: string): Promise<void> {
 }
 
 /** Gesetzt von `./restore.ts`, solange ein Zurückspielen läuft. Ohne Import, sonst hingen beide Module aneinander. */
-const restoreFlag = globalThis as unknown as { __hapmRestoreRunning?: boolean };
+const restoreFlag = globalThis as unknown as { __tytoRestoreRunning?: boolean };
 
 export async function startBackup(actor: BackupActor): Promise<BackupRun> {
   const settings = await getBackupSettings();
   if (!settings.hostPath) throw new ApiError(msg('Es ist kein Ordner für die Sicherung eingestellt.'));
   if (!ownContainer()) throw new ApiError(msg('Tyto läuft nicht in einem Container. Die Sicherung braucht Docker.'));
-  if (restoreFlag.__hapmRestoreRunning) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
+  if (restoreFlag.__tytoRestoreRunning) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
   if (!claimBackupLock()) throw new ApiError(msg('Es läuft schon eine Sicherung.'), 409);
 
   let run: BackupRun;

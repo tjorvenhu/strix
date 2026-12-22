@@ -336,7 +336,7 @@ function Backup() {
                 id="backup-path"
                 className="form-input"
                 type="text"
-                placeholder="/srv/hapm-backup"
+                placeholder="/srv/tyto-backup"
                 value={form.hostPath}
                 disabled={saving}
                 onChange={(event) => edit({ hostPath: event.target.value })}
@@ -346,8 +346,8 @@ function Backup() {
               <p className="form-hint">{t('Liegt auf dem Server, nicht im Container. Fehlt er, wird er angelegt.')}</p>
             </div>
 
-            <div className="hapm-auto">
-              <label className="form-subsection hapm-auto-switch">
+            <div className="tyto-auto">
+              <label className="form-subsection tyto-auto-switch">
                 <div className="form-subsection-head">
                   <div>
                     <div className="form-section-title">{t('Täglich sichern')}</div>
@@ -364,7 +364,7 @@ function Backup() {
                   </span>
                 </div>
               </label>
-              <div className="form-group hapm-auto-time">
+              <div className="form-group tyto-auto-time">
                 <label className="form-label" htmlFor="backup-time">
                   {t('Uhrzeit')}
                   <InfoHint
@@ -383,7 +383,7 @@ function Backup() {
                   onChange={(event) => edit({ time: event.target.value })}
                 />
               </div>
-              <div className="form-group hapm-auto-keep">
+              <div className="form-group tyto-auto-keep">
                 <label className="form-label" htmlFor="backup-keep">
                   {t('Aufbewahren')}
                 </label>
@@ -402,7 +402,7 @@ function Backup() {
               </div>
             </div>
 
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
                 {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                 {t('Speichern')}
@@ -528,7 +528,7 @@ function Backup() {
                           </td>
                           <td data-label={t('Datei')}>
                             {run.status === 'success' && run.fileName ? (
-                              <span className="hapm-inline-actions">
+                              <span className="tyto-inline-actions">
                                 <span className="ranking-mono">{run.fileName}</span>
                                 {run.encrypted && (
                                   <span className="badge-status badge-neutral">
@@ -538,9 +538,9 @@ function Backup() {
                                 )}
                               </span>
                             ) : run.status === 'running' ? (
-                              <span className="hapm-muted">{t('Wird geschrieben')}</span>
+                              <span className="tyto-muted">{t('Wird geschrieben')}</span>
                             ) : (
-                              <span className="hapm-muted">{t('Keine')}</span>
+                              <span className="tyto-muted">{t('Keine')}</span>
                             )}
                           </td>
                           <td data-label={t('Größe')} className="sys-td-num">
@@ -553,7 +553,7 @@ function Backup() {
                           </td>
                           <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run.triggeredBy, t)}</td>
                           <td data-label="actions">
-                            <div className="actions hapm-actions-end">
+                            <div className="actions tyto-actions-end">
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-icon btn-sm"
@@ -573,7 +573,7 @@ function Backup() {
                           </td>
                         </tr>
                         {open && (
-                          <tr className="hapm-run-detail">
+                          <tr className="tyto-run-detail">
                             <td colSpan={7} data-label="primary">
                               <RunSteps run={run} />
                             </td>

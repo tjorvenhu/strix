@@ -3,8 +3,8 @@
  *
  * Derselbe Gedanke wie beim Zurückspielen einer Sicherung
  * (`lib/backup/restore-script.ts`): der neue Stand liegt zuerst vollständig
- * daneben (`.hapm-sync-new`), dann wird getauscht, der alte geht nach
- * `.hapm-sync-old`. Beides sind Umbenennungen innerhalb des Ordners, also auf
+ * daneben (`.tyto-sync-new`), dann wird getauscht, der alte geht nach
+ * `.tyto-sync-old`. Beides sind Umbenennungen innerhalb des Ordners, also auf
  * demselben Dateisystem, und dauern Millisekunden. Erst wenn HAProxy den neuen
  * Stand geprüft und geladen hat, verschwindet der alte.
  *
@@ -73,7 +73,7 @@ function nestedLocalFiles(root: RootName, dir: string): string[] {
 }
 
 /**
- * Den neuen Stand eines Ordners vollständig nach `.hapm-sync-new` schreiben.
+ * Den neuen Stand eines Ordners vollständig nach `.tyto-sync-new` schreiben.
  * Am gültigen Stand ändert das nichts.
  *
  * Geschrieben wird nur unter dem frisch angelegten Ordner. Die Pfade sind in
@@ -112,7 +112,7 @@ export function stage(root: RootName, dir: string, entries: readonly BundleEntry
 }
 
 /**
- * Tauschen: der bisherige Stand nach `.hapm-sync-old`, der neue an seine
+ * Tauschen: der bisherige Stand nach `.tyto-sync-old`, der neue an seine
  * Stelle. Scheitert eine Umbenennung, steht danach wieder der bisherige Stand,
  * und der Fehler wird geworfen.
  */
@@ -145,7 +145,7 @@ export function swapIn(root: RootName, dir: string): void {
 }
 
 /**
- * Zurücktauschen: was aus `.hapm-sync-old` kommt, gilt wieder. Der neue Stand
+ * Zurücktauschen: was aus `.tyto-sync-old` kommt, gilt wieder. Der neue Stand
  * wird verworfen, er liegt im Paket ohnehin noch einmal vor.
  */
 export function swapBack(root: RootName, dir: string): void {
@@ -158,12 +158,12 @@ export function swapBack(root: RootName, dir: string): void {
 }
 
 /** Wohin der alte Stand geht, sobald der neue gilt. Nur noch zum Wegräumen. */
-const STAGE_DONE = '.hapm-sync-done';
+const STAGE_DONE = '.tyto-sync-done';
 
 /**
  * Der neue Stand gilt: den alten wegräumen.
  *
- * Erst umbenennen, dann löschen. Solange `.hapm-sync-old` da liegt, gilt ein
+ * Erst umbenennen, dann löschen. Solange `.tyto-sync-old` da liegt, gilt ein
  * Abgleich als abgebrochen (`recoverInterrupted`). Bräche das Löschen auf
  * halbem Weg ab, käme sonst beim nächsten Start ein halber alter Stand zurück.
  */
@@ -178,7 +178,7 @@ export function commit(dir: string): void {
 
 /**
  * Nach einem Abbruch mitten im Tausch (Tyto wurde beendet): liegt
- * `.hapm-sync-old` noch da, hat HAProxy den neuen Stand nie bestätigt. Dann
+ * `.tyto-sync-old` noch da, hat HAProxy den neuen Stand nie bestätigt. Dann
  * gilt wieder der alte. `true`, wenn etwas zurückgetauscht wurde.
  */
 export function recoverInterrupted(root: RootName, dir: string): boolean {

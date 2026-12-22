@@ -16,7 +16,7 @@ import { ApiError } from '../api';
 import { translate } from '../i18n';
 import { TOOLS, type ToolContext, type ToolDefinition } from './tools';
 
-export const MCP_SERVER_NAME = 'hapm';
+export const MCP_SERVER_NAME = 'tyto';
 
 /** Was ein Client beim Verbinden liest, bevor er ein Werkzeug sieht. */
 const INSTRUCTIONS = [
@@ -27,7 +27,7 @@ const INSTRUCTIONS = [
   'update_service and update_stream replace the whole definition: read with get_service/get_stream first and send every field back.',
   'The target through which Tyto itself is reached (surface=true) cannot be deleted.',
   'Beyond the proxy: get_system_status for health, get_updates/start_update/get_update_run for image updates ' +
-    '(updating "hapm" restarts this server, the connection drops for about a minute), get_backup/start_backup for backups, ' +
+    '(updating "tyto" restarts this server, the connection drops for about a minute), get_backup/start_backup for backups, ' +
     'get_settings/update_settings for Tyto settings, plus logs, base configuration, error pages, certificates and the GeoIP table.',
   'Every tool runs with the full rights of the service token; write actions appear in the Tyto audit log under the token name.',
 ].join(' ');

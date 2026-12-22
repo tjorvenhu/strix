@@ -16,14 +16,14 @@ let dataDir: string;
 
 beforeAll(async () => {
   // Der Schlüssel des HMAC kommt aus `secrets()`, und die legen ihre Datei im Datenverzeichnis an.
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-recovery-'));
-  process.env.HAPM_DATA_DIR = dataDir;
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-recovery-'));
+  process.env.TYTO_DATA_DIR = dataDir;
   codes = await import('@/lib/recovery-codes');
 });
 
 afterAll(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
-  delete process.env.HAPM_DATA_DIR;
+  delete process.env.TYTO_DATA_DIR;
 });
 
 describe('Wiederherstellungscodes erzeugen und prüfen', () => {
@@ -71,7 +71,7 @@ const suite = TEST_DATABASE_URL ? describe : describe.skip;
 if (!TEST_DATABASE_URL) announceSkip('tests/auth/recovery-codes');
 
 suite('Wiederherstellungscodes ablegen und einlösen', () => {
-  const SCHEMA = `hapm_test_recovery_${process.pid}`;
+  const SCHEMA = `tyto_test_recovery_${process.pid}`;
   const USER = 'konto-recovery';
   let twoFactor: TwoFactor;
 

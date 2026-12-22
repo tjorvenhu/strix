@@ -24,8 +24,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const START = Date.UTC(2026, 10, 26, 12, 0, 0);
 
 beforeAll(async () => {
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-limits-'));
-  process.env.HAPM_DATA_DIR = dataDir;
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-limits-'));
+  process.env.TYTO_DATA_DIR = dataDir;
   limits = await import('@/lib/rate-limit');
   totp = await import('@/lib/totp');
   twoFactor = await import('@/lib/two-factor');
@@ -34,7 +34,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
-  delete process.env.HAPM_DATA_DIR;
+  delete process.env.TYTO_DATA_DIR;
 });
 
 beforeEach(() => {

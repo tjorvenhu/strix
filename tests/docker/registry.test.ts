@@ -14,9 +14,9 @@ describe('parseReference', () => {
   });
 
   it('erkennt eine fremde Registry am Punkt im ersten Teil', () => {
-    expect(parseReference('ghcr.io/tjorvenhu/hapm:latest')).toEqual({
+    expect(parseReference('ghcr.io/tjorvenhu/tyto:latest')).toEqual({
       registry: 'ghcr.io',
-      repository: 'tjorvenhu/hapm',
+      repository: 'tjorvenhu/tyto',
       tag: 'latest',
     });
   });
@@ -53,9 +53,9 @@ describe('parseReference', () => {
 
   it('lässt einen Digest weg und behält den Tag davor', () => {
     expect(parseReference(`haproxy:lts@${DIGEST}`)).toEqual({ registry: HUB, repository: 'library/haproxy', tag: 'lts' });
-    expect(parseReference(`ghcr.io/tjorvenhu/hapm@${DIGEST}`)).toEqual({
+    expect(parseReference(`ghcr.io/tjorvenhu/tyto@${DIGEST}`)).toEqual({
       registry: 'ghcr.io',
-      repository: 'tjorvenhu/hapm',
+      repository: 'tjorvenhu/tyto',
       tag: 'latest',
     });
     expect(parseReference(`localhost:5000/x/y@${DIGEST}`)).toEqual({

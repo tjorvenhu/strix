@@ -66,9 +66,9 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     .map((status) => `    errorfile ${status} ${ERROR_DIR}/${status}.http`);
 
   return [
-    '# HAProxy, verwaltet von HAPM.',
+    '# HAProxy, verwaltet von Tyto.',
     '#',
-    '# Die Datei darf von Hand geändert werden. HAPM schreibt nur zwischen seine',
+    '# Die Datei darf von Hand geändert werden. Tyto schreibt nur zwischen seine',
     '# Marker (BEGIN AUTO und END AUTO), in den Block der globalen HTTPS-Einstellungen',
     '# und die Zeile "acl admin_ips". Alles andere bleibt, wie es ist.',
     '',

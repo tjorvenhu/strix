@@ -87,7 +87,7 @@ describe('Die Seiten der Passwortsperre', () => {
     for (const { html } of pages) {
       expect(html.endsWith('\n')).toBe(true);
       expect(html).not.toContain(HEREDOC_DELIMITER);
-      expect(() => withStdin(['tee', '/etc/haproxy/hapm-lock/x.html'], html)).not.toThrow();
+      expect(() => withStdin(['tee', '/etc/haproxy/tyto-lock/x.html'], html)).not.toThrow();
     }
   });
 
@@ -96,9 +96,9 @@ describe('Die Seiten der Passwortsperre', () => {
     // Prüfsumme auf der Maschine von der des Textes hier abweicht. Hängte das
     // Heredoc ein Zeilenende an, wichen sie für immer ab: jeder Vorgang schriebe
     // alle drei Seiten neu, und nirgends stünde ein Fehler.
-    const dir = mkdtempSync(join(tmpdir(), 'hapm-lock-'));
+    const dir = mkdtempSync(join(tmpdir(), 'tyto-lock-'));
     try {
-      const target = `${dir.replace(/\\/g, '/')}/hapm-lock`;
+      const target = `${dir.replace(/\\/g, '/')}/tyto-lock`;
       const paths = pages.map((page) => `${target}/${page.file}`);
       // Über stdin und nicht als `-c`-Argument: eine Seite ist eine einzige
       // Zeile von gut 8 KB, und unter Windows schneidet der Weg über die

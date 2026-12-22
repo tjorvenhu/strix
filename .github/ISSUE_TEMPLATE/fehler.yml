@@ -50,5 +50,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: "Ausgabe von · Output of: docker compose logs --tail 200 hapm"
+      description: "Ausgabe von · Output of: docker compose logs --tail 200 tyto"
       render: text

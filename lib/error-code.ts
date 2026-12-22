@@ -10,7 +10,7 @@ export function errorCodeIn(text: string | null | undefined): string | null {
 }
 
 /** Das Ereignis, mit dem die Oberfläche die Einzelheiten zu einer Kennung öffnet. */
-export const ERROR_DETAIL_EVENT = 'hapm:error-detail';
+export const ERROR_DETAIL_EVENT = 'tyto:error-detail';
 
 export function openErrorDetail(code: string): void {
   window.dispatchEvent(new CustomEvent(ERROR_DETAIL_EVENT, { detail: code }));

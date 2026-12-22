@@ -3,8 +3,8 @@
 /**
  * Der Weg zurück, wenn sich niemand mehr anmelden kann.
  *
- *   docker exec -it hapm hapm-admin users
- *   docker exec -it hapm hapm-admin reset-password <e-mail>
+ *   docker exec -it tyto tyto-admin users
+ *   docker exec -it tyto tyto-admin reset-password <e-mail>
  *
  * `reset-password` setzt ein neues, zufälliges Passwort, schaltet den zweiten
  * Faktor des Kontos ab, entfernt seine Passkeys und beendet seine Sitzungen.
@@ -18,12 +18,13 @@
  * Anmeldeseite braucht ein eingerichtetes SMTP-Konto und ersetzt nur das
  * Passwort.
  *
- * Reines JavaScript ohne Build, wie `hapm-ctl.mjs`. Die Verbindung ist die aus
+ * Reines JavaScript ohne Build, wie `tyto-ctl.mjs`. Die Verbindung ist die aus
  * `lib/db/postgres-driver.ts`, die Tabellen sind die aus `lib/db/auth-tables.ts`
  * und `lib/db/sql.ts` (`two_factor` als Dokument): wer dort etwas ändert,
  * ändert es hier mit.
  */
 
+import './legacy-name.mjs';
 import postgres from 'postgres';
 import { hashPassword, newPassword } from './admin-password.mjs';
 
@@ -34,9 +35,9 @@ function connect() {
   const options = { max: 1, idle_timeout: 5, connect_timeout: 10, onnotice: () => {} };
   if (process.env.DATABASE_URL) return postgres(process.env.DATABASE_URL, options);
   return postgres({
-    host: process.env.HAPM_DATABASE_SOCKET || '/var/run/postgresql',
-    database: process.env.HAPM_DATABASE_NAME || 'hapm',
-    username: process.env.HAPM_DATABASE_USER || 'hapm',
+    host: process.env.TYTO_DATABASE_SOCKET || '/var/run/postgresql',
+    database: process.env.TYTO_DATABASE_NAME || 'tyto',
+    username: process.env.TYTO_DATABASE_USER || 'tyto',
     ...options,
   });
 }
@@ -91,7 +92,7 @@ async function users(db) {
  */
 async function resetPassword(db, email) {
   if (!email) {
-    console.error('Aufruf: hapm-admin reset-password <e-mail>');
+    console.error('Aufruf: tyto-admin reset-password <e-mail>');
     return 2;
   }
   const wanted = email.trim().toLowerCase();
@@ -100,7 +101,7 @@ async function resetPassword(db, email) {
     /** @type {any[]} */ ([])
   );
   if (found.length === 0) {
-    console.error(`Kein Konto mit der Adresse ${wanted}. Vorhandene Konten zeigt "hapm-admin users".`);
+    console.error(`Kein Konto mit der Adresse ${wanted}. Vorhandene Konten zeigt "tyto-admin users".`);
     return 1;
   }
   const userId = found[0].id;
@@ -172,7 +173,7 @@ const db = connect();
 try {
   if (command === 'users') code = await users(db);
   else if (command === 'reset-password') code = await resetPassword(db, argument);
-  else console.error('Aufruf: hapm-admin users | reset-password <e-mail>');
+  else console.error('Aufruf: tyto-admin users | reset-password <e-mail>');
 } catch (err) {
   const message = err instanceof Error ? err.message : String(err);
   console.error(

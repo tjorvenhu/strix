@@ -181,10 +181,10 @@ import { captureConfig } from './config-version-store';
 import { domainsWithoutCertificate, missingFilesMessage, referencedFiles } from './config-version-check';
 
 /**
- * HAProxy neu laden. Das Kommando kommt aus `bin/hapm-ctl.mjs`: es lädt über
+ * HAProxy neu laden. Das Kommando kommt aus `bin/tyto-ctl.mjs`: es lädt über
  * den Master-Socket neu und meldet, ob der neue Prozess steht.
  */
-const RELOAD_ARGV = ['hapm-reload'];
+const RELOAD_ARGV = ['tyto-reload'];
 
 /** acme.sh, wie `lib/acme.ts` es einrichtet. */
 const ACME = '/root/.acme.sh/acme.sh';
@@ -231,7 +231,7 @@ export const DNS_HOOK_PROBE = [
  * in das sonst niemand schreiben darf, ist kein Angriffsweg. In `/tmp` wäre
  * derselbe feste Name einer.
  */
-const STAGING_CFG = `${HAPROXY_CFG}.hapm-new`;
+const STAGING_CFG = `${HAPROXY_CFG}.tyto-new`;
 
 /**
  * Wie viele `haproxy.cfg.backup-*` auf der Maschine stehen bleiben.
@@ -269,9 +269,9 @@ interface LockState {
   queued: Map<string, number>;
 }
 
-const g = globalThis as typeof globalThis & { __hapm_haproxy_locks?: LockState };
-if (!g.__hapm_haproxy_locks) g.__hapm_haproxy_locks = { chains: new Map(), queued: new Map() };
-const locks = g.__hapm_haproxy_locks;
+const g = globalThis as typeof globalThis & { __tyto_haproxy_locks?: LockState };
+if (!g.__tyto_haproxy_locks) g.__tyto_haproxy_locks = { chains: new Map(), queued: new Map() };
+const locks = g.__tyto_haproxy_locks;
 // Ein Zustand aus einem älteren Stand des Moduls (Hot Reload) kennt die Zählung nicht.
 locks.queued ??= new Map();
 
@@ -314,7 +314,7 @@ export async function withProxyLock<T>(
     });
   } finally {
     try {
-      changeHook.__hapm_proxy_change?.();
+      changeHook.__tyto_proxy_change?.();
     } catch {
       // Der Anstoß darf den Vorgang nicht scheitern lassen.
     }
@@ -330,7 +330,7 @@ export function withProxyLockLocal<T>(serverId: string, fn: () => Promise<T>, re
   return lockChain(serverId, reporter, fn);
 }
 
-const changeHook = globalThis as typeof globalThis & { __hapm_proxy_change?: (() => void) | null };
+const changeHook = globalThis as typeof globalThis & { __tyto_proxy_change?: (() => void) | null };
 
 /**
  * Wer nach jedem Vorgang am Proxy Bescheid bekommen will (der Abgleich, über
@@ -338,7 +338,7 @@ const changeHook = globalThis as typeof globalThis & { __hapm_proxy_change?: (()
  * nicht kennen muss: das importiert sie selbst.
  */
 export function onProxyChange(hook: (() => void) | null): void {
-  changeHook.__hapm_proxy_change = hook;
+  changeHook.__tyto_proxy_change = hook;
 }
 
 async function lockChain<T>(
@@ -384,12 +384,12 @@ async function lockChain<T>(
 const RESERVATION_MS = 30 * 60_000;
 
 const reservedGlobal = globalThis as typeof globalThis & {
-  __hapm_haproxy_reserved_ids?: Map<string, number>;
+  __tyto_haproxy_reserved_ids?: Map<string, number>;
 };
-if (!reservedGlobal.__hapm_haproxy_reserved_ids) {
-  reservedGlobal.__hapm_haproxy_reserved_ids = new Map();
+if (!reservedGlobal.__tyto_haproxy_reserved_ids) {
+  reservedGlobal.__tyto_haproxy_reserved_ids = new Map();
 }
-const reservedIds = reservedGlobal.__hapm_haproxy_reserved_ids;
+const reservedIds = reservedGlobal.__tyto_haproxy_reserved_ids;
 
 function currentlyReserved(): string[] {
   const now = Date.now();
@@ -1563,7 +1563,7 @@ async function deployCertificate(
         // Er prüft deshalb selbst, bevor er neu lädt — ein erneuertes
         // Zertifikat darf HAProxy nicht mit einer Konfiguration hochfahren,
         // die inzwischen jemand anders kaputtgemacht hat.
-        DEPLOY_HAPROXY_RELOAD: `haproxy -c -f ${HAPROXY_CFG} && hapm-reload`,
+        DEPLOY_HAPROXY_RELOAD: `haproxy -c -f ${HAPROXY_CFG} && tyto-reload`,
       },
       [ACME, '--deploy', '-d', mainDomain, ...(ecc ? ['--ecc'] : []), '--deploy-hook', 'haproxy']
     ),
@@ -1764,7 +1764,7 @@ export async function deleteService(
 
     const keepCertificate = sharedWith.length > 0 || uploadedHere;
     const pem = mainDomain && !keepCertificate ? pemPath(mainDomain) : null;
-    const parked = pem ? `${pem}.hapm-removing` : null;
+    const parked = pem ? `${pem}.tyto-removing` : null;
 
     let pemParked = false;
     if (pem && parked) {
@@ -2171,9 +2171,9 @@ export async function issueCertificate(
  * `/etc/haproxy/certs`: HAProxy lädt das Verzeichnis als Ganzes, jede Datei
  * darin wäre beim nächsten Neuladen ein Zertifikat, auch eine halbe. */
 
-const UPLOAD_STAGING = '/etc/haproxy/hapm-upload.pem.hapm-new';
-const UPLOAD_PREVIOUS = '/etc/haproxy/hapm-upload.pem.hapm-previous';
-const UPLOAD_OLD = '/etc/haproxy/hapm-upload-old.pem.hapm-previous';
+const UPLOAD_STAGING = '/etc/haproxy/tyto-upload.pem.tyto-new';
+const UPLOAD_PREVIOUS = '/etc/haproxy/tyto-upload.pem.tyto-previous';
+const UPLOAD_OLD = '/etc/haproxy/tyto-upload-old.pem.tyto-previous';
 
 /** Die Dienste, die nach dem Wegnehmen dieses Zertifikats ohne eines dastünden. */
 function strandedServices(
@@ -2395,8 +2395,8 @@ export async function removeUploadedCertificate(server: Server, file: string): P
  */
 
 /** Neben dem Ordner, nicht darin: was im Ordner liegt und `.pem` heißt, ist eine Zertifizierungsstelle. */
-const CA_STAGING = '/etc/haproxy/hapm-ca.pem.hapm-new';
-const CA_PREVIOUS = '/etc/haproxy/hapm-ca.pem.hapm-previous';
+const CA_STAGING = '/etc/haproxy/tyto-ca.pem.tyto-new';
+const CA_PREVIOUS = '/etc/haproxy/tyto-ca.pem.tyto-previous';
 
 async function probeCas(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<BackendCa[] | null> {
   const res = await sshExec(ssh, caListingCommand(BACKEND_CA_DIR), SHORT_MS).catch(() => null);
@@ -2538,7 +2538,7 @@ export async function removeBackendCa(server: Server, name: string): Promise<Bac
 }
 
 /** Wohin die PEM-Datei eines Zertifikats von acme.sh beim Löschen bis zum Neuladen geht: neben das Verzeichnis, nicht hinein. */
-const ACME_OLD = '/etc/haproxy/hapm-acme-old.pem.hapm-previous';
+const ACME_OLD = '/etc/haproxy/tyto-acme-old.pem.tyto-previous';
 
 /** Was `removeAcmeCertificate` getan hat, für Protokoll und Meldung. */
 export interface AcmeRemoval {

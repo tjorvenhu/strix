@@ -10,9 +10,9 @@
  *
  * An der Adresse von Tyto aus den Einstellungen (`publicUrl`), nicht an einem
  * Namen. Geschützt ist das Ziel, dessen Domains den Host dieser Adresse
- * treffen. Ein Name (`hapm`, Gruppe `HAPM`) sagte nichts darüber, worüber die
+ * treffen. Ein Name (`tyto`, Gruppe `TYTO`) sagte nichts darüber, worüber die
  * Oberfläche wirklich läuft: wer das Ziel von Hand angelegt oder umbenannt hat,
- * wäre ungeschützt, und ein beliebiges Ziel namens `hapm` wäre unlöschbar.
+ * wäre ungeschützt, und ein beliebiges Ziel namens `tyto` wäre unlöschbar.
  * Ohne Adresse ist nichts geschützt.
  *
  * ── Der Ausweg ──

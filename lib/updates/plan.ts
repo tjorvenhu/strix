@@ -29,7 +29,7 @@ export const UPDATE_PLAN: Record<UpdateComponent, readonly string[]> = {
     msgid('Container ersetzen'),
     msgid('Altes Abbild entfernen'),
   ],
-  hapm: [msgid('Abbild holen'), HANDOVER_STEP, msgid('Neuer Container')],
+  tyto: [msgid('Abbild holen'), HANDOVER_STEP, msgid('Neuer Container')],
   acme: [msgid('acme.sh aktualisieren')],
 };
 

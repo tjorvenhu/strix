@@ -23,7 +23,7 @@ type Props = Omit<ShellSidebarPanelProps, "footer" | "narrow"> & {
   version?: string
 }
 
-const NARROW_KEY = "hapm-nav-narrow"
+const NARROW_KEY = "tyto-nav-narrow"
 
 function readNarrow(): boolean {
   try {

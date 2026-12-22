@@ -368,7 +368,7 @@ export function parseDigests(output: string): Map<string, string> {
 /** Wie die Sicherungen heißen: der Stand vor diesem Vorgang (für das
  *  Zurückstellen) und der allererste (die Seite von Hand, die bleiben soll). */
 export function errorPageBackups(path: string): { previous: string; original: string } {
-  return { previous: `${path}.hapm-previous`, original: `${path}.hapm-original` };
+  return { previous: `${path}.tyto-previous`, original: `${path}.tyto-original` };
 }
 
 /**

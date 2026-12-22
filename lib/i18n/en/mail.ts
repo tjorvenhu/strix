@@ -116,10 +116,10 @@ export const mail: Dictionary = {
   'Geschrieben, geprüft und von HAProxy übernommen.': 'Written, checked, and loaded by HAProxy.',
   'Auf dem Server war keine Datei zu ändern.': 'No file on the server needed a change.',
   'Auch abweichende Dateien ersetzen?': 'Replace differing files too?',
-  '{count} Fehlerdatei trägt gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie wird mit ersetzt. Die bisherige Fassung bleibt als .hapm-original daneben liegen.':
-    '{count} error file does not carry the saved design right now: a custom page or an older version. It will be replaced as well. The previous version stays next to it as .hapm-original.',
-  '{count} Fehlerdateien tragen gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie werden mit ersetzt. Die bisherige Fassung bleibt als .hapm-original daneben liegen.':
-    '{count} error files do not carry the saved design right now: custom pages or older versions. They will be replaced as well. The previous version stays next to each as .hapm-original.',
+  '{count} Fehlerdatei trägt gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie wird mit ersetzt. Die bisherige Fassung bleibt als .tyto-original daneben liegen.':
+    '{count} error file does not carry the saved design right now: a custom page or an older version. It will be replaced as well. The previous version stays next to it as .tyto-original.',
+  '{count} Fehlerdateien tragen gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie werden mit ersetzt. Die bisherige Fassung bleibt als .tyto-original daneben liegen.':
+    '{count} error files do not carry the saved design right now: custom pages or older versions. They will be replaced as well. The previous version stays next to each as .tyto-original.',
   'Speichern und ausliefern': 'Save and deliver',
   'Speichern fehlgeschlagen.': 'Saving failed.',
   'Design gespeichert': 'Design saved',
@@ -183,10 +183,10 @@ export const mail: Dictionary = {
   'Keine Vorlage': 'No template',
   'Für diesen Status gibt es keine Seite. Die Datei bleibt, wie sie ist.': 'There is no page for this status. The file stays as it is.',
   'Fehlerseiten neu schreiben?': 'Rewrite error pages?',
-  '{count} Fehlerdatei wird durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status der Datei bleibt derselbe. Die bisherige Fassung bleibt als .hapm-original daneben liegen.':
-    '{count} error file will be replaced by the page in the saved design, then HAProxy reloads. The status of the file stays the same. The previous version stays next to it as .hapm-original.',
-  '{count} Fehlerdateien werden durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status jeder Datei bleibt derselbe. Die bisherige Fassung bleibt als .hapm-original daneben liegen.':
-    '{count} error files will be replaced by the page in the saved design, then HAProxy reloads. The status of each file stays the same. The previous version stays next to each as .hapm-original.',
+  '{count} Fehlerdatei wird durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status der Datei bleibt derselbe. Die bisherige Fassung bleibt als .tyto-original daneben liegen.':
+    '{count} error file will be replaced by the page in the saved design, then HAProxy reloads. The status of the file stays the same. The previous version stays next to it as .tyto-original.',
+  '{count} Fehlerdateien werden durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status jeder Datei bleibt derselbe. Die bisherige Fassung bleibt als .tyto-original daneben liegen.':
+    '{count} error files will be replaced by the page in the saved design, then HAProxy reloads. The status of each file stays the same. The previous version stays next to each as .tyto-original.',
   'Schreiben': 'Write',
   'Schreiben fehlgeschlagen': 'Writing failed',
   'Geschrieben, geprüft und HAProxy neu geladen.': 'Written, checked, and HAProxy reloaded.',
@@ -240,8 +240,8 @@ export const mail: Dictionary = {
   'Port': 'Port',
   'Verschlüsselung': 'Encryption',
   'Absender': 'Sender',
-  'Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <hapm@example.org>. Ohne Namen steht im Postfach „Tyto“.':
-    'An address the SMTP account is allowed to send from. Optionally with a name in front: Tyto <hapm@example.org>. Without a name, the inbox shows “Tyto”.',
+  'Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <tyto@example.org>. Ohne Namen steht im Postfach „Tyto“.':
+    'An address the SMTP account is allowed to send from. Optionally with a name in front: Tyto <tyto@example.org>. Without a name, the inbox shows “Tyto”.',
   'Leer, wenn der Server keine Anmeldung verlangt.': 'Leave empty if the server does not require sign-in.',
   'Gesetzt': 'Set',
   'Nicht gesetzt': 'Not set',

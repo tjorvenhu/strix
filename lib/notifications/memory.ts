@@ -12,11 +12,11 @@ interface Memory {
   blockedUntil: Map<string, number>;
 }
 
-const globalMemory = globalThis as unknown as { __hapmNotify?: Memory };
+const globalMemory = globalThis as unknown as { __tytoNotify?: Memory };
 
 /** Die Sperren, ohne die abgelaufenen. */
 export function blockedUntil(now: number): Map<string, number> {
-  const blocked = (globalMemory.__hapmNotify ??= { blockedUntil: new Map() }).blockedUntil;
+  const blocked = (globalMemory.__tytoNotify ??= { blockedUntil: new Map() }).blockedUntil;
   for (const [entry, until] of blocked) if (until <= now) blocked.delete(entry);
   return blocked;
 }

@@ -70,7 +70,7 @@ export default function TrafficChart() {
       title={t('Verkehr')}
       subtitle={t('Anfragen nach Statusklasse')}
       action={
-        <div className="hapm-form-actions">
+        <div className="tyto-form-actions">
           <Link className="btn btn-ghost btn-sm" href="/reverse-proxy/statistiken">
             {t('Zur Statistik')}
           </Link>

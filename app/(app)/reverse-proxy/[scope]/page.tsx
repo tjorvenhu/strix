@@ -734,7 +734,7 @@ function ScopeView({ slug }: { slug: string }) {
              die Plakette darin ohne Abstand am Wort, deshalb die Zeile darum. */
           note={
             page?.surface ? (
-              <span className="hapm-inline-actions">
+              <span className="tyto-inline-actions">
                 {t('Gruppe')}
                 <span
                   className="badge-status badge-neutral"

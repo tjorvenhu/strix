@@ -15,7 +15,7 @@ import { channelMessage, channelTestMessage, clip, SEVERITIES, type ChannelMessa
 import type { NotificationEvent } from '@/lib/notifications/events';
 import { NOTIFICATION_EVENT_TYPES } from '@/lib/types';
 
-const ctx = { nodeName: 'proxy01', publicUrl: 'https://hapm.example.org', now: new Date('2026-11-24T12:00:00.000Z') };
+const ctx = { nodeName: 'proxy01', publicUrl: 'https://tyto.example.org', now: new Date('2026-11-24T12:00:00.000Z') };
 
 const plain: ChannelMessage = {
   id: 'id-1',
@@ -26,7 +26,7 @@ const plain: ChannelMessage = {
   target: 'shop.example.org',
   node: 'proxy01',
   at: '2026-11-24T12:00:00.000Z',
-  link: { label: 'Ziele ansehen', url: 'https://hapm.example.org/reverse-proxy' },
+  link: { label: 'Ziele ansehen', url: 'https://tyto.example.org/reverse-proxy' },
   labels: { target: 'Ziel', node: 'Server' },
 };
 
@@ -56,7 +56,7 @@ describe('Slack', () => {
             { type: 'plain_text', text: 'Server\nproxy01', emoji: false },
           ],
         },
-        { type: 'section', text: { type: 'mrkdwn', text: '<https://hapm.example.org/reverse-proxy|Ziele ansehen>' } },
+        { type: 'section', text: { type: 'mrkdwn', text: '<https://tyto.example.org/reverse-proxy|Ziele ansehen>' } },
       ],
     });
   });
@@ -85,7 +85,7 @@ describe('Mattermost', () => {
         '**shop.example.org: kein Ziel antwortet**',
         'Anfragen bekommen eine Fehlerseite.',
         'Ziel: shop.example.org\nServer: proxy01',
-        '[Ziele ansehen](https://hapm.example.org/reverse-proxy)',
+        '[Ziele ansehen](https://tyto.example.org/reverse-proxy)',
       ].join('\n\n'),
     });
   });
@@ -107,7 +107,7 @@ describe('Discord', () => {
       embeds: [
         {
           title: 'shop.example.org\\: kein Ziel antwortet',
-          description: 'Anfragen bekommen eine Fehlerseite.\n\n[Ziele ansehen](https://hapm.example.org/reverse-proxy)',
+          description: 'Anfragen bekommen eine Fehlerseite.\n\n[Ziele ansehen](https://tyto.example.org/reverse-proxy)',
           fields: [
             { name: 'Ziel', value: 'shop.example.org', inline: true },
             { name: 'Server', value: 'proxy01', inline: true },
@@ -149,7 +149,7 @@ describe('Microsoft Teams', () => {
     expect(payload.attachments[0].contentType).toBe('application/vnd.microsoft.card.adaptive');
     const { content } = payload.attachments[0];
     expect(content).toMatchObject({ type: 'AdaptiveCard', version: '1.4' });
-    expect(content.actions).toEqual([{ type: 'Action.OpenUrl', title: 'Ziele ansehen', url: 'https://hapm.example.org/reverse-proxy' }]);
+    expect(content.actions).toEqual([{ type: 'Action.OpenUrl', title: 'Ziele ansehen', url: 'https://tyto.example.org/reverse-proxy' }]);
     expect(strings(content.body)).toEqual(expect.arrayContaining([plain.title, plain.text, 'Ziel: ', 'shop.example.org', 'Server: ', 'proxy01']));
   });
 
@@ -177,7 +177,7 @@ describe('Telegram', () => {
         '',
         'Ziel: shop.example.org',
         'Server: proxy01',
-        '<a href="https://hapm.example.org/reverse-proxy">Ziele ansehen</a>',
+        '<a href="https://tyto.example.org/reverse-proxy">Ziele ansehen</a>',
       ].join('\n'),
       parse_mode: 'HTML',
       link_preview_options: { is_disabled: true },
@@ -208,7 +208,7 @@ describe('Allgemeiner Webhook', () => {
       text: HOSTILE,
       target: HOSTILE,
       server: HOSTILE,
-      url: 'https://hapm.example.org/reverse-proxy',
+      url: 'https://tyto.example.org/reverse-proxy',
       at: '2026-11-24T12:00:00.000Z',
     });
   });
@@ -251,10 +251,10 @@ describe('channelMessage', () => {
     { type: 'backend_ca_expiring', authorities: [{ name: 'intern', expiresAt: '2026-12-06T12:00:00.000Z', daysLeft: 12, usedBy: ['a'] }] },
     { type: 'backend_down', kind: 'service', id: 'shop', addresses: ['shop.example.org'], targets: ['10.0.0.5:80'], since: '2026-11-24T11:56:00.000Z' },
     { type: 'backend_recovered', kind: 'stream', id: 'pg', addresses: ['Port 5432'], up: 1, total: 2, downSince: null },
-    { type: 'haproxy_down', container: 'hapm-haproxy', exists: true, status: 'exited', since: '2026-11-24T11:58:00.000Z' },
+    { type: 'haproxy_down', container: 'tyto-haproxy', exists: true, status: 'exited', since: '2026-11-24T11:58:00.000Z' },
     { type: 'run_failed', action: 'create', entry: 'shop', addresses: null, error: 'Zeile 1\n\tZeile 2', triggeredBy: null },
-    { type: 'update_available', component: 'hapm', currentVersion: '0.6.0', latestVersion: '0.7.0', latestDigest: null },
-    { type: 'update_completed', component: 'hapm', runId: 'r', fromVersion: '0.6.0', toVersion: '0.7.0', triggeredBy: null },
+    { type: 'update_available', component: 'tyto', currentVersion: '0.6.0', latestVersion: '0.7.0', latestDigest: null },
+    { type: 'update_completed', component: 'tyto', runId: 'r', fromVersion: '0.6.0', toVersion: '0.7.0', triggeredBy: null },
     { type: 'update_failed', component: 'haproxy', fromVersion: '3.4.8', error: 'kaputt', triggeredBy: null },
     { type: 'backup_failed', detail: '' },
     { type: 'audit_forward_failed', destination: 'http', target: 'https://siem.example.org/in?token=geheim', since: '2026-11-24T11:40:00.000Z', error: 'siem.example.org antwortet mit 401' },
@@ -274,7 +274,7 @@ describe('channelMessage', () => {
       expect(message.text).not.toBe('');
       expect(`${message.title}${message.text}`).not.toMatch(/[\n–—]|\{\w+\}/);
       expect([...message.text].length).toBeLessThanOrEqual(500);
-      if (message.link) expect(message.link.url).toMatch(/^https:\/\/hapm\.example\.org\//);
+      if (message.link) expect(message.link.url).toMatch(/^https:\/\/tyto\.example\.org\//);
     }
     expect(en.title).not.toBe(de.title);
     expect(channelMessage(event, { ...ctx, publicUrl: null }).link).toBeNull();
@@ -296,7 +296,7 @@ describe('channelMessage', () => {
     expect(channelTestMessage(ctx)).toMatchObject({
       event: 'test',
       title: 'Testnachricht von Tyto',
-      link: { url: 'https://hapm.example.org/notifications?bereich=kanaele' },
+      link: { url: 'https://tyto.example.org/notifications?bereich=kanaele' },
     });
   });
 

@@ -58,12 +58,12 @@ const { POST, GET, DELETE } = await import('@/app/api/mcp/route');
 let nextId = 1;
 
 function rpc(body: unknown, headers: Record<string, string> = {}): Request {
-  return new Request('https://hapm.example.test/api/mcp', {
+  return new Request('https://tyto.example.test/api/mcp', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
-      authorization: 'Bearer hapm_test',
+      authorization: 'Bearer tyto_test',
       'x-forwarded-for': '203.0.113.9',
       ...headers,
     },
@@ -123,7 +123,7 @@ describe('POST /api/mcp', () => {
       };
     };
     expect(body.result.protocolVersion).toBe('2025-06-18');
-    expect(body.result.serverInfo.name).toBe('hapm');
+    expect(body.result.serverInfo.name).toBe('tyto');
     expect(body.result.capabilities.tools).toBeDefined();
     expect(body.result.instructions).toContain('get_run');
   });
@@ -165,7 +165,7 @@ describe('POST /api/mcp', () => {
 
     // Die Werkzeuge außerhalb des Reverse-Proxys kommen als JSON Schema mit an.
     const update = tools.find((tool) => tool.name === 'start_update')!;
-    expect(update.inputSchema.properties?.component).toMatchObject({ enum: ['haproxy', 'hapm', 'acme'] });
+    expect(update.inputSchema.properties?.component).toMatchObject({ enum: ['haproxy', 'tyto', 'acme'] });
     expect(update.annotations.destructiveHint).toBe(true);
 
     const settings = tools.find((tool) => tool.name === 'update_settings')!;

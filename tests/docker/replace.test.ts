@@ -21,7 +21,7 @@ const IMAGE = {
 function composeContainer(overrides: Record<string, unknown> = {}, hostConfig: Record<string, unknown> = {}) {
   return {
     Id: CONTAINER_ID,
-    Name: '/hapm-haproxy',
+    Name: '/tyto-haproxy',
     Image: 'sha256:0000',
     Config: {
       Hostname: CONTAINER_ID.slice(0, 12),
@@ -35,23 +35,23 @@ function composeContainer(overrides: Record<string, unknown> = {}, hostConfig: R
       StopSignal: IMAGE.Config.StopSignal,
       Labels: {
         ...IMAGE.Config.Labels,
-        'com.docker.compose.project': 'hapm',
+        'com.docker.compose.project': 'tyto',
         'com.docker.compose.service': 'haproxy',
       },
       ...overrides,
     },
     HostConfig: {
-      NetworkMode: 'hapm_default',
-      Binds: ['hapm_config:/etc/haproxy'],
+      NetworkMode: 'tyto_default',
+      Binds: ['tyto_config:/etc/haproxy'],
       RestartPolicy: { Name: 'unless-stopped' },
       ...hostConfig,
     },
     NetworkSettings: {
       Networks: {
-        hapm_default: {
+        tyto_default: {
           IPAMConfig: null,
           Links: null,
-          Aliases: ['hapm-haproxy', 'haproxy', CONTAINER_ID.slice(0, 12)],
+          Aliases: ['tyto-haproxy', 'haproxy', CONTAINER_ID.slice(0, 12)],
           MacAddress: '02:42:ac:12:00:03',
           IPAddress: '172.18.0.3',
         },
@@ -91,15 +91,15 @@ describe('recreateBody', () => {
 
   it('behält das Kommando neben einem eigenen Einstiegspunkt, auch wenn es dem des Abbilds gleicht', () => {
     // Docker übernimmt das Kommando des Abbilds nur, wenn auch der Einstiegspunkt vom Abbild kommt.
-    const body = recreateBody(composeContainer({ Entrypoint: ['/usr/local/bin/hapm-entry'] }), IMAGE, NEW_IMAGE);
-    expect(body.Entrypoint).toEqual(['/usr/local/bin/hapm-entry']);
+    const body = recreateBody(composeContainer({ Entrypoint: ['/usr/local/bin/tyto-entry'] }), IMAGE, NEW_IMAGE);
+    expect(body.Entrypoint).toEqual(['/usr/local/bin/tyto-entry']);
     expect(body.Cmd).toEqual(IMAGE.Config.Cmd);
   });
 
   it('lässt die Labels des Abbilds weg und behält die von Compose', () => {
     const body = recreateBody(composeContainer(), IMAGE, NEW_IMAGE);
     expect(body.Labels).toEqual({
-      'com.docker.compose.project': 'hapm',
+      'com.docker.compose.project': 'tyto',
       'com.docker.compose.service': 'haproxy',
     });
   });
@@ -140,17 +140,17 @@ describe('recreateBody', () => {
 
   it('übernimmt die Netze mit ihren Aliasen, ohne die Kennung des alten Containers', () => {
     const body = recreateBody(composeContainer(), IMAGE, NEW_IMAGE);
-    const endpoint = body.NetworkingConfig.EndpointsConfig.hapm_default as Record<string, unknown>;
-    expect(endpoint.Aliases).toEqual(['hapm-haproxy', 'haproxy']);
+    const endpoint = body.NetworkingConfig.EndpointsConfig.tyto_default as Record<string, unknown>;
+    expect(endpoint.Aliases).toEqual(['tyto-haproxy', 'haproxy']);
     expect(endpoint).not.toHaveProperty('MacAddress');
     expect(endpoint).not.toHaveProperty('IPAddress');
   });
 
   it('übernimmt eine feste Adresse im Netz', () => {
     const container = composeContainer();
-    container.NetworkSettings.Networks.hapm_default.IPAMConfig = { IPv4Address: '172.18.0.10' } as never;
+    container.NetworkSettings.Networks.tyto_default.IPAMConfig = { IPv4Address: '172.18.0.10' } as never;
     const body = recreateBody(container, IMAGE, NEW_IMAGE);
-    const endpoint = body.NetworkingConfig.EndpointsConfig.hapm_default as Record<string, unknown>;
+    const endpoint = body.NetworkingConfig.EndpointsConfig.tyto_default as Record<string, unknown>;
     expect(endpoint.IPAMConfig).toEqual({ IPv4Address: '172.18.0.10' });
   });
 
@@ -191,15 +191,15 @@ describe('recreateBody', () => {
     expect(body.Cmd).toBeUndefined();
     expect(body.Entrypoint).toBeUndefined();
     expect(body.Labels).toEqual({
-      'com.docker.compose.project': 'hapm',
+      'com.docker.compose.project': 'tyto',
       'com.docker.compose.service': 'haproxy',
     });
   });
 
   it('behält ohne das alte Abbild eine eigene Variable, auch wenn das neue sie kennt', () => {
     // Ein eingestellter Port darf beim Update nicht auf die Vorgabe zurückfallen.
-    const newer = { Config: { ...IMAGE.Config, Env: ['PORT=7080', 'HAPM_VERSION=0.2.0'] } };
-    const container = composeContainer({ Env: ['PORT=9000', 'HAPM_VERSION=0.1.0'] });
+    const newer = { Config: { ...IMAGE.Config, Env: ['PORT=7080', 'TYTO_VERSION=0.2.0'] } };
+    const container = composeContainer({ Env: ['PORT=9000', 'TYTO_VERSION=0.1.0'] });
     const body = recreateBody(container, null, NEW_IMAGE, newer);
     expect(body.Env).toEqual(['PORT=9000']);
   });

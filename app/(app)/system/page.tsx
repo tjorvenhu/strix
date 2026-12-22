@@ -162,17 +162,17 @@ export default function GeneralSettingsPage() {
             </div>
           )}
 
-          <div className="hapm-address-current">
+          <div className="tyto-address-current">
             {settings.publicUrl ? (
               <a href={settings.publicUrl} className="mono" target="_blank" rel="noreferrer">
                 {settings.publicUrl}
               </a>
             ) : (
-              <span className="hapm-muted">{t('Noch keine Adresse. Tyto ist nur über IP und Port erreichbar.')}</span>
+              <span className="tyto-muted">{t('Noch keine Adresse. Tyto ist nur über IP und Port erreichbar.')}</span>
             )}
           </div>
 
-          <div className="hapm-form-actions">
+          <div className="tyto-form-actions">
             <button className="btn btn-primary" type="button" onClick={() => setWizardOpen(true)} disabled={!moveView || removingUrl}>
               <ArrowRightLeft size={16} strokeWidth={1.5} />
               {settings.publicUrl ? t('Adresse ändern') : t('Adresse einrichten')}

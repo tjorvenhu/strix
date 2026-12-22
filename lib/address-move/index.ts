@@ -36,7 +36,7 @@ import { COLLECTIONS, type AddressMoveStage, type AddressMoveStageKey, type Addr
 import { localServer } from '../helpers';
 import { challengeFor, getSettings, passkeysDroppedBy, updateSettings } from '../settings';
 import { checkDomainAddress, recordAddresses, type AddressCheck } from '../setup/address';
-import { SETUP_SCOPE, SETUP_SERVICE_ID, hapmServiceInput, listenPort, normalizeSetupDomain, validateSetupDomain } from '../setup/rules';
+import { SETUP_SCOPE, SETUP_SERVICE_ID, tytoServiceInput, listenPort, normalizeSetupDomain, validateSetupDomain } from '../setup/rules';
 import { needsDnsChallenge, type ChallengeChoice } from '../haproxy/challenge';
 import { findCertificateFor } from '../haproxy/certs';
 import { uploadedCoverage } from '../haproxy/cert-upload';
@@ -76,13 +76,13 @@ const RUN_TIMEOUT_MS = 8 * 60_000;
 const CLIENT_WAIT_MS = 90_000;
 
 const g = globalThis as typeof globalThis & {
-  __hapm_move_alive?: boolean;
+  __tyto_move_alive?: boolean;
   /** Eine Abfrage des Stands hat „Adresse umgestellt“ gesehen, siehe `cleanup`. */
-  __hapm_move_seen?: boolean;
+  __tyto_move_seen?: boolean;
 };
 
 function moveAlive(): boolean {
-  return g.__hapm_move_alive === true;
+  return g.__tyto_move_alive === true;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -125,7 +125,7 @@ export async function readAddressMoveView(): Promise<AddressMoveView> {
   // Wer den Stand mit umgestellter Adresse gelesen hat, weiß, wohin es geht:
   // ab jetzt darf das alte Ziel weg (`cleanup`).
   if (move?.running && move.stages.some((stage) => stage.key === 'publicUrl' && stage.status === 'ok')) {
-    g.__hapm_move_seen = true;
+    g.__tyto_move_seen = true;
   }
   return {
     currentUrl: settings.publicUrl,
@@ -153,7 +153,7 @@ export interface AddressMoveCheck extends AddressCheck {
 }
 
 /** Ob ein Ziel zu Tyto selbst führt: jedes seiner Ziele auf den Port von Tyto auf diesem Rechner. */
-function leadsToHapm(service: HaproxyService): boolean {
+function leadsToTyto(service: HaproxyService): boolean {
   const port = listenPort(process.env.PORT);
   return (
     service.servers.length > 0 &&
@@ -192,7 +192,7 @@ export async function checkAddressMove(input: string): Promise<AddressMoveCheck>
   // Eine Domain, die schon ein anderes Ziel bedient, kann nicht zur Oberfläche
   // werden, ohne dass dieses Ziel aufhört zu antworten.
   const owner = probe.configReadable ? exactOwner(probe.services, domain) : null;
-  if (owner && !leadsToHapm(owner)) {
+  if (owner && !leadsToTyto(owner)) {
     throw new ApiError(
       msg('{domain} gehört schon zum Ziel {id}, das nicht zu Tyto führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.', {
         domain,
@@ -283,7 +283,7 @@ function newServiceInput(
   const base =
     previous && previous.editable && previous.scope
       ? toCreateInput(previous)
-      : hapmServiceInput(domain, listenPort(process.env.PORT));
+      : tytoServiceInput(domain, listenPort(process.env.PORT));
   const input: CreateServiceInput = {
     ...base,
     domains: [domain],
@@ -385,7 +385,7 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
      * und jedes Neuladen von HAProxy kostet das Fenster ein, zwei Abfragen. Es
      * bliebe auf „Zertifikat“ stehen, obwohl alles durch ist. */
     const deadline = Date.now() + CLIENT_WAIT_MS;
-    while (!g.__hapm_move_seen && Date.now() < deadline) {
+    while (!g.__tyto_move_seen && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
 
@@ -463,11 +463,11 @@ export async function startAddressMove(
   if (moveAlive()) throw new ApiError(msg('Der Umzug läuft bereits.'), 409);
   // Gleich vormerken: zwei Aufrufe kurz nacheinander (zwei Fenster, zwei
   // Domains) kämen sonst beide an der Prüfung vorbei.
-  g.__hapm_move_alive = true;
+  g.__tyto_move_alive = true;
   try {
     return await beginAddressMove(domainInput, confirmed, actor);
   } catch (err) {
-    g.__hapm_move_alive = false;
+    g.__tyto_move_alive = false;
     throw err;
   }
 }
@@ -504,14 +504,14 @@ async function beginAddressMove(
     stages: newMoveStages(movePlan(previousUrl !== null)),
   };
 
-  g.__hapm_move_alive = true;
-  g.__hapm_move_seen = false;
+  g.__tyto_move_alive = true;
+  g.__tyto_move_seen = false;
   try {
     const exists = await readMove();
     if (exists) await updateDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, MOVE_ID, row);
     else await createDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, row, MOVE_ID);
   } catch (err) {
-    g.__hapm_move_alive = false;
+    g.__tyto_move_alive = false;
     throw err;
   }
 
@@ -560,7 +560,7 @@ async function beginAddressMove(
       return updateDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, MOVE_ID, { running: false }).catch(() => {});
     })
     .finally(() => {
-      g.__hapm_move_alive = false;
+      g.__tyto_move_alive = false;
     });
 
   return readAddressMoveView();

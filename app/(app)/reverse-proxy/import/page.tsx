@@ -307,7 +307,7 @@ export default function ReverseProxyImportPage() {
         </div>
         <div className="card-body">
           {inputError && <div className="alert alert-danger"><ErrorNote text={inputError} /></div>}
-          <div className="hapm-inline-actions">
+          <div className="tyto-inline-actions">
             <button
               type="button"
               className="btn btn-secondary"
@@ -347,7 +347,7 @@ export default function ReverseProxyImportPage() {
               }}
             />
           </div>
-          <div className="hapm-inline-actions">
+          <div className="tyto-inline-actions">
             <button
               type="button"
               className="btn btn-primary"
@@ -535,7 +535,7 @@ export default function ReverseProxyImportPage() {
               </div>
             )}
 
-            <div className="hapm-inline-actions" style={{ marginTop: 16 }}>
+            <div className="tyto-inline-actions" style={{ marginTop: 16 }}>
               <button
                 type="button"
                 className="btn btn-primary"

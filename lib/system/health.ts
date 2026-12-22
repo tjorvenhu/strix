@@ -308,7 +308,7 @@ export function judge(
   return {
     status: overall(checks),
     generatedAt: overview.generatedAt,
-    version: overview.hapm.version,
+    version: overview.tyto.version,
     checks,
   };
 }

@@ -568,8 +568,8 @@ export const system: Dictionary = {
   'Der Pfad ist zu lang.': 'The path is too long.',
   'Der Pfad darf nur Buchstaben, Ziffern, Leerzeichen und / _ . - enthalten.': 'Only letters, digits, spaces, and / _ . - are allowed in the path.',
   'Der Pfad darf kein . oder .. enthalten.': 'The path must not contain a . or .. segment.',
-  'In {path} legt Tyto keine Sicherungen ab. Bitte einen eigenen Ordner angeben, etwa /srv/hapm-backup.':
-    'Tyto does not store backups in {path}. Please specify a dedicated folder, such as /srv/hapm-backup.',
+  'In {path} legt Tyto keine Sicherungen ab. Bitte einen eigenen Ordner angeben, etwa /srv/tyto-backup.':
+    'Tyto does not store backups in {path}. Please specify a dedicated folder, such as /srv/tyto-backup.',
   'Die Uhrzeit hat nicht die Form HH:MM.': 'The time is not in the format HH:MM.',
   'Aufbewahrt werden zwischen {min} und {max} Sicherungen.': 'Between {min} and {max} backups can be kept.',
   'Das Feld {field} hat nicht die erwartete Form ({expected}).': 'The field {field} does not have the expected form ({expected}).',
@@ -681,8 +681,8 @@ export const system: Dictionary = {
     'HAProxy could not be reloaded with the state of the backup. The previous state is restored.',
   'Der Helfer wurde mitten im Zurückspielen beendet. Die Schritte zeigen, was wiederhergestellt ist.':
     'The helper was stopped in the middle of the restore. The steps show what was put back.',
-  'Das Zurücktauschen ist nicht vollständig gelungen. Die Schritte zeigen, was fehlt. Der alte Stand der Dateien liegt in .hapm-restore-old.':
-    'Swapping back did not fully succeed. The steps show what is missing. The previous files are in .hapm-restore-old.',
+  'Das Zurücktauschen ist nicht vollständig gelungen. Die Schritte zeigen, was fehlt. Der alte Stand der Dateien liegt in .tyto-restore-old.':
+    'Swapping back did not fully succeed. The steps show what is missing. The previous files are in .tyto-restore-old.',
   'Der Helfer endete ohne Ergebnis. Die Schritte zeigen, wie weit er kam.': 'The helper ended without a result. The steps show how far it got.',
   'Der Helfer hält Tyto jetzt an und spielt die Sicherung zurück. Tyto ist gleich wieder da.':
     'The helper is now stopping Tyto and restoring the backup. Tyto will be back shortly.',
@@ -768,7 +768,7 @@ export const system: Dictionary = {
   'Ein zurückgezogenes Token lässt sich nicht ändern.': 'A revoked token cannot be changed.',
   'Es wurde nichts zum Ändern angegeben.': 'Nothing to change was specified.',
   'Dieses Konto gibt es nicht.': 'This account does not exist.',
-  'Die Adresse von Tyto beginnt mit https://, zum Beispiel https://hapm.example.org.': 'The Tyto address starts with https://, for example https://hapm.example.org.',
+  'Die Adresse von Tyto beginnt mit https://, zum Beispiel https://tyto.example.org.': 'The Tyto address starts with https://, for example https://tyto.example.org.',
   'Die Adresse von Tyto ist keine gültige Adresse.': 'The Tyto address is not a valid address.',
   'Die Adresse von Tyto darf keine Zugangsdaten enthalten.': 'The Tyto address must not contain credentials.',
   'Die Adresse von Tyto besteht nur aus https:// und der Domain, ohne Pfad dahinter.': 'The Tyto address consists only of https:// and the domain, with no path after it.',
@@ -780,7 +780,7 @@ export const system: Dictionary = {
   'Der SMTP-Server ist kein gültiger Name und keine gültige Adresse.': 'The SMTP server is not a valid name or address.',
   'Der SMTP-Benutzer ist ungültig.': 'The SMTP user is invalid.',
   'Das SMTP-Passwort ist zu lang.': 'The SMTP password is too long.',
-  'Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Tyto <hapm@example.org>.': 'The sender is an email address, optionally with a name in front: Tyto <hapm@example.org>.',
+  'Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Tyto <tyto@example.org>.': 'The sender is an email address, optionally with a name in front: Tyto <tyto@example.org>.',
   'Das Ereignis „{type}“ gibt es nicht.': 'The event "{type}" does not exist.',
   'Der Schalter eines Ereignisses kennt nur an und aus.': 'An event switch is either on or off.',
   'Die Sprache der Mails ist Deutsch oder Englisch.': 'The email language is German or English.',

@@ -24,13 +24,13 @@ const NOW = 1_800_000_000_000;
 
 describe('Kopplungsschlüssel', () => {
   it('trägt ein erkennbares Präfix und ist jedes Mal ein anderer', () => {
-    expect(key).toMatch(/^hapmsync_[A-Za-z0-9_-]{43}$/);
+    expect(key).toMatch(/^tytosync_[A-Za-z0-9_-]{43}$/);
     expect(new Set(Array.from({ length: 200 }, generatePairingKey)).size).toBe(200);
   });
 
   it('erkennt, was keiner ist', () => {
     expect(isPairingKey(key)).toBe(true);
-    for (const wrong of ['', 'hapm_abc', `${key}x`, key.slice(0, -1), ` ${key}`, null, 42]) {
+    for (const wrong of ['', 'tyto_abc', `${key}x`, key.slice(0, -1), ` ${key}`, null, 42]) {
       expect(isPairingKey(wrong)).toBe(false);
     }
   });

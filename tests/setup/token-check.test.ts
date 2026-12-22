@@ -20,14 +20,14 @@ import { checkDnsToken } from '@/lib/setup/token-check';
 const NSUPDATE = {
   NSUPDATE_SERVER: 'ns1.example.org',
   NSUPDATE_SERVER_PORT: '',
-  TSIG_NAME: 'hapm-key',
+  TSIG_NAME: 'tyto-key',
   TSIG_ALGORITHM: '',
   TSIG_SECRET: 'c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMzQ=',
 };
 
 const INFOBLOX = {
   Infoblox_Server: 'infoblox.example.org',
-  Infoblox_User: 'hapm',
+  Infoblox_User: 'tyto',
   Infoblox_Password: 'geh3im!',
   Infoblox_View: '',
   Infoblox_WAPI: '',
@@ -46,7 +46,7 @@ describe('checkDnsToken für RFC 2136', () => {
     expect(probes.rfc2136).toHaveBeenCalledWith({
       server: 'ns1.example.org',
       port: 53,
-      keyName: 'hapm-key',
+      keyName: 'tyto-key',
       algorithm: 'hmac-sha256',
       secret: NSUPDATE.TSIG_SECRET,
     });
@@ -54,13 +54,13 @@ describe('checkDnsToken für RFC 2136', () => {
 
   it('gibt die Absage des Nameservers mit ihrem Grund weiter', async () => {
     probes.rfc2136.mockRejectedValue(
-      new ApiError(msg('Der Nameserver {server} hat die Unterschrift abgelehnt. Das Geheimnis des Schlüssels {key} stimmt nicht.', { server: 'ns1', key: 'hapm-key' }), 502)
+      new ApiError(msg('Der Nameserver {server} hat die Unterschrift abgelehnt. Das Geheimnis des Schlüssels {key} stimmt nicht.', { server: 'ns1', key: 'tyto-key' }), 502)
     );
     const check = await checkDnsToken('dns_nsupdate', NSUPDATE);
     expect(check.result).toBe('rejected');
-    expect((check as { message: string }).message).toContain('Das Geheimnis des Schlüssels hapm-key stimmt nicht');
+    expect((check as { message: string }).message).toContain('Das Geheimnis des Schlüssels tyto-key stimmt nicht');
     // Mit Platzhaltern, damit die Route sie in der Sprache der Anfrage wirft.
-    expect((check as { detail: { params?: unknown } }).detail.params).toEqual({ server: 'ns1', key: 'hapm-key' });
+    expect((check as { detail: { params?: unknown } }).detail.params).toEqual({ server: 'ns1', key: 'tyto-key' });
   });
 
   it('hält einen Nameserver, der nicht antwortet, nicht für eine Ablehnung', async () => {
@@ -82,7 +82,7 @@ describe('checkDnsToken für Infoblox', () => {
     expect(await checkDnsToken('dns_infoblox', INFOBLOX)).toEqual({ result: 'accepted' });
     expect(probes.infoblox).toHaveBeenCalledWith({
       server: 'infoblox.example.org',
-      username: 'hapm',
+      username: 'tyto',
       password: 'geh3im!',
       view: 'default',
       wapiVersion: '2.2.2',

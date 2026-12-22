@@ -17,7 +17,7 @@ import { useT } from '@/lib/i18n/react';
  * erscheint an seiner Stelle der Vorgabe.
  */
 
-const STORAGE_KEY = 'hapm-dashboard-layout-v1';
+const STORAGE_KEY = 'tyto-dashboard-layout-v1';
 
 export interface DashLayout<K extends string> {
   order: K[];

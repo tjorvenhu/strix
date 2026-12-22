@@ -19,14 +19,14 @@ import BUNDLE from './bundle.json';
 import { parseReference } from '../docker/registry';
 import type { UpdateComponent } from '../types';
 
-export type BundledComponent = Exclude<UpdateComponent, 'hapm'>;
+export type BundledComponent = Exclude<UpdateComponent, 'tyto'>;
 export type BundledImageComponent = Exclude<BundledComponent, 'acme'>;
 
 /** Die Reihenfolge beim Angleichen: was nichts unterbricht zuerst, HAProxy zuletzt. */
 export const BUNDLED_COMPONENTS: readonly BundledComponent[] = ['acme', 'haproxy'];
 
 export function isBundled(component: UpdateComponent): component is BundledComponent {
-  return component !== 'hapm';
+  return component !== 'tyto';
 }
 
 /** Das mitgelieferte Abbild samt Tag, etwa `haproxy:3.4.9`. */

@@ -53,11 +53,11 @@ interface UpdatesData {
   checking: boolean;
 }
 
-const COMPONENTS: UpdateComponent[] = ['hapm', 'haproxy', 'acme'];
+const COMPONENTS: UpdateComponent[] = ['tyto', 'haproxy', 'acme'];
 
 const COMPONENT_ICONS: Record<UpdateComponent, ReactNode> = {
   haproxy: <BrandLogo brand="haproxy" size={17} />,
-  hapm: <LayoutDashboard size={17} strokeWidth={1.5} />,
+  tyto: <LayoutDashboard size={17} strokeWidth={1.5} />,
   acme: <BrandLogo brand="acme" size={17} />,
 };
 
@@ -66,7 +66,7 @@ const CONSEQUENCES: Record<UpdateComponent, string> = {
   haproxy: msgid(
     'Vor dem Tausch prüft das neue Abbild die vorhandene Konfiguration. Lehnt es sie ab, bleibt alles unverändert. Beim Tausch ist HAProxy für wenige Sekunden nicht erreichbar. Startet der neue Container nicht, kommt der bisherige zurück.'
   ),
-  hapm: msgid(
+  tyto: msgid(
     'Tyto ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Tyto HAProxy und acme.sh auf die Fassungen, die es mitbringt.'
   ),
   acme: msgid(
@@ -86,7 +86,7 @@ function shortDigest(digest: string): string {
 function Digest({ digest }: { digest: string | null }) {
   if (!digest) return null;
   return (
-    <code className="hapm-digest" data-tooltip={digest}>
+    <code className="tyto-digest" data-tooltip={digest}>
       {shortDigest(digest)}
     </code>
   );
@@ -242,7 +242,7 @@ export default function UpdatesPage() {
   async function update(component: UpdateComponent, state: UpdateState) {
     const label = COMPONENT_LABELS[component];
     const step = versionStep(state);
-    const bundled = component !== 'hapm';
+    const bundled = component !== 'tyto';
     const confirmed = await confirm({
       title: bundled
         ? t('{component} angleichen?', { component: label })
@@ -372,7 +372,7 @@ export default function UpdatesPage() {
             {t('Tyto antwortet gerade nicht. Die Seite versucht es weiter.')}
             {activeRun?.component === 'haproxy' &&
               ` ${t('Läuft die Oberfläche über HAProxy, ist das beim Tausch zu erwarten.')}`}
-            {activeRun?.component === 'hapm' && ` ${t('Beim Update von Tyto ist das zu erwarten.')}`}
+            {activeRun?.component === 'tyto' && ` ${t('Beim Update von Tyto ist das zu erwarten.')}`}
           </span>
         </div>
       )}
@@ -383,7 +383,7 @@ export default function UpdatesPage() {
         <EntityGrid>
           {COMPONENTS.map((component) => {
             const state = data.states.find((entry) => entry.component === component);
-            const bundled = component !== 'hapm';
+            const bundled = component !== 'tyto';
             const updating = activeRun?.component === component || starting === component;
             const stale = isSettling(component, state);
             const available = state?.updateAvailable === true && !stale;
@@ -476,7 +476,7 @@ export default function UpdatesPage() {
                 }
               >
                 <EntityField label={t('Läuft')}>
-                  <span className="hapm-version">
+                  <span className="tyto-version">
                     {state?.currentVersion ?? t('Version unbekannt')}
                     <Digest digest={state?.currentDigest ?? null} />
                   </span>
@@ -484,30 +484,30 @@ export default function UpdatesPage() {
                 {bundled ? (
                   <EntityField label={t('Mitgeliefert')}>
                     {state?.latestVersion ? (
-                      <span className="hapm-version" data-tooltip={state.target ?? undefined}>
+                      <span className="tyto-version" data-tooltip={state.target ?? undefined}>
                         {state.latestVersion}
                       </span>
                     ) : (
-                      <span className="hapm-muted">{t('Noch nicht geprüft')}</span>
+                      <span className="tyto-muted">{t('Noch nicht geprüft')}</span>
                     )}
                   </EntityField>
                 ) : (
                   <EntityField label={t('Verfügbar')}>
                     {!state ? (
-                      <span className="hapm-muted">{t('Noch nicht geprüft')}</span>
+                      <span className="tyto-muted">{t('Noch nicht geprüft')}</span>
                     ) : stale ? (
-                      <span className="hapm-muted">{t('Seit dem letzten Lauf nicht geprüft')}</span>
+                      <span className="tyto-muted">{t('Seit dem letzten Lauf nicht geprüft')}</span>
                     ) : state.updateAvailable === true ? (
-                      <span className="hapm-version">
+                      <span className="tyto-version">
                         {state.latestVersion && state.latestVersion !== state.currentVersion
                           ? state.latestVersion
                           : t('Neues Abbild derselben Fassung')}
                         <Digest digest={state.latestDigest} />
                       </span>
                     ) : state.updateAvailable === false ? (
-                      <span className="hapm-muted">{t('Keine neuere Fassung')}</span>
+                      <span className="tyto-muted">{t('Keine neuere Fassung')}</span>
                     ) : (
-                      <span className="hapm-muted">{t('Unbekannt')}</span>
+                      <span className="tyto-muted">{t('Unbekannt')}</span>
                     )}
                   </EntityField>
                 )}
@@ -517,7 +517,7 @@ export default function UpdatesPage() {
                       {formatAgo(now, state.checkedAt, locale)}
                     </span>
                   ) : (
-                    <span className="hapm-muted">{t('Noch nie. Die erste Prüfung läuft kurz nach dem Start.')}</span>
+                    <span className="tyto-muted">{t('Noch nie. Die erste Prüfung läuft kurz nach dem Start.')}</span>
                   )}
                 </EntityField>
                 {bundled && state && !stale && state.relation === 'newer' && (
@@ -560,13 +560,13 @@ export default function UpdatesPage() {
             />
           </h2>
         </div>
-        <div className="hapm-auto">
-          <label className="form-subsection hapm-auto-switch">
+        <div className="tyto-auto">
+          <label className="form-subsection tyto-auto-switch">
             <div className="form-subsection-head">
               <div>
                 <div className="form-section-title">
-                  <span className="hapm-auto-icon">{COMPONENT_ICONS.hapm}</span>
-                  {COMPONENT_LABELS.hapm}
+                  <span className="tyto-auto-icon">{COMPONENT_ICONS.tyto}</span>
+                  {COMPONENT_LABELS.tyto}
                 </div>
                 <div className="form-section-sub">
                   {t('Die Oberfläche ist etwa eine Minute weg, HAProxy wenige Sekunden.')}
@@ -584,7 +584,7 @@ export default function UpdatesPage() {
               </span>
             </div>
           </label>
-          <div className="form-group hapm-auto-time">
+          <div className="form-group tyto-auto-time">
             <label className="form-label" htmlFor="auto-update-time">
               {t('Uhrzeit')}
               <InfoHint
@@ -663,7 +663,7 @@ export default function UpdatesPage() {
                       </td>
                       <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run.triggeredBy, t)}</td>
                       <td data-label="actions">
-                        <div className="actions hapm-actions-end">
+                        <div className="actions tyto-actions-end">
                           <button
                             type="button"
                             className="btn btn-ghost btn-icon btn-sm"
@@ -683,7 +683,7 @@ export default function UpdatesPage() {
                       </td>
                     </tr>
                     {open && (
-                      <tr className="hapm-run-detail">
+                      <tr className="tyto-run-detail">
                         <td colSpan={7} data-label="primary">
                           <RunSteps run={run} />
                         </td>

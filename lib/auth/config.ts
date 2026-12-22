@@ -83,7 +83,7 @@ interface Built {
 }
 
 // Next lädt ein Modul je Route neu. Die Instanzen sollen für alle dieselben sein.
-const globalForAuth = globalThis as unknown as { __hapmAuth?: Built };
+const globalForAuth = globalThis as unknown as { __tytoAuth?: Built };
 
 function build(publicUrl: string | null, secure: boolean): AuthInstance {
   const relyingParty = passkeyRelyingParty(publicUrl);
@@ -128,10 +128,10 @@ export async function auth(): Promise<AuthInstance> {
   const { publicUrl } = await getSettings();
   const secure = await isSecureRequest();
 
-  let built = globalForAuth.__hapmAuth;
+  let built = globalForAuth.__tytoAuth;
   if (!built || built.publicUrl !== publicUrl) {
     built = { publicUrl, bySecure: new Map() };
-    globalForAuth.__hapmAuth = built;
+    globalForAuth.__tytoAuth = built;
   }
 
   let instance = built.bySecure.get(secure);
@@ -144,5 +144,5 @@ export async function auth(): Promise<AuthInstance> {
 
 /** Nur für Tests: die Instanzen halten eine Verbindung fest. */
 export function resetAuth(): void {
-  globalForAuth.__hapmAuth = undefined;
+  globalForAuth.__tytoAuth = undefined;
 }

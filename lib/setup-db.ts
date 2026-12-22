@@ -8,6 +8,7 @@
  * beim ersten Fehlversuch aufgegeben.
  */
 
+import { renameInDocuments, renameOldDatabase } from './db/legacy';
 import { ensureAuthTables } from './db/auth-tables';
 import { databaseTarget, ensureCollections, sql } from './db/postgres-driver';
 
@@ -17,15 +18,17 @@ export interface DatabaseState {
 }
 
 // Die Health-Route und der Start laufen in getrennt gebauten Modulen.
-const globalState = globalThis as unknown as { __hapmDatabase?: DatabaseState };
+const globalState = globalThis as unknown as { __tytoDatabase?: DatabaseState };
 
 export function databaseState(): DatabaseState {
-  globalState.__hapmDatabase ??= { status: 'pending', error: null };
-  return globalState.__hapmDatabase;
+  globalState.__tytoDatabase ??= { status: 'pending', error: null };
+  return globalState.__tytoDatabase;
 }
 
 const WAIT_MS = 60_000;
 const RETRY_MS = 1_000;
+/** Postgres: den Benutzer oder die Datenbank gibt es nicht. */
+const UNKNOWN_NAME = new Set(['28000', '28P01', '3D000']);
 
 function describeTarget(): string {
   const target = databaseTarget();
@@ -44,6 +47,10 @@ export async function waitForDatabase(timeoutMs = WAIT_MS): Promise<void> {
       return;
     } catch (err) {
       lastError = err;
+      if (UNKNOWN_NAME.has((err as { code?: string }).code ?? '') && (await renameOldDatabase().catch(() => false))) {
+        console.log('[db] Datenbank einer älteren Fassung übernommen.');
+        continue;
+      }
     }
     if (Date.now() >= deadline) break;
     if (!announced) {
@@ -56,7 +63,7 @@ export async function waitForDatabase(timeoutMs = WAIT_MS): Promise<void> {
   const reason = lastError instanceof Error ? lastError.message : String(lastError);
   throw new Error(
     `Postgres ist nach ${Math.round(timeoutMs / 1000)} Sekunden nicht erreichbar über ${describeTarget()}: ${reason}. ` +
-      `Läuft der Container ${process.env.HAPM_POSTGRES_CONTAINER || 'hapm-postgres'}, und bindet Tyto ` +
+      `Läuft der Container ${process.env.TYTO_POSTGRES_CONTAINER || 'tyto-postgres'}, und bindet Tyto ` +
       'dessen Ordner mit dem Socket unter /var/run/postgresql ein?'
   );
 }
@@ -68,6 +75,7 @@ export async function ensureDatabase(): Promise<DatabaseState> {
     await waitForDatabase();
     await ensureCollections();
     await ensureAuthTables();
+    await renameInDocuments();
     state.status = 'ok';
     state.error = null;
   } catch (err) {

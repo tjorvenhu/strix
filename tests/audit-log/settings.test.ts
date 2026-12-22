@@ -38,7 +38,7 @@ const SYSLOG: SyslogSettings = {
   protocol: 'tls',
   framing: 'octet',
   facility: 'local0',
-  appName: 'hapm',
+  appName: 'tyto',
   format: 'json',
   caPem: null,
   haproxyLog: false,
@@ -55,7 +55,7 @@ describe('Syslog', () => {
       protocol: 'tcp',
       framing: 'newline',
       facility: 'authpriv',
-      appName: 'hapm-prod',
+      appName: 'tyto-prod',
       format: 'cef',
       haproxyLog: true,
     });
@@ -66,7 +66,7 @@ describe('Syslog', () => {
       protocol: 'tcp',
       framing: 'newline',
       facility: 'authpriv',
-      appName: 'hapm-prod',
+      appName: 'tyto-prod',
       format: 'cef',
       haproxyLog: true,
     });

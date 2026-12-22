@@ -50,7 +50,7 @@ import type { GeoipTable } from '../types';
 const BUNDLED_FILE = 'dbip-country-lite.bin.gz';
 
 const g = globalThis as typeof globalThis & {
-  __hapm_geoip?: { key: string; table: GeoTable } | null;
+  __tyto_geoip?: { key: string; table: GeoTable } | null;
 };
 
 /**
@@ -153,25 +153,25 @@ export async function geoipTable(): Promise<GeoTable | null> {
 
   if (row.payload) {
     const key = `uploaded:${row.uploadedAt}`;
-    if (g.__hapm_geoip?.key === key) return g.__hapm_geoip.table;
+    if (g.__tyto_geoip?.key === key) return g.__tyto_geoip.table;
     try {
       const table = decodeGeoTable(unpackTable(Buffer.from(row.payload, 'base64')));
-      g.__hapm_geoip = { key, table };
+      g.__tyto_geoip = { key, table };
       return table;
     } catch {
       // Eine unlesbare hochgeladene Fassung darf die mitgelieferte nicht
       // mitreißen. Sie kann nur durch einen Upload entstanden sein, der die
       // Prüfung bestanden hat — also ist hier etwas anderes kaputt.
-      g.__hapm_geoip = null;
+      g.__tyto_geoip = null;
     }
   }
 
-  if (g.__hapm_geoip?.key === 'bundled') return g.__hapm_geoip.table;
+  if (g.__tyto_geoip?.key === 'bundled') return g.__tyto_geoip.table;
   const bytes = await bundledBytes();
   if (!bytes) return null;
   try {
     const table = decodeGeoTable(unpackTable(bytes));
-    g.__hapm_geoip = { key: 'bundled', table };
+    g.__tyto_geoip = { key: 'bundled', table };
     return table;
   } catch {
     return null;
@@ -276,7 +276,7 @@ export async function storeGeoipTable(input: {
   // Der Schlüssel enthält `uploadedAt`, der alte Eintrag ist damit ohnehin tot.
   // Ihn hier zu löschen spart trotzdem die 700 000 Bereiche im Speicher, bis
   // das nächste Mal jemand fragt.
-  g.__hapm_geoip = null;
+  g.__tyto_geoip = null;
 }
 
 /** Die geholte oder hochgeladene Fassung verwerfen und wieder die mitgelieferte
@@ -295,7 +295,7 @@ export async function clearGeoipTable(): Promise<void> {
     v6Count: 0,
     payload: '',
   });
-  g.__hapm_geoip = null;
+  g.__tyto_geoip = null;
 }
 
 /* ══════════════════════════════════════════════════════════════════════

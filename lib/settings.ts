@@ -169,7 +169,7 @@ export function validateTime(value: string): boolean {
 
 /**
  * Die Adresse von Tyto in der Form, in der sie gespeichert wird:
- * `https://hapm.example.org`, klein, ohne Pfad und ohne Schrägstrich am Ende.
+ * `https://tyto.example.org`, klein, ohne Pfad und ohne Schrägstrich am Ende.
  *
  * Nur `https`: an der Adresse hängen Passkeys, und die gibt es nur über eine
  * verschlüsselte Verbindung. Ein Schrägstrich am Ende wird abgeschnitten, weil
@@ -179,7 +179,7 @@ export function validateTime(value: string): boolean {
 export function normalizePublicUrl(input: string): string {
   const raw = input.trim();
   if (!/^https:\/\//i.test(raw)) {
-    throw new ApiError(msg('Die Adresse von Tyto beginnt mit https://, zum Beispiel https://hapm.example.org.'));
+    throw new ApiError(msg('Die Adresse von Tyto beginnt mit https://, zum Beispiel https://tyto.example.org.'));
   }
   let url: URL;
   try {
@@ -203,7 +203,7 @@ export function normalizePublicUrl(input: string): string {
   return url.origin;
 }
 
-/** Schema, Domain und gegebenenfalls Port: `https://hapm.example.org`. `null`, solange nichts eingerichtet ist. */
+/** Schema, Domain und gegebenenfalls Port: `https://tyto.example.org`. `null`, solange nichts eingerichtet ist. */
 export function publicOrigin(settings: Pick<Settings, 'publicUrl'>): string | null {
   if (!settings.publicUrl) return null;
   try {
@@ -257,7 +257,7 @@ export interface SettingsInput {
   mailLocale?: Locale;
   exposure?: Exposure;
   certificateSource?: CertificateSource;
-  /** `null` heißt: zurück zu Let's Encrypt (oder `HAPM_ACME_SERVER`). */
+  /** `null` heißt: zurück zu Let's Encrypt (oder `TYTO_ACME_SERVER`). */
   acmeDirectory?: string | null;
   acmeHttpReachable?: boolean;
   enterprise?: boolean;
@@ -360,7 +360,7 @@ export function settingsPatch(
   if (input.mailFrom !== undefined) {
     const from = input.mailFrom?.trim() || null;
     if (from && !parseSender(from)) {
-      throw new ApiError(msg('Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Tyto <hapm@example.org>.'));
+      throw new ApiError(msg('Der Absender ist eine E-Mail-Adresse, wahlweise mit Namen davor: Tyto <tyto@example.org>.'));
     }
     patch.mailFrom = from;
   }
@@ -442,7 +442,7 @@ export function challengeFor(
   settings: Parameters<typeof challengeChoice>[0],
   dnsHook: string | null
 ): ChallengeChoice {
-  return challengeChoice(settings, dnsHook, process.env.HAPM_ACME_SERVER);
+  return challengeChoice(settings, dnsHook, process.env.TYTO_ACME_SERVER);
 }
 
 /**

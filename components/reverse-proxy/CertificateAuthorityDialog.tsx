@@ -159,7 +159,7 @@ export default function CertificateAuthorityDialog({ replace, onSave, onError, o
               spellCheck={false}
               autoComplete="off"
             />
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => file.current?.click()}>
                 <FileUp size={14} />
                 {t('Aus Datei laden')}

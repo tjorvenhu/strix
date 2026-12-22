@@ -26,7 +26,7 @@ const machine = vi.hoisted(() => ({
 }));
 
 const CFG = '/etc/haproxy/haproxy.cfg';
-const DIR = '/etc/haproxy/hapm-ca';
+const DIR = '/etc/haproxy/tyto-ca';
 
 /** `'a' 'b'` in seine Wörter zerlegen: `buildCommand` setzt jedes Argument in einfache Anführungszeichen. */
 function words(command: string): string[] {
@@ -85,7 +85,7 @@ vi.mock('@/lib/ssh', () => ({
       machine.log.push('check');
       return out(machine.checkCode === 0 ? 'Configuration file is valid' : 'unable to load CA file', machine.checkCode);
     }
-    if (command === "'hapm-reload'") {
+    if (command === "'tyto-reload'") {
       machine.log.push('reload');
       return out('', machine.reloadCode);
     }

@@ -5,75 +5,75 @@
  * Erklärung, rechts Knöpfe, darunter über die ganze Breite eine Ausgabe oder
  * eine Liste von Schritten. Für die Zustände oben auf der Übersicht und die
  * Übergabe auf der Seite „Updates". */
-.hapm-flag { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
+.tyto-flag { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
 
-.hapm-flag-body { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tyto-flag-body { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 
-.hapm-flag-body strong { font-weight: 600; }
+.tyto-flag-body strong { font-weight: 600; }
 
 /* Die Meldung des Systems unter der eigenen Erklärung, wörtlich und deshalb in Festbreite. */
-.hapm-flag-reason { font-family: var(--font-mono); font-size: 0.75rem; opacity: 0.85; }
+.tyto-flag-reason { font-family: var(--font-mono); font-size: 0.75rem; opacity: 0.85; }
 
 /* Ohne `margin-left: auto`: der Text daneben wächst und schiebt die Knöpfe in
    derselben Zeile nach rechts. Brechen sie um, stehen sie links unter dem
    Text (eingerückt um das Symbol), nicht rechtsbündig in einer eigenen Reihe. */
-.hapm-flag-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.hapm-flag > svg ~ .hapm-flag-actions { padding-left: 26px; }
+.tyto-flag-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tyto-flag > svg ~ .tyto-flag-actions { padding-left: 26px; }
 
-.hapm-flag-detail { flex: 0 0 100%; min-width: 0; }
+.tyto-flag-detail { flex: 0 0 100%; min-width: 0; }
 
 /* ── Schritte eines Laufs ──
  * Untereinander, mit Ergebnis je Schritt. Die Reihe aus Kreisen (`.run-steps`)
  * passt hier nicht: ein Update hat je Bestandteil andere Schritte, und jeder
  * trägt einen Text, der gelesen werden soll. */
-.hapm-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tyto-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 
-.hapm-step { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8125rem; line-height: 1.45; }
+.tyto-step { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8125rem; line-height: 1.45; }
 
-.hapm-step > svg { flex-shrink: 0; margin-top: 3px; }
+.tyto-step > svg { flex-shrink: 0; margin-top: 3px; }
 
-.hapm-step.is-ok > svg { color: var(--success); }
+.tyto-step.is-ok > svg { color: var(--success); }
 
-.hapm-step.is-failed > svg { color: var(--danger); }
+.tyto-step.is-failed > svg { color: var(--danger); }
 
-.hapm-step.is-running > svg { color: var(--accent); }
+.tyto-step.is-running > svg { color: var(--accent); }
 
-.hapm-step.is-pending { color: var(--text-tertiary); }
+.tyto-step.is-pending { color: var(--text-tertiary); }
 
-.hapm-step-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tyto-step-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
-.hapm-step-label { font-weight: 500; }
+.tyto-step-label { font-weight: 500; }
 
-.hapm-step.is-running .hapm-step-label { font-weight: 600; }
+.tyto-step.is-running .tyto-step-label { font-weight: 600; }
 
-.hapm-step-detail {
+.tyto-step-detail {
   font-size: 0.75rem; color: var(--text-secondary);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 
 /* Die aufgeklappten Schritte einer Zeile der Historie. */
-.table tr.hapm-run-detail td,
-.table tr.hapm-run-detail:hover td { background: var(--surface-muted); padding-top: 1rem; padding-bottom: 1rem; }
+.table tr.tyto-run-detail td,
+.table tr.tyto-run-detail:hover td { background: var(--surface-muted); padding-top: 1rem; padding-bottom: 1rem; }
 
 /* ── Übersicht ──
  * Zwei Karten nebeneinander, die breite links. `.dash-cols` ist für genau vier
  * gleich breite gedacht. */
-.hapm-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
+.tyto-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
 
 /* Darunter wird die breite Spalte zu schmal für ihre Tabelle. */
 @media (max-width: 1240px) {
-  .hapm-cols { grid-template-columns: minmax(0, 1fr); }
+  .tyto-cols { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Symbol und Name eines Bestandteils in der ersten Spalte. */
-.hapm-part { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tyto-part { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-.hapm-actions-end { justify-content: flex-end; }
+.tyto-actions-end { justify-content: flex-end; }
 
-.hapm-muted { color: var(--text-secondary); }
+.tyto-muted { color: var(--text-secondary); }
 
 /* Zeilen einer Liste in einer Karte schließen mit deren Rand ab. */
-.hapm-list .activity-row { padding-left: 0; padding-right: 0; }
+.tyto-list .activity-row { padding-left: 0; padding-right: 0; }
 
 /* ── Live-Kennzahlen (Übersicht und Statistik) ──
  * Sechs Kacheln: in voller Breite eine Reihe, darunter drei und zwei Spalten,
@@ -95,7 +95,7 @@
   background: var(--text-tertiary);
 }
 
-.live-kpis-dot.is-live { background: var(--success); animation: hapm-breathe 2.4s ease-in-out infinite; }
+.live-kpis-dot.is-live { background: var(--success); animation: tyto-breathe 2.4s ease-in-out infinite; }
 
 .live-kpis-dot.is-stale { background: var(--warning); }
 
@@ -119,280 +119,280 @@
 }
 
 /* ── Updates ── */
-.hapm-version { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tyto-version { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 
-.hapm-digest { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-tertiary); cursor: help; }
+.tyto-digest { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-tertiary); cursor: help; }
 
 /* Ein Digest hat 71 Zeichen. In einer Zeile ragte er aus der Karte. */
-.hapm-digest[data-tooltip]::before {
+.tyto-digest[data-tooltip]::before {
   width: max-content; max-width: 15rem;
   white-space: normal; overflow-wrap: anywhere; text-align: left;
 }
 
 /* Schalter und Uhrzeit nebeneinander, die Uhrzeit so schmal wie ihr Inhalt. */
-.hapm-auto { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.tyto-auto { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
 
-.hapm-auto-switch { flex: 1 1 22rem; cursor: pointer; }
+.tyto-auto-switch { flex: 1 1 22rem; cursor: pointer; }
 
-.hapm-auto-time { flex: 0 0 10rem; }
+.tyto-auto-time { flex: 0 0 10rem; }
 
 /* ── Sicherung ──
- * „Aufbewahren" neben Schalter und Uhrzeit (`.hapm-auto`). Breiter als die
+ * „Aufbewahren" neben Schalter und Uhrzeit (`.tyto-auto`). Breiter als die
  * Uhrzeit, weil darunter steht, was mit älteren Sicherungen geschieht. */
-.hapm-auto-keep { flex: 0 1 16rem; }
+.tyto-auto-keep { flex: 0 1 16rem; }
 
 /* ── Allgemein, Benachrichtigungen ──
  * Knöpfe unter einem Formular in einer Karte, links wie die Felder darüber.
  * `.page-actions` rückt nach rechts und gehört in den Seitenkopf. */
-.hapm-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tyto-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* Ein Schalter je Zeile: Name und Satz links, Schalter rechts, Linie dazwischen.
    `.form-subsection` wäre ein Kasten je Ereignis, bei zehn Ereignissen eine Wand. */
-.hapm-switch-list { display: flex; flex-direction: column; }
+.tyto-switch-list { display: flex; flex-direction: column; }
 
-.hapm-switch-row {
+.tyto-switch-row {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 12px 0; border-bottom: 1px solid var(--border); cursor: pointer;
 }
 
-.hapm-switch-row:last-child { border-bottom: none; }
+.tyto-switch-row:last-child { border-bottom: none; }
 
-.hapm-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tyto-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* Kanäle: Name und Dienst untereinander, der Grund eines Fehlers unter dem Zustand. */
-.hapm-channel-name,
-.hapm-channel-state { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; overflow-wrap: break-word; }
+.tyto-channel-name,
+.tyto-channel-state { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; overflow-wrap: break-word; }
 
 /* Die Ereignisse im Dialog eines Kanals: eine Gruppe je Spalte, solange zwei nebeneinander passen. */
-.hapm-channel-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px 32px; align-items: start; }
+.tyto-channel-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px 32px; align-items: start; }
 
-.hapm-channel-events-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tyto-channel-events-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 
 /* ── Konto ──
  * Die Karte „Passkeys", solange ihre Voraussetzungen fehlen: rot hinterlegt,
  * wie `.entity-card.is-danger`, und mit der Liste dessen, was einzurichten ist. */
-.card.hapm-card-blocked { border-color: var(--danger); background: var(--danger-light); }
+.card.tyto-card-blocked { border-color: var(--danger); background: var(--danger-light); }
 
-.hapm-requirements { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tyto-requirements { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
-.hapm-requirements li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tyto-requirements li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 
-.hapm-requirements a { font-weight: 600; color: var(--danger-fg); text-decoration: underline; }
+.tyto-requirements a { font-weight: 600; color: var(--danger-fg); text-decoration: underline; }
 
-.hapm-requirements span { color: var(--text-secondary); font-size: 0.875rem; }
+.tyto-requirements span { color: var(--text-secondary); font-size: 0.875rem; }
 
 /* ── Einrichtung ──
  * Der Assistent steht in der Anmeldekarte, braucht aber mehr Breite als ein
  * Anmeldeformular: Auswahlkarten und die Schritte des Ausführens. */
-.hapm-setup .auth-card { max-width: 46rem; }
+.tyto-setup .auth-card { max-width: 46rem; }
 
 /* Ein Schritt soll möglichst ohne Scrollen ins Fenster passen. Die festen
  * Abstände der Anmeldekarte sind für ein Formular mit zwei Feldern gemacht;
  * hier folgen sie der Höhe des Fensters und erreichen ihren Wert erst auf
  * einem hohen Bildschirm. Die Breite nutzen zweispaltige Felder und Auswahlkarten. */
-.hapm-setup.auth-page { padding: clamp(0.75rem, 3vh, 1.5rem); }
+.tyto-setup.auth-page { padding: clamp(0.75rem, 3vh, 1.5rem); }
 
-.hapm-setup .auth-card { padding: clamp(1.25rem, 4.5vh, 2.5rem) clamp(1.25rem, 5vw, 2.5rem); }
+.tyto-setup .auth-card { padding: clamp(1.25rem, 4.5vh, 2.5rem) clamp(1.25rem, 5vw, 2.5rem); }
 
-.hapm-setup .auth-logo { margin-bottom: clamp(0.5rem, 2.5vh, 1.5rem); }
+.tyto-setup .auth-logo { margin-bottom: clamp(0.5rem, 2.5vh, 1.5rem); }
 
-.hapm-setup .auth-logo img { width: clamp(140px, 22vh, 200px); height: auto; }
+.tyto-setup .auth-logo img { width: clamp(140px, 22vh, 200px); height: auto; }
 
-.hapm-setup .auth-title { font-size: clamp(1.375rem, 3.5vh, 1.75rem); }
+.tyto-setup .auth-title { font-size: clamp(1.375rem, 3.5vh, 1.75rem); }
 
-.hapm-setup .auth-subtitle { margin-bottom: clamp(0.75rem, 3vh, 2rem); }
+.tyto-setup .auth-subtitle { margin-bottom: clamp(0.75rem, 3vh, 2rem); }
 
-.hapm-setup .auth-form { gap: clamp(0.75rem, 2.2vh, 1.25rem); }
+.tyto-setup .auth-form { gap: clamp(0.75rem, 2.2vh, 1.25rem); }
 
-.hapm-setup .auth-submit { margin-top: clamp(0px, 1vh, 0.5rem); }
+.tyto-setup .auth-submit { margin-top: clamp(0px, 1vh, 0.5rem); }
 
-.hapm-setup .auth-footer { margin-top: clamp(0.5rem, 2vh, 1.5rem); }
+.tyto-setup .auth-footer { margin-top: clamp(0.5rem, 2vh, 1.5rem); }
 
-.hapm-setup .auth-language { margin-top: clamp(0.5rem, 2vh, 1.5rem); }
+.tyto-setup .auth-language { margin-top: clamp(0.5rem, 2vh, 1.5rem); }
 
 /* Zwei Felder nebeneinander, auf schmalen Bildschirmen untereinander. */
-.hapm-setup-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: inherit; }
+.tyto-setup-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: inherit; }
 
 /* ── Bewegung im Assistenten ──
  * Die Karte gleitet beim ersten Laden herein, jeder Schritt aus der Richtung,
  * in die es geht. Farbflächen im Hintergrund gab es einmal, sie wirkten verspielt. */
-.hapm-setup .auth-card { animation: hapm-card-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.tyto-setup .auth-card { animation: tyto-card-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
-.hapm-step-enter { animation: hapm-step-forward 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.tyto-step-enter { animation: tyto-step-forward 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
-.hapm-step-enter.is-back { animation-name: hapm-step-back; }
+.tyto-step-enter.is-back { animation-name: tyto-step-back; }
 
-.hapm-setup .auth-submit svg { transition: transform var(--shell-fast) ease-out; }
+.tyto-setup .auth-submit svg { transition: transform var(--shell-fast) ease-out; }
 
-.hapm-setup .auth-submit:hover:not(:disabled) svg { transform: translateX(3px); }
+.tyto-setup .auth-submit:hover:not(:disabled) svg { transform: translateX(3px); }
 
-.hapm-setup .hapm-step.is-running { animation: hapm-breathe 1.6s ease-in-out infinite; }
+.tyto-setup .tyto-step.is-running { animation: tyto-breathe 1.6s ease-in-out infinite; }
 
-@keyframes hapm-card-in {
+@keyframes tyto-card-in {
   from { transform: translateY(14px) scale(0.985); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
-@keyframes hapm-step-forward {
+@keyframes tyto-step-forward {
   from { transform: translateX(18px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
-@keyframes hapm-step-back {
+@keyframes tyto-step-back {
   from { transform: translateX(-18px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
-@keyframes hapm-breathe { 50% { opacity: 0.55; } }
+@keyframes tyto-breathe { 50% { opacity: 0.55; } }
 
 /* Eine Auswahl aus wenigen Möglichkeiten, jede mit ihrer Folge darunter. */
-.hapm-choices { display: flex; flex-direction: column; gap: 12px; }
+.tyto-choices { display: flex; flex-direction: column; gap: 12px; }
 
-.hapm-choice {
+.tyto-choice {
   display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 16px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-panel);
   background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
 
-.hapm-choice:hover:not(:disabled) { border-color: var(--accent); }
+.tyto-choice:hover:not(:disabled) { border-color: var(--accent); }
 
 /* In der Einrichtung: die Karte hebt sich unter dem Zeiger, die gewählte trägt einen Haken. */
-.hapm-setup .hapm-choice {
+.tyto-setup .tyto-choice {
   position: relative; padding-right: 36px;
   transition: border-color var(--shell-fast) ease-out, box-shadow var(--shell-fast) ease-out, transform var(--shell-fast) ease-out;
 }
 
-.hapm-setup .hapm-choice:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.tyto-setup .tyto-choice:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 
 @media (prefers-reduced-motion: reduce) {
-  .hapm-setup .hapm-choice:hover:not(:disabled) { transform: none; }
+  .tyto-setup .tyto-choice:hover:not(:disabled) { transform: none; }
 }
 
-.hapm-setup .hapm-choice.is-selected { background: color-mix(in srgb, var(--accent-light), var(--surface) 40%); }
+.tyto-setup .tyto-choice.is-selected { background: color-mix(in srgb, var(--accent-light), var(--surface) 40%); }
 
-.hapm-setup .hapm-choice > svg {
+.tyto-setup .tyto-choice > svg {
   box-sizing: content-box; padding: 8px; margin-top: 0;
   border-radius: var(--radius); background: var(--accent-light);
 }
 
-.hapm-choice-check {
+.tyto-choice-check {
   position: absolute; top: 10px; right: 10px; display: grid; place-items: center;
   width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--surface);
-  animation: hapm-check-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: tyto-check-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-@keyframes hapm-check-pop { from { transform: scale(0); } }
+@keyframes tyto-check-pop { from { transform: scale(0); } }
 
-.hapm-choice.is-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tyto-choice.is-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
-.hapm-choice:disabled { opacity: 0.6; cursor: not-allowed; }
+.tyto-choice:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.hapm-choice > svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
+.tyto-choice > svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
 
-.hapm-choice-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tyto-choice-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 
-.hapm-choice-text strong { font-weight: 600; }
+.tyto-choice-text strong { font-weight: 600; }
 
-.hapm-choice-text span { font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
+.tyto-choice-text span { font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
 
 /* In der Einrichtung nebeneinander, solange jede Karte 15rem behält. */
-.hapm-setup .hapm-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.tyto-setup .tyto-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
 
 /* Drei Karten (DNS-Anbieter, Zertifikate) passen nur schmaler in eine Zeile. */
-.hapm-setup .hapm-choices.hapm-choices-three { grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
+.tyto-setup .tyto-choices.tyto-choices-three { grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
 
-.hapm-setup .hapm-choices-three .hapm-choice { padding: 14px 32px 14px 14px; }
+.tyto-setup .tyto-choices-three .tyto-choice { padding: 14px 32px 14px 14px; }
 
 /* Der DNS-Eintrag, den der Benutzer selbst anlegt, und die Zusammenfassung vor
  * dem Ausführen: dieselbe Fläche wie die Auswahlkarten, innen Bezeichnung und
  * Wert aus `.detail-grid`. */
-.hapm-setup-note {
+.tyto-setup-note {
   display: flex; flex-direction: column; gap: 14px; padding: 16px 18px;
   border: 1px solid var(--border); border-radius: var(--radius-panel);
   background: var(--surface); font-size: 0.875rem; line-height: 1.45;
 }
 
-.hapm-setup-note-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.tyto-setup-note-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 
-.hapm-setup-note-head strong { font-weight: 600; }
+.tyto-setup-note-head strong { font-weight: 600; }
 
 /* Schmaler als in einer Seite: die Karte der Einrichtung ist 36rem breit. */
-.hapm-setup-note .detail-grid { grid-template-columns: minmax(96px, max-content) 1fr; column-gap: 20px; row-gap: 12px; }
+.tyto-setup-note .detail-grid { grid-template-columns: minmax(96px, max-content) 1fr; column-gap: 20px; row-gap: 12px; }
 
-.hapm-setup-note .detail-grid dd { font-size: 0.875rem; overflow-wrap: anywhere; }
+.tyto-setup-note .detail-grid dd { font-size: 0.875rem; overflow-wrap: anywhere; }
 
 /* Der Wert des DNS-Eintrags: Feld (oder Adresse) und das „i“ nebeneinander. */
-.hapm-setup-note .detail-grid dd.hapm-record-value { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tyto-setup-note .detail-grid dd.tyto-record-value { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
-.hapm-record-value > .auth-field { flex: 1; min-width: 0; }
+.tyto-record-value > .auth-field { flex: 1; min-width: 0; }
 
 /* Der DNS-Eintrag hat vier kurze Angaben: auf breiten Bildschirmen zwei je Zeile. */
 @media (min-width: 720px) {
-  .hapm-setup-note .detail-grid.hapm-setup-record { grid-template-columns: repeat(2, minmax(48px, max-content) 1fr); }
+  .tyto-setup-note .detail-grid.tyto-setup-record { grid-template-columns: repeat(2, minmax(48px, max-content) 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hapm-setup .auth-card,
-  .hapm-step-enter,
-  .hapm-choice-check,
-  .hapm-setup .hapm-step.is-running { animation: none !important; }
+  .tyto-setup .auth-card,
+  .tyto-step-enter,
+  .tyto-choice-check,
+  .tyto-setup .tyto-step.is-running { animation: none !important; }
 }
 
 /* Das Zeichen eines DNS-Anbieters, in der Auswahl und neben seinem Namen. */
-.hapm-provider-logo { flex-shrink: 0; border-radius: var(--radius); }
+.tyto-provider-logo { flex-shrink: 0; border-radius: var(--radius); }
 /* Das Zeichen von HAProxy oder acme.sh neben dem Namen (components/BrandLogo.tsx). */
-.hapm-brand { display: inline-flex; align-items: center; gap: 6px; }
-.hapm-brand-logo { flex-shrink: 0; border-radius: var(--radius); vertical-align: -3px; }
-.form-section-title .hapm-brand-logo,
-.hapm-switch-text .hapm-brand-logo,
-.dash-kv-label .hapm-brand-logo { margin-right: 6px; }
+.tyto-brand { display: inline-flex; align-items: center; gap: 6px; }
+.tyto-brand-logo { flex-shrink: 0; border-radius: var(--radius); vertical-align: -3px; }
+.form-section-title .tyto-brand-logo,
+.tyto-switch-text .tyto-brand-logo,
+.dash-kv-label .tyto-brand-logo { margin-right: 6px; }
 
-.hapm-provider { display: inline-flex; align-items: center; gap: 8px; }
+.tyto-provider { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Die Anbieter im Dialog „Domain hinzufügen" unter „DNS": nur Zeichen und Name,
  * deshalb nebeneinander und mittig statt untereinander mit Text darunter. Vier
  * passen nicht in eine Zeile des Dialogs: sie brechen um, zwei je Zeile. */
 /* Zwei Möglichkeiten nebeneinander, gleich hoch. */
-.hapm-choices-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.tyto-choices-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 
-.hapm-choices-row { flex-flow: row wrap; }
+.tyto-choices-row { flex-flow: row wrap; }
 
-.hapm-choices-row .hapm-choice { align-items: center; flex: 1 1 11rem; width: auto; }
+.tyto-choices-row .tyto-choice { align-items: center; flex: 1 1 11rem; width: auto; }
 
 /* Ein Anbieter ohne eigenes Zeichen trägt ein Symbol. Es ist kleiner als ein
  * Zeichen (18 statt 28 px, `ProviderLogo`): der Rand füllt den Unterschied,
  * damit Karten und Namen aller Anbieter gleich hoch und gleich eingerückt sind. */
-.hapm-choices-row .hapm-choice > svg { margin: 5px; }
+.tyto-choices-row .tyto-choice > svg { margin: 5px; }
 
 /* In einem Fließtext (Kopf einer Zone) sitzt das Zeichen auf der Zeile. */
-.page-subtitle .hapm-provider { gap: 6px; vertical-align: bottom; color: var(--text); }
+.page-subtitle .tyto-provider { gap: 6px; vertical-align: bottom; color: var(--text); }
 
 /* ── Dialog eines Reverse-Proxy-Ziels ──
  * Knöpfe unter einer Liste: „hinzufügen" und daneben die Vorschläge. */
-.hapm-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tyto-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* Die DNS-Zeile einer Domain: Name, darunter worauf sie auflöst. Ohne Zone steht
  * statt des Schalters ein Zeichen, gleich breit, damit die Texte untereinander beginnen. */
-.hapm-dns-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tyto-dns-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
-.hapm-dns-state { display: inline-flex; flex-shrink: 0; justify-content: center; width: 28px; color: var(--text-tertiary); }
+.tyto-dns-state { display: inline-flex; flex-shrink: 0; justify-content: center; width: 28px; color: var(--text-tertiary); }
 /* Je Domain eine Zeile mit Linie dazwischen: Zustand, Name mit Satz, Schalter. */
-.hapm-dns-rows { gap: 0; padding-block: 2px; }
-.hapm-dns-rows > .form-list-row { padding: 10px 2px; gap: 10px; }
-.hapm-dns-rows > .form-list-row + .form-list-row { border-top: 1px solid var(--border); }
-.hapm-dns-rows strong { font-weight: 600; }
+.tyto-dns-rows { gap: 0; padding-block: 2px; }
+.tyto-dns-rows > .form-list-row { padding: 10px 2px; gap: 10px; }
+.tyto-dns-rows > .form-list-row + .form-list-row { border-top: 1px solid var(--border); }
+.tyto-dns-rows strong { font-weight: 600; }
 
-.hapm-dns-state.is-matches { color: var(--success); }
+.tyto-dns-state.is-matches { color: var(--success); }
 
-.hapm-dns-state.is-unresolved { color: var(--text-tertiary); }
+.tyto-dns-state.is-unresolved { color: var(--text-tertiary); }
 
-.hapm-dns-state.is-checking { color: var(--accent); }
+.tyto-dns-state.is-checking { color: var(--accent); }
 
-.hapm-dns-state.is-elsewhere,
-.hapm-dns-state.is-unknown { color: var(--warning); }
+.tyto-dns-state.is-elsewhere,
+.tyto-dns-state.is-unknown { color: var(--warning); }
 
 /* Ein Kennzeichen am Ende einer Zeile, das nichts tut: die Domain ist gesperrt. */
-.hapm-row-mark { display: inline-flex; flex-shrink: 0; padding: 0 9px; color: var(--text-tertiary); }
+.tyto-row-mark { display: inline-flex; flex-shrink: 0; padding: 0 9px; color: var(--text-tertiary); }
 
 /* Eine Wahl, die gerade nicht geht (Zugriff ohne Admin-IPs). Der Grund steht darunter. */
 .segmented button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -401,63 +401,63 @@
  * Erst ab dieser Breite nebeneinander: darunter wäre die Vorschau so schmal,
  * dass man an ihr nichts mehr erkennt. Sie bleibt beim Scrollen stehen, damit
  * jede Änderung links neben ihrer Wirkung steht. */
-.hapm-design { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.tyto-design { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 
 /* Links die Eingaben, rechts die Vorschau: beide enden auf derselben Höhe. */
-.hapm-design > .form-columns > .form-section:last-child { flex: 1; }
-.hapm-design .hapm-mode { grid-template-columns: minmax(0, 1fr); }
+.tyto-design > .form-columns > .form-section:last-child { flex: 1; }
+.tyto-design .tyto-mode { grid-template-columns: minmax(0, 1fr); }
 
 @media (min-width: 1100px) {
-  .hapm-design { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-  .hapm-design-preview { position: sticky; top: 16px; align-self: start; }
+  .tyto-design { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .tyto-design-preview { position: sticky; top: 16px; align-self: start; }
 }
 
-.hapm-design-preview { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tyto-design-preview { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
-.hapm-design-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tyto-design-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-.hapm-design-bar > :first-child { flex: 1 1 14rem; min-width: 0; }
+.tyto-design-bar > :first-child { flex: 1 1 14rem; min-width: 0; }
 
 /* Der Rahmen hat die Maße eines Bildschirms und wird verkleinert (`DesignPreview`).
  * Seine Breite im Fluss bleibt die volle, deshalb schneidet die Bühne ab. */
-.hapm-design-stage {
+.tyto-design-stage {
   position: relative; overflow: hidden;
   border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-muted);
 }
 
-.hapm-design-frame { display: block; border: 0; transform-origin: 0 0; background: var(--surface); }
+.tyto-design-frame { display: block; border: 0; transform-origin: 0 0; background: var(--surface); }
 
 /* Ein Feld mit Knopf daneben: das Feld nimmt den Platz, der Knopf bleibt oben. */
-.hapm-design-field { display: flex; align-items: flex-start; gap: 8px; }
+.tyto-design-field { display: flex; align-items: flex-start; gap: 8px; }
 
-.hapm-design-field > :first-child { flex: 1 1 auto; min-width: 0; }
+.tyto-design-field > :first-child { flex: 1 1 auto; min-width: 0; }
 
 /* Eine Farbe: Farbwahl, Wert als Text, zurück auf die Vorgabe. */
-.hapm-color { display: flex; align-items: center; gap: 8px; }
+.tyto-color { display: flex; align-items: center; gap: 8px; }
 
-.hapm-color .form-input { flex: 1 1 auto; min-width: 0; }
+.tyto-color .form-input { flex: 1 1 auto; min-width: 0; }
 
-.hapm-color-swatch {
+.tyto-color-swatch {
   flex-shrink: 0; width: 2.75rem; height: var(--control-height); padding: 3px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-input);
   background: var(--field); cursor: pointer;
 }
 
-.hapm-color-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.tyto-color-swatch::-webkit-color-swatch-wrapper { padding: 0; }
 
-.hapm-color-swatch::-webkit-color-swatch { border: 0; border-radius: var(--radius); }
+.tyto-color-swatch::-webkit-color-swatch { border: 0; border-radius: var(--radius); }
 
-.hapm-color-swatch::-moz-color-swatch { border: 0; border-radius: var(--radius); }
+.tyto-color-swatch::-moz-color-swatch { border: 0; border-radius: var(--radius); }
 
 /* Die Größe der größten Seite gegen die Grenze von HAProxy. */
-.hapm-meter { height: 6px; overflow: hidden; border-radius: var(--radius); background: var(--surface-muted); }
+.tyto-meter { height: 6px; overflow: hidden; border-radius: var(--radius); background: var(--surface-muted); }
 
-.hapm-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.tyto-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 
-.hapm-meter.is-over > i { background: var(--danger); }
+.tyto-meter.is-over > i { background: var(--danger); }
 
 /* Die Wahl der Sprache unter „Konto": zwei Einträge brauchen keine volle Breite. */
-.hapm-locale-field { max-width: 20rem; margin-bottom: 0; }
+.tyto-locale-field { max-width: 20rem; margin-bottom: 0; }
 
 /* PEM im Dialog „Zertifikat hochladen": Spalten wie in der Datei. */
 .form-textarea.mono { font-family: var(--font-mono); font-size: 0.8125rem; }
@@ -469,79 +469,79 @@
 .ca-fingerprint { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-tertiary); overflow-wrap: anywhere; }
 
 /* Ein gesperrtes Land als Chip mit eigenem Entfernen-Knopf (Zugriffsschutz). */
-.hapm-country-chip { padding-right: 4px; }
+.tyto-country-chip { padding-right: 4px; }
 
-.hapm-chip-remove {
+.tyto-chip-remove {
   display: inline-flex; align-items: center; justify-content: center;
   width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text-tertiary); cursor: pointer;
 }
 
-.hapm-chip-remove:hover { background: var(--surface-muted); color: var(--text); }
+.tyto-chip-remove:hover { background: var(--surface-muted); color: var(--text); }
 
 /* ── Adresse ändern: der Assistent im Fenster (`AddressMoveWizard`) ──
    Schrittleiste und Abschluss kommen aus `app/setup/setup.css`. Hier steht
    nur, was das Fenster anders braucht als die Karte der Einrichtung. */
-.modal.hapm-move { max-width: 40rem; }
+.modal.tyto-move { max-width: 40rem; }
 
-.hapm-move .hapm-stepper { margin-bottom: 0.5rem; }
+.tyto-move .tyto-stepper { margin-bottom: 0.5rem; }
 
-.hapm-move-step { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tyto-move-step { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
-.hapm-move-lead { display: flex; flex-direction: column; gap: 4px; }
+.tyto-move-lead { display: flex; flex-direction: column; gap: 4px; }
 
-.hapm-move-lead h3 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; }
+.tyto-move-lead h3 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; }
 
-.hapm-move-lead p { margin: 0; font-size: 0.875rem; color: var(--text-secondary); }
+.tyto-move-lead p { margin: 0; font-size: 0.875rem; color: var(--text-secondary); }
 
-.hapm-move-domain { min-height: 3rem; font-size: 1rem; }
+.tyto-move-domain { min-height: 3rem; font-size: 1rem; }
 
-.hapm-move-aside { align-self: flex-start; color: var(--text-tertiary); }
+.tyto-move-aside { align-self: flex-start; color: var(--text-tertiary); }
 
-.hapm-move-waiting { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--text-secondary); }
+.tyto-move-waiting { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--text-secondary); }
 
-.hapm-move-record { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tyto-move-record { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-.hapm-move-record-name { font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
+.tyto-move-record-name { font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
 
-.hapm-move-record > .form-input { flex: 1 1 10rem; min-width: 0; }
+.tyto-move-record > .form-input { flex: 1 1 10rem; min-width: 0; }
 
-.hapm-move-done { align-items: stretch; }
+.tyto-move-done { align-items: stretch; }
 
-.hapm-move-done-title { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.03em; text-align: center; }
+.tyto-move-done-title { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.03em; text-align: center; }
 
-.hapm-move-done-sub { margin: 4px 0 0; font-size: 0.9375rem; color: var(--text-secondary); text-align: center; }
+.tyto-move-done-sub { margin: 4px 0 0; font-size: 0.9375rem; color: var(--text-secondary); text-align: center; }
 
-.hapm-move-open { justify-content: center; min-height: 2.75rem; }
+.tyto-move-open { justify-content: center; min-height: 2.75rem; }
 
-.hapm-move-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tyto-move-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.hapm-move-done-hint { text-align: center; }
+.tyto-move-done-hint { text-align: center; }
 
 /* Die gültige Adresse unter „Allgemein“, über den Knöpfen des Assistenten. */
-.hapm-address-current { font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
+.tyto-address-current { font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
 
 /* Reverse-Proxy, Einstellungen: die Nummer vor jeder HTTPS-Zeile, wie in einer Datei. */
-.hapm-line-no {
+.tyto-line-no {
   flex-shrink: 0; min-width: 2.25rem; padding: 4px 8px; border-radius: var(--radius);
   background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--accent);
   font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600; text-align: center;
 }
 
 /* Ein Reiter mit Änderungen, die noch nicht gespeichert sind. */
-.hapm-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+.tyto-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
 
 /* Im Abschluss des Umzugs: ein Schritt, der noch läuft oder scheiterte (das alte Ziel). */
-.hapm-done-check.is-running { background: var(--surface-muted); color: var(--accent); }
+.tyto-done-check.is-running { background: var(--surface-muted); color: var(--accent); }
 
-.hapm-done-check.is-failed { background: var(--danger); }
+.tyto-done-check.is-failed { background: var(--danger); }
 
 /* Ein Hinweis mit Knopf am Ende der Zeile (Konto: Wiederherstellungscodes). */
-.hapm-alert-action { align-items: center; }
+.tyto-alert-action { align-items: center; }
 
-.hapm-alert-action > span { flex: 1; min-width: 0; }
+.tyto-alert-action > span { flex: 1; min-width: 0; }
 
-.hapm-alert-action > .btn { flex-shrink: 0; }
+.tyto-alert-action > .btn { flex-shrink: 0; }
 
 /* Reiter im Dialog eines Ziels (ServiceFormModal). */
 .form-tabs { flex-wrap: wrap; margin-bottom: 16px; }
@@ -549,74 +549,74 @@
 /* Fünf Kennzahlen in vollen Reihen: fünf nebeneinander, sonst drei und zwei
    (die zwei teilen sich die Breite), auf dem Handy zwei, zwei und eine breite.
    Nie eine einzelne Kachel allein in der letzten Reihe neben leerem Platz. */
-.hapm-kpis-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.hapm-kpis-5 > * { grid-column: span 2; }
-.hapm-kpis-5 > :nth-child(n + 4) { grid-column: span 3; }
+.tyto-kpis-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.tyto-kpis-5 > * { grid-column: span 2; }
+.tyto-kpis-5 > :nth-child(n + 4) { grid-column: span 3; }
 @media (min-width: 1400px) {
-  .hapm-kpis-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .hapm-kpis-5 > *, .hapm-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
+  .tyto-kpis-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tyto-kpis-5 > *, .tyto-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
 }
 @media (max-width: 640px) {
-  .hapm-kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hapm-kpis-5 > *, .hapm-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
-  .hapm-kpis-5 > :last-child { grid-column: 1 / -1; }
+  .tyto-kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tyto-kpis-5 > *, .tyto-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
+  .tyto-kpis-5 > :last-child { grid-column: 1 / -1; }
 }
 
 /* Acht Kennzahlen in vollen Reihen: acht, vier, zwei oder eine je Reihe. Das
    Raster von `.kpi-grid` füllt nach Breite und ließe sonst zwei einzelne
    Kacheln in der zweiten Reihe stehen. */
-.hapm-kpis-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (min-width: 1760px) { .hapm-kpis-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .hapm-kpis-8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 360px) { .hapm-kpis-8 { grid-template-columns: minmax(0, 1fr); } }
+.tyto-kpis-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 1760px) { .tyto-kpis-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .tyto-kpis-8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 360px) { .tyto-kpis-8 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── Hauptspalte und Seitenspalte ──
  * Für jede Seite, auf der etwas Langes (Liste, Tabelle) neben Kurzem (Zustand,
  * Erklärung) steht. Die Hauptspalte nimmt den Platz, die Seitenspalte bleibt
  * schmal und stapelt ihre Karten. Beide enden auf derselben Höhe.
  *
- * Umgebrochen wird nach dem Platz, den der Bereich wirklich hat (`.hapm-fit`
+ * Umgebrochen wird nach dem Platz, den der Bereich wirklich hat (`.tyto-fit`
  * ist der Container), nicht nach der Breite des Fensters: die Seitenleiste
  * nimmt 280 px, und dieselbe Seite steht mal mit, mal ohne sie da. Unter 980 px
  * rutscht die Seitenspalte unter die Hauptspalte und legt ihre Karten dort
  * nebeneinander, solange jede 280 px bekommt, sonst untereinander.
  *
- * `.hapm-fit` nie um etwas legen, das ein Fenster öffnet (`position: fixed`):
+ * `.tyto-fit` nie um etwas legen, das ein Fenster öffnet (`position: fixed`):
  * ein Container ist dessen Bezugsrahmen. Rückfragen und Meldungen hängen am
  * Rahmen der Anwendung und sind davon nicht betroffen. */
-.hapm-fit { container-type: inline-size; }
-.hapm-main-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--gap); }
-.hapm-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.tyto-fit { container-type: inline-size; }
+.tyto-main-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--gap); }
+.tyto-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 /* Beide Spalten enden auf derselben Höhe: die letzte Karte der kürzeren nimmt den Rest. */
-.hapm-side > .card:last-child, .hapm-stack > .card:last-child { flex: 1 0 auto; }
+.tyto-side > .card:last-child, .tyto-stack > .card:last-child { flex: 1 0 auto; }
 /* Dasselbe gespiegelt: die schmale Spalte steht links.
    Sie wird mit dem Platz schmaler (260 bis 340 px) und bleibt deshalb länger
    neben der Hauptspalte stehen: drei ungleich hohe Karten nebeneinander über
    einer Liste sähen zerrissen aus. */
-.hapm-side-main { display: grid; grid-template-columns: clamp(260px, 30%, 340px) minmax(0, 1fr); gap: var(--gap); }
-.hapm-main-side > .card, .hapm-side-main > .card, .hapm-side > .card { margin: 0; min-width: 0; }
+.tyto-side-main { display: grid; grid-template-columns: clamp(260px, 30%, 340px) minmax(0, 1fr); gap: var(--gap); }
+.tyto-main-side > .card, .tyto-side-main > .card, .tyto-side > .card { margin: 0; min-width: 0; }
 /* Mehrere Karten in der Hauptspalte, untereinander (Protokoll, Weiterleitung). */
-.hapm-stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-.hapm-stack > .card { margin: 0; min-width: 0; }
+.tyto-stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.tyto-stack > .card { margin: 0; min-width: 0; }
 @container (max-width: 980px) {
-  .hapm-main-side { grid-template-columns: minmax(0, 1fr); }
-  .hapm-main-side > .hapm-side { flex-flow: row wrap; }
-  .hapm-main-side > .hapm-side > .card { flex: 1 1 280px; }
+  .tyto-main-side { grid-template-columns: minmax(0, 1fr); }
+  .tyto-main-side > .tyto-side { flex-flow: row wrap; }
+  .tyto-main-side > .tyto-side > .card { flex: 1 1 280px; }
 }
 /* Schmal: alles untereinander. Die erste kurze Karte (Status) bleibt oben,
    dann die Hauptkarte, dann der Rest. Sonst stünde die Liste unter drei Karten. */
 @container (max-width: 720px) {
-  .hapm-side-main { grid-template-columns: minmax(0, 1fr); }
-  .hapm-side-main > .hapm-side { display: contents; }
-  .hapm-side-main > .hapm-side > .card:first-child { order: 1; }
-  .hapm-side-main > .card { order: 2; }
-  .hapm-side-main > .hapm-side > .card:not(:first-child) { order: 3; }
+  .tyto-side-main { grid-template-columns: minmax(0, 1fr); }
+  .tyto-side-main > .tyto-side { display: contents; }
+  .tyto-side-main > .tyto-side > .card:first-child { order: 1; }
+  .tyto-side-main > .card { order: 2; }
+  .tyto-side-main > .tyto-side > .card:not(:first-child) { order: 3; }
 }
 /* Ein Schalter mit Spinner davor, solange die Änderung läuft. */
 .switch-busy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .form-columns > .form-col:empty { display: none; }
 /* Updates: je Bestandteil ein Schalter für das selbsttätige Update. */
-.hapm-auto-icon { display: inline-flex; vertical-align: -3px; margin-right: 8px; }
+.tyto-auto-icon { display: inline-flex; vertical-align: -3px; margin-right: 8px; }
 .form-hint.is-error { color: var(--danger); padding: 0 1.25rem 1rem; }
 
 /* Übersicht: eine Gruppe von Kennzahlen mit Überschrift, aufklappbar und

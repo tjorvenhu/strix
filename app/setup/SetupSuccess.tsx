@@ -33,16 +33,16 @@ export function SetupSuccess({ setup }: { setup: SetupView }) {
   const stages = setup.execution?.stages ?? [];
 
   return (
-    <AuthCard standalone className="hapm-setup is-done" title="">
-      <div className="hapm-done-head">
-        <div className="hapm-done-mark" aria-hidden="true">
+    <AuthCard standalone className="tyto-setup is-done" title="">
+      <div className="tyto-done-head">
+        <div className="tyto-done-mark" aria-hidden="true">
           {RAYS.map((ray, index) => (
             <i
               key={index}
               style={{ '--ray-angle': `${ray.angle}deg`, '--ray-delay': `${ray.delay}ms` } as CSSProperties}
             />
           ))}
-          <span className="hapm-done-tile">
+          <span className="tyto-done-tile">
             <svg viewBox="0 0 48 48">
               <path d="M13 25.5 L21 33 L36 16" pathLength={1} />
             </svg>
@@ -52,10 +52,10 @@ export function SetupSuccess({ setup }: { setup: SetupView }) {
         <p className="auth-subtitle">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
       </div>
 
-      <ul className="hapm-done-steps">
+      <ul className="tyto-done-steps">
         {stages.map((stage, index) => (
           <li key={stage.key} style={{ '--i': index } as CSSProperties}>
-            <span className="hapm-done-check">
+            <span className="tyto-done-check">
               <Check size={13} strokeWidth={3} />
             </span>
             {t(STAGE_LABELS[stage.key], { scope: SETUP_SCOPE })}
@@ -63,11 +63,11 @@ export function SetupSuccess({ setup }: { setup: SetupView }) {
         ))}
       </ul>
 
-      <div className="hapm-done-actions">
-        <a className="auth-submit hapm-done-open" href={url}>
+      <div className="tyto-done-actions">
+        <a className="auth-submit tyto-done-open" href={url}>
           <ExternalLink size={16} />
           <span>{t('Tyto unter {url} öffnen', { url })}</span>
-          <ArrowRight size={16} className="hapm-done-arrow" />
+          <ArrowRight size={16} className="tyto-done-arrow" />
         </a>
         {setup.exposure === 'internal' && (
           <p className="auth-hint">

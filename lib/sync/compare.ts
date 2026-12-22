@@ -34,8 +34,8 @@ export function refusalOf(report: NodeReport, ownNodeId: string): string | null 
 export function warningsFor(report: NodeReport, meta: BundleMeta): SyncWarning[] {
   const warnings: SyncWarning[] = [];
   const { sender } = meta;
-  if (report.hapmVersion !== sender.hapmVersion) {
-    warnings.push({ code: 'hapm_version', here: sender.hapmVersion, there: report.hapmVersion });
+  if (report.tytoVersion !== sender.tytoVersion) {
+    warnings.push({ code: 'tyto_version', here: sender.tytoVersion, there: report.tytoVersion });
   }
   if (report.haproxyVersion && sender.haproxyVersion && report.haproxyVersion !== sender.haproxyVersion) {
     warnings.push({ code: 'haproxy_version', here: sender.haproxyVersion, there: report.haproxyVersion });

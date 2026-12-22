@@ -14,7 +14,7 @@ export type Theme = 'system' | 'light' | 'dark';
 export const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
 
 /** Nicht `httpOnly`: der Umschalter setzt es im Browser. Geheim ist daran nichts. */
-export const THEME_COOKIE = 'hapm-theme';
+export const THEME_COOKIE = 'tyto-theme';
 
 const MAX_AGE = 365 * 24 * 60 * 60;
 

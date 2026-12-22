@@ -54,7 +54,7 @@ Fassung unter `/etc/haproxy` anlegt, geht damit von selbst mit.
 
 | Ordner | Was mitgeht | Was nicht, und warum |
 |---|---|---|
-| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.hapm-previous` und `.hapm-original`), `hapm-lock/`, `hapm-geo/`, `hapm-crowdsec/allow.lst`, jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.hapm-new` (vorläufige Dateien), `*.hapm-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.hapm-*` (Ordner von Zurückspielen und Abgleich), `hapm-crowdsec/spoe.cfg` (schreibt jeder Knoten bei seinem Start selbst) |
+| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.tyto-previous` und `.tyto-original`), `tyto-lock/`, `tyto-geo/`, `tyto-crowdsec/allow.lst`, jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.tyto-new` (vorläufige Dateien), `*.tyto-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.tyto-*` (Ordner von Zurückspielen und Abgleich), `tyto-crowdsec/spoe.cfg` (schreibt jeder Knoten bei seinem Start selbst) |
 | `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei eines DNS-Hooks | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/` (das Programm installiert und aktualisiert jeder Knoten selbst, und Tyto führt es als root aus), `http.header` |
 
 Verweise und Sonderdateien (Sockets) gehen nie mit. Was übergangen wurde,
@@ -105,7 +105,7 @@ Passwort enden die Sitzungen dieses Kontos auch auf dem Folgeknoten
 
 | In der Datenbank | Auf dem Folgeknoten |
 |---|---|
-| Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `hapm-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
+| Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `tyto-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
 | Sicherung, Updates, Weiterleitung des Protokolls | Je Knoten eingestellt. |
 | Statistik, Logs, Protokoll, Historie | Je Knoten: jeder zählt, was er selbst ausliefert und tut. |
 | Fassungen von `haproxy.cfg` | Je Knoten. Der Folgeknoten hält jeden übernommenen Stand selbst fest (`sync`), davor auch einen von Hand geänderten. Zurückholen geht nur auf dem Hauptknoten. |
@@ -119,7 +119,7 @@ Ein Paket trägt die privaten Schlüssel aller Zertifikate, und ein Folgeknoten
 ist oft nur über `http://…:7080` erreichbar. Der Schutz hängt deshalb nicht an
 der Leitung:
 
-- **Der Kopplungsschlüssel** (`hapmsync_…`, 256 Bit) entsteht auf dem
+- **Der Kopplungsschlüssel** (`tytosync_…`, 256 Bit) entsteht auf dem
   Folgeknoten, wird dort einmal gezeigt und auf dem Hauptknoten eingetragen.
   Wer ihn hat, ersetzt auf dem Folgeknoten nicht nur Konfiguration und
   Zertifikate, sondern auch die Konten: er ist so viel wert wie ein Konto dort.
@@ -133,7 +133,7 @@ der Leitung:
   einer für Antworten). Die Antwort ist an den Einmalwert der Anfrage
   gebunden: der Hauptknoten weiß damit, dass der richtige Knoten geantwortet
   hat.
-- **Die Kopfzeile `X-Hapm-Sync`** trägt Zeit, Einmalwert, Art, Länge und einen
+- **Die Kopfzeile `X-Tyto-Sync`** trägt Zeit, Einmalwert, Art, Länge und einen
   MAC darüber. Sie wird geprüft, bevor der Rumpf gelesen wird: GCM sagt erst am
   Ende, ob etwas stimmt, und ein Fremder soll keinen Rumpf von vielen Megabyte
   abladen können.
@@ -174,9 +174,9 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
    Knotens nach 50 Sekunden abgeschnitten würde. Den Stand fragt der
    Hauptknoten über die Auskunft.
 2. **Anpassen** (`adapt.ts`): nur CrowdSec hängt am Knoten, siehe „CrowdSec".
-3. **Bereitlegen** nach `.hapm-sync-new` in jedem Ordner, **tauschen** (der
-   alte Stand geht nach `.hapm-sync-old`), **prüfen** (`haproxy -c`), **neu
-   laden** (`hapm-reload`). Erst tauschen, dann prüfen: `haproxy.cfg` nennt
+3. **Bereitlegen** nach `.tyto-sync-new` in jedem Ordner, **tauschen** (der
+   alte Stand geht nach `.tyto-sync-old`), **prüfen** (`haproxy -c`), **neu
+   laden** (`tyto-reload`). Erst tauschen, dann prüfen: `haproxy.cfg` nennt
    Zertifikate und Fehlerseiten mit festen Pfaden. Derselbe Gedanke wie beim
    Zurückspielen einer Sicherung.
 4. **Lehnt HAProxy ab oder lädt nicht neu, kommt der alte Stand zurück**, und
@@ -192,7 +192,7 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
    nur, was abweicht.
 
 Die Schritte 3 bis 5 hinter der Sperre der Läufe (`withProxyLockLocal`). Wird Tyto mitten im
-Tausch beendet, liegt `.hapm-sync-old` noch da: beim nächsten Start
+Tausch beendet, liegt `.tyto-sync-old` noch da: beim nächsten Start
 (`reconcileSync`) und vor jedem Anwenden kommt dann der alte Stand zurück.
 
 **Ein Folgeknoten lehnt ein Paket ab,** wenn
@@ -227,7 +227,7 @@ führt, geht weiter: selbsttätige Updates, Sprache, DNS-Einträge bei einem
 Anbieter, eine Sperre aufheben, die das CrowdSec dieses Knotens selbst
 verhängt hat, den Hub aktualisieren.
 
-**`hapm-admin reset-password` auf einem Folgeknoten** schreibt an Tyto vorbei
+**`tyto-admin reset-password` auf einem Folgeknoten** schreibt an Tyto vorbei
 in die Datenbank. Der Hauptknoten bemerkt die Abweichung und überträgt seinen
 Stand erneut, spätestens nach einer Stunde. Ein Passwort setzt man deshalb auf
 dem Hauptknoten zurück. Ist der nicht mehr da: erst befördern.
@@ -339,12 +339,12 @@ dessen nächsten Anfragen selbst.
   ohne WAF**, und beide Seiten zeigen das als Warnung.
 - Wird CrowdSec dort später eingeschaltet, bemerkt der Hauptknoten das bei
   seiner nächsten Prüfung und überträgt erneut.
-- Der Port des Bouncers (`HAPM_SPOA_PORT`) wird auf den des Folgeknotens
+- Der Port des Bouncers (`TYTO_SPOA_PORT`) wird auf den des Folgeknotens
   gesetzt.
-- **Freigaben:** `hapm-crowdsec/allow.lst` kommt mit den Dateien vom
+- **Freigaben:** `tyto-crowdsec/allow.lst` kommt mit den Dateien vom
   Hauptknoten, die Liste in CrowdSec selbst mit dem Datenteil. Die Oberfläche
   des Folgeknotens zeigt sie damit auch, ändern lässt sie sich dort nicht.
-- **Ausnahmen für Anwendungen** (`# hapm-app:`) gleicht der Folgeknoten nach
+- **Ausnahmen für Anwendungen** (`# tyto-app:`) gleicht der Folgeknoten nach
   jedem übernommenen Stand selbst ab (`queueAppSync`).
 
 ## Beförderung: wenn der Hauptknoten ausfällt
@@ -378,7 +378,7 @@ keepalived auf beiden Servern (auf dem Host installiert, nicht im Stack). **Es
 ist ein Ausgangspunkt, Tyto richtet es nicht ein und prüft es nicht:**
 
 ```
-vrrp_script hapm_haproxy {
+vrrp_script tyto_haproxy {
     # Nimmt HAProxy auf 443 Verbindungen an? Ohne zusätzliches Programm.
     script "/bin/bash -c '</dev/tcp/127.0.0.1/443'"
     interval 2
@@ -401,7 +401,7 @@ vrrp_instance Tyto {
         203.0.113.10/24
     }
     track_script {
-        hapm_haproxy
+        tyto_haproxy
     }
 }
 ```
@@ -422,7 +422,7 @@ vrrp_instance Tyto {
 - **Tyto schaltet die Adresse nicht um** und weiß nicht, wer sie hält.
 - **Kein geteilter Zustand in HAProxy:** Stick-Tables, Sitzungsbindung über
   Tabellen, Zähler der Anfragebegrenzung und offene Verbindungen gibt es je
-  Knoten. Die Sitzungsbindung über den Cookie `HAPMSRV` trägt, weil sie im
+  Knoten. Die Sitzungsbindung über den Cookie `TYTOSRV` trägt, weil sie im
   Cookie steht und die Namen der Ziele auf beiden Knoten dieselben sind. Eine
   Passwortsperre gilt auf beiden: Hash und Cookie-Wert stehen in den
   abgeglichenen Dateien. Die Zähler der Fehlversuche führt jeder Knoten selbst.

@@ -8,6 +8,7 @@
  * benutzen dieselben Funktionen.
  */
 
+import { OLD_NAME } from '@/bin/legacy-name.mjs';
 import { createHash } from 'node:crypto';
 
 export const MANIFEST_NAME = 'manifest.json';
@@ -16,9 +17,9 @@ const FORMAT = 1;
 export type BackupKind = 'manual' | 'scheduled' | 'before-restore';
 
 export interface BackupManifest {
-  app: 'hapm';
+  app: 'tyto';
   format: number;
-  /** `HAPM_VERSION` des Abbilds, `null` außerhalb eines gebauten Abbilds. */
+  /** `TYTO_VERSION` des Abbilds, `null` außerhalb eines gebauten Abbilds. */
   version: string | null;
   createdAt: string;
   kind: BackupKind;
@@ -42,12 +43,12 @@ export interface BackupManifest {
  * Ein Hash über den Schlüssel, gekürzt. Er verrät nichts über einen
  * Zufallswert von 256 Bit, reicht aber, um zwei Schlüssel zu unterscheiden.
  */
-export function keyFingerprint(key: string): string {
-  return createHash('sha256').update(`hapm-encryption-key:${key}`).digest('hex').slice(0, 16);
+export function keyFingerprint(key: string, name = 'tyto'): string {
+  return createHash('sha256').update(`${name}-encryption-key:${key}`).digest('hex').slice(0, 16);
 }
 
-export function hapmVersion(): string | null {
-  return process.env.HAPM_VERSION || null;
+export function tytoVersion(): string | null {
+  return process.env.TYTO_VERSION || null;
 }
 
 export function buildManifest(input: {
@@ -58,9 +59,9 @@ export function buildManifest(input: {
   now?: Date;
 }): BackupManifest {
   return {
-    app: 'hapm',
+    app: 'tyto',
     format: FORMAT,
-    version: hapmVersion(),
+    version: tytoVersion(),
     createdAt: (input.now ?? new Date()).toISOString(),
     kind: input.kind,
     keyFingerprint: keyFingerprint(input.encryptionKey),
@@ -79,12 +80,13 @@ export function parseManifest(text: string): BackupManifest | null {
   }
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as Record<string, unknown>;
-  if (value.app !== 'hapm' || typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) {
+  // Sicherungen von vor der Umbenennung bleiben lesbar.
+  if ((value.app !== 'tyto' && value.app !== OLD_NAME) || typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) {
     return null;
   }
   const kind = value.kind === 'scheduled' || value.kind === 'before-restore' ? value.kind : 'manual';
   return {
-    app: 'hapm',
+    app: 'tyto',
     format: typeof value.format === 'number' ? value.format : FORMAT,
     version: typeof value.version === 'string' && value.version ? value.version : null,
     createdAt: value.createdAt,

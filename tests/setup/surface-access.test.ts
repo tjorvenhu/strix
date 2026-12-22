@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   executionPlan,
-  hapmServiceInput,
+  tytoServiceInput,
   hasPublicIpv4,
   isPublicAddress,
   normalizeSurfaceIps,
@@ -48,7 +48,7 @@ describe('öffentliche und private Adressen', () => {
       'fe80::1',
       '::ffff:10.0.0.5',
       '',
-      'hapm.example.org',
+      'tyto.example.org',
       '999.1.1.1',
       '1.2.3',
     ]) {
@@ -125,7 +125,7 @@ describe('die Oberfläche nur von bestimmten Adressen', () => {
   });
 
   it('trägt die Adressen ein, BEVOR das gesperrte Ziel entsteht', () => {
-    const base = { domain: 'hapm.example.org', wildcard: false, wildcardBase: null };
+    const base = { domain: 'tyto.example.org', wildcard: false, wildcardBase: null };
     expect(executionPlan({ ...base, exposure: 'public', surfaceIps: ['203.0.113.7'] })).toEqual([
       'scope',
       'certificate',
@@ -138,18 +138,18 @@ describe('die Oberfläche nur von bestimmten Adressen', () => {
   });
 
   it('sperrt das Ziel der Oberfläche auf die Admin-IPs, ohne Passwort', () => {
-    const locked = hapmServiceInput('hapm.example.org', 7080, true);
+    const locked = tytoServiceInput('tyto.example.org', 7080, true);
     expect(validateCreateInput(locked)).toBeNull();
-    expect(locked.lockedDomains).toEqual(['hapm.example.org']);
+    expect(locked.lockedDomains).toEqual(['tyto.example.org']);
     expect(locked.passwordLock).toBeNull();
-    expect(hapmServiceInput('hapm.example.org', 7080).lockedDomains).toEqual([]);
+    expect(tytoServiceInput('tyto.example.org', 7080).lockedDomains).toEqual([]);
   });
 });
 
 describe('die Nameserver der Domain', () => {
   it('sucht die Zone von der Domain aufwärts, nie bei der Top-Level-Domain', async () => {
     const { zoneCandidates } = await import('@/lib/setup/address');
-    expect(zoneCandidates('hapm.intern.example.org')).toEqual(['hapm.intern.example.org', 'intern.example.org', 'example.org']);
+    expect(zoneCandidates('tyto.intern.example.org')).toEqual(['tyto.intern.example.org', 'intern.example.org', 'example.org']);
     expect(zoneCandidates('Example.ORG.')).toEqual(['example.org']);
     expect(zoneCandidates('localhost')).toEqual([]);
   });

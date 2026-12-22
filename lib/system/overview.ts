@@ -47,7 +47,7 @@ export interface SystemContainer {
   error: string | null;
 }
 
-export interface SystemHapm {
+export interface SystemTyto {
   version: string;
   /** `false` auf einem Entwicklungsrechner: dann gibt es kein Abbild und kein Update. */
   containerized: boolean;
@@ -140,7 +140,7 @@ export interface SystemOverview {
   generatedAt: string;
   docker: SystemDocker;
   haproxy: SystemContainer;
-  hapm: SystemHapm;
+  tyto: SystemTyto;
   acme: SystemAcme;
   bootstrap: BootstrapState;
   scheduler: SystemScheduler;
@@ -200,8 +200,8 @@ async function readContainer(name: string): Promise<SystemContainer> {
   }
 }
 
-async function readHapm(): Promise<SystemHapm> {
-  const base: SystemHapm = {
+async function readTyto(): Promise<SystemTyto> {
+  const base: SystemTyto = {
     version: pkg.version,
     containerized: false,
     image: null,
@@ -325,14 +325,14 @@ interface CertificateInventory {
   uploaded: UploadedCertificate[];
 }
 
-const certCache = globalThis as unknown as { __hapmCertList?: { at: number; list: CertificateInventory } };
+const certCache = globalThis as unknown as { __tytoCertList?: { at: number; list: CertificateInventory } };
 
 async function cachedCertificates(): Promise<CertificateInventory> {
-  const cached = certCache.__hapmCertList;
+  const cached = certCache.__tytoCertList;
   if (cached && Date.now() - cached.at < CERT_CACHE_MS) return cached.list;
   const list = await readCertificateInventory(localServer());
   // Eine leere Liste kann auch ein gescheiterter Aufruf sein. Sie wird nicht aufgehoben.
-  if (list.acme.length + list.uploaded.length > 0) certCache.__hapmCertList = { at: Date.now(), list };
+  if (list.acme.length + list.uploaded.length > 0) certCache.__tytoCertList = { at: Date.now(), list };
   return list;
 }
 
@@ -437,10 +437,10 @@ export async function systemOverview(): Promise<SystemOverview> {
   // Zwei Teile hängen an derselben Probe. Ihr Fehler wird je Teil gemeldet, nicht hier.
   probe.catch(() => undefined);
 
-  const [docker, haproxy, hapm, acme, proxy, certificates, runs, updates] = await Promise.all([
+  const [docker, haproxy, tyto, acme, proxy, certificates, runs, updates] = await Promise.all([
     readDocker(),
     readHaproxy(),
-    readHapm(),
+    readTyto(),
     readAcme(),
     probe.then(summarizeProxy).catch((err): SystemProxy => ({ ...PROXY_UNKNOWN, error: message(err) })),
     readCertificateSummary(probe),
@@ -452,7 +452,7 @@ export async function systemOverview(): Promise<SystemOverview> {
     generatedAt: new Date().toISOString(),
     docker,
     haproxy,
-    hapm,
+    tyto,
     acme,
     bootstrap: bootstrapState(),
     scheduler: readScheduler(),

@@ -65,8 +65,8 @@ const STANDARD: Record<string, string> = {
   'error-502': '8b771352c5927e43db812bb22291e2c88fa42e4f3cf6df3f38c66502c71e1081',
   'error-503': 'fc0e05d3c51b3dbfb3af71cb1776faac45d8e7c23d2dbf4c1d2d1300dc35fb1e',
   'error-504': '742352f09c189b1994b91d39a76d4857e166d8a84320932490365b60f964f0f9',
-  'lock.html': 'c1514703a4285d507aa207284a698a345b0041f762b04d99f579c83a447c7aea',
-  'lock-wrong.html': '517e42a722e99591b11d2cb930f4e507525e156e897e5fa9e8838eab31ac04cf',
+  'lock.html': '48b5d69bc2d4c582dcf74d9017f1935859169a3315357ab58efa0f95af9b63b4',
+  'lock-wrong.html': '0fe5992e3c74cfad92c6f92d61884b548f1cb8e42bb5b0564b70a288258ce775',
   'lock-throttled.html': 'b052aeb3a56472f262b41fde13d8f2b94b84edf2045253a56a4e0a0a7d9093f3',
 };
 
@@ -143,8 +143,8 @@ const ENGLISH: Record<string, string> = {
   'error-502': 'd45ef9d21d923f2968da7ee8134087f61dfa9e9fea2bdf470d47539c1454be0b',
   'error-503': '9735fbc6e63b0b8416de4aa81ea75b735103fa62cc056e6e21e0c62cf938d1b9',
   'error-504': '24bbb2ccfd607ea79f2eb8ad37f64ceee8d445fc2c1701c14139ccf5ee8e38b1',
-  'lock.html': '5d00ea53909d1185e7661538c77db9bb0a70486a8bddd145c6caf8c0d6e53b85',
-  'lock-wrong.html': 'f41b25d34a660fe2cd5a8282568d13cbfdaa49db8b36627830312ac8567b7a82',
+  'lock.html': '3d9dda985287e69dced95eb8caa42bdd5a78405b8be70a5c500997cddf06fc90',
+  'lock-wrong.html': 'f6642b5422b77f6976fb05812dade4748a94cbece8f41d3cecccc835fe3d0016',
   'lock-throttled.html': 'ee1f701cc44171df591792264054e1ea2cbed8685966dffbe78f05adcb7f2c61',
 };
 

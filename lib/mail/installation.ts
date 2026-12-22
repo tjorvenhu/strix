@@ -1,20 +1,20 @@
 /**
  * Die zuletzt gelesene Adresse von Tyto, für den Fuß der Mails.
  *
- * `renderHapmMail` ist synchron und kann die Einstellungen nicht selbst lesen.
+ * `renderTytoMail` ist synchron und kann die Einstellungen nicht selbst lesen.
  * `getSettings` legt die Adresse deshalb bei jedem Lesen hier ab. Am
  * Prozessobjekt und nicht in einer Modulvariablen: Next lädt ein Modul je
  * Route neu, der Wert soll aber für alle derselbe sein.
  */
-const store = globalThis as unknown as { __hapmPublicUrl?: string | null };
+const store = globalThis as unknown as { __tytoPublicUrl?: string | null };
 
 export function rememberPublicUrl(publicUrl: string | null): void {
-  store.__hapmPublicUrl = publicUrl;
+  store.__tytoPublicUrl = publicUrl;
 }
 
 /** `null` heißt: keine Adresse eingerichtet, oder die Einstellungen wurden noch nie gelesen. */
 export function knownPublicUrl(): string | null {
-  return store.__hapmPublicUrl ?? null;
+  return store.__tytoPublicUrl ?? null;
 }
 
 /**
@@ -33,13 +33,13 @@ export interface MailBranding {
   logoDark: boolean;
 }
 
-const brandingStore = globalThis as unknown as { __hapmMailBranding?: MailBranding | null };
+const brandingStore = globalThis as unknown as { __tytoMailBranding?: MailBranding | null };
 
 export function rememberMailBranding(branding: MailBranding | null): void {
-  brandingStore.__hapmMailBranding = branding;
+  brandingStore.__tytoMailBranding = branding;
 }
 
 /** `null`: keine Darstellung, oder sie wurde noch nicht gelesen. */
 export function knownMailBranding(): MailBranding | null {
-  return brandingStore.__hapmMailBranding ?? null;
+  return brandingStore.__tytoMailBranding ?? null;
 }

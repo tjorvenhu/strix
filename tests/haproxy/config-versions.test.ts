@@ -44,7 +44,7 @@ vi.mock('@/lib/ssh', () => ({
       return out(['HAProxy version 3.4.0-abc 2026/01/01', 'ja', sum(), '', files.get(CFG) ?? ''].join(`\n${SECTION_SEP}\n`));
     }
     // Die Seiten der Passwortsperre: noch keine da, also schreibt der Vorgang sie.
-    if (/^'(sha256sum|mkdir)' .*hapm-lock/.test(command.split('\n')[0])) return out('');
+    if (/^'(sha256sum|mkdir)' .*tyto-lock/.test(command.split('\n')[0])) return out('');
     if (command.startsWith(`sha256sum '${CFG}'`)) return out(`${sum()}\n`);
     if (command === `'cat' '${CFG}'`) return files.has(CFG) ? out(files.get(CFG)!) : out('cat: no such file', 1);
     if (command.startsWith("'tee' ")) {
@@ -64,7 +64,7 @@ vi.mock('@/lib/ssh', () => ({
       log.push('prüfen');
       return out('', machine.checkCode);
     }
-    if (command === "'hapm-reload'") {
+    if (command === "'tyto-reload'") {
       log.push('laden');
       return machine.reloadFails-- > 0 ? out('bind: Address already in use', 1) : out('');
     }
@@ -78,8 +78,8 @@ vi.mock('@/lib/ssh', () => ({
 }));
 
 const INPUT: CreateServiceInput = {
-  scope: 'HAPM',
-  id: 'hapm',
+  scope: 'TYTO',
+  id: 'tyto',
   domains: ['tyto.example.org'],
   servers: [{ name: 'server1', target: '127.0.0.1:7080', weight: null }],
   redirect: null,
@@ -97,13 +97,13 @@ const INPUT: CreateServiceInput = {
 const LOCK = { salt: 'ab'.repeat(16), hash: 'cd'.repeat(32), token: 'ef'.repeat(32) };
 
 const BASE = renderBaseConfig({ ipv6: false, errorStatuses: [503] });
-const SURFACE = addService(addScope(BASE, 'HAPM'), INPUT);
+const SURFACE = addService(addScope(BASE, 'TYTO'), INPUT);
 const APP: CreateServiceInput = { ...INPUT, scope: 'KUNDEN', id: 'app', domains: ['app.example.org'], lockedDomains: ['app.example.org'], passwordLock: LOCK };
 const app = (target: string) => ({ ...APP, servers: [{ name: 'server1', target, weight: null }] });
 const V1 = addService(addScope(SURFACE, 'KUNDEN'), app('10.0.0.5:80'));
 const V2 = replaceService(V1, 'app', app('10.0.0.6:80'));
 
-const SCHEMA = `hapm_test_versions_${process.pid}`;
+const SCHEMA = `tyto_test_versions_${process.pid}`;
 const actor = { userId: 'u1', email: 'max@example.org', ip: null };
 
 let db: typeof import('@/lib/db');
@@ -138,8 +138,8 @@ async function twoVersions(before = V1, after = V2): Promise<string> {
 
 suite('Fassungen der Konfiguration', () => {
   beforeAll(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-versions-'));
-    process.env.HAPM_DATA_DIR = dataDir;
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-versions-'));
+    process.env.TYTO_DATA_DIR = dataDir;
     await createTestSchema(SCHEMA);
     db = await import('@/lib/db');
     store = await import('@/lib/haproxy/config-version-store');
@@ -152,7 +152,7 @@ suite('Fassungen der Konfiguration', () => {
   afterAll(async () => {
     await (await import('@/lib/db/postgres-driver')).closeDatabase();
     await dropTestSchema(SCHEMA);
-    delete process.env.HAPM_DATA_DIR;
+    delete process.env.TYTO_DATA_DIR;
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -231,8 +231,8 @@ suite('Fassungen der Konfiguration', () => {
       expect(changed('added')).toContainEqual(expect.stringContaining('10.0.0.5:80'));
       expect(changed('removed')).toContainEqual(expect.stringContaining('10.0.0.6:80'));
       // Das geänderte Geheimnis fällt auf, ohne dazustehen.
-      expect(changed('added')).toContain('acl pass_app req.cook(hapm_lock_app) -m str ***');
-      expect(changed('removed')).toContain('acl pass_app req.cook(hapm_lock_app) -m str ***');
+      expect(changed('added')).toContain('acl pass_app req.cook(tyto_lock_app) -m str ***');
+      expect(changed('removed')).toContain('acl pass_app req.cook(tyto_lock_app) -m str ***');
       const text = JSON.stringify(diff);
       for (const secret of [...Object.values(LOCK), other.passwordLock.token]) expect(text).not.toContain(secret);
     });

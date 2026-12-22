@@ -21,9 +21,9 @@ export interface Brand {
   logoDark: string | null
 }
 
-export const HAPM_BRAND: Brand = { name: null, pill: null, logo: null, logoDark: null }
+export const TYTO_BRAND: Brand = { name: null, pill: null, logo: null, logoDark: null }
 
-const BrandContext = createContext<Brand>(HAPM_BRAND)
+const BrandContext = createContext<Brand>(TYTO_BRAND)
 
 export function BrandProvider({ value, children }: { value: Brand; children: ReactNode }) {
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>

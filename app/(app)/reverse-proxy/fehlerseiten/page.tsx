@@ -200,7 +200,7 @@ function OverrideField({ label, value, fallback, max, multiline, onChange }: Ove
         <span className="form-label">{label}</span>
         {custom && <span className="badge-status badge-neutral">{t('Eigener Text')}</span>}
       </div>
-      <div className="hapm-design-field">
+      <div className="tyto-design-field">
         {multiline ? (
           <textarea
             className="form-textarea"
@@ -490,8 +490,8 @@ export default function ErrorPagesDesignPage() {
       const ok = await confirm({
         title: t('Auch abweichende Dateien ersetzen?'),
         message: plural(others, {
-          one: '{count} Fehlerdatei trägt gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie wird mit ersetzt. Die bisherige Fassung bleibt als .hapm-original daneben liegen.',
-          other: '{count} Fehlerdateien tragen gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie werden mit ersetzt. Die bisherige Fassung bleibt als .hapm-original daneben liegen.',
+          one: '{count} Fehlerdatei trägt gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie wird mit ersetzt. Die bisherige Fassung bleibt als .tyto-original daneben liegen.',
+          other: '{count} Fehlerdateien tragen gerade nicht das gespeicherte Design: eine eigene Seite oder ein älterer Stand. Sie werden mit ersetzt. Die bisherige Fassung bleibt als .tyto-original daneben liegen.',
         }),
         confirmLabel: t('Speichern und ausliefern'),
         variant: 'warning',
@@ -607,7 +607,7 @@ export default function ErrorPagesDesignPage() {
       {!current ? (
         <SkeletonRows />
       ) : (
-        <div className="hapm-design sys-block">
+        <div className="tyto-design sys-block">
           <div className="form-columns">
             <section className="form-section">
               <div className="form-section-head">
@@ -620,7 +620,7 @@ export default function ErrorPagesDesignPage() {
                 </div>
               </div>
 
-              <div className="kind-grid hapm-mode" role="radiogroup" aria-label={t('Art der Seiten')}>
+              <div className="kind-grid tyto-mode" role="radiogroup" aria-label={t('Art der Seiten')}>
                 {MODES.map((entry) => (
                   <button
                     key={entry.mode}
@@ -760,7 +760,7 @@ export default function ErrorPagesDesignPage() {
                   <div className="choice-group" role="group" aria-label={t('Logo')}>
                     {(
                       [
-                        ['hapm', brand ? msgid('Aus der Darstellung') : msgid('Logo von Tyto')],
+                        ['tyto', brand ? msgid('Aus der Darstellung') : msgid('Logo von Tyto')],
                         ['custom', msgid('Eigenes')],
                         ['none', msgid('Keines')],
                       ] as const
@@ -790,7 +790,7 @@ export default function ErrorPagesDesignPage() {
                   />
 
                   {current.logo.kind === 'custom' && (
-                    <div className="hapm-design-field">
+                    <div className="tyto-design-field">
                       <span className="form-hint">
                         {t('{type}, {bytes} Bytes', {
                           type: LOGO_TYPES[current.logo.mime],

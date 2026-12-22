@@ -12,7 +12,7 @@
  *
  * Gesucht wird die Zone, in der die Domain LIEGT (längster Suffix,
  * `matchZone`), nicht eine Zone dieses Namens: der Assistent kennt
- * `hapm.example.org`, und wer unter `/dns` den Namen eines Dienstes eintippt,
+ * `tyto.example.org`, und wer unter `/dns` den Namen eines Dienstes eintippt,
  * meint dessen Zone.
  *
  * ── Eine Domain, eine Zeile ──
@@ -235,7 +235,7 @@ export async function replaceZoneToken(zoneDocumentId: string, token: string): P
  * ApiError, der ihn nennt, nichts wird überschrieben. Ein vorhandener A/AAAA-Eintrag
  * mit anderem Wert wird ersetzt.
  *
- * `name` ist der volle Name (`hapm.example.org`) oder `@` für die Zone selbst.
+ * `name` ist der volle Name (`tyto.example.org`) oder `@` für die Zone selbst.
  *
  * Ersetzt wird nur die eigene Art: ein AAAA-Eintrag bleibt stehen, wenn eine
  * IPv4-Adresse gesetzt wird, und umgekehrt. Sonst nähme der zweite Aufruf für
@@ -312,7 +312,7 @@ export async function ensureAddressRecord(
         name: fqdn,
         content: address,
         ttl: rules.defaultTtl,
-        comment: 'HAPM',
+        comment: 'Tyto',
         ...direct,
       });
       return { outcome: 'created', type };

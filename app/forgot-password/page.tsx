@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
         <div className="auth-form">
           <p className="auth-hint">{t('Ein neues Passwort setzt dieses Kommando auf dem Server:')}</p>
           <p className="auth-hint">
-            <code>docker exec -it hapm hapm-admin reset-password &lt;{t('e-mail')}&gt;</code>
+            <code>docker exec -it tyto tyto-admin reset-password &lt;{t('e-mail')}&gt;</code>
           </p>
           <div className="alert alert-warning">
             {t('Es schaltet auch den zweiten Faktor des Kontos ab, entfernt seine Passkeys und beendet seine Sitzungen.')}

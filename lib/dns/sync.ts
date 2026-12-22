@@ -186,7 +186,7 @@ export async function ensureProxyRecords(domains: string[]): Promise<HaproxyStep
           content: plan.content,
           ttl: rules.defaultTtl,
           ...(rules.proxy ? { proxied: plan.proxied } : {}),
-          comment: 'HAPM',
+          comment: 'Tyto',
         })
       );
       zones.forget(zone);

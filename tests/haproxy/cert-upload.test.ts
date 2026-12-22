@@ -58,7 +58,7 @@ describe('inspectUpload', () => {
     expect(upload.mainDomain).toBe('app.example.org');
     expect(upload.domains).toEqual(['app.example.org', 'www.example.org']);
     expect(upload.file).toBe('app.example.org.pem');
-    expect(upload.issuer).toBe('HAPM Test CA');
+    expect(upload.issuer).toBe('Tyto Test CA');
     expect(Date.parse(upload.notAfter)).toBe(LEAF_NOT_AFTER);
   });
 
@@ -127,7 +127,7 @@ describe('auf der Platte', () => {
   });
 
   it('liest je Datei nur das erste Zertifikat, nie den Schlüssel', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hapm-certs-'));
+    const dir = mkdtempSync(join(tmpdir(), 'tyto-certs-'));
     try {
       writeFileSync(join(dir, 'app.example.org.pem'), ok(`${LEAF_CERT}\n${CA_CERT}`, LEAF_KEY).pem);
       writeFileSync(join(dir, 'notiz.txt'), 'kein Zertifikat');
@@ -142,7 +142,7 @@ describe('auf der Platte', () => {
   });
 
   it('ein leeres Verzeichnis ergibt eine leere Liste, keinen Fehler', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hapm-certs-'));
+    const dir = mkdtempSync(join(tmpdir(), 'tyto-certs-'));
     try {
       expect(parseCertListing(execFileSync('bash', ['-c', certListingCommand(dir)], { encoding: 'utf8' }))).toEqual([]);
     } finally {
@@ -182,7 +182,7 @@ describe('auf der Platte', () => {
     expect(isPemFileName('_.kunde.example.pem')).toBe(true);
     expect(isPemFileName('../haproxy.cfg')).toBe(false);
     expect(isPemFileName('a/b.pem')).toBe(false);
-    expect(isPemFileName('app.example.org.pem.hapm-removing')).toBe(false);
+    expect(isPemFileName('app.example.org.pem.tyto-removing')).toBe(false);
     expect(isPemFileName('.versteckt.pem')).toBe(false);
   });
 });
@@ -209,24 +209,24 @@ describe('servedFiles', () => {
     renewAt: null,
   };
   const acme = [
-    issued('hapm.example.org'),
+    issued('tyto.example.org'),
     failedWildcard,
     issued('truenas.example.org'),
     issued('unifi.example.org'),
   ];
-  const deployed = ['000-hapm-default.pem', 'hapm.example.org.pem', 'truenas.example.org.pem', 'unifi.example.org.pem'];
+  const deployed = ['000-tyto-default.pem', 'tyto.example.org.pem', 'truenas.example.org.pem', 'unifi.example.org.pem'];
 
   it('ein nie ausgestellter Antrag hat keine Datei und bedient niemanden', () => {
     const files = servedFiles(acme, [], deployed);
-    expect(files.map((f) => f.file)).toEqual(['hapm.example.org.pem', 'truenas.example.org.pem', 'unifi.example.org.pem']);
+    expect(files.map((f) => f.file)).toEqual(['truenas.example.org.pem', 'tyto.example.org.pem', 'unifi.example.org.pem']);
 
     const services = [
-      { id: 'hapm', domains: ['hapm.example.org'] },
+      { id: 'tyto', domains: ['tyto.example.org'] },
       { id: 'truenas_example_org', domains: ['truenas.example.org'] },
       { id: 'unifi_example_org', domains: ['unifi.example.org'] },
     ];
     const use = certificateUse(files, services);
-    expect(files.map((f) => use.get(f)?.map((s) => s.id))).toEqual([['hapm'], ['truenas_example_org'], ['unifi_example_org']]);
+    expect(files.map((f) => use.get(f)?.map((s) => s.id))).toEqual([['truenas_example_org'], ['tyto'], ['unifi_example_org']]);
   });
 
   it('ausgestellt, aber nicht ausgerollt, lädt HAProxy nicht', () => {

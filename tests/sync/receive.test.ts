@@ -130,7 +130,7 @@ describe('ohne den Schlüssel', () => {
     expect(((await other.json()) as { error: string }).error).toBe(body.error);
   });
 
-  it.each([[null], [''], ['v1;x'], ['Bearer hapm_abc']])('weist die Kopfzeile %j ab', async (header) => {
+  it.each([[null], [''], ['v1;x'], ['Bearer tyto_abc']])('weist die Kopfzeile %j ab', async (header) => {
     const res = await raw(header, Buffer.from('irgendwas'));
     expect(res.status).toBe(401);
     expect(state.reports).toBe(0);

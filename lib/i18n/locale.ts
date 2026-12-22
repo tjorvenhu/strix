@@ -17,7 +17,7 @@ export const DEFAULT_LOCALE: Locale = 'de';
  * Das Cookie mit der Wahl. Nicht `httpOnly`: der Umschalter vor der Anmeldung
  * setzt es im Browser. Es trägt nichts, was geheim wäre.
  */
-export const LOCALE_COOKIE = 'hapm-lang';
+export const LOCALE_COOKIE = 'tyto-lang';
 
 /** Ein Jahr. Wer die Sprache einmal wählt, will sie nicht jeden Monat neu wählen. */
 export const LOCALE_COOKIE_MAX_AGE = 365 * 24 * 60 * 60;

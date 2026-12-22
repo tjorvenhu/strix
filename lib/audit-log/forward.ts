@@ -104,10 +104,10 @@ interface Memory {
   onFailing: ((destination: ForwardDestination, since: string, error: string) => void) | null;
 }
 
-const globalMemory = globalThis as unknown as { __hapmAuditForward?: Memory };
+const globalMemory = globalThis as unknown as { __tytoAuditForward?: Memory };
 
 function memory(): Memory {
-  return (globalMemory.__hapmAuditForward ??= {
+  return (globalMemory.__tytoAuditForward ??= {
     running: false,
     runAfter: 0,
     timer: null,
@@ -540,5 +540,5 @@ export function resetForwardingMemory(): void {
   m.syslog?.close();
   m.haproxy.connection?.close();
   setAuditKick(null);
-  globalMemory.__hapmAuditForward = undefined;
+  globalMemory.__tytoAuditForward = undefined;
 }

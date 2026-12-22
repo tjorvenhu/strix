@@ -26,7 +26,7 @@ function report(over: Partial<NodeReport> = {}): NodeReport {
     nodeId: '2'.repeat(32),
     name: 'proxy02',
     role: 'replica',
-    hapmVersion: '0.6.1',
+    tytoVersion: '0.6.1',
     haproxyVersion: '3.2.4',
     exposure: 'public',
     primary: { nodeId: OWN, name: 'proxy01' },
@@ -44,7 +44,7 @@ function meta(over: Partial<BundleMeta['sender']> = {}, skipped: string[] = []):
     seq: 11,
     fingerprint: FINGERPRINT,
     dataFingerprint: DATA,
-    sender: { nodeId: OWN, name: 'proxy01', hapmVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public', ...over },
+    sender: { nodeId: OWN, name: 'proxy01', tytoVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public', ...over },
     roots: ['haproxy', 'acme'],
     skipped,
   };
@@ -88,8 +88,8 @@ describe('was auffällt, ohne zu hindern', () => {
   });
 
   it('verschiedene Fassungen von Tyto und HAProxy', () => {
-    expect(warningsFor(report({ hapmVersion: '0.6.0', haproxyVersion: '3.0.9' }), meta())).toEqual([
-      { code: 'hapm_version', here: '0.6.1', there: '0.6.0' },
+    expect(warningsFor(report({ tytoVersion: '0.6.0', haproxyVersion: '3.0.9' }), meta())).toEqual([
+      { code: 'tyto_version', here: '0.6.1', there: '0.6.0' },
       { code: 'haproxy_version', here: '3.2.4', there: '3.0.9' },
     ]);
   });

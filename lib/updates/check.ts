@@ -68,8 +68,8 @@ function emptyState(component: UpdateComponent): StateData {
 }
 
 /** Tyto selbst: der Digest des eigenen Tags in der Registry gegen den des laufenden Abbilds. */
-async function checkHapm(): Promise<StateData> {
-  const empty = emptyState('hapm');
+async function checkTyto(): Promise<StateData> {
+  const empty = emptyState('tyto');
   const container = ownContainer();
   if (!container) return { ...empty, error: msgid('Tyto läuft nicht in einem Container.') };
 
@@ -108,7 +108,7 @@ async function checkHapm(): Promise<StateData> {
     return { ...base, latestDigest: digest, latestVersion: details?.version ?? null, updateAvailable: true };
   } catch (err) {
     // Die letzte bekannte Auskunft bleibt stehen, der Fehler steht daneben.
-    const before = await previous('hapm');
+    const before = await previous('tyto');
     const stillValid = before && before.currentDigest === base.currentDigest;
     return {
       ...base,
@@ -197,20 +197,20 @@ export function checkUpdates(): Promise<UpdateState[]> {
     try {
       const results = await Promise.all([
         bundledState('haproxy'),
-        checkHapm(),
+        checkTyto(),
         bundledState('acme'),
       ]);
       for (const result of results) await save(result);
       // Nur für Tyto: die übrigen gleicht Tyto selbst an, dafür braucht es keine Mail.
       // Einmal je neuer Fassung, das regelt `notify`. Hält die Prüfung nicht auf und wirft nie.
-      const hapm = results.find((result) => result.component === 'hapm');
-      if (hapm?.updateAvailable === true) {
+      const tyto = results.find((result) => result.component === 'tyto');
+      if (tyto?.updateAvailable === true) {
         void notify({
           type: 'update_available',
-          component: 'hapm',
-          currentVersion: hapm.currentVersion,
-          latestVersion: hapm.latestVersion,
-          latestDigest: hapm.latestDigest,
+          component: 'tyto',
+          currentVersion: tyto.currentVersion,
+          latestVersion: tyto.latestVersion,
+          latestDigest: tyto.latestDigest,
         });
       }
       return readUpdateStates();
@@ -267,7 +267,7 @@ export function settleAfterRuns(
   void checkUpdates().catch(() => undefined);
 }
 
-const ORDER: UpdateComponent[] = ['haproxy', 'hapm', 'acme'];
+const ORDER: UpdateComponent[] = ['haproxy', 'tyto', 'acme'];
 
 export async function readUpdateStates(): Promise<UpdateState[]> {
   const rows = await listAll<UpdateState>(COLLECTIONS.UPDATE_STATE);

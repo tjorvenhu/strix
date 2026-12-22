@@ -24,7 +24,7 @@
  * und nicht gelöscht.
  *
  * **Ein Token gilt für alles unter `/api/internal`**: Reverse-Proxy, Updates,
- * Sicherung, Einstellungen (docs/hapm-api.md). Bereiche oder Scopes je Token
+ * Sicherung, Einstellungen (docs/tyto-api.md). Bereiche oder Scopes je Token
  * gibt es nicht. Was kein Token darf (Geheimnisse, Konten, die Adresse von
  * Tyto), fehlt in der API ganz und steht in docs/mcp.md. Einschränken lässt sich ein Token über die Liste der Adressen,
  * von denen es gelten darf (`lib/ip-allow.ts`); ein leeres Feld heißt dort
@@ -44,10 +44,10 @@ import type { ServiceToken } from './types';
  *
  * Ein Präfix ist kein Schmuck: Secret-Scanner in Git-Hosts und CI erkennen
  * Token an ihrer Form, und ein Token ohne Form fällt beim versehentlichen
- * Commit niemandem auf. Ausgestellte Token tragen es, und Aufrufer erkennen
- * ihre Token daran: es ändert sich deshalb nicht mehr.
+ * Commit niemandem auf. Geprüft wird es nicht: ein früher ausgestelltes Token mit anderem
+ * Präfix gilt weiter.
  */
-const TOKEN_PREFIX = 'hapm_';
+const TOKEN_PREFIX = 'tyto_';
 const TOKEN_BYTES = 32;
 
 /** So viele Zeichen des Klartexts sind später noch sichtbar. */

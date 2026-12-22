@@ -1,5 +1,5 @@
 /**
- * Was der Helfer `hapm-restore` ausführt, und wie Tyto seinen Fortschritt liest.
+ * Was der Helfer `tyto-restore` ausführt, und wie Tyto seinen Fortschritt liest.
  *
  * Rein (kein `lib/db`, kein Docker), damit `tests/backup/restore.test.ts` das
  * Skript mit einer echten Shell über ein Temp-Verzeichnis nachrechnen kann:
@@ -66,7 +66,7 @@ export const RESTORE_FAILURES: Partial<Record<RestoreStep, string>> = {
 };
 
 export const ROLLBACK_INCOMPLETE = msgid(
-  'Das Zurücktauschen ist nicht vollständig gelungen. Die Schritte zeigen, was fehlt. Der alte Stand der Dateien liegt in .hapm-restore-old.'
+  'Das Zurücktauschen ist nicht vollständig gelungen. Die Schritte zeigen, was fehlt. Der alte Stand der Dateien liegt in .tyto-restore-old.'
 );
 
 export const NO_RESULT = msgid('Der Helfer endete ohne Ergebnis. Die Schritte zeigen, wie weit er kam.');
@@ -121,9 +121,9 @@ export const STAGE_SCRIPT = [
 /**
  * Das Zurückspielen. Fester Text, alles Veränderliche kommt aus der Umgebung:
  *
- *  - `RESTORE_HAPM`  Kennung des Tyto-Containers, den der Helfer anhält und startet
+ *  - `RESTORE_TYTO`  Kennung des Tyto-Containers, den der Helfer anhält und startet
  *  - `RESTORE_DATA`, `RESTORE_HAPROXY`, `RESTORE_ACME`  die Ordner (Vorgaben wie im Container)
- *  - `RESTORE_CTL`   wie `hapm-ctl` aufgerufen wird (die Tests setzen eine Attrappe)
+ *  - `RESTORE_CTL`   wie `tyto-ctl` aufgerufen wird (die Tests setzen eine Attrappe)
  *
  * Reihenfolge: erst auspacken und neben die Ordner legen, solange Tyto noch
  * läuft und nichts verändert ist. Dann Tyto anhalten (Postgres läuft weiter),
@@ -131,11 +131,11 @@ export const STAGE_SCRIPT = [
  * Konfiguration mit HAProxy prüfen, HAProxy neu laden, Tyto starten.
  *
  * Getauscht wird innerhalb jedes Volumes: der neue Stand liegt in
- * `.hapm-restore-new`, der alte geht nach `.hapm-restore-old`. Beides sind
+ * `.tyto-restore-new`, der alte geht nach `.tyto-restore-old`. Beides sind
  * Umbenennungen auf demselben Dateisystem. Scheitert etwas, kommt der alte
  * Stand zurück, und war die Datenbank schon ersetzt, wird die Sicherung von
  * unmittelbar vorher eingespielt (`before.sql`). Erst nach einem gelungenen
- * Lauf verschwindet `.hapm-restore-old`; scheitert das Zurücktauschen, bleibt
+ * Lauf verschwindet `.tyto-restore-old`; scheitert das Zurücktauschen, bleibt
  * es liegen, und ein neuer Lauf beginnt nicht, solange es da ist.
  */
 export const RESTORE_SCRIPT = String.raw`set -u
@@ -143,7 +143,7 @@ umask 077
 D="${'$'}{RESTORE_DATA:-/data}"
 H="${'$'}{RESTORE_HAPROXY:-/etc/haproxy}"
 A="${'$'}{RESTORE_ACME:-/root/.acme.sh}"
-CTL="${'$'}{RESTORE_CTL:-node /app/bin/hapm-ctl.mjs}"
+CTL="${'$'}{RESTORE_CTL:-node /app/bin/tyto-ctl.mjs}"
 R="$D/.restore"
 P="$R/progress"
 NEW="$R/new"
@@ -157,14 +157,14 @@ note() {
 move_all() {
   for e in "$1"/* "$1"/.[!.]* "$1"/..?*; do
     [ -e "$e" ] || [ -L "$e" ] || continue
-    case "${'$'}{e##*/}" in .hapm-restore-new|.hapm-restore-old) continue ;; esac
+    case "${'$'}{e##*/}" in .tyto-restore-new|.tyto-restore-old) continue ;; esac
     mv -T -- "$e" "$2/${'$'}{e##*/}" || return 1
   done
   return 0
 }
 
 swap_in() {
-  N="$1/.hapm-restore-new"; O="$1/.hapm-restore-old"
+  N="$1/.tyto-restore-new"; O="$1/.tyto-restore-old"
   mkdir "$O" || return 1
   if ! move_all "$1" "$O"; then move_all "$O" "$1"; rmdir "$O"; return 1; fi
   if ! move_all "$N" "$1"; then move_all "$1" "$N"; move_all "$O" "$1"; rmdir "$O"; return 1; fi
@@ -172,7 +172,7 @@ swap_in() {
 }
 
 swap_back() {
-  N="$1/.hapm-restore-new"; O="$1/.hapm-restore-old"
+  N="$1/.tyto-restore-new"; O="$1/.tyto-restore-old"
   mkdir -p "$N" && move_all "$1" "$N" && move_all "$O" "$1" && rmdir "$O"
 }
 
@@ -191,7 +191,7 @@ secrets_back() {
 finish() {
   note done "$1" "${'$'}{2:-}"
   if [ "$stopped" = 1 ]; then
-    if out=$($CTL start "$RESTORE_HAPM" 2>&1); then note ok start; else note fail start "$out"; fi
+    if out=$($CTL start "$RESTORE_TYTO" 2>&1); then note ok start; else note fail start "$out"; fi
   fi
   if [ "$1" = success ]; then exit 0; fi
   exit 1
@@ -204,7 +204,7 @@ rollback() {
   if [ "$sw_a" = 1 ]; then swap_back "$A" || ok=0; fi
   if [ "$sw_h" = 1 ]; then swap_back "$H" || ok=0; fi
   if [ "$sw_s$sw_a$sw_h" != 000 ]; then
-    if [ "$ok" = 1 ]; then note ok rollback_files; else note fail rollback_files "Der alte Stand liegt in .hapm-restore-old."; fi
+    if [ "$ok" = 1 ]; then note ok rollback_files; else note fail rollback_files "Der alte Stand liegt in .tyto-restore-old."; fi
   fi
   if [ "$db" = 1 ]; then
     if out=$($CTL restore-db "$R/before.sql" --keep-sessions 2>&1); then note ok rollback_database; else note fail rollback_database "$out"; fi
@@ -212,7 +212,7 @@ rollback() {
   if [ "$reload" = 1 ]; then
     if out=$($CTL reload 2>&1); then note ok rollback_reload; else note fail rollback_reload "$out"; fi
   fi
-  rm -rf -- "$NEW" "$H/.hapm-restore-new" "$A/.hapm-restore-new"
+  rm -rf -- "$NEW" "$H/.tyto-restore-new" "$A/.tyto-restore-new"
 }
 
 fail() {
@@ -224,29 +224,29 @@ fail() {
 trap 'fail aborted "Der Helfer wurde beendet."' TERM INT HUP
 
 mkdir -p "$R"
-if [ -z "${'$'}{RESTORE_HAPM:-}" ]; then fail prepare "RESTORE_HAPM fehlt."; fi
+if [ -z "${'$'}{RESTORE_TYTO:-}" ]; then fail prepare "RESTORE_TYTO fehlt."; fi
 
 # 1. Auspacken und neben die Ordner legen. Tyto läuft noch, verändert ist nichts.
-if [ -e "$H/.hapm-restore-old" ] || [ -e "$A/.hapm-restore-old" ] || [ -e "$SO" ]; then
-  note fail prepare "Ein früheres Zurückspielen hat .hapm-restore-old hinterlassen. Bitte von Hand prüfen und entfernen."
+if [ -e "$H/.tyto-restore-old" ] || [ -e "$A/.tyto-restore-old" ] || [ -e "$SO" ]; then
+  note fail prepare "Ein früheres Zurückspielen hat .tyto-restore-old hinterlassen. Bitte von Hand prüfen und entfernen."
   finish error prepare
 fi
-rm -rf -- "$NEW" "$H/.hapm-restore-new" "$A/.hapm-restore-new"
+rm -rf -- "$NEW" "$H/.tyto-restore-new" "$A/.tyto-restore-new"
 if ! out=$(mkdir -p "$NEW" 2>&1 && tar -xzf "$R/archive.tar.gz" -C "$NEW" 2>&1); then fail prepare "$out"; fi
 for f in database.sql data/secrets.json haproxy/haproxy.cfg; do
   [ -f "$NEW/$f" ] || fail prepare "Im Archiv fehlt $f."
 done
 [ -d "$NEW/.acme.sh" ] || fail prepare "Im Archiv fehlt .acme.sh/."
 [ -f "$R/before.sql" ] || fail prepare "Die Sicherung des aktuellen Stands fehlt."
-if ! out=$(mkdir "$H/.hapm-restore-new" 2>&1 && cp -a "$NEW/haproxy/." "$H/.hapm-restore-new/" 2>&1 \
-    && mkdir "$A/.hapm-restore-new" 2>&1 && cp -a "$NEW/.acme.sh/." "$A/.hapm-restore-new/" 2>&1); then
+if ! out=$(mkdir "$H/.tyto-restore-new" 2>&1 && cp -a "$NEW/haproxy/." "$H/.tyto-restore-new/" 2>&1 \
+    && mkdir "$A/.tyto-restore-new" 2>&1 && cp -a "$NEW/.acme.sh/." "$A/.tyto-restore-new/" 2>&1); then
   fail prepare "$out"
 fi
 note ok prepare
 
 # 2. Tyto anhalten: während die Datenbank ersetzt wird, schreibt niemand hinein.
 stopped=1
-if out=$($CTL stop "$RESTORE_HAPM" 2>&1); then note ok stop; else fail stop "$out"; fi
+if out=$($CTL stop "$RESTORE_TYTO" 2>&1); then note ok stop; else fail stop "$out"; fi
 
 # 3. Die Datenbank, in einer Transaktion. Scheitert sie, ist nichts verändert.
 if out=$($CTL restore-db "$NEW/database.sql" 2>&1); then db=1; note ok database; else fail database "$out"; fi
@@ -263,7 +263,7 @@ reload=1
 if out=$($CTL reload 2>&1); then note ok reload "$out"; else fail reload "$out"; fi
 
 # 6. Aufräumen, dann Tyto starten.
-rm -rf -- "$H/.hapm-restore-old" "$A/.hapm-restore-old" "$NEW"
+rm -rf -- "$H/.tyto-restore-old" "$A/.tyto-restore-old" "$NEW"
 rm -f -- "$SO"
 finish success
 `;

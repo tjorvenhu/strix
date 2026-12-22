@@ -24,8 +24,8 @@ export interface BlocklistState {
   error: string | null;
 }
 
-const memory = globalThis as unknown as { __hapmBlocklistErrors?: Map<BlocklistId, string> };
-const errors = () => (memory.__hapmBlocklistErrors ??= new Map());
+const memory = globalThis as unknown as { __tytoBlocklistErrors?: Map<BlocklistId, string> };
+const errors = () => (memory.__tytoBlocklistErrors ??= new Map());
 
 function sourceOf(id: BlocklistId): BlocklistSource {
   const source = BLOCKLIST_SOURCES.find((entry) => entry.id === id);

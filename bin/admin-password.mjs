@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Passwort und Hash für `hapm-admin reset-password`.
+ * Passwort und Hash für `tyto-admin reset-password`.
  *
  * Eine eigene Datei, damit `tests/auth/admin-password.test.ts` prüfen kann, was
  * sonst erst beim nächsten vergessenen Passwort auffiele: dass der

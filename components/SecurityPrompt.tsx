@@ -109,10 +109,10 @@ export default function SecurityPrompt() {
           <p className="security-prompt-lead">
             {t('Tyto läuft jetzt unter seiner Adresse. Sichern Sie das Konto ab:')}
           </p>
-          <div className="hapm-choices">
+          <div className="tyto-choices">
             <button
               type="button"
-              className="hapm-choice"
+              className="tyto-choice"
               disabled={!state.passkeysAvailable}
               data-tooltip={passkeyReason ?? undefined}
               onClick={() => {
@@ -124,14 +124,14 @@ export default function SecurityPrompt() {
               }}
             >
               <KeyRound size={18} strokeWidth={1.5} />
-              <span className="hapm-choice-text">
+              <span className="tyto-choice-text">
                 <strong>{t('Passkey hinterlegen')}</strong>
                 <span>{passkeyReason ?? t('Anmelden mit Fingerabdruck, Gesicht oder Gerätesperre.')}</span>
               </span>
             </button>
             <button
               type="button"
-              className="hapm-choice"
+              className="tyto-choice"
               onClick={() => {
                 setOpen(false);
                 void dismiss();
@@ -139,7 +139,7 @@ export default function SecurityPrompt() {
               }}
             >
               <ShieldCheck size={18} strokeWidth={1.5} />
-              <span className="hapm-choice-text">
+              <span className="tyto-choice-text">
                 <strong>{t('Zweiten Faktor einrichten')}</strong>
                 <span>{t('Ein Code aus einer Authenticator-App zusätzlich zum Passwort.')}</span>
               </span>

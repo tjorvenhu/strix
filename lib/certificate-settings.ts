@@ -18,7 +18,7 @@ import type { CertificateSource, Settings } from './types';
 
 export interface CertificateSettingsInput {
   source: CertificateSource;
-  /** Leer oder `null`: Let's Encrypt (oder `HAPM_ACME_SERVER`). */
+  /** Leer oder `null`: Let's Encrypt (oder `TYTO_ACME_SERVER`). */
   acmeDirectory: string | null;
   httpReachable: boolean;
   /** Nur zur Anmeldung. Leer heißt: ohne External Account Binding. */

@@ -86,8 +86,8 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
     const ok = await confirm({
       title: t('Fehlerseiten neu schreiben?'),
       message: plural(count, {
-        one: '{count} Fehlerdatei wird durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status der Datei bleibt derselbe. Die bisherige Fassung bleibt als .hapm-original daneben liegen.',
-        other: '{count} Fehlerdateien werden durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status jeder Datei bleibt derselbe. Die bisherige Fassung bleibt als .hapm-original daneben liegen.',
+        one: '{count} Fehlerdatei wird durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status der Datei bleibt derselbe. Die bisherige Fassung bleibt als .tyto-original daneben liegen.',
+        other: '{count} Fehlerdateien werden durch die Seite im gespeicherten Design ersetzt, danach lädt HAProxy neu. Der Status jeder Datei bleibt derselbe. Die bisherige Fassung bleibt als .tyto-original daneben liegen.',
       }),
       confirmLabel: t('Schreiben'),
       variant: 'warning',

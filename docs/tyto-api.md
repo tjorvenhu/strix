@@ -22,7 +22,7 @@ hier, die Tabelle dort sagt, welche.
 | `GET /system/haproxy` | der Container von HAProxy; `?logs=1` samt 200 Zeilen Ausgabe |
 | `POST /system/haproxy` | `{ "action": "restart" }`: Neustart, Antwort mit dem Zustand danach |
 | `GET /updates` | Stand je Bestandteil, letzte Läufe, Schalter; `?check=1` prüft vorher |
-| `POST /updates/<component>` | Update von `haproxy`, `hapm` oder `acme` → `{ runId }` |
+| `POST /updates/<component>` | Update von `haproxy`, `tyto` oder `acme` → `{ runId }` |
 | `GET /updates/runs/<id>` | Stand eines Update-Laufs: `status`, `steps`, `log` |
 | `GET /backup` | Einstellungen, Läufe, Archive im Ordner. `settings.encrypted` sagt, ob mit einem Sicherungsschlüssel verschlüsselt wird |
 | `PATCH /backup` | Teil-Patch: `enabled`, `hostPath`, `time`, `keep`. Den Sicherungsschlüssel ändert er nicht |
@@ -68,7 +68,7 @@ Prozess läuft.
 ### `GET /health`
 
 ```bash
-curl -H "Authorization: Bearer hapm_…" https://hapm.example.org/api/internal/health
+curl -H "Authorization: Bearer tyto_…" https://tyto.example.org/api/internal/health
 ```
 
 ```json
@@ -120,40 +120,40 @@ Text im Format von Prometheus (`lib/system/metrics.ts`), nicht die Hülle
 
 ```yaml
 scrape_configs:
-  - job_name: hapm
+  - job_name: tyto
     scheme: https
     metrics_path: /api/internal/metrics
     authorization:
-      credentials: hapm_…
+      credentials: tyto_…
     static_configs:
-      - targets: ['hapm.example.org']
+      - targets: ['tyto.example.org']
 ```
 
 | Metrik | Bedeutung |
 |---|---|
-| `hapm_info{version}` | immer 1 |
-| `hapm_health_status` | Gesamturteil: 0 `ok`, 1 `warn`, 2 `fail` |
-| `hapm_check_status{check,status}` | je Prüfung und Zustand, 1 beim aktuellen |
-| `hapm_docker_up`, `hapm_haproxy_up`, `hapm_scheduler_up`, `hapm_log_follower_connected` | 1 oder 0 |
-| `hapm_container_running{container}`, `hapm_container_restarts{container}`, `hapm_container_start_time_seconds{container}` | HAProxy, mit CrowdSec im Stack auch `crowdsec` und `crowdsec-bouncer` |
-| `hapm_targets{kind}`, `hapm_targets_checked`, `hapm_targets_unhealthy{state}` | Ziele (`service`) und TCP-Weiterleitungen (`stream`), davon `down` und `partial` |
-| `hapm_target_unhealthy{target,kind,state}` | je Ziel ohne oder mit einem Teil der Backends, sonst keine Zeile |
-| `hapm_certificates`, `hapm_certificates_due` | Zertifikate, davon fällig |
-| `hapm_certificate_expiry_timestamp_seconds{domain,source}` | Ablauf je Zertifikat, `source` ist `acme` oder `uploaded` |
-| `hapm_certificate_renewal_ok` | Ergebnis des letzten täglichen Laufs |
-| `hapm_runs_failed`, `hapm_runs_running` | Vorgänge am Reverse-Proxy |
-| `hapm_update_available{component}` | 1, wenn es ein neueres Abbild gibt |
-| `hapm_stats_last_run_timestamp_seconds` | wann die Zähler von HAProxy zuletzt gelesen wurden |
-| `hapm_backup_enabled`, `hapm_backup_last_success_timestamp_seconds`, `hapm_backup_last_run_ok` | Sicherung |
-| `hapm_audit_forward_failing{destination}`, `hapm_audit_forward_backlog{destination}` | Weiterleitung des Protokolls je eingeschaltetem Ziel (`syslog`, `http`) |
-| `hapm_sync_role{role}`, `hapm_sync_peer_reachable{peer}`, `hapm_sync_peer_in_sync{peer}`, `hapm_sync_last_applied_timestamp_seconds` | Abgleich zwischen Knoten: Rolle, je Folgeknoten erreichbar und auf Stand (Hauptknoten), letzter übernommener Stand (Folgeknoten) |
-| `hapm_crowdsec_active_decisions`, `hapm_crowdsec_protected_targets` | CrowdSec, nur wenn der Stack es mitbringt |
+| `tyto_info{version}` | immer 1 |
+| `tyto_health_status` | Gesamturteil: 0 `ok`, 1 `warn`, 2 `fail` |
+| `tyto_check_status{check,status}` | je Prüfung und Zustand, 1 beim aktuellen |
+| `tyto_docker_up`, `tyto_haproxy_up`, `tyto_scheduler_up`, `tyto_log_follower_connected` | 1 oder 0 |
+| `tyto_container_running{container}`, `tyto_container_restarts{container}`, `tyto_container_start_time_seconds{container}` | HAProxy, mit CrowdSec im Stack auch `crowdsec` und `crowdsec-bouncer` |
+| `tyto_targets{kind}`, `tyto_targets_checked`, `tyto_targets_unhealthy{state}` | Ziele (`service`) und TCP-Weiterleitungen (`stream`), davon `down` und `partial` |
+| `tyto_target_unhealthy{target,kind,state}` | je Ziel ohne oder mit einem Teil der Backends, sonst keine Zeile |
+| `tyto_certificates`, `tyto_certificates_due` | Zertifikate, davon fällig |
+| `tyto_certificate_expiry_timestamp_seconds{domain,source}` | Ablauf je Zertifikat, `source` ist `acme` oder `uploaded` |
+| `tyto_certificate_renewal_ok` | Ergebnis des letzten täglichen Laufs |
+| `tyto_runs_failed`, `tyto_runs_running` | Vorgänge am Reverse-Proxy |
+| `tyto_update_available{component}` | 1, wenn es ein neueres Abbild gibt |
+| `tyto_stats_last_run_timestamp_seconds` | wann die Zähler von HAProxy zuletzt gelesen wurden |
+| `tyto_backup_enabled`, `tyto_backup_last_success_timestamp_seconds`, `tyto_backup_last_run_ok` | Sicherung |
+| `tyto_audit_forward_failing{destination}`, `tyto_audit_forward_backlog{destination}` | Weiterleitung des Protokolls je eingeschaltetem Ziel (`syslog`, `http`) |
+| `tyto_sync_role{role}`, `tyto_sync_peer_reachable{peer}`, `tyto_sync_peer_in_sync{peer}`, `tyto_sync_last_applied_timestamp_seconds` | Abgleich zwischen Knoten: Rolle, je Folgeknoten erreichbar und auf Stand (Hauptknoten), letzter übernommener Stand (Folgeknoten) |
+| `tyto_crowdsec_active_decisions`, `tyto_crowdsec_protected_targets` | CrowdSec, nur wenn der Stack es mitbringt |
 
-- **Unbekannt fehlt, statt 0 zu sein.** `hapm_haproxy_up 0` heißt, HAProxy
-  steht. Fehlt die Zeile, war es nicht zu erfahren: dafür `absent(hapm_haproxy_up)`
-  oder `hapm_check_status{status="unknown"} == 1`.
+- **Unbekannt fehlt, statt 0 zu sein.** `tyto_haproxy_up 0` heißt, HAProxy
+  steht. Fehlt die Zeile, war es nicht zu erfahren: dafür `absent(tyto_haproxy_up)`
+  oder `tyto_check_status{status="unknown"} == 1`.
 - Ein Zertifikat, das in 14 Tagen abläuft:
-  `hapm_certificate_expiry_timestamp_seconds - time() < 14 * 86400`.
+  `tyto_certificate_expiry_timestamp_seconds - time() < 14 * 86400`.
 - **Die Zahlen des Verkehrs stehen hier nicht.** Tyto führt davon Minutenwerte
   (`GET /haproxy/stats`). Wer Anfragen und Antwortzeiten in Prometheus will,
   nimmt den Exporter, den HAProxy mitbringt.
@@ -166,9 +166,9 @@ zuerst. Ein SIEM, das nichts verpassen will, liest aufsteigend:
 
 ```bash
 # Erster Abruf: vom Ältesten an (oder ab einem Zeitpunkt mit ?from=).
-curl -H "Authorization: Bearer $KEY" "https://hapm.example.org/api/internal/audit?order=asc&limit=500"
+curl -H "Authorization: Bearer $KEY" "https://tyto.example.org/api/internal/audit?order=asc&limit=500"
 # Jeder weitere: was seit dem letzten cursor dazukam.
-curl -H "Authorization: Bearer $KEY" "https://hapm.example.org/api/internal/audit?after=$CURSOR&limit=500"
+curl -H "Authorization: Bearer $KEY" "https://tyto.example.org/api/internal/audit?after=$CURSOR&limit=500"
 ```
 
 Aufsteigend endet die Antwort anderthalb Sekunden vor jetzt, damit jeder
@@ -180,7 +180,7 @@ eingerichtet.
 
 ## Update von Tyto
 
-`POST /updates/hapm` ersetzt den Container, der die Anfrage beantwortet. Die
+`POST /updates/tyto` ersetzt den Container, der die Anfrage beantwortet. Die
 Antwort mit `runId` kommt noch, danach ist die API etwa eine Minute nicht
 erreichbar. Der alte Prozess übergibt an einen Helfer und schließt den Lauf
 nicht; der neue Container schließt ihn beim Start (`reconcileUpdateRuns` in

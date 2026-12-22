@@ -224,10 +224,10 @@ interface Props {
 
 /** Ausgeschrieben, damit `tests/ui/css-classes.test.ts` jede Klasse findet. */
 const DNS_STATE_CLASS = {
-  matches: 'hapm-dns-state is-matches',
-  elsewhere: 'hapm-dns-state is-elsewhere',
-  unresolved: 'hapm-dns-state is-unresolved',
-  unknown: 'hapm-dns-state is-unknown',
+  matches: 'tyto-dns-state is-matches',
+  elsewhere: 'tyto-dns-state is-elsewhere',
+  unresolved: 'tyto-dns-state is-unresolved',
+  unknown: 'tyto-dns-state is-unknown',
 } as const;
 
 export default function ServiceFormModal({
@@ -463,7 +463,7 @@ export default function ServiceFormModal({
     if (value === '' || !effectiveLocked.includes(value)) return null;
     return (
       <span
-        className="hapm-row-mark"
+        className="tyto-row-mark"
         data-tooltip-pos="left"
         data-tooltip={
           t(access === 'password' ? 'Mit Passwort gesperrt, siehe Zugriff' : 'Nur für Admin-IPs, siehe Zugriff')
@@ -1220,13 +1220,13 @@ export default function ServiceFormModal({
                         <div className="form-section-sub">{t('Worauf jede Domain zeigt, und ob Tyto den Eintrag setzt.')}</div>
                       </div>
                     </div>
-                    <div className="form-list hapm-dns-rows">
+                    <div className="form-list tyto-dns-rows">
                       {dnsPending.map((domain) => (
                         <div className="form-list-row" key={domain}>
-                          <span className="hapm-dns-state is-checking">
+                          <span className="tyto-dns-state is-checking">
                             <Loader2 size={16} className="spin" />
                           </span>
-                          <span className="hapm-dns-text">
+                          <span className="tyto-dns-text">
                             <strong>{domain}</strong>
                             <span className="form-hint">{t('DNS wird abgefragt…')}</span>
                           </span>
@@ -1247,7 +1247,7 @@ export default function ServiceFormModal({
                                   <CircleAlert size={16} />
                                 )}
                               </span>
-                              <span className="hapm-dns-text">
+                              <span className="tyto-dns-text">
                                 <strong>{match.domain}</strong>
                                 {resolution && <span className="form-hint">{resolution}</span>}
                               </span>
@@ -1304,7 +1304,7 @@ export default function ServiceFormModal({
                             <span className={settled ? DNS_STATE_CLASS.matches : locked ? DNS_STATE_CLASS.elsewhere : DNS_STATE_CLASS.unresolved}>
                               {settled ? <CircleCheck size={16} /> : locked ? <CircleAlert size={16} /> : <CircleDashed size={16} />}
                             </span>
-                            <span className="hapm-dns-text">
+                            <span className="tyto-dns-text">
                               <strong>{match.domain}</strong>
                               <span className="form-hint">{[resolution, state].filter(Boolean).join(' ')}</span>
                             </span>
@@ -2304,7 +2304,7 @@ export default function ServiceFormModal({
                           })}
                         </div>
                       )}
-                      <div className="hapm-inline-actions">
+                      <div className="tyto-inline-actions">
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"

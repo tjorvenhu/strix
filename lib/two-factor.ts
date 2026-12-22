@@ -29,7 +29,7 @@
  * lassen sich neue erzeugen, die alten gelten dann nicht mehr.
  *
  * Wer App und Codes verliert, braucht den Zugang zum Server
- * (`hapm-admin reset-password`).
+ * (`tyto-admin reset-password`).
  *
  * ── Ein Code aus der App gilt einmal ──
  *
@@ -70,7 +70,7 @@ import { findRecoveryCode, generateRecoveryCodes, hashRecoveryCode } from './rec
 import { COLLECTIONS, type TwoFactorConfig } from './types';
 import { assertDataWritable } from './sync/role';
 
-const COOKIE_NAME = 'hapm_2fa';
+const COOKIE_NAME = 'tyto_2fa';
 
 /**
  * 24 Stunden, bewusst kürzer als die Sitzung (eine Woche, bei Nutzung länger).

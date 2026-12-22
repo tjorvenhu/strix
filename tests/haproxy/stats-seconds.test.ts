@@ -224,8 +224,8 @@ describe('askStatsSocket', () => {
   // Unter Windows ist ein Pfad für `listen` eine Named Pipe, unter Linux ein Unix-Socket.
   const socketPath = () =>
     process.platform === 'win32'
-      ? `\\\\.\\pipe\\hapm-test-${process.pid}-${Math.random().toString(36).slice(2)}`
-      : path.join(os.tmpdir(), `hapm-test-${process.pid}-${Math.random().toString(36).slice(2)}.sock`);
+      ? `\\\\.\\pipe\\tyto-test-${process.pid}-${Math.random().toString(36).slice(2)}`
+      : path.join(os.tmpdir(), `tyto-test-${process.pid}-${Math.random().toString(36).slice(2)}.sock`);
 
   it('schickt das Kommando und liest bis HAProxy die Verbindung schließt', async () => {
     const where = socketPath();

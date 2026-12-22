@@ -97,7 +97,7 @@ export function csvEntry(entry: AuditEntry, t: Translator['t'], delimiter: strin
 
 export function exportFileName(format: ExportFormat, now: Date = new Date()): string {
   const stamp = now.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-  return `hapm-protokoll-${stamp}.${format === 'csv' ? 'csv' : 'jsonl'}`;
+  return `tyto-protokoll-${stamp}.${format === 'csv' ? 'csv' : 'jsonl'}`;
 }
 
 export const EXPORT_CONTENT_TYPES: Record<ExportFormat, string> = {

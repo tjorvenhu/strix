@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BASE = process.env.HAPM_URL || 'http://localhost:7080';
+const BASE = process.env.TYTO_URL || 'http://localhost:7080';
 const STATE = path.join(path.dirname(fileURLToPath(import.meta.url)), '.session.json');
-const EMAIL = process.env.HAPM_EMAIL || 'admin@hapmtest.example';
-const PASSWORD = process.env.HAPM_PASSWORD || 'Geheim-Passwort-2026';
+const EMAIL = process.env.TYTO_EMAIL || 'admin@tytotest.example';
+const PASSWORD = process.env.TYTO_PASSWORD || 'Geheim-Passwort-2026';
 
 async function login() {
   const res = await fetch(`${BASE}/api/auth/login`, {

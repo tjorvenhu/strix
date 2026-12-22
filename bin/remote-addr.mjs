@@ -8,7 +8,7 @@
  * dann als Auskunft, wenn ein eigener Proxy sie gesetzt hat.
  *
  * Deshalb trägt jede Anfrage hier ihre echte Gegenstelle in
- * `x-hapm-remote-addr` ein. Ein mitgeschickter Wert wird überschrieben.
+ * `x-tyto-remote-addr` ein. Ein mitgeschickter Wert wird überschrieben.
  * `getClientIP` (`lib/audit.ts`) entscheidet damit: kommt die Anfrage von
  * 127.0.0.1, hat sie das eigene HAProxy weitergereicht, und sein
  * `X-Forwarded-For` gilt. Kommt sie von woanders, ist die Gegenstelle selbst
@@ -18,9 +18,11 @@
  * API-Schlüssels an Adressen.
  */
 
+// Der Vorlader läuft vor dem Server: so gelten alte Variablen, bevor jemand sie liest.
+import './legacy-name.mjs';
 import http from 'node:http';
 
-export const REMOTE_ADDR_HEADER = 'x-hapm-remote-addr';
+export const REMOTE_ADDR_HEADER = 'x-tyto-remote-addr';
 
 const emit = http.Server.prototype.emit;
 

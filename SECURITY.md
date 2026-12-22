@@ -17,7 +17,7 @@ nach der Behebung wird die Lücke gemeinsam veröffentlicht.
 
 ## Unterstützte Fassungen
 
-Behoben wird in der jeweils neuesten Fassung (`ghcr.io/tjorvenhu/hapm:latest`
+Behoben wird in der jeweils neuesten Fassung (`ghcr.io/tjorvenhu/tyto:latest`
 und das neueste Tag). Ältere Fassungen bekommen keine eigenen Korrekturen.
 Aktualisieren lässt sich Tyto unter „Updates“ mit einem Klick.
 
@@ -50,7 +50,7 @@ issue will be disclosed together once it is fixed.
 
 ### Supported versions
 
-Fixes go into the latest version (`ghcr.io/tjorvenhu/hapm:latest` and the
+Fixes go into the latest version (`ghcr.io/tjorvenhu/tyto:latest` and the
 newest tag). Older versions do not receive separate fixes.
 
 ### By design

@@ -133,7 +133,7 @@ function record(patch: Partial<DnsRecord>): DnsRecord {
   return {
     id: `r-${Math.random()}`,
     type: 'A',
-    name: 'hapm.example.org',
+    name: 'tyto.example.org',
     content: '203.0.113.10',
     ttl: null,
     proxied: false,
@@ -188,7 +188,7 @@ describe('connectZone', () => {
   it('richtet die Zone ein, in der die Domain liegt, und legt den Token verschlüsselt ab', async () => {
     providers.hetzner.tokens.set('geheim', [seen('42', 'example.org'), seen('43', 'example.net')]);
 
-    const result = await connectZone({ provider: 'hetzner', domain: 'hapm.example.org', token: ' geheim ' });
+    const result = await connectZone({ provider: 'hetzner', domain: 'tyto.example.org', token: ' geheim ' });
 
     expect(result.created).toBe(true);
     expect(result.delegated).toBe(true);
@@ -357,26 +357,26 @@ describe('replaceZoneToken', () => {
 describe('ensureAddressRecord', () => {
   it('sagt dem Anbieter, um welchen Namen es geht', async () => {
     const id = await zoneWith('rfc2136', []);
-    await ensureAddressRecord(id, { name: 'HAPM.example.org', address: '203.0.113.10' });
+    await ensureAddressRecord(id, { name: 'Tyto.example.org', address: '203.0.113.10' });
     // Ein Nameserver über RFC 2136 liest nur, was unter den genannten Namen steht.
-    expect(providers.rfc2136.names).toEqual([['hapm.example.org']]);
+    expect(providers.rfc2136.names).toEqual([['tyto.example.org']]);
   });
 
   it('legt den Eintrag an, wenn unter dem Namen nichts steht', async () => {
     const id = await zoneWith('hetzner', []);
 
-    const result = await ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' });
+    const result = await ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' });
 
     expect(result).toEqual({ outcome: 'created', type: 'A' });
     expect(providers.hetzner.records.get('zone-1')).toMatchObject([
       // Die Vorgabe der Zone und kein `proxied`: beides kennt Hetzner nicht anders.
-      { type: 'A', name: 'hapm.example.org', content: '203.0.113.10', ttl: null, comment: 'HAPM' },
+      { type: 'A', name: 'tyto.example.org', content: '203.0.113.10', ttl: null, comment: 'Tyto' },
     ]);
   });
 
   it('nimmt für eine IPv6-Adresse einen AAAA-Eintrag', async () => {
     const id = await zoneWith('hetzner', []);
-    expect(await ensureAddressRecord(id, { name: 'hapm.example.org', address: '2001:db8::1' })).toEqual({
+    expect(await ensureAddressRecord(id, { name: 'tyto.example.org', address: '2001:db8::1' })).toEqual({
       outcome: 'created',
       type: 'AAAA',
     });
@@ -384,20 +384,20 @@ describe('ensureAddressRecord', () => {
 
   it('legt bei Cloudflare ohne Proxy und mit automatischer TTL an', async () => {
     const id = await zoneWith('cloudflare', []);
-    await ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' });
+    await ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' });
     expect(providers.cloudflare.records.get('zone-1')).toMatchObject([{ proxied: false, ttl: 1 }]);
   });
 
   it('behandelt eine Zeile ohne Anbieter als Cloudflare', async () => {
     const id = await zoneWith(undefined, []);
-    await ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' });
-    expect(providers.cloudflare.calls).toEqual(['listRecords', 'create A hapm.example.org 203.0.113.10']);
+    await ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' });
+    expect(providers.cloudflare.calls).toEqual(['listRecords', 'create A tyto.example.org 203.0.113.10']);
     expect(providers.hetzner.calls).toEqual([]);
   });
 
   it('lässt stehen, was schon stimmt', async () => {
     const id = await zoneWith('hetzner', [record({})]);
-    expect(await ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' })).toEqual({
+    expect(await ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' })).toEqual({
       outcome: 'unchanged',
       type: 'A',
     });
@@ -407,14 +407,14 @@ describe('ensureAddressRecord', () => {
   it('erkennt dieselbe IPv6-Adresse in anderer Schreibweise', async () => {
     const id = await zoneWith('hetzner', [record({ type: 'AAAA', content: '2001:0db8:0:0:0:0:0:1' })]);
     expect(
-      (await ensureAddressRecord(id, { name: 'hapm.example.org', address: '2001:db8::1' })).outcome
+      (await ensureAddressRecord(id, { name: 'tyto.example.org', address: '2001:db8::1' })).outcome
     ).toBe('unchanged');
   });
 
   it('ersetzt einen Eintrag derselben Art mit anderem Wert und behält dessen TTL', async () => {
     const id = await zoneWith('hetzner', [record({ content: '198.51.100.7', ttl: 300, comment: 'alt' })]);
 
-    const result = await ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' });
+    const result = await ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' });
 
     expect(result).toEqual({ outcome: 'updated', type: 'A' });
     expect(providers.hetzner.records.get('zone-1')).toMatchObject([
@@ -428,7 +428,7 @@ describe('ensureAddressRecord', () => {
       record({ content: '203.0.113.10' }),
     ]);
 
-    const result = await ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' });
+    const result = await ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' });
 
     expect(result.outcome).toBe('updated');
     expect(providers.hetzner.calls).toEqual(['listRecords', 'delete A 198.51.100.7']);
@@ -437,7 +437,7 @@ describe('ensureAddressRecord', () => {
 
   it('nimmt bei Cloudflare den Proxy von einem Eintrag, der sonst stimmt', async () => {
     const id = await zoneWith('cloudflare', [record({ proxied: true, ttl: 1 })]);
-    expect((await ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' })).outcome).toBe(
+    expect((await ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' })).outcome).toBe(
       'updated'
     );
     expect(providers.cloudflare.records.get('zone-1')).toMatchObject([{ proxied: false }]);
@@ -450,9 +450,9 @@ describe('ensureAddressRecord', () => {
       record({ name: 'www.example.org', content: '198.51.100.7' }),
     ]);
 
-    await ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' });
+    await ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' });
 
-    expect(providers.hetzner.calls).toEqual(['listRecords', 'create A hapm.example.org 203.0.113.10']);
+    expect(providers.hetzner.calls).toEqual(['listRecords', 'create A tyto.example.org 203.0.113.10']);
     expect(providers.hetzner.records.get('zone-1')).toHaveLength(4);
   });
 
@@ -460,7 +460,7 @@ describe('ensureAddressRecord', () => {
     const id = await zoneWith('hetzner', [record({ type: 'CNAME', content: 'example.org' })]);
 
     await expect(
-      ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' })
+      ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' })
     ).rejects.toThrow(/CNAME-Eintrag auf example\.org.*nicht angefasst/);
     expect(providers.hetzner.calls).toEqual(['listRecords']);
     // Ein Eintrag im Weg ist eine Auskunft über den Namen, kein Fehler der Zone.
@@ -470,7 +470,7 @@ describe('ensureAddressRecord', () => {
   it('fasst einen Eintrag nicht an, den der Anbieter gesperrt hat', async () => {
     const id = await zoneWith('hetzner', [record({ content: '198.51.100.7', locked: true })]);
     await expect(
-      ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' })
+      ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' })
     ).rejects.toThrow(/nicht ändern lässt/);
     expect(providers.hetzner.calls).toEqual(['listRecords']);
   });
@@ -483,10 +483,10 @@ describe('ensureAddressRecord', () => {
 
   it('weist ab, was keine Adresse ist oder nicht in der Zone liegt', async () => {
     const id = await zoneWith('hetzner', []);
-    await expect(ensureAddressRecord(id, { name: 'hapm.example.org', address: 'example.net' })).rejects.toThrow(
+    await expect(ensureAddressRecord(id, { name: 'tyto.example.org', address: 'example.net' })).rejects.toThrow(
       /IPv4- oder IPv6-Adresse/
     );
-    await expect(ensureAddressRecord(id, { name: 'hapm.example.net', address: '203.0.113.10' })).rejects.toThrow(
+    await expect(ensureAddressRecord(id, { name: 'tyto.example.net', address: '203.0.113.10' })).rejects.toThrow(
       /liegt nicht in der Zone example\.org/
     );
     expect(providers.hetzner.calls).toEqual([]);
@@ -499,14 +499,14 @@ describe('ensureAddressRecord', () => {
     };
 
     await expect(
-      ensureAddressRecord(id, { name: 'hapm.example.org', address: '203.0.113.10' })
+      ensureAddressRecord(id, { name: 'tyto.example.org', address: '203.0.113.10' })
     ).rejects.toThrow(/nicht erreichbar/);
     expect(rowsOf(ZONES)[0]).toMatchObject({ status: 'error', lastError: 'Hetzner ist nicht erreichbar.' });
   });
 
   it('meldet eine Zone, die hier nicht eingerichtet ist', async () => {
     await expect(
-      ensureAddressRecord('gibt-es-nicht', { name: 'hapm.example.org', address: '203.0.113.10' })
+      ensureAddressRecord('gibt-es-nicht', { name: 'tyto.example.org', address: '203.0.113.10' })
     ).rejects.toThrow(/nicht eingerichtet/);
   });
 });

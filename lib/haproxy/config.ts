@@ -56,8 +56,7 @@ export const HAPROXY_CERT_DIR = '/etc/haproxy/certs';
  * Der Name im Marker ist die Kennung. Beschriftung (`scopeLabel`) und
  * Adressteil (`scopeSlug`) werden daraus abgeleitet und nirgends gespeichert:
  * `INTERNE-TOOLS` heißt „Interne Tools" und steht unter
- * `/reverse-proxy/interne-tools`. Nur das Wort `HAPM` behält seine
- * Großbuchstaben.
+ * `/reverse-proxy/interne-tools`.
  */
 export type HaproxyScope = string;
 
@@ -71,13 +70,7 @@ export function scopeLabel(name: string): string {
   return name
     .split(/[_-]+/)
     .filter(Boolean)
-    .map((word) =>
-      // Die eine Ausnahme: Tyto ist der Name des Produkts und eine Abkürzung,
-      // und die Einrichtung legt eine Gruppe dieses Namens an.
-      word.toLowerCase() === 'hapm'
-        ? 'HAPM'
-        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-    )
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
 }
 
@@ -511,7 +504,7 @@ export const BALANCE_HINTS: Record<HaproxyBalance, string> = {
  * niemand eine andere Antwort hat. `__Host-` scheidet aus: das Präfix verlangt
  * `Path=/` ohne `Domain`, und HAProxy setzt beides nicht.
  */
-export const STICKY_COOKIE = 'HAPMSRV';
+export const STICKY_COOKIE = 'TYTOSRV';
 
 /**
  * Die Zeile, die die Sitzungsbindung anschaltet.
@@ -826,7 +819,7 @@ export interface HaproxyBackendServer {
  * Proxmox oder TrueNAS), `verify` HTTPS mit Prüfung gegen die CAs des Systems
  * (`ssl verify required ca-file @system-ca`), `ca:<name>` HTTPS mit Prüfung
  * gegen eine hinterlegte Zertifizierungsstelle
- * (`ssl verify required ca-file /etc/haproxy/hapm-ca/<name>.pem`, siehe
+ * (`ssl verify required ca-file /etc/haproxy/tyto-ca/<name>.pem`, siehe
  * `lib/haproxy/backend-ca.ts`).
  *
  * EIN Feld und nicht zwei Schalter: „prüfen ohne HTTPS" gibt es nicht, und ein
@@ -850,9 +843,9 @@ export type BackendTlsKind = (typeof BACKEND_TLS_KINDS)[number];
 /**
  * Wo die hinterlegten Zertifizierungsstellen liegen. Der Ordner steht in jeder
  * server-Zeile, die eine benutzt, und wird von dort zurückgelesen: er ändert
- * sich nicht mehr (feste Kennung wie `/etc/haproxy/hapm-lock`).
+ * sich nicht mehr (feste Kennung wie `/etc/haproxy/tyto-lock`).
  */
-export const BACKEND_CA_DIR = '/etc/haproxy/hapm-ca';
+export const BACKEND_CA_DIR = '/etc/haproxy/tyto-ca';
 
 /**
  * Der Name einer Zertifizierungsstelle: Kleinbuchstaben, Ziffern und
@@ -2878,14 +2871,14 @@ export type PasswordLockInput = PasswordLock | typeof KEEP_PASSWORD | typeof INH
 
 /** Wo die drei Seiten der Abfrage auf der Maschine liegen. HAProxy liest sie
  *  beim Laden der Konfiguration ein, nicht bei jeder Anfrage. */
-export const LOCK_PAGE_DIR = '/etc/haproxy/hapm-lock';
+export const LOCK_PAGE_DIR = '/etc/haproxy/tyto-lock';
 export const LOCK_PAGE_FILES = {
   ask: 'lock.html',
   wrong: 'lock-wrong.html',
   throttled: 'lock-throttled.html',
 } as const;
 /** Der Name des Passwortfelds im Formular der Seite. */
-export const LOCK_FIELD = 'hapm_lock_password';
+export const LOCK_FIELD = 'tyto_lock_password';
 /** Wie lange der Cookie gilt: 30 Tage, in Sekunden. */
 export const LOCK_COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
 /** Wie viele Eingaben eine Adresse in zehn Minuten hat, bevor 429 kommt. */
@@ -2904,7 +2897,7 @@ export function passAclFor(id: string): string {
 }
 
 export function lockCookieFor(id: string): string {
-  return `hapm_lock_${id}`;
+  return `tyto_lock_${id}`;
 }
 
 const LOCK_SALT = /^[0-9a-f]{32}$/;
@@ -3207,9 +3200,9 @@ export interface ShieldContext {
  */
 
 export const PROTECTION_MARKER = '# Zugriffsschutz';
-export const BLOCKED_IPS_ACL = 'hapm_blocked_ips';
-export const BLOCKED_COUNTRIES_ACL = 'hapm_blocked_countries';
-export const GEO_BLOCK_DIR = '/etc/haproxy/hapm-geo';
+export const BLOCKED_IPS_ACL = 'tyto_blocked_ips';
+export const BLOCKED_COUNTRIES_ACL = 'tyto_blocked_countries';
+export const GEO_BLOCK_DIR = '/etc/haproxy/tyto-geo';
 
 export const RATE_PERIODS = ['10s', '1m', '10m'] as const;
 export type RatePeriod = (typeof RATE_PERIODS)[number];
@@ -3553,7 +3546,7 @@ export function syncShield(
 
   const lines = text.split('\n');
   const counts = (state.ban && state.probes === 'block') || state.guard;
-  if (counts && lines.some((line) => /\btrack-sc0\b/.test(line) && !/\bhapm_(bans|watch|caught)\b/.test(line))) {
+  if (counts && lines.some((line) => /\btrack-sc0\b/.test(line) && !/\btyto_(bans|watch|caught)\b/.test(line))) {
     throw new HaproxyConfigError(
       msg('In {file} zählt schon eine eigene Regel über track-sc0. Sperren auf Zeit brauchen diesen Zähler.', {
         file: HAPROXY_CFG,

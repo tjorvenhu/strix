@@ -141,7 +141,7 @@ Marke stehen.
   (Ereignis `audit_forward_failed`, abschaltbar unter „Benachrichtigungen").
 - **Der Anstoß hängt nicht an `lib/audit.ts`.** `kick.ts` hält nur einen Platz
   für eine Funktion, die der Scheduler beim Start einträgt
-  (`startAuditForwarding`). Ohne ihn (Tests, `hapm-admin`) stößt ein Eintrag
+  (`startAuditForwarding`). Ohne ihn (Tests, `tyto-admin`) stößt ein Eintrag
   nichts an. Sonst lüde jede Datei, die `logAudit` ruft, Netz und
   Verschlüsselung mit.
 - **Ein Zeitgeber, kein verlorener Anstoß.** Kommt ein Anstoß, während ein
@@ -159,14 +159,14 @@ steht, auch wenn das Ziel nicht eingeschaltet ist.
 Nachrichten nach RFC 5424 über UDP, TCP oder TLS:
 
 ```
-<134>1 2026-11-26T08:15:30.123Z proxy01 hapm - login - {"source":"hapm","host":"proxy01","id":"…","action":"login",…}
+<134>1 2026-11-26T08:15:30.123Z proxy01 tyto - login - {"source":"tyto","host":"proxy01","id":"…","action":"login",…}
 ```
 
 - **Priorität:** die gewählte Facility (`auth`, `authpriv`, `daemon`,
   `audit`, `local0` bis `local7`), Dringlichkeit `info`, bei einem Fehlschlag
   `warning`.
-- **Kopf:** Hostname ist `HAPM_NODE_NAME`, sonst der Name des Servers.
-  APP-NAME ist einstellbar (Vorgabe `hapm`), MSGID ist der Name der Handlung.
+- **Kopf:** Hostname ist `TYTO_NODE_NAME`, sonst der Name des Servers.
+  APP-NAME ist einstellbar (Vorgabe `tyto`), MSGID ist der Name der Handlung.
   Im Kopf steht nur druckbares ASCII.
 - **Keine strukturierten Daten:** RFC 5424 verlangt für eigene Elemente eine
   bei der IANA eingetragene Nummer, Tyto hat keine. Die Felder stehen als JSON
@@ -206,7 +206,7 @@ JSON per POST. Zugestellt heißt: der Endpunkt antwortet mit 2xx.
   und `host`. Scheitert der dritte von fünf, steht die Marke hinter dem
   zweiten.
 - **Splunk HEC:** für `/services/collector/event`. Ein Stapel in einem Rumpf,
-  je Zeile `{ time, host, source, sourcetype: "hapm:audit", event }`.
+  je Zeile `{ time, host, source, sourcetype: "tyto:audit", event }`.
 - **Eine Kopfzeile mit Geheimnis:** Name und Wert sind frei, also
   `Authorization: Splunk <Token>` ebenso wie `Authorization: Bearer <Token>`
   oder `X-Api-Key`. Der Wert liegt verschlüsselt in der Zeile der

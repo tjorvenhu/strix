@@ -20,12 +20,12 @@ import { TRUST_SYNC } from './haproxy/dns-credentials';
 
 export const ACME_HOME = '/root/.acme.sh';
 export const ACME = `${ACME_HOME}/acme.sh`;
-const ACME_SOURCE = process.env.HAPM_ACME_SOURCE || '/opt/acme.sh';
+const ACME_SOURCE = process.env.TYTO_ACME_SOURCE || '/opt/acme.sh';
 
 /**
  * Die Vorgabe für die Zertifizierungsstelle, wenn unter „Allgemein" kein
  * eigener ACME-Server eingestellt ist: ein Name, den acme.sh kennt
- * (`letsencrypt`, `letsencrypt_test`, `zerossl`) aus `HAPM_ACME_SERVER`, sonst
+ * (`letsencrypt`, `letsencrypt_test`, `zerossl`) aus `TYTO_ACME_SERVER`, sonst
  * Let's Encrypt. `letsencrypt_test` ist der Weg, Tyto auszuprobieren, ohne das
  * Kontingent von Let's Encrypt anzufassen.
  *
@@ -33,7 +33,7 @@ const ACME_SOURCE = process.env.HAPM_ACME_SOURCE || '/opt/acme.sh';
  * `lib/settings.ts`: dort steht die Einstellung vor der Umgebung.
  */
 export function acmeServer(): string {
-  return process.env.HAPM_ACME_SERVER?.trim() || DEFAULT_ACME_SERVER;
+  return process.env.TYTO_ACME_SERVER?.trim() || DEFAULT_ACME_SERVER;
 }
 
 export interface AcmeStatus {

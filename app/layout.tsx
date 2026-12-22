@@ -10,7 +10,7 @@ import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import { loadBrandingSafe } from '@/lib/branding/store';
 import { brandingStyle, faviconHref, publicBranding } from '@/lib/branding/branding';
 import './globals.css';
-import './hapm.css';
+import './tyto.css';
 import './branding.css';
 // Flaggen als SVG: Emoji-Flaggen zeigt Windows nur als Buchstabenpaar.
 import 'flag-icons/css/flag-icons.min.css';
@@ -59,7 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} className={inter.variable} data-theme={theme === 'system' ? undefined : theme}>
       <head>
-        {style && <style id="hapm-branding" dangerouslySetInnerHTML={{ __html: style }} />}
+        {style && <style id="tyto-branding" dangerouslySetInnerHTML={{ __html: style }} />}
         {favicon ? (
           <>
             <link rel="icon" href={favicon} />

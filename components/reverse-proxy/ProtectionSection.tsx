@@ -184,12 +184,12 @@ export default function ProtectionSection({
             {[...value.blockedCountries]
               .sort((a, b) => countryName(a, locale).localeCompare(countryName(b, locale), locale))
               .map((code) => (
-              <span className="entity-card-tag hapm-country-chip" key={code} data-tooltip={code}>
+              <span className="entity-card-tag tyto-country-chip" key={code} data-tooltip={code}>
                 <CountryFlag code={code} />
                 <span>{countryName(code, locale)}</span>
                 <button
                   type="button"
-                  className="hapm-chip-remove"
+                  className="tyto-chip-remove"
                   aria-label={t('{country} entfernen', { country: countryName(code, locale) })}
                   onClick={() =>
                     onChange({ ...value, blockedCountries: value.blockedCountries.filter((c) => c !== code) })

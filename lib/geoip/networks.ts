@@ -1,6 +1,6 @@
 /**
  * Aus der Länder-Tabelle die Netze eines Landes machen, für die Ländersperre
- * in HAProxy (`acl hapm_blocked_countries src -f /etc/haproxy/hapm-geo/XX.lst`).
+ * in HAProxy (`acl tyto_blocked_countries src -f /etc/haproxy/tyto-geo/XX.lst`).
  *
  * Rein wie `./format.ts`, damit der Test ohne Datenbank nachrechnen kann.
  *

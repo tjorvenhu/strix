@@ -51,8 +51,8 @@ export const ROOT_DIRS: Record<RootName, string> = {
 };
 
 /** Wo ein neuer Stand liegt, bevor er getauscht wird, und wohin der alte geht. */
-export const STAGE_NEW = '.hapm-sync-new';
-export const STAGE_OLD = '.hapm-sync-old';
+export const STAGE_NEW = '.tyto-sync-new';
+export const STAGE_OLD = '.tyto-sync-old';
 
 /**
  * Was nicht übertragen wird. Geprüft wird der Pfad unter dem Ordner, mit `/`
@@ -61,9 +61,9 @@ export const STAGE_OLD = '.hapm-sync-old';
 export const EXCLUDED: Record<RootName, readonly { pattern: RegExp; reason: string }[]> = {
   haproxy: [
     { pattern: /^haproxy\.cfg\.backup-[^/]*$/, reason: 'Sicherungskopien, die jeder Schreibvorgang anlegt' },
-    { pattern: /(^|\/)[^/]*\.hapm-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
-    { pattern: /^[^/]*\.hapm-previous$/, reason: 'Zwischenstände beim Hochladen und Entfernen von Zertifikaten' },
-    { pattern: /^\.hapm-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
+    { pattern: /(^|\/)[^/]*\.tyto-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
+    { pattern: /^[^/]*\.tyto-previous$/, reason: 'Zwischenstände beim Hochladen und Entfernen von Zertifikaten' },
+    { pattern: /^\.tyto-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
   ],
   acme: [
     // Das Programm installiert und aktualisiert jeder Knoten selbst
@@ -71,8 +71,8 @@ export const EXCLUDED: Record<RootName, readonly { pattern: RegExp; reason: stri
     // Fassung von hier zurück, und umgekehrt führt Tyto diese Dateien als root aus.
     { pattern: /^(acme\.sh|acme\.sh\.env|dnsapi|deploy|notify)$/, reason: 'acme.sh selbst, je Knoten installiert' },
     { pattern: /^http\.header$/, reason: 'Arbeitsdatei von acme.sh' },
-    { pattern: /(^|\/)[^/]*\.hapm-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
-    { pattern: /^\.hapm-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
+    { pattern: /(^|\/)[^/]*\.tyto-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
+    { pattern: /^\.tyto-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
   ],
 };
 
@@ -104,7 +104,7 @@ export interface BundleEntry {
 export interface BundleSender {
   nodeId: string;
   name: string;
-  hapmVersion: string;
+  tytoVersion: string;
   haproxyVersion: string | null;
   exposure: string;
 }

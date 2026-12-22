@@ -39,7 +39,7 @@ const FILE_KEY = 'a'.repeat(64);
 let root: string;
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-archive-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-archive-'));
 });
 
 afterEach(() => {
@@ -72,7 +72,7 @@ function makeArchive(name: string, layout: Layout = {}): string {
   }
   if (layout.manifest) fs.writeFileSync(path.join(staging, 'manifest.json'), JSON.stringify(layout.manifest));
   fs.writeFileSync(path.join(etc, 'haproxy', 'haproxy.cfg'), 'global\n');
-  fs.writeFileSync(path.join(etc, 'haproxy', 'certs', '000-hapm-default.pem'), 'pem');
+  fs.writeFileSync(path.join(etc, 'haproxy', 'certs', '000-tyto-default.pem'), 'pem');
   fs.writeFileSync(path.join(etc, 'haproxy', 'certs', 'demo.example.pem'), 'pem');
   fs.writeFileSync(path.join(home, '.acme.sh', 'account.conf'), '');
 
@@ -116,8 +116,8 @@ describe('inspectArchive mit echtem tar', () => {
   });
 
   it('nimmt eine ältere Sicherung ohne Manifest: Fassung unbekannt, Zeitpunkt aus dem Namen', async () => {
-    const file = makeArchive('hapm-backup-20261103-021500.tar.gz');
-    const check = await inspect(file, 'hapm-backup-20261103-021500.tar.gz');
+    const file = makeArchive('tyto-backup-20261103-021500.tar.gz');
+    const check = await inspect(file, 'tyto-backup-20261103-021500.tar.gz');
     expect(check.manifest).toBeNull();
     expect(check.version).toBeNull();
     expect(check.createdLocal).toBe('2026-11-03T02:15:00');
@@ -265,7 +265,7 @@ describe('Manifest und Schlüssel', () => {
   });
 
   it('liest den Zeitpunkt aus dem Namen, auch mit Zusatz', () => {
-    expect(createdFromName('hapm-backup-20261124-101500-vor-ruecksicherung.tar.gz')).toBe('2026-11-24T10:15:00');
+    expect(createdFromName('tyto-backup-20261124-101500-vor-ruecksicherung.tar.gz')).toBe('2026-11-24T10:15:00');
     expect(createdFromName('irgendwas.tar.gz')).toBeNull();
   });
 });

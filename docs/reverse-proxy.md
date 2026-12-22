@@ -22,18 +22,18 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   `local`), die Routen liefern eine Liste `proxies` mit einem Eintrag. In der
   Oberfläche gibt es keine Auswahl und keine Spalte „Maschine".
 - **`haproxy` und der Reload sind Kommandos des Abbilds.** `haproxy -c -f …`
-  läuft über `/usr/local/bin/haproxy` → `bin/hapm-ctl.mjs` **im
+  läuft über `/usr/local/bin/haproxy` → `bin/tyto-ctl.mjs` **im
   HAProxy-Container**, also mit genau der Version, die die Datei danach laden
-  muss. Neu geladen wird mit `hapm-reload` (`RELOAD_ARGV` in `provision.ts`):
+  muss. Neu geladen wird mit `tyto-reload` (`RELOAD_ARGV` in `provision.ts`):
   über den Master-Socket
   (`/run/haproxy/master.sock`), der erst antwortet, wenn der neue Prozess steht
   oder gescheitert ist; ohne Socket über `SIGHUP` an den Container. Ein
   gestopptes HAProxy wird stattdessen gestartet. Auch der Deploy-Hook von
-  acme.sh ruft `hapm-reload` auf.
+  acme.sh ruft `tyto-reload` auf.
 - **Die Ersteinrichtung macht Tyto selbst** (`lib/bootstrap.ts`, bei jedem
   Start, nur was fehlt, nie überschreibend): Verzeichnisse, Fehlerseiten unter
   `/etc/haproxy/errors/`, ein selbst signiertes Platzhalter-Zertifikat
-  (`000-hapm-default.pem`, damit `crt /etc/haproxy/certs/` nie leer ist), die
+  (`000-tyto-default.pem`, damit `crt /etc/haproxy/certs/` nie leer ist), die
   Grundkonfiguration (`lib/haproxy/base-config.ts`, nur wenn `haproxy.cfg`
   fehlt) und acme.sh.
 - **Vorbild der Grundkonfiguration und jedes geschriebenen Blocks** ist die
@@ -70,10 +70,10 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   (`/api/internal/haproxy/**`), andere Teilbäume gibt es nicht. Er lässt sich an
   Adressen binden. Siehe [`reverse-proxy-api.md`](reverse-proxy-api.md).
 - **Feste Kennungen**, die in `haproxy.cfg` oder auf der Platte stehen und
-  zurückgelesen werden: Cookie `HAPMSRV`, `hapm_lock_<id>`,
-  `/etc/haproxy/hapm-lock/`, `/etc/haproxy/hapm-ca/<name>.pem` (hinterlegte
-  Zertifizierungsstellen), `.hapm-original` / `.hapm-previous`,
-  `haproxy.cfg.hapm-new`, das Token-Präfix `hapm_`. Sie zu ändern hieße, dass
+  zurückgelesen werden: Cookie `TYTOSRV`, `tyto_lock_<id>`,
+  `/etc/haproxy/tyto-lock/`, `/etc/haproxy/tyto-ca/<name>.pem` (hinterlegte
+  Zertifizierungsstellen), `.tyto-original` / `.tyto-previous`,
+  `haproxy.cfg.tyto-new`, das Token-Präfix `tyto_`. Sie zu ändern hieße, dass
   bestehende Einträge nicht mehr wiedererkannt werden.
 
 ### Vier Arten, zwei Formulare
@@ -146,7 +146,7 @@ Eintrag unbearbeitbar.
   durch und macht den Eintrag nur lesbar — der Parameter käme beim
   Neuschreiben nicht mit.
 - **Die Sitzungsbindung zählt nur vollständig.** Sie besteht aus zwei Hälften,
-  die zueinander gehören: `cookie HAPMSRV insert indirect nocache httponly secure`
+  die zueinander gehören: `cookie TYTOSRV insert indirect nocache httponly secure`
   im Backend und `cookie <servername>` auf **jeder** server-Zeile. Die Zeile
   allein setzt einen Cookie, den niemand einlöst; die Marken allein werden nie
   gesetzt. Was halb dasteht, wird gelesen und nicht neu geschrieben.
@@ -216,7 +216,7 @@ wird es auf **jede** server-Zeile des Backends (`serverParams`,
 | `off` (Vorgabe) | HTTP | nichts |
 | `insecure` | HTTPS | `ssl verify none sni req.hdr(host)` |
 | `verify` | HTTPS, Zertifikat prüfen, geprüft gegen „Die CAs des Systems" | `ssl verify required ca-file @system-ca sni req.hdr(host)` |
-| `ca:<name>` | HTTPS, Zertifikat prüfen, geprüft gegen eine hinterlegte Zertifizierungsstelle | `ssl verify required ca-file /etc/haproxy/hapm-ca/<name>.pem sni req.hdr(host)` |
+| `ca:<name>` | HTTPS, Zertifikat prüfen, geprüft gegen eine hinterlegte Zertifizierungsstelle | `ssl verify required ca-file /etc/haproxy/tyto-ca/<name>.pem sni req.hdr(host)` |
 
 Mit Healthcheck (beim Dienst) bzw. Verbindungsprüfung (bei einer Regel) kommt
 `check-sni <Hauptdomain>` dazu, siehe unten. Die Belege stehen im Handbuch der
@@ -259,7 +259,7 @@ mitgelieferten Fassung (heute 3.4,
   mit Zertifikat aus einer internen CA (siehe „Hinterlegte
   Zertifizierungsstellen" weiter unten). Der Pfad in `ca-file` ist absolut,
   ein `ca-base` in `global` stört ihn nicht. Zurückgelesen wird nur ein Pfad
-  in `/etc/haproxy/hapm-ca/` mit einem Namen, den Tyto vergibt
+  in `/etc/haproxy/tyto-ca/` mit einem Namen, den Tyto vergibt
   (`caNameFromFile`); eine Zeile mit einer anderen `ca-file` wird gelesen und
   ist nur lesbar. Sonst gilt für `ca:<name>` alles, was für `verify` gilt:
   derselbe SNI, derselbe `check-sni`, derselbe feste Name
@@ -385,7 +385,7 @@ mitgelieferten Fassung (heute 3.4,
     Ohne `sni` oder mit festem prüfte HAProxy den Namen anders als Tyto
     danach, und ein Ziel, das heute durchkommt, fiele durch: ein Grund, kein
     Hinweis.
-  - `verify required ca-file /etc/haproxy/hapm-ca/<name>.pem` mit SNI aus dem
+  - `verify required ca-file /etc/haproxy/tyto-ca/<name>.pem` mit SNI aus dem
     Host wird `ca:<name>`. Ob die Datei auf dieser Maschine liegt, prüft die
     Vorabprüfung beim Anlegen (`assertCasPresent`). Eine `ca-file` an einem
     anderen Ort ist ein Grund: die Datei gehört Tyto nicht, und der Hinweis
@@ -417,9 +417,9 @@ gespeichert — zwei Quellen für denselben Namen wären genau dann verschieden,
 wenn jemand in der Datei einen Block umbenennt. `INTERNE-TOOLS` heißt „Interne
 Tools" und liegt unter `/reverse-proxy/interne-tools`. Eine Tabelle mit eigenen
 Schreibweisen gibt es nicht: eine Gruppe heißt so, wie sie im Marker steht.
-Genau eine Ausnahme steht in `scopeLabel`: das Wort `HAPM` behält seine
+Genau eine Ausnahme steht in `scopeLabel`: das Wort `TYTO` behält seine
 Großbuchstaben, in jeder Schreibweise des Markers. Es ist der Name des Produkts,
-und die Einrichtung legt eine Gruppe dieses Namens an, die sonst „Hapm" hieße.
+und die Einrichtung legt eine Gruppe dieses Namens an, die sonst „Tyto" hieße.
 `Tyto-INTERN` heißt „Tyto Intern". Der Adressteil bleibt klein.
 
 **Eine frische Installation hat keine Gruppe.** Die Grundkonfiguration
@@ -461,7 +461,7 @@ dann statt der Liste den Weg zur ersten.
 
 ### Das Ziel der Oberfläche ist geschützt
 
-Die Einrichtung legt die Gruppe `HAPM` und darin das Ziel `hapm` an: die Domain
+Die Einrichtung legt die Gruppe `TYTO` und darin das Ziel `tyto` an: die Domain
 der Oberfläche auf den Port von Tyto. Wer dieses Ziel entfernt, ihm die Domain
 nimmt oder seine Gruppe abräumt, sperrt sich aus. Die Oberfläche, in der sich
 das rückgängig machen ließe, ist danach nicht mehr erreichbar. Deshalb lehnt
@@ -474,7 +474,7 @@ Tyto das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts`
   die Domain, ist nichts geschützt.
 - **An `publicUrl` und nicht am Namen.** Ein Name sagt nichts darüber, worüber
   die Oberfläche läuft: wer das Ziel von Hand angelegt oder umbenannt hat, wäre
-  ungeschützt, und ein beliebiges Ziel namens `hapm` wäre unlöschbar. Die
+  ungeschützt, und ein beliebiges Ziel namens `tyto` wäre unlöschbar. Die
   Konstanten `SETUP_SCOPE` und `SETUP_SERVICE_ID` kommen in der Regel nicht vor.
 - **Drei Absagen** (jeweils `409` mit der Adresse und dem Ausweg im Text): das
   Ziel entfernen, das Ziel so ändern, dass es die Domain aus `publicUrl` nicht
@@ -565,14 +565,14 @@ Konfigurationstext nach.
   der Historie; sie mitzuziehen hieße, all das umzubenennen. Der
   Bearbeiten-Dialog zeigt sie nur lesend. Die interne API nimmt `id` weiter an
   (siehe [`reverse-proxy-api.md`](reverse-proxy-api.md)), und die Einrichtung
-  gibt `hapm` fest mit.
+  gibt `tyto` fest mit.
   Eine TCP-Weiterleitung hält es genauso, nur aus dem Port: `tcp_5432`
   (`streamIdFor`, `assignStreamId`).
 - **Der Bereich einer Zeile ergibt sich aus dem nächsten Marker DARUNTER**, nicht
   aus einem Zustand beim Lesen. Das ist die Semantik des Einfügens und stimmt
   auch ohne `# BEGIN`-Marker und bei vertauschten Blöcken.
 - **Geprüft wird, bevor eingesetzt wird.** Die neue Datei geht als
-  `haproxy.cfg.hapm-new` daneben und durch `haproxy -c -f`; erst danach
+  `haproxy.cfg.tyto-new` daneben und durch `haproxy -c -f`; erst danach
   Backup und `cp`. Wer erst schreibt und dann prüft, hat ein Fenster mit
   ungültiger Konfiguration und einen Rollback-Pfad, der selbst scheitern kann.
   So kann nur noch der Reload danebengehen, und dann kommt das Backup zurück.
@@ -693,7 +693,7 @@ Konfigurationstext nach.
   ohne Code da. Leerzeichen trennen Argumente, ein Anführungszeichen bricht die
   Zeile auf.
 - **Die Anwendung hinter einem Ziel ist ein Kommentar im eigenen Backend**,
-  direkt unter `backend <id>`: `# hapm-app: nextcloud` (`APP_LINE_PREFIX`,
+  direkt unter `backend <id>`: `# tyto-app: nextcloud` (`APP_LINE_PREFIX`,
   `knownApp`). HAProxy liest ihn nicht, Tyto richtet danach die Ausnahmen von
   CrowdSec für das Ziel ein (docs/crowdsec.md, „Anwendungen“). Ein Kommentar
   und keine Datenbank, weil `haproxy.cfg` die Wahrheit über die Ziele ist: mit
@@ -982,7 +982,7 @@ Feld so eng, wie die Stelle es verlangt, an der der Wert landet.
 
 - **RFC 2136 (`dns_nsupdate`)**: acme.sh ruft `nsupdate -k <Datei>` auf. Name,
   Verfahren und Geheimnis des TSIG-Schlüssels sind deshalb Felder des Formulars
-  und keine Variablen: aus ihnen entsteht `/root/.acme.sh/hapm-nsupdate.key`
+  und keine Variablen: aus ihnen entsteht `/root/.acme.sh/tyto-nsupdate.key`
   (Rechte 600, in der Form von `tsig-keygen`). In `account.conf` stehen
   `SAVED_NSUPDATE_SERVER`, `SAVED_NSUPDATE_SERVER_PORT` und `SAVED_NSUPDATE_KEY`
   mit dem Pfad der Datei. **`NSUPDATE_ZONE` bleibt leer** und wird beim Setzen
@@ -1006,7 +1006,7 @@ Feld so eng, wie die Stelle es verlangt, an der der Wert landet.
   in jeder Sicherung.
 - **Die Zertifizierungsstelle der Appliance** (`Infoblox_CA`, wahlweise): acme.sh
   prüft das Zertifikat der Appliance über `curl` gegen den Bestand des
-  Containers. Die eigene CA liegt als `/root/.acme.sh/hapm-trust/infoblox.pem`
+  Containers. Die eigene CA liegt als `/root/.acme.sh/tyto-trust/infoblox.pem`
   im Volume und wird von dort in den Bestand gelegt (`TRUST_SYNC`:
   `/usr/local/share/ca-certificates`, dann `update-ca-certificates`), nach dem
   Speichern und bei jedem Start von Tyto (`ensureAcme`), weil ein neuer
@@ -1273,7 +1273,7 @@ im letzten Schritt des Assistenten.
   alte Stand zurück. **Die Zwischendateien liegen in `/etc/haproxy`, nicht in
   `/etc/haproxy/certs`**: HAProxy lädt das Verzeichnis als Ganzes, jede Datei
   darin wäre beim nächsten Neuladen ein Zertifikat. Scheitert auch der
-  Rückweg, bleiben die Sicherungen (`hapm-upload*.hapm-previous`) liegen.
+  Rückweg, bleiben die Sicherungen (`tyto-upload*.tyto-previous`) liegen.
 - **Ersetzen nur ausdrücklich** (`replace`: der Dateiname der Zeile). Eine
   vorhandene Datei gleichen Namens wird sonst nicht überschrieben. Was die
   bisherige Datei für ein Ziel abgedeckt hat, muss das neue abdecken oder ein
@@ -1321,7 +1321,7 @@ dort stehen Zertifikate, die HAProxy Besuchern ausliefert, hier
 Vertrauensanker, gegen die es selbst prüft.
 
 - **Die Platte ist die Wahrheit, auch hier.** Eine Zertifizierungsstelle ist
-  eine Datei `/etc/haproxy/hapm-ca/<name>.pem`. Keine Collection, aus demselben
+  eine Datei `/etc/haproxy/tyto-ca/<name>.pem`. Keine Collection, aus demselben
   Grund wie bei den hochgeladenen Zertifikaten. Der Ordner liegt unter
   `/etc/haproxy`, weil HAProxy nur den sieht. Eine Datei, die jemand von Hand
   dorthin legt, zählt genauso; eine, deren Name keiner ist, den Tyto vergibt,
@@ -1360,7 +1360,7 @@ Vertrauensanker, gegen die es selbst prüft.
 - **Synchron und ohne Lauf**, wie die hochgeladenen Zertifikate
   (`uploadBackendCa`, `removeBackendCa` in `provision.ts`): es wird nichts
   beantragt. Dieselben Riegel: der Lock, die bisherige Datei als Rückweg
-  (`hapm-ca.pem.hapm-previous`, **neben** dem Ordner: was darin liegt und
+  (`tyto-ca.pem.tyto-previous`, **neben** dem Ordner: was darin liegt und
   `.pem` heißt, ist eine Zertifizierungsstelle), `haproxy -c` vor dem Neuladen.
 - **Neu geladen wird nur, wenn `haproxy.cfg` die Datei nennt** (`caReferenced`).
   HAProxy liest eine `ca-file` beim Laden der Konfiguration. Eine neue, die noch
@@ -1414,7 +1414,7 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
 
 - **Der Server geht als Wert in jeden Antrag** (`ChallengeChoice.acmeServer`,
   `acme.sh --issue --server`). `acmeServer()` in `lib/acme.ts` ist nur noch die
-  Vorgabe (`HAPM_ACME_SERVER`, sonst Let's Encrypt); die Einstellung steht davor
+  Vorgabe (`TYTO_ACME_SERVER`, sonst Let's Encrypt); die Einstellung steht davor
   (`effectiveAcmeServer`). `provision.ts` liest die Einstellungen weiter nicht.
 - **Die Adresse ist eng geprüft** (`validateAcmeDirectory`): nur `https://`,
   nur `[A-Za-z0-9._~:/-]`. Nicht wegen der Kommandozeile (das macht
@@ -1536,7 +1536,7 @@ durch. Automatisch aufgeräumt wird weiter nichts.
   laufender „Erneut beantragen"-Lauf hält den Lock, das Löschen sieht danach
   das ausgestellte Zertifikat.
 - **Erst die Datei, dann acme.sh.** Eine ausgestellte PEM-Datei geht neben das
-  Verzeichnis (`hapm-acme-old.pem.hapm-previous`), dann `haproxy -c` und
+  Verzeichnis (`tyto-acme-old.pem.tyto-previous`), dann `haproxy -c` und
   Neuladen (`checkAndReload`, scheitert es, kommt sie zurück). Danach
   `acme.sh --remove` und das Domainverzeichnis (`<domain>_ecc`, bei RSA ohne
   Endung): `--remove` meldet nur ab und ließe den Schlüssel liegen. Die Datei
@@ -1703,10 +1703,10 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
 
 ```
     # Zugriffsschutz
-    acl hapm_blocked_ips src 203.0.113.7 198.51.100.0/24
-    http-request deny deny_status 403 if hapm_blocked_ips
-    acl hapm_blocked_countries src -f /etc/haproxy/hapm-geo/CN.lst -f /etc/haproxy/hapm-geo/RU.lst
-    http-request deny deny_status 403 if hapm_blocked_countries !admin_ips
+    acl tyto_blocked_ips src 203.0.113.7 198.51.100.0/24
+    http-request deny deny_status 403 if tyto_blocked_ips
+    acl tyto_blocked_countries src -f /etc/haproxy/tyto-geo/CN.lst -f /etc/haproxy/tyto-geo/RU.lst
+    http-request deny deny_status 403 if tyto_blocked_countries !admin_ips
     stick-table type ipv6 size 100k expire 20s store http_req_rate(10s)
     http-request track-sc1 src
     http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 } !admin_ips
@@ -1740,7 +1740,7 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   von Hand geschrieben, lehnt `haproxy -c` ab. Vorschlag beim Einschalten:
   300 Anfragen in 10 Sekunden, weil eine Seite beim ersten Laden leicht hundert
   Dateien holt und mehrere Menschen hinter einem Anschluss eine Adresse teilen.
-- **Die Länder kommen als Dateien, eine je Land** (`/etc/haproxy/hapm-geo/XX.lst`,
+- **Die Länder kommen als Dateien, eine je Land** (`/etc/haproxy/tyto-geo/XX.lst`,
   `lib/geoip/networks.ts`), erzeugt aus der GeoIP-Tabelle von Tyto als
   CIDR-Netze, IPv6 höchstens /64 (die Tabelle führt nur die oberen 64 Bit).
   Keine Map aller Bereiche: die hielte die ganze Welt im Speicher von HAProxy,
@@ -1843,7 +1843,7 @@ gesperrte Seite soll nicht davon abhängen, ob Tyto läuft. Was je Eintrag in de
 Datei steht
 (`passwordLockRules`, `passAclLine`, `LOCK_TABLE_LINE`):
 
-- eine ACL auf einen Cookie (`pass_<id>`, Cookie `hapm_lock_<id>`), die den
+- eine ACL auf einen Cookie (`pass_<id>`, Cookie `tyto_lock_<id>`), die den
   Durchlass erkennt,
 - sechs `http-request`-Regeln im Frontend, alle nur ohne gültigen Cookie: Versuch
   zählen, bei zu vielen 429, auf den Rumpf warten, bei richtigem Passwort Cookie
@@ -1908,7 +1908,7 @@ Wer durchgelassen ist, erreicht das Ziel, als gäbe es die Sperre nicht.
   dann entscheidet `haproxy -c`.
 
 **Die Seite, die der Besucher sieht, liegt als Datei neben der Konfiguration**
-(`/etc/haproxy/hapm-lock/`, drei Fassungen: Abfrage, falsches Passwort, zu viele
+(`/etc/haproxy/tyto-lock/`, drei Fassungen: Abfrage, falsches Passwort, zu viele
 Versuche). **Ihr Aufbau kommt aus `ui/static/page.ts`** und wird dort
 geändert; `lib/haproxy/lock-page.ts` gibt die Texte und den Namen des Feldes
 herein. Farben, Logo, Name, Fußzeile, Überschrift, Text und Knopf kommen aus dem
@@ -2156,8 +2156,8 @@ gestalten“ für Fehlerseiten und Passwortabfrage zugleich:
   überschrieben wird. Alles andere wird angezeigt und nicht angefasst, und auch
   nicht gelesen.
 - **Die bisherige Seite bleibt liegen.** Vor dem Schreiben entstehen zwei
-  Sicherungen daneben: `.hapm-original` genau einmal (die Seite von Hand, sie wird
-  von späteren Läufen nicht überschrieben) und `.hapm-previous` bei jedem Lauf (der
+  Sicherungen daneben: `.tyto-original` genau einmal (die Seite von Hand, sie wird
+  von späteren Läufen nicht überschrieben) und `.tyto-previous` bei jedem Lauf (der
   Stand, auf den dieser eine Vorgang zurückstellt).
 - **Nach dem Schreiben wird geprüft, und bei einem Fehlschlag zurückgestellt.**
   HAProxy liest die Dateien beim Laden ein. Eine kaputte lässt es die ganze
@@ -2205,8 +2205,8 @@ braucht das nicht, sein Speichern schreibt ohnehin alles und fragt vorher.
   und seitdem niemand angefasst hat: dieselbe Prüfsumme wie beim Schreiben, oder
   eine Seite, die Tyto selbst so ausgeliefert hat. Was dabei verloren gehen
   kann, ist also nur eine ältere Fassung von Tyto. Der Weg ist derselbe wie
-  beim Knopf: nur unter `/etc/haproxy/`, Sicherung `.hapm-previous` und
-  `.hapm-original`, `haproxy -c`, Reload, bei einem Fehlschlag alles zurück.
+  beim Knopf: nur unter `/etc/haproxy/`, Sicherung `.tyto-previous` und
+  `.tyto-original`, `haproxy -c`, Reload, bei einem Fehlschlag alles zurück.
   Läuft HAProxy beim Start noch nicht, scheitert der Reload, die Dateien
   stehen wie vorher, und der nächste Start versucht es wieder. Die eigene
   HTML-Datei ändert sich mit der Darstellung nicht und gilt deshalb gar nicht
@@ -2303,7 +2303,7 @@ Zahl herauskommt.
   nach; die Flussgrößen bleiben beim Frontend. `denied` und `errors` werden
   **addiert** statt ersetzt: `dreq`/`ereq` fallen an der Eingangsseite an,
   `dresp`/`econ`/`eresp` an der Zielseite, das sind verschiedene Ereignisse.
-- **Das Backend zum CrowdSec-Bouncer (`hapm_crowdsec_spoa`) zählt nicht**
+- **Das Backend zum CrowdSec-Bouncer (`tyto_crowdsec_spoa`) zählt nicht**
   (`trafficRows` in `stats-collect.ts`, beim Sammeln, in den Sekundenwerten und
   beim Lesen). Es ist TCP, jede Rückfrage von HAProxy ist eine Sitzung, also
   etwa eine je geprüfter Anfrage: in der Liste der Dienste stand es mit den
@@ -2383,7 +2383,7 @@ Zahl herauskommt.
     Minutensammlers kann daneben laufen, sie ist eine eigene Verbindung und
     stört nicht.
   - **`node:net` statt `socat`.** Der Stats-Socket liegt im geteilten Volume
-    `/run/haproxy`, Tyto erreicht ihn direkt wie `hapm-ctl` den Master-Socket
+    `/run/haproxy`, Tyto erreicht ihn direkt wie `tyto-ctl` den Master-Socket
     (`stats-socket.ts`). `show info;show stat` geht in **einer** Verbindung,
     damit zwischen Laufzeit und Zählern kein Reload liegt. Gemessen gegen
     HAProxy 3.0 mit 80 Abschnitten (40 Frontends, 40 Backends, 33 KB
@@ -2682,7 +2682,7 @@ Ziel, das Klartext mit einem TLS-Server spricht. Deshalb gilt die Regel von
 Eintrag**, mit Zeile und Grund. Was übernommen wird, verhält sich wie vorher.
 Wo Tyto etwas bewusst selbst festlegt, steht ein Hinweis am Eintrag und nicht
 still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
-(`HAPMSRV`), die Form des Healthchecks, `option forwardfor`.
+(`TYTOSRV`), die Form des Healthchecks, `option forwardfor`.
 
 **Was erkannt wird:**
 

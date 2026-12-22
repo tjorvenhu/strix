@@ -12,6 +12,7 @@
  * schreibt der Lauf.
  */
 
+import { renameConfig } from '../legacy/config';
 import { ApiError } from '../api';
 import { sha256Hex } from '../crypto';
 import { getDocument, listDocuments, NotFoundError, Query, type WithMeta } from '../db';
@@ -101,7 +102,7 @@ async function versionWithText(id: string): Promise<{ row: WithMeta<HaproxyConfi
     throw new ApiError(msg('Diese Fassung gibt es nicht mehr. Tyto behält die letzten {count}.', { count: VERSIONS_KEEP }), 404);
   }
   try {
-    return { row, text: openConfig(row.content) };
+    return { row, text: renameConfig(openConfig(row.content)) };
   } catch {
     throw new ApiError(
       msg('Diese Fassung lässt sich nicht entschlüsseln. Sie wurde mit einem anderen Schlüssel gespeichert.'),

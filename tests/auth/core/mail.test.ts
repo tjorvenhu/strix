@@ -87,7 +87,7 @@ describe('Bestandteile und Text bleiben deckungsgleich', () => {
   const ctx = {
     appName: 'Tyto',
     userName: 'Erika Mustermann',
-    url: 'https://hapm.example.org/reset-password?token=abc123',
+    url: 'https://tyto.example.org/reset-password?token=abc123',
     expiresInSeconds: 3600,
   };
 

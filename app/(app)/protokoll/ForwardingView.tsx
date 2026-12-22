@@ -313,9 +313,9 @@ export default function ForwardingView({
   const plainHttp = /^http:\/\//i.test(http.url.trim());
 
   return (
-    <div className="hapm-fit">
-      <div className="hapm-main-side sys-block">
-        <div className="hapm-stack">
+    <div className="tyto-fit">
+      <div className="tyto-main-side sys-block">
+        <div className="tyto-stack">
           <div className="card">
             <div className="card-header">
               <div>
@@ -331,8 +331,8 @@ export default function ForwardingView({
             <form className="card-body" onSubmit={saveSyslog}>
               {syslogError && <div className="alert alert-danger">{syslogError}</div>}
 
-              <label className="hapm-switch-row">
-                <span className="hapm-switch-text">
+              <label className="tyto-switch-row">
+                <span className="tyto-switch-text">
                   <span className="form-label">{t('An den Syslog-Server weiterleiten')}</span>
                 </span>
                 <span className="toggle-switch">
@@ -484,8 +484,8 @@ export default function ForwardingView({
                 </div>
               )}
 
-              <label className="hapm-switch-row">
-                <span className="hapm-switch-text">
+              <label className="tyto-switch-row">
+                <span className="tyto-switch-text">
                   <span className="form-label">
                     {t('Zugriffslog von HAProxy mitschicken')}
                     <InfoHint text={t('Jede Zeile, die HAProxy schreibt, geht zusätzlich an diesen Server, mit dem Namen „haproxy“. Ohne Garantie: nimmt der Server nichts an, warten die letzten 5.000 Zeilen, ältere fallen weg.')} />
@@ -503,7 +503,7 @@ export default function ForwardingView({
                 </span>
               </label>
 
-              <div className="hapm-form-actions">
+              <div className="tyto-form-actions">
                 <button className="btn btn-primary" type="submit" disabled={saving !== null || !syslogDraft}>
                   {saving === 'syslog' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                   {t('Speichern')}
@@ -539,8 +539,8 @@ export default function ForwardingView({
             <form className="card-body" onSubmit={saveHttp}>
               {httpError && <div className="alert alert-danger">{httpError}</div>}
 
-              <label className="hapm-switch-row">
-                <span className="hapm-switch-text">
+              <label className="tyto-switch-row">
+                <span className="tyto-switch-text">
                   <span className="form-label">{t('An den Endpunkt weiterleiten')}</span>
                 </span>
                 <span className="toggle-switch">
@@ -645,7 +645,7 @@ export default function ForwardingView({
                 </div>
               )}
 
-              <div className="hapm-form-actions">
+              <div className="tyto-form-actions">
                 <button className="btn btn-primary" type="submit" disabled={saving !== null || !httpDraft}>
                   {saving === 'http' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
                   {t('Speichern')}
@@ -673,7 +673,7 @@ export default function ForwardingView({
           </div>
         </div>
 
-        <div className="hapm-side">
+        <div className="tyto-side">
           <div className="card">
             <div className="card-header">
               <h2 className="card-title">
@@ -704,7 +704,7 @@ export default function ForwardingView({
             <p className="form-list-empty">
               {t('Statt der Weiterleitung oder zusätzlich: über die API mit einem API-Key.')}
             </p>
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <Link className="btn btn-secondary btn-sm" href="/reverse-proxy/api">
                 {t('API und MCP')}
               </Link>

@@ -78,8 +78,8 @@ describe('Updates', () => {
   });
 
   it('reicht den Actor an startUpdate, das ins Protokoll schreibt', async () => {
-    await expect(startComponentUpdate('hapm', actor)).resolves.toEqual({ runId: 'run1' });
-    expect(calls.startUpdate).toHaveBeenCalledWith('hapm', actor);
+    await expect(startComponentUpdate('tyto', actor)).resolves.toEqual({ runId: 'run1' });
+    expect(calls.startUpdate).toHaveBeenCalledWith('tyto', actor);
   });
 
   it('liest einen Lauf mit übersetztem Fehler und Protokolltext', async () => {
@@ -122,7 +122,7 @@ describe('Einstellungen über ein Token', () => {
       expect(() => readServiceSettingsInput(body), JSON.stringify(body)).toThrow(ApiError);
     }
     // Absender und Empfänger bleiben möglich.
-    expect(readServiceSettingsInput({ mailFrom: 'hapm@example.org' })).toEqual({ mailFrom: 'hapm@example.org' });
+    expect(readServiceSettingsInput({ mailFrom: 'tyto@example.org' })).toEqual({ mailFrom: 'tyto@example.org' });
   });
 
   it('nimmt alles andere wie die Oberfläche', () => {

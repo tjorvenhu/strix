@@ -14,7 +14,7 @@ import {
   subscribeOpenRun,
   type RunRef,
 } from '@/components/runs/runs';
-import { handedOver, replacesHapm, type RunView } from '@/components/runs/sources';
+import { handedOver, replacesTyto, type RunView } from '@/components/runs/sources';
 import type { ActivityJob } from '@/app/api/activity/route';
 
 const POLL_MS = 4000;
@@ -74,18 +74,18 @@ export default function ActivityIndicator() {
   );
 
   /** Ob gerade ein Lauf Tyto ersetzt. Dann heißt „antwortet wieder": neu laden. */
-  const replacing = useCallback(() => jobsRef.current.some((job) => replacesHapm(job.kind, job.component)), []);
+  const replacing = useCallback(() => jobsRef.current.some((job) => replacesTyto(job.kind, job.component)), []);
 
   /** Neu laden und danach weitermachen: die Karte ist wieder da, ein offenes Fenster auch. */
   const reload = useCallback((fallback?: RunRef) => {
-    const job = jobsRef.current.find((entry) => replacesHapm(entry.kind, entry.component));
+    const job = jobsRef.current.find((entry) => replacesTyto(entry.kind, entry.component));
     const target: RunRef | null = modalRef.current ?? fallback ?? (job ? { kind: job.kind, id: job.id } : null);
     reloadKeepingRun(target ? { request: { ...target, watch: true }, open: modalRef.current !== null } : null);
   }, []);
 
   const finished = useCallback(
     (ref: RunRef, view: RunView) => {
-      if (ref.kind === 'update' && view.component === 'hapm' && handedOver(view) && seenRunning.current.has(runKey(ref))) {
+      if (ref.kind === 'update' && view.component === 'tyto' && handedOver(view) && seenRunning.current.has(runKey(ref))) {
         // Die Seite stammt noch aus dem alten Abbild.
         reload(ref);
         return;

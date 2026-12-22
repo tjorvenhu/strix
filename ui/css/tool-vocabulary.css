@@ -791,9 +791,9 @@ a.kpi:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lift);
 .form-wizard-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
 
 /* Das Domainfeld mit Vorschlägen: füllt die Zeile wie ein gewöhnliches Feld. */
-.hapm-domain-input { flex: 1 1 auto; min-width: 0; }
+.tyto-domain-input { flex: 1 1 auto; min-width: 0; }
 
-.hapm-domain-input > .form-input { width: 100%; background: var(--surface); }
+.tyto-domain-input > .form-input { width: 100%; background: var(--surface); }
 
 @media (max-width: 640px) {
   /* Der Kopf in einer Zeile: Symbol, Titel, Schließen. Der Satz darunter fällt
@@ -2468,8 +2468,8 @@ a.kpi:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lift);
 /* ── Karten in einer Reihe ──
    Stehen zwei Karten nebeneinander, enden sie auf derselben Höhe, und ein leerer Zustand
    steht in der Mitte des Platzes, den die Nachbarin vorgibt. */
-.metrics-row > .card, .hapm-cols > .card, .hapm-main-side > .card, .hapm-side-main > .card,
-.hapm-side > .card, .hapm-stack > .card { display: flex; flex-direction: column; }
+.metrics-row > .card, .tyto-cols > .card, .tyto-main-side > .card, .tyto-side-main > .card,
+.tyto-side > .card, .tyto-stack > .card { display: flex; flex-direction: column; }
 
 .card > .viz-empty, .viz-card > .viz-empty, .card > .empty-state { flex: 1; }
 
@@ -2484,7 +2484,7 @@ a.kpi:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lift);
 /* Vor einer Überschrift steht mehr Luft als zwischen zwei Karten. */
 .card.sys-block + .sys-block:has(> .section-header) { margin-top: 1.5rem; }
 
-.hapm-stack > .hapm-cols > .card > .empty-state { padding-block: 1rem; }
+.tyto-stack > .tyto-cols > .card > .empty-state { padding-block: 1rem; }
 
 /* Auf dem Handy stehen die Knöpfe des Seitenkopfs links: ihr Menü klappt nach rechts auf. */
 @media (max-width: 640px) {

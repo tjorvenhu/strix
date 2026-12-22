@@ -401,7 +401,7 @@ export function createRfc2136(
     const parent = name.slice(name.indexOf('.') + 1);
     if (!within(parent, zone)) return false;
     const sample = found[0];
-    const neighbour = `hapm-${randomBytes(6).toString('hex')}.${parent}`;
+    const neighbour = `tyto-${randomBytes(6).toString('hex')}.${parent}`;
     const probe = await ask(access, key, neighbour, sample.type);
     if (probe.rcode !== RCODE.NOERROR) return false;
     const theirs = ownAnswers(probe, neighbour, sample.type).map((record) => record.rdata.toString('hex'));

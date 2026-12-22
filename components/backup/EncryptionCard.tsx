@@ -162,10 +162,10 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
           </div>
         )}
 
-        {/* `.hapm-auto` wie bei „Täglich sichern": der Kasten des Schalters misst sich
+        {/* `.tyto-auto` wie bei „Täglich sichern": der Kasten des Schalters misst sich
             dort an der Breite. Direkt in der Karte stünde seine Basis für die Höhe. */}
-        <div className="hapm-auto">
-          <label className="form-subsection hapm-auto-switch">
+        <div className="tyto-auto">
+          <label className="form-subsection tyto-auto-switch">
             <div className="form-subsection-head">
               <div>
                 <div className="form-section-title">{t('Sicherung verschlüsseln')}</div>
@@ -192,7 +192,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
         </div>
 
         {mode === 'idle' && encrypted && (
-          <div className="hapm-form-actions">
+          <div className="tyto-form-actions">
             <button className="btn btn-secondary" type="button" onClick={() => setMode('set')}>
               <KeyRound size={16} strokeWidth={1.5} />
               {t('Sicherungsschlüssel ändern')}
@@ -300,7 +300,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
               />
             </div>
 
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button className={mode === 'remove' ? 'btn btn-danger' : 'btn btn-primary'} type="submit" disabled={!ready || saving}>
                 {saving ? (
                   <Loader2 size={16} strokeWidth={1.5} className="spin" />

@@ -253,7 +253,7 @@ describe('tailCommand in einer echten Bash', () => {
   });
 
   it('liest die letzten Zeilen, auch bei einem seltsamen Pfad', () => {
-    dir = mkdtempSync(join(tmpdir(), 'hapm-log-'));
+    dir = mkdtempSync(join(tmpdir(), 'tyto-log-'));
     const file = join(dir, "it's a log.log").replace(/\\/g, '/');
     writeFileSync(file, OUTPUT);
 

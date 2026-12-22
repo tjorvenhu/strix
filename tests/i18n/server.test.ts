@@ -22,7 +22,7 @@ vi.mock('next/headers', () => ({
   },
   cookies: async () => {
     if (!request.inRequest) throw new Error('cookies was called outside a request scope');
-    return { get: (name: string) => (name === 'hapm-lang' && request.cookie ? { value: request.cookie } : undefined) };
+    return { get: (name: string) => (name === 'tyto-lang' && request.cookie ? { value: request.cookie } : undefined) };
   },
 }));
 

@@ -13,7 +13,7 @@ import {
  * Ziels prüft, das aus einer eigenen CA kommt (`lib/haproxy/backend-ca.ts`).
  *
  * Wie bei den Zertifikaten steht keine Collection dahinter, der Ordner
- * `/etc/haproxy/hapm-ca` ist die Wahrheit. Die Logik samt Protokoll steht in
+ * `/etc/haproxy/tyto-ca` ist die Wahrheit. Die Logik samt Protokoll steht in
  * `lib/haproxy/ca-actions.ts`, dieselbe für die interne API und MCP.
  */
 export async function GET() {

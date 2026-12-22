@@ -38,7 +38,7 @@ const CODE_LENGTH = 10;
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 function digest(plain: string): string {
-  return createHmac('sha256', `hapm-recovery-codes:${secrets().encryptionKey}`).update(plain).digest('hex');
+  return createHmac('sha256', `tyto-recovery-codes:${secrets().encryptionKey}`).update(plain).digest('hex');
 }
 
 /** `randomInt` und nicht `randomBytes % 31`: das wäre nicht gleichverteilt. */

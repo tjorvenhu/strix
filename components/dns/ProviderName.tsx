@@ -21,7 +21,7 @@ const ICONS: Partial<Record<DnsProviderId, LucideIcon>> = {
 export function ProviderLogo({ provider, size }: { provider: DnsProviderId; size: number }) {
   const { logo } = dnsProviderInfo(provider);
   if (logo) {
-    return <Image src={logo} alt="" width={size} height={size} className="hapm-provider-logo" unoptimized />;
+    return <Image src={logo} alt="" width={size} height={size} className="tyto-provider-logo" unoptimized />;
   }
   const Icon = ICONS[provider];
   // Ein Symbol wirkt bei gleicher Kantenlänge größer als ein Zeichen mit Rand.
@@ -39,7 +39,7 @@ export default function ProviderName({
   size?: number;
 }) {
   return (
-    <span className="hapm-provider">
+    <span className="tyto-provider">
       <ProviderLogo provider={provider} size={size} />
       {dnsProviderInfo(provider).label}
     </span>

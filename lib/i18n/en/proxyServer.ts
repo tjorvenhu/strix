@@ -537,8 +537,8 @@ export const proxyServer: Dictionary = {
   'Als Name oder IP-Adresse. Nur der primäre Nameserver einer Zone nimmt Änderungen an.':
     'As a name or IP address. Only the primary name server of a zone accepts changes.',
   'Name des TSIG-Schlüssels': 'Name of the TSIG key',
-  'Wie er in der Konfiguration des Nameservers steht, etwa in key "hapm" { … }.':
-    'As it appears in the configuration of the name server, for example in key "hapm" { … }.',
+  'Wie er in der Konfiguration des Nameservers steht, etwa in key "tyto" { … }.':
+    'As it appears in the configuration of the name server, for example in key "tyto" { … }.',
   'Verfahren': 'Algorithm',
   'Geheimnis': 'Secret',
   'Der Wert hinter secret, als Base64. Schlüssel und Geheimnis erzeugt tsig-keygen auf dem Nameserver.':

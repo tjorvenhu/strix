@@ -65,7 +65,7 @@ type Plural = Translator['plural'];
 
 function warningText(warning: SyncWarning, t: Translator['t'], plural: Plural): string {
   switch (warning.code) {
-    case 'hapm_version':
+    case 'tyto_version':
       return t('Tyto: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
     case 'haproxy_version':
       return t('HAProxy: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
@@ -403,7 +403,7 @@ function Sync() {
           <dt>{t('Name')}</dt>
           <dd>{data.node.name}</dd>
           <dt>Tyto</dt>
-          <dd>{data.node.hapmVersion}</dd>
+          <dd>{data.node.tytoVersion}</dd>
         </dl>
       </div>
     </div>
@@ -450,8 +450,8 @@ function Sync() {
       )}
 
       {area === 'zustand' && data.role === 'primary' && (
-        <div className="hapm-fit">
-          <div className="hapm-main-side">
+        <div className="tyto-fit">
+          <div className="tyto-main-side">
             <div className="card">
               <div className="card-header">
                 <h2 className="card-title">
@@ -517,11 +517,11 @@ function Sync() {
                               )}
                             </td>
                             <td data-label={t('Fassungen')}>
-                              <span className="sys-num">Tyto {peer.hapmVersion ?? MISSING}</span>
+                              <span className="sys-num">Tyto {peer.tytoVersion ?? MISSING}</span>
                               <div className="detail-sub">HAProxy {peer.haproxyVersion ?? MISSING}</div>
                             </td>
                             <td data-label="actions">
-                              <div className="actions hapm-actions-end">
+                              <div className="actions tyto-actions-end">
                                 <button
                                   type="button"
                                   className="btn btn-ghost btn-icon btn-sm"
@@ -543,14 +543,14 @@ function Sync() {
               )}
             </div>
 
-            <div className="hapm-side">{nodeCard}</div>
+            <div className="tyto-side">{nodeCard}</div>
           </div>
         </div>
       )}
 
       {area === 'zustand' && data.role === 'replica' && (
-        <div className="hapm-fit">
-          <div className="hapm-main-side">
+        <div className="tyto-fit">
+          <div className="tyto-main-side">
             <div className="card">
               <div className="card-header">
                 <h2 className="card-title">
@@ -619,7 +619,7 @@ function Sync() {
               </div>
             </div>
 
-            <div className="hapm-side">
+            <div className="tyto-side">
               {nodeCard}
               <div className="card">
                 <div className="card-header">
@@ -638,7 +638,7 @@ function Sync() {
                     <dt>{t('Erzeugt')}</dt>
                     <dd>{replica.keyCreatedAt ? formatDateTime(locale, replica.keyCreatedAt) : t('Noch keiner')}</dd>
                   </dl>
-                  <div className="hapm-form-actions">
+                  <div className="tyto-form-actions">
                     <button type="button" className="btn btn-secondary" disabled={creatingKey} onClick={() => void createKey()}>
                       {creatingKey ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <KeyRound size={16} strokeWidth={1.5} />}
                       {replica.keySet ? t('Neuen Schlüssel erzeugen') : t('Schlüssel erzeugen')}
@@ -664,20 +664,20 @@ function Sync() {
               </div>
             </div>
             <div className="card-body">
-              <div className="hapm-choices">
+              <div className="tyto-choices">
                 {ROLE_CHOICES.map((option) => {
                   const Icon = option.icon;
                   return (
                     <button
                       key={option.value}
                       type="button"
-                      className={`hapm-choice${data.role === option.value ? ' is-selected' : ''}`}
+                      className={`tyto-choice${data.role === option.value ? ' is-selected' : ''}`}
                       aria-pressed={data.role === option.value}
                       disabled={switching || busy}
                       onClick={() => void changeRole(option.value)}
                     >
                       <Icon size={18} strokeWidth={1.5} />
-                      <span className="hapm-choice-text">
+                      <span className="tyto-choice-text">
                         <strong>{t(SYNC_ROLE_LABELS[option.value])}</strong>
                         <span>{t(option.text)}</span>
                       </span>
@@ -785,7 +785,7 @@ function Sync() {
                           </td>
                           <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run, t)}</td>
                           <td data-label="actions">
-                            <div className="actions hapm-actions-end">
+                            <div className="actions tyto-actions-end">
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-icon btn-sm"
@@ -801,7 +801,7 @@ function Sync() {
                           </td>
                         </tr>
                         {open && (
-                          <tr className="hapm-run-detail">
+                          <tr className="tyto-run-detail">
                             <td colSpan={7} data-label="primary">
                               <RunStepList steps={run.steps} pending={[]} />
                             </td>
@@ -871,7 +871,7 @@ function Sync() {
                     className="form-input"
                     type="password"
                     required
-                    placeholder="hapmsync_…"
+                    placeholder="tytosync_…"
                     value={peerForm.key}
                     disabled={adding}
                     onChange={(event) => setPeerForm({ ...peerForm, key: event.target.value })}

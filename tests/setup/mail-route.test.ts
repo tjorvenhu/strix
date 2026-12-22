@@ -71,9 +71,9 @@ const ACCOUNT = {
   smtpHost: 'smtp.example.org',
   smtpPort: 465,
   smtpSecurity: 'tls',
-  smtpUser: 'hapm',
+  smtpUser: 'tyto',
   smtpPass: 'geheim-123',
-  mailFrom: 'Tyto <hapm@example.org>',
+  mailFrom: 'Tyto <tyto@example.org>',
 };
 
 beforeEach(() => {

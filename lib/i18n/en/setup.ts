@@ -106,7 +106,7 @@ export const setup: Dictionary = {
   "Bitte geben Sie die Domain ein, unter der Tyto erreichbar sein soll.": "Please enter the domain where Tyto should be reachable.",
   "Die Oberfläche braucht eine einzelne Domain, keine Wildcard.": "The web interface needs a single domain, not a wildcard.",
   "Für eine IP-Adresse gibt es kein Zertifikat. Bitte geben Sie einen Domainnamen ein.": "There is no certificate for an IP address. Please enter a domain name.",
-  "\"{domain}\" ist kein gültiger Domainname. Erwartet wird etwas wie hapm.example.org.": "\"{domain}\" is not a valid domain name. Expected something like hapm.example.org.",
+  "\"{domain}\" ist kein gültiger Domainname. Erwartet wird etwas wie tyto.example.org.": "\"{domain}\" is not a valid domain name. Expected something like tyto.example.org.",
   "Bitte geben Sie die Basis der Wildcard ein, zum Beispiel example.org.": "Please enter the wildcard base, for example example.org.",
   "\"{base}\" ist keine gültige Basis. Erwartet wird etwas wie example.org, ohne Stern davor.": "\"{base}\" is not a valid base. Expected something like example.org, without an asterisk in front.",
   "*.{base} deckt {domain} nicht ab. Eine Wildcard gilt für genau eine Ebene unter ihrer Basis.": "*.{base} does not cover {domain}. A wildcard applies to exactly one level below its base.",

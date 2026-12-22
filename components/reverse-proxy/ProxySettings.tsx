@@ -411,7 +411,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                             <div className="form-list">
                               {value.httpsLines.map((line, index) => (
                                 <div className="form-list-row" key={index}>
-                                  <span className="hapm-line-no">{String(index + 1).padStart(2, '0')}</span>
+                                  <span className="tyto-line-no">{String(index + 1).padStart(2, '0')}</span>
                                   <input
                                     className="form-input mono"
                                     value={line}

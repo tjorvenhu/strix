@@ -7,7 +7,7 @@ import { authMail, passkeyChangeMail } from '@/lib/auth/mail';
  * Mail darf deshalb eine Firma als Absender stehen.
  */
 
-const URL = 'https://hapm.example.org/reset-password?token=abc123';
+const URL = 'https://tyto.example.org/reset-password?token=abc123';
 
 const reset = authMail(
   resetPasswordMail({ appName: 'Tyto', userName: 'Anna <b>', url: URL, expiresInSeconds: 3600 })
@@ -51,9 +51,9 @@ describe('auf Englisch', () => {
   });
 
   it('übersetzt auch die Mail über einen Passkey', () => {
-    const mail = passkeyChangeMail({ userName: 'Anna', passkeyName: 'iPhone', change: 'removed' }, 'https://hapm.example.org', 'en');
+    const mail = passkeyChangeMail({ userName: 'Anna', passkeyName: 'iPhone', change: 'removed' }, 'https://tyto.example.org', 'en');
     expect(mail.subject).toBe('Passkey removed from your account');
-    expect(mail.text).toContain('Open account: https://hapm.example.org/konto');
+    expect(mail.text).toContain('Open account: https://tyto.example.org/konto');
     expect(mail.text).not.toMatch(/Konto öffnen|Hallo/);
   });
 });
@@ -62,13 +62,13 @@ describe('Mail über einen Passkey', () => {
   it('sagt, was geschah, welcher Passkey es war und was zu tun ist', () => {
     const added = passkeyChangeMail(
       { userName: 'Anna', passkeyName: 'Mein <Mac>', change: 'added' },
-      'https://hapm.example.org'
+      'https://tyto.example.org'
     );
     expect(added.subject).toBe('Neuer Passkey an Ihrem Konto');
     expect(added.html).toContain('Mein &lt;Mac&gt;');
     expect(added.html).not.toContain('Mein <Mac>');
     expect(added.text).toContain('Das waren nicht Sie?');
-    expect(added.text).toContain('Konto öffnen: https://hapm.example.org/konto');
+    expect(added.text).toContain('Konto öffnen: https://tyto.example.org/konto');
 
     const removed = passkeyChangeMail({ userName: '', passkeyName: 'iPhone', change: 'removed' }, null);
     expect(removed.subject).toBe('Passkey von Ihrem Konto entfernt');

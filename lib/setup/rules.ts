@@ -27,8 +27,8 @@ import type {
 } from '../types';
 
 /** Die Gruppe und das Ziel, die der Assistent anlegt. */
-export const SETUP_SCOPE = 'HAPM';
-export const SETUP_SERVICE_ID = 'hapm';
+export const SETUP_SCOPE = 'TYTO';
+export const SETUP_SERVICE_ID = 'tyto';
 export const DEFAULT_LISTEN_PORT = 7080;
 
 export type SetupChoices = Pick<
@@ -197,7 +197,7 @@ export function stepReached(step: SetupStep, resume: SetupStep): boolean {
 
 /* ── Die Domain der Oberfläche ── */
 
-/** `https://HAPM.Example.org/` wird zu `hapm.example.org`. */
+/** `https://Tyto.Example.org/` wird zu `tyto.example.org`. */
 export function normalizeSetupDomain(input: string): string {
   return input
     .trim()
@@ -218,7 +218,7 @@ export function validateSetupDomain(domain: string): Message | null {
     return msg('Für eine IP-Adresse gibt es kein Zertifikat. Bitte geben Sie einen Domainnamen ein.');
   }
   if (!isValidDomain(domain) || !domain.includes('.')) {
-    return msg('"{domain}" ist kein gültiger Domainname. Erwartet wird etwas wie hapm.example.org.', { domain });
+    return msg('"{domain}" ist kein gültiger Domainname. Erwartet wird etwas wie tyto.example.org.', { domain });
   }
   return null;
 }
@@ -226,7 +226,7 @@ export function validateSetupDomain(domain: string): Message | null {
 /**
  * Die vorgeschlagene Basis der Wildcard: die Domain ohne ihr erstes Label.
  *
- * `hapm.example.org` ergibt `example.org`, und `*.example.org` deckt die Domain
+ * `tyto.example.org` ergibt `example.org`, und `*.example.org` deckt die Domain
  * dann ab. `null`, wenn dabei nur noch eine Endung übrig bliebe
  * (`example.org` ergäbe `org`): dafür stellt niemand eine Wildcard aus.
  */
@@ -265,7 +265,7 @@ export function certificateDomains(state: Pick<SetupChoices, 'domain' | 'wildcar
  * Das Ziel, unter dem die Oberfläche hinter dem eigenen HAProxy steht.
  * `adminOnly`: nur von den Admin-IPs aufrufbar (`lockedDomains`, ohne Passwort).
  */
-export function hapmServiceInput(domain: string, listenPort: number, adminOnly = false): CreateServiceInput {
+export function tytoServiceInput(domain: string, listenPort: number, adminOnly = false): CreateServiceInput {
   return {
     scope: SETUP_SCOPE,
     id: SETUP_SERVICE_ID,

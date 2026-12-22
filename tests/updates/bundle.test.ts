@@ -47,7 +47,7 @@ describe('bundle.json und die Stellen, die es kennen müssen', () => {
 
   it('gleicht in einer Reihenfolge an, in der HAProxy zuletzt kommt', () => {
     expect(BUNDLED_COMPONENTS.at(-1)).toBe('haproxy');
-    expect(BUNDLED_COMPONENTS).not.toContain('hapm');
+    expect(BUNDLED_COMPONENTS).not.toContain('tyto');
   });
 });
 

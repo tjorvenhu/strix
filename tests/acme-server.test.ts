@@ -30,7 +30,7 @@ describe('validateAcmeDirectory', () => {
   it.each([
     'https://ca.example.org/acme/acme/directory',
     'https://ca.internal:9000/acme/acme/directory',
-    'https://10.0.0.5:9000/acme/hapm/directory',
+    'https://10.0.0.5:9000/acme/tyto/directory',
     'https://acme.zerossl.com/v2/DV90',
   ])('nimmt %s', (url) => {
     expect(validateAcmeDirectory(url)).toBeNull();
@@ -74,7 +74,7 @@ describe('registerAccountScript', () => {
    * stdin, setzt sie als Argumente und liest das Skript mit `.` ein.
    */
   function run(input: string): { args: string[]; cmdline: string } {
-    const dir = mkdtempSync(join(tmpdir(), 'hapm-acme-'));
+    const dir = mkdtempSync(join(tmpdir(), 'tyto-acme-'));
     try {
       const fake = join(dir, 'acme.sh');
       const out = join(dir, 'out');

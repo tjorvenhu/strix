@@ -255,7 +255,7 @@ export interface Settings extends DbDoc {
   /** Kontaktadresse, mit der acme.sh das Konto bei Let's Encrypt anmeldet. */
   acmeEmail: string | null;
   /**
-   * Die Adresse, unter der Tyto von außen erreichbar ist: `https://hapm.example.org`,
+   * Die Adresse, unter der Tyto von außen erreichbar ist: `https://tyto.example.org`,
    * ohne Schrägstrich am Ende. `null`, solange keine eingerichtet ist. An ihr
    * hängen Links in Mails und die Domain, an die Passkeys gebunden werden.
    */
@@ -275,7 +275,7 @@ export interface Settings extends DbDoc {
   smtpUser: string | null;
   /** Verschlüsselt (`lib/crypto.ts`). Verlässt den Server nie, die Route nennt nur `smtpPassSet`. */
   smtpPass: string | null;
-  /** Absender: `hapm@example.org` oder `Name <hapm@example.org>`. */
+  /** Absender: `tyto@example.org` oder `Name <tyto@example.org>`. */
   mailFrom: string | null;
   /** Wer die Benachrichtigungen bekommt. Leer heißt: es wird keine verschickt. */
   notifyRecipients: string[];
@@ -299,7 +299,7 @@ export interface Settings extends DbDoc {
   certificateSource: CertificateSource;
   /**
    * Die Directory-URL eines eigenen ACME-Servers, etwa einer CA im eigenen
-   * Netz. `null`: Let's Encrypt, oder was `HAPM_ACME_SERVER` nennt. Gilt für
+   * Netz. `null`: Let's Encrypt, oder was `TYTO_ACME_SERVER` nennt. Gilt für
    * künftige Anträge, acme.sh merkt sich den Server je Zertifikat.
    */
   acmeDirectory: string | null;
@@ -518,9 +518,9 @@ export interface ChannelDelivery extends DbDoc {
 /* ── Updates ──
  *
  * Was die letzte Prüfung über die Abbilder und acme.sh ergeben hat. Eine Zeile
- * je Bestandteil, Kennung ist der Name (`haproxy`, `hapm`, `acme`).
+ * je Bestandteil, Kennung ist der Name (`haproxy`, `tyto`, `acme`).
  */
-export type UpdateComponent = 'haproxy' | 'hapm' | 'acme';
+export type UpdateComponent = 'haproxy' | 'tyto' | 'acme';
 
 export interface UpdateState extends DbDoc {
   component: UpdateComponent;

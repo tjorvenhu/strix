@@ -113,12 +113,12 @@ let errors: ReturnType<typeof vi.spyOn>;
 beforeEach(async () => {
   resetFakeDb();
   Object.assign(state, { replica: false, audit: [], mails: [], mailFails: false });
-  delete (globalThis as { __hapmNotify?: unknown }).__hapmNotify;
+  delete (globalThis as { __tytoNotify?: unknown }).__tytoNotify;
   errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const settings: Partial<Settings> = {
-    publicUrl: 'https://hapm.example.org',
+    publicUrl: 'https://tyto.example.org',
     smtpHost: 'smtp.example.org',
-    mailFrom: 'hapm@example.org',
+    mailFrom: 'tyto@example.org',
     notifyRecipients: ['a@example.org'],
   };
   await createDocument('settings', settings as Record<string, unknown>, 'main');
@@ -263,7 +263,7 @@ describe('notify an die Kanäle', () => {
       event: 'backend_down',
       title: 'shop.example.org: kein Ziel antwortet',
       target: 'shop.example.org',
-      url: 'https://hapm.example.org/reverse-proxy',
+      url: 'https://tyto.example.org/reverse-proxy',
     });
     expect(other.seen).toHaveLength(0);
     expect(off.seen).toHaveLength(0);
@@ -301,7 +301,7 @@ describe('notify an die Kanäle', () => {
     await notify(down('shop'));
     expect([broken.seen.length, fine.seen.length]).toEqual([1, 1]);
 
-    delete (globalThis as { __hapmNotify?: unknown }).__hapmNotify;
+    delete (globalThis as { __tytoNotify?: unknown }).__tytoNotify;
     broken.status = 200;
     await notify(down('shop'));
     expect([broken.seen.length, fine.seen.length]).toEqual([2, 1]);

@@ -160,18 +160,18 @@ export default function IssuancePanel() {
         </div>
 
         <div className="card-body">
-          <div className="hapm-choices hapm-choices-pair">
+          <div className="tyto-choices tyto-choices-pair">
             {EXPOSURE_CHOICES.map((option) => (
               <button
                 key={option.value}
                 type="button"
-                className={`hapm-choice${settings.exposure === option.value ? ' is-selected' : ''}`}
+                className={`tyto-choice${settings.exposure === option.value ? ' is-selected' : ''}`}
                 aria-pressed={settings.exposure === option.value}
                 disabled={savingExposure}
                 onClick={() => void saveExposure(option.value)}
               >
                 {option.value === 'internal' ? <Home size={18} strokeWidth={1.5} /> : <Globe size={18} strokeWidth={1.5} />}
-                <span className="hapm-choice-text">
+                <span className="tyto-choice-text">
                   <strong>{t(option.title)}</strong>
                   <span>{t(option.text)}</span>
                 </span>
@@ -221,7 +221,7 @@ export default function IssuancePanel() {
             />
           </div>
 
-          <div className="hapm-form-actions">
+          <div className="tyto-form-actions">
             <button className="btn btn-primary" type="submit" disabled={savingEmail || !emailChanged}>
               {savingEmail ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
               {t('Speichern')}

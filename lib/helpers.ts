@@ -14,7 +14,7 @@ export const LOCAL_SERVER_ID = 'local';
 export function localServer(): Server {
   return {
     $id: LOCAL_SERVER_ID,
-    name: process.env.HAPM_NODE_NAME || os.hostname(),
+    name: process.env.TYTO_NODE_NAME || os.hostname(),
     host: '127.0.0.1',
     roleReverseProxy: true,
   };

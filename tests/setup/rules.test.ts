@@ -7,7 +7,7 @@ import {
   certificatePathOpen,
   executionOutcome,
   executionPlan,
-  hapmServiceInput,
+  tytoServiceInput,
   mailAnswerOf,
   judgeAddresses,
   listenPort,
@@ -94,7 +94,7 @@ describe('resumeStep', () => {
       dnsHook: 'dns_cf',
       certificates: 'set',
       address: 'set',
-      domain: 'hapm.example.org',
+      domain: 'tyto.example.org',
       wildcard: true,
       wildcardBase: 'example.org',
     });
@@ -119,7 +119,7 @@ describe('resumeStep', () => {
       dns: 'skipped',
       certificates: 'set',
       address: 'set',
-      domain: 'hapm.example.org',
+      domain: 'tyto.example.org',
       wildcard: true,
       wildcardBase: 'example.org',
     });
@@ -133,7 +133,7 @@ describe('resumeStep', () => {
       dns: 'skipped',
       certificates: 'set',
       address: 'set',
-      domain: 'hapm.example.org',
+      domain: 'tyto.example.org',
       execution: {
         startedAt: '2026-11-24T10:00:00.000Z',
         running: false,
@@ -160,7 +160,7 @@ describe('das SMTP-Konto', () => {
   });
 
   it('ein offenes SMTP-Konto hält das Ausführen auf', () => {
-    const ready = { ...answered, address: 'set' as const, domain: 'hapm.example.org' };
+    const ready = { ...answered, address: 'set' as const, domain: 'tyto.example.org' };
     expect(resumeStep({ ...ready, mail: 'skipped' }, ACCOUNT)).toBe('run');
     expect(resumeStep({ ...ready, mail: 'pending' }, ACCOUNT)).toBe('mail');
   });
@@ -232,7 +232,7 @@ describe('die Zertifikatsfrage', () => {
       dnsHook: 'dns_cf',
       certificates: 'set',
       address: 'set',
-      domain: 'hapm.example.org',
+      domain: 'tyto.example.org',
       wildcard: true,
       wildcardBase: 'example.org',
     });
@@ -259,16 +259,16 @@ describe('stepReached', () => {
 
 describe('die Domain der Oberfläche', () => {
   it('nimmt eine eingefügte Adresse', () => {
-    expect(normalizeSetupDomain('  https://HAPM.Example.org/ ')).toBe('hapm.example.org');
-    expect(normalizeSetupDomain('hapm.example.org.')).toBe('hapm.example.org');
+    expect(normalizeSetupDomain('  https://Tyto.Example.org/ ')).toBe('tyto.example.org');
+    expect(normalizeSetupDomain('tyto.example.org.')).toBe('tyto.example.org');
   });
 
   it('lässt einen Domainnamen durch', () => {
-    expect(validateSetupDomain('hapm.example.org')).toBeNull();
-    expect(validateSetupDomain('hapm.intern.example.org')).toBeNull();
+    expect(validateSetupDomain('tyto.example.org')).toBeNull();
+    expect(validateSetupDomain('tyto.intern.example.org')).toBeNull();
   });
 
-  it.each(['', '*.example.org', '10.0.0.5', '2001:db8::1', 'hapm', 'hapm example.org', 'hapm.example.org/pfad'])(
+  it.each(['', '*.example.org', '10.0.0.5', '2001:db8::1', 'tyto', 'tyto example.org', 'tyto.example.org/pfad'])(
     'lehnt %j ab',
     (domain) => {
       expect(validateSetupDomain(domain)).not.toBeNull();
@@ -278,49 +278,49 @@ describe('die Domain der Oberfläche', () => {
 
 describe('die Basis der Wildcard', () => {
   it('ist die Domain ohne ihr erstes Label', () => {
-    expect(wildcardBaseOf('hapm.example.org')).toBe('example.org');
-    expect(wildcardBaseOf('hapm.intern.example.org')).toBe('intern.example.org');
+    expect(wildcardBaseOf('tyto.example.org')).toBe('example.org');
+    expect(wildcardBaseOf('tyto.intern.example.org')).toBe('intern.example.org');
   });
 
   it('gibt es nicht, wenn nur eine Endung übrig bliebe', () => {
     expect(wildcardBaseOf('example.org')).toBeNull();
-    expect(wildcardBaseOf('hapm')).toBeNull();
+    expect(wildcardBaseOf('tyto')).toBeNull();
   });
 
   it('muss die Domain der Oberfläche abdecken', () => {
-    expect(validateWildcardBase('hapm.example.org', 'example.org')).toBeNull();
+    expect(validateWildcardBase('tyto.example.org', 'example.org')).toBeNull();
     // Eine Wildcard gilt für genau eine Ebene.
-    expect(validateWildcardBase('hapm.intern.example.org', 'example.org')).not.toBeNull();
-    expect(validateWildcardBase('hapm.example.org', 'example.net')).not.toBeNull();
+    expect(validateWildcardBase('tyto.intern.example.org', 'example.org')).not.toBeNull();
+    expect(validateWildcardBase('tyto.example.org', 'example.net')).not.toBeNull();
   });
 
   it('lehnt einen Stern, eine Endung und Leeres ab', () => {
-    expect(validateWildcardBase('hapm.example.org', '*.example.org')).not.toBeNull();
-    expect(validateWildcardBase('hapm.org', 'org')).not.toBeNull();
-    expect(validateWildcardBase('hapm.example.org', '')).not.toBeNull();
+    expect(validateWildcardBase('tyto.example.org', '*.example.org')).not.toBeNull();
+    expect(validateWildcardBase('tyto.org', 'org')).not.toBeNull();
+    expect(validateWildcardBase('tyto.example.org', '')).not.toBeNull();
   });
 });
 
 describe('certificateDomains', () => {
   it('ohne Wildcard nur die eine Domain', () => {
-    expect(certificateDomains({ domain: 'hapm.example.org', wildcard: false, wildcardBase: null })).toEqual([
-      'hapm.example.org',
+    expect(certificateDomains({ domain: 'tyto.example.org', wildcard: false, wildcardBase: null })).toEqual([
+      'tyto.example.org',
     ]);
   });
 
   it('mit Wildcard die Basis samt Wildcard', () => {
     expect(
-      certificateDomains({ domain: 'hapm.example.org', wildcard: true, wildcardBase: 'example.org' })
+      certificateDomains({ domain: 'tyto.example.org', wildcard: true, wildcardBase: 'example.org' })
     ).toEqual(['example.org', '*.example.org']);
   });
 });
 
 describe('das Ziel der Oberfläche', () => {
   it('ist eine Eingabe, die die Prüfung der Ziele besteht', () => {
-    const input = hapmServiceInput('hapm.example.org', 7080);
+    const input = tytoServiceInput('tyto.example.org', 7080);
     expect(validateCreateInput(input)).toBeNull();
-    expect(input.id).toBe('hapm');
-    expect(input.scope).toBe('HAPM');
+    expect(input.id).toBe('tyto');
+    expect(input.scope).toBe('TYTO');
     expect(input.servers.map((server) => server.target)).toEqual(['127.0.0.1:7080']);
   });
 
@@ -333,7 +333,7 @@ describe('das Ziel der Oberfläche', () => {
 });
 
 describe('executionPlan', () => {
-  const base = { domain: 'hapm.example.org', wildcard: false, wildcardBase: null };
+  const base = { domain: 'tyto.example.org', wildcard: false, wildcardBase: null };
 
   it('öffentlich ohne Wildcard: ohne DNS-Schritt', () => {
     expect(executionPlan({ ...base, exposure: 'public' })).toEqual([
@@ -350,7 +350,7 @@ describe('executionPlan', () => {
 
   it('öffentlich mit Wildcard: ebenfalls', () => {
     expect(
-      executionPlan({ exposure: 'public', domain: 'hapm.example.org', wildcard: true, wildcardBase: 'example.org' })[0]
+      executionPlan({ exposure: 'public', domain: 'tyto.example.org', wildcard: true, wildcardBase: 'example.org' })[0]
     ).toBe('dns');
   });
 
@@ -364,7 +364,7 @@ describe('executionPlan', () => {
     const upload = { source: 'upload' as const, customServer: false, httpReachable: false };
     expect(executionPlan({ ...base, exposure: 'internal' }, upload)).not.toContain('dns');
     expect(
-      executionPlan({ exposure: 'public', domain: 'hapm.example.org', wildcard: true, wildcardBase: 'example.org' }, upload)
+      executionPlan({ exposure: 'public', domain: 'tyto.example.org', wildcard: true, wildcardBase: 'example.org' }, upload)
     ).not.toContain('dns');
   });
 });

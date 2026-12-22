@@ -18,7 +18,7 @@ import { engine, haproxyContainerName } from './docker';
 import { forwardHaproxyLines } from './audit-log/forward';
 
 export const HAPROXY_LOG_FILE = '/var/log/haproxy/haproxy.log';
-const STATE_FILE = '/var/log/haproxy/.hapm-position';
+const STATE_FILE = '/var/log/haproxy/.tyto-position';
 
 /** Ab dieser Größe wird die Datei beiseitegelegt. Eine Vorgängerin bleibt liegen. */
 const ROTATE_BYTES = 256 * 1024 * 1024;
@@ -32,10 +32,10 @@ interface FollowerState {
   lines: number;
 }
 
-const globalState = globalThis as unknown as { __hapmLogFollower?: FollowerState };
+const globalState = globalThis as unknown as { __tytoLogFollower?: FollowerState };
 
 function state(): FollowerState {
-  return (globalState.__hapmLogFollower ??= { started: false, last: '', connected: false, lines: 0 });
+  return (globalState.__tytoLogFollower ??= { started: false, last: '', connected: false, lines: 0 });
 }
 
 export function logFollowerStatus(): {

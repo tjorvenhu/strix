@@ -25,10 +25,10 @@ export interface LoggedError {
 }
 
 const KEEP = 200;
-const store = globalThis as unknown as { __hapmErrorLog?: LoggedError[] };
+const store = globalThis as unknown as { __tytoErrorLog?: LoggedError[] };
 
 function entries(): LoggedError[] {
-  return (store.__hapmErrorLog ??= []);
+  return (store.__tytoErrorLog ??= []);
 }
 
 /** Einen Fehler ablegen und ins Log schreiben. Gibt die Kennung zurück. */

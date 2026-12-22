@@ -253,7 +253,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
                     <td data-label={t('Gültig bis')}>{expiryCell(ca, warnDays)}</td>
                     <td data-label={t('Benutzt von')}>{usersCell(ca)}</td>
                     <td data-label="actions">
-                      <div className="hapm-form-actions" style={{ flexWrap: 'nowrap' }}>
+                      <div className="tyto-form-actions" style={{ flexWrap: 'nowrap' }}>
                         <button
                           className="btn btn-ghost btn-icon btn-sm"
                           data-tooltip={t('Ersetzen')}

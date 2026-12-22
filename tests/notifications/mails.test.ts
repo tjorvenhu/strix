@@ -5,7 +5,7 @@ import { NOTIFICATION_EVENT_TYPES } from '@/lib/types';
 
 const ctx: NotificationMailContext = {
   nodeName: 'proxy01',
-  publicUrl: 'https://hapm.example.org',
+  publicUrl: 'https://tyto.example.org',
   now: new Date('2026-11-24T12:00:00.000Z'),
   recoveryEnabled: true,
   autoUpdate: false,
@@ -57,9 +57,9 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
     path: '/reverse-proxy',
   },
   {
-    event: { type: 'haproxy_down', container: 'hapm-haproxy', exists: true, status: 'exited', since: '2026-11-24T11:58:00.000Z' },
+    event: { type: 'haproxy_down', container: 'tyto-haproxy', exists: true, status: 'exited', since: '2026-11-24T11:58:00.000Z' },
     subject: 'HAProxy läuft nicht',
-    text: ['hapm-haproxy', 'exited', 'proxy01', 'docker logs hapm-haproxy', 'docker start hapm-haproxy'],
+    text: ['tyto-haproxy', 'exited', 'proxy01', 'docker logs tyto-haproxy', 'docker start tyto-haproxy'],
     path: null,
   },
   {
@@ -78,7 +78,7 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
   {
     event: {
       type: 'update_available',
-      component: 'hapm',
+      component: 'tyto',
       currentVersion: '0.6.0',
       latestVersion: '0.7.0',
       latestDigest: 'sha256:abc',
@@ -90,7 +90,7 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
   {
     event: {
       type: 'update_completed',
-      component: 'hapm',
+      component: 'tyto',
       runId: 'run_1',
       fromVersion: '0.1.0',
       toVersion: '0.2.0',
@@ -113,9 +113,9 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
     path: '/updates',
   },
   {
-    event: { type: 'backup_failed', detail: 'Der Ordner /srv/hapm-backup ist nicht beschreibbar.' },
+    event: { type: 'backup_failed', detail: 'Der Ordner /srv/tyto-backup ist nicht beschreibbar.' },
     subject: 'Sicherung gescheitert',
-    text: ['proxy01', 'Der Ordner /srv/hapm-backup ist nicht beschreibbar.', 'Was zu tun ist'],
+    text: ['proxy01', 'Der Ordner /srv/tyto-backup ist nicht beschreibbar.', 'Was zu tun ist'],
     path: '/backup',
   },
   {
@@ -171,8 +171,8 @@ describe('notificationMail', () => {
 
     it('führt in die Oberfläche, wenn es dort etwas zu sehen gibt', () => {
       if (path) {
-        expect(mail.text).toContain(`https://hapm.example.org${path}`);
-        expect(mail.html).toContain(`href="https://hapm.example.org${path}"`);
+        expect(mail.text).toContain(`https://tyto.example.org${path}`);
+        expect(mail.html).toContain(`href="https://tyto.example.org${path}"`);
       } else {
         expect(mail.html).not.toContain('class="v-btn"');
       }
@@ -286,7 +286,7 @@ describe('notificationMail', () => {
 
   it('nennt unbekannt, was unbekannt ist', () => {
     const mail = notificationMail(
-      { type: 'update_available', component: 'hapm', currentVersion: null, latestVersion: null, latestDigest: 'sha256:abc' },
+      { type: 'update_available', component: 'tyto', currentVersion: null, latestVersion: null, latestDigest: 'sha256:abc' },
       ctx
     );
     expect(mail.subject).toBe('Update verfügbar: neues Abbild für Tyto');
@@ -327,19 +327,19 @@ describe('auf Englisch', () => {
   });
 
   it('gilt auch für die Testmail', () => {
-    const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://hapm.example.org', locale: 'en' });
+    const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://tyto.example.org', locale: 'en' });
     expect(mail.subject).toBe('Test email from Tyto');
-    expect(mail.text).toContain('Open notifications: https://hapm.example.org/notifications');
-    expect(mail.text).toContain('Interface: https://hapm.example.org');
+    expect(mail.text).toContain('Open notifications: https://tyto.example.org/notifications');
+    expect(mail.text).toContain('Interface: https://tyto.example.org');
   });
 });
 
 describe('testMail', () => {
   it('sagt, was sie beweist, und verspricht nicht mehr', () => {
-    const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://hapm.example.org' });
+    const mail = testMail({ nodeName: 'proxy01', publicUrl: 'https://tyto.example.org' });
     expect(mail.subject).toBe('Testmail von Tyto');
     expect(mail.text).toContain('proxy01');
-    expect(mail.text).toContain('https://hapm.example.org/notifications');
+    expect(mail.text).toContain('https://tyto.example.org/notifications');
     expect(mail.text).not.toMatch(/[–—]/);
   });
 });

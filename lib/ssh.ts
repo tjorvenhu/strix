@@ -63,7 +63,7 @@ export function localExec(
     let script: string | null = null;
     let args: string[];
     if (Buffer.byteLength(command) > INLINE_LIMIT) {
-      script = path.join(os.tmpdir(), `hapm-${randomBytes(8).toString('hex')}.sh`);
+      script = path.join(os.tmpdir(), `tyto-${randomBytes(8).toString('hex')}.sh`);
       fs.writeFileSync(script, command, { mode: 0o600 });
       args = [script];
     } else {

@@ -70,7 +70,7 @@ export const shell: Dictionary = {
     'There is nothing in Tyto at this address. The link may be outdated or mistyped.',
   'Zur Übersicht': 'Go to overview',
   'Das hat nicht geklappt': 'That did not work',
-  'Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers hapm.':
-    'An error occurred while loading the page. The log of the hapm container says what happened.',
+  'Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers tyto.':
+    'An error occurred while loading the page. The log of the tyto container says what happened.',
   'Sprache': 'Language',
 };

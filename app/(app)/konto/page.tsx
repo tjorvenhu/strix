@@ -455,7 +455,7 @@ function Account() {
           einem Klick sieht, warnt niemanden. Der Knopf öffnet denselben Dialog
           wie der im Reiter. */}
       {account?.totpEnabled && account.recoveryCodesLeft <= FEW_RECOVERY_CODES && (
-        <div className="alert alert-warning sys-block hapm-alert-action">
+        <div className="alert alert-warning sys-block tyto-alert-action">
           <span>
             {account.recoveryCodesLeft === 0
               ? t(
@@ -579,10 +579,10 @@ function Account() {
               <p className="form-hint">
                 {rich(
                   'Gehen App und Wiederherstellungscodes verloren, hilft nur noch der Zugang zum Server: dort setzt {command} mit der E-Mail-Adresse dahinter ein neues Passwort, schaltet den zweiten Faktor ab und entfernt die Passkeys.',
-                  { command: <code>docker exec -it hapm hapm-admin reset-password</code> }
+                  { command: <code>docker exec -it tyto tyto-admin reset-password</code> }
                 )}
               </p>
-              <div className="hapm-form-actions">
+              <div className="tyto-form-actions">
                 {account.totpEnabled ? (
                   <>
                     <button
@@ -613,7 +613,7 @@ function Account() {
       )}
 
       {area === 'passkeys' && (
-        <div className={`card sys-block${passkeysBlocked ? ' hapm-card-blocked' : ''}`}>
+        <div className={`card sys-block${passkeysBlocked ? ' tyto-card-blocked' : ''}`}>
           <div className="card-header">
             <div>
               <h2 className="card-title">
@@ -651,7 +651,7 @@ function Account() {
           ) : passkeyState && !passkeyState.available ? (
             <div className="card-body">
               <p>{t('Passkeys lassen sich erst benutzen, wenn das eingerichtet ist:')}</p>
-              <ul className="hapm-requirements">
+              <ul className="tyto-requirements">
                 {passkeyState.missing.map((item) => (
                   <li key={item}>
                     <Link href={REQUIREMENTS[item].href}>{t(REQUIREMENTS[item].label)}</Link>
@@ -682,7 +682,7 @@ function Account() {
                       <td data-label={t('Ablage')}>{t(passkey.storage)}</td>
                       <td data-label={t('Hinterlegt am')}>{formatDate(locale, passkey.createdAt)}</td>
                       <td data-label="actions">
-                        <div className="actions hapm-actions-end">
+                        <div className="actions tyto-actions-end">
                           <button
                             className="btn btn-ghost btn-icon btn-sm"
                             type="button"
@@ -726,7 +726,7 @@ function Account() {
             </div>
           </div>
           <div className="card-body">
-            <div className="form-group hapm-locale-field">
+            <div className="form-group tyto-locale-field">
               <label className="form-label" htmlFor="accountLocale">
                 {t('Sprache der Oberfläche')}
               </label>

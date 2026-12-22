@@ -221,7 +221,7 @@ export default function BackendTlsPick({
             autoCapitalize="none"
           />
           {suggestion !== null && (
-            <div className="hapm-form-actions">
+            <div className="tyto-form-actions">
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => onVerifyHostChange(suggestion)}>
                 {t('Name des Ziels übernehmen: {name}', { name: suggestion })}
               </button>

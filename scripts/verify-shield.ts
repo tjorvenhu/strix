@@ -131,7 +131,7 @@ async function withProxy(
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'tyto-shield-'));
   try {
-    mkdirSync(join(dir, 'hapm-shield'));
+    mkdirSync(join(dir, 'tyto-shield'));
     writeFileSync(join(dir, 'haproxy.cfg'), syncShield(base(botTarget), { settings, newKey: KEY, freeHost: 'tyto.test', paused: extra.paused }));
     for (const [file, content] of [
       ['paths.lst', patternFile('paths')],
@@ -140,7 +140,7 @@ async function withProxy(
       ['challenge.html', renderBotPage(settings.difficulty)],
       ['list-spamhaus.lst', `# Kopf\n${extra.listed ?? '192.0.2.1'}\n2001:db8::/32\n`],
     ]) {
-      writeFileSync(join(dir, 'hapm-shield', file), content);
+      writeFileSync(join(dir, 'tyto-shield', file), content);
     }
     remove();
     docker('run', '-d', '--name', NAME, '-p', `127.0.0.1:${PORT}:8080`, '-v', `${dir.replaceAll('\\', '/')}:/etc/haproxy:ro`,
@@ -166,8 +166,8 @@ const logs = () => {
   return out.stdout + out.stderr;
 };
 const socket = (command: string) => docker('exec', NAME, 'sh', '-c', `echo "${command}" | socat - /tmp/admin.sock`);
-const table = (name = 'hapm_bans') => parseBanTable(socket(`show table ${name}`));
-const clear = () => ['hapm_watch', 'hapm_caught'].forEach((name) => socket(`clear table ${name}`));
+const table = (name = 'tyto_bans') => parseBanTable(socket(`show table ${name}`));
+const clear = () => ['tyto_watch', 'tyto_caught'].forEach((name) => socket(`clear table ${name}`));
 
 async function verify(version: string) {
   console.log(`HAProxy ${version}`);
@@ -201,7 +201,7 @@ async function verify(version: string) {
     await get('/');
     const after = table();
     check('eine gewöhnliche Anfrage verlängert die Sperre nicht', after[0].expiresIn < before[0].expiresIn, JSON.stringify([before, after]));
-    docker('exec', NAME, 'sh', '-c', `echo "clear table hapm_bans key ::ffff:${before[0].address}" | socat - /tmp/admin.sock`);
+    docker('exec', NAME, 'sh', '-c', `echo "clear table tyto_bans key ::ffff:${before[0].address}" | socat - /tmp/admin.sock`);
     check('gibt nach dem Leeren wieder frei', (await get('/')).status === 200);
   });
 
@@ -219,11 +219,11 @@ async function verify(version: string) {
     check('drei Fehlversuche sperren noch nicht', (await get('/', app)).body === 'app');
     await get('/login', { ...app, authorization: 'Basic eDp5' });
     check('der vierte sperrt, auch an anderen Zielen', (await get('/')).status === 403);
-    const caught = table('hapm_caught');
+    const caught = table('tyto_caught');
     check('nennt die Adresse', caught.length === 1 && caught[0].hits === 1, JSON.stringify(caught));
     await new Promise((resolve) => setTimeout(resolve, 2100));
     await get('/');
-    const later = table('hapm_caught');
+    const later = table('tyto_caught');
     check('die Sperre läuft ab, auch wenn weiter Anfragen kommen', later[0].expiresIn < caught[0].expiresIn, JSON.stringify([caught, later]));
     check('der Vermerk steht im Log', /\{sperre\}/.test(logs()));
     clear();

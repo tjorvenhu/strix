@@ -201,12 +201,12 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
             })}
 
             <div className="form-group">
-              <div className="hapm-channel-events-head">
+              <div className="tyto-channel-events-head">
                 <span className="form-label">
                   {t('Ereignisse')}
                   <InfoHint text={t('Die Auswahl gilt nur für diesen Kanal. Wozu eine Mail hinausgeht, steht im Reiter „Ereignisse“.')} />
                 </span>
-                <span className="hapm-inline-actions">
+                <span className="tyto-inline-actions">
                   <button className="btn btn-ghost btn-sm" type="button" disabled={saving} onClick={() => setAll(true)}>
                     {t('Alle')}
                   </button>
@@ -215,13 +215,13 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
                   </button>
                 </span>
               </div>
-              <div className="hapm-channel-events">
+              <div className="tyto-channel-events">
                 {groups.map((group) => (
                   <div key={group.title}>
                     <div className="form-section-title">{t(group.title)}</div>
-                    <div className="hapm-switch-list">
+                    <div className="tyto-switch-list">
                       {group.events.map((event) => (
-                        <label className="hapm-switch-row" key={event.type}>
+                        <label className="tyto-switch-row" key={event.type}>
                           <span className="form-label">{t(event.label)}</span>
                           <span className="toggle-switch">
                             <input

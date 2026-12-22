@@ -105,21 +105,21 @@ async function rejection(promise: Promise<unknown>): Promise<ApiError> {
 
 describe.skipIf(!GPG)('ein verschlüsseltes Archiv bereitlegen', () => {
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-restore-enc-'));
-    previousData = process.env.HAPM_DATA_DIR;
-    previousContainer = process.env.HAPM_CONTAINER;
-    process.env.HAPM_DATA_DIR = path.join(root, 'data');
-    process.env.HAPM_CONTAINER = 'hapm';
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'tyto-restore-enc-'));
+    previousData = process.env.TYTO_DATA_DIR;
+    previousContainer = process.env.TYTO_CONTAINER;
+    process.env.TYTO_DATA_DIR = path.join(root, 'data');
+    process.env.TYTO_CONTAINER = 'tyto';
     fs.mkdirSync(path.join(root, 'data'));
     settings.stored = null;
     settings.unreadable = false;
   });
 
   afterEach(() => {
-    if (previousData === undefined) delete process.env.HAPM_DATA_DIR;
-    else process.env.HAPM_DATA_DIR = previousData;
-    if (previousContainer === undefined) delete process.env.HAPM_CONTAINER;
-    else process.env.HAPM_CONTAINER = previousContainer;
+    if (previousData === undefined) delete process.env.TYTO_DATA_DIR;
+    else process.env.TYTO_DATA_DIR = previousData;
+    if (previousContainer === undefined) delete process.env.TYTO_CONTAINER;
+    else process.env.TYTO_CONTAINER = previousContainer;
     fs.rmSync(root, { recursive: true, force: true });
   });
 
@@ -134,7 +134,7 @@ describe.skipIf(!GPG)('ein verschlüsseltes Archiv bereitlegen', () => {
 
   it('entschlüsselt mit dem gespeicherten Sicherungsschlüssel, ohne zu fragen', async () => {
     settings.stored = PASSPHRASE;
-    const staged = await upload(encryptedArchive(PASSPHRASE), 'hapm-backup-20261124-023000.tar.gz.gpg');
+    const staged = await upload(encryptedArchive(PASSPHRASE), 'tyto-backup-20261124-023000.tar.gz.gpg');
     expect('check' in staged && staged.unlockedWith).toBe('stored');
     expect(readLocked()).toBeNull();
     // Was bereitliegt, ist das gewöhnliche Archiv: Prüfung und Helfer arbeiten wie immer.

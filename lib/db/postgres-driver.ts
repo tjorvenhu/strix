@@ -39,7 +39,7 @@ export type Sql = ReturnType<typeof postgres>;
  * Jede offene Verbindung ist ein Prozess im Postgres-Container. Tyto hat eine
  * Handvoll Benutzer und schreibt eine Zeile Statistik je Minute und Abschnitt:
  * dafür reichen fünf, und meistens ist keine offen. Postgres selbst lässt
- * zwanzig zu (Compose), damit `hapm-admin` und eine Sicherung daneben Platz haben.
+ * zwanzig zu (Compose), damit `tyto-admin` und eine Sicherung daneben Platz haben.
  */
 const POOL = {
   max: 5,
@@ -61,37 +61,37 @@ export function databaseTarget(): { url: string } | { host: string; database: st
   const url = process.env.DATABASE_URL;
   if (url) return { url };
   return {
-    host: process.env.HAPM_DATABASE_SOCKET || '/var/run/postgresql',
-    database: process.env.HAPM_DATABASE_NAME || 'hapm',
-    username: process.env.HAPM_DATABASE_USER || 'hapm',
+    host: process.env.TYTO_DATABASE_SOCKET || '/var/run/postgresql',
+    database: process.env.TYTO_DATABASE_NAME || 'tyto',
+    username: process.env.TYTO_DATABASE_USER || 'tyto',
   };
 }
 
 // Next hält den Modulzustand in der Entwicklung nicht über ein Neuladen hinweg.
 // Ohne den globalen Platz entstünde bei jeder Änderung ein neuer Pool.
 const globalForDb = globalThis as unknown as {
-  __hapmSql?: Sql;
-  __hapmTables?: Map<string, Promise<void>>;
+  __tytoSql?: Sql;
+  __tytoTables?: Map<string, Promise<void>>;
 };
 
 export function sql(): Sql {
-  if (!globalForDb.__hapmSql) {
+  if (!globalForDb.__tytoSql) {
     const target = databaseTarget();
-    globalForDb.__hapmSql = 'url' in target ? postgres(target.url, POOL) : postgres({ ...target, ...POOL });
+    globalForDb.__tytoSql = 'url' in target ? postgres(target.url, POOL) : postgres({ ...target, ...POOL });
   }
-  return globalForDb.__hapmSql;
+  return globalForDb.__tytoSql;
 }
 
 function tables(): Map<string, Promise<void>> {
-  globalForDb.__hapmTables ??= new Map();
-  return globalForDb.__hapmTables;
+  globalForDb.__tytoTables ??= new Map();
+  return globalForDb.__tytoTables;
 }
 
 /** Für Tests und Skripte: sonst hält der offene Pool den Prozess am Leben. */
 export async function closeDatabase(): Promise<void> {
-  const client = globalForDb.__hapmSql;
-  globalForDb.__hapmSql = undefined;
-  globalForDb.__hapmTables = undefined;
+  const client = globalForDb.__tytoSql;
+  globalForDb.__tytoSql = undefined;
+  globalForDb.__tytoTables = undefined;
   if (client) await client.end({ timeout: 5 });
 }
 

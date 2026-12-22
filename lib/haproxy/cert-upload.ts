@@ -40,7 +40,7 @@ import { isValidDomain } from './config';
 import { pemFileName, type AcmeCertificate } from './certs';
 
 /** Das Platzhalter-Zertifikat aus `lib/bootstrap.ts`. Es gehört niemandem und wird nie angezeigt. */
-export const FALLBACK_PEM_NAME = '000-hapm-default.pem';
+export const FALLBACK_PEM_NAME = '000-tyto-default.pem';
 
 /** Ein Zertifikat und sein Schlüssel zusammen: mehr ist eine Kette nie. */
 const MAX_INPUT = 100_000;

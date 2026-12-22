@@ -157,7 +157,7 @@ export function serviceActor(service: { id: string; name: string }) {
 }
 
 /** Gesetzt von `bin/remote-addr.mjs`: die Gegenstelle des Sockets, nicht fälschbar. */
-const REMOTE_ADDR_HEADER = 'x-hapm-remote-addr';
+const REMOTE_ADDR_HEADER = 'x-tyto-remote-addr';
 
 function isLoopback(address: string): boolean {
   return address === '::1' || address.startsWith('127.');

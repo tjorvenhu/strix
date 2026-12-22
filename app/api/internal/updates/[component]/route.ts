@@ -4,7 +4,7 @@ import { getClientIP, serviceActor } from '@/lib/audit';
 import { startComponentUpdate } from '@/lib/updates/actions';
 
 /**
- * Ein Update beginnen: `hapm` auf das neue Abbild, `haproxy` oder
+ * Ein Update beginnen: `tyto` auf das neue Abbild, `haproxy` oder
  * `acme` auf die Fassung, die Tyto mitbringt (409,
  * wenn sie nicht abweicht). Dieselbe Funktion wie der Knopf auf der Seite
  * „Updates", also dieselben Regeln: immer nur ein Update, HAProxy erst nach

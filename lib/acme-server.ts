@@ -31,7 +31,7 @@ export const DEFAULT_ACME_SERVER = 'letsencrypt';
 
 /**
  * Der Server, bei dem beantragt wird: die Einstellung, sonst die Umgebung
- * (`HAPM_ACME_SERVER`, etwa `letsencrypt_test` zum Ausprobieren), sonst
+ * (`TYTO_ACME_SERVER`, etwa `letsencrypt_test` zum Ausprobieren), sonst
  * Let's Encrypt.
  */
 export function effectiveAcmeServer(directory: string | null, env: string | undefined): string {

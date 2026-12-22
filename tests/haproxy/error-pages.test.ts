@@ -264,7 +264,7 @@ describe('Die Kommandos, von einer echten Bash nachgerechnet', () => {
   const OLD = 'HTTP/1.0 404 Not Found\r\nContent-Type: text/html\r\n\r\n<h1>alt</h1>\n';
 
   function setup(): string[] {
-    dir = mkdtempSync(join(tmpdir(), 'hapm-errors-'));
+    dir = mkdtempSync(join(tmpdir(), 'tyto-errors-'));
     mkdirSync(join(dir, 'errors'));
     writeFileSync(join(dir, 'errors/404.http'), OLD);
     writeFileSync(join(dir, 'errors/503.http'), 'HTTP/1.0 503 Service Unavailable\r\n\r\nalt\n');

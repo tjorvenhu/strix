@@ -92,12 +92,12 @@ describe('Meldungen des Reverse-Proxys über handleError', () => {
   });
 
   it('nennt beim Schutz der Oberfläche Adresse und Ausweg', async () => {
-    const surface = { serviceId: 'hapm', scope: 'HAPM', host: 'hapm.example.org', url: 'https://hapm.example.org' };
-    const refused = refuseSurfaceDelete(surface, 'hapm')!;
+    const surface = { serviceId: 'tyto', scope: 'TYTO', host: 'tyto.example.org', url: 'https://tyto.example.org' };
+    const refused = refuseSurfaceDelete(surface, 'tyto')!;
 
     request.acceptLanguage = 'en';
     const text = await errorOf(new ApiError(refused, 409));
-    expect(text).toContain('(https://hapm.example.org)');
+    expect(text).toContain('(https://tyto.example.org)');
     expect(text).toContain('change it under General');
     expect(text).not.toContain('setup');
   });

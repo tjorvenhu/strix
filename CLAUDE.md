@@ -1,6 +1,6 @@
 # Tyto
 
-(Früher HAPM. Kennungen auf der Platte, Container, Abbild und Umgebungsvariablen heißen weiter `hapm`, siehe unten.)
+(Früher Tyto. Kennungen auf der Platte, Container, Abbild und Umgebungsvariablen heißen weiter `tyto`, siehe unten.)
 
 Weboberfläche für **ein** HAProxy, das im selben Compose-Stack läuft. Zertifikate
 über acme.sh, alles Weitere (Grundkonfiguration, acme.sh, Updates der Abbilder)
@@ -9,8 +9,8 @@ der Reverse-Proxy sein soll.
 
 Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
 (offizielles Abbild) und Postgres. Dazu, experimentell und nur auf Wunsch
-(Compose-Profil `crowdsec`), zwei für CrowdSec (`hapm-crowdsec`,
-`hapm-crowdsec-bouncer`).
+(Compose-Profil `crowdsec`), zwei für CrowdSec (`tyto-crowdsec`,
+`tyto-crowdsec-bouncer`).
 
 ## Wo was steht
 
@@ -19,19 +19,19 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
 | `lib/haproxy/`, `app/(app)/reverse-proxy/`, `components/reverse-proxy/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md): dort steht zu fast jeder Zeile, warum die naheliegende Lösung einmal danebenging |
 | `lib/dns/`, `app/(app)/dns/` | [`docs/dns.md`](docs/dns.md) |
 | `app/api/internal/haproxy/` | [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) |
-| `app/api/internal/` außerhalb von `haproxy/`, die `actions.ts`/`*-actions.ts` in `lib/` | [`docs/hapm-api.md`](docs/hapm-api.md), dazu [`docs/mcp.md`](docs/mcp.md), „Keine eigene Logik in den Werkzeugen" und „Was es bewusst nicht gibt" |
-| `app/api/mcp/`, `lib/mcp/`, `lib/haproxy/api-actions.ts` | [`docs/mcp.md`](docs/mcp.md), dazu [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) und [`docs/hapm-api.md`](docs/hapm-api.md) |
+| `app/api/internal/` außerhalb von `haproxy/`, die `actions.ts`/`*-actions.ts` in `lib/` | [`docs/tyto-api.md`](docs/tyto-api.md), dazu [`docs/mcp.md`](docs/mcp.md), „Keine eigene Logik in den Werkzeugen" und „Was es bewusst nicht gibt" |
+| `app/api/mcp/`, `lib/mcp/`, `lib/haproxy/api-actions.ts` | [`docs/mcp.md`](docs/mcp.md), dazu [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) und [`docs/tyto-api.md`](docs/tyto-api.md) |
 | `lib/docker/`, `lib/updates/`, `lib/bootstrap.ts`, `Dockerfile`, Compose, `install.sh` | [`docs/betrieb.md`](docs/betrieb.md) |
 | `lib/sync/`, `app/api/sync/`, `app/(app)/abgleich/`, `withProxyLock` in `lib/haproxy/provision.ts` | [`docs/hochverfuegbarkeit.md`](docs/hochverfuegbarkeit.md): Hauptknoten und Folgeknoten, was übertragen wird, warum ein Folgeknoten nichts ändert |
 | `app/setup/`, `app/api/setup/`, `lib/setup/`, `lib/address-move/`, `lib/haproxy/challenge.ts` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Ersteinrichtung", und [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Interne Installation" |
-| `lib/db/`, `lib/setup-db.ts`, `bin/hapm-admin.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Postgres" |
+| `lib/db/`, `lib/setup-db.ts`, `bin/tyto-admin.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Postgres" |
 | `lib/crowdsec/`, `app/(app)/reverse-proxy/crowdsec/`, `app/api/crowdsec/`, `app/api/internal/crowdsec/` | [`docs/crowdsec.md`](docs/crowdsec.md) |
 | `lib/haproxy/shield.ts`, `bot-page.ts`, `bans.ts`, `app/(app)/reverse-proxy/schutz/`, `app/api/haproxy/shield/` | [`docs/schutzregeln.md`](docs/schutzregeln.md): Angriffsmuster, Sperren auf Zeit, Bot-Prüfung |
 | `lib/audit.ts`, `lib/audit-log/`, `lib/db/audit-query.ts`, `app/(app)/protokoll/`, `app/api/audit/`, `app/api/internal/audit/` | [`docs/protokoll.md`](docs/protokoll.md): Lesen, Export, Weiterleitung an ein SIEM, Aufbewahrung, was nur mit Sitzung geht |
 | `lib/notifications/`, `components/notifications/`, `app/api/notifications/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Benachrichtigungen“ mit „Kanäle“: die Adresse eines Webhooks ist ein Geheimnis und steht in keiner Meldung |
 | `lib/branding/`, `app/(app)/system/darstellung/`, `app/branding.css`, `ui/primitives/Logo.tsx` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Darstellung" |
 | `lib/auth/`, `lib/session.ts`, `lib/two-factor.ts`, `app/api/auth/`, `app/api/account/` | die Köpfe der Dateien: dort steht zu jeder Stelle, warum sie so ist |
-| `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/hapm.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
+| `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/tyto.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
 | `lib/i18n/`, jeder Text für Nutzer (Seiten, Meldungen, Datum, Zahlen) | [`docs/i18n.md`](docs/i18n.md): `t()`, `msg()`, Wörterbuch, Glossar |
 
 ## Wie Tyto gebaut ist
@@ -53,17 +53,17 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   In der Oberfläche gibt es keine Auswahl einer Maschine.
 - **„Auf der Maschine" heißt: im Tyto-Container.** Er teilt sich `/etc/haproxy`,
   `/run/haproxy` (Sockets) und das Log über Volumes mit dem HAProxy-Container
-  (auf dem Server Unterordner von `HAPM_STORAGE`, Vorgabe `data/` neben
+  (auf dem Server Unterordner von `TYTO_STORAGE`, Vorgabe `data/` neben
   `docker-compose.yml`).
-  `haproxy …` im Tyto-Container ist ein Verweis auf `bin/hapm-ctl.mjs` und läuft
-  im HAProxy-Container, `hapm-reload` lädt über den Master-Socket neu und meldet,
+  `haproxy …` im Tyto-Container ist ein Verweis auf `bin/tyto-ctl.mjs` und läuft
+  im HAProxy-Container, `tyto-reload` lädt über den Master-Socket neu und meldet,
   ob der neue Prozess steht. Kein `systemctl`.
 - **Tyto richtet HAProxy selbst ein:** Grundkonfiguration
   (`lib/haproxy/base-config.ts`, nur wenn `haproxy.cfg` fehlt), Fehlerseiten,
   Platzhalter-Zertifikat, acme.sh (`lib/bootstrap.ts`, `lib/acme.ts`). Danach
   ist `haproxy.cfg` die Wahrheit: gelesen wird bei jedem Aufruf aus der Datei,
   es gibt keine Kopie in der Datenbank. Eine frische Installation hat keine
-  Gruppe: die erste legt der Benutzer an, oder der Assistent (Gruppe `HAPM`),
+  Gruppe: die erste legt der Benutzer an, oder der Assistent (Gruppe `TYTO`),
   wenn er die Oberfläche als Ziel einrichtet.
 - **Die Ersteinrichtung ist ein Assistent** (`app/setup/`, `lib/setup/`): Konto,
   Art der Installation, DNS-Anbieter, Zertifikate, SMTP-Konto (überspringbar),
@@ -109,11 +109,11 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   (`buildCommand`, `withEnv`, `withStdin`), nie als zusammengesetzter Text.
 - **Alles geht über `lib/db`.** Kein `postgres` außerhalb von `lib/db/`. Zwei
   Ausnahmen: `lib/auth/config.ts` reicht die Verbindung an den Anmeldedienst
-  weiter, und `bin/hapm-admin.mjs` läuft ohne den Server.
+  weiter, und `bin/tyto-admin.mjs` läuft ohne den Server.
   `listDocuments` ohne `Query.limit` liefert 25 Zeilen, wer alles will, nimmt
   `listAll`.
 - **Die Docker-Engine nur über `lib/docker/`.** `engine.mjs` und `replace.mjs`
-  sind reines JavaScript ohne Abhängigkeiten, weil `bin/hapm-ctl.mjs` sie ohne
+  sind reines JavaScript ohne Abhängigkeiten, weil `bin/tyto-ctl.mjs` sie ohne
   Build benutzt (auch aus dem Deploy-Hook von acme.sh heraus).
 - **Ehrliche Nullwerte.** `updateAvailable: null` heißt unbekannt, nicht
   „aktuell". Eine leere `ss`-Ausgabe heißt unbekannt, nicht „alle Ports frei".
@@ -152,7 +152,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   Bausteine (`ui/tool/`, `ui/primitives/`, `ui/charts/`, `ui/auth/`), die
   Stylesheets hinter `ui/css/tool.css`, der Rahmen der Mails (`ui/mail/`) und
   die Fehlerseiten (`ui/static/`). Erst dort nachsehen, dann bauen.
-  `app/globals.css` und `app/hapm.css` halten nur, was einzelne Seiten
+  `app/globals.css` und `app/tyto.css` halten nur, was einzelne Seiten
   brauchen. Farben und Abstände über die CSS-Variablen, keine Hex-Literale: jede steht als `light-dark(hell, dunkel)` in `ui/css/08-shell-tokens.css`, und jede Seite muss in beiden stimmen.
   Die Klassennamen der Seiten prüft `tests/ui/css-classes.test.ts` gegen die
   Stylesheets.
@@ -162,8 +162,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   `msg()` (Meldung einer Route) oder `msgid()`, Datum und Zahlen über
   `lib/i18n/format.ts`; Englisch steht in `lib/i18n/en/`. Siehe
   [`docs/i18n.md`](docs/i18n.md).
-- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`hapm_lock_…`,
-  `/etc/haproxy/hapm-lock`, `/etc/haproxy/hapm-ca/<name>.pem`, `/etc/haproxy/hapm-shield`, Backend `hapm_bans`, Cookie `hapm_bot`, die Gruppe `HAPM`, Cookie `HAPMSRV`, `.hapm-original`, `# hapm-app:`), werden nicht
+- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`tyto_lock_…`,
+  `/etc/haproxy/tyto-lock`, `/etc/haproxy/tyto-ca/<name>.pem`, `/etc/haproxy/tyto-shield`, Backend `tyto_bans`, Cookie `tyto_bot`, die Gruppe `TYTO`, Cookie `TYTOSRV`, `.tyto-original`, `# tyto-app:`), werden nicht
   umbenannt: bestehende Konfigurationen hängen daran.
 
 ## Fertig heißt
@@ -173,7 +173,7 @@ pnpm lint && pnpm typecheck && pnpm test
 ```
 
 `pnpm test` braucht eine echte Bash im PATH (unter Windows: aus Git Bash starten).
-Die Tests gegen die Datenbank (Treiber, Konten, `hapm-admin`) laufen nur, wenn
+Die Tests gegen die Datenbank (Treiber, Konten, `tyto-admin`) laufen nur, wenn
 `TEST_DATABASE_URL` auf ein Postgres zeigt, sonst werden sie übersprungen und
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
