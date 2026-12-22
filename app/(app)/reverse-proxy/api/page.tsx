@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState, useCallback, type FormEvent } from 'reac
 import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
 import {
-  KeyRound, Plus, Ban, Loader2, Copy, X, Globe, Link2, Bot, Plug } from 'lucide-react';
+  KeyRound, Plus, Ban, Loader2, Copy, X, Globe, Link2, Bot } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
