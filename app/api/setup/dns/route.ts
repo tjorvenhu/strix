@@ -11,7 +11,7 @@ import { checkDnsToken } from '@/lib/setup/token-check';
 import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store';
 
 /**
- * Schritt 3 der Einrichtung: der DNS-Anbieter.
+ * Die Einrichtung: der DNS-Anbieter.
  *
  * Vier Antworten. Zugangsdaten eintragen (`hook`, `values`), einen schon
  * eingerichteten Hook übernehmen (`keep`), einen eigenen DNS-Server nennen
@@ -28,7 +28,7 @@ import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store
  *
  * Kann der Anbieter auch Zonen verwalten (`zoneAccess`: der Token, bei
  * RFC 2136 und Infoblox die Zugangsdaten), hält der Assistent den Zugang
- * verschlüsselt, bis die Einrichtung zu Ende ist: mit der Domain aus Schritt 4
+ * verschlüsselt, bis die Einrichtung zu Ende ist: mit der Domain aus dem nächsten Schritt
  * richtet er die Zone unter „DNS" ein und setzt auf Wunsch den Eintrag der
  * Oberfläche. Im Protokoll steht er nie.
  */

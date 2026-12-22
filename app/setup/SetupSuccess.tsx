@@ -1,73 +1,26 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, ExternalLink } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { AuthCard } from '@/ui/auth/AuthCard';
 import { useT } from '@/lib/i18n/react';
-import { SETUP_SCOPE, STAGE_LABELS } from '@/lib/setup/rules';
 import type { SetupView } from '@/lib/setup';
+import { DoneAddress } from './DoneAddress';
 
-/**
- * Das Ende der Einrichtung: eine Kachel mit Haken, die erledigten Schritte in
- * einer Liste, der Weg zur neuen Adresse.
- *
- * Eigene Überschrift statt der von `AuthCard`: die Kachel steht über ihr, und
- * `AuthCard` setzt den Titel vor alles, was hineinkommt.
- */
-
-/** Die Striche um die Kachel: Winkel und Abstand je Strich, links drei, rechts drei. */
-const RAYS = [
-  { angle: -60, delay: 0 },
-  { angle: -34, delay: 50 },
-  { angle: -10, delay: 100 },
-  { angle: 150, delay: 30 },
-  { angle: 170, delay: 80 },
-  { angle: 192, delay: 130 },
-];
-
-export function SetupSuccess({ setup }: { setup: SetupView }) {
+/** Das Ende der Einrichtung: dieselbe Karte wie jeder Schritt, mit der neuen Adresse. */
+export function SetupSuccess({ setup, progress }: { setup: SetupView; progress: ReactNode }) {
   const { t } = useT();
   const domain = setup.domain ?? '';
   const url = `https://${domain}`;
-  const stages = setup.execution?.stages ?? [];
 
   return (
-    <AuthCard standalone className="tyto-setup is-done" title="">
-      <div className="tyto-done-head">
-        <div className="tyto-done-mark" aria-hidden="true">
-          {RAYS.map((ray, index) => (
-            <i
-              key={index}
-              style={{ '--ray-angle': `${ray.angle}deg`, '--ray-delay': `${ray.delay}ms` } as CSSProperties}
-            />
-          ))}
-          <span className="tyto-done-tile">
-            <svg viewBox="0 0 48 48">
-              <path d="M13 25.5 L21 33 L36 16" pathLength={1} />
-            </svg>
-          </span>
-        </div>
-        <h1 className="auth-title">{t('Tyto ist eingerichtet')}</h1>
-        <p className="auth-subtitle">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
-      </div>
-
-      <ul className="tyto-done-steps">
-        {stages.map((stage, index) => (
-          <li key={stage.key} style={{ '--i': index } as CSSProperties}>
-            <span className="tyto-done-check">
-              <Check size={13} strokeWidth={3} />
-            </span>
-            {t(STAGE_LABELS[stage.key], { scope: SETUP_SCOPE })}
-          </li>
-        ))}
-      </ul>
-
-      <div className="tyto-done-actions">
-        <a className="auth-submit tyto-done-open" href={url}>
-          <ExternalLink size={16} />
-          <span>{t('Tyto unter {url} öffnen', { url })}</span>
-          <ArrowRight size={16} className="tyto-done-arrow" />
+    <AuthCard standalone className="tyto-setup" title={t('Alles eingerichtet')} subtitle={t('Unter der neuen Adresse melden Sie sich einmal neu an.')}>
+      {progress}
+      <DoneAddress url={url}>
+        <a className="auth-submit" href={url}>
+          {t('Zur Anmeldung')}
+          <ArrowRight size={16} />
         </a>
         {setup.exposure === 'internal' && (
           <p className="auth-hint">
@@ -77,7 +30,7 @@ export function SetupSuccess({ setup }: { setup: SetupView }) {
         <p className="auth-footer">
           <Link href="/dashboard">{t('Weiter mit der bisherigen Adresse')}</Link>
         </p>
-      </div>
+      </DoneAddress>
     </AuthCard>
   );
 }

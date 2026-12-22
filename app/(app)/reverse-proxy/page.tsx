@@ -5,7 +5,7 @@ import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
   Network, Globe, Loader2, RefreshCw, ChevronRight, FolderPlus, Info, X, ShieldCheck,
-  FileInput, Ellipsis, Plus,
+  FileInput, Ellipsis,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -21,7 +21,8 @@ import {
 } from '@/components/reverse-proxy/types';
 import { takeScopeRun, type ScopeRunHandover } from '@/components/reverse-proxy/scopeHandover';
 import { startRun } from '@/components/runs/runs';
-import TargetTable from '@/components/reverse-proxy/TargetTable';
+import NewTargetButton from '@/components/reverse-proxy/NewTargetButton';
+import TargetTable, { managedCount } from '@/components/reverse-proxy/TargetTable';
 import { validateScopeName, scopeLabel } from '@/lib/haproxy/config';
 import { SkeletonCards } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
@@ -35,8 +36,8 @@ import { useT } from '@/lib/i18n/react';
  * Bearbeitet wird auf der Seite der Gruppe. Die Liste hier beantwortet, wohin eine
  * Domain zeigt und wie es ihrem Ziel geht, ohne dass man die Gruppe kennen muss.
  *
- * Eine frische Installation hat keine Gruppe. Dann steht hier statt der Liste
- * der Weg zur ersten, denn ohne Gruppe lässt sich kein Ziel anlegen.
+ * Von Gruppen ist hier erst die Rede, wenn es mehrere gibt. Die erste legt
+ * `NewTargetButton` mit dem ersten Ziel an.
  *
  * Gelesen wird bei jedem Aufruf direkt aus `/etc/haproxy/haproxy.cfg`; es gibt
  * keine Collection dahinter, siehe docs/reverse-proxy.md.
@@ -220,11 +221,8 @@ export default function ReverseProxyPage() {
   const pendingPage = pendingScope
     ? pages.find((p) => p.scope.toUpperCase() === pendingScope.name.toUpperCase())
     : undefined;
-  /** Null Gruppen ist nur eine Aussage, wenn die Datei gelesen wurde: nach einem
-   *  Fehler ist die Liste leer, weil sie unbekannt ist. Läuft gerade ein Vorgang,
-   *  steht dessen Karte in der Liste. */
-  const noGroups =
-    pages.length === 0 && !pendingScope && !error && proxies.every((proxy) => !proxy.error);
+  /** Mit einer Gruppe gibt es nichts zu unterscheiden: dann steht die Liste für sich. */
+  const showGroups = writable.length > 1 || pendingScope !== null;
 
   return (
     <>
@@ -261,41 +259,7 @@ export default function ReverseProxyPage() {
               )}
             </ShellMenu>
           )}
-          {writable.length === 1 && (
-            <Link className="btn btn-primary" href={`/reverse-proxy/${writable[0].slug}?neu=1`}>
-              <Plus size={16} />
-              {t('Ziel anlegen')}
-            </Link>
-          )}
-          {writable.length > 1 && (
-            <ShellMenu
-              triggerClassName="btn btn-primary"
-              trigger={
-                <>
-                  <Plus size={16} />
-                  {t('Ziel anlegen')}
-                </>
-              }
-            >
-              {(close) => (
-                <>
-                  <p className="shell-menu__label">{t('In welcher Gruppe?')}</p>
-                  {writable.map((page) => (
-                    <Link
-                      key={page.slug}
-                      role="menuitem"
-                      className="shell-menu__item"
-                      href={`/reverse-proxy/${page.slug}?neu=1`}
-                      onClick={close}
-                    >
-                      <Globe size={16} />
-                      {page.title}
-                    </Link>
-                  ))}
-                </>
-              )}
-            </ShellMenu>
-          )}
+          {proxies.length > 0 && !loading && <NewTargetButton groups={writable} />}
         </div>
       </div>
 
@@ -322,24 +286,20 @@ export default function ReverseProxyPage() {
           {proxies.map((proxy) => (
             <Fragment key={proxy.$id}>
               {proxy.error && <div className="alert alert-danger sys-block"><ErrorNote text={proxy.error} /></div>}
-              <TargetTable proxy={proxy} />
+              <TargetTable proxy={proxy} groups={writable.length > 1} />
+              {!proxy.error && managedCount(proxy) === 0 && (
+                <div className="empty-state sys-block">
+                  <Network size={40} strokeWidth={1.5} />
+                  <h3>{t('Noch kein Ziel angelegt')}</h3>
+                  <p>{t('Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Tyto dabei selbst aus.')}</p>
+                  <NewTargetButton groups={writable} />
+                </div>
+              )}
             </Fragment>
           ))}
 
           <div className="sys-block">
-            {noGroups ? (
-              <div className="empty-state">
-                <FolderPlus size={40} />
-                <h3>{t('Noch keine Gruppe')}</h3>
-                <p>
-                  {t('Eine Gruppe fasst Ziele zusammen, etwa „Websites“ oder „Intern“. Jedes Ziel gehört in eine Gruppe. Legen Sie deshalb zuerst eine Gruppe an.')}
-                </p>
-                <button className="btn btn-primary" onClick={openNewScope}>
-                  <FolderPlus size={16} />
-                  {t('Gruppe anlegen')}
-                </button>
-              </div>
-            ) : (
+            {showGroups && (
               <>
                 <div className="section-header">
                   <h2 className="section-title">

@@ -796,35 +796,18 @@ export default function DashboardPage() {
 
       <GeoipReminder />
 
-      {/* Ohne Gruppe lässt sich kein Ziel anlegen: dann steht der Schritt davor da. */}
-      {empty && proxy.scopes === 0 && (
-        <div className="empty-state sys-block">
-          <Layers size={40} strokeWidth={1.5} />
-          <h3>{t('Zuerst eine Gruppe anlegen')}</h3>
-          <p>
-            {t(
-              'Eine Gruppe fasst Ziele zusammen, etwa „Websites“ oder „Intern“. Jedes Ziel gehört in eine Gruppe. Die erste legen Sie unter „Ziele“ an, danach das erste Ziel.'
-            )}
-          </p>
-          <Link className="btn btn-primary" href="/reverse-proxy">
-            {t('Zu den Zielen')}
-            <ArrowRight size={16} strokeWidth={1.5} />
-          </Link>
-        </div>
-      )}
-
-      {empty && proxy.scopes !== 0 && (
+      {empty && (
         <div className="empty-state sys-block">
           <Network size={40} strokeWidth={1.5} />
           <h3>{t('Noch kein Ziel angelegt')}</h3>
           <p>
             {t(
-              'Unter „Ziele“ eine Gruppe öffnen und dort „Ziel anlegen“ wählen. Das Zertifikat für die Domain stellt Tyto dabei selbst aus.'
+              'Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Tyto dabei selbst aus.'
             )}
           </p>
           <Link className="btn btn-primary" href="/reverse-proxy">
-            <Plus size={16} strokeWidth={1.5} />
             {t('Zu den Zielen')}
+            <ArrowRight size={16} strokeWidth={1.5} />
           </Link>
         </div>
       )}

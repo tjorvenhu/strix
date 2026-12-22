@@ -11,10 +11,10 @@ import { normalizeSetupDomain, validateSetupDomain } from '@/lib/setup/rules';
 import { getDnsAccess, getSetupState } from '@/lib/setup/store';
 
 /**
- * Schritt 6 der Einrichtung, der Knopf „Eintrag anlegen": setzt den DNS-Eintrag
+ * Die Einrichtung, der Knopf „Eintrag anlegen": setzt den DNS-Eintrag
  * der Oberfläche beim gewählten Anbieter.
  *
- * Das Token dafür liegt seit Schritt 3 verschlüsselt beim Assistenten
+ * Das Token dafür liegt seit der Wahl des Anbieters verschlüsselt beim Assistenten
  * (`SetupState.dnsAccess`). Mit der Domain steht jetzt die Zone fest: sie wird
  * unter „DNS" eingerichtet (dort liegt das Token danach wie bei jeder Zone),
  * und der Eintrag entsteht über denselben Weg wie dort.

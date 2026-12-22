@@ -15,8 +15,7 @@ import {
   RefreshCw,
   Plus,
   Search,
-  Send,
-  Server,
+    Server,
   ShieldCheck,
   Upload,
   UserPlus,
@@ -28,7 +27,6 @@ import AuthFormSkeleton from '@/ui/auth/AuthFormSkeleton';
 import { SetupStepper } from './SetupStepper';
 import { SetupSuccess } from './SetupSuccess';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import Select from '@/components/Select';
 import IpAllowList from '@/components/IpAllowList';
 import FormHint from '@/components/FormHint';
 import CredentialFields from '@/components/dns/CredentialFields';
@@ -48,10 +46,11 @@ import {
 import { dnsProviderForHook } from '@/lib/dns/zones';
 import { needsDnsChallenge } from '@/lib/haproxy/challenge';
 import { normalizeAcmeDirectory, validateAcmeDirectory, validateEab } from '@/lib/acme-server';
-import { SMTP_DEFAULT_PORTS, SMTP_SECURITY_CHOICES } from '@/lib/mail/config';
 import {
-  SETUP_SCOPE,
   SETUP_STEPS,
+  EMPTY_SETUP,
+  DEFAULT_CERTIFICATE_FACTS,
+  setupPath,
   STAGE_LABELS,
   certificateDomains,
   certificateFactsOf,
@@ -71,13 +70,12 @@ import {
 // Nur die Typen: die Dateien dahinter erreichen `lib/db`.
 import type { SetupView } from '@/lib/setup';
 import type { AddressCheck } from '@/lib/setup/address';
-import type { TestMailResult } from '@/lib/notifications';
-import type { Exposure, SmtpSecurity } from '@/lib/types';
+import type { Exposure } from '@/lib/types';
 
 /**
- * Die Einrichtung: Konto, Erreichbarkeit, DNS-Anbieter, Zertifikate,
- * SMTP-Konto, Adresse der Oberfläche, Ausführen. Eine Seite, damit ein Neuladen an derselben Stelle weitergeht:
- * welcher Schritt dran ist, sagt `GET /api/setup` (`resumeStep`), nicht ein
+ * Die Einrichtung: Konto, Erreichbarkeit, intern der DNS-Anbieter, Adresse der
+ * Oberfläche, Ausführen (`setupPath`). Eine Seite, damit ein Neuladen an derselben
+ * Stelle weitergeht: welcher Schritt dran ist, sagt `GET /api/setup` (`resumeStep`), nicht ein
  * Zustand im Browser.
  *
  * Das Konto besteht nach Schritt 1. Alles danach lässt sich abbrechen und
@@ -94,7 +92,6 @@ const STEP_LABELS: Record<Shown, string> = {
   exposure: msgid('Erreichbarkeit'),
   dns: msgid('DNS'),
   certificates: msgid('Zertifikate'),
-  mail: msgid('E-Mail'),
   address: msgid('Adresse'),
   run: msgid('Einrichten'),
 };
@@ -104,7 +101,6 @@ const TITLES: Record<Shown, string> = {
   exposure: msgid('Erreichbarkeit'),
   dns: msgid('DNS-Anbieter'),
   certificates: msgid('Zertifikate'),
-  mail: msgid('SMTP-Konto'),
   address: msgid('Adresse der Oberfläche'),
   run: msgid('Einrichten'),
 };
@@ -196,10 +192,11 @@ export default function SetupPage() {
     );
   }
 
-  const index = SETUP_STEPS.indexOf(shown);
-  const progress = (
-    <SetupStepper labels={SETUP_STEPS.map((step) => t(STEP_LABELS[step]))} current={index} />
-  );
+  const path = setupPath(setup ?? EMPTY_SETUP, setup ? certificateFactsOf(setup) : DEFAULT_CERTIFICATE_FACTS, shown);
+  const index = path.indexOf(shown);
+  const progress = <SetupStepper labels={path.map((step) => t(STEP_LABELS[step]))} current={index} />;
+  const previous = path[index - 1] ?? 'exposure';
+  const finished = <SetupStepper labels={path.map((step) => t(STEP_LABELS[step]))} current={path.length} />;
 
   // „Später“ führt zur Übersicht, die Einrichtung bleibt offen und die
   // Übersicht erinnert daran. Er steht als Knopf neben „Zurück“, unter dem
@@ -210,14 +207,14 @@ export default function SetupPage() {
     </Link>
   );
 
-  const back = (to: Shown) => (
+  const back = (
     <>
       <button
         className="btn btn-secondary tyto-setup-back"
         type="button"
         onClick={() => {
           setMotion('back');
-          setShown(to);
+          setShown(previous);
         }}
       >
         <ArrowLeft size={15} />
@@ -284,7 +281,7 @@ export default function SetupPage() {
         subtitle={t('Wo die DNS-Einträge Ihrer Domains stehen.')}
       >
         {acmeWarning}
-        <DnsStep setup={setup} csrf={csrf} onSaved={advance} back={back('exposure')} />
+        <DnsStep setup={setup} csrf={csrf} onSaved={advance} back={back} />
       </Frame>
     );
   }
@@ -292,29 +289,7 @@ export default function SetupPage() {
   if (shown === 'certificates') {
     return (
       <Frame step={shown} motion={motion} progress={progress} subtitle={t('Woher Tyto die Zertifikate für Ihre Domains bekommt.')}>
-        <CertificatesStep setup={setup} csrf={csrf} onSaved={advance} back={back('dns')} />
-      </Frame>
-    );
-  }
-
-  if (shown === 'mail') {
-    return (
-      <Frame
-        step={shown}
-        motion={motion}
-        progress={progress}
-        subtitle={
-          <>
-            {t('Für Passkeys, „Passwort vergessen“ und Benachrichtigungen.')}
-            <InfoHint
-              text={t(
-                'Über dieses Konto verschickt Tyto alle Mails. Passkeys gibt es nur mit SMTP-Konto: wird einer hinterlegt oder entfernt, erfährt es der Inhaber per Mail, und wer sein Gerät verliert, setzt sein Passwort per Mail zurück. Ohne Server geht es mit „Überspringen“ weiter. Einrichten lässt sich das Konto jederzeit unter „Benachrichtigungen“.'
-              )}
-            />
-          </>
-        }
-      >
-        <MailStep setup={setup} csrf={csrf} onSaved={advance} onChanged={setSetup} back={back('certificates')} />
+        <CertificatesStep setup={setup} csrf={csrf} onSaved={advance} back={back} />
       </Frame>
     );
   }
@@ -322,7 +297,7 @@ export default function SetupPage() {
   if (shown === 'address') {
     return (
       <Frame step={shown} motion={motion} progress={progress} subtitle={t('Unter dieser Domain ist Tyto danach per HTTPS erreichbar.')}>
-        <AddressStep setup={setup} csrf={csrf} onSaved={advance} back={back('mail')} />
+        <AddressStep setup={setup} csrf={csrf} onSaved={advance} back={back} />
       </Frame>
     );
   }
@@ -334,9 +309,10 @@ export default function SetupPage() {
       motion={motion}
       progress={progress}
       onChanged={setSetup}
-      back={back('address')}
+      back={back}
       later={later}
       acmeWarning={acmeWarning}
+      finished={finished}
     />
   );
 }
@@ -368,7 +344,7 @@ function Frame({
   );
 }
 
-/* ── Schritt 1: Konto ── */
+/* ── Konto ── */
 
 function AccountStep({
   onCreated,
@@ -382,8 +358,6 @@ function AccountStep({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  // Folgt der Konto-Adresse, bis jemand das Feld selbst anfasst.
-  const [acmeEmail, setAcmeEmail] = useState<string | null>(null);
   const [error, setError] = useState('');
   const { notify } = useToast();
   const [loading, setLoading] = useState(false);
@@ -399,7 +373,7 @@ function AccountStep({
     try {
       const data = await call<{ csrfToken: string | null }>('', '/api/setup', {
         method: 'POST',
-        body: JSON.stringify({ name, email, password, acmeEmail: acmeEmail ?? email }),
+        body: JSON.stringify({ name, email, password }),
       });
       // Das Konto steht. Ohne Sitzung geht es über die Anmeldung weiter.
       if (data.csrfToken) onCreated(data.csrfToken);
@@ -469,25 +443,6 @@ function AccountStep({
         </div>
       </div>
       <p className="auth-hint">{t('Mindestens 10 Zeichen mit Groß- und Kleinbuchstaben und einer Zahl.')}</p>
-      <div className="auth-field">
-        <label htmlFor="acmeEmail">
-          {t("E-Mail für Let's Encrypt")}
-          <InfoHint
-            text={t(
-              "Mit dieser Adresse meldet acme.sh das Konto bei Let's Encrypt an, über das die Zertifikate ausgestellt werden. Vorgabe ist die Adresse Ihres Kontos."
-            )}
-          />
-        </label>
-        <input
-          id="acmeEmail"
-          type="email"
-          required
-          value={acmeEmail ?? email}
-          onChange={(e) => setAcmeEmail(e.target.value)}
-          placeholder="admin@example.org"
-          autoComplete="email"
-        />
-      </div>
       {error && <FormHint>{error}</FormHint>}
       <button className="auth-submit" type="submit" disabled={loading}>
         {loading ? <span className="btn-spinner" aria-hidden="true" /> : <UserPlus size={15} />}
@@ -497,7 +452,7 @@ function AccountStep({
   );
 }
 
-/* ── Schritt 2: Erreichbarkeit ── */
+/* ── Erreichbarkeit ── */
 
 const EXPOSURE_CHOICES: { value: Exposure; title: string; text: string; icon: ReactNode }[] = [
   {
@@ -587,7 +542,7 @@ function ExposureStep({
   );
 }
 
-/* ── Schritt 3: DNS-Anbieter ── */
+/* ── DNS-Anbieter ── */
 
 function DnsStep({
   setup,
@@ -607,6 +562,8 @@ function DnsStep({
     setup.dns === 'manual' ? MANUAL_DNS : setup.dnsHook && findDnsProvider(setup.dnsHook) ? setup.dnsHook : ''
   );
   const [values, setValues] = useState<Record<string, string>>({});
+  /** Eigene Nameserver mit API: für wenige, also erst auf Wunsch. */
+  const [more, setMore] = useState(false);
   const [error, setError] = useState('');
   const { notify } = useToast();
   const [saving, setSaving] = useState(false);
@@ -676,7 +633,7 @@ function DnsStep({
       )}
 
       <div className="tyto-choices tyto-choices-three">
-        {DNS_PROVIDERS.map((option) => (
+        {DNS_PROVIDERS.filter((option) => !option.fixedWait || more || hook === option.hook).map((option) => (
           <button
             key={option.hook}
             type="button"
@@ -714,8 +671,8 @@ function DnsStep({
         >
           <Server size={18} strokeWidth={1.5} />
           <span className="tyto-choice-text">
-            <strong>{t('Eigener DNS-Server')}</strong>
-            <span>{t('Tyto legt keine Einträge an und nennt Ihnen, was Sie eintragen.')}</span>
+            <strong>{t('Anderer Anbieter')}</strong>
+            <span>{t('Zertifikate kommen dann von einer eigenen CA, oder Sie laden sie hoch.')}</span>
           </span>
           {hook === MANUAL_DNS && (
             <span className="tyto-choice-check">
@@ -725,12 +682,10 @@ function DnsStep({
         </button>
       </div>
 
-      {hook === MANUAL_DNS && (
-        <div className="alert alert-info">
-          {setup.exposure === 'internal'
-            ? t("Ohne Anbieter mit API erreicht Let's Encrypt diesen Server nicht. Im nächsten Schritt wählen Sie einen eigenen ACME-Server oder hochgeladene Zertifikate.")
-            : t("Zertifikate kommen weiter von Let's Encrypt über Port 80. Eine Wildcard geht ohne Anbieter mit API nur als hochgeladenes Zertifikat.")}
-        </div>
+      {!more && (
+        <button type="button" className="btn btn-ghost btn-sm tyto-setup-more" disabled={saving} onClick={() => setMore(true)}>
+          {t('Eigener Nameserver mit API (RFC 2136, Infoblox)')}
+        </button>
       )}
 
       {provider && (
@@ -793,7 +748,7 @@ function DnsStep({
 }
 
 /**
- * Der eigene DNS-Server als dritte Karte. Kein Hook: Tyto richtet dann bei
+ * Ein Anbieter ohne API als dritte Karte. Kein Hook: Tyto richtet dann bei
  * keinem Anbieter etwas ein und nennt die Einträge (`dns: 'manual'`). Er
  * ersetzt „Überspringen", das dasselbe hieß, nur ohne es zu sagen.
  */
@@ -809,7 +764,7 @@ function ProviderLogo({ hook, size }: { hook: string; size: number }) {
   return provider ? <DnsProviderLogo provider={provider} size={size} /> : null;
 }
 
-/* ── Schritt 4: Zertifikate ── */
+/* ── Zertifikate ── */
 
 type CertificateChoice = 'letsencrypt' | 'custom' | 'upload';
 
@@ -1069,226 +1024,7 @@ function CertificatesStep({
   );
 }
 
-/* ── Schritt 5: SMTP-Konto ── */
-
-function MailStep({
-  setup,
-  csrf,
-  onSaved,
-  onChanged,
-  back,
-}: {
-  setup: SetupView;
-  csrf: string;
-  onSaved: (next: SetupView) => void;
-  /** Den Stand übernehmen, ohne weiterzugehen: nach dem Speichern für die Testmail. */
-  onChanged: (next: SetupView) => void;
-  back: ReactNode;
-}) {
-  const { t } = useT();
-  const account = setup.mailAccount;
-  const [host, setHost] = useState(account.smtpHost ?? '');
-  const [port, setPort] = useState(String(account.smtpPort));
-  const [security, setSecurity] = useState<SmtpSecurity>(account.smtpSecurity);
-  const [user, setUser] = useState(account.smtpUser ?? '');
-  const [pass, setPass] = useState('');
-  const [from, setFrom] = useState(account.mailFrom ?? '');
-  const [error, setError] = useState('');
-  const { notify } = useToast();
-  const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<TestMailResult | null>(null);
-
-  /** Ohne Server ist „Weiter“ das Überspringen: ein leeres Formular ist keine Eingabe. */
-  const skipping = host.trim() === '';
-  const busy = saving || testing;
-
-  /** Was gespeichert wird, oder `null` mit der Meldung im Schritt. */
-  function fields(): Record<string, unknown> | null {
-    const portNumber = Number(port);
-    if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
-      setError(t('Der Port ist eine Zahl zwischen 1 und 65535.'));
-      return null;
-    }
-    if (!from.trim()) {
-      setError(t('Bitte geben Sie den Absender ein.'));
-      return null;
-    }
-    return {
-      smtpHost: host.trim(),
-      smtpPort: portNumber,
-      smtpSecurity: security,
-      smtpUser: user.trim() || null,
-      // Leer heißt: das gespeicherte Passwort bleibt.
-      ...(pass ? { smtpPass: pass } : {}),
-      mailFrom: from.trim(),
-    };
-  }
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setError('');
-    const body = skipping ? { skip: true } : fields();
-    if (!body) return;
-    setSaving(true);
-    try {
-      const data = await call<{ setup: SetupView }>(csrf, '/api/setup/mail', {
-        method: 'PUT',
-        body: JSON.stringify(body),
-      });
-      onSaved(data.setup);
-    } catch (err: unknown) {
-      notify({ variant: 'error', title: t('Fehlgeschlagen'), message: message(err, msgid('Das SMTP-Konto ließ sich nicht speichern.'), t) });
-      setSaving(false);
-    }
-  }
-
-  /** Erst speichern: die Testmail geht über das gespeicherte Konto (`/api/mail/test`). */
-  async function sendTest() {
-    setError('');
-    setTestResult(null);
-    const body = fields();
-    if (!body) return;
-    setTesting(true);
-    try {
-      const data = await call<{ setup: SetupView }>(csrf, '/api/setup/mail', {
-        method: 'PUT',
-        body: JSON.stringify({ ...body, advance: false }),
-      });
-      onChanged(data.setup);
-      // Ohne Adresse an das eigene Konto.
-      setTestResult(
-        await call<TestMailResult>(csrf, '/api/mail/test', { method: 'POST', body: JSON.stringify({ to: null }) })
-      );
-    } catch (err: unknown) {
-      notify({ variant: 'error', title: t('Fehlgeschlagen'), message: message(err, msgid('Die Testmail ließ sich nicht verschicken.'), t) });
-    } finally {
-      setTesting(false);
-    }
-  }
-
-  return (
-    <form className="auth-form" onSubmit={save}>
-      <div className="tyto-setup-trio">
-        <div className="auth-field">
-          <label htmlFor="smtp-host">{t('Server')}</label>
-          <input
-            id="smtp-host"
-            type="text"
-            value={host}
-            onChange={(e) => setHost(e.target.value)}
-            placeholder="smtp.example.org"
-            disabled={busy}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus
-          />
-        </div>
-        <div className="auth-field">
-          <label htmlFor="smtp-port">{t('Port')}</label>
-          <input
-            id="smtp-port"
-            type="text"
-            inputMode="numeric"
-            value={port}
-            onChange={(e) => setPort(e.target.value.replace(/\D/g, '').slice(0, 5))}
-            disabled={busy}
-            autoComplete="off"
-          />
-        </div>
-        <div className="auth-field">
-          <label htmlFor="smtp-security">{t('Verschlüsselung')}</label>
-          <Select
-            id="smtp-security"
-            value={security}
-            options={SMTP_SECURITY_CHOICES.map((option) => ({ ...option, label: t(option.label), hint: t(option.hint) }))}
-            disabled={busy}
-            onChange={(value) => {
-              setSecurity(value);
-              if (port === String(SMTP_DEFAULT_PORTS[security])) setPort(String(SMTP_DEFAULT_PORTS[value]));
-            }}
-          />
-        </div>
-      </div>
-      <div className="tyto-setup-trio">
-        <div className="auth-field">
-          <label htmlFor="mail-from">
-            {t('Absender')}
-            <InfoHint text={t('Eine Adresse, die das SMTP-Konto verschicken darf. Wahlweise mit Namen davor: Tyto <tyto@example.org>. Ohne Namen steht im Postfach „Tyto“.')} />
-          </label>
-          <input
-            id="mail-from"
-            type="text"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            placeholder="tyto@example.org"
-            disabled={busy}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </div>
-        <div className="auth-field">
-          <label htmlFor="smtp-user">
-            {t('Benutzername')} {t('(optional)')}
-          </label>
-          <input
-            id="smtp-user"
-            type="text"
-            value={user}
-            onChange={(e) => setUser(e.target.value)}
-            disabled={busy}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </div>
-        <div className="auth-field">
-          <label htmlFor="smtp-pass">
-            {t('Passwort')} {t('(optional)')}
-            <InfoHint text={t('Das Passwort liegt verschlüsselt in der Datenbank und wird nach dem Speichern nicht mehr angezeigt.')} />
-          </label>
-          <input
-            id="smtp-pass"
-            type="password"
-            value={pass}
-            onChange={(e) => setPass(e.target.value)}
-            // Gesetzt, aber nie angezeigt. Leer gelassen bleibt es (siehe `fields`).
-            placeholder={account.smtpPassSet ? '••••••••' : ''}
-            disabled={busy}
-            autoComplete="new-password"
-          />
-        </div>
-      </div>
-
-      <div className="tyto-setup-test">
-        <span className="auth-hint">{t('Die Testmail geht an die Adresse Ihres Kontos.')}</span>
-        <button className="btn btn-secondary btn-sm" type="button" disabled={busy || skipping} onClick={() => void sendTest()}>
-          {testing ? <Loader2 size={14} strokeWidth={1.5} className="spin" /> : <Send size={14} strokeWidth={1.5} />}
-          {t('Testmail senden')}
-        </button>
-      </div>
-
-      {testResult &&
-        (testResult.sent ? (
-          <div className="alert alert-success">
-            {t('Der Mailserver hat die Testmail an {to} angenommen.', { to: testResult.to })}
-          </div>
-        ) : (
-          <div className="alert alert-danger">{testResult.error ?? t('Die Testmail wurde nicht verschickt.')}</div>
-        ))}
-      {error && <FormHint>{error}</FormHint>}
-
-      <div className="tyto-setup-nav">
-        {back}
-        <button className="auth-submit" type="submit" disabled={busy}>
-          {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
-          {skipping ? t('Überspringen') : t('Speichern und weiter')}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-/* ── Schritt 6: Adresse der Oberfläche ── */
+/* ── Adresse der Oberfläche ── */
 
 /** Wie das Zertifikat der Oberfläche entsteht: über DNS, über HTTP auf Port 80, oder hochgeladen. */
 type Issuance = 'dns' | 'http' | 'upload';
@@ -1798,7 +1534,7 @@ function AddressStep({
   );
 }
 
-/* ── Schritt 7: Ausführen ── */
+/* ── Ausführen ── */
 
 function RunStep({
   setup,
@@ -1809,6 +1545,7 @@ function RunStep({
   back,
   later,
   acmeWarning,
+  finished,
 }: {
   setup: SetupView;
   csrf: string;
@@ -1818,6 +1555,8 @@ function RunStep({
   back: ReactNode;
   later: ReactNode;
   acmeWarning: ReactNode;
+  /** Die Schrittleiste mit lauter Haken, für den Abschluss. */
+  finished: ReactNode;
 }) {
   const { t, locale } = useT();
   const [error, setError] = useState('');
@@ -1877,7 +1616,7 @@ function RunStep({
     }
   }
 
-  if (outcome === 'succeeded') return <SetupSuccess setup={setup} />;
+  if (outcome === 'succeeded') return <SetupSuccess setup={setup} progress={finished} />;
 
   // Solange gewartet wird, steht die Zeile mit dem Spinner da, nicht die Warnung.
   const verdict = check && !recordMissing && check.verdict !== 'unresolved' ? verdictText(check, issuance, t) : null;
@@ -1899,14 +1638,11 @@ function RunStep({
           {acmeWarning}
           <div className="tyto-setup-note">
             <dl className="detail-grid">
+              <dt>{t('Adresse')}</dt>
+              <dd>{`https://${domain}`}</dd>
               <dt>{t('Zertifikat')}</dt>
               <dd>
-                {domains.map((name) => (
-                  <div key={name}>{name}</div>
-                ))}
-              </dd>
-              <dt>{t('Ausstellung')}</dt>
-              <dd>
+                {setup.wildcard && setup.wildcardBase ? `*.${setup.wildcardBase}, ` : ''}
                 {issuance === 'upload' ? (
                   setup.presentCertificate ? (
                     setup.presentCertificate.notAfter ? (
@@ -1923,9 +1659,9 @@ function RunStep({
                     {t('über DNS bei {provider}', { provider: providerLabel })}
                   </span>
                 ) : setup.acmeDirectory ? (
-                  t('über HTTP auf Port 80, der ACME-Server ruft die Domain auf')
+                  t('über den eigenen ACME-Server')
                 ) : (
-                  t("über HTTP auf Port 80, Let's Encrypt ruft die Domain auf")
+                  t("von Let's Encrypt")
                 )}
               </dd>
               {setup.acmeDirectory && issuance !== 'upload' && (
@@ -1934,24 +1670,6 @@ function RunStep({
                   <dd>{setup.acmeDirectory}</dd>
                 </>
               )}
-              {setup.dnsZone && (
-                <>
-                  <dt>{t('DNS-Zone')}</dt>
-                  <dd>
-                    {setup.dnsZone}
-                    <div className="detail-sub">{t('steht unter „DNS“ und lässt sich dort verwalten')}</div>
-                  </dd>
-                </>
-              )}
-              <dt>{t('Gruppe')}</dt>
-              <dd>{SETUP_SCOPE}</dd>
-              <dt>{t('Ziel')}</dt>
-              <dd>
-                {domain}
-                <div className="detail-sub">
-                  {t('leitet an {target}, die Oberfläche von Tyto', { target: `127.0.0.1:${setup.listenPort}` })}
-                </div>
-              </dd>
               {setup.exposure === 'public' && setup.surfaceIps.length > 0 && (
                 <>
                   <dt>{t('Aufrufbar von')}</dt>
@@ -2065,7 +1783,7 @@ function Stages({ setup }: { setup: SetupView }) {
               <Circle size={14} strokeWidth={1.5} />
             )}
             <span className="tyto-step-text">
-              <span className="tyto-step-label">{t(STAGE_LABELS[stage.key], { scope: SETUP_SCOPE })}</span>
+              <span className="tyto-step-label">{t(STAGE_LABELS[stage.key])}</span>
               {/* Gespeichert auf Deutsch: ein Satz ohne eingesetzte Werte wird hier nachgeschlagen. */}
               {stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
             </span>

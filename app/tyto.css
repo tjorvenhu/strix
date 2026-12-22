@@ -222,10 +222,6 @@
 
 .tyto-step-enter.is-back { animation-name: tyto-step-back; }
 
-.tyto-setup .auth-submit svg { transition: transform var(--shell-fast) ease-out; }
-
-.tyto-setup .auth-submit:hover:not(:disabled) svg { transform: translateX(3px); }
-
 .tyto-setup .tyto-step.is-running { animation: tyto-breathe 1.6s ease-in-out infinite; }
 
 @keyframes tyto-card-in {
@@ -256,19 +252,11 @@
 
 .tyto-choice:hover:not(:disabled) { border-color: var(--accent); }
 
-/* In der Einrichtung: die Karte hebt sich unter dem Zeiger, die gewählte trägt einen Haken. */
+/* In der Einrichtung: die gewählte Karte trägt einen Haken. */
 .tyto-setup .tyto-choice {
   position: relative; padding-right: 36px;
   transition: border-color var(--shell-fast) ease-out, box-shadow var(--shell-fast) ease-out, transform var(--shell-fast) ease-out;
 }
-
-.tyto-setup .tyto-choice:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-
-@media (prefers-reduced-motion: reduce) {
-  .tyto-setup .tyto-choice:hover:not(:disabled) { transform: none; }
-}
-
-.tyto-setup .tyto-choice.is-selected { background: color-mix(in srgb, var(--accent-light), var(--surface) 40%); }
 
 .tyto-setup .tyto-choice > svg {
   box-sizing: content-box; padding: 8px; margin-top: 0;
@@ -506,17 +494,7 @@
 
 .tyto-move-record > .form-input { flex: 1 1 10rem; min-width: 0; }
 
-.tyto-move-done { align-items: stretch; }
-
-.tyto-move-done-title { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.03em; text-align: center; }
-
-.tyto-move-done-sub { margin: 4px 0 0; font-size: 0.9375rem; color: var(--text-secondary); text-align: center; }
-
 .tyto-move-open { justify-content: center; min-height: 2.75rem; }
-
-.tyto-move-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.tyto-move-done-hint { text-align: center; }
 
 /* Die gültige Adresse unter „Allgemein“, über den Knöpfen des Assistenten. */
 .tyto-address-current { font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
@@ -530,11 +508,6 @@
 
 /* Ein Reiter mit Änderungen, die noch nicht gespeichert sind. */
 .tyto-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
-
-/* Im Abschluss des Umzugs: ein Schritt, der noch läuft oder scheiterte (das alte Ziel). */
-.tyto-done-check.is-running { background: var(--surface-muted); color: var(--accent); }
-
-.tyto-done-check.is-failed { background: var(--danger); }
 
 /* Ein Hinweis mit Knopf am Ende der Zeile (Konto: Wiederherstellungscodes). */
 .tyto-alert-action { align-items: center; }

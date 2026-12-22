@@ -1,8 +1,10 @@
 /**
  * Die Regeln des Assistenten der Einrichtung, ohne Datenbank und ohne Netz.
  *
- * Der Assistent fragt nach dem ersten Konto fünf Dinge ab (Erreichbarkeit,
- * DNS-Anbieter, Zertifikate, SMTP-Konto, Adresse der Oberfläche) und führt sie aus. Was er weiß, steht
+ * Der Assistent fragt nach dem ersten Konto nur, was er zum Einrichten braucht: die
+ * Erreichbarkeit, intern den DNS-Anbieter, die Adresse der Oberfläche. Nach Zertifikaten
+ * fragt er nur, wenn es sonst keinen Weg zu einem gibt. Alles andere (SMTP-Konto,
+ * DNS-Anbieter öffentlich, eigener ACME-Server) hat seine Seite und kommt später. Was er weiß, steht
  * in einer Zeile (`SetupState`), und welcher Schritt als Nächstes kommt, wird
  * daraus abgeleitet und nicht daneben gespeichert: ein gemerkter Schritt wäre
  * nach einem Abbruch genau dann falsch, wenn sich dazwischen etwas geändert
@@ -37,7 +39,6 @@ export type SetupChoices = Pick<
   | 'dns'
   | 'dnsHook'
   | 'certificates'
-  | 'mail'
   | 'address'
   | 'domain'
   | 'wildcard'
@@ -50,7 +51,6 @@ export const EMPTY_SETUP: SetupChoices = {
   dns: 'pending',
   dnsHook: null,
   certificates: 'pending',
-  mail: 'pending',
   address: 'pending',
   domain: null,
   wildcard: false,
@@ -61,22 +61,14 @@ export const EMPTY_SETUP: SetupChoices = {
 
 /* ── Welcher Schritt als Nächstes ── */
 
-export type SetupStep = 'account' | 'exposure' | 'dns' | 'certificates' | 'mail' | 'address' | 'run' | 'done';
+export type SetupStep = 'account' | 'exposure' | 'dns' | 'certificates' | 'address' | 'run' | 'done';
 
-/**
- * Die Schritte in der Reihenfolge der Anzeige („Schritt 2 von 7").
- *
- * Das SMTP-Konto steht vor der Adresse und nicht dahinter: eine öffentliche
- * Installation ohne Adresse endet mit der Adresse (`/api/setup/address`,
- * `skip`), ein Schritt danach käme dort nie dran. Adresse und Ausführen
- * gehören ohnehin zusammen, das Ausführen richtet genau die Adresse ein.
- */
+/** Alle Schritte in ihrer Reihenfolge. Welche davon jemand sieht, sagt `setupPath`. */
 export const SETUP_STEPS: readonly Exclude<SetupStep, 'done'>[] = [
   'account',
   'exposure',
   'dns',
   'certificates',
-  'mail',
   'address',
   'run',
 ];
@@ -134,33 +126,53 @@ export function wildcardPossible(state: Pick<SetupChoices, 'dns'>, facts: Certif
 }
 
 /**
+ * Ob ein Zertifikat einen DNS-Anbieter braucht. Öffentlich prüft Let's Encrypt über Port 80:
+ * dort hält die Frage nur auf, einrichten lässt sich der Anbieter jederzeit unter „DNS“.
+ */
+function dnsNeeded(state: Pick<SetupChoices, 'exposure'>, facts: CertificateFacts): boolean {
+  return state.exposure === 'internal' && facts.source === 'acme' && !facts.httpReachable;
+}
+
+/**
+ * Die Schritte, die diese Installation wirklich braucht, für „Schritt 2 von 4“. `shown` steht
+ * immer darin: wer den Schritt zu den Zertifikaten selbst geöffnet hat, sieht ihn.
+ */
+export function setupPath(
+  state: Pick<SetupChoices, 'exposure' | 'dns'>,
+  facts: CertificateFacts,
+  shown?: SetupStep
+): Exclude<SetupStep, 'done'>[] {
+  const wanted: Record<Exclude<SetupStep, 'done'>, boolean> = {
+    account: true,
+    exposure: true,
+    dns: dnsNeeded(state, facts),
+    certificates:
+      facts.source === 'upload' || facts.customServer || (state.dns === 'manual' && !certificatePathOpen(state, facts)),
+    address: true,
+    run: true,
+  };
+  return SETUP_STEPS.filter((step) => wanted[step] || step === shown);
+}
+
+/**
  * Der erste Schritt, der noch nicht beantwortet ist.
  *
- * Eine Antwort zählt nur, solange sie zur Lage passt: „übersprungen" gilt beim
- * DNS-Anbieter und bei der Adresse nur für eine öffentliche Installation, ein
- * gewählter Anbieter nur, solange sein Hook bei acme.sh noch eingerichtet ist,
- * und die Zertifikatsfrage nur, solange es mit ihr einen Weg zum Zertifikat
- * gibt (`certificatePathOpen`). „Eigener DNS-Server" ist eine Antwort, intern
- * wie öffentlich: was dann intern fehlt, fragt der Schritt danach. Sind die Hooks unbekannt, wird die gespeicherte Antwort geglaubt: das
- * Ausführen prüft sie ohnehin noch einmal.
+ * Eine Antwort zählt nur, solange sie zur Lage passt: ein gewählter Anbieter nur, solange
+ * sein Hook bei acme.sh noch eingerichtet ist, eine übersprungene Adresse nur öffentlich.
+ * Sind die Hooks unbekannt, wird die gespeicherte Antwort geglaubt: das Ausführen prüft
+ * sie ohnehin noch einmal.
  */
 export function resumeStep(state: SetupChoices, facts: SetupFacts): SetupStep {
   if (!facts.hasAccount) return 'account';
   if (!state.exposure) return 'exposure';
 
-  const hookPresent =
-    state.dnsHook !== null && (facts.dnsHooks === null || facts.dnsHooks.includes(state.dnsHook));
-  const dnsAnswered =
-    (state.dns === 'configured' && hookPresent) ||
-    (state.dns === 'skipped' && state.exposure === 'public') ||
-    state.dns === 'manual';
-  if (!dnsAnswered) return 'dns';
-
   const certificates = facts.certificates ?? DEFAULT_CERTIFICATE_FACTS;
-  if (state.certificates !== 'set' || !certificatePathOpen(state, certificates)) return 'certificates';
-
-  // Übersprungen ist eine Antwort: das SMTP-Konto hält die Einrichtung nicht auf.
-  if (state.mail !== 'set' && state.mail !== 'skipped') return 'mail';
+  if (dnsNeeded(state, certificates)) {
+    const hookPresent =
+      state.dnsHook !== null && (facts.dnsHooks === null || facts.dnsHooks.includes(state.dnsHook));
+    if (!(state.dns === 'configured' && hookPresent) && state.dns !== 'manual') return 'dns';
+  }
+  if (!certificatePathOpen(state, certificates)) return 'certificates';
 
   if (state.address === 'skipped' && state.exposure === 'public') return 'done';
   if (state.address !== 'set' || !state.domain || validateSetupDomain(state.domain)) return 'address';
@@ -168,25 +180,6 @@ export function resumeStep(state: SetupChoices, facts: SetupFacts): SetupStep {
   if (state.wildcard && !wildcardPossible(state, certificates)) return 'address';
 
   return 'run';
-}
-
-/**
- * Die Antwort zum SMTP-Konto aus einer gespeicherten Zeile.
- *
- * Zeilen von vor diesem Schritt kennen das Feld nicht. Wer dort die Adresse
- * schon beantwortet oder das Ausführen begonnen hat, ist am Platz des Schritts
- * vorbei und wird nicht zurückgeschickt, auch nicht mitten aus einem laufenden
- * Ausführen: der Schritt gilt dann als übersprungen, das SMTP-Konto steht
- * weiter unter „Benachrichtigungen". Alle anderen bekommen ihn noch.
- */
-export function mailAnswerOf(row: {
-  mail?: unknown;
-  address?: unknown;
-  execution?: unknown;
-}): SetupChoices['mail'] {
-  if (row.mail === 'pending' || row.mail === 'set' || row.mail === 'skipped') return row.mail;
-  const passed = row.address === 'set' || row.address === 'skipped' || Boolean(row.execution);
-  return passed ? 'skipped' : 'pending';
 }
 
 /** Ob `step` schon erreicht ist, also angezeigt werden darf. */
@@ -423,11 +416,11 @@ export function judgeAddresses(resolved: string[] | null, own: string[]): Addres
 /** Deutsche Schlüssel (`msgid`), die Seite übersetzt sie beim Zeigen. */
 export const STAGE_LABELS: Record<SetupStageKey, string> = {
   dns: msgid('DNS-Zugangsdaten prüfen'),
-  scope: msgid('Gruppe {scope} anlegen'),
+  scope: msgid('HAProxy vorbereiten'),
   certificate: msgid('Zertifikat ausstellen'),
-  access: msgid('Erlaubte Adressen für die Oberfläche eintragen'),
-  service: msgid('Ziel für die Oberfläche anlegen'),
-  publicUrl: msgid('Adresse von Tyto eintragen'),
+  access: msgid('Zugriff beschränken'),
+  service: msgid('Tyto unter der Adresse einrichten'),
+  publicUrl: msgid('Adresse übernehmen'),
 };
 
 /**

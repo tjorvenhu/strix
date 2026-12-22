@@ -8,14 +8,13 @@ import {
   executionOutcome,
   executionPlan,
   tytoServiceInput,
-  mailAnswerOf,
   judgeAddresses,
   listenPort,
   newExecution,
   normalizeSetupDomain,
   pickServerAddresses,
   resumeStep,
-  SETUP_STEPS,
+  setupPath,
   settleExecution,
   stepReached,
   validateSetupDomain,
@@ -42,7 +41,7 @@ const ACCOUNT = { hasAccount: true, dnsHooks: [] as string[] | null };
 
 /** Das SMTP-Konto gilt hier als beantwortet: um dessen Schritt geht es nur in seinem eigenen Block. */
 function state(patch: Partial<SetupChoices>): SetupChoices {
-  return { ...EMPTY_SETUP, mail: 'set', ...patch };
+  return { ...EMPTY_SETUP, ...patch };
 }
 
 describe('resumeStep', () => {
@@ -54,18 +53,14 @@ describe('resumeStep', () => {
     expect(resumeStep(EMPTY_SETUP, ACCOUNT)).toBe('exposure');
   });
 
-  it('nach der Erreichbarkeit: der DNS-Anbieter, intern wie öffentlich', () => {
+  it('nach der Erreichbarkeit: intern der DNS-Anbieter, öffentlich gleich die Adresse', () => {
     expect(resumeStep(state({ exposure: 'internal' }), ACCOUNT)).toBe('dns');
-    expect(resumeStep(state({ exposure: 'public' }), ACCOUNT)).toBe('dns');
+    expect(resumeStep(state({ exposure: 'public' }), ACCOUNT)).toBe('address');
   });
 
-  it('öffentlich darf den DNS-Anbieter überspringen', () => {
-    expect(resumeStep(state({ exposure: 'public', dns: 'skipped' }), ACCOUNT)).toBe('certificates');
-  });
-
-  it('ein eigener DNS-Server ist eine Antwort, intern wie öffentlich', () => {
+  it('ein Anbieter ohne API ist eine Antwort, intern fehlt danach der Weg zum Zertifikat', () => {
     expect(resumeStep(state({ exposure: 'internal', dns: 'manual' }), ACCOUNT)).toBe('certificates');
-    expect(resumeStep(state({ exposure: 'public', dns: 'manual' }), ACCOUNT)).toBe('certificates');
+    expect(resumeStep(state({ exposure: 'public', dns: 'manual' }), ACCOUNT)).toBe('address');
   });
 
   it('intern nicht: ein übersprungener Anbieter kommt wieder', () => {
@@ -144,48 +139,26 @@ describe('resumeStep', () => {
   });
 });
 
-describe('das SMTP-Konto', () => {
-  const answered = state({ exposure: 'public', dns: 'manual', certificates: 'set' });
+describe('setupPath', () => {
+  const LE: CertificateFacts = { source: 'acme', customServer: false, httpReachable: false };
 
-  it('kommt nach den Zertifikaten und vor der Adresse', () => {
-    expect(SETUP_STEPS.indexOf('mail')).toBe(SETUP_STEPS.indexOf('certificates') + 1);
-    expect(SETUP_STEPS.indexOf('address')).toBe(SETUP_STEPS.indexOf('mail') + 1);
-    expect(resumeStep({ ...answered, mail: 'pending' }, ACCOUNT)).toBe('mail');
-    expect(resumeStep({ ...answered, mail: 'pending', certificates: 'pending' }, ACCOUNT)).toBe('certificates');
+  it('fragt öffentlich nur nach der Adresse', () => {
+    expect(setupPath(state({ exposure: 'public' }), LE)).toEqual(['account', 'exposure', 'address', 'run']);
   });
 
-  it('gespeichert oder übersprungen: weiter zur Adresse', () => {
-    expect(resumeStep({ ...answered, mail: 'set' }, ACCOUNT)).toBe('address');
-    expect(resumeStep({ ...answered, mail: 'skipped' }, ACCOUNT)).toBe('address');
+  it('fragt intern dazu nach dem DNS-Anbieter', () => {
+    expect(setupPath(state({ exposure: 'internal' }), LE)).toEqual(['account', 'exposure', 'dns', 'address', 'run']);
   });
 
-  it('ein offenes SMTP-Konto hält das Ausführen auf', () => {
-    const ready = { ...answered, address: 'set' as const, domain: 'tyto.example.org' };
-    expect(resumeStep({ ...ready, mail: 'skipped' }, ACCOUNT)).toBe('run');
-    expect(resumeStep({ ...ready, mail: 'pending' }, ACCOUNT)).toBe('mail');
+  it('fragt nach Zertifikaten nur ohne anderen Weg, und zeigt den Schritt danach weiter', () => {
+    const manual = state({ exposure: 'internal', dns: 'manual' });
+    expect(setupPath(manual, LE)).toContain('certificates');
+    expect(setupPath(manual, { ...LE, source: 'upload' })).toContain('certificates');
+    expect(setupPath(state({ exposure: 'internal', dns: 'configured' }), LE)).not.toContain('certificates');
   });
 
-  it('eine frische Zeile fragt es ab', () => {
-    expect(EMPTY_SETUP.mail).toBe('pending');
-    expect(mailAnswerOf(EMPTY_SETUP)).toBe('pending');
-  });
-
-  it('eine Zeile von vor dem Schritt schickt niemanden zurück, der schon weiter war', () => {
-    // Ohne Feld, die Adresse noch offen: der Schritt kommt noch.
-    expect(mailAnswerOf({ address: 'pending', execution: null })).toBe('pending');
-    // Ohne Feld, aber Adresse beantwortet oder Ausführen begonnen: gilt als übersprungen.
-    expect(mailAnswerOf({ address: 'set', execution: null })).toBe('skipped');
-    expect(mailAnswerOf({ address: 'skipped', execution: null })).toBe('skipped');
-    expect(
-      mailAnswerOf({
-        address: 'pending',
-        execution: { startedAt: '2026-11-24T10:00:00.000Z', running: true, stages: [] },
-      })
-    ).toBe('skipped');
-    // Ein gespeichertes Feld gilt, wie es steht.
-    expect(mailAnswerOf({ mail: 'pending', address: 'set' })).toBe('pending');
-    expect(mailAnswerOf({ mail: 'set', address: 'pending' })).toBe('set');
-    expect(mailAnswerOf({ mail: 'kaputt', address: 'pending' })).toBe('pending');
+  it('enthält den Schritt, der gerade offen ist', () => {
+    expect(setupPath(state({ exposure: 'public' }), LE, 'dns')).toContain('dns');
   });
 });
 
@@ -194,12 +167,6 @@ describe('die Zertifikatsfrage', () => {
   const CUSTOM: CertificateFacts = { source: 'acme', customServer: true, httpReachable: false };
   const CUSTOM_HTTP: CertificateFacts = { source: 'acme', customServer: true, httpReachable: true };
   const UPLOAD: CertificateFacts = { source: 'upload', customServer: false, httpReachable: false };
-
-  it('kommt nach dem DNS-Anbieter und bleibt, bis sie beantwortet ist', () => {
-    const answered = state({ exposure: 'public', dns: 'manual', certificates: 'set' });
-    expect(resumeStep({ ...answered, certificates: 'pending' }, { ...ACCOUNT, certificates: LE })).toBe('certificates');
-    expect(resumeStep(answered, { ...ACCOUNT, certificates: LE })).toBe('address');
-  });
 
   it("intern mit eigenem DNS-Server: Let's Encrypt hat keinen Weg", () => {
     const manual = { exposure: 'internal' as const, dns: 'manual' as const };
@@ -252,8 +219,6 @@ describe('stepReached', () => {
     expect(stepReached('exposure', 'address')).toBe(true);
     expect(stepReached('address', 'address')).toBe(true);
     expect(stepReached('run', 'address')).toBe(false);
-    expect(stepReached('certificates', 'mail')).toBe(true);
-    expect(stepReached('address', 'mail')).toBe(false);
   });
 });
 

@@ -294,11 +294,8 @@ export const system: Dictionary = {
   "Sie läuft bei jedem Start von Tyto erneut und holt nach, was fehlt.": "It runs again at every start of Tyto and catches up on what is missing.",
   "Die Konfiguration von HAProxy war nicht zu lesen.": "The HAProxy configuration could not be read.",
   "Ziele, Gruppen und Weiterleitungen sind deshalb unbekannt.": "Targets, groups, and TCP forwards are therefore unknown.",
-  "Zuerst eine Gruppe anlegen": "Create a group first",
-  "Eine Gruppe fasst Ziele zusammen, etwa „Websites“ oder „Intern“. Jedes Ziel gehört in eine Gruppe. Die erste legen Sie unter „Ziele“ an, danach das erste Ziel.": "A group bundles targets, such as “Websites” or “Internal”. Every target belongs to a group. Create the first one under “Targets”, then the first target.",
   "Zu den Zielen": "Go to targets",
   "Noch kein Ziel angelegt": "No target yet",
-  "Unter „Ziele“ eine Gruppe öffnen und dort „Ziel anlegen“ wählen. Das Zertifikat für die Domain stellt Tyto dabei selbst aus.": "Open a group under “Targets” and choose “Create target” there. Tyto issues the certificate for the domain itself.",
   "Gruppen": "Groups",
   "Backend nicht erreichbar": "Backend unreachable",
   "von {count} geprüften": "of {count} checked",
@@ -898,8 +895,6 @@ export const system: Dictionary = {
     'There is no certificate for {domain}. Upload it first under Certificates.',
   'Tyto fragt das DNS, worauf die Domain zeigt.':
     'Tyto asks DNS where the domain points to.',
-  'Tyto ist umgezogen':
-    'Tyto has moved',
   'Tyto kann den Eintrag bei {provider} anlegen':
     'Tyto can create the record at {provider}',
   'Tyto legt in der Zone {zone} den Eintrag {domain} → {address} an.':

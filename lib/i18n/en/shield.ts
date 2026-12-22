@@ -150,4 +150,8 @@ export const shield: Dictionary = {
   "Fehlende Seiten brauchen eine ganze Zahl von {min} bis {max}.": "Missing pages need a whole number from {min} to {max}.",
   "Diese Sperrliste kennt Tyto nicht: {id}.": "Tyto does not know this blocklist: {id}.",
   "Der Schalter für experimentelle Funktionen kennt nur an und aus.": "The switch for experimental features only knows on and off.",
+
+  'Port {port} (TCP)': 'Port {port} (TCP)',
+  'Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Tyto dabei selbst aus.':
+    'A target connects a domain with a service behind it. Tyto issues the certificate along the way.',
 };

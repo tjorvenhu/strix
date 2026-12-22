@@ -7,7 +7,7 @@ import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
-import { SETUP_STEPS, type SetupStep } from '@/lib/setup/rules';
+import { certificateFactsOf, setupPath, type SetupStep } from '@/lib/setup/rules';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 // Nur der Typ: die Datei dahinter erreicht `lib/db`.
@@ -27,7 +27,6 @@ const STEP_NAMES: Record<Exclude<SetupStep, 'account' | 'done'>, string> = {
   exposure: msgid('Erreichbarkeit'),
   dns: msgid('DNS-Anbieter'),
   certificates: msgid('Zertifikate'),
-  mail: msgid('SMTP-Konto'),
   address: msgid('Adresse der Oberfläche'),
   run: msgid('Einrichten'),
 };
@@ -88,7 +87,8 @@ export default function SetupReminder() {
     }
   }
 
-  const position = SETUP_STEPS.indexOf(setup.step as (typeof SETUP_STEPS)[number]) + 1;
+  const path = setupPath(setup, certificateFactsOf(setup), setup.step);
+  const position = path.findIndex((step) => step === setup.step) + 1;
 
   return (
     <div className="alert alert-info sys-block tyto-flag">
@@ -98,7 +98,7 @@ export default function SetupReminder() {
         <span>
           {t('Es fehlt noch Schritt {step} von {total}: {name}.', {
             step: position,
-            total: SETUP_STEPS.length,
+            total: path.length,
             name: setup.step in STEP_NAMES ? t(STEP_NAMES[setup.step as keyof typeof STEP_NAMES]) : setup.step,
           })}
         </span>

@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n/react';
 /**
  * Die Schritte des Assistenten als Punkte mit Namen, verbunden durch eine
  * Linie, die bis zum aktuellen Schritt gefüllt ist. Erledigte Punkte tragen
- * einen Haken, der aktuelle pulsiert leise.
+ * einen Haken. Mit `current` hinter dem letzten sind alle erledigt.
  *
  * Die Namen kommen von der Seite (`labels`) und nicht aus einer eigenen
  * Liste: kommt ein Schritt dazu, steht er hier, ohne dass diese Datei es weiß.
@@ -16,13 +16,14 @@ import { useT } from '@/lib/i18n/react';
 export function SetupStepper({ labels, current }: { labels: string[]; current: number }) {
   const { t } = useT();
   const total = labels.length;
-  const fill = total > 1 ? current / (total - 1) : 1;
+  const finished = current >= total;
+  const fill = total > 1 ? Math.min(1, current / (total - 1)) : 1;
 
   return (
     <div className="tyto-stepper">
-      <span className="tyto-stepper-count">
-        {t('Schritt {step} von {total}', { step: current + 1, total })}
-      </span>
+      {!finished && (
+        <span className="tyto-stepper-count">{t('Schritt {step} von {total}', { step: current + 1, total })}</span>
+      )}
       <ol style={{ '--fill': fill, '--count': total } as CSSProperties}>
         {labels.map((label, index) => {
           const state = index < current ? 'is-done' : index === current ? 'is-current' : 'is-next';

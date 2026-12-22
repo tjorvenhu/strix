@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import { DoneAddress } from '@/app/setup/DoneAddress';
 import { SetupStepper } from '@/app/setup/SetupStepper';
 import { useT } from '@/lib/i18n/react';
 import { msgid } from '@/lib/i18n';
@@ -52,16 +53,6 @@ const GIVE_WAY_AFTER = 8;
 function stageDone(view: AddressMoveView, key: AddressMoveStage['key']): boolean {
   return (view.move?.stages ?? []).some((stage) => stage.key === key && stage.status === 'ok');
 }
-
-/** Die Striche um die Kachel des Abschlusses, wie in der Einrichtung. */
-const RAYS = [
-  { angle: -60, delay: 0 },
-  { angle: -34, delay: 50 },
-  { angle: -10, delay: 100 },
-  { angle: 150, delay: 30 },
-  { angle: 170, delay: 80 },
-  { angle: 192, delay: 130 },
-];
 
 export default function AddressMoveWizard({
   initial,
@@ -643,65 +634,41 @@ function Done({
   passkeysGone: boolean;
 }) {
   const { t } = useT();
+  const failed = stages.filter((stage) => stage.status === 'error');
   return (
-    <div className="modal-body tyto-move-done">
-      <div className="tyto-done-head">
-        <div className="tyto-done-mark" aria-hidden="true">
-          {RAYS.map((ray, index) => (
-            <i key={index} style={{ '--ray-angle': `${ray.angle}deg`, '--ray-delay': `${ray.delay}ms` } as CSSProperties} />
-          ))}
-          <span className="tyto-done-tile">
-            <svg viewBox="0 0 48 48">
-              <path d="M13 25.5 L21 33 L36 16" pathLength={1} />
-            </svg>
-          </span>
-        </div>
-        <h3 className="tyto-move-done-title">{t('Tyto ist umgezogen')}</h3>
-        <p className="tyto-move-done-sub">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
-      </div>
-
-      <ul className="tyto-done-steps">
-        {stages.map((stage, index) => {
-          // Antwortet die alte Adresse nicht mehr, ist ihr Ziel weg: genau das tut der letzte Schritt.
-          const ok = stage.status === 'ok' || (lostContact && stage.status === 'running');
-          return (
-            <li key={stage.key} style={{ '--i': index } as CSSProperties}>
-              <span className={`tyto-done-check${ok ? '' : stage.status === 'error' ? ' is-failed' : ' is-running'}`}>
-                {ok ? (
-                  <Check size={13} strokeWidth={3} />
-                ) : stage.status === 'error' ? (
-                  <X size={13} strokeWidth={3} />
-                ) : (
-                  <Loader2 size={13} strokeWidth={3} className="spin" />
-                )}
-              </span>
-              <span className="tyto-step-text">
-                <span>{t(MOVE_STAGE_LABELS[stage.key])}</span>
-                {stage.status === 'error' && stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="tyto-done-actions">
+    <div className="modal-body">
+      <DoneAddress url={url}>
+        <p className="form-hint">{t('Unter der neuen Adresse melden Sie sich einmal neu an.')}</p>
+        {/* Nur was nicht geklappt hat: der Rest steht mit der Adresse da. */}
+        {failed.length > 0 && (
+          <ul className="tyto-done-list">
+            {failed.map((stage) => (
+              <li key={stage.key} className="is-failed">
+                <X size={16} />
+                <span className="tyto-step-text">
+                  <span>{t(MOVE_STAGE_LABELS[stage.key])}</span>
+                  {stage.detail && <span className="tyto-step-detail">{t(stage.detail)}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         <a className="btn btn-primary tyto-move-open" href={url}>
-          <ExternalLink size={16} />
-          <span>{t('Tyto unter {url} öffnen', { url })}</span>
-          <ArrowRight size={16} className="tyto-done-arrow" />
+          {t('Zur Anmeldung')}
+          <ArrowRight size={16} />
         </a>
         {passkeysGone && (
-          <p className="form-hint tyto-move-done-hint">
+          <p className="form-hint">
             {t('Die bisherigen Passkeys sind entfernt. Neue legen Sie unter Konto an.')}
           </p>
         )}
         {lostContact && (
-          <p className="form-hint tyto-move-done-hint">
+          <p className="form-hint">
             {t('Die bisherige Adresse antwortet nicht mehr, ihr Ziel ist entfernt.')}
             <InfoHint text={t('Ob der letzte Schritt ganz durchgelaufen ist, steht unter der neuen Adresse in Allgemein.')} />
           </p>
         )}
-      </div>
+      </DoneAddress>
     </div>
   );
 }

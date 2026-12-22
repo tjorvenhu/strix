@@ -26,7 +26,8 @@ body {
 
 a { color: var(--accent); text-decoration: none; }
 
-a:hover { color: var(--accent-hover); }
+/* `:where`, damit ein Knopf, der ein Link ist (`.auth-submit`), seine Schriftfarbe behält. */
+:where(a):hover { color: var(--accent-hover); }
 
 /* ── Buttons: Pills ── */
 .btn {

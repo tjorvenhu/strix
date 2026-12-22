@@ -31,9 +31,6 @@ export const proxyPages: Dictionary = {
   'HAProxy nicht gefunden': 'HAProxy not found',
   'Diese Seite liest die Konfiguration unter {path}. Ob HAProxy läuft, steht in der {overview}.':
     'This page reads the configuration at {path}. The {overview} shows whether HAProxy is running.',
-  'Noch keine Gruppe': 'No group yet',
-  'Eine Gruppe fasst Ziele zusammen, etwa „Websites“ oder „Intern“. Jedes Ziel gehört in eine Gruppe. Legen Sie deshalb zuerst eine Gruppe an.':
-    'A group collects targets, such as “Websites” or “Internal”. Every target belongs to a group, so create a group first.',
   'Wird angelegt…': 'Creating…',
   'Wird entfernt…': 'Removing…',
   'noch keiner': 'none yet',

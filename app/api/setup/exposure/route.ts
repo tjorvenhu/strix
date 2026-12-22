@@ -9,7 +9,7 @@ import { getSetupState, updateSetupState } from '@/lib/setup/store';
 import type { Exposure } from '@/lib/types';
 
 /**
- * Schritt 2 der Einrichtung: intern oder aus dem Internet erreichbar.
+ * Die Einrichtung: intern oder aus dem Internet erreichbar.
  *
  * Die Wahl gilt sofort, nicht erst am Ende des Assistenten: an ihr hängt, wie
  * das nächste Zertifikat ausgestellt wird (`lib/haproxy/challenge.ts`), und ein

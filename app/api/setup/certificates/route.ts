@@ -9,7 +9,7 @@ import { getSetupState, updateSetupState } from '@/lib/setup/store';
 import { readCertificateSettings, saveCertificateSettings } from '@/lib/certificate-settings';
 
 /**
- * Schritt 4 der Einrichtung: woher die Zertifikate kommen.
+ * Die Einrichtung: woher die Zertifikate kommen.
  *
  * Dieselbe Speicherung wie unter „Allgemein" (`saveCertificateSettings`): die
  * Wahl gilt sofort, wie die Erreichbarkeit, und ein eigener ACME-Server wird

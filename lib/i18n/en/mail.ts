@@ -215,7 +215,6 @@ export const mail: Dictionary = {
   'Das SMTP-Passwort ist entfernt.': 'The SMTP password is removed.',
   'Das Passwort ließ sich nicht entfernen.': 'The password could not be removed.',
   'Die Testmail ließ sich nicht verschicken.': 'The test email could not be sent.',
-  'Der Mailserver hat die Testmail an {to} angenommen.': 'The mail server accepted the test email to {to}.',
   'Testmail nicht verschickt': 'Test email not sent',
   'Die Empfänger ließen sich nicht speichern.': 'The recipients could not be saved.',
   '{address} bekommt die Benachrichtigungen.': '{address} now receives the notifications.',

@@ -251,6 +251,11 @@ function ScopeView({ slug }: { slug: string }) {
       setDialog({ kind: null, edit: hit });
       return;
     }
+    const stream = target ? streamsInScope(proxies, target.scope).find((entry) => entry.stream.id === requestedService) : undefined;
+    if (stream) {
+      setStreamDialog({ edit: stream });
+      return;
+    }
     notify({
       variant: 'error',
       title: t('Eintrag nicht gefunden'),

@@ -16,40 +16,82 @@ const HEALTH: Record<ServiceHealth, { cls: string; label: string }> = {
   unknown: { cls: 'badge-neutral', label: msgid('Nicht geprüft') },
 };
 
-/** Wohin ein Ziel zeigt, in einer Zeile. Weitere Server stehen als Zahl dahinter. */
-function destination(service: HaproxyService): { text: string; more: number } {
-  if (service.redirect) return { text: service.redirect.to, more: 0 };
-  const scheme = service.backendTls === 'off' ? 'http' : 'https';
+interface Row {
+  id: string;
+  scope: string;
+  /** Die Hauptdomain, oder bei einer TCP-Weiterleitung der Port. */
+  name: string;
+  otherNames: string[];
+  destination: string;
+  /** Weitere Server dahinter, als Zahl. */
+  more: number;
+  service: HaproxyService | null;
+  health: ServiceHealth;
+}
+
+function serviceRow(service: HaproxyService, health: ServiceHealth): Row {
   const first = service.servers[0];
-  return { text: first ? `${scheme}://${first.target}` : '', more: Math.max(0, service.servers.length - 1) };
+  const scheme = service.backendTls === 'off' ? 'http' : 'https';
+  return {
+    id: service.id,
+    scope: service.scope as string,
+    name: service.domains[0] ?? service.id,
+    otherNames: service.domains.slice(1),
+    destination: service.redirect ? service.redirect.to : first ? `${scheme}://${first.target}` : '',
+    more: service.redirect ? 0 : Math.max(0, service.servers.length - 1),
+    service,
+    health,
+  };
+}
+
+/** Was sich in dieser Liste zeigen lässt: Ziele und TCP-Weiterleitungen in einer Gruppe. */
+export function managedCount(proxy: ProxyRow): number {
+  return [...proxy.services, ...proxy.streams].filter((entry) => entry.scope !== null).length;
 }
 
 /**
  * Alle Ziele aller Gruppen in einer Liste: die Antwort auf „wohin zeigt diese
  * Domain", ohne vorher die Gruppe zu kennen. Bearbeitet wird auf der Seite der
  * Gruppe, dorthin führt jede Zeile (`?dienst=`).
+ *
+ * `groups`: Spalte und Auswahl der Gruppe, nur wenn es mehrere gibt.
  */
-export default function TargetTable({ proxy }: { proxy: ProxyRow }) {
+export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups: boolean }) {
   const { t, plural } = useT();
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState('');
 
-  const managed = useMemo(() => proxy.services.filter((service) => service.scope !== null), [proxy.services]);
-  const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return managed
-      .filter((service) => !scope || service.scope === scope)
-      .filter(
-        (service) =>
-          !needle ||
-          service.domains.some((domain) => domain.includes(needle)) ||
-          destination(service).text.toLowerCase().includes(needle)
-      )
-      .sort((a, b) => (a.domains[0] ?? a.id).localeCompare(b.domains[0] ?? b.id, 'de'));
-  }, [managed, query, scope]);
+  const all = useMemo<Row[]>(
+    () => [
+      ...proxy.services
+        .filter((service) => service.scope !== null)
+        .map((service) => serviceRow(service, proxy.health[service.id] ?? 'unknown'))
+        .sort((a, b) => a.name.localeCompare(b.name, 'de')),
+      ...proxy.streams
+        .filter((stream) => stream.scope !== null)
+        .sort((a, b) => (a.port ?? 0) - (b.port ?? 0))
+        .map((stream) => ({
+          id: stream.id,
+          scope: stream.scope as string,
+          name: stream.port === null ? stream.id : t('Port {port} (TCP)', { port: stream.port }),
+          otherNames: [],
+          destination: stream.servers[0]?.target ?? '',
+          more: Math.max(0, stream.servers.length - 1),
+          service: null,
+          health: proxy.health[stream.id] ?? 'unknown',
+        })),
+    ],
+    [proxy, t]
+  );
+  const needle = query.trim().toLowerCase();
+  const rows = all.filter(
+    (row) =>
+      (!scope || row.scope === scope) &&
+      (!needle || [row.name, row.destination, ...row.otherNames].some((text) => text.toLowerCase().includes(needle)))
+  );
 
-  if (managed.length === 0) return null;
-  const scopes = [...new Set(managed.map((service) => service.scope as string))];
+  if (all.length === 0) return null;
+  const scopes = [...new Set(all.map((row) => row.scope))];
 
   return (
     <section className="table-wrap sys-block">
@@ -64,7 +106,7 @@ export default function TargetTable({ proxy }: { proxy: ProxyRow }) {
             aria-label={t('Domain oder Ziel suchen')}
           />
         </label>
-        {scopes.length > 1 && (
+        {groups && scopes.length > 1 && (
           <div className="target-tools__scope">
             <Select
               value={scope}
@@ -87,16 +129,16 @@ export default function TargetTable({ proxy }: { proxy: ProxyRow }) {
             <th>{t('Leitet an')}</th>
             <th>{t('Schutz')}</th>
             <th>{t('Zustand')}</th>
-            <th>{t('Gruppe')}</th>
+            {groups && <th>{t('Gruppe')}</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((service) => {
-            const slug = scopeSlug(service.scope as string);
-            const { text, more } = destination(service);
-            const health = HEALTH[proxy.health[service.id] ?? 'unknown'];
+          {rows.map((row) => {
+            const { service } = row;
+            const slug = scopeSlug(row.scope);
+            const health = HEALTH[row.health];
             const locks: ReactNode[] = [];
-            if (service.lockedDomains.length > 0) {
+            if (service && service.lockedDomains.length > 0) {
               locks.push(
                 <span key="lock" className="badge-status badge-warning">
                   {service.passwordLock ? <KeyRound size={12} /> : <Lock size={12} />}
@@ -104,7 +146,7 @@ export default function TargetTable({ proxy }: { proxy: ProxyRow }) {
                 </span>
               );
             }
-            if (service.botCheck) {
+            if (service?.botCheck) {
               locks.push(
                 <span key="bot" className="badge-status badge-neutral">
                   <Bot size={12} />
@@ -113,29 +155,29 @@ export default function TargetTable({ proxy }: { proxy: ProxyRow }) {
               );
             }
             return (
-              <tr key={service.id}>
+              <tr key={row.id}>
                 <td data-label="primary">
-                  <Link href={`/reverse-proxy/${slug}?dienst=${encodeURIComponent(service.id)}`} className="target-name">
-                    {service.domains[0] ?? service.id}
+                  <Link href={`/reverse-proxy/${slug}?dienst=${encodeURIComponent(row.id)}`} className="target-name">
+                    {row.name}
                   </Link>
-                  {service.domains.length > 1 && (
-                    <span className="badge-status badge-neutral" data-tooltip={service.domains.slice(1).join(', ')}>
-                      +{service.domains.length - 1}
+                  {row.otherNames.length > 0 && (
+                    <span className="badge-status badge-neutral" data-tooltip={row.otherNames.join(', ')}>
+                      +{row.otherNames.length}
                     </span>
                   )}
                 </td>
                 <td data-label={t('Leitet an')}>
                   <span className="target-destination">
                     <ArrowRight size={14} aria-hidden="true" />
-                    <span className="mono">{text}</span>
-                    {more > 0 && <span className="badge-status badge-neutral">+{more}</span>}
+                    <span className="mono">{row.destination}</span>
+                    {row.more > 0 && <span className="badge-status badge-neutral">+{row.more}</span>}
                   </span>
                 </td>
                 <td data-label={t('Schutz')}>
                   {locks.length > 0 ? <span className="target-badges">{locks}</span> : <span className="tyto-muted">–</span>}
                 </td>
                 <td data-label={t('Zustand')}>
-                  {service.redirect ? (
+                  {service?.redirect ? (
                     <span className="badge-status badge-neutral">{t('Weiterleitung')}</span>
                   ) : (
                     <span className={`badge-status ${health.cls}`}>
@@ -144,9 +186,11 @@ export default function TargetTable({ proxy }: { proxy: ProxyRow }) {
                     </span>
                   )}
                 </td>
-                <td data-label={t('Gruppe')}>
-                  <Link href={`/reverse-proxy/${slug}`}>{scopeLabel(service.scope as string)}</Link>
-                </td>
+                {groups && (
+                  <td data-label={t('Gruppe')}>
+                    <Link href={`/reverse-proxy/${slug}`}>{scopeLabel(row.scope)}</Link>
+                  </td>
+                )}
               </tr>
             );
           })}
