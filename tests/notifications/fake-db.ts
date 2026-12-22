@@ -70,6 +70,14 @@ export async function getSingleton(collectionId: string, documentId: string, def
   }
 }
 
+export async function listAll(collectionId: string): Promise<Doc[]> {
+  return [...table(collectionId).values()].map((row) => ({ ...row }));
+}
+
+export async function deleteDocument(collectionId: string, documentId: string): Promise<void> {
+  if (!table(collectionId).delete(documentId)) throw new NotFoundError(collectionId, documentId);
+}
+
 interface LessThan {
   field: string;
   value: string;

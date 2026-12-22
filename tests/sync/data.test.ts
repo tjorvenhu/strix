@@ -50,6 +50,9 @@ describe('der Fingerabdruck der Daten', () => {
     expect(changed((data) => (data.settings.smtpPass = 'neu'))).not.toBe(base);
     expect(changed((data) => (data.settings.notifyRecipients = []))).not.toBe(base);
     expect(changed((data) => (data.dnsZones[0].access = 'token-b'))).not.toBe(base);
+    expect(changed((data) => (data.channels[0].enabled = false))).not.toBe(base);
+    expect(changed((data) => (data.channels[0].access = '{}'))).not.toBe(base);
+    expect(changed((data) => data.channels[0].events.reverse())).toBe(base);
     expect(changed((data) => (data.serviceTokens[0].allowedIps = '10.0.0.0/8'))).not.toBe(base);
   });
 
@@ -152,6 +155,9 @@ describe('was als Datenteil angenommen wird', () => {
     expect(() => parseSyncData(null)).toThrow(SyncDataError);
     expect(() => parseSyncData([])).toThrow(SyncDataError);
     expect(parse((data) => delete data.dnsZones)).toThrow(/DNS-Zonen/);
+    expect(parse((data) => delete data.channels)).toThrow(/Kanäle/);
+    expect(parse((data) => (data.channels[0].events = 'haproxy_down'))).toThrow(/Ereignisse/);
+    expect(parse((data) => (data.channels[0].enabled = 1))).toThrow(SyncDataError);
     expect(parse((data) => (data.serviceTokens[0].tokenHash = 'kein-hash'))).toThrow(/Hash/);
     expect(parse((data) => delete data.settings.exposure)).toThrow(/exposure/);
     expect(parse((data) => (data.settings.smtpPort = '587'))).toThrow(SyncDataError);
@@ -247,6 +253,7 @@ describe('der Anstoß nach einer Handlung', () => {
       '2fa_recovery_codes_created',
       '2fa_recovery_code_used',
       'settings_updated',
+      'notification_channel_created',
       'address_move_finished',
       'dns_zone_created',
       'dns_zone_deleted',

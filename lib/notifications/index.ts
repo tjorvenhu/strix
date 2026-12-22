@@ -1,5 +1,6 @@
 /**
- * Die eine Stelle, die Ereignisse annimmt und daraus Mails macht.
+ * Die eine Stelle, die Ereignisse annimmt und daraus Mails macht. An die
+ * Kanäle (Slack, Webhook und andere) reicht sie sie weiter: `channel-delivery.ts`.
  *
  * Wer etwas zu melden hat, ruft `notify(event)` und kümmert sich um nichts
  * weiter: ob das Ereignis eingeschaltet ist, ob es Empfänger und ein SMTP-Konto
@@ -20,6 +21,7 @@ import { localServer } from '../helpers';
 import { MailError, mailConfigured, sendMail } from '../mail';
 import { isMailConfigured } from '../mail/config';
 import type { NotificationDelivery, Settings } from '../types';
+import { MAIL_OUTLET, notifyChannels } from './channel-delivery';
 import {
   REPEAT_AFTER_MS,
   deliveryDecision,
@@ -29,25 +31,12 @@ import {
   type NotificationEvent,
 } from './events';
 import { notificationMail, testMail, type NotificationMail, type NotificationMailContext } from './mails';
+import { RETRY_PAUSE_MS, blockedUntil } from './memory';
 import { lastDelivery, readState, recordDelivery, recordSent, type DeliveryData } from './state';
 
 export type { NotificationEvent } from './events';
 
 export type NotifyOutcome = Exclude<DeliveryDecision, 'send'> | 'sent' | 'failed';
-
-/** Nach einem gescheiterten Versand ruht dieselbe Sache so lange, statt alle zwei Minuten zu scheitern. */
-const RETRY_PAUSE_MS = 15 * 60 * 1000;
-
-interface Memory {
-  /** Läuft gerade, ist eben gescheitert oder wurde verschickt: Schlüssel → frühester nächster Versuch. */
-  blockedUntil: Map<string, number>;
-}
-
-const globalMemory = globalThis as unknown as { __hapmNotify?: Memory };
-
-function memory(): Memory {
-  return (globalMemory.__hapmNotify ??= { blockedUntil: new Map() });
-}
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -107,8 +96,7 @@ async function dispatch(event: NotificationEvent): Promise<NotifyOutcome> {
   });
   if (quick !== 'send') return quick;
 
-  const blocked = memory().blockedUntil;
-  for (const [entry, until] of blocked) if (until <= now) blocked.delete(entry);
+  const blocked = blockedUntil(now);
   if (blocked.has(key)) return 'dampened';
   // Vor dem ersten `await` nach der Prüfung: zwei gleichzeitige Meldungen derselben Sache ergeben eine Mail.
   blocked.set(key, now + RETRY_PAUSE_MS);
@@ -160,14 +148,29 @@ async function dispatch(event: NotificationEvent): Promise<NotifyOutcome> {
   }
 }
 
-/** Ein Ereignis melden. Wirft nie, das Ergebnis sagt, was daraus wurde. */
-export async function notify(event: NotificationEvent): Promise<NotifyOutcome> {
+async function notifyByMail(event: NotificationEvent): Promise<NotifyOutcome> {
   try {
     return await dispatch(event);
   } catch (err) {
     console.error(`[notify] ${event.type} gescheitert: ${message(err)}`);
     return 'failed';
   }
+}
+
+/**
+ * Ein Ereignis melden, als Mail und an die Kanäle, beides zugleich. Wirft nie.
+ * Das Ergebnis sagt, was aus der Mail wurde. Wie es bei einem Kanal ausging,
+ * steht an ihm.
+ *
+ * `outlets`: nur dorthin (`MAIL_OUTLET` und Kennungen von Kanälen). Eine
+ * Entwarnung bekommt, wer den Ausfall gemeldet bekam (`resolveOutage`).
+ */
+export async function notify(event: NotificationEvent, outlets?: ReadonlySet<string>): Promise<NotifyOutcome> {
+  const [mail] = await Promise.all([
+    !outlets || outlets.has(MAIL_OUTLET) ? notifyByMail(event) : ('dampened' as const),
+    notifyChannels(event, outlets),
+  ]);
+  return mail;
 }
 
 export interface TestMailResult {

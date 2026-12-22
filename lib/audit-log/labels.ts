@@ -167,6 +167,11 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   sync_rejected: info('sync', msgid('Abgleich abgelehnt')),
   mail_test_sent: info('settings', msgid('Testmail verschickt')),
   mail_test_failed: info('settings', msgid('Testmail gescheitert')),
+  notification_channel_created: info('settings', msgid('Kanal für Benachrichtigungen angelegt')),
+  notification_channel_updated: info('settings', msgid('Kanal für Benachrichtigungen geändert')),
+  notification_channel_deleted: info('settings', msgid('Kanal für Benachrichtigungen entfernt')),
+  notification_channel_test_sent: info('settings', msgid('Testnachricht an einen Kanal gesendet')),
+  notification_channel_test_failed: info('settings', msgid('Testnachricht an einen Kanal gescheitert')),
 
   service_token_created: info('tokens', msgid('API-Key angelegt')),
   service_token_revoked: info('tokens', msgid('API-Key zurückgezogen')),

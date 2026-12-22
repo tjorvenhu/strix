@@ -159,6 +159,15 @@
 
 .hapm-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
+/* Kanäle: Name und Dienst untereinander, der Grund eines Fehlers unter dem Zustand. */
+.hapm-channel-name,
+.hapm-channel-state { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; overflow-wrap: break-word; }
+
+/* Die Ereignisse im Dialog eines Kanals: eine Gruppe je Spalte, solange zwei nebeneinander passen. */
+.hapm-channel-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px 32px; align-items: start; }
+
+.hapm-channel-events-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
 /* ── Konto ──
  * Die Karte „Passkeys", solange ihre Voraussetzungen fehlen: rot hinterlegt,
  * wie `.entity-card.is-danger`, und mit der Liste dessen, was einzurichten ist. */

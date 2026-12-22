@@ -19,7 +19,8 @@ import { CERT_WARN_DAYS, UPLOAD_WARN_DAYS, certificateDue, pemExpiry, uploadedDu
 import { crowdsecStatistics, protection } from '../crowdsec/actions';
 import { bouncerContainerName, crowdsecContainerName, crowdsecInstalled } from '../crowdsec/paths';
 import { notify } from './index';
-import { pruneStates, resolveState } from './state';
+import { resolveOutage } from './channel-delivery';
+import { pruneStates } from './state';
 import { advanceStreaks, type Observed, type Streak } from './streaks';
 import type { ExpiringAuthority, ExpiringCertificate, TargetKind } from './events';
 
@@ -154,18 +155,21 @@ async function checkTargets(now: string): Promise<void> {
   for (const key of step.recovered) {
     const target = known.get(key);
     if (!target) continue;
-    // Entwarnung nur, wenn der Ausfall auch gemeldet wurde.
-    const announced = await resolveState('backend_down', key, now);
+    // Entwarnung nur, wenn der Ausfall auch gemeldet wurde, und nur dorthin.
+    const announced = await resolveOutage(key, now);
     if (!announced) continue;
-    await notify({
-      type: 'backend_recovered',
-      kind: target.kind,
-      id: target.id,
-      addresses: target.addresses,
-      up: target.up,
-      total: target.total,
-      downSince: announced.lastSentAt,
-    });
+    await notify(
+      {
+        type: 'backend_recovered',
+        kind: target.kind,
+        id: target.id,
+        addresses: target.addresses,
+        up: target.up,
+        total: target.total,
+        downSince: announced.downSince,
+      },
+      announced.outlets
+    );
   }
 }
 

@@ -325,7 +325,7 @@ export const STATE_RETENTION_DAYS = 180;
 export function repeatAfterMs(type: NotificationEventType): number {
   // Einmal je Fassung: der Schlüssel trägt die Fassung, wiederholt wird nicht.
   if (type === 'update_available') return Number.POSITIVE_INFINITY;
-  // Die Entwarnung kommt je gemeldetem Ausfall genau einmal (`resolveState` in
+  // Die Entwarnung kommt je gemeldetem Ausfall genau einmal (`resolveOutage` in
   // `checks.ts`). Eine zweite Dämpfung verschluckte sie, wenn derselbe Eintrag
   // an zwei Tagen kurz nacheinander ausfällt: die Ausfallmail kündigt sie an.
   if (type === 'backend_recovered') return 0;

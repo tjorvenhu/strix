@@ -33,7 +33,7 @@ export const SYNC_ROLE_LABELS: Record<SyncRole, string> = {
  * Paket und Auskunft. Zwei Knoten mit verschiedenen Zahlen gleichen nicht ab,
  * statt einander halb zu verstehen.
  */
-export const SYNC_PROTOCOL = 2;
+export const SYNC_PROTOCOL = 3;
 
 /** Was ein Knoten einem anderen über sich sagt. Nur mit Kopplungsschlüssel zu lesen. */
 export interface NodeReport {

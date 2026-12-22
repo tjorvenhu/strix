@@ -22,6 +22,7 @@ const SCHEMA = `hapm_test_syncdata_${process.pid}`;
 const PASSWORD = 'Erstes-Passwort-1';
 const NEW_PASSWORD = 'Zweites-Passwort-2';
 const TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
+const CHANNEL_ACCESS = JSON.stringify({ token: `123456789:${'A'.repeat(35)}`, chatId: '-100123' });
 
 const suite = TEST_DATABASE_URL ? describe : describe.skip;
 if (!TEST_DATABASE_URL) announceSkip('tests/sync/data-apply');
@@ -109,6 +110,13 @@ suite('der Datenteil gegen Postgres', () => {
       exposure: 'internal',
       autoUpdateTime: '03:30',
     });
+    await db.createDocument(types.COLLECTIONS.NOTIFICATION_CHANNELS, {
+      name: 'Bereitschaft',
+      kind: 'telegram',
+      enabled: true,
+      events: ['backend_down', 'haproxy_down'],
+      access: crypto.encrypt(CHANNEL_ACCESS),
+    }, 'chan-1');
     await db.createDocument(types.COLLECTIONS.DNS_ZONES, {
       provider: 'hetzner',
       name: 'example.org',
@@ -143,6 +151,9 @@ suite('der Datenteil gegen Postgres', () => {
     expect(primary.accounts.twoFactor[0].recoveryCodes).toHaveLength(10);
     expect(primary.settings).toMatchObject({ acmeEmail: 'acme@example.org', smtpPass: 'smtp-geheim', exposure: 'internal' });
     expect(primary.settings).not.toHaveProperty('autoUpdateTime');
+    expect(primary.channels).toEqual([
+      { id: 'chan-1', name: 'Bereitschaft', kind: 'telegram', enabled: true, events: ['backend_down', 'haproxy_down'], access: CHANNEL_ACCESS },
+    ]);
     expect(primary.dnsZones).toEqual([{ id: 'zone-1', provider: 'hetzner', name: 'example.org', zoneId: 'hz-1', access: 'zonen-token' }]);
     expect(primary.serviceTokens).toMatchObject([{ id: 'tok-1', name: 'deploy', tokenHash: 'a'.repeat(64) }]);
     expect(primary.serviceTokens[0]).not.toHaveProperty('lastUsedAt');
@@ -155,6 +166,9 @@ suite('der Datenteil gegen Postgres', () => {
     expect(await signIn('ada@example.org', PASSWORD)).not.toBeNull();
     expect(await signIn('ben@example.org', PASSWORD)).not.toBeNull();
     await users.recordLogin(ada);
+    // Wie zuletzt etwas an einem Kanal ankam, führt jeder Knoten für sich.
+    const state = await import('@/lib/notifications/state');
+    await state.recordChannelDelivery('chan-1', { at: new Date().toISOString(), ok: true, kind: 'test', error: null });
     await db.updateDocument(types.COLLECTIONS.SERVICE_TOKENS, 'tok-1', { lastUsedAt: new Date().toISOString() });
     expect(await collect.localDataFingerprint()).toBe(before);
     expect(before).toBe(data.dataFingerprint(primary));
@@ -170,6 +184,8 @@ suite('der Datenteil gegen Postgres', () => {
     await twoFactor.store2FASecret(local, 'KRSXG5CTMVRXEZLU');
     await driver.sql()`update auth_passkeys set counter = 7 where id = 'pk-ada'`;
     await settings.updateSettings({ exposure: 'public', smtpPass: null, notifyRecipients: [] });
+    await db.updateDocument(types.COLLECTIONS.NOTIFICATION_CHANNELS, 'chan-1', { enabled: false, access: crypto.encrypt('{"token":"alt"}') });
+    await db.createDocument(types.COLLECTIONS.NOTIFICATION_CHANNELS, { name: 'Lokal', kind: 'slack', enabled: true, events: ['haproxy_down'], access: crypto.encrypt('{"url":"https://hooks.example.org/lokal"}') }, 'chan-lokal');
     await db.deleteDocument(types.COLLECTIONS.DNS_ZONES, 'zone-1');
     await db.createDocument(types.COLLECTIONS.DNS_ZONES, { provider: 'cloudflare', name: 'example.org', zoneId: 'cf-9', apiToken: crypto.encrypt('alt'), status: 'ok', lastCheckedAt: null, lastError: null }, 'zone-lokal');
     await db.createDocument(types.COLLECTIONS.SERVICE_TOKENS, { name: 'lokal', tokenHash: 'b'.repeat(64), prefix: 'hapm_lokal', description: null, createdBy: null, lastUsedAt: null, lastUsedIp: null, revokedAt: null, scopes: null, areas: null, allowedIps: null }, 'tok-lokal');
@@ -182,8 +198,9 @@ suite('der Datenteil gegen Postgres', () => {
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))));
     expect(result.steps.filter((step) => !step.ok)).toEqual([]);
     expect(result).toMatchObject({ ok: true, dbOk: true, crowdsec: null });
-    expect(result.steps.map((step) => step.label)).toEqual(['Einstellungen übernommen', 'Konten übernommen', 'DNS-Zonen übernommen', 'API-Keys übernommen']);
-    expect(result.steps[1].detail).toBe('2 Konten, 1 entfernt, 1 Passwort geändert, 2 zweite Faktoren geändert');
+    expect(result.steps.map((step) => step.label)).toEqual(['Einstellungen übernommen', 'Kanäle übernommen', 'Konten übernommen', 'DNS-Zonen übernommen', 'API-Keys übernommen']);
+    expect(result.steps[1].detail).toBe('1 Kanal, 2 geändert');
+    expect(result.steps[2].detail).toBe('2 Konten, 1 entfernt, 1 Passwort geändert, 2 zweite Faktoren geändert');
 
     // Danach trägt die Datenbank genau den Stand des Pakets.
     expect(result.localFingerprint).toBe(data.dataFingerprint(primary));
@@ -208,6 +225,12 @@ suite('der Datenteil gegen Postgres', () => {
     const saved = await settings.getSettings();
     expect(saved).toMatchObject({ exposure: 'internal', notifyRecipients: ['ops@example.org'], autoUpdateTime: '03:30' });
     expect(crypto.decrypt(saved.smtpPass!)).toBe('smtp-geheim');
+    const channels = await db.listAll<import('@/lib/types').NotificationChannel>(types.COLLECTIONS.NOTIFICATION_CHANNELS);
+    expect(channels).toMatchObject([{ $id: 'chan-1', name: 'Bereitschaft', kind: 'telegram', enabled: true }]);
+    expect(crypto.decrypt(channels[0].access)).toBe(CHANNEL_ACCESS);
+    // Mit einem neuen Zugang sagt der alte Zustand nichts mehr.
+    const state = await import('@/lib/notifications/state');
+    expect(await state.readChannelDelivery('chan-1')).toBeNull();
     const zones = await db.listAll<import('@/lib/types').DnsZone>(types.COLLECTIONS.DNS_ZONES);
     expect(zones).toMatchObject([{ $id: 'zone-1', provider: 'hetzner', zoneId: 'hz-1', status: 'ok', lastError: null }]);
     expect(crypto.decrypt(zones[0].apiToken)).toBe('zonen-token');
@@ -222,6 +245,7 @@ suite('der Datenteil gegen Postgres', () => {
     const stamp = async () => ({
       users: (await driver.sql()`select id, updated_at::text from auth_users order by id`).map((row) => row.updated_at),
       accounts: (await driver.sql()`select id, updated_at::text from auth_accounts order by id`).map((row) => row.updated_at),
+      channels: (await db.listAll(types.COLLECTIONS.NOTIFICATION_CHANNELS)).map((row) => row.$updatedAt),
       zones: (await db.listAll(types.COLLECTIONS.DNS_ZONES)).map((row) => row.$updatedAt),
       tokens: (await db.listAll(types.COLLECTIONS.SERVICE_TOKENS)).map((row) => row.$updatedAt),
       twoFactor: (await db.listAll(types.COLLECTIONS.TWO_FACTOR)).map((row) => row.$updatedAt),
@@ -231,7 +255,7 @@ suite('der Datenteil gegen Postgres', () => {
     const sessions = await sessionsOf(ben);
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))));
     expect(result.ok).toBe(true);
-    expect(result.steps.map((step) => step.detail)).toEqual(['unverändert', '2 Konten', '1 Zone, unverändert', '1 API-Key, unverändert']);
+    expect(result.steps.map((step) => step.detail)).toEqual(['unverändert', '1 Kanal, unverändert', '2 Konten', '1 Zone, unverändert', '1 API-Key, unverändert']);
     expect(await stamp()).toEqual(before);
     expect(await sessionsOf(ben)).toBe(sessions);
   });
@@ -239,6 +263,7 @@ suite('der Datenteil gegen Postgres', () => {
   it('lässt ein Geheimnis, das der Hauptknoten nicht lesen konnte, auch hier unlesbar', async () => {
     const broken = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
     broken.dnsZones[0].access = null;
+    broken.channels[0].access = null;
     broken.accounts.twoFactor[0].secret = null;
     expect((await apply.applyData(broken)).ok).toBe(true);
     const twoFactor = await import('@/lib/two-factor');
@@ -256,11 +281,13 @@ suite('der Datenteil gegen Postgres', () => {
     const half = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
     // Die Prüfung der Einstellungen lehnt das ab, wie bei einer Eingabe in der Oberfläche.
     half.settings.smtpHost = 'kein gültiger name';
+    half.channels[0].access = '{"token":"kein Token","chatId":"1"}';
     half.serviceTokens[0].description = 'vom Hauptknoten';
     const result = await apply.applyData(half);
     expect(result).toMatchObject({ ok: false, dbOk: false });
     expect(result.steps.map((step) => [step.label, step.ok])).toEqual([
       ['Einstellungen übernehmen', false],
+      ['Kanäle übernehmen', false],
       ['Konten übernommen', true],
       ['DNS-Zonen übernommen', true],
       ['API-Keys übernommen', true],
@@ -281,6 +308,11 @@ suite('der Datenteil gegen Postgres', () => {
     await expect(twoFactor.replaceRecoveryCodes(ada)).rejects.toMatchObject(refused);
     await expect(settings.updateSettings({ exposure: 'public' })).rejects.toMatchObject(refused);
     await expect(settings.updateSettings({ smtpPass: 'anders' })).rejects.toMatchObject(refused);
+    const channels = await import('@/lib/notifications/channels');
+    const actor = { userId: ada, userEmail: 'ada@example.org' };
+    await expect(channels.createChannel({ kind: 'slack', name: 'x', events: ['haproxy_down'], access: { url: 'https://hooks.example.org/x' } }, actor)).rejects.toMatchObject(refused);
+    await expect(channels.changeChannel('chan-1', { enabled: false }, actor)).rejects.toMatchObject(refused);
+    await expect(channels.removeChannel('chan-1', actor)).rejects.toMatchObject(refused);
     const { connectZone } = await import('@/lib/dns/connect');
     await expect(connectZone({ provider: 'cloudflare', domain: 'example.net', token: 'x' })).rejects.toMatchObject(refused);
 

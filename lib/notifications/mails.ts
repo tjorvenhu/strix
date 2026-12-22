@@ -15,7 +15,7 @@
  * Fehlermeldungen eines Laufs, Namen), bleibt, wie es ist.
  */
 
-import { createTranslator, formatCount, formatDate, formatDateTime, msgid, type Translator } from '../i18n';
+import { createTranslator, formatCount, formatDate, formatDateTime, msgid, type Locale, type Translator } from '../i18n';
 import {
   escapeHtml,
   escapeMultiline,
@@ -48,7 +48,7 @@ export interface NotificationMail {
   text: string;
 }
 
-const COMPONENT_LABELS: Record<UpdateComponent, string> = {
+export const COMPONENT_LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
   hapm: 'Tyto',
   acme: 'acme.sh',
@@ -640,6 +640,25 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
         action: { label: t('Abgleich ansehen'), path: '/abgleich' },
       };
   }
+}
+
+/**
+ * Betreff und Knopf der Mail zu einem Ereignis, ohne ihren Text: die Nachricht
+ * an einen Kanal (`channel-message.ts`) trägt dieselbe Überschrift und führt an
+ * dieselbe Stelle.
+ */
+export function notificationHeadline(event: NotificationEvent, locale: Locale): Pick<Draft, 'subject' | 'action'> {
+  const ctx: NotificationMailContext = {
+    nodeName: '',
+    publicUrl: null,
+    locale,
+    now: new Date(),
+    recoveryEnabled: false,
+    autoUpdate: false,
+    autoUpdateTime: '',
+  };
+  const { subject, action } = draft(event, ctx, writer(ctx));
+  return { subject, action };
 }
 
 export function notificationMail(event: NotificationEvent, ctx: NotificationMailContext): NotificationMail {

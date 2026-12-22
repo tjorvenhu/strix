@@ -138,6 +138,7 @@ has HAProxy check it, reloads and fetches the certificates.
 - Daily backups, optionally encrypted, and restore from the web interface
 - High availability: a second server takes over configuration and certificates
 - Email alerts on outages, expiring certificates and errors
+- The same alerts to Slack, Mattermost, Discord, Microsoft Teams, Telegram or a signed webhook
 - API with tokens for scripts and other services
 - External monitoring: health endpoint with a verdict per check, metrics for Prometheus
 - MCP server: control Tyto from Claude and other AI clients

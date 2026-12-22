@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { BellRing, Languages, Loader2, Mail, Plus, Save, Send, Trash2, Users, X } from 'lucide-react';
+import { BellRing, Languages, Loader2, Mail, Plus, Save, Send, Trash2, Users, Webhook, X } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -13,6 +13,7 @@ import { useNow } from '@/components/useNow';
 import Select from '@/components/Select';
 import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
+import ChannelsPanel from '@/components/notifications/ChannelsPanel';
 import { formatAgo, formatDateTime } from '@/components/system/format';
 import { useT } from '@/lib/i18n/react';
 import { LOCALES, LOCALE_NAMES, msgid, type Locale } from '@/lib/i18n';
@@ -23,6 +24,7 @@ import { CROWDSEC_EVENT_TYPES, NOTIFICATION_EVENT_GROUPS, NOTIFICATION_EVENT_LAB
 // Nur Typen: die Dateien dahinter erreichen `lib/db` und `nodemailer`.
 import type { SettingsView } from '@/lib/settings';
 import type { NotificationStatus, TestMailResult } from '@/lib/notifications';
+import type { ChannelView } from '@/lib/notifications/channels';
 import type { NotificationEventType, SmtpSecurity } from '@/lib/types';
 
 interface SmtpForm {
@@ -39,14 +41,15 @@ const POLL_MS = 30_000;
 
 /**
  * Der Zustand steht über den Reitern, darunter je ein Thema: womit verschickt
- * wird, an wen, und wozu. Der gewählte steht als `?bereich=` in der Adresse.
+ * wird, an wen, wozu, und wohin außer per Mail. Der gewählte steht als `?bereich=` in der Adresse.
  */
-type NotificationArea = 'smtp' | 'empfaenger' | 'ereignisse';
+type NotificationArea = 'smtp' | 'empfaenger' | 'ereignisse' | 'kanaele';
 
 const AREAS: Area<NotificationArea>[] = [
   { key: 'smtp', label: msgid('SMTP-Konto'), icon: Mail },
   { key: 'empfaenger', label: msgid('Empfänger'), icon: Users },
   { key: 'ereignisse', label: msgid('Ereignisse'), icon: BellRing },
+  { key: 'kanaele', label: msgid('Kanäle'), icon: Webhook },
 ];
 
 function formFrom(settings: SettingsView): SmtpForm {
@@ -79,6 +82,8 @@ function Notifications() {
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [status, setStatus] = useState<NotificationStatus | null>(null);
   const [error, setError] = useState('');
+  const [channels, setChannels] = useState<ChannelView[] | null>(null);
+  const [channelsError, setChannelsError] = useState('');
 
   /** Nur was im Formular geändert wurde. So überschreibt eine Abfrage keine Eingabe. */
   const [draft, setDraft] = useState<SmtpForm | null>(null);
@@ -105,6 +110,18 @@ function Notifications() {
     }
   }, [apiFetch]);
 
+  const loadChannels = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/notifications/channels', { cache: 'no-store' });
+      const body = await res.json();
+      if (!res.ok || !body.success) throw new Error(body.error);
+      setChannels(body.data as ChannelView[]);
+      setChannelsError('');
+    } catch {
+      setChannelsError(t('Die Kanäle konnten nicht geladen werden.'));
+    }
+  }, [apiFetch, t]);
+
   const load = useCallback(async () => {
     try {
       const res = await apiFetch('/api/settings', { cache: 'no-store' });
@@ -120,9 +137,11 @@ function Notifications() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadChannels();
+  }, [load, loadChannels]);
 
   usePolling(loadStatus, POLL_MS);
+  usePolling(loadChannels, POLL_MS);
 
   async function patch(payload: Record<string, unknown>): Promise<SettingsView> {
     const res = await apiFetch('/api/settings', {
@@ -304,7 +323,7 @@ function Notifications() {
     <div className="page-header">
       <div>
         <h1 className="page-title">{t('Benachrichtigungen')}</h1>
-        <p className="page-subtitle">{t('Mails zu Ausfällen, Zertifikaten, Updates und Sicherung.')}</p>
+        <p className="page-subtitle">{t('Meldungen zu Ausfällen, Zertifikaten, Updates und Sicherung.')}</p>
       </div>
     </div>
   );
@@ -330,6 +349,9 @@ function Notifications() {
   const form = draft ?? formFrom(settings);
   const edit = (change: Partial<SmtpForm>) => setDraft({ ...form, ...change });
   const configured = Boolean(settings.smtpHost && settings.mailFrom);
+  const mailReady = configured && settings.notifyRecipients.length > 0;
+  const activeChannels = channels?.filter((channel) => channel.enabled) ?? [];
+  const failingChannels = activeChannels.filter((channel) => !channel.accessReadable || channel.last?.ok === false);
   const last = status?.lastDelivery ?? null;
   const lastKind = last ? (last.kind === 'test' ? t('Testmail') : t(NOTIFICATION_EVENT_LABELS[last.kind])) : null;
   const lastOutcome = last
@@ -351,15 +373,15 @@ function Notifications() {
           <h2 className="card-title">{t('Zustand')}</h2>
           <span
             className={`badge-status ${
-              configured && settings.notifyRecipients.length > 0 ? 'badge-success' : 'badge-neutral'
+              mailReady || activeChannels.length > 0 ? 'badge-success' : 'badge-neutral'
             }`}
           >
             <span className="dot" />
-            {!configured
-              ? t('Nicht eingerichtet')
-              : settings.notifyRecipients.length === 0
+            {mailReady || activeChannels.length > 0
+              ? t('Eingerichtet')
+              : configured
                 ? t('Kein Empfänger')
-                : t('Eingerichtet')}
+                : t('Nicht eingerichtet')}
           </span>
         </div>
         <div className="dash-kv">
@@ -368,7 +390,7 @@ function Notifications() {
             <span className={`dash-kv-value ${configured ? '' : 'muted'}`}>
               {configured
                 ? `${settings.smtpHost}:${settings.smtpPort}`
-                : t('Server oder Absender fehlt. Es wird nichts verschickt.')}
+                : t('Server oder Absender fehlt. Es geht keine Mail hinaus.')}
             </span>
           </div>
           <div className="dash-kv-row">
@@ -376,7 +398,7 @@ function Notifications() {
             <span className={`dash-kv-value ${settings.notifyRecipients.length > 0 ? '' : 'muted'}`}>
               {settings.notifyRecipients.length > 0
                 ? settings.notifyRecipients.length
-                : t('Keiner. Es werden keine Benachrichtigungen verschickt.')}
+                : t('Keiner. Es geht keine Mail hinaus.')}
             </span>
           </div>
           <div className="dash-kv-row">
@@ -390,6 +412,20 @@ function Notifications() {
                 {t('{kind}, {ago}, {outcome}', { kind: lastKind ?? '', ago: formatAgo(now, last.at, locale), outcome: lastOutcome })}
               </span>
             )}
+          </div>
+          <div className="dash-kv-row">
+            <span className="dash-kv-label">{t('Kanäle')}</span>
+            <span
+              className={`dash-kv-value ${failingChannels.length > 0 ? 'is-danger' : activeChannels.length > 0 ? '' : 'muted'}`}
+            >
+              {channels === null
+                ? t('Unbekannt')
+                : activeChannels.length === 0
+                  ? t('Keiner eingeschaltet')
+                  : failingChannels.length > 0
+                    ? t('{count} eingeschaltet, {failed} mit Fehler', { count: activeChannels.length, failed: failingChannels.length })
+                    : t('{count} eingeschaltet', { count: activeChannels.length })}
+            </span>
           </div>
         </div>
         {last && !last.ok && last.error && <div className="detail-error">{last.error}</div>}
@@ -670,6 +706,8 @@ function Notifications() {
           </div>
         </>
       )}
+
+      {area === 'kanaele' && <ChannelsPanel channels={channels} error={channelsError} reload={loadChannels} />}
 
       {area === 'ereignisse' && (
         <div className="card sys-block">

@@ -134,6 +134,7 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 - Tägliche Sicherung, auf Wunsch verschlüsselt, und Zurückspielen über die Oberfläche
 - Hochverfügbarkeit: ein zweiter Server übernimmt Konfiguration und Zertifikate
 - Mails bei Ausfällen, ablaufenden Zertifikaten und Fehlern
+- Dieselben Meldungen an Slack, Mattermost, Discord, Microsoft Teams, Telegram oder einen signierten Webhook
 - API mit Token für Skripte und andere Dienste
 - Überwachung von außen: Health-Endpunkt mit Urteil je Prüfung, Metriken für Prometheus
 - MCP-Server: Tyto aus Claude und anderen KI-Clients steuern

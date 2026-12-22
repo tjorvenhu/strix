@@ -686,6 +686,10 @@ ersetzen sie.
 
 ## Benachrichtigungen: `lib/notifications/`, `lib/mail/`
 
+Zwei Wege nach draußen: Mails über ein SMTP-Konto und Kanäle (Slack,
+Mattermost, Discord, Microsoft Teams, Telegram, allgemeiner Webhook), siehe
+„Kanäle“ weiter unten. Beide hängen nicht aneinander.
+
 Tyto verschickt Mails über ein SMTP-Konto, das unter „Benachrichtigungen"
 eingetragen wird. Es gibt keine Vorgabe aus der Umgebung: ohne Server und
 Absender geht nichts raus, ohne Empfänger auch nicht. Das Passwort liegt
@@ -694,9 +698,10 @@ Oberfläche erfährt nur, ob eines gesetzt ist. Ändert sich der Schlüssel, ist
 nicht mehr lesbar und muss neu eingetragen werden.
 
 Die Seite hat über den Reitern den Zustand (Konto, Empfänger, letzter
-Versand), darunter drei Reiter: „SMTP-Konto“ mit Testmail, „Empfänger“
-(`?bereich=empfaenger`, dazu die Sprache der Mails) und „Ereignisse“
-(`?bereich=ereignisse`). Ein Entwurf des SMTP-Kontos bleibt beim Wechsel des
+Versand, Kanäle), darunter vier Reiter: „SMTP-Konto“ mit Testmail, „Empfänger“
+(`?bereich=empfaenger`, dazu die Sprache der Mails), „Ereignisse“
+(`?bereich=ereignisse`, die Schalter der Mail) und „Kanäle“
+(`?bereich=kanaele`). Ein Entwurf des SMTP-Kontos bleibt beim Wechsel des
 Reiters stehen, der Reiter trägt dann einen Punkt.
 
 Wer etwas zu melden hat, ruft `notify(event)` (`lib/notifications/index.ts`).
@@ -736,10 +741,97 @@ Mailservers steht auf der Seite, alles Weitere im Protokoll des Containers
 der beim Update ersetzt wird, löst so nichts aus. Ist der Zustand unbekannt (Docker-Socket weg, kein
 Stats-Socket, Ziel ohne Healthcheck), wird nichts gemeldet.
 
+### Kanäle: `lib/notifications/channel*.ts`
+
+Je Kanal ein Name, eine Art, ein Schalter und eine eigene Auswahl der
+Ereignisse oben. Die Schalter unter „Ereignisse“ gelten nur für die Mail.
+Höchstens 20 Kanäle, Collection `notification_channels`.
+
+| Art | Zugang | Was hinausgeht |
+|---|---|---|
+| Slack | Adresse eines „Incoming Webhook“ | Block Kit, fremder Text als `plain_text` |
+| Mattermost | Adresse eines eingehenden Webhooks | Markdown, maskiert |
+| Discord | Adresse eines Webhooks | ein Embed, `allowed_mentions` leer |
+| Microsoft Teams | Adresse aus „Workflows“ | Adaptive Card, fremder Text als `TextRun` |
+| Telegram | Token des Bots und Chat-ID | HTML über `sendMessage` |
+| Allgemeiner Webhook | Adresse und Schlüssel für die Signatur | JSON, unterschrieben |
+
+- **Der Zugang ist ein Geheimnis**, auch die Adresse: wer sie kennt, schreibt in
+  den Channel. Er liegt verschlüsselt in der Zeile (`access`), der Browser
+  erfährt nur, ob er lesbar ist. In Protokoll, Log und Fehlermeldungen steht er
+  nie. Die Meldungen von Node nennen den Server („getaddrinfo ENOTFOUND …“),
+  `channel-transport.ts` übersetzt sie deshalb in eigene Sätze. Den Grund, den
+  der Dienst selbst nennt, zeigt Tyto nur, wenn nichts aus der Adresse darin
+  vorkommt.
+- **Nur https.** Der allgemeine Webhook darf auch http, aber nur an Adressen im
+  eigenen Netz (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `127/8`, `::1`,
+  `fc00::/7`). Geprüft wird die Adresse, zu der verbunden wird, auch wenn ein
+  Name eingetragen ist. Link-lokale Adressen gehören nicht dazu: unter
+  `169.254.169.254` geben Cloud-Anbieter Zugangsdaten der Maschine heraus.
+  Weiterleitungen folgt Tyto nicht. Bei https prüft es das Zertifikat immer,
+  eine eigene CA lässt sich hier nicht hinterlegen.
+- **Zehn Sekunden** für die ganze Anfrage. Mail und Kanäle gehen zugleich
+  hinaus, ein Fehlschlag hält die anderen nicht auf.
+- **Dämpfung je Kanal**, mit denselben Regeln wie bei der Mail. Kam eine
+  Meldung bei einem Kanal nicht an, versucht es Tyto nur dort noch einmal. Die
+  Entwarnung („Ziele antworten wieder“) bekommt nur, wer den Ausfall gemeldet
+  bekam (`resolveOutage`).
+- **Titel und Link sind die der Mail** zum selben Ereignis
+  (`notificationHeadline`), der Text ist kürzer (`channel-message.ts`). Die
+  Sprache ist die der Mails.
+- **Zustand je Kanal:** letzter Versuch, letzter Fehler und wann zuletzt etwas
+  ankam, in `notification_state` (`channel_<id>`). „Test senden“ geht auch an
+  einen ausgeschalteten Kanal, zehnmal in zehn Minuten.
+- **Abgleich:** Kanäle gehen mit dem Datenteil an die Folgeknoten
+  ([`hochverfuegbarkeit.md`](hochverfuegbarkeit.md)), der Zustand nicht. Über
+  API und MCP gibt es sie nicht ([`mcp.md`](mcp.md)).
+
+**Der allgemeine Webhook** schickt `POST` mit diesem Rumpf:
+
+```json
+{
+  "id": "0a9010cc-c969-4cdb-b8a6-08441eefa3c0",
+  "event": "backend_down",
+  "severity": "danger",
+  "title": "shop.example.org: kein Ziel antwortet",
+  "text": "Anfragen bekommen eine Fehlerseite.",
+  "target": "shop.example.org",
+  "server": "proxy01",
+  "url": "https://hapm.example.org/reverse-proxy",
+  "at": "2026-12-22T11:22:58.650Z"
+}
+```
+
+`event` ist ein Name aus der Tabelle oben oder `test`, `severity` eines von
+`danger`, `warning`, `success`, `info`. `target` und `url` können `null` sein.
+Zugestellt heißt: Antwort mit 2xx.
+
+| Kopfzeile | Inhalt |
+|---|---|
+| `X-Tyto-Id` | dieselbe Kennung wie `id` |
+| `X-Tyto-Timestamp` | Unix-Zeit in Sekunden |
+| `X-Tyto-Signature` | `sha256=` und HMAC-SHA256 (hex) über `<Zeitstempel>.<Rumpf>` mit dem Schlüssel des Kanals |
+
+Der Empfänger rechnet die Signatur über den **unveränderten** Rumpf nach,
+vergleicht in konstanter Zeit und lehnt einen Zeitstempel ab, der älter als
+etwa fünf Minuten ist. Wer sich die Kennungen dieser fünf Minuten merkt,
+erkennt auch eine Wiederholung innerhalb der Frist.
+
+```js
+const expected = 'sha256=' + createHmac('sha256', key).update(`${timestamp}.${rawBody}`).digest('hex');
+```
+
+**Eine neue Art** braucht einen Eintrag in `CHANNEL_KINDS` (`lib/types.ts`),
+ihre Felder in `channel-kinds.ts`, deren Prüfung in `channel-access.ts` und
+eine Funktion für das Format in `channel-format.ts`, die maskiert, was von
+außen kommt. **Ein neues Ereignis** braucht zusätzlich zur Mail einen Text in
+`channel-message.ts`.
+
 **Was die Mails nicht können.** Läuft Tyto selbst nicht, verschickt niemand
 etwas: einen Ausfall von Tyto oder des ganzen Servers meldet nur eine
 Überwachung von außen. Ein Mailserver, der über das eigene HAProxy erreichbar
-ist, bekommt die Meldung über dessen Ausfall nicht.
+ist, bekommt die Meldung über dessen Ausfall nicht. Für einen Kanal gilt
+dasselbe.
 
 Die Mails tragen den Rahmen aus `ui/mail/layout.ts` (`lib/mail/layout.ts`,
 `renderHapmMail`). Im Fuß steht diese Installation (Name des Servers, Adresse

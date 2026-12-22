@@ -1,6 +1,7 @@
 /**
  * Den Datenteil eines Pakets auf einem Folgeknoten einsetzen: Einstellungen,
- * Konten, DNS-Zonen, API-Keys und CrowdSec (`data.ts`).
+ * Kanäle der Benachrichtigungen, Konten, DNS-Zonen, API-Keys und CrowdSec
+ * (`data.ts`).
  *
  * ── Ein Abbild, kein Zusammenführen ──
  *
@@ -35,13 +36,17 @@ import {
   NOTIFICATION_EVENT_TYPES,
   SETTINGS_ID,
   type DnsZone,
+  type NotificationChannel,
   type NotificationEventType,
   type ServiceToken,
   type Settings,
   type TwoFactorConfig,
 } from '../types';
+import { parseAccess } from '../notifications/channel-access';
+import { readAccess, readChannelKind, readChannelName } from '../notifications/channels';
+import { clearChannelDelivery } from '../notifications/state';
 import { localDataFingerprint } from './data-collect';
-import { canonical, type SyncData, type SyncDnsZone, type SyncServiceToken, type SyncTwoFactor } from './data';
+import { canonical, type SyncChannel, type SyncData, type SyncDnsZone, type SyncServiceToken, type SyncTwoFactor } from './data';
 import type { SyncStep } from './types';
 
 function open(stored: string | null | undefined): string | null {
@@ -144,6 +149,59 @@ async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult
   if (change.passwordChanged.length > 0) parts.push(`${count(change.passwordChanged.length, 'Passwort', 'Passwörter')} geändert`);
   if (twoFactor > 0) parts.push(`${count(twoFactor, 'zweiter Faktor', 'zweite Faktoren')} geändert`);
   return { detail: parts.join(', '), changed: parts.length > 1 };
+}
+
+/**
+ * Dieselben Prüfungen wie für eine Eingabe in der Oberfläche: dem Paket wird
+ * nicht getraut. Ein Ereignis, das nur die Fassung des Hauptknotens kennt,
+ * fällt weg wie bei den Schaltern der Mail.
+ */
+function checkedChannel(channel: SyncChannel): Pick<NotificationChannel, 'name' | 'kind' | 'enabled' | 'events'> & { access: string | null } {
+  const kind = readChannelKind(channel.kind);
+  let access: string | null = null;
+  if (channel.access !== null) {
+    readAccess(kind, null, parseAccess(channel.access));
+    access = channel.access;
+  }
+  return {
+    name: readChannelName(channel.name),
+    kind,
+    enabled: channel.enabled,
+    events: NOTIFICATION_EVENT_TYPES.filter((type) => channel.events.includes(type)),
+    access,
+  };
+}
+
+async function applyChannels(wanted: readonly SyncChannel[]): Promise<PartResult> {
+  const checked = new Map(wanted.map((channel) => [channel.id, checkedChannel(channel)]));
+  const local = new Map((await listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS)).map((row) => [row.$id, row]));
+  let changes = 0;
+  for (const id of local.keys()) {
+    if (checked.has(id)) continue;
+    await deleteDocument(COLLECTIONS.NOTIFICATION_CHANNELS, id);
+    await clearChannelDelivery(id);
+    changes++;
+  }
+  for (const [id, { access, ...fields }] of checked) {
+    const row = local.get(id);
+    if (!row) {
+      await createDocument<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS, { ...fields, access: seal(access) }, id);
+      changes++;
+      continue;
+    }
+    const sameAccess = open(row.access) === access;
+    const { name, kind, enabled, events } = row;
+    if (sameAccess && canonical({ name, kind, enabled, events }) === canonical(fields)) continue;
+    await updateDocument<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS, id, {
+      ...fields,
+      ...(sameAccess ? {} : { access: seal(access) }),
+    });
+    // Mit einem neuen Zugang sagt der alte Zustand des Kanals nichts mehr.
+    if (!sameAccess) await clearChannelDelivery(id);
+    changes++;
+  }
+  const channels = count(wanted.length, 'Kanal', 'Kanäle');
+  return { detail: changes === 0 ? `${channels}, unverändert` : `${channels}, ${changes} geändert`, changed: changes > 0 };
 }
 
 async function applyZones(wanted: readonly SyncDnsZone[]): Promise<PartResult> {
@@ -260,6 +318,7 @@ export async function applyData(data: SyncData, onStep?: (step: SyncStep) => voi
   // Die Einstellungen zuerst: an der Adresse von Tyto hängen die Passkeys der Konten.
   const results = [
     await part('Einstellungen', msgid('Einstellungen übernommen'), msgid('Einstellungen übernehmen'), () => applySettings(data.settings)),
+    await part('Kanäle', msgid('Kanäle übernommen'), msgid('Kanäle übernehmen'), () => applyChannels(data.channels)),
     await part('Konten', msgid('Konten übernommen'), msgid('Konten übernehmen'), () => applyAccounts(data.accounts)),
     await part('DNS-Zonen', msgid('DNS-Zonen übernommen'), msgid('DNS-Zonen übernehmen'), () => applyZones(data.dnsZones)),
     await part('API-Keys', msgid('API-Keys übernommen'), msgid('API-Keys übernehmen'), () => applyTokens(data.serviceTokens)),
