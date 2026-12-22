@@ -58,7 +58,7 @@ describe('inspectUpload', () => {
     expect(upload.mainDomain).toBe('app.example.org');
     expect(upload.domains).toEqual(['app.example.org', 'www.example.org']);
     expect(upload.file).toBe('app.example.org.pem');
-    expect(upload.issuer).toBe('Tyto Test CA');
+    expect(upload.issuer).toBe('HAPM Test CA');
     expect(Date.parse(upload.notAfter)).toBe(LEAF_NOT_AFTER);
   });
 

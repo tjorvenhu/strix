@@ -24,6 +24,17 @@
 
 import { interpolate, msg, msgid, type Message, type Params } from '../i18n/translate';
 import { APP_RULES } from '../crowdsec/apps';
+import {
+  applyShieldBlock,
+  BOT_LINE,
+  parseShield,
+  SHIELD_MARKER,
+  usesBotLine,
+  validateShield,
+  readShieldInput,
+  type ShieldSettings,
+  type ShieldState,
+} from './shield';
 
 export const HAPROXY_CFG = '/etc/haproxy/haproxy.cfg';
 export const HAPROXY_CERT_DIR = '/etc/haproxy/certs';
@@ -551,6 +562,7 @@ interface ServiceAddons {
   requestHeaders: readonly HeaderRule[];
   tunnel: boolean;
   crowdsec: boolean;
+  botCheck?: boolean;
 }
 
 /** In der Reihenfolge, in der eine Anfrage sie durchläuft: erst die
@@ -559,6 +571,7 @@ function addonLines(addons: ServiceAddons): string[] {
   return [
     ...(addons.tunnel ? [TUNNEL_LINE] : []),
     ...(addons.crowdsec ? CROWDSEC_LINES : []),
+    ...(addons.botCheck ? [BOT_LINE] : []),
     ...addons.requestHeaders.map((rule) => headerLine('request', rule)),
     ...addons.responseHeaders.map((rule) => headerLine('response', rule)),
   ];
@@ -1328,6 +1341,8 @@ export interface HaproxyService {
   /** `CROWDSEC_LINES` stehen im Backend: CrowdSec prüft die Anfragen dieses
    *  Ziels, auch wenn es global aus ist. */
   crowdsec: boolean;
+  /** `BOT_LINE` steht im Backend: jeder Besucher dieses Ziels löst die Bot-Prüfung (`shield.ts`). */
+  botCheck: boolean;
   /** Welche Anwendung hinter dem Ziel läuft (`APP_RULES`), aus `APP_LINE` im
    *  Backend. Danach richtet Tyto die Ausnahmen von CrowdSec für dieses Ziel
    *  ein. `null`: keine oder eine, die diese Version nicht kennt. */
@@ -1458,6 +1473,8 @@ export interface CreateServiceInput {
   /** CrowdSec prüft die Anfragen an dieses Ziel (`CROWDSEC_LINES` in jedem
    *  Backend). Setzt Ziele voraus wie die übrigen Zusätze. */
   crowdsec: boolean;
+  /** Jeder Besucher löst zuerst die Bot-Prüfung (`shield.ts`). Fehlt das Feld, heißt das nein. */
+  botCheck?: boolean;
   /** Die Anwendung hinter dem Ziel, eine Kennung aus `APP_RULES` oder `null`.
    *  Setzt Ziele voraus. */
   app: string | null;
@@ -1576,6 +1593,9 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     // Zeilen stünden wirkungslos da, also ablehnen, statt sie still wegzulassen.
     if (input.crowdsec) {
       return msg('CrowdSec prüft Anfragen an ein Backend mit Zielen. Eine Weiterleitung hat keine.');
+    }
+    if (input.botCheck) {
+      return msg('Die Bot-Prüfung gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.');
     }
     if (input.app !== null) {
       return msg('Eine Anwendung gehört zu einem Backend mit Zielen. Eine Weiterleitung hat keine.');
@@ -1972,6 +1992,7 @@ interface ParsedBackend {
    *  ausgewertet: CrowdSec zählt nur vollständig und in der Reihenfolge. */
   crowdsecLines: string[];
   crowdsec: boolean;
+  botCheck: boolean;
   /** Aus `APP_LINE_PREFIX`, nur eine bekannte Kennung. */
   app: string | null;
   /** Die Weiterleitung, wenn genau eine dasteht. Eine zweite ist ein
@@ -2094,6 +2115,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
           tunnel: false,
           crowdsecLines: [],
           crowdsec: false,
+          botCheck: false,
           app: null,
           redirect: null,
           balance: null,
@@ -2139,6 +2161,12 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       if (line === TUNNEL_LINE) {
         if (entry.tunnel) entry.extras.push(line);
         else entry.tunnel = true;
+        return;
+      }
+
+      if (line === BOT_LINE) {
+        if (entry.botCheck) entry.extras.push(line);
+        else entry.botCheck = true;
         return;
       }
 
@@ -2499,6 +2527,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       requestHeaders: backend?.requestHeaders ?? [],
       tunnel: backend?.tunnel ?? false,
       crowdsec: backend?.crowdsec ?? false,
+      botCheck: backend?.botCheck ?? false,
       // Eine Weiterleitung hat keine Anwendung: so schriebe das Formular sie
       // nicht zurück, und die Prüfung lehnte sie ab.
       app: redirect ? null : (backend?.app ?? null),
@@ -3334,6 +3363,8 @@ export interface GlobalSettings {
    *  `# CrowdSec`). `null` heißt: der Block steht da, aber nicht so, wie Tyto
    *  ihn schreibt. Er wirkt dann weiter und wird nicht angefasst. */
   crowdsec: boolean | null;
+  /** Der Block unter `# Schutzregeln` (`shield.ts`). `null`: von Hand geändert. */
+  shield: ShieldSettings | null;
 }
 
 export interface GlobalSettingsInput {
@@ -3343,6 +3374,8 @@ export interface GlobalSettingsInput {
    *  wird der Block trotzdem, weil seine Ausnahme für die Admin-IPs an der
    *  Adressliste hängt. */
   protection?: AccessProtection;
+  /** Fehlt das Feld, bleiben die Schutzregeln, wie sie sind. */
+  shield?: ShieldSettings;
   /** Fehlt das Feld, bleibt CrowdSec im Frontend, wie es ist. */
   crowdsec?: boolean;
   /** `true`: auch die Zeilen aus jedem Backend nehmen. Nur mit `crowdsec: false`,
@@ -3358,6 +3391,15 @@ export interface GlobalSettingsInput {
    *  statt gegen den vom Zeitpunkt der Anfrage: zwei Aufrufe „diese Adresse
    *  dazu", die hintereinander anstehen, verlören sonst einen. */
   patch?: Record<string, unknown>;
+  /** Was der Lauf beisteuert, siehe `syncShield`. Kommt nie aus einer Eingabe. */
+  shieldContext?: ShieldContext;
+}
+
+export interface ShieldContext {
+  /** Ein frischer Schlüssel, falls die Bot-Prüfung einen braucht und keiner dasteht. */
+  newKey?: string;
+  /** Die Adresse der Oberfläche. */
+  freeHost?: string | null;
 }
 
 /* ── Zugriffsschutz ──
@@ -3736,6 +3778,66 @@ function applyCrowdsecBlock(lines: string[], on: boolean): string[] {
   return next;
 }
 
+/** Ohne Schlüssel und Adresse: die gehen niemanden außerhalb der Datei etwas an. */
+function publicShield(state: ShieldState | null): ShieldSettings | null {
+  if (!state) return null;
+  const { probes, ban, bot, surgeRate, difficulty, freePaths } = state;
+  return { probes, ban, bot, surgeRate, difficulty, freePaths };
+}
+
+/**
+ * Die Schutzregeln auf den gewünschten Stand bringen, oder auf den, den die Datei
+ * braucht: sobald ein Ziel seine Besucher prüft (`BOT_LINE`), muss das Frontend
+ * dafür rechnen, sonst käme dort niemand mehr durch. Deshalb läuft das vor jeder
+ * Prüfung der Datei (`stageAndCheck`), nicht nur beim Speichern der Einstellungen.
+ */
+export function syncShield(text: string, options: { settings?: ShieldSettings } & ShieldContext): string {
+  const current = parseShield(text, ADMIN_ACL);
+  const targets = usesBotLine(text);
+  if (current === null) {
+    if (!options.settings) return text;
+    throw new HaproxyConfigError(
+      msg(
+        'Der Block "{marker}" in {file} steht nicht so da, wie Tyto ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von Tyto bringen oder entfernen.',
+        { marker: SHIELD_MARKER, file: HAPROXY_CFG }
+      )
+    );
+  }
+  const wanted = { ...current, ...options.settings };
+  const bot = wanted.bot !== 'targets' || targets;
+  const state: ShieldState = {
+    ...wanted,
+    botKey: bot ? (current.botKey ?? options.newKey ?? null) : null,
+    freeHost: options.freeHost === undefined ? current.freeHost : options.freeHost,
+  };
+  if (bot && !state.botKey) throw new Error('Die Bot-Prüfung braucht einen Schlüssel.');
+
+  const lines = text.split('\n');
+  if (state.ban && state.probes === 'block' && lines.some((line) => /\btrack-sc0\b/.test(line) && !line.includes('hapm_bans'))) {
+    throw new HaproxyConfigError(
+      msg('In {file} zählt schon eine eigene Regel über track-sc0. Sperren nach Angriffsmustern brauchen diesen Zähler.', {
+        file: HAPROXY_CFG,
+      })
+    );
+  }
+  const admin = lines.some((line) => new RegExp(`^acl\\s+${ADMIN_ACL}\\s`).test(clean(line))) ? ADMIN_ACL : null;
+  const protection = protectionBlockRange(lines);
+  const next = applyShieldBlock(lines, state, {
+    admin,
+    targets,
+    anchor: protection ? protection.end - 1 : protectionAnchor(lines),
+  });
+  if (!next) {
+    throw new HaproxyConfigError(
+      msg(
+        'In {file} war keine Stelle für die Schutzregeln zu finden: gesucht wird die letzte bind-Zeile des Frontends mit "{marker}".',
+        { file: HAPROXY_CFG, marker: HTTPS_MARKER }
+      )
+    );
+  }
+  return next.join('\n');
+}
+
 /** Den Block samt Marker entfernen, mit der Leerzeile davor, die beim
  *  Einfügen dazukam. */
 function removeBlock(lines: string[], range: { start: number; end: number }): string[] {
@@ -3805,6 +3907,7 @@ export function parseGlobalSettings(text: string): GlobalSettings {
       .map((service) => service.id),
     protection: parseProtection(text),
     crowdsec: parseCrowdsecGlobal(text),
+    shield: publicShield(parseShield(text, ADMIN_ACL)),
   };
 
   const block = httpsBlockRange(lines);
@@ -3942,7 +4045,8 @@ export function validateGlobalSettings(input: GlobalSettingsInput): Message | nu
     if (seen.has(address)) return msg('Die Adresse {address} steht doppelt in der Liste.', { address });
     seen.add(address);
   }
-  return input.protection ? validateProtection(input.protection) : null;
+  const protection = input.protection ? validateProtection(input.protection) : null;
+  return protection ?? (input.shield ? validateShield(input.shield) : null);
 }
 
 /**
@@ -4042,6 +4146,13 @@ export function applyGlobalSettings(text: string, given: GlobalSettingsInput): s
   } else {
     lines = applyProtectionBlock(lines, input.protection ?? current.protection, input.adminIps.length > 0);
   }
+
+  // Auch ohne eigenen Wunsch neu geschrieben: die Ausnahme für die Admin-IPs hängt
+  // an deren Liste, wie beim Zugriffsschutz.
+  lines = syncShield(lines.join('\n'), {
+    settings: input.shield,
+    ...(given.shieldContext ?? {}),
+  }).split('\n');
 
   const removeAll = input.crowdsecRemoveAll === true && input.crowdsec === false;
   if (input.crowdsec !== undefined && input.crowdsec !== current.crowdsec) {
@@ -4250,6 +4361,7 @@ export const RESERVED_SCOPE_SLUGS: readonly string[] = [
   'fehlerseiten',
   'import',
   'logs',
+  'schutz',
   'statistiken',
   'zertifikate',
 ];
@@ -4770,6 +4882,8 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     requestHeaders: service.requestHeaders.map((rule) => ({ ...rule })),
     tunnel: service.tunnel,
     crowdsec: service.crowdsec,
+    // Nur, wenn er an ist: wie `backendVerifyHost` ein freiwilliges Feld der Eingabe.
+    ...(service.botCheck ? { botCheck: true } : {}),
     app: service.app,
     healthcheck: service.healthcheck,
     backendTls: service.backendTls,
@@ -4961,6 +5075,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     // Wie die übrigen Zusätze nur mit Zielen. Bei einer Weiterleitung
     // normalisiert statt abgelehnt: ihr Formular zeigt die Frage nicht.
     crowdsec: raw.crowdsec === true && !redirect,
+    botCheck: raw.botCheck === true && !redirect,
     // Leer oder fehlend heißt keine. Ein unbekannter Wert geht durch und wird
     // von der Prüfung abgelehnt, statt still zu verschwinden.
     app: redirect || raw.app === undefined || raw.app === null || String(raw.app).trim() === '' ? null : String(raw.app).trim().toLowerCase(),
@@ -4997,6 +5112,7 @@ export function readGlobalSettingsInput(body: unknown): GlobalSettingsInput {
       ? raw.adminIps.map((ip) => String(ip).trim()).filter(Boolean)
       : [],
     protection: readProtectionInput(raw.protection),
+    ...(raw.shield ? { shield: readShieldInput(raw.shield) } : {}),
     ...(typeof raw.crowdsec === 'boolean' ? { crowdsec: raw.crowdsec } : {}),
   };
 }
@@ -5072,6 +5188,7 @@ export function readGlobalSettingsPatch(
     httpsLines: list(raw.httpsLines) ?? current.httpsLines ?? [],
     adminIps,
     ...(protection ? { protection } : {}),
+    ...(raw.shield ? { shield: readShieldInput(raw.shield, current.shield ?? undefined) } : {}),
     ...(typeof raw.crowdsec === 'boolean' ? { crowdsec: raw.crowdsec } : {}),
   };
 }

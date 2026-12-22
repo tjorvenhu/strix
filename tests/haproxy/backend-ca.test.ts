@@ -196,7 +196,7 @@ describe('inspectCaUpload', () => {
   it('nimmt eine Root der Fassung 1 als Zertifizierungsstelle, wie OpenSSL', () => {
     // Ohne Erweiterungen gibt es kein CA:TRUE. Selbst signiert gilt sie trotzdem als CA.
     const upload = ok('alt', CA_CERT);
-    expect(upload.certificates[0]).toMatchObject({ subject: 'Tyto Test CA', selfSigned: true, ca: true });
+    expect(upload.certificates[0]).toMatchObject({ subject: 'HAPM Test CA', selfSigned: true, ca: true });
     expect(upload.warnings).toEqual([]);
     // Das Zertifikat darunter bleibt, was es ist.
     expect(refused('alt', LEAF_CERT)).toContain('keine Zertifizierungsstelle');

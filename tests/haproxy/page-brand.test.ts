@@ -65,7 +65,7 @@ describe('„Standard“ mit Darstellung', () => {
     expect(file).toContain('alt="Beispiel GmbH"');
     expect(file).toContain('--accent:#c2410c');
     // Das Zeichen von Tyto steht nicht mehr daneben.
-    expect(file).not.toContain('fill="#042d20"');
+    expect(file).not.toContain('fill="#14181f"');
   });
 
   it('und auf der Passwortabfrage', () => {
@@ -84,12 +84,12 @@ describe('„Standard“ mit Darstellung', () => {
     const file = renderErrorFile(503, defaultPageDesign(), brand({ logo: null }));
     expect(file).toContain('<span>Beispiel GmbH</span>');
     expect(file).not.toContain('<img');
-    expect(file).not.toContain('fill="#042d20"');
+    expect(file).not.toContain('fill="#14181f"');
   });
 
   it('lässt mit einer Farbe allein das Logo von Tyto stehen', () => {
     const file = renderErrorFile(503, defaultPageDesign(), brand({ name: null, logo: null }));
-    expect(file).toContain('fill="#042d20"');
+    expect(file).toContain('fill="#14181f"');
     expect(file).toContain('--accent:#c2410c');
   });
 

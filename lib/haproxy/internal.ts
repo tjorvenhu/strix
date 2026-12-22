@@ -199,6 +199,8 @@ export interface ServiceView {
   tunnel: boolean;
   /** CrowdSec prüft die Anfragen an dieses Ziel (eigener Schalter, nicht global). */
   crowdsec: boolean;
+  /** Jeder Besucher dieses Ziels löst zuerst die Bot-Prüfung. */
+  botCheck: boolean;
   /** Die Anwendung hinter dem Ziel (`APP_RULES`), `null` keine. */
   app: string | null;
   healthcheck: boolean;
@@ -259,6 +261,7 @@ export function serviceView(
     requestHeaders: service.requestHeaders,
     tunnel: service.tunnel,
     crowdsec: service.crowdsec,
+    botCheck: service.botCheck,
     app: service.app,
     healthcheck: service.healthcheck,
     backendTls: service.backendTls,

@@ -56,6 +56,7 @@ import {
   httpsBlockRange,
   scopeMarkers,
 } from './config';
+import { shieldBlockRange } from './shield';
 import { renderBaseConfig, type BaseConfigOptions } from './base-config';
 
 export type BaseConfigDriftKind = 'missing' | 'changed' | 'extra';
@@ -318,6 +319,8 @@ function managedIndexes(lines: string[]): Set<number> {
   // CrowdSec im Frontend und das Backend des Bouncers schreibt die Seite „CrowdSec“.
   const crowdsec = crowdsecBlockRange(lines);
   if (crowdsec) for (let i = crowdsec.start + 1; i < crowdsec.end; i++) managed.add(i);
+  const shield = shieldBlockRange(lines);
+  if (shield) for (let i = shield.start + 1; i < shield.end; i++) managed.add(i);
   const spoa = lines.findIndex((raw) => clean(raw) === `backend ${CROWDSEC_SPOA_BACKEND}`);
   if (spoa !== -1) {
     managed.add(spoa);

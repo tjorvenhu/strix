@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
-  Code, FileWarning, ImageIcon, LayoutTemplate, Loader2, Palette, RefreshCw, RotateCcw, Save, Type,
+  Code, ImageIcon, LayoutTemplate, Loader2, Palette, RefreshCw, RotateCcw, Save, Type,
   Upload, Undo2,
 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';

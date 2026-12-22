@@ -378,6 +378,7 @@ export default function ServiceFormModal({
   const [tunnel, setTunnel] = useState(edit?.service.tunnel ?? false);
   /** CrowdSec für dieses Ziel. Gilt es global, ist der Schalter an und gesperrt. */
   const [crowdsec, setCrowdsec] = useState(edit?.service.crowdsec ?? false);
+  const [botCheck, setBotCheck] = useState(edit?.service.botCheck ?? false);
   /** Die Anwendung hinter dem Ziel, `''` heißt keine. */
   const [app, setApp] = useState(edit?.service.app ?? '');
   /** Zugeklappt wie die Pfad-Regeln, aus demselben Grund. */
@@ -577,6 +578,7 @@ export default function ServiceFormModal({
     requestHeaders: redirecting ? [] : sentHeaders('request'),
     tunnel: !redirecting && tunnel,
     crowdsec: !redirecting && crowdsec,
+    botCheck: !redirecting && botCheck,
     app: redirecting || app === '' ? null : app,
     // Eine Wildcard als Hauptdomain schließt ihn aus. Der Schalter behält
     // dabei seinen Wert im Zustand — wer die Domain wieder ändert, findet ihn
@@ -600,7 +602,7 @@ export default function ServiceFormModal({
   const tabCounts: Record<FormTab, number> = {
     domains: 0,
     ziel: 0,
-    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.crowdsec ? 1 : 0) + (input.app ? 1 : 0),
+    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.crowdsec ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.app ? 1 : 0),
     erweitert: input.routes.length + addonCount,
   };
 
@@ -2166,6 +2168,34 @@ export default function ServiceFormModal({
                   Antwort erzeugt HAProxy selbst, und darauf wirken diese
                   Zeilen nicht. */}
               {tab === 'schutz' && (<>
+              {!redirecting && (
+                <section className="form-section">
+                  <div className="form-subsection-head">
+                    <div>
+                      <div className="form-label-row">
+                        <div className="form-section-title">{t('Bot-Prüfung')}</div>
+                        <InfoHint
+                          text={t(
+                            'Jeder neue Besucher löst im Browser eine kleine Rechenaufgabe, bevor er das Ziel sieht. Das hält Programme ohne JavaScript ab, auch gewollte: Apps, Schnittstellen und Suchmaschinen. Pfade ohne Prüfung und die Schwierigkeit stehen unter Schutzregeln.'
+                          )}
+                        />
+                      </div>
+                      <div className="form-section-sub">
+                        {t(botCheck ? 'Neue Besucher lösen zuerst eine Aufgabe.' : 'Besucher kommen ohne Aufgabe durch.')}
+                      </div>
+                    </div>
+                    <label className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        checked={botCheck}
+                        onChange={(e) => setBotCheck(e.target.checked)}
+                        aria-label={t('Bot-Prüfung')}
+                      />
+                      <span className="toggle-slider" />
+                    </label>
+                  </div>
+                </section>
+              )}
               {/* Ohne CrowdSec auf dieser Installation gibt es die Frage nicht.
                   Ein Ziel, das die Zeilen trotzdem trägt (Datei von früher),
                   zeigt den Schalter, damit es sie loswerden kann. */}
