@@ -55,6 +55,7 @@ import { certCovers } from '@/lib/haproxy/certs';
 import { refuseSurfaceUpdate } from '@/lib/haproxy/protected';
 import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
+import ExperimentalBadge from '@/components/ExperimentalBadge';
 import { useT } from '@/lib/i18n/react';
 import type { ProxyRow } from './types';
 import DomainInput, { useZoneNames } from './DomainInput';
@@ -238,7 +239,9 @@ export default function ServiceFormModal({
   onClose,
   onStarted,
 }: Props) {
-  const { apiFetch } = useApp();
+  const { apiFetch, session } = useApp();
+  /** Ausgeschaltet zeigt der Dialog die Schutzregeln nur, wenn das Ziel sie noch trägt. */
+  const experimental = session.features?.experimental === true;
   const { notify } = useToast();
   const { t, plural, rich } = useT();
 
@@ -371,6 +374,7 @@ export default function ServiceFormModal({
   const [tab, setTab] = useState<FormTab>('domains');
   const [tunnel, setTunnel] = useState(edit?.service.tunnel ?? false);
   const [botCheck, setBotCheck] = useState(edit?.service.botCheck ?? false);
+  const [guardExempt, setGuardExempt] = useState(edit?.service.guardExempt ?? false);
   /** Zugeklappt wie die Pfad-Regeln, aus demselben Grund. */
   const [addonsOpen, setAddonsOpen] = useState(true);
   const [healthcheck, setHealthcheck] = useState(edit?.service.healthcheck ?? true);
@@ -568,6 +572,7 @@ export default function ServiceFormModal({
     requestHeaders: redirecting ? [] : sentHeaders('request'),
     tunnel: !redirecting && tunnel,
     botCheck: !redirecting && botCheck,
+    guardExempt: !redirecting && guardExempt,
     // Eine Wildcard als Hauptdomain schließt ihn aus. Der Schalter behält
     // dabei seinen Wert im Zustand — wer die Domain wieder ändert, findet ihn
     // so vor, wie er ihn gesetzt hat, statt ihn erneut umlegen zu müssen.
@@ -590,7 +595,7 @@ export default function ServiceFormModal({
   const tabCounts: Record<FormTab, number> = {
     domains: 0,
     ziel: 0,
-    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0),
+    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0),
     erweitert: input.routes.length + addonCount,
   };
 
@@ -2139,12 +2144,14 @@ export default function ServiceFormModal({
                   Antwort erzeugt HAProxy selbst, und darauf wirken diese
                   Zeilen nicht. */}
               {tab === 'schutz' && (<>
-              {!redirecting && (
+              {!redirecting && (experimental || botCheck) && (
                 <section className="form-section">
                   <div className="form-subsection-head">
                     <div>
                       <div className="form-label-row">
-                        <div className="form-section-title">{t('Bot-Prüfung')}</div>
+                        <div className="form-section-title">
+                          {t('Bot-Prüfung')} <ExperimentalBadge />
+                        </div>
                         <InfoHint
                           text={t(
                             'Jeder neue Besucher löst im Browser eine kleine Rechenaufgabe, bevor er das Ziel sieht. Das hält Programme ohne JavaScript ab, auch gewollte: Apps, Schnittstellen und Suchmaschinen. Pfade ohne Prüfung und die Schwierigkeit stehen unter Schutzregeln.'
@@ -2161,6 +2168,34 @@ export default function ServiceFormModal({
                         checked={botCheck}
                         onChange={(e) => setBotCheck(e.target.checked)}
                         aria-label={t('Bot-Prüfung')}
+                      />
+                      <span className="toggle-slider" />
+                    </label>
+                  </div>
+                </section>
+              )}
+              {!redirecting && (experimental || guardExempt) && (
+                <section className="form-section">
+                  <div className="form-subsection-head">
+                    <div>
+                      <div className="form-label-row">
+                        <div className="form-section-title">{t('Von der Verhaltensprüfung ausnehmen')}</div>
+                        <InfoHint
+                          text={t(
+                            'Manche Anwendungen antworten im normalen Betrieb oft mit 404 oder 401, etwa Fotos ohne Vorschaubild. Damit niemand deshalb gesperrt wird, zählen die Fehler dieses Ziels dann nicht mit. Eine bestehende Sperre gilt auch hier.'
+                          )}
+                        />
+                      </div>
+                      <div className="form-section-sub">
+                        {t(guardExempt ? 'Fehler dieses Ziels zählen nicht.' : 'Fehler dieses Ziels zählen mit, wenn die Prüfung an ist.')}
+                      </div>
+                    </div>
+                    <label className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        checked={guardExempt}
+                        onChange={(e) => setGuardExempt(e.target.checked)}
+                        aria-label={t('Von der Verhaltensprüfung ausnehmen')}
                       />
                       <span className="toggle-slider" />
                     </label>

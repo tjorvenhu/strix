@@ -1,6 +1,6 @@
 /**
- * Die Schutzregeln gegen ein echtes HAProxy prüfen: Angriffsmuster, Sperren auf Zeit
- * und die Bot-Prüfung, samt der Seite, die ein Browser bekommt.
+ * Die Schutzregeln gegen ein echtes HAProxy prüfen: Angriffsmuster, Sperren auf Zeit,
+ * auffälliges Verhalten, Sperrlisten und die Bot-Prüfung, samt der Seite, die ein Browser bekommt.
  *
  *   pnpm haproxy:verify-shield           # 2.8, 3.0 und die mitgelieferte Fassung
  *   pnpm haproxy:verify-shield 3.2       # eine bestimmte
@@ -18,7 +18,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { BOT_LINE, DEFAULT_SHIELD, patternFile, type ShieldSettings } from '../lib/haproxy/shield';
+import { BOT_LINE, CALM_LINE, DEFAULT_SHIELD, patternFile, type ShieldSettings } from '../lib/haproxy/shield';
 import { syncShield } from '../lib/haproxy/config';
 import { renderBotPage } from '../lib/haproxy/bot-page';
 import { parseBanTable } from '../lib/haproxy/bans';
@@ -48,10 +48,27 @@ frontend public_https
     http-request set-header X-Test 1
 
     use_backend shop if { hdr(host) -i shop.test }
+    use_backend app if { hdr(host) -i app.test }
+    use_backend ruhig if { hdr(host) -i ruhig.test }
     default_backend sonst
 
 backend sonst
     http-request return status 200 content-type text/plain string "drin"
+
+backend app
+    server a 127.0.0.1:9001
+
+backend ruhig
+    ${CALM_LINE}
+    server a 127.0.0.1:9001
+
+# Die Anwendung dahinter: 401 auf /login, 404 auf /fehlt, sonst 200. Eigene Antworten von
+# HAProxy zählen nicht, deshalb steht sie in einem eigenen Abschnitt.
+frontend anwendung
+    bind 127.0.0.1:9001
+    http-request return status 401 content-type text/plain string "nein" if { path /login }
+    http-request return status 404 content-type text/plain string "fehlt" if { path_beg /fehlt }
+    http-request return status 200 content-type text/plain string "app"
 
 backend shop
 ${botTarget ? `    ${BOT_LINE}\n` : ''}    http-request return status 200 content-type text/plain string "shop"
@@ -69,9 +86,9 @@ interface Reply {
 }
 
 /** Roh über `node:http`: `fetch` räumt `..` aus dem Pfad, bevor HAProxy ihn sieht. */
-function get(path: string, headers: Record<string, string> = {}): Promise<Reply> {
+function get(path: string, headers: Record<string, string> = {}, method = 'GET'): Promise<Reply> {
   return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', port: PORT, path, headers: { host: 'a.test', ...headers } }, (res) => {
+    const req = request({ host: '127.0.0.1', port: PORT, path, method, headers: { host: 'a.test', ...headers } }, (res) => {
       let body = '';
       res.on('data', (chunk) => (body += chunk));
       res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
@@ -104,16 +121,24 @@ const docker = (...args: string[]) =>
   execFileSync('docker', args, { encoding: 'utf8', env: { ...process.env, MSYS_NO_PATHCONV: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
 const remove = () => spawnSync('docker', ['rm', '-f', NAME], { stdio: 'ignore' });
 
-async function withProxy(version: string, settings: ShieldSettings, botTarget: boolean, run: () => Promise<void>) {
+async function withProxy(
+  version: string,
+  settings: ShieldSettings,
+  botTarget: boolean,
+  run: () => Promise<void>,
+  /** Was auf der Sperrliste steht, und ob Experimentelles ausgeschaltet ist. */
+  extra: { listed?: string; paused?: boolean } = {}
+) {
   const dir = mkdtempSync(join(tmpdir(), 'tyto-shield-'));
   try {
     mkdirSync(join(dir, 'hapm-shield'));
-    writeFileSync(join(dir, 'haproxy.cfg'), syncShield(base(botTarget), { settings, newKey: KEY, freeHost: 'tyto.test' }));
+    writeFileSync(join(dir, 'haproxy.cfg'), syncShield(base(botTarget), { settings, newKey: KEY, freeHost: 'tyto.test', paused: extra.paused }));
     for (const [file, content] of [
       ['paths.lst', patternFile('paths')],
       ['queries.lst', patternFile('queries')],
       ['agents.lst', patternFile('agents')],
       ['challenge.html', renderBotPage(settings.difficulty)],
+      ['list-spamhaus.lst', `# Kopf\n${extra.listed ?? '192.0.2.1'}\n2001:db8::/32\n`],
     ]) {
       writeFileSync(join(dir, 'hapm-shield', file), content);
     }
@@ -140,7 +165,9 @@ const logs = () => {
   const out = spawnSync('docker', ['logs', NAME], { encoding: 'utf8' });
   return out.stdout + out.stderr;
 };
-const table = () => parseBanTable(docker('exec', NAME, 'sh', '-c', 'echo "show table hapm_bans" | socat - /tmp/admin.sock'));
+const socket = (command: string) => docker('exec', NAME, 'sh', '-c', `echo "${command}" | socat - /tmp/admin.sock`);
+const table = (name = 'hapm_bans') => parseBanTable(socket(`show table ${name}`));
+const clear = () => ['hapm_watch', 'hapm_caught'].forEach((name) => socket(`clear table ${name}`));
 
 async function verify(version: string) {
   console.log(`HAProxy ${version}`);
@@ -177,6 +204,48 @@ async function verify(version: string) {
     docker('exec', NAME, 'sh', '-c', `echo "clear table hapm_bans key ::ffff:${before[0].address}" | socat - /tmp/admin.sock`);
     check('gibt nach dem Leeren wieder frei', (await get('/')).status === 200);
   });
+
+  const guard = { logins: 4, scans: 12, duration: '10m' } as const;
+  await withProxy(version, { ...DEFAULT_SHIELD, guard }, false, async () => {
+    const app = { host: 'app.test' };
+    const calm = { host: 'ruhig.test' };
+    for (let i = 0; i < 6; i++) await get('/login', app);
+    check('ein 401 ohne Anmeldeversuch zählt nicht', (await get('/', app)).body === 'app');
+    for (let i = 0; i < 6; i++) await get('/login', calm, 'POST');
+    for (let i = 0; i < 15; i++) await get('/fehlt', calm);
+    check('ein ausgenommenes Ziel zählt nicht', (await get('/', app)).body === 'app');
+    for (let i = 0; i < 6; i++) await get('/login', { host: 'tyto.test' }, 'POST');
+    for (let i = 0; i < 3; i++) await get('/login', app, 'POST');
+    check('drei Fehlversuche sperren noch nicht', (await get('/', app)).body === 'app');
+    await get('/login', { ...app, authorization: 'Basic eDp5' });
+    check('der vierte sperrt, auch an anderen Zielen', (await get('/')).status === 403);
+    const caught = table('hapm_caught');
+    check('nennt die Adresse', caught.length === 1 && caught[0].hits === 1, JSON.stringify(caught));
+    await new Promise((resolve) => setTimeout(resolve, 2100));
+    await get('/');
+    const later = table('hapm_caught');
+    check('die Sperre läuft ab, auch wenn weiter Anfragen kommen', later[0].expiresIn < caught[0].expiresIn, JSON.stringify([caught, later]));
+    check('der Vermerk steht im Log', /\{sperre\}/.test(logs()));
+    clear();
+    check('gibt nach dem Leeren wieder frei', (await get('/', app)).body === 'app');
+    for (let i = 0; i < 12; i++) await get(`/fehlt/${i}`, app);
+    check('wer Seiten absucht, wird gesperrt', (await get('/')).status === 403);
+  });
+
+  // Der Rechner steht für HAProxy unter der Adresse des Docker-Netzes, meist 172.17.0.1.
+  await withProxy(version, { ...DEFAULT_SHIELD, lists: ['spamhaus'], freePaths: ['/frei/'] }, false, async () => {
+    check('wer auf der Liste steht, bekommt 403', (await get('/')).status === 403);
+    check('freie Pfade bleiben frei', (await get('/frei/x')).status === 200);
+    check('der Vermerk steht im Log', /\{liste\}/.test(logs()));
+  }, { listed: '0.0.0.0/0' });
+  await withProxy(version, { ...DEFAULT_SHIELD, lists: ['spamhaus'] }, false, async () => {
+    check('wer nicht darauf steht, kommt durch', (await get('/')).status === 200);
+  });
+
+  await withProxy(version, { ...DEFAULT_SHIELD, probes: 'block', bot: 'always' }, true, async () => {
+    check('ausgeschaltet greift kein Muster', (await get('/.env')).status === 200);
+    check('ausgeschaltet kommt am Ziel mit Bot-Prüfung jeder durch', (await get('/', { host: 'shop.test' })).body === 'shop');
+  }, { paused: true });
 
   await withProxy(version, { ...DEFAULT_SHIELD, bot: 'always', difficulty: 'normal', freePaths: ['/api/'] }, false, async () => {
     const page = await get('/');

@@ -20,6 +20,7 @@ import {
   guessShield,
   parseShield,
   PROBE_PATTERNS,
+  readShieldInput,
   SHIELD_MARKER,
   validateShield,
   type ShieldSettings,
@@ -41,9 +42,12 @@ describe('Schutzregeln in haproxy.cfg', () => {
     ['nur melden', settings({ probes: 'log' })],
     ['ablehnen', settings({ probes: 'block' })],
     ['ablehnen und sperren', settings({ probes: 'block', ban: { hits: 7, duration: '24h' } })],
+    ['Verhalten', settings({ guard: { logins: 10, scans: 100, duration: '1h' } })],
+    ['Verhalten, nur Anmeldungen', settings({ guard: { logins: 5, scans: null, duration: '24h' } })],
+    ['Sperrlisten', settings({ lists: ['spamhaus', 'tor'] })],
     ['Bots bei Andrang', settings({ bot: 'surge', surgeRate: 350, difficulty: 'hard' })],
     ['Bots immer, mit Pfaden', settings({ bot: 'always', freePaths: ['/api/', '/hook'] })],
-    ['alles', settings({ probes: 'block', ban: { hits: 3, duration: '10m' }, bot: 'always', difficulty: 'easy' })],
+    ['alles', settings({ probes: 'block', ban: { hits: 3, duration: '10m' }, bot: 'always', difficulty: 'easy', guard: { logins: null, scans: 60, duration: '10m' }, lists: ['attackers'] })],
   ];
 
   it.each(variants)('liest zurück, was es schreibt: %s', (_, shield) => {
@@ -101,6 +105,36 @@ describe('Schutzregeln in haproxy.cfg', () => {
   });
 });
 
+describe('Experimentelles ist ausgeschaltet', () => {
+  const everything = settings({
+    probes: 'block',
+    ban: { hits: 3, duration: '10m' },
+    guard: { logins: 10, scans: 100, duration: '1h' },
+    lists: ['spamhaus'],
+    bot: 'always',
+  });
+
+  it('lässt nichts davon in der Datei', () => {
+    expect(syncShield(write(BASE, everything), { ...context, paused: true })).toBe(BASE);
+  });
+
+  it('nimmt auch einen Wunsch nicht an, der danach kommt', () => {
+    expect(syncShield(BASE, { settings: everything, ...context, paused: true })).toBe(BASE);
+  });
+
+  it('lässt an Zielen mit Bot-Prüfung jeden durch, ohne ihre Zeile anzufassen', () => {
+    const text = BASE.replace(/\n*$/, `\n\nbackend laden\n    ${BOT_LINE}\n    server a 127.0.0.1:1\n`);
+    const paused = syncShield(write(text, everything), { ...context, paused: true });
+    expect(paused).toContain(BOT_LINE);
+    expect(paused).toContain('http-request set-var(txn.hapm_bot_ok) bool(true)');
+    expect(paused).not.toMatch(/hapm_(probe|listed|caught|watch|bans|bot_proof)/);
+    expect(read(paused)).toEqual(DEFAULT_SHIELD);
+    expect(syncShield(paused, { ...context, paused: true })).toBe(paused);
+    // Wieder ein: die Rechnung im Frontend kommt zurück.
+    expect(syncShield(paused, { ...context, paused: false })).toContain('hapm_bot_proof');
+  });
+});
+
 describe('Bot-Prüfung an einem Ziel', () => {
   const input: CreateServiceInput = {
     scope: 'KUNDEN',
@@ -134,6 +168,40 @@ describe('Bot-Prüfung an einem Ziel', () => {
     // Die Einstellung bleibt „einzelne Ziele": niemand sonst wird geprüft.
     expect(read(text)).toEqual(DEFAULT_SHIELD);
     expect(syncShield(removeService(text, 'shop'), context)).not.toContain('hapm_bot');
+  });
+});
+
+describe('Verhalten und Sperrlisten', () => {
+  it('sperrt vor dem Zählen und zählt nur, wer durchkam', () => {
+    const lines = write(BASE, settings({ probes: 'block', guard: { logins: 10, scans: 100, duration: '1h' }, lists: ['spamhaus'] })).split('\n');
+    const at = (needle: string) => lines.findIndex((line) => line.includes(needle));
+    expect(at('deny deny_status 403 if hapm_listed')).toBeGreaterThan(at('http-request capture'));
+    expect(at('track-sc0 src table hapm_watch')).toBeGreaterThan(at('deny deny_status 403 if hapm_probe'));
+    expect(lines.filter((line) => line.includes('http-request capture'))).toHaveLength(1);
+  });
+
+  it('nimmt Admin-IPs und die Oberfläche von Tyto aus', () => {
+    const text = write(BASE, settings({ guard: { logins: 10, scans: null, duration: '1h' } }));
+    expect(text).toContain('set-var(txn.hapm_calm) bool(true) if { req.hdr(host),host_only -i hapm.example.org }');
+    const lines = parseGlobalSettings(text).httpsLines ?? [];
+    const withAdmin = applyGlobalSettings(text, { httpsLines: lines, adminIps: ['192.0.2.7'] });
+    expect(withAdmin).toContain('track-sc0 src table hapm_watch if !hapm_shield_free !admin_ips');
+    expect(withAdmin).toContain('deny deny_status 403 if hapm_caught !admin_ips');
+  });
+
+  it.each([
+    [{ guard: { logins: null, scans: null, duration: '1h' } }, 'Mindestens eins'],
+    [{ guard: { logins: 1, scans: null, duration: '1h' } }, 'Gescheiterte Anmeldungen'],
+    [{ guard: { logins: 5, scans: 5, duration: '1h' } }, 'Fehlende Seiten'],
+    [{ lists: ['fremd'] }, 'fremd'],
+  ])('lehnt ab: %j', (patch, text) => {
+    const input = readShieldInput(patch)!;
+    const problem = validateShield(input)!;
+    expect(`${problem.text} ${JSON.stringify(problem.params ?? {})}`).toContain(text);
+  });
+
+  it('bringt die Auswahl der Listen in eine feste Reihenfolge', () => {
+    expect(readShieldInput({ lists: ['tor', 'spamhaus', 'tor'] })?.lists).toEqual(['spamhaus', 'tor']);
   });
 });
 
@@ -225,8 +293,8 @@ describe('parseBanTable', () => {
       '',
     ].join('\n');
     expect(parseBanTable(text)).toEqual([
-      { address: '2001:db8::5', hits: 9, expiresIn: 60 },
-      { address: '192.0.2.1', hits: 2, expiresIn: 3599 },
+      { address: '2001:db8::5', hits: 9, expiresIn: 60, reason: 'pattern' },
+      { address: '192.0.2.1', hits: 2, expiresIn: 3599, reason: 'pattern' },
     ]);
     expect(parseBanTable('No such table\n')).toEqual([]);
   });

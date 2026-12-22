@@ -48,6 +48,8 @@ export function sampleSyncData(): SyncData {
       notifyEvents: { sync_failed: true } as SyncData['settings']['notifyEvents'],
       mailLocale: 'de',
       exposure: 'public',
+      experimental: true,
+      shieldParked: null,
       certificateSource: 'acme',
       acmeDirectory: null,
       acmeHttpReachable: false,

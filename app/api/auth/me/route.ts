@@ -3,6 +3,7 @@ import { getUserLocale } from '@/lib/auth/users';
 import { ok, handleError, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { isReplica } from '@/lib/sync/role';
+import { getSettings } from '@/lib/settings';
 import { enterpriseState } from '@/lib/enterprise';
 import { visibleFeatures } from '@/lib/enterprise-features';
 
@@ -27,6 +28,7 @@ export async function GET() {
       locale: await getUserLocale(session.userId),
       features: {
         replica: await isReplica(),
+        experimental: (await getSettings()).experimental,
         ...visibleFeatures(enterprise),
       },
     });

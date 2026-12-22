@@ -104,6 +104,9 @@ export const SYNCED_SETTINGS = [
   'acmeDirectory',
   'acmeHttpReachable',
   'dnsWait',
+  // Zusammen mit der Datei: dort stehen die Schutzregeln nur, solange der Schalter an ist.
+  'experimental',
+  'shieldParked',
 ] as const satisfies readonly (keyof Settings)[];
 
 export type SyncedSettingKey = (typeof SYNCED_SETTINGS)[number];
@@ -343,13 +346,13 @@ function parseSettings(value: unknown): SyncSettingsData {
   if (!events || typeof events !== 'object' || Array.isArray(events) || Object.values(events).some((entry) => typeof entry !== 'boolean')) {
     fail('Die Schalter der Benachrichtigungen haben nicht die erwartete Form.');
   }
-  if (typeof raw.smtpPort !== 'number' || typeof raw.dnsWait !== 'number' || typeof raw.acmeHttpReachable !== 'boolean') {
+  if (typeof raw.smtpPort !== 'number' || typeof raw.dnsWait !== 'number' || typeof raw.acmeHttpReachable !== 'boolean' || typeof raw.experimental !== 'boolean') {
     fail('Die Einstellungen haben nicht die erwartete Form.');
   }
   for (const key of ['smtpSecurity', 'mailLocale', 'exposure', 'certificateSource'] as const) {
     if (typeof raw[key] !== 'string') fail(`Die Einstellung ${key} hat nicht die erwartete Form.`);
   }
-  for (const key of ['acmeEmail', 'publicUrl', 'smtpHost', 'smtpUser', 'mailFrom', 'acmeDirectory'] as const) {
+  for (const key of ['acmeEmail', 'publicUrl', 'smtpHost', 'smtpUser', 'mailFrom', 'acmeDirectory', 'shieldParked'] as const) {
     if (raw[key] !== null && typeof raw[key] !== 'string') fail(`Die Einstellung ${key} hat nicht die erwartete Form.`);
   }
   return { ...(out as Pick<Settings, SyncedSettingKey>), smtpPass: textOrNull(raw, 'smtpPass', 'Einstellungen', 2000) };

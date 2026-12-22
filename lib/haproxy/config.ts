@@ -26,6 +26,8 @@ import { interpolate, msg, msgid, type Message, type Params } from '../i18n/tran
 import {
   applyShieldBlock,
   BOT_LINE,
+  CALM_LINE,
+  DEFAULT_SHIELD,
   guessShield,
   parseShield,
   SHIELD_MARKER,
@@ -393,6 +395,7 @@ interface ServiceAddons {
   requestHeaders: readonly HeaderRule[];
   tunnel: boolean;
   botCheck?: boolean;
+  guardExempt?: boolean;
 }
 
 /** In der Reihenfolge, in der eine Anfrage sie durchläuft: erst die
@@ -401,6 +404,7 @@ function addonLines(addons: ServiceAddons): string[] {
   return [
     ...(addons.tunnel ? [TUNNEL_LINE] : []),
     ...(addons.botCheck ? [BOT_LINE] : []),
+    ...(addons.guardExempt ? [CALM_LINE] : []),
     ...addons.requestHeaders.map((rule) => headerLine('request', rule)),
     ...addons.responseHeaders.map((rule) => headerLine('response', rule)),
   ];
@@ -1169,6 +1173,8 @@ export interface HaproxyService {
   tunnel: boolean;
   /** `BOT_LINE` steht im Backend: jeder Besucher dieses Ziels löst die Bot-Prüfung (`shield.ts`). */
   botCheck: boolean;
+  /** `CALM_LINE` steht im Backend: Fehler dieses Ziels zählen nicht als auffälliges Verhalten. */
+  guardExempt: boolean;
   /** Wie die Ziele des eigenen Backends angesprochen werden. Stehen dort
    *  verschiedene Arten nebeneinander, gilt die der ersten Zeile, und der
    *  Eintrag ist nur lesbar. */
@@ -1294,6 +1300,8 @@ export interface CreateServiceInput {
   tunnel: boolean;
   /** Jeder Besucher löst zuerst die Bot-Prüfung (`shield.ts`). Fehlt das Feld, heißt das nein. */
   botCheck?: boolean;
+  /** Fehler dieses Ziels zählen nicht als auffälliges Verhalten. Fehlt das Feld, heißt das nein. */
+  guardExempt?: boolean;
   healthcheck: boolean;
   /** Wie HAProxy die Ziele des eigenen Backends anspricht. Gilt für jede
    *  server-Zeile darin, nicht für die der Pfad-Regeln (die haben ihr eigenes).
@@ -1795,6 +1803,7 @@ interface ParsedBackend {
   requestHeaders: HeaderRule[];
   tunnel: boolean;
   botCheck: boolean;
+  guardExempt: boolean;
   /** Die Weiterleitung, wenn genau eine dasteht. Eine zweite ist ein
    *  `extras`-Eintrag: das Formular kennt eine. */
   redirect: RedirectTarget | null;
@@ -1909,6 +1918,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
           requestHeaders: [],
           tunnel: false,
           botCheck: false,
+          guardExempt: false,
           redirect: null,
           balance: null,
           stickyLine: false,
@@ -1959,6 +1969,12 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       if (line === BOT_LINE) {
         if (entry.botCheck) entry.extras.push(line);
         else entry.botCheck = true;
+        return;
+      }
+
+      if (line === CALM_LINE) {
+        if (entry.guardExempt) entry.extras.push(line);
+        else entry.guardExempt = true;
         return;
       }
 
@@ -2306,6 +2322,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       requestHeaders: backend?.requestHeaders ?? [],
       tunnel: backend?.tunnel ?? false,
       botCheck: backend?.botCheck ?? false,
+      guardExempt: backend?.guardExempt ?? false,
       backendTls: backendTls.tls,
       backendVerifyHost: backendTls.verifyHost,
       auto: autoIds.has(id),
@@ -3162,6 +3179,8 @@ export interface ShieldContext {
   newKey?: string;
   /** Die Adresse der Oberfläche. */
   freeHost?: string | null;
+  /** Experimentelles ist unter „Allgemein“ ausgeschaltet: von den Schutzregeln bleibt nichts stehen. */
+  paused?: boolean;
 }
 
 /* ── Zugriffsschutz ──
@@ -3495,8 +3514,8 @@ export function publicShield(state: ShieldState): ShieldSettings;
 export function publicShield(state: ShieldState | null): ShieldSettings | null;
 export function publicShield(state: ShieldState | null): ShieldSettings | null {
   if (!state) return null;
-  const { probes, ban, bot, surgeRate, difficulty, freePaths } = state;
-  return { probes, ban, bot, surgeRate, difficulty, freePaths };
+  const { probes, ban, guard, lists, bot, surgeRate, difficulty, freePaths } = state;
+  return { probes, ban, guard, lists, bot, surgeRate, difficulty, freePaths };
 }
 
 /**
@@ -3521,19 +3540,22 @@ export function syncShield(
       )
     );
   }
-  const wanted = { ...current, ...options.settings };
-  const bot = wanted.bot !== 'targets' || targets;
+  const paused = options.paused ?? current.paused ?? false;
+  const wanted = paused ? DEFAULT_SHIELD : { ...current, ...options.settings };
+  const bot = !paused && (wanted.bot !== 'targets' || targets);
   const state: ShieldState = {
     ...wanted,
     botKey: bot ? (current.botKey ?? options.newKey ?? null) : null,
     freeHost: options.freeHost === undefined ? current.freeHost : options.freeHost,
+    paused,
   };
   if (bot && !state.botKey) throw new Error('Die Bot-Prüfung braucht einen Schlüssel.');
 
   const lines = text.split('\n');
-  if (state.ban && state.probes === 'block' && lines.some((line) => /\btrack-sc0\b/.test(line) && !line.includes('hapm_bans'))) {
+  const counts = (state.ban && state.probes === 'block') || state.guard;
+  if (counts && lines.some((line) => /\btrack-sc0\b/.test(line) && !/\bhapm_(bans|watch|caught)\b/.test(line))) {
     throw new HaproxyConfigError(
-      msg('In {file} zählt schon eine eigene Regel über track-sc0. Sperren nach Angriffsmustern brauchen diesen Zähler.', {
+      msg('In {file} zählt schon eine eigene Regel über track-sc0. Sperren auf Zeit brauchen diesen Zähler.', {
         file: HAPROXY_CFG,
       })
     );
@@ -4579,6 +4601,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     tunnel: service.tunnel,
     // Nur, wenn er an ist: wie `backendVerifyHost` ein freiwilliges Feld der Eingabe.
     ...(service.botCheck ? { botCheck: true } : {}),
+    ...(service.guardExempt ? { guardExempt: true } : {}),
     healthcheck: service.healthcheck,
     backendTls: service.backendTls,
     ...(service.backendVerifyHost !== null ? { backendVerifyHost: service.backendVerifyHost } : {}),
@@ -4769,6 +4792,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     // Wie die übrigen Zusätze nur mit Zielen. Bei einer Weiterleitung
     // normalisiert statt abgelehnt: ihr Formular zeigt die Frage nicht.
     botCheck: raw.botCheck === true && !redirect,
+    guardExempt: raw.guardExempt === true && !redirect,
     // Eine Wildcard als Hauptdomain schließt den Healthcheck aus, siehe
     // `healthcheckPossible`. Normalisiert und nicht abgelehnt: das Formular
     // sperrt den Schalter bereits, und die Route soll dieselbe Eingabe

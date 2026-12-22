@@ -78,6 +78,7 @@ import {
   settingsOverview,
 } from '../settings-actions';
 import { EXPOSURES, CERTIFICATE_SOURCES } from '../settings';
+import { BLOCKLIST_IDS } from '../haproxy/shield';
 import { checkAddressMove } from '../address-move';
 import { reissueCertificate, removeCertificate } from '../haproxy/certificate-actions';
 import {
@@ -299,6 +300,12 @@ const serviceFields = {
     .describe(
       'Every new visitor of this service must solve a small proof of work in the browser first. Blocks clients without JavaScript, ' +
         'including wanted ones (apps, APIs, search engines): leave it off for services used by apps. Ignored with redirect.'
+    ),
+  guardExempt: z
+    .boolean()
+    .optional()
+    .describe(
+      'Errors of this service do not count as suspicious behaviour (shield.guard). For apps that answer many normal requests with 404 or 401. Ignored with redirect.'
     ),
   healthcheck: z
     .boolean()
@@ -602,7 +609,7 @@ export const TOOLS: ToolDefinition[] = [
       'Returns what belongs to HAProxy as a whole: the global HTTPS lines (e.g. HSTS) and the admin IP list that locked domains point to. ' +
       'lockedServices are targets currently restricted to the admin IPs; the list cannot be emptied while one exists. ' +
       'protection holds blocked IPs/networks, blocked countries (ISO codes) and the rate limit per address; null means the block was edited by hand and is read-only. ' +
-      'shield holds the built-in rules (attack patterns, temporary bans, bot check).',
+      'shield holds the built-in rules (attack patterns, suspicious behaviour, public blocklists, bot check).',
     input: {},
     annotations: READ_ONLY,
     run: () => getProxySettings(),
@@ -646,6 +653,19 @@ export const TOOLS: ToolDefinition[] = [
             .nullable()
             .optional()
             .describe('Ban an address after this many hits, until duration has passed since its last hit. Only with probes "block". null turns it off.'),
+          guard: z
+            .object({
+              logins: z.number().int().nullable().describe('Failed logins (401/403 on POST or Basic auth) in 10 minutes, 3 to 1000. null: not counted.'),
+              scans: z.number().int().nullable().describe('Missing pages (404) in one minute, 10 to 10000. null: not counted.'),
+              duration: z.enum(['10m', '1h', '24h']),
+            })
+            .nullable()
+            .optional()
+            .describe('Ban addresses that behave suspiciously. Several people behind one address count together. null turns it off.'),
+          lists: z
+            .array(z.enum(BLOCKLIST_IDS))
+            .optional()
+            .describe('Public blocklists, fetched daily: "spamhaus" (hijacked networks), "attackers" (blocklist.de, may hit shared addresses), "tor" (exit nodes).'),
           bot: z
             .enum(['targets', 'surge', 'always'])
             .optional()
@@ -655,7 +675,8 @@ export const TOOLS: ToolDefinition[] = [
           freePaths: z.array(z.string()).optional().describe('Path prefixes exempt from all these rules, e.g. ["/api/webhook"].'),
         })
         .optional()
-        .describe('Built-in protection rules enforced by HAProxy itself. Fields you leave out stay as they are.'),
+        .describe('Built-in protection rules enforced by HAProxy itself. Experimental: they can reject wanted visitors, so change them only when asked to. ' +
+            'Fails with 409 while experimental features are switched off (update_settings: experimental). Fields you leave out stay as they are.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     run: async (args, ctx) => started(await patchProxySettings(args, ctx.actor)),
@@ -963,6 +984,12 @@ export const TOOLS: ToolDefinition[] = [
     input: {
       acmeEmail: z.string().nullable().optional().describe('Contact address for the ACME account (Let\'s Encrypt).'),
       exposure: z.enum(EXPOSURES as [string, ...string[]]).optional().describe('"internal" or "public".'),
+      experimental: z
+        .boolean()
+        .optional()
+        .describe(
+          'false takes all experimental protection (shield, botCheck) out of HAProxy at once and keeps its settings; true brings it back. Starts a proxy run when needed (runId).'
+        ),
       autoUpdate: z
         .boolean()
         .optional()

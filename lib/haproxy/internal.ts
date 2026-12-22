@@ -199,6 +199,8 @@ export interface ServiceView {
   tunnel: boolean;
   /** Jeder Besucher dieses Ziels löst zuerst die Bot-Prüfung. */
   botCheck: boolean;
+  /** Fehler dieses Ziels zählen nicht als auffälliges Verhalten. */
+  guardExempt: boolean;
   healthcheck: boolean;
   /** Wie HAProxy die Ziele anspricht: `off` HTTP, `insecure` HTTPS ohne
    *  Prüfung des Zertifikats, `verify` HTTPS gegen die CAs des Systems,
@@ -257,6 +259,7 @@ export function serviceView(
     requestHeaders: service.requestHeaders,
     tunnel: service.tunnel,
     botCheck: service.botCheck,
+    guardExempt: service.guardExempt,
     healthcheck: service.healthcheck,
     backendTls: service.backendTls,
     backendVerifyHost: service.backendVerifyHost,

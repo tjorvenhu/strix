@@ -43,7 +43,8 @@ import { notify } from './notifications';
 import { timeReached } from './schedule-time';
 import { AUDIT_RETENTION_DEFAULT, getAuditSettings } from './audit-log/settings';
 import { onForwardingFailing, runAuditForwarding, startAuditForwarding } from './audit-log/forward';
-import { onProxyChange } from './haproxy/provision';
+import { localServer } from './helpers';
+import { onProxyChange, refreshBlocklists } from './haproxy/provision';
 import { checkPeers, requestSyncSoon } from './sync/send';
 import { onDataChange } from './sync/kick';
 import { reconcileSync } from './sync/apply';
@@ -134,6 +135,8 @@ export async function runDaily(): Promise<void> {
   try {
     // Die Länder-Tabelle, falls ein neuer Monat begonnen hat. Wirft nie.
     void maybeRefreshGeoip();
+    // Die eingeschalteten Sperrlisten. Scheitert eine Quelle, gilt die Liste von gestern.
+    void refreshBlocklists(localServer()).catch((err) => log(`Sperrlisten nicht geholt: ${err instanceof Error ? err.message : String(err)}`));
 
     // Auf einem Folgeknoten erneuert niemand: Zertifikate und Erneuerungseinträge
     // kommen vom Hauptknoten, und zwei Knoten, die dasselbe Zertifikat beantragen,

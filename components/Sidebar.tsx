@@ -15,8 +15,9 @@ import { useT } from '@/lib/i18n/react';
 /** Die Zähler aus `/api/nav-counts`. */
 type NavCount = 'updates';
 
-/** Was eine Seite voraussetzt: eine Funktion des Enterprise-Modus (`lib/enterprise.ts`). */
-export type NavFeature = 'sync' | 'branding';
+/** Was eine Seite voraussetzt: eine Funktion des Enterprise-Modus (`lib/enterprise.ts`)
+ *  oder dass Experimentelles eingeschaltet ist (`lib/haproxy/experimental.ts`). */
+export type NavFeature = 'sync' | 'branding' | 'experimental';
 
 /** Was `/api/nav-counts` liefert. `null` heißt unbekannt, nicht „steht". */
 interface NavState {
@@ -69,7 +70,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: msgid('Sicherheit'),
     items: [
       { label: msgid('Zugriff'), href: '/zugriff', icon: Lock },
-      { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', icon: Shield },
+      { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', icon: Shield, feature: 'experimental' },
     ],
   },
   {
@@ -199,8 +200,8 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useT();
-  const { sync, branding } = features;
-  const navigation = useMemo(() => buildNavigation(t, { sync, branding }), [t, sync, branding]);
+  const { sync, branding, experimental } = features;
+  const navigation = useMemo(() => buildNavigation(t, { sync, branding, experimental }), [t, sync, branding, experimental]);
   const [state, setState] = useState<NavState>({});
 
   useEffect(() => {

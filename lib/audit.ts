@@ -58,6 +58,7 @@ export type AuditAction =
   | 'haproxy_error_pages_updated'
   | 'haproxy_error_pages_failed'
   | 'haproxy_shield_released'
+  | 'haproxy_blocklists_refreshed'
   | 'haproxy_base_config_updated'
   | 'haproxy_base_config_failed'
   | 'haproxy_version_restored'

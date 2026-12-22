@@ -12,6 +12,7 @@ import AddressMoveWizard from '@/components/system/AddressMoveWizard';
 import { MOVE_STAGE_LABELS, moveOutcome } from '@/lib/address-move/rules';
 import { useT } from '@/lib/i18n/react';
 import EnterpriseCard from '@/components/system/EnterpriseCard';
+import ExperimentalCard from '@/components/system/ExperimentalCard';
 // Nur der Typ: die Datei dahinter erreicht `lib/db`.
 import type { SettingsView } from '@/lib/settings';
 import type { AddressMoveView } from '@/lib/address-move';
@@ -19,6 +20,7 @@ import type { AddressMoveView } from '@/lib/address-move';
 interface SaveResult {
   settings: SettingsView;
   acme: { ok: boolean; detail: string } | null;
+  runId: string | null;
 }
 
 /**
@@ -189,6 +191,15 @@ export default function GeneralSettingsPage() {
           </div>
         </div>
       </div>
+
+      <ExperimentalCard
+        enabled={settings.experimental}
+        onChange={async (experimental) => {
+          const result = await patch({ experimental });
+          setSettings(result.settings);
+          return result.runId;
+        }}
+      />
 
       <EnterpriseCard
         enabled={settings.enterprise}

@@ -1,12 +1,19 @@
 /**
- * Schutzregeln, die HAProxy allein durchsetzt: Angriffsmuster, Sperren auf Zeit
- * und die Bot-Prüfung. Kein weiterer Container, kein Lua, keine Verbindung nach
+ * Schutzregeln, die HAProxy allein durchsetzt: Angriffsmuster, auffälliges Verhalten,
+ * öffentliche Sperrlisten und die Bot-Prüfung. Kein weiterer Container, kein Lua, keine Verbindung nach
  * außen.
  *
  * Alles steht als EIN Block unter `# Schutzregeln` im HTTPS-Frontend, hinter dem
- * Zugriffsschutz, dazu das Backend `hapm_bans`, dessen `stick-table` die Treffer je
- * Adresse zählt. Gelesen wird wie überall aus der Datei: der Block zählt nur, wenn
+ * Zugriffsschutz, dazu bis zu drei Backends, die nur eine `stick-table` tragen: `hapm_bans`
+ * zählt die Treffer der Angriffsmuster, `hapm_watch` gescheiterte Anmeldungen und Seiten,
+ * die es nicht gibt, und in `hapm_caught` steht, wer dabei zu weit ging. Gelesen wird wie überall aus der Datei: der Block zählt nur, wenn
  * er neu geschrieben Zeile für Zeile so dasteht (`parseShield`).
+ *
+ * ── Pause ──
+ *
+ * Alles hier kann auch jemanden treffen, der nichts Böses will, und gilt deshalb als
+ * experimentell. Mit einem Schalter unter „Allgemein“ ist es ganz aus (`experimental.ts`):
+ * dann bleibt vom Block höchstens die eine Zeile, die Ziele mit Bot-Prüfung durchlässt.
  *
  * ── Wie die Bot-Prüfung ohne Zustand auskommt ──
  *
@@ -31,7 +38,11 @@ import { msg, type Message } from '../i18n/translate';
 
 export const SHIELD_MARKER = '# Schutzregeln';
 const BANS_MARKER = '# Schutzregeln: gesperrte Adressen';
+const WATCH_MARKER = '# Schutzregeln: auffälliges Verhalten';
+const CAUGHT_MARKER = '# Schutzregeln: gesperrt nach auffälligem Verhalten';
 export const BANS_BACKEND = 'hapm_bans';
+export const WATCH_BACKEND = 'hapm_watch';
+export const CAUGHT_BACKEND = 'hapm_caught';
 export const SHIELD_DIR = '/etc/haproxy/hapm-shield';
 export const SHIELD_FILES = {
   paths: `${SHIELD_DIR}/paths.lst`,
@@ -58,10 +69,29 @@ export type BotDifficulty = keyof typeof BOT_DIFFICULTY;
 export const BAN_DURATIONS = ['10m', '1h', '24h'] as const;
 export type BanDuration = (typeof BAN_DURATIONS)[number];
 
+/** Öffentliche Sperrlisten, die Tyto täglich holt (`blocklists.ts`). */
+export const BLOCKLIST_IDS = ['spamhaus', 'attackers', 'tor'] as const;
+export type BlocklistId = (typeof BLOCKLIST_IDS)[number];
+
+export function blocklistFile(id: BlocklistId): string {
+  return `${SHIELD_DIR}/list-${id}.lst`;
+}
+
+/** Wer sich so verhält, ist für `duration` gesperrt. `null`: danach wird nicht gesehen. */
+export interface GuardSettings {
+  /** Gescheiterte Anmeldungen (401 oder 403) in zehn Minuten. */
+  logins: number | null;
+  /** Seiten, die es nicht gibt (404), in einer Minute. */
+  scans: number | null;
+  duration: BanDuration;
+}
+
 export interface ShieldSettings {
   probes: ProbeMode;
   /** Nach so vielen Treffern ist die Adresse gesperrt. Nur mit `probes: 'block'`. */
   ban: { hits: number; duration: BanDuration } | null;
+  guard: GuardSettings | null;
+  lists: BlocklistId[];
   bot: BotMode;
   /** Anfragen je Sekunde über alle Ziele, ab denen `surge` jeden prüft. */
   surgeRate: number;
@@ -74,13 +104,18 @@ export interface ShieldSettings {
 export interface ShieldState extends ShieldSettings {
   /** Base64. `null`: es wird nirgends geprüft, also steht keiner da. */
   botKey: string | null;
-  /** Die Adresse der Oberfläche. Ihre API und der MCP-Server lösen keine Aufgaben. */
+  /** Die Adresse der Oberfläche. Ihre API und der MCP-Server lösen keine Aufgaben, und
+   *  Anmeldungen dort begrenzt Tyto selbst. */
   freeHost: string | null;
+  /** Experimentelles ist ausgeschaltet: nichts davon wirkt. */
+  paused?: boolean;
 }
 
 export const DEFAULT_SHIELD: ShieldSettings = {
   probes: 'off',
   ban: null,
+  guard: null,
+  lists: [],
   bot: 'targets',
   surgeRate: 200,
   difficulty: 'normal',
@@ -90,6 +125,10 @@ export const DEFAULT_SHIELD: ShieldSettings = {
 /** Der Vorschlag beim Einschalten der Sperre. Ein Tippfehler in der Adresse sperrt noch niemanden. */
 export const BAN_DEFAULT = { hits: 5, duration: '1h' } as const;
 export const BAN_HITS = { min: 2, max: 100 } as const;
+/** Zehn falsche Passwörter in zehn Minuten tippt niemand aus Versehen, hundert fehlende Bilder in einer Minute schon. */
+export const GUARD_DEFAULT: GuardSettings = { logins: 10, scans: 100, duration: '1h' };
+export const GUARD_LOGINS = { min: 3, max: 1000 } as const;
+export const GUARD_SCANS = { min: 10, max: 10_000 } as const;
 export const SURGE_RATE = { min: 10, max: 100_000 } as const;
 export const FREE_PATHS_MAX = 30;
 
@@ -100,6 +139,12 @@ const SECTION =
 /** Die Zeile im Backend eines Ziels, das jeden Besucher prüft. Das Ergebnis rechnet das Frontend aus. */
 export const BOT_LINE =
   `http-request return status 403 content-type "text/html; charset=utf-8" hdr cache-control no-store lf-file ${SHIELD_FILES.challenge} unless { var(txn.hapm_bot_ok) -m bool }`;
+
+/** Die Zeile im Backend eines Ziels, dessen Antworten nicht als auffällig zählen. */
+export const CALM_LINE = 'http-request set-var(txn.hapm_calm) bool(true)';
+
+/** Was in der Pause übrig bleibt, solange ein Ziel `BOT_LINE` trägt: jeder kommt durch. */
+const PAUSED_LINE = 'http-request set-var(txn.hapm_bot_ok) bool(true)';
 
 /** Ob irgendein Ziel seine Besucher selbst prüft. */
 export function usesBotLine(text: string): boolean {
@@ -112,8 +157,10 @@ function needsBot(state: ShieldState, targets: boolean): boolean {
 
 /** Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block. */
 export function shieldLines(state: ShieldState, admin: string | null, targets: boolean): string[] {
+  if (state.paused) return targets ? [PAUSED_LINE] : [];
   const bot = needsBot(state, targets);
-  if (state.probes === 'off' && !bot) return [];
+  const { guard, lists } = state;
+  if (state.probes === 'off' && !guard && lists.length === 0 && !bot) return [];
   const unlessAdmin = admin ? ` !${admin}` : '';
   const out: string[] = [];
 
@@ -121,32 +168,75 @@ export function shieldLines(state: ShieldState, admin: string | null, targets: b
   // Der erste Pfad gehört der Prüfung von Let's Encrypt und ähnlichen Diensten.
   out.push(`acl hapm_shield_free path_beg ${['/.well-known/', ...state.freePaths].join(' ')}`);
 
+  const hit = `if hapm_probe !hapm_shield_free${unlessAdmin}`;
+  const ban = state.probes === 'block' ? state.ban : null;
+  /** Erst die Gründe fürs Log, dann ein Vermerk für alle, dann die Absagen. */
+  const reasons: string[] = [];
+  const denials: string[] = [];
+
+  if (lists.length > 0) {
+    for (const id of lists) reasons.push(`acl hapm_listed src -f ${blocklistFile(id)}`);
+    const listed = `if hapm_listed !hapm_shield_free${unlessAdmin}`;
+    reasons.push(`http-request set-var(txn.hapm_why) str(liste) ${listed}`);
+    denials.push(`http-request deny deny_status 403 ${listed}`);
+  }
   if (state.probes !== 'off') {
-    out.push(
+    reasons.push(
       `acl hapm_probe path,url_dec -m reg -i -f ${SHIELD_FILES.paths}`,
       `acl hapm_probe query,url_dec -m reg -i -f ${SHIELD_FILES.queries}`,
-      `acl hapm_probe req.fhdr(user-agent) -m reg -i -f ${SHIELD_FILES.agents}`
+      `acl hapm_probe req.fhdr(user-agent) -m reg -i -f ${SHIELD_FILES.agents}`,
+      `http-request set-var(txn.hapm_why) str(muster) ${hit}`
     );
-    const hit = `if hapm_probe !hapm_shield_free${unlessAdmin}`;
-    const ban = state.probes === 'block' ? state.ban : null;
-    // Den Grund nennt das Log in geschweiften Klammern, auch wo nur gemeldet wird. Ein
-    // Feld für beide Gründe: jede eigene `capture`-Regel hinge der Zeile ein weiteres an.
-    out.push(`http-request set-var(txn.hapm_why) str(muster) ${hit}`);
     if (ban) {
-      out.push(
+      reasons.push(
         `acl hapm_banned src,table_gpc0(${BANS_BACKEND}) ge ${ban.hits}`,
         `http-request set-var(txn.hapm_why) str(sperre) if hapm_banned${unlessAdmin}`
       );
+      denials.push(`http-request deny deny_status 403 if hapm_banned${unlessAdmin}`);
     }
-    out.push('http-request capture var(txn.hapm_why) len 6');
-    if (ban) {
+  }
+  if (guard) {
+    reasons.push(`acl hapm_caught src,table_gpc0(${CAUGHT_BACKEND}) gt 0`);
+    if (guard.logins !== null) reasons.push(`acl hapm_over src,table_gpc0_rate(${WATCH_BACKEND}) ge ${guard.logins}`);
+    if (guard.scans !== null) reasons.push(`acl hapm_over src,table_gpc1_rate(${WATCH_BACKEND}) ge ${guard.scans}`);
+    // Wer eben zu weit ging, kommt in die zweite Tabelle. Danach wird für ihn nichts mehr
+    // gezählt, und die Sperre läuft ab diesem Augenblick.
+    const fresh = `if hapm_over !hapm_caught${unlessAdmin}`;
+    reasons.push(
+      `http-request track-sc0 src table ${CAUGHT_BACKEND} ${fresh}`,
+      `http-request sc-inc-gpc0(0) ${fresh}`,
+      `http-request set-var(txn.hapm_why) str(sperre) if hapm_caught${unlessAdmin}`
+    );
+    denials.push(`http-request deny deny_status 403 if hapm_caught${unlessAdmin}`);
+  }
+  if (reasons.length > 0) {
+    // Den Grund nennt das Log in geschweiften Klammern, auch wo nur gemeldet wird. Ein
+    // Feld für alle Gründe: jede eigene `capture`-Regel hinge der Zeile ein weiteres an.
+    out.push(...reasons, 'http-request capture var(txn.hapm_why) len 6', ...denials);
+  }
+  if (ban) {
+    out.push(`http-request track-sc0 src table ${BANS_BACKEND} ${hit}`, `http-request sc-inc-gpc0(0) ${hit}`);
+  }
+  if (state.probes === 'block') out.push(`http-request deny deny_status 403 ${hit}`);
+
+  if (guard) {
+    // Erst hier, hinter jeder Absage: gezählt wird nur, wer durchkam. Als Anmeldung gilt, was
+    // etwas abschickt oder ein Passwort mitträgt. Ein 401 auf ein gewöhnliches GET ist meist
+    // eine App, die noch nicht angemeldet ist.
+    out.push(
+      `http-request track-sc0 src table ${WATCH_BACKEND} if !hapm_shield_free${unlessAdmin}`,
+      ...(state.freeHost ? [`${CALM_LINE} if { req.hdr(host),host_only -i ${state.freeHost} }`] : [])
+    );
+    if (guard.logins !== null) {
       out.push(
-        `http-request deny deny_status 403 if hapm_banned${unlessAdmin}`,
-        `http-request track-sc0 src table ${BANS_BACKEND} ${hit}`,
-        `http-request sc-inc-gpc0(0) ${hit}`
+        'http-request set-var(txn.hapm_login) bool(true) if METH_POST',
+        'http-request set-var(txn.hapm_login) bool(true) if { req.hdr(authorization) -m beg -i basic }',
+        'http-response sc-inc-gpc0(0) if { var(txn.hapm_login) -m bool } { status 401 403 } !{ var(txn.hapm_calm) -m bool }'
       );
     }
-    if (state.probes === 'block') out.push(`http-request deny deny_status 403 ${hit}`);
+    if (guard.scans !== null) {
+      out.push('http-response sc-inc-gpc1(0) if { status 404 } !{ var(txn.hapm_calm) -m bool }');
+    }
   }
 
   if (bot) {
@@ -203,6 +293,9 @@ export function parseShield(text: string, admin: string): ShieldState | null {
   const range = shieldBlockRange(lines);
   if (!range) return { ...DEFAULT_SHIELD, botKey: null, freeHost: null };
   const body = lines.slice(range.start + 1, range.end).map(clean);
+  if (body.length === 1 && body[0] === PAUSED_LINE) {
+    return { ...DEFAULT_SHIELD, botKey: null, freeHost: null, paused: true };
+  }
   const state = guessShield(text);
 
   const same = (expected: string[]) => expected.length === body.length && expected.every((line, i) => line === body[i]);
@@ -222,7 +315,7 @@ export function guessShield(text: string): ShieldState {
   const range = shieldBlockRange(lines);
   const body = range ? lines.slice(range.start + 1, range.end).map(clean) : [];
 
-  const state: ShieldState = { ...DEFAULT_SHIELD, freePaths: [], botKey: null, freeHost: null };
+  const state: ShieldState = { ...DEFAULT_SHIELD, freePaths: [], lists: [], botKey: null, freeHost: null };
   const has = (needle: string) => body.some((line) => line.includes(needle));
   const find = (pattern: RegExp) => body.map((line) => pattern.exec(line)).find(Boolean) ?? null;
 
@@ -231,15 +324,25 @@ export function guessShield(text: string): ShieldState {
   if (has('acl hapm_probe ')) {
     state.probes = find(/^http-request deny deny_status 403 if hapm_probe /) ? 'block' : 'log';
     const hits = find(/^acl hapm_banned .* ge (\d+)$/);
-    if (hits) state.ban = { hits: Number(hits[1]), duration: banDuration(lines) };
+    if (hits) state.ban = { hits: Number(hits[1]), duration: tableExpire(lines, BANS_MARKER) };
   }
+  state.lists = BLOCKLIST_IDS.filter((id) => has(`acl hapm_listed src -f ${blocklistFile(id)}`));
+  const logins = find(/^acl hapm_over src,table_gpc0_rate\(\w+\) ge (\d+)$/);
+  const scans = find(/^acl hapm_over src,table_gpc1_rate\(\w+\) ge (\d+)$/);
+  if (logins || scans) {
+    state.guard = {
+      logins: logins ? Number(logins[1]) : null,
+      scans: scans ? Number(scans[1]) : null,
+      duration: tableExpire(lines, CAUGHT_MARKER),
+    };
+  }
+  state.freeHost = find(/host_only -i (\S+) \}$/)?.[1] ?? null;
   const key = find(/hmac\(sha256,([A-Za-z0-9+/=]+)\)/);
   if (key) {
     state.botKey = key[1];
     const zeros = find(/hapm_bot_proof\) -m beg (0+) \}$/)?.[1];
     const level = (Object.keys(BOT_DIFFICULTY) as BotDifficulty[]).find((name) => BOT_DIFFICULTY[name] === zeros);
     if (level) state.difficulty = level;
-    state.freeHost = find(/host_only -i (\S+) \}$/)?.[1] ?? null;
     const surge = find(/ if \{ fe_req_rate gt (\d+) \} !\{/);
     if (surge) {
       state.bot = 'surge';
@@ -251,30 +354,48 @@ export function guessShield(text: string): ShieldState {
   return state;
 }
 
-function banDuration(lines: string[]): BanDuration {
-  const range = bansRange(lines);
+/** Wie lange eine Adresse in der Tabelle unter diesem Marker bleibt. */
+function tableExpire(lines: string[], marker: string): BanDuration {
+  const range = tableRange(lines, marker);
   const table = range ? lines.slice(range.start, range.end).map(clean).find((line) => line.startsWith('stick-table')) : null;
   const value = /\sexpire (\S+)/.exec(table ?? '')?.[1];
   return (BAN_DURATIONS as readonly string[]).includes(value ?? '') ? (value as BanDuration) : BAN_DEFAULT.duration;
 }
 
-/* ── Das Backend mit der Tabelle ── */
+/* ── Die Backends mit den Tabellen ── */
 
-function bansRange(lines: string[]): { start: number; end: number } | null {
-  const start = lines.findIndex((line) => clean(line) === BANS_MARKER);
+function tableRange(lines: string[], marker: string): { start: number; end: number } | null {
+  const start = lines.findIndex((line) => clean(line) === marker);
   if (start === -1) return null;
   let end = start + 2;
   while (end < lines.length && clean(lines[end]) !== '' && !SECTION.test(clean(lines[end]))) end++;
   return { start, end };
 }
 
-function bansLines(duration: BanDuration): string[] {
+/** Welche Tabellen dieser Stand braucht. `null`: die Tabelle gehört weg. */
+function tables(state: ShieldState): { marker: string; lines: string[] | null }[] {
+  const active = !state.paused;
+  const ban = active && state.probes === 'block' ? state.ban : null;
+  const guard = active ? state.guard : null;
+  const table = (marker: string, backend: string, rest: string) => [
+    marker,
+    `backend ${backend}`,
+    `    stick-table type ipv6 size 100k ${rest}`,
+  ];
   return [
-    BANS_MARKER,
-    `backend ${BANS_BACKEND}`,
-    // Eine Adresse fällt heraus, wenn so lange kein Treffer mehr dazukam. Die Abfrage
-    // selbst verlängert nichts.
-    `    stick-table type ipv6 size 100k expire ${duration} store gpc0`,
+    // Eine Adresse fällt heraus, wenn so lange kein Treffer mehr dazukam. Die Abfrage selbst verlängert nichts.
+    { marker: BANS_MARKER, lines: ban ? table(BANS_MARKER, BANS_BACKEND, `expire ${ban.duration} store gpc0`) : null },
+    {
+      marker: WATCH_MARKER,
+      // Das Doppelte des längeren Zeitraums, damit die Rate über den ganzen zählt.
+      lines: guard
+        ? table(WATCH_MARKER, WATCH_BACKEND, 'expire 20m store gpc0,gpc0_rate(10m),gpc1,gpc1_rate(1m)')
+        : null,
+    },
+    {
+      marker: CAUGHT_MARKER,
+      lines: guard ? table(CAUGHT_MARKER, CAUGHT_BACKEND, `expire ${guard.duration} store gpc0`) : null,
+    },
   ];
 }
 
@@ -302,14 +423,15 @@ export function applyShieldBlock(
     lines.splice(options.anchor + 1, 0, '', `${indent}${SHIELD_MARKER}`, ...body.map((line) => `${indent}${line}`));
   }
 
-  const wanted = state.probes === 'block' && state.ban ? bansLines(state.ban.duration) : null;
-  const bans = bansRange(lines);
-  if (bans) {
-    const blank = !wanted && bans.start > 0 && clean(lines[bans.start - 1]) === '' ? 1 : 0;
-    lines = [...lines.slice(0, bans.start - blank), ...(wanted ?? []), ...lines.slice(bans.end)];
-  } else if (wanted) {
-    if (clean(lines[lines.length - 1] ?? '') !== '') lines.push('');
-    lines.splice(lines.length - 1, 0, '', ...wanted);
+  for (const { marker, lines: wanted } of tables(state)) {
+    const range = tableRange(lines, marker);
+    if (range) {
+      const blank = !wanted && range.start > 0 && clean(lines[range.start - 1]) === '' ? 1 : 0;
+      lines = [...lines.slice(0, range.start - blank), ...(wanted ?? []), ...lines.slice(range.end)];
+    } else if (wanted) {
+      if (clean(lines[lines.length - 1] ?? '') !== '') lines.push('');
+      lines.splice(lines.length - 1, 0, '', ...wanted);
+    }
   }
   return lines;
 }
@@ -335,6 +457,22 @@ export function validateShield(settings: ShieldSettings): Message | null {
     if (!BAN_DURATIONS.includes(duration)) return msg('Unbekannte Dauer der Sperre.');
     if (settings.probes !== 'block') return msg('Sperren gibt es nur, wenn Angriffsmuster abgelehnt werden.');
   }
+  if (settings.guard) {
+    const { logins, scans, duration } = settings.guard;
+    const outside = (value: number | null, range: { min: number; max: number }) =>
+      value !== null && (!Number.isInteger(value) || value < range.min || value > range.max);
+    if (logins === null && scans === null) return msg('Mindestens eins muss zählen: gescheiterte Anmeldungen oder fehlende Seiten.');
+    if (outside(logins, GUARD_LOGINS)) {
+      return msg('Gescheiterte Anmeldungen brauchen eine ganze Zahl von {min} bis {max}.', { ...GUARD_LOGINS });
+    }
+    if (outside(scans, GUARD_SCANS)) {
+      return msg('Fehlende Seiten brauchen eine ganze Zahl von {min} bis {max}.', { ...GUARD_SCANS });
+    }
+    if (!BAN_DURATIONS.includes(duration)) return msg('Unbekannte Dauer der Sperre.');
+  }
+  for (const id of settings.lists) {
+    if (!BLOCKLIST_IDS.includes(id)) return msg('Diese Sperrliste kennt Tyto nicht: {id}.', { id });
+  }
   const { surgeRate } = settings;
   if (!Number.isInteger(surgeRate) || surgeRate < SURGE_RATE.min || surgeRate > SURGE_RATE.max) {
     return msg('Der Schwellwert braucht eine ganze Zahl von {min} bis {max} Anfragen pro Sekunde.', { ...SURGE_RATE });
@@ -354,15 +492,34 @@ export function validateShield(settings: ShieldSettings): Message | null {
   return null;
 }
 
+/** Unbekanntes bleibt am Ende stehen: die Prüfung nennt es beim Namen. */
+function orderedLists(given: string[]): BlocklistId[] {
+  const known = BLOCKLIST_IDS.filter((id) => given.includes(id));
+  const unknown = given.filter((id) => !(BLOCKLIST_IDS as readonly string[]).includes(id));
+  return [...known, ...(unknown as BlocklistId[])];
+}
+
 /** Aus einem Request-Rumpf, normalisiert und nicht geprüft. Was fehlt, bleibt, wie es ist. */
 export function readShieldInput(value: unknown, current: ShieldSettings = DEFAULT_SHIELD): ShieldSettings | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const raw = value as Record<string, unknown>;
   const ban = 'ban' in raw ? raw.ban : current.ban;
   const rawBan = ban && typeof ban === 'object' ? (ban as Record<string, unknown>) : null;
+  const guard = 'guard' in raw ? raw.guard : current.guard;
+  const rawGuard = guard && typeof guard === 'object' ? (guard as Record<string, unknown>) : null;
+  const count = (value: unknown) => (value === null || value === undefined ? null : Number(value));
   return {
     probes: String(raw.probes ?? current.probes) as ProbeMode,
     ban: rawBan ? { hits: Number(rawBan.hits), duration: String(rawBan.duration) as BanDuration } : null,
+    guard: rawGuard
+      ? {
+          logins: count(rawGuard.logins),
+          scans: count(rawGuard.scans),
+          duration: String(rawGuard.duration ?? GUARD_DEFAULT.duration) as BanDuration,
+        }
+      : null,
+    // In fester Reihenfolge und ohne Doppelte, damit dieselbe Auswahl dieselben Zeilen ergibt.
+    lists: Array.isArray(raw.lists) ? orderedLists(raw.lists.map(String)) : current.lists,
     bot: String(raw.bot ?? current.bot) as BotMode,
     surgeRate: Number(raw.surgeRate ?? current.surgeRate),
     difficulty: String(raw.difficulty ?? current.difficulty) as BotDifficulty,

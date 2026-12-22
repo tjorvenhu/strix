@@ -23,7 +23,7 @@ export interface SessionData {
   /** Was diese Installation mitbringt. Nur in `/api/auth/me`. */
   /** `replica`: dieser Knoten ist ein Folgeknoten, der Proxy wird am Hauptknoten geändert (`lib/sync/`). */
   /** `enterprise`: eingeschaltet, oder eine dieser Funktionen ist schon eingerichtet (`lib/enterprise.ts`). */
-  features?: { replica?: boolean } & Partial<Record<EnterpriseFeature, boolean>>;
+  features?: { replica?: boolean; experimental?: boolean } & Partial<Record<EnterpriseFeature, boolean>>;
 }
 
 /* ── Konten ──
@@ -311,6 +311,10 @@ export interface Settings extends DbDoc {
   acmeHttpReachable: boolean;
   /** Funktionen für größere Umgebungen zeigen (Abgleich, Weiterleitung an ein SIEM). Vorgabe aus. */
   enterprise: boolean;
+  /** Ob experimentelle Funktionen wirken dürfen (`lib/haproxy/experimental.ts`). Vorgabe an: jede ist für sich aus. */
+  experimental: boolean;
+  /** Die Schutzregeln, wie sie vor dem Ausschalten eingestellt waren, als JSON. `null`: nichts aufgehoben. */
+  shieldParked: string | null;
   /**
    * Sekunden, die acme.sh bei DNS-01 nach dem TXT-Eintrag wartet, wenn der
    * Anbieter ein eigener Nameserver oder Infoblox ist

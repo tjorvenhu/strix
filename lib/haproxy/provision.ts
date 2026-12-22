@@ -78,7 +78,8 @@ import {
   validateGlobalSettings,
 } from './config';
 import { ADMIN_ACL } from './config';
-import { parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, usesShieldFiles } from './shield';
+import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, usesShieldFiles } from './shield';
+import { ensureBlocklists, fetchBlocklist } from './blocklist-fetch';
 import { renderBotPage } from './bot-page';
 import { getSettings } from '../settings';
 import { lockPages, lockPageDigestCommand, lockPageWriteCommand } from './lock-page';
@@ -912,9 +913,11 @@ async function ensureLockPages(
 
 /** Was die Schutzregeln außer ihren Einstellungen brauchen, siehe `syncShield`. */
 async function shieldContext(): Promise<ShieldContext> {
+  const settings = await getSettings();
   return {
     newKey: randomBytes(32).toString('base64'),
-    freeHost: surfaceHost((await getSettings()).publicUrl),
+    freeHost: surfaceHost(settings.publicUrl),
+    paused: !settings.experimental,
   };
 }
 
@@ -927,7 +930,13 @@ async function ensureShieldFiles(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   text: string
 ): Promise<{ ok: boolean; detail: string }> {
-  const difficulty = parseShield(text, ADMIN_ACL)?.difficulty ?? 'normal';
+  const shield = parseShield(text, ADMIN_ACL) ?? guessShield(text);
+  const { difficulty } = shield;
+  try {
+    await ensureBlocklists(shield.lists);
+  } catch (err) {
+    return { ok: false, detail: `Die Sperrliste ließ sich nicht holen: ${err instanceof Error ? err.message : String(err)}` };
+  }
   const files = [
     { path: SHIELD_FILES.paths, content: patternFile('paths') },
     { path: SHIELD_FILES.queries, content: patternFile('queries') },
@@ -1037,6 +1046,37 @@ export async function refreshGeoBlockFiles(server: Server): Promise<'none' | 'un
     if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
     return 'reloaded';
   });
+}
+
+/**
+ * Die eingeschalteten Sperrlisten neu holen und HAProxy laden lassen, wenn sich eine
+ * geändert hat. Täglich vom Scheduler und auf Knopfdruck. Kein abgekoppelter Lauf, aus
+ * demselben Grund wie bei den Länderlisten. Scheitert eine, kommen die übrigen trotzdem.
+ */
+export async function refreshBlocklists(server: Server): Promise<'none' | 'unchanged' | 'reloaded'> {
+  // Auf einem Folgeknoten kommen die Listen mit dem Abgleich.
+  if (await isReplica()) return 'none';
+  const before = await probeProxy(server);
+  if (!before.configReadable) return 'none';
+  const { lists } = parseShield(before.raw, ADMIN_ACL) ?? guessShield(before.raw);
+  if (lists.length === 0) return 'none';
+  // Geholt wird vor der Sperre: eine langsame Quelle hält sonst jeden Vorgang auf.
+  const results = await Promise.allSettled(lists.map((id) => fetchBlocklist(id)));
+  const failed = results.find((result) => result.status === 'rejected');
+  const changed = results.some((result) => result.status === 'fulfilled' && result.value);
+  if (changed) {
+    await withProxyLock(server.$id, async () => {
+      const ssh = await getSSHConfig(server);
+      const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), SHORT_MS);
+      if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
+      const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
+      if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
+    });
+  }
+  if (failed?.status === 'rejected') {
+    throw new ApiError(failed.reason instanceof Error ? failed.reason.message : String(failed.reason), 502);
+  }
+  return changed ? 'reloaded' : 'unchanged';
 }
 
 /**

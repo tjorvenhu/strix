@@ -66,6 +66,8 @@ const FIELD_LABELS: Record<keyof SettingsInput, string> = {
   acmeDirectory: 'ACME-Server',
   acmeHttpReachable: 'ACME-Server erreicht Tyto über Port 80',
   enterprise: 'Enterprise-Modus',
+  experimental: 'Experimentelle Funktionen',
+  shieldParked: 'Aufgehobene Schutzregeln',
   dnsWait: 'Wartezeit nach dem DNS-Eintrag',
   setupStatus: 'Einrichtung',
 };
@@ -125,6 +127,13 @@ export function readSettingsInput(body: Record<string, unknown>): SettingsInput 
     input.enterprise = body.enterprise;
   }
 
+  if ('experimental' in body) {
+    if (typeof body.experimental !== 'boolean') {
+      throw new ApiError(msg('Der Schalter für experimentelle Funktionen kennt nur an und aus.'));
+    }
+    input.experimental = body.experimental;
+  }
+
   // Ob die Zahl im erlaubten Bereich liegt, prüft `updateSettings`.
   if ('dnsWait' in body) input.dnsWait = body.dnsWait as number;
 
@@ -182,12 +191,22 @@ export interface SettingsChangeResult {
   settings: SettingsView;
   /** Ob acme.sh die neue E-Mail angenommen hat. `null`: sie hat sich nicht geändert. */
   acme: { ok: boolean; detail: string } | null;
+  /** Der Lauf, der experimentelle Funktionen aus HAProxy nimmt oder zurückbringt. `null`: keiner nötig. */
+  runId: string | null;
 }
 
 /** Speichern, acme.sh nachziehen, protokollieren. */
 export async function changeSettings(input: SettingsInput, actor: SettingsActor): Promise<SettingsChangeResult> {
   const before = await getSettings();
-  const after = await updateSettings(input);
+  const { experimental, ...rest } = input;
+  let after = Object.keys(rest).length > 0 ? await updateSettings(rest) : before;
+  let runId: string | null = null;
+  if (experimental !== undefined && experimental !== before.experimental) {
+    // Dynamisch: die Datei startet Läufe und liest dabei selbst die Einstellungen.
+    const { switchExperimental } = await import('./haproxy/experimental');
+    runId = await switchExperimental(experimental, { userId: actor.userId, email: actor.userEmail, ip: actor.ip ?? null });
+    after = await getSettings();
+  }
   const changes = describeChanges(before, after, Object.keys(input) as (keyof SettingsInput)[]);
   // `updateSettings` hat sie gelöscht: an die alte Domain gebunden, melden sie niemanden mehr an.
   if (passkeysDroppedBy(before, after)) changes.push('alle Passkeys gelöscht');
@@ -210,7 +229,7 @@ export async function changeSettings(input: SettingsInput, actor: SettingsActor)
     });
   }
 
-  return { settings: settingsView(after), acme };
+  return { settings: settingsView(after), acme, runId };
 }
 
 /**

@@ -95,6 +95,7 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   haproxy_error_pages_updated: info('proxy', msgid('Fehlerseiten geändert')),
   haproxy_error_pages_failed: info('proxy', msgid('Fehlerseiten gescheitert')),
   haproxy_shield_released: info('proxy', msgid('Sperre der Schutzregeln aufgehoben')),
+  haproxy_blocklists_refreshed: info('proxy', msgid('Sperrlisten geholt')),
   haproxy_base_config_updated: info('proxy', msgid('Grundkonfiguration geändert')),
   haproxy_base_config_failed: info('proxy', msgid('Grundkonfiguration gescheitert')),
   haproxy_version_restored: info('proxy', msgid('Fassung der Konfiguration zurückgeholt')),

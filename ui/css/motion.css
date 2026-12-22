@@ -84,6 +84,10 @@
 
 /* Funktionen unter „Allgemein, Umfang". */
 .feature-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.75rem; }
+/* Vier Kacheln: eine, zwei oder vier nebeneinander, nie drei und eine allein. */
+.feature-list.is-four { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1300px) { .feature-list.is-four { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .feature-list.is-four { grid-template-columns: 1fr; } }
 .feature-row { display: flex; gap: 0.75rem; padding: 0.875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text-tertiary); transition: color var(--shell-slow), border-color var(--shell-slow), background-color var(--shell-slow); }
 .feature-row > svg { flex-shrink: 0; margin-top: 0.125rem; }
 .feature-row > span { display: grid; align-content: start; gap: 0.125rem; font-size: 0.8125rem; }

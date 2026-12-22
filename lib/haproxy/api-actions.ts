@@ -663,8 +663,19 @@ export async function getProxySettings(serverId?: string | null) {
  * zusammen mit `addAdminIps`/`removeAdminIps` wird abgelehnt
  * (`readGlobalSettingsPatch`).
  */
-export async function patchProxySettings(body: Record<string, unknown>, actor: HaproxyActor) {
+export async function patchProxySettings(
+  body: Record<string, unknown>,
+  actor: HaproxyActor,
+  /** `internal`: der Aufruf kommt vom Schalter für Experimentelles selbst. */
+  options: { internal?: boolean } = {}
+) {
   const server = await resolveProxy(body.serverId);
+  if (body.shield && !options.internal && !(await getSettings()).experimental) {
+    throw new ApiError(
+      msg('Die Schutzregeln sind experimentell, und experimentelle Funktionen sind ausgeschaltet. Einschalten: Allgemein.'),
+      409
+    );
+  }
 
   // Der Ist-Stand ist die Grundlage des Patches. Der Lauf liest ihn im Lock
   // noch einmal samt Prüfsummenvergleich.

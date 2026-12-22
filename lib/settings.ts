@@ -72,6 +72,8 @@ const DEFAULTS: SettingsData = {
   acmeDirectory: null,
   acmeHttpReachable: false,
   enterprise: false,
+  experimental: true,
+  shieldParked: null,
   dnsWait: DEFAULT_DNS_WAIT,
   setupStatus: null,
 };
@@ -107,6 +109,8 @@ export function withDefaults(row: Partial<Settings>): SettingsData {
     acmeDirectory: typeof merged.acmeDirectory === 'string' && merged.acmeDirectory ? merged.acmeDirectory : null,
     acmeHttpReachable: merged.acmeHttpReachable === true,
     enterprise: merged.enterprise === true,
+    experimental: merged.experimental !== false,
+    shieldParked: typeof merged.shieldParked === 'string' && merged.shieldParked ? merged.shieldParked : null,
     dnsWait: validDnsWait(merged.dnsWait) ? merged.dnsWait : DEFAULTS.dnsWait,
     setupStatus: SETUP_STATUSES.includes(merged.setupStatus as SetupStatus) ? merged.setupStatus : null,
   };
@@ -125,7 +129,7 @@ export async function getSettings(): Promise<Settings> {
 }
 
 /** Was der Browser von den Einstellungen sieht: alles außer dem SMTP-Passwort. */
-export interface SettingsView extends Omit<SettingsData, 'smtpPass'> {
+export interface SettingsView extends Omit<SettingsData, 'smtpPass' | 'shieldParked'> {
   smtpPassSet: boolean;
   /** Der Port, auf dem Tyto lauscht. `null`, wenn er nicht gesetzt ist. */
   listenPort: number | null;
@@ -152,6 +156,7 @@ export function settingsView(settings: Settings): SettingsView {
     acmeDirectory: settings.acmeDirectory,
     acmeHttpReachable: settings.acmeHttpReachable,
     enterprise: settings.enterprise,
+    experimental: settings.experimental,
     dnsWait: settings.dnsWait,
     setupStatus: settings.setupStatus,
     listenPort: Number.isInteger(port) ? port : null,
@@ -256,6 +261,9 @@ export interface SettingsInput {
   acmeDirectory?: string | null;
   acmeHttpReachable?: boolean;
   enterprise?: boolean;
+  experimental?: boolean;
+  /** Nur für `lib/haproxy/experimental.ts` und den Abgleich. */
+  shieldParked?: string | null;
   /** Sekunden, siehe `Settings.dnsWait`. */
   dnsWait?: number;
   setupStatus?: SetupStatus;
@@ -398,6 +406,8 @@ export function settingsPatch(
     patch.acmeDirectory = url || null;
   }
   if (input.enterprise !== undefined) patch.enterprise = input.enterprise;
+  if (input.experimental !== undefined) patch.experimental = input.experimental;
+  if (input.shieldParked !== undefined) patch.shieldParked = input.shieldParked;
   if (input.acmeHttpReachable !== undefined) {
     if (typeof input.acmeHttpReachable !== 'boolean') {
       throw new ApiError(msg('Der Schalter für HTTP über Port 80 kennt nur an und aus.'));
