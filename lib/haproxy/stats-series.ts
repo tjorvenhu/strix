@@ -183,12 +183,18 @@ export function bucketise(rows: HaproxyMetric[], width: number): Point[] {
  * eine Anfrage über eine Pfad-Regel zählt in deren eigenem Backend mit, und was
  * das Frontend abweist, erreicht überhaupt keins.
  *
- * `denied` und `errors` werden **addiert** und nicht ersetzt: es sind
- * verschiedene Ereignisse. `dreq`/`ereq` fallen an der Eingangsseite an,
- * `dresp`/`econ`/`eresp` an der Zielseite. Zusammen sind sie „was ist auf dieser
- * Maschine schiefgegangen".
+ * `errors` wird **addiert** und nicht ersetzt: `ereq` fällt an der Eingangsseite an,
+ * `econ`/`eresp` an der Zielseite, das sind verschiedene Ereignisse.
+ *
+ * `denied` dagegen steht schon ganz im Frontend: lehnt eine Regel in einem Backend ab, zählt
+ * HAProxy an beiden. Addiert stünde jede solche Absage doppelt da. Abgezogen wird, was
+ * `default_404` ablehnt (`unknownDomain`): ein Aufruf ohne eingerichtete Domain ist niemand,
+ * der abgewehrt wurde, und Scanner machten daraus sonst fast die ganze Zahl.
  */
-export function foldInBackends(frontend: Point[], backend: Point[]): Point[] {
+export function foldInBackends(frontend: Point[], backend: Point[], unknownDomain: Point[] = []): Point[] {
+  const unknown = new Map(unknownDomain.map((point) => [point.at, point.denied ?? 0]));
+  const refused = (point: Partial<Point>, at: string) =>
+    typeof point.denied === 'number' ? Math.max(0, point.denied - (unknown.get(at) ?? 0)) : null;
   const byTime = new Map(backend.map((point) => [point.at, point]));
   const times = new Set([...frontend.map((p) => p.at), ...byTime.keys()]);
   const frontendByTime = new Map(frontend.map((point) => [point.at, point]));
@@ -198,14 +204,14 @@ export function foldInBackends(frontend: Point[], backend: Point[]): Point[] {
     .map((at) => {
       const front = frontendByTime.get(at) ?? { at };
       const back = byTime.get(at);
-      if (!back) return front;
+      if (!back) return { ...front, denied: refused(front, at) };
       return {
         ...front,
         retries: back.retries ?? null,
         responseMs: back.responseMs ?? null,
         totalMs: back.totalMs ?? null,
         queueMs: back.queueMs ?? null,
-        denied: add(front.denied, back.denied),
+        denied: refused(front, at),
         errors: add(front.errors, back.errors),
       };
     });

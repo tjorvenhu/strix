@@ -254,9 +254,8 @@ export const proxyPages: Dictionary = {
   'Für Wildcards und in internen Installationen beweist Strix über einen DNS-Eintrag, dass die Domain Ihnen gehört. Dafür braucht es diesen Zugang, auch bei jeder Erneuerung. Anzeigen lässt er sich danach nicht mehr.':
     'For wildcards and in internal installations Strix proves through a DNS record that you own the domain. It needs this access for that, also for every renewal. It cannot be shown again afterwards.',
   'Keine Zugangsdaten hinterlegt.': 'No credentials stored.',
-  'Token gesetzt': 'Token set',
-  'Zugangsdaten gesetzt': 'Credentials set',
-  'Zugangsdaten entfernen': 'Remove credentials',
+  'Token hinterlegt': 'Token stored',
+  'Zugangsdaten hinterlegt': 'Credentials stored',
   'Wartezeit nach dem DNS-Eintrag': 'Wait after the DNS record',
   'So lange wartet Strix nach dem Setzen des DNS-Eintrags, bevor er geprüft wird. Gilt für RFC 2136 und Infoblox. Erhöhen Sie den Wert, wenn weitere Nameserver die Zone erst nachladen.':
     'How long Strix waits after setting the DNS record before it is checked. Applies to RFC 2136 and Infoblox. Raise the value if further name servers load the zone later.',

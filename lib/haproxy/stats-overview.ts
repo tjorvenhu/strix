@@ -73,7 +73,11 @@ export async function readStatsOverview(options: {
     // Frontends (Begründung bei `foldInBackends`), die vier reinen
     // Backend-Spalten aus den Backends.
     const frontendRows = await readHaproxyMetrics({ since, kind: 'frontend', serverId });
-    series = foldInBackends(bucketise(frontendRows, width), bucketise(backendRows, width));
+    series = foldInBackends(
+      bucketise(frontendRows, width),
+      bucketise(backendRows, width),
+      bucketise(backendRows.filter((row) => row.scope === 'default_404'), width)
+    );
   }
 
   // Aus der Zeitreihe und nicht aus der laufenden Konfiguration: ein Dienst,

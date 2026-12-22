@@ -137,6 +137,16 @@ describe('parseLogLine', () => {
       kind: 'system',
       level: 'alert',
     });
+    for (const usual of [
+      '[WARNING]  (22064) : Proxy shop_example_org stopped (cumulated conns: FE: 0, BE: 4).',
+      '[WARNING]  (1) : Former worker (22064) exited with code 0 (Exit)',
+      "[WARNING]  (7) : config : parsing [/etc/haproxy/haproxy.cfg:162] : a 'http-request' rule placed after a 'use_backend' rule will still be processed before.",
+    ]) {
+      expect(parseLogLine(mirrored(usual))).toMatchObject({ kind: 'system', level: 'notice' });
+    }
+    expect(parseLogLine(mirrored('[ALERT]    (1) : Former worker (9) exited with code 139 (Segmentation fault)'))).toMatchObject({
+      level: 'alert',
+    });
     expect(parseLogLine(mirrored('Proxy https started.'))).toMatchObject({ kind: 'system', level: 'notice' });
   });
 

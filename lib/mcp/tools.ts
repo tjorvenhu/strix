@@ -94,6 +94,7 @@ import {
 } from '../haproxy/maintenance-actions';
 import { getConfigVersionDiff, listConfigVersions, startConfigRestore } from '../haproxy/config-versions';
 import { readHaproxyLog } from '../haproxy/log-read';
+import { readRejections } from '../haproxy/rejections-read';
 import { LOG_FILTERS } from '../haproxy/log-view';
 import { AUDIT_ACTOR_TYPES, AUDIT_PAGE_MAX, readAuditLog, readAuditQuery } from '../audit-log/read';
 import { AUDIT_AREAS } from '../audit-log/labels';
@@ -1109,6 +1110,20 @@ export const TOOLS: ToolDefinition[] = [
     },
     annotations: READ_ONLY,
     run: (args) => readHaproxyLog({ lines: args.lines ?? null, filter: args.filter ?? null, q: args.query ?? null }),
+  }),
+
+  defineTool({
+    name: 'list_rejections',
+    title: 'Rejected requests',
+    description:
+      'Who was turned away recently and why, from the last 20000 lines of the HAProxy log: one entry per client address and reason ' +
+      '(blocked address or country, public blocklist, attack pattern, temporary ban, rate limit, bot check, admin IPs only), ' +
+      'with the matching part, the requested pages, count and last time. The reason is derived from the current settings. ' +
+      'Not included: unknown domains, sign-in prompts, errors of the application itself. ' +
+      'To let someone through, use update_proxy_settings (shield.addFreeIps, shield.addFreePaths, removeBlockedIps, removeBlockedCountries).',
+    input: {},
+    annotations: READ_ONLY,
+    run: () => readRejections(),
   }),
 
   defineTool({

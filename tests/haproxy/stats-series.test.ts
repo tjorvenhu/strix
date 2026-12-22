@@ -183,11 +183,17 @@ describe('foldInBackends', () => {
     expect(merged[0].sessionsCurrent).toBe(12);
   });
 
-  it('addiert Fehler und Abweisungen beider Seiten', () => {
-    // dreq/ereq an der Eingangsseite, dresp/econ/eresp an der Zielseite — das
-    // sind verschiedene Ereignisse, keine doppelte Zählung.
-    expect(merged[0].denied).toBe(6);
+  it('addiert Fehler beider Seiten, Abweisungen stehen schon ganz im Frontend', () => {
+    // ereq an der Eingangsseite, econ/eresp an der Zielseite: verschiedene Ereignisse.
+    // Lehnt eine Regel im Backend ab, zählt HAProxy an beiden Stellen.
+    expect(merged[0].denied).toBe(4);
     expect(merged[0].errors).toBe(4);
+  });
+
+  it('zählt Aufrufe unbekannter Domains nicht als abgewiesen', () => {
+    const unknown = bucketise([metric('2026-02-06T12:00:00.000Z', { scope: 'default_404', denied: 3 })], HOUR);
+    expect(foldInBackends(frontend, backend, unknown)[0].denied).toBe(1);
+    expect(foldInBackends(frontend, [], unknown)[0].denied).toBe(1);
   });
 
   it('behält einen Zeitpunkt, den nur eine Seite kennt', () => {

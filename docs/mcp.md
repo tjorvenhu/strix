@@ -132,6 +132,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `get_haproxy_container` | lesen | Container von HAProxy, auf Wunsch mit Ausgabe |
 | `restart_haproxy` | schreiben | Neustart des Containers |
 | `get_haproxy_log` | lesen | letzte Zeilen des Logs, gefiltert |
+| `list_rejections` | lesen | wer zuletzt abgewiesen wurde und warum, je Adresse und Grund |
 | `list_audit_log` | lesen | das Protokoll: wer was wann getan hat, gefiltert, geblättert über `before` und `after` |
 | `delete_certificate` | schreiben | übriges ausgestelltes Zertifikat entfernen |
 | `reissue_certificate` | schreiben | nie ausgestellten Antrag erneut stellen → `runId` |
@@ -162,6 +163,7 @@ Welche Route zu welchem Werkzeug gehört:
 | Adresse von Strix | `GET settings/address?domain=` | `check_address` |
 | HAProxy-Container | `GET`/`POST system/haproxy` | `get_haproxy_container`, `restart_haproxy` |
 | Log | `GET haproxy/log` | `get_haproxy_log` |
+| Abgewiesene Anfragen | `GET haproxy/rejections` | `list_rejections` |
 | Protokoll | `GET audit` | `list_audit_log` |
 | Grundkonfiguration | `GET`/`POST haproxy/base-config` | `get_base_config_diff`, `apply_base_config` |
 | Fassungen | `GET haproxy/versions`, `GET haproxy/versions/<id>`, `POST haproxy/versions/<id>/restore` | `list_config_versions`, `get_config_version_diff`, `restore_config_version` |

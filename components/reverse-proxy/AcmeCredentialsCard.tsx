@@ -8,6 +8,7 @@ import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
 import Select from '@/components/Select';
 import CredentialFields from '@/components/dns/CredentialFields';
+import { ProviderLogo } from '@/components/dns/ProviderName';
 import DnsWaitSetting from '@/components/reverse-proxy/DnsWaitSetting';
 import {
   DNS_PROVIDERS,
@@ -16,6 +17,7 @@ import {
   validateDnsCredentials,
   type DnsProvider,
 } from '@/lib/haproxy/dns-credentials';
+import { dnsProviderForHook } from '@/lib/dns/zones';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
@@ -221,66 +223,62 @@ export default function AcmeCredentialsCard() {
   const row = rows[0];
   if (!row || row.error) return null;
 
+  const configured = configuredProviders(row);
+  const canAdd = addingFor === null && missingProviders(row).length > 0;
+
   return (
-  <div className="card sys-block">
-    <div className="card-body">
-      <section className="form-section">
-        <div className="form-section-head">
-          <span className="form-section-icon">
-            <KeyRound size={17} />
-          </span>
-          <div>
-            <div className="form-section-title">
-              {t('DNS-Zugangsdaten für Wildcards')}
-              <InfoHint text={t('Für Wildcards und in internen Installationen beweist Strix über einen DNS-Eintrag, dass die Domain Ihnen gehört. Dafür braucht es diesen Zugang, auch bei jeder Erneuerung. Anzeigen lässt er sich danach nicht mehr.')} />
-            </div>
-            <div className="form-section-sub">
-              {t('Damit beweist Strix, dass eine Domain Ihnen gehört.')}
-            </div>
+    <div className="card sys-block">
+      <div className="card-header">
+        <div>
+          <h2 className="card-title">
+            <KeyRound size={17} strokeWidth={1.5} />
+            {t('DNS-Zugangsdaten für Wildcards')}
+            <InfoHint text={t('Für Wildcards und in internen Installationen beweist Strix über einen DNS-Eintrag, dass die Domain Ihnen gehört. Dafür braucht es diesen Zugang, auch bei jeder Erneuerung. Anzeigen lässt er sich danach nicht mehr.')} />
+          </h2>
+          <p className="card-subtitle">{t('Damit beweist Strix, dass eine Domain Ihnen gehört.')}</p>
+        </div>
+        {canAdd && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => startAdd(row)}>
+            <Plus size={14} />
+            {t('Hinzufügen')}
+          </button>
+        )}
+      </div>
+
+      <div className="card-body strix-access">
+        {configured.length === 0 && addingFor === null && (
+          <p className="form-hint">{t('Keine Zugangsdaten hinterlegt.')}</p>
+        )}
+        {configured.length > 0 && (
+          <div className="strix-download-list">
+            {configured.map((provider) => {
+              const id = dnsProviderForHook(provider.hook);
+              const busy = savingCred === `${row.$id}|${provider.hook}`;
+              return (
+                <div className="strix-download" key={provider.hook}>
+                  {id && <ProviderLogo provider={id} size={20} />}
+                  <div>
+                    <strong>{provider.label}</strong>
+                    <span>{hasCredentialForm(provider) ? t('Zugangsdaten hinterlegt') : t('Token hinterlegt')}</span>
+                  </div>
+                  {/* Kein Bearbeiten: der Token lässt sich nicht anzeigen. Wechseln heißt
+                      entfernen und neu hinterlegen. */}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={busy}
+                    onClick={() => removeCredentials(row, provider)}
+                  >
+                    {busy ? <Loader2 size={14} className="spin" /> : <Trash2 size={14} />}
+                    {t('Entfernen')}
+                  </button>
+                </div>
+              );
+            })}
           </div>
-        </div>
+        )}
 
-        {/* Eine Zeile je hinterlegtem Token, sonst nichts. Vorher
-            stand hier je Anbieter ein aufgeklappter Block mit
-            Eingabefeldern — auch für den, den niemand benutzt. Ein
-            Formular, das immer offen steht, ist keine Auskunft
-            darüber, was eingerichtet ist. */}
-        <div className="form-list">
-          {configuredProviders(row).length === 0 ? (
-            <div className="form-list-empty">{t('Keine Zugangsdaten hinterlegt.')}</div>
-          ) : (
-            configuredProviders(row).map((provider) => (
-              <div className="form-list-row" key={provider.hook}>
-                <span style={{ flex: 1, minWidth: 0 }}>{provider.label}</span>
-                <span className="badge-status badge-success">
-                  <span className="dot" />
-                  {hasCredentialForm(provider) ? t('Zugangsdaten gesetzt') : t('Token gesetzt')}
-                </span>
-                {/* Kein Bearbeiten: der Token lässt sich nicht
-                    anzeigen, ein Feld daneben hieße also „leer =
-                    unverändert" und wäre die Stelle, an der man
-                    versehentlich nichts ändert. Wechseln heißt
-                    entfernen und neu hinterlegen. */}
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-icon"
-                  data-tooltip={t('Zugangsdaten entfernen')}
-                  aria-label={t('Zugangsdaten entfernen')}
-                  disabled={savingCred === `${row.$id}|${provider.hook}`}
-                  onClick={() => removeCredentials(row, provider)}
-                >
-                  {savingCred === `${row.$id}|${provider.hook}` ? (
-                    <Loader2 size={16} className="spin" />
-                  ) : (
-                    <Trash2 size={16} />
-                  )}
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-
-        {addingFor === row.$id ? (
+        {addingFor === row.$id && (
           <div className="form-subsection">
             <div className="form-group">
               <label className="form-label">{t('Anbieter')}</label>
@@ -363,27 +361,10 @@ export default function AcmeCredentialsCard() {
               </div>
             )}
           </div>
-        ) : (
-          /* Der Knopf verschwindet, wenn jeder Anbieter der Liste
-             schon einen Token hat: einer, der dasteht und nur noch
-             eine leere Auswahl öffnet, ist keine Auskunft. */
-          missingProviders(row).length > 0 && (
-            <div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => startAdd(row)}
-              >
-                <Plus size={14} />
-                {t('Hinzufügen')}
-              </button>
-            </div>
-          )
         )}
 
-        {configuredProviders(row).some((provider) => provider.fixedWait) && <DnsWaitSetting />}
-      </section>
+        {configured.some((provider) => provider.fixedWait) && <DnsWaitSetting />}
+      </div>
     </div>
-  </div>
   );
 }

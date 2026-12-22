@@ -177,6 +177,17 @@ const PLAIN_MESSAGES: { pattern: RegExp; level: LogLevel }[] = [
   { pattern: /^Stopping (?:proxy|frontend|backend) \S+/, level: 'notice' },
 ];
 
+/**
+ * Was HAProxy bei jedem Neuladen als Warnung schreibt und keine ist. Ohne diese Liste
+ * besteht der Filter „Probleme" nach ein paar Änderungen nur noch daraus.
+ */
+const HARMLESS_WARNINGS = [
+  /^Proxy \S+ stopped \(cumulated conns/,
+  /^Former worker \(\d+\) exited with code 0\b/,
+  // Strix schreibt die Regeln eines Ziels zu dem Ziel. HAProxy liest sie trotzdem zuerst.
+  /a 'http-request' rule placed after a 'use_backend' rule will still be processed before/,
+];
+
 const LEVELS: Record<string, LogLevel> = {
   NOTICE: 'notice',
   INFO: 'notice',
@@ -307,7 +318,9 @@ export function parseLogLine(raw: string): LogEntry | null {
 
   const prefixed = LEVEL_PREFIX.exec(line);
   if (prefixed) {
-    return { kind: 'system', time, text, level: LEVELS[prefixed[1]], message: prefixed[2].trim() };
+    const message = prefixed[2].trim();
+    const level = HARMLESS_WARNINGS.some((pattern) => pattern.test(message)) ? 'notice' : LEVELS[prefixed[1]];
+    return { kind: 'system', time, text, level, message };
   }
 
   for (const { pattern, level } of PLAIN_MESSAGES) {

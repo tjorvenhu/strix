@@ -625,6 +625,13 @@
   .strix-download > .btn { width: 100%; justify-content: center; }
 }
 
+/* Die DNS-Zugänge unter „Zertifikate, Ausstellung“: dieselben Zeilen, dazu Formular und Wartezeit. */
+.strix-access { display: grid; gap: 14px; }
+
+.strix-access .strix-download-list { padding-block: 0; border-top: 1px solid var(--border); }
+
+.strix-access .strix-download:last-child { padding-bottom: 0; }
+
 /* ── Wer eine Website aufrufen darf (`UserPicker.tsx`) ── */
 .user-picker { display: grid; max-height: 18rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .user-picker-row { display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.625rem 0.875rem; cursor: pointer; transition: background-color var(--shell-base); }
