@@ -14,7 +14,8 @@ ungefragt Anfragen ablehnt, wäre ein Ausfall, den niemand bestellt hat.
 
 - Ein Block unter `# Schutzregeln` im HTTPS-Frontend, hinter dem Zugriffsschutz. Er zählt
   beim Lesen nur, wenn er neu geschrieben Zeile für Zeile so dasteht (`parseShield`).
-  Sonst gilt er als von Hand geändert, wirkt weiter und wird nicht angefasst.
+  Sonst gilt er als von Hand geändert, wirkt weiter und wird nicht angefasst, bis jemand
+  auf der Seite „Block ersetzen“ wählt (`replace: true`).
 - Das Backend `hapm_bans` mit der `stick-table` der Treffer, nur solange gesperrt wird.
 - `BOT_LINE` im Backend eines Ziels mit eigenem Schalter.
 - Die Dateien unter `/etc/haproxy/hapm-shield/`: drei Listen mit Mustern und die Seite der

@@ -25,7 +25,6 @@ export const shield: Dictionary = {
   'Die Treffer werden auf null gesetzt. Bei neuen Treffern greift die Sperre wieder.': 'The hits are reset to zero. New hits trigger the ban again.',
   'Freigegeben': 'Released',
   'Was HAProxy selbst abweist, ohne weiteren Dienst': 'What HAProxy rejects by itself, without another service',
-  'Der Block „# Schutzregeln“ steht nicht so in der Konfiguration, wie Tyto ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet.': 'The block “# Schutzregeln” in the configuration is not the way Tyto writes it. It stays in effect but cannot be edited here.',
   'Angriffsmuster': 'Attack patterns',
   'Gesucht wird nach Dateien, die nie öffentlich sein sollen (.env, .git, Sicherungen), nach Ausbrüchen aus dem Verzeichnis, bekannten Einbruchsversuchen in Adresse und Parametern und nach Scannern, die sich selbst nennen. Der Rumpf einer Anfrage wird nicht gelesen, das kann CrowdSec.': 'Looks for files that should never be public (.env, .git, backups), path traversal, known break-in attempts in the address and its parameters, and scanners that identify themselves. The request body is not read, CrowdSec can do that.',
   'Wiederholte Treffer sperren': 'Ban repeated hits',
@@ -96,4 +95,8 @@ export const shield: Dictionary = {
   'Leitet an': 'Forwards to',
   'Schutz': 'Protection',
   'Kein Ziel passt zur Suche.': 'No target matches the search.',
+  'Die Schutzregeln in der Konfiguration sind von Hand geändert.': 'The protection rules in the configuration were edited by hand.',
+  'Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Tyto den Block neu schreiben darf.': 'They stay in effect. They can only be edited here once Tyto may rewrite the block.',
+  'Speichern ersetzt den Block „# Schutzregeln“. Eigene Zeilen darin gehen verloren.': 'Saving replaces the block “# Schutzregeln”. Custom lines in it are lost.',
+  'Block ersetzen': 'Replace block',
 };

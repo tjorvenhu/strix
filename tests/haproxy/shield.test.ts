@@ -17,6 +17,7 @@ import { renderBaseConfig } from '@/lib/haproxy/base-config';
 import {
   BOT_LINE,
   DEFAULT_SHIELD,
+  guessShield,
   parseShield,
   PROBE_PATTERNS,
   SHIELD_MARKER,
@@ -81,6 +82,16 @@ describe('Schutzregeln in haproxy.cfg', () => {
     expect(read(text)).toBeNull();
     expect(syncShield(text, context)).toBe(text);
     expect(() => write(text, settings({ probes: 'log' }))).toThrow(HaproxyConfigError);
+  });
+
+  it('ersetzt ihn nur auf ausdrücklichen Wunsch, und der Schlüssel bleibt', () => {
+    const shield = settings({ probes: 'block', ban: { hits: 4, duration: '10m' }, bot: 'always' });
+    const text = write(BASE, shield).replace('deny_status 403 if hapm_probe', 'deny_status 418 if hapm_probe');
+    expect(guessShield(text)).toMatchObject({ ban: { hits: 4, duration: '10m' }, bot: 'always', botKey: KEY });
+    const next = syncShield(text, { settings: shield, replace: true, newKey: 'bmV1' });
+    expect(read(next)).toEqual(shield);
+    expect(next).not.toContain('418');
+    expect(parseShield(next, 'admin_ips')?.botKey).toBe(KEY);
   });
 
   it('nimmt einer eigenen Regel den Zähler sc0 nicht weg', () => {

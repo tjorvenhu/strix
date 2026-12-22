@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Ban, Bot, Loader2, Plus, RefreshCw, Route, ScanSearch, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Ban, Bot, Loader2, Plus, RefreshCw, Route, ScanSearch, Undo2, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -148,8 +148,8 @@ export default function ShieldPage() {
   }, [load]);
   usePolling(load, POLL_MS);
 
-  // Der Entwurf bleibt stehen, bis der Lauf vorbei ist, und danach nur, wenn er scheiterte:
-  // dann weicht er weiter vom Stand der Datei ab.
+  // Der Entwurf bleibt stehen: nach einem gescheiterten Lauf weicht er weiter vom Stand der
+  // Datei ab, nach einem gelungenen ist er derselbe.
   useEffect(() => subscribeRunFinished((ref) => void (ref.kind === 'haproxy' && load())), [load]);
 
   async function refresh() {
@@ -163,7 +163,9 @@ export default function ShieldPage() {
 
   const saved = data?.settings ?? null;
   const form = draft ?? (saved ? toDraft(saved) : null);
-  const dirty = form !== null && saved !== null && JSON.stringify(toSettings(form)) !== JSON.stringify(saved);
+  // Ein von Hand geänderter Block wird nur ersetzt, wenn jemand das hier ausdrücklich beginnt.
+  const replacing = data !== null && !data.error && saved === null && draft !== null;
+  const dirty = replacing || (form !== null && saved !== null && JSON.stringify(toSettings(form)) !== JSON.stringify(saved));
   const change = (patch: Partial<Draft>) => form && setDraft({ ...form, ...patch });
 
   async function save() {
@@ -173,7 +175,7 @@ export default function ShieldPage() {
       const res = await apiFetch('/api/haproxy/shield', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shield: toSettings(form) }),
+        body: JSON.stringify({ shield: { ...toSettings(form), ...(replacing ? { replace: true } : {}) } }),
       });
       const body = await res.json();
       if (!res.ok || !body.success) throw new Error(body.error);
@@ -236,12 +238,23 @@ export default function ShieldPage() {
         </div>
       )}
       {data && !data.error && !saved && (
-        <div className="alert alert-warning sys-block">
-          <span>
-            {t(
-              'Der Block „# Schutzregeln“ steht nicht so in der Konfiguration, wie Tyto ihn schreibt. Er wirkt weiter, wird hier aber nicht bearbeitet.'
-            )}
-          </span>
+        <div className="alert alert-warning sys-block hapm-flag">
+          <AlertTriangle size={16} strokeWidth={1.5} />
+          <div className="hapm-flag-body">
+            <strong>{t('Die Schutzregeln in der Konfiguration sind von Hand geändert.')}</strong>
+            <span>
+              {draft
+                ? t('Speichern ersetzt den Block „# Schutzregeln“. Eigene Zeilen darin gehen verloren.')
+                : t('Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Tyto den Block neu schreiben darf.')}
+            </span>
+          </div>
+          {!draft && data.guess && (
+            <div className="hapm-flag-actions">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft(toDraft(data.guess!))}>
+                {t('Block ersetzen')}
+              </button>
+            </div>
+          )}
         </div>
       )}
       {!data && !error && <SkeletonRows />}

@@ -27,6 +27,7 @@ import { APP_RULES } from '../crowdsec/apps';
 import {
   applyShieldBlock,
   BOT_LINE,
+  guessShield,
   parseShield,
   SHIELD_MARKER,
   usesBotLine,
@@ -3376,6 +3377,8 @@ export interface GlobalSettingsInput {
   protection?: AccessProtection;
   /** Fehlt das Feld, bleiben die Schutzregeln, wie sie sind. */
   shield?: ShieldSettings;
+  /** `true`: auch einen Block ersetzen, den jemand von Hand geändert hat. Nur mit `shield`. */
+  shieldReplace?: boolean;
   /** Fehlt das Feld, bleibt CrowdSec im Frontend, wie es ist. */
   crowdsec?: boolean;
   /** `true`: auch die Zeilen aus jedem Backend nehmen. Nur mit `crowdsec: false`,
@@ -3778,8 +3781,15 @@ function applyCrowdsecBlock(lines: string[], on: boolean): string[] {
   return next;
 }
 
+/** `replace: true` im Rumpf: der von Hand geänderte Block darf weg. */
+function replacesShield(value: unknown): boolean {
+  return (value as { replace?: unknown } | null)?.replace === true;
+}
+
 /** Ohne Schlüssel und Adresse: die gehen niemanden außerhalb der Datei etwas an. */
-function publicShield(state: ShieldState | null): ShieldSettings | null {
+export function publicShield(state: ShieldState): ShieldSettings;
+export function publicShield(state: ShieldState | null): ShieldSettings | null;
+export function publicShield(state: ShieldState | null): ShieldSettings | null {
   if (!state) return null;
   const { probes, ban, bot, surgeRate, difficulty, freePaths } = state;
   return { probes, ban, bot, surgeRate, difficulty, freePaths };
@@ -3791,8 +3801,12 @@ function publicShield(state: ShieldState | null): ShieldSettings | null {
  * dafür rechnen, sonst käme dort niemand mehr durch. Deshalb läuft das vor jeder
  * Prüfung der Datei (`stageAndCheck`), nicht nur beim Speichern der Einstellungen.
  */
-export function syncShield(text: string, options: { settings?: ShieldSettings } & ShieldContext): string {
-  const current = parseShield(text, ADMIN_ACL);
+export function syncShield(
+  text: string,
+  options: { settings?: ShieldSettings; replace?: boolean } & ShieldContext
+): string {
+  const known = parseShield(text, ADMIN_ACL);
+  const current = known ?? (options.settings && options.replace === true ? guessShield(text) : null);
   const targets = usesBotLine(text);
   if (current === null) {
     if (!options.settings) return text;
@@ -4151,6 +4165,7 @@ export function applyGlobalSettings(text: string, given: GlobalSettingsInput): s
   // an deren Liste, wie beim Zugriffsschutz.
   lines = syncShield(lines.join('\n'), {
     settings: input.shield,
+    replace: input.shieldReplace,
     ...(given.shieldContext ?? {}),
   }).split('\n');
 
@@ -5112,7 +5127,7 @@ export function readGlobalSettingsInput(body: unknown): GlobalSettingsInput {
       ? raw.adminIps.map((ip) => String(ip).trim()).filter(Boolean)
       : [],
     protection: readProtectionInput(raw.protection),
-    ...(raw.shield ? { shield: readShieldInput(raw.shield) } : {}),
+    ...(raw.shield ? { shield: readShieldInput(raw.shield), shieldReplace: replacesShield(raw.shield) } : {}),
     ...(typeof raw.crowdsec === 'boolean' ? { crowdsec: raw.crowdsec } : {}),
   };
 }
@@ -5188,7 +5203,9 @@ export function readGlobalSettingsPatch(
     httpsLines: list(raw.httpsLines) ?? current.httpsLines ?? [],
     adminIps,
     ...(protection ? { protection } : {}),
-    ...(raw.shield ? { shield: readShieldInput(raw.shield, current.shield ?? undefined) } : {}),
+    ...(raw.shield
+      ? { shield: readShieldInput(raw.shield, current.shield ?? undefined), shieldReplace: replacesShield(raw.shield) }
+      : {}),
     ...(typeof raw.crowdsec === 'boolean' ? { crowdsec: raw.crowdsec } : {}),
   };
 }

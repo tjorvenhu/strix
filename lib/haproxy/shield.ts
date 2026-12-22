@@ -203,6 +203,24 @@ export function parseShield(text: string, admin: string): ShieldState | null {
   const range = shieldBlockRange(lines);
   if (!range) return { ...DEFAULT_SHIELD, botKey: null, freeHost: null };
   const body = lines.slice(range.start + 1, range.end).map(clean);
+  const state = guessShield(text);
+
+  const same = (expected: string[]) => expected.length === body.length && expected.every((line, i) => line === body[i]);
+  // Mit Schlüssel gerechnet wird, wenn einer dasteht, egal warum.
+  const targets = state.botKey !== null;
+  return same(shieldLines(state, admin, targets)) || same(shieldLines(state, null, targets)) ? state : null;
+}
+
+/**
+ * Was der Block bedeutet, soweit es sich erkennen lässt, auch wenn er nicht so
+ * dasteht, wie Tyto ihn schreibt. Damit fängt das Formular an, wenn jemand ihn
+ * ausdrücklich durch den von Tyto ersetzen will. Allein taugt es nicht als Stand:
+ * eine eigene Zeile darin ginge beim Schreiben verloren.
+ */
+export function guessShield(text: string): ShieldState {
+  const lines = text.split('\n');
+  const range = shieldBlockRange(lines);
+  const body = range ? lines.slice(range.start + 1, range.end).map(clean) : [];
 
   const state: ShieldState = { ...DEFAULT_SHIELD, freePaths: [], botKey: null, freeHost: null };
   const has = (needle: string) => body.some((line) => line.includes(needle));
@@ -220,8 +238,7 @@ export function parseShield(text: string, admin: string): ShieldState | null {
     state.botKey = key[1];
     const zeros = find(/hapm_bot_proof\) -m beg (0+) \}$/)?.[1];
     const level = (Object.keys(BOT_DIFFICULTY) as BotDifficulty[]).find((name) => BOT_DIFFICULTY[name] === zeros);
-    if (!level) return null;
-    state.difficulty = level;
+    if (level) state.difficulty = level;
     state.freeHost = find(/host_only -i (\S+) \}$/)?.[1] ?? null;
     const surge = find(/ if \{ fe_req_rate gt (\d+) \} !\{/);
     if (surge) {
@@ -231,11 +248,7 @@ export function parseShield(text: string, admin: string): ShieldState | null {
       state.bot = 'always';
     }
   }
-
-  const same = (expected: string[]) => expected.length === body.length && expected.every((line, i) => line === body[i]);
-  // Mit Schlüssel gerechnet wird, wenn einer dasteht, egal warum.
-  const targets = state.botKey !== null;
-  return same(shieldLines(state, admin, targets)) || same(shieldLines(state, null, targets)) ? state : null;
+  return state;
 }
 
 function banDuration(lines: string[]): BanDuration {
