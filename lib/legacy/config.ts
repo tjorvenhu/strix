@@ -68,6 +68,8 @@ function renameSurfaceTarget(text: string, old: string): string {
 export function renameConfig(text: string): string {
   const mentionsCrowdsec = /crowdsec/i.test(text) || text.includes(`# ${FIRST}-app:`);
   let next = mentionsCrowdsec ? withoutCrowdsec(text) : text;
+  // Der Satz stand in der Grundkonfiguration bis 0.8, als noch acme.sh ausstellte. Die Regel darunter gilt weiter.
+  next = next.replace(/^(\s*# )ACME-Challenge an acme\.sh weiterleiten(?=\s*$)/gm, '$1Prüfung für Zertifikate an Strix weiterleiten');
 
   for (const { name, label, word } of OLD_NAMES) {
     next = next

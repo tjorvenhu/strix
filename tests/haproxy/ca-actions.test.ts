@@ -24,6 +24,7 @@ const calls = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/audit', () => ({ logAudit: calls.logAudit }));
+vi.mock('@/lib/settings', () => ({ getSettings: async () => ({ publicUrl: null }) }));
 vi.mock('@/lib/haproxy/provision', () => ({
   probeProxy: calls.probeProxy,
   readBackendCas: calls.readBackendCas,

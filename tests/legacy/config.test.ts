@@ -105,6 +105,13 @@ describe('renameConfig', () => {
     expect(renameConfig(NEW)).toBe(NEW);
   });
 
+  it('nennt acme.sh nicht mehr, seit Strix selbst ausstellt', () => {
+    const base = renderBaseConfig({ ipv6: true, errorStatuses: [] });
+    const before = base.replace('# Prüfung für Zertifikate an Strix weiterleiten', '# ACME-Challenge an acme.sh weiterleiten');
+    expect(before).not.toBe(base);
+    expect(renameConfig(before)).toBe(base);
+  });
+
   it('fasst eine heutige Datei nicht an', () => {
     const base = renderBaseConfig({ ipv6: true, errorStatuses: [404, 503] });
     expect(renameConfig(base)).toBe(base);

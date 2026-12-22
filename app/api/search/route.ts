@@ -3,6 +3,8 @@ import { ok, handleError } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
 import { localServer } from '@/lib/helpers';
 import { probeProxy } from '@/lib/haproxy/provision';
+import { surfaceTarget } from '@/lib/haproxy/protected';
+import { getSettings } from '@/lib/settings';
 import { findScope, parseScopes, type HaproxyScopeInfo } from '@/lib/haproxy/config';
 import {
   SEARCH_MIN_LENGTH,
@@ -39,6 +41,7 @@ export async function GET(request: Request) {
     const probe = await probeProxy(localServer()).catch(() => null);
     if (!probe?.configReadable) return ok({ groups: [] });
     const scopes = parseScopes(probe.raw);
+    const surface = surfaceTarget(probe.services, { publicUrl: (await getSettings()).publicUrl });
 
     const services = searchRows(
       probe.services,
@@ -54,9 +57,10 @@ export async function GET(request: Request) {
         const scope = scopeOf(scopes, service.scope);
         return {
           title: service.domains[0] ?? service.id,
-          subtitle: [service.id, scope?.label].filter(Boolean).join(' · '),
-          // `?dienst=` öffnet auf der Seite der Gruppe den Dialog dieses Eintrags.
-          href: scope
+          subtitle: scope?.label ?? '',
+          // `?dienst=` öffnet auf der Seite der Gruppe den Dialog dieses Eintrags. Das Ziel, über das
+          // Strix selbst erreichbar ist, wird unter „Allgemein“ geändert.
+          href: service.id === surface?.serviceId ? '/system' : scope
             ? `/reverse-proxy/${scope.slug}?dienst=${encodeURIComponent(service.id)}`
             : '/reverse-proxy',
         };
