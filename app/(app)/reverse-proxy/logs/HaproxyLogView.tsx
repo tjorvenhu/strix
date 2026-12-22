@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
-import { FileText, Loader2, RefreshCw, Search, X } from 'lucide-react';
+import { FileText, Search, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
@@ -189,10 +190,7 @@ export default function HaproxyLogView() {
             </span>
             {t('Mitlaufen')}
           </label>
-          <button className="btn btn-secondary" onClick={() => load()} disabled={loading}>
-            {loading ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          <RefreshButton busy={loading} onClick={() => void load()} />
         </div>
       </div>
 

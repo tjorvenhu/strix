@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -459,10 +460,7 @@ function StatsView() {
               options={RANGES.map((range) => ({ value: range.value, label: t(range.label) }))}
             />
           </div>
-          <button className="btn btn-secondary" onClick={refresh} disabled={refreshing}>
-            {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          <RefreshButton busy={refreshing} onClick={refresh} />
         </div>
       </div>
 

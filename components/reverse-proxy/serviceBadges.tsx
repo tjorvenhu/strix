@@ -1,0 +1,124 @@
+import {
+  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Scale, ShieldCheck, SlidersHorizontal, Timer,
+} from 'lucide-react';
+import { BALANCE_HINTS, BALANCE_LABELS, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import type { Translator } from '@/lib/i18n/translate';
+import { HEALTH_BADGES, type TargetBadge } from './TargetCard';
+import type { ProxyRow } from './types';
+
+const SIZE = 12;
+
+/** Ob das Ziel antwortet. Eine Weiterleitung hat keins: HAProxy antwortet selbst. */
+export function healthBadge(service: HaproxyService, health: ServiceHealth, t: Translator['t']): TargetBadge {
+  if (service.redirect) {
+    return {
+      key: 'health',
+      label: t('Weiterleitung'),
+      icon: <CornerUpRight size={SIZE} />,
+      tooltip: t(service.redirect.keepPath ? '{code}, der Pfad geht mit' : '{code}, ohne den Pfad', {
+        code: service.redirect.permanent ? '301' : '302',
+      }),
+    };
+  }
+  const { label, tone, tooltip } = HEALTH_BADGES[health];
+  return { key: 'health', label: t(label), icon: <span className="dot" />, tone, tooltip: t(tooltip) };
+}
+
+/**
+ * Was Besucher aufhält: die Sperre und die Bot-Prüfung, auch wenn sie nicht am Ziel steht,
+ * sondern für alle gilt. Dieselben Marken in der Liste und auf der Karte.
+ */
+export function protectionBadges(service: HaproxyService, proxy: ProxyRow, t: Translator['t']): TargetBadge[] {
+  const badges: TargetBadge[] = [];
+  const locked = service.lockedDomains;
+  if (locked.length > 0) {
+    const all = locked.length === service.domains.length;
+    const password = service.passwordLock !== null;
+    const names = locked.join(', ');
+    const addresses = proxy.adminIps.join(', ');
+    badges.push({
+      key: 'lock',
+      tone: 'warning',
+      icon: password ? <KeyRound size={SIZE} /> : <Lock size={SIZE} />,
+      label: all
+        ? t(password ? 'Passwort' : 'Nur Admin-IPs')
+        : t('{locked} von {total} gesperrt', { locked: locked.length, total: service.domains.length }),
+      tooltip: password
+        ? all
+          ? t('Besucher sehen eine Passwortabfrage')
+          : t('Passwortabfrage für: {domains}', { domains: names })
+        : all
+          ? t('Nur erreichbar von {addresses}', { addresses })
+          : t('Nur von {addresses} erreichbar: {domains}', { addresses, domains: names }),
+    });
+  }
+  // Eine Weiterleitung beantwortet HAProxy selbst, davor steht keine Prüfung.
+  if (!service.redirect && (proxy.botCheck === 'all' || (service.botCheck && proxy.botCheck !== 'off'))) {
+    badges.push({
+      key: 'bot',
+      icon: <Bot size={SIZE} />,
+      label: t('Bot-Prüfung'),
+      tooltip: t(proxy.botCheck === 'all' ? 'Gilt für alle Ziele, eingestellt unter Schutzregeln' : 'Neue Besucher lösen erst eine kleine Aufgabe.'),
+    });
+  }
+  return badges;
+}
+
+/** Alles Übrige, was an einem Ziel eingestellt ist. */
+export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyReason: string, t: Translator['t']): TargetBadge[] {
+  const surface = proxy.surface?.serviceId === service.id ? proxy.surface : null;
+  const headers = [
+    ...service.responseHeaders.map((rule) => t('Antwort: {name}', { name: rule.name })),
+    ...service.requestHeaders.map((rule) => t('Anfrage: {name}', { name: rule.name })),
+  ];
+  const badges: (TargetBadge | false)[] = [
+    /* Verdeckt: eine Wildcard weiter oben passt schon, HAProxy nimmt die erste Weiche, und
+     * dieser Eintrag antwortet nie. `haproxy -c` findet daran nichts. */
+    service.shadowedBy !== null && {
+      key: 'shadowed',
+      tone: 'danger',
+      icon: <EyeOff size={SIZE} />,
+      label: t('Verdeckt'),
+      tooltip: t(
+        'Die Weiche von „{other}“ steht weiter oben und passt auch für diese Domains. HAProxy nimmt die erste, dieser Eintrag wird nie erreicht.',
+        { other: service.shadowedBy }
+      ),
+    },
+    surface !== null && {
+      key: 'surface',
+      icon: <ShieldCheck size={SIZE} />,
+      label: t('Oberfläche von Strix'),
+      tooltip: t('Strix ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.', { url: surface.url }),
+    },
+    !service.editable && { key: 'readonly', icon: <EyeOff size={SIZE} />, label: t('Nur lesbar'), tooltip: readOnlyReason },
+    service.balance !== null && {
+      key: 'balance',
+      icon: <Scale size={SIZE} />,
+      label: t(BALANCE_LABELS[service.balance]),
+      tooltip: t(BALANCE_HINTS[service.balance]),
+    },
+    service.sticky && {
+      key: 'sticky',
+      icon: <Cookie size={SIZE} />,
+      label: t('Sitzungsbindung'),
+      tooltip: t(
+        'Ein Besucher bleibt über einen Cookie bei dem Ziel, auf dem er gelandet ist. HAProxy setzt ihn selbst und nimmt ihn aus der Anfrage, bevor sie hinten ankommt.'
+      ),
+    },
+    service.routes.length > 0 && {
+      key: 'routes',
+      icon: <GitBranch size={SIZE} />,
+      label: t(service.routes.length === 1 ? 'Ein Pfad' : '{count} Pfade', { count: service.routes.length }),
+      tooltip: service.routes
+        .map((route) => `${route.paths.join(' ')} → ${route.servers.map((server) => server.target).join(', ')}`)
+        .join(' · '),
+    },
+    headers.length > 0 && { key: 'headers', icon: <SlidersHorizontal size={SIZE} />, label: t('Header'), tooltip: headers.join(' · ') },
+    service.tunnel && {
+      key: 'tunnel',
+      icon: <Timer size={SIZE} />,
+      label: t('Lange Verbindungen'),
+    },
+  ];
+  return badges.filter((badge): badge is TargetBadge => badge !== false);
+}

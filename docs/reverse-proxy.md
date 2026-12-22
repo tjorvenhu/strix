@@ -490,6 +490,9 @@ Strix das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts
   möglich: Server, Healthcheck, weitere Domains, Sperren, auch der Umzug in eine
   andere Gruppe und, über die API, ein neuer Name. Der Schutz der Gruppe folgt
   dem Ziel.
+- **Unter „Ziele“ steht es nicht** (`isSurface`), auch nicht in den Zahlen der Übersicht: es
+  gehört Strix. Bearbeitet wird es über „Ziel bearbeiten“ unter „Allgemein, Adresse von
+  Strix“. API und MCP nennen es weiter, mit `surface: true`.
 - **In die Gruppe der Oberfläche legt niemand von Hand an**
   (`refuseSurfaceScopeEntry`): kein neues Ziel, keine TCP-Weiterleitung, kein
   Umzug hinein, auch nicht über Import, API oder MCP. Was schon darin liegt,

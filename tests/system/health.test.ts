@@ -48,7 +48,7 @@ function healthy(patch: Partial<SystemOverview> = {}): SystemOverview {
       lastRenewal: null,
     },
     logFollower: { connected: true, lines: 10, last: null },
-    proxy: { services: 3, scopes: 1, streams: 1, checked: 4, down: 0, partial: 0, unhealthy: [], error: null },
+    proxy: { services: 3, scopes: 1, surface: { services: 0, scopes: 0 }, streams: 1, checked: 4, down: 0, partial: 0, unhealthy: [], error: null },
     certificates: { total: 2, expiring: 0, unreadable: 0, due: [], next: [], warnDays: 14, error: null },
     runs: { recent: [], running: 0, failed: 0 },
     updates: [],

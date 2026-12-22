@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Ban, Bot, ListX, Loader2, Plus, RefreshCw, Route, ScanSearch, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
+import RefreshButton from '@/components/RefreshButton';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -308,10 +309,7 @@ function Shield() {
           note={t('Was HAProxy selbst abweist, ohne weiteren Dienst')}
         />
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={refresh} disabled={refreshing}>
-            {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          <RefreshButton busy={refreshing} onClick={refresh} />
           {form && dirty && (
             <button className="btn btn-ghost" onClick={() => setDraft(null)} disabled={saving}>
               <Undo2 size={16} />

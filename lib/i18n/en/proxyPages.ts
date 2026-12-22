@@ -66,9 +66,6 @@ export const proxyPages: Dictionary = {
   'Die Marker-Paare werden aus der Konfiguration genommen. Es steht kein Eintrag darin, es geht also nichts offline. Danach lässt sich in dieser Gruppe nichts mehr anlegen.':
     'The marker pairs are taken out of the configuration. There is no entry in them, so nothing goes offline. Afterwards nothing more can be created in this group.',
   'Die Gruppe konnte nicht entfernt werden.': 'The group could not be removed.',
-  'Öffentlich erreichbar': 'Publicly reachable',
-  'Jede Adresse kommt durch': 'Every address gets through',
-  'Auf Admin-IPs oder mit Passwort, ganz oder für einzelne Domains': 'To admin IPs or with a password, fully or for individual domains',
   'Gruppe nicht gefunden': 'Group not found',
   'Diese Gruppe gibt es nicht': 'This group does not exist',
   'In der Konfiguration steht kein Marker-Block {slug}. Entweder wurde die Gruppe entfernt, oder die Konfiguration ließ sich nicht lesen. Der Zustand von HAProxy steht in der {overview}.':
@@ -247,7 +244,7 @@ export const proxyPages: Dictionary = {
   'Admin-IPs': 'Admin IPs',
   'Gesperrt sind gerade: {services}. Solange das so ist, lässt sich die Liste nicht leeren.':
     'Currently locked: {services}. While that is the case, the list cannot be emptied.',
-  'Kein Eintrag ist gesperrt. Das Schloss dafür sitzt auf der Karte des jeweiligen Ziels.':
+  'Kein Ziel ist gesperrt. Gesperrt wird im Menü auf der Karte eines Ziels.':
     'No entry is locked. The lock is on the card of each target.',
   '{acl} steht mehr als einmal in der Konfiguration. HAProxy verodert die Zeilen; sie hier zu einer zusammenzuschreiben wäre eine Änderung, die niemand angefordert hat.':
     '{acl} appears more than once in the configuration. HAProxy combines the lines with OR; merging them into one here would be a change nobody asked for.',
@@ -292,8 +289,6 @@ export const proxyPages: Dictionary = {
   'Zurückziehen fehlgeschlagen': 'Revoke failed',
   'Der Schlüssel konnte nicht zurückgezogen werden.': 'The key could not be revoked.',
   '„{name}“ gilt nicht mehr.': '“{name}” is no longer valid.',
-  'Womit ein anderer Dienst oder ein KI-Assistent Domains und Ziele in HAProxy anlegt, ändert und entfernt. Die Anleitungen stehen in {api} und {mcp}.':
-    'How another service or an AI assistant creates, changes and removes domains and targets in HAProxy. The guides are in {api} and {mcp}.',
   'API-Key anlegen': 'Create API key',
   'Zugang': 'Access',
   'Die Basis-URL ist die Adresse, unter der Strix erreichbar ist. Der Parameter {param} ist überall optional: ohne ihn gilt dieser Server.':
@@ -524,8 +519,6 @@ export const proxyPages: Dictionary = {
   'Der Antrag für {domains} läuft. Den Fortschritt zeigt die Anzeige unten rechts.':
     'The request for {domains} is running. The indicator at the bottom right shows its progress.',
   'Der Antrag ließ sich nicht starten.': 'The request could not be started.',
-  'Zugriffsschutz':
-    'Access protection',
   '10 Sekunden':
     '10 seconds',
   '1 Minute':
@@ -575,8 +568,6 @@ export const proxyPages: Dictionary = {
   'DNS-Zugangsdaten': 'DNS credentials',
   'Änderungen speichern': 'Save changes',
   'Ungespeicherte Änderungen': 'Unsaved changes',
-  'Gesperrte Adressen und Länder, Ratenbegrenzung. Gilt für jeden Dienst.':
-    'Blocked addresses and countries, rate limit. Applies to every service.',
   'Wird übernommen': 'Applying',
   'Verglichen wird gegen die Adresse, die bei Strix ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.': 'The check uses the address that reaches Strix. If it is not on the list, the request gets 403 and names the address.',
   'Eine Regel auf eine Adressliste, die es nicht mehr gibt, lässt HAProxy beim nächsten Start stehen.': 'A rule pointing to an address list that no longer exists keeps HAProxy from starting next time.',
@@ -616,4 +607,16 @@ export const proxyPages: Dictionary = {
   'Unverändert': 'Not modified',
   'Vom Besucher abgebrochen': 'Aborted by the visitor',
   '{count} Fehler': '{count} errors',
+
+  // Karten der Ziele
+  '{code}, der Pfad geht mit': '{code}, the path is kept',
+  '{code}, ohne den Pfad': '{code}, without the path',
+  'Gilt für alle Ziele, eingestellt unter Schutzregeln': 'Applies to all targets, set under Protection rules',
+  'Ein Pfad': 'One path',
+  '{count} Pfade': '{count} paths',
+  'Seite öffnen': 'Open site',
+  'Sperre lösen': 'Remove lock',
+  'HAProxy prüft dieses Ziel nicht, oder sein Zustand ist nicht bekannt.': 'HAProxy does not check this target, or its state is unknown.',
+  'Aktionen für {name}': 'Actions for {name}',
+  'Womit andere Dienste und KI-Assistenten Ziele verwalten.': 'How other services and AI assistants manage targets.',
 };

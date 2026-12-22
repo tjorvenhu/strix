@@ -87,6 +87,8 @@ interface ProxyRow {
    *  sagt damit, ob ein Header am Ziel den globalen ersetzt (Anfrage) oder
    *  von ihm überschrieben wird (Antwort), siehe `parseGlobalHeaders`. */
   globalHeaders: Record<HeaderDirection, string[]>;
+  /** Wen die Bot-Prüfung trifft: alle, nur Ziele mit eigenem Schalter, oder niemanden (Experimentelles ist aus). */
+  botCheck: 'all' | 'targets' | 'off';
   /** `timeout tunnel` aus dem `defaults`-Block, siehe `parseDefaultsTunnel`. */
   defaultsTunnel: string | null;
   /**
@@ -145,6 +147,7 @@ export async function GET() {
               scopes: [],
               adminIps: [],
               globalHeaders: { request: [], response: [] },
+              botCheck: 'off',
               defaultsTunnel: null,
               health: {},
               baseConfigMissing: 0,
@@ -166,6 +169,7 @@ export async function GET() {
             scopes: parseScopes(probe.raw),
             adminIps: parseGlobalSettings(probe.raw).adminIps,
             globalHeaders: parseGlobalHeaders(probe.raw),
+            botCheck: !settings.experimental ? 'off' : parseGlobalSettings(probe.raw).shield?.bot === 'always' ? 'all' : 'targets',
             defaultsTunnel: parseDefaultsTunnel(probe.raw),
             health: Object.fromEntries([
               ...probe.services.map((service) => [
@@ -198,6 +202,7 @@ export async function GET() {
             scopes: [],
             adminIps: [],
             globalHeaders: { request: [], response: [] },
+            botCheck: 'off',
               defaultsTunnel: null,
             health: {},
             baseConfigMissing: 0,

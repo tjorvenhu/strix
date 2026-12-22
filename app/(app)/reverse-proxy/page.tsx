@@ -12,6 +12,7 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import {
+  isSurface,
   scopePages,
   servicesInScope,
   streamsInScope,
@@ -319,7 +320,7 @@ export default function ReverseProxyPage() {
                       return null;
                     }
                     // Beide Sorten: eine Gruppe, in der nur ein Port offen steht, ist nicht leer.
-                    const services = servicesInScope(proxies, page.scope).length;
+                    const services = servicesInScope(proxies, page.scope).filter((entry) => !isSurface(entry.proxy, entry.service)).length;
                     const streams = streamsInScope(proxies, page.scope).length;
                     const content =
                       services + streams === 0

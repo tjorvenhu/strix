@@ -718,6 +718,16 @@
   color: var(--text);
 }
 
+.shell-menu__item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.shell-menu__item.is-danger:hover:not(:disabled) {
+  background: var(--danger-light);
+  color: var(--danger-fg);
+}
+
 /* Per Tastatur angesteuert steht der Eintrag invertiert (3:1 zur Liste). */
 .app-shell .shell-menu__item:focus-visible {
   outline: none;

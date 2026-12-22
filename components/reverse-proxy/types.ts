@@ -53,6 +53,8 @@ export interface ProxyRow {
   adminIps: string[];
   /** Die Header, die das Frontend schon für alle Ziele setzt, je Richtung. */
   globalHeaders: Record<HeaderDirection, string[]>;
+  /** Wen die Bot-Prüfung trifft. `off`: Experimentelles ist aus, dann wirkt sie auch dort nicht, wo sie am Ziel steht. */
+  botCheck?: 'all' | 'targets' | 'off';
   /** `timeout tunnel` aus dem `defaults`-Block, oder `null`: dann gilt es nicht für alle. */
   defaultsTunnel: string | null;
   /** Was HAProxy über die Ziele weiß, je Dienst-ID. Ein fehlender Eintrag heißt
@@ -136,6 +138,14 @@ export function visibleGroups(proxies: ProxyRow[]): ScopePage[] {
 
 export function scopePageFor(proxies: ProxyRow[], slug: string): ScopePage | undefined {
   return scopePages(proxies).find((page) => page.slug === slug);
+}
+
+/**
+ * Das Ziel, über das Strix selbst erreichbar ist, steht unter „Ziele“ nirgends: es gehört
+ * Strix, und wer dort aufräumt, hat es nicht gemeint. Bearbeitet wird es unter „Allgemein“.
+ */
+export function isSurface(proxy: ProxyRow, service: HaproxyService): boolean {
+  return proxy.surface?.serviceId === service.id;
 }
 
 /** Alle Dienste einer Gruppe. */

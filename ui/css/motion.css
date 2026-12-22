@@ -29,14 +29,14 @@
 @keyframes wipe-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* Was man anklicken kann, hebt sich. */
-.entity-link .entity-card, .kind-card, .rp-card { transition: border-color var(--shell-base), box-shadow var(--shell-base), transform var(--shell-base) var(--shell-ease); }
-.entity-link:hover .entity-card, .kind-card:hover:not(:disabled) { box-shadow: var(--shadow-lift); transform: translateY(-2px); }
+.entity-link .entity-card, .kind-card, .target-card { transition: border-color var(--shell-base), box-shadow var(--shell-base), transform var(--shell-base) var(--shell-ease); }
+.entity-link:hover .entity-card, .kind-card:hover:not(:disabled), .target-card.is-open:hover { box-shadow: var(--shadow-lift); transform: translateY(-2px); }
 .kind-card:active:not(:disabled) { transform: scale(0.985); }
 .entity-link .entity-card-chevron { transition: transform var(--shell-base) var(--shell-ease); }
 .entity-link:hover .entity-card-chevron { transform: translateX(3px); }
 
 /* Symbole in Knöpfen antworten mit. */
-.btn svg, .rp-action svg { transition: transform var(--shell-base) var(--shell-ease); }
+.btn svg { transition: transform var(--shell-base) var(--shell-ease); }
 .btn:hover:not(:disabled) .lucide-plus { transform: rotate(90deg); }
 .btn:hover:not(:disabled) .lucide-refresh-cw { transform: rotate(60deg); }
 .btn:hover:not(:disabled) .lucide-arrow-right { transform: translateX(3px); }

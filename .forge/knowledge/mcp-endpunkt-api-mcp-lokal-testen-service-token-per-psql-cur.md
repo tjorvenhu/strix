@@ -2,7 +2,7 @@
 title: "Routen, interne API und /api/mcp lokal per curl (Sitzung mit CSRF, API-Key in der Datenbank), CSP einer Route"
 summary: "Wie man geschützte Routen, /api/internal und den MCP-Endpunkt ohne Oberfläche gegen den Dev-Server aufruft, was ohne HAProxy und Docker geht, und warum eine Route ihre eigene Content-Security-Policy nicht setzen kann."
 tags: ["mcp","tests","dev-umgebung","ablauf","stolperfalle"]
-updated: "2026-12-22T13:34:10.775Z"
+updated: "2026-12-22T16:16:40.623Z"
 ---
 
 # Routen, interne API und MCP lokal aufrufen
@@ -20,12 +20,12 @@ Nützlich, wenn die Vorschau etwas nicht kann, etwa eine Datei in ein `<input ty
 
 ## Mit API-Key (`/api/internal`, `/api/mcp`)
 
-Gespeichert wird nur der SHA-256 des Klartexts (`lib/service-auth.ts`). Ein Key muss mit `tyto_` beginnen:
+Gespeichert wird nur der SHA-256 des Klartexts (`lib/service-auth.ts`). Ein Key muss mit `strix_` beginnen:
 
 ```bash
-TOKEN=tyto_localtest…
+TOKEN=strix_localtest…
 HASH=$(printf %s "$TOKEN" | sha256sum | cut -d' ' -f1)
-psql "$DATABASE_URL" -c "insert into service_tokens (id, created_at, updated_at, data) values ('mcptest1', now(), now(), '{\"name\":\"mcp-test\",\"prefix\":\"tyto_localte\",\"tokenHash\":\"$HASH\",\"allowedIps\":[],\"revokedAt\":null}'::jsonb)"
+psql "$DATABASE_URL" -c "insert into service_tokens (id, created_at, updated_at, data) values ('mcptest1', now(), now(), '{\"name\":\"mcp-test\",\"prefix\":\"strix_localte\",\"tokenHash\":\"$HASH\",\"allowedIps\":[],\"revokedAt\":null}'::jsonb)"
 ```
 
 Unter Windows ohne `psql` dasselbe per Node-Skript mit `sql.json({...})`. Die Tabellen gibt es erst, wenn der Dev-Server einmal angefragt wurde (`/api/health`). Zeile danach löschen.

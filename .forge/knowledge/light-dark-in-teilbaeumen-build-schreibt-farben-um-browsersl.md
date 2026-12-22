@@ -2,7 +2,7 @@
 title: "Design: light-dark() in Teilbäumen (.browserslistrc), Farben, Standardseiten, Bedienung nach Wunsch des Nutzers"
 summary: "Warum color-scheme auf einem Teilbaum im Build wirkungslos war, was bei color-mix und --accent auffiel, was beim Ändern der Karte für Fehler- und Sperrseiten mitgezogen wird, wie Vorgänge und Menü gedacht sind. Vor Änderungen an ui/ lesen."
 tags: ["ui","stolperfalle","build","konvention","entscheidung"]
-updated: "2026-12-22T13:34:20.488Z"
+updated: "2026-12-22T16:16:31.584Z"
 ---
 
 ## Farben
@@ -16,7 +16,7 @@ updated: "2026-12-22T13:34:20.488Z"
 
 Alle drei sind dieselbe Karte aus `ui/static/page.ts`, deutsch und englisch in einem Dokument. Der Umschalter ist reines CSS, die Antwort muss unter 16 KB bleiben.
 
-Ändert sich die Karte oder das Logo, scheitern `tests/haproxy/page-design.test.ts` und `page-files.test.ts`: Prüfsummen für beide Sprachen (`locale`) neu rechnen und in `lib/haproxy/page-history.ts` als neuen Block ergänzen. Alte Blöcke bleiben, sonst zieht Tyto bestehende Fehlerseiten nicht nach.
+Ändert sich die Karte oder das Logo, scheitern `tests/haproxy/page-design.test.ts` und `page-files.test.ts`: Prüfsummen für beide Sprachen (`locale`) neu rechnen und in `lib/haproxy/page-history.ts` als neuen Block ergänzen. Alte Blöcke bleiben, sonst zieht Strix bestehende Fehlerseiten nicht nach.
 
 ## Bedienung (Wünsche des Nutzers, Dezember 2026)
 

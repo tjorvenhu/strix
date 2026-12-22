@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
-  Code, ImageIcon, LayoutTemplate, Loader2, Palette, RefreshCw, RotateCcw, Save, Type,
+  Code, ImageIcon, LayoutTemplate, Loader2, Palette, RotateCcw, Save, Type,
   Upload, Undo2,
 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
@@ -573,10 +574,7 @@ export default function ErrorPagesDesignPage() {
           note={t('Was Besucher sehen, wenn HAProxy selbst antwortet')}
         />
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={refresh} disabled={refreshing}>
-            {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          <RefreshButton busy={refreshing} onClick={refresh} />
           {saved && !isDefaultDesign(saved) && (
             <button className="btn btn-secondary" onClick={reset} disabled={busy !== null}>
               {busy === 'reset' ? <Loader2 size={16} className="spin" /> : <RotateCcw size={16} />}

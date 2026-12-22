@@ -2,7 +2,7 @@
 title: "Wiederkehrende Fehlerklassen: Läufe hinter der Sperre, Zeit, Docker-Zustand, verschluckte Fehler, Python-Patches"
 summary: "Muster aus der Durchsicht des ganzen Projekts, die immer wieder Fehler machten: auf Läufe warten, Eingaben vor der Sperre auflösen, Uhrzeiten vergleichen, leere Zustände statt Fehler, Rückstriche in Skripten. Vor ähnlichen Änderungen lesen."
 tags: ["stolperfalle","konvention","entwicklung","ui"]
-updated: "2026-12-22T13:34:41.248Z"
+updated: "2026-12-22T16:15:40.145Z"
 ---
 
 # Wiederkehrende Fehlerklassen
@@ -17,7 +17,7 @@ updated: "2026-12-22T13:34:41.248Z"
 ## Zeit
 
 - Tägliche Uhrzeiten nicht mit der Minute der Uhr vergleichen (`lib/schedule-time.ts`): 02:00 bis 02:59 gibt es einmal im Jahr nicht, und Takte driften.
-- Der HAProxy-Container läuft ohne `TZ` in UTC. Die Statistik nimmt den UTC-Kopf, den Tyto beim Mitschreiben vor die Logzeile setzt, nicht die Zeit in der eckigen Klammer.
+- Der HAProxy-Container läuft ohne `TZ` in UTC. Die Statistik nimmt den UTC-Kopf, den Strix beim Mitschreiben vor die Logzeile setzt, nicht die Zeit in der eckigen Klammer.
 - Text-Vergleich von `dd/Mon/yyyy` ist über Monatsgrenzen falsch.
 
 ## Docker

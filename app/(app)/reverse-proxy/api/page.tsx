@@ -289,10 +289,7 @@ function ApiPage() {
             title={t('API und MCP')}
           />
           <p className="page-subtitle">
-            {rich(
-              'Womit ein anderer Dienst oder ein KI-Assistent Domains und Ziele in HAProxy anlegt, ändert und entfernt. Die Anleitungen stehen in {api} und {mcp}.',
-              { api: <code>docs/reverse-proxy-api.md</code>, mcp: <code>docs/mcp.md</code> }
-            )}
+            {t('Womit andere Dienste und KI-Assistenten Ziele verwalten.')}
           </p>
         </div>
         <div className="page-actions">

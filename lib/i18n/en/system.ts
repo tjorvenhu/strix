@@ -993,4 +993,5 @@ export const system: Dictionary = {
   'Zu dieser Kennung liegt nichts mehr vor. Im Log des Containers steht der Fehler unter derselben Kennung.': 'Nothing is stored for this reference any more. The container log has the error under the same reference.',
   'Strix hat nicht geantwortet.': 'Strix did not respond.',
   'Aufgetreten am {when}. Dasselbe steht im Log des Containers.': 'Occurred on {when}. The container log has the same.',
+  'Ziel bearbeiten': 'Edit target',
 };

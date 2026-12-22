@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import {
-  ScrollText, Eye, RefreshCw, Loader2, Plus, Pencil, Trash2, Settings2, FolderPlus,
+  ScrollText, Eye, Plus, Pencil, Trash2, Settings2, FolderPlus,
   FolderMinus, Cable, ShieldCheck, FileInput, Undo2,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
@@ -219,10 +220,7 @@ export default function RunsView() {
         <div className="logs-toolbar-end">
           {/* Nicht onClick={load}: der Klick würde sein MouseEvent als `quiet`
               übergeben und den Ladezustand unterdrücken, den der Knopf zeigt. */}
-          <button className="btn btn-secondary" onClick={() => load()} disabled={loading}>
-            {loading ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          <RefreshButton busy={loading} onClick={() => void load()} />
         </div>
       </div>
 

@@ -20,6 +20,8 @@ import { logFollowerStatus } from '../haproxy-log';
 import { probeProxy, readCertificateInventory, type ProxyProbe } from '../haproxy/provision';
 import type { UploadedCertificate } from '../haproxy/cert-upload';
 import { HAPROXY_CERT_DIR, parseScopes, scopeSlug, serviceHealth, type ServiceHealth } from '../haproxy/config';
+import { surfaceTarget } from '../haproxy/protected';
+import { getSettings } from '../settings';
 import { pemFileName, type AcmeCertificate } from '../haproxy/certs';
 import { CERT_WARN_DAYS, certificateDue, pemExpiry, uploadedDue, warnDaysFor, type CertificateDue } from './certificates';
 import { readUpdateStates } from '../updates/check';
@@ -91,6 +93,8 @@ export interface SystemProxy {
   /** `null` heißt: die Konfiguration war nicht zu lesen. */
   services: number | null;
   scopes: number | null;
+  /** Wie viele davon Strix selbst gehören: das Ziel der Oberfläche und seine Gruppe, wenn sonst nichts darin liegt. */
+  surface: { services: 0 | 1; scopes: 0 | 1 };
   streams: number | null;
   /** Ziele und Weiterleitungen, über deren Backends HAProxy etwas weiß. */
   checked: number | null;
@@ -254,6 +258,7 @@ function readScheduler(): SystemScheduler {
 const PROXY_UNKNOWN: Omit<SystemProxy, 'error'> = {
   services: null,
   scopes: null,
+  surface: { services: 0, scopes: 0 },
   streams: null,
   checked: null,
   down: null,
@@ -261,7 +266,7 @@ const PROXY_UNKNOWN: Omit<SystemProxy, 'error'> = {
   unhealthy: [],
 };
 
-function summarizeProxy(probe: ProxyProbe): SystemProxy {
+function summarizeProxy(probe: ProxyProbe, publicUrl: string | null): SystemProxy {
   if (!probe.configReadable) {
     return { ...PROXY_UNKNOWN, error: msgid('Die HAProxy-Konfiguration ist nicht lesbar.') };
   }
@@ -293,11 +298,14 @@ function summarizeProxy(probe: ProxyProbe): SystemProxy {
     }
   }
 
+  const surface = surfaceTarget(probe.services, { publicUrl });
+  const besides = targets.filter((target) => target.id !== surface?.serviceId && target.scope === surface?.scope);
   // Ohne ein geprüftes Backend ist über den Zustand nichts bekannt. Das ist nicht „keins tot".
   const known = checked.length > 0 || targets.length === 0;
   return {
     services: probe.services.length,
     scopes: parseScopes(probe.raw).length,
+    surface: { services: surface ? 1 : 0, scopes: surface?.scope && besides.length === 0 ? 1 : 0 },
     streams: probe.streams.length,
     checked: checked.length,
     down: known ? unhealthy.filter((target) => target.health === 'down').length : null,
@@ -442,7 +450,9 @@ export async function systemOverview(): Promise<SystemOverview> {
     readHaproxy(),
     readStrix(),
     readAcme(),
-    probe.then(summarizeProxy).catch((err): SystemProxy => ({ ...PROXY_UNKNOWN, error: message(err) })),
+    Promise.all([probe, getSettings()])
+      .then(([read, settings]) => summarizeProxy(read, settings.publicUrl))
+      .catch((err): SystemProxy => ({ ...PROXY_UNKNOWN, error: message(err) })),
     readCertificateSummary(probe),
     readRuns(),
     readUpdateStates().catch(() => null),

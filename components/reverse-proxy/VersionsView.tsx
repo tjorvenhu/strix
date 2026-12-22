@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Eye, FileClock, GitCompareArrows, Loader2, RefreshCw, Undo2 } from 'lucide-react';
+import { Eye, FileClock, GitCompareArrows, Undo2 } from 'lucide-react';
+import RefreshButton from '@/components/RefreshButton';
 import { useApp } from '@/components/AppShell';
 import { useConfirm } from '@/components/ConfirmDialog';
 import ErrorNote from '@/components/ErrorNote';
@@ -120,10 +121,7 @@ export default function VersionsView() {
           />
         </p>
         <div className="logs-toolbar-end">
-          <button className="btn btn-secondary" onClick={() => load()} disabled={loading}>
-            {loading ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          <RefreshButton busy={loading} onClick={() => void load()} />
         </div>
       </div>
 

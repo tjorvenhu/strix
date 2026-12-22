@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ClipboardList, Download, Loader2, RefreshCw, Search, X } from 'lucide-react';
+import { ClipboardList, Download, Loader2, Search, X } from 'lucide-react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Select from '@/components/Select';
 import { SkeletonRows } from '@/components/Skeleton';
@@ -297,10 +298,7 @@ export default function EntriesView() {
             JSON Lines
           </button>
           {/* Nicht onClick={load}: der Klick würde sein MouseEvent als `quiet` übergeben. */}
-          <button className="btn btn-secondary" type="button" onClick={() => void load()} disabled={loading}>
-            {loading ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            {t('Aktualisieren')}
-          </button>
+          <RefreshButton busy={loading} onClick={() => void load()} />
         </div>
       </div>
 

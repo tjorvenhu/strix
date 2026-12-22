@@ -1,11 +1,12 @@
 'use client';
 
 import { Fragment, Suspense, useEffect, useState, useCallback } from 'react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
-  ShieldCheck, Loader2, RefreshCw, X, Network, Save, Lock, Plus, Info,
-  ShieldAlert, Globe, FileCog, FileClock,
+  ShieldCheck, Loader2, X, Network, Save, Lock, Plus, Info,
+  Globe, FileCog, FileClock,
 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
@@ -313,15 +314,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
         />
         <div className="page-actions">
           {(area === 'https' || area === 'zugriff') && (
-            <button
-              className="btn btn-secondary btn-icon"
-              onClick={refresh}
-              disabled={refreshing}
-              data-tooltip={t('Aktualisieren')}
-              aria-label={t('Aktualisieren')}
-            >
-              {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            </button>
+            <RefreshButton busy={refreshing} onClick={refresh} />
           )}
           {/* Ein Speichern für HTTPS, Admin-IPs und Zugriffsschutz: sie gehen in
               einem Vorgang in die Datei, auch wenn sie auf zwei Reitern stehen. */}
@@ -554,7 +547,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                               <div className="form-note">
                                 <Info size={14} />
                                 <span>
-                                  {t('Kein Eintrag ist gesperrt. Das Schloss dafür sitzt auf der Karte des jeweiligen Ziels.')}
+                                  {t('Kein Ziel ist gesperrt. Gesperrt wird im Menü auf der Karte eines Ziels.')}
                                 </span>
                               </div>
                             )}
@@ -577,26 +570,13 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                       </div>
                     )}
                     {value && (
-                      <div className="card sys-block">
-                        <div className="card-header">
-                          <div>
-                            <div className="card-title">
-                              <ShieldAlert size={17} />
-                              {t('Zugriffsschutz')}
-                            </div>
-                            <div className="card-subtitle">
-                              {t('Gesperrte Adressen und Länder, Ratenbegrenzung. Gilt für jeden Dienst.')}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="card-body">
-                          <ProtectionSection
-                            value={value.protection}
-                            onChange={(protection) => edit(row, { protection })}
-                            context={protectionContext}
-                            hasAdminIps={value.adminIps.some((ip) => ip.trim() !== '')}
-                          />
-                        </div>
+                      <div className="sys-block">
+                        <ProtectionSection
+                          value={value.protection}
+                          onChange={(protection) => edit(row, { protection })}
+                          context={protectionContext}
+                          hasAdminIps={value.adminIps.some((ip) => ip.trim() !== '')}
+                        />
                       </div>
                     )}
                   </>

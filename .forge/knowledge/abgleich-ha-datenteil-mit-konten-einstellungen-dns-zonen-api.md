@@ -2,7 +2,7 @@
 title: "Abgleich (HA): Datenteil mit Konten, Einstellungen, DNS-Zonen, API-Keys. Stolperfallen und Tests"
 summary: "Was beim Bau des Datenteils zwischen zwei Knoten auffiel: Fingerabdruck nur über Stabiles, Zeitstempel aus auth_*, Einstellungen nicht über updateSettings, Tests gegen Postgres. Vor Änderungen an lib/sync/data*.ts und lib/db/account-rows.ts lesen."
 tags: ["stolperfalle","tests","architektur","konvention"]
-updated: "2026-12-22T13:34:28.703Z"
+updated: "2026-12-22T16:15:17.560Z"
 ---
 
 # Abgleich: der Datenteil
@@ -13,7 +13,7 @@ Was übertragen wird, warum, und welche Datei was tut, steht in `docs/hochverfue
 - **Eine Quelle, die nicht immer lesbar ist,** bekommt einen eigenen Fingerabdruck, der im Paket fehlen darf (`null` = „dort bleibt, was ist"). Sonst löscht ein Lesefehler auf dem Hauptknoten den Stand auf dem Folgeknoten.
 - **Zeitstempel aus `auth_*` als Text lesen** (`to_char(... at time zone 'UTC', ...)`), wie `ROW_COLUMNS` in `lib/db/sql.ts`: Drizzle stellt an der geteilten Verbindung um, wie `timestamptz` ankommt. In postgres.js gehen `where id = any(${liste})` (auch leer) und `db.unsafe('…')` als Fragment in einer Vorlage.
 - **Einstellungen nicht über `updateSettings` einsetzen**: das löschte beim Wechsel der Adresse alle Passkeys, die im selben Paket kommen. `data-apply.ts` prüft mit `settingsPatch` und schreibt die Zeile direkt.
-- **Zwei Knoten brauchen dieselbe Fassung von Tyto:** jede Änderung an Form oder Fingerabdruck hebt `SYNC_PROTOCOL`, sonst gleichen sie endlos ab.
+- **Zwei Knoten brauchen dieselbe Fassung von Strix:** jede Änderung an Form oder Fingerabdruck hebt `SYNC_PROTOCOL`, sonst gleichen sie endlos ab.
 
 ## Tests
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
@@ -18,7 +19,6 @@ import {
   Network,
   Play,
   Plus,
-  RefreshCw,
   RotateCw,
   ShieldCheck,
   Unplug,
@@ -693,14 +693,7 @@ export default function DashboardPage() {
           <LayoutList size={16} strokeWidth={1.5} />
           {t('Anpassen')}
         </button>
-        <button type="button" className="btn btn-secondary" onClick={refresh} disabled={refreshing}>
-          {refreshing ? (
-            <Loader2 size={16} strokeWidth={1.5} className="spin" />
-          ) : (
-            <RefreshCw size={16} strokeWidth={1.5} />
-          )}
-          {t('Aktualisieren')}
-        </button>
+        <RefreshButton busy={refreshing} onClick={refresh} />
         <Link className="btn btn-primary" href="/reverse-proxy">
           <Plus size={16} strokeWidth={1.5} />
           {t('Ziel anlegen')}
@@ -723,7 +716,10 @@ export default function DashboardPage() {
   const stateOf = (component: UpdateComponent) => updates.find((state) => state.component === component);
 
   const haproxyDown = docker.available && (haproxy.running === false || haproxy.status === 'restarting');
-  const empty = proxy.services === 0 && proxy.streams === 0;
+  // Das Ziel der Oberfläche zählt nicht mit, unter „Ziele“ steht es auch nicht.
+  const own = (count: number | null, surface: number) => (count === null ? null : count - surface);
+  const services = own(proxy.services, proxy.surface.services);
+  const empty = services === 0 && proxy.streams === 0;
   const unhealthyCount = proxy.down === null || proxy.partial === null ? null : proxy.down + proxy.partial;
   // Kein Update gefunden, aber ein Bestandteil ist ungeprüft: das ist unbekannt, nicht 0.
   const foundUpdates = updates.filter((state) => state.updateAvailable === true).length;
@@ -827,13 +823,13 @@ export default function DashboardPage() {
                 href="/reverse-proxy"
                 icon={<Network size={16} strokeWidth={1.5} />}
                 label={t('Ziele')}
-                value={proxy.services}
+                value={services}
               />
               <Kpi
                 href="/reverse-proxy"
                 icon={<Layers size={16} strokeWidth={1.5} />}
                 label={t('Gruppen')}
-                value={proxy.scopes}
+                value={own(proxy.scopes, proxy.surface.scopes)}
               />
               <Kpi
                 href="/reverse-proxy"

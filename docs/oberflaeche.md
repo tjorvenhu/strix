@@ -19,8 +19,9 @@ sie nur.
   Kein Symbol neben dem Titel.
 - Unter dem Titel steht höchstens ein kurzer Satz, was die Seite ist. Die
   Erklärung dazu steht hinter dem „i" neben dem Titel (siehe „Lange Texte").
-- Der Knopf zum Neuladen heißt „Aktualisieren" (`btn btn-secondary`,
-  `RefreshCw`) und steht rechts im Kopf.
+- Der Knopf zum Neuladen ist `components/RefreshButton.tsx`: nur das Symbol, der Name
+  „Aktualisieren" im Tooltip, rechts im Kopf oder in der Leiste seiner Liste. Jede Seite
+  aktualisiert sich selbst, er ist nie die Handlung der Seite.
 
 ## Aussehen
 
@@ -35,6 +36,13 @@ sie nur.
 - **Ecken: je größer die Fläche, desto runder.** Marken 6 px, Knöpfe und Felder
   8, Flächen in Karten 10, Karten 12, Fenster 16, immer über die Variablen
   (`--radius-sm` bis `--radius-xl`). Keine Pillen.
+- **Ein Symbol vor einem Titel steht für sich**, ohne farbige Kachel dahinter, auf Karten,
+  in Abschnitten und in Dialogen. Eine Zwischenüberschrift ist so groß wie der Titel einer
+  Karte. Beschriftungen stehen in normaler Schreibung, nicht in Großbuchstaben.
+- **Die Karte eines Ziels** (`components/reverse-proxy/TargetCard.tsx`): Name, wohin es
+  geht, alle Marken. Die Karte ist der Knopf zum Bearbeiten, alles andere steht im Menü.
+  Keine Marke fällt in ein „+1". Liste und Karte nehmen dieselben Marken
+  (`serviceBadges.tsx`), auch für das, was für alle Ziele gilt (Bot-Prüfung).
 - **Volle Farbflächen tragen `--primary-fg`**, nie Weiß: im Dunkeln sind sie
   hell, und die Schrift darauf ist dunkel.
 - **Eine Kennzahl** (`.kpi`) zeigt oben die Beschriftung, rechts leise das
@@ -173,7 +181,8 @@ Einträgen.
   mehr Nützliches hinein (die nächsten Abläufe neben dem Verkehr) oder sie
   gehört nicht neben die lange. Ein leerer Zustand steht in ihrer Mitte.
 - **Keine Karte in einer Karte:** hat eine Karte nur einen Abschnitt, ist sie
-  selbst sein Rahmen.
+  selbst sein Rahmen. Hat eine Seite mehrere Abschnitte, ist jeder eine Karte. Eine Liste
+  aus Eingabefeldern (`.form-list`) hat keinen eigenen Rahmen, die Felder haben einen.
 - **Lang neben kurz heißt Hauptspalte und Seitenspalte:** was mit den Daten
   wächst (Liste, Tabelle), steht in der breiten Spalte. Kurze Karten (Zustand,
   Erklärung) stehen in einer schmalen Spalte übereinander, nicht jede in

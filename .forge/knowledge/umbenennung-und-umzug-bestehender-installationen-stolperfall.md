@@ -1,33 +1,34 @@
 ---
 title: "Umbenennung und Umzug bestehender Installationen: Stolperfallen und Prüfen mit Docker-in-Docker"
-summary: "Was beim Umbenennen des Projekts still brach (Schlüssel-Ableitungen, alter Skriptname im Updater, Feldname der Sperrseiten, alte install.sh) und wie man Update und Umzug einer alten Installation durchspielt. Vor dem Umbenennen einer Kennung lesen."
+summary: "Was beim Umbenennen des Projekts still brach (Schlüssel-Ableitungen, Skriptname im Updater, Sperr- und Bot-Seiten, Sortierung der Sicherungen, gemischte Installationen) und wie man Update und Umzug durchspielt. Vor dem Umbenennen einer Kennung lesen."
 tags: ["stolperfalle","updates","docker","ablauf","tests"]
-updated: "2026-12-22T13:35:55.043Z"
+updated: "2026-12-22T16:15:16.333Z"
 ---
 
 # Umbenennung und Umzug bestehender Installationen
 
-Bis 0.6 hieß das Projekt anders. Vorgabe des Nutzers: der frühere Name kommt nirgends mehr vor, auch nicht in Doku, Wissen oder Commit-Texten. Wer ihn im Code braucht, nimmt `OLD_NAME` aus `bin/legacy-name.mjs`. Ablauf, Reihenfolge und die erlaubten Stellen stehen in `docs/betrieb.md`, „Installationen von vor der Umbenennung". Hier, was beim Umbau danebenging oder fast danebenging.
+Das Projekt hieß zweimal anders, bis 0.6 und in 0.7. Vorgabe des Nutzers: die früheren Namen kommen nirgends mehr vor, auch nicht in Doku, Wissen oder Commit-Texten. Wer sie im Code braucht, nimmt `OLD_NAMES` aus `bin/legacy-name.mjs`. Ablauf, Reihenfolge und die erlaubten Stellen stehen in `docs/betrieb.md`, „Installationen von vor der Umbenennung". Hier, was beim Umbau danebenging oder fast danebenging.
 
 ## Stolperfallen
 
-- **Schlüssel-Ableitungen mit dem Namen darin brechen still.** Suchen und Ersetzen ändert auch das Salz, kein Test und kein Typecheck merkt es: der Fingerabdruck des Schlüssels in der Sicherung (`keyFingerprint`, die Rückspielung lehnt ab), Wiederherstellungscodes (`digest` in `lib/recovery-codes.ts`, Codes auf Papier gelten nicht mehr), der Abgleich (`deriveKeys` und Kopfzeile in `lib/sync/envelope.ts`). Bei den ersten beiden prüft Tyto beide Namen. Beim Abgleich brauchen beide Knoten dieselbe Fassung. Vor jeder Umbenennung nach `createHmac`, `createHash`, `hkdfSync` und `setAAD` suchen.
-- **Der Updater der alten Fassung ruft im neuen Abbild den alten Skriptnamen auf.** Der Code, der das Update ausführt, ist der alte. Ohne die Verweise im `Dockerfile` scheitert jedes Update von dort, und acme.sh lüde erneuerte Zertifikate nicht neu: es hat sich das Kommando je Zertifikat gemerkt.
+- **Es gibt gemischte Installationen.** Wer von 0.6 auf 0.7 nur das Abbild getauscht hat, trägt an Compose-Datei, Containern und Datenbank den ersten Namen und in `haproxy.cfg` den zweiten. Jede Umstellung sieht deshalb einzeln nach allen Namen. Welchen die Container haben, sagen nur Variablen aus der Compose-Datei: ein Abbild setzt selbst welche mit seinem eigenen Namen (`FROM_IMAGE`).
+- **Schlüssel-Ableitungen mit dem Namen darin brechen still.** Suchen und Ersetzen ändert auch das Salz, kein Test und kein Typecheck merkt es: `keyFingerprint` (die Rückspielung lehnt ab), `digest` in `lib/recovery-codes.ts` (Codes auf Papier gelten nicht mehr), der Abgleich (`lib/sync/envelope.ts`, beide Knoten brauchen dieselbe Fassung). Vor jeder Umbenennung nach `createHmac`, `createHash`, `hkdfSync` und `setAAD` suchen.
+- **Der Updater der alten Fassung ruft im neuen Abbild den alten Skriptnamen auf,** und acme.sh hat sich das alte Kommando zum Neuladen je Zertifikat gemerkt. Deshalb die Verweise im `Dockerfile`, für jeden früheren Namen.
 - **Wer nur das Abbild tauscht, behält Compose-Datei, Variablen, Container und Datenbank.** Daran darf der Start nichts umbenennen: scheitert das Update, muss das alte Abbild wieder hochkommen.
-- **Feldname in den Sperrseiten und in haproxy.cfg wechseln zusammen.** Das Formular schickt das Passwort unter einem Namen, den auch die Konfiguration nennt. Nur eines umgestellt heißt: niemand kommt mehr durch die Abfrage, und `haproxy -c` sieht daran nichts Falsches.
-- **Eine alte Kopie von install.sh holt die neue docker-compose.yml.** Mit der alten `.env` startete sie zweite Container auf denselben Daten. Deshalb bricht die Compose-Datei selbst ab (`x-umzug`).
+- **Sperrseite, Seite der Bot-Prüfung und haproxy.cfg wechseln zusammen.** Feldname, Variablen (`txn.…`) und Cookie nennt auch die Konfiguration. Nur eines umgestellt heißt: niemand kommt mehr durch, und `haproxy -c` sieht daran nichts Falsches.
+- **Sortieren nach dem ganzen Dateinamen** räumte die neuen Sicherungen vor den alten weg, sobald der neue Name im Alphabet vor dem alten steht. Sortiert wird nach dem Zeitpunkt (`sort -t - -k 3`).
+- **Das Ziel der Oberfläche** heißt wie das Projekt, weil der Assistent es so anlegt. Es wird samt Statistik mit umbenannt, eine Domain oder ein Backend mit dem Wort darin nicht.
+- **Eine alte Kopie von install.sh holt die neue docker-compose.yml.** Mit der alten `.env` startete sie zweite Container auf denselben Daten. Deshalb bricht die Compose-Datei selbst ab (`x-umzug`). Und `install.sh` hält die alten Container erst an, wenn alle neuen Abbilder da sind.
 - **Postgres liest `POSTGRES_DB` nur beim ersten Start,** und ein Benutzer kann sich nicht selbst umbenennen (`lib/db/legacy.ts`).
-- **Der zweite Name des Abbilds in der CI** muss bleiben, solange alte Installationen darunter nach Updates suchen.
+- **Testdaten tragen den Namen auch kodiert:** Zertifikate in den Fixtures heißen deshalb „Example Test CA", der Schlüsselname in `tests/dns/dns-wire.test.ts` steht als Bytes mit Länge.
 
 ## So prüft man es
 
-Gegen einen echten alten Stand, nicht gegen nachgebaute Dateien. Docker-in-Docker spielt den Server, der eigene Rechner bleibt sauber:
+Gegen echte alte Stände, nicht gegen nachgebaute Dateien. Docker-in-Docker spielt den Server:
 
-1. `docker run -d --privileged --name umzug docker:dind`, das Repository und das neue Abbild (`docker save`) mit `docker cp` hinein, dort `docker load`.
-2. Darin die alte Fassung aus GHCR mit dem install.sh von `main` aufsetzen. Ist die Umbenennung dort schon angekommen: Skript und Compose-Datei aus dem Tag `v0.6.1` nehmen. Konto, ein Ziel und eine Passwortsperre anlegen, damit es etwas umzustellen gibt.
-3. Zwei Wege, je auf einem frischen Stand:
-   - **(a) Update wie in der Oberfläche:** ein Helfer aus dem neuen Abbild führt `replace` aus, mit dem alten Skriptnamen, so wie der alte Updater es tut.
-   - **(b) Umzug:** das neue install.sh mit `TYTO_SOURCE=file:///<repo im Container>`.
-4. Danach prüfen: Anmeldung, Ziel erreichbar, Passwortsperre lässt durch, `haproxy.cfg` und Ordner tragen den neuen Namen (die Umstellung läuft erst 20 Sekunden nach dem Start), ein zweiter Lauf ändert nichts mehr.
+1. Je Fall ein `docker run -d --privileged --name … docker:dind`, die Abbilder mit `docker save … | docker exec -i … docker load` hinein. Drei Fälle: 0.6.1 rein, 0.7.1 rein, 0.6.1 mit dem Abbild von 0.7.1 (gemischt).
+2. Die Compose-Datei aus dem jeweiligen Tag nehmen. Konto über `/api/setup` anlegen, Zertifikate hochladen (`/api/setup/certificates` mit `{"source":"upload"}`, so braucht es kein ACME), ein Ziel für die Oberfläche, eins mit Passwortsperre, ein offenes. In 0.7 dazu Schutzregeln einschalten.
+3. **(a) Update wie in der Oberfläche:** `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock <neues Abbild> node /app/bin/<alter Name>-ctl.mjs replace <container> <abbild>`. **(b) Umzug:** das neue install.sh mit `STRIX_SOURCE=file:///<ordner>`.
+4. Danach: Ziele erreichbar, Sperre lässt mit dem Passwort durch (303), Anmeldung gilt noch, kein früherer Name in `haproxy.cfg`, Ordnern und Datenbank. Die Umstellung läuft 20 Sekunden nach dem Start. Ein offener Tab braucht danach ein neues CSRF-Token (neu laden).
 
-Git Bash: `MSYS_NO_PATHCONV=1` für `docker exec`, aber nicht für `docker cp`, dort muss der Windows-Pfad umgeschrieben werden.
+Git Bash: `MSYS_NO_PATHCONV=1` für `docker exec`, aber nicht für `docker cp`.

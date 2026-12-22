@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import ErrorNote from '@/components/ErrorNote';
-import { AlertTriangle, ArrowRightLeft, Globe, Loader2, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Globe, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -10,6 +11,8 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { SkeletonDetail } from '@/components/Skeleton';
 import AddressMoveWizard from '@/components/system/AddressMoveWizard';
 import { MOVE_STAGE_LABELS, moveOutcome } from '@/lib/address-move/rules';
+import { scopeSlug } from '@/lib/haproxy/config';
+import type { ProxyRow } from '@/components/reverse-proxy/types';
 import { useT } from '@/lib/i18n/react';
 import EnterpriseCard from '@/components/system/EnterpriseCard';
 import ExperimentalCard from '@/components/system/ExperimentalCard';
@@ -38,6 +41,8 @@ export default function GeneralSettingsPage() {
   /** Stand des Umzugs auf eine neue Adresse. Läuft einer, geht der Assistent beim ersten Laden auf. */
   const [moveView, setMoveView] = useState<AddressMoveView | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  /** Das Ziel der Oberfläche. Unter „Ziele“ steht es nicht, bearbeitet wird es von hier aus. */
+  const [surfaceHref, setSurfaceHref] = useState<string | null>(null);
   // Nur beim ersten Laden: `closeWizard` lädt neu, und wer das Fenster eines
   // laufenden Umzugs schließt, bekäme es sonst sofort wieder.
   const openRunningMove = useRef(true);
@@ -56,6 +61,11 @@ export default function GeneralSettingsPage() {
       setMoveView(next);
       if (openRunningMove.current && moveOutcome(next.move) === 'running') setWizardOpen(true);
       openRunningMove.current = false;
+      const proxies = await apiFetch('/api/haproxy/services').then((r) => r.json()).catch(() => null);
+      const surface = (proxies?.data as ProxyRow[] | undefined)?.[0]?.surface;
+      setSurfaceHref(
+        surface?.scope ? `/reverse-proxy/${scopeSlug(surface.scope)}?dienst=${encodeURIComponent(surface.serviceId)}` : null
+      );
       setError('');
     } catch {
       setError(t('Die Einstellungen konnten nicht geladen werden.'));
@@ -177,6 +187,12 @@ export default function GeneralSettingsPage() {
               <ArrowRightLeft size={16} strokeWidth={1.5} />
               {settings.publicUrl ? t('Adresse ändern') : t('Adresse einrichten')}
             </button>
+            {surfaceHref && (
+              <Link className="btn btn-secondary" href={surfaceHref}>
+                <Pencil size={16} strokeWidth={1.5} />
+                {t('Ziel bearbeiten')}
+              </Link>
+            )}
             {settings.publicUrl && (
               <button className="btn btn-secondary" type="button" onClick={removeUrl} disabled={removingUrl}>
                 {removingUrl ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Trash2 size={16} strokeWidth={1.5} />}

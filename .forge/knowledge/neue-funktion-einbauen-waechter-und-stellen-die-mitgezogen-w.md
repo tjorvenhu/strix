@@ -2,7 +2,7 @@
 title: "Neue Funktion einbauen: Wächter und Stellen, die mitgezogen werden müssen (Protokoll, Mails, Sperre, Abgleich, Health)"
 summary: "Welche Tabellen, Tests und Listen eine neue Handlung, Mail, Einstellung, Prüfung, Schutzregel oder ein neuer Ordner unter /etc/haproxy mit anfassen muss, und was bei parallelen Worktrees auffiel."
 tags: ["konvention","stolperfalle","tests","entwicklung"]
-updated: "2026-12-22T13:35:19.011Z"
+updated: "2026-12-22T16:16:53.112Z"
 ---
 
 # Neue Funktion einbauen: was mitgezogen werden muss
@@ -14,7 +14,7 @@ updated: "2026-12-22T13:35:19.011Z"
 - **Neue Einstellung**: soll sie auf beiden Knoten gelten, in `SYNCED_SETTINGS` (`lib/sync/data.ts`) eintragen.
 - **Neuer Ordner unter `/etc/haproxy`**: schreibt ihn jeder Knoten selbst, gehört er in `EXCLUDED` (`lib/sync/bundle.ts`). Der Name ist danach eine feste Kennung.
 - **Neue Regel, die Besucher fälschlich aussperren kann**: an den Schalter „Experimentelle Funktionen" hängen (`lib/haproxy/experimental.ts`), `ExperimentalBadge` daran. Wer `shieldLines` ändert, muss die alte Fassung weiter erkennen (`parseShield`), sonst gilt der Block jeder bestehenden Installation als von Hand geändert. Prüfen mit `pnpm haproxy:verify-shield`.
-- **Etwas, das ausfallen kann**: eine Prüfung in `judge` (`lib/system/health.ts`, Eingabe über `HealthExtras`), eine Metrik in `lib/system/metrics.ts`, gelesen in `lib/system/monitoring.ts`, Zeile in `docs/tyto-api.md` („Überwachung"). Diese Namen bleiben für immer.
+- **Etwas, das ausfallen kann**: eine Prüfung in `judge` (`lib/system/health.ts`, Eingabe über `HealthExtras`), eine Metrik in `lib/system/metrics.ts`, gelesen in `lib/system/monitoring.ts`, Zeile in `docs/strix-api.md` („Überwachung"). Diese Namen bleiben für immer.
 - **Englisches Wörterbuch**: ein Schlüssel steht in genau einer Datei, vorher nach dem deutschen Text suchen. Kurze Wörter sind oft schon mit anderer Bedeutung belegt („Weiterleitung" = Redirect). `pnpm vitest run tests/i18n` listet fehlende und ungenutzte Schlüssel, `pnpm i18n:prune` entfernt die ungenutzten.
 - **Eigenes Stylesheet einer Seite**: in `PAGE_CSS` (`tests/ui/css-classes.test.ts`) eintragen.
 

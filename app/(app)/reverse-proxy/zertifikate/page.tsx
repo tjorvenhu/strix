@@ -1,9 +1,10 @@
 'use client';
 
 import { Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
-import { ShieldCheck, Loader2, RefreshCw, RotateCw, Network, Info, Upload, Replace, Trash2, BadgeCheck, FilePen } from 'lucide-react';
+import { ShieldCheck, Loader2, RotateCw, Network, Info, Upload, Replace, Trash2, BadgeCheck, FilePen } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
@@ -460,15 +461,7 @@ function Certificates() {
         </div>
         <div className="page-actions">
           {area !== 'ausstellung' && (
-            <button
-              className="btn btn-secondary btn-icon"
-              onClick={refresh}
-              disabled={refreshing}
-              data-tooltip={t('Aktualisieren')}
-              aria-label={t('Aktualisieren')}
-            >
-              {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            </button>
+            <RefreshButton busy={refreshing} onClick={refresh} />
           )}
           {/* Hochgeladen wird hier ein Zertifikat für Besucher. Eine Zertifizierungsstelle hinterlegt ihr Reiter. */}
           {area === 'zertifikate' && (

@@ -6,7 +6,7 @@
  * Tabellen, Fenster, Toast) und die Diagramme (`charts.css`) mit.
  *
  * Darunter stehen nur die Regeln einzelner Seiten des Reverse-Proxys: die Karte
- * der Ziele (`.rp-*`), Karten als Link, zwei Felder nebeneinander im Formular,
+ * der Ziele (`.target-card`), Karten als Link, zwei Felder nebeneinander im Formular,
  * die Anzeige laufender Vorgänge, der Ablauf eines Laufs (`.run-*`) und
  * einzelne Regeln der Statistik und der Tabellen.
  *
@@ -20,209 +20,33 @@
   --font-sans: var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
-/* ── Reverse-Proxy-Karte ──
- *
- * Die eine Stelle im Werkzeug, an der eine Karte mehr trägt als Beschriftung
- * und Wert: zwei gegliederte Abschnitte, und in den Routen einen Weg von links
- * nach rechts. Deshalb eigene Klassen statt `.entity-card` — und deshalb nur
- * hier. Gesteuert von components/reverse-proxy/ServiceCard.tsx.
- *
- * Grün ist hier Struktur und nicht Zustand: die Kacheln und Chips sind das
- * Gerüst der Karte. Was einen Zustand meint, steht daneben in seiner eigenen
- * Farbe — der Punkt am Symbol, das Schloss, die rote Sperr-Marke. */
-/* Kompakt: eine Karte ist eine Zeile Übersicht, keine Seite. Sie stand einmal
-   mit 18px Innenabstand und 14px zwischen den Blöcken da — bei sechs Diensten
-   passte keine zweite Reihe mehr auf den Bildschirm. */
-.rp-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-card); padding: 14px 16px; box-shadow: var(--shadow-raised);
-  display: flex; flex-direction: column; gap: 8px; min-width: 0;
-}
-
-.rp-card:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lift); }
-
-/* Solange etwas läuft, ändert sich am Aussehen der Karte NICHTS außer dem
-   Symbol: dort dreht sich ein Spinner statt des Globus, und eine Marke nennt
-   die Phase. Die Karte färbte sich einmal gelb — das las sich als Warnung, wo
-   nur etwas läuft, und ließ die halbe Liste flackern, sobald man zwei Einträge
-   nacheinander anfasst.
-
-   Beim Entfernen war sie zuletzt rot hinterlegt, mit der Begründung, sie
-   verschwinde ohnehin gleich. Das galt für die Fläche und für nichts sonst:
-   Spinner, Marken und Knöpfe darin behielten ihre eigenen Farben, und heraus
-   kam eine Karte, die aussah, als stimme etwas nicht. Was mit ihr geschieht,
-   sagt jetzt die Marke („Wird entfernt · Phase") und nicht der Hintergrund. */
-.rp-card-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
-
-.rp-card-icon {
-  position: relative; flex-shrink: 0;
-  width: 34px; height: 34px; border-radius: 50%;
-  background: var(--accent-light); color: var(--accent);
-  display: grid; place-items: center;
-}
-
-/* Der Zustand der Ziele steht in der Healthcheck-Marke (siehe unten,
-   `.rp-tag.is-online`) und nicht als eigener Punkt am Symbol. Der stand hier
-   einmal: klein, ohne Beschriftung, direkt neben einer Marke, auf der
-   „Healthcheck" steht — zwei Zeichen für dieselbe Sache. */
-.rp-card-heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-
-.rp-card-title {
-  font-size: 1.0625rem; font-weight: 700; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-/* Die Adresse eines Ziels in der Backend-Zeile: dieselbe Schrift wie in der Datei. */
-.rp-row-address { font-family: var(--font-mono); font-size: 0.8125rem; }
-
-/* EINE Zeile, nie zwei: `nowrap` plus abgeschnittene Marken halten alle Karten
-   einer Reihe auf derselben Höhe. Was nicht hineinpasst, zählt die Komponente
-   zusammen — es verschwindet also nicht, es steht nur als Zahl da.
-   KEIN `overflow: hidden` hier: der Tooltip einer Marke ist ein Pseudo-Element
-   ÜBER der Zeile und würde davon abgeschnitten. Das Kürzen macht die Marke
-   selbst, die Zeile muss es nicht noch einmal tun. */
-.rp-tags { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
-
-.rp-tag {
-  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 1; min-width: 0;
-  padding: 7px 12px; border-radius: var(--radius);
-  background: var(--accent-light); color: var(--accent);
-  font-size: 0.8125rem; font-weight: 500; max-width: 100%;
-  white-space: nowrap;
-}
-
-/* Abgeschnitten wird der TEXT, nicht die Marke: sonst klippt sie ihren eigenen
-   Tooltip weg, und der ist genau das, was den abgeschnittenen Text lesbar
-   macht. */
-.rp-tag-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-
-/* Die Zähl-Marke („+2") schrumpft nie: gestaucht stünde ihre Zahl nicht mehr
-   mittig, und zwei Zeichen zu kürzen bringt ohnehin nichts. */
-.rp-tag.is-count { flex-shrink: 0; justify-content: center; }
-
-.rp-tag.is-muted { background: var(--bg-warm); color: var(--text-secondary); }
-
-.rp-tag.is-locked { background: var(--danger-light); color: var(--danger); }
-
-/* Teilweise gesperrt: gelb zwischen offen und zu. Der Eintrag ist erreichbar,
-   nur nicht über jede seiner Domains. */
-.rp-tag.is-partly-locked { background: var(--warning-light); color: var(--warning); }
-
-/* Was HAProxys Healthcheck über die Ziele sagt. Ohne Zusatz bleibt die Marke
-   grün-neutral wie jede andere: dann ist der Zustand nicht bekannt, und das
-   ist nicht dasselbe wie „erreichbar". */
-.rp-tag.is-online { background: var(--success-light); color: var(--success); }
-
-.rp-tag.is-degraded { background: var(--warning-light); color: var(--warning); }
-
-.rp-tag.is-offline { background: var(--danger-light); color: var(--danger); }
-
-/* Die Phase, während geschrieben wird: leise. Sie sagt, was gerade läuft, und
-   nicht, dass etwas nicht stimmt. */
-.rp-tag.is-pending { background: var(--bg-warm); color: var(--text-secondary); }
-
-/* Auch das Entfernen trägt diese leise Marke und keine rote: der Unterschied
-   zum Schreiben steht in ihrem Text („Wird entfernt · Phase") und nicht in
-   ihrer Farbe. Rot neben einem laufenden Vorgang liest sich als Fehler. */
-.rp-tag svg { flex-shrink: 0; }
-
-.rp-section {
-  display: flex; flex-direction: column; gap: 8px;
-  border-top: 1px solid var(--border); padding-top: 14px;
-}
-
-.rp-section-title {
-  display: flex; align-items: center; gap: 9px;
-  font-size: 0.9375rem; font-weight: 600; color: var(--text);
-}
-
-.rp-section-title svg { color: var(--accent); }
-
-/* Die Überschrift der Routen ist zugleich der Schalter, der sie aufklappt. */
-.rp-section-toggle {
-  background: none; border: none; padding: 0; cursor: pointer; width: 100%;
-  text-align: left; font: inherit; color: inherit;
-}
-
-.rp-section-toggle:hover { color: var(--accent); }
-
-.rp-section-count {
-  margin-left: auto; padding: 1px 8px; border-radius: var(--radius);
-  background: var(--bg-alt); color: var(--text-secondary);
-  font-size: 0.75rem; font-weight: 600;
-}
-
-.rp-empty-line { font-size: 0.8125rem; color: var(--text-tertiary); }
-
-.rp-row {
-  display: flex; align-items: center; gap: 10px; min-width: 0;
-  padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius);
-}
-
-.rp-row-icon {
-  display: grid; place-items: center; flex-shrink: 0;
-  width: 24px; height: 24px; border-radius: var(--radius);
-  background: var(--accent-light); color: var(--accent);
-}
-
-.rp-row-name {
-  flex: 1; min-width: 0; font-size: 0.875rem; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-.rp-chip {
-  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
-  padding: 5px 10px; border-radius: var(--radius);
-  background: var(--bg-warm); color: var(--text-secondary);
-  font-family: var(--font-mono); font-size: 0.8125rem;
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-.rp-chip.is-accent { background: var(--accent-light); color: var(--accent); }
-
-.rp-chip svg { flex-shrink: 0; color: var(--text-tertiary); }
-
-/* Die Route liest sich als Weg: Pfad, Strecke, Ziel. Die gepunktete Linie
-   trägt keine Information, sie hält die beiden Enden auseinander — deshalb
-   `flex: 1` und kein Mindestmaß, sie darf auf null schrumpfen. */
-.rp-route { gap: 8px; }
-
-.rp-route-line { flex: 1; min-width: 8px; border-top: 2px dotted var(--border-hover); }
-
-.rp-route-arrow {
-  display: grid; place-items: center; flex-shrink: 0;
-  width: 28px; height: 28px; border-radius: 50%;
-  border: 1px solid var(--border); color: var(--accent); background: var(--surface);
-}
-
-.rp-actions {
-  display: flex; gap: 8px; margin-top: auto;
-  border-top: 1px solid var(--border); padding-top: 14px;
-}
-
-.rp-action {
-  display: grid; place-items: center; cursor: pointer;
-  width: 38px; height: 34px; border-radius: var(--radius);
-  border: 1px solid var(--border); background: var(--surface);
-  color: var(--text-secondary);
-  transition: border-color var(--transition), background var(--transition), color var(--transition);
-}
-
-.rp-action:hover:not(:disabled) { border-color: var(--border-hover); background: var(--surface-hover); }
-
-/* Eine der Aktionen ist ein Link (die Statistik des Dienstes): ein `a` bringt
-   die Linkfarbe mit und stünde sonst blau zwischen drei grauen Knöpfen. */
-a.rp-action { color: var(--text-secondary); text-decoration: none; }
-
-.rp-action:disabled { opacity: 0.45; cursor: not-allowed; }
-
-.rp-action.is-open { color: var(--success); }
-
-.rp-action.is-locked { color: var(--danger); }
-
-.rp-action.is-partly-locked { color: var(--warning); }
-
-.rp-action.is-danger:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+/* ── Die Karte eines Ziels (`components/reverse-proxy/TargetCard.tsx`) ──
+   Name, wohin es geht, was eingestellt ist. Der Name ist der Knopf zum Bearbeiten, seine
+   Fläche reicht über die ganze Karte (`::after`); das Menü und die Marken mit ihren
+   Tooltips liegen darüber. */
+.target-card { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 1rem 1.125rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-raised); }
+/* Das offene Menü ragt über die Karten darunter. */
+.target-card:has([aria-expanded='true']) { z-index: 5; }
+.target-card.is-open:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lift); }
+.target-card.is-open:has(.target-card__open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.target-card__head { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 2rem; }
+.target-card__title { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: 1rem; font-weight: 600; line-height: 2rem; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.target-card__open { padding: 0; border: none; outline: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.target-card__open::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.target-card__head > :not(.target-card__title) { position: relative; z-index: 2; flex-shrink: 0; margin-right: -0.375rem; }
+.target-card__busy { align-self: center; color: var(--text-tertiary); }
+.target-card__more { margin: 0 0 0.25rem; color: var(--text-tertiary); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.target-card__to { display: grid; gap: 0.25rem; margin: 0.125rem 0 1rem; padding: 0; list-style: none; color: var(--text-secondary); font-size: 0.8125rem; }
+.target-card__to > li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; min-height: 1.25rem; }
+.target-card__to svg { flex-shrink: 0; color: var(--text-tertiary); transition: transform var(--shell-base) var(--shell-ease), color var(--shell-base); }
+.target-card.is-open:hover .target-card__to > li > svg { color: var(--accent); transform: translateX(3px); }
+.target-card__to .mono { min-width: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.target-card__secure { position: relative; z-index: 1; display: inline-flex; }
+.target-card__rest { color: var(--text-tertiary); }
+.target-card__blank { width: 60%; height: 0.75rem; }
+/* Unten verankert: in einer Reihe stehen die Marken auf einer Höhe, egal wie viele Adressen darüber. */
+.target-card__badges { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: auto; }
+.target-card__badges > .badge-status { position: relative; z-index: 1; }
 
 /* Der leere Zustand innerhalb eines Abschnitts. Kein `.empty-state`: der ist
    für eine ganze Seite gebaut und bringt eine Höhe mit, die einen Dialog

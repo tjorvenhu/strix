@@ -11,7 +11,6 @@ export const proxyForms: Dictionary = {
   'Das hat nicht geklappt.': 'That did not work.',
   'Wird entfernt · {phase}': 'Removing · {phase}',
   'Nicht abgebildet: {extras}': 'Not represented: {extras}',
-  'Nicht änderbar. {reason}.': 'Cannot be changed. {reason}.',
   'Nur lesbar': 'Read-only',
   'Port {port}': 'Port {port}',
   'Gewicht': 'Weight',
@@ -23,7 +22,6 @@ export const proxyForms: Dictionary = {
   'Healthcheck': 'Healthcheck',
   'Sitzungsbindung': 'Session persistence',
   'Weiterleitung': 'Redirect',
-  'Backend': 'Backend',
   'Nur Admin-IPs': 'Admin IPs only',
   'Sperren': 'Lock',
   'HAProxy erreicht einen Teil der Ziele nicht': 'HAProxy cannot reach some of the targets',
@@ -62,17 +60,10 @@ export const proxyForms: Dictionary = {
   'Wird eingerichtet': 'Setting up',
   'HAProxy erreicht alle Ziele dieses Eintrags': 'HAProxy reaches all targets of this entry',
   'HAProxy erreicht kein Ziel dieses Eintrags': 'HAProxy reaches no target of this entry',
-  'HAProxy prüft die Ziele. Ihr Zustand ist hier nicht bekannt: kein stats socket in der Konfiguration, kein socat oder kein check auf der server-Zeile.':
-    'HAProxy checks the targets. Their state is not known here: no stats socket in the configuration, no socat, or no check on the server line.',
   'ACL, Weiche oder Backend folgen nicht dem erwarteten Schema': 'ACL, use_backend rule or backend do not follow the expected pattern',
   'Antwort: {name}': 'Response: {name}',
   'Anfrage: {name}': 'Request: {name}',
   'Lange Verbindungen': 'Long connections',
-  'Gesperrt mit Passwort: {domains}. Hier alle Domains öffnen.': 'Locked with password: {domains}. Open all domains here.',
-  'Gesperrt auf {addresses}: {domains}. Hier alle Domains öffnen.': 'Locked to {addresses}: {domains}. Open all domains here.',
-  'Gesperrt mit Passwort. Hier lösen.': 'Locked with password. Unlock here.',
-  'Gesperrt auf {addresses}. Hier lösen.': 'Locked to {addresses}. Unlock here.',
-  'Offen für alle. Hier sperren: auf Admin-IPs oder mit Passwort.': 'Open to everyone. Lock here: to admin IPs or with a password.',
   'Oberfläche von Strix': 'Strix interface',
   'Strix ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.':
     'Strix is reachable through this target ({url}). It cannot be removed.',
@@ -87,31 +78,11 @@ export const proxyForms: Dictionary = {
   'Ein Besucher bleibt über einen Cookie bei dem Ziel, auf dem er gelandet ist. HAProxy setzt ihn selbst und nimmt ihn aus der Anfrage, bevor sie hinten ankommt.':
     'A cookie keeps a visitor on the target they landed on. HAProxy sets it itself and removes it from the request before it reaches the target.',
   'Header': 'Headers',
-  'Weitere Domain: {domain}': 'Additional domain: {domain}',
   '{domains} · Dienst-ID {id}': '{domains} · Service ID {id}',
   'Der Vorgang läuft. Der Fortschritt steht unten rechts.': 'The task is running. Progress is shown at the bottom right.',
-  'Die Domains werden nicht bedient, sondern weitergeschickt': 'The domains are not served but redirected',
-  'Pfad geht mit: /pfad → {to}/pfad': 'Path is kept: /path → {to}/path',
-  'Alles geht auf {to}': 'Everything goes to {to}',
-  'mit Pfad': 'with path',
-  'ohne Pfad': 'without path',
-  'Wohin alles geht, was auf keine Pfad-Regel passt': 'Where everything goes that matches no path rule',
   'kein Backend-Server eingetragen': 'no backend server configured',
-  'Pfad-Regeln zuklappen': 'Collapse path rules',
-  'Pfade, die auf einen anderen Port gehen: {paths}': 'Paths that go to another port: {paths}',
-  'Routen': 'Routes',
-  'Alle Domains öffnen': 'Open all domains',
-  'Statistik dieses Dienstes': 'Statistics of this service',
-  'Nicht entfernbar: Oberfläche von Strix. Die Adresse steht unter Allgemein.':
-    'Cannot be removed: Strix interface. The address is under General.',
-  'Nicht über Strix angelegt: ACL, Weiche oder Backend folgen nicht dem erwarteten Schema':
-    'Not created by Strix: ACL, use_backend rule or backend do not follow the expected pattern',
 
   // Karte einer TCP-Weiterleitung (`StreamCard.tsx`)
-  'HAProxy erreicht alle Ziele dieser Weiterleitung': 'HAProxy reaches all targets of this forward',
-  'HAProxy erreicht kein Ziel dieser Weiterleitung': 'HAProxy reaches no target of this forward',
-  'Der Zustand ist hier nicht bekannt: kein stats socket in der Konfiguration, kein socat oder kein check auf der server-Zeile.':
-    'The state is not known here: no stats socket in the configuration, no socat, or no check on the server line.',
   'Der Abschnitt folgt nicht dem erwarteten Schema': 'The section does not follow the expected pattern',
   'Von überall': 'From anywhere',
   'Keine Absenderliste: der Port nimmt Verbindungen von jeder Adresse an. Was dahinter liegt, ist die einzige Prüfung, die noch stattfindet.':
@@ -123,10 +94,7 @@ export const proxyForms: Dictionary = {
   'TCP-Weiterleitung {id} · Port {port} · Erreichbar von außen nur, wenn der Port auch in der Firewall freigegeben ist':
     'TCP forward {id} · Port {port} · Reachable from outside only if the port is also open in the firewall',
   'Port unbekannt': 'Port unknown',
-  'Wohin die Verbindungen gehen': 'Where the connections go',
   'kein Ziel eingetragen': 'no target configured',
-  'Steht außerhalb der Marker-Blöcke. Wo der Abschnitt anfängt, wäre geraten.':
-    'Outside the marker blocks. Where the section starts would be a guess.',
 
   // TCP-Weiterleitung anlegen und bearbeiten (`StreamFormModal.tsx`)
   'TCP-Weiterleitung „{id}“ ändern': 'Change TCP forward “{id}”',

@@ -372,9 +372,8 @@ a { color: var(--accent); text-decoration: none; }
   gap: var(--gap); align-items: stretch;
 }
 
-.entity-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-
-@media (max-width: 1180px) { .entity-grid.is-three { grid-template-columns: 1fr; } }
+/* Drei kurze Karten: nebeneinander, solange jede 13rem hat, sonst untereinander. */
+.entity-grid.is-three { grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); }
 
 /* Die Karten der Ziele tragen kurze Zeilen (Domain, Adresse, Knöpfe): mit 22rem
    standen auf einem gewöhnlichen Bildschirm zwei breite Spalten mit viel Leere. */
@@ -418,8 +417,8 @@ a { color: var(--accent); text-decoration: none; }
 .entity-card-head { display: flex; align-items: flex-start; gap: 10px; }
 
 .entity-card-icon {
-  width: 34px; height: 34px; border-radius: 50%;
-  background: var(--accent-light); color: var(--accent);
+  /* Nur das Symbol, ohne Kachel dahinter, wie vor jedem Titel einer Karte. */
+  height: 34px; color: var(--accent);
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
 
@@ -452,7 +451,7 @@ a { color: var(--accent); text-decoration: none; }
 
 .entity-card-label {
   font-size: 0.6875rem; color: var(--text-tertiary);
-  text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;
+  font-weight: 500;
 }
 
 .entity-card-value { font-size: 0.8125rem; color: var(--text); min-width: 0; }
@@ -523,7 +522,7 @@ a { color: var(--accent); text-decoration: none; }
 
 .detail-grid dt {
   font-size: 0.6875rem; color: var(--text-tertiary);
-  text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;
+  font-weight: 500;
 }
 
 .detail-grid dd {
@@ -837,8 +836,7 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 
 .form-wizard-icon {
   display: grid; place-items: center; flex-shrink: 0;
-  width: 2.75rem; height: 2.75rem; border-radius: var(--radius-panel);
-  background: var(--accent-glow); color: var(--accent);
+  align-self: flex-start; height: 1.5rem; color: var(--accent);
 }
 
 .form-wizard-titles { flex: 1 1 auto; min-width: 0; }
@@ -984,8 +982,7 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 
 .kind-card-icon {
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  width: 34px; height: 34px; border-radius: var(--radius);
-  background: var(--accent-light); color: var(--accent);
+  height: 1.375rem; color: var(--accent);
 }
 
 .kind-card-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -1022,7 +1019,10 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   display: flex; flex-direction: column; gap: 14px; min-width: 0;
 }
 
-.form-section-head { display: flex; align-items: flex-start; gap: 12px; }
+.form-section-head { display: flex; align-items: flex-start; gap: 0.625rem; }
+
+/* Auf einer Seite ist ein Abschnitt eine Karte wie jede andere. In einem Fenster bleibt er leiser. */
+.app-shell__main .form-columns:not(.modal *) > .form-section { border-radius: var(--radius-card); box-shadow: var(--shadow-raised); }
 
 /* Eine Abschnitts-Überschrift, die zugleich der Schalter zum Aufklappen ist.
    `align-items: center`, weil rechts Anzahl und Pfeil sitzen und links zwei
@@ -1045,23 +1045,16 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 }
 
 .form-section-icon {
-  display: grid; place-items: center; flex-shrink: 0;
-  width: 34px; height: 34px; border-radius: var(--radius);
-  background: var(--accent-glow); color: var(--accent);
+  display: grid; place-items: center; flex-shrink: 0; height: 1.375rem; color: var(--text-secondary);
 }
 
 .form-section-title { font-size: 0.9375rem; font-weight: 600; color: var(--text); }
 
 .form-section-sub { font-size: 0.8125rem; color: var(--text-secondary); margin-top: 2px; }
 
-/* Eine Zeile in einer Liste aus Eingabefeldern (Domains, Ziele, Pfade). Der
-   Rahmen darum ist die Liste, nicht die Zeile — sonst sieht eine Liste aus drei
-   Zeilen aus wie drei Kästen. */
-.form-list {
-  border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--bg-warm);
-  display: flex; flex-direction: column; gap: 8px; padding: 10px;
-}
+/* Eine Liste aus Eingabefeldern (Domains, Ziele, Pfade). Ohne eigenen Rahmen: die Felder
+   haben einen, und die Karte darum auch. */
+.form-list { display: flex; flex-direction: column; gap: 8px; }
 
 .form-list-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
@@ -1085,8 +1078,7 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 /* Die Spaltenüberschrift einer solchen Liste, in der Schreibweise der Tabellen. */
 .form-list-head {
   display: flex; gap: 8px; padding: 0 2px;
-  font-size: 0.6875rem; font-weight: 600; text-transform: uppercase;
-  letter-spacing: 0.05em; color: var(--text-tertiary);
+  font-size: 0.75rem; font-weight: 500; color: var(--text-tertiary);
 }
 
 .form-list-empty { font-size: 0.8125rem; color: var(--text-tertiary); padding: 2px; }
@@ -1225,9 +1217,12 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 /* ── Empty State ── */
 .empty-state {
   text-align: center; padding: 3.5rem 1.5rem;
-  border-radius: var(--radius-card); background: var(--surface-muted);
+  border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface);
   color: var(--text-secondary); font-size: 0.875rem;
 }
+
+/* In einer Karte, einem Fenster oder einer Tabelle ist die der Rahmen. */
+:is(.card, .modal, .sheet, .viz-card, .table-wrap, .entity-card) .empty-state { border: none; background: none; }
 
 .empty-state > svg { margin-bottom: 0.75rem; color: var(--text-tertiary); }
 
@@ -1404,8 +1399,9 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
  * "Offen" / "Behoben" auf derselben Seite. Bewusst kleiner als .page-title und
  * mit Abstand nach oben, damit die zweite Gruppe sichtbar eine zweite ist. */
 .section-title {
-  font-size: 1.25rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em;
-  color: var(--text); margin: 2.5rem 0 1rem;
+  /* So groß wie der Titel einer Karte und nicht größer: eine Zwischenüberschrift steht neben ihnen. */
+  font-size: 1rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em;
+  color: var(--text); margin: 2rem 0 0.75rem;
 }
 
 .section-title:first-of-type { margin-top: 0; }

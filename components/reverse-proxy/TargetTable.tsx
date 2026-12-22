@@ -1,20 +1,14 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Bot, KeyRound, Lock, Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import Select from '@/components/Select';
 import { scopeSlug, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
-import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
-import type { ProxyRow, ScopePage } from './types';
-
-const HEALTH: Record<ServiceHealth, { cls: string; label: string }> = {
-  up: { cls: 'badge-success', label: msgid('Erreichbar') },
-  partial: { cls: 'badge-warning', label: msgid('Teilweise erreichbar') },
-  down: { cls: 'badge-danger', label: msgid('Nicht erreichbar') },
-  unknown: { cls: 'badge-neutral', label: msgid('Nicht geprüft') },
-};
+import { Badge, HEALTH_BADGES } from './TargetCard';
+import { healthBadge, protectionBadges } from './serviceBadges';
+import { isSurface, type ProxyRow, type ScopePage } from './types';
 
 interface Row {
   id: string;
@@ -46,7 +40,9 @@ function serviceRow(service: HaproxyService, health: ServiceHealth): Row {
 
 /** Was sich in dieser Liste zeigen lässt: Ziele und TCP-Weiterleitungen in einer Gruppe. */
 export function managedCount(proxy: ProxyRow): number {
-  return [...proxy.services, ...proxy.streams].filter((entry) => entry.scope !== null).length;
+  return [...proxy.services.filter((service) => !isSurface(proxy, service)), ...proxy.streams].filter(
+    (entry) => entry.scope !== null
+  ).length;
 }
 
 /**
@@ -65,7 +61,7 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
   const all = useMemo<Row[]>(
     () => [
       ...proxy.services
-        .filter((service) => service.scope !== null)
+        .filter((service) => service.scope !== null && !isSurface(proxy, service))
         .map((service) => serviceRow(service, proxy.health[service.id] ?? 'unknown'))
         .sort((a, b) => a.name.localeCompare(b.name, 'de')),
       ...proxy.streams
@@ -138,24 +134,10 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
             const { service } = row;
             const slug = scopeSlug(row.scope);
             const group = groupOf(row);
-            const health = HEALTH[row.health];
-            const locks: ReactNode[] = [];
-            if (service && service.lockedDomains.length > 0) {
-              locks.push(
-                <span key="lock" className="badge-status badge-warning">
-                  {service.passwordLock ? <KeyRound size={12} /> : <Lock size={12} />}
-                  {t(service.passwordLock ? 'Passwort' : 'Nur Admin-IPs')}
-                </span>
-              );
-            }
-            if (service?.botCheck) {
-              locks.push(
-                <span key="bot" className="badge-status badge-neutral">
-                  <Bot size={12} />
-                  {t('Bot-Prüfung')}
-                </span>
-              );
-            }
+            const state = service
+              ? healthBadge(service, row.health, t)
+              : { key: 'health', label: t(HEALTH_BADGES[row.health].label), tone: HEALTH_BADGES[row.health].tone, icon: <span className="dot" /> };
+            const locks = service ? protectionBadges(service, proxy, t) : [];
             return (
               <tr key={row.id}>
                 <td data-label="primary">
@@ -176,17 +158,14 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
                   </span>
                 </td>
                 <td data-label={t('Schutz')}>
-                  {locks.length > 0 ? <span className="target-badges">{locks}</span> : <span className="strix-muted">–</span>}
+                  {locks.length > 0 ? (
+                    <span className="target-badges">{locks.map((badge) => <Badge key={badge.key} badge={badge} />)}</span>
+                  ) : (
+                    <span className="strix-muted">–</span>
+                  )}
                 </td>
                 <td data-label={t('Zustand')}>
-                  {service?.redirect ? (
-                    <span className="badge-status badge-neutral">{t('Weiterleitung')}</span>
-                  ) : (
-                    <span className={`badge-status ${health.cls}`}>
-                      <span className="dot" />
-                      {t(health.label)}
-                    </span>
-                  )}
+                  <Badge badge={state} />
                 </td>
                 {groups.length > 0 && (
                   <td data-label={t('Gruppe')}>

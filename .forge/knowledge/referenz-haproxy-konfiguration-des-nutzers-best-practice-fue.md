@@ -1,25 +1,25 @@
 ---
-title: "Referenz-HAProxy-Konfiguration und was Tyto bewusst anders macht (base-config.ts, Healthcheck, X-Real-IP)"
-summary: "Eine produktiv bewährte haproxy.cfg ist die Vorgabe für die Standardwerte von Tyto. Tabelle der bewussten Abweichungen mit Grund und die Fälle, die als Vorbild gelten. Vor Änderungen an base-config.ts, config.ts oder dem Import lesen."
+title: "Referenz-HAProxy-Konfiguration und was Strix bewusst anders macht (base-config.ts, Healthcheck, X-Real-IP)"
+summary: "Eine produktiv bewährte haproxy.cfg ist die Vorgabe für die Standardwerte von Strix. Tabelle der bewussten Abweichungen mit Grund und die Fälle, die als Vorbild gelten. Vor Änderungen an base-config.ts, config.ts oder dem Import lesen."
 tags: ["haproxy","konvention","reverse-proxy","referenz","entscheidung"]
-updated: "2026-12-22T13:35:34.365Z"
+updated: "2026-12-22T16:17:07.280Z"
 ---
 
 # Referenz-Konfiguration
 
-Entscheidung des Nutzers (November 2026): eine produktiv betriebene, ausgearbeitete haproxy.cfg ist die Vorgabe für die Standardwerte von Tyto. Seit Dezember 2026 geht Tyto an einigen Stellen darüber hinaus, nach heutigem Stand der Empfehlungen. Weicht Tyto für einen Fall ab, der hier vorkommt, steht es in der Tabelle, oder es ist ein Fehler.
+Entscheidung des Nutzers (November 2026): eine produktiv betriebene, ausgearbeitete haproxy.cfg ist die Vorgabe für die Standardwerte von Strix. Seit Dezember 2026 geht Strix an einigen Stellen darüber hinaus, nach heutigem Stand der Empfehlungen. Weicht Strix für einen Fall ab, der hier vorkommt, steht es in der Tabelle, oder es ist ein Fehler.
 
 **Datenschutz:** `.forge/` liegt im öffentlichen Git. Nie die echte Datei, ihre Domains, IPs oder Servernamen hier einfügen.
 
-## Was Tyto bewusst anders macht
+## Was Strix bewusst anders macht
 
-| Zeile | Referenz | Tyto | Grund |
+| Zeile | Referenz | Strix | Grund |
 |---|---|---|---|
 | `daemon` | vorhanden | fehlt | Im Container läuft HAProxy im Vordergrund. |
 | `log stdout format …` | `short` | `raw` | `lib/haproxy-log.ts` setzt den Kopf selbst, `short` brächte `<PRI>` vor jede Zeile. |
 | `default-server init-addr last,libc,none` | fehlt | in `defaults` | Sonst startet HAProxy nicht, wenn ein einziger Zielname nicht auflösbar ist, und alle Ziele fehlen. `unresolved.ts` lädt neu, sobald der Name wieder da ist. Kein `resolvers`: der kennt `/etc/hosts` nicht. |
 | `timeout tunnel 1h`, `timeout client-fin 30s` | nur je Backend bzw. fehlt | in `defaults` | WebSockets trennt HAProxy sonst nach 50 s Stille. |
-| `hard-stop-after 1h` | fehlt | in `global` | Tyto lädt bei jeder Änderung neu, ein offener WebSocket hielte jeden alten Prozess am Leben. |
+| `hard-stop-after 1h` | fehlt | in `global` | Strix lädt bei jeder Änderung neu, ein offener WebSocket hielte jeden alten Prozess am Leben. |
 | `option redispatch` | fehlt | in `defaults` | Bei Ausfall eines Servers geht die Anfrage an den nächsten. |
 | `prefer-client-ciphers` | fehlt | in `ssl-default-bind-options` | Alle angebotenen Verfahren sind stark, das schnellste kennt der Client. |
 | `http-check expect status` | `200-399` | `200-499` | 401, 403 und 404 heißen: das Ziel lebt. Eine Anwendung mit Anmeldung auf `/` bekam sonst 503. Die alte Zeile wird weiter gelesen und beim nächsten Speichern ersetzt. |
@@ -32,7 +32,7 @@ Entscheidung des Nutzers (November 2026): eine produktiv betriebene, ausgearbeit
 
 ## X-Real-IP
 
-HAProxy setzt die Kopfzeile nie von selbst und reicht eine vom Client unverändert durch. Ein Ziel, das sie liest (Vorgabe bei Vaultwarden), glaubt dann dem Aufrufer. Mit `set-header` kommt genau eine mit `src` an, auch wenn der Client zwei schickt (gemessen mit 2.4 bis lts). Je Ziel geht das nicht über die Maske: Kopfzeilen eines Ziels sind fester Text, `%[src]` würde zu `%%[src]` (`readHeaderLine`). Tyto selbst liest `X-Real-IP` nie.
+HAProxy setzt die Kopfzeile nie von selbst und reicht eine vom Client unverändert durch. Ein Ziel, das sie liest (Vorgabe bei Vaultwarden), glaubt dann dem Aufrufer. Mit `set-header` kommt genau eine mit `src` an, auch wenn der Client zwei schickt (gemessen mit 2.4 bis lts). Je Ziel geht das nicht über die Maske: Kopfzeilen eines Ziels sind fester Text, `%[src]` würde zu `%%[src]` (`readHeaderLine`). Strix selbst liest `X-Real-IP` nie.
 
 ## Fälle, die als Vorbild gelten
 

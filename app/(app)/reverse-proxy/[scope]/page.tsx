@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback, use, Suspense } from 'react';
+import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Globe, Plus, Loader2, RefreshCw, X, Search, FolderMinus, ShieldCheck,
+  Globe, Plus, Loader2, X, Search, FolderMinus, ShieldCheck,
 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
@@ -17,7 +18,8 @@ import { startRun } from '@/components/runs/runs';
 import Select from '@/components/Select';
 import { SkeletonTitle, SkeletonCards } from '@/components/Skeleton';
 import { EntityGrid } from '@/components/EntityCard';
-import ServiceCard, { PendingCard } from '@/components/reverse-proxy/ServiceCard';
+import ServiceCard from '@/components/reverse-proxy/ServiceCard';
+import { PendingCard } from '@/components/reverse-proxy/TargetCard';
 import ServiceFormModal from '@/components/reverse-proxy/ServiceFormModal';
 import StreamCard from '@/components/reverse-proxy/StreamCard';
 import StreamFormModal from '@/components/reverse-proxy/StreamFormModal';
@@ -28,6 +30,7 @@ import TargetKindDialog, {
   type TargetKind,
 } from '@/components/reverse-proxy/TargetKindDialog';
 import {
+  isSurface,
   scopePageFor,
   servicesInScope,
   streamsInScope,
@@ -578,7 +581,10 @@ function ScopeView({ slug }: { slug: string }) {
   }
 
   const page = scopePageFor(proxies, slug);
-  const entries = page ? servicesInScope(proxies, page.scope) : [];
+  const all = page ? servicesInScope(proxies, page.scope) : [];
+  const others = all.filter((entry) => !isSurface(entry.proxy, entry.service));
+  // Hierher führt für das Ziel der Oberfläche nur der Knopf unter „Allgemein“: dann ist es das einzige und steht da.
+  const entries = others.length > 0 ? others : all;
   const streamEntries = page ? streamsInScope(proxies, page.scope) : [];
   const placeholders = placeholderRuns(
     pendingRuns,
@@ -653,24 +659,6 @@ function ScopeView({ slug }: { slug: string }) {
     kindFilter && kindFilter !== 'stream'
       ? []
       : streamEntries.filter(({ stream }) => matchesStreamSearch(stream, search));
-  const SECTIONS = [
-    {
-      key: 'offen',
-      title: t('Öffentlich erreichbar'),
-      hint: t('Jede Adresse kommt durch'),
-      items: matches.filter(({ service }) => service.lockedDomains.length === 0),
-    },
-    {
-      key: 'gesperrt',
-      title: t('Gesperrt'),
-      // Teilweise gesperrte stehen hier mit: die Frage, die diese Überschrift
-      // beantwortet, ist „wo greift die Sperre" — und da greift sie. Beide
-      // Arten stehen zusammen: wie gesperrt ist, sagt die Marke auf der Karte.
-      hint: t('Auf Admin-IPs oder mit Passwort, ganz oder für einzelne Domains'),
-      items: matches.filter(({ service }) => service.lockedDomains.length > 0),
-    },
-  ];
-
   /* Für einen Dienst braucht es acme.sh (ohne Zertifikat scheitert `haproxy -c`),
    * für eine TCP-Weiterleitung nicht. Deshalb zwei Zahlen und nicht eine: ohne
    * acme.sh lässt sich ein Port trotzdem durchreichen, und die Auswahl soll das
@@ -789,15 +777,7 @@ function ScopeView({ slug }: { slug: string }) {
               ...TARGET_KINDS.map((k) => ({ value: k, label: t(TARGET_KIND_LABELS[k]) })),
             ]}
           />
-          <button
-            className="btn btn-secondary btn-icon"
-            onClick={refresh}
-            disabled={refreshing}
-            data-tooltip={t('Aktualisieren')}
-            aria-label={t('Aktualisieren')}
-          >
-            {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-          </button>
+          <RefreshButton busy={refreshing} onClick={refresh} />
           {canRemove && (
             <button
               className="btn btn-danger btn-icon"
@@ -881,47 +861,30 @@ function ScopeView({ slug }: { slug: string }) {
           </p>
         </div>
       ) : (
-        /* Gesperrte Einträge stehen unter ihrer eigenen Überschrift. Sie sind
-           die Ausnahme und die Frage, die man an eine solche Liste stellt
-           („was ist eigentlich nicht öffentlich?") — zwischen dreißig offenen
-           verteilt beantwortet sie niemand. */
-        SECTIONS.map(({ key, title, hint, items }) =>
-          items.length === 0 ? null : (
-            <div className="sys-block" key={key}>
-              {SECTIONS.filter((s) => s.items.length > 0).length > 1 && (
-                <div className="section-header">
-                  <h2 className="section-title">
-                    {title}
-                    <span className="section-count">{items.length}</span>
-                  </h2>
-                  <span className="section-hint">{hint}</span>
-                </div>
-              )}
-              <EntityGrid size="compact">
-                {items.map(({ proxy, service }) => {
-                  const run = runForEntry(pendingRuns, service.id);
-                  return (
-                    <ServiceCard
-                      key={`${proxy.$id}:${service.id}`}
-                      proxy={proxy}
-                      service={service}
-                      busy={lockingId === `${proxy.$id}:${service.id}`}
-                      health={proxy.health[service.id] ?? 'unknown'}
-                      pendingPhase={run ? (run.phase ?? msgid('Wird geschrieben')) : null}
-                      // Nur für die Karte, um die es geht: `busy` (das Schloss)
-                      // macht jede Karte kurz „pending", und die dürfte dabei
-                      // nicht rot werden, weil daneben etwas gelöscht wird.
-                      pendingKind={run?.kind ?? 'write'}
-                      fresh={fresh.has(service.id)}
-                      onToggleLock={() => toggleLock(proxy, service)}
-                      onEdit={() => setDialog({ kind: null, edit: { proxy, service } })}
-                      onDelete={() => handleDelete(proxy, service)}
-                    />
-                  );
-                })}
-              </EntityGrid>
-            </div>
-          )
+        // Eine Liste. Wer gesperrt ist, sagt die Marke auf der Karte.
+        matches.length > 0 && (
+          <div className="sys-block">
+            <EntityGrid size="compact">
+              {matches.map(({ proxy, service }) => {
+                const run = runForEntry(pendingRuns, service.id);
+                return (
+                  <ServiceCard
+                    key={`${proxy.$id}:${service.id}`}
+                    proxy={proxy}
+                    service={service}
+                    busy={lockingId === `${proxy.$id}:${service.id}`}
+                    health={proxy.health[service.id] ?? 'unknown'}
+                    pendingPhase={run ? (run.phase ?? msgid('Wird geschrieben')) : null}
+                    pendingKind={run?.kind ?? 'write'}
+                    fresh={fresh.has(service.id)}
+                    onToggleLock={() => toggleLock(proxy, service)}
+                    onEdit={() => setDialog({ kind: null, edit: { proxy, service } })}
+                    onDelete={() => handleDelete(proxy, service)}
+                  />
+                );
+              })}
+            </EntityGrid>
+          </div>
         )
       )}
 

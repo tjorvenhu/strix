@@ -1,21 +1,21 @@
 ---
-title: "Tyto lokal ansehen: echter Stack oder Dev-Server, Testkonto, Testdaten, TOTP, Assistent, bekannte rote Tests"
+title: "Strix lokal ansehen: echter Stack oder Dev-Server, Testkonto, Testdaten, TOTP, Assistent, bekannte rote Tests"
 summary: "Wann der echte Stack (docker-compose.dev.yml) und wann der Dev-Server reicht, wie man ohne Passwort, HAProxy, psql oder Handy an Konto, Ziele, Statistik, Assistent und zweiten Faktor kommt, und welche Tests unter Windows und macOS immer scheitern."
 tags: ["dev-umgebung","vorschau","tests","ablauf","stolperfalle"]
-updated: "2026-12-22T13:34:00.871Z"
+updated: "2026-12-22T16:15:59.330Z"
 ---
 
-# Tyto lokal ansehen
+# Strix lokal ansehen
 
 Der Dev-Server reicht für alles, was nur die Datenbank braucht. Sobald Ziele, Zertifikate oder Läufe zu sehen sein sollen, den echten Stack nehmen: `/etc/haproxy` ist fest verdrahtet, ohne HAProxy zeigen diese Seiten nur den Fehlerzustand.
 
 ## Echter Stack (Docker Desktop)
 
-1. `docker compose -f docker-compose.dev.yml up -d --build tyto`, danach IMMER `… up -d --force-recreate haproxy`: HAProxy teilt sich das Netz des neu angelegten Containers und hängt sonst am alten. Oberfläche auf 7080, HAProxy auf 8080 und 8443. `scripts/verify/compose.yml` belegt dieselben Ports: nie beide zugleich.
-2. Ziele: ein Skript mit `renderBaseConfig`, `addScope`, `addService` unter `scripts/` (nicht committen), mit `pnpm exec tsx` laufen lassen, die Datei per `docker cp` nach `/etc/haproxy/haproxy.cfg`, ein selbst signiertes `*.example.test` nach `/etc/haproxy/certs/`, dann `tyto-reload` im Container. Aufruf: `curl -sk --resolve shop.example.test:8443:127.0.0.1 https://shop.example.test:8443/`.
-3. Datenbank: `docker exec tyto-dev-postgres psql -U tyto -d tyto`.
+1. `docker compose -f docker-compose.dev.yml up -d --build strix`, danach IMMER `… up -d --force-recreate haproxy`: HAProxy teilt sich das Netz des neu angelegten Containers und hängt sonst am alten. Oberfläche auf 7080, HAProxy auf 8080 und 8443. `scripts/verify/compose.yml` belegt dieselben Ports: nie beide zugleich.
+2. Ziele: ein Skript mit `renderBaseConfig`, `addScope`, `addService` unter `scripts/` (nicht committen), mit `pnpm exec tsx` laufen lassen, die Datei per `docker cp` nach `/etc/haproxy/haproxy.cfg`, ein selbst signiertes `*.example.test` nach `/etc/haproxy/certs/`, dann `strix-reload` im Container. Aufruf: `curl -sk --resolve shop.example.test:8443:127.0.0.1 https://shop.example.test:8443/`.
+3. Datenbank: `docker exec strix-dev-postgres psql -U strix -d strix`.
 4. Git Bash: `MSYS_NO_PATHCONV=1` für Container-Pfade, dann aber kein `-o /dev/null` bei curl. Das Abbild `haproxy` liest ohne `-f` unter `/usr/local/etc/haproxy`.
-5. Die Vorschau teilt Cookies zwischen `localhost:3000` und `localhost:7080` (auch `tyto-theme`).
+5. Die Vorschau teilt Cookies zwischen `localhost:3000` und `localhost:7080` (auch `strix-theme`).
 
 ## Dev-Server
 
@@ -25,7 +25,7 @@ Der Dev-Server reicht für alles, was nur die Datenbank braucht. Sobald Ziele, Z
 
 ## Konto ohne Passwort
 
-Ein Wegwerf-Konto in die Datenbank schreiben: `auth_users` (`id, name, email, email_verified`) und `auth_accounts` (`provider_id = 'credential'`, `account_id = user_id`, `password` aus `hashPassword` in `bin/admin-password.mjs`). Danach die Zeile in `auth_users` löschen, die anderen gehen mit. `tyto-admin reset-password` dafür nicht nehmen: es beendet die Sitzungen des echten Testkontos.
+Ein Wegwerf-Konto in die Datenbank schreiben: `auth_users` (`id, name, email, email_verified`) und `auth_accounts` (`provider_id = 'credential'`, `account_id = user_id`, `password` aus `hashPassword` in `bin/admin-password.mjs`). Danach die Zeile in `auth_users` löschen, die anderen gehen mit. `strix-admin reset-password` dafür nicht nehmen: es beendet die Sitzungen des echten Testkontos.
 
 Die Sperre nach fünf Anmeldungen in 15 Minuten zählt auch gelungene: `rate-limit.json` im Datenordner löschen und neu starten.
 
