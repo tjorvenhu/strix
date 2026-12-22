@@ -1,27 +1,27 @@
 ---
-title: "HAPM: öffentliches Repository (Kennungen auf der Platte, Marke, Veröffentlichung über GHCR und install.sh)"
-summary: "Was im öffentlichen Repository nicht stehen darf, welche Kennungen in haproxy.cfg und auf der Platte feststehen, woraus das Logo besteht und wie Abbild und Installation entstehen."
+title: "Tyto (früher HAPM): Name, Kennungen auf der Platte, Logo, Veröffentlichung über GHCR und install.sh"
+summary: "Seit Dezember 2026 heißt das Produkt Tyto. Welche Kennungen weiter hapm heißen, woraus das Logo entsteht, was nicht ins öffentliche Repository gehört und wie Abbild und Installation entstehen."
 tags: ["entscheidung","build","ui","veröffentlichung"]
-updated: "2026-11-25T17:48:09.784Z"
+updated: "2026-12-22T11:34:43.182Z"
 ---
 
-Stand 2026-11-25. HAPM ist ein öffentliches Werkzeug (github.com/tjorvenhu/HAPM, Abbild ghcr.io/tjorvenhu/hapm). `.forge/knowledge` wird mit eingecheckt.
+# Tyto (früher HAPM)
+
+Der Nutzer wollte im Dezember 2026 einen eigenen Namen, ein neues Logo und ein dichteres Design mit hell und dunkel. Tyto ist die Gattung der Schleiereule. Texte sagen Tyto, Kennungen bleiben hapm: bestehende Installationen sollen ohne Umzug weiterlaufen.
+
+## Was weiter hapm heißt (nie umbenennen)
+- In haproxy.cfg und auf der Platte: Cookie `HAPMSRV`, `hapm_lock_<id>`, `/etc/haproxy/hapm-*`, `.hapm-original`, `# hapm-app:`, Backend `hapm_bans`, Cookie `hapm_bot`, der Kopfkommentar „verwaltet von HAPM", die Marke `# CrowdSec: Verbindung zum Bouncer (HAPM)`.
+- Die Gruppe `HAPM` (`SETUP_SCOPE`), Container `hapm*`, Abbild `ghcr.io/tjorvenhu/hapm`, `HAPM_*` in der Umgebung, Token-Präfix `hapm_`, MCP-Name `hapm`.
+- CEF-Kopf und User-Agent der SIEM-Weiterleitung (`HAPM|HAPM`): Filter beim Empfänger hängen daran. Kommentar `HAPM` an DNS-Einträgen.
+
+## Logo
+Drei Zeichnungen in `assets/brand/build.mjs` (Schild mit Eulengesicht, Augen und Schnabel, Schriftzug). `node assets/brand/build.mjs` schreibt alle Fassungen: `public/tyto-*`, Favicons, Mail-PNG und `ui/static/logo.ts`. Danach sind die Prüfsummen der Standard-Fehlerseiten neu: `tests/haproxy/page-design.test.ts` und ein weiterer Block in `lib/haproxy/page-history.ts` (alte Zahlen bleiben, sonst zieht Tyto bestehende Fehlerseiten nicht nach).
 
 ## Was nicht ins Repository gehört (auch nicht in `.forge/knowledge`)
-- Keine Namen von Vorgängerprojekten, Firmen, Paketen, aus denen Code stammt, oder Kunden. Kommentare und Doku begründen den Code aus sich selbst.
-- Keine persönlichen Angaben: keine echten Domains, IPs, Servernamen, Mailadressen, lokalen Pfade mit Benutzernamen. In Beispielen `example.org`/`example.com`/`example.net`, `10.0.0.x`, `<repo>`.
-- `ui/` und `lib/auth/core/` sind Code von HAPM: keine Abhängigkeit, kein `vendor/`, kein Token zum Bauen.
+- Keine Namen von Vorgängerprojekten, Firmen oder Kunden, keine echten Domains, IPs, Servernamen, Mailadressen, lokalen Pfade mit Benutzernamen. Beispiele: `example.org`, `10.0.0.x`, `<repo>`.
+- `ui/` und `lib/auth/core/` sind eigener Code: kein `vendor/`, kein Token zum Bauen.
 
-## Kennungen, die feststehen
-- In `haproxy.cfg` und auf der Platte: Cookie `HAPMSRV`, `hapm_lock_<id>` und Feld `hapm_lock_password`, `/etc/haproxy/hapm-lock`, `.hapm-original`/`.hapm-previous`, `haproxy.cfg.hapm-new`, `.hapm-removing`. Nie umbenennen: bestehende Konfigurationen hängen daran. Passwortsperren mit anderem Präfix erkennt HAPM nicht, sie sind dann nur lesbar.
-- Im Code: `createAuth`/`AuthInstance`/`AuthOptions`, `HAPM_SEP`, `HAPM_STDIN_EOF`, Token-Präfix `hapm_`, `MailSender` (der Fuß der Mails nennt die Installation, keine Firma).
-- Testdaten: reservierte Domains (`example.org`, `example.net`), Gruppe `INTERN`/`KUNDEN`.
-
-## Marke
-Logo-Vorlage `assets/brand/hapm-logo-original.png`. Daraus nachgezeichnet (mit `sharp` und `potrace` in einem Wegwerf-Ordner): `public/hapm-logo.svg`, `-white.svg`, `hapm-mark.svg`, Favicons, `public/email/hapm-logo*.png` (284 x 56). Im Code: `ui/primitives/Logo.tsx`, `ui/static/logo.ts` (Text für Fehlerseiten, `tests/ui/static-logo.test.ts` vergleicht), `ui/mail/layout.ts`. Farben: `#044b39`, `#35826a`, Schrift `#042d20`. Das Logo steht mittig über der Seitenleiste, die Anmeldeseite zeigt nur das Logo.
-
-## Veröffentlichung und Installation
-- `.github/workflows/image.yml`: Push auf `main` prüft (mit Postgres als Dienst) und baut `ghcr.io/tjorvenhu/hapm:latest` für amd64 und arm64, ein Tag `v*` zusätzlich die Versionsnummern. Ein neues GHCR-Paket ist zuerst privat und muss einmal auf „Public" gestellt werden.
-- `install.sh`: installiert Docker (Debian, Ubuntu), holt `docker-compose.yml` nach `/opt/hapm`, startet. Einzelheiten im Eintrag zu Datenordner und install.sh.
-- Eine frische Installation hat KEINE Gruppe. Die Oberfläche fordert dazu auf, eine anzulegen (`firstScopeAnchor` in `lib/haproxy/config.ts`).
-- Offen (Stand dieses Eintrags): eine Lizenz ist noch nicht gewählt, es gibt keine `LICENSE`.
+## Veröffentlichung
+- `.github/workflows/image.yml`: ein Push auf `main` prüft und baut `ghcr.io/tjorvenhu/hapm:latest` (amd64, arm64). Installationen auf `latest` bieten das danach als Update an. Größere Umbauten deshalb erst auf einem Branch.
+- `install.sh` siehe Eintrag zu Datenordner und install.sh.
+- Eine frische Installation hat keine Gruppe (`firstScopeAnchor` in `lib/haproxy/config.ts`).
