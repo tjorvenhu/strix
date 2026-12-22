@@ -39,6 +39,7 @@ export function RunRing({
   return (
     <span className={['run-ring', `run-ring--${tone}`, large ? 'run-ring--large' : ''].join(' ')} aria-hidden="true">
       <svg viewBox="0 0 48 48" className="run-ring__svg">
+        <circle className="run-ring__disc" cx="24" cy="24" r="15" />
         <circle className="run-ring__track" cx="24" cy="24" r={RADIUS} />
         <circle
           className="run-ring__bar"

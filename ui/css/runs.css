@@ -58,14 +58,16 @@
 .run-ring--warning { color: var(--warning); }
 .run-ring--error { color: var(--danger); }
 
-/* Ein Leuchten dahinter, solange es läuft, und ein Ring, der beim Ankommen hinausgeht. */
-.run-ring::before, .run-ring::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
-.run-ring::before { inset: 12%; background: currentColor; opacity: 0.12; }
-.run-ring--running::before { animation: run-glow 2s ease-in-out infinite; }
-.run-ring--success::after { inset: 6%; border: 2px solid currentColor; opacity: 0; animation: run-burst 700ms var(--shell-ease); }
+/* Die Scheibe im Ring atmet, solange es läuft. Sie steht in derselben Grafik wie er: als
+   eigenes Element rundete der Browser ihre Ränder einzeln, und sie saß neben der Mitte. */
+.run-ring__disc { fill: currentColor; opacity: 0.12; transform-origin: 24px 24px; }
+.run-ring--running .run-ring__disc { animation: run-breathe 2s ease-in-out infinite; }
+
+/* Ein Ring, der beim Ankommen hinausgeht. */
+.run-ring--success::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; border: 2px solid currentColor; opacity: 0; animation: run-burst 700ms var(--shell-ease); }
 .run-ring--error { animation: run-shake 420ms var(--shell-ease); }
 
-@keyframes run-glow { 50% { opacity: 0.24; transform: scale(1.12); } }
+@keyframes run-breathe { 50% { opacity: 0.22; transform: scale(1.08); } }
 @keyframes run-burst { from { opacity: 0.7; transform: scale(0.9); } to { opacity: 0; transform: scale(1.7); } }
 @keyframes run-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
