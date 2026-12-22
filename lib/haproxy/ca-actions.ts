@@ -16,7 +16,9 @@ import { ApiError } from '../api';
 import { logAudit } from '../audit';
 import { localServer } from '../helpers';
 import { germanText, type Params, type Translatable } from '../i18n/translate';
+import { getSettings } from '../settings';
 import { scopeSlug } from './config';
+import { surfaceTarget } from './protected';
 import {
   CA_WARN_DAYS,
   caDaysLeft,
@@ -41,7 +43,7 @@ export interface CaActor {
 /** Ein Ziel, das gegen die Zertifizierungsstelle prüft, mit dem, was ein Link zu ihm braucht. */
 export interface CaUser {
   id: string;
-  /** `null`: der Eintrag liegt außerhalb aller Gruppen und hat keine Seite. */
+  /** `null`: der Eintrag liegt außerhalb aller Gruppen und hat keine Seite, oder über ihn ist Strix selbst erreichbar. */
   slug: string | null;
 }
 
@@ -69,6 +71,7 @@ export async function listCertificateAuthorities(t: Translate): Promise<CaList> 
       return { warnDays: CA_WARN_DAYS, authorities: [], error: t('Der Ordner der Zertifizierungsstellen ist nicht lesbar.') };
     }
     const now = Date.now();
+    const surface = surfaceTarget(probe.services, { publicUrl: (await getSettings()).publicUrl });
     return {
       warnDays: CA_WARN_DAYS,
       authorities: authorities.map((ca) => ({
@@ -76,7 +79,7 @@ export async function listCertificateAuthorities(t: Translate): Promise<CaList> 
         daysLeft: caDaysLeft(ca, now),
         usedBy: caUsers(ca.name, probe.services).map((service) => ({
           id: service.id,
-          slug: service.scope ? scopeSlug(service.scope) : null,
+          slug: service.scope && service.id !== surface?.serviceId ? scopeSlug(service.scope) : null,
         })),
       })),
       error: null,

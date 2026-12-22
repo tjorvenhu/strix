@@ -13,8 +13,9 @@ import {
   type DomainMatch,
 } from '@/lib/dns/zones';
 import type { DnsRecord } from '@/lib/dns/records';
+import { getSettings } from '@/lib/settings';
 import { checkDomainAddress } from '@/lib/setup/address';
-import type { DnsZone } from '@/lib/types';
+import type { DnsZone, Exposure } from '@/lib/types';
 
 /**
  * Liegt diese Domain in einer verwalteten Zone, und steht der Eintrag schon?
@@ -39,10 +40,13 @@ import type { DnsZone } from '@/lib/types';
  * Worauf die Domain auflöst, gefragt aus diesem Container und damit über
  * denselben Resolver, den auch der Server hat. Läuft neben dem Lesen der Zone
  * und nicht danach. Eine Wildcard hat keine eigene Adresse.
+ *
+ * Mit der Art der Installation: aus dem Internet zählt auch die öffentliche Adresse des
+ * Anschlusses als eigene, die der Server hinter einem Router nicht selbst trägt.
  */
-async function resolutionOf(domain: string): Promise<DomainMatch['resolution']> {
+async function resolutionOf(domain: string, exposure: Exposure): Promise<DomainMatch['resolution']> {
   if (domain.startsWith('*.')) return null;
-  const check = await checkDomainAddress(domain);
+  const check = await checkDomainAddress(domain, exposure);
   return { addresses: check.resolved, verdict: check.verdict };
 }
 
@@ -61,7 +65,7 @@ export async function GET(request: Request) {
     if (domains.length === 0) return ok([] as DomainMatch[]);
     const { t, locale } = await getT();
 
-    const zones = await listZoneRows();
+    const [zones, { exposure }] = await Promise.all([listZoneRows(), getSettings()]);
     // Ein Lesevorgang je Zone, nicht je Domain: drei Subdomains derselben Zone
     // sind eine Abfrage.
     const cache = new Map<string, Promise<DnsRecord[]>>();
@@ -78,7 +82,7 @@ export async function GET(request: Request) {
 
     const matches: DomainMatch[] = await Promise.all(
       domains.map(async (domain) => {
-        const resolution = resolutionOf(domain);
+        const resolution = resolutionOf(domain, exposure);
         const zone = matchZone(domain, zones);
         if (!zone) {
           return { domain, zone: null, plan: null, blocked: null, existing: null, error: null, resolution: await resolution };

@@ -798,7 +798,7 @@ export default function ServiceFormModal({
       case 'matches':
         return t('Zeigt auf {addresses}, diesen Server.', { addresses });
       case 'elsewhere':
-        return t('Zeigt auf {addresses}. Das ist keine Adresse dieses Servers.', { addresses });
+        return t('Zeigt auf {addresses}. Diese Adresse trägt der Server nicht selbst. Hinter einem Router kann das stimmen.', { addresses });
       case 'unresolved':
         return match.zone && match.plan && !match.existing && !match.error
           ? t('Löst noch nicht auf.')

@@ -8,6 +8,7 @@ import { removeCertificate } from '@/lib/haproxy/certificate-actions';
 import { certificateKeepers, certificateUse, pemFileName, type AcmeCertificate } from '@/lib/haproxy/certs';
 import { inspectUpload, isPemFileName, servedFiles, type UploadedCertificate } from '@/lib/haproxy/cert-upload';
 import { scopeSlug, type HaproxyService } from '@/lib/haproxy/config';
+import { surfaceTarget } from '@/lib/haproxy/protected';
 import { localServer } from '@/lib/helpers';
 import { getSettings } from '@/lib/settings';
 import type { CertificateSource } from '@/lib/types';
@@ -37,7 +38,8 @@ import type { CertificateSource } from '@/lib/types';
  * Ein Dienst, der dieses Zertifikat benutzt, mit dem, was ein Link zu ihm
  * braucht. Der Adressteil kommt von `scopeSlug`, der einen Stelle, die aus
  * einem Marker-Namen einen Pfad macht. `null`: der Eintrag liegt außerhalb
- * aller Marker und hat keine Seite.
+ * aller Marker und hat keine Seite, oder es ist das Ziel, über das Strix selbst
+ * erreichbar ist: das wird unter „Allgemein“ geändert und nicht von hier aus.
  */
 interface CertificateUser {
   id: string;
@@ -84,14 +86,15 @@ interface ProxyCertificates {
  */
 function usersByFile(
   files: ReturnType<typeof servedFiles>,
-  services: HaproxyService[]
+  services: HaproxyService[],
+  surfaceId: string | null
 ): (file: string) => CertificateUser[] {
   const use = certificateUse(files, services);
   return (file) => {
     const served = files.find((entry) => entry.file === file);
     return (served ? (use.get(served) ?? []) : []).map((service) => ({
       id: service.id,
-      slug: service.scope ? scopeSlug(service.scope) : null,
+      slug: service.scope && service.id !== surfaceId ? scopeSlug(service.scope) : null,
     }));
   };
 }
@@ -100,7 +103,7 @@ export async function GET() {
   try {
     await requireSession();
     const { t } = await getT();
-    const { certificateSource } = await getSettings();
+    const { certificateSource, publicUrl } = await getSettings();
     const server = localServer();
     const base = { $id: server.$id, name: server.name, host: server.host, source: certificateSource };
 
@@ -110,7 +113,7 @@ export async function GET() {
       const [probe, inventory] = await Promise.all([probeProxy(server), readCertificateInventory(server)]);
       const acme = probe.acmeReady ? inventory.acme : [];
       const files = servedFiles(acme, inventory.uploaded, inventory.deployed);
-      const usersOf = usersByFile(files, probe.services);
+      const usersOf = usersByFile(files, probe.services, surfaceTarget(probe.services, { publicUrl })?.serviceId ?? null);
       row = {
         ...base,
         acmeReady: probe.acmeReady,

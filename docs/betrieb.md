@@ -1345,7 +1345,7 @@ Dokumentation von Docker zusammengestellt (Stand Dezember 2026). Die Weiterleitu
 
 | Ziel | Port | Wofür | Nötig |
 |---|---|---|---|
-| `api.ipify.org`, sonst `ipv4.icanhazip.com` | 443 | Vorschlag für den DNS-Eintrag der Oberfläche: unter welcher Adresse der Server von außen gesehen wird | nein |
+| `api.ipify.org`, sonst `ipv4.icanhazip.com` | 443 | Unter welcher Adresse der Server von außen gesehen wird: Vorschlag für den DNS-Eintrag der Oberfläche, und ob eine Domain im Dialog eines Ziels auf diesen Anschluss zeigt. Nur bei einer Installation aus dem Internet ohne eigene öffentliche Adresse | nein |
 
 Gefragt wird nur bei einer Installation aus dem Internet, deren Schnittstellen
 keine öffentliche IPv4-Adresse tragen, und nur im Assistenten und beim Ändern der

@@ -13,7 +13,8 @@ import { isPublicAddress } from './rules';
  *
  * Gefragt wird nur, wenn es nötig ist (`recordAddresses` in `address.ts`): bei
  * einer Installation aus dem Internet ohne öffentliche Adresse an einer
- * Schnittstelle, im Assistenten und beim Ändern der Adresse. Die Ziele stehen
+ * Schnittstelle, im Assistenten, beim Ändern der Adresse und wenn der Dialog eines Ziels prüft,
+ * worauf eine Domain zeigt. Die Ziele stehen
  * in `docs/betrieb.md`, „Ausgehende Verbindungen". Scheitert die Frage (keine
  * Freigabe in der Firewall), gibt es keinen Vorschlag, und die Seite sagt das.
  */

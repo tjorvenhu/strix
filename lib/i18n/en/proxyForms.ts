@@ -210,7 +210,7 @@ export const proxyForms: Dictionary = {
   'Legt {fqdn} als CNAME auf {zone} an.': 'Creates {fqdn} as a CNAME to {zone}.',
   'DNS-Eintrag für {domain}': 'DNS record for {domain}',
   'Zeigt auf {addresses}, diesen Server.': 'Points to {addresses}, this server.',
-  'Zeigt auf {addresses}. Das ist keine Adresse dieses Servers.': 'Points to {addresses}. That is not an address of this server.',
+  'Zeigt auf {addresses}. Diese Adresse trägt der Server nicht selbst. Hinter einem Router kann das stimmen.': 'Points to {addresses}. The server does not hold that address itself. Behind a router this can be correct.',
   'Löst noch nicht auf. Der DNS-Eintrag fehlt.': 'Does not resolve yet. The DNS record is missing.',
   'Die DNS-Abfrage ist gescheitert.': 'The DNS lookup failed.',
   'DNS wird abgefragt…': 'Looking up DNS…',
