@@ -4,10 +4,10 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Bot, KeyRound, Lock, Search } from 'lucide-react';
 import Select from '@/components/Select';
-import { scopeLabel, scopeSlug, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import { scopeSlug, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
-import type { ProxyRow } from './types';
+import type { ProxyRow, ScopePage } from './types';
 
 const HEALTH: Record<ServiceHealth, { cls: string; label: string }> = {
   up: { cls: 'badge-success', label: msgid('Erreichbar') },
@@ -54,9 +54,10 @@ export function managedCount(proxy: ProxyRow): number {
  * Domain", ohne vorher die Gruppe zu kennen. Bearbeitet wird auf der Seite der
  * Gruppe, dorthin führt jede Zeile (`?dienst=`).
  *
- * `groups`: Spalte und Auswahl der Gruppe, nur wenn es mehrere gibt.
+ * `groups`: Spalte und Auswahl der Gruppe, aus `visibleGroups`. Ein Ziel in einer anderen Gruppe
+ * (das der Oberfläche) steht ohne sie da.
  */
-export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups: boolean }) {
+export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups: ScopePage[] }) {
   const { t, plural } = useT();
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState('');
@@ -86,12 +87,12 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
   const needle = query.trim().toLowerCase();
   const rows = all.filter(
     (row) =>
-      (!scope || row.scope === scope) &&
+      (!scope || row.scope.toUpperCase() === scope.toUpperCase()) &&
       (!needle || [row.name, row.destination, ...row.otherNames].some((text) => text.toLowerCase().includes(needle)))
   );
 
   if (all.length === 0) return null;
-  const scopes = [...new Set(all.map((row) => row.scope))];
+  const groupOf = (row: Row) => groups.find((group) => group.scope.toUpperCase() === row.scope.toUpperCase());
 
   return (
     <section className="table-wrap sys-block">
@@ -106,14 +107,14 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
             aria-label={t('Domain oder Ziel suchen')}
           />
         </label>
-        {groups && scopes.length > 1 && (
+        {groups.length > 1 && (
           <div className="target-tools__scope">
             <Select
               value={scope}
               onChange={setScope}
               options={[
                 { value: '', label: t('Alle Gruppen') },
-                ...scopes.map((name) => ({ value: name, label: scopeLabel(name) })),
+                ...groups.map((group) => ({ value: group.scope, label: group.title })),
               ]}
             />
           </div>
@@ -129,13 +130,14 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
             <th>{t('Leitet an')}</th>
             <th>{t('Schutz')}</th>
             <th>{t('Zustand')}</th>
-            {groups && <th>{t('Gruppe')}</th>}
+            {groups.length > 0 && <th>{t('Gruppe')}</th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
             const { service } = row;
             const slug = scopeSlug(row.scope);
+            const group = groupOf(row);
             const health = HEALTH[row.health];
             const locks: ReactNode[] = [];
             if (service && service.lockedDomains.length > 0) {
@@ -186,9 +188,9 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
                     </span>
                   )}
                 </td>
-                {groups && (
+                {groups.length > 0 && (
                   <td data-label={t('Gruppe')}>
-                    <Link href={`/reverse-proxy/${slug}`}>{scopeLabel(row.scope)}</Link>
+                    {group ? <Link href={`/reverse-proxy/${slug}`}>{group.title}</Link> : <span className="tyto-muted">–</span>}
                   </td>
                 )}
               </tr>

@@ -115,6 +115,25 @@ export function scopePages(proxies: ProxyRow[]): ScopePage[] {
   return [...pages.values()];
 }
 
+/** Die Gruppe, die „Ziel anlegen“ selbst anlegt, wenn es noch keine gibt. */
+export const DEFAULT_SCOPE = 'STANDARD';
+
+/**
+ * Die Gruppen, von denen die Seite „Ziele“ spricht: leer heißt, sie nennt keine.
+ *
+ * Die Gruppe der Oberfläche gehört nicht dazu, sie ist Tytos eigene Sache. Liegt in ihr noch
+ * anderes, bleibt sie stehen: sonst fände niemand dessen Gruppe. Gibt es daneben nur
+ * `DEFAULT_SCOPE`, hat noch niemand eine angelegt. Eine einzelne Gruppe mit eigenem Namen
+ * zählt dagegen: wer sie angelegt hat, sucht sie auch.
+ */
+export function visibleGroups(proxies: ProxyRow[]): ScopePage[] {
+  const groups = scopePages(proxies).filter(
+    (page) =>
+      !page.surface || servicesInScope(proxies, page.scope).length + streamsInScope(proxies, page.scope).length > 1
+  );
+  return groups.length > 1 || groups.some((page) => page.scope.toUpperCase() !== DEFAULT_SCOPE) ? groups : [];
+}
+
 export function scopePageFor(proxies: ProxyRow[], slug: string): ScopePage | undefined {
   return scopePages(proxies).find((page) => page.slug === slug);
 }

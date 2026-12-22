@@ -441,6 +441,16 @@ export function staticPasswordForm(form: {
  * die Seite steht unter fremden Domains, und was es dort gibt, weiß sie nicht.
  */
 
+/**
+ * „Zurück", sichtbar nur, wenn der Besucher von einer anderen Seite derselben Domain kam.
+ * Wer die Adresse eingetippt hat oder an der ganzen Domain keinen Zugriff hat, landete
+ * damit wieder auf derselben Fehlerseite. Ohne JavaScript bleibt er weg.
+ */
+const BACK_LINK =
+  `<a class="link" href="/" style="display:none" onclick="history.back();return false">${say(both(msgid("Zurück")))}</a>` +
+  '<script>(function(d,l,r){if(r.indexOf(l.origin+"/")===0&&r!==l.href.split("#")[0])' +
+  'd.querySelector(".link").style.display=""})(document,location,document.referrer)</script>'
+
 export interface ErrorPageText {
   title: string
   text: string
@@ -571,8 +581,7 @@ export function renderErrorPage(
           : action === "home"
             ? staticButton(both(msgid("Zur Startseite")), "/", ICON_HOME)
             : "") +
-        /* „Zurück" heißt zurück: mit JavaScript die vorige Seite, ohne die Startseite. */
-        `<a class="link" href="/" onclick="if(history.length>1){history.back();return false}">${say(both(msgid("Zurück")))}</a>`,
+        BACK_LINK,
     },
     theme,
   )

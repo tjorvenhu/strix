@@ -425,7 +425,9 @@ Aus `TYTO`, der Gruppe der Einrichtung, wird so „Tyto". Der Adressteil ist kle
 (`base-config.ts`) bringt keine mit. Ohne Gruppe lässt sich kein Ziel anlegen, aber
 danach fragt die Oberfläche nicht: „Ziel anlegen“ legt die erste mit an
 (`NewTargetButton.tsx`, `STANDARD`). Karten, Spalte und Auswahl der Gruppen erscheinen
-erst, wenn es mehrere gibt.
+erst, wenn jemand selbst eine angelegt hat (`visibleGroups`). `STANDARD` allein zählt
+nicht, und die Gruppe der Oberfläche steht dort nie, solange nur deren Ziel darin liegt. Eine einzelne eigene Gruppe zählt: sie nur ab zwei zu zeigen,
+sah nach einem Update aus, als wäre sie weg.
 
 **Ein neues Ziel ist zwei Felder:** Domain und „Leitet an“ (`simple` in
 `ServiceFormModal.tsx`). `https://…` im zweiten Feld stellt HTTPS zum Ziel mit ein.
@@ -1976,7 +1978,9 @@ die Vorschau, darunter welche Fehlerdateien die Konfiguration nennt und ein
 Knopf, der sie auf den Stand des gespeicherten Designs bringt
 (`lib/haproxy/error-pages.ts`, `ErrorPagesPanel`). Der Aufbau kommt aus
 `ui/static/page.ts` (`renderErrorPage`): dieselbe Karte wie die Anmeldung, mit
-Logo, Code, Überschrift, Satz, Knopf, „Zurück“ und Umschalter der Sprache.
+Logo, Code, Überschrift, Satz, Knopf und Umschalter der Sprache. „Zurück“ erscheint
+nur, wenn der Besucher von einer anderen Seite derselben Domain kam (`BACK_LINK`):
+sonst führte es auf dieselbe Fehlerseite.
 Passwortabfrage und Bot-Prüfung sind dieselbe Karte mit anderem Inhalt.
 
 **Beide Sprachen stehen in jeder Seite** (`both`, `say`). Zwei Auswahlknöpfe

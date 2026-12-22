@@ -25,7 +25,7 @@ import type { PageBrand } from '@/lib/haproxy/page-brand';
  *
  * Die Seite bringt ihr eigenes `<style>` mit und würde sonst die Oberfläche
  * umfärben. Das leere `sandbox` nimmt ihr außerdem alles, was sie hier nicht
- * braucht: Skripte (das `onclick` von „Zurück"), das Abschicken des Formulars,
+ * braucht: Skripte (sie blenden „Zurück" ein), das Abschicken des Formulars,
  * den Zugriff auf die Sitzung. `srcDoc` und kein Verweis auf eine Route: der
  * Entwurf ist noch nirgends gespeichert, und die CSP der Oberfläche
  * (`next.config.ts`) erlaubt ein solches Dokument samt eingebettetem Logo

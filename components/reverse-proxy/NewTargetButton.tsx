@@ -10,9 +10,7 @@ import { errorText } from '@/components/errorText';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { useT } from '@/lib/i18n/react';
 import { scopeSlug } from '@/lib/haproxy/config';
-
-/** Die Gruppe für den, der noch keine angelegt hat: in der Oberfläche „Standard“. */
-const DEFAULT_SCOPE = 'STANDARD';
+import { DEFAULT_SCOPE } from './types';
 
 /**
  * „Ziel anlegen“. Jedes Ziel gehört in eine Gruppe, aber danach fragt der Knopf nur, wenn

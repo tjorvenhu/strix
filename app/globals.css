@@ -369,8 +369,9 @@ button.sys-back:hover { color: var(--accent-hover); }
 .target-tools__count { margin-left: auto; padding-right: 0.375rem; color: var(--text-tertiary); font-size: 0.75rem; }
 .target-name { margin-right: 0.5rem; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .target-name:hover { color: var(--accent); }
-.target-destination { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.target-destination { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--text-secondary); overflow-wrap: anywhere; }
 .target-destination > svg { flex-shrink: 0; color: var(--text-tertiary); }
+.target-destination > .badge-status { flex-shrink: 0; }
 .target-badges { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
 .target-none { padding: 2rem 1rem; color: var(--text-secondary); font-size: 0.8125rem; text-align: center; }
 

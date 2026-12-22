@@ -17,6 +17,7 @@ import {
   servicesInScope,
   streamsInScope,
   unmanagedCount,
+  visibleGroups,
   type ProxyRow,
 } from '@/components/reverse-proxy/types';
 import { takeScopeRun, type ScopeRunHandover } from '@/components/reverse-proxy/scopeHandover';
@@ -36,8 +37,8 @@ import { useT } from '@/lib/i18n/react';
  * Bearbeitet wird auf der Seite der Gruppe. Die Liste hier beantwortet, wohin eine
  * Domain zeigt und wie es ihrem Ziel geht, ohne dass man die Gruppe kennen muss.
  *
- * Von Gruppen ist hier erst die Rede, wenn es mehrere gibt. Die erste legt
- * `NewTargetButton` mit dem ersten Ziel an.
+ * Von Gruppen ist hier erst die Rede, wenn jemand eine angelegt hat (`visibleGroups`).
+ * Die erste legt `NewTargetButton` mit dem ersten Ziel an.
  *
  * Gelesen wird bei jedem Aufruf direkt aus `/etc/haproxy/haproxy.cfg`; es gibt
  * keine Collection dahinter, siehe docs/reverse-proxy.md.
@@ -221,8 +222,8 @@ export default function ReverseProxyPage() {
   const pendingPage = pendingScope
     ? pages.find((p) => p.scope.toUpperCase() === pendingScope.name.toUpperCase())
     : undefined;
-  /** Mit einer Gruppe gibt es nichts zu unterscheiden: dann steht die Liste für sich. */
-  const showGroups = writable.length > 1 || pendingScope !== null;
+  const groups = visibleGroups(proxies);
+  const showGroups = groups.length > 0 || pendingScope !== null;
 
   return (
     <>
@@ -286,7 +287,7 @@ export default function ReverseProxyPage() {
           {proxies.map((proxy) => (
             <Fragment key={proxy.$id}>
               {proxy.error && <div className="alert alert-danger sys-block"><ErrorNote text={proxy.error} /></div>}
-              <TargetTable proxy={proxy} groups={writable.length > 1} />
+              <TargetTable proxy={proxy} groups={groups} />
               {!proxy.error && managedCount(proxy) === 0 && (
                 <div className="empty-state sys-block">
                   <Network size={40} strokeWidth={1.5} />
@@ -305,7 +306,7 @@ export default function ReverseProxyPage() {
                   <h2 className="section-title">
                     {t('Gruppen')}
                     <span className="section-count">
-                      {pages.length}
+                      {groups.length}
                     </span>
                   </h2>
                 </div>
@@ -326,7 +327,7 @@ export default function ReverseProxyPage() {
                       </EntityField>
                     </EntityCard>
                   )}
-                  {pages.map((page) => {
+                  {groups.map((page) => {
                     // Beim Entfernen steht oben schon die rote Karte an ihrer Stelle.
                     if (pendingScope?.action === 'remove' && page.scope === pendingScope.name) {
                       return null;
