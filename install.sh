@@ -788,8 +788,23 @@ rename_installation() {
   curl -fsSL "$SOURCE/docker-compose.yml" -o "$NEW_COMPOSE" \
     || fail "docker-compose.yml ließ sich nicht von $SOURCE holen." "Es wurde nichts geändert."
   [ -f "$OLD_FROM/.env" ] || : >"$OLD_FROM/.env"
-  if ! progress "Neue Abbilder werden geholt" \
-    env TYTO_STORAGE="$STORAGE" docker compose --env-file "$OLD_FROM/.env" -f "$NEW_COMPOSE" pull; then
+  # Ein eigenes Abbild steht dort noch unter dem früheren Namen der Variable.
+  OLD_IMAGE="$(env_value "${OLD_ENV}IMAGE" "$OLD_FROM/.env")"
+  case "$OLD_IMAGE" in "ghcr.io/tjorvenhu/$OLD" | "ghcr.io/tjorvenhu/$OLD:"*) OLD_IMAGE="" ;; esac
+  new_compose() {
+    env TYTO_STORAGE="$STORAGE" TYTO_IMAGE="$OLD_IMAGE" \
+      docker compose --env-file "$OLD_FROM/.env" -f "$NEW_COMPOSE" "$@"
+  }
+  if ! progress "Neue Abbilder werden geholt" new_compose pull; then
+    # Mit einem fehlenden Abbild stünde der Server gleich ohne Container da.
+    NEW_IMAGES="$(new_compose config --images)" \
+      || fail "Die neue docker-compose.yml ließ sich nicht lesen." "Es wurde nichts geändert."
+    for image in $NEW_IMAGES; do
+      docker image inspect "$image" >/dev/null 2>&1 \
+        || fail "Das Abbild $image ließ sich nicht holen." \
+          "Es wurde nichts geändert, die bisherige Installation läuft weiter." \
+          "Bitte die Verbindung zu ghcr.io prüfen und das Skript noch einmal starten."
+    done
     warn "Nicht alle Abbilder ließen sich holen. Es geht mit den vorhandenen weiter."
   fi
   rm -f "$NEW_COMPOSE"
