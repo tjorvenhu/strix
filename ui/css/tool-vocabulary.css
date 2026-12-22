@@ -210,17 +210,57 @@ a { color: var(--accent); text-decoration: none; }
 @keyframes shell-fade-in { from { opacity: 0; } }
 
 
-/* ── Seitenkopf ── Titel, Satz und Knöpfe frei auf dem Grund der Seite, ohne eigene Fläche
-   und ohne Linie. Wo man ist, zeigt die Leiste. */
+/* ── Seitenkopf ── Titel, Satz und Knöpfe frei auf dem Grund der Seite, ohne Kasten und ohne
+   Pfad. Wo man ist, zeigt die Leiste. */
 .page-header {
+  position: relative;
   display: flex; align-items: center; justify-content: space-between;
   gap: 0.75rem 1.5rem; flex-wrap: wrap;
-  margin: 0 0 1.25rem; padding-top: 0.5rem;
+  margin: 0 0 0.5rem; padding: 0.75rem 0;
 }
 
+/* Beim Scrollen wird daraus eine schmale Leiste, die stehen bleibt: der Titel wird klein, der Satz
+   verblasst, die Knöpfe bleiben erreichbar. Bewegt werden nur `transform` und `opacity`, an der
+   Höhe ändert sich nichts, sonst ruckelte der Inhalt darunter. `--bar` ist die Höhe der Leiste,
+   `--head` die des Kopfs und `--title-end` der Weg vom Titel bis zu seinem Ende (`HeadLayer.tsx`). Kennt der Browser keine Bewegung am Scrollbalken, scrollt der Kopf mit. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .app-shell__content > .page-header {
+      --head: 5.25rem; --title-end: 3.4rem; --bar: 3.5rem;
+      /* Der Abstand oben in `.app-shell__main` zählt bei `sticky` mit. */
+      position: sticky; top: calc(var(--bar) - var(--head) - 0.75rem); z-index: 20;
+      flex-wrap: nowrap;
+    }
+
+    .page-header::before {
+      content: ''; position: absolute; z-index: -1;
+      inset: auto calc(-1 * var(--shell-gutter)) 0; height: var(--bar);
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: saturate(1.4) blur(14px);
+      opacity: 0; pointer-events: none;
+    }
+    .app-shell__content > .page-header :is(.page-title, .page-title > *, .page-subtitle, .page-back), .app-shell__content > .page-header::before, .app-shell__content > .page-header > .page-actions {
+      /* Ausgeschrieben: die Kurzform ohne Namen verwirft der Minifier. */
+      animation-timing-function: linear; animation-fill-mode: both; animation-timeline: scroll(); animation-range: 0 3.5rem;
+    }
+    .app-shell__content > .page-header::before { animation-name: head-bar; animation-range: 1.25rem 3.5rem; }
+    .app-shell__content > .page-header .page-title { transform-origin: 0 50%; animation-name: head-title; }
+    .app-shell__content > .page-header :is(.page-title > *, .page-subtitle, .page-back) { animation-name: head-fade; animation-range: 0 2rem; }
+    .app-shell__content > .page-header > .page-actions { animation-name: head-actions; }
+  }
+}
+
+@keyframes head-bar { to { opacity: 1; } }
+
+@keyframes head-title { to { transform: translateY(calc(var(--title-end) - var(--bar) / 2)) scale(0.68); } }
+
+@keyframes head-fade { to { opacity: 0; } }
+
+@keyframes head-actions { to { transform: translateY(calc((var(--head) - var(--bar)) / 2)); } }
+
 .page-title {
-  font: 600 1.625rem/1.25 var(--font-sans);
-  color: var(--text); letter-spacing: -0.025em;
+  font: 600 1.75rem/1.25 var(--font-sans);
+  color: var(--text); letter-spacing: -0.03em;
   text-wrap: balance; overflow-wrap: break-word;
 }
 
@@ -230,7 +270,7 @@ a { color: var(--accent); text-decoration: none; }
 
 .page-subtitle {
   max-width: 44rem; margin-top: 0.25rem;
-  font-size: 0.8125rem; line-height: 1.5; color: var(--text-secondary);
+  font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary);
 }
 
 /* Die Knopfleiste rechts im Seitenkopf.

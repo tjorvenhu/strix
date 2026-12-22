@@ -1,8 +1,8 @@
 /* Der Rahmen, Teil 2: Kopfzeile, Leiste, Inhaltsfläche, Menüs, Schublade unter 1024 px.
    Setzt die Werte aus `08-shell-tokens.css` voraus.
 
-   Die Kopfzeile geht über die ganze Breite, darunter stehen Leiste und Inhalt. Alle drei
-   liegen auf demselben Grund, ohne Linie dazwischen: abgesetzt sind nur die Karten. */
+   Die Kopfzeile geht über die ganze Breite, darunter stehen Leiste und Inhalt. Kopfzeile und
+   Leiste sind der Rahmen: eine eigene Fläche, mit einer Linie zum Inhalt. */
 
 .app-shell :focus-visible,
 .shell-page :focus-visible {
@@ -74,6 +74,9 @@
   padding: 0;
 }
 
+/* Auf der Fläche des Rahmens braucht dasselbe Grau eine Stufe mehr. */
+.shell-topbar, .app-shell__sidebar { --tint: light-dark(#eceef1, #292c32); }
+
 /* ── Kopfzeile ── */
 .shell-topbar {
   grid-area: top;
@@ -85,7 +88,8 @@
   gap: 0.75rem;
   height: var(--shell-topbar-height);
   padding: 0 1rem 0 0.625rem;
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
   backdrop-filter: saturate(1.4) blur(14px);
 }
 
@@ -233,7 +237,8 @@
   z-index: 30;
   width: var(--shell-sidebar-width);
   min-height: 0;
-  background: var(--bg);
+  border-right: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .shell-sidebar {
@@ -797,21 +802,7 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scroll-padding-top: 2.5rem;
-  }
-
-  /* Was nach oben wegscrollt, läuft weich unter die Kopfzeile. Kein `mask`: das träfe auch
-     Fenster, die in der Seite stehen. */
-  .app-shell:has(.app-shell__sidebar) .app-shell__main::before {
-    content: "";
-    position: sticky;
-    top: -0.75rem;
-    z-index: 5;
-    display: block;
-    height: 1rem;
-    margin: -0.75rem 0 -0.25rem;
-    background: linear-gradient(var(--bg), transparent);
-    pointer-events: none;
+    scroll-padding-top: 4.5rem;
   }
 }
 

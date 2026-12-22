@@ -10,8 +10,9 @@ sie nur.
 - **Der Titel einer Seite ist ihr Name in der Seitenleiste** (`components/Sidebar.tsx`)
   und im Titel des Browsers: „Ziele", „DNS", „Statistik", „Logs". Nicht eine
   zweite, längere Fassung („Reverse-Proxy-Protokolle").
-- **Der Kopf steht frei auf dem Grund der Seite** (`.page-header`), ohne eigene
-  Fläche, ohne Linie und ohne Pfad darüber: wo man ist, zeigt die Seitenleiste.
+- **Der Kopf steht frei auf dem Grund der Seite** (`.page-header`), ohne Kasten, ohne
+  Linie und ohne Pfad darüber: wo man ist, zeigt die Seitenleiste. Beim Scrollen wird er zu
+  einer schmalen Leiste, die stehen bleibt: „Speichern“ ist immer erreichbar.
 - **Unterseiten nehmen `components/PageHeading.tsx`**: Titel, darunter ein
   kurzer Satz, der Rückweg klein darüber. Den Rückweg zeigt er nur auf Seiten ohne eigenen Eintrag in der
   Leiste (eine Gruppe, der Import), und er nennt die Seite, auf die er führt.
@@ -29,9 +30,9 @@ sie nur.
   System, der Umschalter in der Kopfzeile setzt ein Cookie (`lib/theme.ts`), das
   das Wurzel-Layout liest: nichts blitzt auf. Ein Teilbaum, der immer hell oder
   dunkel sein soll (Vorschau eines Logos), setzt `color-scheme`.
-- **Keine Linie quer durchs Fenster.** Kopfzeile, Leiste und Seite liegen auf demselben
-  Grund (`--bg`), abgesetzt sind nur die Karten: ein Rahmen und eine Spur Schatten
-  (`--shadow-raised`). In einer Karte trennt `--line`, kaum zu sehen. Kopf und Fuß eines
+- **Kopfzeile und Seitenleiste sind der Rahmen**: eine eigene Fläche mit einer Linie zum Inhalt.
+  Im Inhalt läuft keine Linie quer durch, abgesetzt sind nur die Karten: ein Rahmen und eine Spur
+  Schatten (`--shadow-raised`). In einer Karte trennt `--line`, kaum zu sehen. Kopf und Fuß eines
   Fensters haben keine Linie, was darunter wegscrollt, läuft weich aus.
 - **Reiter sind eine Leiste** (`.tabs`), auf der die Fläche zum gewählten gleitet, kein
   Unterstrich. Was auf dem Grund der Seite ohne Rahmen steht, nimmt `--tint`.
