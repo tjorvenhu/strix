@@ -42,7 +42,14 @@
  * echtes HAProxy eine so erzeugte Datei ausliefern.
  */
 
-import { ERROR_PAGE_STATUSES, ERROR_PAGE_TEXTS, renderErrorPage, type StaticTheme } from '@/ui/static/page';
+import {
+  ERROR_PAGE_STATUSES,
+  ERROR_PAGE_TEXTS,
+  ownOr,
+  renderErrorPage,
+  type ErrorPageText,
+  type StaticTheme,
+} from '@/ui/static/page';
 import { DEFAULT_LOCALE, msgid, translate, type Locale } from '@/lib/i18n';
 import { buildCommand, withStdin } from '../shell';
 import { clean, HAPROXY_CFG } from './config';
@@ -136,9 +143,7 @@ export function hasErrorPage(status: number): boolean {
  * nur, was er NICHT wissen kann: dass eine 404 auf dem Proxy eine Domain meint
  * und keine Seite.
  */
-type ProxyText = { title?: string; text?: string; action?: 'retry' | 'home' | 'none' };
-
-const PROXY_TEXTS: Partial<Record<number, ProxyText>> = {
+const PROXY_TEXTS: Partial<Record<number, Partial<ErrorPageText>>> = {
   404: {
     title: msgid('Seite nicht gefunden'),
     text: msgid('Unter dieser Adresse ist nichts eingerichtet.'),
@@ -146,16 +151,6 @@ const PROXY_TEXTS: Partial<Record<number, ProxyText>> = {
     action: 'none',
   },
 };
-
-function proxyTexts(status: number, locale: Locale): ProxyText {
-  const proxy = PROXY_TEXTS[status];
-  if (!proxy) return {};
-  return {
-    ...proxy,
-    ...(proxy.title === undefined ? {} : { title: translate(locale, proxy.title) }),
-    ...(proxy.text === undefined ? {} : { text: translate(locale, proxy.text) }),
-  };
-}
 
 /** Überschrift und Text, wie Tyto sie ohne eigenes Design schreibt. */
 export function defaultErrorPageText(status: number, locale: Locale = DEFAULT_LOCALE): { title: string; text: string } {
@@ -208,9 +203,11 @@ function errorPageDocument(status: number, design: PageDesign, theme: StaticThem
   // Die eigene Datei geht für jeden Status unverändert hinaus, ohne Darstellung.
   if (design.mode === 'custom') return renderCustomPage(design.custom);
   const built = builtInDesign(design);
+  const texts = { ...ERROR_PAGE_TEXTS[status], ...PROXY_TEXTS[status] };
+  const own = built.errors[status];
   return renderErrorPage(
     status,
-    { ...proxyTexts(status, built.locale), ...(built.errors[status] ?? {}), locale: built.locale },
+    { title: ownOr(own?.title, texts.title), text: ownOr(own?.text, texts.text), action: texts.action, locale: built.locale },
     theme
   );
 }

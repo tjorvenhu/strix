@@ -8,7 +8,7 @@
 ### HAProxy mit Weboberfläche. Ein Server, ein Befehl, fertig.
 
 Domains, Zertifikate und Weiterleitungen im Browser anlegen.<br>
-HAProxy, Let's Encrypt und die Grundkonfiguration richtet Tyto selbst ein, CrowdSec als WAF auf Wunsch.
+HAProxy, Let's Encrypt und die Grundkonfiguration richtet Tyto selbst ein.
 
 [![Build](https://github.com/tjorvenhu/tyto/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/tjorvenhu/tyto/actions/workflows/image.yml)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue.svg)](LICENSE)
@@ -45,7 +45,7 @@ HAProxy, Let's Encrypt und die Grundkonfiguration richtet Tyto selbst ein, Crowd
   - [Firmennetz: Firewall und Proxy](#firmennetz-firewall-und-proxy)
 - [Erste Schritte](#erste-schritte)
 - [Einstellungen](#einstellungen)
-- [CrowdSec (WAF)](#crowdsec-waf)
+- [Schutzregeln](#schutzregeln)
 - [Mit Claude steuern (MCP)](#mit-claude-steuern-mcp)
 - [Aufbau](#aufbau)
 - [Betrieb](#betrieb)
@@ -56,9 +56,6 @@ HAProxy, Let's Encrypt und die Grundkonfiguration richtet Tyto selbst ein, Crowd
 - [Lizenz](#lizenz)
 
 ## Was ist Tyto?
-
-> Früher hieß dieses Projekt Tyto. Abbild, Container, Ordner und Umgebungsvariablen
-> heißen weiter `tyto`, damit bestehende Installationen ohne Umzug weiterlaufen.
 
 Tyto ist eine Weboberfläche für [HAProxy](https://www.haproxy.org). Es läuft
 als kleiner Docker-Stack auf dem Server, der Ihr Reverse-Proxy sein soll. Sie
@@ -112,9 +109,10 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 
 **Schutz und Darstellung**
 - Angriffsmuster ablehnen, wiederholte Treffer sperren: in HAProxy selbst, ohne weiteren Container
+- Adressen sperren, die Passwörter raten oder nach Lücken suchen
+- Öffentliche Sperrlisten: Spamhaus DROP, blocklist.de, Tor-Ausgänge
 - Bot-Prüfung im Browser, für einzelne Ziele, bei Andrang oder für alle, ohne fremden Dienst
-- WAF mit CrowdSec (experimentell, auf Wunsch): für alle Ziele oder einzelne, Angriffe werden mit 403 abgelehnt
-- Adressen sperren und freigeben, Ereignisse je Ziel, OWASP-Regeln auf Wunsch
+- Diese vier [Schutzregeln](#schutzregeln) sind experimentell und aus, bis Sie sie einschalten
 - Adressen, Länder und zu viele Anfragen sperren (Zugriffsschutz)
 - Domains nur für bestimmte IP-Adressen freigeben
 - Passwortabfrage vor einer Domain, ausgeliefert von HAProxy selbst
@@ -126,13 +124,13 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 
 **Betrieb**
 - Übersicht in Bereichen, die sich sortieren, zuklappen und ausblenden lassen
-- Statistik: Anfragen, Statuscodes, Antwortzeiten, Länder, dazu die von CrowdSec
+- Statistik: Anfragen, Statuscodes, Antwortzeiten, Länder
 - Historie jedes Vorgangs mit seinen Schritten
-- Die Logs von HAProxy und CrowdSec im Browser, mit Suche und Filter
+- Das Log von HAProxy im Browser, mit Suche und Filter
 - Fassungen der `haproxy.cfg`: die letzten 50 Stände, Unterschied zu heute, Zurückholen
 - Protokoll: wer was wann geändert hat, mit Filter und Export (CSV, JSON Lines)
 - Weiterleitung des Protokolls an ein SIEM: Syslog (UDP, TCP, TLS) und HTTP, etwa Splunk HEC
-- Updates von Tyto auf Klick oder selbsttätig, mit geprüften Fassungen von HAProxy, acme.sh und CrowdSec
+- Updates von Tyto auf Klick oder selbsttätig, mit geprüften Fassungen von HAProxy und acme.sh
 - Tägliche Sicherung, auf Wunsch verschlüsselt, und Zurückspielen über die Oberfläche
 - Hochverfügbarkeit: ein zweiter Server übernimmt Konfiguration und Zertifikate
 - Mails bei Ausfällen, ablaufenden Zertifikaten und Fehlern
@@ -176,8 +174,8 @@ durch den Rest.
 | Ports **80** und **443** frei | Dort lauscht HAProxy. Für HTTP/3 zusätzlich 443 über UDP |
 | Port **7080** erreichbar | Für die Einrichtung. Danach lässt er sich schließen, siehe [Sicherheit](#sicherheit) |
 | Für Zertifikate von Let's Encrypt: Port 80 aus dem Internet erreichbar | Let's Encrypt prüft jede Domain über Port 80. Steht der Server nur im eigenen Netz, geht es über DNS-01 |
-| Ausgehend HTTPS (TCP 443) | Für Abbilder, Zertifikate, Updates und die Regeln von CrowdSec. Welche Hosts genau: [Firmennetz](#firmennetz-firewall-und-proxy) |
-| **1 GB** Arbeitsspeicher ohne CrowdSec, **2 GB** mit | Der Stack selbst braucht rund 250 MB ohne und rund 390 MB mit CrowdSec, siehe [Arbeitsspeicher und Speicherplatz](#arbeitsspeicher-und-speicherplatz) |
+| Ausgehend HTTPS (TCP 443) | Für Abbilder, Zertifikate, Updates und, wenn eingeschaltet, die öffentlichen Sperrlisten. Welche Hosts genau: [Firmennetz](#firmennetz-firewall-und-proxy) |
+| **1 GB** Arbeitsspeicher | Der Stack selbst braucht rund 250 MB, siehe [Arbeitsspeicher und Speicherplatz](#arbeitsspeicher-und-speicherplatz) |
 
 ### Arbeitsspeicher und Speicherplatz
 
@@ -185,33 +183,23 @@ Gemessen mit `docker stats` an einer Testinstallation im Leerlauf (amd64,
 November 2026). Die Werte sind Richtwerte, kein Versprechen: sie hängen von
 der Zahl der Verbindungen und vom Verkehr ab.
 
-| Container | Arbeitsspeicher | Ohne CrowdSec | Mit CrowdSec |
-|---|---|:---:|:---:|
-| Tyto (Oberfläche, Zeitplan) | rund 120 MB | ja | ja |
-| HAProxy | rund 95 MB | ja | ja |
-| Postgres | rund 35 MB | ja | ja |
-| CrowdSec (Erkennung, WAF) | 100 bis 130 MB | | ja |
-| CrowdSec-Bouncer | rund 10 MB | | ja |
-| **Summe** | | **rund 250 MB** | **rund 390 MB** |
+| Container | Arbeitsspeicher |
+|---|---|
+| Tyto (Oberfläche, Zeitplan) | rund 120 MB |
+| HAProxy | rund 95 MB |
+| Postgres | rund 35 MB |
+| **Summe** | **rund 250 MB** |
 
-- **Ohne CrowdSec** (die Vorgabe): rund 250 MB. Ein
-  Server mit 1 GB reicht, Betriebssystem und Docker eingerechnet.
-- **Mit CrowdSec** (`--crowdsec` bei der Installation): rund 390 MB, also etwa 140 MB mehr. Ein
-  Server mit 2 GB ist die bequeme Größe. Die beiden Container laufen und
-  belegen ihren Speicher auch dann, wenn CrowdSec noch kein Ziel prüft. In der
-  Oberfläche abgeschaltet („CrowdSec abschalten") stehen sie und belegen
-  nichts.
-- **Was den Bedarf erhöht:** viele gleichzeitige Verbindungen (HAProxy), viel
-  Verkehr und die Sperrliste der Gemeinschaft (CrowdSec), die OWASP-Regeln im
-  Modus „Nur melden" oder „Treffer sperren". Während eines Updates oder einer
-  Sicherung kommt kurz ein Helfer-Container dazu.
+- **Ein Server mit 1 GB reicht**, Betriebssystem und Docker eingerechnet.
+- **Was den Bedarf erhöht:** viele gleichzeitige Verbindungen (HAProxy). Während
+  eines Updates oder einer Sicherung kommt kurz ein Helfer-Container dazu.
 - **Selbst nachmessen:** `docker stats --no-stream` zeigt den Verbrauch jedes
   Containers.
 
-Auf der Platte belegen die Abbilder rund 1,1 GB ohne und rund 1,7 GB mit
-CrowdSec. Dazu kommen die Daten in `data/` (Datenbank, Zertifikate, Logs,
-Regeln von CrowdSec): frisch installiert rund 100 MB, mit Logs und Statistik
-wird es mehr. Vor einem Update liegt das neue Abbild kurz neben dem alten.
+Auf der Platte belegen die Abbilder rund 1,1 GB. Dazu kommen die Daten in
+`data/` (Datenbank, Zertifikate, Logs): frisch installiert höchstens rund
+100 MB, mit Logs und Statistik wird es mehr. Vor einem Update liegt das neue
+Abbild kurz neben dem alten.
 
 ### Weg 1: Nur mit Docker Compose
 
@@ -259,8 +247,6 @@ services:
       HOSTNAME: ${TYTO_BIND:-0.0.0.0}
       TZ: ${TZ:-Europe/Berlin}
       TYTO_ACME_SERVER: ${TYTO_ACME_SERVER:-letsencrypt}
-      TYTO_COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
-      TYTO_SPOA_PORT: ${TYTO_SPOA_PORT:-7423}
     depends_on:
       postgres:
         condition: service_healthy
@@ -270,7 +256,6 @@ services:
       - ${TYTO_STORAGE:-./data}/run/haproxy:/run/haproxy
       - ${TYTO_STORAGE:-./data}/log:/var/log/haproxy
       - ${TYTO_STORAGE:-./data}/acme:/root/.acme.sh
-      - ${TYTO_STORAGE:-./data}/crowdsec:/crowdsec
       - ${TYTO_STORAGE:-./data}/run/postgres:/var/run/postgresql
       - /var/run/docker.sock:/var/run/docker.sock
 
@@ -318,45 +303,6 @@ services:
       options:
         max-size: "50m"
         max-file: "3"
-
-  crowdsec:
-    image: ${CROWDSEC_IMAGE:-crowdsecurity/crowdsec:v1.8.3}
-    container_name: tyto-crowdsec
-    restart: unless-stopped
-    profiles: [crowdsec]
-    environment:
-      TZ: ${TZ:-Europe/Berlin}
-      COLLECTIONS: crowdsecurity/haproxy crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
-    depends_on:
-      tyto:
-        condition: service_healthy
-    volumes:
-      - ${TYTO_STORAGE:-./data}/crowdsec/config:/etc/crowdsec
-      - ${TYTO_STORAGE:-./data}/crowdsec/data:/var/lib/crowdsec/data
-      - ${TYTO_STORAGE:-./data}/crowdsec/secrets:/run/secrets:ro
-      - ${TYTO_STORAGE:-./data}/log:/var/log/haproxy:ro
-    logging:
-      driver: json-file
-      options:
-        max-size: "20m"
-        max-file: "3"
-
-  crowdsec-bouncer:
-    image: ${CROWDSEC_BOUNCER_IMAGE:-crowdsecurity/spoa-bouncer:v0.3.1}
-    container_name: tyto-crowdsec-bouncer
-    restart: unless-stopped
-    profiles: [crowdsec]
-    depends_on:
-      - crowdsec
-    ports:
-      - "127.0.0.1:${TYTO_SPOA_PORT:-7423}:7423"
-    volumes:
-      - ${TYTO_STORAGE:-./data}/crowdsec/bouncer:/etc/crowdsec/bouncers:ro
-    logging:
-      driver: json-file
-      options:
-        max-size: "20m"
-        max-file: "3"
 ```
 
 </details>
@@ -383,8 +329,7 @@ dauert etwa eine Minute. Ob alles läuft:
 docker compose ps
 ```
 
-Alle Container sollten `running` zeigen, `tyto` zusätzlich `healthy`. Das sind
-drei, mit CrowdSec fünf.
+Alle drei Container sollten `running` zeigen, `tyto` zusätzlich `healthy`.
 
 **6. Im Browser öffnen:** `http://<IP-des-Servers>:7080`. Weiter geht es unter
 [Erste Schritte](#erste-schritte).
@@ -417,8 +362,6 @@ Tyto, ohne Daten oder Einstellungen anzufassen.
 | `--image ABBILD` | `TYTO_IMAGE` | `ghcr.io/tjorvenhu/tyto:latest` | Ein anderes Abbild von Tyto |
 | `--force` | `TYTO_FORCE=1` | | Auch starten, wenn Port 80 oder 443 belegt ist |
 | `--yes` | `TYTO_YES=1` | | Nichts nachfragen, Vorgaben nehmen |
-| `--crowdsec` | `TYTO_CROWDSEC=1` | | CrowdSec (experimentell) mitinstallieren, siehe [CrowdSec (WAF)](#crowdsec-waf) |
-| `--no-crowdsec` | `TYTO_CROWDSEC=0` | | CrowdSec wieder aus dem Stack nehmen |
 | `--uninstall` | | | Tyto wieder entfernen, siehe [Entfernen](#entfernen) |
 
 Beispiel mit Optionen:
@@ -456,17 +399,17 @@ allem HTTPS (TCP 443) zu diesen Hosts:
   `api.hetzner.cloud`). Mit einem eigenen Nameserver (RFC 2136) stattdessen
   Port 53 (TCP und UDP) dorthin, mit Infoblox Port 443 zur Appliance
 - **Länder:** `download.db-ip.com`
-- **CrowdSec:** `cdn-hub.crowdsec.net`, `hub-data.crowdsec.net`, für die
-  Community-Blocklist `api.crowdsec.net` und `blocklists.api.crowdsec.net`
+- **Öffentliche Sperrlisten**, nur wenn Sie sie unter „Schutzregeln“ einschalten:
+  `www.spamhaus.org`, `lists.blocklist.de`, `check.torproject.org`
 
 Dazu DNS (53), NTP (123 UDP), wenn Mails eingerichtet sind, der
 SMTP-Server (587 oder 465), und wenn das Protokoll weitergeleitet wird, der
 Syslog-Server oder Endpunkt des SIEM. Geben Sie Hosts nach Namen frei, nicht nach
 IP-Adressen: dahinter stehen CDNs mit wechselnden Adressen.
 
-Mit einem Proxy braucht die Docker-Engine ihn für die Abbilder, die Container
-`tyto` und `crowdsec` brauchen ihn für ihre eigenen Abrufe. Tyto beachtet
-`HTTPS_PROXY` nur zusammen mit `NODE_USE_ENV_PROXY=1`. Die vollständige Liste
+Mit einem Proxy braucht die Docker-Engine ihn für die Abbilder, der Container
+`tyto` braucht ihn für seine eigenen Abrufe. Tyto beachtet `HTTPS_PROXY` nur
+zusammen mit `NODE_USE_ENV_PROXY=1`. Die vollständige Liste
 mit Zweck je Host und die Einrichtung des Proxys stehen in
 [`docs/betrieb.md`](docs/betrieb.md#ausgehende-verbindungen-firmennetz-firewall-proxy).
 
@@ -515,86 +458,37 @@ mit Erklärungen steht in [`.env.example`](.env.example). Nach einer Änderung:
 | `TYTO_ACME_SERVER` | `letsencrypt` | Vorgabe der Zertifizierungsstelle: `letsencrypt`, `letsencrypt_test`, `zerossl` oder die Adresse eines ACME-Verzeichnisses. Ein eigener ACME-Server unter „Allgemein“ geht vor |
 | `HAPROXY_IMAGE` | `haproxy:3.4.9` | Abbild von HAProxy. Ein Abbild aus einem anderen Repository tauscht Tyto nie aus |
 | `TYTO_IMAGE` | `ghcr.io/tjorvenhu/tyto:latest` | Abbild von Tyto |
-| `COMPOSE_PROFILES` | leer | `crowdsec`: CrowdSec gehört zum Stack. Ohne holt Compose weder Abbilder noch legt es Container an. Siehe [CrowdSec (WAF)](#crowdsec-waf) |
-| `TYTO_SPOA_PORT` | `7423` | Port, auf dem HAProxy den Bouncer von CrowdSec erreicht. Nur auf `127.0.0.1` |
 
 Alles andere stellen Sie in der Oberfläche ein, unter „Einstellungen“ und
 „Zugriff“.
 
-## CrowdSec (WAF)
+## Schutzregeln
 
-<img src="public/brands/crowdsec.png" alt="" width="16" height="16"> Tyto kann [CrowdSec](https://www.crowdsec.net) mitbringen. Es prüft Anfragen, bevor
-HAProxy sie an ein Ziel weitergibt, und lehnt Angriffe mit 403 ab: bekannte
-Lücken, verdächtige Pfade wie `/.env`, auf Wunsch die OWASP-Regeln. Aus dem Log
-von HAProxy erkennt es Adressen, die Seiten durchprobieren, und sperrt sie.
+HAProxy kann unerwünschte Anfragen selbst abweisen, ohne weiteren Container. Die
+Regeln stehen unter „Sicherheit, Schutzregeln“. **Alles ist aus, bis Sie es
+einschalten.**
+
+| Regel | Was sie tut |
+|---|---|
+| **Angriffsmuster** | Lehnt Anfragen mit 403 ab, die nach einem Einbruch aussehen: Pfade wie `/.env` und `/.git`, Ausbrüche aus dem Verzeichnis, bekannte Angriffe in den Parametern, Scanner, die sich selbst nennen. „Nur melden“ schreibt Treffer ins Log und lehnt nichts ab |
+| **Sperren auf Zeit** | Sperrt eine Adresse nach mehreren Treffern für 10 Minuten, 1 Stunde oder 24 Stunden |
+| **Auffälliges Verhalten** | Sperrt Adressen, die Passwörter raten (viele gescheiterte Anmeldungen) oder nach Lücken suchen (viele Seiten, die es nicht gibt) |
+| **Öffentliche Sperrlisten** | Weist Adressen ab, die bei [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/), [blocklist.de](https://www.blocklist.de/) oder in der Liste der [Tor-Ausgänge](https://check.torproject.org/) stehen. Tyto holt jede eingeschaltete Liste einmal am Tag |
+| **Bot-Prüfung** | Neue Besucher lösen im Browser zuerst eine kleine Rechenaufgabe: für einzelne Ziele, bei Andrang oder für alle |
 
 > [!WARNING]
-> **CrowdSec ist in Tyto experimentell.** Es kann echte Benutzer fälschlich
-> sperren, etwa wenn eine Anwendung viele Abrufe in kurzer Zeit macht. Es gehört
-> deshalb nicht zur Grundinstallation und wird nur auf Wunsch installiert.
+> **Die Schutzregeln sind experimentell.** Sie können auch gewollte Besucher
+> aussperren. Mehrere Menschen hinter einem Anschluss zählen zusammen. An der
+> Bot-Prüfung scheitert alles ohne JavaScript, auch Apps, Schnittstellen und
+> Suchmaschinen. Ausnahmen für einzelne Pfade tragen Sie auf derselben Seite ein.
 
-**Mitinstallieren:**
+**Alles auf einmal ausschalten:** der Schalter „Experimentelle Funktionen“ unter
+„Allgemein“. Er nimmt die Schutzregeln aus HAProxy und hebt ihre Sperren auf. Die
+Einstellungen bleiben für später gespeichert.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh -s -- --crowdsec
-```
-
-Auf einer bestehenden Installation: `sh /opt/tyto/install.sh --crowdsec`. Das
-Skript schreibt `COMPOSE_PROFILES=crowdsec` in `.env` und startet die beiden
-Container mit. Bei Weg 1 und 3: `COMPOSE_PROFILES=crowdsec` in `.env` bzw. in
-den Variablen des Stacks, dann `docker compose up -d`.
-
-**Auch dann prüft CrowdSec zunächst nichts.** Erst wenn Sie es in der Oberfläche
-einschalten, gehen Anfragen dorthin: unter „Reverse-Proxy, CrowdSec“ für alle
-Ziele, oder im Dialog eines Ziels mit dem Schalter „CrowdSec (WAF)“.
-
-In der Oberfläche sehen Sie Sperren, Ereignisse je Ziel und eine Statistik. Sie
-können Adressen von Hand sperren oder freigeben und Regeln dazuschalten,
-etwa für WordPress.
-
-**Voraussetzungen:**
-
-| Was | Warum |
-|---|---|
-| Die Abbilder `crowdsecurity/crowdsec` und `crowdsecurity/spoa-bouncer` | Docker lädt sie beim ersten Start selbst |
-| Ausgehend HTTPS zum Hub von CrowdSec | Die Regeln kommen von `cdn-hub.crowdsec.net` und `hub-data.crowdsec.net`, siehe [Firmennetz](#firmennetz-firewall-und-proxy) |
-| Port `127.0.0.1:7423` frei | Dort erreicht HAProxy den Bouncer. Ein anderer Port: `TYTO_SPOA_PORT` |
-| Rund 100 MB Arbeitsspeicher zusätzlich | Gemessen im Leerlauf: CrowdSec etwa 75 MB, der Bouncer etwa 10 MB. Mit den OWASP-Regeln mehr |
-| HAProxy 2.4 oder neuer | Das mitgelieferte Abbild erfüllt das |
-
-> [!NOTE]
-> CrowdSec meldet in der Vorgabe die Adressen, die es sperrt, an die Central API
-> von CrowdSec (`api.crowdsec.net`) und bekommt dafür die Community-Blocklist.
-> Das ist das Verhalten von CrowdSec selbst. Wie man es abschaltet, steht in
-> [`docs/crowdsec.md`](docs/crowdsec.md).
-
-### Bestehende Installationen mit CrowdSec
-
-Bis CrowdSec experimentell wurde, gehörte es ohne Angabe zum Stack. Eine
-solche Installation schaltet es nach dem Update ab:
-
-- **Update über die Oberfläche** (Seite „Updates“): Tyto nimmt CrowdSec einmal
-  aus allen Zielen und hält beide Container an, wie „CrowdSec abschalten“. Im Audit-Log steht das unter „CrowdSec: aus“. Wer es behalten will, schaltet es
-  danach unter „Allgemein“ wieder ein. Dann bleibt es
-  an.
-- **Update mit `install.sh`:** das Skript entfernt beide Container, Tyto nimmt
-  CrowdSec danach selbst aus `haproxy.cfg`. Behalten:
-  `sh /opt/tyto/install.sh --crowdsec`.
-
-Sperren, Freigaben und Regeln bleiben in beiden Fällen in `data/crowdsec/`
-liegen und gelten wieder, sobald CrowdSec läuft.
-
-**In der Oberfläche abschalten:** „CrowdSec abschalten“ oben auf der Seite
-CrowdSec nimmt es aus jedem Ziel, hält beide Container an und blendet CrowdSec
-überall aus. Sperren, Freigaben und Regeln bleiben gespeichert. Wieder
-einschalten unter „Allgemein“.
-
-**Später ganz entfernen:** in der Oberfläche abschalten, dann
-`sh /opt/tyto/install.sh --no-crowdsec`. Das nimmt `crowdsec` aus
-`COMPOSE_PROFILES` in `.env` und entfernt beide Container. Wieder dazunehmen:
-`sh install.sh --crowdsec`.
-Einzelheiten zu Aufbau, Grenzen und Fehlersuche stehen in
-[`docs/crowdsec.md`](docs/crowdsec.md).
+**Grenzen:** Geprüft werden Pfad, Parameter und User-Agent, nicht der Inhalt einer
+Anfrage, etwa ein abgeschicktes Formular. Die Schutzregeln sind keine vollwertige
+WAF. Einzelheiten stehen in [`docs/schutzregeln.md`](docs/schutzregeln.md).
 
 ## Mit Claude steuern (MCP)
 
@@ -627,7 +521,7 @@ zum Kopieren, Einzelheiten in [`docs/mcp.md`](docs/mcp.md).
 
 ## Aufbau
 
-Drei Container, auf Wunsch zwei für CrowdSec, und ein Ordner für die Daten:
+Drei Container und ein Ordner für die Daten:
 
 ```mermaid
 flowchart LR
@@ -638,16 +532,11 @@ flowchart LR
         HAProxy["tyto-haproxy<br/>offizielles HAProxy-Abbild"]
         Tyto["tyto<br/>Oberfläche, acme.sh"]
         Postgres[("tyto-postgres<br/>ohne Netz")]
-        Bouncer["tyto-crowdsec-bouncer"]
-        CrowdSec["tyto-crowdsec<br/>WAF, Sperren"]
         Daten[("data/")]
     end
 
     Tyto -->|Docker-Socket: prüfen, neu laden, Updates| HAProxy
     Tyto -->|Unix-Socket| Postgres
-    HAProxy -->|127.0.0.1:7423, je Anfrage| Bouncer
-    Bouncer --> CrowdSec
-    Tyto -->|Docker-Socket: cscli| CrowdSec
     HAProxy --> Ziele([Ihre Dienste])
     Tyto --- Daten
     HAProxy --- Daten
@@ -658,8 +547,6 @@ flowchart LR
 | `tyto` | Die Oberfläche. Schreibt `haproxy.cfg`, holt Zertifikate mit acme.sh, sammelt die Statistik |
 | `tyto-haproxy` | Das offizielle HAProxy-Abbild. Nimmt den Verkehr auf Port 80 und 443 an |
 | `tyto-postgres` | Die Datenbank: Konten, Einstellungen, Historie. Ohne Netz, nur über einen Unix-Socket erreichbar |
-| `tyto-crowdsec` | CrowdSec (experimentell, auf Wunsch): WAF, liest das Log von HAProxy, führt Sperren und Freigaben |
-| `tyto-crowdsec-bouncer` | Nimmt die Fragen von HAProxy an und gibt sie an CrowdSec weiter. Von außen nicht erreichbar |
 
 <details>
 <summary><b>Was im Ordner <code>data/</code> liegt</b></summary>
@@ -672,7 +559,6 @@ flowchart LR
 | `postgres/` | Die Datenbank |
 | `log/` | Das Log von HAProxy, Quelle der Statistik |
 | `run/` | Sockets von HAProxy und Postgres |
-| `crowdsec/` | Konfiguration, Regeln und Datenbank von CrowdSec, die Einstellungen des Bouncers |
 
 </details>
 
@@ -681,25 +567,19 @@ flowchart LR
 ### Aktualisieren
 
 In der Oberfläche unter **„Updates“**. Aktualisiert wird nur Tyto selbst.
-Jede Fassung von Tyto bringt feste, vorher geprüfte Fassungen von HAProxy,
-CrowdSec, dem Bouncer und acme.sh mit und bringt die Container nach dem Start
-darauf. Neue Fassungen dieser Bestandteile kommen also mit dem nächsten Update
-von Tyto, nicht von selbst. Ein neues HAProxy prüft vor dem Tausch die
-vorhandene Konfiguration. Startet es nicht, läuft das alte weiter.
+Jede Fassung von Tyto bringt feste, vorher geprüfte Fassungen von HAProxy und
+acme.sh mit und stellt nach dem Start beides darauf um. Neue Fassungen dieser
+Bestandteile kommen also mit dem nächsten Update von Tyto, nicht von selbst. Ein
+neues HAProxy prüft vor dem Tausch die vorhandene Konfiguration. Startet es
+nicht, läuft das alte weiter.
 
 **Selbsttätig:** Einmal am Tag zu einer festen Uhrzeit spielt Tyto ein neues
 Abbild von sich ein, wenn es eines gibt (Vorgabe: an). Die Oberfläche ist dabei
 etwa eine Minute nicht erreichbar, HAProxy wenige Sekunden.
 
-Wer HAProxy oder CrowdSec in einem eigenen Abbild betreibt (`HAPROXY_IMAGE`,
-`CROWDSEC_IMAGE`, `CROWDSEC_BOUNCER_IMAGE` in der `.env`), dessen Container
-tauscht Tyto nicht. Eine von Hand eingespielte neuere Fassung bleibt ebenfalls
-stehen.
-
-**Eine ältere Installation bekommt neue Container** (etwa CrowdSec) nicht über
-die Updates-Seite: die tauscht nur Abbilder bestehender Container. Dafür das
-Installationsskript erneut ausführen, für CrowdSec mit `--crowdsec`, siehe
-[CrowdSec (WAF)](#crowdsec-waf).
+Wer HAProxy in einem eigenen Abbild betreibt (`HAPROXY_IMAGE` in der `.env`),
+dessen Container tauscht Tyto nicht. Eine von Hand eingespielte neuere Fassung
+bleibt ebenfalls stehen.
 
 Von Hand:
 
@@ -707,6 +587,22 @@ Von Hand:
 cd /opt/tyto
 docker compose pull && docker compose up -d
 ```
+
+**Installationen aus der Zeit vor der Umbenennung** laufen nach einem Update des
+Abbilds mit ihrer alten Compose-Datei weiter. Das aktuelle Installationsskript
+stellt Container, Ordner (neu `/opt/tyto`) und `.env` um. Ein selbst gewählter
+Ordner bleibt. Während des Umstellens sind Ihre Ziele kurz nicht erreichbar.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tjorvenhu/tyto/main/install.sh | sh
+```
+
+Metriken und API-Felder heißen schon nach dem Update des Abbilds neu, Metriken
+beginnen mit `tyto_`. Dashboards, Alarme und Skripte mit den alten Namen müssen
+Sie anpassen. Die neuen Namen stehen in [`docs/tyto-api.md`](docs/tyto-api.md).
+
+Wer CrowdSec benutzt hat, bekommt es beim ersten Start aus `haproxy.cfg` genommen, seine Daten bleiben in `data/crowdsec` liegen, bis man sie löscht.
+Die beiden Container dazu entfernt das Installationsskript.
 
 ### Sichern
 
@@ -796,8 +692,7 @@ Zwei Server mit je einer vollständigen Installation. Einer ist der
 Hauptknoten, dort wird geändert. Der andere ist Folgeknoten: er bekommt nach
 jeder Änderung `haproxy.cfg`, Zertifikate, Fehlerseiten und den Stand von
 acme.sh und liefert damit aus, wenn der Hauptknoten ausfällt. Dazu kommen
-Konten, Einstellungen, DNS-Zonen, API-Keys und von CrowdSec die Sperren von
-Hand, die Freigaben und die Regeln.
+Konten, Einstellungen, DNS-Zonen und API-Keys.
 
 Zuerst auf beiden Servern unter „Allgemein“ den Enterprise-Modus einschalten,
 dann erscheint „Abgleich“ in der Leiste.
@@ -816,8 +711,8 @@ Hauptknotens an.
 > [!IMPORTANT]
 > Tyto gleicht ab, es schaltet nicht um. Welcher Server die gemeinsame Adresse
 > hält, regelt keepalived oder ein Load Balancer davor. Statistik, Logs,
-> Protokoll, Sicherung und Updates bleiben je Server, ebenso was CrowdSec
-> selbst sperrt.
+> Protokoll, Sicherung und Updates bleiben je Server, ebenso die Sperren auf Zeit
+> aus den Schutzregeln.
 > Einrichtung, ein Beispiel für keepalived und alle Grenzen:
 > [`docs/hochverfuegbarkeit.md`](docs/hochverfuegbarkeit.md).
 
@@ -965,7 +860,7 @@ jeder Entscheidung, warum sie so getroffen wurde.
 | [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) | Die API für Skripte und andere Dienste |
 | [`docs/mcp.md`](docs/mcp.md) | Der MCP-Server für Claude und andere Clients |
 | [`docs/dns.md`](docs/dns.md) | DNS bei Cloudflare, Hetzner, einem eigenen Nameserver (RFC 2136) und Infoblox |
-| [`docs/crowdsec.md`](docs/crowdsec.md) | CrowdSec: Aufbau, Regeln, Freigaben, Grenzen, Fehlersuche |
+| [`docs/schutzregeln.md`](docs/schutzregeln.md) | Schutzregeln: Angriffsmuster, Sperren auf Zeit, Bot-Prüfung, Grenzen |
 | [`docs/protokoll.md`](docs/protokoll.md) | Protokoll: Lesen, Export, Weiterleitung an ein SIEM (Syslog, HTTP), Aufbewahrung |
 | [`docs/hochverfuegbarkeit.md`](docs/hochverfuegbarkeit.md) | Hochverfügbarkeit: Hauptknoten und Folgeknoten, Abgleich, gemeinsame Adresse, Grenzen |
 | [`docs/i18n.md`](docs/i18n.md) | Übersetzungen der Oberfläche |
@@ -997,8 +892,7 @@ Lizenz zugänglich machen. Eine Gewährleistung gibt es nicht.
   Inhabern. Tyto steht mit keinem der beiden in Verbindung.
 - Infoblox und BIND sind Marken ihrer Inhaber. Tyto spricht ihre
   Schnittstellen an und steht mit keinem der beiden in Verbindung.
-- HAProxy und CrowdSec sind Marken ihrer Inhaber. Ihre Zeichen stehen in der
-  Oberfläche und hier nur, um das jeweilige Programm zu kennzeichnen. Tyto
-  steht mit keinem der beiden in Verbindung.
+- HAProxy ist eine Marke ihres Inhabers. Das Zeichen steht in der Oberfläche nur,
+  um das Programm zu kennzeichnen. Tyto steht mit dem Inhaber nicht in Verbindung.
 
 </details>

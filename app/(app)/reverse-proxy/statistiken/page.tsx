@@ -291,7 +291,7 @@ function StatsView() {
   const onRound = useCallback(() => void loadStats(true), [loadStats]);
 
   /** Eigener Zustand für den Knopf, damit die Liste stehen bleibt statt hinter
-   *  einem Platzhalter zu verschwinden — siehe docs/ui.md. */
+   *  einem Platzhalter zu verschwinden — siehe docs/oberflaeche.md. */
   const refresh = useCallback(async () => {
     setRefreshing(true);
     const started = Date.now();
@@ -411,7 +411,7 @@ function StatsView() {
           </p>
         </div>
         {/* Der Zeitraum steht im Seitenkopf und nicht über den Diagrammen: er
-            gilt für alles darunter. Siehe docs/ui.md. */}
+            gilt für alles darunter. Siehe docs/oberflaeche.md. */}
         <div className="page-actions">
           {/*
             Der zweite Weg zu einem Dienst, neben dem Klick in der Liste unten.

@@ -11,8 +11,6 @@ ablaufen.
 | `tyto` | `ghcr.io/tjorvenhu/tyto` | Oberfläche, Scheduler, acme.sh, das Kommando `tyto-ctl` |
 | `tyto-haproxy` | `haproxy:3.4.9` (offiziell, unverändert; die Fassung steht fest, siehe „Updates“) | HAProxy |
 | `tyto-postgres` | `postgres:17-alpine` (offiziell, unverändert) | Die Datenbank von Tyto |
-| `tyto-crowdsec` | `crowdsecurity/crowdsec:v1.8.3` (offiziell, unverändert) | CrowdSec: liest das Log von HAProxy, lokale API, WAF. Abschaltbar, siehe [`crowdsec.md`](crowdsec.md) |
-| `tyto-crowdsec-bouncer` | `crowdsecurity/spoa-bouncer:v0.3.1` (offiziell, unverändert) | Der SPOE-Agent, den HAProxy je Anfrage fragt. Abschaltbar |
 
 Alle Daten liegen in einem Ordner auf dem Server: `TYTO_STORAGE`, ohne Angabe
 `data` neben `docker-compose.yml` (mit dem Installationsskript also
@@ -21,27 +19,12 @@ Alle Daten liegen in einem Ordner auf dem Server: `TYTO_STORAGE`, ohne Angabe
 | Unterordner | In `tyto` | In `tyto-haproxy` | In `tyto-postgres` | Inhalt |
 |---|---|---|---|---|
 | `tyto/` | `/data` | | | `secrets.json`, Zähler der Anmeldeversuche |
-| `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `tyto-lock/`, Sicherungen |
+| `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `tyto-lock/`, `tyto-geo/`, `tyto-ca/`, `tyto-shield/`, Sicherungen |
 | `run/haproxy/` | `/run/haproxy` | `/run/haproxy` | | `admin.sock` (Stats), `master.sock` (Neuladen) |
 | `log/` | `/var/log/haproxy` | | | `haproxy.log`, der Mitschnitt für die Statistik |
 | `acme/` | `/root/.acme.sh` | | | acme.sh, Konto, Zertifikate, Erneuerungseinträge |
 | `postgres/` | | | `/var/lib/postgresql/data` | Die Datenbank: Konten, Sitzungen, Passkeys, Einstellungen, Protokoll, Statistik |
 | `run/postgres/` | `/var/run/postgresql` | | `/var/run/postgresql` | Der Unix-Socket von Postgres, sonst nichts |
-| `crowdsec/` | `/crowdsec` | | | Alles für CrowdSec. Tyto schreibt dort bei jedem Start seine Dateien (`lib/crowdsec/setup.ts`) |
-
-Die Unterordner von `crowdsec/` in den beiden CrowdSec-Containern:
-
-| Unterordner | In `tyto-crowdsec` | In `tyto-crowdsec-bouncer` | Inhalt |
-|---|---|---|---|
-| `crowdsec/config/` | `/etc/crowdsec` | | Konfiguration, Hub, installierte Sammlungen, dazu `acquis.d/tyto.yaml` und `parsers/s02-enrich/tyto-backend.yaml` von Tyto |
-| `crowdsec/data/` | `/var/lib/crowdsec/data` | | SQLite-Datenbank mit Sperren, Ereignissen und Freigabelisten, dazu die Daten der Regeln |
-| `crowdsec/secrets/` | `/run/secrets` | | `bouncer_key_tyto`, der Schlüssel des Bouncers. CrowdSec meldet ihn beim Start damit an |
-| `crowdsec/bouncer/` | | eingebunden als Konfiguration | `crowdsec-spoa-bouncer.yaml`, von Tyto geschrieben |
-| `log/` | `/var/log/haproxy` (nur lesend) | | Das Log von HAProxy, Quelle der Szenarien |
-
-Die SPOE-Datei und die Freigaben für HAProxy liegen nicht dort, sondern unter
-`haproxy/tyto-crowdsec/` (`spoe.cfg`, `allow.lst`): HAProxy sieht nur
-`/etc/haproxy`.
 
 **Ordner statt Docker-Volumes**, damit auf dem Server sichtbar ist, wo alles
 liegt, und damit sich der Ort wählen lässt (eine eigene Platte, ein Ordner, den
@@ -75,9 +58,9 @@ von dort aus erneut gestartet, meldet die Shell `getcwd() failed`, bevor das
 Skript beginnt. Es arbeitet dann von `/` aus weiter und erklärt die Zeile
 (`START_DIR`, `note_gone_dir`).
 
-**Umzug aus 0.2.0.** Bis dahin lagen die Daten in Docker-Volumes (`tyto_data`,
-`tyto_haproxy-etc`, …). Findet `install.sh` das Volume `tyto_postgres-data` und
-noch keine Datenbank im Ordner, hält es den Stack an und kopiert die Volumes
+**Umzug aus 0.2.0.** Bis dahin lagen die Daten in Docker-Volumes, benannt nach dem
+früheren Namen (siehe „Installationen von vor der Umbenennung“). Findet
+`install.sh` das Volume der Datenbank und noch keine Datenbank im Ordner, hält es den Stack an und kopiert die Volumes
 hinein, bevor es mit der neuen `docker-compose.yml` startet. Die Volumes bleiben
 liegen, bis jemand sie löscht. Wer von Hand aktualisiert (`docker compose pull`
 mit neuer `docker-compose.yml`), ohne das Skript, stünde vor einem leeren Tyto.
@@ -98,29 +81,6 @@ Desktop nach: HAProxy teilt sich das Netz mit dem Tyto-Container.
 des Hosts zu binden, und gibt die Rechte danach ab (`user haproxy` in der
 Konfiguration). Im Netz des Hosts greift die Erleichterung nicht, mit der Docker
 sonst unprivilegierten Containern niedrige Ports erlaubt.
-
-**CrowdSec und der Bouncer laufen im Netz des Stacks**, nicht im Netz des
-Hosts. Sie brauchen keinen Port der Maschine: der Bouncer erreicht CrowdSec
-unter dem Namen `crowdsec` (lokale API auf 8080, WAF auf 7422). Im Netz des
-Hosts lägen beide Ports auf jeder Adresse des Servers, und 8080 ist oft schon
-belegt. Veröffentlicht wird nur der Port des Bouncers, und der nur auf
-`127.0.0.1:${TYTO_SPOA_PORT:-7423}`: dort erreicht ihn HAProxy aus dem Netz des
-Hosts, von außen niemand. CrowdSec ist experimentell und nur auf Wunsch dabei:
-beide Dienste tragen `profiles: [crowdsec]`, eingeschaltet mit
-`COMPOSE_PROFILES=crowdsec` in `.env` (`install.sh --crowdsec`). Ohne sieht
-Compose sie nicht, holt keine Abbilder und legt keine Container an.
-Bestehende Installationen schalten CrowdSec nach dem Update ab, wie, steht in
-[`crowdsec.md`](crowdsec.md).
-
-**Was Tyto zu CrowdSec wissen muss**, alles mit Vorgabe:
-
-| Variable | Vorgabe | Wofür |
-|---|---|---|
-| `COMPOSE_PROFILES` | leer | `crowdsec`: der Stack bringt CrowdSec mit. Compose liest sie, Tyto als `TYTO_COMPOSE_PROFILES` (`crowdsecInStack`) |
-| `TYTO_SPOA_PORT` | `7423` | Port des Bouncers auf `127.0.0.1` des Servers, für Compose und `backend tyto_crowdsec_spoa` |
-| `TYTO_CROWDSEC_CONTAINER` | `tyto-crowdsec` | Name des Containers, in dem `cscli` läuft |
-| `TYTO_CROWDSEC_BOUNCER_CONTAINER` | `tyto-crowdsec-bouncer` | Name des Bouncers, für Log und Updates |
-| `TYTO_CROWDSEC_DIR` | `/crowdsec` | Wo Tyto den Ordner `crowdsec/` sieht |
 
 ## Postgres
 
@@ -426,8 +386,9 @@ Was sie eingerichtet hat, ändert man danach an seiner Stelle: die Adresse unter
 
 ### Die Seite „Allgemein“: `/system`
 
-Die Adresse von Tyto mit dem Assistenten unten, der Schalter für CrowdSec (wo es
-im Stack ist) und der Enterprise-Modus (`lib/enterprise.ts`). Läuft ein Umzug,
+Die Adresse von Tyto mit dem Assistenten unten, der Schalter „Experimentelle
+Funktionen“ ([`schutzregeln.md`](schutzregeln.md#experimentell), „Experimentell“) und
+der Enterprise-Modus (`lib/enterprise.ts`). Läuft ein Umzug,
 geht der Assistent beim Laden auf. Art der Installation, Herkunft der
 Zertifikate, DNS-Zugangsdaten für acme.sh und die E-Mail für Let's Encrypt
 stehen unter „Zertifikate“, Reiter „Ausstellung“
@@ -515,12 +476,11 @@ wird dabei vorgefunden. Läuft er, öffnet „Allgemein" das Fenster beim Laden.
 
 ## Updates: `lib/updates/`
 
-**Nur Tyto folgt einer Registry.** HAProxy, CrowdSec, der Bouncer und acme.sh
-laufen in den Fassungen, die das Abbild von Tyto mitbringt
-(`lib/updates/bundle.json`), und folgen nicht ihren eigenen Veröffentlichungen.
-Grund: zweimal hat ein selbsttätiges Update je Bestandteil Installationen still
-kaputt gemacht (acme.sh 3.1.8 lehnte über Nacht ec-256 ab, CrowdSec 1.8.3 jede
-Anfrage über HTTP/2 und 3). Eine neue Fassung kommt erst in `bundle.json`, wenn
+**Nur Tyto folgt einer Registry.** HAProxy und acme.sh laufen in den Fassungen,
+die das Abbild von Tyto mitbringt (`lib/updates/bundle.json`), und folgen nicht
+ihren eigenen Veröffentlichungen. Grund: selbsttätige Updates je Bestandteil
+haben Installationen still kaputt gemacht (acme.sh 3.1.8 lehnte über Nacht
+ec-256 ab). Eine neue Fassung kommt erst in `bundle.json`, wenn
 sie gegen echte Container besteht, und mit dem nächsten Abbild von Tyto auf die
 Server.
 
@@ -529,7 +489,7 @@ Server.
 ```bash
 pnpm bundle                       # mitgeliefert gegen das Neueste
 pnpm bundle set haproxy 3.4.10    # trägt bundle.json und die Compose-Dateien ein
-pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm crowdsec:verify
+pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm haproxy:verify-shield
 ```
 
 Die Prüfskripte nehmen ohne Angabe die Fassungen aus `bundle.json`, die CI
@@ -547,16 +507,14 @@ es ohne Netz mit `bundle.json` (`bundleRelation` in `bundle.ts`):
 
 - `same`: gleicher Tag, gleiches Abbild oder gleiche Nummer. `haproxy:lts` in
   3.4.9 gilt als 3.4.9 und wird nicht getauscht.
-- `differs`: älter oder unbekannt (der Bouncer nennt seine Fassung nicht, unter
-  `latest` gilt er als abweichend). Tyto gleicht an.
-- `newer`: nachweislich neuer, von Hand eingespielt. Bleibt stehen: CrowdSec
-  etwa ändert beim Start seine Datenbank, ein Rückschritt geht nicht sicher.
-- `foreign`: ein Abbild aus einem anderen Repository (`HAPROXY_IMAGE`,
-  `CROWDSEC_IMAGE` oder `CROWDSEC_BOUNCER_IMAGE` in der `.env`). Bleibt stehen.
+- `differs`: älter oder unbekannt. Tyto gleicht an.
+- `newer`: nachweislich neuer, von Hand eingespielt. Bleibt stehen: Tyto spielt
+  nichts Älteres darüber.
+- `foreign`: ein Abbild aus einem anderen Repository (`HAPROXY_IMAGE` in der
+  `.env`). Bleibt stehen.
 
-Die Fassung von CrowdSec kommt aus `cscli version`, die von HAProxy aus
-`HAPROXY_VERSION` im Abbild. `updateAvailable: null` heißt unbekannt und wird
-so angezeigt.
+Die Fassung von HAProxy kommt aus `HAPROXY_VERSION` im Abbild.
+`updateAvailable: null` heißt unbekannt und wird so angezeigt.
 
 **Angleichen** (`align.ts`): 90 Sekunden nach jedem Start, also auch gleich
 nach einem Update von Tyto, und täglich zur Uhrzeit der Updates (holt nach, was
@@ -587,10 +545,6 @@ und lehnt alles außer `differs` ab (409).
   Installation (`installBundledAcme`), so wie `--upgrade` es nach dem
   Herunterladen selbst tut: Konto, Zertifikate und `account.conf` bleiben.
   `--upgrade` ruft Tyto nicht mehr auf.
-- **CrowdSec und der Bouncer:** wie HAProxy, ohne Prüfung vorab, sofern der
-  Stack sie mitbringt (Profil `crowdsec`). Solange der Bouncer getauscht
-  wird, gehen Anfragen ungeprüft durch (fail-open, siehe
-  [`crowdsec.md`](crowdsec.md)).
 
 Beim Ersetzen bleibt nur, was am Container eingestellt wurde, nicht was sein
 Abbild vorgab (`recreateBody`): sonst stünde im neuen Container
@@ -617,6 +571,98 @@ die Oberfläche kurz weg: das Fenster sagt das, fragt weiter, und sobald Tyto
 wieder antwortet (oder der Lauf mit dem Schritt „Übergabe“ endet), lädt die
 Seite neu, weil sie noch aus dem alten Abbild stammt. Danach ist das Fenster
 wieder offen und zeigt das Ergebnis.
+
+## Installationen von vor der Umbenennung
+
+Bis 0.6 hieß das Projekt anders. Der frühere Name steht in
+`bin/legacy-name.mjs` und sonst nur, wo die Liste am Ende dieses Abschnitts ihn
+erlaubt. Bestehende Server tragen ihn noch: in der Compose-Datei, als Namen von
+Containern und Datenbank, in `haproxy.cfg` und in alten Sicherungen.
+
+**Zwei Wege führen auf die heutige Fassung:**
+
+- **Nur das neue Abbild** (Update in der Oberfläche, `docker compose pull`). Die
+  alte Compose-Datei gilt weiter, mit ihren Variablen, Containern und ihrer
+  Datenbank. `adoptOldEnvironment` legt die alten Variablen unter die heutigen
+  Namen, bevor irgendetwas sie liest. Am Stack wird nichts umbenannt: das alte
+  Abbild muss darin wieder starten können, wenn das Update scheitert.
+- **`install.sh`** stellt den Stack um (`rename_installation`). Zuerst holt es die
+  neuen Abbilder, damit die Ziele nur so lange weg sind, wie der Tausch der
+  Container dauert. Dann hält es die alten Container an und entfernt sie,
+  verschiebt den Ordner und schreibt die `.env` um. Aus dem alten Vorgabeordner
+  wird `/opt/tyto`, ein selbst gewählter bleibt. Jeder Schritt lässt sich
+  wiederholen: bricht der Lauf ab, macht der nächste dort weiter. Eine
+  `docker-compose.override.yml` ändert es nicht, es weist nur darauf hin.
+
+Die neue `docker-compose.yml` neben einer alten `.env` ist kein dritter Weg: sie
+startete zweite Container auf denselben Daten. Sie bricht deshalb ab und verweist
+auf `install.sh` (`x-umzug`).
+
+**Beim Start stellt Tyto um, was noch alt ist**, auf beiden Wegen und nach dem
+Zurückspielen einer alten Sicherung, in dieser Reihenfolge:
+
+1. **Datenbank und Benutzer** (`renameOldDatabase` in `lib/db/legacy.ts`), nur wenn
+   Postgres den heutigen Namen nicht kennt, also nach `install.sh`. Die neue
+   Compose-Datei allein genügt nicht: Postgres liest `POSTGRES_DB` nur beim
+   ersten Start. Ein Benutzer kann sich nicht selbst umbenennen, das tut ein
+   Helfer (`tyto_umzug`), der danach wieder verschwindet.
+2. **Werte in Dokumenten** (`renameInDocuments`): der Bestandteil in den
+   Update-Läufen, das Logo im Design der Fehlerseiten.
+3. **Der Merker des Logs** (`renameLogPosition`), vor dem Scheduler: sonst
+   zählte die Statistik das Log von vorn.
+4. **`haproxy.cfg` und die Dateien daneben** (`renameAfterStart` in
+   `lib/bootstrap.ts`, `lib/legacy/files.ts`), 20 Sekunden später. Danach erst
+   zieht Tyto die Fehlerseiten nach.
+
+**Warum 20 Sekunden.** HAProxy muss stehen, bevor es neu lädt: beim ersten
+`compose up` startet es erst, wenn Tyto bereit ist. Und scheitert ein Update
+gleich nach dem Start, findet das alte Abbild seine Datei noch so vor, wie es sie
+kennt. Klappt es nicht, versucht Tyto es bis zu sechsmal im selben Abstand,
+danach wieder beim nächsten Start. Der Grund steht im Log des Containers.
+
+**Warum kopiert und nicht verschoben wird.** Bis die neue `haproxy.cfg` gilt, liest
+HAProxy die alten Pfade. Also erst kopieren, dann `haproxy -c` auf die neue Datei,
+einsetzen, neu laden, und zuletzt die alten Ordner entfernen. Lehnt HAProxy ab,
+bleibt alles, wie es war. Das Formular der Sperrseiten wechselt zusammen mit der
+Datei: es schickt das Passwort unter einem Namen, den auch `haproxy.cfg` nennt.
+
+Umbenannt wird in `haproxy.cfg` nur, was Tyto selbst geschrieben hat
+(`renameConfig`). Eine Domain oder ein Backend, in dem das Wort zufällig vorkommt,
+bleibt. Gibt es schon eine Gruppe `TYTO`, behält die alte Gruppe ihren Namen.
+Besucher merken davon eines: die Cookies heißen anders. Wer durch eine
+Passwortsperre war, gibt das Passwort einmal neu ein. **Ist die Datei umgestellt,
+erkennt ein altes Abbild von Tyto die Einträge darin nicht mehr als seine.**
+
+**Alte Sicherungen, API-Keys und Kopplungsschlüssel** nimmt Tyto weiter an, und
+eine alte Fassung von `haproxy.cfg` geht beim Zurückholen durch dieselbe
+Umstellung. Zwei Knoten brauchen beide die neue Fassung: die Kopfzeile des
+Abgleichs heißt anders.
+
+**Was von CrowdSec übrig ist.** Ältere Fassungen brachten es mit. Beim ersten Start
+nimmt `lib/legacy/config.ts` seine Zeilen aus `haproxy.cfg`, im selben Schritt wie
+die Umbenennung. Die Container entfernt `install.sh`. Wer nur das Abbild tauscht,
+behält sie, HAProxy fragt sie nicht mehr. Die Daten bleiben in `data/crowdsec`
+liegen, bis jemand den Ordner löscht oder `--uninstall` läuft.
+
+**Was nicht weg darf:**
+
+- **Die Verweise im `Dockerfile`** auf die früheren Namen der Kommandos. Der Updater
+  einer älteren Fassung ruft im neuen Abbild das alte `…-ctl` auf, ohne den
+  Verweis scheitert jedes Update von dort. Und acme.sh hat sich das Kommando zum
+  Neuladen je Zertifikat gemerkt: ohne den Verweis lüde HAProxy ein erneuertes
+  Zertifikat nicht.
+- **Der zweite Name in der CI** („Auch unter dem früheren Namen veröffentlichen“).
+  Bestehende Installationen suchen ihr Update unter dem alten Namen des Abbilds
+  und fänden ohne ihn nie wieder eins. Er kann weg, wenn keine mehr darunter
+  läuft.
+
+**Wo der frühere Name stehen darf:** `bin/legacy-name.mjs`, dazu `install.sh`,
+`docker-compose.yml`, `Dockerfile` und `.github/workflows/image.yml`, die kein
+JavaScript lesen, und die Tests unter `tests/legacy/`. Jeder andere Code nimmt `OLD_NAME` von dort.
+
+**Wer eine Kennung umbenennt, die in `haproxy.cfg` oder auf der Platte steht,**
+ergänzt die Umstellung in `lib/legacy/` samt Test. Sonst erkennt Tyto bestehende
+Einträge nicht wieder.
 
 ## Läufe im Hintergrund: `components/runs/`
 
@@ -664,13 +710,14 @@ die Datei beiseitegelegt, eine Vorgängerin bleibt liegen.
 
 In diesem Prozess, also genau eine Instanz: jede Minute die Zähler von HAProxy
 (Statistik), alle sechs Stunden die Update-Prüfung, täglich um 03:17 die
-Erneuerung der Zertifikate (`acme.sh --cron`) und das Aufräumen (Metriken nach
+Erneuerung der Zertifikate (`acme.sh --cron`), die eingeschalteten Sperrlisten
+([`schutzregeln.md`](schutzregeln.md#sperrlisten)) und das Aufräumen (Metriken nach
 14 Tagen, Historie nach 180, Protokoll nach der eingestellten Dauer, ohne
 Angabe 365: [`protokoll.md`](protokoll.md)). Jede Minute liefert er außerdem
 dem SIEM nach, was es vom Protokoll noch nicht angenommen hat. Alle zwei Minuten sieht er für
 die Benachrichtigungen nach, ob HAProxy läuft und die Ziele antworten.
 Ein Hauptknoten fragt alle fünf Minuten seine Folgeknoten nach ihrem Stand, und auf
-einem Folgeknoten läuft die Erneuerung nicht
+einem Folgeknoten laufen weder die Erneuerung noch das Holen der Sperrlisten
 ([`hochverfuegbarkeit.md`](hochverfuegbarkeit.md)).
 
 **Tägliche Uhrzeiten** (Erneuerung, Sicherung, Angleichen und selbsttätiges Update) vergleicht
@@ -725,8 +772,6 @@ bekommt eine eigene Mail.
 | `backup_failed` | die Sicherung ruft `notify({ type: 'backup_failed', detail })` | Sicherung |
 | `audit_forward_failed` | Syslog-Server oder HTTP-Endpunkt nimmt seit 15 Minuten nichts vom Protokoll an ([`protokoll.md`](protokoll.md)) | Weiterleitung des Protokolls |
 | `sync_failed` | ein Folgeknoten antwortet nicht oder übernimmt den Stand nicht, je Folgeknoten | Abgleich ([`hochverfuegbarkeit.md`](hochverfuegbarkeit.md)) |
-| `crowdsec_down` | der Container von CrowdSec oder des Bouncers läuft bei zwei Prüfungen in Folge nicht, solange CrowdSec ein Ziel schützt | alle zwei Minuten |
-| `crowdsec_report` | was CrowdSec in 24 Stunden gemeldet hat, nur wenn etwas war; **Vorgabe aus** | täglicher Lauf |
 
 **Dämpfung.** Dasselbe Ereignis für dieselbe Sache (ein Eintrag, ein
 Bestandteil) kommt höchstens einmal am Tag, gerechnet mit 23 Stunden, damit ein
@@ -1246,9 +1291,8 @@ CDNs (Cloudflare, CloudFront, Fastly) mit wechselnden Adressen. Eine Freigabe
 nach IP veraltet ohne Vorwarnung. Die Firewall braucht Regeln nach Hostname
 (FQDN, SNI) oder einen Proxy, der nach Namen filtert.
 
-Die Liste ist im November 2026 aus dem Code von Tyto, dem Quelltext von
-acme.sh und den Dokumentationen von Docker und CrowdSec zusammengestellt. Die
-Weiterleitungen von Docker Hub und GHCR sind nachgemessen.
+Die Liste ist aus dem Code von Tyto, dem Quelltext von acme.sh und der
+Dokumentation von Docker zusammengestellt (Stand Dezember 2026). Die Weiterleitungen von Docker Hub und GHCR sind nachgemessen.
 
 ### Allgemein
 
@@ -1281,7 +1325,7 @@ Stunden, `lib/docker/registry.ts`), und zwar dieselben Hosts.
 |---|---|---|---|---|
 | `ghcr.io` | 443 | Docker-Engine, Tyto | Abbild von Tyto, Token für den anonymen Abruf | ja |
 | `pkg-containers.githubusercontent.com` | 443 | Docker-Engine, Tyto | Schichten der Abbilder von GHCR (`ghcr.io` leitet dorthin weiter) | ja |
-| `registry-1.docker.io` | 443 | Docker-Engine, Tyto | HAProxy, Postgres, CrowdSec, Bouncer von Docker Hub | ja |
+| `registry-1.docker.io` | 443 | Docker-Engine, Tyto | HAProxy und Postgres von Docker Hub | ja |
 | `auth.docker.io` | 443 | Docker-Engine, Tyto | Token für den anonymen Abruf | ja |
 | `production.cloudfront.docker.com` | 443 | Docker-Engine, Tyto | Schichten von Docker Hub (Weiterleitung) | ja |
 | `production.cloudflare.docker.com` | 443 | Docker-Engine, Tyto | Schichten von Docker Hub, je nach Ort und Zeitpunkt statt CloudFront | empfohlen |
@@ -1321,11 +1365,14 @@ können: ein ACME-Server im eigenen Netz über den Nameserver des Netzes, Let's
 Encrypt nur, wenn die Zone auch im Internet ausgeliefert wird. Der Nameserver
 und die Appliance stehen im eigenen Netz und gehören in `NO_PROXY`.
 
-### Updates, Länder, Mails (Container `tyto`)
+### Länder, Sperrlisten, Mails (Container `tyto`)
 
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
 | `download.db-ip.com` | 443 | Tyto (`lib/geoip/fetch.ts`) | Neue Länder-Tabelle. Tyto folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte gilt weiter |
+| `www.spamhaus.org` | 443 | Tyto (`lib/haproxy/blocklist-fetch.ts`) | Sperrliste „Spamhaus DROP“, einmal am Tag | nur mit dieser Liste |
+| `lists.blocklist.de` | 443 | Tyto | Sperrliste „blocklist.de“ | nur mit dieser Liste |
+| `check.torproject.org` | 443 | Tyto | Sperrliste „Tor-Ausgänge“ | nur mit dieser Liste |
 | SMTP-Server | 587, 465 oder der eingetragene Port | Tyto | Mails | wenn Mails eingerichtet sind |
 | Syslog-Server oder HTTP-Endpunkt des SIEM | der eingetragene Port (üblich 6514, 514, 443) | Tyto | Weiterleitung des Protokolls ([`protokoll.md`](protokoll.md)) | wenn sie eingerichtet ist |
 
@@ -1336,24 +1383,6 @@ einen Mailserver im eigenen Netz.
 **Die Weiterleitung des Protokolls geht ebenfalls direkt**, an Syslog wie an
 einen HTTP-Endpunkt: ein SIEM steht im eigenen Netz, und Tyto benutzt dafür
 keinen Proxy aus der Umgebung.
-
-### CrowdSec (Container `tyto-crowdsec`)
-
-| Ziel | Port | Wer | Wofür | Nötig |
-|---|---|---|---|---|
-| `cdn-hub.crowdsec.net` | 443 | `cscli` | Hub: Sammlungen, Parser, Szenarien, Regeln der WAF. Beim Start, beim Schalten von Regeln, bei „Regeln aktualisieren“ | ja |
-| `hub-data.crowdsec.net` | 443 | `cscli` | Daten, die Regeln laden (Listen, GeoIP-Datenbanken) | ja |
-| `api.crowdsec.net` | 443 | lokale API | Central API: Signale melden, Community-Blocklist holen | nein, ohne sie keine Community-Blocklist |
-| `blocklists.api.crowdsec.net` | 443 | lokale API | Blocklisten laden | mit der Central API |
-| `papi.api.crowdsec.net` | 443 | lokale API | Steuerung aus der CrowdSec Console | nur nach `cscli console enroll` |
-| `version.crowdsec.net` | 443 | `cscli` | Neueste Fassung von CrowdSec | nein |
-
-Quelle: [CrowdSec, „Network management“](https://docs.crowdsec.net/docs/next/configuration/network_management).
-Die Namen haben sich zwischen Fassungen von CrowdSec geändert; wer eine Fassung
-festschreibt, sieht in der Dokumentation dieser Fassung nach. Die Central API
-lässt sich abschalten (`DISABLE_ONLINE_API=true`, siehe
-[`crowdsec.md`](crowdsec.md)). **Der Bouncer** spricht nur mit CrowdSec im Netz
-des Stacks und braucht nach außen nichts.
 
 ### Eingehend, der Vollständigkeit halber
 
@@ -1404,18 +1433,13 @@ services:
       HTTPS_PROXY: http://proxy.example.org:3128
       NO_PROXY: localhost,127.0.0.1
       NODE_USE_ENV_PROXY: "1"
-  crowdsec:
-    environment:
-      HTTP_PROXY: http://proxy.example.org:3128
-      HTTPS_PROXY: http://proxy.example.org:3128
-      NO_PROXY: localhost,127.0.0.1,0.0.0.0,crowdsec
 ```
 
 Danach `docker compose up -d`.
 
 - **Tyto** läuft auf Node 24 (`node:24-bookworm-slim` im `Dockerfile`). Dessen
-  `fetch`, über das Tyto alle eigenen Abrufe macht (Registry, GitHub, Cloudflare,
-  Hetzner, db-ip), beachtet `HTTP_PROXY` und `HTTPS_PROXY` **nur mit
+  `fetch`, über das Tyto alle eigenen Abrufe macht (Registry, Cloudflare,
+  Hetzner, db-ip, Sperrlisten), beachtet `HTTP_PROXY` und `HTTPS_PROXY` **nur mit
   `NODE_USE_ENV_PROXY=1`** ([Node.js, `NODE_USE_ENV_PROXY`](https://nodejs.org/docs/latest-v24.x/api/cli.html#node_use_env_proxy1),
   seit 24.0.0, Stabilität „Active Development“). Der Docker-Socket ist ein
   Unix-Socket und geht nie über den Proxy. acme.sh benutzt `curl`, und `curl`
@@ -1424,11 +1448,7 @@ Danach `docker compose up -d`.
   (acme.sh spricht sie über `curl` an). Tytos eigene Aufrufe an die Appliance
   (`node:https`) und an den Nameserver (DNS über TCP) gehen an keinem Proxy
   vorbei und durch keinen hindurch: beide müssen direkt erreichbar sein.
-- **CrowdSec** beachtet `HTTP_PROXY`, `HTTPS_PROXY` und `NO_PROXY` laut seiner
-  [Dokumentation](https://docs.crowdsec.net/docs/next/configuration/network_management).
-  `cscli` spricht im Container die lokale API unter `http://0.0.0.0:8080` an,
-  daher `0.0.0.0` in `NO_PROXY`; ohne das ginge auch dieser Aufruf an den Proxy.
-- **Der Bouncer, HAProxy und Postgres** brauchen keinen Proxy.
+- **HAProxy und Postgres** brauchen keinen Proxy.
 
 Was am Container von Tyto eingestellt ist, übernimmt ein Update aus der
 Oberfläche (`recreateBody`, siehe „Updates“), die Variablen bleiben also.
@@ -1436,13 +1456,12 @@ Oberfläche (`recreateBody`, siehe „Updates“), die Variablen bleiben also.
 **3. SMTP** geht an keinem Proxy vorbei und durch keinen hindurch, siehe oben.
 
 **Prüfen:** „Updates“ zeigt bei jedem Bestandteil, ob die Abfrage gelang
-(unbekannt heißt: kein Weg zur Registry). Unter „Reverse-Proxy, CrowdSec“,
-Reiter „Regeln“, meldet „Regeln aktualisieren“ einen Fehler, wenn der Hub nicht
-erreichbar ist. Von Hand:
+(unbekannt heißt: kein Weg zur Registry). Ist eine Sperrliste eingeschaltet, sagt
+„Schutzregeln“, Reiter „Sperrlisten“, nach „Jetzt holen“, ob die Quelle
+antwortet. Von Hand (401 heißt hier: erreichbar):
 
 ```bash
-docker exec tyto-crowdsec cscli hub update
-docker exec tyto node -e "fetch('https://api.github.com').then(r => console.log(r.status))"
+docker exec tyto node -e "fetch('https://ghcr.io/v2/').then(r => console.log(r.status))"
 ```
 
 ## Bauen
@@ -1455,7 +1474,8 @@ Ohne Secret und ohne Build-Argument, das nötig wäre (`TYTO_VERSION` setzt die
 Versionsangabe). Die CI (`.github/workflows/image.yml`) baut für amd64 und arm64
 und veröffentlicht nach GHCR. Jede Architektur baut auf einem Rechner ihrer Art
 (`ubuntu-latest`, `ubuntu-24.04-arm`) und legt ihr Abbild unter seiner
-Prüfsumme ab, der Job `merge` fasst beide unter den Namen zusammen. Beide auf
+Prüfsumme ab, der Job `merge` fasst beide unter den Namen zusammen, auch unter dem
+früheren (siehe „Installationen von vor der Umbenennung“). Beide auf
 einem amd64-Rechner zu bauen hieße arm64 im Emulator: das brauchte rund 18
 Minuten. Ihre Tests gegen die Datenbank laufen nur, wenn
 `TEST_DATABASE_URL` gesetzt ist.

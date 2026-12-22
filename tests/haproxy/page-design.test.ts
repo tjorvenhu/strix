@@ -46,28 +46,26 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
  * Die Prüfsummen der Seiten von Tyto ohne eigenes Design („Standard“). Ändert
  * sich die Vorlage absichtlich, ändern sich diese Zahlen mit, und jede
  * Installation sieht ihre Dateien danach als „Andere Seite“. Das ist dann eine
- * Entscheidung, kein Versehen: zuletzt die Fehlerseite in der Schrift des
- * Systems mit heller und dunkler Fassung. Die Passwortabfrage blieb dabei
- * gleich, ihre Zahlen sind noch die von vor dem Design.
+ * Entscheidung, kein Versehen: zuletzt die gemeinsame Karte mit beiden Sprachen.
  */
 const STANDARD: Record<string, string> = {
-  'error-400': 'b3afa7536c1b3eb8b8f48768747880555d408be3d17e03faae482e944895bb3c',
-  'error-401': '79333ff5e54e45858b4a2327e55e0b7bf4ee93a1e483e196d25dc7161f668adf',
-  'error-403': 'a1b31c4ef8c9c4d6e93df8bc62bcccd9d82203f21b41c941752b584f16a5d106',
-  'error-404': 'a51bbb5ffab3cffbf15f9b518e778cb3dff6c193d7f8f6642e95f131edc5d265',
-  'error-405': '620d93607d2146e16ca4bebbe492790a3d27a56c07a2899c96da8dd2444d72a1',
-  'error-408': 'f58ba06e00248acbc43ed602d2767ec270d96e141f3fc06a0ca9f244abdf69bc',
-  'error-410': '8e86baea552d55743a22af5db59d8c3a4f421cadc822facdf2c043e5685ee933',
-  'error-413': 'd3572d008de693f6115d62bd6f6e32363971a0ee94bfb66aeb43d912e62cdc3c',
-  'error-429': 'cf84cbb8507d126be71138b4e5c683095d6fb945c8b058bd30b29991bc071400',
-  'error-500': '72ba093f4ba771d38932385a901b51b635b88fd149582af82f905562fd100f7d',
-  'error-501': 'caad4f67d6c77e692159cddf8336a584daa265db556a721f531fc84b2deb0b8d',
-  'error-502': '8b771352c5927e43db812bb22291e2c88fa42e4f3cf6df3f38c66502c71e1081',
-  'error-503': 'fc0e05d3c51b3dbfb3af71cb1776faac45d8e7c23d2dbf4c1d2d1300dc35fb1e',
-  'error-504': '742352f09c189b1994b91d39a76d4857e166d8a84320932490365b60f964f0f9',
-  'lock.html': '48b5d69bc2d4c582dcf74d9017f1935859169a3315357ab58efa0f95af9b63b4',
-  'lock-wrong.html': '0fe5992e3c74cfad92c6f92d61884b548f1cb8e42bb5b0564b70a288258ce775',
-  'lock-throttled.html': 'b052aeb3a56472f262b41fde13d8f2b94b84edf2045253a56a4e0a0a7d9093f3',
+  'error-400': '79537157f0c3b197e3dffb0df21931aa9ebc145cbf6ea3174c48408e1f6e5c6e',
+  'error-401': 'e3e4c180644bf0c76a86daca1157c4ef2638a0a6e333a736ff8b8840fb8f0c56',
+  'error-403': '4153744999ea839d901a200ebc5d03914b076102b5db434449b0f3d2cceee1c8',
+  'error-404': '5bf6c148e48c17e9e94c6aea22c7138a9db0dc3586cb1cd5c535d38706906c37',
+  'error-405': 'e76c12460400adfa5017a0c2f2bb66a429d233631e16b4acdef67879c6671c02',
+  'error-408': '7ddfc223ad39ca5b7135c562bcca424b152f2238b5c190cbfba7129adf0fc1fd',
+  'error-410': '5b93091e5e77cc0ed157ac8ba07ac77fbcec8360e086836b4ed3e5fab09ef6ae',
+  'error-413': '89e15c024ef519be7f16f5f79cacfebb88eb68081186d2dd5b02b4dcaf4f973b',
+  'error-429': 'f67a9b67dd52dc1124a72d58677842dd504341954f92797ea64d418e71882c8f',
+  'error-500': '2fed0a81a5e652f2b28d667c80db026d3fbfa2813196ed973ea45089560acb65',
+  'error-501': 'f328eedec9417575d751fa31ef5622c94d35509b77c818c4e79b72bda48f059d',
+  'error-502': 'd0df7f41006fb1bf3929d6bf3898f7ed8f020548d69cc66a3c7dc06e554e31b5',
+  'error-503': 'a95116fd9e94b6669e98478cf840d2848035fa3a7c94f2498611bc43ddcb0ebe',
+  'error-504': '8628dc1ffa17405f2411b3d199f850c157e55f6a69612051c45ebaf7b7ac5870',
+  'lock.html': 'ff84e22ee091d4b4f9bb90cf7c72d5ba789166950b23e793fca4fe7387bf66b8',
+  'lock-wrong.html': '0e28e44c6dae32e49d0b80087d01fda6e813358a4b01eb647a2db981fe320f09',
+  'lock-throttled.html': '614b601c0f0d25eb8e1731479f163b663e6b4b4ff73b5726745fa0e634a28dc2',
 };
 
 function digests(design?: PageDesign): Record<string, string> {
@@ -129,23 +127,23 @@ describe('die Vorgabe', () => {
  * „Andere Seite“.
  */
 const ENGLISH: Record<string, string> = {
-  'error-400': '8f60ae03d46e9a29767106572cc719f160ad56e6fd8fcb81bdf6fed7b90367fc',
-  'error-401': '2d7664073a97bf83f913310897a6c5c64974d8d315abb0b91ef2fdb47a2967a4',
-  'error-403': '87c0b57d52145ab31c7c9a62251d0f85fd2bf7773415a7c2045a04e51085eaad',
-  'error-404': '464ea256b441474415858e2a36f73313ea58afb0c8b12bb89457f3518ce29e1d',
-  'error-405': 'e7a21ced3e1ceb18b6d05bd95808d1d0f6f00aea787cea56c413d06d589eed5d',
-  'error-408': '8031b692f433c5c5bd96d06bce35e7e588aeee0b72309217714a1733ddf0279c',
-  'error-410': 'b00c57186a2c5d2b9f9740fe536abe3f0f1d7e0d50340ea634cd5226ed2951fc',
-  'error-413': 'e11ab7c9a0baf645f9fcd3a78eb380075b9a92d88ff7ca2d1afb8a0fa4a3b531',
-  'error-429': '91c57143032b134d774c488a1b1be1e6971a69b083e5e02bcd7c336edd4f6e92',
-  'error-500': '519a319cdac13f443b173505b07578d42291674588733f0c8ec2aec9894ef596',
-  'error-501': '1ea2dc3dbb562dc234eb7f43c65453f05a408c7d293c818cb1f66645f8348edb',
-  'error-502': 'd45ef9d21d923f2968da7ee8134087f61dfa9e9fea2bdf470d47539c1454be0b',
-  'error-503': '9735fbc6e63b0b8416de4aa81ea75b735103fa62cc056e6e21e0c62cf938d1b9',
-  'error-504': '24bbb2ccfd607ea79f2eb8ad37f64ceee8d445fc2c1701c14139ccf5ee8e38b1',
-  'lock.html': '3d9dda985287e69dced95eb8caa42bdd5a78405b8be70a5c500997cddf06fc90',
-  'lock-wrong.html': 'f6642b5422b77f6976fb05812dade4748a94cbece8f41d3cecccc835fe3d0016',
-  'lock-throttled.html': 'ee1f701cc44171df591792264054e1ea2cbed8685966dffbe78f05adcb7f2c61',
+  'error-400': 'e09a5d5aa6fac0e98eaa8498aefc7b04d1f3c6ac1bf0081937b8f614e09258c7',
+  'error-401': '05ac33707963cca274438ed852ea134c609e57cde38588ae77fa0d5512a4c870',
+  'error-403': '17d642a107cd40f683d3c809523cf687210517351a404d2dbebddc36a6d58f09',
+  'error-404': 'ea322a112e8b225858e180ac96ee4deb887e4c776cc20c3f706d0c26a8361828',
+  'error-405': '33c01404a705ee613a132e2a637fe5cba778a1937f2ec088ba69030deb721538',
+  'error-408': '5357d15e292b4b98744354d91771cf575041f6187f172ae26a1952263ef8c156',
+  'error-410': '963ffc94871965af0c446392369ca251f4b64b688c65a6b3d269889f9bd06367',
+  'error-413': 'ac390446ce2947c587fe1202598677eaa76f47f83f5d9f5042dd52bf0b6b9868',
+  'error-429': '6e88915ac63a9ee94d4df32fb1e1856507167369c418ca773b40c65fb0f4cb54',
+  'error-500': '6f8ee9643c2c66d75d337fdbb4b83d54f1a9b042a6df66a40671b2a8d6717e92',
+  'error-501': '9273a6c5716ff20285fb4cb7f125bf1605ce0df9bc1bc93ddcc7d9f33b4b7819',
+  'error-502': '52cd3aa0594ecc40b57513b436f59a72e684ee59955a7a40051f2653f340bcfb',
+  'error-503': 'a2193116b579f6e94fee490a004722a85f09651d1df1eb1fb8b4d3de899fb1d2',
+  'error-504': 'd3bd3d27f1a448918bf2f2dd43dfaf6162f064601f32d8a26c797dfaf56dcb3f',
+  'lock.html': 'f7bbbc32e6192a986d3ba3644235843808fc8065b5170be6f7918a7dfb338163',
+  'lock-wrong.html': '03ade9f9f243d194b085bcb7b0c19ca2149a864618c144970e404845c2361e36',
+  'lock-throttled.html': 'd8993f8ad67424da6969c36c9889380ef4edb32437dc84e32bed35eca05a8c24',
 };
 
 describe('die Sprache der Vorgabetexte', () => {
@@ -177,16 +175,15 @@ describe('die Sprache der Vorgabetexte', () => {
   it('setzt <html lang> und die Texte von Tyto auf Englisch', () => {
     const file = renderErrorFile(503, english);
     expect(file).toContain('<html lang="en">');
-    expect(file).toContain('<h1>Temporarily unavailable</h1>');
-    expect(file).toContain('Try again');
-    expect(file).toContain('aria-label="Homepage"');
-    expect(file).not.toMatch(/Erneut|Zurück|Startseite|erreichbar/);
+    expect(file).toContain('<title>Temporarily unavailable (503)</title>');
+    expect(file).toContain('id="en" aria-label="English" checked');
+    expect(file).toContain('<span lang="en">Try again</span>');
     expect(renderErrorFile(404, english)).toContain('Nothing is set up at this address.');
 
     const lock = renderLockPage('throttled', english);
     expect(lock).toContain('<html lang="en">');
     expect(lock).toContain('Too many attempts. Please try again in ten minutes.');
-    expect(renderLockPage('ask', english)).toContain('<label for="pw">Password</label>');
+    expect(renderLockPage('ask', english)).toContain('<span lang="en">Password</span></label>');
   });
 
   it('lässt eigene Texte, wie sie sind', () => {
@@ -353,7 +350,7 @@ describe('Maskierung', () => {
       lock: { title: evil, subtitle: evil, submit: evil },
     });
     for (const html of [renderErrorFile(503, read), renderLockPage('ask', read)]) {
-      expect(html).not.toContain('<script>');
+      expect(html).not.toContain('<script>alert');
       expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;&amp;');
     }
   });
@@ -365,7 +362,7 @@ describe('Maskierung', () => {
     const read = parsed({ logo: { kind: 'custom', data: svg(markup) } });
     const html = renderErrorFile(503, read);
     expect(html).not.toContain('onload="');
-    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<script>alert');
     expect(html).toMatch(/<img src="data:image\/svg\+xml;(?:charset=utf-8,|base64,)[^"]*"/);
   });
 
@@ -375,7 +372,7 @@ describe('Maskierung', () => {
       accent: 'red;}body{display:none',
     });
     expect(html).not.toContain('example.org/logo.png');
-    expect(html).not.toContain('display:none');
+    expect(html).not.toContain('body{display:none');
     expect(renderStaticPage({ title: 'x' }, { logo: { src: 'javascript:alert(1)' } })).not.toContain('javascript:');
   });
 });

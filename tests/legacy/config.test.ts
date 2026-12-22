@@ -119,7 +119,7 @@ describe('renameConfig', () => {
       responseHeaders: [], requestHeaders: [], tunnel: false, botCheck: false, healthcheck: false, backendTls: 'off',
     };
     const today = addService(addScope(renderBaseConfig({ ipv6: false, errorStatuses: [] }), 'TYTO'), input);
-    const before = today.replace(/TYTOSRV/g, 'HAPMSRV').replace(/AUTO TYTO/g, 'AUTO HAPM').replace(/\bTyto\b/g, 'HAPM');
+    const before = today.replace(/TYTOSRV/g, 'HAPMSRV').replace(/AUTO TYTO/g, 'AUTO HAPM').replace(/^#.*/gm, (line) => line.replace(/\bTyto\b/g, 'HAPM'));
     expect(before).not.toBe(today);
     expect(renameConfig(before)).toBe(today);
     expect(parseHaproxyConfig(renameConfig(before))[0]).toMatchObject({ id: 'shop', sticky: true, editable: true, extras: [] });

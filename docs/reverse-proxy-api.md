@@ -149,7 +149,7 @@ Alle unter `/api/internal/haproxy/`.
 | `GET /versions/<id>` | eine Fassung und ihr Unterschied zu heute |
 | `POST /versions/<id>/restore` | eine Fassung zurückholen → `{ runId }` |
 | `GET`/`POST`/`DELETE /scopes` | Gruppen |
-| `GET`/`PATCH /settings` | HTTPS-Zeilen und die Admin-Adressliste |
+| `GET`/`PATCH /settings` | HTTPS-Zeilen, Admin-Adressliste, Zugriffsschutz und Schutzregeln |
 | `GET /certificates` | was acme.sh führt, samt „benutzt von" |
 | `DELETE /certificates?domain=` | ein übriges Zertifikat von acme.sh entfernen |
 | `POST /certificates/issue` | einen nie ausgestellten Antrag erneut stellen → `{ runId }` |
@@ -234,9 +234,8 @@ type Service = {
   responseHeaders: { name: string; value: string }[];
   requestHeaders: { name: string; value: string }[];
   tunnel: boolean;             // `timeout tunnel 1h`: offene Verbindungen bleiben
-  crowdsec: boolean;           // eigener Schalter: CrowdSec prüft dieses Ziel
   botCheck: boolean;           // neue Besucher lösen zuerst eine Aufgabe (docs/schutzregeln.md)
-  app: string | null;          // Anwendung hinter dem Ziel, Kennung aus get_crowdsec_rules
+  guardExempt: boolean;        // Fehler dieses Ziels zählen nicht als auffälliges Verhalten
   healthcheck: boolean;
   // Wie HAProxy die Ziele anspricht: HTTP, HTTPS ohne Prüfung des Zertifikats,
   // HTTPS mit Prüfung gegen die CAs des Systems oder gegen eine hinterlegte
@@ -285,7 +284,8 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "responseHeaders": [{ "name": "X-Frame-Options", "value": "SAMEORIGIN" }],   // optional
   "requestHeaders": [],               // optional
   "tunnel": false,                    // optional: lange Verbindungen (WebSocket, Terminal)
-  "app": "nextcloud",                 // optional: Anwendung hinter dem Ziel, für CrowdSec
+  "botCheck": false,                  // optional: neue Besucher lösen zuerst eine Aufgabe
+  "guardExempt": false,               // optional: Fehler dieses Ziels sperren niemanden
   "healthcheck": true,
   "backendTls": "off",                // optional: "insecure", "verify" oder "ca:<name>", wenn das Ziel HTTPS spricht
   "backendVerifyHost": null,          // optional: Name im Zertifikat des Ziels, wenn es nicht die Domain nennt
@@ -346,7 +346,7 @@ oben).
 bekommt einen Eintrag ohne Domains, und die Prüfung lehnt ihn ab. Der Weg ist:
 `GET`, das Ergebnis ändern, `PATCH`. Die `id` im Pfad ist die **alte** — fehlt
 sie im Rumpf, bleibt sie, steht dort eine andere, wird umbenannt. Das gilt auch
-für `responseHeaders`, `requestHeaders`, `tunnel`, `crowdsec`, `botCheck` und `app`: wer sie nicht mitschickt,
+für `responseHeaders`, `requestHeaders`, `tunnel`, `botCheck` und `guardExempt`: wer sie nicht mitschickt,
 nimmt sie dem Eintrag weg. Ein Aufrufer, der noch `preset` schickt, sollte
 deshalb auf GET, ändern, PATCH umstellen, sonst gehen Header verloren, die
 jemand in der Oberfläche gesetzt hat.
@@ -604,6 +604,20 @@ type Settings = {
     blockedCountries: string[]; // ISO-Codes, 403 außer für Admin-IPs
     rateLimit: { requests: number; period: '10s' | '1m' | '10m' } | null;
   } | null;
+  shield: {                     // null: der Block # Schutzregeln ist von Hand geändert
+    probes: 'off' | 'log' | 'block';          // Angriffsmuster
+    ban: { hits: number; duration: '10m' | '1h' | '24h' } | null;   // nur mit probes: 'block'
+    guard: {                    // auffälliges Verhalten, null: aus
+      logins: number | null;    // gescheiterte Anmeldungen in 10 Minuten, 3 bis 1000
+      scans: number | null;     // 404 in einer Minute, 10 bis 10000
+      duration: '10m' | '1h' | '24h';
+    } | null;
+    lists: ('spamhaus' | 'attackers' | 'tor')[];   // öffentliche Sperrlisten
+    bot: 'targets' | 'surge' | 'always';
+    surgeRate: number;          // Anfragen je Sekunde, ab denen 'surge' jeden prüft
+    difficulty: 'easy' | 'normal' | 'hard';
+    freePaths: string[];        // Pfade ohne Prüfung
+  } | null;
   editable: boolean;
   dnsHooks: string[];
 };
@@ -622,6 +636,8 @@ PATCH { "blockedCountries": ["RU", "CN"] }    // die ganze Liste ersetzen
 PATCH { "blockedIps": ["203.0.113.0/24"] }
 PATCH { "rateLimit": { "requests": 300, "period": "10s" } }
 PATCH { "rateLimit": null }                   // abschalten
+PATCH { "shield": { "guard": { "logins": 10, "scans": 100, "duration": "1h" } } }
+PATCH { "shield": { "lists": ["spamhaus"] } } // die ganze Liste ersetzen
 → data: { runId, serverId, adminIps, protection }
 ```
 
@@ -629,6 +645,21 @@ Ein Land, das die GeoIP-Tabelle nicht kennt, wird mit `400` abgelehnt. Anders
 als in der Oberfläche prüft die Route nicht, ob der Aufrufer sich selbst
 aussperrt. Was die Sperren in `haproxy.cfg` schreiben, steht in
 `docs/reverse-proxy.md`, „Der Zugriffsschutz".
+
+**`shield` sind die Schutzregeln** ([`schutzregeln.md`](schutzregeln.md)). Auch hier
+bleibt stehen, was im Objekt fehlt. `ban`, `guard` und `lists` gelten dabei als
+Ganzes: `{ "guard": { "logins": 10 } }` zählt danach keine fehlenden Seiten mehr.
+`null` schaltet `ban` und `guard` ab. Wer `probes` von `"block"` wegstellt, muss
+`ban: null` mitschicken, sonst `400`.
+
+- **Sind experimentelle Funktionen ausgeschaltet, endet jedes `shield` mit `409`.**
+  `GET` zeigt dann alles als aus. Der Schalter ist `experimental` in
+  `PATCH /api/internal/settings` ([`tyto-api.md`](tyto-api.md)).
+- `409` auch, wenn der Block von Hand geändert ist (`shield: null`) oder schon eine
+  eigene Regel `track-sc0` benutzt. Mit `"replace": true` im Objekt schreibt Tyto den
+  geänderten Block neu, eigene Zeilen darin gehen verloren.
+- Wer gerade gesperrt ist, eine Sperre aufheben und die Listen sofort holen gibt es nur in
+  der Oberfläche.
 
 `adminIps` zusammen mit `addAdminIps` wird mit `400` abgelehnt statt aufgelöst:
 „setze auf A und nimm B dazu" hat zwei vertretbare Ergebnisse.
@@ -755,8 +786,8 @@ Token weg, und auffallen würde es zwei Monate später.
 | `passwordLock` | Nur beim Ändern von Belang. **Fehlt das Feld, bleibt die Art der Sperre, wie sie ist**: ein Eintrag mit Passwort behält es, einer auf Admin-IPs bleibt dort. Wer GET, ändern, PATCH macht, muss also nichts tun. `"unchanged"` verlangt ausdrücklich, dass das bestehende Passwort bleibt (`409`, wenn keins da ist). `null` stellt auf die Admin-IPs um. Ein Hash oder Cookie-Wert wird nie angenommen. |
 | `responseHeaders`, `requestHeaders` | Feste Header an den Besucher bzw. an das Ziel, je `{ name, value }`, höchstens 20 je Richtung. Sie stehen in jedem Backend des Eintrags, auch in denen der Pfad-Regeln. `name`: Buchstaben, Ziffern, Bindestrich, je Richtung nur einmal; Header der Übertragung (`Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade` …) werden abgelehnt. `value`: druckbares ASCII, bis 1024 Zeichen, **wörtlich**: `%[src]` kommt als Text an und wird nicht ausgewertet. Ein Header der Antwort, den die globalen Einstellungen auch setzen, wird von dort überschrieben; einer der Anfrage ersetzt den globalen. Leere Einträge (`name` und `value` leer) fallen weg. |
 | `tunnel` | `true` schreibt `timeout tunnel 1h` in jedes Backend des Eintrags. Ohne das reißen WebSocket, Terminal und Live-Ansicht nach der Zeit aus dem `defaults`-Block ab, üblicherweise nach einer Minute ohne Daten. |
-| `botCheck` | `true`: jeder neue Besucher löst im Browser zuerst eine Rechenaufgabe (docs/schutzregeln.md). Hält alles ohne JavaScript ab, auch gewollte Apps und Schnittstellen. Fehlt das Feld: aus. Bei einer Weiterleitung fällt es weg. |
-| `app` | Welche Anwendung hinter dem Ziel läuft, eine Kennung aus `apps` von `GET /crowdsec/rules` (etwa `nextcloud`, `wordpress`). Steht als `# tyto-app: <id>` im Backend. Tyto holt danach die Ausnahmen von CrowdSec gegen bekannte Fehlsperren und lässt sie, wo CrowdSec das erlaubt, nur für dieses Ziel gelten (siehe docs/crowdsec.md, „Anwendungen“). **Fehlt das Feld, `null` oder leer: keine.** Wie bei den übrigen Feldern heißt ein PATCH ohne `app`, dass die Anwendung entfernt wird. Eine unbekannte Kennung ergibt `400`, bei einer Weiterleitung fällt das Feld weg. |
+| `botCheck` | `true`: jeder neue Besucher löst im Browser zuerst eine Rechenaufgabe (docs/schutzregeln.md). Hält alles ohne JavaScript ab, auch gewollte Apps und Schnittstellen. Fehlt das Feld: aus. Bei einer Weiterleitung fällt es weg. Sind experimentelle Funktionen ausgeschaltet, wird es gespeichert, wirkt aber nicht. |
+| `guardExempt` | `true`: Fehler dieses Ziels (401, 403, 404) zählen nicht als auffälliges Verhalten (`shield.guard`, docs/schutzregeln.md). Für Anwendungen, die im normalen Betrieb oft so antworten. Eine bestehende Sperre gilt auch an diesem Ziel. Fehlt das Feld: aus, die Fehler zählen mit. Bei einer Weiterleitung fällt es weg. |
 | `preset` | Nur noch angenommen, nie gemeldet: `nextcloud` wird zu den beiden Headern der Antwort, `coolify` zu `tunnel: true`, `default` zu nichts. Ein anderer Wert ergibt `400`. |
 | `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/tyto-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |

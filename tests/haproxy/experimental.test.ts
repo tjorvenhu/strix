@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   settings: { experimental: true, shieldParked: null as string | null },
   raw: '',
+  readable: true,
   run: 'success',
   patch: vi.fn(async (_body: Record<string, unknown>, _actor: unknown, _options: unknown) => ({ runId: 'lauf1' })),
 }));
@@ -18,7 +19,7 @@ vi.mock('@/lib/settings', () => ({
 }));
 vi.mock('@/lib/helpers', () => ({ LOCAL_SERVER_ID: 'local', getServer: vi.fn(async () => ({})) }));
 vi.mock('@/lib/haproxy/api-actions', () => ({ patchProxySettings: state.patch }));
-vi.mock('@/lib/haproxy/provision', () => ({ probeProxy: vi.fn(async () => ({ configReadable: true, raw: state.raw })) }));
+vi.mock('@/lib/haproxy/provision', () => ({ probeProxy: vi.fn(async () => ({ configReadable: state.readable, raw: state.raw })) }));
 vi.mock('@/lib/haproxy/runner', () => ({ waitForRun: vi.fn(async () => ({ status: state.run })) }));
 
 const { switchExperimental } = await import('@/lib/haproxy/experimental');
@@ -40,6 +41,7 @@ beforeEach(() => {
   state.settings = { experimental: true, shieldParked: null };
   state.raw = BASE;
   state.run = 'success';
+  state.readable = true;
   state.patch.mockClear();
   state.patch.mockImplementation(async () => ({ runId: 'lauf1' }));
 });
@@ -62,6 +64,18 @@ describe('switchExperimental', () => {
     expect(await switchExperimental(true, actor)).toBe('lauf1');
     expect(state.settings).toEqual({ experimental: true, shieldParked: null });
     expect(state.patch.mock.calls[1][0]).toMatchObject({ shield: { lists: ['spamhaus'] } });
+  });
+
+  it('nimmt mit einer Zeile von Hand auch den ganzen Block heraus', async () => {
+    const edited = (await configured()).replace('# Schutzregeln\n', '# Schutzregeln\n    acl tyto_shield_free path /von-hand\n');
+    const { syncShield } = await import('@/lib/haproxy/config');
+    expect(syncShield(edited, { newKey: 'k'.repeat(48), freeHost: null, paused: true })).not.toContain('tyto_listed');
+  });
+
+  it('schaltet nicht um, wenn die Datei nicht lesbar ist: die Einstellungen wären verloren', async () => {
+    state.readable = false;
+    await expect(switchExperimental(false, actor)).rejects.toThrow('nicht lesbar');
+    expect(state.settings).toEqual({ experimental: true, shieldParked: null });
   });
 
   it('zieht die Datei auch nach, wenn nur ein Ziel die Bot-Prüfung hat', async () => {

@@ -353,8 +353,11 @@ installed_dir() {
 }
 
 # Ob in einem Ordner eine Installation unter dem früheren Namen liegt.
+# Die .env zählt mit: eine alte Kopie dieses Skripts kann die docker-compose.yml schon
+# durch die neue ersetzt haben, bevor sie daran scheiterte.
 is_old_install() {
-  [ -f "$1/docker-compose.yml" ] && grep -q "container_name: $OLD\$" "$1/docker-compose.yml"
+  grep -q "container_name: $OLD\$" "$1/docker-compose.yml" 2>/dev/null \
+    || grep -q "^$OLD_ENV" "$1/.env" 2>/dev/null
 }
 
 # ══ 4. Entfernen ══════════════════════════════════════════════════════════════
@@ -786,7 +789,7 @@ rename_installation() {
     || fail "docker-compose.yml ließ sich nicht von $SOURCE holen." "Es wurde nichts geändert."
   [ -f "$OLD_FROM/.env" ] || : >"$OLD_FROM/.env"
   if ! progress "Neue Abbilder werden geholt" \
-    docker compose --env-file "$OLD_FROM/.env" -f "$NEW_COMPOSE" pull; then
+    env TYTO_STORAGE="$STORAGE" docker compose --env-file "$OLD_FROM/.env" -f "$NEW_COMPOSE" pull; then
     warn "Nicht alle Abbilder ließen sich holen. Es geht mit den vorhandenen weiter."
   fi
   rm -f "$NEW_COMPOSE"

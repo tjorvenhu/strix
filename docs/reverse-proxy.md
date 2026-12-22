@@ -70,11 +70,13 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   (`/api/internal/haproxy/**`), andere Teilbäume gibt es nicht. Er lässt sich an
   Adressen binden. Siehe [`reverse-proxy-api.md`](reverse-proxy-api.md).
 - **Feste Kennungen**, die in `haproxy.cfg` oder auf der Platte stehen und
-  zurückgelesen werden: Cookie `TYTOSRV`, `tyto_lock_<id>`,
+  zurückgelesen werden: die Gruppe `TYTO`, Cookie `TYTOSRV`, `tyto_lock_<id>`,
   `/etc/haproxy/tyto-lock/`, `/etc/haproxy/tyto-ca/<name>.pem` (hinterlegte
   Zertifizierungsstellen), `.tyto-original` / `.tyto-previous`,
-  `haproxy.cfg.tyto-new`, das Token-Präfix `tyto_`. Sie zu ändern hieße, dass
-  bestehende Einträge nicht mehr wiedererkannt werden.
+  `haproxy.cfg.tyto-new`, dazu die der Schutzregeln
+  ([`schutzregeln.md`](schutzregeln.md)). Sie zu ändern hieße, dass bestehende
+  Einträge nicht mehr wiedererkannt werden: das braucht eine Umstellung in
+  `lib/legacy/config.ts` ([`betrieb.md`](betrieb.md#installationen-von-vor-der-umbenennung)).
 
 ### Vier Arten, zwei Formulare
 
@@ -417,10 +419,7 @@ gespeichert — zwei Quellen für denselben Namen wären genau dann verschieden,
 wenn jemand in der Datei einen Block umbenennt. `INTERNE-TOOLS` heißt „Interne
 Tools" und liegt unter `/reverse-proxy/interne-tools`. Eine Tabelle mit eigenen
 Schreibweisen gibt es nicht: eine Gruppe heißt so, wie sie im Marker steht.
-Genau eine Ausnahme steht in `scopeLabel`: das Wort `TYTO` behält seine
-Großbuchstaben, in jeder Schreibweise des Markers. Es ist der Name des Produkts,
-und die Einrichtung legt eine Gruppe dieses Namens an, die sonst „Tyto" hieße.
-`Tyto-INTERN` heißt „Tyto Intern". Der Adressteil bleibt klein.
+Aus `TYTO`, der Gruppe der Einrichtung, wird so „Tyto". Der Adressteil ist klein.
 
 **Eine frische Installation hat keine Gruppe.** Die Grundkonfiguration
 (`base-config.ts`) bringt keine mit, die erste legt der Nutzer in der
@@ -692,28 +691,22 @@ Konfigurationstext nach.
   Zeile zum Kommentar, aus `code 301` würde nichts, und die Weiterleitung stünde
   ohne Code da. Leerzeichen trennen Argumente, ein Anführungszeichen bricht die
   Zeile auf.
-- **Die Anwendung hinter einem Ziel ist ein Kommentar im eigenen Backend**,
-  direkt unter `backend <id>`: `# tyto-app: nextcloud` (`APP_LINE_PREFIX`,
-  `knownApp`). HAProxy liest ihn nicht, Tyto richtet danach die Ausnahmen von
-  CrowdSec für das Ziel ein (docs/crowdsec.md, „Anwendungen“). Ein Kommentar
-  und keine Datenbank, weil `haproxy.cfg` die Wahrheit über die Ziele ist: mit
-  dem Ziel geht seine Anwendung. Nur im eigenen Backend, nicht in denen der
-  Pfad-Regeln; deren Backends rechnet `appUsage` dem Ziel zu. Eine unbekannte
-  Kennung liest sich als keine. Steht auf der Platte: nicht umbenennen.
 - **Zusätze statt Presets: jeder ist EINE Zeile in JEDEM Backend des
-  Eintrags**, auch in denen der Pfad-Regeln. Es gibt drei: feste Header der
+  Eintrags**, auch in denen der Pfad-Regeln: feste Header der
   Antwort (`http-response set-header`), feste Header der Anfrage
-  (`http-request set-header`) und den Schalter „Lange Verbindungen"
-  (`TUNNEL_LINE`, `timeout tunnel 1h`). Geschrieben werden sie in dieser
-  Reihenfolge (Timeout, Anfrage, Antwort: der Weg einer Anfrage), zwischen
-  Verfahren und Healthcheck (`addonLines`).
+  (`http-request set-header`), der Schalter „Lange Verbindungen"
+  (`TUNNEL_LINE`, `timeout tunnel 1h`) und zwei Schalter der Schutzregeln, die
+  Bot-Prüfung (`BOT_LINE`) und die Ausnahme von der Verhaltensprüfung
+  (`CALM_LINE`), siehe [`schutzregeln.md`](schutzregeln.md). Geschrieben werden
+  sie in der Reihenfolge Timeout, Schutzregeln, Anfrage, Antwort (der Weg einer
+  Anfrage), zwischen Verfahren und Healthcheck (`addonLines`).
   **Warum keine Presets mehr.** Ein Preset war eine feste Liste Zeilen, die es
   nur ganz oder gar nicht gab („Nextcloud" = zwei Header, „Coolify" = das
   Timeout). Wer nur einen der beiden Header wollte oder einen dritten, hatte
   einen Eintrag, den Tyto nicht mehr anfassen konnte. Einzelne Zeilen lassen
   sich einzeln zurücklesen, und damit fällt die Bedingung „vollständig oder gar
   nicht" weg.
-  **Warum nur diese drei.** Ein Zusatz kommt nur dazu, wenn er sich als genau
+  **Warum nur diese.** Ein Zusatz kommt nur dazu, wenn er sich als genau
   eine Zeile ausdrücken lässt, die sich eindeutig und verlustfrei zurücklesen
   lässt. Alles mit Bedingung, Ausdruck oder mehreren Zeilen bleibt eine fremde
   Zeile in `extras`, und der Eintrag ist nur lesbar.
@@ -1975,9 +1968,18 @@ steht auf EINER Seite, `/reverse-proxy/fehlerseiten`: links das Design, rechts
 die Vorschau, darunter welche Fehlerdateien die Konfiguration nennt und ein
 Knopf, der sie auf den Stand des gespeicherten Designs bringt
 (`lib/haproxy/error-pages.ts`, `ErrorPagesPanel`). Der Aufbau kommt aus
-`ui/static/page.ts` (`renderErrorPage`): eine schlichte Kopfleiste mit Logo und
-„Zurück“, mittig eine Marke mit dem Code, Überschrift, Satz und Knopf, ohne
-Karte. Die Passwortabfrage aus demselben Modul ist dagegen die Anmeldekarte.
+`ui/static/page.ts` (`renderErrorPage`): dieselbe Karte wie die Anmeldung, mit
+Logo, Code, Überschrift, Satz, Knopf, „Zurück“ und Umschalter der Sprache.
+Passwortabfrage und Bot-Prüfung sind dieselbe Karte mit anderem Inhalt.
+
+**Beide Sprachen stehen in jeder Seite** (`both`, `say`). Zwei Auswahlknöpfe
+blenden per CSS eine aus, das geht ohne JavaScript. Ein kleines Skript merkt
+sich nur die Wahl (`localStorage`, je Domain). „Sprache der Vorgabetexte“ sagt,
+welche zuerst gilt. Ein eigener Text steht in jeder Sprache so da, wie ihn jemand
+geschrieben hat; gleicht er der Vorgabe, bleibt er zweisprachig (`ownOr`).
+
+Eine Fehler-ID gibt es mit Absicht nicht: die Dateien sind fest, HAProxy setzt
+nichts ein, und mit Code, Domain und Uhrzeit findet sich die Anfrage im Log.
 
 **Drei Arten** (`PageDesign.mode`, oben auf der Seite als Karten):
 
@@ -2004,9 +2006,8 @@ deshalb fast überall auf Times zurück. **Hell und dunkel** folgt
 Akzent setzt, hat eine Fassung gewählt. In der dunklen Fassung (und auf einem
 eigenen dunklen Hintergrund) färbt CSS den Schriftzug des Logos hell. Die
 Vorschau zeigt beide Fassungen über `color-scheme` am `iframe`, unabhängig vom
-Rechner, an dem jemand Tyto bedient. Mit dieser Fassung haben sich die
-Prüfsummen der Fehlerseiten geändert (die der Passwortabfrage nicht). Seitdem
-zieht Tyto eine solche Änderung selbst nach, siehe „Nachziehen ohne
+Rechner, an dem jemand Tyto bedient. Ändert sich die Vorlage, ändern sich die
+Prüfsummen aller Seiten. Tyto zieht eine solche Änderung selbst nach, siehe „Nachziehen ohne
 Rückfrage“.
 
 **Die Darstellung** (`lib/haproxy/page-brand.ts`, `page-theme.ts`): Logo, Name
@@ -2026,7 +2027,7 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
   Text an der Stelle des Logos. Mit einer Farbe allein: das Logo von Tyto in
   dieser Farbe. Die Farbe ist die, die auch die Oberfläche zeigt
   (`readableAccent`, weiße Schrift mindestens 4,5:1). Eine helle Fassung des
-  Logos steht nur auf einer Fehlerseite, die hell und dunkel dem System folgt
+  Logos steht nur auf einer Seite, die hell und dunkel dem System folgt
   (also ohne Akzentfarbe): beide Bilder stehen in der Seite, CSS zeigt eines.
 - **Die Größe.** Ein Logo der Darstellung darf 256 KB haben, eine Seite
   15.000 Bytes. `brandLogoFit` misst an den fertigen Seiten, die HAProxy
@@ -2303,12 +2304,6 @@ Zahl herauskommt.
   nach; die Flussgrößen bleiben beim Frontend. `denied` und `errors` werden
   **addiert** statt ersetzt: `dreq`/`ereq` fallen an der Eingangsseite an,
   `dresp`/`econ`/`eresp` an der Zielseite, das sind verschiedene Ereignisse.
-- **Das Backend zum CrowdSec-Bouncer (`tyto_crowdsec_spoa`) zählt nicht**
-  (`trafficRows` in `stats-collect.ts`, beim Sammeln, in den Sekundenwerten und
-  beim Lesen). Es ist TCP, jede Rückfrage von HAProxy ist eine Sitzung, also
-  etwa eine je geprüfter Anfrage: in der Liste der Dienste stand es mit den
-  meisten „Anfragen“, und seine Verbindungszeiten gingen über `foldInBackends`
-  in die Antwortzeiten ein. Ein Ziel ist es nicht.
 - **Drei Arten, ein Fenster zusammenzufassen, und der Mittelwert über alle
   Zeilen ist keine davon.** In einem Rasterfenster liegen mehrere Zeitpunkte
   *und* mehrere Abschnitte. Mengen (Anfragen, Bytes) werden über beides
@@ -2835,7 +2830,7 @@ Reload, bei Fehler zurück. Vorher wird abgelehnt (`409`, nichts geändert), wen
 
 - die Fassung eine Datei unter `/etc/haproxy` nennt, die es nicht mehr gibt
   (Zertifikat, CA, Fehlerseite, andere). Seiten der Passwortsperre, Länderlisten
-  und die Dateien von CrowdSec und den Schutzregeln schreibt der Vorgang selbst
+  und die Dateien der Schutzregeln samt Sperrlisten schreibt der Vorgang selbst
   (`WRITTEN_BY_RUN`); für die Länderlisten
   muss die GeoIP-Tabelle da sein,
 - eine Domain zurückkäme, für die im Ordner `certs` kein gültiges Zertifikat
@@ -2845,8 +2840,12 @@ Reload, bei Fehler zurück. Vorher wird abgelehnt (`409`, nichts geändert), wen
   (`refuseSurfaceLoss` in `protected.ts`: verglichen wird das Backend, denn in
   einer alten Fassung kann eine Wildcard dieselbe Domain bedienen),
 - der alte Zugriffsschutz den träfe, der gerade zurückholt (`lockoutReason`),
-- die Fassung CrowdSec benutzt und es hier nicht eingeschaltet ist,
 - dieser Knoten ein Folgeknoten ist.
+
+**Eine Fassung aus der Zeit vor der Umbenennung** geht beim Öffnen durch
+`renameConfig` (`lib/legacy/config.ts`): Vergleich und Zurückholen sehen sie mit
+den heutigen Bezeichnern. Sind experimentelle Funktionen ausgeschaltet, kommt die
+Fassung ohne ihre Schutzregeln zurück ([`schutzregeln.md`](schutzregeln.md#experimentell)).
 
 **Was nicht mitkommt:** Zertifikate, DNS-Einträge, Fehlerseiten und alles andere,
 was nicht in `haproxy.cfg` steht.

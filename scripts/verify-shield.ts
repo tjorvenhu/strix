@@ -100,7 +100,7 @@ function get(path: string, headers: Record<string, string> = {}, method = 'GET')
 
 /** Das Skript der Seite ausführen wie ein Browser, zurück kommt das Cookie. */
 function solve(page: string): string {
-  const script = /<script>([\s\S]*)<\/script>/.exec(page)?.[1];
+  const script = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1];
   if (!script) throw new Error('Die Seite trägt kein Skript.');
   const document = { cookie: '', getElementById: () => ({}) };
   let clock = 0;

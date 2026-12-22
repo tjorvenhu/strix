@@ -99,15 +99,15 @@ Stunde (`429`), zurückgezogen heißt `401`.
 |---|---|---|
 | `get_proxy` | lesen | das eine HAProxy: Gruppen, Admin-IPs, DNS-Hooks, `acmeReady`. Der Einstieg |
 | `list_services`, `get_service` | lesen | Ziele, gefiltert über Gruppe oder exakte Domain |
-| `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId` |
+| `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId`. Mit `botCheck` (Bot-Prüfung am Ziel) und `guardExempt` (Fehler des Ziels zählen nicht als auffälliges Verhalten) |
 | `update_service` | schreiben | Ziel ersetzen, **vollständige Definition** → `runId`. Dazu gehören `backendTls` (auch `ca:<name>`) und `backendVerifyHost`, der Name im Zertifikat des Ziels: `get_service` liefert beide immer mit |
 | `delete_service` | schreiben | Ziel entfernen, DNS nur mit `removeDns: true` → `runId` |
 | `list_streams`, `get_stream` | lesen | TCP-Weiterleitungen |
 | `check_port` | lesen | ist der Port frei |
 | `create_stream`, `update_stream`, `delete_stream` | schreiben | TCP-Weiterleitungen → `runId` |
 | `create_scope`, `delete_scope` | schreiben | Gruppen → `runs` |
-| `get_proxy_settings` | lesen | HTTPS-Zeilen und Admin-Adressliste |
-| `update_proxy_settings` | schreiben | Teil-Patch der Einstellungen → `runId` |
+| `get_proxy_settings` | lesen | HTTPS-Zeilen, Admin-Adressliste, Zugriffsschutz (`protection`) und Schutzregeln (`shield`) |
+| `update_proxy_settings` | schreiben | Teil-Patch der Einstellungen → `runId`. `shield` sind die Schutzregeln, darin `probes` und `ban` (Angriffsmuster), `guard` (auffälliges Verhalten), `lists` (Sperrlisten) und `bot`. Mit `409` abgelehnt, solange experimentelle Funktionen ausgeschaltet sind |
 | `get_run` | lesen | Stand eines Laufs, mit `waitSeconds` bis 50 s wartend |
 | `list_runs` | lesen | die Historie, gefiltert |
 | `list_certificates` | lesen | was acme.sh führt, samt „benutzt von" |
@@ -125,7 +125,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `start_sync` | schreiben | „Jetzt abgleichen", nur auf einem Hauptknoten → `runId` |
 | `get_sync_run` | lesen | Stand eines Laufs des Abgleichs, mit `waitSeconds` |
 | `get_settings` | lesen | Einstellungen von Tyto und Stand des Mailversands |
-| `update_settings` | schreiben | Teil-Patch, ohne Adresse, SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`) und SMTP-Passwort. Wer den Server umstellt, bekommt die Mails zum Zurücksetzen eines Passworts, also ein Konto. |
+| `update_settings` | schreiben | Teil-Patch, mit `experimental` (nimmt alle Schutzregeln auf einmal aus HAProxy oder bringt sie zurück, `runId` nur bei Bedarf), ohne Adresse, SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`) und SMTP-Passwort. Wer den Server umstellt, bekommt die Mails zum Zurücksetzen eines Passworts, also ein Konto. |
 | `update_certificate_settings` | schreiben | Herkunft der Zertifikate, ACME-Server, ohne EAB |
 | `send_test_mail` | schreiben | Testmail an eine Adresse |
 | `check_address` | lesen | Prüfung einer neuen Adresse für Tyto |
@@ -241,6 +241,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 | Konfiguration importieren | Einmalige Übernahme einer fremden `haproxy.cfg` mit Vorschau, die ein Mensch durchsieht. |
 | Protokoll: Aufbewahrung, Weiterleitung an ein SIEM, Testnachricht, Export | Das Protokoll ist die Stelle, an der man nachliest, was ein gestohlener Key getan hat. Ein Key, der die Aufbewahrung kürzen oder die Weiterleitung umbiegen könnte, räumte hinter sich auf. Der Wert der Kopfzeile eines HTTP-Endpunkts ist außerdem ein Geheimnis. Lesen geht (`list_audit_log`), siehe [`protokoll.md`](protokoll.md). |
 | Fehlgeschlagene Läufe als gesehen markieren | Ein Zustand der Anzeige in der Oberfläche, kein Zustand des Proxys. |
+| Schutzregeln: wer gerade gesperrt ist, eine Sperre aufheben, die Sperrlisten sofort holen | Dafür gibt es keine Route unter `/api/internal`, also auch kein Werkzeug. Die Regeln selbst ändert `update_proxy_settings`, die Listen holt Tyto täglich. Einen von Hand geänderten Block ersetzt das Werkzeug nicht (`shield: null`), die API nur mit `replace: true`. Siehe [`schutzregeln.md`](schutzregeln.md). |
 | Live-Kennzahlen (Sekundenwerte) | Noch nicht: daran wird parallel gearbeitet. `get_traffic_stats` liefert die gespeicherte Zeitreihe. |
 | Einrichtungsassistent | Läuft einmal, vor dem ersten Key. |
 | Abgleich zwischen Knoten: Rolle, Kopplungsschlüssel, Folgeknoten eintragen und entfernen | Der Kopplungsschlüssel ist ein Geheimnis, mit dem sich die Konfiguration samt Zertifikaten und die Konten eines Knotens ersetzen lassen. Und wer die Rolle umstellt, entscheidet, welcher Knoten den anderen überschreibt. Lesen und „Jetzt abgleichen" gehen (`get_sync`, `start_sync`). Siehe [`hochverfuegbarkeit.md`](hochverfuegbarkeit.md). |

@@ -40,11 +40,13 @@ describe('Die Seiten der Passwortsperre', () => {
     }
   });
 
-  it('laden nichts nach und führen nichts aus', () => {
+  it('laden nichts nach, und ihr Skript schickt nichts', () => {
     // Vor der Sperre bekäme jede weitere Anfrage wieder diese Seite, und ein
     // fremder Host sähe, wer vor einer gesperrten Kundenseite steht.
     for (const { html } of pages) {
-      expect(html).not.toMatch(/<script/i);
+      // Ein Skript: es merkt sich die Sprache. Mehr darf es nicht.
+      expect(html.match(/<script/gi)).toHaveLength(1);
+      expect(html).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|import\(|document\.cookie/);
       expect(html).not.toMatch(/<link/i);
       expect(html).not.toMatch(/<img/i);
       // `url(#…)` ist erlaubt: das Logo verweist damit auf einen Ausschnitt
@@ -130,7 +132,7 @@ describe('Die Seiten der Passwortsperre', () => {
     for (const { html } of pages) {
       expect(html).toContain('<main class="card">');
       expect(html).toContain('<svg');
-      expect(html).toContain('<h1>Geschützter Bereich</h1>');
+      expect(html).toContain('<h1><span lang="de">Geschützter Bereich</span><span lang="en">Protected area</span></h1>');
     }
   });
 });

@@ -45,8 +45,8 @@ sie nur.
 
 ## Kopfzeile und Seitenleiste
 
-- **Die Kopfzeile** (`ui/shell/ShellSidebar.tsx`) trägt Logo, Suche, die
-  Zustände von HAProxy und CrowdSec, den Umschalter der Farben und das Konto.
+- **Die Kopfzeile** (`ui/shell/ShellSidebar.tsx`) trägt Logo, Suche, den
+  Zustand von HAProxy, den Umschalter der Farben und das Konto.
   „unbekannt" ist grau, nicht grün.
 - **Die Leiste wird schmal** (nur Symbole) über den Knopf links oben oder am
   Fuß, unter 1024 px ist sie eine Schublade. Gemerkt je Browser.
@@ -66,6 +66,11 @@ sie nur.
   `lib/enterprise-features.ts`. Er ist keine Sperre: API, MCP und Assistent
   können weiter alles, und was eingerichtet ist, bleibt ohne ihn sichtbar
   (`lib/enterprise.ts`). Die Oberfläche fragt `session.features`.
+- **Was Besucher fälschlich aussperren kann, ist experimentell.** Es trägt
+  `components/ExperimentalBadge.tsx` und hängt am Schalter „Experimentelle
+  Funktionen" unter „Allgemein" (`session.features.experimental`): ist er aus,
+  wirkt es nicht und steht nicht in der Leiste. Siehe
+  [`schutzregeln.md`](schutzregeln.md#experimentell).
 
 - **Eine Gruppe mit Überschrift klappt zu**, die Überschrift ist der Knopf
   (`ui/shell/ShellSidebarPanel.tsx`, der Stand in `ui/shell/useNavGroups.ts`).
@@ -138,8 +143,8 @@ Das Glossar steht in [`i18n.md`](i18n.md). Für die Oberfläche zusätzlich:
   einen leeren Zustand, der etwas Falsches behauptet („Noch keine Domain").
 - **Ein Schalter, dessen Wirkung dauert, sperrt nicht die Seite.** Er zeigt
   sofort den gewünschten Zustand mit einem Spinner daneben, die Änderung läuft
-  im Hintergrund, und jeder andere Schalter bleibt bedienbar (Regeln von
-  CrowdSec, `lib/crowdsec/rule-jobs.ts`).
+  im Hintergrund, und jeder andere Schalter bleibt bedienbar („Experimentelle
+  Funktionen", `components/system/ExperimentalCard.tsx`).
 - **Ein laufender Vorgang ist eine Karte unten rechts** (`startRun` in
   `components/runs/runs.ts`, `RunCard.tsx`), nie ein Fenster, das sich über die
   Arbeit legt. Sie sagt live in einem Satz, was geschieht („Zertifikat wird
@@ -170,7 +175,7 @@ Einträgen.
   wächst (Liste, Tabelle), steht in der breiten Spalte. Kurze Karten (Zustand,
   Erklärung) stehen in einer schmalen Spalte übereinander, nicht jede in
   einer eigenen halben Seite: `.tyto-main-side` (schmale Spalte rechts) oder
-  `.tyto-side-main` (links, wie CrowdSec, Übersicht), die Karten der schmalen
+  `.tyto-side-main` (links), die Karten der schmalen
   Spalte in `.tyto-side`, alles in einem `.tyto-fit` (`app/tyto.css`).
   Mehrere Karten in der Hauptspalte stehen in einem `.tyto-stack`.
   Umgebrochen wird nach dem Platz des Bereichs (Container-Abfrage), nicht nach
@@ -261,4 +266,5 @@ Einträgen.
   Überschreiben und Umstellen. Der Titel ist eine Frage.
 - Ein Knopf nur mit Symbol hat ein `aria-label`.
 - Lange Listen zeigen das Wichtigste und klappen den Rest auf („Alle n
-  anzeigen"), wie die Anwendungen unter CrowdSec, Regeln.
+  anzeigen"), wie der Unterschied zwischen zwei Fassungen
+  (`VersionDiffDialog.tsx`).

@@ -82,7 +82,7 @@ describe('„Standard“ mit Darstellung', () => {
 
   it('setzt ohne Logo den Namen als Text an die Stelle des Zeichens von Tyto', () => {
     const file = renderErrorFile(503, defaultPageDesign(), brand({ logo: null }));
-    expect(file).toContain('<span>Beispiel GmbH</span>');
+    expect(file).toContain('<p class="brand">Beispiel GmbH</p>');
     expect(file).not.toContain('<img');
     expect(file).not.toContain('fill="#14181f"');
   });
@@ -109,7 +109,7 @@ describe('„Selbst gestalten“ mit Darstellung', () => {
     const file = renderErrorFile(503, own, brand());
     expect(file).toContain('--accent:#1d4ed8');
     expect(file).not.toContain('--accent:#c2410c');
-    expect(file).toContain('<span>Eigener Name</span>');
+    expect(file).toContain('<p class="brand">Eigener Name</p>');
   });
 
   it('nimmt aus der Darstellung, was nicht gesetzt ist', () => {
@@ -146,7 +146,7 @@ describe('ein Logo, das nicht passt', () => {
     expect(brandLogoFit(defaultPageDesign(), brandBig)).toBe('name');
     const file = renderErrorFile(503, defaultPageDesign(), brandBig);
     expect(file).not.toContain('data:image/png');
-    expect(file).toContain('<span>Beispiel GmbH</span>');
+    expect(file).toContain('<p class="brand">Beispiel GmbH</p>');
     expect(designSizeError(defaultPageDesign(), 'de', brandBig)).toBeNull();
     for (const size of designPageSizes(defaultPageDesign(), brandBig)) expect(size.bytes).toBeLessThanOrEqual(PAGE_MAX_BYTES);
   });

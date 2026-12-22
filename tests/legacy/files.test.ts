@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assessKey } from '@/lib/backup/archive';
 import { keyFingerprint, parseManifest } from '@/lib/backup/manifest';
 import { isBackupArchiveName } from '@/lib/backup/run';
-import { renameProxyFiles } from '@/lib/legacy/files';
+import { removeOldAcmeFiles, renameAcmeFiles, renameProxyFiles } from '@/lib/legacy/files';
 import { generatePairingKey, isPairingKey } from '@/lib/sync/envelope';
 
 let dir: string;
@@ -72,6 +72,21 @@ describe('renameProxyFiles', () => {
     expect(result).toEqual({ problem: 'Success=0' });
     expect(fs.readFileSync(path.join(dir, 'haproxy.cfg'), 'utf8')).toBe(OLD_CFG);
     expect(tree()).toContain('hapm-lock/lock.html');
+  });
+});
+
+describe('acme.sh', () => {
+  it('zieht Schlüssel und Zertifizierungsstellen mit, samt dem gemerkten Pfad', () => {
+    put('acme/hapm-nsupdate.key', 'key');
+    put('acme/hapm-trust/infoblox.pem', 'CA');
+    put('acme/account.conf', "SAVED_NSUPDATE_KEY='/root/.acme.sh/hapm-nsupdate.key'\nSAVED_CF_Token='x'\n");
+    const acme = path.join(dir, 'acme');
+    renameAcmeFiles(acme);
+    renameAcmeFiles(acme);
+    expect(fs.readFileSync(path.join(acme, 'account.conf'), 'utf8')).toBe("SAVED_NSUPDATE_KEY='/root/.acme.sh/tyto-nsupdate.key'\nSAVED_CF_Token='x'\n");
+    expect(tree()).toContain('acme/hapm-trust/infoblox.pem');
+    removeOldAcmeFiles(acme);
+    expect(tree().filter((name) => name.startsWith('acme/'))).toEqual(['acme/account.conf', 'acme/tyto-nsupdate.key', 'acme/tyto-trust/infoblox.pem']);
   });
 });
 

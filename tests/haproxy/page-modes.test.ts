@@ -82,7 +82,7 @@ describe('die Seite von Tyto', () => {
   const html = renderErrorPage(503);
 
   it('steht in der Schrift des Systems, ohne Serif', () => {
-    expect(html).toContain('font:400 1rem/1.6 system-ui,-apple-system');
+    expect(html).toContain('font:400 .9375rem/1.6 system-ui,-apple-system');
     expect(html).not.toMatch(/serif'|Times|Instrument/);
     expect(html).not.toMatch(/url\(|@import|<link/);
   });
@@ -101,8 +101,22 @@ describe('die Seite von Tyto', () => {
   });
 
   it('nennt den Code sichtbar', () => {
-    expect(html).toContain('<p class="code">Fehler <b>503</b></p>');
-    expect(renderErrorPage(503, { locale: 'en' })).toContain('<p class="code">Error <b>503</b></p>');
+    expect(html).toContain('<p class="code"><span lang="de">Fehler</span><span lang="en">Error</span> 503</p>');
+  });
+
+  it('trägt beide Sprachen und schaltet ohne Skript um', () => {
+    const without = (page: string) => page.replace(/<script>.*<\/script>/, '');
+    expect(without(html)).toContain('<span lang="de">Gerade nicht erreichbar</span><span lang="en">Temporarily unavailable</span>');
+    expect(html).toContain('id="de" aria-label="Deutsch" checked');
+    expect(renderErrorPage(503, { locale: 'en' })).toContain('id="en" aria-label="English" checked');
+    for (const lang of ['de', 'en']) {
+      expect(html).toContain(`<label for="${lang}">`);
+      expect(html).toContain(`#${lang}:checked~.card [lang=${lang === 'de' ? 'en' : 'de'}]`);
+    }
+  });
+
+  it('lässt einen eigenen Text in jeder Sprache stehen', () => {
+    expect(renderErrorPage(503, { title: 'Wartung' })).toContain('<h1>Wartung</h1>');
   });
 });
 

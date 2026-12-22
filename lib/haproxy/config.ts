@@ -3522,7 +3522,7 @@ export function syncShield(
   options: { settings?: ShieldSettings; replace?: boolean } & ShieldContext
 ): string {
   const known = parseShield(text, ADMIN_ACL);
-  const current = known ?? (options.settings && options.replace === true ? guessShield(text) : null);
+  const current = known ?? (options.paused || (options.settings && options.replace === true) ? guessShield(text) : null);
   const targets = usesBotLine(text);
   if (current === null) {
     if (!options.settings) return text;

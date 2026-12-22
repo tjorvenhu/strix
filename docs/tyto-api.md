@@ -32,7 +32,7 @@ hier, die Tabelle dort sagt, welche.
 | `POST /sync` | „Jetzt abgleichen", nur auf einem Hauptknoten → `{ runId }` |
 | `GET /sync/runs/<id>` | Stand eines Laufs des Abgleichs |
 | `GET /settings` | `{ settings, notifications }`, ohne SMTP-Passwort (`smtpPassSet`) |
-| `PATCH /settings` | Teil-Patch wie `/api/settings`, ohne `publicUrl`, `smtpPass` und den SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`). Dazu gehört `dnsWait`: Sekunden, die acme.sh bei DNS-01 über `dns_nsupdate` oder `dns_infoblox` nach dem TXT-Eintrag wartet (5 bis 900) |
+| `PATCH /settings` | Teil-Patch wie `/api/settings`, ohne `publicUrl`, `smtpPass` und den SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`). Dazu gehört `dnsWait`: Sekunden, die acme.sh bei DNS-01 über `dns_nsupdate` oder `dns_infoblox` nach dem TXT-Eintrag wartet (5 bis 900). Und `experimental`: `false` nimmt alle Schutzregeln samt Bot-Prüfung aus HAProxy und hebt ihre Einstellungen auf, `true` bringt sie zurück ([`schutzregeln.md`](schutzregeln.md#experimentell)). Antwort `{ settings, acme, runId }`; `runId` ist der Lauf am Reverse-Proxy (`GET /haproxy/runs/<id>`), `null`, wenn dort nichts zu ändern ist |
 | `PUT /settings/certificates` | `source`, `acmeDirectory`, `httpReachable`, ohne EAB-Schlüssel |
 | `GET /settings/address?domain=` | Prüfung einer neuen Adresse für Tyto, nur lesend |
 | `POST /mail/test` | `{ "to": "…" }`: Testmail, fünf je zehn Minuten und Key |
@@ -100,7 +100,6 @@ der Anfrage (`Accept-Language`).
 | `renewal` | | die letzte tägliche Erneuerung meldet einen Fehler |
 | `scheduler` | Zeitplan läuft nicht | Abruf der Statistik gescheitert |
 | `runs` | | gescheiterter Vorgang, den niemand abgehakt hat |
-| `crowdsec` | | CrowdSec oder Bouncer steht, obwohl Ziele ihn benutzen. Fehlt, wenn kein Ziel CrowdSec benutzt |
 | `backup` | | letzte Sicherung gescheitert oder älter als 50 Stunden. Fehlt ohne tägliche Sicherung |
 | `audit_forwarding` | | die Weiterleitung des Protokolls an ein SIEM scheitert. Fehlt, wenn kein Ziel eingeschaltet ist |
 | `sync` | | Hauptknoten: ein Folgeknoten antwortet nicht oder trägt den Stand nicht. Folgeknoten: noch kein Stand übernommen, oder hier wurden Dateien, Konten oder Einstellungen geändert. Fehlt auf einem einzelnen Knoten |
@@ -135,7 +134,7 @@ scrape_configs:
 | `tyto_health_status` | Gesamturteil: 0 `ok`, 1 `warn`, 2 `fail` |
 | `tyto_check_status{check,status}` | je Prüfung und Zustand, 1 beim aktuellen |
 | `tyto_docker_up`, `tyto_haproxy_up`, `tyto_scheduler_up`, `tyto_log_follower_connected` | 1 oder 0 |
-| `tyto_container_running{container}`, `tyto_container_restarts{container}`, `tyto_container_start_time_seconds{container}` | HAProxy, mit CrowdSec im Stack auch `crowdsec` und `crowdsec-bouncer` |
+| `tyto_container_running{container}`, `tyto_container_restarts{container}`, `tyto_container_start_time_seconds{container}` | der Container von HAProxy (`haproxy`) |
 | `tyto_targets{kind}`, `tyto_targets_checked`, `tyto_targets_unhealthy{state}` | Ziele (`service`) und TCP-Weiterleitungen (`stream`), davon `down` und `partial` |
 | `tyto_target_unhealthy{target,kind,state}` | je Ziel ohne oder mit einem Teil der Backends, sonst keine Zeile |
 | `tyto_certificates`, `tyto_certificates_due` | Zertifikate, davon fällig |
@@ -147,7 +146,6 @@ scrape_configs:
 | `tyto_backup_enabled`, `tyto_backup_last_success_timestamp_seconds`, `tyto_backup_last_run_ok` | Sicherung |
 | `tyto_audit_forward_failing{destination}`, `tyto_audit_forward_backlog{destination}` | Weiterleitung des Protokolls je eingeschaltetem Ziel (`syslog`, `http`) |
 | `tyto_sync_role{role}`, `tyto_sync_peer_reachable{peer}`, `tyto_sync_peer_in_sync{peer}`, `tyto_sync_last_applied_timestamp_seconds` | Abgleich zwischen Knoten: Rolle, je Folgeknoten erreichbar und auf Stand (Hauptknoten), letzter übernommener Stand (Folgeknoten) |
-| `tyto_crowdsec_active_decisions`, `tyto_crowdsec_protected_targets` | CrowdSec, nur wenn der Stack es mitbringt |
 
 - **Unbekannt fehlt, statt 0 zu sein.** `tyto_haproxy_up 0` heißt, HAProxy
   steht. Fehlt die Zeile, war es nicht zu erfahren: dafür `absent(tyto_haproxy_up)`
@@ -219,9 +217,13 @@ Die Gründe stehen in [`mcp.md`](mcp.md), „Was es bewusst nicht gibt". Kurz:
 - Auf einem Folgeknoten lehnt jede Route, die am Proxy etwas ändert, mit `409`
   ab (`lib/sync/role.ts`): geändert wird am Hauptknoten. Ebenso, was der
   Abgleich sonst überträgt: die abgeglichenen Einstellungen (`PATCH /settings`,
-  selbsttätige Updates gehen weiter), Sperren von Hand und die Regeln von
-  CrowdSec (den Hub aktualisieren geht weiter). Die API-Keys des Hauptknotens
-  gelten auch auf dem Folgeknoten.
+  selbsttätige Updates gehen weiter). Die API-Keys des Hauptknotens gelten auch
+  auf dem Folgeknoten.
+
+- **Schutzregeln** ändert `PATCH /haproxy/settings` (Feld `shield`), und zwar nur,
+  solange `experimental` an ist, sonst `409`. Gesperrte Adressen ansehen und
+  freigeben und die Sperrlisten sofort holen (`/api/haproxy/shield/…`) geht nur mit
+  Sitzung.
 
 ## Für den, der die Routen ändert
 

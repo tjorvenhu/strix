@@ -27,10 +27,13 @@
  */
 
 import {
+  both,
+  ownOr,
   renderStaticPage,
   staticButton,
   staticNote,
   staticPasswordForm,
+  type Said,
 } from '@/ui/static/page';
 import { DEFAULT_LOCALE, msgid, translate, type Locale } from '@/lib/i18n';
 import { buildCommand, withStdin } from '../shell';
@@ -63,21 +66,16 @@ export function lockPageDefaults(locale: Locale = DEFAULT_LOCALE): { title: stri
   };
 }
 
-function body(kind: LockPageKind, submit: string, locale: Locale): string {
-  const form = staticPasswordForm({
-    field: LOCK_FIELD,
-    label: translate(locale, 'Passwort'),
-    submit,
-    maxLength: LOCK_PASSWORD_MAX,
-  });
+function body(kind: LockPageKind, submit: Said): string {
+  const form = staticPasswordForm({ field: LOCK_FIELD, label: both(msgid('Passwort')), submit, maxLength: LOCK_PASSWORD_MAX });
   if (kind === 'ask') return form;
-  if (kind === 'wrong') return staticNote(translate(locale, 'Das Passwort stimmt nicht.'), 'error') + form;
+  if (kind === 'wrong') return staticNote(both(msgid('Das Passwort stimmt nicht.')), 'error') + form;
   /* Ohne Formular: jede weitere Eingabe zählte wieder mit und verlängerte die
      Wartezeit. Der Link lädt dieselbe Adresse neu und zeigt danach wieder die
      Abfrage. */
   return (
-    staticNote(translate(locale, 'Zu viele Versuche. Bitte in zehn Minuten erneut versuchen.'), 'warning') +
-    staticButton(translate(locale, 'Zur Abfrage'), '')
+    staticNote(both(msgid('Zu viele Versuche. Bitte in zehn Minuten erneut versuchen.')), 'warning') +
+    staticButton(both(msgid('Zur Abfrage')), '')
   );
 }
 
@@ -94,13 +92,12 @@ export function renderLockPage(
 /** Dieselbe Seite mit einem fertigen Aussehen. Für `page-theme.ts`, das daran misst. */
 export function lockPageWithTheme(kind: LockPageKind, stored: PageDesign, theme: StaticTheme): string {
   const design = builtInDesign(stored);
-  const defaults = lockPageDefaults(design.locale);
   return renderStaticPage(
     {
       locale: design.locale,
-      title: design.lock.title ?? defaults.title,
-      subtitle: design.lock.subtitle ?? defaults.subtitle,
-      body: body(kind, design.lock.submit ?? defaults.submit, design.locale),
+      title: ownOr(design.lock.title, LOCK_PAGE_DEFAULTS.title),
+      subtitle: ownOr(design.lock.subtitle, LOCK_PAGE_DEFAULTS.subtitle),
+      body: body(kind, ownOr(design.lock.submit, LOCK_PAGE_DEFAULTS.submit)),
     },
     theme
   );

@@ -17,11 +17,12 @@ import type { BlocklistSource } from './blocklist-sources';
 const MAX_ENTRIES = 200_000;
 
 /** Netze, die nie von außen kommen dürfen oder nie eine einzelne Gegenstelle sind. */
-const SPECIAL_V4 = new BlockList();
-for (const [net, prefix] of [
+const PRIVATE_V4 = [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
   ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3],
-] as const) SPECIAL_V4.addSubnet(net, prefix, 'ipv4');
+] as const;
+const SPECIAL_V4 = new BlockList();
+for (const [net, prefix] of PRIVATE_V4) SPECIAL_V4.addSubnet(net, prefix, 'ipv4');
 // Eigene Liste: Node prüft eine IPv4-Adresse auch als `::ffff:…`, und die läge in `::/8`.
 const SPECIAL_V6 = new BlockList();
 for (const [net, prefix] of [['::', 8], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) {
@@ -39,6 +40,10 @@ export function blockEntry(raw: string): string | null {
   const bits = Number(prefix);
   // Kleiner als /8 oder /19 hieße: ein ganzer Kontinent.
   if (family === 4 ? bits < 8 || bits > 32 : bits < 19 || bits > 128) return null;
+  // Auch umgekehrt: `192.0.0.0/8` ist selbst kein privates Netz, enthält aber eines.
+  const net = new BlockList();
+  net.addSubnet(address, bits, family === 4 ? 'ipv4' : 'ipv6');
+  if (family === 4 && PRIVATE_V4.some(([start]) => net.check(start))) return null;
   return `${address}/${bits}`;
 }
 

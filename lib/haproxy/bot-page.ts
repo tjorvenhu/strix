@@ -12,8 +12,8 @@
  * langsamer. Außerdem fehlt es ohne HTTPS.
  */
 
-import { renderStaticPage, escapeHtml } from '@/ui/static/page';
-import { DEFAULT_LOCALE, translate, type Locale } from '@/lib/i18n';
+import { both, renderStaticPage, say } from '@/ui/static/page';
+import { msgid } from '@/lib/i18n';
 import { activeDesign, builtInDesign, type PageDesign } from './page-design';
 import { activeBrand, type PageBrand } from './page-brand';
 import { pageTheme } from './page-theme';
@@ -54,7 +54,7 @@ for(j=0;j<8;j++)h[j]=h[j]+v[j]|0}
 return("0000000"+(h[0]>>>0).toString(16)).slice(-8)}
 var task="${TASK}",slot="${SLOT}",z="${zeros}",m=document.getElementById("m"),S="tyto_bot_tries",c=0;
 try{c=+sessionStorage.getItem(S)||0}catch(e){}
-if(!navigator.cookieEnabled||c>=3){try{sessionStorage.removeItem(S)}catch(e){}m.textContent=${JSON.stringify(texts.cookies)};m.className="note warning";return}
+if(!navigator.cookieEnabled||c>=3){try{sessionStorage.removeItem(S)}catch(e){}m.innerHTML=${JSON.stringify(texts.cookies)};m.className="note warning";return}
 n=0;(function go(){var end=Date.now()+40;while(Date.now()<end)for(var k=0;k<200;k++,n++)if(sha(task+"."+n).slice(0,z.length)===z){
 document.cookie="${BOT_COOKIE}="+slot+"."+n+";path=/;max-age=${BOT_SLOT_SECONDS * 2};samesite=lax"+(location.protocol==="https:"?";secure":"");
 try{sessionStorage.setItem(S,c+1)}catch(e){}
@@ -66,20 +66,18 @@ export function renderBotPage(
   stored: PageDesign = activeDesign(),
   brand: PageBrand | null = activeBrand()
 ): string {
-  const locale: Locale = builtInDesign(stored).locale ?? DEFAULT_LOCALE;
-  const t = (text: string) => translate(locale, text);
   const script = botScript(BOT_DIFFICULTY[difficulty], {
-    cookies: t('Ihr Browser nimmt keine Cookies an. Ohne sie geht es hier nicht weiter.'),
+    cookies: say(both(msgid('Ihr Browser nimmt keine Cookies an. Ohne sie geht es hier nicht weiter.'))),
   });
   return escapeLogFormat(
     renderStaticPage(
       {
-        locale,
-        title: t('Kurze Prüfung'),
-        subtitle: t('Ihr Browser wird geprüft. Das dauert einen Moment.'),
+        locale: builtInDesign(stored).locale,
+        title: both(msgid('Kurze Prüfung')),
+        subtitle: both(msgid('Ihr Browser wird geprüft. Das dauert einen Moment.')),
         body:
-          `<p id="m" class="text" role="status" style="text-align:center">${escapeHtml(t('Bitte warten. Die Seite öffnet sich von selbst.'))}</p>` +
-          `<noscript><p class="note warning" role="alert">${escapeHtml(t('Diese Prüfung braucht JavaScript. Bitte einschalten und neu laden.'))}</p></noscript>` +
+          `<p id="m" class="text" role="status">${say(both(msgid('Bitte warten. Die Seite öffnet sich von selbst.')))}</p>` +
+          `<noscript><p class="note warning" role="alert">${say(both(msgid('Diese Prüfung braucht JavaScript. Bitte einschalten und neu laden.')))}</p></noscript>` +
           `<script>${script}</script>`,
       },
       pageTheme(stored, brand)

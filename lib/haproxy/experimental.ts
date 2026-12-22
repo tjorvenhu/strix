@@ -11,12 +11,13 @@
 
 import { getSettings, updateSettings } from '../settings';
 import { LOCAL_SERVER_ID, getServer } from '../helpers';
-import { ADMIN_ACL } from './config';
+import { ApiError } from '../api';
+import { msg } from '../i18n/translate';
+import { ADMIN_ACL, HAPROXY_CFG, publicShield } from './config';
 import { patchProxySettings } from './api-actions';
 import { probeProxy } from './provision';
 import { waitForRun, type HaproxyActor } from './runner';
 import { DEFAULT_SHIELD, guessShield, parseShield, readShieldInput, usesBotLine, type ShieldSettings } from './shield';
-import { publicShield } from './config';
 
 const RUN_TIMEOUT_MS = 10 * 60_000;
 
@@ -39,10 +40,12 @@ const isDefault = (shield: ShieldSettings) => JSON.stringify(shield) === JSON.st
 export async function switchExperimental(enabled: boolean, actor: HaproxyActor): Promise<string | null> {
   const before = await getSettings();
   const probe = await probeProxy(await getServer(LOCAL_SERVER_ID));
-  const targets = probe.configReadable && usesBotLine(probe.raw);
-  const current = probe.configReadable
-    ? publicShield(parseShield(probe.raw, ADMIN_ACL) ?? guessShield(probe.raw))
-    : DEFAULT_SHIELD;
+  // Ungelesen wüsste niemand, was aufzuheben ist: die Einstellungen wären weg.
+  if (!probe.configReadable) {
+    throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }), 502);
+  }
+  const targets = usesBotLine(probe.raw);
+  const current = publicShield(parseShield(probe.raw, ADMIN_ACL) ?? guessShield(probe.raw));
 
   const shield = enabled ? unpark(before.shieldParked) : DEFAULT_SHIELD;
   await updateSettings({

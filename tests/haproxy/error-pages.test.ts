@@ -131,7 +131,7 @@ describe('renderErrorFile', () => {
       'Content-Type: text/html; charset=utf-8',
     ]);
     expect(body.startsWith('<!doctype html>')).toBe(true);
-    expect(body).toContain('>503<');
+    expect(body).toContain(' 503</p>');
     // Der Rumpf selbst trägt kein CR: er ist eine Zeile mit einem Zeilenende.
     expect(body.includes('\r')).toBe(false);
   });

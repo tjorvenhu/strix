@@ -8,8 +8,8 @@ nicht, dass ein Tyto mehrere Server verwaltet, sondern: zwei (oder mehr)
 vollständige Installationen, von denen eine der **Hauptknoten** ist und die
 anderen **Folgeknoten**. Am Hauptknoten wird geändert. Er überträgt nach jeder
 Änderung an die Folgeknoten, was HAProxy zum Ausliefern braucht, und dazu, was
-man zum Bedienen braucht: Konten, Einstellungen, DNS-Zonen, API-Keys und was in
-CrowdSec eingestellt ist. Fällt er aus, liefert ein Folgeknoten mit demselben
+man zum Bedienen braucht: Konten, Einstellungen, DNS-Zonen und API-Keys.
+Fällt er aus, liefert ein Folgeknoten mit demselben
 Stand weiter aus, und nach einer Beförderung arbeitet man dort mit denselben
 Konten und Zugängen weiter.
 
@@ -54,7 +54,7 @@ Fassung unter `/etc/haproxy` anlegt, geht damit von selbst mit.
 
 | Ordner | Was mitgeht | Was nicht, und warum |
 |---|---|---|
-| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.tyto-previous` und `.tyto-original`), `tyto-lock/`, `tyto-geo/`, `tyto-crowdsec/allow.lst`, jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.tyto-new` (vorläufige Dateien), `*.tyto-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.tyto-*` (Ordner von Zurückspielen und Abgleich), `tyto-crowdsec/spoe.cfg` (schreibt jeder Knoten bei seinem Start selbst) |
+| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.tyto-previous` und `.tyto-original`), `tyto-lock/`, `tyto-geo/`, `tyto-ca/`, `tyto-shield/` (samt Sperrlisten), jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.tyto-new` (vorläufige Dateien), `*.tyto-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.tyto-*` (Ordner von Zurückspielen und Abgleich) |
 | `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei eines DNS-Hooks | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/` (das Programm installiert und aktualisiert jeder Knoten selbst, und Tyto führt es als root aus), `http.header` |
 
 Verweise und Sonderdateien (Sockets) gehen nie mit. Was übergangen wurde,
@@ -73,11 +73,14 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 | Was | Was mitgeht | Was je Knoten bleibt |
 |---|---|---|
 | Konten | Benutzer, Passwort-Hash, zweiter Faktor (TOTP), Passkeys | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
-| Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Tyto, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
+| Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Tyto, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails, der Schalter „Experimentelle Funktionen“ samt aufgehobenen Schutzregeln (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
 | Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
-| CrowdSec | Sperren von Hand, Freigaben, der Schalter der OWASP-Regeln, zugeschaltete Sammlungen | Was CrowdSec selbst sperrt, Ereignisse, Gemeinschaftsliste, Stand des Hubs, ob CrowdSec eingeschaltet ist |
+
+**Der Schalter für Experimentelles geht mit der Datei.** In `haproxy.cfg` stehen die
+Schutzregeln nur, solange er an ist. Käme nur eines von beiden an, sagte die
+Oberfläche des Folgeknotens etwas anderes, als sein HAProxy tut.
 
 **Geheimnisse gehen im Klartext in das Paket.** Was verschlüsselt in der
 Datenbank liegt (TOTP-Geheimnis, Zugang einer Zone oder eines Kanals,
@@ -173,25 +176,24 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
    Neuladen eine Minute dauern kann und eine Anfrage über das HAProxy des
    Knotens nach 50 Sekunden abgeschnitten würde. Den Stand fragt der
    Hauptknoten über die Auskunft.
-2. **Anpassen** (`adapt.ts`): nur CrowdSec hängt am Knoten, siehe „CrowdSec".
-3. **Bereitlegen** nach `.tyto-sync-new` in jedem Ordner, **tauschen** (der
+2. **Bereitlegen** nach `.tyto-sync-new` in jedem Ordner, **tauschen** (der
    alte Stand geht nach `.tyto-sync-old`), **prüfen** (`haproxy -c`), **neu
    laden** (`tyto-reload`). Erst tauschen, dann prüfen: `haproxy.cfg` nennt
    Zertifikate und Fehlerseiten mit festen Pfaden. Derselbe Gedanke wie beim
    Zurückspielen einer Sicherung.
-4. **Lehnt HAProxy ab oder lädt nicht neu, kommt der alte Stand zurück**, und
+3. **Lehnt HAProxy ab oder lädt nicht neu, kommt der alte Stand zurück**, und
    ein zweites Neuladen stellt sicher, dass er gilt. Die Meldung von HAProxy
    steht im Lauf auf beiden Knoten.
-5. Liegt der Stand schon so vor, wird nichts getauscht und nicht neu geladen.
-   Ein neues Passwort oder eine neue Sperre lädt HAProxy also nicht neu.
-6. **Danach die Daten** (`data-apply.ts`): Einstellungen, Konten, DNS-Zonen,
-   API-Keys, CrowdSec, jeder Teil für sich. Scheitert einer, laufen die
+4. Liegt der Stand schon so vor, wird nichts getauscht und nicht neu geladen.
+   Ein neues Passwort lädt HAProxy also nicht neu.
+5. **Danach die Daten** (`data-apply.ts`): Einstellungen, Kanäle, Konten,
+   DNS-Zonen, API-Keys, jeder Teil für sich. Scheitert einer, laufen die
    übrigen trotzdem, und der Lauf gilt als gescheitert. Die Daten werden auch
    eingesetzt, wenn HAProxy die Dateien abgelehnt hat: ein entferntes Konto
    soll nicht daran hängen, ob eine `haproxy.cfg` dort lädt. Geschrieben wird
    nur, was abweicht.
 
-Die Schritte 3 bis 5 hinter der Sperre der Läufe (`withProxyLockLocal`). Wird Tyto mitten im
+Die Schritte 2 bis 4 hinter der Sperre der Läufe (`withProxyLockLocal`). Wird Tyto mitten im
 Tausch beendet, liegt `.tyto-sync-old` noch da: beim nächsten Start
 (`reconcileSync`) und vor jedem Anwenden kommt dann der alte Stand zurück.
 
@@ -213,19 +215,18 @@ Abgleich.
 Er ändert nichts an dem, was der Abgleich überschreibt: Ziele,
 TCP-Weiterleitungen, Gruppen, Einstellungen des Proxys, Zertifikate (ausstellen,
 hochladen, entfernen), Fehlerseiten, Grundkonfiguration, Import,
-DNS-Zugangsdaten von acme.sh, Freigaben von CrowdSec.
+DNS-Zugangsdaten von acme.sh.
 
 Ebenso nichts aus dem Datenteil (`assertDataWritable`): Konten anlegen und
 entfernen, Passwort ändern oder zurücksetzen, zweiten Faktor und Passkeys
 einrichten oder entfernen, die abgeglichenen Einstellungen, DNS-Zonen anbinden
-und entfernen, API-Keys anlegen, ändern und zurückziehen, Sperren von Hand und
-die Regeln von CrowdSec. Gesperrt ist das in den Funktionen unter `lib/`
+und entfernen, Kanäle der Benachrichtigungen, API-Keys anlegen, ändern und
+zurückziehen. Gesperrt ist das in den Funktionen unter `lib/`
 (`lib/auth/users.ts`, `lib/two-factor.ts`, `updateSettings`, `connectZone`,
-`addDecision`), bei API-Keys, Passkeys und dem Zurücksetzen des Passworts in
-ihren Routen. Die Antwort ist `409` mit dem Grund. Was jeder Knoten für sich
-führt, geht weiter: selbsttätige Updates, Sprache, DNS-Einträge bei einem
-Anbieter, eine Sperre aufheben, die das CrowdSec dieses Knotens selbst
-verhängt hat, den Hub aktualisieren.
+`lib/notifications/channels.ts`), bei API-Keys, Passkeys und dem Zurücksetzen des
+Passworts in ihren Routen. Die Antwort ist `409` mit dem Grund. Was jeder Knoten
+für sich führt, geht weiter: selbsttätige Updates, Sprache, DNS-Einträge bei
+einem Anbieter, eine Sperre der Schutzregeln aufheben.
 
 **`tyto-admin reset-password` auf einem Folgeknoten** schreibt an Tyto vorbei
 in die Datenbank. Der Hauptknoten bemerkt die Abweichung und überträgt seinen
@@ -242,11 +243,11 @@ API, MCP, Scheduler), nicht in den Routen:
   haben).
 
 Was ein Folgeknoten an sich selbst tut, nimmt `withProxyLockLocal` und steht
-dort mit Grund: den Stand einsetzen, HAProxy nach einer neuen SPOE-Datei neu
-laden, CrowdSec aus der eigenen Datei nehmen (`isLocalCrowdsecRemoval`). Still
-ausgelassen werden das Nachziehen der Länderlisten und der Freigaben (sie
-kommen mit dem Abgleich), das Nachziehen der Fehlerseiten beim Start, die
-Anmeldung einer eigenen Adresse bei acme.sh und **die tägliche Erneuerung**
+dort mit Grund: den Stand einsetzen und nach einem Update die Dateien einer
+älteren Fassung umstellen ([`betrieb.md`](betrieb.md#installationen-von-vor-der-umbenennung)).
+Still ausgelassen werden das Nachziehen der Länderlisten und das tägliche Holen
+der Sperrlisten (beide kommen mit dem Abgleich), das Nachziehen der Fehlerseiten
+beim Start, die Anmeldung einer eigenen Adresse bei acme.sh und **die tägliche Erneuerung**
 (`acme.sh --cron`): erneuert wird nur auf dem Hauptknoten.
 
 Updates, Sicherung, Benutzer, Benachrichtigungen, Statistik und Logs bleiben je
@@ -261,32 +262,25 @@ Knoten bedienbar. Über den Seiten des Proxys steht ein Hinweis
 - **Nach jeder Handlung an den Daten** (`lib/sync/kick.ts`). Für die Daten gibt
   es keine Sperre, die jeder Weg nimmt, aber jede Handlung schreibt eine Zeile
   ins Protokoll: `logAudit` stößt an, wenn der Bereich der Handlung zu den
-  abgeglichenen gehört (Konten, Einstellungen, DNS, API-Keys, CrowdSec).
+  abgeglichenen gehört (Konten, Einstellungen, DNS, API-Keys).
 - **Nach dem täglichen Lauf von acme.sh**: eine Erneuerung über den
   Deploy-Hook geht an keiner Sperre vorbei.
 - **Alle fünf Minuten** (Scheduler).
 - **„Jetzt abgleichen"** (Seite, `POST /api/internal/sync`, `start_sync`).
 
 Alle außer dem Knopf fragen jeden Folgeknoten nach seinem Stand und übertragen
-nur, wenn ein Fingerabdruck abweicht, wenn er das Paket inzwischen anders
-anpassen würde (CrowdSec wurde dort ein- oder ausgeschaltet) oder wenn dort
-jemand Dateien oder Daten geändert hat. Der letzte Grund höchstens einmal je
+nur, wenn ein Fingerabdruck abweicht oder wenn dort jemand Dateien oder Daten
+geändert hat. Der letzte Grund höchstens einmal je
 Stunde: schreibt dort etwas dauerhaft dazwischen, wäre das sonst ein Abgleich
 alle fünf Minuten. Der Knopf überträgt immer.
 
-**Drei Fingerabdrücke** (`compare.ts`, `carriesState`):
+**Zwei Fingerabdrücke** (`compare.ts`, `carriesState`):
 
 - **Dateien:** SHA-256 über Pfade und Inhalte, ohne Rechte und Zeitstempel.
 - **Daten:** über alles aus der Datenbank, in fester Reihenfolge und mit den
   Geheimnissen im Klartext (ein Chiffrat ist bei jedem Schreiben ein anderes).
   Nicht dabei, was jeder Knoten für sich führt, etwa der Zähler eines Passkeys:
   eine Anmeldung ist keine Änderung.
-- **CrowdSec:** getrennt, weil es sich nicht immer lesen lässt (nach jeder
-  Änderung an den Regeln startet es neu). Antwortet es gerade nicht, gilt der
-  zuletzt gelesene Stand, und hat es seit dem Start von Tyto nie geantwortet,
-  fehlt der Teil im Paket: der Folgeknoten behält dann, was er hat. Von einer
-  Sperre zählen Adresse und Zeitpunkt, nicht das Ende: das rechnet Tyto aus der
-  Restdauer, die `cscli` nennt, und die schwankt von Aufruf zu Aufruf.
 
 **In der Historie** steht ein Lauf nur, wenn etwas übertragen wurde oder ein
 Folgeknoten neu ausfällt. Derselbe Fehler bei jeder Prüfung ist eine Zeile,
@@ -304,48 +298,12 @@ gebunden, die Adresse führt zu diesem Knoten selbst (die gemeinsame Adresse
 statt der des Folgeknotens), eine andere Fassung des Abgleichs
 (`SYNC_PROTOCOL`).
 
-**Ein Hinweis** ist: eine andere Fassung von Tyto oder HAProxy, CrowdSec dort
-nicht eingeschaltet. Die Art der Installation ist keiner mehr: sie kommt mit
-dem Abgleich. Ob eine neuere
+**Ein Hinweis** ist: eine andere Fassung von Tyto oder HAProxy, und wenn beim
+Packen Verweise oder Sonderdateien übergangen wurden. Die Art der Installation
+ist keiner mehr: sie kommt mit dem Abgleich. Ob eine neuere
 `haproxy.cfg` auf einem älteren HAProxy lädt, lässt sich aus zwei
 Versionsnummern nicht sagen. Das entscheidet dort `haproxy -c`, und lehnt es
 ab, bleibt dort der alte Stand und der Abgleich meldet den Grund.
-
-### CrowdSec
-
-Der Bouncer, den HAProxy je Anfrage fragt, läuft im Stack des jeweiligen
-Knotens, und jeder Knoten hat sein eigenes CrowdSec. Abgeglichen wird, was
-jemand in Tyto eingestellt hat (`lib/crowdsec/mirror.ts`): die Sperren von
-Hand, die Freigaben, der Schalter der OWASP-Regeln und die zuschaltbaren
-Sammlungen. Was CrowdSec selbst tut, bleibt je Knoten: seine eigenen Sperren,
-die Ereignisse, die Gemeinschaftsliste. Jede neue Sperre dort wäre sonst ein
-Abgleich, und nach einem Ausfall erkennt der andere Knoten einen Angreifer an
-dessen nächsten Anfragen selbst.
-
-- **Sperren von Hand** setzt der Folgeknoten mit der Restdauer des
-  Hauptknotens, hebt auf, was der nicht mehr nennt, und lässt stehen, was
-  schon so gesperrt ist (das Ende darf zehn Minuten abweichen).
-- **Regeln** schaltet er nur, wo sie abweichen: jede Änderung dort startet
-  CrowdSec neu, und solange gehen Anfragen ungeprüft durch.
-- **Ob CrowdSec eingeschaltet ist, bleibt je Knoten.** Ist es auf dem
-  Folgeknoten aus, wird der Teil dort ausgelassen und steht so im Lauf.
-
-- **Ist CrowdSec auf dem Folgeknoten nicht eingeschaltet** (abgewählt oder
-  abgeschaltet), die Konfiguration benutzt es aber, nimmt der Folgeknoten die
-  Zeilen beim Anwenden heraus. HAProxy ließe die Anfragen sonst zwar durch
-  (fail-open, [`crowdsec.md`](crowdsec.md)), wartete aber bei jeder rund eine
-  Sekunde. Das ist dieselbe Funktion, mit der ein einzelner Knoten in dieser
-  Lage CrowdSec selbst aus seiner Datei nimmt. **Die Ziele laufen dort dann
-  ohne WAF**, und beide Seiten zeigen das als Warnung.
-- Wird CrowdSec dort später eingeschaltet, bemerkt der Hauptknoten das bei
-  seiner nächsten Prüfung und überträgt erneut.
-- Der Port des Bouncers (`TYTO_SPOA_PORT`) wird auf den des Folgeknotens
-  gesetzt.
-- **Freigaben:** `tyto-crowdsec/allow.lst` kommt mit den Dateien vom
-  Hauptknoten, die Liste in CrowdSec selbst mit dem Datenteil. Die Oberfläche
-  des Folgeknotens zeigt sie damit auch, ändern lässt sie sich dort nicht.
-- **Ausnahmen für Anwendungen** (`# tyto-app:`) gleicht der Folgeknoten nach
-  jedem übernommenen Stand selbst ab (`queueAppSync`).
 
 ## Beförderung: wenn der Hauptknoten ausfällt
 
@@ -420,14 +378,13 @@ vrrp_instance Tyto {
 ## Grenzen
 
 - **Tyto schaltet die Adresse nicht um** und weiß nicht, wer sie hält.
-- **Kein geteilter Zustand in HAProxy:** Stick-Tables, Sitzungsbindung über
+- **Kein geteilter Zustand in HAProxy:** Stick-Tables (auch die Sperren der
+  Schutzregeln), Sitzungsbindung über
   Tabellen, Zähler der Anfragebegrenzung und offene Verbindungen gibt es je
   Knoten. Die Sitzungsbindung über den Cookie `TYTOSRV` trägt, weil sie im
   Cookie steht und die Namen der Ziele auf beiden Knoten dieselben sind. Eine
   Passwortsperre gilt auf beiden: Hash und Cookie-Wert stehen in den
   abgeglichenen Dateien. Die Zähler der Fehlversuche führt jeder Knoten selbst.
-- **Was CrowdSec selbst sperrt, sperrt jeder Knoten für sich**, siehe oben.
-  Abgeglichen sind die Sperren von Hand.
 - **Statistik, Logs, Protokoll und Historie je Knoten.**
 - **Von der Datenbank geht nur der Datenteil mit**, siehe „Was übertragen
   wird". Sicherung, Updates, Darstellung und das Design der Fehlerseiten
@@ -459,8 +416,7 @@ Key nicht ([`mcp.md`](mcp.md), „Was es bewusst nicht gibt").
 
 Auf einem Folgeknoten lehnt jede schreibende Route und jedes schreibende
 Werkzeug des Reverse-Proxys mit `409` ab, ebenso `update_settings` für die
-abgeglichenen Einstellungen, `add_crowdsec_decision`, `update_crowdsec_rules`
-(außer `upgrade`) und das Aufheben einer Sperre von Hand. Ein API-Key des
+abgeglichenen Einstellungen. Ein API-Key des
 Hauptknotens gilt auch auf dem Folgeknoten, zum Lesen.
 
 ## Für den, der es ändert
@@ -470,14 +426,12 @@ Hauptknotens gilt auch auf dem Folgeknoten, zum Lesen.
 | `lib/sync/types.ts` | Rollen, `NodeReport`, Warnungen. Rein, die Seite importiert es. |
 | `lib/sync/envelope.ts` | Kopplungsschlüssel, Umschlag, Kopfzeile, Einmalwerte. Rein. |
 | `lib/sync/bundle.ts` | Ausschlussliste, Einsammeln, Fingerabdruck, Packen, Auspacken mit Prüfung. Nur `fs`. |
-| `lib/sync/data.ts` | Der Datenteil: seine Form, die Liste der abgeglichenen Einstellungen, beide Fingerabdrücke, die Prüfung dessen, was ankommt, und was ein Folgeknoten an seinem CrowdSec tut. Rein. |
-| `lib/sync/data-collect.ts` | Den Datenteil aus Datenbank und CrowdSec lesen. |
+| `lib/sync/data.ts` | Der Datenteil: seine Form, die Liste der abgeglichenen Einstellungen, beide Fingerabdrücke, die Prüfung dessen, was ankommt. Rein. |
+| `lib/sync/data-collect.ts` | Den Datenteil aus der Datenbank lesen. |
 | `lib/sync/data-apply.ts` | Ihn auf dem Folgeknoten einsetzen, jeder Teil für sich. |
 | `lib/sync/kick.ts` | Der Anstoß nach einer Handlung, über das Protokoll. |
 | `lib/db/account-rows.ts` | Die Konten als Zeilen lesen und in einer Transaktion ersetzen. |
-| `lib/crowdsec/mirror.ts` | CrowdSec lesen und auf dem Folgeknoten herstellen. |
 | `lib/sync/swap.ts` | Bereitlegen, tauschen, zurücktauschen, Abbruch zurücknehmen. Nur `fs`. |
-| `lib/sync/adapt.ts` | `haproxy.cfg` an den Folgeknoten anpassen (CrowdSec). Rein. |
 | `lib/sync/apply-core.ts` | Der Ablauf des Anwendens, Prüfen und Neuladen als Funktionen hereingereicht. |
 | `lib/sync/apply.ts` | Annehmen, Absagen, Anwenden hinter der Sperre, Lauf und Protokoll. |
 | `lib/sync/receive.ts` | Der Endpunkt für andere Knoten und seine Prüfungen. |
@@ -512,26 +466,21 @@ Hauptknotens gilt auch auf dem Folgeknoten, zum Lesen.
 
 - `tests/sync/`: Umschlag (`envelope`), Paket samt bösartiger Pfade
   (`bundle`), Tausch und Zurücktauschen (`apply`), Absagen des Folgeknotens
-  (`accept`), der Endpunkt über echtes HTTP (`receive`), Vergleich und
-  Anpassung (`compare`), die Sperre auf Folgeknoten (`guard`), der Datenteil
-  mit Fingerabdrücken, Prüfung und den Plänen für CrowdSec (`data`).
+  (`accept`), der Endpunkt über echtes HTTP (`receive`), Vergleich
+  (`compare`), die Sperre auf Folgeknoten (`guard`), der Datenteil mit
+  Fingerabdrücken und Prüfung (`data`).
 - `tests/sync/data-apply.test.ts` (braucht `TEST_DATABASE_URL`): einsammeln und
   einsetzen gegen ein echtes Postgres, samt Anmeldung danach, Sitzungen, neu
   verschlüsselten Geheimnissen und den Sperren auf einem Folgeknoten.
-- `tests/crowdsec/mirror.test.ts`: welche `cscli`-Aufrufe ein Folgeknoten
-  macht. Die Aufrufe selbst (`allowlists add -e 86400s`, `decisions add
-  --duration 14400s`, die Absage für eine freigegebene Adresse) sind gegen
-  CrowdSec 1.8.2 nachgesehen.
 - `tests/security/sync-api.test.ts`: Sitzung und CSRF der Routen der
   Oberfläche, Reihenfolge der Prüfungen am Endpunkt für Knoten.
 - **`pnpm sync:verify`** (`scripts/verify-sync.ts`, braucht Docker): der Stand
   eines Hauptknotens, erzeugt wie im Betrieb, wird auf den Ordner eines
   laufenden HAProxy angewendet. Geprüft wird, was nur HAProxy zeigt: es liefert
   danach mit dem neuen Zertifikat und der neuen Fehlerseite aus, ein Stand, den
-  `haproxy -c` ablehnt, hinterlässt Datei für Datei den alten, ein Stand, mit
-  dem es nicht neu lädt, ebenso, und ohne CrowdSec nimmt es die Datei ohne die
-  Zeilen an.
+  `haproxy -c` ablehnt, hinterlässt Datei für Datei den alten, und ein Stand,
+  mit dem es nicht neu lädt, ebenso.
 
 Nicht automatisch geprüft ist der ganze Weg zwischen zwei vollständigen Stacks
-(zwei Server mit Docker, HAProxy, Postgres und CrowdSec) und das Umschalten der
+(zwei Server mit Docker, HAProxy und Postgres) und das Umschalten der
 Adresse.

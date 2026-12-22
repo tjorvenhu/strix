@@ -26,7 +26,7 @@ import { loadPageDesign } from './haproxy/page-design-store';
 import { rememberWrittenPages } from './haproxy/page-files';
 import { loadMailBranding } from './mail/branding';
 import { ensureAcme } from './acme';
-import { renameLogPosition, renameProxyFiles } from './legacy/files';
+import { removeOldAcmeFiles, renameAcmeFiles, renameLogPosition, renameProxyFiles } from './legacy/files';
 import { localExec } from './ssh';
 import { buildCommand } from './shell';
 import { engine, haproxyContainerName } from './docker';
@@ -136,6 +136,7 @@ function ensureErrorFiles(stored: { design: PageDesign; note: string }): {
 /** Wie lange das Nachziehen nach dem Start wartet: HAProxy soll stehen, bevor es neu lädt. */
 const FOLLOW_DELAY_MS = 20_000;
 const RENAME_ATTEMPTS = 6;
+const ACME_DIR = '/root/.acme.sh';
 
 /**
  * Dateien und `haproxy.cfg` einer älteren Fassung umstellen (`lib/legacy/`). Auch das erst
@@ -155,7 +156,10 @@ async function renameAfterStart(): Promise<void> {
       })
     );
     if (result === 'done') console.log('[bootstrap] Dateien einer älteren Fassung umgestellt.');
-    if (typeof result === 'string') return;
+    if (typeof result === 'string') {
+      removeOldAcmeFiles(ACME_DIR);
+      return;
+    }
     if (attempt === RENAME_ATTEMPTS) {
       console.error(`[bootstrap] Die Konfiguration einer älteren Fassung ließ sich nicht umstellen: ${result.problem}`);
       return;
@@ -253,6 +257,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
       fs.mkdirSync(dir, { recursive: true });
     }
     renameLogPosition('/var/log/haproxy');
+    renameAcmeFiles(ACME_DIR);
     add({ label: msgid('Verzeichnisse'), ok: true });
 
     const errors = ensureErrorFiles(design);

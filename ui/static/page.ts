@@ -7,29 +7,32 @@
  * Dort gibt es weder Next noch ein Stylesheet, und jede weitere Anfrage ginge an
  * denselben Proxy, der gerade die Fehlerseite schickt.
  *
- * Zwei Erscheinungen:
- *
- *  - `renderStaticPage`: die Karte der Anmeldeseiten (`auth/AuthCard`). Hellgraue
- *    Seitenfläche, weiße Karte mit 24 px Radius, Logo, Überschrift, Felder mit 14 px Radius,
- *    Knopf als Pill. Für alles, was eine Eingabe verlangt (Passwortabfrage).
- *  - `renderErrorPage`: ruhige Fläche mit schlichter Kopfleiste (Logo, „Zurück"), mittig
- *    eine Marke mit dem Code in der Akzentfarbe, Überschrift, Satz und Knopf, in der
- *    Schrift des Systems. Ohne Karte, hell oder dunkel nach dem System.
+ * Alle Seiten sind dieselbe Karte wie die der Anmeldung (`auth/AuthCard`): Logo,
+ * Überschrift, Satz, Knopf, darunter der Umschalter der Sprache. `renderStaticPage` nimmt
+ * jeden Inhalt (Passwortabfrage, Bot-Prüfung), `renderErrorPage` baut daraus die
+ * Fehlerseite mit ihrem Code.
  *
  * Die Farben und Maße stehen hier als feste Werte, je mit dem Namen der Variable daneben,
  * weil die Seite das Stylesheet nicht einbinden kann. Wie bei den Mails (`mail/layout`):
  * wer eine Farbe in `ui/css/` ändert, zieht sie hier nach. Die Schrift ist die des
- * Systems, auf der Passwortabfrage mit `Instrument Sans` als Wunsch davor.
+ * Systems: laden kann die Seite keine, und für eine eingebettete fehlt der Platz (16 KB
+ * für die ganze Antwort, das Logo allein braucht 4,5).
  *
- * Beide Erscheinungen nehmen ein `StaticTheme` an: Farben, Logo, Schriftzug, Fußzeile.
- * Ohne es entsteht die Seite im Aussehen von Tyto.
+ * Ein `StaticTheme` ändert Farben, Logo, Schriftzug und Fußzeile. Ohne es entsteht die
+ * Seite im Aussehen von Tyto.
+ *
+ * Hell und dunkel folgt dem System (`prefers-color-scheme`), aber nur ohne eigene
+ * Farben: wer Hintergrund, Text oder Akzent setzt, hat eine Fassung gewählt, und eine
+ * zweite daraus zu raten ergäbe Farben, die niemand gesehen hat.
  *
  * Reines TypeScript ohne React und ohne Umgebung. Es baut Zeichenketten, damit die Seite
  * sich ohne Server testen und an jede Stelle schreiben lässt.
  *
- * Die Texte, die die Seite selbst mitbringt (Vorgaben je Status, Knöpfe, „Zurück"), gibt
- * es deutsch und englisch (`locale`). Deutsch ist die Quelle: ohne Angabe entsteht Zeichen
- * für Zeichen die deutsche Seite von vorher.
+ * ── Zwei Sprachen in einer Seite ──
+ *
+ * Jeder Text, den Tyto mitbringt, steht deutsch und englisch darin (`Said`, `both`), und
+ * zwei Auswahlknöpfe am Fuß blenden einen davon aus. Das macht CSS allein: der Umschalter
+ * geht auch ohne JavaScript. Das kleine Skript merkt sich nur die Wahl. Ein eigener Text steht in der Sprache da, in der ihn jemand geschrieben hat.
  */
 
 import { msgid, translate, type Locale } from "@/lib/i18n"
@@ -72,8 +75,8 @@ export interface StaticTheme {
   /**
    * `undefined`: das Logo von Tyto. `null`: keines. Sonst ein Bild als Data-URI. Es
    * steht in einem `<img>`: ein SVG führt dort kein Skript aus und lädt nichts nach.
-   * `darkSrc` ist die Fassung für dunkle Flächen, nur auf einer Fehlerseite, die hell
-   * und dunkel dem System folgt. `alt` gilt ohne Schriftzug daneben, Vorgabe „Logo“.
+   * `darkSrc` ist die Fassung für dunkle Flächen, nur wo die Seite hell und
+   * dunkel dem System folgt. `alt` gilt ohne Schriftzug daneben, Vorgabe „Logo“.
    */
   logo?: { src: string; darkSrc?: string; alt?: string } | null
   /** Schriftzug neben dem Logo. */
@@ -93,10 +96,6 @@ function mix(from: string, to: string, share: number): string {
   const a = channels(from)
   const b = channels(to)
   return `#${a.map((value, i) => Math.round(value + (b[i] - value) * share).toString(16).padStart(2, "0")).join("")}`
-}
-
-function rgba(hex: string, alpha: string): string {
-  return `rgba(${channels(hex).join(",")},${alpha})`
 }
 
 function luminance(hex: string): number {
@@ -139,13 +138,42 @@ function surfaceOn(background: string): string {
   return luminance(background) > 0.4 ? "#ffffff" : mix(background, "#ffffff", 0.08)
 }
 
-/** Die Farben, wie die Seiten sie ohne eigenes Aussehen tragen. Für die Vorbelegung eines Formulars. */
+/** Die hellen Farben ohne eigenes Aussehen. Für die Vorbelegung eines Formulars. */
 export const STATIC_THEME_DEFAULTS = {
   accent: "#1d5fd1",
-  /** Die Fehlerseiten. Die Karte der Passwortabfrage steht auf `#f1f2f4`. */
   background: "#f1f2f4",
   text: "#15171b",
 } as const
+
+/** Ob die Seite hell und dunkel dem System folgt: nur ohne eigene Farben. */
+function followsSystem(theme: StaticTheme): boolean {
+  return !isHexColor(theme.accent) && !isHexColor(theme.background) && !isHexColor(theme.text)
+}
+
+/** Die dunkle Fassung. Kontrast von Text und Knopf je mindestens 4,5:1. */
+const DARK = [
+  "--bg:#131417",
+  "--surface:#1b1d21",
+  "--field:#131417",
+  "--border:#34383e",
+  "--border-strong:#737a85",
+  "--text:#eff1f4",
+  "--text-secondary:#b7bcc4",
+  "--text-tertiary:#9299a3",
+  "--accent:#5ea4ff",
+  "--accent-hover:#85baff",
+  "--on-accent:#0d1117",
+  "--danger-light:#3a1a19",
+  "--danger-fg:#ffb4ae",
+  "--warning-light:#36290f",
+  "--warning-fg:#ffcf7a",
+  "--info-light:#172742",
+  "--info-fg:#a9cdff",
+].join(";")
+
+/** Das Logo von Tyto ist für hellen Grund gezeichnet. Eine Regel in CSS schlägt die Farbe im Attribut. */
+const LOGO_ON_DARK =
+  '.logo path[fill="#14181f"]{fill:#f2f4f7}.logo path[fill="#1d5fd1"]{fill:#5ea4ff}.logo path[fill="#c97a08"]{fill:#ffbf4d}'
 
 /**
  * Die Werte der Oberfläche (`css/08-shell-tokens.css`) als sRGB. Die Namen sind die der
@@ -154,9 +182,10 @@ export const STATIC_THEME_DEFAULTS = {
 function staticStyle(theme: StaticTheme): string {
   const accent = accentColors(theme, { accent: "#1d5fd1", accentHover: "#174ca8", onAccent: "#fff" })
   const custom = isHexColor(theme.background) || isHexColor(theme.text)
-  const bg = isHexColor(theme.background) ? theme.background.toLowerCase() : "#f1f2f4"
-  const text = isHexColor(theme.text) ? theme.text.toLowerCase() : "#15171b"
-  const surface = isHexColor(theme.background) ? surfaceOn(bg) : "#fff"
+  const bg = isHexColor(theme.background) ? theme.background.toLowerCase() : STATIC_THEME_DEFAULTS.background
+  const text = isHexColor(theme.text) ? theme.text.toLowerCase() : STATIC_THEME_DEFAULTS.text
+  const surface = isHexColor(theme.background) ? surfaceOn(bg) : "#ffffff"
+  const adaptive = followsSystem(theme)
 
   const tokens = [
     `--bg:${bg}`,
@@ -169,6 +198,9 @@ function staticStyle(theme: StaticTheme): string {
     `--text-tertiary:${custom ? mix(surface, text, 0.58) : "#646a74"}`,
     `--accent:${accent.accent}`,
     `--accent-hover:${accent.accentHover}`,
+    `--on-accent:${accent.onAccent}`,
+    // Ein Link ist Schrift in der Akzentfarbe. Trägt die Karte sie nicht lesbar, steht er in der Textfarbe.
+    contrastRatio(accent.accent, surface) >= 3 ? "--link:var(--accent)" : "--link:var(--text)",
     "--danger-light:#fcebea",
     "--danger-fg:#94201a",
     "--warning-light:#fdf3dd",
@@ -178,45 +210,59 @@ function staticStyle(theme: StaticTheme): string {
   ].join(";")
 
   return [
-    `:root{${tokens}}`,
+    `:root{${tokens}${adaptive ? ";color-scheme:light dark" : ""}}`,
     "*{box-sizing:border-box}",
     "body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;",
-    "padding:1.5rem;background:var(--bg);color:var(--text);",
-    "font:400 0.9375rem/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}",
+    "padding:1.5rem;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;",
+    "font:400 .9375rem/1.6 system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}",
     /* .auth-card */
     ".card{width:100%;max-width:27.5rem;padding:2.5rem;border:1px solid var(--border);border-radius:12px;",
-    "background:var(--surface)}",
+    "background:var(--surface);text-align:center}",
     /* .auth-logo */
     ".logo{margin-bottom:1.5rem}",
-    ".logo svg{display:block;width:150px;max-width:100%;height:auto;margin:0 auto}",
+    ".logo svg{display:block;width:200px;max-width:100%;height:auto;margin:0 auto}",
     /* .auth-title, .auth-subtitle */
-    "h1{margin:0 0 .5rem;font-size:1.375rem;font-weight:600;line-height:1.25;letter-spacing:-.015em;text-align:center}",
-    ".sub{margin:0 0 2rem;color:var(--text-secondary);text-align:center}",
-    ".sub:last-child{margin-bottom:0}",
+    "h1{margin:0 0 .5rem;font-size:1.625rem;font-weight:600;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}",
+    ".sub{margin:0 0 1.75rem;color:var(--text-secondary);text-wrap:pretty}",
     /* .auth-form, .auth-field */
-    "form{display:flex;flex-direction:column;gap:1.25rem}",
-    "label{display:block;margin-bottom:.5rem;font-size:.875rem;font-weight:500;line-height:1.25}",
-    "input{width:100%;min-height:3rem;padding:.25rem 1rem;border:1px solid var(--border-strong);",
+    "form{display:flex;flex-direction:column;gap:1.25rem;text-align:left}",
+    "form label{display:block;margin-bottom:.5rem;font-size:.875rem;font-weight:500;line-height:1.25}",
+    "form input{width:100%;min-height:3rem;padding:.25rem 1rem;border:1px solid var(--border-strong);",
     "border-radius:8px;background:var(--field);color:var(--text);font:inherit;line-height:1.25rem;outline:none}",
-    "input:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 1px var(--accent)}",
+    "form input:focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}",
     /* .auth-submit, auch als Link */
-    ".btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:3rem;",
-    "margin-top:.5rem;padding:0 1.25rem;border:1px solid transparent;border-radius:8px;",
-    `background:var(--accent);color:${accent.onAccent};font-family:inherit;font-size:.9375rem;font-weight:500;line-height:1.2;`,
-    "letter-spacing:-.005em;text-decoration:none;cursor:pointer}",
+    ".btn{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:3rem;",
+    "padding:0 1.25rem;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);",
+    "font:500 .9375rem/1.2 inherit;font-family:inherit;text-decoration:none;cursor:pointer}",
     ".btn:hover{background:var(--accent-hover)}",
-    ".btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+    ".btn svg{width:15px;height:15px}",
+    ".link{display:inline-block;margin-top:1.25rem;color:var(--link);font-size:.8125rem;text-underline-offset:2px}",
+    ".btn:focus-visible,.link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
     /* .auth-error und seine Geschwister */
-    ".note{margin:0 0 1.25rem;padding:.75rem 1rem;border-radius:10px;font-size:.875rem;line-height:1.5}",
+    ".note{margin:0 0 1.25rem;padding:.75rem 1rem;border-radius:8px;font-size:.875rem;line-height:1.5}",
     ".note.error{background:var(--danger-light);color:var(--danger-fg)}",
     ".note.warning{background:var(--warning-light);color:var(--warning-fg)}",
     ".note.info{background:var(--info-light);color:var(--info-fg)}",
     ".text{margin:0 0 1.25rem;color:var(--text-secondary)}",
-    ".foot{margin:1.5rem 0 0;color:var(--text-tertiary);font-size:.8125rem;line-height:1.4;text-align:center}",
+    /* Der Code über der Überschrift einer Fehlerseite */
+    ".code{margin:0 0 .375rem;color:var(--text-tertiary);font-size:.8125rem;font-weight:500;line-height:1.4}",
+    /* .auth-language: die Knöpfe selbst sind unsichtbar, ihre Beschriftung ist der Umschalter. */
+    ".l{position:absolute;opacity:0;pointer-events:none}",
+    ".lang{display:flex;align-items:center;justify-content:center;gap:.875rem;margin-top:1.5rem;color:var(--text-tertiary);font-size:.8125rem}",
+    ".lang svg{width:14px;height:14px}.lang label{cursor:pointer}.lang label:hover{color:var(--text)}",
+    "#de:checked~.card [lang=en],#en:checked~.card [lang=de]{display:none}",
+    "#de:checked~.card [for=de],#en:checked~.card [for=en]{color:var(--text);font-weight:600}",
+    "#de:focus-visible~.card [for=de],#en:focus-visible~.card [for=en]{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}",
+    ".foot{margin:1.5rem 0 0;color:var(--text-tertiary);font-size:.8125rem;line-height:1.4}",
     "@media(max-width:480px){.card{padding:1.75rem}}",
-    "@media(pointer:coarse){input{font-size:1rem}}",
+    "@media(pointer:coarse){form input{font-size:1rem}}",
+    adaptive ? `@media(prefers-color-scheme:dark){:root{${DARK}}${LOGO_ON_DARK}}` : "",
+    theme.logo === undefined && luminance(surface) <= 0.4 ? LOGO_ON_DARK : "",
     themeLogoSrc(theme) ? ".logo img{display:block;max-width:200px;max-height:72px;margin:0 auto}" : "",
-    theme.brand ? ".brand{margin:0;font-size:1rem;font-weight:600;line-height:1.3;text-align:center}.logo img+.brand,.logo svg+.brand{margin-top:.75rem}" : "",
+    themeLogoDarkSrc(theme, adaptive)
+      ? ".logo .ld{display:none}@media(prefers-color-scheme:dark){.logo .ll{display:none}.logo .ld{display:block}}"
+      : "",
+    theme.brand ? ".brand{margin:0;font-size:1rem;font-weight:600;line-height:1.3}.logo img+.brand,.logo svg+.brand{margin-top:.75rem}" : "",
   ].join("")
 }
 
@@ -235,36 +281,79 @@ function themeLogoDarkSrc(theme: StaticTheme, adaptive: boolean): string | null 
 }
 
 /** Das Logo einer Seite: das von Tyto, ein eigenes Bild oder nichts. */
-function themeLogo(theme: StaticTheme, hidden: boolean, adaptive = false): string {
-  if (hidden || theme.logo === null) return ""
+function themeLogo(theme: StaticTheme): string {
+  if (theme.logo === null) return ""
   if (theme.logo === undefined) return STATIC_LOGO_SVG
   const src = themeLogoSrc(theme)
   if (!src) return ""
   // Steht der Schriftzug daneben, ist das Bild Schmuck und wird nicht vorgelesen.
   const alt = escapeHtml(theme.brand ? "" : (theme.logo.alt ?? "Logo"))
-  const dark = themeLogoDarkSrc(theme, adaptive)
+  const dark = themeLogoDarkSrc(theme, followsSystem(theme))
   if (!dark) return `<img src="${escapeHtml(src)}" alt="${alt}">`
   // Beide Bilder stehen in der Seite, CSS zeigt eines: nachladen kann die Seite nichts.
   return `<img class="ll" src="${escapeHtml(src)}" alt="${alt}"><img class="ld" src="${escapeHtml(dark)}" alt="${alt}">`
 }
 
+/* ── Texte in zwei Sprachen ── */
+
+/** Ein Text: in beiden Sprachen, oder ein eigener, der in jeder gilt. */
+export type Said = string | Record<Locale, string>
+
+const LANGUAGES: readonly [Locale, string][] = [["de", "Deutsch"], ["en", "English"]]
+
+/** Ein Text von Tyto (deutscher Schlüssel, `msgid`) in beiden Sprachen. */
+export function both(key: string): Said {
+  return { de: translate("de", key), en: translate("en", key) }
+}
+
+/**
+ * Ein eigener Text, oder der von Tyto. Wer den Vorgabetext unverändert gespeichert hat,
+ * bekommt ihn weiter in beiden Sprachen.
+ */
+export function ownOr(own: string | null | undefined, key: string): Said {
+  const standard = both(key) as Record<Locale, string>
+  return own && own !== standard.de && own !== standard.en ? own : standard
+}
+
+/** Der Text als HTML, maskiert. */
+export function say(text: Said): string {
+  if (typeof text === "string") return escapeHtml(text)
+  if (text.de === text.en) return escapeHtml(text.de)
+  return LANGUAGES.map(([lang]) => `<span lang="${lang}">${escapeHtml(text[lang])}</span>`).join("")
+}
+
+const plain = (text: Said, locale: Locale) => (typeof text === "string" ? text : text[locale])
+
+const icon = (path: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
+/* Aus lucide: languages, refresh-cw, house. */
+const ICON_LANGUAGES = icon("m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6")
+const ICON_RETRY = icon("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5")
+const ICON_HOME = icon("M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-8h6v8")
+
+/**
+ * Merkt sich die gewählte Sprache. Entbehrlich: ohne JavaScript oder mit gesperrtem
+ * Speicher gilt auf jeder Seite wieder die Vorgabe, umschalten lässt sich trotzdem.
+ */
+const SCRIPT =
+  '(function(d){var k="tyto-lang";d.querySelectorAll(".l").forEach(function(r){' +
+  "try{if(localStorage.getItem(k)===r.id)r.checked=true}catch(e){}" +
+  "function u(){if(r.checked)d.documentElement.lang=r.id}u();" +
+  "r.onchange=function(){u();try{localStorage.setItem(k,r.id)}catch(e){}}})})(document)"
+
 export interface StaticPage {
-  /** Sprache des Dokuments. Vorgabe ist `locale`. */
-  lang?: string
-  /** Sprache der Seite. Vorgabe `de`. */
+  /** Welche Sprache beim Öffnen gilt. Vorgabe `de`. */
   locale?: Locale
   /** Was im Tab steht. Vorgabe ist `title`. */
   documentTitle?: string
+  /** Eine Zeile über der Überschrift, fertig maskiert wie `body`. */
+  kicker?: string
   /** Überschrift der Karte. */
-  title: string
+  title: Said
   /** Zeile unter der Überschrift. */
-  subtitle?: string
+  subtitle?: Said
   /** Der Inhalt der Karte, aus den Bausteinen unten (`staticNote`, `staticPasswordForm` …). */
   body?: string
-  /** Kleine Zeile am Fuß der Karte. */
-  footnote?: string
-  /** Ohne Logo, wenn die Seite auf einer Domain steht, die das Logo von Tyto nicht zeigen soll. */
-  logo?: boolean
 }
 
 /**
@@ -275,50 +364,50 @@ export interface StaticPage {
  * und sie steht unter der Adresse der Seite, die eigentlich gemeint war.
  */
 export function renderStaticPage(page: StaticPage, theme: StaticTheme = {}): string {
-  const mark =
-    themeLogo(theme, page.logo === false) + (theme.brand ? `<p class="brand">${escapeHtml(theme.brand)}</p>` : "")
-  const logo = mark ? `<div class="logo">${mark}</div>` : ""
-  const footnote = page.footnote ?? theme.footer
+  const locale = page.locale ?? "de"
+  const mark = themeLogo(theme) + (theme.brand ? `<p class="brand">${escapeHtml(theme.brand)}</p>` : "")
   return (
     "<!doctype html>" +
-    `<html lang="${escapeHtml(page.lang ?? page.locale ?? "de")}">` +
+    `<html lang="${locale}">` +
     "<head>" +
     '<meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="robots" content="noindex, nofollow">' +
-    `<title>${escapeHtml(page.documentTitle ?? page.title)}</title>` +
+    `<title>${escapeHtml(page.documentTitle ?? plain(page.title, locale))}</title>` +
     `<style>${staticStyle(theme)}</style>` +
     "</head>" +
     "<body>" +
+    LANGUAGES.map(
+      ([lang, name]) =>
+        `<input class="l" type="radio" name="l" id="${lang}" aria-label="${name}"${lang === locale ? " checked" : ""}>`
+    ).join("") +
     '<main class="card">' +
-    logo +
-    `<h1>${escapeHtml(page.title)}</h1>` +
-    (page.subtitle ? `<p class="sub">${escapeHtml(page.subtitle)}</p>` : "") +
+    (mark ? `<div class="logo">${mark}</div>` : "") +
+    (page.kicker ?? "") +
+    `<h1>${say(page.title)}</h1>` +
+    (page.subtitle ? `<p class="sub">${say(page.subtitle)}</p>` : "") +
     (page.body ?? "") +
-    (footnote ? `<p class="foot">${escapeHtml(footnote)}</p>` : "") +
+    `<div class="lang">${ICON_LANGUAGES}${LANGUAGES.map(([lang, name]) => `<label for="${lang}">${name}</label>`).join("")}</div>` +
+    (theme.footer ? `<p class="foot">${escapeHtml(theme.footer)}</p>` : "") +
     "</main>" +
+    `<script>${SCRIPT}</script>` +
     "</body>" +
     "</html>\n"
   )
 }
 
 /** Ein Hinweis in einer farbigen Fläche. `error` und `warning` werden vorgelesen. */
-export function staticNote(text: string, tone: "error" | "warning" | "info" = "info"): string {
+export function staticNote(text: Said, tone: "error" | "warning" | "info" = "info"): string {
   const role = tone === "info" ? "" : ' role="alert"'
-  return `<p class="note ${tone}"${role}>${escapeHtml(text)}</p>`
-}
-
-/** Ein Absatz in gedämpfter Farbe. */
-export function staticText(text: string): string {
-  return `<p class="text">${escapeHtml(text)}</p>`
+  return `<p class="note ${tone}"${role}>${say(text)}</p>`
 }
 
 /**
  * Ein Knopf, der ein Link ist. `href: ""` lädt die Adresse neu, unter der die Seite gerade
  * steht: das Richtige für „Erneut versuchen" auf einer Fehlerseite.
  */
-export function staticButton(label: string, href: string): string {
-  return `<a class="btn" href="${escapeHtml(href)}">${escapeHtml(label)}</a>`
+export function staticButton(label: Said, href: string, symbol = ""): string {
+  return `<a class="btn" href="${escapeHtml(href)}">${symbol}${say(label)}</a>`
 }
 
 /**
@@ -330,144 +419,27 @@ export function staticButton(label: string, href: string): string {
 export function staticPasswordForm(form: {
   /** Name des Feldes, wie ihn die auswertende Stelle liest. */
   field: string
-  label: string
-  submit: string
+  label: Said
+  submit: Said
   maxLength?: number
 }): string {
   const max = form.maxLength ? ` maxlength="${Math.trunc(form.maxLength)}"` : ""
   return (
     '<form method="post">' +
     "<div>" +
-    `<label for="pw">${escapeHtml(form.label)}</label>` +
+    `<label for="pw">${say(form.label)}</label>` +
     `<input id="pw" name="${escapeHtml(form.field)}" type="password" required autofocus${max} autocomplete="current-password">` +
     "</div>" +
-    `<button class="btn" type="submit">${escapeHtml(form.submit)}</button>` +
+    `<button class="btn" type="submit">${say(form.submit)}</button>` +
     "</form>"
   )
 }
 
 /* ── Fehlerseiten ──
  *
- * Eine schlichte Kopfleiste (Logo links, „Zurück" rechts), darunter mittig eine kleine
- * Marke mit dem Code in der Akzentfarbe, die Überschrift, ein Satz und der Knopf. Ohne
- * Karte. Die Werte sind eigene, nicht die der Oberfläche: die Seite steht unter den
- * Domains hinter dem Proxy und soll nicht wie ein Verwaltungswerkzeug aussehen.
- *
  * Verweise auf andere Seiten fehlen mit Absicht, bis auf „Zurück" und die Startseite:
  * die Seite steht unter fremden Domains, und was es dort gibt, weiß sie nicht.
- *
- * Die Schrift ist die des Systems (`system-ui` und die üblichen Namen danach). Die Seite
- * kann keine Schrift laden, und für eine eingebettete fehlt der Platz: 16 KB für die
- * ganze Antwort, das Logo allein braucht 4,5. Ein Name einer Webschrift vorn im Stapel
- * hieße auf fast jedem Rechner nur, dass die nächste Zeile gilt, und auf dem einen, auf
- * dem sie installiert ist, eine andere Seite als in der Vorschau.
- *
- * Hell und dunkel folgt dem System (`prefers-color-scheme`), aber nur ohne eigene
- * Farben: wer Hintergrund, Text oder Akzent setzt, hat eine Fassung gewählt, und eine
- * zweite daraus zu raten ergäbe Farben, die niemand gesehen hat.
  */
-
-/** Die Farben der dunklen Fassung, nur ohne eigene Farben. Kontrast je mindestens 7:1. */
-const SITE_DARK = [
-  "--bg:#131417",
-  "--surface:#1a1c20",
-  "--text:#eff1f4",
-  "--text-secondary:#b7bcc4",
-  "--border:#34383e",
-  "--accent:#5ea4ff",
-  "--accent-hover:#85baff",
-  "--on-accent:#0d1117",
-  "--accent-soft:rgba(94,164,255,.12)",
-  "--accent-text:#85baff",
-  "--glow:rgba(94,164,255,.08)",
-].join(";")
-
-/** Ob die Fehlerseite hell und dunkel dem System folgt: nur ohne eigene Farben. */
-function siteAdaptive(theme: StaticTheme): boolean {
-  return !isHexColor(theme.accent) && !isHexColor(theme.background) && !isHexColor(theme.text)
-}
-
-function siteStyle(theme: StaticTheme): string {
-  const accent = accentColors(theme, { accent: "#1d5fd1", accentHover: "#174ca8", onAccent: "#fff" })
-  const customAccent = isHexColor(theme.accent)
-  const custom = isHexColor(theme.background) || isHexColor(theme.text)
-  const bg = isHexColor(theme.background) ? theme.background.toLowerCase() : STATIC_THEME_DEFAULTS.background
-  const text = isHexColor(theme.text) ? theme.text.toLowerCase() : STATIC_THEME_DEFAULTS.text
-  const surface = isHexColor(theme.background) ? surfaceOn(bg) : "#fff"
-  // Die Marke mit dem Code ist Schrift in der Akzentfarbe. Trägt der Grund sie nicht
-  // lesbar, steht sie in der Textfarbe.
-  const accentText = contrastRatio(accent.accent, bg) >= 3 ? accent.accent : text
-
-  const tokens = [
-    `--bg:${bg}`,
-    `--surface:${surface}`,
-    `--text:${text}`,
-    `--text-secondary:${custom ? mix(bg, text, 0.67) : "#4b5059"}`,
-    `--border:${custom ? mix(bg, text, 0.13) : "#d6d9de"}`,
-    `--accent:${accent.accent}`,
-    `--accent-hover:${accent.accentHover}`,
-    `--on-accent:${accent.onAccent}`,
-    `--accent-soft:${customAccent || custom ? rgba(accent.accent, ".1") : "rgba(29,95,209,.08)"}`,
-    `--accent-text:${accentText}`,
-    `--glow:${customAccent || custom ? rgba(accent.accent, ".08") : "rgba(29,95,209,.05)"}`,
-  ].join(";")
-  const adaptive = siteAdaptive(theme)
-  // Das Logo von Tyto ist für hellen Grund gezeichnet. Auf dunklem werden seine Farben
-  // hell, über CSS: das schlägt die Farbe im Attribut.
-  const lightLogo = '.logo path[fill="#14181f"]{fill:#f2f4f7}.logo path[fill="#1d5fd1"]{fill:#5ea4ff}.logo path[fill="#c97a08"]{fill:#ffbf4d}'
-
-  return [
-    `:root{${tokens}${adaptive ? ";color-scheme:light dark" : ""}}`,
-    "*{box-sizing:border-box;margin:0}",
-    "body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;",
-    "background:radial-gradient(ellipse 90% 60% at 50% -15%,var(--glow),transparent 75%) no-repeat,var(--bg);",
-    "color:var(--text);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;",
-    "font:400 1rem/1.6 system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}",
-    ".top{display:flex;align-items:center;justify-content:space-between;gap:1rem;",
-    "width:100%;max-width:72rem;margin:0 auto;padding:1.25rem 1.5rem}",
-    ".logo{display:flex;align-items:center;gap:.625rem;min-width:0;color:var(--text);",
-    "font-size:1rem;font-weight:600;line-height:1.2;text-decoration:none;border-radius:6px}",
-    ".logo svg{display:block;width:100px;height:30px}",
-    ".back{display:inline-flex;flex-shrink:0;align-items:center;gap:.375rem;height:2.25rem;padding:0 .875rem 0 .625rem;",
-    "border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text-secondary);",
-    "font-size:.875rem;font-weight:500;text-decoration:none}",
-    ".back:hover{color:var(--text)}",
-    ".back svg{width:16px;height:16px}",
-    ".main{display:flex;flex:1;align-items:center;justify-content:center;padding:2rem 1.5rem 6rem}",
-    ".box{width:100%;max-width:34rem;text-align:center}",
-    ".code{display:inline-flex;align-items:center;gap:.5rem;margin-bottom:1.5rem;padding:.3125rem .875rem;",
-    "border-radius:6px;background:var(--accent-soft);color:var(--accent-text);",
-    "font-size:.8125rem;font-weight:600;line-height:1.4;letter-spacing:.02em;font-variant-numeric:tabular-nums}",
-    ".code::before{content:'';width:.375rem;height:.375rem;border-radius:50%;background:currentColor}",
-    "h1{margin-bottom:.875rem;font-size:clamp(1.875rem,5vw,2.75rem);font-weight:700;line-height:1.12;",
-    "letter-spacing:-.025em;text-wrap:balance}",
-    ".desc{max-width:30rem;margin:0 auto 2.25rem;color:var(--text-secondary);font-size:1.0625rem;line-height:1.65;",
-    "text-wrap:pretty}",
-    ".desc:last-child{margin-bottom:0}",
-    ".btn{display:inline-flex;align-items:center;gap:.5rem;min-height:2.875rem;padding:0 1.375rem;",
-    "border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:.9375rem;font-weight:600;",
-    "line-height:1.2;text-decoration:none}",
-    ".btn:hover{background:var(--accent-hover)}",
-    ".btn svg{width:16px;height:16px;transition:transform .15s}",
-    ".btn:hover svg{transform:translateX(2px)}",
-    ".btn:focus-visible,.back:focus-visible,.logo:focus-visible{outline:2px solid var(--accent);outline-offset:3px}",
-    "@media(max-width:640px){.top{padding:1rem 1.25rem}.main{padding:1.5rem 1.25rem 4rem}.logo svg{width:86px;height:26px}}",
-    "@media(prefers-reduced-motion:reduce){.btn svg{transition:none}}",
-    adaptive ? `@media(prefers-color-scheme:dark){:root{${SITE_DARK}}${lightLogo}}` : "",
-    theme.logo === undefined && luminance(bg) <= 0.4 ? lightLogo : "",
-    themeLogoSrc(theme) ? ".logo img{display:block;width:auto;height:30px;max-width:200px}" : "",
-    themeLogoDarkSrc(theme, adaptive)
-      ? ".logo .ld{display:none}@media(prefers-color-scheme:dark){.logo .ll{display:none}.logo .ld{display:block}}"
-      : "",
-    theme.brand ? ".logo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" : "",
-    theme.footer ? ".foot{margin-top:2.5rem;color:var(--text-secondary);font-size:.8125rem;line-height:1.5}.desc+.foot{margin-top:0}" : "",
-  ].join("")
-}
-
-const ARROW =
-  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>'
-const CHEVRON =
-  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 4l-4 4 4 4"/></svg>'
 
 export interface ErrorPageText {
   title: string
@@ -567,21 +539,16 @@ export const ERROR_PAGE_STATUSES: number[] = Object.keys(ERROR_PAGE_TEXTS)
  * Die Fehlerseite zu einem Statuscode.
  *
  * Ein Code ohne eigenen Text bekommt einen allgemeinen: besser eine ehrliche Seite
- * „Fehler 507" als gar keine. `override` ersetzt einzelne Angaben, etwa den Text der 403
- * auf einer Maschine, auf der sie „nur aus dem Büro erreichbar" heißt.
- *
- * `locale` übersetzt, was die Seite selbst mitbringt. Was in `override` steht, bleibt,
- * wie es kommt: ein eigener Text ist in der Sprache, in der jemand ihn geschrieben hat.
+ * „Fehler 507" als gar keine. `override` ersetzt einzelne Angaben: ein `Said` von Tyto
+ * gibt es in beiden Sprachen, ein eigener Text steht so da, wie ihn jemand geschrieben hat.
  */
 export function renderErrorPage(
   status: number,
-  override: Partial<ErrorPageText> & { logo?: boolean; lang?: string; locale?: Locale } = {},
+  override: { title?: Said; text?: Said; action?: ErrorPageText["action"]; locale?: Locale } = {},
   theme: StaticTheme = {},
 ): string {
   const locale = override.locale ?? "de"
-  const t = (text: string) => translate(locale, text)
-  const known = ERROR_PAGE_TEXTS[status]
-  const base: ErrorPageText = known ?? {
+  const base: ErrorPageText = ERROR_PAGE_TEXTS[status] ?? {
     title: msgid("Fehler"),
     text:
       status >= 500
@@ -589,46 +556,24 @@ export function renderErrorPage(
         : msgid("Diese Anfrage ließ sich nicht verarbeiten."),
     action: status >= 500 ? "retry" : "home",
   }
-  const page: ErrorPageText = {
-    title: override.title ?? t(base.title),
-    text: override.text ?? t(base.text),
-    action: override.action ?? base.action,
-  }
-  const button =
-    page.action === "retry"
-      ? `<a class="btn" href="">${escapeHtml(t("Erneut versuchen"))}${ARROW}</a>`
-      : page.action === "home"
-        ? `<a class="btn" href="/">${escapeHtml(t("Zur Startseite"))}${ARROW}</a>`
-        : ""
-  const logo =
-    themeLogo(theme, override.logo === false, siteAdaptive(theme)) +
-    (theme.brand ? `<span>${escapeHtml(theme.brand)}</span>` : "")
-
-  return (
-    "<!doctype html>" +
-    `<html lang="${escapeHtml(override.lang ?? locale)}">` +
-    "<head>" +
-    '<meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="robots" content="noindex, nofollow">' +
-    `<title>${escapeHtml(`${page.title} (${status})`)}</title>` +
-    `<style>${siteStyle(theme)}</style>` +
-    "</head>" +
-    "<body>" +
-    '<header class="top">' +
-    `<a class="logo" href="/" aria-label="${escapeHtml(t("Startseite"))}">${logo}</a>` +
-    /* „Zurück" heißt zurück: mit JavaScript die vorige Seite, ohne die Startseite. Das
-       ist die einzige Stelle mit Skript, und die Seite funktioniert ohne. */
-    `<a class="back" href="/" onclick="history.back();return false">${CHEVRON}${escapeHtml(t("Zurück"))}</a>` +
-    "</header>" +
-    '<main class="main"><div class="box">' +
-    `<p class="code">${escapeHtml(t("Fehler"))} <b>${escapeHtml(String(status))}</b></p>` +
-    `<h1>${escapeHtml(page.title)}</h1>` +
-    `<p class="desc">${escapeHtml(page.text)}</p>` +
-    button +
-    (theme.footer ? `<p class="foot">${escapeHtml(theme.footer)}</p>` : "") +
-    "</div></main>" +
-    "</body>" +
-    "</html>\n"
+  const title = override.title ?? both(base.title)
+  const action = override.action ?? base.action
+  return renderStaticPage(
+    {
+      locale,
+      documentTitle: `${plain(title, locale)} (${status})`,
+      title,
+      subtitle: override.text ?? both(base.text),
+      kicker: `<p class="code">${say(both(msgid("Fehler")))} ${status}</p>`,
+      body:
+        (action === "retry"
+          ? staticButton(both(msgid("Erneut versuchen")), "", ICON_RETRY)
+          : action === "home"
+            ? staticButton(both(msgid("Zur Startseite")), "/", ICON_HOME)
+            : "") +
+        /* „Zurück" heißt zurück: mit JavaScript die vorige Seite, ohne die Startseite. */
+        `<a class="link" href="/" onclick="if(history.length>1){history.back();return false}">${say(both(msgid("Zurück")))}</a>`,
+    },
+    theme,
   )
 }

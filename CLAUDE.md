@@ -1,6 +1,8 @@
 # Tyto
 
-(Früher Tyto. Kennungen auf der Platte, Container, Abbild und Umgebungsvariablen heißen weiter `tyto`, siehe unten.)
+(Bis 0.6 hieß das Projekt anders. Der frühere Name steht in `bin/legacy-name.mjs`,
+auch die Doku nennt ihn nicht. Die wenigen anderen Stellen, an denen er stehen darf:
+[`docs/betrieb.md`](docs/betrieb.md), „Installationen von vor der Umbenennung".)
 
 Weboberfläche für **ein** HAProxy, das im selben Compose-Stack läuft. Zertifikate
 über acme.sh, alles Weitere (Grundkonfiguration, acme.sh, Updates der Abbilder)
@@ -8,9 +10,7 @@ richtet Tyto selbst ein. Gedacht für `docker compose up -d` auf dem Server, der
 der Reverse-Proxy sein soll.
 
 Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
-(offizielles Abbild) und Postgres. Dazu, experimentell und nur auf Wunsch
-(Compose-Profil `crowdsec`), zwei für CrowdSec (`tyto-crowdsec`,
-`tyto-crowdsec-bouncer`).
+(offizielles Abbild) und Postgres.
 
 ## Wo was steht
 
@@ -25,8 +25,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
 | `lib/sync/`, `app/api/sync/`, `app/(app)/abgleich/`, `withProxyLock` in `lib/haproxy/provision.ts` | [`docs/hochverfuegbarkeit.md`](docs/hochverfuegbarkeit.md): Hauptknoten und Folgeknoten, was übertragen wird, warum ein Folgeknoten nichts ändert |
 | `app/setup/`, `app/api/setup/`, `lib/setup/`, `lib/address-move/`, `lib/haproxy/challenge.ts` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Ersteinrichtung", und [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Interne Installation" |
 | `lib/db/`, `lib/setup-db.ts`, `bin/tyto-admin.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Postgres" |
-| `lib/crowdsec/`, `app/(app)/reverse-proxy/crowdsec/`, `app/api/crowdsec/`, `app/api/internal/crowdsec/` | [`docs/crowdsec.md`](docs/crowdsec.md) |
-| `lib/haproxy/shield.ts`, `bot-page.ts`, `bans.ts`, `app/(app)/reverse-proxy/schutz/`, `app/api/haproxy/shield/` | [`docs/schutzregeln.md`](docs/schutzregeln.md): Angriffsmuster, Sperren auf Zeit, Bot-Prüfung |
+| `lib/legacy/`, `lib/db/legacy.ts`, `bin/legacy-name.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Installationen von vor der Umbenennung" |
+| `lib/haproxy/shield.ts`, `shield-actions.ts`, `bot-page.ts`, `bans.ts`, `blocklist*.ts`, `experimental.ts`, `app/(app)/reverse-proxy/schutz/`, `app/api/haproxy/shield/` | [`docs/schutzregeln.md`](docs/schutzregeln.md): Angriffsmuster, Sperren auf Zeit, auffälliges Verhalten, Sperrlisten, Bot-Prüfung, der Schalter für Experimentelles |
 | `lib/audit.ts`, `lib/audit-log/`, `lib/db/audit-query.ts`, `app/(app)/protokoll/`, `app/api/audit/`, `app/api/internal/audit/` | [`docs/protokoll.md`](docs/protokoll.md): Lesen, Export, Weiterleitung an ein SIEM, Aufbewahrung, was nur mit Sitzung geht |
 | `lib/notifications/`, `components/notifications/`, `app/api/notifications/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Benachrichtigungen“ mit „Kanäle“: die Adresse eines Webhooks ist ein Geheimnis und steht in keiner Meldung |
 | `lib/branding/`, `app/(app)/system/darstellung/`, `app/branding.css`, `ui/primitives/Logo.tsx` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Darstellung" |
@@ -39,8 +39,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
 - **Hochverfügbarkeit ist ein Abgleich, keine Serverliste** (`lib/sync/`,
   abschaltbar, Vorgabe aus): zwei vollständige Installationen, der Hauptknoten
   überträgt `/etc/haproxy` und den Stand von acme.sh an die Folgeknoten, dazu
-  als Datenteil Konten, Einstellungen, DNS-Zonen, API-Keys und was in CrowdSec
-  eingestellt ist (`lib/sync/data.ts`). Ein Folgeknoten ändert daran nichts,
+  als Datenteil Konten, Einstellungen, DNS-Zonen und API-Keys
+  (`lib/sync/data.ts`). Ein Folgeknoten ändert daran nichts,
   gesperrt in `withProxyLock` und `startHaproxyRun`, für den Datenteil mit
   `assertDataWritable`. Was nur dieser Knoten an sich tut, nimmt
   `withProxyLockLocal`. Statistik, Protokoll, Sicherung und Updates bleiben
@@ -135,6 +135,9 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
 - **Jede Einstellung hat genau einen Ort.** Was nur große Umgebungen brauchen
   (`lib/enterprise-features.ts`), zeigt die Oberfläche erst im Enterprise-Modus
   oder wenn es eingerichtet ist, API und MCP immer.
+- **Was Besucher fälschlich aussperren kann, ist experimentell:** es trägt
+  `ExperimentalBadge` und hängt am Schalter „Experimentelle Funktionen" unter
+  „Allgemein" (`lib/haproxy/experimental.ts`). Ist er aus, darf es nicht wirken.
 - **Einheitlich, auf jeder Seite** ([`docs/oberflaeche.md`](docs/oberflaeche.md)):
   Der Titel einer Seite ist ihr Name in der Seitenleiste, Unterseiten nehmen
   `PageHeading`. Eine Erklärung über 72 Zeichen steht hinter dem „i"
@@ -163,8 +166,11 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Tyto, HAProxy
   `lib/i18n/format.ts`; Englisch steht in `lib/i18n/en/`. Siehe
   [`docs/i18n.md`](docs/i18n.md).
 - Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`tyto_lock_…`,
-  `/etc/haproxy/tyto-lock`, `/etc/haproxy/tyto-ca/<name>.pem`, `/etc/haproxy/tyto-shield`, Backend `tyto_bans`, Cookie `tyto_bot`, die Gruppe `TYTO`, Cookie `TYTOSRV`, `.tyto-original`, `# tyto-app:`), werden nicht
-  umbenannt: bestehende Konfigurationen hängen daran.
+  `/etc/haproxy/tyto-lock`, `/etc/haproxy/tyto-ca/<name>.pem`, `/etc/haproxy/tyto-geo`,
+  `/etc/haproxy/tyto-shield`, `tyto_blocked_…`, die Backends `tyto_bans`, `tyto_watch` und
+  `tyto_caught`, Cookie `tyto_bot`, die Gruppe `TYTO`, Cookie `TYTOSRV`, `.tyto-original`),
+  werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
+  Umbenennung braucht eine Umstellung in `lib/legacy/config.ts`.
 
 ## Fertig heißt
 
@@ -178,8 +184,7 @@ Die Tests gegen die Datenbank (Treiber, Konten, `tyto-admin`) laufen nur, wenn
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
 `pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`,
-CrowdSec (WAF über HTTP/1.1, 2 und 3, mit und ohne OWASP, Sperren, Freigaben)
-gegen echtes HAProxy, CrowdSec und Bouncer `pnpm crowdsec:verify`, den Abgleich zwischen Knoten (anwenden, ablehnen,
+den Abgleich zwischen Knoten (anwenden, ablehnen,
 zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 samt acme.sh gegen BIND
 und Pebble `pnpm dns:verify`. Den ganzen Stack lokal:
 `docker compose -f docker-compose.dev.yml up -d --build`.

@@ -31,7 +31,7 @@ describe('STATIC_LOGO_SVG', () => {
       // Genau ein Bild mit Namen, und es ist dieses. Nachgeladen wird nichts.
       expect(page).toContain(STATIC_LOGO_SVG);
       expect(page.match(/role="img"/g)?.length).toBe(1);
-      expect(page.match(/aria-label="(?!Startseite")[^"]*"/g)).toEqual(['aria-label="Tyto"']);
+      expect(page.match(/aria-label="(?!Deutsch"|English")[^"]*"/g)).toEqual(['aria-label="Tyto"']);
       expect(page).not.toMatch(/<img\b|url\(/);
     }
   });

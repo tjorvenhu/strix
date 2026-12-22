@@ -17,6 +17,11 @@
 
 name: tyto
 
+# Eine Installation von vor der Umbenennung hat noch die alten Namen in ihrer .env. Diese
+# Datei startete dort zweite Container auf denselben Daten, also bricht sie vorher ab.
+# `sh install.sh`, frisch geholt, stellt die Installation um.
+x-umzug: ${HAPM_STORAGE:+${TYTO_STORAGE:?Diese Installation trägt noch den früheren Namen. Bitte install.sh noch einmal ausführen}}
+
 services:
   tyto:
     image: ${TYTO_IMAGE:-ghcr.io/tjorvenhu/tyto:latest}

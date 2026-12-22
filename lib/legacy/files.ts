@@ -41,6 +41,25 @@ function renameLockField(dir: string): void {
   }
 }
 
+/**
+ * Was acme.sh sich gemerkt hat: der TSIG-Schlüssel, dessen Pfad in `account.conf` steht, und
+ * die Zertifizierungsstellen, denen der Container vertraut. Läuft vor allem, was sie liest.
+ * Die alten Dateien räumt `removeOldAcmeFiles` weg, wenn die neue Fassung steht.
+ */
+export function renameAcmeFiles(dir: string): void {
+  for (const name of ['nsupdate.key', 'trust']) copyIfMissing(path.join(dir, `${OLD_NAME}-${name}`), path.join(dir, `tyto-${name}`));
+  const account = path.join(dir, 'account.conf');
+  if (!fs.existsSync(account)) return;
+  const text = fs.readFileSync(account, 'utf8');
+  const next = text.replaceAll(`/${OLD_NAME}-nsupdate.key`, '/tyto-nsupdate.key');
+  // Derselbe Inode: Besitzer und Rechte der Datei mit den Zugangsdaten bleiben.
+  if (next !== text) fs.writeFileSync(account, next);
+}
+
+export function removeOldAcmeFiles(dir: string): void {
+  for (const name of ['nsupdate.key', 'trust']) fs.rmSync(path.join(dir, `${OLD_NAME}-${name}`), { recursive: true, force: true });
+}
+
 export type RenameResult = 'nothing' | 'done' | { problem: string };
 
 export async function renameProxyFiles(dir: string, run: Run): Promise<RenameResult> {

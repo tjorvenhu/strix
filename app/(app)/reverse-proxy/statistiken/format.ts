@@ -8,7 +8,7 @@
  * die Memoisierung greift nur, wenn `format` und `series` zwischen zwei
  * Renderdurchläufen dieselben Objekte sind. Ein `format={(v) => ...}` im JSX ist
  * bei jedem Durchlauf ein neues und baut Recharts jedes Mal neu auf. Siehe
- * docs/ui.md.
+ * docs/oberflaeche.md.
  */
 
 import {

@@ -17,8 +17,10 @@ export const OLD_LABEL = 'HAPM';
 /**
  * Eine Installation, die nur das neue Abbild bekommen hat (Update über die Oberfläche oder
  * `docker compose pull`), läuft weiter mit ihrer alten Compose-Datei: alte Variablen, alte
- * Container, alte Datenbank. Daran wird nichts umbenannt, damit der Rückweg auf das alte
- * Abbild offen bleibt. Das besorgt `install.sh`, das alles zusammen umstellt.
+ * Container, alte Datenbank. Daran wird nichts umbenannt: kommt der neue Container nicht
+ * hoch, startet der Updater wieder den alten, und der findet alles vor. Umgestellt wird
+ * erst, wenn der neue steht, und nur in den Dateien (`lib/legacy/files.ts`). Container,
+ * Variablen und Datenbank stellt `install.sh` zusammen um.
  *
  * @param {Record<string, string | undefined>} env
  * @returns {boolean} ob es eine solche Installation ist

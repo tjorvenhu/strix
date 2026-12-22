@@ -31,14 +31,15 @@
  */
 
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { OLD_NAME } from '@/bin/legacy-name.mjs';
 import { secrets } from './secrets';
 
 export const RECOVERY_CODE_COUNT = 10;
 const CODE_LENGTH = 10;
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
-function digest(plain: string): string {
-  return createHmac('sha256', `tyto-recovery-codes:${secrets().encryptionKey}`).update(plain).digest('hex');
+function digest(plain: string, name = 'tyto'): string {
+  return createHmac('sha256', `${name}-recovery-codes:${secrets().encryptionKey}`).update(plain).digest('hex');
 }
 
 /** `randomInt` und nicht `randomBytes % 31`: das wäre nicht gleichverteilt. */
@@ -82,12 +83,15 @@ export function hashRecoveryCode(code: string): string {
 export function findRecoveryCode(hashes: readonly string[], input: string): number {
   const plain = normaliseRecoveryCode(input);
   if (!plain) return -1;
-  const candidate = Buffer.from(digest(plain));
+  // Codes auf Papier von vor der Umbenennung gelten weiter.
+  const candidates = [digest(plain), digest(plain, OLD_NAME)].map((hash) => Buffer.from(hash));
   let found = -1;
   hashes.forEach((hash, index) => {
     const stored = Buffer.from(hash);
-    const equal = stored.length === candidate.length && timingSafeEqual(stored, candidate);
-    if (equal && found === -1) found = index;
+    for (const candidate of candidates) {
+      const equal = stored.length === candidate.length && timingSafeEqual(stored, candidate);
+      if (equal && found === -1) found = index;
+    }
   });
   return found;
 }

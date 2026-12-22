@@ -35,7 +35,6 @@ export const mail: Dictionary = {
     'The site did not respond in time. Please try again shortly.',
   'Diese Anfrage ließ sich nicht verarbeiten.': 'This request could not be processed.',
   'Zur Startseite': 'Go to homepage',
-  'Startseite': 'Homepage',
   'Unter dieser Adresse ist nichts eingerichtet.': 'Nothing is set up at this address.',
   'Geschützter Bereich': 'Protected area',
   'Diese Seite ist mit einem Passwort geschützt.': 'This page is protected by a password.',

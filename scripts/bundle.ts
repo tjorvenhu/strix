@@ -8,7 +8,7 @@
  *
  * Danach, bevor es auf main geht (die CI prüft dasselbe noch einmal, und ohne
  * Erfolg entsteht kein Abbild):
- *   pnpm haproxy:verify-pages && pnpm haproxy:verify-tls
+ *   pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm haproxy:verify-shield
  *
  * Mit dem nächsten Abbild von Tyto gleicht jede Installation ihre Container
  * daran an (`lib/updates/align.ts`).
@@ -85,7 +85,7 @@ async function set(component: string, version: string): Promise<void> {
   }
   writeFileSync(BUNDLE_FILE, `${JSON.stringify(bundle, null, 2)}\n`);
   console.log(`${component}: ${version} eingetragen.`);
-  console.log('Jetzt prüfen: pnpm haproxy:verify-pages && pnpm haproxy:verify-tls');
+  console.log('Jetzt prüfen: pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm haproxy:verify-shield');
 }
 
 const [command, ...rest] = process.argv.slice(2);

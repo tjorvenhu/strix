@@ -1,14 +1,14 @@
-# Schutzregeln: Angriffsmuster, Sperren auf Zeit, Bot-Prüfung
+# Schutzregeln: Angriffsmuster, Verhalten, Sperrlisten, Bot-Prüfung
 
-Was HAProxy selbst abweist, ohne weiteren Container, ohne Lua und ohne Verbindung
-nach außen. Der Kern steht in `lib/haproxy/shield.ts`, die Seite unter
-„Sicherheit, Schutzregeln" (`app/(app)/reverse-proxy/schutz`). CrowdSec
-([`crowdsec.md`](crowdsec.md)) geht weiter (Rumpf der Anfrage, OWASP-Regeln, Sperrliste
-der Gemeinschaft) und läuft daneben. Der Zugriffsschutz (Adressen, Länder, Rate) steht in
-[`reverse-proxy.md`](reverse-proxy.md) und unter „Einstellungen".
+Was HAProxy selbst abweist, ohne weiteren Container und ohne Lua. Nach außen geht nur
+Tyto, und nur um eine eingeschaltete Sperrliste zu holen. Der Kern steht in
+`lib/haproxy/shield.ts`, die Seite unter „Sicherheit, Schutzregeln"
+(`app/(app)/reverse-proxy/schutz`). Der Zugriffsschutz (Adressen, Länder, Rate) steht in
+[`reverse-proxy.md`](reverse-proxy.md) und unter „Zugriff".
 
 **Alles ist aus, bis es jemand einschaltet**, auch nach einem Update. Eine Regel, die
-ungefragt Anfragen ablehnt, wäre ein Ausfall, den niemand bestellt hat.
+ungefragt Anfragen ablehnt, wäre ein Ausfall, den niemand bestellt hat. Und alles gilt als
+experimentell: ein Schalter nimmt es auf einmal weg (siehe „Experimentell").
 
 ## Was in `haproxy.cfg` steht
 
@@ -16,11 +16,15 @@ ungefragt Anfragen ablehnt, wäre ein Ausfall, den niemand bestellt hat.
   beim Lesen nur, wenn er neu geschrieben Zeile für Zeile so dasteht (`parseShield`).
   Sonst gilt er als von Hand geändert, wirkt weiter und wird nicht angefasst, bis jemand
   auf der Seite „Block ersetzen“ wählt (`replace: true`).
-- Das Backend `tyto_bans` mit der `stick-table` der Treffer, nur solange gesperrt wird.
-- `BOT_LINE` im Backend eines Ziels mit eigenem Schalter.
-- Die Dateien unter `/etc/haproxy/tyto-shield/`: drei Listen mit Mustern und die Seite der
-  Bot-Prüfung. `ensureShieldFiles` (`provision.ts`) schreibt sie vor jeder Prüfung der
-  Datei, wenn sie abweichen. Eine neue Fassung von Tyto kommt so mit dem nächsten Vorgang an.
+- Bis zu drei Backends, die nur eine `stick-table` tragen: `tyto_bans` für die Treffer der
+  Angriffsmuster, `tyto_watch` und `tyto_caught` für auffälliges Verhalten. Jedes steht nur
+  da, solange es gebraucht wird.
+- `BOT_LINE` im Backend eines Ziels mit eigener Bot-Prüfung, `CALM_LINE` im Backend eines
+  Ziels, dessen Fehler nicht zählen.
+- Die Dateien unter `/etc/haproxy/tyto-shield/`: drei Listen mit Mustern, die Seite der
+  Bot-Prüfung und je eingeschalteter Sperrliste eine Datei `list-<id>.lst`.
+  `ensureShieldFiles` (`provision.ts`) schreibt Muster und Seite vor jeder Prüfung der Datei,
+  wenn sie abweichen. Eine neue Fassung von Tyto kommt so mit dem nächsten Vorgang an.
 
 **Wer `shieldLines` ändert, muss die alte Fassung weiter erkennen.** Sonst gilt der Block jeder
 bestehenden Installation nach dem Update als von Hand geändert und lässt sich nicht mehr
@@ -31,7 +35,30 @@ bearbeiten.
 diesem Ziel niemand mehr durch, und `haproxy -c` sähe daran nichts Falsches.
 
 Namen, die feststehen, weil bestehende Dateien daran hängen: `# Schutzregeln`,
-`tyto_bans`, `/etc/haproxy/tyto-shield`, Cookie `tyto_bot`, Variablen `txn.tyto_bot_*`.
+`tyto_bans`, `tyto_watch`, `tyto_caught`, `/etc/haproxy/tyto-shield`, Cookie `tyto_bot`,
+Variablen `txn.tyto_*`.
+
+### Die Reihenfolge der Zeilen
+
+Sie ist nicht beliebig (`shieldLines`):
+
+1. **Die ACL der freien Pfade**, immer. Eine Bedingung auf eine unbekannte ACL lehnt
+   HAProxy ab.
+2. **Alle Gründe, dann ein Vermerk, dann die Absagen.** Nach einer Absage liest HAProxy
+   nicht weiter, der Grund käme nicht mehr ins Log. Es gibt ein Feld für alle Gründe
+   (`txn.tyto_why`, im Log `{liste}`, `{muster}` oder `{sperre}`): jede eigene
+   `capture`-Regel hinge der Logzeile ein weiteres an.
+3. **Zählen und Absage der Angriffsmuster.** Wer schon gesperrt ist, kommt nicht bis
+   hierher. Seine Anfragen verlängern die Sperre also nicht.
+4. **Zählen für das Verhalten**, hinter jeder Absage: gezählt wird nur, wer durchkam.
+5. **Die Bot-Prüfung.**
+
+**Drei Tabellen, ein Zähler.** Alle drei zählen über `sc0`. HAProxy nimmt je Anfrage nur die
+erste Regel mit `track-sc0`, und die Reihenfolge sorgt dafür, dass es die richtige ist: ein
+Treffer der Muster oder ein neuer Eintrag in `tyto_caught` endet mit 403, bevor
+`tyto_watch` an die Reihe kommt. `sc1` gehört der Ratenbegrenzung, `sc2` der Passwortsperre.
+Steht in der Datei schon eine eigene Regel mit `track-sc0`, lehnt `syncShield` eine Sperre ab:
+eine der beiden Regeln zählte sonst still nichts.
 
 ## Angriffsmuster
 
@@ -42,18 +69,108 @@ Gesucht wird im dekodierten Pfad, in den Parametern und im User-Agent
   Muster gehören Beispiele in `tests/haproxy/shield.test.ts`, die treffen, und solche, die
   es nicht dürfen (`/team/repo.git/info/refs` ist Git über HTTPS, `asleep (5 hours)` ist Text).
 - **„Nur melden"** lehnt nichts ab und vermerkt `{muster}` in der Logzeile. Gedacht für die
-  ersten Tage. Eine Sperre auf Zeit vermerkt `{sperre}`.
+  ersten Tage.
 - **Pfade ohne Prüfung** gelten für alle Regeln dieser Seite. `/.well-known/` ist immer frei.
+  Eine Sperre auf Zeit gilt trotzdem überall: wer gesperrt ist, bekommt auch dort 403.
+  Admin-IPs sind von allem ausgenommen.
 
 ## Sperren auf Zeit
 
-`track-sc0` zählt nur Treffer, keine gewöhnlichen Anfragen. Die Abfrage
-`src,table_gpc0(tyto_bans)` verlängert den Eintrag nicht: die Dauer zählt ab dem letzten
-Treffer. Zähler: `sc0` hier, `sc1` die Ratenbegrenzung, `sc2` die Passwortsperre. Steht in
-der Datei schon eine eigene Regel mit `track-sc0`, lehnt `syncShield` ab.
+Gemeint ist die Sperre nach Angriffsmustern (`ban`). `tyto_bans` zählt nur Treffer, keine
+gewöhnlichen Anfragen. Die Abfrage `src,table_gpc0(tyto_bans)` verlängert den Eintrag nicht:
+die Dauer zählt ab dem letzten Treffer.
 
-Die Tabelle gehört dem Prozess. Nach jedem Neuladen von HAProxy beginnt sie leer. Gelesen
-und geleert wird sie über den Stats-Socket (`lib/haproxy/bans.ts`).
+Alle Tabellen gehören dem Prozess. Nach jedem Neuladen von HAProxy beginnen sie leer, also
+auch nach jedem Vorgang und nach dem täglichen Holen der Sperrlisten, wenn sich eine
+geändert hat. Wer weitermacht, ist nach denselben Treffern wieder gesperrt. Gelesen und
+geleert werden sie über den Stats-Socket (`lib/haproxy/bans.ts`). Eine Freigabe leert alle
+drei: bliebe der Zähler in `tyto_watch` stehen, wäre die Adresse mit der nächsten Anfrage
+wieder gesperrt.
+
+## Auffälliges Verhalten
+
+Sperrt Adressen, die Passwörter raten oder nach Lücken suchen (`guard`). Zwei Zähler, jeder
+für sich abschaltbar (`null`), mindestens einer muss zählen:
+
+| Feld | Gezählt wird | Vorschlag |
+|---|---|---|
+| `logins` | gescheiterte Anmeldungen in zehn Minuten | 10 |
+| `scans` | Seiten, die es nicht gibt (404), in einer Minute | 100 |
+
+Zehn falsche Passwörter in zehn Minuten tippt niemand aus Versehen. Hundert fehlende Bilder
+in einer Minute hat eine kaputte Seite dagegen schnell beisammen, deshalb liegt der zweite
+Vorschlag so hoch.
+
+**Was als gescheiterte Anmeldung zählt:** eine Antwort 401 oder 403 auf eine Anfrage, die
+etwas abschickt (`POST`) oder ein Passwort mitträgt (`Authorization: Basic`). Ein 401 auf ein
+gewöhnliches `GET` zählt nicht: das ist meist eine App, die noch nicht angemeldet ist.
+Anwendungen, die ein falsches Passwort mit 200 beantworten, erkennt die Prüfung nicht.
+HAProxys eigene Antworten zählen auch nicht, weil `http-response` nur Antworten der Ziele
+sieht. Die Passwortsperre von Tyto zählt ihre Fehlversuche selbst.
+
+**Warum zwei Tabellen.** `tyto_watch` führt jede Adresse mit ihren Zählern, und jede Anfrage
+erneuert den Eintrag. Eine Sperre daraus liefe nie ab, solange jemand weiter anfragt, und
+endete zu früh, sobald die Rate sinkt. Wer zu weit ging, kommt deshalb einmal in
+`tyto_caught`. Dort zählt danach nichts mehr, und die Sperre läuft ab diesem Augenblick.
+`tyto_watch` hält Einträge 20 Minuten, das Doppelte des längeren Zeitraums, damit die Rate
+über die ganzen zehn Minuten zählt.
+
+**Was nicht zählt:**
+
+- **Admin-IPs und freie Pfade.** Sie kommen gar nicht erst in die Tabelle.
+- **Die Oberfläche von Tyto** (`freeHost` aus `publicUrl`). Anmeldungen dort begrenzt Tyto
+  selbst.
+- **Ziele mit `guardExempt`** („Von der Verhaltensprüfung ausnehmen"), in der Datei
+  `CALM_LINE` im Backend. Für Anwendungen, die im normalen Betrieb oft mit 404 oder 401
+  antworten, etwa Fotos ohne Vorschaubild. `CALM_LINE` setzt nur eine Variable
+  (`txn.tyto_calm`), die das Frontend beim Zählen der Antwort liest: erst das Backend weiß,
+  welches Ziel die Anfrage bekam.
+
+**Ausgenommen heißt nur: zählt nicht.** Wer anderswo gesperrt wurde, ist es an jedem Ziel,
+auch an der Oberfläche. Wer sich selbst nicht aussperren will, trägt seine Adresse als
+Admin-IP ein. Mehrere Menschen hinter einem Anschluss zählen zusammen.
+
+## Sperrlisten
+
+Öffentliche Listen von Adressen und Netzen (`lists`). Wer darauf steht, bekommt 403 an jedem
+Ziel, außer auf freien Pfaden und als Admin-IP. Die Quellen stehen in
+`blocklist-sources.ts`:
+
+| Kennung | Liste | Mindestens | Was zu bedenken ist |
+|---|---|---|---|
+| `spamhaus` | Spamhaus DROP, IPv4 und IPv6 | 200 | gekaperte Netze, trifft kaum je einen Falschen |
+| `attackers` | blocklist.de | 1000 | Angreifer der letzten zwei Tage, darunter geteilte Anschlüsse |
+| `tor` | Ausgänge des Tor-Netzes | 100 | auch Menschen, die nur anonym bleiben wollen |
+
+**Der Quelle wird nicht getraut** (`blocklists.ts`). Eine kaputte oder gekaperte Liste soll
+niemanden aussperren, der nicht darauf gehört:
+
+- **Nur Adressen und Netze** erreichen die Datei. Jede andere Zeile fällt weg.
+- **Einträge aus privaten und besonderen Netzen** (`10/8`, `192.168/16`, `fc00::/7` und
+  andere) fallen heraus, sonst sperrte ein Eintrag das eigene LAN. Geprüft wird die Adresse
+  des Eintrags, nicht, ob ein größeres Netz ein privates einschließt.
+- **Zu große Netze** ebenso: bei IPv4 größer als `/8`, bei IPv6 größer als `/19`.
+- **Zu wenige Einträge** sind ein Fehler der Quelle, etwa eine Fehlerseite mit Status 200.
+  Jede Quelle hat ihre Mindestzahl.
+
+**IPv4 und IPv6 haben je eine eigene `BlockList`.** Node prüft eine IPv4-Adresse auch in der
+Form `::ffff:…`, und die liegt in `::/8`. In einer gemeinsamen Liste gälte damit jede
+IPv4-Adresse als besonders, und keine Sperrliste hätte noch Einträge.
+
+**Wann geholt wird** (`blocklist-fetch.ts`): beim Einschalten, vor der Prüfung der Datei
+(`ensureBlocklists`), dann einmal am Tag im täglichen Lauf des Schedulers
+(`refreshBlocklists`) und auf Knopfdruck mit `POST /api/haproxy/shield/lists`. Neu geladen
+wird nur, wenn sich Einträge geändert haben. Geholt wird vor der Sperre der Läufe: eine
+langsame Quelle hielte sonst jeden Vorgang auf. Hinaus geht nur die Anfrage nach der Datei.
+
+**Scheitert das Holen, bleibt die alte Liste.** Eine alte Sperrliste ist besser als keine,
+und ohne die Datei lüde HAProxy die ganze Konfiguration nicht. Die übrigen Listen kommen
+trotzdem. Den Grund zeigt die Seite an der Liste. Beim ersten Einschalten gibt es noch keine
+alte: dann scheitert der Vorgang, und nichts ändert sich.
+
+Stand und Zahl stehen im Kopf der Datei, nicht in der Datenbank: so sagt die Seite, was
+wirklich daliegt. Ein Folgeknoten holt nichts selbst, die Dateien kommen mit dem
+Abgleich ([`hochverfuegbarkeit.md`](hochverfuegbarkeit.md)).
 
 ## Bot-Prüfung
 
@@ -80,9 +197,47 @@ nach, ohne sich etwas zu merken:
 nicht kann: einen Angreifer aufhalten, der einen echten Browser fernsteuert. Suchmaschinen
 kommen nicht durch, das sagt die Oberfläche an beiden Schaltern.
 
+## Experimentell
+
+Experimentell ist, was auch jemanden aussperren kann, der nichts Böses will. Das gilt für
+jede Regel hier. Die Seite und der Schalter der Bot-Prüfung am Ziel tragen
+`ExperimentalBadge`, und unter „Allgemein" nimmt ein Schalter alle Regeln auf einmal weg
+(`lib/haproxy/experimental.ts`, Einstellung `experimental`). Er ist der schnelle Ausweg, wenn Besucher sich beschweren und niemand weiß,
+welche Regel es war. Vorgabe ist an: jede Regel ist für sich aus.
+
+**Ausschalten verliert nichts.** Die Einstellungen liegen bis zum Einschalten in der
+Datenbank (`shieldParked`). In der Datei können sie nicht bleiben: der Block ist dort die
+Wahrheit, und was dasteht, wirkt. Geschrieben wird mit `replace: true`, der Schalter räumt
+also auch einen von Hand geänderten Block weg. Was Tyto darin nicht erkennt, ist danach weg.
+
+**`BOT_LINE` bleibt an den Zielen stehen**, sonst wüsste nach dem Einschalten niemand mehr,
+welche Ziele geprüft wurden. Allein ließe sie niemanden durch, denn die Rechnung im Frontend
+fehlt. Deshalb bleibt vom Block dann genau eine Zeile (`PAUSED_LINE`): sie setzt für jeden
+`txn.tyto_bot_ok`. Ohne Ziel mit Bot-Prüfung verschwindet der Block ganz. `CALM_LINE` bleibt
+ebenfalls und tut nichts, weil niemand ihre Variable liest.
+
+**Der Schalter gilt für jeden Schreibweg.** `shieldContext` gibt ihn jeder Prüfung der Datei
+mit (`paused` in `syncShield`). Eine zurückgeholte Fassung bringt die Regeln also nicht durch
+die Hintertür zurück. Ausnahme ist auch hier ein von Hand geänderter Block: den fasst ein
+gewöhnlicher Vorgang nicht an, er wirkt weiter. Wer die Schutzregeln ändern will, solange er aus ist, bekommt `409`.
+
+**Scheitert der Lauf, gilt der Schalter wieder wie vorher**, samt der aufgehobenen
+Einstellungen. Sonst sagte die Oberfläche „aus", während HAProxy weiter sperrt. Darauf
+wartet der Prozess im Hintergrund, höchstens zehn Minuten. Ist in der Datei nichts zu ändern,
+entsteht kein Lauf.
+
+**Wer eine Regel baut, die Besucher fälschlich aussperren kann,** hängt sie an diesen
+Schalter und setzt `ExperimentalBadge` daran.
+
 ## Prüfen
 
 `pnpm haproxy:verify-shield` (Docker) startet HAProxy 2.8, 3.0 und die mitgelieferte
-Fassung, schickt Angriffe und gewöhnliche Anfragen, löst die Aufgabe mit dem echten Skript
-der Seite und sieht nach, ob Sperren greifen, ablaufen und sich aufheben lassen. Wer
+Fassung. Es schickt Angriffe und gewöhnliche Anfragen, meldet sich falsch an, sucht Seiten,
+die es nicht gibt, und löst die Aufgabe mit dem echten Skript der Seite. Geprüft wird, ob
+Sperren greifen, ablaufen und sich aufheben lassen, ob ausgenommene Ziele nicht zählen, ob
+eine Sperrliste nur trifft, wer daraufsteht, und ob in der Pause jeder durchkommt. Wer
 `shieldLines`, `PROBE_PATTERNS` oder `bot-page.ts` ändert, lässt es laufen.
+
+Ohne Docker: `tests/haproxy/shield.test.ts` (Schreiben und Zurücklesen),
+`blocklists.test.ts` (was eine Quelle liefern darf) und `experimental.test.ts` (der Schalter
+und sein Rückweg).

@@ -45,6 +45,14 @@ describe('Wiederherstellungscodes erzeugen und prüfen', () => {
     expect(codes.hashRecoveryCode(codes.generateRecoveryCodes(1)[0])).not.toBe(hash);
   });
 
+  it('nimmt Codes, die vor der Umbenennung gedruckt wurden', async () => {
+    const { createHmac } = await import('node:crypto');
+    const { secrets } = await import('@/lib/secrets');
+    const old = createHmac('sha256', `hapm-recovery-codes:${secrets().encryptionKey}`).update('abcdefghjk').digest('hex');
+    expect(codes.findRecoveryCode([codes.hashRecoveryCode('mnpqr-stuvw'), old], 'ABCDE-FGHJK')).toBe(1);
+    expect(codes.findRecoveryCode([old], 'abcde-fghjm')).toBe(-1);
+  });
+
   it('findet einen Code unabhängig von Bindestrich, Leerzeichen und Großschreibung', () => {
     const fresh = codes.generateRecoveryCodes();
     const hashes = fresh.map(codes.hashRecoveryCode);
