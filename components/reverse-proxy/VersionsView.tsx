@@ -12,6 +12,7 @@ import { usePolling } from '@/components/usePolling';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { openRun, startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
+import { useTargetNames } from './useTargetNames';
 import { useT } from '@/lib/i18n/react';
 import type { ConfigVersionList, ConfigVersionView } from '@/lib/haproxy/config-versions';
 import type { ConfigVersionCause } from '@/lib/types';
@@ -38,6 +39,7 @@ const CAUSE_LABELS: Record<ConfigVersionCause, string> = {
 export default function VersionsView() {
   const { apiFetch, session } = useApp();
   const { t, plural, locale } = useT();
+  const nameOf = useTargetNames();
   const confirm = useConfirm();
   const replica = session.features?.replica === true;
 
@@ -176,7 +178,7 @@ export default function VersionsView() {
                     )}
                   </td>
                   <td data-label={t('Dienst')}>
-                    {version.subject ? <strong>{version.subject}</strong> : <span className="logs-muted">{MISSING}</span>}
+                    {version.subject ? <strong>{nameOf(version.subject)}</strong> : <span className="logs-muted">{MISSING}</span>}
                   </td>
                   <td data-label={t('Umfang')}>
                     <span>{plural(version.lines, { one: '{count} Zeile', other: '{count} Zeilen' })}</span>

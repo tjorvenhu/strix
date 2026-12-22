@@ -5,7 +5,7 @@ import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import PageHeading from '@/components/PageHeading';
 import {
-  Upload, Eye, Loader2, FileInput, ChevronDown, ChevronRight,
+  Upload, Eye, Loader2, FileInput, ChevronRight,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -573,11 +573,11 @@ export default function ReverseProxyImportPage() {
                 onClick={() => setShowSkipped((open) => !open)}
                 aria-expanded={showSkipped}
               >
-                {showSkipped ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <ChevronRight size={16} />
                 {t('Nicht übernommen ({count})', { count: preview.skipped.length })}
               </button>
               {showSkipped && (
-                <div className="table-wrap" style={{ marginTop: 8 }}>
+                <div className="table-wrap" style={{ marginTop: 8 }} data-fold>
                   <table className="table">
                     <thead>
                       <tr>

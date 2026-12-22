@@ -155,7 +155,7 @@
 
   .logs-runs thead, .logs-runs colgroup { display: none; }
 
-  .logs-runs tr { padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--border); }
+  .logs-runs tr { padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--line); }
 
   .logs-runs tbody tr:last-child { border-bottom: none; }
 
@@ -189,7 +189,7 @@
 
   .logs-lines thead, .logs-lines colgroup { display: none; }
 
-  .logs-lines tr { padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--border); }
+  .logs-lines tr { padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--line); }
 
   .logs-lines tbody tr:last-child { border-bottom: none; }
 

@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'reac
 import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
-  ChevronDown,
   ChevronRight,
   Download,
   Info,
@@ -669,11 +668,7 @@ export default function UpdatesPage() {
                             aria-expanded={open}
                             onClick={() => toggleRun(run.$id)}
                           >
-                            {open ? (
-                              <ChevronDown size={16} strokeWidth={1.5} />
-                            ) : (
-                              <ChevronRight size={16} strokeWidth={1.5} />
-                            )}
+                            <ChevronRight size={16} strokeWidth={1.5} />
                           </button>
                         </div>
                       </td>

@@ -7,11 +7,9 @@ import { ArrowLeft } from 'lucide-react';
 import { NAV_PAGES } from './Sidebar';
 
 /**
- * Der Kopf einer Unterseite: Titel, darunter ein kurzer Satz und, wo es einen
- * gibt, der Rückweg. Seiten mit eigenem Eintrag in der Leiste brauchen keinen:
- * wo man ist, steht in der Zeile darüber (`PageCrumbs`), und der Weg zurück ist
- * ein Klick in der Leiste. Die Klassen stehen in `ui/css/tool-vocabulary.css`
- * (`page-heading`, `page-crumbs`, `page-back`).
+ * Der Kopf einer Unterseite: wo es einen gibt, der Rückweg, darunter Titel und ein
+ * kurzer Satz. Seiten mit eigenem Eintrag in der Leiste brauchen keinen Rückweg.
+ * Die Klassen stehen in `ui/css/tool-vocabulary.css` (`page-heading`, `page-back`).
  */
 export default function PageHeading({
   title,
@@ -28,24 +26,20 @@ export default function PageHeading({
   const showBack = back && !('href' in back && NAV_PAGES.some((page) => page.href === pathname));
   return (
     <div className="page-heading">
+      {showBack &&
+        ('href' in back ? (
+          <Link className="page-back" href={back.href}>
+            <ArrowLeft size={14} />
+            {back.label}
+          </Link>
+        ) : (
+          <button type="button" className="page-back" onClick={back.onClick}>
+            <ArrowLeft size={14} />
+            {back.label}
+          </button>
+        ))}
       <h1 className="page-title">{title}</h1>
-      {(showBack || note) && (
-        <div className="page-crumbs">
-          {showBack &&
-            ('href' in back ? (
-              <Link className="page-back" href={back.href}>
-                <ArrowLeft size={14} />
-                {back.label}
-              </Link>
-            ) : (
-              <button type="button" className="page-back" onClick={back.onClick}>
-                <ArrowLeft size={14} />
-                {back.label}
-              </button>
-            ))}
-          {note && <span>{note}</span>}
-        </div>
-      )}
+      {note && <p className="page-subtitle">{note}</p>}
     </div>
   );
 }

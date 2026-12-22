@@ -152,7 +152,7 @@
 
 .strix-switch-row {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 12px 0; border-bottom: 1px solid var(--border); cursor: pointer;
+  padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer;
 }
 
 .strix-switch-row:last-child { border-bottom: none; }
@@ -367,7 +367,7 @@
 /* Je Domain eine Zeile mit Linie dazwischen: Zustand, Name mit Satz, Schalter. */
 .strix-dns-rows { gap: 0; padding-block: 2px; }
 .strix-dns-rows > .form-list-row { padding: 10px 2px; gap: 10px; }
-.strix-dns-rows > .form-list-row + .form-list-row { border-top: 1px solid var(--border); }
+.strix-dns-rows > .form-list-row + .form-list-row { border-top: 1px solid var(--line); }
 .strix-dns-rows strong { font-weight: 600; }
 
 .strix-dns-state.is-matches { color: var(--success); }
@@ -609,7 +609,7 @@
 
 .strix-download { display: flex; align-items: center; gap: 14px; padding: 14px 0; }
 
-.strix-download + .strix-download { border-top: 1px solid var(--border); }
+.strix-download + .strix-download { border-top: 1px solid var(--line); }
 
 .strix-download > svg { flex-shrink: 0; color: var(--accent); }
 
@@ -628,14 +628,14 @@
 /* Die DNS-Zugänge unter „Zertifikate, Ausstellung“: dieselben Zeilen, dazu Formular und Wartezeit. */
 .strix-access { display: grid; gap: 14px; }
 
-.strix-access .strix-download-list { padding-block: 0; border-top: 1px solid var(--border); }
+.strix-access .strix-download-list { padding-block: 0; border-top: 1px solid var(--line); }
 
 .strix-access .strix-download:last-child { padding-bottom: 0; }
 
 /* ── Wer eine Website aufrufen darf (`UserPicker.tsx`) ── */
 .user-picker { display: grid; max-height: 18rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .user-picker-row { display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.625rem 0.875rem; cursor: pointer; transition: background-color var(--shell-base); }
-.user-picker-row + .user-picker-row { border-top: 1px solid var(--border); }
+.user-picker-row + .user-picker-row { border-top: 1px solid var(--line); }
 .user-picker-row:hover { background: var(--surface-muted); }
 .user-picker-row:has(input:checked) { background: var(--accent-subtle); }
 .user-picker-mark { display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--surface-muted); color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; transition: background-color var(--shell-base), color var(--shell-base); }
@@ -694,7 +694,7 @@
 .route-card__arrow { margin-top: 2.25rem; color: var(--text-tertiary); }
 .route-card__remove { margin-top: 1.625rem; }
 .route-card__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; }
-.route-card__more { display: grid; gap: 0.875rem; padding-top: 0.875rem; border-top: 1px solid var(--border); animation: reveal 300ms var(--shell-ease) backwards; }
+.route-card__more { display: grid; gap: 0.875rem; padding-top: 0.875rem; border-top: 1px solid var(--line); animation: reveal 300ms var(--shell-ease) backwards; }
 @container (max-width: 30rem) {
   .route-card__main { grid-template-columns: minmax(0, 1fr) auto; }
   .route-card__main > .route-column { grid-column: 1; }
@@ -709,7 +709,7 @@
 .header-links a { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--text-secondary); }
 .header-links a:hover { color: var(--accent); }
 @container (max-width: 34rem) {
-  .header-row { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 0.625rem; border-bottom: 1px solid var(--border); }
+  .header-row { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 0.625rem; border-bottom: 1px solid var(--line); }
   .header-row > :nth-child(4) { grid-column: 2; grid-row: 1; }
   .header-row > input { grid-column: 1 / -1; }
 }
@@ -720,7 +720,7 @@
 
 .reject-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .reject-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.reject-list > li { display: grid; grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1.25rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.reject-list > li { display: grid; grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1.25rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
 .reject-list > li:last-child { border-bottom: none; padding-bottom: 0; }
 .reject-list__who { display: grid; gap: 0.125rem; min-width: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
 .reject-list__meta { color: var(--text-tertiary); font-size: 0.75rem; }

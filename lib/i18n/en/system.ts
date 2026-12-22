@@ -286,7 +286,7 @@ export const system: Dictionary = {
   "Die Antwort kam nicht an. Der Zustand wird gleich neu gelesen.": "The response did not arrive. The status will be read again shortly.",
   "HAProxy neu starten?": "Restart HAProxy?",
   "Alle offenen Verbindungen werden getrennt. HAProxy ist für wenige Sekunden nicht erreichbar. Läuft diese Oberfläche über HAProxy, bricht auch sie kurz ab.": "All open connections will be closed. HAProxy is unreachable for a few seconds. If this interface runs through HAProxy, it is briefly interrupted too.",
-  "HAProxy auf {node}. Stand {time}.": "HAProxy on {node}. As of {time}.",
+  "Zustand von HAProxy und Strix, Stand {time}.": "State of HAProxy and Strix as of {time}.",
   "Aktualisieren": "Refresh",
   "Ziel anlegen": "Create target",
   "Die Angaben sind nicht aktuell: {error}": "This information is out of date: {error}",

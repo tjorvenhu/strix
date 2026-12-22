@@ -22,6 +22,9 @@
   --surface-hover: light-dark(#f6f7f8, #22252a);
   --surface-muted: light-dark(#f6f7f8, #202327);
   --surface-raised: light-dark(#ffffff, #212429);
+  /* Auf dem Grund der Seite, ohne Rahmen: Suche, Reiter, aktiver Eintrag der Leiste. */
+  --tint: light-dark(#e5e7eb, #202328);
+  --tab-on: light-dark(#ffffff, #33373e);
   --field: light-dark(#ffffff, #15171a);
   --overlay: light-dark(rgb(15 18 24 / 0.45), rgb(0 0 0 / 0.65));
 
@@ -31,7 +34,9 @@
   --text-tertiary: light-dark(#646a74, #979da7);
 
   /* ── Linien ── */
-  --border: light-dark(#d6d9de, #34383e);
+  --border: light-dark(#dfe2e7, #2d3137);
+  /* Innerhalb einer Karte: zwischen Zeilen, über einer Fußzeile. Kaum zu sehen. */
+  --line: light-dark(#eceef1, #26292e);
   --border-hover: light-dark(#b5bac2, #4d525a);
   /* Rahmen von Feldern: 3:1 gegen die Fläche (WCAG 1.4.11). */
   --border-strong: light-dark(#868c96, #6d737d);

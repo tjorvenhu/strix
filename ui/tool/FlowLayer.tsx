@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect } from "react"
+import { isFold } from "./FoldLayer"
+import { ghostOf } from "./ghost"
 
 /** Listen, deren Einträge gleiten. Eine Seite muss dafür nichts tun. */
 const LISTS = ".entity-grid, .table > tbody, .reject-list, .dash-kv, .form-list, .feature-list"
@@ -58,11 +60,7 @@ export function FlowLayer() {
       const spot = spots.get(node)
       // Eine Zeile einer Tabelle hat außerhalb ihrer Spalten keine Form.
       if (!spot || spot.height === 0 || node.tagName === "TR" || getComputedStyle(list).position === "static") return
-      const ghost = node.cloneNode(true) as HTMLElement
-      ghost.classList.add("flow-ghost")
-      ghost.setAttribute("aria-hidden", "true")
-      ghost.inert = true
-      for (const element of ghost.querySelectorAll("[id]")) element.removeAttribute("id")
+      const ghost = ghostOf(node, "flow-ghost")
       Object.assign(ghost.style, {
         left: `${spot.left}px`,
         top: `${spot.top}px`,
@@ -100,7 +98,7 @@ export function FlowLayer() {
         }
         if (!(target instanceof HTMLElement) || !target.matches(LISTS)) continue
         const own = [...addedNodes, ...removedNodes].filter(
-          (node): node is HTMLElement => node instanceof HTMLElement && !node.classList.contains("flow-ghost")
+          (node): node is HTMLElement => node instanceof HTMLElement && !node.classList.contains("flow-ghost") && !isFold(node)
         )
         if (own.length === 0) continue
         const gone = [...removedNodes].filter((node): node is HTMLElement => own.includes(node as HTMLElement))

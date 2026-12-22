@@ -1,19 +1,18 @@
 'use client';
 
-import { EyeOff, Pencil, Scale, ShieldAlert, ShieldOff, Trash2 } from 'lucide-react';
+import { EyeOff, Scale, ShieldAlert, ShieldOff } from 'lucide-react';
 import type { ServiceHealth } from '@/lib/haproxy/config';
 import { STREAM_BALANCE_LABELS, type HaproxyStream } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
 import { HEALTH_BADGES, TargetCard, type TargetBadge } from './TargetCard';
+import { StreamMenu, type StreamMenuActions } from './TargetMenu';
 
-interface Props {
+interface Props extends StreamMenuActions {
   stream: HaproxyStream;
   pendingPhase?: string | null;
   pendingKind?: 'write' | 'delete';
   fresh?: boolean;
   health: ServiceHealth;
-  onEdit: () => void;
-  onDelete: () => void;
 }
 
 /**
@@ -28,8 +27,7 @@ export default function StreamCard({
   pendingKind = 'write',
   fresh = false,
   health,
-  onEdit,
-  onDelete,
+  ...actions
 }: Props) {
   const { t } = useT();
   const readOnlyReason =
@@ -85,38 +83,9 @@ export default function StreamCard({
       badges={badges}
       pending={phase !== null && pendingKind === 'delete' ? t('Wird entfernt · {phase}', { phase }) : phase}
       fresh={fresh}
-      onOpen={onEdit}
+      onOpen={actions.onEdit}
       lockedReason={stream.editable ? null : readOnlyReason}
-      menu={(close) => (
-        <>
-          <button
-            type="button"
-            role="menuitem"
-            className="shell-menu__item"
-            disabled={!stream.editable}
-            onClick={() => {
-              close();
-              onEdit();
-            }}
-          >
-            <Pencil size={16} />
-            {t('Bearbeiten')}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="shell-menu__item is-danger"
-            disabled={!stream.removable}
-            onClick={() => {
-              close();
-              onDelete();
-            }}
-          >
-            <Trash2 size={16} />
-            {t('Entfernen')}
-          </button>
-        </>
-      )}
+      menu={(close) => <StreamMenu stream={stream} close={close} {...actions} />}
     />
   );
 }

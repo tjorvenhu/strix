@@ -258,7 +258,6 @@ export default function RunsView() {
               <col className="logs-col-action" />
               <col />
               <col />
-              <col />
               <col className="logs-col-status" />
               <col className="logs-col-details" />
             </colgroup>
@@ -266,9 +265,8 @@ export default function RunsView() {
               <tr>
                 <th>{t('Zeitpunkt')}</th>
                 <th>{t('Vorgang')}</th>
-                <th>{t('Dienst')}</th>
-                <th>{t('Domains')}</th>
-                <th>{t('Ziele')}</th>
+                <th>{t('Ziel')}</th>
+                <th>{t('Leitet an')}</th>
                 <th>{t('Status')}</th>
                 <th className="logs-end">
                   <span className="sr-only">{t('Details')}</span>
@@ -295,16 +293,12 @@ export default function RunsView() {
                       </div>
                     )}
                   </td>
-                  <td data-label={t('Dienst')}>
-                    <strong>{run.serviceId}</strong>
-                    {/* Beim Umbenennen sind das zwei Namen, und der neue ist
-                        der, unter dem der Eintrag jetzt in der Liste steht. */}
-                    {run.renamedTo && <div className="detail-sub">→ {run.renamedTo}</div>}
+                  <td data-label={t('Ziel')}>
+                    {/* Die Kennung steht nur, wo es keine Domain gibt: eine Gruppe, ein Port, eine Einstellung. */}
+                    {run.domains ? <ItemList value={run.domains} /> : <strong>{run.serviceId}</strong>}
+                    {!run.domains && run.renamedTo && <div className="detail-sub">→ {run.renamedTo}</div>}
                   </td>
-                  <td data-label={t('Domains')}>
-                    <ItemList value={run.domains} />
-                  </td>
-                  <td data-label={t('Ziele')}>
+                  <td data-label={t('Leitet an')}>
                     <ItemList value={run.targets} />
                   </td>
                   <td data-label={t('Status')}>

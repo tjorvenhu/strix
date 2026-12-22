@@ -10,7 +10,6 @@ import {
   Cable,
   CalendarClock,
   Check,
-  ChevronDown,
   ChevronRight,
   Download,
   Layers,
@@ -256,7 +255,7 @@ function HaproxyDown({
       </div>
       <div className="strix-flag-actions">
         <button type="button" className="btn btn-secondary btn-sm" onClick={toggle} aria-expanded={open}>
-          {open ? <ChevronDown size={14} strokeWidth={1.5} /> : <ChevronRight size={14} strokeWidth={1.5} />}
+          <ChevronRight size={14} strokeWidth={1.5} />
           {t('Ausgabe')}
         </button>
         <button type="button" className="btn btn-primary btn-sm" onClick={start} disabled={busy}>
@@ -318,7 +317,7 @@ function RenewalFailed({ at, output }: { at: string; output: string | null }) {
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
           >
-            {open ? <ChevronDown size={14} strokeWidth={1.5} /> : <ChevronRight size={14} strokeWidth={1.5} />}
+            <ChevronRight size={14} strokeWidth={1.5} />
             {t('Ausgabe')}
           </button>
         </div>
@@ -572,7 +571,7 @@ const DASH_SECTIONS = ['live', 'traffic', 'defense', 'proxy', 'recent', 'parts']
 type DashKey = (typeof DASH_SECTIONS)[number];
 
 /** Bereiche aus Karten, die ihren Titel selbst tragen. */
-const HEADLESS: ReadonlySet<DashKey> = new Set(['traffic', 'defense', 'recent', 'parts']);
+const HEADLESS: ReadonlySet<DashKey> = new Set(['live', 'traffic', 'defense', 'recent', 'parts']);
 
 const SECTION_LABELS: Record<DashKey, string> = {
   live: msgid('Live-Verkehr'),
@@ -683,10 +682,7 @@ export default function DashboardPage() {
         <h1 className="page-title">{t('Übersicht')}</h1>
         <p className="page-subtitle">
           {data
-            ? t('HAProxy auf {node}. Stand {time}.', {
-                node: data.strix.nodeName,
-                time: formatTime(locale, data.generatedAt, true),
-              })
+            ? t('Zustand von HAProxy und Strix, Stand {time}.', { time: formatTime(locale, data.generatedAt, true) })
             : t('Zustand von HAProxy und Strix.')}
         </p>
       </div>

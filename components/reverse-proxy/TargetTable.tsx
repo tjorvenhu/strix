@@ -2,12 +2,17 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, Ellipsis, Search } from 'lucide-react';
 import Select from '@/components/Select';
 import { scopeSlug, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import type { HaproxyStream } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
+import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { Badge, HEALTH_BADGES } from './TargetCard';
 import { healthBadge, protectionBadges } from './serviceBadges';
+import { handOverTargetAction, type TargetAction } from './targetHandover';
+import { ServiceMenu, StreamMenu } from './TargetMenu';
 import { isSurface, type ProxyRow, type ScopePage } from './types';
 
 interface Row {
@@ -20,6 +25,7 @@ interface Row {
   /** Weitere Server dahinter, als Zahl. */
   more: number;
   service: HaproxyService | null;
+  stream: HaproxyStream | null;
   health: ServiceHealth;
 }
 
@@ -34,6 +40,7 @@ function serviceRow(service: HaproxyService, health: ServiceHealth): Row {
     destination: service.redirect ? service.redirect.to : first ? `${scheme}://${first.target}` : '',
     more: service.redirect ? 0 : Math.max(0, service.servers.length - 1),
     service,
+    stream: null,
     health,
   };
 }
@@ -54,6 +61,7 @@ export function managedCount(proxy: ProxyRow): number {
  * (das der Oberfläche) steht ohne sie da.
  */
 export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups: ScopePage[] }) {
+  const router = useRouter();
   const translator = useT();
   const { t, plural } = translator;
   const [query, setQuery] = useState('');
@@ -76,6 +84,7 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
           destination: stream.servers[0]?.target ?? '',
           more: Math.max(0, stream.servers.length - 1),
           service: null,
+          stream,
           health: proxy.health[stream.id] ?? 'unknown',
         })),
     ],
@@ -89,6 +98,11 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
   );
 
   if (all.length === 0) return null;
+  /** Getan wird es auf der Seite der Gruppe, dort stehen Rückfrage und Fortschritt. */
+  const open = (row: Row, action?: TargetAction) => () => {
+    if (action) handOverTargetAction(row.id, action);
+    router.push(`/reverse-proxy/${scopeSlug(row.scope)}?dienst=${encodeURIComponent(row.id)}`);
+  };
   const groupOf = (row: Row) => groups.find((group) => group.scope.toUpperCase() === row.scope.toUpperCase());
 
   return (
@@ -128,6 +142,7 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
             <th>{t('Schutz')}</th>
             <th>{t('Zustand')}</th>
             {groups.length > 0 && <th>{t('Gruppe')}</th>}
+            <th aria-label={t('Aktionen')} />
           </tr>
         </thead>
         <tbody>
@@ -173,6 +188,40 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
                     {group ? <Link href={`/reverse-proxy/${slug}`}>{group.title}</Link> : <span className="strix-muted">–</span>}
                   </td>
                 )}
+                <td data-label="actions">
+                  <div className="actions strix-actions-end">
+                    <ShellMenu
+                      triggerClassName="btn btn-ghost btn-icon btn-sm"
+                      ariaLabel={t('Aktionen für {name}', { name: row.name })}
+                      trigger={<Ellipsis size={16} />}
+                    >
+                      {(close) =>
+                        service ? (
+                          <ServiceMenu
+                            service={service}
+                            surface={isSurface(proxy, service)}
+                            close={close}
+                            onEdit={open(row)}
+                            onDuplicate={open(row, 'duplicate')}
+                            onToggleLock={open(row, 'lock')}
+                            onTogglePause={open(row, 'pause')}
+                            onDelete={open(row, 'delete')}
+                          />
+                        ) : (
+                          row.stream && (
+                            <StreamMenu
+                              stream={row.stream}
+                              close={close}
+                              onEdit={open(row)}
+                              onDuplicate={open(row, 'duplicate')}
+                              onDelete={open(row, 'delete')}
+                            />
+                          )
+                        )
+                      }
+                    </ShellMenu>
+                  </div>
+                </td>
               </tr>
             );
           })}

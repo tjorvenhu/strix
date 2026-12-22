@@ -40,6 +40,31 @@
 .entity-link .entity-card-chevron { transition: transform var(--shell-base) var(--shell-ease); }
 .entity-link:hover .entity-card-chevron { transform: translateX(3px); }
 
+/* Alles, was man drücken kann, gibt beim Drücken nach. Große Flächen weniger als kleine: es zählt
+   der Weg am Rand, nicht der Faktor. `scale` und nicht `transform`, das gehört dem Schweben. */
+:is(.shell-icon-btn, .shell-search, .shell-profile__btn, .shell-nav__item, .shell-nav__heading, .shell-topbar__logo, .shell-menu__item, .tab, .text-action, .audit-more, .page-back, .modal-close, .info-hint, .custom-select-option, .custom-select-trigger, .global-search__item, .dash-section-title, .target-name, .viz-bars__row.is-clickable, .defense-row),
+.segmented button {
+  transition: color var(--shell-fast), background-color var(--shell-fast), border-color var(--shell-fast), box-shadow var(--shell-fast), opacity var(--shell-fast), scale var(--shell-base) var(--shell-ease);
+}
+:is(.shell-icon-btn, .modal-close, .info-hint):active { scale: 0.88; }
+:is(.tab, .text-action, .audit-more, .page-back, .shell-nav__heading, .shell-topbar__logo, .shell-profile__btn, .dash-section-title, .segmented button):active:not(:disabled) { scale: 0.96; }
+:is(.shell-nav__item, .shell-search, .shell-menu__item, .custom-select-option, .global-search__item, .viz-bars__row.is-clickable, .defense-row):active:not(:disabled) { scale: 0.985; }
+.entity-link:active .entity-card, .target-card.is-open:has(.target-card__open:active), :is(a, button).kpi:active { scale: 0.99; }
+.entity-link .entity-card, .target-card, .kpi { transition: border-color var(--shell-base), box-shadow var(--shell-base), transform var(--shell-base) var(--shell-ease), scale var(--shell-base) var(--shell-ease); }
+
+/* Links in Texten und Tabellen wechseln ihre Farbe weich. */
+.app-shell a:not([class]), .app-shell a.mono { transition: color var(--shell-fast); }
+
+/* Der Pfeil zeigt, ob etwas offen ist, und dreht sich dorthin. */
+[aria-expanded] > .lucide-chevron-right { transition: transform var(--shell-base) var(--shell-ease); }
+[aria-expanded='true'] > .lucide-chevron-right { transform: rotate(90deg); }
+
+/* Auf- und zuklappen: `ui/tool/FoldLayer.tsx`. Die Kopie beim Zuklappen fährt nicht noch einmal ein. */
+.fold-ghost, .fold-ghost * { animation: none !important; pointer-events: none; }
+:root { interpolate-size: allow-keywords; }
+.run-details::details-content { height: 0; overflow: clip; opacity: 0; transition: height var(--shell-slow) var(--shell-ease), opacity var(--shell-slow), content-visibility var(--shell-slow) allow-discrete; }
+.run-details[open]::details-content { height: auto; opacity: 1; }
+
 /* Symbole in Knöpfen antworten mit. */
 .btn svg { transition: transform var(--shell-base) var(--shell-ease); }
 .btn:hover:not(:disabled) .lucide-plus { transform: rotate(90deg); }
@@ -52,8 +77,10 @@
 .modal, .confirm-dialog { animation: modal-in 360ms var(--shell-spring); }
 @keyframes modal-in { from { opacity: 0; transform: translateY(1rem) scale(0.95); } }
 .exit-layer { pointer-events: none; }
-.exit-layer.modal-overlay { animation: exit-fade 180ms ease-out forwards; }
-.exit-layer > :is(.modal, .confirm-dialog) { animation: exit-sink 180ms ease-in forwards; }
+.exit-layer:is(.modal-overlay, .global-search-overlay) { animation: exit-fade 180ms ease-out forwards; }
+.exit-layer:is(.tooltip-layer, .custom-select-dropdown) { animation: exit-shrink 120ms ease-in forwards; }
+.exit-layer > :is(.modal, .confirm-dialog, .global-search-modal) { animation: exit-sink 180ms ease-in forwards; }
+@keyframes exit-shrink { to { opacity: 0; transform: scale(0.97); } }
 @keyframes exit-fade { to { opacity: 0; } }
 @keyframes exit-sink { to { opacity: 0; transform: translateY(0.5rem) scale(0.97); } }
 
@@ -132,7 +159,6 @@
 .viz-bars__fill { animation-delay: calc(var(--i, 0) * 28ms); animation-fill-mode: backwards; }
 .viz-bars__go { transition: transform var(--shell-base) var(--shell-ease), color var(--shell-base); }
 .viz-bars__row.is-clickable:hover .viz-bars__go { transform: translateX(3px); color: var(--accent); }
-.viz-bars__row.is-clickable:active { transform: scale(0.99); }
 
 /* Meldungen federn herein. */
 .toast-item { animation: run-card-in 420ms var(--shell-spring); }

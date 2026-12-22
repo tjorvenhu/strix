@@ -1,7 +1,10 @@
 "use client"
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { usePresence } from "./usePresence"
+
+const GAP = 6
+const EDGE = 8
 
 interface Props {
   /** Inhalt des Auslösers (Icon, Text, Zähler). */
@@ -20,17 +23,41 @@ interface Props {
 /**
  * Menü an seinem Auslöser: in der Kopfzeile nach unten, am unteren Rand nach oben.
  *
- * Die Fläche ist absolut
- * am Auslöser verankert und nicht in den `body` gehängt: die Kopfzeile
- * schneidet nichts ab, und so bleibt das Menü in der Tab-Reihenfolge direkt
- * hinter seinem Knopf.
+ * Die Fläche steht im Baum hinter ihrem Knopf, damit das Menü in der Tab-Reihenfolge folgt,
+ * und liegt als `popover` in der obersten Ebene: eine Tabelle mit eigenem Überlauf schnitte sie
+ * sonst ab. Wo unten kein Platz ist, klappt sie nach oben.
  */
 export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "below", wide = false, children }: Props) {
   const [open, setOpen] = useState(false)
   const { mounted, closing } = usePresence(open)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    const button = triggerRef.current
+    if (!mounted || !panel || !button) return
+    panel.showPopover?.()
+    const place = () => {
+      const at = button.getBoundingClientRect()
+      const { offsetWidth: width, offsetHeight: height } = panel
+      const below = at.bottom + GAP
+      const up = placement === "above" || (below + height > window.innerHeight - EDGE && at.top - GAP - height >= EDGE)
+      const left = placement === "above" ? at.left : at.right - width
+      panel.style.left = `${Math.max(EDGE, Math.min(left, window.innerWidth - EDGE - width))}px`
+      panel.style.top = `${up ? at.top - GAP - height : below}px`
+      panel.style.transformOrigin = `${up ? "bottom" : "top"} ${placement === "above" ? "left" : "right"}`
+    }
+    place()
+    window.addEventListener("scroll", place, true)
+    window.addEventListener("resize", place)
+    return () => {
+      window.removeEventListener("scroll", place, true)
+      window.removeEventListener("resize", place)
+    }
+  }, [mounted, placement])
 
   useEffect(() => {
     if (!open) return
@@ -96,11 +123,12 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
       </button>
       {mounted && (
         <div
+          ref={panelRef}
           id={panelId}
+          popover="manual"
           role="menu"
           className={[
             "shell-menu__panel",
-            placement === "above" ? "shell-menu__panel--above" : "",
             wide ? "shell-menu__panel--wide" : "",
             closing ? "is-closing" : "",
           ].join(" ")}

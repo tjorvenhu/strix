@@ -93,6 +93,8 @@ interface Props {
   proxies: ProxyRow[];
   /** Gesetzt heißt bearbeiten. */
   edit: { proxy: ProxyRow; stream: HaproxyStream } | null;
+  /** Nur beim Anlegen: der Eintrag, von dem alles außer dem Port übernommen wird. */
+  template?: HaproxyStream | null;
   defaultScope: HaproxyScope;
   onClose: () => void;
   onStarted: (run: {
@@ -113,6 +115,7 @@ interface PortCheck {
 export default function StreamFormModal({
   proxies,
   edit,
+  template = null,
   defaultScope,
   onClose,
   onStarted,
@@ -129,6 +132,7 @@ export default function StreamFormModal({
    *  ergibt sich aus dem Port (`tcp_5432`) und wird beim Anlegen auf dem Server
    *  vergeben. Danach bleibt sie, auch wenn sich der Port ändert. */
   const editingId = edit?.stream.id ?? null;
+  const source = edit?.stream ?? template;
 
   const [saving, setSaving] = useState(false);
   /** Nur die Prüfung vor dem Absenden. Was die Route antwortet, ist eine Meldung. */
@@ -140,21 +144,21 @@ export default function StreamFormModal({
   const serverId = edit?.proxy.$id ?? usable[0]?.$id ?? '';
   const [port, setPort] = useState(edit?.stream.port ? String(edit.stream.port) : '');
   const [servers, setServers] = useState<ServerRow[]>(
-    edit && edit.stream.servers.length > 0
-      ? edit.stream.servers.map((s) => ({
+    source && source.servers.length > 0
+      ? source.servers.map((s) => ({
           name: s.name,
           target: s.target,
           weight: s.weight === null ? '' : String(s.weight),
         }))
       : [{ ...EMPTY_SERVER }]
   );
-  const [balance, setBalance] = useState<StreamBalance | null>(edit?.stream.balance ?? null);
+  const [balance, setBalance] = useState<StreamBalance | null>(source?.balance ?? null);
   /** Vorbelegt an: eine Verbindungsprobe ist bei TCP das Einzige, was sich
    *  überhaupt prüfen lässt, und ohne sie weiß HAProxy von einem toten Ziel
    *  nichts. */
-  const [check, setCheck] = useState(edit?.stream.check ?? true);
+  const [check, setCheck] = useState(source?.check ?? true);
   const [allowedSources, setAllowedSources] = useState<string[]>(
-    edit?.stream.allowedSources ?? []
+    source?.allowedSources ?? []
   );
 
   /** Die Gruppe der Oberfläche steht nicht zur Wahl, außer der Eintrag liegt
@@ -166,7 +170,7 @@ export default function StreamFormModal({
       (surfaceScope === null || s.name.toUpperCase() !== surfaceScope || edit?.stream.scope?.toUpperCase() === surfaceScope)
   );
   const [scope, setScope] = useState<HaproxyScope>(
-    edit?.stream.scope ??
+    source?.scope ??
       (scopeOptions.some((s) => s.name === defaultScope) ? defaultScope : (scopeOptions[0]?.name ?? defaultScope))
   );
 
@@ -327,7 +331,8 @@ export default function StreamFormModal({
           <div className="form-wizard-titles">
             <h2 className="modal-title">
               {t(editingId ? 'TCP-Weiterleitung bearbeiten' : 'TCP-Weiterleitung anlegen')}
-              {editingId && <span className="modal-subject">{editingId}</span>}
+              {edit && <span className="modal-subject">{edit.stream.port === null ? editingId : t('Port {port}', { port: edit.stream.port })}</span>}
+              {template && <span className="modal-subject">{t('Kopie von {name}', { name: t('Port {port}', { port: template.port ?? template.id }) })}</span>}
             </h2>
             <p className="form-wizard-sub">{t('Ein Port dieses Servers an ein Ziel dahinter.')}</p>
           </div>

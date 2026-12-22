@@ -24,6 +24,7 @@ import type { UploadedCertificate } from '@/lib/haproxy/cert-upload';
 import type { CertificateSource } from '@/lib/types';
 import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
 import { MISSING, formatDate, msgid } from '@/lib/i18n';
+import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import { useT } from '@/lib/i18n/react';
 
 /**
@@ -126,6 +127,7 @@ function Certificates() {
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, rich, locale } = useT();
+  const nameOf = useTargetNames();
   // Stündlich genügt: daran hängt nur, ob „läuft bald ab" oder „abgelaufen" dasteht.
   const now = useNow(60 * 60 * 1000);
 
@@ -362,9 +364,9 @@ function Certificates() {
         <span key={user.id}>
           {index > 0 && ', '}
           {user.slug ? (
-            <Link href={`/reverse-proxy/${user.slug}?dienst=${encodeURIComponent(user.id)}`}>{user.id}</Link>
+            <Link href={`/reverse-proxy/${user.slug}?dienst=${encodeURIComponent(user.id)}`}>{nameOf(user.id)}</Link>
           ) : (
-            user.id
+            nameOf(user.id)
           )}
         </span>
       ))}
@@ -417,7 +419,7 @@ function Certificates() {
           <InfoHint
             text={t(
               'Es deckt noch Domains dieser Ziele ab: {list}. Deshalb bleibt es stehen. Entfernen lässt es sich, wenn kein Ziel mehr darunter liegt.',
-              { list: cert.keptBy.join(', ') }
+              { list: cert.keptBy.map(nameOf).join(', ') }
             )}
           />
         </span>

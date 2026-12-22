@@ -138,12 +138,6 @@ export function activeArea(pathname: string): string | null {
   return best?.label ?? null;
 }
 
-/** Der Bereich einer Seite, für die Zeile über dem Titel. `null` auf der Übersicht und auf Seiten ohne Eintrag. */
-export function areaSection(pathname: string): string | null {
-  const label = activeArea(pathname);
-  return NAV_SECTIONS.find((section) => section.title !== label && section.items.some((item) => item.label === label))?.title ?? null;
-}
-
 /** Schlüssel, der auch als Teil einer HTML-Kennung taugt. */
 function slug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-');

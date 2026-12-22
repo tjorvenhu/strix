@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, RotateCcw, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { useT } from '@/lib/i18n/react';
 
 /**
@@ -102,13 +102,13 @@ export function DashSection({
     <section className="dash-section">
       <div className="dash-section-head">
         <button type="button" className="dash-section-title" onClick={onToggle} aria-expanded={!collapsed}>
-          {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+          <ChevronRight size={14} />
           {icon}
           {title}
         </button>
         {tools && <span className="dash-section-tools">{tools}</span>}
       </div>
-      {!collapsed && children}
+      {!collapsed && <div data-fold>{children}</div>}
     </section>
   );
 }

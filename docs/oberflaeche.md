@@ -10,11 +10,10 @@ sie nur.
 - **Der Titel einer Seite ist ihr Name in der Seitenleiste** (`components/Sidebar.tsx`)
   und im Titel des Browsers: „Ziele", „DNS", „Statistik", „Logs". Nicht eine
   zweite, längere Fassung („Reverse-Proxy-Protokolle").
-- **Der Kopf ist eine Fläche über die ganze Breite** (`.page-header`): darüber
-  steht die Zeile „Bereich / Seite" (`components/PageCrumbs.tsx`), die aus der
-  Navigation kommt und die keine Seite selbst schreibt.
+- **Der Kopf steht frei auf dem Grund der Seite** (`.page-header`), ohne eigene
+  Fläche, ohne Linie und ohne Pfad darüber: wo man ist, zeigt die Seitenleiste.
 - **Unterseiten nehmen `components/PageHeading.tsx`**: Titel, darunter ein
-  kurzer Satz. Den Rückweg zeigt er nur auf Seiten ohne eigenen Eintrag in der
+  kurzer Satz, der Rückweg klein darüber. Den Rückweg zeigt er nur auf Seiten ohne eigenen Eintrag in der
   Leiste (eine Gruppe, der Import), und er nennt die Seite, auf die er führt.
   Kein Symbol neben dem Titel.
 - Unter dem Titel steht höchstens ein kurzer Satz, was die Seite ist. Die
@@ -30,7 +29,12 @@ sie nur.
   System, der Umschalter in der Kopfzeile setzt ein Cookie (`lib/theme.ts`), das
   das Wurzel-Layout liest: nichts blitzt auf. Ein Teilbaum, der immer hell oder
   dunkel sein soll (Vorschau eines Logos), setzt `color-scheme`.
-- **Flächen trennt eine Linie**, dazu eine Spur Schatten (`--shadow-raised`).
+- **Keine Linie quer durchs Fenster.** Kopfzeile, Leiste und Seite liegen auf demselben
+  Grund (`--bg`), abgesetzt sind nur die Karten: ein Rahmen und eine Spur Schatten
+  (`--shadow-raised`). In einer Karte trennt `--line`, kaum zu sehen. Kopf und Fuß eines
+  Fensters haben keine Linie, was darunter wegscrollt, läuft weich aus.
+- **Reiter sind eine Leiste** (`.tabs`), auf der die Fläche zum gewählten gleitet, kein
+  Unterstrich. Was auf dem Grund der Seite ohne Rahmen steht, nimmt `--tint`.
   Einen richtigen Schatten hat nur, was schwebt (Menü, Dialog, Toast, laufender
   Vorgang), und was man gerade anhebt (`--shadow-lift`).
 - **Ecken: je größer die Fläche, desto runder.** Marken 6 px, Knöpfe und Felder
@@ -250,11 +254,18 @@ Einträgen.
   fällt einer weg, rücken die übrigen an ihren Platz. Gilt für `.entity-grid`, `.table`,
   `.dash-kv`, `.form-list` und `.reject-list`. Ein Eintrag braucht dafür einen festen `key`, ein
   Index als `key` bewegt den falschen.
-- **Was eine Wahl hervorbringt, schiebt sich hervor** (`reveal`): Felder, Hinweise, Meldungen.
+- **Was auf- und zuklappt, wächst und schrumpft** (`ui/tool/FoldLayer.tsx`), der Rest der Seite
+  rückt mit. Felder, Hinweise und Meldungen tun das von selbst, alles andere trägt `data-fold`.
+  Der Pfeil daneben ist immer `ChevronRight`, er dreht sich über `aria-expanded`.
+- **Was verschwindet, blendet aus** (`ExitLayer`): Fenster, Suche, Vorschlagslisten, Hinweise.
+- **Was man drücken kann, gibt nach** (`scale` in `motion.css`). Ein neuer Knopf ohne `.btn`
+  kommt dort in die Liste.
+- **Ein Menü an einer Zeile oder Karte ist `ShellMenu`**: es liegt über allem und klappt nach oben,
+  wo unten kein Platz ist. Die Menüs der Ziele stehen einmal, in `TargetMenu.tsx`.
 - **Einzelheiten, durch die man sich klickt, stehen im Fenster vom Rand** (`.sheet`,
   Vorbild `TrafficSheet.tsx`). Der angeklickte Name wandert in die Überschrift, der Inhalt
   gleitet in die Richtung, in die es geht (`document.startViewTransition`, `data-glide`).
-  Der Weg steht als Reihe oben und führt zurück.
+  Der Weg steht als schlichte Reihe oben und führt zurück.
 - **Bewegung sagt etwas**, sonst fehlt sie: woher etwas kommt, dass etwas
   geschieht (`is-working`), was gerade fertig wurde (`is-fresh`). Nachladen im
   Hintergrund bewegt nichts.

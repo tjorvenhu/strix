@@ -247,7 +247,7 @@
 .viz-tooltip-total {
   margin-top: 5px;
   padding-top: 5px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   color: var(--text);
   font-weight: 600;
 }

@@ -5,7 +5,6 @@ import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
   Archive,
-  ChevronDown,
   ChevronRight,
   FolderClock,
   History,
@@ -515,11 +514,7 @@ function Backup() {
                                 aria-expanded={open}
                                 onClick={() => toggleRun(run.$id)}
                               >
-                                {open ? (
-                                  <ChevronDown size={16} strokeWidth={1.5} />
-                                ) : (
-                                  <ChevronRight size={16} strokeWidth={1.5} />
-                                )}
+                                <ChevronRight size={16} strokeWidth={1.5} />
                               </button>
                             </div>
                           </td>

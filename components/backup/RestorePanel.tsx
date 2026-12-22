@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   Archive,
   Check,
-  ChevronDown,
   ChevronRight,
   Eye,
   KeyRound,
@@ -97,7 +96,7 @@ function LastRun({ run }: { run: RestoreRunView }) {
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          {open ? <ChevronDown size={14} strokeWidth={1.5} /> : <ChevronRight size={14} strokeWidth={1.5} />}
+          <ChevronRight size={14} strokeWidth={1.5} />
           {open ? t('Schritte ausblenden') : t('Schritte anzeigen')}
         </button>
       </div>

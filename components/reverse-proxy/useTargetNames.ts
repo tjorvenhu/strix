@@ -26,20 +26,22 @@ export function useTargetNames(): (backend: string) => string {
         const res = await apiFetch('/api/haproxy/services');
         const answer = await res.json();
         if (!answer.success) return;
-        const services = (answer.data as ProxyRow[]).flatMap((proxy) => proxy.services);
+        const proxies = answer.data as ProxyRow[];
+        const services = proxies.flatMap((proxy) => proxy.services);
         setDomains(
-          new Map(
-            services.flatMap(({ id, domains: [first], routes }) =>
+          new Map([
+            ...proxies.flatMap((proxy) => proxy.streams).flatMap(({ id, port }) => (port === null ? [] : [[id, t('Port {port} (TCP)', { port })] as const])),
+            ...services.flatMap(({ id, domains: [first], routes }) =>
               first
                 ? [[id, first] as const, ...routes.map(({ name, paths }) => [routeBackendFor(id, name), `${first}${paths[0] ?? ''}`] as const)]
                 : []
-            )
-          )
+            ),
+          ])
         );
       } catch {
         // Ohne die Domains stehen die Namen aus HAProxy da.
       }
-    }, [apiFetch])
+    }, [apiFetch, t])
   );
 
   return useCallback(

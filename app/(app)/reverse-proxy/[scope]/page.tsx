@@ -37,6 +37,7 @@ import {
   type ProxyRow,
 } from '@/components/reverse-proxy/types';
 import { handOverScopeRun } from '@/components/reverse-proxy/scopeHandover';
+import { takeTargetAction } from '@/components/reverse-proxy/targetHandover';
 import {
   addPendingRun,
   applyRunSnapshot,
@@ -150,7 +151,7 @@ function ScopeView({ slug }: { slug: string }) {
     // `?neu=1`: der Knopf „Ziel anlegen“ auf der Seite „Ziele“.
   >(() => (searchParams.get('neu') === '1' ? { kind: 'proxy', edit: null } : null));
   const [streamDialog, setStreamDialog] = useState<
-    { edit: { proxy: ProxyRow; stream: HaproxyStream } | null } | null
+    { edit: { proxy: ProxyRow; stream: HaproxyStream } | null; template?: HaproxyStream } | null
   >(null);
 
   /**
@@ -252,13 +253,20 @@ function ScopeView({ slug }: { slug: string }) {
     // Reload nach dem Schließen denselben Dialog erneut.
     router.replace(`/reverse-proxy/${slug}`);
 
+    const action = takeTargetAction(requestedService);
     if (hit) {
-      setDialog({ kind: null, edit: hit });
+      if (action === 'duplicate') setDialog({ kind: null, edit: null, template: hit.service });
+      else if (action === 'lock') toggleLock(hit.proxy, hit.service);
+      else if (action === 'pause') void togglePause(hit.proxy, hit.service);
+      else if (action === 'delete') void handleDelete(hit.proxy, hit.service);
+      else setDialog({ kind: null, edit: hit });
       return;
     }
     const stream = target ? streamsInScope(proxies, target.scope).find((entry) => entry.stream.id === requestedService) : undefined;
     if (stream) {
-      setStreamDialog({ edit: stream });
+      if (action === 'duplicate') setStreamDialog({ edit: null, template: stream.stream });
+      else if (action === 'delete') void handleDeleteStream(stream.proxy, stream.stream);
+      else setStreamDialog({ edit: stream });
       return;
     }
     notify({
@@ -266,6 +274,8 @@ function ScopeView({ slug }: { slug: string }) {
       title: t('Eintrag nicht gefunden'),
       message: t('„{id}“ steht nicht (mehr) in dieser Gruppe.', { id: requestedService }),
     });
+    // Die Handlungen entstehen bei jedem Rendern neu, und das hier läuft genau einmal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deepLinkHandled, requestedService, loading, proxies, slug, router, notify, t]);
 
   /*
@@ -979,6 +989,7 @@ function ScopeView({ slug }: { slug: string }) {
                   pendingKind={run?.kind ?? 'write'}
                   fresh={fresh.has(stream.id)}
                   onEdit={() => setStreamDialog({ edit: { proxy, stream } })}
+                  onDuplicate={() => setStreamDialog({ edit: null, template: stream })}
                   onDelete={() => handleDeleteStream(proxy, stream)}
                 />
               );
@@ -1058,6 +1069,7 @@ function ScopeView({ slug }: { slug: string }) {
         <StreamFormModal
           proxies={proxies}
           edit={streamDialog.edit}
+          template={streamDialog.template}
           defaultScope={page.scope}
           onClose={() => setStreamDialog(null)}
           onStarted={(run) => {

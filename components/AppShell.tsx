@@ -11,7 +11,6 @@ import SecurityPrompt from './SecurityPrompt';
 import AddressNotice from './AddressNotice';
 import ErrorDetails from './ErrorDetails';
 import ReplicaNotice from './ReplicaNotice';
-import PageCrumbs from './PageCrumbs';
 
 /** Sitzung und `apiFetch` (mit CSRF-Token). Für jeden Aufruf an /api. */
 export function useApp() {
@@ -63,7 +62,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
       }
     >
       <ReplicaNotice />
-      <PageCrumbs />
       {children}
     </ToolShell>
   );

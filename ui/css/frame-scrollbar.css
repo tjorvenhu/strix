@@ -42,6 +42,11 @@
   background-clip: content-box;
 }
 
+/* In der Leiste nur, solange der Zeiger dort ist. */
+.shell-sidebar__content:not(:hover, :focus-within)::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+
 ::-webkit-scrollbar-thumb:hover {
   background-color: var(--text-tertiary, #8e8a83);
 }

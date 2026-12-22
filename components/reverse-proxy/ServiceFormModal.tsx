@@ -1202,7 +1202,7 @@ export default function ServiceFormModal({
         <div className="form-wizard-titles">
           <h2 className="modal-title">
             {simple ? t('Ziel anlegen') : t(edit ? KIND_TITLES[kind].edit : KIND_TITLES[kind].create)}
-            {editingId && <span className="modal-subject">{editingId}</span>}
+            {edit && <span className="modal-subject">{edit.service.domains[0] ?? editingId}</span>}
             {template && <span className="modal-subject">{t('Kopie von {name}', { name: template.domains[0] ?? template.id })}</span>}
           </h2>
           <p className="form-wizard-sub">{t(KIND_HEAD[kind].sub)}</p>

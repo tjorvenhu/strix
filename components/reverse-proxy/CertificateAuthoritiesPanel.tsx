@@ -15,6 +15,7 @@ import { SkeletonRows } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { subscribeRunFinished } from '@/components/runs/runs';
 import { MISSING, formatDate } from '@/lib/i18n';
+import { useTargetNames } from './useTargetNames';
 import { useT } from '@/lib/i18n/react';
 import CertificateAuthorityDialog, { type AuthorityBody } from './CertificateAuthorityDialog';
 // Nur Typen: die Datei dahinter erreicht `lib/ssh`.
@@ -42,6 +43,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
+  const nameOf = useTargetNames();
   // Stündlich genügt: daran hängt nur, ob „läuft bald ab" oder „abgelaufen" dasteht.
   const now = useNow(60 * 60 * 1000);
 
@@ -155,7 +157,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
       ca.usedBy.map((user, index) => (
         // Das Komma hängt am Namen davor: so beginnt nach einem Umbruch keine Zeile mit ihm.
         <span key={user.id}>
-          {user.slug ? <Link href={`/reverse-proxy/${user.slug}?dienst=${encodeURIComponent(user.id)}`}>{user.id}</Link> : user.id}
+          {user.slug ? <Link href={`/reverse-proxy/${user.slug}?dienst=${encodeURIComponent(user.id)}`}>{nameOf(user.id)}</Link> : nameOf(user.id)}
           {index < ca.usedBy.length - 1 && ', '}
         </span>
       ))

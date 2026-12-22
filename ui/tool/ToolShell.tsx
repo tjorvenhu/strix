@@ -7,6 +7,7 @@ import { ToastProvider } from "./Toast"
 import { ConfirmProvider } from "./ConfirmDialog"
 import { ExitLayer } from "./ExitLayer"
 import { FlowLayer } from "./FlowLayer"
+import { FoldLayer } from "./FoldLayer"
 import { dropWarm, pageOpened, rememberRequest, takeWarm, warmPage } from "./warmRequests"
 import { useT } from "@/lib/i18n/react"
 
@@ -181,6 +182,7 @@ export function ToolShell<S extends ToolSession>({
           </ShellFrame>
           <ExitLayer />
           <FlowLayer />
+          <FoldLayer />
         </ConfirmProvider>
       </ToastProvider>
     </ToolContext.Provider>
