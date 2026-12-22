@@ -129,6 +129,7 @@ has HAProxy check it, reloads and fetches the certificates.
 - Statistics: requests, status codes, response times, countries, plus CrowdSec
 - History of every operation with its steps
 - The HAProxy and CrowdSec logs in your browser, with search and filters
+- Versions of `haproxy.cfg`: the last 50 states, compare with today, restore
 - Audit log: who changed what and when, with filters and export (CSV, JSON Lines)
 - Audit log forwarding to a SIEM: syslog (UDP, TCP, TLS) and HTTP, for example Splunk HEC
 - Tyto updates on click or automatically, with tested versions of HAProxy, acme.sh and CrowdSec

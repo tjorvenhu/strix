@@ -25,6 +25,8 @@ const state = vi.hoisted(() => ({
   /** Was das Einsetzen des Datenteils ergibt, und womit es gerufen wurde. */
   dataResult: null as unknown,
   dataCalls: [] as unknown[],
+  /** Wann der Stand als Fassung festgehalten wurde. */
+  captures: [] as string[],
 }));
 
 vi.mock('@/lib/sync/store', () => ({
@@ -84,6 +86,16 @@ vi.mock('@/lib/sync/node', () => ({
 vi.mock('@/lib/haproxy/provision', () => ({
   withProxyLockLocal: vi.fn(async (_id: string, fn: () => Promise<unknown>) => fn()),
 }));
+vi.mock('@/lib/haproxy/config-version-store', () => ({
+  withConfigOrigin: async (origin: { cause: string; by: string }, fn: () => Promise<unknown>) => {
+    state.captures.push(`${origin.cause} ${origin.by}`);
+    return fn();
+  },
+  captureConfig: vi.fn(async (_ssh: unknown, moment: string) => {
+    state.captures.push(moment);
+    return true;
+  }),
+}));
 vi.mock('@/lib/audit', () => ({
   logAudit: vi.fn(async (entry: { action: string; details: string }) => {
     state.audits.push({ action: entry.action, details: entry.details });
@@ -94,6 +106,7 @@ vi.mock('@/lib/crowdsec/paths', () => ({ crowdsecInstalled: () => false }));
 vi.mock('@/lib/ssh', () => ({ sshExec: vi.fn() }));
 
 const { acceptBundle, currentApply } = await import('@/lib/sync/apply');
+const { applyUnpacked } = await import('@/lib/sync/apply-core');
 
 function bundle(seq: number, sender = PRIMARY, data: SyncData | null = null): Buffer {
   const content = Buffer.from('global\n');
@@ -129,6 +142,8 @@ beforeEach(async () => {
   state.release = null;
   state.dataResult = DATA_OK;
   state.dataCalls = [];
+  state.captures = [];
+  vi.mocked(applyUnpacked).mockClear();
 });
 
 describe('ein Paket annehmen', () => {
@@ -150,9 +165,12 @@ describe('ein Paket annehmen', () => {
     const answer = await acceptBundle(bundle(100));
     expect(answer).toMatchObject({ ok: true, accepted: true });
     expect(currentApply()).toMatchObject({ seq: 100, state: 'running' });
+    // Vorher wird der bisherige Stand festgehalten, erst dann beginnt das Anwenden.
+    await vi.waitFor(() => expect(applyUnpacked).toHaveBeenCalledTimes(1));
     state.release();
     await settled();
     expect(currentApply()).toMatchObject({ state: 'success' });
+    expect(state.captures).toEqual(['before', 'sync proxy01', 'after']);
   });
 
   it('merkt sich nach einem gescheiterten Anwenden keinen neuen Stand', async () => {
@@ -164,6 +182,8 @@ describe('ein Paket annehmen', () => {
     expect(state.settings.primary).toBeNull();
     expect(state.runs[0]).toMatchObject({ status: 'error' });
     expect(state.audits.map((entry) => entry.action)).toEqual(['sync_apply_failed']);
+    // Der Tausch ist zurückgenommen: es gibt keinen neuen Stand.
+    expect(state.captures).toEqual(['before']);
   });
 });
 

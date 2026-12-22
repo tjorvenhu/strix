@@ -41,6 +41,7 @@ export const INDEXES: Record<string, string[]> = {
   [COLLECTIONS.TWO_FACTOR]: ['userId'],
   [COLLECTIONS.AUDIT_LOGS]: ['timestamp'],
   [COLLECTIONS.HAPROXY_RUNS]: ['status', 'startedAt', 'serviceId'],
+  [COLLECTIONS.HAPROXY_VERSIONS]: ['savedAt', 'sha256'],
   [COLLECTIONS.HAPROXY_METRICS]: ['collectedAt', 'scope'],
   [COLLECTIONS.SERVICE_TOKENS]: ['tokenHash'],
   [COLLECTIONS.UPDATE_RUNS]: ['startedAt', 'status'],

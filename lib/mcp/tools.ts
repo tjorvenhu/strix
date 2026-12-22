@@ -109,6 +109,7 @@ import {
   readErrorPageRows,
   redeployErrorPages,
 } from '../haproxy/maintenance-actions';
+import { getConfigVersionDiff, listConfigVersions, startConfigRestore } from '../haproxy/config-versions';
 import { readHaproxyLog } from '../haproxy/log-read';
 import { LOG_FILTERS } from '../haproxy/log-view';
 import { AUDIT_ACTOR_TYPES, AUDIT_PAGE_MAX, readAuditLog, readAuditQuery } from '../audit-log/read';
@@ -1374,6 +1375,43 @@ export const TOOLS: ToolDefinition[] = [
     input: { ids: z.array(z.string()).min(1).max(200).describe('ids from get_base_config_diff.') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     run: (args, ctx) => applyBaseConfig({ ids: args.ids }, auditActor(ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'list_config_versions',
+    title: 'Configuration versions',
+    description:
+      'The stored versions of haproxy.cfg, newest first (at most 50, one per distinct content). Each has an id, savedAt, cause ' +
+      '(the run action, or base-config, sync, manual = edited outside Tyto, initial = state before the first version), by, subject, runId and sha256. ' +
+      'current=true is what haproxy.cfg contains now. changedOutside=true: the file was edited by hand since the newest version. The text itself is never returned.',
+    input: {},
+    annotations: READ_ONLY,
+    run: () => listConfigVersions(),
+  }),
+
+  defineTool({
+    name: 'get_config_version_diff',
+    title: 'Compare configuration version',
+    description:
+      'Line diff from the current haproxy.cfg to a stored version, i.e. what restore_config_version would do: added lines come back, removed lines disappear. ' +
+      'Password hashes, keys and tokens are masked as ***; a changed secret shows as a removed and an added line that look alike.',
+    input: { id: z.string().describe('id from list_config_versions.') },
+    annotations: READ_ONLY,
+    run: (args) => getConfigVersionDiff(args.id),
+  }),
+
+  defineTool({
+    name: 'restore_config_version',
+    title: 'Restore configuration version',
+    description:
+      'Replaces the whole haproxy.cfg with a stored version: every target, forward, scope and setting changed since then is undone. ' +
+      'Look at get_config_version_diff first and only restore when asked to. The current state stays available as a version. ' +
+      'Refused with a reason, without any change, when a certificate, certificate authority or error page it needs is gone, ' +
+      'or when Tyto itself would no longer be reachable. DNS records and certificates are not restored. ' +
+      'Side effects: rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run.',
+    input: { id: z.string().describe('id from list_config_versions.') },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    run: async (args, ctx) => started(await startConfigRestore(args.id, ctx.actor)),
   }),
 
   defineTool({

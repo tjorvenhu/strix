@@ -92,7 +92,9 @@ export type HaproxyAction =
   /** Ein Zertifikat ohne Ziel, etwa die Wildcard aus der Einrichtung. */
   | 'certificate'
   /** Mehrere Einträge aus einer fremden Konfiguration (`import-run.ts`). */
-  | 'import';
+  | 'import'
+  /** Eine ältere Fassung von `haproxy.cfg` zurückholen (`config-versions.ts`). */
+  | 'version-restore';
 
 export type HaproxyPhase =
   /** Wartet am Lock des Proxys, bis der Vorgang davor fertig ist. */
@@ -129,6 +131,35 @@ export interface HaproxyRun extends DbDoc {
   triggeredBy: string | null;
   triggeredByTokenId: string | null;
   acknowledged: boolean | null;
+}
+
+/** Woher eine Fassung von `haproxy.cfg` stammt. */
+export type ConfigVersionCause =
+  | HaproxyAction
+  /** Übernommene Zeilen der Grundkonfiguration, synchron und ohne Lauf. */
+  | 'base-config'
+  /** Vom Hauptknoten gekommen (`lib/sync/apply.ts`). */
+  | 'sync'
+  /** Außerhalb von Tyto geändert, vor dem nächsten Schreiben festgehalten. */
+  | 'manual'
+  /** Der Stand vor der ersten Fassung. */
+  | 'initial';
+
+/** Ein Stand von `haproxy.cfg` (`lib/haproxy/config-version-store.ts`). Je Inhalt eine Zeile. */
+export interface HaproxyConfigVersion extends DbDoc {
+  /** Wann der Stand zuletzt eingesetzt oder festgehalten wurde. Das erste Mal sagt `$createdAt`. */
+  savedAt: string;
+  cause: ConfigVersionCause;
+  /** Konto, Name des API-Keys oder Hauptknoten. `null`: unbekannt (von Hand). */
+  by: string | null;
+  /** Worum es ging, wie `serviceId` am Lauf. */
+  subject: string | null;
+  /** Der Lauf in `haproxy_runs`. Läufe werden früher aufgeräumt als Fassungen. */
+  runId: string | null;
+  sha256: string;
+  lines: number;
+  /** Der Text, gepackt und verschlüsselt. Nie ausliefern: darin stehen Hashes und Schlüssel. */
+  content: string;
 }
 
 export interface AuditLog extends DbDoc {
@@ -508,6 +539,7 @@ export const COLLECTIONS = {
   AUDIT_SETTINGS: 'audit_settings',
   AUDIT_FORWARD_STATE: 'audit_forward_state',
   HAPROXY_RUNS: 'haproxy_runs',
+  HAPROXY_VERSIONS: 'haproxy_versions',
   HAPROXY_METRICS: 'haproxy_metrics',
   GEOIP_TABLE: 'geoip_table',
   PAGE_DESIGN: 'page_design',

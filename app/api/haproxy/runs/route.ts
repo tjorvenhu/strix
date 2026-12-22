@@ -21,6 +21,7 @@ const ACTIONS: HaproxyAction[] = [
   'stream-delete',
   'certificate',
   'import',
+  'version-restore',
 ];
 
 /**

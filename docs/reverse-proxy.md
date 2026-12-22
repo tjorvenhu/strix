@@ -2798,14 +2798,78 @@ mit Mail wie bei jedem anderen. Die Seite verfolgt den Lauf über
 `/api/haproxy/runs/[id]` und verlinkt in die Historie.
 
 
+### Fassungen der Konfiguration: `lib/haproxy/config-versions.ts`
+
+Nach jedem gelungenen Schreiben an `haproxy.cfg` speichert Tyto den Stand als
+Fassung. Unter „Logs", Reiter „Fassungen" (`?ansicht=fassungen`) steht die
+Liste, je Fassung der Unterschied zu heute und „Zurückholen". Die Datei bleibt
+die Wahrheit: gelesen und gerechnet wird weiter nur aus ihr, die Fassungen sind
+Historie.
+
+| Datei | Wofür |
+|---|---|
+| `config-version-store.ts` | Collection `haproxy_versions`: festhalten, begrenzen, verschlüsseln |
+| `config-versions.ts` | auflisten, vergleichen, zurückholen, für Oberfläche, API und MCP |
+| `config-version-check.ts` | worauf eine Fassung zeigt, und was davon fehlt (rein) |
+| `line-diff.ts` | zeilenweiser Unterschied (rein) |
+| `config-secrets.ts` | Hashes und Schlüssel ausblenden (rein) |
+
+- **Festgehalten wird in `installAndReload`**, der einen Stelle, die jeder
+  Schreibweg nimmt, und dort zweimal. Vor dem Backup der Stand, der gleich
+  ersetzt wird: ist er nicht die neueste Fassung, hat ihn jemand außerhalb von
+  Tyto geändert, und er bekommt eine eigene Fassung (`manual`). Nach dem
+  gelungenen Reload der neue Stand. Scheitert der Reload, entsteht keine
+  Fassung: der Stand hat nie gegolten.
+- **Wer und welcher Vorgang** kommt über `withConfigOrigin` (ein
+  `AsyncLocalStorage`) vom Aufrufer: `runner.ts` setzt es für jeden Lauf,
+  `maintenance-actions.ts` für die Grundkonfiguration, `lib/sync/apply.ts` für
+  den Abgleich. **Ein neuer Aufrufer, der ohne Lauf schreibt, muss es auch
+  setzen.** Ohne das steht „Fassung nicht gespeichert" in den Schritten.
+- **Je Inhalt eine Zeile** (Prüfsumme). Kommt ein Stand wieder, rückt seine
+  Zeile nach vorn. Wann es ihn zum ersten Mal gab, sagt `$createdAt`. Es bleiben
+  die letzten 50 (`VERSIONS_KEEP`).
+- **Der Text liegt gepackt und verschlüsselt in der Datenbank** (`lib/crypto.ts`)
+  und geht nie in Lauf, Audit oder Log. Hinaus geht nur der Unterschied, mit
+  `***` statt Hashes, Cookie-Werten, Passwörtern und Keys, auch in der
+  Oberfläche. Verglichen wird vor dem Ausblenden: ein geändertes Passwort steht
+  als zwei gleich aussehende Zeilen da, nicht als „kein Unterschied". Wer eine
+  neue Zeile mit einem Geheimnis in die Datei schreibt, ergänzt
+  `config-secrets.ts` samt Test.
+- **Ein Fehler beim Speichern hält keinen Vorgang auf.** Das Backup neben der
+  Datei gibt es weiterhin, der Schritt sagt es, der Grund steht im Log.
+- **Der Unterschied läuft von heute zur Fassung**, also in der Richtung des
+  Zurückholens. `base-config-diff.ts` taugt dafür nicht: es vergleicht
+  Direktiven ohne Reihenfolge und Kommentare.
+
+**Zurückholen ist ein gewöhnlicher Lauf** (`version-restore`, `restoreConfig` in
+`provision.ts`): Lock, Prüfsumme, `haproxy -c` neben der gültigen Datei, Backup,
+Reload, bei Fehler zurück. Vorher wird abgelehnt (`409`, nichts geändert), wenn
+
+- die Fassung eine Datei unter `/etc/haproxy` nennt, die es nicht mehr gibt
+  (Zertifikat, CA, Fehlerseite, andere). Seiten der Passwortsperre, Länderlisten
+  und die Dateien von CrowdSec schreibt der Vorgang selbst; für die Länderlisten
+  muss die GeoIP-Tabelle da sein,
+- eine Domain zurückkäme, für die im Ordner `certs` kein gültiges Zertifikat
+  liegt. `haproxy -c` sagt dazu nichts, und mit `strict-sni` käme keine
+  Verbindung zustande,
+- die Oberfläche von Tyto nicht mehr am selben Backend landete
+  (`refuseSurfaceLoss` in `protected.ts`: verglichen wird das Backend, denn in
+  einer alten Fassung kann eine Wildcard dieselbe Domain bedienen),
+- der alte Zugriffsschutz den träfe, der gerade zurückholt (`lockoutReason`),
+- die Fassung CrowdSec benutzt und es hier nicht eingeschaltet ist,
+- dieser Knoten ein Folgeknoten ist.
+
+**Was nicht mitkommt:** Zertifikate, DNS-Einträge, Fehlerseiten und alles andere,
+was nicht in `haproxy.cfg` steht.
+
 ### Die Logs: `/reverse-proxy/logs`
 
-Zwei Reiter, zwei Quellen. **„Vorgänge"** ist die Historie dessen, was Tyto an
+Je Quelle ein Reiter. „Fassungen" steht im Abschnitt davor. **„Vorgänge"** ist die Historie dessen, was Tyto an
 der Konfiguration geändert hat (`haproxy_runs`, `GET /api/haproxy/runs`).
 **„HAProxy-Log"** ist, was HAProxy selbst schreibt: jede Anfrage und jede
 Meldung des Prozesses (`GET /api/haproxy/log`). Der Reiter steht in der Adresse
 (`?ansicht=haproxy`). Die Seite liegt in `app/(app)/reverse-proxy/logs/`
-(`page.tsx` mit den Reitern, `RunsView.tsx`, `HaproxyLogView.tsx`), ihr CSS in
+(`page.tsx` mit den Reitern, `RunsView.tsx`, `VersionsView.tsx`, `HaproxyLogView.tsx`), ihr CSS in
 `app/logs.css`, das `tests/ui/css-classes.test.ts` über `PAGE_CSS` mitliest.
 
 - **Kein seitliches Scrollen.** Beide Tabellen haben `table-layout: fixed`,

@@ -47,12 +47,15 @@ import {
   updateScopes,
   issueCertificate,
   isLocalCrowdsecRemoval,
+  restoreConfig,
   type ProvisionStep,
   type ProvisionReporter,
 } from './provision';
 import { assertProxyWritable } from '../sync/role';
 import { runImport, describeImport, importAuditDetails, type ImportPlan } from './import-run';
 import { ensureProxyRecords, removeProxyRecords } from '../dns/sync';
+import { withConfigOrigin } from './config-version-store';
+import { formatDateTime } from '../i18n/format';
 import { msgid } from '../i18n/translate';
 import type { ChallengeChoice } from './challenge';
 import type { SurfaceProtection } from './protected';
@@ -104,8 +107,8 @@ interface RunOptions {
   challenge?: ChallengeChoice;
   /**
    * Die Adresse von Tyto: das Ziel, über das die Oberfläche läuft, und seine
-   * Gruppe bleiben stehen (`protected.ts`). Pflicht bei `delete`, `update` und
-   * `scope-remove`.
+   * Gruppe bleiben stehen (`protected.ts`). Pflicht bei `delete`, `update`,
+   * `scope-remove` und `version-restore`.
    *
    * Wie die Art der Installation löst die Route sie aus den Einstellungen auf.
    * Geprüft wird im Lauf noch einmal, nicht nur in der Vorabprüfung: dazwischen
@@ -138,6 +141,13 @@ interface RunOptions {
   settings?: GlobalSettingsInput;
   /** Die Einträge eines Imports (`import-run.ts`). Nur bei `action: 'import'`. */
   importPlan?: ImportPlan;
+  /**
+   * Die Fassung, die zurückkommt. Nur bei `action: 'version-restore'`. Der Text
+   * reist mit, statt im Lauf gelesen zu werden: bis der an der Reihe ist, kann
+   * die Fassung aus den letzten 50 gefallen sein. Er steht nie in der Zeile des
+   * Laufs und nie im Audit, denn er trägt Hashes und Schlüssel.
+   */
+  restore?: { savedAt: string; text: string };
   actor: HaproxyActor;
 }
 
@@ -149,6 +159,7 @@ interface RunOptions {
  * eine Zeile, die nur 8000 nennt, verschwiege den halben Eintrag.
  */
 function describe(opts: RunOptions): { domains: string | null; targets: string | null } {
+  if (opts.restore) return { domains: null, targets: restoredVersion(opts.restore.savedAt) };
   if (opts.importPlan) return describeImport(opts.importPlan);
   if (opts.action === 'scope-add' || opts.action === 'scope-remove') {
     // Eine Gruppe hat weder Domains noch Ziele. Der Name steht in `serviceId`.
@@ -201,6 +212,11 @@ function describe(opts: RunOptions): { domains: string | null; targets: string |
   };
 }
 
+/** Historie und Audit bleiben deutsch, wie sie geschrieben wurden (docs/i18n.md). */
+function restoredVersion(savedAt: string): string {
+  return `Fassung vom ${formatDateTime('de', savedAt)}`;
+}
+
 /** Der neue Name, wenn dieser Vorgang einer ist, der umbenennt. `serviceId`
  *  trägt bei jedem Vorgang die ALTE Kennung, unter der der Eintrag stand, als
  *  er begann — bei einer TCP-Weiterleitung genauso wie bei einem Dienst. */
@@ -221,6 +237,7 @@ const AUDIT_ACTIONS: Record<HaproxyAction, { ok: AuditAction; failed: AuditActio
   'stream-delete': { ok: 'haproxy_stream_deleted', failed: 'haproxy_stream_delete_failed' },
   certificate: { ok: 'haproxy_certificate_issued', failed: 'haproxy_certificate_failed' },
   import: { ok: 'haproxy_import_completed', failed: 'haproxy_import_failed' },
+  'version-restore': { ok: 'haproxy_version_restored', failed: 'haproxy_version_failed' },
 };
 
 /**
@@ -243,6 +260,7 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
   const { serviceId, input } = opts;
   const suffix = failure ? `, fehlgeschlagen: ${failure}` : '';
   if (opts.importPlan) return importAuditDetails(opts.importPlan, failure);
+  if (opts.restore) return `haproxy.cfg: ${restoredVersion(opts.restore.savedAt)} zurückgeholt${suffix}`;
   if (opts.action === 'scope-add' || opts.action === 'scope-remove') {
     const what = opts.action === 'scope-add' ? 'angelegt' : 'entfernt';
     return `Gruppe "${serviceId}" ${what}${suffix}`;
@@ -287,7 +305,7 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
  * keine Zeile in der Historie.
  */
 /** Vorgänge, nach denen sich die Anwendungen der Ziele geändert haben können. */
-const APP_SYNC_ACTIONS = new Set<HaproxyAction>(['create', 'update', 'delete', 'import', 'scope-remove']);
+const APP_SYNC_ACTIONS = new Set<HaproxyAction>(['create', 'update', 'delete', 'import', 'scope-remove', 'version-restore']);
 
 export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
   const { server, action, serviceId, input, actor } = opts;
@@ -376,8 +394,12 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
     }
 
     try {
-      const result =
-        action === 'scope-add'
+      // Die Fassung, die dabei entsteht, trägt Vorgang, Auslöser und Lauf.
+      const origin = { cause: action, by: actor.email, subject: serviceId, runId };
+      const result = await withConfigOrigin(origin, async () =>
+        action === 'version-restore'
+          ? await restoreConfig(server, opts.restore!.text, protectionOf(opts), reporter)
+          : action === 'scope-add'
           ? await updateScopes(server, serviceId, { action: 'add' }, reporter)
           : action === 'scope-remove'
           ? await updateScopes(
@@ -409,7 +431,8 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
                   protectionOf(opts),
                   reporter
                 )
-              : await createService(server, input!, challengeOf(opts), reporter);
+              : await createService(server, input!, challengeOf(opts), reporter)
+      );
       steps = [...prefix, ...result.steps];
     } catch (err) {
       // Alles, was die Vorabprüfung nicht sehen konnte, weil es erst zwischen

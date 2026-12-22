@@ -125,6 +125,7 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 - Statistik: Anfragen, Statuscodes, Antwortzeiten, Länder, dazu die von CrowdSec
 - Historie jedes Vorgangs mit seinen Schritten
 - Die Logs von HAProxy und CrowdSec im Browser, mit Suche und Filter
+- Fassungen der `haproxy.cfg`: die letzten 50 Stände, Unterschied zu heute, Zurückholen
 - Protokoll: wer was wann geändert hat, mit Filter und Export (CSV, JSON Lines)
 - Weiterleitung des Protokolls an ein SIEM: Syslog (UDP, TCP, TLS) und HTTP, etwa Splunk HEC
 - Updates von Tyto auf Klick oder selbsttätig, mit geprüften Fassungen von HAProxy, acme.sh und CrowdSec

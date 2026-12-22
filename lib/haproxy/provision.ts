@@ -168,6 +168,7 @@ import {
 import {
   surfaceTarget,
   refuseSurfaceDelete,
+  refuseSurfaceLoss,
   refuseSurfaceUpdate,
   refuseSurfaceScopeRemoval,
   refuseSurfaceScopeEntry,
@@ -176,6 +177,8 @@ import {
 import type { Server, HaproxyPhase } from '../types';
 import { assertProxyWritable, isReplica } from '../sync/role';
 import { explainAcmeFailure } from './acme-errors';
+import { captureConfig } from './config-version-store';
+import { domainsWithoutCertificate, missingFilesMessage, referencedFiles } from './config-version-check';
 
 /**
  * HAProxy neu laden. Das Kommando kommt aus `bin/hapm-ctl.mjs`: es lädt über
@@ -1258,6 +1261,18 @@ async function installAndReload(
     }
   }
 
+  // Fassungen (docs/reverse-proxy.md): erst der Stand, der gleich ersetzt wird,
+  // falls ihn jemand von Hand geändert hat, nach dem Reload der neue.
+  const versions = async (moment: 'before' | 'after') => {
+    if (await captureConfig(ssh, moment)) return;
+    await steps.push({
+      label: msgid('Fassung nicht gespeichert'),
+      ok: true,
+      detail: msgid('Der Stand fehlt unter Logs, Fassungen. Der Grund steht im Log von Tyto.'),
+    });
+  };
+  await versions('before');
+
   const backup = `${HAPROXY_CFG}.backup-${stamp()}`;
   const copy = await sshExec(ssh, buildCommand(['cp', '-a', HAPROXY_CFG, backup]), SHORT_MS);
   if (copy.code !== 0) {
@@ -1286,6 +1301,7 @@ async function installAndReload(
 
   await steps.push({ label: msgid('Konfiguration eingesetzt und HAProxy neu geladen'), ok: true });
   await sshExec(ssh, buildCommand(['rm', '-f', STAGING_CFG]), SHORT_MS).catch(() => null);
+  await versions('after');
   await pruneBackups(ssh, steps);
   return true;
 }
@@ -3354,5 +3370,100 @@ export async function updateErrorPages(
     await rememberWrittenPages(written.map((path) => ({ path, content: contents.get(path)! })));
 
     return { steps, entries: await probeErrorPages(ssh, probe.raw), written, skipped };
+  });
+}
+
+/* ── Eine ältere Fassung zurückholen ──
+ *
+ * Die ganze Datei auf einmal, sonst ein Vorgang wie jeder andere: Lock,
+ * Prüfsumme, `haproxy -c` neben der gültigen Datei, Backup, Reload, Rollback
+ * (`writeStreamConfig`). Was daneben liegt (Zertifikate, Fehlerseiten,
+ * Zertifizierungsstellen), kommt nicht mit zurück. Deshalb wird vorher gefragt,
+ * ob es noch da ist (`config-version-check.ts`). */
+
+/** Wirft, wenn sich mit dieser Fassung heute nicht arbeiten ließe. */
+async function assertRestorable(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  probe: ProxyProbe,
+  text: string,
+  protection: SurfaceProtection
+): Promise<void> {
+  const next = parseHaproxyConfig(text);
+  assertSurfaceKept(refuseSurfaceLoss(probe.services, next, protection));
+  assertCrowdsecAvailable(usesCrowdsec(text), usesCrowdsec(probe.raw));
+
+  const files = referencedFiles(text);
+  if (files.length > 0) {
+    const res = await sshExec(
+      ssh,
+      files.map((file) => `test -e ${shellEscape(file.path)} && echo ja || echo nein`).join('; '),
+      SHORT_MS
+    );
+    const present = res.stdout.split('\n').map((line) => line.trim());
+    const missing = missingFilesMessage(files.filter((_, index) => present[index] !== 'ja'));
+    if (missing) throw new ApiError(missing, 409);
+  }
+
+  if (geoBlockCountries(text).length > 0 && !(await geoipTable())) {
+    throw new ApiError(
+      msg(
+        'Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Reverse-Proxy, Einstellungen holen. Es wurde nichts geändert.'
+      ),
+      409
+    );
+  }
+
+  // Nur, wenn HAProxy den Ordner lädt, den Tyto füllt. Nicht lesbar heißt unbekannt, nicht „keins da".
+  if (!files.some((file) => file.path === HAPROXY_CERT_DIR)) return;
+  const listing = await probeListing(ssh);
+  if (!listing) return;
+  const valid = uploadedCertificates(listing, []).filter((cert) => cert.notAfter !== null && Date.parse(cert.notAfter) > Date.now());
+  const uncovered = domainsWithoutCertificate(next, probe.services, valid.map((cert) => cert.domains));
+  if (uncovered.length > 0) {
+    throw new ApiError(
+      msg(
+        'Mit dieser Fassung kämen Domains zurück, für die es kein gültiges Zertifikat mehr gibt: {domains}. Stellen Sie es unter Zertifikate aus und holen Sie die Fassung danach zurück. Es wurde nichts geändert.',
+        { domains: uncovered.join(', ') }
+      ),
+      409
+    );
+  }
+}
+
+function digestOf(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+export async function precheckRestore(server: Server, text: string, protection: SurfaceProtection): Promise<void> {
+  const probe = await readableProbe(server);
+  if (digestOf(text) === probe.digest) {
+    throw new ApiError(msg('Diese Fassung ist der heutige Stand. Es gibt nichts zurückzuholen.'), 409);
+  }
+  await assertRestorable(await getSSHConfig(server), probe, text, protection);
+}
+
+export async function restoreConfig(
+  server: Server,
+  text: string,
+  protection: SurfaceProtection,
+  reporter?: ProvisionReporter
+): Promise<ProvisionResult> {
+  return withProxyLock(server.$id, reporter, async () => {
+    const steps = new StepLog(reporter);
+    await steps.phase('preflight');
+
+    const ssh = await getSSHConfig(server);
+    const probe = await readableProbe(server);
+    if (digestOf(text) === probe.digest) {
+      await steps.push({
+        label: msgid('Keine Änderung'),
+        ok: true,
+        detail: msgid('Die Konfiguration steht bereits so da. Es wurde nichts geschrieben.'),
+      });
+      return { steps: steps.steps };
+    }
+    // Noch einmal unter dem Lock: seit der Vorabprüfung kann etwas entfernt worden sein.
+    await assertRestorable(ssh, probe, text, protection);
+    return writeStreamConfig(text, probe.digest, ssh, steps);
   });
 }

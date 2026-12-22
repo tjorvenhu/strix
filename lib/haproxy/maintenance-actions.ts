@@ -19,6 +19,7 @@ import type { Locale } from '../i18n';
 import { logAudit } from '../audit';
 import { LOCAL_SERVER_ID, localServer } from '../helpers';
 import { getProxyServer, readBaseConfigDiff, readErrorPages, updateBaseConfig } from './provision';
+import { withConfigOrigin } from './config-version-store';
 import { applyPageDesign } from './page-design-apply';
 import { loadPageDesign } from './page-design-store';
 import type { BaseConfigDiff } from './base-config-diff';
@@ -88,7 +89,10 @@ export async function applyBaseConfig(body: { serverId?: unknown; ids?: unknown 
   }
 
   const server = await getProxyServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
-  const result = await updateBaseConfig(server, ids as string[]);
+  const result = await withConfigOrigin(
+    { cause: 'base-config', by: actor.userEmail, subject: null, runId: null },
+    () => updateBaseConfig(server, ids as string[])
+  );
   const failed = result.steps.find((step) => !step.ok);
 
   await logAudit({

@@ -95,6 +95,9 @@ const more = vi.hoisted(() => ({
   crowdsecRules: vi.fn(),
   changeRules: vi.fn(async () => ({})),
   setCrowdsecEnabled: vi.fn(async () => ({})),
+  listConfigVersions: vi.fn(async () => ({ versions: [], keep: 50, changedOutside: null })),
+  getConfigVersionDiff: vi.fn(async () => ({})),
+  startConfigRestore: vi.fn(async () => ({ runId: 'v1', serverId: 'local', versionId: 'x' })),
 }));
 
 vi.mock('@/lib/updates/actions', () => ({
@@ -138,6 +141,11 @@ vi.mock('@/lib/haproxy/maintenance-actions', () => ({
   applyBaseConfig: more.applyBaseConfig,
   readErrorPageRows: more.readErrorPageRows,
   redeployErrorPages: more.redeployErrorPages,
+}));
+vi.mock('@/lib/haproxy/config-versions', () => ({
+  listConfigVersions: more.listConfigVersions,
+  getConfigVersionDiff: more.getConfigVersionDiff,
+  startConfigRestore: more.startConfigRestore,
 }));
 vi.mock('@/lib/haproxy/log-read', () => ({ readHaproxyLog: more.readHaproxyLog }));
 vi.mock('@/lib/system/haproxy-container', () => ({
@@ -217,6 +225,7 @@ const OTHER_WRITING = [
   'upload_certificate_authority',
   'delete_certificate_authority',
   'apply_base_config',
+  'restore_config_version',
   'redeploy_error_pages',
   'refresh_geoip',
   'set_geoip_auto_refresh',
@@ -399,6 +408,7 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     ['upload_certificate_authority', { name: 'intern-root', certificate: 'PEM' }, 'saveCertificateAuthority', ctx.t],
     ['delete_certificate_authority', { name: 'intern-root' }, 'removeCertificateAuthority', auditActor],
     ['apply_base_config', { ids: ['global|missing|x'] }, 'applyBaseConfig', auditActor],
+    ['restore_config_version', { id: 'x' }, 'startConfigRestore', actor],
     ['redeploy_error_pages', {}, 'redeployErrorPages', auditActor],
     ['refresh_geoip', {}, 'refreshGeoipNow', auditActor],
     ['set_geoip_auto_refresh', { autoRefresh: true }, 'changeGeoipAutoRefresh', auditActor],
@@ -449,7 +459,7 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
   });
 
   it('die Werkzeuge mit Neustart oder Überschreiben tragen destructiveHint', () => {
-    for (const name of ['start_update', 'restart_haproxy', 'delete_certificate', 'apply_base_config', 'redeploy_error_pages']) {
+    for (const name of ['start_update', 'restart_haproxy', 'delete_certificate', 'apply_base_config', 'restore_config_version', 'redeploy_error_pages']) {
       expect(tool(name).annotations.destructiveHint, name).toBe(true);
     }
   });

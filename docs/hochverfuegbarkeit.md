@@ -107,6 +107,7 @@ Passwort enden die Sitzungen dieses Kontos auch auf dem Folgeknoten
 | Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `hapm-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
 | Sicherung, Updates, Weiterleitung des Protokolls | Je Knoten eingestellt. |
 | Statistik, Logs, Protokoll, Historie | Je Knoten: jeder zählt, was er selbst ausliefert und tut. |
+| Fassungen von `haproxy.cfg` | Je Knoten. Der Folgeknoten hält jeden übernommenen Stand selbst fest (`sync`), davor auch einen von Hand geänderten. Zurückholen geht nur auf dem Hauptknoten. |
 
 Eine zurückgespielte Sicherung des Hauptknotens bringt die Rolle „Hauptknoten"
 samt eingetragener Folgeknoten mit: danach **als Erstes die Rolle umstellen**.

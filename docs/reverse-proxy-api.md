@@ -145,6 +145,9 @@ Alle unter `/api/internal/haproxy/`.
 | `GET`/`PATCH`/`DELETE /streams/<id>` | einzeln lesen, ändern, entfernen |
 | `GET /runs` | die Historie, gefiltert über `?serviceId=` `?mine=true` |
 | `GET /runs/<id>` | Stand des Vorgangs: `status`, `phase`, `steps` |
+| `GET /versions` | gespeicherte Fassungen von `haproxy.cfg` |
+| `GET /versions/<id>` | eine Fassung und ihr Unterschied zu heute |
+| `POST /versions/<id>/restore` | eine Fassung zurückholen → `{ runId }` |
 | `GET`/`POST`/`DELETE /scopes` | Gruppen |
 | `GET`/`PATCH /settings` | HTTPS-Zeilen und die Admin-Adressliste |
 | `GET /certificates` | was acme.sh führt, samt „benutzt von" |
@@ -488,7 +491,8 @@ type Run = {
   action:
     | 'create' | 'update' | 'delete'
     | 'stream-create' | 'stream-update' | 'stream-delete'
-    | 'settings' | 'scope-add' | 'scope-remove';
+    | 'settings' | 'scope-add' | 'scope-remove'
+    | 'certificate' | 'import' | 'version-restore';
   serviceId: string;
   renamedTo: string | null;
   status: 'running' | 'success' | 'error';
@@ -513,6 +517,54 @@ dieser wartet dahinter und beginnt danach mit `preflight`.
 `triggeredBy`, aber kein `log`. Bei einer TCP-Weiterleitung steht in `domains`
 der Port statt einer Domainliste: nach dem Löschen gibt es nichts mehr, woraus
 sich die Adresse lesen ließe, unter der sie erreichbar war.
+
+### `GET /versions`, `GET /versions/<id>`, `POST /versions/<id>/restore`
+
+Nach jedem Schreiben an `haproxy.cfg` speichert Tyto den Stand, je Inhalt
+einmal, die letzten 50.
+
+```ts
+// GET /versions
+type List = {
+  versions: Version[];            // die neueste zuerst
+  keep: number;                   // 50
+  changedOutside: boolean | null; // true: die Datei wurde seither von Hand geändert
+};
+type Version = {
+  id: string;
+  savedAt: string;                // ISO
+  firstSavedAt: string;           // früher, wenn der Stand wiederkam
+  cause: Run['action'] | 'base-config' | 'sync' | 'manual' | 'initial';
+  by: string | null;              // null: von Hand, unbekannt
+  subject: string | null;         // wie serviceId am Lauf
+  runId: string | null;
+  sha256: string;
+  lines: number;
+  current: boolean;               // steht jetzt in haproxy.cfg
+};
+
+// GET /versions/<id>
+type Diff = {
+  version: Version;
+  diff: {
+    added: number; removed: number;
+    hunks: { kind: 'same' | 'added' | 'removed'; before: number | null; after: number | null; text: string }[][];
+  };
+};
+```
+
+Der Unterschied läuft von heute zur Fassung: `added` käme mit dem Zurückholen
+dazu, `removed` fiele weg. **Hashes, Passwörter und Schlüssel stehen als `***`
+da**, den Text einer Fassung gibt die API nicht heraus. Ist nur ein Geheimnis
+anders, sehen die beiden Zeilen gleich aus.
+
+`POST /versions/<id>/restore` hat keinen Rumpf und antwortet mit
+`{ runId, serverId, versionId }`. Er ersetzt die ganze Datei: jede spätere
+Änderung fällt weg, der heutige Stand bleibt als Fassung stehen. Zertifikate und
+DNS-Einträge kommen nicht zurück. `409` mit Grund und ohne Änderung, wenn etwas
+fehlt, worauf die Fassung zeigt, wenn die Oberfläche von Tyto nicht mehr
+erreichbar wäre, auf einem Folgeknoten und für den heutigen Stand. `404`: die
+Fassung gibt es nicht (mehr).
 
 ### `GET /scopes`, `POST /scopes`, `DELETE /scopes`
 

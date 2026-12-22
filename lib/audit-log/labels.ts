@@ -98,6 +98,8 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   haproxy_error_pages_failed: info('proxy', msgid('Fehlerseiten gescheitert')),
   haproxy_base_config_updated: info('proxy', msgid('Grundkonfiguration geändert')),
   haproxy_base_config_failed: info('proxy', msgid('Grundkonfiguration gescheitert')),
+  haproxy_version_restored: info('proxy', msgid('Fassung der Konfiguration zurückgeholt')),
+  haproxy_version_failed: info('proxy', msgid('Zurückholen einer Fassung gescheitert')),
   geoip_table_updated: info('proxy', msgid('Länder-Tabelle erneuert')),
   geoip_table_reset: info('proxy', msgid('Länder-Tabelle zurückgesetzt')),
   saved_target_created: info('proxy', msgid('Backend-Server hinterlegt')),

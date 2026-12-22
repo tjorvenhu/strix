@@ -755,4 +755,18 @@ export const proxyServer: Dictionary = {
     'The country block needs the GeoIP table. You can fetch it at the top of this page.',
   'Die GeoIP-Tabelle kennt diese Länder nicht: {codes}.':
     'The GeoIP table does not know these countries: {codes}.',
+
+  // Eine ältere Fassung zurückholen
+  "Fassung nicht gespeichert": "Version not saved",
+  "Der Stand fehlt unter Logs, Fassungen. Der Grund steht im Log von Tyto.": "The state is missing under Logs, Versions. The reason is in the Tyto log.",
+  "Diese Fassung ist der heutige Stand. Es gibt nichts zurückzuholen.": "This version is the current state. There is nothing to restore.",
+  "Diese Fassung gibt es nicht mehr. Tyto behält die letzten {count}.": "This version no longer exists. Tyto keeps the last {count}.",
+  "Diese Fassung lässt sich nicht entschlüsseln. Sie wurde mit einem anderen Schlüssel gespeichert.": "This version cannot be decrypted. It was saved with a different key.",
+  "Mit dieser Fassung wäre die Oberfläche von Tyto nicht mehr erreichbar ({url}): das Ziel {id} fehlt darin oder zeigt woanders hin. Es wurde nichts geändert.": "With this version the Tyto interface would no longer be reachable ({url}): the target {id} is missing from it or points somewhere else. Nothing was changed.",
+  "Diese Fassung braucht ein Zertifikat, das es nicht mehr gibt: {files}. Legen Sie es unter Zertifikate wieder an und holen Sie die Fassung danach zurück. Es wurde nichts geändert.": "This version needs a certificate that no longer exists: {files}. Add it again under Certificates, then restore the version. Nothing was changed.",
+  "Diese Fassung braucht eine Zertifizierungsstelle, die nicht mehr hinterlegt ist: {files}. Hinterlegen Sie sie unter Zertifikate, Reiter Zertifizierungsstellen, und holen Sie die Fassung danach zurück. Es wurde nichts geändert.": "This version needs a certificate authority that is no longer stored: {files}. Add it under Certificates, tab Certificate authorities, then restore the version. Nothing was changed.",
+  "Diese Fassung braucht eine Fehlerseite, die es nicht mehr gibt: {files}. Es wurde nichts geändert.": "This version needs an error page that no longer exists: {files}. Nothing was changed.",
+  "Diese Fassung braucht eine Datei in /etc/haproxy, die es nicht mehr gibt: {files}. Es wurde nichts geändert.": "This version needs a file in /etc/haproxy that no longer exists: {files}. Nothing was changed.",
+  "Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Reverse-Proxy, Einstellungen holen. Es wurde nichts geändert.": "This version blocks countries, and the GeoIP table for that is missing. It can be fetched under Reverse proxy, Settings. Nothing was changed.",
+  "Mit dieser Fassung kämen Domains zurück, für die es kein gültiges Zertifikat mehr gibt: {domains}. Stellen Sie es unter Zertifikate aus und holen Sie die Fassung danach zurück. Es wurde nichts geändert.": "This version would bring back domains that no longer have a valid certificate: {domains}. Issue it under Certificates, then restore the version. Nothing was changed.",
 };

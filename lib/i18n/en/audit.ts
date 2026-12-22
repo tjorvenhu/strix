@@ -303,4 +303,8 @@ export const audit: Dictionary = {
   'Was zu tun ist: Unter „Protokoll“, Reiter „Weiterleitung an SIEM“, stehen Rückstand und der letzte Fehler. Eine Testnachricht zeigt, ob der Empfänger wieder antwortet.':
     'What to do: under "Audit log", tab "Forwarding to SIEM", you find the backlog and the last error. A test message shows whether the receiver answers again.',
   'Protokoll ansehen': 'View audit log',
+
+  // Fassungen der Konfiguration
+  "Fassung der Konfiguration zurückgeholt": "Configuration version restored",
+  "Zurückholen einer Fassung gescheitert": "Restoring a configuration version failed",
 };

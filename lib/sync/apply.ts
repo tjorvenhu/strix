@@ -32,6 +32,7 @@ import { buildCommand } from '../shell';
 import { LOCAL_SERVER_ID, getSSHConfig, localServer } from '../helpers';
 import { HAPROXY_CFG } from '../haproxy/config';
 import { withProxyLockLocal } from '../haproxy/provision';
+import { captureConfig, withConfigOrigin } from '../haproxy/config-version-store';
 import { crowdsecInstalled } from '../crowdsec/paths';
 import { msgid } from '../i18n/translate';
 import { localVariant } from './adapt';
@@ -158,8 +159,12 @@ async function runApply(unpacked: Unpacked): Promise<void> {
   let result: Awaited<ReturnType<typeof applyUnpacked>> | null = null;
   let failure: string | null = null;
   try {
-    result = await withProxyLockLocal(LOCAL_SERVER_ID, () =>
-      applyUnpacked(unpacked, {
+    result = await withProxyLockLocal(LOCAL_SERVER_ID, async () => {
+      // Fassungen, wie bei jedem anderen Schreibweg: was hier von Hand geändert
+      // wurde, ersetzt der Abgleich. Ein Fehler dabei hält ihn nicht auf.
+      const ssh = await getSSHConfig(localServer());
+      await captureConfig(ssh, 'before');
+      const outcome = await applyUnpacked(unpacked, {
         dirs: ROOT_DIRS,
         local,
         check: checkConfig,
@@ -168,8 +173,14 @@ async function runApply(unpacked: Unpacked): Promise<void> {
           current.steps.push(step);
           await log.add(step.label, step.ok, step.detail);
         },
-      })
-    );
+      });
+      if (outcome.ok) {
+        await withConfigOrigin({ cause: 'sync', by: meta.sender.name, subject: null, runId: null }, () =>
+          captureConfig(ssh, 'after')
+        );
+      }
+      return outcome;
+    });
     if (!result.ok) {
       const failed = result.steps.find((step) => !step.ok);
       failure = failed ? [failed.label, failed.detail].filter(Boolean).join(': ') : msgid('Der Abgleich nennt keinen Grund.');

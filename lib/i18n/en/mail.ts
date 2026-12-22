@@ -493,4 +493,7 @@ export const mail: Dictionary = {
   "Die helle Fassung des Logos passt nicht zusätzlich in die Seiten. Im dunklen Modus steht deshalb das Logo selbst.": "The light version of the logo does not fit into the pages as well. In dark mode the logo itself is shown.",
   "Tyto wird um {time} Uhr selbsttätig aktualisiert. Unter „Updates“ geht es auch sofort.":
     "Tyto is updated automatically at {time}. Under “Updates” you can do it right away.",
+
+  // Fassungen der Konfiguration
+  "Fassung zurückholen": "Restore version",
 };

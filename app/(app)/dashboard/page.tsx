@@ -82,6 +82,7 @@ const ACTION_LABELS: Record<HaproxyAction, string> = {
   'stream-delete': msgid('TCP entfernt'),
   certificate: msgid('Zertifikat'),
   import: msgid('Import'),
+  'version-restore': msgid('Fassung zurückgeholt'),
 };
 
 const BOOTSTRAP_LABELS: Record<BootstrapState['status'], string> = {

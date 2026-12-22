@@ -68,6 +68,7 @@ const RUN_ACTION_LABELS: Record<HaproxyAction, string> = {
   'stream-delete': msgid('Weiterleitung entfernen'),
   certificate: msgid('Zertifikat ausstellen'),
   import: msgid('Konfiguration importieren'),
+  'version-restore': msgid('Fassung zurückholen'),
 };
 
 export const NOTIFICATION_FOOTER_NOTE = msgid('Welche Ereignisse eine Mail auslösen, steht in Tyto unter „Benachrichtigungen“.');

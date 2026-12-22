@@ -550,6 +550,7 @@ export const RUN_ACTIONS: HaproxyAction[] = [
   'stream-delete',
   'certificate',
   'import',
+  'version-restore',
 ];
 
 export interface RunFilter {

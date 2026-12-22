@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import {
   ScrollText, Eye, RefreshCw, Loader2, Plus, Pencil, Trash2, Settings2, FolderPlus,
-  FolderMinus, Cable, ShieldCheck, FileInput,
+  FolderMinus, Cable, ShieldCheck, FileInput, Undo2,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
@@ -51,7 +51,7 @@ interface RunView {
   triggeredBy: string | null;
 }
 
-const ACTION_LABELS: Record<HaproxyAction, string> = {
+export const ACTION_LABELS: Record<HaproxyAction, string> = {
   create: msgid('Angelegt'),
   update: msgid('Geändert'),
   delete: msgid('Entfernt'),
@@ -66,6 +66,7 @@ const ACTION_LABELS: Record<HaproxyAction, string> = {
   'stream-delete': msgid('TCP entfernt'),
   certificate: msgid('Zertifikat'),
   import: msgid('Import'),
+  'version-restore': msgid('Fassung zurückgeholt'),
 };
 
 const ACTION_ICONS: Record<HaproxyAction, React.ReactNode> = {
@@ -80,6 +81,7 @@ const ACTION_ICONS: Record<HaproxyAction, React.ReactNode> = {
   'stream-delete': <Cable size={14} />,
   certificate: <ShieldCheck size={14} />,
   import: <FileInput size={14} />,
+  'version-restore': <Undo2 size={14} />,
 };
 
 const STATUS_LABELS: Record<RunStatus, string> = {

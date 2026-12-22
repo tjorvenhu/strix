@@ -211,6 +211,54 @@
   .logs-lines tr:hover td { background: none; }
 }
 
+/* ── Fassungen: Tabelle und Unterschied ── */
+.versions-col-state { width: 8rem; }
+.versions-col-actions { width: 20.5rem; }
+
+.versions-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+
+@container (max-width: 860px) {
+  .versions-actions { justify-content: flex-start; margin-top: 0.375rem; }
+
+  /* Links steht zuerst, was der Knopf mit Text tut. */
+  .versions-actions > .btn-icon { order: 1; }
+}
+
+.modal.cfg-diff-modal { max-width: 1040px; }
+
+.cfg-diff-legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  font-size: 0.8125rem; color: var(--text-tertiary);
+}
+
+.cfg-diff-count { font-weight: 600; }
+.cfg-diff-count[data-kind="added"] { color: var(--success); }
+.cfg-diff-count[data-kind="removed"] { color: var(--danger); }
+
+.cfg-diff { font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; font-variant-ligatures: none; }
+
+.cfg-diff-hunk { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.cfg-diff-hunk + .cfg-diff-hunk { margin-top: 12px; }
+
+/* Lange Zeilen brechen um, statt den Dialog seitlich scrollen zu lassen. */
+.cfg-diff-line {
+  display: grid; grid-template-columns: 3.25rem 1rem minmax(0, 1fr); column-gap: 0.5rem;
+  padding-right: 0.75rem; color: var(--text-secondary);
+}
+
+.cfg-diff-line[data-kind="added"] { background: var(--success-light); color: var(--success-fg); }
+.cfg-diff-line[data-kind="removed"] { background: var(--danger-light); color: var(--danger-fg); }
+
+.cfg-diff-number { text-align: right; user-select: none; }
+.cfg-diff-sign { text-align: center; user-select: none; }
+.cfg-diff-text { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.6em; }
+
+@media (max-width: 640px) {
+  .cfg-diff-modal .modal-header, .cfg-diff-modal .modal-body, .cfg-diff-modal .modal-footer { padding-left: 1rem; padding-right: 1rem; }
+
+  .cfg-diff-line { grid-template-columns: 2.25rem 0.75rem minmax(0, 1fr); column-gap: 0.375rem; }
+}
+
 @media (max-width: 640px) {
   .logs-toolbar .form-group { flex: 1 1 100%; }
 

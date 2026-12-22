@@ -26,7 +26,7 @@ export const HAPROXY_PHASES: string[] = [
   'cleanup',
 ];
 
-/** Was nur die Konfiguration ändert: Einstellungen, Gruppen, Weiterleitungen, Import. Kein DNS, kein Zertifikat. */
+/** Was nur die Konfiguration ändert: Einstellungen, Gruppen, Weiterleitungen, Import, eine ältere Fassung. Kein DNS, kein Zertifikat. */
 const CONFIG_PHASES: string[] = ['preflight', 'checking', 'installing'];
 
 /**
@@ -44,6 +44,7 @@ export function haproxyPhases(action: string | null | undefined): string[] {
     case 'stream-update':
     case 'stream-delete':
     case 'import':
+    case 'version-restore':
       return CONFIG_PHASES;
     default:
       return HAPROXY_PHASES;

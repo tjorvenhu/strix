@@ -59,6 +59,8 @@ export type AuditAction =
   | 'haproxy_error_pages_failed'
   | 'haproxy_base_config_updated'
   | 'haproxy_base_config_failed'
+  | 'haproxy_version_restored'
+  | 'haproxy_version_failed'
   | 'geoip_table_updated'
   | 'geoip_table_reset'
   | 'dns_zone_created'

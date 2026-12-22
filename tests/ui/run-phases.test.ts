@@ -8,7 +8,7 @@ import { HAPROXY_PHASES, HAPROXY_PHASE_LABELS, haproxyPhases } from '@/component
  */
 describe('haproxyPhases', () => {
   it('zeigt für Einstellungen, Gruppen, Weiterleitungen und Import nur Lesen, Prüfen, Einsetzen', () => {
-    for (const action of ['settings', 'scope-add', 'scope-remove', 'stream-create', 'stream-update', 'stream-delete', 'import']) {
+    for (const action of ['settings', 'scope-add', 'scope-remove', 'stream-create', 'stream-update', 'stream-delete', 'import', 'version-restore']) {
       expect(haproxyPhases(action), action).toEqual(['preflight', 'checking', 'installing']);
     }
   });

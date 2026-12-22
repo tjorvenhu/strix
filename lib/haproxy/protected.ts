@@ -138,6 +138,42 @@ export function refuseSurfaceUpdate(
   );
 }
 
+/** Was `refuseSurfaceLoss` von einem Ziel wissen muss. */
+export interface SurfaceCandidate {
+  id: string;
+  scope: string | null;
+  domains: string[];
+  servers: { target: string }[];
+  redirect: unknown;
+}
+
+/**
+ * Die Meldung, wenn die Oberfläche mit einer ganzen anderen Konfiguration nicht
+ * mehr über ihre Adresse erreichbar wäre, sonst `null`. Für das Zurückholen
+ * einer Fassung: dort wechselt nicht ein Ziel, sondern jedes.
+ *
+ * Verglichen wird das Backend und nicht nur die Domain. In einer alten Fassung
+ * kann die Domain an einem anderen Ziel hängen (eine Wildcard darüber) oder auf
+ * einen Port zeigen, auf dem Tyto nicht mehr antwortet.
+ */
+export function refuseSurfaceLoss(
+  current: readonly SurfaceCandidate[],
+  next: readonly SurfaceCandidate[],
+  protection: SurfaceProtection
+): Message | null {
+  const surface = surfaceTarget(current, protection);
+  if (!surface) return null;
+  const targets = (services: readonly SurfaceCandidate[], id: string | undefined) =>
+    services.find((service) => service.id === id && !service.redirect)?.servers.map((s) => s.target.toLowerCase()) ?? [];
+  const today = targets(current, surface.serviceId);
+  const then = targets(next, surfaceTarget(next, protection)?.serviceId);
+  if (then.some((target) => today.includes(target))) return null;
+  return msg(
+    'Mit dieser Fassung wäre die Oberfläche von Tyto nicht mehr erreichbar ({url}): das Ziel {id} fehlt darin oder zeigt woanders hin. Es wurde nichts geändert.',
+    { url: surface.url, id: surface.serviceId }
+  );
+}
+
 /** Die Meldung, wenn in dieser Gruppe das Ziel der Oberfläche liegt, sonst `null`. */
 export function refuseSurfaceScopeRemoval(surface: SurfaceTarget | null, scope: string): Message | null {
   if (!surface || surface.scope === null) return null;

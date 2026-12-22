@@ -138,6 +138,8 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `list_certificate_authorities` | lesen | hinterlegte Zertifizierungsstellen für die Prüfung der Ziele, samt „benutzt von" |
 | `upload_certificate_authority`, `delete_certificate_authority` | schreiben | Zertifizierungsstelle hinterlegen oder ersetzen, entfernen |
 | `get_base_config_diff`, `apply_base_config` | lesen, schreiben | Abgleich mit der Grundkonfiguration, Auswahl übernehmen |
+| `list_config_versions`, `get_config_version_diff` | lesen | gespeicherte Fassungen von `haproxy.cfg`, Unterschied einer Fassung zu heute, Hashes und Schlüssel als `***` |
+| `restore_config_version` | schreiben | eine Fassung zurückholen → `runId` |
 | `get_error_pages`, `redeploy_error_pages` | lesen, schreiben | Fehlerseiten, im gespeicherten Design neu schreiben |
 | `get_geoip`, `refresh_geoip`, `set_geoip_auto_refresh` | lesen, schreiben | Länder-Tabelle |
 
@@ -162,6 +164,7 @@ Welche Route zu welchem Werkzeug gehört:
 | Log | `GET haproxy/log` | `get_haproxy_log` |
 | Protokoll | `GET audit` | `list_audit_log` |
 | Grundkonfiguration | `GET`/`POST haproxy/base-config` | `get_base_config_diff`, `apply_base_config` |
+| Fassungen | `GET haproxy/versions`, `GET haproxy/versions/<id>`, `POST haproxy/versions/<id>/restore` | `list_config_versions`, `get_config_version_diff`, `restore_config_version` |
 | Fehlerseiten | `GET`/`POST haproxy/error-pages` | `get_error_pages`, `redeploy_error_pages` |
 | GeoIP | `GET`/`PATCH geoip`, `POST geoip/refresh` | `get_geoip`, `set_geoip_auto_refresh`, `refresh_geoip` |
 
@@ -200,7 +203,8 @@ Jedes Werkzeug ruft eine Funktion, die auch eine Route ruft:
 - Für alles außerhalb des Reverse-Proxys je Bereich eine Datei:
   `lib/updates/actions.ts`, `lib/backup/actions.ts`, `lib/settings-actions.ts`,
   `lib/haproxy/certificate-actions.ts`, `lib/haproxy/maintenance-actions.ts`
-  (Grundkonfiguration, Fehlerseiten), `lib/haproxy/log-read.ts`,
+  (Grundkonfiguration, Fehlerseiten), `lib/haproxy/config-versions.ts`
+  (Fassungen), `lib/haproxy/log-read.ts`,
   `lib/system/haproxy-container.ts`, `lib/geoip/actions.ts`. Die Logik stand in
   den Routen hinter der Oberfläche (`app/api/updates/`, `app/api/backup/`, …);
   sie ist herausgezogen, und die Routen der Oberfläche, die der internen API
@@ -226,6 +230,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 | Bereich | Warum nicht |
 |---|---|
 | Geheimnisse anlegen oder ausgeben: DNS-Tokens (Zonen anbinden, Token tauschen), DNS-Zugangsdaten für Wildcards, SMTP-Passwort, EAB-Schlüssel, Sicherungsschlüssel, API-Keys erzeugen | Ein Geheimnis gehört nicht in den Verlauf eines Sprachmodells und nicht in ein Skript. Gelesen wird nur, ob es gesetzt ist (`smtpPassSet`, bei der Sicherung `encrypted`). Den Sicherungsschlüssel zu entfernen geht aus demselben Grund nicht: danach lägen die Sicherungen wieder im Klartext im Ordner. Zu den Wildcard-Zugangsdaten außerdem [`reverse-proxy-api.md`](reverse-proxy-api.md), „Was es hier bewusst nicht gibt“. |
+| Den Text einer Fassung von `haproxy.cfg` ausgeben | Darin stehen Hashes und Cookie-Werte der Passwortsperren. Den Unterschied zu heute gibt es (`get_config_version_diff`), mit `***` an ihrer Stelle. |
 | Zertifikate hochladen, hochgeladene entfernen | Der private Schlüssel stünde im Rumpf oder im Verlauf. Und was die API nicht hochladen kann, soll sie nicht löschen, weil sie es nicht zurückbringt. Zertifikate von acme.sh entfernen geht (`delete_certificate`), aber nur, wenn kein Ziel sie hält. Zertifizierungsstellen für die Prüfung der Ziele gehen dagegen (`upload_certificate_authority`): in ihrer Datei steht kein Schlüssel, ein privater wird abgelehnt, und ein Key kann ein Ziel ohnehin auf „nicht prüfen" stellen. |
 | Sicherung zurückspielen | Die Oberfläche verlangt dafür das Passwort eines Menschen, und ein Key hat keins. Das Zurückspielen ersetzt die Datenbank samt Konten und API-Keys (der Key, der es auslöst, ist danach womöglich ungültig) und startet Tyto neu. Wer zurückspielt, sieht vorher in der Oberfläche, was im Archiv steht. Sichern, Einstellungen und Läufe gehen. |
 | Adresse von Tyto ändern (Umzug) | Er ändert die Adresse, über die API und MCP selbst erreichbar sind, und löscht alle Passkeys. Den Stand eines laufenden Umzugs liest die API auch nicht: wer ihn liest, gibt das alte Ziel zum Entfernen frei, und das soll das Fenster tun, das umzieht. Die Prüfung einer neuen Domain geht (`check_address`), die aktuelle Adresse steht in `get_settings`. |
