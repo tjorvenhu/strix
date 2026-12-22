@@ -24,10 +24,10 @@ HAProxy, Let's Encrypt und die Grundkonfiguration richtet Tyto selbst ein, Crowd
 
 <p align="center">
   <img src="docs/images/uebersicht.jpg" alt="Die Übersicht von Tyto in Bereichen, mit Kennzahlen zu Zielen, CrowdSec und Zertifikaten" width="49%">
-  <img src="docs/images/crowdsec.jpg" alt="Die Seite CrowdSec mit den Ereignissen der WAF" width="49%">
+  <img src="docs/images/schutzregeln.jpg" alt="Die Schutzregeln: Angriffsmuster, Sperren und Bot-Prüfung" width="49%">
 </p>
 <p align="center">
-  <img src="docs/images/einrichtung-zertifikate.jpg" alt="Der Einrichtungsassistent von Tyto, Schritt Zertifikate" width="49%">
+  <img src="docs/images/ziele.jpg" alt="Alle Ziele in einer Liste, mit Zustand und Schutz" width="49%">
   <img src="docs/images/fehlerseiten.jpg" alt="Die Fehlerseiten in Tyto mit Vorschau" width="49%">
 </p>
 
@@ -56,6 +56,9 @@ HAProxy, Let's Encrypt und die Grundkonfiguration richtet Tyto selbst ein, Crowd
 - [Lizenz](#lizenz)
 
 ## Was ist Tyto?
+
+> Früher hieß dieses Projekt HAPM. Abbild, Container, Ordner und Umgebungsvariablen
+> heißen weiter `hapm`, damit bestehende Installationen ohne Umzug weiterlaufen.
 
 Tyto ist eine Weboberfläche für [HAProxy](https://www.haproxy.org). Es läuft
 als kleiner Docker-Stack auf dem Server, der Ihr Reverse-Proxy sein soll. Sie
@@ -482,10 +485,6 @@ sieben Schritte:
 | **5. E-Mail** | Das SMTP-Konto, über das Tyto Mails verschickt: für Passkeys, „Passwort vergessen“ und Benachrichtigungen. Lässt sich überspringen und später unter „Benachrichtigungen“ einrichten |
 | **6. Adresse der Oberfläche** | Die Domain für Tyto selbst, etwa `hapm.example.org`. Tyto zeigt den nötigen DNS-Eintrag und legt ihn beim Anbieter an, wenn einer verbunden ist |
 | **7. Einrichten** | Tyto stellt das Zertifikat aus und trägt sich selbst als Ziel ein. Danach ist die Oberfläche per HTTPS erreichbar |
-
-<p align="center">
-  <img src="docs/images/einrichtung-fertig.jpg" alt="Der letzte Schritt des Assistenten: Tyto ist eingerichtet" width="70%">
-</p>
 
 Wenn Sie Tyto danach zum ersten Mal unter seiner Adresse öffnen, bietet ein Fenster an, einen Passkey oder den zweiten Faktor einzurichten. Erst dort, weil Ihr Passwortmanager die Anmeldung dann für die richtige Adresse speichert.
 

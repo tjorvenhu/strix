@@ -23,12 +23,12 @@ Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself, CrowdS
 ---
 
 <p align="center">
-  <img src="docs/images/overview.en.jpg" alt="The Tyto overview in sections, with figures for targets, CrowdSec and certificates" width="49%">
-  <img src="docs/images/crowdsec.en.jpg" alt="The CrowdSec page with WAF events" width="49%">
+  <img src="docs/images/uebersicht.jpg" alt="The Tyto overview in sections, with figures for targets, CrowdSec and certificates" width="49%">
+  <img src="docs/images/schutzregeln.jpg" alt="Protection rules: attack patterns, bans and bot check (German interface)" width="49%">
 </p>
 <p align="center">
-  <img src="docs/images/setup-certificates.en.jpg" alt="The Tyto setup wizard, step certificates" width="49%">
-  <img src="docs/images/error-pages.en.jpg" alt="Error pages in Tyto with preview" width="49%">
+  <img src="docs/images/ziele.jpg" alt="All targets in one list (German interface)" width="49%">
+  <img src="docs/images/fehlerseiten.jpg" alt="Error pages in Tyto with preview" width="49%">
 </p>
 
 ## Contents
@@ -56,6 +56,9 @@ Tyto sets up HAProxy, Let's Encrypt and the base configuration by itself, CrowdS
 - [License](#license)
 
 ## What is Tyto?
+
+> This project used to be called HAPM. The image, containers, folders and environment
+> variables are still named `hapm`, so existing installations keep working.
 
 Tyto is a web interface for [HAProxy](https://www.haproxy.org). It runs as a
 small Docker stack on the server that should be your reverse proxy. In the
@@ -481,10 +484,6 @@ After the start, `http://<server-ip>:7080` opens the wizard. It has seven steps:
 | **5. Email** | The SMTP account Tyto sends email through: for passkeys, "Forgot password" and notifications. Can be skipped and set up later under "Notifications" |
 | **6. Web interface address** | The domain for Tyto itself, for example `hapm.example.org`. Tyto shows the required DNS record and creates it at the provider if one is connected |
 | **7. Set up** | Tyto issues the certificate and adds itself as a target. Afterwards the web interface is reachable over HTTPS |
-
-<p align="center">
-  <img src="docs/images/setup-done.en.jpg" alt="The last step of the wizard: Tyto is set up" width="70%">
-</p>
 
 When you then open Tyto at its own address for the first time, a dialog offers to set up a passkey or a second factor. Only there, because your password manager then saves the sign-in for the right address.
 
