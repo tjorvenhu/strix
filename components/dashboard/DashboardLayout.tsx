@@ -3,6 +3,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Die Übersicht in Bereichen, die sich auf- und zuklappen, umsortieren und
@@ -152,7 +153,7 @@ export function LayoutDialog<K extends string>({
   }
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <Overlay onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">{t('Übersicht anpassen')}</h2>
@@ -209,6 +210,6 @@ export function LayoutDialog<K extends string>({
           </button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

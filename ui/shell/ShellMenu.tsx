@@ -5,6 +5,8 @@ import { usePresence } from "./usePresence"
 
 const GAP = 6
 const EDGE = 8
+const ROW = ".target-card, .entity-card, tbody > tr"
+const NATIVE = "a, input, textarea, select, [contenteditable]"
 
 interface Props {
   /** Inhalt des Auslösers (Icon, Text, Zähler). */
@@ -26,6 +28,10 @@ interface Props {
  * Die Fläche steht im Baum hinter ihrem Knopf, damit das Menü in der Tab-Reihenfolge folgt,
  * und liegt als `popover` in der obersten Ebene: eine Tabelle mit eigenem Überlauf schnitte sie
  * sonst ab. Wo unten kein Platz ist, klappt sie nach oben.
+ *
+ * Steht das Menü an einer Karte oder in einer Zeile (`ROW`), öffnet es auch ein Rechtsklick darauf,
+ * dort, wo der Zeiger ist. Auf einem Link, in einem Feld, bei markiertem Text und mit Umschalttaste
+ * kommt das Menü des Browsers.
  */
 export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "below", wide = false, children }: Props) {
   const [open, setOpen] = useState(false)
@@ -34,15 +40,25 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
+  /** Wo der Rechtsklick war. `null`: das Menü hängt an seinem Knopf. */
+  const [point, setPoint] = useState<{ x: number; y: number } | null>(null)
 
   useLayoutEffect(() => {
     const panel = panelRef.current
     const button = triggerRef.current
     if (!mounted || !panel || !button) return
-    panel.showPopover?.()
+    if (!panel.matches(":popover-open")) panel.showPopover?.()
     const place = () => {
-      const at = button.getBoundingClientRect()
       const { offsetWidth: width, offsetHeight: height } = panel
+      if (point) {
+        const up = point.y + height > window.innerHeight - EDGE
+        const back = point.x + width > window.innerWidth - EDGE
+        panel.style.left = `${Math.max(EDGE, back ? point.x - width : point.x)}px`
+        panel.style.top = `${Math.max(EDGE, up ? point.y - height : point.y)}px`
+        panel.style.transformOrigin = `${up ? "bottom" : "top"} ${back ? "right" : "left"}`
+        return
+      }
+      const at = button.getBoundingClientRect()
       const below = at.bottom + GAP
       const up = placement === "above" || (below + height > window.innerHeight - EDGE && at.top - GAP - height >= EDGE)
       const left = placement === "above" ? at.left : at.right - width
@@ -57,7 +73,22 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
       window.removeEventListener("scroll", place, true)
       window.removeEventListener("resize", place)
     }
-  }, [mounted, placement])
+  }, [mounted, placement, point])
+
+  useEffect(() => {
+    const row = rootRef.current?.closest(ROW)
+    if (!row) return
+    const onContextMenu = (event: Event) => {
+      const { target, shiftKey, clientX, clientY } = event as MouseEvent
+      if (event.defaultPrevented || shiftKey || !(target instanceof Element)) return
+      if (target.closest(NATIVE) || rootRef.current?.contains(target) || window.getSelection()?.toString()) return
+      event.preventDefault()
+      setPoint({ x: clientX, y: clientY })
+      setOpen(true)
+    }
+    row.addEventListener("contextmenu", onContextMenu)
+    return () => row.removeEventListener("contextmenu", onContextMenu)
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -98,6 +129,7 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
     event.preventDefault()
+    setPoint(null)
     setOpen(true)
     // Die Einträge stehen erst nach dem Rendern im Baum.
     requestAnimationFrame(() => {
@@ -116,7 +148,10 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          setPoint(null)
+          setOpen((prev) => !prev)
+        }}
         onKeyDown={onTriggerKeyDown}
       >
         {trigger}

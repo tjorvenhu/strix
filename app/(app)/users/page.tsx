@@ -16,6 +16,7 @@ import { useT } from '@/lib/i18n/react';
 import type { PublicUser } from '@/lib/auth/users';
 import { msgid } from '@/lib/i18n';
 import type { UserRole } from '@/lib/types';
+import { Overlay } from '@/ui/tool/Overlay';
 
 const ROLES: { value: UserRole; label: string; hint: string; icon: typeof Globe }[] = [
   { value: 'admin', label: msgid('Verwaltet Strix'), hint: msgid('Darf hier alles, und dazu auf freigegebene Websites.'), icon: ShieldCheck },
@@ -223,8 +224,7 @@ export default function UsersPage() {
       )}
 
       {modalOpen && (
-        <div
-          className="modal-overlay"
+        <Overlay
           onClick={(e) => e.target === e.currentTarget && !saving && setModalOpen(false)}
         >
           <div className="modal">
@@ -333,7 +333,7 @@ export default function UsersPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Overlay>
       )}
     </>
   );

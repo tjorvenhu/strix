@@ -32,6 +32,9 @@ import { replaceContainer } from '../lib/docker/replace.mjs';
 const HAPROXY = process.env.STRIX_HAPROXY_CONTAINER || 'strix-haproxy';
 const MASTER_SOCKET = process.env.STRIX_MASTER_SOCKET || '/run/haproxy/master.sock';
 
+/** Beim Prüfen und Neuladen schlägt HAProxy jeden Zielnamen nach. Sind viele nicht zu finden, dauert das. */
+const LOOKUP_MS = 170_000;
+
 /**
  * Ein Kommando an den Master-Socket von HAProxy schicken.
  * @param {string} command
@@ -74,7 +77,7 @@ async function reload() {
     try {
       // Der Master antwortet erst, wenn der neue Prozess steht oder gescheitert
       // ist, und sagt welches von beidem.
-      const answer = await master('reload', 60_000);
+      const answer = await master('reload', LOOKUP_MS);
       if (/Success=1/.test(answer)) return 0;
       if (/Success=0/.test(answer)) {
         console.error(answer.trim());
@@ -110,7 +113,7 @@ async function haproxy(argv) {
     console.error(`Der Container "${HAPROXY}" läuft nicht (Zustand: ${container.State?.Status ?? 'unbekannt'}).`);
     return 126;
   }
-  const result = await docker.exec(HAPROXY, ['haproxy', ...argv], { timeoutMs: 60_000 });
+  const result = await docker.exec(HAPROXY, ['haproxy', ...argv], { timeoutMs: LOOKUP_MS });
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   return result.code;

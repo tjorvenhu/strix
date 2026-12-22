@@ -11,6 +11,7 @@ import { formatDateTime } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import type { ConfigVersionDiff, ConfigVersionView } from '@/lib/haproxy/config-versions';
 import type { DiffKind, DiffLine } from '@/lib/haproxy/line-diff';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Der Unterschied einer Fassung zu heute, in der Richtung des Zurückholens:
@@ -78,7 +79,7 @@ export default function VersionDiffDialog({
   const hunks = diff ? (all ? diff.hunks : firstLines(diff.hunks, FIRST_LINES)) : [];
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <Overlay onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal cfg-diff-modal" role="dialog" aria-modal="true" aria-label={t('Unterschied zu heute')}>
         <div className="modal-header">
           <h2 className="modal-title">
@@ -151,6 +152,6 @@ export default function VersionDiffDialog({
           )}
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

@@ -662,7 +662,7 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 
 .table tr:last-child td { border-bottom: none; }
 
-.table tr:hover td { background: color-mix(in srgb, var(--surface-muted) 40%, var(--surface)); }
+.table tr:hover td { background: color-mix(in srgb, var(--text) 4%, transparent); }
 
 .table .actions { display: flex; gap: 4px; }
 
@@ -1680,11 +1680,11 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   transition: background-color var(--shell-fast); color: var(--text);
 }
 
-.custom-select-option:hover { background: var(--surface-muted); }
-
 .custom-select-option.active {
-  background: var(--surface-muted); color: var(--text); font-weight: 600;
+  background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font-weight: 600;
 }
+
+.custom-select-option:hover { background: var(--surface-hover); }
 
 .custom-select-option .icon { color: var(--text-tertiary); flex-shrink: 0; }
 
@@ -2067,7 +2067,7 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   text-align: left; cursor: pointer; font: inherit;
 }
 
-.global-search__item--active { background: var(--surface-muted); }
+.global-search__item--active { background: var(--surface-hover); }
 
 .global-search__item-title {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

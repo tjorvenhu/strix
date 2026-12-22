@@ -5,6 +5,7 @@
    Leiste sind der Rahmen: eine eigene Fläche, mit einer Linie zum Inhalt. */
 
 .app-shell :focus-visible,
+.modal-overlay :focus-visible,
 .shell-page :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -390,7 +391,7 @@
 /* Die Farbe beim Überfahren steht ausdrücklich hier: die allgemeine Hover-Farbe für
    Links (`a:hover` im Wortschatz der Seiten) färbte die Einträge sonst um. */
 .shell-nav__item:hover {
-  background: color-mix(in srgb, var(--tint) 60%, transparent);
+  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -698,8 +699,8 @@
   flex-shrink: 0;
 }
 
-.shell-menu__item:hover {
-  background: var(--surface-muted);
+.shell-menu__item:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
   color: var(--text);
 }
 

@@ -37,7 +37,6 @@ export const logs: Dictionary = {
   // Tabelle
   "Zeit": "Time",
   "Client": "Client",
-  "Frontend und Backend": "Frontend and backend",
 
   // Zustand von Datei und Mitschnitt
   "Das HAProxy-Log konnte nicht gelesen werden.": "The HAProxy log could not be read.",

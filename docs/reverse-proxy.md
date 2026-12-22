@@ -1854,6 +1854,11 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
 - Fehlen Zeilen, trägt die Karte von HAProxy auf `/reverse-proxy` eine Marke
   „N neue Vorgaben" mit Link auf die Karte (`baseConfigMissing` in
   `/api/haproxy/services`, aus demselben Text gerechnet, ohne eigene Runde).
+- **Anpassen lassen sich nur Fristen und die älteste TLS-Version** (`base-settings.ts`). Der Rest hält
+  Strix am Laufen oder ist eine Frage der Sicherheit. Die Seite zeigt die Werte immer mit der
+  Empfehlung, „Anpassen“ geht erst nach einer Warnung auf, die man bestätigt. Ein angepasster Wert
+  steht nicht noch einmal unter den Abweichungen (`shownAsSetting`). Steht `timeout tunnel` in
+  `defaults`, gibt es „Lange Verbindungen“ im Dialog eines Ziels nicht.
 - **Wer `base-config.ts` ändert**, schreibt zur neuen Zeile eine Begründung in
   `HINTS` (`base-config-diff.ts`) und prüft, ob `directiveKey` sie als
   dieselbe Direktive wie eine bestehende Zeile erkennt.

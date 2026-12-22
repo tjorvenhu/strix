@@ -14,6 +14,7 @@ import {
 import { useT } from '@/lib/i18n/react';
 import UserPicker from './UserPicker';
 import type { ProxyRow } from './types';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Wie ein offenes Ziel gesperrt werden soll: auf bestimmte Benutzer, auf die
@@ -75,7 +76,7 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
   }
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <Overlay onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">
@@ -230,6 +231,6 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
           </form>
         )}
       </div>
-    </div>
+    </Overlay>
   );
 }

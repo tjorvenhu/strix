@@ -5,6 +5,7 @@ import { AlertTriangle, Check, Copy, Loader2 } from 'lucide-react';
 import { useT } from '@/lib/i18n/react';
 import { useToast } from './Toast';
 import { errorText } from './errorText';
+import { Overlay } from './Overlay';
 
 interface ConfirmOptions {
   title?: string;
@@ -27,6 +28,8 @@ interface ConfirmOptions {
    * dreißig Löschvorgängen erst setzen müsste, wird beim dreißigsten vergessen.
    */
   checkboxDefault?: boolean;
+  /** Bestätigen geht erst, wenn der Schalter an ist: für eine Warnung, die gelesen werden soll. */
+  checkboxRequired?: boolean;
   /**
    * Verlangt, dass genau dieser Text abgetippt wird, bevor bestätigt werden kann.
    *
@@ -83,7 +86,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   // Exakter Vergleich, kein trim und kein toLowerCase: wer den Namen abtippt,
   // soll den Namen abtippen. Eine Nachsicht hier ist eine Nachsicht beim
   // einzigen Vorgang, der sich nicht rückgängig machen lässt.
-  const textSatisfied = !dialog?.requireText || typed === dialog.requireText;
+  const satisfied = (!dialog?.requireText || typed === dialog.requireText) && (!dialog?.checkboxRequired || checked);
 
   function handleClose(result: boolean) {
     if (loading) return;
@@ -119,7 +122,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       {dialog && (
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && handleClose(false)}>
+        <Overlay onClick={(e) => e.target === e.currentTarget && handleClose(false)}>
           <div className="confirm-dialog">
             <div className="confirm-dialog-icon" data-variant={dialog.variant || 'default'}>
               <AlertTriangle size={24} />
@@ -219,14 +222,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 onClick={handleConfirm}
                 // Der Fokus gehört ins Eingabefeld, wenn es eines gibt.
                 autoFocus={!dialog.requireText}
-                disabled={loading || !textSatisfied}
+                disabled={loading || !satisfied}
               >
                 {loading && <Loader2 size={16} className="spin" />}
                 {dialog.confirmLabel || t('Bestätigen')}
               </button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </ConfirmContext.Provider>
   );

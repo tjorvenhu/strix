@@ -8,6 +8,10 @@ import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
 import { SkeletonTable } from '@/components/Skeleton';
+import { AddressButton } from '@/components/reverse-proxy/AddressSheet';
+import TrafficSheet, { type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
+import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
+import type { Dimension } from '@/lib/haproxy/traffic-detail';
 import { MISSING, formatBytes, formatCount, formatDate, formatDateTime, formatMs, formatTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import {
@@ -27,6 +31,8 @@ import {
  * `@/lib/haproxy/log-view` ist rein (nur `lib/shell` dahinter), deshalb
  * dürfen die Konstanten von dort hierher. Gelesen wird die Datei in der Route
  * `/api/haproxy/log`.
+ *
+ * Adresse, Ziel, Seite und Status öffnen dasselbe Fenster wie in der Statistik.
  *
  * Die Seite pollt, solange „Mitlaufen" an ist. Wer eine Zeile liest, schaltet
  * es ab, damit sie nicht unter dem Blick wegrutscht.
@@ -65,6 +71,9 @@ function statusClass(status: number | null): string {
   if (status >= 200 && status < 300) return 'badge-success';
   return 'badge-neutral';
 }
+
+/** Die Auswertung zählt eine Seite ohne ihre Parameter. */
+const pagePath = (path: string) => path.split('?')[0];
 
 /** Gekürzt auf eine Zeile, der volle Text im Tooltip. */
 function Trunc({ value, className }: { value: string; className?: string }) {
@@ -219,6 +228,14 @@ function LogBody({
   onMore: (() => void) | null;
 }) {
   const { t, plural, locale } = useT();
+  const nameOf = useTargetNames();
+  const [opening, setOpening] = useState<TrafficOpening | null>(null);
+  const open = useCallback(
+    (dim: Dimension, value: string, backend?: string) =>
+      setOpening({ tab: dim, pin: { dim, value, ...(backend ? { backend } : {}) }, ...(dim === 'ip' ? { pinTab: 'requests' as const } : {}) }),
+    []
+  );
+
   if (!log.exists) {
     const reason = !log.follower.started
       ? t('Der Mitschnitt des Logs läuft nicht, und die Datei {file} gibt es nicht. Strix startet den Mitschnitt mit dem Server und liest das Log über die Docker-Engine aus dem HAProxy-Container.', { file: log.file })
@@ -302,7 +319,7 @@ function LogBody({
                 <tr>
                   <th>{t('Zeit')}</th>
                   <th>{t('Client')}</th>
-                  <th>{t('Frontend und Backend')}</th>
+                  <th>{t('Ziel')}</th>
                   <th>{t('Anfrage')}</th>
                   <th>{t('Status')}</th>
                   <th className="logs-end">{t('Dauer')}</th>
@@ -310,11 +327,12 @@ function LogBody({
               </thead>
               <tbody>
                 {log.entries.map((entry, index) => (
-                  <LogRow key={`${entry.time ?? ''}-${index}`} entry={entry} />
+                  <LogRow key={`${entry.time ?? ''}-${index}`} entry={entry} nameOf={nameOf} onOpen={open} />
                 ))}
               </tbody>
             </table>
           </div>
+          {opening && <TrafficSheet nameOf={nameOf} scope="" opening={opening} onClose={() => setOpening(null)} />}
 
           {onMore && log.scanned >= log.limit && (
             <div className="logs-more">
@@ -349,7 +367,15 @@ function TimeCell({ time }: { time: string | null }) {
   );
 }
 
-function LogRow({ entry }: { entry: LogEntry }) {
+function LogRow({
+  entry,
+  nameOf,
+  onOpen,
+}: {
+  entry: LogEntry;
+  nameOf: (backend: string) => string;
+  onOpen: (dim: Dimension, value: string, backend?: string) => void;
+}) {
   const { t, locale } = useT();
   if (entry.kind === 'system' || entry.kind === 'raw') {
     return (
@@ -372,21 +398,36 @@ function LogRow({ entry }: { entry: LogEntry }) {
       ? entry.frontend
       : `${entry.frontend} → ${entry.backend ?? MISSING}${entry.server ? `/${entry.server}` : ''}`;
 
+  const backend = entry.kind === 'connection' ? null : entry.backend;
+  const page = entry.kind === 'request' ? entry.path : null;
+
   return (
     <tr>
       <TimeCell time={entry.time} />
       <td data-label={t('Client')}>
-        <Trunc value={entry.clientIp} className="logs-mono" />
+        <AddressButton ip={entry.clientIp} onOpen={(ip) => onOpen('ip', ip)} />
       </td>
-      <td data-label={t('Frontend und Backend')}>
-        <Trunc value={flow} />
+      <td data-label={t('Ziel')}>
+        {backend ? (
+          <button type="button" className="address-link logs-tip" data-tooltip={flow} onClick={() => onOpen('backend', backend)}>
+            <span className="sys-trunc">{nameOf(backend)}</span>
+          </button>
+        ) : (
+          <Trunc value={flow} />
+        )}
       </td>
       <td data-label={t('Anfrage')}>
         {entry.kind === 'request' ? (
           <span className="logs-tip" data-tooltip={entry.text}>
             <span className="sys-trunc">
               {entry.method && <span className="logs-method">{entry.method}</span>}
-              {entry.path === null ? MISSING : `${entry.host ?? ''}${entry.path}`}
+              {page === null ? (
+                MISSING
+              ) : (
+                <button type="button" className="address-link is-inline" onClick={() => onOpen('path', pagePath(page), backend ?? undefined)}>
+                  {`${entry.host ?? ''}${page}`}
+                </button>
+              )}
             </span>
           </span>
         ) : entry.kind === 'tcp' ? (
@@ -402,7 +443,13 @@ function LogRow({ entry }: { entry: LogEntry }) {
       </td>
       <td data-label={t('Status')}>
         {entry.kind === 'request' && entry.status !== null ? (
-          <span className={`badge-status ${statusClass(entry.status)}`}>{entry.status}</span>
+          <button
+            type="button"
+            className={`badge-status logs-status ${statusClass(entry.status)}`}
+            onClick={() => onOpen('status', String(entry.status))}
+          >
+            {entry.status}
+          </button>
         ) : entry.kind === 'connection' ? (
           <span className="badge-status badge-danger">{t('Fehler')}</span>
         ) : (

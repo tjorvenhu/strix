@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, Cable, Check, ChevronDown, ExternalLink, ListPlus, Plus, Trash2, Waypoints, X } from 'lucide-react';
+import { ArrowRight, Cable, ChevronDown, ExternalLink, ListPlus, Plus, Trash2, Waypoints, X } from 'lucide-react';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import {
@@ -288,7 +288,7 @@ export default function AdvancedTab({
   headerNote,
   tunnel,
   onTunnel,
-  globalTunnel,
+  tunnelShown,
   verifyUnsupported,
   authorities,
 }: {
@@ -300,8 +300,7 @@ export default function AdvancedTab({
   headerNote: (direction: HeaderDirection, name: string) => string;
   tunnel: boolean;
   onTunnel: (tunnel: boolean) => void;
-  /** Die Zeit, wenn lange Verbindungen schon für alle Ziele gelten. */
-  globalTunnel: string | null;
+  tunnelShown: boolean;
   verifyUnsupported: string | null;
   authorities: string[];
 }) {
@@ -420,34 +419,19 @@ export default function AdvancedTab({
         )}
       </section>
 
-      {/* Gilt es schon für alle Ziele, gibt es hier nichts zu schalten. Ein Schalter, der sich
-          nicht bewegen lässt, sähe aus wie ein Fehler. Eine eigene Zeile des Ziels lässt sich
-          dagegen auch dann noch wegnehmen. */}
-      <section className={`form-section${globalTunnel && !tunnel ? ' is-settled' : ''}`}>
-        <SectionHead
-          icon={<Cable size={17} />}
-          title={t('Lange Verbindungen')}
-          info={t(
-            'Für WebSocket, Terminal und Live-Ansicht. Ohne sie bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.'
-          )}
-          text={
-            globalTunnel && !tunnel
-              ? t('Für alle Ziele eingeschaltet. Hier ist nichts zu tun.')
-              : globalTunnel
-                ? t('Gilt schon für alle Ziele. Die eigene Angabe ist überflüssig.')
-                : t(
-                    tunnel
-                      ? 'Eine offene Verbindung bleibt bis zu einer Stunde bestehen.'
-                      : 'Es gilt die Zeit aus der Grundkonfiguration.'
-                  )
-          }
-          action={
-            globalTunnel && !tunnel ? (
-              <span className="badge-status badge-neutral">
-                <Check size={12} />
-                {t('Immer an')}
-              </span>
-            ) : (
+      {/* Hält schon die Grundkonfiguration offene Verbindungen, gibt es hier nichts einzustellen. */}
+      {tunnelShown && (
+        <section className="form-section">
+          <SectionHead
+            icon={<Cable size={17} />}
+            title={t('Lange Verbindungen')}
+            info={t(
+              'Für WebSocket, Terminal und Live-Ansicht. Ohne sie bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.'
+            )}
+            text={t(
+              tunnel ? 'Eine offene Verbindung bleibt bis zu einer Stunde bestehen.' : 'Es gilt die Zeit aus der Grundkonfiguration.'
+            )}
+            action={
               <label className="toggle-switch">
                 <input
                   type="checkbox"
@@ -457,10 +441,10 @@ export default function AdvancedTab({
                 />
                 <span className="toggle-slider" />
               </label>
-            )
-          }
-        />
-      </section>
+            }
+          />
+        </section>
+      )}
     </>
   );
 }

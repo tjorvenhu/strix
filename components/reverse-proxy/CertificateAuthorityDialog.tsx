@@ -1,11 +1,11 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
 import { FileUp, Upload, X } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Eine Zertifizierungsstelle hinterlegen oder die Datei einer hinterlegten
@@ -87,8 +87,8 @@ export default function CertificateAuthorityDialog({ replace, onSave, onError, o
     }
   }
 
-  return createPortal(
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !saving && onClose()}>
+  return (
+    <Overlay onClick={(e) => e.target === e.currentTarget && !saving && onClose()}>
       <form className="modal" onSubmit={submit}>
         <div className="modal-header">
           <h2 className="modal-title">
@@ -181,7 +181,6 @@ export default function CertificateAuthorityDialog({ replace, onSave, onError, o
           </button>
         </div>
       </form>
-    </div>,
-    document.body
+    </Overlay>
   );
 }

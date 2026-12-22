@@ -45,6 +45,7 @@ import {
   type HaproxyService,
   type CreateServiceInput,
 } from '@/lib/haproxy/config';
+import { readDuration } from '@/lib/haproxy/base-settings';
 import { needsDnsChallenge } from '@/lib/haproxy/challenge';
 import { certCovers } from '@/lib/haproxy/certs';
 import { refuseSurfaceUpdate } from '@/lib/haproxy/protected';
@@ -60,6 +61,7 @@ import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './Advanc
 import BackendTlsPick from './BackendTlsPick';
 import TargetInput, { useTargetSuggestions } from './TargetInput';
 import UserPicker from './UserPicker';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Anlegen und Bearbeiten eines Reverse-Proxy-Ziels.
@@ -569,7 +571,10 @@ export default function ServiceFormModal({
   // Dieselbe Funktion, die die Route aufruft. Zwei Regelwerke wären ein Dialog,
   // der etwas durchlässt, was der Server danach ablehnt.
   const inputError = editingId ? validateCreateInput(input) : validateNewService(input);
-  const addonCount = input.responseHeaders.length + input.requestHeaders.length + (input.tunnel ? 1 : 0);
+  /** „Lange Verbindungen“ steht nur da, wenn die Grundkonfiguration sie nicht schon eine Stunde hält. */
+  const defaultsTunnel = proxies.find((p) => p.$id === serverId)?.defaultsTunnel ?? null;
+  const tunnelShown = defaultsTunnel === null || (readDuration(defaultsTunnel) ?? 0) < 3600;
+  const addonCount = input.responseHeaders.length + input.requestHeaders.length + (input.tunnel && tunnelShown ? 1 : 0);
   /** Was in einem Reiter eingestellt ist, als Zahl an seinem Namen: so sieht
    *  man von außen, dass dort etwas steht. */
   const tabCounts: Record<FormTab, number> = {
@@ -605,8 +610,6 @@ export default function ServiceFormModal({
   const healthcheckAllowed = healthcheckPossible(input.domains);
   const selectedProxy = proxies.find((p) => p.$id === serverId) ?? null;
   const hasWildcard = input.domains.some(isWildcardDomain);
-  /** `timeout tunnel` aus dem defaults-Block: dann gilt „Lange Verbindungen“ schon für alle. */
-  const globalTunnel = selectedProxy?.defaultsTunnel ?? null;
   const dnsHooks = selectedProxy?.dnsHooks ?? [];
   /** Ob ein Zertifikat fällig wäre: beim Anlegen immer, beim Bearbeiten nur bei geänderten Domains. */
   const certificateDue = input.domains.length > 0 && (!editingId || certNeeded);
@@ -1183,8 +1186,7 @@ export default function ServiceFormModal({
   }
 
   return (
-  <div
-    className="modal-overlay"
+  <Overlay
     onClick={(e) => e.target === e.currentTarget && !saving && onClose()}
   >
     {/* Über die volle Breite: der Dialog trägt zwei Spalten mit Listen darin,
@@ -2026,7 +2028,7 @@ export default function ServiceFormModal({
                   headerNote={globalHeaderNote}
                   tunnel={tunnel}
                   onTunnel={setTunnel}
-                  globalTunnel={globalTunnel}
+                  tunnelShown={tunnelShown}
                   verifyUnsupported={verifyUnsupported}
                   authorities={backendCas}
                 />
@@ -2085,6 +2087,6 @@ export default function ServiceFormModal({
         )}
       </form>
     </div>
-  </div>
+  </Overlay>
   );
 }

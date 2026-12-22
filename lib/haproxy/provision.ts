@@ -107,6 +107,7 @@ import {
 import { rememberWrittenPages, writtenPageDigests } from './page-files';
 import { applyBaseConfigDrifts, detectIpv6, diffBaseConfig, type BaseConfigDiff } from './base-config-diff';
 import type { BaseConfigOptions } from './base-config';
+import { readBaseSettings, writeBaseSettings, type BaseSetting, type BaseSettingsInput } from './base-settings';
 import {
   addStream,
   removeStream,
@@ -213,6 +214,9 @@ const STAGING_CFG = `${HAPROXY_CFG}.strix-new`;
 const BACKUP_KEEP = 10;
 
 const SHORT_MS = 30_000;
+/** Für `haproxy -c` und den Reload. HAProxy schlägt dabei jeden Zielnamen nach, und sind mehrere
+ *  gerade nicht zu finden, dauert das. Mit kurzer Frist ließe sich dann gar nichts mehr ändern. */
+const CHECK_MS = 180_000;
 const RELOAD_MS = 60_000;
 
 /* ── Ein Schreiber zur selben Zeit ──
@@ -1012,9 +1016,9 @@ export async function refreshGeoBlockFiles(server: Server): Promise<'none' | 'un
     if (!files.ok) throw new ApiError(files.detail, 502);
     if (!files.changed) return 'unchanged';
 
-    const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), SHORT_MS);
+    const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
     if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
-    const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
+    const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
     if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
     return 'reloaded';
   });
@@ -1039,9 +1043,9 @@ export async function refreshBlocklists(server: Server): Promise<'none' | 'uncha
   if (changed) {
     await withProxyLock(server.$id, async () => {
       const ssh = await getSSHConfig(server);
-      const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), SHORT_MS);
+      const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
       if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
-      const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
+      const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
       if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
     });
   }
@@ -1205,7 +1209,7 @@ async function stageAndCheck(
   if (write.code !== 0) {
     return { ok: false, detail: tail(write.stderr || write.stdout) };
   }
-  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', STAGING_CFG]), SHORT_MS);
+  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', STAGING_CFG]), CHECK_MS);
   return {
     ok: check.code === 0,
     detail: tail(check.stderr || check.stdout),
@@ -1272,10 +1276,10 @@ async function installAndReload(
     return false;
   }
 
-  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
+  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
   if (reload.code !== 0) {
     await sshExec(ssh, buildCommand(['cp', '-a', backup, HAPROXY_CFG]), SHORT_MS).catch(() => null);
-    await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS).catch(() => null);
+    await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
     await steps.push({
       label: msgid('HAProxy neu laden'),
       ok: false,
@@ -2157,7 +2161,7 @@ async function checkAndReload(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   restore: () => Promise<void>
 ): Promise<void> {
-  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), SHORT_MS);
+  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
   if (check.code !== 0) {
     await restore();
     throw new ApiError(
@@ -2166,10 +2170,10 @@ async function checkAndReload(
       })
     );
   }
-  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
+  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
   if (reload.code !== 0) {
     await restore();
-    await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS).catch(() => null);
+    await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
     throw new ApiError(
       msg('HAProxy ließ sich nicht neu laden. Der vorherige Stand ist zurückgespielt: {detail}', {
         detail: tail(reload.stderr || reload.stdout),
@@ -2955,19 +2959,29 @@ export function baseConfigOptions(raw: string): BaseConfigOptions {
   return { ipv6: detectIpv6(raw), errorStatuses: errorPageStatuses() };
 }
 
-export async function readBaseConfigDiff(server: Server): Promise<BaseConfigDiff> {
-  const probe = await readableProbe(server);
-  return diffBaseConfig(probe.raw, baseConfigOptions(probe.raw));
+/** Der Abgleich und die Werte, die sich anpassen lassen. */
+export interface BaseConfigState {
+  diff: BaseConfigDiff;
+  settings: BaseSetting[];
+}
+
+function baseConfigState(raw: string): BaseConfigState {
+  const options = baseConfigOptions(raw);
+  return { diff: diffBaseConfig(raw, options), settings: readBaseSettings(raw, options) };
+}
+
+export async function readBaseConfigState(server: Server): Promise<BaseConfigState> {
+  return baseConfigState((await readableProbe(server)).raw);
 }
 
 /**
- * Die ausgewählten Abweichungen übernehmen. Zurück kommen die Schritte und der
- * Abgleich, wie er DANACH aussieht.
+ * Die Grundkonfiguration ändern: ausgewählte Abweichungen übernehmen (`ids`) oder Werte setzen
+ * (`values`). Zurück kommen die Schritte und der Stand, wie er DANACH aussieht.
  */
 export async function updateBaseConfig(
   server: Server,
-  ids: string[]
-): Promise<{ steps: ProvisionStep[]; diff: BaseConfigDiff }> {
+  change: { ids: string[] } | { values: BaseSettingsInput }
+): Promise<{ steps: ProvisionStep[] } & BaseConfigState> {
   return withProxyLock(server.$id, async () => {
     const steps = new StepLog();
     const ssh = await getSSHConfig(server);
@@ -2976,7 +2990,10 @@ export async function updateBaseConfig(
 
     let nextConfig: string;
     try {
-      nextConfig = applyBaseConfigDrifts(probe.raw, options, ids);
+      nextConfig =
+        'ids' in change
+          ? applyBaseConfigDrifts(probe.raw, options, change.ids)
+          : writeBaseSettings(probe.raw, options, change.values);
     } catch (err) {
       if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
       throw err;
@@ -2984,7 +3001,7 @@ export async function updateBaseConfig(
 
     const after = async () => {
       const now = await probeProxy(server).catch(() => null);
-      return now?.configReadable ? diffBaseConfig(now.raw, baseConfigOptions(now.raw)) : diffBaseConfig(probe.raw, options);
+      return baseConfigState(now?.configReadable ? now.raw : probe.raw);
     };
 
     if (nextConfig === probe.raw) {
@@ -2993,7 +3010,7 @@ export async function updateBaseConfig(
         ok: true,
         detail: msgid('Die Konfiguration steht bereits so da. Es wurde nichts geschrieben.'),
       });
-      return { steps: steps.steps, diff: diffBaseConfig(probe.raw, options) };
+      return { steps: steps.steps, ...baseConfigState(probe.raw) };
     }
 
     const staged = await stageAndCheck(ssh, nextConfig);
@@ -3003,12 +3020,12 @@ export async function updateBaseConfig(
         ok: false,
         detail: `${staged.detail}. Es wurde nichts eingesetzt, die bestehende Konfiguration ist unverändert.`,
       });
-      return { steps: steps.steps, diff: diffBaseConfig(probe.raw, options) };
+      return { steps: steps.steps, ...baseConfigState(probe.raw) };
     }
     await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
 
     await installAndReload(ssh, probe.digest, steps);
-    return { steps: steps.steps, diff: await after() };
+    return { steps: steps.steps, ...(await after()) };
   });
 }
 
@@ -3263,7 +3280,7 @@ export async function updateErrorPages(
       detail: targets.map((t) => `${t.path} (${t.status})`).join('\n'),
     });
 
-    const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), SHORT_MS);
+    const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
     if (check.code !== 0) {
       await restore();
       steps.push({
@@ -3275,10 +3292,10 @@ export async function updateErrorPages(
     }
     steps.push({ label: msgid('Konfiguration geprüft'), ok: true });
 
-    const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
+    const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
     if (reload.code !== 0) {
       await restore();
-      await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS).catch(() => null);
+      await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
       steps.push({
         label: msgid('HAProxy neu laden'),
         ok: false,

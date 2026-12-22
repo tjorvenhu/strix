@@ -2,11 +2,11 @@
 
 import { useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { createPortal } from 'react-dom';
 import { RotateCw, X } from 'lucide-react';
 import Select from '@/components/Select';
 import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Einen nie ausgestellten Antrag noch einmal stellen.
@@ -56,8 +56,8 @@ export default function CertificateIssueDialog({ mainDomain, domains, dnsHooks, 
     }
   }
 
-  return createPortal(
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !saving && onClose()}>
+  return (
+    <Overlay onClick={(e) => e.target === e.currentTarget && !saving && onClose()}>
       <form className="modal" onSubmit={submit}>
         <div className="modal-header">
           <h2 className="modal-title">
@@ -100,7 +100,6 @@ export default function CertificateIssueDialog({ mainDomain, domains, dnsHooks, 
           </button>
         </div>
       </form>
-    </div>,
-    document.body
+    </Overlay>
   );
 }

@@ -178,6 +178,10 @@
 .is-fresh { animation: fresh 1.8s var(--shell-ease); }
 @keyframes fresh { 0% { border-color: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 30%, transparent); } }
 
+/* Dasselbe an einer Zeile: sie hat keinen eigenen Rand, also leuchtet die Fläche. */
+.is-fresh-row > td { animation: fresh-row 1.8s var(--shell-ease); }
+@keyframes fresh-row { 0% { background-color: color-mix(in srgb, var(--success) 22%, transparent); } }
+
 /* Eine Ziffer, die sich geändert hat, rollt von unten herein. */
 .roll { display: inline-block; white-space: pre; }
 .roll__char { display: inline-block; animation: roll-in 360ms var(--shell-ease); }

@@ -36,6 +36,7 @@ import { useT } from '@/lib/i18n/react';
 import { SYNC_ROLE_LABELS, SYNC_TRIGGER_LABELS, type SyncRole, type SyncWarning } from '@/lib/sync/types';
 // Nur Typen: die Dateien dahinter erreichen `lib/db` und `lib/haproxy`.
 import type { SyncOverview, SyncPeerView, SyncRunView } from '@/app/api/sync/route';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Der Abgleich zwischen Knoten (docs/hochverfuegbarkeit.md). Je Reiter ein
@@ -814,7 +815,7 @@ function Sync() {
       )}
 
       {peerForm && (
-        <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && !adding && setPeerForm(null)}>
+        <Overlay onClick={(event) => event.target === event.currentTarget && !adding && setPeerForm(null)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Folgeknoten hinzufügen')}</h2>
@@ -904,13 +905,13 @@ function Sync() {
               </div>
             </form>
           </div>
-        </div>
+        </Overlay>
       )}
 
       {issuedKey && (
         // Kein Klick-daneben-zum-Schließen: der Klartext existiert genau einmal,
         // und ein versehentlicher Klick neben das Fenster wäre unwiederbringlich.
-        <div className="modal-overlay">
+        <Overlay>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Kopplungsschlüssel')}</h2>
@@ -952,7 +953,7 @@ function Sync() {
               </button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </>
   );

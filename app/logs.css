@@ -264,3 +264,8 @@
 
   .logs-toolbar-end { margin-left: 0; }
 }
+
+/* Der Status ist anklickbar wie Adresse und Ziel. */
+.logs-status { font: inherit; font-size: 0.75rem; font-weight: 500; cursor: pointer; transition: border-color var(--shell-fast), scale var(--shell-base) var(--shell-ease); }
+.logs-status:hover { border-color: currentColor; }
+.logs-status:active { scale: 0.95; }

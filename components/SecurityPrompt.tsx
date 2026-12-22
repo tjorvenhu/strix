@@ -9,6 +9,7 @@ import TwoFactorSetup from './TwoFactorSetup';
 import { useToast } from './Toast';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * „Konto absichern“: einmal, beim ersten Aufruf unter der Adresse von Strix.
@@ -92,7 +93,7 @@ export default function SecurityPrompt() {
     : t('Dafür braucht Strix ein SMTP-Konto. Es wird unter Benachrichtigungen eingerichtet.');
 
   return (
-    <div className="modal-overlay">
+    <Overlay>
       <div className="modal security-prompt" role="dialog" aria-modal="true" aria-labelledby="security-prompt-title">
         <div className="modal-header">
           <h2 className="modal-title" id="security-prompt-title">
@@ -153,6 +154,6 @@ export default function SecurityPrompt() {
           </button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

@@ -10,6 +10,7 @@ import { RunRing, SwapText, type VisualTone } from './RunVisual';
 import { useRunProgress } from './useRunProgress';
 import type { RunRef } from './runs';
 import { firstFailedStep, replacesStrix, runContext, runTitle } from './sources';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /** Ab hier sagt das Fenster, dass der Tausch von Strix länger dauert als üblich. */
 const HANDOVER_SLOW_MS = 3 * 60 * 1000;
@@ -67,7 +68,7 @@ export default function RunOverlay({ run, onClose }: { run: RunRef; onClose: () 
         : t(doneText(view!));
 
   return (
-    <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <Overlay onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="modal run-window" role="dialog" aria-modal="true" aria-label={runTitle(view, run, t)} tabIndex={-1} ref={boxRef}>
         <button type="button" className="modal-close run-window__close" onClick={onClose} aria-label={t('Dialog schließen')}>
           <X size={18} />
@@ -120,7 +121,7 @@ export default function RunOverlay({ run, onClose }: { run: RunRef; onClose: () 
           )}
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 
   function offlineText(): string {

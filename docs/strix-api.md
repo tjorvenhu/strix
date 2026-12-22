@@ -47,6 +47,7 @@ hier, die Tabelle dort sagt, welche.
 | `GET /haproxy/rejections` | wer zuletzt abgewiesen wurde und warum, je Adresse und Grund |
 | `GET /haproxy/base-config` | Abgleich mit der Grundkonfiguration |
 | `POST /haproxy/base-config` | `{ "ids": [...] }` übernehmen, synchron mit Schritten |
+| `PATCH /haproxy/base-config` | `{ "values": { "server": 120, "tlsMin": "TLSv1.3" } }`: einzelne Werte anpassen, Fristen in Sekunden. Gilt für alle Ziele |
 | `GET /haproxy/error-pages` | Fehlerseiten und ihr Stand zum gespeicherten Design |
 | `POST /haproxy/error-pages` | im gespeicherten Design neu schreiben, synchron |
 | `DELETE /haproxy/certificates?domain=` | ein ausgestelltes Zertifikat entfernen, das kein Ziel hält |

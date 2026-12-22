@@ -20,6 +20,7 @@ import type { AddressMoveCheck, AddressMoveView } from '@/lib/address-move';
 import type { AddressMoveStage } from '@/lib/types';
 // Schrittleiste und Abschluss sehen aus wie in der Einrichtung.
 import '@/app/setup/setup.css';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Die Adresse von Strix ändern, als Assistent in einem Fenster: Adresse,
@@ -298,7 +299,7 @@ export default function AddressMoveWizard({
   const gateOpen = check !== null && (check.gate === 'go' || (check.gate === 'confirm' && confirmed));
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <Overlay onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="modal strix-move">
         <div className="modal-header">
           <h2 className="modal-title">
@@ -510,7 +511,7 @@ export default function AddressMoveWizard({
           </>
         )}
       </div>
-    </div>
+    </Overlay>
   );
 }
 

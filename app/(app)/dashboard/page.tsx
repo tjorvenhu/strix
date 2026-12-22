@@ -694,7 +694,7 @@ export default function DashboardPage() {
           {t('Anpassen')}
         </button>
         <RefreshButton busy={refreshing} onClick={refresh} />
-        <Link className="btn btn-primary" href="/reverse-proxy">
+        <Link className="btn btn-primary" href="/reverse-proxy?neu=1">
           <Plus size={16} strokeWidth={1.5} />
           {t('Ziel anlegen')}
         </Link>

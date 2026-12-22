@@ -20,6 +20,7 @@ import { SkeletonCards } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { formatRelative } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Die angebundenen Domains: der Zugang zum DNS-Anbieter, nicht ihre Einträge.
@@ -347,8 +348,7 @@ export default function DnsZonesPage() {
       )}
 
       {modalOpen && (
-        <div
-          className="modal-overlay"
+        <Overlay
           onClick={(e) => e.target === e.currentTarget && !saving && setModalOpen(false)}
         >
           <div className="modal">
@@ -486,12 +486,11 @@ export default function DnsZonesPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Overlay>
       )}
 
       {rotating && rotatingInfo && (
-        <div
-          className="modal-overlay"
+        <Overlay
           onClick={(e) => e.target === e.currentTarget && !saving && setRotating(null)}
         >
           <div className="modal">
@@ -564,7 +563,7 @@ export default function DnsZonesPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Overlay>
       )}
     </>
   );

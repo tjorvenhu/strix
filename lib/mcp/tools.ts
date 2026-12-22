@@ -88,6 +88,7 @@ import {
 } from '../haproxy/ca-actions';
 import {
   applyBaseConfig,
+  changeBaseSettings,
   readBaseConfigRows,
   readErrorPageRows,
   redeployErrorPages,
@@ -1259,7 +1260,8 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Base configuration check',
     description:
       'Compares haproxy.cfg with the base configuration Strix would write today (global and defaults sections, TLS, headers, timeouts). ' +
-      'Each difference has an id, a section, missing or changed, and the lines. Nothing is changed. Apply selected ones with apply_base_config.',
+      'Each difference has an id, a section, missing or changed, and the lines. Nothing is changed. Apply selected ones with apply_base_config. ' +
+      'settings lists the adjustable values with their recommendation (timeouts in seconds, tlsMin); change them with update_base_settings.',
     input: {},
     annotations: READ_ONLY,
     run: async (_args, ctx) => (await readBaseConfigRows(ctx.t, ctx.locale))[0] ?? null,
@@ -1274,6 +1276,29 @@ export const TOOLS: ToolDefinition[] = [
     input: { ids: z.array(z.string()).min(1).max(200).describe('ids from get_base_config_diff.') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     run: (args, ctx) => applyBaseConfig({ ids: args.ids }, auditActor(ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'update_base_settings',
+    title: 'Adjust base configuration',
+    description:
+      'Sets single values of the base configuration, which apply to EVERY target at once. The recommended values are best practice: ' +
+      'only change one when there is a concrete problem and the user asked for it. Timeouts in whole seconds. ' +
+      'Omitted values stay. Runs synchronously: haproxy -c, reload. Returns the steps and the new state.',
+    input: {
+      connect: z.number().int().optional().describe('Connecting to a target (recommended 5).'),
+      server: z.number().int().optional().describe('Waiting for the response of a target (recommended 50).'),
+      client: z.number().int().optional().describe('Silence of the visitor (recommended 50).'),
+      request: z.number().int().optional().describe('Receiving a complete request (recommended 10).'),
+      keepAlive: z.number().int().optional().describe('Pause between two requests (recommended 10).'),
+      queue: z.number().int().optional().describe('Waiting while all targets are busy (recommended 30).'),
+      tunnel: z.number().int().optional().describe('Idle WebSocket connections (recommended 3600).'),
+      clientFin: z.number().int().optional().describe('Half-closed connections (recommended 30).'),
+      hardStop: z.number().int().optional().describe('Old process after a reload (recommended 3600).'),
+      tlsMin: z.enum(['TLSv1.2', 'TLSv1.3']).optional().describe('Oldest TLS version (recommended TLSv1.2).'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    run: (args, ctx) => changeBaseSettings({ values: args }, auditActor(ctx.actor)),
   }),
 
   defineTool({

@@ -74,6 +74,7 @@ const more = vi.hoisted(() => ({
   removeCertificateAuthority: vi.fn(async () => ({ name: 'intern-root' })),
   readBaseConfigRows: vi.fn(async () => [{ $id: 'local', diff: null }]),
   applyBaseConfig: vi.fn(async () => ({ steps: [] })),
+  changeBaseSettings: vi.fn(async () => ({ steps: [] })),
   readErrorPageRows: vi.fn(async () => [{ $id: 'local', entries: [] }]),
   redeployErrorPages: vi.fn(async () => ({ steps: [] })),
   readHaproxyLog: vi.fn(),
@@ -126,6 +127,7 @@ vi.mock('@/lib/haproxy/ca-actions', () => ({
 vi.mock('@/lib/haproxy/maintenance-actions', () => ({
   readBaseConfigRows: more.readBaseConfigRows,
   applyBaseConfig: more.applyBaseConfig,
+  changeBaseSettings: more.changeBaseSettings,
   readErrorPageRows: more.readErrorPageRows,
   redeployErrorPages: more.redeployErrorPages,
 }));
@@ -186,6 +188,7 @@ const OTHER_WRITING = [
   'upload_certificate_authority',
   'delete_certificate_authority',
   'apply_base_config',
+  'update_base_settings',
   'restore_config_version',
   'redeploy_error_pages',
   'refresh_geoip',
@@ -369,6 +372,7 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     ['upload_certificate_authority', { name: 'intern-root', certificate: 'PEM' }, 'saveCertificateAuthority', ctx.t],
     ['delete_certificate_authority', { name: 'intern-root' }, 'removeCertificateAuthority', auditActor],
     ['apply_base_config', { ids: ['global|missing|x'] }, 'applyBaseConfig', auditActor],
+    ['update_base_settings', { server: 120 }, 'changeBaseSettings', auditActor],
     ['restore_config_version', { id: 'x' }, 'startConfigRestore', actor],
     ['redeploy_error_pages', {}, 'redeployErrorPages', auditActor],
     ['refresh_geoip', {}, 'refreshGeoipNow', auditActor],

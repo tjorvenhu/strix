@@ -19,6 +19,7 @@ import { InfoHint } from '@/ui/primitives/InfoHint';
 import McpAccess from '@/components/reverse-proxy/McpAccess';
 import { formatDate, formatRelative, msgid, type Locale } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Der Zugang zur Reverse-Proxy-API an einer Stelle: wohin, womit, von wo — und
@@ -481,8 +482,7 @@ function ApiPage() {
       {area === 'mcp' && <McpAccess publicUrl={publicUrl} loading={settingsState === 'loading'} failed={settingsState === 'failed'} />}
 
       {modalOpen && (
-        <div
-          className="modal-overlay"
+        <Overlay
           onClick={(e) => e.target === e.currentTarget && !saving && setModalOpen(false)}
         >
           <div className="modal">
@@ -536,12 +536,11 @@ function ApiPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Overlay>
       )}
 
       {editing && (
-        <div
-          className="modal-overlay"
+        <Overlay
           onClick={(e) => e.target === e.currentTarget && !saving && setEditing(null)}
         >
           <div className="modal">
@@ -574,13 +573,13 @@ function ApiPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
 
       {issued && (
         // Kein Klick-daneben-zum-Schließen: der Klartext existiert genau einmal,
         // und ein versehentlicher Klick neben das Fenster wäre unwiederbringlich.
-        <div className="modal-overlay">
+        <Overlay>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Key für „{name}“', { name: issued.name })}</h2>
@@ -624,7 +623,7 @@ function ApiPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </>
   );

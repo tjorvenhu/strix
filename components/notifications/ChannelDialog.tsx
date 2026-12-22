@@ -20,6 +20,7 @@ import {
 import { NOTIFICATION_EVENT_GROUPS } from '@/lib/notifications/events';
 import type { ChannelView } from '@/lib/notifications/channels';
 import type { ChannelKind, NotificationEventType } from '@/lib/types';
+import { Overlay } from '@/ui/tool/Overlay';
 
 interface Props {
   /** `null`: ein neuer Kanal. */
@@ -114,7 +115,7 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
   }
 
   return (
-    <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && !saving && onClose()}>
+    <Overlay onClick={(event) => event.target === event.currentTarget && !saving && onClose()}>
       <div className="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="channel-title">
         <div className="modal-header">
           <h2 className="modal-title" id="channel-title">{channel ? t('Kanal bearbeiten') : t('Kanal anlegen')}</h2>
@@ -260,6 +261,6 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
           </div>
         </form>
       </div>
-    </div>
+    </Overlay>
   );
 }

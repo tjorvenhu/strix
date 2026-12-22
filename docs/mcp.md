@@ -141,6 +141,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `list_certificate_authorities` | lesen | hinterlegte Zertifizierungsstellen für die Prüfung der Ziele, samt „benutzt von" |
 | `upload_certificate_authority`, `delete_certificate_authority` | schreiben | Zertifizierungsstelle hinterlegen oder ersetzen, entfernen |
 | `get_base_config_diff`, `apply_base_config` | lesen, schreiben | Abgleich mit der Grundkonfiguration, Auswahl übernehmen |
+| `update_base_settings` | schreiben | Fristen und älteste TLS-Version für alle Ziele anpassen |
 | `list_config_versions`, `get_config_version_diff` | lesen | gespeicherte Fassungen von `haproxy.cfg`, Unterschied einer Fassung zu heute, Hashes und Schlüssel als `***` |
 | `restore_config_version` | schreiben | eine Fassung zurückholen → `runId` |
 | `get_error_pages`, `redeploy_error_pages` | lesen, schreiben | Fehlerseiten, im gespeicherten Design neu schreiben |
@@ -168,7 +169,7 @@ Welche Route zu welchem Werkzeug gehört:
 | Log | `GET haproxy/log` | `get_haproxy_log` |
 | Abgewiesene Anfragen | `GET haproxy/rejections` | `list_rejections` |
 | Protokoll | `GET audit` | `list_audit_log` |
-| Grundkonfiguration | `GET`/`POST haproxy/base-config` | `get_base_config_diff`, `apply_base_config` |
+| Grundkonfiguration | `GET`/`POST`/`PATCH haproxy/base-config` | `get_base_config_diff`, `apply_base_config`, `update_base_settings` |
 | Fassungen | `GET haproxy/versions`, `GET haproxy/versions/<id>`, `POST haproxy/versions/<id>/restore` | `list_config_versions`, `get_config_version_diff`, `restore_config_version` |
 | Fehlerseiten | `GET`/`POST haproxy/error-pages` | `get_error_pages`, `redeploy_error_pages` |
 | GeoIP | `GET`/`PATCH geoip`, `POST geoip/refresh` | `get_geoip`, `set_geoip_auto_refresh`, `refresh_geoip` |

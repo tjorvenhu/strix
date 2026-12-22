@@ -43,6 +43,7 @@ import {
 // Nur die Typen: die Dateien dahinter erreichen den Anmeldedienst und damit `lib/db`.
 import type { PublicUser } from '@/lib/auth/users';
 import type { PasskeyView } from '@/lib/auth/passkeys';
+import { Overlay } from '@/ui/tool/Overlay';
 
 type RegistrationOptions = Parameters<typeof startRegistration>[0]['optionsJSON'];
 
@@ -747,8 +748,7 @@ function Account() {
       )}
 
       {disableOpen && (
-        <div
-          className="modal-overlay"
+        <Overlay
           onClick={(e) => e.target === e.currentTarget && !disabling && setDisableOpen(false)}
         >
           <div className="modal">
@@ -799,11 +799,11 @@ function Account() {
               </div>
             </form>
           </div>
-        </div>
+        </Overlay>
       )}
 
       {recoveryOpen && (
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !newCodes && closeRecovery()}>
+        <Overlay onClick={(e) => e.target === e.currentTarget && !newCodes && closeRecovery()}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Wiederherstellungscodes')}</h2>
@@ -878,12 +878,11 @@ function Account() {
               </form>
             )}
           </div>
-        </div>
+        </Overlay>
       )}
 
       {passkeyDialog && (
-        <div
-          className="modal-overlay"
+        <Overlay
           onClick={(e) => e.target === e.currentTarget && !savingPasskey && setPasskeyDialog(null)}
         >
           <div className="modal">
@@ -939,7 +938,7 @@ function Account() {
               </div>
             </form>
           </div>
-        </div>
+        </Overlay>
       )}
     </>
   );

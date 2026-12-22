@@ -37,6 +37,7 @@ import { useT } from '@/lib/i18n/react';
 import { VIZ_COLORS, type ChartSeries } from '@/lib/systems/series';
 import { BarList, type BarListItem } from '@/ui/charts/BarList';
 import { Roll } from '@/ui/primitives/Roll';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Die Einzelheiten hinter der Statistik, in einem Fenster vom rechten Rand.
@@ -235,7 +236,7 @@ export default function TrafficSheet({
     : {};
 
   return (
-    <div className="modal-overlay sheet-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <Overlay className="sheet-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <section
         ref={panel}
         className="sheet"
@@ -378,7 +379,7 @@ export default function TrafficSheet({
           )}
         </div>
       </section>
-    </div>
+    </Overlay>
   );
 }
 

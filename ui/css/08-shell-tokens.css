@@ -19,7 +19,9 @@
   --bg-alt: light-dark(#e9ebee, #2a2d32);
   --bg-tint: var(--bg-warm);
   --surface: light-dark(#ffffff, #1a1c20);
-  --surface-hover: light-dark(#f6f7f8, #22252a);
+  /* Unter dem Zeiger. Durchscheinend, damit es auf jeder Fläche gleich gut zu sehen ist, auch in
+     Menüs, die selbst schon heller sind als die Seite. */
+  --surface-hover: light-dark(rgb(15 18 24 / 0.07), rgb(255 255 255 / 0.1));
   --surface-muted: light-dark(#f6f7f8, #202327);
   --surface-raised: light-dark(#ffffff, #212429);
   /* Auf dem Grund der Seite, ohne Rahmen: Suche, Reiter, aktiver Eintrag der Leiste. */

@@ -218,8 +218,6 @@ export const proxyForms: Dictionary = {
     'Already resolves ({addresses}), but not via {zone}. With the record, the domain resolves on the whole internet.',
   'Löst schon auf ({addresses}), aber nicht über {zone}, etwa über den DNS-Server Ihres Netzes. Eingeschaltet wird sie im ganzen Internet auflösbar.':
     'Already resolves ({addresses}), but not via {zone}, for example via your network’s DNS server. Switched on, it resolves on the whole internet.',
-  'Gilt schon für alle Ziele. Die eigene Angabe ist überflüssig.':
-    'Already applies to all targets. The separate setting is not needed.',
   'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein. {apex} selbst gehört zusätzlich in die Liste.':
     'A wildcard covers exactly one level: {one} yes, {two} no. {apex} itself has to be added to the list.',
   'Die Domains werden nicht bedient, sondern woanders hingeschickt.': 'The domains are not served but sent elsewhere.',

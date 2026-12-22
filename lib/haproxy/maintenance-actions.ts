@@ -18,11 +18,12 @@ import { msg } from '../i18n/translate';
 import type { Locale } from '../i18n';
 import { logAudit } from '../audit';
 import { LOCAL_SERVER_ID, localServer } from '../helpers';
-import { getProxyServer, readBaseConfigDiff, readErrorPages, updateBaseConfig } from './provision';
+import { getProxyServer, readBaseConfigState, readErrorPages, updateBaseConfig } from './provision';
 import { withConfigOrigin } from './config-version-store';
 import { applyPageDesign } from './page-design-apply';
 import { loadPageDesign } from './page-design-store';
 import type { BaseConfigDiff } from './base-config-diff';
+import { validateBaseSettings, writeDuration, type BaseSetting, type BaseSettingsInput } from './base-settings';
 import type { ErrorPageEntry } from './error-pages';
 
 export interface MaintenanceActor {
@@ -48,6 +49,8 @@ export interface BaseConfigRow {
   $id: string;
   name: string;
   diff: BaseConfigDiff | null;
+  /** Die Werte, die sich anpassen lassen, je mit der Empfehlung (`base-settings.ts`). */
+  settings: BaseSetting[];
   error: string | null;
 }
 
@@ -69,9 +72,9 @@ export async function readBaseConfigRows(t: Translate, locale: Locale): Promise<
     servers.map(async (server) => {
       const base = { $id: server.$id, name: server.name };
       try {
-        return { ...base, diff: await readBaseConfigDiff(server), error: null };
+        return { ...base, ...(await readBaseConfigState(server)), error: null };
       } catch (err) {
-        return { ...base, diff: null, error: rowError(err, t, locale) };
+        return { ...base, diff: null, settings: [], error: rowError(err, t, locale) };
       }
     })
   );
@@ -91,7 +94,7 @@ export async function applyBaseConfig(body: { serverId?: unknown; ids?: unknown 
   const server = await getProxyServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
   const result = await withConfigOrigin(
     { cause: 'base-config', by: actor.userEmail, subject: null, runId: null },
-    () => updateBaseConfig(server, ids as string[])
+    () => updateBaseConfig(server, { ids: ids as string[] })
   );
   const failed = result.steps.find((step) => !step.ok);
 
@@ -101,6 +104,36 @@ export async function applyBaseConfig(body: { serverId?: unknown; ids?: unknown 
     resource: 'server',
     resourceId: server.$id,
     details: baseConfigAuditDetails(ids as string[], failed?.label ?? null),
+  });
+
+  return result;
+}
+
+/**
+ * Einzelne Werte der Grundkonfiguration setzen, Fristen in Sekunden. Was nicht genannt ist, bleibt.
+ * Auf die Empfehlung zurück geht es mit demselben Aufruf und dem empfohlenen Wert.
+ */
+export async function changeBaseSettings(body: { serverId?: unknown; values?: unknown }, actor: MaintenanceActor) {
+  const refused = validateBaseSettings(body.values);
+  if (refused) throw new ApiError(refused);
+  const values = body.values as BaseSettingsInput;
+
+  const server = await getProxyServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
+  const result = await withConfigOrigin(
+    { cause: 'base-config', by: actor.userEmail, subject: null, runId: null },
+    () => updateBaseConfig(server, { values })
+  );
+  const failed = result.steps.find((step) => !step.ok);
+  const list = Object.entries(values)
+    .map(([key, value]) => `${key}=${typeof value === 'number' ? writeDuration(value) : value}`)
+    .join(', ');
+
+  await logAudit({
+    ...actor,
+    action: failed ? 'haproxy_base_config_failed' : 'haproxy_base_config_updated',
+    resource: 'server',
+    resourceId: server.$id,
+    details: `Grundkonfiguration angepasst: ${list}${failed ? ` (fehlgeschlagen: ${failed.label})` : ''}`,
   });
 
   return result;

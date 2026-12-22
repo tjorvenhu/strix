@@ -1,28 +1,33 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Globe, Loader2, Plus } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { useT } from '@/lib/i18n/react';
-import { scopeSlug } from '@/lib/haproxy/config';
 import { DEFAULT_SCOPE } from './types';
 
 /**
  * „Ziel anlegen“. Jedes Ziel gehört in eine Gruppe, aber danach fragt der Knopf nur, wenn
- * es mehrere gibt. Fehlt jede, entsteht `DEFAULT_SCOPE` im selben Klick.
+ * es mehrere gibt. Fehlt jede, entsteht `DEFAULT_SCOPE` im selben Klick. Das Fenster öffnet die
+ * Seite selbst (`onCreate`), niemand landet dafür woanders.
  */
-export default function NewTargetButton({ groups }: { groups: { slug: string; title: string }[] }) {
+export default function NewTargetButton({
+  groups,
+  onCreate,
+  onGroupCreated,
+}: {
+  groups: { scope: string; title: string }[];
+  onCreate: (scope: string) => void;
+  /** Nach der ersten Gruppe: die Liste neu lesen, damit das Fenster sie kennt. */
+  onGroupCreated: () => Promise<void>;
+}) {
   const { apiFetch } = useApp();
   const { notify } = useToast();
   const { t } = useT();
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const target = (slug: string) => `/reverse-proxy/${slug}?neu=1`;
 
   async function createFirst() {
     setBusy(true);
@@ -43,13 +48,15 @@ export default function NewTargetButton({ groups }: { groups: { slug: string; ti
         if (run.data.status !== 'success') throw new Error(run.data.error ?? undefined);
         break;
       }
-      router.push(target(scopeSlug(DEFAULT_SCOPE)));
+      await onGroupCreated();
+      onCreate(DEFAULT_SCOPE);
     } catch (err) {
       notify({
         variant: 'error',
         title: t('Anlegen fehlgeschlagen'),
         message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
+    } finally {
       setBusy(false);
     }
   }
@@ -70,9 +77,9 @@ export default function NewTargetButton({ groups }: { groups: { slug: string; ti
   }
   if (groups.length === 1) {
     return (
-      <Link className="btn btn-primary" href={target(groups[0].slug)}>
+      <button type="button" className="btn btn-primary" onClick={() => onCreate(groups[0].scope)}>
         {label}
-      </Link>
+      </button>
     );
   }
   return (
@@ -81,10 +88,19 @@ export default function NewTargetButton({ groups }: { groups: { slug: string; ti
         <>
           <p className="shell-menu__label">{t('In welcher Gruppe?')}</p>
           {groups.map((group) => (
-            <Link key={group.slug} role="menuitem" className="shell-menu__item" href={target(group.slug)} onClick={close}>
+            <button
+              key={group.scope}
+              type="button"
+              role="menuitem"
+              className="shell-menu__item"
+              onClick={() => {
+                close();
+                onCreate(group.scope);
+              }}
+            >
               <Globe size={16} />
               {group.title}
-            </Link>
+            </button>
           ))}
         </>
       )}

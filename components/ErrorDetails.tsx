@@ -9,6 +9,7 @@ import { formatDateTime } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 // Nur der Typ: die Datei dahinter gehört dem Server.
 import type { LoggedError } from '@/lib/error-log';
+import { Overlay } from '@/ui/tool/Overlay';
 
 type Detail = { state: 'loading' } | { state: 'found'; entry: LoggedError } | { state: 'missing'; reason: string };
 
@@ -68,7 +69,7 @@ export default function ErrorDetails() {
   }
 
   return (
-    <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && setCode(null)}>
+    <Overlay onClick={(event) => event.target === event.currentTarget && setCode(null)}>
       <div className="modal" style={{ maxWidth: 720 }} role="dialog" aria-modal="true">
         <div className="modal-header">
           <h2 className="modal-title">
@@ -107,6 +108,6 @@ export default function ErrorDetails() {
           </button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

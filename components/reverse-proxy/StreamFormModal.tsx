@@ -27,6 +27,7 @@ import { useT } from '@/lib/i18n/react';
 import type { ProxyRow } from './types';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import { msgid } from '@/lib/i18n';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Anlegen und Bearbeiten einer TCP-Weiterleitung.
@@ -317,8 +318,7 @@ export default function StreamFormModal({
   }
 
   return (
-    <div
-      className="modal-overlay"
+    <Overlay
       onClick={(e) => e.target === e.currentTarget && !saving && onClose()}
     >
       <div className="modal modal-form">
@@ -716,6 +716,6 @@ export default function StreamFormModal({
           />
         </form>
       </div>
-    </div>
+    </Overlay>
   );
 }

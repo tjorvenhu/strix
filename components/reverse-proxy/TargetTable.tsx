@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ArrowRight, Ellipsis, Search } from 'lucide-react';
+import { ArrowRight, Ellipsis, Loader2, Search } from 'lucide-react';
 import Select from '@/components/Select';
 import { scopeSlug, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
@@ -11,7 +10,8 @@ import { useT } from '@/lib/i18n/react';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { Badge, HEALTH_BADGES } from './TargetCard';
 import { healthBadge, protectionBadges } from './serviceBadges';
-import { handOverTargetAction, type TargetAction } from './targetHandover';
+import { runForEntry } from './pendingRuns';
+import type { TargetActions } from './useTargetActions';
 import { ServiceMenu, StreamMenu } from './TargetMenu';
 import { isSurface, type ProxyRow, type ScopePage } from './types';
 
@@ -54,14 +54,13 @@ export function managedCount(proxy: ProxyRow): number {
 
 /**
  * Alle Ziele aller Gruppen in einer Liste: die Antwort auf „wohin zeigt diese
- * Domain", ohne vorher die Gruppe zu kennen. Bearbeitet wird auf der Seite der
- * Gruppe, dorthin führt jede Zeile (`?dienst=`).
+ * Domain", ohne vorher die Gruppe zu kennen. Alles, was sich mit einem Ziel tun lässt,
+ * geht hier (`actions`).
  *
  * `groups`: Spalte und Auswahl der Gruppe, aus `visibleGroups`. Ein Ziel in einer anderen Gruppe
  * (das der Oberfläche) steht ohne sie da.
  */
-export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups: ScopePage[] }) {
-  const router = useRouter();
+export default function TargetTable({ proxy, groups, actions }: { proxy: ProxyRow; groups: ScopePage[]; actions: TargetActions }) {
   const translator = useT();
   const { t, plural } = translator;
   const [query, setQuery] = useState('');
@@ -98,10 +97,9 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
   );
 
   if (all.length === 0) return null;
-  /** Getan wird es auf der Seite der Gruppe, dort stehen Rückfrage und Fortschritt. */
-  const open = (row: Row, action?: TargetAction) => () => {
-    if (action) handOverTargetAction(row.id, action);
-    router.push(`/reverse-proxy/${scopeSlug(row.scope)}?dienst=${encodeURIComponent(row.id)}`);
+  const edit = (row: Row) => {
+    if (row.service) actions.edit(proxy, row.service);
+    else if (row.stream) actions.editStream(proxy, row.stream);
   };
   const groupOf = (row: Row) => groups.find((group) => group.scope.toUpperCase() === row.scope.toUpperCase());
 
@@ -154,12 +152,18 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
               ? healthBadge(service, row.health, t)
               : { key: 'health', label: t(HEALTH_BADGES[row.health].label), tone: HEALTH_BADGES[row.health].tone, icon: <span className="dot" /> };
             const locks = service ? protectionBadges(service, proxy, translator) : [];
+            const run = runForEntry(actions.pendingRuns, row.id);
+            const editable = (service ?? row.stream)?.editable === true && !run;
             return (
-              <tr key={row.id}>
+              <tr key={row.id} className={actions.fresh.has(row.id) ? 'is-fresh-row' : undefined}>
                 <td data-label="primary">
-                  <Link href={`/reverse-proxy/${slug}?dienst=${encodeURIComponent(row.id)}`} className="target-name">
-                    {row.name}
-                  </Link>
+                  {editable ? (
+                    <button type="button" className="target-name" onClick={() => edit(row)}>
+                      {row.name}
+                    </button>
+                  ) : (
+                    <span className="target-name">{row.name}</span>
+                  )}
                   {row.otherNames.length > 0 && (
                     <span className="badge-status badge-neutral" data-tooltip={row.otherNames.join(', ')}>
                       +{row.otherNames.length}
@@ -181,7 +185,14 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
                   )}
                 </td>
                 <td data-label={t('Zustand')}>
-                  <Badge badge={state} />
+                  {run ? (
+                    <span className="badge-status badge-neutral">
+                      <Loader2 size={12} className="spin" />
+                      {t(run.phase ?? 'Wird geschrieben')}
+                    </span>
+                  ) : (
+                    <Badge badge={state} />
+                  )}
                 </td>
                 {groups.length > 0 && (
                   <td data-label={t('Gruppe')}>
@@ -201,20 +212,20 @@ export default function TargetTable({ proxy, groups }: { proxy: ProxyRow; groups
                             service={service}
                             surface={isSurface(proxy, service)}
                             close={close}
-                            onEdit={open(row)}
-                            onDuplicate={open(row, 'duplicate')}
-                            onToggleLock={open(row, 'lock')}
-                            onTogglePause={open(row, 'pause')}
-                            onDelete={open(row, 'delete')}
+                            onEdit={() => edit(row)}
+                            onDuplicate={() => actions.duplicate(service)}
+                            onToggleLock={() => actions.toggleLock(proxy, service)}
+                            onTogglePause={() => actions.togglePause(proxy, service)}
+                            onDelete={() => actions.remove(proxy, service)}
                           />
                         ) : (
                           row.stream && (
                             <StreamMenu
                               stream={row.stream}
                               close={close}
-                              onEdit={open(row)}
-                              onDuplicate={open(row, 'duplicate')}
-                              onDelete={open(row, 'delete')}
+                              onEdit={() => edit(row)}
+                              onDuplicate={() => row.stream && actions.duplicateStream(row.stream)}
+                              onDelete={() => row.stream && actions.removeStream(proxy, row.stream)}
                             />
                           )
                         )

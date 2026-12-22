@@ -38,7 +38,9 @@ import { updateErrorPages, type ProvisionStep } from './provision';
 import { logAudit } from '../audit';
 
 const SHORT_MS = 30_000;
-const RELOAD_MS = 60_000;
+/** Für `haproxy -c` und den Reload. HAProxy schlägt dabei jeden Zielnamen nach, und sind mehrere
+ *  gerade nicht zu finden, dauert das. Mit kurzer Frist ließe sich dann gar nichts mehr ändern. */
+const CHECK_MS = 180_000;
 
 /** Dasselbe Kommando wie `RELOAD_ARGV` in `provision.ts`. */
 const RELOAD_ARGV = ['strix-reload'];
@@ -104,16 +106,16 @@ async function updateLockPages(server: Server): Promise<ProvisionStep[]> {
     detail: stale.map((page) => page.path).join('\n'),
   });
 
-  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), SHORT_MS);
+  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
   if (check.code !== 0) {
     await restore();
     return failed('Konfiguration prüfen', tail(check.stderr || check.stdout));
   }
 
-  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
+  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
   if (reload.code !== 0) {
     await restore();
-    await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS).catch(() => null);
+    await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
     return failed('HAProxy neu laden', tail(reload.stderr || reload.stdout));
   }
   steps.push({ label: 'HAProxy mit den Seiten der Passwortabfrage neu geladen', ok: true });

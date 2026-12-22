@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useState, useCallback } from 'react';
+import { Fragment, useEffect, useRef, useState, useCallback } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
@@ -23,19 +23,24 @@ import {
 import { takeScopeRun, type ScopeRunHandover } from '@/components/reverse-proxy/scopeHandover';
 import { startRun } from '@/components/runs/runs';
 import NewTargetButton from '@/components/reverse-proxy/NewTargetButton';
+import { PendingCard } from '@/components/reverse-proxy/TargetCard';
+import { isQueued, placeholderRuns } from '@/components/reverse-proxy/pendingRuns';
+import { useTargetActions } from '@/components/reverse-proxy/useTargetActions';
+import { EntityGrid } from '@/components/EntityCard';
 import TargetTable, { managedCount } from '@/components/reverse-proxy/TargetTable';
 import { validateScopeName, scopeLabel } from '@/lib/haproxy/config';
 import { SkeletonButton, SkeletonTable } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Die Seite „Ziele“: alle Ziele aller Gruppen in einer Liste (`TargetTable`),
  * darunter die Gruppen.
  *
- * Bearbeitet wird auf der Seite der Gruppe. Die Liste hier beantwortet, wohin eine
- * Domain zeigt und wie es ihrem Ziel geht, ohne dass man die Gruppe kennen muss.
+ * Die Liste beantwortet, wohin eine Domain zeigt und wie es ihrem Ziel geht, ohne dass man die
+ * Gruppe kennen muss. Anlegen und Ändern geht gleich hier (`useTargetActions`).
  *
  * Von Gruppen ist hier erst die Rede, wenn jemand eine angelegt hat (`visibleGroups`).
  * Die erste legt `NewTargetButton` mit dem ersten Ziel an.
@@ -94,6 +99,21 @@ export default function ReverseProxyPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const actions = useTargetActions(proxies, load);
+
+  // `?neu=1`: der Knopf „Ziel anlegen“ auf der Übersicht. Aus der Adresse genommen, sonst öffnet ein
+  // Neuladen das Fenster noch einmal. Ohne oder mit mehreren Gruppen fragt der Knopf im Kopf.
+  const wanted = useRef(false);
+  useEffect(() => {
+    if (loading) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('neu') || wanted.current) return;
+    wanted.current = true;
+    window.history.replaceState(window.history.state, '', url.pathname);
+    const open = scopePages(proxies).filter((page) => !page.surface);
+    if (open.length === 1) actions.create(open[0].scope);
+  }, [loading, proxies, actions]);
 
   // Ein Vorgang, der auf der Gruppenseite gestartet wurde und dort keine Seite
   // mehr hat: das Entfernen. Einmal abholen, danach ist die Übergabe leer.
@@ -223,6 +243,10 @@ export default function ReverseProxyPage() {
     ? pages.find((p) => p.scope.toUpperCase() === pendingScope.name.toUpperCase())
     : undefined;
   const groups = visibleGroups(proxies);
+  const placeholders = placeholderRuns(
+    actions.pendingRuns,
+    new Set(proxies.flatMap((proxy) => [...proxy.services, ...proxy.streams].map((entry) => entry.id)))
+  );
   const showGroups = groups.length > 0 || pendingScope !== null;
 
   return (
@@ -261,7 +285,7 @@ export default function ReverseProxyPage() {
             </ShellMenu>
           )}
           {loading && <SkeletonButton />}
-          {proxies.length > 0 && !loading && <NewTargetButton groups={writable} />}
+          {proxies.length > 0 && !loading && <NewTargetButton groups={writable} onCreate={actions.create} onGroupCreated={() => load(true)} />}
         </div>
       </div>
 
@@ -285,16 +309,27 @@ export default function ReverseProxyPage() {
         )
       ) : (
         <>
+          {/* Ein neues Ziel steht schon da, während es entsteht. */}
+          {placeholders.length > 0 && (
+            <div className="sys-block">
+              <EntityGrid size="compact">
+                {placeholders.map((run) => (
+                  <PendingCard key={run.id} title={run.title} phase={run.phase} queued={isQueued(run)} />
+                ))}
+              </EntityGrid>
+            </div>
+          )}
+
           {proxies.map((proxy) => (
             <Fragment key={proxy.$id}>
               {proxy.error && <div className="alert alert-danger sys-block"><ErrorNote text={proxy.error} /></div>}
-              <TargetTable proxy={proxy} groups={groups} />
+              <TargetTable proxy={proxy} groups={groups} actions={actions} />
               {!proxy.error && managedCount(proxy) === 0 && (
                 <div className="empty-state sys-block">
                   <Network size={40} strokeWidth={1.5} />
                   <h3>{t('Noch kein Ziel angelegt')}</h3>
                   <p>{t('Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Strix dabei selbst aus.')}</p>
-                  <NewTargetButton groups={writable} />
+                  <NewTargetButton groups={writable} onCreate={actions.create} onGroupCreated={() => load(true)} />
                 </div>
               )}
             </Fragment>
@@ -360,8 +395,7 @@ export default function ReverseProxyPage() {
       )}
 
       {newScope !== null && (
-        <div
-          className="modal-overlay"
+        <Overlay
           onClick={(e) => e.target === e.currentTarget && !creating && setNewScope(null)}
         >
           <div className="modal">
@@ -424,8 +458,10 @@ export default function ReverseProxyPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Overlay>
       )}
+
+      {actions.dialogs}
     </>
   );
 }

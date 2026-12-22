@@ -69,8 +69,6 @@ export const access: Dictionary = {
   'Weitere Angaben': 'More options',
   'Weiterer Pfad': 'Another path',
   'Weiteres Ziel': 'Another target',
-  'Für alle Ziele eingeschaltet. Hier ist nichts zu tun.': 'Switched on for all targets. Nothing to do here.',
-  'Immer an': 'Always on',
   'Für WebSocket, Terminal und Live-Ansicht. Ohne sie bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.': 'For WebSocket, terminals and live views. Without them, an open connection drops after about a minute without data.',
   'Antwortet': 'Responds',
   'Antwortet, spricht HTTPS': 'Responds, speaks HTTPS',

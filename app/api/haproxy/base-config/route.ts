@@ -2,7 +2,7 @@ import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
 import { getClientIP } from '@/lib/audit';
-import { applyBaseConfig, readBaseConfigRows } from '@/lib/haproxy/maintenance-actions';
+import { applyBaseConfig, changeBaseSettings, readBaseConfigRows } from '@/lib/haproxy/maintenance-actions';
 
 /**
  * Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die Strix heute
@@ -33,6 +33,20 @@ export async function POST(request: Request) {
     const body = await jsonBody<{ serverId?: string; ids?: unknown }>(request);
     return ok(
       await applyBaseConfig(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) ?? undefined })
+    );
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
+/** Einzelne Werte anpassen (`values`, Fristen in Sekunden). */
+export async function PATCH(request: Request) {
+  try {
+    await requireCsrf(request);
+    const session = await requireSession();
+    const body = await jsonBody<{ serverId?: string; values?: unknown }>(request);
+    return ok(
+      await changeBaseSettings(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) ?? undefined })
     );
   } catch (err) {
     return handleError(err);

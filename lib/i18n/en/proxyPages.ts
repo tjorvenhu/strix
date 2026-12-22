@@ -509,11 +509,8 @@ export const proxyPages: Dictionary = {
   'Wo Ihre Einstellungen von den Empfehlungen von Strix abweichen.':
     'Where your settings differ from what Strix recommends.',
   'Ausgewählte übernehmen': 'Apply selected',
-  'Der Abgleich konnte nicht geladen werden.': 'The comparison could not be loaded.',
   'Diese Teile fehlen in Ihrer Konfiguration und werden nicht verglichen: {sections}.':
     'These parts are missing from your configuration and are not compared: {sections}.',
-  'Alles entspricht den Empfehlungen von Strix.':
-    'Everything matches what Strix recommends.',
   'Vorschlag': 'Proposed',
   'In der Datei': 'In the file',
   'Auswählen': 'Select',

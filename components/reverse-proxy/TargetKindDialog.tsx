@@ -3,6 +3,7 @@
 import { X, Globe, Scale, CornerUpRight, Cable } from 'lucide-react';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Was für ein Ziel es werden soll.
@@ -92,8 +93,7 @@ export default function TargetKindDialog({
 }) {
   const { t } = useT();
   return (
-    <div
-      className="modal-overlay"
+    <Overlay
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="modal">
@@ -132,6 +132,6 @@ export default function TargetKindDialog({
               ist. */}
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

@@ -1,11 +1,11 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
 import { FileUp, Upload, X } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Ein Zertifikat samt Schlüssel hochladen oder ein hochgeladenes ersetzen.
@@ -82,10 +82,8 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
     }
   }
 
-  // An `document.body`: im Assistenten steht der Dialog in einer Karte mit
-  // `transform`, und darin wäre `position: fixed` an die Karte gebunden statt an das Fenster.
-  return createPortal(
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && !saving && onClose()}>
+  return (
+    <Overlay onClick={(e) => e.target === e.currentTarget && !saving && onClose()}>
       <form className="modal" onSubmit={submit}>
         <div className="modal-header">
           <h2 className="modal-title">
@@ -192,7 +190,6 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
           </button>
         </div>
       </form>
-    </div>,
-    document.body
+    </Overlay>
   );
 }

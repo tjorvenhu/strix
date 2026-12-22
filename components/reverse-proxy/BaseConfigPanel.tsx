@@ -1,21 +1,23 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { FileCog, Loader2, Check } from 'lucide-react';
+import { Sparkles, Loader2, Check } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
-import { SkeletonRows } from '@/components/Skeleton';
+import { SkeletonTable } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
 import type { BaseConfigDiff, BaseConfigDrift } from '@/lib/haproxy/base-config-diff';
+import { shownAsSetting, type BaseSetting } from '@/lib/haproxy/base-settings';
+import BaseSettingsCard from './BaseSettingsCard';
 
 /**
- * Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die Strix heute
- * schreiben würde.
+ * Die Grundkonfiguration: oben die Werte, die sich anpassen lassen (`BaseSettingsCard`), darunter,
+ * nur wenn es welche gibt, wo `haproxy.cfg` sonst von dem abweicht, was Strix heute schriebe.
  *
  * Die Grundkonfiguration entsteht nur, wenn die Datei fehlt. Neue Vorgaben
  * (etwa `limited-quic`) kommen bei einer älteren Installation deshalb nie an.
@@ -33,6 +35,7 @@ export interface BaseConfigRow {
   $id: string;
   name: string;
   diff: BaseConfigDiff | null;
+  settings: BaseSetting[];
   error: string | null;
 }
 
@@ -133,7 +136,7 @@ export default function BaseConfigPanel() {
 
       const steps = data.data.steps as { label: string; ok: boolean; detail?: string }[];
       const failed = steps.find((step) => !step.ok);
-      setRow({ ...target, diff: data.data.diff as BaseConfigDiff, error: null });
+      setRow({ ...target, diff: data.data.diff as BaseConfigDiff, settings: data.data.settings as BaseSetting[], error: null });
       if (!failed) setSelected(new Set());
       notify(
         failed
@@ -160,120 +163,114 @@ export default function BaseConfigPanel() {
   }
 
   const diff = row?.diff ?? null;
-  const applicable = diff?.drifts.filter((drift) => drift.kind !== 'extra') ?? [];
+  const drifts = diff?.drifts.filter((drift) => !shownAsSetting(drift)) ?? [];
+  const applicable = drifts.filter((drift) => drift.kind !== 'extra');
+
+  if (!row) {
+    return loadFailed ? (
+      <div className="alert alert-danger">{t('Die Grundkonfiguration konnte nicht geladen werden.')}</div>
+    ) : (
+      <SkeletonTable columns={3} rows={10} />
+    );
+  }
+  if (row.error || !diff) return <div className="alert alert-danger">{row.error ?? t('HAProxy ist nicht erreichbar.')}</div>;
 
   return (
-    <div className="card sys-block" id="grundkonfiguration" ref={card}>
-      <div className="card-header">
-        <div>
-          <h2 className="card-title">
-            <FileCog size={16} />
-            {t('Grundkonfiguration')}
-            <InfoHint
-              text={t(
-                'Neue Strix-Versionen bringen manchmal bessere Vorgaben für HAProxy mit. Hier sehen Sie, wo Ihre Einstellungen davon abweichen, und übernehmen, was Sie möchten.'
-              )}
-            />
-          </h2>
-          <p className="card-subtitle">{t('Wo Ihre Einstellungen von den Empfehlungen von Strix abweichen.')}</p>
+    <div id="grundkonfiguration" ref={card}>
+      <BaseSettingsCard row={row} onSaved={setRow} />
+
+      {diff.missingSections.length > 0 && (
+        <div className="alert alert-warning sys-block">
+          <span>
+            {rich('Diese Teile fehlen in Ihrer Konfiguration und werden nicht verglichen: {sections}.', {
+              sections: <code>{diff.missingSections.join(', ')}</code>,
+            })}
+          </span>
         </div>
-        {row && applicable.length > 0 && (
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => apply(row)}
-            disabled={busy || selected.size === 0}
-          >
-            {busy ? <Loader2 size={15} className="spin" /> : <Check size={15} />}
-            {t('Ausgewählte übernehmen')}
-          </button>
-        )}
-      </div>
+      )}
 
-      {!row ? (
-        loadFailed ? (
-          <div className="alert alert-danger">{t('Der Abgleich konnte nicht geladen werden.')}</div>
-        ) : (
-          <SkeletonRows count={3} />
-        )
-      ) : row.error || !diff ? (
-        <div className="alert alert-danger">{row.error ?? t('HAProxy ist nicht erreichbar.')}</div>
-      ) : (
-        <>
-          {diff.missingSections.length > 0 && (
-            <div className="alert alert-warning">
-              <span>
-                {rich(
-                  'Diese Teile fehlen in Ihrer Konfiguration und werden nicht verglichen: {sections}.',
-                  { sections: <code>{diff.missingSections.join(', ')}</code> }
-                )}
-              </span>
+      {drifts.length > 0 && (
+        <div className="card sys-block">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">
+                <Sparkles size={16} />
+                {t('Weitere Unterschiede')}
+                <InfoHint
+                  text={t(
+                    'Neue Strix-Versionen bringen manchmal bessere Vorgaben für HAProxy mit. Hier sehen Sie, wo Ihre Einstellungen davon abweichen, und übernehmen, was Sie möchten.'
+                  )}
+                />
+              </h2>
+              <p className="card-subtitle">{t('Wo Ihre Einstellungen von den Empfehlungen von Strix abweichen.')}</p>
             </div>
-          )}
-
-          {diff.drifts.length === 0 ? (
-            <span className="form-hint">{t('Alles entspricht den Empfehlungen von Strix.')}</span>
-          ) : (
-            <div className="table-wrap">
-              <table className="table table-cards">
-                <thead>
-                  <tr>
-                    <th style={{ width: 56 }} />
-                    <th>{t('In der Datei')}</th>
-                    <th>{t('Vorschlag')}</th>
-                    <th style={{ width: 40 }} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {bySection(diff.drifts).map(([section, drifts]) => (
-                    <Fragment key={section}>
-                      <tr>
-                        <td colSpan={4} data-label="primary">
-                          <code>{section}</code>
+            {applicable.length > 0 && (
+              <button className="btn btn-primary btn-sm" onClick={() => apply(row)} disabled={busy || selected.size === 0}>
+                {busy ? <Loader2 size={15} className="spin" /> : <Check size={15} />}
+                {t('Ausgewählte übernehmen')}
+              </button>
+            )}
+          </div>
+          <div className="table-wrap">
+            <table className="table table-cards">
+              <thead>
+                <tr>
+                  <th style={{ width: 56 }} />
+                  <th>{t('In der Datei')}</th>
+                  <th>{t('Vorschlag')}</th>
+                  <th style={{ width: 40 }} />
+                </tr>
+              </thead>
+              <tbody>
+                {bySection(drifts).map(([section, drifts]) => (
+                  <Fragment key={section}>
+                    <tr>
+                      <td colSpan={4} data-label="primary">
+                        <code>{section}</code>
+                      </td>
+                    </tr>
+                    {drifts.map((drift) => (
+                      <tr key={drift.id}>
+                        <td data-label="actions">
+                          {drift.kind === 'extra' ? null : (
+                            <label className="toggle-switch">
+                              <input
+                                type="checkbox"
+                                checked={selected.has(drift.id)}
+                                disabled={busy}
+                                onChange={(e) => toggle(drift.id, e.target.checked)}
+                                aria-label={t('Auswählen')}
+                              />
+                              <span className="toggle-slider" />
+                            </label>
+                          )}
                         </td>
-                      </tr>
-                      {drifts.map((drift) => (
-                        <tr key={drift.id}>
-                          <td data-label="actions">
-                            {drift.kind === 'extra' ? null : (
-                              <label className="toggle-switch">
-                                <input
-                                  type="checkbox"
-                                  checked={selected.has(drift.id)}
-                                  disabled={busy}
-                                  onChange={(e) => toggle(drift.id, e.target.checked)}
-                                  aria-label={t('Auswählen')}
-                                />
-                                <span className="toggle-slider" />
-                              </label>
-                            )}
+                        {drift.current === null ? (
+                          <td data-label={t('In der Datei')}>
+                            <span className="form-hint">{t('fehlt')}</span>
                           </td>
-                          {drift.current === null ? (
-                            <td data-label={t('In der Datei')}>
-                              <span className="form-hint">{t('fehlt')}</span>
-                            </td>
-                          ) : (
-                            <td className="mono" data-label={t('In der Datei')}>{drift.current}</td>
-                          )}
-                          {drift.proposed === null ? (
-                            <td data-label={t('Vorschlag')}>
-                              <span className="badge-status badge-neutral">
-                                <span className="dot" />
-                                {t('Nur hier, bleibt stehen')}
-                              </span>
-                            </td>
-                          ) : (
-                            <td className="mono" data-label={t('Vorschlag')}>{drift.proposed}</td>
-                          )}
-                          <td data-label="actions">{drift.hint && <InfoHint text={t(drift.hint)} position="left" />}</td>
-                        </tr>
-                      ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
+                        ) : (
+                          <td className="mono" data-label={t('In der Datei')}>{drift.current}</td>
+                        )}
+                        {drift.proposed === null ? (
+                          <td data-label={t('Vorschlag')}>
+                            <span className="badge-status badge-neutral">
+                              <span className="dot" />
+                              {t('Nur hier, bleibt stehen')}
+                            </span>
+                          </td>
+                        ) : (
+                          <td className="mono" data-label={t('Vorschlag')}>{drift.proposed}</td>
+                        )}
+                        <td data-label="actions">{drift.hint && <InfoHint text={t(drift.hint)} position="left" />}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );

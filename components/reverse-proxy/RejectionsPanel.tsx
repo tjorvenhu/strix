@@ -19,6 +19,7 @@ import { exceptionPath, FIXES, REJECTION_LABELS, type RejectionGroup, type Rejec
 import { formatCount, formatRelative } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /** Wer abgewiesen wurde, warum, und was sich dagegen tun lässt. */
 export default function RejectionsPanel() {
@@ -230,7 +231,7 @@ function ExceptionDialog({ group, onClose }: { group: RejectionGroup; onClose: (
   }
 
   return (
-    <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && !saving && onClose()}>
+    <Overlay onClick={(event) => event.target === event.currentTarget && !saving && onClose()}>
       <form className="modal" onSubmit={save}>
         <div className="modal-header">
           <h2 className="modal-title">{t('Ausnahme anlegen')}</h2>
@@ -283,6 +284,6 @@ function ExceptionDialog({ group, onClose }: { group: RejectionGroup; onClose: (
           </button>
         </div>
       </form>
-    </div>
+    </Overlay>
   );
 }

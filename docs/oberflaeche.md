@@ -258,11 +258,15 @@ Einträgen.
 - **Was auf- und zuklappt, wächst und schrumpft** (`ui/tool/FoldLayer.tsx`), der Rest der Seite
   rückt mit. Felder, Hinweise und Meldungen tun das von selbst, alles andere trägt `data-fold`.
   Der Pfeil daneben ist immer `ChevronRight`, er dreht sich über `aria-expanded`.
+- **Jedes Fenster steht in `Overlay`** (`ui/tool/Overlay.tsx`), nie in einem eigenen
+  `.modal-overlay`: im Baum der Seite wäre es an jede laufende Bewegung gebunden und spränge.
+- **Eine Aktion geht dort, wo man sie anklickt.** Ein Knopf schickt niemanden erst auf eine andere
+  Seite, damit dort ein Fenster aufgeht. Was mit einem Ziel geht, steht in `useTargetActions`.
 - **Was verschwindet, blendet aus** (`ExitLayer`): Fenster, Suche, Vorschlagslisten, Hinweise.
 - **Was man drücken kann, gibt nach** (`scale` in `motion.css`). Ein neuer Knopf ohne `.btn`
   kommt dort in die Liste.
 - **Ein Menü an einer Zeile oder Karte ist `ShellMenu`**: es liegt über allem und klappt nach oben,
-  wo unten kein Platz ist. Die Menüs der Ziele stehen einmal, in `TargetMenu.tsx`.
+  wo unten kein Platz ist. An einer Karte oder Zeile öffnet es auch ein Rechtsklick. Die Menüs der Ziele stehen einmal, in `TargetMenu.tsx`.
 - **Einzelheiten, durch die man sich klickt, stehen im Fenster vom Rand** (`.sheet`,
   Vorbild `TrafficSheet.tsx`). Der angeklickte Name wandert in die Überschrift, der Inhalt
   gleitet in die Richtung, in die es geht (`document.startViewTransition`, `data-glide`).

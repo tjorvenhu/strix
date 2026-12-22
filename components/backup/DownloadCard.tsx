@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
 import { Archive, Download, Loader2, Package, X } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
@@ -9,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { saveResponse } from '@/components/saveResponse';
 import { useT } from '@/lib/i18n/react';
+import { Overlay } from '@/ui/tool/Overlay';
 
 /** Was der Dialog lädt: die Sicherung von Strix, oder HAProxy zum Weiterlaufen ohne Strix. */
 type DownloadKind = 'backup' | 'standalone';
@@ -49,9 +49,8 @@ export function DownloadBackupDialog({
     }
   }
 
-  // Am Ende der Seite und nicht in der Karte: deren Abstand träfe sonst auch die Abdunklung.
-  return createPortal(
-    <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && !busy && onClose()}>
+  return (
+    <Overlay onClick={(event) => event.target === event.currentTarget && !busy && onClose()}>
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">{t(standalone ? 'HAProxy herunterladen' : 'Sicherung herunterladen')}</h2>
@@ -88,8 +87,7 @@ export function DownloadBackupDialog({
           </div>
         </form>
       </div>
-    </div>,
-    document.body
+    </Overlay>
   );
 }
 

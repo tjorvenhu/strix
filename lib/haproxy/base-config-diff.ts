@@ -490,6 +490,24 @@ export function diffBaseConfig(text: string, options: BaseConfigOptions): BaseCo
   };
 }
 
+/** Eine Direktive der Grundkonfiguration: wo sie in der Datei steht und wie Strix sie schriebe. */
+export function baseDirective(
+  text: string,
+  options: BaseConfigOptions,
+  head: string,
+  key: string
+): { current: { index: number; text: string } | null; proposed: string | null } {
+  const analysis = analyze(text, options);
+  const section = analysis.sections.find((entry) => entry.head === head);
+  const expected = section?.expLines.find((line) => line.key === key);
+  const actual = section?.actLines.find((line) => line.key === key);
+  const fallback = renderBaseConfig(options).split('\n').map(clean).find((line) => directiveKey(line) === key) ?? null;
+  return {
+    current: actual ? { index: actual.index, text: actual.text } : null,
+    proposed: expected?.text ?? fallback,
+  };
+}
+
 /** Die Abweichungen, die sich übernehmen lassen. */
 export function applicableDrifts(diff: BaseConfigDiff): BaseConfigDrift[] {
   return diff.drifts.filter((drift) => drift.kind !== 'extra');
