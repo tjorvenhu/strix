@@ -2,14 +2,9 @@ import { requireSession } from '@/lib/session';
 import { ok, handleError } from '@/lib/api';
 import { msgid } from '@/lib/i18n';
 import { getT } from '@/lib/i18n/server';
-import { sshExec } from '@/lib/ssh';
-import { getSSHConfig } from '@/lib/helpers';
 import { proxyServers } from '@/lib/haproxy/internal';
+import { analyseLog, NO_LOG } from '@/lib/haproxy/traffic';
 import {
-  analyseCommand,
-  discoverCommand,
-  parseAnalysis,
-  parseDiscovery,
   DEFAULT_LINE_LIMIT,
   MAX_LINE_LIMIT,
   type AccessLogStats,
@@ -40,12 +35,12 @@ import type { Server } from '@/lib/types';
  * Aus dem Log kommen bis zu 3000 Adressen zurück, gebraucht werden sie für
  * die Länderverteilung. Zurück an den Browser gehen fünfzig. Nicht aus
  * Sparsamkeit: eine vollständige Liste der Besucheradressen ist nichts, was
- * in einem Browser-Tab liegen muss, damit ein Balkendiagramm daraus wird.
+ * in einem Browser-Tab liegen muss, damit ein Balkendiagramm daraus wird. Wer sie
+ * sehen will, öffnet sie ausdrücklich (`./detail/route.ts`).
  */
 
 const IP_ROWS = 50;
 const PATH_ROWS = 25;
-const PROBE_MS = 120_000;
 
 interface ProxyTraffic {
   serverId: string;
@@ -150,7 +145,9 @@ export async function GET(request: Request) {
       countryCoverage: parsed > 0 ? covered / parsed : null,
       countryUnknown: unknown,
       geoipAvailable: table !== null,
-      ips: mergeCounted(stats.flatMap((s) => s.ips)).slice(0, IP_ROWS),
+      ips: mergeCounted(stats.flatMap((s) => s.ips))
+        .slice(0, IP_ROWS)
+        .map((entry) => ({ ...entry, country: lookupCountry(table, entry.key) })),
       paths: mergeCounted(stats.flatMap((s) => s.paths)).slice(0, PATH_ROWS),
       statusCodes: mergeCounted(stats.flatMap((s) => s.statusCodes)),
       methods: mergeCounted(stats.flatMap((s) => s.methods)),
@@ -170,33 +167,13 @@ async function analyse(
 ): Promise<ProxyTraffic> {
   const base = { serverId: server.$id, serverName: server.name };
   try {
-    const ssh = await getSSHConfig(server);
-    const found = parseDiscovery((await sshExec(ssh, discoverCommand(), 30_000)).stdout);
-
-    if (found.kind === 'none') {
-      return {
-        ...base,
-        source: 'none',
-        logPath: null,
-        stats: null,
-        error: msgid(
-          'Es wurde kein HAProxy-Log gefunden. Tyto schreibt das Log des HAProxy-Containers nach /var/log/haproxy/haproxy.log mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert oder läuft nicht.'
-        ),
-      };
-    }
-
-    const result = await sshExec(
-      ssh,
-      analyseCommand({ source: found, backend, lines }),
-      PROBE_MS
-    );
-
+    const { source, stats } = await analyseLog(server, { backend, lines });
     return {
       ...base,
-      source: found.kind,
-      logPath: found.kind === 'file' ? found.path : null,
-      stats: parseAnalysis(result.stdout),
-      error: null,
+      source: source.kind,
+      logPath: source.kind === 'file' ? source.path : null,
+      stats,
+      error: stats ? null : NO_LOG,
     };
   } catch (err) {
     return {

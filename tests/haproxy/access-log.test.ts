@@ -8,8 +8,10 @@ import {
   discoverCommand,
   parseAnalysis,
   parseDiscovery,
+  parseTrafficFilter,
   toIsoHour,
   LOG_CANDIDATES,
+  type AnalyseOptions,
   type LogCandidate,
 } from '@/lib/haproxy/access-log';
 
@@ -91,7 +93,7 @@ const LOG = [
   'Feb  6 12:15:00 lb1 haproxy[1234]: Server kunde_shop/srv1 is DOWN, reason: Layer4 timeout',
 ].join('\n');
 
-function analyse(backend?: string, log: string = LOG) {
+function analyse(backend?: string, log: string = LOG, more: Partial<AnalyseOptions> = {}) {
   dir = mkdtempSync(join(tmpdir(), 'haproxy-log-'));
   const file = join(dir, 'haproxy.log');
   writeFileSync(file, `${log}\n`);
@@ -101,6 +103,7 @@ function analyse(backend?: string, log: string = LOG) {
     source: { kind: 'file', path: posix(file) as LogCandidate },
     backend,
     lines: 1000,
+    ...more,
   });
   return parseAnalysis(execFileSync('bash', ['-c', command], { encoding: 'utf8' }));
 }
@@ -277,5 +280,72 @@ describe('toIsoHour', () => {
     expect(toIsoHour('2026-02-06 12')).toBeNull();
     expect(toIsoHour('06/Xyz/2026:12')).toBeNull();
     expect(toIsoHour('')).toBeNull();
+  });
+});
+
+describe('Einzelheiten: Filter', () => {
+  const total = (more: Partial<AnalyseOptions>, backend?: string) => analyse(backend, LOG, more).parsed;
+
+  it('grenzt nach jeder Art ein, und alles zusammen gilt zugleich', () => {
+    expect(total({ filter: { ip: '203.0.113.9' } })).toBe(2);
+    expect(total({ filter: { ip: '2001:db8:c17:5::1' } })).toBe(1);
+    expect(total({ filter: { status: '404' } })).toBe(1);
+    expect(total({ filter: { method: 'POST' } })).toBe(1);
+    expect(total({ filter: { path: '/suche' } })).toBe(1);
+    expect(total({ filter: { ip: '203.0.113.9', status: '404' } })).toBe(1);
+    expect(total({ filter: { ip: '203.0.113.7', status: '404' } })).toBe(0);
+    expect(total({ filter: { path: '/' } }, 'intern_www')).toBe(1);
+  });
+
+  it('nimmt eine Liste von Adressen, und eine leere heißt keine', () => {
+    expect(total({ ips: ['203.0.113.7', '2001:db8:c17:5::1'] })).toBe(3);
+    expect(total({ ips: [] })).toBe(0);
+  });
+
+  it('vergleicht als Text und liest nichts als Programm', () => {
+    const odd = ['/1e1', '/10', "/a'b;$(id)", '/c\\x41', '/cA'].map((path) =>
+      line({ ip: '203.0.113.7', backend: 'app', status: 200, bytes: 1, path })
+    );
+    for (const path of ['/1e1', "/a'b;$(id)", '/c\\x41']) {
+      expect(analyse(undefined, odd.join('\n'), { filter: { path } }).parsed, path).toBe(1);
+    }
+  });
+
+  it('nennt mit `detail` das Ziel je Pfad, die Dauer und die neuesten Zeilen', () => {
+    const stats = analyse(undefined, LOG, { detail: true });
+    expect(stats.paths).toContainEqual({ key: 'kunde_shop\t/', count: 1 });
+    expect(stats.paths).toContainEqual({ key: 'intern_www\t/', count: 1 });
+    expect(stats.avgMs).toBe(24);
+    expect(stats.rawLines).toHaveLength(8);
+    expect(stats.rawLines.at(-1)).toContain('POST /api/dinge');
+  });
+
+  it('hält eine Marke im Pfad nicht für das Ende eines Abschnitts', () => {
+    const log = ['__TYTO_IPS__', '__TYTO_PATHS__', '__TYTO_LINES__']
+      .map((path) => line({ ip: '203.0.113.7', backend: 'app', status: 200, bytes: 1, path }))
+      .join('\n');
+    const stats = analyse(undefined, log, { detail: true });
+    expect(stats.parsed).toBe(3);
+    expect(stats.ips).toEqual([{ key: '203.0.113.7', count: 3 }]);
+    expect(stats.paths).toHaveLength(3);
+    expect(stats.rawLines).toHaveLength(3);
+  });
+});
+
+describe('parseTrafficFilter', () => {
+  const parse = (query: string) => parseTrafficFilter(new URLSearchParams(query));
+
+  it('nimmt, was in einem Log stehen kann', () => {
+    expect(parse('')).toEqual({});
+    expect(parse('ip=2001:db8::1&status=-1&country=DE&method=PROPFIND&path=/a%27b&backend=app')).toEqual({
+      ip: '2001:db8::1', status: '-1', country: 'DE', method: 'PROPFIND', path: "/a'b", backend: 'app',
+    });
+    expect(parse('country=none&backend=(ohne Backend)')).toEqual({ country: 'none', backend: '(ohne Backend)' });
+  });
+
+  it('lehnt alles andere ab', () => {
+    for (const query of ['ip=1.2.3.4%0A', 'status=9999', 'country=de', 'path=/a b', 'backend=a/b', 'method=GET%0AX']) {
+      expect(parse(query), query).toBeNull();
+    }
   });
 });

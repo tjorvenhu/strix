@@ -2464,6 +2464,25 @@ welche denn nun stimmt.
   breit ist. Summen werden dabei **summiert**, Mittelwerte **gemittelt**: die
   Antwortzeit einer Stunde ist nicht die Summe von zwölf Antwortzeiten.
 
+**Jede Zeile führt weiter.** Land, Adresse, Status, Methode und Pfad öffnen ihre
+Einzelheiten in einem Fenster vom Rand (`components/reverse-proxy/TrafficSheet.tsx`,
+Route `/api/haproxy/traffic/detail`), „Alle anzeigen“ und die Kacheln „IP-Adressen“ und
+„Länder“ die ganze Liste. Darin grenzt jede Zeile weiter ein: Deutschland, eine Adresse,
+404. Die Ebenen und was sich noch aufteilen lässt, rechnet
+`lib/haproxy/traffic-detail.ts`.
+
+- **Eine Ebene ist ein Lauf desselben awk-Programms mit Filtern** (`AWK_PROGRAM`), keine
+  eigene Auswertung: sonst stünden auf Karte und Fenster zwei Zahlen für dasselbe. Die
+  Filter gehen über die Umgebung hinein, nie in den Programmtext, und werden als Text
+  verglichen.
+- **Ein Land kennt awk nicht.** Ein Lauf davor holt die Adressen, die Länder-Tabelle
+  wählt aus, und die Auswahl geht als Datei mit (eine Minute gemerkt, `ipsOfCountry`).
+- **Ein Pfad gehört zu seinem Ziel** (`Pin.backend`): `/` gibt es auf jeder Website. In
+  den Einzelheiten stehen Pfade deshalb auch ohne gewählten Dienst, mit dem Ziel darunter.
+- **Die Marken in der Ausgabe zählen nur auf eigener Zeile:** ein Besucher kann sie in
+  einen Pfad schreiben.
+- Geladene Ebenen bleiben gemerkt, solange das Fenster offen ist: zurück geht sofort.
+
 **Die Adressen kommen aus dem Access-Log**, und nur von dort. HAProxy führt über
 Herkunft, Land und Pfad keine Zähler; das steht ausschließlich in den Zeilen, die
 `option httplog` schreibt. Also `lib/haproxy/access-log.ts`.

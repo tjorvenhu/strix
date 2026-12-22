@@ -1,6 +1,6 @@
 {
   "name": "tyto",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "description": "Tyto: Weboberfläche für HAProxy mit automatischen Zertifikaten",
   "license": "AGPL-3.0-only",

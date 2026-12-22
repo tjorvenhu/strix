@@ -34,8 +34,6 @@ export const proxyPages: Dictionary = {
   'Wird angelegt…': 'Creating…',
   'Wird entfernt…': 'Removing…',
   'noch keiner': 'none yet',
-  'Tyto ist über ein Ziel dieser Gruppe erreichbar ({url}). Sie lässt sich nicht entfernen.':
-    'Tyto is reachable through a target in this group ({url}). The group cannot be removed.',
   'Ein Eintrag steht außerhalb der verwalteten Blöcke und gehört damit zu keiner Gruppe. Er wird hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es ihn gibt: seine Domains sind vergeben.':
     'One entry is outside the managed blocks and therefore belongs to no group. It is not shown or touched here. What matters is that it exists: its domains are taken.',
   '{count} Einträge stehen außerhalb der verwalteten Blöcke und gehören damit zu keiner Gruppe. Sie werden hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es sie gibt: ihre Domains sind vergeben.':
@@ -589,4 +587,33 @@ export const proxyPages: Dictionary = {
   'Ein Klick auf eine Zeile öffnet die Auswertung dieses Dienstes.': 'A click on a row opens the analysis of that service.',
   'Admin-IPs zählen nicht mit.': 'Admin IPs are not counted.',
   'Die Grenze gilt auch für diese Oberfläche.': 'The limit applies to this interface as well.',
+
+  // Einzelheiten der Statistik
+  'Alle anzeigen': 'Show all',
+  'Keine Antwort': 'No response',
+  'Diesen Filter gibt es nicht.': 'There is no such filter.',
+  'Letzte Anfragen': 'Latest requests',
+  'Einzelheiten zu den Zugriffen': 'Access details',
+  'Eine Ebene zurück': 'Back one level',
+  'Alle Zugriffe': 'All requests',
+  '{from} bis {to}': '{from} to {to}',
+  'Aus dem Access-Log': 'From the access log',
+  'Eingrenzung': 'Selection',
+  'Keine Zugriffe': 'No requests',
+  'Im gelesenen Teil des Logs steht dazu keine Anfrage.': 'The part of the log that was read has no matching request.',
+  'Aus der letzten Zeile des Logs.': 'From the last line of the log.',
+  'Aus den letzten {count} Zeilen des Logs.': 'From the last {count} lines of the log.',
+  'Ohne Land': 'No country',
+  'Fehler (4xx und 5xx)': 'Errors (4xx and 5xx)',
+  'Ø Dauer': 'Avg. duration',
+  '{count} weitere anzeigen': 'Show {count} more',
+  'Einzelheiten zu {name}': 'Details for {name}',
+  'Angenommen': 'Accepted',
+  'Erfolgreich, ohne Inhalt': 'Successful, no content',
+  'Teil einer Datei': 'Partial file',
+  'Dauerhaft umgezogen': 'Moved permanently',
+  'Weitergeleitet': 'Redirected',
+  'Unverändert': 'Not modified',
+  'Vom Besucher abgebrochen': 'Aborted by the visitor',
+  '{count} Fehler': '{count} errors',
 };

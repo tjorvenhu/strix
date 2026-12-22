@@ -119,6 +119,9 @@ Das Glossar steht in [`i18n.md`](i18n.md). Für die Oberfläche zusätzlich:
   (`useToast().notify`): der Erfolg, und die Absage des Servers nach dem
   Absenden (Titel „… fehlgeschlagen", das Fenster bleibt offen, die Eingabe
   steht noch da). Kopieren meldet „Kopiert" als Toast.
+- **Eine Meldung bleibt stehen** (`duration: 0`) nur für etwas, das auf jeder Seite gilt
+  und das man abstellen kann: eine andere Domain als die eingetragene
+  (`components/AddressNotice.tsx`). Weggeklickt kommt sie nicht wieder.
 - **Als Text auf der Seite steht nur ein Zustand:** das Laden ist gescheitert
   (`alert alert-danger sys-block`, Text über `ErrorNote`), eine Warnung zum
   System, die Prüfung einer Eingabe VOR dem Absenden am Feld.
@@ -186,6 +189,9 @@ Einträgen.
 - **Ein leerer Zustand steht mittig in der Karte**, in der sonst die Liste
   stünde (`empty-state`), mit dem Satz, was zu tun ist. Kein grauer Hinweis
   unter einer leeren Tabelle.
+- **Eine einzelne Karte bleibt eine Karte** (`.entity-grid`, `auto-fill`) und wird kein Streifen
+  über die ganze Seite. Was nur ein Name und eine Zahl ist, braucht keine Karte: die
+  Gruppen unter „Ziele“ sind eine Reihe kleiner Knöpfe (`.group-chips`).
 - **Raster brechen nach der Breite um**, bis zu einer Spalte. Kennzahlen
   stehen in vollen Reihen: acht als vier, zwei, eine (`.tyto-kpis-8`), fünf
   als drei und zwei (`.tyto-kpis-5`). Nie eine einzelne Kachel allein neben
@@ -225,6 +231,10 @@ Einträgen.
   Fenster kommen und gehen (`ui/tool/ExitLayer.tsx`), der gewählte Reiter und
   das gewählte Feld gleiten. Eine Kennzahl, die sich ändert, nimmt `Roll`
   (`ui/primitives/Roll.tsx`): es rollen nur die Ziffern, die anders sind.
+- **Einzelheiten, durch die man sich klickt, stehen im Fenster vom Rand** (`.sheet`,
+  Vorbild `TrafficSheet.tsx`). Der angeklickte Name wandert in die Überschrift, der Inhalt
+  gleitet in die Richtung, in die es geht (`document.startViewTransition`, `data-glide`).
+  Der Weg steht als Reihe oben und führt zurück.
 - **Bewegung sagt etwas**, sonst fehlt sie: woher etwas kommt, dass etwas
   geschieht (`is-working`), was gerade fertig wurde (`is-fresh`). Nachladen im
   Hintergrund bewegt nichts.
@@ -263,7 +273,9 @@ Einträgen.
 - Ein Knopf, der etwas am Server auslöst, ist währenddessen gesperrt und zeigt
   `Loader2` an der Stelle seines Symbols. Nach einem Fehler ist er wieder frei.
 - Rückfragen: `danger` für Entfernen und Zurückspielen, `warning` für
-  Überschreiben und Umstellen. Der Titel ist eine Frage.
+  Überschreiben und Umstellen, ohne Angabe, wenn nichts verloren geht. Der Titel
+  ist eine Frage. **Der Knopf ist blau, nur bei `danger` rot:** `warning` färbt
+  allein das Symbol.
 - Ein Knopf nur mit Symbol hat ein `aria-label`.
 - Lange Listen zeigen das Wichtigste und klappen den Rest auf („Alle n
   anzeigen"), wie der Unterschied zwischen zwei Fassungen

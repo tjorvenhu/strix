@@ -342,6 +342,13 @@
   text-align: right;
 }
 
+.viz-bars__go {
+  flex-shrink: 0;
+  align-self: center;
+  margin-left: -4px;
+  color: var(--text-tertiary);
+}
+
 .viz-bars__detail {
   margin-top: -3px;
   color: var(--text-tertiary);

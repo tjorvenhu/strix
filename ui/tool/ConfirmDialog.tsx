@@ -215,7 +215,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 {dialog.cancelLabel || t('Abbrechen')}
               </button>
               <button
-                className={`btn ${dialog.variant === 'danger' ? 'btn-danger' : dialog.variant === 'warning' ? 'btn-warning' : 'btn-primary'}`}
+                className={`btn ${dialog.variant === 'danger' ? 'btn-danger' : 'btn-primary'}`}
                 onClick={handleConfirm}
                 // Der Fokus gehört ins Eingabefeld, wenn es eines gibt.
                 autoFocus={!dialog.requireText}

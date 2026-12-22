@@ -6,14 +6,14 @@ import PageHeading from '@/components/PageHeading';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   BarChart3, Loader2, RefreshCw, Globe, Activity, AlertTriangle,
-  ArrowDownUp, Timer, Users, ShieldBan, FileText,
+  ArrowDownUp, ArrowRight, Timer, Users, ShieldBan, FileText,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import { errorText } from '@/components/errorText';
 import { SkeletonRows } from '@/components/Skeleton';
 import Select from '@/components/Select';
-import { BarList } from '@/ui/charts/BarList';
+import { BarList, type BarListItem } from '@/ui/charts/BarList';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { Roll } from '@/ui/primitives/Roll';
 import CountryFlag from '@/components/CountryFlag';
@@ -21,6 +21,8 @@ import { countryName } from '@/lib/country-flags';
 import MetricChart, { ChartCard } from '@/components/systems/MetricChart';
 import { seriesColor } from '@/lib/systems/series';
 import LiveTraffic from '@/components/reverse-proxy/LiveTraffic';
+import TrafficSheet, { type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
+import { statusColor, statusName, type Dimension } from '@/lib/haproxy/traffic-detail';
 import type { ChartPoint } from '@/lib/systems/series';
 import { MISSING, formatBytes, formatCount, formatDateTime, formatShare, formatTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
@@ -60,6 +62,12 @@ import { STATS_FORMATS, seriesPerLocale } from './format';
  * `lib/haproxy/access-log.ts`). Welchen Zeitraum die gelesenen Zeilen abdecken,
  * steht deshalb IN der Auswertung und wird angezeigt, statt dass der Wähler
  * oben eine Deckung behauptet, die er nicht hat.
+ *
+ * ── Jede Zeile führt weiter ──
+ *
+ * Eine Adresse, ein Land, ein Status, eine Methode, ein Pfad: ein Klick öffnet die
+ * Einzelheiten in einem Fenster vom Rand (`TrafficSheet`), „Alle anzeigen“ die ganze
+ * Liste. Die Seite dahinter bleibt stehen, wie sie ist.
  */
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -113,7 +121,7 @@ interface TrafficResponse {
   countryCoverage: number | null;
   countryUnknown: number;
   geoipAvailable: boolean;
-  ips: Counted[];
+  ips: (Counted & { country: string | null })[];
   paths: Counted[];
   statusCodes: Counted[];
   methods: Counted[];
@@ -252,6 +260,10 @@ function StatsView() {
   const [traffic, setTraffic] = useState<TrafficResponse | null>(null);
   const [trafficLoading, setTrafficLoading] = useState(false);
   const [trafficError, setTrafficError] = useState('');
+
+  /** Das Fenster mit den Einzelheiten. `null`: zu. */
+  const [opening, setOpening] = useState<TrafficOpening | null>(null);
+  const closeSheet = useCallback(() => setOpening(null), []);
 
   /* ── Die Zeitreihe ── */
 
@@ -531,11 +543,13 @@ function StatsView() {
               icon={<Users size={16} />}
               label={t('IP-Adressen')}
               value={traffic ? fmt.count(traffic.totals.uniqueIps) : MISSING}
+              onOpen={traffic?.totals.parsed ? () => setOpening({ tab: 'ip' }) : undefined}
             />
             <Kpi
               icon={<Globe size={16} />}
               label={t('Länder')}
               value={traffic ? fmt.count(traffic.countries.length) : MISSING}
+              onOpen={traffic?.countries.length ? () => setOpening({ tab: 'country' }) : undefined}
             />
             <Kpi
               icon={<ShieldBan size={16} />}
@@ -699,6 +713,7 @@ function StatsView() {
             loading={trafficLoading}
             error={trafficError}
             onReload={() => loadTraffic()}
+            onOpen={setOpening}
             scope={scope}
           />
 
@@ -712,6 +727,8 @@ function StatsView() {
           )}
         </>
       )}
+
+      {opening && <TrafficSheet scope={scope} opening={opening} onClose={closeSheet} />}
     </>
   );
 }
@@ -720,33 +737,75 @@ function StatsView() {
  * Bausteine
  * ══════════════════════════════════════════════════════════════════════ */
 
-function Kpi({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <div className="kpi">
+function Kpi({
+  icon,
+  label,
+  value,
+  onOpen,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  /** Macht die Kachel zum Knopf, der die Einzelheiten öffnet. */
+  onOpen?: () => void;
+}) {
+  const body = (
+    <>
       <span className="kpi-icon">{icon}</span>
-      <div className="kpi-body">
+      <span className="kpi-body">
         <span className="kpi-value"><Roll value={value} /></span>
         <span className="kpi-label">{label}</span>
-      </div>
-    </div>
+      </span>
+    </>
+  );
+  return onOpen ? (
+    <button type="button" className="kpi" onClick={onOpen}>{body}</button>
+  ) : (
+    <div className="kpi">{body}</div>
   );
 }
 
-/** Eine Rangliste mit Balken (`BarList` aus `ui/charts/`). */
-function Ranking({
+/** So viele Zeilen stehen auf der Karte, der Rest im Fenster. */
+const RANKED = 12;
+
+/**
+ * Eine Karte mit den häufigsten Einträgen einer Art. Jede Zeile öffnet ihre
+ * Einzelheiten, der Knopf im Kopf die ganze Liste.
+ */
+function RankingCard({
+  dim,
+  title,
+  subtitle,
   rows,
-  onSelect,
+  onOpen,
 }: {
-  rows: { key: string; label: React.ReactNode; title?: string; count: number }[];
-  onSelect?: (key: string) => void;
+  dim: Dimension;
+  title: React.ReactNode;
+  subtitle: React.ReactNode;
+  rows: (Omit<BarListItem, 'value'> & { count: number })[];
+  onOpen: (opening: TrafficOpening) => void;
 }) {
   const { t } = useT();
   return (
-    <BarList
-      items={rows.map((row) => ({ key: row.key, label: row.label, title: row.title, value: row.count }))}
-      onSelect={onSelect}
-      emptyText={t('Keine Daten')}
-    />
+    <div className="card">
+      <div className="card-header">
+        <div>
+          <h3 className="card-title">{title}</h3>
+          <p className="card-subtitle">{subtitle}</p>
+        </div>
+        {rows.length > 0 && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpen({ tab: dim })}>
+            {t('Alle anzeigen')}
+            <ArrowRight size={14} />
+          </button>
+        )}
+      </div>
+      <BarList
+        items={rows.slice(0, RANKED).map(({ count, ...row }) => ({ ...row, value: count }))}
+        onSelect={(value) => onOpen({ tab: dim, pin: { dim, value } })}
+        emptyText={t('Keine Daten')}
+      />
+    </div>
   );
 }
 
@@ -762,12 +821,14 @@ function TrafficSection({
   loading,
   error,
   onReload,
+  onOpen,
   scope,
 }: {
   traffic: TrafficResponse | null;
   loading: boolean;
   error: string;
   onReload: () => void;
+  onOpen: (opening: TrafficOpening) => void;
   scope: string;
 }) {
   const { t, plural, locale } = useT();
@@ -831,92 +892,75 @@ function TrafficSection({
       ) : (
         <>
           <div className="metrics-row">
-            <div className="card">
-              <div className="card-header">
-                <div>
-                  <h3 className="card-title">
-                    {t('Länder')}
-                    {traffic.geoipAvailable && (
-                      <InfoHint text={t('Die Auswertung nimmt die häufigsten Adressen, nicht alle.')} />
-                    )}
-                  </h3>
-                  <p className="card-subtitle">
-                    {!traffic.geoipAvailable
-                      ? t('Es ist keine Länder-Tabelle hinterlegt.')
-                      : t('Aus {share} der Anfragen.', {
-                          share: formatShare(locale, traffic.countryCoverage, 1),
-                        })}
-                  </p>
-                </div>
-              </div>
-              <Ranking
-                rows={traffic.countries.slice(0, 12).map((entry) => ({
-                  key: entry.code,
-                  count: entry.count,
-                  title: countryName(entry.code, locale),
-                  label: (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <CountryFlag code={entry.code} /> {countryName(entry.code, locale)}
-                    </span>
-                  ),
-                }))}
-              />
-            </div>
-
-            <div className="card">
-              <div className="card-header">
-                <div>
-                  <h3 className="card-title">{t('Adressen')}</h3>
-                  <p className="card-subtitle">
-                    {plural(traffic.totals.uniqueIps, {
-                      one: '{count} Adresse im Fenster.',
-                      other: '{count} verschiedene im Fenster.',
-                    })}
-                  </p>
-                </div>
-              </div>
-              <Ranking
-                rows={traffic.ips.slice(0, 12).map((entry) => ({
-                  key: entry.key,
-                  count: entry.count,
-                  label: <span className="ranking-mono">{entry.key}</span>,
-                }))}
-              />
-            </div>
+            <RankingCard
+              dim="country"
+              title={
+                <>
+                  {t('Länder')}
+                  {traffic.geoipAvailable && (
+                    <InfoHint text={t('Die Auswertung nimmt die häufigsten Adressen, nicht alle.')} />
+                  )}
+                </>
+              }
+              subtitle={
+                !traffic.geoipAvailable
+                  ? t('Es ist keine Länder-Tabelle hinterlegt.')
+                  : t('Aus {share} der Anfragen.', { share: formatShare(locale, traffic.countryCoverage, 1) })
+              }
+              rows={traffic.countries.map((entry) => ({
+                key: entry.code,
+                count: entry.count,
+                label: countryName(entry.code, locale),
+                icon: <CountryFlag code={entry.code} />,
+              }))}
+              onOpen={onOpen}
+            />
+            <RankingCard
+              dim="ip"
+              title={t('Adressen')}
+              subtitle={plural(traffic.totals.uniqueIps, {
+                one: '{count} Adresse im Fenster.',
+                other: '{count} verschiedene im Fenster.',
+              })}
+              rows={traffic.ips.map((entry) => ({
+                key: entry.key,
+                count: entry.count,
+                label: <span className="ranking-mono">{entry.key}</span>,
+                icon: entry.country ? (
+                  <CountryFlag code={entry.country} title={countryName(entry.country, locale)} />
+                ) : undefined,
+              }))}
+              onOpen={onOpen}
+            />
           </div>
 
           <div className="metrics-row">
-            <div className="card">
-              <div className="card-header">
-                <div>
-                  <h3 className="card-title">{t('Statuscodes')}</h3>
-                  <p className="card-subtitle">{t('Der genaue Code, nicht die Klasse.')}</p>
-                </div>
-              </div>
-              <Ranking
-                rows={traffic.statusCodes.slice(0, 12).map((entry) => ({
+            <RankingCard
+              dim="status"
+              title={t('Statuscodes')}
+              subtitle={t('Der genaue Code, nicht die Klasse.')}
+              rows={traffic.statusCodes.map((entry) => {
+                const name = statusName(entry.key);
+                return {
                   key: entry.key,
                   count: entry.count,
-                  label: <span className="ranking-mono">{entry.key}</span>,
-                }))}
-              />
-            </div>
-
-            <div className="card">
-              <div className="card-header">
-                <div>
-                  <h3 className="card-title">{t('Methoden')}</h3>
-                  <p className="card-subtitle">{t('Womit angefragt wurde.')}</p>
-                </div>
-              </div>
-              <Ranking
-                rows={traffic.methods.slice(0, 12).map((entry) => ({
-                  key: entry.key,
-                  count: entry.count,
-                  label: <span className="ranking-mono">{entry.key}</span>,
-                }))}
-              />
-            </div>
+                  label: entry.key === '-1' ? t('Keine Antwort') : name ? `${entry.key} ${t(name)}` : entry.key,
+                  color: statusColor(entry.key),
+                };
+              })}
+              onOpen={onOpen}
+            />
+            <RankingCard
+              dim="method"
+              title={t('Methoden')}
+              subtitle={t('Womit angefragt wurde.')}
+              rows={traffic.methods.map((entry) => ({
+                key: entry.key,
+                count: entry.count,
+                label: <span className="ranking-mono">{entry.key}</span>,
+              }))}
+              onOpen={onOpen}
+            />
           </div>
 
           {/*
@@ -934,24 +978,18 @@ function TrafficSection({
           */}
           {scope && (
             <div className="metrics-row">
-              <div className="card">
-                <div className="card-header">
-                  <div>
-                    <h3 className="card-title">{t('Pfade')}</h3>
-                    <p className="card-subtitle">
-                      {t('Ohne Abfrageteil, sonst wäre jede Suche ein eigener Pfad.')}
-                    </p>
-                  </div>
-                </div>
-                <Ranking
-                  rows={traffic.paths.slice(0, 12).map((entry) => ({
-                    key: entry.key,
-                    count: entry.count,
-                    title: entry.key,
-                    label: <span className="ranking-mono">{entry.key}</span>,
-                  }))}
-                />
-              </div>
+              <RankingCard
+                dim="path"
+                title={t('Pfade')}
+                subtitle={t('Ohne Abfrageteil, sonst wäre jede Suche ein eigener Pfad.')}
+                rows={traffic.paths.map((entry) => ({
+                  key: entry.key,
+                  count: entry.count,
+                  title: entry.key,
+                  label: <span className="ranking-mono">{entry.key}</span>,
+                }))}
+                onOpen={onOpen}
+              />
 
               <div className="card">
                 <div className="card-header">

@@ -324,18 +324,14 @@ export default function DnsZonesPage() {
                   die antwortet: wohin die Domain delegiert ist, sagen sie nicht.
                   Ihre Kennung nennt dafür, wen Tyto anspricht. */}
               {PROVIDER_RULES[zone.provider].listsZones ? (
-                <>
+                // Zeigen sie auf den Anbieter, ist nichts zu tun, und die Zeile entfällt.
+                zone.delegated !== true && (
                   <EntityField label={t('Nameserver')}>
                     {zone.delegated === null
                       ? t('Unbekannt')
-                      : zone.delegated
-                        ? t('Zeigen auf {provider}', { provider: dnsProviderInfo(zone.provider).label })
-                        : t('Zeigen nicht auf {provider}', { provider: dnsProviderInfo(zone.provider).label })}
+                      : t('Zeigen nicht auf {provider}', { provider: dnsProviderInfo(zone.provider).label })}
                   </EntityField>
-                  <EntityField label={t('Zone-ID')} mono>
-                    {zone.zoneId}
-                  </EntityField>
-                </>
+                )
               ) : (
                 <EntityField label={zone.provider === 'infoblox' ? t('Appliance und View') : t('Primärer Nameserver')} mono>
                   {zone.zoneId}

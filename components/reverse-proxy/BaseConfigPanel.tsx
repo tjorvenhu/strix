@@ -118,7 +118,6 @@ export default function BaseConfigPanel() {
         other: '{count} Zeilen werden in haproxy.cfg geschrieben. HAProxy prüft die Datei vorher und lädt danach neu. Scheitert das, bleibt die bisherige Fassung stehen.',
       }),
       confirmLabel: t('Übernehmen'),
-      variant: 'warning',
     });
     if (!ok) return;
 

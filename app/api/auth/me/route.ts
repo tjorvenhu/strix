@@ -3,7 +3,7 @@ import { getUserLocale } from '@/lib/auth/users';
 import { ok, handleError, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { isReplica } from '@/lib/sync/role';
-import { getSettings } from '@/lib/settings';
+import { getSettings, publicOrigin } from '@/lib/settings';
 import { enterpriseState } from '@/lib/enterprise';
 import { visibleFeatures } from '@/lib/enterprise-features';
 
@@ -17,7 +17,7 @@ export async function GET() {
     const session = await getSession();
     if (!session.userId) throw new ApiError(msg('Nicht authentifiziert'), 401);
 
-    const enterprise = await enterpriseState();
+    const [enterprise, settings] = await Promise.all([enterpriseState(), getSettings()]);
     return ok({
       userId: session.userId,
       email: session.email,
@@ -26,9 +26,11 @@ export async function GET() {
       twoFactorSetupRequired: false,
       csrfToken: session.csrfToken,
       locale: await getUserLocale(session.userId),
+      // Erst nach dem zweiten Faktor: vorher ist die Oberfläche noch zu.
+      publicOrigin: session.twoFactorVerified ? publicOrigin(settings) : null,
       features: {
         replica: await isReplica(),
-        experimental: (await getSettings()).experimental,
+        experimental: settings.experimental,
         ...visibleFeatures(enterprise),
       },
     });

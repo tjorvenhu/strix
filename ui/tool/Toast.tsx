@@ -55,9 +55,11 @@ export interface ToastInput {
   /** Fett über der Meldung. Für „was" — die Meldung selbst sagt „wie es ausging". */
   title?: string;
   variant?: ToastVariant;
-  /** Millisekunden. Ohne Angabe entscheidet die Art, siehe `DURATIONS`. */
+  /** Millisekunden. Ohne Angabe entscheidet die Art, siehe `DURATIONS`. `0`: bleibt, bis jemand schließt. */
   duration?: number;
   action?: ToastAction;
+  /** Jemand hat geschlossen oder die Handlung gewählt. Nicht nach Ablauf der Zeit. */
+  onClose?: () => void;
 }
 
 interface Toast extends ToastInput {
@@ -181,14 +183,19 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
   const startedAt = useRef(0);
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || toast.duration === 0) return;
     startedAt.current = Date.now();
     const timer = setTimeout(onDismiss, remaining.current);
     return () => {
       clearTimeout(timer);
       remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt.current));
     };
-  }, [paused, onDismiss]);
+  }, [paused, onDismiss, toast.duration]);
+
+  function close() {
+    toast.onClose?.();
+    onDismiss();
+  }
 
   return (
     <div
@@ -208,7 +215,7 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
             className="btn btn-secondary btn-sm toast-action"
             onClick={() => {
               toast.action?.onClick();
-              onDismiss();
+              close();
             }}
           >
             {toast.action.label}
@@ -218,18 +225,20 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       <button
         type="button"
         className="toast-close"
-        onClick={onDismiss}
+        onClick={close}
         aria-label={t('Meldung schließen')}
       >
         <X size={15} />
       </button>
-      <span
-        className="toast-progress"
-        style={{
-          animationDuration: `${toast.duration}ms`,
-          animationPlayState: paused ? 'paused' : 'running',
-        }}
-      />
+      {toast.duration > 0 && (
+        <span
+          className="toast-progress"
+          style={{
+            animationDuration: `${toast.duration}ms`,
+            animationPlayState: paused ? 'paused' : 'running',
+          }}
+        />
+      )}
     </div>
   );
 }

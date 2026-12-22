@@ -1,0 +1,100 @@
+import { msgid } from '../i18n/translate';
+import type { Counted, TrafficFilter } from './access-log';
+import type { RequestEntry } from './log-view';
+
+/**
+ * Die Einzelheiten der Statistik: was die Route liefert und wie sich die Ebenen im
+ * Fenster aufeinander beziehen. Rein, damit Fenster und Tests es benutzen können.
+ */
+
+export interface TrafficDetail {
+  collectedAt: string;
+  lines: number;
+  requests: number;
+  bytes: number;
+  avgMs: number | null;
+  from: string | null;
+  to: string | null;
+  firstSeen: string | null;
+  lastSeen: string | null;
+  classes: Record<'http2xx' | 'http3xx' | 'http4xx' | 'http5xx' | 'httpOther', number>;
+  hours: { hour: string; count: number }[];
+  uniqueIps: number;
+  uniquePaths: number;
+  ips: (Counted & { country: string | null })[];
+  /** `null`: keine Länder-Tabelle. Adressen ohne Land stehen unter `NO_COUNTRY`. */
+  countries: Counted[] | null;
+  backends: (Counted & { errors: number })[];
+  paths: (Counted & { backend: string })[];
+  statusCodes: Counted[];
+  methods: Counted[];
+  /** Die neuesten Anfragen, neueste zuerst. */
+  entries: RequestEntry[];
+}
+
+/** Wonach sich eingrenzen lässt. */
+export type Dimension = 'backend' | 'path' | 'ip' | 'country' | 'status' | 'method';
+
+/** Eine Eingrenzung. Ein Pfad gehört zu seinem Ziel: `/` gibt es auf jeder Website. */
+export interface Pin {
+  dim: Dimension;
+  value: string;
+  backend?: string;
+}
+
+export function filterOf(pins: readonly Pin[], scope?: string): TrafficFilter {
+  const filter: TrafficFilter = scope ? { backend: scope } : {};
+  for (const pin of pins) {
+    filter[pin.dim] = pin.value;
+    if (pin.backend) filter.backend = pin.backend;
+  }
+  return filter;
+}
+
+/** Was es zu den Eingrenzungen noch aufzuteilen gibt: eine Adresse hat nur ein Land. */
+export function openDimensions(filter: TrafficFilter): Dimension[] {
+  return (['backend', 'path', 'ip', 'country', 'status', 'method'] as const).filter((dim) => {
+    if (filter[dim]) return false;
+    return !(dim === 'country' && filter.ip);
+  });
+}
+
+const STATUS_NAMES: Record<string, string> = {
+  '-1': msgid('Keine Antwort'),
+  '200': msgid('Erfolgreich'),
+  '201': msgid('Angelegt'),
+  '202': msgid('Angenommen'),
+  '204': msgid('Erfolgreich, ohne Inhalt'),
+  '206': msgid('Teil einer Datei'),
+  '301': msgid('Dauerhaft umgezogen'),
+  '302': msgid('Weitergeleitet'),
+  '303': msgid('Weitergeleitet'),
+  '304': msgid('Unverändert'),
+  '307': msgid('Weitergeleitet'),
+  '308': msgid('Dauerhaft umgezogen'),
+  '400': msgid('Ungültige Anfrage'),
+  '401': msgid('Anmeldung erforderlich'),
+  '403': msgid('Kein Zugriff'),
+  '404': msgid('Seite nicht gefunden'),
+  '405': msgid('Nicht erlaubt'),
+  '408': msgid('Zeitüberschreitung'),
+  '410': msgid('Nicht mehr vorhanden'),
+  '413': msgid('Zu groß'),
+  '429': msgid('Zu viele Anfragen'),
+  '499': msgid('Vom Besucher abgebrochen'),
+  '500': msgid('Interner Fehler'),
+  '501': msgid('Nicht unterstützt'),
+  '502': msgid('Fehlerhafte Antwort'),
+  '503': msgid('Gerade nicht erreichbar'),
+  '504': msgid('Zeitüberschreitung'),
+};
+
+/** Was ein Statuscode heißt, als Schlüssel für `t()`. `null`: ein seltener. */
+export function statusName(code: string): string | null {
+  return STATUS_NAMES[code] ?? null;
+}
+
+/** Die Farbe der Statusklasse, dieselbe wie in den Diagrammen. */
+export function statusColor(code: string): string {
+  return /^[2-5]/.test(code) ? `var(--viz-${code[0]}xx)` : 'var(--text-tertiary)';
+}

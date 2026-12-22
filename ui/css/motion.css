@@ -52,6 +52,45 @@
 @keyframes exit-fade { to { opacity: 0; } }
 @keyframes exit-sink { to { opacity: 0; transform: translateY(0.5rem) scale(0.97); } }
 
+/* Das Fenster vom Rand fährt herein und hinaus. */
+.sheet { animation: sheet-in 420ms var(--shell-ease); }
+.exit-layer > .sheet { animation: sheet-out 180ms ease-in forwards; }
+@keyframes sheet-in { from { transform: translateX(100%); } }
+@keyframes sheet-out { to { transform: translateX(40%); opacity: 0; } }
+
+/* Ebenen im Fenster: der angeklickte Name wandert in die Überschrift, der Inhalt gleitet
+   in die Richtung, in die es geht (`glide` in `TrafficSheet.tsx`). Namen nur während des
+   Wechsels, sonst hingen sie auch am Umschalter für hell und dunkel. */
+:root[data-glide] .sheet__title { view-transition-name: sheet-title; }
+:root[data-glide] .sheet__body { view-transition-name: sheet-body; }
+:root[data-glide] .sheet__trail { view-transition-name: sheet-trail; }
+:root[data-glide]::view-transition-group(*) { animation-duration: 380ms; animation-timing-function: var(--shell-ease); }
+::view-transition-old(sheet-title), ::view-transition-new(sheet-title) { width: auto; height: 100%; }
+/* Der Inhalt bleibt beim Gleiten im Fenster. */
+::view-transition-group(sheet-body) { overflow: clip; }
+::view-transition-old(sheet-body) { animation: 200ms ease-in both glide-out; }
+::view-transition-new(sheet-body) { animation: 380ms var(--shell-ease) both glide-in; }
+:root[data-glide='in'] { --glide: 1; }
+:root[data-glide='out'] { --glide: -1; }
+@keyframes glide-out { to { opacity: 0; transform: translateX(calc(var(--glide, 1) * -4rem)); } }
+@keyframes glide-in { from { opacity: 0; transform: translateX(calc(var(--glide, 1) * 6rem)); } }
+
+/* Der letzte Schritt des Wegs springt auf, Teile einer Ebene kommen nacheinander. */
+.sheet__crumb { animation: chip-in 360ms var(--shell-spring) backwards; }
+@keyframes chip-in { from { opacity: 0; transform: scale(0.8); } }
+.sheet__level > * { animation: rise-in 420ms var(--shell-ease) backwards; }
+.sheet__level > :nth-child(2) { animation-delay: 60ms; }
+.sheet__level > :nth-child(3) { animation-delay: 120ms; }
+.sheet__level > :nth-child(n + 4) { animation-delay: 180ms; }
+.class-band__bar { animation: wipe-in 900ms var(--shell-ease) backwards; }
+
+/* Ranglisten: die Zeilen kommen nacheinander, eine anklickbare zeigt beim Überfahren, wohin es geht. */
+.viz-bars__item, .request-list > li { animation: rise-in 360ms var(--shell-ease) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+.viz-bars__fill { animation-delay: calc(var(--i, 0) * 28ms); animation-fill-mode: backwards; }
+.viz-bars__go { transition: transform var(--shell-base) var(--shell-ease), color var(--shell-base); }
+.viz-bars__row.is-clickable:hover .viz-bars__go { transform: translateX(3px); color: var(--accent); }
+.viz-bars__row.is-clickable:active { transform: scale(0.99); }
+
 /* Meldungen federn herein. */
 .toast-item { animation: run-card-in 420ms var(--shell-spring); }
 

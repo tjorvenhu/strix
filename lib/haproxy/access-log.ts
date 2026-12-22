@@ -31,7 +31,7 @@
  * IPv6-Adresse mit Port, das Log in einem anderen Format.
  */
 
-import { shellEscape } from '../shell';
+import { shellEscape, withEnv } from '../shell';
 import { msgid } from '../i18n/translate';
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -122,9 +122,14 @@ export const MAX_LINE_LIMIT = 2_000_000;
  */
 const IP_LIMIT = 3000;
 const PATH_LIMIT = 100;
+const DETAIL_PATHS = 1000;
 
 const MARK_IPS = '__TYTO_IPS__';
 const MARK_PATHS = '__TYTO_PATHS__';
+const MARK_LINES = '__TYTO_LINES__';
+
+/** Wie viele der neuesten Anfragen eine Einzelansicht im Wortlaut mitbringt. */
+export const DETAIL_ENTRIES = 50;
 
 /**
  * Das awk-Programm.
@@ -166,11 +171,29 @@ const MARK_PATHS = '__TYTO_PATHS__';
  * Zeitraums wird nach Jahr, Monat, Tag, Stunde verglichen (`sk`): `31/Jan`
  * gegen `01/Feb` als Text vertauschte beide.
  *
+ * ── Filter und Einzelansicht ──
+ *
+ * Die Filter kommen über die Umgebung (`ENVIRON`) und nicht über `-v`: dort löst awk
+ * Rückstriche auf, und ein Pfad mit einem darin fände sich selbst nicht. Verglichen wird
+ * als Text (`"" ==`), sonst wäre der Pfad `1e1` dasselbe wie `10`. Eine Liste von
+ * Adressen (ein Land) steht in einer Datei neben den Ergebnissen. `detail` nimmt je Pfad
+ * das Ziel dazu und hebt die neuesten Zeilen auf.
+ *
  * Enthält bewusst **kein** einfaches Anführungszeichen: es geht als ein
  * Argument durch `shellEscape`, und das ist die Sorte Zeichen, an der eine
  * Kommandozeile aufbricht.
  */
 const AWK_PROGRAM = String.raw`
+BEGIN {
+  only = ENVIRON["TYTO_BACKEND"] ""
+  wantIp = ENVIRON["TYTO_IP"] ""
+  wantStatus = ENVIRON["TYTO_STATUS"] ""
+  wantMethod = ENVIRON["TYTO_METHOD"] ""
+  wantPath = ENVIRON["TYTO_PATH"] ""
+  picking = ENVIRON["TYTO_PICK"] == "1"
+  detail = ENVIRON["TYTO_DETAIL"] == "1"
+  if (picking) while ((getline picked < (tmp "/pick")) > 0) pick[picked] = 1
+}
 {
   total++
   ci = 0
@@ -180,16 +203,32 @@ const AWK_PROGRAM = String.raw`
   ip = $(ci - 1)
   sub(/:[0-9]+$/, "", ip)
   if (ip == "" || ip == "-") next
+  if (wantIp != "" && ip "" != wantIp) next
+  if (picking && !(ip in pick)) next
 
   be = $(ci + 2)
   sub(/\/.*/, "", be)
   if (be == "" || be == "-") be = "(ohne Backend)"
-  if (only != "" && be != only) next
+  if (only != "" && be "" != only) next
 
   tm = $(ci + 3)
   if (gsub(/\//, "/", tm) != 4) next
   st = $(ci + 4)
   if (st !~ /^(-1|[1-5][0-9][0-9])$/) next
+  if (wantStatus != "" && st "" != wantStatus) next
+
+  method = ""
+  path = ""
+  n = split($0, q, "\"")
+  if (n >= 2) {
+    split(q[n - 1], r, " ")
+    method = r[1]
+    path = r[2]
+    sub(/\?.*/, "", path)
+  }
+  if (wantMethod != "" && method "" != wantMethod) next
+  if (wantPath != "" && path "" != wantPath) next
+
   by = $(ci + 5)
   if (by !~ /^[0-9]+$/) by = 0
 
@@ -205,6 +244,13 @@ const AWK_PROGRAM = String.raw`
 
   parsed++
   bytes += by
+  split(tm, tt, "/")
+  sub(/^[+]/, "", tt[5])
+  if (tt[5] ~ /^[0-9]+$/) { took += tt[5]; tookCount++ }
+  if (detail) {
+    ring[parsed % keep] = $0
+    if ($1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/) { if (seenFirst == "") seenFirst = $1; seenLast = $1 }
+  }
   ips[ip]++
   hours[when]++
   codes[st]++
@@ -219,13 +265,10 @@ const AWK_PROGRAM = String.raw`
   req[be]++
   beb[be] += by
 
-  n = split($0, q, "\"")
-  if (n >= 2) {
-    split(q[n - 1], r, " ")
-    if (r[1] != "") methods[r[1]]++
-    path = r[2]
-    sub(/\?.*/, "", path)
-    if (path != "" && (pathCount < 20000 || path in paths)) {
+  if (method != "") methods[method]++
+  if (path != "") {
+    if (detail) path = be "\t" path
+    if (pathCount < 20000 || path in paths) {
       if (!(path in paths)) pathCount++
       paths[path]++
     }
@@ -235,6 +278,9 @@ END {
   printf "T %d %d %d\n", total, parsed, bytes
   if (first != "") printf "F %s\n", first
   if (last != "") printf "L %s\n", last
+  printf "D %.0f %d\n", took, tookCount
+  if (seenFirst != "") printf "A %s\nZ %s\n", seenFirst, seenLast
+  if (detail) for (j = parsed - keep + 1; j <= parsed; j++) if (j > 0) print ring[j % keep] > (tmp "/lines")
   for (k in req) printf "B %d %d %d %d %d %d %d %s\n", req[k], c2[k], c3[k], c4[k], c5[k], co[k], beb[k], k
   for (k in codes) printf "S %s %d\n", k, codes[k]
   for (k in methods) printf "M %s %d\n", k, methods[k]
@@ -248,20 +294,67 @@ END {
 }
 `;
 
+/**
+ * Worauf sich eine Auswertung beschränkt. Alles gilt zugleich: Adresse UND Status.
+ *
+ * Kein Teil davon ist je Programmtext, siehe `AWK_PROGRAM`. Geprüft wird trotzdem
+ * (`parseTrafficFilter`): was so nie in einem Log steht, soll keinen Lauf auslösen.
+ */
+export interface TrafficFilter {
+  backend?: string;
+  ip?: string;
+  /** Zwei Buchstaben, oder `NO_COUNTRY` für Adressen ohne Land. */
+  country?: string;
+  status?: string;
+  method?: string;
+  /** Ohne Abfrageteil, wie in der Rangliste. */
+  path?: string;
+}
+
+/** Adressen, zu denen die Tabelle kein Land kennt, etwa die im eigenen Netz. */
+export const NO_COUNTRY = 'none';
+
+const FILTER_FORMS: Record<keyof TrafficFilter, RegExp> = {
+  backend: /^[^\s/]{1,200}$|^\(ohne Backend\)$/,
+  ip: /^[0-9a-fA-F:.]{2,45}$/,
+  country: /^(?:[A-Z]{2}|none)$/,
+  status: /^(?:-1|[1-5]\d\d)$/,
+  method: /^\S{1,40}$/,
+  path: /^\S{1,4000}$/,
+};
+
+/** Der Filter aus der Adresse der Route. `null`: etwas darin kann es nicht geben. */
+export function parseTrafficFilter(params: URLSearchParams): TrafficFilter | null {
+  const filter: TrafficFilter = {};
+  for (const key of Object.keys(FILTER_FORMS) as (keyof TrafficFilter)[]) {
+    const value = params.get(key);
+    if (!value) continue;
+    if (!FILTER_FORMS[key].test(value)) return null;
+    filter[key] = value;
+  }
+  return filter;
+}
+
 export interface AnalyseOptions {
   source: LogSource;
   /** Nur dieses Backend. Leer heißt: alles, und dann ist die Auswertung die
    *  der ganzen Maschine. */
   backend?: string;
   lines?: number;
+  /** Weitere Filter. Das Land kennt awk nicht, es kommt als `ips`. */
+  filter?: Omit<TrafficFilter, 'backend' | 'country'>;
+  /** Nur diese Adressen. Eine leere Liste heißt: keine. */
+  ips?: string[];
+  /** Für die Einzelansicht: Pfade mit ihrem Ziel und die neuesten Zeilen dazu. */
+  detail?: boolean;
 }
 
 /**
  * Das Kommando für einen Auswertungslauf.
  *
  * Die einzigen veränderlichen Teile sind der Pfad (aus `LOG_CANDIDATES`, also
- * einer festen Liste), die Zeilenzahl (auf eine Ganzzahl geklemmt) und der
- * Backend-Name — und der geht über `-v`, also als awk-Variable und nicht in den
+ * einer festen Liste), die Zeilenzahl (auf eine Ganzzahl geklemmt) und die
+ * Filter — und die gehen über die Umgebung und nicht in den
  * Programmtext. Zusammengesetzt würde er zu einem Stück awk, das jemand
  * anderes geschrieben hat.
  */
@@ -280,18 +373,33 @@ export function analyseCommand(options: AnalyseOptions): string {
       ? `tail -n ${limit} ${shellEscape(options.source.path)} 2>/dev/null`
       : `journalctl -u haproxy -n ${limit} --no-pager -q -o cat 2>/dev/null`;
 
-  const only = options.backend ?? '';
+  const { filter = {}, ips } = options;
+  const awk = withEnv(
+    {
+      TYTO_BACKEND: options.backend ?? '',
+      TYTO_IP: filter.ip ?? '',
+      TYTO_STATUS: filter.status ?? '',
+      TYTO_METHOD: filter.method ?? '',
+      TYTO_PATH: filter.path ?? '',
+      TYTO_PICK: ips ? '1' : '',
+      TYTO_DETAIL: options.detail ? '1' : '',
+    },
+    ['awk']
+  );
 
   // Ein Verzeichnis je Lauf und `trap`, damit auch ein Abbruch nichts liegen
   // lässt. Ohne das sammelten sich auf einer Maschine, die viel ausgewertet
   // wird, Temp-Verzeichnisse an, die niemand mehr zuordnen kann.
   return (
     `d=$(mktemp -d) || exit 1; trap "rm -rf \\"$d\\"" EXIT; ` +
-    `${reader} | awk -v tmp="$d" -v only=${shellEscape(only)} ${shellEscape(AWK_PROGRAM)}; ` +
+    (ips ? `printf '%s\\n' ${shellEscape(ips.join('\n'))} > "$d/pick"; ` : '') +
+    `${reader} | ${awk} -v tmp="$d" -v keep=${DETAIL_ENTRIES} ${shellEscape(AWK_PROGRAM)}; ` +
     `printf '%s\\n' ${shellEscape(MARK_IPS)}; ` +
     `sort -rn -k1,1 "$d/ip" 2>/dev/null | head -n ${IP_LIMIT}; ` +
     `printf '%s\\n' ${shellEscape(MARK_PATHS)}; ` +
-    `sort -rn -k1,1 "$d/path" 2>/dev/null | head -n ${PATH_LIMIT}; ` +
+    `sort -rn -k1,1 "$d/path" 2>/dev/null | head -n ${options.detail ? DETAIL_PATHS : PATH_LIMIT}; ` +
+    `printf '%s\\n' ${shellEscape(MARK_LINES)}; ` +
+    `cat "$d/lines" 2>/dev/null; ` +
     `true`
   );
 }
@@ -339,6 +447,13 @@ export interface AccessLogStats {
   methods: Counted[];
   /** Anfragen je Stunde, aufsteigend. Der Schlüssel ist ISO. */
   hours: { hour: string; count: number }[];
+  /** Mittlere Gesamtdauer in ms. `null`: keine Anfrage trug eine. */
+  avgMs: number | null;
+  /** Nur mit `detail`: erste und letzte passende Anfrage, wo die Zeile ihren Zeitpunkt trägt. */
+  firstSeen: string | null;
+  lastSeen: string | null;
+  /** Nur mit `detail`: die neuesten passenden Zeilen im Wortlaut, älteste zuerst. */
+  rawLines: string[];
 }
 
 const EMPTY: AccessLogStats = {
@@ -355,6 +470,10 @@ const EMPTY: AccessLogStats = {
   statusCodes: [],
   methods: [],
   hours: [],
+  avgMs: null,
+  firstSeen: null,
+  lastSeen: null,
+  rawLines: [],
 };
 
 const MONTHS: Record<string, string> = {
@@ -383,7 +502,8 @@ export function toIsoHour(stamp: string): string | null {
 
 export function parseAnalysis(stdout: string): AccessLogStats {
   const [head = '', rest = ''] = splitOnce(stdout, MARK_IPS);
-  const [ipBlock = '', pathBlock = ''] = splitOnce(rest, MARK_PATHS);
+  const [ipBlock = '', tail = ''] = splitOnce(rest, MARK_PATHS);
+  const [pathBlock = '', lineBlock = ''] = splitOnce(tail, MARK_LINES);
 
   const stats: AccessLogStats = {
     ...EMPTY,
@@ -393,6 +513,7 @@ export function parseAnalysis(stdout: string): AccessLogStats {
     statusCodes: [],
     methods: [],
     hours: [],
+    rawLines: lineBlock.split('\n').filter((line) => line.trim() !== ''),
   };
   const hours: { hour: string; count: number }[] = [];
 
@@ -411,6 +532,13 @@ export function parseAnalysis(stdout: string): AccessLogStats {
       stats.from = toIsoHour(body.trim());
     } else if (tag === 'L') {
       stats.to = toIsoHour(body.trim());
+    } else if (tag === 'D') {
+      const [took, count] = body.split(' ').map(Number);
+      stats.avgMs = safe(count) > 0 ? safe(took) / count : null;
+    } else if (tag === 'A') {
+      stats.firstSeen = body.trim();
+    } else if (tag === 'Z') {
+      stats.lastSeen = body.trim();
     } else if (tag === 'U') {
       stats.uniqueIps = safe(Number(body));
     } else if (tag === 'P') {
@@ -471,10 +599,11 @@ function parseCounted(block: string): Counted[] {
   return out;
 }
 
+/** Die Marke zählt nur auf eigener Zeile: ein Besucher kann sie in einen Pfad schreiben. */
 function splitOnce(text: string, marker: string): [string, string] {
-  const at = text.indexOf(marker);
+  const at = `\n${text}\n`.indexOf(`\n${marker}\n`);
   if (at < 0) return [text, ''];
-  return [text.slice(0, at), text.slice(at + marker.length)];
+  return [text.slice(0, at), text.slice(at + marker.length + 1)];
 }
 
 function safe(value: number): number {

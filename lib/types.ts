@@ -20,6 +20,8 @@ export interface SessionData {
   csrfToken: string;
   /** Die gewählte Sprache der Oberfläche, `null` ohne Wahl. Nur in `/api/auth/me`. */
   locale?: 'de' | 'en' | null;
+  /** Die eingetragene Adresse von Tyto (Protokoll und Host), `null` ohne. Nur in `/api/auth/me`. */
+  publicOrigin?: string | null;
   /** Was diese Installation mitbringt. Nur in `/api/auth/me`. */
   /** `replica`: dieser Knoten ist ein Folgeknoten, der Proxy wird am Hauptknoten geändert (`lib/sync/`). */
   /** `enterprise`: eingeschaltet, oder eine dieser Funktionen ist schon eingerichtet (`lib/enterprise.ts`). */

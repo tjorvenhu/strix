@@ -73,4 +73,7 @@ export const shell: Dictionary = {
   'Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers tyto.':
     'An error occurred while loading the page. The log of the tyto container says what happened.',
   'Sprache': 'Language',
+  'Andere Adresse als eingetragen': 'Different address than configured',
+  'Sie nutzen Tyto unter {here}, eingetragen ist {saved}. Passkeys und Links in Mails gelten nur für die eingetragene Adresse.': 'You are using Tyto at {here}, but {saved} is configured. Passkeys and links in emails only work for the configured address.',
+  'Adresse anpassen': 'Update address',
 };

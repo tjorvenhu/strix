@@ -8,6 +8,7 @@ import ActivityIndicator from './ActivityIndicator';
 import { useT } from '@/lib/i18n/react';
 import type { SessionData } from '@/lib/types';
 import SecurityPrompt from './SecurityPrompt';
+import AddressNotice from './AddressNotice';
 import ErrorDetails from './ErrorDetails';
 import ReplicaNotice from './ReplicaNotice';
 import PageCrumbs from './PageCrumbs';
@@ -56,6 +57,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <ActivityIndicator />
           <GlobalSearch />
           <SecurityPrompt />
+          <AddressNotice />
           <ErrorDetails />
         </>
       }

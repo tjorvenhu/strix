@@ -21,14 +21,15 @@ export default function CountryFlag({
   title?: string;
 }) {
   if (!code || !/^[a-zA-Z]{2}$/.test(code)) return null;
+  const flag = (
+    <span className={`fi fi-${code.toLowerCase()}${className ? ` ${className}` : ''}`} style={style} aria-hidden="true" />
+  );
+  if (!title) return flag;
+  // Der Tooltip an einer Hülle: er und die Flagge brauchen beide `::before`, und am selben
+  // Element fiele die Flagge in sich zusammen.
   return (
-    <span
-      className={`fi fi-${code.toLowerCase()}${className ? ` ${className}` : ''}`}
-      style={style}
-      data-tooltip={title || undefined}
-      role={title ? 'img' : undefined}
-      aria-label={title}
-      aria-hidden={title ? undefined : true}
-    />
+    <span data-tooltip={title} role="img" aria-label={title}>
+      {flag}
+    </span>
   );
 }

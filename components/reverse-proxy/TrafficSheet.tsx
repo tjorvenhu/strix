@@ -1,0 +1,627 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import {
+  Activity, AlertTriangle, ArrowDownUp, ArrowLeft, ChevronRight, Loader2, RefreshCw, Search, Timer, X,
+} from 'lucide-react';
+import { useApp } from '@/components/AppShell';
+import { useTabMotion } from '@/components/AreaTabs';
+import CountryFlag from '@/components/CountryFlag';
+import ErrorNote from '@/components/ErrorNote';
+import { errorText } from '@/components/errorText';
+import { SkeletonRows } from '@/components/Skeleton';
+import MetricChart from '@/components/systems/MetricChart';
+import { useMountedLoad } from '@/components/useMountedLoad';
+import { usePolling } from '@/components/usePolling';
+import { countryName } from '@/lib/country-flags';
+import { NO_COUNTRY } from '@/lib/haproxy/access-log';
+import {
+  filterOf,
+  openDimensions,
+  statusColor,
+  statusName,
+  type Dimension,
+  type Pin,
+  type TrafficDetail,
+} from '@/lib/haproxy/traffic-detail';
+import {
+  MISSING, formatBytes, formatCount, formatCountShort, formatDateTime, formatMs, formatShare, formatTime, msgid,
+  type Locale,
+} from '@/lib/i18n';
+import { useT } from '@/lib/i18n/react';
+import { VIZ_COLORS, type ChartSeries } from '@/lib/systems/series';
+import { BarList, type BarListItem } from '@/ui/charts/BarList';
+import { Roll } from '@/ui/primitives/Roll';
+
+/**
+ * Die Einzelheiten hinter der Statistik, in einem Fenster vom rechten Rand.
+ *
+ * Jede Zeile darin grenzt weiter ein: Deutschland, dann eine Adresse, dann 404. Jede
+ * Eingrenzung ist eine Ebene, der Weg dorthin steht oben und führt zurück. Auf jeder
+ * Ebene gibt es dieselben Reiter, ohne die, die nichts mehr aufteilen
+ * (`openDimensions`).
+ *
+ * Eine Ebene ist ein Lauf über das Log. Was schon geladen ist, bleibt für die Dauer des
+ * Fensters gemerkt: zurück geht ohne Warten.
+ */
+
+export type TrafficTab = Dimension | 'requests';
+
+interface Level {
+  pins: Pin[];
+  tab: TrafficTab;
+}
+
+const TABS: { key: TrafficTab; label: string }[] = [
+  { key: 'backend', label: msgid('Ziele') },
+  { key: 'path', label: msgid('Pfade') },
+  { key: 'ip', label: msgid('Adressen') },
+  { key: 'country', label: msgid('Länder') },
+  { key: 'status', label: msgid('Statuscodes') },
+  { key: 'method', label: msgid('Methoden') },
+  { key: 'requests', label: msgid('Letzte Anfragen') },
+];
+
+const CLASSES = [
+  { key: 'http2xx', label: '2xx', color: 'var(--viz-2xx)' },
+  { key: 'http3xx', label: '3xx', color: 'var(--viz-3xx)' },
+  { key: 'http4xx', label: '4xx', color: 'var(--viz-4xx)' },
+  { key: 'http5xx', label: '5xx', color: 'var(--viz-5xx)' },
+  { key: 'httpOther', label: msgid('Andere'), color: 'var(--text-tertiary)' },
+] as const;
+
+/** So viele Zeilen stehen sofort da, der Rest auf Klick: ein Land hat Tausende Adressen. */
+const PAGE = 100;
+const POLL_MS = 120_000;
+
+/** Die erste Ebene unter einer Eingrenzung: der erste Reiter, der noch etwas aufteilt. */
+function firstTab(pins: Pin[], scope: string): TrafficTab {
+  return openDimensions(filterOf(pins, scope))[0] ?? 'requests';
+}
+
+/** Von wo aus das Fenster aufgeht: eine Liste („alle Adressen“) oder gleich eine Zeile daraus. */
+export interface TrafficOpening {
+  tab: Dimension;
+  pin?: Pin;
+}
+
+/**
+ * Der Wechsel zwischen zwei Ebenen: der angeklickte Name wandert in die Überschrift, der
+ * Inhalt gleitet hinterher (`ui/css/motion.css`, „Ebenen im Fenster“). Kann der Browser
+ * das nicht oder will jemand keine Bewegung, wechselt es einfach.
+ */
+function glide(direction: 'in' | 'out', update: () => void, from?: Element | null): void {
+  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    update();
+    return;
+  }
+  const root = document.documentElement;
+  const title = document.querySelector<HTMLElement>('.sheet__title');
+  const source = from instanceof HTMLElement ? from : null;
+  root.dataset.glide = direction;
+  if (source && title) {
+    // Ein Name darf nur einmal vorkommen: solange die Zeile ihn trägt, hat ihn die Überschrift nicht.
+    title.style.viewTransitionName = 'none';
+    source.style.viewTransitionName = 'sheet-title';
+  }
+  const transition = document.startViewTransition(() => {
+    if (source) source.style.viewTransitionName = '';
+    if (title) title.style.viewTransitionName = '';
+    flushSync(update);
+  });
+  // Ein neuer Klick bricht den laufenden Wechsel ab. Das ist kein Fehler.
+  transition.ready.catch(() => {});
+  void transition.finished.catch(() => {}).then(() => {
+    delete root.dataset.glide;
+  });
+}
+
+function requestSeries(name: string): ChartSeries[] {
+  return [{ key: 'count', name, color: VIZ_COLORS[0] }];
+}
+
+export default function TrafficSheet({
+  scope,
+  opening,
+  onClose,
+}: {
+  /** Der Dienst, für den die Seite gerade steht. Leer: alle. */
+  scope: string;
+  opening: TrafficOpening;
+  onClose: () => void;
+}) {
+  const { apiFetch } = useApp();
+  const { t, plural, locale } = useT();
+  const [levels, setLevels] = useState<Level[]>(() => {
+    const first: Level = { pins: [], tab: opening.tab };
+    return opening.pin ? [first, { pins: [opening.pin], tab: firstTab([opening.pin], scope) }] : [first];
+  });
+  const [data, setData] = useState<Record<string, TrafficDetail>>({});
+  /** Mit seiner Ebene: wer schon weitergeklickt hat, liest nicht den Fehler der vorigen. */
+  const [failed, setFailed] = useState<{ key: string; text: string } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  const level = levels[levels.length - 1];
+  const key = useMemo(() => new URLSearchParams({ ...filterOf(level.pins, scope) }).toString(), [level.pins, scope]);
+  const detail = data[key] ?? null;
+  const error = failed?.key === key ? failed.text : '';
+
+  const load = useCallback(async () => {
+    try {
+      const res = await apiFetch(`/api/haproxy/traffic/detail?${key}`);
+      const answer = await res.json();
+      if (!res.ok || !answer.success) throw new Error(answer.error);
+      setData((before) => ({ ...before, [key]: answer.data as TrafficDetail }));
+      setFailed(null);
+    } catch (err: unknown) {
+      setFailed({ key, text: errorText(err, t('Die Zugriffe konnten nicht ausgewertet werden.')) });
+    }
+  }, [apiFetch, key, t]);
+
+  const known = detail !== null;
+  useMountedLoad(useCallback(() => (known ? undefined : load()), [known, load]));
+  usePolling(load, POLL_MS);
+
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  const goTo = useCallback((next: Level[], direction: 'in' | 'out', from?: Element | null) => {
+    glide(
+      direction,
+      () => {
+        setLevels(next);
+        body.current?.scrollTo(0, 0);
+      },
+      from
+    );
+  }, []);
+
+  function narrow(pin: Pin, from?: Element | null) {
+    const pins = [...level.pins, pin];
+    goTo([...levels, { pins, tab: firstTab(pins, scope) }], 'in', from);
+  }
+
+  function setTab(tab: TrafficTab) {
+    setLevels((before) => [...before.slice(0, -1), { ...before[before.length - 1], tab }]);
+  }
+
+  useEffect(() => {
+    panel.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const last = level.pins[level.pins.length - 1];
+  const filter = filterOf(level.pins, scope);
+  const open = openDimensions(filter);
+  const tabs = TABS.filter((tab) => {
+    if (tab.key === 'requests') return true;
+    return open.includes(tab.key) && !(tab.key === 'country' && detail?.countries === null);
+  });
+  const tab = tabs.some((entry) => entry.key === level.tab) ? level.tab : tabs[0].key;
+  const motion = useTabMotion(tab);
+  const counts: Partial<Record<TrafficTab, number>> = detail
+    ? {
+        backend: detail.backends.length,
+        path: detail.uniquePaths,
+        ip: detail.uniqueIps,
+        country: detail.countries?.filter((entry) => entry.key !== NO_COUNTRY).length,
+        status: detail.statusCodes.length,
+        method: detail.methods.length,
+      }
+    : {};
+
+  return (
+    <div className="modal-overlay sheet-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <section
+        ref={panel}
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('Einzelheiten zu den Zugriffen')}
+        tabIndex={-1}
+      >
+        <header className="sheet__head">
+          {levels.length > 1 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              onClick={() => goTo(levels.slice(0, -1), 'out')}
+              aria-label={t('Eine Ebene zurück')}
+              data-tooltip={t('Eine Ebene zurück')}
+            >
+              <ArrowLeft size={18} />
+            </button>
+          )}
+          <div className="sheet__heading">
+            <h2 className="sheet__title">
+              {last ? <PinLabel pin={last} locale={locale} full /> : scope || t('Alle Zugriffe')}
+            </h2>
+            <p className="sheet__sub">
+              {detail?.from && detail.to
+                ? t('{from} bis {to}', {
+                    from: formatDateTime(locale, detail.firstSeen ?? detail.from),
+                    to: formatDateTime(locale, detail.lastSeen ?? detail.to),
+                  })
+                : t('Aus dem Access-Log')}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            onClick={() => void refresh()}
+            disabled={refreshing || !detail}
+            aria-label={t('Aktualisieren')}
+            data-tooltip={t('Aktualisieren')}
+          >
+            {refreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
+          </button>
+          <button type="button" className="modal-close" onClick={onClose} aria-label={t('Dialog schließen')}>
+            <X size={18} />
+          </button>
+        </header>
+
+        {levels.length > 1 && (
+          <nav className="sheet__trail" aria-label={t('Eingrenzung')}>
+            {levels.map((entry, index) => {
+              const pin = entry.pins[entry.pins.length - 1];
+              const label = pin ? <PinLabel pin={pin} locale={locale} /> : scope || t('Alle Zugriffe');
+              const current = index === levels.length - 1;
+              return (
+                <span className="sheet__crumb" key={index}>
+                  {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
+                  <button
+                    type="button"
+                    className="sheet__chip"
+                    aria-current={current || undefined}
+                    disabled={current}
+                    onClick={() => goTo(levels.slice(0, index + 1), 'out')}
+                  >
+                    {label}
+                  </button>
+                </span>
+              );
+            })}
+          </nav>
+        )}
+
+        <div className="sheet__body" ref={body}>
+          {error && !detail ? (
+            <div className="alert alert-danger">
+              <ErrorNote text={error} />
+            </div>
+          ) : !detail ? (
+            <SkeletonRows count={6} />
+          ) : detail.requests === 0 ? (
+            <div className="empty-state">
+              <Activity size={40} />
+              <h3>{t('Keine Zugriffe')}</h3>
+              <p>{t('Im gelesenen Teil des Logs steht dazu keine Anfrage.')}</p>
+            </div>
+          ) : (
+            // Der Schlüssel baut den Inhalt je Ebene neu auf: so zeichnet er sich, und die Suche beginnt leer.
+            <div className="sheet__level" key={key}>
+              {error && (
+                <div className="alert alert-danger">
+                  <ErrorNote text={error} />
+                </div>
+              )}
+              <Summary detail={detail} />
+              <div className={`tabs sheet__tabs ${motion}`} role="tablist">
+                {tabs.map(({ key: name, label }) => (
+                  <button
+                    key={name}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === name}
+                    className={`tab ${tab === name ? 'active' : ''}`}
+                    onClick={() => setTab(name)}
+                  >
+                    {t(label)}
+                    {counts[name] !== undefined && (
+                      <span className="sheet__count">{formatCountShort(locale, counts[name])}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="sheet__panel">
+                {tab === 'requests' ? (
+                  <Requests detail={detail} showIp={!filter.ip} onIp={(ip, from) => narrow({ dim: 'ip', value: ip }, from)} />
+                ) : (
+                  <Breakdown
+                    key={tab}
+                    dim={tab}
+                    detail={detail}
+                    showBackend={!filter.backend}
+                    onSelect={narrow}
+                  />
+                )}
+              </div>
+              <p className="sheet__note">
+                {plural(detail.lines, {
+                  one: 'Aus der letzten Zeile des Logs.',
+                  other: 'Aus den letzten {count} Zeilen des Logs.',
+                })}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Der Name einer Eingrenzung. `full`: mit dem, was in der Überschrift Platz hat. */
+function PinLabel({ pin, locale, full = false }: { pin: Pin; locale: Locale; full?: boolean }): ReactNode {
+  const { t } = useT();
+  if (pin.dim === 'country') {
+    if (pin.value === NO_COUNTRY) return t('Ohne Land');
+    return (
+      <>
+        <CountryFlag code={pin.value} /> {countryName(pin.value, locale)}
+      </>
+    );
+  }
+  if (pin.dim === 'status') {
+    const name = statusName(pin.value);
+    return (
+      <>
+        <span className="sheet__status" style={{ background: statusColor(pin.value) }} aria-hidden="true" />
+        {pin.value === '-1' ? t('Keine Antwort') : full && name ? `${pin.value} ${t(name)}` : pin.value}
+      </>
+    );
+  }
+  return pin.dim === 'ip' || pin.dim === 'path' ? <span className="mono">{pin.value}</span> : pin.value;
+}
+
+/** Oben auf jeder Ebene: vier Zahlen, die Statusklassen als ein Band, der Verlauf. */
+function Summary({ detail }: { detail: TrafficDetail }) {
+  const { t, locale } = useT();
+  const failed = detail.classes.http4xx + detail.classes.http5xx;
+  const series = useMemo(() => requestSeries(t('Anfragen')), [t]);
+  const format = useCallback((value: number) => formatCountShort(locale, value), [locale]);
+  const points = useMemo(
+    () => detail.hours.map((entry) => ({ t: Date.parse(entry.hour), count: entry.count })),
+    [detail.hours]
+  );
+  const shown = CLASSES.filter((entry) => detail.classes[entry.key] > 0);
+
+  return (
+    <>
+      <div className="kpi-grid sheet__kpis">
+        <Tile icon={<Activity size={16} />} label={t('Anfragen')} value={formatCount(locale, detail.requests)} />
+        <Tile
+          icon={<AlertTriangle size={16} />}
+          label={t('Fehler (4xx und 5xx)')}
+          value={formatShare(locale, failed / detail.requests, 1)}
+        />
+        <Tile icon={<ArrowDownUp size={16} />} label={t('Übertragen')} value={formatBytes(locale, detail.bytes)} />
+        <Tile
+          icon={<Timer size={16} />}
+          label={t('Ø Dauer')}
+          value={detail.avgMs === null ? MISSING : formatMs(locale, detail.avgMs)}
+        />
+      </div>
+
+      <div className="class-band">
+        <div className="class-band__bar" aria-hidden="true">
+          {shown.map((entry) => (
+            <span key={entry.key} style={{ flexGrow: detail.classes[entry.key], background: entry.color }} />
+          ))}
+        </div>
+        <ul className="class-band__legend">
+          {shown.map((entry) => (
+            <li key={entry.key}>
+              <span className="class-band__dot" style={{ background: entry.color }} aria-hidden="true" />
+              {t(entry.label)}
+              <strong>{formatCount(locale, detail.classes[entry.key])}</strong>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {points.length > 1 && (
+        <section className="viz-card">
+          <h3 className="viz-card__title">{t('Zugriffe je Stunde')}</h3>
+          <MetricChart data={points} series={series} format={format} integers rangeMs={24 * 3_600_000} height={150} area />
+        </section>
+      )}
+    </>
+  );
+}
+
+function Tile({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+  return (
+    <div className="kpi">
+      <span className="kpi-icon">{icon}</span>
+      <div className="kpi-body">
+        <span className="kpi-value">
+          <Roll value={value} />
+        </span>
+        <span className="kpi-label">{label}</span>
+      </div>
+    </div>
+  );
+}
+
+interface Row extends BarListItem {
+  pin: Pin;
+  /** Wonach die Suche schaut. */
+  text: string;
+}
+
+/** Eine Aufteilung: alles, was die Auswertung kennt, mit Suche. Jede Zeile führt weiter. */
+function Breakdown({
+  dim,
+  detail,
+  showBackend,
+  onSelect,
+}: {
+  dim: Dimension;
+  detail: TrafficDetail;
+  showBackend: boolean;
+  onSelect: (pin: Pin, from?: Element | null) => void;
+}) {
+  const { t, plural, locale } = useT();
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+
+  const rows = useMemo<Row[]>(() => {
+    const row = (value: string, count: number, more: Partial<Row> = {}): Row => ({
+      key: value,
+      value: count,
+      label: value,
+      text: value,
+      pin: { dim, value },
+      ...more,
+    });
+    switch (dim) {
+      case 'backend':
+        return detail.backends.map((entry) =>
+          row(entry.key, entry.count, {
+            detail:
+              entry.errors > 0
+                ? t('{count} Fehler', { count: formatCount(locale, entry.errors) })
+                : undefined,
+          })
+        );
+      case 'path':
+        return detail.paths.map((entry) =>
+          row(entry.key, entry.count, {
+            key: `${entry.backend}\t${entry.key}`,
+            label: <span className="mono">{entry.key}</span>,
+            title: entry.key,
+            detail: showBackend ? entry.backend : undefined,
+            text: showBackend ? `${entry.key} ${entry.backend}` : entry.key,
+            pin: { dim, value: entry.key, backend: entry.backend },
+          })
+        );
+      case 'ip':
+        return detail.ips.map((entry) =>
+          row(entry.key, entry.count, {
+            label: <span className="mono">{entry.key}</span>,
+            icon: entry.country ? <CountryFlag code={entry.country} title={countryName(entry.country, locale)} /> : undefined,
+            text: `${entry.key} ${entry.country ? countryName(entry.country, locale) : ''}`,
+          })
+        );
+      case 'country':
+        return (detail.countries ?? []).map((entry) => {
+          const name = entry.key === NO_COUNTRY ? t('Ohne Land') : countryName(entry.key, locale);
+          return row(entry.key, entry.count, {
+            label: name,
+            icon: entry.key === NO_COUNTRY ? undefined : <CountryFlag code={entry.key} />,
+            text: `${name} ${entry.key}`,
+          });
+        });
+      case 'status':
+        return detail.statusCodes.map((entry) => {
+          const name = statusName(entry.key);
+          const label = entry.key === '-1' ? t('Keine Antwort') : name ? `${entry.key} ${t(name)}` : entry.key;
+          return row(entry.key, entry.count, { label, text: label, color: statusColor(entry.key) });
+        });
+      case 'method':
+        return detail.methods.map((entry) => row(entry.key, entry.count));
+    }
+  }, [dim, detail, showBackend, locale, t]);
+
+  const needle = query.trim().toLowerCase();
+  const hits = needle ? rows.filter((entry) => entry.text.toLowerCase().includes(needle)) : rows;
+  const left = hits.length - limit;
+
+  return (
+    <>
+      {rows.length > 8 && (
+        <label className="page-search sheet__search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            className="form-input"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setLimit(PAGE);
+            }}
+            placeholder={t('Suchen')}
+            aria-label={t('Suchen')}
+            autoComplete="off"
+          />
+        </label>
+      )}
+      <BarList
+        items={hits.slice(0, limit)}
+        max={rows[0]?.value}
+        total={detail.requests}
+        share
+        onSelect={(key, element) => {
+          const hit = rows.find((entry) => entry.key === key);
+          if (hit) onSelect(hit.pin, element.querySelector('.viz-bars__label'));
+        }}
+        emptyText={needle ? t('Nichts gefunden') : t('Keine Daten')}
+      />
+      {left > 0 && (
+        <button type="button" className="btn btn-secondary btn-sm sheet__more" onClick={() => setLimit(limit + PAGE * 5)}>
+          {plural(left, { one: '{count} weitere anzeigen', other: '{count} weitere anzeigen' })}
+        </button>
+      )}
+    </>
+  );
+}
+
+function badge(status: number | null): string {
+  if (status === null || status >= 500) return 'badge-danger';
+  if (status >= 400) return 'badge-warning';
+  return status < 300 ? 'badge-success' : 'badge-neutral';
+}
+
+/** Die neuesten Anfragen, eine Zeile je Anfrage. */
+function Requests({
+  detail,
+  showIp,
+  onIp,
+}: {
+  detail: TrafficDetail;
+  showIp: boolean;
+  onIp: (ip: string, from: Element) => void;
+}) {
+  const { t, locale } = useT();
+  return (
+    <ul className="request-list">
+      {detail.entries.map((entry, index) => (
+        <li key={`${entry.time}-${index}`} style={{ '--i': Math.min(index, 12) } as CSSProperties}>
+          <span className={`badge-status ${badge(entry.status)}`}>{entry.status ?? MISSING}</span>
+          <span className="request-list__main">
+            <span className="mono request-list__path" title={entry.path ?? undefined}>
+              {[entry.method, entry.path].filter(Boolean).join(' ') || MISSING}
+            </span>
+            <span className="request-list__meta">
+              {entry.time && <span>{formatTime(locale, entry.time, true)}</span>}
+              {entry.backend && <span>{entry.backend}</span>}
+              {entry.durationMs !== null && <span>{formatMs(locale, entry.durationMs)}</span>}
+              {showIp && (
+                <button
+                  type="button"
+                  className="request-list__ip mono"
+                  onClick={(event) => onIp(entry.clientIp, event.currentTarget)}
+                  aria-label={t('Einzelheiten zu {name}', { name: entry.clientIp })}
+                >
+                  {entry.clientIp}
+                </button>
+              )}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}

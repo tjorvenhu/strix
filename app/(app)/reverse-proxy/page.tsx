@@ -4,14 +4,13 @@ import { Fragment, useEffect, useState, useCallback } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
-  Network, Globe, Loader2, RefreshCw, ChevronRight, FolderPlus, Info, X, ShieldCheck,
+  Network, Globe, Loader2, RefreshCw, FolderPlus, Info, X, ShieldCheck,
   FileInput, Ellipsis,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
-import EntityCard, { EntityGrid, EntityTags, EntityTag, EntityField } from '@/components/EntityCard';
 import {
   scopePages,
   servicesInScope,
@@ -302,84 +301,44 @@ export default function ReverseProxyPage() {
           <div className="sys-block">
             {showGroups && (
               <>
-                <div className="section-header">
-                  <h2 className="section-title">
-                    {t('Gruppen')}
-                    <span className="section-count">
-                      {groups.length}
-                    </span>
-                  </h2>
-                </div>
-                <EntityGrid>
-                  {/* Die Gruppe, an der gerade gearbeitet wird: dieselbe Stelle, an
-                      der sie steht oder stand, nur ohne Link und mit Spinner. Beim
+                <nav className="group-chips" aria-label={t('Gruppen')}>
+                  <span className="group-chips__label">{t('Gruppen')}</span>
+                  {/* Die Gruppe, an der gerade gearbeitet wird, ohne Link und mit Spinner. Beim
                       Anlegen ist sie noch nicht in `pages`, beim Entfernen noch —
-                      dort tritt sie deshalb an die Stelle der echten Karte. */}
+                      dort tritt sie deshalb an die Stelle der echten. */}
                   {pendingScope && (pendingScope.action === 'remove' || !pendingPage) && (
-                    <EntityCard
-                      icon={<Loader2 size={17} className="spin" />}
-                      name={pendingPage?.title ?? scopeLabel(pendingScope.name)}
-                      subtitle={t('Gruppe')}
-                      tone={pendingScope.action === 'remove' ? 'danger' : undefined}
-                    >
-                      <EntityField label={t('Status')}>
-                        {pendingScope.action === 'add' ? t('Wird angelegt…') : t('Wird entfernt…')}
-                      </EntityField>
-                    </EntityCard>
+                    <span className="group-chip is-pending">
+                      <Loader2 size={14} className="spin" />
+                      {pendingPage?.title ?? scopeLabel(pendingScope.name)}
+                      <small>{pendingScope.action === 'add' ? t('Wird angelegt…') : t('Wird entfernt…')}</small>
+                    </span>
                   )}
                   {groups.map((page) => {
                     // Beim Entfernen steht oben schon die rote Karte an ihrer Stelle.
                     if (pendingScope?.action === 'remove' && page.scope === pendingScope.name) {
                       return null;
                     }
-                    /* Beide Sorten. Eine Gruppe, in der ein Port offen steht und
-                       auf deren Karte „noch keiner" stünde, wäre genau die stille
-                       Auskunft, gegen die `unmanagedCount` gebaut ist — und der
-                       Knopf „Gruppe entfernen" richtet sich nach derselben Zahl. */
+                    // Beide Sorten: eine Gruppe, in der nur ein Port offen steht, ist nicht leer.
                     const services = servicesInScope(proxies, page.scope).length;
                     const streams = streamsInScope(proxies, page.scope).length;
-                    const count = services + streams;
-                    // Die Gruppe, über die Tyto selbst erreichbar ist. Erkannt an `publicUrl`
-                    // (`surface`) und nicht am Namen, wie der Schutz in `protected.ts`.
-                    const system = !!page.surface;
                     const content =
-                      count === 0
-                              ? t('noch keiner')
-                              : [
-                                  services > 0 &&
-                                    plural(services, { one: '{count} Ziel', other: '{count} Ziele' }),
-                                  streams > 0 &&
-                                    plural(streams, { one: '{count} TCP-Port', other: '{count} TCP-Ports' }),
-                                ]
-                                  .filter(Boolean)
-                                  .join(', ');
+                      services + streams === 0
+                        ? t('noch keiner')
+                        : [
+                            services > 0 && plural(services, { one: '{count} Ziel', other: '{count} Ziele' }),
+                            streams > 0 && plural(streams, { one: '{count} TCP-Port', other: '{count} TCP-Ports' }),
+                          ]
+                            .filter(Boolean)
+                            .join(', ');
                     return (
-                      <Link key={page.slug} href={`/reverse-proxy/${page.slug}`} className="entity-link">
-                        <EntityCard
-                          icon={system ? <ShieldCheck size={17} /> : <Globe size={17} />}
-                          name={page.title}
-                          subtitle={content}
-                          tone={system ? 'system' : undefined}
-                          badge={<ChevronRight size={16} className="entity-card-chevron" />}
-                        >
-                          {page.surface && (
-                            <EntityTags>
-                              <EntityTag
-                                icon={<ShieldCheck size={13} />}
-                                tooltip={t(
-                                  'Tyto ist über ein Ziel dieser Gruppe erreichbar ({url}). Sie lässt sich nicht entfernen.',
-                                  { url: page.surface.url }
-                                )}
-                              >
-                                <span>{t('Oberfläche von Tyto')}</span>
-                              </EntityTag>
-                            </EntityTags>
-                          )}
-                        </EntityCard>
+                      <Link key={page.slug} href={`/reverse-proxy/${page.slug}`} className="group-chip">
+                        {page.surface ? <ShieldCheck size={14} /> : <Globe size={14} />}
+                        {page.title}
+                        <small>{content}</small>
                       </Link>
                     );
                   })}
-                </EntityGrid>
+                </nav>
               </>
             )}
 
