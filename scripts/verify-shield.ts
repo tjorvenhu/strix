@@ -143,14 +143,15 @@ async function withProxy(
       writeFileSync(join(dir, 'tyto-shield', file), content);
     }
     remove();
-    docker('run', '-d', '--name', NAME, '-p', `127.0.0.1:${PORT}:8080`, '-v', `${dir.replaceAll('\\', '/')}:/etc/haproxy:ro`,
+    // Als root wie im Stack: `mkdtemp` legt den Ordner unter Linux nur für den Besitzer lesbar an.
+    docker('run', '-d', '--name', NAME, '--user', 'root', '-p', `127.0.0.1:${PORT}:8080`, '-v', `${dir.replaceAll('\\', '/')}:/etc/haproxy:ro`,
       `haproxy:${version}`, 'haproxy', '-f', '/etc/haproxy/haproxy.cfg');
     for (let i = 0; ; i++) {
       try {
         await get('/.well-known/bereit');
         break;
       } catch (err) {
-        if (i > 40) throw new Error(`HAProxy startet nicht: ${docker('logs', NAME)} ${String(err)}`);
+        if (i > 40) throw new Error(`HAProxy startet nicht: ${logs()} ${String(err)}`);
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     }
