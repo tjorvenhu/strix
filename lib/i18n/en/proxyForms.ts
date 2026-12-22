@@ -33,14 +33,6 @@ export const proxyForms: Dictionary = {
   'HTTP-Weiterleitung': 'HTTP redirect',
   'TCP-Weiterleitung': 'TCP forward',
   'Was soll angelegt werden?': 'What do you want to create?',
-  'Eine Domain auf ein Ziel, mit Zertifikat. Der Normalfall.':
-    'One domain to one target, with certificate. The usual case.',
-  'Eine Domain auf mehrere Ziele: Verfahren, Gewicht, Sitzungsbindung.':
-    'One domain to several targets: algorithm, weight, session persistence.',
-  'Eine Domain antwortet mit 301 oder 302 und zeigt woanders hin.':
-    'A domain answers with 301 or 302 and points elsewhere.',
-  'Ein Port dieses Servers an ein Ziel dahinter: Datenbank, SSH, SMTP.':
-    'A port of this server to a target behind it: database, SSH, SMTP.',
 
   // Adressliste (`components/IpAllowList.tsx`)
   'Erlaubte Adressen': 'Allowed addresses',

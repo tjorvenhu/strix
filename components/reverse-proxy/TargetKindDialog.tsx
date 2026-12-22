@@ -64,22 +64,22 @@ const KINDS: {
   {
     kind: 'proxy',
     icon: <Globe size={18} />,
-    sub: msgid('Eine Domain auf ein Ziel, mit Zertifikat. Der Normalfall.'),
+    sub: msgid('Eine Domain auf einen Dienst, mit Zertifikat. Passt fast immer.'),
   },
   {
     kind: 'balance',
     icon: <Scale size={18} />,
-    sub: msgid('Eine Domain auf mehrere Ziele: Verfahren, Gewicht, Sitzungsbindung.'),
+    sub: msgid('Eine Domain auf mehrere Server, die sich die Arbeit teilen.'),
   },
   {
     kind: 'redirect',
     icon: <CornerUpRight size={18} />,
-    sub: msgid('Eine Domain antwortet mit 301 oder 302 und zeigt woanders hin.'),
+    sub: msgid('Wer die Domain aufruft, landet auf einer anderen Adresse.'),
   },
   {
     kind: 'stream',
     icon: <Cable size={18} />,
-    sub: msgid('Ein Port dieses Servers an ein Ziel dahinter: Datenbank, SSH, SMTP.'),
+    sub: msgid('Ein Port ohne Domain, etwa für Datenbank, SSH oder E-Mail.'),
   },
 ];
 

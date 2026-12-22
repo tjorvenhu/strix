@@ -791,6 +791,15 @@ a.kpi:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lift);
 
 .form-wizard-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
 
+/* Die kurze Maske: ein Ziel in zwei Feldern. */
+.form-simple { display: flex; flex-direction: column; gap: 1.125rem; }
+
+.form-simple .form-group { margin: 0; }
+
+.form-simple-other { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.8125rem; cursor: pointer; }
+
+.form-simple-other:hover { text-decoration: underline; }
+
 /* Das Domainfeld mit Vorschlägen: füllt die Zeile wie ein gewöhnliches Feld. */
 .tyto-domain-input { flex: 1 1 auto; min-width: 0; }
 

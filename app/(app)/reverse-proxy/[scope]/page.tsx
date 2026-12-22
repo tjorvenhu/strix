@@ -125,16 +125,15 @@ function ScopeView({ slug }: { slug: string }) {
   /**
    * Welcher Dialog offen ist.
    *
-   * Drei Zustände statt eines Schalters, weil es drei Stufen sind: erst die
-   * Frage, was für ein Ziel es werden soll (`kind`), dann das Formular dazu.
-   * Beim Bearbeiten entfällt die erste — was der Eintrag ist, sagt der Eintrag.
+   * „Ziel anlegen“ öffnet gleich die kurze Maske für den Normalfall, eine Domain
+   * auf einen Dienst. Was für ein Ziel es sonst werden soll, fragt erst `kindDialog`,
+   * und dorthin führt ein Verweis in der Maske.
    *
    * `service` und `stream` sind getrennt und nicht ein Feld mit einem
    * Unterscheider: es sind zwei Formulare, und ein gemeinsamer Typ hieße, in
    * jedem Zweig zu prüfen, welche Hälfte gerade gefüllt ist.
    */
-  // `?neu=1`: „Ziel anlegen“ auf der Seite „Ziele“ führt direkt in die Auswahl.
-  const [kindDialog, setKindDialog] = useState(() => searchParams.get('neu') === '1');
+  const [kindDialog, setKindDialog] = useState(false);
   const [dialog, setDialog] = useState<
     | {
         /** Nur beim Anlegen: welches der drei Formulare aufgeht. Beim
@@ -143,7 +142,8 @@ function ScopeView({ slug }: { slug: string }) {
         edit: { proxy: ProxyRow; service: HaproxyService } | null;
       }
     | null
-  >(null);
+    // `?neu=1`: der Knopf „Ziel anlegen“ auf der Seite „Ziele“.
+  >(() => (searchParams.get('neu') === '1' ? { kind: 'proxy', edit: null } : null));
   const [streamDialog, setStreamDialog] = useState<
     { edit: { proxy: ProxyRow; stream: HaproxyStream } | null } | null
   >(null);
@@ -823,7 +823,7 @@ function ScopeView({ slug }: { slug: string }) {
             </button>
           )}
           {canCreate && (
-            <button className="btn btn-primary" onClick={() => setKindDialog(true)}>
+            <button className="btn btn-primary" onClick={() => setDialog({ kind: 'proxy', edit: null })}>
               <Plus size={16} />
               {t('Ziel anlegen')}
             </button>
@@ -974,11 +974,16 @@ function ScopeView({ slug }: { slug: string }) {
         />
       )}
 
-      {kindDialog && (
+      {/* Ohne acme.sh bleibt nur die Auswahl: sie sagt, was trotzdem geht. */}
+      {(kindDialog || (dialog && !dialog.edit && page && usable.length === 0)) && (
         <TargetKindDialog
-          onClose={() => setKindDialog(false)}
+          onClose={() => {
+            setKindDialog(false);
+            setDialog(null);
+          }}
           onPick={(pick: TargetKind) => {
             setKindDialog(false);
+            setDialog(null);
             /* Ein Dienst braucht acme.sh, eine TCP-Weiterleitung nicht. Die
                Auswahl bleibt deshalb vollständig, und die Meldung kommt erst
                hier: eine ausgegraute Karte sagte nicht, woran es liegt. */
@@ -999,7 +1004,7 @@ function ScopeView({ slug }: { slug: string }) {
         />
       )}
 
-      {dialog && page && (
+      {dialog && page && (dialog.edit || usable.length > 0) && (
         <ServiceFormModal
           /* Der `key` erzwingt beim Umstellen einen Neuaufbau: der Zustand des
              Formulars entsteht beim Einhängen aus `edit`, und ohne ihn stünden
@@ -1008,6 +1013,10 @@ function ScopeView({ slug }: { slug: string }) {
           proxies={proxies}
           edit={dialog.edit}
           kind={dialog.kind ?? undefined}
+          onOtherKind={() => {
+            setDialog(null);
+            setKindDialog(true);
+          }}
           onSwitchKind={(next) => setDialog((current) => current && { ...current, kind: next })}
           defaultScope={page.scope}
           onClose={() => setDialog(null)}

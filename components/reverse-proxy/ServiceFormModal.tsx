@@ -202,6 +202,8 @@ interface Props {
    * Anlegen ist die Auswahl davor der Weg.
    */
   onSwitchKind?: (kind: ServiceKind) => void;
+  /** Aus der kurzen Maske zur Auswahl der Art: Lastverteilung, Weiterleitung, TCP-Port. */
+  onOtherKind?: () => void;
   /** Der Bereich, mit dem ein neuer Eintrag startet — die Seite, von der aus
    *  der Dialog geöffnet wurde. */
   defaultScope: HaproxyScope;
@@ -235,6 +237,7 @@ export default function ServiceFormModal({
   edit,
   kind: wantedKind = 'proxy',
   onSwitchKind,
+  onOtherKind,
   defaultScope,
   onClose,
   onStarted,
@@ -372,6 +375,8 @@ export default function ServiceFormModal({
   });
   /** Der Reiter des Dialogs. Beginnt bei den Domains, beim Bearbeiten auch. */
   const [tab, setTab] = useState<FormTab>('domains');
+  /** Die kurze Maske: Domain und Ziel. Alles Weitere öffnet „Weitere Einstellungen“. */
+  const [simple, setSimple] = useState(!edit && wantedKind === 'proxy');
   const [tunnel, setTunnel] = useState(edit?.service.tunnel ?? false);
   const [botCheck, setBotCheck] = useState(edit?.service.botCheck ?? false);
   const [guardExempt, setGuardExempt] = useState(edit?.service.guardExempt ?? false);
@@ -945,11 +950,255 @@ export default function ServiceFormModal({
         : null;
   const hint: { tone: 'warning' | 'danger'; text: string } | null = formError && formErrorFor === inputKey
     ? { tone: 'danger', text: formError }
-    : missing
+    : missing && (editingId || (domains[0]?.trim() && (!simple || backends[0]?.target.trim())))
       ? { tone: 'warning', text: missing }
       : null;
   /** Ob der Knopf zum Anlegen oder Speichern frei ist: dieselbe Bedingung wie bisher. */
   const submitReady = !inputError && !surfaceError && !accessError && dnsPending.length === 0;
+
+  /**
+   * Was zu den Domains zu sagen oder zu entscheiden ist: Zertifikat und DNS. Steht in der
+   * kurzen Maske und im Schritt „Domains“.
+   */
+  const domainNotes = (
+    <>
+        {surface && (
+          <div className="form-note">
+            <ShieldCheck size={14} />
+            <span>
+              {rich(
+                'Über dieses Ziel ist die Oberfläche von Tyto erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.',
+                { url: surface.url, host: <code>{surface.host}</code> }
+              )}
+            </span>
+          </div>
+        )}
+
+        {uploadMissing && (
+          <div className="alert alert-warning">
+            <span>
+              {rich(
+                'Diese Installation stellt keine Zertifikate selbst aus, und für diese Domains liegt keins vor. Laden Sie es zuerst unter {page} hoch.',
+                { page: <Link href="/reverse-proxy/zertifikate">{t('Zertifikate')}</Link> }
+              )}
+            </span>
+          </div>
+        )}
+        {certificateDue && certificatePresent && (uploadOnly || needsDnsChallenge(input.domains, selectedProxy?.exposure ?? 'public', selectedProxy?.httpChallenge ?? false)) && (
+          <p className="form-hint">{t('Ein Zertifikat für diese Domains liegt vor. Es wird keins beantragt.')}</p>
+        )}
+
+        {/* ── DNS-Hook ──
+            Nur da, wenn eine Wildcard im Spiel ist. Ein Feld, das immer
+            dasteht und meistens nichts tut, ist keine Auskunft; dieses
+            sagt schon durch sein Erscheinen, dass die Challenge jetzt
+            über DNS läuft. */}
+        {dnsHookNeeded && (
+          <div className="form-group">
+            <label className="form-label">
+              {t(hasWildcard ? 'DNS-Hook für die Wildcard' : 'Zertifikat über DNS')}
+            </label>
+            {dnsHookMissing ? (
+              <div className="alert alert-warning">
+                {t(
+                  hasWildcard
+                    ? 'Es ist kein DNS-Hook von acme.sh eingerichtet. Eine Wildcard lässt Let’s Encrypt nur über DNS-01 ausstellen.'
+                    : 'Es ist kein DNS-Hook von acme.sh eingerichtet. In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt.'
+                )}{' '}
+                {t('Die Zugangsdaten der Zone werden unter Zertifikate, Ausstellung hinterlegt: einmal dort eingetragen, merkt acme.sh sie sich für jede Erneuerung.')}
+              </div>
+            ) : (
+              <>
+                {dnsHookSelectShown && (
+                  <Select
+                    value={effectiveDnsHook}
+                    onChange={setDnsHook}
+                    options={hookOptions}
+                  />
+                )}
+                {!hasWildcard && (
+                  <span className="form-hint">
+                    {dnsHookSelectShown
+                      ? t('Interne Installation: das Zertifikat wird über DNS ausgestellt.')
+                      : t('Interne Installation: ausgestellt wird über {hook}.', { hook: effectiveDnsHook })}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Der Hinweis zu Wildcards stand hier als Vorgabe und galt
+            damit für jeden Eintrag — die meisten haben gar keine. Eine
+            Erklärung, die immer dasteht, liest nach dem dritten Mal
+            niemand mehr, auch nicht das eine Mal, in dem sie gilt.
+            Deshalb erscheint sie erst, wenn wirklich eine Wildcard in
+            der Liste steht. Der Satz zur Sperre bleibt davon
+            unberührt. */}
+        {/* ── DNS ──
+            Je Domain eine Zeile: worauf sie gerade auflöst, und liegt
+            sie in einer Zone, die hier eingerichtet ist, der Schalter
+            für den Eintrag. Eine Wildcard ohne Zone fehlt: sie hat
+            keine eigene Adresse, und es gäbe nichts zu entscheiden. */}
+        {(dnsShown.length > 0 || dnsPending.length > 0) && (
+          <div className="form-group form-section-part">
+            {/* Ein eigener Kopf wie der des Abschnitts: die Einträge
+                sind die zweite Frage dieses Schritts, nicht ein Feld
+                der ersten. */}
+            {!simple && <div className="form-section-head">
+              <span className="form-section-icon">
+                <Database size={17} />
+              </span>
+              <div>
+                <div className="form-section-title">
+                  {t('DNS-Einträge')}
+                  {dnsRows.length > 0 && (
+                    <InfoHint
+                      text={t(
+                        'Der Eintrag zeigt auf die Domain der Zone selbst, deren A-Eintrag auf diesen Server zeigt. Beim Entfernen des Ziels wird angeboten, ihn mitzunehmen.'
+                      )}
+                    />
+                  )}
+                </div>
+                <div className="form-section-sub">{t('Worauf jede Domain zeigt, und ob Tyto den Eintrag setzt.')}</div>
+              </div>
+            </div>}
+            <div className="form-list tyto-dns-rows">
+              {dnsPending.map((domain) => (
+                <div className="form-list-row" key={domain}>
+                  <span className="tyto-dns-state is-checking">
+                    <Loader2 size={16} className="spin" />
+                  </span>
+                  <span className="tyto-dns-text">
+                    <strong>{domain}</strong>
+                    <span className="form-hint">{t('DNS wird abgefragt…')}</span>
+                  </span>
+                </div>
+              ))}
+              {dnsPending.length === 0 && dnsShown.map((match) => {
+                const resolution = resolutionText(match);
+                if (!match.zone) {
+                  const verdict = match.resolution?.verdict ?? 'unknown';
+                  return (
+                    <div className="form-list-row" key={match.domain}>
+                      <span className={DNS_STATE_CLASS[verdict]}>
+                        {verdict === 'matches' ? (
+                          <CircleCheck size={16} />
+                        ) : verdict === 'unresolved' ? (
+                          <CircleDashed size={16} />
+                        ) : (
+                          <CircleAlert size={16} />
+                        )}
+                      </span>
+                      <span className="tyto-dns-text">
+                        <strong>{match.domain}</strong>
+                        {resolution && <span className="form-hint">{resolution}</span>}
+                      </span>
+                    </div>
+                  );
+                }
+
+                const zoneName = match.zone.name;
+                // Vier Zustände, und jeder sagt etwas anderes darüber,
+                // ob hier noch eine Entscheidung offen ist.
+                const settled = !!match.existing?.managed;
+                const foreign = !!match.existing && !match.existing.managed;
+                const unreadable = !!match.error;
+                const impossible = !match.plan;
+                const locked = settled || foreign || unreadable || impossible;
+
+                const fqdn = match.plan?.fqdn ?? '';
+                const tooltip = settled
+                  ? t('DNS-Zone {zone}: {fqdn} ist bereits als CNAME auf {zone} eingerichtet.', { zone: zoneName, fqdn })
+                  : foreign
+                    ? t('Dort steht ein {type}-Eintrag auf {content}. Er wird nicht angefasst.', {
+                        type: match.existing?.type ?? '',
+                        content: match.existing?.content ?? '',
+                      })
+                    : unreadable
+                      ? t('Die Zone {zone} ist gerade nicht lesbar: {error}', {
+                          zone: zoneName,
+                          error: match.error ? t(match.error) : '',
+                        })
+                      : impossible
+                        ? (match.blocked ? t(match.blocked) : '')
+                        : match.zone.provider === 'cloudflare'
+                          ? t('Legt {fqdn} als CNAME auf {zone} an, ohne Cloudflare-Proxy.', { fqdn, zone: zoneName })
+                          : t('Legt {fqdn} als CNAME auf {zone} an.', { fqdn, zone: zoneName });
+
+                // Links der Zustand als Symbol, in der Mitte die Domain und
+                // ein Satz, rechts der Schalter: so liest sich jede Zeile
+                // gleich, ob es etwas zu entscheiden gibt oder nicht.
+                const chosen = settled || (!locked && dnsChosen(match));
+                const state = settled
+                  ? t('Der Eintrag steht schon in {zone}.', { zone: zoneName })
+                  : foreign
+                    ? t('Dort steht ein {type}-Eintrag, er bleibt.', { type: match.existing?.type ?? '' })
+                    : unreadable
+                      ? t('Die Zone {zone} ist nicht lesbar.', { zone: zoneName })
+                      : impossible
+                        ? t('Hier ist kein Eintrag möglich.')
+                        : chosen
+                          ? t('Wird als CNAME in {zone} angelegt.', { zone: zoneName })
+                          : t('Es wird kein Eintrag angelegt.');
+
+                return (
+                  <label className="form-list-row" key={match.domain} data-tooltip={tooltip}>
+                    <span className={settled ? DNS_STATE_CLASS.matches : locked ? DNS_STATE_CLASS.elsewhere : DNS_STATE_CLASS.unresolved}>
+                      {settled ? <CircleCheck size={16} /> : locked ? <CircleAlert size={16} /> : <CircleDashed size={16} />}
+                    </span>
+                    <span className="tyto-dns-text">
+                      <strong>{match.domain}</strong>
+                      <span className="form-hint">{[resolution, state].filter(Boolean).join(' ')}</span>
+                    </span>
+                    <span className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        checked={chosen}
+                        disabled={locked}
+                        onChange={(e) => {
+                          // Den Wert JETZT lesen, nicht in der Update-Funktion: React setzt das
+                          // kontrollierte Feld nach dem Ereignis auf den alten Stand zurück, und
+                          // läuft die Funktion erst danach, läse sie wieder „an“. Dann blieb der
+                          // Eintrag gewählt, obwohl der Haken herausgenommen war.
+                          const checked = e.target.checked;
+                          setDnsWanted((current) => ({ ...current, [match.domain]: checked }));
+                        }}
+                        aria-label={t('DNS-Eintrag für {domain}', { domain: match.domain })}
+                      />
+                      <span className="toggle-slider" />
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {hasWildcard && (
+          <div className="form-note">
+            <Info size={14} />
+            <span>
+              {rich(
+                'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein, {apex} selbst auch nicht: die gehört als eigene Zeile dazu.',
+                {
+                  one: <code>{'app.kunde.example'}</code>,
+                  two: <code>{'a.b.kunde.example'}</code>,
+                  apex: <code>{'kunde.example'}</code>,
+                }
+              )}
+            </span>
+          </div>
+        )}
+    </>
+  );
+
+  /** Ein Feld für „Leitet an“: eine eingefügte Adresse mit Schema sagt gleich, was das Ziel spricht. */
+  function setTarget(index: number, value: string) {
+    const url = /^(https?):\/\/([^/]*)/i.exec(value.trim());
+    if (url) setBackendTls(url[1].toLowerCase() === 'https' ? (backendTls === 'off' ? 'insecure' : backendTls) : 'off');
+    setBackends(backends.map((b, i) => (i === index ? { ...b, target: url ? url[2] : value } : b)));
+  }
 
   return (
   <div
@@ -959,7 +1208,7 @@ export default function ServiceFormModal({
     {/* Über die volle Breite: der Dialog trägt zwei Spalten mit Listen darin,
         und bei 1040px stand in jeder Zeile ein Eingabefeld auf halber Breite
         neben viel Nichts. Die Grenze ist der Bildschirm, nicht eine Zahl. */}
-    <div className="modal modal-form">
+    <div className={simple ? 'modal' : 'modal modal-form'}>
       <div className="modal-header form-wizard-head">
         <span className="form-wizard-icon">
           <KindIcon size={22} />
@@ -970,7 +1219,7 @@ export default function ServiceFormModal({
             steht die Art des Eintrags da und nicht die eines Klicks. */}
         <div className="form-wizard-titles">
           <h2 className="modal-title">
-            {t(edit ? KIND_TITLES[kind].edit : KIND_TITLES[kind].create)}
+            {simple ? t('Ziel anlegen') : t(edit ? KIND_TITLES[kind].edit : KIND_TITLES[kind].create)}
             {editingId && <span className="modal-subject">{editingId}</span>}
           </h2>
           <p className="form-wizard-sub">{t(KIND_HEAD[kind].sub)}</p>
@@ -1000,8 +1249,57 @@ export default function ServiceFormModal({
           {/* Vier Reiter statt einer langen Seite, wie unter Einstellungen.
               Alles bleibt im Zustand des Formulars: ein Wechsel verliert
               nichts, und gespeichert wird immer der ganze Eintrag. */}
-          <FormSteps steps={steps} value={tab} onChange={setTab} />
+          {!simple && <FormSteps steps={steps} value={tab} onChange={setTab} />}
 
+          {simple && (
+            <div className="form-simple">
+              {scopeOptions.length > 1 && (
+                <div className="form-group">
+                  <label className="form-label">{t('Gruppe')}</label>
+                  <Select
+                    value={scope}
+                    onChange={setScope}
+                    options={scopeOptions.map((s) => ({ value: s.name, label: s.label }))}
+                  />
+                </div>
+              )}
+              <div className="form-group">
+                <label className="form-label">{t('Domain')}</label>
+                <DomainInput
+                  value={domains[0] ?? ''}
+                  onChange={(next) => setDomains([next])}
+                  zones={zoneNames}
+                  placeholder={'app.example.org'}
+                  ariaLabel={t('Domain')}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="simple-target">{t('Leitet an')}</label>
+                <input
+                  id="simple-target"
+                  className="form-input"
+                  value={backends[0]?.target ?? ''}
+                  onChange={(e) => setTarget(0, e.target.value)}
+                  placeholder="10.0.0.20:8080"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <span className="form-hint">
+                  {backendTls === 'off'
+                    ? t('IP-Adresse oder Name des Dienstes, mit Port.')
+                    : t('Das Ziel spricht HTTPS. Sein eigenes Zertifikat wird nicht geprüft.')}
+                </span>
+              </div>
+              {domainNotes}
+              {onOtherKind && (
+                <button type="button" className="form-simple-other" onClick={onOtherKind} disabled={saving}>
+                  {t('Stattdessen Lastverteilung, Weiterleitung oder TCP-Port')}
+                </button>
+              )}
+            </div>
+          )}
+
+          {!simple && (
           <div className="form-columns">
             <div className="form-col">
               {tab === 'domains' && (<>
@@ -1119,234 +1417,7 @@ export default function ServiceFormModal({
                   </div>
                 </div>
 
-                {surface && (
-                  <div className="form-note">
-                    <ShieldCheck size={14} />
-                    <span>
-                      {rich(
-                        'Über dieses Ziel ist die Oberfläche von Tyto erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.',
-                        { url: surface.url, host: <code>{surface.host}</code> }
-                      )}
-                    </span>
-                  </div>
-                )}
-
-                {uploadMissing && (
-                  <div className="alert alert-warning">
-                    <span>
-                      {rich(
-                        'Diese Installation stellt keine Zertifikate selbst aus, und für diese Domains liegt keins vor. Laden Sie es zuerst unter {page} hoch.',
-                        { page: <Link href="/reverse-proxy/zertifikate">{t('Zertifikate')}</Link> }
-                      )}
-                    </span>
-                  </div>
-                )}
-                {certificateDue && certificatePresent && (uploadOnly || needsDnsChallenge(input.domains, selectedProxy?.exposure ?? 'public', selectedProxy?.httpChallenge ?? false)) && (
-                  <p className="form-hint">{t('Ein Zertifikat für diese Domains liegt vor. Es wird keins beantragt.')}</p>
-                )}
-
-                {/* ── DNS-Hook ──
-                    Nur da, wenn eine Wildcard im Spiel ist. Ein Feld, das immer
-                    dasteht und meistens nichts tut, ist keine Auskunft; dieses
-                    sagt schon durch sein Erscheinen, dass die Challenge jetzt
-                    über DNS läuft. */}
-                {dnsHookNeeded && (
-                  <div className="form-group">
-                    <label className="form-label">
-                      {t(hasWildcard ? 'DNS-Hook für die Wildcard' : 'Zertifikat über DNS')}
-                    </label>
-                    {dnsHookMissing ? (
-                      <div className="alert alert-warning">
-                        {t(
-                          hasWildcard
-                            ? 'Es ist kein DNS-Hook von acme.sh eingerichtet. Eine Wildcard lässt Let’s Encrypt nur über DNS-01 ausstellen.'
-                            : 'Es ist kein DNS-Hook von acme.sh eingerichtet. In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt.'
-                        )}{' '}
-                        {t('Die Zugangsdaten der Zone werden unter Zertifikate, Ausstellung hinterlegt: einmal dort eingetragen, merkt acme.sh sie sich für jede Erneuerung.')}
-                      </div>
-                    ) : (
-                      <>
-                        {dnsHookSelectShown && (
-                          <Select
-                            value={effectiveDnsHook}
-                            onChange={setDnsHook}
-                            options={hookOptions}
-                          />
-                        )}
-                        {!hasWildcard && (
-                          <span className="form-hint">
-                            {dnsHookSelectShown
-                              ? t('Interne Installation: das Zertifikat wird über DNS ausgestellt.')
-                              : t('Interne Installation: ausgestellt wird über {hook}.', { hook: effectiveDnsHook })}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {/* Der Hinweis zu Wildcards stand hier als Vorgabe und galt
-                    damit für jeden Eintrag — die meisten haben gar keine. Eine
-                    Erklärung, die immer dasteht, liest nach dem dritten Mal
-                    niemand mehr, auch nicht das eine Mal, in dem sie gilt.
-                    Deshalb erscheint sie erst, wenn wirklich eine Wildcard in
-                    der Liste steht. Der Satz zur Sperre bleibt davon
-                    unberührt. */}
-                {/* ── DNS ──
-                    Je Domain eine Zeile: worauf sie gerade auflöst, und liegt
-                    sie in einer Zone, die hier eingerichtet ist, der Schalter
-                    für den Eintrag. Eine Wildcard ohne Zone fehlt: sie hat
-                    keine eigene Adresse, und es gäbe nichts zu entscheiden. */}
-                {(dnsShown.length > 0 || dnsPending.length > 0) && (
-                  <div className="form-group form-section-part">
-                    {/* Ein eigener Kopf wie der des Abschnitts: die Einträge
-                        sind die zweite Frage dieses Schritts, nicht ein Feld
-                        der ersten. */}
-                    <div className="form-section-head">
-                      <span className="form-section-icon">
-                        <Database size={17} />
-                      </span>
-                      <div>
-                        <div className="form-section-title">
-                          {t('DNS-Einträge')}
-                          {dnsRows.length > 0 && (
-                            <InfoHint
-                              text={t(
-                                'Der Eintrag zeigt auf die Domain der Zone selbst, deren A-Eintrag auf diesen Server zeigt. Beim Entfernen des Ziels wird angeboten, ihn mitzunehmen.'
-                              )}
-                            />
-                          )}
-                        </div>
-                        <div className="form-section-sub">{t('Worauf jede Domain zeigt, und ob Tyto den Eintrag setzt.')}</div>
-                      </div>
-                    </div>
-                    <div className="form-list tyto-dns-rows">
-                      {dnsPending.map((domain) => (
-                        <div className="form-list-row" key={domain}>
-                          <span className="tyto-dns-state is-checking">
-                            <Loader2 size={16} className="spin" />
-                          </span>
-                          <span className="tyto-dns-text">
-                            <strong>{domain}</strong>
-                            <span className="form-hint">{t('DNS wird abgefragt…')}</span>
-                          </span>
-                        </div>
-                      ))}
-                      {dnsPending.length === 0 && dnsShown.map((match) => {
-                        const resolution = resolutionText(match);
-                        if (!match.zone) {
-                          const verdict = match.resolution?.verdict ?? 'unknown';
-                          return (
-                            <div className="form-list-row" key={match.domain}>
-                              <span className={DNS_STATE_CLASS[verdict]}>
-                                {verdict === 'matches' ? (
-                                  <CircleCheck size={16} />
-                                ) : verdict === 'unresolved' ? (
-                                  <CircleDashed size={16} />
-                                ) : (
-                                  <CircleAlert size={16} />
-                                )}
-                              </span>
-                              <span className="tyto-dns-text">
-                                <strong>{match.domain}</strong>
-                                {resolution && <span className="form-hint">{resolution}</span>}
-                              </span>
-                            </div>
-                          );
-                        }
-
-                        const zoneName = match.zone.name;
-                        // Vier Zustände, und jeder sagt etwas anderes darüber,
-                        // ob hier noch eine Entscheidung offen ist.
-                        const settled = !!match.existing?.managed;
-                        const foreign = !!match.existing && !match.existing.managed;
-                        const unreadable = !!match.error;
-                        const impossible = !match.plan;
-                        const locked = settled || foreign || unreadable || impossible;
-
-                        const fqdn = match.plan?.fqdn ?? '';
-                        const tooltip = settled
-                          ? t('DNS-Zone {zone}: {fqdn} ist bereits als CNAME auf {zone} eingerichtet.', { zone: zoneName, fqdn })
-                          : foreign
-                            ? t('Dort steht ein {type}-Eintrag auf {content}. Er wird nicht angefasst.', {
-                                type: match.existing?.type ?? '',
-                                content: match.existing?.content ?? '',
-                              })
-                            : unreadable
-                              ? t('Die Zone {zone} ist gerade nicht lesbar: {error}', {
-                                  zone: zoneName,
-                                  error: match.error ? t(match.error) : '',
-                                })
-                              : impossible
-                                ? (match.blocked ? t(match.blocked) : '')
-                                : match.zone.provider === 'cloudflare'
-                                  ? t('Legt {fqdn} als CNAME auf {zone} an, ohne Cloudflare-Proxy.', { fqdn, zone: zoneName })
-                                  : t('Legt {fqdn} als CNAME auf {zone} an.', { fqdn, zone: zoneName });
-
-                        // Links der Zustand als Symbol, in der Mitte die Domain und
-                        // ein Satz, rechts der Schalter: so liest sich jede Zeile
-                        // gleich, ob es etwas zu entscheiden gibt oder nicht.
-                        const chosen = settled || (!locked && dnsChosen(match));
-                        const state = settled
-                          ? t('Der Eintrag steht schon in {zone}.', { zone: zoneName })
-                          : foreign
-                            ? t('Dort steht ein {type}-Eintrag, er bleibt.', { type: match.existing?.type ?? '' })
-                            : unreadable
-                              ? t('Die Zone {zone} ist nicht lesbar.', { zone: zoneName })
-                              : impossible
-                                ? t('Hier ist kein Eintrag möglich.')
-                                : chosen
-                                  ? t('Wird als CNAME in {zone} angelegt.', { zone: zoneName })
-                                  : t('Es wird kein Eintrag angelegt.');
-
-                        return (
-                          <label className="form-list-row" key={match.domain} data-tooltip={tooltip}>
-                            <span className={settled ? DNS_STATE_CLASS.matches : locked ? DNS_STATE_CLASS.elsewhere : DNS_STATE_CLASS.unresolved}>
-                              {settled ? <CircleCheck size={16} /> : locked ? <CircleAlert size={16} /> : <CircleDashed size={16} />}
-                            </span>
-                            <span className="tyto-dns-text">
-                              <strong>{match.domain}</strong>
-                              <span className="form-hint">{[resolution, state].filter(Boolean).join(' ')}</span>
-                            </span>
-                            <span className="toggle-switch">
-                              <input
-                                type="checkbox"
-                                checked={chosen}
-                                disabled={locked}
-                                onChange={(e) => {
-                                  // Den Wert JETZT lesen, nicht in der Update-Funktion: React setzt das
-                                  // kontrollierte Feld nach dem Ereignis auf den alten Stand zurück, und
-                                  // läuft die Funktion erst danach, läse sie wieder „an“. Dann blieb der
-                                  // Eintrag gewählt, obwohl der Haken herausgenommen war.
-                                  const checked = e.target.checked;
-                                  setDnsWanted((current) => ({ ...current, [match.domain]: checked }));
-                                }}
-                                aria-label={t('DNS-Eintrag für {domain}', { domain: match.domain })}
-                              />
-                              <span className="toggle-slider" />
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {hasWildcard && (
-                  <div className="form-note">
-                    <Info size={14} />
-                    <span>
-                      {rich(
-                        'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein, {apex} selbst auch nicht: die gehört als eigene Zeile dazu.',
-                        {
-                          one: <code>{'app.kunde.example'}</code>,
-                          two: <code>{'a.b.kunde.example'}</code>,
-                          apex: <code>{'kunde.example'}</code>,
-                        }
-                      )}
-                    </span>
-                  </div>
-                )}
+                {domainNotes}
               </section>
               </>)}
 
@@ -1493,13 +1564,7 @@ export default function ServiceFormModal({
                       <input
                         className="form-input"
                         value={backend.target}
-                        onChange={(e) =>
-                          setBackends(
-                            backends.map((b, i) =>
-                              i === index ? { ...b, target: e.target.value } : b
-                            )
-                          )
-                        }
+                        onChange={(e) => setTarget(index, e.target.value)}
                         placeholder="10.10.0.20:80"
                         autoComplete="off"
                       />
@@ -2388,6 +2453,7 @@ export default function ServiceFormModal({
                   falsch ausgefüllt, sondern noch gar nicht. */}
             </div>
           </div>
+          )}
         </div>
         {/* Was noch fehlt, in einer Zeile über dem Fuß: dort endet der Blick
             beim Ausfüllen, und dort sitzt der Knopf zum Weitergehen. Sie steht
@@ -2403,6 +2469,23 @@ export default function ServiceFormModal({
             muss. Solange die DNS-Abfrage läuft, stammt `dnsDomains` von der
             vorigen Eingabe (`submitReady`): der Eintrag einer eben getippten
             Domain fiele beim Speichern weg. */}
+        {simple ? (
+          <div className="modal-footer form-wizard-foot">
+            <button type="button" className="btn btn-ghost" onClick={() => setSimple(false)} disabled={saving}>
+              <SlidersHorizontal size={16} />
+              {t('Weitere Einstellungen')}
+            </button>
+            <div className="form-wizard-actions">
+              <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
+                {t('Abbrechen')}
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving || dnsPending.length > 0}>
+                {saving && <Loader2 size={16} className="spin" />}
+                {t('Anlegen')}
+              </button>
+            </div>
+          </div>
+        ) : (
         <FormWizardFooter
           steps={steps}
           value={tab}
@@ -2412,6 +2495,7 @@ export default function ServiceFormModal({
           submitReady={submitReady}
           submitLabel={t(editingId ? 'Speichern' : 'Anlegen')}
         />
+        )}
       </form>
     </div>
   </div>
