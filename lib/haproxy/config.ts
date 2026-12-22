@@ -1606,13 +1606,18 @@ export const SECTION_KEYWORDS =
 
 /** Die drei Healthcheck-Zeilen, wie `renderBackendBlock` sie schreibt. Mit dem
  *  Host-Header, denn der hängt an der Hauptdomain. */
-function healthcheckLinesFor(mainDomain: string): string[] {
-  return [
-    'option httpchk',
-    `http-check send meth GET uri / ver HTTP/1.1 hdr Host ${mainDomain}`,
-    'http-check expect status 200-399',
-  ];
+function healthcheckLinesFor(mainDomain: string, expect = HEALTHCHECK_EXPECT): string[] {
+  return ['option httpchk', `http-check send meth GET uri / ver HTTP/1.1 hdr Host ${mainDomain}`, expect];
 }
+
+/**
+ * Auch 4xx heißt: das Ziel lebt. Viele Anwendungen antworten auf `/` ohne Anmeldung mit 401,
+ * 403 oder 404, und mit `200-399` nahm HAProxy sie aus dem Betrieb: jeder Besucher bekam 503
+ * von einer Anwendung, die lief. Weg ist ein Ziel, das 5xx schickt oder gar nicht antwortet.
+ */
+const HEALTHCHECK_EXPECT = 'http-check expect status 200-499';
+/** Wie die Zeile bis 0.6 hieß. Wird gelesen und beim nächsten Speichern des Ziels ersetzt. */
+const HEALTHCHECK_EXPECT_BEFORE = 'http-check expect status 200-399';
 
 /** Ob eine Zeile zur Healthcheck-Gruppe gehört — unabhängig davon, ob die
  *  Gruppe vollständig und der Host-Header der richtige ist. */
@@ -2233,7 +2238,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     // Hauptdomain tragen: `hdr Host alt.example` unter einer Domain, die inzwischen
     // anders heißt, würde beim Speichern still umgeschrieben.
     const checkLines = backend?.checkLines ?? [];
-    const expectedCheck = healthcheckLinesFor(domains[0] ?? '');
+    const expectedCheck = healthcheckLinesFor(
+      domains[0] ?? '',
+      checkLines.includes(HEALTHCHECK_EXPECT_BEFORE) ? HEALTHCHECK_EXPECT_BEFORE : HEALTHCHECK_EXPECT
+    );
     const healthcheck =
       checkLines.length === expectedCheck.length &&
       expectedCheck.every((l) => checkLines.includes(l));

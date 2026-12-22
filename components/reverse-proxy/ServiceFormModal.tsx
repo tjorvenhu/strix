@@ -1774,7 +1774,7 @@ export default function ServiceFormModal({
                         <Info size={14} />
                         <span>
                           {rich(
-                            'GET auf {path}, erwartet wird 200-399, Host-Header {host}. Antwortet ein Ziel anders, nimmt HAProxy es aus dem Betrieb.',
+                            'GET auf {path} mit dem Host-Header {host}. Antwortet ein Ziel mit einem Serverfehler (5xx) oder gar nicht, nimmt HAProxy es aus dem Betrieb.',
                             { path: <code>/</code>, host: <code>{domains[0]?.trim() || t('Hauptdomain')}</code> }
                           )}
                         </span>

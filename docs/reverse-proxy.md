@@ -2697,7 +2697,7 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
   einer hinterlegten Zertifizierungsstelle als `ca-file`), `balance` aus der
   Allow-Liste, `cookie … insert` mit Marke auf jeder server-Zeile (als
   Sitzungsbindung), `option httpchk`/`http-check` (nur als „Healthcheck an",
-  Tyto prüft GET / mit 200 bis 399), `http-request`/`http-response set-header`
+  Tyto prüft GET /, Antwort unter 500), `http-request`/`http-response set-header`
   mit festem Text, `timeout tunnel` von genau einer Stunde in jeder
   Schreibweise.
 - Weiterleitungen: `http-request redirect location|prefix … code 301|302 if

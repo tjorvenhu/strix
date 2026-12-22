@@ -59,7 +59,7 @@ backend nextcloud_intern
 backend website_blog
     option httpchk
     http-check send meth GET uri / ver HTTP/1.1 hdr Host example.net
-    http-check expect status 200-399
+    http-check expect status 200-499
 
     server blog 10.10.0.20:80 check
     server blog2 10.10.0.21:80 check

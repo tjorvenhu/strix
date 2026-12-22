@@ -1611,7 +1611,7 @@ function healthcheckOf(
       return false;
     }
     notes.push(
-      t('Healthcheck an. Bisher: „{line}". Tyto prüft GET / mit dem Host-Header {domain} und erwartet 200 bis 399.', {
+      t('Healthcheck an. Bisher: „{line}". Tyto prüft GET / mit dem Host-Header {domain} und erwartet eine Antwort unter 500.', {
         line: read.httpchk,
         domain: domains[0],
       })

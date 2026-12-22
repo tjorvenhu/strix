@@ -70,7 +70,7 @@ backend nextcloud_intern
 
     option httpchk
     http-check send meth GET uri / ver HTTP/1.1 hdr Host cloud.example.org
-    http-check expect status 200-399
+    http-check expect status 200-499
 
     server intern-nextcloud 10.10.0.3:80 check
 

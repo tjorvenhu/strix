@@ -285,8 +285,8 @@ export const proxyForms: Dictionary = {
   'HAProxy prüft die Ziele und nimmt ein totes aus dem Betrieb.': 'HAProxy checks the targets and takes a dead one out of service.',
   'Aus, weil die Hauptdomain eine Wildcard ist: der Check schickt sie als Host-Header, und {domain} ist kein Hostname. Das Ziel antwortete mit 404, und HAProxy nähme es aus dem Betrieb. Mit einer echten Domain an erster Stelle geht der Schalter wieder.':
     'Off because the primary domain is a wildcard: the check sends it as the Host header, and {domain} is not a host name. The target would answer with 404, and HAProxy would take it out of service. With a real domain in first place, the switch works again.',
-  'GET auf {path}, erwartet wird 200-399, Host-Header {host}. Antwortet ein Ziel anders, nimmt HAProxy es aus dem Betrieb.':
-    'GET on {path}, expecting 200-399, Host header {host}. If a target answers differently, HAProxy takes it out of service.',
+  'GET auf {path} mit dem Host-Header {host}. Antwortet ein Ziel mit einem Serverfehler (5xx) oder gar nicht, nimmt HAProxy es aus dem Betrieb.':
+    'GET on {path} with the Host header {host}. If a target answers with a server error (5xx) or not at all, HAProxy takes it out of service.',
   'Zugriff': 'Access',
   'Jede Adresse kommt durch.': 'Every address gets through.',
   'Nur die Admin-IPs kommen durch, alle anderen bekommen 403.': 'Only the admin IPs get through, everyone else gets 403.',

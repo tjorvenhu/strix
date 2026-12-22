@@ -349,8 +349,8 @@ export const proxyServer: Dictionary = {
     'The healthcheck needs a domain without an asterisk. Without it, HAProxy would also send traffic to dead targets.',
   'Der Healthcheck entfällt: er braucht eine Domain ohne Stern.':
     'The healthcheck is dropped: it needs a domain without an asterisk.',
-  'Healthcheck an. Bisher: „{line}". Tyto prüft GET / mit dem Host-Header {domain} und erwartet 200 bis 399.':
-    'Healthcheck on. Previously: "{line}". Tyto checks GET / with the Host header {domain} and expects 200 to 399.',
+  'Healthcheck an. Bisher: „{line}". Tyto prüft GET / mit dem Host-Header {domain} und erwartet eine Antwort unter 500.':
+    'Healthcheck on. Previously: "{line}". Tyto checks GET / with the Host header {domain} and expects an answer below 500.',
   'Die Ziele werden über die Verbindung geprüft (check ohne option httpchk). Tyto kennt am Hauptziel nur die HTTP-Prüfung.':
     'The targets are checked by connection (check without option httpchk). For the main target, Tyto only supports the HTTP check.',
   'Die Verbindungsprüfung entfällt. Bei einem einzigen Ziel ändert das nichts daran, wohin der Verkehr geht.':
@@ -766,4 +766,14 @@ export const proxyServer: Dictionary = {
   "Diese Fassung braucht eine Datei in /etc/haproxy, die es nicht mehr gibt: {files}. Es wurde nichts geändert.": "This version needs a file in /etc/haproxy that no longer exists: {files}. Nothing was changed.",
   "Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen. Es wurde nichts geändert.": "This version blocks countries, and the GeoIP table for that is missing. It can be fetched under Access, Country table. Nothing was changed.",
   "Mit dieser Fassung kämen Domains zurück, für die es kein gültiges Zertifikat mehr gibt: {domains}. Stellen Sie es unter Zertifikate aus und holen Sie die Fassung danach zurück. Es wurde nichts geändert.": "This version would bring back domains that no longer have a valid certificate: {domains}. Issue it under Certificates, then restore the version. Nothing was changed.",
+
+  // Grundkonfiguration
+  'Wie lange eine offene Verbindung ohne Daten bleibt, etwa ein WebSocket. Ohne die Zeile gelten die kurzen Fristen darüber.':
+    'How long an open connection stays without data, for example a WebSocket. Without this line the short limits above apply.',
+  'Räumt Verbindungen ab, deren Gegenstelle ohne Abschied verschwunden ist.': 'Clears connections whose other end vanished without closing.',
+  'Fällt ein Server einer Lastverteilung aus, geht die Anfrage an den nächsten.': 'If a server of a load balancer fails, the request goes to the next one.',
+  'Lässt sich der Name eines Ziels beim Start nicht auflösen, fehlt nur dieses Ziel. Ohne die Zeile startet HAProxy gar nicht.':
+    'If the name of a target cannot be resolved at startup, only this target is missing. Without this line HAProxy does not start at all.',
+  'Beendet den alten Prozess spätestens nach dieser Zeit. Sonst hält ihn eine offene Verbindung nach jeder Änderung weiter am Leben.':
+    'Ends the old process after this time at the latest. Otherwise an open connection keeps it alive after every change.',
 };

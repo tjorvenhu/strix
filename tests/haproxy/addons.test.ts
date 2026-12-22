@@ -91,7 +91,7 @@ backend cloud
 
     option httpchk
     http-check send meth GET uri / ver HTTP/1.1 hdr Host cloud.example.org
-    http-check expect status 200-399
+    http-check expect status 200-499
 
     server web 10.0.0.5:80 check
 

@@ -84,6 +84,10 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     // der Nutzer produktiv betreibt und als Vorgabe gesetzt hat.
     '    limited-quic',
     '',
+    // Nach jedem Neuladen lebt der alte Prozess, bis seine letzte Verbindung zu ist. Ein
+    // offener WebSocket hielte ihn sonst tagelang, und mit jeder Änderung käme einer dazu.
+    '    hard-stop-after 1h',
+    '',
     '    chroot /var/lib/haproxy',
     '',
     `    stats socket ${STATS_SOCKET} mode 660 level admin`,
@@ -97,7 +101,7 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '',
     `    ssl-default-bind-ciphers ${TLS12_CIPHERS}`,
     `    ssl-default-bind-ciphersuites ${TLS13_CIPHERSUITES}`,
-    '    ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets',
+    '    ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets prefer-client-ciphers',
     '',
     'defaults',
     '    log global',
@@ -105,6 +109,7 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '',
     '    option httplog',
     '    option dontlognull',
+    '    option redispatch',
     '',
     '    timeout connect 5s',
     '    timeout client 50s',
@@ -112,6 +117,14 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '    timeout http-request    10s',
     '    timeout http-keep-alive 10s',
     '    timeout queue           30s',
+    // Offene WebSockets: ohne die Zeile trennt HAProxy sie nach 50 Sekunden Stille.
+    '    timeout tunnel          1h',
+    '    timeout client-fin      30s',
+    '',
+    // Ein Ziel mit Namen, der sich gerade nicht auflösen lässt, hielte sonst den Start von
+    // HAProxy auf, und mit ihm jedes andere Ziel. So fehlt nur dieses eine. Sobald der Name
+    // wieder da ist, lädt Tyto neu (`unresolved.ts`).
+    '    default-server init-addr last,libc,none',
     '',
     ...errorfiles,
     '',
@@ -160,6 +173,10 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '    http-request set-header X-Forwarded-Proto https',
     '    http-request set-header X-Forwarded-Port 443',
     '    http-request set-header X-Forwarded-Host %[req.hdr(host)]',
+    // Was ein Aufrufer sonst unter falschem Namen durchreichte: `Forwarded` lesen manche
+    // Anwendungen statt X-Forwarded-*, `Proxy` stellt in alten CGI-Programmen einen Proxy ein.
+    '    http-request del-header Forwarded',
+    '    http-request del-header Proxy',
     '',
     '    # Default-Error-Page',
     '    default_backend default_404',

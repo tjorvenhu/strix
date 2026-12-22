@@ -273,8 +273,7 @@ export function tytoServiceInput(domain: string, listenPort: number, adminOnly =
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
-    // Der Check ruft `GET /` mit dem Host der Domain auf und erwartet 200 bis
-    // 399. Tyto antwortet dort mit einer Weiterleitung auf die Übersicht.
+    // Der Check ruft `GET /` mit dem Host der Domain auf. Tyto antwortet dort mit einer Weiterleitung auf die Übersicht.
     healthcheck: true,
     // Tyto selbst spricht HTTP auf seinem Port.
     backendTls: 'off',

@@ -1,0 +1,145 @@
+/**
+ * Die Konfiguration, die Tyto schreibt, gegen ein echtes HAProxy prüfen: Grundkonfiguration
+ * und jeder Zusatz, den die Oberfläche anbietet, in einer Datei. Eine Warnung zählt als Fehler:
+ * HAProxy nimmt vieles an, was es im nächsten Zweig ablehnt oder was nichts bewirkt.
+ *
+ *   pnpm haproxy:verify-config            # 2.8, 3.0 und die mitgelieferte Fassung
+ *   pnpm haproxy:verify-config 3.4.9
+ */
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import bundle from '../lib/updates/bundle.json';
+import { renderBaseConfig } from '../lib/haproxy/base-config';
+import {
+  addScope,
+  addService,
+  applyGlobalSettings,
+  parseGlobalSettings,
+  parseHaproxyConfig,
+  syncShield,
+  type CreateServiceInput,
+} from '../lib/haproxy/config';
+import { errorFiles } from '../lib/haproxy/error-pages';
+import { lockPages } from '../lib/haproxy/lock-page';
+import { createPasswordLock } from '../lib/haproxy/password-lock';
+import { addStream } from '../lib/haproxy/streams';
+import { DEFAULT_SHIELD, patternFile } from '../lib/haproxy/shield';
+import { renderBotPage } from '../lib/haproxy/bot-page';
+
+/**
+ * Jeder Eintrag steht für sich: seine Sperren, dann sein `use_backend`. Die Sperre des nächsten
+ * folgt also auf ein `use_backend`. HAProxy wertet `http-request` trotzdem zuerst aus und sagt
+ * genau das. Alle Sperren nach vorn zu ziehen risse die Einträge in der Datei auseinander.
+ */
+const EXPECTED = /a 'http-request' rule placed after a 'use_backend' rule will still be processed before/;
+
+const BASE: CreateServiceInput = {
+  scope: 'TEST', id: 'x', domains: [], servers: [{ name: '', target: '10.0.0.5:80', weight: null }], redirect: null, routes: [],
+  balance: null, sticky: false, lockedDomains: [], passwordLock: null, responseHeaders: [], requestHeaders: [], tunnel: false,
+  botCheck: false, guardExempt: false, healthcheck: true, backendTls: 'off',
+};
+const service = (id: string, patch: Partial<CreateServiceInput>): CreateServiceInput => ({ ...BASE, id, domains: [`${id}.example.org`], ...patch });
+
+function fullConfig(): string {
+  let text = addScope(renderBaseConfig({ ipv6: true, errorStatuses: errorFiles().map((file) => file.status) }), 'TEST');
+  const current = parseGlobalSettings(text);
+  text = applyGlobalSettings(text, {
+    httpsLines: current.httpsLines ?? [],
+    adminIps: ['192.0.2.0/24', '2001:db8::/32'],
+    protection: { ...current.protection!, blockedIps: ['198.51.100.7'], blockedCountries: ['CN'], rateLimit: { requests: 300, period: '10s' } },
+  });
+  const services: CreateServiceInput[] = [
+    service('einfach', {}),
+    service('name', { servers: [{ name: '', target: 'gibt-es-nicht.invalid:8080', weight: null }] }),
+    service('https', { servers: [{ name: '', target: '10.0.0.6:8443', weight: null }], backendTls: 'insecure' }),
+    service('verteilt', {
+      servers: [{ name: '', target: '10.0.0.7:80', weight: 3 }, { name: '', target: '10.0.0.8:80', weight: 1 }],
+      balance: 'leastconn',
+      sticky: true,
+    }),
+    service('pfade', {
+      tunnel: true,
+      routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: '', target: '10.0.0.9:6001' }], check: true, backendTls: 'off' }],
+    }),
+    service('kopfzeilen', {
+      responseHeaders: [{ name: 'X-Frame-Options', value: 'SAMEORIGIN' }],
+      requestHeaders: [{ name: 'X-Test', value: '100% "ja"' }],
+    }),
+    service('gesperrt', { lockedDomains: ['gesperrt.example.org'] }),
+    service('passwort', { lockedDomains: ['passwort.example.org'], passwordLock: createPasswordLock('Geheim-12345') }),
+    service('wildcard', { domains: ['*.wild.example.org'], healthcheck: false }),
+    service('umleitung', { servers: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: true, permanent: true } }),
+    service('geprueft', { botCheck: true, guardExempt: true }),
+  ];
+  for (const input of services) text = addService(text, input);
+  text = addStream(text, { scope: 'TEST', id: 'tcp_db', port: 5432, servers: [{ name: '', target: '10.0.0.10:5432', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'] });
+  return syncShield(text, {
+    settings: {
+      ...DEFAULT_SHIELD,
+      probes: 'block',
+      ban: { hits: 5, duration: '1h' },
+      guard: { logins: 10, scans: 100, duration: '1h' },
+      lists: ['spamhaus', 'attackers', 'tor'],
+      bot: 'surge',
+      freePaths: ['/api/'],
+    },
+    newKey: 'k'.repeat(44),
+    freeHost: 'tyto.example.org',
+  });
+}
+
+const text = fullConfig();
+const odd = parseHaproxyConfig(text).filter((entry) => !entry.editable || entry.extras.length > 0);
+if (odd.length > 0) {
+  console.error(`Tyto liest seine eigene Ausgabe nicht vollständig zurück: ${JSON.stringify(odd.map((e) => [e.id, e.extras]))}`);
+  process.exit(1);
+}
+
+const dir = mkdtempSync(join(tmpdir(), 'tyto-config-'));
+const put = (name: string, content: string) => {
+  mkdirSync(dirname(join(dir, name)), { recursive: true });
+  writeFileSync(join(dir, name), content);
+};
+let failed = false;
+try {
+  for (const file of errorFiles()) put(`errors/${file.status}.http`, file.content);
+  for (const page of lockPages()) put(`tyto-lock/${page.file}`, page.html);
+  put('tyto-geo/CN.lst', '198.51.100.0/24\n');
+  for (const kind of ['paths', 'queries', 'agents'] as const) put(`tyto-shield/${kind}.lst`, patternFile(kind));
+  for (const id of ['spamhaus', 'attackers', 'tor']) put(`tyto-shield/list-${id}.lst`, '198.51.100.9\n');
+  put('tyto-shield/challenge.html', renderBotPage('normal'));
+
+  const versions = process.argv.length > 2 ? process.argv.slice(2) : ['2.8', '3.0', bundle.haproxy.split(':')[1]];
+  for (const version of versions) {
+    const name = `tyto-verify-config-${process.pid}`;
+    // Die offiziellen Abbilder vor 3.3 sind ohne QUIC gebaut, auch `limited-quic` hilft dort nicht.
+    put('haproxy.cfg', /^(2\.|3\.[0-2](\.|$))/.test(version) ? text.replace(/^ *bind quic.*\n/gm, '') : text);
+    execFileSync('docker', ['run', '-d', '--rm', '--name', name, '--user', 'root', `haproxy:${version}`, 'sleep', '60'], { stdio: 'ignore' });
+    try {
+      execFileSync('docker', ['cp', `${dir}/.`, `${name}:/etc/haproxy`], { stdio: 'ignore' });
+      const check = spawnSync(
+        'docker',
+        ['exec', name, 'sh', '-c',
+          'mkdir -p /etc/haproxy/certs /run/haproxy && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=example.org -keyout /tmp/k -out /tmp/c 2>/dev/null; ' +
+          'cat /tmp/c /tmp/k > /etc/haproxy/certs/a.pem; haproxy -c -f /etc/haproxy/haproxy.cfg'],
+        { encoding: 'utf8' }
+      );
+      const problems = `${check.stdout}${check.stderr}`
+        .split('\n')
+        .filter((line) => /^\[(WARNING|ALERT|EMERG)\]/.test(line) && !EXPECTED.test(line));
+      const ok = check.status === 0 && problems.length === 0;
+      failed ||= !ok;
+      console.log(`${ok ? 'ok  ' : 'FEHLER'} HAProxy ${version}`);
+      if (!ok) console.log(problems.join('\n') || `${check.stdout}${check.stderr}`.trim());
+    } finally {
+      spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });
+    }
+  }
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+if (failed) process.exit(1);
+console.log('Alles in Ordnung.');

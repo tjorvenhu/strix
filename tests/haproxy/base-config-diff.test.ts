@@ -194,7 +194,7 @@ describe('applyBaseConfigDrifts', () => {
     const old = replaced(without(BASE, 'limited-quic'), 'log stdout format raw local0 info', 'log stdout format short daemon');
     const [drift] = diffBaseConfig(old, OPTIONS).drifts;
     const next = applyBaseConfigDrifts(old, OPTIONS, [drift.id]);
-    expect(next).toContain('global\n    log stdout format short daemon\n\n    limited-quic\n\n    chroot');
+    expect(next).toContain('global\n    log stdout format short daemon\n\n    limited-quic\n\n    hard-stop-after 1h\n\n    chroot');
   });
 
   it('ersetzt einen anderen Wert an seiner Stelle', () => {

@@ -11,6 +11,7 @@
  *  - alle fünf Minuten: tragen die Folgeknoten den Stand von hier (`lib/sync/`)
  */
 
+import { reloadWhenResolved } from './haproxy/unresolved';
 import { deleteWhere, Query } from './db';
 import { COLLECTIONS } from './types';
 import { systemActor } from './audit';
@@ -185,6 +186,9 @@ async function tickMinute(): Promise<void> {
 
   // Kurz nach drei: dann ist auf einem Proxy am wenigsten los.
   if (timeReached('03:17', from, to)) void runDaily();
+
+  // Ein Ziel, dessen Name beim Start noch nicht auflösbar war.
+  void reloadWhenResolved().catch((err: unknown) => log(`Ziele ohne Adresse ließen sich nicht prüfen: ${err instanceof Error ? err.message : err}`));
 
   await expireStaleUpdateRuns().catch(() => undefined);
 
