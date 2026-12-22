@@ -75,7 +75,7 @@ describe('ohne Darstellung', () => {
     const implicit = renderHapmMail(content, installation);
     expect(renderHapmMail(content, { ...installation, branding: null })).toEqual(implicit);
     expect(implicit.html).toContain('cid:tyto-logo');
-    expect(implicit.html).toContain('#1a5c4c');
+    expect(implicit.html).toContain('#1d5fd1');
   });
 
   it('auch mit einer Darstellung, die nichts davon setzt', () => {
@@ -96,7 +96,7 @@ describe('mit Darstellung', () => {
   });
 
   it('nennt den Namen im Fuß, die Herkunft bleibt bei Tyto', () => {
-    expect(html).toContain('font-weight:600;color:#090b0a">Beispiel GmbH</p>');
+    expect(html).toContain('font-weight:600;color:#15171b">Beispiel GmbH</p>');
     expect(html).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
     expect(text).toContain('Diese Mail kommt von der Tyto-Installation auf dem Server proxy01.');
   });
@@ -105,17 +105,17 @@ describe('mit Darstellung', () => {
     expect(html).toContain('background-color:#c2410c');
     expect(html).toContain('fillcolor="#c2410c"');
     expect(html).toContain('color:#c2410c;font-weight:500;text-decoration:underline');
-    for (const green of ['#1a5c4c', '#237a65', '#aed9cc', '#e6f2ee', '#154c40', '#0a2a23']) {
-      expect(html, green).not.toContain(green);
+    for (const own of ['#1d5fd1', '#2a6fe0', '#85baff', '#e8effb', '#174ca8', '#1d2c43']) {
+      expect(html, own).not.toContain(own);
     }
   });
 
   it('lässt einen Farbwert im Text stehen', () => {
     const mail = renderHapmMail(
-      { ...content, body: mailText('Die alte Farbe war #1a5c4c.') },
+      { ...content, body: mailText('Die alte Farbe war #1d5fd1.') },
       { ...installation, branding: BRANDING }
     );
-    expect(mail.html).toContain('Die alte Farbe war #1a5c4c.');
+    expect(mail.html).toContain('Die alte Farbe war #1d5fd1.');
   });
 
   it('nimmt mit heller Fassung beide Logos und schaltet in dunklem Design um', () => {

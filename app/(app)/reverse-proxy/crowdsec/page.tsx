@@ -7,7 +7,6 @@ import { Ban, CheckCircle2, LayoutDashboard, ListChecks, Loader2, Power, Refresh
 import PageHeading from '@/components/PageHeading';
 import { SkeletonRows } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
-import BrandLogo from '@/components/BrandLogo';
 import ExperimentalBadge from '@/components/crowdsec/ExperimentalBadge';
 import OverviewPanel from '@/components/crowdsec/OverviewPanel';
 import DecisionsPanel from '@/components/crowdsec/DecisionsPanel';

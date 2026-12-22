@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useState } from 'react';
 import PageHeading from '@/components/PageHeading';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { History, ScrollText } from 'lucide-react';
+import { History } from 'lucide-react';
 import { SkeletonRows } from '@/components/Skeleton';
 import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';

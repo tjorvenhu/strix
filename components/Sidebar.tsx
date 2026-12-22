@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
-  Plug, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ShieldAlert, ArrowLeftRight, type LucideIcon,
+  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ShieldAlert, ArrowLeftRight, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import { ShellSidebar, ShellStatus, type ShellNavArea, type ShellNavGroup } from '@/ui/shell/ShellSidebar';
@@ -65,6 +65,7 @@ const NAV_SECTIONS: NavSection[] = [
     // Was Anfragen abweist und was der Besucher dann sieht.
     title: msgid('Sicherheit'),
     items: [
+      { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', icon: Shield },
       { label: msgid('CrowdSec'), href: '/reverse-proxy/crowdsec', icon: ShieldAlert, feature: 'crowdsec' },
       { label: msgid('Zertifikate'), href: '/reverse-proxy/zertifikate', icon: ShieldCheck },
       { label: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', icon: FileWarning },

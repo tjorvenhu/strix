@@ -50,8 +50,8 @@ describe('deriveAccent', () => {
     }
   });
 
-  it('hellt beim Blau von Tyto auf, wie das Stylesheet', () => {
-    const palette = deriveAccent(HAPM_ACCENT);
+  it('hellt eine dunkle Farbe beim Überfahren auf, solange Weiß lesbar bleibt', () => {
+    const palette = deriveAccent('#1a5c4c');
     expect(palette.adjusted).toBe(false);
     expect(contrastRatio(palette.hover, '#ffffff')).toBeLessThan(palette.contrast);
   });

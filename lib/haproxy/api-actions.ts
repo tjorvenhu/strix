@@ -652,6 +652,7 @@ export async function getProxySettings(serverId?: string | null) {
     lockedServices: settings.lockedServices,
     protection: settings.protection,
     crowdsec: settings.crowdsec,
+    shield: settings.shield,
     editable: settingsEditable(settings),
     dnsHooks,
   };

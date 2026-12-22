@@ -64,8 +64,8 @@ await png(tile(12), 32, 32, 'public/favicon-32x32.png');
 await png(tile(12), 96, 96, 'public/favicon-96x96.png');
 // iOS rundet selbst ab.
 await png(tile(0), 180, 180, 'public/apple-touch-icon.png');
-await png(logo(LIGHT, ''), 284, 86, 'public/email/tyto-logo.png');
-await png(logo(DARK, ''), 284, 86, 'public/email/tyto-logo-dark.png');
+await png(logo(LIGHT, ''), 212, 64, 'public/email/tyto-logo.png');
+await png(logo(DARK, ''), 212, 64, 'public/email/tyto-logo-dark.png');
 
 const target = 'ui/static/logo.ts';
 const source = readFileSync(target, 'utf8');

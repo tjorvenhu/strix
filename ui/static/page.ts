@@ -141,10 +141,10 @@ function surfaceOn(background: string): string {
 
 /** Die Farben, wie die Seiten sie ohne eigenes Aussehen tragen. Für die Vorbelegung eines Formulars. */
 export const STATIC_THEME_DEFAULTS = {
-  accent: "#1a5c4c",
-  /** Die Fehlerseiten. Die Karte der Passwortabfrage steht auf `#edf0ef`. */
-  background: "#f5f7f6",
-  text: "#0f1412",
+  accent: "#1d5fd1",
+  /** Die Fehlerseiten. Die Karte der Passwortabfrage steht auf `#f1f2f4`. */
+  background: "#f1f2f4",
+  text: "#15171b",
 } as const
 
 /**
@@ -152,29 +152,29 @@ export const STATIC_THEME_DEFAULTS = {
  * Variablen im Stylesheet.
  */
 function staticStyle(theme: StaticTheme): string {
-  const accent = accentColors(theme, { accent: "#1a5c4c", accentHover: "#237a65", onAccent: "#fff" })
+  const accent = accentColors(theme, { accent: "#1d5fd1", accentHover: "#174ca8", onAccent: "#fff" })
   const custom = isHexColor(theme.background) || isHexColor(theme.text)
-  const bg = isHexColor(theme.background) ? theme.background.toLowerCase() : "#edf0ef"
-  const text = isHexColor(theme.text) ? theme.text.toLowerCase() : "#090b0a"
+  const bg = isHexColor(theme.background) ? theme.background.toLowerCase() : "#f1f2f4"
+  const text = isHexColor(theme.text) ? theme.text.toLowerCase() : "#15171b"
   const surface = isHexColor(theme.background) ? surfaceOn(bg) : "#fff"
 
   const tokens = [
     `--bg:${bg}`,
     `--surface:${surface}`,
-    `--field:${custom ? mix(surface, text, 0.05) : "#f2f5f4"}`,
-    `--border:${custom ? mix(surface, text, 0.11) : "#e3e6e5"}`,
-    `--border-strong:${custom ? mix(surface, text, 0.58) : "#707473"}`,
+    `--field:${custom ? mix(surface, text, 0.05) : "#ffffff"}`,
+    `--border:${custom ? mix(surface, text, 0.11) : "#d6d9de"}`,
+    `--border-strong:${custom ? mix(surface, text, 0.58) : "#868c96"}`,
     `--text:${text}`,
-    `--text-secondary:${custom ? mix(surface, text, 0.72) : "#4f5352"}`,
-    `--text-tertiary:${custom ? mix(surface, text, 0.58) : "#707473"}`,
+    `--text-secondary:${custom ? mix(surface, text, 0.72) : "#4b5059"}`,
+    `--text-tertiary:${custom ? mix(surface, text, 0.58) : "#646a74"}`,
     `--accent:${accent.accent}`,
     `--accent-hover:${accent.accentHover}`,
-    "--danger-light:#fff2f0",
-    "--danger-fg:#90000c",
-    "--warning-light:#fff3e6",
-    "--warning-fg:#684001",
-    "--info-light:#eff6ff",
-    "--info-fg:#004991",
+    "--danger-light:#fcebea",
+    "--danger-fg:#94201a",
+    "--warning-light:#fdf3dd",
+    "--warning-fg:#714a00",
+    "--info-light:#e8effb",
+    "--info-fg:#174ca8",
   ].join(";")
 
   return [
@@ -182,33 +182,32 @@ function staticStyle(theme: StaticTheme): string {
     "*{box-sizing:border-box}",
     "body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;",
     "padding:1.5rem;background:var(--bg);color:var(--text);",
-    "font:400 0.9375rem/1.6 'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}",
+    "font:400 0.9375rem/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}",
     /* .auth-card */
-    ".card{width:100%;max-width:27.5rem;padding:2.5rem;border:1px solid var(--border);border-radius:1.5rem;",
-    "background:var(--surface);box-shadow:0 1px 2px rgba(42,48,46,.03),0 6px 20px -6px rgba(42,48,46,.07)}",
+    ".card{width:100%;max-width:27.5rem;padding:2.5rem;border:1px solid var(--border);border-radius:4px;",
+    "background:var(--surface)}",
     /* .auth-logo */
     ".logo{margin-bottom:1.5rem}",
-    ".logo svg{display:block;width:200px;max-width:100%;height:auto;margin:0 auto}",
+    ".logo svg{display:block;width:150px;max-width:100%;height:auto;margin:0 auto}",
     /* .auth-title, .auth-subtitle */
-    "h1{margin:0 0 .5rem;font-size:1.75rem;font-weight:600;line-height:1.1;letter-spacing:-.03em;text-align:center}",
+    "h1{margin:0 0 .5rem;font-size:1.375rem;font-weight:600;line-height:1.25;letter-spacing:-.015em;text-align:center}",
     ".sub{margin:0 0 2rem;color:var(--text-secondary);text-align:center}",
     ".sub:last-child{margin-bottom:0}",
     /* .auth-form, .auth-field */
     "form{display:flex;flex-direction:column;gap:1.25rem}",
     "label{display:block;margin-bottom:.5rem;font-size:.875rem;font-weight:500;line-height:1.25}",
     "input{width:100%;min-height:3rem;padding:.25rem 1rem;border:1px solid var(--border-strong);",
-    "border-radius:.875rem;background:var(--field);color:var(--text);font:inherit;line-height:1.25rem;outline:none}",
+    "border-radius:3px;background:var(--field);color:var(--text);font:inherit;line-height:1.25rem;outline:none}",
     "input:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 1px var(--accent)}",
     /* .auth-submit, auch als Link */
     ".btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:3rem;",
-    "margin-top:.5rem;padding:0 1.25rem;border:1px solid transparent;border-radius:9999px;",
+    "margin-top:.5rem;padding:0 1.25rem;border:1px solid transparent;border-radius:3px;",
     `background:var(--accent);color:${accent.onAccent};font-family:inherit;font-size:.9375rem;font-weight:500;line-height:1.2;`,
-    "letter-spacing:-.005em;text-decoration:none;cursor:pointer;",
-    "box-shadow:0 1px 2px rgba(42,48,46,.18),0 2px 6px -2px rgba(42,48,46,.16)}",
+    "letter-spacing:-.005em;text-decoration:none;cursor:pointer}",
     ".btn:hover{background:var(--accent-hover)}",
     ".btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
     /* .auth-error und seine Geschwister */
-    ".note{margin:0 0 1.25rem;padding:.75rem 1rem;border-radius:1.125rem;font-size:.875rem;line-height:1.5}",
+    ".note{margin:0 0 1.25rem;padding:.75rem 1rem;border-radius:3px;font-size:.875rem;line-height:1.5}",
     ".note.error{background:var(--danger-light);color:var(--danger-fg)}",
     ".note.warning{background:var(--warning-light);color:var(--warning-fg)}",
     ".note.info{background:var(--info-light);color:var(--info-fg)}",
@@ -370,17 +369,17 @@ export function staticPasswordForm(form: {
 
 /** Die Farben der dunklen Fassung, nur ohne eigene Farben. Kontrast je mindestens 7:1. */
 const SITE_DARK = [
-  "--bg:#0e1211",
-  "--surface:#161b19",
-  "--text:#eef2f0",
-  "--text-secondary:#a3aca8",
-  "--border:#2a3330",
-  "--accent:#5cc5a8",
-  "--accent-hover:#7fd3bb",
-  "--on-accent:#06221b",
-  "--accent-soft:rgba(92,197,168,.12)",
-  "--accent-text:#7fd3bb",
-  "--glow:rgba(92,197,168,.10)",
+  "--bg:#131417",
+  "--surface:#1a1c20",
+  "--text:#eff1f4",
+  "--text-secondary:#b7bcc4",
+  "--border:#34383e",
+  "--accent:#5ea4ff",
+  "--accent-hover:#85baff",
+  "--on-accent:#0d1117",
+  "--accent-soft:rgba(94,164,255,.12)",
+  "--accent-text:#85baff",
+  "--glow:rgba(94,164,255,.08)",
 ].join(";")
 
 /** Ob die Fehlerseite hell und dunkel dem System folgt: nur ohne eigene Farben. */
@@ -389,7 +388,7 @@ function siteAdaptive(theme: StaticTheme): boolean {
 }
 
 function siteStyle(theme: StaticTheme): string {
-  const accent = accentColors(theme, { accent: "#1a5c4c", accentHover: "#237a65", onAccent: "#fff" })
+  const accent = accentColors(theme, { accent: "#1d5fd1", accentHover: "#174ca8", onAccent: "#fff" })
   const customAccent = isHexColor(theme.accent)
   const custom = isHexColor(theme.background) || isHexColor(theme.text)
   const bg = isHexColor(theme.background) ? theme.background.toLowerCase() : STATIC_THEME_DEFAULTS.background
@@ -403,19 +402,19 @@ function siteStyle(theme: StaticTheme): string {
     `--bg:${bg}`,
     `--surface:${surface}`,
     `--text:${text}`,
-    `--text-secondary:${custom ? mix(bg, text, 0.67) : "#555c59"}`,
-    `--border:${custom ? mix(bg, text, 0.13) : "#dde2df"}`,
+    `--text-secondary:${custom ? mix(bg, text, 0.67) : "#4b5059"}`,
+    `--border:${custom ? mix(bg, text, 0.13) : "#d6d9de"}`,
     `--accent:${accent.accent}`,
     `--accent-hover:${accent.accentHover}`,
     `--on-accent:${accent.onAccent}`,
-    `--accent-soft:${customAccent || custom ? rgba(accent.accent, ".1") : "rgba(26,92,76,.08)"}`,
+    `--accent-soft:${customAccent || custom ? rgba(accent.accent, ".1") : "rgba(29,95,209,.08)"}`,
     `--accent-text:${accentText}`,
-    `--glow:${customAccent || custom ? rgba(accent.accent, ".08") : "rgba(26,92,76,.06)"}`,
+    `--glow:${customAccent || custom ? rgba(accent.accent, ".08") : "rgba(29,95,209,.05)"}`,
   ].join(";")
   const adaptive = siteAdaptive(theme)
-  // Das Logo von Tyto ist dunkelgrün gezeichnet. Auf dunklem Grund werden Schriftzug
-  // und dunkle Fläche hell, über CSS: das schlägt die Farbe im Attribut.
-  const lightLogo = '.logo path[fill="#042d20"]{fill:#e6ece9}.logo path[fill="#044b39"]{fill:#4fae93}'
+  // Das Logo von Tyto ist für hellen Grund gezeichnet. Auf dunklem werden seine Farben
+  // hell, über CSS: das schlägt die Farbe im Attribut.
+  const lightLogo = '.logo path[fill="#14181f"]{fill:#f2f4f7}.logo path[fill="#1d5fd1"]{fill:#5ea4ff}.logo path[fill="#c97a08"]{fill:#ffbf4d}'
 
   return [
     `:root{${tokens}${adaptive ? ";color-scheme:light dark" : ""}}`,
@@ -428,16 +427,16 @@ function siteStyle(theme: StaticTheme): string {
     "width:100%;max-width:72rem;margin:0 auto;padding:1.25rem 1.5rem}",
     ".logo{display:flex;align-items:center;gap:.625rem;min-width:0;color:var(--text);",
     "font-size:1rem;font-weight:600;line-height:1.2;text-decoration:none;border-radius:6px}",
-    ".logo svg{display:block;width:132px;height:26px}",
+    ".logo svg{display:block;width:100px;height:30px}",
     ".back{display:inline-flex;flex-shrink:0;align-items:center;gap:.375rem;height:2.25rem;padding:0 .875rem 0 .625rem;",
-    "border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-secondary);",
+    "border:1px solid var(--border);border-radius:3px;background:var(--surface);color:var(--text-secondary);",
     "font-size:.875rem;font-weight:500;text-decoration:none}",
     ".back:hover{color:var(--text)}",
     ".back svg{width:16px;height:16px}",
     ".main{display:flex;flex:1;align-items:center;justify-content:center;padding:2rem 1.5rem 6rem}",
     ".box{width:100%;max-width:34rem;text-align:center}",
     ".code{display:inline-flex;align-items:center;gap:.5rem;margin-bottom:1.5rem;padding:.3125rem .875rem;",
-    "border-radius:999px;background:var(--accent-soft);color:var(--accent-text);",
+    "border-radius:3px;background:var(--accent-soft);color:var(--accent-text);",
     "font-size:.8125rem;font-weight:600;line-height:1.4;letter-spacing:.02em;font-variant-numeric:tabular-nums}",
     ".code::before{content:'';width:.375rem;height:.375rem;border-radius:50%;background:currentColor}",
     "h1{margin-bottom:.875rem;font-size:clamp(1.875rem,5vw,2.75rem);font-weight:700;line-height:1.12;",
@@ -446,13 +445,13 @@ function siteStyle(theme: StaticTheme): string {
     "text-wrap:pretty}",
     ".desc:last-child{margin-bottom:0}",
     ".btn{display:inline-flex;align-items:center;gap:.5rem;min-height:2.875rem;padding:0 1.375rem;",
-    "border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:.9375rem;font-weight:600;",
-    "line-height:1.2;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 20px -12px var(--accent)}",
+    "border-radius:3px;background:var(--accent);color:var(--on-accent);font-size:.9375rem;font-weight:600;",
+    "line-height:1.2;text-decoration:none}",
     ".btn:hover{background:var(--accent-hover)}",
     ".btn svg{width:16px;height:16px;transition:transform .15s}",
     ".btn:hover svg{transform:translateX(2px)}",
     ".btn:focus-visible,.back:focus-visible,.logo:focus-visible{outline:2px solid var(--accent);outline-offset:3px}",
-    "@media(max-width:640px){.top{padding:1rem 1.25rem}.main{padding:1.5rem 1.25rem 4rem}.logo svg{width:112px;height:22px}}",
+    "@media(max-width:640px){.top{padding:1rem 1.25rem}.main{padding:1.5rem 1.25rem 4rem}.logo svg{width:86px;height:26px}}",
     "@media(prefers-reduced-motion:reduce){.btn svg{transition:none}}",
     adaptive ? `@media(prefers-color-scheme:dark){:root{${SITE_DARK}}${lightLogo}}` : "",
     theme.logo === undefined && luminance(bg) <= 0.4 ? lightLogo : "",

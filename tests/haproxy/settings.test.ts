@@ -10,6 +10,7 @@ import {
   type GlobalSettings,
   type GlobalSettingsInput,
 } from '@/lib/haproxy/config';
+import { DEFAULT_SHIELD } from '@/lib/haproxy/shield';
 import { germanText, type Message } from '@/lib/i18n/translate';
 
 /** Die Meldung einer Prüfung auf Deutsch, wie sie ohne Sprache herauskommt. */
@@ -217,7 +218,8 @@ describe('readGlobalSettingsPatch', () => {
     adminEditable: true,
     lockedServices: [],
     protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['RU'], rateLimit: null },
-    crowdsec: false,
+    shield: DEFAULT_SHIELD,
+      crowdsec: false,
   };
 
   /** Nimmt dem Test die Fallunterscheidung ab: hier wird der gültige Fall geprüft. */

@@ -4,7 +4,6 @@ export const crowdsec: Readonly<Record<string, string>> = {
   'Live-Verkehr': 'Live traffic',
   'Sicherheit (CrowdSec)': 'Security (CrowdSec)',
   'Bestandteile und Betrieb': 'Components and operation',
-  'Letzte Vorgänge und Zertifikate': 'Recent tasks and certificates',
   'Geprüfte Ziele': 'Checked targets',
   'CrowdSec läuft nicht': 'CrowdSec is not running',
   'von {count}': 'of {count}',

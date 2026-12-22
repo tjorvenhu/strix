@@ -14,7 +14,7 @@
  * ── Woher die Zahlen kommen ──
  *
  * Gerechnet mit `errorFiles()` der jeweiligen Fassung, über jeden Commit der
- * Geschichte: es gibt genau zwei frühere Fassungen und die jetzige. Fassungen
+ * Geschichte: es gibt drei frühere Aussehen, das letzte ist das jetzige. Fassungen
  * mit eigenem Design („Selbst gestalten“) stehen nicht hier, ihre Dateien
  * kennt nur `page_files`. Die Passwortabfrage fehlt ebenfalls: ihre Seiten
  * schreibt Tyto ohnehin bei jeder Abweichung neu (`ensureLockPages`).
@@ -90,7 +90,39 @@ const SINCE_0_6: Record<string, string> = {
   'en-504': '1e1e94ef0fe5fac5b1940acab690f02472ef812633a01b5480f55fd993d41f3d',
 };
 
-const FORMER_STANDARD = new Set([...Object.values(UNTIL_0_5), ...Object.values(SINCE_0_6)]);
+/** Seit dem Namen Tyto: neues Logo, neue Farben, kleine Ecken. */
+const SINCE_TYTO: Record<string, string> = {
+  'de-400': '1d5ab38693c8d7c489269dd336dc83dc0001ad8cbd8f691f53c7725efc8f4d66',
+  'de-401': '1f9d2a1c259110a7a4970bb0840f7e0c66743ef2ff6d3206e4145f9a111e265d',
+  'de-403': '3d12d62f8c4d01a4ad7cb637339fbac55aab0df046f0546816bcf4fe062e94f5',
+  'de-404': '3ee199c728fa324f6a6d777cf47e02536fc5d7f745d6621ab4c9fe76760eeada',
+  'de-405': '7da7fd8f11e82ea17adb5f2599be79c4feb497728d7727c16f917e18ec088b31',
+  'de-408': 'd6a0248e0022b013cf81e4781dae974699ed4b99bb096f94d49964c595c9a5b9',
+  'de-410': 'bc85f926f3d686a05856a456d00880973afea9c99b2afc0d84df35f6260458dd',
+  'de-413': '6bd66fc437033d3a936b50eccfeb4db0b2bef988bc6e2dc61818f1cdbb3f4a5a',
+  'de-429': '46c6169f80126ce091e50a089b66fff6222e359a89d628df49db3c2cc02ef84e',
+  'de-500': 'afbe370f689d22e2769c1f95794c7d4d0f024ce5c71cc1f650fd0f406d92a01a',
+  'de-501': 'ce5a2bf4a4611fd1041ee69fc51a618211f7284e5104bb5b896ad18fec142daf',
+  'de-502': 'dbd1461d857d4deb772e1a5dae2f6bdac8b0e0c453d960140727c58cd9a97bd0',
+  'de-503': 'bd7c2278313f481cb7e542009c1fc7920c78297ae0dd1ec30cdccfe1fb42540e',
+  'de-504': 'c081b64abd79a52d365dc21a05740a471b8a23716c2a69c9c54788f383868dbe',
+  'en-400': '3286ca64def7a6286dc28c97a2f9647f1b742d539ad7ef1c0009128839f40665',
+  'en-401': '5f8f07457659b0f979c087a40cb8b31aab9b38bbacf1c356b7a55c5456b72e00',
+  'en-403': 'b8cf8089a12750258e96d98689503ce919df24a3d40765b3173f5df42ca5f0ca',
+  'en-404': '946d8248df2164943e91397fddf8b42dfac3ab3ea7f0542abc55dafe0b10f9c6',
+  'en-405': 'c22a46464f893f28874e7832a754dab3c733ae6a4d8c8982587cecd44ae8c2d1',
+  'en-408': '8033f1dc9d2104781b4371b122b1b2d6ba0e348759b9a255b06d2abba3327c56',
+  'en-410': 'b20dea5c6f20e8c6eaa7d59325919ffa44b36d8480de4bc5931abc1940450568',
+  'en-413': '92ec7c246f233ffeae972c8575c35cd1ce9df0e0163ce972098e4998a06091ff',
+  'en-429': '6515e910f8b7a73c643237d201e9707f03efeec13ea9c6add3c4fa18c07e01f3',
+  'en-500': '7feab81fffe55ee501cb77891393941a69ea33f51680005437d9983a7bd81b18',
+  'en-501': '1f84d59122f2efbf849210a77fff449a004898f1c960da4c36426af521c3272e',
+  'en-502': '25e502d491393815e94175ce2b1bbaedb455c080e1b4323b80c893b77e31f854',
+  'en-503': '982e1a7639b4444879ffa1e1e4b0a7c7d4dac99993a01a234e56c8c36bf8f0ff',
+  'en-504': '4507a79fa355f634af5b3f965ccbc2c69b68f4beb960ae604b9016581dbf5d7e',
+};
+
+const FORMER_STANDARD = new Set([...Object.values(UNTIL_0_5), ...Object.values(SINCE_0_6), ...Object.values(SINCE_TYTO)]);
 
 /** Ob eine Datei Byte für Byte eine Standardseite einer früheren oder der jetzigen Fassung ist. */
 export function isFormerStandardPage(digest: string): boolean {

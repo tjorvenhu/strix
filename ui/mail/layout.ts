@@ -3,7 +3,7 @@
  * Inhalt, Knopf, Fußzeile.
  *
  * Hellgraue Seitenfläche, weiße Karte mit 24 px Radius, Flächen in der Karte mit
- * 18 px, Knöpfe als Pill, Akzent Grün. Die Farben stehen hier als feste Werte,
+ * 18 px, Knöpfe als Pill, Akzent Blau. Die Farben stehen hier als feste Werte,
  * weil ein Mailprogramm keine CSS-Variablen kennt. Ändert sich eine Farbe in
  * `ui/css/`, wird sie hier von Hand angepasst.
  *
@@ -97,8 +97,8 @@ export const MAIL_BRAND_LOGO_CID = "brand-logo"
 export const MAIL_BRAND_LOGO_DARK_CID = "brand-logo-dark"
 
 /**
- * Anzeigegröße des Logos (Dateien unter `public/email/`, 228 × 64, erzeugt mit
- * `scripts/build-mail-logos.mjs`). Das Logo steht frei, ohne Fläche dahinter.
+ * Anzeigegröße des Logos (Dateien unter `public/email/`, 212 × 64, erzeugt mit
+ * `assets/brand/build.mjs`). Das Logo steht frei, ohne Fläche dahinter.
  * Dafür gibt es zwei: das dunkle für helle Darstellung und das weiße, auf das
  * Programme mit dunklem Design umschalten (Media Query und `[data-ogsc]`).
  * Programme, die nur den Hintergrund abdunkeln und Bilder stehen lassen
@@ -106,22 +106,22 @@ export const MAIL_BRAND_LOGO_DARK_CID = "brand-logo-dark"
  * Saum, der auf Weiß nicht zu sehen ist. Das klassische Outlook bekommt nur das
  * dunkle, das weiße steht in einem Kommentar, den es überspringt.
  */
-const LOGO_SIZE = { width: 142, height: 28 } as const
+const LOGO_SIZE = { width: 106, height: 32 } as const
 
 /** Breite der Karte in Pixeln. */
 const COLUMN_WIDTH = 600
 
-/** Farben hell: neutrale Töne, Akzent Grün. */
+/** Farben hell: neutrale Töne, Akzent Blau. */
 const light = {
-  page: "#f2f5f4",
+  page: "#f1f2f4",
   card: "#ffffff",
-  panel: "#f2f5f4",
-  border: "#e3e6e5",
-  text: "#090b0a",
-  muted: "#4f5352",
-  accent: "#1a5c4c",
-  accentTint: "#e6f2ee",
-  accentTintText: "#154c40",
+  panel: "#f6f7f8",
+  border: "#d6d9de",
+  text: "#15171b",
+  muted: "#4b5059",
+  accent: "#1d5fd1",
+  accentTint: "#e8effb",
+  accentTintText: "#174ca8",
   warningTint: "#fdeaea",
   warningText: "#6a0d12",
   danger: "#b10613",
@@ -130,18 +130,18 @@ const light = {
 
 /** Farben für Mailprogramme mit dunklem Design. */
 const dark = {
-  page: "#0d0f0e",
-  card: "#181a19",
-  panel: "#242726",
-  border: "#242726",
-  rule: "#353938",
-  text: "#f8fbfa",
-  muted: "#b5b8b7",
-  /** Knopf: das hellere Grün, damit er sich von der dunklen Karte abhebt. */
-  accent: "#237a65",
-  /** Grüner Text auf dunklem Grund. */
-  accentText: "#aed9cc",
-  accentTint: "#0a2a23",
+  page: "#131417",
+  card: "#1a1c20",
+  panel: "#202327",
+  border: "#34383e",
+  rule: "#34383e",
+  text: "#eff1f4",
+  muted: "#b7bcc4",
+  /** Knopf: weiße Schrift darauf, deshalb nicht das helle Blau der Oberfläche. */
+  accent: "#2a6fe0",
+  /** Blauer Text auf dunklem Grund. */
+  accentText: "#85baff",
+  accentTint: "#1d2c43",
   warningTint: "#3a0d10",
   warningText: "#ffc9c4",
   danger: "#ff7267",
@@ -149,7 +149,7 @@ const dark = {
 } as const
 
 const FONT =
-  "'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+  "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 const MONO =
   "ui-monospace,'SFMono-Regular','Cascadia Mono','Segoe UI Mono',Consolas,'Courier New',monospace"
 
@@ -292,7 +292,7 @@ export function mailNote(html: string, tone: MailNoteTone = "neutral", title?: s
   const head = title
     ? `<p class="${t.text}" style="margin:0 0 2px;font-weight:600;color:${t.color}">${escapeHtml(title)}</p>`
     : ""
-  return `<table ${TABLE} class="${t.panel}" bgcolor="${t.bg}" style="margin:8px 0 24px;border-collapse:separate;background-color:${t.bg};border-radius:18px"><tr><td class="v-panel-pad ${t.text}" style="padding:14px 20px;${type(14, 22)};${WRAP};color:${t.color}">${head}${html}</td></tr></table>`
+  return `<table ${TABLE} class="${t.panel}" bgcolor="${t.bg}" style="margin:8px 0 24px;border-collapse:separate;background-color:${t.bg};border-radius:4px"><tr><td class="v-panel-pad ${t.text}" style="padding:14px 20px;${type(14, 22)};${WRAP};color:${t.color}">${head}${html}</td></tr></table>`
 }
 
 /** Nummerierte Schritte unter einer Zwischenüberschrift. */
@@ -319,7 +319,7 @@ export function mailLinkCard(card: { eyebrow?: string; title: string; text?: str
   const text = card.text
     ? `<p class="v-muted" style="margin:4px 0 0;${SMALL}">${escapeHtml(card.text)}</p>`
     : ""
-  return `<table ${TABLE} class="v-border" style="margin:8px 0 24px;border-collapse:separate;border:1px solid ${light.border};border-radius:18px"><tr><td class="v-panel-pad" style="padding:16px 20px">${eyebrow}<p style="margin:0;${type(16, 24)};${WRAP};font-weight:600"><a href="${escapeHtml(card.url)}" class="v-text" style="color:${light.text};text-decoration:none">${escapeHtml(card.title)} &rarr;</a></p>${text}</td></tr></table>`
+  return `<table ${TABLE} class="v-border" style="margin:8px 0 24px;border-collapse:separate;border:1px solid ${light.border};border-radius:4px"><tr><td class="v-panel-pad" style="padding:16px 20px">${eyebrow}<p style="margin:0;${type(16, 24)};${WRAP};font-weight:600"><a href="${escapeHtml(card.url)}" class="v-text" style="color:${light.text};text-decoration:none">${escapeHtml(card.title)} &rarr;</a></p>${text}</td></tr></table>`
 }
 
 /** Eine Wahlmöglichkeit mit eigenem Knopf, etwa ein Terminvorschlag. */
@@ -342,7 +342,7 @@ export function mailImage(image: { src: string; alt: string; label?: string }): 
   const label = image.label
     ? `<p class="v-muted" style="margin:0 0 6px;${type(13, 20)};font-weight:500;color:${light.muted}">${escapeHtml(image.label)}</p>`
     : ""
-  return `<div style="margin:0 0 20px">${label}<img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}" width="536" class="v-border" style="display:block;width:100%;max-width:536px;height:auto;border:1px solid ${light.border};border-radius:14px"></div>`
+  return `<div style="margin:0 0 20px">${label}<img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}" width="536" class="v-border" style="display:block;width:100%;max-width:536px;height:auto;border:1px solid ${light.border};border-radius:4px"></div>`
 }
 
 /** Zwischenüberschrift im Inhalt. */
@@ -351,7 +351,7 @@ export function mailSubheading(text: string): string {
 }
 
 const panel = (inner: string, margin: string) =>
-  `<table ${TABLE} class="v-panel" bgcolor="${light.panel}" style="margin:${margin};border-collapse:separate;background-color:${light.panel};border-radius:18px">${inner}</table>`
+  `<table ${TABLE} class="v-panel" bgcolor="${light.panel}" style="margin:${margin};border-collapse:separate;background-color:${light.panel};border-radius:4px">${inner}</table>`
 
 /* ── Knöpfe ────────────────────────────────────────────────────────────── */
 
@@ -393,7 +393,7 @@ export function mailButtons(actions: MailAction[], margin = "8px 0 24px"): strin
   const links = valid
     .map((a) => {
       const t = BUTTON_TONES[a.tone ?? "primary"]
-      return `<a class="${t.cls}" href="${escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-block;${many ? "margin:0 8px 8px 0;" : ""}padding:12px 20px;border-radius:9999px;background-color:${t.bg};${t.shadow}${type(15, 20)};font-weight:600;letter-spacing:-0.08px;color:${t.color};text-decoration:none">${escapeHtml(a.label)}</a>`
+      return `<a class="${t.cls}" href="${escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-block;${many ? "margin:0 8px 8px 0;" : ""}padding:12px 20px;border-radius:4px;background-color:${t.bg};${t.shadow}${type(15, 20)};font-weight:600;letter-spacing:-0.08px;color:${t.color};text-decoration:none">${escapeHtml(a.label)}</a>`
     })
     .join("")
 
@@ -610,7 +610,7 @@ export function renderMailHtml(frame: MailFrame, sender: MailSender): string {
     `<tr><td class="v-outer" align="center" style="padding:40px 16px">`,
     `<!--[if mso]><table role="presentation" width="${COLUMN_WIDTH}" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->`,
     `<table ${TABLE} style="max-width:${COLUMN_WIDTH}px">`,
-    `<tr><td class="v-card" bgcolor="${light.card}" style="background-color:${light.card};border:1px solid ${light.border};border-radius:24px;box-shadow:${SHADOW_CARD}">`,
+    `<tr><td class="v-card" bgcolor="${light.card}" style="background-color:${light.card};border:1px solid ${light.border};border-radius:4px;box-shadow:${SHADOW_CARD}">`,
     `<table ${TABLE}>`,
     `<tr><td class="v-head v-border" align="left" style="padding:20px 32px;border-bottom:1px solid ${light.border}">${logo}</td></tr>`,
     `<tr><td class="v-pad" align="left" style="padding:36px 32px 40px">${content.join("")}</td></tr>`,

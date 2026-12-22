@@ -1,0 +1,224 @@
+import { createHash, createHmac } from 'node:crypto';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import {
+  addScope,
+  addService,
+  applyGlobalSettings,
+  HaproxyConfigError,
+  parseGlobalSettings,
+  parseHaproxyConfig,
+  readGlobalSettingsPatch,
+  removeService,
+  syncShield,
+  type CreateServiceInput,
+} from '@/lib/haproxy/config';
+import { renderBaseConfig } from '@/lib/haproxy/base-config';
+import {
+  BOT_LINE,
+  DEFAULT_SHIELD,
+  parseShield,
+  PROBE_PATTERNS,
+  SHIELD_MARKER,
+  validateShield,
+  type ShieldSettings,
+} from '@/lib/haproxy/shield';
+import { botScript, renderBotPage } from '@/lib/haproxy/bot-page';
+import { parseBanTable } from '@/lib/haproxy/bans';
+import { PAGE_MAX_BYTES } from '@/lib/haproxy/page-design';
+
+const KEY = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
+const context = { newKey: KEY, freeHost: 'hapm.example.org' };
+const BASE = renderBaseConfig({ ipv6: false, errorStatuses: [] });
+
+const settings = (patch: Partial<ShieldSettings>): ShieldSettings => ({ ...DEFAULT_SHIELD, ...patch });
+const write = (text: string, shield: ShieldSettings) => syncShield(text, { settings: shield, ...context });
+const read = (text: string) => parseGlobalSettings(text).shield;
+
+describe('Schutzregeln in haproxy.cfg', () => {
+  const variants: [string, ShieldSettings][] = [
+    ['nur melden', settings({ probes: 'log' })],
+    ['ablehnen', settings({ probes: 'block' })],
+    ['ablehnen und sperren', settings({ probes: 'block', ban: { hits: 7, duration: '24h' } })],
+    ['Bots bei Andrang', settings({ bot: 'surge', surgeRate: 350, difficulty: 'hard' })],
+    ['Bots immer, mit Pfaden', settings({ bot: 'always', freePaths: ['/api/', '/hook'] })],
+    ['alles', settings({ probes: 'block', ban: { hits: 3, duration: '10m' }, bot: 'always', difficulty: 'easy' })],
+  ];
+
+  it.each(variants)('liest zurück, was es schreibt: %s', (_, shield) => {
+    const text = write(BASE, shield);
+    expect(read(text)).toEqual(shield);
+    // Ein zweites Schreiben ändert nichts.
+    expect(write(text, shield)).toBe(text);
+  });
+
+  it.each(variants)('hinterlässt nach dem Abschalten die Datei von vorher: %s', (_, shield) => {
+    expect(write(write(BASE, shield), DEFAULT_SHIELD)).toBe(BASE);
+  });
+
+  it('behält den Schlüssel, solange geprüft wird: gelöste Aufgaben gelten weiter', () => {
+    const text = write(BASE, settings({ bot: 'always' }));
+    const next = syncShield(text, { settings: settings({ bot: 'surge' }), ...context, newKey: 'bmV1' });
+    expect(parseShield(next, 'admin_ips')?.botKey).toBe(KEY);
+  });
+
+  it('nimmt Admin-IPs aus, sobald es welche gibt, und schreibt die Ausnahme beim Ändern der Liste nach', () => {
+    const shield = settings({ probes: 'block', bot: 'always' });
+    const without = write(BASE, shield);
+    expect(without).not.toContain('!admin_ips');
+    const lines = parseGlobalSettings(without).httpsLines ?? [];
+    const withAdmin = applyGlobalSettings(without, { httpsLines: lines, adminIps: ['192.0.2.7'] });
+    expect(withAdmin).toContain('if hapm_probe !hapm_shield_free !admin_ips');
+    expect(withAdmin.indexOf('acl admin_ips')).toBeLessThan(withAdmin.indexOf(SHIELD_MARKER));
+    expect(read(withAdmin)).toEqual(shield);
+    const again = applyGlobalSettings(withAdmin, { httpsLines: lines, adminIps: [] });
+    expect(again).not.toMatch(/!admin_ips|acl admin_ips src/);
+    expect(read(again)).toEqual(shield);
+  });
+
+  it('rührt einen von Hand geänderten Block nicht an', () => {
+    const text = write(BASE, settings({ probes: 'block' })).replace('deny_status 403 if hapm_probe', 'deny_status 418 if hapm_probe');
+    expect(read(text)).toBeNull();
+    expect(syncShield(text, context)).toBe(text);
+    expect(() => write(text, settings({ probes: 'log' }))).toThrow(HaproxyConfigError);
+  });
+
+  it('nimmt einer eigenen Regel den Zähler sc0 nicht weg', () => {
+    const own = BASE.replace(/( {4}http-request set-header X-Real-IP)/, '    http-request track-sc0 src table mine\n$1');
+    expect(() => write(own, settings({ probes: 'block', ban: { hits: 3, duration: '1h' } }))).toThrow(/track-sc0/);
+    expect(() => write(own, settings({ probes: 'block' }))).not.toThrow();
+  });
+});
+
+describe('Bot-Prüfung an einem Ziel', () => {
+  const input: CreateServiceInput = {
+    scope: 'KUNDEN',
+    id: 'shop',
+    domains: ['shop.example.org'],
+    servers: [{ name: 'server1', target: '10.0.0.5:80', weight: null }],
+    redirect: null,
+    routes: [],
+    balance: null,
+    sticky: false,
+    lockedDomains: [],
+    passwordLock: null,
+    responseHeaders: [],
+    requestHeaders: [],
+    tunnel: false,
+    crowdsec: false,
+    botCheck: true,
+    app: null,
+    healthcheck: false,
+    backendTls: 'off',
+  };
+  const added = addService(addScope(BASE, 'KUNDEN'), input);
+
+  it('steht am Ziel und lässt sich weiter bearbeiten', () => {
+    const service = parseHaproxyConfig(added)[0];
+    expect(service).toMatchObject({ botCheck: true, editable: true, extras: [] });
+  });
+
+  it('bringt die Rechnung im Frontend mit und nimmt sie mit dem letzten Ziel wieder weg', () => {
+    const text = syncShield(added, context);
+    expect(text).toContain(BOT_LINE);
+    expect(text).toContain('set-var(txn.hapm_bot_proof)');
+    // Die Einstellung bleibt „einzelne Ziele": niemand sonst wird geprüft.
+    expect(read(text)).toEqual(DEFAULT_SHIELD);
+    expect(syncShield(removeService(text, 'shop'), context)).not.toContain('hapm_bot');
+  });
+});
+
+describe('Eingabe', () => {
+  it('ändert über den Teil-Patch nur, was dasteht', () => {
+    const current = parseGlobalSettings(write(BASE, settings({ probes: 'block', freePaths: ['/hook'] })));
+    const patch = readGlobalSettingsPatch({ shield: { bot: 'surge' } }, current);
+    expect(patch).toMatchObject({ shield: settings({ probes: 'block', freePaths: ['/hook'], bot: 'surge' }) });
+  });
+
+  it.each([
+    [settings({ freePaths: ['/a b'] }), /Pfad/],
+    [settings({ freePaths: ['/x if TRUE'] }), /Pfad/],
+    [settings({ freePaths: ['/a\nhttp-request deny'] }), /Pfad/],
+    [settings({ freePaths: ['/%[src]'] }), /Pfad/],
+    [settings({ freePaths: ['/'] }), /jede Anfrage/],
+    [settings({ freePaths: ['/a', '/a'] }), /doppelt/],
+    [settings({ ban: { hits: 5, duration: '1h' } }), /nur, wenn/],
+    [settings({ probes: 'block', ban: { hits: 1, duration: '1h' } }), /Treffern/],
+    [settings({ surgeRate: 1.5 }), /Schwellwert/],
+    [settings({ bot: 'x' as never }), /Unbekannt/],
+  ])('lehnt ab: %j', (shield, reason) => {
+    expect(validateShield(shield)?.text).toMatch(reason);
+  });
+});
+
+describe('Angriffsmuster', () => {
+  // HAProxy rechnet mit PCRE. Die eine Schreibweise, die JavaScript nicht kennt, ist die Klasse für Leerraum.
+  const matches = (kind: keyof typeof PROBE_PATTERNS, value: string) =>
+    PROBE_PATTERNS[kind].some((pattern) => new RegExp(pattern.replaceAll('[[:space:]]', '\\s'), 'i').test(value));
+
+  it.each([
+    '/.env', '/app/.env.local', '/.git/config', '/.aws/credentials', '/id_rsa', '/wp-config.php.bak', '/backup.sql',
+    '/static/../../etc/passwd', '/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php', '/shell.php', '/actuator/env',
+  ])('trifft den Pfad %s', (path) => expect(matches('paths', path)).toBe(true));
+
+  it.each([
+    '/', '/index.php', '/team/repo.git/info/refs', '/.well-known/openid-configuration', '/settings', '/api/config.json',
+    '/remote.php/dav/files/anna/umgebung.env.txt', '/wp-login.php', '/env', '/docs/v1..v2', '/assets/environment.js',
+    '/console/login', '/backup', '/database', '/blog/shell-tipps',
+  ])('lässt den Pfad %s durch', (path) => expect(matches('paths', path)).toBe(false));
+
+  it.each([
+    'x=${jndi:ldap://a}', "id=1' UNION SELECT a", 'id=1 union all select 2', 'f=../../../etc/passwd',
+    'q=<script>alert(1)', 'c=;wget http://a', 'id=1 AND sleep(5)', 'f=php://filter/x',
+  ])('trifft die Parameter %s', (query) => expect(matches('queries', query)).toBe(true));
+
+  it.each([
+    'q=union und select', 'q=credit union', 'utm_source=newsletter', 'q=how to use curl', 'next=/a/../b', 'q=script',
+    'text=asleep (5 hours)', 'q=a;b',
+  ])('lässt die Parameter %s durch', (query) => expect(matches('queries', query)).toBe(false));
+});
+
+describe('Seite der Bot-Prüfung', () => {
+  const page = renderBotPage('normal');
+
+  it('passt in den Puffer von HAProxy und setzt nur die beiden Werte ein', () => {
+    expect(Buffer.byteLength(page)).toBeLessThan(PAGE_MAX_BYTES);
+    expect(page.replaceAll('%%', '').match(/%[^;]{0,28}/g)).toEqual(['%[var(txn.hapm_bot_key)]";s', '%[var(txn.hapm_bot_slot)]",'].map((v) => expect.stringContaining(v.slice(0, 20))));
+  });
+
+  it('findet eine Zahl, die HAProxy annimmt', () => {
+    const task = createHmac('sha256', Buffer.from(KEY, 'base64')).update('192.0.2.1|124856').digest('hex');
+    const script = botScript('000', { cookies: 'x' }).replace('@@TASK@@', task).replace('@@SLOT@@', '124856');
+    const document = { cookie: '', getElementById: () => ({}) };
+    let reloaded = false;
+    runInNewContext(script, {
+      document,
+      navigator: { cookieEnabled: true },
+      location: { protocol: 'https:', href: 'https://a/', replace: () => void (reloaded = true) },
+      sessionStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
+      setTimeout: (fn: () => void) => fn(),
+      Date: { now: () => 0 },
+      Math, Int32Array, JSON,
+    });
+    const nonce = /^hapm_bot=124856\.(\d+);path=\/;max-age=28800;samesite=lax;secure$/.exec(document.cookie)?.[1];
+    expect(nonce).toBeDefined();
+    expect(createHash('sha256').update(`${task}.${nonce}`).digest('hex').startsWith('000')).toBe(true);
+    expect(reloaded).toBe(true);
+  });
+});
+
+describe('parseBanTable', () => {
+  it('liest Adressen, Treffer und Restzeit, die meisten Treffer zuerst', () => {
+    const text = [
+      '# table: hapm_bans, type: ipv6, size:102400, used:2',
+      '0x55: key=::ffff:192.0.2.1 use=0 exp=3599123 shard=0 gpc0=2',
+      '0x56: key=2001:db8::5 use=0 exp=60000 shard=0 gpc0=9',
+      '',
+    ].join('\n');
+    expect(parseBanTable(text)).toEqual([
+      { address: '2001:db8::5', hits: 9, expiresIn: 60 },
+      { address: '192.0.2.1', hits: 2, expiresIn: 3599 },
+    ]);
+    expect(parseBanTable('No such table\n')).toEqual([]);
+  });
+});

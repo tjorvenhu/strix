@@ -310,6 +310,13 @@ const serviceFields = {
     .boolean()
     .optional()
     .describe('true writes "timeout tunnel 1h": keeps WebSocket, terminal and live views open. Default false.'),
+  botCheck: z
+    .boolean()
+    .optional()
+    .describe(
+      'Every new visitor of this service must solve a small proof of work in the browser first. Blocks clients without JavaScript, ' +
+        'including wanted ones (apps, APIs, search engines): leave it off for services used by apps. Ignored with redirect.'
+    ),
   crowdsec: z
     .boolean()
     .optional()
@@ -627,7 +634,8 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Returns what belongs to HAProxy as a whole: the global HTTPS lines (e.g. HSTS) and the admin IP list that locked domains point to. ' +
       'lockedServices are targets currently restricted to the admin IPs; the list cannot be emptied while one exists. ' +
-      'protection holds blocked IPs/networks, blocked countries (ISO codes) and the rate limit per address; null means the block was edited by hand and is read-only.',
+      'protection holds blocked IPs/networks, blocked countries (ISO codes) and the rate limit per address; null means the block was edited by hand and is read-only. ' +
+      'shield holds the built-in rules (attack patterns, temporary bans, bot check).',
     input: {},
     annotations: READ_ONLY,
     run: () => getProxySettings(),
@@ -663,6 +671,24 @@ export const TOOLS: ToolDefinition[] = [
         .nullable()
         .optional()
         .describe('Rate limit per client address; null turns it off.'),
+      shield: z
+        .object({
+          probes: z.enum(['off', 'log', 'block']).optional().describe('Attack patterns in path, query and user agent. "log" only marks hits in the log.'),
+          ban: z
+            .object({ hits: z.number().int().describe('2 to 100.'), duration: z.enum(['10m', '1h', '24h']) })
+            .nullable()
+            .optional()
+            .describe('Ban an address after this many hits, until duration has passed since its last hit. Only with probes "block". null turns it off.'),
+          bot: z
+            .enum(['targets', 'surge', 'always'])
+            .optional()
+            .describe('"targets": only services with botCheck. "surge": everyone while requests per second exceed surgeRate. "always": everyone, breaks apps and APIs.'),
+          surgeRate: z.number().int().optional().describe('Requests per second over all services, 10 to 100000.'),
+          difficulty: z.enum(['easy', 'normal', 'hard']).optional(),
+          freePaths: z.array(z.string()).optional().describe('Path prefixes exempt from all these rules, e.g. ["/api/webhook"].'),
+        })
+        .optional()
+        .describe('Built-in protection rules enforced by HAProxy itself. Fields you leave out stay as they are.'),
       crowdsec: z
         .boolean()
         .optional()
