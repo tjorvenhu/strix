@@ -21,6 +21,10 @@ ungefragt Anfragen ablehnt, wäre ein Ausfall, den niemand bestellt hat.
   Bot-Prüfung. `ensureShieldFiles` (`provision.ts`) schreibt sie vor jeder Prüfung der
   Datei, wenn sie abweichen. Eine neue Fassung von Tyto kommt so mit dem nächsten Vorgang an.
 
+**Wer `shieldLines` ändert, muss die alte Fassung weiter erkennen.** Sonst gilt der Block jeder
+bestehenden Installation nach dem Update als von Hand geändert und lässt sich nicht mehr
+bearbeiten.
+
 **`syncShield` läuft vor jeder Prüfung (`stageAndCheck`), nicht nur beim Speichern.**
 `BOT_LINE` fragt eine Variable, die das Frontend ausrechnet. Fehlte die Rechnung, käme an
 diesem Ziel niemand mehr durch, und `haproxy -c` sähe daran nichts Falsches.
@@ -65,7 +69,8 @@ nach, ohne sich etwas zu merken:
 - **Der Schlüssel** steht nur in `haproxy.cfg`, entsteht beim ersten Einschalten und bleibt,
   solange irgendwo geprüft wird. Weder API noch MCP geben ihn heraus (`publicShield`).
 - **Die Oberfläche ist ausgenommen** (`freeHost` aus `publicUrl`): ihre API und der
-  MCP-Server lösen keine Aufgaben. Admin-IPs ebenso.
+  MCP-Server lösen keine Aufgaben. Admin-IPs ebenso, und `/api/sync/` auf jedem Host: ein
+  Folgeknoten hat seine eigene Adresse, und dieselbe Datei gilt auf beiden.
 - **Die Seite** (`bot-page.ts`) liefert HAProxy mit `lf-file` aus. Darin ist `%` ein
   Sonderzeichen, `escapeLogFormat` verdoppelt jedes. SHA-256 rechnet das Skript selbst:
   `crypto.subtle` gibt je Versuch ein Promise zurück und wäre viel langsamer.

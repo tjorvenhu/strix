@@ -127,18 +127,25 @@ export function shieldLines(state: ShieldState, admin: string | null, targets: b
       `acl hapm_probe query,url_dec -m reg -i -f ${SHIELD_FILES.queries}`,
       `acl hapm_probe req.fhdr(user-agent) -m reg -i -f ${SHIELD_FILES.agents}`
     );
-    // Den Grund nennt das Log in geschweiften Klammern, auch wo nur gemeldet wird.
     const hit = `if hapm_probe !hapm_shield_free${unlessAdmin}`;
-    if (state.probes === 'block' && state.ban) {
+    const ban = state.probes === 'block' ? state.ban : null;
+    // Den Grund nennt das Log in geschweiften Klammern, auch wo nur gemeldet wird. Ein
+    // Feld für beide Gründe: jede eigene `capture`-Regel hinge der Zeile ein weiteres an.
+    out.push(`http-request set-var(txn.hapm_why) str(muster) ${hit}`);
+    if (ban) {
       out.push(
-        `acl hapm_banned src,table_gpc0(${BANS_BACKEND}) ge ${state.ban.hits}`,
-        `http-request capture str(sperre) len 6 if hapm_banned${unlessAdmin}`,
+        `acl hapm_banned src,table_gpc0(${BANS_BACKEND}) ge ${ban.hits}`,
+        `http-request set-var(txn.hapm_why) str(sperre) if hapm_banned${unlessAdmin}`
+      );
+    }
+    out.push('http-request capture var(txn.hapm_why) len 6');
+    if (ban) {
+      out.push(
         `http-request deny deny_status 403 if hapm_banned${unlessAdmin}`,
         `http-request track-sc0 src table ${BANS_BACKEND} ${hit}`,
         `http-request sc-inc-gpc0(0) ${hit}`
       );
     }
-    out.push(`http-request capture str(muster) len 6 ${hit}`);
     if (state.probes === 'block') out.push(`http-request deny deny_status 403 ${hit}`);
   }
 
@@ -151,6 +158,9 @@ export function shieldLines(state: ShieldState, admin: string | null, targets: b
       ...(state.freeHost
         ? [`http-request set-var(txn.hapm_bot_ok) bool(true) if { req.hdr(host),host_only -i ${state.freeHost} }`]
         : []),
+      // Der Abgleich zwischen Knoten, auf jedem Host: ein Folgeknoten hat seine eigene
+      // Adresse, und dieselbe Datei gilt auf beiden.
+      'http-request set-var(txn.hapm_bot_ok) bool(true) if { path_beg /api/sync/ }',
       // IPv6 nach dem Netz: Geräte wechseln ihre Adresse darin von selbst.
       'http-request set-var(txn.hapm_bot_net) src,ipmask(32,64)',
       `http-request set-var(txn.hapm_bot_slot) date,div(${BOT_SLOT_SECONDS})`,

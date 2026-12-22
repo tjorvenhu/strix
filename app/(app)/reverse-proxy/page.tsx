@@ -21,6 +21,7 @@ import {
 } from '@/components/reverse-proxy/types';
 import { takeScopeRun, type ScopeRunHandover } from '@/components/reverse-proxy/scopeHandover';
 import { openRun } from '@/components/runs/runs';
+import TargetTable from '@/components/reverse-proxy/TargetTable';
 import SavedTargetsPanel from '@/components/reverse-proxy/SavedTargetsPanel';
 import { shortVersion, validateScopeName, scopeLabel } from '@/lib/haproxy/config';
 import { SkeletonCards } from '@/components/Skeleton';
@@ -28,13 +29,11 @@ import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
 
 /**
- * Die Seite „Ziele“: in welche Gruppen die Einträge zerfallen und was HAProxy
- * über sich sagt.
+ * Die Seite „Ziele“: alle Ziele aller Gruppen in einer Liste (`TargetTable`),
+ * darunter die Gruppen, die hinterlegten Server und was HAProxy über sich sagt.
  *
- * Die Einträge selbst stehen je Gruppe auf einer eigenen Seite: alle Gruppen
- * untereinander auf dieser einen würden mit jedem Eintrag länger. Diese Seite
- * beantwortet die Frage davor: läuft überhaupt ein Proxy, ist acme.sh da, und
- * wo will ich hin.
+ * Bearbeitet wird auf der Seite der Gruppe. Die Liste hier beantwortet, wohin eine
+ * Domain zeigt und wie es ihrem Ziel geht, ohne dass man die Gruppe kennen muss.
  *
  * Eine frische Installation hat keine Gruppe. Dann steht hier statt der Liste
  * der Weg zur ersten, denn ohne Gruppe lässt sich kein Ziel anlegen.
@@ -291,6 +290,10 @@ export default function ReverseProxyPage() {
         )
       ) : (
         <>
+          {proxies.map((proxy) => (
+            <TargetTable key={proxy.$id} proxy={proxy} />
+          ))}
+
           <div className="sys-block">
             {noGroups ? (
               <div className="empty-state">
