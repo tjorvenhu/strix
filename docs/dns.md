@@ -6,7 +6,7 @@
 Der Bereich „DNS" ist eine **Anbindung**, keine Verwaltung von Einträgen. Strix hält den
 Zugang zu Zonen bei vier Anbietern und schreibt damit nur, was es selbst braucht:
 
-| Anbieter | Kennung | Zugang | acme.sh-Hook |
+| Anbieter | Kennung | Zugang | Kennung bei den Zugangsdaten für Zertifikate |
 |---|---|---|---|
 | Hetzner (das DNS in der Cloud-Konsole) | `hetzner` | API-Token | `dns_hetznercloud` |
 | Cloudflare | `cloudflare` | API-Token | `dns_cf` |
@@ -29,11 +29,11 @@ Anbindung entfernen, mehr nicht. Eine Seite mit den Einträgen einer Zone gab es
 sie ist mit Absicht weg: ein zweites Formular für Einträge neben dem des Anbieters ist
 ein zweiter Ort, an dem etwas falsch stehen kann.
 
-**Zertifikate über DNS-01 laufen nicht über diese Anbindung**, sondern über die
-Zugangsdaten von acme.sh („Zertifikate“, Reiter „Ausstellung“, siehe
-[`reverse-proxy.md`](reverse-proxy.md)). Es ist derselbe Anbieter und derselbe Zugang,
-und der Einrichtungsassistent richtet beides in einem Schritt ein: der Zugang geht an
-acme.sh, und die Zone wird hier angebunden.
+**Zertifikate über DNS-01 nehmen nicht den Zugang dieser Anbindung**, sondern die
+Zugangsdaten unter „Zertifikate“, Reiter „Ausstellung“ (siehe
+[`reverse-proxy.md`](reverse-proxy.md), „Wildcards“). Den TXT-Eintrag setzt dann derselbe
+Code (`provider.ts`, gerufen von `lib/acme/dns-challenge.ts`). Der
+Einrichtungsassistent richtet beides in einem Schritt ein.
 
 Die Zugänge liegen als Dokumente in Postgres (`dns_zones`), der Schlüssel für die Tokens
 entsteht beim ersten Start von selbst. Was unten für Cloudflare und Hetzner steht, gilt
@@ -51,7 +51,7 @@ Anbieter etwas an, es gibt keine Zone unter „DNS", und überall, wo sonst ein
 Eintrag entstünde, steht, was einzutragen ist (der Schritt „Adresse der
 Oberfläche" nennt Name, Typ und Wert, „Wo" sagt „In Ihrem DNS-Server").
 
-Was es nicht gibt, und warum: DNS-01 von Hand (acme.sh `--dns` ohne Hook, der
+Was es nicht gibt, und warum: DNS-01 von Hand (der
 TXT-Eintrag wird abgetippt). Damit ließe sich ein Zertifikat einmal ausstellen,
 aber nie erneuern, ohne dass alle 60 Tage jemand einen TXT-Eintrag setzt. Ohne
 Anbieter mit API kommen Zertifikate deshalb über HTTP-01 (öffentlich, oder intern
@@ -92,7 +92,7 @@ ist es der API-Token. Bei RFC 2136 und Infoblox sind es mehrere Angaben, als JSO
 (`access.ts`). `connect.ts` und `store.ts` verschlüsseln und entschlüsseln ihn, ohne
 hineinzusehen, und `dns_zones.apiToken` heißt weiter so. Wer den Zugang aus einem
 Formular baut, nimmt `accessFromInput` (`provider-info.ts`): es prüft die Felder mit
-derselben Funktion wie die Zugangsdaten für acme.sh.
+derselben Funktion wie die Zugangsdaten für Zertifikate.
 
 **Nicht jeder Anbieter zählt auf.** Cloudflare und Hetzner nennen alle Zonen eines
 Tokens und alle Einträge einer Zone. Ein Nameserver über RFC 2136 kann beides nicht
@@ -129,13 +129,13 @@ und deshalb liest jede Stelle über `providerOf(zone)` und nie über das Feld
 | ob die Nameserver auf den Anbieter zeigen (`delegated`) | ja | ja | `null`, er ist selbst der Nameserver | `null` |
 
 **Name, Zeichen, Konsole und Felder stehen genau einmal**, bei den Zugangsdaten für
-acme.sh (`DNS_PROVIDERS` in `lib/haproxy/dns-credentials.ts`): es ist derselbe Anbieter
-und derselbe Zugang, ob acme.sh damit eine Wildcard ausstellt oder Strix damit Einträge
+Zertifikate (`DNS_PROVIDERS` in `lib/haproxy/dns-credentials.ts`): es ist derselbe Anbieter,
+ob Strix damit eine Wildcard ausstellt oder den Eintrag eines Ziels
 schreibt. `provider-info.ts` schlägt über den Hook nach, `dnsProviderForHook` und
 `hookForDnsProvider` in `zones.ts` sind die Brücke. RFC 2136 und Infoblox haben kein
 Zeichen unter `public/providers/`: `components/dns/ProviderName.tsx` zeigt für sie ein
-Symbol. Ihre Felder zeigt an allen drei Stellen (Assistent, Zugangsdaten für acme.sh,
-Zone anbinden) derselbe Baustein, `components/dns/CredentialFields.tsx`.
+Symbol. Ihre Felder zeigt an allen drei Stellen (Assistent, Zugangsdaten für
+Zertifikate, Zone anbinden) derselbe Baustein, `components/dns/CredentialFields.tsx`.
 
 ## Es gibt keine Collection für die Einträge
 
@@ -157,13 +157,13 @@ sondern nennt, wen Strix anspricht: den Nameserver (`ns1.example.org`, mit Port,
 nicht 53 ist) oder Appliance und View (`infoblox.example.org/default`). Die Karte zeigt
 sie unter diesem Namen und lässt die Zeile „Nameserver zeigen auf …" weg.
 
-## Der Token wird gespeichert, und das ist der Unterschied zu acme.sh
+## Der Token wird gespeichert, verschlüsselt in der Datenbank
 
-Bei den DNS-Zugangsdaten des Reverse-Proxys ist Strix **Durchreiche und nicht
-Tresor** ([`reverse-proxy.md`](reverse-proxy.md)): der Token geht in einem Vorgang in die
-`account.conf` von acme.sh und steht danach nicht in der Datenbank. Hier ist es umgekehrt,
-und zwar notwendigerweise: der Eintrag eines Ziels entsteht bei jedem neuen Ziel, nicht
-einmalig beim Anbinden. Ohne gespeicherten Token gäbe es den Haken im Dienst-Dialog nicht.
+Die DNS-Zugangsdaten für Zertifikate stehen dagegen in `account.conf` neben den
+Zertifikaten ([`reverse-proxy.md`](reverse-proxy.md), „Wildcards“): je Anbieter ein Zugang für
+die ganze Installation. Hier trägt jede Zone ihren eigenen. Gebraucht wird er bei jedem neuen
+Ziel, nicht einmalig beim Anbinden. Ohne gespeicherten Token gäbe es den Haken im
+Dienst-Dialog nicht.
 
 Daraus folgen drei Dinge, die zusammengehören:
 
@@ -184,7 +184,7 @@ Daraus folgen drei Dinge, die zusammengehören:
 Welcher Token es sein muss: bei Cloudflare ein API-Token mit „Zone → DNS → Bearbeiten"
 auf der Zone, bei Hetzner ein Token des Projekts, in dem die Zone liegt, mit Lese- und
 Schreibrecht. Der von Hetzner gilt für alle Zonen seines Projekts, und es ist derselbe,
-den der acme.sh-Hook als `HETZNER_TOKEN` benutzt. Bei RFC 2136 ist es ein TSIG-Schlüssel,
+der bei den Zugangsdaten für Zertifikate `HETZNER_TOKEN` heißt. Bei RFC 2136 ist es ein TSIG-Schlüssel,
 den der Nameserver für die Zone freigibt (`allow-update` oder `update-policy`), bei
 Infoblox ein Konto mit API-Zugang und Schreibrecht auf die Zonen. Für beide gilt
 dasselbe wie für den Token: verschlüsselt gespeichert, nie an den Browser, nie im
@@ -351,7 +351,7 @@ Punkt, der Fall kommt also nur von Einträgen, die jemand anderes gesetzt hat.
 `POST /zones/{id}/rrsets/{name}/{type}/actions/{add_records|remove_records|set_records|update_records|change_ttl}`
 und `GET /actions/{id}`. Quelle ist die Beschreibung der API, die Hetzner veröffentlicht
 (`docs.hetzner.cloud/reference/cloud`, Abschnitte „Zones", „Zone RRSets" und „Actions"),
-dazu der acme.sh-Hook `dns_hetznercloud`, der dieselben Aufrufe für TXT-Einträge macht
+dazu der Hook `dns_hetznercloud` von acme.sh, der dieselben Aufrufe für TXT-Einträge macht
 (`add_records`, `remove_records`, Warten auf die Aktion, `@` für die Zone selbst,
 Anführungszeichen um den TXT-Wert).
 
@@ -372,10 +372,9 @@ Vorgabe, dazu SHA384 und SHA512) und das Geheimnis als Base64.
 
 **Strix spricht den Nameserver selbst**, in Node (`rfc2136.ts`, die Bytes in
 `dns-wire.ts`), und ruft dafür kein `nsupdate` auf. Das Geheimnis geht so durch kein
-Kommando und liegt für Strixs eigene Aufrufe in keiner Datei, die Antwort wird geprüft
-statt aus Text gelesen, und es läuft auch unter `pnpm dev` und in den Tests. `nsupdate`
-liegt trotzdem im Abbild (`bind9-dnsutils`): acme.sh ruft es für die Challenge auf, siehe
-[`reverse-proxy.md`](reverse-proxy.md).
+Kommando, die Antwort wird geprüft statt aus Text gelesen, und es läuft auch unter
+`pnpm dev` und in den Tests. Seit 0.9 gehen auch die TXT-Einträge für Zertifikate
+diesen Weg, `nsupdate` ist nicht mehr im Abbild.
 
 - **Über TCP, jede Nachricht unterschrieben, jede Antwort geprüft.** Eine Antwort ohne
   gültige Unterschrift desselben Schlüssels ist ein Fehler (`verifyTsig`), kein
@@ -415,7 +414,7 @@ liegt trotzdem im Abbild (`bind9-dnsutils`): acme.sh ruft es für die Challenge 
 **Geprüft gegen ein echtes BIND 9.20** mit `pnpm dns:verify` (Docker): Zone finden,
 falsches Geheimnis, unbekannter Schlüssel, fehlende Freigabe (`allow-update` und
 `update-policy`), Anlegen, Lesen, Ändern und Entfernen von CNAME, A, AAAA und TXT, der
-Stern, dazu der Weg von acme.sh bis zum ausgestellten und erneuerten Zertifikat. Andere
+Stern. Ein ganzes Zertifikat über dasselbe BIND stellt `pnpm acme:verify` aus. Andere
 Nameserver (Knot, PowerDNS) liefen nicht mit. Was dort abweichen kann: wie eine leere
 Änderung beantwortet wird und ob eine verneinende Antwort den SOA der Zone nennt. Die
 Tests gegen den nachgestellten Nameserver (`tests/dns/fake-nameserver.ts`) halten fest,
@@ -441,7 +440,7 @@ zone "example.org" {
 
 Eingegeben werden die Appliance (Grid Master, Name oder Adresse, wahlweise mit Port),
 Benutzer, Passwort, die DNS-View (Vorgabe `default`), wahlweise die Fassung der WAPI
-(Vorgabe 2.2.2, dieselbe, die der acme.sh-Hook fest benutzt) und wahlweise das
+(Vorgabe 2.2.2) und wahlweise das
 Zertifikat einer eigenen Zertifizierungsstelle als PEM.
 
 - **Je Eintragsart ein eigenes Objekt** (`record:a`, `record:aaaa`, `record:cname`,
@@ -465,12 +464,13 @@ Zertifikat einer eigenen Zertifizierungsstelle als PEM.
   kann. Ein Proxy für ausgehende Verbindungen (`HTTPS_PROXY`) gilt für diese Aufrufe
   nicht: die Appliance steht im eigenen Netz.
 - **Das Passwort** kennt kein Leerzeichen, keinen Apostroph, keinen Backslash und keine
-  Umlaute. Die Grenze kommt von acme.sh, das dieselben Zugangsdaten als Shell-Zeile
-  ablegt, und sie gilt hier mit, damit unter „DNS" nichts durchgeht, was dort scheitert.
+  Umlaute. Die Grenze kommt von den Zugangsdaten für Zertifikate, die als Zeile
+  `KEY='wert'` in `account.conf` stehen, und sie gilt hier mit, damit unter „DNS" nichts
+  durchgeht, was dort scheitert.
   Ein Benutzer der Form `DOMAIN\name` geht aus demselben Grund nicht.
 
 **Was davon nie gegen eine echte Appliance lief: alles.** Beim Bau gab es keine. Die
-Aufrufe folgen der WAPI-Dokumentation von Infoblox und dem acme.sh-Hook `dns_infoblox`,
+Aufrufe folgen der WAPI-Dokumentation von Infoblox und dem Hook `dns_infoblox` von acme.sh,
 der dieselbe Anmeldung, dieselbe Fassung und `view` als Parameter benutzt.
 `tests/dns/infoblox.test.ts` prüft gegen einen Nachbau im Speicher und die Verbindung
 selbst (eigene CA, falscher Name) gegen einen echten HTTPS-Server. Insbesondere nur aus
@@ -604,8 +604,8 @@ Umgekehrt kennt `lib/dns/sync.ts` kein HAProxy; es bekommt Domains und liefert S
 ## Eine Anbindung zu entfernen ändert beim Anbieter nichts
 
 Die Zone bleibt, ihre Einträge bleiben, alles läuft weiter. Das gilt bei jedem
-Anbieter: gelöscht wird nur die Zeile in `dns_zones`. Die Zugangsdaten für acme.sh
-(Reverse-Proxy, Einstellungen) bleiben dabei auch stehen: sie gehören acme.sh. Weg ist nur der Zugang von
+Anbieter: gelöscht wird nur die Zeile in `dns_zones`. Die Zugangsdaten für Zertifikate
+(„Zertifikate“, Reiter „Ausstellung“) bleiben dabei auch stehen. Weg ist nur der Zugang von
 hier, und damit der Haken im Proxy-Dialog. Der Bestätigungsdialog sagt genau das: ein
 Knopf, der wie „aus der Liste nehmen" aussieht und eine ganze Domain offline nimmt,
 wäre die teuerste Verwechslung, die diese Seite anbieten könnte.

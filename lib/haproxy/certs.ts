@@ -31,8 +31,8 @@ export interface AcmeCertificate {
   domains: string[];
   /** `ec-256`, `4096`, … `null` heißt: stand nicht in der Zeile. */
   keyLength: string | null;
-  /** Wann das Zertifikat ausgestellt wurde. `null` heißt: nie. Von vor 0.9 kann ein
-   *  gescheiterter Antrag in der Liste stehen, ohne Zertifikat. Er deckt nichts ab. */
+  /** Wann das Zertifikat ausgestellt wurde. `null` heißt: nie. Ein
+   *  gescheiterter Antrag steht ohne Zertifikat in der Liste. Er deckt nichts ab. */
   createdAt: string | null;
   /** Ab wann es erneuert wird. */
   renewAt: string | null;

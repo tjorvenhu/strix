@@ -211,7 +211,7 @@ export default function BaseConfigPanel() {
           )}
 
           {diff.drifts.length === 0 ? (
-            <span className="form-hint">{t('Die Datei entspricht der Grundkonfiguration von Strix.')}</span>
+            <span className="form-hint">{t('Alles entspricht den Empfehlungen von Strix.')}</span>
           ) : (
             <div className="table-wrap">
               <table className="table table-cards">

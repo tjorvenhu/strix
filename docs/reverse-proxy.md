@@ -28,14 +28,14 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   über den Master-Socket
   (`/run/haproxy/master.sock`), der erst antwortet, wenn der neue Prozess steht
   oder gescheitert ist; ohne Socket über `SIGHUP` an den Container. Ein
-  gestopptes HAProxy wird stattdessen gestartet. Auch der Deploy-Hook von
-  acme.sh ruft `strix-reload` auf.
+  gestopptes HAProxy wird stattdessen gestartet.
 - **Die Ersteinrichtung macht Strix selbst** (`lib/bootstrap.ts`, bei jedem
   Start, nur was fehlt, nie überschreibend): Verzeichnisse, Fehlerseiten unter
   `/etc/haproxy/errors/`, ein selbst signiertes Platzhalter-Zertifikat
   (`000-strix-default.pem`, damit `crt /etc/haproxy/certs/` nie leer ist), die
   Grundkonfiguration (`lib/haproxy/base-config.ts`, nur wenn `haproxy.cfg`
-  fehlt) und acme.sh.
+  fehlt), der Ordner der Zertifikate und das Konto bei der
+  Zertifizierungsstelle.
 - **Vorbild der Grundkonfiguration und jedes geschriebenen Blocks** ist die
   Konfiguration, die der Betreiber von Strix produktiv fährt: TLS-Optionen,
   Timeouts, errorfiles, Umleitung auf HTTPS mit Ausnahme für ACME,
@@ -54,10 +54,9 @@ Backend-Adresse (`matchesSearch`, rein und getestet).
   Kopfzeile mit der echten Adresse an, auch wenn der Client zwei mitschickt. Eine
   bestehende `haproxy.cfg` fasst das nicht an: die Grundkonfiguration entsteht
   nur, wenn die Datei fehlt.
-- **acme.sh richtet Strix ein und hält es aktuell** (`lib/acme.ts`): installiert
-  aus `/opt/acme.sh` im Abbild in das Volume `/root/.acme.sh`, mit `--no-cron`
-  (im Container gibt es keinen Cron) und Let's Encrypt als Vorgabe. Die tägliche
-  Erneuerung (`acme.sh --cron`) stößt der Scheduler an (`lib/scheduler.ts`).
+- **Zertifikate stellt Strix selbst aus** (`lib/acme/`), ohne ein fremdes Programm.
+  Die tägliche Erneuerung stößt der Scheduler an (`lib/scheduler.ts`), siehe „Der
+  ACME-Client".
 - **Das Access-Log ist ein Mitschnitt.** HAProxy schreibt im Container auf
   stdout; `lib/haproxy-log.ts` folgt dem Log des Containers und schreibt es nach
   `/var/log/haproxy/haproxy.log`, einen der Orte, an denen die Auswertung sucht.
@@ -530,7 +529,7 @@ Wahrheit; die Seite liest sie bei jedem Aufruf. Eine Spiegelung
 in der Datenbank wäre eine zweite Quelle, die genau dann falsch ist, wenn jemand
 die Datei von Hand angefasst hat — also in dem Moment, in dem man sie am
 dringendsten braucht. Der Preis ist eine Probe je Aufruf (`probeProxy`: Datei
-lesen, Version, acme.sh, Stats-Socket), deshalb
+lesen, Version, Zertifikate, Stats-Socket), deshalb
 pollt die Übersicht im 60-Sekunden-Takt und hat einen eigenen
 Aktualisieren-Knopf daneben.
 
@@ -769,11 +768,11 @@ Konfigurationstext nach.
   `defaults`-Block und reißen mitten in der Arbeit ab. Ein Feld für den Wert
   wäre eine Frage mehr im Formular, auf die niemand eine andere Antwort hat
   als „lange".
-- **acme.sh ist eine Einrichtung und keine Nebenwirkung eines Klicks auf
-  „Anlegen".** Es wird beim Start eingerichtet (`lib/bootstrap.ts` →
-  `ensureAcme` in `lib/acme.ts`), zusammen
+- **Das Konto bei der Zertifizierungsstelle ist eine Einrichtung und keine
+  Nebenwirkung eines Klicks auf „Anlegen".** Es entsteht beim Start
+  (`lib/bootstrap.ts` → `ensureAcme` in `lib/acme/index.ts`), zusammen
   mit dem Frontend und der Challenge-Weiterleitung auf Port 8888 aus der
-  Grundkonfiguration. Der Vorgang „Anlegen" installiert nichts. Fehlt `acme.sh` oder das Zertifikatsverzeichnis trotzdem
+  Grundkonfiguration. Fehlt der Ordner der Zertifikate oder `/etc/haproxy/certs` trotzdem
   (die Einrichtung ist gescheitert; die Übersicht `/dashboard` zeigt den
   Zustand), sagt
   die Oberfläche das und der Knopf legt nichts an (`acmeReady`). **Die
@@ -836,7 +835,7 @@ statt hier ein zweites Mal geschrieben.
   der Reload geht durch, die Karte steht grün — und von außen kommt trotzdem
   niemand an. Strix fasst weder nftables noch die Firewall eines Anbieters
   an; beides ist eine Einrichtung und keine Nebenwirkung eines Klicks, dieselbe
-  Überlegung wie bei acme.sh. Also steht der Satz dort, wo der Port eingetragen
+  Überlegung wie beim Konto bei der Zertifizierungsstelle. Also steht der Satz dort, wo der Port eingetragen
   wird, und noch einmal im Tooltip der Karte: nach dem Anlegen ist sie das
   Einzige, was man noch sieht, und „HAProxy lauscht" ist nicht dasselbe wie „von
   außen erreichbar".
@@ -902,9 +901,10 @@ Bestätigungsdialog, ob er mitgeht — vorbelegt auf ja, und nur, wenn Strix ihn
 selbst gesetzt hat. Alles Weitere, samt der Tabelle der vier Zustände des Schalters, steht
 in [`dns.md`](dns.md).
 
-Das ist **nicht** dasselbe wie die DNS-Zugangsdaten weiter unten: die gehören acme.sh
-(`account.conf`) und lösen eine Wildcard-Challenge. Der Cloudflare-Token unter `/dns` gehört
-Strix (verschlüsselt in `dns_zones`) und legt Einträge an. Zwei Tokens, zwei Zwecke, zwei Orte.
+Das ist **nicht** dasselbe wie die DNS-Zugangsdaten weiter unten: die liegen in
+`account.conf` und dienen nur dem Nachweis für Zertifikate (DNS-01). Der Zugang unter `/dns`
+liegt verschlüsselt in `dns_zones` und legt Einträge an. Zwei Zugänge, zwei Zwecke, zwei Orte,
+aber derselbe Code dahinter (`lib/dns/provider.ts`).
 
 ### Wildcards
 
@@ -947,24 +947,21 @@ abdeckt (Warnung im Browser), oder bei jedem Anlegen eins, das schon da ist
 eigenen Eintrag an — die Einfügereihenfolge sorgt dafür, dass er die Wildcard
 schlägt.
 
-**Die DNS-Zugangsdaten liegen bei acme.sh, eingegeben werden sie unter
-`/reverse-proxy/einstellungen`.**
-HTTP-01 stellt keine Wildcard aus, das lässt Let's Encrypt nicht zu; es braucht
-DNS-01 und damit Zugriff auf die Zone. acme.sh legt die Zugangsdaten als `SAVED_*`
-in `account.conf` ab (im Volume `/root/.acme.sh`) und schreibt sie in die
-Erneuerungskonfiguration der Domain —
-die Erneuerung braucht danach keine erneute Eingabe, genau wie beim Deploy-Hook.
-**Strix ist dabei Durchreiche und nicht Tresor**: der Token kommt aus dem
-Formular, geht in einem Vorgang in `account.conf` und steht danach weder in der
-Datenbank noch im Protokoll. Ihn zusätzlich zu speichern wären zwei Quellen
-für ein Geheimnis, von denen nur eine zählt — und die zweite wäre die, die niemand
-anfasst, wenn rotiert wird. Zurück kommt deshalb nie der Token, sondern nur, ob
-ein Hook eingerichtet ist.
+**Die DNS-Zugangsdaten für Zertifikate stehen in `account.conf`, eingegeben werden sie
+unter „Zertifikate", Reiter „Ausstellung".** HTTP-01 stellt keine Wildcard aus, das lässt
+Let's Encrypt nicht zu; es braucht DNS-01 und damit Zugriff auf die Zone. Gelesen werden sie
+bei jedem Antrag und jeder Erneuerung (`dnsAccess` in `lib/acme/dns-challenge.ts`). In
+`account.conf` und nicht in der Datenbank, weil sie dort schon lagen, als acme.sh noch
+ausstellte: so musste keine bestehende Installation etwas neu eingeben, und eine Kopie in der
+Datenbank wäre eine zweite Quelle für ein Geheimnis, die niemand anfasst, wenn rotiert wird.
+Der Token steht nie im Protokoll, und zurück kommt nur, welche Anbieter eingerichtet sind.
 
-**Welcher Hook eingerichtet ist, wird abgeleitet und nicht hinterlegt**
-(`DNS_HOOK_PROBE` / `parseDnsHooks`): zu jedem `SAVED_*`-Namen wird die
-`dnsapi/dns_*.sh` gesucht, die ihn liest. Damit findet die Erkennung auch einen
-Hook, den jemand von Hand eingerichtet hat — sie hängt nicht an `DNS_PROVIDERS`.
+**Welcher Anbieter eingerichtet ist, wird abgeleitet und nicht hinterlegt**
+(`configuredHooks`): eingerichtet ist, wessen Zugangsdaten vollständig dastehen. Die
+Kennungen (`dns_cf`, `dns_hetznercloud`, `dns_nsupdate`, `dns_infoblox`) und das Wort „Hook"
+im Code sind die von acme.sh, weil sie so in den Erneuerungseinträgen und in der API stehen.
+Andere Anbieter, die jemand früher von Hand in acme.sh eingerichtet hat, gehen seit 0.9 nicht
+mehr: der Antrag scheitert mit einer Meldung, die den Anbieter und die vier möglichen nennt.
 Der gewählte Hook ist ein Parameter des **Vorgangs** und **nicht** Teil von
 `CreateServiceInput`: er steht in keiner Zeile von `haproxy.cfg` und wäre dort ein
 Feld, das `toCreateInput` erfinden müsste.
@@ -973,11 +970,10 @@ Feld, das `toCreateInput` erfinden müsste.
 sondern der
 **Name**: er geht in einen regulären Ausdruck in einem Kommando, das als root
 läuft. Der Wert
-wird trotzdem geprüft, und zwar eng: acme.sh legt ihn als `KEY='wert'` ab, ein
-Apostroph darin bräche `account.conf`, und eine kaputte `account.conf` nimmt beim
-nächsten Lauf **jede** andere Zugangsdatum mit. Die Liste ist bewusst kurz:
-acme.sh kennt über hundert Hooks, und die meisten brauchen andere Felder mit
-anderen Regeln. Ein weiterer Anbieter ist ein Eintrag, kein Umbau.
+wird trotzdem geprüft, und zwar eng: er liegt als `KEY='wert'` in der Datei, die sich
+auch eine ältere Fassung von Strix noch als Shell-Text einliest. Es sind dieselben vier
+Anbieter wie im Bereich „DNS": ein weiterer ist ein Eintrag in `DNS_PROVIDERS`, einer in
+`lib/dns/provider.ts` und einer in `dnsAccess`.
 
 **Zwei Anbieter passen nicht in „je Feld eine `SAVED_`-Zeile"**, und beschreiben
 deshalb selbst, was aus dem Formular wird (`build`, `validate`, `access` am
@@ -985,45 +981,34 @@ Eintrag in `DNS_PROVIDERS`). Ihre Felder zeigt `components/dns/CredentialFields.
 (Text, Geheimnis, Auswahl, PEM), ihre Prüfung steht in `lib/dns/access.ts`, je
 Feld so eng, wie die Stelle es verlangt, an der der Wert landet.
 
-- **RFC 2136 (`dns_nsupdate`)**: acme.sh ruft `nsupdate -k <Datei>` auf. Name,
-  Verfahren und Geheimnis des TSIG-Schlüssels sind deshalb Felder des Formulars
-  und keine Variablen: aus ihnen entsteht `/root/.acme.sh/strix-nsupdate.key`
-  (Rechte 600, in der Form von `tsig-keygen`). In `account.conf` stehen
+- **RFC 2136 (`dns_nsupdate`)**: Name, Verfahren und Geheimnis des TSIG-Schlüssels
+  stehen in `/root/.acme.sh/strix-nsupdate.key` (Rechte 600, in der Form von
+  `tsig-keygen`, zurückgelesen von `parseTsigKey`). In `account.conf` stehen
   `SAVED_NSUPDATE_SERVER`, `SAVED_NSUPDATE_SERVER_PORT` und `SAVED_NSUPDATE_KEY`
-  mit dem Pfad der Datei. **`NSUPDATE_ZONE` bleibt leer** und wird beim Setzen
-  mit herausgenommen: acme.sh kennt je Installation nur eine, und `nsupdate`
-  findet die Zone zu einem Namen selbst, indem es den genannten Nameserver
-  fragt. So gilt ein Schlüssel für jede Zone, die er ändern darf. Das Abbild
-  bringt `nsupdate` mit (`bind9-dnsutils` im `Dockerfile`).
-- **Infoblox (`dns_infoblox`)**: der Hook liest `Infoblox_Creds`
-  (`benutzer:passwort`), `Infoblox_Server` und `Infoblox_View` **ohne**
-  `SAVED_` (er benutzt `_saveaccountconf`). So stehen sie in `account.conf`
-  (`plainNames`). Die Erkennung der Hooks liest nur `SAVED_*`, darum steht der
-  Name der Appliance (kein Geheimnis) zusätzlich als `SAVED_Infoblox_Server` da.
-  `Infoblox_View` wird immer geschrieben: beim Entfernen des TXT-Eintrags setzt
-  der Hook keine Vorgabe ein und fände ihn sonst nicht. Das Passwort darf alles
-  außer Leerzeichen, Apostroph, Backslash und Umlauten, weil der Hook es mit
-  `printf "%b"` liest und acme.sh es als `'…'` ablegt.
+  mit dem Pfad der Datei. Die Zone zu einem Namen findet Strix, indem es den
+  genannten Nameserver fragt. So gilt ein Schlüssel für jede Zone, die er ändern darf.
+- **Infoblox (`dns_infoblox`)**: `Infoblox_Creds` (`benutzer:passwort`),
+  `Infoblox_Server` und `Infoblox_View` stehen **ohne** `SAVED_` in `account.conf`
+  (`plainNames`), so hat acme.sh sie angelegt. `SAVED_Infoblox_WAPI` hält die
+  WAPI-Fassung fest. Sie gilt seit 0.9 auch für Zertifikate. Das Passwort darf alles
+  außer Leerzeichen, Apostroph, Backslash und Umlauten, weil es als `'…'` in der
+  Datei steht.
 - **Dateien neben `account.conf`** (`credentialFiles`): ihr Inhalt geht über
   stdin wie der Token, geschrieben wird unter `umask 077` neben das Ziel und
   dann umbenannt. Beim Setzen entstehen sie vor der Zeile, die auf sie zeigt,
-  beim Entfernen gehen sie nach ihr. Sie liegen im Volume von acme.sh und damit
+  beim Entfernen gehen sie nach ihr. Sie liegen im Volume der Zertifikate und damit
   in jeder Sicherung.
-- **Die Zertifizierungsstelle der Appliance** (`Infoblox_CA`, wahlweise): acme.sh
-  prüft das Zertifikat der Appliance über `curl` gegen den Bestand des
-  Containers. Die eigene CA liegt als `/root/.acme.sh/strix-trust/infoblox.pem`
-  im Volume und wird von dort in den Bestand gelegt (`TRUST_SYNC`:
-  `/usr/local/share/ca-certificates`, dann `update-ca-certificates`), nach dem
-  Speichern und bei jedem Start von Strix (`ensureAcme`), weil ein neuer
-  Container sie sonst nicht kennt. **Nicht über `CA_BUNDLE`**: das gälte auch
-  für den ACME-Server und nähme ihm die öffentlichen Stellen weg. Wer in
-  `account.conf` von Hand ein `CA_BUNDLE` gesetzt hat, muss die CA der
-  Appliance dort selbst mit aufnehmen: `curl` liest dann nur diese Datei.
+- **Die Zertifizierungsstelle der Appliance** (`Infoblox_CA`, wahlweise) liegt als
+  `/root/.acme.sh/strix-trust/infoblox.pem` im Volume. Ihr vertraut Strix bei jeder
+  Anfrage an die Appliance und an den ACME-Server (`lib/acme/http.ts`), zusätzlich zu
+  den öffentlichen Stellen. `TRUST_SYNC` legt sie außerdem in den Bestand des
+  Containers, nach dem Speichern und bei jedem Start (`ensureAcme`), weil ein neuer
+  Container sie sonst nicht kennt.
 
-`tests/haproxy/dns-credentials.test.ts` lässt eine echte Bash alles nachrechnen
-(auch, dass ein Passwort mit `"`, `$`, `&`, `|` und `` ` `` unverändert bei der
-Shell ankommt), `pnpm dns:verify` den Hook `dns_nsupdate` und ein ganzes
-Zertifikat gegen BIND und Pebble. Der Infoblox-Hook lief gegen keine Appliance.
+`tests/haproxy/dns-credentials.test.ts` lässt eine echte Bash das Schreiben nachrechnen
+(auch, dass ein Passwort mit `"`, `$`, `&`, `|` und `` ` `` unverändert ankommt),
+`pnpm acme:verify` stellt mit diesen Zugangsdaten ein ganzes Zertifikat über BIND und Pebble
+aus. Gegen eine echte Infoblox-Appliance lief nichts davon.
 
 **Geschrieben wird synchron und nicht als abgekoppelter Lauf.** Jeder andere
 Schreibvorgang am Reverse-Proxy dauert Minuten (Zertifikat, `haproxy -c`, Reload);
@@ -1035,27 +1020,25 @@ Kommando (`writeCredentialsCommand`) enden sonst **still** im Schaden, und
 `tests/haproxy/dns-credentials.test.ts` lässt eine echte Bash sie nachrechnen: der
 Wert geht über **stdin** und nie als Argument (sonst steht der Token in `ps`);
 gelesen und geschrieben wird in **einem** Kommando (dazwischen
-könnte sonst ein Erneuerungslauf von acme.sh in dieselbe Datei
-schreiben); und es ist `cat >` und nicht `mv`, damit der Zielinode und mit ihm die
+könnte sonst ein anderer in dieselbe Datei schreiben); und es ist `cat >` und nicht `mv`, damit der Zielinode und mit ihm die
 600er-Rechte bleiben. Dazu die Falle von `grep -v`: Exit 1 heißt „keine Zeile
 übrig" und ist der Normalfall, ein blindes `|| true` daneben verschluckte den
 echten Fehler und ließe eine **leere** `account.conf` stehen.
 
-**Der Rückabgleich ist nicht optional.** Zurückgegeben wird, was acme.sh
-danach über seine Hooks sagt, und nicht, was gerade geschickt wurde. Ein Token, der
-ankommt, aber unter einem Namen steht, den kein Hook liest, wäre sonst ein grüner
-Haken ohne Deckung — auffallen würde er erst beim ersten Wildcard-Antrag.
+**Der Rückabgleich ist nicht optional.** Zurückgegeben wird, was danach aus der Datei
+zu lesen ist (`configuredHooks`), und nicht, was gerade geschickt wurde. Ein Token, der
+ankommt, aber unter einem Namen steht, den niemand liest, wäre sonst ein grüner Haken ohne
+Deckung und fiele erst beim ersten Wildcard-Antrag auf.
 
 **Es gibt genau einen Weg: DNS-01 mit einem Token, der die Zone erreicht.** Den
-DNS-Alias-Modus (`--challenge-alias`, CNAME in der fremden Zone auf eine eigene)
+Umweg über einen CNAME in eine andere Zone
 gibt es bewusst nicht: zwei Wege zur selben Sache sind zwei, die man beim
 Fehlersuchen auseinanderhalten muss.
 
-**Die Grenze, die daraus folgt und die man kennen muss:** acme.sh kennt je
-Variable genau einen Wert je Installation (`SAVED_CF_Token`). Zwei Tokens
-desselben Anbieters gehen also nicht — der zweite überschreibt den ersten, und die
-Erneuerung des ersten Zertifikats liefe danach mit dem falschen Token, sichtbar
-erst zwei Monate später. Ein Token je Anbieter, der alle nötigen
+**Die Grenze, die daraus folgt und die man kennen muss:** `account.conf` hält je
+Anbieter genau einen Zugang (`SAVED_CF_Token`). Zwei Tokens desselben Anbieters gehen also
+nicht. Der zweite überschreibt den ersten, und die Erneuerung des ersten Zertifikats liefe
+danach mit dem falschen Token, sichtbar erst zwei Monate später. Ein Token je Anbieter, der alle nötigen
 Zonen abdeckt (bei Cloudflare ein Token über mehrere Zonen), ist deshalb keine
 Bequemlichkeit, sondern die Bedingung. Für RFC 2136 heißt das: ein Nameserver
 und ein Schlüssel für alle Zonen, für Infoblox: eine Appliance, ein Benutzer,
@@ -1076,7 +1059,7 @@ löschen nähme dem zweiten das PEM weg, und auffallen würde es nicht beim
 Löschen, sondern beim nächsten Start von HAProxy — dieselbe Sorte Fehler, wegen
 der das PEM vor der Prüfung beiseitegelegt wird und nicht danach. Die Wahrheit
 über die Zertifikate liegt deshalb da, wo auch die über die Konfiguration liegt:
-auf der Platte (`acme.sh --list --listraw`, keine Collection). Daraus folgt
+auf der Platte (`lib/acme/store.ts`, keine Collection). Daraus folgt
 beides von selbst — **ausgestellt wird nur, was noch nicht da ist**
 (`findCertificateFor`, spart einen Lauf gegen das Kontingent und einen zweiten
 Erneuerungseintrag auf überlappende Domains), und **abgeräumt wird nur, was kein
@@ -1084,22 +1067,23 @@ Erneuerungseintrag auf überlappende Domains), und **abgeräumt wird nur, was ke
 Beiseitelegen). Im Zweifel bleibt das Zertifikat stehen: ein überzähliges kostet
 einen Erneuerungseintrag, ein fehlendes nimmt eine fremde Domain offline.
 
-**Ausgestellt heißt nicht ausgerollt, und beantragt heißt nicht ausgestellt.**
-acme.sh führt einen Antrag in `--list`, sobald er gestellt ist, auch wenn er
-scheitert: mit Domains, ohne `Created` und ohne `Renew`. `findCertificateFor`
-zählt deshalb nur, was ein Ausstellungsdatum hat. Das reicht nicht: scheitert
-nach dem Antrag das Ausrollen (oder hat jemand von Hand ohne Deploy-Hook
-ausgestellt), führt acme.sh ein Zertifikat, das in `/etc/haproxy/certs` nicht
-liegt. Als „vorhanden" gezählt, entstünde das Ziel beim zweiten Versuch ohne
-PEM, und HAProxy lieferte ein fremdes aus. `issueAndDeploy` rollt ein solches
-vorhandenes Zertifikat deshalb aus (`deployCertificate`), statt ein zweites zu
-beantragen oder stillschweigend nichts zu tun.
+**Ausgestellt heißt nicht ausgerollt.** Nimmt HAProxy ein frisches Zertifikat nicht an,
+führt Strix eines, das in `/etc/haproxy/certs` nicht liegt. Als „vorhanden" gezählt, entstünde
+das Ziel beim zweiten Versuch ohne PEM, und HAProxy lieferte ein fremdes aus. `issueAndDeploy`
+rollt ein solches vorhandenes Zertifikat deshalb aus (`deployCertificate`), statt ein zweites zu
+beantragen oder stillschweigend nichts zu tun. Einträge ohne Ausstellungsdatum zählt
+`findCertificateFor` nicht: der Eintrag entsteht schon beim Antrag (`rememberRequest`), damit
+sich ein gescheiterter wiederholen lässt.
 
-**Der PEM-Name wird gesetzt und nicht dem Hook überlassen** (`pemFileName`,
-`DEPLOY_HAPROXY_PEM_NAME`). Die Vorgabe ist die Hauptdomain, und die hieße bei
-einer Wildcard `*.kunde.example.pem` — ein Stern im Dateinamen ist in jedem
-Shell-Muster ein Zeichen zu viel. Er wird zum Unterstrich; Nicht-Wildcards
-behalten ihren Namen.
+**Eingesetzt wird mit Rückweg** (`installCertificates`): Kette und Schlüssel gehen in eine
+Zwischendatei neben dem Verzeichnis und werden dann umbenannt, HAProxy sieht also nie eine
+halbe Datei. Danach `haproxy -c` und Neuladen. Scheitert eins davon, liegt wieder die vorige
+Datei da. Die tägliche Erneuerung nimmt denselben Weg für alle Zertifikate zusammen, mit einem
+Neuladen (`deployRenewed`).
+
+**Der PEM-Name ist die Hauptdomain** (`pemFileName`), bei einer Wildcard mit einem
+Unterstrich statt des Sterns: ein Stern im Dateinamen ist in jedem Shell-Muster ein Zeichen zu
+viel.
 
 **Der Healthcheck verträgt keine Wildcard als Hauptdomain — und das ist eine
 Bedingung, keine Meldung.** Er schickt `hdr Host <domains[0]>`, und `*.kunde.example`
@@ -1167,10 +1151,10 @@ dort **jedes** Zertifikat über DNS-01, nicht nur die Wildcard.
 - **Erst wenn kein Antrag ginge, wird nachgesehen, ob schon eins daliegt**
   (`assertIssuable`). Eine Wildcard von früher oder ein hochgeladenes
   Zertifikat ist dann der Unterschied zwischen „geht" und „geht nicht". Vorher
-  nachzusehen kostete in jeder Vorabprüfung ein `acme.sh --list`, und
+  nachzusehen läse in jeder Vorabprüfung jedes Zertifikat, und
   `issueAndDeploy` sieht vor dem Antrag ohnehin nach. Der Dialog weiß es aus
-  `presentCertificates` (die Domains jeder gültigen PEM-Datei, ohne
-  `acme.sh --list`, `readPemCoverage`) und verlangt dann keinen Hook.
+  `presentCertificates` (die Domains jeder gültigen PEM-Datei,
+  `readPemCoverage`) und verlangt dann keinen Hook.
 - **Das Formular zeigt die Auswahl nur, wenn es etwas zu wählen gibt.** Ohne
   Wildcard steht in einer internen Installation ein Satz („das Zertifikat wird
   über DNS ausgestellt") und die Auswahl erst ab zwei Hooks. Sonst ginge sie bei
@@ -1178,37 +1162,74 @@ dort **jedes** Zertifikat über DNS-01, nicht nur die Wildcard.
   zeigt, schickt es nicht: ohne Auswahl bleibt `dnsHook` leer, und die Route
   nimmt den einen Hook selbst. Die Art kennt das Formular aus
   `/api/haproxy/services` (`exposure` je Proxy).
-- **Die Erneuerung bleibt unberührt.** acme.sh merkt sich die Methode je
-  Zertifikat in dessen Erneuerungseintrag. Wer die Art umstellt, ändert nur
+- **Die Erneuerung bleibt unberührt.** Der Weg steht je Zertifikat in
+  dessen Erneuerungseintrag. Wer die Art umstellt, ändert nur
   künftige Anträge: ein über HTTP-01 ausgestelltes Zertifikat wird weiter über
   HTTP-01 erneuert. Das steht auch neben dem Schalter.
-- **Bei einem eigenen Nameserver und bei Infoblox wartet acme.sh, statt
-  nachzusehen.** Nach dem Setzen des TXT-Eintrags fragt acme.sh sonst
-  öffentliche Resolver (DNS over HTTPS), ob er sichtbar ist, bis zu 20 Minuten
-  lang. Eine Zone im eigenen Netz sieht dort niemand: der Antrag liefe in den
-  Abbruch, obwohl der Eintrag steht. Für Hooks mit `fixedWait`
+- **Bei einem eigenen Nameserver und bei Infoblox wartet Strix, statt
+  nachzusehen.** Nach dem Setzen des TXT-Eintrags fragt Strix sonst jeden
+  Nameserver der Zone, bis alle ihn zeigen (siehe „Der ACME-Client"). Eine Zone im
+  eigenen Netz ist so oft nicht zu finden. Für Hooks mit `fixedWait`
   (`dns_nsupdate`, `dns_infoblox`) gibt `planChallenge` deshalb eine Wartezeit
-  mit (`wait`), und `challengeArgs` macht daraus `--dnssleep <Sekunden>`. Der
-  Wert ist eine Einstellung (`Settings.dnsWait`, 5 bis 900, Vorgabe 30),
-  einzustellen bei den DNS-Zugangsdaten, sobald einer der beiden Hooks
+  mit (`wait`). Der Wert ist eine Einstellung (`Settings.dnsWait`, 5 bis 900,
+  Vorgabe 30), einzustellen bei den DNS-Zugangsdaten, sobald einer der beiden Hooks
   eingerichtet ist (`components/reverse-proxy/DnsWaitSetting.tsx`), und über
   `PATCH /settings`. Wer weitere Nameserver hat, die die Zone erst nachladen,
-  erhöht ihn. acme.sh legt den Wert als `Le_DNSSleep` im Erneuerungseintrag
-  des Zertifikats ab: die Erneuerung wartet so lange, wie beim Ausstellen
-  galt. `pnpm dns:verify` zeigt beides gegen Pebble und BIND. Bei Hetzner und
-  Cloudflare bleibt es bei der Prüfung von acme.sh.
+  erhöht ihn. Er steht als `Le_DNSSleep` im Erneuerungseintrag des Zertifikats:
+  die Erneuerung wartet so lange, wie beim Ausstellen galt.
 
-**Die Anbieter heißen so, wie das mitgelieferte acme.sh sie führt.** Hetzner
-ist `dns_hetznercloud` mit `HETZNER_TOKEN` (ein Token aus der Hetzner-Konsole,
-Lesen und Schreiben). Den früheren Hook `dns_hetzner` gibt es in acme.sh nicht
-mehr: ein Eintrag darunter speicherte scheinbar erfolgreich, und kein Hook galt
-danach als eingerichtet. `tests/haproxy/dns-credentials.test.ts` lässt deshalb
-eine echte Bash schreiben **und** erkennen und besteht darauf, dass der erkannte
-Hook der des Anbieters ist. Der Hetzner-Hook legt beim ersten Antrag selbst
-weitere `SAVED_*`-Zeilen ab (API-Adresse, TTL). Beim Entfernen gehen sie mit
-(`alsoSaved`), sonst gälte der Hook ohne Token weiter als eingerichtet. Ein
-eigener Nameserver ist `dns_nsupdate`, Infoblox `dns_infoblox`. Was die beiden
-anders machen, steht oben unter „Wildcards".
+**Hetzner ist `dns_hetznercloud`** mit `HETZNER_TOKEN` (ein Token aus der
+Hetzner-Konsole, Lesen und Schreiben). Die frühere DNS-Konsole mit `dns_hetzner` gibt es
+nicht mehr. Neben dem Token können weitere `SAVED_*`-Zeilen von acme.sh stehen (API-Adresse,
+TTL). Beim Entfernen gehen sie mit (`alsoSaved`).
+
+### Der ACME-Client: `lib/acme/`
+
+Bis 0.8 stellte acme.sh aus. Ein Shell-Skript, das sich selbst Kommandos merkt und seine
+Ausgabe als Text liefert, brauchte je Eigenheit eine Umgehung, und eine neue Fassung davon
+konnte das Ausstellen über Nacht kaputt machen. Seit 0.9 spricht Strix ACME (RFC 8555) selbst.
+
+| Datei | Was |
+|---|---|
+| `index.ts` | Einrichten, Konto anmelden, ausstellen. Der Einstieg für alles andere |
+| `client.ts` | Das Protokoll: signierte Anfragen, Konto, Antrag, Prüfungen, External Account Binding |
+| `csr.ts` | Der Zertifikatsantrag als DER |
+| `http.ts` | Die Anfragen, mit den eigenen Zertifizierungsstellen |
+| `http-challenge.ts` | HTTP-01: lauscht nur während einer Prüfung auf `127.0.0.1:8888`, dorthin leitet HAProxy |
+| `dns-challenge.ts` | DNS-01: TXT-Eintrag setzen, warten, entfernen, über die Anbieter aus `lib/dns/` |
+| `store.ts` | Konten, Schlüssel und Zertifikate auf der Platte |
+| `renew.ts` | Die tägliche Erneuerung |
+
+- **Das Ablageformat ist das von acme.sh geblieben**, im Ordner `/root/.acme.sh`: je
+  Zertifikat ein Ordner (`<domain>_ecc`, bei RSA ohne Endung) mit Schlüssel, Kette und
+  `<domain>.conf` mit `Le_…`-Zeilen, je Zertifizierungsstelle ein Konto unter `ca/`, dazu
+  `account.conf`. So braucht eine bestehende Installation keinen Umzug, wer auf eine ältere
+  Fassung zurückgeht, findet alles vor, und Sicherung und Abgleich tragen dieselben Dateien.
+  Der Pfad bleibt, weil das Compose-File auf dem Server steht und nicht im Abbild: dort ist
+  das Volume eingehängt.
+- **Bei Cloudflare und Hetzner fragt Strix die Nameserver der Zone**, jeden einzeln, bis alle
+  den TXT-Eintrag zeigen, höchstens fünf Minuten. Die Zertifizierungsstelle fragt dieselben,
+  und sieht einer den Eintrag noch nicht, ist die Prüfung gescheitert und nicht vertagt. Wer
+  dreimal nicht antwortet, zählt nicht. Ist keiner zu fragen (Port 53 gesperrt), wartet Strix
+  60 Sekunden.
+- **Ein Antrag nach dem anderen**, über alle Bündel von Next hinweg: zwei für dieselbe Domain
+  nähmen sich gegenseitig den TXT-Eintrag weg.
+- **Der Schlüssel ist P-384 und entsteht bei jeder Ausstellung neu.** Was als RSA angelegt
+  wurde, bleibt RSA.
+- **Kennt der Server das gemerkte Konto nicht mehr**, meldet Strix sich mit demselben
+  Schlüssel neu an und stellt den Antrag noch einmal.
+- **Erneuert wird nach zwei Dritteln der Laufzeit**, täglich um 03:17, mit denselben Domains,
+  beim selben Server, auf demselben Weg. Ein Fehler hält die übrigen nicht auf. Bei 90 Tagen
+  Laufzeit bleiben 30, an denen es jeden Tag wieder versucht wird. Nahm HAProxy ein erneuertes
+  Zertifikat nicht an, versucht der nächste Lauf nur das Einsetzen. Auf einem Folgeknoten
+  erneuert niemand, dort kommen die Zertifikate mit dem Abgleich.
+- **`node:https` und nicht `fetch`**, weil nur dort je Anfrage eine eigene
+  Zertifizierungsstelle gelten kann. Die Folge: ein Proxy aus der Umgebung gilt für den
+  ACME-Server nicht ([`betrieb.md`](betrieb.md), „Durch einen Proxy").
+
+**Geprüft** gegen Pebble und BIND mit `pnpm acme:verify` (Docker): HTTP-01, DNS-01 mit
+Wildcard, RSA, ein vergessenes Konto und External Account Binding. Ohne Docker prüfen
+`tests/acme/` das Lesen und Schreiben der Dateien und die Erneuerung.
 
 ### Ein Zertifikat ohne Ziel
 
@@ -1218,10 +1239,9 @@ Ziel dazu entsteht. Der Fall ist die Wildcard aus der Einrichtung:
 darunter findet es danach vor (`findCertificateFor`), statt ein eigenes zu
 beantragen.
 
-- **Derselbe Antrag, derselbe Deploy-Hook.** Es ist `issueAndDeploy`, wie beim
+- **Derselbe Antrag, dasselbe Ausrollen.** Es ist `issueAndDeploy`, wie beim
   Anlegen eines Ziels, nur ohne die Konfiguration: `haproxy.cfg` nennt kein
-  einzelnes Zertifikat, HAProxy lädt das Verzeichnis, und der Deploy-Hook lädt
-  neu. Auch hier wird erst nachgesehen und nur beantragt, was fehlt.
+  einzelnes Zertifikat, HAProxy lädt das Verzeichnis. Auch hier wird erst nachgesehen und nur beantragt, was fehlt.
 - **Ein abgekoppelter Lauf wie die anderen** (`action: 'certificate'`), mit
   Vorabprüfung (`precheckCertificate`), Schritten und einer Zeile in der
   Historie. In `serviceId` steht die Hauptdomain, in `domains` alle.
@@ -1244,9 +1264,9 @@ Zertifikat mit, auf der Zertifikatsseite (`POST /api/haproxy/certificates`) oder
 im letzten Schritt des Assistenten.
 
 - **Die Platte ist die Wahrheit, auch hier.** Ein hochgeladenes Zertifikat ist
-  eine PEM-Datei in `/etc/haproxy/certs`, die acme.sh nicht führt
+  eine PEM-Datei in `/etc/haproxy/certs`, die Strix nicht ausgestellt hat
   (`uploadedCertificates`: alles außer dem Platzhalter und den Dateien, die
-  `pemFileName` für ein ausgestelltes Zertifikat von acme.sh ergibt). Keine
+  `pemFileName` für ein ausgestelltes Zertifikat ergibt). Keine
   Collection, aus demselben Grund wie bei `haproxy.cfg`. Die Folge: eine Datei,
   die jemand von Hand dorthin gelegt hat, zählt als hochgeladen. Sie verhält sich
   genauso (niemand erneuert sie, ersetzt und entfernt wird sie auf der Seite),
@@ -1284,20 +1304,20 @@ im letzten Schritt des Assistenten.
   bisherige Datei für ein Ziel abgedeckt hat, muss das neue abdecken oder ein
   anderes Zertifikat (`strandedServices`), sonst stünde das Ziel nach dem
   Neuladen mit dem Platzhalter da. Abgelehnt wird auch ein Upload unter dem
-  Namen eines Zertifikats von acme.sh: die nächste Erneuerung schriebe darüber.
+  Namen eines selbst ausgestellten Zertifikats: die nächste Erneuerung schriebe darüber.
 - **Entfernen nur, wenn kein Ziel es braucht**, und „brauchen" heißt: eine
   Domain eines Ziels deckte danach kein anderes Zertifikat ab. Strenger als
   `certificateUsers`, weil es hier um einen Klick auf der Seite geht und nicht
   um das Ende eines Dienstes.
 - **Ein Ziel nimmt sein hochgeladenes Zertifikat nicht mit.** `deleteService`
   und der Wechsel der Hauptdomain in `updateService` lassen eine hochgeladene
-  Datei stehen und sagen es im Lauf. Vorher wurde eine PEM-Datei ohne Eintrag bei
-  acme.sh beim Löschen gelöscht: bei einem hochgeladenen Zertifikat wäre das ein
+  Datei stehen und sagen es im Lauf. Vorher wurde eine PEM-Datei ohne Erneuerungseintrag
+  beim Löschen gelöscht: bei einem hochgeladenen Zertifikat wäre das ein
   Verlust, den niemand von selbst wiederherstellt.
 - **`findCertificateFor` sieht nur gültige** (`uploadedCoverage`). Ein
   abgelaufenes hochgeladenes Zertifikat deckt nichts ab, sonst beantragte Strix
-  für die Domain nie wieder eins. Beantragt acme.sh dann eins mit derselben
-  Hauptdomain, schreibt der Deploy-Hook über die hochgeladene Datei; der Lauf
+  für die Domain nie wieder eins. Beantragt Strix dann eins mit derselben
+  Hauptdomain, ersetzt es die hochgeladene Datei; der Lauf
   sagt das.
 - **Erinnerung vor dem Ablauf**: das Ereignis `certificate_expiring` meldet ein
   hochgeladenes Zertifikat schon 30 Tage vorher (`UPLOAD_WARN_DAYS`, ACME: 14),
@@ -1309,8 +1329,8 @@ unter „Zertifikate, Ausstellung" oder im Assistenten): Strix beantragt dann ni
 `planChallenge` sagt für jede Domain „erst hochladen", und weil
 `assertIssuable` vorher nachsieht, geht ein Ziel genau dann, wenn ein
 vorhandenes Zertifikat es abdeckt. Der Dialog sagt das vor dem Speichern, mit
-dem Weg zur Zertifikatsseite. Was acme.sh schon führt, erneuert es weiter: die
-Erneuerung fragt diese Einstellung nicht.
+dem Weg zur Zertifikatsseite. Was schon ausgestellt ist, wird weiter erneuert:
+die Erneuerung fragt diese Einstellung nicht.
 
 ### Hinterlegte Zertifizierungsstellen: `lib/haproxy/backend-ca.ts`
 
@@ -1417,53 +1437,41 @@ eigenen Netz), wahlweise mit External Account Binding, und der Schalter „Diese
 ACME-Server erreicht Strix über HTTP (Port 80)". Eingestellt unter „Zertifikate, Ausstellung"
 oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`).
 
-- **Der Server geht als Wert in jeden Antrag** (`ChallengeChoice.acmeServer`,
-  `acme.sh --issue --server`). `acmeServer()` in `lib/acme.ts` ist nur noch die
-  Vorgabe (`STRIX_ACME_SERVER`, sonst Let's Encrypt); die Einstellung steht davor
+- **Der Server geht als Wert in jeden Antrag** (`ChallengeChoice.acmeServer`).
+  `acmeServer()` in `lib/acme/index.ts` ist nur noch die Vorgabe
+  (`STRIX_ACME_SERVER`, sonst Let's Encrypt); die Einstellung steht davor
   (`effectiveAcmeServer`). `provision.ts` liest die Einstellungen weiter nicht.
 - **Die Adresse ist eng geprüft** (`validateAcmeDirectory`): nur `https://`,
-  nur `[A-Za-z0-9._~:/-]`. Nicht wegen der Kommandozeile (das macht
-  `buildCommand` sicher), sondern weil acme.sh sie als `Le_API='…'` in den
-  Erneuerungseintrag jedes Zertifikats schreibt und bei jeder Erneuerung mit
-  `eval` liest. Ein Apostroph bräche nicht heute, sondern beim ersten
-  Erneuerungslauf.
-- **Gespeichert wird erst, wenn acme.sh ein Konto bei ihm hat**
+  nur `[A-Za-z0-9._~:/-]`. Sie steht als `Le_API='…'` im Erneuerungseintrag jedes
+  Zertifikats, und den liest eine ältere Fassung von Strix nach einem Rückschritt
+  noch als Shell-Text.
+- **Gespeichert wird erst, wenn Strix ein Konto bei ihm hat**
   (`registerAcmeAccount`). Eine falsche Adresse, ein Zertifikat des Servers, dem
-  acme.sh nicht vertraut, oder ein abgelehnter EAB-Schlüssel fallen beim
+  Strix nicht vertraut, oder ein abgelehnter EAB-Schlüssel fallen beim
   Speichern auf und nicht beim ersten Ziel in einem Lauf. Das ist der
   Rückabgleich dieser Einstellung.
-- **EAB: Strix ist Durchreiche und nicht Tresor**, wie bei den
-  DNS-Zugangsdaten. Gebraucht werden Key-ID und HMAC-Schlüssel genau einmal, bei
-  der Anmeldung; acme.sh legt sie danach selbst in der `ca.conf` dieses Servers
-  ab. In der Datenbank und im Protokoll steht keins von beiden, zurück an den
-  Browser geht nichts. **Der Schlüssel steht in keiner Kommandozeile**:
-  `registerAccountScript` liest die Werte von stdin, setzt sie als Argumente
-  und liest acme.sh mit `.` ein, statt es aufzurufen (acme.sh endet mit
-  `main "$@"`). Ein Aufruf `acme.sh --eab-hmac-key …` stünde in `ps`.
-  `tests/acme-server.test.ts` lässt eine echte Shell das mit einem falschen
-  acme.sh nachrechnen. Nicht zu verhindern ist, was acme.sh selbst tut: es
-  rechnet die Signatur mit `openssl dgst -mac HMAC -macopt hexkey:…` und gibt den
-  Schlüssel dafür für einen Augenblick als Argument an openssl. Der Container
-  gehört Strix allein; wer dort `ps` lesen kann, ist ohnehin root.
+- **EAB: der HMAC-Schlüssel wird nirgends abgelegt.** Gebraucht werden Key-ID und
+  Schlüssel genau einmal, bei der Anmeldung. Danach reicht der Schlüssel des Kontos.
+  In der Datenbank, im Protokoll und auf der Platte steht der HMAC-Schlüssel nicht,
+  zurück an den Browser geht nichts.
 - **Der HTTP-Schalter** gilt nur mit eigenem Server und nur intern: öffentlich
   ist HTTP-01 ohnehin der Weg. Typisch ist eine CA im selben Netz, die Strix über
   Port 80 erreicht wie Let's Encrypt einen öffentlichen Server. Wildcards gehen
   auch dann nur über DNS-01 (RFC 8555).
-- **Ein Wechsel ändert nur künftige Anträge.** acme.sh merkt sich den Server je
-  Zertifikat (`Le_API` im Erneuerungseintrag) und erneuert dort, auch wenn die
+- **Ein Wechsel ändert nur künftige Anträge.** Der Server steht je Zertifikat
+  im Erneuerungseintrag (`Le_API`), und erneuert wird dort, auch wenn die
   Einstellung längst auf einen anderen zeigt. Wer alle Zertifikate beim neuen
   Server will, muss sie neu ausstellen lassen; einen Knopf dafür gibt es nicht.
   Sonst laufen die alten beim bisherigen Server weiter, solange er erreichbar
   ist. Ist der alte Server weg, scheitert deren Erneuerung, und
   das Ereignis `certificate_renewal_failed` meldet es. Das steht auch auf der
   Seite „Zertifikate", Reiter „Ausstellung", neben dem Schalter.
-- **Vertrauen in die eigene CA** ist Sache des Abbilds: acme.sh spricht die
-  Directory-URL über HTTPS an, mit den Zertifikaten, denen der Strix-Container
-  vertraut. Eine CA, deren Wurzel dort fehlt, scheitert bei der Anmeldung mit
-  der Meldung von curl. Ein Feld dafür gibt es beim ACME-Server nicht. Die CA,
-  die bei den Zugangsdaten von Infoblox hinterlegt wird, landet allerdings im
-  selben Bestand (`TRUST_SYNC`, siehe „Wildcards"): stammt der ACME-Server von
-  derselben Stelle, vertraut acme.sh ihm damit auch.
+- **Vertrauen in die eigene CA**: den ACME-Server prüft Strix gegen die öffentlichen
+  Stellen, den Bestand des Containers und den Ordner `strix-trust` neben den
+  Zertifikaten (`lib/acme/http.ts`). Eine CA, deren Wurzel dort fehlt, scheitert bei
+  der Anmeldung. Ein Feld dafür gibt es beim ACME-Server nicht. Die CA, die bei den
+  Zugangsdaten von Infoblox hinterlegt wird, liegt allerdings in diesem Ordner:
+  stammt der ACME-Server von derselben Stelle, vertraut Strix ihm damit auch.
 
 ### Die Zertifikatsseite: `/reverse-proxy/zertifikate`
 
@@ -1472,9 +1480,9 @@ oder im Assistenten (`PUT /api/settings/certificates`, `/api/setup/certificates`
 „Hinterlegte Zertifizierungsstellen"). Der zweite lädt selbst und hat seinen
 eigenen Knopf „Hinterlegen"; „Hochladen" im Kopf der Seite gilt nur dem ersten.
 
-Im ersten Reiter: was acme.sh führt und was hochgeladen ist, mit den abgedeckten Domains, dem
-Erneuerungstermin oder Ablauf und den Diensten, die es benutzen. **Was acme.sh
-führt, entsteht und vergeht mit einem Dienst und lässt sich hier nur löschen,
+Im ersten Reiter: was Strix ausgestellt hat und was hochgeladen ist, mit den abgedeckten Domains, dem
+Erneuerungstermin oder Ablauf und den Diensten, die es benutzen. **Was ausgestellt
+ist, entsteht und vergeht mit einem Dienst und lässt sich hier nur löschen,
 wenn es niemand hält.** Ein gebrauchtes hier zu löschen hieße, dem
 Reverse-Proxy das PEM unter einer laufenden Domain wegzuziehen, und das fiele
 beim nächsten Start von HAProxy auf, nicht heute. **Hochgeladene entstehen
@@ -1514,13 +1522,13 @@ Für `certificateUsers` beim Löschen gilt das **nicht**: dort bleibt ein
 Zertifikat stehen, solange es einen übrig bleibenden Dienst auch nur abdeckt.
 Im Zweifel bleibt es stehen; die Seite dagegen soll zeigen, was ist.
 
-**Ein Zertifikat von acme.sh, das niemand hält, lässt sich hier löschen**
+**Ein ausgestelltes Zertifikat, das niemand hält, lässt sich hier löschen**
 (`DELETE /api/haproxy/certificates?domain=<Hauptdomain>`,
 `removeAcmeCertificate`, Knopf in der Zeile; ab zwei Kandidaten auch
 „Unbenutzte löschen", das dieselbe Route je Zertifikat nacheinander aufruft).
 Der Fall: ein Ziel ist gelöscht, sein Zertifikat blieb wegen einer Wildcard
-oder eines zweiten Ziels stehen, oder ein Antrag aus der Einrichtung kam nie
-durch. Automatisch aufgeräumt wird weiter nichts.
+oder eines zweiten Ziels stehen, oder ein Antrag ist übrig, der nie
+durchkam. Automatisch aufgeräumt wird weiter nichts.
 
 - **„Hält" ist beides** (`certificateKeepers` in `certs.ts`): ein Ziel bekommt
   es ausgeliefert („Benutzt von", `certificateUse`), **oder** es deckt eine
@@ -1540,28 +1548,21 @@ durch. Automatisch aufgeräumt wird weiter nichts.
   Seite kann ein neues Ziel genau dieses Zertifikat gefunden haben. Auch ein
   laufender „Erneut beantragen"-Lauf hält den Lock, das Löschen sieht danach
   das ausgestellte Zertifikat.
-- **Erst die Datei, dann acme.sh.** Eine ausgestellte PEM-Datei geht neben das
+- **Erst die Datei, dann der Eintrag.** Eine ausgestellte PEM-Datei geht neben das
   Verzeichnis (`strix-acme-old.pem.strix-previous`), dann `haproxy -c` und
-  Neuladen (`checkAndReload`, scheitert es, kommt sie zurück). Danach
-  `acme.sh --remove` und das Domainverzeichnis (`<domain>_ecc`, bei RSA ohne
-  Endung): `--remove` meldet nur ab und ließe den Schlüssel liegen. Die Datei
-  lässt sich zurücklegen, ein abgemeldeter Eintrag nicht. Scheitert acme.sh
-  danach, sagt die Meldung, dass die nächste Erneuerung die Datei wieder
-  anlegt. Ohne Datei (nie ausgestellt, nicht ausgerollt) wird nicht neu
-  geladen.
-- Protokoll: `haproxy_certificate_removed` wie bei einem hochgeladenen, im
-  Detail mit `acme.sh` davor.
+  Neuladen (`checkAndReload`, scheitert es, kommt sie zurück). Danach entfernt
+  `forgetCertificate` den Ordner des Zertifikats samt Schlüssel. Die Datei lässt
+  sich zurücklegen, ein vergessener Eintrag nicht. Ohne Datei (nie ausgestellt,
+  nicht ausgerollt) wird nicht neu geladen.
+- Protokoll: `haproxy_certificate_removed` wie bei einem hochgeladenen.
 
 **Ein nie ausgestellter Antrag lässt sich hier noch einmal stellen**
-(`POST /api/haproxy/certificates/issue`, Knopf in der Zeile). Der typische Fall
-ist die Wildcard aus der Einrichtung, die am DNS-Hook scheiterte: acme.sh
-behält den Eintrag, ein Zertifikat gibt es nicht, und jedes Ziel darunter
-bekommt ein eigenes. Einen Antrag ohne Ziel stellt sonst nur der Assistent,
-der Eintrag bliebe für immer ein Zertifikat, das es nicht gibt. Nur für
-Einträge ohne Ausstellungsdatum und nur mit deren Domains: Ausgestelltes
-erneuert acme.sh selbst, und beliebige Zertifikate ohne Ziel sind nicht der
-Zweck der Seite. Es ist derselbe Lauf wie aus dem Assistenten
-(`action: 'certificate'`).
+(`POST /api/haproxy/certificates/issue`, Knopf in der Zeile). Typisch ist
+die Wildcard aus der Einrichtung, deren Nachweis scheiterte: der Eintrag steht ohne
+Zertifikat in der Liste. Der Knopf gilt nur für
+Einträge ohne Ausstellungsdatum und nur mit deren Domains: Ausgestelltes erneuert
+Strix von selbst, und beliebige Zertifikate ohne Ziel sind nicht der Zweck der
+Seite. Es ist derselbe Lauf wie aus dem Assistenten (`action: 'certificate'`).
 
 **Ziele mit eigenem Zertifikat wechseln danach nicht von selbst auf die
 Wildcard**, und das ist Absicht: ihr Zertifikat ist gültig, wird erneuert, und
@@ -1570,8 +1571,8 @@ wenn sein eigenes Zertifikat abgeräumt wird; das macht Strix nicht ungefragt.
 Ein Ziel neu zu speichern ändert daran nichts (`certificateChanged`: gleiche
 Domains, kein Antrag).
 
-Eine eigene Route und kein Feld auf `/api/haproxy/services`, weil
-`acme.sh --list` über jedes Domainverzeichnis läuft: die Übersicht pollt im
+Eine eigene Route und kein Feld auf `/api/haproxy/services`, weil sie jedes
+Zertifikat von der Platte liest: die Übersicht pollt im
 Minutentakt, diese Seite alle zwei Minuten und nur, wenn sie offen ist.
 
 ### Was für alle Dienste gilt: `/reverse-proxy/einstellungen` und `/zugriff`
@@ -1580,7 +1581,7 @@ Minutentakt, diese Seite alle zwei Minuten und nur, wenn sie offen ist.
 „HAProxy" (`/reverse-proxy/einstellungen`: HTTPS, Grundkonfiguration, Fassungen)
 und „Zugriff" (`/zugriff`: Regeln mit Admin-IPs und Zugriffsschutz,
 Länder-Tabelle). „Zugriff" liegt nicht unter `/reverse-proxy/`: dort verdeckte es
-eine Gruppe, die so heißt. Die DNS-Zugangsdaten von acme.sh stehen unter
+eine Gruppe, die so heißt. Die DNS-Zugangsdaten für Zertifikate stehen unter
 „Zertifikate", Reiter „Ausstellung" (`AcmeCredentialsCard.tsx`). Der gewählte
 Reiter steht als `?bereich=` in der Adresse, alte Adressen leitet
 `next.config.ts` weiter; ein alter Link auf `#grundkonfiguration` öffnet den
@@ -1772,6 +1773,15 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   es diese Prüfung nicht: dort ist der Aufrufer eine Maschine.
 - **Der Abgleich mit der Grundkonfiguration** sieht den Block nicht
   (`managedIndexes` in `base-config-diff.ts`).
+- **Sperren geht auch aus der Statistik.** Das Fenster zu einer Adresse oder einem
+  Land (`TrafficSheet`) hat „Sperren" und „Zulassen" (`POST /api/haproxy/blocks` mit
+  `ip` oder `country` und `blocked`). Es ist dieselbe Liste und derselbe Vorgang wie
+  unter „Zugriff" (`patchProxySettings` mit `addBlockedIps`, `removeBlockedIps`,
+  `addBlockedCountries`, `removeBlockedCountries`), auch in der API und über MCP.
+  Ausgerechnet wird der Patch im Lock, gegen die Datei, wie sie dann ist: sonst nähme
+  eine Seite, die seit einer Stunde offen steht, die Sperren von inzwischen zurück.
+  Der Schutz vor dem eigenen Aussperren gilt auch hier. Ist eine Adresse über ihr Netz
+  gesperrt, hebt „Zulassen" den ganzen Eintrag auf, und das Fenster sagt es vorher.
 
 ### Abgleich mit der Grundkonfiguration: `lib/haproxy/base-config-diff.ts`
 
@@ -1971,6 +1981,70 @@ Kommando an die Shell, und ein einzelnes Argument fasst unter Linux 128 KB (ein
 gesperrter Eintrag trägt rund 1,6 KB mehr als ein offener). `lib/ssh.ts` gibt
 ein Kommando ab 64 KB deshalb als Datei an `bash` statt als Argument
 (`INLINE_LIMIT`).
+
+### Die Sperre auf Benutzer: `lib/haproxy/user-lock.ts`
+
+Die dritte Art: nur bestimmte Konten von Strix kommen durch (`userLock`, in der API
+`lockUsers`). Gedacht für alles, was einzelnen Menschen gehört, wo ein gemeinsames Passwort
+zu wenig ist, weil sich niemand daraus wieder herausnehmen lässt. Eine Art je Eintrag, wie
+bei der Passwortsperre, beides zusammen geht nicht.
+
+**Strix stellt aus, HAProxy prüft.** Nach der Anmeldung bekommt der Browser einen Cookie, den
+HAProxy bei jeder Anfrage selbst nachrechnet. Steht Strix still, bleiben Angemeldete drin.
+
+```
+cookie = strix_user=<konto>.<stand>|<bis>|<siegel>
+siegel = HMAC-SHA256(schlüssel, "<konto>.<stand>|<bis>|<ziel>")
+```
+
+- **`stand` hängt am Hash des Passworts.** In `haproxy.cfg` stehen die erlaubten Konten mit
+  ihrem heutigen Stand: ein neues Passwort oder ein entferntes Konto ändert die Zeile, und
+  jeder alte Cookie gilt nicht mehr. Sonst wäre eine Anmeldung sieben Tage lang nicht
+  zurückzunehmen.
+- **`ziel` steht im Siegel**, damit der Cookie einer Website keine andere öffnet. Jedes Ziel
+  bekommt den Cookie seiner Besucher mitgeschickt und könnte ihn sonst woanders benutzen.
+- **Ein Schlüssel je Datei**, in `haproxy.cfg`. An den Browser geht er nie
+  (`withoutLockSecret`), wie Hash und Cookie-Wert der Passwortsperre.
+- **Die Anmeldung läuft unter der Domain der Website** (`/.strix/anmelden`,
+  `/.strix/abmelden`), nicht unter der von Strix: die Oberfläche ist oft nur intern
+  erreichbar, die Besucher kommen von außen. Das Backend `strix_login` leitet diese zwei
+  Pfade an `/api/access/login` und `/api/access/logout` weiter. **Genaue Pfade, nie ein
+  Anfang:** hinter einem Anfang läge die ganze Oberfläche offen.
+- **Wer eine Seite aufruft, wird zur Anmeldung geschickt, alles andere bekommt 401.** Ein
+  Formular oder ein Programm könnte mit einer Umleitung nichts anfangen. Programme, die sich
+  nicht im Browser anmelden (Apps, Webhooks), kommen deshalb nicht durch.
+- **Die Sperre zählt nur vollständig** (`readUserLock`), wie die Passwortsperre: jede Regel
+  und die Weiche zur Anmeldung müssen so dastehen, wie das Modul sie schriebe, sonst ist der
+  Eintrag nur lesbar.
+- **Ist kein erlaubtes Konto übrig, bleibt die Sperre** und niemand kommt durch. In der Zeile
+  steht dann `|`, das Trennzeichen des Cookies, dem kein Feld gleichen kann. Eine Website, die
+  sich öffnet, weil ein Konto entfernt wurde, wäre das Gegenteil des Gewünschten.
+- **`--` vor den Kennungen** in der Regel: eine mit einem Strich am Anfang läse HAProxy sonst
+  als Option.
+- **Ein Aufrufer, der das Feld nicht kennt, ändert nichts** (`INHERIT_USERS`).
+- **HAProxy ab 2.4**, wie die Passwortsperre.
+
+**Angleichen an die Konten.** `syncAccess` läuft in `stageAndCheck` vor jeder Prüfung: jeder
+Vorgang am Proxy bringt die Datei nebenbei auf den Stand der Konten. Damit ein neues Passwort
+nicht auf den nächsten Vorgang warten muss, stößt `lib/haproxy/site-access-refresh.ts` einen
+an, kurz nach jeder Handlung an Konten und dazu alle fünf Minuten: `strix-admin
+reset-password` läuft am Server vorbei und meldet sich nicht. Die Fassung trägt die Ursache
+`users`. Auf einem Folgeknoten geschieht das nicht, dort kommt die Datei fertig vom
+Hauptknoten.
+
+**Die Anmeldung selbst** (`lib/auth/site-login.ts`, `site-access.ts`) nimmt dieselben Konten,
+Passwörter und zweiten Faktoren wie die Oberfläche, auch Konten der Art „Nur Websites"
+([`betrieb.md`](betrieb.md), „Zwei Arten von Konten"). Begrenzt sind 30 Versuche je Adresse und
+20 je Konto in 15 Minuten, mehr als an der Oberfläche, weil ein Büro sich eine Adresse teilt.
+Fehlschläge zählen in denselben Tageszähler je Konto wie dort (`login-guard.ts`): sonst bekäme
+ein Angreifer mit jeder Website neue Versuche. Zwischen Passwort und Code trägt der Browser
+einen versiegelten Zettel, der fünf Minuten gilt. Die Rücksprungadresse muss ein Pfad derselben
+Website sein (`safeReturn`). Im Protokoll stehen `login` und `login_failed` mit dem Namen der
+Website.
+
+**Geprüft** mit `pnpm haproxy:verify-access` (Docker: HAProxy 2.8, 3.0 und die mitgelieferte
+Fassung) und `tests/haproxy/user-lock.test.ts`. Wer die Regeln oder das Siegel ändert, lässt
+beides laufen: rechnen Strix und HAProxy verschieden, kommt niemand mehr hinein.
 
 ### Die Fehlerseiten
 
@@ -2626,8 +2700,8 @@ gehört (siehe [`betrieb.md`](betrieb.md)): eine Zeile in `haproxy_runs`, ein Ei
   das fertige Ergebnis — ein Fortschritt, der erst am Schluss erscheint, ist
   keiner. Und der abgebrochene Lauf hätte nichts, woran man sähe, wie weit er kam.
 - **Was sich ohne Schreiben prüfen lässt, bleibt synchron** (`precheck*`):
-  belegte Dienst-ID, fremde Domain, nicht bearbeitbarer Eintrag, fehlendes
-  acme.sh. Ein Formular, das sich schließt und eine Minute später in der
+  belegte Dienst-ID, fremde Domain, nicht bearbeitbarer Eintrag, fehlende
+  DNS-Zugangsdaten. Ein Formular, das sich schließt und eine Minute später in der
   Historie „Dienst-ID bereits vergeben" hinterlässt, hat die Eingabe weggeworfen,
   statt sie zu bemängeln. Der Preis ist eine zweite Probe je Vorgang: der
   Lauf probt innerhalb des Locks noch einmal, weil die Antwort auf „ist die
@@ -2677,8 +2751,7 @@ Anleitung für den Aufrufer samt Feldern und Beispielclient steht in
 dort eine Route anfasst (Abschnitt „Für den, der die Routen ändert").
 
 **Der Baum bildet den Dialog vollständig ab, mit einer Ausnahme**: die
-DNS-Zugangsdaten für Wildcards. Sie legen einen fremden API-Token in die
-Konfiguration von acme.sh, und acme.sh kennt je Variable genau einen Wert — der
+DNS-Zugangsdaten für Wildcards. Je Anbieter gibt es genau einen Zugang, der
 Grund steht unter
 „Wildcards" weiter oben und gilt für einen Aufruf genauso wie für einen Klick.
 
@@ -2776,7 +2849,7 @@ hängen an der Datei auf der Maschine: eine Domain, die schon ein Eintrag
 bedient (`findDomainConflict`, dieselbe Prüfung wie `addService`), ein Port,
 den die Datei bindet (`bindConflict`) oder auf dem schon etwas lauscht
 (`checkStreamPort`), fehlende DNS-Zugangsdaten für eine Wildcard oder eine
-interne Installation (`planChallenge`), fehlendes acme.sh. Zustände:
+interne Installation (`planChallenge`). Zustände:
 übernehmbar, Konflikt, hier nicht möglich, nicht übernehmbar. Die Kennung zeigt
 die Vorschau als voraussichtlich; fest wird sie im Lauf (`assignServiceId`).
 

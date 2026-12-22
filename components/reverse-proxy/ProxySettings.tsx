@@ -65,7 +65,7 @@ const PAGES: Record<SettingsPageKey, { title: string; note: string; path: string
     areas: [
       { key: 'fassungen', label: msgid('Fassungen'), icon: FileClock },
       { key: 'grundkonfiguration', label: msgid('Grundkonfiguration'), icon: FileCog },
-      { key: 'https', label: msgid('HTTPS'), icon: ShieldCheck },
+      { key: 'https', label: msgid('Globale Einstellungen'), icon: ShieldCheck },
     ],
   },
   access: {
@@ -391,7 +391,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                                 <ShieldCheck size={17} />
                               </span>
                               <div>
-                                <div className="form-section-title">{t('HTTPS-Einstellungen')}</div>
+                                <div className="form-section-title">{t('Globale Einstellungen')}</div>
                                 <div className="form-section-sub">
                                   {rich(
                                     'Einstellungen, die auf diesem Reverse-Proxy für alle Ziele gelten.',

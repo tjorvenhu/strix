@@ -878,6 +878,9 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 
 .form-wizard-bar.is-done { background: var(--accent); }
 
+/* Auf dem Handy reicht „Weiter“: drei Knöpfe teilen sich die Zeile. */
+.form-wizard-short { display: none; }
+
 .form-wizard-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
 
 /* Die kurze Maske: ein Ziel in zwei Feldern. */
@@ -936,6 +939,10 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   .form-wizard-actions > .btn { flex: 1 1 0; min-width: 0; justify-content: center; padding-inline: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .form-wizard-bar { width: 1.5rem; }
+
+  .form-wizard-long { display: none; }
+
+  .form-wizard-short { display: inline; }
 }
 
 /* Der Name des Dings neben dem Titel, statt in ihm. „Ziel bearbeiten ·

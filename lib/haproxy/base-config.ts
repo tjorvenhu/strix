@@ -69,7 +69,7 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '# HAProxy, verwaltet von Strix.',
     '#',
     '# Die Datei darf von Hand geändert werden. Strix schreibt nur zwischen seine',
-    '# Marker (BEGIN AUTO und END AUTO), in den Block der globalen HTTPS-Einstellungen',
+    '# Marker (BEGIN AUTO und END AUTO), in den Block der globalen Globale Einstellungen',
     '# und die Zeile "acl admin_ips". Alles andere bleibt, wie es ist.',
     '',
     'global',

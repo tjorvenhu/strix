@@ -2,12 +2,12 @@
  * Anfragen an den ACME-Server. Über `node:https` und nicht `fetch`: ein eigener Server im
  * Netz hat oft ein Zertifikat einer eigenen Stelle, und welchen Stellen eine Anfrage traut,
  * lässt sich bei `fetch` nicht je Anfrage sagen. Vertraut wird den Stellen von Node, denen
- * des Containers und den hinterlegten (`TRUST_DIR`).
+ * des Containers und den hinterlegten (`TRUST_DIR`). Ein Proxy aus der Umgebung gilt.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { request } from 'node:https';
+import { Agent, request } from 'node:https';
 import { getCACertificates } from 'node:tls';
 import { TRUST_DIR } from '../haproxy/dns-credentials';
 
@@ -34,12 +34,16 @@ function trusted(): string[] {
   return [...getCACertificates('default'), ...getCACertificates('system'), ...own];
 }
 
+// `HTTPS_PROXY` und `NO_PROXY` gelten auch hier: in manchen Firmennetzen führt kein anderer Weg hinaus.
+const agent = new Agent({ proxyEnv: process.env });
+
 export const httpsTransport: AcmeTransport = (url, { method, body }) =>
   new Promise((resolve, reject) => {
     const req = request(
       url,
       {
         method,
+        agent,
         ca: trusted(),
         timeout: TIMEOUT_MS,
         headers: {

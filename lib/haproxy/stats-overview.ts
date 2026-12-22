@@ -9,10 +9,16 @@
  * (`app/api/haproxy/stats`) und vom MCP-Server.
  */
 
+import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import { readHaproxyMetrics } from './stats-collect';
 import { proxyServers } from './internal';
 import { bucketMs, bucketise, foldInBackends, sumUp, type Point } from './stats-series';
 import { liveStats, LIVE_WINDOW_MINUTES, type LiveStats } from './stats-live';
+
+/** Abschnitte, die Strix selbst braucht und die kein Ziel sind. Auch unter früheren Namen: die Zahlen bleiben 14 Tage. */
+const OWN_SECTIONS = new RegExp(
+  `^(default_404|acme_challenge|(${['strix', ...OLD_NAMES.map(({ name }) => name)].join('|')})_(bans|watch|caught|login))$`
+);
 
 export interface StatsOverview {
   hours: number;
@@ -90,6 +96,7 @@ export async function readStatsOverview(options: {
     samples: series.length,
     totals: sumUp(series),
     services: [...seen.values()]
+      .filter((service) => !OWN_SECTIONS.test(service.scope))
       .map((entry) => ({ ...entry, serverName: names.get(entry.serverId) ?? '—' }))
       .sort((a, b) => b.requests - a.requests),
     proxies: servers.map((server) => ({ $id: server.$id, name: server.name })),

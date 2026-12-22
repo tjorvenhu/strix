@@ -22,7 +22,7 @@ hier, die Tabelle dort sagt, welche.
 | `GET /system/haproxy` | der Container von HAProxy; `?logs=1` samt 200 Zeilen Ausgabe |
 | `POST /system/haproxy` | `{ "action": "restart" }`: Neustart, Antwort mit dem Zustand danach |
 | `GET /updates` | Stand je Bestandteil, letzte Läufe, Schalter; `?check=1` prüft vorher |
-| `POST /updates/<component>` | Update von `haproxy`, `strix` oder `acme` → `{ runId }` |
+| `POST /updates/<component>` | Update von `haproxy` oder `strix` → `{ runId }` |
 | `GET /updates/runs/<id>` | Stand eines Update-Laufs: `status`, `steps`, `log` |
 | `GET /backup` | Einstellungen, Läufe, Archive im Ordner. `settings.encrypted` sagt, ob mit einem Sicherungsschlüssel verschlüsselt wird |
 | `PATCH /backup` | Teil-Patch: `enabled`, `hostPath`, `time`, `keep`. Den Sicherungsschlüssel ändert er nicht |
@@ -32,7 +32,7 @@ hier, die Tabelle dort sagt, welche.
 | `POST /sync` | „Jetzt abgleichen", nur auf einem Hauptknoten → `{ runId }` |
 | `GET /sync/runs/<id>` | Stand eines Laufs des Abgleichs |
 | `GET /settings` | `{ settings, notifications }`, ohne SMTP-Passwort (`smtpPassSet`) |
-| `PATCH /settings` | Teil-Patch wie `/api/settings`, ohne `publicUrl`, `smtpPass` und den SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`). Dazu gehört `dnsWait`: Sekunden, die acme.sh bei DNS-01 über `dns_nsupdate` oder `dns_infoblox` nach dem TXT-Eintrag wartet (5 bis 900). Und `experimental`: `false` nimmt alle Schutzregeln samt Bot-Prüfung aus HAProxy und hebt ihre Einstellungen auf, `true` bringt sie zurück ([`schutzregeln.md`](schutzregeln.md#experimentell)). Antwort `{ settings, acme, runId }`; `runId` ist der Lauf am Reverse-Proxy (`GET /haproxy/runs/<id>`), `null`, wenn dort nichts zu ändern ist |
+| `PATCH /settings` | Teil-Patch wie `/api/settings`, ohne `publicUrl`, `smtpPass` und den SMTP-Server (`smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUser`). Dazu gehört `dnsWait`: Sekunden, die Strix bei DNS-01 über `dns_nsupdate` oder `dns_infoblox` nach dem TXT-Eintrag wartet (5 bis 900). Und `experimental`: `false` nimmt alle Schutzregeln samt Bot-Prüfung aus HAProxy und hebt ihre Einstellungen auf, `true` bringt sie zurück ([`schutzregeln.md`](schutzregeln.md#experimentell)). Antwort `{ settings, acme, runId }`; `runId` ist der Lauf am Reverse-Proxy (`GET /haproxy/runs/<id>`), `null`, wenn dort nichts zu ändern ist |
 | `PUT /settings/certificates` | `source`, `acmeDirectory`, `httpReachable`, ohne EAB-Schlüssel |
 | `GET /settings/address?domain=` | Prüfung einer neuen Adresse für Strix, nur lesend |
 | `POST /mail/test` | `{ "to": "…" }`: Testmail, fünf je zehn Minuten und Key |
@@ -47,7 +47,7 @@ hier, die Tabelle dort sagt, welche.
 | `POST /haproxy/base-config` | `{ "ids": [...] }` übernehmen, synchron mit Schritten |
 | `GET /haproxy/error-pages` | Fehlerseiten und ihr Stand zum gespeicherten Design |
 | `POST /haproxy/error-pages` | im gespeicherten Design neu schreiben, synchron |
-| `DELETE /haproxy/certificates?domain=` | ein Zertifikat von acme.sh entfernen, das kein Ziel hält |
+| `DELETE /haproxy/certificates?domain=` | ein ausgestelltes Zertifikat entfernen, das kein Ziel hält |
 | `POST /haproxy/certificates/issue` | `{ "mainDomain": "…" }`: nie ausgestellten Antrag erneut stellen → `{ runId }` |
 | `GET /haproxy/certificate-authorities` | hinterlegte Zertifizierungsstellen für die Prüfung der Ziele, samt „benutzt von" |
 | `POST /haproxy/certificate-authorities` | `{ "name": "…", "certificate": "PEM", "replace"?: true }`: hinterlegen oder ersetzen, synchron |
@@ -200,7 +200,7 @@ Die Gründe stehen in [`mcp.md`](mcp.md), „Was es bewusst nicht gibt". Kurz:
   bekäme das gespeicherte Passwort bei der nächsten Anmeldung dort und die
   Mails zum Zurücksetzen eines Passworts, also ein Konto.
 - `PUT /settings/certificates` lehnt `eabKeyId` und `eabHmacKey` ab.
-- `DELETE /haproxy/certificates` nimmt nur `?domain=` (acme.sh), kein
+- `DELETE /haproxy/certificates` nimmt nur `?domain=` (ausgestellt), kein
   hochgeladenes Zertifikat: Hochladen geht nur in der Oberfläche.
 - `GET /settings/address` prüft nur. Den Stand eines laufenden Umzugs liest
   die API nicht: wer ihn liest, gibt das alte Ziel zum Entfernen frei

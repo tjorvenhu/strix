@@ -236,13 +236,17 @@ export function listCertificates(): StoredCertificate[] {
   return found;
 }
 
-export interface NewCertificate {
+/** Was zu einem Antrag gehört und bei der Erneuerung wieder gebraucht wird. */
+export interface CertificateRequest {
   mainDomain: string;
   domains: readonly string[];
   keyLength: string;
   server: string;
   hook: string | null;
   wait: number | null;
+}
+
+export interface NewCertificate extends CertificateRequest {
   key: KeyObject;
   /** Die Kette als PEM, das eigene Zertifikat zuerst. */
   chain: string;
@@ -265,6 +269,29 @@ export function certificateDir(mainDomain: string, keyLength: string | null): st
   return path.join(/*turbopackIgnore: true*/ ACME_HOME, `${mainDomain}${ecc ? '_ecc' : ''}`);
 }
 
+function requestLines(input: CertificateRequest): Record<string, string | null> {
+  return {
+    Le_Domain: input.mainDomain,
+    Le_Alt: input.domains.slice(1).join(',') || 'no',
+    Le_Webroot: input.hook ?? 'no',
+    Le_HTTPPort: input.hook ? null : '8888',
+    Le_DNSSleep: input.wait === null ? null : String(input.wait),
+    Le_API: directoryUrl(input.server),
+    Le_Keylength: input.keyLength,
+  };
+}
+
+/**
+ * Den Antrag festhalten, bevor er gestellt wird: scheitert er, steht er ohne Zertifikat in der
+ * Liste und lässt sich dort noch einmal stellen. Ein Zertifikat, das es schon gibt, bleibt.
+ */
+export function rememberRequest(input: CertificateRequest): void {
+  const conf = confFile(certificateDir(input.mainDomain, input.keyLength), input.mainDomain);
+  const text = read(conf);
+  if (parseConf(text).get('Le_CertCreateTimeStr')) return;
+  writePrivate(conf, patchConf(text, requestLines(input)));
+}
+
 export function saveCertificate(input: NewCertificate): void {
   const dir = certificateDir(input.mainDomain, input.keyLength);
   const blocks = input.chain.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
@@ -283,13 +310,7 @@ export function saveCertificate(input: NewCertificate): void {
   writePrivate(
     conf,
     patchConf(read(conf), {
-      Le_Domain: input.mainDomain,
-      Le_Alt: input.domains.slice(1).join(',') || 'no',
-      Le_Webroot: input.hook ?? 'no',
-      Le_HTTPPort: input.hook ? null : '8888',
-      Le_DNSSleep: input.wait === null ? null : String(input.wait),
-      Le_API: input.server.startsWith('https://') ? input.server : directoryUrl(input.server),
-      Le_Keylength: input.keyLength,
+      ...requestLines(input),
       Le_CertCreateTime: epoch(now),
       Le_CertCreateTimeStr: stamp(now),
       Le_NextRenewTime: epoch(renew),

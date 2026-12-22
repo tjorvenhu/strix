@@ -55,7 +55,7 @@ Fassung unter `/etc/haproxy` anlegt, geht damit von selbst mit.
 | Ordner | Was mitgeht | Was nicht, und warum |
 |---|---|---|
 | `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.strix-previous` und `.strix-original`), `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/` (samt Sperrlisten), jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.strix-new` (vorläufige Dateien), `*.strix-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.strix-*` (Ordner von Zurückspielen und Abgleich) |
-| `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei eines DNS-Hooks | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/` (das Programm installiert und aktualisiert jeder Knoten selbst, und Strix führt es als root aus), `http.header` |
+| `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei, `strix-trust/` | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/`, `http.header`: Reste des Programms, das bis 0.8 ausstellte. Ausführbares nimmt kein Knoten von einem anderen an |
 
 Verweise und Sonderdateien (Sockets) gehen nie mit. Was übergangen wurde,
 steht als Hinweis am Folgeknoten.
@@ -72,7 +72,7 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 
 | Was | Was mitgeht | Was je Knoten bleibt |
 |---|---|---|
-| Konten | Benutzer, Passwort-Hash, zweiter Faktor (TOTP), Passkeys | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
+| Konten | Benutzer, ihre Art („Verwaltet Strix“ oder „Nur Websites“), Passwort-Hash, zweiter Faktor (TOTP), Passkeys | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
 | Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Strix, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails, der Schalter „Experimentelle Funktionen“ samt aufgehobenen Schutzregeln (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
 | Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
@@ -81,6 +81,15 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 **Der Schalter für Experimentelles geht mit der Datei.** In `haproxy.cfg` stehen die
 Schutzregeln nur, solange er an ist. Käme nur eines von beiden an, sagte die
 Oberfläche des Folgeknotens etwas anderes, als sein HAProxy tut.
+
+**Die Art eines Kontos darf unterwegs nie verloren gehen** (`SyncUser.role`): ein Konto, das
+nur Websites öffnen soll, käme sonst auf dem Folgeknoten in die Oberfläche. Beim Einsetzen
+kommen deshalb zuerst die Einschränkungen, dann die Konten, zuletzt die Aufhebungen.
+
+**Eine Anmeldung vor einer Website gilt auf beiden Knoten**
+([`reverse-proxy.md`](reverse-proxy.md), „Die Sperre auf Benutzer“): Schlüssel und erlaubte
+Konten stehen in `haproxy.cfg`, die Kennungen der Konten sind dieselben. Angeglichen wird die
+Datei nur auf dem Hauptknoten.
 
 **Geheimnisse gehen im Klartext in das Paket.** Was verschlüsselt in der
 Datenbank liegt (TOTP-Geheimnis, Zugang einer Zone oder eines Kanals,
@@ -162,8 +171,8 @@ Zwei Arten von Anfragen: `status` (die Auskunft, `NodeReport`) und `apply`
 
 **Der Datenteil wird geprüft wie die Dateien** (`parseSyncData`): jede Zeile
 auf ihre Form, kein Zugang und kein Passkey ohne sein Konto, nichts doppelt,
-und was die Typen nicht nennen, fällt weg. Ein Datenteil ohne Konto oder ohne
-ein Konto mit Passwort lehnt das ganze Paket ab: der Folgeknoten ließe sich
+und was die Typen nicht nennen, fällt weg. Ein Datenteil ohne ein
+Konto mit Passwort, das Strix verwaltet, lehnt das ganze Paket ab: der Folgeknoten ließe sich
 danach nicht mehr bedienen. Die Einstellungen gehen beim Einsetzen durch
 dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
 
@@ -215,7 +224,7 @@ Abgleich.
 Er ändert nichts an dem, was der Abgleich überschreibt: Ziele,
 TCP-Weiterleitungen, Gruppen, Einstellungen des Proxys, Zertifikate (ausstellen,
 hochladen, entfernen), Fehlerseiten, Grundkonfiguration, Import,
-DNS-Zugangsdaten von acme.sh.
+DNS-Zugangsdaten für Zertifikate.
 
 Ebenso nichts aus dem Datenteil (`assertDataWritable`): Konten anlegen und
 entfernen, Passwort ändern oder zurücksetzen, zweiten Faktor und Passkeys
@@ -247,8 +256,8 @@ dort mit Grund: den Stand einsetzen und nach einem Update die Dateien einer
 älteren Fassung umstellen ([`betrieb.md`](betrieb.md#installationen-von-vor-der-umbenennung)).
 Still ausgelassen werden das Nachziehen der Länderlisten und das tägliche Holen
 der Sperrlisten (beide kommen mit dem Abgleich), das Nachziehen der Fehlerseiten
-beim Start, die Anmeldung einer eigenen Adresse bei acme.sh und **die tägliche Erneuerung**
-(`acme.sh --cron`): erneuert wird nur auf dem Hauptknoten.
+beim Start, das Konto bei der Zertifizierungsstelle, das Angleichen der Websites an die
+Konten und **die tägliche Erneuerung**: erneuert wird nur auf dem Hauptknoten.
 
 Updates, Sicherung, Benutzer, Benachrichtigungen, Statistik und Logs bleiben je
 Knoten bedienbar. Über den Seiten des Proxys steht ein Hinweis
@@ -263,8 +272,8 @@ Knoten bedienbar. Über den Seiten des Proxys steht ein Hinweis
   es keine Sperre, die jeder Weg nimmt, aber jede Handlung schreibt eine Zeile
   ins Protokoll: `logAudit` stößt an, wenn der Bereich der Handlung zu den
   abgeglichenen gehört (Konten, Einstellungen, DNS, API-Keys).
-- **Nach dem täglichen Lauf von acme.sh**: eine Erneuerung über den
-  Deploy-Hook geht an keiner Sperre vorbei.
+- **Nach der täglichen Erneuerung**: sie setzt über `withProxyLock` ein
+  (`deployRenewed`) und stößt damit an wie jeder andere Vorgang.
 - **Alle fünf Minuten** (Scheduler).
 - **„Jetzt abgleichen"** (Seite, `POST /api/internal/sync`, `start_sync`).
 
@@ -314,7 +323,7 @@ Bleibt er länger weg:
 
 1. Auf dem Folgeknoten „Abgleich", „Rolle": **Hauptknoten** (oder „Einzeln").
    Ab dann wird dort geändert, und die tägliche Erneuerung läuft dort. Konto
-   und Erneuerungseinträge von acme.sh hat er aus dem Abgleich.
+   bei der Zertifizierungsstelle und Erneuerungseinträge hat er aus dem Abgleich.
 2. Konten, Einstellungen, DNS-Zonen und API-Keys sind die des bisherigen
    Hauptknotens. Je Knoten eingestellt sind Updates und Sicherung: dort
    nachsehen. Wer einen zweiten Faktor hat, erzeugt unter „Konto" neue
@@ -391,11 +400,11 @@ vrrp_instance Strix {
   stellt jeder Knoten für sich ein.
 - **Angemeldet ist man je Knoten.** Wechselt die gemeinsame Adresse den
   Knoten, meldet man sich neu an: das Konto ist dasselbe, die Sitzung nicht.
-- **Beide Knoten brauchen dieselbe Fassung des Abgleichs.** Mit den Kanälen der
-  Benachrichtigungen ist sie 3 (`SYNC_PROTOCOL`): bis beide Knoten aktualisiert sind, lehnt der
+- **Beide Knoten brauchen dieselbe Fassung des Abgleichs.** Seit Konten eine
+  Art haben, ist sie 4 (`SYNC_PROTOCOL`): ein älterer Knoten überläse die Art. Bis beide Knoten aktualisiert sind, lehnt der
   Folgeknoten ab, und der Hauptknoten meldet das als gescheiterten Abgleich.
 - **HTTP-01 nur dort, wo die Adresse gerade liegt.** Let's Encrypt erreicht
-  den Knoten, der die gemeinsame Adresse hält. acme.sh antwortet auf dem
+  den Knoten, der die gemeinsame Adresse hält. Die Antwort gibt der
   Hauptknoten. Hält der Folgeknoten die Adresse, scheitern Anträge und
   Erneuerungen über HTTP-01, bis sie zurück ist oder er befördert wurde.
   DNS-01 hängt nicht daran.

@@ -15,7 +15,7 @@ experimentell: ein Schalter nimmt es auf einmal weg (siehe „Experimentell").
 - Ein Block unter `# Schutzregeln` im HTTPS-Frontend, hinter dem Zugriffsschutz. Er zählt
   beim Lesen nur, wenn er neu geschrieben Zeile für Zeile so dasteht (`parseShield`).
   Sonst gilt er als von Hand geändert, wirkt weiter und wird nicht angefasst, bis jemand
-  auf der Seite „Block ersetzen“ wählt (`replace: true`).
+  auf der Seite „Neu schreiben“ wählt (`replace: true`).
 - Bis zu drei Backends, die nur eine `stick-table` tragen: `strix_bans` für die Treffer der
   Angriffsmuster, `strix_watch` und `strix_caught` für auffälliges Verhalten. Jedes steht nur
   da, solange es gebraucht wird.
@@ -43,7 +43,8 @@ Variablen `txn.strix_*`.
 Sie ist nicht beliebig (`shieldLines`):
 
 1. **Die ACL der freien Pfade**, immer. Eine Bedingung auf eine unbekannte ACL lehnt
-   HAProxy ab.
+   HAProxy ab. Freie Adressen sind eine zweite Zeile mit demselben Namen, und nur, wenn es
+   welche gibt: sonst gälte jeder Block von vor dieser Zeile als von Hand geändert.
 2. **Alle Gründe, dann ein Vermerk, dann die Absagen.** Nach einer Absage liest HAProxy
    nicht weiter, der Grund käme nicht mehr ins Log. Es gibt ein Feld für alle Gründe
    (`txn.strix_why`, im Log `{liste}`, `{muster}` oder `{sperre}`): jede eigene
@@ -73,6 +74,10 @@ Gesucht wird im dekodierten Pfad, in den Parametern und im User-Agent
 - **Pfade ohne Prüfung** gelten für alle Regeln dieser Seite. `/.well-known/` ist immer frei.
   Eine Sperre auf Zeit gilt trotzdem überall: wer gesperrt ist, bekommt auch dort 403.
   Admin-IPs sind von allem ausgenommen.
+- **Adressen ohne Prüfung** (`freeIps`, Adressen und Netze, höchstens 50) gelten genauso für
+  alle Regeln dieser Seite, aber nur für sie. Gedacht für einen Dienst, der von außen zugreift
+  und wie ein Angreifer aussieht, ohne ihn zur Admin-IP zu machen: die käme auch durch
+  Ländersperre, Ratenbegrenzung und jede Website, die nur für Admin-IPs offen ist.
 
 ## Sperren auf Zeit
 
@@ -105,7 +110,9 @@ Vorschlag so hoch.
 etwas abschickt (`POST`) oder ein Passwort mitträgt (`Authorization: Basic`). Ein 401 auf ein
 gewöhnliches `GET` zählt nicht: das ist meist eine App, die noch nicht angemeldet ist.
 Anwendungen, die ein falsches Passwort mit 200 beantworten, erkennt die Prüfung nicht.
-HAProxys eigene Antworten zählen auch nicht, weil `http-response` nur Antworten der Ziele
+Falsche Passwörter an der Anmeldung vor einer Website
+([`reverse-proxy.md`](reverse-proxy.md), „Die Sperre auf Benutzer“) zählen mit.
+HAProxys eigene Antworten zählen nicht, weil `http-response` nur Antworten der Ziele
 sieht. Die Passwortsperre von Strix zählt ihre Fehlversuche selbst.
 
 **Warum zwei Tabellen.** `strix_watch` führt jede Adresse mit ihren Zählern, und jede Anfrage
@@ -197,6 +204,28 @@ nach, ohne sich etwas zu merken:
 nicht kann: einen Angreifer aufhalten, der einen echten Browser fernsteuert. Suchmaschinen
 kommen nicht durch, das sagt die Oberfläche an beiden Schaltern.
 
+## Warum jemand abgewiesen wurde: `lib/haproxy/rejections.ts`
+
+Der Reiter „Abgewiesen" zeigt je Adresse und Grund eine Zeile, aus den letzten 20.000 Zeilen
+des Logs, höchstens 200 (`GET /api/haproxy/shield/rejections`, `rejections-read.ts`). Ohne ihn
+lässt sich eine Beschwerde („ich komme nicht mehr drauf") nur mit dem Log und der
+Konfiguration nebeneinander klären. Dieselben Gründe stehen in der Statistik bei den letzten
+Anfragen.
+
+- **Der Grund ist zusammengesetzt, nicht abgelesen.** HAProxy vermerkt ihn nur bei den
+  Schutzregeln (`{liste}`, `{muster}`, `{sperre}`). Alles andere ergibt sich aus dem Ende der
+  Sitzung (`P`: eine Regel lehnte ab, `L`: HAProxy antwortete selbst, `S`: das Ziel) und dem,
+  was heute eingestellt ist. Wurde seither umgestellt, nennt die Zeile, was heute zutrifft.
+- **Was die Anwendung selbst ablehnte, ein ausgefallenes Ziel, eine unbekannte Domain und eine
+  fehlende Anmeldung stehen nicht dabei**: das war niemand, der abgewehrt werden sollte.
+- **Von dort geht es in einem Schritt zur Ausnahme.** Bei Angriffsmuster, Sperrliste, Sperre
+  auf Zeit und Bot-Prüfung nimmt „Ausnahme anlegen" den Pfad oder die Adresse aus
+  (`POST /api/haproxy/shield/exceptions`, dahinter `addFreePaths` und `addFreeIps`). Bei einer
+  gesperrten Adresse oder einem gesperrten Land hebt „Zulassen" die Sperre auf
+  (`POST /api/haproxy/blocks`). Zu den übrigen Gründen gibt es hier nichts zu tun.
+- **Eine Ausnahme beendet auch eine laufende Sperre auf Zeit.** Der Vorgang lädt HAProxy neu,
+  und die Tabellen beginnen leer.
+
 ## Experimentell
 
 Experimentell ist, was auch jemanden aussperren kann, der nichts Böses will. Das gilt für
@@ -239,5 +268,5 @@ eine Sperrliste nur trifft, wer daraufsteht, und ob in der Pause jeder durchkomm
 `shieldLines`, `PROBE_PATTERNS` oder `bot-page.ts` ändert, lässt es laufen.
 
 Ohne Docker: `tests/haproxy/shield.test.ts` (Schreiben und Zurücklesen),
-`blocklists.test.ts` (was eine Quelle liefern darf) und `experimental.test.ts` (der Schalter
+`rejections.test.ts` (die Gründe), `blocklists.test.ts` (was eine Quelle liefern darf) und `experimental.test.ts` (der Schalter
 und sein Rückweg).

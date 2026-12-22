@@ -124,7 +124,7 @@ das nähme auf einem Reverse-Proxy fremde Domains offline.
 
 Was sich **ohne** Schreibvorgang beantworten lässt, kommt dagegen sofort als
 Fehler zurück und landet gar nicht erst in einem Lauf: belegte Dienst-ID, fremde
-Domain, fehlendes acme.sh, Wildcard ohne DNS-Hook. Ein Aufruf, der mit einer
+Domain, fehlende Einrichtung für Zertifikate, Wildcard ohne DNS-Hook. Ein Aufruf, der mit einer
 Lauf-ID antwortet und eine Minute später „Dienst-ID bereits vergeben" in die
 Historie schreibt, zwänge dich, den Fehlerfall aus einem Protokolltext zu lesen.
 
@@ -150,8 +150,8 @@ Alle unter `/api/internal/haproxy/`.
 | `POST /versions/<id>/restore` | eine Fassung zurückholen → `{ runId }` |
 | `GET`/`POST`/`DELETE /scopes` | Gruppen |
 | `GET`/`PATCH /settings` | HTTPS-Zeilen, Admin-Adressliste, Zugriffsschutz und Schutzregeln |
-| `GET /certificates` | was acme.sh führt, samt „benutzt von" |
-| `DELETE /certificates?domain=` | ein übriges Zertifikat von acme.sh entfernen |
+| `GET /certificates` | was Strix ausgestellt hat, samt „benutzt von" |
+| `DELETE /certificates?domain=` | ein übriges ausgestelltes Zertifikat entfernen |
 | `POST /certificates/issue` | einen nie ausgestellten Antrag erneut stellen → `{ runId }` |
 | `GET`/`POST`/`DELETE /certificate-authorities` | Zertifizierungsstellen für die Prüfung der Ziele: auflisten, hinterlegen oder ersetzen, entfernen |
 
@@ -171,8 +171,8 @@ type Proxy = {
   name: string;            // STRIX_NODE_NAME oder der Hostname
   host: string;            // "127.0.0.1"
   version: string | null;  // null heißt unbekannt, nicht "nicht installiert"
-  acmeReady: boolean;      // false → Anlegen scheitert, acme.sh fehlt
-  dnsHooks: string[];      // eingerichtete acme.sh-DNS-Hooks, z. B. ["dns_cf"]
+  acmeReady: boolean;      // false → Anlegen mit Domain scheitert
+  dnsHooks: string[];      // eingerichtete DNS-Anbieter für Zertifikate, z. B. ["dns_cf"]
   scopes: {
     name: string;          // so heißt sie im Aufruf: "KUNDEN"
     slug: string;          // Adressteil in der Oberfläche
@@ -189,9 +189,9 @@ type Proxy = {
 ```
 
 `acmeReady: false` schließt nur die Einträge **mit Domain** aus. Eine
-TCP-Weiterleitung braucht kein Zertifikat und geht auch dann. acme.sh richtet
-Strix beim Start selbst ein; `false` heißt, dass diese Einrichtung gescheitert
-ist.
+TCP-Weiterleitung braucht kein Zertifikat und geht auch dann. Den Ordner für
+Zertifikate richtet Strix beim Start selbst ein; `false` heißt, dass das
+gescheitert ist.
 
 ### `GET /services`
 
@@ -683,10 +683,8 @@ auf der Zertifikatsseite (`409` mit den Zielen sonst). Synchron, Antwort
 die Oberfläche, weil nur sie hochladen kann.
 
 `POST /certificates/issue` mit `{ "mainDomain": "*.example.com", "dnsHook"?: "dns_cf" }`
-stellt einen Antrag erneut, den acme.sh führt, der aber nie ausgestellt wurde,
-typisch eine Wildcard, deren DNS-Challenge bei der Einrichtung scheiterte. Nur
-mit seinen eigenen Domains; ein ausgestelltes Zertifikat gibt `409`, das
-erneuert acme.sh selbst. Antwort `{ runId }`, Stand unter `/runs/<runId>`.
+stellt einen Antrag erneut, der nie ausgestellt wurde. Nur mit seinen eigenen Domains; ein ausgestelltes Zertifikat gibt
+`409`, das erneuert Strix selbst. Antwort `{ runId }`, Stand unter `/runs/<runId>`.
 
 ```ts
 type ProxyCertificates = {
@@ -698,7 +696,7 @@ type ProxyCertificates = {
     mainDomain: string;
     domains: string[];
     keyLength: string | null;
-    renewAt: string | null;   // roher Text von acme.sh
+    renewAt: string | null;   // Zeitpunkt der nächsten Erneuerung
     usedBy: string[];         // Dienst-IDs; leer = übrig oder von Hand ausgestellt
   }[];
   error: string | null;
@@ -765,10 +763,9 @@ wird beim Anlegen und Ändern mit `409` abgelehnt, bevor ein Lauf startet.
 ### Was es hier bewusst nicht gibt
 
 **Die DNS-Zugangsdaten für Wildcards** (in der Oberfläche unter Reverse-Proxy →
-Einstellungen). Sie legen einen Token in die Konfiguration von acme.sh, damit es
-eine DNS-01-Challenge führen kann — eine Einrichtung, die man einmal macht, und
-zwar für einen ganzen Anbieter: acme.sh kennt je Variable genau
-einen Wert, ein zweiter überschreibt den ersten. Ein Aufruf, der das nebenbei
+Einstellungen). Sie hinterlegen einen Token für DNS-01, eine Einrichtung, die man
+einmal macht, und zwar für einen ganzen Anbieter: je Anbieter gibt es genau
+einen Zugang, ein zweiter überschreibt den ersten. Ein Aufruf, der das nebenbei
 tut, nähme dem ersten Zertifikat bei der nächsten Erneuerung den richtigen
 Token weg, und auffallen würde es zwei Monate später.
 
@@ -798,7 +795,7 @@ Token weg, und auffallen würde es zwei Monate später.
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
 | `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen): wer es bei `PATCH` nicht zurückschickt, nimmt den Namen weg. |
 | `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Eine Liste → genau diese, geschnitten mit `domains`. |
-| `dnsHook` | Der acme.sh-Hook für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein. |
+| `dnsHook` | Der DNS-Anbieter für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein. |
 
 ## Fallen, die Zeit kosten
 
@@ -1005,7 +1002,7 @@ Fünf Dinge daran sind Entscheidungen und keine Form:
   Ergebnis.** DNS, Zertifikat, `haproxy -c` und Reload dauern Minuten; eine
   Route, die darauf wartet, läuft in jedes vernünftige Timeout.
 - **Was sich ohne Schreibvorgang beantworten lässt, kommt sofort als Fehler
-  zurück**: belegte Dienst-ID (409), fremde Domain (409), fehlendes acme.sh,
+  zurück**: belegte Dienst-ID (409), fremde Domain (409), fehlende Einrichtung für Zertifikate,
   Wildcard ohne DNS-Hook.
 - **`serverId` gibt es, und es darf fehlen** (`resolveProxy`). Die Listen
   (`proxies`, `runs` bei Gruppen, `unreachable`) und das Feld in jeder Antwort

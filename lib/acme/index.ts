@@ -17,7 +17,7 @@ import { createCsr } from './csr';
 import { dnsAccess, dnsSolver, type DnsAccess } from './dns-challenge';
 import { httpSolver } from './http-challenge';
 import { httpsTransport, type AcmeTransport } from './http';
-import { anyAccountEmail, directoryUrl, ensureHome, homeReady, openAccount, readAccountConf, saveCertificate } from './store';
+import { anyAccountEmail, directoryUrl, ensureHome, homeReady, openAccount, readAccountConf, rememberRequest, saveCertificate } from './store';
 
 export { ACME_HOME, forgetCertificate, listCertificates } from './store';
 
@@ -159,6 +159,8 @@ export function issueCertificate(
   const run = async () => {
     const domains = request.domains.map((domain) => domain.toLowerCase());
     const keyLength = /^\d+$/.test(request.keyLength ?? '') ? request.keyLength! : 'ec-384';
+    ensureHome();
+    rememberRequest({ ...request, domains, mainDomain: domains[0], keyLength });
     let solver = overrides.solver;
     if (!solver) {
       if (request.hook) {
@@ -167,7 +169,6 @@ export function issueCertificate(
         solver = dnsSolver(access, request.wait, log);
       } else solver = httpSolver();
     }
-    ensureHome();
     const { privateKey, publicKey } = newKey(keyLength);
     const csr = createCsr(domains, privateKey, publicKey);
     const attempt = async (fresh: boolean) =>

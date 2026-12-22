@@ -3,8 +3,8 @@
 #   docker compose up -d
 #
 # Danach ist die Oberfläche unter http://<adresse-des-servers>:7080 erreichbar
-# und fragt nach dem ersten Konto. HAProxy, die Grundkonfiguration und acme.sh
-# richtet Strix beim ersten Start selbst ein.
+# und fragt nach dem ersten Konto. HAProxy und seine Grundkonfiguration richtet
+# Strix beim ersten Start selbst ein.
 #
 # Strix und HAProxy laufen im Netz des Hosts. HAProxy braucht das für
 # TCP-Weiterleitungen auf beliebigen Ports, Strix für die ACME-Challenge

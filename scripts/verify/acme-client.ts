@@ -56,6 +56,8 @@ async function first() {
   const closed = await failure(issueCertificate({ domains: ['niemand.example.test'], server: SERVER, hook: null, wait: null }, log));
   report('eine Domain, die woanders hinzeigt, scheitert mit dem Grund', /niemand\.example\.test: urn:ietf:params:acme:error:/.test(closed), closed);
 
+  report('der gescheiterte Antrag bleibt in der Liste, ohne Zertifikat', certOf('niemand.example.test')?.createdAt === null);
+
   writePrivate(join(ACME_HOME, 'strix-nsupdate.key'), `key "strix-key" {\n\talgorithm hmac-sha256;\n\tsecret "${keySecret}";\n};\n`);
   const account = join(ACME_HOME, 'account.conf');
   writePrivate(account, patchConf(readFileSync(account, 'utf8'), { SAVED_NSUPDATE_SERVER: 'bind', SAVED_NSUPDATE_SERVER_PORT: '53', SAVED_NSUPDATE_KEY: join(ACME_HOME, 'strix-nsupdate.key') }));

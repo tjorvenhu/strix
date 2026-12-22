@@ -5,9 +5,9 @@ auch die Doku nennt sie nicht. Die wenigen anderen Stellen, an denen sie stehen 
 [`docs/betrieb.md`](docs/betrieb.md), „Installationen von vor der Umbenennung".)
 
 Weboberfläche für **ein** HAProxy, das im selben Compose-Stack läuft. Zertifikate
-über acme.sh, alles Weitere (Grundkonfiguration, acme.sh, Updates der Abbilder)
-richtet Strix selbst ein. Gedacht für `docker compose up -d` auf dem Server, der
-der Reverse-Proxy sein soll.
+stellt Strix selbst über ACME aus, alles Weitere (Grundkonfiguration, Konto bei der
+Zertifizierungsstelle, Updates der Abbilder) richtet es selbst ein. Gedacht für
+`docker compose up -d` auf dem Server, der der Reverse-Proxy sein soll.
 
 Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 (offizielles Abbild) und Postgres.
@@ -17,6 +17,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | Wenn du hier arbeitest | Lies vorher |
 |---|---|
 | `lib/haproxy/`, `app/(app)/reverse-proxy/`, `components/reverse-proxy/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md): dort steht zu fast jeder Zeile, warum die naheliegende Lösung einmal danebenging |
+| `lib/acme/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Der ACME-Client" und „Wildcards": warum das Ablageformat das von acme.sh ist, wie gewartet und erneuert wird |
+| `lib/haproxy/user-lock.ts`, `site-access-refresh.ts`, `lib/auth/site-access.ts`, `site-login.ts`, `app/api/access/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Sperre auf Benutzer" |
 | `lib/dns/`, `app/(app)/dns/` | [`docs/dns.md`](docs/dns.md) |
 | `app/api/internal/haproxy/` | [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) |
 | `app/api/internal/` außerhalb von `haproxy/`, die `actions.ts`/`*-actions.ts` in `lib/` | [`docs/strix-api.md`](docs/strix-api.md), dazu [`docs/mcp.md`](docs/mcp.md), „Keine eigene Logik in den Werkzeugen" und „Was es bewusst nicht gibt" |
@@ -26,10 +28,12 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | `app/setup/`, `app/api/setup/`, `lib/setup/`, `lib/address-move/`, `lib/haproxy/challenge.ts` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Ersteinrichtung", und [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Interne Installation" |
 | `lib/db/`, `lib/setup-db.ts`, `bin/strix-admin.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Postgres" |
 | `lib/legacy/`, `lib/db/legacy.ts`, `bin/legacy-name.mjs` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Installationen von vor der Umbenennung" |
-| `lib/haproxy/shield.ts`, `shield-actions.ts`, `bot-page.ts`, `bans.ts`, `blocklist*.ts`, `experimental.ts`, `app/(app)/reverse-proxy/schutz/`, `app/api/haproxy/shield/` | [`docs/schutzregeln.md`](docs/schutzregeln.md): Angriffsmuster, Sperren auf Zeit, auffälliges Verhalten, Sperrlisten, Bot-Prüfung, der Schalter für Experimentelles |
+| `lib/haproxy/shield.ts`, `shield-actions.ts`, `bot-page.ts`, `bans.ts`, `blocklist*.ts`, `rejections*.ts`, `experimental.ts`, `app/(app)/reverse-proxy/schutz/`, `app/api/haproxy/shield/` | [`docs/schutzregeln.md`](docs/schutzregeln.md): Angriffsmuster, Sperren auf Zeit, auffälliges Verhalten, Sperrlisten, Bot-Prüfung, warum jemand abgewiesen wurde, der Schalter für Experimentelles |
 | `lib/audit.ts`, `lib/audit-log/`, `lib/db/audit-query.ts`, `app/(app)/protokoll/`, `app/api/audit/`, `app/api/internal/audit/` | [`docs/protokoll.md`](docs/protokoll.md): Lesen, Export, Weiterleitung an ein SIEM, Aufbewahrung, was nur mit Sitzung geht |
 | `lib/notifications/`, `components/notifications/`, `app/api/notifications/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Benachrichtigungen“ mit „Kanäle“: die Adresse eines Webhooks ist ein Geheimnis und steht in keiner Meldung |
+| `lib/backup/`, `app/(app)/backup/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Sicherung“, auch für „HAProxy ohne Strix“ |
 | `lib/branding/`, `app/(app)/system/darstellung/`, `app/branding.css`, `ui/primitives/Logo.tsx` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Darstellung" |
+| `lib/auth/roles.ts`, `app/api/users/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Zwei Arten von Konten“ |
 | `lib/auth/`, `lib/session.ts`, `lib/two-factor.ts`, `app/api/auth/`, `app/api/account/` | die Köpfe der Dateien: dort steht zu jeder Stelle, warum sie so ist |
 | `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/strix.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
 | `lib/i18n/`, jeder Text für Nutzer (Seiten, Meldungen, Datum, Zahlen) | [`docs/i18n.md`](docs/i18n.md): `t()`, `msg()`, Wörterbuch, Glossar |
@@ -38,7 +42,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 
 - **Hochverfügbarkeit ist ein Abgleich, keine Serverliste** (`lib/sync/`,
   abschaltbar, Vorgabe aus): zwei vollständige Installationen, der Hauptknoten
-  überträgt `/etc/haproxy` und den Stand von acme.sh an die Folgeknoten, dazu
+  überträgt `/etc/haproxy` und den Ordner der Zertifikate an die Folgeknoten, dazu
   als Datenteil Konten, Einstellungen, DNS-Zonen und API-Keys
   (`lib/sync/data.ts`). Ein Folgeknoten ändert daran nichts,
   gesperrt in `withProxyLock` und `startHaproxyRun`, für den Datenteil mit
@@ -60,11 +64,14 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   ob der neue Prozess steht. Kein `systemctl`.
 - **Strix richtet HAProxy selbst ein:** Grundkonfiguration
   (`lib/haproxy/base-config.ts`, nur wenn `haproxy.cfg` fehlt), Fehlerseiten,
-  Platzhalter-Zertifikat, acme.sh (`lib/bootstrap.ts`, `lib/acme.ts`). Danach
+  Platzhalter-Zertifikat, Konto bei der Zertifizierungsstelle (`lib/bootstrap.ts`). Danach
   ist `haproxy.cfg` die Wahrheit: gelesen wird bei jedem Aufruf aus der Datei,
   es gibt keine Kopie in der Datenbank. Eine frische Installation hat keine
   Gruppe: die erste entsteht mit dem ersten Ziel (`STANDARD`), dazu `STRIX`, wenn der
   Assistent die Oberfläche als Ziel einrichtet.
+- **Zertifikate stellt Strix selbst aus** (`lib/acme/`, ACME ohne fremdes Programm) und
+  erneuert sie täglich (`renew.ts`). Abgelegt wird im Format von acme.sh unter
+  `/root/.acme.sh`, das bis 0.8 ausstellte: kein Umzug, und der Weg zurück bleibt offen.
 - **Die Ersteinrichtung ist ein Assistent** (`app/setup/`, `lib/setup/`): Konto,
   Art der Installation, intern der DNS-Anbieter, Adresse der Oberfläche, Ausführen.
   Er fragt nur, was er zum Einrichten braucht (`setupPath`). Die
@@ -76,7 +83,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   (`certificateSource`: über ACME oder nur hochgeladen) und bei welchem
   ACME-Server beantragt wird (`acmeDirectory`, mit `acmeHttpReachable` geht
   HTTP-01 auch intern). Hochgeladene Zertifikate sind PEM-Dateien in
-  `/etc/haproxy/certs`, die acme.sh nicht führt (`lib/haproxy/cert-upload.ts`).
+  `/etc/haproxy/certs`, die Strix nicht ausgestellt hat (`lib/haproxy/cert-upload.ts`).
 - **DNS bei vier Anbietern** (`lib/dns/`): Cloudflare, Hetzner, ein eigener
   Nameserver über RFC 2136 (`rfc2136.ts`, TSIG) und Infoblox (`infoblox.ts`,
   WAPI) hinter einer Schnittstelle (`provider.ts`). Die letzten beiden zählen
@@ -96,6 +103,9 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   (`auth_*`) legt `lib/db/auth-tables.ts` an. Die Adresse von Strix steht nicht
   in der Umgebung, sondern in den Einstellungen (`publicUrl`), und `auth()` baut
   die Instanz danach.
+- **Zwei Arten von Konten** (`lib/auth/roles.ts`): ohne Zeile in `user_roles` verwaltet ein
+  Konto Strix und darf alles, mit `website` kommt es nur durch die Anmeldung vor Websites
+  (`lib/haproxy/user-lock.ts`) und nie in die Oberfläche. Durchgesetzt in `getSession`.
 - **Der zweite Faktor ist freiwillig** (`lib/two-factor.ts`): wer keinen hat, ist
   nach dem Passwort angemeldet. **Passkeys gibt es nur, wenn die Adresse von
   Strix und ein SMTP-Konto eingerichtet sind** (`lib/auth/passkey-rules.ts`,
@@ -114,7 +124,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   `listAll`.
 - **Die Docker-Engine nur über `lib/docker/`.** `engine.mjs` und `replace.mjs`
   sind reines JavaScript ohne Abhängigkeiten, weil `bin/strix-ctl.mjs` sie ohne
-  Build benutzt (auch aus dem Deploy-Hook von acme.sh heraus).
+  Build benutzt.
 - **Ehrliche Nullwerte.** `updateAvailable: null` heißt unbekannt, nicht
   „aktuell". Eine leere `ss`-Ausgabe heißt unbekannt, nicht „alle Ports frei".
 - **Routen:** `requireCsrf` → `requireSession` → Logik → `logAudit` → `ok()`,
@@ -168,7 +178,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 - Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`,
   `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
   `/etc/haproxy/strix-shield`, `strix_blocked_…`, die Backends `strix_bans`, `strix_watch` und
-  `strix_caught`, Cookie `strix_bot`, die Gruppe `STRIX`, Cookie `STRIXSRV`, `.strix-original`),
+  `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, das Backend `strix_login` und die Pfade
+  `/.strix/anmelden` und `/.strix/abmelden`, die Gruppe `STRIX`, Cookie `STRIXSRV`, `.strix-original`),
   werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
   Umbenennung braucht eine Umstellung in `lib/legacy/config.ts`.
 
@@ -183,8 +194,8 @@ Die Tests gegen die Datenbank (Treiber, Konten, `strix-admin`) laufen nur, wenn
 `TEST_DATABASE_URL` auf ein Postgres zeigt, sonst werden sie übersprungen und
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
-`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
+`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
 den Abgleich zwischen Knoten (anwenden, ablehnen,
-zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 samt acme.sh gegen BIND
-und Pebble `pnpm dns:verify`. Den ganzen Stack lokal:
+zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 gegen BIND `pnpm dns:verify`,
+das Ausstellen von Zertifikaten gegen Pebble und BIND `pnpm acme:verify`. Den ganzen Stack lokal:
 `docker compose -f docker-compose.dev.yml up -d --build`.

@@ -118,6 +118,12 @@ Das Glossar steht in [`i18n.md`](i18n.md). Für die Oberfläche zusätzlich:
   (das Kreuz), „noch nie" (ein Datum, das es nicht gibt).
 - Kurze, konkrete Sätze. Kein Gedankenstrich, kein Emoji, „…" als ein Zeichen
   und ohne Leerzeichen davor, Anführungszeichen „so“.
+- **Eine Erklärung sagt, was es für den Benutzer bedeutet, nicht, wie es gebaut
+  ist.** Sie nennt keine Zeilen der Konfiguration, keine Marker und keine
+  Wörter aus HAProxy wie ACL, Frontend, Backend oder Hook. Nicht „schreibt eine
+  Deny-Regel ins Frontend", sondern „Besucher aus diesem Land sehen eine
+  Fehlerseite". Ausnahmen sind Stellen, an denen jemand die Zeilen selbst
+  bearbeitet, und „Technische Details" eines Laufs.
 - Ein Wert, den es nicht gibt, ist `MISSING` (`lib/i18n/format.ts`), keine
   leere Zelle.
 

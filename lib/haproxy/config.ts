@@ -3347,7 +3347,7 @@ export function protectionLines(protection: AccessProtection, adminExempt: boole
 }
 
 /** Marker und die Zeilen darunter bis zur nächsten Leerzeile, dem nächsten
- *  Kommentar oder Abschnitt, wie beim Block der HTTPS-Einstellungen. */
+ *  Kommentar oder Abschnitt, wie beim Block der Globale Einstellungen. */
 export function protectionBlockRange(lines: string[]): { start: number; end: number } | null {
   const start = lines.findIndex((line) => clean(line) === PROTECTION_MARKER);
   if (start === -1) return null;
@@ -3500,7 +3500,7 @@ function readRateLimit(value: unknown): RateLimit | null {
 
 /** Wohin ein neuer Block kommt: hinter `acl admin_ips` im HTTPS-Frontend, sonst
  *  hinter dessen letzte `bind`-Zeile. Das HTTPS-Frontend ist das mit dem
- *  Marker der HTTPS-Einstellungen. Die letzte `bind`-Zeile der ganzen Datei
+ *  Marker der Globale Einstellungen. Die letzte `bind`-Zeile der ganzen Datei
  *  könnte zu einer TCP-Weiterleitung gehören. */
 function protectionAnchor(lines: string[]): number | null {
   const marker = lines.findIndex((line) => clean(line) === HTTPS_MARKER);

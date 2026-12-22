@@ -113,7 +113,8 @@ export function FormWizardFooter<K extends string>({
             onClick={() => onChange(next.key)}
             disabled={saving}
           >
-            {t(next.next)}
+            <span className="form-wizard-long">{t(next.next)}</span>
+            <span className="form-wizard-short">{t('Weiter')}</span>
             <ArrowRight size={16} />
           </button>
         )}

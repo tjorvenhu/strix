@@ -1000,7 +1000,7 @@ if ! progress "Container werden gestartet" docker compose up -d --remove-orphans
     "Mehr sagt: cd $DIR && docker compose logs"
 fi
 
-# Bis zu drei Minuten: beim ersten Start richtet Strix HAProxy und acme.sh ein.
+# Bis zu drei Minuten: beim ersten Start richtet Strix HAProxy ein.
 wait_until_healthy() {
   for _ in $(seq 1 90); do
     if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then

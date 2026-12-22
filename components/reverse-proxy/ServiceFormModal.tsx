@@ -1842,7 +1842,7 @@ export default function ServiceFormModal({
                   </div>
                   {/* Warum eine Art nicht zur Wahl steht, steht sichtbar da:
                       ein Tooltip auf einem gesperrten Knopf erscheint nicht. */}
-                  {adminIps.length === 0 && access !== 'users' && (
+                  {adminIps.length === 0 && (
                     <span className="form-hint">
                       {t(
                         access === 'ip'

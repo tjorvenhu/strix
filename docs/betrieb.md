@@ -8,7 +8,7 @@ ablaufen.
 
 | Container | Abbild | Aufgabe |
 |---|---|---|
-| `strix` | `ghcr.io/tjorvenhu/strix` | Oberfläche, Scheduler, acme.sh, das Kommando `strix-ctl` |
+| `strix` | `ghcr.io/tjorvenhu/strix` | Oberfläche, Scheduler, Zertifikate, das Kommando `strix-ctl` |
 | `strix-haproxy` | `haproxy:3.4.9` (offiziell, unverändert; die Fassung steht fest, siehe „Updates“) | HAProxy |
 | `strix-postgres` | `postgres:17-alpine` (offiziell, unverändert) | Die Datenbank von Strix |
 
@@ -22,7 +22,7 @@ Alle Daten liegen in einem Ordner auf dem Server: `STRIX_STORAGE`, ohne Angabe
 | `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/`, Sicherungen |
 | `run/haproxy/` | `/run/haproxy` | `/run/haproxy` | | `admin.sock` (Stats), `master.sock` (Neuladen) |
 | `log/` | `/var/log/haproxy` | | | `haproxy.log`, der Mitschnitt für die Statistik |
-| `acme/` | `/root/.acme.sh` | | | acme.sh, Konto, Zertifikate, Erneuerungseinträge |
+| `acme/` | `/root/.acme.sh` | | | Konten bei den Zertifizierungsstellen, Zertifikate, DNS-Zugangsdaten. Das Format ist das von acme.sh, siehe [`reverse-proxy.md`](reverse-proxy.md), „Der ACME-Client“ |
 | `postgres/` | | | `/var/lib/postgresql/data` | Die Datenbank: Konten, Sitzungen, Passkeys, Einstellungen, Protokoll, Statistik |
 | `run/postgres/` | `/var/run/postgresql` | | `/var/run/postgresql` | Der Unix-Socket von Postgres, sonst nichts |
 
@@ -71,8 +71,8 @@ und das Kommando findet die Datei im anderen Container unter demselben Namen.
 
 **Strix und HAProxy laufen im Netz des Hosts** (`network_mode: host`). HAProxy, weil eine
 TCP-Weiterleitung jeden Port der Maschine belegen kann und ein veröffentlichter
-Port ein neu angelegter Container wäre. Strix, weil acme.sh die HTTP-01-Anfrage
-auf `127.0.0.1:8888` annimmt (HAProxy leitet sie dorthin) und weil `ss -Hltn`
+Port ein neu angelegter Container wäre. Strix, weil es die HTTP-01-Anfrage
+auf `127.0.0.1:8888` beantwortet (HAProxy leitet sie dorthin) und weil `ss -Hltn`
 die Ports des Servers zeigen muss, nicht die eines Container-Netzes. Das gibt es
 nur unter Linux. `docker-compose.dev.yml` stellt dasselbe Bild für Docker
 Desktop nach: HAProxy teilt sich das Netz mit dem Strix-Container.
@@ -151,6 +151,29 @@ Schlüssel des HMAC ist aus `encryptionKey` abgeleitet: ein Abzug der Datenbank
 allein reicht nicht zum Durchprobieren, und nach dem Zurückspielen einer
 Sicherung gelten die Codes weiter, weil `secrets.json` mitkommt.
 
+## Zwei Arten von Konten: `lib/auth/roles.ts`
+
+| Art | In der Oberfläche | Darf |
+|---|---|---|
+| `admin` | „Verwaltet Strix“ | alles, wie bisher jedes Konto |
+| `website` | „Nur Websites“ | sich vor Websites anmelden, die auf Benutzer beschränkt sind ([`reverse-proxy.md`](reverse-proxy.md), „Die Sperre auf Benutzer“), sonst nichts |
+
+- **Eine Zeile in `user_roles` gibt es nur für `website`**, ihre Kennung ist die des
+  Kontos. Ohne Zeile verwaltet ein Konto Strix: so brauchen bestehende Konten keine
+  Umstellung. Lässt sich die Tabelle nicht lesen, fliegt der Fehler weiter. Aus
+  „nicht lesbar“ darf kein Konto werden, das alles darf.
+- **Durchgesetzt in `getSession`** (`lib/session.ts`), nicht erst bei der Anmeldung:
+  eine Sitzung aus der Zeit vor der Umstellung nützt danach nichts mehr. Die
+  Anmeldung mit Passwort oder Passkey lehnt solche Konten zusätzlich mit `403` ab,
+  damit dort der Grund steht.
+- **Das eigene Konto lässt sich weder umstellen noch entfernen.** So bleibt immer
+  jemand, der Strix verwaltet.
+- **Nicht in `user_state`:** den führt jeder Knoten selbst, die Art eines Kontos muss
+  aber mit dem Abgleich mitgehen ([`hochverfuegbarkeit.md`](hochverfuegbarkeit.md)).
+- `PATCH /api/users/<id>` setzt Art und ein neues Passwort (das beendet alle
+  Sitzungen des Kontos) und schreibt `user_updated` ins Protokoll. API und MCP
+  verwalten weiter keine Konten.
+
 ## Der Docker-Socket
 
 Strix bindet `/var/run/docker.sock` ein. Das ist voller Zugriff auf Docker und
@@ -179,10 +202,9 @@ Socket, keine Abhängigkeit, kein Docker-CLI im Abbild).
   Antwort und ist der Rückfall, wenn es den Socket nicht gibt. Läuft der
   Container nicht, wird er gestartet.
 
-Beide sind Kommandos und keine Funktionen der Anwendung, weil der Deploy-Hook
-von acme.sh sie bei jeder Erneuerung aufruft
-(`DEPLOY_HAPROXY_RELOAD='haproxy -c -f … && strix-reload'`), auch wenn die
-Oberfläche gerade etwas anderes tut.
+Beide sind Kommandos und keine Funktionen der Anwendung, weil `lib/haproxy/`
+seine Schritte als Kommandos ausführt und das Zurückspielen einer Sicherung sie
+braucht, während der Server steht.
 
 ## Ersteinrichtung: `lib/bootstrap.ts`
 
@@ -198,9 +220,9 @@ Anfragen annimmt, und tut nur, was fehlt:
 4. `haproxy.cfg` aus `lib/haproxy/base-config.ts`, **nur wenn die Datei fehlt**.
    Danach ist die Datei die Wahrheit. Sie enthält noch keine Gruppe. IPv6 wird
    nur gebunden, wenn die Maschine es hat.
-5. acme.sh ins Volume installieren (`--no-cron`, die Erneuerung stößt der
-   Scheduler an), Let's Encrypt als Vorgabe, Konto mit der Adresse aus der
-   Ersteinrichtung.
+5. Der Ordner für Zertifikate und das Konto bei Let's Encrypt mit der Adresse
+   aus der Ersteinrichtung (`ensureAcme`). Ohne Netz ist das kein Fehler: dann
+   meldet der erste Antrag das Konto an.
 6. HAProxy starten, falls sein Container steht.
 
 Der HAProxy-Container wartet in Compose auf `service_healthy` von Strix, und der
@@ -276,7 +298,7 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    Gesperrt wird die Karte nicht, die Zone kann auch öffentlich ausgeliefert sein. Ein eigener Server braucht intern ohne
    DNS-Anbieter den Schalter „erreicht Strix über HTTP (Port 80)"; er ist in dem
    Fall vorbelegt, und ohne ihn lehnt die Route die Wahl ab. Ein eigener Server
-   wird erst übernommen, wenn acme.sh ein Konto bei ihm hat (siehe
+   wird erst übernommen, wenn Strix ein Konto bei ihm hat (siehe
    [`reverse-proxy.md`](reverse-proxy.md), „Ein eigener ACME-Server").
    `resumeStep` zählt die Antwort nur, solange sie einen Weg zum Zertifikat
    hat: wer danach auf „intern" umstellt, landet wieder hier.
@@ -331,8 +353,8 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    mit derselben Vorabprüfung wie in der Oberfläche und steht in der Historie.
    **Bei „nur hochladen" stellt der Schritt das Zertifikat nicht aus**, er kann
    es nicht. Er zeigt stattdessen, ob eins die Domain abdeckt
-   (`SetupView.presentCertificate`, nur dann gelesen, weil es ein
-   `acme.sh --list` kostet), und bietet das Hochladen an, mit demselben Dialog
+   (`SetupView.presentCertificate`, nur dann gelesen),
+   und bietet das Hochladen an, mit demselben Dialog
    wie die Zertifikatsseite. „Jetzt einrichten" ist gesperrt, bis eins da ist,
    und der Schritt „Zertifikat ausstellen" scheitert mit derselben Auskunft,
    falls jemand die Route direkt ruft.
@@ -377,7 +399,7 @@ Die Adresse von Strix mit dem Assistenten unten, der Schalter „Experimentelle
 Funktionen“ ([`schutzregeln.md`](schutzregeln.md#experimentell), „Experimentell“) und
 der Enterprise-Modus (`lib/enterprise.ts`). Läuft ein Umzug,
 geht der Assistent beim Laden auf. Art der Installation, Herkunft der
-Zertifikate, DNS-Zugangsdaten für acme.sh und die E-Mail für Let's Encrypt
+Zertifikate, DNS-Zugangsdaten für Zertifikate und die E-Mail für Let's Encrypt
 stehen unter „Zertifikate“, Reiter „Ausstellung“
 (`components/system/IssuancePanel.tsx`).
 
@@ -463,33 +485,31 @@ wird dabei vorgefunden. Läuft er, öffnet „Allgemein" das Fenster beim Laden.
 
 ## Updates: `lib/updates/`
 
-**Nur Strix folgt einer Registry.** HAProxy und acme.sh laufen in den Fassungen,
-die das Abbild von Strix mitbringt (`lib/updates/bundle.json`), und folgen nicht
-ihren eigenen Veröffentlichungen. Grund: selbsttätige Updates je Bestandteil
-haben Installationen still kaputt gemacht (acme.sh 3.1.8 lehnte über Nacht
-ec-256 ab). Eine neue Fassung kommt erst in `bundle.json`, wenn
-sie gegen echte Container besteht, und mit dem nächsten Abbild von Strix auf die
-Server.
+**Nur Strix folgt einer Registry.** HAProxy läuft in der Fassung, die das Abbild
+von Strix mitbringt (`lib/updates/bundle.json`), und folgt nicht seinen eigenen
+Veröffentlichungen. Grund: ein selbsttätiges Update eines Bestandteils hat
+Installationen schon einmal still kaputt gemacht. Eine neue Fassung kommt erst in
+`bundle.json`, wenn sie gegen echte Container besteht, und mit dem nächsten Abbild
+von Strix auf die Server.
 
 **Eine neue Fassung mitliefern:**
 
 ```bash
 pnpm bundle                       # mitgeliefert gegen das Neueste
 pnpm bundle set haproxy 3.4.10    # trägt bundle.json und die Compose-Dateien ein
-pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm haproxy:verify-shield && pnpm haproxy:verify-config
+pnpm haproxy:verify-pages && pnpm haproxy:verify-tls && pnpm haproxy:verify-shield && pnpm haproxy:verify-access && pnpm haproxy:verify-config
 ```
 
 Die Prüfskripte nehmen ohne Angabe die Fassungen aus `bundle.json`, die CI
 (`.github/workflows/image.yml`) ebenso: ohne Erfolg entsteht kein Abbild.
-`bundle.json` lesen auch das Dockerfile (acme.sh unter `/opt/acme.sh`) und
-`tests/updates/bundle.test.ts`, der die Compose-Dateien dagegen prüft. Tags,
-nie `latest` oder `lts`.
+Dazu prüft sie das Ausstellen mit `pnpm acme:verify`. `tests/updates/bundle.test.ts`
+hält die Compose-Dateien gegen `bundle.json`. Tags, nie `latest` oder `lts`.
 
 **Erkennen** (`check.ts`): alle sechs Stunden, nach jedem Lauf und auf
 Knopfdruck. Für Strix wird der Digest seines Tags in der Registry (`HEAD` auf das
 Manifest, anonym) mit dem des lokalen Abbilds verglichen, geholt wird nichts.
 Gibt es einen neuen, liest Strix aus dessen Beschreibung die Version (Label
-`org.opencontainers.image.version`). Die mitgelieferten Bestandteile vergleicht
+`org.opencontainers.image.version`). HAProxy vergleicht
 es ohne Netz mit `bundle.json` (`bundleRelation` in `bundle.ts`):
 
 - `same`: gleicher Tag, gleiches Abbild oder gleiche Nummer. `haproxy:lts` in
@@ -507,11 +527,10 @@ Die Fassung von HAProxy kommt aus `HAPROXY_VERSION` im Abbild.
 nach einem Update von Strix, und täglich zur Uhrzeit der Updates (holt nach, was
 beim Start scheiterte, etwa weil die Registry nicht antwortete). Das geschieht
 auch ohne den Schalter fürs selbsttätige Update: die Fassungen gehören zur
-laufenden Fassung von Strix. Nacheinander, acme.sh zuerst, HAProxy zuletzt, jeder
-als gewöhnlicher Update-Lauf mit „Ausgelöst von: Mitgelieferte Fassung“
-(`BUNDLE_TRIGGER`). Scheitert einer, kommt die Mail `update_failed`, und er
-wird beim nächsten Mal wieder versucht. Auf der Seite gibt es für einen
-abweichenden Bestandteil „Angleichen“; `startUpdate` sieht vorher frisch nach
+laufenden Fassung von Strix. Es ist ein gewöhnlicher Update-Lauf mit „Ausgelöst
+von: Mitgelieferte Fassung“ (`BUNDLE_TRIGGER`). Scheitert er, kommt die Mail
+`update_failed`, und er wird beim nächsten Mal wieder versucht. Weicht HAProxy ab,
+gibt es auf der Seite „Angleichen“; `startUpdate` sieht vorher frisch nach
 und lehnt alles außer `differs` ab (409).
 
 **Einspielen** (`apply.ts`), als abgekoppelter Lauf mit Schritten:
@@ -528,10 +547,6 @@ und lehnt alles außer `differs` ab (409).
   nur `strix-ctl replace` ausführt. Der neue Strix findet den Lauf beim Start
   offen vor und schließt ihn (`reconcileUpdateRuns`): läuft er in einem anderen
   Abbild als vorher, ist es gelungen. Danach gleicht er an, was er mitbringt.
-- **acme.sh:** `acme.sh --install` aus `/opt/acme.sh` über die vorhandene
-  Installation (`installBundledAcme`), so wie `--upgrade` es nach dem
-  Herunterladen selbst tut: Konto, Zertifikate und `account.conf` bleiben.
-  `--upgrade` ruft Strix nicht mehr auf.
 
 Beim Ersetzen bleibt nur, was am Container eingestellt wurde, nicht was sein
 Abbild vorgab (`recreateBody`): sonst stünde im neuen Container
@@ -642,9 +657,7 @@ liegen, bis jemand den Ordner löscht oder `--uninstall` läuft.
 
 - **Die Verweise im `Dockerfile`** auf die früheren Namen der Kommandos. Der Updater
   einer älteren Fassung ruft im neuen Abbild das alte `…-ctl` auf, ohne den
-  Verweis scheitert jedes Update von dort. Und acme.sh hat sich das Kommando zum
-  Neuladen je Zertifikat gemerkt: ohne den Verweis lüde HAProxy ein erneuertes
-  Zertifikat nicht.
+  Verweis scheitert jedes Update von dort.
 - **Die früheren Namen in der CI** („Auch unter den früheren Namen veröffentlichen“).
   Bestehende Installationen suchen ihr Update unter dem alten Namen des Abbilds
   und fänden ohne ihn nie wieder eins. Einer kann weg, wenn keine mehr darunter
@@ -704,7 +717,7 @@ die Datei beiseitegelegt, eine Vorgängerin bleibt liegen.
 
 In diesem Prozess, also genau eine Instanz: jede Minute die Zähler von HAProxy
 (Statistik), alle sechs Stunden die Update-Prüfung, täglich um 03:17 die
-Erneuerung der Zertifikate (`acme.sh --cron`), die eingeschalteten Sperrlisten
+Erneuerung der Zertifikate (`lib/acme/renew.ts`), die eingeschalteten Sperrlisten
 ([`schutzregeln.md`](schutzregeln.md#sperrlisten)) und das Aufräumen (Metriken nach
 14 Tagen, Historie nach 180, Protokoll nach der eingestellten Dauer, ohne
 Angabe 365: [`protokoll.md`](protokoll.md)). Jede Minute liefert er außerdem
@@ -754,7 +767,7 @@ bekommt eine eigene Mail.
 
 | Ereignis | Wann | Woher |
 |---|---|---|
-| `certificate_renewal_failed` | `acme.sh --cron` endet mit einem Fehler | täglicher Lauf |
+| `certificate_renewal_failed` | ein Zertifikat ließ sich nicht erneuern oder nicht einsetzen | täglicher Lauf |
 | `certificate_expiring` | ein Zertifikat ist weniger als 14 Tage gültig, eine Mail für alle | täglicher Lauf |
 | `backend_ca_expiring` | eine hinterlegte Zertifizierungsstelle, die ein Ziel benutzt, ist weniger als 30 Tage gültig, eine Mail für alle | täglicher Lauf |
 | `haproxy_down` | der Container läuft bei zwei Prüfungen in Folge nicht | alle zwei Minuten |
@@ -981,11 +994,12 @@ Layout schreibt dann nichts in den Kopf der Seite und lässt die Favicons aus
 ## Sicherung: `lib/backup/`
 
 Unter „Sicherung", Reiter „Sichern“, lässt sich eine **komplette Sicherung
-herunterladen** oder nur `haproxy.cfg` (`lib/backup/download.ts`). Für die Sicherung
-verlangt die Route das Passwort des Kontos: im Archiv liegen private Schlüssel. Sie
-entsteht frisch im Daten-Ordner, geht als Strom hinaus und ist danach dort weg, ein
-Ordner auf dem Server ist nicht nötig. Ein Archiv aus dem Ordner lädt man in der Liste
-unter „Zurückspielen“. API und MCP können beides mit Absicht nicht.
+herunterladen** (`lib/backup/download.ts`) oder **HAProxy ohne Strix** (siehe
+unten). Beide Routen verlangen das Passwort des Kontos: im Archiv liegen private
+Schlüssel. Die Sicherung entsteht frisch im Daten-Ordner, geht als Strom hinaus und
+ist danach dort weg, ein Ordner auf dem Server ist nicht nötig. Ein Archiv aus dem
+Ordner lädt man in der Liste unter „Zurückspielen“. API und MCP können beides mit
+Absicht nicht.
 
 Darunter stellt man einen Ordner **auf dem Server** ein, eine Uhrzeit und wie viele Archive liegen bleiben. Die anderen
 Reiter: „Zurückspielen“ (`?bereich=zurueckspielen`) und „Historie“
@@ -1000,7 +1014,7 @@ Sicherungsschlüssel verschlüsselt als `….tar.gz.gpg` (siehe „Verschlüssel
 | `database.sql` | die Datenbank, mit `pg_dump` im Postgres-Container geschrieben |
 | `data/secrets.json` | der Schlüssel zu den verschlüsselten Werten |
 | `haproxy/` | `/etc/haproxy`: Konfiguration, Zertifikate, Fehlerseiten |
-| `.acme.sh/` | acme.sh mit Konto, Zertifikaten und Erneuerungseinträgen |
+| `.acme.sh/` | Konten bei den Zertifizierungsstellen, Zertifikate, wann sie erneuert werden, DNS-Zugangsdaten |
 
 Nicht im Archiv: das Zugriffsprotokoll und die Abbilder.
 
@@ -1025,6 +1039,30 @@ Nicht im Archiv: das Zugriffsprotokoll und die Abbilder.
   Sicherungsschlüssel nicht. Mit einem verschlüsselt Strix es, siehe unten.
 - Scheitert ein Lauf, geht eine Mail hinaus (`backup_failed`), wenn
   Benachrichtigungen eingerichtet sind.
+
+### HAProxy ohne Strix: `lib/backup/standalone.ts`
+
+`POST /api/haproxy/standalone` liefert `haproxy-standalone-JJJJ-MM-TT.tar.gz`.
+Entpackt und mit `docker compose up -d` gestartet, läuft der Reverse-Proxy auf
+irgendeinem Linux-Server weiter, auch wenn es Strix nicht mehr gibt:
+
+| Im Archiv | Inhalt |
+|---|---|
+| `haproxy/` | `/etc/haproxy` mit Konfiguration, Zertifikaten, Fehlerseiten und Listen, ohne die Kopien und Zwischenstände, die Strix danebenlegt |
+| `docker-compose.yml` | HAProxy mit dem laufenden Abbild, im Netz des Hosts |
+| `README.txt` | deutsch und englisch: Start, wann welches Zertifikat abläuft, was ohne Strix fehlt |
+
+- **Der ganze Ordner und nicht nur `haproxy.cfg`.** Die Konfiguration nennt
+  Zertifikate, Fehlerseiten und Listen mit festen Pfaden. Allein startet sie
+  nirgends, der frühere Download nur dieser Datei half also niemandem.
+- **Zusammengestellt unter `withProxyLockLocal`**, sonst könnte ein Lauf gerade
+  halbe Dateien ablegen. Lokal, weil Lesen auch auf einem Folgeknoten geht und den
+  Abgleich nicht anstößt.
+- **Was ohne Strix fehlt**, steht in der Anleitung statt nirgends: niemand
+  erneuert die Zertifikate, niemand frischt die Sperrlisten auf, und an Websites
+  mit Benutzersperre kann sich niemand mehr anmelden.
+- **Keine Sicherung.** Datenbank, Schlüssel und DNS-Zugangsdaten sind nicht dabei,
+  zurückspielen lässt sich das Archiv nicht.
 
 ### Verschlüsselung: der Sicherungsschlüssel
 
@@ -1232,7 +1270,7 @@ tar -xzf /srv/strix-backup/strix-backup-JJJJMMTT-HHMMSS.tar.gz -C /tmp/strix-res
 docker compose up -d --wait postgres
 docker exec -i strix-postgres psql -U strix -d strix -q -v ON_ERROR_STOP=1 < /tmp/strix-restore/database.sql
 
-# 3. Schlüssel, HAProxy und acme.sh in den Ordner der Daten legen
+# 3. Schlüssel, HAProxy und Zertifikate in den Ordner der Daten legen
 mkdir -p data/strix data/haproxy data/acme
 cp -a /tmp/strix-restore/data/. data/strix/
 cp -a /tmp/strix-restore/haproxy/. data/haproxy/
@@ -1291,7 +1329,7 @@ CDNs (Cloudflare, CloudFront, Fastly) mit wechselnden Adressen. Eine Freigabe
 nach IP veraltet ohne Vorwarnung. Die Firewall braucht Regeln nach Hostname
 (FQDN, SNI) oder einen Proxy, der nach Namen filtert.
 
-Die Liste ist aus dem Code von Strix, dem Quelltext von acme.sh und der
+Die Liste ist aus dem Code von Strix und der
 Dokumentation von Docker zusammengestellt (Stand Dezember 2026). Die Weiterleitungen von Docker Hub und GHCR sind nachgemessen.
 
 ### Allgemein
@@ -1339,31 +1377,27 @@ Namen schon benutzt, deshalb stehen beide hier.
 
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
-| `acme-v02.api.letsencrypt.org` | 443 | acme.sh | Zertifikate von Let's Encrypt | mit Let's Encrypt |
-| `acme-staging-v02.api.letsencrypt.org` | 443 | acme.sh | `STRIX_ACME_SERVER=letsencrypt_test` | nur zum Testen |
-| `acme.zerossl.com` | 443 | acme.sh | `STRIX_ACME_SERVER=zerossl` | nur dann |
-| Eigener ACME-Server | sein Port | acme.sh | Eintrag unter „Zertifikate“, „Ausstellung“ | nur dann |
-| `api.cloudflare.com` | 443 | Strix, acme.sh (`dns_cf`) | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
-| `api.hetzner.cloud` | 443 | Strix, acme.sh (`dns_hetznercloud`) | dasselbe bei Hetzner | mit Hetzner |
-| Der eigene Nameserver (primär) | 53 TCP und UDP, oder der eingetragene Port | Strix (TCP), acme.sh über `nsupdate` (UDP, bei großen Nachrichten TCP) | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |
-| Die Infoblox-Appliance (Grid Master) | 443, oder der eingetragene Port | Strix, acme.sh (`dns_infoblox`) | dasselbe über die WAPI | mit Infoblox |
-| `cloudflare-dns.com`, sonst `dns.google`, `dns.alidns.com` oder `doh.pub` | 443 | acme.sh | Nach dem Setzen des TXT-Eintrags fragt acme.sh über DNS over HTTPS, ob er sichtbar ist | für DNS-01 bei Hetzner und Cloudflare einer davon |
+| `acme-v02.api.letsencrypt.org` | 443 | Strix | Zertifikate von Let's Encrypt | mit Let's Encrypt |
+| `acme-staging-v02.api.letsencrypt.org` | 443 | Strix | `STRIX_ACME_SERVER=letsencrypt_test` | nur zum Testen |
+| `acme.zerossl.com` | 443 | Strix | `STRIX_ACME_SERVER=zerossl` | nur dann |
+| Eigener ACME-Server | sein Port | Strix | Eintrag unter „Zertifikate“, „Ausstellung“ | nur dann |
+| `api.cloudflare.com` | 443 | Strix | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
+| `api.hetzner.cloud` | 443 | Strix | dasselbe bei Hetzner | mit Hetzner |
+| Der eigene Nameserver (primär) | 53 TCP, oder der eingetragene Port | Strix | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |
+| Die Infoblox-Appliance (Grid Master) | 443, oder der eingetragene Port | Strix | dasselbe über die WAPI | mit Infoblox |
+| Die Nameserver der Zone, bei Cloudflare und Hetzner also deren | 53 UDP und TCP | Strix (`lib/acme/dns-challenge.ts`) | Nach dem Setzen des TXT-Eintrags fragt Strix jeden von ihnen, ob er ihn zeigt | empfohlen für DNS-01 bei Cloudflare und Hetzner |
 
-**Der letzte Punkt fällt leicht durch.** acme.sh nimmt den ersten der vier
-DoH-Dienste, der antwortet. Erreicht es keinen, wartet es 20 Minuten auf einen
-Eintrag, den es nie sieht, und bricht ab (`_check_dns_entries` in `acme.sh`).
-Bei Hetzner und Cloudflare setzt Strix `--dnssleep` nicht, die Prüfung läuft
-dort also bei jedem Zertifikat über DNS-01. Für eine interne Installation mit
-einem dieser beiden heißt das: ohne `cloudflare-dns.com` (oder einen der
-anderen) kein Zertifikat.
+**Port 53 nach außen beschleunigt DNS-01, nötig ist er nicht.** Strix fragt die
+Nameserver der Zone selbst und meldet sich bei der Zertifizierungsstelle, sobald
+alle den Eintrag zeigen, höchstens nach fünf Minuten. Sind sie von hier nicht zu
+fragen (Firewall), wartet es stattdessen 60 Sekunden. DNS over HTTPS braucht es
+nicht.
 
-**Mit RFC 2136 und Infoblox braucht es die DoH-Dienste nicht.** Dort wartet
-acme.sh eine feste Zeit (`--dnssleep`, die „Wartezeit nach dem DNS-Eintrag"
-unter „Zertifikate“, „Ausstellung“, Vorgabe 30 Sekunden) und
-fragt dann die Zertifizierungsstelle. Die muss den TXT-Eintrag selbst auflösen
-können: ein ACME-Server im eigenen Netz über den Nameserver des Netzes, Let's
-Encrypt nur, wenn die Zone auch im Internet ausgeliefert wird. Der Nameserver
-und die Appliance stehen im eigenen Netz und gehören in `NO_PROXY`.
+**Bei RFC 2136 und Infoblox fragt Strix nicht nach**, sondern wartet eine feste
+Zeit (die „Wartezeit nach dem DNS-Eintrag" unter „Zertifikate“, „Ausstellung“,
+Vorgabe 30 Sekunden). Den TXT-Eintrag muss danach die Zertifizierungsstelle selbst
+auflösen können: ein ACME-Server im eigenen Netz über den Nameserver des Netzes,
+Let's Encrypt nur, wenn die Zone auch im Internet ausgeliefert wird.
 
 ### Länder, Sperrlisten, Mails (Container `strix`)
 
@@ -1442,12 +1476,13 @@ Danach `docker compose up -d`.
   Hetzner, db-ip, Sperrlisten), beachtet `HTTP_PROXY` und `HTTPS_PROXY` **nur mit
   `NODE_USE_ENV_PROXY=1`** ([Node.js, `NODE_USE_ENV_PROXY`](https://nodejs.org/docs/latest-v24.x/api/cli.html#node_use_env_proxy1),
   seit 24.0.0, Stabilität „Active Development“). Der Docker-Socket ist ein
-  Unix-Socket und geht nie über den Proxy. acme.sh benutzt `curl`, und `curl`
-  liest `HTTPS_PROXY` und `NO_PROXY` selbst. Ein eigener ACME-Server im
-  eigenen Netz gehört mit in `NO_PROXY`, eine Infoblox-Appliance ebenso
-  (acme.sh spricht sie über `curl` an). Strixs eigene Aufrufe an die Appliance
-  (`node:https`) und an den Nameserver (DNS über TCP) gehen an keinem Proxy
-  vorbei und durch keinen hindurch: beide müssen direkt erreichbar sein.
+  Unix-Socket und geht nie über den Proxy.
+- **Der ACME-Server** (auch Let's Encrypt) geht über `HTTPS_PROXY`, auch ohne
+  `NODE_USE_ENV_PROXY`: Strix spricht ihn über `node:https` an, weil nur dort je
+  Anfrage eine eigene Zertifizierungsstelle gelten kann (`lib/acme/http.ts`). Ein
+  ACME-Server im eigenen Netz gehört in `NO_PROXY`.
+- **Nicht über den Proxy gehen** eine Infoblox-Appliance und der eigene Nameserver:
+  sie müssen direkt erreichbar sein.
 - **HAProxy und Postgres** brauchen keinen Proxy.
 
 Was am Container von Strix eingestellt ist, übernimmt ein Update aus der

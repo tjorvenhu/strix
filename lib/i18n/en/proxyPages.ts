@@ -236,7 +236,7 @@ export const proxyPages: Dictionary = {
     'Without HAProxy there is nothing to configure here. The {overview} shows its state.',
   'Die globalen Einstellungen lassen sich hier nicht bearbeiten, weil die Konfiguration von Hand geändert wurde.':
     'The global settings cannot be edited here because the configuration was changed by hand.',
-  'HTTPS-Einstellungen': 'HTTPS settings',
+
   'Einstellungen, die auf diesem Reverse-Proxy für alle Ziele gelten.':
     'Settings that apply to every target on this reverse proxy.',
   'Einstellung hinzufügen':
@@ -513,7 +513,8 @@ export const proxyPages: Dictionary = {
   'Der Abgleich konnte nicht geladen werden.': 'The comparison could not be loaded.',
   'Diese Teile fehlen in Ihrer Konfiguration und werden nicht verglichen: {sections}.':
     'These parts are missing from your configuration and are not compared: {sections}.',
-  'Die Datei entspricht der Grundkonfiguration von Strix.': 'The file matches the Strix base configuration.',
+  'Alles entspricht den Empfehlungen von Strix.':
+    'Everything matches what Strix recommends.',
   'Vorschlag': 'Proposed',
   'In der Datei': 'In the file',
   'Auswählen': 'Select',
