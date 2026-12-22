@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, Cable, ChevronDown, ExternalLink, ListPlus, Plus, Trash2, Waypoints, X } from 'lucide-react';
+import { ArrowRight, Cable, Check, ChevronDown, ExternalLink, ListPlus, Plus, Trash2, Waypoints, X } from 'lucide-react';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import {
@@ -420,16 +420,19 @@ export default function AdvancedTab({
         )}
       </section>
 
-      <section className="form-section">
+      {/* Gilt es schon für alle Ziele, gibt es hier nichts zu schalten. Ein Schalter, der sich
+          nicht bewegen lässt, sähe aus wie ein Fehler. Eine eigene Zeile des Ziels lässt sich
+          dagegen auch dann noch wegnehmen. */}
+      <section className={`form-section${globalTunnel && !tunnel ? ' is-settled' : ''}`}>
         <SectionHead
           icon={<Cable size={17} />}
           title={t('Lange Verbindungen')}
           info={t(
-            'Für WebSocket, Terminal und Live-Ansicht. Ohne den Schalter bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.'
+            'Für WebSocket, Terminal und Live-Ansicht. Ohne sie bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.'
           )}
           text={
             globalTunnel && !tunnel
-              ? t('Gilt schon für alle Ziele, mit {value}.', { value: globalTunnel })
+              ? t('Für alle Ziele eingeschaltet. Hier ist nichts zu tun.')
               : globalTunnel
                 ? t('Gilt schon für alle Ziele. Die eigene Angabe ist überflüssig.')
                 : t(
@@ -439,18 +442,22 @@ export default function AdvancedTab({
                   )
           }
           action={
-            // Gilt es schon global und hat das Ziel keine eigene Zeile, steht der Schalter an und
-            // gesperrt: eingeschaltet schriebe er dieselbe Wirkung ein zweites Mal hin.
-            <label className="toggle-switch">
-              <input
-                type="checkbox"
-                checked={tunnel || !!globalTunnel}
-                disabled={!!globalTunnel && !tunnel}
-                onChange={(event) => onTunnel(event.target.checked)}
-                aria-label={t('Lange Verbindungen')}
-              />
-              <span className="toggle-slider" />
-            </label>
+            globalTunnel && !tunnel ? (
+              <span className="badge-status badge-neutral">
+                <Check size={12} />
+                {t('Immer an')}
+              </span>
+            ) : (
+              <label className="toggle-switch">
+                <input
+                  type="checkbox"
+                  checked={tunnel}
+                  onChange={(event) => onTunnel(event.target.checked)}
+                  aria-label={t('Lange Verbindungen')}
+                />
+                <span className="toggle-slider" />
+              </label>
+            )
           }
         />
       </section>

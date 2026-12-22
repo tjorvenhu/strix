@@ -670,6 +670,9 @@
 
 /* ── „Erweitert“ eines Ziels (`AdvancedTab.tsx`) ── */
 .extra-head { display: flex; align-items: center; gap: 0.625rem; }
+/* Schon anderswo entschieden: Auskunft statt Einstellung. */
+.form-section.is-settled { border-style: dashed; background: var(--surface-muted); box-shadow: none; }
+.form-section.is-settled :is(.form-section-icon, .form-section-title) { color: var(--text-secondary); }
 .extra-head > div { flex: 1; min-width: 0; }
 .extra-head > .btn, .extra-head > .toggle-switch { flex-shrink: 0; }
 

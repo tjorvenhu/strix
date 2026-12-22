@@ -218,8 +218,6 @@ export const proxyForms: Dictionary = {
     'Already resolves ({addresses}), but not via {zone}. With the record, the domain resolves on the whole internet.',
   'Löst schon auf ({addresses}), aber nicht über {zone}, etwa über den DNS-Server Ihres Netzes. Eingeschaltet wird sie im ganzen Internet auflösbar.':
     'Already resolves ({addresses}), but not via {zone}, for example via your network’s DNS server. Switched on, it resolves on the whole internet.',
-  'Gilt schon für alle Ziele, mit {value}.':
-    'Already applies to all targets, with {value}.',
   'Gilt schon für alle Ziele. Die eigene Angabe ist überflüssig.':
     'Already applies to all targets. The separate setting is not needed.',
   'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein. {apex} selbst gehört zusätzlich in die Liste.':
@@ -290,8 +288,6 @@ export const proxyForms: Dictionary = {
     'The start of the path is compared: /app also matches /app/socket.',
   'Name von Header {number}': 'Name of header {number}',
   'Wert von Header {number}': 'Value of header {number}',
-  'Für WebSocket, Terminal und Live-Ansicht. Ohne den Schalter bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.':
-    'For WebSocket, terminals and live views. Without it, an open connection drops after about a minute without data.',
   'Eine offene Verbindung bleibt bis zu einer Stunde bestehen.': 'An open connection stays up for up to one hour.',
   'Es gilt die Zeit aus der Grundkonfiguration.': 'The time from the base configuration applies.',
 
