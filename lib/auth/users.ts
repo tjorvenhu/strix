@@ -177,12 +177,10 @@ export async function createUser(input: {
 
   let created: AdapterUser | null;
   try {
-    created = (await ctx.internalAdapter.createUser({
-      ...(input.id ? { id: input.id } : {}),
-      name,
-      email,
-      emailVerified: true,
-    })) as AdapterUser | null;
+    created = (await ctx.internalAdapter.createUser(
+      { ...(input.id ? { id: input.id } : {}), name, email, emailVerified: true },
+      { method: 'email-password' }
+    )) as AdapterUser | null;
   } catch (err) {
     if (isUniqueViolation(err)) throw duplicate;
     throw err;

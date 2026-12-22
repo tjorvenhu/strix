@@ -15,18 +15,6 @@
     transform: scale(0.97);
   }
 }
-
-.dns-select__list.is-closing {
-  display: none;
-}
-
-.app-shell .dns-select__list.is-closing,
-html:has(.app-shell) .dns-select__list.is-closing {
-  display: block;
-}
-
-.app-shell .dns-select__list.is-closing,
-html:has(.app-shell) .dns-select__list.is-closing,
 .shell-menu__panel.is-closing {
   pointer-events: none;
   animation: shell-pop-out var(--shell-fast) var(--shell-ease) forwards;
@@ -48,8 +36,6 @@ html:has(.app-shell) .dns-select__list.is-closing,
     animation: none;
   }
 
-  .app-shell .dns-select__list.is-closing,
-  html:has(.app-shell) .dns-select__list.is-closing,
   .shell-menu__panel.is-closing {
     animation: none;
     opacity: 0;

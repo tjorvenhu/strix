@@ -7,3 +7,8 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+
+# cross-spawn kommt über das MCP-SDK. Dessen Client startet damit Programme, Tyto
+# benutzt nur den Server. Angehoben, damit die Prüfung auf Lücken nichts meldet.
+overrides:
+  cross-spawn: ">=7.1.1 <8"

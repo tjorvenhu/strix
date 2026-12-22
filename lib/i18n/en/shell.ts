@@ -63,8 +63,6 @@ export const shell: Dictionary = {
 
   // Diagramme (`ui/charts/`)
   'Keine Daten.': 'No data.',
-  'Noch keine Daten.': 'No data yet.',
-  'Anteil': 'Share',
   'Summe': 'Total',
   'Für diesen Zeitraum liegen keine Messwerte vor.': 'There are no measurements for this period.',
 

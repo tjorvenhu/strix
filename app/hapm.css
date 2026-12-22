@@ -558,7 +558,6 @@
 
 .hapm-move-done-hint { text-align: center; }
 
-
 /* Die gültige Adresse unter „Allgemein“, über den Knöpfen des Assistenten. */
 .hapm-address-current { font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
 
@@ -576,7 +575,6 @@
 .hapm-done-check.is-running { background: var(--surface-muted); color: var(--accent); }
 
 .hapm-done-check.is-failed { background: var(--danger); }
-
 
 /* Ein Hinweis mit Knopf am Ende der Zeile (Konto: Wiederherstellungscodes). */
 .hapm-alert-action { align-items: center; }

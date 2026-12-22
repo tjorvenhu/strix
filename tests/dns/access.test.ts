@@ -47,7 +47,7 @@ const PEM = '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ0Fh\n-----END CER
 describe('RFC 2136', () => {
   it('setzt die Vorgaben ein: Port 53 und HMAC-SHA256', () => {
     expect(validateRfc2136(nameserver())).toBeNull();
-    expect(rfc2136Access(nameserver({ server: ' NS1.Example.org ', keyName: 'Tyto-Key.' }))).toEqual({
+    expect(rfc2136Access(nameserver({ server: ' NS1.Example.org ', keyName: 'HAPM-Key.' }))).toEqual({
       server: 'ns1.example.org',
       port: 53,
       keyName: 'hapm-key',

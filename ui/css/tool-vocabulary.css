@@ -96,7 +96,7 @@ a:hover { color: var(--accent-hover); }
 
 .form-input:hover:not(:focus, :disabled),
 .form-textarea:hover:not(:focus, :disabled) {
-  border-color: color-mix(in oklch, var(--border-strong), var(--text) 20%);
+  border-color: color-mix(in srgb, var(--border-strong), var(--text) 20%);
 }
 
 .form-input:focus,
@@ -386,7 +386,7 @@ a:hover { color: var(--accent-hover); }
 
 /* Ein Eintrag, den Tyto für sich selbst angelegt hat (die Gruppe der Oberfläche). */
 .entity-card.is-system {
-  border-color: color-mix(in oklch, var(--accent), transparent 55%);
+  border-color: color-mix(in srgb, var(--accent), transparent 55%);
   background: linear-gradient(135deg, var(--accent-light), var(--surface) 70%);
 }
 
@@ -528,40 +528,6 @@ a:hover { color: var(--accent-hover); }
 /* A full-width block under the grid: hint + code + button, not a label/value pair. */
 .detail-block { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 
-.detail-block-title {
-  font-size: 0.6875rem; color: var(--text-tertiary);
-  text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;
-}
-
-/* Der gewählte Wert neben der Feldbeschriftung: bei einer Klickauswahl ohne
- * Textfeld gibt es sonst nichts, was den Stand in Worten sagt. */
-.form-label-value { margin-left: 8px; font-weight: 400; color: var(--text-tertiary); }
-
-/* ── Stats Grid ── */
-.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 28px; }
-
-.stat-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 16px 18px;
-  box-shadow: var(--shadow-sm);
-  display: flex; align-items: center; gap: 14px;
-  transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.stat-card:hover { border-color: var(--border-hover); box-shadow: var(--shadow-md); }
-
-.stat-icon {
-  width: 40px; height: 40px; border-radius: var(--radius);
-  display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0;
-}
-
-.stat-content { min-width: 0; }
-
-.stat-label { font-size: 0.8125rem; font-weight: 500; color: var(--text-secondary); }
-
-.stat-value { font: 600 1.5rem/1.2 var(--font-sans); color: var(--text); }
-
 /* ── Kennzahlen ──
  * Oben die Beschriftung, rechts daneben leise das Symbol, darunter groß die Zahl. Im
  * Markup steht das Symbol vor dem Text: die Reihenfolge macht hier das Raster. */
@@ -612,31 +578,6 @@ a.kpi:hover { border-color: var(--border-strong); }
 
 .kpi.is-ok .kpi-icon { color: var(--success); }
 
-/* ── Dashboard detail columns ──
- * Exactly four cards: a fixed 4-column row that folds to 2×2 and then 1.
- * auto-fit would drop to three columns at some widths and leave the fourth
- * card stranded alone; these breakpoints keep the grid balanced. */
-.dash-cols {
-  display: grid; grid-template-columns: repeat(4, 1fr);
-  gap: 16px; align-items: stretch;
-}
-
-.dash-cols .card {
-  padding: 18px 20px; display: flex; flex-direction: column;
-}
-
-.dash-cols .card-header { margin-bottom: 14px; }
-
-@media (max-width: 1180px) {
-  .dash-cols { grid-template-columns: repeat(2, 1fr); }
-
-}
-
-@media (max-width: 640px) {
-  .dash-cols { grid-template-columns: 1fr; }
-
-}
-
 /* Key/value rows for the compact detail cards. */
 .dash-kv { display: flex; flex-direction: column; }
 
@@ -670,7 +611,7 @@ a.kpi:hover { border-color: var(--border-strong); }
 .table th {
   text-align: left; height: 2.5rem; padding: 0 0.875rem;
   font-size: 0.75rem; font-weight: 500; color: var(--text-secondary);
-  background: color-mix(in oklch, var(--surface-muted) 50%, var(--surface));
+  background: color-mix(in srgb, var(--surface-muted) 50%, var(--surface));
   border-bottom: 1px solid var(--border);
 }
 
@@ -686,7 +627,7 @@ a.kpi:hover { border-color: var(--border-strong); }
 
 .table tr:last-child td { border-bottom: none; }
 
-.table tr:hover td { background: color-mix(in oklch, var(--surface-muted) 40%, var(--surface)); }
+.table tr:hover td { background: color-mix(in srgb, var(--surface-muted) 40%, var(--surface)); }
 
 .table .actions { display: flex; gap: 4px; }
 
@@ -1342,8 +1283,6 @@ a.kpi:hover { border-color: var(--border-strong); }
   animation: spin 0.8s linear infinite;
 }
 
-.spinner-sm { width: 14px; height: 14px; }
-
 /* ── Zwischenüberschrift auf einer Listenseite ──
  * "Offen" / "Behoben" auf derselben Seite. Bewusst kleiner als .page-title und
  * mit Abstand nach oben, damit die zweite Gruppe sichtbar eine zweite ist. */
@@ -1375,27 +1314,9 @@ a.kpi:hover { border-color: var(--border-strong); }
 
 .section-hint { font-size: 0.8125rem; color: var(--text-tertiary); }
 
-/* ── Mehrfachauswahl aus Schaltern ──
- * Für "betroffene Dienste" und ähnliche Listen. Kein nacktes
- * <input type="checkbox">: der Haken sieht in dieser Oberfläche wie ein
- * Fremdkörper aus, deshalb überall .toggle-switch. */
-.checkbox-list {
-  display: flex; flex-direction: column; gap: 2px;
-  max-height: 220px; overflow-y: auto;
-  border: 1px solid var(--border); border-radius: var(--radius-input); padding: 8px;
-}
-
-.checkbox-row {
-  display: flex; align-items: center; gap: 10px;
-  font-size: 0.875rem; color: var(--text); cursor: pointer;
-  padding: 5px 4px; border-radius: var(--radius);
-}
-
-.checkbox-row:hover { background: var(--surface-hover); }
-
 /* ── Skeleton Loading: ruhiges Pulsieren statt Lichtstreif ── */
 .skeleton {
-  background: color-mix(in oklch, var(--text) 6%, transparent);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   animation: shell-skeleton 1.6s ease-in-out infinite;
   border-radius: var(--radius);
 }
@@ -1579,7 +1500,7 @@ a.kpi:hover { border-color: var(--border-strong); }
 }
 
 .custom-select-trigger:hover:not(:disabled, .open) {
-  border-color: color-mix(in oklch, var(--border-strong), var(--text) 20%);
+  border-color: color-mix(in srgb, var(--border-strong), var(--text) 20%);
 }
 
 .custom-select-trigger:focus, .custom-select-trigger.open {
@@ -1744,12 +1665,6 @@ a.kpi:hover { border-color: var(--border-strong); }
   background: var(--secondary); font-family: var(--font-mono);
 }
 
-.two-factor-error {
-  padding: 10px 14px; border-radius: var(--radius-panel);
-  background: var(--danger-light); color: var(--danger-fg);
-  font-size: 0.8125rem; text-align: center;
-}
-
 .two-factor-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: var(--control-height); padding: 0 1.25rem;
@@ -1787,7 +1702,7 @@ a.kpi:hover { border-color: var(--border-strong); }
     background-color var(--shell-fast) var(--shell-ease);
 }
 
-.two-factor-code-input:hover:not(:focus, :disabled) { border-color: color-mix(in oklch, var(--border-strong), var(--text) 20%); }
+.two-factor-code-input:hover:not(:focus, :disabled) { border-color: color-mix(in srgb, var(--border-strong), var(--text) 20%); }
 
 .two-factor-code-input:focus {
   outline: 2px solid transparent; outline-offset: 2px;
@@ -1857,8 +1772,6 @@ a.kpi:hover { border-color: var(--border-strong); }
      mittig darin: viel leerer Platz über und unter der Überschrift. */
   .page-header > :first-child:not(:only-child) { flex: 0 0 auto; }
 
-  .stats-grid { grid-template-columns: 1fr 1fr; }
-
   .form-row { grid-template-columns: 1fr; }
 
   /* Ein Feld neben einem Knopf (Empfänger hinzufügen, Test senden) hält sonst seine
@@ -1872,12 +1785,6 @@ a.kpi:hover { border-color: var(--border-strong); }
   .modal { max-width: calc(100vw - 40px); }
 
 }
-
-@media (max-width: 480px) {
-  .stats-grid { grid-template-columns: 1fr; }
-
-}
-
 
 /* ── Bausteine aus `ui/tool`: Auswahlliste und Bestätigungsfenster ──
    Als Klassen und nicht als style-Attribut im Baustein, damit `app/globals.css` sie
@@ -2063,7 +1970,7 @@ a.kpi:hover { border-color: var(--border-strong); }
 .global-search__footer {
   display: flex; align-items: center; justify-content: center; gap: 0.5rem;
   padding: 0.5rem 1rem; border-top: 1px solid var(--border);
-  background: color-mix(in oklch, var(--surface-muted) 50%, var(--surface));
+  background: color-mix(in srgb, var(--surface-muted) 50%, var(--surface));
   color: var(--text-secondary); font-size: 0.72rem;
 }
 
@@ -2192,7 +2099,7 @@ a.kpi:hover { border-color: var(--border-strong); }
 }
 
 .auth-field input:hover:not(:focus, :disabled) {
-  border-color: color-mix(in oklch, var(--border-strong), var(--text) 20%);
+  border-color: color-mix(in srgb, var(--border-strong), var(--text) 20%);
 }
 
 .auth-field input:focus {

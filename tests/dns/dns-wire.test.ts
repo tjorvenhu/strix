@@ -163,7 +163,7 @@ describe('TSIG', () => {
   });
 
   it('führt den Namen des Schlüssels klein, wie der Empfänger ihn vergleicht', () => {
-    const upper = signMessage(message, { ...KEY, name: 'Tyto-Key.' }, time);
+    const upper = signMessage(message, { ...KEY, name: 'HAPM-Key.' }, time);
     expect(hex(upper.mac)).toBe(hex(signMessage(message, KEY, time).mac));
   });
 

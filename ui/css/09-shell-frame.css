@@ -569,7 +569,7 @@
   bottom: 0;
   left: 0;
   width: 1px;
-  background: color-mix(in oklch, var(--border-strong) 35%, transparent);
+  background: color-mix(in srgb, var(--border-strong) 35%, transparent);
 }
 
 /* Die Marke auf der Linie trägt den Kontrast der aktuellen Seite. */
@@ -706,62 +706,6 @@
   color: var(--primary-fg);
 }
 
-.shell-menu__shortcut {
-  margin-left: auto;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-}
-
-.shell-menu__item:focus-visible .shell-menu__shortcut {
-  color: inherit;
-}
-
-.shell-menu__empty {
-  margin: 0;
-  padding: 0.625rem 0.75rem 0.75rem;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.shell-notice-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shell-notice {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-}
-
-.shell-notice__link {
-  flex: 1;
-  min-width: 0;
-  align-items: flex-start;
-  padding-top: 0.625rem;
-  padding-bottom: 0.625rem;
-}
-
-.shell-notice__dot {
-  flex-shrink: 0;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-top: 0.375rem;
-  border-radius: 50%;
-  background: var(--primary);
-}
-
-.shell-menu__item:focus-visible .shell-notice__dot {
-  background: currentColor;
-}
-
-.shell-notice__text {
-  font-weight: 600;
-}
-
-.shell-notice__dismiss,
 .shell-icon-btn {
   display: grid;
   place-items: center;
@@ -774,18 +718,11 @@
   transition: background-color var(--shell-fast), color var(--shell-fast);
 }
 
-.shell-notice__dismiss {
-  width: 2rem;
-  height: 2rem;
-  color: var(--text-secondary);
-}
-
 .shell-icon-btn {
   width: 2.25rem;
   height: 2.25rem;
 }
 
-.shell-notice__dismiss:hover,
 .shell-icon-btn:hover {
   background: var(--secondary);
   color: var(--text);

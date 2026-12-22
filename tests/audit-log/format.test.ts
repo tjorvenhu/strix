@@ -161,7 +161,7 @@ describe('CEF', () => {
 
   it('setzt sieben Felder im Kopf und danach die Erweiterung', () => {
     const line = formatCef(ENTRY, context);
-    expect(line.startsWith('CEF:0|Tyto|Tyto|0.6.1|login_failed|Anmeldung gescheitert|6|')).toBe(true);
+    expect(line.startsWith('CEF:0|HAPM|HAPM|0.6.1|login_failed|Anmeldung gescheitert|6|')).toBe(true);
     expect(line).toContain(`rt=${Date.parse(ENTRY.timestamp)}`);
     expect(line).toContain('suser=admin@example.org');
     expect(line).toContain('src=203.0.113.7');
