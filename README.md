@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/tyto-logo-white.svg">
-  <img src="public/tyto-logo.svg" alt="Tyto" width="280">
+  <img src="public/tyto-logo.svg" alt="Tyto" width="240">
 </picture>
 
 ### HAProxy mit Weboberfläche. Ein Server, ein Befehl, fertig.
@@ -109,6 +109,8 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 <td valign="top">
 
 **Schutz und Darstellung**
+- Angriffsmuster ablehnen, wiederholte Treffer sperren: in HAProxy selbst, ohne weiteren Container
+- Bot-Prüfung im Browser, für einzelne Ziele, bei Andrang oder für alle, ohne fremden Dienst
 - WAF mit CrowdSec (experimentell, auf Wunsch): für alle Ziele oder einzelne, Angriffe werden mit 403 abgelehnt
 - Adressen sperren und freigeben, Ereignisse je Ziel, OWASP-Regeln auf Wunsch
 - Adressen, Länder und zu viele Anfragen sperren (Zugriffsschutz)
@@ -135,6 +137,7 @@ Konfiguration, prüft sie mit HAProxy, lädt neu und holt die Zertifikate.
 - Überwachung von außen: Health-Endpunkt mit Urteil je Prüfung, Metriken für Prometheus
 - MCP-Server: Tyto aus Claude und anderen KI-Clients steuern
 - Oberfläche auf Deutsch und Englisch
+- Hell und dunkel, nach dem System oder von Hand
 - Eigenes Logo, Name und Akzentfarbe, um Tyto als eigenes Werkzeug zu zeigen
 
 </td>

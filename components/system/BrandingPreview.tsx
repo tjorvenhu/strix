@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import { BarChart3, LayoutDashboard, Network, Plus, Search, ShieldCheck, X } from 'lucide-react';
 import { Logo } from '@/ui/primitives/Logo';
 import type { Brand } from '@/ui/primitives/brand';
-import { accentVariables, deriveAccent, HAPM_ACCENT } from '@/lib/branding/color';
+import { accentVariables, HAPM_ACCENT } from '@/lib/branding/color';
 import { useT } from '@/lib/i18n/react';
 
 interface Props {
@@ -27,11 +27,10 @@ interface Props {
 export default function BrandingPreview({ brand, accent, favicon }: Props) {
   const { t } = useT();
   const chosen = accent ?? HAPM_ACCENT;
-  const palette = deriveAccent(chosen);
   const style = {
     ...accentVariables(chosen),
-    '--primary': palette.accent,
-    '--primary-hover': palette.hover,
+    '--primary': 'var(--accent)',
+    '--primary-hover': 'var(--accent-hover)',
   } as CSSProperties;
   const name = brand.name ?? 'Tyto';
 

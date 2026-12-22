@@ -271,7 +271,8 @@ function TimeSeriesChartImpl<T extends Row>({
         domain={domain ?? [0, "auto"]}
         ticks={ticks}
         allowDecimals={!integers}
-        tickFormatter={(value: number) => (yFormat ?? format)(value)}
+        // Ohne Umbruch zwischen Zahl und Einheit: recharts trennt an jedem Leerzeichen.
+        tickFormatter={(value: number) => (yFormat ?? format)(value).replace(/ /g, "\u00a0")}
       />
       {references?.map((ref) => {
         const color = TONE_COLOR[ref.tone ?? "warning"]

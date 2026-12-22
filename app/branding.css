@@ -103,8 +103,16 @@
   object-fit: contain;
 }
 
+/* Das gewöhnliche Logo steht auf hellem Grund, die helle Fassung auf dunklem, egal wie die
+   Oberfläche gerade aussieht. */
+.brand-asset__thumb:not(.brand-asset__thumb--dark) {
+  color-scheme: light;
+  background: var(--surface);
+}
+
 .brand-asset__thumb--dark {
-  background: var(--n-950);
+  color-scheme: dark;
+  background: var(--bg);
 }
 
 .brand-asset__thumb--icon img {
@@ -481,7 +489,8 @@
   margin: 0 10px 10px;
   padding: 12px 14px;
   border-radius: var(--radius-lg);
-  background: var(--n-950);
+  color-scheme: dark;
+  background: var(--bg);
 }
 
 
@@ -491,7 +500,7 @@
 }
 
 .brand-dark__label {
-  color: var(--n-300);
+  color: var(--text-secondary);
   font-size: 0.6875rem;
 }
 
