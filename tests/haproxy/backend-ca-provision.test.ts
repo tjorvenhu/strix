@@ -42,10 +42,10 @@ vi.mock('@/lib/ssh', () => ({
     const out = (stdout: string, code = 0) => ({ code, stdout, stderr: code === 0 ? '' : stdout });
     const { files } = machine;
 
-    // Die Runde von `probeProxy`: Version, acme.sh, Prüfsumme, DNS-Hooks, die Datei.
+    // Die Runde von `probeProxy`: Version, Zertifikatsordner, Prüfsumme, die Datei.
     if (command.includes('sha256sum')) {
       const config = files.get(CFG) ?? '';
-      return out(['HAProxy version 3.4.0-abc 2026/01/01', 'ja', 'f'.repeat(64), '', config].join(`\n${SECTION_SEP}\n`));
+      return out(['HAProxy version 3.4.0-abc 2026/01/01', 'ja', 'f'.repeat(64), config].join(`\n${SECTION_SEP}\n`));
     }
     if (command.startsWith(`for f in '${DIR}'/*.pem`)) {
       return out(

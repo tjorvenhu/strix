@@ -2158,7 +2158,7 @@ function readImport(text: string): ImportResult {
 /* ── Gegen den Stand von Strix ── */
 
 /** übernehmbar · Konflikt mit etwas, das es in Strix schon gibt · hier nicht
- *  möglich (Zugangsdaten, acme.sh) · nicht übernehmbar. */
+ *  möglich (Zugangsdaten) · nicht übernehmbar. */
 export type ImportState = 'ready' | 'conflict' | 'blocked' | 'unsupported';
 
 export interface AssessedEntry extends ImportEntry {
@@ -2175,7 +2175,7 @@ export interface ImportEnvironment {
   exposure: Exposure;
   dnsHooks: string[];
   dnsHook: string | null;
-  /** Aus den Einstellungen. Fehlt es, gilt das Verhalten davor: acme.sh, HTTP-01 nur öffentlich. */
+  /** Aus den Einstellungen. Fehlt es, gilt das Verhalten davor: Strix, HTTP-01 nur öffentlich. */
   source?: CertificateSource;
   httpReachable?: boolean;
   /** Was schon ausgestellt oder hochgeladen ist. Ein Eintrag, den eins davon abdeckt, braucht keinen Antrag. */
@@ -2221,7 +2221,7 @@ function assessEntries(entries: ImportEntry[], env: ImportEnvironment): Assessed
         return {
           ...entry,
           state: 'blocked',
-          reason: t('acme.sh fehlt. Ohne lässt sich kein Zertifikat ausstellen. Der Zustand steht in der Übersicht.'),
+          reason: t('Zertifikate lassen sich gerade nicht ausstellen. Der Zustand steht in der Übersicht.'),
           id: null,
         };
       }

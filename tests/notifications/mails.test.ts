@@ -17,7 +17,7 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
   {
     event: { type: 'certificate_renewal_failed', output: 'shop.example.org: Verify error: DNS problem: NXDOMAIN' },
     subject: 'Erneuerung der Zertifikate gescheitert',
-    text: ['acme.sh', 'proxy01', 'Verify error: DNS problem: NXDOMAIN', 'Was zu tun ist'],
+    text: ['tägliche Erneuerung', 'proxy01', 'Verify error: DNS problem: NXDOMAIN', 'Was zu tun ist'],
     path: '/reverse-proxy/zertifikate',
   },
   {

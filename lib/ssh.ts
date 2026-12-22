@@ -41,7 +41,7 @@ const MAX_OUTPUT = 32 * 1024 * 1024;
 
 export interface ExecOptions {
   /** Jedes Stück Ausgabe (stdout und stderr), sobald es kommt. Für Kommandos,
-   *  die Minuten laufen und deren Fortschritt jemand sehen soll (acme.sh). */
+   *  die Minuten laufen und deren Fortschritt jemand sehen soll (Strix). */
   onOutput?: (chunk: string) => void;
 }
 
@@ -83,7 +83,7 @@ export function localExec(
 
     const killTree = () => {
       try {
-        // Die ganze Prozessgruppe: acme.sh startet Kindprozesse, die sonst weiterlaufen.
+        // Die ganze Prozessgruppe: ein Kommando kann Kindprozesse starten, die sonst weiterlaufen.
         if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL');
         else child.kill('SIGKILL');
       } catch {

@@ -5,7 +5,7 @@
  *  - jede Minute: die Zähler von HAProxy einsammeln (Statistik)
  *  - jede Minute: prüfen, ob ein selbsttätiges Update fällig ist
  *  - alle zwei Minuten: läuft HAProxy, antworten die Ziele (Benachrichtigungen)
- *  - alle sechs Stunden: nach neuen Abbildern und einem neuen acme.sh sehen
+ *  - alle sechs Stunden: nach neuen Abbildern sehen
  *  - einmal am Tag: Zertifikate erneuern und Altes aufräumen
  *  - jede Minute: das Protokoll an ein SIEM nachliefern, falls eines eingerichtet ist
  *  - alle fünf Minuten: tragen die Folgeknoten den Stand von hier (`lib/sync/`)
@@ -16,7 +16,7 @@ import { deleteWhere, Query } from './db';
 import { COLLECTIONS } from './types';
 import { systemActor } from './audit';
 import { getSettings } from './settings';
-import { renewCertificates } from './acme';
+import { renewCertificates } from './acme/renew';
 import { pruneExpiredSessions } from './session';
 import { checkUpdates } from './updates/check';
 import { expireStaleUpdateRuns, reconcileUpdateRuns, startUpdate } from './updates/apply';
@@ -301,7 +301,7 @@ export async function initializeScheduler(): Promise<void> {
 
   // Die erste Prüfung kurz nach dem Start, damit die Übersicht nicht sechs Stunden leer ist.
   setTimeout(() => void checkUpdates().catch(() => undefined), 20_000);
-  // Nach einem Update von Strix bringt der neue Container HAProxy und acme.sh auf
+  // Nach einem Update von Strix bringt der neue Container HAProxy auf
   // seine Fassungen, nach der ersten Prüfung.
   setTimeout(() => void alignBundled((line) => log(`Angleichen: ${line}`)), 90_000);
   // Eine frische Installation bringt den Stand des Abbilds mit: gleich nachsehen.

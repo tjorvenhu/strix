@@ -661,7 +661,7 @@ export function isValidDomain(domain: string): boolean {
  */
 
 /** Ob die Domain als Wildcard geschrieben ist. Nur `*.` am Anfang zählt: ein
- *  Stern mitten im Namen ist keine Form, die HAProxy oder acme.sh kennen. */
+ *  Stern mitten im Namen ist keine Form, die HAProxy kennt. */
 export function isWildcardDomain(domain: string): boolean {
   return domain.startsWith('*.');
 }

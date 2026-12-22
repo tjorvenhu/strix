@@ -80,7 +80,7 @@ import {
 
 /**
  * Obergrenze für ein hochgeladenes Archiv. Eine Sicherung ist ein paar MB
- * Konfiguration, Zertifikate und acme.sh plus die Datenbank, und die wächst vor
+ * Konfiguration, Zertifikate und ihre Erneuerung plus die Datenbank, und die wächst vor
  * allem mit der Statistik (14 Tage) und dem Protokoll. 512 MB lassen dafür das
  * Hundertfache Raum und halten trotzdem ab, dass ein falscher Upload die Platte
  * des Servers füllt. Gestreamt, nie im Speicher.

@@ -111,7 +111,8 @@ export const channels: Dictionary = {
   /* ── Was in der Nachricht steht (`channel-message.ts`) ── */
   '{list} und {count} weitere': '{list} and {count} more',
   'Hochgeladene Zertifikate erneuert niemand von selbst.': 'Nobody renews uploaded certificates automatically.',
-  'Die Erneuerung über acme.sh ist bisher nicht gelungen.': 'Renewal through acme.sh has not succeeded so far.',
+  'Die Erneuerung ist bisher nicht gelungen.':
+    'The renewal has not succeeded so far.',
   'Nach dem Ablauf lehnt HAProxy die Ziele ab, die dagegen prüfen.': 'After expiry, HAProxy rejects the targets that are checked against it.',
   'Verbindungen über diese Weiterleitung kommen nicht zustande.': 'Connections through this forward fail.',
   'Anfragen bekommen eine Fehlerseite.': 'Requests get an error page.',

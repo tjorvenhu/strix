@@ -38,7 +38,7 @@ describe('remainingSteps', () => {
   });
 
   it('ist leer nach dem letzten Schritt', () => {
-    expect(remainingSteps('acme', [{ label: 'acme.sh aktualisieren', ok: true }])).toEqual([]);
+    expect(remainingSteps('strix', [{ label: 'Neuer Container', ok: true }])).toEqual([]);
   });
 
   it('lässt sich von einem unbekannten Schritt nicht beirren', () => {

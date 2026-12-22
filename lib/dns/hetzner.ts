@@ -4,7 +4,7 @@
  *
  * Die API ist die der Hetzner Cloud (`https://api.hetzner.cloud/v1`, Abschnitte
  * „Zones" und „Zone RRSets" der Referenz), mit dem Token eines Projekts als
- * Bearer. Es ist dasselbe Token, das der acme.sh-Hook `dns_hetznercloud` als
+ * Bearer. Es ist dasselbe Token, das der Zugang für Zertifikate als
  * `HETZNER_TOKEN` benutzt, und es gilt für alle Zonen seines Projekts.
  *
  * ── Eine Änderung ist erst fertig, wenn ihre Aktion es ist ──

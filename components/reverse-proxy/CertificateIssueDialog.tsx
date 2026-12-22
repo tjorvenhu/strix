@@ -9,9 +9,9 @@ import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
 
 /**
- * Einen nie ausgestellten Antrag von acme.sh noch einmal stellen.
+ * Einen nie ausgestellten Antrag noch einmal stellen.
  *
- * Ein Dialog und keine Bestätigung, weil bei mehreren DNS-Hooks einer gewählt
+ * Ein Dialog und keine Bestätigung, weil bei mehreren DNS-Anbieter einer gewählt
  * werden muss: welcher Anbieter die Zone führt, lässt sich nicht raten. Mit
  * einem Hook oder keinem steht keine Auswahl da, die Route nimmt dann den
  * einen selbst (wie beim Anlegen eines Ziels).
@@ -41,7 +41,7 @@ export default function CertificateIssueDialog({ mainDomain, domains, dnsHooks, 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (chooseHook && !dnsHook) {
-      setError(t('Bitte wählen Sie den DNS-Hook, der die Challenge setzt.'));
+      setError(t('Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt.'));
       return;
     }
     setError('');
@@ -76,7 +76,7 @@ export default function CertificateIssueDialog({ mainDomain, domains, dnsHooks, 
 
           {chooseHook && (
             <div className="form-group">
-              <label className="form-label">{t('DNS-Hook')}</label>
+              <label className="form-label">{t('DNS-Anbieter')}</label>
               <Select
                 value={dnsHook}
                 onChange={setDnsHook}

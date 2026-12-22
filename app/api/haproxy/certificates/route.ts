@@ -13,18 +13,18 @@ import { getSettings } from '@/lib/settings';
 import type { CertificateSource } from '@/lib/types';
 
 /**
- * Die Zertifikate von HAProxy: was acme.sh führt, und was hochgeladen ist.
+ * Die Zertifikate von HAProxy: was Strix führt, und was hochgeladen ist.
  *
- * Wie bei den Diensten steht keine Collection dahinter: `acme.sh --list` und
+ * Wie bei den Diensten steht keine Collection dahinter: die Ordner der Zertifikate und
  * das Zertifikatsverzeichnis sind die Wahrheit. Eine Spiegelung wäre genau
  * dann falsch, wenn jemand dort von Hand ein Zertifikat ausgestellt oder
  * abgelegt hat, und das sichtbar zu machen ist der halbe Grund für diese Seite.
  *
  * Sie ist eine eigene Route und kein Feld auf `/api/haproxy/services`, weil
- * `acme.sh --list` über jedes Domainverzeichnis läuft: die Übersicht pollt im
+ * die Liste durch jeden Ordner geht: die Übersicht pollt im
  * Minutentakt je Proxy, diese Seite wird aufgerufen, wenn man sie braucht.
  *
- * Was acme.sh führt, entsteht und vergeht mit einem Dienst. Gelöscht wird es
+ * Was Strix führt, entsteht und vergeht mit einem Dienst. Gelöscht wird es
  * hier nur, wenn niemand es hält (`certificateKeepers`): kein Ziel bekommt es
  * ausgeliefert, und es deckt keine Domain eines Ziels ab. Sonst hieße es, dem
  * Reverse-Proxy das PEM unter einer laufenden Domain wegzuziehen. Hochgeladene
@@ -65,7 +65,7 @@ interface ProxyCertificates {
   $id: string;
   name: string;
   host: string;
-  /** Ohne acme.sh gibt es keine Liste, und die leere Liste hieße sonst „keine
+  /** Ohne den Zertifikatsordner gibt es keine Liste, und die leere Liste hieße sonst „keine
    *  Zertifikate" statt „nicht gefragt". */
   acmeReady: boolean;
   dnsHooks: string[];
@@ -204,7 +204,7 @@ export async function POST(request: Request) {
 
 /**
  * Ein Zertifikat entfernen: `?file=` ein hochgeladenes, `?domain=` eins von
- * acme.sh (seine Hauptdomain). Ob es noch gebraucht wird, prüft
+ * Strix (seine Hauptdomain). Ob es noch gebraucht wird, prüft
  * `provision.ts` im Lock, nicht die Seite (`removeCertificate`).
  */
 export async function DELETE(request: Request) {

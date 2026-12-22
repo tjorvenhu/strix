@@ -27,9 +27,9 @@ export const PROXY_RECORD_TYPE = 'CNAME';
 export type DnsProviderId = 'cloudflare' | 'hetzner' | 'rfc2136' | 'infoblox';
 
 /**
- * Der acme.sh-Hook, der mit demselben Token arbeitet wie der Bereich „DNS".
+ * Die Kennung unter Zertifikate, die mit demselben Token arbeitet wie der Bereich „DNS".
  *
- * Die Zuordnung steht hier und nicht bei den Zugangsdaten für acme.sh
+ * Die Zuordnung steht hier und nicht bei den Zugangsdaten für Zertifikate
  * (`lib/haproxy/dns-credentials.ts`): dort ist der Hook der Schlüssel, hier der
  * Anbieter, und beide Seiten fragen in ihre Richtung.
  */

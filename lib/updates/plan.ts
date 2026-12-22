@@ -30,7 +30,6 @@ export const UPDATE_PLAN: Record<UpdateComponent, readonly string[]> = {
     msgid('Altes Abbild entfernen'),
   ],
   strix: [msgid('Abbild holen'), HANDOVER_STEP, msgid('Neuer Container')],
-  acme: [msgid('acme.sh aktualisieren')],
 };
 
 /**

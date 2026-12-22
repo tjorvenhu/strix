@@ -20,8 +20,8 @@ import {
   TRUST_SYNC,
 } from '@/lib/haproxy/dns-credentials';
 import { readInfobloxAccess, readRfc2136Access } from '@/lib/dns/access';
-import { DNS_HOOK_PROBE } from '@/lib/haproxy/provision';
-import { parseDnsHooks } from '@/lib/haproxy/certs';
+import { dnsAccess } from '@/lib/acme/dns-challenge';
+import { parseConf } from '@/lib/acme/store';
 
 /**
  * Das Ablegen der DNS-Zugangsdaten, von einer echten Bash nachgerechnet.
@@ -254,55 +254,19 @@ describe('DNS_PROVIDERS', () => {
  * `dnsapi/dns_cf.sh`. Ändert acme.sh sie, ändert sich diese Fixture mit.
  */
 describe('Schreiben und Erkennen passen zusammen', () => {
-  const HOOK_SCRIPTS: Record<string, string> = {
-    'dns_hetznercloud.sh': [
-      'HETZNER_TOKEN="${HETZNER_TOKEN:-$(_readaccountconf_mutable HETZNER_TOKEN)}"',
-      'HETZNER_API="${HETZNER_API:-$(_readaccountconf_mutable HETZNER_API)}"',
-      'HETZNER_TTL="${HETZNER_TTL:-$(_readaccountconf_mutable HETZNER_TTL)}"',
-      'HETZNER_MAX_ATTEMPTS="${HETZNER_MAX_ATTEMPTS:-$(_readaccountconf_mutable HETZNER_MAX_ATTEMPTS)}"',
-      '',
-    ].join('\n'),
-    'dns_cf.sh': [
-      'CF_Token="${CF_Token:-$(_readaccountconf_mutable CF_Token)}"',
-      'CF_Account_ID="${CF_Account_ID:-$(_readaccountconf_mutable CF_Account_ID)}"',
-      '',
-    ].join('\n'),
-    // `dns_nsupdate` liest über `_readaccountconf_mutable`, also `SAVED_*`.
-    'dns_nsupdate.sh': [
-      'NSUPDATE_SERVER="${NSUPDATE_SERVER:-$(_readaccountconf_mutable NSUPDATE_SERVER)}"',
-      'NSUPDATE_SERVER_PORT="${NSUPDATE_SERVER_PORT:-$(_readaccountconf_mutable NSUPDATE_SERVER_PORT)}"',
-      'NSUPDATE_KEY="${NSUPDATE_KEY:-$(_readaccountconf_mutable NSUPDATE_KEY)}"',
-      'NSUPDATE_ZONE="${NSUPDATE_ZONE:-$(_readaccountconf_mutable NSUPDATE_ZONE)}"',
-      '',
-    ].join('\n'),
-    // `dns_infoblox` liest die Variablen direkt und legt sie ohne `SAVED_` ab.
-    'dns_infoblox.sh': [
-      'if [ -z "$Infoblox_Creds" ] || [ -z "$Infoblox_Server" ]; then return 1; fi',
-      '_saveaccountconf Infoblox_Creds "$Infoblox_Creds"',
-      '_saveaccountconf Infoblox_Server "$Infoblox_Server"',
-      '_saveaccountconf Infoblox_View "$Infoblox_View"',
-      '',
-    ].join('\n'),
-    // Ein fremder Hook, der zu keinem Anbieter der Liste gehört.
-    'dns_other.sh': 'OTHER_Key="${OTHER_Key:-$(_readaccountconf_mutable OTHER_Key)}"\n',
-  };
-
   function acmeHome(conf: string): string {
     dir = mkdtempSync(join(tmpdir(), 'acme-'));
-    mkdirSync(join(dir, 'dnsapi'));
-    for (const [name, text] of Object.entries(HOOK_SCRIPTS)) {
-      writeFileSync(join(dir, 'dnsapi', name), text);
-    }
     writeFileSync(join(dir, 'account.conf'), conf, { mode: 0o600 });
     return dir;
   }
 
+  /** Wie `configuredHooks` in `lib/acme`: ein Anbieter zählt, wenn sein Zugang vollständig ist. */
   function detectedHooks(home: string): string[] {
-    const probe = DNS_HOOK_PROBE.replace(
-      'conf=/root/.acme.sh/account.conf; dir=/root/.acme.sh/dnsapi',
-      `conf='${posix(join(home, 'account.conf'))}'; dir='${posix(join(home, 'dnsapi'))}'`
-    );
-    return parseDnsHooks(execFileSync('bash', ['-c', probe]).toString());
+    const conf = parseConf(readFileSync(join(home, 'account.conf'), 'utf8'));
+    const key = 'key "strix" { algorithm hmac-sha256; secret "c2VjcmV0LXNlY3JldC1zZWNyZXQ="; };';
+    return DNS_PROVIDERS.map((provider) => provider.hook)
+      .filter((hook) => dnsAccess(hook, conf, (file) => (file.endsWith('.key') ? key : null)) !== null)
+      .sort();
   }
 
   function write(home: string, hook: string, values: Record<string, string>, remove: boolean) {
@@ -331,8 +295,8 @@ describe('Schreiben und Erkennen passen zusammen', () => {
     expect(detectedHooks(home)).toEqual([hook]);
   });
 
-  it('kennt Hetzner unter dem Hook, den acme.sh mitbringt', () => {
-    // `dns_hetzner` (die frühere DNS-Konsole) gibt es in acme.sh nicht mehr.
+  it('kennt Hetzner unter dem heutigen Namen', () => {
+    // `dns_hetzner` war die frühere DNS-Konsole.
     expect(findDnsProvider('dns_hetzner')).toBeNull();
     expect(findDnsProvider('dns_hetznercloud')?.fields.map((field) => field.name)).toEqual(['HETZNER_TOKEN']);
   });
@@ -350,11 +314,11 @@ describe('Schreiben und Erkennen passen zusammen', () => {
         '',
       ].join('\n')
     );
-    expect(detectedHooks(home)).toEqual(['dns_hetznercloud', 'dns_other']);
+    expect(detectedHooks(home)).toEqual(['dns_hetznercloud']);
 
     write(home, 'dns_hetznercloud', { HETZNER_TOKEN: '' }, true);
 
-    expect(detectedHooks(home)).toEqual(['dns_other']);
+    expect(detectedHooks(home)).toEqual([]);
     expect(readFileSync(join(home, 'account.conf'), 'utf8')).toContain("SAVED_OTHER_Key='bleibt'");
   });
 
@@ -487,6 +451,7 @@ describe('Infoblox (dns_infoblox)', () => {
       // Immer geschrieben: beim Entfernen des TXT-Eintrags setzt der Hook keine Vorgabe ein.
       "Infoblox_View='default'",
       "SAVED_Infoblox_Server='infoblox.example.org'",
+      "SAVED_Infoblox_WAPI='2.2.2'",
     ]);
   });
 

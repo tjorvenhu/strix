@@ -25,8 +25,7 @@
  *
  * Es kommt verschlüsselt von jemandem mit dem Kopplungsschlüssel. Geprüft wird
  * trotzdem: ein Pfad mit `..`, ein absoluter Pfad, ein Pfad auf der
- * Ausschlussliste (dort liegt auf dem Folgeknoten acme.sh selbst, das Strix als
- * root ausführt) oder eine Prüfsumme, die nicht stimmt, und das ganze Paket
+ * Ausschlussliste oder eine Prüfsumme, die nicht stimmt, und das ganze Paket
  * wird abgelehnt. Der Preis für einen Fehler im Packen soll eine Meldung sein
  * und keine Datei an falscher Stelle.
  *
@@ -66,10 +65,9 @@ export const EXCLUDED: Record<RootName, readonly { pattern: RegExp; reason: stri
     { pattern: /^\.strix-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
   ],
   acme: [
-    // Das Programm installiert und aktualisiert jeder Knoten selbst
-    // (`ensureAcme`, „Updates"). Aus dem Paket käme nach jedem Update dort die
-    // Fassung von hier zurück, und umgekehrt führt Strix diese Dateien als root aus.
-    { pattern: /^(acme\.sh|acme\.sh\.env|dnsapi|deploy|notify)$/, reason: 'acme.sh selbst, je Knoten installiert' },
+    // Bis 0.8 lag hier das Programm, das die Zertifikate ausstellte. Gebraucht wird es nicht
+    // mehr, und ausführbare Dateien soll kein Knoten von einem anderen annehmen.
+    { pattern: /^(acme\.sh|acme\.sh\.env|dnsapi|deploy|notify)$/, reason: 'das Programm acme.sh, bis 0.8 benutzt' },
     { pattern: /^http\.header$/, reason: 'Arbeitsdatei von acme.sh' },
     { pattern: /(^|\/)[^/]*\.strix-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
     { pattern: /^\.strix-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },

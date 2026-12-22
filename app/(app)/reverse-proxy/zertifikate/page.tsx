@@ -40,7 +40,7 @@ import { useT } from '@/lib/i18n/react';
  *
  * ── Zwei Herkünfte, zwei Regeln ──
  *
- * Was acme.sh führt, entsteht und vergeht mit einem Dienst. Gelöscht wird es
+ * Was Strix führt, entsteht und vergeht mit einem Dienst. Gelöscht wird es
  * hier nur, wenn niemand es hält (`keptBy` leer): kein Ziel bekommt es
  * ausgeliefert, und es deckt keine Domain eines Ziels ab. Sonst hieße es, dem
  * Reverse-Proxy das PEM unter einer laufenden Domain wegzuziehen. Die Route
@@ -163,7 +163,7 @@ function Certificates() {
 
   /* Zwei Minuten und nicht zwanzig Sekunden wie die Gruppenseite: ein
    * Zertifikat ändert sich beim Ausstellen und beim Erneuern, sonst nie, und
-   * jeder Takt ist ein `acme.sh --list` über jedes Domainverzeichnis. */
+   * jeder Takt ginge durch jeden Ordner. */
   usePolling(() => load(true), 120_000);
 
   // Ein Antrag („Erneut beantragen“) läuft abgekoppelt. Sein Ende ändert die
@@ -241,18 +241,18 @@ function Certificates() {
   function acmeRemovalText(cert: CertificateRow): string {
     const domains = cert.domains.join(', ');
     if (cert.createdAt === null) {
-      return t('acme.sh entfernt den Antrag für {domains}. Ein Zertifikat gibt es dafür nicht, HAProxy bleibt unverändert.', { domains });
+      return t('Strix vergisst den Antrag für {domains}. Ein Zertifikat gibt es dafür nicht, HAProxy bleibt unverändert.', { domains });
     }
     if (cert.deployed === false) {
-      return t('acme.sh entfernt das Zertifikat für {domains} samt Schlüssel. Ausgerollt ist es nicht, HAProxy bleibt unverändert.', { domains });
+      return t('Strix entfernt das Zertifikat für {domains} samt Schlüssel. HAProxy benutzt es nicht und bleibt unverändert.', { domains });
     }
     return t(
-      'acme.sh entfernt das Zertifikat für {domains} samt Schlüssel und erneuert es nicht mehr. Auch die Datei im Zertifikatsverzeichnis wird entfernt, HAProxy wird neu geladen.',
+      'Strix entfernt das Zertifikat für {domains} samt Schlüssel und erneuert es nicht mehr. HAProxy wird neu geladen.',
       { domains }
     );
   }
 
-  /** Ein Zertifikat von acme.sh entfernen. Wirft mit der Meldung der Route. */
+  /** Ein ausgestelltes Zertifikat entfernen. Wirft mit der Meldung der Route. */
   async function deleteAcme(cert: CertificateRow): Promise<{ reloaded: boolean }> {
     const res = await apiFetch(`/api/haproxy/certificates?domain=${encodeURIComponent(cert.mainDomain)}`, { method: 'DELETE' });
     const data = await res.json();
@@ -296,8 +296,8 @@ function Certificates() {
       message: plural(
         certs.length,
         {
-          one: 'acme.sh entfernt {count} Zertifikat samt Schlüssel: {list}. Für jede geladene Datei wird HAProxy neu geladen.',
-          other: 'acme.sh entfernt {count} Zertifikate samt Schlüssel: {list}. Für jede geladene Datei wird HAProxy neu geladen.',
+          one: 'Strix entfernt {count} Zertifikat samt Schlüssel: {list}. HAProxy wird dafür neu geladen.',
+          other: 'Strix entfernt {count} Zertifikate samt Schlüssel: {list}. HAProxy wird dafür neu geladen.',
         },
         { list: certs.map((cert) => cert.mainDomain).join(', ') }
       ),
@@ -386,7 +386,7 @@ function Certificates() {
           {t('Nie ausgestellt')}
           <InfoHint
             text={t(
-              'acme.sh führt den Antrag, aber er ist nie durchgekommen. Es gibt kein Zertifikat, HAProxy liefert keins dafür aus, und Ziele unter diesen Domains bekommen ein eigenes. Der Grund steht unter Logs beim gescheiterten Lauf.'
+              'Dieser Antrag ist nie durchgekommen, es gibt kein Zertifikat. Der Grund steht unter Logs beim gescheiterten Lauf.'
             )}
           />
         </span>
@@ -404,7 +404,7 @@ function Certificates() {
           {t('Nicht ausgerollt')}
           <InfoHint
             text={t(
-              'acme.sh hat es ausgestellt, im Zertifikatsverzeichnis von HAProxy liegt es aber nicht. Das nächste Ziel, das es braucht, rollt es aus.'
+              'Ausgestellt, aber HAProxy benutzt es noch nicht. Das nächste Ziel, das es braucht, bekommt es.'
             )}
           />
         </span>
@@ -450,7 +450,7 @@ function Certificates() {
                 {source === 'acme' && (
                   <InfoHint
                     text={t(
-                      'Zertifikate von acme.sh entstehen mit ihrem Ziel. Eins, das kein Ziel mehr braucht, entfernen Sie in seiner Zeile. Hochgeladene ersetzen und entfernen Sie hier, acme.sh beantragt dann für ihre Domains keins.'
+                      'Zertifikate entstehen mit ihrem Ziel und erneuern sich selbst. Eins, das kein Ziel mehr braucht, entfernen Sie in seiner Zeile. Eigene Zertifikate laden Sie hier hoch.'
                     )}
                   />
                 )}
@@ -498,7 +498,7 @@ function Certificates() {
         )
       ) : (
         <>
-          {/* Mit acme.sh steht die Erklärung der Seite hinter dem „i“ am Titel.
+          {/* Stellt Strix selbst aus, steht die Erklärung der Seite hinter dem „i“ am Titel.
               Dieser Satz bleibt sichtbar: er trägt den Weg zur Umstellung. */}
           {source === 'upload' && (
             <div className="form-note sys-block">
@@ -548,7 +548,7 @@ function Certificates() {
                   <div className="alert alert-warning">
                     <span>
                       {rich(
-                        'acme.sh oder das Zertifikatsverzeichnis fehlt. Strix richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.',
+                        'Der Ordner für Zertifikate ist nicht eingerichtet. Strix legt ihn beim Start an, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste bleibt leer.',
                         { overview: <Link href="/dashboard">{t('Übersicht')}</Link> }
                       )}
                     </span>

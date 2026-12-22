@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     if (setupExecutionAlive()) throw new ApiError(msg('Die Einrichtung läuft gerade.'), 409);
 
     await updateSettings({ setupStatus: 'skipped' });
-    // Das Token des DNS-Anbieters lag nur für die Einrichtung beim Assistenten.
+    // Das Token des DNS-Anbieter lag nur für die Einrichtung beim Assistenten.
     await setDnsAccess(null);
 
     await logAudit({

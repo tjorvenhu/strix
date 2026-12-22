@@ -3,7 +3,7 @@
  * bei welchem ACME-Server beantragt wird, und ob er Strix über Port 80
  * erreicht. Ein Weg für die Seite „Allgemein" und den Assistenten.
  *
- * Ein eigener ACME-Server wird erst gespeichert, wenn acme.sh ein Konto bei
+ * Ein eigener ACME-Server wird erst gespeichert, wenn Strix ein Konto bei
  * ihm angemeldet hat (`registerAcmeAccount`). Sonst fiele eine falsche Adresse
  * oder ein abgelehnter EAB-Schlüssel erst beim ersten Ziel auf, in einem Lauf,
  * Minuten später und mit einer Meldung über ein Zertifikat statt über ein Konto.

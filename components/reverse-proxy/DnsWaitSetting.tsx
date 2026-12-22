@@ -11,12 +11,12 @@ import { useT } from '@/lib/i18n/react';
 import { DEFAULT_DNS_WAIT, MAX_DNS_WAIT, MIN_DNS_WAIT } from '@/lib/haproxy/challenge';
 
 /**
- * Wie lange acme.sh nach dem TXT-Eintrag wartet, bevor es die
+ * Wie lange Strix nach dem TXT-Eintrag wartet, bevor es die
  * Zertifizierungsstelle fragt (`Settings.dnsWait`, `--dnssleep`).
  *
  * Steht bei den DNS-Zugangsdaten und nur, wenn ein Anbieter eingerichtet ist,
  * für den der Wert gilt: ein eigener Nameserver (RFC 2136) oder Infoblox. Bei
- * Hetzner und Cloudflare sieht acme.sh selbst nach, ob der Eintrag sichtbar
+ * Hetzner und Cloudflare sieht Strix selbst nach, ob der Eintrag sichtbar
  * ist, dort wäre das Feld eine Einstellung ohne Wirkung.
  *
  * Ein eigener Knopf: die Einstellung liegt in der Datenbank und nicht in
@@ -84,7 +84,7 @@ export default function DnsWaitSetting() {
         {t('Wartezeit nach dem DNS-Eintrag')}
         <InfoHint
           text={t(
-            'So lange wartet acme.sh nach dem Setzen des TXT-Eintrags, bevor die Zertifizierungsstelle ihn prüft. Gilt für RFC 2136 und Infoblox: eine Zone im eigenen Netz kann acme.sh nicht von außen nachsehen. Erhöhen Sie den Wert, wenn weitere Nameserver die Zone erst nachladen.'
+            'So lange wartet Strix nach dem Setzen des DNS-Eintrags, bevor er geprüft wird. Gilt für RFC 2136 und Infoblox. Erhöhen Sie den Wert, wenn weitere Nameserver die Zone erst nachladen.'
           )}
         />
       </label>

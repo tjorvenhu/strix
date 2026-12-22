@@ -40,7 +40,7 @@
  *
  * Gesprochen wird über TCP: eine Änderung samt Unterschrift passt nicht sicher
  * in ein UDP-Paket, und ein Weg statt zwei ist einer weniger zum Suchen.
- * acme.sh ruft für die Challenge `nsupdate` auf, und das nimmt UDP und TCP.
+ * Strix ruft für die Challenge `nsupdate` auf, und das nimmt UDP und TCP.
  */
 
 import { connect } from 'node:net';

@@ -1,5 +1,5 @@
 /**
- * Eine Sicherung oder nur `haproxy.cfg` als Datei an den Browser.
+ * Eine Sicherung oder HAProxy ohne Strix (`standalone.ts`) als Datei an den Browser.
  *
  * Für die Sicherung braucht es keinen Ordner auf dem Server: sie entsteht frisch im
  * Daten-Ordner, geht hinaus und ist danach dort wieder weg. Mit einem Namen kommt stattdessen
@@ -10,19 +10,24 @@
  */
 
 import fs from 'node:fs';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { ApiError } from '../api';
 import { logAudit } from '../audit';
-import { engine, ownContainer } from '../docker';
-import { LOCAL_SERVER_ID, getServer } from '../helpers';
-import { probeProxy } from '../haproxy/provision';
+import { containerInfo, engine, haproxyContainerName, ownContainer } from '../docker';
+import { LOCAL_SERVER_ID } from '../helpers';
+import { withProxyLockLocal } from '../haproxy/provision';
 import { HAPROXY_CFG } from '../haproxy/config';
 import { msg } from '../i18n';
 import { dataPath } from '../paths';
 import { restoreActive } from './restore';
 import { archiveNameFor, claimBackupLock, isBackupArchiveName, releaseBackupLock, writeArchive, type BackupActor } from './run';
 import { getBackupSettings } from './settings';
+import { STANDALONE_DIR, writeStandalone } from './standalone';
+import { bundledImage } from '../updates/bundle';
+import { buildCommand } from '../shell';
+import { localExec } from '../ssh';
 
 /** Hier liegt ein Archiv, solange es hinausgeht. Räumt der Start auf (`reconcileBackupRuns`). */
 export const DOWNLOAD_PREFIX = '.download-';
@@ -94,10 +99,24 @@ export async function downloadBackup(name: string | null, actor: BackupActor): P
   return streamOnce(dataPath(target), fileName);
 }
 
-/** `haproxy.cfg`, wie sie gerade auf der Platte steht. */
-export async function downloadConfig(actor: BackupActor): Promise<string> {
-  const probe = await probeProxy(await getServer(LOCAL_SERVER_ID));
-  if (!probe.configReadable) throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }), 502);
-  await logAudit({ ...actor, action: 'haproxy_config_downloaded', resource: 'haproxy', details: HAPROXY_CFG });
-  return probe.raw.endsWith('\n') ? probe.raw : `${probe.raw}\n`;
+/** `/etc/haproxy` mit Compose-File und Anleitung (`standalone.ts`), im Lock: nie ein halber Vorgang. */
+export async function downloadStandalone(actor: BackupActor): Promise<Download> {
+  const target = `${DOWNLOAD_PREFIX}${Date.now()}`;
+  const staging = dataPath(`${target}-ordner`);
+  const fileName = `haproxy-standalone-${new Date().toISOString().slice(0, 10)}.tar.gz`;
+  try {
+    const running = await containerInfo(haproxyContainerName()).catch(() => null);
+    await withProxyLockLocal(LOCAL_SERVER_ID, async () =>
+      writeStandalone(path.dirname(HAPROXY_CFG), staging, running?.reference ?? bundledImage('haproxy'))
+    );
+    const packed = await localExec(`umask 077 && ${buildCommand(['tar', '-czf', dataPath(target), '-C', staging, STANDALONE_DIR])}`, 5 * 60_000);
+    if (packed.code !== 0) throw new Error(packed.stderr.trim().slice(-300));
+  } catch (err) {
+    fs.rmSync(dataPath(target), { force: true });
+    throw err;
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
+  await logAudit({ ...actor, action: 'haproxy_config_downloaded', resource: 'haproxy', details: fileName });
+  return streamOnce(dataPath(target), fileName);
 }

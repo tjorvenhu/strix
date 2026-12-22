@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, Download, FileCode, Loader2, X } from 'lucide-react';
+import { Archive, Download, Loader2, Package, X } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -10,8 +10,20 @@ import { errorText } from '@/components/errorText';
 import { saveResponse } from '@/components/saveResponse';
 import { useT } from '@/lib/i18n/react';
 
-/** Fragt nach dem Passwort und lädt dann eine Sicherung: eine frische, oder `name` aus dem Ordner. */
-export function DownloadBackupDialog({ name, onClose }: { name: string | null; onClose: () => void }) {
+/** Was der Dialog lädt: die Sicherung von Strix, oder HAProxy zum Weiterlaufen ohne Strix. */
+type DownloadKind = 'backup' | 'standalone';
+
+/** Fragt nach dem Passwort und lädt dann: eine frische Sicherung, `name` aus dem Ordner, oder HAProxy. */
+export function DownloadBackupDialog({
+  name,
+  kind = 'backup',
+  onClose,
+}: {
+  name: string | null;
+  kind?: DownloadKind;
+  onClose: () => void;
+}) {
+  const standalone = kind === 'standalone';
   const { apiFetch } = useApp();
   const { notify } = useToast();
   const { t } = useT();
@@ -22,17 +34,17 @@ export function DownloadBackupDialog({ name, onClose }: { name: string | null; o
     event.preventDefault();
     setBusy(true);
     try {
-      const res = await apiFetch('/api/backup/download', {
+      const res = await apiFetch(standalone ? '/api/haproxy/standalone' : '/api/backup/download', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password, ...(name ? { name } : {}) }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error);
-      await saveResponse(res, name ?? 'strix-backup.tar.gz');
-      notify({ variant: 'success', message: t('Die Sicherung ist heruntergeladen.') });
+      await saveResponse(res, name ?? (standalone ? 'haproxy-standalone.tar.gz' : 'strix-backup.tar.gz'));
+      notify({ variant: 'success', message: t(standalone ? 'HAProxy ist heruntergeladen.' : 'Die Sicherung ist heruntergeladen.') });
       onClose();
     } catch (err: unknown) {
-      notify({ variant: 'error', title: t('Herunterladen fehlgeschlagen'), message: errorText(err, t('Die Sicherung ließ sich nicht herunterladen.')) });
+      notify({ variant: 'error', title: t('Herunterladen fehlgeschlagen'), message: errorText(err, t('Die Datei ließ sich nicht herunterladen.')) });
       setBusy(false);
     }
   }
@@ -42,7 +54,7 @@ export function DownloadBackupDialog({ name, onClose }: { name: string | null; o
     <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && !busy && onClose()}>
       <div className="modal">
         <div className="modal-header">
-          <h2 className="modal-title">{t('Sicherung herunterladen')}</h2>
+          <h2 className="modal-title">{t(standalone ? 'HAProxy herunterladen' : 'Sicherung herunterladen')}</h2>
           <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label={t('Dialog schließen')}>
             <X size={18} />
           </button>
@@ -81,26 +93,10 @@ export function DownloadBackupDialog({ name, onClose }: { name: string | null; o
   );
 }
 
-/** Die Karte „Herunterladen“: alles, oder nur `haproxy.cfg`. */
+/** Die Karte „Herunterladen“: alles, oder HAProxy ohne Strix. */
 export default function DownloadCard({ available }: { available: boolean }) {
-  const { apiFetch } = useApp();
-  const { notify } = useToast();
   const { t } = useT();
-  const [open, setOpen] = useState(false);
-  const [config, setConfig] = useState(false);
-
-  async function downloadConfig() {
-    setConfig(true);
-    try {
-      const res = await apiFetch('/api/haproxy/config-file', { method: 'POST' });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error);
-      await saveResponse(res, 'haproxy.cfg');
-    } catch (err: unknown) {
-      notify({ variant: 'error', title: t('Herunterladen fehlgeschlagen'), message: errorText(err, t('Die Konfiguration ließ sich nicht herunterladen.')) });
-    } finally {
-      setConfig(false);
-    }
-  }
+  const [open, setOpen] = useState<DownloadKind | null>(null);
 
   return (
     <div className="card sys-block">
@@ -117,29 +113,36 @@ export default function DownloadCard({ available }: { available: boolean }) {
             <strong>
               {t('Komplette Sicherung')}
               <InfoHint
-                text={t('Datenbank, Schlüssel, HAProxy mit Zertifikaten und Fehlerseiten, acme.sh. Nicht dabei: Zugriffsprotokoll und Abbilder.')}
+                text={t('Datenbank, Schlüssel, HAProxy mit Zertifikaten und Fehlerseiten. Nicht dabei: Zugriffsprotokoll und Abbilder.')}
               />
             </strong>
             <span>{t('Damit steht Strix auf einem neuen Server wieder genauso da.')}</span>
           </div>
-          <button type="button" className="btn btn-primary" disabled={!available} onClick={() => setOpen(true)}>
+          <button type="button" className="btn btn-primary" disabled={!available} onClick={() => setOpen('backup')}>
             <Download size={16} />
             {t('Herunterladen')}
           </button>
         </div>
         <div className="strix-download">
-          <FileCode size={20} strokeWidth={1.5} />
+          <Package size={20} strokeWidth={1.5} />
           <div>
-            <strong>{t('Nur die HAProxy-Konfiguration')}</strong>
-            <span>{t('Alles, was HAProxy braucht, um ohne Strix zu laufen: Konfiguration, Zertifikate, Fehlerseiten und Listen.')}</span>
+            <strong>
+              {t('HAProxy ohne Strix')}
+              <InfoHint
+                text={t(
+                  'Konfiguration, Zertifikate, Fehlerseiten und Listen, dazu ein Compose-File und eine Anleitung. Zertifikate erneuern sich ohne Strix nicht mehr von selbst.'
+                )}
+              />
+            </strong>
+            <span>{t('Entpacken, starten, läuft. Auch ohne Strix.')}</span>
           </div>
-          <button type="button" className="btn btn-secondary" disabled={config} onClick={() => void downloadConfig()}>
-            {config ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
+          <button type="button" className="btn btn-secondary" disabled={!available} onClick={() => setOpen('standalone')}>
+            <Download size={16} />
             {t('Herunterladen')}
           </button>
         </div>
       </div>
-      {open && <DownloadBackupDialog name={null} onClose={() => setOpen(false)} />}
+      {open && <DownloadBackupDialog name={null} kind={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

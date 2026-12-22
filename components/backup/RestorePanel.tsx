@@ -387,7 +387,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               </dd>
               <dt>{t('Enthalten')}</dt>
               <dd>
-                {t('Datenbank ({size}), Schlüssel, HAProxy mit {files} Dateien und {certs} Zertifikaten, acme.sh mit {acme} Dateien.', {
+                {t('Datenbank ({size}), Schlüssel, HAProxy mit {files} Dateien und {certs} Zertifikaten, dazu {acme} Dateien für die Erneuerung.', {
                   size: formatBytes(locale, staged.check.contents.databaseBytes),
                   files: staged.check.contents.haproxyFiles,
                   certs: staged.check.contents.certificates,

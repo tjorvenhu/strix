@@ -8,7 +8,7 @@
  *    gesetzt vom Scheduler), drei Sekunden später und zusammengefasst,
  *  - ebenso nach jeder Handlung an Konten, Einstellungen, DNS-Zonen und API-Keys
  *    (`onDataChange`, `kick.ts`),
- *  - nach dem täglichen Lauf von acme.sh,
+ *  - nach der täglichen Erneuerung,
  *  - alle fünf Minuten (Scheduler),
  *  - auf Knopfdruck („Jetzt abgleichen").
  *

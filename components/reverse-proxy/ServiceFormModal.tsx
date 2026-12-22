@@ -303,13 +303,13 @@ export default function ServiceFormModal({
       (scopeOptions.some((s) => s.name === defaultScope) ? defaultScope : (scopeOptions[0]?.name ?? defaultScope))
   );
   /**
-   * Welcher acme.sh-DNS-Hook die Challenge setzt. Nur nötig, sobald eine
+   * Welcher DNS-Anbieter die Challenge setzt. Nur nötig, sobald eine
    * Wildcard unter den Domains ist: HTTP-01 stellt sie nicht aus.
    *
    * Er ist NICHT Teil von `CreateServiceInput` und wird deshalb auch beim
    * Bearbeiten nicht vorbelegt — er steht in keiner Zeile von `haproxy.cfg`,
    * und dorthin zurückgelesen werden kann nur, was dort steht. Für die
-   * Erneuerung braucht ihn ohnehin niemand mehr: acme.sh merkt ihn sich beim
+   * Erneuerung braucht ihn ohnehin niemand mehr: Strix merkt ihn sich beim
    * ersten Antrag.
    */
   const [dnsHook, setDnsHook] = useState('');
@@ -634,7 +634,7 @@ export default function ServiceFormModal({
    * und eines fällig wäre — beim Anlegen immer, beim Bearbeiten nur bei
    * geänderten Domains. DNS-01 ist es bei einer Wildcard und bei jeder Domain
    * einer internen Installation (`needsDnsChallenge`, dieselbe Regel wie in der
-   * Route). Die Liste kommt aus der Probe: welche Hooks acme.sh kennt, steht
+   * Route). Die Liste kommt aus der Probe: welche Hooks Strix kennt, steht
    * in dessen Konfiguration, und Strix hält die Zugangsdaten nicht selbst. */
   const healthcheckAllowed = healthcheckPossible(input.domains);
   const selectedProxy = proxies.find((p) => p.$id === serverId) ?? null;
@@ -875,10 +875,10 @@ export default function ServiceFormModal({
         dnsHooks.length === 0
           ? t(
               hasWildcard
-                ? 'Eine Wildcard-Domain lässt Let’s Encrypt nur über DNS-01 ausstellen, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Zertifikate, Ausstellung.'
-                : 'In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Zertifikate, Ausstellung.'
+                ? 'Für eine Wildcard-Domain braucht Strix Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.'
+                : 'In dieser internen Installation braucht jedes Zertifikat Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.'
             )
-          : t('Bitte wählen Sie den DNS-Hook, der die Challenge setzt.')
+          : t('Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt.')
       );
       return;
     }
@@ -998,7 +998,7 @@ export default function ServiceFormModal({
           <p className="form-hint">{t('Ein Zertifikat für diese Domains liegt vor. Es wird keins beantragt.')}</p>
         )}
 
-        {/* ── DNS-Hook ──
+        {/* ── DNS-Anbieter ──
             Nur da, wenn eine Wildcard im Spiel ist. Ein Feld, das immer
             dasteht und meistens nichts tut, ist keine Auskunft; dieses
             sagt schon durch sein Erscheinen, dass die Challenge jetzt
@@ -1006,16 +1006,16 @@ export default function ServiceFormModal({
         {dnsHookNeeded && (
           <div className="form-group">
             <label className="form-label">
-              {t(hasWildcard ? 'DNS-Hook für die Wildcard' : 'Zertifikat über DNS')}
+              {t(hasWildcard ? 'DNS-Anbieter für die Wildcard' : 'Zertifikat über DNS')}
             </label>
             {dnsHookMissing ? (
               <div className="alert alert-warning">
                 {t(
                   hasWildcard
-                    ? 'Es ist kein DNS-Hook von acme.sh eingerichtet. Eine Wildcard lässt Let’s Encrypt nur über DNS-01 ausstellen.'
-                    : 'Es ist kein DNS-Hook von acme.sh eingerichtet. In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt.'
+                    ? 'Eine Wildcard geht nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.'
+                    : 'Intern geht es nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.'
                 )}{' '}
-                {t('Die Zugangsdaten der Zone werden unter Zertifikate, Ausstellung hinterlegt: einmal dort eingetragen, merkt acme.sh sie sich für jede Erneuerung.')}
+                {t('Den Zugang hinterlegen Sie einmal unter Zertifikate, Ausstellung. Er gilt auch für jede Erneuerung.')}
               </div>
             ) : (
               <>

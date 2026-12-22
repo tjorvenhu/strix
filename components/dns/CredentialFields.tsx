@@ -7,11 +7,11 @@ import { useT } from '@/lib/i18n/react';
 import type { DnsCredentialField } from '@/lib/haproxy/dns-credentials';
 
 /**
- * Die Felder eines DNS-Anbieters, wie `DNS_PROVIDERS` sie beschreibt: ein
+ * Die Felder eines DNS-Anbieter, wie `DNS_PROVIDERS` sie beschreibt: ein
  * Geheimnis, ein Text, eine Auswahl oder ein Zertifikat als PEM.
  *
  * Eine Stelle für die drei Formulare, die sie zeigen (Assistent, Zugangsdaten
- * für acme.sh, Zone anbinden): ein Anbieter mit fünf Feldern sähe sonst an
+ * für Strix, Zone anbinden): ein Anbieter mit fünf Feldern sähe sonst an
  * drei Stellen dreimal anders aus. `skin` wählt nur das Vokabular: `form` für
  * die Seiten hinter der Anmeldung, `auth` für den Assistenten.
  *

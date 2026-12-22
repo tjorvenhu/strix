@@ -187,9 +187,9 @@ const HINTS: Record<string, string> = {
   'option redispatch': msgid('Fällt ein Server einer Lastverteilung aus, geht die Anfrage an den nächsten.'),
   'default-server': msgid('Lässt sich der Name eines Ziels beim Start nicht auflösen, fehlt nur dieses Ziel. Ohne die Zeile startet HAProxy gar nicht.'),
   'hard-stop-after': msgid('Beendet den alten Prozess spätestens nach dieser Zeit. Sonst hält ihn eine offene Verbindung nach jeder Änderung weiter am Leben.'),
-  'acl acme_challenge': msgid('Erkennt die Prüfanfragen von Let’s Encrypt (HTTP-01).'),
-  'http-request redirect scheme': msgid('Leitet alles außer der ACME-Challenge auf HTTPS um.'),
-  'use_backend acme_challenge': msgid('Gibt die ACME-Challenge an acme.sh weiter.'),
+  'acl acme_challenge': msgid('Erkennt die Prüfanfragen von Let’s Encrypt.'),
+  'http-request redirect scheme': msgid('Leitet alles außer der Prüfung für Zertifikate auf HTTPS um.'),
+  'use_backend acme_challenge': msgid('Gibt die Prüfung für Zertifikate an Strix weiter.'),
   'http-response set-header alt-svc': msgid('Sagt dem Browser, dass HTTP/3 auf Port 443 bereitsteht.'),
   default_backend: msgid('Unbekannte Domains bekommen die Fehlerseite 404.'),
   daemon: msgid(
@@ -203,7 +203,7 @@ function hintFor(key: string): string | null {
   if (key.startsWith('bind ')) {
     const address = key.slice('bind '.length);
     if (address.startsWith('quic')) return msgid('HTTP/3 über QUIC auf Port 443.');
-    if (address.endsWith(':80')) return msgid('Nimmt HTTP an, für die Umleitung auf HTTPS und die ACME-Challenge.');
+    if (address.endsWith(':80')) return msgid('Nimmt HTTP an, für die Umleitung auf HTTPS und die Prüfung für Zertifikate.');
     if (address.endsWith(':443')) {
       return msgid(
         'HTTPS mit allen Zertifikaten aus dem Verzeichnis. strict-sni: ohne passendes Zertifikat kommt keine Verbindung zustande, statt dass ein fremder Name das Zertifikat einer anderen Domain sieht.'

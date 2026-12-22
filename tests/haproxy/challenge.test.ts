@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  challengeArgs,
   challengeChoice,
   needsDnsChallenge,
   planChallenge,
@@ -8,7 +7,7 @@ import {
   type ChallengePlan,
 } from '@/lib/haproxy/challenge';
 import type { CertificateSource, Exposure } from '@/lib/types';
-import { germanText, msg, type Message } from '@/lib/i18n/translate';
+import { germanText, type Message } from '@/lib/i18n/translate';
 
 /**
  * Die Regel, nach der ein Zertifikat über HTTP-01 oder DNS-01 ausgestellt wird,
@@ -120,7 +119,7 @@ describe('planChallenge', () => {
     it('bei mehreren muss er gewählt sein', () => {
       const result = plan([...domains], exposure, ['dns_cf', 'dns_hetznercloud']);
       expect(result.method).toBe('unavailable');
-      expect(text(result)).toContain('dns_cf, dns_hetznercloud');
+      expect(text(result)).toContain('Cloudflare, Hetzner');
     });
 
     it('der gewählte Hook gilt', () => {
@@ -135,15 +134,15 @@ describe('planChallenge', () => {
       // Nicht still auf den einen ausweichen: der Aufrufer hat etwas anderes verlangt.
       const result = plan([...domains], exposure, ['dns_cf'], 'dns_hetznercloud');
       expect(result.method).toBe('unavailable');
-      expect(text(result)).toContain('dns_hetznercloud');
+      expect(text(result)).toContain('Hetzner');
     });
   });
 
   it('sagt bei einer internen Installation ohne Hook, dass sie intern ist, und nennt die anderen Wege', () => {
     const result = plan(PLAIN, 'internal', []);
     expect(text(result)).toContain('intern');
-    expect(text(result)).toContain('DNS-Zugangsdaten');
-    expect(text(result)).toContain('eigenen ACME-Server');
+    expect(text(result)).toContain('DNS-Anbieter');
+    expect(text(result)).toContain('laden Sie ein Zertifikat hoch');
   });
 
   describe('ein eigener ACME-Server, der Strix über Port 80 erreicht', () => {
@@ -223,28 +222,5 @@ describe('challengeChoice', () => {
     const choice = challengeChoice(settings({ certificateSource: 'upload', exposure: 'public' }), null, undefined);
     expect(choice.source).toBe('upload');
     expect(choice.exposure).toBe('public');
-  });
-});
-
-describe('challengeArgs', () => {
-  it('HTTP-01 läuft über den Port, auf den HAProxy die Challenge weiterleitet', () => {
-    expect(challengeArgs({ method: 'http' }, '8888')).toEqual(['--standalone', '--httpport', '8888']);
-  });
-
-  it('DNS-01 nennt den Hook', () => {
-    expect(challengeArgs({ method: 'dns', hook: 'dns_cf', wait: null }, '8888')).toEqual(['--dns', 'dns_cf']);
-  });
-
-  it('DNS-01 mit fester Wartezeit sagt acme.sh, wie lange', () => {
-    expect(challengeArgs({ method: 'dns', hook: 'dns_nsupdate', wait: 45 }, '8888')).toEqual([
-      '--dns',
-      'dns_nsupdate',
-      '--dnssleep',
-      '45',
-    ]);
-  });
-
-  it('ohne Weg gibt es kein Kommando', () => {
-    expect(() => challengeArgs({ method: 'unavailable', message: msg('fehlt') }, '8888')).toThrow('fehlt');
   });
 });

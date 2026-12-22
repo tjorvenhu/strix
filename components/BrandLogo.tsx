@@ -1,11 +1,11 @@
 import Image from 'next/image';
 
 /**
- * Das Zeichen eines Produkts, das Strix mitbringt: HAProxy und acme.sh. Die
- * Dateien liegen unter `public/brands/` (die Bildmarken der Projekte, 64 px),
- * gezeigt klein neben dem Namen. `unoptimized`: die Dateien sind schon klein.
+ * Das Zeichen von HAProxy, das Strix mitbringt. Die Datei liegt unter
+ * `public/brands/` (die Bildmarke des Projekts, 64 px),
+ * gezeigt klein neben dem Namen. `unoptimized`: sie ist schon klein.
  */
-export type Brand = 'haproxy' | 'acme';
+export type Brand = 'haproxy';
 
 export default function BrandLogo({ brand, size = 16 }: { brand: Brand; size?: number }) {
   return (

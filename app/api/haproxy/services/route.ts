@@ -53,9 +53,9 @@ interface ProxyRow {
   host: string;
   version: string | null;
   acmeReady: boolean;
-  /** Die eingerichteten acme.sh-DNS-Hooks. Das Formular braucht sie, sobald eine
+  /** Die eingerichteten DNS-Anbieter. Das Formular braucht sie, sobald eine
    *  Wildcard im Spiel ist: HTTP-01 stellt sie nicht aus, und welcher Hook die
-   *  Zone bedient, steht nur in acme.sh. Leer heißt: keine Wildcard möglich,
+   *  Zone bedient, steht nur in Strix. Leer heißt: keine Wildcard möglich,
    *  und der Dialog sagt das, statt es beim Speichern zu melden. */
   dnsHooks: string[];
   /** Intern oder öffentlich. Bei `internal` geht jedes Zertifikat über DNS-01,

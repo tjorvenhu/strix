@@ -264,7 +264,7 @@ export interface ServiceToken extends DbDoc {
 
 /* ── Einstellungen (eine Zeile, Kennung SETTINGS_ID) ── */
 export interface Settings extends DbDoc {
-  /** Kontaktadresse, mit der acme.sh das Konto bei Let's Encrypt anmeldet. */
+  /** Kontaktadresse, mit der Strix das Konto bei Let's Encrypt anmeldet. */
   acmeEmail: string | null;
   /**
    * Die Adresse, unter der Strix von außen erreichbar ist: `https://strix.example.org`,
@@ -274,7 +274,7 @@ export interface Settings extends DbDoc {
   publicUrl: string | null;
   /**
    * Ob Strix sich zur Uhrzeit `autoUpdateTime` selbst aktualisiert. HAProxy
-   * und acme.sh kommen in der Fassung, die Strix mitbringt
+   * kommt in der Fassung, die Strix mitbringt
    * (`lib/updates/bundle.ts`), und haben keinen eigenen Schalter.
    */
   autoUpdate: boolean;
@@ -304,7 +304,7 @@ export interface Settings extends DbDoc {
    */
   exposure: Exposure;
   /**
-   * Woher Zertifikate kommen. `acme`: Strix beantragt sie über acme.sh.
+   * Woher Zertifikate kommen. `acme`: Strix beantragt sie selbst.
    * `upload`: Strix beantragt nie selbst, ein Ziel braucht ein hochgeladenes
    * (oder schon vorhandenes) Zertifikat.
    */
@@ -312,7 +312,7 @@ export interface Settings extends DbDoc {
   /**
    * Die Directory-URL eines eigenen ACME-Servers, etwa einer CA im eigenen
    * Netz. `null`: Let's Encrypt, oder was `STRIX_ACME_SERVER` nennt. Gilt für
-   * künftige Anträge, acme.sh merkt sich den Server je Zertifikat.
+   * künftige Anträge, Strix merkt sich den Server je Zertifikat.
    */
   acmeDirectory: string | null;
   /**
@@ -328,7 +328,7 @@ export interface Settings extends DbDoc {
   /** Die Schutzregeln, wie sie vor dem Ausschalten eingestellt waren, als JSON. `null`: nichts aufgehoben. */
   shieldParked: string | null;
   /**
-   * Sekunden, die acme.sh bei DNS-01 nach dem TXT-Eintrag wartet, wenn der
+   * Sekunden, die Strix bei DNS-01 nach dem TXT-Eintrag wartet, wenn der
    * Anbieter ein eigener Nameserver oder Infoblox ist
    * (`lib/haproxy/challenge.ts`, „Warten statt nachsehen").
    */
@@ -401,7 +401,7 @@ export interface SetupState extends DbDoc {
    * Wahl und heißt dasselbe, nur für eine öffentliche Installation.
    */
   dns: 'pending' | 'configured' | 'skipped' | 'manual';
-  /** Der acme.sh-Hook des gewählten Anbieters. */
+  /** Die Kennung des gewählten Anbieters. */
   dnsHook: string | null;
   /**
    * Ob die Frage nach den Zertifikaten beantwortet ist. Was gewählt wurde,
@@ -422,7 +422,7 @@ export interface SetupState extends DbDoc {
   surfaceIps?: string[];
   execution: SetupExecution | null;
   /**
-   * Das Token des gewählten DNS-Anbieters, verschlüsselt, und nur solange die
+   * Das Token des gewählten DNS-Anbieter, verschlüsselt, und nur solange die
    * Einrichtung offen ist. Zwischen Schritt 3 (Token) und Schritt 4 (Domain)
    * muss es irgendwo liegen: erst mit der Domain steht fest, welche Zone unter
    * „DNS" eingerichtet und wo der Eintrag gesetzt wird. Geht nie an den Browser
@@ -523,14 +523,14 @@ export interface ChannelDelivery extends DbDoc {
 
 /* ── Updates ──
  *
- * Was die letzte Prüfung über die Abbilder und acme.sh ergeben hat. Eine Zeile
+ * Was die letzte Prüfung über die Abbilder ergeben hat. Eine Zeile
  * je Bestandteil, Kennung ist der Name (`haproxy`, `strix`, `acme`).
  */
-export type UpdateComponent = 'haproxy' | 'strix' | 'acme';
+export type UpdateComponent = 'haproxy' | 'strix';
 
 export interface UpdateState extends DbDoc {
   component: UpdateComponent;
-  /** Was läuft: Abbild samt Tag, bei acme.sh der Name. */
+  /** Was läuft: Abbild samt Tag. */
   reference: string | null;
   currentVersion: string | null;
   currentDigest: string | null;
@@ -543,7 +543,7 @@ export interface UpdateState extends DbDoc {
   updateAvailable: boolean | null;
   checkedAt: string | null;
   error: string | null;
-  /** Nur bei den mitgelieferten Bestandteilen: Abbild samt Tag, bei acme.sh die Nummer. */
+  /** Nur bei den mitgelieferten Bestandteilen: Abbild samt Tag. */
   target?: string | null;
   /** Nur bei den mitgelieferten Bestandteilen, `null`: unbekannt. */
   relation?: BundleRelation | null;

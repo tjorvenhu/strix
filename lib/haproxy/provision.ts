@@ -34,7 +34,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sshExec } from '../ssh';
 import { getSSHConfig, getServer } from '../helpers';
-import { buildCommand, withEnv, withStdin, batchCommands, splitSections, shellEscape } from '../shell';
+import { buildCommand, withStdin, batchCommands, splitSections, shellEscape } from '../shell';
 import { ApiError } from '../api';
 import { germanText, msg, msgid, type Message } from '../i18n/translate';
 import {
@@ -119,8 +119,6 @@ import {
   type HaproxyStream,
 } from './streams';
 import {
-  parseAcmeList,
-  parseDnsHooks,
   findCertificateFor,
   certCovers,
   certificateKeepers,
@@ -162,7 +160,6 @@ import {
 } from './dns-credentials';
 import {
   planChallenge,
-  challengeArgs,
   type ChallengeChoice,
   type ChallengePlan,
 } from './challenge';
@@ -179,6 +176,8 @@ import {
 import type { Server, HaproxyPhase } from '../types';
 import { assertProxyWritable, isReplica } from '../sync/role';
 import { explainAcmeFailure } from './acme-errors';
+import { acmeStatus, configuredHooks, forgetCertificate, issueCertificate as requestCertificate, listCertificates } from '../acme';
+import { certificateBundle } from '../acme/store';
 import { captureConfig } from './config-version-store';
 import { domainsWithoutCertificate, missingFilesMessage, referencedFiles } from './config-version-check';
 
@@ -187,45 +186,6 @@ import { domainsWithoutCertificate, missingFilesMessage, referencedFiles } from 
  * den Master-Socket neu und meldet, ob der neue Prozess steht.
  */
 const RELOAD_ARGV = ['strix-reload'];
-
-/** acme.sh, wie `lib/acme.ts` es einrichtet. */
-const ACME = '/root/.acme.sh/acme.sh';
-const ACME_HOME = '/root/.acme.sh';
-/**
- * Der Port, auf dem acme.sh im Standalone-Modus die HTTP-01-Anfrage entgegen
- * nimmt. Nicht 80: dort steht HAProxy, und es leitet die Challenge hierher
- * weiter. Ein anderer Port hieße, die Weiterleitung im Frontend mit zu ändern.
- */
-const ACME_PORT = '8888';
-
-/**
- * Welche DNS-Hooks auf der Maschine eingerichtet sind — abgeleitet, nicht
- * hinterlegt.
- *
- * HTTP-01 kann keine Wildcard ausstellen, das lässt Let's Encrypt nicht zu. Für
- * `*.kunde.example` braucht es DNS-01, und dafür braucht acme.sh Zugangsdaten zur
- * Zone. Die bleiben auf der Maschine: acme.sh legt sie beim ersten Gebrauch als
- * `SAVED_*` in `account.conf` ab und schreibt sie in die Erneuerungs-
- * konfiguration der Domain — die automatische Erneuerung braucht danach keine
- * Eingabe mehr, genau wie beim Deploy-Hook. Dieselben Zugangsdaten zusätzlich
- * hier zu halten hieße zwei Quellen für ein Geheimnis, von denen nur eine zählt.
- *
- * Ermittelt wird der Hook über seine eigene Variable: für jeden `SAVED_*`-Namen
- * in `account.conf` wird die `dnsapi/dns_*.sh` gesucht, die ihn liest. Damit
- * steht in diesem Code kein einziger Anbietername.
- *
- * Exportiert für `tests/haproxy/dns-credentials.test.ts`: dort rechnet eine
- * echte Bash nach, dass geschriebene Zugangsdaten auch erkannt werden.
- */
-export const DNS_HOOK_PROBE = [
-  'conf=/root/.acme.sh/account.conf; dir=/root/.acme.sh/dnsapi',
-  'if [ -r "$conf" ] && [ -d "$dir" ]; then',
-  '  sed -n "s/^SAVED_\\([A-Za-z0-9_]*\\)=.*/\\1/p" "$conf" | sort -u | while read -r v; do',
-  '    [ -n "$v" ] || continue',
-  '    grep -lE "(^|[^A-Za-z0-9_])$v([^A-Za-z0-9_]|$)" "$dir"/dns_*.sh 2>/dev/null',
-  '  done | sort -u',
-  'fi',
-].join('\n');
 
 /**
  * Die neue Konfiguration liegt bis zur Prüfung daneben, nicht in `/tmp`:
@@ -253,11 +213,6 @@ const BACKUP_KEEP = 10;
 
 const SHORT_MS = 30_000;
 const RELOAD_MS = 60_000;
-/**
- * Ausstellung und Auslieferung eines Zertifikats. Eine Anfrage an
- * Let's Encrypt samt Challenge kann Minuten dauern.
- */
-const ACME_MS = 300_000;
 
 /* ── Ein Schreiber zur selben Zeit ──
  *
@@ -442,10 +397,10 @@ export interface ProxyProbe {
    *  in der Konfiguration, kein `socat` auf der Maschine, oder kein Server mit
    *  Healthcheck — in allen drei Fällen ist der Zustand unbekannt. */
   serverStates: BackendServerState[];
-  /** Ohne acme.sh lässt sich kein Zertifikat ausstellen — dann gibt es kein Anlegen. */
+  /** Ob sich Zertifikate ausstellen und ablegen lassen. Sonst gibt es kein Anlegen. */
   acmeReady: boolean;
-  /** Die eingerichteten DNS-Hooks. Leer heißt: keine Wildcard ausstellbar, denn
-   *  HTTP-01 kann sie nicht. Siehe `DNS_HOOK_PROBE`. */
+  /** Die DNS-Anbieter mit hinterlegten Zugangsdaten. Leer heißt: keine Wildcard
+   *  ausstellbar, denn HTTP-01 kann sie nicht. Siehe `configuredHooks`. */
   dnsHooks: string[];
   configReadable: boolean;
   raw: string;
@@ -453,37 +408,30 @@ export interface ProxyProbe {
 
 const PROBE = [
   'haproxy -v 2>/dev/null | head -1',
-  `test -x ${shellEscape(ACME)} && test -d ${shellEscape(HAPROXY_CERT_DIR)} && echo ja`,
+  `test -d ${shellEscape(HAPROXY_CERT_DIR)} && echo ja`,
   `sha256sum ${shellEscape(HAPROXY_CFG)} 2>/dev/null | cut -d' ' -f1`,
-  DNS_HOOK_PROBE,
   // Zuletzt, weil es das längste ist: die Trennmarke steht danach, nicht mittendrin.
   `cat ${shellEscape(HAPROXY_CFG)} 2>/dev/null`,
 ];
 
-/**
- * Die Zertifikate der Maschine. Eine eigene Runde und nicht im Standard-Probe:
- * `acme.sh --list` läuft über jedes Domainverzeichnis, und die Übersicht pollt
- * im Minutentakt. Gebraucht wird die Liste an genau zwei Stellen — auf
- * der Zertifikatsseite und innerhalb des Locks eines Vorgangs.
- */
-async function probeCertificates(
-  ssh: Awaited<ReturnType<typeof getSSHConfig>>
-): Promise<AcmeCertificate[]> {
-  const res = await sshExec(
-    ssh,
-    `${buildCommand([ACME, '--list', '--listraw'])} 2>/dev/null || true`,
-    SHORT_MS
-  ).catch(() => null);
-  return res ? parseAcmeList(res.stdout) : [];
+/** Was Strix ausgestellt hat und erneuert (`lib/acme/store.ts`), auch nie durchgegangene Anträge. */
+async function probeCertificates(): Promise<AcmeCertificate[]> {
+  return listCertificates().map(({ mainDomain, domains, keyLength, createdAt, renewAt }) => ({
+    mainDomain,
+    domains,
+    keyLength,
+    createdAt,
+    renewAt,
+  }));
 }
 
 /** Die Zertifikate einer Maschine für die Anzeige. */
-export async function readCertificates(server: Server): Promise<AcmeCertificate[]> {
-  return probeCertificates(await getSSHConfig(server));
+export async function readCertificates(): Promise<AcmeCertificate[]> {
+  return probeCertificates();
 }
 
 /**
- * Die PEM-Dateien in `/etc/haproxy/certs`, die acme.sh nicht führt
+ * Die PEM-Dateien in `/etc/haproxy/certs`, die Strix nicht ausgestellt hat
  * (`cert-upload.ts`). Gelesen wird je Datei nur das erste Zertifikat, nie der
  * Schlüssel. Ein Fehlschlag heißt: keine bekannt, nicht „keine da".
  */
@@ -504,7 +452,7 @@ async function probeListing(
 }
 
 /**
- * Was acme.sh führt und was hochgeladen ist, für die Zertifikatsseite und die
+ * Was Strix ausgestellt hat und was hochgeladen ist, für die Zertifikatsseite und die
  * Prüfungen. `deployed` sind die Dateinamen im Zertifikatsverzeichnis, also
  * das, was HAProxy tatsächlich lädt; `null` heißt unbekannt, nicht „keine".
  */
@@ -512,7 +460,7 @@ export async function readCertificateInventory(
   server: Server
 ): Promise<{ acme: AcmeCertificate[]; uploaded: UploadedCertificate[]; deployed: string[] | null }> {
   const ssh = await getSSHConfig(server);
-  const acme = await probeCertificates(ssh);
+  const acme = await probeCertificates();
   const listing = await probeListing(ssh);
   return {
     acme,
@@ -522,9 +470,8 @@ export async function readCertificateInventory(
 }
 
 /**
- * Die Domains jeder gültigen PEM-Datei im Zertifikatsverzeichnis, ohne
- * `acme.sh --list`: für das Formular eines Ziels, das wissen will, ob für
- * seine Domains schon ein Zertifikat daliegt. Ob es von acme.sh kommt oder
+ * Die Domains jeder gültigen PEM-Datei im Zertifikatsverzeichnis: für das Formular eines Ziels, das wissen will, ob für
+ * seine Domains schon ein Zertifikat daliegt. Ob es ausgestellt oder
  * hochgeladen ist, spielt dafür keine Rolle, und die Übersicht pollt im
  * Minutentakt.
  */
@@ -543,12 +490,12 @@ export async function readCoverage(server: Server): Promise<AcmeCertificate[]> {
 }
 
 /**
- * Alles, was eine Domain abdecken kann: was acme.sh ausgestellt hat und was
+ * Alles, was eine Domain abdecken kann: was Strix ausgestellt hat und was
  * hochgeladen und noch gültig ist. Danach richtet sich `findCertificateFor`,
  * damit für eine Domain mit hochgeladenem Zertifikat nichts beantragt wird.
  */
 async function probeCoverage(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<Coverage> {
-  const acme = await probeCertificates(ssh);
+  const acme = await probeCertificates();
   const listing = await probeListing(ssh);
   const uploaded = listing ? uploadedCertificates(listing, acme) : [];
   return {
@@ -560,9 +507,9 @@ async function probeCoverage(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Pro
 }
 
 interface Coverage {
-  /** Alles, was abdecken kann: von acme.sh und gültig hochgeladen. */
+  /** Alles, was abdecken kann: ausgestellt und gültig hochgeladen. */
   certs: AcmeCertificate[];
-  /** Davon, was acme.sh führt (dieselben Objekte wie in `certs`). */
+  /** Davon, was Strix ausgestellt hat (dieselben Objekte wie in `certs`). */
   acme: AcmeCertificate[];
   uploaded: UploadedCertificate[];
   /** Die Dateien im Zertifikatsverzeichnis. `null`: nicht lesbar. */
@@ -689,8 +636,7 @@ export async function writeDnsCredentials(
       throw new ApiError(
         res.code === 3
           ? msg(
-              'Es gibt keine acme.sh-Konfiguration ({file}). Strix richtet acme.sh beim Start ein. Ob das geklappt hat, steht in der Übersicht.',
-              { file: `${ACME_HOME}/account.conf` }
+              'Der Ordner für Zertifikate ist nicht eingerichtet. Strix legt ihn beim Start an. Ob das geklappt hat, steht in der Übersicht.'
             )
           : msg('Die Zugangsdaten ließen sich nicht ablegen: {detail}', { detail: tail(res.stderr || res.stdout) })
       );
@@ -741,7 +687,7 @@ async function probeServerStates(
 export async function probeProxy(server: Server): Promise<ProxyProbe> {
   const ssh = await getSSHConfig(server);
   const res = await sshExec(ssh, batchCommands(PROBE), SHORT_MS);
-  const [version, acme, digest, hooks, raw] = splitSections(res.stdout, PROBE.length);
+  const [version, certDir, digest, raw] = splitSections(res.stdout, PROBE.length);
 
   const configReadable = digest.length > 0;
   const socket = configReadable ? parseStatsSocket(raw) : null;
@@ -752,8 +698,8 @@ export async function probeProxy(server: Server): Promise<ProxyProbe> {
     services: configReadable ? parseHaproxyConfig(raw) : [],
     streams: configReadable ? parseStreams(raw) : [],
     serverStates: socket ? await probeServerStates(ssh, socket) : [],
-    acmeReady: acme.trim() === 'ja',
-    dnsHooks: parseDnsHooks(hooks),
+    acmeReady: certDir.trim() === 'ja' && acmeStatus().ready,
+    dnsHooks: configuredHooks(),
     configReadable,
     raw,
   };
@@ -1405,12 +1351,11 @@ function pemPath(mainDomain: string): string {
  *
  * Die Regel selbst steht in `challenge.ts` (HTTP-01, außer bei einer Wildcard
  * oder einer internen Installation; nie bei „nur hochladen"). Hier kommt
- * dazu, was die Maschine sagt: ob acme.sh da ist, welche DNS-Hooks
+ * dazu, was die Maschine sagt: ob die Ordner da sind, welche DNS-Anbieter
  * eingerichtet sind, und, nur wenn sonst nichts ginge, ob schon ein passendes
  * Zertifikat daliegt.
  *
- * Nachgesehen wird erst im Fehlerfall. Geht der Antrag, kostet die Frage eine
- * Runde `acme.sh --list` in jeder Vorabprüfung, und `issueAndDeploy` sieht
+ * Nachgesehen wird erst im Fehlerfall: geht der Antrag, sieht `issueAndDeploy`
  * ohnehin nach, bevor es beantragt. Geht er nicht, ist ein vorhandenes
  * Zertifikat (eine Wildcard von früher, ein hochgeladenes) der Unterschied
  * zwischen „geht" und „geht nicht".
@@ -1430,8 +1375,7 @@ async function assertIssuable(
   if (!probe.acmeReady && challenge.source === 'acme') {
     throw new ApiError(
       msg(
-        'acme.sh ({acme}) oder das Zertifikatsverzeichnis ({dir}) fehlt. Ohne beides lässt sich kein Zertifikat ausstellen. Strix legt beides beim Start an. Ob das geklappt hat, steht in der Übersicht.',
-        { acme: ACME, dir: HAPROXY_CERT_DIR }
+        'Der Ordner für Zertifikate ist nicht eingerichtet. Strix legt ihn beim Start an. Ob das geklappt hat, steht in der Übersicht.'
       )
     );
   }
@@ -1442,11 +1386,9 @@ async function assertIssuable(
 /**
  * Zertifikat beantragen und nach `/etc/haproxy/certs` ausrollen.
  *
- * Der Deploy-Hook ist der Grund, warum das Zertifikat sich danach **von selbst**
- * erneuert: acme.sh schreibt Hook und Umgebung in die Renewal-Konfiguration der
- * Domain, und der tägliche Lauf (`renewCertificates` in `lib/acme.ts`) rollt
- * beim Erneuern erneut aus und lädt HAProxy neu. In `lib/db` steht dafür
- * nichts: was zu erneuern ist und wie, weiß acme.sh allein.
+ * Erneuert wird danach von selbst: Domains, Server und Art der Prüfung stehen beim
+ * Zertifikat (`lib/acme/store.ts`), und der tägliche Lauf (`lib/acme/renew.ts`) nimmt sie
+ * von dort. Eine umgestellte Installation ändert nur künftige Anträge.
  */
 async function issueAndDeploy(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
@@ -1484,12 +1426,9 @@ async function issueAndDeploy(
     change.stale.some((name) => found.domains.some((domain) => domain.toLowerCase() === name.toLowerCase()));
   const existing = outdated ? null : found;
   if (existing) {
-    /* Ausgestellt heißt noch nicht ausgerollt. acme.sh führt ein Zertifikat,
-     * sobald der Antrag durch ist; scheiterte danach das Ausrollen (oder hat
-     * jemand von Hand ohne Deploy-Hook ausgestellt), liegt kein PEM in
-     * `/etc/haproxy/certs`. Als „vorhanden" gezählt, entstünde das Ziel ohne
-     * Zertifikat, und HAProxy lieferte für die Domain ein fremdes aus. Also wird
-     * nachgeholt, was fehlt, statt ein zweites zu beantragen. */
+    /* Ausgestellt heißt noch nicht ausgerollt: scheiterte danach das Ablegen, liegt kein PEM
+     * in `/etc/haproxy/certs`. Als „vorhanden" gezählt, entstünde das Ziel ohne Zertifikat, und
+     * HAProxy lieferte für die Domain ein fremdes aus. Also wird nachgeholt, was fehlt. */
     const undeployed =
       coverage.acme.includes(existing) &&
       coverage.deployed !== null &&
@@ -1502,144 +1441,119 @@ async function issueAndDeploy(
         (undeployed ? ` Es lag noch nicht in ${HAPROXY_CERT_DIR} und wird jetzt ausgerollt.` : ''),
     });
     if (!undeployed) return true;
-    return deployCertificate(ssh, existing.mainDomain, isEccKey(existing.keyLength), steps);
+    return deployCertificate(ssh, existing.mainDomain, steps);
   }
 
   const live = steps.live(msgid('Zertifikat wird ausgestellt'));
-  const issue = await sshExec(
-    ssh,
-    buildCommand([
-      ACME,
-      '--issue',
-      '--server',
-      acmeServer,
-      ...challengeArgs(plan, ACME_PORT),
-      // acme.sh nimmt ec-256 seit 3.1.8 nur noch mit --force an, Let's Encrypt
-      // empfiehlt ec-384. Bestehende ec-256 stellt acme.sh beim Erneuern selbst um.
-      '--keylength',
-      'ec-384',
-      ...domains.flatMap((domain) => ['-d', domain]),
-    ]),
-    ACME_MS,
-    { onOutput: live.onOutput }
-  ).finally(live.stop);
-  // 2 heißt bei acme.sh „das vorhandene Zertifikat ist noch gültig". Das ist
-  // kein Fehlschlag, sondern der zweite Normalfall.
-  if (issue.code !== 0 && issue.code !== 2) {
-    // Eine bekannte Ablehnung (Limit) zuerst in einem Satz, darunter die
-    // Ausgabe von acme.sh, die man beim Nachfragen braucht.
-    const output = issue.stderr || issue.stdout;
-    const explained = explainAcmeFailure(output);
+  const hook = plan.method === 'dns' ? plan.hook : null;
+  try {
+    if (plan.method === 'unavailable') throw new Error(germanText(plan.message));
+    await requestCertificate(
+      { domains, server: acmeServer, hook, wait: plan.method === 'dns' ? plan.wait : null },
+      (line) => live.onOutput(`${line}\n`)
+    );
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    // Eine bekannte Ablehnung (Limit) zuerst in einem Satz, darunter, was die Stelle sagt.
+    const explained = explainAcmeFailure(reason);
     await steps.push({
       label: msgid('Zertifikat ausstellen'),
       ok: false,
-      detail: explained ? `${explained}\n\n${tail(output)}` : tail(output),
+      detail: explained ? `${explained}\n\n${tail(reason)}` : tail(reason),
     });
     return false;
+  } finally {
+    live.stop();
   }
-  change.issued = issue.code === 0;
+  change.issued = true;
   await steps.push({
-    label: msgid(issue.code === 2 ? 'Zertifikat war noch gültig' : 'Zertifikat ausgestellt'),
+    label: msgid('Zertifikat ausgestellt'),
     ok: true,
     detail:
-      `${domains.join(', ')} (${plan.method === 'dns' ? `DNS-01 über ${plan.hook}` : 'HTTP-01'}, ${acmeServer})` +
-      // Der Deploy-Hook schreibt unter demselben Namen: das hochgeladene ist danach weg.
+      `${domains.join(', ')} (${hook ? `DNS-01 über ${findDnsProvider(hook)?.label ?? hook}` : 'HTTP-01'}, ${acmeServer})` +
+      // Es liegt unter demselben Namen: das hochgeladene ist danach weg.
       (coverage.uploaded.some((cert) => cert.file === pemFileName(mainDomain))
         ? `. Es ersetzt das hochgeladene Zertifikat ${pemFileName(mainDomain)}.`
         : ''),
   });
 
-  return deployCertificate(ssh, mainDomain, true, steps);
-}
-
-/** Ob acme.sh das Zertifikat unter `<domain>_ecc` führt. Ohne Angabe: wie Strix beantragt, `ec-384`. */
-function isEccKey(keyLength: string | null): boolean {
-  return keyLength === null || keyLength.toLowerCase().startsWith('ec');
+  return deployCertificate(ssh, mainDomain, steps);
 }
 
 /**
- * Ein ausgestelltes Zertifikat über den Deploy-Hook nach `/etc/haproxy/certs`
- * legen. acme.sh merkt sich Hook und Umgebung dabei im Erneuerungseintrag, und
- * jede spätere Erneuerung rollt von selbst aus.
+ * Ein ausgestelltes Zertifikat nach `/etc/haproxy/certs` legen und HAProxy neu laden. Nimmt
+ * HAProxy es nicht an, liegt danach wieder das vorige da, und es wird geworfen.
  */
+async function installCertificates(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  mainDomains: readonly string[]
+): Promise<void> {
+  const known = new Map(listCertificates().map((cert) => [cert.mainDomain.toLowerCase(), cert]));
+  const placed: { path: string; previous: string; had: boolean }[] = [];
+  const restore = async () => {
+    for (const { path, previous, had } of placed) {
+      await sshExec(ssh, had ? buildCommand(['mv', previous, path]) : buildCommand(['rm', '-f', '--', path]), SHORT_MS).catch(() => null);
+    }
+  };
+  try {
+    for (const [index, mainDomain] of mainDomains.entries()) {
+      const cert = known.get(mainDomain.toLowerCase());
+      if (!cert) throw new Error(`${mainDomain}: Das Zertifikat ist nicht mehr da.`);
+      const path = pemPath(mainDomain);
+      const previous = `${CERT_PREVIOUS}-${index}.strix-previous`;
+      const had = (await sshExec(ssh, `test -f ${shellEscape(path)} && cp -a ${shellEscape(path)} ${shellEscape(previous)} && echo ja`, SHORT_MS)).stdout.trim() === 'ja';
+      placed.push({ path, previous, had });
+      // Neben dem Verzeichnis abgelegt und dann umbenannt: HAProxy sieht nie eine halbe Datei.
+      const write = await sshExec(
+        ssh,
+        withStdin(['sh', '-c', 'umask 077 && cat > "$1" && mv -f "$1" "$2"', 'sh', CERT_STAGING, path], certificateBundle(cert)),
+        SHORT_MS
+      );
+      if (write.code !== 0) throw new Error(tail(write.stderr || write.stdout));
+    }
+  } catch (err) {
+    await restore();
+    throw err;
+  }
+  await checkAndReload(ssh, restore);
+  for (const { previous, had } of placed) {
+    if (had) await sshExec(ssh, buildCommand(['rm', '-f', '--', previous]), SHORT_MS).catch(() => null);
+  }
+}
+
 async function deployCertificate(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   mainDomain: string,
-  ecc: boolean,
   steps: StepLog
 ): Promise<boolean> {
-  const live = steps.live(msgid('Zertifikat wird ausgerollt'));
-  const deploy = await sshExec(
-    ssh,
-    withEnv(
-      {
-        DEPLOY_HAPROXY_PEM_PATH: HAPROXY_CERT_DIR,
-        // Ausdrücklich gesetzt und nicht dem Hook überlassen: seine Vorgabe ist
-        // die Hauptdomain, und bei einer Wildcard hieße die Datei `*.kunde.example.pem`.
-        // Ein Stern im Dateinamen ist in jedem Shell-Muster ein Zeichen zu viel.
-        DEPLOY_HAPROXY_PEM_NAME: pemFileName(mainDomain),
-        // Der Hook läuft auch bei jeder späteren automatischen Erneuerung.
-        // Er prüft deshalb selbst, bevor er neu lädt — ein erneuertes
-        // Zertifikat darf HAProxy nicht mit einer Konfiguration hochfahren,
-        // die inzwischen jemand anders kaputtgemacht hat.
-        DEPLOY_HAPROXY_RELOAD: `haproxy -c -f ${HAPROXY_CFG} && strix-reload`,
-      },
-      [ACME, '--deploy', '-d', mainDomain, ...(ecc ? ['--ecc'] : []), '--deploy-hook', 'haproxy']
-    ),
-    ACME_MS,
-    { onOutput: live.onOutput }
-  ).finally(live.stop);
-  if (deploy.code !== 0) {
-    await steps.push({
-      label: msgid('Zertifikat ausrollen'),
-      ok: false,
-      detail: tail(deploy.stderr || deploy.stdout),
-    });
-    return false;
-  }
-
-  const pem = await sshExec(ssh, buildCommand(['test', '-f', pemPath(mainDomain)]), SHORT_MS);
-  if (pem.code !== 0) {
-    await steps.push({
-      label: msgid('Zertifikat ausrollen'),
-      ok: false,
-      detail: `${pemPath(mainDomain)} liegt nach dem Ausrollen nicht vor.`,
-    });
+  try {
+    await installCertificates(ssh, [mainDomain]);
+  } catch (err) {
+    await steps.push({ label: msgid('Zertifikat ausrollen'), ok: false, detail: err instanceof Error ? err.message : String(err) });
     return false;
   }
   await steps.push({ label: msgid('Zertifikat ausgerollt'), ok: true, detail: pemPath(mainDomain) });
   return true;
 }
 
-/**
- * Ein Zertifikat samt Erneuerungseintrag abräumen. Best effort und immer am
- * Ende: ab hier läuft HAProxy schon mit der neuen Lage, ein Fehlschlag ist eine
- * liegengebliebene Datei und kein Ausfall.
- */
-async function dropCertificate(
-  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
-  cert: Pick<AcmeCertificate, 'mainDomain' | 'keyLength'>,
-  steps: StepLog
-): Promise<void> {
-  const mainDomain = cert.mainDomain;
-  // Wie acme.sh es führt: ein RSA-Zertifikat liegt ohne `_ecc`, und
-  // `--remove --ecc` fände es nicht.
-  const ecc = isEccKey(cert.keyLength);
-  const remove = await sshExec(
-    ssh,
-    buildCommand([ACME, '--remove', '-d', mainDomain, ...(ecc ? ['--ecc'] : [])]),
-    SHORT_MS
-  );
+/** Erneuerte Zertifikate einsetzen, alle mit einem Neuladen (`lib/acme/renew.ts`). */
+export async function deployRenewed(server: Server, mainDomains: readonly string[]): Promise<void> {
+  await withProxyLock(server.$id, async () => installCertificates(await getSSHConfig(server), mainDomains));
+}
+
+/** Ein Zertifikat samt seiner Erneuerung vergessen. Immer am Ende: HAProxy läuft schon ohne. */
+async function dropCertificate(cert: Pick<AcmeCertificate, 'mainDomain' | 'keyLength'>, steps: StepLog): Promise<void> {
+  let failure: string | null = null;
+  try {
+    forgetCertificate(cert.mainDomain, cert.keyLength);
+  } catch (err) {
+    failure = err instanceof Error ? err.message : String(err);
+  }
   await steps.push({
     label: msgid('Zertifikat aus der Erneuerung genommen'),
-    ok: remove.code === 0,
-    detail: remove.code === 0 ? mainDomain : tail(remove.stderr || remove.stdout),
+    ok: failure === null,
+    detail: failure ?? cert.mainDomain,
   });
-  await sshExec(
-    ssh,
-    buildCommand(['rm', '-rf', '--', `${ACME_HOME}/${mainDomain}${ecc ? '_ecc' : ''}`]),
-    SHORT_MS
-  ).catch(() => null);
 }
 
 /**
@@ -1753,7 +1667,7 @@ export async function deleteService(
      * Vor dem Beiseitelegen und nicht danach: ein geteiltes Zertifikat darf gar
      * nicht erst aus dem Verzeichnis verschwinden, auch nicht für die Dauer der
      * Prüfung. HAProxy liest `crt /etc/haproxy/certs` beim Reload neu ein. */
-    const certs = await probeCertificates(ssh);
+    const certs = await probeCertificates();
     const cert = mainDomain
       ? (certs.find((c) => c.mainDomain.toLowerCase() === mainDomain.toLowerCase()) ?? null)
       : null;
@@ -1828,11 +1742,9 @@ export async function deleteService(
      * ist eine liegengebliebene Datei und kein Ausfall — deshalb wird es
      * gemeldet und nicht zurückgerollt. */
     await steps.phase('cleanup');
-    // Nur, wenn acme.sh unter diesem Namen eines führt. Ein Ziel, das unter
-    // einem Zertifikat mit anderem Namen läuft (Wildcard aus der Einrichtung),
-    // hat keins: `acme.sh --remove` scheiterte, und der ganze Vorgang gälte als
-    // Fehler, obwohl das Ziel entfernt ist.
-    if (cert && !keepCertificate) await dropCertificate(ssh, cert, steps);
+    // Nur, wenn es unter diesem Namen eines gibt. Ein Ziel, das unter einem Zertifikat
+    // mit anderem Namen läuft (Wildcard aus der Einrichtung), hat keins.
+    if (cert && !keepCertificate) await dropCertificate(cert, steps);
 
     if (parked) {
       await sshExec(ssh, buildCommand(['rm', '-f', '--', parked]), SHORT_MS).catch(() => null);
@@ -1959,7 +1871,7 @@ export async function updateService(
 
       // Dieselbe Frage wie beim Löschen: das alte Zertifikat kann ein Wildcard
       // sein, an dem noch andere Dienste hängen.
-      const acmeNow = await probeCertificates(ssh);
+      const acmeNow = await probeCertificates();
       const oldCert = acmeNow.find((c) => c.mainDomain.toLowerCase() === oldMain.toLowerCase());
       // Hat das Ziel gerade ein eigenes neues bekommen, hängt es am alten nicht
       // mehr: sonst hielte es das alte fest, das den entfernten Namen noch trägt.
@@ -1984,8 +1896,8 @@ export async function updateService(
         await sshExec(ssh, buildCommand(['rm', '-f', '--', pemPath(oldMain)]), SHORT_MS).catch(
           () => null
         );
-        // Wie beim Löschen: nur, wenn acme.sh unter dem alten Namen eines führt.
-        if (oldCert) await dropCertificate(ssh, oldCert, steps);
+        // Wie beim Löschen: nur, wenn es unter dem alten Namen eines gibt.
+        if (oldCert) await dropCertificate(oldCert, steps);
       }
     }
 
@@ -2259,13 +2171,13 @@ export async function uploadCertificate(
   await withProxyLock(server.$id, async () => {
     const ssh = await getSSHConfig(server);
     const probe = await readableProbe(server);
-    const acme = await probeCertificates(ssh);
+    const acme = await probeCertificates();
     const uploaded = await probeUploaded(ssh, acme);
 
     if (acme.some((cert) => cert.createdAt !== null && pemFileName(cert.mainDomain) === upload.file)) {
       throw new ApiError(
         msg(
-          'Für {domain} führt acme.sh ein Zertifikat unter demselben Dateinamen. Ein hochgeladenes an seiner Stelle überschriebe die nächste Erneuerung.',
+          'Für {domain} erneuert Strix schon ein eigenes Zertifikat. Ein hochgeladenes an seiner Stelle überschriebe die nächste Erneuerung.',
           { domain: upload.mainDomain }
         ),
         409
@@ -2366,12 +2278,12 @@ export async function removeUploadedCertificate(server: Server, file: string): P
   return withProxyLock(server.$id, async () => {
     const ssh = await getSSHConfig(server);
     const probe = await readableProbe(server);
-    const acme = await probeCertificates(ssh);
+    const acme = await probeCertificates();
     const uploaded = await probeUploaded(ssh, acme);
     const cert = uploaded.find((entry) => entry.file === file);
     if (!cert) {
       throw new ApiError(
-        msg('{file} ist kein hochgeladenes Zertifikat. Zertifikate von acme.sh vergehen mit ihrem Ziel.', { file }),
+        msg('{file} ist kein hochgeladenes Zertifikat. Zertifikate, die Strix ausgestellt hat, vergehen mit ihrem Ziel.', { file }),
         404
       );
     }
@@ -2560,18 +2472,20 @@ export async function removeBackendCa(server: Server, name: string): Promise<Bac
   });
 }
 
-/** Wohin die PEM-Datei eines Zertifikats von acme.sh beim Löschen bis zum Neuladen geht: neben das Verzeichnis, nicht hinein. */
+/** Wohin die PEM-Datei eines Zertifikats beim Löschen bis zum Neuladen geht: neben das Verzeichnis, nicht hinein. */
 const ACME_OLD = '/etc/haproxy/strix-acme-old.pem.strix-previous';
+const CERT_STAGING = '/etc/haproxy/strix-acme.pem.strix-new';
+const CERT_PREVIOUS = '/etc/haproxy/strix-acme-old.pem';
 
 /** Was `removeAcmeCertificate` getan hat, für Protokoll und Meldung. */
 export interface AcmeRemoval {
   certificate: AcmeCertificate;
-  /** Ob eine PEM-Datei von acme.sh im Verzeichnis lag und HAProxy dafür neu geladen hat. */
+  /** Ob eine PEM-Datei dazu im Verzeichnis lag und HAProxy dafür neu geladen hat. */
   reloaded: boolean;
 }
 
 /**
- * Ein Zertifikat von acme.sh löschen, das niemand mehr hält
+ * Ein ausgestelltes Zertifikat löschen, das niemand mehr hält
  * (`certificateKeepers`): ausgestellt und unbenutzt, ausgestellt und nie
  * ausgerollt, oder ein Antrag, der nie durchkam.
  *
@@ -2579,25 +2493,21 @@ export interface AcmeRemoval {
  * Stand vom letzten Takt, und dazwischen kann ein Ziel angelegt worden sein,
  * das genau dieses Zertifikat gefunden hat (`findCertificateFor`).
  *
- * Erst die Datei, dann acme.sh. Die Datei lässt sich zurücklegen, wenn
- * `haproxy -c` oder das Neuladen scheitert; ein Eintrag, den
- * `acme.sh --remove` abgemeldet hat, nicht. Scheitert danach acme.sh, ist die
- * Datei weg und der Eintrag noch da: die nächste Erneuerung rollte sie wieder
- * aus, also wird das gemeldet und nicht verschwiegen.
+ * Erst die Datei, dann der Eintrag: die Datei lässt sich zurücklegen, wenn `haproxy -c`
+ * oder das Neuladen scheitert.
  */
 export async function removeAcmeCertificate(server: Server, mainDomain: string): Promise<AcmeRemoval> {
   return withProxyLock(server.$id, async () => {
     const ssh = await getSSHConfig(server);
     const probe = await readableProbe(server);
-    const acme = await probeCertificates(ssh);
+    const acme = await probeCertificates();
     const listing = await probeListing(ssh);
     const uploaded = listing ? uploadedCertificates(listing, acme) : [];
     const deployed = listing ? listing.map((entry) => entry.file) : null;
 
     const wanted = mainDomain.toLowerCase();
     const cert = acme.find((entry) => entry.mainDomain.toLowerCase() === wanted);
-    if (!cert) throw new ApiError(msg('acme.sh führt kein Zertifikat für {domain}.', { domain: mainDomain }), 404);
-    // Der Name geht unten in `rm -rf`. Aus `acme.sh --list` kommt nur eine Domain, aber das prüft hier niemand sonst.
+    if (!cert) throw new ApiError(msg('Für {domain} gibt es kein ausgestelltes Zertifikat.', { domain: mainDomain }), 404);
     if (!isValidDomain(cert.mainDomain)) throw new ApiError(msg('"{domain}" ist keine gültige Domain.', { domain: cert.mainDomain }));
 
     const keepers = certificateKeepers(cert, servedFiles(acme, uploaded, deployed), probe.services);
@@ -2611,7 +2521,7 @@ export async function removeAcmeCertificate(server: Server, mainDomain: string):
       );
     }
 
-    /* Die Datei gehört acme.sh nur, wenn es ausgestellt hat. Unter dem Namen
+    /* Die Datei gehört nur dazu, wenn ausgestellt wurde. Unter dem Namen
      * eines nie ausgestellten Antrags liegt höchstens ein hochgeladenes
      * Zertifikat, und das bleibt. Ob sie da ist, sagt `test -f` und nicht
      * `deployed`: das Verzeichnis kann unlesbar gewesen sein. */
@@ -2632,31 +2542,7 @@ export async function removeAcmeCertificate(server: Server, mainDomain: string):
       }
     }
 
-    const ecc = isEccKey(cert.keyLength);
-    const remove = await sshExec(
-      ssh,
-      buildCommand([ACME, '--remove', '-d', cert.mainDomain, ...(ecc ? ['--ecc'] : [])]),
-      SHORT_MS
-    );
-    if (remove.code !== 0) {
-      throw new ApiError(
-        reloaded
-          ? msg('Die Datei ist entfernt, aber acme.sh hat den Eintrag für {domain} nicht gelöscht. Die nächste Erneuerung legt die Datei wieder an: {detail}', {
-              domain: cert.mainDomain,
-              detail: tail(remove.stderr || remove.stdout),
-            })
-          : msg('acme.sh hat den Eintrag für {domain} nicht gelöscht: {detail}', {
-              domain: cert.mainDomain,
-              detail: tail(remove.stderr || remove.stdout),
-            })
-      );
-    }
-    // `--remove` meldet nur ab und lässt das Verzeichnis mit Schlüssel stehen.
-    await sshExec(
-      ssh,
-      buildCommand(['rm', '-rf', '--', `${ACME_HOME}/${cert.mainDomain}${ecc ? '_ecc' : ''}`]),
-      SHORT_MS
-    ).catch(() => null);
+    forgetCertificate(cert.mainDomain, cert.keyLength);
     return { certificate: cert, reloaded };
   });
 }
@@ -2920,7 +2806,7 @@ export async function checkStreamPort(
 /**
  * Was die Einstellungsseite braucht — in EINER Runde.
  *
- * Die DNS-Hooks stehen mit drin, obwohl sie mit `haproxy.cfg` nichts zu tun
+ * Die DNS-Anbieter stehen mit drin, obwohl sie mit `haproxy.cfg` nichts zu tun
  * haben: sie kommen aus derselben Probe, die ohnehin läuft. Eine zweite Runde
  * für eine Frage, die die erste schon bezahlt hat, wäre verschenkt.
  */

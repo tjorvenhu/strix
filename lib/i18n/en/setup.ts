@@ -5,11 +5,10 @@ export const setup: Dictionary = {
   "Bitte wählen Sie zuerst die Erreichbarkeit.": "Please choose the exposure first.",
   "Eine interne Installation braucht die Adresse der Oberfläche.": "An internal installation needs the address of the web interface.",
   "Eine interne Installation braucht einen DNS-Anbieter: ohne ihn lässt sich kein Zertifikat ausstellen.": "An internal installation needs a DNS provider: without one, no certificate can be issued.",
-  "Der DNS-Hook \"{hook}\" ist bei acme.sh nicht eingerichtet.": "The DNS hook \"{hook}\" is not set up in acme.sh.",
   "Bitte wählen Sie einen DNS-Anbieter.": "Please choose a DNS provider.",
-  "Die Zugangsdaten sind abgelegt, acme.sh erkennt den Hook {hook} aber nicht. Ob acme.sh eingerichtet ist, steht in der Übersicht.": "The credentials are stored, but acme.sh does not recognize the hook {hook}. The overview shows whether acme.sh is set up.",
+
   "Der Wert muss eine IPv4- oder IPv6-Adresse sein, etwa 192.0.2.10.": "The value must be an IPv4 or IPv6 address, such as 192.0.2.10.",
-  "Für diesen Schritt fehlt das Token des DNS-Anbieters. Tragen Sie es im Schritt davor noch einmal ein, oder legen Sie den Eintrag selbst an.": "This step is missing the DNS provider's token. Enter it again in the previous step, or create the record yourself.",
+  "Für diesen Schritt fehlt das Token des DNS-Anbieter. Tragen Sie es im Schritt davor noch einmal ein, oder legen Sie den Eintrag selbst an.": "This step is missing the DNS provider's token. Enter it again in the previous step, or create the record yourself.",
   "Bitte wählen Sie, ob der Server nur im eigenen Netz oder aus dem Internet erreichbar ist.": "Please choose whether the server is reachable only on your own network or from the internet.",
   "Die Ersteinrichtung ist bereits abgeschlossen.": "The initial setup is already complete.",
   "Name, E-Mail und Passwort sind erforderlich.": "Name, email, and password are required.",
@@ -23,7 +22,7 @@ export const setup: Dictionary = {
   "DNS-Anbieter": "DNS provider",
   "Adresse der Oberfläche": "Web interface address",
   "Schritt {step} von {total}": "Step {step} of {total}",
-  "acme.sh ist nicht eingerichtet. Solange das so ist, lassen sich keine Zertifikate ausstellen. Der Grund steht in der Übersicht.": "acme.sh is not set up. Until it is, no certificates can be issued. The overview shows the reason.",
+
   "Legen Sie zuerst das Konto an, mit dem Sie Strix verwalten.": "First create the account you will use to manage Strix.",
   "Davon hängt ab, wie Strix Zertifikate ausstellt.": "This determines how Strix issues certificates.",
   "Unter dieser Domain ist Strix danach per HTTPS erreichbar.": "Strix will then be reachable over HTTPS at this domain.",
@@ -43,8 +42,10 @@ export const setup: Dictionary = {
   "Der Anbieter ließ sich nicht übernehmen.": "The provider could not be applied.",
   "Mit {provider} weiter": "Continue with {provider}",
   "(optional)": "(optional)",
-  "Mit dem Token stellt acme.sh Zertifikate aus. Strix richtet damit auch die Zone unter „DNS“ ein und speichert ihn dafür verschlüsselt.": "acme.sh issues certificates with the token. Strix also uses it to set up the zone under \"DNS\" and stores it encrypted for that.",
-  "Der Token geht an acme.sh und wird in Strix nicht gespeichert.": "The token goes to acme.sh and is not stored in Strix.",
+  'Mit dem Token stellt Strix Zertifikate aus und verwaltet die DNS-Einträge Ihrer Ziele. Er liegt verschlüsselt.':
+    'With the token Strix issues certificates and manages the DNS records of your targets. It is stored encrypted.',
+  'Mit dem Token stellt Strix Zertifikate aus.':
+    'With the token Strix issues certificates.',
   "Token bei {provider} anlegen": "Create a token at {provider}",
   "Wird geprüft…": "Checking…",
   "Speichern und weiter": "Save and continue",
@@ -155,8 +156,8 @@ export const setup: Dictionary = {
   'Strix speichert die Zugangsdaten verschlüsselt.': 'Strix stores the credentials encrypted.',
   "Let's Encrypt prüft den DNS-Eintrag aus dem Internet. Das gelingt nur, wenn Ihre Zone bei {provider} auch dort ausgeliefert wird. Für eine Zone nur im eigenen Netz wählen Sie einen eigenen ACME-Server.":
     "Let's Encrypt checks the DNS record from the internet. That only works if your zone at {provider} is served there as well. For a zone on your own network only, choose your own ACME server.",
-  'Mit den Zugangsdaten stellt acme.sh Zertifikate aus. Strix richtet damit auch die Zone unter „DNS“ ein und speichert sie dafür verschlüsselt.':
-    'acme.sh uses the credentials to issue certificates. Strix also uses them to set up the zone under "DNS" and stores them encrypted for that.',
+  'Mit den Zugangsdaten stellt Strix Zertifikate aus und verwaltet die DNS-Einträge Ihrer Ziele. Sie liegen verschlüsselt.':
+    'With the credentials Strix issues certificates and manages the DNS records of your targets. They are stored encrypted.',
   '{provider} war nicht erreichbar. Ob die Zugangsdaten gelten, zeigt sich beim Ausstellen des Zertifikats.':
     '{provider} could not be reached. Whether the credentials are valid will show when the certificate is issued.',
   'Ihre eigene Adresse {ip} steht nicht in der Liste. Die Oberfläche wäre danach für Sie nicht mehr aufrufbar.':
@@ -201,21 +202,15 @@ export const setup: Dictionary = {
   // Sicherung herunterladen
   'Die Sicherung ist heruntergeladen.': 'The backup has been downloaded.',
   'Herunterladen fehlgeschlagen': 'Download failed',
-  'Die Sicherung ließ sich nicht herunterladen.': 'The backup could not be downloaded.',
   'Sicherung herunterladen': 'Download backup',
   'Die Datei enthält private Schlüssel. Bitte sicher aufbewahren.': 'The file contains private keys. Please keep it in a safe place.',
   'Passwort Ihres Kontos': 'Password of your account',
   'Wird erstellt…': 'Being created…',
-  'Die Konfiguration ließ sich nicht herunterladen.': 'The configuration could not be downloaded.',
   'Komplette Sicherung': 'Complete backup',
-  'Datenbank, Schlüssel, HAProxy mit Zertifikaten und Fehlerseiten, acme.sh. Nicht dabei: Zugriffsprotokoll und Abbilder.':
-    'Database, keys, HAProxy with certificates and error pages, acme.sh. Not included: access log and images.',
+  'Datenbank, Schlüssel, HAProxy mit Zertifikaten und Fehlerseiten. Nicht dabei: Zugriffsprotokoll und Abbilder.':
+    'Database, keys, HAProxy with certificates and error pages. Not included: access log and images.',
   'Damit steht Strix auf einem neuen Server wieder genauso da.': 'With it, Strix is back exactly as it was on a new server.',
-  'Nur die HAProxy-Konfiguration': 'Only the HAProxy configuration',
-  'Alles, was HAProxy braucht, um ohne Strix zu laufen: Konfiguration, Zertifikate, Fehlerseiten und Listen.':
-    'Everything HAProxy needs to run without Strix: configuration, certificates, error pages and lists.',
   'Sicherung heruntergeladen': 'Backup downloaded',
-  'Konfiguration heruntergeladen': 'Configuration downloaded',
   'Sichern': 'Back up',
   'Auf dem Server sichern': 'Back up on the server',
   'Herunterladen, täglich auf dem Server ablegen und zurückspielen.': 'Download, store on the server daily and restore.',

@@ -368,7 +368,7 @@ export interface ProxyView {
   adminIps: string[];
   serviceCount: number;
   /** Wie viele TCP-Weiterleitungen dort stehen. Getrennt gezählt: sie beantworten
-   *  eine andere Frage („welche Ports sind offen") und brauchen kein acme.sh. */
+   *  eine andere Frage („welche Ports sind offen") und brauchen kein Zertifikat. */
   streamCount: number;
   error: string | null;
 }

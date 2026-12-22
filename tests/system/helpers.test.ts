@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseAcmeVersion } from '@/lib/acme';
 import { isNewerVersion } from '@/lib/updates/bundle';
 import { formatLogLine } from '@/lib/haproxy-log';
 import { validateTime } from '@/lib/settings';
 
-describe('acme.sh', () => {
-  it('liest die Fassung aus der Ausgabe von --version', () => {
-    expect(parseAcmeVersion('https://github.com/acmesh-official/acme.sh\nv3.1.2\n')).toBe('3.1.2');
-    expect(parseAcmeVersion('bash: acme.sh: command not found')).toBeNull();
-  });
-
+describe('Fassungen', () => {
   it('vergleicht Fassungen Zahl für Zahl', () => {
     expect(isNewerVersion('3.1.10', '3.1.2')).toBe(true);
     expect(isNewerVersion('3.1.2', '3.1.10')).toBe(false);

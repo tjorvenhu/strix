@@ -88,7 +88,7 @@ const more = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/updates/actions', () => ({
-  UPDATE_COMPONENTS: ['haproxy', 'strix', 'acme'],
+  UPDATE_COMPONENTS: ['haproxy', 'strix'],
   updatesOverview: more.updatesOverview,
   checkUpdatesNow: more.checkUpdatesNow,
   startComponentUpdate: more.startComponentUpdate,

@@ -20,56 +20,22 @@
  *  - Ein CNAME entsteht nicht neben anderen Daten, und nichts neben einem CNAME.
  *  - Ein Stern in der Zone (`*.wild`) gilt nicht als Eintrag des Namens.
  *
- * Der zweite Teil lässt den Hook von acme.sh (`dns_nsupdate`) mit genau den
- * Zeilen und der Schlüsseldatei arbeiten, die Strix ablegt
- * (`lib/haproxy/dns-credentials.ts`): den TXT-Eintrag setzen und entfernen,
- * mit dem `nsupdate` aus dem Container.
+ * Zertifikate über DNS-01 gegen dasselbe BIND stellt `pnpm acme:verify` aus.
  *
- * Der dritte Teil stellt ein Zertifikat aus und erneuert es: acme.sh in einem
- * Container wie dem von Strix, Pebble als Zertifizierungsstelle, BIND als
- * Nameserver. Er zeigt, dass acme.sh mit der festen Wartezeit (`--dnssleep`)
- * nicht bei öffentlichen Resolvern nachfragt, dass die Erneuerung genauso
- * wartet, und dass eine eigene Zertifizierungsstelle über `TRUST_SYNC` bei
- * `curl` ankommt.
- *
- * Für Teil zwei und drei holt das Skript acme.sh von GitHub, für Teil drei
- * dazu Pakete von Debian. Ohne Netz dorthin entfallen sie und werden als
- * übersprungen gemeldet.
- *
- * Wer `lib/dns/dns-wire.ts`, `lib/dns/rfc2136.ts` oder die Zeilen für
- * `dns_nsupdate` ändert, lässt dieses Skript laufen.
+ * Wer `lib/dns/dns-wire.ts`, `lib/dns/rfc2136.ts` ändert, lässt dieses Skript laufen.
  */
 
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { packAccess, type Rfc2136Access } from '../lib/dns/access';
 import { rfc2136 } from '../lib/dns/rfc2136';
 import type { DnsRecord } from '../lib/dns/records';
-import { challengeArgs, planChallenge } from '../lib/haproxy/challenge';
-import {
-  TRUST_DIR,
-  TRUST_SYNC,
-  credentialFiles,
-  credentialLines,
-  credentialNamesToClear,
-  findDnsProvider,
-  plainNamesToClear,
-  writeCredentialFileCommand,
-  writeCredentialsCommand,
-  type DnsCredentialInput,
-} from '../lib/haproxy/dns-credentials';
-import { buildCommand } from '../lib/shell';
 
 const IMAGE = process.env.STRIX_VERIFY_BIND_IMAGE ?? 'internetsystemsconsortium/bind9:9.20';
-const PEBBLE_IMAGE = process.env.STRIX_VERIFY_PEBBLE_IMAGE ?? 'ghcr.io/letsencrypt/pebble:latest';
-/** Dasselbe Abbild, auf dem Strix läuft (`NODE_IMAGE` im Dockerfile). */
-const CLIENT_IMAGE = process.env.STRIX_VERIFY_CLIENT_IMAGE ?? 'node:24-bookworm-slim';
 const PREFIX = process.env.STRIX_VERIFY_PREFIX ?? 'strix-dns-verify';
 const NAME = `${PREFIX}-bind`;
-const PEBBLE = `${PREFIX}-pebble`;
-const CLIENT = `${PREFIX}-acme`;
 const NETWORK = `${PREFIX}-net`;
 const PORT = Number(process.env.STRIX_VERIFY_DNS_PORT ?? 15353);
 
@@ -244,199 +210,6 @@ async function provider(): Promise<void> {
   check('ein Schlüssel, den die update-policy nicht nennt, wird abgelehnt', /nicht ändern/.test(denied ?? ''), denied ?? 'kein Fehler');
 }
 
-/** Führt ein Skript in einem Container aus, die Eingabe über stdin, wie `withStdin` es tut. */
-function inContainer(script: string, input = '', container = NAME): { ok: boolean; output: string } {
-  const run = spawnSync('docker', ['exec', '-i', container, 'sh', '-c', script], {
-    encoding: 'utf8',
-    input,
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  return { ok: run.status === 0, output: `${run.stdout}${run.stderr}`.trim() };
-}
-
-async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.text();
-}
-
-/** acme.sh und sein Hook für RFC 2136, wie das Abbild sie mitbringt (`ACME_VERSION=master`). */
-async function fetchAcme(dir: string): Promise<boolean> {
-  const base = 'https://raw.githubusercontent.com/acmesh-official/acme.sh/master';
-  try {
-    const [acme, hook] = await Promise.all([fetchText(`${base}/acme.sh`), fetchText(`${base}/dnsapi/dns_nsupdate.sh`)]);
-    mkdirSync(join(dir, 'acme', 'dnsapi'), { recursive: true });
-    writeFileSync(join(dir, 'acme', 'acme.sh'), acme, { mode: 0o755 });
-    writeFileSync(join(dir, 'acme', 'dnsapi', 'dns_nsupdate.sh'), hook);
-    return true;
-  } catch (err) {
-    console.log(`\nacme.sh ließ sich nicht holen (${err instanceof Error ? err.message : String(err)}).`);
-    console.log('  übersprungen: der Hook dns_nsupdate und das Ausstellen eines Zertifikats.');
-    return false;
-  }
-}
-
-/** Wie `lib/acme.ts` es hinterlässt: ein Ordner mit `account.conf` und den Hooks. */
-function installAcme(dir: string, container: string): { ok: boolean; output: string } {
-  docker(['cp', join(dir, 'acme'), `${container}:/opt/acme.sh`]);
-  return inContainer(
-    'mkdir -p /root/.acme.sh && cp -r /opt/acme.sh/dnsapi /root/.acme.sh/ && cp /opt/acme.sh/acme.sh /root/.acme.sh/ && ' +
-      "chmod +x /root/.acme.sh/acme.sh && printf \"ACCOUNT_EMAIL='ops@example.test'\\n\" > /root/.acme.sh/account.conf && " +
-      'chmod 600 /root/.acme.sh/account.conf',
-    '',
-    container
-  );
-}
-
-/** Die Zugangsdaten so ablegen, wie `writeDnsCredentials` es tut: erst die Dateien, dann die Zeilen. */
-function putCredentials(input: DnsCredentialInput, container: string): void {
-  const provider = findDnsProvider(input.hook)!;
-  for (const file of credentialFiles(input)) {
-    const written = inContainer(writeCredentialFileCommand(file.path), file.content ?? '', container);
-    check(`Strix legt ${file.path} ab`, written.ok, written.output);
-  }
-  const lines = inContainer(
-    writeCredentialsCommand(credentialNamesToClear(provider, false), plainNamesToClear(provider)),
-    `${credentialLines(input).join('\n')}\n`,
-    container
-  );
-  check('und die Zeilen in account.conf', lines.ok, lines.output);
-}
-
-const nsupdateInput = (server: string): DnsCredentialInput => ({
-  hook: 'dns_nsupdate',
-  values: {
-    NSUPDATE_SERVER: server,
-    NSUPDATE_SERVER_PORT: '',
-    TSIG_NAME: 'strix-key',
-    TSIG_ALGORITHM: '',
-    TSIG_SECRET: KEY_SECRET,
-  },
-  remove: false,
-});
-
-function acmeHook(dir: string): Promise<void> {
-  console.log('\nacme.sh gegen BIND (dns_nsupdate mit den Zeilen von Strix)');
-  const prepared = installAcme(dir, NAME);
-  check('acme.sh liegt im Container', prepared.ok, prepared.output);
-
-  const input = nsupdateInput('127.0.0.1');
-  const nsupdate = findDnsProvider(input.hook)!;
-  putCredentials(input, NAME);
-  const mode = inContainer('stat -c %a /root/.acme.sh/strix-nsupdate.key');
-  check('die Schlüsseldatei ist nur für root lesbar', mode.output === '600', mode.output);
-
-  // acme.sh endet mit `main "$@"`: ohne Argumente zeigt es die Hilfe und
-  // lässt seine Funktionen stehen. Danach liest `_initpath` account.conf.
-  const harness = (call: string) =>
-    `export LE_WORKING_DIR=/root/.acme.sh; . /root/.acme.sh/acme.sh >/dev/null 2>&1; _initpath; . /root/.acme.sh/dnsapi/dns_nsupdate.sh; ${call}`;
-  const name = '_acme-challenge.app.example.test';
-  return (async () => {
-    const added = inContainer(harness(`dns_nsupdate_add ${name} strix-verify-token`));
-    check('der Hook setzt den TXT-Eintrag', added.ok, added.output.slice(-300));
-    const seen = await rfc2136.listRecords(access(), ZONE, [name]);
-    check('und er steht in der Zone', describe(seen) === 'TXT strix-verify-token', describe(seen));
-    const removed = inContainer(harness(`dns_nsupdate_rm ${name}`));
-    check('der Hook entfernt ihn wieder', removed.ok && (await rfc2136.listRecords(access(), ZONE, [name])).length === 0, removed.output.slice(-300));
-    const saved = inContainer("grep -c '^SAVED_NSUPDATE_KEY=' /root/.acme.sh/account.conf");
-    check('acme.sh behält den Pfad der Schlüsseldatei für die Erneuerung', saved.output === '1', saved.output);
-
-    const gone = inContainer(writeCredentialsCommand(credentialNamesToClear(nsupdate, true), plainNamesToClear(nsupdate)), '');
-    const left = inContainer("grep -c 'NSUPDATE' /root/.acme.sh/account.conf");
-    check('beim Entfernen bleibt keine Zeile des Hooks zurück', gone.ok && left.output === '0', `${gone.output} ${left.output}`);
-  })();
-}
-
-/**
- * Ein Zertifikat ausstellen und erneuern, mit allem, was Strix dafür ablegt:
- * acme.sh in einem Container wie dem von Strix (Debian, `curl`, `nsupdate`),
- * Pebble als Zertifizierungsstelle, die den TXT-Eintrag beim BIND nachfragt.
- *
- * Gezeigt wird, was sonst erst auf einem Server auffiele: dass acme.sh mit
- * `--dnssleep` nicht bei öffentlichen Resolvern nach `example.test` fragt (das
- * liefe 20 Minuten in den Abbruch), dass die Erneuerung genauso wartet, und
- * dass eine eigene Zertifizierungsstelle über `TRUST_SYNC` bei `curl` ankommt:
- * Pebble ist hier die „Appliance mit eigener CA".
- */
-async function issue(dir: string): Promise<void> {
-  console.log('\nZertifikat über DNS-01 ausstellen und erneuern (acme.sh, Pebble, BIND)');
-  const ACME = '/root/.acme.sh/acme.sh';
-  const DIRECTORY = 'https://pebble:14000/dir';
-
-  try {
-    const bindIp = docker(['inspect', '-f', `{{(index .NetworkSettings.Networks "${NETWORK}").IPAddress}}`, NAME]).trim();
-    docker([
-      'run', '-d', '--name', PEBBLE, '--network', NETWORK, '--network-alias', 'pebble',
-      '-e', 'PEBBLE_VA_NOSLEEP=1', '-e', 'PEBBLE_WFE_NONCEREJECT=0', '-e', 'PEBBLE_AUTHZREUSE=0',
-      PEBBLE_IMAGE, '-config', '/test/config/pebble-config.json', '-dnsserver', `${bindIp}:53`,
-    ]);
-    docker(['run', '-d', '--name', CLIENT, '--network', NETWORK, CLIENT_IMAGE, 'sleep', '3600']);
-  } catch (err) {
-    console.log(`  übersprungen: die Container ließen sich nicht starten (${err instanceof Error ? err.message.split('\n')[0] : String(err)}).`);
-    return;
-  }
-
-  // Dieselben Pakete wie im `runner` des Dockerfile, soweit acme.sh sie braucht.
-  const packages = inContainer(
-    'apt-get update -qq >/dev/null 2>&1 && apt-get install -y --no-install-recommends ca-certificates curl openssl bind9-dnsutils >/dev/null 2>&1',
-    '',
-    CLIENT
-  );
-  if (!packages.ok) {
-    console.log('  übersprungen: die Pakete ließen sich nicht installieren (kein Netz zu den Paketquellen?).');
-    return;
-  }
-  check('nsupdate liegt im Container (bind9-dnsutils)', inContainer('command -v nsupdate', '', CLIENT).ok);
-  const prepared = installAcme(dir, CLIENT);
-  check('acme.sh liegt im Container', prepared.ok, prepared.output);
-
-  // Die Zertifizierungsstelle von Pebble ist keine öffentliche.
-  const untrusted = inContainer(`curl -fsS ${DIRECTORY} >/dev/null`, '', CLIENT);
-  check('ohne hinterlegte Stelle lehnt curl den ACME-Server ab', !untrusted.ok, untrusted.output.slice(-200));
-  // Das Abbild von Pebble hat keine Shell: die Datei wird herauskopiert.
-  docker(['cp', `${PEBBLE}:/test/certs/pebble.minica.pem`, join(dir, 'minica.pem')]);
-  const minica = readFileSync(join(dir, 'minica.pem'), 'utf8');
-  const stored = inContainer(writeCredentialFileCommand(`${TRUST_DIR}/pebble.pem`), minica, CLIENT);
-  const synced = inContainer(TRUST_SYNC, '', CLIENT);
-  check('Strix legt die Stelle ab und in den Bestand des Containers', stored.ok && synced.ok, `${stored.output} ${synced.output}`);
-  const trusted = inContainer(`curl -fsS ${DIRECTORY} >/dev/null`, '', CLIENT);
-  check('danach vertraut curl ihr', trusted.ok, trusted.output.slice(-200));
-
-  putCredentials(nsupdateInput('bind'), CLIENT);
-
-  const domains = ['app.example.test', '*.example.test'];
-  const plan = planChallenge(
-    domains,
-    { exposure: 'internal', dnsHook: null, source: 'acme', acmeServer: DIRECTORY, httpReachable: false, dnsWait: 5 },
-    ['dns_nsupdate']
-  );
-  const args = challengeArgs(plan, '8888');
-  check('die Regel gibt acme.sh die feste Wartezeit mit', args.join(' ') === '--dns dns_nsupdate --dnssleep 5', args.join(' '));
-
-  const issued = inContainer(
-    `${buildCommand([ACME, '--home', '/root/.acme.sh', '--issue', '--server', DIRECTORY, ...domains.flatMap((domain) => ['-d', domain]), ...args])} 2>&1`,
-    '',
-    CLIENT
-  );
-  check('acme.sh stellt Domain und Wildcard aus', issued.ok, issued.output.slice(-600));
-  check('und wartet, statt öffentliche Resolver zu fragen', /Sleeping for .*5.* seconds/.test(issued.output) && !/check each DNS record/.test(issued.output));
-  check('das Zertifikat liegt da', inContainer('test -s /root/.acme.sh/app.example.test_ecc/fullchain.cer', '', CLIENT).ok);
-
-  const kept = inContainer("grep '^Le_DNSSleep=' /root/.acme.sh/app.example.test_ecc/app.example.test.conf", '', CLIENT);
-  check('acme.sh merkt sich die Wartezeit am Zertifikat', kept.output === "Le_DNSSleep='5'", kept.output);
-
-  const renewed = inContainer(
-    `${buildCommand([ACME, '--home', '/root/.acme.sh', '--renew', '-d', 'app.example.test', '--ecc', '--force'])} 2>&1`,
-    '',
-    CLIENT
-  );
-  check('die Erneuerung läuft mit den abgelegten Zugangsdaten', renewed.ok, renewed.output.slice(-600));
-  check('und wartet genauso', /Sleeping for .*5.* seconds/.test(renewed.output) && !/check each DNS record/.test(renewed.output));
-
-  const leftover = await rfc2136.listRecords(access(), ZONE, ['_acme-challenge.app.example.test', '_acme-challenge.example.test']);
-  check('die TXT-Einträge der Challenge sind wieder weg', leftover.length === 0, describe(leftover));
-}
-
 function remove(...names: string[]): void {
   for (const name of names) {
     try {
@@ -456,7 +229,7 @@ async function main(): Promise<void> {
   }
 
   const dir = mkdtempSync(join(tmpdir(), 'strix-dns-'));
-  remove(NAME, PEBBLE, CLIENT);
+  remove(NAME);
   try {
     docker(['network', 'rm', NETWORK]);
   } catch {
@@ -485,10 +258,6 @@ async function main(): Promise<void> {
     await waitForBind();
 
     await provider();
-    if (await fetchAcme(dir)) {
-      await acmeHook(dir);
-      await issue(dir);
-    }
   } catch (err) {
     check('Durchlauf', false, err instanceof Error ? err.message : String(err));
     try {
@@ -497,7 +266,7 @@ async function main(): Promise<void> {
       // Kein Container, kein Log.
     }
   } finally {
-    remove(NAME, PEBBLE, CLIENT);
+    remove(NAME);
     try {
       docker(['network', 'rm', NETWORK]);
     } catch {

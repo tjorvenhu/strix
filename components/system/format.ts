@@ -20,7 +20,6 @@ import {
 export const COMPONENT_LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
   strix: 'Strix',
-  acme: 'acme.sh',
 };
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {

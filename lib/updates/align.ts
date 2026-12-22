@@ -1,6 +1,5 @@
 /**
- * HAProxy und acme.sh auf die Fassung bringen, die
- * diese Fassung von Strix mitbringt (`bundle.ts`).
+ * HAProxy auf die Fassung bringen, die diese Fassung von Strix mitbringt (`bundle.ts`).
  *
  * Läuft kurz nach jedem Start, also auch gleich nach einem Update von Strix,
  * und täglich zur Uhrzeit der Updates (dann holt es nach, was beim Start

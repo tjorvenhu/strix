@@ -5,7 +5,7 @@
  *
  * ── Warum es das gibt, obwohl `nsupdate` im Abbild liegt ──
  *
- * acme.sh ruft `nsupdate` selbst auf und braucht dafür eine Schlüsseldatei.
+ * Strix ruft `nsupdate` selbst auf und braucht dafür eine Schlüsseldatei.
  * Strix selbst (Zone prüfen, den Eintrag eines Ziels setzen) spricht den
  * Nameserver von hier aus an: das Geheimnis geht dann durch kein Kommando und
  * liegt für Strixs eigene Aufrufe in keiner Datei, die Antwort wird geprüft und

@@ -708,7 +708,7 @@ function Sync() {
                 <dd>
                   {rich('{path}: Konfiguration, Zertifikate, Fehlerseiten, Sperrlisten.', { path: <code>/etc/haproxy</code> })}
                 </dd>
-                <dt>acme.sh</dt>
+                <dt>{t('Zertifikate')}</dt>
                 <dd>{t('Konto, Zertifikate und Erneuerungseinträge. Erneuert wird nur auf dem Hauptknoten.')}</dd>
                 <dt>{t('Konten')}</dt>
                 <dd>

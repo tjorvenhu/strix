@@ -1,36 +1,23 @@
 /**
- * Die DNS-Zugangsdaten, mit denen acme.sh eine Wildcard ausstellt — im Formular
- * eingegeben, auf der Maschine abgelegt.
+ * Die Zugangsdaten eines DNS-Anbieters, mit denen Strix beweist, dass eine Domain uns gehört:
+ * im Formular eingegeben, auf der Maschine abgelegt.
  *
- * ── Strix ist Durchreiche, nicht Tresor ──
- *
- * Der Token wird **nicht** gespeichert. Er kommt aus dem Formular, geht in einem
- * Vorgang nach `/root/.acme.sh/account.conf` und ist danach hier weg. Das ist
- * kein Geiz, sondern die einzige Antwort, die stimmt: acme.sh schreibt die
- * Zugangsdaten beim ersten Antrag ohnehin dorthin und liest sie bei jeder
- * Erneuerung von dort. Sie zusätzlich hier zu halten wären zwei Quellen für ein
- * Geheimnis, von denen nur eine zählt — und die zweite wäre die, die niemand
- * anfasst, wenn der Token rotiert wird.
- *
- * Was Strix dafür kann: ihn hinschreiben, ohne dass jemand eine Shell im
- * Container öffnet, und sagen, ob einer da ist. Eine neue Domain in derselben
- * Zone braucht danach gar nichts mehr.
+ * Sie stehen in `account.conf` im Ordner der Zertifikate, nicht in der Datenbank: gebraucht
+ * werden sie bei jedem Antrag und jeder Erneuerung (`lib/acme/dns-challenge.ts`), und dort
+ * hat sie schon acme.sh abgelegt, das bis 0.8 ausgestellt hat. Namen und Form der Zeilen sind
+ * deshalb geblieben, bestehende Installationen brauchen nichts neu einzugeben.
  *
  * ── Warum eine Allow-Liste ──
  *
- * Der Wert landet in einer Datei, die als root gelesen und von einem
- * Shell-Skript ausgewertet wird. Ein frei getippter Variablenname wäre die
- * Einfallstelle, nicht der Wert. `dns_cf` und `CF_Token` stehen deshalb hier
- * und nicht im Formular.
+ * Die Zeilen haben die Form `NAME='wert'`. Ein frei getippter Variablenname wäre die
+ * Einfallstelle, nicht der Wert. `dns_cf` und `CF_Token` stehen deshalb hier und nicht im
+ * Formular.
  *
  * ── Anbieter mit mehr als einem Token ──
  *
- * RFC 2136 (`dns_nsupdate`) und Infoblox (`dns_infoblox`) passen nicht in „je
- * Feld eine `SAVED_`-Zeile": `nsupdate` will den TSIG-Schlüssel als Datei,
- * der Infoblox-Hook Benutzer und Passwort in einer Variablen und beides ohne
- * `SAVED_`. Solche Anbieter beschreiben selbst, was aus dem Formular wird
- * (`build`): Zeilen für `account.conf` und Dateien neben ihr. Die Dateien
- * liegen im Ordner von acme.sh, also im selben Volume und in jeder Sicherung.
+ * RFC 2136 (`dns_nsupdate`) und Infoblox (`dns_infoblox`) passen nicht in „je Feld eine
+ * `SAVED_`-Zeile". Solche Anbieter beschreiben selbst, was aus dem Formular wird (`build`):
+ * Zeilen für `account.conf` und Dateien neben ihr, im selben Volume und in jeder Sicherung.
  *
  * Rein (nur `lib/i18n` für die Meldungen und das ebenso reine
  * `lib/dns/access.ts`), damit `tests/haproxy/dns-credentials.test.ts` das
@@ -61,7 +48,7 @@ export type DnsCredentialKind = 'secret' | 'text' | 'select' | 'pem';
 
 export interface DnsCredentialField {
   /**
-   * Der Name der Variablen, wie acme.sh sie liest — ohne `SAVED_`. Bei einem
+   * Der Name der Variablen in `account.conf`, ohne `SAVED_`. Bei einem
    * Anbieter mit `build` der Name des Feldes im Formular: was daraus wird,
    * steht dort.
    */
@@ -92,7 +79,7 @@ export interface CredentialPlan {
 }
 
 export interface DnsProvider {
-  /** Der acme.sh-Hook, der mit diesen Variablen arbeitet. */
+  /** Die Kennung, der mit diesen Variablen arbeitet. */
   hook: string;
   label: string;
   /**
@@ -137,8 +124,8 @@ export interface DnsProvider {
    */
   access?: (values: Record<string, string>) => string;
   /**
-   * acme.sh wartet nach dem TXT-Eintrag eine feste Zeit (`--dnssleep`), statt
-   * öffentliche Resolver zu fragen, ob er sichtbar ist: eine Zone im eigenen
+   * Strix wartet nach dem TXT-Eintrag eine feste Zeit, statt die Nameserver zu
+   * fragen, ob er sichtbar ist: eine Zone im eigenen
    * Netz sieht dort niemand. Siehe `lib/haproxy/challenge.ts`.
    */
   fixedWait?: boolean;
@@ -149,10 +136,10 @@ export interface DnsProvider {
   trust?: boolean;
 }
 
-/** Der Ordner von acme.sh: ein Volume, das jede Sicherung mitnimmt. */
+/** Der Ordner der Zertifikate: ein Volume, das jede Sicherung mitnimmt. */
 const ACME_DIR = '/root/.acme.sh';
 
-/** Der TSIG-Schlüssel für `nsupdate -k`. acme.sh merkt sich den Pfad (`SAVED_NSUPDATE_KEY`). */
+/** Der TSIG-Schlüssel, in der Form von `tsig-keygen`. Der Pfad steht in `SAVED_NSUPDATE_KEY`. */
 export const NSUPDATE_KEY_FILE = `${ACME_DIR}/strix-nsupdate.key`;
 
 /** Zertifizierungsstellen, denen der Container zusätzlich vertraut, je Datei ein PEM. */
@@ -183,26 +170,13 @@ function infobloxInput(values: Record<string, string>): InfobloxInput {
 /**
  * Die Anbieter, die über dieses Formular einzurichten sind.
  *
- * Bewusst kurz. acme.sh kennt über
- * hundert Hooks, und die meisten brauchen andere Felder mit anderen Regeln — ein
- * Formular, das so tut, als wären es überall dieselben zwei Zeilen, erzeugte eine
- * Konfiguration, die nicht funktioniert. Ein weiterer Anbieter ist ein Eintrag
- * hier, kein Umbau.
- *
- * Hook und Variablennamen stehen so da, wie das mitgelieferte acme.sh sie führt
- * (`dnsapi/dns_*.sh`, gelesen über `_readaccountconf_mutable`). Die Schreibweise
- * zählt: `HETZNER_TOKEN` ist nicht `HETZNER_Token`, und ein Token unter dem
- * falschen Namen liest kein Hook.
- *
- * Wer einen Hook braucht, der nicht dasteht, richtet ihn von Hand in
- * `account.conf` ein — die Hook-Erkennung (`parseDnsHooks`) findet ihn trotzdem,
- * weil sie aus `account.conf` ableitet und nicht aus dieser Liste.
+ * Dieselben vier wie im Bereich „DNS“ (`lib/dns/provider.ts`): dort steht, wie ein Eintrag
+ * entsteht. Ein weiterer Anbieter ist ein Eintrag hier, einer dort und einer in `dnsAccess`.
+ * Die Schreibweise der Namen zählt: unter ihnen liegen die Zugangsdaten schon auf den Servern.
  */
 export const DNS_PROVIDERS: readonly DnsProvider[] = [
   {
-    // Die DNS-Konsole von Hetzner (dns.hetzner.com) ist in die Cloud-Konsole
-    // umgezogen. acme.sh bringt dafür `dns_hetznercloud` mit, den früheren Hook
-    // `dns_hetzner` gibt es dort nicht mehr.
+    // Die frühere DNS-Konsole von Hetzner (dns.hetzner.com, `dns_hetzner`) gibt es nicht mehr.
     hook: 'dns_hetznercloud',
     label: 'Hetzner',
     consoleUrl: 'https://console.hetzner.com/',
@@ -246,16 +220,9 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     note: msgid('Der Token wird für jede Zone in diesem Konto benutzt. Eine neue Domain braucht danach nichts mehr.'),
   },
   {
-    /* Ein eigener Nameserver (BIND und andere) über RFC 2136. `dns_nsupdate`
-     * ruft `nsupdate -k <Datei>` auf und liest Server, Port und den Pfad der
-     * Schlüsseldatei aus `SAVED_NSUPDATE_*`. Name, Verfahren und Geheimnis
-     * sind deshalb Felder des Formulars und keine Variablen: aus ihnen
-     * entsteht die Datei (`tsigKeyFile`).
-     *
-     * `NSUPDATE_ZONE` bleibt leer und wird beim Setzen mit herausgenommen:
-     * acme.sh kennt je Installation nur eine, und `nsupdate` findet die Zone
-     * zu einem Namen selbst, indem es den genannten Nameserver fragt. So gilt
-     * ein Schlüssel für jede Zone, die er ändern darf. */
+    /* Ein eigener Nameserver (BIND und andere) über RFC 2136. Name, Verfahren und Geheimnis
+     * des Schlüssels stehen in einer Datei (`tsigKeyFile`), Server und Port in `account.conf`.
+     * Die Zone zu einem Namen findet Strix selbst: ein Schlüssel gilt für jede, die er ändern darf. */
     hook: 'dns_nsupdate',
     label: 'RFC 2136',
     fields: [
@@ -297,7 +264,7 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
       },
     ],
     savedNames: ['NSUPDATE_SERVER', 'NSUPDATE_SERVER_PORT', 'NSUPDATE_KEY', 'NSUPDATE_ZONE', 'NSUPDATE_OPT'],
-    // Seit acme.sh 3.1.8.
+    // Von acme.sh.
     alsoSaved: ['NSUPDATE_FOLLOW_CNAME'],
     files: [NSUPDATE_KEY_FILE],
     note: msgid('BIND und andere Nameserver, die Änderungen mit einem TSIG-Schlüssel annehmen.'),
@@ -317,18 +284,8 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     access: (values) => packAccess(rfc2136Access(rfc2136Input(values))),
   },
   {
-    /* Infoblox über die WAPI. `dns_infoblox` liest `Infoblox_Creds`
-     * (`benutzer:passwort`), `Infoblox_Server` und `Infoblox_View` OHNE
-     * `SAVED_` (es benutzt `_saveaccountconf`): die Zeilen stehen deshalb so in
-     * `account.conf`. Die Erkennung der Hooks liest nur `SAVED_*`, darum steht
-     * der Name der Appliance (kein Geheimnis) zusätzlich als
-     * `SAVED_Infoblox_Server` da. `Infoblox_View` wird immer geschrieben: beim
-     * Entfernen des TXT-Eintrags setzt der Hook keine Vorgabe ein.
-     *
-     * Das Zertifikat der Appliance prüft acme.sh über `curl` gegen die
-     * Zertifizierungsstellen des Containers. Eine eigene CA wird dort
-     * dazugelegt (`trust`), nicht über `CA_BUNDLE`: das gälte auch für den
-     * ACME-Server und nähme ihm die öffentlichen Stellen weg. */
+    /* Infoblox über die WAPI. Benutzer und Passwort stehen in einer Zeile (`Infoblox_Creds`)
+     * und wie Server und View ohne `SAVED_`, so hat acme.sh sie angelegt. */
     hook: 'dns_infoblox',
     label: 'Infoblox',
     fields: [
@@ -361,17 +318,16 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
         required: false,
         kind: 'text',
         placeholder: DEFAULT_WAPI_VERSION,
-        hint: msgid('Nur für die Einträge, die Strix selbst setzt. acme.sh spricht immer mit 2.2.2.'),
       },
       {
         name: 'Infoblox_CA',
         label: msgid('CA-Zertifikat'),
         required: false,
         kind: 'pem',
-        hint: msgid('Nur bei einer eigenen Zertifizierungsstelle: ihr Zertifikat als PEM. Strix und acme.sh vertrauen ihr dann.'),
+        hint: msgid('Nur bei einer eigenen Zertifizierungsstelle: ihr Zertifikat als PEM. Strix vertraut ihr dann.'),
       },
     ],
-    savedNames: ['Infoblox_Server'],
+    savedNames: ['Infoblox_Server', 'Infoblox_WAPI'],
     alsoSaved: ['Infoblox_Creds', 'Infoblox_View'],
     plainNames: ['Infoblox_Creds', 'Infoblox_Server', 'Infoblox_View'],
     files: [INFOBLOX_CA_FILE],
@@ -387,6 +343,7 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
           `Infoblox_Server='${access.server}'`,
           `Infoblox_View='${access.view}'`,
           `SAVED_Infoblox_Server='${access.server}'`,
+          `SAVED_Infoblox_WAPI='${access.wapiVersion}'`,
         ],
         // Ohne eigene CA liegt keine Datei da, auch keine von einer früheren Eingabe.
         files: [{ path: INFOBLOX_CA_FILE, content: access.ca }],
@@ -441,18 +398,13 @@ export function hasCredentialForm(provider: DnsProvider): boolean {
 /**
  * Was als Wert durchgeht.
  *
- * acme.sh legt seine Werte als `KEY='wert'` ab, also in einfachen
- * Anführungszeichen. Ein Wert mit einem Apostroph darin bräche die Datei, und
- * eine kaputte `account.conf` nimmt beim nächsten Lauf jede andere Zugangsdatum
- * mit — das ist der Fall, der nicht am Formular scheitern darf, sondern gar nicht
- * erst hineinkommt. Erlaubt ist deshalb, woraus API-Token bestehen, und sonst
- * nichts: keine Anführungszeichen, kein Backslash, kein Dollar, kein Leerraum.
+ * Die Werte liegen als `KEY='wert'`. Erlaubt ist, woraus API-Token bestehen, und sonst nichts:
+ * keine Anführungszeichen, kein Backslash, kein Dollar, kein Leerraum.
  */
 const CREDENTIAL_VALUE = /^[A-Za-z0-9._~+/=:@-]+$/;
 
-/** Der Variablenname, wie acme.sh ihn führt. Nur aus der Allow-Liste, aber die
- *  Form wird trotzdem geprüft: der Name geht in einen regulären Ausdruck im
- *  Kommando, und das ist die Stelle, an der geraten nicht reicht. */
+/** Nur aus der Allow-Liste, aber die Form wird trotzdem geprüft: der Name geht in einen
+ *  regulären Ausdruck im Kommando. */
 const CREDENTIAL_NAME = /^[A-Za-z0-9_]+$/;
 
 export interface DnsCredentialInput {
@@ -487,7 +439,7 @@ export function validateDnsCredentials(input: DnsCredentialInput): Message | nul
     if (!value || provider.validate) continue;
     if (!CREDENTIAL_VALUE.test(value)) {
       return msg(
-        'Der Wert für {name} enthält ein Zeichen, das acme.sh nicht ablegen kann. Erlaubt sind Buchstaben, Ziffern und . _ ~ + / = : @ -',
+        'Der Wert für {name} enthält ein Zeichen, das dort nicht vorkommt. Erlaubt sind Buchstaben, Ziffern und . _ ~ + / = : @ -',
         { name }
       );
     }
@@ -513,9 +465,7 @@ export function validateDnsCredentials(input: DnsCredentialInput): Message | nul
 /**
  * Die Zeilen, wie sie in `account.conf` stehen.
  *
- * `SAVED_` davor, weil acme.sh sie so führt: die dnsapi-Hooks lesen ihre
- * Variable über `_readaccountconf_mutable`, und das schlägt unter genau diesem
- * Präfix nach. Ohne das stünde der Token in der Datei und würde nie benutzt.
+ * `SAVED_` davor, so stehen sie seit acme.sh dort, und so liest sie `dnsAccess`.
  */
 export function credentialLines(input: DnsCredentialInput): string[] {
   const provider = findDnsProvider(input.hook);
@@ -537,7 +487,7 @@ export function credentialFiles(input: DnsCredentialInput): CredentialFile[] {
   return provider.build ? provider.build(input.values).files : [];
 }
 
-/** Nur Dateien im Ordner von acme.sh, höchstens einen Ordner tief, ohne Leerraum und ohne `..`. */
+/** Nur Dateien im Ordner der Zertifikate, höchstens einen Ordner tief, ohne Leerraum und ohne `..`. */
 const CREDENTIAL_FILE = /^\/root\/\.acme\.sh\/[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)?$/;
 
 function assertCredentialFile(path: string): void {
@@ -548,7 +498,7 @@ function assertCredentialFile(path: string): void {
  * Das Kommando, das eine Datei mit Zugangsdaten ablegt. Der Inhalt kommt über
  * stdin (`withStdin`), nie als Argument. Geschrieben wird unter `umask 077`
  * neben das Ziel und dann umbenannt: die Datei ist von Anfang an nur für root
- * lesbar und nie halb geschrieben, während acme.sh sie liest.
+ * lesbar und nie halb geschrieben.
  */
 export function writeCredentialFileCommand(path: string): string {
   assertCredentialFile(path);
@@ -569,13 +519,13 @@ export function removeCredentialFileCommand(path: string): string {
 
 /**
  * Die Zertifizierungsstellen aus `TRUST_DIR` in den Bestand des Containers
- * legen, dem `curl` (und damit acme.sh) vertraut, und was dort von Strix liegt
+ * legen, dem Strix vertraut (`lib/acme/http.ts`), und was dort von Strix liegt
  * und keine Datei mehr hat, wieder herausnehmen.
  *
  * Läuft nach dem Schreiben der Zugangsdaten und bei jedem Start von Strix
  * (`lib/bootstrap.ts`): der Bestand gehört zum Container, und ein neuer
  * Container (nach einem Update) kennt die eigene CA sonst nicht mehr. Die
- * Quelle liegt im Volume von acme.sh.
+ * Quelle liegt im Volume der Zertifikate.
  *
  * Ohne `update-ca-certificates` (kein Debian, `pnpm dev`) geschieht nichts.
  * Ohne Dateien und ohne frühere Kopien auch nicht: der Start kostet dann nichts.
@@ -602,10 +552,8 @@ const ACCOUNT_CONF = '/root/.acme.sh/account.conf';
  * stünde in `ps`, für jeden Benutzer sichtbar. Der Weg dafür ist `withStdin`
  * aus `lib/shell.ts`.
  *
- * **Gelesen und geschrieben wird in einem Kommando.** Die Alternative wäre,
- * die Datei zu lesen, im Prozess zu ändern und zurückzuschreiben — dazwischen
- * lägen zwei Kommandos, und in der Zeit schreibt acme.sh beim täglichen
- * Erneuern in dieselbe Datei. So ist das Fenster ein Prozess lang.
+ * **Gelesen und geschrieben wird in einem Kommando.** So ist das Fenster, in dem ein anderer
+ * Schreiber dazwischenkäme, einen Prozess lang.
  *
  * **`cat >` und nicht `mv`.** Der Zielinode bleibt derselbe, also Besitzer,
  * Rechte und Kontext — dieselbe Überlegung wie beim `cp` auf `haproxy.cfg`.
@@ -641,8 +589,7 @@ export function writeCredentialsCommand(names: string[], plainNames: string[] = 
     'set -e',
     `conf=${ACCOUNT_CONF}`,
     'tmp="$conf.strix-new"',
-    // Ohne account.conf ist acme.sh nicht eingerichtet. Die Datei anzulegen wäre
-    // eine halbe Installation: acme.sh richtet `lib/acme.ts` ein, nicht dieses Kommando.
+    // Die Datei legt Strix beim Start an (`ensureHome`), nicht dieses Kommando.
     'test -f "$conf" || { echo "account.conf fehlt" >&2; exit 3; }',
     'umask 077',
     /* `grep -v` meldet 1, wenn KEINE Zeile übrig bleibt — bei einer Datei, die

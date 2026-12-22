@@ -304,7 +304,7 @@ function RenewalFailed({ at, output }: { at: string; output: string | null }) {
       <div className="strix-flag-body">
         <strong>{t('Die letzte Erneuerung der Zertifikate meldet einen Fehler.')}</strong>
         <span>
-          {t('Lauf vom {date}. acme.sh versucht es beim nächsten täglichen Lauf erneut.', {
+          {t('Lauf vom {date}. Strix versucht es morgen erneut.', {
             date: formatDateTime(at, locale),
           })}
         </span>
@@ -472,7 +472,7 @@ function CertificatesCard({ certificates }: { certificates: SystemCertificates }
   let summary: string;
   if (certificates.total === null) {
     summary = t('Unbekannt. {reason}', {
-      reason: certificates.error ? t(certificates.error) : t('acme.sh war nicht zu fragen.'),
+      reason: certificates.error ? t(certificates.error) : t('Die Zertifikate ließen sich nicht lesen.'),
     });
   } else if (certificates.total === 0) {
     summary = t('Noch kein Zertifikat. Das erste entsteht mit dem ersten Ziel.');
@@ -496,7 +496,7 @@ function CertificatesCard({ certificates }: { certificates: SystemCertificates }
           {t('Zertifikate')}
           <InfoHint
             text={t(
-              'Hier steht, was in den nächsten {days} Tagen abläuft oder was acme.sh schon hätte erneuern sollen. Das Ablaufdatum stammt aus der Datei, die HAProxy lädt.',
+              'Hier steht, was in den nächsten {days} Tagen abläuft oder was Strix schon hätte erneuern sollen. Das Ablaufdatum stammt aus der Datei, die HAProxy lädt.',
               { days }
             )}
           />
@@ -685,7 +685,7 @@ export default function DashboardPage() {
                 node: data.strix.nodeName,
                 time: formatTime(locale, data.generatedAt, true),
               })
-            : t('Zustand von HAProxy, Strix und acme.sh.')}
+            : t('Zustand von HAProxy und Strix.')}
         </p>
       </div>
       <div className="page-actions">
@@ -711,7 +711,7 @@ export default function DashboardPage() {
     );
   }
 
-  const { docker, haproxy, strix, acme, bootstrap, scheduler, logFollower, proxy, certificates, runs } = data;
+  const { docker, haproxy, strix, bootstrap, scheduler, logFollower, proxy, certificates, runs } = data;
   const updates = data.updates ?? [];
   const stateOf = (component: UpdateComponent) => updates.find((state) => state.component === component);
 
@@ -992,49 +992,6 @@ export default function DashboardPage() {
                               </td>
                               <td data-label="actions" />
                             </tr>
-                            <tr>
-                              <td data-label="primary">
-                                <div className="strix-part">
-                                  <span className="kpi-icon">
-                                    <BrandLogo brand="acme" size={16} />
-                                  </span>
-                                  <div>
-                                    <strong>acme.sh</strong>
-                                    <div className="detail-sub">
-                                      {acme.accountEmail
-                                        ? t('Konto: {email}', { email: acme.accountEmail })
-                                        : t('Keine Adresse für das Konto hinterlegt')}
-                                    </div>
-                                  </div>
-                                </div>
-                              </td>
-                              <td data-label={t('Version')}>{acme.version ?? t('Unbekannt')}</td>
-                              <td data-label={t('Zustand')}>
-                                {acme.installed === null ? (
-                                  <span className="badge-status badge-neutral" data-tooltip={acme.error ?? undefined}>
-                                    <span className="dot" />
-                                    {t('Unbekannt')}
-                                  </span>
-                                ) : acme.installed ? (
-                                  <span className="badge-status badge-success">
-                                    <span className="dot" />
-                                    {t('Eingerichtet')}
-                                  </span>
-                                ) : (
-                                  <span className="badge-status badge-danger">
-                                    <span className="dot" />
-                                    {t('Nicht installiert')}
-                                  </span>
-                                )}
-                              </td>
-                              <td data-label={t('Läuft seit')}>
-                                <span className="strix-muted">{t('Läuft bei Bedarf')}</span>
-                              </td>
-                              <td data-label={t('Update')}>
-                                <UpdateBadge state={stateOf('acme')} />
-                              </td>
-                              <td data-label="actions" />
-                            </tr>
                           </tbody>
                         </table>
                       </div>
@@ -1074,7 +1031,7 @@ export default function DashboardPage() {
                         <KvRow
                           label={t('Erneuerung')}
                           hint={t(
-                            'acme.sh erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Strix.'
+                            'Strix erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Strix.'
                           )}
                           value={
                             scheduler.lastRenewal

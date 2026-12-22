@@ -1,7 +1,7 @@
 /**
  * Wann ein Zertifikat abläuft und ob es Aufmerksamkeit braucht.
  *
- * `acme.sh --list` nennt nur, wann acme.sh erneuern WILL (`renewAt`). Wann das
+ * Die Liste nennt nur, wann Strix erneuern WILL (`renewAt`). Wann das
  * Zertifikat wirklich abläuft, steht im Zertifikat selbst, also in der Datei,
  * die HAProxy lädt. Rein bis auf `node:crypto`, getestet in
  * `tests/system/certificates.test.ts`.
@@ -29,7 +29,7 @@ export interface CertificateDue {
   expiresAt: string | null;
   daysLeft: number | null;
   renewAt: string | null;
-  /** acme.sh hätte schon erneuern sollen und hat es nicht getan. */
+  /** Strix hätte schon erneuern sollen und hat es nicht getan. */
   renewalOverdue: boolean;
   /** Hochgeladen: niemand erneuert es von selbst. */
   uploaded: boolean;
@@ -50,7 +50,7 @@ export function pemExpiry(pem: string): Date | null {
 /**
  * Was an einem Zertifikat fällig ist.
  *
- * `renewAt` ist der Tag, an dem acme.sh erneuern will, nicht der Ablauf. Liegt
+ * `renewAt` ist der Tag, an dem Strix erneuern will, nicht der Ablauf. Liegt
  * er mehr als einen Tag zurück, hat der tägliche Lauf es nicht geschafft, und
  * das fällt Wochen vor dem Ablauf auf.
  */

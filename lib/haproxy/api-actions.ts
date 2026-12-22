@@ -274,7 +274,7 @@ async function withUserIds(body: Record<string, unknown>): Promise<Record<string
  * docs/reverse-proxy-api.md), samt `dnsHook` und `dnsDomains`.
  *
  * Was sich ohne Schreibvorgang beantworten lässt, kommt als Fehler zurück:
- * belegte Dienst-ID, fremde Domain, fehlendes acme.sh, Wildcard ohne DNS-Hook.
+ * belegte Dienst-ID, fremde Domain, fehlender Zertifikatsordner, Wildcard ohne DNS-Anbieter.
  */
 export async function createServiceRun(
   body: Record<string, unknown>,
@@ -730,7 +730,7 @@ export async function patchProxySettings(
 
 /* ── Zertifikate ── */
 
-/** Was acme.sh führt, samt der Dienste, die es benutzen. Nur lesend. */
+/** Was Strix führt, samt der Dienste, die es benutzen. Nur lesend. */
 export async function listCertificates(serverId: string | null | undefined, t: Translate) {
   const servers = await readServers(serverId);
 
@@ -739,9 +739,9 @@ export async function listCertificates(serverId: string | null | undefined, t: T
       const base = { serverId: server.$id, serverName: server.name };
       try {
         const probe = await probeProxy(server);
-        // Ohne acme.sh gibt es keine Liste, und die leere hieße sonst „keine
+        // Ohne den Zertifikatsordner gibt es keine Liste, und die leere hieße sonst „keine
         // Zertifikate" statt „nicht gefragt".
-        const certificates = probe.acmeReady ? await readCertificates(server) : [];
+        const certificates = probe.acmeReady ? await readCertificates() : [];
         return {
           ...base,
           acmeReady: probe.acmeReady,

@@ -13,8 +13,8 @@
  *
  * ── Warum nicht `probeProxy()` aus `provision.ts` ──
  *
- * Das holt zusätzlich `haproxy -v`, die Prüfsumme der Datei, den acme.sh-Test
- * und die DNS-Hooks und parst die ganze Konfiguration. Für ein paar Zahlen im
+ * Das holt zusätzlich `haproxy -v`, die Prüfsumme der Datei, die DNS-Anbieter
+ * und die DNS-Anbieter und parst die ganze Konfiguration. Für ein paar Zahlen im
  * Minutentakt ist das ein Vielfaches an Arbeit.
  */
 

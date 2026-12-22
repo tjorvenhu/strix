@@ -4,7 +4,7 @@ import { systemOverview } from '@/lib/system/overview';
 
 /**
  * Die Übersicht der Installation in einer Antwort, wie auf der Startseite und
- * in `get_system_status`: Container, acme.sh, Ziele ohne Backend,
+ * in `get_system_status`: Container, Ziele ohne Backend,
  * Zertifikate, Läufe, Updates. `null` heißt unbekannt, nicht null.
  */
 export async function GET(request: Request) {

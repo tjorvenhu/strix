@@ -1,15 +1,11 @@
 /**
- * Was diese Fassung von Strix mitbringt: feste Fassungen von HAProxy und
- * acme.sh (`bundle.json`).
+ * Die Fassung von HAProxy, die zu dieser Fassung von Strix gehört (`bundle.json`).
  *
- * Diese Bestandteile folgen nicht mehr ihren Registries, sondern Strix. Selbsttätige
- * Updates (acme.sh 3.1.8 etwa) haben Installationen still kaputt gemacht; eine neue Fassung kommt deshalb erst nach den Prüfungen
- * gegen echte Container (`pnpm haproxy:verify-*`) in
- * diese Datei und mit dem nächsten Abbild von Strix auf die Server. Dort gleicht
- * Strix die Container an (`align.ts`).
+ * HAProxy folgt nicht seiner Registry, sondern Strix: eine neue Fassung kommt erst nach den
+ * Prüfungen gegen echte Container (`pnpm haproxy:verify-*`) in diese Datei und mit dem
+ * nächsten Abbild von Strix auf die Server. Dort gleicht Strix den Container an (`align.ts`).
  *
- * `bundle.json` lesen auch das Dockerfile (acme.sh unter `/opt/acme.sh`), die
- * Compose-Dateien (geprüft in `tests/updates/bundle.test.ts`) und die
+ * `bundle.json` lesen auch die Compose-Dateien (geprüft in `tests/updates/bundle.test.ts`) und die
  * Prüfskripte. Ändern: `pnpm bundle`.
  *
  * Rein: auch Skripte und Tests benutzen es.
@@ -20,23 +16,20 @@ import { parseReference } from '../docker/registry';
 import type { UpdateComponent } from '../types';
 
 export type BundledComponent = Exclude<UpdateComponent, 'strix'>;
-export type BundledImageComponent = Exclude<BundledComponent, 'acme'>;
 
-/** Die Reihenfolge beim Angleichen: was nichts unterbricht zuerst, HAProxy zuletzt. */
-export const BUNDLED_COMPONENTS: readonly BundledComponent[] = ['acme', 'haproxy'];
+export const BUNDLED_COMPONENTS: readonly BundledComponent[] = ['haproxy'];
 
 export function isBundled(component: UpdateComponent): component is BundledComponent {
   return component !== 'strix';
 }
 
 /** Das mitgelieferte Abbild samt Tag, etwa `haproxy:3.4.9`. */
-export function bundledImage(component: BundledImageComponent): string {
+export function bundledImage(component: BundledComponent): string {
   return BUNDLE[component];
 }
 
 /** Die mitgelieferte Fassung als Nummer, ohne führendes `v`. */
 export function bundledVersion(component: BundledComponent): string {
-  if (component === 'acme') return BUNDLE.acme;
   return versionFromReference(BUNDLE[component]) ?? parseReference(BUNDLE[component]).tag;
 }
 
@@ -81,7 +74,7 @@ export function isNewerVersion(candidate: string, current: string): boolean {
 export type BundleRelation = 'same' | 'differs' | 'newer' | 'foreign';
 
 export interface RunningState {
-  /** Das Abbild des Containers, wie angegeben. `null` bei acme.sh. */
+  /** Das Abbild des Containers, wie angegeben. */
   reference: string | null;
   version: string | null;
   /** Ob das laufende Abbild dasselbe ist wie das lokal unter dem mitgelieferten Tag. */
@@ -90,12 +83,10 @@ export interface RunningState {
 
 export function bundleRelation(component: BundledComponent, running: RunningState): BundleRelation {
   const target = bundledVersion(component);
-  if (component !== 'acme') {
-    const image = bundledImage(component);
-    if (running.reference && !sameRepository(running.reference, image)) return 'foreign';
-    if (running.sameImage) return 'same';
-    if (running.reference && parseReference(running.reference).tag === parseReference(image).tag) return 'same';
-  }
+  const image = bundledImage(component);
+  if (running.reference && !sameRepository(running.reference, image)) return 'foreign';
+  if (running.sameImage) return 'same';
+  if (running.reference && parseReference(running.reference).tag === parseReference(image).tag) return 'same';
   if (running.version && running.version === target) return 'same';
   if (running.version && isNewerVersion(running.version, target)) return 'newer';
   return 'differs';

@@ -11,7 +11,7 @@
  *
  * Die Sprache kommt mit dem Kontext (`ctx.locale`, die Einstellung „Sprache der
  * Mails"). Alles, was die Mail selbst schreibt, geht durch `t()`, Datum und
- * Zahlen durch `lib/i18n/format.ts`. Was von außen kommt (Ausgabe von acme.sh,
+ * Zahlen durch `lib/i18n/format.ts`. Was von außen kommt (Meldung der Erneuerung,
  * Fehlermeldungen eines Laufs, Namen), bleibt, wie es ist.
  */
 
@@ -51,7 +51,6 @@ export interface NotificationMail {
 export const COMPONENT_LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
   strix: 'Strix',
-  acme: 'acme.sh',
 };
 
 const RUN_ACTION_LABELS: Record<HaproxyAction, string> = {
@@ -217,11 +216,11 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
         body:
           mailText(
             t(
-              'Der tägliche Lauf von acme.sh auf {node} hat am {when} einen Fehler gemeldet. Die vorhandenen Zertifikate gelten weiter, bis sie ablaufen.',
+              'Die tägliche Erneuerung der Zertifikate auf {node} hat am {when} einen Fehler gemeldet. Die vorhandenen Zertifikate gelten weiter, bis sie ablaufen.',
               { node, when: w.when(ctx.now) }
             )
           ) +
-          mailNote(machineTail(event.output, w), 'danger', t('Ausgabe von acme.sh')) +
+          mailNote(machineTail(event.output, w), 'danger', t('Meldung der Erneuerung')) +
           mailText(
             t(
               'Was zu tun ist: In der Ausgabe steht, an welcher Domain es lag. Häufige Ursachen sind ein DNS-Eintrag, der nicht mehr auf diesen Server zeigt, und ein abgelaufenes Token für die DNS-Prüfung. Der nächste Lauf ist morgen.'
@@ -267,10 +266,10 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
                 )
               : uploaded.length > 0
                 ? t(
-                    'Was zu tun ist: acme.sh erneuert seine Zertifikate von selbst vor dem Ablauf. Steht eines davon hier, ist das bisher nicht gelungen, die Ausgabe der letzten Erneuerung steht in der Übersicht. Hochgeladene erneuert niemand: ersetzen Sie sie unter Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
+                    'Was zu tun ist: Strix erneuert ausgestellte Zertifikate von selbst vor dem Ablauf. Steht eines davon hier, ist das bisher nicht gelungen, der Grund steht in der Übersicht. Hochgeladene erneuert niemand: ersetzen Sie sie unter Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
                   )
                 : t(
-                    'Was zu tun ist: acme.sh erneuert Zertifikate von selbst vor dem Ablauf. Steht eines hier, ist das bisher nicht gelungen. Die Ausgabe der letzten Erneuerung steht in der Übersicht. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
+                    'Was zu tun ist: Strix erneuert Zertifikate von selbst vor dem Ablauf. Steht eines hier, ist das bisher nicht gelungen. Der Grund steht in der Übersicht. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.'
                   )
           ),
         action: { label: t('Zertifikate ansehen'), path: '/reverse-proxy/zertifikate' },

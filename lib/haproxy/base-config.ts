@@ -28,7 +28,7 @@ import { HAPROXY_CERT_DIR, HTTPS_MARKER } from './config';
 export const ERROR_DIR = '/etc/haproxy/errors';
 export const STATS_SOCKET = '/run/haproxy/admin.sock';
 
-/** Der Port, auf dem acme.sh die HTTP-01-Anfrage annimmt, siehe `provision.ts`. */
+/** Der Port, auf dem Strix die HTTP-01-Anfrage annimmt, siehe `provision.ts`. */
 const ACME_PORT = 8888;
 
 /** Für diese Fehler kennt HAProxy eine `errorfile`-Zeile. */
@@ -142,7 +142,7 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '    # Alles außer ACME auf HTTPS umleiten',
     '    http-request redirect scheme https code 301 unless acme_challenge',
     '',
-    '    # ACME-Challenge an acme.sh weiterleiten',
+    '    # Prüfung für Zertifikate an Strix weiterleiten',
     '    use_backend acme_challenge if acme_challenge',
     '',
     '# ============================================================',

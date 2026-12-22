@@ -2,7 +2,7 @@
  * Den Token beim DNS-Anbieter vorzeigen, bevor er abgelegt wird.
  *
  * Ohne diese Frage fiele ein falscher Token erst beim Ausstellen auf: mitten im
- * Ausführen, mit der Meldung von acme.sh. Gefragt wird, solange der Token
+ * Ausführen, mit der Meldung von Strix. Gefragt wird, solange der Token
  * ohnehin durchgereicht wird. Gespeichert wird er auch hier nicht, und er geht
  * nur an den Anbieter, zu dem er gehört.
  *

@@ -1,7 +1,16 @@
 import type { Dictionary } from './index';
 
-/** Benutzer vor Websites, Sperren aus der Statistik, Gründe und Ausnahmen der Schutzregeln. */
+/** Benutzer vor Websites, Sperren aus der Statistik, Gründe und Ausnahmen der Schutzregeln, Ausstellung von Zertifikaten. */
 export const access: Dictionary = {
+  'Damit beweist Strix, dass eine Domain Ihnen gehört.': 'Strix uses it to prove that a domain is yours.',
+  'HAProxy heruntergeladen': 'HAProxy downloaded',
+  'HAProxy ist heruntergeladen.': 'HAProxy has been downloaded.',
+  'Die Datei ließ sich nicht herunterladen.': 'The file could not be downloaded.',
+  'HAProxy herunterladen': 'Download HAProxy',
+  'HAProxy ohne Strix': 'HAProxy without Strix',
+  'Konfiguration, Zertifikate, Fehlerseiten und Listen, dazu ein Compose-File und eine Anleitung. Zertifikate erneuern sich ohne Strix nicht mehr von selbst.':
+    'Configuration, certificates, error pages and lists, plus a compose file and instructions. Without Strix, certificates no longer renew themselves.',
+  'Entpacken, starten, läuft. Auch ohne Strix.': 'Unpack, start, done. Even without Strix.',
   'Die Anmeldung ist abgelaufen. Bitte noch einmal.': 'The sign-in has expired. Please try again.',
   'Der Code stimmt nicht.': 'The code is incorrect.',
   'Von HAProxy beantwortet': 'Answered by HAProxy',
@@ -89,4 +98,26 @@ export const access: Dictionary = {
   'Von der Anwendung abgelehnt': 'Rejected by the application',
   'Ziel antwortet zu langsam': 'Target responds too slowly',
   'Es gehen höchstens {max} Adressen ohne Prüfung.': 'At most {max} addresses can go unchecked.',
+  'Lauf vom {date}. Strix versucht es morgen erneut.': 'Run from {date}. Strix tries again tomorrow.',
+  'Die Zertifikate ließen sich nicht lesen.': 'The certificates could not be read.',
+  'Hier steht, was in den nächsten {days} Tagen abläuft oder was Strix schon hätte erneuern sollen. Das Ablaufdatum stammt aus der Datei, die HAProxy lädt.': 'Shows what expires in the next {days} days or what Strix should already have renewed. The expiry date comes from the file HAProxy loads.',
+  'Zustand von HAProxy und Strix.': 'State of HAProxy and Strix.',
+  'Strix erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Strix.': 'Strix renews certificates that are due once a day at 03:17. This applies since Strix last started.',
+  'Strix ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Strix HAProxy auf die Fassung, die es mitbringt.': 'Strix replaces its own container with the new image. The interface is briefly unavailable and then reloads. HAProxy keeps running. If the new container does not start, the previous one comes back. Afterwards Strix brings HAProxy to the release it ships.',
+  'Strix und die mitgelieferte Fassung von HAProxy.': 'Strix and the HAProxy release it ships.',
+  'Zertifikate können beantragt werden.': 'Certificates can be requested.',
+  'Die Directory-URL enthält Zeichen, die dort nicht vorkommen. Erlaubt sind Buchstaben, Ziffern und . _ ~ : / -': 'The directory URL contains characters that do not belong there. Allowed are letters, digits and . _ ~ : / -',
+  'Für eine Wildcard-Domain braucht Strix Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung, oder laden Sie ein Zertifikat hoch.': 'For a wildcard domain Strix needs access to your DNS provider. Add it under Certificates, Issuance, or upload a certificate.',
+  'Diese Installation ist intern, Let\'s Encrypt erreicht sie nicht. Strix braucht deshalb Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung, oder laden Sie ein Zertifikat hoch.': 'This installation is internal, Let\'s Encrypt cannot reach it. Strix therefore needs access to your DNS provider. Add it under Certificates, Issuance, or upload a certificate.',
+  'Der DNS-Anbieter {hook} ist nicht eingerichtet. Zur Auswahl stehen: {hooks}.': 'The DNS provider {hook} is not set up. Available: {hooks}.',
+  'Der DNS-Anbieter {hook} ist nicht eingerichtet.': 'The DNS provider {hook} is not set up.',
+  'Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt. Eingerichtet: {hooks}.': 'Please select the DNS provider that hosts the domain. Set up: {hooks}.',
+  'Nur bei einer eigenen Zertifizierungsstelle: ihr Zertifikat als PEM. Strix vertraut ihr dann.': 'Only with your own certificate authority: its certificate as PEM. Strix then trusts it.',
+  'Der Ordner für Zertifikate ist nicht eingerichtet. Strix legt ihn beim Start an. Ob das geklappt hat, steht in der Übersicht.': 'The certificate folder is not set up. Strix creates it at startup. The overview shows whether that worked.',
+  'Für {domain} erneuert Strix schon ein eigenes Zertifikat. Ein hochgeladenes an seiner Stelle überschriebe die nächste Erneuerung.': 'Strix already renews its own certificate for {domain}. The next renewal would overwrite an uploaded one in its place.',
+  '{file} ist kein hochgeladenes Zertifikat. Zertifikate, die Strix ausgestellt hat, vergehen mit ihrem Ziel.': '{file} is not an uploaded certificate. Certificates issued by Strix go away with their target.',
+  'Für {domain} gibt es kein ausgestelltes Zertifikat.': 'There is no issued certificate for {domain}.',
+  'Der Ordner für Zertifikate ist nicht eingerichtet.': 'The certificate folder is not set up.',
+  'dieser Server als Liste mit einem Eintrag: Gruppen, Admin-IPs, DNS-Anbieter, acmeReady': 'this server as a list with one entry: groups, admin IPs, DNS providers, acmeReady',
+  'Zertifikate lassen sich gerade nicht ausstellen. Der Grund steht in der Übersicht.': 'Certificates cannot be issued right now. The reason is on the overview.',
 };

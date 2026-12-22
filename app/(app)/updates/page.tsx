@@ -53,12 +53,11 @@ interface UpdatesData {
   checking: boolean;
 }
 
-const COMPONENTS: UpdateComponent[] = ['strix', 'haproxy', 'acme'];
+const COMPONENTS: UpdateComponent[] = ['strix', 'haproxy'];
 
 const COMPONENT_ICONS: Record<UpdateComponent, ReactNode> = {
   haproxy: <BrandLogo brand="haproxy" size={17} />,
   strix: <LayoutDashboard size={17} strokeWidth={1.5} />,
-  acme: <BrandLogo brand="acme" size={17} />,
 };
 
 /** Was der Dialog vor dem Klick sagt: die Folge, nicht der Vorgang. */
@@ -67,10 +66,7 @@ const CONSEQUENCES: Record<UpdateComponent, string> = {
     'Vor dem Tausch prüft das neue Abbild die vorhandene Konfiguration. Lehnt es sie ab, bleibt alles unverändert. Beim Tausch ist HAProxy für wenige Sekunden nicht erreichbar. Startet der neue Container nicht, kommt der bisherige zurück.'
   ),
   strix: msgid(
-    'Strix ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Strix HAProxy und acme.sh auf die Fassungen, die es mitbringt.'
-  ),
-  acme: msgid(
-    'acme.sh wird aus dem Abbild von Strix neu installiert. Konto, Zertifikate und Einstellungen bleiben.'
+    'Strix ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Strix HAProxy auf die Fassung, die es mitbringt.'
   ),
 };
 
@@ -321,7 +317,7 @@ export default function UpdatesPage() {
     <div className="page-header">
       <div>
         <h1 className="page-title">{t('Updates')}</h1>
-        <p className="page-subtitle">{t('Strix und die mitgelieferten Fassungen von HAProxy und acme.sh.')}</p>
+        <p className="page-subtitle">{t('Strix und die mitgelieferte Fassung von HAProxy.')}</p>
       </div>
       <div className="page-actions">
         <button type="button" className="btn btn-secondary" onClick={check} disabled={!data || checking || locked}>
@@ -458,7 +454,7 @@ export default function UpdatesPage() {
                 icon={COMPONENT_ICONS[component]}
                 name={COMPONENT_LABELS[component]}
                 subtitle={
-                  component === 'acme' ? t('Stellt die Zertifikate aus') : (state?.reference ?? t('Abbild unbekannt'))
+                  state?.reference ?? t('Abbild unbekannt')
                 }
                 badge={badge}
                 actions={
@@ -555,7 +551,7 @@ export default function UpdatesPage() {
             {t('Selbsttätig aktualisieren')}
             <InfoHint
               text={t(
-                'Zur eingestellten Uhrzeit sieht Strix nach, ob es ein neues Abbild von Strix gibt, und spielt es ein. HAProxy und acme.sh folgen nicht ihren eigenen Veröffentlichungen: jede Fassung von Strix bringt geprüfte Fassungen mit und gleicht sie nach dem Start an.'
+                'Zur eingestellten Uhrzeit sieht Strix nach, ob es eine neue Version gibt, und spielt sie ein. HAProxy kommt mit: jede Version von Strix bringt eine geprüfte Fassung davon mit.'
               )}
             />
           </h2>

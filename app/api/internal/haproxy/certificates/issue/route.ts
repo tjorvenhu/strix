@@ -5,7 +5,7 @@ import { haproxyActor } from '@/lib/haproxy/internal';
 import { reissueCertificate } from '@/lib/haproxy/certificate-actions';
 
 /**
- * Einen Antrag, den acme.sh führt, der aber nie ausgestellt wurde
+ * Einen Antrag, den Strix führt, der aber nie ausgestellt wurde
  * (`createdAt: null`), noch einmal stellen: `{ "mainDomain": "…", "dnsHook"?: "dns_cf" }`.
  * Nur für einen solchen Eintrag und nur mit seinen Domains, wie auf der
  * Zertifikatsseite (`reissueCertificate`). Antwortet mit `runId`; den Stand

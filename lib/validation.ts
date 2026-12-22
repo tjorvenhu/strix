@@ -33,11 +33,11 @@ export function validateEmail(email: string): boolean {
 }
 
 /**
- * Die Kontaktadresse des ACME-Kontos. Strenger als `validateEmail`: acme.sh
+ * Die Kontaktadresse des ACME-Kontos. Strenger als `validateEmail`: Let's Encrypt
  * schreibt sie als `CA_EMAIL='…'` in eine Datei, die es später als Shell liest.
  * Ein Apostroph oder `$` darin machte die Datei kaputt oder zu einem Kommando.
  * Erlaubt ist deshalb nur, was in einer üblichen Adresse vorkommt (wie bei den
- * Zugangsdaten der DNS-Hooks, `lib/haproxy/dns-credentials.ts`).
+ * Zugangsdaten der DNS-Anbieter, `lib/haproxy/dns-credentials.ts`).
  */
 export function validateAcmeEmail(email: string): boolean {
   if (!email || email.length > 254) return false;

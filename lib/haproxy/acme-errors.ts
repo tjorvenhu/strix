@@ -1,10 +1,10 @@
 /**
- * Was acme.sh beim Ausstellen meldet, in einem Satz, den man ohne die
+ * Was die Zertifizierungsstelle beim Ablehnen meldet, in einem Satz, den man ohne die
  * Dokumentation von Let's Encrypt versteht.
  *
- * Bisher stand im Schritt nur die rohe Ausgabe von acme.sh. Beim häufigsten
+ * Die rohe Meldung allein hilft nicht. Beim häufigsten
  * Fall nach mehreren Einrichtungen, dem Limit für dieselbe Menge an Domains,
- * stand darin weder, was zu tun ist, noch, dass eine andere Menge sofort geht.
+ * steht darin weder, was zu tun ist, noch, dass eine andere Menge sofort geht.
  *
  * Rein und ohne Umgebung: geprüft in `tests/haproxy/acme-errors.test.ts`.
  * Die Sätze stehen deutsch, weil Schritte mit eingesetzten Werten deutsch

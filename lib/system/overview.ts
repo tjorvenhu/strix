@@ -59,11 +59,10 @@ export interface SystemStrix {
 }
 
 export interface SystemAcme {
-  /** `null` heißt: acme.sh war nicht zu fragen. */
-  installed: boolean | null;
-  version: string | null;
+  /** Ob sich Zertifikate ausstellen lassen: Ordner und Rechte stimmen. */
+  ready: boolean;
+  /** Unter dieser Adresse ist das Konto bei der Zertifizierungsstelle angemeldet. */
   accountEmail: string | null;
-  error: string | null;
 }
 
 export interface SystemScheduler {
@@ -107,7 +106,7 @@ export interface SystemProxy {
 }
 
 export interface SystemCertificates {
-  /** `null` heißt: acme.sh war nicht zu fragen. */
+  /** `null` heißt: die Zertifikate ließen sich nicht lesen. */
   total: number | null;
   /** Unter `CERT_WARN_DAYS` Tagen. `null`, wenn kein Ablaufdatum lesbar war. */
   expiring: number | null;
@@ -229,15 +228,6 @@ async function readStrix(): Promise<SystemStrix> {
   }
 }
 
-async function readAcme(): Promise<SystemAcme> {
-  try {
-    const status = await acmeStatus();
-    return { installed: status.installed, version: status.version, accountEmail: status.accountEmail, error: null };
-  } catch (err) {
-    return { installed: null, version: null, accountEmail: null, error: message(err) };
-  }
-}
-
 function readScheduler(): SystemScheduler {
   const status = schedulerStatus();
   return {
@@ -324,7 +314,7 @@ function readExpiry(mainDomain: string): Date | null {
 }
 
 /**
- * `acme.sh --list` läuft über jedes Domainverzeichnis, und die Übersicht fragt
+ * Die Liste geht durch jeden Ordner, und die Übersicht fragt
  * alle paar Sekunden. Die Liste gilt deshalb zwei Minuten.
  */
 const CERT_CACHE_MS = 2 * 60 * 1000;
@@ -380,9 +370,9 @@ async function readCertificateSummary(probe: Promise<ProxyProbe>): Promise<Syste
     error: null,
   };
   try {
-    // Ohne acme.sh ist die Liste leer, weil nicht gefragt werden konnte.
+    // Ohne die Ordner ist die Liste leer, weil nicht gefragt werden konnte.
     if (!(await probe).acmeReady) {
-      return { ...unknown, error: msgid('acme.sh oder das Zertifikatsverzeichnis fehlt.') };
+      return { ...unknown, error: msgid('Der Ordner für Zertifikate ist nicht eingerichtet.') };
     }
     const all = await allCertificates();
     const readable = all.filter((cert) => cert.daysLeft !== null);
@@ -449,7 +439,7 @@ export async function systemOverview(): Promise<SystemOverview> {
     readDocker(),
     readHaproxy(),
     readStrix(),
-    readAcme(),
+    acmeStatus(),
     Promise.all([probe, getSettings()])
       .then(([read, settings]) => summarizeProxy(read, settings.publicUrl))
       .catch((err): SystemProxy => ({ ...PROXY_UNKNOWN, error: message(err) })),

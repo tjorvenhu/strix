@@ -6,7 +6,7 @@
  * ── Gebaut nach der Beschreibung, nicht gegen eine Appliance ──
  *
  * Beim Bau gab es keine Appliance. Die Aufrufe folgen der WAPI-Dokumentation
- * von Infoblox und dem acme.sh-Hook `dns_infoblox`, der dieselbe Schnittstelle
+ * von Infoblox und dem früheren Hook von acme.sh, der dieselbe Schnittstelle
  * für TXT-Einträge benutzt (dieselbe Fassung, dieselbe Anmeldung, `view` als
  * Parameter). `tests/dns/infoblox.test.ts` prüft gegen einen Nachbau. Was
  * davon nie gegen ein echtes Gerät lief, steht in `docs/dns.md`. Wer hier

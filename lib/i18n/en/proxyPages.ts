@@ -81,9 +81,10 @@ export const proxyPages: Dictionary = {
   'Kein Eintrag dieser Gruppe passt zur Suche und zum Typ „{kind}“.': 'No entry in this group matches the search and the type “{kind}”.',
   'Kein Eintrag dieser Gruppe passt zur Suche.': 'No entry in this group matches the search.',
   'Ports dieses Servers, durchgereicht ohne HTTP und ohne Zertifikat': 'Ports on this server, passed through without HTTP and without a certificate',
-  'acme.sh ist nicht eingerichtet': 'acme.sh is not set up',
-  'Für einen Eintrag mit Domain braucht es ein Zertifikat. Strix richtet acme.sh beim Start selbst ein, der Zustand steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.':
-    'An entry with a domain needs a certificate. Strix sets up acme.sh itself at startup, and the overview shows its state. A TCP forward works anyway.',
+  'Zertifikate sind nicht eingerichtet':
+    'Certificates are not set up',
+  'Für einen Eintrag mit Domain braucht es ein Zertifikat, und die lassen sich gerade nicht ausstellen. Der Grund steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.':
+    'An entry with a domain needs a certificate, and none can be issued right now. The reason is on the overview. A TCP forward still works.',
 
   // Statistik (`statistiken/page.tsx`)
   'Letzte 6 Stunden': 'Last 6 hours',
@@ -198,8 +199,8 @@ export const proxyPages: Dictionary = {
     'Without HAProxy there is nothing to show here. The {overview} shows its state.',
   '{count} Zertifikat': '{count} certificate',
   '{count} Zertifikate': '{count} certificates',
-  'acme.sh oder das Zertifikatsverzeichnis fehlt. Strix richtet beides beim Start selbst ein, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste ist leer, weil nicht gefragt werden konnte, nicht weil es keine gibt.':
-    'acme.sh or the certificate directory is missing. Strix sets up both itself at startup, and the {overview} shows the state. Until then, no certificate can be issued, and this list is empty because nothing could be queried, not because there are none.',
+  'Der Ordner für Zertifikate ist nicht eingerichtet. Strix legt ihn beim Start an, der Zustand steht in der {overview}. Solange das so ist, lässt sich kein Zertifikat ausstellen, und diese Liste bleibt leer.':
+    'The certificate folder is not set up. Strix creates it at startup; its state is on the {overview}. Until then no certificate can be issued and this list stays empty.',
   'Noch kein Zertifikat': 'No certificate yet',
   'Abgedeckte Domains': 'Covered domains',
   'Benutzt von': 'Used by',
@@ -224,11 +225,11 @@ export const proxyPages: Dictionary = {
   'Die Einstellungen konnten nicht geladen werden.': 'The settings could not be loaded.',
   'Zugangsdaten abgelegt. Wildcard-Zertifikate lassen sich ab jetzt ausstellen, auch für neue Domains derselben Zone.':
     'Credentials stored. Wildcard certificates can be issued from now on, including for new domains in the same zone.',
-  'Die Datei wurde geschrieben, acme.sh erkennt daraus aber keinen Hook. Stehen die Zugangsdaten unter dem erwarteten Namen?':
-    'The file was written, but acme.sh does not recognize a hook from it. Are the credentials stored under the expected name?',
+  'Gespeichert, aber die Angaben sind unvollständig. Bitte prüfen Sie sie noch einmal.':
+    'Saved, but the details are incomplete. Please check them again.',
   '{provider}-Zugangsdaten entfernen?': 'Remove {provider} credentials?',
-  'Die Zugangsdaten werden aus der acme.sh-Konfiguration gestrichen. Bestehende Zertifikate bleiben, aber ihre automatische Erneuerung über DNS scheitert ab dann, und eine neue Wildcard lässt sich nicht mehr ausstellen.':
-    'The credentials are removed from the acme.sh configuration. Existing certificates stay, but their automatic renewal over DNS fails from then on, and no new wildcard can be issued.',
+  'Die Zugangsdaten werden entfernt. Bestehende Zertifikate bleiben, lassen sich aber über diesen Anbieter nicht mehr erneuern.':
+    'The credentials are removed. Existing certificates stay but can no longer be renewed through this provider.',
   'Die Zugangsdaten sind entfernt.': 'The credentials are removed.',
   'Einstellungen speichern': 'Save settings',
   'Ohne HAProxy gibt es hier nichts einzustellen. Sein Zustand steht in der {overview}.':
@@ -250,23 +251,21 @@ export const proxyPages: Dictionary = {
   'Die Admin-IPs stehen mehrfach in der Konfiguration und lassen sich deshalb hier nicht bearbeiten.':
     'The admin IPs appear more than once in the configuration, so they cannot be edited here.',
   'DNS-Zugangsdaten für Wildcards': 'DNS credentials for wildcards',
-  'Eine Wildcard gibt es nur über DNS-01, und eine interne Installation stellt jedes Zertifikat so aus. Die Zugangsdaten liegen in der Konfiguration von {acme} und werden dort für jede Erneuerung wiederverwendet. Anzeigen lassen sie sich danach nicht mehr.':
-    'A wildcard is only available over DNS-01, and an internal installation issues every certificate that way. The credentials are stored in the {acme} configuration and reused there for every renewal. They cannot be displayed afterwards.',
+  'Für Wildcards und in internen Installationen beweist Strix über einen DNS-Eintrag, dass die Domain Ihnen gehört. Dafür braucht es diesen Zugang, auch bei jeder Erneuerung. Anzeigen lässt er sich danach nicht mehr.':
+    'For wildcards and in internal installations Strix proves through a DNS record that you own the domain. It needs this access for that, also for every renewal. It cannot be shown again afterwards.',
   'Keine Zugangsdaten hinterlegt.': 'No credentials stored.',
   'Token gesetzt': 'Token set',
   'Zugangsdaten gesetzt': 'Credentials set',
   'Zugangsdaten entfernen': 'Remove credentials',
   'Wartezeit nach dem DNS-Eintrag': 'Wait after the DNS record',
-  'So lange wartet acme.sh nach dem Setzen des TXT-Eintrags, bevor die Zertifizierungsstelle ihn prüft. Gilt für RFC 2136 und Infoblox: eine Zone im eigenen Netz kann acme.sh nicht von außen nachsehen. Erhöhen Sie den Wert, wenn weitere Nameserver die Zone erst nachladen.':
-    'This is how long acme.sh waits after setting the TXT record before the certificate authority checks it. Applies to RFC 2136 and Infoblox: acme.sh cannot look up a zone on your own network from outside. Increase the value if further name servers have to reload the zone first.',
+  'So lange wartet Strix nach dem Setzen des DNS-Eintrags, bevor er geprüft wird. Gilt für RFC 2136 und Infoblox. Erhöhen Sie den Wert, wenn weitere Nameserver die Zone erst nachladen.':
+    'How long Strix waits after setting the DNS record before it is checked. Applies to RFC 2136 and Infoblox. Raise the value if further name servers load the zone later.',
   '{min} bis {max} Sekunden': '{min} to {max} seconds',
   'Gespeichert. Die Wartezeit gilt für Zertifikate, die ab jetzt ausgestellt werden.':
     'Saved. The wait applies to certificates issued from now on.',
   'Token beim Anbieter anlegen': 'Create a token at the provider',
 
   // API (`api/page.tsx`)
-  'dieser Server als Liste mit einem Eintrag: Gruppen, Admin-IPs, DNS-Hooks, acmeReady':
-    'this server as a list with one entry: groups, admin IPs, DNS hooks, acmeReady',
   'Einträge, gefiltert über ?scope= ?domain=': 'entries, filtered by ?scope= ?domain=',
   'anlegen → { runId }': 'create → { runId }',
   'ein Eintrag, mit editable / removable / health': 'one entry, with editable / removable / health',
@@ -281,7 +280,8 @@ export const proxyPages: Dictionary = {
   'Globale Einstellungen und die Admin-Adressliste':
     'Global settings and the admin address list',
   'der einzige Teil-Patch der API': 'the only partial patch in the API',
-  'was acme.sh führt, samt „benutzt von“': 'what acme.sh keeps, including “used by”',
+  'ausgestellte Zertifikate, samt „benutzt von“':
+    'issued certificates, including “used by”',
   'Die Schlüssel konnten nicht geladen werden.': 'The keys could not be loaded.',
   'Die Adressliste gilt ab dem nächsten Aufruf.': 'The address list applies from the next request.',
   'Schlüssel zurückziehen': 'Revoke key',
@@ -363,13 +363,14 @@ export const proxyPages: Dictionary = {
   'Der Text hat sich geändert. Die Vorschau gilt noch für den vorigen.': 'The text has changed. The preview still belongs to the previous one.',
   'Übernommen werden Domains, Ziele und TCP-Ports, soweit sie sich in Strix genauso verhalten wie bisher. Verschlüsselung und Grundeinstellungen bringt Strix selbst mit.':
     'Domains, targets and TCP ports are taken over as long as they behave in Strix exactly as before. Strix brings its own encryption and base settings.',
-  'acme.sh fehlt. Ohne lässt sich kein Zertifikat ausstellen, und kein Eintrag mit Domain ist übernehmbar. Der Zustand steht in der {overview}.':
-    'acme.sh is missing. Without it, no certificate can be issued, and no entry with a domain can be imported. The {overview} shows the state.',
+  'Zertifikate lassen sich gerade nicht ausstellen, deshalb ist kein Eintrag mit Domain übernehmbar. Der Zustand steht in der {overview}.':
+    'Certificates cannot be issued right now, so no entry with a domain can be taken over. The state is on the {overview}.',
   'Bestehende Zertifikate werden nicht übernommen, sondern neu ausgestellt: jeder Eintrag mit Domain bekommt sein Zertifikat wie beim Anlegen im Dialog.':
     'Existing certificates are not taken over but issued again: every entry with a domain gets its certificate as when it is created in the dialog.',
-  'Diese Installation ist intern, jedes Zertifikat geht über DNS-01.': 'This installation is internal, every certificate goes through DNS-01.',
-  'Ausgestellt wird über HTTP-01, Wildcards über DNS-01. Die Domains müssen dafür schon auf diesen Server zeigen, sonst scheitert der Antrag. DNS-Einträge legt der Import nicht an.':
-    'Certificates are issued over HTTP-01, wildcards over DNS-01. The domains must already point to this server, otherwise the request fails. The import does not create DNS records.',
+  'Diese Installation ist intern, jedes Zertifikat geht über Ihren DNS-Anbieter.':
+    'This installation is internal, every certificate goes through your DNS provider.',
+  'Die Domains müssen schon auf diesen Server zeigen, sonst scheitert der Antrag. Wildcards gehen über Ihren DNS-Anbieter. DNS-Einträge legt der Import nicht an.':
+    'The domains must already point to this server, otherwise the request fails. Wildcards go through your DNS provider. The import does not create DNS records.',
   'Mit der Auswahl werden bis zu {count} Zertifikate beantragt.': 'With this selection, up to {count} certificates will be requested.',
   '{count} davon entfallen auf {domain}.': '{count} of them are for {domain}.',
   "Das ist mehr, als Let's Encrypt annimmt. Importieren Sie in Etappen.": "That is more than Let's Encrypt accepts. Import in stages.",
@@ -380,9 +381,10 @@ export const proxyPages: Dictionary = {
   'Ziel-Gruppe': 'Target group',
   'Neue Gruppe': 'New group',
   'Name der neuen Gruppe': 'Name of the new group',
-  'DNS-Zugangsdaten für DNS-01': 'DNS credentials for DNS-01',
-  'Mehrere DNS-Anbieter sind eingerichtet. Welcher die Zonen der importierten Domains führt, lässt sich nicht raten. Die Auswahl gilt für alle Einträge, die über DNS-01 ausgestellt werden.':
-    'Several DNS providers are set up. Which one hosts the zones of the imported domains cannot be guessed. The choice applies to all entries issued over DNS-01.',
+  'Zugang zum DNS-Anbieter':
+    'Access to the DNS provider',
+  'Mehrere DNS-Anbieter sind eingerichtet. Wählen Sie den, bei dem die importierten Domains liegen.':
+    'Several DNS providers are set up. Select the one that hosts the imported domains.',
   'Vorschau': 'Preview',
   '{ready} von {total} übernehmbar': '{ready} of {total} importable',
   'Die Kennung vergibt der Server beim Anlegen': 'The server assigns the identifier on creation',
@@ -448,16 +450,21 @@ export const proxyPages: Dictionary = {
   'Zertifikat der Zertifizierungsstelle (PEM)': 'Certificate of the certificate authority (PEM)',
   'Das Zertifikat der Stelle, die die Zertifikate Ihrer Ziele ausstellt. Stellt eine Zwischenstelle aus, fügen Sie Root und Zwischenstelle hintereinander ein. Kein privater Schlüssel: der gehört nicht auf diesen Server. Ein selbst signiertes Zertifikat eines Ziels geht auch, dann nimmt HAProxy genau dieses an.':
     'The certificate of the authority that issues the certificates of your targets. If an intermediate issues them, paste root and intermediate one after the other. No private key: it does not belong on this server. A self-signed certificate of a target works too, HAProxy then accepts exactly that one.',
-  // Zertifikate von acme.sh löschen, die niemand hält
-  "acme.sh entfernt den Antrag für {domains}. Ein Zertifikat gibt es dafür nicht, HAProxy bleibt unverändert.": "acme.sh removes the request for {domains}. No certificate exists for it, HAProxy stays unchanged.",
-  "acme.sh entfernt das Zertifikat für {domains} samt Schlüssel. Ausgerollt ist es nicht, HAProxy bleibt unverändert.": "acme.sh removes the certificate for {domains} along with its key. It is not deployed, HAProxy stays unchanged.",
-  "acme.sh entfernt das Zertifikat für {domains} samt Schlüssel und erneuert es nicht mehr. Auch die Datei im Zertifikatsverzeichnis wird entfernt, HAProxy wird neu geladen.": "acme.sh removes the certificate for {domains} along with its key and stops renewing it. The file in the certificate directory is removed too, and HAProxy is reloaded.",
+  // Ausgestellte Zertifikate löschen, die niemand hält
+  'Strix vergisst den Antrag für {domains}. Ein Zertifikat gibt es dafür nicht, HAProxy bleibt unverändert.':
+    'Strix forgets the request for {domains}. There is no certificate for it, HAProxy stays unchanged.',
+  'Strix entfernt das Zertifikat für {domains} samt Schlüssel. HAProxy benutzt es nicht und bleibt unverändert.':
+    'Strix removes the certificate for {domains} including its key. HAProxy does not use it and stays unchanged.',
+  'Strix entfernt das Zertifikat für {domains} samt Schlüssel und erneuert es nicht mehr. HAProxy wird neu geladen.':
+    'Strix removes the certificate for {domains} including its key and no longer renews it. HAProxy is reloaded.',
   "Antrag entfernen?": "Remove request?",
   "Das Zertifikat für {domain} ist entfernt. HAProxy ist neu geladen.": "The certificate for {domain} is removed. HAProxy is reloaded.",
   "Das Zertifikat für {domain} ist entfernt.": "The certificate for {domain} is removed.",
   "Unbenutzte Zertifikate entfernen?": "Remove unused certificates?",
-  "acme.sh entfernt {count} Zertifikat samt Schlüssel: {list}. Für jede geladene Datei wird HAProxy neu geladen.": "acme.sh removes {count} certificate along with its key: {list}. HAProxy is reloaded for every loaded file.",
-  "acme.sh entfernt {count} Zertifikate samt Schlüssel: {list}. Für jede geladene Datei wird HAProxy neu geladen.": "acme.sh removes {count} certificates along with their keys: {list}. HAProxy is reloaded for every loaded file.",
+  'Strix entfernt {count} Zertifikat samt Schlüssel: {list}. HAProxy wird dafür neu geladen.':
+    'Strix removes {count} certificate including its key: {list}. HAProxy is reloaded for it.',
+  'Strix entfernt {count} Zertifikate samt Schlüssel: {list}. HAProxy wird dafür neu geladen.':
+    'Strix removes {count} certificates including their keys: {list}. HAProxy is reloaded for it.',
   "Alle entfernen": "Remove all",
   "{count} Zertifikat ist entfernt.": "{count} certificate is removed.",
   "{count} Zertifikate sind entfernt.": "{count} certificates are removed.",
@@ -468,7 +475,8 @@ export const proxyPages: Dictionary = {
   "Läuft am {date} ab": "Expires on {date}",
   "Hochladen": "Upload",
   "Diese Installation stellt keine Zertifikate selbst aus. Ein neues Ziel braucht ein hochgeladenes Zertifikat, das seine Domains abdeckt. Umstellen lässt sich das unter {general}.": "This installation does not issue certificates itself. A new target needs an uploaded certificate that covers its domains. You can change this under {general}.",
-  "Zertifikate von acme.sh entstehen mit ihrem Ziel. Eins, das kein Ziel mehr braucht, entfernen Sie in seiner Zeile. Hochgeladene ersetzen und entfernen Sie hier, acme.sh beantragt dann für ihre Domains keins.": "Certificates from acme.sh are created with their target. Remove one that no target needs anymore in its row. Uploaded ones you replace and remove here, and acme.sh then requests none for their domains.",
+  'Zertifikate entstehen mit ihrem Ziel und erneuern sich selbst. Eins, das kein Ziel mehr braucht, entfernen Sie in seiner Zeile. Eigene Zertifikate laden Sie hier hoch.':
+    'Certificates are created with their target and renew themselves. Remove one that no target needs any more in its row. Upload your own certificates here.',
   "Erneuert niemand von selbst. Strix erinnert vor dem Ablauf.": "Nobody renews these automatically. Strix reminds you before they expire.",
   "Kein hochgeladenes Zertifikat": "No uploaded certificate",
   "Ein eigenes Zertifikat laden Sie mit dem Knopf oben hoch: PEM mit Kette und den privaten Schlüssel.": "Upload your own certificate with the button above: PEM with chain and the private key.",
@@ -514,10 +522,10 @@ export const proxyPages: Dictionary = {
   'Erneut beantragen': 'Request again',
   'Nie ausgestellt': 'Never issued',
   'Nicht ausgerollt': 'Not deployed',
-  'acme.sh führt den Antrag, aber er ist nie durchgekommen. Es gibt kein Zertifikat, HAProxy liefert keins dafür aus, und Ziele unter diesen Domains bekommen ein eigenes. Der Grund steht unter Logs beim gescheiterten Lauf.':
-    'acme.sh keeps the order, but it never went through. There is no certificate, HAProxy serves none for it, and targets under these domains get their own. The reason is under Logs, at the failed run.',
-  'acme.sh hat es ausgestellt, im Zertifikatsverzeichnis von HAProxy liegt es aber nicht. Das nächste Ziel, das es braucht, rollt es aus.':
-    'acme.sh issued it, but it is not in the HAProxy certificate directory. The next target that needs it deploys it.',
+  'Dieser Antrag ist nie durchgekommen, es gibt kein Zertifikat. Der Grund steht unter Logs beim gescheiterten Lauf.':
+    'This request never went through, there is no certificate. The reason is under Logs in the failed run.',
+  'Ausgestellt, aber HAProxy benutzt es noch nicht. Das nächste Ziel, das es braucht, bekommt es.':
+    'Issued, but HAProxy does not use it yet. The next target that needs it gets it.',
   'Die Ziele, denen HAProxy dieses Zertifikat ausliefert. Hat eine Domain ein eigenes Zertifikat, bekommt sie das, auch wenn eine Wildcard sie ebenfalls abdeckt.':
     'The targets HAProxy serves this certificate to. A domain with its own certificate gets that one, even if a wildcard covers it as well.',
   'Der Antrag für {domains} läuft. Den Fortschritt zeigt die Anzeige unten rechts.':

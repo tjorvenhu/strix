@@ -9,7 +9,7 @@
  *
  * ── Warum die Prüfung so eng ist ──
  *
- * Dieselben Werte gehen an acme.sh (`lib/haproxy/dns-credentials.ts`), und das
+ * Dieselben Werte gelten für Zertifikate (`lib/haproxy/dns-credentials.ts`), und das
  * legt sie als `KEY='wert'` in `account.conf` ab und liest die Datei als
  * Shell-Skript. Ein Apostroph oder ein Zeilenumbruch darin nähme beim nächsten
  * Lauf jede andere Zugangsdatum mit. Der Nameserver steht zudem in einem
@@ -39,7 +39,7 @@ export const DEFAULT_INFOBLOX_VIEW = 'default';
 
 /**
  * Die Fassung der WAPI, mit der Strix die Appliance anspricht, wenn keine
- * genannt ist. Dieselbe, die der acme.sh-Hook `dns_infoblox` fest benutzt:
+ * genannt ist. Dieselbe, die acme.sh fest benutzt hat:
  * eine Appliance, an der der Hook arbeitet, kennt sie.
  */
 export const DEFAULT_WAPI_VERSION = '2.2.2';
@@ -201,7 +201,7 @@ export function validateInfoblox(input: InfobloxInput): Message | null {
   if (!input.password) return msg('Bitte das Passwort des Benutzers angeben.');
   if (!INFOBLOX_PASSWORD.test(input.password)) {
     return msg(
-      'Das Passwort enthält ein Zeichen, das acme.sh nicht ablegen kann. Erlaubt sind Buchstaben, Ziffern und Sonderzeichen ohne Leerzeichen, Apostroph, Backslash und Umlaute.'
+      'Das Passwort enthält ein Zeichen, das hier nicht geht. Erlaubt sind Buchstaben, Ziffern und Sonderzeichen ohne Leerzeichen, Apostroph, Backslash und Umlaute.'
     );
   }
   const view = input.view.trim();

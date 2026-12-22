@@ -1,7 +1,6 @@
 /**
- * Ein Update einspielen: Strix selbst auf das neue Abbild seines Tags, HAProxy,
- * acme.sh auf die Fassung, die Strix mitbringt
- * (`bundle.ts`). Den neuesten Stand ihrer Registries holt Strix nie.
+ * Ein Update einspielen: Strix selbst auf das neue Abbild seines Tags, HAProxy auf die
+ * Fassung, die Strix mitbringt (`bundle.ts`). Den neuesten Stand seiner Registry holt Strix nie.
  *
  * Jeder Lauf ist eine Zeile in `update_runs` mit seinen Schritten, wie die
  * Vorgänge am Reverse-Proxy. Er läuft abgekoppelt von der Anfrage: ein Abbild
@@ -27,8 +26,7 @@ import { COLLECTIONS, type HaproxyStep, type UpdateComponent, type UpdateRun } f
 import { containerInfo, engine, haproxyContainerName, ownContainer } from '../docker';
 import { replaceContainer } from '../docker/replace.mjs';
 import { HAPROXY_CFG } from '../haproxy/config';
-import { acmeStatus, installBundledAcme } from '../acme';
-import { bundledState, checkUpdatesAfterNow } from './check';
+import { bundledImageState, checkUpdatesAfterNow } from './check';
 import { bundledImage, isBundled } from './bundle';
 import { notify } from '../notifications';
 import { backupRunning } from '../backup/run';
@@ -43,7 +41,6 @@ export interface UpdateActor {
 const LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
   strix: 'Strix',
-  acme: 'acme.sh',
 };
 
 function containerOf(component: UpdateComponent): string | null {
@@ -220,24 +217,15 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
   return 'handover';
 }
 
-async function updateAcme(log: StepLog): Promise<string | null> {
-  const result = await installBundledAcme();
-  await log.add(msgid('acme.sh aktualisieren'), result.ok, result.output.trim().split('\n').slice(-3).join('\n'));
-  if (!result.ok) throw new UpdateFailure(msgid('acme.sh ließ sich nicht aktualisieren.'));
-  return (await acmeStatus()).version;
-}
-
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 async function currentVersion(component: UpdateComponent): Promise<string | null> {
-  if (component === 'acme') return (await acmeStatus().catch(() => null))?.version ?? null;
   const container = containerOf(component);
   if (!container) return null;
   return (await containerInfo(container).catch(() => null))?.version ?? null;
 }
 
 async function currentImage(component: UpdateComponent): Promise<string | null> {
-  if (component === 'acme') return null;
   const container = containerOf(component);
   if (!container) return null;
   return (await containerInfo(container).catch(() => null))?.imageId ?? null;
@@ -305,10 +293,7 @@ async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
       if (outcome === 'handover') return;
       await finish(run, 'success', { toVersion: run.fromVersion }, actor);
     } else {
-      const version =
-        run.component === 'haproxy'
-          ? await updateHaproxy(log)
-          : await updateAcme(log);
+      const version = await updateHaproxy(log);
       await finish(run, 'success', { toVersion: version ?? run.fromVersion }, actor);
     }
   } catch (err) {
@@ -326,7 +311,7 @@ async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
  * Prüfung: ein Klick auf eine alte Seite soll nichts Neueres überschreiben.
  */
 async function assertBundleDiffers(component: Exclude<UpdateComponent, 'strix'>): Promise<void> {
-  const state = await bundledState(component);
+  const state = await bundledImageState(component);
   const label = LABELS[component];
   if (state.relation === 'differs') return;
   if (state.relation === 'same') {

@@ -17,40 +17,37 @@
  * `provision.ts` ohne Datenbank bleibt und diese Regel sich ohne sie prüfen
  * lässt (`tests/haproxy/challenge.test.ts`).
  *
- * Die Erneuerung fragt hier nicht nach: acme.sh merkt sich Methode und Server
- * je Zertifikat. Eine umgestellte Installation ändert nur künftige Anträge.
+ * Die Erneuerung fragt hier nicht nach: Methode und Server stehen beim Zertifikat. Eine
+ * umgestellte Installation ändert nur künftige Anträge.
  *
  * ── Warten statt nachsehen ──
  *
- * Nach dem Setzen des TXT-Eintrags fragt acme.sh öffentliche Resolver (DNS
- * over HTTPS), ob er sichtbar ist, bis zu 20 Minuten lang. Eine Zone im
- * eigenen Netz sieht dort niemand: der Antrag liefe in den Abbruch, obwohl der
- * Eintrag steht. Für die Anbieter, die man selbst betreibt (RFC 2136,
- * Infoblox, `fixedWait` in `dns-credentials.ts`), geht deshalb `--dnssleep`
- * mit: acme.sh wartet die eingestellte Zeit und fragt dann die
- * Zertifizierungsstelle. Den Wert legt acme.sh als `Le_DNSSleep` im
- * Erneuerungseintrag des Zertifikats ab, die Erneuerung wartet also genauso.
+ * Nach dem Setzen des TXT-Eintrags fragt Strix die Nameserver der Zone, bis alle ihn zeigen
+ * (`lib/acme/dns-challenge.ts`). Eine Zone im eigenen Netz ist so oft nicht zu finden. Für die
+ * Anbieter, die man selbst betreibt (RFC 2136, Infoblox, `fixedWait` in
+ * `dns-credentials.ts`), gilt deshalb die eingestellte Wartezeit. Auch sie steht beim
+ * Zertifikat, die Erneuerung wartet also genauso.
  */
 
 import { isWildcardDomain } from './config';
 import { findDnsProvider } from './dns-credentials';
 import { effectiveAcmeServer } from '../acme-server';
-import { germanText, msg, type Message } from '../i18n/translate';
+import { msg, type Message } from '../i18n/translate';
 import type { CertificateSource, Exposure, Settings } from '../types';
 
 /** Was ein Aufrufer zum Vorgang mitgibt. */
 export interface ChallengeChoice {
   exposure: Exposure;
-  /** Der gewählte acme.sh-Hook. `null` heißt: nicht genannt. */
+  /** Der gewählte DNS-Anbieter (`dns_cf` …). `null` heißt: nicht genannt. */
   dnsHook: string | null;
   /** `upload`: Strix beantragt nie selbst. */
   source: CertificateSource;
-  /** Was an `acme.sh --server` geht: ein Name, den acme.sh kennt, oder eine Directory-URL. */
+  /** Ein Name (`letsencrypt`) oder eine Directory-URL. */
   acmeServer: string;
   /** Der ACME-Server erreicht Strix über Port 80, auch wenn die Installation intern ist. */
   httpReachable: boolean;
   /**
-   * Sekunden, die acme.sh nach dem TXT-Eintrag wartet, bei einem Hook mit
+   * Sekunden, die nach dem TXT-Eintrag gewartet wird, bei einem Anbieter mit
    * `fixedWait`. Fehlt die Angabe, gilt `DEFAULT_DNS_WAIT`.
    */
   dnsWait?: number;
@@ -71,9 +68,13 @@ export function validDnsWait(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= MIN_DNS_WAIT && value <= MAX_DNS_WAIT;
 }
 
-/** Ob acme.sh bei diesem Hook wartet, statt öffentlich nachzusehen. */
+/** Ob bei diesem Anbieter gewartet wird, statt die Nameserver zu fragen. */
 export function hookWaits(hook: string): boolean {
   return findDnsProvider(hook)?.fixedWait === true;
+}
+
+function providerLabel(hook: string): string {
+  return findDnsProvider(hook)?.label ?? hook;
 }
 
 function dnsPlan(hook: string, choice: ChallengeChoice): ChallengePlan {
@@ -136,10 +137,10 @@ export function planChallenge(
       method: 'unavailable',
       message: wildcard
         ? msg(
-            'Eine Wildcard-Domain lässt sich nur über DNS-01 ausstellen, und dafür sind noch keine DNS-Zugangsdaten hinterlegt. Sie werden unter Zertifikate, Ausstellung eingetragen. Einmal hinterlegt, merkt acme.sh sie sich für jede Erneuerung. Ohne sie bleibt ein hochgeladenes Zertifikat (Zertifikate).'
+            'Für eine Wildcard-Domain braucht Strix Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung, oder laden Sie ein Zertifikat hoch.'
           )
         : msg(
-            "Diese Installation ist als intern eingerichtet: Let's Encrypt erreicht den Server nicht, jedes Zertifikat wird über DNS-01 ausgestellt. Dafür fehlen die DNS-Zugangsdaten. Sie werden unter Zertifikate, Ausstellung eingetragen. Ohne sie geht es nur mit einem eigenen ACME-Server, der Strix über Port 80 erreicht (Zertifikate, Ausstellung), oder mit einem hochgeladenen Zertifikat (Zertifikate)."
+            "Diese Installation ist intern, Let's Encrypt erreicht sie nicht. Strix braucht deshalb Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung, oder laden Sie ein Zertifikat hoch."
           ),
     };
   }
@@ -148,9 +149,9 @@ export function planChallenge(
     if (dnsHooks.includes(choice.dnsHook)) return dnsPlan(choice.dnsHook, choice);
     return {
       method: 'unavailable',
-      message: msg('Der DNS-Hook "{hook}" ist nicht eingerichtet. Zur Auswahl stehen: {hooks}.', {
-        hook: choice.dnsHook,
-        hooks: dnsHooks.join(', '),
+      message: msg('Der DNS-Anbieter {hook} ist nicht eingerichtet. Zur Auswahl stehen: {hooks}.', {
+        hook: providerLabel(choice.dnsHook),
+        hooks: dnsHooks.map(providerLabel).join(', '),
       }),
     };
   }
@@ -161,19 +162,9 @@ export function planChallenge(
     method: 'unavailable',
     message: msg(
       wildcard
-        ? 'Für eine Wildcard-Domain muss der DNS-Hook gewählt werden, der die Challenge setzt. Eingerichtet: {hooks}.'
-        : 'Das Zertifikat wird über DNS-01 ausgestellt. Dafür muss der DNS-Hook gewählt werden, der die Challenge setzt. Eingerichtet: {hooks}.',
-      { hooks: dnsHooks.join(', ') }
+        ? 'Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt. Eingerichtet: {hooks}.'
+        : 'Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt. Eingerichtet: {hooks}.',
+      { hooks: dnsHooks.map(providerLabel).join(', ') }
     ),
   };
-}
-
-/** Die Argumente für `acme.sh --issue`. */
-export function challengeArgs(plan: ChallengePlan, httpPort: string): string[] {
-  if (plan.method === 'http') return ['--standalone', '--httpport', httpPort];
-  if (plan.method === 'dns') {
-    return plan.wait === null ? ['--dns', plan.hook] : ['--dns', plan.hook, '--dnssleep', String(plan.wait)];
-  }
-  // Kommt hier nur an, wenn die Vorabprüfung umgangen wurde.
-  throw new Error(germanText(plan.message));
 }

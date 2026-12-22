@@ -15,7 +15,7 @@ export interface ExpiringCertificate {
   expiresAt: string;
   /** Ganze Tage bis zum Ablauf, abgerundet. Negativ heißt abgelaufen. */
   daysLeft: number;
-  /** Hochgeladen: niemand erneuert es von selbst. Fehlt es (ältere Zeile), von acme.sh. */
+  /** Hochgeladen: niemand erneuert es von selbst. Fehlt es (ältere Zeile), von Strix. */
   uploaded?: boolean;
 }
 
@@ -136,7 +136,7 @@ export const NOTIFICATION_EVENT_GROUPS: NotificationEventGroup[] = [
       {
         type: 'certificate_renewal_failed',
         label: msgid('Erneuerung gescheitert'),
-        description: msgid('Der tägliche Lauf von acme.sh meldet einen Fehler.'),
+        description: msgid('Die tägliche Erneuerung der Zertifikate meldet einen Fehler.'),
       },
       {
         type: 'certificate_expiring',

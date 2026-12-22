@@ -114,7 +114,7 @@ const RESERVED_PORTS: Record<number, Message> = {
     port: 443,
   }),
   8888: msg(
-    'Port {port} ist auf einem Reverse-Proxy belegt: Die ACME-Challenge von acme.sh. Ohne den Port lässt sich kein Zertifikat mehr erneuern.',
+    'Port {port} ist belegt: Strix braucht ihn, um Zertifikate zu erneuern.',
     { port: 8888 }
   ),
 };

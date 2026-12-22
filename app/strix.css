@@ -326,9 +326,9 @@
   .strix-setup .strix-step.is-running { animation: none !important; }
 }
 
-/* Das Zeichen eines DNS-Anbieters, in der Auswahl und neben seinem Namen. */
+/* Das Zeichen eines DNS-Anbieter, in der Auswahl und neben seinem Namen. */
 .strix-provider-logo { flex-shrink: 0; border-radius: var(--radius); }
-/* Das Zeichen von HAProxy oder acme.sh neben dem Namen (components/BrandLogo.tsx). */
+/* Das Zeichen von HAProxy neben dem Namen (components/BrandLogo.tsx). */
 .strix-brand { display: inline-flex; align-items: center; gap: 6px; }
 .strix-brand-logo { flex-shrink: 0; border-radius: var(--radius); vertical-align: -3px; }
 .form-section-title .strix-brand-logo,

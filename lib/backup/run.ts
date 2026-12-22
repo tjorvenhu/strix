@@ -550,7 +550,7 @@ export async function reconcileBackupRuns(): Promise<string[]> {
   fs.rmSync(dataPath(KEY_FILE), { force: true });
   // Ein Archiv, das beim Herunterladen liegen blieb (`download.ts`).
   for (const name of fs.readdirSync(dataPath())) {
-    if (name.startsWith('.download-') || isBackupArchiveName(name)) fs.rmSync(dataPath(name), { force: true });
+    if (name.startsWith('.download-') || isBackupArchiveName(name)) fs.rmSync(dataPath(name), { recursive: true, force: true });
   }
   return open.map((run) => run.$id);
 }

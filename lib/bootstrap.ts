@@ -2,7 +2,7 @@
  * Die Ersteinrichtung der Maschine.
  *
  * Läuft bei jedem Start von Strix und tut nur, was fehlt: Verzeichnisse,
- * Fehlerseiten, ein Platzhalter-Zertifikat, die Grundkonfiguration und acme.sh.
+ * Fehlerseiten, ein Platzhalter-Zertifikat, die Grundkonfiguration und den Ordner für Zertifikate.
  * Danach kann HAProxy starten, und in der Oberfläche lässt sich das erste Ziel
  * anlegen. Vorhandenes wird hier nie überschrieben. Danach zieht
  * `followPagesAfterStart` die Fehlerseiten nach, die Strix selbst geschrieben
@@ -275,7 +275,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
     add(ensureBaseConfig(errors.statuses));
 
     const acme = await ensureAcme(acmeEmail);
-    add({ label: 'acme.sh', ok: acme.ok, detail: acme.detail });
+    add({ label: msgid('Zertifikate'), ok: acme.ok, detail: acme.detail });
 
     add(await ensureHaproxyRunning());
     followPagesAfterStart();

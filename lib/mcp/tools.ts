@@ -331,7 +331,7 @@ const serviceFields = {
   dnsHook: z
     .string()
     .optional()
-    .describe('acme.sh DNS hook for DNS-01 (from get_proxy dnsHooks, e.g. "dns_cf"). Only needed when more than one hook is set up.'),
+    .describe('DNS provider for DNS-01 (from get_proxy dnsHooks, e.g. "dns_cf"). Only needed when more than one is set up.'),
 };
 
 const streamFields = {
@@ -407,7 +407,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'HAProxy overview',
     description:
       'Start here. Returns the one HAProxy that Strix manages: version, scopes (groups) with their names, admin IPs, ' +
-      'configured acme.sh DNS hooks, acmeReady and the number of targets and TCP forwards. ' +
+      'configured DNS providers, acmeReady and the number of targets and TCP forwards. ' +
       'You need a scope name from this list to create a target or a TCP forward. ' +
       'acmeReady=false means certificates cannot be issued, so targets with domains cannot be created. ' +
       'error set means the configuration could not be read.',
@@ -451,7 +451,7 @@ export const TOOLS: ToolDefinition[] = [
       'Creates a reverse proxy target: domains routed to upstream servers, with a Let\'s Encrypt certificate and optionally DNS records. ' +
       'Side effects: may create DNS records at the DNS provider, requests a certificate, rewrites haproxy.cfg and reloads HAProxy. ' +
       'Returns { runId, serviceId } immediately; the work runs in the background, poll get_run. ' +
-      'Input errors that need no write (ID taken, domain already served by another target, acme.sh missing, wildcard without DNS hook) ' +
+      'Input errors that need no write (ID taken, domain already served by another target, certificate folder missing, wildcard without DNS provider) ' +
       'come back immediately as an error. ' +
       'Minimal example: {"scope":"KUNDEN","domains":["shop.example.com"],"servers":[{"target":"10.0.0.12:3000"}],"healthcheck":true,"dnsDomains":"auto"}.',
     input: {
@@ -740,7 +740,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'list_certificates',
     title: 'List certificates',
     description:
-      'Certificates managed by acme.sh with their domains, renewal date and usedBy (target IDs). ' +
+      'Certificates issued by Strix with their domains, renewal date and usedBy (target IDs). ' +
       'usedBy empty means issued by hand or left over from a deleted target; createdAt null means the request was never issued. ' +
         'Certificates come and go with their targets; leftovers can be removed with delete_certificate, a pending request retried with reissue_certificate.',
     input: {},
@@ -752,7 +752,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_system_status',
     title: 'System status',
     description:
-      'Health of the whole installation in one call: HAProxy container (running, restarts), Docker, Strix version, acme.sh, ' +
+      'Health of the whole installation in one call: HAProxy container (running, restarts), Docker, Strix version, ' +
       'targets that are down or partially down, certificates expiring soon or overdue for renewal, recent and failed runs, ' +
       'available image updates. null means unknown, not zero.',
     input: {},
@@ -808,7 +808,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_updates',
     title: 'Updates overview',
     description:
-      'Update state of Strix and the components it ships: "strix" follows its registry tag; "haproxy" and "acme" ' +
+      'Update state of Strix and the components it ships: "strix" follows its registry tag; "haproxy" ' +
       'run in the version this Strix release bundles (tested beforehand) and never follow their own releases. ' +
       'Per component: currentVersion, latestVersion (for bundled components: the bundled version), updateAvailable ' +
       '(for "strix": a new image exists, null means unknown; for bundled components: it differs from the bundled version and Strix will align it), ' +
@@ -833,10 +833,10 @@ export const TOOLS: ToolDefinition[] = [
       'afterwards call get_update_run, the new container closes the run when it starts and then aligns the bundled components. ' +
       'Any other component: brings it to the version bundled with this Strix, only if get_updates shows relation "differs" (409 otherwise). ' +
       '"haproxy" checks the existing configuration with the bundled version first (nothing changes if it is rejected) and replaces the container; ' +
-      'the old one comes back if the new one does not start. Open connections drop. "acme" reinstalls acme.sh from the Strix image. ' +
+      'the old one comes back if the new one does not start. Open connections drop. ' +
       'Only one update runs at a time (409 otherwise). Returns { runId }.',
     input: {
-      component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy", "strix" or "acme".'),
+      component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy" or "strix".'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: async (args, ctx) => ({
@@ -994,7 +994,7 @@ export const TOOLS: ToolDefinition[] = [
       'Not possible here: the Strix address (moving it is a guided process in the web interface), the SMTP server and its password ' +
       '(whoever redirects the mail server receives password reset links), and the certificate source ' +
       '(use update_certificate_settings). Changing exposure changes how future certificates are requested, existing ones stay. ' +
-      'A new acmeEmail is registered with acme.sh; the result is in "acme". Example: {"notifyRecipients":["ops@example.com"]}.',
+      'A new acmeEmail is registered with the certificate authority; the result is in "acme". Example: {"notifyRecipients":["ops@example.com"]}.',
     input: {
       acmeEmail: z.string().nullable().optional().describe('Contact address for the ACME account (Let\'s Encrypt).'),
       exposure: z.enum(EXPOSURES as [string, ...string[]]).optional().describe('"internal" or "public".'),
@@ -1007,7 +1007,7 @@ export const TOOLS: ToolDefinition[] = [
       autoUpdate: z
         .boolean()
         .optional()
-        .describe('Whether Strix updates itself once a day at autoUpdateTime. HAProxy and acme.sh come with Strix and have no switch.'),
+        .describe('Whether Strix updates itself once a day at autoUpdateTime. HAProxy comes with Strix and has no switch.'),
       autoUpdateTime: z.string().optional().describe('Time for the automatic update, HH:MM. Differing bundled components are also aligned then.'),
       mailFrom: z.string().nullable().optional().describe('Sender address of notification mails.'),
       notifyRecipients: z.array(z.string()).optional().describe('Replace the list of recipients (max 20 addresses).'),
@@ -1020,7 +1020,7 @@ export const TOOLS: ToolDefinition[] = [
         .number()
         .int()
         .optional()
-        .describe('Seconds acme.sh waits after setting the DNS-01 record when the hook is dns_nsupdate or dns_infoblox (5 to 900).'),
+        .describe('Seconds to wait after setting the DNS-01 record when the hook is dns_nsupdate or dns_infoblox (5 to 900).'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     run: (args, ctx) => changeSettings(readServiceSettingsInput(args), auditActor(ctx.actor)),
@@ -1153,7 +1153,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'delete_certificate',
     title: 'Delete certificate',
     description:
-      'Removes a certificate managed by acme.sh (by its mainDomain from list_certificates): acme.sh forgets it, a deployed PEM file is deleted ' +
+      'Removes a certificate issued by Strix (by its mainDomain from list_certificates): Strix forgets it, a deployed PEM file is deleted ' +
       'and HAProxy reloads. Refused while a target still uses it or one of its domains is covered by it. ' +
       'Meant for leftovers: usedBy empty, or a request that was never issued. Uploaded certificates can only be removed in the web interface.',
     input: { mainDomain: z.string().describe('Main domain of the certificate, e.g. "*.example.com" or "old.example.com".') },
@@ -1165,12 +1165,12 @@ export const TOOLS: ToolDefinition[] = [
     name: 'reissue_certificate',
     title: 'Retry certificate request',
     description:
-      'Requests a certificate again that acme.sh knows but that was never issued (createdAt null in list_certificates), ' +
-      'typically a wildcard whose DNS challenge failed during setup. Only with its own domains; issued certificates are renewed by acme.sh itself (409). ' +
+      'Requests a certificate again that Strix knows but that was never issued (createdAt null in list_certificates), ' +
+      'typically a wildcard whose DNS challenge failed during setup. Only with its own domains; issued certificates are renewed by Strix itself (409). ' +
       'Returns { runId }; poll get_run, issuing can take up to 5 minutes.',
     input: {
       mainDomain: z.string().describe('Main domain of the pending request.'),
-      dnsHook: z.string().optional().describe('acme.sh DNS hook (from get_proxy dnsHooks). Only needed when more than one is set up.'),
+      dnsHook: z.string().optional().describe('DNS provider (from get_proxy dnsHooks). Only needed when more than one is set up.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     run: async (args, ctx) => started(await reissueCertificate(args, ctx.actor)),

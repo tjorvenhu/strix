@@ -37,7 +37,7 @@ interface SettingsRow {
   name: string;
   host: string;
   settings: GlobalSettings | null;
-  /** Die eingerichteten acme.sh-DNS-Hooks. Sie stehen hier, weil die Seite die
+  /** Die eingerichteten DNS-Anbieter. Sie stehen hier, weil die Seite die
    *  Zugangsdaten dafür setzt — geschrieben werden sie über eine eigene Route,
    *  gelesen kommen sie aus derselben Probe wie die Einstellungen. */
   dnsHooks: string[];

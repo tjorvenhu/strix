@@ -1,9 +1,9 @@
 /**
- * Name, Zeichen und Konsole eines DNS-Anbieters, für Oberfläche und Meldungen.
+ * Name, Zeichen und Konsole eines DNS-Anbieter, für Oberfläche und Meldungen.
  *
- * Die Angaben stehen genau einmal, bei den Zugangsdaten für acme.sh
+ * Die Angaben stehen genau einmal, bei den Zugangsdaten für Zertifikate
  * (`DNS_PROVIDERS` in `lib/haproxy/dns-credentials.ts`): es ist derselbe
- * Anbieter und derselbe Zugang, ob acme.sh damit eine Wildcard ausstellt oder
+ * Anbieter und derselbe Zugang, ob Strix damit eine Wildcard ausstellt oder
  * Strix damit Einträge schreibt. Diese Datei schlägt nur über den Hook nach.
  *
  * Ohne Import, der `lib/db` erreicht: der Dialog unter `/dns` lädt sie.
@@ -21,7 +21,7 @@ import { DNS_PROVIDER_IDS, hookForDnsProvider, type DnsProviderId } from './zone
 
 export interface DnsProviderInfo {
   id: DnsProviderId;
-  /** Der acme.sh-Hook desselben Anbieters, Schlüssel zu `DNS_PROVIDERS`. */
+  /** Die Kennung desselben Anbieters, Schlüssel zu `DNS_PROVIDERS`. */
   hook: string;
   label: string;
   /** Die Datei unter `public/providers/`. `null`: der Anbieter hat kein Zeichen. */
@@ -63,7 +63,7 @@ export const DNS_PROVIDER_INFOS: readonly DnsProviderInfo[] = DNS_PROVIDER_IDS.m
 /**
  * Der Zugang aus dem, was ein Formular schickt: der eine Token, oder die Felder
  * des Anbieters (`values`, nach Feldnamen). Dieselbe Prüfung wie für die
- * Zugangsdaten von acme.sh, damit unter „DNS" nichts durchgeht, was dort
+ * Zugangsdaten von Strix, damit unter „DNS" nichts durchgeht, was dort
  * abgelehnt würde. Zurück kommt der Zugang als Text oder die Meldung.
  */
 export function accessFromInput(

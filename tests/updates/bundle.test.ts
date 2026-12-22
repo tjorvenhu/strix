@@ -12,8 +12,7 @@ import {
 
 /**
  * Die Fassungen, die Strix mitbringt, stehen in `lib/updates/bundle.json`. Was
- * Compose bei der Installation holt und was das Dockerfile unter `/opt/acme.sh`
- * legt, muss dasselbe sein: sonst tauschte Strix gleich nach der Installation
+ * Compose bei der Installation holt, muss dasselbe sein: sonst tauschte Strix gleich nach der Installation
  * die Container, die Compose eben angelegt hat.
  */
 
@@ -23,7 +22,6 @@ const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 describe('bundle.json und die Stellen, die es kennen müssen', () => {
   it('nennt für jedes Abbild einen festen Tag, nie latest oder lts', () => {
     expect(versionFromReference(bundledImage('haproxy'))).not.toBeNull();
-    expect(bundledVersion('acme')).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('docker-compose.yml holt dieselben Abbilder', () => {
@@ -36,13 +34,6 @@ describe('bundle.json und die Stellen, die es kennen müssen', () => {
     const dev = read('docker-compose.dev.yml');
     expect(dev).toContain(`image: ${bundledImage('haproxy')}`);
     expect(read('scripts/verify/compose.yml')).toContain(`image: ${bundledImage('haproxy')}`);
-  });
-
-  it('das Dockerfile legt acme.sh in der Fassung aus bundle.json ab', () => {
-    const dockerfile = read('Dockerfile');
-    expect(dockerfile).toContain('COPY lib/updates/bundle.json');
-    expect(dockerfile).toContain(`require('/tmp/bundle.json').acme`);
-    expect(dockerfile).not.toMatch(/ACME_VERSION=master/);
   });
 
   it('gleicht in einer Reihenfolge an, in der HAProxy zuletzt kommt', () => {
@@ -91,19 +82,13 @@ describe('bundleRelation', () => {
   it('eine ältere oder unbekannte Fassung wird angeglichen', () => {
     expect(bundleRelation('haproxy', { reference: 'haproxy:lts', version: '3.2.1' })).toBe('differs');
     expect(bundleRelation('haproxy', { reference: 'haproxy:latest', version: null })).toBe('differs');
-    expect(bundleRelation('acme', { reference: null, version: '3.0.0' })).toBe('differs');
   });
 
   it('eine nachweislich neuere bleibt stehen', () => {
     expect(bundleRelation('haproxy', { reference: 'haproxy:lts', version: '99.0.0' })).toBe('newer');
-    expect(bundleRelation('acme', { reference: null, version: '99.0.0' })).toBe('newer');
   });
 
   it('ein Abbild aus einem anderen Repository bleibt stehen, auch wenn es älter ist', () => {
     expect(bundleRelation('haproxy', { reference: 'haproxytech/haproxy-debian:2.8', version: '2.8.1' })).toBe('foreign');
-  });
-
-  it('acme.sh in derselben Nummer ist dieselbe Fassung', () => {
-    expect(bundleRelation('acme', { reference: null, version: bundledVersion('acme') })).toBe('same');
   });
 });

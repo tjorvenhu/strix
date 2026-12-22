@@ -13,7 +13,7 @@ export async function GET() {
   }
 }
 
-/** Prüfung, Protokoll und Nachlauf bei acme.sh stehen in `lib/settings-actions.ts`. */
+/** Prüfung, Protokoll und Nachlauf bei Strix stehen in `lib/settings-actions.ts`. */
 export async function PATCH(request: Request) {
   try {
     await requireCsrf(request);

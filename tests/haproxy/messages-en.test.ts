@@ -113,7 +113,7 @@ describe('Meldungen des Reverse-Proxys über handleError', () => {
 
     request.acceptLanguage = 'en';
     expect(await errorOf(new ApiError(plan.message, 409))).toBe(
-      'The DNS hook "dns_hetznercloud" is not set up. Available: dns_cf.'
+      'The DNS provider Hetzner is not set up. Available: Cloudflare.'
     );
   });
 });

@@ -38,7 +38,7 @@ function healthy(patch: Partial<SystemOverview> = {}): SystemOverview {
     docker: { available: true, version: '29.0.0', error: null },
     haproxy: container('strix-haproxy'),
     strix: { version: '0.7.0', containerized: true, image: null, startedAt: null, nodeName: 'lb1' },
-    acme: { installed: true, version: '3.1.2', accountEmail: null, error: null },
+    acme: { ready: true, accountEmail: null },
     bootstrap: { status: 'ok', steps: [], finishedAt: null },
     scheduler: {
       started: true,
@@ -107,7 +107,7 @@ describe('judge', () => {
     const report = judge(overview, { backup: NO_BACKUP }, de, NOW);
     expect(report.status).toBe('warn');
     expect(report.checks.find((entry) => entry.id === 'targets')?.message).toBe(
-      '2 Ziele haben kein erreichbares Backend.'
+      '2 Ziele sind nicht erreichbar.'
     );
   });
 

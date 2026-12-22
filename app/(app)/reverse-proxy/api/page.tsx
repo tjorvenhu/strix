@@ -48,7 +48,7 @@ const ENDPOINTS: { method: string; path: string; what: string }[] = [
   {
     method: 'GET',
     path: '/proxies',
-    what: msgid('dieser Server als Liste mit einem Eintrag: Gruppen, Admin-IPs, DNS-Hooks, acmeReady'),
+    what: msgid('dieser Server als Liste mit einem Eintrag: Gruppen, Admin-IPs, DNS-Anbieter, acmeReady'),
   },
   { method: 'GET', path: '/services', what: msgid('Einträge, gefiltert über ?scope= ?domain=') },
   { method: 'POST', path: '/services', what: msgid('anlegen → { runId }') },
@@ -71,7 +71,7 @@ const ENDPOINTS: { method: string; path: string; what: string }[] = [
   { method: 'DELETE', path: '/scopes', what: msgid('Gruppe entfernen, nur wenn sie leer ist') },
   { method: 'GET', path: '/settings', what: msgid('Globale Einstellungen und die Admin-Adressliste') },
   { method: 'PATCH', path: '/settings', what: msgid('der einzige Teil-Patch der API') },
-  { method: 'GET', path: '/certificates', what: msgid('was acme.sh führt, samt „benutzt von“') },
+  { method: 'GET', path: '/certificates', what: msgid('ausgestellte Zertifikate, samt „benutzt von“') },
 ];
 
 /** Wann ein Key zuletzt benutzt wurde. Älter als ein Tag: das Datum. `null` heißt nie. */

@@ -224,10 +224,10 @@ export default function SetupPage() {
     </>
   );
 
-  // Bei „nur hochladen" stellt acme.sh ohnehin nichts aus.
+  // Bei „nur hochladen" stellt Strix ohnehin nichts aus.
   const acmeWarning = setup?.acmeReady === false && setup.certificateSource !== 'upload' && (
     <div className="alert alert-warning">
-      {t('acme.sh ist nicht eingerichtet. Solange das so ist, lassen sich keine Zertifikate ausstellen. Der Grund steht in der Übersicht.')}
+      {t('Zertifikate lassen sich gerade nicht ausstellen. Der Grund steht in der Übersicht.')}
     </div>
   );
 
@@ -706,7 +706,7 @@ function DnsStep({
                 {t('Strix speichert die Zugangsdaten verschlüsselt.')}
                 <InfoHint
                   text={t(
-                    'Mit den Zugangsdaten stellt acme.sh Zertifikate aus. Strix richtet damit auch die Zone unter „DNS“ ein und speichert sie dafür verschlüsselt.'
+                    'Mit den Zugangsdaten stellt Strix Zertifikate aus und verwaltet die DNS-Einträge Ihrer Ziele. Sie liegen verschlüsselt.'
                   )}
                 />
               </>
@@ -715,12 +715,12 @@ function DnsStep({
                 {t('Strix speichert den Token verschlüsselt.')}
                 <InfoHint
                   text={t(
-                    'Mit dem Token stellt acme.sh Zertifikate aus. Strix richtet damit auch die Zone unter „DNS“ ein und speichert ihn dafür verschlüsselt.'
+                    'Mit dem Token stellt Strix Zertifikate aus und verwaltet die DNS-Einträge Ihrer Ziele. Er liegt verschlüsselt.'
                   )}
                 />
               </>
             ) : (
-              t('Der Token geht an acme.sh und wird in Strix nicht gespeichert.')
+              t('Mit dem Token stellt Strix Zertifikate aus.')
             )}
             {provider.consoleUrl && (
               <>
@@ -924,7 +924,7 @@ function CertificatesStep({
               {t('Directory-URL')}
               <InfoHint
                 text={t(
-                  'Die Adresse, unter der der ACME-Server sein Verzeichnis anbietet. Bei step-ca etwa https://ca.example.org/acme/acme/directory. acme.sh muss sie über HTTPS mit einem Zertifikat erreichen, dem es vertraut.'
+                  'Die Adresse, unter der der ACME-Server sein Verzeichnis anbietet. Bei step-ca etwa https://ca.example.org/acme/acme/directory. Strix muss seinem Zertifikat vertrauen.'
                 )}
               />
             </label>
@@ -963,7 +963,7 @@ function CertificatesStep({
             <div className="auth-field">
               <label htmlFor="eab-hmac">
                 {t('EAB HMAC-Schlüssel')} {t('(optional)')}
-                <InfoHint text={t('Geht an acme.sh und wird in Strix nicht gespeichert.')} />
+                <InfoHint text={t('Wird nur zur Anmeldung benutzt und nicht gespeichert.')} />
               </label>
               <input
                 id="eab-hmac"
@@ -1167,7 +1167,7 @@ function AddressStep({
 }) {
   const { t } = useT();
   const internal = setup.exposure === 'internal';
-  /** Eine Wildcard stellt nur acme.sh über einen DNS-Anbieter aus. */
+  /** Eine Wildcard stellt nur Strix über einen DNS-Anbieter aus. */
   const dnsReady = wildcardPossible(setup, certificateFactsOf(setup));
 
   const [domainDraft, setDomainDraft] = useState(setup.domain ?? '');

@@ -91,7 +91,7 @@ interface RunOptions {
   input?: CreateServiceInput;
   /**
    * Wie die Challenge beantwortet wird: die Art der Installation und der
-   * gewählte acme.sh-DNS-Hook (`challenge.ts`). Pflicht bei allem, was ein
+   * gewählte DNS-Anbieter (`challenge.ts`). Pflicht bei allem, was ein
    * Zertifikat ausstellen kann: Anlegen, Ändern, `certificate`.
    *
    * Die Route löst die Art aus den Einstellungen auf und gibt sie mit, hier
@@ -100,7 +100,7 @@ interface RunOptions {
    * Bewusst NICHT Teil von `CreateServiceInput`: der Hook steht in keiner Zeile
    * von `haproxy.cfg` und käme deshalb beim Zurücklesen nicht wieder mit. Ein Feld
    * darin wäre eines, das `toCreateInput` erfinden müsste. Er ist ein Parameter
-   * des Vorgangs und keine Eigenschaft des Dienstes — die Zone merkt sich acme.sh
+   * des Vorgangs und keine Eigenschaft des Dienstes — die Zone merkt sich Strix
    * ohnehin selbst, für jede spätere Erneuerung.
    */
   challenge?: ChallengeChoice;
@@ -342,7 +342,7 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
    * nie einen Eintrag angefasst.
    */
   let prefix: ProvisionStep[] = [];
-  /** Was zuletzt in der Zeile stand. Wirft der Vorgang (etwa acme.sh nach fünf
+  /** Was zuletzt in der Zeile stand. Wirft der Vorgang (etwa Strix nach fünf
    *  Minuten), bleiben diese Schritte samt Ausgabe stehen, statt zu verschwinden. */
   let reported: ProvisionStep[] = [];
 
@@ -556,7 +556,7 @@ export function parseSteps(raw: string | null): ProvisionStep[] {
  * Seite je einmal.
  *
  * `t` übersetzt Beschriftung und Detail, wo sie als `msgid` entstanden sind.
- * Texte mit eingesetzten Werten und Ausgaben von HAProxy oder acme.sh stehen
+ * Texte mit eingesetzten Werten und Ausgaben von HAProxy stehen
  * nicht im Wörterbuch und bleiben, wie sie sind (docs/i18n.md).
  */
 export function stepsAsLog(steps: ProvisionStep[], t: (text: string) => string = (text) => text): string {

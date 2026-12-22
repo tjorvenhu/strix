@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     // Das erste Konto bekommt die Benachrichtigungen, bis jemand die Empfänger
     // ändert. Verschickt wird erst, wenn ein SMTP-Konto eingerichtet ist.
     const settings = await updateSettings({
-      // Die Adresse des Kontos nur, wenn sie auch für acme.sh taugt. Sonst bleibt
+      // Die Adresse des Kontos nur, wenn sie auch für Strix taugt. Sonst bleibt
       // der Kontakt leer und lässt sich unter Allgemein nachtragen.
       acmeEmail: acmeEmail || (validateAcmeEmail(user.email) ? user.email : null),
       setupStatus: 'open',
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
       userEmail: user.email,
       action: 'setup_completed',
       ip,
-      details: acme.ok ? undefined : `acme.sh nicht eingerichtet: ${acme.detail}`,
+      details: acme.ok ? undefined : `Zertifikate nicht eingerichtet: ${acme.detail}`,
     });
 
     const response = ok({ csrfToken: signIn ? csrfFor(signIn.response.token) : null, acme });

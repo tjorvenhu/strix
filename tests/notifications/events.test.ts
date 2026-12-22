@@ -97,8 +97,8 @@ describe('eventSubject', () => {
       triggeredBy: null,
     });
     expect(eventSubject(completed('a'))).not.toBe(eventSubject(completed('b')));
-    expect(eventSubject({ type: 'update_failed', component: 'acme', fromVersion: null, error: 'x', triggeredBy: null })).toBe(
-      'acme'
+    expect(eventSubject({ type: 'update_failed', component: 'haproxy', fromVersion: null, error: 'x', triggeredBy: null })).toBe(
+      'haproxy'
     );
   });
 });

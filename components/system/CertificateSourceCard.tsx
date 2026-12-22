@@ -20,9 +20,9 @@ import type { CertificateSource } from '@/lib/types';
  * Server) oder nur hochgeladen. Dieselbe Frage wie im Assistenten, gespeichert
  * über `/api/settings/certificates`.
  *
- * Ein eigener Server wird erst übernommen, wenn acme.sh ein Konto bei ihm
+ * Ein eigener Server wird erst übernommen, wenn Strix ein Konto bei ihm
  * angemeldet hat; bis dahin bleibt der bisherige. Der EAB-Schlüssel steht nur
- * im Feld, bis gespeichert ist, und kommt nie zurück: acme.sh hält ihn.
+ * im Feld, bis gespeichert ist, und kommt nie zurück: Strix hält ihn.
  */
 
 type Server = 'letsencrypt' | 'custom';
@@ -70,7 +70,7 @@ export default function CertificateSourceCard({
       const confirmed = await confirm({
         title: t('Nur noch hochgeladene Zertifikate?'),
         message: t(
-          'Strix beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate von acme.sh werden weiter erneuert.'
+          'Strix beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate werden weiter erneuert.'
         ),
         confirmLabel: t('Umstellen'),
         variant: 'warning',
@@ -100,7 +100,7 @@ export default function CertificateSourceCard({
       notify({
         variant: 'success',
         message: body.data.registered
-          ? t('Gespeichert. acme.sh hat ein Konto beim ACME-Server angemeldet.')
+          ? t('Gespeichert. Das Konto beim ACME-Server ist angemeldet.')
           : t('Gespeichert. Es gilt für neue Zertifikate.'),
       });
     } catch (err: unknown) {
@@ -121,7 +121,7 @@ export default function CertificateSourceCard({
           <h2 className="card-title">
             <ShieldCheck size={17} strokeWidth={1.5} />
             {t('Herkunft')}
-            <InfoHint text={t( 'acme.sh merkt sich den Server je Zertifikat. Ein Wechsel gilt für neue Zertifikate, bestehende werden weiter beim bisherigen Server erneuert.' )} />
+            <InfoHint text={t( 'Ein Wechsel gilt für neue Zertifikate. Bestehende werden weiter beim bisherigen Server erneuert.' )} />
           </h2>
           <p className="card-subtitle">{t('Woher neue Zertifikate kommen: über ACME oder hochgeladen.')}</p>
         </div>
@@ -141,7 +141,7 @@ export default function CertificateSourceCard({
             <ShieldCheck size={18} strokeWidth={1.5} />
             <span className="strix-choice-text">
               <strong>{t('Über ACME ausstellen')}</strong>
-              <span>{t('Strix beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.')}</span>
+              <span>{t('Strix beantragt Zertifikate selbst und erneuert sie vor dem Ablauf.')}</span>
             </span>
           </button>
           <button
@@ -188,7 +188,7 @@ export default function CertificateSourceCard({
                     {t('Directory-URL')}
                     <InfoHint
                       text={t(
-                        'Die Adresse, unter der der ACME-Server sein Verzeichnis anbietet. Bei step-ca etwa https://ca.example.org/acme/acme/directory. acme.sh muss sie über HTTPS mit einem Zertifikat erreichen, dem es vertraut.'
+                        'Die Adresse, unter der der ACME-Server sein Verzeichnis anbietet. Bei step-ca etwa https://ca.example.org/acme/acme/directory. Strix muss seinem Zertifikat vertrauen.'
                       )}
                     />
                   </label>
@@ -230,7 +230,7 @@ export default function CertificateSourceCard({
                   <div className="form-group">
                     <label className="form-label" htmlFor="acme-eab-hmac">
                       {t('EAB HMAC-Schlüssel (optional)')}
-                      <InfoHint text={t('Geht an acme.sh und wird in Strix nicht gespeichert.')} />
+                      <InfoHint text={t('Wird nur zur Anmeldung benutzt und nicht gespeichert.')} />
                     </label>
                     <input
                       id="acme-eab-hmac"
@@ -251,7 +251,7 @@ export default function CertificateSourceCard({
                       {t('Dieser ACME-Server erreicht Strix über HTTP (Port 80)')}
                       <InfoHint
                         text={t(
-                          'Wirkt nur in einer internen Installation: dann geht jedes Zertifikat über HTTP-01 statt über DNS, typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS.'
+                          'Nur für interne Installationen, typisch bei einer eigenen CA im selben Netz: dann braucht es keinen DNS-Anbieter. Wildcards schon.'
                         )}
                       />
                     </span>

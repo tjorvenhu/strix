@@ -662,9 +662,9 @@ function ScopeView({ slug }: { slug: string }) {
     kindFilter && kindFilter !== 'stream'
       ? []
       : streamEntries.filter(({ stream }) => matchesStreamSearch(stream, search));
-  /* Für einen Dienst braucht es acme.sh (ohne Zertifikat scheitert `haproxy -c`),
+  /* Für einen Dienst braucht es ein Zertifikat (ohne Zertifikat scheitert `haproxy -c`),
    * für eine TCP-Weiterleitung nicht. Deshalb zwei Zahlen und nicht eine: ohne
-   * acme.sh lässt sich ein Port trotzdem durchreichen, und die Auswahl soll das
+   * Strix lässt sich ein Port trotzdem durchreichen, und die Auswahl soll das
    * sagen, statt den ganzen Knopf wegzunehmen. */
   const usable = proxies.filter((p) => !p.error && p.acmeReady);
   const reachable = proxies.filter((p) => !p.error);
@@ -940,7 +940,7 @@ function ScopeView({ slug }: { slug: string }) {
         />
       )}
 
-      {/* Ohne acme.sh bleibt nur die Auswahl: sie sagt, was trotzdem geht. */}
+      {/* Lassen sich keine Zertifikate ausstellen, bleibt nur die Auswahl: sie sagt, was trotzdem geht. */}
       {(kindDialog || (dialog && !dialog.edit && page && usable.length === 0)) && (
         <TargetKindDialog
           onClose={() => {
@@ -950,15 +950,15 @@ function ScopeView({ slug }: { slug: string }) {
           onPick={(pick: TargetKind) => {
             setKindDialog(false);
             setDialog(null);
-            /* Ein Dienst braucht acme.sh, eine TCP-Weiterleitung nicht. Die
+            /* Ein Dienst braucht ein Zertifikat, eine TCP-Weiterleitung nicht. Die
                Auswahl bleibt deshalb vollständig, und die Meldung kommt erst
                hier: eine ausgegraute Karte sagte nicht, woran es liegt. */
             if (pick !== 'stream' && usable.length === 0) {
               notify({
                 variant: 'warning',
-                title: t('acme.sh ist nicht eingerichtet'),
+                title: t('Zertifikate sind nicht eingerichtet'),
                 message: t(
-                  'Für einen Eintrag mit Domain braucht es ein Zertifikat. Strix richtet acme.sh beim Start selbst ein, der Zustand steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.'
+                  'Für einen Eintrag mit Domain braucht es ein Zertifikat, und die lassen sich gerade nicht ausstellen. Der Grund steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.'
                 ),
                 action: { label: t('Übersicht'), onClick: () => router.push('/dashboard') },
               });

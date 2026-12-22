@@ -253,7 +253,7 @@ if out=$($CTL restore-db "$NEW/database.sql" 2>&1); then db=1; note ok database;
 
 # 4. Die Dateien tauschen.
 if swap_in "$H"; then sw_h=1; else fail files "HAProxy: der Tausch in $H ist gescheitert."; fi
-if swap_in "$A"; then sw_a=1; else fail files "acme.sh: der Tausch in $A ist gescheitert."; fi
+if swap_in "$A"; then sw_a=1; else fail files "Zertifikate: der Tausch in $A ist gescheitert."; fi
 if swap_secrets; then sw_s=1; else fail files "secrets.json ließ sich nicht tauschen."; fi
 note ok files
 

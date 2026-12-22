@@ -17,12 +17,13 @@ import {
   type DnsProvider,
 } from '@/lib/haproxy/dns-credentials';
 import { useMountedLoad } from '@/components/useMountedLoad';
+import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
 
 /** Was die Karte aus `/api/haproxy/settings` braucht. */
 interface SettingsRow {
   $id: string;
-  /** Die acme.sh-DNS-Hooks, die eingerichtet sind. Der Token selbst kommt nie zurück. */
+  /** Die DNS-Anbieter, die eingerichtet sind. Der Token selbst kommt nie zurück. */
   dnsHooks: string[];
   error: string | null;
 }
@@ -31,14 +32,14 @@ interface SettingsRow {
 const OWN_SERVERS = ['dns_nsupdate', 'dns_infoblox'];
 
 /**
- * Die Zugangsdaten, mit denen acme.sh die TXT-Einträge für DNS-01 setzt. Steht
+ * Die Zugangsdaten, mit denen Strix die TXT-Einträge für DNS-01 setzt. Steht
  * unter „Zertifikate, Ausstellung“: dort entscheidet sich, ob sie gebraucht werden.
  */
 export default function AcmeCredentialsCard() {
   const { apiFetch, session } = useApp();
   const { notify } = useToast();
   const confirm = useConfirm();
-  const { t, rich } = useT();
+  const { t } = useT();
   const ownServers = session.features?.dnsServers === true;
 
   const [rows, setRows] = useState<SettingsRow[]>([]);
@@ -164,7 +165,7 @@ export default function AcmeCredentialsCard() {
         title: provider.label,
         message: active
           ? t('Zugangsdaten abgelegt. Wildcard-Zertifikate lassen sich ab jetzt ausstellen, auch für neue Domains derselben Zone.')
-          : t('Die Datei wurde geschrieben, acme.sh erkennt daraus aber keinen Hook. Stehen die Zugangsdaten unter dem erwarteten Namen?'),
+          : t('Gespeichert, aber die Angaben sind unvollständig. Bitte prüfen Sie sie noch einmal.'),
       });
     } catch (err: unknown) {
       notify({
@@ -181,7 +182,7 @@ export default function AcmeCredentialsCard() {
     const ok = await confirm({
       title: t('{provider}-Zugangsdaten entfernen?', { provider: provider.label }),
       message: t(
-        'Die Zugangsdaten werden aus der acme.sh-Konfiguration gestrichen. Bestehende Zertifikate bleiben, aber ihre automatische Erneuerung über DNS scheitert ab dann, und eine neue Wildcard lässt sich nicht mehr ausstellen.'
+        'Die Zugangsdaten werden entfernt. Bestehende Zertifikate bleiben, lassen sich aber über diesen Anbieter nicht mehr erneuern.'
       ),
       confirmLabel: t('Entfernen'),
       variant: 'danger',
@@ -229,12 +230,12 @@ export default function AcmeCredentialsCard() {
             <KeyRound size={17} />
           </span>
           <div>
-            <div className="form-section-title">{t('DNS-Zugangsdaten für Wildcards')}</div>
+            <div className="form-section-title">
+              {t('DNS-Zugangsdaten für Wildcards')}
+              <InfoHint text={t('Für Wildcards und in internen Installationen beweist Strix über einen DNS-Eintrag, dass die Domain Ihnen gehört. Dafür braucht es diesen Zugang, auch bei jeder Erneuerung. Anzeigen lässt er sich danach nicht mehr.')} />
+            </div>
             <div className="form-section-sub">
-              {rich(
-                'Eine Wildcard gibt es nur über DNS-01, und eine interne Installation stellt jedes Zertifikat so aus. Die Zugangsdaten liegen in der Konfiguration von {acme} und werden dort für jede Erneuerung wiederverwendet. Anzeigen lassen sie sich danach nicht mehr.',
-                { acme: <code>acme.sh</code> }
-              )}
+              {t('Damit beweist Strix, dass eine Domain Ihnen gehört.')}
             </div>
           </div>
         </div>

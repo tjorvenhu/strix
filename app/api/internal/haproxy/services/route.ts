@@ -61,8 +61,8 @@ export async function GET(request: Request) {
  * `status` nicht mehr `running` ist.
  *
  * Was sich ohne Schreibvorgang beantworten lässt, bleibt trotzdem synchron und
- * kommt als Fehler zurück: belegte Dienst-ID, fremde Domain, fehlendes acme.sh,
- * Wildcard ohne DNS-Hook. Ein Aufruf, der mit einer Lauf-ID antwortet und eine
+ * kommt als Fehler zurück: belegte Dienst-ID, fremde Domain, fehlender Zertifikatsordner,
+ * Wildcard ohne DNS-Anbieter. Ein Aufruf, der mit einer Lauf-ID antwortet und eine
  * Minute später „Dienst-ID bereits vergeben" in die Historie schreibt, zwingt
  * die Pipeline, den Fehlerfall aus einem Protokolltext zu lesen.
  */

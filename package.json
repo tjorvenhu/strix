@@ -24,6 +24,7 @@
     "haproxy:verify-access": "tsx scripts/verify-access.ts",
     "haproxy:verify-config": "tsx scripts/verify-config.ts",
     "sync:verify": "tsx scripts/verify-sync.ts",
+    "acme:verify": "tsx scripts/verify-acme.ts",
     "dns:verify": "tsx scripts/verify-dns.ts",
     "bundle": "tsx scripts/bundle.ts",
     "i18n:report": "tsx scripts/i18n-report.ts",

@@ -75,7 +75,7 @@ export const SETUP_STEPS: readonly Exclude<SetupStep, 'done'>[] = [
 
 export interface SetupFacts {
   hasAccount: boolean;
-  /** Die bei acme.sh eingerichteten DNS-Hooks. `null` heißt unbekannt (HAProxy antwortet nicht). */
+  /** Die eingerichteten DNS-Anbieter. `null` heißt unbekannt (HAProxy antwortet nicht). */
   dnsHooks: string[] | null;
   /** Was in den Einstellungen zu den Zertifikaten steht. Fehlt es, die Vorgabe: Let's Encrypt. */
   certificates?: CertificateFacts;
@@ -120,7 +120,7 @@ export function certificatePathOpen(
   return state.exposure === 'public' || state.dns === 'configured' || facts.httpReachable;
 }
 
-/** Eine Wildcard stellt nur acme.sh über einen DNS-Anbieter aus. Hochgeladen wird, was das Zertifikat abdeckt. */
+/** Eine Wildcard stellt nur Strix über einen DNS-Anbieter aus. Hochgeladen wird, was das Zertifikat abdeckt. */
 export function wildcardPossible(state: Pick<SetupChoices, 'dns'>, facts: CertificateFacts): boolean {
   return state.dns === 'configured' && facts.source === 'acme';
 }
@@ -158,7 +158,7 @@ export function setupPath(
  * Der erste Schritt, der noch nicht beantwortet ist.
  *
  * Eine Antwort zählt nur, solange sie zur Lage passt: ein gewählter Anbieter nur, solange
- * sein Hook bei acme.sh noch eingerichtet ist, eine übersprungene Adresse nur öffentlich.
+ * sein DNS-Anbieter noch eingerichtet ist, eine übersprungene Adresse nur öffentlich.
  * Sind die Hooks unbekannt, wird die gespeicherte Antwort geglaubt: das Ausführen prüft
  * sie ohnehin noch einmal.
  */

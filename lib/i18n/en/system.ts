@@ -102,7 +102,8 @@ export const system: Dictionary = {
   "Bitte den Benutzer der Appliance angeben.": "Please enter the user of the appliance.",
   "Der Benutzer besteht aus Buchstaben, Ziffern und . _ @ -": "The user consists of letters, digits and . _ @ -",
   "Bitte das Passwort des Benutzers angeben.": "Please enter the password of the user.",
-  "Das Passwort enthält ein Zeichen, das acme.sh nicht ablegen kann. Erlaubt sind Buchstaben, Ziffern und Sonderzeichen ohne Leerzeichen, Apostroph, Backslash und Umlaute.": "The password contains a character acme.sh cannot store. Allowed are letters, digits and special characters without spaces, apostrophes, backslashes and umlauts.",
+  'Das Passwort enthält ein Zeichen, das hier nicht geht. Erlaubt sind Buchstaben, Ziffern und Sonderzeichen ohne Leerzeichen, Apostroph, Backslash und Umlaute.':
+    'The password contains a character that is not possible here. Allowed are letters, digits and special characters without spaces, apostrophes, backslashes and umlauts.',
   "Die DNS-View besteht aus Buchstaben, Ziffern, Leerzeichen und . _ -": "The DNS view consists of letters, digits, spaces and . _ -",
   "Die Fassung der WAPI hat die Form 2.2.2.": "The WAPI version has the form 2.2.2.",
   "Das CA-Zertifikat ist kein PEM: erwartet werden ein oder mehrere Blöcke BEGIN CERTIFICATE.": "The CA certificate is not PEM: one or more BEGIN CERTIFICATE blocks are expected.",
@@ -203,7 +204,6 @@ export const system: Dictionary = {
   'Ein anderes Programm belegt Port 80 oder 443 dieses Servers. Meist ist es ein zweiter Webserver (Caddy, nginx, Apache), der mit dem Server startet. Auf dem Server zeigt ihn der Befehl ss -ltnp. Ist er abgeschaltet, startet HAProxy von selbst.':
     'Another program is using port 80 or 443 of this server. Usually it is a second web server (Caddy, nginx, Apache) that starts with the server. On the server the command ss -ltnp shows it. Once it is switched off, HAProxy starts by itself.',
   "Die letzte Erneuerung der Zertifikate meldet einen Fehler.": "The last certificate renewal reported an error.",
-  "Lauf vom {date}. acme.sh versucht es beim nächsten täglichen Lauf erneut.": "Run of {date}. acme.sh tries again on the next daily run.",
   'Ein Ziel antwortet nicht.':
     'One target is not responding.',
   '{count} Ziele antworten nicht.':
@@ -227,13 +227,11 @@ export const system: Dictionary = {
   "Läuft morgen ab": "Expires tomorrow",
   "Läuft in {days} Tagen ab": "Expires in {days} days",
   "Unbekannt. {reason}": "Unknown. {reason}",
-  "acme.sh war nicht zu fragen.": "acme.sh could not be queried.",
   "Noch kein Zertifikat. Das erste entsteht mit dem ersten Ziel.": "No certificate yet. The first one is created with the first target.",
   "Ein Zertifikat. Es läuft in den nächsten {days} Tagen nicht ab.": "One certificate. It does not expire in the next {days} days.",
   "{count} Zertifikate. Keines läuft in den nächsten {days} Tagen ab.": "{count} certificates. None expires in the next {days} days.",
   "Ein Zertifikat.": "One certificate.",
   "{count} Zertifikate.": "{count} certificates.",
-  "Hier steht, was in den nächsten {days} Tagen abläuft oder was acme.sh schon hätte erneuern sollen. Das Ablaufdatum stammt aus der Datei, die HAProxy lädt.": "This lists what expires in the next {days} days or what acme.sh should already have renewed. The expiration date comes from the file HAProxy loads.",
   "Alle": "All",
   "Gültig bis {date}": "Valid until {date}",
   "Ablaufdatum nicht lesbar": "Expiration date unreadable",
@@ -289,7 +287,6 @@ export const system: Dictionary = {
   "HAProxy neu starten?": "Restart HAProxy?",
   "Alle offenen Verbindungen werden getrennt. HAProxy ist für wenige Sekunden nicht erreichbar. Läuft diese Oberfläche über HAProxy, bricht auch sie kurz ab.": "All open connections will be closed. HAProxy is unreachable for a few seconds. If this interface runs through HAProxy, it is briefly interrupted too.",
   "HAProxy auf {node}. Stand {time}.": "HAProxy on {node}. As of {time}.",
-  "Zustand von HAProxy, Strix und acme.sh.": "Status of HAProxy, Strix, and acme.sh.",
   "Aktualisieren": "Refresh",
   "Ziel anlegen": "Create target",
   "Die Angaben sind nicht aktuell: {error}": "This information is out of date: {error}",
@@ -319,10 +316,6 @@ export const system: Dictionary = {
   "HAProxy neu starten": "Restart HAProxy",
   "Abbild unbekannt": "Image unknown",
   "Läuft ohne Container": "Running without a container",
-  "Konto: {email}": "Account: {email}",
-  "Keine Adresse für das Konto hinterlegt": "No address set for the account",
-  "Nicht installiert": "Not installed",
-  "Läuft bei Bedarf": "Runs on demand",
   "Betrieb": "Operation",
   "Version {version}": "Version {version}",
   "Nicht erreichbar": "Unreachable",
@@ -331,7 +324,6 @@ export const system: Dictionary = {
   "Fehler": "Error",
   "Noch keine Runde": "No round yet",
   "Erneuerung": "Renewal",
-  "acme.sh erneuert fällige Zertifikate einmal am Tag um 03:17 Uhr. Die Angabe gilt seit dem letzten Start von Strix.": "acme.sh renews due certificates once a day at 3:17 AM. This applies since the last start of Strix.",
   "{ago}, ohne Fehler": "{ago}, no errors",
   "{ago}, mit Fehler": "{ago}, with an error",
   "Noch kein Lauf": "No run yet",
@@ -364,7 +356,6 @@ export const system: Dictionary = {
   "Docker meldet einen Fehler: {detail}": "Docker reports an error: {detail}",
   "Unbekannte Aktion.": "Unknown action.",
   "Die HAProxy-Konfiguration ist nicht lesbar.": "The HAProxy configuration cannot be read.",
-  "acme.sh oder das Zertifikatsverzeichnis fehlt.": "acme.sh or the certificate directory is missing.",
 
   // Updates: `app/(app)/updates`, `components/system`, `lib/updates`, `app/api/updates`
   'Jetzt prüfen': 'Check now',
@@ -389,7 +380,6 @@ export const system: Dictionary = {
   'Wird aktualisiert': 'Updating',
   'Prüfung steht aus': 'Check pending',
   'Wird geprüft': 'Checking',
-  'Stellt die Zertifikate aus': 'Issues the certificates',
   'Version unbekannt': 'Version unknown',
   'Verfügbar': 'Available',
   'Seit dem letzten Lauf nicht geprüft': 'Not checked since the last run',
@@ -421,14 +411,12 @@ export const system: Dictionary = {
   'Altes Abbild entfernen': 'Remove old image',
   'Übergabe': 'Handover',
   'Neuer Container': 'New container',
-  'acme.sh aktualisieren': 'Update acme.sh',
   'Die neue Fassung nimmt die Konfiguration an.': 'The new version accepts the configuration.',
   'Die neue Fassung von HAProxy lehnt die vorhandene Konfiguration ab. Es wurde nichts geändert.': 'The new HAProxy version rejects the existing configuration. Nothing was changed.',
   'Der neue Container ist nicht gestartet. Der bisherige läuft wieder.': 'The new container did not start. The previous one is running again.',
   'Bleibt liegen, es wird noch benutzt.': 'Kept, it is still in use.',
   'Strix läuft nicht in einem Container.': 'Strix is not running in a container.',
   'Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. Strix ist gleich wieder da.': 'A helper from the new image is now replacing the container. Strix will be back shortly.',
-  'acme.sh ließ sich nicht aktualisieren.': 'acme.sh could not be updated.',
   'Der Lauf nennt keinen Grund.': 'The run gives no reason.',
   'Es läuft schon ein Update. Bitte warten, bis es fertig ist.': 'An update is already running. Please wait until it is finished.',
   'Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.':
@@ -441,7 +429,6 @@ export const system: Dictionary = {
   'Strix wurde während des Updates neu gestartet. Der Zustand steht unter „Updates“.': 'Strix was restarted during the update. The status is under “Updates”.',
   'Das Abbild ist auf einen Digest festgelegt. Ein Update gibt es dann nur von Hand.': 'The image is pinned to a digest. Updates are then manual only.',
   'Das Abbild ist lokal gebaut und stammt aus keiner Registry.': 'The image was built locally and does not come from a registry.',
-  'acme.sh ist nicht installiert.': 'acme.sh is not installed.',
   // Fenster der Läufe: `components/runs/`
   'Diesen Lauf gibt es nicht.': 'This run does not exist.',
   'Fehlgeschlagen bei: {step}': 'Failed at: {step}',
@@ -594,8 +581,8 @@ export const system: Dictionary = {
   'Fassung von Strix': 'Strix version',
   'Unbekannt. Ältere Sicherungen nennen ihre Fassung nicht.': 'Unknown. Older backups do not state their version.',
   'Enthalten': 'Contents',
-  'Datenbank ({size}), Schlüssel, HAProxy mit {files} Dateien und {certs} Zertifikaten, acme.sh mit {acme} Dateien.':
-    'Database ({size}), key, HAProxy with {files} files and {certs} certificates, acme.sh with {acme} files.',
+  'Datenbank ({size}), Schlüssel, HAProxy mit {files} Dateien und {certs} Zertifikaten, dazu {acme} Dateien für die Erneuerung.':
+    'Database ({size}), keys, HAProxy with {files} files and {certs} certificates, plus {acme} files for renewal.',
   'Ihr Passwort': 'Your password',
   'Die Liste stammt aus einem früheren Ordner.': 'The list comes from an earlier folder.',
   'Ein Archiv lässt sich auch hochladen, etwa von einem anderen Server.': 'You can also upload an archive, for example from another server.',
@@ -702,7 +689,8 @@ export const system: Dictionary = {
   'Adresse entfernen': 'Remove address',
   'Strix gilt als erreichbar unter {url}.': 'Strix is now considered reachable at {url}.',
   'Die Adresse ist entfernt. Mails enthalten keinen Link in die Oberfläche.': 'The address is removed. Emails contain no link to the interface.',
-  'Gespeichert, aber nicht bei acme.sh angekommen': 'Saved, but not applied in acme.sh',
+  'Gespeichert, aber das Konto ist nicht angemeldet':
+    'Saved, but the account is not registered',
   "Die Adresse für Let's Encrypt ist gespeichert.": "The address for Let's Encrypt is saved.",
   'Auf „Nur im eigenen Netz“ umstellen?': 'Switch to “Only on your own network”?',
   'Auf „Aus dem Internet erreichbar“ umstellen?': 'Switch to “Reachable from the internet”?',
@@ -788,37 +776,42 @@ export const system: Dictionary = {
   "Jedes neue Zertifikat wird danach über den DNS-Anbieter ausgestellt, außer ein eigener ACME-Server erreicht Strix über Port 80 oder Zertifikate werden hochgeladen. Ohne einen dieser Wege lässt sich kein Ziel mehr anlegen. Bestehende Zertifikate behalten ihre Methode, auch bei der Erneuerung.": "Every new certificate will then be issued through the DNS provider, unless your own ACME server reaches Strix on port 80 or certificates are uploaded. Without one of these ways, no new target can be created. Existing certificates keep their method, including on renewal.",
   "Eigener ACME-Server": "Own ACME server",
    "Directory-URL": "Directory URL",
-  "Die Adresse, unter der der ACME-Server sein Verzeichnis anbietet. Bei step-ca etwa https://ca.example.org/acme/acme/directory. acme.sh muss sie über HTTPS mit einem Zertifikat erreichen, dem es vertraut.": "The address at which the ACME server offers its directory. For step-ca, for example https://ca.example.org/acme/acme/directory. acme.sh must reach it over HTTPS with a certificate it trusts.",
+  'Die Adresse, unter der der ACME-Server sein Verzeichnis anbietet. Bei step-ca etwa https://ca.example.org/acme/acme/directory. Strix muss seinem Zertifikat vertrauen.':
+    'The address where the ACME server offers its directory. For step-ca, for example https://ca.example.org/acme/acme/directory. Strix has to trust its certificate.',
   "EAB Key-ID": "EAB key ID",
   "EAB Key-ID (optional)": "EAB key ID (optional)",
   "External Account Binding: nur nötig, wenn die CA es verlangt. Sie zeigt Key-ID und HMAC-Schlüssel beim Anlegen des Zugangs an.": "External Account Binding: only needed if the CA requires it. The CA shows the key ID and HMAC key when you create the access.",
   "EAB HMAC-Schlüssel": "EAB HMAC key",
   "EAB HMAC-Schlüssel (optional)": "EAB HMAC key (optional)",
-  "Geht an acme.sh und wird in Strix nicht gespeichert.": "Goes to acme.sh and is not stored in Strix.",
+  'Wird nur zur Anmeldung benutzt und nicht gespeichert.':
+    'Only used to register and not stored.',
   "Dieser ACME-Server erreicht Strix über HTTP (Port 80)": "This ACME server reaches Strix over HTTP (port 80)",
   "ACME-Server": "ACME server",
   "Nur noch hochgeladene Zertifikate?": "Only uploaded certificates from now on?",
-  "Strix beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate von acme.sh werden weiter erneuert.": "Strix will then request no more certificates. A new target can only be created if one is already uploaded for its domains. Existing certificates from acme.sh keep being renewed.",
-  "Gespeichert. acme.sh hat ein Konto beim ACME-Server angemeldet.": "Saved. acme.sh registered an account with the ACME server.",
+  'Strix beantragt danach kein Zertifikat mehr. Ein neues Ziel lässt sich nur anlegen, wenn für seine Domains schon eins hochgeladen ist. Bestehende Zertifikate werden weiter erneuert.':
+    'Strix no longer requests certificates after this. A new target can only be created if one is already uploaded for its domains. Existing certificates keep being renewed.',
+  'Gespeichert. Das Konto beim ACME-Server ist angemeldet.':
+    'Saved. The account at the ACME server is registered.',
   "Gespeichert. Es gilt für neue Zertifikate.": "Saved. It applies to new certificates.",
   "Woher neue Zertifikate kommen: über ACME oder hochgeladen.": "Where new certificates come from: through ACME or uploaded.",
   "Über ACME ausstellen": "Issue through ACME",
-  "Strix beantragt Zertifikate selbst über acme.sh und erneuert sie vor dem Ablauf.": "Strix requests certificates itself through acme.sh and renews them before they expire.",
+  'Strix beantragt Zertifikate selbst und erneuert sie vor dem Ablauf.':
+    'Strix requests certificates itself and renews them before they expire.',
   "Nur hochladen": "Upload only",
   "Strix beantragt nie selbst. Zertifikate laden Sie im ersten Reiter hoch.": "Strix never requests anything itself. You upload certificates in the first tab.",
-  "Wirkt nur in einer internen Installation: dann geht jedes Zertifikat über HTTP-01 statt über DNS, typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS.": "Only has an effect in an internal installation: every certificate then goes over HTTP-01 instead of DNS, typical for a CA in the same network. Wildcards still need DNS.",
-  "acme.sh merkt sich den Server je Zertifikat. Ein Wechsel gilt für neue Zertifikate, bestehende werden weiter beim bisherigen Server erneuert.": "acme.sh remembers the server for each certificate. A change applies to new certificates; existing ones keep being renewed at the previous server.",
+  'Nur für interne Installationen, typisch bei einer eigenen CA im selben Netz: dann braucht es keinen DNS-Anbieter. Wildcards schon.':
+    'Only for internal installations, typically with your own CA in the same network: then no DNS provider is needed. Wildcards still need one.',
+  'Ein Wechsel gilt für neue Zertifikate. Bestehende werden weiter beim bisherigen Server erneuert.':
+    'A change applies to new certificates. Existing ones keep being renewed at the previous server.',
   "Zu den Zertifikaten": "Go to certificates",
   "Bitte geben Sie die Directory-URL des ACME-Servers ein.": "Please enter the directory URL of the ACME server.",
   "Die Directory-URL beginnt mit https://, zum Beispiel https://ca.example.org/acme/acme/directory.": "The directory URL starts with https://, for example https://ca.example.org/acme/acme/directory.",
-  "Die Directory-URL enthält Zeichen, die Strix nicht an acme.sh weitergibt. Erlaubt sind Buchstaben, Ziffern und . _ ~ : / -": "The directory URL contains characters Strix does not pass on to acme.sh. Allowed are letters, digits and . _ ~ : / -",
   "Die Directory-URL ist keine gültige Adresse.": "The directory URL is not a valid address.",
   "Die Directory-URL enthält keinen gültigen Servernamen.": "The directory URL contains no valid server name.",
   "External Account Binding braucht beides: die Key-ID und den HMAC-Schlüssel.": "External Account Binding needs both: the key ID and the HMAC key.",
   "Die Key-ID enthält Zeichen, die keine CA vergibt.": "The key ID contains characters no CA issues.",
   "Der HMAC-Schlüssel ist kein Base64-Text. Kopieren Sie ihn so, wie ihn die CA anzeigt.": "The HMAC key is not Base64 text. Copy it exactly as the CA shows it.",
   "Der ACME-Server hat das Konto nicht angenommen: {detail}": "The ACME server did not accept the account: {detail}",
-  "acme.sh nennt keinen Grund.": "acme.sh gives no reason.",
   "Zertifikate kommen entweder über ACME oder werden hochgeladen.": "Certificates either come through ACME or are uploaded.",
   "External Account Binding gibt es nur zusammen mit einem eigenen ACME-Server.": "External Account Binding is only available with your own ACME server.",
   "Der Schalter für HTTP über Port 80 kennt nur an und aus.": "The switch for HTTP on port 80 only knows on and off.",
@@ -947,8 +940,6 @@ export const system: Dictionary = {
   'DNS-Eintrag angelegt':
     'DNS record created',
   // Updates: Strix und die mitgelieferten Fassungen
-  "acme.sh wird aus dem Abbild von Strix neu installiert. Konto, Zertifikate und Einstellungen bleiben.":
-    "acme.sh is reinstalled from the Strix image. Account, certificates and settings stay.",
   "Mitgelieferte Fassung":
     "Bundled version",
   "Strix ist aktuell, alles läuft in der mitgelieferten Fassung.":

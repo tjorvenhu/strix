@@ -17,8 +17,8 @@ export const proxyServer: Dictionary = {
     'Port {port} is in use on a reverse proxy: HTTP. It carries the redirect to HTTPS.',
   'Port {port} ist belegt: darüber laufen die Websites.':
     'Port {port} is taken: the websites use it.',
-  'Port {port} ist auf einem Reverse-Proxy belegt: Die ACME-Challenge von acme.sh. Ohne den Port lässt sich kein Zertifikat mehr erneuern.':
-    'Port {port} is in use on a reverse proxy: the ACME challenge of acme.sh. Without this port, no certificate can be renewed.',
+  'Port {port} ist belegt: Strix braucht ihn, um Zertifikate zu erneuern.':
+    'Port {port} is taken: Strix needs it to renew certificates.',
   'Es wurde keine Gruppe ausgewählt.': 'No group was selected.',
   'Die Kennung darf nur a-z, 0-9 und _ enthalten und muss mit einem Buchstaben oder einer Ziffer beginnen.':
     'The identifier may only contain a-z, 0-9 and _ and must start with a letter or a digit.',
@@ -66,21 +66,17 @@ export const proxyServer: Dictionary = {
   'Die Datei ließ sich nicht auspacken.': 'The file could not be unpacked.',
   'db-ip.com leitet zu oft weiter. Die Datei wurde nicht geladen.': 'db-ip.com redirects too often. The file was not downloaded.',
 
-  // lib/haproxy/provision.ts und Nachbarn, acme.sh, bootstrap
+  // lib/haproxy/provision.ts und Nachbarn, bootstrap
   'Der Name "{id}" wird gerade von einem laufenden Vorgang angelegt. Die Dienst-ID ist vergeben.':
     'The name "{id}" is being created by a running task. The service ID is taken.',
   'Server "{name}" hat die Rolle "Reverse-Proxy" nicht.': 'Server "{name}" does not have the reverse proxy role.',
   'Auf diesem Server ("{server}") lauscht bereits ein anderer Dienst auf Port {port}. HAProxy könnte ihn beim Neuladen nicht binden, und das fällt der Konfigurationsprüfung nicht auf.':
     'Another service is already listening on port {port} on this server ("{server}"). HAProxy could not bind it on reload, and the configuration check does not notice that.',
-  'Es gibt keine acme.sh-Konfiguration ({file}). Strix richtet acme.sh beim Start ein. Ob das geklappt hat, steht in der Übersicht.':
-    'There is no acme.sh configuration ({file}). Strix sets up acme.sh at startup. The overview shows whether that worked.',
   'Die Zugangsdaten ließen sich nicht ablegen: {detail}': 'The credentials could not be stored: {detail}',
   'Die Zugangsdaten sind abgelegt, die Zertifizierungsstelle ließ sich im Container aber nicht hinterlegen: {detail}':
     'The credentials are stored, but the certificate authority could not be added in the container: {detail}',
   'Die Passwortsperre braucht HAProxy 2.4 oder neuer. Hier läuft {version}. Die Sperre auf Admin-IPs geht dort weiterhin.':
     'The password lock requires HAProxy 2.4 or newer. This server runs {version}. The lock by admin IPs still works there.',
-  'acme.sh ({acme}) oder das Zertifikatsverzeichnis ({dir}) fehlt. Ohne beides lässt sich kein Zertifikat ausstellen. Strix legt beides beim Start an. Ob das geklappt hat, steht in der Übersicht.':
-    'acme.sh ({acme}) or the certificate directory ({dir}) is missing. Without both, no certificate can be issued. Strix creates both at startup. The overview shows whether that worked.',
   '{file} ist nicht lesbar. Ob die Ersteinrichtung durchgelaufen ist, steht in der Übersicht.':
     '{file} is not readable. The overview shows whether the initial setup completed.',
   '{file} ist nicht lesbar.': '{file} is not readable.',
@@ -114,10 +110,8 @@ export const proxyServer: Dictionary = {
   'Konfiguration eingesetzt und HAProxy neu geladen': 'Configuration installed and HAProxy reloaded',
   'Alte Konfigurations-Backups aufgeräumt': 'Old configuration backups cleaned up',
   'Zertifikat schon vorhanden': 'Certificate already present',
-  'Zertifikat war noch gültig': 'Certificate was still valid',
   'Zertifikat ausgestellt': 'Certificate issued',
   'Zertifikat wird ausgestellt': 'Issuing certificate',
-  'Zertifikat wird ausgerollt': 'Deploying certificate',
   'Zertifikat ausrollen': 'Deploy certificate',
   'Zertifikat ausgerollt': 'Certificate deployed',
   'Zertifikat aus der Erneuerung genommen': 'Certificate removed from renewal',
@@ -136,9 +130,7 @@ export const proxyServer: Dictionary = {
   'Keine Fehlerdatei weicht von der Vorlage ab.': 'No error file differs from the template.',
   'Strix wurde neu gestartet, während der Vorgang lief. Die Schritte unten sind die, die noch abgeschlossen wurden; ob der letzte begonnene durchkam, sagt die Konfiguration von HAProxy.':
     'Strix was restarted while the task was running. The steps below are the ones that still completed; the HAProxy configuration shows whether the last one started went through.',
-  // acme.sh und die Ersteinrichtung (`lib/bootstrap.ts`), gezeigt in der Übersicht
-  'acme.sh ist eingerichtet.': 'acme.sh is set up.',
-  'acme.sh wurde installiert.': 'acme.sh was installed.',
+  // Zertifikatsordner und die Ersteinrichtung (`lib/bootstrap.ts`), gezeigt in der Übersicht
   'Platzhalter-Zertifikat': 'Placeholder certificate',
   'Es liegen schon Zertifikate vor.': 'Certificates are already present.',
   'Selbst signiertes Zertifikat angelegt.': 'Self-signed certificate created.',
@@ -425,8 +417,8 @@ export const proxyServer: Dictionary = {
   'Port {port} steht schon in Zeile {line}.': 'Port {port} already appears in line {line}.',
   'Die Domain {domain} wird in Strix schon von „{service}" bedient.':
     'In Strix, the domain {domain} is already served by "{service}".',
-  'acme.sh fehlt. Ohne lässt sich kein Zertifikat ausstellen. Der Zustand steht in der Übersicht.':
-    'acme.sh is missing. Without it, no certificate can be issued. The overview shows its status.',
+  'Zertifikate lassen sich gerade nicht ausstellen. Der Zustand steht in der Übersicht.':
+    'Certificates cannot be issued right now. The state is on the overview.',
   'Port {port} ist in Strix schon gebunden ({section}).': 'Port {port} is already bound in Strix ({section}).',
   'Die Gruppe {name} gibt es schon. Wählen Sie sie oben aus.': 'The group {name} already exists. Select it above.',
   // lib/haproxy/config.ts, challenge.ts, protected.ts, dns-credentials.ts, runner.ts, Phasen, Routen
@@ -440,9 +432,6 @@ export const proxyServer: Dictionary = {
   'Prüfung': 'Check',
   'Aufräumen': 'Clean up',
   'Fertig': 'Done',
-  'Der DNS-Hook "{hook}" ist nicht eingerichtet. Zur Auswahl stehen: {hooks}.': 'The DNS hook "{hook}" is not set up. Available: {hooks}.',
-  'Für eine Wildcard-Domain muss der DNS-Hook gewählt werden, der die Challenge setzt. Eingerichtet: {hooks}.': 'A wildcard domain needs a chosen DNS hook to set the challenge. Set up: {hooks}.',
-  'Das Zertifikat wird über DNS-01 ausgestellt. Dafür muss der DNS-Hook gewählt werden, der die Challenge setzt. Eingerichtet: {hooks}.': 'The certificate is issued over DNS-01. For that, choose the DNS hook that sets the challenge. Set up: {hooks}.',
   'Anfrage': 'Request',
   'Antwort': 'Response',
   'Ungültiger Header-Name: „{name}". Erlaubt sind Buchstaben, Ziffern und der Bindestrich.': 'Invalid header name: "{name}". Letters, digits and the hyphen are allowed.',
@@ -561,15 +550,12 @@ export const proxyServer: Dictionary = {
   'Ein Konto mit API-Zugang und Schreibrecht auf die Zonen.': 'An account with API access and write permission for the zones.',
   'DNS-View': 'DNS view',
   'WAPI-Fassung': 'WAPI version',
-  'Nur für die Einträge, die Strix selbst setzt. acme.sh spricht immer mit 2.2.2.':
-    'Only for the records Strix sets itself. acme.sh always uses 2.2.2.',
   'CA-Zertifikat': 'CA certificate',
-  'Nur bei einer eigenen Zertifizierungsstelle: ihr Zertifikat als PEM. Strix und acme.sh vertrauen ihr dann.':
-    'Only with your own certificate authority: its certificate as PEM. Strix and acme.sh then trust it.',
   'Über die WAPI der Appliance, mit einem Benutzer für alle Zonen seiner View.':
     'Through the WAPI of the appliance, with one user for all zones of its view.',
   'Das Feld {name} gehört nicht zu {provider}.': 'The field {name} does not belong to {provider}.',
-  'Der Wert für {name} enthält ein Zeichen, das acme.sh nicht ablegen kann. Erlaubt sind Buchstaben, Ziffern und . _ ~ + / = : @ -': 'The value for {name} contains a character acme.sh cannot store. Allowed are letters, digits and . _ ~ + / = : @ -',
+  'Der Wert für {name} enthält ein Zeichen, das dort nicht vorkommt. Erlaubt sind Buchstaben, Ziffern und . _ ~ + / = : @ -':
+    'The value for {name} contains a character that does not belong there. Allowed are letters, digits and . _ ~ + / = : @ -',
   'API-Token wird benötigt.': 'API token is required.',
   '{field} wird benötigt.': '{field} is required.',
   'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Es lässt sich nicht entfernen. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich dieses Ziel entfernen.': 'The Strix interface is reachable through this target ({url}). It cannot be removed. To change the address, change it under General. After that, this target can be removed.',
@@ -598,19 +584,15 @@ export const proxyServer: Dictionary = {
   "Das Zertifikat nennt keinen Domainnamen. Für eine IP-Adresse allein taugt es hier nicht.": "The certificate names no domain. A certificate for an IP address alone does not work here.",
   "\"{domain}\" im Zertifikat ist kein Domainname, den Strix einem Ziel zuordnen kann.": "\"{domain}\" in the certificate is not a domain name Strix can assign to a target.",
   "Diese Installation stellt keine Zertifikate selbst aus, und für {domains} ist keins hochgeladen. Laden Sie es zuerst unter Zertifikate hoch.": "This installation does not issue certificates itself, and none is uploaded for {domains}. Upload it first under Certificates.",
-  "Eine Wildcard-Domain lässt sich nur über DNS-01 ausstellen, und dafür sind noch keine DNS-Zugangsdaten hinterlegt. Sie werden unter Zertifikate, Ausstellung eingetragen. Einmal hinterlegt, merkt acme.sh sie sich für jede Erneuerung. Ohne sie bleibt ein hochgeladenes Zertifikat (Zertifikate).": "A wildcard domain can only be issued over DNS-01, and no DNS credentials have been added for that yet. Enter them under Certificates, Issuance. Once added, acme.sh keeps them for every renewal. Without them, an uploaded certificate remains (Certificates).",
-  "Diese Installation ist als intern eingerichtet: Let's Encrypt erreicht den Server nicht, jedes Zertifikat wird über DNS-01 ausgestellt. Dafür fehlen die DNS-Zugangsdaten. Sie werden unter Zertifikate, Ausstellung eingetragen. Ohne sie geht es nur mit einem eigenen ACME-Server, der Strix über Port 80 erreicht (Zertifikate, Ausstellung), oder mit einem hochgeladenen Zertifikat (Zertifikate).": "This installation is set up as internal: Let's Encrypt cannot reach the server, so every certificate is issued over DNS-01. The DNS credentials for that are missing. Enter them under Certificates, Issuance. Without them, the only ways are your own ACME server that reaches Strix on port 80 (Certificates, Issuance) or an uploaded certificate (Certificates).",
   "Hochgeladenes Zertifikat bleibt stehen": "Uploaded certificate is kept",
   "HAProxy nimmt die Zertifikate so nicht an. Es wurde nichts geändert: {detail}": "HAProxy does not accept the certificates like this. Nothing was changed: {detail}",
   "HAProxy ließ sich nicht neu laden. Der vorherige Stand ist zurückgespielt: {detail}": "HAProxy could not be reloaded. The previous state is restored: {detail}",
-  "Für {domain} führt acme.sh ein Zertifikat unter demselben Dateinamen. Ein hochgeladenes an seiner Stelle überschriebe die nächste Erneuerung.": "acme.sh keeps a certificate for {domain} under the same file name. The next renewal would overwrite an uploaded one in its place.",
   "Das Zertifikat {file} ist kein hochgeladenes. Ersetzt werden können nur hochgeladene.": "The certificate {file} is not an uploaded one. Only uploaded certificates can be replaced.",
   'Für diese Domain gibt es schon ein hochgeladenes Zertifikat. Ersetzen Sie es in der Liste.':
     'There is already an uploaded certificate for this domain. Replace it in the list.',
   "Das neue Zertifikat deckt nicht ab, was das bisherige für diese Ziele abgedeckt hat: {list}.": "The new certificate does not cover what the previous one covered for these targets: {list}.",
   "Das Zertifikat ließ sich nicht ablegen: {detail}": "The certificate could not be stored: {detail}",
   "Das Zertifikat ließ sich nicht einsetzen: {detail}": "The certificate could not be installed: {detail}",
-  "{file} ist kein hochgeladenes Zertifikat. Zertifikate von acme.sh vergehen mit ihrem Ziel.": "{file} is not an uploaded certificate. Certificates from acme.sh are removed with their target.",
   "Das Zertifikat wird noch gebraucht: {list}. Entfernen Sie zuerst die Ziele oder laden Sie ein anderes Zertifikat für sie hoch.": "The certificate is still needed: {list}. Remove the targets first or upload another certificate for them.",
   "Das Zertifikat ließ sich nicht entfernen: {detail}": "The certificate could not be removed: {detail}",
   // Zertifizierungsstellen für die Prüfung der Ziele (lib/haproxy/backend-ca.ts, ca-actions.ts, provision.ts)
@@ -645,8 +627,6 @@ export const proxyServer: Dictionary = {
     'The certificate authority {name} is still referenced in {file}, in a line Strix did not write.',
   'Die Zertifizierungsstelle ließ sich nicht entfernen: {detail}': 'The certificate authority could not be removed: {detail}',
   "Das Zertifikat für {domain} wird noch gebraucht: {list}. Es bleibt stehen, solange ein Ziel darunter liegt.": "The certificate for {domain} is still needed: {list}. It stays as long as a target lies beneath it.",
-  "Die Datei ist entfernt, aber acme.sh hat den Eintrag für {domain} nicht gelöscht. Die nächste Erneuerung legt die Datei wieder an: {detail}": "The file is removed, but acme.sh did not delete the entry for {domain}. The next renewal creates the file again: {detail}",
-  "acme.sh hat den Eintrag für {domain} nicht gelöscht: {detail}": "acme.sh did not delete the entry for {domain}: {detail}",
   // Fehlerseiten: Art der Seiten, eigene HTML-Datei (app/(app)/reverse-proxy/fehlerseiten, lib/haproxy/page-design.ts, design-pages.ts)
   'Standard': 'Standard',
   'Die Fehlerseite von Strix, hell oder dunkel nach dem Gerät des Besuchers.':
@@ -723,16 +703,20 @@ export const proxyServer: Dictionary = {
     'A request must arrive completely within this time. Protects against requests that trickle in slowly on purpose.',
   'Wie lange eine Verbindung zwischen zwei Anfragen offen bleibt.': 'How long a connection stays open between two requests.',
   'Wie lange eine Anfrage wartet, wenn alle Ziele ausgelastet sind.': 'How long a request waits when all targets are busy.',
-  'Erkennt die Prüfanfragen von Let’s Encrypt (HTTP-01).': 'Detects the validation requests from Let’s Encrypt (HTTP-01).',
-  'Leitet alles außer der ACME-Challenge auf HTTPS um.': 'Redirects everything except the ACME challenge to HTTPS.',
-  'Gibt die ACME-Challenge an acme.sh weiter.': 'Passes the ACME challenge to acme.sh.',
+  'Erkennt die Prüfanfragen von Let’s Encrypt.':
+    'Recognises the check requests from Let’s Encrypt.',
+  'Leitet alles außer der Prüfung für Zertifikate auf HTTPS um.':
+    'Redirects everything except the certificate check to HTTPS.',
+  'Gibt die Prüfung für Zertifikate an Strix weiter.':
+    'Passes the certificate check on to Strix.',
   'Sagt dem Browser, dass HTTP/3 auf Port 443 bereitsteht.': 'Tells the browser that HTTP/3 is available on port 443.',
   'Unbekannte Domains bekommen die Fehlerseite 404.': 'Unknown domains get the 404 error page.',
   'HAProxy läuft im Container im Vordergrund. Das Abbild startet es mit -db, das hebt die Zeile auf. Strix schreibt sie deshalb nicht.':
     'HAProxy runs in the foreground in the container. The image starts it with -db, which overrides this line. Strix therefore does not write it.',
   'Die Fehlerseite von Strix für diesen Status. Die Datei legt Strix beim Start an.': 'The Strix error page for this status. Strix creates the file at startup.',
   'HTTP/3 über QUIC auf Port 443.': 'HTTP/3 over QUIC on port 443.',
-  'Nimmt HTTP an, für die Umleitung auf HTTPS und die ACME-Challenge.': 'Accepts HTTP, for the redirect to HTTPS and the ACME challenge.',
+  'Nimmt HTTP an, für die Umleitung auf HTTPS und die Prüfung für Zertifikate.':
+    'Accepts HTTP for the redirect to HTTPS and the certificate check.',
   'HTTPS mit allen Zertifikaten aus dem Verzeichnis. strict-sni: ohne passendes Zertifikat kommt keine Verbindung zustande, statt dass ein fremder Name das Zertifikat einer anderen Domain sieht.':
     'HTTPS with all certificates from the directory. strict-sni: without a matching certificate no connection is made, instead of an unknown name seeing the certificate of another domain.',
   'Die Abweichung „{id}" gibt es in der Konfiguration nicht mehr. Bitte die Seite neu laden.':
@@ -740,9 +724,8 @@ export const proxyServer: Dictionary = {
   'Zeilen, die es nur in dieser Datei gibt, werden nicht angefasst: {line}': 'Lines that exist only in this file are left untouched: {line}',
   'Es wurde keine Abweichung ausgewählt.': 'No difference was selected.',
   'Es wurde kein Zertifikat angegeben.': 'No certificate was given.',
-  'acme.sh führt kein Zertifikat für {domain}.': 'acme.sh has no certificate for {domain}.',
-  'Das Zertifikat für {domain} ist ausgestellt. acme.sh erneuert es selbst.':
-    'The certificate for {domain} is issued. acme.sh renews it by itself.',
+  'Das Zertifikat für {domain} ist ausgestellt und erneuert sich selbst.':
+    'The certificate for {domain} is issued and renews itself.',
   'Kein Ländercode: {code}. Erwartet werden zwei Buchstaben wie DE.':
     'Not a country code: {code}. Expected are two letters like DE.',
   'Das Land {code} steht doppelt in der Liste.':

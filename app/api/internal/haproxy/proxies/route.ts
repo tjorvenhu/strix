@@ -12,7 +12,7 @@ import { listProxies } from '@/lib/haproxy/api-actions';
  *
  * Zwei Dinge braucht er, bevor er einen Eintrag anlegen kann, und keins davon
  * kann er erraten: die Gruppen aus den Marker-Blöcken (`scope` ist beim Anlegen
- * Pflicht und steht in der Datei) und die Auskunft, ob acme.sh eingerichtet
+ * Pflicht und steht in der Datei) und die Auskunft, ob Zertifikate eingerichtet
  * ist. Ein `acmeReady: false` erst im Lauf zu bemerken heißt: ein Vorgang, der
  * auf halbem Weg stehen bleibt.
  *

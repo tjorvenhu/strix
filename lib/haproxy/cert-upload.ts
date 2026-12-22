@@ -12,8 +12,8 @@
  * ── Die Platte ist die Wahrheit, auch hier ──
  *
  * Es gibt keine Collection dahinter. Ein hochgeladenes Zertifikat ist eine
- * PEM-Datei in `/etc/haproxy/certs`, die acme.sh nicht führt. Gelesen wird bei
- * jedem Aufruf, aus demselben Grund wie bei `haproxy.cfg` und `acme.sh --list`:
+ * PEM-Datei in `/etc/haproxy/certs`, die Strix nicht führt. Gelesen wird bei
+ * jedem Aufruf, aus demselben Grund wie bei `haproxy.cfg` und den Zertifikaten:
  * eine Spiegelung wäre genau dann falsch, wenn jemand von Hand eine Datei
  * hingelegt oder weggenommen hat. Das heißt auch: eine PEM-Datei, die jemand
  * von Hand dort abgelegt hat, zählt als hochgeladen. Sie verhält sich genauso
@@ -96,7 +96,7 @@ export function certificateNames(cert: X509Certificate): { mainDomain: string | 
   const cn = commonName(cert.subject);
   const domains = sans.length > 0 ? [...new Set(sans)] : cn ? [cn] : [];
   const mainDomain = cn && domains.includes(cn) ? cn : (domains[0] ?? null);
-  // Die Hauptdomain zuerst: nach ihr heißt die Datei, und so steht sie auch bei acme.sh.
+  // Die Hauptdomain zuerst: nach ihr heißt die Datei, und so steht sie auch bei Strix.
   return { mainDomain, domains: mainDomain ? [mainDomain, ...domains.filter((d) => d !== mainDomain)] : domains };
 }
 
@@ -194,7 +194,7 @@ export function inspectUpload(input: UploadInput, now: number): UploadCheck {
 
 /* ── Auf der Platte ── */
 
-/** Eine PEM-Datei in `/etc/haproxy/certs`, die acme.sh nicht führt. */
+/** Eine PEM-Datei in `/etc/haproxy/certs`, die Strix nicht führt. */
 export interface UploadedCertificate {
   file: string;
   /** `null`: die Datei ließ sich nicht lesen. Dann deckt sie nichts ab. */
@@ -260,9 +260,8 @@ export function describePem(file: string, pem: string): UploadedCertificate {
 
 /**
  * Welche Dateien hochgeladen sind: alle außer dem Platzhalter und denen, die
- * acme.sh ausgerollt hat. Ein Antrag, der gescheitert ist, steht bei acme.sh
- * ohne Ausstellungsdatum in der Liste; eine Datei unter seinem Namen ist dann
- * nicht von acme.sh.
+ * Strix ausgestellt hat. Ein gescheiterter Antrag steht ohne Ausstellungsdatum in
+ * der Liste; eine Datei unter seinem Namen ist dann hochgeladen.
  */
 export function uploadedCertificates(
   listing: { file: string; pem: string }[],
@@ -282,13 +281,13 @@ export interface ServedFile {
 }
 
 /**
- * Was HAProxy aus `/etc/haproxy/certs` lädt: was acme.sh ausgestellt und
+ * Was HAProxy aus `/etc/haproxy/certs` lädt: was Strix ausgestellt und
  * ausgerollt hat, dazu jede hochgeladene Datei, auch eine abgelaufene (HAProxy
  * liefert sie trotzdem aus). Ein Antrag ohne Ausstellungsdatum hat keine Datei,
  * und ein ausgestelltes Zertifikat ohne Datei liefert HAProxy nicht aus.
  *
  * `deployed` sind die Dateinamen im Verzeichnis, `null` heißt unbekannt: dann
- * gilt, was acme.sh ausgestellt hat, als ausgerollt, statt ein Fehlen zu
+ * gilt, was Strix ausgestellt hat, als ausgerollt, statt ein Fehlen zu
  * behaupten, das niemand gesehen hat.
  *
  * Sortiert nach Dateinamen, Byte für Byte: in dieser Reihenfolge liest HAProxy

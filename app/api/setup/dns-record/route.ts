@@ -46,7 +46,7 @@ export async function PUT(request: Request) {
     if (!access || !provider || access.hook !== state.dnsHook) {
       throw new ApiError(
         msg(
-          'Für diesen Schritt fehlt das Token des DNS-Anbieters. Tragen Sie es im Schritt davor noch einmal ein, oder legen Sie den Eintrag selbst an.'
+          'Für diesen Schritt fehlt das Token des DNS-Anbieter. Tragen Sie es im Schritt davor noch einmal ein, oder legen Sie den Eintrag selbst an.'
         )
       );
     }

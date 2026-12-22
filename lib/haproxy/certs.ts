@@ -15,20 +15,15 @@
  * Sorte Fehler, wegen der das PEM beim Löschen vor der Prüfung beiseitegelegt
  * wird und nicht danach.
  *
- * Die Wahrheit über die Zertifikate bleibt deshalb da, wo auch die Wahrheit über
- * die Konfiguration liegt: auf der Maschine. `acme.sh --list --listraw` sagt,
- * was es gibt und welche Domains drinstehen. Keine Collection dahinter, aus
- * demselben Grund wie beim Dienst — eine Spiegelung wäre genau dann falsch, wenn
- * jemand auf der Maschine von Hand ein Zertifikat ausgestellt hat, also in dem
- * Moment, in dem man sie braucht.
+ * Die Wahrheit über die Zertifikate liegt deshalb bei ihren Dateien (`lib/acme/store.ts`) und
+ * nicht in der Datenbank, aus demselben Grund wie bei den Diensten.
  *
- * Rein und ohne Zugriff auf die Maschine, damit `tests/haproxy/certs.test.ts`
- * an echter Ausgabe nachrechnen kann — dieselbe Bauweise wie `config.ts`.
+ * Rein und ohne Zugriff auf die Maschine (`tests/haproxy/certs.test.ts`).
  */
 
 import { domainCovers, isWildcardDomain } from './config';
 
-/** Ein Zertifikat, wie acme.sh es führt. */
+/** Ein Zertifikat, das Strix ausgestellt hat und erneuert. */
 export interface AcmeCertificate {
   /** Die erste Domain. Nach ihr heißt der Erneuerungseintrag und die PEM-Datei. */
   mainDomain: string;
@@ -36,93 +31,11 @@ export interface AcmeCertificate {
   domains: string[];
   /** `ec-256`, `4096`, … `null` heißt: stand nicht in der Zeile. */
   keyLength: string | null;
-  /** Wann das Zertifikat ausgestellt wurde. `null` heißt: nie. acme.sh führt
-   *  auch einen Antrag, der gescheitert ist, weiter in seiner Liste, mit
-   *  Schlüssel und ohne Zertifikat. Ein solcher Eintrag deckt nichts ab. */
+  /** Wann das Zertifikat ausgestellt wurde. `null` heißt: nie. Von vor 0.9 kann ein
+   *  gescheiterter Antrag in der Liste stehen, ohne Zertifikat. Er deckt nichts ab. */
   createdAt: string | null;
-  /** Wann acme.sh es das nächste Mal erneuert. Roher Text, wie er dasteht. */
+  /** Ab wann es erneuert wird. */
   renewAt: string | null;
-}
-
-/**
- * `acme.sh --list --listraw` auswerten.
- *
- * `--listraw` und nicht `--list`: die schöne Ausgabe ist eine Tabelle mit
- * Leerzeichen als Spaltentrenner, und eine Domain mit passender Länge verschiebt
- * die Zuordnung. Die rohe trennt mit `|` und ist damit die einzige, die sich
- * ohne Raten lesen lässt.
- *
- * Tolerant gegen die Kopfzeile, gegen Anführungszeichen um die Schlüssellänge
- * und gegen `no` als SAN-Liste — alles drei kommt in echten Ausgaben vor.
- */
-/**
- * Wo die Spalten stehen, wenn die Ausgabe keine Kopfzeile trägt: die Reihenfolge
- * älterer Fassungen (`Main_Domain|KeyLength|SAN_Domains|CA|Created|Renew`).
- */
-const LEGACY_COLUMNS = { keyLength: 1, sans: 2, created: 4, renew: 5 };
-
-/**
- * Die Spalten aus der Kopfzeile, nie aus ihrer Nummer.
- *
- * acme.sh hat zwischen `SAN_Domains` und `CA` eine Spalte `Profile` eingefügt.
- * Mit fester Nummer gelesen stand danach das Ausstellungsdatum dort, wo der
- * Erneuerungstermin erwartet wurde: ein plausibles Datum, also ein Fehler, den
- * niemand sieht. Dieselbe Regel wie bei `show stat` in `stats-parse.ts`.
- */
-function listColumns(header: string[]): typeof LEGACY_COLUMNS {
-  const at = (name: string, fallback: number) => {
-    const index = header.findIndex((field) => field.trim() === name);
-    return index === -1 ? fallback : index;
-  };
-  return {
-    keyLength: at('KeyLength', LEGACY_COLUMNS.keyLength),
-    sans: at('SAN_Domains', LEGACY_COLUMNS.sans),
-    created: at('Created', LEGACY_COLUMNS.created),
-    renew: at('Renew', LEGACY_COLUMNS.renew),
-  };
-}
-
-export function parseAcmeList(raw: string): AcmeCertificate[] {
-  const certs: AcmeCertificate[] = [];
-  let columns = LEGACY_COLUMNS;
-
-  for (const line of raw.split('\n')) {
-    const fields = line.trim().split('|');
-    if (fields.length < 2) continue;
-
-    const mainDomain = unquote(fields[0]);
-    if (!mainDomain) continue;
-    if (mainDomain === 'Main_Domain') {
-      columns = listColumns(fields);
-      continue;
-    }
-
-    const sans = unquote(fields[columns.sans] ?? '')
-      .split(',')
-      .map((d) => d.trim())
-      .filter((d) => d.length > 0 && d !== 'no');
-
-    // Die Hauptdomain steht in manchen Fassungen auch in der SAN-Liste. Zweimal
-    // dieselbe Domain wäre kein Fehler, aber sie stünde zweimal in der Anzeige.
-    const domains = [mainDomain];
-    for (const san of sans) {
-      if (!domains.some((d) => d.toLowerCase() === san.toLowerCase())) domains.push(san);
-    }
-
-    certs.push({
-      mainDomain,
-      domains,
-      keyLength: unquote(fields[columns.keyLength] ?? '') || null,
-      createdAt: unquote(fields[columns.created] ?? '') || null,
-      renewAt: unquote(fields[columns.renew] ?? '') || null,
-    });
-  }
-
-  return certs;
-}
-
-function unquote(value: string): string {
-  return value.trim().replace(/^"(.*)"$/, '$1').trim();
 }
 
 /**
@@ -171,8 +84,8 @@ export function findCertificateFor(
   certs: AcmeCertificate[],
   domains: string[]
 ): AcmeCertificate | null {
-  // Nur was ausgestellt ist. Ein gescheiterter Antrag bleibt in der Liste von
-  // acme.sh stehen: als „schon vorhanden" gelesen, entstünde der Dienst beim
+  // Nur was ausgestellt ist. Ein gescheiterter Antrag kann in der Liste
+  // stehen: als „schon vorhanden" gelesen, entstünde der Dienst beim
   // zweiten Versuch ohne Zertifikat, und HAProxy antwortete mit dem Platzhalter.
   return certs.find((cert) => cert.createdAt !== null && certificateCovers(cert, domains)) ?? null;
 }
@@ -265,7 +178,7 @@ export function certificateUsers<S extends { domains: string[] }>(
 }
 
 /**
- * Wer ein Zertifikat von acme.sh noch hält: die Dienste, denen HAProxy es
+ * Wer ein ausgestelltes Zertifikat noch hält: die Dienste, denen HAProxy es
  * ausliefert (`certificateUse` über `files`, die geladenen Dateien in der
  * Reihenfolge der Dateinamen), und die, deren Domains es abdeckt
  * (`certificateUsers`). Leer heißt: es lässt sich auf der Zertifikatsseite
@@ -306,27 +219,4 @@ export function certificateKeepers<S extends { domains: string[] }>(
  */
 export function pemFileName(mainDomain: string): string {
   return `${mainDomain.replace(/\*/g, '_')}.pem`;
-}
-
-/**
- * Welche acme.sh-DNS-Hooks auf der Maschine eingerichtet sind.
- *
- * Abgeleitet und nicht hinterlegt: die Probe liefert je Zeile den Pfad einer
- * `dnsapi/dns_*.sh`, deren Zugangsdaten in `account.conf` als `SAVED_*` stehen.
- * Ein fest verdrahteter Anbietername stimmt nur, bis jemand anders
- * einrichtet.
- *
- * Die Zuordnung kann mehr treffen als gemeint — eine Variable, die in zwei Hooks
- * vorkommt, erscheint zweimal in der Liste. Das ist der richtige Fehler von
- * beiden: ein Hook zu viel zur Auswahl kostet einen fehlgeschlagenen Antrag mit
- * klarer Meldung, ein Hook zu wenig macht die Wildcard unausstellbar, ohne dass
- * jemand sagen kann warum.
- */
-export function parseDnsHooks(raw: string): string[] {
-  const hooks = new Set<string>();
-  for (const line of raw.split('\n')) {
-    const match = /(?:^|\/)(dns_[A-Za-z0-9_]+)\.sh\s*$/.exec(line.trim());
-    if (match) hooks.add(match[1]);
-  }
-  return [...hooks].sort();
 }

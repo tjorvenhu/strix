@@ -273,7 +273,8 @@ export const mail: Dictionary = {
   'Der Container von HAProxy läuft bei zwei Prüfungen in Folge nicht.': 'The HAProxy container is not running in two checks in a row.',
   'Kein Ziel eines Eintrags antwortet, bei zwei Prüfungen in Folge.': 'No target of an entry responds, in two checks in a row.',
   'Erneuerung gescheitert': 'Renewal failed',
-  'Der tägliche Lauf von acme.sh meldet einen Fehler.': 'The daily acme.sh run reports an error.',
+  'Die tägliche Erneuerung der Zertifikate meldet einen Fehler.':
+    'The daily certificate renewal reports an error.',
   'Zertifikat läuft ab': 'Certificate expiring',
   'Kein Ziel antwortet': 'No target responds',
   'Ziele antworten wieder': 'Targets respond again',
@@ -375,9 +376,10 @@ export const mail: Dictionary = {
   'Weiterleitung {id}': 'Forward {id}',
   'Erreichbar über': 'Reachable via',
   'Erneuerung der Zertifikate gescheitert': 'Certificate renewal failed',
-  'Der tägliche Lauf von acme.sh auf {node} hat am {when} einen Fehler gemeldet. Die vorhandenen Zertifikate gelten weiter, bis sie ablaufen.':
-    'The daily acme.sh run on {node} reported an error on {when}. The existing certificates stay valid until they expire.',
-  'Ausgabe von acme.sh': 'Output of acme.sh',
+  'Die tägliche Erneuerung der Zertifikate auf {node} hat am {when} einen Fehler gemeldet. Die vorhandenen Zertifikate gelten weiter, bis sie ablaufen.':
+    'The daily certificate renewal on {node} reported an error on {when}. The existing certificates stay valid until they expire.',
+  'Meldung der Erneuerung':
+    'Message from the renewal',
   'Was zu tun ist: In der Ausgabe steht, an welcher Domain es lag. Häufige Ursachen sind ein DNS-Eintrag, der nicht mehr auf diesen Server zeigt, und ein abgelaufenes Token für die DNS-Prüfung. Der nächste Lauf ist morgen.':
     'What to do: The output names the domain that caused it. Common causes are a DNS record that no longer points to this server and an expired token for the DNS check. The next run is tomorrow.',
   'Zertifikate ansehen': 'View certificates',
@@ -401,8 +403,8 @@ export const mail: Dictionary = {
     'On {node}, one certificate is valid for less than {days} days or has already expired.',
   'Auf {node} sind {count} Zertifikate weniger als {days} Tage gültig oder schon abgelaufen.':
     'On {node}, {count} certificates are valid for less than {days} days or have already expired.',
-  'Was zu tun ist: acme.sh erneuert Zertifikate von selbst vor dem Ablauf. Steht eines hier, ist das bisher nicht gelungen. Die Ausgabe der letzten Erneuerung steht in der Übersicht. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.':
-    'What to do: acme.sh renews certificates on its own before they expire. If one is listed here, that has not worked so far. The output of the last renewal is on the overview. After expiry, browsers show a warning for the domain.',
+  'Was zu tun ist: Strix erneuert Zertifikate von selbst vor dem Ablauf. Steht eines hier, ist das bisher nicht gelungen. Der Grund steht in der Übersicht. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.':
+    'What to do: Strix renews certificates on its own before they expire. If one is listed here, that has not worked yet. The reason is on the overview. After it expires, browsers show a warning for the domain.',
   '{name}: kein Ziel antwortet': '{name}: no target responds',
   'Für die Weiterleitung {id} auf {node} antwortet kein Ziel mehr auf die Prüfung von HAProxy. Verbindungen über diese Weiterleitung kommen nicht zustande.':
     'For the forward {id} on {node}, no target responds to the HAProxy check anymore. Connections through this forward fail.',
@@ -475,7 +477,8 @@ export const mail: Dictionary = {
   // Zertifikate: hochladen, eigener ACME-Server, eigener DNS-Server
   "Unter 14 Tage gültig, ein hochgeladenes unter 30. Einmal am Tag.": "Valid for under 14 days, an uploaded one under 30. Once a day.",
   "Was zu tun ist: hochgeladene Zertifikate erneuert niemand von selbst. Beantragen Sie bei Ihrer CA ein neues und ersetzen Sie das alte unter Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.": "What to do: nobody renews uploaded certificates automatically. Request a new one from your CA and replace the old one under Certificates. After expiry, browsers show a warning for the domain.",
-  "Was zu tun ist: acme.sh erneuert seine Zertifikate von selbst vor dem Ablauf. Steht eines davon hier, ist das bisher nicht gelungen, die Ausgabe der letzten Erneuerung steht in der Übersicht. Hochgeladene erneuert niemand: ersetzen Sie sie unter Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.": "What to do: acme.sh renews its certificates automatically before they expire. If one of them is listed here, that has not worked so far; the output of the last renewal is on the overview. Nobody renews uploaded ones: replace them under Certificates. After expiry, browsers show a warning for the domain.",
+  'Was zu tun ist: Strix erneuert ausgestellte Zertifikate von selbst vor dem Ablauf. Steht eines davon hier, ist das bisher nicht gelungen, der Grund steht in der Übersicht. Hochgeladene erneuert niemand: ersetzen Sie sie unter Zertifikate. Nach dem Ablauf zeigen Browser für die Domain eine Warnung.':
+    'What to do: Strix renews the certificates it issued on its own before they expire. If one of them is listed here, that has not worked yet and the reason is on the overview. Nobody renews uploaded ones: replace them under Certificates. After it expires, browsers show a warning for the domain.',
 
   /* ── Fehlerseiten: was aus der Darstellung kommt ── */
   "Eine Seite von Hand, die von HAProxy oder ein Stand, den Strix nicht nachziehen konnte. Wird beim Schreiben ersetzt, das Original bleibt daneben liegen.": "A page written by hand, the one from HAProxy or a version Strix could not update. Replaced when writing, the original stays next to it.",

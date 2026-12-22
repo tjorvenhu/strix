@@ -14,7 +14,7 @@ const ICONS: Partial<Record<DnsProviderId, LucideIcon>> = {
 };
 
 /**
- * Das Zeichen eines DNS-Anbieters. Die Dateien liegen unter `public/providers/`
+ * Das Zeichen eines DNS-Anbieter. Die Dateien liegen unter `public/providers/`
  * und sind einfarbige Vektoren: `unoptimized`, weil die Bildoptimierung von
  * Next an einem SVG nichts zu tun hat.
  */

@@ -21,7 +21,7 @@ export async function getSetupState(): Promise<SetupChoices> {
 }
 
 /**
- * Das Token des DNS-Anbieters für die Dauer der Einrichtung, siehe
+ * Das Token des DNS-Anbieter für die Dauer der Einrichtung, siehe
  * `SetupState.dnsAccess`. Ein Token, das sich nicht mehr entschlüsseln lässt
  * (anderer Schlüssel), gilt als nicht vorhanden.
  */

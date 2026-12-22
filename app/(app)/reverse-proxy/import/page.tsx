@@ -375,7 +375,7 @@ export default function ReverseProxyImportPage() {
           {!preview.acmeReady && (
             <div className="alert alert-danger sys-block">
               {rich(
-                'acme.sh fehlt. Ohne lässt sich kein Zertifikat ausstellen, und kein Eintrag mit Domain ist übernehmbar. Der Zustand steht in der {overview}.',
+                'Zertifikate lassen sich gerade nicht ausstellen, deshalb ist kein Eintrag mit Domain übernehmbar. Der Zustand steht in der {overview}.',
                 { overview: <Link href="/dashboard">{t('Übersicht')}</Link> }
               )}
             </div>
@@ -387,9 +387,9 @@ export default function ReverseProxyImportPage() {
                 'Bestehende Zertifikate werden nicht übernommen, sondern neu ausgestellt: jeder Eintrag mit Domain bekommt sein Zertifikat wie beim Anlegen im Dialog.'
               )}{' '}
               {preview.exposure === 'internal'
-                ? t('Diese Installation ist intern, jedes Zertifikat geht über DNS-01.')
+                ? t('Diese Installation ist intern, jedes Zertifikat geht über Ihren DNS-Anbieter.')
                 : t(
-                    'Ausgestellt wird über HTTP-01, Wildcards über DNS-01. Die Domains müssen dafür schon auf diesen Server zeigen, sonst scheitert der Antrag. DNS-Einträge legt der Import nicht an.'
+                    'Die Domains müssen schon auf diesen Server zeigen, sonst scheitert der Antrag. Wildcards gehen über Ihren DNS-Anbieter. DNS-Einträge legt der Import nicht an.'
                   )}{' '}
               {plural(load.certificates, {
                 one: 'Mit der Auswahl wird höchstens ein Zertifikat beantragt.',
@@ -454,10 +454,10 @@ export default function ReverseProxyImportPage() {
               {needsDns && preview.dnsHooks.length > 1 && (
                 <div className="form-group">
                   <label className="form-label" htmlFor="importHook">
-                    {t('DNS-Zugangsdaten für DNS-01')}
+                    {t('Zugang zum DNS-Anbieter')}
                     <InfoHint
                       text={t(
-                        'Mehrere DNS-Anbieter sind eingerichtet. Welcher die Zonen der importierten Domains führt, lässt sich nicht raten. Die Auswahl gilt für alle Einträge, die über DNS-01 ausgestellt werden.'
+                        'Mehrere DNS-Anbieter sind eingerichtet. Wählen Sie den, bei dem die importierten Domains liegen.'
                       )}
                     />
                   </label>

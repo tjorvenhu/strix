@@ -78,6 +78,7 @@ jobs:
       - run: pnpm haproxy:verify-shield
       - run: pnpm haproxy:verify-access
       - run: pnpm haproxy:verify-config
+      - run: pnpm acme:verify
 
   # Jede Architektur baut auf einem Rechner ihrer Art. Zusammen auf einem
   # amd64-Rechner liefe arm64 im Emulator und bräuchte ein Vielfaches der Zeit.

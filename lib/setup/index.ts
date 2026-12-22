@@ -34,7 +34,7 @@ export interface SetupView extends Omit<SetupChoices, 'execution'> {
   step: SetupStep;
   /** Was in den Einstellungen gilt. Vor der Wahl im Assistenten die Vorgabe. */
   activeExposure: Exposure;
-  /** Die bei acme.sh eingerichteten Hooks. `null` heißt unbekannt. */
+  /** Die eingerichteten DNS-Anbieter. `null` heißt unbekannt. */
   dnsHooks: string[] | null;
   acmeReady: boolean | null;
   execution: SetupExecution | null;
@@ -88,7 +88,7 @@ export async function readSetupView(): Promise<SetupView> {
   const zone = state.domain ? await zoneForDomain(state.domain).catch(() => null) : null;
 
   // Nur bei „nur hochladen": sonst stellt das Ausführen das Zertifikat selbst aus,
-  // und `acme.sh --list` im Takt des Pollens wäre verschenkt.
+  // und die Liste im Takt des Pollens wäre verschenkt.
   let presentCertificate: SetupView['presentCertificate'] = null;
   if (settings.certificateSource === 'upload' && state.domain && probe) {
     const inventory = await readCertificateInventory(localServer()).catch(() => null);

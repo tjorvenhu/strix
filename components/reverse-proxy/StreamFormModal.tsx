@@ -122,7 +122,7 @@ export default function StreamFormModal({
   const { t, rich } = useT();
 
   /* Anders als bei einem Dienst zählt `acmeReady` hier nicht: eine
-   * TCP-Weiterleitung braucht kein Zertifikat. Ohne acme.sh lässt sich ein
+   * TCP-Weiterleitung braucht kein Zertifikat. Auch ohne lässt sich ein
    * Port trotzdem durchreichen. */
   const usable = proxies.filter((p) => !p.error);
   /** Die Kennung, beim Bearbeiten. Eine neue Weiterleitung hat noch keine: sie

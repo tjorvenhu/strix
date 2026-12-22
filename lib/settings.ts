@@ -67,7 +67,7 @@ const DEFAULTS: SettingsData = {
   mailLocale: 'de',
   // Die Vorgabe ist das Verhalten vor dieser Einstellung: HTTP-01, DNS-01 nur für Wildcards.
   exposure: 'public',
-  // Die Vorgabe ist das Verhalten vor diesen Einstellungen: acme.sh, bei Let's Encrypt.
+  // Die Vorgabe ist das Verhalten vor diesen Einstellungen: Strix, bei Let's Encrypt.
   certificateSource: 'acme',
   acmeDirectory: null,
   acmeHttpReachable: false,

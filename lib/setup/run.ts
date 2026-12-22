@@ -14,7 +14,7 @@
  * dieselbe Folge noch einmal gestartet. Was beim ersten Mal durchkam (die
  * Gruppe, das Zertifikat), wird dabei vorgefunden und nicht wiederholt. Gefragt
  * wird die Maschine, nicht die eigene Zeile: die Wahrheit über Gruppe, Ziel und
- * Zertifikat steht in `haproxy.cfg` und bei acme.sh.
+ * Zertifikat steht in `haproxy.cfg` und bei seinem Zertifikat.
  *
  * ── Im Prozess ──
  *
@@ -135,7 +135,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
     const probe = await probeProxy(localServer());
     const plan = planChallenge(certificateDomains(state), challenge, probe.dnsHooks);
     if (plan.method === 'unavailable') throw new ApiError(plan.message);
-    return plan.method === 'dns' ? `${plan.hook} ist bei acme.sh eingerichtet.` : msgid('Nicht nötig.');
+    return plan.method === 'dns' ? `${plan.hook} ist eingerichtet.` : msgid('Nicht nötig.');
   },
 
   async scope(context) {
@@ -271,7 +271,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
   async publicUrl({ state }) {
     // Zusammen mit dem Abschluss: sonst gäbe es eine fertige Einrichtung, an die die Übersicht weiter erinnert.
     const settings = await updateSettings({ publicUrl: `https://${state.domain}`, setupStatus: 'done' });
-    // Das Token des DNS-Anbieters lag nur für die Einrichtung beim Assistenten.
+    // Das Token des DNS-Anbieter lag nur für die Einrichtung beim Assistenten.
     await setDnsAccess(null);
     return `${settings.publicUrl}`;
   },

@@ -13,7 +13,7 @@ import { readCertificateSettings, saveCertificateSettings } from '@/lib/certific
  *
  * Dieselbe Speicherung wie unter „Allgemein" (`saveCertificateSettings`): die
  * Wahl gilt sofort, wie die Erreichbarkeit, und ein eigener ACME-Server wird
- * erst übernommen, wenn acme.sh ein Konto bei ihm hat.
+ * erst übernommen, wenn Strix ein Konto bei ihm hat.
  *
  * Abgelehnt wird eine Wahl, mit der kein Zertifikat entstehen kann
  * (`certificatePathOpen`): intern, ohne DNS-Anbieter, bei Let's Encrypt oder

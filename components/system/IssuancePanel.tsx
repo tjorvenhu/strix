@@ -90,7 +90,7 @@ export default function IssuancePanel() {
       if (result.acme && !result.acme.ok) {
         notify({
           variant: 'warning',
-          title: t('Gespeichert, aber nicht bei acme.sh angekommen'),
+          title: t('Gespeichert, aber das Konto ist nicht angemeldet'),
           message: result.acme.detail,
         });
       } else {

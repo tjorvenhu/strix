@@ -168,11 +168,12 @@ export const proxyForms: Dictionary = {
     'The global settings set {header} for all targets and override the value here. It does not reach the visitor.',
   'Für die Sperre ist keine Domain ausgewählt.': 'No domain is selected for the lock.',
   'Für die Passwortsperre fehlt das Passwort.': 'The password lock has no password.',
-  'Eine Wildcard-Domain lässt Let’s Encrypt nur über DNS-01 ausstellen, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Zertifikate, Ausstellung.':
-    'Let’s Encrypt issues a wildcard domain only via DNS-01, and no acme.sh DNS hook is set up. The credentials are under Certificates, Issuance.',
-  'In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt, und es ist kein DNS-Hook von acme.sh eingerichtet. Die Zugangsdaten stehen unter Zertifikate, Ausstellung.':
-    'In this internal installation every certificate is issued via DNS-01, and no acme.sh DNS hook is set up. The credentials are under Certificates, Issuance.',
-  'Bitte wählen Sie den DNS-Hook, der die Challenge setzt.': 'Please select the DNS hook that sets the challenge.',
+  'Für eine Wildcard-Domain braucht Strix Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.':
+    'For a wildcard domain Strix needs access to your DNS provider. Add it under Certificates, Issuance.',
+  'In dieser internen Installation braucht jedes Zertifikat Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.':
+    'In this internal installation every certificate needs access to your DNS provider. Add it under Certificates, Issuance.',
+  'Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt.':
+    'Please select the DNS provider that hosts the domain.',
   'Die Domains ändern sich. Dafür wird ein neues Zertifikat beantragt.':
     'The domains change. A new certificate will be requested for this.',
   'Die Adressen des Eintrags und seine Gruppe.': 'The addresses of the entry and its group.',
@@ -186,14 +187,15 @@ export const proxyForms: Dictionary = {
   'Weitere Domains': 'Additional domains',
   'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Die Domain {host} bleibt deshalb in der Liste. Die Adresse lässt sich unter Allgemein ändern.':
     'The Strix interface is reachable through this target ({url}). The domain {host} therefore stays in the list. The address can be changed under General.',
-  'DNS-Hook für die Wildcard': 'DNS hook for the wildcard',
+  'DNS-Anbieter für die Wildcard':
+    'DNS provider for the wildcard',
   'Zertifikat über DNS': 'Certificate via DNS',
-  'Es ist kein DNS-Hook von acme.sh eingerichtet. Eine Wildcard lässt Let’s Encrypt nur über DNS-01 ausstellen.':
-    'No acme.sh DNS hook is set up. Let’s Encrypt issues a wildcard only via DNS-01.',
-  'Es ist kein DNS-Hook von acme.sh eingerichtet. In dieser internen Installation wird jedes Zertifikat über DNS-01 ausgestellt.':
-    'No acme.sh DNS hook is set up. In this internal installation every certificate is issued via DNS-01.',
-  'Die Zugangsdaten der Zone werden unter Zertifikate, Ausstellung hinterlegt: einmal dort eingetragen, merkt acme.sh sie sich für jede Erneuerung.':
-    'The credentials of the zone are added under Certificates, Issuance: once entered there, acme.sh remembers them for every renewal.',
+  'Eine Wildcard geht nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.':
+    'A wildcard only works with access to your DNS provider. None has been added yet.',
+  'Intern geht es nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.':
+    'Internally this only works with access to your DNS provider. None has been added yet.',
+  'Den Zugang hinterlegen Sie einmal unter Zertifikate, Ausstellung. Er gilt auch für jede Erneuerung.':
+    'You add the access once under Certificates, Issuance. It also covers every renewal.',
   'Interne Installation: das Zertifikat wird über DNS ausgestellt.': 'Internal installation: the certificate is issued via DNS.',
   'Interne Installation: ausgestellt wird über {hook}.': 'Internal installation: issued via {hook}.',
   'DNS-Einträge': 'DNS records',
@@ -425,7 +427,7 @@ export const proxyForms: Dictionary = {
   'Ziele dieser Regel sprechen': 'Targets of this rule speak',
   'Gilt für {domains}. Ziele mit eigenem Zertifikat behalten es.':
     'Applies to {domains}. Targets with their own certificate keep it.',
-  'DNS-Hook': 'DNS hook',
+
   'Beantragen': 'Request',
   'Einzelne Adresse oder CIDR-Bereich, IPv4 und IPv6. Leer heißt: von überall.': 'A single address or CIDR range, IPv4 and IPv6. Empty means: from anywhere.',
   'Läuft das Skript auf einem festen Server, tragen Sie dessen Adresse ein. Ein gestohlener Key ist dann woanders wertlos.':

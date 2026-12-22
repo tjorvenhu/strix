@@ -24,7 +24,7 @@ import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store
  *
  * Geschrieben wird über denselben Weg wie unter Zertifikate, Ausstellung
  * (`writeDnsCredentials`): der Token geht nach `account.conf`. Über Erfolg
- * entscheidet der Rückabgleich: was acme.sh danach über seine Hooks sagt.
+ * entscheidet der Rückabgleich: was Strix danach über seine Hooks sagt.
  *
  * Kann der Anbieter auch Zonen verwalten (`zoneAccess`: der Token, bei
  * RFC 2136 und Infoblox die Zugangsdaten), hält der Assistent den Zugang
@@ -85,10 +85,10 @@ export async function PUT(request: Request) {
       const hook = body.keep.trim();
       const { dnsHooks } = await probeProxy(server);
       if (!dnsHooks.includes(hook)) {
-        throw new ApiError(msg('Der DNS-Hook "{hook}" ist bei acme.sh nicht eingerichtet.', { hook }));
+        throw new ApiError(msg('Der DNS-Anbieter {hook} ist nicht eingerichtet.', { hook }));
       }
       await updateSetupState({ dns: 'configured', dnsHook: hook });
-      // Übernommen heißt: das Token kennt nur acme.sh.
+      // Übernommen heißt: das Token kennt nur Strix.
       await setDnsAccess(null);
       await audit(`DNS-Anbieter: ${hook} übernommen`);
       return ok({ setup: await readSetupView(), tokenCheck: null });
@@ -113,7 +113,7 @@ export async function PUT(request: Request) {
     if (!dnsHooks.includes(hook)) {
       throw new ApiError(
         msg(
-          'Die Zugangsdaten sind abgelegt, acme.sh erkennt den Hook {hook} aber nicht. Ob acme.sh eingerichtet ist, steht in der Übersicht.',
+          'Gespeichert, aber die Angaben sind unvollständig. Bitte prüfen Sie sie noch einmal.',
           { hook }
         )
       );

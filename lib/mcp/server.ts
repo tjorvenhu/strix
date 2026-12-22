@@ -20,7 +20,7 @@ export const MCP_SERVER_NAME = 'strix';
 
 /** Was ein Client beim Verbinden liest, bevor er ein Werkzeug sieht. */
 const INSTRUCTIONS = [
-  'Strix manages exactly one HAProxy reverse proxy with Let\'s Encrypt certificates (acme.sh) and optional DNS records.',
+  'Strix manages exactly one HAProxy reverse proxy with Let\'s Encrypt certificates and optional DNS records.',
   'Start with get_proxy to learn the scope names and whether certificates can be issued.',
   'Every write tool for targets, TCP forwards, scopes and proxy settings starts a background run and returns a runId.',
   'Poll get_run with waitSeconds=50 until status is not "running"; issuing a certificate can take up to 5 minutes.',

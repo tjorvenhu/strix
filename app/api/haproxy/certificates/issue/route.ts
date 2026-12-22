@@ -4,7 +4,7 @@ import { getClientIP } from '@/lib/audit';
 import { reissueCertificate } from '@/lib/haproxy/certificate-actions';
 
 /**
- * Einen Antrag, den acme.sh führt, der aber nie durchgekommen ist, noch einmal
+ * Einen Antrag, den Strix führt, der aber nie durchgekommen ist, noch einmal
  * stellen. Warum es das gibt und wofür nicht: `reissueCertificate`.
  */
 export async function POST(request: Request) {

@@ -6,7 +6,7 @@
  * Die Logik stand vorher in `app/api/settings/route.ts` und
  * `app/api/settings/certificates/route.ts`. Sie ist hier, damit jeder Weg
  * dieselbe Prüfung der Form, dieselbe Zeile im Protokoll und denselben
- * Nachlauf (Konto bei acme.sh) hat.
+ * Nachlauf (Konto bei Strix) hat.
  *
  * ── Was ein Token nicht ändern darf ──
  *
@@ -83,7 +83,7 @@ export function readSettingsInput(body: Record<string, unknown>): SettingsInput 
     input[field] = value;
   }
   Object.assign(input, readSmtpInput(body));
-  // HAProxy und acme.sh kommen mit Strix. Wer sie noch einzeln
+  // HAProxy kommt mit Strix. Wer es noch einzeln
   // einschalten will, soll das erfahren, statt dass es still nichts tut.
   if ('autoUpdateHaproxy' in body) {
     throw new ApiError(
@@ -189,13 +189,13 @@ function describeChanges(before: Settings, after: Settings, fields: (keyof Setti
 
 export interface SettingsChangeResult {
   settings: SettingsView;
-  /** Ob acme.sh die neue E-Mail angenommen hat. `null`: sie hat sich nicht geändert. */
+  /** Ob Strix die neue E-Mail angenommen hat. `null`: sie hat sich nicht geändert. */
   acme: { ok: boolean; detail: string } | null;
   /** Der Lauf, der experimentelle Funktionen aus HAProxy nimmt oder zurückbringt. `null`: keiner nötig. */
   runId: string | null;
 }
 
-/** Speichern, acme.sh nachziehen, protokollieren. */
+/** Speichern, Strix nachziehen, protokollieren. */
 export async function changeSettings(input: SettingsInput, actor: SettingsActor): Promise<SettingsChangeResult> {
   const before = await getSettings();
   const { experimental, ...rest } = input;
@@ -211,7 +211,7 @@ export async function changeSettings(input: SettingsInput, actor: SettingsActor)
   // `updateSettings` hat sie gelöscht: an die alte Domain gebunden, melden sie niemanden mehr an.
   if (passkeysDroppedBy(before, after)) changes.push('alle Passkeys gelöscht');
 
-  // acme.sh führt die Adresse selbst, im Konto bei der Zertifizierungsstelle. Dort muss sie ankommen.
+  // Strix führt die Adresse selbst, im Konto bei der Zertifizierungsstelle. Dort muss sie ankommen.
   let acme: { ok: boolean; detail: string } | null = null;
   if (before.acmeEmail !== after.acmeEmail) {
     acme = await ensureAcme(after.acmeEmail).catch((err) => ({

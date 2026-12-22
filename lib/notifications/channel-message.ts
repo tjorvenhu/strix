@@ -89,13 +89,13 @@ function faultTail(value: string, t: Translator['t']): string {
 function content(event: NotificationEvent, { t }: Translator): { text: string; target: string | null } {
   switch (event.type) {
     case 'certificate_renewal_failed':
-      return { text: faultTail(event.output, t), target: 'acme.sh' };
+      return { text: faultTail(event.output, t), target: null };
     case 'certificate_expiring': {
       const sorted = [...event.certificates].sort((a, b) => a.daysLeft - b.daysLeft);
       return {
         text: sorted.some((cert) => cert.uploaded)
           ? t('Hochgeladene Zertifikate erneuert niemand von selbst.')
-          : t('Die Erneuerung über acme.sh ist bisher nicht gelungen.'),
+          : t('Die Erneuerung ist bisher nicht gelungen.'),
         target: list(sorted.map((cert) => cert.mainDomain), t),
       };
     }

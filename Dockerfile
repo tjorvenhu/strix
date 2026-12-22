@@ -1,8 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Strix: die Oberfläche, acme.sh und das Kommando, mit dem der Container sein
-# HAProxy erreicht. HAProxy selbst läuft im offiziellen Abbild daneben, siehe
-# docker-compose.yml.
+# Strix: die Oberfläche und das Kommando, mit dem der Container sein HAProxy erreicht. HAProxy
+# selbst läuft im offiziellen Abbild daneben, siehe docker-compose.yml.
 
 ARG NODE_IMAGE=node:24-bookworm-slim
 
@@ -19,33 +18,15 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm run build
 
-# ── acme.sh ──────────────────────────────────────────────────────────────────
-# Die Fassung aus lib/updates/bundle.json, aus der beim ersten Start ins Volume
-# installiert wird. Mit einem neuen Abbild von Strix zieht Strix das Volume nach
-# (installBundledAcme); acme.sh holt sich nichts selbst von GitHub.
-FROM ${NODE_IMAGE} AS acme
-COPY lib/updates/bundle.json /tmp/bundle.json
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /opt/acme.sh \
-    && version="$(node -p "require('/tmp/bundle.json').acme")" \
-    && curl -fsSL "https://github.com/acmesh-official/acme.sh/archive/refs/tags/${version}.tar.gz" \
-       | tar -xz -C /opt/acme.sh --strip-components=1 \
-    && grep -q "^VER=${version}\$" /opt/acme.sh/acme.sh
-
 # ── Laufen ───────────────────────────────────────────────────────────────────
 FROM ${NODE_IMAGE} AS runner
 
 # Was die Kommandos aus lib/haproxy/ auf der Maschine erwarten: bash, socat
-# (Stats-Socket, ACME-Challenge), ss (belegte Ports), openssl und curl (acme.sh),
-# dazu die üblichen Textwerkzeuge. gpg verschlüsselt die Sicherung (lib/backup/):
+# (Stats-Socket), ss (belegte Ports), openssl (Platzhalter-Zertifikat) und curl, dazu die üblichen Textwerkzeuge. gpg verschlüsselt die Sicherung (lib/backup/):
 # nur das Paket `gpg`, ohne gpg-agent und dirmngr, die `gnupg` mitbrächte.
-# bind9-dnsutils bringt nsupdate mit: acme.sh ruft es für DNS-01 über RFC 2136
-# auf (Hook dns_nsupdate).
 RUN apt-get update && apt-get install -y --no-install-recommends \
       bash ca-certificates coreutils curl gawk grep iproute2 openssl procps sed socat tzdata \
       gpg \
-      bind9-dnsutils \
     && rm -rf /var/lib/apt/lists/*
 
 ARG STRIX_VERSION=dev
@@ -60,8 +41,7 @@ ENV NODE_ENV=production \
     PORT=7080 \
     HOSTNAME=0.0.0.0 \
     STRIX_VERSION=${STRIX_VERSION} \
-    STRIX_DATA_DIR=/data \
-    STRIX_ACME_SOURCE=/opt/acme.sh
+    STRIX_DATA_DIR=/data
 
 WORKDIR /app
 
@@ -77,11 +57,10 @@ COPY --from=builder /app/bin ./bin
 # Treiber unter einem Pfad, den Node von /app/bin aus findet. Im Standalone-Baum
 # liegt er nur dort, wohin der Build ihn für den Server gelegt hat.
 COPY --from=builder /app/node_modules/postgres ./bin/node_modules/postgres
-COPY --from=acme /opt/acme.sh /opt/acme.sh
 COPY docker/haproxy docker/strix-reload docker/strix-admin /usr/local/bin/
 RUN chmod +x /usr/local/bin/haproxy /usr/local/bin/strix-reload /usr/local/bin/strix-admin
 # Die früheren Namen der Kommandos. Der Updater einer älteren Fassung ruft im neuen Abbild
-# `bin/tyto-ctl.mjs` auf, und acme.sh hat sich `tyto-reload` je Zertifikat gemerkt.
+# `bin/tyto-ctl.mjs` auf.
 RUN for old in tyto hapm; do \
       ln -s strix-ctl.mjs "/app/bin/$old-ctl.mjs" \
       && ln -s strix-reload "/usr/local/bin/$old-reload" \

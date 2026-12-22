@@ -99,7 +99,7 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   haproxy_blocklists_refreshed: info('proxy', msgid('Sperrlisten geholt')),
   haproxy_base_config_updated: info('proxy', msgid('Grundkonfiguration geändert')),
   haproxy_base_config_failed: info('proxy', msgid('Grundkonfiguration gescheitert')),
-  haproxy_config_downloaded: info('proxy', msgid('Konfiguration heruntergeladen')),
+  haproxy_config_downloaded: info('proxy', msgid('HAProxy heruntergeladen')),
   haproxy_version_restored: info('proxy', msgid('Fassung der Konfiguration zurückgeholt')),
   haproxy_version_failed: info('proxy', msgid('Zurückholen einer Fassung gescheitert')),
   geoip_table_updated: info('proxy', msgid('Länder-Tabelle erneuert')),
