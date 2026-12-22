@@ -28,8 +28,6 @@ import AuthFormSkeleton from '@/ui/auth/AuthFormSkeleton';
 import { SetupStepper } from './SetupStepper';
 import { SetupSuccess } from './SetupSuccess';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import BrandLogo from '@/components/BrandLogo';
-import ExperimentalBadge from '@/components/crowdsec/ExperimentalBadge';
 import Select from '@/components/Select';
 import IpAllowList from '@/components/IpAllowList';
 import FormHint from '@/components/FormHint';
@@ -529,9 +527,6 @@ function ExposureStep({
 }) {
   const { t } = useT();
   const [choice, setChoice] = useState<Exposure | null>(setup.exposure);
-  /** Aus dem Internet schlägt der Assistent CrowdSec für alle Ziele vor. */
-  // Experimentell: der Assistent schlägt es nicht vor, wer es installiert hat, schaltet es selbst ein.
-  const [crowdsec, setCrowdsec] = useState(setup.crowdsec ?? false);
   const [error, setError] = useState('');
   const { notify } = useToast();
   const [saving, setSaving] = useState(false);
@@ -546,7 +541,7 @@ function ExposureStep({
     try {
       const data = await call<{ setup: SetupView }>(csrf, '/api/setup/exposure', {
         method: 'PUT',
-        body: JSON.stringify({ exposure: choice, crowdsec }),
+        body: JSON.stringify({ exposure: choice }),
       });
       onSaved(data.setup);
     } catch (err: unknown) {
@@ -580,31 +575,6 @@ function ExposureStep({
           </button>
         ))}
       </div>
-      {choice === 'public' && setup.crowdsecInStack && (
-        <label className="hapm-switch-row">
-          <span className="hapm-switch-text">
-            <span>
-              <BrandLogo brand="crowdsec" size={16} />
-              {t('CrowdSec (WAF) für alle Ziele einschalten')}
-              <ExperimentalBadge />
-              <InfoHint
-                text={t(
-                  'CrowdSec prüft jede Anfrage auf bekannte Angriffe und sperrt Adressen, die scannen oder Passwörter raten. Abgelehnt wird mit 403. CrowdSec ist experimentell: auch echte Benutzer können gesperrt werden. Später unter CrowdSec zu ändern, auch je Ziel.'
-                )}
-              />
-            </span>
-          </span>
-          <span className="toggle-switch">
-            <input
-              type="checkbox"
-              checked={crowdsec}
-              disabled={saving}
-              onChange={(e) => setCrowdsec(e.target.checked)}
-            />
-            <span className="toggle-slider" />
-          </span>
-        </label>
-      )}
       {error && <FormHint>{error}</FormHint>}
       <div className="hapm-setup-nav">
         {later}

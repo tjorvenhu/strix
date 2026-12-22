@@ -33,7 +33,7 @@ describe('Texte der Handlungen', () => {
   it('findet die Handlungen im Quelltext, damit ein kaputtes Lesen den Test nicht grün macht', () => {
     expect(declared.length).toBeGreaterThan(80);
     expect(declared).toContain('login');
-    expect(declared).toContain('crowdsec_cleared');
+    expect(declared).toContain('haproxy_shield_released');
   });
 
   it('kennt jede Handlung aus lib/audit.ts', () => {

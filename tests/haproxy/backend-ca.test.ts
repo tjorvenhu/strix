@@ -307,8 +307,6 @@ describe('wer eine Zertifizierungsstelle benutzt', () => {
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
-    crowdsec: false,
-    app: null,
     healthcheck: true,
     backendTls: 'off',
     ...over,

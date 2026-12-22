@@ -16,7 +16,6 @@ import { createDocument, deleteDocument, deleteWhere, getDocument, getSingleton,
 import { decrypt, encrypt } from '../crypto';
 import { msgid } from '../i18n/translate';
 import { COLLECTIONS, type DbDoc, type HaproxyStep, type RunStatus } from '../types';
-import type { CrowdsecOutcome } from './adapt';
 import type { SyncDirection, SyncRole, SyncTrigger, SyncWarning } from './types';
 
 const SETTINGS_ID = 'main';
@@ -27,17 +26,12 @@ export interface AppliedState {
   fingerprint: string;
   seq: number;
   at: string;
-  /** Womit das Paket an diesen Knoten angepasst wurde (`localVariant`). */
-  variant: string;
   /** Fingerabdruck der Dateien hier, unmittelbar nach dem Abgleich. */
   localFingerprint: string;
-  crowdsec: CrowdsecOutcome;
   /** Fingerabdruck des übernommenen Datenteils, wie der Hauptknoten ihn nennt. Fehlt oder `null`: keiner übernommen. */
   dataFingerprint?: string | null;
   /** Fingerabdruck der Daten hier, unmittelbar nach dem Abgleich. */
   localDataFingerprint?: string | null;
-  /** Fingerabdruck des übernommenen Stands von CrowdSec, wie der Hauptknoten ihn nennt. */
-  crowdsecFingerprint?: string | null;
 }
 
 /** Ein Abgleich, den dieser Knoten abgelehnt hat, für den Hinweis auf der Seite. */

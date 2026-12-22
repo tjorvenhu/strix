@@ -121,11 +121,6 @@ export const channels: Dictionary = {
   'Das Update ist ohne Fehler durchgelaufen.': 'The update completed without errors.',
   'Der Empfänger nimmt nichts an. Die Einträge bleiben in Tyto und gehen später hinaus.':
     'The receiver accepts nothing. The entries stay in Tyto and are sent later.',
-  'HAProxy lässt jede Anfrage ungeprüft durch. WAF und Sperren wirken nicht.':
-    'HAProxy lets every request through unchecked. WAF and bans have no effect.',
-  'Die WAF prüft keine Anfrage, und es entstehen keine neuen Sperren.': 'The WAF checks no requests, and no new bans are created.',
-  'WAF-Treffer: {waf}. Erkannt im Log: {scenario}. Verschiedene Adressen: {sources}.':
-    'WAF hits: {waf}. Detected in the log: {scenario}. Different addresses: {sources}.',
   'Testnachricht von Tyto': 'Test message from Tyto',
   'Der Kanal funktioniert. Benachrichtigungen kommen ab jetzt hier an.': 'The channel works. Notifications will arrive here from now on.',
 

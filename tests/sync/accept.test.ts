@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { pack, type BundleEntry, type Collected } from '@/lib/sync/bundle';
 import type { ApplyResult } from '@/lib/sync/apply-core';
 import type { DataApplyResult } from '@/lib/sync/data-apply';
-import { crowdsecFingerprint, dataFingerprint, type SyncData } from '@/lib/sync/data';
+import { dataFingerprint, type SyncData } from '@/lib/sync/data';
 import { sampleSyncData } from '../helpers/sync-data';
 
 /**
@@ -13,7 +13,7 @@ import { sampleSyncData } from '../helpers/sync-data';
  * steht in `tests/sync/apply.test.ts` und `pnpm sync:verify`.
  */
 
-const PRIMARY = { nodeId: 'a'.repeat(32), name: 'proxy01', hapmVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public', usesCrowdsec: false };
+const PRIMARY = { nodeId: 'a'.repeat(32), name: 'proxy01', hapmVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
 
 const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
@@ -79,7 +79,6 @@ vi.mock('@/lib/sync/data-apply', () => ({
 }));
 
 vi.mock('@/lib/sync/node', () => ({
-  localNode: () => ({ crowdsec: true, spoaAddress: '127.0.0.1:7423' }),
   nodeReport: vi.fn(async () => ({ name: 'proxy02', role: state.settings.role })),
 }));
 
@@ -102,7 +101,6 @@ vi.mock('@/lib/audit', () => ({
   }),
   systemActor: () => ({ userId: 'system', userEmail: 'scheduler' }),
 }));
-vi.mock('@/lib/crowdsec/paths', () => ({ crowdsecInstalled: () => false }));
 vi.mock('@/lib/ssh', () => ({ sshExec: vi.fn() }));
 
 const { acceptBundle, currentApply } = await import('@/lib/sync/apply');
@@ -121,10 +119,9 @@ const DATA_OK: DataApplyResult = {
   steps: [{ label: 'Konten übernommen', ok: true, detail: '2 Konten, 1 neu' }],
   changes: ['Konten: 2 Konten, 1 neu'],
   localFingerprint: 'e'.repeat(64),
-  crowdsec: true,
 };
 
-const SUCCESS: ApplyResult = { ok: true, steps: [{ label: 'HAProxy neu geladen', ok: true }], crowdsec: 'unused', localFingerprint: 'c'.repeat(64), changed: true };
+const SUCCESS: ApplyResult = { ok: true, steps: [{ label: 'HAProxy neu geladen', ok: true }], localFingerprint: 'c'.repeat(64), changed: true };
 
 /** Bis das abgekoppelte Anwenden durch ist. */
 async function settled(): Promise<void> {
@@ -154,7 +151,7 @@ describe('ein Paket annehmen', () => {
 
     expect(currentApply()).toMatchObject({ seq: 100, state: 'success', error: null });
     expect(state.settings.primary).toEqual({ nodeId: PRIMARY.nodeId, name: 'proxy01' });
-    expect(state.settings.applied).toMatchObject({ seq: 100, localFingerprint: 'c'.repeat(64), crowdsec: 'unused', variant: 'crowdsec=an;spoa=127.0.0.1:7423' });
+    expect(state.settings.applied).toMatchObject({ seq: 100, localFingerprint: 'c'.repeat(64) });
     expect(state.runs[0]).toMatchObject({ direction: 'receive', trigger: 'incoming', status: 'success', peers: 'proxy01', triggeredBy: 'proxy01' });
     expect(state.audits.map((entry) => entry.action)).toEqual(['sync_applied']);
   });
@@ -174,7 +171,7 @@ describe('ein Paket annehmen', () => {
   });
 
   it('merkt sich nach einem gescheiterten Anwenden keinen neuen Stand', async () => {
-    state.result = { ok: false, steps: [{ label: 'Konfiguration prüfen', ok: false, detail: 'unknown keyword' }], crowdsec: 'unused', localFingerprint: null, changed: false };
+    state.result = { ok: false, steps: [{ label: 'Konfiguration prüfen', ok: false, detail: 'unknown keyword' }], localFingerprint: null, changed: false };
     await acceptBundle(bundle(100));
     await settled();
     expect(currentApply()).toMatchObject({ state: 'error', error: 'Konfiguration prüfen: unknown keyword' });
@@ -200,27 +197,17 @@ describe('der Datenteil eines Pakets', () => {
       seq: 100,
       dataFingerprint: dataFingerprint(data),
       localDataFingerprint: 'e'.repeat(64),
-      crowdsecFingerprint: crowdsecFingerprint(data.crowdsec!),
     });
     // Ein Konto, das der Abgleich angelegt hat, steht im Protokoll dieses Knotens.
     expect(state.audits).toEqual([{ action: 'sync_applied', details: 'Stand von proxy01 übernommen. Konten: 2 Konten, 1 neu' }]);
   });
 
   it('fehlt in einem Paket nur mit Dateien: dann bleibt, was der Knoten zuletzt übernommen hat', async () => {
-    state.settings.applied = { seq: 50, dataFingerprint: 'd'.repeat(64), localDataFingerprint: 'e'.repeat(64), crowdsecFingerprint: 'c'.repeat(64) };
+    state.settings.applied = { seq: 50, dataFingerprint: 'd'.repeat(64), localDataFingerprint: 'e'.repeat(64) };
     await acceptBundle(bundle(100));
     await settled();
     expect(state.dataCalls).toEqual([]);
-    expect(state.settings.applied).toMatchObject({ seq: 100, dataFingerprint: 'd'.repeat(64), localDataFingerprint: 'e'.repeat(64), crowdsecFingerprint: 'c'.repeat(64) });
-  });
-
-  it('ohne CrowdSec lässt dessen übernommenen Stand stehen', async () => {
-    state.settings.applied = { seq: 50, crowdsecFingerprint: 'c'.repeat(64) };
-    state.dataResult = { ...DATA_OK, crowdsec: null };
-    const data = { ...sampleSyncData(), crowdsec: null };
-    await acceptBundle(bundle(100, PRIMARY, data));
-    await settled();
-    expect(state.settings.applied).toMatchObject({ dataFingerprint: dataFingerprint(data), crowdsecFingerprint: 'c'.repeat(64) });
+    expect(state.settings.applied).toMatchObject({ seq: 100, dataFingerprint: 'd'.repeat(64), localDataFingerprint: 'e'.repeat(64) });
   });
 
   it('gilt als nicht übernommen, wenn ein Teil scheitert, die Dateien aber gelten', async () => {
@@ -230,7 +217,6 @@ describe('der Datenteil eines Pakets', () => {
       steps: [{ label: 'Konten übernehmen', ok: false, detail: 'Datenbank nicht erreichbar' }],
       changes: [],
       localFingerprint: null,
-      crowdsec: true,
     } satisfies DataApplyResult;
     const data = sampleSyncData();
     await acceptBundle(bundle(100, PRIMARY, data));
@@ -238,23 +224,14 @@ describe('der Datenteil eines Pakets', () => {
 
     expect(currentApply()).toMatchObject({ state: 'error', error: 'Konten übernehmen: Datenbank nicht erreichbar' });
     // Der Hauptknoten sieht daran, dass er erneut schicken muss.
-    expect(state.settings.applied).toMatchObject({ seq: 100, dataFingerprint: null, crowdsecFingerprint: crowdsecFingerprint(data.crowdsec!) });
+    expect(state.settings.applied).toMatchObject({ seq: 100, dataFingerprint: null });
     expect(state.runs[0]).toMatchObject({ status: 'error' });
     expect(state.audits.map((entry) => entry.action)).toEqual(['sync_apply_failed']);
   });
 
-  it('gilt für CrowdSec als nicht übernommen, wenn nur das scheitert', async () => {
-    state.dataResult = { ...DATA_OK, ok: false, crowdsec: false, steps: [{ label: 'CrowdSec übernehmen', ok: false, detail: 'antwortet nicht' }] };
-    const data = sampleSyncData();
-    await acceptBundle(bundle(100, PRIMARY, data));
-    await settled();
-    expect(currentApply()).toMatchObject({ state: 'error' });
-    expect(state.settings.applied).toMatchObject({ dataFingerprint: dataFingerprint(data), crowdsecFingerprint: null });
-  });
-
   it('wird auch eingesetzt, wenn HAProxy die Dateien ablehnt', async () => {
     // Ein entferntes Konto soll nicht daran hängen, ob eine haproxy.cfg hier lädt.
-    state.result = { ok: false, steps: [{ label: 'Konfiguration prüfen', ok: false, detail: 'unknown keyword' }], crowdsec: 'unused', localFingerprint: null, changed: false };
+    state.result = { ok: false, steps: [{ label: 'Konfiguration prüfen', ok: false, detail: 'unknown keyword' }], localFingerprint: null, changed: false };
     await acceptBundle(bundle(100, PRIMARY, sampleSyncData()));
     await settled();
     expect(state.dataCalls).toHaveLength(1);

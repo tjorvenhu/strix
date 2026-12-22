@@ -121,11 +121,6 @@ Installieren:
                      <dir>/data: Konfiguration, Zertifikate, Datenbank.
   --port PORT        Port der Oberfläche (Vorgabe 7080)
   --image ABBILD     ein anderes Abbild von Tyto
-  --crowdsec         CrowdSec (WAF, experimentell) mitinstallieren. Es prüft
-                     nichts, bis es in der Oberfläche eingeschaltet wird. Ohne
-                     die Angabe kein CrowdSec, auch eine bestehende
-                     Installation verliert es beim nächsten Lauf.
-  --no-crowdsec      CrowdSec wieder entfernen
   --force            auch starten, wenn Port 80 oder 443 schon belegt ist
   --yes              nichts nachfragen, die Vorgaben nehmen
 
@@ -136,8 +131,8 @@ Entfernen:
   --yes              ohne Rückfrage entfernen
 
 Dieselben Angaben über die Umgebung: HAPM_DIR, HAPM_STORAGE, HAPM_PORT,
-HAPM_IMAGE, HAPM_CROWDSEC=1 (wie --crowdsec) oder 0, HAPM_FORCE=1, HAPM_YES=1. HAPM_SOURCE nennt, woher
-docker-compose.yml kommt (Vorgabe das Repository auf GitHub).
+HAPM_IMAGE, HAPM_FORCE=1, HAPM_YES=1. HAPM_SOURCE nennt, woher docker-compose.yml
+kommt (Vorgabe das Repository auf GitHub).
 EOF
 }
 
@@ -151,9 +146,6 @@ IMAGE="${HAPM_IMAGE:-}"
 FORCE="${HAPM_FORCE:-0}"
 YES="${HAPM_YES:-0}"
 KEEP_DATA=0
-# Leer heißt: nicht angegeben. Dann bleibt, was in .env steht, und eine neue
-# .env bekommt CrowdSec nicht.
-CROWDSEC="${HAPM_CROWDSEC:-}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -174,8 +166,6 @@ while [ $# -gt 0 ]; do
     --force)     FORCE=1;           shift ;;
     --yes | -y)  YES=1;             shift ;;
     --keep-data) KEEP_DATA=1;       shift ;;
-    --no-crowdsec) CROWDSEC=0;      shift ;;
-    --crowdsec)  CROWDSEC=1;        shift ;;
     --uninstall | --remove)
       MODE=uninstall
       shift
@@ -763,7 +753,7 @@ if [ ! -f .env ]; then
 else
   note ".env gibt es schon und bleibt, wie sie ist."
   # Von Hand geändert und ohne Zeilenende: was unten angehängt wird
-  # (HAPM_STORAGE, COMPOSE_PROFILES), klebte sonst an ihrer letzten Zeile.
+  # (HAPM_STORAGE), klebte sonst an ihrer letzten Zeile.
   [ -z "$(tail -c 1 .env)" ] || printf '\n' >>.env
   WANTED="$PORT"
   PORT="$(env_value HAPM_PORT .env)"
@@ -777,57 +767,13 @@ else
   fi
 fi
 
-# CrowdSec ist experimentell und nur auf Wunsch dabei: das Profil crowdsec in
-# COMPOSE_PROFILES (.env). Ohne es sieht Compose die beiden Dienste nicht, holt
-# ihre Abbilder nicht und legt keine Container an. Ohne Angabe bleibt .env, wie
-# sie ist.
-case "$CROWDSEC" in
-  "" | 0 | 1) ;;
-  *) fail "HAPM_CROWDSEC ist 0 oder 1, nicht $CROWDSEC." ;;
-esac
-# Zeilen aus früheren Fassungen dieses Skripts: HAPM_CROWDSEC=… und
-# HAPM_CROWDSEC_OFF=1 (damals gehörte CrowdSec ohne Angabe dazu).
-if grep -q '^HAPM_CROWDSEC=' .env; then
-  [ -n "$CROWDSEC" ] || CROWDSEC="$(env_value HAPM_CROWDSEC .env)"
-  sed -i '/^HAPM_CROWDSEC=/d' .env
+# CrowdSec gehörte in früheren Fassungen dazu. Tyto nimmt es beim Start aus
+# haproxy.cfg, die Container räumt `--remove-orphans` unten weg.
+sed -i '/^HAPM_CROWDSEC=/d; /^HAPM_CROWDSEC_OFF=/d; /^HAPM_SPOA_PORT=/d; /^COMPOSE_PROFILES=crowdsec$/d; /^COMPOSE_PROFILES=$/d' .env
+if [ -d "$STORAGE/crowdsec" ]; then
+  note "CrowdSec ist nicht mehr Teil von Tyto, die Schutzregeln ersetzen es."
+  note "Seine Daten liegen noch in $STORAGE/crowdsec. Entfernen: rm -r $STORAGE/crowdsec"
 fi
-if grep -q '^HAPM_CROWDSEC_OFF=' .env; then
-  if [ -z "$CROWDSEC" ] && [ -n "$(env_value HAPM_CROWDSEC_OFF .env)" ]; then
-    CROWDSEC=0
-  fi
-  sed -i '/^HAPM_CROWDSEC_OFF=/d' .env
-fi
-# Eine Installation von davor (ohne Zeile COMPOSE_PROFILES) hatte CrowdSec ohne
-# Wahl. Ohne Angabe verliert sie es: die Container gehen weg, Tyto nimmt es nach
-# dem Start aus haproxy.cfg (dropOrphanedCrowdsec). Daten bleiben liegen.
-if [ -z "$CROWDSEC" ] && ! grep -q '^COMPOSE_PROFILES=' .env && docker inspect hapm-crowdsec >/dev/null 2>&1; then
-  warn "CrowdSec ist jetzt experimentell und gehört nicht mehr zur Grundinstallation. Es wird entfernt."
-  note "Sperren, Freigaben und Regeln bleiben in $STORAGE/crowdsec."
-fi
-PROFILES="$(env_value COMPOSE_PROFILES .env | tr ',' ' ')"
-KEPT=""
-for profile in $PROFILES; do
-  [ "$profile" = crowdsec ] || KEPT="${KEPT:+$KEPT,}$profile"
-done
-case "$CROWDSEC" in
-  1) PROFILES="${KEPT:+$KEPT,}crowdsec" ;;
-  0) PROFILES="$KEPT" ;;
-  *) PROFILES="$(env_value COMPOSE_PROFILES .env)" ;;
-esac
-# Auch leer: die Zeile zeigt, dass .env schon so geführt wird. Dann kommt der
-# Hinweis oben nur einmal, auch wenn ein alter Container noch steht.
-sed -i '/^COMPOSE_PROFILES=/d' .env
-printf 'COMPOSE_PROFILES=%s\n' "$PROFILES" >>.env
-case ",$PROFILES," in
-  *,crowdsec,*)
-    CROWDSEC_OFF=0
-    note "CrowdSec (WAF, experimentell) gehört dazu. Es prüft nichts, bis es in der Oberfläche eingeschaltet wird."
-    ;;
-  *)
-    CROWDSEC_OFF=1
-    note "CrowdSec (WAF, experimentell) ist nicht dabei. Dazunehmen: sh install.sh --crowdsec"
-    ;;
-esac
 
 mkdir -p "$STORAGE"
 # Dort liegen private Schlüssel. Die Container bekommen ihre Unterordner
@@ -882,13 +828,6 @@ step "Tyto starten"
 if ! progress "Abbilder werden geholt" docker compose pull; then
   # Ein lokal gebautes Abbild (--image) liegt in keiner Registry.
   warn "Nicht alle Abbilder ließen sich holen. Es geht mit den vorhandenen weiter."
-fi
-
-# Abgewählt, aber von früher noch da: Compose sieht die Dienste nicht mehr und
-# räumt ihre Container deshalb auch nicht weg. Nennt man sie ausdrücklich, geht es.
-if [ "$CROWDSEC_OFF" = 1 ] && { docker inspect hapm-crowdsec >/dev/null 2>&1 || docker inspect hapm-crowdsec-bouncer >/dev/null 2>&1; }; then
-  progress "CrowdSec wird entfernt" docker compose rm -sf crowdsec crowdsec-bouncer \
-    || warn "Die Container von CrowdSec ließen sich nicht entfernen."
 fi
 
 if ! progress "Container werden gestartet" docker compose up -d --remove-orphans; then

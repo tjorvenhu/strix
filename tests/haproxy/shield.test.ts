@@ -116,9 +116,7 @@ describe('Bot-Prüfung an einem Ziel', () => {
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
-    crowdsec: false,
     botCheck: true,
-    app: null,
     healthcheck: false,
     backendTls: 'off',
   };

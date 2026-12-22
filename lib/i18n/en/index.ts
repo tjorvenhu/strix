@@ -22,7 +22,6 @@ import { logs } from './logs';
 import { audit } from './audit';
 import { mcp } from './mcp';
 import { branding } from './branding';
-import { crowdsec } from './crowdsec';
 import { sync } from './sync';
 import { channels } from './channels';
 import { shield } from './shield';
@@ -47,7 +46,6 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   audit,
   mcp,
   branding,
-  crowdsec,
   sync,
   channels,
   shield,

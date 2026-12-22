@@ -4,8 +4,6 @@ import type { Dictionary } from './index';
 export const common: Dictionary = {
   // Knöpfe und kurze Wörter
   'Abbrechen': 'Cancel',
-  'HAProxy hat die Anfrage abgewiesen, meist die WAF (CrowdSec). Den Grund nennen die Ereignisse unter CrowdSec.':
-    'HAProxy rejected the request, usually the WAF (CrowdSec). The events under CrowdSec give the reason.',
   'Bestätigen': 'Confirm',
   'Speichern': 'Save',
   'Speichern…': 'Saving…',
@@ -59,4 +57,27 @@ export const common: Dictionary = {
   'Erneut versuchen': 'Try again',
   // Zertifikate: hochladen, eigener ACME-Server, eigener DNS-Server
   "hochgeladen": "uploaded",
+
+  // Mehrere Seiten
+  'Live-Verkehr': 'Live traffic',
+  'Bestandteile und Betrieb': 'Components and operation',
+  Anpassen: 'Customize',
+  'Übersicht anpassen': 'Customize overview',
+  'Reihenfolge und sichtbare Bereiche gelten für diesen Browser.': 'Order and visible sections apply to this browser.',
+  'Nach oben': 'Move up',
+  'Nach unten': 'Move down',
+  Vorgabe: 'Default',
+  Regeln: 'Rules',
+  'Zugriff und Schutz': 'Access and protection',
+  Erweitert: 'Advanced',
+  '1 Stunde': '1 hour',
+  Freigeben: 'Allow',
+  'Von Hand': 'By hand',
+  Von: 'From',
+  Aus: 'Off',
+  '{name} einschalten': 'Switch on {name}',
+  Verkehr: 'Traffic',
+  '{count} Zeile': '{count} line',
+  '{count} Zeilen': '{count} lines',
+  Bereich: 'Area',
 };

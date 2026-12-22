@@ -2,8 +2,8 @@
  * Prüfen, wie es um die Bestandteile steht.
  *
  * Nur Tyto folgt einer Registry: der Digest seines Tags dort wird mit dem des
- * lokalen Abbilds verglichen, geholt wird dabei nichts. HAProxy, CrowdSec, der
- * Bouncer und acme.sh werden mit der Fassung verglichen, die Tyto mitbringt
+ * lokalen Abbilds verglichen, geholt wird dabei nichts. HAProxy und
+ * acme.sh werden mit der Fassung verglichen, die Tyto mitbringt
  * (`bundle.ts`), ohne Netz. Das Ergebnis steht je Bestandteil in
  * `update_state`, damit Übersicht und Seitenleiste es zeigen können, ohne bei
  * jedem Aufruf eine Registry oder Docker zu fragen.
@@ -19,8 +19,6 @@
 
 import { createDocument, getDocument, listAll, updateDocument, NotFoundError } from '../db';
 import { msgid } from '../i18n';
-import { bouncerContainerName, crowdsecContainerName, crowdsecInstalled } from '../crowdsec/paths';
-import { cscli } from '../crowdsec/cscli';
 import { COLLECTIONS, type UpdateComponent, type UpdateState } from '../types';
 import { containerInfo, engine, haproxyContainerName, ownContainer, registryArchitecture } from '../docker';
 import { remoteDetails, remoteDigest } from '../docker/registry';
@@ -122,19 +120,6 @@ async function checkHapm(): Promise<StateData> {
   }
 }
 
-function containerOf(component: BundledImageComponent): string {
-  if (component === 'haproxy') return haproxyContainerName();
-  if (component === 'crowdsec') return crowdsecContainerName();
-  return bouncerContainerName();
-}
-
-/** `cscli version`: das Abbild von CrowdSec nennt seine Fassung nicht. */
-async function crowdsecVersion(): Promise<string | null> {
-  const result = await cscli(['version'], 15_000).catch(() => null);
-  if (!result || result.code !== 0) return null;
-  return /version:\s*v?(\d+(?:\.\d+)+)/.exec(`${result.stdout}${result.stderr}`)?.[1] ?? null;
-}
-
 /* eslint-disable @typescript-eslint/no-explicit-any -- Antworten der Engine */
 /** Die Kennung des Abbilds, das lokal unter dem mitgelieferten Tag liegt, sonst `null`. */
 async function localImageId(reference: string): Promise<string | null> {
@@ -156,7 +141,7 @@ export async function bundledImageState(component: BundledImageComponent): Promi
     target,
     relation: null,
   };
-  const container = containerOf(component);
+  const container = haproxyContainerName();
   let info;
   try {
     info = await containerInfo(container);
@@ -168,7 +153,6 @@ export async function bundledImageState(component: BundledImageComponent): Promi
   const targetId = await localImageId(target);
   const version =
     info.version ??
-    (component === 'crowdsec' && info.running ? await crowdsecVersion() : null) ??
     versionFromReference(info.reference) ??
     (targetId === info.imageId ? bundledVersion(component) : null);
   const relation = bundleRelation(component, {
@@ -215,9 +199,6 @@ export function checkUpdates(): Promise<UpdateState[]> {
         bundledState('haproxy'),
         checkHapm(),
         bundledState('acme'),
-        // CrowdSec nur, wenn der Stack es mitbringt: sonst stünde dort ein
-        // Fehler über einen Container, den es mit Absicht nicht gibt.
-        ...(crowdsecInstalled() ? [bundledState('crowdsec'), bundledState('crowdsec-bouncer')] : []),
       ]);
       for (const result of results) await save(result);
       // Nur für Tyto: die übrigen gleicht Tyto selbst an, dafür braucht es keine Mail.
@@ -275,13 +256,7 @@ export function settleAfterRuns(
   runs: { component: UpdateComponent; status: string; completedAt: string | null }[]
 ): void {
   if (running || Date.now() - lastSettle < SETTLE_RETRY_MS) return;
-  // Ein alter Lauf von CrowdSec, das inzwischen abgeschaltet ist, hat keinen
-  // Stand mehr und bekäme nie einen: ohne diese Auswahl gälte er für immer als
-  // ungeprüft, und jede halbe Minute liefe eine volle Prüfung.
-  const crowdsec = crowdsecInstalled();
-  const stale = ORDER.filter(
-    (component) => crowdsec || (component !== 'crowdsec' && component !== 'crowdsec-bouncer')
-  ).some((component) =>
+  const stale = ORDER.some((component) =>
     needsCheckAfterRun(
       runs.find((run) => run.component === component) ?? null,
       states.find((state) => state.component === component)
@@ -292,14 +267,13 @@ export function settleAfterRuns(
   void checkUpdates().catch(() => undefined);
 }
 
-const ORDER: UpdateComponent[] = ['haproxy', 'hapm', 'acme', 'crowdsec', 'crowdsec-bouncer'];
+const ORDER: UpdateComponent[] = ['haproxy', 'hapm', 'acme'];
 
 export async function readUpdateStates(): Promise<UpdateState[]> {
   const rows = await listAll<UpdateState>(COLLECTIONS.UPDATE_STATE);
-  // Ein Stand von CrowdSec aus der Zeit, als es noch dazugehörte, zählt nicht mehr.
-  const crowdsec = crowdsecInstalled();
+  // Der Stand eines Bestandteils, den es nicht mehr gibt, zählt nicht mehr.
   return rows
-    .filter((row) => crowdsec || (row.component !== 'crowdsec' && row.component !== 'crowdsec-bouncer'))
+    .filter((row) => ORDER.includes(row.component))
     .sort((a, b) => ORDER.indexOf(a.component) - ORDER.indexOf(b.component));
 }
 

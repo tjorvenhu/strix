@@ -41,8 +41,8 @@ function pagesFor(query: string, t: (text: string) => string, features: Partial<
 export default function GlobalSearch() {
   const { apiFetch } = useApp();
   const { t } = useT();
-  const { crowdsec, sync, branding } = useApp().session.features ?? {};
-  const localGroups = useCallback((query: string) => pagesFor(query, t, { crowdsec, sync, branding }), [t, crowdsec, sync, branding]);
+  const { sync, branding } = useApp().session.features ?? {};
+  const localGroups = useCallback((query: string) => pagesFor(query, t, { sync, branding }), [t, sync, branding]);
 
   const search = useCallback(
     async (query: string): Promise<GlobalSearchGroup[]> => {

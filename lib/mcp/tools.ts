@@ -78,24 +78,6 @@ import {
   settingsOverview,
 } from '../settings-actions';
 import { EXPOSURES, CERTIFICATE_SOURCES } from '../settings';
-import {
-  addAllowlist,
-  addDecision,
-  assertRulesWritable,
-  changeRules,
-  clearCrowdsec,
-  crowdsecOverview,
-  setCrowdsecEnabled,
-  crowdsecRules,
-  crowdsecStatistics,
-  listAlerts,
-  listAllowlist,
-  listDecisions,
-  removeAllowlist,
-  removeDecision,
-} from '../crowdsec/actions';
-import { ALLOW_DURATIONS, BAN_DURATIONS } from '../crowdsec/data';
-import { CRS_MODES } from '../crowdsec/files';
 import { checkAddressMove } from '../address-move';
 import { reissueCertificate, removeCertificate } from '../haproxy/certificate-actions';
 import {
@@ -317,22 +299,6 @@ const serviceFields = {
     .describe(
       'Every new visitor of this service must solve a small proof of work in the browser first. Blocks clients without JavaScript, ' +
         'including wanted ones (apps, APIs, search engines): leave it off for services used by apps. Ignored with redirect.'
-    ),
-  crowdsec: z
-    .boolean()
-    .optional()
-    .describe(
-      'true sends every request of this service through CrowdSec (WAF and IP bans, 403 on a hit). Default false. ' +
-        'Not needed when CrowdSec is on for all services (get_proxy_settings: crowdsec). Ignored with redirect. ' +
-        'CrowdSec is experimental and can ban real users by mistake: set true only when asked to.'
-    ),
-  app: z
-    .string()
-    .nullable()
-    .optional()
-    .describe(
-      'The application behind this service, an id from get_crowdsec_rules (apps), e.g. "nextcloud". Tyto then exempts its known ' +
-        'false bans from CrowdSec for this service only. Omit or null: none. Ignored with redirect.'
     ),
   healthcheck: z
     .boolean()
@@ -690,13 +656,6 @@ export const TOOLS: ToolDefinition[] = [
         })
         .optional()
         .describe('Built-in protection rules enforced by HAProxy itself. Fields you leave out stay as they are.'),
-      crowdsec: z
-        .boolean()
-        .optional()
-        .describe(
-          'true sends every request of every service through CrowdSec (WAF and IP bans); false only services with their own crowdsec flag. ' +
-            'CrowdSec is experimental and can ban real users by mistake: set true only when asked to.'
-        ),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     run: async (args, ctx) => started(await patchProxySettings(args, ctx.actor)),
@@ -814,8 +773,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_updates',
     title: 'Updates overview',
     description:
-      'Update state of Tyto and the components it ships: "hapm" follows its registry tag; "haproxy", "acme", "crowdsec" and ' +
-      '"crowdsec-bouncer" run in the version this Tyto release bundles (tested beforehand) and never follow their own releases. ' +
+      'Update state of Tyto and the components it ships: "hapm" follows its registry tag; "haproxy" and "acme" ' +
+      'run in the version this Tyto release bundles (tested beforehand) and never follow their own releases. ' +
       'Per component: currentVersion, latestVersion (for bundled components: the bundled version), updateAvailable ' +
       '(for "hapm": a new image exists, null means unknown; for bundled components: it differs from the bundled version and Tyto will align it), ' +
       'target and relation (bundled only: same, differs, newer = installed by hand and left alone, foreign = own image from .env, left alone), checkedAt and error. ' +
@@ -842,7 +801,7 @@ export const TOOLS: ToolDefinition[] = [
       'the old one comes back if the new one does not start. Open connections drop. "acme" reinstalls acme.sh from the Tyto image. ' +
       'Only one update runs at a time (409 otherwise). Returns { runId }.',
     input: {
-      component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy", "hapm", "acme", "crowdsec" or "crowdsec-bouncer".'),
+      component: z.enum(UPDATE_COMPONENTS as [string, ...string[]]).describe('"haproxy", "hapm" or "acme".'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: async (args, ctx) => ({
@@ -864,169 +823,6 @@ export const TOOLS: ToolDefinition[] = [
     },
     annotations: READ_ONLY,
     run: (args, ctx) => waitFor(() => getUpdateRun(args.runId, ctx.t), args.waitSeconds ?? 0),
-  }),
-
-  /* ── CrowdSec ── */
-
-  defineTool({
-    name: 'get_crowdsec',
-    title: 'CrowdSec overview',
-    description:
-      'State of the CrowdSec WAF (experimental, only part of the stack when installed with install.sh --crowdsec): ' +
-      'whether it is part of the stack, both containers (crowdsec, bouncer), version, local API, ' +
-      'which services it checks (global = all services, otherwise services with their own crowdsec flag), OWASP CRS mode, ' +
-      'and counts of the last 24 hours (alerts, WAF hits, active bans, community blocklist size). Null counts mean unknown.',
-    input: {},
-    annotations: READ_ONLY,
-    run: () => crowdsecOverview(),
-  }),
-
-  defineTool({
-    name: 'set_crowdsec_enabled',
-    title: 'Switch CrowdSec on or off entirely',
-    description:
-      '{"enabled":false} switches CrowdSec off entirely: a reverse-proxy run removes it from haproxy.cfg (global and every service). ' +
-      'The call returns at once with pending=true and the runId: poll get_run. When the run succeeds, Tyto stops both containers and hides ' +
-      'CrowdSec in the UI; if it fails, nothing changes and CrowdSec stays on. Without a run (pending=false, runId=null) it is off immediately. ' +
-      '{"enabled":true} starts the containers again; which services are checked stays off until switched on per service or globally.',
-    input: { enabled: z.boolean() },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    run: (args, ctx) => setCrowdsecEnabled(args, auditActor(ctx.actor)),
-  }),
-
-  defineTool({
-    name: 'list_crowdsec_decisions',
-    title: 'List CrowdSec bans',
-    description: 'Active bans (without the community blocklist): id, value (IP or range), reason, origin, until.',
-    input: {},
-    annotations: { ...READ_ONLY, idempotentHint: true },
-    run: async () => ({ decisions: await listDecisions() }),
-  }),
-
-  defineTool({
-    name: 'add_crowdsec_decision',
-    title: 'Ban an address',
-    description:
-      'Bans an IP or CIDR range in CrowdSec for every checked service (403). duration one of 1h, 4h, 24h, 168h, 720h, 8760h. ' +
-      'Takes effect within about 10 seconds.',
-    input: {
-      value: z.string().describe('IP or CIDR range, e.g. "203.0.113.7" or "198.51.100.0/24".'),
-      duration: z.enum(BAN_DURATIONS).optional().describe('Default 4h.'),
-      reason: z.string().max(120).optional(),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    run: (args, ctx) => addDecision(args, auditActor(ctx.actor)),
-  }),
-
-  defineTool({
-    name: 'remove_crowdsec_decision',
-    title: 'Lift a ban',
-    description: 'Lifts one ban by id (from list_crowdsec_decisions) or all bans of a value (IP or range).',
-    input: {
-      id: z.number().int().optional(),
-      value: z.string().optional().describe('IP or CIDR range; removes every ban for it.'),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    run: (args, ctx) => removeDecision(args, auditActor(ctx.actor)),
-  }),
-
-  defineTool({
-    name: 'list_crowdsec_allowlist',
-    title: 'List CrowdSec allowlist',
-    description: 'Addresses Tyto allows: CrowdSec never bans them, and HAProxy does not send their requests to the WAF.',
-    input: {},
-    annotations: READ_ONLY,
-    run: async () => ({ entries: await listAllowlist() }),
-  }),
-
-  defineTool({
-    name: 'add_crowdsec_allowlist',
-    title: 'Allow an address',
-    description:
-      'Adds an IP or CIDR range to the allowlist. Existing bans for it are lifted. duration empty = permanent, or 24h, 168h, 720h. ' +
-      'Side effect: HAProxy reloads to pick up the list.',
-    input: {
-      value: z.string(),
-      description: z.string().max(120).optional(),
-      duration: z.enum(ALLOW_DURATIONS).optional(),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    run: (args, ctx) => addAllowlist(args, auditActor(ctx.actor)),
-  }),
-
-  defineTool({
-    name: 'remove_crowdsec_allowlist',
-    title: 'Remove an allowed address',
-    description: 'Removes an IP or CIDR range from the allowlist; CrowdSec checks it again. Side effect: HAProxy reloads.',
-    input: { value: z.string() },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    run: (args, ctx) => removeAllowlist(args, auditActor(ctx.actor)),
-  }),
-
-  defineTool({
-    name: 'list_crowdsec_alerts',
-    title: 'List CrowdSec alerts',
-    description:
-      'What CrowdSec detected: kind waf (blocked request), scenario (address detected in the HAProxy log, usually banned) or manual. ' +
-      'Each alert has targetId (service id) where it can be assigned. Filter by service id.',
-    input: {
-      window: z.enum(['24h', '7d', '30d']).optional().describe('Default 24h.'),
-      service: z.string().optional().describe('Service id (list_services).'),
-    },
-    annotations: READ_ONLY,
-    run: (args) => listAlerts({ window: args.window, service: args.service, limit: 200 }),
-  }),
-
-  defineTool({
-    name: 'clear_crowdsec',
-    title: 'Clear CrowdSec alerts and automatic bans',
-    description:
-      'Fresh start: removes every alert and lifts the bans CrowdSec imposed from them, so statistics start at zero. ' +
-      'Manual bans, the allowlist, rules and the community blocklist stay. Takes up to a minute: Tyto waits until the bouncer ' +
-      'has fetched the lifted bans. Returns alerts (removed), lifted (bans), kept (manual bans) and lost (manual bans that could not be set again).',
-    input: {},
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    run: (_args, ctx) => clearCrowdsec(auditActor(ctx.actor)),
-  }),
-
-  defineTool({
-    name: 'get_crowdsec_stats',
-    title: 'CrowdSec statistics',
-    description: 'Alerts per hour (per day beyond 3 days) by kind, top scenarios, countries, sources, services and paths, active bans.',
-    input: { window: z.enum(['24h', '7d', '30d']).optional() },
-    annotations: READ_ONLY,
-    run: (args) => crowdsecStatistics(args.window),
-  }),
-
-  defineTool({
-    name: 'get_crowdsec_rules',
-    title: 'CrowdSec rules',
-    description:
-      'The OWASP CRS mode (off or block), the base collections, own (fixed exclusions by Tyto for every service), rules per application (apps: exclusions against known false bans, ' +
-      'for WordPress also virtual patches; services = the services that name this app in their "app" field, the rules are ' +
-      'installed while at least one does; partial = only some parts installed) and further optional collections.',
-    input: {},
-    annotations: READ_ONLY,
-    run: () => crowdsecRules(),
-  }),
-
-  defineTool({
-    name: 'update_crowdsec_rules',
-    title: 'Change CrowdSec rules',
-    description:
-      'One change per call: {"crs":"off"|"block"} for the OWASP Core Rule Set (block rejects every request with a hit with 403, harmless ones too: check the alerts afterwards), ' +
-      '{"name":"<collection>","installed":true|false} for an optional collection, or {"upgrade":true} to update all rules from the hub.',
-    input: {
-      crs: z.enum(CRS_MODES as unknown as [string, ...string[]]).optional(),
-      name: z.string().optional(),
-      installed: z.boolean().optional(),
-      upgrade: z.boolean().optional(),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    run: async (args, ctx) => {
-      await assertRulesWritable(args);
-      return changeRules(args, auditActor(ctx.actor));
-    },
   }),
 
   /* ── Sicherung ── */
@@ -1170,7 +966,7 @@ export const TOOLS: ToolDefinition[] = [
       autoUpdate: z
         .boolean()
         .optional()
-        .describe('Whether Tyto updates itself once a day at autoUpdateTime. HAProxy, CrowdSec and acme.sh come with Tyto and have no switch.'),
+        .describe('Whether Tyto updates itself once a day at autoUpdateTime. HAProxy and acme.sh come with Tyto and have no switch.'),
       autoUpdateTime: z.string().optional().describe('Time for the automatic update, HH:MM. Differing bundled components are also aligned then.'),
       mailFrom: z.string().nullable().optional().describe('Sender address of notification mails.'),
       notifyRecipients: z.array(z.string()).optional().describe('Replace the list of recipients (max 20 addresses).'),

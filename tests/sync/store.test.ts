@@ -83,8 +83,8 @@ suite('Abgleich: Datenbank', () => {
     };
     const a = await store.createPeer({ ...data, name: 'proxy02' });
     const b = await store.createPeer({ ...data, name: 'proxy03', url: 'http://10.0.0.3:7080' });
-    await store.updatePeer(a.$id, { inSync: true, warnings: [{ code: 'crowdsec_off' }] });
-    expect(await store.getPeer(a.$id)).toMatchObject({ name: 'proxy02', inSync: true, warnings: [{ code: 'crowdsec_off' }] });
+    await store.updatePeer(a.$id, { inSync: true, warnings: [{ code: 'skipped', count: 2 }] });
+    expect(await store.getPeer(a.$id)).toMatchObject({ name: 'proxy02', inSync: true, warnings: [{ code: 'skipped', count: 2 }] });
     expect(await store.getPeer(b.$id)).toMatchObject({ name: 'proxy03', inSync: null });
     expect((await store.listPeers()).map((peer) => peer.name).sort()).toEqual(['proxy02', 'proxy03']);
     await store.deletePeer(a.$id);

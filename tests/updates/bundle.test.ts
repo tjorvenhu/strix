@@ -22,25 +22,19 @@ const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 
 describe('bundle.json und die Stellen, die es kennen müssen', () => {
   it('nennt für jedes Abbild einen festen Tag, nie latest oder lts', () => {
-    for (const component of ['haproxy', 'crowdsec', 'crowdsec-bouncer'] as const) {
-      expect(versionFromReference(bundledImage(component)), component).not.toBeNull();
-    }
+    expect(versionFromReference(bundledImage('haproxy'))).not.toBeNull();
     expect(bundledVersion('acme')).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('docker-compose.yml holt dieselben Abbilder', () => {
     const compose = read('docker-compose.yml');
     expect(compose).toContain(`\${HAPROXY_IMAGE:-${bundledImage('haproxy')}}`);
-    expect(compose).toContain(`\${CROWDSEC_IMAGE:-${bundledImage('crowdsec')}}`);
-    expect(compose).toContain(`\${CROWDSEC_BOUNCER_IMAGE:-${bundledImage('crowdsec-bouncer')}}`);
-    expect(compose).not.toMatch(/image: \$\{(HAPROXY|CROWDSEC|CROWDSEC_BOUNCER)_IMAGE:-[^}]*:(latest|lts)\}/);
+    expect(compose).not.toMatch(/image: \$\{HAPROXY_IMAGE:-[^}]*:(latest|lts)\}/);
   });
 
   it('der Dev-Stack und der Prüfstack ebenso', () => {
     const dev = read('docker-compose.dev.yml');
-    for (const component of ['haproxy', 'crowdsec', 'crowdsec-bouncer'] as const) {
-      expect(dev).toContain(`image: ${bundledImage(component)}`);
-    }
+    expect(dev).toContain(`image: ${bundledImage('haproxy')}`);
     expect(read('scripts/verify/compose.yml')).toContain(`image: ${bundledImage('haproxy')}`);
   });
 
@@ -59,14 +53,14 @@ describe('bundle.json und die Stellen, die es kennen müssen', () => {
 
 describe('versionFromReference', () => {
   it('liest die Nummer aus dem Tag, mit und ohne v', () => {
-    expect(versionFromReference('crowdsecurity/crowdsec:v1.8.3')).toBe('1.8.3');
+    expect(versionFromReference('example/dienst:v1.8.3')).toBe('1.8.3');
     expect(versionFromReference('haproxy:3.4.9')).toBe('3.4.9');
     expect(versionFromReference('haproxy:3.4')).toBe('3.4');
   });
 
   it('kennt bei lts und latest keine Nummer', () => {
     expect(versionFromReference('haproxy:lts')).toBeNull();
-    expect(versionFromReference('crowdsecurity/spoa-bouncer')).toBeNull();
+    expect(versionFromReference('example/dienst')).toBeNull();
   });
 });
 
@@ -91,18 +85,17 @@ describe('bundleRelation', () => {
   });
 
   it('dasselbe Abbild unter anderem Tag ist dieselbe Fassung', () => {
-    expect(bundleRelation('crowdsec-bouncer', { reference: 'crowdsecurity/spoa-bouncer:latest', version: null, sameImage: true })).toBe('same');
+    expect(bundleRelation('haproxy', { reference: 'haproxy:latest', version: null, sameImage: true })).toBe('same');
   });
 
   it('eine ältere oder unbekannte Fassung wird angeglichen', () => {
     expect(bundleRelation('haproxy', { reference: 'haproxy:lts', version: '3.2.1' })).toBe('differs');
-    expect(bundleRelation('crowdsec-bouncer', { reference: 'crowdsecurity/spoa-bouncer:latest', version: null })).toBe('differs');
+    expect(bundleRelation('haproxy', { reference: 'haproxy:latest', version: null })).toBe('differs');
     expect(bundleRelation('acme', { reference: null, version: '3.0.0' })).toBe('differs');
   });
 
   it('eine nachweislich neuere bleibt stehen', () => {
     expect(bundleRelation('haproxy', { reference: 'haproxy:lts', version: '99.0.0' })).toBe('newer');
-    expect(bundleRelation('crowdsec', { reference: 'crowdsecurity/crowdsec:latest', version: '99.0.0' })).toBe('newer');
     expect(bundleRelation('acme', { reference: null, version: '99.0.0' })).toBe('newer');
   });
 

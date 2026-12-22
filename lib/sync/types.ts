@@ -44,8 +44,6 @@ export interface NodeReport {
   hapmVersion: string;
   /** `null` heißt unbekannt (HAProxy antwortet gerade nicht), nicht „keins". */
   haproxyVersion: string | null;
-  /** Ob CrowdSec auf dem Knoten da und eingeschaltet ist. */
-  crowdsec: boolean;
   /** Art der Installation: `internal` oder `public`. */
   exposure: string;
   /** Der Hauptknoten, an den dieser Folgeknoten gebunden ist. */
@@ -55,15 +53,9 @@ export interface NodeReport {
     fingerprint: string;
     seq: number;
     at: string;
-    /** Womit der Folgeknoten das Paket an sich angepasst hat, siehe `localVariant`. */
-    variant: string;
     /** Fingerabdruck des übernommenen Datenteils (`lib/sync/data.ts`). `null`: noch keiner übernommen. */
     data: string | null;
-    /** Fingerabdruck des übernommenen Stands von CrowdSec. `null`: noch keiner übernommen. */
-    crowdsec: string | null;
   } | null;
-  /** Womit er ein Paket jetzt anpassen würde. Weicht es von `applied.variant` ab, ist ein neuer Abgleich fällig. */
-  variant: string;
   /**
    * Ob die Dateien noch so liegen wie nach dem letzten Abgleich. `false`:
    * jemand hat auf dem Folgeknoten etwas geändert. `null`: nicht zu sagen.
@@ -115,8 +107,6 @@ export type NodeAnswer =
 export type SyncWarning =
   | { code: 'hapm_version'; here: string; there: string }
   | { code: 'haproxy_version'; here: string; there: string }
-  /** `haproxy.cfg` benutzt CrowdSec, auf dem Folgeknoten ist es nicht eingeschaltet. */
-  | { code: 'crowdsec_off' }
   /** Verweise und Sonderdateien, die nicht übertragen werden. */
   | { code: 'skipped'; count: number };
 

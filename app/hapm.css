@@ -340,7 +340,7 @@
 
 /* Das Zeichen eines DNS-Anbieters, in der Auswahl und neben seinem Namen. */
 .hapm-provider-logo { flex-shrink: 0; border-radius: var(--radius); }
-/* Das Zeichen von HAProxy oder CrowdSec neben dem Namen (components/BrandLogo.tsx). */
+/* Das Zeichen von HAProxy oder acme.sh neben dem Namen (components/BrandLogo.tsx). */
 .hapm-brand { display: inline-flex; align-items: center; gap: 6px; }
 .hapm-brand-logo { flex-shrink: 0; border-radius: var(--radius); vertical-align: -3px; }
 .form-section-title .hapm-brand-logo,
@@ -543,21 +543,6 @@
 
 .hapm-alert-action > .btn { flex-shrink: 0; }
 
-/* CrowdSec (components/crowdsec/): eine Zeile Felder mit Knopf am Ende, die
-   umbricht, wenn der Platz nicht reicht. */
-.cs-form, .card-body.cs-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.cs-form .form-group { flex: 0 1 13rem; min-width: 10rem; margin-bottom: 0; }
-.cs-form .cs-form-wide { flex: 1 1 16rem; }
-.cs-form .cs-form-end { margin-left: auto; }
-@media (max-width: 640px) { .cs-form .cs-form-end { margin-left: 0; } }
-.cs-card-alert { margin: 16px 0 0; }
-.cs-crs-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 12px 24px; margin-top: 12px; }
-.cs-crs-facts-title { font-size: 0.8125rem; font-weight: 600; color: var(--text); margin: 0 0 6px; }
-.cs-crs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.cs-crs-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 0.875rem; color: var(--text-secondary); }
-.cs-crs-list svg { flex-shrink: 0; margin-top: 2px; }
-.cs-crs-pro { color: var(--success); }
-.cs-crs-con { color: var(--warning); }
 /* Reiter im Dialog eines Ziels (ServiceFormModal). */
 .form-tabs { flex-wrap: wrap; margin-bottom: 16px; }
 
@@ -604,7 +589,7 @@
 .hapm-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 /* Beide Spalten enden auf derselben Höhe: die letzte Karte der kürzeren nimmt den Rest. */
 .hapm-side > .card:last-child, .hapm-stack > .card:last-child { flex: 1 0 auto; }
-/* Dasselbe gespiegelt: die schmale Spalte steht links (CrowdSec, Übersicht).
+/* Dasselbe gespiegelt: die schmale Spalte steht links.
    Sie wird mit dem Platz schmaler (260 bis 340 px) und bleibt deshalb länger
    neben der Hauptspalte stehen: drei ungleich hohe Karten nebeneinander über
    einer Liste sähen zerrissen aus. */
@@ -627,70 +612,12 @@
   .hapm-side-main > .card { order: 2; }
   .hapm-side-main > .hapm-side > .card:not(:first-child) { order: 3; }
 }
-/* CrowdSec, Übersicht. */
-.cs-state-line { font-size: 0.875rem; color: var(--text-secondary); }
-.cs-kv-badge { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
-.cs-kv-wrap { overflow-wrap: anywhere; }
-.cs-kv .dash-kv-value { text-align: right; }
-.cs-kv .dash-kv-value { min-width: 0; }
-.cs-all-switch { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 500; color: var(--text); }
-.cs-all-switch-label { white-space: nowrap; }
-.cs-target { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.cs-target-icon { flex-shrink: 0; margin-top: 2px; color: var(--success); }
-.cs-target-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.cs-targets td:last-child { width: 1%; white-space: nowrap; }
-/* Schmal trägt der Verweis nur sein Symbol: die Domain braucht die Breite. */
-@container (max-width: 520px) {
-  .cs-target-link > span { display: none; }
-  .cs-targets :is(th, td) { padding-inline: 0.75rem; }
-}
-/* Regeln: die Namen aus dem Hub sind lang und ohne Leerzeichen. Sie dürfen
-   überall umbrechen, damit auf einem schmalen Schirm der Schalter in der
-   letzten Spalte sichtbar bleibt, statt aus der Tabelle zu laufen. */
-.cs-rules .detail-sub { overflow-wrap: anywhere; }
-@media (max-width: 640px) {
-  .cs-rules :is(th, td) { padding-inline: 0.5rem; }
-  .cs-rules :is(th, td):first-child { padding-left: 1rem; }
-  .cs-rules :is(th, td):last-child { padding-right: 1rem; }
-  /* Die Namen im Hub sind Beiwerk: schmal fehlt der Platz dafür. */
-  .cs-rules .detail-sub.mono { display: none; }
-}
-/* Anwendungen: Logo vor dem Namen, Suche im Kopf der Karte. */
-.cs-app { display: flex; align-items: center; gap: 12px; }
-.cs-app-text { min-width: 0; }
-.cs-app-logo { flex-shrink: 0; width: 28px; height: 28px; object-fit: contain; }
-.cs-app-logo-none {
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: var(--radius); background: var(--surface-muted); color: var(--text-tertiary);
-}
-.cs-app-search { flex: 0 1 16rem; min-width: 12rem; }
-/* Die Ziele einer Anwendung: je Ziel seine erste Domain, untereinander. */
-.cs-app-targets { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 0.8125rem; }
-.cs-app-targets .mono { white-space: nowrap; }
-@media (max-width: 640px) {
-  .cs-app-targets .mono { white-space: normal; overflow-wrap: anywhere; }
-  /* Schmal fehlt der Platz: was die Regeln prüfen, ist Beiwerk, die Ziele nicht. */
-  .cs-apps :is(th, td):nth-child(2) { display: none; }
-}
-.cs-app-none { color: var(--text-tertiary); }
-.cs-app-empty { text-align: center; color: var(--text-secondary); }
-@media (max-width: 640px) {
-  .cs-app-search { flex-basis: 100%; }
-  .cs-app { gap: 10px; }
-}
-.cs-alerts td:first-child { white-space: nowrap; }
-.cs-more { display: flex; justify-content: center; }
-.cs-kinds { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* Ein Schalter mit Spinner davor, solange die Änderung läuft. */
+.switch-busy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .form-columns > .form-col:empty { display: none; }
 /* Updates: je Bestandteil ein Schalter für das selbsttätige Update. */
-.hapm-auto-list { display: flex; flex-direction: column; gap: 8px; flex: 1 1 24rem; min-width: 0; }
-.hapm-auto-list .hapm-auto-switch { flex: none; }
 .hapm-auto-icon { display: inline-flex; vertical-align: -3px; margin-right: 8px; }
-.cs-command { margin: 4px 0 0; padding: 8px 14px; border-radius: var(--radius); background: var(--surface-muted); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 0.8125rem; user-select: all; }
 .form-hint.is-error { color: var(--danger); padding: 0 1.25rem 1rem; }
-.cs-log { margin: 0; padding: 1rem 1.25rem; max-height: 70vh; overflow: auto; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-secondary); }
-.cs-log .cs-log-error { color: var(--danger); }
-.cs-log .cs-log-warn { color: var(--warning); }
 
 /* Übersicht: eine Gruppe von Kennzahlen mit Überschrift, aufklappbar und
    sortierbar (app/(app)/dashboard/page.tsx). */

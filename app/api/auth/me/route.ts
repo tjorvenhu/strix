@@ -2,7 +2,6 @@ import { getSession } from '@/lib/session';
 import { getUserLocale } from '@/lib/auth/users';
 import { ok, handleError, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
-import { crowdsecInstalled, crowdsecPresent } from '@/lib/crowdsec/paths';
 import { isReplica } from '@/lib/sync/role';
 import { enterpriseState } from '@/lib/enterprise';
 import { visibleFeatures } from '@/lib/enterprise-features';
@@ -26,10 +25,7 @@ export async function GET() {
       twoFactorSetupRequired: false,
       csrfToken: session.csrfToken,
       locale: await getUserLocale(session.userId),
-      // Abgewählt oder von vor CrowdSec: dann blendet die Oberfläche es aus.
       features: {
-        crowdsec: crowdsecInstalled(),
-        crowdsecPresent: crowdsecPresent(),
         replica: await isReplica(),
         ...visibleFeatures(enterprise),
       },

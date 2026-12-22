@@ -28,8 +28,6 @@ export const sync: Readonly<Record<string, string>> = {
     'Targets, certificates and proxy settings come from the primary node and are changed there.',
   'Dieser Knoten ist ein Folgeknoten. Ziele, Zertifikate, Fehlerseiten und Einstellungen des Proxys kommen vom Hauptknoten und werden dort geändert.':
     'This node is a replica. Targets, certificates, error pages and proxy settings come from the primary node and are changed there.',
-  'Dieser Knoten ist ein Folgeknoten. Freigaben kommen vom Hauptknoten und werden dort geändert.':
-    'This node is a replica. The allowlist comes from the primary node and is changed there.',
   'Dieser Knoten ist ein Folgeknoten. Konten, Passwörter, Passkeys und zweite Faktoren kommen vom Hauptknoten und werden dort geändert.':
     'This node is a replica. Accounts, passwords, passkeys and second factors come from the primary node and are changed there.',
   'Dieser Knoten ist ein Folgeknoten. Diese Einstellungen kommen vom Hauptknoten und werden dort geändert.':
@@ -38,10 +36,6 @@ export const sync: Readonly<Record<string, string>> = {
     'This node is a replica. DNS zones come from the primary node and are changed there.',
   'Dieser Knoten ist ein Folgeknoten. API-Keys kommen vom Hauptknoten und werden dort geändert.':
     'This node is a replica. API keys come from the primary node and are changed there.',
-  'Dieser Knoten ist ein Folgeknoten. Sperren von Hand und Regeln von CrowdSec kommen vom Hauptknoten und werden dort geändert.':
-    'This node is a replica. Manual bans and CrowdSec rules come from the primary node and are changed there.',
-  'Sperren von Hand, Freigaben und Regeln kommen vom Hauptknoten. Was CrowdSec hier selbst sperrt, lässt sich hier aufheben.':
-    'Manual bans, the allowlist and rules come from the primary node. What CrowdSec bans by itself here can be lifted here.',
   'API-Keys kommen vom Hauptknoten und werden dort angelegt und zurückgezogen.': 'API keys come from the primary node and are created and revoked there.',
   'DNS-Zonen und ihre Zugänge kommen vom Hauptknoten und werden dort geändert.': 'DNS zones and their credentials come from the primary node and are changed there.',
   'Konten kommen vom Hauptknoten und werden dort angelegt und entfernt.': 'Accounts come from the primary node and are created and removed there.',
@@ -81,8 +75,6 @@ export const sync: Readonly<Record<string, string>> = {
   'Der Folgeknoten ist entfernt.': 'The replica has been removed.',
   'Tyto: hier {here}, dort {there}.': 'Tyto: {here} here, {there} there.',
   'HAProxy: hier {here}, dort {there}.': 'HAProxy: {here} here, {there} there.',
-  'CrowdSec ist dort nicht eingeschaltet. Die Ziele laufen dort ohne WAF.':
-    'CrowdSec is not switched on there. The targets run without a WAF there.',
   '{count} Verweis oder Sonderdatei wird nicht übertragen.': '{count} symlink or special file is not transferred.',
   '{count} Verweise oder Sonderdateien werden nicht übertragen.': '{count} symlinks or special files are not transferred.',
 
@@ -100,12 +92,6 @@ export const sync: Readonly<Record<string, string>> = {
     'Accounts, settings, DNS zones or API keys were changed on this node. The primary node notices this at its next check and transfers its state again.',
   'Auf diesem Knoten wurden Dateien des Proxys geändert. Der Hauptknoten bemerkt das bei seiner nächsten Prüfung und überträgt seinen Stand erneut.':
     'Proxy files were changed on this node. The primary node notices this at its next check and transfers its state again.',
-  'CrowdSec ist auf diesem Knoten nicht eingeschaltet und wurde aus der Konfiguration genommen. Die Ziele laufen hier ohne WAF.':
-    'CrowdSec is not switched on on this node and was taken out of the configuration. The targets run without a WAF here.',
-  'CrowdSec ist auf diesem Knoten nicht eingeschaltet, ließ sich aber nicht aus der Konfiguration nehmen. HAProxy wartet hier bei jeder Anfrage auf den Bouncer.':
-    'CrowdSec is not switched on on this node but could not be taken out of the configuration. HAProxy waits for the bouncer on every request here.',
-  'CrowdSec wurde auf diesem Knoten umgestellt. Der Hauptknoten überträgt seinen Stand bei der nächsten Prüfung erneut.':
-    'CrowdSec was switched on this node. The primary node transfers its state again at the next check.',
   Kopplungsschlüssel: 'Pairing key',
   'Mit ihm ist jede Übertragung verschlüsselt, auch über http. Er wird hier erzeugt, einmal gezeigt und auf dem Hauptknoten eingetragen.':
     'Every transfer is encrypted with it, even over http. It is created here, shown once and entered on the primary node.',
@@ -135,8 +121,6 @@ export const sync: Readonly<Record<string, string>> = {
     'Users, passwords, second factors and passkeys. Not sessions: after the first sync you sign in again on the replica.',
   '„Allgemein“ und „Benachrichtigungen“ samt SMTP-Konto, dazu DNS-Zonen und API-Keys. Selbsttätige Updates stellt jeder Knoten für sich ein.':
     '“General” and “Notifications” including the SMTP account, plus DNS zones and API keys. Automatic updates are set on each node separately.',
-  'Sperren von Hand, Freigaben, der Schalter der OWASP-Regeln und zugeschaltete Sammlungen. Was CrowdSec selbst sperrt, sperrt jeder Knoten für sich.':
-    'Manual bans, the allowlist, the OWASP rules switch and enabled collections. What CrowdSec bans by itself, each node bans separately.',
   'Zum Folgeknoten machen?': 'Make this node a replica?',
   'Zum Folgeknoten machen': 'Make replica',
   'Der erste Abgleich ersetzt Konfiguration, Zertifikate, Konten, Einstellungen, DNS-Zonen und API-Keys dieses Knotens durch die des Hauptknotens. Sie melden sich danach hier mit einem Konto des Hauptknotens an. Ändern lässt sich das alles nur noch dort, und Zertifikate werden hier nicht mehr erneuert. Legen Sie vorher eine Sicherung an.':
@@ -191,15 +175,9 @@ export const sync: Readonly<Record<string, string>> = {
   'DNS-Zonen übernehmen': 'Apply DNS zones',
   'API-Keys übernommen': 'API keys applied',
   'API-Keys übernehmen': 'Apply API keys',
-  'CrowdSec übernommen': 'CrowdSec applied',
-  'CrowdSec übernehmen': 'Apply CrowdSec',
-  'CrowdSec ausgelassen': 'CrowdSec skipped',
-  'CrowdSec ist auf diesem Knoten nicht eingeschaltet. Sperren, Freigaben und Regeln wurden nicht übernommen.':
-    'CrowdSec is not switched on on this node. Bans, the allowlist and rules were not applied.',
   'Abgebrochenen Abgleich zurücknehmen': 'Roll back interrupted sync',
   'Paket lesen': 'Read bundle',
   'Paket geprüft': 'Bundle verified',
-  'Konfiguration an diesen Knoten angepasst': 'Configuration adapted to this node',
   'Der Stand liegt schon so vor': 'The state is already in place',
   'Es wurde nichts getauscht, HAProxy läuft weiter wie bisher.': 'Nothing was swapped, HAProxy keeps running as before.',
   'Dateien bereitlegen': 'Stage files',

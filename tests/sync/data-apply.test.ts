@@ -59,7 +59,7 @@ async function sessionsOf(userId: string): Promise<number> {
 }
 
 async function snapshot(): Promise<SyncData> {
-  return { ...(await collect.collectDbData()), crowdsec: null };
+  return await collect.collectData();
 }
 
 suite('der Datenteil gegen Postgres', () => {
@@ -197,7 +197,7 @@ suite('der Datenteil gegen Postgres', () => {
 
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))));
     expect(result.steps.filter((step) => !step.ok)).toEqual([]);
-    expect(result).toMatchObject({ ok: true, dbOk: true, crowdsec: null });
+    expect(result).toMatchObject({ ok: true, dbOk: true });
     expect(result.steps.map((step) => step.label)).toEqual(['Einstellungen übernommen', 'Kanäle übernommen', 'Konten übernommen', 'DNS-Zonen übernommen', 'API-Keys übernommen']);
     expect(result.steps[1].detail).toBe('1 Kanal, 2 geändert');
     expect(result.steps[2].detail).toBe('2 Konten, 1 entfernt, 1 Passwort geändert, 2 zweite Faktoren geändert');
@@ -238,7 +238,7 @@ suite('der Datenteil gegen Postgres', () => {
     // Wann der Key hier zuletzt benutzt wurde, bleibt stehen: das führt jeder Knoten selbst.
     expect(tokens).toMatchObject([{ $id: 'tok-1', name: 'deploy', lastUsedAt: expect.any(String), lastUsedIp: '10.0.0.9' }]);
     // Der Zähler eines Passkeys geht nicht zurück.
-    expect((await collect.collectDbData()).accounts.passkeys[0].counter).toBe(7);
+    expect((await collect.collectData()).accounts.passkeys[0].counter).toBe(7);
   });
 
   it('fasst beim zweiten Mal nichts an', async () => {

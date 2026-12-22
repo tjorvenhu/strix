@@ -1,5 +1,5 @@
 /**
- * HAProxy, CrowdSec, den Bouncer und acme.sh auf die Fassung bringen, die
+ * HAProxy und acme.sh auf die Fassung bringen, die
  * diese Fassung von Tyto mitbringt (`bundle.ts`).
  *
  * Läuft kurz nach jedem Start, also auch gleich nach einem Update von Tyto,
@@ -14,7 +14,6 @@
 
 import { getDocument } from '../db';
 import { COLLECTIONS, type UpdateRun } from '../types';
-import { crowdsecInstalled } from '../crowdsec/paths';
 import { checkUpdatesAfterNow } from './check';
 import { startUpdate, type UpdateActor } from './apply';
 import { BUNDLED_COMPONENTS } from './bundle';
@@ -46,7 +45,6 @@ export function alignBundled(log: (line: string) => void = () => undefined): Pro
     try {
       const states = await checkUpdatesAfterNow();
       for (const component of BUNDLED_COMPONENTS) {
-        if ((component === 'crowdsec' || component === 'crowdsec-bouncer') && !crowdsecInstalled()) continue;
         const state = states.find((entry) => entry.component === component);
         if (state?.relation !== 'differs') continue;
         log(`${component}: ${state.currentVersion ?? '?'} → ${state.target ?? '?'}`);

@@ -1,7 +1,7 @@
 /**
  * Schutzregeln, die HAProxy allein durchsetzt: Angriffsmuster, Sperren auf Zeit
  * und die Bot-Prüfung. Kein weiterer Container, kein Lua, keine Verbindung nach
- * außen. CrowdSec (`lib/crowdsec/`) geht darüber hinaus und läuft daneben.
+ * außen.
  *
  * Alles steht als EIN Block unter `# Schutzregeln` im HTTPS-Frontend, hinter dem
  * Zugriffsschutz, dazu das Backend `hapm_bans`, dessen `stick-table` die Treffer je

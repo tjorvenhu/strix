@@ -2,7 +2,7 @@ import type { SyncData } from '@/lib/sync/data';
 
 /**
  * Ein Datenteil, wie ihn ein Hauptknoten packt: zwei Konten (eines mit zweitem
- * Faktor und Passkey), die Einstellungen, eine Zone, ein API-Key, CrowdSec.
+ * Faktor und Passkey), die Einstellungen, eine Zone, ein API-Key.
  * Jeder Aufruf liefert eine eigene Kopie, die der Test ändern darf.
  */
 export function sampleSyncData(): SyncData {
@@ -78,11 +78,5 @@ export function sampleSyncData(): SyncData {
         allowedIps: null,
       },
     ],
-    crowdsec: {
-      bans: [{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', createdAt: '2026-11-20T10:00:00.000Z', until: '2026-12-20T10:00:00.000Z' }],
-      allowlist: [{ value: '198.51.100.0/24', description: 'Büro', expiresAt: null }],
-      crs: 'block',
-      collections: ['crowdsecurity/http-dos'],
-    },
   };
 }

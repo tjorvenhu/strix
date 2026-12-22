@@ -8,7 +8,7 @@ import { useT } from '@/lib/i18n/react';
  * Die Übersicht in Bereichen, die sich auf- und zuklappen, umsortieren und
  * ausblenden lassen.
  *
- * Mit CrowdSec kamen weitere Kennzahlen und Karten dazu, und eine Seite, auf
+ * Mit der Zeit kamen weitere Kennzahlen und Karten dazu, und eine Seite, auf
  * der alles untereinander steht, liest niemand mehr bis unten. Wer Tyto vor
  * allem für Zertifikate öffnet, holt sie nach oben; wer TCP-Weiterleitungen
  * nicht nutzt, klappt den Bereich zu. Gespeichert wird im Browser
@@ -124,7 +124,7 @@ export function LayoutDialog<K extends string>({
 }: {
   layout: DashLayout<K>;
   labels: Record<K, string>;
-  /** Bereiche, die es auf dieser Installation nicht gibt (CrowdSec abgewählt). */
+  /** Bereiche, die es auf dieser Installation nicht gibt. */
   unavailable?: K[];
   onChange: (next: DashLayout<K>) => void;
   onReset: () => void;

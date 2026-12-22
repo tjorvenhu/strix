@@ -1,7 +1,6 @@
 /**
  * Der Datenteil eines Pakets: was nicht in einer Datei steht und trotzdem auf
- * beiden Knoten gleich sein soll. Konten, Einstellungen, DNS-Zonen, API-Keys
- * und von CrowdSec die Sperren von Hand, die Freigaben und die Regeln.
+ * beiden Knoten gleich sein soll. Konten, Einstellungen, DNS-Zonen und API-Keys.
  *
  * ── Geheimnisse im Klartext ──
  *
@@ -19,16 +18,8 @@
  * Passkeys, wann ein API-Key zuletzt benutzt wurde, der Zustand einer Zone
  * beim Anbieter und der eines Kanals der Benachrichtigungen. Von den Einstellungen die selbsttätigen Updates (zwei Knoten
  * sollen nicht in derselben Minute neu starten) und der Stand der Einrichtung.
- * Von CrowdSec die Sperren, die es selbst verhängt hat, und seine Ereignisse.
  *
- * ── Zwei Fingerabdrücke ──
- *
- * Einer über alles aus der Datenbank, einer über CrowdSec. Getrennt, weil sich
- * CrowdSec nicht immer lesen lässt (es startet nach jeder Änderung an den
- * Regeln neu): dann fehlt dieser Teil im Paket, und der Folgeknoten behält,
- * was er hat, statt dass ein halber Stand als neuer gilt.
- *
- * Rein: keine Datenbank, kein CrowdSec. `tests/sync/data.test.ts` rechnet
+ * Rein: keine Datenbank. `tests/sync/data.test.ts` rechnet
  * jede Regel nach.
  */
 
@@ -159,42 +150,12 @@ export interface SyncServiceToken {
   allowedIps: string | null;
 }
 
-/* ── CrowdSec ── */
-
-export interface SyncBan {
-  value: string;
-  scope: 'ip' | 'range';
-  reason: string;
-  /** Wann sie verhängt wurde. Daran erkennt der Fingerabdruck eine Sperre wieder. */
-  createdAt: string | null;
-  until: string;
-}
-
-export interface SyncAllow {
-  value: string;
-  description: string;
-  /** `null`: unbefristet. */
-  expiresAt: string | null;
-}
-
-export interface SyncCrowdsec {
-  /** Nur Sperren von Hand. Was CrowdSec selbst verhängt, verhängt es auf jedem Knoten selbst. */
-  bans: SyncBan[];
-  allowlist: SyncAllow[];
-  /** `off` oder `block`, siehe `lib/crowdsec/files.ts`. */
-  crs: string;
-  /** Die eingeschalteten Sammlungen aus `OPTIONAL_COLLECTIONS`. */
-  collections: string[];
-}
-
 export interface SyncData {
   accounts: SyncAccounts;
   settings: SyncSettingsData;
   channels: SyncChannel[];
   dnsZones: SyncDnsZone[];
   serviceTokens: SyncServiceToken[];
-  /** `null`: CrowdSec gibt es auf dem Hauptknoten nicht, oder es antwortete beim Packen nicht. */
-  crowdsec: SyncCrowdsec | null;
 }
 
 /* ── Fingerabdruck ── */
@@ -244,24 +205,6 @@ export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | '
     channels: sorted(data.channels, (row) => row.id).map((row) => ({ ...row, events: [...row.events].sort() })),
     dnsZones: sorted(data.dnsZones, (row) => row.id),
     serviceTokens: sorted(data.serviceTokens, (row) => row.id),
-  });
-}
-
-/**
- * Der Fingerabdruck von CrowdSec. Von einer Sperre zählen Adresse und
- * Zeitpunkt, nicht das Ende: das rechnet Tyto aus der Restdauer, die `cscli`
- * nennt, und die schwankt von Aufruf zu Aufruf um Bruchteile einer Sekunde.
- */
-export function crowdsecFingerprint(crowdsec: SyncCrowdsec): string {
-  return digest({
-    bans: sorted(crowdsec.bans, (ban) => `${ban.value}\0${ban.createdAt ?? ''}`).map((ban) => ({
-      value: ban.value,
-      createdAt: ban.createdAt,
-      reason: ban.reason,
-    })),
-    allowlist: sorted(crowdsec.allowlist, (entry) => entry.value),
-    crs: crowdsec.crs,
-    collections: [...crowdsec.collections].sort(),
   });
 }
 
@@ -412,34 +355,6 @@ function parseSettings(value: unknown): SyncSettingsData {
   return { ...(out as Pick<Settings, SyncedSettingKey>), smtpPass: textOrNull(raw, 'smtpPass', 'Einstellungen', 2000) };
 }
 
-function parseCrowdsec(value: unknown): SyncCrowdsec | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== 'object' || Array.isArray(value)) fail('Der Teil für CrowdSec hat nicht die erwartete Form.');
-  const raw = value as Row;
-  const bans: SyncBan[] = rows(raw.bans, 'Sperren').map((row) => {
-    const scope = row.scope;
-    if (scope !== 'ip' && scope !== 'range') fail('Sperre: weder Adresse noch Netz.');
-    return {
-      value: text(row, 'value', 'Sperre', 64),
-      scope,
-      reason: typeof row.reason === 'string' ? row.reason.slice(0, 200) : '',
-      createdAt: textOrNull(row, 'createdAt', 'Sperre', 64),
-      until: text(row, 'until', 'Sperre', 64),
-    };
-  });
-  const allowlist: SyncAllow[] = rows(raw.allowlist, 'Freigaben').map((row) => ({
-    value: text(row, 'value', 'Freigabe', 64),
-    description: typeof row.description === 'string' ? row.description.slice(0, 200) : '',
-    expiresAt: textOrNull(row, 'expiresAt', 'Freigabe', 64),
-  }));
-  unique(allowlist.map((entry) => entry.value), 'Freigaben');
-  const collections = raw.collections;
-  if (!Array.isArray(collections) || collections.length > 200 || collections.some((name) => typeof name !== 'string' || name.length > 200)) {
-    fail('Die Sammlungen von CrowdSec haben nicht die erwartete Form.');
-  }
-  return { bans, allowlist, crs: text(raw, 'crs', 'CrowdSec', 20), collections: collections as string[] };
-}
-
 /**
  * Den Datenteil eines Pakets lesen und jede Angabe prüfen. Wirft
  * `SyncDataError` mit dem Grund. Unbekannte Felder fallen weg: was in die
@@ -500,102 +415,5 @@ export function parseSyncData(value: unknown): SyncData {
     channels,
     dnsZones,
     serviceTokens,
-    crowdsec: parseCrowdsec(raw.crowdsec),
   };
-}
-
-/* ── CrowdSec auf dem Folgeknoten: was zu tun ist ── */
-
-/** So weit dürfen zwei Enden auseinanderliegen, bevor eine Sperre oder Freigabe neu gesetzt wird. */
-const DRIFT_MS = 10 * 60_000;
-/** Was in weniger als einer Minute abläuft, wird nicht mehr gesetzt. */
-const MIN_LEFT_MS = 60_000;
-
-export interface LocalBan {
-  id: number;
-  value: string;
-  until: string | null;
-}
-
-export interface BanPlan {
-  /** Kennungen der Sperren, die hier aufgehoben werden. */
-  remove: number[];
-  add: { value: string; scope: 'ip' | 'range'; reason: string; seconds: number }[];
-}
-
-/**
- * Welche Sperren von Hand ein Folgeknoten aufhebt und welche er setzt, damit
- * seine zu denen des Hauptknotens passen. `local` sind nur seine Sperren von
- * Hand: was sein CrowdSec selbst verhängt hat, bleibt.
- */
-export function planBans(wanted: readonly SyncBan[], local: readonly LocalBan[], now: number): BanPlan {
-  // Je Adresse die längste: zwei Sperren derselben Adresse sind eine.
-  const target = new Map<string, SyncBan>();
-  for (const ban of wanted) {
-    const end = Date.parse(ban.until);
-    if (!Number.isFinite(end) || end - now < MIN_LEFT_MS) continue;
-    const known = target.get(ban.value);
-    if (!known || Date.parse(known.until) < end) target.set(ban.value, ban);
-  }
-
-  const plan: BanPlan = { remove: [], add: [] };
-  const byValue = new Map<string, LocalBan[]>();
-  for (const ban of local) byValue.set(ban.value, [...(byValue.get(ban.value) ?? []), ban]);
-
-  for (const [value, here] of byValue) {
-    const want = target.get(value);
-    if (!want) {
-      plan.remove.push(...here.map((ban) => ban.id));
-      continue;
-    }
-    const end = Date.parse(want.until);
-    const longest = Math.max(...here.map((ban) => (ban.until ? Date.parse(ban.until) : 0)));
-    if (Math.abs(longest - end) <= DRIFT_MS) {
-      target.delete(value);
-      continue;
-    }
-    plan.remove.push(...here.map((ban) => ban.id));
-  }
-  for (const ban of target.values()) {
-    plan.add.push({ value: ban.value, scope: ban.scope, reason: ban.reason, seconds: Math.floor((Date.parse(ban.until) - now) / 1000) });
-  }
-  return plan;
-}
-
-export interface AllowPlan {
-  remove: string[];
-  /** `seconds: null`: unbefristet. */
-  add: { value: string; description: string; seconds: number | null }[];
-}
-
-/** Dasselbe für die Freigaben: weg, was der Hauptknoten nicht nennt, neu, was fehlt oder anders endet. */
-export function planAllowlist(wanted: readonly SyncAllow[], local: readonly SyncAllow[], now: number): AllowPlan {
-  const plan: AllowPlan = { remove: [], add: [] };
-  const target = new Map<string, SyncAllow>();
-  for (const entry of wanted) {
-    if (entry.expiresAt !== null) {
-      const end = Date.parse(entry.expiresAt);
-      if (!Number.isFinite(end) || end - now < MIN_LEFT_MS) continue;
-    }
-    target.set(entry.value, entry);
-  }
-  for (const here of local) {
-    const want = target.get(here.value);
-    const same =
-      want !== undefined &&
-      want.description === here.description &&
-      (want.expiresAt === null
-        ? here.expiresAt === null
-        : here.expiresAt !== null && Math.abs(Date.parse(want.expiresAt) - Date.parse(here.expiresAt)) <= DRIFT_MS);
-    if (same) target.delete(here.value);
-    else plan.remove.push(here.value);
-  }
-  for (const entry of target.values()) {
-    plan.add.push({
-      value: entry.value,
-      description: entry.description,
-      seconds: entry.expiresAt === null ? null : Math.floor((Date.parse(entry.expiresAt) - now) / 1000),
-    });
-  }
-  return plan;
 }

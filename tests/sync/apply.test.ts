@@ -5,7 +5,6 @@ import path from 'node:path';
 import { collect, fingerprintOf, pack, unpack, type RootName } from '@/lib/sync/bundle';
 import { applyUnpacked, type ApplyDeps } from '@/lib/sync/apply-core';
 import { recoverInterrupted, stage, swapIn } from '@/lib/sync/swap';
-import { CROWDSEC_LINES } from '@/lib/haproxy/config';
 
 /**
  * Das Anwenden eines Pakets auf einem Folgeknoten, über Temp-Verzeichnisse:
@@ -46,7 +45,7 @@ function tree(dir: string): Record<string, string> {
   return out;
 }
 
-const SENDER = { nodeId: 'a'.repeat(32), name: 'proxy01', hapmVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public', usesCrowdsec: false };
+const SENDER = { nodeId: 'a'.repeat(32), name: 'proxy01', hapmVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
 const PRIMARY_CFG = 'global\n    log stdout format raw local0\n\nfrontend https\n    bind :443\n';
 
 beforeEach(() => {
@@ -57,8 +56,7 @@ beforeEach(() => {
   write(primary.haproxy, 'haproxy.cfg', PRIMARY_CFG);
   write(primary.haproxy, 'certs/example.org.pem', 'CERT vom Hauptknoten');
   write(primary.haproxy, 'errors/404.http', 'Seite vom Hauptknoten');
-  write(primary.haproxy, 'hapm-crowdsec/allow.lst', '203.0.113.7\n');
-  write(primary.haproxy, 'hapm-crowdsec/spoe.cfg', 'SPOE des Hauptknotens');
+  write(primary.haproxy, 'hapm-geo/de.lst', '203.0.113.0/24\n');
   write(primary.acme, 'account.conf', "SAVED_CF_Token='geheim'\n");
   write(primary.acme, 'example.org_ecc/example.org.conf', "Le_Domain='example.org'\n");
   write(primary.acme, 'acme.sh', 'acme.sh des Hauptknotens');
@@ -67,8 +65,7 @@ beforeEach(() => {
   write(replica.haproxy, 'certs/000-hapm-default.pem', 'Platzhalter');
   write(replica.haproxy, 'certs/alt.example.pem', 'gibt es beim Hauptknoten nicht mehr');
   write(replica.haproxy, 'errors/404.http', 'alte Seite');
-  write(replica.haproxy, 'hapm-crowdsec/spoe.cfg', 'SPOE dieses Knotens');
-  write(replica.haproxy, 'hapm-crowdsec/allow.lst', '');
+  write(replica.haproxy, 'hapm-geo/de.lst', '');
   write(replica.haproxy, 'haproxy.cfg.backup-20261126-101500', 'Sicherungskopie von hier');
   write(replica.acme, 'acme.sh', 'acme.sh dieses Knotens');
   write(replica.acme, 'dnsapi/dns_cf.sh', 'Hook dieses Knotens');
@@ -86,7 +83,6 @@ function bundleOf(dirs: Record<RootName, string> = primary) {
 function deps(patch: Partial<ApplyDeps> = {}): ApplyDeps {
   return {
     dirs: replica,
-    local: { crowdsec: true, spoaAddress: '127.0.0.1:7423' },
     check: async () => ({ ok: true, detail: '' }),
     reload: async () => ({ ok: true, detail: '' }),
     ...patch,
@@ -100,7 +96,7 @@ describe('ein Paket anwenden', () => {
     expect(result.changed).toBe(true);
     expect(read(replica.haproxy, 'haproxy.cfg')).toBe(PRIMARY_CFG);
     expect(read(replica.haproxy, 'certs/example.org.pem')).toBe('CERT vom Hauptknoten');
-    expect(read(replica.haproxy, 'hapm-crowdsec/allow.lst')).toBe('203.0.113.7\n');
+    expect(read(replica.haproxy, 'hapm-geo/de.lst')).toBe('203.0.113.0/24\n');
     expect(read(replica.acme, 'example.org_ecc/example.org.conf')).toBe("Le_Domain='example.org'\n");
     // Was der Hauptknoten nicht mehr hat, gibt es hier auch nicht mehr.
     expect(read(replica.haproxy, 'certs/alt.example.pem')).toBeNull();
@@ -109,7 +105,6 @@ describe('ein Paket anwenden', () => {
 
   it('lässt liegen, was jeder Knoten selbst führt', async () => {
     await applyUnpacked(bundleOf(), deps());
-    expect(read(replica.haproxy, 'hapm-crowdsec/spoe.cfg')).toBe('SPOE dieses Knotens');
     expect(read(replica.haproxy, 'haproxy.cfg.backup-20261126-101500')).toBe('Sicherungskopie von hier');
     expect(read(replica.acme, 'acme.sh')).toBe('acme.sh dieses Knotens');
     expect(read(replica.acme, 'dnsapi/dns_cf.sh')).toBe('Hook dieses Knotens');
@@ -253,43 +248,5 @@ describe('ein Abbruch mitten im Tausch', () => {
     stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
     expect(recoverInterrupted('haproxy', replica.haproxy)).toBe(false);
     expect(tree(replica.haproxy)).toEqual(before);
-  });
-});
-
-describe('CrowdSec auf dem Folgeknoten', () => {
-  const crowdsecBackend = [
-    '',
-    'backend web',
-    ...CROWDSEC_LINES.map((line) => `    ${line}`),
-    '    server web1 10.0.0.5:8080 check',
-    '',
-    '# CrowdSec: Verbindung zum Bouncer (Tyto)',
-    'backend hapm_crowdsec_spoa',
-    '    mode tcp',
-    '    timeout connect 1s',
-    '    timeout server 30s',
-    '    server bouncer 127.0.0.1:7423 check inter 5s',
-    '',
-  ].join('\n');
-
-  it('bekommt den Port des eigenen Bouncers', async () => {
-    write(primary.haproxy, 'haproxy.cfg', PRIMARY_CFG + crowdsecBackend);
-    const result = await applyUnpacked(bundleOf(), deps({ local: { crowdsec: true, spoaAddress: '127.0.0.1:7999' } }));
-    expect(result.crowdsec).toBe('kept');
-    const cfg = read(replica.haproxy, 'haproxy.cfg')!;
-    expect(cfg).toContain('server bouncer 127.0.0.1:7999 check inter 5s');
-    expect(cfg).toContain(CROWDSEC_LINES[0]);
-  });
-
-  it('lässt eine von Hand geänderte Zeile zum Bouncer stehen', async () => {
-    write(primary.haproxy, 'haproxy.cfg', PRIMARY_CFG + crowdsecBackend.replace('127.0.0.1:7423 check inter 5s', '10.9.9.9:7423 check'));
-    await applyUnpacked(bundleOf(), deps({ local: { crowdsec: true, spoaAddress: '127.0.0.1:7999' } }));
-    expect(read(replica.haproxy, 'haproxy.cfg')).toContain('server bouncer 10.9.9.9:7423 check');
-  });
-
-  it('ändert nichts, wenn die Datei CrowdSec nicht benutzt', async () => {
-    const result = await applyUnpacked(bundleOf(), deps({ local: { crowdsec: false, spoaAddress: '127.0.0.1:7423' } }));
-    expect(result.crowdsec).toBe('unused');
-    expect(read(replica.haproxy, 'haproxy.cfg')).toBe(PRIMARY_CFG);
   });
 });

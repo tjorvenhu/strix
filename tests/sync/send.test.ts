@@ -105,7 +105,6 @@ const replica = {
   role: 'replica' as NodeReport['role'],
   primary: null as NodeReport['primary'],
   applied: null as NodeReport['applied'],
-  variant: 'crowdsec=an;spoa=127.0.0.1:7423',
   intact: true as boolean | null,
   dataIntact: true as boolean | null,
   hapmVersion: '0.6.1',
@@ -124,11 +123,9 @@ function report(): NodeReport {
     role: replica.role,
     hapmVersion: replica.hapmVersion,
     haproxyVersion: '3.2.4',
-    crowdsec: true,
     exposure: 'public',
     primary: replica.primary,
     applied: replica.applied,
-    variant: replica.variant,
     intact: replica.intact,
     dataIntact: replica.dataIntact,
     apply: replica.apply,
@@ -176,10 +173,7 @@ async function fakeNode(url: string | URL | Request, init?: RequestInit): Promis
         fingerprint: unpacked.meta.fingerprint,
         seq: unpacked.meta.seq,
         at: new Date().toISOString(),
-        variant: replica.variant,
-        data: unpacked.meta.dataFingerprint,
-        // Ein Paket ohne CrowdSec lässt stehen, was der Folgeknoten zuletzt übernommen hat.
-        crowdsec: unpacked.meta.crowdsecFingerprint ?? replica.applied?.crowdsec ?? null,
+            data: unpacked.meta.dataFingerprint,
       };
       replica.primary = { nodeId: unpacked.meta.sender.nodeId, name: unpacked.meta.sender.name };
       replica.intact = true;
@@ -226,8 +220,7 @@ beforeEach(() => {
     role: 'replica',
     primary: null,
     applied: null,
-    variant: 'crowdsec=an;spoa=127.0.0.1:7423',
-    intact: true,
+      intact: true,
     dataIntact: true,
     hapmVersion: '0.6.1',
     apply: null,
@@ -292,24 +285,6 @@ describe('nach einer Änderung und bei der regelmäßigen Prüfung', () => {
     expect(new Set(replica.received.map((entry) => entry.fingerprint)).size).toBe(1);
   });
 
-  it('überträgt erneut, sobald sich hier eine Sperre von CrowdSec geändert hat', async () => {
-    await finish(checkPeers('change'));
-    state.data!.crowdsec!.bans.push({ value: '203.0.113.9', scope: 'ip', reason: 'Gesperrt in Tyto', createdAt: '2026-11-26T11:00:00.000Z', until: '2026-11-27T11:00:00.000Z' });
-    await finish(checkPeers('change'));
-    expect(replica.received).toHaveLength(2);
-  });
-
-  it('überträgt nicht, nur weil CrowdSec hier gerade nicht antwortet oder eine Sperre ihrem Ende näher ist', async () => {
-    await finish(checkPeers('change'));
-    state.data!.crowdsec!.bans[0].until = '2026-12-20T09:59:58.000Z';
-    await finish(checkPeers('schedule'));
-    state.data!.crowdsec = null;
-    await finish(checkPeers('schedule'));
-    expect(replica.received).toHaveLength(1);
-    expect(state.runs).toHaveLength(1);
-    expect(peer().inSync).toBe(true);
-  });
-
   it('zieht nach, wenn dort jemand an den Daten geändert hat, aber höchstens einmal je Stunde', async () => {
     await finish(checkPeers('change'));
     replica.dataIntact = false;
@@ -319,14 +294,6 @@ describe('nach einer Änderung und bei der regelmäßigen Prüfung', () => {
     await finish(checkPeers('schedule'));
     expect(replica.received).toHaveLength(2);
     expect(peer().inSync).toBe(false);
-  });
-
-  it('überträgt erneut, wenn der Folgeknoten das Paket inzwischen anders anpassen würde', async () => {
-    await finish(checkPeers('change'));
-    // CrowdSec wurde dort abgeschaltet.
-    replica.variant = 'crowdsec=aus;spoa=127.0.0.1:7423';
-    await finish(checkPeers('schedule'));
-    expect(replica.received).toHaveLength(2);
   });
 
   it('überschreibt einen Folgeknoten, auf dem jemand Dateien geändert hat, höchstens einmal je Stunde', async () => {

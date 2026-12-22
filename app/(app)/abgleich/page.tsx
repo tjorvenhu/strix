@@ -69,8 +69,6 @@ function warningText(warning: SyncWarning, t: Translator['t'], plural: Plural): 
       return t('Tyto: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
     case 'haproxy_version':
       return t('HAProxy: hier {here}, dort {there}.', { here: warning.here, there: warning.there });
-    case 'crowdsec_off':
-      return t('CrowdSec ist dort nicht eingeschaltet. Die Ziele laufen dort ohne WAF.');
     case 'skipped':
       return plural(warning.count, {
         one: '{count} Verweis oder Sonderdatei wird nicht übertragen.',
@@ -618,35 +616,6 @@ function Sync() {
                     </span>
                   </div>
                 )}
-                {replica.applied?.crowdsec === 'removed' && (
-                  <div className="alert alert-warning">
-                    <AlertTriangle size={16} strokeWidth={1.5} />
-                    <span>
-                      {t(
-                        'CrowdSec ist auf diesem Knoten nicht eingeschaltet und wurde aus der Konfiguration genommen. Die Ziele laufen hier ohne WAF.'
-                      )}
-                    </span>
-                  </div>
-                )}
-                {replica.applied?.crowdsec === 'stuck' && (
-                  <div className="alert alert-warning">
-                    <AlertTriangle size={16} strokeWidth={1.5} />
-                    <span>
-                      {t(
-                        'CrowdSec ist auf diesem Knoten nicht eingeschaltet, ließ sich aber nicht aus der Konfiguration nehmen. HAProxy wartet hier bei jeder Anfrage auf den Bouncer.'
-                      )}
-                    </span>
-                  </div>
-                )}
-                {replica.adaptationChanged && (
-                  <div className="alert alert-info">
-                    <span>
-                      {t(
-                        'CrowdSec wurde auf diesem Knoten umgestellt. Der Hauptknoten überträgt seinen Stand bei der nächsten Prüfung erneut.'
-                      )}
-                    </span>
-                  </div>
-                )}
               </div>
             </div>
 
@@ -751,12 +720,6 @@ function Sync() {
                 <dd>
                   {t(
                     '„Allgemein“ und „Benachrichtigungen“ samt SMTP-Konto, dazu DNS-Zonen und API-Keys. Selbsttätige Updates stellt jeder Knoten für sich ein.'
-                  )}
-                </dd>
-                <dt>CrowdSec</dt>
-                <dd>
-                  {t(
-                    'Sperren von Hand, Freigaben, der Schalter der OWASP-Regeln und zugeschaltete Sammlungen. Was CrowdSec selbst sperrt, sperrt jeder Knoten für sich.'
                   )}
                 </dd>
                 <dt>{t('Nicht übertragen')}</dt>

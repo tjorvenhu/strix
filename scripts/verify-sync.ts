@@ -26,10 +26,8 @@
  *  - Nimmt `haproxy -c` ihn an, lädt HAProxy aber nicht neu (eine Adresse, die
  *    es auf dem Knoten nicht gibt), kommt der alte Stand zurück, und HAProxy
  *    liefert weiter aus.
- *  - Ohne CrowdSec auf dem Folgeknoten kommen die Zeilen heraus, und HAProxy
- *    nimmt die Datei so an.
  *
- * Wer `lib/sync/apply-core.ts`, `swap.ts`, `adapt.ts` oder die Ausschlussliste
+ * Wer `lib/sync/apply-core.ts`, `swap.ts` oder die Ausschlussliste
  * in `bundle.ts` ändert, lässt dieses Skript laufen.
  */
 
@@ -44,9 +42,6 @@ import { renderBaseConfig } from '../lib/haproxy/base-config';
 import {
   addScope,
   addService,
-  crowdsecSpoeConfig,
-  syncCrowdsecBackend,
-  usesCrowdsec,
   type CreateServiceInput,
 } from '../lib/haproxy/config';
 import { applyUnpacked, type ApplyDeps, type ApplyResult } from '../lib/sync/apply-core';
@@ -70,7 +65,7 @@ function check(label: string, ok: boolean, detail = ''): void {
   console.log(`${ok ? '  ok    ' : '  FEHLER'} ${label}${ok || !detail ? '' : `: ${detail}`}`);
 }
 
-function service(id: string, domain: string, crowdsec: boolean): CreateServiceInput {
+function service(id: string, domain: string): CreateServiceInput {
   return {
     scope: 'WEB',
     id,
@@ -86,8 +81,6 @@ function service(id: string, domain: string, crowdsec: boolean): CreateServiceIn
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
-    crowdsec,
-    app: null,
     healthcheck: false,
     backendTls: 'off',
   };
@@ -97,10 +90,9 @@ function baseConfig(): string {
   return renderBaseConfig({ ipv6: false, errorStatuses: STATUSES });
 }
 
-/** Die `haproxy.cfg` des Hauptknotens: ein Ziel, das CrowdSec benutzt. */
+/** Die `haproxy.cfg` des Hauptknotens: ein Ziel. */
 function primaryConfig(): string {
-  const text = addService(addScope(baseConfig(), 'WEB'), service('shop', 'shop.example.org', true));
-  return syncCrowdsecBackend(text, '127.0.0.1:7423');
+  return addService(addScope(baseConfig(), 'WEB'), service('shop', 'shop.example.org'));
 }
 
 function errorFile(status: number, node: string): string {
@@ -119,11 +111,9 @@ function certificate(dir: string, file: string, domain: string): void {
 function stageNode(base: string, node: 'a' | 'b'): Record<RootName, string> {
   const etc = join(base, node, 'etc');
   const acme = join(base, node, 'acme');
-  for (const sub of ['certs', 'errors', 'hapm-crowdsec']) mkdirSync(join(etc, sub), { recursive: true });
+  for (const sub of ['certs', 'errors']) mkdirSync(join(etc, sub), { recursive: true });
   mkdirSync(acme, { recursive: true });
   for (const status of STATUSES) writeFileSync(join(etc, 'errors', `${status}.http`), errorFile(status, node));
-  writeFileSync(join(etc, 'hapm-crowdsec', 'spoe.cfg'), crowdsecSpoeConfig());
-  writeFileSync(join(etc, 'hapm-crowdsec', 'allow.lst'), node === 'a' ? '203.0.113.7\n' : '');
   if (node === 'a') {
     certificate(join(etc, 'certs'), 'shop.example.org.pem', 'shop.example.org');
     writeFileSync(join(etc, 'haproxy.cfg'), primaryConfig());
@@ -251,34 +241,32 @@ async function main(): Promise<void> {
     check('vor dem Abgleich liefert der Folgeknoten seinen eigenen Stand', before.status === 404 && before.text.includes('stand b'), `${before.status} ${before.text.trim()}`);
     check('und kennt das Zertifikat des Hauptknotens nicht', (await get('shop.example.org')).status === 0);
 
-    const deps = (local: ApplyDeps['local']): ApplyDeps => ({ dirs: replica, local, check: haproxyCheck, reload: masterReload });
+    const deps: ApplyDeps = { dirs: replica, check: haproxyCheck, reload: masterReload };
     const bundleOf = () => unpack(pack({ seq: Date.now(), sender: SENDER }, collect(primary)).bundle);
     const show = (result: ApplyResult) => result.steps.map((step) => `${step.ok ? 'ok' : 'FEHLER'} ${step.label}${step.detail ? ` (${step.detail})` : ''}`).join(' | ');
 
     console.log('\nDer erste Abgleich');
-    const first = await applyUnpacked(bundleOf(), deps({ crowdsec: true, spoaAddress: '127.0.0.1:7423' }));
+    const first = await applyUnpacked(bundleOf(), deps);
     check('der Stand des Hauptknotens wird übernommen', first.ok && first.changed, show(first));
     await sleep(1000);
     const after = await get('shop.example.org');
     check('HAProxy liefert mit dem Zertifikat und der Fehlerseite des Hauptknotens aus', after.status === 503 && after.text.includes('stand a'), `${after.status} ${after.text.trim()}`);
     check('das Zertifikat, das der Hauptknoten nicht hat, zeigt es nicht mehr', (await get('alt.example.org')).status === 0);
     const afterFirst = snapshot(replica.haproxy);
-    check('die SPOE-Datei des Folgeknotens bleibt seine eigene', 'hapm-crowdsec/spoe.cfg' in afterFirst);
     check('seine Sicherungskopie bleibt liegen', 'haproxy.cfg.backup-20261126-101500' in afterFirst);
-    check('die Freigaben kommen vom Hauptknoten', readFileSync(join(replica.haproxy, 'hapm-crowdsec', 'allow.lst'), 'utf8') === '203.0.113.7\n');
     check('acme.sh selbst bleibt das des Folgeknotens', readFileSync(join(replica.acme, 'acme.sh'), 'utf8').includes('des Folgeknotens'));
     check('Konto und Erneuerungseinträge von acme.sh sind da', 'shop.example.org_ecc/shop.example.org.conf' in snapshot(replica.acme));
     check('nichts vom Tausch bleibt liegen', !Object.keys(afterFirst).some((name) => name.startsWith('.hapm-sync')));
 
     console.log('\nDerselbe Stand noch einmal');
-    const again = await applyUnpacked(bundleOf(), deps({ crowdsec: true, spoaAddress: '127.0.0.1:7423' }));
+    const again = await applyUnpacked(bundleOf(), deps);
     check('wird erkannt, HAProxy lädt nicht neu', again.ok && !again.changed, show(again));
 
     console.log('\nEin Stand, den HAProxy ablehnt');
     const good = readFileSync(join(primary.haproxy, 'haproxy.cfg'), 'utf8');
     writeFileSync(join(primary.haproxy, 'haproxy.cfg'), `${good}\nfrontend kaputt\n    kein-schluesselwort-von-haproxy\n`);
     writeFileSync(join(primary.haproxy, 'errors', '503.http'), errorFile(503, 'kaputt'));
-    const rejected = await applyUnpacked(bundleOf(), deps({ crowdsec: true, spoaAddress: '127.0.0.1:7423' }));
+    const rejected = await applyUnpacked(bundleOf(), deps);
     check('wird nicht übernommen', !rejected.ok, show(rejected));
     check('die Meldung von HAProxy steht im Schritt', rejected.steps.some((step) => !step.ok && /kein-schluesselwort-von-haproxy/.test(step.detail ?? '')), show(rejected));
     check('danach liegt Datei für Datei der alte Stand da', same(snapshot(replica.haproxy), afterFirst));
@@ -288,7 +276,7 @@ async function main(): Promise<void> {
     console.log('\nEin Stand, den haproxy -c annimmt, mit dem HAProxy aber nicht neu lädt');
     // Eine Adresse, die es auf dem Knoten nicht gibt: die Prüfung bindet nicht, das Neuladen schon.
     writeFileSync(join(primary.haproxy, 'haproxy.cfg'), `${good}\nfrontend fremde_adresse\n    mode http\n    bind 192.0.2.77:8099\n`);
-    const unloadable = await applyUnpacked(bundleOf(), deps({ crowdsec: true, spoaAddress: '127.0.0.1:7423' }));
+    const unloadable = await applyUnpacked(bundleOf(), deps);
     const reloadFailed = unloadable.steps.some((step) => step.label === 'HAProxy neu laden' && !step.ok);
     check('scheitert am Neuladen, nicht an der Prüfung', !unloadable.ok && reloadFailed, show(unloadable));
     check('der alte Stand ist zurück und wieder geladen', unloadable.steps.at(-1)?.ok === true && same(snapshot(replica.haproxy), afterFirst), show(unloadable));
@@ -296,13 +284,12 @@ async function main(): Promise<void> {
     const survived = await get('shop.example.org');
     check('HAProxy liefert weiter aus', survived.status === 503 && survived.text.includes('stand a'), `${survived.status} ${survived.text.trim()}`);
 
-    console.log('\nEin Folgeknoten ohne CrowdSec');
+    console.log('\nWieder ein guter Stand');
     writeFileSync(join(primary.haproxy, 'haproxy.cfg'), good);
     writeFileSync(join(primary.haproxy, 'errors', '503.http'), errorFile(503, 'a2'));
-    const without = await applyUnpacked(bundleOf(), deps({ crowdsec: false, spoaAddress: '127.0.0.1:7423' }));
-    check('übernimmt den Stand, HAProxy nimmt die Datei ohne die Zeilen an', without.ok && without.crowdsec === 'removed', show(without));
+    const last = await applyUnpacked(bundleOf(), deps);
+    check('wird übernommen', last.ok && last.changed, show(last));
     const cfg = readFileSync(join(replica.haproxy, 'haproxy.cfg'), 'utf8');
-    check('in seiner haproxy.cfg steht CrowdSec nicht mehr', !usesCrowdsec(cfg) && !cfg.includes('hapm_crowdsec_spoa'));
     check('das Ziel steht weiter darin', cfg.includes('backend shop'));
     await sleep(1000);
     const finalReply = await get('shop.example.org');
@@ -318,6 +305,6 @@ async function main(): Promise<void> {
   process.exit(failures === 0 ? 0 : 1);
 }
 
-const SENDER = { nodeId: 'a'.repeat(32), name: 'hauptknoten', hapmVersion: 'verify', haproxyVersion: null, exposure: 'public', usesCrowdsec: true };
+const SENDER = { nodeId: 'a'.repeat(32), name: 'hauptknoten', hapmVersion: 'verify', haproxyVersion: null, exposure: 'public' };
 
 void main();

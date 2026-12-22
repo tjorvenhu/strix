@@ -42,7 +42,6 @@ export type SetupChoices = Pick<
   | 'domain'
   | 'wildcard'
   | 'wildcardBase'
-  | 'crowdsec'
   | 'execution'
 > & { surfaceIps: string[] };
 
@@ -56,7 +55,6 @@ export const EMPTY_SETUP: SetupChoices = {
   domain: null,
   wildcard: false,
   wildcardBase: null,
-  crowdsec: null,
   surfaceIps: [],
   execution: null,
 };
@@ -282,8 +280,6 @@ export function hapmServiceInput(domain: string, listenPort: number, adminOnly =
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
-    crowdsec: false,
-    app: null,
     // Der Check ruft `GET /` mit dem Host der Domain auf und erwartet 200 bis
     // 399. Tyto antwortet dort mit einer Weiterleitung auf die Übersicht.
     healthcheck: true,
@@ -431,7 +427,6 @@ export const STAGE_LABELS: Record<SetupStageKey, string> = {
   certificate: msgid('Zertifikat ausstellen'),
   access: msgid('Erlaubte Adressen für die Oberfläche eintragen'),
   service: msgid('Ziel für die Oberfläche anlegen'),
-  crowdsec: msgid('CrowdSec für alle Ziele einschalten'),
   publicUrl: msgid('Adresse von Tyto eintragen'),
 };
 
@@ -442,16 +437,13 @@ export const STAGE_LABELS: Record<SetupStageKey, string> = {
  */
 export function executionPlan(
   state: Pick<SetupChoices, 'exposure' | 'domain' | 'wildcard' | 'wildcardBase'> &
-    Partial<Pick<SetupChoices, 'crowdsec' | 'surfaceIps'>>,
+    Partial<Pick<SetupChoices, 'surfaceIps'>>,
   certificates: CertificateFacts = DEFAULT_CERTIFICATE_FACTS
 ): SetupStageKey[] {
   const exposure: Exposure = state.exposure ?? 'public';
   const overDns =
     certificates.source === 'acme' &&
     needsDnsChallenge(certificateDomains(state), exposure, certificates.httpReachable);
-  // CrowdSec nach dem Ziel der Oberfläche: dann prüft es von Anfang an auch sie,
-  // und ein Fehler hier lässt die Oberfläche trotzdem erreichbar zurück.
-  const crowdsec = exposure === 'public' && state.crowdsec === true;
   // Die Adressen vor dem Ziel: es wird gleich gesperrt angelegt, und eine
   // Sperre ohne Admin-IPs lehnt die Prüfung ab.
   const access = surfaceRestricted(state);
@@ -461,7 +453,6 @@ export function executionPlan(
     'certificate',
     ...(access ? (['access'] as const) : []),
     'service',
-    ...(crowdsec ? (['crowdsec'] as const) : []),
     'publicUrl',
   ];
 }

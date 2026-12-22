@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
-  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ShieldAlert, ArrowLeftRight, Lock, type LucideIcon,
+  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ArrowLeftRight, Lock, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import { ShellSidebar, ShellStatus, type ShellNavArea, type ShellNavGroup } from '@/ui/shell/ShellSidebar';
@@ -15,14 +15,13 @@ import { useT } from '@/lib/i18n/react';
 /** Die Zähler aus `/api/nav-counts`. */
 type NavCount = 'updates';
 
-/** Was eine Seite voraussetzt: ein Modul, das da ist, oder eine Funktion des Enterprise-Modus (`lib/enterprise.ts`). */
-export type NavFeature = 'crowdsec' | 'sync' | 'branding';
+/** Was eine Seite voraussetzt: eine Funktion des Enterprise-Modus (`lib/enterprise.ts`). */
+export type NavFeature = 'sync' | 'branding';
 
 /** Was `/api/nav-counts` liefert. `null` heißt unbekannt, nicht „steht". */
 interface NavState {
   updates?: number;
   proxy?: { running: boolean | null };
-  crowdsec?: { running: boolean | null } | null;
   version?: string | null;
 }
 
@@ -71,7 +70,6 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: msgid('Zugriff'), href: '/zugriff', icon: Lock },
       { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', icon: Shield },
-      { label: msgid('CrowdSec'), href: '/reverse-proxy/crowdsec', icon: ShieldAlert, feature: 'crowdsec' },
     ],
   },
   {
@@ -201,8 +199,8 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useT();
-  const { crowdsec, sync, branding } = features;
-  const navigation = useMemo(() => buildNavigation(t, { crowdsec, sync, branding }), [t, crowdsec, sync, branding]);
+  const { sync, branding } = features;
+  const navigation = useMemo(() => buildNavigation(t, { sync, branding }), [t, sync, branding]);
   const [state, setState] = useState<NavState>({});
 
   useEffect(() => {
@@ -242,7 +240,6 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
         state.proxy && (
           <>
             <ShellStatus label="HAProxy" {...running(state.proxy.running)} />
-            {state.crowdsec && <ShellStatus label="CrowdSec" {...running(state.crowdsec.running)} />}
           </>
         )
       }

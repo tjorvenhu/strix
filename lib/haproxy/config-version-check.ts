@@ -14,7 +14,6 @@
 
 import {
   BACKEND_CA_DIR,
-  CROWDSEC_SPOE_DIR,
   GEO_BLOCK_DIR,
   HAPROXY_CERT_DIR,
   LOCK_PAGE_DIR,
@@ -35,7 +34,7 @@ export interface FileReference {
 const ROOT = '/etc/haproxy/';
 
 /** Diese Ordner füllt der Vorgang selbst, bevor er prüft (`stageAndCheck`). */
-const WRITTEN_BY_RUN = [LOCK_PAGE_DIR, GEO_BLOCK_DIR, CROWDSEC_SPOE_DIR, SHIELD_DIR];
+const WRITTEN_BY_RUN = [LOCK_PAGE_DIR, GEO_BLOCK_DIR, SHIELD_DIR];
 
 function kindOf(keyword: string, path: string): ReferenceKind {
   if (path.startsWith(`${BACKEND_CA_DIR}/`) || /^(ca-file|ca-verify-file|crl-file)$/.test(keyword)) return 'ca';

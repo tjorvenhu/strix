@@ -40,10 +40,6 @@ import {
 } from './backup/run';
 import { reconcileRestore } from './backup/restore';
 import { notify } from './notifications';
-import { keepCrowdsecStopped, reconcileCrowdsec } from './crowdsec/setup';
-import { crowdsecDisabled, crowdsecInStack } from './crowdsec/paths';
-import { dropOrphanedCrowdsec, queueAppSync, retireLegacyCrowdsec } from './crowdsec/actions';
-import { ruleRunActive } from './crowdsec/rule-jobs';
 import { timeReached } from './schedule-time';
 import { AUDIT_RETENTION_DEFAULT, getAuditSettings } from './audit-log/settings';
 import { onForwardingFailing, runAuditForwarding, startAuditForwarding } from './audit-log/forward';
@@ -53,46 +49,6 @@ import { onDataChange } from './sync/kick';
 import { reconcileSync } from './sync/apply';
 import { isReplica } from './sync/role';
 import { pruneSyncRuns } from './sync/store';
-
-/** CrowdSec startet nach Tyto. Angemeldet wird der Bouncer danach, und
- *  nachgesehen wird regelmäßig, falls jemand den Container neu angelegt hat. */
-const CROWDSEC_RECONCILE_MS = 15 * 60_000;
-
-async function tickCrowdsec(): Promise<void> {
-  if (process.platform !== 'linux') return;
-  // Nicht eingeschaltet, aber `haproxy.cfg` fragt den Bouncer noch: herausnehmen.
-  const dropped = await dropOrphanedCrowdsec(systemActor()).catch((err) => `CrowdSec ließ sich nicht aus haproxy.cfg nehmen: ${err instanceof Error ? err.message : String(err)}`);
-  if (dropped) log(dropped);
-  if (!crowdsecInStack()) return;
-  // Eine Installation von vor dem Profil `crowdsec`: einmal abschalten.
-  const retired = await retireLegacyCrowdsec(systemActor()).catch(
-    (err) => `CrowdSec ließ sich nicht abschalten: ${err instanceof Error ? err.message : String(err)}`
-  );
-  if (retired) {
-    log(retired);
-    return;
-  }
-  if (crowdsecDisabled()) {
-    for (const name of await keepCrowdsecStopped()) log(`CrowdSec ist abgeschaltet, ${name} angehalten`);
-    return;
-  }
-  // Der Abgleich startete CrowdSec nach einem Wechsel der OWASP-Regeln neu,
-  // mitten im Lauf: das nächste `cscli` scheiterte. Der Lauf lädt selbst neu.
-  if (ruleRunActive()) return;
-  const notes = await reconcileCrowdsec();
-  for (const note of notes) log(note);
-  // Einmal je Start, sobald CrowdSec läuft: holt aus dem Hub, was die
-  // Anwendungen der Ziele brauchen (etwa nach einem Update von Tyto oder
-  // einer von Hand geänderten haproxy.cfg). Danach erledigt das jeder Vorgang
-  // an einem Ziel selbst.
-  if (!crowdsecTick.appsChecked) {
-    const synced = await queueAppSync(systemActor());
-    crowdsecTick.appsChecked = synced.ok;
-    if (synced.runId) log(`Ausnahmen für Anwendungen werden abgeglichen (Lauf ${synced.runId}).`);
-  }
-}
-
-const crowdsecTick = globalThis as unknown as { appsChecked?: boolean };
 
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 /** So oft fragt ein Hauptknoten seine Folgeknoten, welchen Stand sie tragen. */
@@ -319,7 +275,7 @@ export async function initializeScheduler(): Promise<void> {
   // Anstoß nach jedem Vorgang am Proxy.
   await reconcileSync().catch((err) => log(`Abgleich der Knoten nicht aufgeräumt: ${err}`));
   onProxyChange(requestSyncSoon);
-  // Ebenso nach jeder Handlung an Konten, Einstellungen, Zonen, API-Keys und CrowdSec.
+  // Ebenso nach jeder Handlung an Konten, Einstellungen, Zonen und API-Keys.
   onDataChange(requestSyncSoon);
 
   startLogFollower();
@@ -328,18 +284,14 @@ export async function initializeScheduler(): Promise<void> {
   s.timers.push(setInterval(() => void tickMinute(), 60_000));
   s.timers.push(setInterval(() => void checkUpdates().catch(() => undefined), UPDATE_CHECK_MS));
   s.timers.push(setInterval(() => void runHealthChecks(), HEALTH_CHECK_INTERVAL_MS));
-  s.timers.push(setInterval(() => void tickCrowdsec(), CROWDSEC_RECONCILE_MS));
   s.timers.push(setInterval(() => void checkPeers('schedule'), SYNC_CHECK_MS));
 
   // Die erste Prüfung kurz nach dem Start, damit die Übersicht nicht sechs Stunden leer ist.
   setTimeout(() => void checkUpdates().catch(() => undefined), 20_000);
-  // Nach einem Update von Tyto bringt der neue Container HAProxy, CrowdSec und
-  // acme.sh auf seine Fassungen. Erst nach dem Start von CrowdSec (Compose
-  // startet es, sobald Tyto gesund ist) und nach der ersten Prüfung.
+  // Nach einem Update von Tyto bringt der neue Container HAProxy und acme.sh auf
+  // seine Fassungen, nach der ersten Prüfung.
   setTimeout(() => void alignBundled((line) => log(`Angleichen: ${line}`)), 90_000);
   // Eine frische Installation bringt den Stand des Abbilds mit: gleich nachsehen.
   setTimeout(() => void maybeRefreshGeoip(), 30_000);
-  // Compose startet CrowdSec, sobald Tyto gesund ist; eine Minute reicht dafür.
-  setTimeout(() => void tickCrowdsec(), 60_000);
   log('gestartet');
 }

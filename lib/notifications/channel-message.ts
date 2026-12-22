@@ -9,7 +9,6 @@
 
 import { randomUUID } from 'node:crypto';
 import { createTranslator, type Locale, type Translator } from '../i18n';
-import { formatCount } from '../i18n/format';
 import type { NotificationEventType } from '../types';
 import type { NotificationEvent } from './events';
 import { COMPONENT_LABELS, notificationHeadline } from './mails';
@@ -54,8 +53,6 @@ export const SEVERITIES: Record<NotificationEventType, ChannelSeverity> = {
   backup_failed: 'danger',
   audit_forward_failed: 'warning',
   sync_failed: 'warning',
-  crowdsec_down: 'warning',
-  crowdsec_report: 'info',
 };
 
 const MAX_TEXT = 500;
@@ -89,7 +86,7 @@ function faultTail(value: string, t: Translator['t']): string {
   return chars.length > MAX_TEXT ? `…${chars.slice(-(MAX_TEXT - 1)).join('')}` : chars.join('');
 }
 
-function content(event: NotificationEvent, { t, locale }: Translator): { text: string; target: string | null } {
+function content(event: NotificationEvent, { t }: Translator): { text: string; target: string | null } {
   switch (event.type) {
     case 'certificate_renewal_failed':
       return { text: faultTail(event.output, t), target: 'acme.sh' };
@@ -146,23 +143,6 @@ function content(event: NotificationEvent, { t, locale }: Translator): { text: s
       };
     case 'sync_failed':
       return { text: fault(event.error, t), target: event.peer };
-    case 'crowdsec_down':
-      return {
-        text:
-          event.role === 'bouncer'
-            ? t('HAProxy lässt jede Anfrage ungeprüft durch. WAF und Sperren wirken nicht.')
-            : t('Die WAF prüft keine Anfrage, und es entstehen keine neuen Sperren.'),
-        target: event.container,
-      };
-    case 'crowdsec_report':
-      return {
-        text: t('WAF-Treffer: {waf}. Erkannt im Log: {scenario}. Verschiedene Adressen: {sources}.', {
-          waf: formatCount(locale, event.totals.waf),
-          scenario: formatCount(locale, event.totals.scenario),
-          sources: formatCount(locale, event.totals.sources),
-        }),
-        target: null,
-      };
   }
 }
 

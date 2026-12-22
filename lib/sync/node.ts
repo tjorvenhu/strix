@@ -1,6 +1,6 @@
 /**
  * Was dieser Knoten über sich weiß: die Angaben, an denen der Abgleich
- * vergleicht (Fassungen, CrowdSec, Art der Installation), und die Auskunft, die
+ * vergleicht (Fassungen, Art der Installation), und die Auskunft, die
  * er einer Gegenstelle gibt.
  */
 
@@ -8,18 +8,12 @@ import pkg from '../../package.json';
 import { localServer } from '../helpers';
 import { getSettings } from '../settings';
 import { probeProxy } from '../haproxy/provision';
-import { crowdsecInstalled, spoaAddress } from '../crowdsec/paths';
-import { localVariant, type LocalNode } from './adapt';
 import { ROOT_DIRS, localFingerprint } from './bundle';
 import { localDataFingerprint } from './data-collect';
 import { getSyncSettings, type SyncSettings } from './store';
 import { SYNC_PROTOCOL, type ApplyState, type NodeReport } from './types';
 
 export const HAPM_VERSION: string = pkg.version;
-
-export function localNode(): LocalNode {
-  return { crowdsec: crowdsecInstalled(), spoaAddress: spoaAddress() };
-}
 
 export function nodeName(): string {
   return localServer().name;
@@ -81,7 +75,6 @@ export async function nodeReport(apply: ApplyState | null): Promise<NodeReport> 
     role: sync.role,
     hapmVersion: HAPM_VERSION,
     haproxyVersion: version,
-    crowdsec: crowdsecInstalled(),
     exposure: settings.exposure,
     primary: sync.primary,
     applied: sync.applied
@@ -89,12 +82,9 @@ export async function nodeReport(apply: ApplyState | null): Promise<NodeReport> 
           fingerprint: sync.applied.fingerprint,
           seq: sync.applied.seq,
           at: sync.applied.at,
-          variant: sync.applied.variant,
           data: sync.applied.dataFingerprint ?? null,
-          crowdsec: sync.applied.crowdsecFingerprint ?? null,
         }
       : null,
-    variant: localVariant(localNode()),
     // Nur ein Folgeknoten hat einen Stand, der von woanders kommt.
     intact: replica ? filesIntact(sync) : null,
     dataIntact: replica ? await dataIntact(sync) : null,

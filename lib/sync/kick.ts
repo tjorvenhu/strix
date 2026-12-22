@@ -1,6 +1,6 @@
 /**
  * Der Anstoß für den Abgleich nach einer Änderung an den Daten: ein Konto, eine
- * Einstellung, eine DNS-Zone, ein API-Key, eine Sperre in CrowdSec.
+ * Einstellung, eine DNS-Zone, ein API-Key.
  *
  * ── Warum er am Protokoll hängt ──
  *
@@ -26,7 +26,6 @@ const SYNCED_AREAS: Record<AuditArea, boolean> = {
   proxy: false,
   certificates: false,
   dns: true,
-  crowdsec: true,
   backup: false,
   updates: false,
   sync: false,

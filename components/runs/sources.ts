@@ -58,7 +58,6 @@ const ENDPOINTS: Record<RunKind, string> = {
   update: '/api/updates/runs',
   backup: '/api/backup/runs',
   restore: '/api/backup/restore/runs',
-  crowdsec: '/api/crowdsec/rules/runs',
   sync: '/api/sync/runs',
 };
 
@@ -79,8 +78,6 @@ interface RawRun {
   toVersion?: string | null;
   hostPath?: string;
   fileName?: string | null;
-  /** Nur Regeln von CrowdSec: was noch wartet, vom Server schon übersetzt. */
-  pending?: string[];
   /** Nur Abgleich: die Gegenstellen, und ob der Stand von hier ging oder hier ankam. */
   peers?: string;
   direction?: 'send' | 'receive';
@@ -105,9 +102,6 @@ function toView(kind: RunKind, raw: RawRun): RunView {
     if (running && !steps.some((step) => !step.ok)) {
       pending = RESTORE_PLAN.slice(steps.length).map((step) => RESTORE_STEP_LABELS[step]);
     }
-  } else if (kind === 'crowdsec') {
-    // Die Schlange wächst, während der Lauf arbeitet: es gibt keinen festen Plan.
-    if (running) pending = raw.pending ?? [];
   } else if (kind === 'sync') {
     // Je Folgeknoten andere Schritte, und wie viele es werden, hängt an dessen Antwort.
     subject = raw.peers ?? null;
@@ -182,12 +176,6 @@ export function runTitle(view: RunView | null, ref: RunRef, t: Translator['t']):
         : failed
           ? t('Zurückspielen fehlgeschlagen: {name}', { name: subject })
           : t('Zurückgespielt: {name}', { name: subject });
-    case 'crowdsec':
-      return running
-        ? t('CrowdSec-Regeln werden geändert')
-        : failed
-          ? t('CrowdSec-Regeln: Änderung fehlgeschlagen')
-          : t('CrowdSec-Regeln geändert');
     case 'sync':
       return running ? t('Abgleich läuft') : failed ? t('Abgleich fehlgeschlagen') : t('Abgleich abgeschlossen');
     default: {

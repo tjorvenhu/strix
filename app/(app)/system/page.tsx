@@ -9,7 +9,6 @@ import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { SkeletonDetail } from '@/components/Skeleton';
 import AddressMoveWizard from '@/components/system/AddressMoveWizard';
-import { CrowdsecSwitchCard } from '@/components/crowdsec/CrowdsecSwitch';
 import { MOVE_STAGE_LABELS, moveOutcome } from '@/lib/address-move/rules';
 import { useT } from '@/lib/i18n/react';
 import EnterpriseCard from '@/components/system/EnterpriseCard';
@@ -23,12 +22,11 @@ interface SaveResult {
 }
 
 /**
- * „Allgemein“: unter welcher Adresse Tyto steht und was die Installation zeigt. CrowdSec
- * wird hier eingeschaltet und nicht nur auf seiner Seite, weil die abgeschaltet aus der
- * Seitenleiste fällt. Wie Zertifikate entstehen, steht unter „Zertifikate, Ausstellung“.
+ * „Allgemein“: unter welcher Adresse Tyto steht und was die Installation zeigt.
+ * Wie Zertifikate entstehen, steht unter „Zertifikate, Ausstellung“.
  */
 export default function GeneralSettingsPage() {
-  const { apiFetch, session } = useApp();
+  const { apiFetch } = useApp();
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t } = useT();
@@ -191,8 +189,6 @@ export default function GeneralSettingsPage() {
           </div>
         </div>
       </div>
-
-      {session.features?.crowdsecPresent && <CrowdsecSwitchCard />}
 
       <EnterpriseCard
         enabled={settings.enterprise}

@@ -3,7 +3,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Bot, KeyRound, Lock, Search } from 'lucide-react';
-import BrandLogo from '@/components/BrandLogo';
 import Select from '@/components/Select';
 import { scopeLabel, scopeSlug, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { msgid } from '@/lib/i18n';
@@ -110,14 +109,6 @@ export default function TargetTable({ proxy }: { proxy: ProxyRow }) {
                 <span key="bot" className="badge-status badge-neutral">
                   <Bot size={12} />
                   {t('Bot-Prüfung')}
-                </span>
-              );
-            }
-            if (proxy.crowdsecInStack && (service.crowdsec || proxy.crowdsecGlobal)) {
-              locks.push(
-                <span key="crowdsec" className="badge-status badge-neutral">
-                  <BrandLogo brand="crowdsec" size={12} />
-                  CrowdSec
                 </span>
               );
             }

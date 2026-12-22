@@ -1,4 +1,3 @@
-import { crowdsecInstalled } from '../crowdsec/paths';
 import { localServer } from '../helpers';
 import { probeProxy, readCertificateInventory } from '../haproxy/provision';
 import { findCertificateFor } from '../haproxy/certs';
@@ -44,8 +43,6 @@ export interface SetupView extends Omit<SetupChoices, 'execution'> {
   serverAddresses: string[];
   /** Die Adresse des Aufrufers, als Vorschlag für die erlaubten Adressen. `null`: unbekannt. */
   clientIp: string | null;
-  /** Ob der Stack CrowdSec mitbringt: dann bietet der Assistent es an (aus, es ist experimentell). */
-  crowdsecInStack: boolean;
   /**
    * Ob die Einrichtung den Eintrag der Oberfläche beim Anbieter selbst setzen
    * kann: das Token liegt noch vor, und der Anbieter hat eine Anbindung.
@@ -132,7 +129,6 @@ export async function readSetupView(): Promise<SetupView> {
     listenPort: listenPort(process.env.PORT),
     serverAddresses: await recordAddresses(state.exposure ?? settings.exposure),
     clientIp: await callerAddress(),
-    crowdsecInStack: crowdsecInstalled(),
     dnsApi: Boolean(access && access.hook === state.dnsHook && dnsProviderForHook(access.hook)),
     dnsZone: zone?.name ?? null,
     certificateSource: settings.certificateSource,

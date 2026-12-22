@@ -52,11 +52,6 @@ function healthy(patch: Partial<SystemOverview> = {}): SystemOverview {
     certificates: { total: 2, expiring: 0, unreadable: 0, due: [], next: [], warnDays: 14, error: null },
     runs: { recent: [], running: 0, failed: 0 },
     updates: [],
-    crowdsec: {
-      summary: null,
-      crowdsec: container('hapm-crowdsec', { exists: false, running: false }),
-      bouncer: container('hapm-crowdsec-bouncer', { exists: false, running: false }),
-    },
     ...patch,
   };
 }
@@ -131,28 +126,6 @@ describe('judge', () => {
     expect(statusOf(healthy({ certificates: { ...healthy().certificates, total: null } }), 'certificates')).toBe(
       'unknown'
     );
-  });
-
-  it('prüft CrowdSec nur, wenn ein Ziel es benutzt', () => {
-    const summary = {
-      inStack: true,
-      running: false,
-      bouncerRunning: false,
-      activeDecisions: null,
-      alerts24h: null,
-      waf24h: null,
-      communityBlocklist: null,
-      global: false,
-      protectedServices: 0,
-      totalServices: 3,
-      topScenarios: [],
-      version: null,
-      bouncerVersion: null,
-    };
-    const idle = healthy({ crowdsec: { ...healthy().crowdsec, summary } });
-    expect(statusOf(idle, 'crowdsec')).toBeUndefined();
-    const used = healthy({ crowdsec: { ...healthy().crowdsec, summary: { ...summary, protectedServices: 1 } } });
-    expect(statusOf(used, 'crowdsec')).toBe('warn');
   });
 
   it('prüft die Sicherung nur, wenn sie täglich läuft', () => {

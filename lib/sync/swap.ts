@@ -41,7 +41,7 @@ function movable(root: RootName, dir: string): string[] {
 
 /**
  * Was auf diesem Knoten unter einem Ordner liegt, der getauscht wird, selbst
- * aber nie übertragen wird (`hapm-crowdsec/spoe.cfg`). Es zieht in den neuen
+ * aber nie übertragen wird. Es zieht in den neuen
  * Stand um, sonst wäre es nach dem Tausch weg.
  */
 function nestedLocalFiles(root: RootName, dir: string): string[] {

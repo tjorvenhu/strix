@@ -1,6 +1,6 @@
 /**
  * Den Datenteil eines Pakets auf einem Folgeknoten einsetzen: Einstellungen,
- * Kanäle der Benachrichtigungen, Konten, DNS-Zonen, API-Keys und CrowdSec
+ * Kanäle der Benachrichtigungen, Konten, DNS-Zonen und API-Keys
  * (`data.ts`).
  *
  * ── Ein Abbild, kein Zusammenführen ──
@@ -27,8 +27,6 @@
 import { createDocument, deleteDocument, listAll, updateDocument } from '../db';
 import { replaceAccountRows } from '../db/account-rows';
 import { decrypt, encrypt } from '../crypto';
-import { systemActor } from '../audit';
-import { crowdsecInstalled } from '../crowdsec/paths';
 import { msgid } from '../i18n/translate';
 import { getSettings, settingsPatch, type SettingsInput } from '../settings';
 import {
@@ -273,7 +271,7 @@ async function applyTokens(wanted: readonly SyncServiceToken[]): Promise<PartRes
 
 export interface DataApplyResult {
   ok: boolean;
-  /** Ob alles aus der Datenbank übernommen ist (ohne CrowdSec). */
+  /** Ob alles aus der Datenbank übernommen ist. */
   dbOk: boolean;
   steps: SyncStep[];
   /**
@@ -283,12 +281,6 @@ export interface DataApplyResult {
   changes: string[];
   /** Fingerabdruck der Daten hier nach dem Lauf. `null`, wenn er nicht zu lesen war. */
   localFingerprint: string | null;
-  /**
-   * `true`: CrowdSec trägt den Stand des Pakets, oder es gibt hier keines, an
-   * dem etwas zu tun wäre. `false`: gescheitert. `null`: das Paket nennt
-   * CrowdSec nicht, es bleibt, wie es war.
-   */
-  crowdsec: boolean | null;
 }
 
 export async function applyData(data: SyncData, onStep?: (step: SyncStep) => void | Promise<void>): Promise<DataApplyResult> {
@@ -324,31 +316,11 @@ export async function applyData(data: SyncData, onStep?: (step: SyncStep) => voi
     await part('API-Keys', msgid('API-Keys übernommen'), msgid('API-Keys übernehmen'), () => applyTokens(data.serviceTokens)),
   ];
 
-  let crowdsec: boolean | null = null;
-  if (data.crowdsec !== null) {
-    const wanted = data.crowdsec;
-    if (!crowdsecInstalled()) {
-      await push(
-        msgid('CrowdSec ausgelassen'),
-        true,
-        msgid('CrowdSec ist auf diesem Knoten nicht eingeschaltet. Sperren, Freigaben und Regeln wurden nicht übernommen.')
-      );
-      crowdsec = true;
-    } else {
-      crowdsec = await part('CrowdSec', msgid('CrowdSec übernommen'), msgid('CrowdSec übernehmen'), async () => {
-        const { applyCrowdsecState } = await import('../crowdsec/mirror');
-        const notes = await applyCrowdsecState(wanted, systemActor());
-        return { detail: notes.length > 0 ? notes.join(', ') : 'unverändert', changed: notes.length > 0 };
-      });
-    }
-  }
-
   return {
-    ok: results.every(Boolean) && crowdsec !== false,
+    ok: results.every(Boolean),
     dbOk: results.every(Boolean),
     steps,
     changes,
     localFingerprint: await localDataFingerprint().catch(() => null),
-    crowdsec,
   };
 }

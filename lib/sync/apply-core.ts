@@ -1,5 +1,5 @@
 /**
- * Ein ausgepacktes Paket auf die Platte bringen: anpassen, bereitlegen,
+ * Ein ausgepacktes Paket auf die Platte bringen: bereitlegen,
  * tauschen, prüfen, neu laden, und an jeder Stelle zurück, an der es scheitert.
  *
  * Ohne Datenbank und ohne Docker: Prüfen und Neuladen kommen als Funktionen
@@ -17,16 +17,13 @@
  */
 
 import { msgid } from '../i18n/translate';
-import { adaptConfig, type CrowdsecOutcome, type LocalNode } from './adapt';
-import { collect, entryKey, fingerprintOf, type BundleEntry, type RootName, type Unpacked } from './bundle';
+import { collect, entryKey, fingerprintOf, type RootName, type Unpacked } from './bundle';
 import { commit, recoverInterrupted, stage, swapBack, swapIn } from './swap';
 import type { SyncStep } from './types';
-import { createHash } from 'node:crypto';
 
 export interface ApplyDeps {
   /** Wo die Ordner auf diesem Knoten liegen. */
   dirs: Record<RootName, string>;
-  local: LocalNode;
   /** `haproxy -c` auf die eingesetzte Datei. */
   check: () => Promise<{ ok: boolean; detail: string }>;
   /** `hapm-reload`. */
@@ -37,7 +34,6 @@ export interface ApplyDeps {
 export interface ApplyResult {
   ok: boolean;
   steps: SyncStep[];
-  crowdsec: CrowdsecOutcome;
   /** Fingerabdruck der Dateien hier nach dem Lauf. `null`, wenn er nicht zu lesen war. */
   localFingerprint: string | null;
   /** `false`: der Stand lag schon so vor, HAProxy wurde nicht neu geladen. */
@@ -46,15 +42,6 @@ export interface ApplyResult {
 
 const HAPROXY_CFG_KEY = 'haproxy:haproxy.cfg';
 
-export const CROWDSEC_NOTES: Partial<Record<CrowdsecOutcome, string>> = {
-  removed: msgid(
-    'CrowdSec ist auf diesem Knoten nicht eingeschaltet und wurde aus der Konfiguration genommen. Die Ziele laufen hier ohne WAF.'
-  ),
-  stuck: msgid(
-    'CrowdSec ist auf diesem Knoten nicht eingeschaltet, ließ sich aber nicht aus der Konfiguration nehmen. HAProxy wartet hier bei jeder Anfrage auf den Bouncer.'
-  ),
-};
-
 function sizeLabel(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
@@ -62,28 +49,6 @@ function sizeLabel(bytes: number): string {
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
-}
-
-/** Das Paket mit der `haproxy.cfg`, wie sie auf diesem Knoten stehen soll. */
-export function adaptBundle(
-  unpacked: Unpacked,
-  local: LocalNode
-): { entries: BundleEntry[]; contents: Map<string, Buffer>; crowdsec: CrowdsecOutcome } {
-  const original = unpacked.contents.get(HAPROXY_CFG_KEY);
-  if (!original) throw new Error('Im Paket fehlt haproxy.cfg.');
-  const adapted = adaptConfig(original.toString('utf8'), local);
-  if (adapted.text === original.toString('utf8')) {
-    return { entries: unpacked.entries, contents: unpacked.contents, crowdsec: adapted.crowdsec };
-  }
-  const content = Buffer.from(adapted.text, 'utf8');
-  const contents = new Map(unpacked.contents);
-  contents.set(HAPROXY_CFG_KEY, content);
-  const entries = unpacked.entries.map((entry) =>
-    entryKey(entry) === HAPROXY_CFG_KEY
-      ? { ...entry, size: content.length, sha256: createHash('sha256').update(content).digest('hex') }
-      : entry
-  );
-  return { entries, contents, crowdsec: adapted.crowdsec };
 }
 
 export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promise<ApplyResult> {
@@ -106,10 +71,9 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
       return null;
     }
   };
-  const done = (ok: boolean, crowdsec: CrowdsecOutcome, changed: boolean): ApplyResult => ({
+  const done = (ok: boolean, changed: boolean): ApplyResult => ({
     ok,
     steps,
-    crowdsec,
     localFingerprint: readLocal(),
     changed,
   });
@@ -122,31 +86,26 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
       }
     } catch (err) {
       await push(msgid('Abgebrochenen Abgleich zurücknehmen'), false, `${deps.dirs[root]}: ${message(err)}`);
-      return done(false, 'unused', false);
+      return done(false, false);
     }
   }
 
-  let adapted: ReturnType<typeof adaptBundle>;
-  try {
-    adapted = adaptBundle(unpacked, deps.local);
-  } catch (err) {
-    await push(msgid('Paket lesen'), false, message(err));
-    return done(false, 'unused', false);
+  if (!unpacked.entries.some((entry) => entryKey(entry) === HAPROXY_CFG_KEY)) {
+    await push(msgid('Paket lesen'), false, 'Im Paket fehlt haproxy.cfg.');
+    return done(false, false);
   }
-  const files = adapted.entries.filter((entry) => entry.type === 'file');
+  const files = unpacked.entries.filter((entry) => entry.type === 'file');
   const bytes = files.reduce((sum, entry) => sum + entry.size, 0);
   const count = files.length === 1 ? '1 Datei' : `${files.length} Dateien`;
   await push(msgid('Paket geprüft'), true, `${count}, ${sizeLabel(bytes)}, von ${unpacked.meta.sender.name}`);
-  const note = CROWDSEC_NOTES[adapted.crowdsec];
-  if (note) await push(msgid('Konfiguration an diesen Knoten angepasst'), true, note);
 
-  if (fingerprintOf(adapted.entries) === readLocal()) {
+  if (fingerprintOf(unpacked.entries) === readLocal()) {
     await push(msgid('Der Stand liegt schon so vor'), true, msgid('Es wurde nichts getauscht, HAProxy läuft weiter wie bisher.'));
-    return done(true, adapted.crowdsec, false);
+    return done(true, false);
   }
 
   try {
-    for (const root of roots) stage(root, deps.dirs[root], adapted.entries, adapted.contents);
+    for (const root of roots) stage(root, deps.dirs[root], unpacked.entries, unpacked.contents);
   } catch (err) {
     for (const root of roots) {
       try {
@@ -156,7 +115,7 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
       }
     }
     await push(msgid('Dateien bereitlegen'), false, `${message(err)}. Es wurde nichts getauscht.`);
-    return done(false, adapted.crowdsec, false);
+    return done(false, false);
   }
   await push(msgid('Dateien bereitgelegt'), true);
 
@@ -197,7 +156,7 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
   } catch (err) {
     await push(msgid('Dateien tauschen'), false, message(err));
     await rolledBack();
-    return done(false, adapted.crowdsec, false);
+    return done(false, false);
   }
   await push(msgid('Dateien getauscht'), true);
 
@@ -210,7 +169,7 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
   if (!checked.ok) {
     await push(msgid('Konfiguration prüfen'), false, checked.detail || msgid('HAProxy nennt keinen Grund.'));
     await rolledBack();
-    return done(false, adapted.crowdsec, false);
+    return done(false, false);
   }
   await push(msgid('Konfiguration geprüft'), true);
 
@@ -231,7 +190,7 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
       again.ok,
       again.ok ? undefined : again.detail
     );
-    return done(false, adapted.crowdsec, false);
+    return done(false, false);
   }
   await push(msgid('HAProxy neu geladen'), true);
 
@@ -242,5 +201,5 @@ export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promis
       // Liegengebliebenes räumt der nächste Abgleich weg, der Stand gilt.
     }
   }
-  return done(true, adapted.crowdsec, true);
+  return done(true, true);
 }

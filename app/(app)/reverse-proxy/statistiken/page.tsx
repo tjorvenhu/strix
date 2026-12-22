@@ -9,7 +9,6 @@ import {
   ArrowDownUp, Timer, Users, ShieldBan, FileText,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
-import { useTabMotion } from '@/components/AreaTabs';
 import { usePolling } from '@/components/usePolling';
 import { errorText } from '@/components/errorText';
 import { SkeletonRows } from '@/components/Skeleton';
@@ -26,8 +25,6 @@ import type { ChartPoint } from '@/lib/systems/series';
 import { MISSING, formatBytes, formatCount, formatDateTime, formatShare, formatTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { STATS_FORMATS, seriesPerLocale } from './format';
-import BrandLogo from '@/components/BrandLogo';
-import CrowdsecStats from '@/components/crowdsec/CrowdsecStats';
 
 /**
  * Die Auswertung des Reverse-Proxys.
@@ -206,82 +203,12 @@ const REQUEST_SERIES = seriesPerLocale([
 export default function ReverseProxyStatsPage() {
   return (
     <Suspense fallback={<SkeletonRows />}>
-      <StatsSwitch />
+      <StatsView />
     </Suspense>
   );
 }
 
-type StatsTab = 'verkehr' | 'crowdsec';
-
-/**
- * Zwei Reiter: der Verkehr über HAProxy und CrowdSec (`?ansicht=crowdsec`).
- * CrowdSec hat eine eigene Quelle (seine Ereignisse) und einen eigenen
- * Zeitraum, deshalb ein eigener Reiter und kein Block unter dem Verkehr.
- */
-function StatsSwitch() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { t } = useT();
-  const crowdsec = useApp().session.features?.crowdsec === true;
-  const [chosen, setTab] = useState<StatsTab>(() => (searchParams.get('ansicht') === 'crowdsec' ? 'crowdsec' : 'verkehr'));
-  const tab: StatsTab = crowdsec ? chosen : 'verkehr';
-
-  const choose = useCallback(
-    (next: StatsTab) => {
-      setTab(next);
-      router.replace(next === 'crowdsec' ? '/reverse-proxy/statistiken?ansicht=crowdsec' : '/reverse-proxy/statistiken', {
-        scroll: false,
-      });
-    },
-    [router]
-  );
-
-  const motion = useTabMotion(tab);
-  const tabs = !crowdsec ? null : (
-    <div className={`tabs ${motion}`} role="tablist">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === 'verkehr'}
-        className={`tab ${tab === 'verkehr' ? 'active' : ''}`}
-        onClick={() => choose('verkehr')}
-      >
-        <BrandLogo brand="haproxy" size={15} />
-        {t('Verkehr')}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === 'crowdsec'}
-        className={`tab ${tab === 'crowdsec' ? 'active' : ''}`}
-        onClick={() => choose('crowdsec')}
-      >
-        <BrandLogo brand="crowdsec" size={15} />
-        CrowdSec
-      </button>
-    </div>
-  );
-
-  if (tab === 'crowdsec') {
-    return (
-      <>
-        <div className="page-header">
-          <div>
-            <PageHeading
-              title={t('Statistik')}
-            />
-            <p className="page-subtitle">{t('Was CrowdSec erkannt und abgelehnt hat: WAF-Treffer, Szenarien, Sperren.')}</p>
-          </div>
-        </div>
-        {tabs}
-        <CrowdsecStats />
-      </>
-    );
-  }
-  return <StatsView tabs={tabs} />;
-}
-
-function StatsView({ tabs }: { tabs: React.ReactNode }) {
+function StatsView() {
   const { apiFetch } = useApp();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -527,7 +454,6 @@ function StatsView({ tabs }: { tabs: React.ReactNode }) {
         </div>
       </div>
 
-      {tabs}
 
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 

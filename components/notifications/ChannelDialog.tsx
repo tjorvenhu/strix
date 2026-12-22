@@ -17,7 +17,7 @@ import {
   channelKindInfo,
   type ChannelField,
 } from '@/lib/notifications/channel-kinds';
-import { CROWDSEC_EVENT_TYPES, NOTIFICATION_EVENT_GROUPS } from '@/lib/notifications/events';
+import { NOTIFICATION_EVENT_GROUPS } from '@/lib/notifications/events';
 import type { ChannelView } from '@/lib/notifications/channels';
 import type { ChannelKind, NotificationEventType } from '@/lib/types';
 
@@ -33,7 +33,7 @@ interface Props {
  * beim Ändern sind seine Felder leer, und leer heißt „bleibt".
  */
 export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
-  const { apiFetch, session } = useApp();
+  const { apiFetch } = useApp();
   const { notify } = useToast();
   const { t } = useT();
 
@@ -48,9 +48,7 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
   const info = channelKindInfo(kind);
   /** Beim Ändern darf der Zugang leer bleiben, solange der gespeicherte lesbar ist. */
   const keepsAccess = channel !== null && channel.accessReadable;
-  const groups = NOTIFICATION_EVENT_GROUPS.filter(
-    (group) => session.features?.crowdsec === true || !group.events.every((event) => CROWDSEC_EVENT_TYPES.includes(event.type))
-  );
+  const groups = NOTIFICATION_EVENT_GROUPS;
   const offered = groups.flatMap((group) => group.events.map((event) => event.type));
 
   const missing =

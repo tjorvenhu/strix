@@ -18,10 +18,6 @@ const SYNCED_PAGES: { prefix: string; text: string | null }[] = [
   { prefix: '/zugriff', text: msgid('Diese Einstellungen kommen vom Hauptknoten und werden dort geändert.') },
   { prefix: '/reverse-proxy/statistiken', text: null },
   { prefix: '/reverse-proxy/logs', text: null },
-  {
-    prefix: '/reverse-proxy/crowdsec',
-    text: msgid('Sperren von Hand, Freigaben und Regeln kommen vom Hauptknoten. Was CrowdSec hier selbst sperrt, lässt sich hier aufheben.'),
-  },
   { prefix: '/reverse-proxy/api', text: msgid('API-Keys kommen vom Hauptknoten und werden dort angelegt und zurückgezogen.') },
   { prefix: '/dns', text: msgid('DNS-Zonen und ihre Zugänge kommen vom Hauptknoten und werden dort geändert.') },
   { prefix: '/users', text: msgid('Konten kommen vom Hauptknoten und werden dort angelegt und entfernt.') },

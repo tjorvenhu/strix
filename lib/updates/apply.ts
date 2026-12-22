@@ -1,6 +1,6 @@
 /**
  * Ein Update einspielen: Tyto selbst auf das neue Abbild seines Tags, HAProxy,
- * CrowdSec, Bouncer und acme.sh auf die Fassung, die Tyto mitbringt
+ * acme.sh auf die Fassung, die Tyto mitbringt
  * (`bundle.ts`). Den neuesten Stand ihrer Registries holt Tyto nie.
  *
  * Jeder Lauf ist eine Zeile in `update_runs` mit seinen Schritten, wie die
@@ -25,12 +25,11 @@ import { msg, msgid } from '../i18n';
 import { logAudit } from '../audit';
 import { COLLECTIONS, type HaproxyStep, type UpdateComponent, type UpdateRun } from '../types';
 import { containerInfo, engine, haproxyContainerName, ownContainer } from '../docker';
-import { bouncerContainerName, crowdsecContainerName } from '../crowdsec/paths';
 import { replaceContainer } from '../docker/replace.mjs';
 import { HAPROXY_CFG } from '../haproxy/config';
 import { acmeStatus, installBundledAcme } from '../acme';
 import { bundledState, checkUpdatesAfterNow } from './check';
-import { bundledImage, isBundled, type BundledImageComponent } from './bundle';
+import { bundledImage, isBundled } from './bundle';
 import { notify } from '../notifications';
 import { backupRunning } from '../backup/run';
 import { restoreActive } from '../backup/restore';
@@ -45,14 +44,10 @@ const LABELS: Record<UpdateComponent, string> = {
   haproxy: 'HAProxy',
   hapm: 'Tyto',
   acme: 'acme.sh',
-  crowdsec: 'CrowdSec',
-  'crowdsec-bouncer': 'CrowdSec-Bouncer',
 };
 
 function containerOf(component: UpdateComponent): string | null {
   if (component === 'haproxy') return haproxyContainerName();
-  if (component === 'crowdsec') return crowdsecContainerName();
-  if (component === 'crowdsec-bouncer') return bouncerContainerName();
   if (component === 'hapm') return ownContainer();
   return null;
 }
@@ -225,42 +220,6 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
   return 'handover';
 }
 
-/**
- * CrowdSec oder sein Bouncer: mitgeliefertes Abbild holen, Container ersetzen, altes Abbild
- * entfernen. Ohne Prüfung vorab wie bei HAProxy: es gibt keine Datei, die das
- * neue Abbild ablehnen könnte. Während des Tauschs gehen Anfragen ungeprüft
- * durch (HAProxy fragt einen Bouncer, der nicht antwortet, nicht weiter).
- */
-async function updateContainer(log: StepLog, component: BundledImageComponent): Promise<string | null> {
-  const name = containerOf(component)!;
-  const current: any = await engine.findContainer(name);
-  if (!current) throw new UpdateFailure(`Der Container "${name}" existiert nicht.`);
-  const reference = bundledImage(component);
-  const oldImage = await engine.inspectImage(current.Image).catch(() => null);
-
-  if (!(await pull(log, reference, current.Image))) return null;
-
-  const lines: string[] = [];
-  const replaced = await replaceContainer(name, reference, {
-    log: (line: string) => lines.push(line),
-    oldImage: oldImage ?? undefined,
-  });
-  await log.add(
-    msgid('Container ersetzen'),
-    replaced.ok,
-    replaced.ok ? lines.join('. ') : `${replaced.error ?? ''}${replaced.tail ? `\n${replaced.tail}` : ''}`
-  );
-  if (!replaced.ok) {
-    throw new UpdateFailure(msgid('Der neue Container ist nicht gestartet. Der bisherige läuft wieder.'));
-  }
-  const removed = await engine.removeImage(current.Image).then(
-    () => true,
-    () => false
-  );
-  await log.add(msgid('Altes Abbild entfernen'), true, removed ? undefined : msgid('Bleibt liegen, es wird noch benutzt.'));
-  return (await containerInfo(name))?.version ?? null;
-}
-
 async function updateAcme(log: StepLog): Promise<string | null> {
   const result = await installBundledAcme();
   await log.add(msgid('acme.sh aktualisieren'), result.ok, result.output.trim().split('\n').slice(-3).join('\n'));
@@ -349,9 +308,7 @@ async function execute(run: UpdateRun, actor: UpdateActor): Promise<void> {
       const version =
         run.component === 'haproxy'
           ? await updateHaproxy(log)
-          : run.component === 'acme'
-            ? await updateAcme(log)
-            : await updateContainer(log, run.component);
+          : await updateAcme(log);
       await finish(run, 'success', { toVersion: version ?? run.fromVersion }, actor);
     }
   } catch (err) {

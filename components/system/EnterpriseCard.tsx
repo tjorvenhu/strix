@@ -76,7 +76,7 @@ export default function EnterpriseCard({ enabled, onChange }: { enabled: boolean
           </h2>
           <p className="card-subtitle">{t('Zeigt Funktionen für größere Umgebungen.')}</p>
         </div>
-        <span className="cs-kinds">
+        <span className="switch-busy">
           {wanted !== null && <Loader2 size={16} className="spin" />}
           <label className="toggle-switch">
             <input

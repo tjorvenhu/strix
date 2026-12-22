@@ -268,23 +268,6 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
     return `Angelegt: ${input.domains[0]} → ${target}.`;
   },
 
-  async crowdsec(context) {
-    const server = localServer();
-    const { settings } = await readGlobalSettings(server);
-    if (settings.crowdsec === true) return msgid('Ist schon eingeschaltet.');
-    const input = { httpsLines: [], adminIps: [], fromFile: true, crowdsec: true };
-    await prechecked(() => precheckSettings(server, input));
-    const run = await startHaproxyRun({
-      server,
-      action: 'settings',
-      serviceId: 'globale-einstellungen',
-      settings: input,
-      actor: context.actor,
-    });
-    await finished(run, context);
-    return msgid('Eingeschaltet. Sperren und Freigaben stehen unter CrowdSec.');
-  },
-
   async publicUrl({ state }) {
     // Zusammen mit dem Abschluss: sonst gäbe es eine fertige Einrichtung, an die die Übersicht weiter erinnert.
     const settings = await updateSettings({ publicUrl: `https://${state.domain}`, setupStatus: 'done' });

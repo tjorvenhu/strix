@@ -129,8 +129,6 @@ const service = (over: Partial<CreateServiceInput>): CreateServiceInput => ({
   responseHeaders: [],
   requestHeaders: [],
   tunnel: false,
-  crowdsec: false,
-  app: null,
   healthcheck: false,
   backendTls: 'off',
   ...over,

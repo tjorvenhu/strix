@@ -81,7 +81,7 @@ export function readSettingsInput(body: Record<string, unknown>): SettingsInput 
     input[field] = value;
   }
   Object.assign(input, readSmtpInput(body));
-  // HAProxy, CrowdSec und acme.sh kommen mit Tyto. Wer sie noch einzeln
+  // HAProxy und acme.sh kommen mit Tyto. Wer sie noch einzeln
   // einschalten will, soll das erfahren, statt dass es still nichts tut.
   if ('autoUpdateHaproxy' in body) {
     throw new ApiError(

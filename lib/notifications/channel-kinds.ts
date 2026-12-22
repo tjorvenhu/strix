@@ -117,6 +117,4 @@ export const MAX_CHANNELS = 20;
 export const MAX_CHANNEL_NAME = 60;
 
 /** Womit ein neuer Kanal beginnt: wie bei der Mail alles außer dem Tagesbericht. */
-export const DEFAULT_CHANNEL_EVENTS: readonly NotificationEventType[] = NOTIFICATION_EVENT_TYPES.filter(
-  (type) => type !== 'crowdsec_report'
-);
+export const DEFAULT_CHANNEL_EVENTS: readonly NotificationEventType[] = NOTIFICATION_EVENT_TYPES;

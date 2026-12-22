@@ -6,16 +6,14 @@
  *
  *  - nach jedem Vorgang, der die Sperre der Läufe hielt (`onProxyChange`,
  *    gesetzt vom Scheduler), drei Sekunden später und zusammengefasst,
- *  - ebenso nach jeder Handlung an Konten, Einstellungen, DNS-Zonen, API-Keys
- *    und CrowdSec (`onDataChange`, `kick.ts`),
+ *  - ebenso nach jeder Handlung an Konten, Einstellungen, DNS-Zonen und API-Keys
+ *    (`onDataChange`, `kick.ts`),
  *  - nach dem täglichen Lauf von acme.sh,
  *  - alle fünf Minuten (Scheduler),
  *  - auf Knopfdruck („Jetzt abgleichen").
  *
  * Alle außer dem Knopf fragen jeden Folgeknoten, welchen Stand er trägt, und
- * übertragen nur, wenn ein Fingerabdruck abweicht (Dateien, Daten, CrowdSec),
- * er sich inzwischen anders anpassen würde (CrowdSec wurde dort eingeschaltet)
- * oder jemand dort Dateien oder Daten geändert hat. Der Knopf überträgt immer.
+ * übertragen nur, wenn ein Fingerabdruck abweicht (Dateien, Daten) oder jemand dort Dateien oder Daten geändert hat. Der Knopf überträgt immer.
  *
  * ── Was in der Historie steht ──
  *
@@ -34,7 +32,7 @@ import { ApiError } from '../api';
 import { logAudit, systemActor } from '../audit';
 import { LOCAL_SERVER_ID } from '../helpers';
 import { getSettings } from '../settings';
-import { HAPROXY_CFG, usesCrowdsec } from '../haproxy/config';
+import { HAPROXY_CFG } from '../haproxy/config';
 import { withProxyLockLocal } from '../haproxy/provision';
 import { notify } from '../notifications';
 import { msg, msgid } from '../i18n/translate';
@@ -182,7 +180,6 @@ export async function packState(): Promise<Packed> {
         hapmVersion: HAPM_VERSION,
         haproxyVersion: version,
         exposure: settings.exposure,
-        usesCrowdsec: usesCrowdsec(cfg.toString('utf8')),
       },
     },
     collected,
@@ -292,9 +289,7 @@ async function syncPeer(peer: SyncPeer, ctx: RoundContext): Promise<PeerOutcome>
     }
     // Hier hat sich nichts geändert, dort hat jemand Dateien oder Daten angefasst.
     // Nicht bei jeder Prüfung überschreiben: schreibt dort etwas dauerhaft
-    // dazwischen, wäre das ein Abgleich alle fünf Minuten. Eine andere Anpassung
-    // (CrowdSec dort umgestellt) ist dagegen ein Grund, der sich mit dem
-    // Abgleich erledigt.
+    // dazwischen, wäre das ein Abgleich alle fünf Minuten.
     if (tookState(report, meta)) {
       const last = state().repaired.get(peer.$id) ?? 0;
       if (Date.now() - last < REPAIR_PAUSE_MS) {

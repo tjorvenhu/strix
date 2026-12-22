@@ -26,7 +26,6 @@ export const shield: Dictionary = {
   'Freigegeben': 'Released',
   'Was HAProxy selbst abweist, ohne weiteren Dienst': 'What HAProxy rejects by itself, without another service',
   'Angriffsmuster': 'Attack patterns',
-  'Gesucht wird nach Dateien, die nie öffentlich sein sollen (.env, .git, Sicherungen), nach Ausbrüchen aus dem Verzeichnis, bekannten Einbruchsversuchen in Adresse und Parametern und nach Scannern, die sich selbst nennen. Der Rumpf einer Anfrage wird nicht gelesen, das kann CrowdSec.': 'Looks for files that should never be public (.env, .git, backups), path traversal, known break-in attempts in the address and its parameters, and scanners that identify themselves. The request body is not read, CrowdSec can do that.',
   'Wiederholte Treffer sperren': 'Ban repeated hits',
   'Gilt für alle Ziele. Admin-IPs sind ausgenommen.': 'Applies to all targets. Admin IPs are exempt.',
   'Nach so vielen Treffern': 'After this many hits',

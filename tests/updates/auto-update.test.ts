@@ -3,7 +3,7 @@ import { settingsPatch, withDefaults } from '@/lib/settings';
 import { readSettingsInput } from '@/lib/settings-actions';
 
 /**
- * Selbsttätig aktualisiert sich nur noch Tyto. HAProxy, CrowdSec und acme.sh
+ * Selbsttätig aktualisiert sich nur noch Tyto. HAProxy und acme.sh
  * kommen in der Fassung, die Tyto mitbringt (`lib/updates/bundle.ts`).
  * Eine Zeile von vor dem Schalter hatte eine Liste je Bestandteil: wer dort
  * etwas selbsttätig aktualisieren ließ, bekommt Tyto selbsttätig.

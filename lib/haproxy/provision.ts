@@ -72,19 +72,11 @@ import {
   geoBlockCountries,
   geoBlockFile,
   GEO_BLOCK_DIR,
-  CROWDSEC_SPOE_DIR,
-  CROWDSEC_SPOE_FILE,
-  CROWDSEC_ALLOW_FILE,
-  crowdsecSpoeConfig,
-  syncCrowdsecBackend,
-  usesCrowdsec,
-  parseCrowdsecGlobal,
   syncShield,
   type ShieldContext,
   readGlobalSettingsPatch,
   validateGlobalSettings,
 } from './config';
-import { crowdsecUsable, spoaAddress } from '../crowdsec/paths';
 import { ADMIN_ACL } from './config';
 import { parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, usesShieldFiles } from './shield';
 import { renderBotPage } from './bot-page';
@@ -331,9 +323,7 @@ export async function withProxyLock<T>(
 /**
  * Dieselbe Sperre ohne die Regel für Folgeknoten und ohne Anstoß. Für das, was
  * jeder Knoten an sich selbst tut: den Stand des Hauptknotens einsetzen
- * (`lib/sync/apply.ts`), ihn zum Senden lesen (`lib/sync/send.ts`), HAProxy
- * nach einer neuen SPOE-Datei neu laden, CrowdSec aus der eigenen Datei nehmen,
- * wenn es hier nicht eingeschaltet ist.
+ * (`lib/sync/apply.ts`), ihn zum Senden lesen (`lib/sync/send.ts`).
  */
 export function withProxyLockLocal<T>(serverId: string, fn: () => Promise<T>, reporter?: ProvisionReporter): Promise<T> {
   return lockChain(serverId, reporter, fn);
@@ -1050,59 +1040,6 @@ export async function refreshGeoBlockFiles(server: Server): Promise<'none' | 'un
 }
 
 /**
- * Die freigegebenen Adressen für HAProxy schreiben und neu laden, wenn sich
- * die Datei geändert hat und die Konfiguration CrowdSec benutzt. Wie
- * `refreshGeoBlockFiles`: kein abgekoppelter Lauf, an `haproxy.cfg` ändert
- * sich nichts, geprüft wird trotzdem vor dem Neuladen.
- */
-export async function refreshCrowdsecAllowFile(server: Server, content: string): Promise<'unchanged' | 'written' | 'reloaded'> {
-  // Auf einem Folgeknoten kommt die Datei mit dem Abgleich. Aus der eigenen
-  // Freigabeliste geschrieben, nähme sie dem Hauptknoten seine Freigaben.
-  if (await isReplica()) return 'unchanged';
-  return withProxyLock(server.$id, async () => {
-    const ssh = await getSSHConfig(server);
-    const current = await sshExec(ssh, buildCommand(['sh', '-c', 'cat "$1" 2>/dev/null || true', 'sh', CROWDSEC_ALLOW_FILE]), SHORT_MS);
-    // `withStdin` hängt an einen leeren Inhalt einen Zeilenumbruch an: verglichen
-    // wird ohne ihn, sonst lüde jeder Abgleich HAProxy neu.
-    if (current.stdout.trim() === content.trim()) return 'unchanged';
-    const write = await sshExec(
-      ssh,
-      `${buildCommand(['mkdir', '-p', CROWDSEC_SPOE_DIR])} && ${withStdin(['sh', '-c', 'cat > "$1"', 'sh', CROWDSEC_ALLOW_FILE], content)}`,
-      SHORT_MS
-    );
-    if (write.code !== 0) throw new ApiError(tail(write.stderr), 502);
-
-    const probe = await probeProxy(server);
-    if (!probe.configReadable || !usesCrowdsec(probe.raw)) return 'written';
-    const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), SHORT_MS);
-    if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
-    const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
-    if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
-    return 'reloaded';
-  });
-}
-
-/**
- * HAProxy neu laden, wenn die Konfiguration CrowdSec benutzt: nach einer neuen
- * SPOE-Datei beim Start von Tyto (`lib/bootstrap.ts`). HAProxy liest sie nur
- * beim Laden, ohne diesen Schritt gälte sie erst nach dem nächsten Vorgang.
- * Geprüft wird vor dem Neuladen.
- */
-export async function reloadForCrowdsec(server: Server): Promise<'none' | 'reloaded'> {
-  // Nur neu laden, nichts schreiben: das tut auch ein Folgeknoten für sich.
-  return withProxyLockLocal(server.$id, async () => {
-    const probe = await probeProxy(server);
-    if (!probe.configReadable || !usesCrowdsec(probe.raw)) return 'none';
-    const ssh = await getSSHConfig(server);
-    const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), SHORT_MS);
-    if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
-    const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), RELOAD_MS);
-    if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
-    return 'reloaded';
-  });
-}
-
-/**
  * Ein Vorgang, nach dem ein Ziel keine Anfrage mehr bekäme.
  *
  * Innerhalb einer Gruppe ordnet `insertServiceBlock` genaue Domains vor die
@@ -1131,23 +1068,6 @@ export function assertNothingShadowed(before: string, after: string, id: string,
       409
     );
   }
-}
-
-/**
- * CrowdSec einschalten, wo es nicht läuft: abgewählt, in der Oberfläche
- * abgeschaltet oder gerade beim Abschalten. HAProxy fragte dann bei jeder
- * Anfrage einen Bouncer, den es nicht gibt. Die Oberfläche bietet den Schalter
- * dann nicht an, API und MCP kämen ohne diese Prüfung trotzdem durch.
- * `already`: steht schon so in der Datei, dann ändert der Vorgang daran nichts.
- * Geprüft wird vor dem Lauf (für die Antwort an das Formular) und im Lauf
- * unter der Sperre (ein Vorgang kann hinter dem Abschalten anstehen).
- */
-function assertCrowdsecAvailable(wanted: boolean | undefined, already: boolean): void {
-  if (wanted !== true || already || crowdsecUsable()) return;
-  throw new ApiError(
-    msg('CrowdSec ist auf dieser Installation nicht eingeschaltet. Einschalten lässt es sich unter Allgemein.'),
-    409
-  );
 }
 
 /**
@@ -1242,21 +1162,6 @@ async function stageAndCheck(
   if (usesShieldFiles(text)) {
     const shield = await ensureShieldFiles(ssh, text);
     if (!shield.ok) return shield;
-  }
-  // Das Backend des Bouncers folgt der Benutzung, und die SPOE-Datei muss vor
-  // der Prüfung liegen: `haproxy -c` lädt sie.
-  text = syncCrowdsecBackend(text, spoaAddress());
-  if (usesCrowdsec(text)) {
-    const spoe = await sshExec(
-      ssh,
-      // Das Heredoc von `withStdin` steht am Ende: hinter seiner Endmarke darf
-      // nichts mehr stehen, sonst endet es nicht, und die Marke landet in der Datei.
-      `${buildCommand(['mkdir', '-p', CROWDSEC_SPOE_DIR])} && ${buildCommand(['sh', '-c', 'test -f "$1" || : > "$1"', 'sh', CROWDSEC_ALLOW_FILE])} && ${withStdin(['sh', '-c', 'cat > "$1"', 'sh', CROWDSEC_SPOE_FILE], crowdsecSpoeConfig())}`,
-      SHORT_MS
-    );
-    if (spoe.code !== 0) {
-      return { ok: false, detail: `${CROWDSEC_SPOE_FILE}: ${tail(spoe.stderr)}` };
-    }
   }
   const countries = geoBlockCountries(text);
   if (countries.length > 0) {
@@ -1710,7 +1615,6 @@ export async function createService(
     assertLockSupported(server, probe, input);
     assertTlsSupported(probe, input);
     await assertCasPresent(ssh, input);
-    assertCrowdsecAvailable(input.crowdsec, false);
 
     // Wirft bei doppelter ID oder belegter Domain — bevor irgendetwas passiert,
     // und insbesondere bevor ein Zertifikat beantragt wird. Ein Fehlversuch bei
@@ -1928,7 +1832,6 @@ export async function updateService(
     assertLockSupported(server, probe, input);
     assertTlsSupported(probe, input);
     await assertCasPresent(ssh, input);
-    assertCrowdsecAvailable(input.crowdsec, current.crowdsec);
 
     // Wirft bei einer Domain, die inzwischen woanders geroutet wird — bevor ein
     // Zertifikat beantragt wird. Die eigenen Domains stehen dem nicht im Weg:
@@ -2106,7 +2009,6 @@ export async function precheckCreate(
   assertLockSupported(server, probe, input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
-  assertCrowdsecAvailable(input.crowdsec, false);
 
   // Vergeben und vormerken ohne ein `await` dazwischen: sonst läse ein zweiter
   // Aufruf die Liste, bevor dieser sich eingetragen hat.
@@ -2153,7 +2055,6 @@ export async function precheckUpdate(
   assertLockSupported(server, probe, input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
-  assertCrowdsecAvailable(input.crowdsec, current.crowdsec);
   assertNothingShadowed(probe.raw, replaceService(probe.raw, oldId, input), input.id, oldId);
   return current;
 }
@@ -2972,7 +2873,6 @@ export async function precheckSettings(
   input: GlobalSettingsInput
 ): Promise<void> {
   const probe = await readableProbe(server);
-  assertCrowdsecAvailable(input.crowdsec, parseCrowdsecGlobal(probe.raw) === true);
   // Wirft als HaproxyConfigError bei fehlendem Marker, unbekannten Zeilen im
   // Block oder fehlendem default_404 — bevor irgendetwas geschrieben wird.
   applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() });
@@ -2997,33 +2897,12 @@ export async function precheckSettings(
   }
 }
 
-/**
- * Der Lauf, mit dem ein Knoten CrowdSec aus seiner eigenen `haproxy.cfg` nimmt
- * (`startRemovalRun` in `lib/crowdsec/actions.ts`): alles andere bleibt, wie es
- * in der Datei steht. Nur dieser darf auf einem Folgeknoten laufen.
- */
-export function isLocalCrowdsecRemoval(settings: GlobalSettingsInput | undefined): boolean {
-  return (
-    settings?.fromFile === true &&
-    settings.crowdsec === false &&
-    settings.crowdsecRemoveAll === true &&
-    settings.patch === undefined &&
-    settings.protection === undefined
-  );
-}
-
 export async function updateGlobalSettings(
   server: Server,
   given: GlobalSettingsInput,
   reporter?: ProvisionReporter
 ): Promise<ProvisionResult> {
-  // CrowdSec ganz aus der Datei zu nehmen ist die eine Änderung, die auch ein
-  // Folgeknoten an sich selbst vornimmt: der Bouncer gehört zum Knoten, und
-  // ohne ihn wartete HAProxy bei jeder Anfrage (`isLocalCrowdsecRemoval`).
-  const lock = isLocalCrowdsecRemoval(given)
-    ? <T>(fn: () => Promise<T>) => withProxyLockLocal(server.$id, fn, reporter)
-    : <T>(fn: () => Promise<T>) => withProxyLock(server.$id, reporter, fn);
-  return lock(async () => {
+  return withProxyLock(server.$id, reporter, async () => {
     const steps = new StepLog(reporter);
     await steps.phase('preflight');
 
@@ -3041,7 +2920,6 @@ export async function updateGlobalSettings(
       if (invalid) throw new ApiError(invalid);
       input = resolved;
     }
-    assertCrowdsecAvailable(input.crowdsec, parseCrowdsecGlobal(probe.raw) === true);
 
     const nextConfig = applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() });
     if (nextConfig === probe.raw) {
@@ -3441,7 +3319,6 @@ async function assertRestorable(
 ): Promise<void> {
   const next = parseHaproxyConfig(text);
   assertSurfaceKept(refuseSurfaceLoss(probe.services, next, protection));
-  assertCrowdsecAvailable(usesCrowdsec(text), usesCrowdsec(probe.raw));
 
   const files = referencedFiles(text);
   if (files.length > 0) {

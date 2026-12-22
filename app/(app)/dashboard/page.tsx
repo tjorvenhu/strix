@@ -23,8 +23,6 @@ import {
   ShieldCheck,
   Unplug,
   X,
-  Ban,
-  ShieldAlert,
   LayoutList,
 } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
@@ -61,7 +59,6 @@ import type {
   SystemContainer,
   SystemOverview,
   SystemProxy,
-  SystemCrowdsec,
 } from '@/lib/system/overview';
 
 const POLL_MS = 25_000;
@@ -570,7 +567,7 @@ function DashboardSkeleton() {
 }
 
 /** Die Bereiche der Übersicht, in der Reihenfolge der Vorgabe. */
-const DASH_SECTIONS = ['live', 'traffic', 'proxy', 'security', 'recent', 'parts'] as const;
+const DASH_SECTIONS = ['live', 'traffic', 'proxy', 'recent', 'parts'] as const;
 type DashKey = (typeof DASH_SECTIONS)[number];
 
 /** Bereiche aus Karten, die ihren Titel selbst tragen. */
@@ -580,106 +577,9 @@ const SECTION_LABELS: Record<DashKey, string> = {
   live: msgid('Live-Verkehr'),
   traffic: msgid('Verkehr und Zertifikate'),
   proxy: msgid('Bestand'),
-  security: msgid('Sicherheit (CrowdSec)'),
   recent: msgid('Letzte Vorgänge'),
   parts: msgid('Bestandteile und Betrieb'),
 };
-
-/** Die Kennzahlen von CrowdSec. Ohne laufenden Container stehen Striche da, keine Nullen. */
-function CrowdsecKpis({ crowdsec }: { crowdsec: SystemCrowdsec }) {
-  const { t, locale } = useT();
-  const summary = crowdsec.summary;
-  if (!summary) return null;
-  const down = !summary.running || !summary.bouncerRunning;
-  return (
-    <div className="kpi-grid">
-      <Kpi
-        href="/reverse-proxy/crowdsec"
-        icon={<ShieldAlert size={16} strokeWidth={1.5} />}
-        label={t('Geprüfte Ziele')}
-        value={summary.global === true ? summary.totalServices : summary.protectedServices}
-        sub={
-          down
-            ? t('CrowdSec läuft nicht')
-            : summary.global === true
-              ? undefined
-              : t('von {count}', { count: formatNumber(locale, summary.totalServices) })
-        }
-        tone={down ? 'danger' : undefined}
-      />
-      <Kpi
-        href="/reverse-proxy/crowdsec?bereich=sperren"
-        icon={<Ban size={16} strokeWidth={1.5} />}
-        label={t('Aktive Sperren')}
-        value={summary.activeDecisions}
-      />
-      <Kpi
-        href="/reverse-proxy/crowdsec?bereich=ereignisse"
-        icon={<ShieldCheck size={16} strokeWidth={1.5} />}
-        label={t('WAF-Treffer in 24 Stunden')}
-        value={summary.waf24h}
-        tone={summary.waf24h ? 'warning' : undefined}
-      />
-      <Kpi
-        href="/reverse-proxy/statistiken?ansicht=crowdsec"
-        icon={<AlertTriangle size={16} strokeWidth={1.5} />}
-        label={t('Ereignisse in 24 Stunden')}
-        value={summary.alerts24h}
-      />
-    </div>
-  );
-}
-
-/** Eine Zeile der Tabelle „Bestandteile" für CrowdSec oder seinen Bouncer. */
-function CrowdsecPartRow({
-  name,
-  container,
-  state,
-  now,
-}: {
-  name: string;
-  container: SystemContainer;
-  state: UpdateState | undefined;
-  now: number;
-}) {
-  const { t, locale } = useT();
-  const badge = containerBadge(container);
-  return (
-    <tr>
-      <td data-label="primary">
-        <div className="hapm-part">
-          <span className="kpi-icon">
-            <BrandLogo brand="crowdsec" size={16} />
-          </span>
-          <div>
-            <strong>{name}</strong>
-            <div className="detail-sub mono">{container.image ?? container.name}</div>
-          </div>
-        </div>
-      </td>
-      <td data-label={t('Version')}>{container.version ?? t('Unbekannt')}</td>
-      <td data-label={t('Zustand')}>
-        <span className={`badge-status ${badge.cls}`} data-tooltip={badge.tooltip ? t(badge.tooltip) : undefined}>
-          <span className="dot" />
-          {t(badge.label)}
-        </span>
-      </td>
-      <td data-label={t('Läuft seit')}>
-        {container.startedAt ? (
-          <span data-tooltip={formatDateTime(container.startedAt, locale)}>{formatUptime(now, container.startedAt, locale)}</span>
-        ) : container.exists === null ? (
-          t('Unbekannt')
-        ) : (
-          t('Läuft nicht')
-        )}
-      </td>
-      <td data-label={t('Update')}>
-        <UpdateBadge state={state} />
-      </td>
-      <td data-label="actions" />
-    </tr>
-  );
-}
 
 export default function DashboardPage() {
   const { apiFetch } = useApp();
@@ -818,7 +718,7 @@ export default function DashboardPage() {
     );
   }
 
-  const { docker, haproxy, hapm, acme, bootstrap, scheduler, logFollower, proxy, certificates, runs, crowdsec } = data;
+  const { docker, haproxy, hapm, acme, bootstrap, scheduler, logFollower, proxy, certificates, runs } = data;
   const updates = data.updates ?? [];
   const stateOf = (component: UpdateComponent) => updates.find((state) => state.component === component);
 
@@ -995,7 +895,6 @@ export default function DashboardPage() {
               />
             </div>
           ),
-          security: <CrowdsecKpis crowdsec={crowdsec} />,
           parts: (
                   <div className="hapm-cols">
                     <div className="card">
@@ -1157,22 +1056,6 @@ export default function DashboardPage() {
                               </td>
                               <td data-label="actions" />
                             </tr>
-                            {crowdsec.summary?.inStack && (
-                              <>
-                                <CrowdsecPartRow
-                                  name="CrowdSec"
-                                  container={crowdsec.crowdsec}
-                                  state={stateOf('crowdsec')}
-                                  now={now}
-                                />
-                                <CrowdsecPartRow
-                                  name={t('CrowdSec-Bouncer')}
-                                  container={crowdsec.bouncer}
-                                  state={stateOf('crowdsec-bouncer')}
-                                  now={now}
-                                />
-                              </>
-                            )}
                           </tbody>
                         </table>
                       </div>
@@ -1314,12 +1197,10 @@ export default function DashboardPage() {
         };
         return layout.order
           .filter((key) => !layout.hidden.includes(key) && sections[key] !== null)
-          .filter((key) => key !== 'security' || crowdsec.summary?.inStack)
           .map((key) => (
             <DashSection
               key={key}
               title={t(SECTION_LABELS[key])}
-              icon={key === 'security' ? <BrandLogo brand="crowdsec" size={14} /> : undefined}
               collapsed={layout.collapsed.includes(key)}
               headless={HEADLESS.has(key)}
               onToggle={() => toggleCollapsed(key)}
@@ -1333,7 +1214,6 @@ export default function DashboardPage() {
         <LayoutDialog
           layout={layout}
           labels={SECTION_LABELS}
-          unavailable={crowdsec.summary?.inStack ? [] : ['security']}
           onChange={setLayout}
           onReset={resetLayout}
           onClose={() => setLayoutOpen(false)}

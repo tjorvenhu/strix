@@ -98,10 +98,10 @@ export function ToolShell<S extends ToolSession>({
       if (csrfToken) headers.set("X-CSRF-Token", csrfToken)
       const res = await fetch(url, { ...init, headers })
       // Jede Route antwortet mit JSON. Eine HTML-Seite mit 403 kommt von
-      // HAProxy davor, meist von der WAF (CrowdSec, OWASP-Regeln). Ohne das
+      // HAProxy davor, meist von einer Schutzregel. Ohne das
       // hier stand auf jeder Seite nur „Unbekannter Fehler.“
       if (res.status === 403 && (res.headers.get("content-type") ?? "").includes("text/html")) {
-        const error = t("HAProxy hat die Anfrage abgewiesen, meist die WAF (CrowdSec). Den Grund nennen die Ereignisse unter CrowdSec.")
+        const error = t("HAProxy hat die Anfrage abgewiesen, meist eine Schutzregel. Den Grund nennt das HAProxy-Log unter Logs.")
         return new Response(JSON.stringify({ success: false, error }), {
           status: 403,
           headers: { "content-type": "application/json" },

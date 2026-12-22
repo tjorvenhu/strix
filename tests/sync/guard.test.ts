@@ -166,16 +166,15 @@ describe('withProxyLockLocal', () => {
 });
 
 describe('was ein Folgeknoten still auslässt', () => {
-  it('die Länderlisten und die Freigaben: sie kommen mit dem Abgleich', async () => {
+  it('die Länderlisten: sie kommen mit dem Abgleich', async () => {
     state.role = 'replica';
     await expect(provision.refreshGeoBlockFiles(localServer())).resolves.toBe('none');
-    await expect(provision.refreshCrowdsecAllowFile(localServer(), '203.0.113.7\n')).resolves.toBe('unchanged');
     expect(state.commands).toEqual([]);
   });
 });
 
-describe('der Datenteil: Konten, Einstellungen, DNS-Zonen, API-Keys, CrowdSec', () => {
-  const AREAS = ['accounts', 'settings', 'dns', 'tokens', 'crowdsec'] as const;
+describe('der Datenteil: Konten, Einstellungen, DNS-Zonen, API-Keys', () => {
+  const AREAS = ['accounts', 'settings', 'dns', 'tokens'] as const;
 
   it.each(['single', 'primary'] as const)('%s darf ändern', async (role) => {
     state.role = role;
@@ -207,14 +206,13 @@ describe('der Datenteil: Konten, Einstellungen, DNS-Zonen, API-Keys, CrowdSec', 
   });
 
   it('der Hinweis steht über jeder Seite, auf der sich sonst etwas davon ändern ließe', () => {
-    for (const page of ['/dashboard', '/reverse-proxy', '/reverse-proxy/zertifikate', '/reverse-proxy/crowdsec', '/reverse-proxy/api', '/dns', '/users', '/konto', '/system', '/notifications']) {
+    for (const page of ['/dashboard', '/reverse-proxy', '/reverse-proxy/zertifikate', '/zugriff', '/reverse-proxy/api', '/dns', '/users', '/konto', '/system', '/notifications']) {
       expect(replicaNoticeFor(page), page).toEqual(expect.any(String));
     }
     // Was dieser Knoten selbst mitschreibt oder für sich einstellt.
     for (const page of ['/reverse-proxy/statistiken', '/reverse-proxy/logs', '/protokoll', '/updates', '/backup', '/abgleich', '/system/darstellung']) {
       expect(replicaNoticeFor(page), page).toBeNull();
     }
-    expect(replicaNoticeFor('/reverse-proxy/crowdsec')).not.toBe(replicaNoticeFor('/reverse-proxy'));
   });
 });
 
@@ -227,24 +225,4 @@ describe('startHaproxyRun', () => {
     expect(state.created).toEqual([]);
   });
 
-  it('lässt nur den Lauf durch, der CrowdSec aus der eigenen Datei nimmt', async () => {
-    state.role = 'replica';
-    const removal = { httpsLines: [], adminIps: [], fromFile: true, crowdsec: false, crowdsecRemoveAll: true };
-    await expect(
-      startHaproxyRun({ server: localServer(), action: 'settings', serviceId: 'globale-einstellungen', settings: removal, actor })
-    ).resolves.toMatchObject({ $id: 'run1' });
-    expect(state.created).toEqual(['haproxy_runs']);
-  });
-
-  it('erkennt diesen Lauf eng', () => {
-    const removal = { httpsLines: [], adminIps: [], fromFile: true, crowdsec: false, crowdsecRemoveAll: true };
-    expect(provision.isLocalCrowdsecRemoval(removal)).toBe(true);
-    expect(provision.isLocalCrowdsecRemoval(undefined)).toBe(false);
-    // Jede andere Änderung an den Einstellungen des Proxys bleibt gesperrt.
-    expect(provision.isLocalCrowdsecRemoval({ ...removal, fromFile: false })).toBe(false);
-    expect(provision.isLocalCrowdsecRemoval({ ...removal, crowdsec: true })).toBe(false);
-    expect(provision.isLocalCrowdsecRemoval({ ...removal, crowdsecRemoveAll: false })).toBe(false);
-    expect(provision.isLocalCrowdsecRemoval({ ...removal, patch: { addAdminIps: ['203.0.113.7'] } })).toBe(false);
-    expect(provision.isLocalCrowdsecRemoval({ ...removal, protection: { blockedIps: [], blockedCountries: [], rateLimit: null } as never })).toBe(false);
-  });
 });

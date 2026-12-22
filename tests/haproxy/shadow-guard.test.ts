@@ -24,8 +24,6 @@ function service(scope: string, id: string, domain: string): CreateServiceInput 
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
-    crowdsec: false,
-    app: null,
     healthcheck: true,
     backendTls: 'off',
   };

@@ -16,8 +16,7 @@ import { parseSteps, stepsAsLog } from '../haproxy/runner';
 import type { HaproxyStep } from '../types';
 import { currentApply } from './apply';
 import { generatePairingKey, isPairingKey } from './envelope';
-import { HAPM_VERSION, dataIntact, filesIntact, localNode, nodeName } from './node';
-import { localVariant } from './adapt';
+import { HAPM_VERSION, dataIntact, filesIntact, nodeName } from './node';
 import { refusalOf } from './compare';
 import { NodeCallError, askNode, requestSyncSoon, startManualSync, syncRunning, type SyncActor } from './send';
 import {
@@ -64,13 +63,11 @@ export async function syncOverview() {
       keySet: Boolean(settings.pairingKey),
       keyCreatedAt: settings.pairingKeyCreatedAt,
       primary: settings.primary ? { name: settings.primary.name } : null,
-      applied: settings.applied ? { at: settings.applied.at, crowdsec: settings.applied.crowdsec } : null,
+      applied: settings.applied ? { at: settings.applied.at } : null,
       /** `false`: hier wurden Dateien geändert, seit der Stand kam. `null`: nicht zu sagen. */
       intact: replica ? filesIntact(settings) : null,
       /** Dasselbe für Konten, Einstellungen, DNS-Zonen und API-Keys in der Datenbank. */
       dataIntact: replica ? await dataIntact(settings) : null,
-      /** Dieser Knoten würde ein Paket inzwischen anders anpassen als beim letzten Mal. */
-      adaptationChanged: replica && settings.applied !== null && settings.applied.variant !== localVariant(localNode()),
       rejected: settings.rejected,
     },
     /** Nur ein Hauptknoten gleicht ab. Auf den anderen bleiben eingetragene Gegenstellen liegen und ruhen. */

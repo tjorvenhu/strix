@@ -14,7 +14,6 @@ import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
 // Rein: Namen und Felder der Arten.
 import { channelKindInfo } from '@/lib/notifications/channel-kinds';
-import { CROWDSEC_EVENT_TYPES } from '@/lib/notifications/events';
 import { NOTIFICATION_EVENT_TYPES } from '@/lib/types';
 // Nur Typen: die Datei dahinter erreicht `lib/db`.
 import type { ChannelTestResult, ChannelView } from '@/lib/notifications/channels';
@@ -30,7 +29,7 @@ interface Props {
 
 /** Der Reiter „Kanäle" der Seite „Benachrichtigungen": wohin außer per Mail gemeldet wird. */
 export default function ChannelsPanel({ channels, error, reload }: Props) {
-  const { apiFetch, session } = useApp();
+  const { apiFetch } = useApp();
   const confirm = useConfirm();
   const { notify } = useToast();
   const { t, locale } = useT();
@@ -41,10 +40,7 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
   const [testing, setTesting] = useState<string | null>(null);
   const [toggling, setToggling] = useState<string | null>(null);
 
-  // Was ohne CrowdSec nicht vorkommen kann, zählt auch nicht mit.
-  const offered = NOTIFICATION_EVENT_TYPES.filter(
-    (type) => session.features?.crowdsec === true || !CROWDSEC_EVENT_TYPES.includes(type)
-  );
+  const offered = NOTIFICATION_EVENT_TYPES;
 
   async function toggle(channel: ChannelView, enabled: boolean) {
     setToggling(channel.id);

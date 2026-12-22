@@ -1,5 +1,5 @@
 /**
- * Den Datenteil eines Pakets aus der Datenbank und aus CrowdSec lesen
+ * Den Datenteil eines Pakets aus der Datenbank lesen
  * (`data.ts` sagt, was dazugehört). Auf dem Hauptknoten zum Packen, auf dem
  * Folgeknoten, um zu sehen, ob seine Daten noch so liegen wie übernommen.
  */
@@ -8,12 +8,10 @@ import { listAll } from '../db';
 import { readAccountRows } from '../db/account-rows';
 import { decrypt } from '../crypto';
 import { getSettings } from '../settings';
-import { crowdsecInstalled } from '../crowdsec/paths';
 import { COLLECTIONS, type DnsZone, type NotificationChannel, type ServiceToken, type TwoFactorConfig } from '../types';
 import {
   SYNCED_SETTINGS,
   dataFingerprint,
-  type SyncCrowdsec,
   type SyncData,
   type SyncSettingsData,
   type SyncedSettingKey,
@@ -29,8 +27,7 @@ function open(stored: string | null | undefined): string | null {
   }
 }
 
-/** Alles aus der Datenbank. CrowdSec liest `collectCrowdsec`. */
-export async function collectDbData(): Promise<Omit<SyncData, 'crowdsec'>> {
+export async function collectData(): Promise<SyncData> {
   const [rows, twoFactor, settings, channels, zones, tokens] = await Promise.all([
     readAccountRows(),
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
@@ -92,36 +89,7 @@ export async function collectDbData(): Promise<Omit<SyncData, 'crowdsec'>> {
   };
 }
 
-const lastCrowdsec = globalThis as unknown as { __hapmSyncCrowdsec?: SyncCrowdsec };
-
-/**
- * CrowdSec, wie dieser Knoten es weitergibt. `null`: es gibt hier keines, oder
- * es antwortet gerade nicht und hat seit dem Start von Tyto noch nie
- * geantwortet. Dann fehlt der Teil im Paket, und der Folgeknoten behält, was er
- * hat.
- *
- * Antwortet es nur gerade nicht (nach jeder Änderung an den Regeln startet es
- * neu), gilt der zuletzt gelesene Stand: sonst gälte jede solche Pause als
- * Änderung, und danach noch einmal.
- */
-export async function collectCrowdsec(): Promise<SyncCrowdsec | null> {
-  if (!crowdsecInstalled()) return null;
-  try {
-    const { readCrowdsecState } = await import('../crowdsec/mirror');
-    const state = await readCrowdsecState();
-    lastCrowdsec.__hapmSyncCrowdsec = state;
-    return state;
-  } catch {
-    return lastCrowdsec.__hapmSyncCrowdsec ?? null;
-  }
-}
-
-export async function collectData(): Promise<SyncData> {
-  const [db, crowdsec] = await Promise.all([collectDbData(), collectCrowdsec()]);
-  return { ...db, crowdsec };
-}
-
-/** Der Fingerabdruck der Daten dieses Knotens, ohne CrowdSec. */
+/** Der Fingerabdruck der Daten dieses Knotens. */
 export async function localDataFingerprint(): Promise<string> {
-  return dataFingerprint(await collectDbData());
+  return dataFingerprint(await collectData());
 }

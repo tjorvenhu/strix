@@ -259,8 +259,6 @@ describe('channelMessage', () => {
     { type: 'backup_failed', detail: '' },
     { type: 'audit_forward_failed', destination: 'http', target: 'https://siem.example.org/in?token=geheim', since: '2026-11-24T11:40:00.000Z', error: 'siem.example.org antwortet mit 401' },
     { type: 'sync_failed', peer: 'proxy02', url: 'http://10.0.0.2:7080', error: 'antwortet nicht' },
-    { type: 'crowdsec_down', role: 'bouncer', container: 'hapm-crowdsec-bouncer', exists: true, status: 'exited', since: '2026-11-24T11:58:00.000Z', global: true, protectedServices: 0 },
-    { type: 'crowdsec_report', from: '', to: '', totals: { alerts: 12, waf: 4, scenario: 7, manual: 1, sources: 5 }, activeDecisions: 3, scenarios: [], sources: [], targets: [] },
   ];
 
   it('hat für jedes Ereignis ein Beispiel', () => {

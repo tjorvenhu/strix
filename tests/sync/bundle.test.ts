@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { crowdsecFingerprint, dataFingerprint, type SyncData } from '@/lib/sync/data';
+import { dataFingerprint, type SyncData } from '@/lib/sync/data';
 import { SYNC_PROTOCOL } from '@/lib/sync/types';
 import { sampleSyncData } from '../helpers/sync-data';
 import {
@@ -36,7 +36,7 @@ function write(dir: string, rel: string, content: string): void {
   fs.writeFileSync(full, content);
 }
 
-const SENDER = { nodeId: 'a'.repeat(32), name: 'proxy01', hapmVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public', usesCrowdsec: false };
+const SENDER = { nodeId: 'a'.repeat(32), name: 'proxy01', hapmVersion: '0.6.1', haproxyVersion: '3.2.4', exposure: 'public' };
 
 beforeEach(() => {
   base = fs.mkdtempSync(path.join(os.tmpdir(), 'hapm-sync-bundle-'));
@@ -46,7 +46,7 @@ beforeEach(() => {
   write(haproxy, 'certs/example.org.pem', 'CERT+KEY');
   write(haproxy, 'errors/404.http', 'HTTP/1.0 404 Not Found\r\n\r\nnichts');
   write(haproxy, 'errors/404.http.hapm-original', 'eigene Seite');
-  write(haproxy, 'hapm-crowdsec/allow.lst', '203.0.113.7\n');
+  write(haproxy, 'hapm-geo/de.lst', '203.0.113.7\n');
   write(haproxy, 'hapm-geo/CN.lst', '1.0.1.0/24\n');
   write(acme, 'account.conf', "SAVED_CF_Token='geheim'\n");
   write(acme, 'example.org_ecc/example.org.conf', "Le_Domain='example.org'\n");
@@ -67,7 +67,6 @@ describe('Ausschlussliste', () => {
     write(haproxy, 'hapm-upload.pem.hapm-previous', 'zwischenstand');
     write(haproxy, '.hapm-restore-old/haproxy.cfg', 'liegengeblieben');
     write(haproxy, '.hapm-sync-new/haproxy.cfg', 'liegengeblieben');
-    write(haproxy, 'hapm-crowdsec/spoe.cfg', '[crowdsec]');
     write(haproxy, 'errors/500.http.hapm-new', 'vorläufig');
     write(acme, 'acme.sh', '#!/bin/sh');
     write(acme, 'acme.sh.env', 'export LE_WORKING_DIR');
@@ -86,10 +85,9 @@ describe('Ausschlussliste', () => {
       'haproxy/errors',
       'haproxy/errors/404.http',
       'haproxy/errors/404.http.hapm-original',
-      'haproxy/hapm-crowdsec',
-      'haproxy/hapm-crowdsec/allow.lst',
       'haproxy/hapm-geo',
       'haproxy/hapm-geo/CN.lst',
+      'haproxy/hapm-geo/de.lst',
       'haproxy/haproxy.cfg',
     ]);
   });
@@ -150,7 +148,6 @@ describe('Fingerabdruck', () => {
   it('ändert sich nicht durch das, was nicht übertragen wird, und nicht durch Zeitstempel', () => {
     const before = fingerprintOf(collect({ haproxy, acme }).entries);
     write(haproxy, 'haproxy.cfg.backup-20261126-101500', 'alt');
-    write(haproxy, 'hapm-crowdsec/spoe.cfg', '[crowdsec]');
     write(acme, 'acme.sh', '#!/bin/sh');
     const later = new Date(Date.now() + 60_000);
     fs.utimesSync(path.join(acme, 'account.conf'), later, later);
@@ -176,9 +173,9 @@ describe('Packen und Auspacken', () => {
   });
 
   it('überträgt auch eine leere Datei', () => {
-    write(haproxy, 'hapm-crowdsec/allow.lst', '');
+    write(haproxy, 'hapm-geo/de.lst', '');
     const unpacked = unpack(packed().bundle);
-    expect(unpacked.contents.get('haproxy:hapm-crowdsec/allow.lst')!.length).toBe(0);
+    expect(unpacked.contents.get('haproxy:hapm-geo/de.lst')!.length).toBe(0);
   });
 });
 
@@ -189,28 +186,22 @@ describe('der Datenteil', () => {
     const data = sampleSyncData();
     const { bundle, meta } = withData(data);
     expect(meta.dataFingerprint).toBe(dataFingerprint(data));
-    expect(meta.crowdsecFingerprint).toBe(crowdsecFingerprint(data.crowdsec!));
     const unpacked = unpack(bundle);
     expect(unpacked.data).toEqual(data);
-    expect(unpacked.meta).toMatchObject({ dataFingerprint: meta.dataFingerprint, crowdsecFingerprint: meta.crowdsecFingerprint });
+    expect(unpacked.meta).toMatchObject({ dataFingerprint: meta.dataFingerprint });
     // Die Dateien haben ihren eigenen: ein neues Passwort ist kein Grund, HAProxy neu zu laden.
     expect(meta.fingerprint).toBe(packed().meta.fingerprint);
   });
 
-  it('fehlt, wenn nur Dateien gepackt werden, und CrowdSec, wenn es nicht zu lesen war', () => {
-    expect(unpack(packed().bundle)).toMatchObject({ data: null, meta: { dataFingerprint: null, crowdsecFingerprint: null } });
-    const data = { ...sampleSyncData(), crowdsec: null };
-    const unpacked = unpack(withData(data).bundle);
-    expect(unpacked.meta.dataFingerprint).toBe(dataFingerprint(data));
-    expect(unpacked.meta.crowdsecFingerprint).toBeNull();
+  it('fehlt, wenn nur Dateien gepackt werden', () => {
+    expect(unpack(packed().bundle)).toMatchObject({ data: null, meta: { dataFingerprint: null } });
   });
 
   it('wird geprüft wie die Dateien: falsche Form und falscher Fingerabdruck lehnen das ganze Paket ab', () => {
     const data = sampleSyncData();
-    const prints = { dataFingerprint: dataFingerprint(data), crowdsecFingerprint: crowdsecFingerprint(data.crowdsec!) };
+    const prints = { dataFingerprint: dataFingerprint(data) };
     expect(unpack(forge([CFG.entry], [CFG.content], { ...prints, data })).data).toEqual(data);
     expect(() => unpack(forge([CFG.entry], [CFG.content], { ...prints, dataFingerprint: '0'.repeat(64), data }))).toThrow(/Fingerabdruck des Datenteils/);
-    expect(() => unpack(forge([CFG.entry], [CFG.content], { ...prints, crowdsecFingerprint: null, data }))).toThrow(/Fingerabdruck des Datenteils/);
     // Ein Kopf, der Fingerabdrücke nennt, aber keine Daten trägt.
     expect(() => unpack(forge([CFG.entry], [CFG.content], prints))).toThrow(/Fingerabdruck des Datenteils/);
     const empty = { ...data, accounts: { ...data.accounts, users: [] } };
@@ -227,7 +218,6 @@ function forge(entries: Partial<BundleEntry>[], contents: Buffer[], metaPatch: R
     seq: 1_800_000_000_000,
     fingerprint: fingerprintOf(full.filter((entry) => typeof entry.path === 'string' && entry.root && entry.type)),
     dataFingerprint: null,
-    crowdsecFingerprint: null,
     sender: SENDER,
     roots: ['haproxy', 'acme'],
     skipped: [],
@@ -284,7 +274,6 @@ describe('ein Paket, dem nicht zu trauen ist', () => {
     ['acme', 'dnsapi/dns_bose.sh'],
     ['acme', 'deploy/haproxy.sh'],
     ['haproxy', '.hapm-sync-old/haproxy.cfg'],
-    ['haproxy', 'hapm-crowdsec/spoe.cfg'],
     ['haproxy', 'haproxy.cfg.hapm-new'],
   ])('lehnt %s/%s ab: das überträgt der Abgleich nie', (root, rel) => {
     // `acme.sh` und die Hooks führt Tyto als root aus. Ein Paket darf sie nicht ersetzen.

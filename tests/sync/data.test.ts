@@ -3,11 +3,8 @@ import {
   SYNCED_SETTINGS,
   SyncDataError,
   canonical,
-  crowdsecFingerprint,
   dataFingerprint,
   parseSyncData,
-  planAllowlist,
-  planBans,
   type SyncData,
 } from '@/lib/sync/data';
 import { changesSyncedData } from '@/lib/sync/kick';
@@ -16,13 +13,8 @@ import { sampleSyncData } from '../helpers/sync-data';
 
 /**
  * Der Datenteil eines Pakets (`lib/sync/data.ts`): wann zwei Stände als
- * derselbe gelten, was ein Folgeknoten als Datenteil annimmt, und was er an
- * seinem CrowdSec tut, damit es zu dem des Hauptknotens passt.
+ * derselbe gelten und was ein Folgeknoten als Datenteil annimmt.
  */
-
-const NOW = Date.parse('2026-11-26T10:00:00.000Z');
-const HOUR = 3_600_000;
-const at = (offset: number) => new Date(NOW + offset).toISOString();
 
 describe('der Fingerabdruck der Daten', () => {
   it('hängt nicht an der Reihenfolge, in der gelesen wurde', () => {
@@ -61,8 +53,6 @@ describe('der Fingerabdruck der Daten', () => {
     const data = sampleSyncData();
     // Jede Anmeldung mit einem Passkey erhöht seinen Zähler.
     data.accounts.passkeys[0].counter = 99;
-    // CrowdSec hat einen eigenen Fingerabdruck.
-    data.crowdsec = null;
     expect(dataFingerprint(data)).toBe(base);
   });
 
@@ -71,32 +61,6 @@ describe('der Fingerabdruck der Daten', () => {
     expect(SYNCED_SETTINGS).not.toContain('autoUpdateTime');
     expect(SYNCED_SETTINGS).not.toContain('setupStatus');
     expect(Object.keys(sampleSyncData().settings).sort()).toEqual([...SYNCED_SETTINGS, 'smtpPass'].sort());
-  });
-});
-
-describe('der Fingerabdruck von CrowdSec', () => {
-  const base = () => sampleSyncData().crowdsec!;
-
-  it('bleibt gleich, wenn nur das gerechnete Ende einer Sperre schwankt', () => {
-    const later = base();
-    later.bans[0].until = '2026-12-20T09:59:58.412Z';
-    expect(crowdsecFingerprint(later)).toBe(crowdsecFingerprint(base()));
-  });
-
-  it('ändert sich mit einer neuen Sperre, einer neu gesetzten, einer Freigabe und den Regeln', () => {
-    const print = crowdsecFingerprint(base());
-    const changed = (change: (crowdsec: NonNullable<SyncData['crowdsec']>) => void) => {
-      const crowdsec = base();
-      change(crowdsec);
-      return crowdsecFingerprint(crowdsec);
-    };
-    expect(changed((c) => c.bans.push({ value: '203.0.113.9', scope: 'ip', reason: 'x', createdAt: at(0), until: at(HOUR) }))).not.toBe(print);
-    // Dieselbe Adresse, neu gesperrt: ein anderer Zeitpunkt.
-    expect(changed((c) => (c.bans[0].createdAt = at(0)))).not.toBe(print);
-    expect(changed((c) => (c.bans = []))).not.toBe(print);
-    expect(changed((c) => (c.allowlist[0].expiresAt = at(HOUR)))).not.toBe(print);
-    expect(changed((c) => (c.crs = 'off'))).not.toBe(print);
-    expect(changed((c) => (c.collections = []))).not.toBe(print);
   });
 });
 
@@ -113,10 +77,6 @@ describe('was als Datenteil angenommen wird', () => {
     const parsed = parseSyncData(JSON.parse(JSON.stringify(data)));
     expect(parsed).toEqual(data);
     expect(dataFingerprint(parsed)).toBe(dataFingerprint(data));
-  });
-
-  it('ohne CrowdSec, wenn der Hauptknoten keines hat', () => {
-    expect(parse((data) => (data.crowdsec = null))().crowdsec).toBeNull();
   });
 
   it('nichts, was die Typen nicht nennen', () => {
@@ -162,7 +122,6 @@ describe('was als Datenteil angenommen wird', () => {
     expect(parse((data) => delete data.settings.exposure)).toThrow(/exposure/);
     expect(parse((data) => (data.settings.smtpPort = '587'))).toThrow(SyncDataError);
     expect(parse((data) => (data.settings.notifyRecipients = 'ops@example.org'))).toThrow(/Empfänger/);
-    expect(parse((data) => (data.crowdsec.bans[0].scope = 'country'))).toThrow(/weder Adresse noch Netz/);
     expect(parse((data) => (data.accounts.twoFactor[0].recoveryCodes = 'h1'))).toThrow(/Wiederherstellungscodes/);
   });
 
@@ -175,68 +134,6 @@ describe('was als Datenteil angenommen wird', () => {
     expect(parsed.accounts.twoFactor[0].secret).toBeNull();
     expect(parsed.dnsZones[0].access).toBeNull();
     expect(parsed.settings.smtpPass).toBeNull();
-  });
-});
-
-describe('Sperren von Hand auf dem Folgeknoten', () => {
-  const ban = (value: string, until: string, createdAt = at(-HOUR)) => ({ value, scope: 'ip' as const, reason: 'Gesperrt in Tyto', createdAt, until });
-
-  it('setzt, was fehlt, mit der Restdauer', () => {
-    expect(planBans([ban('203.0.113.7', at(4 * HOUR))], [], NOW)).toEqual({
-      remove: [],
-      add: [{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', seconds: 4 * 3600 }],
-    });
-  });
-
-  it('lässt stehen, was schon so gesperrt ist', () => {
-    // Das Ende ist gerechnet und liegt auf zwei Knoten nie auf die Sekunde gleich.
-    expect(planBans([ban('203.0.113.7', at(4 * HOUR))], [{ id: 5, value: '203.0.113.7', until: at(4 * HOUR + 90_000) }], NOW)).toEqual({ remove: [], add: [] });
-  });
-
-  it('hebt auf, was der Hauptknoten nicht mehr nennt', () => {
-    expect(planBans([], [{ id: 5, value: '203.0.113.7', until: at(HOUR) }, { id: 6, value: '203.0.113.8', until: at(HOUR) }], NOW)).toEqual({ remove: [5, 6], add: [] });
-  });
-
-  it('setzt neu, was dort verlängert oder verkürzt wurde', () => {
-    const plan = planBans([ban('203.0.113.7', at(24 * HOUR))], [{ id: 5, value: '203.0.113.7', until: at(HOUR) }], NOW);
-    expect(plan.remove).toEqual([5]);
-    expect(plan.add).toEqual([{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', seconds: 24 * 3600 }]);
-  });
-
-  it('nimmt je Adresse die längste und nichts, was gleich abläuft', () => {
-    const plan = planBans([ban('203.0.113.7', at(HOUR)), ban('203.0.113.7', at(8 * HOUR)), ban('203.0.113.8', at(30_000)), ban('203.0.113.9', 'kein Datum')], [], NOW);
-    expect(plan.add).toEqual([{ value: '203.0.113.7', scope: 'ip', reason: 'Gesperrt in Tyto', seconds: 8 * 3600 }]);
-  });
-});
-
-describe('Freigaben auf dem Folgeknoten', () => {
-  it('setzt, was fehlt, und entfernt, was der Hauptknoten nicht nennt', () => {
-    const plan = planAllowlist(
-      [{ value: '198.51.100.0/24', description: 'Büro', expiresAt: null }, { value: '192.0.2.4', description: 'Test', expiresAt: at(24 * HOUR) }],
-      [{ value: '192.0.2.99', description: 'alt', expiresAt: null }],
-      NOW
-    );
-    expect(plan.remove).toEqual(['192.0.2.99']);
-    expect(plan.add).toEqual([
-      { value: '198.51.100.0/24', description: 'Büro', seconds: null },
-      { value: '192.0.2.4', description: 'Test', seconds: 24 * 3600 },
-    ]);
-  });
-
-  it('lässt stehen, was schon so freigegeben ist', () => {
-    const wanted = [{ value: '198.51.100.0/24', description: 'Büro', expiresAt: null }, { value: '192.0.2.4', description: 'Test', expiresAt: at(24 * HOUR) }];
-    const local = [{ value: '198.51.100.0/24', description: 'Büro', expiresAt: null }, { value: '192.0.2.4', description: 'Test', expiresAt: at(24 * HOUR - 60_000) }];
-    expect(planAllowlist(wanted, local, NOW)).toEqual({ remove: [], add: [] });
-  });
-
-  it('setzt neu, was anders beschrieben ist oder anders endet', () => {
-    const plan = planAllowlist(
-      [{ value: '198.51.100.0/24', description: 'Büro Kiel', expiresAt: null }, { value: '192.0.2.4', description: 'Test', expiresAt: null }],
-      [{ value: '198.51.100.0/24', description: 'Büro', expiresAt: null }, { value: '192.0.2.4', description: 'Test', expiresAt: at(HOUR) }],
-      NOW
-    );
-    expect(plan.remove).toEqual(['198.51.100.0/24', '192.0.2.4']);
-    expect(plan.add.map((entry) => entry.value)).toEqual(['198.51.100.0/24', '192.0.2.4']);
   });
 });
 
@@ -259,9 +156,6 @@ describe('der Anstoß nach einer Handlung', () => {
       'dns_zone_deleted',
       'service_token_created',
       'service_token_revoked',
-      'crowdsec_decision_added',
-      'crowdsec_allowlist_removed',
-      'crowdsec_rules_updated',
     ]) {
       expect(changesSyncedData(action), action).toBe(true);
     }

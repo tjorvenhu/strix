@@ -80,8 +80,6 @@ const COOLIFY: CreateServiceInput = {
   requestHeaders: [],
   // Früher das Preset „Coolify".
   tunnel: true,
-  crowdsec: false,
-  app: null,
   healthcheck: false,
   backendTls: 'off',
 };
@@ -281,8 +279,6 @@ describe('löschen', () => {
       responseHeaders: [],
       requestHeaders: [],
       tunnel: false,
-      crowdsec: false,
-      app: null,
     });
 
     const zurueck = removeService(beides, 'coolify');
@@ -317,8 +313,6 @@ describe('anlegen weist ab', () => {
       responseHeaders: [],
       requestHeaders: [],
       tunnel: false,
-      crowdsec: false,
-      app: null,
     });
     expect(() => addService(belegt, COOLIFY)).toThrow(HaproxyConfigError);
     expect(() => addService(belegt, COOLIFY)).toThrow(/coolify_terminal/);

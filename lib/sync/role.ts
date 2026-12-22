@@ -64,7 +64,7 @@ export async function assertProxyWritable(): Promise<void> {
  * ein Folgeknoten nicht: der nächste Abgleich nähme es zurück, und bis dahin
  * gälte auf zwei Knoten Verschiedenes.
  */
-export type SyncedData = 'accounts' | 'settings' | 'dns' | 'tokens' | 'crowdsec';
+export type SyncedData = 'accounts' | 'settings' | 'dns' | 'tokens';
 
 export function replicaDataRefusal(what: SyncedData): ApiError {
   switch (what) {
@@ -79,11 +79,6 @@ export function replicaDataRefusal(what: SyncedData): ApiError {
       return new ApiError(msg('Dieser Knoten ist ein Folgeknoten. DNS-Zonen kommen vom Hauptknoten und werden dort geändert.'), 409);
     case 'tokens':
       return new ApiError(msg('Dieser Knoten ist ein Folgeknoten. API-Keys kommen vom Hauptknoten und werden dort geändert.'), 409);
-    case 'crowdsec':
-      return new ApiError(
-        msg('Dieser Knoten ist ein Folgeknoten. Sperren von Hand und Regeln von CrowdSec kommen vom Hauptknoten und werden dort geändert.'),
-        409
-      );
   }
 }
 

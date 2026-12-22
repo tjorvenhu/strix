@@ -40,18 +40,15 @@ export function warningsFor(report: NodeReport, meta: BundleMeta): SyncWarning[]
   if (report.haproxyVersion && sender.haproxyVersion && report.haproxyVersion !== sender.haproxyVersion) {
     warnings.push({ code: 'haproxy_version', here: sender.haproxyVersion, there: report.haproxyVersion });
   }
-  if (sender.usesCrowdsec && !report.crowdsec) warnings.push({ code: 'crowdsec_off' });
   if (meta.skipped.length > 0) warnings.push({ code: 'skipped', count: meta.skipped.length });
   return warnings;
 }
 
-/** Die Fingerabdrücke eines Pakets: Dateien, Daten, CrowdSec. */
-export type StateMarks = Pick<BundleMeta, 'fingerprint' | 'dataFingerprint' | 'crowdsecFingerprint'>;
+/** Die Fingerabdrücke eines Pakets: Dateien und Daten. */
+export type StateMarks = Pick<BundleMeta, 'fingerprint' | 'dataFingerprint'>;
 
 /**
- * Ob der Folgeknoten zuletzt genau diesen Stand übernommen hat: Dateien, Daten
- * und CrowdSec, mit der Anpassung, die er auch jetzt wählen würde (sonst hat
- * sich dort etwas geändert, das eine andere Datei ergäbe). Ein Teil, den das
+ * Ob der Folgeknoten zuletzt genau diesen Stand übernommen hat: Dateien und Daten. Ein Teil, den das
  * Paket nicht trägt (`null`), zählt nicht: dann bleibt dort, was ist.
  */
 export function tookState(report: NodeReport, state: StateMarks): boolean {
@@ -59,9 +56,7 @@ export function tookState(report: NodeReport, state: StateMarks): boolean {
   return (
     applied !== null &&
     applied.fingerprint === state.fingerprint &&
-    applied.variant === report.variant &&
-    (state.dataFingerprint === null || applied.data === state.dataFingerprint) &&
-    (state.crowdsecFingerprint === null || applied.crowdsec === state.crowdsecFingerprint)
+    (state.dataFingerprint === null || applied.data === state.dataFingerprint)
   );
 }
 

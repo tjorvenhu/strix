@@ -53,17 +53,12 @@ interface UpdatesData {
   checking: boolean;
 }
 
-const COMPONENTS: UpdateComponent[] = ['hapm', 'haproxy', 'acme', 'crowdsec', 'crowdsec-bouncer'];
-
-/** CrowdSec steht nur da, wenn der Stack es mitbringt: dann gibt es einen Stand dafür. */
-const OPTIONAL: UpdateComponent[] = ['crowdsec', 'crowdsec-bouncer'];
+const COMPONENTS: UpdateComponent[] = ['hapm', 'haproxy', 'acme'];
 
 const COMPONENT_ICONS: Record<UpdateComponent, ReactNode> = {
   haproxy: <BrandLogo brand="haproxy" size={17} />,
   hapm: <LayoutDashboard size={17} strokeWidth={1.5} />,
   acme: <BrandLogo brand="acme" size={17} />,
-  crowdsec: <BrandLogo brand="crowdsec" size={17} />,
-  'crowdsec-bouncer': <BrandLogo brand="crowdsec" size={17} />,
 };
 
 /** Was der Dialog vor dem Klick sagt: die Folge, nicht der Vorgang. */
@@ -72,16 +67,10 @@ const CONSEQUENCES: Record<UpdateComponent, string> = {
     'Vor dem Tausch prüft das neue Abbild die vorhandene Konfiguration. Lehnt es sie ab, bleibt alles unverändert. Beim Tausch ist HAProxy für wenige Sekunden nicht erreichbar. Startet der neue Container nicht, kommt der bisherige zurück.'
   ),
   hapm: msgid(
-    'Tyto ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Tyto HAProxy, CrowdSec und acme.sh auf die Fassungen, die es mitbringt.'
+    'Tyto ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Tyto HAProxy und acme.sh auf die Fassungen, die es mitbringt.'
   ),
   acme: msgid(
     'acme.sh wird aus dem Abbild von Tyto neu installiert. Konto, Zertifikate und Einstellungen bleiben.'
-  ),
-  crowdsec: msgid(
-    'Der Container von CrowdSec wird durch das neue Abbild ersetzt. Sperren, Freigaben und Regeln bleiben, sie liegen im Ordner der Daten. Während des Tauschs gehen Anfragen ungeprüft durch.'
-  ),
-  'crowdsec-bouncer': msgid(
-    'Der Bouncer wird durch das neue Abbild ersetzt. Während des Tauschs gehen Anfragen ungeprüft durch.'
   ),
 };
 
@@ -332,7 +321,7 @@ export default function UpdatesPage() {
     <div className="page-header">
       <div>
         <h1 className="page-title">{t('Updates')}</h1>
-        <p className="page-subtitle">{t('Tyto und die mitgelieferten Fassungen von HAProxy, CrowdSec und acme.sh.')}</p>
+        <p className="page-subtitle">{t('Tyto und die mitgelieferten Fassungen von HAProxy und acme.sh.')}</p>
       </div>
       <div className="page-actions">
         <button type="button" className="btn btn-secondary" onClick={check} disabled={!data || checking || locked}>
@@ -392,9 +381,7 @@ export default function UpdatesPage() {
 
       <div className="sys-block">
         <EntityGrid>
-          {COMPONENTS.filter(
-            (component) => !OPTIONAL.includes(component) || data.states.some((state) => state.component === component)
-          ).map((component) => {
+          {COMPONENTS.map((component) => {
             const state = data.states.find((entry) => entry.component === component);
             const bundled = component !== 'hapm';
             const updating = activeRun?.component === component || starting === component;
@@ -568,7 +555,7 @@ export default function UpdatesPage() {
             {t('Selbsttätig aktualisieren')}
             <InfoHint
               text={t(
-                'Zur eingestellten Uhrzeit sieht Tyto nach, ob es ein neues Abbild von Tyto gibt, und spielt es ein. HAProxy, CrowdSec und acme.sh folgen nicht ihren eigenen Veröffentlichungen: jede Fassung von Tyto bringt geprüfte Fassungen mit und gleicht sie nach dem Start an.'
+                'Zur eingestellten Uhrzeit sieht Tyto nach, ob es ein neues Abbild von Tyto gibt, und spielt es ein. HAProxy und acme.sh folgen nicht ihren eigenen Veröffentlichungen: jede Fassung von Tyto bringt geprüfte Fassungen mit und gleicht sie nach dem Start an.'
               )}
             />
           </h2>

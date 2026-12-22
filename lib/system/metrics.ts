@@ -92,12 +92,6 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
   const containers: { role: string; container: SystemContainer }[] = [
     { role: 'haproxy', container: overview.haproxy },
   ];
-  if (overview.crowdsec.summary?.inStack) {
-    containers.push(
-      { role: 'crowdsec', container: overview.crowdsec.crowdsec },
-      { role: 'crowdsec-bouncer', container: overview.crowdsec.bouncer }
-    );
-  }
 
   const proxy = overview.proxy;
   const targetCounts: Sample[] = [];
@@ -331,18 +325,6 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       help: 'Replica only: last time a state from the primary node was applied, as Unix time.',
       type: 'gauge',
       samples: single(sync?.role === 'replica' ? seconds(sync.appliedAt) : null),
-    },
-    {
-      name: 'hapm_crowdsec_active_decisions',
-      help: 'Addresses CrowdSec currently blocks. Absent when CrowdSec is not running.',
-      type: 'gauge',
-      samples: single(overview.crowdsec.summary?.inStack ? overview.crowdsec.summary.activeDecisions : null),
-    },
-    {
-      name: 'hapm_crowdsec_protected_targets',
-      help: 'Targets CrowdSec checks.',
-      type: 'gauge',
-      samples: single(overview.crowdsec.summary?.inStack ? overview.crowdsec.summary.protectedServices : null),
     },
   ];
 

@@ -11,8 +11,7 @@
  * werden. Was auf der Liste steht, steht dort mit Grund (`EXCLUDED`).
  *
  * Dazu kommt der Datenteil (`data.ts`): Konten, Einstellungen, DNS-Zonen,
- * API-Keys und von CrowdSec, was jemand eingestellt hat. Nicht im Paket: der
- * Rest der Datenbank (Statistik, Protokoll, Historie) und `secrets.json`.
+ * API-Keys. Nicht im Paket: der Rest der Datenbank (Statistik, Protokoll, Historie) und `secrets.json`.
  *
  * ── Die Form ──
  *
@@ -39,7 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { SyncDataError, crowdsecFingerprint, dataFingerprint, parseSyncData, type SyncData } from './data';
+import { SyncDataError, dataFingerprint, parseSyncData, type SyncData } from './data';
 import { SYNC_PROTOCOL } from './types';
 
 export const ROOT_NAMES = ['haproxy', 'acme'] as const;
@@ -65,10 +64,6 @@ export const EXCLUDED: Record<RootName, readonly { pattern: RegExp; reason: stri
     { pattern: /(^|\/)[^/]*\.hapm-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
     { pattern: /^[^/]*\.hapm-previous$/, reason: 'Zwischenstände beim Hochladen und Entfernen von Zertifikaten' },
     { pattern: /^\.hapm-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
-    // Jeder Knoten schreibt sie bei seinem Start aus dem eigenen Code neu
-    // (`lib/bootstrap.ts`). Aus dem Paket käme nach einem Update des einen
-    // Knotens die Fassung des anderen zurück.
-    { pattern: /^hapm-crowdsec\/spoe\.cfg$/, reason: 'die SPOE-Datei schreibt jeder Knoten selbst' },
   ],
   acme: [
     // Das Programm installiert und aktualisiert jeder Knoten selbst
@@ -112,8 +107,6 @@ export interface BundleSender {
   hapmVersion: string;
   haproxyVersion: string | null;
   exposure: string;
-  /** Ob `haproxy.cfg` CrowdSec benutzt. */
-  usesCrowdsec: boolean;
 }
 
 export interface BundleMeta {
@@ -121,10 +114,8 @@ export interface BundleMeta {
   /** Laufende Nummer: die Uhrzeit des Packens in Millisekunden. Ein Folgeknoten nimmt keine kleinere als die letzte. */
   seq: number;
   fingerprint: string;
-  /** Fingerabdruck des Datenteils ohne CrowdSec. `null`: das Paket trägt nur Dateien. */
+  /** Fingerabdruck des Datenteils. `null`: das Paket trägt nur Dateien. */
   dataFingerprint: string | null;
-  /** Fingerabdruck des Teils für CrowdSec. `null`: er fehlt, der Folgeknoten behält, was er hat. */
-  crowdsecFingerprint: string | null;
   sender: BundleSender;
   /** Die Ordner, die es beim Absender gab. Nur diese werden beim Empfänger getauscht. */
   roots: RootName[];
@@ -267,7 +258,7 @@ interface BundleHead {
 }
 
 export function pack(
-  meta: Omit<BundleMeta, 'protocol' | 'fingerprint' | 'dataFingerprint' | 'crowdsecFingerprint' | 'roots' | 'skipped'>,
+  meta: Omit<BundleMeta, 'protocol' | 'fingerprint' | 'dataFingerprint' | 'roots' | 'skipped'>,
   collected: Collected,
   data: SyncData | null = null
 ): { bundle: Buffer; meta: BundleMeta } {
@@ -276,7 +267,6 @@ export function pack(
     protocol: SYNC_PROTOCOL,
     fingerprint: fingerprintOf(collected.entries),
     dataFingerprint: data ? dataFingerprint(data) : null,
-    crowdsecFingerprint: data?.crowdsec ? crowdsecFingerprint(data.crowdsec) : null,
     roots: collected.roots,
     skipped: collected.skipped,
   };
@@ -389,8 +379,7 @@ export function unpack(bundle: Buffer): Unpacked {
   // Aus dem geprüften Inhalt gerechnet, nicht aus dem Kopf übernommen: danach
   // entscheidet der Hauptknoten, ob dieser Knoten den Stand trägt.
   const dataPrint = data ? dataFingerprint(data) : null;
-  const crowdsecPrint = data?.crowdsec ? crowdsecFingerprint(data.crowdsec) : null;
-  if ((meta.dataFingerprint ?? null) !== dataPrint || (meta.crowdsecFingerprint ?? null) !== crowdsecPrint) {
+  if ((meta.dataFingerprint ?? null) !== dataPrint) {
     fail('Der Fingerabdruck des Datenteils passt nicht zu seinem Inhalt.');
   }
 
@@ -398,7 +387,6 @@ export function unpack(bundle: Buffer): Unpacked {
     meta: {
       ...meta,
       dataFingerprint: dataPrint,
-      crowdsecFingerprint: crowdsecPrint,
       skipped: Array.isArray(meta.skipped) ? meta.skipped.map(String).slice(0, 50) : [],
     },
     data,

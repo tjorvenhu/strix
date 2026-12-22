@@ -113,14 +113,7 @@ export type AuditAction =
   | 'audit_exported'
   | 'audit_settings_updated'
   | 'audit_forward_test_sent'
-  | 'audit_forward_test_failed'
-  | 'crowdsec_decision_added'
-  | 'crowdsec_decision_removed'
-  | 'crowdsec_allowlist_added'
-  | 'crowdsec_allowlist_removed'
-  | 'crowdsec_rules_updated'
-  | 'crowdsec_switched'
-  | 'crowdsec_cleared';
+  | 'audit_forward_test_failed';
 
 interface AuditParams {
   userId: string;

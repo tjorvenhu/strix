@@ -2,7 +2,7 @@
  * Die Läufe im Hintergrund und ihr eines Fenster.
  *
  * Ein Vorgang, der länger dauert als eine Anfrage (Reverse-Proxy, Update,
- * Sicherung, Zurückspielen, Regeln von CrowdSec, Abgleich zwischen Knoten),
+ * Sicherung, Zurückspielen, Abgleich zwischen Knoten),
  * läuft auf dem Server weiter, egal was der Browser tut. Zu sehen ist er als
  * Karte unten rechts (`RunCard`), die nichts blockiert. Das Fenster
  * (`RunOverlay`) öffnet nur, wer es will: ein Klick auf die Karte oder ein
@@ -14,7 +14,7 @@
  * zu viel. Kein React und kein `lib/db` hier, die Seiten importieren es.
  */
 
-export type RunKind = 'haproxy' | 'update' | 'backup' | 'restore' | 'crowdsec' | 'sync';
+export type RunKind = 'haproxy' | 'update' | 'backup' | 'restore' | 'sync';
 
 export interface RunRef {
   kind: RunKind;

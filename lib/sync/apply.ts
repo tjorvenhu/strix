@@ -33,13 +33,11 @@ import { LOCAL_SERVER_ID, getSSHConfig, localServer } from '../helpers';
 import { HAPROXY_CFG } from '../haproxy/config';
 import { withProxyLockLocal } from '../haproxy/provision';
 import { captureConfig, withConfigOrigin } from '../haproxy/config-version-store';
-import { crowdsecInstalled } from '../crowdsec/paths';
 import { msgid } from '../i18n/translate';
-import { localVariant } from './adapt';
 import { applyUnpacked } from './apply-core';
 import { applyData, type DataApplyResult } from './data-apply';
 import { BundleError, ROOT_DIRS, ROOT_NAMES, unpack, type Unpacked } from './bundle';
-import { localNode, nodeReport } from './node';
+import { nodeReport } from './node';
 import { RunLog, closeOpenSyncRuns, createSyncRun, getSyncSettings, updateSyncRun, updateSyncSettings } from './store';
 import { recoverInterrupted } from './swap';
 import { SYNC_PROTOCOL, type ApplyState, type NodeAnswer, type RefusalCode } from './types';
@@ -154,7 +152,6 @@ async function runApply(unpacked: Unpacked): Promise<void> {
     triggeredBy: meta.sender.name,
   });
   const log = new RunLog(run.$id);
-  const local = localNode();
 
   let result: Awaited<ReturnType<typeof applyUnpacked>> | null = null;
   let failure: string | null = null;
@@ -166,7 +163,6 @@ async function runApply(unpacked: Unpacked): Promise<void> {
       await captureConfig(ssh, 'before');
       const outcome = await applyUnpacked(unpacked, {
         dirs: ROOT_DIRS,
-        local,
         check: checkConfig,
         reload: reloadHaproxy,
         onStep: async (step) => {
@@ -194,8 +190,7 @@ async function runApply(unpacked: Unpacked): Promise<void> {
   /* Die Daten nach den Dateien, und auch dann, wenn HAProxy die Dateien
    * abgelehnt hat: ein entferntes Konto oder ein zurückgezogener API-Key soll
    * nicht daran hängen, ob eine `haproxy.cfg` hier lädt. Nicht hinter der
-   * Sperre der Läufe: geschrieben wird in die Datenbank und in CrowdSec, das
-   * seine eigene Warteschlange hat. */
+   * Sperre der Läufe: geschrieben wird nur in die Datenbank. */
   let data: DataApplyResult | null = null;
   if (unpacked.data) {
     try {
@@ -224,15 +219,11 @@ async function runApply(unpacked: Unpacked): Promise<void> {
         fingerprint: meta.fingerprint,
         seq: meta.seq,
         at,
-        variant: localVariant(local),
         localFingerprint: result.localFingerprint ?? '',
-        crowdsec: result.crowdsec,
         // Ein Teil, der nicht kam, bleibt, wie er war. Einer, der scheiterte,
         // gilt als nicht übernommen: der Hauptknoten schickt ihn erneut.
         dataFingerprint: data ? (data.dbOk ? meta.dataFingerprint : null) : (before?.dataFingerprint ?? null),
         localDataFingerprint: data ? data.localFingerprint : (before?.localDataFingerprint ?? null),
-        crowdsecFingerprint:
-          data?.crowdsec === true ? meta.crowdsecFingerprint : data?.crowdsec === false ? null : (before?.crowdsecFingerprint ?? null),
       },
       rejected: null,
     });
@@ -250,19 +241,9 @@ async function runApply(unpacked: Unpacked): Promise<void> {
     details: failure
       ? `Stand von ${meta.sender.name} nicht übernommen: ${failure}`
       : `Stand von ${meta.sender.name} übernommen${result?.changed || (data?.changes.length ?? 0) > 0 ? '' : ' (lag schon so vor)'}` +
-        // Was sich an Konten, Einstellungen, Zonen, API-Keys und CrowdSec geändert hat, steht hier nachlesbar.
+        // Was sich an Konten, Einstellungen, Zonen und API-Keys geändert hat, steht hier nachlesbar.
         (data && data.changes.length > 0 ? `. ${data.changes.join('; ')}` : ''),
   });
-
-  /* Die Ausnahmen von CrowdSec hängen an den Anwendungen der Ziele, und die
-   * stehen in der Datei, die gerade kam (`# hapm-app:`). Derselbe Abgleich wie
-   * nach jedem Lauf am Reverse-Proxy. Er schreibt nur in den Ordner von
-   * CrowdSec, nie nach `/etc/haproxy`. */
-  if (result?.ok && result.changed && crowdsecInstalled()) {
-    void import('../crowdsec/actions')
-      .then(({ queueAppSync }) => queueAppSync(systemActor()))
-      .catch(() => undefined);
-  }
 }
 
 /**

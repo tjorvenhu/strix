@@ -3,7 +3,7 @@ import { HAPROXY_PHASES, HAPROXY_PHASE_LABELS, haproxyPhases } from '@/component
 
 /**
  * Das Fenster eines Laufs zeigt die Phasen, die diese Art durchläuft. Ein
- * Schalter in den Einstellungen (etwa CrowdSec für alle Ziele) hat weder DNS
+ * Schalter in den Einstellungen hat weder DNS
  * noch Zertifikat und soll beides auch nicht als Kreis zeigen.
  */
 describe('haproxyPhases', () => {

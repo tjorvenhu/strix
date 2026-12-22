@@ -14,10 +14,6 @@ import { errorText } from '@/components/errorText';
 import { suggestPassword } from '@/components/suggestPassword';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import BrandLogo from '@/components/BrandLogo';
-import ExperimentalBadge from '@/components/crowdsec/ExperimentalBadge';
-import AppLogo from '@/components/crowdsec/AppLogo';
-import { APP_RULES, appLogo } from '@/lib/crowdsec/apps';
 import {
   HAPROXY_BALANCE,
   BALANCE_LABELS,
@@ -374,11 +370,7 @@ export default function ServiceFormModal({
   /** Der Reiter des Dialogs. Beginnt bei den Domains, beim Bearbeiten auch. */
   const [tab, setTab] = useState<FormTab>('domains');
   const [tunnel, setTunnel] = useState(edit?.service.tunnel ?? false);
-  /** CrowdSec für dieses Ziel. Gilt es global, ist der Schalter an und gesperrt. */
-  const [crowdsec, setCrowdsec] = useState(edit?.service.crowdsec ?? false);
   const [botCheck, setBotCheck] = useState(edit?.service.botCheck ?? false);
-  /** Die Anwendung hinter dem Ziel, `''` heißt keine. */
-  const [app, setApp] = useState(edit?.service.app ?? '');
   /** Zugeklappt wie die Pfad-Regeln, aus demselben Grund. */
   const [addonsOpen, setAddonsOpen] = useState(true);
   const [healthcheck, setHealthcheck] = useState(edit?.service.healthcheck ?? true);
@@ -575,9 +567,7 @@ export default function ServiceFormModal({
     responseHeaders: redirecting ? [] : sentHeaders('response'),
     requestHeaders: redirecting ? [] : sentHeaders('request'),
     tunnel: !redirecting && tunnel,
-    crowdsec: !redirecting && crowdsec,
     botCheck: !redirecting && botCheck,
-    app: redirecting || app === '' ? null : app,
     // Eine Wildcard als Hauptdomain schließt ihn aus. Der Schalter behält
     // dabei seinen Wert im Zustand — wer die Domain wieder ändert, findet ihn
     // so vor, wie er ihn gesetzt hat, statt ihn erneut umlegen zu müssen.
@@ -600,7 +590,7 @@ export default function ServiceFormModal({
   const tabCounts: Record<FormTab, number> = {
     domains: 0,
     ziel: 0,
-    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.crowdsec ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.app ? 1 : 0),
+    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0),
     erweitert: input.routes.length + addonCount,
   };
 
@@ -2175,82 +2165,6 @@ export default function ServiceFormModal({
                       <span className="toggle-slider" />
                     </label>
                   </div>
-                </section>
-              )}
-              {/* Ohne CrowdSec auf dieser Installation gibt es die Frage nicht.
-                  Ein Ziel, das die Zeilen trotzdem trägt (Datei von früher),
-                  zeigt den Schalter, damit es sie loswerden kann. */}
-              {!redirecting && (selectedProxy?.crowdsecInStack || edit?.service.crowdsec) && (
-                <section className="form-section">
-                  <div className="form-subsection-head">
-                    <div>
-                      <div className="form-label-row">
-                        <div className="form-section-title">
-                          <BrandLogo brand="crowdsec" />
-                          {t('CrowdSec (WAF)')}
-                          <ExperimentalBadge />
-                        </div>
-                        <InfoHint
-                          text={t(
-                            'CrowdSec prüft jede Anfrage an dieses Ziel: bekannte Angriffe (WAF) und Adressen, die gesperrt sind. Abgelehnt wird mit 403. Antwortet CrowdSec nicht, gehen Anfragen durch. Sperren und Freigaben stehen unter CrowdSec.'
-                          )}
-                        />
-                      </div>
-                      <div className="form-section-sub">
-                        {!selectedProxy?.crowdsecInStack
-                          ? t('CrowdSec ist auf diesem Server nicht installiert.')
-                          : selectedProxy.crowdsecGlobal && !crowdsec
-                            ? t('Gilt schon für alle Ziele.')
-                            : selectedProxy.crowdsecGlobal
-                              ? t('Gilt schon für alle Ziele. Der eigene Schalter ist überflüssig.')
-                              : t(crowdsec ? 'Anfragen an dieses Ziel prüft CrowdSec.' : 'Anfragen an dieses Ziel prüft CrowdSec nicht.')}
-                      </div>
-                    </div>
-                    {/* Wie „Lange Verbindungen“: gilt es global, steht der
-                        Schalter an und gesperrt, und `crowdsec` bleibt false. */}
-                    <label className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={crowdsec || !!selectedProxy?.crowdsecGlobal}
-                        disabled={(!!selectedProxy?.crowdsecGlobal && !crowdsec) || (!selectedProxy?.crowdsecInStack && !crowdsec)}
-                        onChange={(e) => setCrowdsec(e.target.checked)}
-                        aria-label={t('CrowdSec (WAF)')}
-                      />
-                      <span className="toggle-slider" />
-                    </label>
-                  </div>
-                  {/* Auch ohne eigenen Schalter: CrowdSec liest das Log jedes
-                      Ziels, und eine Sperre aus dem Log gilt überall, wo
-                      CrowdSec prüft. */}
-                  {(selectedProxy?.crowdsecInStack || app !== '') && (
-                    <div className="form-group">
-                      <div className="form-label-row">
-                        <label className="form-label" htmlFor="svc-app">
-                          {t('Anwendung')}
-                        </label>
-                        <InfoHint
-                          text={t(
-                            'Manche Anwendungen sehen im normalen Betrieb für CrowdSec wie ein Angriff aus, etwa viele Antworten mit 404 beim Laden von Vorschaubildern. Kennt Tyto die Anwendung, nimmt es diese Fälle für dieses Ziel aus der Prüfung. Bei WordPress kommen virtuelle Patches gegen bekannte Lücken dazu.'
-                          )}
-                        />
-                      </div>
-                      <Select<string>
-                        id="svc-app"
-                        value={app}
-                        onChange={setApp}
-                        searchable
-                        searchPlaceholder={t('Anwendung suchen…')}
-                        options={[
-                          { value: '', label: t('Keine oder nicht in der Liste') },
-                          ...APP_RULES.map((entry) => ({
-                            value: entry.id,
-                            label: t(entry.label),
-                            icon: <AppLogo logo={appLogo(entry)} size={18} />,
-                          })).sort((a, b) => a.label.localeCompare(b.label)),
-                        ]}
-                      />
-                    </div>
-                  )}
                 </section>
               )}
               </>)}

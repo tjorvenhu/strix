@@ -21,10 +21,9 @@ export interface SessionData {
   /** Die gewählte Sprache der Oberfläche, `null` ohne Wahl. Nur in `/api/auth/me`. */
   locale?: 'de' | 'en' | null;
   /** Was diese Installation mitbringt. Nur in `/api/auth/me`. */
-  /** `crowdsec`: da und eingeschaltet. `crowdsecPresent`: da, auch wenn abgeschaltet. */
   /** `replica`: dieser Knoten ist ein Folgeknoten, der Proxy wird am Hauptknoten geändert (`lib/sync/`). */
   /** `enterprise`: eingeschaltet, oder eine dieser Funktionen ist schon eingerichtet (`lib/enterprise.ts`). */
-  features?: { crowdsec: boolean; crowdsecPresent?: boolean; replica?: boolean } & Partial<Record<EnterpriseFeature, boolean>>;
+  features?: { replica?: boolean } & Partial<Record<EnterpriseFeature, boolean>>;
 }
 
 /* ── Konten ──
@@ -262,8 +261,8 @@ export interface Settings extends DbDoc {
    */
   publicUrl: string | null;
   /**
-   * Ob Tyto sich zur Uhrzeit `autoUpdateTime` selbst aktualisiert. HAProxy,
-   * CrowdSec, Bouncer und acme.sh kommen in der Fassung, die Tyto mitbringt
+   * Ob Tyto sich zur Uhrzeit `autoUpdateTime` selbst aktualisiert. HAProxy
+   * und acme.sh kommen in der Fassung, die Tyto mitbringt
    * (`lib/updates/bundle.ts`), und haben keinen eigenen Schalter.
    */
   autoUpdate: boolean;
@@ -337,7 +336,7 @@ export type SetupStatus = 'open' | 'done' | 'skipped';
  * Was der Benutzer im Assistenten gewählt hat und wie weit das Ausführen kam.
  * Ein Token steht hier nie: er geht durch nach `account.conf`.
  */
-export type SetupStageKey = 'dns' | 'scope' | 'certificate' | 'access' | 'service' | 'crowdsec' | 'publicUrl';
+export type SetupStageKey = 'dns' | 'scope' | 'certificate' | 'access' | 'service' | 'publicUrl';
 export type SetupStageStatus = 'pending' | 'running' | 'ok' | 'error';
 
 export interface SetupStage {
@@ -406,12 +405,6 @@ export interface SetupState extends DbDoc {
   /** Die Basis der Wildcard: `example.org` für `*.example.org`. */
   wildcardBase: string | null;
   /**
-   * Ob CrowdSec am Ende für alle Ziele eingeschaltet wird. Der Assistent
-   * schlägt es bei einer Installation aus dem Internet vor. `null` oder
-   * fehlend: nicht gefragt (intern, ohne CrowdSec im Stack, ältere Zeile).
-   */
-  crowdsec?: boolean | null;
-  /**
    * Von welchen Adressen und Netzen die Oberfläche unter ihrer Domain
    * aufrufbar sein soll. Leer oder fehlend: von überall. Das Ausführen trägt
    * sie in die Admin-IPs ein und sperrt das Ziel der Oberfläche darauf.
@@ -451,8 +444,6 @@ export const NOTIFICATION_EVENT_TYPES = [
   'backup_failed',
   'audit_forward_failed',
   'sync_failed',
-  'crowdsec_down',
-  'crowdsec_report',
 ] as const;
 
 export type NotificationEventType = (typeof NOTIFICATION_EVENT_TYPES)[number];
@@ -525,7 +516,7 @@ export interface ChannelDelivery extends DbDoc {
  * Was die letzte Prüfung über die Abbilder und acme.sh ergeben hat. Eine Zeile
  * je Bestandteil, Kennung ist der Name (`haproxy`, `hapm`, `acme`).
  */
-export type UpdateComponent = 'haproxy' | 'hapm' | 'acme' | 'crowdsec' | 'crowdsec-bouncer';
+export type UpdateComponent = 'haproxy' | 'hapm' | 'acme';
 
 export interface UpdateState extends DbDoc {
   component: UpdateComponent;

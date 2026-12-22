@@ -264,8 +264,6 @@ export const system: Dictionary = {
   "Die Historie der Vorgänge ist nicht zu lesen.": "The run history cannot be read.",
   "Ein Vorgang ist gescheitert und noch offen.": "One run failed and is still open.",
   "{count} Vorgänge sind gescheitert und noch offen.": "{count} runs failed and are still open.",
-  "CrowdSec läuft nicht, obwohl Ziele es benutzen.": "CrowdSec is not running although targets use it.",
-  "Der Bouncer von CrowdSec läuft nicht, obwohl Ziele ihn benutzen.": "The CrowdSec bouncer is not running although targets use it.",
   "Der Stand der Sicherung ist nicht zu lesen.": "The state of the backup cannot be read.",
   "Der Stand der Weiterleitung des Protokolls ist nicht zu lesen.": "The state of audit log forwarding cannot be read.",
   "Die Weiterleitung des Protokolls an das SIEM scheitert.": "Forwarding the audit log to the SIEM is failing.",
@@ -972,8 +970,6 @@ export const system: Dictionary = {
   'DNS-Eintrag angelegt':
     'DNS record created',
   // Updates: Tyto und die mitgelieferten Fassungen
-  "Tyto ersetzt den eigenen Container durch das neue Abbild. Die Oberfläche ist dabei kurz nicht erreichbar und lädt danach neu. HAProxy läuft währenddessen weiter. Startet der neue Container nicht, kommt der bisherige zurück. Danach bringt Tyto HAProxy, CrowdSec und acme.sh auf die Fassungen, die es mitbringt.":
-    "Tyto replaces its own container with the new image. The interface is briefly unreachable and reloads afterwards. HAProxy keeps running meanwhile. If the new container does not start, the previous one comes back. Afterwards Tyto brings HAProxy, CrowdSec and acme.sh to the versions it ships with.",
   "acme.sh wird aus dem Abbild von Tyto neu installiert. Konto, Zertifikate und Einstellungen bleiben.":
     "acme.sh is reinstalled from the Tyto image. Account, certificates and settings stay.",
   "Mitgelieferte Fassung":
@@ -988,8 +984,6 @@ export const system: Dictionary = {
     "Tyto updates itself every day at {time} when there is a new image.",
   "Tyto aktualisiert sich nicht selbst. Neue Fassungen gibt es hier auf Klick.":
     "Tyto does not update itself. New versions are installed here on click.",
-  "Tyto und die mitgelieferten Fassungen von HAProxy, CrowdSec und acme.sh.":
-    "Tyto and the bundled versions of HAProxy, CrowdSec and acme.sh.",
   "Neuer als mitgeliefert":
     "Newer than bundled",
   "Eigenes Abbild":
@@ -1002,8 +996,6 @@ export const system: Dictionary = {
     "Installed by hand. Tyto does not install an older version over it.",
   "Aus einem eigenen Abbild, eingestellt in der .env. Tyto ersetzt es nicht.":
     "From your own image, set in the .env. Tyto does not replace it.",
-  "Zur eingestellten Uhrzeit sieht Tyto nach, ob es ein neues Abbild von Tyto gibt, und spielt es ein. HAProxy, CrowdSec und acme.sh folgen nicht ihren eigenen Veröffentlichungen: jede Fassung von Tyto bringt geprüfte Fassungen mit und gleicht sie nach dem Start an.":
-    "At the set time, Tyto checks for a new Tyto image and installs it. HAProxy, CrowdSec and acme.sh do not follow their own releases: every Tyto release ships tested versions of them and aligns them after starting.",
   "Die Oberfläche ist etwa eine Minute weg, HAProxy wenige Sekunden.":
     "The interface is gone for about a minute, HAProxy for a few seconds.",
   "Tyto selbsttätig aktualisieren":

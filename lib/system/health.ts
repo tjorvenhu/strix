@@ -239,18 +239,6 @@ export function judge(
     checks.push(check('runs', 'ok'));
   }
 
-  // CrowdSec zählt nur, wenn der Stack es mitbringt und ein Ziel es benutzt.
-  const crowdsec = overview.crowdsec.summary;
-  if (crowdsec?.inStack && (crowdsec.global || crowdsec.protectedServices > 0)) {
-    checks.push(
-      !crowdsec.running
-        ? check('crowdsec', 'warn', t('CrowdSec läuft nicht, obwohl Ziele es benutzen.'))
-        : !crowdsec.bouncerRunning
-          ? check('crowdsec', 'warn', t('Der Bouncer von CrowdSec läuft nicht, obwohl Ziele ihn benutzen.'))
-          : check('crowdsec', 'ok')
-    );
-  }
-
   // Ohne tägliche Sicherung gibt es nichts, was ausfallen kann.
   if (backup === null) {
     checks.push(check('backup', 'unknown', t('Der Stand der Sicherung ist nicht zu lesen.')));

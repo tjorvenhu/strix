@@ -9,14 +9,12 @@ import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import RunsView from './RunsView';
 import HaproxyLogView from './HaproxyLogView';
-import CrowdsecLogView from '@/components/crowdsec/CrowdsecLogView';
 import BrandLogo from '@/components/BrandLogo';
-import { useApp } from '@/components/AppShell';
 import { useTabMotion } from '@/components/AreaTabs';
 import '../../../logs.css';
 
 /**
- * Reverse-Proxy → Logs: je Quelle ein Reiter (CrowdSec nur, wenn es eingeschaltet ist).
+ * Reverse-Proxy → Logs: je Quelle ein Reiter.
  *
  * „Vorgänge" ist, was Tyto an der Konfiguration geändert hat
  * (`haproxy_runs`). Wie `haproxy.cfg` danach aussah, steht unter „HAProxy“, Reiter
@@ -29,10 +27,10 @@ import '../../../logs.css';
  * direkt auf das Log setzen lässt.
  */
 
-type View = 'runs' | 'haproxy' | 'crowdsec';
+type View = 'runs' | 'haproxy';
 
 /** Der Reiter in der Adresse (`?ansicht=`). „Vorgänge" steht ohne Angabe da. */
-const IN_ADDRESS: Record<Exclude<View, 'runs'>, string> = { haproxy: 'haproxy', crowdsec: 'crowdsec' };
+const IN_ADDRESS: Record<Exclude<View, 'runs'>, string> = { haproxy: 'haproxy' };
 
 export default function ReverseProxyLogsPage() {
   // `useSearchParams` verlangt eine Suspense-Grenze, sonst scheitert der Build.
@@ -47,14 +45,11 @@ function LogsPage() {
   const { t } = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const crowdsec = useApp().session.features?.crowdsec === true;
-  const [chosen, setView] = useState<View>(() => {
+  const [view, setView] = useState<View>(() => {
     const wanted = searchParams.get('ansicht');
     const found = (Object.keys(IN_ADDRESS) as Exclude<View, 'runs'>[]).find((key) => IN_ADDRESS[key] === wanted);
     return found ?? 'runs';
   });
-  // Ohne CrowdSec gibt es dessen Reiter nicht: ein Link mit `?ansicht=crowdsec` landet beim ersten.
-  const view: View = chosen === 'crowdsec' && !crowdsec ? 'runs' : chosen;
   const motion = useTabMotion(view);
 
   const select = useCallback(
@@ -69,9 +64,7 @@ function LogsPage() {
   const hint =
     view === 'runs'
       ? t('Domains und Ziele stehen mit in der Zeile, damit auch ein entferntes Ziel noch lesbar ist.')
-      : view === 'crowdsec'
-        ? t('Erkannte Angriffe stehen unter CrowdSec, Ereignisse.')
-        : null;
+      : null;
 
   return (
     <>
@@ -87,9 +80,7 @@ function LogsPage() {
           <p className="page-subtitle">
             {view === 'runs'
               ? t('Was Tyto an HAProxy geändert hat, jeder Vorgang mit seinen Schritten.')
-              : view === 'haproxy'
-                ? t('Was HAProxy selbst schreibt: Anfragen und Meldungen, die neueste oben.')
-                : t('Was CrowdSec und sein Bouncer melden, die neueste Zeile oben.')}
+              : t('Was HAProxy selbst schreibt: Anfragen und Meldungen, die neueste oben.')}
           </p>
         </div>
       </div>
@@ -115,21 +106,9 @@ function LogsPage() {
           <BrandLogo brand="haproxy" size={15} />
           {t('HAProxy-Log')}
         </button>
-        {crowdsec && (
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'crowdsec'}
-          className={`tab ${view === 'crowdsec' ? 'active' : ''}`}
-          onClick={() => select('crowdsec')}
-        >
-          <BrandLogo brand="crowdsec" size={15} />
-          CrowdSec
-        </button>
-        )}
       </div>
 
-      {view === 'runs' ? <RunsView /> : view === 'haproxy' ? <HaproxyLogView /> : <CrowdsecLogView />}
+      {view === 'runs' ? <RunsView /> : <HaproxyLogView />}
     </>
   );
 }
