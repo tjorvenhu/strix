@@ -206,8 +206,10 @@ kommen nicht durch, das sagt die Oberfläche an beiden Schaltern.
 
 ## Warum jemand abgewiesen wurde: `lib/haproxy/rejections.ts`
 
-Der Reiter „Abgewiesen" zeigt je Adresse und Grund eine Zeile, aus den letzten 20.000 Zeilen
-des Logs, höchstens 200 (`GET /api/haproxy/shield/rejections`, `rejections-read.ts`). Ohne ihn
+Der Reiter „Abgewiesen" zeigt die letzten 24 Stunden: wie viele, wann und warum
+(`RejectionSummary.tsx`), darunter je Adresse und Grund eine Zeile, höchstens 200. Die Übersicht
+zeigt im Bereich „Abgewiesen" dieselbe Karte, die API und MCP geben dasselbe heraus. Alle nehmen
+`readRejections` (`rejections-read.ts`): zwei Zählweisen hießen zwei Zahlen für dieselbe Frage. Ohne ihn
 lässt sich eine Beschwerde („ich komme nicht mehr drauf") nur mit dem Log und der
 Konfiguration nebeneinander klären. Dieselben Gründe stehen in der Statistik bei den letzten
 Anfragen.
@@ -218,6 +220,13 @@ Anfragen.
   was heute eingestellt ist. Wurde seither umgestellt, nennt die Zeile, was heute zutrifft.
 - **Was die Anwendung selbst ablehnte, ein ausgefallenes Ziel, eine unbekannte Domain und eine
   fehlende Anmeldung stehen nicht dabei**: das war niemand, der abgewehrt werden sollte.
+- **Gelesen werden höchstens 500.000 Zeilen**, bei einem eben gedrehten Log auch die vorige Datei.
+  Reicht das Log keine 24 Stunden zurück, steht „Seit …" da (`complete`, `since`).
+- **Wer die Bot-Prüfung löst, wurde nicht abgewiesen.** Die Aufgabe kommt mit 403, auch zu jedem
+  neuen Besucher. Kam dieselbe Adresse danach durch, zählt die Zeile nicht. Ebenso die Seite der
+  Passwortabfrage.
+- **Jede Adresse öffnet ihr Fenster** (`AddressSheet.tsx`, das Fenster der Statistik): was sie
+  aufrief, warum sie abgewiesen wurde, sperren.
 - **Von dort geht es in einem Schritt zur Ausnahme.** Bei Angriffsmuster, Sperrliste, Sperre
   auf Zeit und Bot-Prüfung nimmt „Ausnahme anlegen" den Pfad oder die Adresse aus
   (`POST /api/haproxy/shield/exceptions`, dahinter `addFreePaths` und `addFreeIps`). Bei einer

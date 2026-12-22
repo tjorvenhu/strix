@@ -4,9 +4,9 @@ import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import {
-  Plus, Trash2, Loader2, X, Server, Waypoints, Info, Globe, Lock,
-  ChevronDown, ChevronRight, CornerUpRight, Scale, RefreshCw, ShieldCheck, SlidersHorizontal, Shield,
-  CircleCheck, CircleDashed, CircleAlert, Database, ExternalLink,
+  Plus, Loader2, X, Server, Info, Globe, Lock,
+  CornerUpRight, Scale, RefreshCw, ShieldCheck, SlidersHorizontal, Shield,
+  CircleCheck, CircleDashed, CircleAlert, Database,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -23,10 +23,6 @@ import {
   WEIGHT_MIN,
   KEEP_PASSWORD,
   LOCK_PASSWORD_MIN,
-  HEADER_DIRECTION_LABELS,
-  HEADER_REFERENCES,
-  HEADERS_MAX,
-  TUNNEL_LINE,
   locksEveryDomain,
   ownsDomain,
   readWeight,
@@ -45,7 +41,6 @@ import {
   type HaproxyBalance,
   type BackendTls,
   type HeaderDirection,
-  type HeaderRule,
   type ServiceKind,
   type HaproxyService,
   type CreateServiceInput,
@@ -61,6 +56,7 @@ import type { ProxyRow } from './types';
 import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import FormHint from '@/components/FormHint';
+import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
 import BackendTlsPick from './BackendTlsPick';
 import UserPicker from './UserPicker';
 
@@ -94,24 +90,6 @@ function toServerInput(row: ServerRow) {
     target: row.target.trim(),
     weight: readWeight(row.weight),
   };
-}
-
-/** Ein Ziel einer Pfad-Regel. Ohne Gewicht: `RouteServerInput` kennt keines,
- *  und geschrieben würde es nicht. */
-type RouteServerRow = Omit<ServerRow, 'weight'>;
-
-const EMPTY_ROUTE_SERVER: RouteServerRow = { name: '', target: '' };
-
-/** Eine Pfad-Regel im Formular. `paths` und `servers` sind Listen, weil beide
- *  es in der Konfiguration auch sind. */
-interface RouteRow {
-  name: string;
-  paths: string[];
-  servers: RouteServerRow[];
-  check: boolean;
-  backendTls: BackendTls;
-  /** Der Name, gegen den geprüft wird, wie er im Feld steht. Leer: die Domain der Anfrage. */
-  backendVerifyHost: string;
 }
 
 /** Die Wörter aus `TargetKindDialog`, damit die Überschrift dieselben trägt.
@@ -158,16 +136,6 @@ const ACCESS_LABELS: Record<Access, string> = {
 /** Ab so vielen Adressen steht im Formular nur noch ihre Anzahl. */
 const ADMIN_IPS_SHOWN = 4;
 
-const EMPTY_ROUTE: RouteRow = {
-  name: '',
-  paths: [''],
-  servers: [{ ...EMPTY_ROUTE_SERVER }],
-  check: true,
-  // HTTP und nicht die Wahl des Backends: eine Regel zeigt auf einen anderen
-  // Port, und dort spricht oft ein anderes Programm.
-  backendTls: 'off',
-  backendVerifyHost: '',
-};
 
 interface Props {
   /** Die Antwort von `/api/haproxy/services`: in Strix genau ein Eintrag. */
@@ -343,16 +311,12 @@ export default function ServiceFormModal({
       servers:
         route.servers.length > 0
           ? route.servers.map((s) => ({ name: s.name, target: s.target }))
-          : [{ ...EMPTY_ROUTE_SERVER }],
+          : [{ name: '', target: '' }],
       check: route.check,
       backendTls: route.backendTls,
       backendVerifyHost: route.backendVerifyHost ?? '',
     })) ?? []
   );
-  /** Zugeklappt, auch wenn es Regeln gibt: der Abschnitt ist aufgeklappt so
-   *  lang wie der Rest des Formulars, und die meisten Änderungen betreffen ihn
-   *  nicht. Die Anzahl in der Überschrift sagt, dass es dort etwas gibt. */
-  const [routesOpen, setRoutesOpen] = useState(true);
   /**
    * Das Verteilverfahren und die Sitzungsbindung.
    *
@@ -371,10 +335,10 @@ export default function ServiceFormModal({
    * Die Zusätze: feste Header und das lange Timeout. Sie stehen in jedem
    * Backend des Eintrags, auch in denen der Pfad-Regeln. Im Normalfall leer.
    */
-  const [headers, setHeaders] = useState<Record<HeaderDirection, HeaderRule[]>>({
-    response: edit?.service.responseHeaders.map((rule) => ({ ...rule })) ?? [],
-    request: edit?.service.requestHeaders.map((rule) => ({ ...rule })) ?? [],
-  });
+  const [headers, setHeaders] = useState<HeaderRow[]>([
+    ...(edit?.service.responseHeaders.map((rule) => ({ ...rule, direction: 'response' as const })) ?? []),
+    ...(edit?.service.requestHeaders.map((rule) => ({ ...rule, direction: 'request' as const })) ?? []),
+  ]);
   /** Der Reiter des Dialogs. Beginnt bei den Domains, beim Bearbeiten auch. */
   const [tab, setTab] = useState<FormTab>('domains');
   /** Die kurze Maske: Domain und Ziel. Alles Weitere öffnet „Weitere Einstellungen“. */
@@ -382,8 +346,6 @@ export default function ServiceFormModal({
   const [tunnel, setTunnel] = useState(edit?.service.tunnel ?? false);
   const [botCheck, setBotCheck] = useState(edit?.service.botCheck ?? false);
   const [guardExempt, setGuardExempt] = useState(edit?.service.guardExempt ?? false);
-  /** Zugeklappt wie die Pfad-Regeln, aus demselben Grund. */
-  const [addonsOpen, setAddonsOpen] = useState(true);
   const [healthcheck, setHealthcheck] = useState(edit?.service.healthcheck ?? true);
   /** Wie HAProxy mit den Zielen spricht. Beim Bearbeiten aus der Datei gelesen
    *  (`readServerParams`), sonst HTTP. */
@@ -486,16 +448,10 @@ export default function ServiceFormModal({
     );
   }
 
-  function updateHeader(direction: HeaderDirection, index: number, patch: Partial<HeaderRule>) {
-    setHeaders((current) => ({
-      ...current,
-      [direction]: current[direction].map((rule, i) => (i === index ? { ...rule, ...patch } : rule)),
-    }));
-  }
-
   /** Name und Wert, wie sie geschickt werden. Eine leere Zeile ist keine. */
   const sentHeaders = (direction: HeaderDirection) =>
-    headers[direction]
+    headers
+      .filter((row) => row.direction === direction)
       .map((rule) => ({ name: rule.name.trim(), value: rule.value.trim() }))
       .filter((rule) => rule.name !== '' || rule.value !== '');
 
@@ -545,6 +501,7 @@ export default function ServiceFormModal({
   const lockingByUsers = access === 'users' && effectiveLocked.length > 0;
   const lockingByPassword = access === 'password' && effectiveLocked.length > 0;
 
+  const names = routeNames(routes);
   const input: CreateServiceInput = {
     scope,
     // Leer heißt beim Anlegen: der Server vergibt sie.
@@ -562,8 +519,8 @@ export default function ServiceFormModal({
       : null,
     routes: redirecting
       ? []
-      : routes.map((route) => ({
-          name: route.name.trim().toLowerCase(),
+      : routes.map((route, index) => ({
+          name: names[index],
           paths: route.paths.map((p) => p.trim()).filter(Boolean),
           servers: route.servers
             .map((s) => ({ name: s.name.trim(), target: s.target.trim() }))
@@ -1982,246 +1939,6 @@ export default function ServiceFormModal({
                 </div>
               )}
               </>)}
-              {tab === 'erweitert' && (<>
-              {/* ── Pfad-Regeln ──
-                  Zugeklappt, bis jemand sie braucht: der Normalfall ist eine
-                  Domain auf ein Ziel, und aufgeklappt ist dieser Abschnitt so
-                  lang wie der ganze Rest des Formulars zusammen. */}
-              {!redirecting && (
-              <section className="form-section">
-                <button
-                  type="button"
-                  className="form-section-head form-section-toggle"
-                  onClick={() => setRoutesOpen((open) => !open)}
-                  aria-expanded={routesOpen}
-                >
-                  <span className="form-section-icon">
-                    <Waypoints size={17} />
-                  </span>
-                  <div>
-                    <div className="form-section-title">{t('Pfad-Regeln')}</div>
-                    <div className="form-section-sub">
-                      {t(
-                        routes.length === 0
-                          ? 'Alles geht an dasselbe Ziel. Das ist der Normalfall.'
-                          : 'Einzelne Pfade auf einen anderen Port desselben Ziels.'
-                      )}
-                    </div>
-                  </div>
-                  <span className="form-section-count">{routes.length}</span>
-                  {routesOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-                </button>
-
-                {routesOpen && routes.length === 0 && (
-                  <div className="rp-blank">
-                    <span className="rp-blank-icon">
-                      <Waypoints size={20} />
-                    </span>
-                    <strong>{t('Keine Pfad-Regeln')}</strong>
-                    <span>
-                      {t('Nötig, wenn ein Pfad auf einen anderen Port desselben Ziels gehört.')}
-                    </span>
-                  </div>
-                )}
-
-                {routesOpen && routes.map((route, routeIndex) => {
-                  const update = (patch: Partial<RouteRow>) =>
-                    setRoutes(routes.map((r, i) => (i === routeIndex ? { ...r, ...patch } : r)));
-
-                  return (
-                    <div key={routeIndex} className="form-subsection">
-                      <div className="form-subsection-head">
-                        <div className="form-group" style={{ flex: 1, minWidth: 0 }}>
-                          <label className="form-label">{t('Name')}</label>
-                          <input
-                            className="form-input"
-                            value={route.name}
-                            onChange={(e) => update({ name: e.target.value })}
-                            placeholder={'terminal'}
-                            autoComplete="off"
-                          />
-                          <span className="form-hint">
-                            {editingId
-                              ? t('Interner Name: {name}', { name: `${editingId}_${route.name || 'name'}` })
-                              : t('Nur a-z, 0-9 und _.')}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-icon"
-                          data-tooltip={t('Regel entfernen')}
-                          aria-label={t('Regel entfernen')}
-                          onClick={() => setRoutes(routes.filter((_, i) => i !== routeIndex))}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-
-                      <div className="form-group">
-                        <div className="form-label-row">
-                          <label className="form-label">{t('Pfade')}</label>
-                          <InfoHint text={t('Verglichen wird der Anfang des Pfads: /app trifft auch /app/socket.')} />
-                        </div>
-                        <div className="form-list">
-                          {route.paths.map((path, pathIndex) => (
-                            <div className="form-list-row" key={pathIndex}>
-                              <input
-                                className="form-input"
-                                value={path}
-                                onChange={(e) =>
-                                  update({
-                                    paths: route.paths.map((p, i) =>
-                                      i === pathIndex ? e.target.value : p
-                                    ),
-                                  })
-                                }
-                                placeholder={'/terminal/ws'}
-                                autoComplete="off"
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-icon"
-                                data-tooltip={t('Zeile entfernen')}
-                                aria-label={t('Zeile entfernen')}
-                                disabled={route.paths.length === 1}
-                                onClick={() =>
-                                  update({
-                                    paths: route.paths.filter((_, i) => i !== pathIndex),
-                                  })
-                                }
-                              >
-                                <X size={16} />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                        <div>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => update({ paths: [...route.paths, ''] })}
-                          >
-                            <Plus size={14} />
-                            {t('Pfad hinzufügen')}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="form-group">
-                        <label className="form-label">{t('Ziele dieser Regel')}</label>
-                        <div className="form-list">
-                          {route.servers.map((server, serverIndex) => (
-                            <div className="form-list-row" key={serverIndex}>
-                              <input
-                                className="form-input"
-                                value={server.target}
-                                onChange={(e) =>
-                                  update({
-                                    servers: route.servers.map((s, i) =>
-                                      i === serverIndex ? { ...s, target: e.target.value } : s
-                                    ),
-                                  })
-                                }
-                                placeholder="10.10.0.5:6002"
-                                autoComplete="off"
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-icon"
-                                data-tooltip={t('Zeile entfernen')}
-                                aria-label={t('Zeile entfernen')}
-                                disabled={route.servers.length === 1}
-                                onClick={() =>
-                                  update({
-                                    servers: route.servers.filter((_, i) => i !== serverIndex),
-                                  })
-                                }
-                              >
-                                <X size={16} />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                        <div>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() =>
-                              update({ servers: [...route.servers, { ...EMPTY_ROUTE_SERVER }] })
-                            }
-                          >
-                            <Plus size={14} />
-                            {t('Ziel hinzufügen')}
-                          </button>
-                        </div>
-                      </div>
-
-                      <BackendTlsPick
-                        value={route.backendTls}
-                        onChange={(value) => update({ backendTls: value })}
-                        verifyHost={route.backendVerifyHost}
-                        onVerifyHostChange={(value) => update({ backendVerifyHost: value })}
-                        label={msgid('Ziele dieser Regel sprechen')}
-                        targets={route.servers.map((s) => s.target)}
-                        verifyUnsupported={verifyUnsupported}
-                        authorities={backendCas}
-                      />
-
-                      <div className="form-subsection-head">
-                        <div>
-                          <div className="form-label-row">
-                            <div className="form-section-title">{t('Verbindungsprüfung')}</div>
-                            <InfoHint
-                              text={t(
-                                'Geprüft wird nur der Port, nicht die Antwort: WebSocket-Dienste antworten auf einen normalen Aufruf nicht.'
-                              )}
-                            />
-                          </div>
-                          <div className="form-section-sub">
-                            {t('Geprüft wird nur, ob der Port antwortet.')}
-                          </div>
-                        </div>
-                        <label className="toggle-switch">
-                          <input
-                            type="checkbox"
-                            checked={route.check}
-                            onChange={(e) => update({ check: e.target.checked })}
-                            aria-label={t('Verbindungsprüfung')}
-                          />
-                          <span className="toggle-slider" />
-                        </label>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {routesOpen && (
-                  <div>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() =>
-                        setRoutes([
-                          ...routes,
-                          { ...EMPTY_ROUTE, paths: [''], servers: [{ ...EMPTY_ROUTE_SERVER }] },
-                        ])
-                      }
-                    >
-                      <Plus size={14} />
-                      {t('Pfad-Regel hinzufügen')}
-                    </button>
-                  </div>
-                )}
-              </section>
-              )}
-              </>)}
-
-              {/* ── Header und Verbindung ──
-                  Was früher ein Preset war, einzeln: jede Zeile hier ist eine
-                  Zeile im Backend. Zugeklappt und im Normalfall leer, wie die
-                  Pfad-Regeln. Bei einer Weiterleitung fehlt die Karte: ihre
-                  Antwort erzeugt HAProxy selbst, und darauf wirken diese
-                  Zeilen nicht. */}
               {tab === 'schutz' && (<>
               {!redirecting && (experimental || botCheck) && (
                 <section className="form-section">
@@ -2283,181 +2000,20 @@ export default function ServiceFormModal({
               )}
               </>)}
 
-              {tab === 'erweitert' && (<>
-              {!redirecting && (
-              <section className="form-section">
-                <button
-                  type="button"
-                  className="form-section-head form-section-toggle"
-                  onClick={() => setAddonsOpen((open) => !open)}
-                  aria-expanded={addonsOpen}
-                >
-                  <span className="form-section-icon">
-                    <SlidersHorizontal size={17} />
-                  </span>
-                  <div>
-                    <div className="form-section-title">{t('Header und Verbindung')}</div>
-                    <div className="form-section-sub">
-                      {t(
-                        addonCount === 0
-                          ? 'Nichts gesetzt. Das ist der Normalfall.'
-                          : 'Feste Header und lange Verbindungen für dieses Ziel.'
-                      )}
-                    </div>
-                  </div>
-                  <span className="form-section-count">{addonCount}</span>
-                  {addonsOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-                </button>
-
-                {addonsOpen &&
-                  (['response', 'request'] as const).map((direction) => (
-                    <div className="form-group" key={direction}>
-                      <div className="form-label-row">
-                        <label className="form-label">
-                          {t('Header der {direction}', { direction: t(HEADER_DIRECTION_LABELS[direction]) })}
-                        </label>
-                        <InfoHint
-                          text={t(
-                            direction === 'response'
-                              ? 'Gehen mit jeder Antwort dieses Ziels an den Besucher. Der Wert kommt wörtlich an: Ausdrücke wie %[src] werden nicht ausgewertet.'
-                              : 'Gehen mit jeder Anfrage an das Ziel. Der Wert kommt wörtlich an: Ausdrücke wie %[src] werden nicht ausgewertet.'
-                          )}
-                        />
-                      </div>
-                      {headers[direction].length > 0 && (
-                        <div className="form-list">
-                          <div className="form-list-head">
-                            <span style={{ flex: '0 0 36%' }}>{t('Name')}</span>
-                            <span style={{ flex: 1 }}>{t('Wert')}</span>
-                            <span style={{ width: 34 }} />
-                          </div>
-                          {headers[direction].map((rule, index) => {
-                            const note = globalHeaderNote(direction, rule.name);
-                            return (
-                              <Fragment key={index}>
-                                <div className="form-list-row">
-                                  <input
-                                    className="form-input mono"
-                                    style={{ flex: '0 0 36%', minWidth: 0 }}
-                                    value={rule.name}
-                                    onChange={(e) =>
-                                      updateHeader(direction, index, { name: e.target.value })
-                                    }
-                                    placeholder={
-                                      direction === 'response' ? 'X-Frame-Options' : 'X-Api-Version'
-                                    }
-                                    autoComplete="off"
-                                    spellCheck={false}
-                                    aria-label={t('Name von Header {number}', { number: index + 1 })}
-                                  />
-                                  <input
-                                    className="form-input mono"
-                                    value={rule.value}
-                                    onChange={(e) =>
-                                      updateHeader(direction, index, { value: e.target.value })
-                                    }
-                                    placeholder={direction === 'response' ? 'SAMEORIGIN' : '2'}
-                                    autoComplete="off"
-                                    spellCheck={false}
-                                    aria-label={t('Wert von Header {number}', { number: index + 1 })}
-                                  />
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost btn-icon"
-                                    data-tooltip-pos="left"
-                                    data-tooltip={t('Zeile entfernen')}
-                                    aria-label={t('Zeile entfernen')}
-                                    onClick={() =>
-                                      setHeaders((current) => ({
-                                        ...current,
-                                        [direction]: current[direction].filter((_, i) => i !== index),
-                                      }))
-                                    }
-                                  >
-                                    <X size={16} />
-                                  </button>
-                                </div>
-                                {note && <span className="form-hint">{note}</span>}
-                              </Fragment>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <div className="strix-inline-actions">
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          disabled={headers[direction].length >= HEADERS_MAX}
-                          onClick={() =>
-                            setHeaders((current) => ({
-                              ...current,
-                              [direction]: [...current[direction], { name: '', value: '' }],
-                            }))
-                          }
-                        >
-                          <Plus size={14} />
-                          {t('Header hinzufügen')}
-                        </button>
-                        <a
-                          className="btn btn-ghost btn-sm"
-                          href={HEADER_REFERENCES[direction].url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {t(HEADER_REFERENCES[direction].label)}
-                          <ExternalLink size={14} />
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-
-                {addonsOpen && (
-                  <div className="form-subsection">
-                    <div className="form-subsection-head">
-                      <div>
-                        <div className="form-label-row">
-                          <div className="form-section-title">{t('Lange Verbindungen')}</div>
-                          {/* Die Zeile aus der Konstante und nicht abgetippt. */}
-                          <InfoHint
-                            text={t(
-                              'Für WebSocket, Terminal und Live-Ansicht. Ohne den Schalter bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.',
-                              { line: TUNNEL_LINE }
-                            )}
-                          />
-                        </div>
-                        <div className="form-section-sub">
-                          {globalTunnel && !tunnel
-                            ? t('Gilt schon für alle Ziele, mit {value}.', { value: globalTunnel })
-                            : globalTunnel
-                              ? t('Gilt schon für alle Ziele. Die eigene Angabe ist überflüssig.')
-                              : t(
-                                  tunnel
-                                    ? 'Eine offene Verbindung bleibt bis zu einer Stunde bestehen.'
-                                    : 'Es gilt die Zeit aus der Grundkonfiguration.'
-                                )}
-                        </div>
-                      </div>
-                      {/* Gilt es schon global und hat das Ziel keine eigene
-                          Zeile, steht der Schalter an und gesperrt: eingeschaltet
-                          schriebe er dieselbe Wirkung ein zweites Mal hin. Was
-                          das Formular nicht zeigt, schickt es nicht: `tunnel`
-                          bleibt dabei false. */}
-                      <label className="toggle-switch">
-                        <input
-                          type="checkbox"
-                          checked={tunnel || !!globalTunnel}
-                          disabled={!!globalTunnel && !tunnel}
-                          onChange={(e) => setTunnel(e.target.checked)}
-                          aria-label={t('Lange Verbindungen')}
-                        />
-                        <span className="toggle-slider" />
-                      </label>
-                    </div>
-                  </div>
-                )}
-              </section>
+              {tab === 'erweitert' && !redirecting && (
+                <AdvancedTab
+                  routes={routes}
+                  onRoutes={setRoutes}
+                  headers={headers}
+                  onHeaders={setHeaders}
+                  headerNote={globalHeaderNote}
+                  tunnel={tunnel}
+                  onTunnel={setTunnel}
+                  globalTunnel={globalTunnel}
+                  verifyUnsupported={verifyUnsupported}
+                  authorities={backendCas}
+                />
               )}
-              </>)}
 
               {/* Die Meldung der Validierung steht am Fuß des Formulars, wo der
                   Blick beim Ausfüllen ohnehin endet. Hier standen einmal eine

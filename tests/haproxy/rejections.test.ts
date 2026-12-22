@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { exceptionPath, groupRejections, patternMatch, rejectionOf, type RejectionContext } from '@/lib/haproxy/rejections';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { exceptionPath, groupRejections, patternMatch, rejectionOf, summariseRejections, type RejectionContext } from '@/lib/haproxy/rejections';
+import { rejectionsCommand } from '@/lib/haproxy/rejections-read';
 import { parseLogLine, type RequestEntry } from '@/lib/haproxy/log-view';
 
 /** Warum HAProxy eine Anfrage abwies, aus der Logzeile und den Einstellungen. Die Zeilen sind die eines echten HAProxy. */
@@ -8,6 +13,7 @@ const CONTEXT: RejectionContext = {
   protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['XK'], rateLimit: null },
   adminOnly: true,
   bot: true,
+  passwordTargets: new Set(['geheim']),
   countryOf: (ip) => (ip === '192.0.2.9' ? 'XK' : 'DE'),
 };
 
@@ -39,6 +45,8 @@ describe('Der Grund', () => {
     expect(kind({ status: 403, end: 'PR--' }, { ...CONTEXT, adminOnly: false })).toBe('proxy');
     expect(kind({ status: 429, end: 'PR--' })).toBe('rate');
     expect(kind({ status: 403, end: 'LR--' })).toBe('bot');
+    expect(kind({ status: 403, end: 'LR--', target: 'geheim/<NOSRV>' })).toBe('login');
+    expect(kind({ status: 403, end: 'LR--' }, { ...CONTEXT, bot: false })).toBe('login');
     expect(kind({ status: 401, end: 'LR--' })).toBe('login');
   });
 
@@ -81,5 +89,53 @@ describe('Die Liste', () => {
     expect(exceptionPath('/api/hook?x=1')).toBe('/api/hook');
     expect(exceptionPath('/')).toBe('');
     expect(exceptionPath('/a%20b')).toBe('');
+  });
+});
+
+describe('Die Zahlen der Übersicht', () => {
+  it('rechnet Summe, Adressen, Gründe und Verlauf aus denselben Zeilen', () => {
+    const from = Date.parse('2026-12-22T13:00:00Z');
+    const summary = summariseRejections(
+      [
+        line({ status: 403, end: 'PR--', mark: '{muster}', path: '/.env' }),
+        line({ status: 403, end: 'PR--', mark: '{muster}', path: '/.git/config' }),
+        line({ status: 403, end: 'PR--', mark: '{liste}', ip: '192.0.2.44' }),
+        line({ status: 404, end: 'PR--', target: 'default_404/<NOSRV>' }),
+      ],
+      CONTEXT,
+      from,
+      3
+    );
+    expect(summary).toMatchObject({ total: 3, addresses: 2, reasons: [{ kind: 'pattern', count: 2 }, { kind: 'list', count: 1 }] });
+    expect(summary.hours).toEqual([
+      { at: '2026-12-22T13:00:00.000Z', count: 0 },
+      { at: '2026-12-22T14:00:00.000Z', count: 3 },
+      { at: '2026-12-22T15:00:00.000Z', count: 0 },
+    ]);
+  });
+
+  it('liest auch die vorige Datei und lässt weg, wer die Prüfung danach löste', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-rejections-'));
+    const file = path.join(dir, 'haproxy.log').replaceAll('\\', '/');
+    const row = (time: string, ip: string, status: number, end: string, target = 'https_in/<NOSRV>') =>
+      `2026-12-22T${time}:00Z haproxy: ${ip}:54321 [22/Dec/2026:${time}:00.123] https_in~ ${target} 0/-1/-1/-1/0 ${status} 212 - - ${end} 1/1/0/0/0 0/0 {} "GET / HTTP/1.1"\n`;
+    fs.writeFileSync(`${file}.1`, row('09:00', '192.0.2.1', 403, 'PR--') + row('11:00', '192.0.2.2', 403, 'PR--'));
+    fs.writeFileSync(
+      file,
+      row('12:00', '192.0.2.3', 403, 'LR--') +
+        row('12:01', '192.0.2.3', 200, '----', 'app/srv1') +
+        row('12:02', '192.0.2.4', 403, 'LR--') +
+        row('12:03', '2001:db8::5', 429, 'PR--') +
+        row('12:04', '192.0.2.6', 403, '----', 'app/srv1')
+    );
+    try {
+      const out = execFileSync('bash', ['-c', rejectionsCommand(file, '2026-12-22T10:00:00Z')], { encoding: 'utf8' }).trim().split('\n');
+      expect(out[0]).toBe('2026-12-22T09:00:00Z 7 4');
+      expect(out.slice(1).map((text) => text.split(' ')[2])).toEqual(['192.0.2.2:54321', '192.0.2.4:54321', '2001:db8::5:54321']);
+      // Reicht die Datei selbst weit genug zurück, bleibt die vorige liegen.
+      expect(execFileSync('bash', ['-c', rejectionsCommand(file, '2026-12-22T12:00:00Z')], { encoding: 'utf8' })).toMatch(/^2026-12-22T12:00:00Z 5 3\n/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

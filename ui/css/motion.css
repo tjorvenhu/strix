@@ -115,7 +115,15 @@
 .class-band__bar { animation: wipe-in 900ms var(--shell-ease) backwards; }
 
 /* Ranglisten: die Zeilen kommen nacheinander, eine anklickbare zeigt beim Überfahren, wohin es geht. */
-.viz-bars__item, .request-list > li, .reject-list > li { animation: rise-in 360ms var(--shell-ease) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+.viz-bars__item, .request-list > li, .reject-list > li, .strix-list > .activity-row, .dash-kv > .dash-kv-row { animation: rise-in 360ms var(--shell-ease) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+/* Zeilen fahren nacheinander ein, wie die einer Tabelle. */
+:is(.strix-list, .dash-kv) > :nth-child(2) { --i: 1; }
+:is(.strix-list, .dash-kv) > :nth-child(3) { --i: 2; }
+:is(.strix-list, .dash-kv) > :nth-child(4) { --i: 3; }
+:is(.strix-list, .dash-kv) > :nth-child(5) { --i: 4; }
+:is(.strix-list, .dash-kv) > :nth-child(6) { --i: 5; }
+:is(.strix-list, .dash-kv) > :nth-child(7) { --i: 6; }
+:is(.strix-list, .dash-kv) > :nth-child(n + 8) { --i: 7; }
 .viz-bars__fill { animation-delay: calc(var(--i, 0) * 28ms); animation-fill-mode: backwards; }
 .viz-bars__go { transition: transform var(--shell-base) var(--shell-ease), color var(--shell-base); }
 .viz-bars__row.is-clickable:hover .viz-bars__go { transform: translateX(3px); color: var(--accent); }

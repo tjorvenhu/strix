@@ -38,6 +38,7 @@ import LiveTraffic from '@/components/reverse-proxy/LiveTraffic';
 import TrafficChart from '@/components/dashboard/TrafficChart';
 import SetupReminder from '@/components/SetupReminder';
 import BrandLogo from '@/components/BrandLogo';
+import DefenseSection from '@/components/dashboard/DefenseSection';
 import { DashSection, LayoutDialog, useDashboardLayout } from '@/components/dashboard/DashboardLayout';
 import {
   COMPONENT_LABELS,
@@ -567,15 +568,16 @@ function DashboardSkeleton() {
 }
 
 /** Die Bereiche der Übersicht, in der Reihenfolge der Vorgabe. */
-const DASH_SECTIONS = ['live', 'traffic', 'proxy', 'recent', 'parts'] as const;
+const DASH_SECTIONS = ['live', 'traffic', 'defense', 'proxy', 'recent', 'parts'] as const;
 type DashKey = (typeof DASH_SECTIONS)[number];
 
 /** Bereiche aus Karten, die ihren Titel selbst tragen. */
-const HEADLESS: ReadonlySet<DashKey> = new Set(['traffic', 'recent', 'parts']);
+const HEADLESS: ReadonlySet<DashKey> = new Set(['traffic', 'defense', 'recent', 'parts']);
 
 const SECTION_LABELS: Record<DashKey, string> = {
   live: msgid('Live-Verkehr'),
   traffic: msgid('Verkehr und Zertifikate'),
+  defense: msgid('Abgewiesen'),
   proxy: msgid('Bestand'),
   recent: msgid('Letzte Vorgänge'),
   parts: msgid('Bestandteile und Betrieb'),
@@ -817,6 +819,7 @@ export default function DashboardPage() {
               <CertificatesCard certificates={certificates} />
             </div>
           ),
+          defense: empty ? null : <DefenseSection />,
           proxy: (
             <div className="kpi-grid strix-kpis-8">
               <Kpi

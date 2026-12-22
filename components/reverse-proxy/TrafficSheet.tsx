@@ -88,6 +88,8 @@ function firstTab(pins: Pin[], scope: string): TrafficTab {
 export interface TrafficOpening {
   tab: Dimension;
   pin?: Pin;
+  /** Der Reiter, mit dem die Zeile aufgeht. Ohne Angabe der erste, der sie aufteilt. */
+  pinTab?: TrafficTab;
 }
 
 /**
@@ -142,7 +144,7 @@ export default function TrafficSheet({
   const { t, plural, locale } = useT();
   const [levels, setLevels] = useState<Level[]>(() => {
     const first: Level = { pins: [], tab: opening.tab };
-    return opening.pin ? [first, { pins: [opening.pin], tab: firstTab([opening.pin], scope) }] : [first];
+    return opening.pin ? [first, { pins: [opening.pin], tab: opening.pinTab ?? firstTab([opening.pin], scope) }] : [first];
   });
   const [data, setData] = useState<Record<string, TrafficDetail>>({});
   /** Mit seiner Ebene: wer schon weitergeklickt hat, liest nicht den Fehler der vorigen. */

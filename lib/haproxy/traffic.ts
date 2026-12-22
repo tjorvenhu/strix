@@ -18,7 +18,7 @@ import {
 } from './access-log';
 import { parseLogOutput } from './log-view';
 import { rejectionOf } from './rejections';
-import { rejectionContext } from './rejections-read';
+import { rejectionContext, SCAN_LINES } from './rejections-read';
 import { addressInNetwork } from '../geoip/networks';
 import type { TrafficDetail } from './traffic-detail';
 
@@ -75,7 +75,9 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
   const server = localServer();
   const { backend, country, ...rest } = filter;
   const ips = country ? await ipsOfCountry(server, backend, country) : undefined;
-  const { stats } = await analyseLog(server, { backend, filter: rest, ips, detail: true });
+  // Eine Adresse kommt auch aus der Liste der Abgewiesenen, und die reicht 24 Stunden zurück.
+  const lines = filter.ip ? SCAN_LINES : undefined;
+  const { stats } = await analyseLog(server, { backend, filter: rest, ips, detail: true, lines });
   if (!stats) throw new ApiError(msg(NO_LOG), 409);
 
   const [table, context] = await Promise.all([geoipTable(), rejectionContext()]);

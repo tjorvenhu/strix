@@ -1116,9 +1116,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'list_rejections',
     title: 'Rejected requests',
     description:
-      'Who was turned away recently and why, from the last 20000 lines of the HAProxy log: one entry per client address and reason ' +
+      'Who was turned away in the last 24 hours and why: total, number of addresses, requests per hour, reasons, and one group per client address and reason ' +
       '(blocked address or country, public blocklist, attack pattern, temporary ban, rate limit, bot check, admin IPs only), ' +
-      'with the matching part, the requested pages, count and last time. The reason is derived from the current settings. ' +
+      'with the matching part, the requested pages, count and last time. banned: addresses temporarily banned right now (null: no such rule). ' +
+      'complete=false: the log does not reach back 24 hours, counting starts at since. truncated=true: the figures are minimum values. ' +
+      'The reason is derived from the current settings. ' +
       'Not included: unknown domains, sign-in prompts, errors of the application itself. ' +
       'To let someone through, use update_proxy_settings (shield.addFreeIps, shield.addFreePaths, removeBlockedIps, removeBlockedCountries).',
     input: {},

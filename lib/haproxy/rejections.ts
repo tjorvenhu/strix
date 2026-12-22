@@ -44,6 +44,8 @@ export interface RejectionContext {
   /** Ob es Ziele gibt, die nur für Admin-IPs offen sind, und solche mit Bot-Prüfung. */
   adminOnly: boolean;
   bot: boolean;
+  /** Ziele mit Passwortabfrage: deren Seite kommt mit 403, abgewiesen ist damit niemand. */
+  passwordTargets: ReadonlySet<string>;
   countryOf: (ip: string) => string | null;
 }
 
@@ -122,7 +124,12 @@ export function rejectionOf(entry: RequestEntry, context: RejectionContext): Rej
   }
 
   if (status === 403) {
-    if (by === 'L') return context.bot ? { kind: 'bot', match: null } : { kind: 'proxy', match: null };
+    // Eine Seite mit 403 schickt nur die Passwortabfrage oder die Bot-Prüfung. Gibt es keine
+    // Prüfung, war es eine Abfrage, die inzwischen weg ist.
+    if (by === 'L') {
+      const asked = context.passwordTargets.has(entry.backend ?? '') || !context.bot;
+      return { kind: asked ? 'login' : 'bot', match: null };
+    }
     const entryIp = context.protection?.blockedIps.find((network) => addressInNetwork(entry.clientIp, network));
     if (entryIp) return { kind: 'blocked-ip', match: entryIp };
     if (entry.mark === 'liste') return { kind: 'list', match: null };
@@ -179,4 +186,45 @@ export function groupRejections(entries: readonly RequestEntry[], context: Rejec
     }
   }
   return [...groups.values()];
+}
+
+export interface RejectionSummary {
+  total: number;
+  /** Wie viele verschiedene Adressen. */
+  addresses: number;
+  /** Je Stunde ein Wert, die älteste zuerst, auch die ohne Absage. */
+  hours: { at: string; count: number }[];
+  /** Die Gründe, der häufigste zuerst. */
+  reasons: { kind: RejectionKind; count: number }[];
+  groups: RejectionGroup[];
+}
+
+const HOUR_MS = 3_600_000;
+
+/** Gruppen, Summen und Verlauf aus denselben Zeilen. `from`: Beginn der ersten Stunde. */
+export function summariseRejections(
+  entries: readonly RequestEntry[],
+  context: RejectionContext,
+  from: number,
+  hours: number
+): RejectionSummary {
+  const counts = new Array<number>(hours).fill(0);
+  const counted = entries.filter((entry) => {
+    const reason = rejectionOf(entry, context);
+    return reason !== null && !IGNORED.has(reason.kind);
+  });
+  for (const entry of counted) {
+    const index = entry.time ? Math.floor((Date.parse(entry.time) - from) / HOUR_MS) : -1;
+    if (index >= 0 && index < hours) counts[index]++;
+  }
+  const groups = groupRejections(counted, context);
+  const reasons = new Map<RejectionKind, number>();
+  for (const group of groups) reasons.set(group.kind, (reasons.get(group.kind) ?? 0) + group.count);
+  return {
+    total: counted.length,
+    addresses: new Set(groups.map((group) => group.ip)).size,
+    hours: counts.map((count, index) => ({ at: new Date(from + index * HOUR_MS).toISOString(), count })),
+    reasons: [...reasons].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
+    groups,
+  };
 }

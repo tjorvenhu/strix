@@ -262,12 +262,6 @@ const TRANSPORT_HEADERS = new Set([
   'trailer',
 ]);
 
-/** Deutsche Schlüssel (`msgid`), der Dialog übersetzt sie beim Zeigen. */
-export const HEADER_DIRECTION_LABELS: Record<HeaderDirection, string> = {
-  request: msgid('Anfrage'),
-  response: msgid('Antwort'),
-};
-
 export function validateHeaderRule(rule: HeaderRule): Message | null {
   const name = rule.name;
   if (!HEADER_NAME.test(name)) {
@@ -618,6 +612,22 @@ export function firstFreeId(base: string, taken: (id: string) => boolean): strin
 export function serviceIdFor(domain: string, taken: Iterable<string> = []): string {
   const used = new Set([...taken].map((id) => id.toLowerCase()));
   return firstFreeId(serviceIdBase(domain), (id) => used.has(id));
+}
+
+/** Ein Name für eine Pfad-Regel aus ihrem Pfad: `/terminal/ws` wird `terminal_ws`. */
+export function suggestRouteName(path: string, taken: ReadonlySet<string>): string {
+  const base =
+    path
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40)
+      .replace(/_+$/, '') || 'regel';
+  const first = /^[a-z]/.test(base) ? base : `pfad_${base}`;
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? first : `${first}_${n}`;
+    if (!taken.has(name)) return name;
+  }
 }
 
 export function isValidRouteName(name: string): boolean {

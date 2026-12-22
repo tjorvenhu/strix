@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, Plus, RefreshCw, Route, ScanSearch, ShieldAlert, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
 import RefreshButton from '@/components/RefreshButton';
+import AddressSheet, { AddressButton } from '@/components/reverse-proxy/AddressSheet';
 import RejectionsPanel from '@/components/reverse-proxy/RejectionsPanel';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -234,6 +235,7 @@ export default function ShieldPage() {
 
 function Shield() {
   const [area, selectArea] = useArea(AREAS, '/reverse-proxy/schutz');
+  const [address, setAddress] = useState<string | null>(null);
   const now = useNow(60_000);
   const { apiFetch } = useApp();
   const { notify } = useToast();
@@ -590,7 +592,9 @@ function Shield() {
                       <div className="dash-kv">
                         {hits.slice(0, 50).map((hit) => (
                           <div className="dash-kv-row" key={`${hit.reason}-${hit.address}`}>
-                            <span className="dash-kv-label mono">{hit.address}</span>
+                            <span className="dash-kv-label">
+                              <AddressButton ip={hit.address} onOpen={setAddress} />
+                            </span>
                             <span className="strix-form-actions">
                               {hit.reason === 'behaviour' ? (
                                 <span className="badge-status badge-danger">{t('Verhalten')}</span>
@@ -755,6 +759,7 @@ function Shield() {
               </div>
             )}
             {area === 'abgewiesen' && <RejectionsPanel />}
+            {address && <AddressSheet ip={address} onClose={() => setAddress(null)} />}
             {area === 'ausnahmen' && (
               <div className="strix-stack">
                 <section className="card">

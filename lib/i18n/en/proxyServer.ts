@@ -433,7 +433,6 @@ export const proxyServer: Dictionary = {
   'Aufräumen': 'Clean up',
   'Fertig': 'Done',
   'Anfrage': 'Request',
-  'Antwort': 'Response',
   'Ungültiger Header-Name: „{name}". Erlaubt sind Buchstaben, Ziffern und der Bindestrich.': 'Invalid header name: "{name}". Letters, digits and the hyphen are allowed.',
   'Der Header-Name {name} ist länger als {max} Zeichen.': 'The header name {name} is longer than {max} characters.',
   'Der Header {name} gehört zur Übertragung selbst und lässt sich nicht fest setzen.': 'The header {name} belongs to the transfer itself and cannot be set to a fixed value.',

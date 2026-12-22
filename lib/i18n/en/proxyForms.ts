@@ -281,36 +281,15 @@ export const proxyForms: Dictionary = {
   'Eine Weiterleitung hat keine Pfad-Regeln und keine Header.':
     'A redirect has no path rules and no headers.',
   'Pfad-Regeln': 'Path rules',
-  'Alles geht an dasselbe Ziel. Das ist der Normalfall.':
-    'Everything goes to the same target. That is the normal case.',
-  'Einzelne Pfade auf einen anderen Port desselben Ziels.': 'Single paths to another port of the same target.',
-  'Keine Pfad-Regeln': 'No path rules',
-  'Nötig, wenn ein Pfad auf einen anderen Port desselben Ziels gehört.':
-    'Needed when a path belongs on another port of the same target.',
-  'Interner Name: {name}':
-    'Internal name: {name}',
-  'Nur a-z, 0-9 und _.':
-    'Only a-z, 0-9 and _.',
   'Regel entfernen': 'Remove rule',
   'Pfade': 'Paths',
   'Pfad hinzufügen': 'Add path',
-  'Ziele dieser Regel': 'Targets of this rule',
   'Geprüft wird nur, ob der Port antwortet.':
     'Only checks whether the port responds.',
-  'Pfad-Regel hinzufügen': 'Add path rule',
   'Verglichen wird der Anfang des Pfads: /app trifft auch /app/socket.':
     'The start of the path is compared: /app also matches /app/socket.',
-  'Header und Verbindung': 'Headers and connection',
-  'Nichts gesetzt. Das ist der Normalfall.': 'Nothing set. This is the usual case.',
-  'Feste Header und lange Verbindungen für dieses Ziel.': 'Fixed headers and long connections for this target.',
-  'Header der {direction}': '{direction} headers',
-  'Gehen mit jeder Antwort dieses Ziels an den Besucher. Der Wert kommt wörtlich an: Ausdrücke wie %[src] werden nicht ausgewertet.':
-    'Sent to the visitor with every response of this target. The value arrives literally: expressions like %[src] are not evaluated.',
-  'Gehen mit jeder Anfrage an das Ziel. Der Wert kommt wörtlich an: Ausdrücke wie %[src] werden nicht ausgewertet.':
-    'Sent to the target with every request. The value arrives literally: expressions like %[src] are not evaluated.',
   'Name von Header {number}': 'Name of header {number}',
   'Wert von Header {number}': 'Value of header {number}',
-  'Header hinzufügen': 'Add header',
   'Für WebSocket, Terminal und Live-Ansicht. Ohne den Schalter bricht eine offene Verbindung nach etwa einer Minute ohne Daten ab.':
     'For WebSocket, terminals and live views. Without it, an open connection drops after about a minute without data.',
   'Eine offene Verbindung bleibt bis zu einer Stunde bestehen.': 'An open connection stays up for up to one hour.',

@@ -11,6 +11,7 @@ import { useCallback, useState } from 'react';
 import { useApp } from '@/components/AppShell';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { useT } from '@/lib/i18n/react';
+import { routeBackendFor } from '@/lib/haproxy/config';
 import { ownTargetName } from '@/lib/haproxy/traffic-detail';
 import type { ProxyRow } from './types';
 
@@ -26,7 +27,15 @@ export function useTargetNames(): (backend: string) => string {
         const answer = await res.json();
         if (!answer.success) return;
         const services = (answer.data as ProxyRow[]).flatMap((proxy) => proxy.services);
-        setDomains(new Map(services.flatMap(({ id, domains: [first] }) => (first ? [[id, first] as const] : []))));
+        setDomains(
+          new Map(
+            services.flatMap(({ id, domains: [first], routes }) =>
+              first
+                ? [[id, first] as const, ...routes.map(({ name, paths }) => [routeBackendFor(id, name), `${first}${paths[0] ?? ''}`] as const)]
+                : []
+            )
+          )
+        );
       } catch {
         // Ohne die Domains stehen die Namen aus HAProxy da.
       }

@@ -1,52 +1,52 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Loader2, MapPin, Route, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Loader2, MapPin, Route, Search, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useConfirm } from '@/components/ConfirmDialog';
-import CountryFlag from '@/components/CountryFlag';
 import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
-import { startRun, subscribeRunFinished } from '@/components/runs/runs';
+import AddressSheet, { AddressButton } from '@/components/reverse-proxy/AddressSheet';
+import RejectionSummary, { rejectionPeriod } from '@/components/reverse-proxy/RejectionSummary';
+import { useRejections } from '@/components/reverse-proxy/useRejections';
+import { startRun } from '@/components/runs/runs';
 import { SkeletonRows } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
-import { useMountedLoad } from '@/components/useMountedLoad';
 import { useNow } from '@/components/useNow';
-import { usePolling } from '@/components/usePolling';
 import { countryName } from '@/lib/country-flags';
-import { exceptionPath, FIXES, REJECTION_LABELS, type RejectionGroup } from '@/lib/haproxy/rejections';
-import type { RejectionsView } from '@/lib/haproxy/rejections-read';
+import { exceptionPath, FIXES, REJECTION_LABELS, type RejectionGroup, type RejectionKind } from '@/lib/haproxy/rejections';
 import { formatCount, formatRelative } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 
-const POLL_MS = 30_000;
-
-/** Wer zuletzt abgewiesen wurde, warum, und was sich dagegen tun lässt. */
+/** Wer abgewiesen wurde, warum, und was sich dagegen tun lässt. */
 export default function RejectionsPanel() {
   const { apiFetch } = useApp();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
   const now = useNow(60_000);
-  const [data, setData] = useState<RejectionsView | null>(null);
-  const [error, setError] = useState('');
+  const params = useSearchParams();
+  const { data, error } = useRejections();
   const [excepting, setExcepting] = useState<RejectionGroup | null>(null);
+  const [address, setAddress] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  // Aus der Übersicht kommt der Grund mit, auf den jemand dort geklickt hat.
+  const [kind, setKind] = useState<RejectionKind | null>(() => {
+    const wanted = params.get('grund');
+    return wanted && Object.hasOwn(REJECTION_LABELS, wanted) ? (wanted as RejectionKind) : null;
+  });
 
-  const load = useCallback(async () => {
-    try {
-      const res = await apiFetch('/api/haproxy/shield/rejections');
-      const body = await res.json();
-      if (!res.ok || !body.success) throw new Error(body.error);
-      setData(body.data as RejectionsView);
-      setError('');
-    } catch (err) {
-      setError(errorText(err, t('Das Log ließ sich nicht auswerten.')));
-    }
-  }, [apiFetch, t]);
-
-  useMountedLoad(load);
-  usePolling(load, POLL_MS);
-  useEffect(() => subscribeRunFinished((ref) => void (ref.kind === 'haproxy' && load())), [load]);
+  const needle = query.trim().toLowerCase();
+  const shown = (data?.groups ?? []).filter(
+    (group) =>
+      (!kind || group.kind === kind) &&
+      (!needle ||
+        [group.ip, group.country ? countryName(group.country, locale) : '', ...group.paths.map(({ host, path }) => `${host ?? ''}${path}`)]
+          .join(' ')
+          .toLowerCase()
+          .includes(needle))
+  );
 
   function unblock(group: RejectionGroup) {
     const country = group.kind === 'blocked-country';
@@ -69,44 +69,93 @@ export default function RejectionsPanel() {
     });
   }
 
-  return (
-    <section className="card">
-      <div className="card-header">
-        <div>
-          <h2 className="card-title">
-            <ShieldAlert size={16} strokeWidth={1.5} />
-            {t('Zuletzt abgewiesen')}
-            <InfoHint
-              text={t(
-                'Aus den letzten 20.000 Zeilen des Logs, je Adresse und Grund eine Zeile. War jemand zu Unrecht dabei, legen Sie daneben eine Ausnahme an.'
-              )}
-            />
-          </h2>
-          <p className="card-subtitle">{t('Wer nicht durchkam und warum.')}</p>
-        </div>
-      </div>
-      {error && !data ? (
-        <div className="alert alert-danger">
-          <ErrorNote text={error} />
-        </div>
-      ) : !data ? (
-        <SkeletonRows count={4} />
-      ) : data.groups.length === 0 ? (
+  if (!data) {
+    return (
+      <section className="card">
+        {error ? (
+          <div className="alert alert-danger">
+            <ErrorNote text={error} />
+          </div>
+        ) : (
+          <SkeletonRows count={4} />
+        )}
+      </section>
+    );
+  }
+
+  if (data.total === 0) {
+    return (
+      <section className="card">
         <div className="empty-state">
           <ShieldCheck size={36} />
           <h3>{t('Niemand abgewiesen')}</h3>
-          <p>{t('Im gelesenen Teil des Logs kam jeder durch.')}</p>
+          <p>{data.complete ? t('In den letzten 24 Stunden kam jeder durch.') : rejectionPeriod(data, t, locale)}</p>
         </div>
-      ) : (
-        <ul className="reject-list">
-          {data.groups.map((group) => {
+      </section>
+    );
+  }
+
+  return (
+    <div className="strix-stack">
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              <ShieldAlert size={16} strokeWidth={1.5} />
+              {t('Abgewiesen')}
+              <InfoHint
+                text={t(
+                  'Gezählt wird, was HAProxy selbst ablehnte. Nicht dabei sind Aufrufe unbekannter Domains und Seiten zur Anmeldung.'
+                )}
+              />
+            </h2>
+            <p className="card-subtitle">{rejectionPeriod(data, t, locale)}</p>
+          </div>
+        </div>
+        <RejectionSummary data={data} onReason={(next) => setKind((before) => (before === next ? null : next))} />
+      </section>
+
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              {t('Wer und warum')}
+              <InfoHint
+                text={t(
+                  'Je Adresse und Grund eine Zeile. Ein Klick auf die Adresse zeigt alles, was sie aufgerufen hat. War jemand zu Unrecht dabei, legen Sie daneben eine Ausnahme an.'
+                )}
+              />
+            </h2>
+          </div>
+          <div className="reject-tools">
+            {kind && (
+              <button type="button" className="sheet__chip" onClick={() => setKind(null)} aria-label={t('Filter aufheben')}>
+                {t(REJECTION_LABELS[kind])}
+                <X size={12} />
+              </button>
+            )}
+            <div className="page-search">
+              <Search size={15} />
+              <input
+                className="form-input"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('Adresse, Land oder Seite')}
+                aria-label={t('Abgewiesene durchsuchen')}
+                autoComplete="off"
+              />
+            </div>
+          </div>
+        </div>
+        {shown.length === 0 && <p className="form-hint">{t('Dazu gibt es keinen Eintrag.')}</p>}
+        {/* Ein anderer Filter ist eine andere Liste: sie fährt neu ein. */}
+        <ul className="reject-list" key={kind ?? 'alle'}>
+          {shown.map((group, index) => {
             const fix = FIXES[group.kind];
             return (
-              <li key={`${group.kind} ${group.ip}`}>
+              <li key={`${group.kind} ${group.ip}`} style={{ '--i': Math.min(index, 12) } as CSSProperties}>
                 <div className="reject-list__who">
-                  <span className="mono">
-                    {group.country && <CountryFlag code={group.country} title={countryName(group.country, locale)} />} {group.ip}
-                  </span>
+                  <AddressButton ip={group.ip} country={group.country} onOpen={setAddress} />
                   <span className="reject-list__meta">
                     {plural(group.count, { one: '1 Anfrage', other: '{count} Anfragen' }, { count: formatCount(locale, group.count) })}
                     {group.last && `, ${formatRelative(locale, now, group.last)}`}
@@ -142,9 +191,10 @@ export default function RejectionsPanel() {
             );
           })}
         </ul>
-      )}
+      </section>
       {excepting && <ExceptionDialog group={excepting} onClose={() => setExcepting(null)} />}
-    </section>
+      {address && <AddressSheet ip={address} onClose={() => setAddress(null)} />}
+    </div>
   );
 }
 
