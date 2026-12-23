@@ -75,10 +75,7 @@ Portainer and Dockge, corporate networks with a proxy, all settings, moving and 
 ### Everything at a glance
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/uebersicht-dunkel.webp">
-    <img src="docs/images/en/uebersicht.webp" alt="The Strix overview: live traffic, requests of the last hour and certificates with their remaining validity" width="100%">
-  </picture>
+  <img src="docs/images/en/uebersicht.webp" alt="The Strix overview: live traffic, requests of the last hour and certificates with their remaining validity" width="100%">
 </p>
 
 Live traffic by the second, health of your targets, validity of your certificates. Light and dark, in English and German, on your phone too.
@@ -114,7 +111,7 @@ HAProxy recognizes typical attacks, addresses on public blocklists and attempts 
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/en/ziele-dunkel.webp" alt="All targets with health and lock, dark appearance"></td>
+<td width="50%"><img src="docs/images/en/ziele.webp" alt="All targets with health, lock and traffic of the last 24 hours"></td>
 <td width="50%"><img src="docs/images/en/fehlerseiten.webp" alt="Choosing error pages, with preview"></td>
 </tr>
 <tr>

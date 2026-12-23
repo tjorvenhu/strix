@@ -75,10 +75,7 @@ Portainer und Dockge, Firmennetz mit Proxy, alle Einstellungen, Umzug und Fehler
 ### Alles auf einen Blick
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/de/uebersicht-dunkel.webp">
-    <img src="docs/images/de/uebersicht.webp" alt="Die Übersicht von Strix: Live-Verkehr, Anfragen der letzten Stunde und Zertifikate mit Restlaufzeit" width="100%">
-  </picture>
+  <img src="docs/images/de/uebersicht.webp" alt="Die Übersicht von Strix: Live-Verkehr, Anfragen der letzten Stunde und Zertifikate mit Restlaufzeit" width="100%">
 </p>
 
 Live-Verkehr im Sekundentakt, Zustand der Ziele, Laufzeit der Zertifikate. Hell und dunkel, auf Deutsch und Englisch, auch auf dem Handy.
@@ -114,7 +111,7 @@ HAProxy erkennt typische Angriffe, Adressen auf öffentlichen Sperrlisten und Ve
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/de/ziele-dunkel.webp" alt="Alle Ziele mit Zustand und Sperre, dunkle Darstellung"></td>
+<td width="50%"><img src="docs/images/de/ziele.webp" alt="Alle Ziele mit Zustand, Sperre und Verkehr der letzten 24 Stunden"></td>
 <td width="50%"><img src="docs/images/de/fehlerseiten.webp" alt="Fehlerseiten auswählen, mit Vorschau"></td>
 </tr>
 <tr>
