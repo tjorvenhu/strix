@@ -92,8 +92,6 @@ export const shield: Dictionary = {
   'Domain oder Ziel suchen': 'Search domain or destination',
   'Alle Gruppen': 'All groups',
   'Leitet an': 'Forwards to',
-  'Schutz': 'Protection',
-  'Kein Ziel passt zur Suche.': 'No target matches the search.',
   'Die Schutzregeln in der Konfiguration sind von Hand geändert.': 'The protection rules in the configuration were edited by hand.',
   'Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Strix sie neu schreiben darf.':
     'They still work. You can only edit them here once Strix may rewrite them.',

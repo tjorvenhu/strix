@@ -33,6 +33,7 @@ import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import Skeleton, { SkeletonChart, SkeletonForm, SkeletonKpis, SkeletonRows } from '@/components/Skeleton';
 import GeoipReminder from '@/components/GeoipReminder';
+import { targetHref } from '@/lib/haproxy/target-links';
 import LiveTraffic from '@/components/reverse-proxy/LiveTraffic';
 import TrafficChart from '@/components/dashboard/TrafficChart';
 import SetupReminder from '@/components/SetupReminder';
@@ -348,15 +349,7 @@ function UnhealthyTargets({ proxy }: { proxy: SystemProxy }) {
             <span key={`${target.kind}-${target.id}`}>
               {index > 0 && ', '}
               {target.slug ? (
-                <Link
-                  href={
-                    target.kind === 'service'
-                      ? `/reverse-proxy/${target.slug}?dienst=${encodeURIComponent(target.id)}`
-                      : `/reverse-proxy/${target.slug}`
-                  }
-                >
-                  {target.id}
-                </Link>
+                <Link href={targetHref(target.id)}>{target.id}</Link>
               ) : (
                 target.id
               )}
@@ -810,7 +803,7 @@ export default function DashboardPage() {
 
       {(() => {
         const sections: Record<DashKey, ReactNode> = {
-          live: empty ? null : <LiveTraffic href="/reverse-proxy/statistiken" />,
+          live: empty ? null : <LiveTraffic hrefFor={(metric) => `/reverse-proxy/statistiken?wert=${metric}`} />,
           traffic: (
             <div className="strix-cols">
               <TrafficChart />

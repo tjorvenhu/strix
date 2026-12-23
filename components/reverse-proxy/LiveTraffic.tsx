@@ -24,6 +24,9 @@ import {
 } from '@/lib/haproxy/stats-live';
 import { mergeLive, SECONDS_POLL_MS, SECONDS_RATE_MS, type SecondStats } from '@/lib/haproxy/stats-seconds';
 
+/** Was eine Kachel zeigt. Steht als `?wert=` in der Adresse der Statistik. */
+export type LiveMetric = 'anfragen' | 'menge' | 'antwortzeit' | 'verbindungen' | 'fehler';
+
 /**
  * Die Live-Kennzahlen des Reverse-Proxys, auf der Übersicht und oben auf der
  * Statistik-Seite. Eine Komponente für beide, damit dieselbe Zahl an beiden
@@ -40,13 +43,16 @@ import { mergeLive, SECONDS_POLL_MS, SECONDS_RATE_MS, type SecondStats } from '@
  */
 export default function LiveTraffic({
   scope,
-  href,
+  hrefFor,
+  onOpen,
   onRound,
 }: {
   /** Ein Dienst (Backend-Zeile). Leer: alle Frontends. */
   scope?: string;
-  /** Macht jede Kachel zu einem Link, auf der Übersicht zur Statistik. */
-  href?: string;
+  /** Macht jede Kachel zu einem Link dorthin, wo ihr Wert steht (Übersicht). */
+  hrefFor?: (metric: LiveMetric) => string;
+  /** Dasselbe auf der Seite, auf der er steht (Statistik). */
+  onOpen?: (metric: LiveMetric) => void;
   /** Eine neue Runde des Sammlers ist da. Nicht beim ersten Laden. */
   onRound?: (latestAt: string) => void;
 }) {
@@ -156,13 +162,14 @@ export default function LiveTraffic({
   const known = (value: number | null, format: (value: number) => string) =>
     value === null ? MISSING : format(value);
   const tone5xx = errorTone(current.share5xx);
+  const target = (metric: LiveMetric) => ({ href: hrefFor?.(metric), onOpen: onOpen && (() => onOpen(metric)) });
 
   return (
     <section className="live-kpis sys-block">
       {head}
       <div className="live-kpi-grid">
         <LiveKpi
-          href={href}
+          {...target('anfragen')}
           icon={<Activity size={16} strokeWidth={1.5} />}
           label={t('Anfragen pro Sekunde')}
           value={known(current.requestsPerSec, (v) => formatPerSecond(locale, v))}
@@ -171,7 +178,7 @@ export default function LiveTraffic({
           to={to}
         />
         <LiveKpi
-          href={href}
+          {...target('menge')}
           icon={<ArrowUpFromLine size={16} strokeWidth={1.5} />}
           label={t('Ausgehend, an die Besucher')}
           value={known(current.bytesOutPerSec, (v) => formatBytes(locale, v))}
@@ -182,7 +189,7 @@ export default function LiveTraffic({
           to={to}
         />
         <LiveKpi
-          href={href}
+          {...target('menge')}
           icon={<ArrowDownToLine size={16} strokeWidth={1.5} />}
           label={t('Eingehend, von den Besuchern')}
           value={known(current.bytesInPerSec, (v) => formatBytes(locale, v))}
@@ -193,7 +200,7 @@ export default function LiveTraffic({
           to={to}
         />
         <LiveKpi
-          href={href}
+          {...target('antwortzeit')}
           icon={<Timer size={16} strokeWidth={1.5} />}
           label={t('Ø Antwortzeit der Ziele')}
           value={known(current.responseMs, (v) => formatMs(locale, v))}
@@ -203,7 +210,7 @@ export default function LiveTraffic({
           to={to}
         />
         <LiveKpi
-          href={href}
+          {...target('verbindungen')}
           icon={<Users size={16} strokeWidth={1.5} />}
           label={t('Offene Verbindungen')}
           value={known(current.sessions, (v) => formatCount(locale, v))}
@@ -213,7 +220,7 @@ export default function LiveTraffic({
           to={to}
         />
         <LiveKpi
-          href={href}
+          {...target('fehler')}
           icon={<AlertTriangle size={16} strokeWidth={1.5} />}
           label={t('Serverfehler (5xx) in {minutes} Min. · 4xx: {share}', {
             minutes: LIVE_ERROR_MINUTES,
@@ -232,6 +239,7 @@ export default function LiveTraffic({
 
 function LiveKpi({
   href,
+  onOpen,
   icon,
   label,
   value,
@@ -243,6 +251,7 @@ function LiveKpi({
   to,
 }: {
   href?: string;
+  onOpen?: () => void;
   icon: ReactNode;
   label: string;
   /** Schon formatiert, `MISSING` für unbekannt. */
@@ -271,10 +280,17 @@ function LiveKpi({
       <Sparkline points={spark} from={from} to={to} tone={tone ?? line} />
     </>
   );
-  return href ? (
-    <Link href={href} className={className}>
+  if (href) {
+    return (
+      <Link href={href} className={className}>
+        {body}
+      </Link>
+    );
+  }
+  return onOpen ? (
+    <button type="button" className={className} onClick={onOpen}>
       {body}
-    </Link>
+    </button>
   ) : (
     <div className={className}>{body}</div>
   );

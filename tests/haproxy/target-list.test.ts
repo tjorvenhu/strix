@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import {
+  countTargets, matchesQuery, matchesState, sortTargets, targetRows, targetSections, type TargetRow,
+} from '@/components/reverse-proxy/targetList';
+import { scopePages, type ProxyRow } from '@/components/reverse-proxy/types';
+import { groupHref, targetHref } from '@/lib/haproxy/target-links';
+
+const service = (id: string, extra: object = {}) => ({
+  id,
+  scope: 'PUBLIC',
+  domains: [`${id}.example.org`],
+  servers: [{ name: 'server1', target: `${id}:80`, tls: 'off', weight: null }],
+  routes: [],
+  redirect: null,
+  balance: null,
+  sticky: false,
+  lockedDomains: [],
+  botCheck: false,
+  paused: false,
+  ...extra,
+});
+
+function proxy(extra: object = {}): ProxyRow {
+  return {
+    $id: 'local',
+    scopes: ['PUBLIC', 'INTERN'].map((name) => ({ name, slug: name.toLowerCase(), label: name, removable: true })),
+    services: [
+      service('strix', { scope: 'STRIX' }),
+      service('blog'),
+      service('app', { routes: [{ name: 'api', paths: ['/api'], servers: [{ target: 'app-api:9000' }] }] }),
+      service('kaputt', { scope: 'INTERN' }),
+      service('halb'),
+      service('pause', { paused: true, lockedDomains: ['pause.example.org'] }),
+      service('alt', { servers: [], redirect: { to: 'https://neu.example.org' } }),
+      service('neu'),
+      service('fremd', { scope: null }),
+    ],
+    streams: [{ id: 'tcp_22', scope: 'PUBLIC', port: 22, servers: [{ target: 'git:22' }], allowedSources: ['192.0.2.1'] }],
+    surface: { serviceId: 'strix', scope: 'STRIX' },
+    health: { blog: 'up', app: 'up', kaputt: 'down', halb: 'partial', pause: 'down', alt: 'down', tcp_22: 'up' },
+    botCheck: 'targets',
+    ...extra,
+  } as unknown as ProxyRow;
+}
+
+const ids = (rows: TargetRow[]) => rows.map((row) => row.id);
+
+describe('Zeilen der Liste „Ziele“', () => {
+  it('lässt das Ziel der Oberfläche und alles außerhalb einer Gruppe weg', () => {
+    expect(ids(targetRows(proxy(), null))).toEqual(['blog', 'app', 'kaputt', 'halb', 'pause', 'alt', 'neu', 'tcp_22']);
+  });
+
+  it('zählt pausierte, ungeprüfte und Weiterleitungen weder als erreichbar noch als gestört', () => {
+    expect(countTargets(targetRows(proxy(), null))).toEqual({ all: 8, up: 3, checked: 5, trouble: 2, down: 1, protected: 2 });
+  });
+
+  it('zählt die Bot-Prüfung für alle als Schutz, außer an einer Weiterleitung', () => {
+    expect(countTargets(targetRows(proxy({ botCheck: 'all' }), null)).protected).toBe(7);
+  });
+
+  it('zeigt zu jeder Kennzahl genau so viele Zeilen, wie sie nennt', () => {
+    const rows = targetRows(proxy(), null);
+    const counts = countTargets(rows);
+    for (const filter of ['all', 'up', 'trouble', 'protected'] as const) {
+      expect(rows.filter((row) => matchesState(row, filter))).toHaveLength(counts[filter]);
+    }
+  });
+
+  it('sucht in Domains, Adressen, Ports und Pfaden', () => {
+    const found = (query: string) => ids(targetRows(proxy(), null).filter((row) => matchesQuery(row, query)));
+    expect(found('BLOG')).toEqual(['blog']);
+    expect(found('app-api:9000')).toEqual(['app']);
+    expect(found('neu.example')).toEqual(['alt', 'neu']);
+    expect(found('22')).toEqual(['tcp_22']);
+  });
+});
+
+describe('Verkehr je Ziel', () => {
+  const backend = (requests: number, http5xx: number, ms: number) => ({
+    requests, http5xx, bytesKb: 10, responseTop: requests * ms, responseBottom: requests, hours: Array(24).fill(requests / 24),
+  });
+  const traffic = {
+    since: '2026-12-22T10:00:00.000Z',
+    backends: { blog: backend(100, 5, 50), app: backend(10, 0, 20), app_api: backend(900, 0, 120), halb: backend(1, 0, 1) },
+  };
+
+  it('zählt die Pfade eines Ziels mit und wiegt die Antwortzeit nach Anfragen', () => {
+    const app = targetRows(proxy(), traffic).find((row) => row.id === 'app');
+    expect(app?.traffic).toMatchObject({ requests: 910, responseMs: 119, errorShare: 0 });
+  });
+
+  it('kennt ohne Messung keine Null', () => {
+    expect(targetRows(proxy(), traffic).find((row) => row.id === 'neu')?.traffic).toBeNull();
+  });
+
+  it('stellt Gestörtes immer nach oben, dann das Größte, Unbekanntes ans Ende', () => {
+    const rows = targetRows(proxy(), traffic);
+    expect(ids(sortTargets(rows, 'name')).slice(0, 4)).toEqual(['halb', 'kaputt', 'alt', 'app']);
+    expect(ids(sortTargets(rows, 'requests')).slice(0, 4)).toEqual(['halb', 'kaputt', 'app', 'blog']);
+    expect(ids(sortTargets(rows, 'errors')).slice(2, 4)).toEqual(['blog', 'app']);
+    expect(ids(sortTargets(rows, 'name')).at(-1)).toBe('tcp_22');
+  });
+
+  it('teilt nur bei der Sortierung nach Gruppe', () => {
+    const one = proxy();
+    const rows = targetRows(one, traffic);
+    const groups = scopePages([one]);
+    expect(targetSections(rows, 'name', groups)).toHaveLength(1);
+    expect(targetSections(rows, 'group', groups).map(({ group, rows: part }) => [group?.scope, part.length])).toEqual([['PUBLIC', 7], ['INTERN', 1]]);
+  });
+});
+
+describe('Wege auf die Seite „Ziele“', () => {
+  it('nehmen eine Kennung wörtlich', () => {
+    expect(targetHref('a&b=c')).toBe('/reverse-proxy?dienst=a%26b%3Dc');
+    expect(groupHref('kunden-websites')).toBe('/reverse-proxy?gruppe=kunden-websites');
+  });
+});

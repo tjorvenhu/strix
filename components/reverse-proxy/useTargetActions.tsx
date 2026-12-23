@@ -42,8 +42,7 @@ export interface TargetActions {
 
 /**
  * Alles, was man mit einem Ziel tun kann, samt der Fenster dafür: anlegen, bearbeiten, duplizieren,
- * sperren, pausieren, entfernen. Die Liste „Ziele“ und die Seite einer Gruppe benutzen dasselbe, und
- * keine der beiden schickt jemanden dafür auf die andere.
+ * sperren, pausieren, entfernen. Liste und Karten benutzen dasselbe.
  *
  * `load` lädt die Liste der Seite still nach, sobald ein Vorgang fertig ist.
  */

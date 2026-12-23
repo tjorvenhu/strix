@@ -11,7 +11,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { SkeletonDetail } from '@/components/Skeleton';
 import AddressMoveWizard from '@/components/system/AddressMoveWizard';
 import { MOVE_STAGE_LABELS, moveOutcome } from '@/lib/address-move/rules';
-import { scopeSlug } from '@/lib/haproxy/config';
+import { targetHref } from '@/lib/haproxy/target-links';
 import type { ProxyRow } from '@/components/reverse-proxy/types';
 import { useT } from '@/lib/i18n/react';
 import EnterpriseCard from '@/components/system/EnterpriseCard';
@@ -63,9 +63,7 @@ export default function GeneralSettingsPage() {
       openRunningMove.current = false;
       const proxies = await apiFetch('/api/haproxy/services').then((r) => r.json()).catch(() => null);
       const surface = (proxies?.data as ProxyRow[] | undefined)?.[0]?.surface;
-      setSurfaceHref(
-        surface?.scope ? `/reverse-proxy/${scopeSlug(surface.scope)}?dienst=${encodeURIComponent(surface.serviceId)}` : null
-      );
+      setSurfaceHref(surface?.scope ? targetHref(surface.serviceId) : null);
       setError('');
     } catch {
       setError(t('Die Einstellungen konnten nicht geladen werden.'));

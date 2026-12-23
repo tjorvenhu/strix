@@ -1,5 +1,5 @@
 /**
- * Die eigenen Vorgänge einer Gruppenseite, solange sie laufen.
+ * Die eigenen Vorgänge der Seite „Ziele“, solange sie laufen.
  *
  * Eine Liste und nicht ein einzelner Lauf: wer drei Ziele kurz nacheinander
  * anlegt, startet drei Läufe, die hintereinander am Lock des Proxys warten

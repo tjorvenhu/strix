@@ -275,8 +275,8 @@ a { color: var(--accent); text-decoration: none; }
 
 /* Die Knopfleiste rechts im Seitenkopf.
  *
- * `flex-wrap`, weil sie wächst: auf der Gruppenseite stehen dort ein Suchfeld
- * mit 240px Mindestbreite, zwei Wähler und drei Knöpfe. Ohne Umbruch lief die
+ * `flex-wrap`, weil sie wächst: auf der Statistik stehen dort zwei breite Wähler und
+ * ein Knopf. Ohne Umbruch lief die
  * Zeile aus dem Fenster, und die Seite bekam eine waagerechte Bildlaufleiste —
  * die verschiebt dann den ganzen Inhalt darunter mit, nicht nur die Leiste.
  * `.page-header` bricht bereits um, das half aber nur zwischen Überschrift und
@@ -769,6 +769,9 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   background: var(--surface); box-shadow: var(--shadow-overlay);
   overflow: hidden;
 }
+
+/* Den Fokus bekommt das Fenster selbst beim Öffnen, ein Rahmen darum sagt nichts. */
+.modal-overlay > .sheet:focus-visible { outline: none; }
 
 .sheet__head { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; padding: 1.25rem 1.5rem 1rem; }
 

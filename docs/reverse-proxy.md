@@ -435,15 +435,15 @@ liest sie aus `haproxy.cfg`. Der Name im Marker ist die Kennung, Beschriftung
 und Adressteil werden daraus abgeleitet (`scopeLabel`/`scopeSlug`) und nirgends
 gespeichert — zwei Quellen für denselben Namen wären genau dann verschieden,
 wenn jemand in der Datei einen Block umbenennt. `INTERNE-TOOLS` heißt „Interne
-Tools" und liegt unter `/reverse-proxy/interne-tools`. Eine Tabelle mit eigenen
+Tools" und steht unter `/reverse-proxy?gruppe=interne-tools`. Eine Tabelle mit eigenen
 Schreibweisen gibt es nicht: eine Gruppe heißt so, wie sie im Marker steht.
 Aus `STRIX`, der Gruppe der Einrichtung, wird so „Strix". Der Adressteil ist klein.
 
 **Eine frische Installation hat keine Gruppe.** Die Grundkonfiguration
 (`base-config.ts`) bringt keine mit. Ohne Gruppe lässt sich kein Ziel anlegen, aber
 danach fragt die Oberfläche nicht: „Ziel anlegen“ legt die erste mit an
-(`NewTargetButton.tsx`, `STANDARD`). Karten, Spalte und Auswahl der Gruppen erscheinen
-erst, wenn jemand selbst eine angelegt hat (`visibleGroups`). `STANDARD` allein zählt
+(`NewTargetButton.tsx`, `STANDARD`). Von Gruppen spricht die Oberfläche
+erst, wenn jemand selbst eine angelegt hat (`visibleGroups`), auswählen lassen sie sich ab zwei. `STANDARD` allein zählt
 nicht, und die Gruppe der Oberfläche steht dort nie, solange nur deren Ziel darin liegt. Eine einzelne eigene Gruppe zählt: sie nur ab zwei zu zeigen,
 sah nach einem Update aus, als wäre sie weg.
 
@@ -514,7 +514,7 @@ Strix das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts
 - **In die Gruppe der Oberfläche legt niemand von Hand an**
   (`refuseSurfaceScopeEntry`): kein neues Ziel, keine TCP-Weiterleitung, kein
   Umzug hinein, auch nicht über Import, API oder MCP. Was schon darin liegt,
-  bleibt änderbar. Die Gruppenseite zeigt dort kein „Ziel anlegen“, und die
+  bleibt änderbar. „Ziel anlegen“ und die
   Dialoge bieten die Gruppe nicht an. Nur die Einrichtung legt dort an: sie ruft
   die Vorabprüfung ohne `SurfaceProtection` auf.
 - **Der Ausweg** steht in jeder Meldung: unter „Allgemein" die Adresse von Strix
@@ -549,14 +549,27 @@ in der Datenbank wäre eine zweite Quelle, die genau dann falsch ist, wenn jeman
 die Datei von Hand angefasst hat — also in dem Moment, in dem man sie am
 dringendsten braucht. Der Preis ist eine Probe je Aufruf (`probeProxy`: Datei
 lesen, Version, Zertifikate, Stats-Socket), deshalb
-pollt die Übersicht im 60-Sekunden-Takt und hat einen eigenen
-Aktualisieren-Knopf daneben.
+fragt die Seite nicht im Sekundentakt.
 
-Die **Gruppenseite** pollt dagegen alle 20 Sekunden, und zwar wegen der
-Healthcheck-Marke auf jeder Karte: die Konfiguration ändert sich nicht im
+Die Seite „Ziele“ pollt alle 20 Sekunden, und zwar wegen des
+Zustands an jedem Ziel: die Konfiguration ändert sich nicht im
 Minutentakt, ob ein Ziel antwortet, schon. Eine Farbe, die eine Minute alt sein
 darf, sagt über ein totes Backend nichts mehr — der Ausweg wäre F5, und den soll
 es nicht geben.
+
+**Eine Gruppe ist ein Filter und keine eigene Seite** (`?gruppe=<slug>`). Bis 0.11 hatte jede ihre
+Seite: wer ein Ziel suchte, musste die Gruppe kennen, und Liste und Gruppenseite konnten
+Verschiedenes. `[scope]/page.tsx` leitet alte Adressen weiter. Alle Wege zu einem Ziel nehmen
+`targetHref` (`lib/haproxy/target-links.ts`, `?dienst=<id>`), dafür muss niemand die Gruppe kennen.
+
+**Was über ein Ziel lief** (24 Stunden, `GET /api/haproxy/stats/targets`) zählt die Datenbank zusammen
+(`lib/db/metrics-query.ts`), nicht Strix: bei fünfzig Zielen wären es siebzigtausend Zeilen je Abfrage.
+Die Abschnitte der Pfade zählen beim Ziel mit (`trafficOf`), ein Ziel, dessen Verkehr über Pfade
+läuft, sähe sonst unbenutzt aus. Die Statistik eines Dienstes zeigt nur seinen eigenen Abschnitt.
+Antwortzeiten wiegen an beiden Stellen nach Anfragen.
+
+**Gezählt wird ehrlich** (`countTargets`): „5 von 7 geprüften“ nennt nur, was HAProxy wirklich prüft.
+Pausierte, ungeprüfte und Weiterleitungen sind weder erreichbar noch gestört.
 
 **Das Verfahren steht im Code und nicht als Shell-Skript neben HAProxy.** Was
 ein Skript tut, lässt sich nicht testen, sondern nur ausprobieren, und seine
@@ -767,8 +780,7 @@ Konfigurationstext nach.
   (`tests/haproxy/addons.test.ts` hält eine Datei aus der Preset-Zeit fest).
   Die interne API nimmt `preset` weiter an und übersetzt es in genau diese
   Zusätze (`readServiceInput`); ein ausdrücklich genannter Header gewinnt.
-  Gemeldet wird `preset` nirgends mehr, auch der Filter „Alle Presets" auf der
-  Gruppenseite ist weg.
+  Gemeldet wird `preset` nirgends mehr, auch der Filter „Alle Presets" ist weg.
   **Keine Vorschläge im Dialog.** Es gab eine Zeit lang Knöpfe, die feste
   Header einfügten (Nextcloud, `X-Frame-Options`, `X-Robots-Tag: noindex`).
   Sie gaben eine Auswahl vor, die zu den wenigsten Zielen passte. Header trägt
@@ -824,8 +836,7 @@ Zertifikatspfad, im Sperrpfad.
 Geteilt werden dafür die Marker-Blöcke: eine TCP-Weiterleitung liegt im
 **BACKENDS**-Teil ihrer Gruppe, dem einzigen der beiden, der außerhalb des
 Frontends liegt — ein `listen` innerhalb eines `frontend` wäre keine gültige
-Konfiguration. Sie steht deshalb auf derselben Gruppenseite, unter eigener
-Überschrift, und `scopeMarkers`/`scopeResolver` sind aus `config.ts` exportiert
+Konfiguration. Sie steht deshalb in derselben Liste, und `scopeMarkers`/`scopeResolver` sind aus `config.ts` exportiert
 statt hier ein zweites Mal geschrieben.
 
 - **Der Port ist die einzige Stelle, an der `haproxy -c` nicht reicht.** Die
@@ -1511,14 +1522,10 @@ dagegen nur hier**, also werden sie hier hochgeladen, ersetzt und entfernt
 Die Spalte, für die es die Seite gibt, ist „Benutzt von": leer heißt, das
 Zertifikat ist entweder von Hand ausgestellt oder von einem gelöschten Dienst
 übrig. Beides wäre sonst unsichtbar; automatisch aufgeräumt wird es nicht. Steht dort ein Dienst, ist sein Name der Weg zu ihm
-(`?dienst=<id>` auf der Gruppenseite öffnet den Bearbeiten-Dialog) — sonst müsste
-man die Gruppe raten, die Seite suchen und dort unter dreißig Karten die richtige
-finden. Der Adressteil kommt aus der Route und wird nicht in der Oberfläche
-gerechnet: `scopeSlug` ist die eine Stelle, die aus einem Marker-Namen einen Pfad
-macht. Aufgelöst wird der Link erst nach dem Laden und genau einmal — vorher ist
-„gibt es nicht" nicht dasselbe wie „noch nicht gelesen", und ohne das Flag ginge
-der Dialog nach jedem Poll-Takt wieder auf. Die Adresse wird danach aufgeräumt,
-sonst öffnet ein Reload denselben Dialog erneut.
+(`?dienst=<id>` unter „Ziele“ öffnet den Bearbeiten-Dialog). Aufgelöst wird der
+Link erst nach dem Laden: vorher ist „gibt es nicht" nicht dasselbe wie „noch nicht
+gelesen". Die Adresse wird vorher aufgeräumt, sonst öffnet ein Reload denselben
+Dialog erneut.
 
 **„Benutzt von" heißt: HAProxy liefert es diesem Ziel aus**
 (`certificateUse`, `servedCertificate` in `certs.ts`, `servedFiles` in
@@ -2344,8 +2351,17 @@ und daran hängt der ganze Aufbau der Seite.
 **Die Zahlen kommen aus HAProxy selbst.** `show stat` über denselben
 Stats-Socket, aus dem schon die Healthcheck-Marke kommt, liefert je Abschnitt
 Anfragen, Statusklassen, übertragene Bytes, Antwortzeiten, Fehler,
-Wiederholungen und die gleichzeitigen Sitzungen. Nichts davon wird geschätzt und
+Wiederholungen und die offenen Verbindungen. Nichts davon wird geschätzt und
 nichts aus einem Log gezählt.
+
+**Eine Kachel der Live-Werte führt dorthin, wo ihr Wert steht** (`?wert=`, `openMetric`), auch von der
+Übersicht aus: zum Diagramm, bei „Offene Verbindungen“ dazu ins Fenster, wer gerade verbunden ist.
+
+**Wer verbunden ist** (`lib/haproxy/connections.ts`), braucht zwei Quellen. `show sess` kennt nur
+Verbindungen, über die gerade eine Anfrage läuft, mit Ziel. Wartende (der Browser hält seine Verbindung
+noch Minuten offen) stehen nur in `ss`, dort ohne Ziel, und HTTP/3 fehlt dort, weil es UDP ist. Dieselbe
+Verbindung erkennt man an Adresse und Port des Besuchers. Zusammen ist es die Zahl der Kachel (`scur` der
+Frontends), geprüft gegen HAProxy 3.4. Eine leere Ausgabe von `ss` heißt unbekannt, das Fenster sagt es dann.
 
 **Das ist die zweite Stelle, die diese CSV liest**, und beide sind absichtlich
 verschieden breit: `parseStatsCsv` (`config.ts`) liest nur `status` je Server,
@@ -2742,7 +2758,7 @@ gehört (siehe [`betrieb.md`](betrieb.md)): eine Zeile in `haproxy_runs`, ein Ei
   nächsten Takt nicht in der Liste, und das sieht aus, als wäre nichts
   passiert.
 - **Es sind mehrere, nicht einer** (`components/reverse-proxy/pendingRuns.ts`,
-  getestet in `tests/haproxy/pending-runs.test.ts`). Die Gruppenseite hielt
+  getestet in `tests/haproxy/pending-runs.test.ts`). Die Seite hielt
   einmal ein einzelnes Feld für den laufenden Vorgang: wer drei Ziele kurz
   nacheinander anlegte, sah oben eine Platzhalterkarte statt drei, und nur der
   zuletzt gestartete Lauf bekam seine Meldung. Jetzt gilt: je laufendem Anlegen

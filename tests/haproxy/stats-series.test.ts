@@ -205,13 +205,13 @@ describe('foldInBackends', () => {
 });
 
 describe('sumUp', () => {
-  it('summiert Mengen und mittelt Mittelwerte', () => {
+  it('summiert Mengen und wiegt Antwortzeiten nach Anfragen', () => {
     const totals = sumUp([
       { at: 'a', requests: 100, responseMs: 40, sessionsCurrent: 2 },
       { at: 'b', requests: 200, responseMs: 60, sessionsCurrent: 4 },
     ]);
     expect(totals.requests).toBe(300);
-    expect(totals.responseMs).toBe(50);
+    expect(totals.responseMs).toBe(53);
     expect(totals.sessionsCurrent).toBe(3);
   });
 

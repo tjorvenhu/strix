@@ -43,8 +43,8 @@ export interface ProxyRow {
    *  sich nicht entfernen (`lib/haproxy/protected.ts`). `null`: es gibt keins. */
   surface: SurfaceTarget | null;
   /** Die TCP-Weiterleitungen derselben Datei: `listen`-Abschnitte in `mode tcp`.
-   *  Sie stehen in denselben Marker-Blöcken und deshalb auf denselben
-   *  Gruppenseiten wie die Dienste. */
+   *  Sie stehen in denselben Marker-Blöcken und deshalb in derselben
+   *  Liste wie die Dienste. */
   streams: HaproxyStream[];
   /** Die Gruppen, aus den Marker-Paaren der Datei gelesen. */
   scopes: HaproxyScopeInfo[];
@@ -64,24 +64,20 @@ export interface ProxyRow {
 }
 
 /**
- * Die Seiten, in die die Liste zerfällt: eine je Gruppe.
- *
- * Eine Seite je Gruppe statt aller Abschnitte untereinander: die Liste wächst
- * mit jedem Eintrag, und wer einen Dienst sucht, scrollte sonst an allen
- * anderen Gruppen vorbei. Die Aufteilung ist keine Erfindung der Oberfläche —
- * es sind die Marker-Blöcke der Konfiguration.
+ * Die Gruppen, nach denen sich die Liste „Ziele“ filtern lässt. Die Aufteilung ist
+ * keine Erfindung der Oberfläche — es sind die Marker-Blöcke der Konfiguration.
  *
  * Sie ist nicht aufgezählt: welche es gibt, sagt die Datei. Eine feste Liste
  * hier wäre die zweite Quelle daneben, und eine neue Gruppe bräuchte einen
  * Commit. Eine frische Installation hat keine.
  *
- * Für alles außerhalb der Marker gibt es keine Gruppe und keine Seite: das
+ * Für alles außerhalb der Marker gibt es keine Gruppe: das
  * sind Einträge, die dieses Werkzeug ohnehin nicht anfasst. Dass es sie gibt,
  * bleibt trotzdem sichtbar (`unmanagedCount`) — ein Dienst, der nirgends
  * auftaucht, ist der Grund, aus dem später eine Domain doppelt vergeben wird.
  */
 export interface ScopePage {
-  /** Der Teil in der Adresse: /reverse-proxy/<slug>. */
+  /** Der Teil in der Adresse: /reverse-proxy?gruppe=<slug>. */
   slug: string;
   /** Der Name im Marker. */
   scope: HaproxyScope;

@@ -73,6 +73,7 @@ export function TargetCard({
   destinations,
   emptyText,
   badges,
+  footer,
   pending = null,
   fresh = false,
   onOpen,
@@ -86,6 +87,8 @@ export function TargetCard({
   destinations: Destination[];
   emptyText: string;
   badges: TargetBadge[];
+  /** Eine Zeile unter den Marken, etwa was zuletzt darüber lief. */
+  footer?: ReactNode;
   /** Was gerade geschieht. Bis das durch ist, zeigt die Karte noch den alten Stand. */
   pending?: string | null;
   /** Eben angelegt oder geändert: der Rand leuchtet einmal auf. */
@@ -151,6 +154,7 @@ export function TargetCard({
           badges.map((badge) => <Badge key={badge.key} badge={badge} />)
         )}
       </div>
+      {footer}
     </article>
   );
 }

@@ -6,6 +6,7 @@ import { probeProxy } from '@/lib/haproxy/provision';
 import { surfaceTarget } from '@/lib/haproxy/protected';
 import { getSettings } from '@/lib/settings';
 import { findScope, parseScopes, type HaproxyScopeInfo } from '@/lib/haproxy/config';
+import { targetHref } from '@/lib/haproxy/target-links';
 import {
   SEARCH_MIN_LENGTH,
   searchRows,
@@ -58,11 +59,8 @@ export async function GET(request: Request) {
         return {
           title: service.domains[0] ?? service.id,
           subtitle: scope?.label ?? '',
-          // `?dienst=` öffnet auf der Seite der Gruppe den Dialog dieses Eintrags. Das Ziel, über das
-          // Strix selbst erreichbar ist, wird unter „Allgemein“ geändert.
-          href: service.id === surface?.serviceId ? '/system' : scope
-            ? `/reverse-proxy/${scope.slug}?dienst=${encodeURIComponent(service.id)}`
-            : '/reverse-proxy',
+          // Das Ziel, über das Strix selbst erreichbar ist, wird unter „Allgemein“ geändert.
+          href: service.id === surface?.serviceId ? '/system' : scope ? targetHref(service.id) : '/reverse-proxy',
         };
       }
     );
@@ -76,7 +74,7 @@ export async function GET(request: Request) {
         return {
           title: stream.port === null ? stream.id : `Port ${stream.port}`,
           subtitle: [stream.id, scope?.label].filter(Boolean).join(' · '),
-          href: scope ? `/reverse-proxy/${scope.slug}` : '/reverse-proxy',
+          href: scope ? targetHref(stream.id) : '/reverse-proxy',
         };
       }
     );

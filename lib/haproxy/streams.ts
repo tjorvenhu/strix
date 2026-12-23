@@ -20,7 +20,7 @@
  * Die Marker-Blöcke. Eine TCP-Weiterleitung liegt im BACKENDS-Teil ihrer
  * Gruppe — dem einzigen der beiden, der außerhalb des Frontends liegt, und ein
  * `listen` innerhalb eines `frontend` wäre keine gültige Konfiguration. Sie
- * erscheint deshalb auf derselben Gruppenseite wie die Dienste, und
+ * erscheint deshalb in derselben Liste wie die Dienste, und
  * `scopeMarkers`/`scopeResolver` kommen aus `config.ts` statt hier noch einmal
  * dazustehen.
  *

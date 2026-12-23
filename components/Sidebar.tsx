@@ -126,8 +126,8 @@ export const NAV_PAGES: { title: string; subtitle?: string; href: string; featur
  *
  * Der längste passende Eintrag gewinnt, über alle Bereiche hinweg:
  * `/reverse-proxy/api` gehört zu „API und MCP" und nicht zu „Ziele", obwohl
- * `/reverse-proxy` ein Präfix davon ist. Die Seite einer Gruppe
- * (`/reverse-proxy/<gruppe>`) hat keinen eigenen Eintrag und fällt auf „Ziele".
+ * `/reverse-proxy` ein Präfix davon ist. Was keinen eigenen Eintrag hat (der Import),
+ * fällt auf „Ziele".
  */
 export function activeArea(pathname: string): string | null {
   let best: NavItem | null = null;

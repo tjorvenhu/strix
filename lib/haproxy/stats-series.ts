@@ -226,8 +226,13 @@ function add(a: number | null | undefined, b: number | null | undefined): number
 }
 
 
-/** Die Summe über den ganzen Zeitraum. `null` bleibt `null`: eine Summe aus
- *  lauter Unbekanntem ist keine Null. */
+/**
+ * Die Summe über den ganzen Zeitraum. `null` bleibt `null`: eine Summe aus
+ * lauter Unbekanntem ist keine Null.
+ *
+ * Antwortzeiten wiegen auch hier nach Anfragen: eine Stunde mit drei zählte sonst so viel wie eine
+ * mit zehntausend, und die Liste „Ziele“ (`target-traffic.ts`) nennte eine andere Zahl.
+ */
 export function sumUp(series: Point[]): Record<string, number | null> {
   const out: Record<string, number | null> = {};
   const known = (field: MetricField) =>
@@ -237,10 +242,22 @@ export function sumUp(series: Point[]): Record<string, number | null> {
     const values = known(field);
     out[field] = values.length === 0 ? null : values.reduce((a, b) => a + b, 0);
   }
-  for (const field of [...GAUGE, ...WEIGHTED]) {
+  for (const field of GAUGE) {
     const values = known(field);
     out[field] =
       values.length === 0 ? null : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+  }
+  for (const field of WEIGHTED) {
+    let top = 0;
+    let bottom = 0;
+    for (const point of series) {
+      const value = point[field];
+      if (typeof value !== 'number') continue;
+      const weight = point.requests ?? 1;
+      top += value * weight;
+      bottom += weight;
+    }
+    out[field] = bottom > 0 ? Math.round(top / bottom) : null;
   }
   return out;
 }

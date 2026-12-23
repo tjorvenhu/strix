@@ -10,6 +10,4 @@ export {
   SkeletonKpis,
   SkeletonRows,
   SkeletonTable,
-  SkeletonTargets,
-  SkeletonTitle,
 } from '@/ui/tool/Skeleton';

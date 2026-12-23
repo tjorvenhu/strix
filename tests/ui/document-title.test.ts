@@ -26,7 +26,7 @@ describe('documentTitle', () => {
 
   it('zählt Unterseiten zu ihrem Eintrag', () => {
     expect(documentTitle('/dns/zone_123')).toBe('DNS · Strix');
-    // Die Seite einer Gruppe hat keinen eigenen Eintrag.
+    // Die alte Adresse einer Gruppe hat keinen eigenen Eintrag.
     expect(documentTitle('/reverse-proxy/kunden-websites')).toBe('Ziele · Strix');
   });
 

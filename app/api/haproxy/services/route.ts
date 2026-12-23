@@ -95,7 +95,7 @@ interface ProxyRow {
    * Die TCP-Weiterleitungen derselben Datei.
    *
    * Hier und nicht in einer eigenen GET-Route: es ist dieselbe `haproxy.cfg`
-   * und dieselbe Runde Kommandos. Eine zweite Route hieße, die Gruppenseite müsste
+   * und dieselbe Runde Kommandos. Eine zweite Route hieße, die Seite müsste
    * zweimal fragen, um eine Liste zu zeigen — und ihre beiden Hälften wären ab
    * dann verschieden alt. Geschrieben wird getrennt (`/api/haproxy/streams`),
    * weil sich dort die Vorgänge unterscheiden.

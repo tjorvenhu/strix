@@ -21,7 +21,8 @@ import CountryFlag from '@/components/CountryFlag';
 import { countryName } from '@/lib/country-flags';
 import MetricChart, { ChartCard } from '@/components/systems/MetricChart';
 import { seriesColor } from '@/lib/systems/series';
-import LiveTraffic from '@/components/reverse-proxy/LiveTraffic';
+import ConnectionsSheet from '@/components/reverse-proxy/ConnectionsSheet';
+import LiveTraffic, { type LiveMetric } from '@/components/reverse-proxy/LiveTraffic';
 import TrafficSheet, { type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
 import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import { statusColor, statusName, type Dimension } from '@/lib/haproxy/traffic-detail';
@@ -154,6 +155,9 @@ interface TrafficResponse {
  */
 const TRAFFIC_POLL_MS = 120_000;
 
+const METRICS: readonly LiveMetric[] = ['anfragen', 'menge', 'antwortzeit', 'verbindungen', 'fehler'];
+const isMetric = (value: string): value is LiveMetric => (METRICS as readonly string[]).includes(value);
+
 const RANGES = [
   { value: '6', label: msgid('Letzte 6 Stunden') },
   { value: '24', label: msgid('Letzte 24 Stunden') },
@@ -187,9 +191,9 @@ const TIMING_SERIES = seriesPerLocale([
 /** Eine einzelne Reihe fängt bei der ersten Farbe an, wie jede andere
  *  Einzelreihe im Werkzeug. Sie stand auf `seriesColor(4)` und war damit rosa —
  *  neben Diagrammen, in denen Rottöne die Fehler sind, liest sich das als
- *  Warnung, und gleichzeitige Sitzungen sind keine. */
+ *  Warnung, und offene Verbindungen sind keine. */
 const SESSION_SERIES = seriesPerLocale([
-  { key: 'sessionsCurrent', name: msgid('Gleichzeitige Sitzungen'), color: seriesColor(0) },
+  { key: 'sessionsCurrent', name: msgid('Offene Verbindungen'), color: seriesColor(0) },
 ]);
 
 const PROBLEM_SERIES = seriesPerLocale([
@@ -208,7 +212,7 @@ const REQUEST_SERIES = seriesPerLocale([
 
 /**
  * `useSearchParams` verlangt eine Suspense-Grenze, sonst scheitert der Build an
- * dieser Seite. Dieselbe Hülle wie auf der Gruppenseite, aus demselben Grund.
+ * dieser Seite. Dieselbe Hülle wie auf der Seite „Ziele“.
  */
 export default function ReverseProxyStatsPage() {
   return (
@@ -267,6 +271,34 @@ function StatsView() {
   /** Das Fenster mit den Einzelheiten. `null`: zu. */
   const [opening, setOpening] = useState<TrafficOpening | null>(null);
   const closeSheet = useCallback(() => setOpening(null), []);
+  /** Das Fenster mit den offenen Verbindungen. Es bleibt gemerkt, während eine Adresse daraus offen ist. */
+  const [connections, setConnections] = useState(false);
+  /** Das Diagramm, auf das gerade eine Kachel zeigte. */
+  const [pointed, setPointed] = useState<LiveMetric | null>(null);
+
+  /**
+   * Eine Kachel führt dorthin, wo ihr Wert steht: zum Verlauf, bei den Verbindungen dazu gleich zu
+   * denen, die gerade offen sind, bei den Fehlern zu den Statuscodes.
+   */
+  const openMetric = useCallback((metric: LiveMetric) => {
+    const place = metric === 'fehler' ? 'anfragen' : metric;
+    setPointed(place);
+    document.getElementById(`wert-${place}`)?.scrollIntoView({ block: 'center' });
+    if (metric === 'verbindungen') setConnections(true);
+    if (metric === 'fehler') setOpening({ tab: 'status' });
+  }, []);
+
+  /** `?wert=`: von einer Kachel der Übersicht. Erst wenn die Diagramme stehen, sonst gibt es nichts, wohin. */
+  const wanted = searchParams.get('wert');
+  useEffect(() => {
+    if (!wanted || loading) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('wert');
+    window.history.replaceState(null, '', url);
+    if (isMetric(wanted)) openMetric(wanted);
+  }, [wanted, loading, openMetric]);
+
+  const chart = (metric: LiveMetric) => ({ id: `wert-${metric}`, className: pointed === metric ? 'is-pointed' : undefined });
 
   /* ── Die Zeitreihe ── */
 
@@ -470,7 +502,7 @@ function StatsView() {
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
       {/* Neu eingehängt je Dienst: sonst meldete der Wechsel eine „neue Runde". */}
-      <LiveTraffic key={scope} scope={scope || undefined} onRound={onRound} />
+      <LiveTraffic key={scope} scope={scope || undefined} onOpen={openMetric} onRound={onRound} />
 
       {loading ? (
         <>
@@ -496,7 +528,7 @@ function StatsView() {
               <Timer size={16} style={{ flexShrink: 0 }} />
               <span>
                 <strong>{t('Die Zeitreihe fängt gerade erst an.')}</strong>{' '}
-                {t('HAProxy liefert Zählerstände seit dem Start seines Prozesses, kein Fenster. Ein Balken ist immer die Differenz zweier Proben. Die gleichzeitigen Sitzungen stehen deshalb schon da, Anfragen, Statuscodes und übertragene Menge ab der zweiten Runde. Erfasst wird jede Minute.')}
+                {t('HAProxy liefert Zählerstände seit dem Start seines Prozesses, kein Fenster. Ein Balken ist immer die Differenz zweier Proben. Die offenen Verbindungen stehen deshalb schon da, Anfragen, Statuscodes und übertragene Menge ab der zweiten Runde. Erfasst wird jede Minute.')}
               </span>
             </div>
           )}
@@ -601,6 +633,7 @@ function StatsView() {
               was man liest. Deckend und massiv ist nur der Stapel.
             */}
             <ChartCard
+              {...chart('anfragen')}
               title={t('Anfragen nach Statusklasse')}
               subtitle={t(
                 'Summe je {minutes} Minuten, je Klasse eine Linie. Das Gesamtaufkommen steht als Kennzahl oben.',
@@ -618,6 +651,7 @@ function StatsView() {
             </ChartCard>
 
             <ChartCard
+              {...chart('menge')}
               title={t('Übertragene Menge')}
               subtitle={t(
                 'Aus Sicht des Proxys: ausgehend ist, was an die Besucher ging. Zwei Richtungen, deshalb zwei Linien und kein Stapel: ihre Summe bedeutet nichts.'
@@ -633,6 +667,7 @@ function StatsView() {
             </ChartCard>
 
             <ChartCard
+              {...chart('antwortzeit')}
               title={t('Antwortzeiten')}
               subtitle={
                 scope
@@ -652,7 +687,13 @@ function StatsView() {
             </ChartCard>
 
             <ChartCard
-              title={t('Gleichzeitige Sitzungen')}
+              {...chart('verbindungen')}
+              title={t('Offene Verbindungen')}
+              action={
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConnections(true)}>
+                  {t('Wer ist verbunden?')}
+                </button>
+              }
               subtitle={t('Momentanwert zum Zeitpunkt jeder Probe, nicht der Höchstwert dazwischen.')}
             >
               <MetricChart
@@ -735,6 +776,14 @@ function StatsView() {
         </>
       )}
 
+      {connections && !opening && (
+        <ConnectionsSheet
+          nameOf={nameOf}
+          scope={scope}
+          onAddress={(ip) => setOpening({ tab: 'ip', pin: { dim: 'ip', value: ip } })}
+          onClose={() => setConnections(false)}
+        />
+      )}
       {opening && <TrafficSheet nameOf={nameOf} scope={scope} opening={opening} onClose={closeSheet} />}
     </>
   );

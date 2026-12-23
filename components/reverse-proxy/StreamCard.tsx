@@ -1,10 +1,12 @@
 'use client';
 
-import { EyeOff, Scale, ShieldAlert, ShieldOff } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { EyeOff, Scale } from 'lucide-react';
 import type { ServiceHealth } from '@/lib/haproxy/config';
 import { STREAM_BALANCE_LABELS, type HaproxyStream } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
 import { HEALTH_BADGES, TargetCard, type TargetBadge } from './TargetCard';
+import { streamSourceBadge } from './serviceBadges';
 import { StreamMenu, type StreamMenuActions } from './TargetMenu';
 
 interface Props extends StreamMenuActions {
@@ -13,20 +15,17 @@ interface Props extends StreamMenuActions {
   pendingKind?: 'write' | 'delete';
   fresh?: boolean;
   health: ServiceHealth;
+  footer?: ReactNode;
 }
 
-/**
- * Eine TCP-Weiterleitung, in derselben Karte wie ein Ziel mit Domain.
- *
- * Die auffälligste Marke ist die offene: hinter einem durchgereichten Port liegt kein
- * Zertifikat und womöglich keine Anmeldung. Ohne Absenderliste ist sie deshalb rot.
- */
+/** Eine TCP-Weiterleitung, in derselben Karte wie ein Ziel mit Domain. */
 export default function StreamCard({
   stream,
   pendingPhase,
   pendingKind = 'write',
   fresh = false,
   health,
+  footer,
   ...actions
 }: Props) {
   const { t } = useT();
@@ -37,28 +36,7 @@ export default function StreamCard({
   const state = HEALTH_BADGES[health];
   const badges: TargetBadge[] = [
     { key: 'health', label: t(state.label), icon: <span className="dot" />, tone: state.tone, tooltip: t(state.tooltip) },
-    stream.allowedSources.length === 0
-      ? {
-          key: 'open',
-          tone: 'danger',
-          icon: <ShieldOff size={12} />,
-          label: t('Von überall'),
-          tooltip: t(
-            'Keine Absenderliste: der Port nimmt Verbindungen von jeder Adresse an. Was dahinter liegt, ist die einzige Prüfung, die noch stattfindet.'
-          ),
-        }
-      : {
-          key: 'limited',
-          tone: 'warning',
-          icon: <ShieldAlert size={12} />,
-          label:
-            stream.allowedSources.length === 1
-              ? stream.allowedSources[0]
-              : t('{count} Absender', { count: stream.allowedSources.length }),
-          tooltip: t('Nur erreichbar von {addresses}. Alles andere wird abgewiesen, bevor ein Byte gelesen wird.', {
-            addresses: stream.allowedSources.join(', '),
-          }),
-        },
+    streamSourceBadge(stream, t),
     ...(stream.balance
       ? [{
           key: 'balance',
@@ -81,6 +59,7 @@ export default function StreamCard({
       destinations={stream.servers.map((server) => ({ key: server.name, address: server.target }))}
       emptyText={t('kein Ziel eingetragen')}
       badges={badges}
+      footer={footer}
       pending={phase !== null && pendingKind === 'delete' ? t('Wird entfernt · {phase}', { phase }) : phase}
       fresh={fresh}
       onOpen={actions.onEdit}

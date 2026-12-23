@@ -178,6 +178,10 @@
 .is-fresh { animation: fresh 1.8s var(--shell-ease); }
 @keyframes fresh { 0% { border-color: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 30%, transparent); } }
 
+/* Eine Kachel hat auf dieses Diagramm gezeigt. */
+.viz-card.is-pointed { animation: pointed 2.4s var(--shell-ease); }
+@keyframes pointed { 0%, 40% { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } }
+
 /* Dasselbe an einer Zeile: sie hat keinen eigenen Rand, also leuchtet die Fläche. */
 .is-fresh-row > td { animation: fresh-row 1.8s var(--shell-ease); }
 @keyframes fresh-row { 0% { background-color: color-mix(in srgb, var(--success) 22%, transparent); } }

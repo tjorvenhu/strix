@@ -32,11 +32,6 @@ const times = (count: number, render: (index: number) => ReactNode) => Array.fro
 const WIDTHS = ['62%', '48%', '70%', '55%', '44%', '66%'];
 const wide = (index: number) => WIDTHS[index % WIDTHS.length];
 
-/** Die Überschrift einer Unterseite, deren Name aus den Daten kommt. So hoch wie `.page-title`. */
-export function SkeletonTitle({ width = 220 }: { width?: number | string }) {
-  return <Skeleton width={width} height={32} radius={8} />;
-}
-
 /** Der Platz eines Knopfs, der erst mit den Daten kommt. */
 export function SkeletonButton({ width = 129 }: { width?: number }) {
   return <Skeleton width={width} height="var(--control-height)" radius="var(--radius)" />;
@@ -68,24 +63,6 @@ export function SkeletonCards({ count = 3, actions = 3, size }: { count?: number
           </div>
         ))}
       </EntityGrid>
-    </div>
-  );
-}
-
-/** Karten von Zielen (`TargetCard`): Name, wohin es geht, Marken. */
-export function SkeletonTargets({ count = 6 }: { count?: number }) {
-  return (
-    <div className="entity-grid" aria-busy="true">
-      {times(count, (index) => (
-        <div key={index} className="target-card skeleton-target">
-          <Skeleton width={wide(index)} height={16} />
-          <Skeleton width="42%" height={12} />
-          <div className="skeleton-line">
-            <Skeleton width={88} height={22} radius="var(--radius-sm)" />
-            {index % 2 === 0 && <Skeleton width={72} height={22} radius="var(--radius-sm)" />}
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

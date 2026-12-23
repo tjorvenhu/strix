@@ -1,11 +1,12 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { backendCaName, type BackendTls, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { useT } from '@/lib/i18n/react';
 import type { Translator } from '@/lib/i18n/translate';
 import { TargetCard } from './TargetCard';
 import { ServiceMenu, type ServiceMenuActions } from './TargetMenu';
-import { extraBadges, healthBadge, protectionBadges } from './serviceBadges';
+import { extraBadges, healthBadge, protectionBadges, readOnlyHint } from './serviceBadges';
 import type { ProxyRow } from './types';
 
 interface Props extends ServiceMenuActions {
@@ -19,6 +20,7 @@ interface Props extends ServiceMenuActions {
   fresh?: boolean;
   /** Was HAProxys eigener Healthcheck über die Ziele sagt. */
   health: ServiceHealth;
+  footer?: ReactNode;
 }
 
 /** Der Satz zum Schloss vor einer Adresse: ob und wogegen HAProxy das Zertifikat prüft. */
@@ -42,6 +44,7 @@ export default function ServiceCard({
   pendingKind = 'write',
   fresh = false,
   health,
+  footer,
   ...actions
 }: Props) {
   const translator = useT();
@@ -53,10 +56,7 @@ export default function ServiceCard({
         ? t('Wird entfernt · {phase}', { phase })
         : phase
       : null;
-  const readOnlyReason =
-    service.extras.length > 0
-      ? t('Nicht abgebildet: {extras}', { extras: service.extras.join(' · ') })
-      : t('Von Hand geändert, deshalb hier nicht zu bearbeiten');
+  const readOnlyReason = readOnlyHint(service, t);
   const surface = proxy.surface?.serviceId === service.id;
   const [name = service.id, ...more] = service.domains;
 
@@ -80,6 +80,7 @@ export default function ServiceCard({
         ...protectionBadges(service, proxy, translator),
         ...extraBadges(service, proxy, readOnlyReason, t),
       ]}
+      footer={footer}
       pending={pending}
       fresh={fresh}
       onOpen={actions.onEdit}

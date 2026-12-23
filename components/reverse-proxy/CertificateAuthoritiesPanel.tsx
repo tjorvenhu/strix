@@ -16,6 +16,7 @@ import { InfoHint } from '@/ui/primitives/InfoHint';
 import { subscribeRunFinished } from '@/components/runs/runs';
 import { MISSING, formatDate } from '@/lib/i18n';
 import { useTargetNames } from './useTargetNames';
+import { targetHref } from '@/lib/haproxy/target-links';
 import { useT } from '@/lib/i18n/react';
 import CertificateAuthorityDialog, { type AuthorityBody } from './CertificateAuthorityDialog';
 // Nur Typen: die Datei dahinter erreicht `lib/ssh`.
@@ -157,7 +158,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
       ca.usedBy.map((user, index) => (
         // Das Komma hängt am Namen davor: so beginnt nach einem Umbruch keine Zeile mit ihm.
         <span key={user.id}>
-          {user.slug ? <Link href={`/reverse-proxy/${user.slug}?dienst=${encodeURIComponent(user.id)}`}>{nameOf(user.id)}</Link> : nameOf(user.id)}
+          {user.slug ? <Link href={targetHref(user.id)}>{nameOf(user.id)}</Link> : nameOf(user.id)}
           {index < ca.usedBy.length - 1 && ', '}
         </span>
       ))

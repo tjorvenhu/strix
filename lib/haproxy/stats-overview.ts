@@ -10,9 +10,11 @@
  */
 
 import { OLD_NAMES } from '@/bin/legacy-name.mjs';
+import { readBackendSlots } from '../db/metrics-query';
 import { readHaproxyMetrics } from './stats-collect';
 import { proxyServers } from './internal';
 import { bucketMs, bucketise, foldInBackends, sumUp, type Point } from './stats-series';
+import { foldSlots, TARGET_TRAFFIC_HOURS, type TargetTrafficView } from './target-traffic';
 import { liveStats, LIVE_WINDOW_MINUTES, type LiveStats } from './stats-live';
 
 /** Abschnitte, die Strix selbst braucht und die kein Ziel sind. Auch unter früheren Namen: die Zahlen bleiben 14 Tage. */
@@ -119,4 +121,10 @@ export async function readLiveStats(options: { scope?: string } = {}): Promise<L
     options.scope ? { since, kind: 'backend', scope: options.scope } : { since }
   );
   return liveStats(rows, now, options.scope);
+}
+
+/** Der Verkehr der letzten 24 Stunden je Abschnitt, für die Liste „Ziele“. */
+export async function readTargetTraffic(): Promise<TargetTrafficView> {
+  const since = new Date(Date.now() - TARGET_TRAFFIC_HOURS * 3_600_000).toISOString();
+  return { since, backends: foldSlots(await readBackendSlots(since, 3600)) };
 }

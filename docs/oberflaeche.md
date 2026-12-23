@@ -48,8 +48,15 @@ sie nur.
   geht, alle Marken. Die Karte ist der Knopf zum Bearbeiten, alles andere steht im Menü.
   Keine Marke fällt in ein „+1". Liste und Karte nehmen dieselben Marken
   (`serviceBadges.tsx`), auch für das, was für alle Ziele gilt (Bot-Prüfung).
+- **Die Liste der Ziele** (`TargetTable.tsx`) zeigt je Ziel zwei Zeilen und rechts, was darüber lief.
+  Der Zustand ist ein Punkt, ein Wort steht nur daneben, wenn etwas nicht stimmt: achtmal
+  „Erreichbar" in Grün übertönt den einen Ausfall. Gestörtes steht immer oben, egal wonach sortiert ist.
+  Eine Spalte, die in jeder Zeile dasselbe sagt, gibt es nicht.
 - **Volle Farbflächen tragen `--primary-fg`**, nie Weiß: im Dunkeln sind sie
   hell, und die Schrift darauf ist dunkel.
+- **Eine Kennzahl, die Einträge derselben Seite zählt, ist ihr Filter** (`TargetSummary.tsx`): der Klick
+  zeigt genau so viele, wie sie nennt, der zweite wieder alle. Der Rahmen (`is-active`) heißt, dass
+  gerade etwas ausgeblendet ist. Führt sie auf eine andere Seite, dann zu ihrem Wert, nicht nur dorthin.
 - **Eine Kennzahl** (`.kpi`) zeigt oben die Beschriftung, rechts leise das
   Symbol, darunter die Zahl. Statusklassen haben überall dieselbe Farbe
   (`--viz-2xx` bis `--viz-5xx`).
@@ -210,8 +217,8 @@ Einträgen.
   stünde (`empty-state`), mit dem Satz, was zu tun ist. Kein grauer Hinweis
   unter einer leeren Tabelle.
 - **Eine einzelne Karte bleibt eine Karte** (`.entity-grid`, `auto-fill`) und wird kein Streifen
-  über die ganze Seite. Was nur ein Name und eine Zahl ist, braucht keine Karte: die
-  Gruppen unter „Ziele“ sind eine Reihe kleiner Knöpfe (`.group-chips`).
+  über die ganze Seite. Was nur ein Name und eine Zahl ist, braucht keine Karte: eine
+  Gruppe unter „Ziele“ ist ein Filter (`?gruppe=`), keine Karte und keine eigene Seite.
 - **Raster brechen nach der Breite um**, bis zu einer Spalte. Kennzahlen
   stehen in vollen Reihen: acht als vier, zwei, eine (`.strix-kpis-8`), fünf
   als drei und zwei (`.strix-kpis-5`). Nie eine einzelne Kachel allein neben

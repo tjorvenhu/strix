@@ -93,7 +93,8 @@ export function textExpression(field: string): string {
   return `((data->>'${fieldName(field)}') collate "C")`;
 }
 
-function numberExpression(field: string): string {
+/** Ein Feld als Zahl, NULL für alles andere. */
+export function numberExpression(field: string): string {
   const name = fieldName(field);
   return `(case when jsonb_typeof(data->'${name}') = 'number' then (data->>'${name}')::numeric end)`;
 }

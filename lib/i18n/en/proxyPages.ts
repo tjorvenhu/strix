@@ -19,8 +19,6 @@ export const proxyPages: Dictionary = {
   'Dienste': 'Services',
   '{count} Ziel': '{count} target',
   '{count} Ziele': '{count} targets',
-  '{count} TCP-Port': '{count} TCP port',
-  '{count} TCP-Ports': '{count} TCP ports',
   'keine': 'none',
 
   // Übersicht (`page.tsx`)
@@ -31,9 +29,6 @@ export const proxyPages: Dictionary = {
   'HAProxy nicht gefunden': 'HAProxy not found',
   'Diese Seite liest die Konfiguration unter {path}. Ob HAProxy läuft, steht in der {overview}.':
     'This page reads the configuration at {path}. The {overview} shows whether HAProxy is running.',
-  'Wird angelegt…': 'Creating…',
-  'Wird entfernt…': 'Removing…',
-  'noch keiner': 'none yet',
   'Ein Eintrag steht außerhalb der verwalteten Blöcke und gehört damit zu keiner Gruppe. Er wird hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es ihn gibt: seine Domains sind vergeben.':
     'One entry is outside the managed blocks and therefore belongs to no group. It is not shown or touched here. What matters is that it exists: its domains are taken.',
   '{count} Einträge stehen außerhalb der verwalteten Blöcke und gehören damit zu keiner Gruppe. Sie werden hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es sie gibt: ihre Domains sind vergeben.':
@@ -42,9 +37,8 @@ export const proxyPages: Dictionary = {
   'Nur a-z, 0-9, _ und -. Lässt sich danach nicht umbenennen.':
     'Only a-z, 0-9, _ and -. Cannot be renamed afterwards.',
 
-  // Gruppenseite (`[scope]/page.tsx`)
+  // Seite „Ziele“, Handlungen an einem Ziel
   'Eintrag nicht gefunden': 'Entry not found',
-  '„{id}“ steht nicht (mehr) in dieser Gruppe.': '“{id}” is not (or no longer) in this group.',
   'Sperre von „{id}“ lösen': 'Unlock “{id}”',
   '„{id}“ mit Passwort sperren': 'Lock “{id}” with a password',
   '„{id}“ auf Admin-IPs sperren': 'Lock “{id}” to admin IPs',
@@ -67,20 +61,9 @@ export const proxyPages: Dictionary = {
     'The group is empty, so nothing goes offline.',
   'Die Gruppe konnte nicht entfernt werden.': 'The group could not be removed.',
   'Gruppe nicht gefunden': 'Group not found',
-  'Diese Gruppe gibt es nicht': 'This group does not exist',
-  'Die Gruppe {slug} gibt es nicht mehr, oder die Konfiguration ließ sich nicht lesen. Der Zustand von HAProxy steht in der {overview}.':
-    'The group {slug} no longer exists, or the configuration could not be read. The {overview} shows the state of HAProxy.',
-  'Strix ist über ein Ziel dieser Gruppe erreichbar ({url})': 'Strix is reachable through a target in this group ({url})',
-  'Ziele suchen…': 'Search targets…',
-  'Ziele suchen': 'Search targets',
   'Suche leeren': 'Clear search',
   'Alle Typen': 'All types',
   'Nicht entfernbar: hier liegt das Ziel der Oberfläche von Strix': 'Cannot be removed: the target of the Strix interface is here',
-  'Noch kein Eintrag': 'No entry yet',
-  'Hier stehen die Dienste dieser Gruppe, sobald der erste angelegt ist.': 'The services of this group appear here once the first one is created.',
-  'Kein Eintrag dieser Gruppe passt zur Suche und zum Typ „{kind}“.': 'No entry in this group matches the search and the type “{kind}”.',
-  'Kein Eintrag dieser Gruppe passt zur Suche.': 'No entry in this group matches the search.',
-  'Ports dieses Servers, durchgereicht ohne HTTP und ohne Zertifikat': 'Ports on this server, passed through without HTTP and without a certificate',
   'Zertifikate sind nicht eingerichtet':
     'Certificates are not set up',
   'Für einen Eintrag mit Domain braucht es ein Zertifikat, und die lassen sich gerade nicht ausstellen. Der Grund steht in der Übersicht. Eine TCP-Weiterleitung geht trotzdem.':
@@ -102,7 +85,6 @@ export const proxyPages: Dictionary = {
   'Antwort des Ziels': 'Target response',
   'Gesamt': 'Total',
   'Warteschlange': 'Queue',
-  'Gleichzeitige Sitzungen': 'Concurrent sessions',
   'Abgewiesen': 'Denied',
   'Wiederholt': 'Retried',
   'Anfragen': 'Requests',
@@ -130,8 +112,8 @@ export const proxyPages: Dictionary = {
   'Was über HAProxy läuft: Anfragen, Antwortzeiten, Menge und wer zugreift.':
     'What runs through HAProxy: requests, response times, volume, and who is accessing.',
   'Die Zeitreihe fängt gerade erst an.': 'The time series is just getting started.',
-  'HAProxy liefert Zählerstände seit dem Start seines Prozesses, kein Fenster. Ein Balken ist immer die Differenz zweier Proben. Die gleichzeitigen Sitzungen stehen deshalb schon da, Anfragen, Statuscodes und übertragene Menge ab der zweiten Runde. Erfasst wird jede Minute.':
-    'HAProxy reports counters since its process started, not a window. Each value is the difference between two samples. Concurrent sessions are therefore already shown, requests, status codes, and transferred volume from the second round on. Data is collected every minute.',
+  'HAProxy liefert Zählerstände seit dem Start seines Prozesses, kein Fenster. Ein Balken ist immer die Differenz zweier Proben. Die offenen Verbindungen stehen deshalb schon da, Anfragen, Statuscodes und übertragene Menge ab der zweiten Runde. Erfasst wird jede Minute.':
+    'HAProxy reports counters since its process started, not a window. Each value is the difference between two samples. Open connections are therefore already shown, requests, status codes, and transferred volume from the second round on. Data is collected every minute.',
   'Erfolgsquote': 'Success rate',
   'Serverfehler (5xx)': 'Server errors (5xx)',
   'Ø Antwortzeit': 'Avg. response time',
@@ -628,4 +610,43 @@ export const proxyPages: Dictionary = {
   'HAProxy prüft dieses Ziel nicht, oder sein Zustand ist nicht bekannt.': 'HAProxy does not check this target, or its state is unknown.',
   'Aktionen für {name}': 'Actions for {name}',
   'Womit andere Dienste und KI-Assistenten Ziele verwalten.': 'How other services and AI assistants manage targets.',
+
+  // Liste „Ziele“ und das Fenster „Offene Verbindungen“
+  'Nach Name': 'By name',
+  'Meiste Anfragen': 'Most requests',
+  'Langsamste zuerst': 'Slowest first',
+  'Meiste Fehler': 'Most errors',
+  'Nach Gruppe': 'By group',
+  '„{id}“ gibt es nicht mehr.': '“{id}” no longer exists.',
+  'Erst die Ziele darin entfernen': 'Remove the targets in it first',
+  'Von Hand angelegt, deshalb hier nicht zu entfernen': 'Created by hand, so it cannot be removed here',
+  'Ansicht': 'View',
+  'Liste': 'List',
+  'Karten': 'Cards',
+  'Kein Ziel ist gestört': 'No target has problems',
+  'Alles, was HAProxy prüft, antwortet.': 'Everything HAProxy checks is responding.',
+  'Kein Ziel passt zu dieser Auswahl.': 'No target matches this selection.',
+  'Alle Ziele zeigen': 'Show all targets',
+  'In dieser Gruppe ist noch kein Ziel': 'No target in this group yet',
+  'Wer ist verbunden?': 'Who is connected?',
+  'Die offenen Verbindungen konnten nicht geladen werden.': 'The open connections could not be loaded.',
+  'Offen, gerade ohne Anfrage': 'Open, no request right now',
+  '{name} seit {duration}': '{name} for {duration}',
+  'Ein Browser lässt seine Verbindung nach dem Laden einer Seite noch offen, um beim nächsten Klick schneller zu sein. Solche Verbindungen zählen mit, auch wenn gerade nichts darüber läuft.': 'A browser keeps its connection open after loading a page so the next click is faster. Such connections count too, even if nothing is running over them right now.',
+  'Stand {time}': 'As of {time}',
+  'Gerade ist niemand verbunden': 'Nobody is connected right now',
+  'Neue Verbindungen erscheinen hier von selbst.': 'New connections appear here by themselves.',
+  'Verbindungen': 'Connections',
+  'Davon aktiv': 'Active now',
+  'Nur Verbindungen mit laufender Anfrage. Die übrigen ließen sich nicht lesen.': 'Only connections with a running request. The others could not be read.',
+  'Dazu eine weitere Adresse.': 'Plus one more address.',
+  'Dazu {count} weitere Adressen.': 'Plus {count} more addresses.',
+  'Weitere': 'Other',
+  'Geschützt': 'Protected',
+  'Ziele filtern': 'Filter targets',
+  'Nur diese Gruppe zeigen': 'Show only this group',
+  'Antwortzeit': 'Response time',
+  '{size} übertragen': '{size} transferred',
+  '{share} Fehler': '{share} errors',
+  'Statistik öffnen': 'Open statistics',
 };

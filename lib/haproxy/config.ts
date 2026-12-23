@@ -68,7 +68,7 @@ export const HAPROXY_CERT_DIR = '/etc/haproxy/certs';
  * Der Name im Marker ist die Kennung. Beschriftung (`scopeLabel`) und
  * Adressteil (`scopeSlug`) werden daraus abgeleitet und nirgends gespeichert:
  * `INTERNE-TOOLS` heißt „Interne Tools" und steht unter
- * `/reverse-proxy/interne-tools`.
+ * `/reverse-proxy?gruppe=interne-tools`.
  */
 export type HaproxyScope = string;
 
@@ -86,7 +86,7 @@ export function scopeLabel(name: string): string {
     .join(' ');
 }
 
-/** Wie der Bereich in der Adresse heißt: /reverse-proxy/<slug>. */
+/** Wie der Bereich in der Adresse heißt: /reverse-proxy?gruppe=<slug>. */
 export function scopeSlug(name: string): string {
   return name.toLowerCase();
 }
@@ -4158,9 +4158,9 @@ export function validateScopeName(name: string): Message | null {
 }
 
 /**
- * Die festen Seiten unter `/reverse-proxy/`. Eine Gruppe steht unter
- * `/reverse-proxy/<slug>`, und eine mit einem dieser Namen wäre hinter der
- * Seite verborgen: Next nimmt den festen Pfad vor `[scope]`. Eine vorhandene
+ * Die festen Seiten unter `/reverse-proxy/`. Alte Adressen einer Gruppe
+ * (`/reverse-proxy/<slug>`) leiten auf ihren Filter um, und Next nimmt den festen
+ * Pfad vor `[scope]`: bei einem dieser Namen ginge das nicht. Eine vorhandene
  * Gruppe dieses Namens bleibt lesbar, nur neu anlegen lässt sie sich nicht.
  */
 export const RESERVED_SCOPE_SLUGS: readonly string[] = [

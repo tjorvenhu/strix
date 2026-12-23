@@ -1,9 +1,11 @@
 import {
-  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldCheck, SlidersHorizontal, Timer, Users,
+  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import type { HaproxyStream } from '@/lib/haproxy/streams';
 import type { Translator } from '@/lib/i18n/translate';
 import { HEALTH_BADGES, type TargetBadge } from './TargetCard';
+import type { TargetRow } from './targetList';
 import type { ProxyRow } from './types';
 
 const SIZE = 12;
@@ -78,6 +80,47 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
     });
   }
   return badges;
+}
+
+/** Der Name eines Ziels in der Liste: seine Domain oder sein Port. */
+export function targetTitle(row: Pick<TargetRow, 'name' | 'stream'>, t: Translator['t']): string {
+  if (!row.stream) return row.name;
+  return row.stream.port === null ? row.stream.id : t('Port {port} (TCP)', { port: row.stream.port });
+}
+
+/** Warum sich ein Ziel nicht bearbeiten lässt. */
+export function readOnlyHint(service: HaproxyService, t: Translator['t']): string {
+  return service.extras.length > 0
+    ? t('Nicht abgebildet: {extras}', { extras: service.extras.join(' · ') })
+    : t('Von Hand geändert, deshalb hier nicht zu bearbeiten');
+}
+
+/**
+ * Wer an eine TCP-Weiterleitung herankommt. Die offene ist die auffälligste Marke: hinter einem
+ * durchgereichten Port liegt kein Zertifikat und womöglich keine Anmeldung.
+ */
+export function streamSourceBadge(stream: HaproxyStream, t: Translator['t']): TargetBadge {
+  const { allowedSources: sources } = stream;
+  if (sources.length === 0) {
+    return {
+      key: 'open',
+      tone: 'danger',
+      icon: <ShieldOff size={SIZE} />,
+      label: t('Von überall'),
+      tooltip: t(
+        'Keine Absenderliste: der Port nimmt Verbindungen von jeder Adresse an. Was dahinter liegt, ist die einzige Prüfung, die noch stattfindet.'
+      ),
+    };
+  }
+  return {
+    key: 'limited',
+    tone: 'warning',
+    icon: <ShieldAlert size={SIZE} />,
+    label: sources.length === 1 ? sources[0] : t('{count} Absender', { count: sources.length }),
+    tooltip: t('Nur erreichbar von {addresses}. Alles andere wird abgewiesen, bevor ein Byte gelesen wird.', {
+      addresses: sources.join(', '),
+    }),
+  };
 }
 
 /** Alles Übrige, was an einem Ziel eingestellt ist. */

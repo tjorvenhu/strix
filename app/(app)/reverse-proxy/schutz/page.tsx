@@ -21,6 +21,7 @@ import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { formatCount, formatRelative, msgid } from '@/lib/i18n';
 import { useNow } from '@/components/useNow';
+import { targetHref } from '@/lib/haproxy/target-links';
 import { useT } from '@/lib/i18n/react';
 import {
   BAN_DEFAULT,
@@ -753,7 +754,7 @@ function Shield() {
                     <div className="dash-kv">
                       {checked.map((target) => (
                         <div className="dash-kv-row" key={target.id}>
-                          <Link href={target.scopeSlug ? `/reverse-proxy/${target.scopeSlug}` : '/reverse-proxy'}>
+                          <Link href={target.scopeSlug ? targetHref(target.id) : '/reverse-proxy'}>
                             {target.domains[0] ?? target.id}
                           </Link>
                         </div>
@@ -819,7 +820,7 @@ function Shield() {
                     <div className="dash-kv">
                       {exempt.map((target) => (
                         <div className="dash-kv-row" key={target.id}>
-                          <Link href={target.scopeSlug ? `/reverse-proxy/${target.scopeSlug}` : '/reverse-proxy'}>{target.domains[0] ?? target.id}</Link>
+                          <Link href={target.scopeSlug ? targetHref(target.id) : '/reverse-proxy'}>{target.domains[0] ?? target.id}</Link>
                         </div>
                       ))}
                     </div>

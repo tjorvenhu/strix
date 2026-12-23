@@ -186,32 +186,83 @@ button.sys-back:hover { color: var(--accent-hover); }
 
 .security-prompt-footer { justify-content: space-between; align-items: center; }
 
-/* ── Alle Ziele in einer Liste (components/reverse-proxy/TargetTable.tsx) ── */
-.target-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem; border-bottom: 1px solid var(--line); }
-.target-tools .page-search { flex: 0 1 18rem; }
-.target-tools__scope { min-width: 11rem; }
-.target-tools__count { margin-left: auto; padding-right: 0.375rem; color: var(--text-tertiary); font-size: 0.75rem; }
-.target-name { padding: 0; border: none; background: none; font: inherit; text-align: left; margin-right: 0.5rem; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+/* ── Die Seite „Ziele“ ── */
+
+/* Die vier Kennzahlen sind Filter: zu viert, sonst zwei mal zwei. */
+.target-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kpi.is-active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+.target-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: var(--gap); }
+.target-tools .page-search { flex: 1 1 14rem; max-width: 22rem; min-width: 0; }
+.target-tools__group { display: flex; align-items: center; gap: 0.25rem; }
+.target-tools__group > :first-child, .target-tools__pick { min-width: 11rem; }
+.target-tools__end { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.target-tools .segmented button { padding: 0 0.625rem; }
+
+/* Die Liste (`TargetTable.tsx`): links alles über das Ziel in zwei Zeilen, rechts die Zahlen. */
+.target-list .table td { padding-block: 0.6875rem; }
+.target-main { width: 100%; }
+/* Der Punkt steht in der Zeile des Namens, nicht zwischen beiden. */
+.target-mark { float: left; margin-top: 0.25rem; color: var(--text-tertiary); }
+.target-mark.is-paused { color: var(--warning); }
+.target-dot { width: 0.5rem; height: 0.5rem; margin: 0.4375rem 0.1875rem 0; border-radius: 50%; background: var(--text-tertiary); }
+.target-dot.is-success { background: var(--success); }
+.target-dot.is-warning { background: var(--warning); }
+.target-dot.is-danger { background: var(--danger); }
+.target-main__body { display: grid; gap: 0.1875rem; margin-left: 1.625rem; min-width: 0; }
+.target-main__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.375rem; min-height: 1.375rem; }
+.target-name { padding: 0; border: none; background: none; font: inherit; font-size: 0.875rem; font-weight: 600; text-align: left; margin-right: 0.25rem; color: var(--text); overflow-wrap: anywhere; }
 button.target-name { cursor: pointer; }
 button.target-name:hover { color: var(--accent); }
-.target-destination { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.target-group { border-color: transparent; font-family: inherit; background: var(--tint); color: var(--text-secondary); cursor: pointer; }
+.target-group:hover { color: var(--accent); }
+.target-destination { display: flex; align-items: center; gap: 0.375rem; min-width: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
 .target-destination > svg { flex-shrink: 0; color: var(--text-tertiary); }
+.target-destination > .mono { min-width: 0; }
 .target-destination > .badge-status { flex-shrink: 0; }
-.target-badges { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
-.target-none { padding: 2rem 1rem; color: var(--text-secondary); font-size: 0.8125rem; text-align: center; }
+.table :is(th, td):is(.target-col-response) { text-align: right; white-space: nowrap; }
+.target-col-menu { width: 1px; }
+.target-response { font-variant-numeric: tabular-nums; }
+.target-traffic { display: inline-flex; align-items: center; gap: 0.875rem; color: inherit; }
+.target-traffic__line { flex-shrink: 0; width: 7.5rem; }
+.target-traffic__figures { display: grid; min-width: 8.5rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.target-traffic__figures small { color: var(--text-tertiary); font-size: 0.75rem; }
+.target-traffic:hover .target-traffic__figures > span { color: var(--accent); }
+:is(.target-traffic, .target-card__traffic) .is-warning { color: var(--warning-fg); }
+:is(.target-traffic, .target-card__traffic) .is-danger { color: var(--danger-fg); }
+.table .target-section th { height: 2.25rem; background: none; color: var(--text); font-size: 0.8125rem; font-weight: 600; }
+.table .target-section:not(:first-child) th { padding-top: 0.875rem; }
+.target-section small { margin-left: 0.5rem; color: var(--text-tertiary); font-size: 0.75rem; font-weight: 500; }
 
-@media (max-width: 640px) {
-  .target-tools .page-search, .target-tools__scope { flex: 1 1 100%; }
-  .target-tools__count { margin-left: 0; }
+/* Dieselben Zahlen am Fuß der Karte. Über der Fläche, die das Ziel öffnet. */
+.target-card__traffic { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 0 0.875rem; width: fit-content; margin-top: 0.75rem; color: var(--text-tertiary); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.target-card__traffic:hover { color: var(--accent); }
+
+@media (max-width: 1180px) {
+  .target-traffic__line { width: 5rem; }
 }
 
-/* Ziele: die Gruppen als kleine Reihe unter der Liste. */
-.group-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.group-chips__label { margin-right: 0.25rem; color: var(--text-secondary); font-size: 0.8125rem; font-weight: 500; }
-.group-chip { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 0.8125rem; font-weight: 600; transition: border-color var(--shell-base), transform var(--shell-base) var(--shell-ease); }
-.group-chip > svg { flex-shrink: 0; color: var(--text-tertiary); }
-.group-chip small { color: var(--text-tertiary); font-size: 0.75rem; font-weight: 500; }
-a.group-chip:hover { border-color: var(--accent); color: var(--text); transform: translateY(-1px); }
+@media (max-width: 900px) {
+  .target-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .target-col-response { display: none; }
+}
+
+/* Auf dem Handy ein Block je Ziel: die Zahlen in einer Zeile darunter, das Menü oben rechts. */
+@media (max-width: 640px) {
+  .target-tools .page-search { flex: 1 1 100%; max-width: none; }
+  .target-tools__group, .target-tools__pick, .target-tools__end { flex: 1 1 100%; min-width: 0; }
+  .target-tools__group > :first-child, .target-tools__end > .target-tools__pick { flex: 1 1 0; min-width: 0; }
+  .target-list .table, .target-list tbody { display: block; }
+  .target-list thead, .target-traffic__line { display: none; }
+  .target-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 0.75rem 0.5rem 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+  .target-list tr:last-child { border-bottom: none; }
+  .target-list .table :is(td, th) { width: auto; height: auto; padding: 0; border: none; }
+  .target-list .target-col-menu { grid-area: 1 / 2; }
+  .target-list .target-col-traffic { grid-area: 2 / 1 / auto / -1; margin: 0.25rem 0 0 1.625rem; }
+  .target-list .target-col-traffic:not(:has(a)) { display: none; }
+  .target-list .target-section { padding-block: 0.625rem; }
+  .target-traffic__figures { display: flex; gap: 0.75rem; min-width: 0; color: var(--text-secondary); font-size: 0.75rem; }
+}
 
 /* Einzelheiten der Statistik: die Statusklassen als ein Band, die letzten Anfragen. */
 .class-band { display: grid; gap: 0.75rem; }
@@ -229,3 +280,11 @@ a.group-chip:hover { border-color: var(--accent); color: var(--text); transform:
 .request-list__meta { display: flex; flex-wrap: wrap; gap: 0.125rem 0.875rem; color: var(--text-tertiary); font-size: 0.75rem; }
 .request-list__ip { padding: 0; border: none; background: none; color: var(--accent); font-size: inherit; cursor: pointer; }
 .request-list__ip:hover { text-decoration: underline; }
+
+/* Offene Verbindungen (`ConnectionsSheet.tsx`). */
+.connection-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+@media (max-width: 640px) {
+  .connection-kpis .kpi { padding-inline: 0.75rem; }
+  .connection-kpis .kpi-icon { display: none; }
+  .connection-kpis .kpi-label { padding-right: 0; }
+}

@@ -12,6 +12,7 @@ import { splitHint } from "../primitives/hint-text"
  * `.viz-grid`.
  */
 export function ChartCard({
+  id,
   title,
   info,
   subtitle,
@@ -19,6 +20,8 @@ export function ChartCard({
   className,
   children,
 }: {
+  /** Damit eine Kachel anderswo auf das Diagramm zeigen kann. */
+  id?: string
   title: ReactNode
   info?: string
   subtitle?: ReactNode
@@ -29,7 +32,7 @@ export function ChartCard({
   const { visible, hint } = splitHint(subtitle)
   const explanation = [info, hint].filter(Boolean).join(" ")
   return (
-    <section className={className ? `viz-card ${className}` : "viz-card"}>
+    <section id={id} className={className ? `viz-card ${className}` : "viz-card"}>
       <div className="viz-card__head">
         <div className="viz-card__heading">
           <h2 className="viz-card__title">

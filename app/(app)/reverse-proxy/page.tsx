@@ -1,81 +1,140 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState, useCallback } from 'react';
-import ErrorNote from '@/components/ErrorNote';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
-  Network, Globe, Loader2, RefreshCw, FolderPlus, Info, X, ShieldCheck,
-  FileInput, Ellipsis,
+  Ellipsis, FileInput, FolderMinus, FolderPlus, Info, LayoutGrid, List, Loader2, Network, RefreshCw, Search, X,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
-import { useToast } from '@/components/Toast';
-import { errorText } from '@/components/errorText';
-import { usePolling } from '@/components/usePolling';
-import {
-  isSurface,
-  scopePages,
-  servicesInScope,
-  streamsInScope,
-  unmanagedCount,
-  visibleGroups,
-  type ProxyRow,
-} from '@/components/reverse-proxy/types';
-import { takeScopeRun, type ScopeRunHandover } from '@/components/reverse-proxy/scopeHandover';
-import { startRun } from '@/components/runs/runs';
-import NewTargetButton from '@/components/reverse-proxy/NewTargetButton';
-import { PendingCard } from '@/components/reverse-proxy/TargetCard';
-import { isQueued, placeholderRuns } from '@/components/reverse-proxy/pendingRuns';
-import { useTargetActions } from '@/components/reverse-proxy/useTargetActions';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { EntityGrid } from '@/components/EntityCard';
-import TargetTable, { managedCount } from '@/components/reverse-proxy/TargetTable';
-import { validateScopeName, scopeLabel } from '@/lib/haproxy/config';
-import { SkeletonButton, SkeletonTable } from '@/components/Skeleton';
+import ErrorNote from '@/components/ErrorNote';
+import { errorText } from '@/components/errorText';
+import Select from '@/components/Select';
+import { SkeletonButton, SkeletonKpis, SkeletonTable } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
+import { usePolling } from '@/components/usePolling';
+import NewTargetButton from '@/components/reverse-proxy/NewTargetButton';
+import { isQueued, placeholderRuns } from '@/components/reverse-proxy/pendingRuns';
+import { PendingCard } from '@/components/reverse-proxy/TargetCard';
+import TargetCards from '@/components/reverse-proxy/TargetCards';
+import { TARGET_KIND_LABELS, TARGET_KINDS, type TargetKind } from '@/components/reverse-proxy/TargetKindDialog';
+import {
+  countTargets, matchesQuery, matchesState, TARGET_SORTS, targetRows, targetSections, type StateFilter, type TargetSort,
+} from '@/components/reverse-proxy/targetList';
+import TargetSummary from '@/components/reverse-proxy/TargetSummary';
+import TargetTable from '@/components/reverse-proxy/TargetTable';
+import {
+  scopePageFor, scopePages, servicesInScope, streamsInScope, unmanagedCount, visibleGroups, type ProxyRow, type ScopePage,
+} from '@/components/reverse-proxy/types';
+import { useTargetActions } from '@/components/reverse-proxy/useTargetActions';
+import { startRun } from '@/components/runs/runs';
+import { scopeLabel, scopeSlug, validateScopeName } from '@/lib/haproxy/config';
+import type { TargetTrafficView } from '@/lib/haproxy/target-traffic';
+import { msgid } from '@/lib/i18n';
+import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
-import { useT } from '@/lib/i18n/react';
 import { Overlay } from '@/ui/tool/Overlay';
 
 /**
- * Die Seite „Ziele“: alle Ziele aller Gruppen in einer Liste (`TargetTable`),
- * darunter die Gruppen.
+ * Die Seite „Ziele“: alle Ziele aller Gruppen, als Liste oder als Karten.
  *
- * Die Liste beantwortet, wohin eine Domain zeigt und wie es ihrem Ziel geht, ohne dass man die
- * Gruppe kennen muss. Anlegen und Ändern geht gleich hier (`useTargetActions`).
+ * Oben stehen vier Kennzahlen, jede ist der Filter für das, was sie zählt. Die Liste sagt, wohin
+ * eine Domain zeigt, wie es ihrem Ziel geht und was darüber läuft. Anlegen und Ändern geht gleich
+ * hier (`useTargetActions`).
  *
- * Von Gruppen ist hier erst die Rede, wenn jemand eine angelegt hat (`visibleGroups`).
- * Die erste legt `NewTargetButton` mit dem ersten Ziel an.
+ * Eine Gruppe ist ein Filter und keine eigene Seite: sie steht in der Adresse (`?gruppe=`), damit
+ * Neuladen, Zurück und Lesezeichen sie behalten. Von Gruppen ist erst die Rede, wenn jemand eine
+ * angelegt hat (`visibleGroups`). Die erste legt `NewTargetButton` mit dem ersten Ziel an.
  *
  * Gelesen wird bei jedem Aufruf direkt aus `/etc/haproxy/haproxy.cfg`; es gibt
  * keine Collection dahinter, siehe docs/reverse-proxy.md.
  */
 
+/** Zwanzig Sekunden: ob ein Ziel antwortet, ändert sich im Sekundentakt, und danach sieht man hier. */
+const POLL_MS = 20_000;
+/** Der Sammler schreibt jede Minute. */
+const TRAFFIC_POLL_MS = 60_000;
+
+const VIEW_KEY = 'strix.targets.view';
+const NEW_GROUP = '+';
+
+const SORT_LABELS: Record<TargetSort, string> = {
+  name: msgid('Nach Name'),
+  requests: msgid('Meiste Anfragen'),
+  response: msgid('Langsamste zuerst'),
+  errors: msgid('Meiste Fehler'),
+  group: msgid('Nach Gruppe'),
+};
+
+interface ScopeRun {
+  name: string;
+  runIds: string[];
+  action: 'add' | 'remove';
+}
+
+/** Die Gruppe in der Adresse. `useSearchParams` folgt `history`, ohne den Server zu fragen. */
+function showGroup(slug: string | null, how: 'push' | 'replace' = 'push') {
+  const path = slug ? `/reverse-proxy?gruppe=${encodeURIComponent(slug)}` : '/reverse-proxy';
+  if (how === 'push') window.history.pushState(null, '', path);
+  else window.history.replaceState(null, '', path);
+}
+
 export default function ReverseProxyPage() {
+  return (
+    <Suspense fallback={null}>
+      <TargetsView />
+    </Suspense>
+  );
+}
+
+function TargetsView() {
   const { apiFetch } = useApp();
   const { notify } = useToast();
+  const confirm = useConfirm();
   const { t, plural, rich } = useT();
+  const searchParams = useSearchParams();
+  const wantedGroup = searchParams.get('gruppe');
+  const wantedTarget = searchParams.get('dienst');
 
   const [proxies, setProxies] = useState<ProxyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [traffic, setTraffic] = useState<TargetTrafficView | null>(null);
+
+  const [query, setQuery] = useState('');
+  const [state, setState] = useState<StateFilter>('all');
+  const [kind, setKind] = useState<TargetKind | ''>('');
+  const [sort, setSort] = useState<TargetSort>('name');
+  const [view, setView] = useState<'list' | 'cards'>('list');
 
   /** Der Dialog für eine neue Gruppe. `null` heißt: zu. */
   const [newScope, setNewScope] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
 
-  /**
-   * Die Gruppe, die gerade entsteht.
-   *
-   * Sie steht als Karte mit Spinner in der Liste, sobald der Vorgang läuft —
-   * wie ein neues Ziel auf der Gruppenseite. Ohne das rührte sich die Übersicht
-   * nach dem Klick auf „Anlegen" bis zum nächsten 60-Sekunden-Takt nicht, und
-   * das ist von „nichts passiert" nicht zu unterscheiden.
-   *
-   * `runIds` ist eine Liste, weil die Route eine liefert (mit genau einem
-   * Lauf). Fertig ist die Gruppe, wenn KEINER der Läufe mehr läuft.
-   */
-  const [pendingScope, setPendingScope] = useState<ScopeRunHandover | null>(null);
+  /** Die Gruppe, die gerade entsteht oder verschwindet. */
+  const [pendingScope, setPendingScope] = useState<ScopeRun | null>(null);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(VIEW_KEY) === 'cards') setView('cards');
+    } catch {
+      // Ohne Speicher gilt die Vorgabe.
+    }
+  }, []);
+
+  function pickView(next: 'list' | 'cards') {
+    setView(next);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Dann gilt die Wahl bis zum Neuladen.
+    }
+  }
 
   // Stille Variante, sonst blitzt bei jedem Poll-Takt der Ladebildschirm auf.
   const load = useCallback(
@@ -100,6 +159,22 @@ export default function ReverseProxyPage() {
     load();
   }, [load]);
 
+  // Fehlen die Zahlen, bleibt die Liste ohne sie: wohin eine Domain zeigt, steht trotzdem da.
+  const loadTraffic = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/haproxy/stats/targets');
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error);
+      setTraffic(data.data as TargetTrafficView);
+    } catch {
+      // Die letzten Zahlen bleiben stehen.
+    }
+  }, [apiFetch]);
+
+  useEffect(() => {
+    void loadTraffic();
+  }, [loadTraffic]);
+
   const actions = useTargetActions(proxies, load);
 
   // `?neu=1`: der Knopf „Ziel anlegen“ auf der Übersicht. Aus der Adresse genommen, sonst öffnet ein
@@ -115,32 +190,64 @@ export default function ReverseProxyPage() {
     if (open.length === 1) actions.create(open[0].scope);
   }, [loading, proxies, actions]);
 
-  // Ein Vorgang, der auf der Gruppenseite gestartet wurde und dort keine Seite
-  // mehr hat: das Entfernen. Einmal abholen, danach ist die Übergabe leer.
-  useEffect(() => {
-    const handed = takeScopeRun();
-    if (handed) setPendingScope(handed);
-  }, []);
+  usePolling(() => load(true), POLL_MS);
+  usePolling(loadTraffic, TRAFFIC_POLL_MS);
 
-  // Langsamer als die üblichen 30 Sekunden: jeder Takt liest die Datei und
-  // fragt HAProxy, und eine haproxy.cfg ändert sich nicht im Minutentakt.
-  usePolling(() => load(true), 60_000);
+  const pages = scopePages(proxies);
+  const groups = visibleGroups(proxies);
+  /** Zwischen Gruppen wählen lässt sich erst, wenn es mehrere gibt. */
+  const selectable = groups.length > 1;
+  const group = selectable ? (groups.find((page) => page.slug === wantedGroup) ?? null) : null;
 
   /**
-   * Den eigenen Vorgang verfolgen, bis er durch ist, und dann EINMAL nachladen.
+   * `?dienst=<id>` öffnet das Ziel, `?gruppe=` wählt die Gruppe. Beides erst, wenn die Konfiguration
+   * gelesen ist: vorher ist „gibt es nicht“ nicht dasselbe wie „noch nicht gelesen“.
    *
-   * Ein eigenes Intervall statt `usePolling`: es geht nicht um einen Takt,
-   * sondern um ein Ende — der Effekt räumt sich selbst ab. Erst nachladen, dann
-   * melden, sonst steht die Erfolgsmeldung neben einer Liste ohne die Gruppe.
+   * Die Adresse ist aufgeräumt, bevor das Fenster aufgeht, sonst öffnet ein Neuladen es noch einmal.
+   * Das Ziel der Oberfläche steht nicht in der Liste, öffnen lässt es sich so trotzdem („Allgemein“).
+   */
+  useEffect(() => {
+    if (loading || error || (!wantedTarget && !wantedGroup)) return;
+    const known = wantedGroup ? scopePageFor(proxies, wantedGroup) : undefined;
+    if (wantedTarget) {
+      showGroup(group?.slug ?? null, 'replace');
+      for (const proxy of proxies) {
+        const service = proxy.services.find((entry) => entry.id === wantedTarget);
+        if (service) return actions.edit(proxy, service);
+        const stream = proxy.streams.find((entry) => entry.id === wantedTarget);
+        if (stream) return actions.editStream(proxy, stream);
+      }
+      notify({
+        variant: 'error',
+        title: t('Eintrag nicht gefunden'),
+        message: t('„{id}“ gibt es nicht mehr.', { id: wantedTarget }),
+      });
+    } else if (!group) {
+      // Bei einer einzigen Gruppe zeigt die Liste sie ohnehin.
+      showGroup(null, 'replace');
+      if (!known) notify({ variant: 'error', title: t('Gruppe nicht gefunden'), message: t('„{id}“ gibt es nicht mehr.', { id: wantedGroup ?? '' }) });
+    }
+    // Die Handlungen entstehen bei jedem Rendern neu, gefragt ist nur die Adresse.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, error, wantedTarget, wantedGroup, group?.slug]);
+
+  /** Der Vorgang läuft ab jetzt abgekoppelt: die Karte unten rechts zeigt ihn. */
+  function follow(run: ScopeRun) {
+    setPendingScope(run);
+    if (run.runIds[0]) startRun({ kind: 'haproxy', id: run.runIds[0], label: scopeLabel(run.name) });
+  }
+
+  /**
+   * Den eigenen Vorgang verfolgen, bis er durch ist, dann einmal nachladen und die Auswahl
+   * mitziehen: eine neue Gruppe ist gleich gewählt, eine entfernte nicht mehr.
    *
    * `pendingScope` wird erst nach dem Nachladen geleert: der Effekt hängt daran,
-   * und sein Aufräumen setzt `cancelled`. Vorher geleert, kam die Meldung nie.
+   * und sein Aufräumen setzt `cancelled`.
    */
   useEffect(() => {
     if (!pendingScope) return;
     let cancelled = false;
-    // Ein Takt mit Nachladen dauert länger als drei Sekunden. Der nächste
-    // wartet, sonst meldete er dasselbe Ende ein zweites Mal.
+    // Ein Takt mit Nachladen dauert länger als der Abstand: der nächste wartet.
     let busy = false;
 
     const poll = async () => {
@@ -155,13 +262,13 @@ export default function ReverseProxyPage() {
           )
         );
         if (cancelled) return;
-        // Ein Lauf, der sich nicht abfragen lässt, gilt als fertig: sonst bliebe
-        // die Karte für immer stehen, weil eine Antwort ausbleibt.
-        if (states.some((s) => s?.success && s.data.status === 'running')) return;
-
+        // Ein Lauf, der sich nicht abfragen lässt, gilt als fertig, sonst drehte der Knopf für immer.
+        if (states.some((run) => run?.success && run.data.status === 'running')) return;
+        const done = states.every((run) => run?.success && run.data.status === 'success');
+        if (done && pendingScope.action === 'remove') showGroup(null, 'replace');
         await load(true);
         if (cancelled) return;
-        // Das Ende ist behandelt: kein weiterer Takt, bis der Effekt abgeräumt ist.
+        if (done && pendingScope.action === 'add') showGroup(scopeSlug(pendingScope.name));
         clearInterval(interval);
         setPendingScope(null);
       } finally {
@@ -181,7 +288,7 @@ export default function ReverseProxyPage() {
   async function refresh() {
     setRefreshing(true);
     try {
-      await Promise.all([load(true), new Promise((resolve) => setTimeout(resolve, 400))]);
+      await Promise.all([load(true), loadTraffic(), new Promise((resolve) => setTimeout(resolve, 400))]);
     } finally {
       setRefreshing(false);
     }
@@ -197,7 +304,7 @@ export default function ReverseProxyPage() {
    * Eine Gruppe anlegen.
    *
    * Die Route startet den Lauf und antwortet mit dessen ID (als Liste `runs`).
-   * Verfolgt wird er über `pendingScope`, die Pille unten rechts zeigt ihn
+   * Verfolgt wird er über `pendingScope`, die Karte unten rechts zeigt ihn
    * ohnehin.
    */
   async function createScope() {
@@ -220,8 +327,7 @@ export default function ReverseProxyPage() {
 
       const runIds: string[] = data.data.runs.map((r: { runId: string }) => r.runId);
       setNewScope(null);
-      setPendingScope({ name, runIds, action: 'add' });
-      if (runIds[0]) startRun({ kind: 'haproxy', id: runIds[0], label: scopeLabel(name) });
+      follow({ name, runIds, action: 'add' });
     } catch (err) {
       notify({
         variant: 'error',
@@ -233,21 +339,89 @@ export default function ReverseProxyPage() {
     }
   }
 
-  const pages = scopePages(proxies);
+  /**
+   * Eine Gruppe entfernen: ihre Marker-Paare. Nur, solange nichts darin steht. Geprüft wird das
+   * auch im Lauf (`removeScope` in config.ts), bis dahin kann jemand etwas angelegt haben.
+   */
+  async function removeGroup(page: ScopePage) {
+    await confirm({
+      title: t('Gruppe „{name}“ entfernen?', { name: page.title }),
+      message: t('Die Gruppe ist leer, es geht also nichts offline.'),
+      confirmLabel: t('Entfernen'),
+      variant: 'danger',
+      failedTitle: t('Entfernen fehlgeschlagen'),
+      onConfirm: async () => {
+        const res = await apiFetch('/api/haproxy/scopes', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: page.scope }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || t('Die Gruppe konnte nicht entfernt werden.'));
+        follow({ name: page.scope, runIds: data.data.runs.map((run: { runId: string }) => run.runId), action: 'remove' });
+      },
+    });
+  }
+
+  /** Warum sich eine Gruppe nicht entfernen lässt. `null`: sie lässt sich. */
+  function keepsGroup(page: ScopePage): string | null {
+    if (page.surface) return t('Nicht entfernbar: hier liegt das Ziel der Oberfläche von Strix');
+    if (servicesInScope(proxies, page.scope).length + streamsInScope(proxies, page.scope).length > 0) {
+      return t('Erst die Ziele darin entfernen');
+    }
+    return page.removable ? null : t('Von Hand angelegt, deshalb hier nicht zu entfernen');
+  }
+
+  const removeItem = (page: ScopePage, close: () => void) => {
+    const reason = keepsGroup(page);
+    return (
+      <span data-tooltip={reason ?? undefined}>
+        <button
+          type="button"
+          role="menuitem"
+          className="shell-menu__item is-danger"
+          disabled={reason !== null || pendingScope !== null}
+          onClick={() => {
+            close();
+            void removeGroup(page);
+          }}
+        >
+          <FolderMinus size={16} />
+          {t('Gruppe entfernen')}
+        </button>
+      </span>
+    );
+  };
+
+  const all = useMemo(() => proxies.flatMap((proxy) => targetRows(proxy, traffic)), [proxies, traffic]);
+  const kinds = TARGET_KINDS.filter((entry) => all.some((row) => row.kind === entry));
+  const kindFilter = kinds.length > 1 && kind && kinds.includes(kind) ? kind : '';
+  // Die Kennzahlen zählen, was Gruppe und Typ übrig lassen. Die Suche zählt nicht mit: wer tippt,
+  // soll einen Ausfall daneben nicht aus den Augen verlieren.
+  const inView = all.filter(
+    (row) => (!group || row.scope.toUpperCase() === group.scope.toUpperCase()) && (!kindFilter || row.kind === kindFilter)
+  );
+  const rows = inView.filter((row) => matchesState(row, state) && matchesQuery(row, query));
+  const sorts = TARGET_SORTS.filter((entry) => entry !== 'group' || (selectable && !group));
+  const sorted = sorts.includes(sort) ? sort : 'name';
+  const sections = targetSections(rows, sorted, groups);
+
   /** Wo sich etwas anlegen lässt: in der Gruppe der Oberfläche legt niemand von Hand an. */
   const writable = pages.filter((page) => !page.surface);
+  const createIn = group && !group.surface ? [group] : writable;
   const unmanaged = unmanagedCount(proxies);
-  /** Die Karte, an deren Stelle der laufende Vorgang steht. Beim Anlegen gibt
-   *  es sie noch nicht — dann trägt die Platzhalter-Karte den Namen selbst. */
-  const pendingPage = pendingScope
-    ? pages.find((p) => p.scope.toUpperCase() === pendingScope.name.toUpperCase())
-    : undefined;
-  const groups = visibleGroups(proxies);
   const placeholders = placeholderRuns(
     actions.pendingRuns,
     new Set(proxies.flatMap((proxy) => [...proxy.services, ...proxy.streams].map((entry) => entry.id)))
   );
-  const showGroups = groups.length > 0 || pendingScope !== null;
+  const ready = !loading && proxies.length > 0;
+  const newTarget = <NewTargetButton groups={createIn} onCreate={actions.create} onGroupCreated={() => load(true)} />;
+
+  function showAll() {
+    setQuery('');
+    setState('all');
+    setKind('');
+  }
 
   return (
     <>
@@ -272,6 +446,8 @@ export default function ReverseProxyPage() {
                     <FolderPlus size={16} />
                     {t('Gruppe anlegen')}
                   </button>
+                  {/* Bei mehreren steht es neben der Auswahl. */}
+                  {groups.length === 1 && removeItem(groups[0], close)}
                   <Link role="menuitem" className="shell-menu__item" href="/reverse-proxy/import" onClick={close}>
                     <FileInput size={16} />
                     {t('Konfiguration importieren')}
@@ -285,14 +461,18 @@ export default function ReverseProxyPage() {
             </ShellMenu>
           )}
           {loading && <SkeletonButton />}
-          {proxies.length > 0 && !loading && <NewTargetButton groups={writable} onCreate={actions.create} onGroupCreated={() => load(true)} />}
+          {ready && newTarget}
         </div>
       </div>
 
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
+      {proxies.map((proxy) => proxy.error && <div key={proxy.$id} className="alert alert-danger sys-block"><ErrorNote text={proxy.error} /></div>)}
 
       {loading ? (
-        <SkeletonTable columns={4} search />
+        <>
+          <SkeletonKpis count={4} />
+          <SkeletonTable columns={3} search />
+        </>
       ) : proxies.length === 0 ? (
         // Nach einem Ladefehler ist die Liste leer, weil sie unbekannt ist: dann steht nur die Meldung oben.
         !error && (
@@ -309,6 +489,101 @@ export default function ReverseProxyPage() {
         )
       ) : (
         <>
+          {(all.length > 0 || selectable) && (
+            <>
+              {all.length > 0 && <TargetSummary counts={countTargets(inView)} value={state} onChange={setState} />}
+              <div className="target-tools">
+                <label className="page-search">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    className="form-input"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t('Domain oder Ziel suchen')}
+                    aria-label={t('Domain oder Ziel suchen')}
+                    autoComplete="off"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon btn-sm"
+                      data-tooltip={t('Suche leeren')}
+                      aria-label={t('Suche leeren')}
+                      onClick={() => setQuery('')}
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </label>
+                {selectable && (
+                  <div className="target-tools__group">
+                    <Select
+                      value={group?.slug ?? ''}
+                      onChange={(next) => (next === NEW_GROUP ? openNewScope() : showGroup(next || null))}
+                      options={[
+                        { value: '', label: t('Alle Gruppen') },
+                        ...groups.map((page) => ({ value: page.slug, label: page.title })),
+                        { value: NEW_GROUP, label: t('Gruppe anlegen'), icon: <FolderPlus size={15} /> },
+                      ]}
+                    />
+                    {group && (
+                      <ShellMenu
+                        triggerClassName="btn btn-ghost btn-icon"
+                        ariaLabel={t('Aktionen für {name}', { name: group.title })}
+                        trigger={pendingScope ? <Loader2 size={16} className="spin" /> : <Ellipsis size={16} />}
+                      >
+                        {(close) => removeItem(group, close)}
+                      </ShellMenu>
+                    )}
+                  </div>
+                )}
+                {kinds.length > 1 && (
+                  <div className="target-tools__pick">
+                    <Select
+                      value={kindFilter}
+                      onChange={(next) => setKind(next as TargetKind | '')}
+                      options={[
+                        { value: '', label: t('Alle Typen') },
+                        ...kinds.map((entry) => ({ value: entry, label: t(TARGET_KIND_LABELS[entry]) })),
+                      ]}
+                    />
+                  </div>
+                )}
+                <div className="target-tools__end">
+                  <div className="target-tools__pick">
+                    <Select
+                      value={sorted}
+                      onChange={(next) => setSort(next as TargetSort)}
+                      options={sorts.map((entry) => ({ value: entry, label: t(SORT_LABELS[entry]) }))}
+                    />
+                  </div>
+                  <div className="segmented" role="group" aria-label={t('Ansicht')}>
+                    <button
+                      type="button"
+                      className={view === 'list' ? 'active' : ''}
+                      aria-pressed={view === 'list'}
+                      aria-label={t('Liste')}
+                      data-tooltip={t('Liste')}
+                      onClick={() => pickView('list')}
+                    >
+                      <List size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className={view === 'cards' ? 'active' : ''}
+                      aria-pressed={view === 'cards'}
+                      aria-label={t('Karten')}
+                      data-tooltip={t('Karten')}
+                      onClick={() => pickView('cards')}
+                    >
+                      <LayoutGrid size={16} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
           {/* Ein neues Ziel steht schon da, während es entsteht. */}
           {placeholders.length > 0 && (
             <div className="sys-block">
@@ -320,77 +595,50 @@ export default function ReverseProxyPage() {
             </div>
           )}
 
-          {proxies.map((proxy) => (
-            <Fragment key={proxy.$id}>
-              {proxy.error && <div className="alert alert-danger sys-block"><ErrorNote text={proxy.error} /></div>}
-              <TargetTable proxy={proxy} groups={groups} actions={actions} />
-              {!proxy.error && managedCount(proxy) === 0 && (
-                <div className="empty-state sys-block">
-                  <Network size={40} strokeWidth={1.5} />
-                  <h3>{t('Noch kein Ziel angelegt')}</h3>
-                  <p>{t('Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Strix dabei selbst aus.')}</p>
-                  <NewTargetButton groups={writable} onCreate={actions.create} onGroupCreated={() => load(true)} />
-                </div>
-              )}
-            </Fragment>
-          ))}
-
-          <div className="sys-block">
-            {showGroups && (
-              <>
-                <nav className="group-chips" aria-label={t('Gruppen')}>
-                  <span className="group-chips__label">{t('Gruppen')}</span>
-                  {/* Die Gruppe, an der gerade gearbeitet wird, ohne Link und mit Spinner. Beim
-                      Anlegen ist sie noch nicht in `pages`, beim Entfernen noch —
-                      dort tritt sie deshalb an die Stelle der echten. */}
-                  {pendingScope && (pendingScope.action === 'remove' || !pendingPage) && (
-                    <span className="group-chip is-pending">
-                      <Loader2 size={14} className="spin" />
-                      {pendingPage?.title ?? scopeLabel(pendingScope.name)}
-                      <small>{pendingScope.action === 'add' ? t('Wird angelegt…') : t('Wird entfernt…')}</small>
-                    </span>
-                  )}
-                  {groups.map((page) => {
-                    // Beim Entfernen steht oben schon die rote Karte an ihrer Stelle.
-                    if (pendingScope?.action === 'remove' && page.scope === pendingScope.name) {
-                      return null;
-                    }
-                    // Beide Sorten: eine Gruppe, in der nur ein Port offen steht, ist nicht leer.
-                    const services = servicesInScope(proxies, page.scope).filter((entry) => !isSurface(entry.proxy, entry.service)).length;
-                    const streams = streamsInScope(proxies, page.scope).length;
-                    const content =
-                      services + streams === 0
-                        ? t('noch keiner')
-                        : [
-                            services > 0 && plural(services, { one: '{count} Ziel', other: '{count} Ziele' }),
-                            streams > 0 && plural(streams, { one: '{count} TCP-Port', other: '{count} TCP-Ports' }),
-                          ]
-                            .filter(Boolean)
-                            .join(', ');
-                    return (
-                      <Link key={page.slug} href={`/reverse-proxy/${page.slug}`} className="group-chip">
-                        {page.surface ? <ShieldCheck size={14} /> : <Globe size={14} />}
-                        {page.title}
-                        <small>{content}</small>
-                      </Link>
-                    );
-                  })}
-                </nav>
-              </>
-            )}
-
-            {unmanaged > 0 && (
-              <div className="form-note" style={{ marginTop: 12 }}>
-                <Info size={14} />
-                <span>
-                  {plural(unmanaged, {
-                    one: 'Ein Eintrag steht außerhalb der verwalteten Blöcke und gehört damit zu keiner Gruppe. Er wird hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es ihn gibt: seine Domains sind vergeben.',
-                    other: '{count} Einträge stehen außerhalb der verwalteten Blöcke und gehören damit zu keiner Gruppe. Sie werden hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es sie gibt: ihre Domains sind vergeben.',
-                  })}
-                </span>
+          {rows.length > 0 ? (
+            view === 'cards' ? (
+              <TargetCards sections={sections} actions={actions} />
+            ) : (
+              <TargetTable
+                sections={sections}
+                since={traffic?.since ?? null}
+                groups={groups}
+                actions={actions}
+                onGroup={selectable && !group && sorted !== 'group' ? (page) => showGroup(page.slug) : undefined}
+              />
+            )
+          ) : inView.length > 0 || (all.length > 0 && !group) ? (
+            <div className="empty-state sys-block">
+              <Search size={40} strokeWidth={1.5} />
+              <h3>{state === 'trouble' && !query ? t('Kein Ziel ist gestört') : t('Nichts gefunden')}</h3>
+              <p>{state === 'trouble' && !query ? t('Alles, was HAProxy prüft, antwortet.') : t('Kein Ziel passt zu dieser Auswahl.')}</p>
+              <button type="button" className="btn btn-secondary" onClick={showAll}>
+                {t('Alle Ziele zeigen')}
+              </button>
+            </div>
+          ) : (
+            !proxies.some((proxy) => proxy.error) &&
+            placeholders.length === 0 && (
+              <div className="empty-state sys-block">
+                <Network size={40} strokeWidth={1.5} />
+                <h3>{group ? t('In dieser Gruppe ist noch kein Ziel') : t('Noch kein Ziel angelegt')}</h3>
+                <p>{t('Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Strix dabei selbst aus.')}</p>
+                {newTarget}
               </div>
-            )}
-          </div>
+            )
+          )}
+
+          {unmanaged > 0 && (
+            <div className="form-note" style={{ marginTop: 12 }}>
+              <Info size={14} />
+              <span>
+                {plural(unmanaged, {
+                  one: 'Ein Eintrag steht außerhalb der verwalteten Blöcke und gehört damit zu keiner Gruppe. Er wird hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es ihn gibt: seine Domains sind vergeben.',
+                  other: '{count} Einträge stehen außerhalb der verwalteten Blöcke und gehören damit zu keiner Gruppe. Sie werden hier nicht angezeigt und nicht angefasst. Wichtig ist nur, dass es sie gibt: ihre Domains sind vergeben.',
+                })}
+              </span>
+            </div>
+          )}
         </>
       )}
 

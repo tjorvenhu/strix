@@ -25,6 +25,7 @@ import type { CertificateSource } from '@/lib/types';
 import { SkeletonDetail, SkeletonTable } from '@/components/Skeleton';
 import { MISSING, formatDate, msgid } from '@/lib/i18n';
 import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
+import { targetHref } from '@/lib/haproxy/target-links';
 import { useT } from '@/lib/i18n/react';
 
 /**
@@ -163,7 +164,7 @@ function Certificates() {
     void load();
   }, [load]);
 
-  /* Zwei Minuten und nicht zwanzig Sekunden wie die Gruppenseite: ein
+  /* Zwei Minuten und nicht zwanzig Sekunden wie die Seite „Ziele“: ein
    * Zertifikat ändert sich beim Ausstellen und beim Erneuern, sonst nie, und
    * jeder Takt ginge durch jeden Ordner. */
   usePolling(() => load(true), 120_000);
@@ -356,15 +357,13 @@ function Certificates() {
 
   const usersCell = (usedBy: CertificateUser[]): ReactNode =>
     usedBy.length > 0 ? (
-      /* Der Name ist der Weg dorthin: `?dienst=` öffnet den Bearbeiten-Dialog
-         auf der Gruppenseite. Ohne das müsste man die Gruppe raten, die Seite
-         suchen und dort die Karte finden. */
+      // Der Name ist der Weg dorthin: er öffnet das Ziel zum Bearbeiten.
       <span>
       {usedBy.map((user, index) => (
         <span key={user.id}>
           {index > 0 && ', '}
           {user.slug ? (
-            <Link href={`/reverse-proxy/${user.slug}?dienst=${encodeURIComponent(user.id)}`}>{nameOf(user.id)}</Link>
+            <Link href={targetHref(user.id)}>{nameOf(user.id)}</Link>
           ) : (
             nameOf(user.id)
           )}

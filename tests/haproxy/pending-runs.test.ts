@@ -16,7 +16,7 @@ import { withProxyLock } from '@/lib/haproxy/provision';
 import type { HaproxyPhase } from '@/lib/types';
 
 /**
- * Mehrere eigene Vorgänge auf einer Gruppenseite.
+ * Mehrere eigene Vorgänge auf der Seite „Ziele“.
  *
  * Der Fehler, den das abdeckt: drei Ziele kurz nacheinander angelegt, oben
  * stand eine Platzhalterkarte, und nur der zuletzt gestartete Lauf bekam seine
@@ -37,7 +37,7 @@ function run(id: string, over: Partial<PendingRun> = {}): PendingRun {
   };
 }
 
-describe('eigene Vorgänge einer Gruppenseite', () => {
+describe('eigene Vorgänge der Seite „Ziele“', () => {
   it('behält jeden gestarteten Lauf, in der Reihenfolge des Starts', () => {
     let runs: PendingRun[] = [];
     runs = addPendingRun(runs, run('a'));
