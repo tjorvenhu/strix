@@ -1814,7 +1814,7 @@ fehlt. Danach ist die Datei die Wahrheit, und eine neue Vorgabe von Strix
 (zuletzt `limited-quic` in `global`) kommt bei einer bestehenden Installation
 nie an. Die Karte „Grundkonfiguration" auf `/reverse-proxy/einstellungen` zeigt,
 wo die Datei von dem abweicht, was `renderBaseConfig` mit den Optionen dieser
-Installation ergäbe, und schreibt ausgewählte Punkte hinein. Die Vorgaben sind
+Installation ergäbe, und schreibt einzelne oder alle fehlenden Punkte hinein. Die Vorgaben sind
 die Konfiguration, die der Betreiber produktiv fährt und als Best Practice
 festgelegt hat, deshalb lohnt sich das Nachziehen.
 
@@ -1839,7 +1839,7 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   `# BEGIN AUTO …` und `# END AUTO …`, also auch alte Kennungen wie
   `vsm_lock_…`.
 - **Es wird nichts gelöscht.** Eine Zeile, die es nur in der Datei gibt, ist
-  meist bewusst gesetzt und steht als Hinweis da, ohne Auswahl. `daemon`
+  meist bewusst gesetzt und steht als Hinweis da, ohne Knopf. `daemon`
   bekommt eine Begründung: das Abbild startet HAProxy mit `-db`, das hebt die
   Zeile auf.
 - **Wohin eine fehlende Zeile kommt:** hinter ihren direkten Vorgänger aus der
@@ -1861,8 +1861,10 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   `/api/haproxy/services`, aus demselben Text gerechnet, ohne eigene Runde).
 - **Anpassen lassen sich nur Fristen und die älteste TLS-Version** (`base-settings.ts`). Der Rest hält
   Strix am Laufen oder ist eine Frage der Sicherheit. Die Seite zeigt die Werte immer mit der
-  Empfehlung, „Anpassen“ geht erst nach einer Warnung auf, die man bestätigt. Ein angepasster Wert
-  steht nicht noch einmal unter den Abweichungen (`shownAsSetting`). Steht `timeout tunnel` in
+  Empfehlung, „Anpassen“ geht erst nach einer Warnung auf, die man bestätigt. **Alles steht in einer
+  Tabelle, jede Zeile einmal:** was eine Einstellung schon zeigt (`settingOf`), bekommt keine zweite Zeile, der
+  Rest steht darunter mit einem Namen in Worten (`LABELS` in `base-config-diff.ts`). Zwei Karten nannten
+  dieselbe fehlende Frist zweimal, oben als „Angepasst“. Steht `timeout tunnel` in
   `defaults`, gibt es „Lange Verbindungen“ im Dialog eines Ziels nicht.
 - **Wer `base-config.ts` ändert**, schreibt zur neuen Zeile eine Begründung in
   `HINTS` (`base-config-diff.ts`) und prüft, ob `directiveKey` sie als

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
-import { diffBaseConfig } from '@/lib/haproxy/base-config-diff';
+import { diffBaseConfig, directiveLabel } from '@/lib/haproxy/base-config-diff';
 import {
   BASE_SETTINGS,
   readBaseSettings,
   readDuration,
-  shownAsSetting,
+  settingOf,
   validateBaseSettings,
   writeBaseSettings,
   writeDuration,
@@ -54,11 +54,23 @@ describe('Werte der Grundkonfiguration', () => {
     const next = writeBaseSettings(BASE, OPTIONS, { client: 90, tlsMin: 'TLSv1.3' });
     const { drifts } = diffBaseConfig(next, OPTIONS);
     expect(drifts).toHaveLength(2);
-    expect(drifts.every(shownAsSetting)).toBe(true);
+    expect(drifts.map(settingOf).sort()).toEqual(['client', 'tlsMin']);
     // Fehlt an der Zeile für TLS noch etwas anderes, bleibt das eine Abweichung.
     const loose = diffBaseConfig(BASE.replace(' no-tls-tickets', ''), OPTIONS).drifts;
     expect(loose).toHaveLength(1);
-    expect(shownAsSetting(loose[0])).toBe(false);
+    expect(settingOf(loose[0])).toBeNull();
+  });
+
+  it('zeigt eine fehlende Zeile an ihrer Einstellung und den Rest mit eigenem Namen', () => {
+    const old = BASE.split('\n').filter((line) => !/timeout tunnel|hard-stop-after|option redispatch|init-addr/.test(line)).join('\n');
+    const { drifts } = diffBaseConfig(old, OPTIONS);
+    expect(drifts.map(settingOf)).toEqual(['hardStop', null, 'tunnel', null]);
+    expect(drifts.filter((drift) => settingOf(drift) === null).map(directiveLabel)).toEqual(['Ausgefallener Server', 'Unbekannte Namen beim Start']);
+  });
+
+  it('nimmt eine Zeile, die es nur in der Datei gibt, nie für eine Einstellung', () => {
+    const { drifts } = diffBaseConfig(BASE.replace('    timeout server ', '    maxconn 5000\n    timeout server '), OPTIONS);
+    expect(drifts.map(settingOf)).toEqual([null]);
   });
 
   it('liest und schreibt Zeitangaben', () => {

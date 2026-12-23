@@ -8,7 +8,8 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { BASE_SETTINGS, TLS_VERSIONS, type BaseSetting, type BaseSettingKey, type BaseSettingsInput } from '@/lib/haproxy/base-settings';
+import { directiveLabel, type BaseConfigDrift } from '@/lib/haproxy/base-config-diff';
+import { BASE_SETTINGS, settingOf, TLS_VERSIONS, type BaseSetting, type BaseSettingKey, type BaseSettingsInput } from '@/lib/haproxy/base-settings';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import type { BaseConfigRow } from './BaseConfigPanel';
@@ -36,10 +37,24 @@ const fromDraft = (draft: Draft): number | string =>
 const tlsLabel = (version: string) => version.replace(/^TLSv/, 'TLS ');
 
 /**
- * Die Werte der Grundkonfiguration, lesbar und mit der Empfehlung daneben. Sie gelten für jedes Ziel,
+ * Die Grundkonfiguration in einer Tabelle: zuerst die Werte, die sich anpassen lassen, darunter, was
+ * sonst von den Empfehlungen abweicht, und was es nur in dieser Datei gibt. Jede Zeile steht einmal da.
+ *
+ * Eine Empfehlung zu übernehmen ist ein Klick mit Rückfrage. Ein eigener Wert gilt für jedes Ziel,
  * deshalb liegt vor dem Anpassen eine Warnung, die man bestätigen muss.
  */
-export default function BaseSettingsCard({ row, onSaved }: { row: BaseConfigRow; onSaved: (row: BaseConfigRow) => void }) {
+export default function BaseSettingsCard({
+  row,
+  applying,
+  onApply,
+  onSaved,
+}: {
+  row: BaseConfigRow;
+  /** Was gerade übernommen wird, als IDs. */
+  applying: readonly string[];
+  onApply: (ids: string[]) => void;
+  onSaved: (row: BaseConfigRow) => void;
+}) {
   const { apiFetch } = useApp();
   const { notify } = useToast();
   const confirm = useConfirm();
@@ -58,6 +73,18 @@ export default function BaseSettingsCard({ row, onSaved }: { row: BaseConfigRow;
   }
 
   const editing = drafts !== null;
+  const busy = applying.length > 0;
+  const drifts = row.diff?.drifts ?? [];
+  const missing = drifts.filter((drift) => drift.kind === 'missing');
+  /** Was keine der Einstellungen oben zeigt. Zeilen, die es nur hier gibt, zuletzt. */
+  const others = drifts.filter((drift) => settingOf(drift) === null).sort((a, b) => Number(a.kind === 'extra') - Number(b.kind === 'extra'));
+  const applyButton = (drift: BaseConfigDrift | undefined) =>
+    drift && !editing && (
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onApply([drift.id])} disabled={busy}>
+        {applying.includes(drift.id) ? <Loader2 size={14} className="spin" /> : <Check size={14} />}
+        {t('Übernehmen')}
+      </button>
+    );
   const draftOf = (setting: BaseSetting): Draft => drafts?.[setting.key] ?? toDraft(setting.value ?? setting.recommended);
   const nextOf = (setting: BaseSetting) => fromDraft(draftOf(setting));
   const put = (key: BaseSettingKey, draft: Draft) => setDrafts((current) => ({ ...current, [key]: draft }));
@@ -138,10 +165,18 @@ export default function BaseSettingsCard({ row, onSaved }: { row: BaseConfigRow;
             </button>
           </div>
         ) : (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={start}>
-            <SlidersHorizontal size={15} />
-            {t('Anpassen')}
-          </button>
+          <div className="base-settings__actions">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={start} disabled={busy}>
+              <SlidersHorizontal size={15} />
+              {t('Anpassen')}
+            </button>
+            {missing.length > 1 && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onApply(missing.map((drift) => drift.id))} disabled={busy}>
+                {applying.length > 1 ? <Loader2 size={15} className="spin" /> : <Check size={15} />}
+                {t('Alle fehlenden übernehmen')}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -160,6 +195,7 @@ export default function BaseSettingsCard({ row, onSaved }: { row: BaseConfigRow;
             <th>{t('Einstellung')}</th>
             <th>{t('Wert')}</th>
             <th>{t('Empfehlung')}</th>
+            <th aria-label={t('Aktionen')} />
           </tr>
         </thead>
         <tbody>
@@ -220,8 +256,40 @@ export default function BaseSettingsCard({ row, onSaved }: { row: BaseConfigRow;
                       {t('Zurück auf {value}', { value: show(setting.recommended) })}
                     </button>
                   ) : (
-                    <span className="badge-status badge-warning">{t('Angepasst, empfohlen: {value}', { value: show(setting.recommended) })}</span>
+                    <span className="badge-status badge-warning">
+                      {t(setting.value === null ? 'Fehlt, empfohlen: {value}' : 'Angepasst, empfohlen: {value}', { value: show(setting.recommended) })}
+                    </span>
                   )}
+                </td>
+                <td data-label="actions">
+                  <div className="actions strix-actions-end">{applyButton(drifts.find((drift) => settingOf(drift) === setting.key))}</div>
+                </td>
+              </tr>
+            );
+          })}
+          {others.map((drift) => {
+            const label = directiveLabel(drift);
+            return (
+              <tr key={drift.id}>
+                <td data-label="primary">
+                  <span className="base-settings__name">
+                    {label ? <strong>{t(label)}</strong> : <span className="mono">{drift.proposed ?? drift.current}</span>}
+                    {drift.hint && <InfoHint text={t(drift.hint)} />}
+                  </span>
+                  {label && <div className="detail-sub mono">{drift.proposed ?? drift.current}</div>}
+                </td>
+                <td data-label={t('Wert')}>
+                  {drift.kind === 'changed' ? <span className="mono">{drift.current}</span> : drift.kind === 'missing' ? t('Nicht gesetzt') : t('Gesetzt')}
+                </td>
+                <td data-label={t('Empfehlung')}>
+                  {drift.kind === 'extra' ? (
+                    <span className="badge-status badge-neutral">{t('Nur hier, bleibt stehen')}</span>
+                  ) : (
+                    <span className="badge-status badge-warning">{drift.kind === 'missing' ? t('Fehlt') : t('Weicht ab')}</span>
+                  )}
+                </td>
+                <td data-label="actions">
+                  <div className="actions strix-actions-end">{applyButton(drift.kind === 'extra' ? undefined : drift)}</div>
                 </td>
               </tr>
             );

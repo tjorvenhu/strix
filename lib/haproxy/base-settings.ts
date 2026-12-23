@@ -146,14 +146,15 @@ function coveredBy(drift: BaseConfigDrift): BaseSettingSpec | undefined {
 }
 
 /**
- * Ob eine Abweichung nur sagt, was die Tabelle der Einstellungen schon zeigt: ein anderer Wert an
- * derselben Zeile. Bei TLS zählt nur die Version, die übrigen Angaben der Zeile bleiben eine Abweichung.
+ * Die Einstellung, an der eine Abweichung schon ganz zu sehen ist: ihre Zeile fehlt oder trägt einen
+ * anderen Wert. `null`: sie braucht eine eigene Zeile. Bei TLS zählt nur die Version, die übrigen
+ * Angaben derselben Zeile sind eine Abweichung für sich.
  */
-export function shownAsSetting(drift: BaseConfigDrift): boolean {
-  if (drift.kind !== 'changed') return false;
+export function settingOf(drift: BaseConfigDrift): BaseSettingKey | null {
+  if (drift.kind === 'extra') return null;
   const spec = coveredBy(drift);
-  if (!spec) return false;
-  if (spec.key !== 'tlsMin') return true;
+  if (!spec) return null;
+  if (drift.kind === 'missing' || spec.key !== 'tlsMin') return spec.key;
   const rest = (line: string | null) => (line ?? '').replace(/\s*\bssl-min-ver\s+\S+/, '').replace(/\s+/g, ' ').trim();
-  return rest(drift.current) === rest(drift.proposed);
+  return rest(drift.current) === rest(drift.proposed) ? spec.key : null;
 }

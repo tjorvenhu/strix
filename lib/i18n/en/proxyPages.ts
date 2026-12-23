@@ -476,8 +476,6 @@ export const proxyPages: Dictionary = {
   "Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Strix nicht gespeichert.": "Unencrypted, HAProxy asks for no password when loading. It goes straight into the file on the server and is not stored in Strix.",
 
   // Grundkonfiguration (`components/reverse-proxy/BaseConfigPanel.tsx`)
-  'Vorgaben übernehmen?':
-    'Apply defaults?',
   '{count} Einstellung wird angepasst. Klappt etwas nicht, bleibt der bisherige Stand.':
     '{count} setting will be changed. If anything fails, the previous state stays.',
   '{count} Einstellungen werden angepasst. Klappt etwas nicht, bleibt der bisherige Stand.':
@@ -486,17 +484,8 @@ export const proxyPages: Dictionary = {
   'Übernehmen fehlgeschlagen': 'Apply failed',
   'Grundkonfiguration': 'Base configuration',
   'Übernommen, geprüft und HAProxy neu geladen.': 'Applied, checked and HAProxy reloaded.',
-  'Neue Strix-Versionen bringen manchmal bessere Vorgaben für HAProxy mit. Hier sehen Sie, wo Ihre Einstellungen davon abweichen, und übernehmen, was Sie möchten.':
-    'New Strix versions sometimes come with better defaults for HAProxy. Here you see where your settings differ and apply what you like.',
-  'Wo Ihre Einstellungen von den Empfehlungen von Strix abweichen.':
-    'Where your settings differ from what Strix recommends.',
-  'Ausgewählte übernehmen': 'Apply selected',
   'Diese Teile fehlen in Ihrer Konfiguration und werden nicht verglichen: {sections}.':
     'These parts are missing from your configuration and are not compared: {sections}.',
-  'Vorschlag': 'Proposed',
-  'In der Datei': 'In the file',
-  'Auswählen': 'Select',
-  'fehlt': 'missing',
   'Nur hier, bleibt stehen': 'Only here, stays',
   'Erneut beantragen': 'Request again',
   'Nie ausgestellt': 'Never issued',

@@ -687,8 +687,8 @@ export const proxyServer: Dictionary = {
   'Verzeichnis für relative Pfade zu CAs und Zertifikaten.': 'Directory for relative paths to CAs and certificates.',
   'Verfahren für TLS 1.2: nur solche mit Forward Secrecy und AEAD.': 'Ciphers for TLS 1.2: only those with forward secrecy and AEAD.',
   'Verfahren für TLS 1.3.': 'Cipher suites for TLS 1.3.',
-  'TLS ab Version 1.2. no-tls-tickets schaltet Sitzungstickets ab, deren Schlüssel sonst über viele Verbindungen gleich bliebe.':
-    'TLS from version 1.2. no-tls-tickets turns off session tickets, whose key would otherwise stay the same across many connections.',
+  'TLS ab Version 1.2. no-tls-tickets schaltet Sitzungstickets ab, deren Schlüssel sonst über viele Verbindungen gleich bliebe. Mit prefer-client-ciphers wählt das Gerät des Besuchers das Verfahren, mit dem es am schnellsten ist.':
+    'TLS from version 1.2. no-tls-tickets turns off session tickets, whose key would otherwise stay the same across many connections. With prefer-client-ciphers the visitor’s device picks the cipher it handles fastest.',
   'Die Abschnitte schreiben in das Log, das in global steht.': 'The sections write to the log defined in global.',
   'HAProxy liest HTTP. Ohne das gibt es keine Weichen nach Domain, keine Kopfzeilen und keine Sperren.':
     'HAProxy reads HTTP. Without it there is no routing by domain, no headers and no locks.',
@@ -770,9 +770,21 @@ export const proxyServer: Dictionary = {
   'Beendet den alten Prozess spätestens nach dieser Zeit. Sonst hält ihn eine offene Verbindung nach jeder Änderung weiter am Leben.':
     'Ends the old process after this time at the latest. Otherwise an open connection keeps it alive after every change.',
 
+  'HTTP/3 freischalten': 'Enable HTTP/3',
+  'Abschottung von HAProxy': 'HAProxy isolation',
+  'Verfahren für TLS 1.2': 'Ciphers for TLS 1.2',
+  'Verfahren für TLS 1.3': 'Ciphers for TLS 1.3',
+  'Weitere TLS-Angaben': 'Other TLS options',
+  'Ausführliches Log': 'Detailed log',
+  'Leere Verbindungen im Log': 'Empty connections in the log',
+  'Ausgefallener Server': 'Failed server',
+  'Unbekannte Namen beim Start': 'Unknown names at startup',
+  'HTTP/3 ankündigen': 'Announce HTTP/3',
+  'Fehlt, empfohlen: {value}': 'Missing, recommended: {value}',
+  'Alle fehlenden übernehmen': 'Apply all missing',
+  'Empfehlungen übernehmen?': 'Apply recommendations?',
   /* ── Werte der Grundkonfiguration (`lib/haproxy/base-settings.ts`) ── */
   'Die Grundkonfiguration konnte nicht geladen werden.': 'The base configuration could not be loaded.',
-  'Weitere Unterschiede': 'Other differences',
   'Sekunden': 'seconds',
   'Minuten': 'minutes',
   'Stunden': 'hours',

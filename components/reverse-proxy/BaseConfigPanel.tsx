@@ -1,7 +1,6 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { Sparkles, Loader2, Check } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -9,26 +8,18 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
 import { SkeletonTable } from '@/components/Skeleton';
-import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
-import type { BaseConfigDiff, BaseConfigDrift } from '@/lib/haproxy/base-config-diff';
-import { shownAsSetting, type BaseSetting } from '@/lib/haproxy/base-settings';
+import type { BaseConfigDiff } from '@/lib/haproxy/base-config-diff';
+import type { BaseSetting } from '@/lib/haproxy/base-settings';
 import BaseSettingsCard from './BaseSettingsCard';
 
 /**
- * Die Grundkonfiguration: oben die Werte, die sich anpassen lassen (`BaseSettingsCard`), darunter,
- * nur wenn es welche gibt, wo `haproxy.cfg` sonst von dem abweicht, was Strix heute schriebe.
+ * Die Grundkonfiguration: lädt, was in der Datei steht und was Strix heute schriebe, und übernimmt
+ * Empfehlungen. Gezeigt wird alles in einer Tabelle (`BaseSettingsCard`).
  *
  * Die Grundkonfiguration entsteht nur, wenn die Datei fehlt. Neue Vorgaben
- * (etwa `limited-quic`) kommen bei einer älteren Installation deshalb nie an.
- * Hier stehen sie, je Abschnitt, mit der jetzigen und der vorgeschlagenen
- * Fassung, und lassen sich einzeln übernehmen. Zeilen, die es nur in der Datei
- * gibt, sind meist bewusst gesetzt: sie stehen als Hinweis da und lassen sich
- * nicht auswählen. Was verglichen wird und was nie, steht in
- * `lib/haproxy/base-config-diff.ts`.
- *
- * Lädt sich selbst und erneuert sich im Minutentakt, solange nichts ausgewählt
- * ist: ein Takt, der die Liste unter einer Auswahl austauscht, nähme Haken weg.
+ * (etwa `limited-quic`) kommen bei einer älteren Installation deshalb nie von selbst an.
+ * Was verglichen wird und was nie, steht in `lib/haproxy/base-config-diff.ts`.
  */
 
 export interface BaseConfigRow {
@@ -39,17 +30,6 @@ export interface BaseConfigRow {
   error: string | null;
 }
 
-/** Die Abweichungen eines Abschnitts, in der Reihenfolge der Grundkonfiguration. */
-function bySection(drifts: BaseConfigDrift[]): [string, BaseConfigDrift[]][] {
-  const groups = new Map<string, BaseConfigDrift[]>();
-  for (const drift of drifts) {
-    const list = groups.get(drift.section) ?? [];
-    list.push(drift);
-    groups.set(drift.section, list);
-  }
-  return [...groups.entries()];
-}
-
 export default function BaseConfigPanel() {
   const { apiFetch } = useApp();
   const { notify } = useToast();
@@ -58,25 +38,15 @@ export default function BaseConfigPanel() {
 
   const [row, setRow] = useState<BaseConfigRow | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  /** Was fehlt, ist vorausgewählt. Eine Zeile mit anderem Wert hat jemand gewollt, die nicht. */
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [touched, setTouched] = useState(false);
-  const firstLoad = useRef(true);
-  const [busy, setBusy] = useState(false);
+  /** Was gerade übernommen wird, als IDs der Abweichungen. */
+  const [applying, setApplying] = useState<readonly string[]>([]);
 
   const load = useCallback(async () => {
     try {
       const res = await apiFetch('/api/haproxy/base-config');
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
-      const next = (data.data as BaseConfigRow[])[0] ?? null;
-      setRow(next);
-      // Eine Auswahl, deren Zeile es nicht mehr gibt, fällt weg.
-      const drifts = next?.diff?.drifts ?? [];
-      const ids = new Set(drifts.map((drift) => drift.id));
-      const missing = firstLoad.current ? drifts.filter((drift) => drift.current === null).map((drift) => drift.id) : [];
-      firstLoad.current = false;
-      setSelected((current) => new Set([...current, ...missing].filter((id) => ids.has(id))));
+      setRow((data.data as BaseConfigRow[])[0] ?? null);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -99,24 +69,13 @@ export default function BaseConfigPanel() {
     return () => clearTimeout(timer);
   }, [row]);
   usePolling(() => {
-    if (!touched && !busy) void load();
+    if (applying.length === 0) void load();
   }, 60_000);
 
-  function toggle(id: string, on: boolean) {
-    setTouched(true);
-    setSelected((current) => {
-      const next = new Set(current);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
-
-  async function apply(target: BaseConfigRow) {
-    const count = selected.size;
+  async function apply(target: BaseConfigRow, ids: readonly string[]) {
     const ok = await confirm({
-      title: t('Vorgaben übernehmen?'),
-      message: plural(count, {
+      title: t('Empfehlungen übernehmen?'),
+      message: plural(ids.length, {
         one: '{count} Einstellung wird angepasst. Klappt etwas nicht, bleibt der bisherige Stand.',
         other: '{count} Einstellungen werden angepasst. Klappt etwas nicht, bleibt der bisherige Stand.',
       }),
@@ -124,12 +83,12 @@ export default function BaseConfigPanel() {
     });
     if (!ok) return;
 
-    setBusy(true);
+    setApplying(ids);
     try {
       const res = await apiFetch('/api/haproxy/base-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serverId: target.$id, ids: [...selected] }),
+        body: JSON.stringify({ serverId: target.$id, ids }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || t('Der Vorgang ist fehlgeschlagen.'));
@@ -137,7 +96,6 @@ export default function BaseConfigPanel() {
       const steps = data.data.steps as { label: string; ok: boolean; detail?: string }[];
       const failed = steps.find((step) => !step.ok);
       setRow({ ...target, diff: data.data.diff as BaseConfigDiff, settings: data.data.settings as BaseSetting[], error: null });
-      if (!failed) setSelected(new Set());
       notify(
         failed
           ? {
@@ -158,26 +116,24 @@ export default function BaseConfigPanel() {
         message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
       });
     } finally {
-      setBusy(false);
+      setApplying([]);
     }
   }
 
   const diff = row?.diff ?? null;
-  const drifts = diff?.drifts.filter((drift) => !shownAsSetting(drift)) ?? [];
-  const applicable = drifts.filter((drift) => drift.kind !== 'extra');
 
   if (!row) {
     return loadFailed ? (
       <div className="alert alert-danger">{t('Die Grundkonfiguration konnte nicht geladen werden.')}</div>
     ) : (
-      <SkeletonTable columns={3} rows={10} />
+      <SkeletonTable columns={4} rows={10} />
     );
   }
   if (row.error || !diff) return <div className="alert alert-danger">{row.error ?? t('HAProxy ist nicht erreichbar.')}</div>;
 
   return (
     <div id="grundkonfiguration" ref={card}>
-      <BaseSettingsCard row={row} onSaved={setRow} />
+      <BaseSettingsCard row={row} applying={applying} onApply={(ids) => void apply(row, ids)} onSaved={setRow} />
 
       {diff.missingSections.length > 0 && (
         <div className="alert alert-warning sys-block">
@@ -186,90 +142,6 @@ export default function BaseConfigPanel() {
               sections: <code>{diff.missingSections.join(', ')}</code>,
             })}
           </span>
-        </div>
-      )}
-
-      {drifts.length > 0 && (
-        <div className="card sys-block">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                <Sparkles size={16} />
-                {t('Weitere Unterschiede')}
-                <InfoHint
-                  text={t(
-                    'Neue Strix-Versionen bringen manchmal bessere Vorgaben für HAProxy mit. Hier sehen Sie, wo Ihre Einstellungen davon abweichen, und übernehmen, was Sie möchten.'
-                  )}
-                />
-              </h2>
-              <p className="card-subtitle">{t('Wo Ihre Einstellungen von den Empfehlungen von Strix abweichen.')}</p>
-            </div>
-            {applicable.length > 0 && (
-              <button className="btn btn-primary btn-sm" onClick={() => apply(row)} disabled={busy || selected.size === 0}>
-                {busy ? <Loader2 size={15} className="spin" /> : <Check size={15} />}
-                {t('Ausgewählte übernehmen')}
-              </button>
-            )}
-          </div>
-          <div className="table-wrap">
-            <table className="table table-cards">
-              <thead>
-                <tr>
-                  <th style={{ width: 56 }} />
-                  <th>{t('In der Datei')}</th>
-                  <th>{t('Vorschlag')}</th>
-                  <th style={{ width: 40 }} />
-                </tr>
-              </thead>
-              <tbody>
-                {bySection(drifts).map(([section, drifts]) => (
-                  <Fragment key={section}>
-                    <tr>
-                      <td colSpan={4} data-label="primary">
-                        <code>{section}</code>
-                      </td>
-                    </tr>
-                    {drifts.map((drift) => (
-                      <tr key={drift.id}>
-                        <td data-label="actions">
-                          {drift.kind === 'extra' ? null : (
-                            <label className="toggle-switch">
-                              <input
-                                type="checkbox"
-                                checked={selected.has(drift.id)}
-                                disabled={busy}
-                                onChange={(e) => toggle(drift.id, e.target.checked)}
-                                aria-label={t('Auswählen')}
-                              />
-                              <span className="toggle-slider" />
-                            </label>
-                          )}
-                        </td>
-                        {drift.current === null ? (
-                          <td data-label={t('In der Datei')}>
-                            <span className="form-hint">{t('fehlt')}</span>
-                          </td>
-                        ) : (
-                          <td className="mono" data-label={t('In der Datei')}>{drift.current}</td>
-                        )}
-                        {drift.proposed === null ? (
-                          <td data-label={t('Vorschlag')}>
-                            <span className="badge-status badge-neutral">
-                              <span className="dot" />
-                              {t('Nur hier, bleibt stehen')}
-                            </span>
-                          </td>
-                        ) : (
-                          <td className="mono" data-label={t('Vorschlag')}>{drift.proposed}</td>
-                        )}
-                        <td data-label="actions">{drift.hint && <InfoHint text={t(drift.hint)} position="left" />}</td>
-                      </tr>
-                    ))}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </div>
       )}
     </div>

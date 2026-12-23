@@ -170,7 +170,7 @@ const HINTS: Record<string, string> = {
   'ssl-default-bind-ciphers': msgid('Verfahren für TLS 1.2: nur solche mit Forward Secrecy und AEAD.'),
   'ssl-default-bind-ciphersuites': msgid('Verfahren für TLS 1.3.'),
   'ssl-default-bind-options': msgid(
-    'TLS ab Version 1.2. no-tls-tickets schaltet Sitzungstickets ab, deren Schlüssel sonst über viele Verbindungen gleich bliebe.'
+    'TLS ab Version 1.2. no-tls-tickets schaltet Sitzungstickets ab, deren Schlüssel sonst über viele Verbindungen gleich bliebe. Mit prefer-client-ciphers wählt das Gerät des Besuchers das Verfahren, mit dem es am schnellsten ist.'
   ),
   log: msgid('Die Abschnitte schreiben in das Log, das in global steht.'),
   mode: msgid('HAProxy liest HTTP. Ohne das gibt es keine Weichen nach Domain, keine Kopfzeilen und keine Sperren.'),
@@ -196,6 +196,24 @@ const HINTS: Record<string, string> = {
     'HAProxy läuft im Container im Vordergrund. Das Abbild startet es mit -db, das hebt die Zeile auf. Strix schreibt sie deshalb nicht.'
   ),
 };
+
+/** Was die Zeile regelt, in Worten. Was hier fehlt, zeigt die Oberfläche als Zeile. */
+const LABELS: Record<string, string> = {
+  'limited-quic': msgid('HTTP/3 freischalten'),
+  chroot: msgid('Abschottung von HAProxy'),
+  'ssl-default-bind-ciphers': msgid('Verfahren für TLS 1.2'),
+  'ssl-default-bind-ciphersuites': msgid('Verfahren für TLS 1.3'),
+  'ssl-default-bind-options': msgid('Weitere TLS-Angaben'),
+  'option httplog': msgid('Ausführliches Log'),
+  'option dontlognull': msgid('Leere Verbindungen im Log'),
+  'option redispatch': msgid('Ausgefallener Server'),
+  'default-server': msgid('Unbekannte Namen beim Start'),
+  'http-response set-header alt-svc': msgid('HTTP/3 ankündigen'),
+};
+
+export function directiveLabel(drift: Pick<BaseConfigDrift, 'current' | 'proposed'>): string | null {
+  return LABELS[directiveKey(drift.proposed ?? drift.current ?? '')] ?? null;
+}
 
 function hintFor(key: string): string | null {
   if (HINTS[key]) return HINTS[key];
