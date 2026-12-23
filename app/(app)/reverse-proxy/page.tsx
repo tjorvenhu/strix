@@ -178,7 +178,7 @@ function TargetsView() {
   const actions = useTargetActions(proxies, load);
 
   // `?neu=1`: der Knopf „Ziel anlegen“ auf der Übersicht. Aus der Adresse genommen, sonst öffnet ein
-  // Neuladen das Fenster noch einmal. Ohne oder mit mehreren Gruppen fragt der Knopf im Kopf.
+  // Neuladen das Fenster noch einmal. Ohne Gruppe legt der Knopf im Kopf die erste an.
   const wanted = useRef(false);
   useEffect(() => {
     if (loading) return;
@@ -187,7 +187,7 @@ function TargetsView() {
     wanted.current = true;
     window.history.replaceState(window.history.state, '', url.pathname);
     const open = scopePages(proxies).filter((page) => !page.surface);
-    if (open.length === 1) actions.create(open[0].scope);
+    if (open.length > 0) actions.create(open[0].scope);
   }, [loading, proxies, actions]);
 
   usePolling(() => load(true), POLL_MS);

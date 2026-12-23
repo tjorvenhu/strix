@@ -915,6 +915,23 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 
 .strix-domain-input > .form-input { width: 100%; background: var(--surface); }
 
+/* Die Gruppe eines Ziels, klein im Kopf (components/reverse-proxy/GroupPick.tsx). */
+.form-wizard-head > .shell-menu { flex-shrink: 0; align-self: center; margin-right: 0.5rem; }
+
+.group-pick {
+  display: inline-flex; align-items: center; gap: 0.375rem; height: 2rem; padding: 0 0.625rem;
+  border: none; border-radius: var(--radius); background: var(--tint); cursor: pointer;
+  font: 500 0.8125rem/1 var(--font-sans); color: var(--text-secondary); transition: color var(--shell-fast), background-color var(--shell-fast);
+}
+
+.group-pick:is(:hover, [aria-expanded='true']) { background: var(--surface-hover); color: var(--text); }
+
+.group-pick svg { flex-shrink: 0; color: var(--text-tertiary); }
+
+.group-pick__name { max-width: 11rem; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.shell-menu__item .group-pick__check { margin-left: auto; color: var(--accent); }
+
 @media (max-width: 640px) {
   /* Der Kopf in einer Zeile: Symbol, Titel, Schließen. Der Satz darunter fällt
      weg, er wiederholt die Auswahl von eben und kostet hier zwei Zeilen. */
@@ -927,6 +944,13 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   .form-wizard-head .modal-title { font-size: 1.0625rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .form-wizard-sub { display: none; }
+
+  .form-wizard-head > .shell-menu { margin-right: 0; }
+
+  .group-pick__name { max-width: 5.5rem; }
+
+  /* Neben einem langen Titel nur das Symbol, der Name steht im Menü. */
+  .modal-form .group-pick__name { display: none; }
 
   /* Vier Namen passen nicht nebeneinander. Eine Reihe aus Symbolen, und nur
      der gewählte Schritt trägt seinen Namen und nimmt den Platz dafür. Zwei

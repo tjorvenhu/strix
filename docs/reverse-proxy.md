@@ -534,10 +534,8 @@ Strix das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts
   Die Regel selbst kennt keine Ausnahme.
 - **Die Oberfläche zeigt den Stand, statt einen Knopf anzubieten, der
   scheitert.** `/api/haproxy/services` trägt je Proxy `surface` (Ziel, Gruppe,
-  Host, Adresse oder `null`). Die Karte des Ziels trägt die Marke „Oberfläche von
-  Strix", ihr Löschen-Knopf ist gesperrt. Die Gruppe trägt dieselbe Marke, und
-  „Gruppe entfernen" steht gesperrt da (bei jeder anderen nicht leeren Gruppe
-  fehlt der Knopf). Der Bearbeiten-Dialog prüft mit derselben Funktion wie die
+  Host, Adresse oder `null`). „Gruppe entfernen" steht gesperrt da und nennt den
+  Grund, wie bei jeder nicht leeren Gruppe. Der Bearbeiten-Dialog prüft mit derselben Funktion wie die
   Route (`refuseSurfaceUpdate`) und sperrt das Speichern, solange die Domain
   fehlt. Die interne API nennt es am Eintrag als `surface: true`.
 

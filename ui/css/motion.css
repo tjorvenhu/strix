@@ -47,7 +47,7 @@
   transition: color var(--shell-fast), background-color var(--shell-fast), border-color var(--shell-fast), box-shadow var(--shell-fast), opacity var(--shell-fast), scale var(--shell-base) var(--shell-ease);
 }
 :is(.shell-icon-btn, .modal-close, .info-hint):active { scale: 0.88; }
-:is(.tab, .text-action, .audit-more, .page-back, .shell-nav__heading, .shell-topbar__logo, .shell-profile__btn, .dash-section-title, .segmented button):active:not(:disabled) { scale: 0.96; }
+:is(.tab, .text-action, .audit-more, .page-back, .shell-nav__heading, .shell-topbar__logo, .shell-profile__btn, .dash-section-title, .segmented button, .group-pick):active:not(:disabled) { scale: 0.96; }
 :is(.shell-nav__item, .shell-search, .shell-menu__item, .custom-select-option, .global-search__item, .viz-bars__row.is-clickable, .defense-row):active:not(:disabled) { scale: 0.985; }
 .entity-link:active .entity-card, .target-card.is-open:has(.target-card__open:active), :is(a, button).kpi:active { scale: 0.99; }
 .entity-link .entity-card, .target-card, .kpi { transition: border-color var(--shell-base), box-shadow var(--shell-base), transform var(--shell-base) var(--shell-ease), scale var(--shell-base) var(--shell-ease); }

@@ -15,7 +15,7 @@ sie nur.
   einer schmalen Leiste, die stehen bleibt: „Speichern“ ist immer erreichbar.
 - **Unterseiten nehmen `components/PageHeading.tsx`**: Titel, darunter ein
   kurzer Satz, der Rückweg klein darüber. Den Rückweg zeigt er nur auf Seiten ohne eigenen Eintrag in der
-  Leiste (eine Gruppe, der Import), und er nennt die Seite, auf die er führt.
+  Leiste (der Import), und er nennt die Seite, auf die er führt.
   Kein Symbol neben dem Titel.
 - Unter dem Titel steht höchstens ein kurzer Satz, was die Seite ist. Die
   Erklärung dazu steht hinter dem „i" neben dem Titel (siehe „Lange Texte").
@@ -328,8 +328,8 @@ Einträgen.
 
 - **Ein Formular zeigt nur, was der Normalfall braucht.** Der Rest steht hinter „Weitere
   Einstellungen“ und hat eine Vorgabe, die passt. Vorbild ist „Ziel anlegen“: zwei Felder.
-- **Eine Frage nur, wenn die Antwort etwas ändert.** Gibt es eine Gruppe, fragt niemand nach
-  der Gruppe. Gibt es einen Weg zum Zertifikat, fragt der Assistent nicht nach Zertifikaten.
+- **Eine Frage nur, wenn die Antwort etwas ändert.** Nach der Gruppe fragt
+  niemand: sie steht klein im Kopf des Fensters (`GroupPick`), und nur, wenn es mehrere gibt. Gibt es einen Weg zum Zertifikat, fragt der Assistent nicht nach Zertifikaten.
 - **Keine Warnung vor der ersten Eingabe.** Ein leeres Formular ist nicht falsch ausgefüllt.
 - **Ein leerer Abschnitt entfällt**, wenn dort nichts erwartet wird.
 - **Kein Schein, keine Verläufe, keine Jubel-Animation.** Auch der Abschluss eines Assistenten

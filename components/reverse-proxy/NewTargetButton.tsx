@@ -1,17 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Globe, Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
-import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { useT } from '@/lib/i18n/react';
 import { DEFAULT_SCOPE } from './types';
 
 /**
- * „Ziel anlegen“. Jedes Ziel gehört in eine Gruppe, aber danach fragt der Knopf nur, wenn
- * es mehrere gibt. Fehlt jede, entsteht `DEFAULT_SCOPE` im selben Klick. Das Fenster öffnet die
+ * „Ziel anlegen“. Jedes Ziel gehört in eine Gruppe, aber danach fragt der Knopf nicht: gibt es
+ * mehrere, steht die erste im Kopf des Fensters und lässt sich dort wechseln (`GroupPick`). Fehlt jede, entsteht `DEFAULT_SCOPE` im selben Klick. Das Fenster öffnet die
  * Seite selbst (`onCreate`), niemand landet dafür woanders.
  */
 export default function NewTargetButton({
@@ -19,7 +18,8 @@ export default function NewTargetButton({
   onCreate,
   onGroupCreated,
 }: {
-  groups: { scope: string; title: string }[];
+  /** Wo sich anlegen lässt, die Vorgabe zuerst. */
+  groups: { scope: string }[];
   onCreate: (scope: string) => void;
   /** Nach der ersten Gruppe: die Liste neu lesen, damit das Fenster sie kennt. */
   onGroupCreated: () => Promise<void>;
@@ -75,35 +75,9 @@ export default function NewTargetButton({
       </button>
     );
   }
-  if (groups.length === 1) {
-    return (
-      <button type="button" className="btn btn-primary" onClick={() => onCreate(groups[0].scope)}>
-        {label}
-      </button>
-    );
-  }
   return (
-    <ShellMenu triggerClassName="btn btn-primary" trigger={label}>
-      {(close) => (
-        <>
-          <p className="shell-menu__label">{t('In welcher Gruppe?')}</p>
-          {groups.map((group) => (
-            <button
-              key={group.scope}
-              type="button"
-              role="menuitem"
-              className="shell-menu__item"
-              onClick={() => {
-                close();
-                onCreate(group.scope);
-              }}
-            >
-              <Globe size={16} />
-              {group.title}
-            </button>
-          ))}
-        </>
-      )}
-    </ShellMenu>
+    <button type="button" className="btn btn-primary" onClick={() => onCreate(groups[0].scope)}>
+      {label}
+    </button>
   );
 }

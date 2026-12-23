@@ -25,6 +25,7 @@ import {
 } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
 import type { ProxyRow } from './types';
+import GroupPick from './GroupPick';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import { msgid } from '@/lib/i18n';
 import { Overlay } from '@/ui/tool/Overlay';
@@ -336,6 +337,7 @@ export default function StreamFormModal({
             </h2>
             <p className="form-wizard-sub">{t('Ein Port dieses Servers an ein Ziel dahinter.')}</p>
           </div>
+          <GroupPick value={scope} options={scopeOptions} onChange={setScope} />
           <button
             type="button"
             className="modal-close"
@@ -368,15 +370,6 @@ export default function StreamFormModal({
                         {t('Ein Port dieses Servers, durchgereicht an ein Ziel dahinter.')}
                       </div>
                     </div>
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">{t('Gruppe')}</label>
-                    <Select
-                      value={scope}
-                      onChange={setScope}
-                      options={scopeOptions.map((s) => ({ value: s.name, label: s.label }))}
-                    />
                   </div>
 
                   <div className="form-group">

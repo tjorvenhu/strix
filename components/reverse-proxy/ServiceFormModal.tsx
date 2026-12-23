@@ -56,6 +56,7 @@ import { useT } from '@/lib/i18n/react';
 import type { ProxyRow } from './types';
 import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
+import GroupPick from './GroupPick';
 import FormHint from '@/components/FormHint';
 import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
 import BackendTlsPick from './BackendTlsPick';
@@ -1209,6 +1210,7 @@ export default function ServiceFormModal({
           </h2>
           <p className="form-wizard-sub">{t(KIND_HEAD[kind].sub)}</p>
         </div>
+        <GroupPick value={scope} options={scopeOptions} onChange={setScope} />
         <button
           type="button"
           className="modal-close"
@@ -1238,16 +1240,6 @@ export default function ServiceFormModal({
 
           {simple && (
             <div className="form-simple">
-              {scopeOptions.length > 1 && (
-                <div className="form-group">
-                  <label className="form-label">{t('Gruppe')}</label>
-                  <Select
-                    value={scope}
-                    onChange={setScope}
-                    options={scopeOptions.map((s) => ({ value: s.name, label: s.label }))}
-                  />
-                </div>
-              )}
               <div className="form-group">
                 <label className="form-label">{t('Domain')}</label>
                 <DomainInput
@@ -1290,10 +1282,8 @@ export default function ServiceFormModal({
             <div className="form-col">
               {tab === 'domains' && (<>
               {/* ── Domains ──
-                  Die Gruppe steht hier mit drin. Eine eigene Karte „Allgemein"
-                  trug zuletzt nur noch dieses eine Feld: die Dienst-ID ergibt
-                  sich aus der Hauptdomain, und die Zusätze haben ihre eigene
-                  Karte. */}
+                  Die Gruppe steht im Kopf des Dialogs (`GroupPick`): sie ordnet
+                  nur und ändert am Ziel nichts. */}
               <section className="form-section">
                 <div className="form-section-head">
                   <span className="form-section-icon">
@@ -1301,25 +1291,13 @@ export default function ServiceFormModal({
                   </span>
                   <div>
                     <div className="form-section-title">{t('Domains')}</div>
-                    <div className="form-section-sub">{t('Die Adressen des Eintrags und seine Gruppe.')}</div>
+                    <div className="form-section-sub">{t('Unter welchen Adressen das Ziel erreichbar ist.')}</div>
                   </div>
                 </div>
 
-                <div className="form-row">
-                <div className="form-group">
-                  <label className="form-label">{t('Gruppe')}</label>
-                  <Select
-                    value={scope}
-                    onChange={setScope}
-                    options={scopeOptions.map((s) => ({ value: s.name, label: s.label }))}
-                    disabled={scopeOptions.length === 0}
-                  />
-                  {scopeOptions.length === 0 && (
-                    <span className="form-hint">
-                      {t('Noch keine Gruppe. Gruppen legt man in der Übersicht an.')}
-                    </span>
-                  )}
-                </div>
+                {scopeOptions.length === 0 && (
+                  <span className="form-hint">{t('Noch keine Gruppe. Gruppen legt man unter „Ziele“ an.')}</span>
+                )}
 
                 {/* Die Hauptdomain steht in ihrem eigenen Feld und nicht als
                     erste Zeile einer Liste. Vorher trug jede Zeile eine Pille
@@ -1357,7 +1335,6 @@ export default function ServiceFormModal({
                       {rich('Dienst-ID: {id}', { id: <code>{editingId}</code> })}
                     </span>
                   )}
-                </div>
                 </div>
 
                 <div className="form-group">

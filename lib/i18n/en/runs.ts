@@ -8,7 +8,6 @@ export const runs: Dictionary = {
   "Dafür braucht es die Domain und den Zugang zu ihrer Zone, etwa einen API-Token von Hetzner oder Cloudflare.": "You need the domain and access to its zone, for example an API token from Hetzner or Cloudflare.",
   "Audit-Log": "Audit log",
   "Weitere Aktionen": "More actions",
-  "In welcher Gruppe?": "In which group?",
   "Adresse von Strix und welche Funktionen zu sehen sind.": "The address of Strix and which features are shown.",
   "Was für alle Ziele gilt, dazu frühere Fassungen der Konfiguration.": "What applies to all targets, plus earlier versions of the configuration.",
   "Wer hereinkommt: Admin-IPs, gesperrte Adressen und Länder, Ratenbegrenzung.": "Who gets in: admin IPs, blocked addresses and countries, rate limiting.",

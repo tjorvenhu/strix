@@ -52,7 +52,19 @@ export const STATS_FORMATS = perLocale<StatsFormats>((locale) => ({
  * Die Reihen eines Diagramms mit übersetzten Namen, je Sprache einmal. Die
  * Namen kommen als `msgid` hinein. Aus demselben Grund stabil wie die Formate:
  * sie stehen in der Legende und im Tooltip von `MetricChart`.
+ *
+ * Übersetzt wird beim ersten Zugriff und nicht hier: die Reihen sind Modulkonstanten, und im
+ * Browser ist das englische Wörterbuch noch nicht geladen, wenn das Modul läuft.
  */
 export function seriesPerLocale(series: ChartSeries[]): Readonly<Record<Locale, ChartSeries[]>> {
-  return perLocale((locale) => series.map((entry) => ({ ...entry, name: translate(locale, entry.name) })));
+  const known = new Map<Locale, ChartSeries[]>();
+  const named = (locale: Locale) => {
+    let result = known.get(locale);
+    if (!result) known.set(locale, (result = series.map((entry) => ({ ...entry, name: translate(locale, entry.name) }))));
+    return result;
+  };
+  return Object.defineProperties(
+    {},
+    Object.fromEntries(LOCALES.map((locale) => [locale, { enumerable: true, get: () => named(locale) }]))
+  ) as Record<Locale, ChartSeries[]>;
 }

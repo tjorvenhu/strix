@@ -176,9 +176,6 @@ export const proxyForms: Dictionary = {
     'Please select the DNS provider that hosts the domain.',
   'Die Domains ändern sich. Dafür wird ein neues Zertifikat beantragt.':
     'The domains change. A new certificate will be requested for this.',
-  'Die Adressen des Eintrags und seine Gruppe.': 'The addresses of the entry and its group.',
-  'Noch keine Gruppe. Gruppen legt man in der Übersicht an.':
-    'No group yet. Groups are created in the overview.',
   'Hauptdomain': 'Primary domain',
   'Nach ihr heißen Zertifikat und Ziel, und über sie prüft Strix, ob das Ziel antwortet.':
     'The certificate and the target are named after it, and Strix uses it to check whether the target responds.',
