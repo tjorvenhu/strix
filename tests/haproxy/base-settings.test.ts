@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
-import { diffBaseConfig, directiveLabel } from '@/lib/haproxy/base-config-diff';
+import { additions, diffBaseConfig, directiveLabel } from '@/lib/haproxy/base-config-diff';
 import {
   BASE_SETTINGS,
   readBaseSettings,
@@ -66,6 +66,15 @@ describe('Werte der Grundkonfiguration', () => {
     const { drifts } = diffBaseConfig(old, OPTIONS);
     expect(drifts.map(settingOf)).toEqual(['hardStop', null, 'tunnel', null]);
     expect(drifts.filter((drift) => settingOf(drift) === null).map(directiveLabel)).toEqual(['Ausgefallener Server', 'Unbekannte Namen beim Start']);
+  });
+
+  it('unterscheidet eine unvollständige Zeile von einem eigenen Wert', () => {
+    const [tls] = diffBaseConfig(BASE.replace(' prefer-client-ciphers', ''), OPTIONS).drifts;
+    expect(additions(tls)).toEqual(['prefer-client-ciphers']);
+    const own = diffBaseConfig(BASE.replace('ssl-min-ver TLSv1.2 no-tls-tickets', 'ssl-min-ver TLSv1.3').replace('timeout server 50s', 'timeout server 90s'), OPTIONS).drifts;
+    expect(own.map(additions)).toEqual([null, null]);
+    const [missing] = diffBaseConfig(BASE.replace('    option redispatch\n', ''), OPTIONS).drifts;
+    expect(additions(missing)).toBeNull();
   });
 
   it('nimmt eine Zeile, die es nur in der Datei gibt, nie für eine Einstellung', () => {

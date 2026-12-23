@@ -8,7 +8,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { directiveLabel, type BaseConfigDrift } from '@/lib/haproxy/base-config-diff';
+import { additions, directiveLabel, type BaseConfigDrift } from '@/lib/haproxy/base-config-diff';
 import { BASE_SETTINGS, settingOf, TLS_VERSIONS, type BaseSetting, type BaseSettingKey, type BaseSettingsInput } from '@/lib/haproxy/base-settings';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
@@ -48,12 +48,15 @@ export default function BaseSettingsCard({
   applying,
   onApply,
   onSaved,
+  settled,
 }: {
   row: BaseConfigRow;
   /** Was gerade übernommen wird, als IDs. */
   applying: readonly string[];
   onApply: (ids: string[]) => void;
   onSaved: (row: BaseConfigRow) => void;
+  /** Nach einem Fehlschlag: liest den Stand neu und sagt, ob die Änderung trotzdem dasteht. */
+  settled: (err: unknown, done: (now: BaseConfigRow) => boolean) => Promise<boolean>;
 }) {
   const { apiFetch } = useApp();
   const { notify } = useToast();
@@ -75,7 +78,8 @@ export default function BaseSettingsCard({
   const editing = drafts !== null;
   const busy = applying.length > 0;
   const drifts = row.diff?.drifts ?? [];
-  const missing = drifts.filter((drift) => drift.kind === 'missing');
+  /** Was fehlt, ganz oder als Teil einer Zeile. Einen eigenen Wert überschreibt „Alle“ nicht. */
+  const missing = drifts.filter((drift) => drift.kind === 'missing' || additions(drift) !== null);
   /** Was keine der Einstellungen oben zeigt. Zeilen, die es nur hier gibt, zuletzt. */
   const others = drifts.filter((drift) => settingOf(drift) === null).sort((a, b) => Number(a.kind === 'extra') - Number(b.kind === 'extra'));
   const applyButton = (drift: BaseConfigDrift | undefined) =>
@@ -133,6 +137,12 @@ export default function BaseSettingsCard({
       setDrafts(null);
       notify({ variant: 'success', title: t('Grundkonfiguration'), message: t('Gespeichert. Die Werte gelten ab sofort für alle Ziele.') });
     } catch (err) {
+      const wanted = changed.map((setting) => ({ key: setting.key, value: nextOf(setting) }));
+      if (await settled(err, (now) => wanted.every(({ key, value }) => now.settings.find((entry) => entry.key === key)?.value === value))) {
+        setDrafts(null);
+        notify({ variant: 'success', title: t('Grundkonfiguration'), message: t('Gespeichert. Die Werte gelten ab sofort für alle Ziele.') });
+        return;
+      }
       notify({
         variant: 'error',
         title: t('Speichern fehlgeschlagen'),
@@ -269,6 +279,7 @@ export default function BaseSettingsCard({
           })}
           {others.map((drift) => {
             const label = directiveLabel(drift);
+            const added = additions(drift);
             return (
               <tr key={drift.id}>
                 <td data-label="primary">
@@ -279,13 +290,17 @@ export default function BaseSettingsCard({
                   {label && <div className="detail-sub mono">{drift.proposed ?? drift.current}</div>}
                 </td>
                 <td data-label={t('Wert')}>
-                  {drift.kind === 'changed' ? <span className="mono">{drift.current}</span> : drift.kind === 'missing' ? t('Nicht gesetzt') : t('Gesetzt')}
+                  {added ? (
+                    <>
+                      {t('Fehlt:')} <span className="mono">{added.join(' ')}</span>
+                    </>
+                  ) : drift.kind === 'changed' ? <span className="mono">{drift.current}</span> : drift.kind === 'missing' ? t('Nicht gesetzt') : t('Gesetzt')}
                 </td>
                 <td data-label={t('Empfehlung')}>
                   {drift.kind === 'extra' ? (
                     <span className="badge-status badge-neutral">{t('Nur hier, bleibt stehen')}</span>
                   ) : (
-                    <span className="badge-status badge-warning">{drift.kind === 'missing' ? t('Fehlt') : t('Weicht ab')}</span>
+                    <span className="badge-status badge-warning">{drift.kind === 'missing' ? t('Fehlt') : added ? t('Unvollständig') : t('Weicht ab')}</span>
                   )}
                 </td>
                 <td data-label="actions">

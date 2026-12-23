@@ -10,7 +10,16 @@
  */
 export function errorText(err: unknown, fallback: string): string {
   if (!(err instanceof Error)) return fallback;
-  if (err instanceof TypeError || err instanceof SyntaxError) return fallback;
+  if (answerLost(err)) return fallback;
   if (typeof DOMException !== 'undefined' && err instanceof DOMException) return fallback;
   return err.message || fallback;
+}
+
+/**
+ * Ob keine Antwort ankam, oder eine, die nicht von Strix ist. Die Handlung kann trotzdem geschehen
+ * sein: Strix steht hinter dem HAProxy, den es neu lädt. Wer das unterscheiden muss, liest den
+ * Stand neu, statt einen Fehlschlag zu melden.
+ */
+export function answerLost(err: unknown): boolean {
+  return err instanceof TypeError || err instanceof SyntaxError;
 }

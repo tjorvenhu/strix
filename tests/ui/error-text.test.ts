@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorText } from '@/ui/tool/errorText';
+import { answerLost, errorText } from '@/ui/tool/errorText';
 
 const FALLBACK = 'Das Speichern ist fehlgeschlagen.';
 
@@ -18,5 +18,13 @@ describe('errorText', () => {
     expect(errorText(new Error(''), FALLBACK)).toBe(FALLBACK);
     expect(errorText('kaputt', FALLBACK)).toBe(FALLBACK);
     expect(errorText(undefined, FALLBACK)).toBe(FALLBACK);
+  });
+});
+
+describe('answerLost', () => {
+  it('trennt eine verlorene Antwort von einer Absage', () => {
+    expect(answerLost(new TypeError('Failed to fetch'))).toBe(true);
+    expect(answerLost(new SyntaxError('Unexpected end of JSON input'))).toBe(true);
+    expect(answerLost(new Error('Die Abweichung gibt es nicht mehr.'))).toBe(false);
   });
 });

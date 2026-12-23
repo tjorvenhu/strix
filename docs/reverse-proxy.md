@@ -1864,7 +1864,12 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   Empfehlung, „Anpassen“ geht erst nach einer Warnung auf, die man bestätigt. **Alles steht in einer
   Tabelle, jede Zeile einmal:** was eine Einstellung schon zeigt (`settingOf`), bekommt keine zweite Zeile, der
   Rest steht darunter mit einem Namen in Worten (`LABELS` in `base-config-diff.ts`). Zwei Karten nannten
-  dieselbe fehlende Frist zweimal, oben als „Angepasst“. Steht `timeout tunnel` in
+  dieselbe fehlende Frist zweimal, oben als „Angepasst“. „Alle fehlenden übernehmen“ nimmt auch Zeilen mit,
+  denen nur ein Teil fehlt (`additions`), ein eigener Wert bleibt stehen.
+- **Ein Fehlschlag wird an der Datei geprüft, bevor ihn jemand liest** (`settled` in `BaseConfigPanel.tsx`).
+  Die Anfrage läuft durch den HAProxy, den sie neu lädt. Reißt die Verbindung dabei ab, schickt der Browser
+  sie von selbst noch einmal, und die Wiederholung bekommt 409, weil schon alles dasteht: gelesen wurde
+  „fehlgeschlagen“, obwohl jeder Wert gesetzt war. Steht `timeout tunnel` in
   `defaults`, gibt es „Lange Verbindungen“ im Dialog eines Ziels nicht.
 - **Wer `base-config.ts` ändert**, schreibt zur neuen Zeile eine Begründung in
   `HINTS` (`base-config-diff.ts`) und prüft, ob `directiveKey` sie als

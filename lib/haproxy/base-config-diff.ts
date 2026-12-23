@@ -526,6 +526,18 @@ export function baseDirective(
   };
 }
 
+/**
+ * Was der Zeile in der Datei nur fehlt: alles, was dort steht, will die Empfehlung auch. `null`: die
+ * Zeile fehlt ganz oder trägt etwas Eigenes. Was nur ergänzt, überschreibt keine Entscheidung.
+ */
+export function additions(drift: Pick<BaseConfigDrift, 'kind' | 'current' | 'proposed'>): string[] | null {
+  if (drift.kind !== 'changed') return null;
+  const own = (drift.current ?? '').split(/\s+/);
+  const wanted = (drift.proposed ?? '').split(/\s+/);
+  if (!own.every((word) => wanted.includes(word))) return null;
+  return wanted.filter((word) => !own.includes(word));
+}
+
 /** Die Abweichungen, die sich übernehmen lassen. */
 export function applicableDrifts(diff: BaseConfigDiff): BaseConfigDrift[] {
   return diff.drifts.filter((drift) => drift.kind !== 'extra');
