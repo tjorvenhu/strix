@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  executionPlan,
   strixServiceInput,
   hasPublicIpv4,
   isPublicAddress,
@@ -18,7 +17,7 @@ import { germanText } from '@/lib/i18n';
  *
  * - der DNS-Eintrag schlägt die öffentliche Adresse vor, nicht die interne, die
  *   ein Server hinter einer Adressumsetzung an seiner Schnittstelle trägt,
- * - die Oberfläche lässt sich auf Adressen und Netze beschränken (Admin-IPs
+ * - die Oberfläche lässt sich auf Adressen und Netze beschränken (`allowedIps`
  *   und ein gesperrtes Ziel).
  */
 
@@ -124,24 +123,12 @@ describe('die Oberfläche nur von bestimmten Adressen', () => {
     expect(surfaceRestricted({ exposure: 'internal', surfaceIps: ['203.0.113.7'] })).toBe(false);
   });
 
-  it('trägt die Adressen ein, BEVOR das gesperrte Ziel entsteht', () => {
-    const base = { domain: 'strix.example.org', wildcard: false, wildcardBase: null };
-    expect(executionPlan({ ...base, exposure: 'public', surfaceIps: ['203.0.113.7'] })).toEqual([
-      'scope',
-      'certificate',
-      'access',
-      'service',
-      'publicUrl',
-    ]);
-    expect(executionPlan({ ...base, exposure: 'public', surfaceIps: [] })).not.toContain('access');
-    expect(executionPlan({ ...base, exposure: 'internal', surfaceIps: ['203.0.113.7'] })).not.toContain('access');
-  });
-
-  it('sperrt das Ziel der Oberfläche auf die Admin-IPs, ohne Passwort', () => {
-    const locked = strixServiceInput('strix.example.org', 7080, true);
+  it('sperrt das Ziel der Oberfläche auf diese Adressen, ohne Passwort', () => {
+    const locked = strixServiceInput('strix.example.org', 7080, ['203.0.113.7']);
     expect(validateCreateInput(locked)).toBeNull();
     expect(locked.lockedDomains).toEqual(['strix.example.org']);
     expect(locked.passwordLock).toBeNull();
+    expect(locked.allowedIps).toEqual(['203.0.113.7']);
     expect(strixServiceInput('strix.example.org', 7080).lockedDomains).toEqual([]);
   });
 });

@@ -16,7 +16,7 @@ import { usePolling } from '@/components/usePolling';
 import { startRun } from '@/components/runs/runs';
 import { HTTPS_MARKER, type GlobalSettings } from '@/lib/haproxy/config';
 import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
-import { InfoHint } from '@/ui/primitives/InfoHint';
+
 import AreaTabs, { useArea, type Area as AreaEntry } from '@/components/AreaTabs';
 import GeoipPanel from '@/components/reverse-proxy/GeoipPanel';
 import BaseConfigPanel from '@/components/reverse-proxy/BaseConfigPanel';
@@ -36,7 +36,7 @@ import { msgid } from '@/lib/i18n';
  *
  * Was für ALLE Dienste einer Maschine gilt und deshalb in keinen Dienst-Dialog
  * gehört: der Block unter `# Globale HTTPS-Settings` im Frontend, die
- * Admin-Adressliste und der Zugriffsschutz (gesperrte Adressen und Länder,
+ * Zugriffsschutz (gesperrte Adressen und Länder,
  * Ratenbegrenzung).
  *
  * Warum überhaupt hier: es sind genau die Zeilen, die man einmal setzt und
@@ -70,7 +70,7 @@ const PAGES: Record<SettingsPageKey, { title: string; note: string; path: string
   },
   access: {
     title: msgid('Zugriff'),
-    note: msgid('Wer hereinkommt: Admin-IPs, gesperrte Adressen und Länder, Ratenbegrenzung.'),
+    note: msgid('Wer nicht hereinkommt: gesperrte Adressen und Länder, Ratenbegrenzung.'),
     path: '/zugriff',
     areas: [
       { key: 'zugriff', label: msgid('Regeln'), icon: Lock },
@@ -91,7 +91,7 @@ interface SettingsRow {
 /** Was auf der Seite bearbeitet wird — ein Abbild der Eingabe der Route. */
 interface Draft {
   httpsLines: string[];
-  adminIps: string[];
+
   /** `null`: der Block steht von Hand geändert da und geht nicht mit. */
   protection: ProtectionDraft | null;
 }
@@ -132,7 +132,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
    *
    * Die Eingabe bleibt stehen, bis er durch ist. Vorher wurde sie beim Klick
    * verworfen, und bis HAProxy neu geladen hatte, stand wieder der alte Stand
-   * im Formular: eine eben eingetragene Admin-IP verschwand und kam erst Sekunden
+   * im Formular: eine eben eingetragene Adresse verschwand und kam erst Sekunden
    * später zurück. `sent` ist die Eingabe beim Speichern: nur sie wird danach
    * verworfen, nicht was jemand inzwischen weiter getippt hat.
    */
@@ -248,7 +248,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
     if (!now || !base) return false;
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
     if (key === 'https') return !same(now.httpsLines, base.httpsLines);
-    if (key === 'zugriff') return !same(now.adminIps, base.adminIps) || !same(now.protection, base.protection);
+    if (key === 'zugriff') return !same(now.protection, base.protection);
     return false;
   }
 
@@ -260,7 +260,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
       // Eine leere Zeile am Ende, damit man tippen kann, ohne vorher auf
       // „hinzufügen" zu drücken. Gilt für beide Listen.
       httpsLines: lines.length > 0 ? [...lines] : [''],
-      adminIps: row.settings.adminIps.length > 0 ? [...row.settings.adminIps] : [''],
+
       protection: row.settings.protection ? protectionDraft(row.settings.protection) : null,
     };
   }
@@ -282,7 +282,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
         body: JSON.stringify({
           serverId: row.$id,
           httpsLines: value.httpsLines,
-          adminIps: value.adminIps,
+
           // Fehlt das Feld, bleibt ein von Hand geänderter Block stehen.
           ...(value.protection ? { protection: protectionPayload(value.protection) } : {}),
         }),
@@ -316,7 +316,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
           {(area === 'https' || area === 'zugriff') && (
             <RefreshButton busy={refreshing} onClick={refresh} />
           )}
-          {/* Ein Speichern für HTTPS, Admin-IPs und Zugriffsschutz: sie gehen in
+          {/* Ein Speichern für HTTPS und Zugriffsschutz: sie gehen in
               einem Vorgang in die Datei, auch wenn sie auf zwei Reitern stehen. */}
           {dirtyRow && dirtyRow.editable && (
             <button
@@ -467,106 +467,14 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                 {area === 'zugriff' && (
                   <>
                     {noMarker}
-                    {value && (
-                      <div className="card sys-block">
-                        <div className="card-body">
-                          <section className="form-section">
-                            <div className="form-section-head">
-                              <span className="form-section-icon">
-                                <Lock size={17} />
-                              </span>
-                              <div>
-                                <div className="form-section-title">{t('Admin-IPs')}</div>
-                                <div className="form-section-sub">
-                                  {t('Ihre eigenen Adressen. Nur sie erreichen ein gesperrtes Ziel.')}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="form-list">
-                              {value.adminIps.map((ip, index) => (
-                                <div className="form-list-row" key={index}>
-                                  <input
-                                    className="form-input"
-                                    value={ip}
-                                    onChange={(e) =>
-                                      edit(row, {
-                                        adminIps: value.adminIps.map((a, i) =>
-                                          i === index ? e.target.value : a
-                                        ),
-                                      })
-                                    }
-                                    placeholder={t('203.0.113.7 oder 10.0.0.0/8')}
-                                    autoComplete="off"
-                                  />
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost btn-icon"
-                                    data-tooltip={t('Zeile entfernen')}
-                                    aria-label={t('Zeile entfernen')}
-                                    disabled={value.adminIps.length === 1}
-                                    onClick={() =>
-                                      edit(row, {
-                                        adminIps: value.adminIps.filter((_, i) => i !== index),
-                                      })
-                                    }
-                                  >
-                                    <X size={16} />
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-
-                            <div>
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => edit(row, { adminIps: [...value.adminIps, ''] })}
-                              >
-                                <Plus size={14} />
-                                {t('Adresse hinzufügen')}
-                              </button>
-                            </div>
-
-                            {row.settings && row.settings.lockedServices.length > 0 ? (
-                              <div className="form-note">
-                                <Lock size={14} />
-                                <span>
-                                  {t(
-                                    'Gesperrt sind gerade: {services}. Solange das so ist, lässt sich die Liste nicht leeren.',
-                                    { services: row.settings.lockedServices.join(', ') }
-                                  )}
-                                  <InfoHint
-                                    text={t(
-                                      'Eine Regel auf eine Adressliste, die es nicht mehr gibt, lässt HAProxy beim nächsten Start stehen.'
-                                    )}
-                                  />
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="form-note">
-                                <Info size={14} />
-                                <span>
-                                  {t('Kein Ziel ist gesperrt. Gesperrt wird im Menü auf der Karte eines Ziels.')}
-                                </span>
-                              </div>
-                            )}
-
-                            {/* Der Text in EINEM `span`: `.alert` ist ein Flex-Kasten,
-                                und ein `code` als direktes Kind wird darin zu einer
-                                eigenen Spalte. */}
-                            {row.settings && !row.settings.adminEditable && (
-                              <div className="alert alert-warning">
-                                <span>
-                                  {rich(
-                                    'Die Admin-IPs stehen mehrfach in der Konfiguration und lassen sich deshalb hier nicht bearbeiten.',
-                                    { acl: <code>acl admin_ips src …</code> }
-                                  )}
-                                </span>
-                              </div>
-                            )}
-                          </section>
-                        </div>
+                    {row.settings && row.settings.formerExempt.length > 0 && (
+                      <div className="alert alert-warning sys-block">
+                        <span>
+                          {t(
+                            'Länder und Ratenbegrenzung gelten noch nicht für {addresses}. Diese Ausnahme endet mit dem nächsten Speichern.',
+                            { addresses: row.settings.formerExempt.join(', ') }
+                          )}
+                        </span>
                       </div>
                     )}
                     {value && (
@@ -575,7 +483,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                           value={value.protection}
                           onChange={(protection) => edit(row, { protection })}
                           context={protectionContext}
-                          hasAdminIps={value.adminIps.some((ip) => ip.trim() !== '')}
+
                         />
                       </div>
                     )}

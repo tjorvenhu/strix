@@ -221,9 +221,9 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
     // Der Knopf kennt zwei Handlungen: alles sperren oder alles öffnen. Wer
     // einzelne Domains meint, macht das im Dialog — dort stehen sie.
     //
-    // Öffnen geht sofort. Sperren fragt vorher, auf welche Art: es gibt zwei,
-    // und was der einen fehlt (Admin-IPs, eine neue genug HAProxy-Version),
-    // steht dort auf ihrer Karte statt hier in einer Meldung.
+    // Öffnen geht sofort. Sperren fragt vorher, auf welche Art, und was einer
+    // fehlt (eine neue genug HAProxy-Version), steht dort auf ihrer Karte
+    // statt hier in einer Meldung.
     if (service.lockedDomains.length > 0) {
       void writeLock(proxy, service, null);
       return;
@@ -249,6 +249,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
           passwordLock: choice?.mode === 'password' ? KEEP_PASSWORD : null,
           lockPassword: choice?.mode === 'password' ? choice.password : '',
           lockUsers: choice?.mode === 'users' ? choice.users : [],
+          ...(choice?.mode === 'ip' ? { allowedIps: choice.addresses } : {}),
         }),
       });
       const data = await res.json();
@@ -262,7 +263,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
               ? t('„{id}“ mit Passwort sperren', { id: service.id })
               : choice.mode === 'users'
                 ? t('„{id}“ auf Benutzer beschränken', { id: service.id })
-              : t('„{id}“ auf Admin-IPs sperren', { id: service.id }),
+              : t('„{id}“ auf Adressen beschränken', { id: service.id }),
         serviceId: service.id,
         title: service.domains[0] ?? service.id,
         isNew: false,

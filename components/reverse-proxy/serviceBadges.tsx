@@ -47,7 +47,7 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
     const password = service.passwordLock !== null;
     const users = service.userLock?.users.length ?? null;
     const names = locked.join(', ');
-    const addresses = proxy.adminIps.join(', ');
+    const addresses = service.allowedIps.join(', ');
     badges.push({
       key: 'lock',
       tone: 'warning',
@@ -55,7 +55,7 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
       label: all
         ? users !== null
           ? plural(users, { one: '1 Benutzer', other: '{count} Benutzer' })
-          : t(password ? 'Passwort' : 'Nur Admin-IPs')
+          : t(password ? 'Passwort' : 'Bestimmte Adressen')
         : t('{locked} von {total} gesperrt', { locked: locked.length, total: service.domains.length }),
       tooltip: users !== null
         ? all

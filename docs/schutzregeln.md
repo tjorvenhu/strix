@@ -73,11 +73,12 @@ Gesucht wird im dekodierten Pfad, in den Parametern und im User-Agent
   ersten Tage.
 - **Pfade ohne Prüfung** gelten für alle Regeln dieser Seite. `/.well-known/` ist immer frei.
   Eine Sperre auf Zeit gilt trotzdem überall: wer gesperrt ist, bekommt auch dort 403.
-  Admin-IPs sind von allem ausgenommen.
+
 - **Adressen ohne Prüfung** (`freeIps`, Adressen und Netze, höchstens 50) gelten genauso für
   alle Regeln dieser Seite, aber nur für sie. Gedacht für einen Dienst, der von außen zugreift
-  und wie ein Angreifer aussieht, ohne ihn zur Admin-IP zu machen: die käme auch durch
-  Ländersperre, Ratenbegrenzung und jede Website, die nur für Admin-IPs offen ist.
+  und wie ein Angreifer aussieht. Durch Ländersperre, Ratenbegrenzung und die Sperre eines
+  Ziels kommt er damit nicht. Hier stehen auch die Admin-IPs einer Installation
+  von vor 0.12, die von allen Regeln ausgenommen waren (`parseShield`).
 
 ## Sperren auf Zeit
 
@@ -124,7 +125,7 @@ endete zu früh, sobald die Rate sinkt. Wer zu weit ging, kommt deshalb einmal i
 
 **Was nicht zählt:**
 
-- **Admin-IPs und freie Pfade.** Sie kommen gar nicht erst in die Tabelle.
+- **Freie Adressen und freie Pfade.** Sie kommen gar nicht erst in die Tabelle.
 - **Die Oberfläche von Strix** (`freeHost` aus `publicUrl`). Anmeldungen dort begrenzt Strix
   selbst.
 - **Ziele mit `guardExempt`** („Von der Verhaltensprüfung ausnehmen"), in der Datei
@@ -134,13 +135,13 @@ endete zu früh, sobald die Rate sinkt. Wer zu weit ging, kommt deshalb einmal i
   welches Ziel die Anfrage bekam.
 
 **Ausgenommen heißt nur: zählt nicht.** Wer anderswo gesperrt wurde, ist es an jedem Ziel,
-auch an der Oberfläche. Wer sich selbst nicht aussperren will, trägt seine Adresse als
-Admin-IP ein. Mehrere Menschen hinter einem Anschluss zählen zusammen.
+auch an der Oberfläche. Wer sich selbst nicht aussperren will, trägt seine Adresse unter
+„Adressen ohne Prüfung" ein. Mehrere Menschen hinter einem Anschluss zählen zusammen.
 
 ## Sperrlisten
 
 Öffentliche Listen von Adressen und Netzen (`lists`). Wer darauf steht, bekommt 403 an jedem
-Ziel, außer auf freien Pfaden und als Admin-IP. Die Quellen stehen in
+Ziel, außer auf freien Pfaden und von freien Adressen. Die Quellen stehen in
 `blocklist-sources.ts`:
 
 | Kennung | Liste | Mindestens | Was zu bedenken ist |
@@ -194,7 +195,7 @@ nach, ohne sich etwas zu merken:
 - **Der Schlüssel** steht nur in `haproxy.cfg`, entsteht beim ersten Einschalten und bleibt,
   solange irgendwo geprüft wird. Weder API noch MCP geben ihn heraus (`publicShield`).
 - **Die Oberfläche ist ausgenommen** (`freeHost` aus `publicUrl`): ihre API und der
-  MCP-Server lösen keine Aufgaben. Admin-IPs ebenso, und `/api/sync/` auf jedem Host: ein
+  MCP-Server lösen keine Aufgaben. Freie Adressen ebenso, und `/api/sync/` auf jedem Host: ein
   Folgeknoten hat seine eigene Adresse, und dieselbe Datei gilt auf beiden.
 - **Die Seite** (`bot-page.ts`) liefert HAProxy mit `lf-file` aus. Darin ist `%` ein
   Sonderzeichen, `escapeLogFormat` verdoppelt jedes. SHA-256 rechnet das Skript selbst:

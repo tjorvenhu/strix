@@ -4,8 +4,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   parseHaproxyConfig,
-  parseGlobalSettings,
-  applyGlobalSettings,
   addService,
   removeService,
   replaceService,
@@ -41,7 +39,7 @@ const de = (message: Message | null) => (message ? germanText(message) : message
 /**
  * Die Passwortsperre.
  *
- * Dieselbe Stelle in der Datei wie die Sperre auf Admin-IPs, nur mit sieben
+ * Dieselbe Stelle in der Datei wie die Sperre auf Adressen, nur mit sieben
  * Zeilen statt einer und einer achten im Backend. Daran hängt, was diese Datei
  * festhält:
  *
@@ -97,6 +95,9 @@ const SERVICE: CreateServiceInput = {
   backendTls: 'off',
 };
 
+const IPS = ['203.0.113.7'];
+const IP_RULE = lockRuleFor('host_vorschau', 'allow_vorschau');
+
 function find(text: string, id: string) {
   return parseHaproxyConfig(text).find((s) => s.id === id)!;
 }
@@ -116,11 +117,9 @@ describe('Mit Passwort sperren', () => {
     expect(locked).not.toContain('http-request deny');
   });
 
-  it('kommt ohne Admin-IPs aus', () => {
-    // Die Datei oben hat keine. Für die Sperre auf Admin-IPs wäre das ein
-    // Fehler, die Passwortsperre benutzt die Liste nicht.
-    expect(parseGlobalSettings(CONFIG).adminIps).toEqual([]);
-    expect(() => addService(CONFIG, { ...SERVICE, passwordLock: null })).toThrow(/keine Admin-IPs/);
+  it('kommt ohne erlaubte Adressen aus, die Sperre ohne Passwort nicht', () => {
+    expect(locked).not.toContain('allow_vorschau');
+    expect(() => addService(CONFIG, { ...SERVICE, passwordLock: null })).toThrow(/mindestens eine Adresse/);
   });
 
   it('steht vor der Weiche und die ACL vor ihrer ersten Verwendung', () => {
@@ -157,22 +156,13 @@ describe('Mit Passwort sperren', () => {
     expect(find(offen, 'vorschau').passwordLock).toBeNull();
   });
 
-  it('zählt nicht als Eintrag, der an den Admin-IPs hängt', () => {
-    // Sonst ließe sich die Adressliste nicht leeren, obwohl niemand sie benutzt.
-    expect(parseGlobalSettings(locked).lockedServices).toEqual([]);
-  });
-
   it('wechselt zwischen den beiden Arten, ohne Reste zu hinterlassen', () => {
-    const withIps = applyGlobalSettings(locked, {
-      httpsLines: ['option forwardfor'],
-      adminIps: ['203.0.113.7'],
-    });
-    const aufIps = replaceService(withIps, 'vorschau', { ...SERVICE, passwordLock: null });
-    expect(aufIps).toContain(lockRuleFor('host_vorschau'));
+    const aufIps = replaceService(locked, 'vorschau', { ...SERVICE, passwordLock: null, allowedIps: IPS });
+    expect(aufIps).toContain(IP_RULE);
     expect(aufIps).not.toContain('pass_vorschau');
     expect(aufIps).not.toContain('stick-table');
     expect(find(aufIps, 'vorschau').passwordLock).toBeNull();
-    expect(parseGlobalSettings(aufIps).lockedServices).toEqual(['vorschau']);
+    expect(find(aufIps, 'vorschau').allowedIps).toEqual(IPS);
 
     const zurueck = replaceService(aufIps, 'vorschau', SERVICE);
     expect(zurueck).not.toContain('http-request deny');
@@ -295,13 +285,9 @@ describe('Die Sperre zählt nur vollständig', () => {
   });
 
   it('kennt nicht beide Arten zugleich', () => {
-    const withIps = applyGlobalSettings(locked, {
-      httpsLines: ['option forwardfor'],
-      adminIps: ['203.0.113.7'],
-    });
-    const beides = withIps.replace(
+    const beides = locked.replace(
       '    use_backend vorschau if host_vorschau',
-      `    ${lockRuleFor('host_vorschau')}\n    use_backend vorschau if host_vorschau`
+      `    acl allow_vorschau src 203.0.113.7\n    ${IP_RULE}\n    use_backend vorschau if host_vorschau`
     );
     const service = find(beides, 'vorschau');
     expect(service.editable).toBe(false);
@@ -346,7 +332,7 @@ describe('Das Passwort, das schon dasteht', () => {
 
   it('bleibt stehen, wenn ein Aufrufer das Feld gar nicht kennt', () => {
     // Ein anderer Dienst ändert über /api/internal eine Backend-Adresse und
-    // schickt die Felder, die er kennt. Daraus eine Sperre auf Admin-IPs zu
+    // schickt die Felder, die er kennt. Daraus eine Sperre auf Adressen zu
     // machen hieße: alle mit Passwort stehen vor einem 403.
     const body = {
       ...SERVICE,
@@ -359,23 +345,19 @@ describe('Das Passwort, das schon dasteht', () => {
   });
 
   it('macht daraus keine Passwortsperre, wo keine war', () => {
-    // Dieselbe Eingabe auf einem Eintrag, der auf Admin-IPs gesperrt ist: er
+    // Dieselbe Eingabe auf einem Eintrag, der auf Adressen gesperrt ist: er
     // bleibt es. `INHERIT_LOCK` ist keine Forderung nach einem Passwort.
-    const withIps = applyGlobalSettings(CONFIG, {
-      httpsLines: ['option forwardfor'],
-      adminIps: ['203.0.113.7'],
-    });
-    const aufIps = addService(withIps, { ...SERVICE, passwordLock: null });
+    const aufIps = addService(CONFIG, { ...SERVICE, passwordLock: null, allowedIps: IPS });
     const input = readServiceInput({ ...SERVICE, passwordLock: undefined });
     const next = replaceService(aufIps, 'vorschau', input);
     expect(find(next, 'vorschau').passwordLock).toBeNull();
-    expect(next).toContain(lockRuleFor('host_vorschau'));
+    expect(next).toContain(IP_RULE);
     // Und beim Anlegen gibt es nichts zu erben.
-    expect(addService(withIps, input)).toContain(lockRuleFor('host_vorschau'));
+    expect(() => addService(CONFIG, input)).toThrow(/mindestens eine Adresse/);
   });
 
   it('weicht einem ausdrücklichen null', () => {
-    // Die Oberfläche schickt das Feld immer. `null` heißt dort: auf Admin-IPs.
+    // Die Oberfläche schickt das Feld immer. `null` heißt dort: auf Adressen.
     expect(readServiceInput({ ...SERVICE, passwordLock: null }).passwordLock).toBeNull();
   });
 

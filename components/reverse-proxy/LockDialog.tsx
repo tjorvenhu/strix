@@ -8,21 +8,22 @@ import {
   LOCK_PASSWORD_MIN,
   shortVersion,
   supportsPasswordLock,
+  validateAllowedIps,
   validateLockPassword,
   type HaproxyService,
 } from '@/lib/haproxy/config';
 import { useT } from '@/lib/i18n/react';
+import IpAllowList from '@/components/IpAllowList';
 import UserPicker from './UserPicker';
 import type { ProxyRow } from './types';
 import { Overlay } from '@/ui/tool/Overlay';
 
 /**
- * Wie ein offenes Ziel gesperrt werden soll: auf bestimmte Benutzer, auf die
- * Admin-IPs oder mit einem Passwort für alle.
+ * Wie ein offenes Ziel gesperrt werden soll: auf bestimmte Benutzer, auf
+ * bestimmte Adressen oder mit einem Passwort für alle.
  *
- * Die Stufe hinter dem Schloss auf der Karte. Vorher sperrte der Knopf sofort
- * auf die Admin-IPs, weil es nur diese eine Art gab. Mit dreien ist es eine
- * Frage, und die steht vor der Handlung, wie bei „Was soll angelegt werden?".
+ * Die Stufe hinter dem Schloss auf der Karte. Die Frage steht vor der Handlung,
+ * wie bei „Was soll angelegt werden?".
  *
  * Gelöst wird weiterhin mit einem Klick und ohne diesen Dialog: beim Öffnen
  * gibt es nichts zu wählen.
@@ -35,7 +36,9 @@ import { Overlay } from '@/ui/tool/Overlay';
  * Versuche auf der Maschine nicht das Einzige ist, was vor Raten schützt.
  */
 
-export type LockChoice = { mode: 'ip' } | { mode: 'password'; password: string } | { mode: 'users'; users: string[] };
+export type LockChoice =
+  | { mode: 'ip'; addresses: string[] }
+  | { mode: 'password'; password: string } | { mode: 'users'; users: string[] };
 
 interface Props {
   proxy: ProxyRow;
@@ -47,11 +50,12 @@ interface Props {
 export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
   const { t } = useT();
   const { notify } = useToast();
-  const [step, setStep] = useState<'kind' | 'password' | 'users'>('kind');
+  const [step, setStep] = useState<'kind' | 'password' | 'users' | 'ip'>('kind');
   const [users, setUsers] = useState<string[]>([]);
   const [password, setPassword] = useState(suggestPassword);
-
-  const hasAdminIps = proxy.adminIps.length > 0;
+  const [addresses, setAddresses] = useState<string[]>(proxy.clientIp ? [proxy.clientIp] : []);
+  const sentAddresses = addresses.map((entry) => entry.trim()).filter(Boolean);
+  const addressError = validateAllowedIps(sentAddresses);
   // `null` heißt unbekannt, und dann wird nichts ausgegraut: ob die Maschine
   // es kann, sagt in dem Fall die Prüfung im Vorgang.
   // Dieselbe Grenze gilt für die Anmeldung der Benutzer.
@@ -80,7 +84,7 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">
-            {t(step === 'kind' ? 'Wie soll gesperrt werden?' : step === 'users' ? 'Wer darf hinein?' : 'Mit Passwort sperren')}
+            {t(step === 'kind' ? 'Wie soll gesperrt werden?' : step === 'users' || step === 'ip' ? 'Wer darf hinein?' : 'Mit Passwort sperren')}
             <span className="modal-subject">{service.domains[0] ?? service.id}</span>
           </h2>
           <button type="button" className="modal-close" onClick={onClose} aria-label={t('Dialog schließen')}>
@@ -111,20 +115,15 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
               <button
                 type="button"
                 className="kind-card"
-                disabled={!hasAdminIps}
-                onClick={() => onPick({ mode: 'ip' })}
+                onClick={() => setStep('ip')}
               >
                 <span className="kind-card-icon">
                   <ShieldCheck size={18} />
                 </span>
                 <span className="kind-card-text">
-                  <span className="kind-card-title">{t('Nur Admin-IPs')}</span>
+                  <span className="kind-card-title">{t('Bestimmte Adressen')}</span>
                   <span className="kind-card-sub">
-                    {hasAdminIps
-                      ? t('Nur erreichbar von {addresses}. Alle anderen bekommen 403.', {
-                          addresses: proxy.adminIps.join(', '),
-                        })
-                      : t('Es sind keine Admin-IPs gesetzt. Sie stehen unter Zugriff.')}
+                    {t('Nur erreichbar von IPs und Netzen, die Sie eintragen.')}
                   </span>
                 </span>
               </button>
@@ -173,6 +172,38 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
                 {t('Zurück')}
               </button>
               <button type="submit" className="btn btn-primary" disabled={users.length === 0}>
+                <Lock size={16} />
+                {t('Sperren')}
+              </button>
+            </div>
+          </form>
+        ) : step === 'ip' ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!addressError) onPick({ mode: 'ip', addresses: sentAddresses });
+            }}
+          >
+            <div className="modal-body">
+              <IpAllowList
+                value={addresses}
+                onChange={setAddresses}
+                heading={false}
+                emptyHint={t('Einzelne Adressen oder Netze wie 10.0.0.0/8, je Feld eine Angabe.')}
+                ownIp={proxy.clientIp}
+              />
+              <p className="form-hint">
+                {sentAddresses.length > 0 && addressError
+                  ? t(addressError)
+                  : t('Gilt nur für dieses Ziel. Alle anderen bekommen 403.')}
+              </p>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={() => setStep('kind')}>
+                <ArrowLeft size={16} />
+                {t('Zurück')}
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={!!addressError}>
                 <Lock size={16} />
                 {t('Sperren')}
               </button>

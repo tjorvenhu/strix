@@ -36,7 +36,7 @@ import { Overlay } from '@/ui/tool/Overlay';
  * Ein eigener Dialog und nicht ein Zweig in `ServiceFormModal`: von dessen
  * dreißig Feldern gälten hier vier. Es gibt keine Domain, kein Zertifikat,
  * keinen DNS-Eintrag, keine Header, keine Pfad-Regeln und keine Sperre über die
- * Admin-IPs — dafür einen Port der Maschine, der danach offen ist.
+ * bestimmte Adressen — dafür einen Port der Maschine, der danach offen ist.
  *
  * ── Der Port ist die Entscheidung ──
  *
@@ -475,14 +475,7 @@ export default function StreamFormModal({
                       <ShieldAlert size={17} />
                     </span>
                     <div>
-                      <div className="form-label-row">
-                        <div className="form-section-title">{t('Erreichbar von')}</div>
-                        <InfoHint
-                          text={t(
-                            'Eine eigene Liste je Eintrag und nicht die Admin-IPs. Wer an eine Datenbank darf, ist eine andere Frage als wer eine Verwaltungsoberfläche sehen darf.'
-                          )}
-                        />
-                      </div>
+                      <div className="form-section-title">{t('Erreichbar von')}</div>
                       <div className="form-section-sub">{t('Leer heißt: von jeder Adresse im Internet.')}</div>
                     </div>
                   </div>

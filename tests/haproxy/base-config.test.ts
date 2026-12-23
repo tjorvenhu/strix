@@ -3,7 +3,7 @@ import { STATS_SOCKET, renderBaseConfig } from '@/lib/haproxy/base-config';
 import {
   addScope,
   addService,
-  applyGlobalSettings,
+
   parseGlobalSettings,
   parseHaproxyConfig,
   parseScopes,
@@ -82,23 +82,7 @@ describe('renderBaseConfig', () => {
       'http-request del-header Forwarded',
       'http-request del-header Proxy',
     ]);
-    expect(settings.adminIps).toEqual([]);
-    expect(settings.adminEditable).toBe(true);
-  });
-
-  it('nimmt Admin-Adressen an und stellt die ACL ins HTTPS-Frontend', () => {
-    const settings = parseGlobalSettings(BASE);
-    const next = applyGlobalSettings(BASE, { httpsLines: settings.httpsLines ?? [], adminIps: ['192.0.2.10'] });
-    expect(parseGlobalSettings(next).adminIps).toEqual(['192.0.2.10']);
-    const lines = next.split('\n');
-    const acl = lines.findIndex((line) => line.trim().startsWith('acl admin_ips'));
-    expect(acl).toBeGreaterThan(lines.findIndex((line) => line.startsWith('frontend public_https')));
-    expect(acl).toBeLessThan(lines.findIndex((line) => line.trim().startsWith('default_backend')));
-    // Auch mit einer Gruppe steht die ACL vor deren Weichen.
-    const scoped = applyGlobalSettings(WITH_SCOPE, { httpsLines: settings.httpsLines ?? [], adminIps: ['192.0.2.10'] }).split('\n');
-    expect(scoped.findIndex((line) => line.trim().startsWith('acl admin_ips'))).toBeLessThan(
-      scoped.findIndex((line) => line.includes('BEGIN AUTO KUNDEN SERVICES'))
-    );
+    expect(settings.formerExempt).toEqual([]);
   });
 
   it('verweist nur auf Fehlerdateien unter /etc/haproxy/errors und beantwortet unbekannte Namen mit 404', () => {

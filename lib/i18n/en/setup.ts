@@ -166,8 +166,6 @@ export const setup: Dictionary = {
     'Please enter at least one address, or switch the restriction off.',
   'Oberfläche nur von bestimmten Adressen aufrufbar':
     'Interface only reachable from certain addresses',
-  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Die Liste steht danach unter Zugriff und lässt sich dort ändern.':
-    'Under its domain the interface then only answers these addresses and networks, everyone else gets 403. This also applies to API and MCP. Afterwards the list is under Access and can be changed there.',
   'Noch keine Adresse eingetragen.':
     'No address entered yet.',
   'Eigene Adresse eintragen ({ip})':
@@ -176,8 +174,8 @@ export const setup: Dictionary = {
     'This applies to access through the domain. The interface stays reachable on port {port} until it is closed.',
   'Mehr als 50 Adressen sind hier nicht möglich.':
     'More than 50 addresses are not possible here.',
-  'Stehen schon in den Admin-IPs.':
-    'Already among the admin IPs.',
+  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Die Liste steht danach am Ziel der Oberfläche unter Reverse-Proxy.':
+    'Under its domain, the interface then answers only these addresses and networks, everyone else gets 403. This also applies to the API and MCP. Afterwards the list is at the target of the interface under Reverse proxy.',
   'Aufrufbar von': 'Reachable from',
   'Alle anderen Adressen bekommen unter der Domain 403.': 'All other addresses get 403 under the domain.',
   'Warte auf den DNS-Eintrag für {domain}': 'Waiting for the DNS record for {domain}',
@@ -193,7 +191,6 @@ export const setup: Dictionary = {
   "über den eigenen ACME-Server": 'from your own ACME server',
   "von Let's Encrypt": "from Let's Encrypt",
   'HAProxy vorbereiten': 'Prepare HAProxy',
-  'Zugriff beschränken': 'Restrict access',
   'Strix unter der Adresse einrichten': 'Set up Strix at the address',
   'Adresse übernehmen': 'Apply the address',
   'Alles eingerichtet': 'All set up',
@@ -224,5 +221,4 @@ export const setup: Dictionary = {
   'Neue Zertifikate kommen über Ihren DNS-Anbieter.': 'New certificates come through your DNS provider.',
   "Let's Encrypt prüft neue Zertifikate über Port 80.": "Let's Encrypt checks new certificates via port 80.",
   "Unter dieser Adresse führt Let's Encrypt Ihr Konto.": "Let's Encrypt keeps your account under this address.",
-  'Ihre eigenen Adressen. Nur sie erreichen ein gesperrtes Ziel.': 'Your own addresses. Only they reach a locked target.',
 };

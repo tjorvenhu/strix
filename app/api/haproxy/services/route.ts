@@ -80,10 +80,8 @@ interface ProxyRow {
   surface: SurfaceTarget | null;
   /** Die Gruppen: die Marker-Paare der Konfiguration. */
   scopes: HaproxyScopeInfo[];
-  /** Die Adressen aus `acl admin_ips src …`. Sie stehen hier mit, weil das
-   *  Formular sie braucht: ohne mindestens eine lässt sich kein Eintrag sperren,
-   *  und der Schalter soll das sagen, statt es beim Speichern zu melden. */
-  adminIps: string[];
+  /** Von wo aus gerade zugegriffen wird, als Vorschlag für die erlaubten Adressen. `null`: unbekannt. */
+  clientIp: string | null;
   /** Die Header, die das Frontend schon für alle Ziele setzt. Das Formular
    *  sagt damit, ob ein Header am Ziel den globalen ersetzt (Anfrage) oder
    *  von ihm überschrieben wird (Antwort), siehe `parseGlobalHeaders`. */
@@ -114,7 +112,7 @@ interface ProxyRow {
   error: string | null;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await requireSession();
     const { t } = await getT();
@@ -122,6 +120,8 @@ export async function GET() {
     const servers = [localServer()];
     const settings = await getSettings();
     const { exposure, publicUrl } = settings;
+    const seen = getClientIP(request);
+    const clientIp = seen === 'unknown' ? null : seen;
     const certificateBase = {
       certificateSource: settings.certificateSource,
       httpChallenge: challengeFor(settings, null).httpReachable,
@@ -131,7 +131,7 @@ export async function GET() {
     // antwortet, ist eine Auskunft.
     const rows: ProxyRow[] = await Promise.all(
       servers.map(async (server) => {
-        const base = { $id: server.$id, name: server.name, host: server.host, exposure, ...certificateBase };
+        const base = { clientIp, $id: server.$id, name: server.name, host: server.host, exposure, ...certificateBase };
         try {
           const [probe, presentCertificates, authorities] = await Promise.all([
             probeProxy(server),
@@ -150,7 +150,6 @@ export async function GET() {
               surface: null,
               streams: [],
               scopes: [],
-              adminIps: [],
               globalHeaders: { request: [], response: [] },
               botCheck: 'off',
               defaultsTunnel: null,
@@ -172,7 +171,7 @@ export async function GET() {
             surface: surfaceTarget(probe.services, { publicUrl }),
             streams: probe.streams,
             scopes: parseScopes(probe.raw),
-            adminIps: parseGlobalSettings(probe.raw).adminIps,
+
             globalHeaders: parseGlobalHeaders(probe.raw),
             botCheck: !settings.experimental ? 'off' : parseGlobalSettings(probe.raw).shield?.bot === 'always' ? 'all' : 'targets',
             defaultsTunnel: parseDefaultsTunnel(probe.raw),
@@ -205,7 +204,6 @@ export async function GET() {
             surface: null,
             streams: [],
             scopes: [],
-            adminIps: [],
             globalHeaders: { request: [], response: [] },
             botCheck: 'off',
               defaultsTunnel: null,

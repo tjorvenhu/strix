@@ -78,7 +78,7 @@ export interface StatCounters {
   bytesIn: number | null;
   bytesOut: number | null;
 
-  /** `dreq` + `dresp` — von einer Regel abgewiesen (Admin-IP-Sperre, Sperrliste). */
+  /** `dreq` + `dresp` — von einer Regel abgewiesen (Sperre auf Adressen, Sperrliste). */
   denied: number | null;
   /** `ereq` + `econ` + `eresp` — Anfrage-, Verbindungs- und Antwortfehler. */
   errors: number | null;

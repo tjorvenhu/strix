@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest';
 import {
   addScope,
   addService,
-  applyGlobalSettings,
+
   HaproxyConfigError,
   parseGlobalSettings,
   parseHaproxyConfig,
   readGlobalSettingsPatch,
   removeService,
+  settleAdminIps,
   syncShield,
   type CreateServiceInput,
 } from '@/lib/haproxy/config';
@@ -22,6 +23,7 @@ import {
   PROBE_PATTERNS,
   readShieldInput,
   SHIELD_MARKER,
+  shieldLines,
   validateShield,
   type ShieldSettings,
 } from '@/lib/haproxy/shield';
@@ -68,18 +70,20 @@ describe('Schutzregeln in haproxy.cfg', () => {
     expect(parseShield(next, 'admin_ips')?.botKey).toBe(KEY);
   });
 
-  it('nimmt Admin-IPs aus, sobald es welche gibt, und schreibt die Ausnahme beim Ändern der Liste nach', () => {
-    const shield = settings({ probes: 'block', bot: 'always' });
-    const without = write(BASE, shield);
-    expect(without).not.toContain('!admin_ips');
-    const lines = parseGlobalSettings(without).httpsLines ?? [];
-    const withAdmin = applyGlobalSettings(without, { httpsLines: lines, adminIps: ['192.0.2.7'] });
-    expect(withAdmin).toContain('if strix_probe !strix_shield_free !admin_ips');
-    expect(withAdmin.indexOf('acl admin_ips')).toBeLessThan(withAdmin.indexOf(SHIELD_MARKER));
-    expect(read(withAdmin)).toEqual(shield);
-    const again = applyGlobalSettings(withAdmin, { httpsLines: lines, adminIps: [] });
-    expect(again).not.toMatch(/!admin_ips|acl admin_ips src/);
-    expect(read(again)).toEqual(shield);
+  it('macht aus den Admin-IPs von früher Adressen ohne Prüfung', () => {
+    const shield = settings({ probes: 'block', guard: { logins: 10, scans: 100, duration: '1h' }, bot: 'always', freeIps: ['198.51.100.1'] });
+    const today = write(BASE, shield);
+    const state = parseShield(today, 'admin_ips')!;
+    const block = (lines: string[]) => lines.map((line) => `    ${line}\n`).join('');
+    const before = today
+      .replace(block(shieldLines(state, false)), () => block(shieldLines(state, false, 'admin_ips')))
+      .replace(`    ${SHIELD_MARKER}`, `    # Admin-IPs\n    acl admin_ips src 192.0.2.7 10.0.0.0/8\n\n    ${SHIELD_MARKER}`);
+    expect(before).toContain('if strix_caught !admin_ips');
+
+    const merged = { ...shield, freeIps: ['198.51.100.1', '192.0.2.7', '10.0.0.0/8'] };
+    expect(read(before)).toEqual(merged);
+    // Jeder Vorgang stellt um, auch einer, der die Schutzregeln gar nicht meint.
+    expect(settleAdminIps(syncShield(before, context))).toBe(write(BASE, merged));
   });
 
   it('rührt einen von Hand geänderten Block nicht an', () => {
@@ -181,13 +185,10 @@ describe('Verhalten und Sperrlisten', () => {
     expect(lines.filter((line) => line.includes('http-request capture'))).toHaveLength(1);
   });
 
-  it('nimmt Admin-IPs und die Oberfläche von Strix aus', () => {
+  it('nimmt Adressen ohne Prüfung und die Oberfläche von Strix aus', () => {
     const text = write(BASE, settings({ guard: { logins: 10, scans: null, duration: '1h' } }));
     expect(text).toContain('set-var(txn.strix_calm) bool(true) if { req.hdr(host),host_only -i strix.example.org }');
-    const lines = parseGlobalSettings(text).httpsLines ?? [];
-    const withAdmin = applyGlobalSettings(text, { httpsLines: lines, adminIps: ['192.0.2.7'] });
-    expect(withAdmin).toContain('track-sc0 src table strix_watch if !strix_shield_free !admin_ips');
-    expect(withAdmin).toContain('deny deny_status 403 if strix_caught !admin_ips');
+    expect(text).toContain('track-sc0 src table strix_watch if !strix_shield_free');
   });
 
   it.each([

@@ -445,7 +445,7 @@ function Shield() {
                         <div className="form-subsection-head">
                           <div>
                             <div className="form-section-title">{t('Wiederholte Treffer sperren')}</div>
-                            <div className="form-section-sub">{t('Gilt für alle Ziele. Admin-IPs sind ausgenommen.')}</div>
+                            <div className="form-section-sub">{t('Gilt für alle Ziele.')}</div>
                           </div>
                           <label className="toggle-switch">
                             <input
@@ -500,7 +500,7 @@ function Shield() {
                           {t('Auffälliges Verhalten')}
                           <InfoHint
                             text={t(
-                              'Eine gescheiterte Anmeldung ist eine Antwort 401 oder 403 auf ein abgeschicktes Formular oder ein mitgesendetes Passwort. Anwendungen, die ein falsches Passwort anders beantworten, bleiben unbemerkt. Mehrere Menschen hinter einem Anschluss zählen zusammen. Admin-IPs und die Oberfläche von Strix sind ausgenommen.'
+                              'Eine gescheiterte Anmeldung ist eine Antwort 401 oder 403 auf ein abgeschicktes Formular oder ein mitgesendetes Passwort. Anwendungen, die ein falsches Passwort anders beantworten, bleiben unbemerkt. Mehrere Menschen hinter einem Anschluss zählen zusammen. Adressen ohne Prüfung und die Oberfläche von Strix sind ausgenommen.'
                             )}
                           />
                         </h2>
@@ -643,7 +643,7 @@ function Shield() {
                         {t('Öffentliche Sperrlisten')}
                         <InfoHint
                           text={t(
-                            'Strix holt die eingeschalteten Listen einmal am Tag. Dabei geht nur die Anfrage nach der Datei hinaus, nichts über Ihre Besucher. Private Netze und Admin-IPs trifft keine Liste.'
+                            'Strix holt die eingeschalteten Listen einmal am Tag. Dabei geht nur die Anfrage nach der Datei hinaus, nichts über Ihre Besucher. Private Netze und Adressen ohne Prüfung trifft keine Liste.'
                           )}
                         />
                       </h2>

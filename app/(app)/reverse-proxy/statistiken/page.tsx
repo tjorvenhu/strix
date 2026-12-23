@@ -709,7 +709,7 @@ function StatsView() {
             <ChartCard
               title={t('Fehler, Abweisungen, Wiederholungen')}
               subtitle={t(
-                'Abgewiesen heißt: von einer Regel gestoppt, etwa der Sperre auf Admin-IPs. Wiederholt heißt: das erste Ziel antwortete nicht, HAProxy hat ein anderes versucht.'
+                'Abgewiesen heißt: von einer Regel gestoppt, etwa der Sperre auf Adressen. Wiederholt heißt: das erste Ziel antwortete nicht, HAProxy hat ein anderes versucht.'
               )}
             >
               {/* Drei unabhängige Größen, also drei Linien mit je eigener

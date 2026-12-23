@@ -111,7 +111,8 @@ export const access: Dictionary = {
   'Zugriff sperren': 'Block',
   '{name} sperren?': 'Block {name}?',
   'Die Sperre gilt für das ganze Netz {name} und wird ganz aufgehoben.': 'The block covers the whole network {name} and is lifted entirely.',
-  'Alle Besucher aus diesem Land bekommen 403, auf jeder Website. Admin-IPs kommen weiter durch.': 'All visitors from this country get a 403 on every website. Admin IPs still get through.',
+  'Alle Besucher aus diesem Land bekommen 403, auf jeder Website.':
+    'All visitors from this country get a 403 on every website.',
   'Diese Adresse bekommt 403, auf jeder Website. Aufheben geht jederzeit hier oder unter Zugriff.': 'This address gets a 403 on every website. You can lift it any time here or under Access.',
   '{name} sperren': 'Block {name}',
   'Apps, die sich nicht im Browser anmelden, kommen nicht durch.': 'Apps that do not sign in through a browser cannot get through.',
@@ -141,7 +142,8 @@ export const access: Dictionary = {
   'Auf Zeit gesperrt': 'Temporarily blocked',
   'Bot-Prüfung nicht gelöst': 'Bot check not solved',
   'Nicht angemeldet': 'Not signed in',
-  'Nur für Admin-IPs': 'Admin IPs only',
+  'Nur für bestimmte Adressen':
+    'Certain addresses only',
   'Von HAProxy abgelehnt': 'Rejected by HAProxy',
   'Von der Anwendung abgelehnt': 'Rejected by the application',
   'Ziel antwortet zu langsam': 'Target responds too slowly',
@@ -166,6 +168,7 @@ export const access: Dictionary = {
   '{file} ist kein hochgeladenes Zertifikat. Zertifikate, die Strix ausgestellt hat, vergehen mit ihrem Ziel.': '{file} is not an uploaded certificate. Certificates issued by Strix go away with their target.',
   'Für {domain} gibt es kein ausgestelltes Zertifikat.': 'There is no issued certificate for {domain}.',
   'Der Ordner für Zertifikate ist nicht eingerichtet.': 'The certificate folder is not set up.',
-  'dieser Server als Liste mit einem Eintrag: Gruppen, Admin-IPs, DNS-Anbieter, acmeReady': 'this server as a list with one entry: groups, admin IPs, DNS providers, acmeReady',
+  'dieser Server als Liste mit einem Eintrag: Gruppen, DNS-Anbieter, acmeReady':
+    'this server as a list with one entry: groups, DNS providers, acmeReady',
   'Zertifikate lassen sich gerade nicht ausstellen. Der Grund steht in der Übersicht.': 'Certificates cannot be issued right now. The reason is on the overview.',
 };

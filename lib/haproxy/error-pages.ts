@@ -1,7 +1,7 @@
 /**
  * Die Fehlerseiten des Reverse-Proxys: was ein Besucher sieht, wenn ein Ziel
  * nicht antwortet (502, 503, 504), eine Domain unbekannt ist oder eine Sperre
- * auf Admin-IPs greift (403).
+ * auf Adressen greift (403).
  *
  * ── Was dieses Modul tut und was nicht ──
  *
@@ -136,7 +136,7 @@ export function hasErrorPage(status: number): boolean {
 /**
  * Was auf dem Proxy anders heißt als im Baustein `ui/static/page.ts`.
  *
- * Die 403 kommt hier fast immer von der Sperre auf Admin-IPs
+ * Die 403 kommt hier fast immer von der Sperre auf Adressen
  * (`http-request deny deny_status 403`). „Von Ihrem Anschluss aus nicht
  * erreichbar" ist dafür die Wahrheit, und ein Knopf „Erneut versuchen" wäre
  * eine Einladung, die nichts ändert. Der Baustein sagt das schon so; hier steht

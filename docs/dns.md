@@ -549,7 +549,7 @@ die Root woandershin, zeigt auch der CNAME dorthin: dann den Haken auslassen und
 Eintrag beim Anbieter setzen.
 
 **Nicht proxied.** Der Verkehr geht direkt an HAProxy: Let's Encrypt kommt sonst über
-HTTP-01 nicht durch, und die Client-IP im Access-Log (Statistik, Admin-IPs, Absenderlisten)
+HTTP-01 nicht durch, und die Client-IP im Access-Log (Statistik, erlaubte Adressen)
 wäre die von Cloudflare. Bei Hetzner gibt es die Frage nicht.
 
 **Die Auswahl ist je Domain und nicht ein Schalter für alle.** Ein Dienst bedient oft

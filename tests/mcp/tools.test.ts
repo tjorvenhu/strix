@@ -25,7 +25,7 @@ const actions = vi.hoisted(() => ({
   listRuns: vi.fn(),
   getRun: vi.fn(),
   getProxySettings: vi.fn(),
-  patchProxySettings: vi.fn(async () => ({ runId: 'r', serverId: 'local', adminIps: [] })),
+  patchProxySettings: vi.fn(async () => ({ runId: 'r', serverId: 'local' })),
   listCertificates: vi.fn(),
 }));
 
@@ -272,7 +272,7 @@ describe('Rechte: schreibende Werkzeuge reichen den Actor des Tokens weiter', ()
     ['delete_stream', { id: 'tcp_5432' }, 'deleteStreamRun'],
     ['create_scope', { name: 'kunden' }, 'changeScope'],
     ['delete_scope', { name: 'kunden' }, 'changeScope'],
-    ['update_proxy_settings', { addAdminIps: ['203.0.113.7'] }, 'patchProxySettings'],
+    ['update_proxy_settings', { addBlockedIps: ['203.0.113.7'] }, 'patchProxySettings'],
   ];
 
   it('deckt jedes schreibende Werkzeug des Reverse-Proxys ab', () => {

@@ -19,7 +19,7 @@
  * ── Was nie vorgeschlagen wird ──
  *
  *  - Was die globalen Einstellungen verwalten (`/reverse-proxy/einstellungen`):
- *    der Block unter `# Globale HTTPS-Settings` und `acl admin_ips`. Zwei
+ *    der Block unter `# Globale HTTPS-Settings` und der Zugriffsschutz. Zwei
  *    Stellen, die dieselben Zeilen schreiben, widersprächen sich.
  *  - `log` in `global`: `raw` ist Absicht (`lib/haproxy-log.ts`), und wer ein
  *    anderes Ziel eingetragen hat, hat einen Grund.
@@ -45,7 +45,7 @@
 
 import { msg, msgid } from '../i18n/translate';
 import {
-  ADMIN_ACL,
+  FORMER_ADMIN_ACL,
   protectionBlockRange,
   HTTPS_MARKER,
   HaproxyConfigError,
@@ -338,13 +338,14 @@ function managedIndexes(lines: string[]): Set<number> {
   const managed = new Set<number>();
   const block = httpsBlockRange(lines);
   if (block) for (let i = block.start + 1; i < block.end; i++) managed.add(i);
-  // Der Zugriffsschutz gehört der Einstellungsseite wie die Admin-ACL.
+  // Der Zugriffsschutz gehört der Einstellungsseite.
   const protection = protectionBlockRange(lines);
   if (protection) for (let i = protection.start + 1; i < protection.end; i++) managed.add(i);
   const shield = shieldBlockRange(lines);
   if (shield) for (let i = shield.start + 1; i < shield.end; i++) managed.add(i);
   lines.forEach((raw, index) => {
-    if (new RegExp(`^acl\\s+${ADMIN_ACL}\\s`).test(clean(raw))) managed.add(index);
+    // Die gemeinsame Adressliste von früher löst der nächste Vorgang auf (`settleAdminIps`).
+    if (new RegExp(`^acl\\s+${FORMER_ADMIN_ACL}\\s`).test(clean(raw))) managed.add(index);
   });
   return managed;
 }

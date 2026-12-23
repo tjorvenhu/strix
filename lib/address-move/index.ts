@@ -19,7 +19,7 @@
  * Zertifikat, und das alte geht erst ganz am Ende.
  *
  * Das neue Ziel übernimmt vom alten, was der Zugriff braucht: Sperre auf
- * Admin-IPs oder Passwort, Kopfzeilen, Ziele. Sonst stünde die Oberfläche nach
+ * erlaubte Adressen oder Passwort, Kopfzeilen, Ziele. Sonst stünde die Oberfläche nach
  * dem Umzug offen, wo sie vorher gesperrt war.
  *
  * ── Im Prozess ──

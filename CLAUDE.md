@@ -177,7 +177,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   `msg()` (Meldung einer Route) oder `msgid()`, Datum und Zahlen über
   `lib/i18n/format.ts`; Englisch steht in `lib/i18n/en/`. Siehe
   [`docs/i18n.md`](docs/i18n.md).
-- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`,
+- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`, die ACLs `lock_…`, `pass_…` und `allow_…`,
   `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
   `/etc/haproxy/strix-shield`, `strix_blocked_…`, die Backends `strix_bans`, `strix_watch` und
   `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, das Backend `strix_login` und die Pfade

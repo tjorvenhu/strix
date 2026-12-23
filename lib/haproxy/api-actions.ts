@@ -664,9 +664,7 @@ export async function getProxySettings(serverId?: string | null) {
     serverId: server.$id,
     serverName: server.name,
     httpsLines: settings.httpsLines,
-    adminIps: settings.adminIps,
-    adminEditable: settings.adminEditable,
-    lockedServices: settings.lockedServices,
+    formerExempt: settings.formerExempt,
     protection: settings.protection,
     shield: settings.shield,
     editable: settingsEditable(settings),
@@ -675,8 +673,7 @@ export async function getProxySettings(serverId?: string | null) {
 }
 
 /**
- * Der einzige Teil-Patch: was nicht im Rumpf steht, bleibt stehen. `adminIps`
- * zusammen mit `addAdminIps`/`removeAdminIps` wird abgelehnt
+ * Der einzige Teil-Patch: was nicht im Rumpf steht, bleibt stehen
  * (`readGlobalSettingsPatch`).
  */
 export async function patchProxySettings(
@@ -706,7 +703,7 @@ export async function patchProxySettings(
   // auch über die API nicht mehr herein, um sie zurückzunehmen.
   if (input.protection && actor.ip) {
     const table = await geoipTable();
-    const lockout = lockoutReason(input.protection, input.adminIps, { ip: actor.ip, country: lookupCountry(table, actor.ip) });
+    const lockout = lockoutReason(input.protection, { ip: actor.ip, country: lookupCountry(table, actor.ip) });
     if (lockout) throw new ApiError(lockout, 409);
   }
 
@@ -723,7 +720,7 @@ export async function patchProxySettings(
   return {
     runId: run.$id,
     serverId: server.$id,
-    adminIps: input.adminIps,
+
     protection: input.protection ?? settings.protection,
   };
 }

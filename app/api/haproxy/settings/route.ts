@@ -125,14 +125,14 @@ export const PATCH = onlyOnce(async (request: Request) => {
 
     if (input.protection) {
       const { client } = await protectionContext(request);
-      const lockout = lockoutReason(input.protection, input.adminIps, client);
+      const lockout = lockoutReason(input.protection, client);
       if (lockout) throw new ApiError(lockout, 409);
     }
 
     try {
       await precheckSettings(server, input);
     } catch (err) {
-      // Fehlender Marker, kein default_404, doppelte Admin-ACL: eine Auskunft an
+      // Fehlender Marker, kein default_404: eine Auskunft an
       // den Benutzer und kein 500er.
       if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
       throw err;

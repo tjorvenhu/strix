@@ -28,7 +28,7 @@ export type DesignPage =
 /** Wann HAProxy eine Seite zeigt. Für die Auswahl in der Vorschau. */
 const ERROR_HINTS: Partial<Record<number, { label: string; hint: string }>> = {
   404: { label: msgid('Unbekannte Domain'), hint: msgid('Für diese Domain ist kein Ziel eingerichtet.') },
-  403: { label: msgid('Gesperrt'), hint: msgid('Die Sperre auf Admin-IPs greift.') },
+  403: { label: msgid('Gesperrt'), hint: msgid('Die Sperre auf Adressen greift.') },
   502: { label: msgid('Fehlerhafte Antwort'), hint: msgid('Das Ziel antwortet, aber nicht verständlich.') },
   503: { label: msgid('Ziel nicht erreichbar'), hint: msgid('Kein Server des Ziels nimmt Verbindungen an.') },
   504: { label: msgid('Zeitüberschreitung'), hint: msgid('Das Ziel antwortet nicht rechtzeitig.') },

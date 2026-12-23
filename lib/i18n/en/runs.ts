@@ -10,8 +10,8 @@ export const runs: Dictionary = {
   "Weitere Aktionen": "More actions",
   "Adresse von Strix und welche Funktionen zu sehen sind.": "The address of Strix and which features are shown.",
   "Was für alle Ziele gilt, dazu frühere Fassungen der Konfiguration.": "What applies to all targets, plus earlier versions of the configuration.",
-  "Wer hereinkommt: Admin-IPs, gesperrte Adressen und Länder, Ratenbegrenzung.": "Who gets in: admin IPs, blocked addresses and countries, rate limiting.",
-  "Zugriff öffnen": "Open Access",
+  'Wer nicht hereinkommt: gesperrte Adressen und Länder, Ratenbegrenzung.':
+    'Who is kept out: blocked addresses and countries, rate limiting.',
   "HAProxy": "HAProxy",
   "Vorbereiten": "Prepare",
   "Prüfen": "Check",

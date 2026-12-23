@@ -129,11 +129,10 @@ describe('diffBaseConfig', () => {
     ]);
   });
 
-  it('gleicht die globalen Einstellungen und die Admin-IPs nicht ab', () => {
+  it('gleicht die globalen Einstellungen nicht ab', () => {
     const settings = parseGlobalSettings(BASE);
     const text = applyGlobalSettings(BASE, {
       httpsLines: ['http-request set-header X-Forwarded-Proto https', 'option forwardfor'],
-      adminIps: ['203.0.113.7'],
     });
     expect(settings.httpsLines?.length).toBeGreaterThan(2);
     expect(diffBaseConfig(text, OPTIONS).drifts).toEqual([]);
@@ -142,7 +141,6 @@ describe('diffBaseConfig', () => {
   it('gleicht den Zugriffsschutz nicht ab', () => {
     const text = applyGlobalSettings(BASE, {
       httpsLines: parseGlobalSettings(BASE).httpsLines!,
-      adminIps: ['203.0.113.7'],
       protection: {
         blockedIps: ['198.51.100.0/24'],
         blockedCountries: ['RU'],

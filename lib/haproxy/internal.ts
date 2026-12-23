@@ -38,7 +38,7 @@ import { autoDnsDomains } from '../dns/sync';
 import { selectedDnsDomains } from '../dns/zones';
 import { probeProxy, type ProxyProbe } from './provision';
 import {
-  parseGlobalSettings,
+
   parseScopes,
   scopeSlug,
   serviceHealth,
@@ -163,7 +163,7 @@ export interface ServiceView {
   domains: string[];
   lockedDomains: string[];
   /**
-   * Wie die gesperrten Domains gesperrt sind: `ip` über die Admin-IPs,
+   * Wie die gesperrten Domains gesperrt sind: `ip` über die Adresse (`allowedIps`),
    * `password` mit einer Passwortabfrage, `null` ohne gesperrte Domain.
    *
    * Nur die Art. Hash und Cookie-Wert der Passwortsperre gehen nicht hinaus:
@@ -172,6 +172,8 @@ export interface ServiceView {
   lockMode: 'ip' | 'password' | 'users' | null;
   /** Kennungen der erlaubten Konten, mit `lockMode: 'users'`. */
   lockUsers: string[];
+  /** Die Adressen und Netze, die hineindürfen, mit `lockMode: 'ip'`. */
+  allowedIps: string[];
   servers: ServerEntry[];
   /** Gesetzt heißt: der Eintrag leitet weiter, statt etwas zu bedienen. Dann
    *  sind `servers` und `routes` leer. */
@@ -248,6 +250,7 @@ export function serviceView(
     lockMode:
       service.lockedDomains.length === 0 ? null : service.userLock ? 'users' : service.passwordLock ? 'password' : 'ip',
     lockUsers: service.userLock?.users ?? [],
+    allowedIps: service.allowedIps,
     servers: service.servers.map(serverEntry),
     redirect: service.redirect ? { ...service.redirect } : null,
     routes: service.routes.map((route) => ({
@@ -296,7 +299,7 @@ export function servicesOf(
  * Flach wie `ServiceView` und mit denselben drei Auskünften über den nächsten
  * Aufruf: `editable`, `removable` und `extras`. Was hier fehlt und dort steht,
  * fehlt aus einem Grund — es gibt keine Domains, kein Zertifikat, keinen
- * DNS-Eintrag und keine Sperre über die Admin-IPs.
+ * DNS-Eintrag und keine Sperre einzelner Domains.
  *
  * `port: null` heißt **unbekannt** und nicht 0: der Abschnitt trägt keine
  * lesbare `bind`-Zeile. Dann ist er auch nicht bearbeitbar.
@@ -368,7 +371,6 @@ export interface ProxyView {
   acmeReady: boolean;
   dnsHooks: string[];
   scopes: HaproxyScopeInfo[];
-  adminIps: string[];
   serviceCount: number;
   /** Wie viele TCP-Weiterleitungen dort stehen. Getrennt gezählt: sie beantworten
    *  eine andere Frage („welche Ports sind offen") und brauchen kein Zertifikat. */
@@ -387,7 +389,6 @@ export async function proxyView(server: Server): Promise<ProxyView> {
         acmeReady: probe.acmeReady,
         dnsHooks: probe.dnsHooks,
         scopes: [],
-        adminIps: [],
         serviceCount: 0,
         streamCount: 0,
         // Deutscher Schlüssel: die Route übersetzt ihn mit `t()`.
@@ -400,7 +401,7 @@ export async function proxyView(server: Server): Promise<ProxyView> {
       acmeReady: probe.acmeReady,
       dnsHooks: probe.dnsHooks,
       scopes: parseScopes(probe.raw),
-      adminIps: parseGlobalSettings(probe.raw).adminIps,
+
       serviceCount: probe.services.length,
       streamCount: probe.streams.length,
       error: null,
@@ -414,7 +415,6 @@ export async function proxyView(server: Server): Promise<ProxyView> {
       acmeReady: false,
       dnsHooks: [],
       scopes: [],
-      adminIps: [],
       serviceCount: 0,
       streamCount: 0,
       error: err instanceof Error ? err.message : msgid('HAProxy ist nicht erreichbar.'),

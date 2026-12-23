@@ -22,7 +22,8 @@ export const proxyForms: Dictionary = {
   'Healthcheck': 'Healthcheck',
   'Sitzungsbindung': 'Session persistence',
   'Weiterleitung': 'Redirect',
-  'Nur Admin-IPs': 'Admin IPs only',
+  'Bestimmte Adressen':
+    'Certain addresses',
   'Sperren': 'Lock',
   'HAProxy erreicht einen Teil der Ziele nicht': 'HAProxy cannot reach some of the targets',
 
@@ -44,9 +45,10 @@ export const proxyForms: Dictionary = {
   // Sperre (`LockDialog.tsx`)
   'Wie soll gesperrt werden?': 'How do you want to lock it?',
   'Mit Passwort sperren': 'Lock with password',
-  'Nur erreichbar von {addresses}. Alle anderen bekommen 403.': 'Only reachable from {addresses}. Everyone else gets 403.',
-  'Es sind keine Admin-IPs gesetzt. Sie stehen unter Zugriff.':
-    'No admin IPs are set. They are under Access.',
+  'Nur erreichbar von IPs und Netzen, die Sie eintragen.':
+    'Reachable only from the IPs and networks you enter.',
+  'Gilt nur für dieses Ziel. Alle anderen bekommen 403.':
+    'Applies to this target only. Everyone else gets 403.',
   'Mit Passwort': 'With password',
   'Besucher geben ein Passwort ein und kommen danach 30 Tage lang durch.':
     'Visitors enter a password and then get through for 30 days.',
@@ -161,7 +163,8 @@ export const proxyForms: Dictionary = {
   'Ziel „{id}“ anlegen': 'Create target “{id}”',
   'Offen': 'Open',
   'Mit Passwort gesperrt, siehe Zugriff': 'Locked with password, see Access',
-  'Nur für Admin-IPs, siehe Zugriff': 'Admin IPs only, see Access',
+  'Nur für bestimmte Adressen, siehe Zugriff':
+    'Certain addresses only, see Access',
   'Die globalen Einstellungen setzen {header} schon. Für dieses Ziel gilt der Wert hier.':
     'The global settings already set {header}. For this target, the value here applies.',
   'Die globalen Einstellungen setzen {header} für alle Ziele und überschreiben den Wert hier. Er kommt beim Besucher nicht an.':
@@ -253,15 +256,11 @@ export const proxyForms: Dictionary = {
     'GET on {path} with the Host header {host}. If a target answers with a server error (5xx) or not at all, HAProxy takes it out of service.',
   'Zugriff': 'Access',
   'Jede Adresse kommt durch.': 'Every address gets through.',
-  'Nur die Admin-IPs kommen durch, alle anderen bekommen 403.': 'Only the admin IPs get through, everyone else gets 403.',
+  'Nur diese Adressen kommen durch, alle anderen bekommen 403.':
+    'Only these addresses get through, everyone else gets 403.',
   'Besucher sehen eine Passwortabfrage.': 'Visitors see a password prompt.',
-  'Es sind keine Admin-IPs hinterlegt. Ohne Adressen kommt niemand hinein.': 'No admin IPs are configured. Without addresses nobody gets in.',
-  'Für „Nur Admin-IPs“ sind keine Adressen hinterlegt.': 'No addresses are configured for “Admin IPs only”.',
   'Die Passwortsperre braucht HAProxy 2.4 oder neuer. Hier läuft {version}.':
     'The password lock needs HAProxy 2.4 or newer. This server runs {version}.',
-  'Eine Adresse ist hinterlegt': 'One address is configured',
-  '{count} Adressen sind hinterlegt': '{count} addresses are configured',
-  'Die Liste gilt für alle Ziele.': 'The list applies to all targets.',
   'Leer lassen: das bisherige bleibt': 'Leave empty to keep the current one',
   'Vorschlag erzeugen': 'Generate suggestion',
   'Ein neues Passwort meldet alle ab, die schon durchgelassen sind.': 'A new password signs out everyone who was already let through.',
@@ -407,7 +406,6 @@ export const proxyForms: Dictionary = {
   'Geprüft wird nur der Port, nicht die Antwort: WebSocket-Dienste antworten auf einen normalen Aufruf nicht.':
     'Only the port is checked, not the response: WebSocket services do not answer a normal request.',
   'Kein HTTP, kein Zertifikat: was durchgeht, sieht HAProxy nicht an.': 'No HTTP, no certificate: HAProxy does not look at what passes through.',
-  'Eine eigene Liste je Eintrag und nicht die Admin-IPs. Wer an eine Datenbank darf, ist eine andere Frage als wer eine Verwaltungsoberfläche sehen darf.': 'A separate list per entry, not the admin IPs. Who may access a database is a different question from who may see an admin interface.',
   'Vorschläge aus Ihren DNS-Zonen': 'Suggestions from your DNS zones',
   'Eine Domain auf ein Ziel, mit Zertifikat.': 'One domain to one target, with a certificate.',
   'Eine Domain auf mehrere Ziele verteilt.': 'One domain spread across several targets.',

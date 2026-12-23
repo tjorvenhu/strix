@@ -181,7 +181,7 @@ backend ${id}
     expect(parseScopes(NEW).map((scope) => scope.label)).toEqual(['Strix']);
     const base = renderBaseConfig({ ipv6: false, errorStatuses: [] });
     const protection = { ...parseGlobalSettings(base).protection!, blockedIps: ['198.51.100.7'], blockedCountries: ['CN'] };
-    const today = applyGlobalSettings(base, { httpsLines: parseGlobalSettings(base).httpsLines ?? [], adminIps: [], protection });
+    const today = applyGlobalSettings(base, { httpsLines: parseGlobalSettings(base).httpsLines ?? [], protection });
     const before = today.replace(/strix_blocked/g, 'hapm_blocked').replace(/strix-geo/g, 'hapm-geo');
     expect(before).not.toBe(today);
     expect(renameConfig(before)).toBe(today);

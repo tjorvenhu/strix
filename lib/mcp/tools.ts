@@ -280,13 +280,17 @@ const serviceFields = {
     .array(z.string())
     .optional()
     .describe(
-      'Domains of this target that only admin IPs may reach (HTTP 403 for everyone else), or that ask for a password if lockPassword is set. ' +
-        'Locking to admin IPs requires admin IPs to be configured (get_proxy_settings).'
+      'Domains of this target that are locked: open only to allowedIps (HTTP 403 for everyone else), to lockUsers after signing in, ' +
+        'or with lockPassword. Name one of the three.'
     ),
+  allowedIps: z
+    .array(z.string())
+    .optional()
+    .describe('IPs or CIDR ranges that may reach lockedDomains, for this target only. Needed unless lockPassword or lockUsers is set.'),
   lockPassword: z
     .string()
     .optional()
-    .describe('8 to 128 characters. Locks lockedDomains with a password prompt instead of admin IPs. Only a hash is stored.'),
+    .describe('8 to 128 characters. Locks lockedDomains with a password prompt instead of allowedIps. Only a hash is stored.'),
   lockUsers: z
     .array(z.string())
     .optional()
@@ -416,7 +420,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_proxy',
     title: 'HAProxy overview',
     description:
-      'Start here. Returns the one HAProxy that Strix manages: version, scopes (groups) with their names, admin IPs, ' +
+      'Start here. Returns the one HAProxy that Strix manages: version, scopes (groups) with their names, ' +
       'configured DNS providers, acmeReady and the number of targets and TCP forwards. ' +
       'You need a scope name from this list to create a target or a TCP forward. ' +
       'acmeReady=false means certificates cannot be issued, so targets with domains cannot be created. ' +
@@ -481,7 +485,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Replaces a target with a COMPLETE new definition. This is not a partial patch: every field you omit is reset ' +
       '(servers, routes, headers, tunnel, healthcheck, backendTls, backendVerifyHost, lockedDomains). Always call get_service first, modify its result, and send all fields. ' +
-      'Exception: omitting passwordLock and lockUsers keeps the current lock type. ' +
+      'Exception: omitting passwordLock, lockUsers and allowedIps keeps the current lock. ' +
       'Domains removed from the list lose their DNS record if Strix created it. ' +
       'Refused when editable=false, and for the surface target when the Strix domain would be removed. ' +
       'Side effects: may change DNS records, may request a certificate, rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run.',
@@ -493,7 +497,7 @@ export const TOOLS: ToolDefinition[] = [
         .literal('unchanged')
         .nullable()
         .optional()
-        .describe('Omit: keep the current lock type. "unchanged": require that the existing password stays. null: switch the lock to admin IPs.'),
+        .describe('Omit: keep the current lock type. "unchanged": require that the existing password stays. null: switch the lock to allowedIps.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     run: async ({ id, newId, ...rest }, ctx) =>
@@ -634,8 +638,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_proxy_settings',
     title: 'Get global settings',
     description:
-      'Returns what belongs to HAProxy as a whole: the global HTTPS lines (e.g. HSTS) and the admin IP list that locked domains point to. ' +
-      'lockedServices are targets currently restricted to the admin IPs; the list cannot be emptied while one exists. ' +
+      'Returns what belongs to HAProxy as a whole: the global HTTPS lines (e.g. HSTS), the access protection and the shield. ' +
+      'Who may reach a locked target is set on the target (allowedIps of get_service). ' +
       'protection holds blocked IPs/networks, blocked countries (ISO codes) and the rate limit per address; null means the block was edited by hand and is read-only. ' +
       'shield holds the built-in rules (attack patterns, suspicious behaviour, public blocklists, bot check).',
     input: {},
@@ -648,14 +652,11 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Update global settings',
     description:
       'Partial update of the global settings: only the fields you send change. ' +
-      'Use addAdminIps / removeAdminIps to change single entries, or adminIps to replace the whole list (not together). ' +
-      'Removing an admin IP can lock people out of every locked domain. ' +
-      'blockedIps, blockedCountries and rateLimit set the access protection for every service; admin IPs are exempt from country block and rate limit, not from blockedIps. ' +
-      'Side effects: rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run. Example: {"addAdminIps":["203.0.113.7"]}.',
+
+      'blockedIps, blockedCountries and rateLimit set the access protection for every service, without exceptions. ' +
+      'Side effects: rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run. Example: {"addBlockedIps":["203.0.113.7"]}.',
     input: {
-      addAdminIps: z.array(z.string()).optional().describe('IPs or CIDR ranges to add.'),
-      removeAdminIps: z.array(z.string()).optional().describe('IPs or CIDR ranges to remove.'),
-      adminIps: z.array(z.string()).optional().describe('Replace the whole admin IP list.'),
+
       httpsLines: z
         .array(z.string())
         .optional()
@@ -1137,7 +1138,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Rejected requests',
     description:
       'Who was turned away in the last 24 hours and why: total, number of addresses, requests per hour, reasons, and one group per client address and reason ' +
-      '(blocked address or country, public blocklist, attack pattern, temporary ban, rate limit, bot check, admin IPs only), ' +
+      '(blocked address or country, public blocklist, attack pattern, temporary ban, rate limit, bot check, only for certain addresses), ' +
       'with the matching part, the requested pages, count and last time. banned: addresses temporarily banned right now (null: no such rule). ' +
       'complete=false: the log does not reach back 24 hours, counting starts at since. truncated=true: the figures are minimum values. ' +
       'The reason is derived from the current settings. ' +

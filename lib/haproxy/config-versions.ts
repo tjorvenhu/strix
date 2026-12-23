@@ -143,10 +143,10 @@ export async function startConfigRestore(
   const protection = { publicUrl: (await getSettings()).publicUrl };
 
   // Wie beim Speichern des Zugriffsschutzes: eine alte Sperre soll nicht den treffen, der sie zurückholt.
-  const { protection: access, adminIps } = parseGlobalSettings(text);
+  const { protection: access, formerExempt } = parseGlobalSettings(text);
   if (access && actor.ip) {
     const country = lookupCountry(await geoipTable(), actor.ip);
-    const lockout = lockoutReason(access, adminIps, { ip: actor.ip, country });
+    const lockout = lockoutReason(access, { ip: actor.ip, country }, formerExempt);
     if (lockout) throw new ApiError(lockout, 409);
   }
 

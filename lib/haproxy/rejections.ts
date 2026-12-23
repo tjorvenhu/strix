@@ -42,7 +42,7 @@ export interface Rejection {
 
 export interface RejectionContext {
   protection: AccessProtection | null;
-  /** Ob es Ziele gibt, die nur für Admin-IPs offen sind, und solche mit Bot-Prüfung. */
+  /** Ob es Ziele gibt, die nur für bestimmte Adressen offen sind, und solche mit Bot-Prüfung. */
   adminOnly: boolean;
   bot: boolean;
   /** Ziele mit Passwortabfrage: deren Seite kommt mit 403, abgewiesen ist damit niemand. */
@@ -59,7 +59,7 @@ export const REJECTION_LABELS: Record<RejectionKind, string> = {
   rate: msgid('Zu viele Anfragen'),
   bot: msgid('Bot-Prüfung nicht gelöst'),
   login: msgid('Nicht angemeldet'),
-  'admin-only': msgid('Nur für Admin-IPs'),
+  'admin-only': msgid('Nur für bestimmte Adressen'),
   'no-site': msgid('Unbekannte Domain'),
   proxy: msgid('Von HAProxy abgelehnt'),
   app: msgid('Von der Anwendung abgelehnt'),

@@ -29,6 +29,7 @@ import {
   BOT_LINE,
   CALM_LINE,
   DEFAULT_SHIELD,
+  formerAddresses,
   guessShield,
   parseShield,
   SHIELD_MARKER,
@@ -1106,7 +1107,7 @@ export interface HaproxyRoute {
  * In der Konfiguration ist es ein Backend ohne `server`-Zeile mit genau einer
  * Regel darin. Bewusst im Backend und nicht als `redirect … if host_<id>` im
  * Frontend: so bleibt alles andere gleich — Weiche, Host-ACL, Sperre auf
- * Admin-IPs, Anlegen, Löschen, Zertifikat. Eine zweite Sorte Frontend-Zeile
+ * Adressen, Anlegen, Löschen, Zertifikat. Eine zweite Sorte Frontend-Zeile
  * hätte jede dieser Stellen um einen Sonderfall erweitert.
  *
  * Ein Zertifikat braucht sie trotzdem: die Weiterleitung antwortet auf HTTPS,
@@ -1165,7 +1166,7 @@ export interface HaproxyService {
    *  <name>` auf jeder server-Zeile). Nur vollständig zählt sie. */
   sticky: boolean;
   /**
-   * Welche Domains nur von den Admin-IPs erreichbar sind. Leer heißt: offen.
+   * Welche Domains gesperrt sind. Leer heißt: offen. Wie, sagen die drei Felder darunter.
    *
    * EIN Feld statt eines Schalters plus einer Liste: „gesperrt" ist keine
    * eigene Tatsache neben „diese Domains", sondern dieselbe. Alle Domains
@@ -1174,8 +1175,9 @@ export interface HaproxyService {
    */
   lockedDomains: string[];
   /**
-   * WIE die gesperrten Domains gesperrt sind: `null` heißt über die Admin-IPs,
-   * gesetzt heißt mit Passwort. Ohne gesperrte Domain immer `null`.
+   * Gesetzt heißt: die gesperrten Domains fragen nach einem Passwort. Ohne
+   * gesperrte Domain immer `null`. Ohne Passwort und ohne Benutzer entscheidet
+   * die Adresse (`allowedIps`).
    *
    * Gelesen steht hier, was in der Datei steht (Salz, Hash, Cookie-Wert). Auf
    * dem Weg zum Browser wird daraus `KEEP_PASSWORD`, siehe `withoutLockSecret`.
@@ -1183,6 +1185,11 @@ export interface HaproxyService {
   passwordLock: PasswordLockInput | null;
   /** Gesetzt heißt: durch kommen nur diese Benutzer von Strix. Der Schlüssel geht nie an den Browser (`withoutLockSecret`). */
   userLock: UserLock | null;
+  /**
+   * Die Adressen und Netze, die an die gesperrten Domains kommen, wenn weder Passwort noch
+   * Benutzer gefragt sind. Eigene je Ziel. Sonst leer.
+   */
+  allowedIps: string[];
   healthcheck: boolean;
   /** Feste Header an den Besucher, in der Reihenfolge der Datei. Sie stehen in
    *  jedem Backend-Block des Eintrags, siehe „Zusätze". */
@@ -1304,13 +1311,18 @@ export interface CreateServiceInput {
   /** Sitzungsbindung über einen Cookie. Setzt Ziele voraus und schließt eine
    *  Weiterleitung aus. */
   sticky: boolean;
-  /** Die Domains, die nur für die Admin-IPs erreichbar sein sollen. Nicht leer
-   *  setzt voraus, dass welche definiert sind — ohne die ACL lehnt HAProxy die
-   *  Datei ab. Jede muss in `domains` stehen. */
+  /** Die Domains, die gesperrt sein sollen. Jede muss in `domains` stehen. Ohne
+   *  Passwort und ohne Benutzer braucht es dazu `allowedIps`. */
   lockedDomains: string[];
   /**
+   * Von welchen Adressen und Netzen die gesperrten Domains erreichbar sind. Fehlt
+   * das Feld, gilt beim Ändern die Liste, die der Eintrag schon hat: ein Aufrufer,
+   * der es nicht kennt, soll niemanden aussperren (`replaceService`).
+   */
+  allowedIps?: string[];
+  /**
    * Gesetzt heißt: die gesperrten Domains fragen nach einem Passwort, statt auf
-   * die Admin-IPs zu prüfen. `KEEP_PASSWORD` gibt es nur beim Ändern und heißt
+   * die Adresse zu prüfen. `KEEP_PASSWORD` gibt es nur beim Ändern und heißt
    * „das Passwort, das schon in der Datei steht" (`replaceService` löst es auf).
    */
   passwordLock: PasswordLockInput | null;
@@ -1507,6 +1519,12 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     }
     if (input.userLock.users.length === 0) return msg('Wählen Sie mindestens einen Benutzer aus.');
     if (!input.userLock.users.every(isUserId)) return msg('Die Angaben zu den Benutzern haben nicht die erwartete Form.');
+  }
+
+  // Fehlt die Liste, weiß erst `addService`, ob der Eintrag schon eine hat.
+  if (input.allowedIps && input.lockedDomains.length > 0 && input.passwordLock === null && !input.userLock) {
+    const invalid = validateAllowedIps(input.allowedIps);
+    if (invalid) return invalid;
   }
 
   const seenRouteNames = new Set<string>();
@@ -1925,7 +1943,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
   /**
    * `http-request`-Regeln im Frontend, mit ihren Bedingungen.
    *
-   * Gelesen werden sie wegen der Sperre auf Admin-IPs — aber nicht nur die
+   * Gelesen werden sie wegen der Sperre auf Adressen — aber nicht nur die
    * eigene: eine fremde Regel, die auf die Host-ACL eines Dienstes zeigt, geht
    * beim Löschen mit, weil die ACL mitgeht. Sie muss also auffallen, statt
    * übersehen zu werden.
@@ -1935,6 +1953,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
   /** ACL-Name → ihre Zeilen, für ACLs auf einen Cookie. Die dritte Sorte ACL,
    *  die dieses Modul schreibt: der Durchlass der Passwortsperre. */
   const cookieAcls = new Map<string, string[]>();
+  /** ACL-Name → die Adressen aus `src`. Die vierte Sorte: wer an ein gesperrtes Ziel darf. */
+  const sourceAcls = new Map<string, string[]>();
 
   let currentBackend: string | null = null;
 
@@ -2104,6 +2124,12 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
         return;
       }
 
+      const source = /^src\s+(.+)$/.exec(acl[2]);
+      if (source) {
+        sourceAcls.set(acl[1], [...(sourceAcls.get(acl[1]) ?? []), ...source[1].split(/\s+/).filter(Boolean)]);
+        return;
+      }
+
       if (!acl[2].includes('hdr(host)')) return;
 
       // Die Werte stehen hinter `-i`. Alles davor ist der Fetch samt seiner
@@ -2215,19 +2241,27 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     }
     routes.sort((a, b) => a.index - b.index);
 
-    /* ── Die Sperre auf Admin-IPs ──
+    /* ── Die Sperre auf Adressen ──
      *
      * Zwei Formen, und beide müssen Wort für Wort so dastehen, wie dieses Modul
      * sie schreibt: über die Host-ACL (alle Domains) oder über `lock_<id>`
      * (einzelne). Jede andere Regel auf einer der beiden ACLs ist ein
      * `extras`-Eintrag: sie ginge beim Speichern verloren und beim Löschen
-     * ohnehin mit, weil die ACL mitgeht. */
+     * ohnehin mit, weil die ACL mitgeht.
+     *
+     * Bis 0.11 zeigte die Regel auf eine gemeinsame Liste (`FORMER_ADMIN_ACL`).
+     * So eine Datei wird gelesen, als stünden deren Adressen an jedem Ziel. */
     const lockAcl = lockAclFor(id);
     const ownRules = requestRules.filter(
       (r) => r.conditions.includes(aclName) || r.conditions.includes(lockAcl)
     );
-    const fullLock = lockRuleFor(aclName);
-    const partialLock = lockRuleFor(lockAcl);
+    const allowAcl =
+      sourceAcls.has(allowAclFor(id)) ||
+      !ownRules.some((r) => [aclName, lockAcl].some((acl) => r.text === lockRuleFor(acl, FORMER_ADMIN_ACL)))
+        ? allowAclFor(id)
+        : FORMER_ADMIN_ACL;
+    const fullLock = lockRuleFor(aclName, allowAcl);
+    const partialLock = lockRuleFor(lockAcl, allowAcl);
     const lockedSubset = acls.get(lockAcl);
 
     /* ── Dasselbe mit Passwort ──
@@ -2265,6 +2299,11 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
         )
         .map((other) => other.text)
     );
+    // Eine Liste, die mehr ist als Adressen (`-f <datei>`), kennt das Formular nicht.
+    const allowedIps = ipFull || ipPartial ? [...new Set(sourceAcls.get(allowAcl) ?? [])] : [];
+    if ((ipFull || ipPartial) && (allowedIps.length === 0 || !allowedIps.every(isValidSourceAddress))) {
+      extras.push(`acl ${allowAcl} src ${allowedIps.join(' ')}`.trim());
+    }
     const passRules = passwordLock
       ? passwordLockRules(id, fullPass ? aclName : lockAcl, passwordLock)
       : [];
@@ -2396,6 +2435,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       lockedDomains,
       passwordLock: lockedDomains.length > 0 ? passwordLock : null,
       userLock: lockedDomains.length > 0 ? (userLock?.lock ?? null) : null,
+      allowedIps: lockedDomains.length > 0 ? allowedIps : [],
       healthcheck,
       responseHeaders: backend?.responseHeaders ?? [],
       requestHeaders: backend?.requestHeaders ?? [],
@@ -2573,8 +2613,7 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
 
   /* Die Sperre steht vor den Weichen, obwohl HAProxy sie ohnehin zuerst
    * auswertet: wer die Datei liest, soll sie vor dem Ziel sehen und nicht
-   * darunter. Die ACL `admin_ips` selbst steht am Kopf des Frontends — hier
-   * wird sie nur benutzt.
+   * darunter.
    *
    * Alle Domains gesperrt heißt: die Host-ACL tut es. Sonst braucht es eine
    * zweite ACL mit genau den gesperrten Domains. */
@@ -2597,7 +2636,8 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
       lines.push(`    ${passAclLine(input.id, password)}`);
       lines.push(...passwordLockRules(input.id, target, password).map((line) => `    ${line}`));
     } else {
-      lines.push(`    ${lockRuleFor(target)}`);
+      lines.push(...allowAclLines(input.id, input.allowedIps ?? []).map((line) => `    ${line}`));
+      lines.push(`    ${lockRuleFor(target, allowAclFor(input.id))}`);
     }
   }
 
@@ -2830,8 +2870,8 @@ export function serviceHealth(
 /* ── Globale Einstellungen ──
  *
  * Was für ALLE Dienste des Proxys gilt und deshalb in keinen Dienst-Dialog
- * gehört: der Block hinter `# Globale HTTPS-Settings` im Frontend und die
- * Admin-Adressliste.
+ * gehört: der Block hinter `# Globale HTTPS-Settings` im Frontend, der
+ * Zugriffsschutz und die Schutzregeln.
  *
  * Die Umleitung aus `backend default_404` gehört bewusst nicht dazu: der
  * Fehlerfall wird mit einer eigenen Fehlerdatei bedient, und ein Feld, das
@@ -2853,28 +2893,53 @@ export function serviceHealth(
 
 export const HTTPS_MARKER = '# Globale HTTPS-Settings';
 
-/* ── Admin-IPs ──
+/* ── Die Sperre auf Adressen ──
  *
- * EINE ACL je Frontend, und jeder gesperrte Dienst verweist darauf. Nicht eine
- * Liste je Eintrag: dieselben Adressen an dreißig Stellen sind dreißig Stellen,
- * die auseinanderlaufen, sobald sich eine Büro-IP ändert. Wer die Liste hier
- * ändert, ändert sie überall.
+ * Eine ACL je Ziel (`allow_<id>`) mit den Adressen, die hineindürfen, und eine
+ * `http-request deny`-Regel. HAProxy wertet alle `http-request`-Regeln aus, bevor
+ * es überhaupt ein Backend wählt. Die ACL steht VOR der Regel, sonst lehnt es die
+ * Datei mit „unknown acl" ab.
  *
- * Die Sperre selbst ist eine `http-request deny`-Regel je Dienst. HAProxy wertet
- * alle `http-request`-Regeln aus, bevor es überhaupt ein Backend wählt — die
- * Regel wirkt also unabhängig davon, wo im Frontend sie steht. Die ACL dagegen
- * muss VOR ihrer ersten Verwendung deklariert sein, sonst lehnt HAProxy die
- * Datei mit „unknown acl" ab. Deshalb steht sie am Kopf des Frontends und nicht
- * beim ersten Dienst, der sie braucht.
+ * Bis 0.11 gab es EINE Liste für alle Ziele, `acl admin_ips` am Kopf des
+ * Frontends. Wer an ein Ziel darf, ist aber je Ziel eine andere Frage. Wie eine
+ * Datei von damals gelesen und umgestellt wird, steht bei `settleAdminIps`.
  */
-export const ADMIN_ACL = 'admin_ips';
-export const ADMIN_MARKER = '# Admin-IPs';
+export const FORMER_ADMIN_ACL = 'admin_ips';
+const FORMER_ADMIN_MARKER = '# Admin-IPs';
+
+export function allowAclFor(id: string): string {
+  return `allow_${id}`;
+}
+
+function allowAclLines(id: string, addresses: string[]): string[] {
+  return chunks(addresses, ACL_VALUES_PER_LINE).map((part) => `acl ${allowAclFor(id)} src ${part.join(' ')}`);
+}
+
+const NO_ALLOWED_IPS = msg('Tragen Sie mindestens eine Adresse ein, die hineindarf. Ohne Adresse käme niemand durch.');
+
+/** Eine Liste aus Adressen und Netzen, jede einmal. */
+function validateAddressList(addresses: string[]): Message | null {
+  const seen = new Set<string>();
+  for (const address of addresses) {
+    if (!isValidSourceAddress(address)) {
+      return msg('Keine gültige Adresse: {address}. Erwartet wird eine IP oder ein Netz wie 10.0.0.0/8.', { address });
+    }
+    if (seen.has(address)) return msg('Die Adresse {address} steht doppelt in der Liste.', { address });
+    seen.add(address);
+  }
+  return null;
+}
+
+/** Die erlaubten Adressen eines gesperrten Ziels prüfen. Dialog und Route rufen dieselbe Funktion auf. */
+export function validateAllowedIps(addresses: string[]): Message | null {
+  return addresses.length === 0 ? NO_ALLOWED_IPS : validateAddressList(addresses);
+}
 
 /** Die Sperre eines Dienstes, wie dieses Modul sie schreibt. 403 und nicht 404:
  *  „gibt es, darfst du nicht" ist die Wahrheit, und ein 404 an dieser Stelle
  *  schickt einen ausgesperrten Kollegen auf Fehlersuche in die falsche Richtung. */
-export function lockRuleFor(aclName: string): string {
-  return `http-request deny deny_status 403 if ${aclName} !${ADMIN_ACL}`;
+export function lockRuleFor(aclName: string, allowAcl: string): string {
+  return `http-request deny deny_status 403 if ${aclName} !${allowAcl}`;
 }
 
 /**
@@ -2894,7 +2959,7 @@ export function lockAclFor(id: string): string {
 
 /* ── Die Passwortsperre ──
  *
- * Die zweite Art, eine Domain zu sperren: statt auf die Admin-IPs zu prüfen,
+ * Die zweite Art, eine Domain zu sperren: statt auf die Adresse zu prüfen,
  * zeigt HAProxy eine Passwortabfrage. Wer das Passwort eingibt, bekommt einen
  * Cookie und kommt damit durch.
  *
@@ -2951,12 +3016,12 @@ export const KEEP_PASSWORD = 'unchanged';
  * ändert ein anderer Dienst einen Eintrag als GET, ändern, PATCH, und er baut
  * den Rumpf aus den Feldern, die er kennt. Ein fehlendes `passwordLock` als
  * „keine Passwortsperre" zu lesen hieße: wer eine Backend-Adresse ändert,
- * stellt nebenbei eine Passwortsperre auf die Admin-IPs um, und alle mit
- * Passwort stehen vor einem 403. Deshalb: was nicht dasteht, bleibt stehen,
+ * nimmt nebenbei die Passwortsperre weg, und alle mit Passwort stehen vor
+ * einem 403. Deshalb: was nicht dasteht, bleibt stehen,
  * dieselbe Regel wie bei `readGlobalSettingsPatch`.
  *
  * Anders als `KEEP_PASSWORD` ist es keine Forderung: steht kein Passwort da,
- * ist es die Sperre auf Admin-IPs wie bisher.
+ * ist es die Sperre auf Adressen wie bisher.
  */
 export const INHERIT_LOCK = 'inherit';
 export type PasswordLockInput = PasswordLock | typeof KEEP_PASSWORD | typeof INHERIT_LOCK;
@@ -3052,7 +3117,7 @@ export function passAclLine(id: string, lock: PasswordLock): string {
 /**
  * Die sechs Regeln der Passwortsperre, in der Reihenfolge, in der HAProxy sie
  * prüft. `target` ist die ACL der gesperrten Domains: die Host-ACL oder
- * `lock_<id>`, wie bei der Sperre auf Admin-IPs.
+ * `lock_<id>`, wie bei der Sperre auf Adressen.
  *
  * Alle greifen nur ohne gültigen Cookie. Wer durchgelassen ist, erreicht das
  * Ziel, als gäbe es die Sperre nicht, auch mit einem POST.
@@ -3129,7 +3194,7 @@ function readPasswordLock(
  */
 function passwordLockOf(input: CreateServiceInput): PasswordLock | null {
   // Ohne Stand in der Datei gibt es nichts zu erben: ein neuer Eintrag mit
-  // gesperrten Domains und ohne Angabe ist die Sperre auf Admin-IPs.
+  // gesperrten Domains und ohne Angabe ist die Sperre auf Adressen.
   if (input.passwordLock === INHERIT_LOCK) return null;
   if (input.passwordLock === KEEP_PASSWORD) {
     throw new HaproxyConfigError(
@@ -3225,17 +3290,10 @@ export interface GlobalSettings {
    *  nichts angeboten — einen Block anzulegen, den es nie gab, hieße raten, wo
    *  im Frontend er hingehört. */
   httpsLines: string[] | null;
-  /** Die Adressen aus `acl admin_ips src …`. Leer heißt: keine gesetzt, und
-   *  damit lässt sich kein Dienst sperren. */
-  adminIps: string[];
-  /** Steht die ACL mehr als einmal da, wird sie nicht angefasst: HAProxy
-   *  verodert sie, und ein Zusammenschreiben wäre eine Änderung, die niemand
-   *  angefordert hat. */
-  adminEditable: boolean;
-  /** Die Dienste, die gerade nur für diese Adressen erreichbar sind. Der Grund
-   *  fürs Mitlesen: die Liste zu leeren, während einer davon gesperrt ist,
-   *  macht die Konfiguration ungültig. */
-  lockedServices: string[];
+  /** Adressen, die der Block unter `# Zugriffsschutz` noch von Länder- und Ratensperre
+   *  ausnimmt, aus der Zeit der gemeinsamen Liste. Normalerweise leer. Die Ausnahme fällt
+   *  mit dem nächsten Speichern weg, nicht von selbst: sonst sperrte ein Update aus. */
+  formerExempt: string[];
   /** Der Block unter `# Zugriffsschutz`. Ohne Block: alles leer. `null` heißt:
    *  der Block steht da, aber nicht so, wie Strix ihn schreibt. Dann wird er
    *  nicht angefasst, siehe `parseProtection`. */
@@ -3246,10 +3304,7 @@ export interface GlobalSettings {
 
 export interface GlobalSettingsInput {
   httpsLines: string[];
-  adminIps: string[];
-  /** Fehlt das Feld, bleibt der Zugriffsschutz, wie er ist. Neu geschrieben
-   *  wird der Block trotzdem, weil seine Ausnahme für die Admin-IPs an der
-   *  Adressliste hängt. */
+  /** Fehlt das Feld, bleibt der Zugriffsschutz, wie er ist. */
   protection?: AccessProtection;
   /** Fehlt das Feld, bleiben die Schutzregeln, wie sie sind. */
   shield?: ShieldSettings;
@@ -3278,7 +3333,7 @@ export interface ShieldContext {
  * Drei Sperren, die für JEDEN Dienst im HTTPS-Frontend gelten: einzelne
  * Adressen und Netze, ganze Länder und eine Ratenbegrenzung je Adresse. Sie
  * stehen als ein Block unter `# Zugriffsschutz` direkt hinter den `bind`-Zeilen
- * (hinter `acl admin_ips`, wenn es die gibt), also vor jeder Regel der Dienste.
+ * und damit vor jeder Regel der Dienste.
  *
  * Nur im HTTPS-Frontend. Im HTTP-Frontend liegt die ACME-Prüfung, und Let's
  * Encrypt prüft von Rechnern in mehreren Ländern aus. Eine Ländersperre dort
@@ -3290,10 +3345,8 @@ export interface ShieldContext {
  * GeoIP-Tabelle in `lib/geoip/networks.ts`) und zählt die Anfragen in einer
  * eigenen `stick-table` des Frontends.
  *
- * Die Admin-IPs sind von der Länder- und der Ratensperre ausgenommen, sonst
- * sperrt sich aus, wer auf Reisen ist oder die Oberfläche lädt (sie läuft über
- * dasselbe HAProxy). Von der Sperre einzelner Adressen nicht: wer eine Adresse
- * ausdrücklich sperrt, meint sie.
+ * Ausnahmen gibt es keine. Dass sich niemand selbst aussperrt, prüft
+ * `lockoutReason` vor dem Speichern.
  */
 
 export const PROTECTION_MARKER = '# Zugriffsschutz';
@@ -3346,9 +3399,10 @@ function chunks<T>(list: T[], size: number): T[][] {
   return out;
 }
 
-/** Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block. */
-export function protectionLines(protection: AccessProtection, adminExempt: boolean): string[] {
-  const unlessAdmin = adminExempt ? ` !${ADMIN_ACL}` : '';
+/** Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block.
+ *  `formerExempt`: mit der Ausnahme, die es bis 0.11 gab, nur zum Wiedererkennen. */
+export function protectionLines(protection: AccessProtection, formerExempt = false): string[] {
+  const unlessAdmin = formerExempt ? ` !${FORMER_ADMIN_ACL}` : '';
   const out: string[] = [];
 
   if (protection.blockedIps.length > 0) {
@@ -3451,7 +3505,7 @@ export function parseProtection(text: string): AccessProtection | null {
 
   const same = (expected: string[]) =>
     expected.length === body.length && expected.every((line, i) => line === body[i]);
-  if (same(protectionLines(candidate, true)) || same(protectionLines(candidate, false))) {
+  if (same(protectionLines(candidate)) || same(protectionLines(candidate, true))) {
     return candidate;
   }
   return null;
@@ -3482,14 +3536,8 @@ export function protectionActive(protection: AccessProtection | null): boolean {
 }
 
 export function validateProtection(protection: AccessProtection): Message | null {
-  const seen = new Set<string>();
-  for (const address of protection.blockedIps) {
-    if (!isValidSourceAddress(address)) {
-      return msg('Keine gültige Adresse: {address}. Erwartet wird eine IP oder ein Netz wie 10.0.0.0/8.', { address });
-    }
-    if (seen.has(address)) return msg('Die Adresse {address} steht doppelt in der Liste.', { address });
-    seen.add(address);
-  }
+  const invalid = validateAddressList(protection.blockedIps);
+  if (invalid) return invalid;
   const countries = new Set<string>();
   for (const code of protection.blockedCountries) {
     if (!/^[A-Z]{2}$/.test(code) || code === 'ZZ') {
@@ -3533,8 +3581,8 @@ function readRateLimit(value: unknown): RateLimit | null {
   return { requests: Number(raw.requests), period: String(raw.period) as RatePeriod };
 }
 
-/** Wohin ein neuer Block kommt: hinter `acl admin_ips` im HTTPS-Frontend, sonst
- *  hinter dessen letzte `bind`-Zeile. Das HTTPS-Frontend ist das mit dem
+/** Wohin ein neuer Block kommt: hinter die letzte `bind`-Zeile des
+ *  HTTPS-Frontends. Das HTTPS-Frontend ist das mit dem
  *  Marker der Globale Einstellungen. Die letzte `bind`-Zeile der ganzen Datei
  *  könnte zu einer TCP-Weiterleitung gehören. */
 function protectionAnchor(lines: string[]): number | null {
@@ -3549,29 +3597,15 @@ function protectionAnchor(lines: string[]): number | null {
   for (let i = start; i < end; i++) {
     const line = clean(lines[i]);
     if (/^bind\s/.test(line) && i < marker) anchor = i;
-    if (new RegExp(`^acl\\s+${ADMIN_ACL}\\s`).test(line) && (anchor === null || i > anchor)) anchor = i;
+
   }
   return anchor;
 }
 
-function applyProtectionBlock(
-  lines: string[],
-  protection: AccessProtection,
-  adminExempt: boolean
-): string[] {
-  let next = [...lines];
-  const body = protectionLines(protection, adminExempt);
-  let range = protectionBlockRange(next);
-
-  // Eine Regel mit `!admin_ips` vor der ACL wäre „unknown acl". Steht der Block
-  // vor der Admin-ACL, wird er dahinter neu eingesetzt.
-  if (range && body.length > 0 && adminExempt) {
-    const admin = next.findIndex((line) => new RegExp(`^acl\\s+${ADMIN_ACL}\\s`).test(clean(line)));
-    if (admin > range.start) {
-      next = removeBlock(next, range);
-      range = null;
-    }
-  }
+function applyProtectionBlock(lines: string[], protection: AccessProtection): string[] {
+  const next = [...lines];
+  const body = protectionLines(protection);
+  const range = protectionBlockRange(next);
 
   if (range) {
     if (body.length === 0) return removeBlock(next, range);
@@ -3618,7 +3652,7 @@ export function syncShield(
   text: string,
   options: { settings?: ShieldSettings; replace?: boolean } & ShieldContext
 ): string {
-  const known = parseShield(text, ADMIN_ACL);
+  const known = parseShield(text, FORMER_ADMIN_ACL);
   const current = known ?? (options.paused || (options.settings && options.replace === true) ? guessShield(text) : null);
   const targets = usesBotLine(text);
   if (current === null) {
@@ -3650,10 +3684,8 @@ export function syncShield(
       })
     );
   }
-  const admin = lines.some((line) => new RegExp(`^acl\\s+${ADMIN_ACL}\\s`).test(clean(line))) ? ADMIN_ACL : null;
   const protection = protectionBlockRange(lines);
   const next = applyShieldBlock(lines, state, {
-    admin,
     targets,
     anchor: protection ? protection.end - 1 : protectionAnchor(lines),
   });
@@ -3692,51 +3724,60 @@ export function httpsBlockRange(lines: string[]): { start: number; end: number }
 }
 
 /**
- * Die Zeile, hinter der eine neue `acl admin_ips` eingefügt wird: die letzte
- * `bind`-Zeile vor dem ersten Dienst-Marker.
+ * Eine Datei aus der Zeit der gemeinsamen Liste (`acl admin_ips`, bis 0.11) auf
+ * Listen je Ziel umstellen. Läuft vor jeder Prüfung der Datei (`stageAndCheck`),
+ * also mit dem ersten Vorgang nach dem Update und mit dessen Rückweg.
  *
- * Nicht der HTTPS-Marker, obwohl der bequemer wäre — dann hinge diese Funktion
- * an einer anderen, die es nicht überall gibt. Und nicht einfach „nach
- * `frontend`": zwischen `frontend` und `bind` kann noch Konfiguration
- * stehen, und eine ACL zwischen `frontend` und `bind` wäre zwar gültig,
- * aber an einer Stelle, an der sie niemand sucht.
+ * Jedes Ziel, das auf die Liste gesperrt war, bekommt deren Adressen als eigene:
+ * danach kommt genau derselbe Kreis hinein. Die Ausnahme in den Schutzregeln
+ * zieht `parseShield` in `freeIps` um. Die im Zugriffsschutz bleibt stehen, bis
+ * jemand ihn speichert (`GlobalSettings.formerExempt`).
+ *
+ * Die alte ACL geht erst, wenn keine Zeile mehr auf sie zeigt. Eine von Hand
+ * geschriebene Regel darf sie weiter benutzen.
  */
-function adminAnchor(lines: string[]): number | null {
-  const firstService = scopeMarkers(lines).find(
-    (marker) => marker.edge === 'end' && marker.kind === 'services'
-  );
-  const limit = firstService?.index ?? lines.length;
-  for (let i = limit - 1; i >= 0; i--) {
-    if (/^bind\s/.test(clean(lines[i]))) return i;
-  }
-  return null;
-}
+export function settleAdminIps(text: string): string {
+  if (!text.includes(FORMER_ADMIN_ACL)) return text;
 
-/** Alle Zeilen `acl admin_ips src …` samt Position. Mehr als eine heißt: nicht
- *  anfassen, siehe `adminEditable`. */
-function adminAclLines(lines: string[]): { index: number; addresses: string[] }[] {
-  const found: { index: number; addresses: string[] }[] = [];
-  lines.forEach((raw, index) => {
-    const match = new RegExp(`^acl\\s+${ADMIN_ACL}\\s+src\\s+(.+)$`).exec(clean(raw));
-    if (match) found.push({ index, addresses: match[1].split(/\s+/).filter(Boolean) });
+  const rules = new Map<string, HaproxyService>();
+  for (const service of parseHaproxyConfig(text)) {
+    if (service.allowedIps.length === 0 || !service.allowedIps.every(isValidSourceAddress)) continue;
+    for (const acl of [service.aclName, lockAclFor(service.id)]) {
+      rules.set(lockRuleFor(acl, FORMER_ADMIN_ACL), service);
+    }
+  }
+  let lines = text.split('\n').flatMap((raw) => {
+    const service = rules.get(clean(raw));
+    if (!service) return [raw];
+    const indent = /^\s*/.exec(raw)?.[0] ?? '';
+    return [
+      ...allowAclLines(service.id, service.allowedIps).map((line) => `${indent}${line}`),
+      raw.replace(`!${FORMER_ADMIN_ACL}`, `!${allowAclFor(service.id)}`),
+    ];
   });
-  return found;
+
+  const isAcl = (raw: string) => new RegExp(`^acl\\s+${FORMER_ADMIN_ACL}\\s`).test(clean(raw));
+  const used = lines.some(
+    (raw) => !isAcl(raw) && !clean(raw).startsWith('#') && new RegExp(`(^|[\\s!])${FORMER_ADMIN_ACL}(\\s|$)`).test(clean(raw))
+  );
+  if (used) return lines.join('\n');
+  for (let i = lines.findIndex(isAcl); i !== -1; i = lines.findIndex(isAcl)) {
+    const start = clean(lines[i - 1] ?? '') === FORMER_ADMIN_MARKER ? i - 1 : i;
+    lines = removeBlock(lines, { start, end: i + 1 });
+  }
+  return lines.join('\n');
 }
 
 export function parseGlobalSettings(text: string): GlobalSettings {
   const lines = text.split('\n');
-  const admin = adminAclLines(lines);
+  const guarded = protectionBlockRange(lines);
+  const exempt =
+    guarded !== null && lines.slice(guarded.start, guarded.end).some((line) => line.includes(`!${FORMER_ADMIN_ACL}`));
   const result: GlobalSettings = {
     httpsLines: null,
-    adminIps: admin.length === 1 ? admin[0].addresses : admin.flatMap((a) => a.addresses),
-    adminEditable: admin.length <= 1,
-    lockedServices: parseHaproxyConfig(text)
-      // Eine Passwortsperre benutzt die Adressliste nicht und steht dem Leeren
-      // deshalb nicht im Weg.
-      .filter((service) => service.lockedDomains.length > 0 && service.passwordLock === null && service.userLock === null)
-      .map((service) => service.id),
+    formerExempt: exempt ? formerAddresses(lines, FORMER_ADMIN_ACL) : [],
     protection: parseProtection(text),
-    shield: publicShield(parseShield(text, ADMIN_ACL)),
+    shield: publicShield(parseShield(text, FORMER_ADMIN_ACL)),
   };
 
   const block = httpsBlockRange(lines);
@@ -3866,14 +3907,6 @@ export function validateGlobalSettings(input: GlobalSettingsInput): Message | nu
     const bad = badSettingsLine(line);
     if (bad) return bad;
   }
-  const seen = new Set<string>();
-  for (const address of input.adminIps) {
-    if (!isValidSourceAddress(address)) {
-      return msg('Keine gültige Adresse: {address}. Erwartet wird eine IP oder ein Netz wie 10.0.0.0/8.', { address });
-    }
-    if (seen.has(address)) return msg('Die Adresse {address} steht doppelt in der Liste.', { address });
-    seen.add(address);
-  }
   const protection = input.protection ? validateProtection(input.protection) : null;
   return protection ?? (input.shield ? validateShield(input.shield) : null);
 }
@@ -3881,8 +3914,8 @@ export function validateGlobalSettings(input: GlobalSettingsInput): Message | nu
 /**
  * Die Einstellungen zurückschreiben.
  *
- * Ersetzt genau zwei Stellen: die Zeilen unter dem Marker und die Adressliste
- * der Admin-ACL. Alles andere bleibt Zeichen für Zeichen stehen — auch die
+ * Ersetzt genau drei Stellen: die Zeilen unter dem Marker, den Zugriffsschutz und
+ * die Schutzregeln. Alles andere bleibt Zeichen für Zeichen stehen — auch die
  * Einrückung, die aus der jeweils ersten Zeile übernommen wird.
  */
 export function applyGlobalSettings(text: string, given: GlobalSettingsInput): string {
@@ -3900,65 +3933,9 @@ export function applyGlobalSettings(text: string, given: GlobalSettingsInput): s
     );
   }
 
-  if (!current.adminEditable) {
-    throw new HaproxyConfigError(
-      msg(
-        '"acl {acl} src …" steht mehr als einmal in {file}. HAProxy verodert die Zeilen; sie zu einer zusammenzuschreiben wäre eine Änderung, die niemand angefordert hat.',
-        { acl: ADMIN_ACL, file: HAPROXY_CFG }
-      )
-    );
-  }
-  // Die Liste zu leeren, während ein Eintrag auf sie zeigt, macht die Datei
-  // ungültig — `haproxy -c` würde es fangen, aber erst nachdem der Vorgang
-  // gelaufen ist, und die Meldung nennt nur „unknown acl".
-  if (input.adminIps.length === 0 && current.lockedServices.length > 0) {
-    throw new HaproxyConfigError(
-      msg(
-        'Die Admin-IPs lassen sich nicht leeren, solange {count} Eintrag/Einträge darauf gesperrt sind: {names}. Erst dort die Sperre lösen.',
-        { count: current.lockedServices.length, names: current.lockedServices.join(', ') }
-      )
-    );
-  }
-
   let lines = text.split('\n');
 
-  /* ── Die Admin-ACL ──
-   *
-   * Sie muss VOR ihrer ersten Verwendung stehen, sonst lehnt HAProxy die Datei
-   * mit „unknown acl" ab. Der Anker ist deshalb die letzte `bind`-Zeile des
-   * Frontends, in dem die Dienste stehen — der einzige Ort, von dem sicher ist,
-   * dass er vor allen Dienst-Blöcken liegt. */
-  const existing = adminAclLines(lines);
-  const aclLine = `acl ${ADMIN_ACL} src ${input.adminIps.join(' ')}`;
-  if (existing.length === 1) {
-    const indent = /^\s*/.exec(lines[existing[0].index])?.[0] ?? '    ';
-    if (input.adminIps.length === 0) {
-      // Ohne Adressen gibt es die ACL nicht: `acl admin_ips src` ohne Argument
-      // ist ein Syntaxfehler. Der Marker darüber geht mit.
-      const marker = clean(lines[existing[0].index - 1] ?? '') === ADMIN_MARKER ? 1 : 0;
-      lines.splice(existing[0].index - marker, 1 + marker);
-    } else {
-      lines[existing[0].index] = `${indent}${aclLine}`;
-    }
-  } else if (input.adminIps.length > 0) {
-    const anchor = adminAnchor(lines);
-    if (anchor === null) {
-      throw new HaproxyConfigError(
-        msg(
-          'In {file} war keine Stelle zu finden, an die "acl {acl}" gehört: gesucht wird die letzte bind-Zeile des Frontends, in dem die Dienste stehen.',
-          { file: HAPROXY_CFG, acl: ADMIN_ACL }
-        )
-      );
-    }
-    const indent = /^\s*/.exec(lines[anchor])?.[0] ?? '    ';
-    lines.splice(anchor + 1, 0, '', `${indent}${ADMIN_MARKER}`, `${indent}${aclLine}`);
-  }
-
-  /* ── Der Zugriffsschutz ──
-   *
-   * Immer neu geschrieben, auch wenn das Feld fehlt: die Ausnahme für die
-   * Admin-IPs (`!admin_ips`) gibt es nur, solange die ACL existiert. Ein von
-   * Hand geänderter Block bleibt stehen, solange niemand ihn ändern will. */
+  // Ein von Hand geänderter Block bleibt stehen, solange niemand ihn ändern will.
   if (current.protection === null) {
     if (input.protection) {
       throw new HaproxyConfigError(
@@ -3968,12 +3945,10 @@ export function applyGlobalSettings(text: string, given: GlobalSettingsInput): s
         )
       );
     }
-  } else {
-    lines = applyProtectionBlock(lines, input.protection ?? current.protection, input.adminIps.length > 0);
+  } else if (input.protection) {
+    lines = applyProtectionBlock(lines, input.protection);
   }
 
-  // Auch ohne eigenen Wunsch neu geschrieben: die Ausnahme für die Admin-IPs hängt
-  // an deren Liste, wie beim Zugriffsschutz.
   lines = syncShield(lines.join('\n'), {
     settings: input.shield,
     replace: input.shieldReplace,
@@ -4346,7 +4321,7 @@ function serviceNameConflict(
   const hasAcl = (name: string) =>
     lines.some((line) => new RegExp(`^\\s*acl\\s+${escapeRegExp(name)}\\s`).test(line));
 
-  for (const acl of [aclNameFor(id), lockAclFor(id), passAclFor(id)]) {
+  for (const acl of [aclNameFor(id), lockAclFor(id), passAclFor(id), allowAclFor(id)]) {
     if (hasAcl(acl)) return msg('Diese Kennung ist schon vergeben.', { acl });
   }
   /* Ein Abschnittsname gilt in HAProxy über `frontend`, `backend` und `listen`
@@ -4440,8 +4415,7 @@ export function addService(text: string, input: CreateServiceInput): string {
   // Sperren ohne Adressen wäre eine Regel auf eine ACL, die es nicht gibt:
   // HAProxy lehnt die ganze Datei ab, und der Vorgang scheiterte erst beim
   // `haproxy -c` — mit einer Meldung, die nicht sagt, woran es liegt.
-  // Nur für die Sperre auf Admin-IPs: eine Passwortsperre benutzt die Liste
-  // nicht. Bei ihr wird hier dafür geprüft, dass ein Passwort da ist.
+  // Bei einer Passwortsperre wird hier dafür geprüft, dass ein Passwort da ist.
   const password = passwordLockOf(input);
   const users = userLockOf(input);
   if (users) {
@@ -4450,17 +4424,8 @@ export function addService(text: string, input: CreateServiceInput): string {
     if (!isValidUserLock(lock)) throw new Error('Die Sperre auf Benutzer braucht einen Schlüssel.');
     input = { ...input, userLock: lock };
   }
-  if (
-    input.lockedDomains.length > 0 &&
-    password === null &&
-    users === null &&
-    parseGlobalSettings(text).adminIps.length === 0
-  ) {
-    throw new HaproxyConfigError(
-      msg(
-        'Es sind keine Admin-IPs gesetzt. Ohne mindestens eine Adresse lässt sich kein Eintrag sperren — die Liste steht unter Reverse-Proxy → Einstellungen.'
-      )
-    );
+  if (input.lockedDomains.length > 0 && password === null && users === null && !input.allowedIps?.length) {
+    throw new HaproxyConfigError(NO_ALLOWED_IPS);
   }
 
   // Ob es die Gruppe gibt, weiß nur die Konfiguration. Ein unvollständiger
@@ -4526,8 +4491,9 @@ export function removeService(text: string, id: string): string {
   const ownAcls = new Set([
     aclNameFor(id),
     lockAclFor(id),
-    // Die Cookie-ACL der Passwortsperre, aus demselben Grund immer.
+    // Die Cookie-ACL der Passwortsperre und die erlaubten Adressen, aus demselben Grund immer.
     passAclFor(id),
+    allowAclFor(id),
     ...(service?.routes.map((r) => r.aclName) ?? []),
   ]);
 
@@ -4588,7 +4554,7 @@ export function removeService(text: string, id: string): string {
       continue;
     }
 
-    /* Regeln, die auf eine eigene ACL zeigen — die Sperre auf Admin-IPs und
+    /* Regeln, die auf eine eigene ACL zeigen — die Sperre auf Adressen und
      * alles, was jemand von Hand danebengeschrieben hat. Sie MÜSSEN mitgehen:
      * die ACL geht mit, und eine Regel auf eine ACL, die es nicht mehr gibt,
      * lässt HAProxy beim nächsten Start mit „unknown acl" stehen. */
@@ -4654,7 +4620,10 @@ export function replaceService(
     }
     next = { ...input, passwordLock: current };
   }
-  const before = parseHaproxyConfig(text).find((s) => s.id === oldId)?.userLock ?? null;
+  const existing = parseHaproxyConfig(text).find((s) => s.id === oldId);
+  const before = existing?.userLock ?? null;
+  // Wer die Adressen nicht nennt, behält sie. Ohne Sperre auf Adressen stehen sie nirgends.
+  if (input.allowedIps === undefined && existing?.allowedIps.length) next = { ...next, allowedIps: existing.allowedIps };
   // Wer die Art der Sperre ausdrücklich wählt, erbt keine andere.
   if (input.userLock === INHERIT_USERS) {
     next = { ...next, userLock: input.passwordLock === null || input.passwordLock === INHERIT_LOCK ? before : null };
@@ -4705,6 +4674,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
         ? { ...service.passwordLock }
         : service.passwordLock,
     ...(service.userLock ? { userLock: { users: [...service.userLock.users], key: service.userLock.key } } : {}),
+    ...(service.allowedIps.length > 0 ? { allowedIps: [...service.allowedIps] } : {}),
     responseHeaders: service.responseHeaders.map((rule) => ({ ...rule })),
     requestHeaders: service.requestHeaders.map((rule) => ({ ...rule })),
     tunnel: service.tunnel,
@@ -4843,11 +4813,15 @@ export function readServiceInput(body: unknown): CreateServiceInput {
    * nichts zu sperren, und dann steht hier auch nichts.
    *
    * Fehlt das Feld ganz, bleibt die Art der Sperre, wie sie ist
-   * (`INHERIT_LOCK`). Ein ausdrückliches `null` heißt dagegen: auf Admin-IPs. */
+   * (`INHERIT_LOCK`). Ein ausdrückliches `null` heißt dagegen: auf Adressen, und
+   * das sagt auch, wer welche nennt (`allowedIps`). */
   const wantsPassword =
     raw.passwordLock === KEEP_PASSWORD ||
     (typeof raw.lockPassword === 'string' && raw.lockPassword !== '');
-  const lockUnsaid = raw.passwordLock === undefined && !wantsPassword;
+  const sentIps = Array.isArray(raw.allowedIps)
+    ? raw.allowedIps.map((ip) => String(ip).trim()).filter(Boolean)
+    : undefined;
+  const lockUnsaid = raw.passwordLock === undefined && !wantsPassword && !sentIps?.length;
   /* Benutzer kommen als `lockUsers`, eine Liste von Kennungen. Den Schlüssel setzt der Lauf
    * ein (`readServiceRequest`, `replaceService`). Eine ausdrückliche leere Liste oder `null`
    * heißt: nicht auf Benutzer. Fehlt das Feld, bleibt es, wie es ist. Ein zurückgeschickter
@@ -4912,6 +4886,9 @@ export function readServiceInput(body: unknown): CreateServiceInput {
           : lockUsers.length > 0
             ? { users: lockUsers, key: '' }
             : null,
+    // Neben Passwort oder Benutzern gelten sie nicht: wer eine gelesene Definition mit einem
+    // neuen Passwort zurückschickt, meint das Passwort.
+    ...(sentIps && lockedDomains.length > 0 && !wantsPassword && !lockUsers?.length ? { allowedIps: sentIps } : {}),
     responseHeaders,
     requestHeaders: readHeaders(raw.requestHeaders),
     tunnel: raw.tunnel === true || legacyPreset === 'coolify',
@@ -4949,33 +4926,30 @@ export function readGlobalSettingsInput(body: unknown): GlobalSettingsInput {
     httpsLines: Array.isArray(raw.httpsLines)
       ? raw.httpsLines.map((line) => String(line).trim()).filter(Boolean)
       : [],
-    adminIps: Array.isArray(raw.adminIps)
-      ? raw.adminIps.map((ip) => String(ip).trim()).filter(Boolean)
-      : [],
+
     protection: readProtectionInput(raw.protection),
     ...(raw.shield ? { shield: readShieldInput(raw.shield), shieldReplace: replacesShield(raw.shield) } : {}),
   };
 }
 
 /**
- * Dasselbe für einen Aufrufer, der nur EINE der beiden Listen meint —
+ * Dasselbe für einen Aufrufer, der nur EINE Einstellung meint —
  * `/api/internal/haproxy/settings`.
  *
  * Im Formular ist das Auslassen eines Feldes keine Frage: es schickt immer
- * beides, weil beides auf dem Bildschirm steht. Ein Dienst schickt dagegen die
- * eine Zeile, um die es ihm geht, und ein fehlendes `httpsLines` als „leer" zu
- * lesen hieße, dass ein Aufruf zum Eintragen einer Admin-Adresse nebenbei HSTS
- * von der Maschine nimmt. Deshalb: was nicht dasteht, bleibt stehen.
+ * alles, weil alles auf dem Bildschirm steht. Ein Dienst schickt dagegen das
+ * eine Feld, um das es ihm geht, und ein fehlendes `httpsLines` als „leer" zu
+ * lesen hieße, dass ein Aufruf zum Sperren einer Adresse nebenbei HSTS von der
+ * Maschine nimmt. Deshalb: was nicht dasteht, bleibt stehen.
  *
- * `addAdminIps`/`removeAdminIps` gibt es, weil der übliche Aufruf „diese eine
- * Adresse dazu" ist. Über `adminIps` ginge das nur als Lesen-Ändern-Schreiben,
- * und zwischen den beiden Aufrufen liegt die Runde, in der jemand anders eine
- * Adresse einträgt, die der zweite Aufruf dann wieder mitnimmt.
+ * `addBlockedIps`/`removeBlockedIps` gibt es, weil der übliche Aufruf „diese eine
+ * Adresse dazu" ist. Als Lesen-Ändern-Schreiben läge zwischen den Aufrufen die
+ * Runde, in der jemand anders eine Adresse einträgt.
  *
- * Beides zusammen wird abgelehnt statt aufgelöst: „setze die Liste auf A und
- * nimm B dazu" hat zwei vertretbare Ergebnisse, und welches gemeint war, weiß
- * nur der Aufrufer. Rein wie der Rest der Datei, damit
- * `tests/haproxy/settings.test.ts` es nachrechnen kann.
+ * Die Felder der gemeinsamen Adressliste (bis 0.11) werden abgelehnt statt
+ * überlesen: wer damit jemanden aussperren will, soll nicht „fertig" hören.
+ * Rein wie der Rest der Datei, damit `tests/haproxy/settings.test.ts` es
+ * nachrechnen kann.
  */
 export function readGlobalSettingsPatch(
   body: unknown,
@@ -4985,27 +4959,10 @@ export function readGlobalSettingsPatch(
   const list = (value: unknown): string[] | null =>
     Array.isArray(value) ? value.map((entry) => String(entry).trim()).filter(Boolean) : null;
 
-  const replace = list(raw.adminIps);
-  const added = list(raw.addAdminIps);
-  const removed = list(raw.removeAdminIps);
-
-  if (replace && (added || removed)) {
+  if (['adminIps', 'addAdminIps', 'removeAdminIps'].some((key) => key in raw)) {
     return {
-      error: msg(
-        'adminIps setzt die ganze Liste, addAdminIps/removeAdminIps ändern sie. Beides in einem Aufruf lässt offen, was gemeint ist.'
-      ),
+      error: msg('Eine gemeinsame Liste der Admin-IPs gibt es nicht mehr. Die erlaubten Adressen stehen je Ziel in allowedIps.'),
     };
-  }
-
-  let adminIps = replace ?? current.adminIps;
-  if (added || removed) {
-    const drop = new Set(removed ?? []);
-    // Die Reihenfolge bleibt: die Liste steht so in der Datei, und sie beim
-    // Hinzufügen einer Adresse umzusortieren wäre eine Änderung im Diff, die
-    // niemand angefordert hat.
-    adminIps = [...adminIps.filter((ip) => !drop.has(ip)), ...(added ?? [])].filter(
-      (ip, index, all) => all.indexOf(ip) === index
-    );
   }
 
   // Der Zugriffsschutz feldweise wie der Rest: was fehlt, bleibt stehen.
@@ -5037,7 +4994,6 @@ export function readGlobalSettingsPatch(
     // `null` heißt „es gibt den Marker nicht" — `applyGlobalSettings` lehnt das
     // gleich danach mit dem Grund ab, hier wäre eine Vermutung fehl am Platz.
     httpsLines: list(raw.httpsLines) ?? current.httpsLines ?? [],
-    adminIps,
     ...(protection ? { protection } : {}),
     ...(raw.shield
       ? { shield: readShieldInput(raw.shield, current.shield ?? undefined), shieldReplace: replacesShield(raw.shield) }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addService,
-  parseGlobalSettings,
+
   parseHaproxyConfig,
   readServiceInput,
   removeService,
@@ -65,7 +65,7 @@ const find = (text: string, id = 'fotos') => parseHaproxyConfig(text).find((serv
 describe('Nur bestimmte Benutzer', () => {
   const locked = syncAccess(addService(CONFIG, SERVICE), BOTH);
 
-  it('liest zurück, was geschrieben wurde, und braucht keine Admin-IPs', () => {
+  it('liest zurück, was geschrieben wurde, und braucht keine Adressen', () => {
     const service = find(locked);
     expect(service.userLock).toEqual({ users: ['ada', 'ben'], key: KEY });
     expect(service.lockedDomains).toEqual(SERVICE.lockedDomains);
@@ -73,7 +73,7 @@ describe('Nur bestimmte Benutzer', () => {
     expect(service.extras).toEqual([]);
     expect(service.editable).toBe(true);
     expect(toCreateInput(service).userLock).toEqual(SERVICE.userLock);
-    expect(parseGlobalSettings(locked).lockedServices).toEqual([]);
+    expect(service.allowedIps).toEqual([]);
   });
 
   it('geht beim Entfernen spurlos weg', () => {

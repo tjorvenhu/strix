@@ -13,7 +13,7 @@ import { getSettings, updateSettings } from '../settings';
 import { LOCAL_SERVER_ID, getServer } from '../helpers';
 import { ApiError } from '../api';
 import { msg } from '../i18n/translate';
-import { ADMIN_ACL, HAPROXY_CFG, publicShield } from './config';
+import { FORMER_ADMIN_ACL, HAPROXY_CFG, publicShield } from './config';
 import { patchProxySettings } from './api-actions';
 import { probeProxy } from './provision';
 import { waitForRun, type HaproxyActor } from './runner';
@@ -45,7 +45,7 @@ export async function switchExperimental(enabled: boolean, actor: HaproxyActor):
     throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }), 502);
   }
   const targets = usesBotLine(probe.raw);
-  const current = publicShield(parseShield(probe.raw, ADMIN_ACL) ?? guessShield(probe.raw));
+  const current = publicShield(parseShield(probe.raw, FORMER_ADMIN_ACL) ?? guessShield(probe.raw));
 
   const shield = enabled ? unpark(before.shieldParked) : DEFAULT_SHIELD;
   await updateSettings({

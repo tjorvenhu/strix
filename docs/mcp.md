@@ -83,7 +83,7 @@ Leerzeichen in Argumenten nicht maskieren (steht so in der README von
 
 **Alles, was die API kann.** Ein Key hat keine Bereiche, und jedes Werkzeug
 läuft mit seinen vollen Rechten: Ziele anlegen, ändern und entfernen, Gruppen,
-die Admin-Adressliste, Updates einspielen (auch von Strix selbst), HAProxy neu
+den Zugriffsschutz, Updates einspielen (auch von Strix selbst), HAProxy neu
 starten, Sicherungen, Einstellungen. Die Seite sagt das sichtbar über dem Endpunkt. Empfohlen
 ist ein eigener Key für MCP: dann steht im Protokoll und in der Liste der
 Vorgänge, was über ein Sprachmodell kam, und er lässt sich zurückziehen, ohne
@@ -97,7 +97,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 
 | Werkzeug | Art | Was es tut |
 |---|---|---|
-| `get_proxy` | lesen | das eine HAProxy: Gruppen, Admin-IPs, DNS-Hooks, `acmeReady`. Der Einstieg |
+| `get_proxy` | lesen | das eine HAProxy: Gruppen, DNS-Hooks, `acmeReady`. Der Einstieg |
 | `list_services`, `get_service` | lesen | Ziele, gefiltert über Gruppe oder exakte Domain |
 | `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId`. Mit `botCheck` (Bot-Prüfung am Ziel) und `guardExempt` (Fehler des Ziels zählen nicht als auffälliges Verhalten). `lockUsers` beschränkt die gesperrten Domains auf Konten von Strix |
 | `update_service` | schreiben | Ziel ersetzen, **vollständige Definition** → `runId`. Dazu gehören `backendTls` (auch `ca:<name>`) und `backendVerifyHost`, der Name im Zertifikat des Ziels: `get_service` liefert beide immer mit. Ein fehlendes `lockUsers` lässt die Sperre auf Benutzer stehen |
@@ -108,7 +108,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `check_target` | lesen | ob unter einer Adresse etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
 | `create_stream`, `update_stream`, `delete_stream` | schreiben | TCP-Weiterleitungen → `runId` |
 | `create_scope`, `delete_scope` | schreiben | Gruppen → `runs` |
-| `get_proxy_settings` | lesen | HTTPS-Zeilen, Admin-Adressliste, Zugriffsschutz (`protection`) und Schutzregeln (`shield`) |
+| `get_proxy_settings` | lesen | HTTPS-Zeilen, Zugriffsschutz (`protection`) und Schutzregeln (`shield`) |
 | `update_proxy_settings` | schreiben | Teil-Patch der Einstellungen → `runId`. Einzelne Adressen und Länder sperren `addBlockedIps`, `removeBlockedIps`, `addBlockedCountries` und `removeBlockedCountries`, ausnehmen `shield.addFreePaths` und `shield.addFreeIps`. `shield` sind die Schutzregeln, darin `probes` und `ban` (Angriffsmuster), `guard` (auffälliges Verhalten), `lists` (Sperrlisten) und `bot`. Mit `409` abgelehnt, solange experimentelle Funktionen ausgeschaltet sind |
 | `get_run` | lesen | Stand eines Laufs, mit `waitSeconds` bis 50 s wartend |
 | `list_runs` | lesen | die Historie, gefiltert |
@@ -324,7 +324,7 @@ Zwei Abbildungen sind Absicht:
   (nur zum Umbenennen). In der API ist das der Pfad und das Feld `id` im
   Rumpf; ein Modell verwechselt die beiden leichter als zwei Namen.
 - Ein fehlendes `passwordLock` bleibt fehlend und wird nicht zu `null`: fehlt
-  es, bleibt die Art der Sperre, `null` stellt auf Admin-IPs um.
+  es, bleibt die Art der Sperre, `null` stellt auf Adressen um (`allowedIps`).
 
 `serverId` gibt es in den Werkzeugen nicht. Strix verwaltet genau ein HAProxy,
 und ein Parameter, der nur einen Wert kennt, ist für ein Modell eine Frage zu

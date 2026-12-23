@@ -220,7 +220,7 @@ describe('POST /api/mcp', () => {
     expect(id).toBe('shop');
     expect(body.id).toBe('');
     // Fehlt das Feld, bleibt die Art der Sperre (`INHERIT_LOCK`). Ein `null`
-    // hieße „auf Admin-IPs umstellen".
+    // hieße „auf Adressen umstellen".
     expect('passwordLock' in body).toBe(false);
     expect('newId' in body).toBe(false);
 

@@ -6,17 +6,10 @@ import { getProxySettings, patchProxySettings } from '@/lib/haproxy/api-actions'
 
 /**
  * Was keinem Dienst gehört, sondern der ganzen Konfiguration: die Zeilen unter
- * `# Globale HTTPS-Settings` und die Admin-Adressliste.
+ * `# Globale HTTPS-Settings`, der Zugriffsschutz und die Schutzregeln. Wer an ein
+ * gesperrtes Ziel darf, steht am Ziel (`allowedIps`).
  *
- * Die Adressliste ist der Grund, warum es diese Route gibt. Sie ist EINE Liste
- * (`acl admin_ips src …`), auf die jeder gesperrte Eintrag zeigt — eine neue
- * Büro-IP einzutragen ist damit ein Vorgang, der genau hier stattfindet und
- * nirgendwo sonst.
- *
- * In der Antwort von GET stehen auch `lockedServices` (die Dienste, die gerade
- * nur für diese Adressen erreichbar sind: die Liste zu leeren, während einer
- * davon gesperrt ist, machte die Konfiguration ungültig) und `editable`
- * (`false`: der Marker fehlt). Die Logik steht in `lib/haproxy/api-actions.ts`.
+ * In der Antwort von GET steht auch `editable` (`false`: der Marker fehlt). Die Logik steht in `lib/haproxy/api-actions.ts`.
  */
 
 export async function GET(request: Request) {
@@ -32,14 +25,8 @@ export async function GET(request: Request) {
  * Die Einstellungen ändern.
  *
  * **Was nicht im Rumpf steht, bleibt stehen** — anders als beim Dialog, der
- * immer beide Listen schickt, weil beide auf dem Bildschirm stehen. Ein Aufruf,
- * der eine Admin-Adresse einträgt, soll nicht nebenbei HSTS abschalten. Für die Adressliste gibt es deshalb drei Formen, und
- * `readGlobalSettingsPatch` erklärt, warum `adminIps` und
- * `addAdminIps`/`removeAdminIps` zusammen abgelehnt werden:
- *
- *   { "addAdminIps": ["203.0.113.7"] }        eine dazu
- *   { "removeAdminIps": ["203.0.113.7"] }     eine weg
- *   { "adminIps": ["10.0.0.0/8"] }            die ganze Liste ersetzen
+ * immer alles schickt, weil alles auf dem Bildschirm steht. Ein Aufruf, der eine
+ * Adresse sperrt, soll nicht nebenbei HSTS abschalten.
  *
  * Wie bei einem Dienst antwortet die Route mit der Lauf-ID: geprüft, eingesetzt
  * und reloadet wird abgekoppelt, über denselben Weg (Lock, Prüfsumme,

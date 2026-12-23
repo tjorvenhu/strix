@@ -343,10 +343,9 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    beschränken** (`surfaceIps` in `setup_state`): der Schalter „Oberfläche nur
    von bestimmten Adressen aufrufbar", vorbelegt mit der Adresse des Aufrufers.
    Die Route lehnt eine Liste ab, in der die eigene Adresse fehlt. Das
-   Ausführen trägt die Adressen in die Admin-IPs ein (Schritt `access`, dazu,
-   nicht stattdessen) und legt das Ziel der Oberfläche gesperrt an
-   (`lockedDomains`). Es ist dieselbe Sperre wie im Dialog eines Ziels und
-   steht danach unter „Zugriff“. Sie gilt für die
+   Ausführen legt das Ziel der Oberfläche auf diese Adressen gesperrt an
+   (`lockedDomains`, `allowedIps`). Es ist dieselbe Sperre wie im Dialog eines
+   Ziels und lässt sich dort ändern. Sie gilt für die
    Domain, nicht für den Port der Oberfläche: der bleibt offen, bis
    `STRIX_BIND=127.0.0.1` gesetzt ist, und ist damit auch der Weg zurück, wenn
    sich jemand ausgesperrt hat.

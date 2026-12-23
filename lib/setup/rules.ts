@@ -256,9 +256,9 @@ export function certificateDomains(state: Pick<SetupChoices, 'domain' | 'wildcar
 
 /**
  * Das Ziel, unter dem die Oberfläche hinter dem eigenen HAProxy steht.
- * `adminOnly`: nur von den Admin-IPs aufrufbar (`lockedDomains`, ohne Passwort).
+ * `allowedIps`: nur von diesen Adressen aufrufbar. Leer heißt: von überall.
  */
-export function strixServiceInput(domain: string, listenPort: number, adminOnly = false): CreateServiceInput {
+export function strixServiceInput(domain: string, listenPort: number, allowedIps: string[] = []): CreateServiceInput {
   return {
     scope: SETUP_SCOPE,
     id: SETUP_SERVICE_ID,
@@ -268,7 +268,8 @@ export function strixServiceInput(domain: string, listenPort: number, adminOnly 
     routes: [],
     balance: null,
     sticky: false,
-    lockedDomains: adminOnly ? [domain] : [],
+    lockedDomains: allowedIps.length > 0 ? [domain] : [],
+    ...(allowedIps.length > 0 ? { allowedIps } : {}),
     passwordLock: null,
     responseHeaders: [],
     requestHeaders: [],
@@ -382,7 +383,7 @@ export function normalizeSurfaceIps(value: unknown): string[] {
 
 /**
  * Die Adressen, von denen die Oberfläche aufrufbar sein soll. Leer heißt: von
- * überall. Jede muss eine Adresse oder ein Netz sein, wie bei den Admin-IPs.
+ * überall. Jede muss eine Adresse oder ein Netz sein, wie bei jedem Ziel.
  */
 export function validateSurfaceIps(list: string[]): Message | null {
   if (list.length > 50) return msg('Mehr als 50 Adressen sind hier nicht möglich.');
@@ -417,7 +418,7 @@ export const STAGE_LABELS: Record<SetupStageKey, string> = {
   dns: msgid('DNS-Zugangsdaten prüfen'),
   scope: msgid('HAProxy vorbereiten'),
   certificate: msgid('Zertifikat ausstellen'),
-  access: msgid('Zugriff beschränken'),
+
   service: msgid('Strix unter der Adresse einrichten'),
   publicUrl: msgid('Adresse übernehmen'),
 };
@@ -428,22 +429,19 @@ export const STAGE_LABELS: Record<SetupStageKey, string> = {
  * eigener ACME-Server Strix über Port 80 erreicht.
  */
 export function executionPlan(
-  state: Pick<SetupChoices, 'exposure' | 'domain' | 'wildcard' | 'wildcardBase'> &
-    Partial<Pick<SetupChoices, 'surfaceIps'>>,
+  state: Pick<SetupChoices, 'exposure' | 'domain' | 'wildcard' | 'wildcardBase'>,
   certificates: CertificateFacts = DEFAULT_CERTIFICATE_FACTS
 ): SetupStageKey[] {
   const exposure: Exposure = state.exposure ?? 'public';
   const overDns =
     certificates.source === 'acme' &&
     needsDnsChallenge(certificateDomains(state), exposure, certificates.httpReachable);
-  // Die Adressen vor dem Ziel: es wird gleich gesperrt angelegt, und eine
-  // Sperre ohne Admin-IPs lehnt die Prüfung ab.
-  const access = surfaceRestricted(state);
+
   return [
     ...(overDns ? (['dns'] as const) : []),
     'scope',
     'certificate',
-    ...(access ? (['access'] as const) : []),
+
     'service',
     'publicUrl',
   ];
@@ -475,9 +473,13 @@ export const INTERRUPTED = msgid(
  * dieser Prozess es gerade ausführt.
  */
 export function settleExecution(
-  execution: SetupExecution | null,
+  stored: SetupExecution | null,
   alive: boolean
 ): SetupExecution | null {
+  // Ein Schritt aus einer älteren Fassung, den es nicht mehr gibt, hätte keinen Namen.
+  const execution = stored?.stages.some((stage) => !(stage.key in STAGE_LABELS))
+    ? { ...stored, stages: stored.stages.filter((stage) => stage.key in STAGE_LABELS) }
+    : stored;
   if (!execution || !execution.running || alive) return execution;
   return {
     ...execution,

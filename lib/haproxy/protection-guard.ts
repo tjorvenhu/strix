@@ -18,8 +18,9 @@ import type { AccessProtection } from './config';
 
 export function lockoutReason(
   protection: AccessProtection,
-  adminIps: string[],
-  client: { ip: string; country: string | null }
+  client: { ip: string; country: string | null },
+  /** Wen eine Fassung von früher von der Ländersperre ausnimmt (`GlobalSettings.formerExempt`). */
+  exempt: string[] = []
 ): Message | null {
   if (!parseAddress(client.ip)) return null;
 
@@ -31,10 +32,10 @@ export function lockoutReason(
     );
   }
 
-  const admin = adminIps.some((network) => addressInNetwork(client.ip, network));
-  if (!admin && client.country && protection.blockedCountries.includes(client.country)) {
+  const spared = exempt.some((network) => addressInNetwork(client.ip, network));
+  if (!spared && client.country && protection.blockedCountries.includes(client.country)) {
     return msg(
-      'Ihre Adresse {ip} liegt im gesperrten Land {country}. Damit wäre auch diese Oberfläche für Sie nicht mehr erreichbar. Unter Admin-IPs eingetragen gilt die Ländersperre für Sie nicht.',
+      'Ihre Adresse {ip} liegt im gesperrten Land {country}. Damit wäre auch diese Oberfläche für Sie nicht mehr erreichbar.',
       { ip: client.ip, country: client.country }
     );
   }

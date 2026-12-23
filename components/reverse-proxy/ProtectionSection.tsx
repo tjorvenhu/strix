@@ -22,7 +22,7 @@ import { useT } from '@/lib/i18n/react';
  * gesperrte Länder und die Ratenbegrenzung. Was in der Datei daraus wird,
  * steht bei `protectionLines` in `lib/haproxy/config.ts`.
  *
- * Geprüft wird hier nichts, wie bei den Admin-IPs: die Route lehnt ab und sagt
+ * Geprüft wird hier nichts: die Route lehnt ab und sagt
  * warum, auch wenn eine Sperre die eigene Adresse träfe.
  */
 
@@ -42,7 +42,7 @@ export interface ProtectionContext {
 
 export function protectionDraft(protection: AccessProtection): ProtectionDraft {
   return {
-    // Eine leere Zeile am Ende, damit man tippen kann, wie bei den Admin-IPs.
+    // Eine leere Zeile am Ende, damit man tippen kann.
     blockedIps: protection.blockedIps.length > 0 ? [...protection.blockedIps] : [''],
     blockedCountries: [...protection.blockedCountries],
     rateLimit: protection.rateLimit
@@ -72,13 +72,12 @@ export default function ProtectionSection({
   value,
   onChange,
   context,
-  hasAdminIps,
 }: {
   /** `null`: der Block steht von Hand geändert in der Datei. */
   value: ProtectionDraft | null;
   onChange: (next: ProtectionDraft) => void;
   context: ProtectionContext | null;
-  hasAdminIps: boolean;
+
 }) {
   const { t, rich, locale } = useT();
 
@@ -101,6 +100,7 @@ export default function ProtectionSection({
   const clientKnown = client && client.ip !== 'unknown';
 
   return (
+
     <div className="form-columns">
       <section className="form-section">
         <div className="form-section-head">
@@ -110,7 +110,7 @@ export default function ProtectionSection({
           <div>
             <div className="form-section-title">{t('Gesperrte Adressen')}</div>
             <div className="form-section-sub">
-              {t('IPs oder Netze, die keinen Dienst erreichen. Gilt auch für Admin-IPs.')}
+              {t('IPs oder Netze, die kein Ziel erreichen.')}
             </div>
           </div>
         </div>
@@ -168,9 +168,7 @@ export default function ProtectionSection({
                 : t('Gesperrte Länder')}
             </div>
             <div className="form-section-sub">
-              {hasAdminIps
-                ? t('Besucher aus diesen Ländern bekommen 403. Admin-IPs sind ausgenommen.')
-                : t('Besucher aus diesen Ländern bekommen 403. Admin-IPs wären ausgenommen.')}
+              {t('Besucher aus diesen Ländern bekommen 403.')}
             </div>
           </div>
         </div>
@@ -301,11 +299,7 @@ export default function ProtectionSection({
         {value.rateLimit && (
           <div className="form-note">
             <Info size={14} />
-            <span>
-              {hasAdminIps
-                ? t('Admin-IPs zählen nicht mit.')
-                : t('Die Grenze gilt auch für diese Oberfläche.')}
-            </span>
+            <span>{t('Die Grenze gilt auch für diese Oberfläche.')}</span>
           </div>
         )}
 

@@ -5,13 +5,10 @@ import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 
 /**
- * Die Adressliste eines Dienst-Tokens: eine Zeile je Adresse oder CIDR-Bereich.
- *
- * Dieselbe Form wie die Admin-IPs unter „Reverse-Proxy → Einstellungen", und
- * das ist Absicht — es ist dieselbe Sorte Liste, und zwei Schreibweisen für
- * dasselbe wären zwei Stellen, an denen man sich beim Format irrt. Eine
- * Komponente statt einer Kopie, weil sie hier an zwei Stellen steht: im Dialog
- * zum Anlegen und in dem zum Ändern.
+ * Eine Liste erlaubter Adressen, eine Zeile je Adresse oder CIDR-Bereich: für ein
+ * Dienst-Token, ein gesperrtes Ziel, eine TCP-Weiterleitung und die Oberfläche in der
+ * Einrichtung. Überall dieselbe Sorte Liste, deshalb eine Komponente: zwei
+ * Schreibweisen für dasselbe wären zwei Stellen, an denen man sich beim Format irrt.
  *
  * **Die leere Zeile am Ende gehört dazu.** Ohne sie müsste man erst auf
  * „hinzufügen" drücken, um überhaupt tippen zu können — ein Klick ohne
@@ -27,6 +24,7 @@ export default function IpAllowList({
   disabled = false,
   heading = true,
   emptyHint,
+  ownIp,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
@@ -45,6 +43,8 @@ export default function IpAllowList({
    *  Aufrufer eine andere: ein Token gilt dann überall, ein Port ist dann
    *  überall offen. Ohne Angabe der Satz für ein Token. */
   emptyHint?: string;
+  /** Die Adresse, von der aus gerade zugegriffen wird: ein Knopf trägt sie ein, solange sie fehlt. */
+  ownIp?: string | null;
 }) {
   const { t } = useT();
   const rows = value.length > 0 ? value : [''];
@@ -92,7 +92,7 @@ export default function IpAllowList({
         ))}
       </div>
 
-      <div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <button
           type="button"
           className="btn btn-secondary btn-sm"
@@ -102,6 +102,17 @@ export default function IpAllowList({
           <Plus size={14} />
           {t('Adresse hinzufügen')}
         </button>
+        {ownIp && !rows.some((entry) => entry.trim() === ownIp) && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={disabled}
+            onClick={() => onChange([...rows.filter((entry) => entry.trim() !== ''), ownIp])}
+          >
+            <Plus size={14} />
+            {t('Eigene Adresse eintragen ({ip})', { ip: ownIp })}
+          </button>
+        )}
       </div>
 
       {empty && (

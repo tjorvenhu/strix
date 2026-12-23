@@ -64,7 +64,6 @@ const LINES = [
 
 const INPUT: GlobalSettingsInput = {
   httpsLines: LINES,
-  adminIps: [],
 };
 
 describe('parseGlobalSettings', () => {
@@ -206,17 +205,15 @@ describe('validateGlobalSettings', () => {
 /**
  * Der Teil-Patch aus `/api/internal/haproxy/settings`.
  *
- * Der Dialog schickt immer beide Listen, weil beide auf dem Bildschirm stehen.
+ * Der Dialog schickt immer alles, weil alles auf dem Bildschirm steht.
  * Ein Dienst schickt die eine Zeile, um die es ihm geht — und ein fehlendes
- * Feld als „leer" zu lesen hieße, dass ein Aufruf zum Eintragen einer
- * Admin-Adresse nebenbei HSTS von der Maschine nimmt.
+ * Feld als „leer" zu lesen hieße, dass ein Aufruf zum Sperren einer
+ * Adresse nebenbei HSTS von der Maschine nimmt.
  */
 describe('readGlobalSettingsPatch', () => {
   const CURRENT: GlobalSettings = {
     httpsLines: ['option forwardfor', 'http-request set-header X-Forwarded-Proto https'],
-    adminIps: ['10.0.0.0/8', '203.0.113.4'],
-    adminEditable: true,
-    lockedServices: [],
+    formerExempt: [],
     protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['RU'], rateLimit: null },
     shield: DEFAULT_SHIELD,
   };
@@ -229,27 +226,17 @@ describe('readGlobalSettingsPatch', () => {
   }
 
   it('lässt stehen, was nicht im Rumpf steht', () => {
-    expect(patch({})).toEqual({ httpsLines: CURRENT.httpsLines, adminIps: CURRENT.adminIps });
+    expect(patch({})).toEqual({ httpsLines: CURRENT.httpsLines });
   });
 
-  it('nimmt eine Adresse dazu, ohne die HTTPS-Zeilen anzufassen', () => {
-    const result = patch({ addAdminIps: ['198.51.100.9'] });
-    expect(result.adminIps).toEqual(['10.0.0.0/8', '203.0.113.4', '198.51.100.9']);
+  it('sperrt eine Adresse, ohne die HTTPS-Zeilen anzufassen', () => {
+    const result = patch({ addBlockedIps: ['198.51.100.9'] });
+    expect(result.protection?.blockedIps).toEqual(['198.51.100.0/24', '198.51.100.9']);
     expect(result.httpsLines).toEqual(CURRENT.httpsLines);
   });
 
-  it('nimmt eine Adresse weg', () => {
-    expect(patch({ removeAdminIps: ['10.0.0.0/8'] }).adminIps).toEqual(['203.0.113.4']);
-  });
-
-  it('behält die Reihenfolge und schreibt keine Adresse doppelt', () => {
-    // Die Liste steht so in der Datei. Sie beim Hinzufügen umzusortieren wäre
-    // eine Änderung im Diff, die niemand angefordert hat.
-    expect(patch({ addAdminIps: ['203.0.113.4', '198.51.100.9'] }).adminIps).toEqual([
-      '10.0.0.0/8',
-      '203.0.113.4',
-      '198.51.100.9',
-    ]);
+  it.each(['adminIps', 'addAdminIps', 'removeAdminIps'])('lehnt %s ab: die gemeinsame Liste gibt es nicht mehr', (key) => {
+    expect(readGlobalSettingsPatch({ [key]: ['192.0.2.1'] }, CURRENT)).toHaveProperty('error');
   });
 
   it('sperrt und entsperrt einzelne Adressen und Länder, ohne die übrige Liste zu kennen', () => {
@@ -259,26 +246,6 @@ describe('readGlobalSettingsPatch', () => {
     expect(apply({ removeBlockedIps: ['198.51.100.7'] })).toEqual({ blockedIps: [], blockedCountries: ['RU'], rateLimit: null });
     expect(apply({ addBlockedCountries: ['cn'] })?.blockedCountries).toEqual(['CN', 'RU']);
     expect(apply({ removeBlockedCountries: ['RU'] })?.blockedCountries).toEqual([]);
-  });
-
-  it('ersetzt die ganze Liste, wenn adminIps dasteht', () => {
-    expect(patch({ adminIps: ['192.0.2.1'] }).adminIps).toEqual(['192.0.2.1']);
-  });
-
-  it('lässt die Liste leeren', () => {
-    // Eine leere Liste ist eine Ansage und kein fehlendes Feld. Ob sie erlaubt
-    // ist, entscheidet `applyGlobalSettings` anhand der gesperrten Dienste.
-    expect(patch({ adminIps: [] }).adminIps).toEqual([]);
-  });
-
-  it('lehnt Setzen und Ändern in einem Aufruf ab', () => {
-    // „Setze die Liste auf A und nimm B dazu" hat zwei vertretbare Ergebnisse,
-    // und welches gemeint war, weiß nur der Aufrufer.
-    const result = readGlobalSettingsPatch(
-      { adminIps: ['192.0.2.1'], addAdminIps: ['198.51.100.9'] },
-      CURRENT
-    );
-    expect(result).toHaveProperty('error');
   });
 
   it('ändert beim Zugriffsschutz nur das Feld, das dasteht', () => {
@@ -297,6 +264,6 @@ describe('readGlobalSettingsPatch', () => {
     // leere Liste weiter, und `applyGlobalSettings` lehnt sie gleich danach mit
     // dem Grund ab — geraten wird hier nichts.
     const ohneMarker = readGlobalSettingsPatch({}, { ...CURRENT, httpsLines: null });
-    expect(ohneMarker).toEqual({ httpsLines: [], adminIps: CURRENT.adminIps });
+    expect(ohneMarker).toEqual({ httpsLines: [] });
   });
 });

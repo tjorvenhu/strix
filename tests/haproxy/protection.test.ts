@@ -7,6 +7,7 @@ import {
   geoBlockCountries,
   validateProtection,
   protectionLines,
+  settleAdminIps,
   PROTECTION_MARKER,
   HaproxyConfigError,
   EMPTY_PROTECTION,
@@ -37,8 +38,8 @@ const FULL: AccessProtection = {
   rateLimit: { requests: 300, period: '10s' },
 };
 
-function input(protection: AccessProtection | undefined, adminIps: string[] = []): GlobalSettingsInput {
-  return { httpsLines: HTTPS_LINES, adminIps, ...(protection ? { protection } : {}) };
+function input(protection: AccessProtection | undefined): GlobalSettingsInput {
+  return { httpsLines: HTTPS_LINES, ...(protection ? { protection } : {}) };
 }
 
 function section(text: string, name: string): string {
@@ -67,8 +68,7 @@ describe('Zugriffsschutz in haproxy.cfg', () => {
     );
     expect(https).toContain('    stick-table type ipv6 size 100k expire 20s store http_req_rate(10s)');
     expect(https).toContain('    http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 }');
-    // Ohne Admin-IPs gibt es keine ACL, auf die eine Ausnahme zeigen könnte.
-    expect(next).not.toContain('!admin_ips');
+
     // Die ACME-Prüfung im HTTP-Frontend bleibt offen.
     expect(section(next, 'public_http')).not.toContain('strix_blocked');
 
@@ -83,29 +83,20 @@ describe('Zugriffsschutz in haproxy.cfg', () => {
     );
   });
 
-  it('nimmt die Admin-IPs von Länder- und Ratensperre aus, nicht von der Adresssperre', () => {
-    const next = applyGlobalSettings(BASE, input(FULL, ['192.0.2.10']));
-    expect(next).toContain('http-request deny deny_status 403 if strix_blocked_ips\n');
-    expect(next).toContain('http-request deny deny_status 403 if strix_blocked_countries !admin_ips');
-    expect(next).toContain('http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 } !admin_ips');
-    // Die ACL steht vor ihrer ersten Verwendung.
-    expect(next.indexOf('acl admin_ips')).toBeLessThan(next.indexOf(PROTECTION_MARKER));
-    expect(parseProtection(next)).toEqual(FULL);
-    expect(applyGlobalSettings(next, input(FULL, ['192.0.2.10']))).toBe(next);
-  });
+  it('lässt eine Ausnahme von früher stehen, bis jemand den Schutz speichert', () => {
+    // Bis 0.11 waren die Admin-IPs von Länder- und Ratensperre ausgenommen. Fiele das mit dem
+    // ersten Vorgang nach dem Update weg, sperrte ein Update aus.
+    const old = applyGlobalSettings(BASE, input(FULL))
+      .replace('if strix_blocked_countries', 'if strix_blocked_countries !admin_ips')
+      .replace('gt 300 }', 'gt 300 } !admin_ips')
+      .replace(`    ${PROTECTION_MARKER}`, `    # Admin-IPs\n    acl admin_ips src 192.0.2.10\n\n    ${PROTECTION_MARKER}`);
+    expect(parseProtection(old)).toEqual(FULL);
+    expect(parseGlobalSettings(old).formerExempt).toEqual(['192.0.2.10']);
+    expect(settleAdminIps(applyGlobalSettings(old, input(undefined)))).toBe(old);
 
-  it('nimmt die Ausnahme mit, wenn die Admin-IPs geleert werden, auch ohne Feld', () => {
-    const mit = applyGlobalSettings(BASE, input(FULL, ['192.0.2.10']));
-    const ohne = applyGlobalSettings(mit, input(undefined, []));
-    expect(ohne).not.toContain('!admin_ips');
-    expect(ohne).not.toMatch(/^\s+acl admin_ips/m);
-    expect(parseProtection(ohne)).toEqual(FULL);
-  });
-
-  it('setzt den Block hinter eine später angelegte Admin-ACL', () => {
-    const erst = applyGlobalSettings(BASE, input(FULL));
-    const dann = applyGlobalSettings(erst, input(undefined, ['192.0.2.10']));
-    expect(dann.indexOf('acl admin_ips')).toBeLessThan(dann.indexOf(PROTECTION_MARKER));
+    const saved = settleAdminIps(applyGlobalSettings(old, input(FULL)));
+    expect(saved).toBe(applyGlobalSettings(BASE, input(FULL)));
+    expect(parseGlobalSettings(saved).formerExempt).toEqual([]);
   });
 
   it('entfernt den Block wieder spurlos', () => {
@@ -119,7 +110,7 @@ describe('Zugriffsschutz in haproxy.cfg', () => {
       blockedIps: Array.from({ length: 100 }, (_, i) => `10.0.${i}.1`),
       blockedCountries: Array.from({ length: 25 }, (_, i) => `A${String.fromCharCode(65 + i)}`),
     };
-    const lines = protectionLines(many, false);
+    const lines = protectionLines(many);
     expect(lines.filter((l) => l.startsWith('acl strix_blocked_ips'))).toHaveLength(3);
     expect(lines.filter((l) => l.startsWith('acl strix_blocked_countries'))).toHaveLength(2);
     for (const line of lines) expect(line.split(/\s+/).length).toBeLessThanOrEqual(64);
@@ -224,18 +215,18 @@ describe('Länderlisten aus der GeoIP-Tabelle', () => {
 });
 
 describe('lockoutReason', () => {
-  it('lehnt eine Sperre auf die eigene Adresse ab, auch für Admin-IPs', () => {
-    expect(de(lockoutReason(FULL, ['198.51.100.9'], { ip: '198.51.100.9', country: 'DE' }))).toMatch(
+  it('lehnt eine Sperre auf die eigene Adresse ab, auch mit einer Ausnahme von früher', () => {
+    expect(de(lockoutReason(FULL, { ip: '198.51.100.9', country: 'DE' }, ['198.51.100.9']))).toMatch(
       /198\.51\.100\.0\/24/
     );
   });
 
-  it('lehnt das eigene Land ab, außer die Adresse ist Admin-IP', () => {
-    expect(de(lockoutReason(FULL, [], { ip: '192.0.2.1', country: 'RU' }))).toMatch(/RU/);
-    expect(lockoutReason(FULL, ['192.0.2.0/24'], { ip: '192.0.2.1', country: 'RU' })).toBeNull();
+  it('lehnt das eigene Land ab, außer eine Fassung von früher nimmt die Adresse aus', () => {
+    expect(de(lockoutReason(FULL, { ip: '192.0.2.1', country: 'RU' }))).toMatch(/RU/);
+    expect(lockoutReason(FULL, { ip: '192.0.2.1', country: 'RU' }, ['192.0.2.0/24'])).toBeNull();
   });
 
   it('sagt nichts, wenn die Adresse unbekannt ist', () => {
-    expect(lockoutReason(FULL, [], { ip: 'unknown', country: null })).toBeNull();
+    expect(lockoutReason(FULL, { ip: 'unknown', country: null })).toBeNull();
   });
 });

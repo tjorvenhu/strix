@@ -161,8 +161,14 @@ function needsBot(state: ShieldState, targets: boolean): boolean {
   return state.bot !== 'targets' || targets;
 }
 
-/** Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block. */
-export function shieldLines(state: ShieldState, admin: string | null, targets: boolean): string[] {
+/**
+ * Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block.
+ *
+ * `admin`: die ACL der gemeinsamen Adressliste, die es bis 0.11 gab und deren Adressen von
+ * allem ausgenommen waren. Geschrieben wird immer ohne, mit ihr wird nur eine Datei von
+ * damals wiedererkannt (`parseShield`).
+ */
+export function shieldLines(state: ShieldState, targets: boolean, admin: string | null = null): string[] {
   if (state.paused) return targets ? [PAUSED_LINE] : [];
   const bot = needsBot(state, targets);
   const { guard, lists } = state;
@@ -295,7 +301,7 @@ export function shieldBlockRange(lines: string[]): { start: number; end: number 
  * Zugriffsschutz (`parseProtection` in `config.ts`): aus den Zeilen entsteht ein
  * Kandidat, und der zählt erst, wenn er neu geschrieben genau diese Zeilen ergibt.
  */
-export function parseShield(text: string, admin: string): ShieldState | null {
+export function parseShield(text: string, formerAdmin: string): ShieldState | null {
   const lines = text.split('\n');
   const range = shieldBlockRange(lines);
   if (!range) return { ...DEFAULT_SHIELD, botKey: null, freeHost: null };
@@ -308,7 +314,19 @@ export function parseShield(text: string, admin: string): ShieldState | null {
   const same = (expected: string[]) => expected.length === body.length && expected.every((line, i) => line === body[i]);
   // Mit Schlüssel gerechnet wird, wenn einer dasteht, egal warum.
   const targets = state.botKey !== null;
-  return same(shieldLines(state, admin, targets)) || same(shieldLines(state, null, targets)) ? state : null;
+  if (same(shieldLines(state, targets))) return state;
+  if (!same(shieldLines(state, targets, formerAdmin))) return null;
+  // Die Ausnahme der gemeinsamen Liste wird zu Adressen ohne Prüfung: dieselbe Wirkung auf
+  // diesen Block, und man sieht sie auf der Seite. Mehr als dort Platz haben, fallen weg.
+  const freeIps = [...new Set([...state.freeIps, ...formerAddresses(lines, formerAdmin)])].slice(0, FREE_IPS_MAX);
+  return { ...state, freeIps };
+}
+
+/** Die Adressen der gemeinsamen Liste aus der Zeit bis 0.11. HAProxy verodert mehrere Zeilen. */
+export function formerAddresses(lines: string[], admin: string): string[] {
+  const acl = new RegExp(`^acl\\s+${admin}\\s+src\\s+(.+)$`);
+  const found = lines.flatMap((line) => acl.exec(clean(line))?.[1].split(/\s+/) ?? []);
+  return [...new Set(found.filter(isValidSourceAddress))];
 }
 
 /**
@@ -411,10 +429,10 @@ function tables(state: ShieldState): { marker: string; lines: string[] | null }[
 export function applyShieldBlock(
   given: string[],
   state: ShieldState,
-  options: { admin: string | null; targets: boolean; anchor: number | null }
+  options: { targets: boolean; anchor: number | null }
 ): string[] | null {
   let lines = [...given];
-  const body = shieldLines(state, options.admin, options.targets);
+  const body = shieldLines(state, options.targets);
   const range = shieldBlockRange(lines);
 
   if (range) {

@@ -708,7 +708,7 @@ Konfigurationstext nach.
   Server, der nichts tut, als 301 zu antworten.
   **Sie steht im Backend und nicht als `redirect … if host_<id>` im Frontend.**
   Damit bleibt alles andere unverändert: Weiche, Host-ACL, die Sperre auf
-  Admin-IPs, Anlegen, Löschen, die Einfügereihenfolge, das Zertifikat. Eine
+  Adressen, Anlegen, Löschen, die Einfügereihenfolge, das Zertifikat. Eine
   zweite Sorte Frontend-Zeile hätte jede dieser Stellen um einen Sonderfall
   erweitert — und der Sonderfall wäre genau der, den beim Löschen niemand mehr
   wiederfindet.
@@ -867,10 +867,7 @@ statt hier ein zweites Mal geschrieben.
   wird, und noch einmal im Tooltip der Karte: nach dem Anlegen ist sie das
   Einzige, was man noch sieht, und „HAProxy lauscht" ist nicht dasselbe wie „von
   außen erreichbar".
-- **Die Absenderliste gehört dem Eintrag und ist keine gemeinsame Liste.** Anders als bei
-  den Admin-IPs, und das aus zwei Gründen: wer an eine Datenbank darf, ist eine
-  andere Frage als wer eine Verwaltungsoberfläche sehen darf — und technisch ist
-  die ACL `admin_ips` im Frontend deklariert, gilt in HAProxy also nur dort. Die
+- **Die Absenderliste gehört dem Eintrag**, wie die erlaubten Adressen eines Ziels. Die
   Regel steht inline (`tcp-request connection reject if !{ src … }`) und
   `connection` statt `content`: die Entscheidung hängt allein an der Quell-IP,
   also soll sie fallen, bevor ein Byte gelesen wird. **Leer heißt offen**, und
@@ -915,7 +912,7 @@ statt hier ein zweites Mal geschrieben.
   (`/api/haproxy/streams`), weil sich dort die Vorgänge unterscheiden.
 
 Was es hier **nicht** gibt und auch nicht geben soll: Zertifikat, DNS-Eintrag,
-Pfad-Regeln, Header, Sperre über die Admin-IPs. Alle fünf setzen HTTP voraus.
+Pfad-Regeln, Header, Sperre einzelner Domains. Alle fünf setzen HTTP voraus.
 Die Kennung des `listen`-Abschnitts ergibt sich aus dem Port (`tcp_5432`), wie
 die Dienst-ID aus der Domain, und bleibt, wenn sich der Port ändert.
 
@@ -1603,21 +1600,21 @@ Minutentakt, diese Seite alle zwei Minuten und nur, wenn sie offen ist.
 
 **Zwei Seiten, eine Komponente** (`components/reverse-proxy/ProxySettings.tsx`):
 „HAProxy" (`/reverse-proxy/einstellungen`: HTTPS, Grundkonfiguration, Fassungen)
-und „Zugriff" (`/zugriff`: Regeln mit Admin-IPs und Zugriffsschutz,
+und „Zugriff" (`/zugriff`: Regeln mit dem Zugriffsschutz,
 Länder-Tabelle). „Zugriff" liegt nicht unter `/reverse-proxy/`: dort verdeckte es
 eine Gruppe, die so heißt. Die DNS-Zugangsdaten für Zertifikate stehen unter
 „Zertifikate", Reiter „Ausstellung" (`AcmeCredentialsCard.tsx`). Der gewählte
 Reiter steht als `?bereich=` in der Adresse, alte Adressen leitet
 `next.config.ts` weiter; ein alter Link auf `#grundkonfiguration` öffnet den
 Reiter auch. Reiter, Adresse und Punkt
-kommen aus `components/AreaTabs.tsx`, den auch andere Seiten nehmen. HTTPS-Zeilen, Admin-IPs und
+kommen aus `components/AreaTabs.tsx`, den auch andere Seiten nehmen. HTTPS-Zeilen und
 Zugriffsschutz gehen in EINEM Vorgang in die Datei, deshalb steht ihr Speichern
 oben in der Kopfzeile, und ein Reiter mit ungespeicherten Änderungen trägt
 einen Punkt.
 
 Was keinem Dienst gehört, sondern HAProxy als Ganzem: der Block unter
 `# Globale HTTPS-Settings` im Frontend (HSTS, die `X-Forwarded-*`-Header,
-`X-Real-IP`), die Admin-Adressliste und der Zugriffsschutz (eigener
+`X-Real-IP`) und der Zugriffsschutz (eigener
 Abschnitt weiter unten). Sie stehen deshalb auf einer
 eigenen Seite und nicht im Dienst-Dialog.
 
@@ -1649,29 +1646,36 @@ sie versehentlich zu ändern.
   `haproxy -c`, weil die Datei dabei gültig bleibt. Ein leerer Block ist etwas
   anderes als ein fehlender Marker: `httpsLines: []` heißt bearbeitbar, `null`
   heißt, es gibt keine Stelle für die Zeilen.
-- Für die Admin-IPs gilt das nicht: eine IP-Liste ist eine IP-Liste und bleibt
-  ein Eingabefeld mit Prüfung.
-
-**Die Admin-IPs sind EINE Liste**, nicht eine je Eintrag
-(`acl admin_ips src …`). Dieselben Adressen an dreißig Stellen wären dreißig
-Stellen, die auseinanderlaufen, sobald sich eine Büro-IP ändert; hier ändert man
-sie einmal. Gesperrt wird ein Eintrag mit genau einer Zeile
-(`http-request deny deny_status 403 if host_<id> !admin_ips`), umgelegt am
+**Wer an ein gesperrtes Ziel darf, steht am Ziel** (`allowedIps`). In der Datei
+sind das zwei Zeilen je Ziel, `acl allow_<id> src …` (ab 40 Adressen mehrere, HAProxy
+liest höchstens 64 Wörter je Zeile) und
+`http-request deny deny_status 403 if host_<id> !allow_<id>`, umgelegt am
 Schloss auf seiner Karte oder im Dialog unter „Zugriff". Beides schreibt
 denselben vollständigen Eintrag und läuft über denselben abgekoppelten Vorgang.
 
-**Im Dialog ist der Zugriff eine Karte mit einer Frage**: Offen, Nur Admin-IPs
-oder Passwort. Vorher trug jede Domainzeile ein Schloss, daneben stand ein
-Umschalter für die Art und darunter ein Satz; die Art stand damit auch dann im
-Formular, wenn gar nichts gesperrt war. Was die Antwort braucht, steht darunter
-und nur dann: bei „Nur Admin-IPs" die hinterlegten Adressen mit dem Weg zu
-Reverse-Proxy, Einstellungen (fehlen sie, ist die Wahl gesperrt und der Grund
-steht sichtbar da, ein Tooltip auf einem gesperrten Knopf erscheint nicht),
-bei „Passwort" das Feld, und bei mehr als einer Domain „Für welche Domains"
+**Bis 0.11 gab es EINE Liste für alle Ziele**, die Admin-IPs (`acl admin_ips` am
+Kopf des Frontends). Sie nahm ihre Adressen außerdem von Länder- und
+Ratensperre und von den Schutzregeln aus. Wer an ein Ziel darf, ist aber je Ziel
+eine andere Frage. Bestehende Dateien tragen die Liste noch, und der Umstieg darf
+niemanden aussperren und niemandem etwas öffnen:
+
+- **Gelesen** wird ein so gesperrtes Ziel, als stünden die Adressen an ihm selbst.
+- **Umgestellt** wird die ganze Datei mit dem ersten Vorgang nach dem Update
+  (`settleAdminIps` in `stageAndCheck`), geprüft und mit Rückweg wie jede Änderung.
+- **In den Schutzregeln** werden sie zu „Adressen ohne Prüfung" (`parseShield`).
+- **Bei Ländern und Ratenbegrenzung** gibt es keinen Ersatz. Die Ausnahme bleibt
+  stehen, bis jemand „Zugriff" speichert (`formerExempt`, die Seite sagt es), denn
+  erst dabei prüft `lockoutReason`, ob sich jemand selbst aussperrt.
+- Benutzt eine eigene Regel `admin_ips`, bleibt die ACL dafür stehen.
+
+**Im Dialog ist der Zugriff eine Karte mit einer Frage**: Offen, Benutzer,
+Adressen oder Passwort. Was die Antwort braucht, steht darunter und nur dann: bei
+„Adressen" die Liste (`IpAllowList`, vorbelegt mit der Adresse des Aufrufers), bei
+„Passwort" das Feld, und bei mehr als einer Domain „Für welche Domains"
 mit „Alle Domains" als Vorgabe. Das Schloss in der Domainzeile ist nur noch
-ein Kennzeichen. Das Modell dahinter ist dasselbe geblieben (`lockedDomains`,
-`passwordLock`), und ein Eintrag behält beim Öffnen seine Art, auch wenn ihre
-Voraussetzung inzwischen fehlt. „Offen" schickt keine gesperrte Domain, was
+ein Kennzeichen. Das Modell dahinter sind `lockedDomains`, `allowedIps`,
+`passwordLock` und `userLock`, und ein Eintrag behält beim Öffnen seine Art, auch
+wenn ihre Voraussetzung inzwischen fehlt. „Offen" schickt keine gesperrte Domain, was
 auch immer in der Auswahl noch steht.
 
 **Ob ein Ziel antwortet, sagt HAProxy selbst.** Die Farbe der Healthcheck-Marke
@@ -1689,7 +1693,7 @@ grün — und ihr Tooltip sagt, woran es liegt — und ein Server mit `no check`
 mit. Gerechnet wird über alle Backends des Eintrags, auch die der Pfad-Regeln:
 ein totes Terminal-Backend ist ein Teil des Dienstes, der nicht antwortet.
 
-Was hier über die Sperre auf Admin-IPs steht, gilt für die Passwortsperre
+Was hier über die Sperre auf Adressen steht, gilt für die Passwortsperre
 genauso, soweit es um die Domains geht. Was an ihr anders ist, steht im nächsten
 Abschnitt.
 
@@ -1708,12 +1712,9 @@ steht alles:
 
 - **Eine Regel ohne ihre ACL ist „unknown acl", und die ganze Datei wird
   abgelehnt.** Deshalb geht die Deny-Regel beim Löschen des Dienstes mit — auch
-  eine fremde, die jemand von Hand auf dieselbe Host-ACL geschrieben hat. Und
-  deshalb lässt sich die Adressliste nicht leeren, solange ein Eintrag darauf
-  zeigt; die Meldung nennt die Einträge.
-- **Eine ACL muss VOR ihrer ersten Verwendung stehen.** Sie wird deshalb hinter
-  der letzten `bind`-Zeile des Frontends eingefügt, in dem die Dienste liegen —
-  nicht beim ersten Eintrag, der sie braucht.
+  eine fremde, die jemand von Hand auf dieselbe Host-ACL geschrieben hat.
+- **Eine ACL muss VOR ihrer ersten Verwendung stehen.** `allow_<id>` steht deshalb
+  direkt vor ihrer Regel.
 - **Sperren ohne Adressen wird abgewiesen**, bevor irgendetwas geschrieben wird.
   Sonst scheiterte erst das `haproxy -c` des Vorgangs, mit einer Meldung, die
   nicht sagt, woran es liegt.
@@ -1727,7 +1728,7 @@ schickt einen ausgesperrten Kollegen in die falsche Fehlersuche.
 ### Der Zugriffsschutz: Adressen, Länder, Ratenbegrenzung
 
 Drei Sperren für jeden Dienst, auf `/zugriff` unter
-„Zugriffsschutz" und im selben Speichern wie die Admin-IPs (`protection` in
+„Zugriffsschutz" und im selben Speichern wie die HTTPS-Zeilen (`protection` in
 `GlobalSettings`). In der Datei ein Block unter `# Zugriffsschutz` im
 HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
 
@@ -1736,27 +1737,23 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
     acl strix_blocked_ips src 203.0.113.7 198.51.100.0/24
     http-request deny deny_status 403 if strix_blocked_ips
     acl strix_blocked_countries src -f /etc/haproxy/strix-geo/CN.lst -f /etc/haproxy/strix-geo/RU.lst
-    http-request deny deny_status 403 if strix_blocked_countries !admin_ips
+    http-request deny deny_status 403 if strix_blocked_countries
     stick-table type ipv6 size 100k expire 20s store http_req_rate(10s)
     http-request track-sc1 src
-    http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 } !admin_ips
+    http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 }
 ```
 
 - **Nur im HTTPS-Frontend.** Im HTTP-Frontend liegt die ACME-Prüfung, und
   Let's Encrypt prüft von Rechnern in mehreren Ländern aus: eine Ländersperre
   dort ließe HTTP-01 scheitern. Wer über HTTP kommt, landet per Umleitung ohnehin
   vor der Sperre.
-- **Wo der Block steht:** hinter `acl admin_ips`, sonst hinter der letzten
+- **Wo der Block steht:** hinter der letzten
   `bind`-Zeile des Frontends mit dem Marker der HTTPS-Einstellungen
   (`protectionAnchor`). Nicht die letzte `bind`-Zeile der Datei: die kann zu
   einer TCP-Weiterleitung gehören. Damit steht er vor jeder Regel der Dienste
   und vor den Kopfzeilen der HTTPS-Einstellungen.
-- **Admin-IPs sind von Länder- und Ratensperre ausgenommen**, von der Sperre
-  einzelner Adressen nicht (wer eine Adresse sperrt, meint sie). `!admin_ips`
-  gibt es nur, solange die ACL existiert. Deshalb schreibt
-  `applyGlobalSettings` den Block bei JEDEM Speichern neu, auch wenn das Feld
-  fehlt: wer die Admin-IPs leert, nimmt die Ausnahme mit, sonst wäre die Datei
-  „unknown acl".
+- **Ausnahmen gibt es keine.** Wer an ein gesperrtes Ziel darf, steht am Ziel und hat
+  mit diesem Block nichts zu tun. Zu Dateien von vor 0.12 siehe oben, `formerExempt`.
 - **Er zählt nur vollständig** (`parseProtection`), wie die Passwortsperre:
   gelesen wird ein Kandidat, und er gilt erst, wenn er neu geschrieben Zeile für
   Zeile so dasteht. Ein von Hand geänderter Block ist `protection: null`, wirkt
@@ -1791,8 +1788,8 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   nichts sperrt. Ohne Tabelle lässt sich kein Land sperren.
 - **Niemand sperrt sich selbst aus.** Die Oberfläche läuft über dasselbe
   HAProxy. Die Route `/api/haproxy/settings` lehnt mit 409 ab, wenn die eigene
-  Adresse unter eine gesperrte Adresse fällt oder ihr Land gesperrt ist und sie
-  keine Admin-IP ist (`lockoutReason`, `lib/haproxy/protection-guard.ts`). Die
+  Adresse unter eine gesperrte Adresse fällt oder ihr Land gesperrt ist
+  (`lockoutReason`, `lib/haproxy/protection-guard.ts`). Die
   Seite nennt die eigene Adresse und ihr Land. Über `/api/internal` und MCP gibt
   es diese Prüfung nicht: dort ist der Aufrufer eine Maschine.
 - **Der Abgleich mit der Grundkonfiguration** sieht den Block nicht
@@ -1832,7 +1829,7 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   als dieselbe Adresse, sonst schlüge der Abgleich einen zweiten Listener auf
   denselben Port vor.
 - **Nie vorgeschlagen:** die Zeilen der globalen Einstellungen (Block unter
-  `# Globale HTTPS-Settings`, `acl admin_ips`), weil zwei Stellen für dieselben
+  `# Globale HTTPS-Settings`, Zugriffsschutz), weil zwei Stellen für dieselben
   Zeilen sich widersprechen; `log` in `global`, weil `raw` Absicht ist
   (`lib/haproxy-log.ts`); eine vorhandene `errorfile`-Zeile mit anderer Datei
   (503 mit der Seite der 404 ist ein verbreiteter Griff); alles zwischen
@@ -1881,13 +1878,13 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
 
 ### Die Passwortsperre
 
-Die zweite Art, eine Domain zu sperren: statt auf die Admin-IPs zu prüfen, zeigt
+Die zweite Art, eine Domain zu sperren: statt auf die Adresse zu prüfen, zeigt
 HAProxy eine Passwortabfrage. Gedacht für alles, was ein Kunde sehen soll und die
 Öffentlichkeit noch nicht (Vorschau, Staging), wo eine Adressliste nicht geht,
 weil niemand die Adresse des Kunden kennt.
 
 **Welche Domains gesperrt sind, sagt `lockedDomains`. WIE, sagt
-`passwordLock`:** `null` heißt Admin-IPs, gesetzt heißt Passwort. Eine Art je
+`passwordLock`:** `null` heißt Adressen (oder Benutzer), gesetzt heißt Passwort. Eine Art je
 Eintrag und nicht je Domain, weil es in der Datei eine ACL der gesperrten Domains
 gibt (die Host-ACL oder `lock_<id>`), und an ihr hängt entweder die eine
 Deny-Regel oder die Abfrage. Das Schloss auf der Karte fragt deshalb beim Sperren
@@ -1941,9 +1938,10 @@ Wer durchgelassen ist, erreicht das Ziel, als gäbe es die Sperre nicht.
 - **Ein Aufrufer, der das Feld nicht kennt, ändert die Art nicht**
   (`INHERIT_LOCK`). Über `/api/internal` baut ein Dienst den Rumpf aus den
   Feldern, die er kennt. Ein fehlendes `passwordLock` als „keine Passwortsperre"
-  gelesen hieße: wer eine Backend-Adresse ändert, stellt nebenbei auf Admin-IPs
-  um, und alle mit Passwort stehen vor einem 403. Die Oberfläche schickt das Feld
-  immer, und ein ausdrückliches `null` heißt dort Admin-IPs.
+  gelesen hieße: wer eine Backend-Adresse ändert, nimmt nebenbei die Passwortsperre
+  weg, und alle mit Passwort stehen vor einem 403. Die Oberfläche schickt das Feld
+  immer, und ein ausdrückliches `null` heißt dort Adressen.
+  Für `allowedIps` gilt dasselbe: fehlt das Feld, bleibt die Liste des Ziels.
 - **Die Rücksprungadresse ist vollständig und fest `https://`.** Ein Pfad wie
   `//fremd.example` wäre als `Location` eine fremde Seite, und zwar direkt nach der
   Eingabe des richtigen Passworts.
@@ -1954,8 +1952,6 @@ Wer durchgelassen ist, erreicht das Ziel, als gäbe es die Sperre nicht.
   am ehesten `sc0`, und die benannte Tabelle verhindert, dass ein fremder Zähler
   hier eine falsche Sperre auslöst. Belegt jemand `sc2` selbst, zählt die Sperre
   still nicht mehr. Das ist die Richtung, in die es kippen soll.
-- **Die Admin-IPs braucht sie nicht**, und ein so gesperrter Eintrag steht dem
-  Leeren der Adressliste nicht im Weg (`lockedServices`).
 - **HAProxy ab 2.4** (`supportsPasswordLock`), wegen `http-request
   wait-for-body`. Ohne das Warten ist der Rumpf beim Prüfen noch nicht gelesen,
   und jedes Passwort gälte als falsch. Mit einem älteren HAProxy ist die Karte im
@@ -2089,7 +2085,7 @@ beides laufen: rechnen Strix und HAProxy verschieden, kommt niemand mehr hinein.
 ### Die Fehlerseiten
 
 Was ein Besucher sieht, wenn ein Ziel nicht antwortet (502, 503, 504), eine
-Domain unbekannt ist oder die Sperre auf Admin-IPs greift (403). Alles dazu
+Domain unbekannt ist oder die Sperre auf Adressen greift (403). Alles dazu
 steht auf EINER Seite, `/reverse-proxy/fehlerseiten`: links das Design, rechts
 die Vorschau, darunter welche Fehlerdateien die Konfiguration nennt und ein
 Knopf, der sie auf den Stand des gespeicherten Designs bringt
@@ -2791,7 +2787,7 @@ gehört (siehe [`betrieb.md`](betrieb.md)): eine Zeile in `haproxy_runs`, ein Ei
 
 ### Derselbe Vorgang ohne Dialog: `/api/internal/haproxy/**`
 
-Dienste, TCP-Weiterleitungen, Gruppen, Admin-IPs, die Zertifikatsliste und die
+Dienste, TCP-Weiterleitungen, Gruppen, die Zertifikatsliste und die
 Historie gibt es auch ohne Browser: für ein Deploy-Skript, eine Pipeline oder
 einen anderen Dienst, der eine Domain anlegen will, ohne dass jemand einen
 Dialog ausfüllt. Der Zugang ist ein Service-Token statt einer Sitzung. Die

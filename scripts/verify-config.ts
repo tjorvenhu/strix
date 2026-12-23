@@ -48,7 +48,7 @@ function fullConfig(): string {
   const current = parseGlobalSettings(text);
   text = applyGlobalSettings(text, {
     httpsLines: current.httpsLines ?? [],
-    adminIps: ['192.0.2.0/24', '2001:db8::/32'],
+
     protection: { ...current.protection!, blockedIps: ['198.51.100.7'], blockedCountries: ['CN'], rateLimit: { requests: 300, period: '10s' } },
   });
   const services: CreateServiceInput[] = [
@@ -68,7 +68,7 @@ function fullConfig(): string {
       responseHeaders: [{ name: 'X-Frame-Options', value: 'SAMEORIGIN' }],
       requestHeaders: [{ name: 'X-Test', value: '100% "ja"' }],
     }),
-    service('gesperrt', { lockedDomains: ['gesperrt.example.org'] }),
+    service('gesperrt', { lockedDomains: ['gesperrt.example.org'], allowedIps: ['192.0.2.0/24', '2001:db8::/32'] }),
     service('passwort', { lockedDomains: ['passwort.example.org'], passwordLock: createPasswordLock('Geheim-12345') }),
     service('wildcard', { domains: ['*.wild.example.org'], healthcheck: false }),
     service('umleitung', { servers: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: true, permanent: true } }),

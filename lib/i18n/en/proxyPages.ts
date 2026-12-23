@@ -41,7 +41,8 @@ export const proxyPages: Dictionary = {
   'Eintrag nicht gefunden': 'Entry not found',
   'Sperre von „{id}“ lösen': 'Unlock “{id}”',
   '„{id}“ mit Passwort sperren': 'Lock “{id}” with a password',
-  '„{id}“ auf Admin-IPs sperren': 'Lock “{id}” to admin IPs',
+  '„{id}“ auf Adressen beschränken':
+    'Restrict “{id}” to addresses',
   'Reverse-Proxy-Ziel entfernen?': 'Remove reverse proxy target?',
   'Danach ist {domains} nicht mehr erreichbar. Zertifikat und Erneuerung gehen mit weg.':
     '{domains} is no longer reachable afterwards. Its certificate and renewal are removed too.',
@@ -132,8 +133,8 @@ export const proxyPages: Dictionary = {
     'How long the targets take to respond on average. Targets with many requests count more.',
   'Momentanwert zum Zeitpunkt jeder Probe, nicht der Höchstwert dazwischen.': 'The value at the time of each sample, not the peak in between.',
   'Fehler, Abweisungen, Wiederholungen': 'Errors, denials, retries',
-  'Abgewiesen heißt: von einer Regel gestoppt, etwa der Sperre auf Admin-IPs. Wiederholt heißt: das erste Ziel antwortete nicht, HAProxy hat ein anderes versucht.':
-    'Rejected means stopped by a rule, such as the admin IP lock. Retried means the first target did not respond and HAProxy tried another.',
+  'Abgewiesen heißt: von einer Regel gestoppt, etwa der Sperre auf Adressen. Wiederholt heißt: das erste Ziel antwortete nicht, HAProxy hat ein anderes versucht.':
+    'Rejected means stopped by a rule, such as an address restriction. Retried means the first target did not respond and HAProxy tried another.',
   'Zugriffe je Stunde': 'Requests per hour',
   'Aus dem Access-Log, {from} bis {to}.': 'From the access log, {from} to {to}.',
   'Aus dem Access-Log.': 'From the access log.',
@@ -225,13 +226,10 @@ export const proxyPages: Dictionary = {
     'Add setting',
   'Für Fortgeschrittene: hier stehen Anweisungen für HAProxy. Strix prüft sie vor dem Übernehmen. Ist etwas falsch, ändert sich nichts.':
     'For advanced users: these are instructions for HAProxy. Strix checks them before applying. If something is wrong, nothing changes.',
-  'Admin-IPs': 'Admin IPs',
-  'Gesperrt sind gerade: {services}. Solange das so ist, lässt sich die Liste nicht leeren.':
-    'Currently locked: {services}. While that is the case, the list cannot be emptied.',
-  'Kein Ziel ist gesperrt. Gesperrt wird im Menü auf der Karte eines Ziels.':
-    'No entry is locked. The lock is on the card of each target.',
-  'Die Admin-IPs stehen mehrfach in der Konfiguration und lassen sich deshalb hier nicht bearbeiten.':
-    'The admin IPs appear more than once in the configuration, so they cannot be edited here.',
+  'Länder und Ratenbegrenzung gelten noch nicht für {addresses}. Diese Ausnahme endet mit dem nächsten Speichern.':
+    'Countries and rate limiting do not yet apply to {addresses}. This exception ends the next time you save.',
+  'Globale Einstellungen, Zugriffsschutz und Schutzregeln':
+    'Global settings, access protection and shield rules',
   'DNS-Zugangsdaten für Wildcards': 'DNS credentials for wildcards',
   'Für Wildcards und in internen Installationen beweist Strix über einen DNS-Eintrag, dass die Domain Ihnen gehört. Dafür braucht es diesen Zugang, auch bei jeder Erneuerung. Anzeigen lässt er sich danach nicht mehr.':
     'For wildcards and in internal installations Strix proves through a DNS record that you own the domain. It needs this access for that, also for every renewal. It cannot be shown again afterwards.',
@@ -258,8 +256,6 @@ export const proxyPages: Dictionary = {
   'Stand des Vorgangs: status, phase, steps': 'state of the task: status, phase, steps',
   'Gruppe anlegen → { runs }': 'create group → { runs }',
   'Gruppe entfernen, nur wenn sie leer ist': 'remove group, only if it is empty',
-  'Globale Einstellungen und die Admin-Adressliste':
-    'Global settings and the admin address list',
   'der einzige Teil-Patch der API': 'the only partial patch in the API',
   'ausgestellte Zertifikate, samt „benutzt von“':
     'issued certificates, including “used by”',
@@ -509,14 +505,12 @@ export const proxyPages: Dictionary = {
     'This protection was changed by hand. It still works but cannot be edited here.',
   'Gesperrte Adressen':
     'Blocked addresses',
-  'IPs oder Netze, die keinen Dienst erreichen. Gilt auch für Admin-IPs.':
-    'IPs or networks that reach no service. Applies to admin IPs as well.',
+  'IPs oder Netze, die kein Ziel erreichen.':
+    'IPs or networks that reach no target.',
   'Gesperrte Länder':
     'Blocked countries',
-  'Besucher aus diesen Ländern bekommen 403. Admin-IPs sind ausgenommen.':
-    'Visitors from these countries get 403. Admin IPs are exempt.',
-  'Besucher aus diesen Ländern bekommen 403. Admin-IPs wären ausgenommen.':
-    'Visitors from these countries get 403. Admin IPs would be exempt.',
+  'Besucher aus diesen Ländern bekommen 403.':
+    'Visitors from these countries get 403.',
   'Kein Land gesperrt.':
     'No country blocked.',
   'Ohne Länder-Tabelle lässt sich kein Land sperren. Holen lässt sie sich im Reiter „Länder-Tabelle“.':
@@ -550,13 +544,11 @@ export const proxyPages: Dictionary = {
   'Ungespeicherte Änderungen': 'Unsaved changes',
   'Wird übernommen': 'Applying',
   'Verglichen wird gegen die Adresse, die bei Strix ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.': 'The check uses the address that reaches Strix. If it is not on the list, the request gets 403 and names the address.',
-  'Eine Regel auf eine Adressliste, die es nicht mehr gibt, lässt HAProxy beim nächsten Start stehen.': 'A rule pointing to an address list that no longer exists keeps HAProxy from starting next time.',
   'Domains und Ziele stehen mit in der Zeile, damit auch ein entferntes Ziel noch lesbar ist.': 'Domains and targets are part of the row, so a removed target stays readable.',
   'Gelesen wird direkt aus der HAProxy-Konfiguration, nicht aus einer Kopie.': 'Read directly from the HAProxy configuration, not from a copy.',
   'Die Auswertung nimmt die häufigsten Adressen, nicht alle.': 'The analysis uses the most frequent addresses, not all of them.',
   'Gezählt aus den Zeilen im gelesenen Fenster des Logs.': 'Counted from the lines in the window of the log that was read.',
   'Ein Klick auf eine Zeile öffnet die Auswertung dieses Dienstes.': 'A click on a row opens the analysis of that service.',
-  'Admin-IPs zählen nicht mit.': 'Admin IPs are not counted.',
   'Die Grenze gilt auch für diese Oberfläche.': 'The limit applies to this interface as well.',
 
   // Einzelheiten der Statistik

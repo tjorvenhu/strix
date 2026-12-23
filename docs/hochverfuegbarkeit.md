@@ -380,7 +380,7 @@ vrrp_instance Strix {
   `net.ipv4.ip_nonlocal_bind=1`. Sonst lädt HAProxy auf dem Knoten, der sie
   gerade nicht hält, nicht neu, und der Abgleich meldet genau das.
 - **Ein Load Balancer davor** (statt keepalived) prüft die Knoten selbst und
-  braucht hier nichts. Die Admin-IPs und der Zugriffsschutz sehen dann seine
+  braucht hier nichts. Die erlaubten Adressen der Ziele und der Zugriffsschutz sehen dann seine
   Adresse, nicht die des Besuchers.
 - Die DNS-Einträge der Ziele zeigen auf die gemeinsame Adresse.
 

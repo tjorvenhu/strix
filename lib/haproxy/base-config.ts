@@ -70,7 +70,7 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '#',
     '# Die Datei darf von Hand geändert werden. Strix schreibt nur zwischen seine',
     '# Marker (BEGIN AUTO und END AUTO), in den Block der globalen Globale Einstellungen',
-    '# und die Zeile "acl admin_ips". Alles andere bleibt, wie es ist.',
+    '# und die Blöcke darunter. Alles andere bleibt, wie es ist.',
     '',
     'global',
     // `raw` und nicht `short`: Strix schreibt das Log des Containers selbst mit

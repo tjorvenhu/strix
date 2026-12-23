@@ -48,9 +48,8 @@ export interface ProxyRow {
   streams: HaproxyStream[];
   /** Die Gruppen, aus den Marker-Paaren der Datei gelesen. */
   scopes: HaproxyScopeInfo[];
-  /** Die Adressen aus `acl admin_ips src …`. Ohne mindestens eine lässt sich
-   *  kein Eintrag auf sie sperren. */
-  adminIps: string[];
+  /** Von wo aus gerade zugegriffen wird, als Vorschlag für die erlaubten Adressen. */
+  clientIp: string | null;
   /** Die Header, die das Frontend schon für alle Ziele setzt, je Richtung. */
   globalHeaders: Record<HeaderDirection, string[]>;
   /** Wen die Bot-Prüfung trifft. `off`: Experimentelles ist aus, dann wirkt sie auch dort nicht, wo sie am Ziel steht. */

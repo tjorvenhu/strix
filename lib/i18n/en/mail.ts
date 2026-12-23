@@ -46,7 +46,8 @@ export const mail: Dictionary = {
   'Unbekannte Domain': 'Unknown domain',
   'Für diese Domain ist kein Ziel eingerichtet.': 'No target is set up for this domain.',
   'Gesperrt': 'Blocked',
-  'Die Sperre auf Admin-IPs greift.': 'The admin IP restriction applies.',
+  'Die Sperre auf Adressen greift.':
+    'The address restriction applies.',
   'Das Ziel antwortet, aber nicht verständlich.': 'The target responds, but not correctly.',
   'Ziel nicht erreichbar': 'Target unreachable',
   'Kein Server des Ziels nimmt Verbindungen an.': 'No server of the target accepts connections.',

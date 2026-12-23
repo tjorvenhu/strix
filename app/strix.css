@@ -382,7 +382,7 @@
 /* Ein Kennzeichen am Ende einer Zeile, das nichts tut: die Domain ist gesperrt. */
 .strix-row-mark { display: inline-flex; flex-shrink: 0; padding: 0 9px; color: var(--text-tertiary); }
 
-/* Eine Wahl, die gerade nicht geht (Zugriff ohne Admin-IPs). Der Grund steht darunter. */
+/* Eine Wahl, die gerade nicht geht (Passwort mit altem HAProxy). Der Grund steht darunter. */
 .segmented button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Fehlerseiten: Einstellungen links, Vorschau rechts ──

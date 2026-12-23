@@ -21,7 +21,7 @@ describe('maskSecrets', () => {
     // Base64 mit allen Sonderzeichen: mit dem Schlüssel ließe sich jede Aufgabe vorab lösen.
     const botKey = 'q+/Zx8Kd3vT1nB5hYw7RsLm2PcE9uGfA4jXoQ6iMtk0=';
     const state = { ...DEFAULT_SHIELD, probes: 'block' as const, ban: { hits: 5, duration: '1h' as const }, bot: 'always' as const, botKey, freeHost: 'strix.example.org' };
-    const lines = shieldLines(state, 'admin_ips', true);
+    const lines = shieldLines(state, true);
     const keyed = lines.filter((line) => line.includes(botKey));
     expect(keyed.length).toBeGreaterThan(0);
     for (const line of lines) expect(maskSecrets(line)).toBe(line.replaceAll(botKey, '***'));

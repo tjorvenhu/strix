@@ -75,8 +75,8 @@ export const proxyServer: Dictionary = {
   'Die Zugangsdaten ließen sich nicht ablegen: {detail}': 'The credentials could not be stored: {detail}',
   'Die Zugangsdaten sind abgelegt, die Zertifizierungsstelle ließ sich im Container aber nicht hinterlegen: {detail}':
     'The credentials are stored, but the certificate authority could not be added in the container: {detail}',
-  'Die Passwortsperre braucht HAProxy 2.4 oder neuer. Hier läuft {version}. Die Sperre auf Admin-IPs geht dort weiterhin.':
-    'The password lock requires HAProxy 2.4 or newer. This server runs {version}. The lock by admin IPs still works there.',
+  'Die Passwortsperre braucht HAProxy 2.4 oder neuer. Hier läuft {version}. Die Sperre auf Adressen geht dort weiterhin.':
+    'The password lock requires HAProxy 2.4 or newer. This server runs {version}. The lock by address still works there.',
   '{file} ist nicht lesbar. Ob die Ersteinrichtung durchgelaufen ist, steht in der Übersicht.':
     '{file} is not readable. The overview shows whether the initial setup completed.',
   '{file} ist nicht lesbar.': '{file} is not readable.',
@@ -500,9 +500,6 @@ export const proxyServer: Dictionary = {
     '“{line}” does not belong in the global settings.',
   'Keine gültige Adresse: {address}. Erwartet wird eine IP oder ein Netz wie 10.0.0.0/8.': 'Not a valid address: {address}. Expected an IP or a network like 10.0.0.0/8.',
   'In {file} fehlt die Zeile "{marker}". Ohne sie ist nicht bestimmbar, wo die globalen Einstellungen stehen.': 'The line "{marker}" is missing in {file}. Without it, there is no way to tell where the global settings are.',
-  '"acl {acl} src …" steht mehr als einmal in {file}. HAProxy verodert die Zeilen; sie zu einer zusammenzuschreiben wäre eine Änderung, die niemand angefordert hat.': '"acl {acl} src …" appears more than once in {file}. HAProxy combines the lines with OR; merging them into one would be a change nobody asked for.',
-  'Die Admin-IPs lassen sich nicht leeren, solange {count} Eintrag/Einträge darauf gesperrt sind: {names}. Erst dort die Sperre lösen.': 'The admin IPs cannot be cleared while {count} entry/entries are locked to them: {names}. Remove the lock there first.',
-  'In {file} war keine Stelle zu finden, an die "acl {acl}" gehört: gesucht wird die letzte bind-Zeile des Frontends, in dem die Dienste stehen.': 'No place for "acl {acl}" was found in {file}: it goes after the last bind line of the frontend that holds the services.',
   'In {file} fehlt der Marker "{marker}". Ohne ihn ist nicht bestimmbar, wo der Eintrag hingehört.': 'The marker "{marker}" is missing in {file}. Without it, there is no way to tell where the entry belongs.',
   'Der Name der Gruppe braucht mindestens zwei Zeichen.': 'The group name needs at least two characters.',
   'Der Name der Gruppe ist auf {max} Zeichen begrenzt.': 'The group name is limited to {max} characters.',
@@ -520,11 +517,13 @@ export const proxyServer: Dictionary = {
     'The name of the path rule “{route}” is already taken.',
 
   'Die Domain {domain} wird bereits von "{id}" bedient.': 'The domain {domain} is already served by "{id}".',
-  'Es sind keine Admin-IPs gesetzt. Ohne mindestens eine Adresse lässt sich kein Eintrag sperren — die Liste steht unter Reverse-Proxy → Einstellungen.': 'No admin IPs are set. Without at least one address no entry can be locked. The list is under Reverse proxy → Settings.',
+  'Tragen Sie mindestens eine Adresse ein, die hineindarf. Ohne Adresse käme niemand durch.':
+    'Enter at least one address that may get in. Without an address nobody would get through.',
+  'Eine gemeinsame Liste der Admin-IPs gibt es nicht mehr. Die erlaubten Adressen stehen je Ziel in allowedIps.':
+    'There is no shared list of admin IPs any more. The allowed addresses are set per target in allowedIps.',
   'In {file} gibt es keine vollständige Gruppe "{name}". Erwartet werden "{services}" und "{backends}", jeweils genau einmal.': 'There is no complete group "{name}" in {file}. Expected "{services}" and "{backends}", each exactly once.',
   'Für "{id}" ist noch kein Passwort gesetzt. Eine Passwortsperre braucht eins.': 'No password is set for "{id}" yet. A password lock needs one.',
   '"{id}" lässt sich nicht bearbeiten: der Eintrag enthält Einstellungen, die dieses Formular nicht abbildet.': '"{id}" cannot be edited: the entry contains settings this form does not cover.',
-  'adminIps setzt die ganze Liste, addAdminIps/removeAdminIps ändern sie. Beides in einem Aufruf lässt offen, was gemeint ist.': 'adminIps sets the whole list, addAdminIps/removeAdminIps change it. Both in one call leaves open what is meant.',
   'Aus der Hetzner-Konsole: im Projekt der Zone unter Sicherheit, API-Tokens. Mit Lese- und Schreibrecht.': 'From the Hetzner console: in the project of the zone under Security, API tokens. With read and write access.',
   'Der Token gilt für alle Zonen seines Projekts.': 'The token applies to all zones of its project.',
   'Ein Token mit der Berechtigung „Zone · DNS · Bearbeiten" auf den betreffenden Zonen. Nicht der Global API Key.': 'A token with the permission "Zone · DNS · Edit" on the zones in question. Not the Global API Key.',
@@ -739,8 +738,8 @@ export const proxyServer: Dictionary = {
     'The "{marker}" block in {file} is not the way Strix writes it, so it is not overwritten. First bring it in line with Strix in the file or remove it.',
   'Ihre Adresse {ip} fällt unter die Sperre {network}. Damit wäre auch diese Oberfläche für Sie nicht mehr erreichbar.':
     'Your address {ip} falls under the block {network}. This interface would no longer be reachable for you either.',
-  'Ihre Adresse {ip} liegt im gesperrten Land {country}. Damit wäre auch diese Oberfläche für Sie nicht mehr erreichbar. Unter Admin-IPs eingetragen gilt die Ländersperre für Sie nicht.':
-    'Your address {ip} is in the blocked country {country}. This interface would no longer be reachable for you either. Listed under admin IPs, the country block does not apply to you.',
+  'Ihre Adresse {ip} liegt im gesperrten Land {country}. Damit wäre auch diese Oberfläche für Sie nicht mehr erreichbar.':
+    'Your address {ip} is in the blocked country {country}. This interface would no longer be reachable for you either.',
   'Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich oben auf dieser Seite holen.':
     'The country block needs the GeoIP table. You can fetch it at the top of this page.',
   'Die GeoIP-Tabelle kennt diese Länder nicht: {codes}.':

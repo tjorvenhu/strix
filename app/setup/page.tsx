@@ -13,7 +13,7 @@ import {
   Loader2,
   Play,
   RefreshCw,
-  Plus,
+
   Search,
     Server,
   ShieldCheck,
@@ -1471,7 +1471,7 @@ function AddressStep({
               {t('Oberfläche nur von bestimmten Adressen aufrufbar')}
               <InfoHint
                 text={t(
-                  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Die Liste steht danach unter Zugriff und lässt sich dort ändern.'
+                  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Die Liste steht danach am Ziel der Oberfläche unter Reverse-Proxy.'
                 )}
               />
             </span>
@@ -1495,20 +1495,9 @@ function AddressStep({
             disabled={saving}
             heading={false}
             emptyHint={t('Noch keine Adresse eingetragen.')}
+            ownIp={setup.clientIp}
           />
-          {setup.clientIp && !allowedIps.includes(setup.clientIp) && (
-            <div className="strix-form-actions">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={saving}
-                onClick={() => setSurfaceIps([...normalizeSurfaceIps(surfaceIps), setup.clientIp!])}
-              >
-                <Plus size={14} />
-                {t('Eigene Adresse eintragen ({ip})', { ip: setup.clientIp })}
-              </button>
-            </div>
-          )}
+
           <div className="alert alert-info">
             {t('Das gilt für den Aufruf über die Domain. Über Port {port} bleibt die Oberfläche erreichbar, bis er geschlossen ist.', {
               port: setup.listenPort,

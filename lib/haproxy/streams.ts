@@ -141,12 +141,7 @@ export interface HaproxyStream {
   /**
    * Von welchen Adressen der Port erreichbar ist. Leer heißt: von überall.
    *
-   * Eine eigene Liste je Eintrag und NICHT die Admin-IPs der Maschine. Die sind
-   * eine Antwort auf „wer darf ein Verwaltungs-Frontend sehen"; hier steht die
-   * Frage „wer darf an diese Datenbank", und das ist regelmäßig ein
-   * Anwendungsserver und kein Büro. Dazu kommt ein technischer Grund: die ACL
-   * `admin_ips` ist im Frontend deklariert, und eine ACL gilt in HAProxy nur
-   * innerhalb ihres Abschnitts — hier wäre sie unbekannt.
+   * Eine eigene Liste je Eintrag, wie bei den Zielen (`HaproxyService.allowedIps`).
    */
   allowedSources: string[];
   /** Trägt den `# AUTO: id`-Kommentar, stammt also aus einem Vorgang wie diesem. */

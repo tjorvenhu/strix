@@ -134,7 +134,7 @@ Alle unter `/api/internal/haproxy/`.
 
 | Endpunkt | Was er tut |
 |---|---|
-| `GET /proxies` | das eine HAProxy: Gruppen, Admin-IPs, DNS-Hooks, `acmeReady` |
+| `GET /proxies` | das eine HAProxy: Gruppen, DNS-Hooks, `acmeReady` |
 | `GET /services` | Einträge, gefiltert über `?scope=` `?domain=` |
 | `POST /services` | anlegen → `{ runId, serviceId }` |
 | `GET /services/<id>` | ein Eintrag, mit `editable` / `removable` / `health` |
@@ -149,7 +149,7 @@ Alle unter `/api/internal/haproxy/`.
 | `GET /versions/<id>` | eine Fassung und ihr Unterschied zu heute |
 | `POST /versions/<id>/restore` | eine Fassung zurückholen → `{ runId }` |
 | `GET`/`POST`/`DELETE /scopes` | Gruppen |
-| `GET`/`PATCH /settings` | HTTPS-Zeilen, Admin-Adressliste, Zugriffsschutz und Schutzregeln |
+| `GET`/`PATCH /settings` | HTTPS-Zeilen, Zugriffsschutz und Schutzregeln |
 | `GET /certificates` | was Strix ausgestellt hat, samt „benutzt von" |
 | `DELETE /certificates?domain=` | ein übriges ausgestelltes Zertifikat entfernen |
 | `POST /certificates/issue` | einen nie ausgestellten Antrag erneut stellen → `{ runId }` |
@@ -180,7 +180,6 @@ type Proxy = {
     complete: boolean;     // false → dort lässt sich nichts einfügen
     removable: boolean;
   }[];
-  adminIps: string[];
   serviceCount: number;
   streamCount: number;     // TCP-Weiterleitungen, getrennt gezählt
   error: string | null;    // gesetzt: die Konfiguration ließ sich nicht lesen
@@ -208,6 +207,7 @@ type Service = {
   scopeSlug: string | null;
   domains: string[];           // domains[0] ist die Hauptdomain
   lockedDomains: string[];     // die gesperrten Domains
+  allowedIps: string[];                     // Adressen und Netze, die hineindürfen, mit lockMode "ip"
   lockUsers: string[];                      // Kennungen der erlaubten Konten, mit lockMode "users"
   lockMode: "ip" | "password" | "users" | null;   // wie sie gesperrt sind; null ohne gesperrte Domain
   // `weight: null` heißt: es steht KEINE weight-Angabe in der Zeile, es gilt
@@ -282,7 +282,8 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "balance": null,                    // optional: Verteilverfahren
   "sticky": false,                    // optional: Sitzungsbindung
   "lockedDomains": [],                // optional
-  "lockPassword": "…",                // optional: sperrt mit Passwort statt auf Admin-IPs
+  "allowedIps": [],                   // Pflicht bei gesperrten Domains ohne lockPassword und lockUsers
+  "lockPassword": "…",                // optional: sperrt mit Passwort statt auf Adressen
   "responseHeaders": [{ "name": "X-Frame-Options", "value": "SAMEORIGIN" }],   // optional
   "requestHeaders": [],               // optional
   "tunnel": false,                    // optional: lange Verbindungen (WebSocket, Terminal)
@@ -599,12 +600,10 @@ type Settings = {
   serverId: string;
   serverName: string;
   httpsLines: string[] | null;  // null: der Marker fehlt, es gibt keine Stelle dafür
-  adminIps: string[];
-  adminEditable: boolean;       // false: die ACL steht mehrfach da, wird nicht angefasst
-  lockedServices: string[];     // Dienste, die gerade auf diese Liste zeigen
+  formerExempt: string[];       // Admin-IPs aus der Zeit bis 0.11, die Länder- und Ratensperre noch ausnehmen. Sonst leer
   protection: {                 // null: der Block # Zugriffsschutz ist von Hand geändert
-    blockedIps: string[];       // 403 für jeden Dienst, auch für Admin-IPs
-    blockedCountries: string[]; // ISO-Codes, 403 außer für Admin-IPs
+    blockedIps: string[];       // 403 für jeden Dienst
+    blockedCountries: string[]; // ISO-Codes, 403 für jeden Dienst
     rateLimit: { requests: number; period: '10s' | '1m' | '10m' } | null;
   } | null;
   shield: {                     // null: der Block # Schutzregeln ist von Hand geändert
@@ -628,15 +627,14 @@ type Settings = {
 ```
 
 **Der einzige Teil-Patch der ganzen API** — was nicht im Rumpf steht, bleibt
-stehen. Ein Aufruf zum Eintragen einer Adresse soll nicht nebenbei HSTS
+stehen. Ein Aufruf zum Sperren einer Adresse soll nicht nebenbei HSTS
 entfernen.
 
 ```jsonc
-PATCH { "addAdminIps": ["203.0.113.7"] }      // dazu
-PATCH { "removeAdminIps": ["203.0.113.7"] }   // weg
+
 PATCH { "addBlockedIps": ["198.51.100.7"] }   // sperren, ebenso removeBlockedIps, addBlockedCountries, removeBlockedCountries
 PATCH { "shield": { "addFreePaths": ["/api/webhook"] } }   // ausnehmen, ebenso addFreeIps
-PATCH { "adminIps": ["10.0.0.0/8"] }          // die ganze Liste ersetzen
+
 PATCH { "httpsLines": ["option forwardfor", …] }
 PATCH { "blockedCountries": ["RU", "CN"] }    // die ganze Liste ersetzen
 PATCH { "blockedIps": ["203.0.113.0/24"] }
@@ -644,7 +642,7 @@ PATCH { "rateLimit": { "requests": 300, "period": "10s" } }
 PATCH { "rateLimit": null }                   // abschalten
 PATCH { "shield": { "guard": { "logins": 10, "scans": 100, "duration": "1h" } } }
 PATCH { "shield": { "lists": ["spamhaus"] } } // die ganze Liste ersetzen
-→ data: { runId, serverId, adminIps, protection }
+→ data: { runId, serverId, protection }
 ```
 
 Ein Land, das die GeoIP-Tabelle nicht kennt, wird mit `400` abgelehnt. Anders
@@ -667,12 +665,9 @@ Ganzes: `{ "guard": { "logins": 10 } }` zählt danach keine fehlenden Seiten meh
 - Wer gerade gesperrt ist, eine Sperre aufheben und die Listen sofort holen gibt es nur in
   der Oberfläche.
 
-`adminIps` zusammen mit `addAdminIps` wird mit `400` abgelehnt statt aufgelöst:
-„setze auf A und nimm B dazu" hat zwei vertretbare Ergebnisse.
-
-Die Liste **lässt sich nicht leeren, solange ein Eintrag darauf zeigt**
-(`lockedServices`). Eine Regel ohne ihre ACL ist für HAProxy „unknown acl", und
-dann wird die ganze Datei abgelehnt — HAProxy stünde beim nächsten Start.
+**Eine gemeinsame Liste der Admin-IPs gab es nur bis 0.11.** `adminIps`,
+`addAdminIps` und `removeAdminIps` enden mit `400`. Wer an ein gesperrtes Ziel darf,
+steht dort in `allowedIps`.
 
 ### `GET /certificates`
 
@@ -784,10 +779,11 @@ Token weg, und auffallen würde es zwei Monate später.
 | `sticky` | Sitzungsbindung über einen Cookie, den HAProxy selbst setzt und vor dem Ziel wieder aus der Anfrage nimmt. Nötig für alles, was Sitzungen im Arbeitsspeicher hält statt in einer gemeinsamen Datenbank; ohne das wird ein Besucher bei jeder Anfrage neu angemeldet. Schließt eine Weiterleitung aus. |
 | `redirect` | Statt `servers`: die Domains werden weitergeleitet. `to` ist eine vollständige Adresse mit Schema (`https://example.com`) ohne Leerzeichen, `#` oder Anführungszeichen — sie steht unverändert in einer Zeile von `haproxy.cfg`. `keepPath: true` hängt Pfad und Query an (`/preise` → `…/preise`), `false` schickt alles auf die Zieladresse selbst. `permanent: true` ist 301, sonst 302. **Zusammen mit `servers`, `routes`, Headern oder `tunnel` wird der Rumpf abgelehnt**: alle setzen ein Backend mit Zielen voraus, und auf die Antwort einer Weiterleitung, die HAProxy selbst erzeugt, wirken Header-Regeln nicht. Ein Zertifikat wird trotzdem ausgestellt. |
 | `routes` | Gleiche Domain, anderer Port (der Fall ist Coolify: Oberfläche 8000, Terminal 6002). `name` wie `id`, `paths` beginnen mit `/` und enthalten kein Leerzeichen, jeder Pfad nur einmal über alle Regeln. `check: true` ist ein reines TCP-`check` ohne HTTP-Prüfung — eine WebSocket-Strecke antwortet auf `GET /` nicht mit 200 und flöge sonst aus dem Betrieb. |
-| `lockedDomains` | Die gesperrten Domains. Ohne weitere Angabe beim Anlegen: nur für die Admin-IPs erreichbar (HTTP 403 für alle anderen), und das setzt voraus, dass Admin-IPs eingetragen sind. Jede muss zum Eintrag gehören — bei `*.kunde.example` zählt auch `intern.kunde.example` dazu. |
-| `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf die Admin-IPs. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |
+| `lockedDomains` | Die gesperrten Domains. Wer hineindarf, sagt eines der drei Felder darunter; beim Anlegen ohne eines davon: `409`. Jede muss zum Eintrag gehören — bei `*.kunde.example` zählt auch `intern.kunde.example` dazu. |
+| `allowedIps` | Die IPs und Netze, von denen die Domains aus `lockedDomains` erreichbar sind, alle anderen bekommen 403. Gilt nur für dieses Ziel. **Fehlt das Feld beim Ändern, bleibt die Liste, wie sie ist.** Neben `lockPassword` oder `lockUsers` zählt es nicht. |
+| `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf Adressen. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |
 | `lockUsers` | Beschränkt die Domains aus `lockedDomains` auf Konten von Strix, genannt mit E-Mail-Adresse oder Kennung. Besucher melden sich unter `/.strix/anmelden` derselben Domain an. Zurück kommen die Kennungen (`lockMode: "users"`). Nicht zusammen mit `lockPassword`. Eine leere Liste nimmt diese Art der Sperre weg, ein fehlendes Feld lässt sie stehen, solange auch `passwordLock` fehlt. Unbekannte Konten: `400`. Programme, die sich nicht im Browser anmelden, kommen nicht durch. |
-| `passwordLock` | Nur beim Ändern von Belang. **Fehlt das Feld, bleibt die Art der Sperre, wie sie ist**: ein Eintrag mit Passwort behält es, einer auf Admin-IPs bleibt dort. Wer GET, ändern, PATCH macht, muss also nichts tun. `"unchanged"` verlangt ausdrücklich, dass das bestehende Passwort bleibt (`409`, wenn keins da ist). `null` stellt auf die Admin-IPs um. Ein Hash oder Cookie-Wert wird nie angenommen. |
+| `passwordLock` | Nur beim Ändern von Belang. **Fehlt das Feld, bleibt die Art der Sperre, wie sie ist**: ein Eintrag mit Passwort behält es, einer auf Adressen bleibt dort. Wer GET, ändern, PATCH macht, muss also nichts tun. `"unchanged"` verlangt ausdrücklich, dass das bestehende Passwort bleibt (`409`, wenn keins da ist). `null` stellt auf Adressen um, dann muss `allowedIps` dabei sein. Ein Hash oder Cookie-Wert wird nie angenommen. |
 | `responseHeaders`, `requestHeaders` | Feste Header an den Besucher bzw. an das Ziel, je `{ name, value }`, höchstens 20 je Richtung. Sie stehen in jedem Backend des Eintrags, auch in denen der Pfad-Regeln. `name`: Buchstaben, Ziffern, Bindestrich, je Richtung nur einmal; Header der Übertragung (`Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade` …) werden abgelehnt. `value`: druckbares ASCII, bis 1024 Zeichen, **wörtlich**: `%[src]` kommt als Text an und wird nicht ausgewertet. Ein Header der Antwort, den die globalen Einstellungen auch setzen, wird von dort überschrieben; einer der Anfrage ersetzt den globalen. Leere Einträge (`name` und `value` leer) fallen weg. |
 | `tunnel` | `true` schreibt `timeout tunnel 1h` in jedes Backend des Eintrags. Ohne das reißen WebSocket, Terminal und Live-Ansicht nach der Zeit aus dem `defaults`-Block ab, üblicherweise nach einer Minute ohne Daten. |
 | `botCheck` | `true`: jeder neue Besucher löst im Browser zuerst eine Rechenaufgabe (docs/schutzregeln.md). Hält alles ohne JavaScript ab, auch gewollte Apps und Schnittstellen. Fehlt das Feld: aus. Bei einer Weiterleitung fällt es weg. Sind experimentelle Funktionen ausgeschaltet, wird es gespeichert, wirkt aber nicht. |

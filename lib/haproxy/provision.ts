@@ -78,7 +78,7 @@ import {
   readGlobalSettingsPatch,
   validateGlobalSettings,
 } from './config';
-import { ADMIN_ACL } from './config';
+import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
 import { ACCESS_MARKER, INHERIT_USERS, syncAccess, usesUserLock } from './user-lock';
 import { accessContext } from '../auth/site-access';
 import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, usesShieldFiles } from './shield';
@@ -906,7 +906,7 @@ async function ensureShieldFiles(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   text: string
 ): Promise<{ ok: boolean; detail: string }> {
-  const shield = parseShield(text, ADMIN_ACL) ?? guessShield(text);
+  const shield = parseShield(text, FORMER_ADMIN_ACL) ?? guessShield(text);
   const { difficulty } = shield;
   try {
     await ensureBlocklists(shield.lists);
@@ -1034,7 +1034,7 @@ export async function refreshBlocklists(server: Server): Promise<'none' | 'uncha
   if (await isReplica()) return 'none';
   const before = await probeProxy(server);
   if (!before.configReadable) return 'none';
-  const { lists } = parseShield(before.raw, ADMIN_ACL) ?? guessShield(before.raw);
+  const { lists } = parseShield(before.raw, FORMER_ADMIN_ACL) ?? guessShield(before.raw);
   if (lists.length === 0) return 'none';
   // Geholt wird vor der Sperre: eine langsame Quelle hält sonst jeden Vorgang auf.
   const results = await Promise.allSettled(lists.map((id) => fetchBlocklist(id)));
@@ -1095,7 +1095,7 @@ export function assertNothingShadowed(before: string, after: string, id: string,
  */
 function assertLockSupported(server: Server, probe: ProxyProbe, input: CreateServiceInput): void {
   // `INHERIT_LOCK` verlangt nichts: steht dort schon eine Passwortsperre, läuft
-  // sie auf dieser Maschine bereits, und sonst bleibt es bei den Admin-IPs.
+  // sie auf dieser Maschine bereits, und sonst bleibt es bei den Adressen.
   const users = Boolean(input.userLock) && input.userLock !== INHERIT_USERS;
   if (users && supportsPasswordLock(probe.version) === false) {
     throw new ApiError(
@@ -1106,7 +1106,7 @@ function assertLockSupported(server: Server, probe: ProxyProbe, input: CreateSer
   if (supportsPasswordLock(probe.version) === false) {
     throw new ApiError(
       msg(
-        'Die Passwortsperre braucht HAProxy 2.4 oder neuer. Hier läuft {version}. Die Sperre auf Admin-IPs geht dort weiterhin.',
+        'Die Passwortsperre braucht HAProxy 2.4 oder neuer. Hier läuft {version}. Die Sperre auf Adressen geht dort weiterhin.',
         { version: String(probe.version) }
       )
     );
@@ -1190,6 +1190,8 @@ async function stageAndCheck(
   // Die Bot-Prüfung eines Ziels braucht die Rechnung im Frontend, und die Listen
   // und die Seite müssen vor der Prüfung liegen: `haproxy -c` lädt sie.
   text = syncShield(text, await shieldContext());
+  // Danach: die Schutzregeln lesen aus der alten Liste noch, wen sie ausnahmen.
+  text = settleAdminIps(text);
   if (usesShieldFiles(text)) {
     const shield = await ensureShieldFiles(ssh, text);
     if (!shield.ok) return shield;

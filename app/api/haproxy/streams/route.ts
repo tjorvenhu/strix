@@ -17,7 +17,7 @@ import { getSettings } from '@/lib/settings';
  *
  * Eine eigene Route und kein Zweig in `/api/haproxy/services`, weil es eine
  * andere Sorte Eintrag ist: keine Domain, kein Zertifikat, kein DNS, keine
- * Sperre über die Admin-IPs — dafür ein Port, der auf der Maschine frei sein
+ * Sperre über Benutzer oder Passwort — dafür ein Port, der auf der Maschine frei sein
  * muss. Ein gemeinsamer Handler wäre an jeder dieser Stellen ein `if`.
  *
  * GELESEN werden sie dagegen zusammen mit den Diensten (`/api/haproxy/services`

@@ -402,7 +402,7 @@ function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null })
           ? t('Die Sperre gilt für das ganze Netz {name} und wird ganz aufgehoben.', { name })
           : t('Alle Websites sind von dort wieder erreichbar.')
         : country
-          ? t('Alle Besucher aus diesem Land bekommen 403, auf jeder Website. Admin-IPs kommen weiter durch.')
+          ? t('Alle Besucher aus diesem Land bekommen 403, auf jeder Website.')
           : t('Diese Adresse bekommt 403, auf jeder Website. Aufheben geht jederzeit hier oder unter Zugriff.'),
       confirmLabel: blocked ? t('Zulassen') : t('Zugriff sperren'),
       variant: 'warning',

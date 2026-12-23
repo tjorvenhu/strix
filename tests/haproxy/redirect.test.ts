@@ -27,7 +27,7 @@ const de = (message: Message | null) => (message ? germanText(message) : message
 
 const CONFIG = `frontend https_in
     bind :443 ssl crt /etc/haproxy/certs/
-    acl admin_ips src 10.0.0.1
+
 
 # END AUTO INTERN SERVICES
 
@@ -93,7 +93,7 @@ describe('Weiterleitung statt Backend', () => {
     // Die Sperre hängt an der Host-ACL im Frontend und nicht am Backend. Eine
     // Weiterleitung ist dort nichts Besonderes — genau deshalb steht die Regel
     // im Backend und nicht als eigene Frontend-Zeile.
-    const next = addService(CONFIG, { ...INPUT, lockedDomains: INPUT.domains });
+    const next = addService(CONFIG, { ...INPUT, lockedDomains: INPUT.domains, allowedIps: ['10.0.0.1'] });
     const service = find(next, 'altdomain');
     expect(service.lockedDomains).toEqual(INPUT.domains);
     expect(service.redirect?.to).toBe('https://example.org');

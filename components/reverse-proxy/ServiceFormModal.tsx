@@ -14,6 +14,7 @@ import { errorText } from '@/components/errorText';
 import { suggestPassword } from '@/components/suggestPassword';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import IpAllowList from '@/components/IpAllowList';
 import {
   HAPROXY_BALANCE,
   BALANCE_LABELS,
@@ -133,12 +134,11 @@ const FORM_TABS: FormStep<FormTab>[] = [
 const ACCESS_LABELS: Record<Access, string> = {
   open: msgid('Offen'),
   users: msgid('Benutzer'),
-  ip: msgid('Nur Admin-IPs'),
+  ip: msgid('Adressen'),
   password: msgid('Passwort'),
 };
 
-/** Ab so vielen Adressen steht im Formular nur noch ihre Anzahl. */
-const ADMIN_IPS_SHOWN = 4;
+
 
 
 interface Props {
@@ -223,7 +223,7 @@ export default function ServiceFormModal({
   /** Ausgeschaltet zeigt der Dialog die Schutzregeln nur, wenn das Ziel sie noch trägt. */
   const experimental = session.features?.experimental === true;
   const { notify } = useToast();
-  const { t, plural, rich } = useT();
+  const { t, rich } = useT();
 
   /**
    * Welches Formular gilt.
@@ -363,7 +363,7 @@ export default function ServiceFormModal({
   /** Der Name, gegen den das Zertifikat der Ziele geprüft wird. Leer: die Domain der Anfrage. */
   const [backendVerifyHost, setBackendVerifyHost] = useState(source?.backendVerifyHost ?? '');
   /**
-   * Der Zugriff: offen, nur für die Admin-IPs oder mit Passwort.
+   * Der Zugriff: offen, für Benutzer, für bestimmte Adressen oder mit Passwort.
    *
    * Eine Art je Eintrag und nicht je Domain: es gibt in der Datei eine ACL der
    * gesperrten Domains, und an ihr hängt entweder die eine Regel oder die
@@ -399,11 +399,15 @@ export default function ServiceFormModal({
   const [lockPassword, setLockPassword] = useState('');
   /** Wer hineindarf, bei der Sperre auf Benutzer. */
   const [lockUsers, setLockUsers] = useState<string[]>(source?.userLock?.users ?? []);
+  /** Von wo man hineindarf, bei der Sperre auf Adressen. Vorschlag: die eigene. */
+  const clientIp = proxies.find((p) => p.$id === serverId)?.clientIp ?? null;
+  const [allowedIps, setAllowedIps] = useState<string[]>(
+    source?.allowedIps.length ? source.allowedIps : clientIp ? [clientIp] : []
+  );
   /** Ob der Eintrag schon ein Passwort hat, das stehen bleiben kann. */
   const hasStoredPassword = !!edit?.service.passwordLock;
 
-  /** Die Adressliste steht je Frontend genau einmal. */
-  const adminIps = proxies.find((p) => p.$id === serverId)?.adminIps ?? [];
+
   /** `null` (Version unbekannt) sperrt nichts: dann entscheidet der Vorgang. */
   const proxyVersion = proxies.find((p) => p.$id === serverId)?.version ?? null;
   const passwordPossible = supportsPasswordLock(proxyVersion) !== false;
@@ -418,7 +422,7 @@ export default function ServiceFormModal({
   const accessBlocked: Record<Access, boolean> = {
     open: false,
     users: !passwordPossible && access !== 'users',
-    ip: adminIps.length === 0 && access !== 'ip',
+    ip: false,
     password: !passwordPossible && access !== 'password',
   };
 
@@ -450,7 +454,7 @@ export default function ServiceFormModal({
         className="strix-row-mark"
         data-tooltip-pos="left"
         data-tooltip={
-          t(access === 'password' ? 'Mit Passwort gesperrt, siehe Zugriff' : access === 'users' ? 'Nur für ausgewählte Benutzer, siehe Zugriff' : 'Nur für Admin-IPs, siehe Zugriff')
+          t(access === 'password' ? 'Mit Passwort gesperrt, siehe Zugriff' : access === 'users' ? 'Nur für ausgewählte Benutzer, siehe Zugriff' : 'Nur für bestimmte Adressen, siehe Zugriff')
         }
       >
         <Lock size={15} />
@@ -510,6 +514,7 @@ export default function ServiceFormModal({
         : lockedDomains.filter((locked) => lockChoices.includes(locked));
   const lockingByUsers = access === 'users' && effectiveLocked.length > 0;
   const lockingByPassword = access === 'password' && effectiveLocked.length > 0;
+  const lockingByIp = access === 'ip' && effectiveLocked.length > 0;
 
   const names = routeNames(routes);
   const input: CreateServiceInput = {
@@ -547,6 +552,7 @@ export default function ServiceFormModal({
     // `lockPassword` daneben mit. Hash und Cookie-Wert entstehen in der Route.
     passwordLock: lockingByPassword ? KEEP_PASSWORD : null,
     userLock: lockingByUsers ? { users: lockUsers, key: '' } : null,
+    ...(lockingByIp ? { allowedIps: allowedIps.map((ip) => ip.trim()).filter(Boolean) } : {}),
     // Eine Weiterleitung hat kein Backend, in dem die Zeilen stünden, und ihr
     // Formular zeigt sie nicht.
     responseHeaders: redirecting ? [] : sentHeaders('response'),
@@ -1767,7 +1773,7 @@ export default function ServiceFormModal({
                         access === 'open'
                           ? 'Jede Adresse kommt durch.'
                           : access === 'ip'
-                            ? 'Nur die Admin-IPs kommen durch, alle anderen bekommen 403.'
+                            ? 'Nur diese Adressen kommen durch, alle anderen bekommen 403.'
                             : access === 'users'
                               ? 'Nur ausgewählte Benutzer kommen hinein, nach der Anmeldung.'
                               : 'Besucher sehen eine Passwortabfrage.'
@@ -1795,16 +1801,7 @@ export default function ServiceFormModal({
                   </div>
                   {/* Warum eine Art nicht zur Wahl steht, steht sichtbar da:
                       ein Tooltip auf einem gesperrten Knopf erscheint nicht. */}
-                  {adminIps.length === 0 && (
-                    <span className="form-hint">
-                      {t(
-                        access === 'ip'
-                          ? 'Es sind keine Admin-IPs hinterlegt. Ohne Adressen kommt niemand hinein.'
-                          : 'Für „Nur Admin-IPs“ sind keine Adressen hinterlegt.'
-                      )}{' '}
-                      <Link href="/zugriff">{t('Zugriff öffnen')}</Link>
-                    </span>
-                  )}
+
                   {!passwordPossible && (
                     <span className="form-hint">
                       {t('Die Passwortsperre braucht HAProxy 2.4 oder neuer. Hier läuft {version}.', {
@@ -1816,23 +1813,14 @@ export default function ServiceFormModal({
 
                 {access === 'users' && <UserPicker selected={lockUsers} onChange={setLockUsers} />}
 
-                {access === 'ip' && adminIps.length > 0 && (
-                  <div className="form-note">
-                    <ShieldCheck size={14} />
-                    <span>
-                      {plural(adminIps.length, {
-                        one: 'Eine Adresse ist hinterlegt',
-                        other: '{count} Adressen sind hinterlegt',
-                      })}
-                      {adminIps.length <= ADMIN_IPS_SHOWN && (
-                        <>
-                          : <code>{adminIps.join(', ')}</code>
-                        </>
-                      )}
-                      . {t('Die Liste gilt für alle Ziele.')}{' '}
-                      <Link href="/zugriff">{t('Zugriff öffnen')}</Link>
-                    </span>
-                  </div>
+                {access === 'ip' && (
+                  <IpAllowList
+                    value={allowedIps}
+                    onChange={setAllowedIps}
+                    heading={false}
+                    emptyHint={t('Einzelne Adressen oder Netze wie 10.0.0.0/8, je Feld eine Angabe.')}
+                    ownIp={clientIp}
+                  />
                 )}
 
                 {access === 'password' && (
