@@ -6,6 +6,7 @@ import {
   detectIpv6,
   diffBaseConfig,
   directiveKey,
+  directiveLabel,
 } from '@/lib/haproxy/base-config-diff';
 import { addScope, addService, applyGlobalSettings, parseGlobalSettings, type CreateServiceInput } from '@/lib/haproxy/config';
 
@@ -195,6 +196,15 @@ describe('applyBaseConfigDrifts', () => {
     const [drift] = diffBaseConfig(old, OPTIONS).drifts;
     const next = applyBaseConfigDrifts(old, OPTIONS, [drift.id]);
     expect(next).toContain('global\n    log stdout format short daemon\n\n    limited-quic\n\n    hard-stop-after 1h\n\n    chroot');
+  });
+
+  it('setzt setcap hinter die Gruppe und nennt Name und Grund', () => {
+    const old = without(BASE, 'setcap cap_net_bind_service');
+    const { drifts } = diffBaseConfig(old, OPTIONS);
+    expect(drifts.map((drift) => [drift.kind, drift.proposed])).toEqual([['missing', 'setcap cap_net_bind_service']]);
+    expect(drifts[0].hint).toBeTruthy();
+    expect(directiveLabel(drifts[0])).toBe('HTTP/3 beim Neuladen');
+    expect(applyBaseConfigDrifts(old, OPTIONS, [drifts[0].id])).toBe(BASE);
   });
 
   it('ersetzt einen anderen Wert an seiner Stelle', () => {

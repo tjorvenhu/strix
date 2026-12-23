@@ -2,7 +2,7 @@
 title: "Referenz-HAProxy-Konfiguration und was Strix bewusst anders macht (base-config.ts, Healthcheck, X-Real-IP)"
 summary: "Eine produktiv bewährte haproxy.cfg ist die Vorgabe für die Standardwerte von Strix. Tabelle der bewussten Abweichungen mit Grund und die Fälle, die als Vorbild gelten. Vor Änderungen an base-config.ts, config.ts oder dem Import lesen."
 tags: ["haproxy","konvention","reverse-proxy","referenz","entscheidung"]
-updated: "2026-12-22T16:17:07.280Z"
+updated: "2026-12-23T09:45:33.599Z"
 ---
 
 # Referenz-Konfiguration
@@ -20,6 +20,7 @@ Entscheidung des Nutzers (November 2026): eine produktiv betriebene, ausgearbeit
 | `default-server init-addr last,libc,none` | fehlt | in `defaults` | Sonst startet HAProxy nicht, wenn ein einziger Zielname nicht auflösbar ist, und alle Ziele fehlen. `unresolved.ts` lädt neu, sobald der Name wieder da ist. Kein `resolvers`: der kennt `/etc/hosts` nicht. |
 | `timeout tunnel 1h`, `timeout client-fin 30s` | nur je Backend bzw. fehlt | in `defaults` | WebSockets trennt HAProxy sonst nach 50 s Stille. |
 | `hard-stop-after 1h` | fehlt | in `global` | Strix lädt bei jeder Änderung neu, ein offener WebSocket hielte jeden alten Prozess am Leben. |
+| `setcap cap_net_bind_service` | fehlt | in `global` | Im Host-Netz reißt sonst jedes Neuladen die HTTP/3-Verbindungen ab. Einzelheiten im Eintrag „HTTP/3 reißt beim Neuladen von HAProxy ab“. |
 | `option redispatch` | fehlt | in `defaults` | Bei Ausfall eines Servers geht die Anfrage an den nächsten. |
 | `prefer-client-ciphers` | fehlt | in `ssl-default-bind-options` | Alle angebotenen Verfahren sind stark, das schnellste kennt der Client. |
 | `http-check expect status` | `200-399` | `200-499` | 401, 403 und 404 heißen: das Ziel lebt. Eine Anwendung mit Anmeldung auf `/` bekam sonst 503. Die alte Zeile wird weiter gelesen und beim nächsten Speichern ersetzt. |

@@ -3070,6 +3070,15 @@ prüfen. Eine Warnung zählt dabei als Fehler.
   nach 50 Sekunden Stille.
 - **`hard-stop-after 1h`**: nach jedem Neuladen lebt der alte Prozess, bis seine letzte
   Verbindung zu ist. Strix lädt bei jeder Änderung neu.
+- **`setcap cap_net_bind_service`**: HAProxy öffnet für jede HTTP/3-Verbindung einen eigenen
+  Socket auf Port 443, und zwar erst, wenn es schon als Benutzer `haproxy` läuft. Im Netz des
+  Hosts darf der das nicht (`net.ipv4.ip_unprivileged_port_start` ist dort 1024, in einem
+  Docker-Netz 0). Dann teilen sich alle Verbindungen den Socket des Listeners, nach einem
+  Neuladen bekommt der neue Prozess ihre Pakete, und Besucher über HTTP/3 hängen rund zehn
+  Sekunden. Gemessen mit 3.4.9 und der Grenze 1024: ohne die Zeile brach jede laufende
+  HTTP/3-Anfrage ab, mit ihr keine. HAProxy kennt die Zeile in 2.8 und neuer, 2.6 lehnt sie ab.
+  Hat der Container das Recht selbst nicht (`cap_drop`), startet der Prozess nicht, obwohl
+  `haproxy -c` die Datei annimmt.
 - **`http-check expect status 200-499`**: auch 401, 403 und 404 heißt, das Ziel lebt. Bis 0.6
   stand dort `200-399`, und eine Anwendung mit Anmeldung auf `/` bekam 503. Die alte Zeile
   wird weiter gelesen und beim nächsten Speichern des Ziels ersetzt.

@@ -767,6 +767,9 @@ export const proxyServer: Dictionary = {
   'Fällt ein Server einer Lastverteilung aus, geht die Anfrage an den nächsten.': 'If a server of a load balancer fails, the request goes to the next one.',
   'Lässt sich der Name eines Ziels beim Start nicht auflösen, fehlt nur dieses Ziel. Ohne die Zeile startet HAProxy gar nicht.':
     'If the name of a target cannot be resolved at startup, only this target is missing. Without this line HAProxy does not start at all.',
+  'HTTP/3 beim Neuladen': 'HTTP/3 during a reload',
+  'HAProxy darf Port 443 auch ohne die Rechte von root öffnen. Nur dann bleiben Verbindungen über HTTP/3 bestehen, wenn HAProxy nach einer Änderung neu lädt. Andere Rechte bekommt es damit nicht.':
+    'HAProxy may open port 443 without root privileges. Only then do HTTP/3 connections survive when HAProxy reloads after a change. It gains no other privileges.',
   'Beendet den alten Prozess spätestens nach dieser Zeit. Sonst hält ihn eine offene Verbindung nach jeder Änderung weiter am Leben.':
     'Ends the old process after this time at the latest. Otherwise an open connection keeps it alive after every change.',
 

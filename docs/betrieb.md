@@ -79,7 +79,9 @@ Desktop nach: HAProxy teilt sich das Netz mit dem Strix-Container.
 
 **HAProxy startet als root** (`user: root` in Compose), um 80 und 443 im Netz
 des Hosts zu binden, und gibt die Rechte danach ab (`user haproxy` in der
-Konfiguration). Im Netz des Hosts greift die Erleichterung nicht, mit der Docker
+Konfiguration). Es behält nur `cap_net_bind_service`, für HTTP/3 (siehe
+[`reverse-proxy.md`](reverse-proxy.md), „Warum die Grundkonfiguration so
+aussieht“). Im Netz des Hosts greift die Erleichterung nicht, mit der Docker
 sonst unprivilegierten Containern niedrige Ports erlaubt.
 
 ## Postgres

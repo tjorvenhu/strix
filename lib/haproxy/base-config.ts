@@ -95,6 +95,9 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '',
     '    user haproxy',
     '    group haproxy',
+    // Im Netz des Hosts darf der Benutzer haproxy Port 443 nicht öffnen. HAProxy braucht für
+    // jede HTTP/3-Verbindung aber einen eigenen Socket darauf, sonst reißt jedes Neuladen sie ab.
+    '    setcap cap_net_bind_service',
     '',
     '    ca-base /etc/ssl/certs',
     '    crt-base /etc/ssl/private',

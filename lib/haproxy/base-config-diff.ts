@@ -165,6 +165,9 @@ const HINTS: Record<string, string> = {
   'stats timeout': msgid('Wie lange eine Verbindung zum Socket ohne Befehl offen bleibt.'),
   user: msgid('HAProxy gibt nach dem Start die Rechte von root ab und läuft als dieser Benutzer und diese Gruppe.'),
   group: msgid('HAProxy gibt nach dem Start die Rechte von root ab und läuft als dieser Benutzer und diese Gruppe.'),
+  setcap: msgid(
+    'HAProxy darf Port 443 auch ohne die Rechte von root öffnen. Nur dann bleiben Verbindungen über HTTP/3 bestehen, wenn HAProxy nach einer Änderung neu lädt. Andere Rechte bekommt es damit nicht.'
+  ),
   'ca-base': msgid('Verzeichnis für relative Pfade zu CAs und Zertifikaten.'),
   'crt-base': msgid('Verzeichnis für relative Pfade zu CAs und Zertifikaten.'),
   'ssl-default-bind-ciphers': msgid('Verfahren für TLS 1.2: nur solche mit Forward Secrecy und AEAD.'),
@@ -201,6 +204,7 @@ const HINTS: Record<string, string> = {
 const LABELS: Record<string, string> = {
   'limited-quic': msgid('HTTP/3 freischalten'),
   chroot: msgid('Abschottung von HAProxy'),
+  setcap: msgid('HTTP/3 beim Neuladen'),
   'ssl-default-bind-ciphers': msgid('Verfahren für TLS 1.2'),
   'ssl-default-bind-ciphersuites': msgid('Verfahren für TLS 1.3'),
   'ssl-default-bind-options': msgid('Weitere TLS-Angaben'),
