@@ -785,6 +785,7 @@ export const proxyServer: Dictionary = {
   'Empfehlungen übernehmen?': 'Apply recommendations?',
   'Unvollständig': 'Incomplete',
   'Fehlt:': 'Missing:',
+  'Zu dieser Anfrage gibt es keine Antwort.': 'There is no answer for this request.',
   /* ── Werte der Grundkonfiguration (`lib/haproxy/base-settings.ts`) ── */
   'Die Grundkonfiguration konnte nicht geladen werden.': 'The base configuration could not be loaded.',
   'Sekunden': 'seconds',

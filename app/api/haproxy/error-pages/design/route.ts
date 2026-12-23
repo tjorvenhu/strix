@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { logAudit, getClientIP } from '@/lib/audit';
@@ -142,7 +143,7 @@ export async function GET() {
   }
 }
 
-export async function PUT(request: Request) {
+export const PUT = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -166,10 +167,10 @@ export async function PUT(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /** Zurück auf das Design von Strix: Farben, Logo und jeder Text. */
-export async function DELETE(request: Request) {
+export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -182,4 +183,4 @@ export async function DELETE(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

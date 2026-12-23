@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
@@ -32,7 +33,7 @@ export async function GET() {
 }
 
 /** Die Fehlerdateien und die Seiten der Passwortabfrage neu schreiben, im gespeicherten Design. */
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -43,4 +44,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

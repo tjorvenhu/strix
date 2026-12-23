@@ -1,10 +1,11 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { getClientIP } from '@/lib/audit';
 import { handleError, jsonBody, ok } from '@/lib/api';
 import { releaseShieldHits } from '@/lib/haproxy/shield-actions';
 
 /** Eine gesperrte Adresse freigeben, ohne `address` alle. */
-export async function DELETE(request: Request) {
+export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -18,4 +19,4 @@ export async function DELETE(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

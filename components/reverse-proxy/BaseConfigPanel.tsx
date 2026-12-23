@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
-import { answerLost, errorText } from '@/components/errorText';
+import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
@@ -41,40 +41,19 @@ export default function BaseConfigPanel() {
   /** Was gerade übernommen wird, als IDs der Abweichungen. */
   const [applying, setApplying] = useState<readonly string[]>([]);
 
-  const load = useCallback(async (): Promise<BaseConfigRow | null> => {
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch('/api/haproxy/base-config');
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
-      const next = (data.data as BaseConfigRow[])[0] ?? null;
-      setRow(next);
+      setRow((data.data as BaseConfigRow[])[0] ?? null);
       setLoadFailed(false);
-      return next;
     } catch {
       setLoadFailed(true);
-      return null;
     }
   }, [apiFetch]);
 
-  /**
-   * Nach einem Fehlschlag gilt, was in der Datei steht. Strix lädt den HAProxy neu, über den diese
-   * Anfrage läuft: reißt die Verbindung dabei ab, ist die Änderung trotzdem durch. Der Browser
-   * schickt die Anfrage dann oft von selbst noch einmal, und die zweite scheitert, weil nichts mehr
-   * zu tun ist. Kam gar keine Antwort, kann die Änderung noch laufen: dann ein paar Sekunden warten.
-   */
-  const settled = useCallback(
-    async (err: unknown, done: (now: BaseConfigRow) => boolean): Promise<boolean> => {
-      for (let left = answerLost(err) ? 8 : 1; left > 0; left--) {
-        const now = await load();
-        if (now?.diff && done(now)) return true;
-        if (left > 1) await new Promise((resolve) => setTimeout(resolve, 1000));
-      }
-      return false;
-    },
-    [load]
-  );
-
-  useMountedLoad(useCallback(async () => void (await load()), [load]));
+  useMountedLoad(load);
 
   /* Der Link auf der Übersicht zielt auf `#grundkonfiguration`. Die Karten
      darüber laden später und schieben diese nach unten, der Sprung des Browsers
@@ -131,14 +110,8 @@ export default function BaseConfigPanel() {
             }
       );
     } catch (err) {
-      // Nach dem Vorschlag und nicht nach der ID: hätte jemand inzwischen einen anderen Wert gesetzt, hieße sie anders.
-      const wanted = target.diff?.drifts.filter((drift) => ids.includes(drift.id)) ?? [];
-      const open = (now: BaseConfigRow) =>
-        wanted.some((want) => now.diff?.drifts.some((drift) => drift.section === want.section && drift.proposed === want.proposed));
-      if (await settled(err, (now) => !open(now))) {
-        notify({ variant: 'success', title: t('Grundkonfiguration'), message: t('Übernommen, geprüft und HAProxy neu geladen.') });
-        return;
-      }
+      // Die Liste könnte von vorhin sein, dann stimmt sie danach wieder.
+      void load();
       notify({
         variant: 'error',
         title: t('Übernehmen fehlgeschlagen'),
@@ -162,7 +135,7 @@ export default function BaseConfigPanel() {
 
   return (
     <div id="grundkonfiguration" ref={card}>
-      <BaseSettingsCard row={row} applying={applying} onApply={(ids) => void apply(row, ids)} onSaved={setRow} settled={settled} />
+      <BaseSettingsCard row={row} applying={applying} onApply={(ids) => void apply(row, ids)} onSaved={setRow} />
 
       {diff.missingSections.length > 0 && (
         <div className="alert alert-warning sys-block">

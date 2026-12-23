@@ -129,7 +129,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 - **Ehrliche Nullwerte.** `updateAvailable: null` heißt unbekannt, nicht
   „aktuell". Eine leere `ss`-Ausgabe heißt unbekannt, nicht „alle Ports frei".
 - **Routen:** `requireCsrf` → `requireSession` → Logik → `logAudit` → `ok()`,
-  alles in `try/catch` mit `handleError(err)`. Die Routen unter
+  alles in `try/catch` mit `handleError(err)`. Kann eine Route HAProxy neu
+  laden, steht `onlyOnce` darum (`lib/answers.ts`). Die Routen unter
   `app/api/internal/` nehmen statt der Sitzung ein Token (`requireServiceToken`).
   Was Oberfläche, interne API und MCP gemeinsam können, steht als Funktion in
   `lib/` (sie schreibt auch das Audit) und wird nicht in eine Route kopiert.

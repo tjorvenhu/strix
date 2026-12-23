@@ -27,7 +27,7 @@ function routeFiles(dir: string, out: string[] = []): string[] {
 }
 
 /** Die Handler, bei denen ein Aufruf etwas hinterlässt. */
-const WRITE_HANDLER = /export\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\s*\(/;
+const WRITE_HANDLER = /export\s+(?:async\s+function|const)\s+(POST|PUT|PATCH|DELETE)\b/;
 
 function writes(file: string): boolean {
   return WRITE_HANDLER.test(readFileSync(file, 'utf8'));

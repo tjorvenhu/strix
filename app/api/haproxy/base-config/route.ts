@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
@@ -26,7 +27,7 @@ export async function GET() {
 }
 
 /** Die ausgewählten Abweichungen übernehmen (`ids` aus dem Abgleich). */
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -37,10 +38,10 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /** Einzelne Werte anpassen (`values`, Fristen in Sekunden). */
-export async function PATCH(request: Request) {
+export const PATCH = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -51,4 +52,4 @@ export async function PATCH(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

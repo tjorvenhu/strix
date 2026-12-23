@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { logAudit, getClientIP } from '@/lib/audit';
@@ -118,7 +119,7 @@ export async function GET() {
   }
 }
 
-export async function PATCH(request: Request) {
+export const PATCH = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -151,4 +152,4 @@ export async function PATCH(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

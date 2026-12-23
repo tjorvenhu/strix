@@ -1866,10 +1866,14 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   Rest steht darunter mit einem Namen in Worten (`LABELS` in `base-config-diff.ts`). Zwei Karten nannten
   dieselbe fehlende Frist zweimal, oben als „Angepasst“. „Alle fehlenden übernehmen“ nimmt auch Zeilen mit,
   denen nur ein Teil fehlt (`additions`), ein eigener Wert bleibt stehen.
-- **Ein Fehlschlag wird an der Datei geprüft, bevor ihn jemand liest** (`settled` in `BaseConfigPanel.tsx`).
-  Die Anfrage läuft durch den HAProxy, den sie neu lädt. Reißt die Verbindung dabei ab, schickt der Browser
-  sie von selbst noch einmal, und die Wiederholung bekommt 409, weil schon alles dasteht: gelesen wurde
-  „fehlgeschlagen“, obwohl jeder Wert gesetzt war. Steht `timeout tunnel` in
+- **Eine schreibende Anfrage geschieht einmal, und ihre Antwort geht nicht verloren** (`onlyOnce` in
+  `lib/answers.ts`, `fetchOnce` in `ui/tool/lostAnswer.ts`). Sie läuft durch den HAProxy, den sie neu
+  lädt. Riss die Verbindung dabei ab, schickte der Browser sie von selbst noch einmal, und zu lesen war
+  „fehlgeschlagen“ (409), obwohl alles gesetzt war. Jede Anfrage trägt deshalb eine Kennung: die
+  Wiederholung bekommt die Antwort der ersten, eine verlorene holt der Browser unter
+  `/api/answers/<kennung>` ab. Das gilt für alle schreibenden Routen unter `/api/haproxy`, für die
+  Darstellung und den Neustart von HAProxy (`tests/security/answers.test.ts`). Eine neue Route dort
+  schreibt `export const POST = onlyOnce(async (request) => …)`. Steht `timeout tunnel` in
   `defaults`, gibt es „Lange Verbindungen“ im Dialog eines Ziels nicht.
 - **Wer `base-config.ts` ändert**, schreibt zur neuen Zeile eine Begründung in
   `HINTS` (`base-config-diff.ts`) und prüft, ob `directiveKey` sie als

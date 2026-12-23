@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { bytesToBase64, defaultPageDesign, PAGE_MAX_BYTES } from '@/lib/haproxy/page-design';
+import { handlers } from '../helpers/route-handlers';
 
 /**
  * Die Routen der Fehlerseiten: `/api/haproxy/error-pages` (Dateien) und
@@ -13,14 +14,6 @@ import { bytesToBase64, defaultPageDesign, PAGE_MAX_BYTES } from '@/lib/haproxy/
  */
 
 const ROUTES = ['app/api/haproxy/error-pages/route.ts', 'app/api/haproxy/error-pages/design/route.ts'];
-
-function handlers(source: string): { method: string; body: string }[] {
-  const starts = [...source.matchAll(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\s*\(/g)];
-  return starts.map((match, index) => ({
-    method: match[1],
-    body: source.slice(match.index, starts[index + 1]?.index ?? source.length),
-  }));
-}
 
 const CASES = ROUTES.flatMap((file) => handlers(readFileSync(file, 'utf8')).map((handler) => ({ file, ...handler })));
 

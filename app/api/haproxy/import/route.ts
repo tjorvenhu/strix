@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
@@ -35,7 +36,7 @@ import { LOCAL_SERVER_ID } from '@/lib/helpers';
  * Die Prüfung rechnet zweimal: in der Sprache der Anfrage für eine Meldung,
  * auf Deutsch für das, was der Lauf speichert (Titel der Einträge).
  */
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -160,4 +161,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

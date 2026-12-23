@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
@@ -31,7 +32,7 @@ export async function GET() {
  * austauschen (`replace: true`). Synchron: neu geladen wird nur, wenn ein Ziel
  * die Datei schon benutzt.
  */
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -43,10 +44,10 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /** Eine Zertifizierungsstelle entfernen: `?name=`. Nur, solange kein Ziel sie benutzt. */
-export async function DELETE(request: Request) {
+export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -60,4 +61,4 @@ export async function DELETE(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

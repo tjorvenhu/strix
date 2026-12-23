@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { getClientIP } from '@/lib/audit';
@@ -45,7 +46,7 @@ interface DeleteBody {
  * Wie beim Anlegen antwortet die Route mit der Lauf-ID und nicht mit dem
  * Ergebnis: der Vorgang läuft abgekoppelt weiter (lib/haproxy/runner.ts).
  */
-export async function PATCH(request: Request, { params }: Params) {
+export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -105,7 +106,7 @@ export async function PATCH(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /**
  * Ein Ziel entfernen.
@@ -116,7 +117,7 @@ export async function PATCH(request: Request, { params }: Params) {
  *
  * Der Rumpf geht per DELETE mit Body statt als Query-Parameter.
  */
-export async function DELETE(request: Request, { params }: Params) {
+export const DELETE = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -154,4 +155,4 @@ export async function DELETE(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

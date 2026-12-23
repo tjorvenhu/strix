@@ -1,10 +1,11 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { getClientIP } from '@/lib/audit';
 import { handleError, ok } from '@/lib/api';
 import { refreshShieldLists } from '@/lib/haproxy/shield-actions';
 
 /** Die eingeschalteten Sperrlisten jetzt holen, statt auf den täglichen Lauf zu warten. */
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -12,4 +13,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

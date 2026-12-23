@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { getClientIP } from '@/lib/audit';
 import { handleError, jsonBody, ok } from '@/lib/api';
@@ -15,7 +16,7 @@ export async function GET() {
 }
 
 /** Ändert nur die Schutzregeln. Geschrieben wird als Vorgang, die Antwort nennt seine Kennung. */
-export async function PATCH(request: Request) {
+export const PATCH = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -29,4 +30,4 @@ export async function PATCH(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

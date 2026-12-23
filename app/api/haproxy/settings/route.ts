@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
@@ -108,7 +109,7 @@ export async function GET(request: Request) {
  * mit der Lauf-ID: geprüft und eingesetzt wird abgekoppelt, sichtbar in der
  * Pille unten rechts.
  */
-export async function PATCH(request: Request) {
+export const PATCH = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -149,4 +150,4 @@ export async function PATCH(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { getClientIP } from '@/lib/audit';
@@ -27,7 +28,7 @@ interface Params {
  * und bei einer durchgereichten Datenbankverbindung heißt das abgebrochene
  * Sitzungen und nicht eine langsame Seite.
  */
-export async function PATCH(request: Request, { params }: Params) {
+export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -62,7 +63,7 @@ export async function PATCH(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /**
  * Eine TCP-Weiterleitung entfernen.
@@ -71,7 +72,7 @@ export async function PATCH(request: Request, { params }: Params) {
  * es gibt kein Dokument. `serverId` im Rumpf ist freiwillig: ohne sie gilt
  * dieser Server.
  */
-export async function DELETE(request: Request, { params }: Params) {
+export const DELETE = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -104,4 +105,4 @@ export async function DELETE(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

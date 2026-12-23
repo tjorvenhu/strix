@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
+import { handlers } from '../helpers/route-handlers';
 
 /**
  * Die Routen des Protokolls unter `/api/audit/**` und sein Abruf über die
@@ -22,14 +23,6 @@ function files(dir: string, match: (name: string) => boolean, out: string[] = []
     else if (match(entry)) out.push(path);
   }
   return out;
-}
-
-function handlers(source: string): { method: string; body: string }[] {
-  const starts = [...source.matchAll(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\s*\(/g)];
-  return starts.map((match, index) => ({
-    method: match[1],
-    body: source.slice(match.index, starts[index + 1]?.index ?? source.length),
-  }));
 }
 
 const ROUTES = files(DIR, (name) => name === 'route.ts');

@@ -48,15 +48,12 @@ export default function BaseSettingsCard({
   applying,
   onApply,
   onSaved,
-  settled,
 }: {
   row: BaseConfigRow;
   /** Was gerade übernommen wird, als IDs. */
   applying: readonly string[];
   onApply: (ids: string[]) => void;
   onSaved: (row: BaseConfigRow) => void;
-  /** Nach einem Fehlschlag: liest den Stand neu und sagt, ob die Änderung trotzdem dasteht. */
-  settled: (err: unknown, done: (now: BaseConfigRow) => boolean) => Promise<boolean>;
 }) {
   const { apiFetch } = useApp();
   const { notify } = useToast();
@@ -137,12 +134,6 @@ export default function BaseSettingsCard({
       setDrafts(null);
       notify({ variant: 'success', title: t('Grundkonfiguration'), message: t('Gespeichert. Die Werte gelten ab sofort für alle Ziele.') });
     } catch (err) {
-      const wanted = changed.map((setting) => ({ key: setting.key, value: nextOf(setting) }));
-      if (await settled(err, (now) => wanted.every(({ key, value }) => now.settings.find((entry) => entry.key === key)?.value === value))) {
-        setDrafts(null);
-        notify({ variant: 'success', title: t('Grundkonfiguration'), message: t('Gespeichert. Die Werte gelten ab sofort für alle Ziele.') });
-        return;
-      }
       notify({
         variant: 'error',
         title: t('Speichern fehlgeschlagen'),

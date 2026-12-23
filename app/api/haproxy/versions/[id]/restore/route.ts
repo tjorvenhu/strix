@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { ok, handleError } from '@/lib/api';
 import { getClientIP } from '@/lib/audit';
@@ -9,7 +10,7 @@ type Params = { params: Promise<{ id: string }> };
  * Eine Fassung zurückholen. Antwortet mit der Lauf-ID wie jeder Vorgang am
  * Reverse-Proxy. Das Audit schreibt der Lauf (`startHaproxyRun`).
  */
-export async function POST(request: Request, { params }: Params) {
+export const POST = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -18,4 +19,4 @@ export async function POST(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

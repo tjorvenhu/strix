@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
@@ -24,7 +25,7 @@ import { findDnsProvider } from '@/lib/haproxy/dns-credentials';
  * die die Maschine danach kennt: das ist der Rückabgleich und zugleich das
  * einzige, was die Oberfläche über den Zustand sagen darf.
  */
-export async function PUT(request: Request) {
+export const PUT = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -71,7 +72,7 @@ export async function PUT(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /**
  * Die Zugangsdaten eines Anbieters entfernen.
@@ -81,7 +82,7 @@ export async function PUT(request: Request) {
  * weil das Formular den Token gar nicht anzeigen kann — leer heißt dort
  * „unverändert" und nicht „weg".
  */
-export async function DELETE(request: Request) {
+export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -110,4 +111,4 @@ export async function DELETE(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

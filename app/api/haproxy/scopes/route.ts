@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
@@ -57,7 +58,7 @@ async function run(
   return ok({ runs });
 }
 
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const body = await jsonBody<{ name?: string }>(request);
@@ -71,9 +72,9 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
-export async function DELETE(request: Request) {
+export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const body = await jsonBody<{ name?: string }>(request);
@@ -84,4 +85,4 @@ export async function DELETE(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

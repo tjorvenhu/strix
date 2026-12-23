@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
@@ -155,7 +156,7 @@ export async function GET() {
  * Dateiname). Synchron: der Schlüssel geht aus der Anfrage über stdin in die
  * Datei und steht nie in einer Zeile der Datenbank, auch nicht in einem Lauf.
  */
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -202,14 +203,14 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /**
  * Ein Zertifikat entfernen: `?file=` ein hochgeladenes, `?domain=` eins von
  * Strix (seine Hauptdomain). Ob es noch gebraucht wird, prüft
  * `provision.ts` im Lock, nicht die Seite (`removeCertificate`).
  */
-export async function DELETE(request: Request) {
+export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -223,4 +224,4 @@ export async function DELETE(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

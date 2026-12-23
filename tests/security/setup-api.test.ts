@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
+import { handlers } from '../helpers/route-handlers';
 
 /**
  * Die Routen der Einrichtung unter `/api/setup/**`.
@@ -26,14 +27,6 @@ function routeFiles(dir: string, out: string[] = []): string[] {
 const STEP_ROUTES = routeFiles(SETUP_DIR).filter((file) => file !== join(SETUP_DIR, 'route.ts'));
 
 /** Der Rumpf eines Handlers: von seiner Kopfzeile bis zum nächsten Export. */
-function handlers(source: string): { method: string; body: string }[] {
-  const starts = [...source.matchAll(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\s*\(/g)];
-  return starts.map((match, index) => ({
-    method: match[1],
-    body: source.slice(match.index, starts[index + 1]?.index ?? source.length),
-  }));
-}
-
 describe('jede Route der Einrichtung verlangt eine Anmeldung', () => {
   it('findet die Routen, damit ein kaputter Pfad die Suite nicht grün macht', () => {
     expect(STEP_ROUTES.length).toBeGreaterThanOrEqual(5);

@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { getClientIP } from '@/lib/audit';
 import { ApiError, handleError, jsonBody, ok } from '@/lib/api';
@@ -5,7 +6,7 @@ import { msg } from '@/lib/i18n';
 import { patchProxySettings } from '@/lib/haproxy/api-actions';
 
 /** Einen Pfad oder eine Adresse von den Schutzregeln ausnehmen, zu dem dazu, was schon dasteht. */
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -17,4 +18,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

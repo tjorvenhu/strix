@@ -9,6 +9,7 @@ import { ExitLayer } from "./ExitLayer"
 import { FlowLayer } from "./FlowLayer"
 import { FoldLayer } from "./FoldLayer"
 import { HeadLayer } from "./HeadLayer"
+import { fetchOnce } from "./lostAnswer"
 import { dropWarm, pageOpened, rememberRequest, takeWarm, warmPage } from "./warmRequests"
 import { useT } from "@/lib/i18n/react"
 
@@ -112,7 +113,7 @@ export function ToolShell<S extends ToolSession>({
       }
       const headers = new Headers(init?.headers)
       if (csrfToken) headers.set("X-CSRF-Token", csrfToken)
-      const res = await fetch(url, { ...init, headers })
+      const res = reading ? await fetch(url, { ...init, headers }) : await fetchOnce(url, { ...init, headers })
       // Jede Route antwortet mit JSON. Eine HTML-Seite mit 403 kommt von
       // HAProxy davor, meist von einer Schutzregel. Ohne das
       // hier stand auf jeder Seite nur „Unbekannter Fehler.“

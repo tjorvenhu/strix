@@ -1,3 +1,4 @@
+import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { getClientIP } from '@/lib/audit';
 import { ApiError, handleError, jsonBody, ok } from '@/lib/api';
@@ -8,7 +9,7 @@ import { patchProxySettings } from '@/lib/haproxy/api-actions';
  * Eine Adresse oder ein Land sperren oder wieder freigeben, ohne die übrige Liste zu
  * kennen. Dieselben Prüfungen wie unter „Zugriff“: niemand sperrt sich damit selbst aus.
  */
-export async function POST(request: Request) {
+export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
@@ -25,4 +26,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
