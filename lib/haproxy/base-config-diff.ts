@@ -26,7 +26,7 @@
  *  - Eine vorhandene `errorfile`-Zeile mit anderer Datei: ein 503, der die
  *    Seite der 404 zeigt, ist ein verbreiteter Griff (`error-pages.ts`).
  *  - Alles zwischen `# BEGIN AUTO …` und `# END AUTO …`. Dort stehen auch alte
- *    Kennungen wie `vsm_lock_…`, die nie umbenannt werden.
+ *    Kennungen wie `alt_lock_…`, die nie umbenannt werden.
  *  - Löschen. Eine Zeile, die es nur in der Datei gibt (etwa `daemon`), ist
  *    meist bewusst gesetzt und erscheint nur als Hinweis.
  *

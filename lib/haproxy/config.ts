@@ -516,6 +516,9 @@ export const BALANCE_HINTS: Record<HaproxyBalance, string> = {
  */
 export const STICKY_COOKIE = 'STRIXSRV';
 
+/** Ein Cookie-Name, wie er in einer Zeile stehen darf, ohne sie zu verändern. */
+const COOKIE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
+
 /**
  * Die Zeile, die die Sitzungsbindung anschaltet.
  *
@@ -527,8 +530,18 @@ export const STICKY_COOKIE = 'STRIXSRV';
  * `httponly secure` — er trägt keine Anwendungsdaten, JavaScript hat dort
  * nichts zu suchen, und alles hinter diesem Proxy läuft über HTTPS.
  */
-export const STICKY_BACKEND_LINE =
-  `cookie ${STICKY_COOKIE} insert indirect nocache httponly secure`;
+export const STICKY_BACKEND_LINE = stickyLine(null);
+
+/** `cookie`: ein Name, der schon in der Datei stand (`HaproxyService.stickyCookie`). */
+export function stickyLine(cookie: string | null | undefined): string {
+  return `cookie ${cookie ?? STICKY_COOKIE} insert indirect nocache httponly secure`;
+}
+
+/** Der Name aus einer Zeile, die sonst Wort für Wort die von Strix ist. */
+function readStickyLine(line: string): string | null {
+  const name = /^cookie (\S+) insert /.exec(line)?.[1];
+  return name && COOKIE_NAME.test(name) && line === stickyLine(name) ? name : null;
+}
 
 /* ── Namensregeln ──
  *
@@ -1166,6 +1179,11 @@ export interface HaproxyService {
    *  <name>` auf jeder server-Zeile). Nur vollständig zählt sie. */
   sticky: boolean;
   /**
+   * Der Name des Cookies der Sitzungsbindung, wenn es nicht der von Strix ist. Er bleibt beim
+   * Speichern stehen: ein anderer löste jede laufende Bindung. Sonst `null`.
+   */
+  stickyCookie: string | null;
+  /**
    * Welche Domains gesperrt sind. Leer heißt: offen. Wie, sagen die drei Felder darunter.
    *
    * EIN Feld statt eines Schalters plus einer Liste: „gesperrt" ist keine
@@ -1311,6 +1329,8 @@ export interface CreateServiceInput {
   /** Sitzungsbindung über einen Cookie. Setzt Ziele voraus und schließt eine
    *  Weiterleitung aus. */
   sticky: boolean;
+  /** Siehe `HaproxyService.stickyCookie`. Kommt aus der Datei, nie aus einem Request-Rumpf. */
+  stickyCookie?: string | null;
   /** Die Domains, die gesperrt sein sollen. Jede muss in `domains` stehen. Ohne
    *  Passwort und ohne Benutzer braucht es dazu `allowedIps`. */
   lockedDomains: string[];
@@ -1876,7 +1896,8 @@ interface ParsedBackend {
    *  Allow-Liste gehört. Sonst `null`, und die Zeile ist ein `extras`. */
   balance: HaproxyBalance | null;
   /** Ob die Cookie-Zeile der Sitzungsbindung dasteht. */
-  stickyLine: boolean;
+  /** Der Name aus der Zeile der Sitzungsbindung. `null`: es steht keine da. */
+  stickyCookie: string | null;
   /** Die server-Zeilen, die eine passende Cookie-Marke tragen. Erst am Ende
    *  ausgewertet: die Bindung zählt nur, wenn ALLE sie tragen UND die Zeile
    *  im Backend dazu dasteht — die Hälfte davon bindet nichts. */
@@ -1989,7 +2010,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
           paused: false,
           redirect: null,
           balance: null,
-          stickyLine: false,
+          stickyCookie: null,
           cookieServerLines: [],
           lockTable: false,
           extras: [],
@@ -2079,9 +2100,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
         return;
       }
 
-      if (line === STICKY_BACKEND_LINE) {
-        if (entry.stickyLine) entry.extras.push(line);
-        else entry.stickyLine = true;
+      const stickyName = readStickyLine(line);
+      if (stickyName) {
+        if (entry.stickyCookie) entry.extras.push(line);
+        else entry.stickyCookie = stickyName;
         return;
       }
       if (HEALTHCHECK_LINE.test(line)) {
@@ -2382,10 +2404,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
      * geschrieben nicht. */
     const ownServers = backend?.servers ?? [];
     const cookieLines = backend?.cookieServerLines ?? [];
-    const stickyLine = backend?.stickyLine ?? false;
-    const sticky = stickyLine && ownServers.length > 0 && cookieLines.length === ownServers.length;
+    const stickyCookie = backend?.stickyCookie ?? null;
+    const sticky = stickyCookie !== null && ownServers.length > 0 && cookieLines.length === ownServers.length;
     if (!sticky) {
-      if (stickyLine) extras.push(STICKY_BACKEND_LINE);
+      if (stickyCookie) extras.push(stickyLine(stickyCookie));
       extras.push(...cookieLines);
     }
 
@@ -2401,7 +2423,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
         ownAddons.length === 0 &&
         checkLines.length === 0 &&
         (backend?.balance ?? null) === null &&
-        !stickyLine);
+        stickyCookie === null);
     if (redirect && !redirectStandsAlone) extras.push(redirectLine(redirect));
 
     // Löschbar nur, wenn die Namen unserem Schema folgen UND weder ACL noch
@@ -2432,6 +2454,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       routes: routes.map(({ extras: _extras, index: _index, addonLines: _addons, ...route }) => route),
       balance: backend?.balance ?? null,
       sticky,
+      stickyCookie: sticky && stickyCookie !== STICKY_COOKIE ? stickyCookie : null,
       lockedDomains,
       passwordLock: lockedDomains.length > 0 ? passwordLock : null,
       userLock: lockedDomains.length > 0 ? (userLock?.lock ?? null) : null,
@@ -2698,7 +2721,7 @@ export function renderBackendBlock(input: CreateServiceInput): string[] {
   const head: string[] = [];
   if (lockTable) head.push(`    ${LOCK_TABLE_LINE}`);
   if (input.balance) head.push(`    balance ${input.balance}`);
-  if (input.sticky) head.push(`    ${STICKY_BACKEND_LINE}`);
+  if (input.sticky) head.push(`    ${stickyLine(input.stickyCookie)}`);
   if (head.length > 0) lines.push(...head, '');
 
   lines.push(...addonBlock(input));
@@ -2998,6 +3021,12 @@ export interface PasswordLock {
   hash: string;
   /** Der Wert des Cookies nach richtiger Eingabe, 64 Hex-Zeichen. */
   token: string;
+  /**
+   * Der Name des Cookies, wenn er nicht `lockCookieFor` ist: bei einer Sperre, die aus einer
+   * übernommenen Konfiguration stammt. Er bleibt, bis es ein neues Passwort gibt. Umbenannt
+   * müsste jeder, der schon durchgelassen ist, das Passwort noch einmal eingeben.
+   */
+  cookie?: string;
 }
 
 /**
@@ -3066,6 +3095,10 @@ export function lockCookieFor(id: string): string {
   return `strix_lock_${id}`;
 }
 
+function cookieOf(id: string, lock: PasswordLock): string {
+  return lock.cookie ?? lockCookieFor(id);
+}
+
 const LOCK_SALT = /^[0-9a-f]{32}$/;
 const LOCK_DIGEST = /^[0-9a-f]{64}$/;
 
@@ -3075,7 +3108,8 @@ export function isValidPasswordLock(lock: PasswordLock): boolean {
     lock !== null &&
     LOCK_SALT.test(String(lock.salt)) &&
     LOCK_DIGEST.test(String(lock.hash)) &&
-    LOCK_DIGEST.test(String(lock.token))
+    LOCK_DIGEST.test(String(lock.token)) &&
+    (lock.cookie === undefined || COOKIE_NAME.test(String(lock.cookie)))
   );
 }
 
@@ -3111,7 +3145,7 @@ export function validateLockPassword(password: string): Message | null {
 
 /** Die ACL, die den Durchlass erkennt. Vergleich auf den ganzen Wert. */
 export function passAclLine(id: string, lock: PasswordLock): string {
-  return `acl ${passAclFor(id)} req.cook(${lockCookieFor(id)}) -m str ${lock.token}`;
+  return `acl ${passAclFor(id)} req.cook(${cookieOf(id, lock)}) -m str ${lock.token}`;
 }
 
 /**
@@ -3138,7 +3172,7 @@ export function passwordLockRules(id: string, target: string, lock: PasswordLock
   const page = (status: number, file: string, condition: string) =>
     `http-request return status ${status} content-type "text/html; charset=utf-8" ` +
     `hdr Cache-Control no-store file ${LOCK_PAGE_DIR}/${file} if ${condition}`;
-  const cookie = `${lockCookieFor(id)}=${lock.token}; Path=/; Max-Age=${LOCK_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`;
+  const cookie = `${cookieOf(id, lock)}=${lock.token}; Path=/; Max-Age=${LOCK_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`;
 
   return [
     `http-request track-sc2 src table ${id} if ${open} METH_POST`,
@@ -3175,11 +3209,17 @@ function readPasswordLock(
 ): PasswordLock | null {
   if (passAclTexts.length !== 1) return null;
   const token = passAclTexts[0].split(/\s+/).pop() ?? '';
+  const cookie = / req\.cook\(([^()]+)\) /.exec(passAclTexts[0])?.[1];
 
   for (const text of ruleTexts) {
     const match = LOCK_UNLOCK_RULE.exec(text);
     if (!match) continue;
-    const lock: PasswordLock = { salt: match[1], hash: match[2], token };
+    const lock: PasswordLock = {
+      salt: match[1],
+      hash: match[2],
+      token,
+      ...(cookie && cookie !== lockCookieFor(id) ? { cookie } : {}),
+    };
     if (!isValidPasswordLock(lock) || passAclTexts[0] !== passAclLine(id, lock)) continue;
     if (passwordLockRules(id, target, lock).every((rule) => ruleTexts.includes(rule))) return lock;
   }
@@ -4624,6 +4664,7 @@ export function replaceService(
   const before = existing?.userLock ?? null;
   // Wer die Adressen nicht nennt, behält sie. Ohne Sperre auf Adressen stehen sie nirgends.
   if (input.allowedIps === undefined && existing?.allowedIps.length) next = { ...next, allowedIps: existing.allowedIps };
+  if (input.sticky && input.stickyCookie === undefined && existing?.stickyCookie) next = { ...next, stickyCookie: existing.stickyCookie };
   // Wer die Art der Sperre ausdrücklich wählt, erbt keine andere.
   if (input.userLock === INHERIT_USERS) {
     next = { ...next, userLock: input.passwordLock === null || input.passwordLock === INHERIT_LOCK ? before : null };
@@ -4668,6 +4709,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     })),
     balance: service.balance,
     sticky: service.sticky,
+    ...(service.stickyCookie ? { stickyCookie: service.stickyCookie } : {}),
     lockedDomains: [...service.lockedDomains],
     passwordLock:
       service.passwordLock !== null && typeof service.passwordLock === 'object'

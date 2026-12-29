@@ -151,6 +151,12 @@ Eintrag unbearbeitbar.
   im Backend und `cookie <servername>` auf **jeder** server-Zeile. Die Zeile
   allein setzt einen Cookie, den niemand einlöst; die Marken allein werden nie
   gesetzt. Was halb dasteht, wird gelesen und nicht neu geschrieben.
+- **Ein fremder Cookie-Name bleibt** (`stickyCookie`). Stimmt die Zeile sonst Wort
+  für Wort, liest Strix sie mit jedem Namen und schreibt sie mit demselben zurück.
+  Umbenennen löste jede laufende Bindung: bei einer Anwendung, die Anmeldungen im
+  Arbeitsspeicher hält, wären alle abgemeldet, und niemand hätte etwas davon. Das
+  Feld steht in jeder Antwort und kommt nie aus einem Request-Rumpf: der Name gehört
+  der Datei (`replaceService`).
 - **Die Marke ist der Servername und nichts Eigenes.** HAProxy schickt den Wert
   aus dem Cookie an den Server, der so heißt. Ein abweichender Wert wäre die
   teure Sorte Fehler: neu geschrieben stünde dort der eigene Name, und alle
@@ -1834,7 +1840,7 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   (`lib/haproxy-log.ts`); eine vorhandene `errorfile`-Zeile mit anderer Datei
   (503 mit der Seite der 404 ist ein verbreiteter Griff); alles zwischen
   `# BEGIN AUTO …` und `# END AUTO …`, also auch alte Kennungen wie
-  `vsm_lock_…`.
+  `alt_lock_…`.
 - **Es wird nichts gelöscht.** Eine Zeile, die es nur in der Datei gibt, ist
   meist bewusst gesetzt und steht als Hinweis da, ohne Knopf. `daemon`
   bekommt eine Begründung: das Abbild startet HAProxy mit `-db`, das hebt die
@@ -1926,6 +1932,11 @@ Wer durchgelassen ist, erreicht das Ziel, als gäbe es die Sperre nicht.
   die das Passwort kennen, tragen denselben Wert, 30 Tage lang
   (`LOCK_COOKIE_MAX_AGE`). Ein neues Passwort meldet damit alle ab. Eine geänderte
   Backend-Adresse tut das nicht, siehe nächster Punkt.
+- **Ein fremder Cookie-Name bleibt** (`PasswordLock.cookie`), wie bei der
+  Sitzungsbindung: sonst müsste nach einer Übernahme jeder das Passwort noch einmal
+  eingeben. Mit dem nächsten neuen Passwort heißt er wie jeder andere, dann gibt es
+  ohnehin jeder neu ein. Der Name des Formularfelds ist dagegen fest (`LOCK_FIELD`),
+  denn ihn nennt auch die Seite, und die schreibt Strix.
 - **Hash und Cookie-Wert gehen nicht an den Browser, und ein Eintrag lässt sich
   trotzdem vollständig zurückschicken.** `/api/haproxy/services` liefert an ihrer
   Stelle `KEEP_PASSWORD` (`withoutLockSecret`), und `replaceService` setzt beim

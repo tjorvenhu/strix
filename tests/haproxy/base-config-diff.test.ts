@@ -150,12 +150,12 @@ describe('diffBaseConfig', () => {
     expect(diffBaseConfig(text, OPTIONS).drifts).toEqual([]);
   });
 
-  it('übersieht, was zwischen den Markern steht, auch alte vsm_lock-Kennungen', () => {
+  it('übersieht, was zwischen den Markern steht, auch alte alt_lock-Kennungen', () => {
     let text = addService(addScope(BASE, 'KUNDEN'), SERVICE);
     text = replaced(
       text,
       '    # END AUTO KUNDEN SERVICES',
-      '    acl pass_alt req.cook(vsm_lock_alt) -m str abc\n    timeout client 5s\n    # END AUTO KUNDEN SERVICES'
+      '    acl pass_alt req.cook(alt_lock_alt) -m str abc\n    timeout client 5s\n    # END AUTO KUNDEN SERVICES'
     );
     expect(diffBaseConfig(text, OPTIONS).drifts).toEqual([]);
   });
