@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { serviceActor } from '@/lib/audit';
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
  * und reloadet wird abgekoppelt, über denselben Weg (Lock, Prüfsumme,
  * `haproxy -c`, Backup, Reload) — nur ohne Zertifikat.
  */
-export async function PATCH(request: Request) {
+export const PATCH = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     const body = await jsonBody(request);
@@ -40,4 +41,4 @@ export async function PATCH(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

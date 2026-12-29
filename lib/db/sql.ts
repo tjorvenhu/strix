@@ -44,6 +44,7 @@ export const INDEXES: Record<string, string[]> = {
   [COLLECTIONS.HAPROXY_VERSIONS]: ['savedAt', 'sha256'],
   [COLLECTIONS.HAPROXY_METRICS]: ['collectedAt', 'scope'],
   [COLLECTIONS.SERVICE_TOKENS]: ['tokenHash'],
+  [COLLECTIONS.API_REQUESTS]: ['startedAt'],
   [COLLECTIONS.UPDATE_RUNS]: ['startedAt', 'status'],
   [COLLECTIONS.SYNC_RUNS]: ['startedAt', 'status'],
 };

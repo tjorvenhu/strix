@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { serviceActor } from '@/lib/audit';
@@ -11,7 +12,7 @@ import { reissueCertificate } from '@/lib/haproxy/certificate-actions';
  * Zertifikatsseite (`reissueCertificate`). Antwortet mit `runId`; den Stand
  * liefert `../../runs/{runId}`.
  */
-export async function POST(request: Request) {
+export const POST = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     const body = await jsonBody<{ mainDomain?: unknown; dnsHook?: unknown }>(request);
@@ -19,4 +20,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

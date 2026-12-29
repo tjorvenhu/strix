@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { serviceActor } from '@/lib/audit';
@@ -43,7 +44,7 @@ export async function GET(request: Request, { params }: Params) {
  * trotzdem ein ganzer Eintrag, geprüft mit EINEM `haproxy -c`: zusammengesetzt wird er im Lauf
  * unter dem Lock, nicht aus dem Stand von vorhin.
  */
-export async function PATCH(request: Request, { params }: Params) {
+export const PATCH = idempotent(async (request: Request, { params }: Params) => {
   try {
     const service = await requireServiceToken(request);
     const { id } = await params;
@@ -58,7 +59,7 @@ export async function PATCH(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /**
  * Ein Ziel entfernen.
@@ -70,7 +71,7 @@ export async function PATCH(request: Request, { params }: Params) {
  * einem Werkzeug später nicht mehr ansieht. Entfernt wird ohnehin nur, was
  * dieses Werkzeug selbst gesetzt hat.
  */
-export async function DELETE(request: Request, { params }: Params) {
+export const DELETE = idempotent(async (request: Request, { params }: Params) => {
   try {
     const service = await requireServiceToken(request);
     const { id } = await params;
@@ -91,4 +92,4 @@ export async function DELETE(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

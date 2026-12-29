@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
  * Synchron: Strix vergisst den Eintrag, eine ausgerollte PEM-Datei geht, und
  * HAProxy lädt dann neu (`reloaded`).
  */
-export async function DELETE(request: Request) {
+export const DELETE = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     const domain = new URL(request.url).searchParams.get('domain') ?? '';
@@ -43,4 +44,4 @@ export async function DELETE(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

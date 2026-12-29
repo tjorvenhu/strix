@@ -120,6 +120,7 @@ gedacht, nicht zum Auswerten — verzweigt wird über den HTTP-Status:
 | `403` | Das Token gilt, aber die Adresse des Aufrufers ist nicht freigegeben, oder sein Recht reicht nicht |
 | `404` | Diese Dienst-ID oder diesen Lauf gibt es nicht, oder `serverId` ist nicht `local` |
 | `409` | Konflikt in der Konfiguration: ID belegt, Domain gehört einem anderen Eintrag, Eintrag nicht bearbeitbar, Ziel der Oberfläche von Strix (`surface`) |
+| `422` | Der `Idempotency-Key` gehört schon zu einem anderen Aufruf |
 | `429` | Zu viele Fehlversuche |
 | `502` | Die Konfiguration von HAProxy ist nicht lesbar |
 
@@ -149,6 +150,32 @@ Fehler zurück und landet gar nicht erst in einem Lauf: belegte Dienst-ID, fremd
 Domain, fehlende Einrichtung für Zertifikate, Wildcard ohne DNS-Hook. Ein Aufruf, der mit einer
 Lauf-ID antwortet und eine Minute später „Dienst-ID bereits vergeben" in die
 Historie schreibt, zwänge dich, den Fehlerfall aus einem Protokolltext zu lesen.
+
+### Keine Antwort bekommen: `Idempotency-Key`
+
+Geht die Antwort auf einen schreibenden Aufruf verloren (Zeitüberschreitung, Neustart
+der Pipeline), weißt du nicht, ob der Lauf begonnen hat. Schick deshalb jedem
+schreibenden Aufruf eine eigene Kennung mit und wiederhole ihn im Zweifel unverändert:
+
+```http
+POST /api/internal/haproxy/services
+Idempotency-Key: deploy-4711-shop
+```
+
+- **Dieselbe Kennung startet nichts ein zweites Mal.** Du bekommst die Antwort des
+  ersten Aufrufs, mit derselben `runId` und der Kopfzeile `Idempotency-Replayed: true`.
+  Ist der erste noch unterwegs, wartet der zweite auf ihn. Das gilt 24 Stunden, auch
+  über einen Neustart von Strix hinweg.
+- **1 bis 200 druckbare ASCII-Zeichen ohne Leerzeichen**, frei gewählt, je Vorgang eine
+  neue. Sie gilt für genau einen Aufruf deines Keys: mit anderem Pfad oder Rumpf
+  kommt `422`. Der Rumpf wird Zeichen für Zeichen verglichen.
+- **Nur Gelungenes wird gemerkt.** Nach `400` oder `409` hat nichts begonnen, und
+  derselbe Aufruf darf mit derselben Kennung noch einmal versucht werden.
+- **`409` mit dem Hinweis auf `/runs`:** Strix wurde genau während des ersten Aufrufs
+  beendet. Ob der Vorgang begonnen hat, weiß dann nur die Historie.
+
+Die Kopfzeile gilt für jeden schreibenden Aufruf unter `/api/internal`, auch außerhalb
+des Reverse-Proxys. Ohne sie ändert sich nichts.
 
 ## Endpunkte
 
@@ -525,9 +552,9 @@ Verbindungen mehr an, und was gerade darüber läuft, bricht ab.
 
 ### `GET /runs`, `GET /runs/<runId>`
 
-`GET /runs` ist die Historie, falls du deine Lauf-ID verloren hast — nach einem
-Neustart zwischen POST und Poll, oder wenn ein Job aus einer Warteschlange neu
-aufgesetzt wird. Filter: `?serviceId=` `?status=` `?action=`
+`GET /runs` ist die Historie. Eine verlorene Lauf-ID findest du sicherer mit einem
+`Idempotency-Key` wieder: `mine=true` liefert die Läufe **aller** Keys, nicht nur
+deine, und ein Lauf nennt nicht, welcher Aufruf ihn begonnen hat. Filter: `?serviceId=` `?status=` `?action=`
 `?limit=` (max. 100) `?offset=`, dazu `?mine=true` für die Vorgänge über diese
 Schnittstelle (und `?serverId=`, das nur `local` kennt). `serviceId` ist bei
 einer TCP-Weiterleitung ihre Kennung.
@@ -839,7 +866,7 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
 | `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen). |
-| `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Eine Liste → genau diese, geschnitten mit `domains`. |
+| `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Domains ohne Zone nennt der Lauf in einem Schritt, er gilt trotzdem als gelungen. Eine Liste → genau diese, geschnitten mit `domains`. Fehlt zu einer die Zone, endet der Lauf mit `error` und dem Grund, das Ziel entsteht trotzdem. |
 | `dnsHook` | Der DNS-Anbieter für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein. |
 
 ## Fallen, die Zeit kosten
@@ -970,6 +997,11 @@ anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
   `requireSession`. „Kommt ohne Anmeldung durch" heißt ausdrücklich nicht „ist
   offen". Das prüft ein Test über alle Routendateien
   (`tests/security/internal-api.test.ts`).
+- **Jeder schreibende Handler steht in `idempotent(…)`** (`lib/idempotency.ts`), geprüft
+  von `tests/security/idempotency.test.ts`. `onlyOnce` aus der Oberfläche reichte
+  nicht: es merkt sich Antworten im Speicher und für Minuten, je Sitzung. Eine
+  Pipeline fragt auch nach einem Neustart noch. Die Antworten stehen in
+  `api_requests`, je Knoten, und werden täglich geräumt.
 - **Das Recht prüft `requireServiceToken`, nicht die Route.** Was jede Route
   verlangt, steht in einer Tabelle (`ROUTES` in `lib/service-access.ts`). Eine
   Route, die dort fehlt, verlangt „Alles“, auch zum Lesen: eine neue ist nie aus

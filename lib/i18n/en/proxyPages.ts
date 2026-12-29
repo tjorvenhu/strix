@@ -261,6 +261,13 @@ export const proxyPages: Dictionary = {
   'Die Schlüssel konnten nicht geladen werden.': 'The keys could not be loaded.',
   'Nennen Sie in lockedDomains, welche Domains gesperrt werden. Bisher ist dieses Ziel offen.':
     'Name the domains to lock in lockedDomains. So far, this target is open.',
+  '{header} braucht 1 bis 200 druckbare ASCII-Zeichen ohne Leerzeichen.': '{header} needs 1 to 200 printable ASCII characters without spaces.',
+  'Diese Kennung gehört schon zu einem anderen Aufruf. Nehmen Sie für jeden Vorgang eine neue.':
+    'This key already belongs to a different request. Use a new one for every operation.',
+  'Strix wurde bei diesem Aufruf unterbrochen. Ob der Vorgang begonnen hat, steht unter GET /runs?mine=true. Danach mit einer neuen Kennung wiederholen.':
+    'Strix was interrupted during this request. GET /runs?mine=true shows whether the operation started. Then repeat it with a new key.',
+  'Hier ist keine Zone dafür angebunden, es wurde nichts angelegt. Die Domain muss schon auf diesen Server zeigen.':
+    'No zone is connected for it here, nothing was created. The domain must already point to this server.',
   'Recht und Adressen gelten ab dem nächsten Aufruf.': 'Permission and addresses apply from the next request.',
   'Recht und Adressen': 'Permission and addresses',
   'Recht': 'Permission',

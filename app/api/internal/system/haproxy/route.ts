@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+export const POST = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     const body = await jsonBody<{ action?: string }>(request);
@@ -30,4 +31,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

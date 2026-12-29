@@ -132,7 +132,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 - **Routen:** `requireCsrf` → `requireSession` → Logik → `logAudit` → `ok()`,
   alles in `try/catch` mit `handleError(err)`. Kann eine Route HAProxy neu
   laden, steht `onlyOnce` darum (`lib/answers.ts`). Die Routen unter
-  `app/api/internal/` nehmen statt der Sitzung ein Token (`requireServiceToken`).
+  `app/api/internal/` nehmen statt der Sitzung ein Token (`requireServiceToken`), stehen mit
+  ihrem Recht in `lib/service-access.ts` und schreibend in `idempotent` (`lib/idempotency.ts`).
   Was Oberfläche, interne API und MCP gemeinsam können, steht als Funktion in
   `lib/` (sie schreibt auch das Audit) und wird nicht in eine Route kopiert.
 - **Oberfläche:** `apiFetch` aus `useApp()`, nie nacktes `fetch`. `<Select>`

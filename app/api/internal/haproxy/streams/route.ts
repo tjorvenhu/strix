@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
  * Entscheidung, die Strix für einen Aufrufer trifft, der seine Lage
  * besser kennt. In der Historie steht deshalb, welche der beiden Formen es war.
  */
-export async function POST(request: Request) {
+export const POST = idempotent(async (request: Request) => {
   try {
     // Kein requireCsrf: ein CSRF-Token schützt einen Browser mit Cookie, und
     // hier gibt es weder das eine noch das andere.
@@ -78,4 +79,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

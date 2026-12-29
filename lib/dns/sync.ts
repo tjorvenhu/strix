@@ -114,6 +114,13 @@ export async function autoDnsDomains(domains: string[]): Promise<string[]> {
     .filter((domain, index, all) => all.indexOf(domain) === index);
 }
 
+/** Die Domains, zu denen `"auto"` nichts tun kann, weil hier keine Zone angebunden ist. */
+export async function domainsWithoutZone(domains: string[]): Promise<string[]> {
+  if (domains.length === 0) return [];
+  const zones = await listZoneRows();
+  return [...new Set(domains.map(normalizeDomain))].filter((domain) => matchZone(domain, zones) === null);
+}
+
 /**
  * Für jede Domain den CNAME auf ihre Zone setzen, falls er fehlt.
  *

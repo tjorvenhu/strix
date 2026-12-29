@@ -9,7 +9,7 @@ entfernen und erneut beantragen.
 Zugang, Antwortform, Fehler und Bindung an Adressen sind dieselben wie bei der
 [Reverse-Proxy-API](reverse-proxy-api.md) („Zugang", „Antwortform"). Es sind
 **dieselben Keys**. Lesen darf hier ein Key mit dem Recht „Nur lesen“ oder „Alles“,
-ändern nur „Alles“. Ausnahme: `GET /dns/zones` geht auch mit „Reverse-Proxy“.
+ändern nur „Alles“. Auch `Idempotency-Key` gilt für jeden schreibenden Aufruf. Ausnahme: `GET /dns/zones` geht auch mit „Reverse-Proxy“.
 Jedes Werkzeug des [MCP-Servers](mcp.md) ruft dieselbe Funktion wie eine Route
 hier, die Tabelle dort sagt, welche.
 

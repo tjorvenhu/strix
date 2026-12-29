@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError } from '@/lib/api';
 import { serviceActor } from '@/lib/audit';
@@ -9,7 +10,7 @@ interface Params {
 }
 
 /** Eine Fassung zurückholen → `{ runId }`. Derselbe Lauf wie aus der Oberfläche, unter dem Namen des Keys. */
-export async function POST(request: Request, { params }: Params) {
+export const POST = idempotent(async (request: Request, { params }: Params) => {
   try {
     const service = await requireServiceToken(request);
     const { id } = await params;
@@ -17,4 +18,4 @@ export async function POST(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

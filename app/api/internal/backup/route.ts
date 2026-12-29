@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getClientIP, serviceActor } from '@/lib/audit';
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
 }
 
 /** Teil-Patch der Einstellungen: `enabled`, `hostPath`, `time`, `keep`. */
-export async function PATCH(request: Request) {
+export const PATCH = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     const body = await jsonBody(request);
@@ -33,14 +34,14 @@ export async function PATCH(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /** Eine Sicherung jetzt. Antwortet mit `runId`, der Stand steht unter `./runs/{runId}`. */
-export async function POST(request: Request) {
+export const POST = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     return ok(await startBackupRun({ ...serviceActor(service), ip: getClientIP(request) }));
   } catch (err) {
     return handleError(err);
   }
-}
+});

@@ -11,6 +11,7 @@
  *  - alle fünf Minuten: tragen die Folgeknoten den Stand von hier (`lib/sync/`)
  */
 
+import { pruneApiRequests } from './idempotency';
 import { reloadWhenResolved } from './haproxy/unresolved';
 import { deleteWhere, Query } from './db';
 import { COLLECTIONS } from './types';
@@ -164,6 +165,7 @@ export async function runDaily(): Promise<void> {
     await deleteWhere(COLLECTIONS.AUDIT_LOGS, [Query.lessThan('timestamp', daysAgo(auditDays))]);
     await pruneBackupRuns(daysAgo(RUN_RETENTION_DAYS));
     await pruneSyncRuns(daysAgo(RUN_RETENTION_DAYS));
+    await pruneApiRequests();
     await pruneExpiredSessions();
     s.lastDailyRun = new Date().toISOString();
   } catch (err) {

@@ -71,7 +71,7 @@ import { certCovers } from './certs';
 import {
   proxyServers,
   proxyView,
-  readDnsDomains,
+  readDnsOrders,
   resolveProxy,
   serviceView,
   servicesOf,
@@ -306,7 +306,7 @@ export async function createServiceRun(
     serviceId: input.id,
     input,
     challenge,
-    dns: { ensure: await readDnsDomains(body.dnsDomains, input.domains) },
+    dns: await readDnsOrders(body.dnsDomains, input.domains),
     actor,
   });
 
@@ -369,7 +369,7 @@ export async function updateServiceRun(
     challenge,
     protection,
     dns: {
-      ensure: await readDnsDomains(body.dnsDomains, input.domains),
+      ...(await readDnsOrders(body.dnsDomains, input.domains)),
       remove: dropped,
     },
     actor,

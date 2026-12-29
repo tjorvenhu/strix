@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError } from '@/lib/api';
 import { getClientIP, serviceActor } from '@/lib/audit';
@@ -25,11 +26,11 @@ export async function GET(request: Request) {
 }
 
 /** „Jetzt abgleichen" (nur Hauptknoten). Antwortet mit `runId`, der Stand steht unter `./runs/{runId}`. */
-export async function POST(request: Request) {
+export const POST = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     return ok(await startSyncRun({ ...serviceActor(service), ip: getClientIP(request) }));
   } catch (err) {
     return handleError(err);
   }
-}
+});

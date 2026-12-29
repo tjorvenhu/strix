@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
  * Ohne `replace` wird ein vergebener Name nicht überschrieben (409). Synchron;
  * `reloaded` sagt, ob HAProxy neu geladen hat (nur, wenn ein Ziel sie benutzt).
  */
-export async function POST(request: Request) {
+export const POST = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     const { t } = await getT();
@@ -42,10 +43,10 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /** `?name=`. Abgelehnt (409), solange `haproxy.cfg` die Datei nennt. */
-export async function DELETE(request: Request) {
+export const DELETE = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     return ok(
@@ -57,4 +58,4 @@ export async function DELETE(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { serviceActor } from '@/lib/audit';
@@ -44,7 +45,7 @@ export async function GET(request: Request, { params }: Params) {
  * Was im Rumpf fehlt, bleibt, wie es ist (`lib/haproxy/patch.ts`), auch `allowedSources`: den
  * Port für alle öffnet nur eine ausdrücklich leere Liste.
  */
-export async function PATCH(request: Request, { params }: Params) {
+export const PATCH = idempotent(async (request: Request, { params }: Params) => {
   try {
     const service = await requireServiceToken(request);
     const { id } = await params;
@@ -59,7 +60,7 @@ export async function PATCH(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});
 
 /**
  * Eine TCP-Weiterleitung entfernen.
@@ -68,7 +69,7 @@ export async function PATCH(request: Request, { params }: Params) {
  * könnte. Der Port nimmt danach keine Verbindungen mehr an, und was gerade
  * darüber läuft, bricht ab.
  */
-export async function DELETE(request: Request, { params }: Params) {
+export const DELETE = idempotent(async (request: Request, { params }: Params) => {
   try {
     const service = await requireServiceToken(request);
     const { id } = await params;
@@ -87,4 +88,4 @@ export async function DELETE(request: Request, { params }: Params) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

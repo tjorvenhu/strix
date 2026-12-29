@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getClientIP, serviceActor } from '@/lib/audit';
@@ -8,7 +9,7 @@ import { sendTestMailAs } from '@/lib/settings-actions';
  * hat keine eigene Adresse). Dieselbe Begrenzung wie in der Oberfläche, fünf
  * je zehn Minuten und Token.
  */
-export async function POST(request: Request) {
+export const POST = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     const body = await jsonBody(request);
@@ -16,4 +17,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return handleError(err);
   }
-}
+});

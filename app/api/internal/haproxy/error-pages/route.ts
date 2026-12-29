@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
@@ -21,11 +22,11 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+export const POST = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     return ok(await redeployErrorPages({}, { ...serviceActor(service), ip: getClientIP(request) }));
   } catch (err) {
     return handleError(err);
   }
-}
+});

@@ -140,7 +140,7 @@ interface RunOptions {
    * nähme ein gescheitertes Löschen dem noch stehenden Dienst seinen Eintrag
    * weg.
    */
-  dns?: { ensure?: string[]; remove?: string[] };
+  dns?: { ensure?: string[]; remove?: string[]; /** Ohne Zone hier: der Lauf sagt es, statt darüber zu schweigen. */ unmanaged?: string[] };
   /** Die globalen Einstellungen. Nur bei `action: 'settings'`. */
   settings?: GlobalSettingsInput;
   /** Die Einträge eines Imports (`import-run.ts`). Nur bei `action: 'import'`. */
@@ -385,7 +385,12 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
      * Zeile, und der Lauf endet auf `error` mit dem Grund daneben.
      */
     const toEnsure = opts.dns?.ensure ?? [];
-    if (toEnsure.length > 0) {
+    const unmanaged = (opts.dns?.unmanaged ?? []).map((domain) => ({
+      label: `DNS-Eintrag ${domain}`,
+      ok: true,
+      detail: msgid('Hier ist keine Zone dafür angebunden, es wurde nichts angelegt. Die Domain muss schon auf diesen Server zeigen.'),
+    }));
+    if (toEnsure.length > 0 || unmanaged.length > 0) {
       await reporter.onPhase?.('dns');
       const dnsSteps = await ensureProxyRecords(toEnsure).catch((err: unknown) => [
         {
@@ -394,6 +399,7 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
           detail: err instanceof Error ? err.message : 'Unbekannter Fehler',
         },
       ]);
+      dnsSteps.push(...unmanaged);
       prefix = dnsSteps;
       steps = [...dnsSteps];
       await updateDocument<HaproxyRun>(COLLECTIONS.HAPROXY_RUNS, runId, {

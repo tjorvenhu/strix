@@ -1,3 +1,4 @@
+import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError } from '@/lib/api';
 import { getClientIP, serviceActor } from '@/lib/audit';
@@ -16,7 +17,7 @@ import { startComponentUpdate } from '@/lib/updates/actions';
  * etwa eine Minute nicht erreichbar, und den Lauf schließt der neue Container
  * beim Start. Danach `GET ./runs/{runId}`.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ component: string }> }) {
+export const POST = idempotent(async (request: Request, { params }: { params: Promise<{ component: string }> }) => {
   try {
     const service = await requireServiceToken(request);
     const { component } = await params;
@@ -24,4 +25,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
   } catch (err) {
     return handleError(err);
   }
-}
+});

@@ -266,6 +266,15 @@ export interface ServiceToken extends DbDoc {
   allowedIps: string | null;
 }
 
+/** Ein Aufruf der API mit `Idempotency-Key` (`lib/idempotency.ts`). Bleibt einen Tag. */
+export interface ApiRequestRecord extends DbDoc {
+  /** SHA-256 über Methode, Pfad und Rumpf. */
+  what: string;
+  startedAt: string;
+  /** `null`: die Antwort steht noch aus. */
+  response: { status: number; body: string } | null;
+}
+
 /* ── Einstellungen (eine Zeile, Kennung SETTINGS_ID) ── */
 export interface Settings extends DbDoc {
   /** Kontaktadresse, mit der Strix das Konto bei Let's Encrypt anmeldet. */
@@ -582,6 +591,7 @@ export const COLLECTIONS = {
   PAGE_DESIGN: 'page_design',
   DNS_ZONES: 'dns_zones',
   SERVICE_TOKENS: 'service_tokens',
+  API_REQUESTS: 'api_requests',
   UPDATE_STATE: 'update_state',
   UPDATE_RUNS: 'update_runs',
   NOTIFICATION_STATE: 'notification_state',

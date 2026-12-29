@@ -34,7 +34,7 @@
 import { ApiError } from '../api';
 import { msg, msgid } from '../i18n/translate';
 import { getClientIP } from '../audit';
-import { autoDnsDomains } from '../dns/sync';
+import { autoDnsDomains, domainsWithoutZone } from '../dns/sync';
 import { selectedDnsDomains } from '../dns/zones';
 import { probeProxy, type ProxyProbe } from './provision';
 import {
@@ -109,16 +109,17 @@ export function haproxyActor(
  *
  * Drei Formen, und alle drei sind Ansagen des Aufrufers:
  *   - fehlt      → keine. Wie im Dialog, wenn niemand einen Haken setzt.
- *   - `'auto'`   → jede Domain, für die es hier eine Zone gibt (`autoDnsDomains`).
+ *   - `'auto'`   → jede Domain, für die es hier eine Zone gibt (`autoDnsDomains`). Die übrigen
+ *                  nennt der Lauf: der Aufrufer sieht die Zonen nicht.
  *   - Liste      → genau diese, geschnitten mit den Domains des Dienstes.
  *
  * Der Schnitt ist derselbe Riegel wie im Browser-Weg (`selectedDnsDomains`):
  * ohne ihn ließe sich über die Dienst-Route ein Eintrag in einer beliebigen
  * verwalteten Zone anlegen, ohne dass am Proxy irgendetwas damit zu tun hätte.
  */
-export async function readDnsDomains(value: unknown, domains: string[]): Promise<string[]> {
-  if (value === 'auto') return autoDnsDomains(domains);
-  return selectedDnsDomains(value, domains);
+export async function readDnsOrders(value: unknown, domains: string[]): Promise<{ ensure: string[]; unmanaged?: string[] }> {
+  if (value === 'auto') return { ensure: await autoDnsDomains(domains), unmanaged: await domainsWithoutZone(domains) };
+  return { ensure: selectedDnsDomains(value, domains) };
 }
 
 /**
