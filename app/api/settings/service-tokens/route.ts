@@ -8,9 +8,11 @@ import { msg } from '@/lib/i18n';
 import {
   generateServiceToken,
   hashServiceToken,
+  readAccessLevel,
   tokenPrefix,
 } from '@/lib/service-auth';
 import { normaliseAllowedIps, parseAllowedIps, serialiseAllowedIps } from '@/lib/ip-allow';
+import { ACCESS_LABELS, accessOf } from '@/lib/service-access';
 import type { ServiceToken } from '@/lib/types';
 import { assertDataWritable } from '@/lib/sync/role';
 
@@ -37,6 +39,8 @@ export async function GET() {
       lastUsedIp: t.lastUsedIp,
       revokedAt: t.revokedAt,
       allowedIps: parseAllowedIps(t.allowedIps),
+      /** `null`: ein Recht, das diese Fassung nicht kennt. Dann darf der Key nichts. */
+      access: accessOf(t.areas),
     }));
 
     safe.sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -51,14 +55,16 @@ export async function POST(request: Request) {
     await requireCsrf(request);
     const session = await requireSession();
     await assertDataWritable('tokens');
-    const { name, description, allowedIps } = await jsonBody<{
+    const { name, description, allowedIps, access } = await jsonBody<{
       name?: string;
       description?: string;
       /** Erlaubte Adressen und CIDR-Bereiche. Leer heißt: von überall. */
       allowedIps?: string[];
+      access?: string;
     }>(request);
 
     if (!name || !validateName(name)) throw new ApiError(msg('Ungültiger Name.'));
+    const level = readAccessLevel(access);
 
     // Wirft bei einem ungültigen Eintrag, statt ihn wegzulassen: eine
     // gespeicherte Liste ohne die Zeile, die jemand getippt hat, sähe enger aus
@@ -94,10 +100,8 @@ export async function POST(request: Request) {
       lastUsedAt: null,
       lastUsedIp: null,
       revokedAt: null,
-      // Ein Token gilt für die ganze Schnittstelle: Bereiche und Scopes vergibt
-      // Strix nicht. Die Felder stehen am Typ und bleiben leer.
       scopes: null,
-      areas: null,
+      areas: level,
       allowedIps: cleanIps.length > 0 ? serialiseAllowedIps(cleanIps) : null,
     });
 
@@ -109,7 +113,7 @@ export async function POST(request: Request) {
       resourceId: created.$id,
       // Ohne den Klartext. Ein Audit-Log, in dem Zugangsdaten stehen, ist ein
       // zweiter Ort, an dem sie gestohlen werden können.
-      details: `${name} (${created.prefix}…), Adressen: ${cleanIps.length > 0 ? cleanIps.join(', ') : 'alle'}`,
+      details: `${name} (${created.prefix}…), Recht: ${ACCESS_LABELS[level]}, Adressen: ${cleanIps.length > 0 ? cleanIps.join(', ') : 'alle'}`,
       ip: getClientIP(request),
     });
 

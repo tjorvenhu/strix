@@ -115,7 +115,7 @@ export default function McpAccess({
 
       <div className="alert alert-warning">
         {t(
-          'Jedes Werkzeug läuft mit allen Rechten des Keys: Ziele entfernen, Updates einspielen, HAProxy neu starten, Einstellungen ändern. Am besten einen eigenen Key für MCP anlegen.'
+          'Ein Client sieht nur Werkzeuge, die das Recht seines Keys hergibt. Mit „Alles“ sind das auch Updates, Neustart von HAProxy und Einstellungen. Am besten einen eigenen Key für MCP anlegen.'
         )}
       </div>
 

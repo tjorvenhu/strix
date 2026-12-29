@@ -260,7 +260,18 @@ export const proxyPages: Dictionary = {
   'ausgestellte Zertifikate, samt „benutzt von“':
     'issued certificates, including “used by”',
   'Die Schlüssel konnten nicht geladen werden.': 'The keys could not be loaded.',
-  'Die Adressliste gilt ab dem nächsten Aufruf.': 'The address list applies from the next request.',
+  'Recht und Adressen gelten ab dem nächsten Aufruf.': 'Permission and addresses apply from the next request.',
+  'Recht und Adressen': 'Permission and addresses',
+  'Recht': 'Permission',
+  'Nur lesen': 'Read only',
+  'Alles': 'Everything',
+  'Liest alles, was die API ausgibt. Ändert nichts.': 'Reads everything the API returns. Changes nothing.',
+  'Ziele, TCP, Gruppen, Zertifikate und ihre Läufe, lesen und ändern.': 'Targets, TCP, groups, certificates and their runs, reading and changing.',
+  'Auch Einstellungen, Updates, Sicherung und Protokoll.': 'Settings, updates, backups and the audit log as well.',
+  'Dieser API-Key darf nur lesen.': 'This API key may only read.',
+  'Dieser API-Key gilt nur für Ziele, TCP, Gruppen, Zertifikate und ihre Läufe.': 'This API key is only valid for targets, TCP, groups, certificates and their runs.',
+  'Das Recht dieses API-Keys kennt diese Fassung von Strix nicht.': 'This release of Strix does not know the permission of this API key.',
+  'Dieses Recht gibt es nicht. Möglich sind {levels}.': 'This permission does not exist. Possible values: {levels}.',
   'Schlüssel zurückziehen': 'Revoke key',
   '„{name}“ gilt danach sofort nicht mehr. Ein Dienst, der ihn benutzt, bekommt ab dem nächsten Aufruf 401. Das betrifft auch Skripte, die gerade laufen. Der Eintrag bleibt bestehen, damit das Aktivitätsprotokoll auflösbar bleibt.':
     '“{name}” stops working immediately. A service that uses it gets 401 from the next request on. This also affects scripts that are running right now. The entry is kept so the audit log stays resolvable.',
@@ -296,7 +307,7 @@ export const proxyPages: Dictionary = {
     'Appears like this in the audit log and in the list of tasks at the top. The name of the service, not of the person.',
   'deploy-skript': 'deploy-script',
   'Optional: wofür wird er benutzt?': 'Optional: what is it used for?',
-  'Adressen für „{name}“': 'Addresses for “{name}”',
+  'Recht und Adressen für „{name}“': 'Permission and addresses for “{name}”',
   'Wirkt sofort. Der Key bleibt derselbe.':
     'Takes effect immediately. The key stays the same.',
   'Key für „{name}“': 'Key for “{name}”',

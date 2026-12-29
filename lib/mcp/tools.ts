@@ -28,8 +28,10 @@
  *
  * ── Rechte ──
  *
- * Ein Token hat keine Bereiche (`lib/service-auth.ts`). Jedes Werkzeug läuft
- * mit allen Rechten des Tokens, wie jede Route unter `/api/internal`.
+ * Ein Client sieht nur die Werkzeuge, die sein Key benutzen darf
+ * (`lib/service-access.ts`): `area` sagt, wozu eines gehört, `readOnlyHint`, ob
+ * es schreibt. Ohne `area` braucht es das Recht „Alles“ (oder „Nur lesen“, wenn
+ * es nur liest).
  * Schreibende Werkzeuge reichen `ctx.actor` in den Lauf, damit Historie und
  * Audit den Namen des Tokens tragen.
  */
@@ -105,6 +107,7 @@ import { geoipOverview } from '../geoip/fetch';
 import { changeGeoipAutoRefresh, refreshGeoipNow } from '../geoip/actions';
 import { LOCALES } from '../i18n/locale';
 import { NOTIFICATION_EVENT_TYPES } from '../types';
+import type { AccessArea } from '../service-access';
 
 export interface ToolContext {
   /** Wer schreibt: der Name des Tokens, für Lauf und Audit. */
@@ -121,6 +124,8 @@ export interface ToolDefinition {
   annotations: ToolAnnotations;
   /** Schreibt etwas (startet einen Lauf). Gegenstück zu `readOnlyHint`. */
   writes: boolean;
+  /** Wozu es gehört, für das Recht des Keys (`lib/service-access.ts`). */
+  area: AccessArea;
   run: (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
 }
 
@@ -130,6 +135,8 @@ function defineTool<S extends z.ZodRawShape>(def: {
   description: string;
   input: S;
   annotations: Omit<ToolAnnotations, 'title'>;
+  /** Ohne Angabe `system`: dann sieht es ein Key für den Reverse-Proxy nicht. */
+  area?: AccessArea;
   run: (args: z.infer<z.ZodObject<S>>, ctx: ToolContext) => Promise<unknown>;
 }): ToolDefinition {
   return {
@@ -139,6 +146,7 @@ function defineTool<S extends z.ZodRawShape>(def: {
     input: def.input,
     annotations: { title: def.title, ...def.annotations },
     writes: def.annotations.readOnlyHint !== true,
+    area: def.area ?? 'system',
     run: def.run as ToolDefinition['run'],
   };
 }
@@ -418,6 +426,7 @@ function runSummary<T extends { $id: string; steps: unknown }>(run: T) {
 export const TOOLS: ToolDefinition[] = [
   defineTool({
     name: 'get_proxy',
+    area: 'proxy',
     title: 'HAProxy overview',
     description:
       'Start here. Returns the one HAProxy that Strix manages: version, scopes (groups) with their names, ' +
@@ -432,6 +441,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'list_services',
+    area: 'proxy',
     title: 'List targets',
     description:
       'Lists the reverse proxy targets (HTTP services: domains -> upstream servers). ' +
@@ -448,6 +458,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'get_service',
+    area: 'proxy',
     title: 'Get target',
     description:
       'Returns one target with all its fields. Use it before update_service: the update takes the COMPLETE definition, ' +
@@ -460,6 +471,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'create_service',
+    area: 'proxy',
     title: 'Create target',
     description:
       'Creates a reverse proxy target: domains routed to upstream servers, with a Let\'s Encrypt certificate and optionally DNS records. ' +
@@ -481,6 +493,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'update_service',
+    area: 'proxy',
     title: 'Update target',
     description:
       'Replaces a target with a COMPLETE new definition. This is not a partial patch: every field you omit is reset ' +
@@ -506,6 +519,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'delete_service',
+    area: 'proxy',
     title: 'Delete target',
     description:
       'Removes a target from haproxy.cfg and reloads HAProxy: its domains stop being served. ' +
@@ -523,6 +537,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'list_streams',
+    area: 'proxy',
     title: 'List TCP forwards',
     description:
       'Lists TCP forwards: a port on this server passed through to upstream servers (no HTTP, no domain, no certificate). ' +
@@ -534,6 +549,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'get_stream',
+    area: 'proxy',
     title: 'Get TCP forward',
     description: 'Returns one TCP forward with all its fields. Use it before update_stream, which takes the complete definition.',
     input: { id: z.string().describe('Forward ID (= name of the listen section), e.g. "tcp_5432".') },
@@ -543,6 +559,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'check_port',
+    area: 'proxy',
     title: 'Check port',
     description:
       'Tells whether a port is free for a TCP forward: not bound in haproxy.cfg and nobody listens on it. ' +
@@ -558,6 +575,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'check_target',
+    area: 'proxy',
     title: 'Check target',
     description:
       'Tells whether something answers at host:port, seen from HAProxy, and whether it speaks HTTPS. ' +
@@ -569,6 +587,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'create_stream',
+    area: 'proxy',
     title: 'Create TCP forward',
     description:
       'Creates a TCP forward: HAProxy listens on port and passes connections to servers. ' +
@@ -585,6 +604,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'update_stream',
+    area: 'proxy',
     title: 'Update TCP forward',
     description:
       'Replaces a TCP forward with a COMPLETE new definition. Omitted fields are reset; in particular omitting allowedSources ' +
@@ -602,6 +622,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'delete_stream',
+    area: 'proxy',
     title: 'Delete TCP forward',
     description:
       'Removes a TCP forward and reloads HAProxy. The port stops accepting connections and running connections are cut. ' +
@@ -613,6 +634,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'create_scope',
+    area: 'proxy',
     title: 'Create scope',
     description:
       'Creates a scope (group): a pair of marker comments in haproxy.cfg that targets and forwards live in. ' +
@@ -625,6 +647,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'delete_scope',
+    area: 'proxy',
     title: 'Delete scope',
     description:
       'Removes an empty scope. Refused while it contains targets or forwards, and always for the scope holding the surface target. ' +
@@ -720,6 +743,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'get_run',
+    area: 'proxy',
     title: 'Get run status',
     description:
       'Status of a background run started by a write tool: status (running, success, warning, error, cancelled), phase, steps and a text log. ' +
@@ -742,6 +766,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'list_runs',
+    area: 'proxy',
     title: 'List runs',
     description:
       'History of reverse proxy runs, newest first. Use it to find a lost runId (filter by serviceId) or to see what changed recently. ' +
@@ -760,6 +785,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'list_certificates',
+    area: 'proxy',
     title: 'List certificates',
     description:
       'Certificates issued by Strix with their domains, renewal date and usedBy (target IDs). ' +
@@ -814,6 +840,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'list_dns_zones',
+    area: 'proxy',
     title: 'List DNS zones',
     description:
       'DNS zones connected to Strix (Cloudflare or Hetzner) and whether their access works right now; asks the provider live. ' +
@@ -1189,6 +1216,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'delete_certificate',
+    area: 'proxy',
     title: 'Delete certificate',
     description:
       'Removes a certificate issued by Strix (by its mainDomain from list_certificates): Strix forgets it, a deployed PEM file is deleted ' +
@@ -1201,6 +1229,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'reissue_certificate',
+    area: 'proxy',
     title: 'Retry certificate request',
     description:
       'Requests a certificate again that Strix knows but that was never issued (createdAt null in list_certificates), ' +
@@ -1216,6 +1245,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'list_certificate_authorities',
+    area: 'proxy',
     title: 'List certificate authorities',
     description:
       'Certificate authorities stored for checking upstream certificates (backendTls "ca:<name>"): name, file, their certificates ' +
@@ -1228,6 +1258,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'upload_certificate_authority',
+    area: 'proxy',
     title: 'Store certificate authority',
     description:
       'Stores the certificate of a certificate authority (PEM, one certificate or a bundle of root and intermediates) under a name, ' +
@@ -1247,6 +1278,7 @@ export const TOOLS: ToolDefinition[] = [
 
   defineTool({
     name: 'delete_certificate_authority',
+    area: 'proxy',
     title: 'Remove certificate authority',
     description:
       'Removes a stored certificate authority by name. Refused (409) while a target still checks against it (usedBy in list_certificate_authorities) ' +

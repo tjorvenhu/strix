@@ -41,11 +41,10 @@ export async function POST(request: Request) {
     const service = await requireServiceToken(request);
 
     const locale = mcpLocale(request);
-    const server = createMcpServer({
-      actor: haproxyActor(serviceActor(service), request),
-      locale,
-      t: createTranslator(locale).t,
-    });
+    const server = createMcpServer(
+      { actor: haproxyActor(serviceActor(service), request), locale, t: createTranslator(locale).t },
+      service.access
+    );
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

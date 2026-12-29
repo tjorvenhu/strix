@@ -5,8 +5,8 @@ export const mcp: Dictionary = {
   'MCP': 'MCP',
   'Steuert Strix aus MCP-Clients wie Claude, mit denselben API-Keys.':
     'Controls Strix from MCP clients such as Claude, with the same API keys.',
-  'Jedes Werkzeug läuft mit allen Rechten des Keys: Ziele entfernen, Updates einspielen, HAProxy neu starten, Einstellungen ändern. Am besten einen eigenen Key für MCP anlegen.':
-    'Every tool runs with the full rights of the key: remove targets, install updates, restart HAProxy, change settings. Best create a separate key for MCP.',
+  'Ein Client sieht nur Werkzeuge, die das Recht seines Keys hergibt. Mit „Alles“ sind das auch Updates, Neustart von HAProxy und Einstellungen. Am besten einen eigenen Key für MCP anlegen.':
+    'A client only sees tools its key is permitted to use. With “Everything”, that includes updates, restarting HAProxy and settings. It is best to create a separate key for MCP.',
   'Adresse des Endpunkts': 'Endpoint address',
   'Kommt aus der Adresse von Strix unter Allgemein. Ein Client von Anthropic (claude.ai, Claude Desktop) verbindet sich aus dem Internet: die Adresse muss von dort über HTTPS auf Port 443 erreichbar sein.':
     'Taken from the Strix address under General. A client from Anthropic (claude.ai, Claude Desktop) connects from the internet: the address must be reachable from there over HTTPS on port 443.',

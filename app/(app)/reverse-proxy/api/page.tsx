@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState, useCallback, type FormEvent } from 'reac
 import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
 import {
-  KeyRound, Plus, Ban, Loader2, Copy, X, Globe, Link2, Bot } from 'lucide-react';
+  KeyRound, Plus, Ban, Loader2, Copy, X, Pencil, Link2, Bot } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
@@ -20,15 +20,16 @@ import McpAccess from '@/components/reverse-proxy/McpAccess';
 import { formatDate, formatRelative, msgid, type Locale } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { Overlay } from '@/ui/tool/Overlay';
+import Select from '@/components/Select';
+import { ACCESS_HINTS, ACCESS_LABELS, ACCESS_LEVELS, type AccessLevel } from '@/lib/service-access';
 
 /**
  * Der Zugang zur Reverse-Proxy-API an einer Stelle: wohin, womit, von wo — und
  * ob es ankommt. Darunter derselbe Zugang über MCP (`McpAccess`): dieselben
  * Schlüssel, ein anderer Endpunkt.
  *
- * Die Schlüssel liegen in `service_tokens` und werden nur hier verwaltet. Ein
- * Schlüssel hat keine Bereiche, er gilt für alles unter `/api/internal`
- * (Reverse-Proxy, Updates, Sicherung, Einstellungen, docs/strix-api.md).
+ * Die Schlüssel liegen in `service_tokens` und werden nur hier verwaltet. Was
+ * einer darf, sagt sein Recht (`lib/service-access.ts`), für API und MCP gleich.
  */
 
 interface TokenRow {
@@ -42,6 +43,8 @@ interface TokenRow {
   lastUsedIp: string | null;
   revokedAt: string | null;
   allowedIps: string[];
+  /** `null`: von einer neueren Fassung, hier unbekannt. */
+  access: AccessLevel | null;
 }
 
 /** Kurzreferenz. Die vollständige Anleitung steht in docs/reverse-proxy-api.md. */
@@ -159,11 +162,13 @@ function ApiPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [newIps, setNewIps] = useState<string[]>(['']);
+  const [newAccess, setNewAccess] = useState<AccessLevel>('proxy');
   const [saving, setSaving] = useState(false);
 
-  /** Das Token, dessen Adressliste gerade bearbeitet wird. */
+  /** Das Token, dessen Recht und Adressen gerade bearbeitet werden. */
   const [editing, setEditing] = useState<TokenRow | null>(null);
   const [editIps, setEditIps] = useState<string[]>(['']);
+  const [editAccess, setEditAccess] = useState<AccessLevel>('all');
 
   /** Der Klartext, genau einmal. Nach dem Schließen ist er unwiederbringlich weg. */
   const [issued, setIssued] = useState<{ name: string; token: string } | null>(null);
@@ -209,7 +214,7 @@ function ApiPage() {
       const res = await apiFetch('/api/settings/service-tokens', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, description, allowedIps: newIps }),
+        body: JSON.stringify({ name, description, allowedIps: newIps, access: newAccess }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Der Vorgang ist fehlgeschlagen.'));
@@ -218,6 +223,7 @@ function ApiPage() {
       setName('');
       setDescription('');
       setNewIps(['']);
+      setNewAccess('proxy');
       await load(true);
     } catch (err: unknown) {
       notify({
@@ -230,14 +236,14 @@ function ApiPage() {
     }
   }
 
-  async function saveIps() {
+  async function saveEdit() {
     if (!editing) return;
     setSaving(true);
     try {
       const res = await apiFetch(`/api/settings/service-tokens/${editing.$id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ allowedIps: editIps }),
+        body: JSON.stringify({ allowedIps: editIps, access: editAccess }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Der Vorgang ist fehlgeschlagen.'));
@@ -245,7 +251,7 @@ function ApiPage() {
       // Erst nachladen, dann melden: sonst steht „gespeichert" neben einer
       // Karte, die noch die alte Liste zeigt.
       await load(true);
-      notify({ message: t('Die Adressliste gilt ab dem nächsten Aufruf.'), variant: 'success' });
+      notify({ message: t('Recht und Adressen gelten ab dem nächsten Aufruf.'), variant: 'success' });
     } catch (err: unknown) {
       notify({
         title: t('Speichern fehlgeschlagen'),
@@ -334,14 +340,15 @@ function ApiPage() {
                   <>
                     <button
                       className="btn btn-ghost btn-icon btn-sm"
-                      data-tooltip={t('Erlaubte Adressen')}
-                      aria-label={t('Erlaubte Adressen')}
+                      data-tooltip={t('Recht und Adressen')}
+                      aria-label={t('Recht und Adressen')}
                       onClick={() => {
                         setEditing(token);
+                        setEditAccess(token.access ?? 'read');
                         setEditIps(token.allowedIps.length > 0 ? [...token.allowedIps] : ['']);
                       }}
                     >
-                      <Globe size={16} />
+                      <Pencil size={16} />
                     </button>
                     <button
                       className="btn btn-ghost btn-icon btn-sm"
@@ -355,6 +362,9 @@ function ApiPage() {
                 }
               >
                 <EntityField label={t('Key')} mono>{`${token.prefix}…`}</EntityField>
+                <EntityField label={t('Recht')}>
+                  {token.access ? t(ACCESS_LABELS[token.access]) : t('Unbekannt')}
+                </EntityField>
                 <EntityField label={t('Adressen')}>
                   {token.allowedIps.length > 0 ? token.allowedIps.join(', ') : t('von überall')}
                 </EntityField>
@@ -518,6 +528,7 @@ function ApiPage() {
                     placeholder={t('Optional: wofür wird er benutzt?')}
                   />
                 </div>
+                <AccessPick value={newAccess} onChange={setNewAccess} disabled={saving} />
                 <IpAllowList value={newIps} onChange={setNewIps} disabled={saving} />
               </div>
               <div className="modal-footer">
@@ -546,7 +557,7 @@ function ApiPage() {
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">
-                {t('Adressen für „{name}“', { name: editing.name })}
+                {t('Recht und Adressen für „{name}“', { name: editing.name })}
                 <InfoHint
                   text={t(
                     'Verglichen wird gegen die Adresse, die bei Strix ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.'
@@ -555,6 +566,7 @@ function ApiPage() {
               </h2>
             </div>
             <div className="modal-body">
+              <AccessPick value={editAccess} onChange={setEditAccess} disabled={saving} />
               <IpAllowList value={editIps} onChange={setEditIps} disabled={saving} />
               <span className="form-hint">{t('Wirkt sofort. Der Key bleibt derselbe.')}</span>
             </div>
@@ -567,7 +579,7 @@ function ApiPage() {
               >
                 {t('Abbrechen')}
               </button>
-              <button type="button" className="btn btn-primary" onClick={saveIps} disabled={saving}>
+              <button type="button" className="btn btn-primary" onClick={saveEdit} disabled={saving}>
                 {saving && <Loader2 size={16} className="spin" />}
                 {t('Speichern')}
               </button>
@@ -626,5 +638,22 @@ function ApiPage() {
         </Overlay>
       )}
     </>
+  );
+}
+
+function AccessPick({ value, onChange, disabled }: { value: AccessLevel; onChange: (value: AccessLevel) => void; disabled: boolean }) {
+  const { t } = useT();
+  return (
+    <div className="form-group">
+      <label className="form-label" htmlFor="tokenAccess">{t('Recht')}</label>
+      <Select
+        id="tokenAccess"
+        value={value}
+        disabled={disabled}
+        onChange={(next) => onChange(next as AccessLevel)}
+        options={ACCESS_LEVELS.map((level) => ({ value: level, label: t(ACCESS_LABELS[level]) }))}
+      />
+      <span className="form-hint">{t(ACCESS_HINTS[value])}</span>
+    </div>
   );
 }

@@ -23,19 +23,21 @@
  * einen Namen und keine ID — deshalb wird ein zurückgezogenes Token gesperrt
  * und nicht gelöscht.
  *
- * **Ein Token gilt für alles unter `/api/internal`**: Reverse-Proxy, Updates,
- * Sicherung, Einstellungen (docs/strix-api.md). Bereiche oder Scopes je Token
- * gibt es nicht. Was kein Token darf (Geheimnisse, Konten, die Adresse von
- * Strix), fehlt in der API ganz und steht in docs/mcp.md. Einschränken lässt sich ein Token über die Liste der Adressen,
- * von denen es gelten darf (`lib/ip-allow.ts`); ein leeres Feld heißt dort
- * „keine Einschränkung".
+ * **Ein Token hat eines von drei Rechten** (`lib/service-access.ts`), und geprüft
+ * wird hier, bevor eine Route etwas tut: sie muss dafür nichts angeben und kann
+ * es deshalb nicht vergessen. Was kein Token darf (Geheimnisse, Konten, die
+ * Adresse von Strix), fehlt in der API ganz und steht in docs/mcp.md. Dazu
+ * kommt die Liste der Adressen, von denen es gelten darf (`lib/ip-allow.ts`);
+ * ein leeres Feld heißt dort „keine Einschränkung".
  */
 
 import { createHash, randomBytes } from 'crypto';
 import { listDocuments, updateDocument, Query } from './db';
 import { COLLECTIONS } from './types';
 import { ApiError } from './api';
+import { msg } from './i18n/translate';
 import { getClientIP, logAudit, serviceActor } from './audit';
+import { ACCESS_LABELS, ACCESS_LEVELS, accessOf, accessRefusal, allows, needOf, type AccessLevel } from './service-access';
 import { ipAllowed, parseAllowedIps } from './ip-allow';
 import type { ServiceToken } from './types';
 
@@ -124,6 +126,19 @@ export function extractToken(request: Request): string | null {
 export interface ServiceIdentity {
   id: string;
   name: string;
+  access: AccessLevel;
+}
+
+const NOTED_MS = 60 * 60 * 1000;
+const noted = new Map<string, number>();
+
+/** Ein Skript fragt oft im Minutentakt. Im Protokoll steht dieselbe Absage deshalb einmal je Stunde. */
+function noteOnce(key: string): boolean {
+  const now = Date.now();
+  if ((noted.get(key) ?? 0) > now - NOTED_MS) return false;
+  if (noted.size > 1000) noted.clear();
+  noted.set(key, now);
+  return true;
 }
 
 /**
@@ -192,6 +207,23 @@ export async function requireServiceToken(request: Request): Promise<ServiceIden
     );
   }
 
+  const access = accessOf(found.areas);
+  const { pathname } = new URL(request.url);
+  if (access === null || !allows(access, needOf(request.method, pathname))) {
+    if (noteOnce(`${found.$id} ${request.method} ${pathname}`)) {
+      await logAudit({
+        ...serviceActor({ id: found.$id, name: found.name }),
+        action: 'service_token_area_rejected',
+        resource: 'service_token',
+        resourceId: found.$id,
+        details: `${found.name} (${found.prefix}…): ${request.method} ${pathname} mit dem Recht „${access ? ACCESS_LABELS[access] : found.areas}“`,
+        ip,
+      });
+    }
+    // Kein Fehlversuch: das Token ist echt, und das Erlaubte soll es danach weiter dürfen.
+    throw new ApiError(accessRefusal(access), 403);
+  }
+
   // Best effort. Ein fehlgeschlagener Zeitstempel darf einen gültigen Aufruf
   // nicht abbrechen — die Angabe ist Komfort, nicht Autorisierung.
   void updateDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, found.$id, {
@@ -199,5 +231,12 @@ export async function requireServiceToken(request: Request): Promise<ServiceIden
     lastUsedIp: ip,
   }).catch(() => {});
 
-  return { id: found.$id, name: found.name };
+  return { id: found.$id, name: found.name, access };
+}
+
+/** Aus einem Request-Rumpf. Wer keines nennt, bekommt „Alles“ wie bisher. Ein unbekanntes wird abgelehnt. */
+export function readAccessLevel(value: unknown): AccessLevel {
+  if (value === undefined || value === null || value === '') return 'all';
+  if (ACCESS_LEVELS.includes(value as AccessLevel)) return value as AccessLevel;
+  throw new ApiError(msg('Dieses Recht gibt es nicht. Möglich sind {levels}.', { levels: ACCESS_LEVELS.join(', ') }));
 }

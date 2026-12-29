@@ -14,6 +14,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import pkg from '../../package.json';
 import { ApiError } from '../api';
 import { translate } from '../i18n';
+import { allows, type AccessLevel } from '../service-access';
 import { TOOLS, type ToolContext, type ToolDefinition } from './tools';
 
 export const MCP_SERVER_NAME = 'strix';
@@ -29,7 +30,7 @@ const INSTRUCTIONS = [
   'Beyond the proxy: get_system_status for health, get_updates/start_update/get_update_run for image updates ' +
     '(updating "strix" restarts this server, the connection drops for about a minute), get_backup/start_backup for backups, ' +
     'get_settings/update_settings for Strix settings, plus logs, base configuration, error pages, certificates and the GeoIP table.',
-  'Every tool runs with the full rights of the service token; write actions appear in the Strix audit log under the token name.',
+  'You only see the tools the API key may use; write actions appear in the Strix audit log under the key name.',
 ].join(' ');
 
 /** Kurz und lesbar: eingerückt, damit ein Mensch im Client es auch lesen kann. */
@@ -73,13 +74,15 @@ export async function callTool(
   }
 }
 
-export function createMcpServer(ctx: ToolContext): McpServer {
+/** Der Server für einen Key: angemeldet wird nur, was er benutzen darf. */
+export function createMcpServer(ctx: ToolContext, access: AccessLevel): McpServer {
   const server = new McpServer(
     { name: MCP_SERVER_NAME, title: 'Strix', version: pkg.version },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS }
   );
 
   for (const tool of TOOLS) {
+    if (!allows(access, { area: tool.area, write: tool.writes })) continue;
     server.registerTool(
       tool.name,
       {

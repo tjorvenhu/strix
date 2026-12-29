@@ -10,14 +10,14 @@ import { msg } from '@/lib/i18n';
  * Abbildung Werkzeug → Funktion und die Form der Antworten.
  */
 
-const auth = vi.hoisted(() => ({ fail: false }));
+const auth = vi.hoisted(() => ({ fail: false, access: 'all' }));
 
 vi.mock('@/lib/service-auth', async () => {
   const { ApiError: Err } = await import('@/lib/api');
   return {
     requireServiceToken: vi.fn(async () => {
       if (auth.fail) throw new Err('Service-Token ungültig.', 401);
-      return { id: 'tok1', name: 'deploy-skript' };
+      return { id: 'tok1', name: 'deploy-skript', access: auth.access };
     }),
   };
 });
@@ -136,6 +136,29 @@ describe('POST /api/mcp', () => {
   it('beantwortet ping', async () => {
     const body = await call('ping');
     expect(body.result).toEqual({});
+  });
+
+  it('zeigt und erlaubt einem Key nur, was sein Recht hergibt', async () => {
+    const names = async () => ((await call('tools/list')).result!.tools as { name: string; annotations: { readOnlyHint?: boolean } }[]);
+    try {
+      auth.access = 'read';
+      const readable = await names();
+      expect(readable.length).toBeGreaterThan(20);
+      expect(readable.every((tool) => tool.annotations.readOnlyHint === true)).toBe(true);
+
+      auth.access = 'proxy';
+      expect((await names()).map((tool) => tool.name).sort()).toEqual([
+        'check_port', 'check_target', 'create_scope', 'create_service', 'create_stream', 'delete_certificate', 'delete_certificate_authority',
+        'delete_scope', 'delete_service', 'delete_stream', 'get_proxy', 'get_run', 'get_service', 'get_stream', 'list_certificate_authorities',
+        'list_certificates', 'list_dns_zones', 'list_runs', 'list_services', 'list_streams', 'reissue_certificate', 'update_service',
+        'update_stream', 'upload_certificate_authority',
+      ]);
+      const denied = await call('tools/call', { name: 'update_settings', arguments: {} });
+      expect(denied.error ?? (denied.result as { isError?: boolean }).isError).toBeTruthy();
+      expect(JSON.stringify(denied)).toContain('update_settings');
+    } finally {
+      auth.access = 'all';
+    }
   });
 
   it('listet die Werkzeuge mit Schema und Hinweisen', async () => {

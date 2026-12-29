@@ -18,10 +18,10 @@ Zwei Dinge vorweg:
   Eintrag, seine `id` ist `local`. `serverId` gibt es als Parameter und
   als Feld in jeder Antwort; als Parameter ist es **überall weglassbar**, dann
   gilt die lokale Maschine. Ein anderer Wert als `local` gibt `404`.
-- **Ein Token hat keine Bereiche.** Es gilt für diesen Baum und alles andere
-  unter `/api/internal` (Updates, Sicherung, Einstellungen, Log,
-  Grundkonfiguration: [`strix-api.md`](strix-api.md)). Es lässt sich an
-  Adressen binden.
+- **Ein Token hat eines von drei Rechten** (siehe „Rechte“). Für diesen Baum
+  reicht „Reverse-Proxy“, für alles andere unter `/api/internal` (Updates,
+  Sicherung, Einstellungen, Log, Grundkonfiguration: [`strix-api.md`](strix-api.md))
+  braucht es „Alles“. Dazu lässt es sich an Adressen binden.
 
 ## Zugang
 
@@ -46,6 +46,28 @@ Authorization-Header für sich beansprucht.
   Fehlversuche, ein Dienst sperrt sich also nicht durch Arbeit selbst aus.
 - Ein zurückgezogenes Token antwortet mit `401`, genau wie ein unbekanntes. Der
   Unterschied hilft nur jemandem, der Token durchprobiert.
+
+### Rechte
+
+Beim Ausstellen gewählt, später änderbar, ohne einen neuen Key auszustellen:
+
+| Recht | Liest | Ändert |
+|---|---|---|
+| Nur lesen | alles, was die API ausgibt | nichts |
+| Reverse-Proxy | `/proxies`, `/services`, `/streams`, `/scopes`, `/runs`, `/certificates`, `/certificate-authorities`, `/target-check` und `/api/internal/dns/zones` | dasselbe, soweit es sich ändern lässt, samt DNS-Eintrag zum Ziel |
+| Alles | alles | alles, was die API kann |
+
+Ein Key von vor den Rechten hat „Alles“. Reicht das Recht nicht, antwortet der
+Aufruf mit `403` und nennt es:
+
+```json
+{ "success": false, "error": "Dieser API-Key darf nur lesen." }
+```
+
+Das zählt nicht als Fehlversuch, steht aber im Protokoll
+(`service_token_area_rejected`, dieselbe Absage einmal je Stunde). Die globalen
+Einstellungen (`/settings`), Fassungen, Log und Statistik gehören nicht zu einem Ziel:
+„Reverse-Proxy“ kommt dort nicht heran.
 
 ### Herkunft einschränken
 
@@ -95,7 +117,7 @@ gedacht, nicht zum Auswerten — verzweigt wird über den HTTP-Status:
 |---|---|
 | `400` | Die Eingabe stimmt nicht (ungültige Domain, unbekanntes Preset, fehlendes Pflichtfeld) |
 | `401` | Token fehlt, ist unbekannt oder zurückgezogen |
-| `403` | Das Token gilt, aber die Adresse des Aufrufers ist nicht freigegeben |
+| `403` | Das Token gilt, aber die Adresse des Aufrufers ist nicht freigegeben, oder sein Recht reicht nicht |
 | `404` | Diese Dienst-ID oder diesen Lauf gibt es nicht, oder `serverId` ist nicht `local` |
 | `409` | Konflikt in der Konfiguration: ID belegt, Domain gehört einem anderen Eintrag, Eintrag nicht bearbeitbar, Ziel der Oberfläche von Strix (`surface`) |
 | `429` | Zu viele Fehlversuche |
@@ -926,9 +948,15 @@ anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
   `requireSession`. „Kommt ohne Anmeldung durch" heißt ausdrücklich nicht „ist
   offen". Das prüft ein Test über alle Routendateien
   (`tests/security/internal-api.test.ts`).
-- **Kein Bereichs-Argument.** Es gibt unter `/api/internal` nur diesen einen
-  Baum, also trägt ein Token keine Bereiche. Die Felder `scopes` und `areas` am
-  Typ `ServiceToken` sind ohne Bedeutung und stehen als `null` da.
+- **Das Recht prüft `requireServiceToken`, nicht die Route.** Was jede Route
+  verlangt, steht in einer Tabelle (`ROUTES` in `lib/service-access.ts`). Eine
+  Route, die dort fehlt, verlangt „Alles“, auch zum Lesen: eine neue ist nie aus
+  Versehen offen. Ein Test liest alle Routendateien und verlangt je Methode eine
+  Zeile (`tests/security/service-access.test.ts`). Ein Argument an der Route wäre
+  das, was man bei der nächsten vergisst. Gespeichert wird das Recht in `areas`
+  am `ServiceToken` (`null`: „Alles“, so steht es an jedem alten Key). Das Feld
+  überträgt der Abgleich schon. `scopes` ist ohne Bedeutung. Ein Wert, den diese
+  Fassung nicht kennt, gibt nichts frei.
 - **Ein Token kann seine Herkunft nennen** (`allowedIps`, `lib/ip-allow.ts`).
   Leer heißt „von überall": die Bindung ist freiwillig, und eine leere Liste
   als „von nirgendwo" zu lesen machte jedes Token ohne Bindung unbrauchbar.

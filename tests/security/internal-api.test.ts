@@ -102,22 +102,6 @@ describe('jede interne Route prüft das Token', () => {
     const source = readFileSync(file, 'utf8');
     expect(source).not.toContain('requireSession');
   });
-
-  /**
-   * Der Bereich muss zum Verzeichnis passen.
-   *
-   * Ein Token nennt seit `lib/service-areas.ts` die Teilbäume, die es erreichen
-   * darf — und das ist nur so viel wert, wie die Routen die Wahrheit über ihren
-   * eigenen Standort sagen. Eine Datei unter `postgres/`, die sich als
-   * `'haproxy'` ausgibt, wäre der Weg, auf dem ein Reverse-Proxy-Schlüssel an
-   * die Verbindungsstrings der Kundendatenbanken kommt. Das ist keine Sorte
-   * Fehler, die man beim Lesen bemerkt: der Aufruf sieht an jeder Stelle
-   * richtig aus, nur eben nicht an dieser.
-   *
-   * Abgeleitet wird der Erwartungswert aus dem Pfad und nicht aus einer Liste
-   * daneben — eine Liste müsste bei jeder neuen Route gepflegt werden, und
-   * genau das vergisst man.
-   */
 });
 
 describe('Token', () => {

@@ -81,10 +81,13 @@ Leerzeichen in Argumenten nicht maskieren (steht so in der README von
 
 ### Was ein Key darf
 
-**Alles, was die API kann.** Ein Key hat keine Bereiche, und jedes Werkzeug
-läuft mit seinen vollen Rechten: Ziele anlegen, ändern und entfernen, Gruppen,
-den Zugriffsschutz, Updates einspielen (auch von Strix selbst), HAProxy neu
-starten, Sicherungen, Einstellungen. Die Seite sagt das sichtbar über dem Endpunkt. Empfohlen
+**Was sein Recht hergibt**, dasselbe wie bei der API ([`reverse-proxy-api.md`](reverse-proxy-api.md),
+„Rechte“): „Nur lesen“ zeigt dem Client nur lesende Werkzeuge, „Reverse-Proxy“ die für
+Ziele, TCP, Gruppen, Zertifikate, Läufe und DNS-Zonen, „Alles“ jedes, also auch
+Updates (auch von Strix selbst), Neustart von HAProxy, Sicherungen und Einstellungen. Was ein
+Key nicht darf, sieht der Client gar nicht: ein Modell probiert sonst Werkzeuge,
+die doch abgelehnt werden. Ein neues Werkzeug nennt seinen Bereich (`area` in
+`lib/mcp/tools.ts`), ohne Angabe sieht es ein Key für den Reverse-Proxy nicht. Empfohlen
 ist ein eigener Key für MCP: dann steht im Protokoll und in der Liste der
 Vorgänge, was über ein Sprachmodell kam, und er lässt sich zurückziehen, ohne
 ein Deploy-Skript zu treffen.

@@ -4,7 +4,9 @@ import { COLLECTIONS } from '@/lib/types';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
+import { readAccessLevel } from '@/lib/service-auth';
 import { normaliseAllowedIps, serialiseAllowedIps } from '@/lib/ip-allow';
+import { ACCESS_LABELS } from '@/lib/service-access';
 import type { ServiceToken } from '@/lib/types';
 import { assertDataWritable } from '@/lib/sync/role';
 
@@ -48,7 +50,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 }
 
 /**
- * Die Adressliste eines bestehenden Tokens ändern.
+ * Adressliste und Recht eines bestehenden Tokens ändern.
  *
  * Name und Beschreibung nicht, und den Klartext schon gar nicht (den gibt es
  * nicht mehr). Der Grund für eine eigene Methode statt „neu ausstellen": ein
@@ -56,8 +58,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
  * in jeder Pipeline ein neues Token eingetragen werden muss. Zurücknehmen ist
  * dabei der wichtigere Fall, und der muss ohne Umweg gehen.
  *
- * **Ein Teil-Patch: angefasst wird nur, was im Rumpf steht.** Änderbar ist nur
- * die Adressliste. Ein Rumpf ohne `allowedIps` ändert nichts und wird abgelehnt.
+ * **Ein Teil-Patch: angefasst wird nur, was im Rumpf steht** (`allowedIps`,
+ * `access`). Ein Rumpf ohne beides ändert nichts und wird abgelehnt.
  *
  * Ein zurückgezogenes Token bekommt keine neuen Rechte: `revokedAt` ist
  * endgültig, und ein Recht auf einer toten Zeile zu ändern sähe nach Wirkung
@@ -73,7 +75,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const token = await getDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id);
     if (token.revokedAt) throw new ApiError(msg('Ein zurückgezogenes Token lässt sich nicht ändern.'));
 
-    const body = await jsonBody<{ allowedIps?: string[] }>(request);
+    const body = await jsonBody<{ allowedIps?: string[]; access?: string }>(request);
 
     const changes: Partial<ServiceToken> = {};
     const notes: string[] = [];
@@ -87,6 +89,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       changes.allowedIps = clean.length > 0 ? serialiseAllowedIps(clean) : null;
       notes.push(`Adressen: ${clean.length > 0 ? clean.join(', ') : 'alle'}`);
+    }
+
+    if (body.access !== undefined) {
+      const level = readAccessLevel(body.access);
+      changes.areas = level;
+      notes.push(`Recht: ${ACCESS_LABELS[level]}`);
     }
 
     if (notes.length === 0) throw new ApiError(msg('Es wurde nichts zum Ändern angegeben.'));
