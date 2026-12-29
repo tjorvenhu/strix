@@ -66,6 +66,8 @@ const RUN_ACTION_LABELS: Record<HaproxyAction, string> = {
   certificate: msgid('Zertifikat ausstellen'),
   import: msgid('Konfiguration importieren'),
   'version-restore': msgid('Fassung zurückholen'),
+  takeover: msgid('HAProxy vom Host übernehmen'),
+  'trial-end': msgid('Auf die eigentlichen Ports umstellen'),
 };
 
 export const NOTIFICATION_FOOTER_NOTE = msgid('Welche Ereignisse eine Mail auslösen, steht in Strix unter „Benachrichtigungen“.');

@@ -29,6 +29,7 @@ import { listVersions, openConfig, readConfigText, VERSIONS_KEEP } from './confi
 import { diffLines, type LineDiff } from './line-diff';
 import { lockoutReason } from './protection-guard';
 import { precheckRestore } from './provision';
+import { fromTrialPorts, inRealPorts } from './trial-ports';
 import { startHaproxyRun, type HaproxyActor } from './runner';
 
 export interface ConfigVersionView {
@@ -93,7 +94,14 @@ export async function listConfigVersions(): Promise<ConfigVersionList> {
   };
 }
 
-async function versionWithText(id: string): Promise<{ row: WithMeta<HaproxyConfigVersion>; text: string }> {
+/**
+ * Eine Fassung, wie sie heute eingesetzt würde: mit den heutigen Bezeichnern und auf den Ports, auf
+ * denen HAProxy heute lauscht. Eine aus der Zeit einer Probe nähme die Ziele sonst vom Netz.
+ */
+async function versionWithText(
+  id: string,
+  today: string | null
+): Promise<{ row: WithMeta<HaproxyConfigVersion>; text: string }> {
   let row: WithMeta<HaproxyConfigVersion>;
   try {
     row = await getDocument<HaproxyConfigVersion>(COLLECTIONS.HAPROXY_VERSIONS, id);
@@ -102,7 +110,8 @@ async function versionWithText(id: string): Promise<{ row: WithMeta<HaproxyConfi
     throw new ApiError(msg('Diese Fassung gibt es nicht mehr. Strix behält die letzten {count}.', { count: VERSIONS_KEEP }), 404);
   }
   try {
-    return { row, text: renameConfig(openConfig(row.content)) };
+    const text = renameConfig(openConfig(row.content));
+    return { row, text: today === null ? text : inRealPorts(today, () => fromTrialPorts(text)) };
   } catch {
     throw new ApiError(
       msg('Diese Fassung lässt sich nicht entschlüsseln. Sie wurde mit einem anderen Schlüssel gespeichert.'),
@@ -121,8 +130,8 @@ export interface ConfigVersionDiff {
 }
 
 export async function getConfigVersionDiff(id: string): Promise<ConfigVersionDiff> {
-  const { row, text } = await versionWithText(id);
   const today = await currentText();
+  const { row, text } = await versionWithText(id, today);
   if (today === null) throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }), 502);
   const diff = diffLines(today, text);
   return {
@@ -139,7 +148,7 @@ export async function startConfigRestore(
 ): Promise<{ runId: string; serverId: string; versionId: string }> {
   await assertProxyWritable();
   const server = localServer();
-  const { row, text } = await versionWithText(id);
+  const { row, text } = await versionWithText(id, await currentText());
   const protection = { publicUrl: (await getSettings()).publicUrl };
 
   // Wie beim Speichern des Zugriffsschutzes: eine alte Sperre soll nicht den treffen, der sie zurückholt.

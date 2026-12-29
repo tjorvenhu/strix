@@ -105,7 +105,11 @@ export type HaproxyAction =
   /** Mehrere Einträge aus einer fremden Konfiguration (`import-run.ts`). */
   | 'import'
   /** Eine ältere Fassung von `haproxy.cfg` zurückholen (`config-versions.ts`). */
-  | 'version-restore';
+  | 'version-restore'
+  /** Ein HAProxy vom Host als Ganzes übernehmen (`lib/takeover/`). */
+  | 'takeover'
+  /** Von den Probeports auf die eigentlichen (`trial-ports.ts`). */
+  | 'trial-end';
 
 export type HaproxyPhase =
   /** Wartet am Lock des Proxys, bis der Vorgang davor fertig ist. */

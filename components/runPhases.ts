@@ -45,6 +45,8 @@ export function haproxyPhases(action: string | null | undefined): string[] {
     case 'stream-delete':
     case 'import':
     case 'version-restore':
+    case 'takeover':
+    case 'trial-end':
       return CONFIG_PHASES;
     default:
       return HAPROXY_PHASES;

@@ -221,7 +221,10 @@ Anfragen annimmt, und tut nur, was fehlt:
    es ist das Zertifikat für Anfragen, zu deren Namen keines passt.
 4. `haproxy.cfg` aus `lib/haproxy/base-config.ts`, **nur wenn die Datei fehlt**.
    Danach ist die Datei die Wahrheit. Sie enthält noch keine Gruppe. IPv6 wird
-   nur gebunden, wenn die Maschine es hat.
+   nur gebunden, wenn die Maschine es hat. Lauscht auf 80 oder 443 schon etwas,
+   beginnt HAProxy auf anderen Ports ([`reverse-proxy.md`](reverse-proxy.md),
+   „Probe auf anderen Ports“): ein zweites HAProxy teilte sich die Verbindungen sonst
+   sofort mit dem ersten.
 5. Der Ordner für Zertifikate und das Konto bei Let's Encrypt mit der Adresse
    aus der Ersteinrichtung (`ensureAcme`). Ohne Netz ist das kein Fehler: dann
    meldet der erste Antrag das Konto an.

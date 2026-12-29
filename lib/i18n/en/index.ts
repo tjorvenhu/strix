@@ -17,6 +17,7 @@ import { proxyForms } from './proxyForms';
 import { proxyPages } from './proxyPages';
 import { proxyServer } from './proxyServer';
 import { system } from './system';
+import { takeover } from './takeover';
 import { mail } from './mail';
 import { logs } from './logs';
 import { audit } from './audit';
@@ -42,6 +43,7 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   proxyPages,
   proxyServer,
   system,
+  takeover,
   mail,
   logs,
   audit,

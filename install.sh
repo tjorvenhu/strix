@@ -132,7 +132,8 @@ Installieren:
                      <dir>/data: Konfiguration, Zertifikate, Datenbank.
   --port PORT        Port der Oberfläche (Vorgabe 7080)
   --image ABBILD     ein anderes Abbild von Strix
-  --force            auch starten, wenn Port 80 oder 443 schon belegt ist
+  --force            auch starten, wenn Port 80 oder 443 schon belegt ist.
+                     HAProxy beginnt dann auf anderen Ports (8080 und 8443)
   --yes              nichts nachfragen, die Vorgaben nehmen
 
 Entfernen:
@@ -803,7 +804,8 @@ if ! own_haproxy_running && command -v ss >/dev/null 2>&1; then
       fail "HAProxy braucht die Ports 80 und 443." \
         "Bitte den anderen Dienst anhalten (etwa nginx, Apache oder Caddy)" \
         "und das Skript noch einmal starten." \
-        "Mit --force läuft es trotzdem weiter."
+        "Soll Strix ein HAProxy auf diesem Server ablösen, starten Sie mit --force:" \
+        "HAProxy von Strix beginnt dann auf anderen Ports (8080 und 8443)."
     fi
   fi
 fi

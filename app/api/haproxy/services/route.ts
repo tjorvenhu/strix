@@ -31,6 +31,7 @@ import {
 } from '@/lib/haproxy/config';
 import type { HeaderDirection } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
+import { fromTrialPorts, trialPorts, type TrialPort } from '@/lib/haproxy/trial-ports';
 import { surfaceTarget, type SurfaceTarget } from '@/lib/haproxy/protected';
 import { LOCAL_SERVER_ID, localServer } from '@/lib/helpers';
 import type { CertificateSource, Exposure } from '@/lib/types';
@@ -109,6 +110,8 @@ interface ProxyRow {
    *  (`base-config-diff.ts`). Die Karte von HAProxy verweist dann auf
    *  Zertifikate, Ausstellung. Aus demselben Text gerechnet, ohne Runde. */
   baseConfigMissing: number;
+  /** Gesetzt, solange HAProxy zur Probe auf anderen Ports lauscht (`trial-ports.ts`). */
+  trialPorts: TrialPort[];
   error: string | null;
 }
 
@@ -155,6 +158,7 @@ export async function GET(request: Request) {
               defaultsTunnel: null,
               health: {},
               baseConfigMissing: 0,
+              trialPorts: [],
               error: t('Die HAProxy-Konfiguration ist nicht lesbar.'),
             };
           }
@@ -187,9 +191,10 @@ export async function GET(request: Request) {
                 serviceHealth({ id: stream.id, routes: [] }, probe.serverStates),
               ]),
             ]),
-            baseConfigMissing: diffBaseConfig(probe.raw, baseConfigOptions(probe.raw)).drifts.filter(
+            baseConfigMissing: diffBaseConfig(fromTrialPorts(probe.raw), baseConfigOptions(probe.raw)).drifts.filter(
               (drift) => drift.kind === 'missing'
             ).length,
+            trialPorts: trialPorts(probe.raw),
             error: null,
           };
         } catch (err) {
@@ -209,6 +214,7 @@ export async function GET(request: Request) {
               defaultsTunnel: null,
             health: {},
             baseConfigMissing: 0,
+            trialPorts: [],
             error: err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.'),
           };
         }

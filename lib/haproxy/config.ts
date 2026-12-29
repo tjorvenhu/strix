@@ -4186,6 +4186,7 @@ export const RESERVED_SCOPE_SLUGS: readonly string[] = [
   'logs',
   'schutz',
   'statistiken',
+  'uebernahme',
   'zertifikate',
 ];
 

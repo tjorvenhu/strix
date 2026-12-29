@@ -480,7 +480,7 @@ function ExposureStep({
   onSaved: (next: SetupView) => void;
   later: ReactNode;
 }) {
-  const { t } = useT();
+  const { t, rich } = useT();
   const [choice, setChoice] = useState<Exposure | null>(setup.exposure);
   const [error, setError] = useState('');
   const { notify } = useToast();
@@ -531,6 +531,11 @@ function ExposureStep({
         ))}
       </div>
       {error && <FormHint>{error}</FormHint>}
+      <p className="form-hint">
+        {rich('Strix löst ein HAProxy ab, das schon läuft? {link} geht auch ohne diesen Assistenten.', {
+          link: <Link href="/reverse-proxy/uebernahme">{t('Die Übernahme')}</Link>,
+        })}
+      </p>
       <div className="strix-setup-nav">
         {later}
         <button className="auth-submit" type="button" disabled={saving || !choice} onClick={save}>

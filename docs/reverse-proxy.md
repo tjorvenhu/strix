@@ -2919,7 +2919,7 @@ dieser hier läge.
 
 **Zertifikate:** jeder Eintrag mit Domain bekommt sein Zertifikat über den
 normalen Weg (HTTP-01, Wildcard oder interne Installation DNS-01). Vorhandene
-PEM-Dateien werden nicht übernommen. Die Vorschau sagt das, sagt bei HTTP-01,
+PEM-Dateien werden nicht übernommen (das tut die Übernahme, nächster Abschnitt). Die Vorschau sagt das, sagt bei HTTP-01,
 dass die Domains schon auf diesen Server zeigen müssen (DNS-Einträge legt der
 Import nicht an), und zählt die Anträge gegen die Grenzen von Let's Encrypt
 (Stand August 2026: 50 Zertifikate je registrierter Domain in 7 Tagen, 300
@@ -2942,6 +2942,121 @@ gescheitert). Ein gescheiterter Eintrag macht den Lauf zu einem gescheiterten,
 mit Mail wie bei jedem anderen. Die Seite verfolgt den Lauf über
 `/api/haproxy/runs/[id]` und verlinkt in die Historie.
 
+
+### Ein HAProxy vom Host übernehmen: `/reverse-proxy/uebernahme`
+
+Der Import oben legt Ziele einzeln neu an und beantragt neue Zertifikate. Wer ein
+HAProxy ablöst, das unter systemd auf einem Host läuft, will das nicht: die Datei
+ist oft schon in der Form von Strix (die Marker `BEGIN AUTO …`), und bei fünfzig
+Domains liefe er in die Grenzen von Let's Encrypt. Die Übernahme nimmt deshalb die
+ganze Installation: `haproxy.cfg`, Zertifikate, Fehlerseiten, eigene Dateien und den
+Ordner von acme.sh. Die Anleitung für Nutzer steht in
+[`installation.md`](installation.md#umzug-von-einem-haproxy-auf-dem-host).
+
+| Datei | Wofür |
+|---|---|
+| `lib/takeover/archive.ts` | das `.tar.gz` lesen und prüfen (rein) |
+| `lib/takeover/names.ts` | Bezeichner eines verwandten Werkzeugs (rein) |
+| `lib/takeover/host-config.ts` | was im Container anders ist als auf dem Host (rein) |
+| `lib/takeover/plan.ts` | der künftige Stand beider Ordner und der Bericht (rein) |
+| `lib/takeover/run.ts` | prüfen, einsetzen, zurücknehmen |
+| `lib/takeover/index.ts` | Hochladen, Vorschau, Start, für die Routen unter `/api/haproxy/takeover` |
+| `lib/haproxy/trial-ports.ts` | die Probe auf anderen Ports (rein, nächster Abschnitt) |
+
+**Der Eingang ist ein Archiv und kein Zugang zum alten Server.** Der Befehl auf der
+Seite liest nur, das alte HAProxy läuft weiter. `-h` packt statt eines Verweises die
+Datei dahinter ein: Zertifikate zeigen oft auf den Ordner von acme.sh. Gelesen wird
+das Archiv im Prozess und nicht mit `tar -x`, damit nichts daraus auf der Platte
+liegt, bevor jeder Name geprüft ist. Abgelehnt wird dasselbe wie bei einer Sicherung.
+Den Ordner von acme.sh erkennt Strix am Inhalt, er liegt nicht überall gleich. Das
+Archiv liegt bis zur Übernahme in `/data/.takeover`, höchstens zwei Tage, und in
+keiner Sicherung.
+
+**Fremde Namen werden an der Form erkannt, nicht an einer Liste.** `<name>_lock_password`,
+`/etc/haproxy/<name>-lock/`, `<name>_blocked_ips` und die übrigen Ordner aus
+`RENAMED_DIRS` heißen danach wie bei Strix, **aber nur, wenn Strix den Eintrag dann
+vollständig erkennt**. Sonst bleibt jede Zeile, wie sie ist, die Dateien dahinter
+kommen unter ihrem alten Namen mit, und die Sperre wirkt weiter. Entschieden wird je
+Passwortsperre einzeln, beim Zugriffsschutz je Name ganz oder gar nicht: ein Ziel,
+dessen Kennung zufällig so beginnt, darf dabei nicht umbenannt werden.
+
+**Cookies behalten ihren Namen**, dauerhaft. Umbenannt wären laufende Sitzungen
+gelöst, und jeder müsste sein Passwort noch einmal eingeben. Der Preis ist ein
+Name je Eintrag, den Strix liest und zurückschreibt (`stickyCookie`,
+`PasswordLock.cookie`), und der ist kleiner als der Schaden.
+
+**Bekanntes wird angepasst, Unbekanntes bleibt stehen und wird genannt**, mit Zeile und
+Grund (`adaptHostConfig`):
+
+| Auf dem Host | Danach | Warum |
+|---|---|---|
+| `daemon`, `master-worker`, `pidfile` | weg | Das Abbild startet HAProxy im Vordergrund mit eigenem Hauptprozess |
+| `log /dev/log …` | `log stdout format raw local0 info`, in anderen Abschnitten `log global` | Kein Syslog im Container, Strix liest die Ausgabe. Ein Ziel im Netz bleibt daneben stehen |
+| erster `stats socket` mit Pfad | der von Strix | Er muss im geteilten Ordner liegen, `level admin` braucht das Aufheben einer Sperre |
+| `user`, `group`, `chroot` | `haproxy`, `/var/lib/haproxy` | So heißen sie im Abbild |
+| `server … 127.0.0.1:<port>` hinter `/.well-known/acme-challenge/` | Port 8888 | Dort nimmt Strix die Prüfung an. Zeigt die Regel auf einen anderen Rechner oder antwortet HAProxy selbst, wird nichts geändert, und jedes Zertifikat mit HTTP-01 steht als „Erneuern geht noch nicht“ da |
+| `crt <ordner>` außerhalb | `crt /etc/haproxy/certs/` | Dorthin schreibt Strix neue Zertifikate |
+| andere Dateien außerhalb von `/etc/haproxy` | `/etc/haproxy/host-files/<alter pfad>` | Nur dieser Ordner ist geteilt. Fehlt die Datei im Archiv, steht sie in der Vorschau |
+
+Nur genannt werden weitere Sockets, Ziele an einem Unix-Socket, Umgebungsvariablen,
+`crt-list`, einzelne statt eines Ordners geladene Zertifikate und ein `acme`-Abschnitt
+von HAProxy selbst.
+
+**Zertifikate bleiben die vorhandenen, es wird keines beantragt.** Strix liest das
+Format von acme.sh ohnehin. Eine PEM-Datei, deren Zertifikat zu einem Eintrag von
+acme.sh gehört, bekommt den Namen, unter dem Strix sie erneuert (`pemFileName`): sonst
+läge nach der ersten Erneuerung das neue neben dem alten, und HAProxy lieferte weiter
+das alte aus. Aus den Einträgen fallen Befehle (`Le_ReloadCmd`, Hooks) und Pfade des
+alten Servers. Ein Befehl, in dem `haproxy` nicht vorkommt, wird genannt: er hat
+etwas getan, das Strix nicht tut. Was zu keinem Eintrag gehört (Certbot, gekauft),
+gilt wie hochgeladen.
+
+**Zusammengeführt, nicht ersetzt.** `haproxy.cfg` kommt ganz aus dem Archiv, und die
+Vorschau nennt jeden hiesigen Eintrag, der dadurch wegfällt. Bei den Dateien daneben
+gewinnt das Archiv, was nur hier liegt, bleibt. In `account.conf` gewinnen die
+Zugänge, die in Strix stehen. Ginge das Ziel der Oberfläche verloren, wird abgelehnt
+(`refuseSurfaceLoss`), wie beim Zurückholen einer Fassung.
+
+**Geprüft wird zweimal.** Schon für die Vorschau läuft `haproxy -c` der mitgelieferten
+Fassung auf den neuen Stand, in `/etc/haproxy/.strix-takeover` neben dem gültigen: die
+Pfade in der Datei zeigen dafür dorthin, sonst prüfte HAProxy mit den Zertifikaten von
+heute. Eingesetzt wird über den Weg des Abgleichs (`applyUnpacked`), weil auch hier
+beide Ordner auf einmal wechseln: danebenlegen, tauschen, prüfen, neu laden, und
+scheitert etwas davon oder startet Strix mittendrin neu, gilt wieder der alte Stand.
+Darum herum steht dasselbe wie um jeden Vorgang: Sperre, Fassung davor und danach,
+Lauf (`takeover`) und Audit. Statt der Prüfsumme einer Datei zählt ein Fingerabdruck
+über Archiv und heutigen Stand (`takeoverFingerprint`): hat sich seit der Vorschau
+etwas geändert, wird nichts eingesetzt.
+
+Über API und MCP gibt es die Übernahme nicht: das Archiv trägt private Schlüssel, und
+die Vorschau soll ein Mensch ansehen.
+
+### Probe auf anderen Ports: `lib/haproxy/trial-ports.ts`
+
+HAProxy bindet mit `SO_REUSEPORT`. Startet neben einem laufenden HAProxy ein zweites
+als root auf denselben Ports, **scheitert das nicht**: der Kernel verteilt neue
+Verbindungen auf beide. Ein frisches Strix neben einem alten HAProxy bekäme so sofort
+die Hälfte des Verkehrs und beantwortete ihn mit 404. Deshalb kann HAProxy
+vollständig laufen und dabei neben den gemeinten Ports lauschen, Vorgabe plus 8000:
+8080 statt 80, 8443 statt 443. Sind die belegt, plus 18000 und so weiter.
+
+- **Die Datei ist auch hier die Wahrheit.** Über jeder verschobenen Zeile steht die
+  gemeinte als `# STRIX PROBE: bind …`. Einen zweiten Merker gibt es nicht.
+- **Wer Bindungen liest oder schreibt, rechnet mit den gemeinten Ports** (`inRealPorts`,
+  `fromTrialPorts`): eine TCP-Weiterleitung, die während der Probe geändert wird,
+  schriebe sonst den Probeport fest. Dasselbe beim Abgleich mit der Grundkonfiguration
+  und beim Zurückholen einer Fassung: eine aus der Zeit der Probe nähme die Ziele
+  später vom Netz.
+- **Eine frische Installation beginnt von selbst so**, wenn beim ersten Start auf 80
+  oder 443 schon etwas lauscht (`besideOthers` in `lib/bootstrap.ts`). Eine
+  vorhandene `haproxy.cfg` rührt der Start nicht an.
+- **Erneuert wird während der Probe nicht** (`lib/acme/renew.ts`): Port 80 führt noch
+  zum alten Server, und der erneuert selbst.
+- **Beendet wird sie unter „Ziele“** (Lauf `trial-end`). Lauscht das alte HAProxy dann
+  noch, bedienen beide neue Verbindungen, bis es beendet ist. Genau das macht die
+  Übergabe ohne Lücke möglich, gemessen in [`installation.md`](installation.md#umzug-von-einem-haproxy-auf-dem-host).
+  Hält den Port ein Programm, das ihn nicht teilt, scheitert das Neuladen, und die
+  Probe läuft weiter.
 
 ### Fassungen der Konfiguration: `lib/haproxy/config-versions.ts`
 

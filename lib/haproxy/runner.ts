@@ -47,11 +47,13 @@ import {
   updateScopes,
   issueCertificate,
   restoreConfig,
+  endTrial,
   type ProvisionStep,
   type ProvisionReporter,
 } from './provision';
 import { assertProxyWritable } from '../sync/role';
 import { runImport, describeImport, importAuditDetails, type ImportPlan } from './import-run';
+import { runTakeover, type TakeoverPlan } from '../takeover/run';
 import { ensureProxyRecords, removeProxyRecords } from '../dns/sync';
 import { withConfigOrigin } from './config-version-store';
 import { formatDateTime } from '../i18n/format';
@@ -147,6 +149,8 @@ interface RunOptions {
    * Laufs und nie im Audit, denn er trägt Hashes und Schlüssel.
    */
   restore?: { savedAt: string; text: string };
+  /** Was übernommen wird, geprüft und wie in der Vorschau. Nur bei `action: 'takeover'`. */
+  takeover?: TakeoverPlan;
   actor: HaproxyActor;
 }
 
@@ -160,7 +164,8 @@ interface RunOptions {
 function describe(opts: RunOptions): { domains: string | null; targets: string | null } {
   if (opts.restore) return { domains: null, targets: restoredVersion(opts.restore.savedAt) };
   if (opts.importPlan) return describeImport(opts.importPlan);
-  if (opts.action === 'scope-add' || opts.action === 'scope-remove') {
+  if (opts.takeover) return { domains: null, targets: opts.takeover.summary };
+  if (opts.action === 'scope-add' || opts.action === 'scope-remove' || opts.action === 'trial-end') {
     // Eine Gruppe hat weder Domains noch Ziele. Der Name steht in `serviceId`.
     return { domains: null, targets: null };
   }
@@ -237,6 +242,8 @@ const AUDIT_ACTIONS: Record<HaproxyAction, { ok: AuditAction; failed: AuditActio
   certificate: { ok: 'haproxy_certificate_issued', failed: 'haproxy_certificate_failed' },
   import: { ok: 'haproxy_import_completed', failed: 'haproxy_import_failed' },
   'version-restore': { ok: 'haproxy_version_restored', failed: 'haproxy_version_failed' },
+  takeover: { ok: 'haproxy_takeover_completed', failed: 'haproxy_takeover_failed' },
+  'trial-end': { ok: 'haproxy_trial_ended', failed: 'haproxy_trial_failed' },
 };
 
 /**
@@ -260,6 +267,8 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
   const suffix = failure ? `, fehlgeschlagen: ${failure}` : '';
   if (opts.importPlan) return importAuditDetails(opts.importPlan, failure);
   if (opts.restore) return `haproxy.cfg: ${restoredVersion(opts.restore.savedAt)} zurückgeholt${suffix}`;
+  if (opts.takeover) return `${opts.takeover.archiveName}: ${opts.takeover.summary}${suffix}`;
+  if (opts.action === 'trial-end') return `HAProxy lauscht auf den eigentlichen Ports${suffix}`;
   if (opts.action === 'scope-add' || opts.action === 'scope-remove') {
     const what = opts.action === 'scope-add' ? 'angelegt' : 'entfernt';
     return `Gruppe "${serviceId}" ${what}${suffix}`;
@@ -395,6 +404,10 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
       const result = await withConfigOrigin(origin, async () =>
         action === 'version-restore'
           ? await restoreConfig(server, opts.restore!.text, protectionOf(opts), reporter)
+          : action === 'takeover'
+          ? await runTakeover(server, opts.takeover!, protectionOf(opts), reporter)
+          : action === 'trial-end'
+          ? await endTrial(server, reporter)
           : action === 'scope-add'
           ? await updateScopes(server, serviceId, { action: 'add' }, reporter)
           : action === 'scope-remove'

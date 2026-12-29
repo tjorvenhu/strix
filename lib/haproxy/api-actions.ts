@@ -567,6 +567,8 @@ export const RUN_ACTIONS: HaproxyAction[] = [
   'certificate',
   'import',
   'version-restore',
+  'takeover',
+  'trial-end',
 ];
 
 export interface RunFilter {

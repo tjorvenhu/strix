@@ -18,4 +18,6 @@ export const ACTION_LABELS: Record<HaproxyAction, string> = {
   certificate: msgid('Zertifikat'),
   import: msgid('Import'),
   'version-restore': msgid('Fassung zurückgeholt'),
+  takeover: msgid('Übernahme'),
+  'trial-end': msgid('Ports übergeben'),
 };

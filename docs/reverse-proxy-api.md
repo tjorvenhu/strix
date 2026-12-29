@@ -182,6 +182,7 @@ type Proxy = {
   }[];
   serviceCount: number;
   streamCount: number;     // TCP-Weiterleitungen, getrennt gezählt
+  trialPorts: { port: number; trial: number }[]; // nicht leer: HAProxy läuft zur Probe auf anderen Ports
   error: string | null;    // gesetzt: die Konfiguration ließ sich nicht lesen
 };
 // data: Proxy[]   (ein Eintrag)
@@ -497,7 +498,8 @@ type Run = {
     | 'create' | 'update' | 'delete'
     | 'stream-create' | 'stream-update' | 'stream-delete'
     | 'settings' | 'scope-add' | 'scope-remove'
-    | 'certificate' | 'import' | 'version-restore';
+    | 'certificate' | 'import' | 'version-restore'
+    | 'takeover' | 'trial-end';
   serviceId: string;
   renamedTo: string | null;
   status: 'running' | 'success' | 'error';

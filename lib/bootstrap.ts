@@ -20,6 +20,9 @@ import {
   LOCK_PAGE_DIR,
 } from './haproxy/config';
 import { ERROR_DIR, renderBaseConfig } from './haproxy/base-config';
+import { toTrialPorts, trialOffset, trialPorts } from './haproxy/trial-ports';
+import { parseListeningPorts } from './haproxy/streams';
+import { removeLeftoverCheck } from './takeover/run';
 import { errorFiles } from './haproxy/error-pages';
 import { defaultPageDesign, type PageDesign } from './haproxy/page-design';
 import { loadPageDesign } from './haproxy/page-design-store';
@@ -205,16 +208,35 @@ function followPagesAfterStart(): void {
   }, FOLLOW_DELAY_MS);
 }
 
-function ensureBaseConfig(errorStatuses: number[]): BootstrapStep {
+/**
+ * Lauscht auf 80 oder 443 schon etwas, beginnt HAProxy auf anderen Ports. Ist es ein anderes
+ * HAProxy, scheiterte der Start sonst nicht: beide teilten sich die Verbindungen, und dieses hier
+ * kennt noch kein Ziel (`trial-ports.ts`).
+ */
+async function besideOthers(text: string): Promise<{ text: string; note: string }> {
+  const listening = await localExec(`${buildCommand(['ss', '-Hltn'])} 2>/dev/null || true`, 30_000).catch(() => null);
+  const busy = (listening && parseListeningPorts(listening.stdout)) ?? [];
+  const taken = busy.filter((port) => port === 80 || port === 443);
+  const offset = taken.length > 0 ? trialOffset(text, busy) : null;
+  if (offset === null) return { text, note: '' };
+  const shifted = toTrialPorts(text, offset).text;
+  const ports = trialPorts(shifted).map(({ port, trial }) => `${trial} statt ${port}`).join(', ');
+  return { text: shifted, note: ` Auf Port ${taken.join(' und ')} lauscht schon etwas. HAProxy nimmt zunächst ${ports}.` };
+}
+
+async function ensureBaseConfig(errorStatuses: number[]): Promise<BootstrapStep> {
   if (fs.existsSync(HAPROXY_CFG)) {
     return { label: msgid('Konfiguration'), ok: true, detail: `${HAPROXY_CFG} liegt vor und bleibt unverändert.` };
   }
   const ipv6 = fs.existsSync('/proc/net/if_inet6') && fs.readFileSync('/proc/net/if_inet6', 'utf8').trim() !== '';
-  fs.writeFileSync(HAPROXY_CFG, renderBaseConfig({ ipv6, errorStatuses }), { mode: 0o644 });
+  const { text, note } = await besideOthers(renderBaseConfig({ ipv6, errorStatuses }));
+  fs.writeFileSync(HAPROXY_CFG, text, { mode: 0o644 });
   return {
     label: msgid('Konfiguration'),
     ok: true,
-    detail: msgid(ipv6 ? 'Grundkonfiguration angelegt.' : 'Grundkonfiguration angelegt (ohne IPv6, die Maschine hat keins).'),
+    detail: note
+      ? `Grundkonfiguration angelegt.${note}`
+      : msgid(ipv6 ? 'Grundkonfiguration angelegt.' : 'Grundkonfiguration angelegt (ohne IPv6, die Maschine hat keins).'),
   };
 }
 
@@ -265,6 +287,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
       fs.mkdirSync(dir, { recursive: true });
     }
     renameLogPosition('/var/log/haproxy');
+    removeLeftoverCheck();
     renameAcmeFiles(ACME_DIR);
     add({ label: msgid('Verzeichnisse'), ok: true });
 
@@ -272,7 +295,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
     add(errors.step);
     await rememberWrittenPages(errors.written);
     add(await ensureFallbackCertificate());
-    add(ensureBaseConfig(errors.statuses));
+    add(await ensureBaseConfig(errors.statuses));
 
     const acme = await ensureAcme(acmeEmail);
     add({ label: msgid('Zertifikate'), ok: acme.ok, detail: acme.detail });

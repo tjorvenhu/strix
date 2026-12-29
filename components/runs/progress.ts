@@ -103,6 +103,10 @@ export function doneText(view: RunView): string {
           return msgid('Übernommen und live');
         case 'version-restore':
           return msgid('Fassung ist wieder aktiv');
+        case 'takeover':
+          return msgid('Übernommen und live');
+        case 'trial-end':
+          return msgid('HAProxy lauscht auf den eigentlichen Ports');
         default:
           return msgid('Gespeichert und aktiv');
       }

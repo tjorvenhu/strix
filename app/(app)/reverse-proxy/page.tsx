@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-  Ellipsis, FileInput, FolderMinus, FolderPlus, Info, LayoutGrid, List, Loader2, Network, RefreshCw, Search, X,
+  Ellipsis, FileInput, FolderMinus, FolderPlus, Info, LayoutGrid, List, Loader2, Network, RefreshCw, Search, X, PackageOpen,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -25,6 +25,7 @@ import {
 } from '@/components/reverse-proxy/targetList';
 import TargetSummary from '@/components/reverse-proxy/TargetSummary';
 import TargetTable from '@/components/reverse-proxy/TargetTable';
+import TrialNotice from '@/components/reverse-proxy/TrialNotice';
 import {
   scopePageFor, scopePages, servicesInScope, streamsInScope, unmanagedCount, visibleGroups, type ProxyRow, type ScopePage,
 } from '@/components/reverse-proxy/types';
@@ -452,6 +453,10 @@ function TargetsView() {
                     <FileInput size={16} />
                     {t('Konfiguration importieren')}
                   </Link>
+                  <Link role="menuitem" className="shell-menu__item" href="/reverse-proxy/uebernahme" onClick={close}>
+                    <PackageOpen size={16} />
+                    {t('HAProxy vom Host übernehmen')}
+                  </Link>
                   <button type="button" role="menuitem" className="shell-menu__item" onClick={() => { close(); void refresh(); }}>
                     <RefreshCw size={16} />
                     {t('Aktualisieren')}
@@ -467,6 +472,7 @@ function TargetsView() {
 
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
       {proxies.map((proxy) => proxy.error && <div key={proxy.$id} className="alert alert-danger sys-block"><ErrorNote text={proxy.error} /></div>)}
+      {proxies.map((proxy) => <TrialNotice key={proxy.$id} ports={proxy.trialPorts ?? []} />)}
 
       {loading ? (
         <>

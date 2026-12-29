@@ -49,6 +49,7 @@ import {
   type ServiceHealth,
 } from './config';
 import type { HaproxyStream } from './streams';
+import { trialPorts, type TrialPort } from './trial-ports';
 import { surfaceTarget, type SurfaceProtection, type SurfaceTarget } from './protected';
 import type { HaproxyActor } from './runner';
 import type { Server } from '../types';
@@ -375,6 +376,8 @@ export interface ProxyView {
   /** Wie viele TCP-Weiterleitungen dort stehen. Getrennt gezählt: sie beantworten
    *  eine andere Frage („welche Ports sind offen") und brauchen kein Zertifikat. */
   streamCount: number;
+  /** Gesetzt, solange HAProxy zur Probe auf anderen Ports lauscht: dann kommen Besucher noch nicht hier an. */
+  trialPorts: TrialPort[];
   error: string | null;
 }
 
@@ -391,6 +394,7 @@ export async function proxyView(server: Server): Promise<ProxyView> {
         scopes: [],
         serviceCount: 0,
         streamCount: 0,
+        trialPorts: [],
         // Deutscher Schlüssel: die Route übersetzt ihn mit `t()`.
         error: msgid('Die HAProxy-Konfiguration ist nicht lesbar.'),
       };
@@ -404,6 +408,7 @@ export async function proxyView(server: Server): Promise<ProxyView> {
 
       serviceCount: probe.services.length,
       streamCount: probe.streams.length,
+      trialPorts: trialPorts(probe.raw),
       error: null,
     };
   } catch (err) {
@@ -417,6 +422,7 @@ export async function proxyView(server: Server): Promise<ProxyView> {
       scopes: [],
       serviceCount: 0,
       streamCount: 0,
+      trialPorts: [],
       error: err instanceof Error ? err.message : msgid('HAProxy ist nicht erreichbar.'),
     };
   }

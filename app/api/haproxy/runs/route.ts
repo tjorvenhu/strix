@@ -22,6 +22,8 @@ const ACTIONS: HaproxyAction[] = [
   'certificate',
   'import',
   'version-restore',
+  'takeover',
+  'trial-end',
 ];
 
 /**

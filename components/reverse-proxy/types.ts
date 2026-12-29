@@ -6,6 +6,7 @@ import type {
   ServiceHealth,
 } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
+import type { TrialPort } from '@/lib/haproxy/trial-ports';
 import type { SurfaceTarget } from '@/lib/haproxy/protected';
 import type { CertificateSource, Exposure } from '@/lib/types';
 
@@ -25,6 +26,8 @@ export interface ProxyRow {
   /** Wie viele Zeilen der Grundkonfiguration in der Datei fehlen. Fehlt das
    *  Feld (andere Routen), ist es unbekannt. */
   baseConfigMissing?: number;
+  /** Gesetzt, solange HAProxy zur Probe auf anderen Ports lauscht. */
+  trialPorts?: TrialPort[];
   /** Die eingerichteten DNS-Anbieter. Leer heißt: keine
    *  Wildcard ausstellbar, denn HTTP-01 kann sie nicht. */
   dnsHooks: string[];

@@ -175,6 +175,7 @@ import {
   refuseSurfaceScopeEntry,
   type SurfaceProtection,
 } from './protected';
+import { fromTrialPorts, inRealPorts, livePort, trialPorts, type TrialPort } from './trial-ports';
 import type { Server, HaproxyPhase } from '../types';
 import { assertProxyWritable, isReplica } from '../sync/role';
 import { explainAcmeFailure } from './acme-errors';
@@ -561,6 +562,8 @@ async function assertPortFree(
   const listening = await probeListeningPorts(ssh);
   if (listening === null || !listening.includes(port)) return;
   if (parseBindPorts(config).some((b) => b.port === port)) return;
+  // Während einer Probe hält den gemeinten Port meist das HAProxy, das abgelöst wird.
+  if (livePort(config, port) !== port) return;
 
   throw new ApiError(
     msg(
@@ -724,7 +727,8 @@ export async function probeProxy(server: Server): Promise<ProxyProbe> {
     version: parseHaproxyVersion(version),
     digest: digest || null,
     services: configReadable ? parseHaproxyConfig(raw) : [],
-    streams: configReadable ? parseStreams(raw) : [],
+    // Mit den gemeinten Ports, auch während einer Probe (`trial-ports.ts`).
+    streams: configReadable ? parseStreams(fromTrialPorts(raw)) : [],
     serverStates: socket ? await probeServerStates(ssh, socket) : [],
     acmeReady: certDir.trim() === 'ja' && acmeStatus().ready,
     dnsHooks: configuredHooks(),
@@ -773,7 +777,7 @@ const LIVE_REPORT_MS = 1000;
  * Kette: ein später ankommender Zwischenstand darf das Ergebnis nicht
  * überschreiben.
  */
-class StepLog {
+export class StepLog {
   readonly steps: ProvisionStep[] = [];
   private queue: Promise<void> = Promise.resolve();
 
@@ -1179,13 +1183,18 @@ async function assertCasPresent(
   }
 }
 
-async function stageAndCheck(
+/**
+ * Was Strix vor jeder Prüfung an der Datei nachzieht, und die Dateien daneben, die sie nennt.
+ * `text` ist die Fassung, die geschrieben wird.
+ */
+export async function prepareConfig(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
-  text: string
-): Promise<{ ok: boolean; detail: string }> {
+  given: string
+): Promise<{ ok: true; text: string } | { ok: false; detail: string }> {
+  let text = given;
   if (usesLockPages(text)) {
     const pages = await ensureLockPages(ssh);
-    if (!pages.ok) return pages;
+    if (!pages.ok) return { ok: false, detail: pages.detail };
   }
   // Die Bot-Prüfung eines Ziels braucht die Rechnung im Frontend, und die Listen
   // und die Seite müssen vor der Prüfung liegen: `haproxy -c` lädt sie.
@@ -1194,15 +1203,25 @@ async function stageAndCheck(
   text = settleAdminIps(text);
   if (usesShieldFiles(text)) {
     const shield = await ensureShieldFiles(ssh, text);
-    if (!shield.ok) return shield;
+    if (!shield.ok) return { ok: false, detail: shield.detail };
   }
   // Wer durch darf, hängt am heutigen Stand seines Kontos: ein neues Passwort meldet ab.
   if (usesUserLock(text) || text.includes(ACCESS_MARKER)) text = syncAccess(text, await accessContext());
   const countries = geoBlockCountries(text);
   if (countries.length > 0) {
     const lists = await ensureGeoBlockFiles(ssh, countries);
-    if (!lists.ok) return lists;
+    if (!lists.ok) return { ok: false, detail: lists.detail };
   }
+  return { ok: true, text };
+}
+
+async function stageAndCheck(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  given: string
+): Promise<{ ok: boolean; detail: string }> {
+  const prepared = await prepareConfig(ssh, given);
+  if (!prepared.ok) return prepared;
+  const { text } = prepared;
 
   // `tee` gibt den Inhalt auf stdout wieder aus; das wird verworfen. Eine
   // haproxy.cfg ist ein paar Kilobyte groß, der doppelte Weg fällt nicht ins
@@ -1971,7 +1990,7 @@ function serviceNotEditable(id: string, extras: string[]): Message {
     : msg('„{id}“ wurde von Hand geändert und lässt sich hier nicht bearbeiten.', { id });
 }
 
-async function readableProbe(server: Server): Promise<ProxyProbe> {
+export async function readableProbe(server: Server): Promise<ProxyProbe> {
   const probe = await probeProxy(server);
   if (!probe.configReadable) {
     throw new ApiError(
@@ -2632,7 +2651,7 @@ export async function createStream(
     // Wirft bei belegtem Namen oder belegtem Port — innerhalb des Locks noch
     // einmal, denn die Antwort darf nicht aus der Momentaufnahme der
     // Vorabprüfung kommen.
-    const nextConfig = addStream(probe.raw, input);
+    const nextConfig = inRealPorts(probe.raw, (text) => addStream(text, input));
     await assertPortFree(ssh, probe.raw, input.port, server.name);
     await steps.push({
       label: `Port ${input.port} ist frei`,
@@ -2669,7 +2688,7 @@ export async function updateStream(
     // EIN Text, EIN `haproxy -c`, EIN Reload. Zwei Vorgänge wären eine Lücke,
     // in der der Port nicht bedient wird — bei einer Datenbankverbindung heißt
     // das abgebrochene Sitzungen und nicht eine langsame Seite.
-    const nextConfig = replaceStream(probe.raw, oldId, input);
+    const nextConfig = inRealPorts(probe.raw, (text) => replaceStream(text, oldId, input));
     if (input.port !== current.port) {
       await assertPortFree(ssh, probe.raw, input.port, server.name);
     }
@@ -2699,7 +2718,7 @@ export async function deleteStream(
     }
     if (!current.removable) throw new ApiError(notRemovable(current));
 
-    return writeStreamConfig(removeStream(probe.raw, id), probe.digest, ssh, steps);
+    return writeStreamConfig(inRealPorts(probe.raw, (text) => removeStream(text, id)), probe.digest, ssh, steps);
   });
 }
 
@@ -2736,7 +2755,7 @@ export async function precheckStreamCreate(
       : input;
   assertNotReserved(input.id);
   // Wirft als HaproxyConfigError bei belegtem Namen oder belegtem Port.
-  addStream(probe.raw, assigned);
+  addStream(fromTrialPorts(probe.raw), assigned);
   if (input.id === '') reserveId(assigned.id);
   try {
     await assertPortFree(await getSSHConfig(server), probe.raw, input.port, server.name);
@@ -2767,7 +2786,7 @@ export async function precheckStreamUpdate(
   }
   if (!current.editable) throw new ApiError(notEditable(current));
 
-  replaceStream(probe.raw, oldId, input);
+  replaceStream(fromTrialPorts(probe.raw), oldId, input);
   if (input.port !== current.port) {
     await assertPortFree(await getSSHConfig(server), probe.raw, input.port, server.name);
   }
@@ -2805,7 +2824,7 @@ export async function checkStreamPort(
 ): Promise<{ free: boolean; reason: string | null }> {
   const probe = await readableProbe(server);
 
-  const inConfig = bindConflict(probe.raw, port, exclude);
+  const inConfig = bindConflict(fromTrialPorts(probe.raw), port, exclude);
   if (inConfig) {
     return { free: false, reason: translate(msg('In der Konfiguration gebunden von "{name}".', { name: inConfig })) };
   }
@@ -2819,7 +2838,7 @@ export async function checkStreamPort(
       reason: translate(msg('Ob auf diesem Server etwas darauf lauscht, ließ sich nicht feststellen.')),
     };
   }
-  if (listening.includes(port) && !parseBindPorts(probe.raw).some((b) => b.port === port)) {
+  if (listening.includes(port) && livePort(probe.raw, port) === port && !parseBindPorts(probe.raw).some((b) => b.port === port)) {
     return { free: false, reason: translate(msg('Auf diesem Server lauscht bereits ein anderer Dienst darauf.')) };
   }
   return { free: true, reason: null };
@@ -2967,7 +2986,8 @@ export interface BaseConfigState {
   settings: BaseSetting[];
 }
 
-function baseConfigState(raw: string): BaseConfigState {
+function baseConfigState(current: string): BaseConfigState {
+  const raw = fromTrialPorts(current);
   const options = baseConfigOptions(raw);
   return { diff: diffBaseConfig(raw, options), settings: readBaseSettings(raw, options) };
 }
@@ -2992,10 +3012,9 @@ export async function updateBaseConfig(
 
     let nextConfig: string;
     try {
-      nextConfig =
-        'ids' in change
-          ? applyBaseConfigDrifts(probe.raw, options, change.ids)
-          : writeBaseSettings(probe.raw, options, change.values);
+      nextConfig = inRealPorts(probe.raw, (text) =>
+        'ids' in change ? applyBaseConfigDrifts(text, options, change.ids) : writeBaseSettings(text, options, change.values)
+      );
     } catch (err) {
       if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
       throw err;
@@ -3309,6 +3328,53 @@ export async function updateErrorPages(
     await rememberWrittenPages(written.map((path) => ({ path, content: contents.get(path)! })));
 
     return { steps, entries: await probeErrorPages(ssh, probe.raw), written, skipped };
+  });
+}
+
+/* ── Probe auf anderen Ports ── */
+
+export interface TrialState {
+  /** Welche Ports verschoben sind. Leer: HAProxy lauscht, wo es soll. */
+  ports: TrialPort[];
+  /** Gemeinte Ports, auf denen gerade etwas anderes lauscht. `null`: ließ sich nicht feststellen. */
+  busy: number[] | null;
+}
+
+/** Ob HAProxy zur Probe auf anderen Ports läuft, und wer auf den eigentlichen lauscht. */
+export async function readTrialState(server: Server): Promise<TrialState> {
+  const ports = trialPorts((await readableProbe(server)).raw);
+  if (ports.length === 0) return { ports, busy: [] };
+  const listening = await probeListeningPorts(await getSSHConfig(server));
+  return { ports, busy: listening && ports.map((entry) => entry.port).filter((port) => listening.includes(port)) };
+}
+
+/** Auf welchen Ports dieses Servers etwas lauscht, ohne die von HAProxy selbst. */
+export async function readForeignPorts(server: Server): Promise<number[] | null> {
+  const listening = await probeListeningPorts(await getSSHConfig(server));
+  const own = new Set(parseBindPorts((await readableProbe(server)).raw).map((entry) => entry.port));
+  return listening && listening.filter((port) => !own.has(port));
+}
+
+const NO_TRIAL = () => new ApiError(msg('HAProxy lauscht schon auf den eigentlichen Ports.'), 409);
+
+export async function precheckTrialEnd(server: Server): Promise<TrialPort[]> {
+  const ports = trialPorts((await readableProbe(server)).raw);
+  if (ports.length === 0) throw NO_TRIAL();
+  return ports;
+}
+
+/**
+ * Von den Probeports auf die eigentlichen. Lauscht dort noch ein anderes HAProxy desselben
+ * Benutzers, bedienen danach beide neue Verbindungen (`trial-ports.ts`). Hält den Port ein
+ * Programm, das ihn nicht teilt, scheitert das Neuladen, und die Probe läuft weiter.
+ */
+export async function endTrial(server: Server, reporter?: ProvisionReporter): Promise<ProvisionResult> {
+  return withProxyLock(server.$id, reporter, async () => {
+    const steps = new StepLog(reporter);
+    await steps.phase('preflight');
+    const probe = await readableProbe(server);
+    if (trialPorts(probe.raw).length === 0) throw NO_TRIAL();
+    return writeStreamConfig(fromTrialPorts(probe.raw), probe.digest, await getSSHConfig(server), steps);
   });
 }
 

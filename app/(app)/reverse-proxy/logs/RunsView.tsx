@@ -5,7 +5,7 @@ import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import {
   ScrollText, Eye, Plus, Pencil, Trash2, Settings2, FolderPlus,
-  FolderMinus, Cable, ShieldCheck, FileInput, Undo2,
+  FolderMinus, Cable, ShieldCheck, FileInput, Undo2, PackageOpen, ArrowLeftRight,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
@@ -66,6 +66,8 @@ const ACTION_ICONS: Record<HaproxyAction, React.ReactNode> = {
   certificate: <ShieldCheck size={14} />,
   import: <FileInput size={14} />,
   'version-restore': <Undo2 size={14} />,
+  takeover: <PackageOpen size={14} />,
+  'trial-end': <ArrowLeftRight size={14} />,
 };
 
 const STATUS_LABELS: Record<RunStatus, string> = {

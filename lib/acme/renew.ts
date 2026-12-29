@@ -10,7 +10,8 @@
 import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { HAPROXY_CERT_DIR } from '../haproxy/config';
+import { HAPROXY_CERT_DIR, HAPROXY_CFG } from '../haproxy/config';
+import { trialPorts } from '../haproxy/trial-ports';
 import { pemFileName } from '../haproxy/certs';
 import { hookWaits, DEFAULT_DNS_WAIT } from '../haproxy/challenge';
 import { deployRenewed } from '../haproxy/provision';
@@ -30,7 +31,20 @@ function outdatedInPlace(cert: StoredCertificate): boolean {
   }
 }
 
+/**
+ * Solange HAProxy zur Probe auf anderen Ports lauscht, erneuert noch der alte Server: über Port
+ * 80 käme die Prüfung dort an, und zwei Stellen beantragten dieselben Zertifikate.
+ */
+function onTrial(): boolean {
+  try {
+    return trialPorts(fs.readFileSync(/*turbopackIgnore: true*/ HAPROXY_CFG, 'utf8')).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function renewCertificates(): Promise<{ ok: boolean; output: string }> {
+  if (onTrial()) return { ok: true, output: 'HAProxy läuft zur Probe auf anderen Ports. Erneuert wird erst danach.' };
   const lines: string[] = [];
   const renewed: string[] = [];
   let failed = false;
