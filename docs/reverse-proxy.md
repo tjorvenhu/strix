@@ -517,6 +517,12 @@ Strix das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts
 - **Unter „Ziele“ steht es nicht** (`isSurface`), auch nicht in den Zahlen der Übersicht: es
   gehört Strix. Bearbeitet wird es über „Ziel bearbeiten“ unter „Allgemein, Adresse von
   Strix“. API und MCP nennen es weiter, mit `surface: true`.
+- **Wer die Oberfläche aufrufen darf, steht unter „Zugriff“** (`SurfaceAccessCard.tsx`),
+  denn dort sucht man es. Es ist dieselbe Sperre wie im Dialog des Ziels, über dieselbe
+  Route. **Niemand sperrt sich damit selbst aus** (`refuseSurfaceLockout`, auch im Dialog):
+  fehlt die eigene Adresse in der Liste, lehnt die Route ab. Ausgenommen sind private
+  Adressen: über einen Tunnel berichtigt man eine falsche Liste. API und MCP prüfen es
+  nicht, die Adresse eines Skripts sagt nichts darüber, wer die Oberfläche braucht.
 - **In die Gruppe der Oberfläche legt niemand von Hand an**
   (`refuseSurfaceScopeEntry`): kein neues Ziel, keine TCP-Weiterleitung, kein
   Umzug hinein, auch nicht über Import, API oder MCP. Was schon darin liegt,

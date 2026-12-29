@@ -169,6 +169,7 @@ import {
   surfaceHost,
   surfaceTarget,
   refuseSurfaceDelete,
+  refuseSurfaceLockout,
   refuseSurfaceLoss,
   refuseSurfaceUpdate,
   refuseSurfaceScopeRemoval,
@@ -2069,6 +2070,7 @@ export async function precheckUpdate(
   assertSurfaceKept(
     refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains, input.paused)
   );
+  assertSurfaceKept(refuseSurfaceLockout(surfaceTarget(probe.services, protection), oldId, input, protection.clientIp));
   assertSurfaceKept(
     refuseSurfaceScopeEntry(surfaceTarget(probe.services, protection), input.scope, oldId, current.scope)
   );

@@ -27,6 +27,7 @@ import ProtectionSection, {
   type ProtectionContext,
   type ProtectionDraft,
 } from '@/components/reverse-proxy/ProtectionSection';
+import SurfaceAccessCard from '@/components/reverse-proxy/SurfaceAccessCard';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { useT } from '@/lib/i18n/react';
 import { msgid } from '@/lib/i18n';
@@ -70,7 +71,7 @@ const PAGES: Record<SettingsPageKey, { title: string; note: string; path: string
   },
   access: {
     title: msgid('Zugriff'),
-    note: msgid('Wer nicht hereinkommt: gesperrte Adressen und Länder, Ratenbegrenzung.'),
+    note: msgid('Wer Strix aufrufen darf, gesperrte Adressen und Länder, Ratenbegrenzung.'),
     path: '/zugriff',
     areas: [
       { key: 'zugriff', label: msgid('Regeln'), icon: Lock },
@@ -340,6 +341,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
       <AreaTabs areas={areas} value={area} onChange={select} dirty={(key) => !pendingRun && rows.some((row) => areaDirty(row, key))} />
 
       {area === 'laender' && <GeoipPanel />}
+      {area === 'zugriff' && <SurfaceAccessCard />}
       {area === 'grundkonfiguration' && <BaseConfigPanel />}
       {area === 'fassungen' && <VersionsView />}
 

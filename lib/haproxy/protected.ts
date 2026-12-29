@@ -29,13 +29,21 @@
  * statt einen Knopf anzubieten, der dann scheitert).
  */
 
-import { ownsDomain } from './config';
+import { ownsDomain, type CreateServiceInput } from './config';
+import { addressInNetwork } from '../geoip/networks';
+import { isPublicAddress } from '../setup/rules';
 import { msg, type Message } from '../i18n/translate';
 
 /** Was ein Aufrufer zum Vorgang mitgibt. */
 export interface SurfaceProtection {
   /** `publicUrl` aus den Einstellungen. `null` heißt: nichts ist geschützt. */
   publicUrl: string | null;
+  /**
+   * Von wo der Aufrufer kommt, wenn ein Mensch vor der Oberfläche sitzt. Ohne
+   * Angabe (API, MCP) prüft `refuseSurfaceLockout` nichts: dort ist die Adresse
+   * die eines Skripts und sagt nichts darüber, wer die Oberfläche braucht.
+   */
+  clientIp?: string | null;
 }
 
 /** Nur für die Einrichtung (`lib/setup/run.ts`): sie verlegt die Oberfläche selbst. */
@@ -142,6 +150,34 @@ export function refuseSurfaceUpdate(
     'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Die Domain {host} muss deshalb bei diesem Ziel bleiben. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich die Domain ändern.',
     { url: surface.url, host: surface.host }
   );
+}
+
+/** Ob die Adresse von Strix an diesem Ziel gesperrt ist, egal auf welche Art. */
+export function surfaceLocked(surface: SurfaceTarget, lockedDomains: string[]): boolean {
+  return ownsDomain(lockedDomains, surface.host);
+}
+
+/**
+ * Die Meldung, wenn sich der Aufrufer mit dieser Liste erlaubter Adressen selbst
+ * aussperrt, sonst `null`. Dieselbe Regel wie im Assistenten.
+ *
+ * Nur bei einer öffentlichen Adresse: über einen Tunnel oder aus dem Netz des
+ * Servers kommt der Aufrufer später von einer anderen, und genau dieser Weg muss
+ * offen bleiben, um eine falsche Liste zu berichtigen.
+ */
+export function refuseSurfaceLockout(
+  surface: SurfaceTarget | null,
+  id: string,
+  next: Pick<CreateServiceInput, 'lockedDomains' | 'passwordLock' | 'userLock' | 'allowedIps'>,
+  clientIp: string | null | undefined
+): Message | null {
+  if (!surface || surface.serviceId !== id || !clientIp || !isPublicAddress(clientIp)) return null;
+  if (!surfaceLocked(surface, next.lockedDomains) || next.passwordLock || next.userLock) return null;
+  // Ohne Liste bleibt die bisherige stehen, und durch die kam der Aufrufer gerade.
+  if (!next.allowedIps || next.allowedIps.some((network) => addressInNetwork(clientIp, network))) return null;
+  return msg('Ihre eigene Adresse {ip} steht nicht in der Liste. Die Oberfläche wäre danach für Sie nicht mehr aufrufbar.', {
+    ip: clientIp,
+  });
 }
 
 /** Was `refuseSurfaceLoss` von einem Ziel wissen muss. */

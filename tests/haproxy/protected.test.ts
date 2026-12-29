@@ -3,6 +3,7 @@ import { germanText, type Message } from '@/lib/i18n/translate';
 import {
   WITHOUT_SURFACE_PROTECTION,
   refuseSurfaceDelete,
+  refuseSurfaceLockout,
   refuseSurfaceScopeEntry,
   refuseSurfaceScopeRemoval,
   refuseSurfaceUpdate,
@@ -128,6 +129,46 @@ describe('refuseSurfaceDelete', () => {
 
   it('lässt ohne Adresse alles zu', () => {
     expect(refuseSurfaceDelete(target(SERVICES, null), 'strix')).toBeNull();
+  });
+});
+
+describe('refuseSurfaceLockout', () => {
+  const OWN = '203.0.113.7';
+  const lock = (allowedIps: string[] | undefined, more: Partial<Parameters<typeof refuseSurfaceLockout>[2]> = {}) => ({
+    lockedDomains: ['strix.example.org'],
+    passwordLock: null,
+    allowedIps,
+    ...more,
+  });
+
+  it('lehnt eine Liste ab, in der die eigene Adresse fehlt', () => {
+    expect(de(refuseSurfaceLockout(target(), 'strix', lock(['198.51.100.4']), OWN))).toContain(OWN);
+  });
+
+  it('nimmt sie an, einzeln oder über ein Netz', () => {
+    expect(refuseSurfaceLockout(target(), 'strix', lock(['198.51.100.4', OWN]), OWN)).toBeNull();
+    expect(refuseSurfaceLockout(target(), 'strix', lock(['203.0.113.0/24']), OWN)).toBeNull();
+  });
+
+  it('hält niemanden auf, der über einen Tunnel oder das eigene Netz kommt', () => {
+    for (const address of ['127.0.0.1', '10.0.0.5', null, undefined]) {
+      expect(refuseSurfaceLockout(target(), 'strix', lock(['198.51.100.4']), address)).toBeNull();
+    }
+  });
+
+  it('sagt nichts, wenn die Adresse von Strix offen bleibt oder anders gesperrt ist', () => {
+    const others = ['198.51.100.4'];
+    expect(refuseSurfaceLockout(target(), 'strix', lock(others, { lockedDomains: [] }), OWN)).toBeNull();
+    expect(refuseSurfaceLockout(target(), 'strix', lock(others, { lockedDomains: ['shop.example.org'] }), OWN)).toBeNull();
+    expect(refuseSurfaceLockout(target(), 'strix', lock(others, { userLock: { users: ['a'], key: 'k' } }), OWN)).toBeNull();
+  });
+
+  it('erkennt die Sperre auch über eine Wildcard', () => {
+    expect(refuseSurfaceLockout(target(), 'strix', lock(['198.51.100.4'], { lockedDomains: ['*.example.org'] }), OWN)).not.toBeNull();
+  });
+
+  it('betrifft nur das Ziel der Oberfläche', () => {
+    expect(refuseSurfaceLockout(target(), 'shop', lock(['198.51.100.4']), OWN)).toBeNull();
   });
 });
 

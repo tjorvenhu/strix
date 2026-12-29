@@ -2,6 +2,15 @@ import type { Dictionary } from './index';
 
 /** Benutzer vor Websites, Sperren aus der Statistik, Gründe und Ausnahmen der Schutzregeln, Ausstellung von Zertifikaten. */
 export const access: Dictionary = {
+  'Zugriff auf Strix': 'Access to Strix',
+  'Wer diese Oberfläche aufrufen darf.': 'Who may open this interface.',
+  'Gilt für {host}, auch für API und MCP. Alle anderen Adressen bekommen 403. Der direkte Port von Strix ist davon nicht betroffen.':
+    'Applies to {host}, including the API and MCP. All other addresses get 403. The direct port of Strix is not affected.',
+  'Für alle offen': 'Open to everyone',
+  'Nur ausgewählte Benutzer': 'Selected users only',
+  'Nur bestimmte Adressen': 'Certain addresses only',
+  'Nur von bestimmten Adressen aufrufbar': 'Reachable from certain addresses only',
+  'Wer Strix aufrufen darf, ließ sich nicht laden.': 'Who may open Strix could not be loaded.',
   'Damit beweist Strix, dass eine Domain Ihnen gehört.': 'Strix uses it to prove that a domain is yours.',
   'HAProxy heruntergeladen': 'HAProxy downloaded',
   'HAProxy ist heruntergeladen.': 'HAProxy has been downloaded.',

@@ -49,7 +49,7 @@ import {
 import { readDuration } from '@/lib/haproxy/base-settings';
 import { needsDnsChallenge } from '@/lib/haproxy/challenge';
 import { certCovers } from '@/lib/haproxy/certs';
-import { refuseSurfaceUpdate } from '@/lib/haproxy/protected';
+import { refuseSurfaceLockout, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
 import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
@@ -598,7 +598,8 @@ export default function ServiceFormModal({
   const surface =
     edit && edit.proxy.surface?.serviceId === edit.service.id ? edit.proxy.surface : null;
   const surfaceError = surface
-    ? refuseSurfaceUpdate(surface, surface.serviceId, input.domains, input.paused)
+    ? (refuseSurfaceUpdate(surface, surface.serviceId, input.domains, input.paused) ??
+      refuseSurfaceLockout(surface, surface.serviceId, input, clientIp))
     : null;
 
   /** Beim Bearbeiten: ob diese Änderung ein neues Zertifikat auslöst. Dieselbe

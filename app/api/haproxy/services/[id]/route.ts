@@ -71,8 +71,9 @@ export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
     // Intern oder öffentlich: davon hängt ab, ob HTTP-01 überhaupt geht (`challenge.ts`).
     const settings = await getSettings();
     const challenge = challengeFor(settings, dnsHook);
-    // Das Ziel, über das die Oberfläche läuft, behält deren Domain (`protected.ts`).
-    const protection = { publicUrl: settings.publicUrl };
+    // Das Ziel, über das die Oberfläche läuft, behält deren Domain, und niemand
+    // sperrt sich dort selbst aus (`protected.ts`).
+    const protection = { publicUrl: settings.publicUrl, clientIp: getClientIP(request) };
 
     let current;
     try {
