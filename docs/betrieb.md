@@ -348,7 +348,8 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    Die Route lehnt eine Liste ab, in der die eigene Adresse fehlt. Das
    Ausführen legt das Ziel der Oberfläche auf diese Adressen gesperrt an
    (`lockedDomains`, `allowedIps`). Es ist dieselbe Sperre wie im Dialog eines
-   Ziels und lässt sich dort ändern. Sie gilt für die
+   Ziels und lässt sich dort ändern. API und MCP nimmt sie aus, für die zählt die
+   Liste am Key. Sie gilt für die
    Domain, nicht für den Port der Oberfläche: der bleibt offen, bis
    `STRIX_BIND=127.0.0.1` gesetzt ist, und ist damit auch der Weg zurück, wenn
    sich jemand ausgesperrt hat.

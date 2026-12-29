@@ -8,6 +8,7 @@ import {
   validateCreateInput,
   isValidSourceAddress,
   lockRuleFor,
+  API_EXEMPT,
   settleAdminIps,
   readServiceInput,
   HaproxyConfigError,
@@ -228,6 +229,46 @@ describe('Adressen je Ziel', () => {
   it('kennt nur Adressen: eine Liste aus einer Datei macht den Eintrag nur lesbar', () => {
     const text = addService(CONFIG, LOCKED).replace('src 203.0.113.7 10.0.0.0/8', 'src -f /etc/haproxy/netz.lst');
     expect(find(text, 'panel')).toMatchObject({ lockedDomains: SERVICE.domains, editable: false });
+  });
+});
+
+describe('Die Ausnahme für API und MCP am Ziel der Oberfläche', () => {
+  const OPEN: CreateServiceInput = { ...LOCKED, apiOpen: true };
+  const PART: CreateServiceInput = {
+    ...OPEN,
+    domains: ['panel.example.org', 'www.example.org'],
+    lockedDomains: ['panel.example.org'],
+  };
+
+  it('kommt aus der Datei zurück und geht beim Löschen mit, ganz und teilweise gesperrt', () => {
+    for (const input of [OPEN, PART]) {
+      const text = addService(CONFIG, input);
+      expect(text).toContain(`!allow_panel ${API_EXEMPT}\n`);
+      expect(find(text, 'panel')).toMatchObject({ apiOpen: true, allowedIps: IPS, editable: true, extras: [] });
+      expect(toCreateInput(find(text, 'panel'))).toEqual(input);
+      expect(removeService(text, 'panel')).toBe(CONFIG);
+    }
+  });
+
+  it('gibt es nur, wenn sie gesetzt ist, und nie aus einer Anfrage', () => {
+    expect(addService(CONFIG, LOCKED)).not.toContain('path_reg');
+    expect(addService(CONFIG, { ...SERVICE, apiOpen: true })).toBe(addService(CONFIG, SERVICE));
+    const { passwordLock: _lock, ...body } = OPEN;
+    expect(readServiceInput(body)).not.toHaveProperty('apiOpen');
+  });
+
+  it('trifft genau die Pfade von API und MCP', () => {
+    const path = new RegExp(API_EXEMPT.replace('!{ path_reg ', '').replace(' }', ''));
+    for (const open of ['/api/mcp', '/api/internal/health', '/api/internal/haproxy/services/shop_1', '/api/internal/updates/runs/a-B_9/x']) {
+      expect(path.test(open), open).toBe(true);
+    }
+    for (const shut of [
+      '/', '/login', '/api/haproxy/services', '/api/mcp/', '/api/mcp/../../login', '/api/mcpx', '/api/internal', '/api/internal/',
+      '/api/internal/../haproxy/services', '/api/internal/%2e%2e/haproxy', '/api/internal//x', '/x/api/mcp', '/api/internal/..;/x',
+      '/api/internal/x\\..\\y',
+    ]) {
+      expect(path.test(shut), shut).toBe(false);
+    }
   });
 });
 

@@ -93,6 +93,8 @@ export default function SurfaceAccessCard() {
   const value = draft ?? base;
   const addresses = value.addresses.map((entry) => entry.trim()).filter(Boolean);
   const busy = saving || runId !== null;
+  /** Eine Sperre von vor 0.13.1: sie trifft API und MCP noch mit, bis das Ziel neu geschrieben ist. */
+  const outdated = locked && !otherLock && !service.apiOpen;
 
   // Nur die Domain von Strix: trägt das Ziel weitere, bleibt deren Sperre, wie sie ist.
   const own = service.domains.filter((domain) => ownsDomain([domain], surface.host));
@@ -141,7 +143,7 @@ export default function SurfaceAccessCard() {
             {t('Zugriff auf Strix')}
             <InfoHint
               text={t(
-                'Gilt für {host}, auch für API und MCP. Alle anderen Adressen bekommen 403. Der direkte Port von Strix ist davon nicht betroffen.',
+                'Gilt für {host}. Alle anderen Adressen bekommen 403. Ausgenommen sind API und MCP: von wo ein Key gilt, stellen Sie am Key ein. Der direkte Port von Strix ist nicht betroffen.',
                 { host: surface.host }
               )}
             />
@@ -198,7 +200,13 @@ export default function SurfaceAccessCard() {
 
             {draft && problem && addresses.length > 0 && <div className="alert alert-warning">{t(problem)}</div>}
 
-            {draft && (
+            {outdated && value.restricted && (
+              <div className="alert alert-warning">
+                {t('API und MCP sind hier noch mitgesperrt. Nach dem Speichern gilt für sie nur noch die Liste am Key.')}
+              </div>
+            )}
+
+            {(draft || outdated) && (
               <div>
                 <button className="btn btn-primary" type="button" onClick={() => void save()} disabled={busy || problem !== null}>
                   {busy ? <Loader2 size={16} className="spin" /> : <Save size={16} />}

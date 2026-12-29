@@ -9,7 +9,9 @@ import {
   refuseSurfaceUpdate,
   surfaceHost,
   surfaceTarget,
+  withOpenApi,
 } from '@/lib/haproxy/protected';
+import { strixServiceInput } from '@/lib/setup/rules';
 
 /**
  * Das Ziel, über das die Oberfläche von Strix erreichbar ist, bleibt stehen.
@@ -129,6 +131,21 @@ describe('refuseSurfaceDelete', () => {
 
   it('lässt ohne Adresse alles zu', () => {
     expect(refuseSurfaceDelete(target(SERVICES, null), 'strix')).toBeNull();
+  });
+});
+
+describe('withOpenApi', () => {
+  const input = strixServiceInput('strix.example.org', 7080);
+
+  it('nimmt API und MCP nur am Ziel der Oberfläche aus', () => {
+    expect(withOpenApi(input, target(), 'strix').apiOpen).toBe(true);
+    expect(withOpenApi({ ...input, apiOpen: true }, target(), 'shop')).not.toHaveProperty('apiOpen');
+  });
+
+  it('lässt die Eingabe stehen, solange das Ziel nicht bekannt ist', () => {
+    const own = strixServiceInput('strix.example.org', 7080, ['203.0.113.7']);
+    expect(own.apiOpen).toBe(true);
+    expect(withOpenApi(own, null, 'strix')).toBe(own);
   });
 });
 

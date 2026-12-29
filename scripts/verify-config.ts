@@ -69,6 +69,7 @@ function fullConfig(): string {
       requestHeaders: [{ name: 'X-Test', value: '100% "ja"' }],
     }),
     service('gesperrt', { lockedDomains: ['gesperrt.example.org'], allowedIps: ['192.0.2.0/24', '2001:db8::/32'] }),
+    service('oberflaeche', { lockedDomains: ['oberflaeche.example.org'], allowedIps: ['192.0.2.0/24'], apiOpen: true }),
     service('passwort', { lockedDomains: ['passwort.example.org'], passwordLock: createPasswordLock('Geheim-12345') }),
     service('wildcard', { domains: ['*.wild.example.org'], healthcheck: false }),
     service('umleitung', { servers: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: true, permanent: true } }),

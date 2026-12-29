@@ -269,7 +269,7 @@ export function strixServiceInput(domain: string, listenPort: number, allowedIps
     balance: null,
     sticky: false,
     lockedDomains: allowedIps.length > 0 ? [domain] : [],
-    ...(allowedIps.length > 0 ? { allowedIps } : {}),
+    ...(allowedIps.length > 0 ? { allowedIps, apiOpen: true } : {}),
     passwordLock: null,
     responseHeaders: [],
     requestHeaders: [],

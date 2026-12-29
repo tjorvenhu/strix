@@ -523,6 +523,11 @@ Strix das ab (`lib/haproxy/protected.ts`, rein, `tests/haproxy/protected.test.ts
   fehlt die eigene Adresse in der Liste, lehnt die Route ab. Ausgenommen sind private
   Adressen: über einen Tunnel berichtigt man eine falsche Liste. API und MCP prüfen es
   nicht, die Adresse eines Skripts sagt nichts darüber, wer die Oberfläche braucht.
+- **Die Sperre auf Adressen trifft API und MCP dort nicht** (`API_EXEMPT`, `withOpenApi`): von wo ein
+  Key gilt, steht am Key. Die Ausnahme ist ein ganzer Ausdruck ohne Punkte und kein `path_beg`, sonst
+  käme `/api/mcp/../../login` an der Sperre vorbei. Ein Pfad der API mit anderen Zeichen in der
+  Kennung bliebe gesperrt. Ziele von vor 0.13.1 bekommen sie mit der nächsten Änderung, die Karte
+  unter „Zugriff“ sagt es.
 - **In die Gruppe der Oberfläche legt niemand von Hand an**
   (`refuseSurfaceScopeEntry`): kein neues Ziel, keine TCP-Weiterleitung, kein
   Umzug hinein, auch nicht über Import, API oder MCP. Was schon darin liegt,

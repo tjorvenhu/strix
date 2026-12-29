@@ -170,6 +170,7 @@ import {
   surfaceTarget,
   refuseSurfaceDelete,
   refuseSurfaceLockout,
+  withOpenApi,
   refuseSurfaceLoss,
   refuseSurfaceUpdate,
   refuseSurfaceScopeRemoval,
@@ -1849,9 +1850,10 @@ export async function updateService(
     if (!current.editable) {
       throw new ApiError(serviceNotEditable(oldId, current.extras));
     }
-    const input = resolve ? resolve(current) : given;
+    const surface = surfaceTarget(probe.services, protection);
+    const input = withOpenApi(resolve ? resolve(current) : given, surface, oldId);
     assertSurfaceKept(
-      refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains, input.paused)
+      refuseSurfaceUpdate(surface, oldId, input.domains, input.paused)
     );
 
     assertLockSupported(server, probe, input);

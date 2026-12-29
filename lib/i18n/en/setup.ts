@@ -174,8 +174,8 @@ export const setup: Dictionary = {
     'This applies to access through the domain. The interface stays reachable on port {port} until it is closed.',
   'Mehr als 50 Adressen sind hier nicht möglich.':
     'More than 50 addresses are not possible here.',
-  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Ändern lässt sich die Liste danach unter „Zugriff“.':
-    'Under its domain, the interface then answers only these addresses and networks, everyone else gets 403. This also applies to the API and MCP. You can change the list later under “Access”.',
+  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Ausgenommen sind API und MCP, dort zählen die Adressen am Key. Ändern lässt sich die Liste danach unter „Zugriff“.':
+    'Under its domain, the interface then answers only these addresses and networks, everyone else gets 403. The API and MCP are exempt, there the addresses on the key count. You can change the list later under “Access”.',
   'Aufrufbar von': 'Reachable from',
   'Alle anderen Adressen bekommen unter der Domain 403.': 'All other addresses get 403 under the domain.',
   'Warte auf den DNS-Eintrag für {domain}': 'Waiting for the DNS record for {domain}',

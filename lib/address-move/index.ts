@@ -288,6 +288,7 @@ function newServiceInput(
     ...base,
     domains: [domain],
     lockedDomains: base.lockedDomains.length > 0 ? [domain] : [],
+    apiOpen: true,
     redirect: null,
   };
   const taken = services.some((service) => service.id === SETUP_SERVICE_ID);
@@ -432,6 +433,8 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
       ...base,
       domains: remaining,
       lockedDomains: base.lockedDomains.filter((entry) => entry.toLowerCase() !== oldHost),
+      // Strix ist hier nicht mehr zu erreichen, also gilt auch die Ausnahme für API und MCP nicht mehr.
+      apiOpen: false,
     };
     await prechecked(() => precheckUpdate(server, service.id, input, context.challenge, protection));
     const run = await startHaproxyRun({

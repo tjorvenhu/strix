@@ -1208,6 +1208,8 @@ export interface HaproxyService {
    * Benutzer gefragt sind. Eigene je Ziel. Sonst leer.
    */
   allowedIps: string[];
+  /** Die Sperre auf Adressen lässt API und MCP von Strix durch. Nur am Ziel der Oberfläche. */
+  apiOpen?: boolean;
   healthcheck: boolean;
   /** Feste Header an den Besucher, in der Reihenfolge der Datei. Sie stehen in
    *  jedem Backend-Block des Eintrags, siehe „Zusätze". */
@@ -1340,6 +1342,8 @@ export interface CreateServiceInput {
    * der es nicht kennt, soll niemanden aussperren (`replaceService`).
    */
   allowedIps?: string[];
+  /** Siehe `HaproxyService.apiOpen`. Setzt `provision.ts`, kein Aufrufer. */
+  apiOpen?: boolean;
   /**
    * Gesetzt heißt: die gesperrten Domains fragen nach einem Passwort, statt auf
    * die Adresse zu prüfen. `KEEP_PASSWORD` gibt es nur beim Ändern und heißt
@@ -2282,8 +2286,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       !ownRules.some((r) => [aclName, lockAcl].some((acl) => r.text === lockRuleFor(acl, FORMER_ADMIN_ACL)))
         ? allowAclFor(id)
         : FORMER_ADMIN_ACL;
-    const fullLock = lockRuleFor(aclName, allowAcl);
-    const partialLock = lockRuleFor(lockAcl, allowAcl);
+    // Mit und ohne die Ausnahme für API und MCP: beides schreibt dieses Modul.
+    const apiOpen = [aclName, lockAcl].some((acl) => ownRules.some((r) => r.text === lockRuleFor(acl, allowAcl, true)));
+    const fullLock = lockRuleFor(aclName, allowAcl, apiOpen);
+    const partialLock = lockRuleFor(lockAcl, allowAcl, apiOpen);
     const lockedSubset = acls.get(lockAcl);
 
     /* ── Dasselbe mit Passwort ──
@@ -2459,6 +2465,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       passwordLock: lockedDomains.length > 0 ? passwordLock : null,
       userLock: lockedDomains.length > 0 ? (userLock?.lock ?? null) : null,
       allowedIps: lockedDomains.length > 0 ? allowedIps : [],
+      ...(lockedDomains.length > 0 && apiOpen ? { apiOpen: true } : {}),
       healthcheck,
       responseHeaders: backend?.responseHeaders ?? [],
       requestHeaders: backend?.requestHeaders ?? [],
@@ -2660,7 +2667,7 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
       lines.push(...passwordLockRules(input.id, target, password).map((line) => `    ${line}`));
     } else {
       lines.push(...allowAclLines(input.id, input.allowedIps ?? []).map((line) => `    ${line}`));
-      lines.push(`    ${lockRuleFor(target, allowAclFor(input.id))}`);
+      lines.push(`    ${lockRuleFor(target, allowAclFor(input.id), input.apiOpen === true)}`);
     }
   }
 
@@ -2958,11 +2965,20 @@ export function validateAllowedIps(addresses: string[]): Message | null {
   return addresses.length === 0 ? NO_ALLOWED_IPS : validateAddressList(addresses);
 }
 
+/**
+ * Die Ausnahme von der Sperre auf Adressen am Ziel der Oberfläche: API und MCP von Strix. Von wo ein Key
+ * gilt, steht am Key (`allowedIps` in `lib/service-auth.ts`), eine zweite Liste davor wäre doppelt.
+ *
+ * Ein ganzer Ausdruck und kein `path_beg`: HAProxy löst `..` nicht auf, Strix schon. Mit einem Anfang
+ * käme `/api/mcp/../../login` an der Sperre vorbei. Punkte und Prozentzeichen passen hier deshalb nie.
+ */
+export const API_EXEMPT = '!{ path_reg ^/api/(mcp|internal(/[A-Za-z0-9_-]+)+)$ }';
+
 /** Die Sperre eines Dienstes, wie dieses Modul sie schreibt. 403 und nicht 404:
  *  „gibt es, darfst du nicht" ist die Wahrheit, und ein 404 an dieser Stelle
  *  schickt einen ausgesperrten Kollegen auf Fehlersuche in die falsche Richtung. */
-export function lockRuleFor(aclName: string, allowAcl: string): string {
-  return `http-request deny deny_status 403 if ${aclName} !${allowAcl}`;
+export function lockRuleFor(aclName: string, allowAcl: string, apiOpen = false): string {
+  return `http-request deny deny_status 403 if ${aclName} !${allowAcl}${apiOpen ? ` ${API_EXEMPT}` : ''}`;
 }
 
 /**
@@ -4718,6 +4734,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
         : service.passwordLock,
     ...(service.userLock ? { userLock: { users: [...service.userLock.users], key: service.userLock.key } } : {}),
     ...(service.allowedIps.length > 0 ? { allowedIps: [...service.allowedIps] } : {}),
+    ...(service.apiOpen ? { apiOpen: true } : {}),
     responseHeaders: service.responseHeaders.map((rule) => ({ ...rule })),
     requestHeaders: service.requestHeaders.map((rule) => ({ ...rule })),
     tunnel: service.tunnel,

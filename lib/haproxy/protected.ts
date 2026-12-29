@@ -158,6 +158,17 @@ export function surfaceLocked(surface: SurfaceTarget, lockedDomains: string[]): 
 }
 
 /**
+ * Am Ziel der Oberfläche gilt die Sperre nicht für API und MCP (`API_EXEMPT`), an jedem anderen Ziel immer.
+ * Ohne bekanntes Ziel bleibt es bei der Eingabe: Einrichtung und Adresswechsel schreiben es, bevor die
+ * Adresse in den Einstellungen steht.
+ */
+export function withOpenApi(input: CreateServiceInput, surface: SurfaceTarget | null, id: string): CreateServiceInput {
+  if (!surface) return input;
+  const { apiOpen: _ignored, ...rest } = input;
+  return surface.serviceId === id ? { ...rest, apiOpen: true } : rest;
+}
+
+/**
  * Die Meldung, wenn sich der Aufrufer mit dieser Liste erlaubter Adressen selbst
  * aussperrt, sonst `null`. Dieselbe Regel wie im Assistenten.
  *

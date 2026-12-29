@@ -1476,7 +1476,7 @@ function AddressStep({
               {t('Oberfläche nur von bestimmten Adressen aufrufbar')}
               <InfoHint
                 text={t(
-                  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Das gilt auch für API und MCP. Ändern lässt sich die Liste danach unter „Zugriff“.'
+                  'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Ausgenommen sind API und MCP, dort zählen die Adressen am Key. Ändern lässt sich die Liste danach unter „Zugriff“.'
                 )}
               />
             </span>

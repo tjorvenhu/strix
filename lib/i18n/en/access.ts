@@ -4,8 +4,10 @@ import type { Dictionary } from './index';
 export const access: Dictionary = {
   'Zugriff auf Strix': 'Access to Strix',
   'Wer diese Oberfläche aufrufen darf.': 'Who may open this interface.',
-  'Gilt für {host}, auch für API und MCP. Alle anderen Adressen bekommen 403. Der direkte Port von Strix ist davon nicht betroffen.':
-    'Applies to {host}, including the API and MCP. All other addresses get 403. The direct port of Strix is not affected.',
+  'Gilt für {host}. Alle anderen Adressen bekommen 403. Ausgenommen sind API und MCP: von wo ein Key gilt, stellen Sie am Key ein. Der direkte Port von Strix ist nicht betroffen.':
+    'Applies to {host}. All other addresses get 403. The API and MCP are exempt: where a key may be used from is set on the key. The direct port of Strix is not affected.',
+  'API und MCP sind hier noch mitgesperrt. Nach dem Speichern gilt für sie nur noch die Liste am Key.':
+    'The API and MCP are still locked here as well. After saving, only the list on the key applies to them.',
   'Für alle offen': 'Open to everyone',
   'Nur ausgewählte Benutzer': 'Selected users only',
   'Nur bestimmte Adressen': 'Certain addresses only',
