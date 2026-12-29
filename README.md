@@ -152,7 +152,7 @@ claude mcp add --scope user --transport http strix https://strix.example.org/api
   --header "Authorization: Bearer strix_…"
 ```
 
-Ein Key darf alles, was Strix kann, auch Ziele entfernen und Updates einspielen. Geben Sie ihn nur an Clients, denen Sie das zutrauen. Weitere Clients und alle Werkzeuge: [`docs/mcp.md`](docs/mcp.md).
+Ein Key hat eines von drei Rechten: nur lesen, Reverse-Proxy oder alles. Mit „Alles“ darf er, was Strix kann, auch Ziele entfernen und Updates einspielen. Geben Sie das nur Clients, denen Sie es zutrauen. Weitere Clients und alle Werkzeuge: [`docs/mcp.md`](docs/mcp.md).
 
 </details>
 

@@ -426,7 +426,8 @@ PATCH { "balance": null }                                // wieder die Vorgabe
 
 Wer weiter `GET`, ändern, `PATCH` macht und alles zurückschickt, bekommt dasselbe wie
 bisher. **Bis 0.11 ersetzte ein `PATCH` die ganze Definition**: wer ein Feld wegließ,
-um es zurückzusetzen, schickt es jetzt ausdrücklich.
+um es zurückzusetzen, schickt es jetzt ausdrücklich. Ein Skript für beide Fassungen
+liest das Ziel, ändert es und schickt alles zurück.
 
 Vorher `editable` prüfen. `false` heißt: der Block in der Konfiguration enthält
 Zeilen, die dieser Weg nicht abbilden kann (`extras` sagt welche), und sie gingen
@@ -698,8 +699,8 @@ type Settings = {
 };
 ```
 
-**Der einzige Teil-Patch der ganzen API** — was nicht im Rumpf steht, bleibt
-stehen. Ein Aufruf zum Sperren einer Adresse soll nicht nebenbei HSTS
+**Ein Teil-Patch, wie bei den Zielen**: was nicht im Rumpf steht, bleibt stehen.
+Ein Aufruf zum Sperren einer Adresse soll nicht nebenbei HSTS
 entfernen.
 
 ```jsonc

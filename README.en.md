@@ -152,7 +152,7 @@ claude mcp add --scope user --transport http strix https://strix.example.org/api
   --header "Authorization: Bearer strix_…"
 ```
 
-A key may do everything Strix can, including removing targets and installing updates. Only give it to clients you trust with that. More clients and all tools: [`docs/mcp.md`](docs/mcp.md) (German).
+A key has one of three permissions: read only, reverse proxy, or everything. With "everything" it can do what Strix can, including removing targets and installing updates. Only give that to clients you trust with it. More clients and all tools: [`docs/mcp.md`](docs/mcp.md) (German).
 
 </details>
 
