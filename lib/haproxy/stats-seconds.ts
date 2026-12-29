@@ -22,7 +22,7 @@
  */
 
 import type { StatCounters, StatKind } from './stats-parse';
-import { counterDelta } from './stats-parse';
+import { counterDelta, sameProcess } from './stats-parse';
 import { LIVE_ERROR_MINUTES, type LiveCurrent } from './stats-live';
 
 /**
@@ -64,13 +64,6 @@ export const SECONDS_RATE_MS = 5_000;
  * Minutenwerte da (`mergeLive`), nicht die letzte Sekundenzahl.
  */
 export const SECONDS_STALE_MS = 10_000;
-
-/**
- * Wie weit die Laufzeit von HAProxy hinter der Uhr zurückbleiben darf, bevor
- * es als Neustart gilt. `Uptime_sec` hat ganze Sekunden, und zwischen der
- * Antwort und dem Zeitstempel der Probe liegt etwas Zeit.
- */
-const UPTIME_SLACK_SEC = 3;
 
 /** Spielraum, ab dem die Proben das Fenster der Fehlerquote abdecken. */
 const SHARE_SLACK_MS = 15_000;
@@ -127,21 +120,6 @@ const EMPTY: LiveCurrent = {
   share5xx: null,
   share4xx: null,
 };
-
-/**
- * Gehören zwei Proben zu demselben HAProxy-Prozess?
- *
- * Nicht nur „die Laufzeit ist gesunken": nach einer Pause des Samplers kann
- * ein neuer Prozess schon länger laufen, als der alte bei der vorigen Probe
- * lief. Er muss aber mindestens so lange laufen, wie seit der vorigen Probe
- * vergangen ist. Ohne bekannte Laufzeit bleibt der Rücksprung der Zähler
- * (`counterDelta`) als Schutz.
- */
-export function sameProcess(older: SecondSample, newer: SecondSample): boolean {
-  if (older.uptimeSec === null || newer.uptimeSec === null) return true;
-  const elapsedSec = (newer.at - older.at) / 1000;
-  return newer.uptimeSec >= older.uptimeSec + elapsedSec - UPTIME_SLACK_SEC;
-}
 
 /** Die Proben in die Reihenfolge der Zeit, ohne die vor dem letzten Neustart. */
 function currentProcess(samples: SecondSample[]): SecondSample[] {

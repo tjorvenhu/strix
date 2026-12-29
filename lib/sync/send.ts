@@ -36,6 +36,7 @@ import { HAPROXY_CFG } from '../haproxy/config';
 import { withProxyLockLocal } from '../haproxy/provision';
 import { notify } from '../notifications';
 import { msg, msgid } from '../i18n/translate';
+import { APPLY_WAIT_MS } from './apply-core';
 import { ROOT_DIRS, collect, pack, type BundleMeta } from './bundle';
 import { collectData } from './data-collect';
 import { ENVELOPE_OVERHEAD, SYNC_HEADER, openResponse, sealRequest, type EnvelopeKind } from './envelope';
@@ -126,7 +127,6 @@ export async function callNode(target: NodeTarget, kind: EnvelopeKind, payload: 
 
 const STATUS_MS = 20_000;
 const SEND_MS = 180_000;
-const APPLY_WAIT_MS = 5 * 60_000;
 
 /** Die Auskunft eines Knotens. Wirft `NodeCallError`. */
 export async function askNode(target: NodeTarget): Promise<NodeReport> {

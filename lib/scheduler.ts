@@ -6,7 +6,8 @@
  *  - jede Minute: prüfen, ob ein selbsttätiges Update fällig ist
  *  - alle zwei Minuten: läuft HAProxy, antworten die Ziele (Benachrichtigungen)
  *  - alle sechs Stunden: nach neuen Abbildern sehen
- *  - einmal am Tag: Zertifikate erneuern und Altes aufräumen
+ *  - einmal am Tag und kurz nach dem Start: Zertifikate erneuern und Altes aufräumen
+ *  - jede Stunde: Zertifikate erneuern, die nur Tage gelten
  *  - jede Minute: das Protokoll an ein SIEM nachliefern, falls eines eingerichtet ist
  *  - alle fünf Minuten: tragen die Folgeknoten den Stand von hier (`lib/sync/`)
  */
@@ -17,10 +18,10 @@ import { deleteWhere, Query } from './db';
 import { COLLECTIONS } from './types';
 import { systemActor } from './audit';
 import { getSettings } from './settings';
-import { renewCertificates } from './acme/renew';
+import { renewCertificates, shortLivedDue } from './acme/renew';
 import { pruneExpiredSessions } from './session';
 import { checkUpdates } from './updates/check';
-import { expireStaleUpdateRuns, reconcileUpdateRuns, startUpdate } from './updates/apply';
+import { expireStaleUpdateRuns, reconcileUpdateRuns, startUpdateWhenFree } from './updates/apply';
 import { alignBundled, waitForUpdateRun } from './updates/align';
 import { reconcileOrphanedHaproxyRuns } from './haproxy/reconcile';
 import {
@@ -37,10 +38,11 @@ import {
   onBackupFailure,
   pruneBackupRuns,
   reconcileBackupRuns,
-  startBackup,
+  backupMissedSince,
+  startBackupWhenFree,
   stillInterruptedBackups,
 } from './backup/run';
-import { reconcileRestore } from './backup/restore';
+import { finalizeRestore, reconcileRestore } from './backup/restore';
 import { notify } from './notifications';
 import { timeReached } from './schedule-time';
 import { AUDIT_RETENTION_DEFAULT, getAuditSettings } from './audit-log/settings';
@@ -59,6 +61,9 @@ const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 const SYNC_CHECK_MS = 5 * 60_000;
 const ACCESS_CHECK_MS = 5 * 60_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const RENEW_SHORT_MS = 60 * 60_000;
+/** Genug Abstand, dass eine Neustartschleife nicht bei jedem Start Zertifikate beantragt. */
+const DAILY_AFTER_START_MS = 10 * 60_000;
 
 /** Wie lange Historie und Protokoll aufgehoben werden. */
 const RUN_RETENTION_DAYS = 180;
@@ -78,6 +83,8 @@ interface SchedulerState {
   lastAutoUpdateDay: string | null;
   /** Der Tag der letzten selbsttätigen Sicherung, aus demselben Grund. */
   lastBackupDay: string | null;
+  /** Wann ein Update begann, mit dem Strix sich selbst ersetzt hat. Bis zum ersten Takt danach. */
+  replacedSince: string | null;
 }
 
 const globalState = globalThis as unknown as { __strixScheduler?: SchedulerState };
@@ -95,6 +102,7 @@ function state(): SchedulerState {
     lastTick: null,
     lastAutoUpdateDay: null,
     lastBackupDay: null,
+    replacedSince: null,
   });
 }
 
@@ -175,6 +183,22 @@ export async function runDaily(): Promise<void> {
   }
 }
 
+/** Zertifikate, die nur Tage gelten, liefen zwischen zwei täglichen Läufen ab. */
+async function renewShortLived(): Promise<void> {
+  const s = state();
+  try {
+    if (s.dailyRunning || (await isReplica()) || !shortLivedDue()) return;
+    const renewal = await renewCertificates(true);
+    requestSyncSoon();
+    s.lastRenewal = { at: new Date().toISOString(), ok: renewal.ok, output: renewal.output };
+    if (renewal.ok) return;
+    log(`Erneuerung kurz gültiger Zertifikate meldet einen Fehler:\n${renewal.output}`);
+    void runDailyChecks(renewal);
+  } catch (err) {
+    log(`Kurz gültige Zertifikate nicht geprüft: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 async function tickMinute(): Promise<void> {
   const s = state();
   const now = new Date();
@@ -196,12 +220,21 @@ async function tickMinute(): Promise<void> {
 
   await expireStaleUpdateRuns().catch(() => undefined);
 
+  // Ein Zurückspielen, das scheiterte, bevor es Strix anhielt. Ohne das bliebe es
+  // offen, bis jemand die Seite öffnet, und hielte Sicherung und Updates auf.
+  void finalizeRestore().catch((err: unknown) => log(`Zurückspielen nicht abgeschlossen: ${err instanceof Error ? err.message : String(err)}`));
+
   try {
     const backup = await getBackupSettings();
-    if (backup.enabled && backup.hostPath && timeReached(backup.time, from, to) && s.lastBackupDay !== day) {
-      s.lastBackupDay = day;
-      log('Tägliche Sicherung beginnt');
-      await startBackup(systemActor());
+    const replacedSince = s.replacedSince;
+    s.replacedSince = null;
+    if (backup.enabled && backup.hostPath && s.lastBackupDay !== day) {
+      const due = timeReached(backup.time, from, to) || (replacedSince !== null && (await backupMissedSince(replacedSince, backup.time)));
+      if (due) {
+        s.lastBackupDay = day;
+        // Nicht abwarten: sie wartet selbst, falls gerade ein Update läuft.
+        void runNightlyBackup();
+      }
     }
   } catch (err) {
     log(`Sicherung nicht gestartet: ${err instanceof Error ? err.message : String(err)}`);
@@ -217,6 +250,18 @@ async function tickMinute(): Promise<void> {
   }
 }
 
+async function runNightlyBackup(): Promise<void> {
+  log('Tägliche Sicherung beginnt');
+  try {
+    await startBackupWhenFree(systemActor());
+  } catch (err) {
+    // Ein Lauf, der nie entstand, steht in keiner Historie: ohne Mail fehlte die Sicherung unbemerkt.
+    const reason = err instanceof Error ? err.message : String(err);
+    log(`Sicherung nicht gestartet: ${reason}`);
+    void notify({ type: 'backup_failed', detail: reason });
+  }
+}
+
 /**
  * Zur Uhrzeit der Updates: erst nachholen, was beim Angleichen an die
  * mitgelieferten Fassungen offen blieb (das geschieht auch ohne den Schalter,
@@ -228,14 +273,17 @@ async function tickMinute(): Promise<void> {
 async function runDailyUpdate(selfUpdate: boolean): Promise<void> {
   await alignBundled((line) => log(`Angleichen: ${line}`));
   if (!selfUpdate) return;
-  const states = await checkUpdates();
-  if (states.find((entry) => entry.component === 'strix')?.updateAvailable !== true) return;
+  const strix = (await checkUpdates()).find((entry) => entry.component === 'strix');
+  if (strix?.updateAvailable !== true) return;
   log('Selbsttätiges Update von Strix beginnt');
+  const actor = systemActor();
   try {
-    const run = await startUpdate('strix', systemActor());
+    const run = await startUpdateWhenFree('strix', actor);
     await waitForUpdateRun(run.$id);
   } catch (err) {
-    log(`Selbsttätiges Update von Strix nicht gestartet: ${err instanceof Error ? err.message : String(err)}`);
+    const error = err instanceof Error ? err.message : String(err);
+    log(`Selbsttätiges Update von Strix nicht gestartet: ${error}`);
+    void notify({ type: 'update_failed', component: 'strix', fromVersion: strix.currentVersion, error, triggeredBy: actor.userEmail });
   }
 }
 
@@ -246,7 +294,10 @@ export async function initializeScheduler(): Promise<void> {
 
   // Was der vorige Prozess offen gelassen hat.
   await reconcileOrphanedHaproxyRuns().catch((err) => log(`Abgleich der Läufe gescheitert: ${err}`));
-  await reconcileUpdateRuns().catch((err) => log(`Abgleich der Updates gescheitert: ${err}`));
+  s.replacedSince = await reconcileUpdateRuns().catch((err) => {
+    log(`Abgleich der Updates gescheitert: ${err}`);
+    return null;
+  });
   const interrupted = await reconcileBackupRuns().catch((err) => {
     log(`Abgleich der Sicherungen gescheitert: ${err}`);
     return [] as string[];
@@ -300,6 +351,7 @@ export async function initializeScheduler(): Promise<void> {
   s.timers.push(setInterval(() => void runHealthChecks(), HEALTH_CHECK_INTERVAL_MS));
   s.timers.push(setInterval(() => void checkPeers('schedule'), SYNC_CHECK_MS));
   s.timers.push(setInterval(() => void refreshSiteAccess(), ACCESS_CHECK_MS));
+  s.timers.push(setInterval(() => void renewShortLived(), RENEW_SHORT_MS));
 
   // Die erste Prüfung kurz nach dem Start, damit die Übersicht nicht sechs Stunden leer ist.
   setTimeout(() => void checkUpdates().catch(() => undefined), 20_000);
@@ -308,5 +360,7 @@ export async function initializeScheduler(): Promise<void> {
   setTimeout(() => void alignBundled((line) => log(`Angleichen: ${line}`)), 90_000);
   // Eine frische Installation bringt den Stand des Abbilds mit: gleich nachsehen.
   setTimeout(() => void maybeRefreshGeoip(), 30_000);
+  // Ein Server, der nachts aus ist, erreicht 03:17 nie: ohne das erneuerte er nichts und warnte auch nicht.
+  setTimeout(() => void runDaily(), DAILY_AFTER_START_MS);
   log('gestartet');
 }

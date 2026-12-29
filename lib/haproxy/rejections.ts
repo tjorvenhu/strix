@@ -45,6 +45,10 @@ export interface RejectionContext {
   /** Ob es Ziele gibt, die nur für bestimmte Adressen offen sind, und solche mit Bot-Prüfung. */
   adminOnly: boolean;
   bot: boolean;
+  /** „Nur melden“: ein Treffer der Muster steht im Log, abgelehnt hat dann etwas anderes. */
+  probesLogged: boolean;
+  /** Ob Sperrlisten eingeschaltet sind. */
+  lists: boolean;
   /** Ziele mit Passwortabfrage: deren Seite kommt mit 403, abgewiesen ist damit niemand. */
   passwordTargets: ReadonlySet<string>;
   countryOf: (ip: string) => string | null;
@@ -136,9 +140,12 @@ export function rejectionOf(entry: RequestEntry, context: RejectionContext): Rej
     if (entryIp) return { kind: 'blocked-ip', match: entryIp };
     if (entry.mark === 'liste') return { kind: 'list', match: null };
     if (entry.mark === 'sperre') return { kind: 'ban', match: null };
-    if (entry.mark === 'muster') return { kind: 'pattern', match: patternMatch(entry.path) };
+    const reported = entry.mark === 'muster' && context.probesLogged;
+    if (entry.mark === 'muster' && !reported) return { kind: 'pattern', match: patternMatch(entry.path) };
     const country = context.countryOf(entry.clientIp);
     if (country && context.protection?.blockedCountries.includes(country)) return { kind: 'blocked-country', match: country };
+    // Der gemeldete Treffer überschreibt den Vermerk der Sperrliste: sie kann es auch gewesen sein.
+    if (reported && context.lists) return { kind: context.adminOnly ? 'proxy' : 'list', match: null };
     return { kind: context.adminOnly ? 'admin-only' : 'proxy', match: null };
   }
   if (status === 429) return { kind: 'rate', match: null };

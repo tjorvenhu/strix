@@ -11,7 +11,7 @@
 
 import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import { readBackendSlots } from '../db/metrics-query';
-import { readHaproxyMetrics } from './stats-collect';
+import { HAPROXY_METRICS_RETENTION_DAYS, readHaproxyMetrics } from './stats-collect';
 import { proxyServers } from './internal';
 import { bucketMs, bucketise, foldInBackends, sumUp, type Point } from './stats-series';
 import { foldSlots, TARGET_TRAFFIC_HOURS, type TargetTrafficView } from './target-traffic';
@@ -35,9 +35,10 @@ export interface StatsOverview {
   proxies: { $id: string; name: string }[];
 }
 
+/** Weiter zurück gibt es keine Messung: ein längerer Zeitraum nennte seine Summe falsch. */
 export function clampHours(value: number): number {
   if (!Number.isFinite(value)) return 1;
-  return Math.min(24 * 30, Math.max(1, Math.floor(value)));
+  return Math.min(24 * HAPROXY_METRICS_RETENTION_DAYS, Math.max(1, Math.floor(value)));
 }
 
 export async function readStatsOverview(options: {

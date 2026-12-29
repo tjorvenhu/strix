@@ -18,7 +18,7 @@ import { msgid } from '../i18n/translate';
 import { clearFailures, failuresBlocked, rateLimit, recordFailure } from '../rate-limit';
 import { normaliseRecoveryCode } from '../recovery-codes';
 import { consumeRecoveryCode, consumeTOTPCode, has2FAEnabled } from '../two-factor';
-import { FAILURES_PER_DAY, FAILURE_WINDOW_MS, failureKeyFor } from './login-guard';
+import { FAILURE_WINDOW_MS, failureKeyFor, loginLocked } from './login-guard';
 import { issueAccess, issueTicket, readTicket, safeReturn } from './site-access';
 import { checkCredentials, getUser, recordLogin } from './users';
 
@@ -158,7 +158,7 @@ async function passwordStep(visitor: Visitor, email: string, password: string): 
   const failureKey = failureKeyFor(account);
   const blocked =
     (visitor.ip !== 'unknown' && !rateLimit(`site-login:${visitor.ip}`, PER_IP, WINDOW_MS).success) ||
-    failuresBlocked(failureKey, FAILURES_PER_DAY, FAILURE_WINDOW_MS).blocked ||
+    (await loginLocked(account)) ||
     !rateLimit(`site-login-account:${account}`, PER_ACCOUNT, WINDOW_MS).success;
   if (blocked) return passwordPage({ status: 429, note: TOO_MANY, email: account });
 

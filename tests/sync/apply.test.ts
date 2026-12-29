@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { collect, fingerprintOf, pack, unpack, type RootName } from '@/lib/sync/bundle';
-import { applyUnpacked, type ApplyDeps } from '@/lib/sync/apply-core';
-import { recoverInterrupted, stage, swapIn } from '@/lib/sync/swap';
+import { APPLY_WAIT_MS, CHECK_MS, RELOAD_MS, applyUnpacked, type ApplyDeps } from '@/lib/sync/apply-core';
+import { recoverInterrupted, stage, swapBack, swapIn } from '@/lib/sync/swap';
 
 /**
  * Das Anwenden eines Pakets auf einem Folgeknoten, über Temp-Verzeichnisse:
@@ -248,5 +248,83 @@ describe('ein Abbruch mitten im Tausch', () => {
     stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
     expect(recoverInterrupted('haproxy', replica.haproxy)).toBe(false);
     expect(tree(replica.haproxy)).toEqual(before);
+  });
+
+  /** `renameSync`, das nach `count` Umbenennungen nichts mehr tut: als wäre der Prozess dort gestorben. */
+  function dieAfter(count: number, work: () => void): void {
+    const real = fs.renameSync;
+    let left = count;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (left-- <= 0) throw new Error('tot');
+      real(from, to);
+    });
+    // Ein toter Prozess räumt auch nicht auf.
+    const realRm = fs.rmSync;
+    const rm = vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {
+      if (left >= 0) realRm(target, options);
+    });
+    try {
+      work();
+    } catch {
+      // Der Abbruch.
+    } finally {
+      spy.mockRestore();
+      rm.mockRestore();
+    }
+  }
+
+  it('verliert an keiner Stelle des Tauschs etwas vom alten Stand', () => {
+    const before = tree(replica.haproxy);
+    for (let count = 0; count < 12; count++) {
+      const unpacked = bundleOf();
+      stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
+      dieAfter(count, () => swapIn('haproxy', replica.haproxy));
+      recoverInterrupted('haproxy', replica.haproxy);
+      expect(tree(replica.haproxy), `Abbruch nach ${count} Umbenennungen`).toEqual(before);
+      expect(fs.readdirSync(replica.haproxy).filter((name) => name.startsWith('.strix-'))).toEqual([]);
+    }
+  });
+
+  it('macht weiter, wenn auch das Zurücktauschen abbricht', () => {
+    const before = tree(replica.haproxy);
+    for (let count = 0; count < 12; count++) {
+      const unpacked = bundleOf();
+      stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
+      swapIn('haproxy', replica.haproxy);
+      dieAfter(count, () => swapBack('haproxy', replica.haproxy));
+      recoverInterrupted('haproxy', replica.haproxy);
+      expect(tree(replica.haproxy), `Abbruch nach ${count} Umbenennungen`).toEqual(before);
+    }
+  });
+
+  it('löscht ohne Merker nichts: ein Rest einer älteren Fassung, abgebrochen beim Beiseitelegen', () => {
+    const before = tree(replica.haproxy);
+    const old = path.join(replica.haproxy, '.strix-sync-old');
+    fs.mkdirSync(old);
+    fs.renameSync(path.join(replica.haproxy, 'certs'), path.join(old, 'certs'));
+    // Der Start legt fehlende Ordner an, bevor er zurücktauscht.
+    write(replica.haproxy, 'certs/000-strix-default.pem', 'gerade erst angelegt');
+    expect(recoverInterrupted('haproxy', replica.haproxy)).toBe(true);
+    expect(tree(replica.haproxy)).toEqual(before);
+  });
+
+  it('holt ohne Merker auch einen vollständig getauschten Stand zurück', () => {
+    const before = tree(replica.haproxy);
+    const unpacked = bundleOf();
+    stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
+    swapIn('haproxy', replica.haproxy);
+    fs.rmSync(path.join(replica.haproxy, '.strix-sync-moved'));
+    expect(recoverInterrupted('haproxy', replica.haproxy)).toBe(true);
+    expect(tree(replica.haproxy)).toEqual(before);
+  });
+});
+
+describe('Fristen', () => {
+  it('lassen HAProxy so viel Zeit wie auf dem Hauptknoten', () => {
+    const lookup = /const LOOKUP_MS = ([\d_]+);/.exec(fs.readFileSync('bin/strix-ctl.mjs', 'utf8'))![1];
+    const slowest = Number(lookup.replaceAll('_', ''));
+    expect(CHECK_MS).toBeGreaterThan(slowest);
+    expect(RELOAD_MS).toBeGreaterThan(slowest);
+    expect(APPLY_WAIT_MS).toBeGreaterThan(CHECK_MS + 2 * RELOAD_MS);
   });
 });

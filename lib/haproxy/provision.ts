@@ -123,6 +123,7 @@ import {
 import {
   findCertificateFor,
   certCovers,
+  certificateRequest,
   certificateKeepers,
   certificateUsers,
   pemFileName,
@@ -131,6 +132,7 @@ import {
 import {
   certListingCommand,
   parseCertListing,
+  describePem,
   servedFiles,
   uploadedCertificates,
   uploadedCoverage,
@@ -163,7 +165,6 @@ import {
 import {
   planChallenge,
   type ChallengeChoice,
-  type ChallengePlan,
 } from './challenge';
 import {
   surfaceHost,
@@ -181,7 +182,15 @@ import { fromTrialPorts, inRealPorts, livePort, trialPorts, type TrialPort } fro
 import type { Server, HaproxyPhase } from '../types';
 import { assertProxyWritable, isReplica } from '../sync/role';
 import { explainAcmeFailure } from './acme-errors';
-import { acmeStatus, configuredHooks, forgetCertificate, issueCertificate as requestCertificate, listCertificates } from '../acme';
+import {
+  acmeStatus,
+  certificateExpired,
+  configuredHooks,
+  forgetCertificate,
+  issueCertificate as requestCertificate,
+  listCertificates,
+  newestCertificates,
+} from '../acme';
 import { certificateBundle } from '../acme/store';
 import { captureConfig } from './config-version-store';
 import { domainsWithoutCertificate, missingFilesMessage, referencedFiles } from './config-version-check';
@@ -508,21 +517,29 @@ async function probeCoverage(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Pro
   const acme = await probeCertificates();
   const listing = await probeListing(ssh);
   const uploaded = listing ? uploadedCertificates(listing, acme) : [];
+  const now = Date.now();
+  // Ein abgelaufenes deckt nichts ab, auch wenn Strix es ausgestellt hat: seine Erneuerung scheitert
+  // seit Wochen, und ein neues Ziel darunter stünde mit „schon vorhanden“ ohne gültiges Zertifikat da.
+  const expired = new Set(listCertificates().filter((cert) => certificateExpired(cert, now)).map((cert) => cert.mainDomain));
   return {
-    certs: [...acme, ...uploadedCoverage(uploaded, Date.now())],
+    certs: [...acme.filter((cert) => !expired.has(cert.mainDomain)), ...uploadedCoverage(uploaded, now)],
     acme,
     uploaded,
-    deployed: listing ? listing.map((entry) => entry.file) : null,
+    deployed: listing
+      ? listing.filter(({ file, pem }) => !pemExpired(describePem(file, pem), now)).map((entry) => entry.file)
+      : null,
   };
 }
 
+const pemExpired = (cert: UploadedCertificate, now: number) => cert.notAfter !== null && Date.parse(cert.notAfter) <= now;
+
 interface Coverage {
-  /** Alles, was abdecken kann: ausgestellt und gültig hochgeladen. */
+  /** Alles, was abdecken kann: ausgestellt oder hochgeladen, und nicht abgelaufen. */
   certs: AcmeCertificate[];
-  /** Davon, was Strix ausgestellt hat (dieselben Objekte wie in `certs`). */
+  /** Was Strix ausgestellt hat, auch Abgelaufenes (dieselben Objekte wie in `certs`). */
   acme: AcmeCertificate[];
   uploaded: UploadedCertificate[];
-  /** Die Dateien im Zertifikatsverzeichnis. `null`: nicht lesbar. */
+  /** Die Dateien im Zertifikatsverzeichnis, ohne die mit abgelaufenem Zertifikat. `null`: nicht lesbar. */
   deployed: string[] | null;
 }
 
@@ -751,6 +768,8 @@ export interface ProvisionStep {
 
 export interface ProvisionResult {
   steps: ProvisionStep[];
+  /** Domains, die dieser Vorgang aus der Konfiguration nahm und die kein anderes Ziel trägt. Gerechnet unter dem Lock. */
+  released?: string[];
 }
 
 /**
@@ -1295,6 +1314,8 @@ async function installAndReload(
 
   const install = await sshExec(ssh, buildCommand(['cp', STAGING_CFG, HAPROXY_CFG]), SHORT_MS);
   if (install.code !== 0) {
+    // `cp` leert die Datei, bevor es schreibt: bei voller Platte stünde sonst eine halbe da.
+    await sshExec(ssh, buildCommand(['cp', '-a', backup, HAPROXY_CFG]), SHORT_MS).catch(() => null);
     await steps.push({ label: msgid('Konfiguration einsetzen'), ok: false, detail: tail(install.stderr) });
     return false;
   }
@@ -1416,12 +1437,12 @@ async function assertIssuable(
   probe: ProxyProbe,
   domains: string[],
   challenge: ChallengeChoice
-): Promise<ChallengePlan> {
+): Promise<void> {
   const plan = planChallenge(domains, challenge, probe.dnsHooks);
-  if (probe.acmeReady && plan.method !== 'unavailable') return plan;
+  if (probe.acmeReady && plan.method !== 'unavailable') return;
 
   const { certs } = await probeCoverage(ssh);
-  if (findCertificateFor(certs, domains)) return plan;
+  if (findCertificateFor(certs, domains)) return;
 
   if (!probe.acmeReady && challenge.source === 'acme') {
     throw new ApiError(
@@ -1431,7 +1452,18 @@ async function assertIssuable(
     );
   }
   if (plan.method === 'unavailable') throw new ApiError(plan.message);
-  return plan;
+}
+
+interface CertificateChange {
+  /** Namen, die dieser Vorgang aus dem Ziel nimmt und die kein anderes Ziel mehr trägt. */
+  stale: string[];
+  /** Die Hauptdomain, wenn neu beantragt wurde. Setzt `issueAndDeploy`. */
+  issued: string | null;
+}
+
+/** Ob einer dieser Namen wörtlich im Zertifikat steht. Eine Wildcard darüber zählt nicht. */
+function carriesName(cert: { domains: string[] }, names: readonly string[]): boolean {
+  return names.some((name) => cert.domains.some((domain) => domain.toLowerCase() === name.toLowerCase()));
 }
 
 /**
@@ -1444,18 +1476,15 @@ async function assertIssuable(
 async function issueAndDeploy(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   domains: string[],
-  plan: ChallengePlan,
+  challenge: ChallengeChoice,
+  dnsHooks: string[],
   coverage: Coverage,
-  acmeServer: string,
   steps: StepLog,
-  /**
-   * `stale`: Namen, die dieser Vorgang aus dem Ziel nimmt und die kein anderes
-   * Ziel mehr trägt. `issued` setzt die Funktion, wenn sie neu beantragt hat.
-   */
-  change: { stale: string[]; issued: boolean } = { stale: [], issued: false }
+  /** Die Ziele ohne das, um das es geht: ihnen darf der Antrag kein Zertifikat wegnehmen. */
+  others: readonly HaproxyService[],
+  change: CertificateChange = { stale: [], issued: null }
 ): Promise<boolean> {
   const { certs } = coverage;
-  const mainDomain = domains[0];
 
   /* ── Erst nachsehen, dann beantragen ──
    *
@@ -1471,11 +1500,18 @@ async function issueAndDeploy(
    * scheiterte daran, und das Zertifikat liefe für alle übrigen Namen ab. Dann
    * also neu beantragen, mit der Liste, die jetzt gilt. Ein Wildcard, unter dem
    * das Ziel nur läuft, trägt den entfernten Namen nicht wörtlich und bleibt. */
-  const outdated =
-    found !== null &&
-    coverage.acme.includes(found) &&
-    change.stale.some((name) => found.domains.some((domain) => domain.toLowerCase() === name.toLowerCase()));
-  const existing = outdated ? null : found;
+  const replaced = coverage.acme.filter((cert) => cert.createdAt !== null && carriesName(cert, change.stale));
+  const names = certificateRequest(
+    domains,
+    [...coverage.acme, ...uploadedCoverage(coverage.uploaded, Date.now())],
+    others,
+    replaced,
+    change.stale
+  );
+  const plan = planChallenge(names, challenge, dnsHooks);
+  // Lässt sich nichts beantragen, ist das bisherige besser als ein Ziel, das sich nicht mehr ändern lässt.
+  const existing = found && replaced.includes(found) && plan.method !== 'unavailable' ? null : found;
+  const mainDomain = names[0];
   if (existing) {
     /* Ausgestellt heißt noch nicht ausgerollt: scheiterte danach das Ablegen, liegt kein PEM
      * in `/etc/haproxy/certs`. Als „vorhanden" gezählt, entstünde das Ziel ohne Zertifikat, und
@@ -1499,8 +1535,10 @@ async function issueAndDeploy(
   const hook = plan.method === 'dns' ? plan.hook : null;
   try {
     if (plan.method === 'unavailable') throw new Error(germanText(plan.message));
+    // Was als RSA angelegt wurde, bleibt RSA: sonst entstünde daneben ein zweiter Eintrag mit demselben Namen.
+    const keyLength = newestCertificates().get(mainDomain)?.keyLength ?? undefined;
     await requestCertificate(
-      { domains, server: acmeServer, hook, wait: plan.method === 'dns' ? plan.wait : null },
+      { domains: names, server: challenge.acmeServer, hook, wait: plan.method === 'dns' ? plan.wait : null, keyLength },
       (line) => live.onOutput(`${line}\n`)
     );
   } catch (err) {
@@ -1516,12 +1554,14 @@ async function issueAndDeploy(
   } finally {
     live.stop();
   }
-  change.issued = true;
+  change.issued = mainDomain;
+  const inherited = names.filter((name) => !domains.some((domain) => certCovers(name, domain)));
   await steps.push({
     label: msgid('Zertifikat ausgestellt'),
     ok: true,
     detail:
-      `${domains.join(', ')} (${hook ? `DNS-01 über ${findDnsProvider(hook)?.label ?? hook}` : 'HTTP-01'}, ${acmeServer})` +
+      `${names.join(', ')} (${hook ? `DNS-01 über ${findDnsProvider(hook)?.label ?? hook}` : 'HTTP-01'}, ${challenge.acmeServer})` +
+      (inherited.length > 0 ? `. ${inherited.join(', ')} bleibt darin, weil andere Ziele das bisherige Zertifikat mitbenutzen` : '') +
       // Es liegt unter demselben Namen: das hochgeladene ist danach weg.
       (coverage.uploaded.some((cert) => cert.file === pemFileName(mainDomain))
         ? `. Es ersetzt das hochgeladene Zertifikat ${pemFileName(mainDomain)}.`
@@ -1539,7 +1579,7 @@ async function installCertificates(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   mainDomains: readonly string[]
 ): Promise<void> {
-  const known = new Map(listCertificates().map((cert) => [cert.mainDomain.toLowerCase(), cert]));
+  const known = newestCertificates();
   const placed: { path: string; previous: string; had: boolean }[] = [];
   const restore = async () => {
     for (const { path, previous, had } of placed) {
@@ -1635,7 +1675,7 @@ export async function createService(
         })
       );
     }
-    const plan = await assertIssuable(ssh, probe, input.domains, challenge);
+    await assertIssuable(ssh, probe, input.domains, challenge);
     assertLockSupported(server, probe, input);
     await assertUsersExist(input);
     assertTlsSupported(probe, input);
@@ -1650,7 +1690,8 @@ export async function createService(
     /* ── Zertifikat ── */
     await steps.phase('certificate');
     const coverage = await probeCoverage(ssh);
-    if (!(await issueAndDeploy(ssh, input.domains, plan, coverage, challenge.acmeServer, steps))) {
+    const others = parseHaproxyConfig(probe.raw);
+    if (!(await issueAndDeploy(ssh, input.domains, challenge, probe.dnsHooks, coverage, steps, others))) {
       return { steps: steps.steps };
     }
 
@@ -1674,6 +1715,24 @@ export async function createService(
     // nicht, und solange das Zertifikat ausgestellt wird, steht die ID noch
     // nicht in der Datei.
   }).finally(() => reservedIds.delete(input.id));
+}
+
+/** Welche dieser Domains danach kein Ziel mehr nennt. */
+function releasedDomains(before: readonly string[], services: readonly HaproxyService[]): string[] {
+  const kept = new Set(services.flatMap((service) => service.domains.map((domain) => domain.toLowerCase())));
+  return before.filter((domain) => !kept.has(domain.toLowerCase()));
+}
+
+/**
+ * Was mit diesem Ziel entstand: das Zertifikat nach seiner ersten Domain, und jedes, das nichts
+ * außer dessen Domains trägt. War der erste Name vergeben, heißt es nach einer anderen
+ * (`certificateRequest`).
+ */
+function ownCertificates(certs: readonly AcmeCertificate[], domains: readonly string[]): AcmeCertificate[] {
+  const own = domains.map((domain) => domain.toLowerCase());
+  return certs.filter(
+    (cert) => cert.mainDomain.toLowerCase() === own[0] || cert.domains.every((domain) => own.includes(domain.toLowerCase()))
+  );
 }
 
 /**
@@ -1707,11 +1766,12 @@ export async function deleteService(
     if (!service) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id, file: HAPROXY_CFG }), 404);
     assertSurfaceKept(refuseSurfaceDelete(surfaceTarget(probe.services, protection), id));
     if (!service.removable) {
-      throw new ApiError(serviceNotRemovable(id));
+      throw new ApiError(serviceNotRemovable(service));
     }
 
     const nextConfig = removeService(probe.raw, id);
-    const mainDomain = service.domains[0] ?? null;
+    const remaining = parseHaproxyConfig(nextConfig);
+    const released = releasedDomains(service.domains, remaining);
 
     /* ── Gehört das Zertifikat noch jemandem? ──
      *
@@ -1719,25 +1779,26 @@ export async function deleteService(
      * nicht erst aus dem Verzeichnis verschwinden, auch nicht für die Dauer der
      * Prüfung. HAProxy liest `crt /etc/haproxy/certs` beim Reload neu ein. */
     const certs = await probeCertificates();
-    const cert = mainDomain
-      ? (certs.find((c) => c.mainDomain.toLowerCase() === mainDomain.toLowerCase()) ?? null)
-      : null;
-    const sharedWith = cert ? certificateUsers(cert, parseHaproxyConfig(nextConfig)) : [];
     // Ein hochgeladenes Zertifikat unter demselben Namen entsteht nicht mit dem
     // Dienst und vergeht nicht mit ihm: entfernt wird es auf der Zertifikatsseite.
-    const uploadedHere =
-      mainDomain !== null &&
-      (await probeUploaded(ssh, certs)).some((u) => u.file === pemFileName(mainDomain));
-
-    if (uploadedHere) {
+    const uploadedFiles = (await probeUploaded(ssh, certs)).map((entry) => entry.file);
+    const uploadedHere = service.domains.slice(0, 1).map(pemFileName).filter((file) => uploadedFiles.includes(file));
+    for (const file of uploadedHere) {
       await steps.push({
         label: msgid('Hochgeladenes Zertifikat bleibt stehen'),
         ok: true,
-        detail: `${pemFileName(mainDomain!)} wird unter Zertifikate entfernt, nicht mit dem Ziel.`,
+        detail: `${file} wird unter Zertifikate entfernt, nicht mit dem Ziel.`,
       });
     }
 
-    if (cert && sharedWith.length > 0) {
+    const leaving: AcmeCertificate[] = [];
+    for (const cert of ownCertificates(certs, service.domains)) {
+      if (uploadedFiles.includes(pemFileName(cert.mainDomain))) continue;
+      const sharedWith = certificateUsers(cert, remaining);
+      if (sharedWith.length === 0) {
+        leaving.push(cert);
+        continue;
+      }
       await steps.push({
         label: msgid('Zertifikat bleibt stehen'),
         ok: true,
@@ -1747,23 +1808,22 @@ export async function deleteService(
       });
     }
 
-    const keepCertificate = sharedWith.length > 0 || uploadedHere;
-    const pem = mainDomain && !keepCertificate ? pemPath(mainDomain) : null;
-    const parked = pem ? `${pem}.strix-removing` : null;
-
-    let pemParked = false;
-    if (pem && parked) {
+    // Neben das Verzeichnis: was darin liegt, lädt HAProxy, auch unter einem anderen Namen.
+    const parked: { pem: string; aside: string }[] = [];
+    for (const [index, cert] of leaving.entries()) {
+      const pem = pemPath(cert.mainDomain);
+      const aside = `${CERT_PREVIOUS}-${index}.strix-previous`;
       const move = await sshExec(
         ssh,
-        `test -f ${shellEscape(pem)} && mv ${shellEscape(pem)} ${shellEscape(parked)} && echo ja`,
+        `test -f ${shellEscape(pem)} && mv ${shellEscape(pem)} ${shellEscape(aside)} && echo ja`,
         SHORT_MS
       );
-      pemParked = move.stdout.trim() === 'ja';
+      if (move.stdout.trim() === 'ja') parked.push({ pem, aside });
     }
 
     const restorePem = async () => {
-      if (pemParked && pem && parked) {
-        await sshExec(ssh, buildCommand(['mv', parked, pem]), SHORT_MS).catch(() => null);
+      for (const { pem, aside } of parked) {
+        await sshExec(ssh, buildCommand(['mv', aside, pem]), SHORT_MS).catch(() => null);
       }
     };
 
@@ -1784,6 +1844,8 @@ export async function deleteService(
     const installed = await installAndReload(ssh, probe.digest, steps);
     if (!installed) {
       await restorePem();
+      // Das Zurückrollen lud neu, als die Datei noch fehlte.
+      if (parked.length > 0) await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
       return { steps: steps.steps };
     }
 
@@ -1795,13 +1857,12 @@ export async function deleteService(
     await steps.phase('cleanup');
     // Nur, wenn es unter diesem Namen eines gibt. Ein Ziel, das unter einem Zertifikat
     // mit anderem Namen läuft (Wildcard aus der Einrichtung), hat keins.
-    if (cert && !keepCertificate) await dropCertificate(cert, steps);
-
-    if (parked) {
-      await sshExec(ssh, buildCommand(['rm', '-f', '--', parked]), SHORT_MS).catch(() => null);
+    for (const cert of leaving) await dropCertificate(cert, steps);
+    for (const { aside } of parked) {
+      await sshExec(ssh, buildCommand(['rm', '-f', '--', aside]), SHORT_MS).catch(() => null);
     }
 
-    return { steps: steps.steps };
+    return { steps: steps.steps, released };
   });
 }
 
@@ -1819,10 +1880,9 @@ export async function deleteService(
  * ── Das Zertifikat wird nur angefasst, wenn es muss ──
  *
  * Eine geänderte Backend-IP hat mit dem Zertifikat nichts zu tun. Erst wenn sich
- * die Domainliste ändert, wird neu ausgestellt — und nur wenn sich dabei die
- * HAUPTdomain ändert, wird das alte Zertifikat abgeräumt: es hieße sonst zwei
- * Erneuerungseinträge für überlappende Domains, die sich gegenseitig die
- * Challenge wegnehmen.
+ * die Domainliste ändert, wird neu ausgestellt, und das alte Zertifikat wird
+ * abgeräumt, wenn es nach der bisherigen Hauptdomain heißt oder einen Namen
+ * trägt, den es nicht mehr gibt: seine Erneuerung scheiterte daran.
  */
 export async function updateService(
   server: Server,
@@ -1872,24 +1932,22 @@ export async function updateService(
     const newMain = input.domains[0];
     const mainChanged = oldMain !== null && oldMain.toLowerCase() !== newMain.toLowerCase();
 
-    const plan = certNeeded ? await assertIssuable(ssh, probe, input.domains, challenge) : null;
+    if (certNeeded) await assertIssuable(ssh, probe, input.domains, challenge);
 
     await steps.phase('certificate');
     // Was aus dem Ziel fällt und nirgends sonst steht: ein Zertifikat, das den
     // Namen noch trägt, wird neu beantragt (siehe `issueAndDeploy`).
-    const others = parseHaproxyConfig(nextConfig).filter((service) => service.id !== input.id);
-    const lower = (list: string[]) => list.map((domain) => domain.toLowerCase());
-    const certChange = {
-      stale: current.domains.filter(
-        (domain) =>
-          !lower(input.domains).includes(domain.toLowerCase()) &&
-          !others.some((service) => lower(service.domains).includes(domain.toLowerCase()))
-      ),
-      issued: false,
+    const services = parseHaproxyConfig(nextConfig);
+    const others = services.filter((service) => service.id !== input.id);
+    const released = releasedDomains(current.domains, services);
+    const certChange: CertificateChange = {
+      // Eine Wildcard, unter der noch andere Ziele laufen, wird weiter gebraucht.
+      stale: released.filter((name) => !others.some((service) => service.domains.some((domain) => certCovers(name, domain)))),
+      issued: null,
     };
-    if (plan) {
+    if (certNeeded) {
       const coverage = await probeCoverage(ssh);
-      if (!(await issueAndDeploy(ssh, input.domains, plan, coverage, challenge.acmeServer, steps, certChange))) {
+      if (!(await issueAndDeploy(ssh, input.domains, challenge, probe.dnsHooks, coverage, steps, others, certChange))) {
         return { steps: steps.steps };
       }
     } else {
@@ -1915,48 +1973,57 @@ export async function updateService(
     await steps.phase('installing');
     if (!(await installAndReload(ssh, probe.digest, steps))) return { steps: steps.steps };
 
-    /* ── Das alte Zertifikat, falls die Hauptdomain gewechselt hat ──
+    /* ── Das alte Zertifikat, falls die Hauptdomain gewechselt hat oder ein Name darin wegfiel ──
      *
      * Erst hier: die neue Konfiguration läuft bereits, das alte PEM wird von
      * niemandem mehr gebraucht. Vorher gelöscht wäre es der Fall, in dem der
      * Reload scheitert und das Rollback auf eine Datei zeigt, die es nicht mehr
      * gibt. */
-    if (mainChanged && oldMain) {
-      await steps.phase('cleanup');
-
-      // Dieselbe Frage wie beim Löschen: das alte Zertifikat kann ein Wildcard
-      // sein, an dem noch andere Dienste hängen.
+    if (certNeeded) {
       const acmeNow = await probeCertificates();
-      const oldCert = acmeNow.find((c) => c.mainDomain.toLowerCase() === oldMain.toLowerCase());
-      // Hat das Ziel gerade ein eigenes neues bekommen, hängt es am alten nicht
-      // mehr: sonst hielte es das alte fest, das den entfernten Namen noch trägt.
-      const sharedWith = oldCert
-        ? certificateUsers(oldCert, certChange.issued ? others : parseHaproxyConfig(nextConfig))
-        : [];
-      const oldUploaded = (await probeUploaded(ssh, acmeNow)).some((u) => u.file === pemFileName(oldMain));
-
-      if (oldUploaded) {
+      const issuedNow = certChange.issued?.toLowerCase() ?? null;
+      const superseded = acmeNow.filter((cert) => {
+        const name = cert.mainDomain.toLowerCase();
+        if (name === issuedNow) return false;
+        return (mainChanged && name === oldMain?.toLowerCase()) || (cert.createdAt !== null && carriesName(cert, certChange.stale));
+      });
+      const uploadedNow = await probeUploaded(ssh, acmeNow);
+      if (mainChanged && oldMain && uploadedNow.some((entry) => entry.file === pemFileName(oldMain))) {
+        await steps.phase('cleanup');
         await steps.push({
           label: msgid('Hochgeladenes Zertifikat bleibt stehen'),
           ok: true,
           detail: `${pemFileName(oldMain)} wird unter Zertifikate entfernt, nicht mit dem Ziel.`,
         });
-      } else if (sharedWith.length > 0) {
-        await steps.push({
-          label: msgid('Altes Zertifikat bleibt stehen'),
-          ok: true,
-          detail: `${oldMain} deckt auch ${sharedWith.map((s) => s.id).join(', ')} ab.`,
-        });
-      } else {
-        await sshExec(ssh, buildCommand(['rm', '-f', '--', pemPath(oldMain)]), SHORT_MS).catch(
-          () => null
-        );
-        // Wie beim Löschen: nur, wenn es unter dem alten Namen eines gibt.
-        if (oldCert) await dropCertificate(oldCert, steps);
+      }
+
+      for (const old of superseded) {
+        if (uploadedNow.some((entry) => entry.file === pemFileName(old.mainDomain))) continue;
+        await steps.phase('cleanup');
+        // Dieselbe Frage wie beim Löschen: am alten können noch andere Ziele hängen. Trägt es einen
+        // Namen, den es nicht mehr gibt, zählt nur, wer ohne es keines mehr hätte: seine nächste
+        // Erneuerung scheiterte an diesem Namen.
+        const rest = [
+          ...acmeNow.filter((cert) => cert.createdAt !== null && !superseded.includes(cert)),
+          ...uploadedCoverage(uploadedNow, Date.now()),
+        ];
+        const sharedWith = carriesName(old, certChange.stale)
+          ? strandedServices(old.domains, services, rest)
+          : certificateUsers(old, issuedNow ? others : services);
+        if (sharedWith.length > 0) {
+          await steps.push({
+            label: msgid('Altes Zertifikat bleibt stehen'),
+            ok: true,
+            detail: `${old.mainDomain} deckt auch ${sharedWith.map((s) => s.id).join(', ')} ab.`,
+          });
+          continue;
+        }
+        await sshExec(ssh, buildCommand(['rm', '-f', '--', pemPath(old.mainDomain)]), SHORT_MS).catch(() => null);
+        await dropCertificate(old, steps);
       }
     }
 
-    return { steps: steps.steps };
+    return { steps: steps.steps, released };
   });
 }
 
@@ -1978,12 +2045,14 @@ export async function updateService(
  * Frage darf nicht aus einer Momentaufnahme von vorhin kommen.
  */
 
-/** Ein Dienst, den Strix nicht angelegt hat: ohne erkennbares Schema kein Entfernen. */
-function serviceNotRemovable(id: string): Message {
-  return msg(
-    '„{id}“ wurde nicht über Strix angelegt und lässt sich hier nicht entfernen.',
-    { id }
-  );
+/** Ohne erkennbares Schema kein Entfernen, und keines, wenn eine Regel von Hand daran hängt, die andere Ziele schützt. */
+function serviceNotRemovable({ id, extras }: HaproxyService): Message {
+  return extras.length > 0
+    ? msg('„{id}“ lässt sich hier nicht entfernen. In der Konfiguration hängen von Hand geschriebene Zeilen daran: {extras}.', {
+        id,
+        extras: extras.join(', '),
+      })
+    : msg('„{id}“ wurde nicht über Strix angelegt und lässt sich hier nicht entfernen.', { id });
 }
 
 /** Ein Dienst, den das Formular nicht abbilden kann. */
@@ -2138,10 +2207,10 @@ export async function issueCertificate(
 
     const ssh = await getSSHConfig(server);
     const probe = await probeProxy(server);
-    const plan = await assertIssuable(ssh, probe, domains, challenge);
+    await assertIssuable(ssh, probe, domains, challenge);
 
     await steps.phase('certificate');
-    await issueAndDeploy(ssh, domains, plan, await probeCoverage(ssh), challenge.acmeServer, steps);
+    await issueAndDeploy(ssh, domains, challenge, probe.dnsHooks, await probeCoverage(ssh), steps, probe.services);
     return { steps: steps.steps };
   });
 }
@@ -3174,7 +3243,7 @@ export async function precheckDelete(
   if (!service) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id, file: HAPROXY_CFG }), 404);
   assertSurfaceKept(refuseSurfaceDelete(surfaceTarget(probe.services, protection), id));
   if (!service.removable) {
-    throw new ApiError(serviceNotRemovable(id));
+    throw new ApiError(serviceNotRemovable(service));
   }
   return service;
 }

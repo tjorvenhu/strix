@@ -82,6 +82,8 @@ export const proxyServer: Dictionary = {
   '{file} ist nicht lesbar.': '{file} is not readable.',
   'Der Dienst "{id}" steht nicht in {file}.': 'The target "{id}" is not in {file}.',
   'Die TCP-Weiterleitung "{id}" steht nicht in {file}.': 'The TCP forward "{id}" is not in {file}.',
+  '„{id}“ lässt sich hier nicht entfernen. In der Konfiguration hängen von Hand geschriebene Zeilen daran: {extras}.':
+    '“{id}” cannot be removed here. Lines written by hand in the configuration depend on it: {extras}.',
   '„{id}“ wurde nicht über Strix angelegt und lässt sich hier nicht entfernen.':
     '“{id}” was not created through Strix and cannot be removed here.',
   '„{id}“ enthält von Hand ergänzte Einstellungen und lässt sich hier nicht bearbeiten: {extras}. Sie gingen beim Speichern verloren.':
@@ -140,6 +142,7 @@ export const proxyServer: Dictionary = {
   'Grundkonfiguration angelegt (ohne IPv6, die Maschine hat keins).': 'Base configuration created (without IPv6, the machine has none).',
   'läuft': 'running',
   'war gestoppt und wurde gestartet.': 'was stopped and has been started.',
+  'hing in einer Neustartschleife und wurde neu gestartet.': 'was stuck in a restart loop and has been restarted.',
   'Verzeichnisse': 'Directories',
   // lib/haproxy/import.ts, import-run.ts, Routen des Imports
   'Die Konfiguration ist größer als {size} MB.': 'The configuration is larger than {size} MB.',
@@ -312,6 +315,8 @@ export const proxyServer: Dictionary = {
     'The rule applies to all domains of the frontend. In Strix, what applies to all is under Settings, HAProxy.',
   'Die Regel „{rule}“ beschränkt den Zugriff für alle Domains dieses Frontends. Strix übernimmt sie nicht, importiert wäre die Domain für jeden erreichbar. Erst unter Zugriff den Zugriffsschutz einrichten oder die Sperre am Ziel setzen.':
     'The rule “{rule}” restricts access for all domains of this frontend. Strix does not import it; imported, the domain would be reachable for everyone. First set up access protection under Access, or set the lock on the target.',
+  'Zeile {line}: Die Regel „{rule}“ beschränkt den Zugriff auf {domain}. Diese Domain liegt unter der Wildcard, und Strix übernimmt die Regel nicht: importiert wäre sie für jeden erreichbar. Legen Sie die Wildcard von Hand an und sperren Sie die Domain dort.':
+    'Line {line}: The rule “{rule}” restricts access to {domain}. This domain is covered by the wildcard, and Strix does not import the rule: imported, it would be reachable for everyone. Create the wildcard by hand and lock the domain there.',
   'Das Frontend ist abgeschaltet (disabled). Importiert liefe die Domain.': 'The frontend is switched off (disabled). Imported, the domain would be live.',
   'Das Ziel bekäme keine Anfrage: {other} steht in der Konfiguration weiter oben und bedient {domains} schon mit einer Wildcard. Legen Sie es in dieselbe Gruppe wie {other}, dort stehen genaue Domains vor der Wildcard.':
     'The target would receive no requests: {other} is further up in the configuration and already serves {domains} with a wildcard. Put it into the same group as {other}; there, exact domains come before the wildcard.',
@@ -479,7 +484,16 @@ export const proxyServer: Dictionary = {
   'Die Pfad-Regel „{name}“ steht doppelt.':
     'The path rule “{name}” appears twice.',
   'Die Pfad-Regel „{name}" hat keinen Pfad. Ohne Pfad greift sie nie.': 'The path rule "{name}" has no path. Without a path it never applies.',
-  'Ungültiger Pfad in „{name}": {path}. Er muss mit / beginnen und darf kein Leerzeichen enthalten.': 'Invalid path in "{name}": {path}. It must start with / and must not contain a space.',
+  'Ungültiger Pfad in „{name}": {path}. Er muss mit / beginnen und darf weder Leerzeichen noch #, Anführungszeichen oder \\ enthalten.':
+    'Invalid path in "{name}": {path}. It must start with / and must not contain spaces, #, quotation marks or \\.',
+  'Zu viele Pfade in „{name}": {count}. In eine Zeile von HAProxy passen {max}.':
+    'Too many paths in "{name}": {count}. One HAProxy line holds {max}.',
+  'Zu viele Domains in einem Ziel: {count}. In eine Zeile von HAProxy passen {max}. Legen Sie für die übrigen ein zweites Ziel an.':
+    'Too many domains in one target: {count}. One HAProxy line holds {max}. Create a second target for the rest.',
+  'Zu viele Benutzer an einem Ziel: {count}. In eine Zeile von HAProxy passen {max}.':
+    'Too many users on one target: {count}. One HAProxy line holds {max}.',
+  'Zu viele Absenderadressen: {count}. In eine Zeile von HAProxy passen {max}. Fassen Sie sie zu Netzen zusammen.':
+    'Too many source addresses: {count}. One HAProxy line holds {max}. Combine them into networks.',
   'Der Pfad {path} steht in zwei Regeln.': 'The path {path} appears in two rules.',
 
   'Mindestens ein Ziel der Pfad-Regel „{route}" wird benötigt.': 'At least one target of the path rule "{route}" is required.',

@@ -590,7 +590,7 @@ uninstall() {
       # Nur die Ordner, die Strix angelegt hat. Liegt daneben etwas anderes,
       # etwa ein Ordner mit Sicherungen, bleibt es liegen.
       for part in strix $OLD_NAMES haproxy acme postgres log run crowdsec; do
-        rm -rf "${STORAGE:?}/$part"
+        rm -rf "${STORAGE:?}/$part" "${STORAGE:?}/$part.neu"
       done
       rm -f "$STORAGE/$MARKER" "$STORAGE/.tyto-storage" "$STORAGE/.hapm-storage"
       remove_dir_if_empty "$STORAGE"
@@ -973,15 +973,34 @@ migrate_volumes() {
     volume="hapm_${pair%%:*}"
     target="$STORAGE/${pair##*:}"
     docker volume inspect "$volume" >/dev/null 2>&1 || continue
-    mkdir -p "$target"
-    if ! copy_volume "$volume" "$target" "$HELPER" >"$LOG" 2>&1; then
-      rm -rf "$target"
+    # Erst daneben, dann umbenennen: eine halb kopierte Datenbank sähe beim nächsten
+    # Lauf aus wie eine fertige. Der Rest eines abgebrochenen Laufs beginnt von vorn.
+    rm -rf "$target.neu"
+    mkdir -p "$target.neu"
+    if ! copy_volume "$volume" "$target.neu" "$HELPER" >"$LOG" 2>&1; then
+      rm -rf "$target.neu"
       show_log
       fail "Das Volume $volume ließ sich nicht nach $target kopieren." \
         "Die Volumes sind unverändert."
     fi
-    note "$volume nach $target"
+    note "$volume kopiert"
   done
+
+  # Die Datenbank zuletzt: an ihr erkennt der nächste Lauf, dass der Umzug fertig ist.
+  for part in strix haproxy log acme postgres; do
+    target="$STORAGE/$part"
+    [ -d "$target.neu" ] || continue
+    if [ -e "$target" ] && ! rmdir "$target" 2>/dev/null; then
+      if [ -e "$target.alt" ]; then
+        rm -rf "$target"
+      else
+        mv "$target" "$target.alt"
+        warn "In $target lag schon etwas. Es liegt jetzt in $target.alt."
+      fi
+    fi
+    mv "$target.neu" "$target"
+  done
+  note "Die Daten liegen jetzt in $STORAGE."
 
   warn "Die alten Volumes bleiben liegen. Läuft Strix danach wie gewohnt, räumt sie weg:"
   note "  docker volume ls -q --filter label=com.docker.compose.project=hapm | xargs docker volume rm"

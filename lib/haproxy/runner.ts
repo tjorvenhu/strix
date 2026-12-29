@@ -48,6 +48,7 @@ import {
   issueCertificate,
   restoreConfig,
   endTrial,
+  probeProxy,
   type ProvisionStep,
   type ProvisionReporter,
 } from './provision';
@@ -136,11 +137,18 @@ interface RunOptions {
    *
    * `ensure` läuft VOR allem anderen: Let's Encrypt prüft über HTTP-01, also
    * über die Domain selbst, und ein Fehlversuch zählt gegen ein Kontingent.
-   * `remove` läuft danach und nur, wenn der Vorgang durchgekommen ist — sonst
-   * nähme ein gescheitertes Löschen dem noch stehenden Dienst seinen Eintrag
-   * weg.
+   * `release` entfernt danach die Einträge der Domains, die der Vorgang
+   * freigab, und nur, wenn er durchgekommen ist: sonst nähme ein gescheitertes
+   * Löschen dem noch stehenden Dienst seinen Eintrag weg. Welche das sind,
+   * steht erst unter dem Lock fest (`ProvisionResult.released`): ein Vorgang
+   * davor kann die Domains noch geändert haben.
    */
-  dns?: { ensure?: string[]; remove?: string[]; /** Ohne Zone hier: der Lauf sagt es, statt darüber zu schweigen. */ unmanaged?: string[] };
+  dns?: {
+    ensure?: string[];
+    release?: boolean;
+    /** Ohne Zone hier: der Lauf sagt es, statt darüber zu schweigen. */
+    unmanaged?: string[];
+  };
   /** Die globalen Einstellungen. Nur bei `action: 'settings'`. */
   settings?: GlobalSettingsInput;
   /** Die Einträge eines Imports (`import-run.ts`). Nur bei `action: 'import'`. */
@@ -308,6 +316,18 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
 }
 
 /**
+ * Welche der freigegebenen Domains auch jetzt kein Ziel trägt: seit der Lock frei ist, kann der
+ * nächste Vorgang sie schon wieder angelegt haben. Nicht lesbar heißt: keine, der Eintrag bleibt.
+ */
+async function unroutedDomains(server: Server, released: string[]): Promise<string[]> {
+  if (released.length === 0) return [];
+  const probe = await probeProxy(server).catch(() => null);
+  if (!probe?.configReadable) return [];
+  const routed = new Set(probe.services.flatMap((service) => service.domains.map((domain) => domain.toLowerCase())));
+  return released.filter((domain) => !routed.has(domain.toLowerCase()));
+}
+
+/**
  * Die Zeile anlegen und den Vorgang starten. Kehrt zurück, sobald die Zeile
  * steht — nicht, wenn der Vorgang fertig ist.
  *
@@ -371,6 +391,7 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
 
   const work = (async () => {
     let steps: ProvisionStep[] = [];
+    let released: string[] = [];
     let error: string | null = null;
 
     /* ── DNS zuerst ──
@@ -453,6 +474,7 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
               : await createService(server, input!, challengeOf(opts), reporter)
       );
       steps = [...prefix, ...result.steps];
+      released = result.released ?? [];
     } catch (err) {
       // Alles, was die Vorabprüfung nicht sehen konnte, weil es erst zwischen
       // ihr und dem Lauf entstanden ist: eine Domain, die inzwischen jemand
@@ -471,7 +493,7 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
      * das, was danach fehlt. Entfernt wird ohnehin nur, was Strix
      * gesetzt hat (`isProxyRecord`).
      */
-    const toRemove = opts.dns?.remove ?? [];
+    const toRemove = opts.dns?.release ? await unroutedDomains(server, released) : [];
     if (toRemove.length > 0 && !error && !steps.some((step) => !step.ok)) {
       await reporter.onPhase?.('cleanup');
       const removed = await removeProxyRecords(toRemove).catch((err: unknown) => [

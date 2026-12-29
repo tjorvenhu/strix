@@ -177,6 +177,69 @@ export function certificateUsers<S extends { domains: string[] }>(
   );
 }
 
+/** Welche Namen eines Zertifikats die übrigen Dienste brauchen, weil sie sonst nichts abdeckt. */
+function neededNames(
+  cert: AcmeCertificate,
+  services: readonly { domains: string[] }[],
+  covered: readonly string[]
+): string[] {
+  const open = services
+    .flatMap((service) => service.domains)
+    .filter((domain) => !covered.some((name) => certCovers(name, domain)));
+  return cert.domains.filter((name) => open.some((domain) => certCovers(name, domain)));
+}
+
+/** Doppelte Namen und solche, die eine Wildcard derselben Liste abdeckt: Let's Encrypt lehnt beide zusammen ab. */
+function withoutRedundant(names: readonly string[]): string[] {
+  const lower = [...new Set(names.map((name) => name.toLowerCase()))];
+  return lower.filter((name) => !lower.some((other) => other !== name && isWildcardDomain(other) && certCovers(other, name)));
+}
+
+/**
+ * Für welche Namen beantragt wird, in dieser Reihenfolge. Der erste gibt dem Zertifikat und
+ * seiner Datei den Namen, und was schon so heißt, ist danach weg. Ohne diese Regel verlor jedes
+ * Ziel unter `*.example.org` sein Zertifikat, sobald jemand ein Ziel für `example.org` und
+ * `example.net` anlegte.
+ *
+ *  - `replaced` sind Zertifikate, die einen Namen tragen, den es nicht mehr gibt. Sie sollen weg.
+ *    Was andere Dienste daran noch brauchen, kommt deshalb mit in den Antrag.
+ *  - Jedes andere bleibt: liegt unter dem ersten Namen eines, das noch gebraucht wird (oder eine
+ *    Wildcard, die für kommende Ziele daliegt), gibt der nächste freie Name den Dateinamen.
+ *  - Ist keiner frei, übernimmt der Antrag auch dessen Namen.
+ *
+ * `certs`: ausgestellt oder hochgeladen und gültig. `others`: die Dienste ohne den, um den es geht.
+ */
+export function certificateRequest(
+  domains: readonly string[],
+  certs: readonly AcmeCertificate[],
+  others: readonly { domains: string[] }[],
+  replaced: readonly AcmeCertificate[] = [],
+  /** Namen, die der Dienst gerade abgibt: eine Wildcard darunter hebt niemand mehr auf. */
+  stale: readonly string[] = []
+): string[] {
+  const staying = certs.filter((cert) => cert.createdAt !== null && !replaced.includes(cert));
+  const own = withoutRedundant(domains);
+  const besides = (cert: AcmeCertificate) => staying.filter((other) => other !== cert).flatMap((other) => other.domains);
+  const inherited = replaced.flatMap((cert) => neededNames(cert, others, [...own, ...besides(cert)]));
+  const wanted = withoutRedundant([...own, ...inherited]);
+
+  const lost = (name: string): string[] => {
+    const cert = staying.find((entry) => pemFileName(entry.mainDomain).toLowerCase() === pemFileName(name).toLowerCase());
+    if (!cert) return [];
+    const needed = neededNames(cert, others, [...wanted, ...besides(cert)]);
+    const given = stale.map((entry) => entry.toLowerCase());
+    const spare = cert.domains.filter(
+      (entry) =>
+        isWildcardDomain(entry) && !given.includes(entry.toLowerCase()) && !wanted.some((covering) => certCovers(covering, entry))
+    );
+    return [...needed, ...spare];
+  };
+
+  const main = own.find((name) => lost(name).length === 0) ?? null;
+  const names = main ? [main, ...wanted.filter((name) => name !== main)] : withoutRedundant([...wanted, ...lost(own[0])]);
+  return names;
+}
+
 /**
  * Wer ein ausgestelltes Zertifikat noch hält: die Dienste, denen HAProxy es
  * ausliefert (`certificateUse` über `files`, die geladenen Dateien in der

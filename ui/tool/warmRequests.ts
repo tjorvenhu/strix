@@ -6,7 +6,8 @@
  * Seite, was sie beim Öffnen liest, und der Rahmen fragt dasselbe vorab, sobald jemand auf
  * ihren Link zeigt. Es gibt deshalb keine Liste, die mit jeder neuen Seite zu pflegen wäre.
  *
- * Eine vorgeholte Antwort gilt einmal und nur kurz. Jede Änderung wirft alle weg.
+ * Eine vorgeholte Antwort gilt einmal, nur kurz und nur beim Öffnen der Seite: was eine offene
+ * Seite nachlädt, soll neu sein. Jede Änderung und jeder beendete Vorgang wirft alle weg.
  */
 
 const STORAGE_KEY = "strix-page-requests-v1"
@@ -74,6 +75,7 @@ export function warmPage(path: string, load: (url: string) => Promise<Response>)
 
 /** Die vorgeholte Antwort, einmal. Eine Absage zählt nicht als Antwort. */
 export async function takeWarm(url: string): Promise<Response | null> {
+  if (Date.now() - openedAt > OPENING_MS) return null
   const entry = warm.get(url)
   if (!entry) return null
   warm.delete(url)

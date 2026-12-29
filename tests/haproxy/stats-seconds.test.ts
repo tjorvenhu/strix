@@ -5,7 +5,6 @@ import path from 'node:path';
 import {
   mergeLive,
   prune,
-  sameProcess,
   secondStats,
   splitInfoAndStat,
   SECONDS_BUFFER_MS,
@@ -14,7 +13,7 @@ import {
   type SecondSample,
 } from '@/lib/haproxy/stats-seconds';
 import { askStatsSocket } from '@/lib/haproxy/stats-socket';
-import { parseProcessInfo, parseStatRows } from '@/lib/haproxy/stats-parse';
+import { parseProcessInfo, parseStatRows, sameProcess } from '@/lib/haproxy/stats-parse';
 import type { LiveCurrent } from '@/lib/haproxy/stats-live';
 
 /**

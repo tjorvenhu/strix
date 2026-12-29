@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
+import { spawn } from 'node:child_process';
 import { recreateBody } from '@/lib/docker/replace.mjs';
+import { fakeDocker, frame, type FakeAnswer, type FakeDocker } from '../helpers/fake-docker';
 
 const CONTAINER_ID = '4f2a9c1e7b3d5a6f8e0c1d2b3a4f5e6d7c8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f';
 const NEW_IMAGE = 'haproxy:lts';
@@ -202,5 +204,80 @@ describe('recreateBody', () => {
     const container = composeContainer({ Env: ['PORT=9000', 'STRIX_VERSION=0.1.0'] });
     const body = recreateBody(container, null, NEW_IMAGE, newer);
     expect(body.Env).toEqual(['PORT=9000']);
+  });
+});
+
+/** In der Pause einer Neustartschleife meldet Docker beides zugleich. */
+const LOOPING = { Status: 'restarting', Running: true, Restarting: true, StartedAt: '2026-12-01T10:00:00Z' };
+const UP = { Status: 'running', Running: true, Restarting: false, StartedAt: '2026-12-01T10:05:00Z' };
+
+describe('strix-ctl, wenn HAProxy nicht läuft', { timeout: 20_000 }, () => {
+  let docker: FakeDocker | null = null;
+  afterEach(async () => {
+    await docker?.close();
+    docker = null;
+  });
+
+  function ctl(...args: string[]): Promise<{ code: number | null; output: string }> {
+    return new Promise((resolve) => {
+      const child = spawn(process.execPath, ['bin/strix-ctl.mjs', ...args], {
+        env: { ...process.env, DOCKER_SOCKET: docker!.socket, STRIX_MASTER_SOCKET: '/gibt/es/nicht.sock' },
+      });
+      let output = '';
+      child.stdout.on('data', (chunk) => (output += chunk));
+      child.stderr.on('data', (chunk) => (output += chunk));
+      child.on('close', (code) => resolve({ code, output }));
+    });
+  }
+
+  /** HAProxy im Zustand `state()`, dazu die einmaligen Container der Prüfung. */
+  const engine = (state: () => object, checkCode = 0, execStatus = 409) =>
+    fakeDocker((call): FakeAnswer => {
+      if (call === 'GET /containers/strix-haproxy/json') return { json: { Id: 'x', Image: 'sha256:1', State: state(), HostConfig: { Binds: ['/d:/etc/haproxy'] } } };
+      if (call.endsWith('/exec')) return { status: execStatus, json: { message: 'Container x is restarting' } };
+      if (call.endsWith('/wait')) return { json: { StatusCode: checkCode } };
+      if (call.endsWith('/logs')) return { raw: [frame(2, 'cannot bind socket')] };
+      return { json: {} };
+    });
+
+  it('prüft in einer Neustartschleife in einem einmaligen Container', async () => {
+    docker = await engine(() => LOOPING);
+    expect((await ctl('check', '/etc/haproxy/haproxy.cfg')).code).toBe(0);
+    expect((await ctl('haproxy', '-c', '-f', '/etc/haproxy/haproxy.cfg.strix-new')).code).toBe(0);
+    expect(docker.calls.some((call) => call.endsWith('/exec'))).toBe(false);
+    const created = docker.bodies.filter((body) => body.Cmd);
+    expect(created.map((body) => body.Cmd)).toEqual([
+      ['haproxy', '-c', '-f', '/etc/haproxy/haproxy.cfg'],
+      ['haproxy', '-c', '-f', '/etc/haproxy/haproxy.cfg.strix-new'],
+    ]);
+  });
+
+  it('reicht die Absage dieser Prüfung weiter', async () => {
+    docker = await engine(() => LOOPING, 1);
+    const result = await ctl('check', '/etc/haproxy/haproxy.cfg');
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('cannot bind socket');
+  });
+
+  it('prüft daneben, wenn HAProxy zwischen Nachsehen und exec abbricht', async () => {
+    docker = await engine(() => UP);
+    expect((await ctl('check', '/etc/haproxy/haproxy.cfg')).code).toBe(0);
+    expect(docker.calls.some((call) => call.endsWith('/exec'))).toBe(true);
+    expect(docker.calls).toContain('POST /containers/create');
+  });
+
+  it('holt HAProxy beim Neuladen aus der Schleife und meldet, dass es läuft', async () => {
+    docker = await engine(() => (docker?.calls.includes('POST /containers/strix-haproxy/restart') ? UP : LOOPING));
+    expect(await ctl('reload')).toMatchObject({ code: 0 });
+    expect(docker.calls).toContain('POST /containers/strix-haproxy/restart');
+  });
+
+  it('meldet einen Fehler samt Grund, wenn HAProxy gleich wieder abbricht', async () => {
+    let asked = 0;
+    // Zwischen zwei Blicken neu gestartet: der Zustand sagt „läuft", nur der Startzeitpunkt verrät es.
+    docker = await engine(() => (asked++ === 0 ? LOOPING : { ...UP, StartedAt: `2026-12-01T10:05:0${asked}Z` }));
+    const result = await ctl('reload');
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('cannot bind socket');
   });
 });

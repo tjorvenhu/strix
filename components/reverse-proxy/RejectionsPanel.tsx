@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Loader2, MapPin, Route, Search, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
+import { FileX, Loader2, MapPin, Route, Search, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useConfirm } from '@/components/ConfirmDialog';
 import ErrorNote from '@/components/ErrorNote';
@@ -80,6 +80,18 @@ export default function RejectionsPanel() {
         ) : (
           <SkeletonRows count={4} />
         )}
+      </section>
+    );
+  }
+
+  if (data.scanned === 0) {
+    return (
+      <section className="card">
+        <div className="empty-state">
+          <FileX size={36} />
+          <h3>{t('Es gibt kein Log zum Auswerten')}</h3>
+          <p>{t('Im Log von HAProxy steht noch keine Zeile. Ob jemand abgewiesen wurde, ist deshalb unbekannt.')}</p>
+        </div>
       </section>
     );
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ClipboardList, Download, Loader2, Search, X } from 'lucide-react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
@@ -128,21 +128,26 @@ export default function EntriesView() {
     return () => clearTimeout(timer);
   }, [typed, filters.q, change]);
 
+  // Filter, Blättern und Polling können sich überholen: es zählt die Antwort auf die letzte Anfrage.
+  const requestId = useRef(0);
+
   const load = useCallback(
     async (quiet = false) => {
+      const id = ++requestId.current;
       if (!quiet) setLoading(true);
       try {
         const params = new URLSearchParams({ ...filterParams(filters, Date.now()), limit: String(PAGE_SIZE) });
         if (before) params.set('before', before);
         const res = await apiFetch(`/api/audit?${params}`, { cache: 'no-store' });
         const body = await res.json();
+        if (id !== requestId.current) return;
         if (!res.ok || !body.success) throw new Error(body.error);
         setPage(body.data as AuditPage);
         setError('');
       } catch (err: unknown) {
-        setError(errorText(err, t('Das Protokoll konnte nicht geladen werden.')));
+        if (id === requestId.current) setError(errorText(err, t('Das Protokoll konnte nicht geladen werden.')));
       } finally {
-        setLoading(false);
+        if (id === requestId.current) setLoading(false);
       }
     },
     [apiFetch, filters, before, t]

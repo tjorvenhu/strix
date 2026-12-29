@@ -24,6 +24,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { STAGE_NEW, STAGE_OLD, entryKey, isExcluded, isExcludedPath, type BundleEntry, type RootName } from './bundle';
 
+/**
+ * Liegt im Ordner, sobald der alte Stand vollständig in `.strix-sync-old` ist.
+ * Erst dann ist alles daneben neu und darf weg. Ohne die Datei liegt dort
+ * womöglich noch ein Teil des alten Stands, und zwar das einzige Exemplar.
+ */
+const STAGE_MARK = '.strix-sync-moved';
+
+/** Wohin geht, was nicht mehr gebraucht wird: nur noch zum Wegräumen. */
+const STAGE_DONE = '.strix-sync-done';
+
 /** Ob ein Eintrag der obersten Ebene beim Tausch liegen bleibt. */
 function staysInPlace(root: RootName, dir: string, name: string): boolean {
   if (name === STAGE_NEW || name === STAGE_OLD || name === STAGE_DONE || isExcluded(root, name)) return true;
@@ -121,44 +131,60 @@ export function swapIn(root: RootName, dir: string): void {
   const old = path.join(dir, STAGE_OLD);
   if (!fs.existsSync(fresh)) throw new Error(`${fresh} fehlt: es liegt kein neuer Stand bereit.`);
   if (fs.existsSync(old)) throw new Error(`${old} liegt noch da: ein früherer Abgleich wurde nicht abgeschlossen.`);
+  // Vor `.strix-sync-old`: ein Rest von früher sagte sonst etwas Falsches über diesen Tausch.
+  fs.rmSync(path.join(dir, STAGE_MARK), { force: true });
   fs.mkdirSync(old, { mode: 0o700 });
 
-  const movedOut: string[] = [];
-  const movedIn: string[] = [];
   try {
-    for (const name of movable(root, dir)) {
-      fs.renameSync(path.join(dir, name), path.join(old, name));
-      movedOut.push(name);
-    }
-    for (const name of fs.readdirSync(fresh)) {
-      fs.renameSync(path.join(fresh, name), path.join(dir, name));
-      movedIn.push(name);
-    }
+    for (const name of movable(root, dir)) fs.renameSync(path.join(dir, name), path.join(old, name));
+    fs.writeFileSync(path.join(dir, STAGE_MARK), '');
+    for (const name of fs.readdirSync(fresh)) fs.renameSync(path.join(fresh, name), path.join(dir, name));
     fs.rmdirSync(fresh);
   } catch (err) {
-    for (const name of movedIn.reverse()) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
-    for (const name of movedOut.reverse()) fs.renameSync(path.join(old, name), path.join(dir, name));
-    fs.rmSync(old, { recursive: true, force: true });
-    fs.rmSync(fresh, { recursive: true, force: true });
+    try {
+      swapBack(root, dir);
+    } catch {
+      // `.strix-sync-old` liegt noch da, der nächste Versuch macht dort weiter. Gemeldet wird der erste Fehler.
+    }
     throw err;
   }
+}
+
+/** Beiseitelegen statt löschen: das ist eine Umbenennung und kann nicht auf halbem Weg abbrechen. */
+function setAside(dir: string, name: string): void {
+  const aside = path.join(dir, STAGE_DONE);
+  fs.mkdirSync(aside, { recursive: true, mode: 0o700 });
+  fs.rmSync(path.join(aside, name), { recursive: true, force: true });
+  fs.renameSync(path.join(dir, name), path.join(aside, name));
 }
 
 /**
  * Zurücktauschen: was aus `.strix-sync-old` kommt, gilt wieder. Der neue Stand
  * wird verworfen, er liegt im Paket ohnehin noch einmal vor.
+ *
+ * Bricht auch das ab, macht der nächste Aufruf dort weiter. Deshalb verschwindet
+ * `STAGE_MARK`, bevor der erste Eintrag zurückkommt: ab dann ist, was im Ordner
+ * liegt, wieder der alte Stand. Ohne die Datei (Abbruch beim Beiseitelegen, oder
+ * ein Rest einer Fassung, die sie nicht kannte) wird nichts verworfen, außer es
+ * steht einem Eintrag des alten Stands im Weg. Ein neuer Ordner kann dann
+ * liegen bleiben, den räumt der nächste Abgleich weg.
  */
 export function swapBack(root: RootName, dir: string): void {
   const old = path.join(dir, STAGE_OLD);
   if (!fs.existsSync(old)) return;
-  for (const name of movable(root, dir)) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
-  for (const name of fs.readdirSync(old)) fs.renameSync(path.join(old, name), path.join(dir, name));
+  const mark = path.join(dir, STAGE_MARK);
+  if (fs.existsSync(mark)) {
+    for (const name of movable(root, dir)) setAside(dir, name);
+    fs.rmSync(mark);
+  }
+  for (const name of fs.readdirSync(old)) {
+    if (fs.existsSync(path.join(dir, name))) setAside(dir, name);
+    fs.renameSync(path.join(old, name), path.join(dir, name));
+  }
   fs.rmdirSync(old);
+  fs.rmSync(path.join(dir, STAGE_DONE), { recursive: true, force: true });
   fs.rmSync(path.join(dir, STAGE_NEW), { recursive: true, force: true });
 }
-
-/** Wohin der alte Stand geht, sobald der neue gilt. Nur noch zum Wegräumen. */
-const STAGE_DONE = '.strix-sync-done';
 
 /**
  * Der neue Stand gilt: den alten wegräumen.
@@ -172,6 +198,7 @@ export function commit(dir: string): void {
   const doneDir = path.join(dir, STAGE_DONE);
   fs.rmSync(doneDir, { recursive: true, force: true });
   if (fs.existsSync(old)) fs.renameSync(old, doneDir);
+  fs.rmSync(path.join(dir, STAGE_MARK), { force: true });
   fs.rmSync(doneDir, { recursive: true, force: true });
   fs.rmSync(path.join(dir, STAGE_NEW), { recursive: true, force: true });
 }
@@ -186,6 +213,9 @@ export function recoverInterrupted(root: RootName, dir: string): boolean {
   fs.rmSync(path.join(dir, STAGE_DONE), { recursive: true, force: true });
   const interrupted = fs.existsSync(path.join(dir, STAGE_OLD));
   if (interrupted) swapBack(root, dir);
-  else fs.rmSync(path.join(dir, STAGE_NEW), { recursive: true, force: true });
+  else {
+    fs.rmSync(path.join(dir, STAGE_MARK), { force: true });
+    fs.rmSync(path.join(dir, STAGE_NEW), { recursive: true, force: true });
+  }
   return interrupted;
 }

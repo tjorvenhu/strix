@@ -75,6 +75,7 @@ export const proxyPages: Dictionary = {
   'Letzte 24 Stunden': 'Last 24 hours',
   'Letzte 3 Tage': 'Last 3 days',
   'Letzte 7 Tage': 'Last 7 days',
+  'Letzte 14 Tage': 'Last 14 days',
   'Letzte 30 Tage': 'Last 30 days',
   '2xx erfolgreich': '2xx successful',
   '3xx weitergeleitet': '3xx redirected',
@@ -511,8 +512,6 @@ export const proxyPages: Dictionary = {
     'Issued, but HAProxy does not use it yet. The next target that needs it gets it.',
   'Die Ziele, denen HAProxy dieses Zertifikat ausliefert. Hat eine Domain ein eigenes Zertifikat, bekommt sie das, auch wenn eine Wildcard sie ebenfalls abdeckt.':
     'The targets HAProxy serves this certificate to. A domain with its own certificate gets that one, even if a wildcard covers it as well.',
-  'Der Antrag für {domains} läuft. Den Fortschritt zeigt die Anzeige unten rechts.':
-    'The request for {domains} is running. The indicator at the bottom right shows its progress.',
   'Der Antrag ließ sich nicht starten.': 'The request could not be started.',
   '10 Sekunden':
     '10 seconds',

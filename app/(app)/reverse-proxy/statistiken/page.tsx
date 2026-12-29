@@ -44,7 +44,7 @@ import { STATS_FORMATS, seriesPerLocale } from './format';
  *    stehen die Live-Kennzahlen (`LiveTraffic`, dieselben wie auf der
  *    Übersicht), die alle fünfzehn Sekunden fragen. Sie melden, wenn der
  *    Sammler eine neue Runde geschrieben hat, und erst dann lädt die Seite die
- *    Zeitreihe nach: der neue Punkt steht da, ohne dass ein Zeitraum von dreißig
+ *    Zeitreihe nach: der neue Punkt steht da, ohne dass ein Zeitraum von vierzehn
  *    Tagen alle fünfzehn Sekunden neu gelesen wird.
  *  - **Wer** zugegriffen hat: Adressen, Länder, Pfade. Das steht nur im
  *    Access-Log auf der Maschine, und ein Lauf liest dort bis zu 200 000 Zeilen.
@@ -163,7 +163,7 @@ const RANGES = [
   { value: '24', label: msgid('Letzte 24 Stunden') },
   { value: '72', label: msgid('Letzte 3 Tage') },
   { value: '168', label: msgid('Letzte 7 Tage') },
-  { value: '720', label: msgid('Letzte 30 Tage') },
+  { value: '336', label: msgid('Letzte 14 Tage') },
 ];
 
 /** Die Statusklassen in der Reihenfolge, in der sie gestapelt werden: gut
@@ -238,7 +238,14 @@ function StatsView() {
    * in einem Effekt: ein Effekt liefe erst nach dem ersten Ladevorgang, und der
    * hätte dann die Übersicht geholt, die niemand sehen wollte.
    */
-  const [scope, setScope] = useState(() => searchParams.get('dienst') ?? '');
+  const wantedScope = searchParams.get('dienst') ?? '';
+  const [scope, setScope] = useState(wantedScope);
+  // Ein Link auf dieselbe Seite baut sie nicht neu auf: der Zustand folgt der Adresse, wie in `useArea`.
+  const [seenScope, setSeenScope] = useState(wantedScope);
+  if (wantedScope !== seenScope) {
+    setSeenScope(wantedScope);
+    setScope(wantedScope);
+  }
 
   /**
    * Den Dienst wechseln — und die Adresse mitnehmen.

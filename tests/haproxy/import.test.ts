@@ -725,3 +725,60 @@ describe('Sprache', () => {
     );
   });
 });
+
+describe('Eine Einschränkung an einer Wildcard', () => {
+  const config = (rules: string[]) =>
+    [
+      'defaults', ' mode http', 'frontend f', ' bind :443 ssl crt /x',
+      ' acl wild hdr_end(host) -i .example.org', ' acl buero src 10.0.0.0/8', ' acl app hdr(host) -i app.example.org',
+      ...rules, 'backend app', ' server a 10.0.0.1:80', 'backend admin', ' server b 10.0.0.2:80',
+    ].join('\n');
+  const app = (...rules: string[]) => parseImport(config(rules)).entries.find((e) => e.domains.includes('app.example.org'))!;
+  const USE = ' use_backend app if app';
+
+  it('gilt auch für die genaue Domain darunter, egal wo die Regel steht', () => {
+    const deny = ' http-request deny if wild !buero';
+    expect(app(deny, USE).problems.join()).toContain('http-request deny');
+    expect(app(USE, deny).service).toBeNull();
+  });
+
+  it('nimmt ihr als Weiche nur etwas weg, wenn sie davor steht', () => {
+    const admin = ' use_backend admin if wild buero';
+    expect(app(admin, USE).service).toBeNull();
+    expect(app(USE, admin).problems).toEqual([]);
+  });
+});
+
+describe('Eine Einschränkung an einer Domain, die nur die Wildcard bedient', () => {
+  const wild = (...rules: string[]) =>
+    parseImport(
+      [
+        'defaults', ' mode http', 'frontend f', ' bind :443 ssl crt /x',
+        ' acl wild hdr_end(host) -i .example.org', ' acl buero src 10.0.0.0/8', ' acl app hdr(host) -i app.example.org',
+        ...rules, 'backend alle', ' server a 10.0.0.1:80', 'backend app', ' server b 10.0.0.2:80',
+      ].join('\n')
+    ).entries.find((e) => e.domains.includes('*.example.org'))!;
+  const USE = ' use_backend alle if wild';
+
+  it('hält auch die Wildcard zurück, sonst stünde die Domain danach offen', () => {
+    const entry = wild(' http-request deny if app !buero', USE);
+    expect(entry.service).toBeNull();
+    expect(entry.problems.join()).toContain('app.example.org');
+  });
+
+  it('aber nicht, wenn die Domain ein eigenes Ziel hatte oder die Regel niemanden abweist', () => {
+    expect(wild(' http-request deny if app !buero', ' use_backend app if app', USE).problems).toEqual([]);
+    expect(wild(' http-request set-header X-A b if app', USE).problems).toEqual([]);
+  });
+});
+
+describe('Prozentzeichen in einer Weiterleitung', () => {
+  const target = (line: string) =>
+    parseImport(`defaults\n mode http\nfrontend f\n bind :80\n acl a hdr(host) -i a.example\n ${line} if a\n`).entries[0].service?.redirect?.to;
+
+  it('ist hinter http-request ein Log-Format, bei redirect Text', () => {
+    expect(target('http-request redirect location https://x.example/a%%20b')).toBe('https://x.example/a%20b');
+    expect(target('redirect location https://x.example/a%20b')).toBe('https://x.example/a%20b');
+    expect(target('http-request redirect location https://x.example/%[path]')).toBeUndefined();
+  });
+});

@@ -23,10 +23,12 @@ import { ApiError } from './api';
 import { msg } from './i18n';
 import { logAudit } from './audit';
 import { ensureAcme } from './acme';
+import { effectiveAcmeServer } from './acme-server';
 import {
   getSettings,
   passkeysDroppedBy,
   readSmtpInput,
+  settingsPatch,
   settingsView,
   updateSettings,
   type SettingsInput,
@@ -195,39 +197,47 @@ export interface SettingsChangeResult {
   runId: string | null;
 }
 
-/** Speichern, Strix nachziehen, protokollieren. */
+/** Speichern, Strix nachziehen, protokollieren. Was gespeichert ist, steht im Protokoll, auch wenn danach etwas scheitert. */
 export async function changeSettings(input: SettingsInput, actor: SettingsActor): Promise<SettingsChangeResult> {
   const before = await getSettings();
   const { experimental, ...rest } = input;
-  let after = Object.keys(rest).length > 0 ? await updateSettings(rest) : before;
+  const fields = Object.keys(input) as (keyof SettingsInput)[];
+  const audit = (changes: string[]) =>
+    changes.length > 0
+      ? logAudit({ ...actor, action: 'settings_updated', resource: 'settings', details: changes.join(', ') })
+      : undefined;
+
+  // Eine falsche Eingabe soll auffallen, bevor der Schalter einen Lauf beginnt.
+  settingsPatch(rest, before, (plaintext) => plaintext);
+  let after = before;
   let runId: string | null = null;
-  if (experimental !== undefined && experimental !== before.experimental) {
-    // Dynamisch: die Datei startet Läufe und liest dabei selbst die Einstellungen.
-    const { switchExperimental } = await import('./haproxy/experimental');
-    runId = await switchExperimental(experimental, { userId: actor.userId, email: actor.userEmail, ip: actor.ip ?? null });
-    after = await getSettings();
+  try {
+    // Zuerst der Schalter: er hängt an HAProxy und scheitert am ehesten.
+    if (experimental !== undefined && experimental !== before.experimental) {
+      // Dynamisch: die Datei startet Läufe und liest dabei selbst die Einstellungen.
+      const { switchExperimental } = await import('./haproxy/experimental');
+      runId = await switchExperimental(experimental, { userId: actor.userId, email: actor.userEmail, ip: actor.ip ?? null });
+      after = await getSettings();
+    }
+    if (Object.keys(rest).length > 0) after = await updateSettings(rest);
+  } catch (err) {
+    await audit(describeChanges(before, await getSettings().catch(() => after), fields));
+    throw err;
   }
-  const changes = describeChanges(before, after, Object.keys(input) as (keyof SettingsInput)[]);
+  const changes = describeChanges(before, after, fields);
   // `updateSettings` hat sie gelöscht: an die alte Domain gebunden, melden sie niemanden mehr an.
   if (passkeysDroppedBy(before, after)) changes.push('alle Passkeys gelöscht');
 
   // Strix führt die Adresse selbst, im Konto bei der Zertifizierungsstelle. Dort muss sie ankommen.
   let acme: { ok: boolean; detail: string } | null = null;
   if (before.acmeEmail !== after.acmeEmail) {
-    acme = await ensureAcme(after.acmeEmail).catch((err) => ({
+    acme = await ensureAcme(after.acmeEmail, effectiveAcmeServer(after.acmeDirectory, process.env.STRIX_ACME_SERVER)).catch((err) => ({
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
     }));
   }
 
-  if (changes.length > 0) {
-    await logAudit({
-      ...actor,
-      action: 'settings_updated',
-      resource: 'settings',
-      details: changes.join(', '),
-    });
-  }
+  await audit(changes);
 
   return { settings: settingsView(after), acme, runId };
 }

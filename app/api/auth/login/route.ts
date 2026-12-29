@@ -1,13 +1,13 @@
 import { isAPIError } from 'better-auth/api';
 import { auth, sessionHeaders } from '@/lib/auth/config';
 import { forwardAuthCookies } from '@/lib/auth/passkeys';
-import { FAILURES_PER_DAY, FAILURE_WINDOW_MS, failureKeyFor, LOCKED, TOO_MANY } from '@/lib/auth/login-guard';
+import { failureKeyFor, LOCKED, loginLocked, TOO_MANY } from '@/lib/auth/login-guard';
 import { roleOf } from '@/lib/auth/roles';
 import { endSessions, getUserLocale, recordLogin } from '@/lib/auth/users';
 import { csrfFor } from '@/lib/session';
 import { has2FAEnabled, clear2FACookie } from '@/lib/two-factor';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { clearFailures, failuresBlocked, rateLimit, recordFailure } from '@/lib/rate-limit';
+import { clearFailures, rateLimit, recordFailure } from '@/lib/rate-limit';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { setLocaleCookie } from '@/lib/i18n/server';
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     // Versuche, auf dasselbe Konto aber zusammen nur zehn.
     const account = email.trim().toLowerCase().slice(0, 254);
     const failureKey = failureKeyFor(account);
-    if (failuresBlocked(failureKey, FAILURES_PER_DAY, FAILURE_WINDOW_MS).blocked) throw new ApiError(LOCKED, 429);
+    if (await loginLocked(account)) throw new ApiError(LOCKED, 429);
     const perAccount = rateLimit(`login-account:${account}`, 10, WINDOW_MS);
     if (!perAccount.success) throw new ApiError(TOO_MANY, 429);
 

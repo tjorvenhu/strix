@@ -1,12 +1,13 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { dnsAccess, parseTsigKey, zoneFor } from '@/lib/acme/dns-challenge';
+import { dnsAccess, dnsSolver, parseTsigKey, zoneFor } from '@/lib/acme/dns-challenge';
 import { createCsr } from '@/lib/acme/csr';
 import { tsigKeyFile } from '@/lib/dns/access';
+import { cloudflare } from '@/lib/dns/cloudflare';
 import { credentialLines, DNS_PROVIDERS } from '@/lib/haproxy/dns-credentials';
 
 /**
@@ -14,6 +15,20 @@ import { credentialLines, DNS_PROVIDERS } from '@/lib/haproxy/dns-credentials';
  * von vor 0.9 bringt es mit, und die Zeilen hier sind die, die acme.sh 3.1.8 geschrieben hat.
  * Ob eine Zertifizierungsstelle die Anträge annimmt, prüft `pnpm acme:verify`.
  */
+
+/** Der ACME-Server: nimmt jedes Konto an, eine neue Adresse nur, solange `refuses` aus ist. */
+const acme = vi.hoisted(() => ({ refuses: false, posts: [] as { url: string; payload: Record<string, unknown> }[] }));
+vi.mock('@/lib/ssh', () => ({ localExec: async () => ({ code: 0, stdout: '', stderr: '' }) }));
+vi.mock('@/lib/acme/http', () => ({
+  httpsTransport: async (url: string, init: { body?: string }) => {
+    const reply = (status: number, body: object = {}, headers = {}) => ({ status, headers: { 'replay-nonce': 'n', ...headers }, body: JSON.stringify(body) });
+    if (url.endsWith('/dir')) return reply(200, { newNonce: `${url}/nonce`, newAccount: `${url}/new`, newOrder: `${url}/order` });
+    if (!init.body) return reply(200);
+    acme.posts.push({ url, payload: JSON.parse(Buffer.from(JSON.parse(init.body).payload, 'base64url').toString()) });
+    if (url.endsWith('/new')) return reply(201, {}, { location: url.replace(/new$/, 'acct/1') });
+    return acme.refuses ? reply(500, { type: 'urn:ietf:params:acme:error:serverInternal' }) : reply(200);
+  },
+}));
 
 type Store = typeof import('@/lib/acme/store');
 let store: Store;
@@ -72,6 +87,39 @@ describe('Ein Ordner von acme.sh', () => {
     expect(again.url).toBe('https://ca.example.org/acct/1');
     expect(again.key.equals(first.key)).toBe(true);
     expect(store.anyAccountEmail()).toBe('ops@example.org');
+  });
+});
+
+describe('Zwei Einträge für eine Domain', () => {
+  it('RSA ohne vermerkte Länge bleibt RSA, und es gilt der zuletzt ausgestellte', () => {
+    const conf = (at: string, length: string) => `Le_Domain='zwei.example.org'\nLe_Alt='no'\nLe_Webroot='no'\nLe_Keylength='${length}'\nLe_CertCreateTimeStr='${at}'\n`;
+    put('zwei.example.org/zwei.example.org.conf', conf('2026-12-20T00:00:00Z', ''));
+    put('zwei.example.org_ecc/zwei.example.org.conf', conf('2026-12-01T00:00:00Z', 'ec-384'));
+    const cert = store.newestCertificates().get('zwei.example.org')!;
+    expect(cert.keyLength).toBe('2048');
+    expect(store.certificateDir(cert.mainDomain, cert.keyLength)).toBe(cert.dir);
+  });
+});
+
+describe('Der TXT-Eintrag eines abgebrochenen Versuchs', () => {
+  const access = { provider: 'cloudflare' as const, token: 't' };
+  const zone = { id: 'z', name: 'example.org', delegated: true };
+  const proof = { domain: 'app.example.org', dnsValue: 'wert' } as never;
+
+  it('gilt weiter und wird danach entfernt', async () => {
+    const left = { id: 'r1', type: 'TXT', name: '_acme-challenge.app.example.org', content: '"wert"' } as never;
+    const remove = vi.spyOn(cloudflare, 'deleteRecord').mockResolvedValue(undefined);
+    vi.spyOn(cloudflare, 'listZones').mockResolvedValue([zone]);
+    vi.spyOn(cloudflare, 'createRecord').mockRejectedValue(new Error('steht dort bereits'));
+    const list = vi.spyOn(cloudflare, 'listRecords').mockResolvedValue([left]);
+    const solver = dnsSolver(access, 0, () => undefined);
+    await solver.present([proof]);
+    await solver.cleanup([proof]);
+    expect(remove.mock.calls.map((call) => call[2])).toEqual([left]);
+
+    list.mockResolvedValue([{ ...(left as object), content: '"fremd"' } as never]);
+    await expect(dnsSolver(access, 0, () => undefined).present([proof])).rejects.toThrow('steht dort bereits');
+    vi.restoreAllMocks();
   });
 });
 
@@ -152,5 +200,38 @@ describe('Der Antrag', () => {
     }
     expect(text).toContain('DNS:*.example.org, DNS:example.org');
     expect(text).toMatch(kind === 'ec' ? /ecdsa-with-SHA384/ : /sha256WithRSAEncryption/);
+  });
+});
+
+describe('Die E-Mail-Adresse am ACME-Konto', () => {
+  const SERVER = 'https://konto.example.org/dir';
+  const remembered = () => store.openAccount(SERVER).email;
+
+  it('gilt erst als gemeldet, wenn der eingestellte Server sie angenommen hat', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { ensureAcme, registerAcmeAccount } = await import('@/lib/acme');
+    expect(await ensureAcme('alt@example.org', SERVER)).toMatchObject({ ok: true });
+    expect(remembered()).toBe('alt@example.org');
+
+    acme.refuses = true;
+    expect(await ensureAcme('neu@example.org', SERVER)).toMatchObject({ ok: true });
+    expect(remembered()).toBe('alt@example.org');
+    expect(warn).toHaveBeenCalled();
+
+    acme.refuses = false;
+    acme.posts.length = 0;
+    await ensureAcme('neu@example.org', SERVER);
+    expect(acme.posts).toEqual([{ url: `${SERVER}/acct/1`, payload: { contact: ['mailto:neu@example.org'] } }]);
+    expect(remembered()).toBe('neu@example.org');
+
+    acme.posts.length = 0;
+    await ensureAcme('neu@example.org', SERVER);
+    expect(acme.posts).toEqual([]);
+
+    // Neu angemeldet wird mit demselben Schlüssel: der Server nennt das alte Konto und lässt dessen Adresse stehen.
+    await registerAcmeAccount(SERVER, 'dritte@example.org', null);
+    expect(acme.posts.at(-1)).toEqual({ url: `${SERVER}/acct/1`, payload: { contact: ['mailto:dritte@example.org'] } });
+    expect(remembered()).toBe('dritte@example.org');
+    warn.mockRestore();
   });
 });

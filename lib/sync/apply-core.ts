@@ -21,6 +21,16 @@ import { collect, entryKey, fingerprintOf, type RootName, type Unpacked } from '
 import { commit, recoverInterrupted, stage, swapBack, swapIn } from './swap';
 import type { SyncStep } from './types';
 
+/**
+ * Fristen für `haproxy -c` und das Neuladen, dieselben wie auf dem Hauptknoten
+ * (`lib/haproxy/provision.ts`): HAProxy schlägt jeden Zielnamen nach, und mit
+ * einer kürzeren Frist nähme ein Folgeknoten nie an, was dort durchgeht.
+ */
+export const CHECK_MS = 180_000;
+export const RELOAD_MS = 180_000;
+/** So lange wartet der Hauptknoten auf das Ergebnis: prüfen, neu laden, und nach einem Fehler noch einmal mit dem alten Stand. */
+export const APPLY_WAIT_MS = CHECK_MS + 2 * RELOAD_MS + 60_000;
+
 export interface ApplyDeps {
   /** Wo die Ordner auf diesem Knoten liegen. */
   dirs: Record<RootName, string>;

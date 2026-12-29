@@ -75,19 +75,12 @@ export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
     // sperrt sich dort selbst aus (`protected.ts`).
     const protection = { publicUrl: settings.publicUrl, clientIp: getClientIP(request) };
 
-    let current;
     try {
-      current = await precheckUpdate(server, id, input, challenge, protection);
+      await precheckUpdate(server, id, input, challenge, protection);
     } catch (err) {
       if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
       throw err;
     }
-
-    // Was aus der Domainliste herausfällt, verliert auch seinen DNS-Eintrag —
-    // aber nur, wenn es unserer ist. Der Vergleich muss VOR dem Schreiben
-    // passieren: danach steht in der Konfiguration nur noch die neue Liste.
-    const kept = new Set(input.domains.map((d) => d.toLowerCase()));
-    const dropped = current.domains.filter((domain) => !kept.has(domain.toLowerCase()));
 
     const run = await startHaproxyRun({
       server,
@@ -98,7 +91,8 @@ export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
       protection,
       dns: {
         ensure: selectedDnsDomains(body.dnsDomains, input.domains),
-        remove: dropped,
+        // Was aus der Domainliste herausfällt, verliert auch seinen DNS-Eintrag, wenn er unserer ist.
+        release: true,
       },
       actor: { userId: session.userId, email: session.email, ip: getClientIP(request) },
     });
@@ -148,7 +142,7 @@ export const DELETE = onlyOnce(async (request: Request, { params }: Params) => {
       // Alle Domains des Dienstes: entfernt wird davon nur, was dieses Werkzeug
       // selbst gesetzt hat — ein A-Eintrag von Hand bleibt stehen und sagt das
       // als Schritt (lib/dns/sync.ts).
-      dns: { remove: body.removeDns === true ? service.domains : [] },
+      dns: { release: body.removeDns === true },
       actor: { userId: session.userId, email: session.email, ip: getClientIP(request) },
     });
 

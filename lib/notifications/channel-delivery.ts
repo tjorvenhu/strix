@@ -133,14 +133,14 @@ export async function resolveOutage(subject: string, at: string): Promise<Resolv
   const mail = await resolveState('backend_down', subject, at);
   if (mail) {
     outlets.add(MAIL_OUTLET);
-    since.push(mail.lastSentAt);
+    since.push(mail.firstSentAt ?? mail.lastSentAt);
   }
   try {
     for (const channel of await listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS)) {
       const state = await resolveState('backend_down', channelSubject(channel.$id, subject), at);
       if (!state) continue;
       outlets.add(channel.$id);
-      since.push(state.lastSentAt);
+      since.push(state.firstSentAt ?? state.lastSentAt);
     }
   } catch (err) {
     console.error(`[notify] Entwarnung an die Kanäle gescheitert: ${describe(err)}`);

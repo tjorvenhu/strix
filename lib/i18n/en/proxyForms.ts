@@ -71,6 +71,8 @@ export const proxyForms: Dictionary = {
   'Strix ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.':
     'Strix is reachable through this target ({url}). It cannot be removed.',
   '{locked} von {total} gesperrt': '{locked} of {total} locked',
+  '{count} Domain gesperrt': '{count} domain locked',
+  '{count} Domains gesperrt': '{count} domains locked',
   'Besucher sehen eine Passwortabfrage': 'Visitors see a password prompt',
   'Passwortabfrage für: {domains}': 'Password prompt for: {domains}',
   'Nur erreichbar von {addresses}': 'Only reachable from {addresses}',

@@ -221,7 +221,8 @@ fail() {
   finish error "$1"
 }
 
-trap 'fail aborted "Der Helfer wurde beendet."' TERM INT HUP
+on_signal() { trap 'fail aborted "Der Helfer wurde beendet."' TERM INT HUP; }
+on_signal
 
 mkdir -p "$R"
 if [ -z "${'$'}{RESTORE_STRIX:-}" ]; then fail prepare "RESTORE_STRIX fehlt."; fi
@@ -249,20 +250,27 @@ stopped=1
 if out=$($CTL stop "$RESTORE_STRIX" 2>&1); then note ok stop; else fail stop "$out"; fi
 
 # 3. Die Datenbank, in einer Transaktion. Scheitert sie, ist nichts verändert.
-if out=$($CTL restore-db "$NEW/database.sql" 2>&1); then db=1; note ok database; else fail database "$out"; fi
+# db=1 davor: ein Signal während des Einspielens kommt erst danach an, und dann ist sie schon ersetzt.
+db=1
+if out=$($CTL restore-db "$NEW/database.sql" 2>&1); then note ok database; else db=0; fail database "$out"; fi
 
-# 4. Die Dateien tauschen.
+# 4. Die Dateien tauschen. Ein Signal wartet so lange: mitten im Tausch wüsste das Zurücktauschen nicht, was schon liegt.
+late=0
+trap 'late=1' TERM INT HUP
 if swap_in "$H"; then sw_h=1; else fail files "HAProxy: der Tausch in $H ist gescheitert."; fi
 if swap_in "$A"; then sw_a=1; else fail files "Zertifikate: der Tausch in $A ist gescheitert."; fi
 if swap_secrets; then sw_s=1; else fail files "secrets.json ließ sich nicht tauschen."; fi
 note ok files
+on_signal
+if [ "$late" = 1 ]; then fail aborted "Der Helfer wurde beendet."; fi
 
 # 5. Erst prüfen, dann laden: HAProxy startet nie ungeprüft mit dem Stand der Sicherung.
 if out=$($CTL check "$H/haproxy.cfg" 2>&1); then note ok check "$out"; else fail check "$out"; fi
 reload=1
 if out=$($CTL reload 2>&1); then note ok reload "$out"; else fail reload "$out"; fi
 
-# 6. Aufräumen, dann Strix starten.
+# 6. Aufräumen, dann Strix starten. Ab hier gilt der neue Stand: ein Signal darf nicht mehr zurücktauschen, der alte ist schon halb weg.
+trap '' TERM INT HUP
 rm -rf -- "$H/.strix-restore-old" "$A/.strix-restore-old" "$NEW"
 rm -f -- "$SO"
 finish success

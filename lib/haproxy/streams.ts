@@ -52,6 +52,7 @@ import {
   isValidServiceId,
   isValidSourceAddress,
   isValidWeight,
+  wordsOverLimit,
   readServerParams,
   serverNames,
   readWeight,
@@ -274,6 +275,13 @@ function validateStream(input: CreateStreamInput, idGiven: boolean): Message | n
     }
     if (seenSources.has(source)) return msg('Die Adresse {address} steht doppelt in der Liste.', { address: source });
     seenSources.add(source);
+  }
+  const over = wordsOverLimit(sourceRuleFor(input.allowedSources));
+  if (over > 0) {
+    return msg('Zu viele Absenderadressen: {count}. In eine Zeile von HAProxy passen {max}. Fassen Sie sie zu Netzen zusammen.', {
+      count: input.allowedSources.length,
+      max: input.allowedSources.length - over,
+    });
   }
 
   return null;

@@ -43,7 +43,7 @@ import path from 'node:path';
 import { getSingleton, updateDocument } from '../db';
 import { COLLECTIONS } from '../types';
 import { decodeGeoTable, type GeoTable } from './format';
-import { packTable, unpackTable, GEOIP_STALE_DAYS } from './pack';
+import { datasetAgeDays, packTable, unpackTable, GEOIP_STALE_DAYS } from './pack';
 import type { GeoipTable } from '../types';
 
 /** Der Dateiname im Repository. Erzeugt von `lib/geoip/build.ts`. */
@@ -87,7 +87,7 @@ export interface GeoipStatus {
   uploadedBy: string | null;
   v4Count: number | null;
   v6Count: number | null;
-  /** Tage seit `builtAt`, oder `null`, wenn es keine Tabelle gibt. */
+  /** Tage seit Beginn des Monats in `version` (`datasetAgeDays`), oder `null`, wenn es keine Tabelle gibt. */
   ageDays: number | null;
   /**
    * Ob der Hinweis stehen soll.
@@ -228,10 +228,9 @@ export async function geoipStatus(now = Date.now()): Promise<GeoipStatus> {
 
 function describe(input: Omit<GeoipStatus, 'ageDays' | 'stale'> & { now: number }): GeoipStatus {
   const { now, ...rest } = input;
-  const built = rest.builtAt ? Date.parse(rest.builtAt) : NaN;
   // Ein unlesbares Datum heißt unbekannt und nicht „frisch": ohne Alter kann
   // niemand sagen, dass die Tabelle noch stimmt.
-  const ageDays = Number.isFinite(built) ? Math.floor((now - built) / 86_400_000) : null;
+  const ageDays = datasetAgeDays(rest.version, rest.builtAt, now);
   return { ...rest, ageDays, stale: ageDays === null || ageDays > GEOIP_STALE_DAYS };
 }
 

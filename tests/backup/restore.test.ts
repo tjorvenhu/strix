@@ -23,6 +23,7 @@ const FAKE_CTL = String.raw`#!/bin/sh
 echo "$*" >> "$CTL_LOG"
 case "$1" in
   restore-db)
+    if [ -n "${'$'}{SLOW_DB:-}" ] && [ "${'$'}{2##*/}" = database.sql ]; then : > "$CTL_LOG.db"; sleep 2; fi
     if [ "${'$'}{FAIL_DB:-}" = "${'$'}{2##*/}" ]; then echo "psql: ERROR: kaputt" >&2; exit 3; fi
     exit 0 ;;
   check)
@@ -38,9 +39,10 @@ esac
 exit 2
 `;
 
-/** Ein `mv`, das bei einem bestimmten Namen scheitert, sonst das echte. */
+/** Ein `mv`, das bei einem bestimmten Namen scheitert oder dabei das Skript beendet, sonst das echte. */
 const FAKE_MV = String.raw`#!/bin/sh
 for arg in "$@"; do last="$arg"; done
+if [ -n "${'$'}{KILL_MV:-}" ] && [ "${'$'}{last##*/}" = "$KILL_MV" ] && [ ! -e "$CTL_LOG.killed" ]; then : > "$CTL_LOG.killed"; kill -TERM "$SCRIPT_PID"; fi
 for arg in "$@"; do
   case "$arg" in -*) ;; *) if [ "${'$'}{arg##*/}" = "${'$'}{FAIL_MV:-}" ] && [ "$arg" != "$last" ]; then echo "mv: kaputt" >&2; exit 1; fi ;; esac
 done
@@ -117,9 +119,9 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-function runScript(env: Record<string, string> = {}) {
+function runScript(env: Record<string, string> = {}, before = '') {
   const realMv = execFileSync('sh', ['-c', 'command -v mv'], { encoding: 'utf8' }).trim();
-  const result = spawnSync('sh', ['-c', RESTORE_SCRIPT], {
+  const result = spawnSync('sh', ['-c', before + RESTORE_SCRIPT], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -219,6 +221,33 @@ describe('RESTORE_SCRIPT', { timeout: 30_000 }, () => {
     expect(calls).toEqual(['stop strix-id', 'restore-db new/database.sql', 'start strix-id']);
     expect(progress.done).toEqual({ status: 'error', step: 'database' });
     expect(progress.steps.find((s) => s.step === 'database')?.detail).toContain('psql: ERROR: kaputt');
+  });
+
+  it('spielt die Datenbank von vorher ein, wenn der Helfer während des Einspielens beendet wird', () => {
+    // Die Shell sieht das Signal erst nach dem Kommando: da ist die Datenbank schon ersetzt.
+    const kill = '( while [ ! -f "$CTL_LOG.db" ]; do sleep 0.1; done; kill -TERM $$ ) &\n';
+    const { progress, calls } = runScript({ SLOW_DB: '1' }, kill);
+    expect(progress.done).toEqual({ status: 'error', step: 'aborted' });
+    expect(calls).toContain('restore-db before.sql --keep-sessions');
+    expect(progress.steps.at(-1)).toMatchObject({ step: 'start', ok: true });
+    expectToday();
+  });
+
+  it.each(['errors', 'strix-lock', 'account.conf'])('tauscht ganz zurück, wenn der Helfer beim Tausch von %s beendet wird', (name) => {
+    const { code, progress } = runScript({ KILL_MV: name }, 'export SCRIPT_PID=$$\n');
+    expect(code).toBe(1);
+    expect(progress.done).toEqual({ status: 'error', step: 'aborted' });
+    expect(progress.steps.map((s) => s.step)).toContain('rollback_database');
+    expectToday();
+    expect(fs.existsSync(path.join(haproxyDir, '.strix-restore-old'))).toBe(false);
+  });
+
+  it('bleibt beim neuen Stand, wenn der Helfer beim Aufräumen beendet wird', () => {
+    const kill = 'export SCRIPT_PID=$$\nrm() { case "$*" in *strix-restore-old*) [ -e "$CTL_LOG.reloads" ] && kill -TERM $$ ;; esac; command rm "$@"; }\n';
+    const { code, progress } = runScript({}, kill);
+    expect(code).toBe(0);
+    expect(progress.done).toEqual({ status: 'success', step: null });
+    expect(fs.readFileSync(path.join(dataDir, 'secrets.json'), 'utf8')).not.toBe('alt-schluessel');
   });
 
   it('hält Strix nicht an, wenn das Archiv sich nicht auspacken lässt', () => {

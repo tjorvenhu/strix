@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/AppShell';
 import { useMountedLoad } from '@/components/useMountedLoad';
@@ -38,15 +38,19 @@ export default function TrafficChart() {
   const [hours, setHours] = useState<number>(1);
   const [rows, setRows] = useState<SeriesRow[] | null>(null);
 
+  // Nach einem Wechsel des Zeitraums zählt nur die Antwort auf die letzte Anfrage.
+  const requestId = useRef(0);
   const load = useCallback(async () => {
+    const id = ++requestId.current;
     try {
       const res = await apiFetch(`/api/haproxy/stats?hours=${hours}`);
       const body = await res.json();
+      if (id !== requestId.current) return;
       if (!res.ok || !body.success) throw new Error(body.error);
       setRows(body.data.series as SeriesRow[]);
     } catch {
       // Die letzten Werte bleiben stehen. Ohne welche sagt das leere Diagramm, dass nichts da ist.
-      setRows((current) => current ?? []);
+      if (id === requestId.current) setRows((current) => current ?? []);
     }
   }, [apiFetch, hours]);
 

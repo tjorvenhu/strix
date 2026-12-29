@@ -3,8 +3,11 @@ import {
   countTargets, matchesQuery, matchesState, nextOrder, sortTargets, targetRows, targetSections,
   type TargetRow, type TargetSort,
 } from '@/components/reverse-proxy/targetList';
-import { scopePages, type ProxyRow } from '@/components/reverse-proxy/types';
+import { protectionBadges } from '@/components/reverse-proxy/serviceBadges';
+import { firstSelectable, newGroupName, scopePages, writableGroups, type ProxyRow } from '@/components/reverse-proxy/types';
+import type { HaproxyService } from '@/lib/haproxy/config';
 import { groupHref, targetHref } from '@/lib/haproxy/target-links';
+import { createTranslator } from '@/lib/i18n';
 
 const service = (id: string, extra: object = {}) => ({
   id,
@@ -74,6 +77,53 @@ describe('Zeilen der Liste „Ziele“', () => {
     expect(found('app-api:9000')).toEqual(['app']);
     expect(found('neu.example')).toEqual(['alt', 'neu']);
     expect(found('22')).toEqual(['tcp_22']);
+  });
+});
+
+describe('Die Marke der Sperre', () => {
+  const label = (domains: string[], lockedDomains: string[]) =>
+    protectionBadges(
+      { ...service('x'), domains, lockedDomains, passwordLock: 'unchanged', userLock: null, allowedIps: [] } as unknown as HaproxyService,
+      proxy(),
+      createTranslator('de')
+    )[0]?.label;
+
+  it('nennt ein Ziel nur ganz gesperrt, wenn jede Domain es ist', () => {
+    expect(label(['a.example.org', 'b.example.org'], ['b.example.org', 'a.example.org'])).toBe('Passwort');
+    expect(label(['a.example.org', 'b.example.org'], ['b.example.org'])).toBe('1 von 2 gesperrt');
+    expect(label(['*.example.org'], ['*.example.org'])).toBe('Passwort');
+  });
+
+  it('zählt ohne „von“, was unter einer Wildcard gesperrt ist', () => {
+    expect(label(['*.example.org'], ['intern.example.org'])).toBe('1 Domain gesperrt');
+    expect(label(['*.example.org'], ['intern.example.org', 'admin.example.org'])).toBe('2 Domains gesperrt');
+  });
+});
+
+describe('Die Gruppe eines neuen Ziels', () => {
+  const groups = (names: string[], surface: string | null) =>
+    [proxy({
+      scopes: names.map((name) => ({ name, slug: name.toLowerCase(), label: name, removable: true })),
+      surface: surface && { serviceId: 'strix', scope: surface },
+    })];
+
+  it('ist nie die der Oberfläche', () => {
+    expect(writableGroups(groups(['STANDARD'], 'STANDARD'))).toEqual([]);
+    expect(writableGroups(groups(['STANDARD', 'WEB'], 'STANDARD')).map((page) => page.scope)).toEqual(['WEB']);
+  });
+
+  it('bekommt einen freien Namen', () => {
+    expect(newGroupName(groups(['STRIX'], 'STRIX'))).toBe('STANDARD');
+    expect(newGroupName(groups(['Standard'], 'Standard'))).toBe('STANDARD_2');
+    expect(newGroupName(groups(['STANDARD', 'STANDARD_2'], 'STANDARD'))).toBe('STANDARD_3');
+  });
+
+  it('kommt beim Duplizieren von der Vorlage, wenn sie zur Wahl steht', () => {
+    const options = [{ name: 'WEB' }, { name: 'INTERN' }];
+    expect(firstSelectable(options, ['INTERN', ''])).toBe('INTERN');
+    expect(firstSelectable(options, ['STANDARD', 'INTERN'])).toBe('INTERN');
+    expect(firstSelectable(options, ['STANDARD', ''])).toBe('WEB');
+    expect(firstSelectable([], ['STANDARD'])).toBe('');
   });
 });
 

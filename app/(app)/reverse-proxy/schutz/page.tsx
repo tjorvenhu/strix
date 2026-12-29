@@ -1,11 +1,14 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, Plus, RefreshCw, Route, ScanSearch, ShieldAlert, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
 import RefreshButton from '@/components/RefreshButton';
 import AddressSheet, { AddressButton } from '@/components/reverse-proxy/AddressSheet';
 import RejectionsPanel from '@/components/reverse-proxy/RejectionsPanel';
+import {
+  anyRuleActive, botCheckActive, draftAfterSave, rebaseDraft, toDraft, toSettings, type ShieldDraft,
+} from '@/components/reverse-proxy/shieldDraft';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -26,6 +29,7 @@ import { useT } from '@/lib/i18n/react';
 import {
   BAN_DEFAULT,
   BAN_HITS,
+  DEFAULT_SHIELD,
   GUARD_DEFAULT,
   GUARD_LOGINS,
   GUARD_SCANS,
@@ -101,48 +105,6 @@ const DURATION_OPTIONS: { value: BanDuration; label: string }[] = [
   { value: '24h', label: msgid('24 Stunden') },
 ];
 
-/** Was das Formular hält: Zahlen als Text, damit man sie leeren und neu tippen kann. */
-interface Draft extends Omit<ShieldSettings, 'ban' | 'guard' | 'surgeRate'> {
-  ban: { hits: string; duration: BanDuration } | null;
-  /** Leeres Feld heißt: das wird nicht gezählt. */
-  guard: { logins: string; scans: string; duration: BanDuration } | null;
-  surgeRate: string;
-}
-
-function toDraft(settings: ShieldSettings): Draft {
-  return {
-    ...settings,
-    ban: settings.ban ? { hits: String(settings.ban.hits), duration: settings.ban.duration } : null,
-    guard: settings.guard
-      ? {
-          logins: settings.guard.logins === null ? '' : String(settings.guard.logins),
-          scans: settings.guard.scans === null ? '' : String(settings.guard.scans),
-          duration: settings.guard.duration,
-        }
-      : null,
-    surgeRate: String(settings.surgeRate),
-    freePaths: settings.freePaths.length > 0 ? [...settings.freePaths] : [''],
-    freeIps: settings.freeIps.length > 0 ? [...settings.freeIps] : [''],
-  };
-}
-
-function toSettings(draft: Draft): ShieldSettings {
-  return {
-    ...draft,
-    ban: draft.ban && draft.probes === 'block' ? { hits: Number(draft.ban.hits), duration: draft.ban.duration } : null,
-    guard: draft.guard
-      ? {
-          logins: draft.guard.logins.trim() === '' ? null : Number(draft.guard.logins),
-          scans: draft.guard.scans.trim() === '' ? null : Number(draft.guard.scans),
-          duration: draft.guard.duration,
-        }
-      : null,
-    surgeRate: Number(draft.surgeRate),
-    freePaths: draft.freePaths.map((path) => path.trim()).filter(Boolean),
-    freeIps: draft.freeIps.map((ip) => ip.trim()).filter(Boolean),
-  };
-}
-
 function toggleList(lists: BlocklistId[], id: BlocklistId, on: boolean): BlocklistId[] {
   // In der Reihenfolge der Quellen, damit Ein- und wieder Ausschalten nichts als geändert zeigt.
   return BLOCKLIST_SOURCES.map((source) => source.id).filter((entry) => (entry === id ? on : lists.includes(entry)));
@@ -184,12 +146,14 @@ function EntryList({
   placeholder,
   label,
   add,
+  disabled,
 }: {
   values: string[];
   onChange: (values: string[]) => void;
   placeholder: string;
   label: (index: number) => string;
   add: string;
+  disabled: boolean;
 }) {
   const { t } = useT();
   return (
@@ -201,12 +165,14 @@ function EntryList({
             value={value}
             placeholder={placeholder}
             aria-label={label(index + 1)}
+            disabled={disabled}
             onChange={(event) => onChange(values.map((entry, i) => (i === index ? event.target.value : entry)))}
           />
           <button
             type="button"
             className="btn btn-ghost btn-icon btn-sm"
             aria-label={t('Entfernen')}
+            disabled={disabled}
             onClick={() => {
               const rest = values.filter((_, i) => i !== index);
               onChange(rest.length > 0 ? rest : ['']);
@@ -217,7 +183,7 @@ function EntryList({
         </div>
       ))}
       <div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange([...values, ''])}>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={disabled} onClick={() => onChange([...values, ''])}>
           <Plus size={14} />
           {add}
         </button>
@@ -243,33 +209,62 @@ function Shield() {
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
   const [data, setData] = useState<ShieldOverview | null>(null);
-  /** `null`: das Formular zeigt den Stand der Datei. */
-  const [draft, setDraft] = useState<Draft | null>(null);
+  /** Der Entwurf und der Stand der Datei, von dem er ausgeht. `null`: das Formular zeigt die Datei. */
+  const [edited, setEdited] = useState<{ draft: ShieldDraft; base: ShieldSettings } | null>(null);
+  /** Der eigene Lauf samt dem Entwurf, den er schreibt. */
+  const [ownRun, setOwnRun] = useState<{ id: string; sent: ShieldDraft } | null>(null);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(false);
 
-  const load = useCallback(async () => {
+  // Takt, Läufe und Speichern können sich überholen: es zählt die Antwort auf die letzte Anfrage.
+  const requestId = useRef(0);
+  /** Liefert den gelesenen Stand der Regeln, `null` ohne einen. */
+  const load = useCallback(async (): Promise<ShieldSettings | null> => {
+    const id = ++requestId.current;
     try {
       const res = await apiFetch('/api/haproxy/shield');
       const body = await res.json();
       if (!res.ok || !body.success) throw new Error(body.error);
-      setData(body.data as ShieldOverview);
-      setError('');
+      const next = body.data as ShieldOverview;
+      const settings = next.settings ?? next.guess;
+      if (id === requestId.current) {
+        setData(next);
+        if (settings) setEdited((current) => current && { draft: rebaseDraft(current.draft, current.base, settings), base: settings });
+        setError('');
+      }
+      return settings;
     } catch (err) {
-      setError(errorText(err, t('Die Schutzregeln konnten nicht geladen werden.')));
+      if (id === requestId.current) setError(errorText(err, t('Die Schutzregeln konnten nicht geladen werden.')));
+      return null;
     }
   }, [apiFetch, t]);
 
   useEffect(() => {
     void load();
   }, [load]);
-  usePolling(load, POLL_MS);
+  usePolling(() => void load(), POLL_MS);
 
-  // Der Entwurf bleibt stehen: nach einem gescheiterten Lauf weicht er weiter vom Stand der
-  // Datei ab, nach einem gelungenen ist er derselbe.
-  useEffect(() => subscribeRunFinished((ref) => void (ref.kind === 'haproxy' && load())), [load]);
+  // Erst nachladen, dann den Entwurf verwerfen: sonst stünde kurz der alte Stand da. Nach einem
+  // gescheiterten Lauf bleibt er, damit man ihn berichtigen kann.
+  useEffect(
+    () =>
+      subscribeRunFinished((ref) => {
+        if (ref.kind !== 'haproxy') return;
+        void (async () => {
+          const own = ownRun?.id === ref.id ? ownRun : null;
+          const result = own
+            ? await apiFetch(`/api/haproxy/runs/${own.id}`).then((res) => res.json()).catch(() => null)
+            : null;
+          await load();
+          if (!own) return;
+          setOwnRun((current) => (current === own ? null : current));
+          if (result?.data?.status === 'success') setEdited((current) => (current && draftAfterSave(current.draft, own.sent) ? current : null));
+        })();
+      }),
+    [apiFetch, load, ownRun]
+  );
 
   async function refresh() {
     setRefreshing(true);
@@ -281,28 +276,41 @@ function Shield() {
   }
 
   const saved = data?.settings ?? null;
+  const draft = edited?.draft ?? null;
   const form = draft ?? (saved ? toDraft(saved) : null);
   // Ein von Hand geänderter Block wird nur ersetzt, wenn jemand das hier ausdrücklich beginnt.
   const replacing = data !== null && !data.error && saved === null && draft !== null;
-  const dirty = replacing || (form !== null && saved !== null && JSON.stringify(toSettings(form)) !== JSON.stringify(saved));
+  const botTargets = (data?.targets ?? []).some((target) => target.botCheck);
+  const wanted = form && toSettings(form, botTargets);
+  const dirty = replacing || (wanted !== null && saved !== null && JSON.stringify(wanted) !== JSON.stringify(saved));
   const areaDirty = (key: ShieldArea) => {
-    if (!form || !saved || replacing) return false;
-    const wanted = toSettings(form);
+    if (!wanted || !saved || replacing) return false;
     return AREA_FIELDS[key].some((field) => JSON.stringify(wanted[field]) !== JSON.stringify(saved[field]));
   };
-  const change = (patch: Partial<Draft>) => form && setDraft({ ...form, ...patch });
+  const change = (patch: Partial<ShieldDraft>) => {
+    const base = edited?.base ?? saved;
+    if (form && base) setEdited({ draft: { ...form, ...patch }, base });
+  };
+
+  const ruleActive = form !== null && anyRuleActive(form, botTargets);
+  const botActive = form !== null && botCheckActive(form, botTargets);
+  const hasExceptions = form !== null && [...form.freePaths, ...form.freeIps].some((entry) => entry.trim() !== '');
 
   async function save() {
-    if (!form) return;
+    if (!edited) return;
     setSaving(true);
     try {
+      // Gespeichert wird der ganze Block: was seit dem letzten Takt dazukam, muss vorher hinein.
+      const current = await load();
+      const sent = current ? rebaseDraft(edited.draft, edited.base, current) : edited.draft;
       const res = await apiFetch('/api/haproxy/shield', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shield: { ...toSettings(form), ...(replacing ? { replace: true } : {}) } }),
+        body: JSON.stringify({ shield: { ...toSettings(sent, botTargets), ...(replacing ? { replace: true } : {}) } }),
       });
       const body = await res.json();
       if (!res.ok || !body.success) throw new Error(body.error);
+      setOwnRun({ id: body.data.runId as string, sent });
       startRun({ kind: 'haproxy', id: body.data.runId as string, label: t('Schutzregeln') });
     } catch (err) {
       notify({ variant: 'error', title: t('Speichern fehlgeschlagen'), message: errorText(err, t('Unbekannter Fehler.')) });
@@ -368,7 +376,7 @@ function Shield() {
         <div className="page-actions">
           <RefreshButton busy={refreshing} onClick={refresh} />
           {form && dirty && (
-            <button className="btn btn-ghost" onClick={() => setDraft(null)} disabled={saving}>
+            <button className="btn btn-ghost" onClick={() => setEdited(null)} disabled={saving}>
               <Undo2 size={16} />
               {t('Verwerfen')}
             </button>
@@ -398,7 +406,7 @@ function Shield() {
           </div>
           {!draft && data.guess && (
             <div className="strix-flag-actions">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft(toDraft(data.guess!))}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdited({ draft: toDraft(data.guess!), base: data.guess! })}>
                 {t('Neu schreiben')}
               </button>
             </div>
@@ -415,6 +423,12 @@ function Shield() {
       {form && (
         <>
           <AreaTabs areas={AREAS} value={area} onChange={selectArea} dirty={areaDirty} />
+          {/* Auch in den anderen Reitern, sobald mit der letzten Regel Ausnahmen wegfielen. */}
+          {!ruleActive && (area === 'ausnahmen' || (dirty && hasExceptions)) && (
+            <div className="alert alert-warning sys-block">
+              <span>{t('Ausnahmen gibt es nur, solange eine Schutzregel eingeschaltet ist. Ohne Regel speichert Strix sie nicht.')}</span>
+            </div>
+          )}
           <div className="strix-fit">
             {area === 'angriffe' && (
               <div className="strix-main-side">
@@ -721,10 +735,12 @@ function Shield() {
                     <div className="form-group">
                       <span className="form-label">{t('Schwierigkeit')}</span>
                       <Select
-                        value={form.difficulty}
+                        value={botActive ? form.difficulty : DEFAULT_SHIELD.difficulty}
                         onChange={(difficulty) => change({ difficulty: difficulty as BotDifficulty })}
                         options={DIFFICULTY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                        disabled={!botActive}
                       />
+                      {!botActive && <span className="form-hint">{t('Wählbar, sobald die Bot-Prüfung irgendwo eingeschaltet ist.')}</span>}
                     </div>
                     {form.bot === 'surge' && (
                       <div className="form-group">
@@ -784,6 +800,7 @@ function Shield() {
                     placeholder="/api/"
                     label={(index) => t('Pfad {index}', { index })}
                     add={t('Pfad hinzufügen')}
+                    disabled={!ruleActive}
                   />
                 </section>
                 <section className="card">
@@ -802,6 +819,7 @@ function Shield() {
                     placeholder="203.0.113.7"
                     label={(index) => t('Adresse {index}', { index })}
                     add={t('Adresse hinzufügen')}
+                    disabled={!ruleActive}
                   />
                 </section>
                 <section className="card">

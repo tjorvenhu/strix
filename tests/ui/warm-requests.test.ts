@@ -42,6 +42,21 @@ describe('Vorgeholte Antworten', () => {
     expect(await warm.takeWarm('/api/dns/zones')).toBeNull();
   });
 
+  it('gibt einer schon offenen Seite nichts Vorgeholtes', async () => {
+    vi.advanceTimersByTime(2_000);
+    warm.warmPage('/dns', load);
+    expect(await warm.takeWarm('/api/dns/zones')).toBeNull();
+    warm.pageOpened('/dns');
+    expect(await (await warm.takeWarm('/api/dns/zones'))?.text()).toBe('/api/dns/zones');
+  });
+
+  it('wirft alles weg, wenn ein Vorgang endet', async () => {
+    const { emitRunFinished } = await import('@/components/runs/runs');
+    warm.warmPage('/dns', load);
+    emitRunFinished({ kind: 'haproxy', id: 'lauf' });
+    expect(await warm.takeWarm('/api/dns/zones')).toBeNull();
+  });
+
   it('merkt sich nur, was zum Öffnen der Seite gehört', () => {
     warm.rememberRequest('/api/activity');
     warm.rememberRequest('/api/haproxy/stats?hours=1');

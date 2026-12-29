@@ -1,7 +1,7 @@
 import {
   Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
-import { BALANCE_HINTS, BALANCE_LABELS, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import { BALANCE_HINTS, BALANCE_LABELS, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
 import type { Translator } from '@/lib/i18n/translate';
 import { HEALTH_BADGES, type TargetBadge } from './TargetCard';
@@ -43,7 +43,9 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
   const badges: TargetBadge[] = [];
   const locked = service.lockedDomains;
   if (locked.length > 0) {
-    const all = locked.length === service.domains.length;
+    const all = locksEveryDomain(service.domains, locked);
+    // Unter einer Wildcard lässt sich eine Domain sperren, die nicht in der Liste steht: dann gibt es kein „von“.
+    const listed = locked.every((domain) => service.domains.includes(domain));
     const password = service.passwordLock !== null;
     const users = service.userLock?.users.length ?? null;
     const names = locked.join(', ');
@@ -56,7 +58,9 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
         ? users !== null
           ? plural(users, { one: '1 Benutzer', other: '{count} Benutzer' })
           : t(password ? 'Passwort' : 'Bestimmte Adressen')
-        : t('{locked} von {total} gesperrt', { locked: locked.length, total: service.domains.length }),
+        : listed
+          ? t('{locked} von {total} gesperrt', { locked: locked.length, total: service.domains.length })
+          : plural(locked.length, { one: '{count} Domain gesperrt', other: '{count} Domains gesperrt' }),
       tooltip: users !== null
         ? all
           ? t('Nur ausgewählte Benutzer kommen hinein, nach der Anmeldung')

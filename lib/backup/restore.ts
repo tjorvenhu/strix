@@ -43,7 +43,7 @@ import { dataPath } from '../paths';
 import { receiveFile } from '../upload';
 import { secrets } from '../secrets';
 import { engine, ownContainer } from '../docker';
-import type { DbDoc, HaproxyStep, RunStatus, UpdateRun } from '../types';
+import type { DbDoc, HaproxyStep, RunStatus } from '../types';
 import { BACKUP_RUNS, getBackupSettings, passphraseState, readPassphrase } from './settings';
 import { archiveFormat, decryptArchive } from './decrypt';
 import {
@@ -55,6 +55,8 @@ import {
   claimBackupLock,
   isBackupArchiveName,
   releaseBackupLock,
+  updateLockHeld,
+  updateRunning,
   writeArchive,
   type BackupActor,
   type BackupFile,
@@ -468,13 +470,6 @@ async function hostPathOfData(own: string, file: string): Promise<string | null>
   return mount?.Source ? `${mount.Source}/${file}` : null;
 }
 
-async function updateRunning(): Promise<boolean> {
-  const updateLock = globalThis as unknown as { __strixUpdateRunning?: boolean };
-  if (updateLock.__strixUpdateRunning) return true;
-  const open = await listDocuments<UpdateRun>(COLLECTIONS.UPDATE_RUNS, [Query.equal('status', 'running'), Query.limit(1)]);
-  return open.length > 0;
-}
-
 export interface PreparedRestore {
   staged: StagedArchive;
   own: string;
@@ -494,7 +489,7 @@ export async function prepareRestore(id: unknown): Promise<PreparedRestore> {
     throw new ApiError(msg('Dieses Archiv lässt sich so nicht zurückspielen. Die Gründe stehen bei der Prüfung.'));
   }
   guardIdle();
-  if (await updateRunning()) throw new ApiError(msg('Es läuft gerade ein Update. Bitte warten, bis es fertig ist.'), 409);
+  if ((await updateRunning()) || updateLockHeld()) throw new ApiError(msg('Es läuft gerade ein Update. Bitte warten, bis es fertig ist.'), 409);
   if (!claimBackupLock()) throw new ApiError(msg('Es läuft gerade eine Sicherung. Bitte warten, bis sie fertig ist.'), 409);
   flags.__strixRestoreRunning = true;
   return { staged, own };
@@ -643,8 +638,8 @@ function toSteps(progress: Progress): HaproxyStep[] {
 /**
  * Den Lauf abschließen, wenn er ein Ergebnis hat oder sein Helfer ohne eines
  * verschwunden ist: in die Datenbank, ins Protokoll, aufräumen. Läuft nach
- * dem Start von Strix und bei jeder Abfrage der Seite. Doppelt aufgerufen tut
- * es nichts doppelt.
+ * dem Start von Strix, jede Minute (Scheduler) und bei jeder Abfrage der Seite.
+ * Doppelt aufgerufen tut es nichts doppelt.
  */
 export function finalizeRestore(): Promise<void> {
   flags.__strixRestoreFinalizing ??= doFinalize().finally(() => {

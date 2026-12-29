@@ -15,7 +15,7 @@ import ServiceFormModal from './ServiceFormModal';
 import StreamFormModal from './StreamFormModal';
 import TargetKindDialog, { type TargetKind } from './TargetKindDialog';
 import { addPendingRun, applyRunSnapshot, removePendingRuns, type PendingRun, type RunSnapshot } from './pendingRuns';
-import type { ProxyRow } from './types';
+import { newGroupName, writableGroups, type ProxyRow } from './types';
 
 /** So viele Abfragen eines Laufs dürfen in Folge scheitern, bevor die Seite ihn aufgibt. */
 const MAX_UNREAD_POLLS = 5;
@@ -27,7 +27,10 @@ export interface TargetActions {
   fresh: ReadonlySet<string>;
   /** Welche Sperre gerade umgelegt wird, `<proxyId>:<serviceId>`. */
   lockingId: string | null;
-  create: (scope: string) => void;
+  /** Ein neues Ziel in dieser Gruppe. `null`: keine lässt sich benutzen, dann entsteht erst eine. */
+  create: (scope: string | null) => void;
+  /** Die Gruppe für das neue Ziel entsteht gerade. */
+  preparing: boolean;
   edit: (proxy: ProxyRow, service: HaproxyService) => void;
   duplicate: (service: HaproxyService) => void;
   toggleLock: (proxy: ProxyRow, service: HaproxyService) => void;
@@ -95,6 +98,54 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
    * als wäre nichts passiert.
    */
   const [pendingRuns, setPendingRuns] = useState<PendingRun[]>([]);
+
+  const [preparing, setPreparing] = useState(false);
+
+  /** Öffnet ein Formular zum Anlegen. Gehört jede Gruppe der Oberfläche, entsteht im selben Klick eine eigene. */
+  async function withGroup(open: (created: string | null) => void) {
+    if (writableGroups(proxies).length > 0) {
+      open(null);
+      return;
+    }
+    if (preparing) return;
+    setPreparing(true);
+    try {
+      const name = newGroupName(proxies);
+      const res = await apiFetch('/api/haproxy/scopes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error);
+      const runId = data.data.runs[0]?.runId as string;
+      // Eine Gruppe sind vier Kommentarzeilen: der Lauf dauert meist unter zwei Sekunden.
+      for (let misses = 0; ; ) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        const run = await apiFetch(`/api/haproxy/runs/${runId}`).then((r) => r.json()).catch(() => null);
+        if (!run?.success) {
+          misses += 1;
+          if (misses >= MAX_UNREAD_POLLS) throw new Error();
+          continue;
+        }
+        misses = 0;
+        if (run.data.status === 'running') continue;
+        if (run.data.status !== 'success') throw new Error(run.data.error ?? undefined);
+        break;
+      }
+      // Erst neu lesen, damit das Fenster die Gruppe kennt.
+      await load(true);
+      open(name);
+    } catch (err) {
+      notify({
+        variant: 'error',
+        title: t('Anlegen fehlgeschlagen'),
+        message: errorText(err, t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')),
+      });
+    } finally {
+      setPreparing(false);
+    }
+  }
 
   /** Der Vorgang läuft ab jetzt abgekoppelt: die Karte unten rechts zeigt ihn. Keine Memoisierung, die
    *  Funktion wird nur aus Klick-Handlern gerufen, nie aus einem Effekt. */
@@ -567,23 +618,27 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
     pendingRuns,
     fresh,
     lockingId,
-    create: (name) => {
-      setScope(name);
-      setDialog({ kind: 'proxy', edit: null });
-    },
+    preparing,
+    create: (name) =>
+      void withGroup((created) => {
+        setScope(name ?? created ?? '');
+        setDialog({ kind: 'proxy', edit: null });
+      }),
     edit: (proxy, service) => setDialog({ kind: null, edit: { proxy, service } }),
-    duplicate: (service) => {
-      setScope(service.scope ?? '');
-      setDialog({ kind: null, edit: null, template: service });
-    },
+    duplicate: (service) =>
+      void withGroup((created) => {
+        setScope(created ?? '');
+        setDialog({ kind: null, edit: null, template: service });
+      }),
     toggleLock,
     togglePause: (proxy, service) => void togglePause(proxy, service),
     remove: (proxy, service) => void handleDelete(proxy, service),
     editStream: (proxy, stream) => setStreamDialog({ edit: { proxy, stream } }),
-    duplicateStream: (stream) => {
-      setScope(stream.scope ?? '');
-      setStreamDialog({ edit: null, template: stream });
-    },
+    duplicateStream: (stream) =>
+      void withGroup((created) => {
+        setScope(created ?? '');
+        setStreamDialog({ edit: null, template: stream });
+      }),
     removeStream: (proxy, stream) => void handleDeleteStream(proxy, stream),
     dialogs,
   };

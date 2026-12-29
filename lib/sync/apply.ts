@@ -34,7 +34,7 @@ import { HAPROXY_CFG } from '../haproxy/config';
 import { withProxyLockLocal } from '../haproxy/provision';
 import { captureConfig, withConfigOrigin } from '../haproxy/config-version-store';
 import { msgid } from '../i18n/translate';
-import { applyUnpacked } from './apply-core';
+import { CHECK_MS, RELOAD_MS, applyUnpacked } from './apply-core';
 import { applyData, type DataApplyResult } from './data-apply';
 import { BundleError, ROOT_DIRS, ROOT_NAMES, unpack, type Unpacked } from './bundle';
 import { nodeReport } from './node';
@@ -52,9 +52,6 @@ function memory() {
 export function currentApply(): ApplyState | null {
   return memory().current;
 }
-
-const CHECK_MS = 60_000;
-const RELOAD_MS = 90_000;
 
 function tail(text: string, max = 800): string {
   const trimmed = text.trim();

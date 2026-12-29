@@ -45,17 +45,19 @@
 import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createDocument, deleteWhere, getDocument, listDocuments, updateDocument, Query } from '../db';
+import { COLLECTIONS, createDocument, deleteWhere, getDocument, listDocuments, updateDocument, Query } from '../db';
 import { ApiError } from '../api';
 import { msg, msgid } from '../i18n';
 import { logAudit } from '../audit';
 import { dataPath } from '../paths';
+import { timeReached } from '../schedule-time';
 import { secrets } from '../secrets';
 import { engine, ownContainer } from '../docker';
-import type { DbDoc, HaproxyStep, RunStatus } from '../types';
+import type { DbDoc, HaproxyStep, RunStatus, UpdateRun } from '../types';
 import { BACKUP_RUNS, getBackupSettings, readPassphrase } from './settings';
 import { MANIFEST_NAME, buildManifest, type BackupKind } from './manifest';
 import { ENCRYPTED_SUFFIX, isEncryptedName } from './passphrase';
+import { whenFree } from './wait';
 
 export interface BackupFile {
   name: string;
@@ -137,6 +139,39 @@ const globalLock = globalThis as unknown as { __strixBackupRunning?: boolean };
 
 export function backupRunning(): boolean {
   return Boolean(globalLock.__strixBackupRunning);
+}
+
+/** Gesetzt von `./restore.ts`, solange ein Zurückspielen läuft. Ohne Import, sonst hingen beide Module aneinander. */
+const restoreFlag = globalThis as unknown as { __strixRestoreRunning?: boolean };
+/** Gesetzt von `../updates/apply.ts`, aus demselben Grund ohne Import. */
+const updateLock = globalThis as unknown as { __strixUpdateRunning?: boolean };
+
+/** Ob dieser Prozess gerade ein Update ausführt. Ohne Warten: für die letzte Prüfung vor einer Sperre. */
+export function updateLockHeld(): boolean {
+  return Boolean(updateLock.__strixUpdateRunning);
+}
+
+/**
+ * Ob ein Update läuft. Die Zeile zählt mit: während Strix sich selbst ersetzt,
+ * ist die Sperre im Prozess schon frei und der Lauf noch offen.
+ */
+export async function updateRunning(): Promise<boolean> {
+  if (updateLockHeld()) return true;
+  const open = await listDocuments<UpdateRun>(COLLECTIONS.UPDATE_RUNS, [Query.equal('status', 'running'), Query.limit(1)]);
+  return open.length > 0;
+}
+
+/**
+ * Die Sperre für eine Sicherung, oder die Absage. Nach dem Nachsehen in der
+ * Datenbank noch einmal ohne Warten geprüft: dazwischen kann ein Update
+ * begonnen haben.
+ */
+export async function claimForBackup(): Promise<void> {
+  if ((await updateRunning()) || updateLockHeld()) {
+    throw new ApiError(msg('Es läuft gerade ein Update. Bitte warten, bis es fertig ist.'), 409);
+  }
+  if (restoreFlag.__strixRestoreRunning) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
+  if (!claimBackupLock()) throw new ApiError(msg('Es läuft schon eine Sicherung.'), 409);
 }
 
 /** Die Sperre, die auch das Zurückspielen für seine Sicherung nimmt. `false`, wenn sie schon vergeben ist. */
@@ -267,21 +302,40 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Schreibt die Datenbank in den Zwischenordner. */
-async function dumpDatabase(staging: string): Promise<number> {
+/** Die letzten Bytes einer Datei als Text. */
+function fileTail(file: string, bytes: number): string {
+  const size = fs.statSync(file).size;
+  const buffer = Buffer.alloc(Math.min(bytes, size));
+  const fd = fs.openSync(file, 'r');
+  try {
+    fs.readSync(fd, buffer, 0, buffer.length, size - buffer.length);
+  } finally {
+    fs.closeSync(fd);
+  }
+  return buffer.toString('utf8');
+}
+
+/**
+ * Schreibt die Datenbank in den Zwischenordner. Gestreamt: die Statistik wächst
+ * mit der Zahl der Ziele, und ab etwa sechzig passt sie in keinen Text mehr.
+ */
+export async function dumpDatabase(staging: string): Promise<number> {
   const name = process.env.STRIX_DATABASE_NAME || 'strix';
   const user = process.env.STRIX_DATABASE_USER || 'strix';
-  const result = await engine.exec(
+  const target = path.join(staging, 'database.sql');
+  const result = await engine.execToFile(
     postgresContainer(),
     // `--clean --if-exists`: beim Einspielen wird ersetzt, was schon da ist.
     ['pg_dump', '-U', user, '-d', name, '--no-owner', '--clean', '--if-exists'],
-    { timeoutMs: 10 * 60 * 1000 }
+    target,
+    { timeoutMs: 10 * 60 * 1000, mode: 0o600 }
   );
-  if (result.code !== 0 || !result.stdout.includes('PostgreSQL database dump complete')) {
-    throw new Error(`pg_dump ist gescheitert: ${(result.stderr || result.stdout).trim().slice(-400) || `Exit-Code ${result.code}`}`);
+  const reason = result.stderr.trim().slice(-400);
+  if (result.code !== 0) throw new Error(`pg_dump ist gescheitert: ${reason || `Exit-Code ${result.code}`}`);
+  // Dieselbe Prüfung wie vor dem Zurückspielen (`archive.ts`).
+  if (!fileTail(target, 4096).includes('PostgreSQL database dump complete')) {
+    throw new Error(`pg_dump ist gescheitert: ${reason || 'die Schlusszeile fehlt'}`);
   }
-  const target = path.join(staging, 'database.sql');
-  fs.writeFileSync(target, result.stdout, { mode: 0o600 });
   return fs.statSync(target).size;
 }
 
@@ -495,15 +549,11 @@ async function onFailure(detail: string): Promise<void> {
   }
 }
 
-/** Gesetzt von `./restore.ts`, solange ein Zurückspielen läuft. Ohne Import, sonst hingen beide Module aneinander. */
-const restoreFlag = globalThis as unknown as { __strixRestoreRunning?: boolean };
-
 export async function startBackup(actor: BackupActor): Promise<BackupRun> {
   const settings = await getBackupSettings();
   if (!settings.hostPath) throw new ApiError(msg('Es ist kein Ordner für die Sicherung eingestellt.'));
   if (!ownContainer()) throw new ApiError(msg('Strix läuft nicht in einem Container. Die Sicherung braucht Docker.'));
-  if (restoreFlag.__strixRestoreRunning) throw new ApiError(msg('Es läuft gerade ein Zurückspielen.'), 409);
-  if (!claimBackupLock()) throw new ApiError(msg('Es läuft schon eine Sicherung.'), 409);
+  await claimForBackup();
 
   let run: BackupRun;
   try {
@@ -528,6 +578,30 @@ export async function startBackup(actor: BackupActor): Promise<BackupRun> {
 
   void execute(run, settings.keep, actor);
   return run;
+}
+
+/**
+ * Die nächtliche Sicherung. Läuft gerade etwas, das sie ausschließt, wartet sie
+ * darauf, statt für diesen Tag auszufallen. Dauert es länger als `WAIT_FOR_OTHERS_MS`,
+ * wirft sie die Absage, und der Scheduler meldet sie.
+ */
+export function startBackupWhenFree(actor: BackupActor): Promise<BackupRun> {
+  return whenFree(async () => backupRunning() || Boolean(restoreFlag.__strixRestoreRunning) || (await updateRunning()), () =>
+    startBackup(actor)
+  );
+}
+
+/**
+ * Ob die nächtliche Sicherung ausfiel, weil Strix sich seit `since` selbst
+ * ersetzt hat: sie wartete auf das Update, und mit dem alten Prozess ist sie
+ * weg. Ein Takt davor zählt mit, so spät sieht der Scheduler eine Uhrzeit.
+ * Gab es in der Zeit schon eine Sicherung, fehlt keine.
+ */
+export async function backupMissedSince(since: string, time: string, now = Date.now()): Promise<boolean> {
+  const from = Date.parse(since) - 60_000;
+  if (!timeReached(time, from, now)) return false;
+  const [latest] = await listBackupRuns(1);
+  return !latest || Date.parse(latest.startedAt) < from;
 }
 
 export async function listBackupRuns(limit = 20): Promise<BackupRun[]> {

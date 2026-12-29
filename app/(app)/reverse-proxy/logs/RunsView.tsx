@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import {
@@ -130,9 +130,12 @@ export default function RunsView() {
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(0);
 
+  // Filter, Blättern und Polling können sich überholen: es zählt die Antwort auf die letzte Anfrage.
+  const requestId = useRef(0);
 
   const load = useCallback(
     async (quiet = false) => {
+      const id = ++requestId.current;
       if (!quiet) setLoading(true);
       try {
         const params = new URLSearchParams({
@@ -144,13 +147,14 @@ export default function RunsView() {
 
         const res = await apiFetch(`/api/haproxy/runs?${params}`);
         const data = await res.json();
+        if (id !== requestId.current) return;
         if (!res.ok || !data.success) throw new Error(data.error);
         setRuns(data.data);
         setError('');
       } catch (err: unknown) {
-        setError(errorText(err, t('Die Vorgänge konnten nicht geladen werden.')));
+        if (id === requestId.current) setError(errorText(err, t('Die Vorgänge konnten nicht geladen werden.')));
       } finally {
-        setLoading(false);
+        if (id === requestId.current) setLoading(false);
       }
     },
     [apiFetch, actionFilter, statusFilter, page, t]

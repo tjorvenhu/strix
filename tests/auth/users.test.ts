@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,6 +12,12 @@ import { TEST_DATABASE_URL, announceSkip, createTestSchema, dropTestSchema } fro
  *
  * Die Fälle bauen aufeinander auf und teilen sich die Datenbank.
  */
+
+// Die Route der Anmeldung liest Kopfzeilen und Cookies, die es ohne Next nicht gibt.
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({ get: () => undefined, set: () => undefined, delete: () => undefined }),
+}));
 
 type UsersModule = typeof import('@/lib/auth/users');
 type ConfigModule = typeof import('@/lib/auth/config');
@@ -216,6 +222,59 @@ suite('Konten', () => {
     expect(await (await config.auth()).api.getSession({ headers: cookieHeader(before!.headers) })).toBeNull();
 
     expect(() => admin('reset-password', 'niemand@example.com')).toThrow(/Kein Konto/);
+  });
+
+  it('zählt nach einem neuen Passwort die Fehlversuche davor nicht mehr, auf keinem Weg', async () => {
+    const guard = await import('@/lib/auth/login-guard');
+    const limits = await import('@/lib/rate-limit');
+    const { POST } = await import('@/app/api/auth/login/route');
+    const { submitSiteLogin } = await import('@/lib/auth/site-login');
+    const email = 'carla@example.com';
+    const carla = await users.createUser({ email, name: 'Carla', password: PASSWORD });
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+    const guess = async (account = email) => {
+      await pause();
+      for (let i = 0; i < guard.FAILURES_PER_DAY; i++) limits.recordFailure(guard.failureKeyFor(account));
+      await pause();
+      expect(await guard.loginLocked(account)).toBe(true);
+    };
+    const login = async (password: string) =>
+      (await POST(new Request('http://strix.test/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }))).status;
+
+    // Eine richtige Anmeldung am Dienst fasst den Zugang nicht an: sonst höbe sie die Sperre auf.
+    await guess();
+    const changedAt = await users.passwordChangedAt(email);
+    expect(await signIn(email, PASSWORD)).not.toBeNull();
+    expect(await users.passwordChangedAt(email)).toBe(changedAt);
+    expect(await login(PASSWORD)).toBe(429);
+
+    // Ein anderes Konto setzt es neu. Danach zählen Fehlversuche wieder.
+    await users.setPassword(carla.$id, firstId, NEW_PASSWORD);
+    expect(await login('Falsches-Passwort-1')).toBe(401);
+    expect(await login(NEW_PASSWORD)).toBe(200);
+    await guess();
+    expect(await login(NEW_PASSWORD)).toBe(429);
+
+    // Der Notweg am Server, und danach die Anmeldung vor einer Website.
+    const output = execFileSync(process.execPath, ['bin/strix-admin.mjs', 'reset-password', email], { env: process.env, encoding: 'utf8' });
+    const service = {
+      id: 'fotos',
+      userLock: { users: [carla.$id], key: Buffer.from('0123456789abcdef0123456789abcdef').toString('base64') },
+    } as never;
+    const site = async (password: string) =>
+      (await submitSiteLogin(
+        new Request('http://fotos.example.com/.strix/anmelden', { method: 'POST', body: new URLSearchParams({ email, password }) }),
+        service,
+        'fotos.example.com'
+      )).status;
+    expect(await site(/^ {2}(\S+)$/m.exec(output)![1])).toBe(303);
+    await guess();
+    expect(await site(PASSWORD)).toBe(429);
+
+    // Ohne Konto bleibt die Sperre, was sie war.
+    await guess('niemand@example.com');
+    expect(await users.passwordChangedAt('niemand@example.com')).toBeNull();
+    await users.deleteUser(carla.$id, firstId);
   });
 
   it('kennt Konten, die nur auf Websites dürfen', async () => {

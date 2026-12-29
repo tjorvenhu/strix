@@ -54,7 +54,7 @@ import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
 import { useT } from '@/lib/i18n/react';
-import type { ProxyRow } from './types';
+import { firstSelectable, type ProxyRow } from './types';
 import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import GroupPick from './GroupPick';
@@ -276,8 +276,7 @@ export default function ServiceFormModal({
       (surfaceScope === null || s.name.toUpperCase() !== surfaceScope || edit?.service.scope?.toUpperCase() === surfaceScope)
   );
   const [scope, setScope] = useState<HaproxyScope>(
-    source?.scope ??
-      (scopeOptions.some((s) => s.name === defaultScope) ? defaultScope : (scopeOptions[0]?.name ?? defaultScope))
+    edit?.service.scope ?? firstSelectable(scopeOptions, [source?.scope, defaultScope])
   );
   /**
    * Welcher DNS-Anbieter die Challenge setzt. Nur nötig, sobald eine
@@ -760,13 +759,11 @@ export default function ServiceFormModal({
    * Solange die Antwort nicht zu den eingetippten Domains passt, steht für jede
    * eine Zeile mit Spinner: sonst wäre der Abschnitt leer oder zeigte den Stand
    * der vorigen Eingabe, und es sähe aus, als gäbe es nichts zu prüfen.
-   * Wildcards fehlen hier wie in der Antwort: sie haben keine eigene Adresse.
+   * Auch für eine Wildcard ohne Zone, die in der Antwort fehlt: bis dahin ist der Knopf gesperrt.
    */
   const dnsQueryKey = domainsKey.split(',').filter(Boolean).join(',');
-  const dnsPending =
-    dnsQueryKey !== '' && dnsMatchesKey !== dnsQueryKey
-      ? input.domains.map(normalizeDomain).filter((domain) => domain && !isWildcardDomain(domain))
-      : [];
+  const dnsChecking = dnsQueryKey !== '' && dnsMatchesKey !== dnsQueryKey;
+  const dnsPending = dnsChecking ? input.domains.map(normalizeDomain).filter(Boolean) : [];
 
   /**
    * Worauf die Domain gerade zeigt, in einem Satz. Löst sie nicht auf und kann
@@ -941,7 +938,7 @@ export default function ServiceFormModal({
       ? { tone: 'warning', text: missing }
       : null;
   /** Ob der Knopf zum Anlegen oder Speichern frei ist: dieselbe Bedingung wie bisher. */
-  const submitReady = !inputError && !surfaceError && !accessError && dnsPending.length === 0;
+  const submitReady = !inputError && !surfaceError && !accessError && !dnsChecking;
 
   /**
    * Was zu den Domains zu sagen oder zu entscheiden ist: Zertifikat und DNS. Steht in der
@@ -2034,7 +2031,7 @@ export default function ServiceFormModal({
               <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
                 {t('Abbrechen')}
               </button>
-              <button type="submit" className="btn btn-primary" disabled={saving || dnsPending.length > 0}>
+              <button type="submit" className="btn btn-primary" disabled={saving || dnsChecking}>
                 {saving && <Loader2 size={16} className="spin" />}
                 {t('Anlegen')}
               </button>

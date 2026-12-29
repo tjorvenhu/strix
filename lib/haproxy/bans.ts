@@ -43,6 +43,8 @@ export function parseBanTable(text: string, reason: ShieldHit['reason'] = 'patte
   return hits.sort((a, b) => b.hits - a.hits || a.address.localeCompare(b.address));
 }
 
+type Ask = (command: string) => Promise<string | null>;
+
 async function ask(command: string): Promise<string | null> {
   const server = localServer();
   const socket = rememberedStatsSocket(server.$id) ?? (await readConfiguredStatsSocket(server).catch(() => null));
@@ -65,13 +67,47 @@ export async function listShieldHits(): Promise<ShieldHit[] | null> {
   return [...parseBanTable(behaviour, 'behaviour'), ...parseBanTable(patterns)];
 }
 
+/** Was die Tabellen zählen. `set table` lehnt einen Zähler ab, den eine Tabelle nicht führt. */
+const COUNTERS: Record<string, readonly string[]> = {
+  [BANS_BACKEND]: ['gpc0'],
+  [WATCH_BACKEND]: ['gpc0', 'gpc0_rate', 'gpc1', 'gpc1_rate'],
+  [CAUGHT_BACKEND]: ['gpc0'],
+};
+/** So viele Kommandos gehen in eine Zeile: HAProxy liest höchstens 16 KB auf einmal. */
+const BATCH = 50;
+
+/**
+ * Eine Tabelle leeren. Einen Eintrag, über den noch eine Anfrage läuft (ein offener WebSocket),
+ * entfernt HAProxy nicht: mit `key` meldet es „Entry currently in use“, ohne überspringt es ihn
+ * still. Die Adresse wäre mit der nächsten Anfrage wieder gesperrt, also gehen ihre Zähler auf 0.
+ */
+async function emptyTable(table: string, key: string, send: Ask): Promise<void> {
+  const say = async (command: string) => {
+    const answer = await send(command);
+    if (answer === null) throw new ApiError(msg('HAProxy antwortet gerade nicht.'), 502);
+    return answer.trim();
+  };
+  const cleared = await say(`clear table ${table}${key}`);
+  // Ohne die Regel gibt es die Tabelle nicht.
+  if (/^No such table/i.test(cleared)) return;
+  const failed = (detail: string) =>
+    new ApiError(msg('Die Sperre ließ sich nicht aufheben. HAProxy meldet: {detail}', { detail }), 502);
+  if (cleared && !/currently in use/i.test(cleared)) throw failed(cleared);
+
+  const left = [...(await say(`show table ${table}${key}`)).matchAll(/\bkey=(\S+) use=[1-9]/g)].map(([, entry]) => entry);
+  const zeros = COUNTERS[table].map((name) => `data.${name} 0`).join(' ');
+  for (let i = 0; i < left.length; i += BATCH) {
+    const answer = await say(left.slice(i, i + BATCH).map((entry) => `set table ${table} key ${entry} ${zeros}`).join(';'));
+    if (answer) throw failed(answer.split('\n')[0]);
+  }
+}
+
 /** Eine Adresse freigeben, oder ohne Angabe alle. */
-export async function clearShieldHits(address: string | null): Promise<void> {
+export async function clearShieldHits(address: string | null, send: Ask = ask): Promise<void> {
   if (address !== null && isIP(address) === 0) {
     throw new ApiError(msg('Keine gültige Adresse: {address}.', { address }));
   }
   const key = address === null ? '' : ` key ${isIP(address) === 4 ? `::ffff:${address}` : address}`;
   // Auch die Zähler des Verhaltens: sonst wäre die Adresse mit der nächsten Anfrage wieder gesperrt.
-  const answers = await Promise.all([BANS_BACKEND, WATCH_BACKEND, CAUGHT_BACKEND].map((table) => ask(`clear table ${table}${key}`)));
-  if (answers.includes(null)) throw new ApiError(msg('HAProxy antwortet gerade nicht.'), 502);
+  await Promise.all([BANS_BACKEND, WATCH_BACKEND, CAUGHT_BACKEND].map((table) => emptyTable(table, key, send)));
 }

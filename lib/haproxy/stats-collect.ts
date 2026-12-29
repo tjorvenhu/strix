@@ -120,6 +120,9 @@ export interface HaproxyMetricsRunResult {
 interface Probe {
   rows: StatCounters[];
   uptimeSec: number | null;
+  /** Wann HAProxy geantwortet hat. Der Beginn der Runde läge um die Wartezeit davor, und
+   *  dann passte die Laufzeit nicht zur vergangenen Zeit (`sameProcess`). */
+  at: number;
 }
 
 /**
@@ -150,7 +153,7 @@ async function probeProxyStats(server: Server): Promise<Probe> {
   const socket = await readConfiguredStatsSocket(server);
   // Kein Socket heißt: HAProxy sagt hier nichts. Das ist eine Auskunft, die es
   // nicht gibt, und kein Fehler — dieselbe Regel wie beim Zustand der Ziele.
-  if (!socket) return { rows: [], uptimeSec: null };
+  if (!socket) return { rows: [], uptimeSec: null, at: Date.now() };
 
   const probe = await askSocket(ssh, socket);
   if (probe.rows.length > 0) socketOf.set(server.$id, socket);
@@ -189,8 +192,9 @@ async function askSocket(
     PROBE_MS
   );
 
+  const at = Date.now();
   const [stat = '', info = ''] = result.stdout.split(`${SPLIT}\n`);
-  return { rows: parseStatRows(stat), uptimeSec: parseProcessInfo(info).uptimeSec };
+  return { rows: parseStatRows(stat), uptimeSec: parseProcessInfo(info).uptimeSec, at };
 }
 
 /**
@@ -249,7 +253,7 @@ export async function collectHaproxyMetrics(now = Date.now()): Promise<HaproxyMe
      */
     for (const counters of probe.rows) {
       const key = keyFor(server.$id, counters);
-      const current: StatSnapshot = { at: now, counters, uptimeSec: probe.uptimeSec };
+      const current: StatSnapshot = { at: probe.at, counters, uptimeSec: probe.uptimeSec };
       const rates = statRates(lastSeen.get(key) ?? null, current);
       lastSeen.set(key, current);
 

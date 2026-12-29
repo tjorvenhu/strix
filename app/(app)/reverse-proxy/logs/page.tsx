@@ -45,11 +45,16 @@ function LogsPage() {
   const { t } = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [view, setView] = useState<View>(() => {
-    const wanted = searchParams.get('ansicht');
-    const found = (Object.keys(IN_ADDRESS) as Exclude<View, 'runs'>[]).find((key) => IN_ADDRESS[key] === wanted);
-    return found ?? 'runs';
-  });
+  const wanted = searchParams.get('ansicht');
+  const fromAddress: View =
+    (Object.keys(IN_ADDRESS) as Exclude<View, 'runs'>[]).find((key) => IN_ADDRESS[key] === wanted) ?? 'runs';
+  const [view, setView] = useState<View>(fromAddress);
+  // Ein Link auf dieselbe Seite baut sie nicht neu auf: der Zustand folgt der Adresse, wie in `useArea`.
+  const [seen, setSeen] = useState(wanted);
+  if (wanted !== seen) {
+    setSeen(wanted);
+    setView(fromAddress);
+  }
   const motion = useTabMotion(view);
 
   const select = useCallback(

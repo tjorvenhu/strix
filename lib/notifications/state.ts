@@ -19,7 +19,13 @@ import {
 } from '../types';
 import { STATE_RETENTION_DAYS } from './events';
 
-type StateData = Omit<NotificationState, '$id' | '$createdAt' | '$updatedAt'>;
+/**
+ * `firstSentAt`: wann ein Zustand, der noch anhält, zuerst gemeldet wurde. Die tägliche
+ * Erinnerung schreibt nur `lastSentAt` fort. Fehlt in Zeilen von vor diesem Feld.
+ */
+export type SentState = NotificationState & { firstSentAt?: string };
+
+type StateData = Omit<SentState, '$id' | '$createdAt' | '$updatedAt'>;
 export type DeliveryData = Omit<NotificationDelivery, '$id' | '$createdAt' | '$updatedAt'>;
 
 export function stateId(type: NotificationEventType, subject: string): string {
@@ -36,9 +42,9 @@ async function upsert<T>(id: string, data: Partial<T>): Promise<void> {
 }
 
 /** `null` heißt: zu dieser Sache ging noch nichts raus. Ein Fehler der Datenbank wird geworfen. */
-export async function readState(type: NotificationEventType, subject: string): Promise<NotificationState | null> {
+export async function readState(type: NotificationEventType, subject: string): Promise<SentState | null> {
   try {
-    return await getDocument<NotificationState>(COLLECTIONS.NOTIFICATION_STATE, stateId(type, subject));
+    return await getDocument<SentState>(COLLECTIONS.NOTIFICATION_STATE, stateId(type, subject));
   } catch (err) {
     if (err instanceof NotFoundError) return null;
     throw err;
@@ -46,7 +52,9 @@ export async function readState(type: NotificationEventType, subject: string): P
 }
 
 export async function recordSent(type: NotificationEventType, subject: string, at: string): Promise<void> {
-  await upsert<StateData>(stateId(type, subject), { type, subject, lastSentAt: at, resolvedAt: null });
+  const previous = await readState(type, subject);
+  const firstSentAt = previous && !previous.resolvedAt ? (previous.firstSentAt ?? previous.lastSentAt) : at;
+  await upsert<StateData>(stateId(type, subject), { type, subject, firstSentAt, lastSentAt: at, resolvedAt: null });
 }
 
 /**
@@ -57,7 +65,7 @@ export async function resolveState(
   type: NotificationEventType,
   subject: string,
   at: string
-): Promise<NotificationState | null> {
+): Promise<SentState | null> {
   const state = await readState(type, subject);
   if (!state || state.resolvedAt) return null;
   await updateDocument<StateData>(COLLECTIONS.NOTIFICATION_STATE, state.$id, { resolvedAt: at });

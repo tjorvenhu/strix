@@ -272,9 +272,14 @@ function adaptChallenge(entries: Entry[]): {
 } {
   const lines = entries.map((entry) => strip(entry.raw));
   const acls = new Set(lines.flatMap((line) => (line.startsWith('acl ') && line.includes(CHALLENGE_PATH) ? [line.split(' ')[1]] : [])));
-  const mentions = (line: string) => line.includes(CHALLENGE_PATH) || line.split(' ').some((word) => acls.has(word));
+  // Nur bejahte Bedingungen: `… if !{ path_beg /.well-known/acme-challenge/ }` nimmt die Prüfung gerade aus.
+  const mentions = (line: string) => {
+    const condition = line.slice(line.lastIndexOf(' if ') + 4).replace(/!\s?(?:\{[^}]*\}|\S+)/g, '');
+    return condition.includes(CHALLENGE_PATH) || condition.split(' ').some((word) => acls.has(word));
+  };
 
-  const direct = lines.findIndex((line) => /^http-request (?:return|deny|redirect)\b/.test(line) && / if /.test(line) && mentions(line));
+  // Eine Umleitung auf HTTPS beantwortet die Prüfung nicht.
+  const direct = lines.findIndex((line) => /^http-request (?:return|deny|redirect(?! scheme\b))\b/.test(line) && / if /.test(line) && mentions(line));
   if (direct !== -1) {
     return {
       state: 'elsewhere',

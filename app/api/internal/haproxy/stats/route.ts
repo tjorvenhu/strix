@@ -4,7 +4,7 @@ import { readStatsOverview } from '@/lib/haproxy/stats-overview';
 
 /**
  * Die Zeitreihe des Reverse-Proxys aus der Datenbank (jede Minute gesammelt):
- * `?hours=` (1 bis 720, Vorgabe 24), `?scope=` ein Backend. Dieselbe Funktion
+ * `?hours=` (1 bis 336, Vorgabe 24, mehr wird gekürzt), `?scope=` ein Backend. Dieselbe Funktion
  * wie die Statistik-Seite und `get_traffic_stats`, dieselbe Antwort wie
  * `/api/haproxy/stats`.
  */

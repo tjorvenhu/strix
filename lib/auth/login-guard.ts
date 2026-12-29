@@ -6,11 +6,16 @@
  * Die Zähler je Viertelstunde bremsen nur: zehn Versuche sind am Tag fast tausend. Wer über
  * viele Adressen ein Passwort rät, hat mit dieser Grenze am Tag dreißig. Gezählt wird, was
  * als E-Mail eingegeben wurde, ob es das Konto gibt oder nicht: die Antwort verrät so
- * nichts. Eine gelungene Anmeldung leert den Zähler. Passkeys und `strix-admin
- * reset-password` gehen an der Sperre vorbei.
+ * nichts. Eine gelungene Anmeldung leert den Zähler. Passkeys gehen an der Sperre vorbei.
+ *
+ * Mit einem neuen Passwort zählen die Versuche gegen das alte nicht mehr, auf jedem Weg
+ * (Mail, anderes Konto, `strix-admin reset-password`). Abgelesen am Zugang selbst und nicht
+ * beim Zurücksetzen geleert: `strix-admin` läuft am Server vorbei, und der Zähler liegt in ihm.
  */
 
 import { msg } from '../i18n/translate';
+import { failuresBlocked } from '../rate-limit';
+import { passwordChangedAt } from './users';
 
 export const FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const FAILURES_PER_DAY = 30;
@@ -20,4 +25,12 @@ export const LOCKED = msg('Zu viele Fehlversuche für dieses Konto. Die Anmeldun
 /** `account`: die eingegebene Adresse, kleingeschrieben und gekürzt. */
 export function failureKeyFor(account: string): string {
   return `login-failures:${account}`;
+}
+
+/** Ob die Anmeldung mit Passwort für diese Adresse gesperrt ist. `account` wie bei `failureKeyFor`. */
+export async function loginLocked(account: string): Promise<boolean> {
+  const blockedWithin = (windowMs: number) => failuresBlocked(failureKeyFor(account), FAILURES_PER_DAY, windowMs).blocked;
+  if (!blockedWithin(FAILURE_WINDOW_MS)) return false;
+  const changedAt = await passwordChangedAt(account);
+  return changedAt === null || blockedWithin(Math.min(FAILURE_WINDOW_MS, Date.now() - changedAt));
 }

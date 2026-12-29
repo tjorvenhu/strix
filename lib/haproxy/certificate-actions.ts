@@ -13,6 +13,7 @@
  * hochgeladen ist, ließe sich über sie nicht wieder herstellen.
  */
 
+import { certificateExpired, newestCertificates } from '../acme/store';
 import { ApiError } from '../api';
 import { msg } from '../i18n';
 import { logAudit } from '../audit';
@@ -85,6 +86,11 @@ export async function removeCertificate(
   return { file };
 }
 
+function newestIsExpired(mainDomain: string): boolean {
+  const cert = newestCertificates().get(mainDomain);
+  return cert !== undefined && certificateExpired(cert);
+}
+
 /**
  * Einen Antrag, den Strix führt, der aber nie durchgekommen ist, noch einmal
  * stellen.
@@ -96,8 +102,8 @@ export async function removeCertificate(
  * Eintrag ohne Zertifikat: einen Antrag ohne Ziel stellt sonst nur der
  * Assistent.
  *
- * Nur für einen nie ausgestellten Eintrag und nur mit dessen Domains. Was
- * ausgestellt ist, erneuert Strix selbst; ein beliebiges neues Zertifikat
+ * Nur für einen nie ausgestellten oder abgelaufenen Eintrag und nur mit dessen
+ * Domains. Was gilt, erneuert Strix selbst; ein beliebiges neues Zertifikat
  * ohne Ziel ist nicht der Zweck. Derselbe Lauf wie aus dem Assistenten
  * (`action: 'certificate'`), mit Vorabprüfung; den Eintrag in die Historie
  * schreibt der Lauf.
@@ -113,7 +119,7 @@ export async function reissueCertificate(
   const { acme } = await readCertificateInventory(server);
   const entry = acme.find((cert) => cert.mainDomain.toLowerCase() === mainDomain);
   if (!entry) throw new ApiError(msg('Für {domain} gibt es kein ausgestelltes Zertifikat.', { domain: mainDomain }), 404);
-  if (entry.createdAt !== null) {
+  if (entry.createdAt !== null && !newestIsExpired(mainDomain)) {
     throw new ApiError(msg('Das Zertifikat für {domain} ist ausgestellt und erneuert sich selbst.', { domain: mainDomain }), 409);
   }
 

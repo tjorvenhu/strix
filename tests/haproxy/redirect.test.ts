@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  redirectLine,
   parseHaproxyConfig,
   addService,
   replaceService,
@@ -210,5 +211,36 @@ describe('readServiceInput', () => {
   it('liest ein leeres Ziel als „keine Weiterleitung"', () => {
     expect(readServiceInput({ redirect: { to: '   ' } }).redirect).toBeNull();
     expect(readServiceInput({}).redirect).toBeNull();
+  });
+});
+
+describe('Die Zieladresse als Log-Format von HAProxy', () => {
+  const to = 'https://example.org/a%20b?next=%2Fapp';
+  const written = (line: string) => addService(CONFIG, INPUT).replace(redirectLine(INPUT.redirect!), line);
+
+  it('schreibt ein Prozentzeichen doppelt und liest es einfach zurück', () => {
+    const redirect = { to, keepPath: false, permanent: true };
+    expect(redirectLine(redirect)).toContain('https://example.org/a%%20b?next=%%2Fapp code 301');
+    const service = find(addService(CONFIG, { ...INPUT, redirect }), INPUT.id);
+    expect(service.editable).toBe(true);
+    expect(toCreateInput(service).redirect).toEqual(redirect);
+  });
+
+  it('liest eine Zeile mit einfachem Prozentzeichen weiter', () => {
+    const service = find(written(`http-request redirect location ${to} code 302`), INPUT.id);
+    expect(service.redirect?.to).toBe(to);
+    expect(service.editable).toBe(true);
+  });
+
+  it('macht aus einem Ausdruck von Hand keinen Text', () => {
+    const service = find(written('http-request redirect location https://example.org/%[path] code 302'), INPUT.id);
+    expect(service.redirect?.to).toBe('https://example.org/%[path]');
+    expect(service.editable).toBe(false);
+  });
+
+  it('lässt beim Übernehmen des Pfads den Schrägstrich am Ende weg', () => {
+    const line = (to: string, keepPath: boolean) => redirectLine({ to, keepPath, permanent: false });
+    expect(line('https://neu.example/', true)).toContain('prefix https://neu.example code');
+    expect(line('https://neu.example/', false)).toContain('location https://neu.example/ code');
   });
 });

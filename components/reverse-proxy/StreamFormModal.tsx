@@ -24,7 +24,7 @@ import {
   type StreamBalance,
 } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
-import type { ProxyRow } from './types';
+import { firstSelectable, type ProxyRow } from './types';
 import GroupPick from './GroupPick';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import { msgid } from '@/lib/i18n';
@@ -172,8 +172,7 @@ export default function StreamFormModal({
       (surfaceScope === null || s.name.toUpperCase() !== surfaceScope || edit?.stream.scope?.toUpperCase() === surfaceScope)
   );
   const [scope, setScope] = useState<HaproxyScope>(
-    source?.scope ??
-      (scopeOptions.some((s) => s.name === defaultScope) ? defaultScope : (scopeOptions[0]?.name ?? defaultScope))
+    edit?.stream.scope ?? firstSelectable(scopeOptions, [source?.scope, defaultScope])
   );
 
   /** Ab dem zweiten Ziel wird verteilt, und erst dann bedeutet eine Gewichtung

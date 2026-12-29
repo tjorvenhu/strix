@@ -30,10 +30,11 @@ vi.mock('@/lib/mail', async () => {
   };
 });
 
-import { breakFakeDb, createDocument, resetFakeDb, rowsOf } from './fake-db';
+import { breakFakeDb, createDocument, resetFakeDb, rowsOf, updateDocument } from './fake-db';
 import { MailError } from '@/lib/mail/config';
 import { notificationStatus, notify, sendTestMail } from '@/lib/notifications';
-import { pruneStates, resolveState } from '@/lib/notifications/state';
+import { resolveOutage } from '@/lib/notifications/channel-delivery';
+import { pruneStates, resolveState, stateId } from '@/lib/notifications/state';
 import type { NotificationEvent } from '@/lib/notifications/events';
 
 const HOUR = 60 * 60 * 1000;
@@ -203,6 +204,48 @@ describe('notify: Entwarnung', () => {
     vi.setSystemTime(new Date(START.getTime() + 2 * HOUR));
     expect(await notify(down('shop'))).toBe('dampened');
     expect(await resolveState('backend_down', 'service:shop', new Date(START.getTime() + 3 * HOUR).toISOString())).toBeNull();
+  });
+});
+
+describe('notify: Entwarnung nach mehreren Ausfällen', () => {
+  const at = (hours: number) => vi.setSystemTime(new Date(START.getTime() + hours * HOUR));
+  const time = (hours: number) => new Date(START.getTime() + hours * HOUR).toISOString();
+  const recover = async () => {
+    const outage = await resolveOutage('service:shop', new Date().toISOString());
+    const outcome = await notify(
+      { type: 'backend_recovered', kind: 'service', id: 'shop', addresses: ['shop.example.org'], up: 1, total: 1, downSince: outage?.downSince ?? null },
+      outage?.outlets
+    );
+    return { downSince: outage?.downSince, outcome };
+  };
+
+  it('kommt auch, wenn die vorige keine 23 Stunden her ist, und nennt ihren eigenen Ausfall', async () => {
+    await install(READY);
+    expect(await notify(down('shop'))).toBe('sent');
+    at(20);
+    expect(await recover()).toEqual({ downSince: time(0), outcome: 'sent' });
+    at(24);
+    expect(await notify(down('shop'))).toBe('sent');
+    at(25);
+    expect(await recover()).toEqual({ downSince: time(24), outcome: 'sent' });
+  });
+
+  it('rechnet ab der ersten Meldung, nicht ab der letzten Erinnerung', async () => {
+    await install(READY);
+    for (const hours of [0, 24, 48]) {
+      at(hours);
+      expect(await notify(down('shop'))).toBe('sent');
+    }
+    at(49);
+    expect(await recover()).toEqual({ downSince: time(0), outcome: 'sent' });
+  });
+
+  it('nimmt bei einer Zeile von vor dem Feld die letzte Meldung', async () => {
+    await install(READY);
+    await notify(down('shop'));
+    await updateDocument('notification_state', stateId('backend_down', 'service:shop'), { firstSentAt: undefined });
+    at(1);
+    expect((await recover()).downSince).toBe(time(0));
   });
 });
 

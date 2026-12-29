@@ -217,6 +217,22 @@ async function credentialHash(userId: string): Promise<string | null> {
   return accounts.find((account) => account.providerId === CREDENTIAL_PROVIDER)?.password ?? null;
 }
 
+/**
+ * Wann das Passwort hinter einer Adresse zuletzt gesetzt wurde, `null` ohne Konto. An der Zeile
+ * des Zugangs ändert sich sonst nichts, eine Anmeldung fasst sie nicht an.
+ *
+ * Auch ohne Konto zwei Abfragen: sonst verriete die Dauer, ob es eines gibt.
+ */
+export async function passwordChangedAt(email: string): Promise<number | null> {
+  const user = await findUserByEmail(email);
+  const accounts = (await (await context()).internalAdapter.findAccounts(user?.$id ?? '')) as {
+    providerId: string;
+    updatedAt: Date | string;
+  }[];
+  const account = accounts.find((entry) => entry.providerId === CREDENTIAL_PROVIDER);
+  return account ? new Date(account.updatedAt).getTime() : null;
+}
+
 /** Stimmt das Passwort dieses Kontos? Für Schritte, die eine offene Sitzung allein nicht tragen soll. */
 export async function verifyPassword(userId: string, password: string): Promise<boolean> {
   const hash = await credentialHash(userId);

@@ -413,7 +413,6 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
         serviceId: service.id,
         service: current,
         protection,
-        dns: { remove: [] },
         actor: context.actor,
       });
       await finished(run, context);
@@ -436,13 +435,15 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
       // Strix ist hier nicht mehr zu erreichen, also gilt auch die Ausnahme für API und MCP nicht mehr.
       apiOpen: false,
     };
-    await prechecked(() => precheckUpdate(server, service.id, input, context.challenge, protection));
+    // Die übrigen Domains können bei einem anderen DNS-Anbieter liegen als die neue Adresse.
+    const challenge = await challengeOf(remaining[0], probe.dnsHooks);
+    await prechecked(() => precheckUpdate(server, service.id, input, challenge, protection));
     const run = await startHaproxyRun({
       server,
       action: 'update',
       serviceId: service.id,
       input,
-      challenge: context.challenge,
+      challenge,
       protection,
       actor: context.actor,
     });

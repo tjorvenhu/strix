@@ -28,7 +28,7 @@ import {
   type ShieldSettings,
 } from '@/lib/haproxy/shield';
 import { botScript, renderBotPage } from '@/lib/haproxy/bot-page';
-import { parseBanTable } from '@/lib/haproxy/bans';
+import { clearShieldHits, parseBanTable } from '@/lib/haproxy/bans';
 import { PAGE_MAX_BYTES } from '@/lib/haproxy/page-design';
 
 const KEY = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
@@ -91,6 +91,18 @@ describe('Schutzregeln in haproxy.cfg', () => {
     expect(read(text)).toBeNull();
     expect(syncShield(text, context)).toBe(text);
     expect(() => write(text, settings({ probes: 'log' }))).toThrow(HaproxyConfigError);
+  });
+
+  it('lässt keine Bot-Prüfung an ein Ziel, wenn der geänderte Block sie nicht rechnet', () => {
+    const target = `\nbackend app\n    ${BOT_LINE}\n    server a 10.0.0.5:80\n`;
+    const change = (text: string) => `${text.replace('deny_status 403 if strix_probe', 'deny_status 418 if strix_probe')}${target}`;
+    const without = change(write(BASE, settings({ probes: 'block' })));
+    expect(() => syncShield(without, context)).toThrow(/Bot-Prüfung/);
+    // Der Schalter für Experimentelles räumt auch dann auf und lässt jeden durch.
+    expect(syncShield(without, { ...context, paused: true })).toContain('http-request set-var(txn.strix_bot_ok) bool(true)');
+    // Rechnet der Block sie schon, bleibt er wie immer stehen.
+    const computed = change(write(BASE, settings({ probes: 'block', bot: 'always' })));
+    expect(syncShield(computed, context)).toBe(computed);
   });
 
   it('ersetzt ihn nur auf ausdrücklichen Wunsch, und der Schlüssel bleibt', () => {
@@ -302,5 +314,43 @@ describe('parseBanTable', () => {
       { address: '192.0.2.1', hits: 2, expiresIn: 3599, reason: 'pattern' },
     ]);
     expect(parseBanTable('No such table\n')).toEqual([]);
+  });
+});
+
+describe('clearShieldHits', () => {
+  /** Antworten wie von HAProxy 3.4: `used` steht in `strix_watch` und hängt an einer offenen Anfrage. */
+  function haproxy(used: string[], refuse = '') {
+    const sent: string[] = [];
+    const send = async (command: string) => {
+      sent.push(command);
+      const [verb, , table, , key] = command.split(' ');
+      if (table === 'strix_bans') return 'No such table\n\n';
+      const held = table === 'strix_watch' ? used.filter((entry) => !key || entry === key) : [];
+      if (verb === 'clear') return key && held.length > 0 ? 'Entry currently in use, cannot remove\n\n' : '\n';
+      if (verb === 'show') return `# table: ${table}\n${held.map((entry) => `0x7: key=${entry} use=1 exp=9 shard=0 gpc0=12\n`).join('')}\n`;
+      return `${refuse}\n`;
+    };
+    return { sent, send, zeroed: () => sent.filter((command) => command.startsWith('set ')) };
+  }
+  const zero = (key: string) => `set table strix_watch key ${key} data.gpc0 0 data.gpc0_rate 0 data.gpc1 0 data.gpc1_rate 0`;
+
+  it('setzt auf 0, was HAProxy nicht entfernt, weil noch eine Anfrage läuft', async () => {
+    const one = haproxy(['::ffff:192.0.2.1', '2001:db8::5']);
+    await clearShieldHits('192.0.2.1', one.send);
+    expect(one.zeroed()).toEqual([zero('::ffff:192.0.2.1')]);
+
+    // Ohne Adresse überspringt HAProxy solche Einträge, ohne etwas zu sagen.
+    const all = haproxy(['::ffff:192.0.2.1', '2001:db8::5']);
+    await clearShieldHits(null, all.send);
+    expect(all.zeroed()).toEqual([`${zero('::ffff:192.0.2.1')};${zero('2001:db8::5')}`]);
+
+    const none = haproxy([]);
+    await clearShieldHits('192.0.2.1', none.send);
+    expect(none.zeroed()).toEqual([]);
+  });
+
+  it('meldet, wenn auch das nicht geht', async () => {
+    await expect(clearShieldHits('192.0.2.1', haproxy(['::ffff:192.0.2.1'], 'Permission denied').send)).rejects.toThrow(/Permission denied/);
+    await expect(clearShieldHits(null, async () => null)).rejects.toThrow(/antwortet gerade nicht/);
   });
 });

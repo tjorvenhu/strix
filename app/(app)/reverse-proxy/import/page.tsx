@@ -13,6 +13,7 @@ import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
+import { nextSelection } from '@/components/reverse-proxy/importSelection';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { scopeLabel } from '@/lib/haproxy/config';
 import {
@@ -151,7 +152,9 @@ export default function ReverseProxyImportPage() {
       const next = data.data as ImportPreview;
       setPreview(next);
       setPreviewText(text);
-      setSelected(new Set(next.entries.filter((e) => e.state === 'ready').map((e) => e.key)));
+      // Derselbe Text, etwa mit einem anderen DNS-Anbieter: was abgewählt war, bleibt es.
+      const before = previewText === text ? preview : null;
+      setSelected((current) => nextSelection(next, before, current));
       setNewScope((current) => current || next.suggestedScope);
     } catch (err) {
       notify({

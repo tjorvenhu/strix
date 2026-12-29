@@ -7,6 +7,7 @@ import {
   GeoTableError,
   type GeoTable,
 } from '@/lib/geoip/format';
+import { datasetAgeDays } from '@/lib/geoip/pack';
 
 /**
  * Die Länder-Tabelle: übersetzen, zurücklesen, nachschlagen.
@@ -177,5 +178,21 @@ describe('decodeGeoTable', () => {
   it('weist etwas zurück, das keine übersetzte Tabelle ist', () => {
     expect(() => decodeGeoTable(new TextEncoder().encode('irgendwas'))).toThrow(GeoTableError);
     expect(() => decodeGeoTable(new Uint8Array(0))).toThrow(GeoTableError);
+  });
+});
+
+describe('datasetAgeDays', () => {
+  const now = Date.parse('2026-12-29T12:00:00Z');
+
+  it('zählt ab dem Monat des Datensatzes und nicht ab dem Import', () => {
+    expect(datasetAgeDays('2025-12', '2026-12-29T11:00:00Z', now)).toBe(393);
+    expect(datasetAgeDays('2026-12', '2026-12-02T00:00:00Z', now)).toBe(28);
+    // Eine Datei für einen Monat, der hier noch nicht begonnen hat.
+    expect(datasetAgeDays('2027-01', null, now)).toBe(0);
+  });
+
+  it('fällt ohne lesbaren Monat auf den Import zurück, sonst ist das Alter unbekannt', () => {
+    expect(datasetAgeDays('', '2026-12-19T12:00:00Z', now)).toBe(10);
+    expect(datasetAgeDays('2026-13', null, now)).toBeNull();
   });
 });

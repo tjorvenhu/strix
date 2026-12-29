@@ -14,6 +14,8 @@
  * zu viel. Kein React und kein `lib/db` hier, die Seiten importieren es.
  */
 
+import { dropWarm } from '@/ui/tool/warmRequests';
+
 export type RunKind = 'haproxy' | 'update' | 'backup' | 'restore' | 'sync';
 
 export interface RunRef {
@@ -58,6 +60,8 @@ type FinishedListener = (ref: RunRef) => void;
 const finishedListeners = new Set<FinishedListener>();
 
 export function emitRunFinished(ref: RunRef): void {
+  // Was vor dem Ende vorgeholt wurde, zeigt den Stand davor.
+  dropWarm();
   for (const listener of finishedListeners) listener(ref);
 }
 

@@ -139,6 +139,8 @@ function ensureErrorFiles(stored: { design: PageDesign; note: string }): {
 /** Wie lange das Nachziehen nach dem Start wartet: HAProxy soll stehen, bevor es neu lädt. */
 const FOLLOW_DELAY_MS = 20_000;
 const RENAME_ATTEMPTS = 6;
+/** Für `haproxy -c` und das Neuladen, wie in `lib/haproxy/provision.ts`: HAProxy schlägt dabei jeden Zielnamen nach. */
+const CHECK_MS = 180_000;
 const ACME_DIR = '/root/.acme.sh';
 
 /**
@@ -154,7 +156,7 @@ async function renameAfterStart(): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     const result = await withProxyLockLocal(LOCAL_SERVER_ID, () =>
       renameProxyFiles(path.posix.dirname(HAPROXY_CFG), async (argv) => {
-        const done = await localExec(`${buildCommand(argv)} 2>&1`, 90_000);
+        const done = await localExec(`${buildCommand(argv)} 2>&1`, CHECK_MS);
         return { code: done.code ?? 1, output: done.stdout };
       })
     );
@@ -248,9 +250,15 @@ async function ensureBaseConfig(errorStatuses: number[]): Promise<BootstrapStep>
 async function ensureHaproxyRunning(): Promise<BootstrapStep> {
   const name = haproxyContainerName();
   try {
-    const container = (await engine.findContainer(name)) as { State?: { Running?: boolean } } | null;
+    const container = (await engine.findContainer(name)) as { State?: { Running?: boolean; Restarting?: boolean } } | null;
     if (!container) {
       return { label: 'HAProxy', ok: true, detail: `Der Container "${name}" existiert noch nicht.` };
+    }
+    // In der Pause einer Neustartschleife ist `Running` trotzdem `true`. Neu gestartet statt gewartet: die
+    // Konfiguration kann eben erst entstanden sein, und Docker lässt sich bis zum nächsten Versuch Zeit.
+    if (container.State?.Restarting) {
+      await engine.restart(name);
+      return { label: 'HAProxy', ok: true, detail: msgid('hing in einer Neustartschleife und wurde neu gestartet.') };
     }
     if (container.State?.Running) return { label: 'HAProxy', ok: true, detail: msgid('läuft') };
     await engine.start(name);
@@ -260,7 +268,7 @@ async function ensureHaproxyRunning(): Promise<BootstrapStep> {
   }
 }
 
-export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapState> {
+export async function runBootstrap(acmeEmail: string | null, acmeServer?: string): Promise<BootstrapState> {
   const state = bootstrapState();
   if (state.status === 'running') return state;
 
@@ -297,7 +305,7 @@ export async function runBootstrap(acmeEmail: string | null): Promise<BootstrapS
     add(await ensureFallbackCertificate());
     add(await ensureBaseConfig(errors.statuses));
 
-    const acme = await ensureAcme(acmeEmail);
+    const acme = await ensureAcme(acmeEmail, acmeServer);
     add({ label: msgid('Zertifikate'), ok: acme.ok, detail: acme.detail });
 
     add(await ensureHaproxyRunning());

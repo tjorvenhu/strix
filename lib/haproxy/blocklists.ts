@@ -33,7 +33,8 @@ for (const [net, prefix] of [['::', 8], ['fc00::', 7], ['fe80::', 10], ['ff00::'
 export function blockEntry(raw: string): string | null {
   const [address, prefix, ...rest] = raw.trim().split('/');
   const family = isIP(address);
-  if (family === 0 || rest.length > 0) return null;
+  // `isIP` nimmt auch `fe80::1%eth0`. HAProxy nicht: es lüde die ganze Konfiguration nicht mehr.
+  if (family === 0 || address.includes('%') || rest.length > 0) return null;
   if (isIPv4(address) ? SPECIAL_V4.check(address) : SPECIAL_V6.check(address, 'ipv6')) return null;
   if (prefix === undefined) return address;
   if (!/^\d{1,3}$/.test(prefix)) return null;

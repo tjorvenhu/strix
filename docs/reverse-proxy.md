@@ -448,7 +448,8 @@ Aus `STRIX`, der Gruppe der Einrichtung, wird so „Strix". Der Adressteil ist k
 **Eine frische Installation hat keine Gruppe.** Die Grundkonfiguration
 (`base-config.ts`) bringt keine mit. Ohne Gruppe lässt sich kein Ziel anlegen, aber
 danach fragt die Oberfläche nicht: „Ziel anlegen“ legt die erste mit an
-(`NewTargetButton.tsx`, `STANDARD`). Von Gruppen spricht die Oberfläche
+(`withGroup` in `useTargetActions.tsx`, `STANDARD`). Gehört `STANDARD` der Oberfläche, weil deren Ziel von Hand
+dort entstand, ist es die nächste freie (`STANDARD_2`). Von Gruppen spricht die Oberfläche
 erst, wenn jemand selbst eine angelegt hat (`visibleGroups`), auswählen lassen sie sich ab zwei. `STANDARD` allein zählt
 nicht, und die Gruppe der Oberfläche steht dort nie, solange nur deren Ziel darin liegt. Eine einzelne eigene Gruppe zählt: sie nur ab zwei zu zeigen,
 sah nach einem Update aus, als wäre sie weg.
@@ -655,7 +656,8 @@ Konfigurationstext nach.
 - **Was nicht dem Namensschema folgt, wird angezeigt und nicht angefasst.**
   Löschbar ist ein Eintrag nur, wenn ACL (`host_<id>`), Weiche und Backend so
   heißen, wie sie hier vergeben werden, jeweils genau einmal vorkommen und im
-  Marker-Block stehen. Sonst nähme das Entfernen etwas mit, wovon der Eintrag
+  Marker-Block stehen, und keine fremde Regel das Ziel nur ausnimmt
+  (`… if { path_beg /admin } !host_<id>`: sie schützt die anderen). Sonst nähme das Entfernen etwas mit, wovon der Eintrag
   nichts weiß — und beim Reverse-Proxy ist das die Sorte Fehler, die eine fremde
   Domain offline nimmt.
 - **Bearbeiten hat eine strengere Bedingung als Löschen: `editable`.** Ändern
@@ -1109,6 +1111,20 @@ Erneuerungseintrag auf überlappende Domains), und **abgeräumt wird nur, was ke
 Beiseitelegen). Im Zweifel bleibt das Zertifikat stehen: ein überzähliges kostet
 einen Erneuerungseintrag, ein fehlendes nimmt eine fremde Domain offline.
 
+**Ein neuer Antrag überschreibt kein geteiltes Zertifikat.** Eintrag und PEM heißen nach der
+ersten Domain. Wer unter der Wildcard `example.org` samt `*.example.org` ein Ziel für
+`example.org` und `example.net` anlegte, ersetzte sie früher durch eines für genau diese zwei,
+und jedes Ziel darunter stand ohne da. Für welche Namen beantragt wird und wie das Ergebnis
+heißt, entscheidet deshalb `certificateRequest` (`certs.ts`):
+
+- Braucht noch jemand, was unter dem ersten Namen liegt, gibt die nächste freie Domain den
+  Namen. Eine Wildcard zählt dabei als gebraucht, auch wenn noch kein Ziel darunter liegt.
+- Fällt ein Name weg, den kein Ziel mehr trägt, muss das alte Zertifikat weg: seine Erneuerung
+  scheiterte an diesem Namen. Was andere Ziele daran brauchen, kommt mit in den neuen Antrag.
+- Namen unter einer Wildcard derselben Liste werden nicht mit beantragt, Let's Encrypt lehnt
+  beide zusammen ab.
+- Ein abgelaufenes Zertifikat gilt nicht als vorhanden, auch ein selbst ausgestelltes nicht.
+
 **Ausgestellt heißt nicht ausgerollt.** Nimmt HAProxy ein frisches Zertifikat nicht an,
 führt Strix eines, das in `/etc/haproxy/certs` nicht liegt. Als „vorhanden" gezählt, entstünde
 das Ziel beim zweiten Versuch ohne PEM, und HAProxy lieferte ein fremdes aus. `issueAndDeploy`
@@ -1265,6 +1281,13 @@ konnte das Ausstellen über Nacht kaputt machen. Seit 0.9 spricht Strix ACME (RF
   Laufzeit bleiben 30, an denen es jeden Tag wieder versucht wird. Nahm HAProxy ein erneuertes
   Zertifikat nicht an, versucht der nächste Lauf nur das Einsetzen. Auf einem Folgeknoten
   erneuert niemand, dort kommen die Zertifikate mit dem Abgleich.
+- **Zehn Minuten nach dem Start läuft derselbe Durchgang noch einmal**: ein Server, der nachts
+  aus ist, erreicht 03:17 nie. Was höchstens vier Tage gilt (ein eigener ACME-Server stellt oft
+  für 24 Stunden aus), wird stündlich geprüft.
+- **Scheitert eine Erneuerung und trägt das Zertifikat zusätzliche Namen, die kein Ziel mehr
+  nennt**, folgt ein zweiter Versuch ohne sie.
+- **Ein TXT-Eintrag, den ein abgebrochener Versuch stehen ließ, gilt weiter** und wird danach
+  entfernt. Die Zertifizierungsstelle verlangt für denselben Antrag wieder denselben Wert.
 - **`node:https` und nicht `fetch`**, weil nur dort je Anfrage eine eigene
   Zertifizierungsstelle gelten kann. Die Folge: ein Proxy aus der Umgebung gilt für den
   ACME-Server nicht ([`betrieb.md`](betrieb.md), „Durch einen Proxy").
@@ -1775,9 +1798,10 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   gelesen wird ein Kandidat, und er gilt erst, wenn er neu geschrieben Zeile für
   Zeile so dasteht. Ein von Hand geänderter Block ist `protection: null`, wirkt
   weiter, wird nicht überschrieben, und ein Speichern mit Feld wird abgelehnt.
-- **Höchstens 64 Wörter je Zeile** liest HAProxy, der Rest wird mit einer
-  Warnung abgeschnitten. Lange Listen gehen auf mehrere Zeilen mit demselben
-  ACL-Namen (40 Adressen, 20 Länder je Zeile), die HAProxy verodert.
+- **Höchstens 64 Wörter je Zeile** liest HAProxy, eine längere lehnt es ab. Lange
+  Listen gehen auf mehrere Zeilen mit demselben ACL-Namen (40 Adressen, 20 Länder je
+  Zeile), die HAProxy verodert. Domains, Pfade, Benutzer und Absender eines Eintrags
+  stehen in einer Zeile, dort begrenzt die Prüfung ihre Zahl (`wordsOverLimit`).
 - **Die Ratenbegrenzung zählt in einer `stick-table` des Frontends selbst**,
   über `sc1` (die Passwortsperre zählt über `sc2`). Zeiträume 10 s, 1 min,
   10 min, Ablauf das Doppelte. Ein zweites `stick-table` im selben Frontend,
@@ -2553,10 +2577,11 @@ Zahl herauskommt.
     Probe hält die rohen Zähler, jedes Fenster ist die Differenz zweier
     beliebiger Proben, und eine Pause des Samplers ändert an der Summe nichts.
     Ungültig macht sie nur ein Neustart von HAProxy dazwischen, und der wird
-    strenger geprüft als beim Minutensammler: die Laufzeit muss mindestens um
+    geprüft wie beim Minutensammler: die Laufzeit muss mindestens um
     die vergangene Zeit gewachsen sein (`sameProcess`). Nach einer Pause von
-    fünf Minuten kann ein neuer Prozess schon länger laufen, als der alte bei
-    der vorigen Probe lief, und „Laufzeit gesunken" sähe das nicht.
+    fünf Minuten oder zwei Vorgängen kurz hintereinander kann ein neuer Prozess
+    schon länger laufen, als der alte bei der vorigen Probe lief, und „Laufzeit
+    gesunken" sähe das nicht.
   - **Raten über 5 s** (`SECONDS_RATE_MS`), geteilt durch den echten Abstand
     der Proben. Eine einzelne Sekunde springt bei wenig Verkehr zwischen 0 und
     2 Anfragen, die Ziffern flackerten. Eine 0 ist hier eine Messung („keine
@@ -2581,7 +2606,7 @@ Zahl herauskommt.
     Dienstes, nie aus dem gleichnamigen Frontend eines `listen`-Abschnitts.
 - **Nachladen ist leise.** Die Zeitreihe hat keinen eigenen Takt mehr:
   `LiveTraffic` meldet eine neue Runde (`onRound`), und erst dann lädt die
-  Seite sie nach. Ein Zeitraum von dreißig Tagen wird so einmal je Minute
+  Seite sie nach. Ein Zeitraum von vierzehn Tagen wird so einmal je Minute
   gelesen und nicht alle fünfzehn Sekunden. Das Access-Log wertet die Seite
   alle zwei Minuten neu aus (`TRAFFIC_POLL_MS`), nie zwei Läufe zugleich, ohne
   Platzhalter; ein leiser Fehlschlag lässt die letzte Auswertung mit ihrem
@@ -2892,7 +2917,9 @@ Domain zweimal, eine Pfad-Regel unter der Hauptweiche), fällt dagegen weg und
 steht als „kam nie zum Zug" in der Liste: ohne sie verhält sich der Eintrag
 genau wie vorher. Ebenso eine Domain, die eine Wildcard davor schon bedient:
 Strix sortiert exakte Domains vor Wildcards, sie käme danach zum Zug, und das
-wäre eine Änderung. `http-request`-Regeln laufen in HAProxy vor jedem
+wäre eine Änderung. Beschränkt eine Regel den Zugriff auf eine Domain, die nur die
+Wildcard bedient, wird auch die Wildcard nicht übernommen: sonst stünde die Domain
+danach für jeden offen. `http-request`-Regeln laufen in HAProxy vor jedem
 `use_backend`, egal wo sie stehen; der Parser liest die Weiterleitungen
 deshalb zuerst. Zwei Frontends (HTTP und HTTPS), die dieselbe Domain gleich
 routen, ergeben einen Eintrag; routen sie verschieden, ist das ein Grund.

@@ -12,7 +12,7 @@ import { useNow } from '@/components/useNow';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
-import { subscribeRunFinished } from '@/components/runs/runs';
+import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import CertificateUploadDialog, { type UploadBody } from '@/components/reverse-proxy/CertificateUploadDialog';
 import CertificateIssueDialog from '@/components/reverse-proxy/CertificateIssueDialog';
 import CertificateAuthoritiesPanel, { type AuthoritiesHandle } from '@/components/reverse-proxy/CertificateAuthoritiesPanel';
@@ -347,12 +347,7 @@ function Certificates() {
     const data = await res.json();
     if (!data.success) throw new Error(data.error || t('Der Antrag ließ sich nicht starten.'));
     setIssuing(null);
-    notify({
-      variant: 'success',
-      message: t('Der Antrag für {domains} läuft. Den Fortschritt zeigt die Anzeige unten rechts.', {
-        domains: cert.domains.join(', '),
-      }),
-    });
+    startRun({ kind: 'haproxy', id: data.data.runId as string, label: cert.mainDomain });
   }
 
   const usersCell = (usedBy: CertificateUser[]): ReactNode =>

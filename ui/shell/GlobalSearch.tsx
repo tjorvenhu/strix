@@ -74,8 +74,8 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
   const mounted = useMounted()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
-  const [remote, setRemote] = useState<GlobalSearchGroup[]>([])
-  const [pending, setPending] = useState(false)
+  // Mit ihrer Eingabe: bis die Antwort auf die nächste da ist, öffnete Enter sonst einen Treffer der vorigen.
+  const [remote, setRemote] = useState<{ query: string; groups: GlobalSearchGroup[] } | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -91,8 +91,7 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
   const close = useCallback(() => {
     setOpen(false)
     setQuery("")
-    setRemote([])
-    setPending(false)
+    setRemote(null)
     setActiveIndex(0)
   }, [])
 
@@ -141,18 +140,15 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
     }
     const id = ++requestId.current
     const timer = setTimeout(async () => {
-      setPending(true)
       try {
         const groups = await searchRef.current(trimmed)
         if (id !== requestId.current) return
-        setRemote(groups)
+        setRemote({ query: trimmed, groups })
         // Ohne eigene Treffer des Aufrufers beginnt die Liste mit jeder Antwort neu. Mit ihnen
         // stand schon etwas da, und die Markierung soll nicht unter der Hand springen.
         if (!hasLocal) setActiveIndex(0)
       } catch {
-        if (id === requestId.current) setRemote([])
-      } finally {
-        if (id === requestId.current) setPending(false)
+        if (id === requestId.current) setRemote({ query: trimmed, groups: [] })
       }
     }, 250)
     return () => clearTimeout(timer)
@@ -161,7 +157,8 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
   // Unter der Mindestlänge zeigt die Liste den Hinweis: alte Treffer dürfen dann weder zu
   // sehen noch per Tastatur ansteuerbar sein.
   const local = searching && localGroups ? localGroups(trimmed) : []
-  const groups: GlobalSearchGroup[] = searching ? [...local, ...remote] : []
+  const answer = remote?.query === trimmed ? remote : null
+  const groups: GlobalSearchGroup[] = searching ? [...local, ...(answer?.groups ?? [])] : []
   const flatItems = groups.flatMap((group) => group.items)
   // Die Trefferliste kann unter der Markierung kürzer werden (neue Antwort).
   const active = Math.min(activeIndex, Math.max(flatItems.length - 1, 0))
@@ -231,7 +228,7 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
           {!searching ? (
             <p className="global-search__empty">{t("Mindestens {count} Zeichen eingeben.", { count: minLength })}</p>
           ) : flatItems.length === 0 ? (
-            <p className="global-search__empty">{pending ? t("Suche läuft…") : t("Keine Treffer für „{query}“.", { query: trimmed })}</p>
+            <p className="global-search__empty">{!answer ? t("Suche läuft…") : t("Keine Treffer für „{query}“.", { query: trimmed })}</p>
           ) : (
             groups.map((group) => {
               const groupOffset = offset

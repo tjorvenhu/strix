@@ -196,13 +196,16 @@ Socket, keine Abhängigkeit, kein Docker-CLI im Abbild).
 `bin/strix-ctl.mjs` steht im Abbild hinter zwei Verweisen:
 
 - `/usr/local/bin/haproxy` führt `haproxy <argumente>` im HAProxy-Container aus
-  und reicht Ausgabe und Exit-Code durch.
+  und reicht Ausgabe und Exit-Code durch. Läuft er nicht oder hängt er in einer
+  Neustartschleife, geht `haproxy -c` trotzdem, in einem einmaligen Container aus
+  seinem Abbild: sonst ließe sich die Konfiguration, an der er scheitert, nicht ersetzen.
 - `/usr/local/bin/strix-reload` lädt neu. Über den Master-Socket
   (`-S /run/haproxy/master.sock`), denn der antwortet erst, wenn der neue Prozess
   steht oder gescheitert ist, und sagt welches (`Success=1` oder `Success=0` mit
   der Ausgabe des Starts). Ein Signal (`SIGHUP`) wäre nur ein Auftrag ohne
   Antwort und ist der Rückfall, wenn es den Socket nicht gibt. Läuft der
-  Container nicht, wird er gestartet.
+  Container nicht oder startet er immer wieder neu, wird er gestartet, und als
+  geladen gilt die Konfiguration erst, wenn er oben bleibt.
 
 Beide sind Kommandos und keine Funktionen der Anwendung, weil `lib/haproxy/`
 seine Schritte als Kommandos ausführt und das Zurückspielen einer Sicherung sie
@@ -721,8 +724,8 @@ die Datei beiseitegelegt, eine Vorgängerin bleibt liegen.
 ## Scheduler
 
 In diesem Prozess, also genau eine Instanz: jede Minute die Zähler von HAProxy
-(Statistik), alle sechs Stunden die Update-Prüfung, täglich um 03:17 die
-Erneuerung der Zertifikate (`lib/acme/renew.ts`), die eingeschalteten Sperrlisten
+(Statistik), alle sechs Stunden die Update-Prüfung, täglich um 03:17 und zehn Minuten nach
+dem Start die Erneuerung der Zertifikate (`lib/acme/renew.ts`), die eingeschalteten Sperrlisten
 ([`schutzregeln.md`](schutzregeln.md#sperrlisten)) und das Aufräumen (Metriken nach
 14 Tagen, Historie nach 180, Protokoll nach der eingestellten Dauer, ohne
 Angabe 365: [`protokoll.md`](protokoll.md)). Jede Minute liefert er außerdem
@@ -738,11 +741,15 @@ letzten Takt erreicht wurde (`timeReached` in `lib/schedule-time.ts`). Am Tag
 der Umstellung auf Sommerzeit gibt es 02:00 bis 02:59 nicht, die Sicherung um
 02:30 fiele sonst aus, und ein Takt, der sich um Millisekunden verschiebt,
 überspringt irgendwann eine Minute. Nach einem Neustart zählt erst, was ab dann
-erreicht wird: es wird nichts nachgeholt.
+erreicht wird. Nachgeholt wird nur der tägliche Durchgang mit der Erneuerung, zehn Minuten
+nach dem Start, und eine nächtliche Sicherung, die fällig wurde, während Strix sich
+selbst ersetzt hat (`backupMissedSince`).
 
 **Ein Update beginnt nicht, während eine Sicherung oder ein Zurückspielen
-läuft** (`startUpdate`), und umgekehrt: beide halten Container an oder
-ersetzen sie.
+läuft** (`startUpdate`), und umgekehrt (`claimForBackup`): beide halten Container an
+oder ersetzen sie. Von Hand gestartet gibt es dafür eine Absage. Die nächtlichen Läufe
+warten stattdessen aufeinander, höchstens eine Stunde (`lib/backup/wait.ts`), danach
+geht eine Mail hinaus.
 
 ## Benachrichtigungen: `lib/notifications/`, `lib/mail/`
 
@@ -1213,13 +1220,15 @@ das Skript des Helfers in `lib/backup/restore-script.ts`). Der Ablauf:
    es den neuen Stand schon geladen hatte, und startet Strix. Scheitert das
    Zurücktauschen selbst, bleibt `.strix-restore-old` liegen, und ein neuer Lauf
    beginnt erst, wenn es von Hand geprüft und entfernt ist.
+   Wird der Helfer beendet, während er die Dateien tauscht, tauscht er sie erst
+   fertig und dann zurück. Sobald er aufräumt, gilt der neue Stand.
 6. **Abschluss.** Der Helfer schreibt jeden Schritt nach
    `/data/.restore/progress`, weil die Datenbank gerade ersetzt wird. Der neue
    Strix-Prozess liest die Datei beim Start (`reconcileRestore`), trägt den Lauf
    in `restore_runs` und ins Protokoll der zurückgespielten Datenbank ein, dazu
    den Lauf der Sicherung von vorher in `backup_runs`, und räumt
    `/data/.restore/` auf. Scheitert der Helfer, bevor er Strix anhält, schließt
-   der laufende Prozess den Lauf bei der nächsten Abfrage der Seite.
+   der laufende Prozess den Lauf, spätestens nach einer Minute (Scheduler).
 
 **Der Schlüssel.** `encryptionKey` kommt mit `data/secrets.json` aus der
 Sicherung zurück. `ENCRYPTION_KEY` aus der Umgebung gewinnt aber auch danach.

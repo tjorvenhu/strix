@@ -137,7 +137,9 @@ async function dispatch(event: NotificationEvent): Promise<NotifyOutcome> {
     if (result.error) console.error(`[notify] ${event.type} (${subject}) nicht an alle verschickt: ${result.error}`);
 
     // Die Sperre im Prozess gilt auch dann, wenn das Festhalten scheitert: keine zweite Mail zwei Minuten später.
-    blocked.set(key, now + REPEAT_AFTER_MS);
+    // Eine Entwarnung wiederholt sich nicht von selbst und darf beim nächsten Ausfall wieder kommen.
+    if (repeatAfterMs(event.type) === 0) blocked.delete(key);
+    else blocked.set(key, now + REPEAT_AFTER_MS);
     await recordSent(event.type, subject, at.toISOString()).catch((err) =>
       console.error(`[notify] ${event.type} (${subject}) verschickt, aber nicht festgehalten: ${message(err)}`)
     );

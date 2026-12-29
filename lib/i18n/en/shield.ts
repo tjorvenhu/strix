@@ -34,6 +34,9 @@ export const shield: Dictionary = {
   'Der Browser löst eine kleine Rechenaufgabe und merkt sich das Ergebnis in einem Cookie, das vier bis acht Stunden und nur für sein Netz gilt. Es geht nichts an einen fremden Dienst. Programme ohne JavaScript kommen nicht durch.': 'The browser solves a small computing task and keeps the result in a cookie that is valid for four to eight hours and only for its network. Nothing is sent to a third party. Programs without JavaScript do not get through.',
   'Auch Apps, Suchmaschinen und Schnittstellen kommen dann nicht mehr durch. Deren Pfade unten eintragen, sonst fallen sie aus.': 'Apps, search engines and APIs no longer get through either. Add their paths below, otherwise they stop working.',
   'Schwierigkeit': 'Difficulty',
+  'Wählbar, sobald die Bot-Prüfung irgendwo eingeschaltet ist.': 'Available once the bot check is on somewhere.',
+  'Ausnahmen gibt es nur, solange eine Schutzregel eingeschaltet ist. Ohne Regel speichert Strix sie nicht.':
+    'Exceptions only exist while a protection rule is on. Without a rule, Strix does not save them.',
   'Ab Anfragen pro Sekunde': 'From requests per second',
   'Pfade ohne Prüfung': 'Paths without checks',
   'Anfang der Adresse, etwa /api/webhook. Gilt für alle Ziele.': 'Start of the address, such as /api/webhook. Applies to all targets.',
@@ -148,6 +151,12 @@ export const shield: Dictionary = {
   "Tor-Ausgänge": "Tor exits",
   "Wer über das Tor-Netz kommt. Darunter sind auch Menschen, die nur anonym bleiben wollen.": "Whoever comes through the Tor network. This includes people who just want to stay anonymous.",
   "In {file} zählt schon eine eigene Regel über track-sc0. Sperren auf Zeit brauchen diesen Zähler.": "In {file} a rule of your own already counts via track-sc0. Temporary bans need this counter.",
+  'Ein Ziel verlangt die Bot-Prüfung, aber der Block "{marker}" in {file} ist von Hand geändert und enthält sie nicht. An diesem Ziel käme niemand mehr durch. Wählen Sie unter „Schutzregeln“ „Neu schreiben“, oder schalten Sie die Bot-Prüfung am Ziel aus.':
+    'A target requires the bot check, but the block "{marker}" in {file} was changed by hand and does not contain it. Nobody would get through at this target anymore. Choose “Rewrite” under “Protection rules”, or switch off the bot check at the target.',
+  'Die Sperre ließ sich nicht aufheben. HAProxy meldet: {detail}': 'The ban could not be lifted. HAProxy reports: {detail}',
+  'Es gibt kein Log zum Auswerten': 'There is no log to evaluate',
+  'Zum Log': 'To the log',
+  'Im Log von HAProxy steht noch keine Zeile. Ob jemand abgewiesen wurde, ist deshalb unbekannt.': 'The HAProxy log has no lines yet. Whether anybody was rejected is therefore unknown.',
   "Mindestens eins muss zählen: gescheiterte Anmeldungen oder fehlende Seiten.": "At least one must count: failed logins or missing pages.",
   "Gescheiterte Anmeldungen brauchen eine ganze Zahl von {min} bis {max}.": "Failed logins need a whole number from {min} to {max}.",
   "Fehlende Seiten brauchen eine ganze Zahl von {min} bis {max}.": "Missing pages need a whole number from {min} to {max}.",

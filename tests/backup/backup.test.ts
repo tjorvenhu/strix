@@ -6,11 +6,15 @@ import path from 'node:path';
 import { checkHostPath } from '@/lib/backup/settings';
 import { archiveFormat, decryptArchive } from '@/lib/backup/decrypt';
 import { PASSPHRASE_MAX, PASSPHRASE_MIN, checkPassphrase, isEncryptedName } from '@/lib/backup/passphrase';
+import { ApiError } from '@/lib/api';
+import { waitUntilFree, whenFree } from '@/lib/backup/wait';
+import { fakeDocker, frame, type FakeDocker } from '../helpers/fake-docker';
 import {
   BEFORE_RESTORE_DATA_FILE,
   BEFORE_RESTORE_SUFFIX,
   HELPER_SCRIPT,
   backupFileName,
+  dumpDatabase,
   isBackupArchiveName,
   parseBackupList,
 } from '@/lib/backup/run';
@@ -98,6 +102,84 @@ describe('checkPassphrase', () => {
     );
     expect(text(' leerzeichen davor')).toBe('Der Sicherungsschlüssel darf nicht mit einem Leerzeichen beginnen oder enden.');
     expect(text('leerzeichen danach ')).toBe('Der Sicherungsschlüssel darf nicht mit einem Leerzeichen beginnen oder enden.');
+  });
+});
+
+describe('dumpDatabase', () => {
+  const END = '--\n-- PostgreSQL database dump complete\n--\n';
+  let docker: FakeDocker | null = null;
+  let dir: string;
+
+  async function dump(frames: Buffer[], exitCode = 0): Promise<string> {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-dump-'));
+    docker = await fakeDocker((call) => {
+      if (call.endsWith('/start')) return { raw: frames };
+      if (call.endsWith('/exec')) return { status: 201, json: { Id: 'e1' } };
+      return { json: { ExitCode: exitCode } };
+    });
+    const size = await dumpDatabase(dir);
+    const file = path.join(dir, 'database.sql');
+    expect(size).toBe(fs.statSync(file).size);
+    if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    return fs.readFileSync(file, 'utf8');
+  }
+
+  afterEach(async () => {
+    await docker?.close();
+    docker = null;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('schreibt stdout in die Datei, auch wenn Rahmen und Umlaute zerteilt ankommen, und stderr nicht', async () => {
+    const all = Buffer.concat([frame(1, 'Zürich\n'.repeat(5000)), frame(2, 'pg_dump: Hinweis'), frame(1, END)]);
+    const pieces: Buffer[] = [];
+    for (let at = 0; at < all.length; at += 777) pieces.push(all.subarray(at, at + 777));
+    expect(await dump(pieces)).toBe('Zürich\n'.repeat(5000) + END);
+  });
+
+  it('gilt ohne die Schlusszeile als gescheitert, auch mit Exit-Code 0', async () => {
+    await expect(dump([frame(1, 'CREATE TABLE x;\n')])).rejects.toThrow('die Schlusszeile fehlt');
+  });
+
+  it('nennt den Grund aus stderr', async () => {
+    await expect(dump([frame(2, 'pg_dump: error: connection failed')], 1)).rejects.toThrow('connection failed');
+  });
+});
+
+describe('Sicherung und Update nacheinander', () => {
+  const refusal = () => new ApiError('läuft schon', 409);
+
+  it('wartet, solange etwas im Weg steht, und beginnt dann', async () => {
+    let left = 3;
+    let started = 0;
+    await expect(whenFree(() => left-- > 0, async () => ++started, { everyMs: 1 })).resolves.toBe(1);
+    expect(left).toBeLessThan(0);
+  });
+
+  it('wartet noch einmal, wenn im letzten Moment etwas zuvorkam', async () => {
+    const busy = [false, true, true, false];
+    let tries = 0;
+    const start = async () => {
+      if (++tries === 1) throw refusal();
+      return 'lauf';
+    };
+    await expect(whenFree(() => busy.shift() ?? false, start, { everyMs: 1 })).resolves.toBe('lauf');
+    expect(tries).toBe(2);
+  });
+
+  it('gibt nach der Frist die Absage weiter, statt still aufzugeben', async () => {
+    await expect(whenFree(() => true, async () => Promise.reject(refusal()), { everyMs: 1, timeoutMs: 20 })).rejects.toThrow('läuft schon');
+    await expect(waitUntilFree(() => true, { everyMs: 1, timeoutMs: 20 })).resolves.toBe(false);
+  });
+
+  it('wartet nicht auf einen Fehler, an dem Warten nichts ändert', async () => {
+    let tries = 0;
+    const start = async () => {
+      tries++;
+      throw new ApiError('kein Ordner');
+    };
+    await expect(whenFree(() => tries > 0, start, { everyMs: 1 })).rejects.toThrow('kein Ordner');
+    expect(tries).toBe(1);
   });
 });
 

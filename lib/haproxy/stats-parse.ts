@@ -150,10 +150,15 @@ export function parseStatRows(csv: string): StatCounters[] {
     smax: at('smax'),
   };
 
+  const rows = lines.filter((line) => !line.startsWith('#')).map((line) => line.split(','));
+  // Ein Abschnitt ohne Server (unbekannte Domain, Weiterleitung) misst keine Antwortzeit.
+  // HAProxy schreibt dort trotzdem 0, und die zöge jedes Mittel nach unten.
+  const measured = new Set(
+    rows.filter((cells) => cells[sv] !== 'FRONTEND' && cells[sv] !== 'BACKEND').map((cells) => cells[px])
+  );
+
   const out: StatCounters[] = [];
-  for (const line of lines) {
-    if (line.startsWith('#')) continue;
-    const cells = line.split(',');
+  for (const cells of rows) {
 
     const marker = cells[sv];
     const kind: StatKind | null =
@@ -164,6 +169,7 @@ export function parseStatRows(csv: string): StatCounters[] {
     if (!scope) continue;
 
     const cell = (position: number) => (position < 0 ? null : toNumber(cells[position]));
+    const time = (position: number) => (measured.has(scope) ? cell(position) : null);
     const sessions = cell(index.stot);
     const requests = cell(index.reqTot);
 
@@ -184,9 +190,9 @@ export function parseStatRows(csv: string): StatCounters[] {
       denied: addUp([cell(index.dreq), cell(index.dresp)]),
       errors: addUp([cell(index.ereq), cell(index.econ), cell(index.eresp)]),
       retries: addUp([cell(index.wretr), cell(index.wredis)]),
-      responseMs: cell(index.rtime),
-      totalMs: cell(index.ttime),
-      queueMs: cell(index.qtime),
+      responseMs: time(index.rtime),
+      totalMs: time(index.ttime),
+      queueMs: time(index.qtime),
       sessionsCurrent: cell(index.scur),
       sessionsMax: cell(index.smax),
     });
@@ -306,6 +312,31 @@ export interface StatSnapshot {
   uptimeSec: number | null;
 }
 
+/**
+ * Wie weit die Laufzeit von HAProxy hinter der Uhr zurückbleiben darf, bevor
+ * es als Neustart gilt. `Uptime_sec` hat ganze Sekunden, und zwischen der
+ * Antwort und dem Zeitstempel der Probe liegt etwas Zeit.
+ */
+const UPTIME_SLACK_SEC = 3;
+
+/**
+ * Gehören zwei Proben zu demselben HAProxy-Prozess?
+ *
+ * Nicht nur „die Laufzeit ist gesunken": ein neuer Prozess kann schon länger
+ * laufen, als der alte bei der vorigen Probe lief (zwei Vorgänge kurz
+ * hintereinander, eine Pause des Samplers). Er muss aber mindestens so lange
+ * laufen, wie seit der vorigen Probe vergangen ist. Ohne bekannte Laufzeit
+ * bleibt der Rücksprung der Zähler (`counterDelta`) als Schutz.
+ */
+export function sameProcess(
+  older: { at: number; uptimeSec: number | null },
+  newer: { at: number; uptimeSec: number | null }
+): boolean {
+  if (older.uptimeSec === null || newer.uptimeSec === null) return true;
+  const elapsedSec = (newer.at - older.at) / 1000;
+  return newer.uptimeSec >= older.uptimeSec + elapsedSec - UPTIME_SLACK_SEC;
+}
+
 /** Taugt der Abstand zweier Proben als Fenster? `null` heißt: keine Aussage. */
 export function usableGap(previous: { at: number } | null, currentAt: number): number | null {
   if (!previous) return null;
@@ -357,12 +388,7 @@ export interface StatRates {
  */
 export function statRates(previous: StatSnapshot | null, current: StatSnapshot): StatRates {
   const inWindow = usableGap(previous, current.at) === null ? null : previous;
-  const restarted =
-    inWindow !== null &&
-    inWindow.uptimeSec !== null &&
-    current.uptimeSec !== null &&
-    current.uptimeSec < inWindow.uptimeSec;
-  const usable = inWindow !== null && !restarted ? inWindow.counters : null;
+  const usable = inWindow !== null && sameProcess(inWindow, current) ? inWindow.counters : null;
 
   const delta = (pick: (counters: StatCounters) => number | null) =>
     usable === null ? null : counterDelta(pick(usable), pick(current.counters));

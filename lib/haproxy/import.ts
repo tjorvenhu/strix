@@ -952,14 +952,17 @@ function readBind(words: string[]): BindRead[] {
   });
 }
 
-/** Ein `http-request`/`redirect` mit Weiterleitung, ohne `if`. */
+/** Ein `http-request`/`redirect` mit Weiterleitung, ohne `if`. `format`: hinter `http-request` ist
+ *  die Adresse ein Log-Format, bei dem alten `redirect` fester Text. */
 function readRedirect(
-  words: string[]
+  words: string[],
+  format: boolean
 ): { kind: 'scheme' } | { kind: 'target'; target: RedirectTarget | null; problems: string[] } | null {
   const type = words[0]?.toLowerCase();
   if (type === 'scheme') return { kind: 'scheme' };
   if (type !== 'location' && type !== 'prefix') return null;
-  const to = words[1] ?? '';
+  const written = words[1] ?? '';
+  const to = format ? (literalHeaderValue(written) ?? '') : written;
   const problems: string[] = [];
   let permanent = false;
   for (let i = 2; i < words.length; i++) {
@@ -972,7 +975,7 @@ function readRedirect(
     }
   }
   if (!isValidRedirectUrl(to)) {
-    problems.push(t('Das Ziel {target} ist keine vollständige Adresse, wie Strix sie verlangt (https://…).', { target: to }));
+    problems.push(t('Das Ziel {target} ist keine vollständige Adresse, wie Strix sie verlangt (https://…).', { target: written }));
   }
   return {
     kind: 'target',
@@ -1086,7 +1089,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     }
     if (!tcp && (kw === 'redirect' || (kw === 'http-request' && w[1] === 'redirect'))) {
       const { action, cond } = splitRule(w.slice(kw === 'redirect' ? 1 : 2));
-      const redirect = readRedirect(action);
+      const redirect = readRedirect(action, kw !== 'redirect');
       if (cond || !redirect || redirect.kind !== 'target' || !redirect.target || read.redirect) {
         problem(
           line,
@@ -1202,8 +1205,11 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     return local.get(domain)!;
   };
   const skip = (line: Line, reason: string) => ctx.skipped.push({ line: line.no, text: line.text, reason });
+  const tainted: { domains: string[]; line: Line; problem: string; isSwitch: boolean }[] = [];
   const taint = (domains: string[], line: Line, reason: string) => {
-    for (const domain of domains) routeOf(domain, line.no).problems.push(t('Zeile {line}: {reason}', { line: line.no, reason }));
+    const problem = t('Zeile {line}: {reason}', { line: line.no, reason });
+    for (const domain of domains) routeOf(domain, line.no).problems.push(problem);
+    tainted.push({ domains, line, problem, isSwitch: line.words[0].toLowerCase() === 'use_backend' });
   };
 
   const binds: BindRead[] = [];
@@ -1257,7 +1263,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
   for (const line of redirects) {
     const legacy = line.words[0].toLowerCase() === 'redirect';
     const { action, cond, unless } = splitRule(line.words.slice(legacy ? 1 : 2));
-    const redirect = readRedirect(action);
+    const redirect = readRedirect(action, !legacy);
     if (redirect?.kind === 'scheme') {
       skip(line, t('Die Umleitung auf HTTPS macht Strix selbst, auf Port 80.'));
       continue;
@@ -1501,6 +1507,38 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
   }
   if (section.kind === 'listen' && section.body.some((l) => l.words[0].toLowerCase() === 'server')) {
     skip(section.head, t('Die Ziele dieses listen-Abschnitts bekommen alles, was keine Weiche trifft. Das kennt Strix nicht.'));
+  }
+
+  /* Was an einer Wildcard hängt, trifft auch die genauen Domains darunter: `deny if wild !buero`
+   * sperrt `app.example.org` mit, und ohne die Regel wäre sie danach für jeden offen. Eine Weiche
+   * nimmt nur Domains etwas weg, die nicht schon weiter oben ihr Ziel haben, eine Regel jeder. */
+  for (const [domain, route] of local) {
+    for (const entry of tainted) {
+      if (entry.domains.includes(domain) || !entry.domains.some((other) => shadows(other, domain))) continue;
+      if (entry.isSwitch && (route.redirect || (route.main && route.main.line < entry.line.no))) continue;
+      route.problems.push(entry.problem);
+    }
+  }
+
+  /* Und umgekehrt: `deny if app !buero`, und `app.example.org` bedient nur die Wildcard. Die genaue
+   * Domain wird abgelehnt, die Wildcard aber lieferte sie nach dem Import ohne die Regel aus. Hat sie
+   * ein eigenes Ziel, ging sie nie an die Wildcard, und deren Ziel war nie beschränkt. */
+  for (const [domain, route] of local) {
+    if (!isWildcardDomain(domain)) continue;
+    for (const entry of tainted) {
+      if (entry.isSwitch || !ACCESS_ACTIONS.test(entry.line.words.slice(1, 4).join(' ')) || entry.domains.includes(domain)) continue;
+      const open = entry.domains.find((other) => {
+        const own = local.get(other);
+        return shadows(domain, other) && !own?.main && !own?.redirect;
+      });
+      if (!open) continue;
+      route.problems.push(
+        t(
+          'Zeile {line}: Die Regel „{rule}“ beschränkt den Zugriff auf {domain}. Diese Domain liegt unter der Wildcard, und Strix übernimmt die Regel nicht: importiert wäre sie für jeden erreichbar. Legen Sie die Wildcard von Hand an und sperren Sie die Domain dort.',
+          { line: entry.line.no, rule: entry.line.words.slice(0, 2).join(' '), domain: open }
+        )
+      );
+    }
   }
 
   /* Was dieses Frontend über seine Domains sagt, mit dem zusammenlegen, was

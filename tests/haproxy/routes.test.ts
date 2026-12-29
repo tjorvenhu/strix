@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isValidRoutePath,
   parseHaproxyConfig,
   addService,
   removeService,
@@ -378,5 +379,34 @@ describe('readServiceInput', () => {
 
   it('macht aus einem Rumpf ohne Regeln eine leere Liste', () => {
     expect(readServiceInput({ id: 'x' }).routes).toEqual([]);
+  });
+});
+
+describe('Was in einem Pfad stehen darf', () => {
+  it('lehnt ab, was HAProxy nicht als Teil des Pfads liest', () => {
+    for (const path of ['/#/admin', '/a"b', "/a'b", '/a\\b', '/a b', 'a']) expect(isValidRoutePath(path), path).toBe(false);
+    expect(isValidRoutePath('/api/v1.0/~x%20y')).toBe(true);
+    const routes = [{ ...COOLIFY.routes[0], paths: ['/#/admin'] }];
+    expect(de(validateCreateInput({ ...COOLIFY, routes }))).toContain('Ungültiger Pfad');
+  });
+
+  it('nimmt so viele Pfade, wie in eine Zeile passen', () => {
+    const routes = (count: number) => [{ ...COOLIFY.routes[0], paths: Array.from({ length: count }, (_, i) => `/p${i}`) }];
+    expect(validateCreateInput({ ...COOLIFY, routes: routes(61) })).toBeNull();
+    expect(de(validateCreateInput({ ...COOLIFY, routes: routes(62) }))).toContain('passen 61');
+  });
+});
+
+describe('Eine Wildcard vor der genauen Domain', () => {
+  it('bleibt bearbeitbar, auch mit HTTPS und Prüfung an der Regel', () => {
+    const input = readServiceInput({
+      ...COOLIFY,
+      domains: ['*.k.example', 'k.example'],
+      routes: [{ ...COOLIFY.routes[0], check: true, backendTls: 'insecure' }],
+    });
+    expect(input.domains).toEqual(['k.example', '*.k.example']);
+    const service = find(addService(CONFIG, input), input.id);
+    expect(service.domains).toEqual(input.domains);
+    expect(service.editable).toBe(true);
   });
 });

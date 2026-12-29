@@ -118,6 +118,25 @@ export function scopePages(proxies: ProxyRow[]): ScopePage[] {
 /** Die Gruppe, die „Ziel anlegen“ selbst anlegt, wenn es noch keine gibt. */
 export const DEFAULT_SCOPE = 'STANDARD';
 
+/** Wo sich etwas anlegen lässt: in der Gruppe der Oberfläche legt niemand von Hand an. */
+export function writableGroups(proxies: ProxyRow[]): ScopePage[] {
+  return scopePages(proxies).filter((page) => !page.surface);
+}
+
+/** Wie die Gruppe heißt, die „Ziel anlegen“ anlegt. `DEFAULT_SCOPE` kann der Oberfläche gehören. */
+export function newGroupName(proxies: ProxyRow[]): string {
+  const taken = new Set(scopePages(proxies).map((page) => page.scope.toUpperCase()));
+  let name = DEFAULT_SCOPE;
+  for (let n = 2; taken.has(name); n++) name = `${DEFAULT_SCOPE}_${n}`;
+  return name;
+}
+
+/** Mit welcher Gruppe ein Formular beginnt: die erste gewünschte, die zur Wahl steht, sonst die erste der Liste. */
+export function firstSelectable(options: readonly { name: string }[], wanted: readonly (string | null | undefined)[]): string {
+  const found = wanted.find((name) => options.some((option) => option.name === name));
+  return found ?? options[0]?.name ?? '';
+}
+
 /**
  * Die Gruppen, von denen die Seite „Ziele“ spricht: leer heißt, sie nennt keine.
  *

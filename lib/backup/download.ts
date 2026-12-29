@@ -22,7 +22,7 @@ import { HAPROXY_CFG } from '../haproxy/config';
 import { msg } from '../i18n';
 import { dataPath } from '../paths';
 import { restoreActive } from './restore';
-import { archiveNameFor, claimBackupLock, isBackupArchiveName, releaseBackupLock, writeArchive, type BackupActor } from './run';
+import { archiveNameFor, claimForBackup, isBackupArchiveName, releaseBackupLock, writeArchive, type BackupActor } from './run';
 import { getBackupSettings } from './settings';
 import { STANDALONE_DIR, writeStandalone } from './standalone';
 import { bundledImage } from '../updates/bundle';
@@ -85,7 +85,7 @@ export async function downloadBackup(name: string | null, actor: BackupActor): P
     await copyFromFolder(own, hostPath, name, target);
     fileName = name;
   } else {
-    if (!claimBackupLock()) throw new ApiError(msg('Es läuft schon eine Sicherung.'), 409);
+    await claimForBackup();
     try {
       const archive = await archiveNameFor(new Date());
       const written = await writeArchive({ target: { kind: 'data' }, fileName: archive.fileName, kind: 'manual', passphrase: archive.passphrase });

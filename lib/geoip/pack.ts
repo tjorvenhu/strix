@@ -42,6 +42,17 @@ export function geoipDownloadUrl(year: number, month: number): string {
  */
 export const GEOIP_STALE_DAYS = 75;
 
+/**
+ * Wie viele Tage der Datensatz alt ist, gezählt ab dem Monat, den der Anbieter nennt.
+ * `builtAt` ist nur der Rückfall: es nennt den Import, und eine Datei vom Vorjahr
+ * wäre damit am Tag des Hochladens frisch. `null` heißt unbekannt.
+ */
+export function datasetAgeDays(version: string | null, builtAt: string | null, now: number): number | null {
+  const month = version && /^\d{4}-\d{2}$/.test(version) ? Date.parse(`${version}-01T00:00:00Z`) : NaN;
+  const from = Number.isFinite(month) ? month : builtAt ? Date.parse(builtAt) : NaN;
+  return Number.isFinite(from) ? Math.max(0, Math.floor((now - from) / 86_400_000)) : null;
+}
+
 /** Größer nimmt weder der Upload noch der eigene Abruf an. Der gepackte
  *  Datensatz liegt bei 4,5 MB; 32 sind reichlich Luft und trotzdem eine Grenze. */
 export const GEOIP_MAX_UPLOAD_BYTES = 32 * 1024 * 1024;

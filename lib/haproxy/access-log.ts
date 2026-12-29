@@ -31,7 +31,7 @@
  * IPv6-Adresse mit Port, das Log in einem anderen Format.
  */
 
-import { shellEscape, withEnv } from '../shell';
+import { buildCommand, shellEscape, withEnv } from '../shell';
 import { msgid } from '../i18n/translate';
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -110,6 +110,25 @@ export function parseDiscovery(stdout: string): LogSource {
 /** Wie viele Zeilen ein Lauf höchstens ansieht. */
 export const DEFAULT_LINE_LIMIT = 200_000;
 export const MAX_LINE_LIMIT = 2_000_000;
+
+/**
+ * Die letzten `lines` Zeilen des Logs, über die Rotation hinweg: was der eben begonnenen
+ * Datei fehlt, kommt vom Ende der vorigen. Zusammen nie mehr als `lines`, und immer am
+ * Stück. Je Datei ein eigenes Ende hieße: in der Mitte fehlen Zeilen, und die älteste
+ * behauptet trotzdem einen vollständigen Zeitraum.
+ *
+ * Die vorige bleibt liegen, wenn die Datei schon mit `since` oder früher beginnt.
+ */
+export function logTail(file: string, lines: number, since?: string): string {
+  const path = shellEscape(file);
+  const old = shellEscape(`${file}.1`);
+  const tail = buildCommand(['tail', '-n', String(lines), '--', file]);
+  const older = `n=$(${tail} | wc -l); if [ -f ${old} ] && [ "$n" -lt ${lines} ]; then tail -n "$((${lines} - n))" -- ${old}; fi;`;
+  const needed = since
+    ? `f=$(head -n 1 -- ${path} | cut -d ' ' -f 1); if [[ -z $f || $f > ${shellEscape(since)} ]]; then ${older} fi;`
+    : older;
+  return `{ ${needed} ${tail}; } 2>/dev/null`;
+}
 
 /**
  * Wie viele Adressen und Pfade zurückkommen.
@@ -372,7 +391,7 @@ export function analyseCommand(options: AnalyseOptions): string {
 
   const reader =
     options.source.kind === 'file'
-      ? `tail -n ${limit} ${shellEscape(options.source.path)} 2>/dev/null`
+      ? logTail(options.source.path, limit)
       : `journalctl -u haproxy -n ${limit} --no-pager -q -o cat 2>/dev/null`;
 
   const { filter = {}, ips } = options;

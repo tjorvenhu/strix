@@ -5,6 +5,8 @@ import {
   foldInBackends,
   sumUp,
 } from '@/lib/haproxy/stats-series';
+import { HAPROXY_METRICS_RETENTION_DAYS } from '@/lib/haproxy/stats-collect';
+import { clampHours } from '@/lib/haproxy/stats-overview';
 import type { HaproxyMetric } from '@/lib/types';
 
 /**
@@ -219,5 +221,14 @@ describe('sumUp', () => {
     const totals = sumUp([{ at: 'a', requests: null }]);
     expect(totals.requests).toBeNull();
     expect(totals.responseMs).toBeNull();
+  });
+});
+
+describe('clampHours', () => {
+  it('reicht nicht weiter zurück, als Messungen aufgehoben werden', () => {
+    expect(clampHours(720)).toBe(HAPROXY_METRICS_RETENTION_DAYS * 24);
+    expect(clampHours(336)).toBe(336);
+    expect(clampHours(0)).toBe(1);
+    expect(clampHours(Number.NaN)).toBe(1);
   });
 });

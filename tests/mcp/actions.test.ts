@@ -11,7 +11,10 @@ const calls = vi.hoisted(() => ({
   startUpdate: vi.fn(async () => ({ $id: 'run1' })),
   getDocument: vi.fn(),
   logAudit: vi.fn(async () => undefined),
+  getSettings: vi.fn(async (): Promise<Record<string, unknown>> => ({})),
   updateSettings: vi.fn(),
+  switchExperimental: vi.fn(),
+  ensureAcme: vi.fn(async () => ({ ok: true, detail: '' })),
   saveCertificateSettings: vi.fn(),
   removeAcmeCertificate: vi.fn(),
   removeUploadedCertificate: vi.fn(),
@@ -28,14 +31,15 @@ vi.mock('@/lib/updates/check', () => ({
 }));
 vi.mock('@/lib/settings', async (importActual) => ({
   ...(await importActual<typeof import('@/lib/settings')>()),
-  getSettings: vi.fn(async () => ({})),
+  getSettings: calls.getSettings,
   updateSettings: calls.updateSettings,
 }));
 vi.mock('@/lib/certificate-settings', () => ({
   readCertificateSettings: (body: Record<string, unknown>) => body,
   saveCertificateSettings: calls.saveCertificateSettings,
 }));
-vi.mock('@/lib/acme', () => ({ ensureAcme: vi.fn() }));
+vi.mock('@/lib/acme', () => ({ ensureAcme: calls.ensureAcme }));
+vi.mock('@/lib/haproxy/experimental', () => ({ switchExperimental: calls.switchExperimental }));
 vi.mock('@/lib/mail', () => ({ mailConfigured: vi.fn(async () => true) }));
 vi.mock('@/lib/notifications', () => ({ notificationStatus: vi.fn(), sendTestMail: vi.fn() }));
 vi.mock('@/lib/haproxy/provision', () => ({
@@ -50,7 +54,7 @@ vi.mock('@/lib/haproxy/runner', async (importActual) => ({
 }));
 
 const { startComponentUpdate, getUpdateRun } = await import('@/lib/updates/actions');
-const { readServiceSettingsInput, readSettingsInput, changeCertificateSettings, sendTestMailAs } = await import(
+const { readServiceSettingsInput, readSettingsInput, changeSettings, changeCertificateSettings, sendTestMailAs } = await import(
   '@/lib/settings-actions'
 );
 const { removeCertificate } = await import('@/lib/haproxy/certificate-actions');
@@ -137,6 +141,53 @@ describe('Einstellungen über ein Token', () => {
 
   it('verlangt ohne Sitzung eine Adresse für die Testmail', async () => {
     await rejection(sendTestMailAs(undefined, actor, null));
+  });
+});
+
+describe('Einstellungen speichern', () => {
+  let stored: Record<string, unknown>;
+
+  beforeEach(() => {
+    stored = { experimental: false, mailFrom: null, notifyRecipients: [], notifyEvents: {}, acmeEmail: null, acmeDirectory: null };
+    calls.getSettings.mockImplementation(async () => ({ ...stored }));
+    calls.updateSettings.mockImplementation(async (input: Record<string, unknown>) => ({ ...(stored = { ...stored, ...input }) }));
+    calls.switchExperimental.mockImplementation(async (experimental: boolean) => {
+      stored = { ...stored, experimental };
+      return 'run1';
+    });
+  });
+
+  const audited = () => calls.logAudit.mock.calls.map((call) => (call as unknown as [{ details: string }])[0].details);
+
+  it('speichert nichts, wenn der Schalter für Experimentelles scheitert', async () => {
+    calls.switchExperimental.mockRejectedValue(new ApiError('haproxy.cfg ist nicht lesbar.', 502));
+    const err = await rejection(changeSettings({ notifyRecipients: ['a@example.org'], experimental: true }, actor));
+    expect(err.status).toBe(502);
+    expect(calls.updateSettings).not.toHaveBeenCalled();
+    expect(calls.logAudit).not.toHaveBeenCalled();
+  });
+
+  it('beginnt bei einer falschen Eingabe keinen Lauf', async () => {
+    await rejection(changeSettings({ mailFrom: 'kein absender', experimental: true }, actor));
+    expect(calls.switchExperimental).not.toHaveBeenCalled();
+  });
+
+  it('protokolliert den Schalter auch dann, wenn der Rest danach nicht zu speichern ist', async () => {
+    calls.updateSettings.mockRejectedValue(new Error('Datenbank weg'));
+    await expect(changeSettings({ mailFrom: 'strix@example.org', experimental: true }, actor)).rejects.toThrow('Datenbank weg');
+    expect(audited()).toEqual(['Experimentelle Funktionen: false → true']);
+  });
+
+  it('schreibt beides in eine Zeile, wenn alles gelingt', async () => {
+    const result = await changeSettings({ mailFrom: 'strix@example.org', experimental: true }, actor);
+    expect(result.runId).toBe('run1');
+    expect(audited()).toEqual([expect.stringMatching(/strix@example\.org.*false → true/)]);
+  });
+
+  it('meldet eine neue E-Mail dem eingestellten ACME-Server', async () => {
+    stored.acmeDirectory = 'https://ca.example.org/dir';
+    await changeSettings({ acmeEmail: 'neu@example.org' }, actor);
+    expect(calls.ensureAcme).toHaveBeenCalledWith('neu@example.org', 'https://ca.example.org/dir');
   });
 });
 

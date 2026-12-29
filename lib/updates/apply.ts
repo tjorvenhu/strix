@@ -29,8 +29,9 @@ import { HAPROXY_CFG } from '../haproxy/config';
 import { bundledImageState, checkUpdatesAfterNow } from './check';
 import { bundledImage, isBundled } from './bundle';
 import { notify } from '../notifications';
-import { backupRunning } from '../backup/run';
+import { backupRunning, updateRunning } from '../backup/run';
 import { restoreActive } from '../backup/restore';
+import { waitUntilFree, whenFree } from '../backup/wait';
 
 export interface UpdateActor {
   userId: string;
@@ -72,6 +73,11 @@ class UpdateFailure extends Error {}
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/** Ob eine Sicherung oder ein Zurückspielen läuft: beide überstünden den Tausch der Container nicht. */
+function backupBusy(): boolean {
+  return restoreActive() || backupRunning();
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Antworten der Engine */
@@ -208,6 +214,11 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
       AutoRemove: true,
     },
   });
+  // Das Abbild zu holen kann dauern. Ab der Übergabe hält der Helfer diesen Container an.
+  if (!(await waitUntilFree(backupBusy))) {
+    await engine.removeContainer(helper, { force: true }).catch(() => undefined);
+    throw new UpdateFailure(msgid('Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.'));
+  }
   await log.add(
     HANDOVER_STEP,
     true,
@@ -346,14 +357,15 @@ export async function startUpdate(component: UpdateComponent, actor: UpdateActor
   // Ein Update tauscht Container, während Sicherung oder Zurückspielen sie
   // anhalten, lesen oder ersetzen: das Zurückspielen fände HAProxy nicht mehr,
   // die Sicherung bräche mit Strix ab.
-  if (restoreActive() || backupRunning()) {
+  if (backupBusy()) {
     throw new ApiError(msg('Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.'), 409);
   }
-  if (isBundled(component)) await assertBundleDiffers(component);
+  // Ohne ein `await` nach den Prüfungen: sonst kämen zwei Aufrufe zugleich hindurch.
   globalLock.__strixUpdateRunning = true;
 
   let run: UpdateRun;
   try {
+    if (isBundled(component)) await assertBundleDiffers(component);
     run = await createDocument<UpdateRun>(COLLECTIONS.UPDATE_RUNS, {
       component,
       status: 'running',
@@ -374,6 +386,15 @@ export async function startUpdate(component: UpdateComponent, actor: UpdateActor
   await logAudit({ ...actor, action: 'update_started', resource: 'update', resourceId: component, details: LABELS[component] });
   void execute(run, actor);
   return run;
+}
+
+/**
+ * Das nächtliche Update: wartet auf eine laufende Sicherung oder ein laufendes
+ * anderes Update, statt für diesen Tag auszufallen. Ein Start von Hand bekommt
+ * weiter die Absage.
+ */
+export function startUpdateWhenFree(component: UpdateComponent, actor: UpdateActor): Promise<UpdateRun> {
+  return whenFree(async () => backupBusy() || (await updateRunning()), () => startUpdate(component, actor));
 }
 
 const HANDOVER_STEP = msgid('Übergabe');
@@ -432,15 +453,21 @@ export async function listUpdateRuns(limit = 20): Promise<UpdateRun[]> {
  * Ein Lauf für Strix selbst ist beim Start der Normalfall, der neue Container
  * findet ihn offen vor. Ob er gelungen ist, sagt das Abbild, in dem dieser
  * Prozess läuft. Jeder andere offene Lauf ist mit dem alten Prozess gestorben.
+ *
+ * Gibt zurück, wann ein Lauf für Strix selbst begann, sonst `null`: eine
+ * nächtliche Sicherung, die seitdem fällig wurde, hat auf ihn gewartet und ist
+ * mit dem alten Prozess verschwunden. Der Scheduler holt sie nach.
  */
-export async function reconcileUpdateRuns(): Promise<void> {
+export async function reconcileUpdateRuns(): Promise<string | null> {
   const open = await listDocuments<UpdateRun>(COLLECTIONS.UPDATE_RUNS, [
     Query.equal('status', 'running'),
     Query.limit(50),
   ]);
+  let replacedSince: string | null = null;
   for (const run of open) {
     const completedAt = new Date().toISOString();
     if (run.component === 'strix') {
+      if (replacedSince === null || run.startedAt < replacedSince) replacedSince = run.startedAt;
       const version = await currentVersion('strix');
       const steps = JSON.parse(run.steps ?? '[]') as HaproxyStep[];
       const image = await currentImage('strix');
@@ -483,4 +510,5 @@ export async function reconcileUpdateRuns(): Promise<void> {
   // Gleich prüfen und nicht erst mit der ersten Prüfung nach dem Start: bis dahin
   // stünde auf der Seite der Stand von vor dem Update.
   if (open.length > 0) void checkUpdatesAfterNow().catch(() => undefined);
+  return replacedSince;
 }

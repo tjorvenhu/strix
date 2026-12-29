@@ -113,6 +113,16 @@ describe('parseStatRows', () => {
     expect(parsed.requests).toBe(5);
   });
 
+  it('kennt für einen Abschnitt ohne Server keine Antwortzeit', () => {
+    // HAProxy schreibt 0, auch wo nie ein Ziel geantwortet hat (gemessen mit 2.8 und 3.4).
+    const [unknownDomain] = parseStatRows(
+      [COLUMNS, row({ pxname: 'default_404', svname: 'BACKEND', stot: 9, req_tot: 9, qtime: 0, ctime: 0, rtime: 0, ttime: 0 })].join('\n')
+    );
+    expect(unknownDomain).toMatchObject({ requests: 9, responseMs: null, totalMs: null, queueMs: null });
+    // Mit Server bleibt eine gemessene 0 eine 0.
+    expect(rows[1].queueMs).toBe(0);
+  });
+
   it('gibt bei einer Ausgabe ohne Kopfzeile nichts zurück', () => {
     expect(parseStatRows('irgendwas\n')).toEqual([]);
     expect(parseStatRows('')).toEqual([]);
@@ -215,6 +225,12 @@ describe('statRates', () => {
     const before = snap(0, 1000, 7200);
     const after = snap(300_000, 1500, 120);
     expect(statRates(before, after).requests).toBeNull();
+  });
+
+  it('erkennt zwei Reloads kurz hintereinander, auch wenn die Laufzeit gestiegen ist', () => {
+    expect(statRates(snap(0, 400, 20), snap(60_000, 1000, 50)).requests).toBeNull();
+    // Ganze Sekunden in `Uptime_sec`: etwas Rückstand ist kein Reload.
+    expect(statRates(snap(0, 400, 20), snap(60_000, 1000, 79)).requests).toBe(600);
   });
 
   it('übernimmt die Mittelwerte auch ohne Vorgängerin', () => {

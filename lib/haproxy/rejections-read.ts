@@ -9,7 +9,8 @@ import { lookupCountry } from '../geoip/format';
 import { geoipTable } from '../geoip/store';
 import { getSSHConfig, localServer } from '../helpers';
 import { sshExec } from '../ssh';
-import { shellEscape, withEnv } from '../shell';
+import { withEnv } from '../shell';
+import { logTail } from './access-log';
 import { HAPROXY_CFG, parseGlobalSettings, parseHaproxyConfig } from './config';
 import { HAPROXY_LOG_FILE } from '../haproxy-log';
 import { listShieldHits } from './bans';
@@ -59,13 +60,23 @@ END {
 
 /** Ein eben gedrehtes Log beginnt mitten am Tag: dann kommt der Rest aus der vorigen Datei. */
 export function rejectionsCommand(file: string, since: string): string {
-  const path = shellEscape(file);
-  const old = shellEscape(`${file}.1`);
   const awk = withEnv({ LC_ALL: 'C', STRIX_SINCE: since }, ['awk', '-v', `keep=${KEEP_LINES}`, AWK_PROGRAM]);
-  return (
-    `{ if [ -f ${old} ] && [[ "$(head -n 1 -- ${path} | cut -d ' ' -f 1)" > ${shellEscape(since)} ]]; ` +
-    `then tail -n ${SCAN_LINES} -- ${old}; fi; tail -n ${SCAN_LINES} -- ${path}; } 2>/dev/null | ${awk}`
-  );
+  return `${logTail(file, SCAN_LINES, since)} | ${awk}`;
+}
+
+/** Die erste Zeile der Ausgabe: wie weit das Log reicht. `from`: Beginn des gefragten Zeitraums. */
+export function parseCoverage(line: string, from: number): Pick<RejectionsView, 'since' | 'complete' | 'scanned' | 'truncated'> {
+  const [first = '', scanned = '0', matched = '0'] = line.split(' ');
+  const lines = Number(scanned) || 0;
+  // Eine Zeile ohne lesbaren Zeitpunkt sagt nicht, dass das Log kürzer ist. Gar keine Zeile
+  // sagt, dass niemand weiß, was war.
+  const begins = Number.isNaN(Date.parse(first)) ? from : Date.parse(first);
+  return {
+    since: new Date(Math.max(from, begins)).toISOString(),
+    complete: lines > 0 && begins <= from,
+    scanned: lines,
+    truncated: Number(matched) > KEEP_LINES,
+  };
 }
 
 export interface RejectionsView extends RejectionSummary {
@@ -73,7 +84,7 @@ export interface RejectionsView extends RejectionSummary {
   since: string;
   /** Ob das Log die vollen 24 Stunden abdeckt. */
   complete: boolean;
-  /** Wie viele Zeilen durchgesehen wurden. */
+  /** Wie viele Zeilen durchgesehen wurden. 0: es gibt kein Log, und ob jemand abgewiesen wurde, ist unbekannt. */
   scanned: number;
   /** Es gab mehr Absagen, als einzeln angesehen werden. Die Zahlen sind dann Mindestwerte. */
   truncated: boolean;
@@ -101,6 +112,8 @@ export async function rejectionContext(): Promise<Settings> {
     protection,
     adminOnly,
     bot,
+    probesLogged: shield?.probes === 'log',
+    lists: shield !== null && shield.lists.length > 0,
     passwordTargets: new Set(services.filter((service) => service.passwordLock).map((service) => service.id)),
     countryOf: (ip) => lookupCountry(table, ip),
     // Nicht lesbar (von Hand geändert) heißt nicht „aus".
@@ -119,19 +132,13 @@ async function read(): Promise<RejectionsView> {
     sshExec(await getSSHConfig(localServer()), rejectionsCommand(HAPROXY_LOG_FILE, since), 30_000),
   ]);
   const cut = output.stdout.indexOf('\n');
-  const [first = '', scanned = '0', matched = '0'] = output.stdout.slice(0, Math.max(cut, 0)).split(' ');
   const requests = parseLogOutput(output.stdout.slice(cut + 1)).filter((entry): entry is RequestEntry => entry.kind === 'request');
   const hits = context.timed ? await listShieldHits() : null;
   const summary = summariseRejections(requests, context, from, REJECTION_HOURS);
-  // Eine Zeile ohne lesbaren Zeitpunkt sagt nicht, dass das Log kürzer ist.
-  const begins = Number.isNaN(Date.parse(first)) ? from : Date.parse(first);
   return {
     ...summary,
     groups: summary.groups.slice(0, MAX_GROUPS),
-    since: new Date(Math.max(from, begins)).toISOString(),
-    complete: begins <= from,
-    scanned: Number(scanned) || 0,
-    truncated: Number(matched) > KEEP_LINES,
+    ...parseCoverage(output.stdout.slice(0, Math.max(cut, 0)), from),
     active: context.active,
     banned: hits && hits.filter((hit) => hit.reason === 'behaviour' || (context.banHits !== null && hit.hits >= context.banHits)).length,
   };

@@ -352,13 +352,7 @@ export async function updateServiceRun(
   // Das Ziel, über das die Oberfläche läuft, behält deren Domain (`protected.ts`).
   const protection = { publicUrl: settings.publicUrl };
 
-  const current = await asConflict(() => precheckUpdate(server, id, input, challenge, protection));
-
-  // Was aus der Domainliste herausfällt, verliert auch seinen DNS-Eintrag,
-  // aber nur, wenn es unserer ist. Der Vergleich muss VOR dem Schreiben
-  // passieren: danach steht in der Konfiguration nur noch die neue Liste.
-  const kept = new Set(input.domains.map((d) => d.toLowerCase()));
-  const dropped = current.domains.filter((domain) => !kept.has(domain.toLowerCase()));
+  await asConflict(() => precheckUpdate(server, id, input, challenge, protection));
 
   const run = await startHaproxyRun({
     server,
@@ -370,7 +364,8 @@ export async function updateServiceRun(
     protection,
     dns: {
       ...(await readDnsOrders(body.dnsDomains, input.domains)),
-      remove: dropped,
+      // Was aus der Domainliste herausfällt, verliert auch seinen DNS-Eintrag, wenn er unserer ist.
+      release: true,
     },
     actor,
   });
@@ -401,7 +396,7 @@ export async function deleteServiceRun(
     serviceId: id,
     service: current,
     protection,
-    dns: { remove: options.removeDns === true ? current.domains : [] },
+    dns: { release: options.removeDns === true },
     actor,
   });
 

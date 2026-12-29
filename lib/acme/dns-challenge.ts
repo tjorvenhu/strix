@@ -148,7 +148,21 @@ export function dnsSolver(access: DnsAccess, wait: number | null, log: (line: st
         const zone = zoneFor(await provider.listZones(access.token, proof.domain), proof.domain);
         if (!zone) throw new Error(`${proof.domain}: Der hinterlegte DNS-Zugang kennt keine Zone für diese Domain.`);
         const name = `_acme-challenge.${proof.domain}`;
-        const record = await provider.createRecord(access.token, zone, { type: 'TXT', name, content: proof.dnsValue, ttl: null });
+        const record = await provider
+          .createRecord(access.token, zone, { type: 'TXT', name, content: proof.dnsValue, ttl: null })
+          .catch(async (err: unknown) => {
+            // Ein abgebrochener Versuch ließ ihn stehen, und die Zertifizierungsstelle verlangt für denselben
+            // Antrag wieder denselben Wert. Er gilt, und danach wird er weggeräumt.
+            const present = await provider.listRecords(access.token, zone, [name]).catch(() => []);
+            const same = present.find(
+              (entry) =>
+                entry.type.toUpperCase() === 'TXT' &&
+                entry.name.toLowerCase().replace(/\.$/, '') === name.toLowerCase() &&
+                entry.content.replace(/^"(.*)"$/, '$1') === proof.dnsValue
+            );
+            if (!same) throw err;
+            return same;
+          });
         placed.push({ zone, name, value: proof.dnsValue, record });
         log(`${proof.domain}: TXT-Eintrag gesetzt`);
       }

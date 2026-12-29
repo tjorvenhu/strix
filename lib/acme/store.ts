@@ -224,7 +224,8 @@ export function listCertificates(): StoredCertificate[] {
     found.push({
       mainDomain,
       domains,
-      keyLength: conf.get('Le_Keylength') || (name.endsWith('_ecc') ? 'ec-256' : null),
+      // Ohne Vermerk sagt es der Ordner: acme.sh schrieb die Länge bei der Vorgabe (RSA 2048) leer.
+      keyLength: conf.get('Le_Keylength') || (name.endsWith('_ecc') ? 'ec-256' : '2048'),
       createdAt: conf.get('Le_CertCreateTimeStr') || null,
       renewAt: conf.get('Le_NextRenewTimeStr') || null,
       server: conf.get('Le_API') || 'letsencrypt',
@@ -234,6 +235,20 @@ export function listCertificates(): StoredCertificate[] {
     });
   }
   return found;
+}
+
+/**
+ * Je Hauptdomain das zuletzt ausgestellte. Von acme.sh können zwei da sein, RSA und ECC, und
+ * HAProxy lädt unter einem Namen nur eine Datei.
+ */
+export function newestCertificates(): Map<string, StoredCertificate> {
+  const newest = new Map<string, StoredCertificate>();
+  for (const cert of listCertificates()) {
+    const name = cert.mainDomain.toLowerCase();
+    const known = newest.get(name);
+    if (!known || (Date.parse(cert.createdAt ?? '') || 0) >= (Date.parse(known.createdAt ?? '') || 0)) newest.set(name, cert);
+  }
+  return newest;
 }
 
 /** Was zu einem Antrag gehört und bei der Erneuerung wieder gebraucht wird. */
@@ -327,15 +342,36 @@ export function certificateBundle(cert: Pick<StoredCertificate, 'mainDomain' | '
   return `${chain.trim()}\n${key.trim()}\n`;
 }
 
+const leafOf = (cert: Pick<StoredCertificate, 'mainDomain' | 'dir'>) =>
+  new X509Certificate(read(path.join(/*turbopackIgnore: true*/ cert.dir, `${cert.mainDomain}.cer`)));
+
 /** Ob es Zeit ist. Ohne lesbares Zertifikat entscheidet der Vermerk. */
 export function renewalDue(cert: StoredCertificate, now = Date.now()): boolean {
   if (cert.createdAt === null) return false;
   try {
-    const leaf = new X509Certificate(read(path.join(/*turbopackIgnore: true*/ cert.dir, `${cert.mainDomain}.cer`)));
-    return now >= renewalTime(leaf).getTime();
+    return now >= renewalTime(leafOf(cert)).getTime();
   } catch {
     const planned = Date.parse(cert.renewAt ?? '');
     return Number.isNaN(planned) || now >= planned;
+  }
+}
+
+/** Nicht lesbar heißt unbekannt, nicht abgelaufen. */
+export function certificateExpired(cert: Pick<StoredCertificate, 'mainDomain' | 'dir'>, now = Date.now()): boolean {
+  try {
+    return Date.parse(leafOf(cert).validTo) <= now;
+  } catch {
+    return false;
+  }
+}
+
+/** Wie lange ein Zertifikat insgesamt gilt. `null`: nicht lesbar. */
+export function certificateLifetime(cert: Pick<StoredCertificate, 'mainDomain' | 'dir'>): number | null {
+  try {
+    const leaf = leafOf(cert);
+    return Date.parse(leaf.validTo) - Date.parse(leaf.validFrom);
+  } catch {
+    return null;
   }
 }
 

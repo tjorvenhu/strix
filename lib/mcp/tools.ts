@@ -823,7 +823,7 @@ export const TOOLS: ToolDefinition[] = [
       '(requests, http2xx..http5xx, errors, denied, bytesInKb/bytesOutKb, average responseMs) and the targets with the most requests. ' +
       'scope here is a backend name (target or forward ID) to drill into one target. null values mean no data, not zero.',
     input: {
-      hours: z.number().int().min(1).max(720).optional().describe('Period in hours, 1 to 720. Default 24.'),
+      hours: z.number().int().min(1).max(336).optional().describe('Period in hours, 1 to 336 (14 days). Default 24.'),
       target: z.string().optional().describe('Only this target or forward ID (backend name).'),
       top: z.number().int().min(1).max(100).optional().describe('How many busiest targets to list. Default 10.'),
       includeSeries: z.boolean().optional().describe('Also return the time series (can be large). Default false.'),
@@ -1174,7 +1174,7 @@ export const TOOLS: ToolDefinition[] = [
       'Who was turned away in the last 24 hours and why: total, number of addresses, requests per hour, reasons, and one group per client address and reason ' +
       '(blocked address or country, public blocklist, attack pattern, temporary ban, rate limit, bot check, only for certain addresses), ' +
       'with the matching part, the requested pages, count and last time. banned: addresses temporarily banned right now (null: no such rule). ' +
-      'complete=false: the log does not reach back 24 hours, counting starts at since. truncated=true: the figures are minimum values. ' +
+      'complete=false: the log does not reach back 24 hours, counting starts at since. scanned=0: there is no log to evaluate, so whether anybody was rejected is unknown. truncated=true: the figures are minimum values. ' +
       'The reason is derived from the current settings. ' +
       'Not included: unknown domains, sign-in prompts, errors of the application itself. ' +
       'To let someone through, use update_proxy_settings (shield.addFreeIps, shield.addFreePaths, removeBlockedIps, removeBlockedCountries).',

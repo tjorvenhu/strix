@@ -9,14 +9,20 @@ const issue = vi.hoisted(() => vi.fn());
 const deploy = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/acme/index', () => ({ issueCertificate: issue }));
 vi.mock('@/lib/haproxy/provision', () => ({ deployRenewed: deploy }));
+// Wie lange eines gilt, steht im Zertifikat selbst. Hier entscheidet der Name.
+vi.mock('@/lib/acme/store', async (original) => ({
+  ...(await original<typeof import('@/lib/acme/store')>()),
+  certificateLifetime: (cert: { mainDomain: string }) => (cert.mainDomain.startsWith('kurz') ? 1 : 90) * 86_400_000,
+}));
 
 let renew: typeof import('@/lib/acme/renew').renewCertificates;
+let shortDue: typeof import('@/lib/acme/renew').shortLivedDue;
 let home: string;
 
 beforeAll(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-renew-'));
   process.env.STRIX_ACME_HOME = home;
-  renew = (await import('@/lib/acme/renew')).renewCertificates;
+  ({ renewCertificates: renew, shortLivedDue: shortDue } = await import('@/lib/acme/renew'));
 });
 afterAll(() => {
   fs.rmSync(home, { recursive: true, force: true });
@@ -68,5 +74,35 @@ describe('renewCertificates', () => {
     certificate('a.example.org', PAST);
     deploy.mockRejectedValueOnce(new Error('abgelehnt'));
     expect((await renew()).output).toContain('Einsetzen: abgelehnt');
+  });
+
+  it('nimmt im stündlichen Lauf nur, was wenige Tage gilt', async () => {
+    certificate('lang.example.org', PAST);
+    expect(shortDue()).toBe(false);
+    certificate('kurz.example.org', PAST);
+    expect(shortDue()).toBe(true);
+    await renew(true);
+    expect(issue.mock.calls.map(([request]) => request.domains)).toEqual([['kurz.example.org']]);
+  });
+
+  it('lässt einen Namen weg, den kein Ziel mehr trägt, aber erst, wenn es mit ihm scheitert', async () => {
+    const read = fs.readFileSync;
+    const spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((file: string, ...rest: []) =>
+      file === '/etc/haproxy/haproxy.cfg'
+        ? 'frontend https_in\n    acl host_b hdr(host),lower -i b.example.org\n    use_backend b if host_b\nbackend b\n    server s1 192.0.2.1:80\n'
+        : read(file, ...rest)) as typeof fs.readFileSync);
+    try {
+      certificate('a.example.org', PAST, { Le_Alt: 'weg.example.org,b.example.org,*.example.org' });
+      issue.mockRejectedValueOnce(new Error('NXDOMAIN'));
+      const result = await renew();
+      expect(result.ok).toBe(true);
+      expect(result.output).toContain('ohne weg.example.org');
+      expect(issue.mock.calls.map(([request]) => request.domains)).toEqual([
+        ['a.example.org', 'weg.example.org', 'b.example.org', '*.example.org'],
+        ['a.example.org', 'b.example.org', '*.example.org'],
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

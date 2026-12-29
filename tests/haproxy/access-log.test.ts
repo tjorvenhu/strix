@@ -6,6 +6,7 @@ import { join } from 'path';
 import {
   analyseCommand,
   discoverCommand,
+  logTail,
   parseAnalysis,
   parseDiscovery,
   parseTrafficFilter,
@@ -300,6 +301,24 @@ describe('Einzelheiten: Filter', () => {
   it('nimmt eine Liste von Adressen, und eine leere heißt keine', () => {
     expect(total({ ips: ['203.0.113.7', '2001:db8:c17:5::1'] })).toBe(3);
     expect(total({ ips: [] })).toBe(0);
+  });
+
+  it('nimmt nach dem Drehen den Rest aus der vorigen Datei, am Stück und nie mehr als gefragt', () => {
+    dir = mkdtempSync(join(tmpdir(), 'haproxy-log-'));
+    const file = posix(join(dir, 'haproxy.log'));
+    const read = (lines: number, since?: string) =>
+      execFileSync('bash', ['-c', logTail(file, lines, since)], { encoding: 'utf8' }).split('\n').filter(Boolean);
+    writeFileSync(`${file}.1`, '01 a\n02 b\n03 c\n');
+    writeFileSync(file, '');
+    expect(read(5)).toEqual(['01 a', '02 b', '03 c']);
+    expect(read(5, '02')).toHaveLength(3);
+    writeFileSync(file, '04 d\n05 e\n06 f\n');
+    expect(read(10)).toHaveLength(6);
+    expect(read(5)).toEqual(['02 b', '03 c', '04 d', '05 e', '06 f']);
+    // Ist die Datei selbst länger, fehlt vorn etwas und nicht in der Mitte.
+    expect(read(2, '02')).toEqual(['05 e', '06 f']);
+    expect(read(10, '04')).toEqual(['04 d', '05 e', '06 f']);
+    expect(read(10, '02')).toHaveLength(6);
   });
 
   it('vergleicht als Text und liest nichts als Programm', () => {

@@ -451,3 +451,11 @@ describe('matchesStreamSearch', () => {
     expect(matchesStreamSearch(stream, 'nextcloud')).toBe(false);
   });
 });
+
+describe('Die Absenderliste', () => {
+  it('nimmt nur, was in eine Zeile passt', () => {
+    const allowedSources = (count: number) => Array.from({ length: count }, (_, i) => `10.0.${i}.0/24`);
+    expect(validateStreamInput({ ...INPUT, allowedSources: allowedSources(57) })).toBeNull();
+    expect(de(validateStreamInput({ ...INPUT, allowedSources: allowedSources(58) }))).toContain('passen 57');
+  });
+});

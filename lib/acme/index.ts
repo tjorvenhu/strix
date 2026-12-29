@@ -19,7 +19,7 @@ import { httpSolver } from './http-challenge';
 import { httpsTransport, type AcmeTransport } from './http';
 import { anyAccountEmail, directoryUrl, ensureHome, homeReady, openAccount, readAccountConf, rememberRequest, saveCertificate } from './store';
 
-export { ACME_HOME, forgetCertificate, listCertificates } from './store';
+export { ACME_HOME, certificateExpired, forgetCertificate, listCertificates, newestCertificates } from './store';
 
 /**
  * Die Vorgabe für die Zertifizierungsstelle, wenn kein eigener ACME-Server eingestellt ist:
@@ -56,26 +56,37 @@ async function connect(
   const client = new AcmeClient(directory, account.key, options.transport ?? httpsTransport, options.log);
   const known = options.fresh ? null : account.url;
   const url = await client.login({ email: email ?? account.email, eab: options.eab, url: known });
-  if (url !== account.url || (email && email !== account.email)) {
-    if (known && email && email !== account.email) await client.updateContact(email).catch(() => undefined);
-    account.save({ url, ...(email ? { email } : {}) });
+  const isNew = url !== account.url;
+  // Nur ein neues Konto bringt die Adresse mit. Gemerkt wird sie erst, wenn der Server sie hat:
+  // sonst gälte sie hier als gemeldet, und niemand versuchte es noch einmal.
+  let accepted = isNew ? email : null;
+  if (!isNew && email && email !== account.email) {
+    accepted = await client.updateContact(email).then(
+      () => email,
+      (err: unknown) => {
+        console.warn('[zertifikate] E-Mail-Adresse beim ACME-Server nicht geändert:', text(err));
+        return null;
+      }
+    );
   }
+  if (isNew || accepted) account.save({ url, ...(accepted ? { email: accepted } : {}) });
   return client;
 }
 
 /**
  * Beim Start und wenn sich die Adresse ändert: der Ordner steht, das Konto bei Let's Encrypt
  * ist angemeldet, und den eigenen Zertifizierungsstellen wird vertraut. Ohne Netz ist das
- * Konto kein Fehler: der erste Antrag meldet es an.
+ * Konto kein Fehler: der erste Antrag meldet es an. `server`: der eingestellte, siehe
+ * `effectiveAcmeServer`.
  */
-export async function ensureAcme(email: string | null): Promise<{ ok: boolean; detail: string }> {
+export async function ensureAcme(email: string | null, server = acmeServer()): Promise<{ ok: boolean; detail: string }> {
   try {
     ensureHome();
   } catch (err) {
     return { ok: false, detail: text(err) };
   }
   if (email && !process.env.STRIX_ACME_OFFLINE) {
-    await connect(acmeServer(), email).catch((err: unknown) => {
+    await connect(server, email).catch((err: unknown) => {
       console.warn('[zertifikate] Konto noch nicht angemeldet:', text(err));
     });
   }

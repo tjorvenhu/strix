@@ -27,7 +27,11 @@ export async function register() {
     // Ein Folgeknoten bekommt das Konto von acme.sh mit dem Abgleich: er meldet
     // dort keine eigene Adresse an (docs/hochverfuegbarkeit.md).
     const { isReplica } = await import('./lib/sync/role');
-    await runBootstrap((await isReplica()) ? null : (settings?.acmeEmail ?? null));
+    const { effectiveAcmeServer } = await import('./lib/acme-server');
+    await runBootstrap(
+      (await isReplica()) ? null : (settings?.acmeEmail ?? null),
+      effectiveAcmeServer(settings?.acmeDirectory ?? null, process.env.STRIX_ACME_SERVER)
+    );
 
     const { initializeScheduler } = await import('./lib/scheduler');
     await initializeScheduler();

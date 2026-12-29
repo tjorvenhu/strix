@@ -355,3 +355,43 @@ describe('HaproxyConfigError', () => {
     expect(() => addService(CONFIG, { ...SERVICE, lockedDomains: SERVICE.domains })).toThrow(HaproxyConfigError);
   });
 });
+
+describe('Was unter einer Wildcard gesperrt werden kann', () => {
+  const wild = (lockedDomains: string[]) =>
+    validateCreateInput({ ...SERVICE, domains: ['*.kunde.example'], healthcheck: false, lockedDomains, allowedIps: IPS });
+
+  it('nimmt eine Adresse darunter', () => {
+    expect(wild(['intern.kunde.example', '*.intern.kunde.example'])).toBeNull();
+  });
+
+  it('lehnt ab, was nur richtig endet: die ACL träfe nie, und die Adresse stünde offen', () => {
+    expect(de(wild(['https://intern.kunde.example']))).toContain('Ungültiger Domainname');
+  });
+
+  it('lässt keine zweite Zeile in die Konfiguration', () => {
+    expect(wild(['a\n    acl y hdr(host) -i b.kunde.example'])).not.toBeNull();
+  });
+});
+
+describe('Eine fremde Regel, die das Ziel nur ausnimmt', () => {
+  const FOREIGN = '    http-request deny deny_status 403 if { path_beg /admin } !';
+  const withRule = (acl: string) => {
+    const text = addService(CONFIG, LOCKED);
+    const use = '    use_backend panel if host_panel';
+    expect(text).toContain(use);
+    return text.replace(use, `${use}\n${FOREIGN}${acl}`);
+  };
+
+  it.each(['host_panel', 'allow_panel'])('macht es nur lesbar und nicht entfernbar (%s)', (acl) => {
+    const service = find(withRule(acl), 'panel');
+    expect(service.extras).toEqual([`${FOREIGN.trim()}${acl}`]);
+    expect(service.editable).toBe(false);
+    expect(service.removable).toBe(false);
+  });
+
+  it('lässt es entfernbar, wenn die Regel das Ziel selbst meint', () => {
+    const service = find(withRule('x host_panel'), 'panel');
+    expect(service.editable).toBe(false);
+    expect(service.removable).toBe(true);
+  });
+});

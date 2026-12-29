@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isValidDomain,
   parseHaproxyConfig,
   addService,
   removeService,
@@ -537,5 +538,49 @@ describe('Wildcards', () => {
     // über die Länge gegangen wäre der ganze Dienst gesperrt gewesen.
     expect(locksEveryDomain(['*.kunde.example'], ['intern.kunde.example'])).toBe(false);
     expect(locksEveryDomain(['kunde.example', '*.kunde.example'], ['kunde.example', '*.kunde.example'])).toBe(true);
+  });
+});
+
+describe('Grenzen einer Zeile', () => {
+  const names = (count: number, prefix = 'd') => Array.from({ length: count }, (_, i) => `${prefix}${i}.viele.example`);
+  const check = (domains: string[], extra: Partial<CreateServiceInput> = {}) =>
+    validateCreateInput({ ...INPUT, domains, healthcheck: false, ...extra });
+
+  it('nimmt 60 genaue Domains und 58 Wildcards, je in ihrer Zeile', () => {
+    expect(check([...names(60), ...names(58, '*.w')])).toBeNull();
+    expect(de(check(names(61)))).toContain('passen 60');
+    expect(de(check(names(59, '*.w')))).toContain('passen 58');
+  });
+
+  it('zählt gesperrte Domains und Benutzer genauso', () => {
+    const locked = { allowedIps: ['10.0.0.0/8'], lockedDomains: names(61) };
+    expect(de(check(['*.viele.example'], locked))).toContain('passen 60');
+    const users = (count: number) => ({
+      lockedDomains: ['a.example'],
+      userLock: { users: Array.from({ length: count }, (_, i) => `u${i}`), key: 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=' },
+    });
+    expect(check(['a.example'], users(41))).toBeNull();
+    expect(de(check(['a.example'], users(42)))).toContain('passen 41');
+  });
+});
+
+describe('isValidDomain', () => {
+  it('kennt Endungen in Punycode', () => {
+    expect(isValidDomain('beispiel.xn--vermgensberatung-pwb')).toBe(true);
+    expect(isValidDomain('*.xn--e1afmkfd.xn--p1ai')).toBe(true);
+    expect(isValidDomain('a.xn--')).toBe(false);
+    expect(isValidDomain('10.0.0.1')).toBe(false);
+  });
+});
+
+describe('Ein Ziel mit genauer Domain und eigener Wildcard', () => {
+  it('steht vor der Wildcard, die seine genaue Domain träfe, egal wie lang die eigene ist', () => {
+    const target = (id: string, domains: string[]) => ({ ...INPUT, id, domains, healthcheck: false });
+    const text = addService(
+      addService(CONFIG, target('wild', ['*.a.example'])),
+      target('neu', ['www.a.example', '*.b.example'])
+    );
+    expect(parseHaproxyConfig(text).find((s) => s.id === 'neu')?.shadowedBy).toBeNull();
+    expect(parseHaproxyConfig(text).find((s) => s.id === 'wild')?.shadowedBy).toBeNull();
   });
 });

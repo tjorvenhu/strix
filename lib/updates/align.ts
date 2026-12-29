@@ -4,7 +4,7 @@
  * Läuft kurz nach jedem Start, also auch gleich nach einem Update von Strix,
  * und täglich zur Uhrzeit der Updates (dann holt es nach, was beim Start
  * scheiterte, etwa weil die Registry nicht antwortete). Jeder Tausch ist ein
- * gewöhnlicher Update-Lauf mit seinen Schritten (`startUpdate`), HAProxy also
+ * gewöhnlicher Update-Lauf mit seinen Schritten (`startUpdateWhenFree`), HAProxy also
  * erst nach `haproxy -c` mit dem neuen Abbild und mit Rückweg.
  *
  * Was neuer ist als mitgeliefert oder aus einem eigenen Abbild stammt, bleibt
@@ -14,7 +14,7 @@
 import { getDocument } from '../db';
 import { COLLECTIONS, type UpdateRun } from '../types';
 import { checkUpdatesAfterNow } from './check';
-import { startUpdate, type UpdateActor } from './apply';
+import { startUpdateWhenFree, type UpdateActor } from './apply';
 import { BUNDLED_COMPONENTS } from './bundle';
 import { BUNDLE_TRIGGER } from './plan';
 
@@ -48,7 +48,7 @@ export function alignBundled(log: (line: string) => void = () => undefined): Pro
         if (state?.relation !== 'differs') continue;
         log(`${component}: ${state.currentVersion ?? '?'} → ${state.target ?? '?'}`);
         try {
-          const run = await startUpdate(component, bundleActor());
+          const run = await startUpdateWhenFree(component, bundleActor());
           await waitForUpdateRun(run.$id);
         } catch (err) {
           log(`${component} nicht angeglichen: ${err instanceof Error ? err.message : String(err)}`);

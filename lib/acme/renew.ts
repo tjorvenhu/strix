@@ -10,14 +10,21 @@
 import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { HAPROXY_CERT_DIR, HAPROXY_CFG } from '../haproxy/config';
+import { HAPROXY_CERT_DIR, HAPROXY_CFG, isWildcardDomain, parseHaproxyConfig } from '../haproxy/config';
 import { trialPorts } from '../haproxy/trial-ports';
 import { pemFileName } from '../haproxy/certs';
 import { hookWaits, DEFAULT_DNS_WAIT } from '../haproxy/challenge';
 import { deployRenewed } from '../haproxy/provision';
 import { localServer } from '../helpers';
 import { issueCertificate } from './index';
-import { certificateBundle, listCertificates, renewalDue, type StoredCertificate } from './store';
+import {
+  certificateBundle,
+  certificateLifetime,
+  listCertificates,
+  newestCertificates,
+  renewalDue,
+  type StoredCertificate,
+} from './store';
 
 /** Ob HAProxy unter diesem Namen ein anderes Zertifikat lädt als das zuletzt ausgestellte. */
 function outdatedInPlace(cert: StoredCertificate): boolean {
@@ -43,21 +50,72 @@ function onTrial(): boolean {
   }
 }
 
-export async function renewCertificates(): Promise<{ ok: boolean; output: string }> {
+/** Bis zu dieser Laufzeit reicht eine Prüfung am Tag nicht: ein eigener ACME-Server stellt oft für 24 Stunden aus. */
+const SHORT_LIVED_MS = 4 * 24 * 60 * 60 * 1000;
+
+function shortLived(cert: StoredCertificate): boolean {
+  const lifetime = certificateLifetime(cert);
+  return lifetime !== null && lifetime <= SHORT_LIVED_MS;
+}
+
+/** Ob ein kurz gültiges Zertifikat fällig ist. Gefragt wird stündlich, ohne etwas zu beantragen. */
+export function shortLivedDue(): boolean {
+  return listCertificates().some((cert) => shortLived(cert) && renewalDue(cert));
+}
+
+/**
+ * Die Namen ohne die zusätzlichen, die kein Ziel mehr nennt. `null`: es fiele keiner weg. Der
+ * erste bleibt immer, nach ihm heißt das Zertifikat, und eine Wildcard ist oft auf Vorrat da.
+ */
+function stillUsed(domains: readonly string[]): string[] | null {
+  let used: Set<string>;
+  try {
+    const services = parseHaproxyConfig(fs.readFileSync(/*turbopackIgnore: true*/ HAPROXY_CFG, 'utf8'));
+    used = new Set(services.flatMap((service) => service.domains.map((domain) => domain.toLowerCase())));
+  } catch {
+    return null;
+  }
+  const kept = domains.filter((domain, index) => index === 0 || isWildcardDomain(domain) || used.has(domain.toLowerCase()));
+  return kept.length < domains.length ? kept : null;
+}
+
+// Der tägliche und der stündliche Lauf können sich treffen: dann einer nach dem anderen.
+type Renewal = { ok: boolean; output: string };
+const g = globalThis as typeof globalThis & { __strixRenewal?: Promise<unknown> };
+
+/** `onlyShort`: nur kurz gültige, für den stündlichen Lauf. */
+export function renewCertificates(onlyShort = false): Promise<Renewal> {
+  const run = (g.__strixRenewal ?? Promise.resolve()).then(() => renew(onlyShort));
+  g.__strixRenewal = run.catch(() => undefined);
+  return run;
+}
+
+async function renew(onlyShort: boolean): Promise<Renewal> {
   if (onTrial()) return { ok: true, output: 'HAProxy läuft zur Probe auf anderen Ports. Erneuert wird erst danach.' };
   const lines: string[] = [];
   const renewed: string[] = [];
   let failed = false;
+  const newest = newestCertificates();
   for (const cert of listCertificates()) {
+    if (onlyShort && !shortLived(cert)) continue;
     if (!renewalDue(cert)) {
       // Neulich erneuert, aber HAProxy nahm es nicht an: noch ein Versuch.
-      if (outdatedInPlace(cert)) renewed.push(cert.mainDomain);
+      if (newest.get(cert.mainDomain.toLowerCase())?.dir === cert.dir && outdatedInPlace(cert)) renewed.push(cert.mainDomain);
       continue;
     }
     const { mainDomain, domains, server, hook, keyLength } = cert;
     const wait = cert.wait ?? (hook && hookWaits(hook) ? DEFAULT_DNS_WAIT : null);
+    const issue = (names: string[]) =>
+      issueCertificate({ domains: names, server, hook, wait, keyLength: keyLength ?? undefined }, (line) => lines.push(line));
     try {
-      await issueCertificate({ domains, server, hook, wait, keyLength: keyLength ?? undefined }, (line) => lines.push(line));
+      await issue(domains).catch(async (err: unknown) => {
+        // Ein Name, den kein Ziel mehr trägt, hat oft keinen DNS-Eintrag mehr. An ihm sollen die übrigen nicht scheitern.
+        const names = stillUsed(domains);
+        if (!names) throw err;
+        lines.push(`${mainDomain}: ${err instanceof Error ? err.message : err}`);
+        lines.push(`${mainDomain}: noch ein Versuch ohne ${domains.filter((domain) => !names.includes(domain)).join(', ')}`);
+        await issue(names);
+      });
       renewed.push(mainDomain);
       lines.push(`${mainDomain}: erneuert`);
     } catch (err) {

@@ -28,7 +28,7 @@ import TargetSummary from '@/components/reverse-proxy/TargetSummary';
 import TargetTable from '@/components/reverse-proxy/TargetTable';
 import TrialNotice from '@/components/reverse-proxy/TrialNotice';
 import {
-  scopePageFor, scopePages, servicesInScope, streamsInScope, unmanagedCount, visibleGroups, type ProxyRow, type ScopePage,
+  scopePageFor, servicesInScope, streamsInScope, unmanagedCount, visibleGroups, writableGroups, type ProxyRow, type ScopePage,
 } from '@/components/reverse-proxy/types';
 import { useTargetActions } from '@/components/reverse-proxy/useTargetActions';
 import { startRun } from '@/components/runs/runs';
@@ -49,7 +49,7 @@ import { Overlay } from '@/ui/tool/Overlay';
  *
  * Eine Gruppe ist ein Filter und keine eigene Seite: sie steht in der Adresse (`?gruppe=`), damit
  * Neuladen, Zurück und Lesezeichen sie behalten. Von Gruppen ist erst die Rede, wenn jemand eine
- * angelegt hat (`visibleGroups`). Die erste legt `NewTargetButton` mit dem ersten Ziel an.
+ * angelegt hat (`visibleGroups`). Die erste legt „Ziel anlegen“ mit an (`useTargetActions`).
  *
  * Gelesen wird bei jedem Aufruf direkt aus `/etc/haproxy/haproxy.cfg`; es gibt
  * keine Collection dahinter, siehe docs/reverse-proxy.md.
@@ -222,14 +222,13 @@ function TargetsView() {
     if (!url.searchParams.has('neu') || wanted.current) return;
     wanted.current = true;
     window.history.replaceState(window.history.state, '', url.pathname);
-    const open = scopePages(proxies).filter((page) => !page.surface);
+    const open = writableGroups(proxies);
     if (open.length > 0) actions.create(open[0].scope);
   }, [loading, proxies, actions]);
 
   usePolling(() => load(true), POLL_MS);
   usePolling(loadTraffic, TRAFFIC_POLL_MS);
 
-  const pages = scopePages(proxies);
   const groups = visibleGroups(proxies);
   /** Zwischen Gruppen wählen lässt sich erst, wenn es mehrere gibt. */
   const selectable = groups.length > 1;
@@ -442,16 +441,14 @@ function TargetsView() {
   const parted = groupings.includes(grouping) ? grouping : 'access';
   const sections = targetSections(rows, order, parted, groups);
 
-  /** Wo sich etwas anlegen lässt: in der Gruppe der Oberfläche legt niemand von Hand an. */
-  const writable = pages.filter((page) => !page.surface);
-  const createIn = group && !group.surface ? [group] : writable;
+  const createIn = group && !group.surface ? group : (writableGroups(proxies)[0] ?? null);
   const unmanaged = unmanagedCount(proxies);
   const placeholders = placeholderRuns(
     actions.pendingRuns,
     new Set(proxies.flatMap((proxy) => [...proxy.services, ...proxy.streams].map((entry) => entry.id)))
   );
   const ready = !loading && proxies.length > 0;
-  const newTarget = <NewTargetButton groups={createIn} onCreate={actions.create} onGroupCreated={() => load(true)} />;
+  const newTarget = <NewTargetButton busy={actions.preparing} onClick={() => actions.create(createIn?.scope ?? null)} />;
 
   function showAll() {
     setQuery('');

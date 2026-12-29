@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { exceptionPath, groupRejections, patternMatch, rejectionOf, summariseRejections, type RejectionContext } from '@/lib/haproxy/rejections';
-import { rejectionsCommand } from '@/lib/haproxy/rejections-read';
+import { parseCoverage, rejectionsCommand } from '@/lib/haproxy/rejections-read';
 import { parseLogLine, type RequestEntry } from '@/lib/haproxy/log-view';
 
 /** Warum HAProxy eine Anfrage abwies, aus der Logzeile und den Einstellungen. Die Zeilen sind die eines echten HAProxy. */
@@ -13,6 +13,8 @@ const CONTEXT: RejectionContext = {
   protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['XK'], rateLimit: null },
   adminOnly: true,
   bot: true,
+  probesLogged: false,
+  lists: false,
   passwordTargets: new Set(['geheim']),
   countryOf: (ip) => (ip === '192.0.2.9' ? 'XK' : 'DE'),
 };
@@ -61,6 +63,16 @@ describe('Der Grund', () => {
     expect(kind({ status: 200, end: '----', target: 'app/srv1', mark: '{muster}' })).toBeNull();
   });
 
+  it('gibt einem nur gemeldeten Muster nicht die Schuld', () => {
+    const denied = { status: 403, end: 'PR--', mark: '{muster}', path: '/.env' };
+    const logged = { ...CONTEXT, probesLogged: true };
+    expect(kind(denied, logged)).toBe('admin-only');
+    expect(kind(denied, { ...logged, adminOnly: false })).toBe('proxy');
+    // Der Vermerk überschreibt den der Sperrliste: beides kann es gewesen sein.
+    expect(kind(denied, { ...logged, lists: true })).toBe('proxy');
+    expect(kind(denied, { ...logged, lists: true, adminOnly: false })).toBe('list');
+  });
+
   it('nennt das Stück, das ein Muster traf', () => {
     expect(patternMatch('/backup/.env?x=1')).toBe('/.env');
     expect(patternMatch('/suche?q=1%20UNION%20SELECT%20x')).toMatch(/union select/i);
@@ -93,6 +105,15 @@ describe('Die Liste', () => {
 });
 
 describe('Die Zahlen der Übersicht', () => {
+  it('sagt nur dann „vollständig“, wenn das Log so weit reicht', () => {
+    const from = Date.parse('2026-12-22T10:00:00Z');
+    expect(parseCoverage('2026-12-22T09:00:00Z 7 4', from)).toEqual({ since: '2026-12-22T10:00:00.000Z', complete: true, scanned: 7, truncated: false });
+    expect(parseCoverage('2026-12-22T12:00:00Z 5 3', from)).toMatchObject({ since: '2026-12-22T12:00:00.000Z', complete: false });
+    // Ohne Log (fehlend oder leer) ist unbekannt, wer abgewiesen wurde.
+    expect(parseCoverage(' 0 0', from)).toMatchObject({ complete: false, scanned: 0 });
+    expect(parseCoverage('', from)).toMatchObject({ complete: false, scanned: 0 });
+  });
+
   it('rechnet Summe, Adressen, Gründe und Verlauf aus denselben Zeilen', () => {
     const from = Date.parse('2026-12-22T13:00:00Z');
     const summary = summariseRejections(

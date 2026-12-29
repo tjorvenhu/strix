@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, ShieldCheck, ShieldOff } from 'lucide-react';
+import { ChevronRight, FileX, ShieldCheck, ShieldOff } from 'lucide-react';
 import CountryFlag from '@/components/CountryFlag';
 import ErrorNote from '@/components/ErrorNote';
 import { SkeletonRows } from '@/components/Skeleton';
@@ -40,6 +40,21 @@ export default function DefenseSection() {
         ) : (
           <SkeletonRows count={2} />
         )}
+      </div>
+    );
+  }
+
+  if (data.active && data.scanned === 0) {
+    return (
+      <div className="card defense-calm">
+        <FileX size={20} strokeWidth={1.5} />
+        <div>
+          <strong>{t('Es gibt kein Log zum Auswerten')}</strong>
+          <span>{t('Im Log von HAProxy steht noch keine Zeile. Ob jemand abgewiesen wurde, ist deshalb unbekannt.')}</span>
+        </div>
+        <Link className="btn btn-secondary btn-sm" href="/reverse-proxy/logs?ansicht=haproxy">
+          {t('Zum Log')}
+        </Link>
       </div>
     );
   }

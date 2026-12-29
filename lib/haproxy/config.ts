@@ -570,11 +570,14 @@ export function routeAclFor(id: string, name: string): string {
 }
 
 const SERVICE_ID = /^[a-z0-9][a-z0-9_]*$/;
-const DOMAIN = /^([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/;
+/** Die letzte Stelle auch als Punycode: `.vermögensberatung` heißt in der Datei `.xn--vermgensberatung-pwb`. */
+const DOMAIN = /^([A-Za-z0-9-]+\.)+([A-Za-z]{2,}|xn--[a-z0-9-]*[a-z0-9])$/i;
 const BACKEND_NAME = /^[A-Za-z0-9_.-]+$/;
 const BACKEND_TARGET = /^[A-Za-z0-9.-]+:[0-9]{1,5}$/;
-/** Ein Pfad, wie `path_beg` ihn vergleicht: ab dem Anfang, ohne Leerzeichen. */
-const ROUTE_PATH = /^\/\S*$/;
+/** Ein Pfad, wie `path_beg` ihn vergleicht: ab dem Anfang, ohne Leerzeichen. Ohne `#`, denn
+ *  dort beginnt in HAProxy ein Kommentar: aus `/#/admin` würde `/`, und die Regel nähme die
+ *  ganze Domain. */
+const ROUTE_PATH = /^\/[^\s#"'\\]*$/;
 
 export function isValidServiceId(id: string): boolean {
   return SERVICE_ID.test(id);
@@ -649,6 +652,14 @@ export function suggestRouteName(path: string, taken: ReadonlySet<string>): stri
 
 export function isValidRouteName(name: string): boolean {
   return SERVICE_ID.test(name);
+}
+
+/**
+ * Wie viele Wörter eine Zeile zu lang ist. HAProxy liest höchstens 64 und lehnt eine längere
+ * als Fehler ab, und das fiele erst auf, wenn das Zertifikat schon beantragt ist.
+ */
+export function wordsOverLimit(line: string): number {
+  return Math.max(0, line.trim().split(/\s+/).length - 64);
 }
 
 export function isValidRoutePath(path: string): boolean {
@@ -1409,6 +1420,20 @@ export function validateNewService(input: CreateServiceInput): Message | null {
   return validateService(input, input.id !== '');
 }
 
+/** Genaue Domains und Wildcards stehen in je einer ACL-Zeile (`hostAclLines`), jede hat ihre eigene Grenze. */
+function validateDomainCount(domains: string[]): Message | null {
+  for (const list of [domains.filter((d) => !isWildcardDomain(d)), domains.filter(isWildcardDomain)]) {
+    const over = hostAclLines('acl', list).reduce((sum, line) => sum + wordsOverLimit(line), 0);
+    if (over > 0) {
+      return msg('Zu viele Domains in einem Ziel: {count}. In eine Zeile von HAProxy passen {max}. Legen Sie für die übrigen ein zweites Ziel an.', {
+        count: list.length,
+        max: list.length - over,
+      });
+    }
+  }
+  return null;
+}
+
 function validateService(input: CreateServiceInput, idGiven: boolean): Message | null {
   // Nur die Form. OB es den Bereich gibt, weiß erst `addService` — dort liegt
   // die Konfiguration vor, und sie ist die einzige Wahrheit darüber.
@@ -1451,7 +1476,8 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     if (seenDomains.has(key)) return msg('Die Domain {domain} steht doppelt in der Liste.', { domain });
     seenDomains.add(key);
   }
-
+  const tooManyDomains = validateDomainCount(input.domains);
+  if (tooManyDomains) return tooManyDomains;
 
   /* Weiterleitung oder Backend, nie beides. Beides nebeneinander wäre ein
    * Backend, dessen `server`-Zeilen nie zum Zug kommen — die Datei sähe richtig
@@ -1505,6 +1531,9 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
   // Sperre stünde wirkungslos in der Datei.
   const seenLocked = new Set<string>();
   for (const domain of input.lockedDomains) {
+    // Zuerst die Form: unter einer Wildcard gehört alles dazu, was richtig endet, auch
+    // `https://intern.kunde.example`. Als ACL träfe das nie, und die Adresse stünde offen.
+    if (!isValidDomain(domain)) return msg('Ungültiger Domainname: {domain}', { domain });
     // „Gehört dazu" heißt bei einer Wildcard mehr als „steht in der Liste":
     // ein Dienst auf `*.kunde.example` bedient `intern.kunde.example`, und genau die
     // einzeln zu sperren ist der Fall, für den es Wildcards gibt.
@@ -1516,6 +1545,8 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     }
     seenLocked.add(domain.toLowerCase());
   }
+  const tooManyLocked = validateDomainCount(input.lockedDomains);
+  if (tooManyLocked) return tooManyLocked;
 
   if (input.passwordLock !== null) {
     // Das Passwort gehört zur Sperre und nicht daneben: ohne gesperrte Domain
@@ -1543,6 +1574,14 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     }
     if (input.userLock.users.length === 0) return msg('Wählen Sie mindestens einen Benutzer aus.');
     if (!input.userLock.users.every(isUserId)) return msg('Die Angaben zu den Benutzern haben nicht die erwartete Form.');
+    const { users, key } = input.userLock;
+    const over = Math.max(...userLockRules(input.id, 'acl', users, key).map(wordsOverLimit));
+    if (over > 0) {
+      return msg('Zu viele Benutzer an einem Ziel: {count}. In eine Zeile von HAProxy passen {max}.', {
+        count: users.length,
+        max: users.length - over,
+      });
+    }
   }
 
   // Fehlt die Liste, weiß erst `addService`, ob der Eintrag schon eine hat.
@@ -1569,7 +1608,7 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     for (const path of route.paths) {
       if (!isValidRoutePath(path)) {
         return msg(
-          'Ungültiger Pfad in „{name}": {path}. Er muss mit / beginnen und darf kein Leerzeichen enthalten.',
+          'Ungültiger Pfad in „{name}": {path}. Er muss mit / beginnen und darf weder Leerzeichen noch #, Anführungszeichen oder \\ enthalten.',
           { name, path }
         );
       }
@@ -1577,6 +1616,14 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
       // HAProxy die erste passende Weiche nimmt.
       if (seenPaths.has(path)) return msg('Der Pfad {path} steht in zwei Regeln.', { path });
       seenPaths.add(path);
+    }
+    const over = wordsOverLimit(`acl name path_beg ${route.paths.join(' ')}`);
+    if (over > 0) {
+      return msg('Zu viele Pfade in „{name}": {count}. In eine Zeile von HAProxy passen {max}.', {
+        name,
+        count: route.paths.length,
+        max: route.paths.length - over,
+      });
     }
 
     if (!isBackendTls(route.backendTls)) {
@@ -1726,7 +1773,13 @@ const REDIRECT_RULE = /^http-request\s+redirect\s+(location|prefix)\s+(\S+)\s+co
 function parseRedirectLine(line: string): RedirectTarget | null {
   const match = REDIRECT_RULE.exec(line);
   if (!match) return null;
-  return { to: match[2], keepPath: match[1] === 'prefix', permanent: match[3] === '301' };
+  return { to: match[2].replace(/%%/g, '%'), keepPath: match[1] === 'prefix', permanent: match[3] === '301' };
+}
+
+/** Ein einzelnes `%` ohne Hexziffern dahinter ist von Hand geschrieben und ein Ausdruck
+ *  (`%[path]`). Neu geschrieben stünde dort der Text. */
+function redirectHasExpression(line: string): boolean {
+  return /%(?![0-9A-Fa-f]{2})/.test(line.replace(/%%/g, ''));
 }
 
 /** Die Host-ACL in der Form, die `hostAclLines` schreibt — einmal für die
@@ -2125,8 +2178,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
         // Zwei Weiterleitungen in einem Backend: die zweite erreicht HAProxy
         // nie, und das Formular hat kein Feld dafür. Gelesen wird sie, neu
         // geschrieben nicht.
-        if (entry.redirect) entry.extras.push(line);
-        else entry.redirect = redirect;
+        if (entry.redirect || redirectHasExpression(line)) entry.extras.push(line);
+        entry.redirect ??= redirect;
         return;
       }
 
@@ -2278,9 +2331,11 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
      * Bis 0.11 zeigte die Regel auf eine gemeinsame Liste (`FORMER_ADMIN_ACL`).
      * So eine Datei wird gelesen, als stünden deren Adressen an jedem Ziel. */
     const lockAcl = lockAclFor(id);
-    const ownRules = requestRules.filter(
-      (r) => r.conditions.includes(aclName) || r.conditions.includes(lockAcl)
-    );
+    // Mit den verneinten: `… if { path_beg /admin } !host_<id>` schützt alle anderen Domains,
+    // und `removeService` nimmt jede Regel mit, die eine dieser ACLs nennt.
+    const ownAcls = [aclName, lockAcl, allowAclFor(id), passAclFor(id), ...routes.map((route) => route.aclName)];
+    const ownRules = requestRules.filter((r) => r.conditions.some((c) => ownAcls.includes(c.replace(/^!/, ''))));
+    const guardsOthers = ownRules.some((r) => !r.conditions.some((c) => ownAcls.includes(c)));
     const allowAcl =
       sourceAcls.has(allowAclFor(id)) ||
       !ownRules.some((r) => [aclName, lockAcl].some((acl) => r.text === lockRuleFor(acl, FORMER_ADMIN_ACL)))
@@ -2446,6 +2501,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       (backendUses.get(id) ?? 0) === 1 &&
       backend !== undefined &&
       backendScope(backend.index) !== null &&
+      // Eine Regel, die dieses Ziel nur ausnimmt, gilt für die anderen und ginge mit.
+      !guardsOthers &&
       // Eine fremde Weiche auf dieser ACL: siehe oben, das Löschen risse sie mit.
       routes.length ===
         useBackends.filter((u) => u !== use && u.backend !== ACCESS_BACKEND && u.conditions.includes(aclName)).length;
@@ -2700,10 +2757,15 @@ function addonBlock(addons: ServiceAddons): string[] {
  * Code steht am Ende und nicht als Vorgabe des Schlüsselworts: HAProxys eigene
  * Vorgabe ist 302, aber sie hinzuschreiben kostet nichts und macht die Datei
  * beim Nachsehen von Hand eindeutig.
+ *
+ * Die Adresse ist für HAProxy ein Log-Format: ein einzelnes `%` (`/a%20b`) lehnt es ab, wörtlich
+ * heißt es `%%`. Und `prefix` hängt den Pfad samt seinem `/` an, mit einem `/` am Ende der
+ * Adresse stünden zwei da.
  */
 export function redirectLine(redirect: RedirectTarget): string {
   const kind = redirect.keepPath ? 'prefix' : 'location';
-  return `http-request redirect ${kind} ${redirect.to} code ${redirect.permanent ? '301' : '302'}`;
+  const to = (redirect.keepPath ? redirect.to.replace(/\/+$/, '') : redirect.to).replace(/%/g, '%%');
+  return `http-request redirect ${kind} ${to} code ${redirect.permanent ? '301' : '302'}`;
 }
 
 export function renderBackendBlock(input: CreateServiceInput): string[] {
@@ -3440,8 +3502,7 @@ export const RATE_LIMIT_DEFAULT: RateLimit = { requests: 300, period: '10s' };
  *  Zeitraums, damit die Rate über den ganzen Zeitraum gezählt wird. */
 const RATE_EXPIRE: Record<RatePeriod, string> = { '10s': '20s', '1m': '2m', '10m': '20m' };
 
-/** HAProxy liest höchstens 64 Wörter je Zeile und schneidet den Rest mit einer
- *  Warnung ab. Lange Listen gehen deshalb auf mehrere Zeilen mit demselben
+/** HAProxy liest höchstens 64 Wörter je Zeile und lehnt eine längere ab. Lange Listen gehen deshalb auf mehrere Zeilen mit demselben
  *  ACL-Namen, die HAProxy verodert. */
 const ACL_VALUES_PER_LINE = 40;
 
@@ -3712,7 +3773,19 @@ export function syncShield(
   const current = known ?? (options.paused || (options.settings && options.replace === true) ? guessShield(text) : null);
   const targets = usesBotLine(text);
   if (current === null) {
-    if (!options.settings) return text;
+    if (!options.settings) {
+      // Ohne die Rechnung im Frontend käme an einem Ziel mit Bot-Prüfung niemand mehr durch,
+      // und `haproxy -c` sähe daran nichts Falsches.
+      if (targets && !text.split('\n').some((line) => clean(line).startsWith('http-request set-var(txn.strix_bot_ok)'))) {
+        throw new HaproxyConfigError(
+          msg(
+            'Ein Ziel verlangt die Bot-Prüfung, aber der Block "{marker}" in {file} ist von Hand geändert und enthält sie nicht. An diesem Ziel käme niemand mehr durch. Wählen Sie unter „Schutzregeln“ „Neu schreiben“, oder schalten Sie die Bot-Prüfung am Ziel aus.',
+            { marker: SHIELD_MARKER, file: HAPROXY_CFG }
+          )
+        );
+      }
+      return text;
+    }
     throw new HaproxyConfigError(
       msg(
         'Der Block "{marker}" in {file} steht nicht so da, wie Strix ihn schreibt. Er wird deshalb nicht überschrieben. Erst in der Datei auf den Stand von Strix bringen oder entfernen.',
@@ -4109,7 +4182,9 @@ export function compareServiceOrder(a: string[], b: string[]): number {
 
 /**
  * Den Dienst-Block an die Stelle setzen, an der die Invariante hält: vor den
- * ersten Block, den er schlagen muss, sonst vor den END-Marker.
+ * ersten Block, den er schlagen muss, sonst vor den END-Marker. Schlagen muss er
+ * auch jeden, dessen Wildcard eine seiner Domains trifft: trägt er selbst eine,
+ * sagt deren Länge darüber nichts.
  */
 function insertServiceBlock(
   lines: string[],
@@ -4143,7 +4218,8 @@ function insertServiceBlock(
     if (resolve(index) !== scope) continue;
     const service = byId.get(auto[1]);
     if (!service) continue;
-    if (compareServiceOrder(domains, service.domains) >= 0) continue;
+    const covered = service.domains.some((p) => domains.some((d) => domainCovers(p, d)));
+    if (!covered && compareServiceOrder(domains, service.domains) >= 0) continue;
 
     // Vor die Leerzeile, mit der der gefundene Block anfängt — sonst stünden
     // zwei Leerzeilen vor dem neuen Eintrag und gar keine vor dem alten.
@@ -4822,9 +4898,12 @@ export function matchesSearch(service: HaproxyService, term: string): boolean {
 export function readServiceInput(body: unknown): CreateServiceInput {
   const raw = (body ?? {}) as Record<string, unknown>;
 
-  const domains = Array.isArray(raw.domains)
+  const given = Array.isArray(raw.domains)
     ? raw.domains.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
     : [];
+  // Genaue zuerst, so schreibt und liest sie `hostAclLines`. Sonst wäre nach dem Schreiben eine
+  // andere die Hauptdomain als die, für die Zertifikat und `check-sni` entstanden sind.
+  const domains = [...given.filter((d) => !isWildcardDomain(d)), ...given.filter(isWildcardDomain)];
 
   const servers = readServers(raw.servers);
 

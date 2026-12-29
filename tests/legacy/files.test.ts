@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -128,5 +129,57 @@ describe('Sicherungen und Schlüssel von vor der Umbenennung', () => {
     expect(isPairingKey(`hapmsync_${'x'.repeat(43)}`)).toBe(true);
     expect(isPairingKey(`tytosync_${'x'.repeat(43)}`)).toBe(true);
     expect(isPairingKey(`fremdsync_${'x'.repeat(43)}`)).toBe(false);
+  });
+});
+
+/** `migrate_volumes` aus install.sh, mit einem `docker`, das Ordner statt Volumes kopiert. */
+describe('Umzug aus den Volumes', { timeout: 20_000 }, () => {
+  const source = fs.readFileSync('install.sh', 'utf8').replaceAll('\r\n', '\n');
+  const script = source.slice(source.indexOf('copy_volume() {'), source.indexOf('\nmigrate_volumes\n'));
+  const shell = (p: string) => (process.platform === 'win32' ? p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`) : p);
+
+  function migrate(failAt = '') {
+    return spawnSync(
+      'sh',
+      [
+        '-c',
+        `set -eu
+step() { :; }; note() { :; }; warn() { echo "$1"; }; show_log() { :; }; fail() { echo "$1"; exit 1; }
+docker() { [ -d "$VOLUMES/$3" ]; }
+${script}
+copy_volume() { cp -a "$VOLUMES/$1/." "$2/"; [ "$1" != "$FAIL_AT" ] || exit 9; }
+migrate_volumes`,
+      ],
+      { encoding: 'utf8', env: { ...process.env, STORAGE: shell(path.join(dir, 'data')), VOLUMES: shell(path.join(dir, 'volumes')), LOG: shell(path.join(dir, 'log')), FAIL_AT: failAt } }
+    );
+  }
+  const data = () => tree().filter((name) => name.startsWith('data/'));
+
+  beforeEach(() => {
+    put('volumes/hapm_data/secrets.json', '{}');
+    put('volumes/hapm_haproxy-etc/haproxy.cfg', 'global');
+    put('volumes/hapm_postgres-data/PG_VERSION', '17');
+    put('volumes/hapm_postgres-data/base/1', 'zeilen');
+    fs.mkdirSync(path.join(dir, 'data'));
+  });
+
+  it('legt alles an seinen Platz, der Nachbarordner ist danach weg', () => {
+    expect(migrate()).toMatchObject({ status: 0 });
+    expect(data()).toEqual(['data/haproxy/haproxy.cfg', 'data/postgres/PG_VERSION', 'data/postgres/base/1', 'data/strix/secrets.json']);
+  });
+
+  it('hält eine abgebrochene Kopie der Datenbank nicht für fertig und beginnt sie von vorn', () => {
+    expect(migrate('hapm_postgres-data').status).toBe(9);
+    expect(fs.existsSync(path.join(dir, 'data/postgres'))).toBe(false);
+    put('data/postgres.neu/halb', 'Rest');
+    expect(migrate()).toMatchObject({ status: 0 });
+    expect(data()).toEqual(['data/haproxy/haproxy.cfg', 'data/postgres/PG_VERSION', 'data/postgres/base/1', 'data/strix/secrets.json']);
+  });
+
+  it('legt beiseite, was unter dem Namen schon da war', () => {
+    put('data/haproxy/eigene.txt', 'von Hand');
+    expect(migrate().stdout).toContain('haproxy.alt');
+    expect(data()).toContain('data/haproxy.alt/eigene.txt');
+    expect(data()).toContain('data/haproxy/haproxy.cfg');
   });
 });

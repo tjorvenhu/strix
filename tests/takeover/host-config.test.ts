@@ -95,6 +95,15 @@ describe('adaptHostConfig', () => {
       const own = adapt(front('    http-request return status 200 content-type text/plain lf-string "%[path].x" if { path_beg /.well-known/acme-challenge/ }', '10.0.0.9:80'));
       expect(own.httpChallenge).toBe('elsewhere');
     });
+
+    it('beantwortet eine Umleitung auf HTTPS nicht, auch wenn sie die Prüfung selbst nennt', () => {
+      const path = '{ path_beg /.well-known/acme-challenge/ }';
+      for (const rule of [`redirect scheme https code 301 if !${path}`, `redirect location https://x.example/ if !${path}`, `deny if !${path}`]) {
+        const result = adapt(front(`    http-request ${rule}\n${RULE}`, '127.0.0.1:9080'));
+        expect(result.httpChallenge, rule).toBe('ready');
+        expect(result.text).toContain('server s 127.0.0.1:8888');
+      }
+    });
   });
 
   it('meldet ohne Archiv jede Datei, nicht nur die erste', () => {
