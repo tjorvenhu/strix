@@ -2,7 +2,7 @@
 title: "Strix lokal ansehen: echter Stack oder Dev-Server, Testkonto, Testdaten, TOTP, Assistent, bekannte rote Tests"
 summary: "Wann der echte Stack (docker-compose.dev.yml) und wann der Dev-Server reicht, wie man ohne Passwort, HAProxy, psql oder Handy an Konto, Ziele, Statistik, Assistent und zweiten Faktor kommt, und welche Tests unter Windows und macOS immer scheitern."
 tags: ["dev-umgebung","vorschau","tests","ablauf","stolperfalle"]
-updated: "2026-12-22T16:15:59.330Z"
+updated: "2026-12-29T19:55:57.562Z"
 ---
 
 # Strix lokal ansehen
@@ -57,6 +57,6 @@ Eine Client-Seite unter `app/(app)/` anlegen (nie committen), darin die echte Se
 
 ## Tests, die lokal rot sind
 
-- Windows: zwei Fälle `registerAccountScript` in `tests/acme-server.test.ts` (ein Pfad `C:\…` in `. "$0"`). Tests aus Git Bash starten, sonst fehlt die Bash.
+- Windows: Tests aus Git Bash starten, sonst fehlt die Bash.
 - macOS: Tests, die GNU-Werkzeuge brauchen (`tests/backup/*`, `tests/docker/put-file.test.ts`, `tests/haproxy/prune.test.ts`: `head -n -N`, GNU-tar).
 - Tests mit tar, gpg oder Bash laufen neben einem Docker-Build in die 5-Sekunden-Frist: nacheinander.
