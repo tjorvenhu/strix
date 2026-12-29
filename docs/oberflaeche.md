@@ -51,6 +51,8 @@ sie nur.
 - **Die Liste der Ziele** (`TargetTable.tsx`) zeigt je Ziel zwei Zeilen und rechts, was darüber lief.
   Der Zustand ist ein Punkt, ein Wort steht nur daneben, wenn etwas nicht stimmt: achtmal
   „Erreichbar" in Grün übertönt den einen Ausfall. Gestörtes steht immer oben, egal wonach sortiert ist.
+  Sortiert wird mit einem Klick auf den Spaltenkopf, ein zweiter dreht um. Gesperrte Ziele stehen von
+  Haus aus in einem eigenen Abschnitt (`targetSections`), auf Wunsch teilt die Liste nach Gruppe oder gar nicht.
   Eine Spalte, die in jeder Zeile dasselbe sagt, gibt es nicht.
 - **Volle Farbflächen tragen `--primary-fg`**, nie Weiß: im Dunkeln sind sie
   hell, und die Schrift darauf ist dunkel.

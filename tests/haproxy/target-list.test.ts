@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  countTargets, matchesQuery, matchesState, sortTargets, targetRows, targetSections, type TargetRow,
+  countTargets, matchesQuery, matchesState, nextOrder, sortTargets, targetRows, targetSections,
+  type TargetRow, type TargetSort,
 } from '@/components/reverse-proxy/targetList';
 import { scopePages, type ProxyRow } from '@/components/reverse-proxy/types';
 import { groupHref, targetHref } from '@/lib/haproxy/target-links';
@@ -44,6 +45,7 @@ function proxy(extra: object = {}): ProxyRow {
 }
 
 const ids = (rows: TargetRow[]) => rows.map((row) => row.id);
+const by = (sort: TargetSort) => ({ by: sort, reversed: false });
 
 describe('Zeilen der Liste „Ziele“', () => {
   it('lässt das Ziel der Oberfläche und alles außerhalb einer Gruppe weg', () => {
@@ -95,18 +97,37 @@ describe('Verkehr je Ziel', () => {
 
   it('stellt Gestörtes immer nach oben, dann das Größte, Unbekanntes ans Ende', () => {
     const rows = targetRows(proxy(), traffic);
-    expect(ids(sortTargets(rows, 'name')).slice(0, 4)).toEqual(['halb', 'kaputt', 'alt', 'app']);
-    expect(ids(sortTargets(rows, 'requests')).slice(0, 4)).toEqual(['halb', 'kaputt', 'app', 'blog']);
-    expect(ids(sortTargets(rows, 'errors')).slice(2, 4)).toEqual(['blog', 'app']);
-    expect(ids(sortTargets(rows, 'name')).at(-1)).toBe('tcp_22');
+    expect(ids(sortTargets(rows, by('name'))).slice(0, 4)).toEqual(['halb', 'kaputt', 'alt', 'app']);
+    expect(ids(sortTargets(rows, by('requests'))).slice(0, 4)).toEqual(['halb', 'kaputt', 'app', 'blog']);
+    expect(ids(sortTargets(rows, by('errors'))).slice(2, 4)).toEqual(['blog', 'app']);
+    expect(ids(sortTargets(rows, by('name'))).at(-1)).toBe('tcp_22');
   });
 
-  it('teilt nur bei der Sortierung nach Gruppe', () => {
+  it('dreht die Reihenfolge um, lässt Gestörtes aber oben und Unbekanntes unten', () => {
+    const rows = targetRows(proxy(), traffic);
+    const up = ids(sortTargets(rows, { by: 'requests', reversed: true }));
+    expect(up.slice(0, 4)).toEqual(['halb', 'kaputt', 'blog', 'app']);
+    expect(up.slice(4)).toEqual(ids(sortTargets(rows, by('requests'))).slice(4));
+    expect(nextOrder(by('name'), 'name')).toEqual({ by: 'name', reversed: true });
+    expect(nextOrder({ by: 'name', reversed: true }, 'requests')).toEqual(by('requests'));
+  });
+
+  it('stellt Gesperrtes in einen eigenen Abschnitt, Gestörtes darüber', () => {
+    const parts = (rows: TargetRow[]) => targetSections(rows, by('name'), 'access', []).map((part) => [part.title, ids(part.rows)]);
+    const rows = targetRows(proxy(), null);
+    expect(parts(rows)).toEqual([
+      ['Gestört', ['halb', 'kaputt']], ['Gesperrt', ['pause', 'tcp_22']], ['Offen', ['alt', 'app', 'blog', 'neu']],
+    ]);
+    // Ein Abschnitt allein braucht keine Überschrift.
+    expect(parts(rows.filter((row) => row.id === 'blog'))).toEqual([[null, ['blog']]]);
+  });
+
+  it('teilt auf Wunsch nach Gruppe', () => {
     const one = proxy();
     const rows = targetRows(one, traffic);
     const groups = scopePages([one]);
-    expect(targetSections(rows, 'name', groups)).toHaveLength(1);
-    expect(targetSections(rows, 'group', groups).map(({ group, rows: part }) => [group?.scope, part.length])).toEqual([['PUBLIC', 7], ['INTERN', 1]]);
+    expect(targetSections(rows, by('name'), 'none', groups)).toHaveLength(1);
+    expect(targetSections(rows, by('name'), 'group', groups).map((part) => [part.title, part.rows.length])).toEqual([['PUBLIC', 7], ['INTERN', 1]]);
   });
 });
 

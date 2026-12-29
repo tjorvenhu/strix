@@ -21,7 +21,8 @@ import { PendingCard } from '@/components/reverse-proxy/TargetCard';
 import TargetCards from '@/components/reverse-proxy/TargetCards';
 import { TARGET_KIND_LABELS, TARGET_KINDS, type TargetKind } from '@/components/reverse-proxy/TargetKindDialog';
 import {
-  countTargets, matchesQuery, matchesState, TARGET_SORTS, targetRows, targetSections, type StateFilter, type TargetSort,
+  countTargets, matchesQuery, matchesState, TARGET_GROUPINGS, TARGET_SORTS, targetRows, targetSections,
+  type StateFilter, type TargetGrouping, type TargetOrder, type TargetSort,
 } from '@/components/reverse-proxy/targetList';
 import TargetSummary from '@/components/reverse-proxy/TargetSummary';
 import TargetTable from '@/components/reverse-proxy/TargetTable';
@@ -60,6 +61,8 @@ const POLL_MS = 20_000;
 const TRAFFIC_POLL_MS = 60_000;
 
 const VIEW_KEY = 'strix.targets.view';
+const ORDER_KEY = 'strix.targets.order';
+const GROUPING_KEY = 'strix.targets.grouping';
 const NEW_GROUP = '+';
 
 const SORT_LABELS: Record<TargetSort, string> = {
@@ -67,8 +70,29 @@ const SORT_LABELS: Record<TargetSort, string> = {
   requests: msgid('Meiste Anfragen'),
   response: msgid('Langsamste zuerst'),
   errors: msgid('Meiste Fehler'),
-  group: msgid('Nach Gruppe'),
 };
+
+/** Andersherum sortiert, über den Kopf der Spalte: die Auswahl nennt dann, was wirklich gilt. */
+const REVERSED_LABELS: Record<TargetSort, string> = {
+  name: msgid('Nach Name, Z bis A'),
+  requests: msgid('Wenigste Anfragen'),
+  response: msgid('Schnellste zuerst'),
+  errors: msgid('Wenigste Fehler'),
+};
+
+const GROUPING_LABELS: Record<TargetGrouping, string> = {
+  access: msgid('Gesperrte getrennt'),
+  group: msgid('Nach Gruppe getrennt'),
+  none: msgid('Nicht getrennt'),
+};
+
+function remember(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Dann gilt die Wahl bis zum Neuladen.
+  }
+}
 
 interface ScopeRun {
   name: string;
@@ -109,7 +133,8 @@ function TargetsView() {
   const [query, setQuery] = useState('');
   const [state, setState] = useState<StateFilter>('all');
   const [kind, setKind] = useState<TargetKind | ''>('');
-  const [sort, setSort] = useState<TargetSort>('name');
+  const [order, setOrder] = useState<TargetOrder>({ by: 'name', reversed: false });
+  const [grouping, setGrouping] = useState<TargetGrouping>('access');
   const [view, setView] = useState<'list' | 'cards'>('list');
 
   /** Der Dialog für eine neue Gruppe. `null` heißt: zu. */
@@ -123,6 +148,10 @@ function TargetsView() {
   useEffect(() => {
     try {
       if (window.localStorage.getItem(VIEW_KEY) === 'cards') setView('cards');
+      const parted = window.localStorage.getItem(GROUPING_KEY) as TargetGrouping;
+      if (TARGET_GROUPINGS.includes(parted)) setGrouping(parted);
+      const [by, direction] = (window.localStorage.getItem(ORDER_KEY) ?? '').split(' ');
+      if (TARGET_SORTS.includes(by as TargetSort)) setOrder({ by: by as TargetSort, reversed: direction === 'reversed' });
     } catch {
       // Ohne Speicher gilt die Vorgabe.
     }
@@ -130,11 +159,17 @@ function TargetsView() {
 
   function pickView(next: 'list' | 'cards') {
     setView(next);
-    try {
-      window.localStorage.setItem(VIEW_KEY, next);
-    } catch {
-      // Dann gilt die Wahl bis zum Neuladen.
-    }
+    remember(VIEW_KEY, next);
+  }
+
+  function pickOrder(next: TargetOrder) {
+    setOrder(next);
+    remember(ORDER_KEY, `${next.by} ${next.reversed ? 'reversed' : ''}`.trim());
+  }
+
+  function pickGrouping(next: TargetGrouping) {
+    setGrouping(next);
+    remember(GROUPING_KEY, next);
   }
 
   // Stille Variante, sonst blitzt bei jedem Poll-Takt der Ladebildschirm auf.
@@ -403,9 +438,9 @@ function TargetsView() {
     (row) => (!group || row.scope.toUpperCase() === group.scope.toUpperCase()) && (!kindFilter || row.kind === kindFilter)
   );
   const rows = inView.filter((row) => matchesState(row, state) && matchesQuery(row, query));
-  const sorts = TARGET_SORTS.filter((entry) => entry !== 'group' || (selectable && !group));
-  const sorted = sorts.includes(sort) ? sort : 'name';
-  const sections = targetSections(rows, sorted, groups);
+  const groupings = TARGET_GROUPINGS.filter((entry) => entry !== 'group' || (selectable && !group));
+  const parted = groupings.includes(grouping) ? grouping : 'access';
+  const sections = targetSections(rows, order, parted, groups);
 
   /** Wo sich etwas anlegen lässt: in der Gruppe der Oberfläche legt niemand von Hand an. */
   const writable = pages.filter((page) => !page.surface);
@@ -558,9 +593,19 @@ function TargetsView() {
                 <div className="target-tools__end">
                   <div className="target-tools__pick">
                     <Select
-                      value={sorted}
-                      onChange={(next) => setSort(next as TargetSort)}
-                      options={sorts.map((entry) => ({ value: entry, label: t(SORT_LABELS[entry]) }))}
+                      value={parted}
+                      onChange={(next) => pickGrouping(next as TargetGrouping)}
+                      options={groupings.map((entry) => ({ value: entry, label: t(GROUPING_LABELS[entry]) }))}
+                    />
+                  </div>
+                  <div className="target-tools__pick">
+                    <Select
+                      value={order.by}
+                      onChange={(next) => pickOrder({ by: next as TargetSort, reversed: false })}
+                      options={TARGET_SORTS.map((entry) => ({
+                        value: entry,
+                        label: t((order.reversed && entry === order.by ? REVERSED_LABELS : SORT_LABELS)[entry]),
+                      }))}
                     />
                   </div>
                   <div className="segmented" role="group" aria-label={t('Ansicht')}>
@@ -610,7 +655,9 @@ function TargetsView() {
                 since={traffic?.since ?? null}
                 groups={groups}
                 actions={actions}
-                onGroup={selectable && !group && sorted !== 'group' ? (page) => showGroup(page.slug) : undefined}
+                order={order}
+                onOrder={pickOrder}
+                onGroup={selectable && !group && parted !== 'group' ? (page) => showGroup(page.slug) : undefined}
               />
             )
           ) : inView.length > 0 || (all.length > 0 && !group) ? (

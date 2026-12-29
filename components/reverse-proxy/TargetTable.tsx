@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment } from 'react';
-import { ArrowRight, CornerUpRight, Ellipsis, Loader2, Pause } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, CornerUpRight, Ellipsis, Loader2, Lock, Pause } from 'lucide-react';
 import { useT } from '@/lib/i18n/react';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { Badge, HEALTH_BADGES } from './TargetCard';
@@ -10,7 +10,7 @@ import { runForEntry } from './pendingRuns';
 import type { TargetActions } from './useTargetActions';
 import { ServiceMenu, StreamMenu } from './TargetMenu';
 import { ResponseCell, TrafficCell } from './TargetTraffic';
-import { isTrouble, type TargetRow, type TargetSection } from './targetList';
+import { isTrouble, nextOrder, type TargetOrder, type TargetRow, type TargetSection, type TargetSort } from './targetList';
 import type { ScopePage } from './types';
 
 const DOT = { success: 'is-success', warning: 'is-warning', danger: 'is-danger', neutral: '' } as const;
@@ -24,6 +24,28 @@ function StateMark({ row }: { row: TargetRow }) {
   return <span className={`target-mark target-dot ${DOT[tone]}`} role="img" aria-label={t(label)} data-tooltip={t(tooltip)} />;
 }
 
+/** Ein Spaltenkopf, der sortiert. Der Pfeil steht nur an der Spalte, nach der gerade sortiert ist. */
+function SortHead({ by, label, order, onOrder, className }: {
+  by: TargetSort;
+  label: string;
+  order: TargetOrder;
+  onOrder: (next: TargetOrder) => void;
+  className?: string;
+}) {
+  const active = order.by === by;
+  // Namen beginnen bei A, Zahlen bei der größten.
+  const ascending = (by === 'name') !== order.reversed;
+  const Arrow = ascending ? ArrowUp : ArrowDown;
+  return (
+    <th className={className} aria-sort={active ? (ascending ? 'ascending' : 'descending') : undefined}>
+      <button type="button" className={`target-sort${active ? ' is-active' : ''}`} onClick={() => onOrder(nextOrder(order, by))}>
+        {label}
+        <Arrow size={13} aria-hidden="true" />
+      </button>
+    </th>
+  );
+}
+
 /**
  * Die Ziele als Liste: links, was es ist und wohin es geht, rechts, was darüber lief.
  *
@@ -35,6 +57,8 @@ export default function TargetTable({
   since,
   groups,
   actions,
+  order,
+  onOrder,
   onGroup,
 }: {
   sections: TargetSection[];
@@ -42,6 +66,8 @@ export default function TargetTable({
   since: string | null;
   groups: ScopePage[];
   actions: TargetActions;
+  order: TargetOrder;
+  onOrder: (next: TargetOrder) => void;
   /** Zeigt nur diese Gruppe. Fehlt es, steht an keiner Zeile eine. */
   onGroup?: (group: ScopePage) => void;
 }) {
@@ -163,19 +189,20 @@ export default function TargetTable({
       <table className="table">
         <thead>
           <tr>
-            <th>{t('Ziel')}</th>
-            <th className="target-col-traffic">{t('Letzte 24 Stunden')}</th>
-            <th className="target-col-response">{t('Antwortzeit')}</th>
+            <SortHead by="name" label={t('Ziel')} order={order} onOrder={onOrder} />
+            <SortHead by="requests" label={t('Letzte 24 Stunden')} order={order} onOrder={onOrder} className="target-col-traffic" />
+            <SortHead by="response" label={t('Antwortzeit')} order={order} onOrder={onOrder} className="target-col-response" />
             <th className="target-col-menu" aria-label={t('Aktionen')} />
           </tr>
         </thead>
         <tbody>
-          {sections.map(({ group, rows }) => (
-            <Fragment key={group?.scope ?? ''}>
-              {(group || sections.length > 1) && (
-                <tr key={`group:${group?.scope ?? ''}`} className="target-section">
+          {sections.map(({ key, title, rows }) => (
+            <Fragment key={key}>
+              {title !== null && (
+                <tr className="target-section">
                   <th colSpan={4} scope="colgroup">
-                    {group?.title ?? t('Weitere')}
+                    {key === 'locked' && <Lock size={14} aria-hidden="true" />}
+                    {t(title)}
                     <small>{plural(rows.length, { one: '{count} Ziel', other: '{count} Ziele' })}</small>
                   </th>
                 </tr>

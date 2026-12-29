@@ -5,6 +5,7 @@
 
 import { routeBackendFor, serviceKind, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
+import { msgid } from '@/lib/i18n';
 import { trafficOf, type TargetTraffic, type TargetTrafficView } from '@/lib/haproxy/target-traffic';
 import type { TargetKind } from './TargetKindDialog';
 import { isSurface, type ProxyRow, type ScopePage } from './types';
@@ -26,14 +27,25 @@ export interface TargetRow {
   state: TargetState;
   /** Ob etwas davor steht, das Besucher aufhält: Sperre, Bot-Prüfung, Liste der Absender. */
   protected: boolean;
+  /** Ob nicht jeder hineindarf: gesperrt, ganz oder für einzelne Domains, oder nur für bestimmte Absender. */
+  locked: boolean;
   /** `null`: dazu gibt es keine Messung. */
   traffic: TargetTraffic | null;
 }
 
 export type StateFilter = 'all' | 'up' | 'trouble' | 'protected';
-export type TargetSort = 'name' | 'requests' | 'response' | 'errors' | 'group';
+export type TargetSort = 'name' | 'requests' | 'response' | 'errors';
+export const TARGET_SORTS: readonly TargetSort[] = ['name', 'requests', 'response', 'errors'];
 
-export const TARGET_SORTS: readonly TargetSort[] = ['name', 'requests', 'response', 'errors', 'group'];
+/** Wonach sortiert ist. `reversed`: andersherum als üblich, also Z vor A und das Kleinste zuerst. */
+export interface TargetOrder {
+  by: TargetSort;
+  reversed: boolean;
+}
+
+/** Wie die Liste geteilt ist: nach Zugriff, nach Gruppe oder gar nicht. */
+export type TargetGrouping = 'access' | 'group' | 'none';
+export const TARGET_GROUPINGS: readonly TargetGrouping[] = ['access', 'group', 'none'];
 
 export function isTrouble(row: Pick<TargetRow, 'state'>): boolean {
   return row.state === 'down' || row.state === 'partial';
@@ -65,6 +77,7 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
         : service.servers.map((server) => `${server.tls === 'off' ? 'http' : 'https'}://${server.target}`),
       state: service.redirect ? 'redirect' : service.paused ? 'paused' : (proxy.health[service.id] ?? 'unknown'),
       protected: guarded(service, proxy),
+      locked: service.lockedDomains.length > 0,
       traffic: measured([service.id, ...service.routes.map((route) => routeBackendFor(service.id, route.name))]),
     }));
   const streams = proxy.streams
@@ -81,6 +94,7 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
       destinations: stream.servers.map((server) => server.target),
       state: proxy.health[stream.id] ?? 'unknown',
       protected: stream.allowedSources.length > 0,
+      locked: stream.allowedSources.length > 0,
       traffic: measured([stream.id]),
     }));
   return [...services, ...streams];
@@ -138,38 +152,61 @@ function byName(a: TargetRow, b: TargetRow): number {
   return a.name.localeCompare(b.name, 'de');
 }
 
-const VALUE: Record<Exclude<TargetSort, 'name' | 'group'>, (row: TargetRow) => number | null> = {
+const VALUE: Record<Exclude<TargetSort, 'name'>, (row: TargetRow) => number | null> = {
   requests: (row) => row.traffic?.requests ?? null,
   response: (row) => row.traffic?.responseMs ?? null,
   errors: (row) => row.traffic?.errorShare ?? null,
 };
 
-/** Was gestört ist, steht immer oben. Danach das Größte zuerst, Unbekanntes am Ende. */
-export function sortTargets(rows: readonly TargetRow[], sort: TargetSort): TargetRow[] {
+/** Was gestört ist, steht immer oben, Unbekanntes immer am Ende, auch andersherum sortiert. */
+export function sortTargets(rows: readonly TargetRow[], { by, reversed }: TargetOrder): TargetRow[] {
+  const direction = reversed ? -1 : 1;
   return [...rows].sort((a, b) => {
     const trouble = Number(isTrouble(b)) - Number(isTrouble(a));
     if (trouble !== 0) return trouble;
-    if (sort !== 'name' && sort !== 'group') {
-      const difference = (VALUE[sort](b) ?? -1) - (VALUE[sort](a) ?? -1);
-      if (difference !== 0) return difference;
-    }
-    return byName(a, b);
+    if (by === 'name') return direction * byName(a, b);
+    const [left, right] = [VALUE[by](a), VALUE[by](b)];
+    if (left === null || right === null) return Number(left === null) - Number(right === null) || byName(a, b);
+    return direction * (right - left) || byName(a, b);
   });
 }
 
+/** Der nächste Zustand nach einem Klick auf einen Spaltenkopf: erst die übliche Richtung, dann umgekehrt. */
+export function nextOrder(order: TargetOrder, by: TargetSort): TargetOrder {
+  return { by, reversed: order.by === by && !order.reversed };
+}
+
 export interface TargetSection {
-  /** `null`: die Liste ist nicht nach Gruppen geteilt. */
-  group: ScopePage | null;
+  key: string;
+  /** Die Überschrift, eine Gruppe oder ein Text aus `ACCESS_SECTIONS`. `null`: die Liste ist nicht geteilt. */
+  title: string | null;
   rows: TargetRow[];
 }
 
-/** Sortiert und, bei „Gruppe“, je Gruppe unter ihrer Überschrift. */
-export function targetSections(rows: readonly TargetRow[], sort: TargetSort, groups: readonly ScopePage[]): TargetSection[] {
-  if (sort !== 'group') return [{ group: null, rows: sortTargets(rows, sort) }];
+/** Gestörtes bleibt auch geteilt ganz oben: ein Ausfall soll nicht unter „Offen“ verschwinden. */
+const ACCESS_SECTIONS: { key: string; title: string; test: (row: TargetRow) => boolean }[] = [
+  { key: 'trouble', title: msgid('Gestört'), test: isTrouble },
+  { key: 'locked', title: msgid('Gesperrt'), test: (row) => !isTrouble(row) && row.locked },
+  { key: 'open', title: msgid('Offen'), test: (row) => !isTrouble(row) && !row.locked },
+];
+
+/** Sortiert und geteilt. Leere Abschnitte fallen weg, und einer allein braucht keine Überschrift. */
+export function targetSections(
+  rows: readonly TargetRow[],
+  order: TargetOrder,
+  grouping: TargetGrouping,
+  groups: readonly ScopePage[]
+): TargetSection[] {
+  const whole: TargetSection[] = [{ key: 'all', title: null, rows: sortTargets(rows, order) }];
+  if (grouping === 'none') return whole;
   const inGroup = (row: TargetRow, group: ScopePage) => row.scope.toUpperCase() === group.scope.toUpperCase();
-  const rest = rows.filter((row) => !groups.some((group) => inGroup(row, group)));
-  return [
-    ...groups.map((group) => ({ group, rows: sortTargets(rows.filter((row) => inGroup(row, group)), sort) })),
-    { group: null, rows: sortTargets(rest, sort) },
-  ].filter((section) => section.rows.length > 0);
+  const parts =
+    grouping === 'access'
+      ? ACCESS_SECTIONS.map(({ key, title, test }) => ({ key, title, rows: rows.filter(test) }))
+      : [
+          ...groups.map((group) => ({ key: `group:${group.scope}`, title: group.title, rows: rows.filter((row) => inGroup(row, group)) })),
+          { key: 'rest', title: msgid('Weitere'), rows: rows.filter((row) => !groups.some((group) => inGroup(row, group))) },
+        ];
+  const filled = parts.filter((part) => part.rows.length > 0).map((part) => ({ ...part, rows: sortTargets(part.rows, order) }));
+  return filled.length > 1 ? filled : whole;
 }

@@ -231,6 +231,12 @@ button.target-name:hover { color: var(--accent); }
 :is(.target-traffic, .target-card__traffic) .is-warning { color: var(--warning-fg); }
 :is(.target-traffic, .target-card__traffic) .is-danger { color: var(--danger-fg); }
 .table .target-section th { height: 2.25rem; background: none; color: var(--text); font-size: 0.8125rem; font-weight: 600; }
+/* Der Spaltenkopf ist der Knopf zum Sortieren. Der Pfeil hält seinen Platz frei, damit nichts springt. */
+.target-sort { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+.target-sort:hover, .target-sort.is-active { color: var(--text); }
+.target-sort svg { flex-shrink: 0; visibility: hidden; }
+.target-sort.is-active svg { visibility: visible; }
+.target-section svg { margin-right: 0.375rem; vertical-align: -0.125rem; color: var(--warning); }
 .table .target-section:not(:first-child) th { padding-top: 0.875rem; }
 .target-section small { margin-left: 0.5rem; color: var(--text-tertiary); font-size: 0.75rem; font-weight: 500; }
 

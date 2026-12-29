@@ -53,12 +53,12 @@ export default function TargetCards({ sections, actions }: { sections: TargetSec
     );
   };
 
-  return sections.map(({ group, rows }) => (
-    <section key={group?.scope ?? ''} className="sys-block">
-      {(group || sections.length > 1) && (
+  return sections.map(({ key, title, rows }) => (
+    <section key={key} className="sys-block">
+      {title !== null && (
         <div className="section-header">
           <h2 className="section-title">
-            {group?.title ?? t('Weitere')}
+            {t(title)}
             <span className="section-count">{rows.length}</span>
           </h2>
         </div>
