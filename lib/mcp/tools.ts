@@ -375,10 +375,17 @@ const streamFields = {
     .array(z.string())
     .optional()
     .describe(
-      'IPs or CIDR ranges allowed to connect, e.g. ["10.0.0.0/8"]. EMPTY OR OMITTED MEANS: REACHABLE FROM EVERYWHERE. ' +
-        'On update, omitting it resets the list to empty; it is not inherited.'
+      'IPs or CIDR ranges allowed to connect, e.g. ["10.0.0.0/8"]. EMPTY, OR OMITTED ON CREATE, MEANS: REACHABLE FROM EVERYWHERE.'
     ),
 };
+
+/** Dieselben Felder beim Ändern: keines ist Pflicht, was fehlt, bleibt (`lib/haproxy/patch.ts`). */
+const servicePatch = z.object(serviceFields).partial().shape;
+const streamPatch = z.object(streamFields).partial().shape;
+const PATCH_RULE =
+  'Partial update: send only what should change. A field you omit keeps its current value, a field you send is set, ' +
+  'including null and []. Where a field description says "Omit: ...", that describes creation. ' +
+  'servers and routes replace the whole list, but an entry you name again keeps the parts you leave out. ';
 
 /** Ein Lauf, bis er fertig ist oder die Wartezeit um ist. */
 async function waitFor<T extends { status: string }>(read: () => Promise<T>, waitSeconds: number): Promise<T> {
@@ -496,16 +503,16 @@ export const TOOLS: ToolDefinition[] = [
     area: 'proxy',
     title: 'Update target',
     description:
-      'Replaces a target with a COMPLETE new definition. This is not a partial patch: every field you omit is reset ' +
-      '(servers, routes, headers, tunnel, healthcheck, backendTls, backendVerifyHost, lockedDomains). Always call get_service first, modify its result, and send all fields. ' +
-      'Exception: omitting passwordLock, lockUsers and allowedIps keeps the current lock. ' +
+      'Changes a target. ' + PATCH_RULE +
+      'Sending redirect turns a target into a redirect and drops servers, routes, headers and everything else a redirect cannot have; ' +
+      'sending servers turns a redirect back into a target. ' +
       'Domains removed from the list lose their DNS record if Strix created it. ' +
       'Refused when editable=false, and for the surface target when the Strix domain would be removed. ' +
       'Side effects: may change DNS records, may request a certificate, rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run.',
     input: {
       id: z.string().describe('CURRENT target ID.'),
       newId: z.string().optional().describe('Set only to rename the target (renames ACL and backend). Omit to keep the ID.'),
-      ...serviceFields,
+      ...servicePatch,
       passwordLock: z
         .literal('unchanged')
         .nullable()
@@ -607,13 +614,13 @@ export const TOOLS: ToolDefinition[] = [
     area: 'proxy',
     title: 'Update TCP forward',
     description:
-      'Replaces a TCP forward with a COMPLETE new definition. Omitted fields are reset; in particular omitting allowedSources ' +
-      'makes the port reachable from everywhere. Call get_stream first and send everything back. ' +
+      'Changes a TCP forward. ' + PATCH_RULE +
+      'allowedSources: [] makes the port reachable from everywhere. ' +
       'Side effects: rewrites haproxy.cfg and reloads HAProxy; open connections may drop. Returns { runId }; poll get_run.',
     input: {
       id: z.string().describe('CURRENT forward ID.'),
       newId: z.string().optional().describe('Set only to rename the forward.'),
-      ...streamFields,
+      ...streamPatch,
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     run: async ({ id, newId, ...rest }, ctx) =>

@@ -248,7 +248,7 @@ export const proxyPages: Dictionary = {
   'Einträge, gefiltert über ?scope= ?domain=': 'entries, filtered by ?scope= ?domain=',
   'anlegen → { runId }': 'create → { runId }',
   'ein Eintrag, mit editable / removable / health': 'one entry, with editable / removable / health',
-  'ändern, vollständiger Rumpf → { runId }': 'change, full body → { runId }',
+  'ändern, was fehlt, bleibt → { runId }': 'change, omitted fields stay → { runId }',
   'entfernen → { runId }': 'remove → { runId }',
   'TCP-Weiterleitungen; mit ?port= stattdessen: ist der Port frei': 'TCP forwards; with ?port= instead: whether the port is free',
   'eine Weiterleitung, mit editable / removable': 'one forward, with editable / removable',
@@ -256,10 +256,11 @@ export const proxyPages: Dictionary = {
   'Stand des Vorgangs: status, phase, steps': 'state of the task: status, phase, steps',
   'Gruppe anlegen → { runs }': 'create group → { runs }',
   'Gruppe entfernen, nur wenn sie leer ist': 'remove group, only if it is empty',
-  'der einzige Teil-Patch der API': 'the only partial patch in the API',
   'ausgestellte Zertifikate, samt „benutzt von“':
     'issued certificates, including “used by”',
   'Die Schlüssel konnten nicht geladen werden.': 'The keys could not be loaded.',
+  'Nennen Sie in lockedDomains, welche Domains gesperrt werden. Bisher ist dieses Ziel offen.':
+    'Name the domains to lock in lockedDomains. So far, this target is open.',
   'Recht und Adressen gelten ab dem nächsten Aufruf.': 'Permission and addresses apply from the next request.',
   'Recht und Adressen': 'Permission and addresses',
   'Recht': 'Permission',

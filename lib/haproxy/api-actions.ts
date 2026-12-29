@@ -43,7 +43,10 @@ import {
   probeProxy,
   readCertificates,
   readGlobalSettings,
+  serviceNotEditable,
+  streamNotEditable,
 } from './provision';
+import { mergeServicePatch, mergeStreamPatch } from './patch';
 import { parseSteps, startHaproxyRun, stepsAsLog, type HaproxyActor } from './runner';
 import { geoipTable } from '../geoip/store';
 import { lookupCountry } from '../geoip/format';
@@ -57,10 +60,12 @@ import {
   validateGlobalSettings,
   validateNewService,
   validateScopeName,
+  type CreateServiceInput,
+  type HaproxyService,
 } from './config';
 import { readServiceRequest } from './password-lock';
 import { findUserByEmail } from '../auth/users';
-import { readStreamInput, validateNewStream, validateStreamInput } from './streams';
+import { readStreamInput, validateNewStream, validateStreamInput, type CreateStreamInput, type HaproxyStream } from './streams';
 import { surfaceTarget } from './protected';
 import { certCovers } from './certs';
 import {
@@ -308,10 +313,14 @@ export async function createServiceRun(
   return { runId: run.$id, serverId: server.$id, serviceId: input.id };
 }
 
+/** Wer eine Sperre beschreibt, ohne eine Domain zu nennen, meint nicht „keine Sperre“. */
+const LOCK_WITHOUT_DOMAINS = () =>
+  new ApiError(msg('Nennen Sie in lockedDomains, welche Domains gesperrt werden. Bisher ist dieses Ziel offen.'));
+
 /**
- * Ein Ziel ändern. **Der Rumpf ist vollständig, kein Teil-Patch**: wer nur
- * `servers` schickt, bekommt einen Eintrag ohne Domains, und die Prüfung lehnt
- * ihn ab. Ohne `id` im Rumpf behält der Eintrag seine.
+ * Ein Ziel ändern. Der Rumpf ist ein Teil-Patch: was darin fehlt, bleibt
+ * (`patch.ts`). Ausgerechnet wird er zweimal, hier für die Antwort und im Lauf
+ * unter dem Lock: dazwischen kann sich das Ziel geändert haben.
  */
 export async function updateServiceRun(
   id: string,
@@ -320,10 +329,22 @@ export async function updateServiceRun(
 ): Promise<ServiceRunStarted> {
   const server = await resolveProxy(body.serverId);
 
-  const sent = readServiceRequest(await withUserIds(body));
-  const input = sent.id === '' ? { ...sent, id } : sent;
-  const invalid = validateCreateInput(input);
-  if (invalid) throw new ApiError(invalid);
+  const patch = await withUserIds(body);
+  const resolve = (current: HaproxyService): CreateServiceInput => {
+    const merged = mergeServicePatch(current, patch);
+    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers].some((list) => Array.isArray(list) && list.length > 0);
+    if (locks && patch.lockedDomains === undefined && current.lockedDomains.length === 0) throw LOCK_WITHOUT_DOMAINS();
+    const next = readServiceRequest(merged);
+    const invalid = validateCreateInput(next);
+    if (invalid) throw new ApiError(invalid);
+    return next;
+  };
+  const known = (await readableProbeOf(server)).services.find((service) => service.id === id);
+  if (!known) {
+    throw new ApiError(msg('Auf "{server}" gibt es kein Ziel mit der ID "{id}".', { server: server.name, id }), 404);
+  }
+  if (!known.editable) throw new ApiError(serviceNotEditable(id, known.extras), 409);
+  const input = resolve(known);
 
   const dnsHook = String(body.dnsHook ?? '').trim() || null;
   const settings = await getSettings();
@@ -344,6 +365,7 @@ export async function updateServiceRun(
     action: 'update',
     serviceId: id,
     input,
+    resolve,
     challenge,
     protection,
     dns: {
@@ -503,7 +525,7 @@ export async function createStreamRun(
   return { runId: run.$id, serverId: server.$id, streamId: input.id };
 }
 
-/** Vollständiger Rumpf. `allowedSources` wegzulassen setzt die Liste auf leer. */
+/** Ein Teil-Patch wie bei den Zielen. */
 export async function updateStreamRun(
   id: string,
   body: Record<string, unknown>,
@@ -511,10 +533,21 @@ export async function updateStreamRun(
 ): Promise<StreamRunStarted> {
   const server = await resolveProxy(body.serverId);
 
-  const sent = readStreamInput(body);
-  const input = sent.id === '' ? { ...sent, id } : sent;
-  const invalid = validateStreamInput(input);
-  if (invalid) throw new ApiError(invalid);
+  const resolve = (current: HaproxyStream): CreateStreamInput => {
+    const next = readStreamInput(mergeStreamPatch(current, body));
+    const invalid = validateStreamInput(next);
+    if (invalid) throw new ApiError(invalid);
+    return next;
+  };
+  const known = (await readableProbeOf(server)).streams.find((stream) => stream.id === id);
+  if (!known) {
+    throw new ApiError(
+      msg('Auf "{server}" gibt es keine TCP-Weiterleitung mit der Kennung "{id}".', { server: server.name, id }),
+      404
+    );
+  }
+  if (!known.editable) throw new ApiError(streamNotEditable(known), 409);
+  const input = resolve(known);
 
   const protection = { publicUrl: (await getSettings()).publicUrl };
   await asConflict(() => precheckStreamUpdate(server, id, input, protection));
@@ -524,6 +557,7 @@ export async function updateStreamRun(
     action: 'stream-update',
     serviceId: id,
     streamInput: input,
+    resolveStream: resolve,
     actor,
   });
   return { runId: run.$id, serverId: server.$id, streamId: input.id };

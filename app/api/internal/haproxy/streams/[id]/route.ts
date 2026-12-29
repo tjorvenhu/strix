@@ -41,17 +41,8 @@ export async function GET(request: Request, { params }: Params) {
  * Kein PUT, aus demselben Grund wie beim Dienst: die `id` im Pfad ist der ALTE
  * Name, der Rumpf trägt schon den neuen.
  *
- * **Der Rumpf ist vollständig, nicht teilweise.** Wer nur den Port schickt,
- * bekommt einen Abschnitt ohne Ziele — und die Prüfung lehnt ihn ab. Das ist
- * Absicht und dieselbe Regel wie bei den Diensten: der Abschnitt entsteht aus
- * EINEM Text, der in EINEM `haproxy -c` geprüft und mit EINEM Reload gültig
- * wird. Der Weg ist GET, ändern, PATCH — und `editable: false` aus dem GET sagt
- * vorher, dass es gar nicht geht.
- *
- * Insbesondere gilt das für `allowedSources`: das Feld wegzulassen heißt „von
- * überall erreichbar" und nicht „lass die Liste, wie sie war". Ein PATCH, der
- * eine Absenderliste stillschweigend erbt, wäre genau der, nach dem niemand
- * mehr sagen kann, warum ein Port offen ist.
+ * Was im Rumpf fehlt, bleibt, wie es ist (`lib/haproxy/patch.ts`), auch `allowedSources`: den
+ * Port für alle öffnet nur eine ausdrücklich leere Liste.
  */
 export async function PATCH(request: Request, { params }: Params) {
   try {

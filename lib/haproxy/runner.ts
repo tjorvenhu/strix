@@ -119,6 +119,9 @@ interface RunOptions {
   protection?: SurfaceProtection;
   /** Die Domains eines Zertifikats ohne Ziel. Nur bei `action: 'certificate'`. */
   certificateDomains?: string[];
+  /** Ein Teil-Patch über die API: der Lauf rechnet `input` unter dem Lock noch einmal aus (`patch.ts`). */
+  resolve?: (current: HaproxyService) => CreateServiceInput;
+  resolveStream?: (current: HaproxyStream) => CreateStreamInput;
   /** Löschen: der Dienst, wie ihn die Vorabprüfung gerade gelesen hat. */
   service?: HaproxyService;
   /** Dasselbe für eine TCP-Weiterleitung: die Eingabe beim Anlegen und Ändern,
@@ -424,7 +427,7 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
           : action === 'stream-create'
           ? await createStream(server, opts.streamInput!, reporter)
           : action === 'stream-update'
-          ? await updateStream(server, serviceId, opts.streamInput!, reporter)
+          ? await updateStream(server, serviceId, opts.streamInput!, reporter, opts.resolveStream)
           : action === 'stream-delete'
           ? await deleteStream(server, serviceId, reporter)
           : action === 'settings'
@@ -438,7 +441,8 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
                   input!,
                   challengeOf(opts),
                   protectionOf(opts),
-                  reporter
+                  reporter,
+                  opts.resolve
                 )
               : await createService(server, input!, challengeOf(opts), reporter)
       );

@@ -505,7 +505,8 @@ describe('Die Routen', () => {
       expect(text, route).not.toContain('readServiceInput');
     }
     const actions = source('lib/haproxy/api-actions.ts');
-    expect(actions.match(/readServiceRequest\(await withUserIds\(body\)\)/g)).toHaveLength(2);
+    expect(actions.match(/readServiceRequest\(/g)).toHaveLength(2);
+    expect(actions.match(/await withUserIds\(body\)/g)).toHaveLength(2);
     expect(source('app/api/internal/haproxy/services/route.ts')).toContain('createServiceRun(');
     expect(source('app/api/internal/haproxy/services/[id]/route.ts')).toContain('updateServiceRun(');
     expect(source('lib/mcp/tools.ts')).not.toContain('readServiceInput');

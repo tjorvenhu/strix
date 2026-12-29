@@ -268,7 +268,6 @@ type Service = {
   backendTls: 'off' | 'insecure' | 'verify' | `ca:${string}`;
   // Der feste Name, gegen den das Zertifikat der Ziele geprüft wird, statt der
   // Domain der Anfrage ("app01.intern.example"). null: die Domain der Anfrage.
-  // Immer in der Antwort: PATCH ersetzt die ganze Definition.
   backendVerifyHost: string | null;
   editable: boolean;           // false → PATCH wird abgelehnt
   removable: boolean;          // false → DELETE wird abgelehnt
@@ -369,14 +368,38 @@ oben).
 
 ### `PATCH /services/<id>`
 
-**Der Rumpf ist vollständig, kein Teil-Patch.** Wer nur `servers` schickt,
-bekommt einen Eintrag ohne Domains, und die Prüfung lehnt ihn ab. Der Weg ist:
-`GET`, das Ergebnis ändern, `PATCH`. Die `id` im Pfad ist die **alte** — fehlt
-sie im Rumpf, bleibt sie, steht dort eine andere, wird umbenannt. Das gilt auch
-für `responseHeaders`, `requestHeaders`, `tunnel`, `botCheck`, `guardExempt` und `paused`: wer sie nicht mitschickt,
-nimmt sie dem Eintrag weg. Ein Aufrufer, der noch `preset` schickt, sollte
-deshalb auf GET, ändern, PATCH umstellen, sonst gehen Header verloren, die
-jemand in der Oberfläche gesetzt hat.
+**Ein Teil-Patch: weggelassen heißt unverändert, gesendet heißt gesetzt**, auch
+`null` und die leere Liste. Das gilt für jedes Feld aus `POST /services`:
+
+```jsonc
+PATCH { "servers": [{ "target": "10.0.0.14:3000" }] }   // nur die Adresse
+PATCH { "paused": true }                                 // Wartungsseite an
+PATCH { "responseHeaders": [] }                          // alle Header an den Besucher weg
+PATCH { "balance": null }                                // wieder die Vorgabe
+```
+
+- **Listen werden als Ganzes ersetzt**: ein Eintrag, der fehlt, ist weg. An einem, der
+  bleibt, gilt dieselbe Regel für seine Felder. In `servers` wird er am `name`
+  erkannt, ohne Namen am `target`, in `routes` am `name`. Hat das Ziel genau ein
+  `servers` und kommt genau eines ohne Namen, ist es dasselbe mit neuer Adresse.
+- **Die `id` im Pfad ist die alte.** Fehlt sie im Rumpf, bleibt sie, steht dort eine
+  andere, wird umbenannt.
+- **Eine Sperre für das ganze Ziel gilt auch für eine neue Domain.** Waren alle
+  Domains gesperrt und nennt der Aufruf `lockedDomains` nicht, sind es danach
+  wieder alle. Waren es einzelne, bleiben es diese. Wer eine Sperre beschreibt
+  (`allowedIps`, `lockPassword`, `lockUsers`), ohne dass etwas gesperrt ist, muss
+  `lockedDomains` nennen, sonst `400`.
+- **Art wechseln:** `redirect` macht aus einem Ziel eine Weiterleitung. Alles, was
+  sie nicht haben kann (`servers`, `routes`, Header, `tunnel`, `healthcheck`,
+  `backendTls` und so weiter), fällt dabei weg. Wer im selben Aufruf eines davon
+  schickt, bekommt `400`. `servers` macht aus einer Weiterleitung wieder ein Ziel.
+  `redirect: null` ohne `servers` wird abgelehnt, es bliebe nichts übrig.
+- **Zusammengesetzt wird im Lauf, unter der Sperre**, nicht aus dem Stand beim Aufruf:
+  zwei Änderungen kurz hintereinander nehmen sich nichts weg.
+
+Wer weiter `GET`, ändern, `PATCH` macht und alles zurückschickt, bekommt dasselbe wie
+bisher. **Bis 0.11 ersetzte ein `PATCH` die ganze Definition**: wer ein Feld wegließ,
+um es zurückzusetzen, schickt es jetzt ausdrücklich.
 
 Vorher `editable` prüfen. `false` heißt: der Block in der Konfiguration enthält
 Zeilen, die dieser Weg nicht abbilden kann (`extras` sagt welche), und sie gingen
@@ -488,15 +511,13 @@ der Firewall des Anbieters, falls davor eine liegt. Ein Lauf mit
 
 ### `GET /streams/<id>`, `PATCH /streams/<id>`, `DELETE /streams/<id>`
 
-Wie bei den Diensten: die `id` im Pfad ist die **alte**
-(fehlt sie im Rumpf, bleibt sie; eine andere heißt umbenennen), und der
-PATCH-Rumpf ist **vollständig**.
+Wie bei den Zielen: ein Teil-Patch, die `id` im Pfad ist die **alte**.
 Vorher `editable` prüfen.
 
-Für `allowedSources` heißt das ausdrücklich: **das Feld wegzulassen setzt die
-Liste auf leer**, es erbt nicht den alten Stand. Ein PATCH, der eine
-Absenderliste stillschweigend übernimmt, wäre der, nach dem niemand mehr sagen
-kann, warum ein Port offen ist.
+Das gilt auch für `allowedSources`: weggelassen bleibt die Liste, wie sie ist.
+**`allowedSources: []` öffnet den Port für alle.** Bis 0.11 tat das auch ein
+weggelassenes Feld, und wer nur ein Ziel änderte, machte nebenbei eine Datenbank von
+überall erreichbar.
 
 `DELETE` braucht keinen Rumpf (`serverId` ist weglassbar). Kein `removeDns` — es
 gibt keinen Eintrag, der dazugehören könnte. Der Port nimmt danach keine
@@ -792,6 +813,8 @@ Token weg, und auffallen würde es zwei Monate später.
 
 ## Die Felder eines Eintrags
 
+Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlendes Feld immer, wie es ist.
+
 | Feld | Regel |
 |---|---|
 | `id` | Beim Anlegen freiwillig: fehlt sie, ergibt sie sich aus `domains[0]` und steht als `serviceId` in der Antwort. Gesetzt: `a-z 0-9 _`, beginnt mit Buchstabe oder Ziffer. Es ist der Backend-Name in der Konfiguration und muss dort frei sein. |
@@ -807,7 +830,7 @@ Token weg, und auffallen würde es zwei Monate später.
 | `allowedIps` | Die IPs und Netze, von denen die Domains aus `lockedDomains` erreichbar sind, alle anderen bekommen 403. Gilt nur für dieses Ziel. **Fehlt das Feld beim Ändern, bleibt die Liste, wie sie ist.** Neben `lockPassword` oder `lockUsers` zählt es nicht. |
 | `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf Adressen. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |
 | `lockUsers` | Beschränkt die Domains aus `lockedDomains` auf Konten von Strix, genannt mit E-Mail-Adresse oder Kennung. Besucher melden sich unter `/.strix/anmelden` derselben Domain an. Zurück kommen die Kennungen (`lockMode: "users"`). Nicht zusammen mit `lockPassword`. Eine leere Liste nimmt diese Art der Sperre weg, ein fehlendes Feld lässt sie stehen, solange auch `passwordLock` fehlt. Unbekannte Konten: `400`. Programme, die sich nicht im Browser anmelden, kommen nicht durch. |
-| `passwordLock` | Nur beim Ändern von Belang. **Fehlt das Feld, bleibt die Art der Sperre, wie sie ist**: ein Eintrag mit Passwort behält es, einer auf Adressen bleibt dort. Wer GET, ändern, PATCH macht, muss also nichts tun. `"unchanged"` verlangt ausdrücklich, dass das bestehende Passwort bleibt (`409`, wenn keins da ist). `null` stellt auf Adressen um, dann muss `allowedIps` dabei sein. Ein Hash oder Cookie-Wert wird nie angenommen. |
+| `passwordLock` | Nur beim Ändern von Belang. **Fehlt das Feld, bleibt die Art der Sperre, wie sie ist**: ein Eintrag mit Passwort behält es, einer auf Adressen bleibt dort. `"unchanged"` verlangt ausdrücklich, dass das bestehende Passwort bleibt (`409`, wenn keins da ist). `null` stellt auf Adressen um, dann muss `allowedIps` dabei sein. Ein Hash oder Cookie-Wert wird nie angenommen. |
 | `responseHeaders`, `requestHeaders` | Feste Header an den Besucher bzw. an das Ziel, je `{ name, value }`, höchstens 20 je Richtung. Sie stehen in jedem Backend des Eintrags, auch in denen der Pfad-Regeln. `name`: Buchstaben, Ziffern, Bindestrich, je Richtung nur einmal; Header der Übertragung (`Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade` …) werden abgelehnt. `value`: druckbares ASCII, bis 1024 Zeichen, **wörtlich**: `%[src]` kommt als Text an und wird nicht ausgewertet. Ein Header der Antwort, den die globalen Einstellungen auch setzen, wird von dort überschrieben; einer der Anfrage ersetzt den globalen. Leere Einträge (`name` und `value` leer) fallen weg. |
 | `tunnel` | `true` schreibt `timeout tunnel 1h` in jedes Backend des Eintrags. Ohne das reißen WebSocket, Terminal und Live-Ansicht nach der Zeit aus dem `defaults`-Block ab, üblicherweise nach einer Minute ohne Daten. |
 | `botCheck` | `true`: jeder neue Besucher löst im Browser zuerst eine Rechenaufgabe (docs/schutzregeln.md). Hält alles ohne JavaScript ab, auch gewollte Apps und Schnittstellen. Fehlt das Feld: aus. Bei einer Weiterleitung fällt es weg. Sind experimentelle Funktionen ausgeschaltet, wird es gespeichert, wirkt aber nicht. |
@@ -815,7 +838,7 @@ Token weg, und auffallen würde es zwei Monate später.
 | `preset` | Nur noch angenommen, nie gemeldet: `nextcloud` wird zu den beiden Headern der Antwort, `coolify` zu `tunnel: true`, `default` zu nichts. Ein anderer Wert ergibt `400`. |
 | `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
-| `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen): wer es bei `PATCH` nicht zurückschickt, nimmt den Namen weg. |
+| `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen). |
 | `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Eine Liste → genau diese, geschnitten mit `domains`. |
 | `dnsHook` | Der DNS-Anbieter für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein. |
 
@@ -853,8 +876,7 @@ Token weg, und auffallen würde es zwei Monate später.
   `GET /streams?port=…`.
 - **`allowedSources: []` heißt „von überall".** Bei einem Dienst hinter einem
   Zertifikat ist das der Normalfall, bei einem durchgereichten Port ist es eine
-  Entscheidung. Ein PATCH ohne das Feld setzt die Liste auf leer — er erbt sie
-  nicht.
+  Entscheidung. Beim Ändern bleibt die Liste, solange das Feld fehlt.
 - **Ein Abschnittsname gilt über `frontend`, `backend` und `listen` hinweg.**
   Eine Dienst-ID und eine Stream-Kennung teilen sich denselben Namensraum; die
   zweite von beiden wird mit `409` abgelehnt.
@@ -1042,10 +1064,11 @@ Fünf Dinge daran sind Entscheidungen und keine Form:
   (`autoDnsDomains`). Im Dialog wählt der Mensch aus, weil er die Zonen sieht;
   ein Aufrufer sieht sie nicht. Die Zone selbst fällt heraus und ebenso jede
   Domain ohne Zone. Ohne das Feld wird beim DNS-Anbieter nichts angefasst.
-- **Ändern ist ein vollständiger Rumpf, die Einstellungen sind der einzige
-  Teil-Patch.** Ein Eintrag entsteht aus EINEM Text, der in EINEM `haproxy -c`
-  geprüft und mit EINEM Reload gültig wird; ihn aus „alt plus die Felder, die
-  dastanden" zusammenzusetzen hieße, den Stand von vorhin festzuhalten. Bei den
-  Einstellungen ist es umgekehrt begründet: der Dialog schickt immer beide
-  Listen, weil beide auf dem Bildschirm stehen, ein Aufrufer schickt die eine
-  Zeile, um die es ihm geht.
+- **Ändern ist ein Teil-Patch, im Dialog nicht** (`lib/haproxy/patch.ts`). Der Dialog
+  schickt immer alles, weil alles auf dem Bildschirm steht. Ein Aufrufer kennt nie
+  jedes Feld, und jedes neue Feld machte den nächsten `PATCH` eines alten Skripts zu
+  einem, der etwas wegnimmt. Aus Stand und Rumpf entsteht ein vollständiger Rumpf,
+  der durch dieselben Leser und Prüfungen geht wie der des Dialogs. Gerechnet wird
+  das zweimal: vor der Antwort und noch einmal im Lauf unter der Sperre (`resolve`),
+  gegen das, was dann dasteht. `tests/haproxy/patch.test.ts` geht jedes Feld eines
+  Ziels durch und fällt auf, wenn eines dazukommt, das dort fehlt.

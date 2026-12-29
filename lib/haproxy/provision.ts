@@ -1825,10 +1825,12 @@ export async function deleteService(
 export async function updateService(
   server: Server,
   oldId: string,
-  input: CreateServiceInput,
+  given: CreateServiceInput,
   challenge: ChallengeChoice,
   protection: SurfaceProtection,
-  reporter?: ProvisionReporter
+  reporter?: ProvisionReporter,
+  /** Ein Teil-Patch (`patch.ts`): gerechnet wird er hier noch einmal, gegen das, was unter dem Lock dasteht. */
+  resolve?: (current: HaproxyService) => CreateServiceInput
 ): Promise<ProvisionResult> {
   return withProxyLock(server.$id, reporter, async () => {
     const steps = new StepLog(reporter);
@@ -1843,12 +1845,13 @@ export async function updateService(
 
     const current = probe.services.find((s) => s.id === oldId);
     if (!current) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id: oldId, file: HAPROXY_CFG }), 404);
-    assertSurfaceKept(
-      refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains, input.paused)
-    );
     if (!current.editable) {
       throw new ApiError(serviceNotEditable(oldId, current.extras));
     }
+    const input = resolve ? resolve(current) : given;
+    assertSurfaceKept(
+      refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains, input.paused)
+    );
 
     assertLockSupported(server, probe, input);
     await assertUsersExist(input);
@@ -1981,7 +1984,7 @@ function serviceNotRemovable(id: string): Message {
 }
 
 /** Ein Dienst, den das Formular nicht abbilden kann. */
-function serviceNotEditable(id: string, extras: string[]): Message {
+export function serviceNotEditable(id: string, extras: string[]): Message {
   return extras.length > 0
     ? msg(
         '„{id}“ enthält von Hand ergänzte Einstellungen und lässt sich hier nicht bearbeiten: {extras}. Sie gingen beim Speichern verloren.',
@@ -2666,8 +2669,10 @@ export async function createStream(
 export async function updateStream(
   server: Server,
   oldId: string,
-  input: CreateStreamInput,
-  reporter?: ProvisionReporter
+  given: CreateStreamInput,
+  reporter?: ProvisionReporter,
+  /** Wie bei `updateService`. */
+  resolve?: (current: HaproxyStream) => CreateStreamInput
 ): Promise<ProvisionResult> {
   return withProxyLock(server.$id, reporter, async () => {
     const steps = new StepLog(reporter);
@@ -2683,7 +2688,8 @@ export async function updateStream(
     if (!current) {
       throw new ApiError(msg('Die TCP-Weiterleitung "{id}" steht nicht in {file}.', { id: oldId, file: HAPROXY_CFG }), 404);
     }
-    if (!current.editable) throw new ApiError(notEditable(current));
+    if (!current.editable) throw new ApiError(streamNotEditable(current));
+    const input = resolve ? resolve(current) : given;
 
     // EIN Text, EIN `haproxy -c`, EIN Reload. Zwei Vorgänge wären eine Lücke,
     // in der der Port nicht bedient wird — bei einer Datenbankverbindung heißt
@@ -2722,7 +2728,7 @@ export async function deleteStream(
   });
 }
 
-function notEditable(stream: HaproxyStream): Message {
+export function streamNotEditable(stream: HaproxyStream): Message {
   return stream.extras.length > 0
     ? msg(
         '„{id}“ enthält von Hand ergänzte Einstellungen und lässt sich hier nicht bearbeiten: {extras}. Sie gingen beim Speichern verloren.',
@@ -2784,7 +2790,7 @@ export async function precheckStreamUpdate(
       refuseSurfaceScopeEntry(surfaceTarget(probe.services, protection), input.scope, null, current.scope)
     );
   }
-  if (!current.editable) throw new ApiError(notEditable(current));
+  if (!current.editable) throw new ApiError(streamNotEditable(current));
 
   replaceStream(fromTrialPorts(probe.raw), oldId, input);
   if (input.port !== current.port) {

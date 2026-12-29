@@ -38,17 +38,10 @@ export async function GET(request: Request, { params }: Params) {
 /**
  * Ein Ziel ändern.
  *
- * Kein PUT: der Rumpf beschreibt den Dienst vollständig, aber die `id` im Pfad
- * ist der ALTE Name — beim Umbenennen zeigen Pfad und Rumpf auf verschiedene
- * Dinge, und genau das kann PUT nicht bedeuten.
- *
- * **Der Rumpf ist vollständig, nicht teilweise.** Wer nur die Backend-Adresse
- * schickt, bekommt einen Eintrag ohne Domains — und die Prüfung lehnt ihn ab.
- * Das ist Absicht: ein Eintrag entsteht hier aus EINEM Text, der in EINEM
- * `haproxy -c` geprüft und mit EINEM Reload gültig wird, und ein Zusammenbauen
- * aus „alt plus die Felder, die dastanden" hieße, zwischen Lesen und Schreiben
- * den Stand von vorhin festzuhalten. Der Weg dahin ist GET, ändern, PATCH — und
- * `editable: false` aus dem GET sagt vorher, dass es gar nicht geht.
+ * Was im Rumpf fehlt, bleibt, wie es ist (`lib/haproxy/patch.ts`). Die `id` im Pfad ist der
+ * ALTE Name: beim Umbenennen zeigen Pfad und Rumpf auf Verschiedenes. Geschrieben wird
+ * trotzdem ein ganzer Eintrag, geprüft mit EINEM `haproxy -c`: zusammengesetzt wird er im Lauf
+ * unter dem Lock, nicht aus dem Stand von vorhin.
  */
 export async function PATCH(request: Request, { params }: Params) {
   try {

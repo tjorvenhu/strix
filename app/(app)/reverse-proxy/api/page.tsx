@@ -57,7 +57,7 @@ const ENDPOINTS: { method: string; path: string; what: string }[] = [
   { method: 'GET', path: '/services', what: msgid('Einträge, gefiltert über ?scope= ?domain=') },
   { method: 'POST', path: '/services', what: msgid('anlegen → { runId }') },
   { method: 'GET', path: '/services/<id>', what: msgid('ein Eintrag, mit editable / removable / health') },
-  { method: 'PATCH', path: '/services/<id>', what: msgid('ändern, vollständiger Rumpf → { runId }') },
+  { method: 'PATCH', path: '/services/<id>', what: msgid('ändern, was fehlt, bleibt → { runId }') },
   { method: 'DELETE', path: '/services/<id>', what: msgid('entfernen → { runId }') },
   {
     method: 'GET',
@@ -66,7 +66,7 @@ const ENDPOINTS: { method: string; path: string; what: string }[] = [
   },
   { method: 'POST', path: '/streams', what: msgid('anlegen → { runId }') },
   { method: 'GET', path: '/streams/<id>', what: msgid('eine Weiterleitung, mit editable / removable') },
-  { method: 'PATCH', path: '/streams/<id>', what: msgid('ändern, vollständiger Rumpf → { runId }') },
+  { method: 'PATCH', path: '/streams/<id>', what: msgid('ändern, was fehlt, bleibt → { runId }') },
   { method: 'DELETE', path: '/streams/<id>', what: msgid('entfernen → { runId }') },
   { method: 'GET', path: '/runs', what: msgid('Historie, gefiltert über ?serviceId= ?mine=true') },
   { method: 'GET', path: '/runs/<id>', what: msgid('Stand des Vorgangs: status, phase, steps') },
@@ -74,7 +74,7 @@ const ENDPOINTS: { method: string; path: string; what: string }[] = [
   { method: 'POST', path: '/scopes', what: msgid('Gruppe anlegen → { runs }') },
   { method: 'DELETE', path: '/scopes', what: msgid('Gruppe entfernen, nur wenn sie leer ist') },
   { method: 'GET', path: '/settings', what: msgid('Globale Einstellungen, Zugriffsschutz und Schutzregeln') },
-  { method: 'PATCH', path: '/settings', what: msgid('der einzige Teil-Patch der API') },
+  { method: 'PATCH', path: '/settings', what: msgid('ändern, was fehlt, bleibt → { runId }') },
   { method: 'GET', path: '/certificates', what: msgid('ausgestellte Zertifikate, samt „benutzt von“') },
 ];
 

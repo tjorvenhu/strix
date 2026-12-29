@@ -25,7 +25,7 @@ const INSTRUCTIONS = [
   'Start with get_proxy to learn the scope names and whether certificates can be issued.',
   'Every write tool for targets, TCP forwards, scopes and proxy settings starts a background run and returns a runId.',
   'Poll get_run with waitSeconds=50 until status is not "running"; issuing a certificate can take up to 5 minutes.',
-  'update_service and update_stream replace the whole definition: read with get_service/get_stream first and send every field back.',
+  'update_service and update_stream are partial: a field you omit keeps its value, a field you send (also null or []) is set.',
   'The target through which Strix itself is reached (surface=true) cannot be deleted.',
   'Beyond the proxy: get_system_status for health, get_updates/start_update/get_update_run for image updates ' +
     '(updating "strix" restarts this server, the connection drops for about a minute), get_backup/start_backup for backups, ' +
