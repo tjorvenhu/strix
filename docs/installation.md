@@ -13,7 +13,7 @@ Befehle. Hier steht alles Weitere.
 - [Firmennetz: Firewall und Proxy](#firmennetz-firewall-und-proxy)
 - [Erste Schritte](#erste-schritte)
 - [Einstellungen](#einstellungen)
-- [Betrieb](#betrieb): [Aktualisieren](#aktualisieren), [Sichern](#sichern), [Zurückspielen](#zurückspielen), [Umziehen](#umziehen), [Hochverfügbarkeit](#hochverfügbarkeit), [Passwort vergessen](#passwort-vergessen), [Entfernen](#entfernen)
+- [Betrieb](#betrieb): [Aktualisieren](#aktualisieren), [Sichern](#sichern), [Zurückspielen](#zurückspielen), [Umziehen](#umziehen), [Umzug von einem HAProxy auf dem Host](#umzug-von-einem-haproxy-auf-dem-host), [Hochverfügbarkeit](#hochverfügbarkeit), [Passwort vergessen](#passwort-vergessen), [Entfernen](#entfernen)
 - [Fehlerbehebung](#fehlerbehebung)
 
 ## Voraussetzungen
@@ -22,7 +22,7 @@ Befehle. Hier steht alles Weitere.
 |---|---|
 | Ein **Linux**-Server, `amd64` oder `arm64` | Strix und HAProxy laufen im Netz des Hosts. Das geht nur unter Linux, nicht mit Docker Desktop auf Mac oder Windows |
 | **Docker** mit dem **Compose-Plugin** (Compose v2) | `docker compose version` zeigt, ob es da ist. 2.20 oder neuer ist empfohlen |
-| Ports **80** und **443** frei | Dort lauscht HAProxy. Für HTTP/3 zusätzlich 443 über UDP |
+| Ports **80** und **443** frei | Dort lauscht HAProxy. Für HTTP/3 zusätzlich 443 über UDP. Läuft dort schon ein HAProxy, das Strix ablösen soll: [Umzug](#umzug-von-einem-haproxy-auf-dem-host) |
 | Port **7080** erreichbar | Für die Einrichtung. Danach lässt er sich schließen, siehe [Sicherheit](../README.md#sicherheit) |
 | Für Zertifikate von Let's Encrypt: Port 80 aus dem Internet erreichbar | Let's Encrypt prüft jede Domain über Port 80. Steht der Server nur im eigenen Netz, geht es über DNS-01 |
 | Ausgehend HTTPS (TCP 443) | Für Abbilder, Zertifikate, Updates und, wenn eingeschaltet, die öffentlichen Sperrlisten. Welche Hosts genau: [Firmennetz](#firmennetz-firewall-und-proxy) |
@@ -211,7 +211,7 @@ Strix, ohne Daten oder Einstellungen anzufassen.
 | `--storage ORDNER` | `STRIX_STORAGE` | `<dir>/data` | Ordner der Daten, etwa auf einer eigenen Platte |
 | `--port PORT` | `STRIX_PORT` | `7080` | Port der Oberfläche |
 | `--image ABBILD` | `STRIX_IMAGE` | `ghcr.io/tjorvenhu/strix:latest` | Ein anderes Abbild von Strix |
-| `--force` | `STRIX_FORCE=1` | | Auch starten, wenn Port 80 oder 443 belegt ist |
+| `--force` | `STRIX_FORCE=1` | | Auch starten, wenn Port 80 oder 443 belegt ist. HAProxy beginnt dann auf 8080 und 8443 |
 | `--yes` | `STRIX_YES=1` | | Nichts nachfragen, Vorgaben nehmen |
 | `--uninstall` | | | Strix wieder entfernen, siehe [Entfernen](#entfernen) |
 
@@ -438,6 +438,108 @@ docker compose up -d
 
 Auf einen anderen Server geht es am einfachsten über eine Sicherung: dort Strix
 installieren und das Archiv unter „Sicherung“ hochladen.
+
+### Umzug von einem HAProxy auf dem Host
+
+Auf dem Server läuft schon ein HAProxy, etwa als Dienst unter systemd mit
+Zertifikaten von acme.sh. Strix übernimmt es als Ganzes: Konfiguration,
+Zertifikate, Fehlerseiten und die Erneuerung. Es wird kein Zertifikat neu
+beantragt. Beide laufen zunächst nebeneinander, erst am Ende übergibt das alte.
+
+**1. Strix daneben installieren.** Das Skript hält an, wenn Port 80 oder 443 belegt
+ist, deshalb mit `--force`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tjorvenhu/strix/main/install.sh | sh -s -- --force
+```
+
+HAProxy von Strix beginnt dann von selbst auf anderen Ports, 8080 statt 80 und 8443
+statt 443, und nimmt dem alten keine Verbindung weg. Mit Docker Compose allein ist
+es genauso. Im Assistenten legen Sie nur das Konto an und wählen dann „Später“.
+
+**2. Das Archiv auf dem alten Server erzeugen.** Der Befehl liest nur:
+
+```bash
+sudo tar -czhf haproxy-takeover.tar.gz -C / etc/haproxy root/.acme.sh
+```
+
+Liegen Zertifikate oder andere Dateien woanders, hängen Sie den Pfad ohne ersten
+Schrägstrich an, etwa `etc/ssl/haproxy`. Die Vorschau sagt, was fehlt. Das Archiv
+enthält private Schlüssel: löschen Sie es danach.
+
+**3. Hochladen und ansehen.** Unter „Ziele“, Menü „…“, „HAProxy vom Host übernehmen“.
+Die Vorschau zeigt jeden Eintrag, was Strix anpasst, was nur lesbar bleibt, welche
+Zertifikate Strix erneuern kann und ob HAProxy die Datei annimmt. „Zuerst zur Probe
+auf anderen Ports“ ist vorgeschlagen, solange das alte HAProxy läuft.
+
+**4. Prüfen.** Jedes Ziel lässt sich über den Probeport aufrufen, ohne DNS zu ändern:
+
+```bash
+curl --connect-to ::127.0.0.1:8443 https://app.example.org/
+```
+
+Im Browser geht es mit einem Chromium, das jede Verbindung umlenkt:
+
+```bash
+chromium --user-data-dir=/tmp/probe --host-resolver-rules="MAP *:443 <IP-des-Servers>:8443"
+```
+
+`--resolve` oder ein Eintrag in `/etc/hosts` mit dem Port in der Adresse reichen nicht: der
+Browser schickt den Port dann im Namen mit, und HAProxy erkennt die Domain nicht.
+
+**5. Übergeben.** Unter „Ziele“ auf „Auf die eigentlichen Ports umstellen“. Ab jetzt
+nehmen beide neue Verbindungen an und antworten gleich. Danach das alte weich
+beenden. `systemctl stop` allein bricht laufende Verbindungen ab, deshalb zuerst das
+Signal umstellen:
+
+```bash
+sudo mkdir -p /run/systemd/system/haproxy.service.d
+printf '[Service]\nKillSignal=SIGUSR1\nTimeoutStopSec=10min\n' | sudo tee /run/systemd/system/haproxy.service.d/soft.conf
+sudo systemctl daemon-reload
+sudo systemctl disable --now haproxy
+```
+
+Der Befehl kehrt zurück, wenn die letzte offene Verbindung zu ist, spätestens nach
+zehn Minuten. Schalten Sie zuletzt den Zeitplan von acme.sh ab
+(`sudo /root/.acme.sh/acme.sh --uninstall-cronjob`): er erneuerte weiter und könnte
+das alte HAProxy wieder starten. Ab jetzt erneuert Strix.
+
+**Zurück auf das alte.** Solange es installiert ist, geht der Weg genauso rückwärts:
+
+```bash
+sudo systemctl enable --now haproxy
+docker compose -f /opt/strix/docker-compose.yml stop strix
+docker compose -f /opt/strix/docker-compose.yml stop -t 600 haproxy
+```
+
+Das Abbild von HAProxy beendet sich bei `stop` von selbst weich. Strix vorher
+anzuhalten verhindert, dass es HAProxy wieder startet.
+
+**Wie groß ist die Lücke?** Gemessen im Dezember 2026 mit Debian 13, HAProxy 3.0 unter
+systemd und HAProxy 3.4 von Strix im selben Netz, bei rund 4.000 Anfragen in der Sekunde
+über HTTP und HTTPS, mit neuen und mit stehenden Verbindungen:
+
+| Schritt | Anfragen | Fehler |
+|---|---|---|
+| Umstellen von den Probeports, beide laufen | 115.115 | 0 |
+| Altes weich beenden, drei Durchgänge | 230.676 | 0 |
+| Altes mit `systemctl stop` ohne die Umstellung des Signals | 78.488 | 32 abgebrochen |
+| Rückweg: altes starten, HAProxy von Strix anhalten | 83.363 | 2 abgebrochen |
+
+Die zwei Abbrüche auf dem Rückweg trafen stehende Verbindungen, die HAProxy beim
+Beenden schloss, während die nächste Anfrage kam. Das kann auch auf dem Hinweg
+vorkommen, Browser wiederholen solche Anfragen meist von selbst. Nicht gemessen ist HTTP/3: eine
+bestehende Verbindung darüber kann beim Übergang abreißen, der Browser baut sie neu auf.
+Voraussetzung ist, dass beide HAProxy als root starten. Mit Docker im rootless-Modus oder
+mit `userns-remap` teilen sie sich die Ports nicht, dann muss das alte zuerst weg.
+
+**Über einen zweiten Server** geht es ohne Probeports: dort ist 80 und 443 frei. Strix
+installieren, Archiv hochladen, übernehmen, mit `curl --connect-to ::<neue IP>:443 …`
+prüfen, dann die DNS-Einträge oder die IP-Adresse umziehen. Achten Sie auf drei Dinge:
+Ziele auf `127.0.0.1` liegen weiter auf dem alten Server, eine feste Adresse in einer
+`bind`-Zeile muss es auf dem neuen geben, und Zertifikate mit Prüfung über Port 80
+lassen sich erst erneuern, wenn die Domains auf den neuen Server zeigen. Wie lange beide
+Server antworten müssen, bestimmt die TTL Ihrer DNS-Einträge.
 
 ### Hochverfügbarkeit
 
