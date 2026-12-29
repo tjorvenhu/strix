@@ -35,14 +35,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { COLLECTIONS, createDocument, getDocument, listDocuments, updateDocument, Query } from '../db';
 import { ApiError } from '../api';
 import { msg, msgid } from '../i18n';
 import { logAudit } from '../audit';
 import { dataPath } from '../paths';
+import { receiveFile } from '../upload';
 import { secrets } from '../secrets';
 import { engine, ownContainer } from '../docker';
 import type { DbDoc, HaproxyStep, RunStatus, UpdateRun } from '../types';
@@ -384,8 +382,6 @@ export async function unlockStaged(id: unknown, passphrase: unknown, actor: Back
   }
 }
 
-class TooLarge extends Error {}
-
 /** Ein hochgeladenes Archiv auf die Platte, gestreamt, mit Obergrenze. */
 export async function stageUpload(
   body: ReadableStream<Uint8Array> | null,
@@ -399,31 +395,12 @@ export async function stageUpload(
   try {
     fs.mkdirSync(dir(), { recursive: true, mode: 0o700 });
     clearStaged();
-    let size = 0;
-    const limit = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
-        size += chunk.length;
-        if (size > RESTORE_MAX_BYTES) callback(new TooLarge());
-        else callback(null, chunk);
-      },
-    });
-    try {
-      await pipeline(
-        Readable.fromWeb(body as unknown as WebReadableStream<Uint8Array>),
-        limit,
-        fs.createWriteStream(dir(PART), { mode: 0o600 })
-      );
-    } catch (err) {
-      fs.rmSync(dir(PART), { force: true });
-      if (err instanceof TooLarge) {
-        throw new ApiError(msg('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Strix nicht.', { max: '512 MB' }), 413);
-      }
-      throw new ApiError(msg('Die Datei kam nicht vollständig an.'));
-    }
-    if (size === 0) {
-      fs.rmSync(dir(PART), { force: true });
-      throw new ApiError(msg('Die Datei ist leer.'));
-    }
+    const size = await receiveFile(
+      body,
+      dir(PART),
+      RESTORE_MAX_BYTES,
+      msg('Das Archiv ist größer als {max}. So groß wird eine Sicherung von Strix nicht.', { max: '512 MB' })
+    );
     fs.renameSync(dir(PART), dir(ARCHIVE));
     return await admit('upload', displayName(rawName), size, actor);
   } finally {

@@ -65,6 +65,20 @@ function renameSurfaceTarget(text: string, old: string): string {
     .replace(new RegExp(`(?<=\\btable |sc_http_req_rate\\(2,)${old}(?![\\w.-])`, 'g'), 'strix');
 }
 
+/**
+ * Ordner, Variablen und Bezeichner, die mit `name` beginnen, auf `strix` bringen.
+ * `locks: false` lässt alles mit `_lock_` stehen, also Cookie und Feld der Passwortsperre.
+ */
+export function renameTokens(text: string, name: string, { locks = true } = {}): string {
+  const tokens = locks ? TOKENS : TOKENS.filter((token) => token !== 'lock_');
+  return text
+    .replace(new RegExp(`/etc/haproxy/${name}-(${RENAMED_DIRS.join('|')})(?=/|\\s|$)`, 'gm'), (path, dir: string) =>
+      dir === 'lock' && !locks ? path : `/etc/haproxy/strix-${dir}`
+    )
+    .replace(new RegExp(`\\btxn\\.${name}_`, 'g'), 'txn.strix_')
+    .replace(new RegExp(`(?<![\\w.-])${name}_(${tokens.join('|')})`, 'g'), 'strix_$1');
+}
+
 export function renameConfig(text: string): string {
   const mentionsCrowdsec = /crowdsec/i.test(text) || text.includes(`# ${FIRST}-app:`);
   let next = mentionsCrowdsec ? withoutCrowdsec(text) : text;
@@ -72,11 +86,7 @@ export function renameConfig(text: string): string {
   next = next.replace(/^(\s*# )ACME-Challenge an acme\.sh weiterleiten(?=\s*$)/gm, '$1Prüfung für Zertifikate an Strix weiterleiten');
 
   for (const { name, label, word } of OLD_NAMES) {
-    next = next
-      .replace(new RegExp(`/etc/haproxy/${name}-(${RENAMED_DIRS.join('|')})(?=/|\\s|$)`, 'gm'), '/etc/haproxy/strix-$1')
-      .replace(new RegExp(`\\btxn\\.${name}_`, 'g'), 'txn.strix_')
-      .replace(new RegExp(`(?<![\\w.-])${name}_(${TOKENS.join('|')})`, 'g'), 'strix_$1')
-      .replace(new RegExp(`\\b${label}SRV\\b`, 'g'), 'STRIXSRV');
+    next = renameTokens(next, name).replace(new RegExp(`\\b${label}SRV\\b`, 'g'), 'STRIXSRV');
     next = renameSurfaceTarget(next, name);
 
     // Die Gruppe, die der Assistent angelegt hat. Gibt es schon eine mit dem neuen Namen, bleibt sie.
