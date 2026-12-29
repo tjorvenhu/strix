@@ -130,7 +130,7 @@ HAProxy erkennt typische Angriffe, Adressen auf öffentlichen Sperrlisten und Ve
 
 | Bereich | Was Strix kann |
 |---|---|
-| **Weiterleiten** | Domains auf Dienste im Netz, Lastverteilung, HTTP-Weiterleitungen, TCP-Ports, einzelne Pfade auf einen anderen Port, Import einer vorhandenen `haproxy.cfg` mit Vorschau |
+| **Weiterleiten** | Domains auf Dienste im Netz, Lastverteilung, HTTP-Weiterleitungen, TCP-Ports, einzelne Pfade auf einen anderen Port, Import einer vorhandenen `haproxy.cfg` mit Vorschau, Übernahme eines laufenden HAProxy samt Zertifikaten ([Umzug](docs/installation.md#umzug-von-einem-haproxy-auf-dem-host)) |
 | **Zertifikate** | Let's Encrypt, ZeroSSL oder ein eigener ACME-Server, automatisch erneuert, auch als Wildcard. Strix spricht ACME selbst, ohne Zusatzprogramm. Eigene Zertifikate lassen sich hochladen |
 | **DNS** | Einträge bei Cloudflare, Hetzner, auf einem eigenen Nameserver (RFC 2136) oder in Infoblox lesen und anlegen |
 | **Zugriff** | Benutzer, Passwort oder erlaubte Adressen je Website, Ländersperre, Grenze für zu viele Anfragen |

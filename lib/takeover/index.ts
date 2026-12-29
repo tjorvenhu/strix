@@ -18,7 +18,7 @@ import { startHaproxyRun, type HaproxyActor } from '../haproxy/runner';
 import { withProxyLockLocal } from '../haproxy/provision';
 import type { TrialPort } from '../haproxy/trial-ports';
 import { getSettings } from '../settings';
-import { assertProxyWritable } from '../sync/role';
+import { assertProxyWritable, getSyncRole } from '../sync/role';
 import { receiveFile } from '../upload';
 import { TAKEOVER_MAX_BYTES, TakeoverArchiveError } from './archive';
 import type { ConfigNote } from './host-config';
@@ -163,6 +163,13 @@ export async function startTakeover(
   if (refusal) throw new ApiError(refusal, 409);
 
   const trial = body.trial === true;
+  // Der Abgleich überträgt die Datei, wie sie ist: auch die Folgeknoten lauschten dann daneben.
+  if (trial && (await getSyncRole()) === 'primary') {
+    throw new ApiError(
+      msg('Dieser Knoten ist ein Hauptknoten. Eine Probe auf anderen Ports nähme auch die Folgeknoten vom Netz. Übernehmen Sie ohne Probe oder schalten Sie den Abgleich vorher ab.'),
+      409
+    );
+  }
   const { targets, certificates } = state.report;
   const run = await startHaproxyRun({
     server,

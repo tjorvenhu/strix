@@ -130,7 +130,7 @@ HAProxy recognizes typical attacks, addresses on public blocklists and attempts 
 
 | Area | What Strix can do |
 |---|---|
-| **Routing** | Domains to services on your network, load balancing, HTTP redirects, TCP ports, single paths to another port, import of an existing `haproxy.cfg` with preview |
+| **Routing** | Domains to services on your network, load balancing, HTTP redirects, TCP ports, single paths to another port, import of an existing `haproxy.cfg` with preview, takeover of a running HAProxy including its certificates ([moving](docs/installation.en.md#moving-from-an-haproxy-on-the-host)) |
 | **Certificates** | Let's Encrypt, ZeroSSL or your own ACME server, renewed automatically, wildcards included. Strix speaks ACME itself, without an extra program. You can also upload your own certificates |
 | **DNS** | Read and create records at Cloudflare, Hetzner, on your own name server (RFC 2136) or in Infoblox |
 | **Access** | Users, password or allowed addresses per website, country blocking, a limit for too many requests |

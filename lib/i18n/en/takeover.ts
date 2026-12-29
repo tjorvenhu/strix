@@ -58,6 +58,8 @@ export const takeover: Dictionary = {
   'HAProxy lehnt die Datei ab. Die Gründe stehen bei der Prüfung.': 'HAProxy rejects the file. The reasons are listed with the check.',
   'Das Archiv liegt nicht mehr bereit. Bitte laden Sie es erneut hoch.': 'The archive is no longer available. Please upload it again.',
   'Der Stand hat sich seit der Vorschau geändert. Bitte die Vorschau neu laden.': 'The state has changed since the preview. Please reload the preview.',
+  'Dieser Knoten ist ein Hauptknoten. Eine Probe auf anderen Ports nähme auch die Folgeknoten vom Netz. Übernehmen Sie ohne Probe oder schalten Sie den Abgleich vorher ab.':
+    'This node is a primary node. A trial on other ports would take the replicas offline as well. Take over without a trial or switch off the sync first.',
   'Für die Probe ist kein freier Port zu finden.': 'No free port can be found for the trial.',
 
   // Assistent

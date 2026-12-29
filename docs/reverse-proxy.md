@@ -3050,6 +3050,8 @@ vollständig laufen und dabei neben den gemeinten Ports lauschen, Vorgabe plus 8
 - **Eine frische Installation beginnt von selbst so**, wenn beim ersten Start auf 80
   oder 443 schon etwas lauscht (`besideOthers` in `lib/bootstrap.ts`). Eine
   vorhandene `haproxy.cfg` rührt der Start nicht an.
+- **Ein Hauptknoten übernimmt nicht zur Probe**: der Abgleich überträgt die Datei, wie
+  sie ist, und die Folgeknoten lauschten dann ebenfalls daneben.
 - **Erneuert wird während der Probe nicht** (`lib/acme/renew.ts`): Port 80 führt noch
   zum alten Server, und der erneuert selbst.
 - **Beendet wird sie unter „Ziele“** (Lauf `trial-end`). Lauscht das alte HAProxy dann
