@@ -4,7 +4,9 @@ import { useEffect, useState, useRef, type FormEvent } from "react"
 import { useT } from "@/lib/i18n/react"
 import { ShieldCheck, Copy, Check, Download, Loader2, ArrowLeft, ArrowRight, X } from "lucide-react"
 import { RecoveryCodeGrid, useRecoveryCodeActions } from "./RecoveryCodes"
+import { Overlay } from "../tool/Overlay"
 import { useToast } from "../tool/Toast"
+import { useCopy } from "../tool/useCopy"
 import { errorText } from "../tool/errorText"
 
 export interface TwoFactorSetupProps {
@@ -23,24 +25,23 @@ export interface TwoFactorSetupProps {
   onCancel?: () => void
   /** Pflicht oder freiwillig: ändert nur den ersten Satz. In Strix ist der zweite Faktor freiwillig. */
   required?: boolean
-  /** Zusätzliche Klasse an der Fläche. Außerhalb des Rahmens `shell-page`, damit dessen Werte gelten. */
-  className?: string
 }
 
 type Step = "intro" | "loading" | "scan" | "verify" | "recovery" | "done"
 
 /**
  * Die Einrichtung des zweiten Faktors (TOTP) in vier Schritten: Erklärung, QR-Code,
- * Code prüfen, auf Wunsch Wiederherstellungscodes. Liegt als Fläche über der Seite.
+ * Code prüfen, auf Wunsch Wiederherstellungscodes. Ein Fenster wie jedes andere.
  *
  * Die Anbindung gibt die Seite herein (`start`, `verify`): mal ein Abruf mit
  * CSRF-Kopfzeile, mal ohne. Form und Ablauf stehen hier, die Regeln dazu
  * (`.two-factor-*`) in `css/tool-vocabulary.css`. Was scheitert, erscheint als
  * Meldung: die Fläche braucht den `ToastProvider` des Rahmens.
  */
-export default function TwoFactorSetup({ start, verify, onComplete, onCancel, required = false, className }: TwoFactorSetupProps) {
+export default function TwoFactorSetup({ start, verify, onComplete, onCancel, required = false }: TwoFactorSetupProps) {
   const { t, rich } = useT()
   const { notify } = useToast()
+  const copyText = useCopy()
   const [step, setStep] = useState<Step>("intro")
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState("")
   const [manualCode, setManualCode] = useState("")
@@ -80,16 +81,6 @@ export default function TwoFactorSetup({ start, verify, onComplete, onCancel, re
     }
   }
 
-  async function copyManualCode() {
-    // Ohne HTTPS gibt es `navigator.clipboard` nicht: dann wirft schon der Zugriff.
-    try {
-      await navigator.clipboard.writeText(manualCode)
-      notify({ variant: "success", message: t("Kopiert") })
-    } catch {
-      notify({ variant: "error", message: t("Kopieren nicht möglich. Bitte von Hand markieren.") })
-    }
-  }
-
   async function verifyCode(e: FormEvent) {
     e.preventDefault()
     setVerifying(true)
@@ -114,120 +105,123 @@ export default function TwoFactorSetup({ start, verify, onComplete, onCancel, re
     }
   }
 
+  const abort = onCancel && (
+    <button type="button" className="btn btn-secondary" onClick={onCancel}>
+      {t("Abbrechen")}
+    </button>
+  )
+
   return (
-    <div className={className ? `two-factor-overlay ${className}` : "two-factor-overlay"}>
-      <div className="two-factor-dialog">
-        <div className="two-factor-header">
+    <Overlay>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="two-factor-title">
+        <div className="modal-header">
+          <h2 className="modal-title" id="two-factor-title">
+            {step === "recovery" ? t("Wiederherstellungscodes speichern") : t("Zwei-Faktor-Authentifizierung einrichten")}
+          </h2>
           {cancellable && (
-            <button type="button" className="two-factor-close" onClick={onCancel} aria-label={t("Dialog schließen")}>
+            <button type="button" className="modal-close" onClick={onCancel} aria-label={t("Dialog schließen")}>
               <X size={18} />
             </button>
           )}
-          <ShieldCheck size={32} />
-          <h2>{t("Zwei-Faktor-Authentifizierung einrichten")}</h2>
         </div>
 
         {step === "intro" && (
-          <div className="two-factor-body">
-            <p>
-              {required
-                ? t("Zur Sicherheit Ihres Kontos ist die Zwei-Faktor-Authentifizierung (2FA) erforderlich.")
-                : t("Mit der Zwei-Faktor-Authentifizierung (2FA) braucht die Anmeldung zusätzlich einen Code von Ihrem Handy.")}{" "}
-              {t("Sie benötigen eine Authenticator-App wie:")}
-            </p>
-            <ul style={{ margin: "12px 0", paddingLeft: 20, color: "var(--text-secondary)" }}>
-              <li>Google Authenticator</li>
-              <li>Microsoft Authenticator</li>
-              <li>Authy</li>
-              <li>1Password</li>
-            </ul>
-            {onCancel && (
-              <button className="two-factor-btn two-factor-btn--ghost" style={{ alignSelf: "center", marginTop: 8 }} onClick={onCancel}>
-                <X size={15} /> {t("Abbrechen")}
+          <>
+            <div className="modal-body">
+              <p className="security-prompt-lead">
+                {required
+                  ? t("Zur Sicherheit Ihres Kontos ist die Zwei-Faktor-Authentifizierung (2FA) erforderlich.")
+                  : t("Mit der Zwei-Faktor-Authentifizierung (2FA) braucht die Anmeldung zusätzlich einen Code von Ihrem Handy.")}{" "}
+                {t("Sie benötigen eine Authenticator-App wie:")}
+              </p>
+              <ul className="two-factor-apps">
+                <li>Google Authenticator</li>
+                <li>Microsoft Authenticator</li>
+                <li>Authy</li>
+                <li>1Password</li>
+              </ul>
+            </div>
+            <div className="modal-footer">
+              {abort}
+              <button type="button" className="btn btn-primary" onClick={startSetup}>
+                {t("Einrichtung starten")}
               </button>
-            )}
-            <button className="two-factor-btn two-factor-btn--primary" style={{ alignSelf: "center", marginTop: 8 }} onClick={startSetup}>
-              {t("Einrichtung starten")}
-            </button>
-          </div>
+            </div>
+          </>
         )}
 
         {step === "loading" && (
-          <div className="two-factor-body" style={{ textAlign: "center", alignItems: "center", padding: "32px 0" }}>
-            <Loader2 size={32} className="spin" />
-            <p style={{ marginTop: 12, color: "var(--text-secondary)" }}>{t("QR-Code wird generiert…")}</p>
+          <div className="modal-body">
+            <div className="two-factor-state">
+              <Loader2 size={32} className="spin" />
+              <span>{t("QR-Code wird generiert…")}</span>
+            </div>
           </div>
         )}
 
         {step === "scan" && (
-          <div className="two-factor-body">
-            <p style={{ marginBottom: 16, color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-              {t("Scannen Sie den QR-Code mit der App oder tippen Sie den Code ab.")}
-            </p>
-
-            <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+          <>
+            <div className="modal-body">
+              <p className="form-hint">{t("Scannen Sie den QR-Code mit der App oder tippen Sie den Code ab.")}</p>
               {/* Ein Daten-Bild vom eigenen Server: next/image brächte hier nichts. */}
-              <img
-                src={qrCodeDataUrl}
-                alt={t("2FA QR-Code")}
-                width={200}
-                height={200}
-                style={{ borderRadius: 8, border: "1px solid var(--border)" }}
-              />
-            </div>
-
-            {/* Der Code bricht nie um: abgetippt wird er am Stück. Reicht der
-                Platz nicht, rutscht der Knopf in die nächste Zeile. */}
-            <div className="two-factor-secret">
-              <code>{manualCode}</code>
-              <button type="button" className="two-factor-copy" onClick={copyManualCode} aria-label={t("Code kopieren")}>
-                <Copy size={14} />
-                <span>{t("Kopieren")}</span>
-              </button>
-            </div>
-
-            <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 4 }}>
-              {onCancel && (
-                <button type="button" className="two-factor-btn two-factor-btn--ghost" onClick={onCancel}>
-                  <X size={15} /> {t("Abbrechen")}
+              <img src={qrCodeDataUrl} alt={t("2FA QR-Code")} width={200} height={200} className="two-factor-qr" />
+              <div className="two-factor-secret">
+                <code>{manualCode}</code>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void copyText(manualCode)}
+                  aria-label={t("Code kopieren")}
+                >
+                  <Copy size={14} />
+                  {t("Kopieren")}
                 </button>
-              )}
+              </div>
+            </div>
+            <div className="modal-footer">
+              {abort}
               <button
-                className="two-factor-btn two-factor-btn--primary"
+                type="button"
+                className="btn btn-primary"
                 onClick={() => { setStep("verify"); setTimeout(() => codeInputRef.current?.focus(), 100) }}
               >
-                {t("Weiter")} <ArrowRight size={15} />
+                {t("Weiter")}
+                <ArrowRight size={16} />
               </button>
             </div>
-          </div>
+          </>
         )}
 
         {step === "verify" && (
-          <form className="two-factor-body" onSubmit={verifyCode}>
-            <p style={{ marginBottom: 16, color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-              {t("Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.")}
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 20 }}>
-              <input
-                ref={codeInputRef}
-                className="two-factor-code-input"
-                type="text"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="000000"
-                autoComplete="one-time-code"
-              />
+          <form onSubmit={verifyCode}>
+            <div className="modal-body">
+              <div className="form-group">
+                <label className="form-label" htmlFor="two-factor-code">
+                  {t("Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.")}
+                </label>
+                <input
+                  id="two-factor-code"
+                  ref={codeInputRef}
+                  className="form-input two-factor-code"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="000000"
+                  autoComplete="one-time-code"
+                />
+              </div>
             </div>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button type="button" className="two-factor-btn two-factor-btn--secondary" style={{ flex: 1 }} onClick={() => setStep("scan")}>
-                <ArrowLeft size={15} /> {t("Zurück")}
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={() => setStep("scan")} disabled={verifying}>
+                <ArrowLeft size={16} />
+                {t("Zurück")}
               </button>
-              <button type="submit" className="two-factor-btn two-factor-btn--primary" style={{ flex: 1 }} disabled={verifying || code.length !== 6}>
-                {verifying ? <span className="btn-spinner" aria-hidden="true" /> : <ShieldCheck size={15} />}
+              <button type="submit" className="btn btn-primary" disabled={verifying || code.length !== 6}>
+                {verifying ? <Loader2 size={16} className="spin" /> : <ShieldCheck size={16} />}
                 {verifying ? t("Prüfen…") : t("Aktivieren")}
               </button>
             </div>
@@ -235,51 +229,49 @@ export default function TwoFactorSetup({ start, verify, onComplete, onCancel, re
         )}
 
         {step === "recovery" && (
-          <div className="two-factor-body">
-            <p style={{ marginBottom: 12, fontWeight: 600, color: "var(--text)" }}>
-              {t("Wiederherstellungscodes speichern")}
-            </p>
-            <p style={{ marginBottom: 16, color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-              {rich(
-                "Mit diesen Codes können Sie sich anmelden, falls Sie den Zugriff auf Ihre Authenticator-App verlieren. Jeder Code ist einmal verwendbar und wird {onlyNow} angezeigt.",
-                { onlyNow: <strong>{t("nur jetzt")}</strong> }
-              )}{" "}
-              {t("Legen Sie sie getrennt von diesem Gerät ab, etwa im Passwortmanager.")}
-            </p>
-
-            <div style={{ marginBottom: 16 }}>
+          <>
+            <div className="modal-body">
+              <p className="form-hint">
+                {rich(
+                  "Mit diesen Codes können Sie sich anmelden, falls Sie den Zugriff auf Ihre Authenticator-App verlieren. Jeder Code ist einmal verwendbar und wird {onlyNow} angezeigt.",
+                  { onlyNow: <strong>{t("nur jetzt")}</strong> }
+                )}{" "}
+                {t("Legen Sie sie getrennt von diesem Gerät ab, etwa im Passwortmanager.")}
+              </p>
               <RecoveryCodeGrid codes={recoveryCodes} />
             </div>
-
-            <div style={{ display: "flex", gap: 10, marginBottom: 10 }}>
-              <button type="button" className="two-factor-btn two-factor-btn--secondary" style={{ flex: 1 }} onClick={recovery.copy}>
-                <Copy size={14} /> {t("Kopieren")}
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={recovery.copy}>
+                <Copy size={16} />
+                {t("Kopieren")}
               </button>
-              <button type="button" className="two-factor-btn two-factor-btn--secondary" style={{ flex: 1 }} onClick={recovery.download}>
-                <Download size={14} /> {t("Herunterladen")}
+              <button type="button" className="btn btn-secondary" onClick={recovery.download}>
+                <Download size={16} />
+                {t("Herunterladen")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => { setStep("done"); setTimeout(onComplete, 1500) }}
+              >
+                <Check size={16} />
+                {t("Codes gespeichert")}
               </button>
             </div>
-            <button
-              type="button"
-              className="two-factor-btn two-factor-btn--primary"
-              onClick={() => { setStep("done"); setTimeout(onComplete, 1500) }}
-            >
-              <Check size={15} /> {t("Codes gespeichert")}
-            </button>
-          </div>
+          </>
         )}
 
         {step === "done" && (
-          <div className="two-factor-body" style={{ alignItems: "center", padding: "32px 0", textAlign: "center" }}>
-            <div className="two-factor-success-icon">
-              <Check size={32} strokeWidth={3} />
+          <div className="modal-body">
+            <div className="two-factor-state">
+              <span className="two-factor-success-icon">
+                <Check size={32} strokeWidth={3} />
+              </span>
+              <strong>{t("2FA erfolgreich aktiviert")}</strong>
             </div>
-            <p style={{ marginTop: 20, fontWeight: 600, fontSize: "1.0625rem", color: "var(--text)" }}>
-              {t("2FA erfolgreich aktiviert")}
-            </p>
           </div>
         )}
       </div>
-    </div>
+    </Overlay>
   )
 }

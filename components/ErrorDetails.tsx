@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Copy, Loader2, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
-import { useToast } from '@/components/Toast';
 import { ERROR_DETAIL_EVENT } from '@/lib/error-code';
 import { formatDateTime } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { useCopy } from '@/ui/tool/useCopy';
 // Nur der Typ: die Datei dahinter gehört dem Server.
 import type { LoggedError } from '@/lib/error-log';
 import { Overlay } from '@/ui/tool/Overlay';
@@ -25,7 +25,7 @@ type Detail = { state: 'loading' } | { state: 'found'; entry: LoggedError } | { 
  */
 export default function ErrorDetails() {
   const { apiFetch } = useApp();
-  const { notify } = useToast();
+  const copy = useCopy();
   const { t, locale } = useT();
   const [code, setCode] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail>({ state: 'loading' });
@@ -59,15 +59,6 @@ export default function ErrorDetails() {
 
   const text = detail.state === 'found' ? (detail.entry.stack ?? detail.entry.message) : '';
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(`${code}\n${text}`);
-      notify({ variant: 'success', message: t('Kopiert') });
-    } catch {
-      notify({ variant: 'error', message: t('Kopieren nicht möglich. Bitte von Hand markieren.') });
-    }
-  }
-
   return (
     <Overlay onClick={(event) => event.target === event.currentTarget && setCode(null)}>
       <div className="modal" style={{ maxWidth: 720 }} role="dialog" aria-modal="true">
@@ -98,7 +89,7 @@ export default function ErrorDetails() {
         </div>
         <div className="modal-footer">
           {detail.state === 'found' && (
-            <button className="btn btn-secondary" type="button" onClick={() => void copy()}>
+            <button className="btn btn-secondary" type="button" onClick={() => void copy(`${code}\n${text}`)}>
               <Copy size={16} />
               {t('Kopieren')}
             </button>

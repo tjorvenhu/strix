@@ -1,9 +1,10 @@
 'use client';
 
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react';
-import { AlertTriangle, Check, Copy, Loader2 } from 'lucide-react';
+import { AlertTriangle, Copy, Loader2 } from 'lucide-react';
 import { useT } from '@/lib/i18n/react';
 import { useToast } from './Toast';
+import { useCopy } from './useCopy';
 import { errorText } from './errorText';
 import { Overlay } from './Overlay';
 
@@ -69,7 +70,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [checked, setChecked] = useState(false);
   const [typed, setTyped] = useState('');
   /** Zurückgesetzt beim Öffnen: der Haken am Kopierknopf gehört zu diesem Dialog. */
-  const [copied, setCopied] = useState(false);
+  const copy = useCopy();
   const resolveRef = useRef<((v: boolean) => void) | null>(null);
 
   const confirm = useCallback((options: ConfirmOptions): Promise<boolean> => {
@@ -79,7 +80,6 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       setChecked(options.checkboxDefault ?? false);
       setTyped('');
-      setCopied(false);
     });
   }, []);
 
@@ -186,20 +186,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   <button
                     type="button"
                     className="btn btn-ghost btn-icon btn-sm"
-                    data-tooltip={copied ? t('Kopiert') : t('Kopieren')}
+                    data-tooltip={t('Kopieren')}
                     disabled={loading}
-                    onClick={async () => {
-                      // Ohne HTTPS gibt es `navigator.clipboard` nicht: dann wirft schon der Zugriff.
-                      try {
-                        await navigator.clipboard.writeText(dialog.requireText ?? '');
-                        setCopied(true);
-                      } catch {
-                        notify({ variant: 'error', message: t('Kopieren nicht möglich. Bitte von Hand markieren.') });
-                      }
-                    }}
+                    onClick={() => void copy(dialog.requireText ?? '')}
                     aria-label={t('Kennung kopieren')}
                   >
-                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                    <Copy size={16} />
                   </button>
                 </div>
                 <input

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ClipboardList, Download, Loader2, Search, X } from 'lucide-react';
+import { ClipboardList, Download, Loader2 } from 'lucide-react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Select from '@/components/Select';
@@ -13,6 +13,8 @@ import { errorText } from '@/components/errorText';
 import { saveResponse } from '@/components/saveResponse';
 import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import Pager from '@/ui/tool/Pager';
+import SearchField from '@/ui/tool/SearchField';
 // Rein: nur die Texte und Bereiche der Handlungen.
 import { AUDIT_AREAS, AUDIT_AREA_LABELS, labelOf, type AuditArea } from '@/lib/audit-log/labels';
 // Nur Typen: die Dateien dahinter erreichen `lib/db`.
@@ -86,12 +88,12 @@ function filterParams(filters: Filters, now: number): Record<string, string> {
 function Details({ text }: { text: string | null }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
-  if (!text) return <span className="logs-muted">{MISSING}</span>;
+  if (!text) return <span className="strix-muted">{MISSING}</span>;
   if (text.length <= DETAILS_SHORT) return <span>{text}</span>;
   return (
     <span>
       {open ? text : `${text.slice(0, DETAILS_SHORT)}…`}{' '}
-      <button type="button" className="audit-more" onClick={() => setOpen(!open)}>
+      <button type="button" className="text-link" onClick={() => setOpen(!open)}>
         {open ? t('Kürzen') : t('Ganz anzeigen')}
       </button>
     </span>
@@ -195,30 +197,12 @@ export default function EntriesView() {
   return (
     <>
       <div className="logs-toolbar">
-        <div className="page-search">
-          <Search size={15} />
-          <input
-            className="form-input"
-            value={typed}
-            maxLength={200}
-            onChange={(event) => setTyped(event.target.value)}
-            placeholder={t('Suchen: Name, Adresse, Text')}
-            aria-label={t('Protokoll durchsuchen')}
-            autoComplete="off"
-            spellCheck={false}
-          />
-          {typed && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon btn-sm"
-              data-tooltip={t('Suche leeren')}
-              aria-label={t('Suche leeren')}
-              onClick={() => setTyped('')}
-            >
-              <X size={15} />
-            </button>
-          )}
-        </div>
+        <SearchField
+          value={typed}
+          onChange={setTyped}
+          placeholder={t('Suchen: Name, Adresse, Text')}
+          label={t('Protokoll durchsuchen')}
+        />
         <div className="form-group">
           <label className="form-label" htmlFor="audit-range">{t('Zeitraum')}</label>
           <Select
@@ -362,7 +346,7 @@ export default function EntriesView() {
                         <span>{label ? t(label) : entry.action}</span>
                       )}
                       {(entry.resource || entry.resourceId) && (
-                        <div className="detail-sub logs-mono" data-tooltip={t('Gegenstand')}>
+                        <div className="detail-sub mono" data-tooltip={t('Gegenstand')}>
                           {[entry.resource, entry.resourceId].filter(Boolean).join(' · ')}
                         </div>
                       )}
@@ -371,7 +355,7 @@ export default function EntriesView() {
                       <Details text={entry.details} />
                     </td>
                     <td data-label={t('Adresse')}>
-                      {entry.ip ? <span className="logs-mono">{entry.ip}</span> : <span className="logs-muted">{MISSING}</span>}
+                      {entry.ip ? <span className="mono">{entry.ip}</span> : <span className="strix-muted">{MISSING}</span>}
                     </td>
                   </tr>
                 );
@@ -383,27 +367,13 @@ export default function EntriesView() {
 
       {/* Außerhalb der Tabelle: von einer leeren Seite hinter der ersten führt nur „Zurück“ wieder weg. */}
       {page && (entries.length > 0 || trail.length > 0) && (
-        <div className="audit-pager">
-          <span className="audit-pager-page">{t('Seite {page}', { page: trail.length + 1 })}</span>
-          <div className="audit-pager-buttons">
-            <button
-              className="btn btn-secondary btn-sm"
-              type="button"
-              onClick={() => setTrail((current) => current.slice(0, -1))}
-              disabled={trail.length === 0}
-            >
-              {t('Zurück')}
-            </button>
-            <button
-              className="btn btn-secondary btn-sm"
-              type="button"
-              onClick={() => page.cursor && setTrail((current) => [...current, page.cursor as string])}
-              disabled={!page.more || !page.cursor}
-            >
-              {t('Weiter')}
-            </button>
-          </div>
-        </div>
+        <Pager
+          page={trail.length + 1}
+          onBack={trail.length > 0 ? () => setTrail((current) => current.slice(0, -1)) : undefined}
+          onNext={
+            page.more && page.cursor ? () => setTrail((current) => [...current, page.cursor as string]) : undefined
+          }
+        />
       )}
     </>
   );

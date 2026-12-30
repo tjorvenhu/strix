@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { CircleCheck, Network, ShieldCheck, Unplug } from 'lucide-react';
 import { formatNumber } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
-import { Roll } from '@/ui/primitives/Roll';
+import Kpi, { type KpiTone } from '@/ui/tool/Kpi';
 import type { StateFilter, TargetCounts } from './targetList';
 
 /**
@@ -22,7 +22,7 @@ export default function TargetSummary({
 }) {
   const { t, locale } = useT();
   // Ohne Filter ist keine hervorgehoben: ein Rahmen heißt, dass etwas ausgeblendet ist.
-  const cards: { key: StateFilter; label: string; icon: ReactNode; value: number | null; sub?: string; tone?: string }[] = [
+  const cards: { key: StateFilter; label: string; icon: ReactNode; value: number | null; sub?: string; tone?: KpiTone }[] = [
     { key: 'all', label: t('Ziele'), icon: <Network size={16} />, value: counts.all },
     {
       key: 'up',
@@ -47,22 +47,17 @@ export default function TargetSummary({
       {cards.map((card) => {
         const active = value === card.key;
         return (
-          <button
+          <Kpi
             key={card.key}
-            type="button"
-            className={`kpi${card.tone ? ` is-${card.tone}` : ''}${active && card.key !== 'all' ? ' is-active' : ''}`}
-            aria-pressed={active}
+            icon={card.icon}
+            label={card.label}
+            value={card.value}
+            sub={card.sub}
+            tone={card.tone}
+            active={active && card.key !== 'all'}
+            pressed={active}
             onClick={() => onChange(active ? 'all' : card.key)}
-          >
-            <span className="kpi-icon">{card.icon}</span>
-            <span className="kpi-body">
-              <span className="kpi-value">
-                {card.value === null ? <small>{t('Unbekannt')}</small> : <Roll value={formatNumber(locale, card.value)} />}
-                {card.sub && <small> {card.sub}</small>}
-              </span>
-              <span className="kpi-label">{card.label}</span>
-            </span>
-          </button>
+          />
         );
       })}
     </div>

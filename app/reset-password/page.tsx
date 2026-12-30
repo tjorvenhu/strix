@@ -126,7 +126,7 @@ function ResetPasswordContent() {
           {loading ? t('Speichern…') : t('Passwort speichern')}
         </button>
       </form>
-      <Link href="/login" className="two-factor-btn two-factor-btn--ghost auth-link">
+      <Link href="/login" className="btn btn-ghost auth-link">
         <ArrowLeft size={15} /> {t('Zurück zur Anmeldung')}
       </Link>
     </AuthCard>

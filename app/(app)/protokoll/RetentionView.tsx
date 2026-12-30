@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { formatCount, formatDate } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import KvRow from '@/ui/tool/KvRow';
 // Nur der Typ: die Datei dahinter erreicht `lib/db`.
 import type { AuditOverview } from '@/lib/audit-log/actions';
 
@@ -79,7 +80,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
           <div className="card-header">
             <div>
               <h2 className="card-title">
-                <Archive size={17} strokeWidth={1.5} />
+                <Archive size={17} />
                 {t('Aufbewahrung')}
                 <InfoHint text={t('Einmal am Tag entfernt Strix, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.')} />
               </h2>
@@ -105,7 +106,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
             </div>
             <div className="strix-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || draft === null || draft === String(current)}>
-                {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
+                {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
                 {t('Speichern')}
               </button>
             </div>
@@ -116,21 +117,17 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
           <div className="card">
             <div className="card-header">
               <h2 className="card-title">
-                <Database size={17} strokeWidth={1.5} />
+                <Database size={17} />
                 {t('Bestand')}
               </h2>
             </div>
             <div className="dash-kv">
-              <div className="dash-kv-row">
-                <span className="dash-kv-label">{t('Einträge')}</span>
-                <span className="dash-kv-value">{formatCount(locale, overview.totals.count)}</span>
-              </div>
-              <div className="dash-kv-row">
-                <span className="dash-kv-label">{t('Ältester Eintrag')}</span>
-                <span className={`dash-kv-value ${overview.totals.oldest ? '' : 'muted'}`}>
-                  {overview.totals.oldest ? formatDate(locale, overview.totals.oldest) : t('Noch keiner')}
-                </span>
-              </div>
+              <KvRow label={t('Einträge')} value={formatCount(locale, overview.totals.count)} />
+              <KvRow
+                label={t('Ältester Eintrag')}
+                value={overview.totals.oldest ? formatDate(locale, overview.totals.oldest) : t('Noch keiner')}
+                tone={overview.totals.oldest ? undefined : 'muted'}
+              />
             </div>
           </div>
         </div>

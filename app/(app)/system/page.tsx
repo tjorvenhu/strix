@@ -146,7 +146,7 @@ export default function GeneralSettingsPage() {
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              <Globe size={17} strokeWidth={1.5} />
+              <Globe size={17} />
               {t('Adresse von Strix')}
             </h2>
             <p className="card-subtitle">{t('Steht in den Links der Mails. An ihre Domain sind Passkeys gebunden.')}</p>
@@ -182,18 +182,18 @@ export default function GeneralSettingsPage() {
 
           <div className="strix-form-actions">
             <button className="btn btn-primary" type="button" onClick={() => setWizardOpen(true)} disabled={!moveView || removingUrl}>
-              <ArrowRightLeft size={16} strokeWidth={1.5} />
+              <ArrowRightLeft size={16} />
               {settings.publicUrl ? t('Adresse ändern') : t('Adresse einrichten')}
             </button>
             {surfaceHref && (
               <Link className="btn btn-secondary" href={surfaceHref}>
-                <Pencil size={16} strokeWidth={1.5} />
+                <Pencil size={16} />
                 {t('Ziel bearbeiten')}
               </Link>
             )}
             {settings.publicUrl && (
               <button className="btn btn-secondary" type="button" onClick={removeUrl} disabled={removingUrl}>
-                {removingUrl ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Trash2 size={16} strokeWidth={1.5} />}
+                {removingUrl ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
                 {t('Adresse entfernen')}
               </button>
             )}

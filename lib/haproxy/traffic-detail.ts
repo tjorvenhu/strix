@@ -114,3 +114,10 @@ export function statusName(code: string): string | null {
 export function statusColor(code: string): string {
   return /^[2-5]/.test(code) ? `var(--viz-${code[0]}xx)` : 'var(--text-tertiary)';
 }
+
+/** Die Marke eines Status in einer Liste. Ohne Status kam keine Antwort. */
+export function statusBadge(status: number | null): string {
+  if (status === null || status >= 500) return 'badge-danger';
+  if (status >= 400) return 'badge-warning';
+  return status >= 200 && status < 300 ? 'badge-success' : 'badge-neutral';
+}

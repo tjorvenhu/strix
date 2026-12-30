@@ -128,7 +128,7 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              <Webhook size={17} strokeWidth={1.5} />
+              <Webhook size={17} />
               {t('Kanäle')}
               <InfoHint
                 text={t(
@@ -140,7 +140,7 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
           </div>
           {channels !== null && channels.length > 0 && (
             <button className="btn btn-primary" type="button" onClick={() => setEditing('new')}>
-              <Plus size={16} strokeWidth={1.5} />
+              <Plus size={16} />
               {t('Kanal anlegen')}
             </button>
           )}
@@ -152,11 +152,11 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
           !error && <SkeletonRows count={3} />
         ) : channels.length === 0 ? (
           <div className="empty-state">
-            <MessageSquare size={40} strokeWidth={1.5} />
+            <MessageSquare size={40} />
             <h3>{t('Noch kein Kanal')}</h3>
             <p>{t('Legen Sie einen Kanal an, damit Ausfälle und Fehler auch in Ihrem Chat ankommen.')}</p>
             <button className="btn btn-primary" type="button" onClick={() => setEditing('new')}>
-              <Plus size={16} strokeWidth={1.5} />
+              <Plus size={16} />
               {t('Kanal anlegen')}
             </button>
           </div>
@@ -229,9 +229,9 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
                             onClick={() => void sendTest(channel)}
                           >
                             {testing === channel.id ? (
-                              <Loader2 size={14} strokeWidth={1.5} className="spin" />
+                              <Loader2 size={14} className="spin" />
                             ) : (
-                              <Send size={14} strokeWidth={1.5} />
+                              <Send size={14} />
                             )}
                             {t('Test senden')}
                           </button>
@@ -242,7 +242,7 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
                             aria-label={t('{name} bearbeiten', { name: channel.name })}
                             onClick={() => setEditing(channel)}
                           >
-                            <Pencil size={16} strokeWidth={1.5} />
+                            <Pencil size={16} />
                           </button>
                           <button
                             className="btn btn-ghost btn-icon btn-sm"
@@ -252,7 +252,7 @@ export default function ChannelsPanel({ channels, error, reload }: Props) {
                             aria-label={t('{name} entfernen', { name: channel.name })}
                             onClick={() => void remove(channel)}
                           >
-                            <Trash2 size={16} strokeWidth={1.5} />
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </td>

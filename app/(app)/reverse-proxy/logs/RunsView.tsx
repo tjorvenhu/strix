@@ -15,8 +15,11 @@ import Select from '@/components/Select';
 import { ACTION_LABELS } from '@/components/reverse-proxy/runLabels';
 import type { HaproxyAction, HaproxyStep, RunStatus } from '@/lib/types';
 import { SkeletonTable } from '@/components/Skeleton';
-import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
+import { MISSING, formatDateTime } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import Pager from '@/ui/tool/Pager';
+import RunBadge from '@/components/runs/RunBadge';
+import { RUN_STATUS_LABELS, formatClock } from '@/components/system/format';
 
 /**
  * Was am Reverse-Proxy verändert wurde: der Reiter „Vorgänge".
@@ -70,29 +73,7 @@ const ACTION_ICONS: Record<HaproxyAction, React.ReactNode> = {
   'trial-end': <ArrowLeftRight size={14} />,
 };
 
-const STATUS_LABELS: Record<RunStatus, string> = {
-  running: msgid('Läuft'),
-  success: msgid('Erfolgreich'),
-  warning: msgid('Mit Hinweisen'),
-  error: msgid('Fehlgeschlagen'),
-  cancelled: msgid('Abgebrochen'),
-};
-
-const STATUS_CLASS: Record<RunStatus, string> = {
-  running: 'badge-neutral',
-  success: 'badge-success',
-  warning: 'badge-warning',
-  error: 'badge-danger',
-  cancelled: 'badge-neutral',
-};
-
 const PAGE_SIZE = 25;
-
-function formatDuration(seconds: number | null): string {
-  if (seconds === null) return MISSING;
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-}
 
 /**
  * Eine Liste von Domains oder Zielen, wie der Lauf sie gespeichert hat
@@ -103,7 +84,7 @@ const LIST_ROWS = 2;
 
 function ItemList({ value }: { value: string | null }) {
   const { t } = useT();
-  if (!value) return <span className="logs-muted">{MISSING}</span>;
+  if (!value) return <span className="strix-muted">{MISSING}</span>;
   const items = value.split(/,\s*/).filter(Boolean);
   const rest = items.length - LIST_ROWS;
   return (
@@ -216,9 +197,9 @@ export default function RunsView() {
             }}
             options={[
               { value: '', label: t('Alle Status') },
-              ...(Object.keys(STATUS_LABELS) as RunStatus[]).map((status) => ({
+              ...(Object.keys(RUN_STATUS_LABELS) as RunStatus[]).map((status) => ({
                 value: status,
-                label: t(STATUS_LABELS[status]),
+                label: t(RUN_STATUS_LABELS[status]),
               })),
             ]}
           />
@@ -285,7 +266,7 @@ export default function RunsView() {
                   <td data-label={t('Zeitpunkt')}>
                     {formatDateTime(locale, run.startedAt)}
                     <div className="detail-sub">
-                      {t('Dauer')}: {formatDuration(run.duration)}
+                      {t('Dauer')}: {run.duration === null ? MISSING : formatClock(run.duration * 1000)}
                     </div>
                   </td>
                   <td data-label={t('Vorgang')}>
@@ -308,9 +289,7 @@ export default function RunsView() {
                     <ItemList value={run.targets} />
                   </td>
                   <td data-label={t('Status')}>
-                    <span className={`badge-status ${STATUS_CLASS[run.status]}`}>
-                      {t(STATUS_LABELS[run.status])}
-                    </span>
+                    <RunBadge status={run.status} />
                   </td>
                   <td data-label="actions" className="logs-end">
                     <button
@@ -332,29 +311,11 @@ export default function RunsView() {
 
       {/* Außerhalb der Tabelle: von einer leeren Seite hinter der ersten führt nur „Zurück“ wieder weg. */}
       {!loading && (runs.length > 0 || page > 0) && (
-        <div
-          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}
-        >
-          <span style={{ fontSize: '0.8125rem', color: 'var(--text-tertiary)' }}>
-            {t('Seite {page}', { page: page + 1 })}
-          </span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              disabled={page === 0}
-            >
-              {t('Zurück')}
-            </button>
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() => setPage((p) => p + 1)}
-              disabled={runs.length < PAGE_SIZE}
-            >
-              {t('Weiter')}
-            </button>
-          </div>
-        </div>
+        <Pager
+          page={page + 1}
+          onBack={page > 0 ? () => setPage((p) => p - 1) : undefined}
+          onNext={runs.length === PAGE_SIZE ? () => setPage((p) => p + 1) : undefined}
+        />
       )}
     </>
   );

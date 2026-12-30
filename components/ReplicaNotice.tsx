@@ -62,7 +62,7 @@ export default function ReplicaNotice() {
 
   return (
     <div className="alert alert-info sys-block strix-flag">
-      <ArrowLeftRight size={16} strokeWidth={1.5} />
+      <ArrowLeftRight size={16} />
       <div className="strix-flag-body">
         <strong>{t('Dieser Knoten ist ein Folgeknoten')}</strong>
         <span>{t(text)}</span>
@@ -70,7 +70,7 @@ export default function ReplicaNotice() {
       <div className="strix-flag-actions">
         <Link className="btn btn-secondary btn-sm" href="/abgleich">
           {t('Abgleich')}
-          <ArrowRight size={14} strokeWidth={1.5} />
+          <ArrowRight size={14} />
         </Link>
       </div>
     </div>

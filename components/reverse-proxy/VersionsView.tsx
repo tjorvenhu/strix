@@ -178,11 +178,11 @@ export default function VersionsView() {
                     )}
                   </td>
                   <td data-label={t('Dienst')}>
-                    {version.subject ? <strong>{nameOf(version.subject)}</strong> : <span className="logs-muted">{MISSING}</span>}
+                    {version.subject ? <strong>{nameOf(version.subject)}</strong> : <span className="strix-muted">{MISSING}</span>}
                   </td>
                   <td data-label={t('Umfang')}>
                     <span>{plural(version.lines, { one: '{count} Zeile', other: '{count} Zeilen' })}</span>
-                    <div className="detail-sub logs-mono" data-tooltip={t('Anfang der Prüfsumme (SHA-256)')}>
+                    <div className="detail-sub mono" data-tooltip={t('Anfang der Prüfsumme (SHA-256)')}>
                       {version.sha256.slice(0, 12)}
                     </div>
                   </td>

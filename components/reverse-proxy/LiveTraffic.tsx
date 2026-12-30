@@ -9,7 +9,7 @@ import { useMountedLoad } from '@/components/useMountedLoad';
 import { useNow } from '@/components/useNow';
 import { SkeletonKpis } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { Roll } from '@/ui/primitives/Roll';
+import { KpiFigures } from '@/ui/tool/Kpi';
 import { Sparkline, type SparkTone } from '@/ui/charts/Sparkline';
 import { formatAgo } from '@/components/system/format';
 import { formatBytes, formatCount, formatMs, formatPerSecond, formatShare, formatTime, MISSING } from '@/lib/i18n';
@@ -170,7 +170,7 @@ export default function LiveTraffic({
       <div className="live-kpi-grid">
         <LiveKpi
           {...target('anfragen')}
-          icon={<Activity size={16} strokeWidth={1.5} />}
+          icon={<Activity size={16} />}
           label={t('Anfragen pro Sekunde')}
           value={known(current.requestsPerSec, (v) => formatPerSecond(locale, v))}
           spark={line((round) => round.requestsPerSec)}
@@ -179,7 +179,7 @@ export default function LiveTraffic({
         />
         <LiveKpi
           {...target('menge')}
-          icon={<ArrowUpFromLine size={16} strokeWidth={1.5} />}
+          icon={<ArrowUpFromLine size={16} />}
           label={t('Ausgehend, an die Besucher')}
           value={known(current.bytesOutPerSec, (v) => formatBytes(locale, v))}
           unit={current.bytesOutPerSec === null ? undefined : '/s'}
@@ -190,7 +190,7 @@ export default function LiveTraffic({
         />
         <LiveKpi
           {...target('menge')}
-          icon={<ArrowDownToLine size={16} strokeWidth={1.5} />}
+          icon={<ArrowDownToLine size={16} />}
           label={t('Eingehend, von den Besuchern')}
           value={known(current.bytesInPerSec, (v) => formatBytes(locale, v))}
           unit={current.bytesInPerSec === null ? undefined : '/s'}
@@ -201,7 +201,7 @@ export default function LiveTraffic({
         />
         <LiveKpi
           {...target('antwortzeit')}
-          icon={<Timer size={16} strokeWidth={1.5} />}
+          icon={<Timer size={16} />}
           label={t('Ø Antwortzeit der Ziele')}
           value={known(current.responseMs, (v) => formatMs(locale, v))}
           spark={line((round) => round.responseMs)}
@@ -211,7 +211,7 @@ export default function LiveTraffic({
         />
         <LiveKpi
           {...target('verbindungen')}
-          icon={<Users size={16} strokeWidth={1.5} />}
+          icon={<Users size={16} />}
           label={t('Offene Verbindungen')}
           value={known(current.sessions, (v) => formatCount(locale, v))}
           spark={line((round) => round.sessions)}
@@ -221,7 +221,7 @@ export default function LiveTraffic({
         />
         <LiveKpi
           {...target('fehler')}
-          icon={<AlertTriangle size={16} strokeWidth={1.5} />}
+          icon={<AlertTriangle size={16} />}
           label={t('Serverfehler (5xx) in {minutes} Min. · 4xx: {share}', {
             minutes: LIVE_ERROR_MINUTES,
             share: formatShare(locale, current.share4xx, 1),
@@ -268,14 +268,7 @@ function LiveKpi({
   const body = (
     <>
       <span className="live-kpi-top">
-        <span className="kpi-icon">{icon}</span>
-        <span className="kpi-body">
-          <span className="kpi-value">
-            <Roll value={value} />
-            {unit && <small>{unit}</small>}
-          </span>
-          <span className="kpi-label">{label}</span>
-        </span>
+        <KpiFigures icon={icon} label={label} value={value} unit={unit} />
       </span>
       <Sparkline points={spark} from={from} to={to} tone={tone ?? line} />
     </>

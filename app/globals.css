@@ -6,7 +6,7 @@
  * Tabellen, Fenster, Toast) und die Diagramme (`charts.css`) mit.
  *
  * Darunter stehen nur die Regeln einzelner Seiten des Reverse-Proxys: die Karte
- * der Ziele (`.target-card`), Karten als Link, zwei Felder nebeneinander im Formular,
+ * der Ziele (`.target-card`),
  * die Anzeige laufender Vorgänge, der Ablauf eines Laufs (`.run-*`) und
  * einzelne Regeln der Statistik und der Tabellen.
  *
@@ -40,52 +40,13 @@
 .target-card__to > li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; min-height: 1.25rem; }
 .target-card__to svg { flex-shrink: 0; color: var(--text-tertiary); transition: transform var(--shell-base) var(--shell-ease), color var(--shell-base); }
 .target-card.is-open:hover .target-card__to > li > svg { color: var(--accent); transform: translateX(3px); }
-.target-card__to .mono { min-width: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.target-card__to .mono { min-width: 0; overflow-wrap: anywhere; }
 .target-card__secure { position: relative; z-index: 1; display: inline-flex; }
 .target-card__rest { color: var(--text-tertiary); }
 .target-card__blank { width: 60%; height: 0.75rem; }
 /* Unten verankert: in einer Reihe stehen die Marken auf einer Höhe, egal wie viele Adressen darüber. */
 .target-card__badges { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: auto; }
 .target-card__badges > .badge-status { position: relative; z-index: 1; }
-
-/* Der leere Zustand innerhalb eines Abschnitts. Kein `.empty-state`: der ist
-   für eine ganze Seite gebaut und bringt eine Höhe mit, die einen Dialog
-   auseinanderzieht. */
-.rp-blank {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 22px 18px; text-align: center;
-  border: 1px dashed var(--border); border-radius: var(--radius-lg);
-  background: var(--bg-warm);
-}
-
-.rp-blank-icon {
-  display: grid; place-items: center; width: 44px; height: 44px;
-  border-radius: 50%; background: var(--surface); color: var(--text-tertiary);
-}
-
-.rp-blank strong { font-size: 0.9375rem; color: var(--text); }
-
-.rp-blank > span:last-child { font-size: 0.8125rem; color: var(--text-secondary); }
-
-/* Eine Karte, die selbst ein Link ist (die Gruppen der Übersicht). Der Link
-   trägt keine eigene Farbe: die Karte ist die Fläche, nicht der Text darin. */
-.entity-link { color: inherit; text-decoration: none; display: block; }
-
-.entity-link .entity-card { height: 100%; transition: border-color var(--transition); }
-
-.entity-link:hover .entity-card { border-color: var(--accent); }
-
-.entity-card-chevron { color: var(--text-tertiary); flex-shrink: 0; }
-
-/* Zwei Felder nebeneinander INNERHALB eines Abschnitts. `.form-row` tut
-   dasselbe, hat aber 16px Abstand und sitzt auf Seitenebene. */
-.form-section .form-pair {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
-}
-
-@media (max-width: 560px) {
-  .form-section .form-pair { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* ── Statistik ──
  * Zwei Ranglisten nebeneinander, beide gleich hoch (`docs/oberflaeche.md`, „Aufbau").
@@ -98,38 +59,7 @@
   margin-bottom: var(--gap);
 }
 
-/* Eine Adresse oder ein Pfad in einer Rangliste. Dieselbe Schrift wie in der
- * Tabelle: bei Adressen untereinander soll die Stelle einer Ziffer etwas
- * bedeuten, und ein Pfad ist Code. */
-.ranking-mono {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-}
-
-/* ── Statistik: zurück aus einem Dienst ── */
-.sys-back {
-  display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem;
-}
-
-/* Auf der Reverse-Proxy-Statistik ist der Rückweg aus einem Dienst kein
-   Ortswechsel, sondern ein Zustand derselben Seite — also ein `button`. Er soll
-   trotzdem aussehen wie der Link daneben, und dafür muss ihm genau das
-   abgewöhnt werden, was ein Knopf von sich aus mitbringt: Rahmen, Fläche,
-   eigene Schrift und die Textfarbe. */
-button.sys-back {
-  background: none; border: 0; padding: 0;
-  font-family: inherit; color: var(--accent); cursor: pointer;
-}
-
-button.sys-back:hover { color: var(--accent-hover); }
-
-/* ── Tabellenzellen ──
- * Feste Spaltenbreiten: nur so kann eine Zelle abschneiden statt umzubrechen.
- * Die Zahlenspalten bekommen ihre Breite zugewiesen, die Namensspalten teilen
- * sich den Rest. Wird es enger, scrollt .table-wrap waagerecht — das ist besser
- * als eine Tabelle, in der jede zweite Zeile doppelt so hoch ist. */
-.sys-table { table-layout: fixed; width: 100%; }
-
+/* Gekürzt auf eine Zeile. */
 .sys-trunc {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -151,13 +81,6 @@ button.sys-back:hover { color: var(--accent-hover); }
   font-family: var(--font-mono);
   font-size: 0.8125rem; line-height: 1.55;
   white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 2;
-}
-
-.strix-placeholders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-
-.strix-placeholders code {
-  padding: 1px 6px; border-radius: var(--radius); background: var(--surface-muted);
-  font-family: var(--font-mono); font-size: 0.75rem; color: var(--text);
 }
 
 /* „Vorlage einsetzen" steht in der Zeile des Labels, rechts. */
@@ -274,18 +197,12 @@ button.target-name:hover { color: var(--accent); }
 .class-band { display: grid; gap: 0.75rem; }
 .class-band__bar { display: flex; gap: 2px; height: 0.625rem; border-radius: var(--radius-sm); overflow: hidden; }
 .class-band__bar > span { flex: 0 1 0; min-width: 3px; transition: flex-grow var(--shell-slow) var(--shell-ease); }
-.class-band__legend { display: flex; flex-wrap: wrap; gap: 0.375rem 1.25rem; margin: 0; padding: 0; list-style: none; color: var(--text-secondary); font-size: 0.8125rem; }
-.class-band__legend > li { display: inline-flex; align-items: center; gap: 0.4375rem; }
-.class-band__legend strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.class-band__dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
 .request-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .request-list > li { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--line); }
 .request-list > li:last-child { border-bottom: none; }
 .request-list__main { display: grid; gap: 0.1875rem; min-width: 0; }
 .request-list__path { color: var(--text); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .request-list__meta { display: flex; flex-wrap: wrap; gap: 0.125rem 0.875rem; color: var(--text-tertiary); font-size: 0.75rem; }
-.request-list__ip { padding: 0; border: none; background: none; color: var(--accent); font-size: inherit; cursor: pointer; }
-.request-list__ip:hover { text-decoration: underline; }
 
 /* Offene Verbindungen (`ConnectionsSheet.tsx`). */
 .connection-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }

@@ -6,7 +6,6 @@ import {
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowUpFromLine,
-  ChevronRight,
   Copy,
   History,
   KeyRound,
@@ -28,11 +27,13 @@ import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import { SkeletonDetail } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
-import { RUN_STATUS_CLASS, RUN_STATUS_LABELS, formatClock } from '@/components/system/format';
+import { runDuration } from '@/components/system/format';
 import RunStepList from '@/components/runs/RunStepList';
+import RunBadge, { RunToggle } from '@/components/runs/RunBadge';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { MISSING, formatDateTime, msgid, type Translator } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { useCopy } from '@/ui/tool/useCopy';
 import { SYNC_ROLE_LABELS, SYNC_TRIGGER_LABELS, type SyncRole, type SyncWarning } from '@/lib/sync/types';
 // Nur Typen: die Dateien dahinter erreichen `lib/db` und `lib/haproxy`.
 import type { SyncOverview, SyncPeerView, SyncRunView } from '@/app/api/sync/route';
@@ -92,13 +93,6 @@ function triggeredByLabel(run: SyncRunView, t: Translator['t']): string {
   return run.triggeredBy ?? MISSING;
 }
 
-function runDuration(run: SyncRunView, now: number): string {
-  const start = Date.parse(run.startedAt);
-  const end = run.completedAt ? Date.parse(run.completedAt) : now;
-  if (Number.isNaN(start) || Number.isNaN(end)) return MISSING;
-  return formatClock(end - start);
-}
-
 export default function SyncPage() {
   return (
     <Suspense fallback={<SkeletonDetail />}>
@@ -111,6 +105,7 @@ function Sync() {
   const { apiFetch, reload: reloadSession } = useApp();
   const [area, selectArea] = useArea(AREAS, '/abgleich');
   const { notify } = useToast();
+  const copy = useCopy();
   const confirm = useConfirm();
   const { t, plural, rich, locale } = useT();
   const now = useNow(1000);
@@ -270,16 +265,6 @@ function Sync() {
     }
   }
 
-  async function copy(text: string) {
-    // Ohne HTTPS gibt es `navigator.clipboard` nicht: dann wirft schon der Zugriff.
-    try {
-      await navigator.clipboard.writeText(text);
-      notify({ message: t('Kopiert'), variant: 'success' });
-    } catch {
-      notify({ message: t('Kopieren nicht möglich. Bitte von Hand markieren.'), variant: 'error' });
-    }
-  }
-
   async function addPeer(event: FormEvent) {
     event.preventDefault();
     if (!peerForm) return;
@@ -357,7 +342,7 @@ function Sync() {
             data-tooltip={data.peers.length === 0 ? t('Erst einen Folgeknoten eintragen.') : undefined}
             data-tooltip-pos="left"
           >
-            {busy ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <ArrowLeftRight size={16} strokeWidth={1.5} />}
+            {busy ? <Loader2 size={16} className="spin" /> : <ArrowLeftRight size={16} />}
             {t('Jetzt abgleichen')}
           </button>
         </div>
@@ -389,7 +374,7 @@ function Sync() {
     <div className="card">
       <div className="card-header">
         <h2 className="card-title">
-          <Server size={17} strokeWidth={1.5} />
+          <Server size={17} />
           {t('Dieser Knoten')}
         </h2>
       </div>
@@ -418,7 +403,7 @@ function Sync() {
 
       {rejected && (
         <div className="alert alert-warning sys-block">
-          <AlertTriangle size={16} strokeWidth={1.5} />
+          <AlertTriangle size={16} />
           <span>
             {rejected.code === 'other_primary'
               ? t(
@@ -437,7 +422,7 @@ function Sync() {
 
       {area === 'zustand' && data.role === 'single' && (
         <div className="empty-state">
-          <ArrowLeftRight size={32} strokeWidth={1.5} />
+          <ArrowLeftRight size={40} />
           <h3>{t('Dieser Knoten arbeitet einzeln')}</h3>
           <p>{t('Für Hochverfügbarkeit bekommt ein Knoten die Rolle Hauptknoten und ein zweiter die Rolle Folgeknoten.')}</p>
           <button type="button" className="btn btn-secondary" onClick={() => selectArea('rolle')}>
@@ -452,7 +437,7 @@ function Sync() {
             <div className="card">
               <div className="card-header">
                 <h2 className="card-title">
-                  <Waypoints size={17} strokeWidth={1.5} />
+                  <Waypoints size={17} />
                   {t('Folgeknoten')}
                 </h2>
                 <button
@@ -460,14 +445,14 @@ function Sync() {
                   className="btn btn-secondary btn-sm"
                   onClick={() => setPeerForm({ url: '', key: '', name: '' })}
                 >
-                  <Plus size={14} strokeWidth={1.5} />
+                  <Plus size={14} />
                   {t('Folgeknoten hinzufügen')}
                 </button>
               </div>
 
               {data.peers.length === 0 ? (
                 <div className="empty-state">
-                  <Waypoints size={32} strokeWidth={1.5} />
+                  <Waypoints size={40} />
                   <h3>{t('Noch kein Folgeknoten')}</h3>
                   <p>
                     {t(
@@ -527,7 +512,7 @@ function Sync() {
                                   aria-label={t('Folgeknoten „{name}“ entfernen', { name: peer.name })}
                                   onClick={() => void removePeer(peer)}
                                 >
-                                  <Trash2 size={16} strokeWidth={1.5} />
+                                  <Trash2 size={16} />
                                 </button>
                               </div>
                             </td>
@@ -551,14 +536,14 @@ function Sync() {
             <div className="card">
               <div className="card-header">
                 <h2 className="card-title">
-                  <ArrowDownToLine size={17} strokeWidth={1.5} />
+                  <ArrowDownToLine size={17} />
                   {t('Stand vom Hauptknoten')}
                 </h2>
               </div>
               <div className="card-body">
                 {!replica.keySet && (
                   <div className="alert alert-warning">
-                    <AlertTriangle size={16} strokeWidth={1.5} />
+                    <AlertTriangle size={16} />
                     <span>{t('Es gibt noch keinen Kopplungsschlüssel. Ohne ihn kann kein Hauptknoten hierher abgleichen.')}</span>
                   </div>
                 )}
@@ -595,7 +580,7 @@ function Sync() {
                 </dl>
                 {replica.dataIntact === false && (
                   <div className="alert alert-warning">
-                    <AlertTriangle size={16} strokeWidth={1.5} />
+                    <AlertTriangle size={16} />
                     <span>
                       {t(
                         'Auf diesem Knoten wurden Konten, Einstellungen, DNS-Zonen oder API-Keys geändert. Der Hauptknoten bemerkt das bei seiner nächsten Prüfung und überträgt seinen Stand erneut.'
@@ -605,7 +590,7 @@ function Sync() {
                 )}
                 {replica.intact === false && (
                   <div className="alert alert-warning">
-                    <AlertTriangle size={16} strokeWidth={1.5} />
+                    <AlertTriangle size={16} />
                     <span>
                       {t(
                         'Auf diesem Knoten wurden Dateien des Proxys geändert. Der Hauptknoten bemerkt das bei seiner nächsten Prüfung und überträgt seinen Stand erneut.'
@@ -621,7 +606,7 @@ function Sync() {
               <div className="card">
                 <div className="card-header">
                   <h2 className="card-title">
-                    <KeyRound size={17} strokeWidth={1.5} />
+                    <KeyRound size={17} />
                     {t('Kopplungsschlüssel')}
                     <InfoHint
                       text={t(
@@ -637,7 +622,7 @@ function Sync() {
                   </dl>
                   <div className="strix-form-actions">
                     <button type="button" className="btn btn-secondary" disabled={creatingKey} onClick={() => void createKey()}>
-                      {creatingKey ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <KeyRound size={16} strokeWidth={1.5} />}
+                      {creatingKey ? <Loader2 size={16} className="spin" /> : <KeyRound size={16} />}
                       {replica.keySet ? t('Neuen Schlüssel erzeugen') : t('Schlüssel erzeugen')}
                     </button>
                   </div>
@@ -654,7 +639,7 @@ function Sync() {
             <div className="card-header">
               <div>
                 <h2 className="card-title">
-                  <Server size={17} strokeWidth={1.5} />
+                  <Server size={17} />
                   {t('Rolle dieses Knotens')}
                 </h2>
                 <p className="card-subtitle">{t('Sie bestimmt, ob hier geändert oder nur übernommen wird.')}</p>
@@ -673,7 +658,7 @@ function Sync() {
                       disabled={switching || busy}
                       onClick={() => void changeRole(option.value)}
                     >
-                      <Icon size={18} strokeWidth={1.5} />
+                      <Icon size={18} />
                       <span className="strix-choice-text">
                         <strong>{t(SYNC_ROLE_LABELS[option.value])}</strong>
                         <span>{t(option.text)}</span>
@@ -695,7 +680,7 @@ function Sync() {
           <div className="card sys-block">
             <div className="card-header">
               <h2 className="card-title">
-                <ListChecks size={17} strokeWidth={1.5} />
+                <ListChecks size={17} />
                 {t('Was übertragen wird')}
               </h2>
             </div>
@@ -741,7 +726,7 @@ function Sync() {
 
           {data.runs.length === 0 ? (
             <div className="empty-state">
-              <ArrowLeftRight size={32} strokeWidth={1.5} />
+              <ArrowLeftRight size={40} />
               <h3>{t('Noch kein Lauf')}</h3>
               <p>{t('Hier steht jeder Abgleich, bei dem ein Stand übertragen wurde oder ein Folgeknoten ausfiel.')}</p>
             </div>
@@ -750,8 +735,8 @@ function Sync() {
               <table className="table table-cards">
                 <thead>
                   <tr>
-                    <th>{t('Beginn')}</th>
-                    <th>{t('Ergebnis')}</th>
+                    <th>{t('Zeitpunkt')}</th>
+                    <th>{t('Status')}</th>
                     <th>{t('Richtung')}</th>
                     <th>{t('Gegenstelle')}</th>
                     <th>{t('Dauer')}</th>
@@ -768,11 +753,8 @@ function Sync() {
                           <td data-label="primary">
                             <strong>{formatDateTime(locale, run.startedAt)}</strong>
                           </td>
-                          <td data-label={t('Ergebnis')}>
-                            <span className={`badge-status ${RUN_STATUS_CLASS[run.status] ?? 'badge-neutral'}`}>
-                              {run.status === 'running' && <Loader2 size={12} strokeWidth={1.5} className="spin" />}
-                              {RUN_STATUS_LABELS[run.status] ? t(RUN_STATUS_LABELS[run.status]) : run.status}
-                            </span>
+                          <td data-label={t('Status')}>
+                            <RunBadge status={run.status} />
                             {run.error && <div className="detail-error">{t(run.error)}</div>}
                           </td>
                           <td data-label={t('Richtung')}>{run.direction === 'receive' ? t('Empfangen') : t('Gesendet')}</td>
@@ -782,19 +764,7 @@ function Sync() {
                           </td>
                           <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run, t)}</td>
                           <td data-label="actions">
-                            <div className="actions strix-actions-end">
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-icon btn-sm"
-                                data-tooltip={open ? t('Schritte ausblenden') : t('Schritte anzeigen')}
-                                data-tooltip-pos="left"
-                                aria-label={open ? t('Schritte ausblenden') : t('Schritte anzeigen')}
-                                aria-expanded={open}
-                                onClick={() => toggleRun(run.$id)}
-                              >
-                                <ChevronRight size={16} strokeWidth={1.5} />
-                              </button>
-                            </div>
+                            <RunToggle open={open} onToggle={() => toggleRun(run.$id)} />
                           </td>
                         </tr>
                         {open && (
@@ -826,13 +796,13 @@ function Sync() {
                 disabled={adding}
                 onClick={() => setPeerForm(null)}
               >
-                <X size={16} strokeWidth={1.5} />
+                <X size={18} />
               </button>
             </div>
             <form onSubmit={addPeer}>
               <div className="modal-body">
                 <div className="alert alert-warning sys-block">
-                  <AlertTriangle size={16} strokeWidth={1.5} />
+                  <AlertTriangle size={16} />
                   <span>
                     {t('Der erste Abgleich ersetzt Konfiguration, Zertifikate, Konten und Einstellungen des Folgeknotens durch die von hier.')}
                   </span>
@@ -899,7 +869,7 @@ function Sync() {
                   {t('Abbrechen')}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={adding}>
-                  {adding ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Plus size={16} strokeWidth={1.5} />}
+                  {adding ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}
                   {t('Hinzufügen')}
                 </button>
               </div>

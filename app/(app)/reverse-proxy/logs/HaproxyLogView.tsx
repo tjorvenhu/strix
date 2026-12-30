@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
-import { FileText, Search, X } from 'lucide-react';
+import { FileText, Search } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
@@ -14,6 +14,8 @@ import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import type { Dimension } from '@/lib/haproxy/traffic-detail';
 import { MISSING, formatBytes, formatCount, formatDate, formatDateTime, formatMs, formatTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { statusBadge } from '@/lib/haproxy/traffic-detail';
+import SearchField from '@/ui/tool/SearchField';
 import {
   LOG_FILTERS,
   LOG_LINE_STEPS,
@@ -63,14 +65,6 @@ const LEVEL_CLASS: Record<LogLevel, string> = {
   warning: 'badge-warning',
   alert: 'badge-danger',
 };
-
-function statusClass(status: number | null): string {
-  if (status === null) return 'badge-neutral';
-  if (status >= 500) return 'badge-danger';
-  if (status >= 400) return 'badge-warning';
-  if (status >= 200 && status < 300) return 'badge-success';
-  return 'badge-neutral';
-}
 
 /** Die Auswertung zählt eine Seite ohne ihre Parameter. */
 const pagePath = (path: string) => path.split('?')[0];
@@ -147,29 +141,7 @@ export default function HaproxyLogView() {
   return (
     <>
       <div className="logs-toolbar">
-        <div className="page-search">
-          <Search size={15} />
-          <input
-            className="form-input"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('Im Log suchen…')}
-            aria-label={t('Im Log suchen')}
-            autoComplete="off"
-            maxLength={200}
-          />
-          {search && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon btn-sm"
-              data-tooltip={t('Suche leeren')}
-              aria-label={t('Suche leeren')}
-              onClick={() => setSearch('')}
-            >
-              <X size={15} />
-            </button>
-          )}
-        </div>
+        <SearchField value={search} onChange={setSearch} placeholder={t('Im Log suchen…')} label={t('Im Log suchen')} />
         <div className="form-group">
           <label className="form-label" htmlFor="logFilter">{t('Anzeigen')}</label>
           <Select
@@ -306,7 +278,7 @@ function LogBody({
       ) : (
         <>
           <div className="table-wrap logs-table-wrap">
-            <table className="table logs-table logs-lines">
+            <table className="table logs-table logs-runs">
               <colgroup>
                 <col className="logs-col-time" />
                 <col className="logs-col-client" />
@@ -352,7 +324,7 @@ function TimeCell({ time }: { time: string | null }) {
   if (!time) {
     return (
       <td data-label={t('Zeit')}>
-        <span className="logs-muted">{MISSING}</span>
+        <span className="strix-muted">{MISSING}</span>
       </td>
     );
   }
@@ -386,7 +358,7 @@ function LogRow({
             <span className={`badge-status ${entry.kind === 'system' ? LEVEL_CLASS[entry.level] : 'badge-neutral'}`}>
               {entry.kind === 'system' ? t(LEVEL_LABELS[entry.level]) : t('Meldung')}
             </span>
-            <span className="logs-mono">{entry.kind === 'system' ? entry.message : entry.text}</span>
+            <span className="mono">{entry.kind === 'system' ? entry.message : entry.text}</span>
           </div>
         </td>
       </tr>
@@ -445,7 +417,7 @@ function LogRow({
         {entry.kind === 'request' && entry.status !== null ? (
           <button
             type="button"
-            className={`badge-status logs-status ${statusClass(entry.status)}`}
+            className={`badge-status logs-status ${statusBadge(entry.status)}`}
             onClick={() => onOpen('status', String(entry.status))}
           >
             {entry.status}
@@ -453,14 +425,14 @@ function LogRow({
         ) : entry.kind === 'connection' ? (
           <span className="badge-status badge-danger">{t('Fehler')}</span>
         ) : (
-          <span className="logs-muted">{MISSING}</span>
+          <span className="strix-muted">{MISSING}</span>
         )}
       </td>
       <td data-label={t('Dauer')} className="logs-end">
         {entry.kind !== 'connection' && entry.durationMs !== null ? (
           formatMs(locale, entry.durationMs)
         ) : (
-          <span className="logs-muted">{MISSING}</span>
+          <span className="strix-muted">{MISSING}</span>
         )}
       </td>
     </tr>

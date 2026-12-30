@@ -4,9 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Bot, Copy } from 'lucide-react';
 import Select from '@/components/Select';
-import { useToast } from '@/components/Toast';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
+import { useCopy } from '@/ui/tool/useCopy';
 
 /**
  * Der Zugang über MCP auf der Seite „API und MCP": Adresse des Endpunkts und
@@ -82,20 +82,11 @@ export default function McpAccess({
   failed: boolean;
 }) {
   const { t, rich } = useT();
-  const { notify } = useToast();
+  const copy = useCopy();
   const [client, setClient] = useState<Client>('claude-code');
 
   const endpoint = mcpEndpoint(publicUrl);
   const snippets = endpoint ? mcpSnippets(endpoint) : null;
-
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      notify({ message: t('Kopiert'), variant: 'success' });
-    } catch {
-      notify({ message: t('Kopieren nicht möglich. Bitte von Hand markieren.'), variant: 'error' });
-    }
-  }
 
   const copyLabel = t('Kopieren');
 

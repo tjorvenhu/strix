@@ -22,6 +22,7 @@ import ExperimentalBadge from '@/components/ExperimentalBadge';
 import { usePolling } from '@/components/usePolling';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import Segmented from '@/ui/tool/Segmented';
 import { formatCount, formatRelative, msgid } from '@/lib/i18n';
 import { useNow } from '@/components/useNow';
 import { targetHref } from '@/lib/haproxy/target-links';
@@ -108,35 +109,6 @@ const DURATION_OPTIONS: { value: BanDuration; label: string }[] = [
 function toggleList(lists: BlocklistId[], id: BlocklistId, on: boolean): BlocklistId[] {
   // In der Reihenfolge der Quellen, damit Ein- und wieder Ausschalten nichts als geändert zeigt.
   return BLOCKLIST_SOURCES.map((source) => source.id).filter((entry) => (entry === id ? on : lists.includes(entry)));
-}
-
-function Segments<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (next: T) => void;
-}) {
-  const { t } = useT();
-  return (
-    <div className="segmented" role="group" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          className={option.value === value ? 'active' : ''}
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-        >
-          {t(option.label)}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 /** Eine Liste aus Textfeldern. Es bleibt immer eines stehen, in das man tippen kann. */
@@ -395,7 +367,7 @@ function Shield() {
       )}
       {data && !data.error && !saved && (
         <div className="alert alert-warning sys-block strix-flag">
-          <AlertTriangle size={16} strokeWidth={1.5} />
+          <AlertTriangle size={16} />
           <div className="strix-flag-body">
             <strong>{t('Die Schutzregeln in der Konfiguration sind von Hand geändert.')}</strong>
             <span>
@@ -437,7 +409,7 @@ function Shield() {
                     <div className="card-header">
                       <div>
                         <h2 className="card-title">
-                          <ScanSearch size={16} strokeWidth={1.5} />
+                          <ScanSearch size={17} />
                           {t('Angriffsmuster')}
                           <InfoHint
                             text={t(
@@ -447,10 +419,10 @@ function Shield() {
                         </h2>
                         <p className="card-subtitle">{t(PROBE_TEXT[form.probes], { muster: '{muster}' })}</p>
                       </div>
-                      <Segments
+                      <Segmented
                         label={t('Angriffsmuster')}
                         value={form.probes}
-                        options={PROBE_OPTIONS}
+                        options={PROBE_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
                         onChange={(probes) => change({ probes })}
                       />
                     </div>
@@ -510,7 +482,7 @@ function Shield() {
                     <div className="card-header">
                       <div>
                         <h2 className="card-title">
-                          <UserX size={16} strokeWidth={1.5} />
+                          <UserX size={17} />
                           {t('Auffälliges Verhalten')}
                           <InfoHint
                             text={t(
@@ -588,7 +560,7 @@ function Shield() {
                   <section className="card">
                     <div className="card-header">
                       <h2 className="card-title">
-                        <Ban size={16} strokeWidth={1.5} />
+                        <Ban size={17} />
                         {t('Gesperrte Adressen')}
                         <InfoHint
                           text={t(
@@ -653,7 +625,7 @@ function Shield() {
                   <div className="card-header">
                     <div>
                       <h2 className="card-title">
-                        <ListX size={16} strokeWidth={1.5} />
+                        <ListX size={17} />
                         {t('Öffentliche Sperrlisten')}
                         <InfoHint
                           text={t(
@@ -710,7 +682,7 @@ function Shield() {
                   <div className="card-header">
                     <div>
                       <h2 className="card-title">
-                        <Bot size={16} strokeWidth={1.5} />
+                        <Bot size={17} />
                         {t('Bot-Prüfung')}
                         <InfoHint
                           text={t(
@@ -720,7 +692,12 @@ function Shield() {
                       </h2>
                       <p className="card-subtitle">{t(BOT_TEXT[form.bot])}</p>
                     </div>
-                    <Segments label={t('Bot-Prüfung')} value={form.bot} options={BOT_OPTIONS} onChange={(bot) => change({ bot })} />
+                    <Segmented
+                      label={t('Bot-Prüfung')}
+                      value={form.bot}
+                      options={BOT_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                      onChange={(bot) => change({ bot })}
+                    />
                   </div>
                   {form.bot === 'always' && (
                     <div className="alert alert-warning">
@@ -788,7 +765,7 @@ function Shield() {
                   <div className="card-header">
                     <div>
                       <h2 className="card-title">
-                        <Route size={16} strokeWidth={1.5} />
+                        <Route size={17} />
                         {t('Pfade ohne Prüfung')}
                       </h2>
                       <p className="card-subtitle">{t('Anfang der Adresse, etwa /api/webhook. Gilt für alle Ziele.')}</p>
@@ -807,7 +784,7 @@ function Shield() {
                   <div className="card-header">
                     <div>
                       <h2 className="card-title">
-                        <MapPin size={16} strokeWidth={1.5} />
+                        <MapPin size={17} />
                         {t('Adressen ohne Prüfung')}
                       </h2>
                       <p className="card-subtitle">{t('Einzelne IPs oder Netze wie 10.0.0.0/8.')}</p>
@@ -826,7 +803,7 @@ function Shield() {
                   <div className="card-header">
                     <div>
                       <h2 className="card-title">
-                        <UserX size={16} strokeWidth={1.5} />
+                        <UserX size={17} />
                         {t('Ziele ohne Verhaltensprüfung')}
                       </h2>
                       <p className="card-subtitle">{t('Ihre Fehler zählen nicht. Einstellen am Ziel unter „Zugriff und Schutz“.')}</p>

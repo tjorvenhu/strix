@@ -72,7 +72,7 @@ function LastRun({ run }: { run: RestoreRunView }) {
   const variant = run.status === 'success' ? 'alert-success' : run.status === 'warning' ? 'alert-warning' : 'alert-danger';
   return (
     <div className={`alert ${variant} strix-flag`}>
-      {run.status === 'success' ? <Check size={16} strokeWidth={1.5} /> : <AlertTriangle size={16} strokeWidth={1.5} />}
+      {run.status === 'success' ? <Check size={16} /> : <AlertTriangle size={16} />}
       <div className="strix-flag-body">
         <strong>
           {run.status === 'error'
@@ -96,7 +96,7 @@ function LastRun({ run }: { run: RestoreRunView }) {
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          <ChevronRight size={14} strokeWidth={1.5} />
+          <ChevronRight size={14} />
           {open ? t('Schritte ausblenden') : t('Schritte anzeigen')}
         </button>
       </div>
@@ -295,7 +295,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
     <div className="card-header">
       <div>
         <h2 className="card-title">
-          <RotateCcw size={17} strokeWidth={1.5} />
+          <RotateCcw size={17} />
           {t('Sicherung zurückspielen')}
         </h2>
         <p className="card-subtitle">{t('Ein Archiv aus dem Ordner oder ein hochgeladenes.')}</p>
@@ -310,7 +310,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
         <div className="card-body">
           {offline ? (
             <div className="alert alert-warning">
-              <AlertTriangle size={16} strokeWidth={1.5} />
+              <AlertTriangle size={16} />
               <span>{t('Strix antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
             </div>
           ) : loadError ? (
@@ -335,20 +335,20 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
       <div className="card-body">
         {!data.available && (
           <div className="alert alert-warning">
-            <AlertTriangle size={16} strokeWidth={1.5} />
+            <AlertTriangle size={16} />
             <span>{t('Das Zurückspielen braucht Docker. Strix läuft gerade nicht in einem Container.')}</span>
           </div>
         )}
 
         {active && running && (
-          <div className="strix-inline-actions">
+          <div className="strix-form-actions">
             <span className="form-hint">{t('Gerade wird {name} zurückgespielt.', { name: active.archive.name })}</span>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => openRun({ kind: 'restore', id: active.runId })}
             >
-              <Eye size={14} strokeWidth={1.5} />
+              <Eye size={14} />
               {t('Schritte ansehen')}
             </button>
           </div>
@@ -397,20 +397,20 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
 
             {staged.check.warnings.map((warning) => (
               <div key={warning.text} className="alert alert-warning">
-                <AlertTriangle size={16} strokeWidth={1.5} />
+                <AlertTriangle size={16} />
                 <span>{t(warning)}</span>
               </div>
             ))}
 
             {staged.check.blockers.length > 0 ? (
               <div className="alert alert-danger">
-                <AlertTriangle size={16} strokeWidth={1.5} />
+                <AlertTriangle size={16} />
                 <span>{staged.check.blockers.map((blocker) => t(blocker)).join(' ')}</span>
               </div>
             ) : (
               <>
                 <div className="alert alert-warning">
-                  <AlertTriangle size={16} strokeWidth={1.5} />
+                  <AlertTriangle size={16} />
                   <span>
                     {t(
                       'Konten, Einstellungen, Ziele, Zertifikate und die Konfiguration von HAProxy werden durch den Stand der Sicherung ersetzt. Alle Sitzungen enden, danach melden Sie sich mit einem Konto aus der Sicherung an. Strix startet dafür kurz neu.'
@@ -454,15 +454,15 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               {staged.check.blockers.length === 0 && (
                 <button className="btn btn-danger" type="submit" disabled={locked || !password}>
                   {busy === 'start' ? (
-                    <Loader2 size={16} strokeWidth={1.5} className="spin" />
+                    <Loader2 size={16} className="spin" />
                   ) : (
-                    <RotateCcw size={16} strokeWidth={1.5} />
+                    <RotateCcw size={16} />
                   )}
                   {t('Zurückspielen')}
                 </button>
               )}
               <button className="btn btn-secondary" type="button" disabled={locked} onClick={() => void discard()}>
-                {busy === 'discard' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Trash2 size={16} strokeWidth={1.5} />}
+                {busy === 'discard' ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
                 {t('Verwerfen')}
               </button>
             </div>
@@ -479,7 +479,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               <dd>{formatBytes(locale, waiting.sizeBytes)}</dd>
             </dl>
             <div className="alert alert-info">
-              <LockKeyhole size={16} strokeWidth={1.5} />
+              <LockKeyhole size={16} />
               <span>
                 {waiting.storedFailed
                   ? t('Der gespeicherte Sicherungsschlüssel passt nicht zu diesem Archiv. Geben Sie den ein, mit dem es geschrieben wurde.')
@@ -505,14 +505,14 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
             <div className="strix-form-actions">
               <button className="btn btn-primary" type="submit" disabled={locked || !passphrase}>
                 {busy === 'unlock' ? (
-                  <Loader2 size={16} strokeWidth={1.5} className="spin" />
+                  <Loader2 size={16} className="spin" />
                 ) : (
-                  <KeyRound size={16} strokeWidth={1.5} />
+                  <KeyRound size={16} />
                 )}
                 {t('Entschlüsseln und prüfen')}
               </button>
               <button className="btn btn-secondary" type="button" disabled={locked} onClick={() => void discard()}>
-                {busy === 'discard' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Trash2 size={16} strokeWidth={1.5} />}
+                {busy === 'discard' ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
                 {t('Verwerfen')}
               </button>
             </div>
@@ -561,11 +561,11 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                     {files.map((file) => (
                       <tr key={file.name}>
                         <td data-label="primary">
-                          <span className="strix-inline-actions">
-                            <span className="ranking-mono">{file.name}</span>
+                          <span className="strix-form-actions">
+                            <span className="mono">{file.name}</span>
                             {isEncryptedName(file.name) && (
                               <span className="badge-status badge-neutral">
-                                <LockKeyhole size={12} strokeWidth={1.5} />
+                                <LockKeyhole size={12} />
                                 {t('Verschlüsselt')}
                               </span>
                             )}
@@ -585,7 +585,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                               aria-label={t('Herunterladen')}
                               onClick={() => setDownloading(file.name)}
                             >
-                              <Download size={16} strokeWidth={1.5} />
+                              <Download size={16} />
                             </button>
                             <button
                               type="button"
@@ -600,9 +600,9 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                               onClick={() => void checkFromFolder(file.name)}
                             >
                               {busy === `check:${file.name}` ? (
-                                <Loader2 size={14} strokeWidth={1.5} className="spin" />
+                                <Loader2 size={14} className="spin" />
                               ) : (
-                                <RotateCcw size={14} strokeWidth={1.5} />
+                                <RotateCcw size={14} />
                               )}
                               {t('Zurückspielen')}
                             </button>
@@ -615,7 +615,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
               </div>
             ) : (
               <div className="empty-state">
-                <Archive size={32} strokeWidth={1.5} />
+                <Archive size={40} />
                 <h3>{files === null ? t('Noch keine Sicherung geschrieben') : t('Keine Sicherung im Ordner')}</h3>
                 <p>
                   {files === null
@@ -643,7 +643,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                 disabled={locked}
                 onClick={() => fileInput.current?.click()}
               >
-                {busy === 'upload' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Upload size={16} strokeWidth={1.5} />}
+                {busy === 'upload' ? <Loader2 size={16} className="spin" /> : <Upload size={16} />}
                 {t('Archiv hochladen')}
               </button>
               <span className="form-hint">

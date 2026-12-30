@@ -211,7 +211,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
 
         {list?.error ? null : authorities.length === 0 ? (
           <div className="empty-state">
-            <BadgeCheck size={32} />
+            <BadgeCheck size={40} />
             <h3>{t('Keine Zertifizierungsstelle hinterlegt')}</h3>
             <p>{t('Gebraucht wird sie für Ziele, deren Zertifikat aus einer eigenen CA kommt.')}</p>
           </div>

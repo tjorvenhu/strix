@@ -38,7 +38,7 @@ export function ShellProfileMenu({ name, email, children, logoutAction, onLogout
   const displayName = name || email
   const logoutButton = (
     <button type={logoutAction ? "submit" : "button"} role="menuitem" className="shell-menu__item" onClick={logoutAction ? undefined : onLogout}>
-      <LogOut size={16} strokeWidth={1.5} aria-hidden="true" />
+      <LogOut size={16} aria-hidden="true" />
       {t("Abmelden")}
     </button>
   )
@@ -52,7 +52,7 @@ export function ShellProfileMenu({ name, email, children, logoutAction, onLogout
           <>
             <span className="shell-avatar" aria-hidden="true">{initials(displayName)}</span>
             <span className="shell-profile__name">{displayName}</span>
-            <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" className="shell-profile__more" />
+            <ChevronDown size={14} aria-hidden="true" className="shell-profile__more" />
           </>
         }
       >

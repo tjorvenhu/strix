@@ -459,13 +459,13 @@ const EXPOSURE_CHOICES: { value: Exposure; title: string; text: string; icon: Re
     value: 'internal',
     title: msgid('Nur im eigenen Netz'),
     text: msgid("Let's Encrypt erreicht den Server nicht. Zertifikate kommen über DNS."),
-    icon: <Home size={18} strokeWidth={1.5} />,
+    icon: <Home size={18} />,
   },
   {
     value: 'public',
     title: msgid('Aus dem Internet erreichbar'),
     text: msgid('Port 80 und 443 müssen von außen erreichbar sein.'),
-    icon: <Globe size={18} strokeWidth={1.5} />,
+    icon: <Globe size={18} />,
   },
 ];
 
@@ -674,7 +674,7 @@ function DnsStep({
             setError('');
           }}
         >
-          <Server size={18} strokeWidth={1.5} />
+          <Server size={18} />
           <span className="strix-choice-text">
             <strong>{t('Anderer Anbieter')}</strong>
             <span>{t('Zertifikate kommen dann von einer eigenen CA, oder Sie laden sie hoch.')}</span>
@@ -832,20 +832,20 @@ function CertificatesStep({
         : dnsReady
           ? t('Über Port 80, Wildcards über DNS bei {provider}.', { provider: providerLabel })
           : t('Über Port 80. Eine Wildcard geht ohne DNS-Anbieter mit API nicht.'),
-      icon: <ShieldCheck size={18} strokeWidth={1.5} />,
+      icon: <ShieldCheck size={18} />,
       disabled: !letsEncryptPossible,
     },
     {
       value: 'custom',
       title: t('Eigener ACME-Server'),
       text: t('Eine CA mit ACME im eigenen Netz, etwa step-ca.'),
-      icon: <Waypoints size={18} strokeWidth={1.5} />,
+      icon: <Waypoints size={18} />,
     },
     {
       value: 'upload',
       title: t('Zertifikate hochladen'),
       text: t('Strix beantragt nichts, Sie laden Zertifikat und Schlüssel hoch.'),
-      icon: <Upload size={18} strokeWidth={1.5} />,
+      icon: <Upload size={18} />,
     },
   ];
 
@@ -1768,13 +1768,13 @@ function Stages({ setup }: { setup: SetupView }) {
         return (
           <li key={stage.key} className={`strix-step ${state}`} style={{ '--i': index } as CSSProperties}>
             {stage.status === 'ok' ? (
-              <Check size={14} strokeWidth={1.5} />
+              <Check size={14} />
             ) : stage.status === 'error' ? (
-              <X size={14} strokeWidth={1.5} />
+              <X size={14} />
             ) : stage.status === 'running' ? (
-              <Loader2 size={14} strokeWidth={1.5} className="spin" />
+              <Loader2 size={14} className="spin" />
             ) : (
-              <Circle size={14} strokeWidth={1.5} />
+              <Circle size={14} />
             )}
             <span className="strix-step-text">
               <span className="strix-step-label">{t(STAGE_LABELS[stage.key])}</span>

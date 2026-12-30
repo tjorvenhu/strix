@@ -1,28 +1,17 @@
 "use client"
 
 import { useT } from "@/lib/i18n/react"
-import { useToast } from "../tool/Toast"
+import { useCopy } from "../tool/useCopy"
 
 /**
  * Wiederherstellungscodes zum einmaligen Ansehen: die Liste und was man mit ihr
- * tut (kopieren, als Textdatei laden). Die Knöpfe setzt jede Stelle selbst, in
- * der Einrichtung als `two-factor-btn`, auf der Kontoseite als `btn`.
+ * tut (kopieren, als Textdatei laden). Die Knöpfe setzt jede Stelle selbst.
  */
 export function RecoveryCodeGrid({ codes }: { codes: string[] }) {
   return (
-    <div
-      style={{
-        background: "var(--bg-warm)",
-        border: "1px solid var(--border)",
-        borderRadius: 8,
-        padding: "12px 16px",
-        display: "grid",
-        gridTemplateColumns: "1fr 1fr",
-        gap: "6px 16px",
-      }}
-    >
+    <div className="recovery-codes">
       {codes.map((rc) => (
-        <code key={rc} style={{ fontSize: "0.8125rem" }}>{rc}</code>
+        <code key={rc}>{rc}</code>
       ))}
     </div>
   )
@@ -36,19 +25,10 @@ export function RecoveryCodeGrid({ codes }: { codes: string[] }) {
  */
 export function useRecoveryCodeActions(codes: string[]) {
   const { t } = useT()
-  const { notify } = useToast()
+  const copyText = useCopy()
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(codes.join("\n"))
-      notify({ variant: "success", message: t("Kopiert") })
-    } catch {
-      notify({
-        variant: "error",
-        message: t("Kopieren nicht möglich. Bitte laden Sie die Codes herunter oder markieren Sie sie von Hand."),
-      })
-    }
-  }
+  const copy = () =>
+    copyText(codes.join("\n"), t("Kopieren nicht möglich. Bitte laden Sie die Codes herunter oder markieren Sie sie von Hand."))
 
   function download() {
     const text = [t("Wiederherstellungscodes für Strix ({host})", { host: window.location.host }), "", ...codes, ""].join("\n")

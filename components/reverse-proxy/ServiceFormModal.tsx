@@ -64,6 +64,7 @@ import BackendTlsPick from './BackendTlsPick';
 import TargetInput, { useTargetSuggestions } from './TargetInput';
 import UserPicker from './UserPicker';
 import { Overlay } from '@/ui/tool/Overlay';
+import Segmented from '@/ui/tool/Segmented';
 
 /**
  * Anlegen und Bearbeiten eines Reverse-Proxy-Ziels.
@@ -1782,20 +1783,16 @@ export default function ServiceFormModal({
 
                 <div className="form-group">
                   <div>
-                    <div className="segmented" role="group" aria-label={t('Zugriff')}>
-                      {(['open', 'users', 'ip', 'password'] as const).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          className={access === mode ? 'active' : ''}
-                          aria-pressed={access === mode}
-                          disabled={accessBlocked[mode]}
-                          onClick={() => setAccess(mode)}
-                        >
-                          {t(ACCESS_LABELS[mode])}
-                        </button>
-                      ))}
-                    </div>
+                    <Segmented
+                      label={t('Zugriff')}
+                      value={access}
+                      options={(['open', 'users', 'ip', 'password'] as const).map((mode) => ({
+                        value: mode,
+                        label: t(ACCESS_LABELS[mode]),
+                        disabled: accessBlocked[mode],
+                      }))}
+                      onChange={setAccess}
+                    />
                   </div>
                   {/* Warum eine Art nicht zur Wahl steht, steht sichtbar da:
                       ein Tooltip auf einem gesperrten Knopf erscheint nicht. */}
@@ -1862,24 +1859,15 @@ export default function ServiceFormModal({
                   <div className="form-group">
                     <label className="form-label">{t('Für welche Domains')}</label>
                     <div>
-                      <div className="segmented" role="group" aria-label={t('Für welche Domains')}>
-                        <button
-                          type="button"
-                          className={lockAll ? 'active' : ''}
-                          aria-pressed={lockAll}
-                          onClick={() => setLockAll(true)}
-                        >
-                          {t('Alle Domains')}
-                        </button>
-                        <button
-                          type="button"
-                          className={lockAll ? '' : 'active'}
-                          aria-pressed={!lockAll}
-                          onClick={() => setLockAll(false)}
-                        >
-                          {t('Nur einzelne')}
-                        </button>
-                      </div>
+                      <Segmented
+                        label={t('Für welche Domains')}
+                        value={lockAll ? 'all' : 'some'}
+                        options={[
+                          { value: 'all', label: t('Alle Domains') },
+                          { value: 'some', label: t('Nur einzelne') },
+                        ]}
+                        onChange={(next) => setLockAll(next === 'all')}
+                      />
                     </div>
                     {!lockAll && (
                       <div className="form-list">

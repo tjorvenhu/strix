@@ -65,6 +65,29 @@ sie nur.
 - **Ein Hinweis** (`.alert`) hat Schrift in der Farbe der Seite. Den Ton tragen
   Rahmen, Fläche und Symbol.
 
+## Ein Baustein je Sache
+
+Was es schon gibt, wird benutzt und nicht nachgebaut, auch nicht mit denselben Klassen: die Kopien
+laufen auseinander. Geprüft von `tests/ui/shared-parts.test.ts`.
+
+| Sache | Baustein |
+|---|---|
+| Kennzahl | `ui/tool/Kpi.tsx` |
+| Wahl aus wenigen kurzen Möglichkeiten | `ui/tool/Segmented.tsx` |
+| Suchfeld über einer Liste | `ui/tool/SearchField.tsx` |
+| Blättern | `ui/tool/Pager.tsx` |
+| Bezeichnung und Wert (`.dash-kv`) | `ui/tool/KvRow.tsx` |
+| Kopieren | `useCopy` (`ui/tool/useCopy.ts`) |
+| Reiter einer Seite | `components/AreaTabs.tsx` |
+| Zustand eines Laufs, Knopf für seine Schritte | `components/runs/RunBadge.tsx` |
+| Dauer eines Laufs, wer ihn ausgelöst hat | `runDuration`, `triggeredByLabel` (`components/system/format.ts`) |
+| Verlauf über die Zeit | `components/systems/MetricChart.tsx` |
+
+- **Symbole:** Strichstärke und Größe in Knöpfen, Kartentiteln und leeren Zuständen setzt
+  `ui/css/tool-vocabulary.css`, nicht das Symbol. `strokeWidth` steht nur an einem Haken im Kreis.
+- **Adressen, Pfade, Kennungen** tragen `mono`, ein Wert, den es nicht gibt, `strix-muted`.
+- **Eine Historie** hat überall dieselben Spalten: „Zeitpunkt", „Status", „Dauer" (`mm:ss`), „Ausgelöst von".
+
 ## Kopfzeile und Seitenleiste
 
 - **Die Kopfzeile** (`ui/shell/ShellSidebar.tsx`) trägt Logo, Suche, den

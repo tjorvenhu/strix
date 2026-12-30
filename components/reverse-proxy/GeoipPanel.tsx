@@ -251,7 +251,7 @@ export default function GeoipPanel() {
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <Globe size={16} style={{ marginRight: 6, verticalAlign: '-2px' }} />
+            <Globe size={17} style={{ marginRight: 6, verticalAlign: '-2px' }} />
             {t('Länder-Tabelle')}
             <InfoHint
               text={t(

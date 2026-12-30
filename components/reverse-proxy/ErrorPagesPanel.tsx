@@ -138,7 +138,7 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <FileWarning size={16} />
+            <FileWarning size={17} />
             {t('Dateien auf dem Server')}
             <InfoHint text={t('Strix schreibt nur die Seiten, die HAProxy auch benutzt.')} />
           </h2>

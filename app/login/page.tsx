@@ -271,7 +271,7 @@ export default function LoginPage() {
           <div className="auth-links">
             <button
               type="button"
-              className="two-factor-btn two-factor-btn--ghost auth-link"
+              className="btn btn-ghost auth-link"
               onClick={() => setUseRecovery(!useRecovery)}
               disabled={loading}
             >
@@ -280,7 +280,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              className="two-factor-btn two-factor-btn--ghost auth-link"
+              className="btn btn-ghost auth-link"
               onClick={backToCredentials}
               disabled={loading}
             >

@@ -139,7 +139,7 @@ export default function SurfaceAccessCard() {
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <ShieldCheck size={17} strokeWidth={1.5} />
+            <ShieldCheck size={17} />
             {t('Zugriff auf Strix')}
             <InfoHint
               text={t(
@@ -166,7 +166,7 @@ export default function SurfaceAccessCard() {
         {otherLock || !service.editable || !service.scope ? (
           <div>
             <Link className="btn btn-secondary" href={targetHref(service.id)}>
-              <Pencil size={16} strokeWidth={1.5} />
+              <Pencil size={16} />
               {t('Ziel bearbeiten')}
             </Link>
           </div>

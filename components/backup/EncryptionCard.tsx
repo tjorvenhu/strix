@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { suggestPassword } from '@/components/suggestPassword';
 import { useT } from '@/lib/i18n/react';
+import { useCopy } from '@/ui/tool/useCopy';
 import { PASSPHRASE_MAX, PASSPHRASE_MIN, checkPassphrase } from '@/lib/backup/passphrase';
 
 /**
@@ -42,6 +43,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
   const { apiFetch } = useApp();
   const confirm = useConfirm();
   const { notify } = useToast();
+  const copy = useCopy();
   const { t } = useT();
 
   const [mode, setModeState] = useState<Mode>('idle');
@@ -63,15 +65,6 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
   const repeatError = repeat !== '' && repeat !== passphrase;
   const ready =
     password !== '' && (mode === 'remove' || (mode === 'set' && 'passphrase' in checked && repeat === passphrase));
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(passphrase);
-      notify({ variant: 'success', message: t('Kopiert') });
-    } catch {
-      notify({ variant: 'error', message: t('Kopieren nicht möglich. Bitte von Hand markieren.') });
-    }
-  }
 
   async function send() {
     setSaving(true);
@@ -140,7 +133,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
     <div className="card sys-block">
       <div className="card-header">
         <h2 className="card-title">
-          <LockKeyhole size={17} strokeWidth={1.5} />
+          <LockKeyhole size={17} />
           {t('Verschlüsselung')}
           <InfoHint
             text={t(
@@ -153,7 +146,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
       <form className="card-body" onSubmit={(event) => void submit(event)}>
         {unreadable && (
           <div className="alert alert-danger">
-            <AlertTriangle size={16} strokeWidth={1.5} />
+            <AlertTriangle size={16} />
             <span>
               {t(
                 'Der gespeicherte Sicherungsschlüssel ist nicht mehr lesbar. Bis er neu eingetragen ist, scheitert jede Sicherung.'
@@ -194,7 +187,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
         {mode === 'idle' && encrypted && (
           <div className="strix-form-actions">
             <button className="btn btn-secondary" type="button" onClick={() => setMode('set')}>
-              <KeyRound size={16} strokeWidth={1.5} />
+              <KeyRound size={16} />
               {t('Sicherungsschlüssel ändern')}
             </button>
           </div>
@@ -203,7 +196,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
         {mode === 'set' && (
           <>
             <div className="alert alert-warning">
-              <AlertTriangle size={16} strokeWidth={1.5} />
+              <AlertTriangle size={16} />
               <span>
                 {t(
                   'Ohne den Sicherungsschlüssel lässt sich eine verschlüsselte Sicherung nicht zurückspielen. Er steht in keinem Archiv und wird hier nicht wieder angezeigt. Bewahren Sie ihn getrennt vom Server auf.'
@@ -239,10 +232,10 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
                     setRepeat('');
                   }}
                 >
-                  <RefreshCw size={16} strokeWidth={1.5} />
+                  <RefreshCw size={16} />
                 </button>
-                <button type="button" className="btn btn-secondary" disabled={passphrase === ''} onClick={() => void copy()}>
-                  <Copy size={16} strokeWidth={1.5} />
+                <button type="button" className="btn btn-secondary" disabled={passphrase === ''} onClick={() => void copy(passphrase)}>
+                  <Copy size={16} />
                   {t('Kopieren')}
                 </button>
               </div>
@@ -273,7 +266,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
 
         {mode === 'remove' && (
           <div className="alert alert-warning">
-            <AlertTriangle size={16} strokeWidth={1.5} />
+            <AlertTriangle size={16} />
             <span>
               {t(
                 'Neue Sicherungen liegen dann unverschlüsselt im Ordner, mit privaten Schlüsseln. Schon geschriebene Archive bleiben verschlüsselt und brauchen weiter ihren Sicherungsschlüssel.'
@@ -303,11 +296,11 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
             <div className="strix-form-actions">
               <button className={mode === 'remove' ? 'btn btn-danger' : 'btn btn-primary'} type="submit" disabled={!ready || saving}>
                 {saving ? (
-                  <Loader2 size={16} strokeWidth={1.5} className="spin" />
+                  <Loader2 size={16} className="spin" />
                 ) : mode === 'remove' ? (
-                  <ShieldOff size={16} strokeWidth={1.5} />
+                  <ShieldOff size={16} />
                 ) : (
-                  <LockKeyhole size={16} strokeWidth={1.5} />
+                  <LockKeyhole size={16} />
                 )}
                 {mode === 'remove'
                   ? t('Verschlüsselung abschalten')

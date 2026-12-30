@@ -227,7 +227,7 @@ export function ShellSidebarPanel({
     ].join(" ")
     const itemBody = (
       <>
-        <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
+        <Icon size={18} aria-hidden="true" />
         <span className="shell-nav__label">{area.label}</span>
         {!expanded && countBadge(areaCount, active)}
       </>
@@ -245,7 +245,7 @@ export function ShellSidebarPanel({
               </button>
               {/* Nur Zeichen: der ganze Eintrag ist der Knopf. */}
               <span className={`${toggleClass} shell-nav__toggle--mark`} aria-hidden="true">
-                <ChevronDown size={16} strokeWidth={1.5} />
+                <ChevronDown size={16} />
               </span>
             </>
           ) : (
@@ -267,7 +267,7 @@ export function ShellSidebarPanel({
                   aria-controls={subnavId}
                   onClick={toggle}
                 >
-                  <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <ChevronDown size={16} aria-hidden="true" />
                 </button>
               )}
             </>
@@ -332,7 +332,7 @@ export function ShellSidebarPanel({
           <span className="shell-nav__heading-text">{group.heading}</span>
           {closed && holdsActive && <span className="sr-only">{t("Enthält die aktuelle Seite")}</span>}
           {closed && countBadge(members.reduce((sum, area) => sum + countOf(area), 0), false)}
-          <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+          <ChevronDown size={14} aria-hidden="true" />
         </button>
         <div
           className={closed ? "shell-nav__fold" : "shell-nav__fold shell-nav__fold--open"}

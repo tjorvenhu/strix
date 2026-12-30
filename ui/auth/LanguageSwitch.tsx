@@ -18,7 +18,7 @@ export function LanguageSwitch() {
 
   return (
     <div className="auth-language" role="group" aria-label={t("Sprache")}>
-      <Languages size={14} strokeWidth={1.5} aria-hidden="true" />
+      <Languages size={14} aria-hidden="true" />
       {LOCALES.map((option) => (
         <button
           key={option}

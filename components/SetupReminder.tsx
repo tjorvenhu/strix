@@ -92,7 +92,7 @@ export default function SetupReminder() {
 
   return (
     <div className="alert alert-info sys-block strix-flag">
-      <ListChecks size={16} strokeWidth={1.5} />
+      <ListChecks size={16} />
       <div className="strix-flag-body">
         <strong>{t('Einrichtung abschließen')}</strong>
         <span>
@@ -109,7 +109,7 @@ export default function SetupReminder() {
         </button>
         <Link className="btn btn-primary btn-sm" href="/setup">
           {t('Einrichtung fortsetzen')}
-          <ArrowRight size={14} strokeWidth={1.5} />
+          <ArrowRight size={14} />
         </Link>
       </div>
     </div>

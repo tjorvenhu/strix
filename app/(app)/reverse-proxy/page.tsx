@@ -39,6 +39,8 @@ import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
 import { Overlay } from '@/ui/tool/Overlay';
+import SearchField from '@/ui/tool/SearchField';
+import Segmented from '@/ui/tool/Segmented';
 
 /**
  * Die Seite „Ziele“: alle Ziele aller Gruppen, als Liste oder als Karten.
@@ -531,28 +533,7 @@ function TargetsView() {
             <>
               {all.length > 0 && <TargetSummary counts={countTargets(inView)} value={state} onChange={setState} />}
               <div className="target-tools">
-                <label className="page-search">
-                  <Search size={16} aria-hidden="true" />
-                  <input
-                    className="form-input"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t('Domain oder Ziel suchen')}
-                    aria-label={t('Domain oder Ziel suchen')}
-                    autoComplete="off"
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon btn-sm"
-                      data-tooltip={t('Suche leeren')}
-                      aria-label={t('Suche leeren')}
-                      onClick={() => setQuery('')}
-                    >
-                      <X size={15} />
-                    </button>
-                  )}
-                </label>
+                <SearchField value={query} onChange={setQuery} placeholder={t('Domain oder Ziel suchen')} />
                 {selectable && (
                   <div className="target-tools__group">
                     <Select
@@ -605,28 +586,15 @@ function TargetsView() {
                       }))}
                     />
                   </div>
-                  <div className="segmented" role="group" aria-label={t('Ansicht')}>
-                    <button
-                      type="button"
-                      className={view === 'list' ? 'active' : ''}
-                      aria-pressed={view === 'list'}
-                      aria-label={t('Liste')}
-                      data-tooltip={t('Liste')}
-                      onClick={() => pickView('list')}
-                    >
-                      <List size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      className={view === 'cards' ? 'active' : ''}
-                      aria-pressed={view === 'cards'}
-                      aria-label={t('Karten')}
-                      data-tooltip={t('Karten')}
-                      onClick={() => pickView('cards')}
-                    >
-                      <LayoutGrid size={16} />
-                    </button>
-                  </div>
+                  <Segmented
+                    label={t('Ansicht')}
+                    value={view}
+                    options={[
+                      { value: 'list', label: t('Liste'), icon: <List size={16} />, iconOnly: true },
+                      { value: 'cards', label: t('Karten'), icon: <LayoutGrid size={16} />, iconOnly: true },
+                    ]}
+                    onChange={pickView}
+                  />
                 </div>
               </div>
             </>
@@ -659,7 +627,7 @@ function TargetsView() {
             )
           ) : inView.length > 0 || (all.length > 0 && !group) ? (
             <div className="empty-state sys-block">
-              <Search size={40} strokeWidth={1.5} />
+              <Search size={40} />
               <h3>{state === 'trouble' && !query ? t('Kein Ziel ist gestört') : t('Nichts gefunden')}</h3>
               <p>{state === 'trouble' && !query ? t('Alles, was HAProxy prüft, antwortet.') : t('Kein Ziel passt zu dieser Auswahl.')}</p>
               <button type="button" className="btn btn-secondary" onClick={showAll}>
@@ -670,7 +638,7 @@ function TargetsView() {
             !proxies.some((proxy) => proxy.error) &&
             placeholders.length === 0 && (
               <div className="empty-state sys-block">
-                <Network size={40} strokeWidth={1.5} />
+                <Network size={40} />
                 <h3>{group ? t('In dieser Gruppe ist noch kein Ziel') : t('Noch kein Ziel angelegt')}</h3>
                 <p>{t('Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Strix dabei selbst aus.')}</p>
                 {newTarget}

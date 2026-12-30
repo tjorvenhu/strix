@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'reac
 import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
-  ChevronRight,
   Download,
   Info,
   LayoutDashboard,
@@ -20,19 +19,19 @@ import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import EntityCard, { EntityField, EntityGrid } from '@/components/EntityCard';
 import RunStepList from '@/components/runs/RunStepList';
+import RunBadge, { RunToggle } from '@/components/runs/RunBadge';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { SkeletonCards, SkeletonForm } from '@/components/Skeleton';
 import {
   COMPONENT_LABELS,
-  RUN_STATUS_CLASS,
-  RUN_STATUS_LABELS,
   formatAgo,
-  formatClock,
+  runDuration,
+  triggeredByLabel,
   formatDateTime,
   versionStep,
 } from '@/components/system/format';
-import { BUNDLE_TRIGGER, needsCheckAfterRun, remainingSteps } from '@/lib/updates/plan';
-import { MISSING, msgid, type Translator } from '@/lib/i18n';
+import { needsCheckAfterRun, remainingSteps } from '@/lib/updates/plan';
+import { msgid, type Translator } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import type { HaproxyStep, UpdateComponent, UpdateRun, UpdateState } from '@/lib/types';
 
@@ -56,7 +55,7 @@ const COMPONENTS: UpdateComponent[] = ['strix', 'haproxy'];
 
 const COMPONENT_ICONS: Record<UpdateComponent, ReactNode> = {
   haproxy: <BrandLogo brand="haproxy" size={17} />,
-  strix: <LayoutDashboard size={17} strokeWidth={1.5} />,
+  strix: <LayoutDashboard size={17} />,
 };
 
 /** Was der Dialog vor dem Klick sagt: die Folge, nicht der Vorgang. */
@@ -87,12 +86,6 @@ function Digest({ digest }: { digest: string | null }) {
   );
 }
 
-function triggeredByLabel(value: string | null, t: Translator['t']): string {
-  if (!value) return MISSING;
-  if (value === BUNDLE_TRIGGER) return t('Mitgelieferte Fassung');
-  return value === 'scheduler' ? t('Zeitplan') : value;
-}
-
 /**
  * Die Schritte eines Laufs. Solange er läuft, stehen dahinter die Schritte, die
  * noch kommen: der erste davon ist der, an dem gerade gearbeitet wird.
@@ -100,13 +93,6 @@ function triggeredByLabel(value: string | null, t: Translator['t']): string {
 function RunSteps({ run }: { run: RunView }) {
   const pending = run.status === 'running' ? remainingSteps(run.component, run.steps) : [];
   return <RunStepList steps={run.steps} pending={pending} />;
-}
-
-function runDuration(run: RunView, now: number): string {
-  const start = Date.parse(run.startedAt);
-  const end = run.completedAt ? Date.parse(run.completedAt) : now;
-  if (Number.isNaN(start) || Number.isNaN(end)) return MISSING;
-  return formatClock(end - start);
 }
 
 function runVersions(run: RunView, t: Translator['t']): string {
@@ -321,9 +307,9 @@ export default function UpdatesPage() {
       <div className="page-actions">
         <button type="button" className="btn btn-secondary" onClick={check} disabled={!data || checking || locked}>
           {checking ? (
-            <Loader2 size={16} strokeWidth={1.5} className="spin" />
+            <Loader2 size={16} className="spin" />
           ) : (
-            <RefreshCw size={16} strokeWidth={1.5} />
+            <RefreshCw size={16} />
           )}
           {t('Jetzt prüfen')}
         </button>
@@ -339,7 +325,7 @@ export default function UpdatesPage() {
           <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>
         ) : offline ? (
           <div className="alert alert-warning sys-block">
-            <AlertTriangle size={16} strokeWidth={1.5} />
+            <AlertTriangle size={16} />
             <span>{t('Strix antwortet gerade nicht. Die Seite versucht es weiter.')}</span>
           </div>
         ) : (
@@ -362,7 +348,7 @@ export default function UpdatesPage() {
 
       {offline && (
         <div className="alert alert-warning sys-block">
-          <AlertTriangle size={16} strokeWidth={1.5} />
+          <AlertTriangle size={16} />
           <span>
             {t('Strix antwortet gerade nicht. Die Seite versucht es weiter.')}
             {activeRun?.component === 'haproxy' &&
@@ -387,7 +373,7 @@ export default function UpdatesPage() {
             if (updating) {
               badge = (
                 <span className="badge-status badge-neutral">
-                  <Loader2 size={12} strokeWidth={1.5} className="spin" />
+                  <Loader2 size={12} className="spin" />
                   {t('Wird aktualisiert')}
                 </span>
               );
@@ -401,7 +387,7 @@ export default function UpdatesPage() {
             } else if (stale) {
               badge = data.checking ? (
                 <span className="badge-status badge-neutral">
-                  <Loader2 size={12} strokeWidth={1.5} className="spin" />
+                  <Loader2 size={12} className="spin" />
                   {t('Wird geprüft')}
                 </span>
               ) : (
@@ -464,7 +450,7 @@ export default function UpdatesPage() {
                       onClick={() => void update(component, state)}
                       disabled={locked || checking}
                     >
-                      <Download size={14} strokeWidth={1.5} />
+                      <Download size={14} />
                       {bundled ? t('Angleichen') : t('Jetzt aktualisieren')}
                     </button>
                   ) : undefined
@@ -517,19 +503,19 @@ export default function UpdatesPage() {
                 </EntityField>
                 {bundled && state && !stale && state.relation === 'newer' && (
                   <div className="form-note">
-                    <Info size={14} strokeWidth={1.5} />
+                    <Info size={14} />
                     <span>{t('Von Hand eingespielt. Strix spielt keine ältere Fassung darüber.')}</span>
                   </div>
                 )}
                 {bundled && state && !stale && state.relation === 'foreign' && (
                   <div className="form-note">
-                    <Info size={14} strokeWidth={1.5} />
+                    <Info size={14} />
                     <span>{t('Aus einem eigenen Abbild, eingestellt in der .env. Strix ersetzt es nicht.')}</span>
                   </div>
                 )}
                 {state?.error && !stale && (
                   <div className="form-note">
-                    <Info size={14} strokeWidth={1.5} />
+                    <Info size={14} />
                     <span>
                       {!bundled &&
                         state.updateAvailable !== null &&
@@ -617,7 +603,7 @@ export default function UpdatesPage() {
 
       {data.runs.length === 0 ? (
         <div className="empty-state">
-          <Download size={32} strokeWidth={1.5} />
+          <Download size={40} />
           <h3>{t('Noch kein Update eingespielt')}</h3>
           <p>{t('Hier steht jeder Lauf mit seinen Schritten, auch die selbsttätigen.')}</p>
         </div>
@@ -647,10 +633,7 @@ export default function UpdatesPage() {
                       </td>
                       <td data-label={t('Fassung')}>{runVersions(run, t)}</td>
                       <td data-label={t('Status')}>
-                        <span className={`badge-status ${RUN_STATUS_CLASS[run.status] ?? 'badge-neutral'}`}>
-                          {run.status === 'running' && <Loader2 size={12} strokeWidth={1.5} className="spin" />}
-                          {RUN_STATUS_LABELS[run.status] ? t(RUN_STATUS_LABELS[run.status]) : run.status}
-                        </span>
+                        <RunBadge status={run.status} />
                         {run.error && <div className="detail-error">{t(run.error)}</div>}
                       </td>
                       <td data-label={t('Dauer')}>
@@ -658,19 +641,7 @@ export default function UpdatesPage() {
                       </td>
                       <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run.triggeredBy, t)}</td>
                       <td data-label="actions">
-                        <div className="actions strix-actions-end">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-icon btn-sm"
-                            data-tooltip={open ? t('Schritte ausblenden') : t('Schritte anzeigen')}
-                            data-tooltip-pos="left"
-                            aria-label={open ? t('Schritte ausblenden') : t('Schritte anzeigen')}
-                            aria-expanded={open}
-                            onClick={() => toggleRun(run.$id)}
-                          >
-                            <ChevronRight size={16} strokeWidth={1.5} />
-                          </button>
-                        </div>
+                        <RunToggle open={open} onToggle={() => toggleRun(run.$id)} />
                       </td>
                     </tr>
                     {open && (

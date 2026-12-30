@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  Activity, AlertTriangle, ArrowDownUp, ArrowLeft, Ban, ChevronRight, Loader2, RefreshCw, Search, ShieldAlert, Timer, Undo2, X,
+  Activity, AlertTriangle, ArrowDownUp, ArrowLeft, Ban, ChevronRight, Loader2, RefreshCw, ShieldAlert, Timer, Undo2, X,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useTabMotion } from '@/components/AreaTabs';
@@ -28,6 +28,7 @@ import {
   type Dimension,
   type Pin,
   type TrafficDetail,
+  statusBadge,
 } from '@/lib/haproxy/traffic-detail';
 import {
   MISSING, formatBytes, formatCount, formatCountShort, formatDateTime, formatMs, formatShare, formatTime, msgid,
@@ -36,8 +37,10 @@ import {
 import { useT } from '@/lib/i18n/react';
 import { VIZ_COLORS, type ChartSeries } from '@/lib/systems/series';
 import { BarList, type BarListItem } from '@/ui/charts/BarList';
-import { Roll } from '@/ui/primitives/Roll';
+import { ChartLegend } from '@/ui/charts/ChartTooltip';
+import Kpi from '@/ui/tool/Kpi';
 import { Overlay } from '@/ui/tool/Overlay';
+import SearchField from '@/ui/tool/SearchField';
 
 /**
  * Die Einzelheiten hinter der Statistik, in einem Fenster vom rechten Rand.
@@ -482,14 +485,14 @@ function Summary({ detail }: { detail: TrafficDetail }) {
   return (
     <>
       <div className="kpi-grid sheet__kpis">
-        <Tile icon={<Activity size={16} />} label={t('Anfragen')} value={formatCount(locale, detail.requests)} />
-        <Tile
+        <Kpi icon={<Activity size={16} />} label={t('Anfragen')} value={formatCount(locale, detail.requests)} />
+        <Kpi
           icon={<AlertTriangle size={16} />}
           label={t('Fehler (4xx und 5xx)')}
           value={formatShare(locale, failed / detail.requests, 1)}
         />
-        <Tile icon={<ArrowDownUp size={16} />} label={t('Übertragen')} value={formatBytes(locale, detail.bytes)} />
-        <Tile
+        <Kpi icon={<ArrowDownUp size={16} />} label={t('Übertragen')} value={formatBytes(locale, detail.bytes)} />
+        <Kpi
           icon={<Timer size={16} />}
           label={t('Ø Dauer')}
           value={detail.avgMs === null ? MISSING : formatMs(locale, detail.avgMs)}
@@ -502,15 +505,14 @@ function Summary({ detail }: { detail: TrafficDetail }) {
             <span key={entry.key} style={{ flexGrow: detail.classes[entry.key], background: entry.color }} />
           ))}
         </div>
-        <ul className="class-band__legend">
-          {shown.map((entry) => (
-            <li key={entry.key}>
-              <span className="class-band__dot" style={{ background: entry.color }} aria-hidden="true" />
-              {t(entry.label)}
-              <strong>{formatCount(locale, detail.classes[entry.key])}</strong>
-            </li>
-          ))}
-        </ul>
+        <ChartLegend
+          items={shown.map((entry) => ({
+            key: entry.key,
+            name: t(entry.label),
+            color: entry.color,
+            value: formatCount(locale, detail.classes[entry.key]),
+          }))}
+        />
       </div>
 
       {points.length > 1 && (
@@ -520,20 +522,6 @@ function Summary({ detail }: { detail: TrafficDetail }) {
         </section>
       )}
     </>
-  );
-}
-
-function Tile({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return (
-    <div className="kpi">
-      <span className="kpi-icon">{icon}</span>
-      <div className="kpi-body">
-        <span className="kpi-value">
-          <Roll value={value} />
-        </span>
-        <span className="kpi-label">{label}</span>
-      </div>
-    </div>
   );
 }
 
@@ -628,20 +616,15 @@ function Breakdown({
   return (
     <>
       {rows.length > 8 && (
-        <label className="page-search sheet__search">
-          <Search size={16} aria-hidden="true" />
-          <input
-            className="form-input"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setLimit(PAGE);
-            }}
-            placeholder={t('Suchen')}
-            aria-label={t('Suchen')}
-            autoComplete="off"
-          />
-        </label>
+        <SearchField
+          className="sheet__search"
+          value={query}
+          onChange={(next) => {
+            setQuery(next);
+            setLimit(PAGE);
+          }}
+          placeholder={t('Suchen')}
+        />
       )}
       <BarList
         items={hits.slice(0, limit)}
@@ -663,12 +646,6 @@ function Breakdown({
   );
 }
 
-function badge(status: number | null): string {
-  if (status === null || status >= 500) return 'badge-danger';
-  if (status >= 400) return 'badge-warning';
-  return status < 300 ? 'badge-success' : 'badge-neutral';
-}
-
 /** Die neuesten Anfragen, eine Zeile je Anfrage. */
 function Requests({
   detail,
@@ -686,7 +663,7 @@ function Requests({
     <ul className="request-list">
       {detail.entries.map((entry, index) => (
         <li key={`${entry.time}-${index}`} style={{ '--i': Math.min(index, 12) } as CSSProperties}>
-          <span className={`badge-status ${badge(entry.status)}`}>{entry.status ?? MISSING}</span>
+          <span className={`badge-status ${statusBadge(entry.status)}`}>{entry.status ?? MISSING}</span>
           <span className="request-list__main">
             <span className="mono request-list__path" title={entry.path ?? undefined}>
               {[entry.method, `${entry.host ?? ''}${entry.path ?? ''}`].filter(Boolean).join(' ') || MISSING}
@@ -705,7 +682,7 @@ function Requests({
               {showIp && (
                 <button
                   type="button"
-                  className="request-list__ip mono"
+                  className="text-link mono"
                   onClick={(event) => onIp(entry.clientIp, event.currentTarget)}
                   aria-label={t('Einzelheiten zu {name}', { name: entry.clientIp })}
                 >

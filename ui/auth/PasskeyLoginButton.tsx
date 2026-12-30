@@ -97,7 +97,7 @@ export default function PasskeyLoginButton({ requestOptions, verify, describeBro
         <span>{t("oder")}</span>
       </div>
       <button type="button" className="btn-secondary auth-passkey__btn" onClick={login} disabled={busy} aria-busy={busy}>
-        {busy ? <span className="btn-spinner" aria-hidden="true" /> : <KeyRound size={15} strokeWidth={1.5} aria-hidden="true" />}
+        {busy ? <span className="btn-spinner" aria-hidden="true" /> : <KeyRound size={15} aria-hidden="true" />}
         {t("Mit Passkey anmelden")}
       </button>
       {error && (

@@ -65,7 +65,7 @@ export default function ExperimentalCard({
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <FlaskConical size={17} strokeWidth={1.5} />
+            <FlaskConical size={17} />
             {t('Experimentelle Funktionen')}
             <InfoHint
               text={t('Sie können auch gewollte Besucher aussperren. Jede ist für sich aus, bis Sie sie unter „Schutzregeln“ einschalten. Dieser Schalter nimmt alle auf einmal weg.')}
@@ -90,7 +90,7 @@ export default function ExperimentalCard({
       <div className="feature-list is-four">
         {FEATURES.map(({ icon: Icon, title, text }) => (
           <div key={title} className={`feature-row${shown ? ' is-on' : ''}`}>
-            <Icon size={16} strokeWidth={1.5} />
+            <Icon size={16} />
             <span>
               <strong>{t(title)}</strong>
               <small>{t(text)}</small>

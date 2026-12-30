@@ -100,13 +100,13 @@ export default function DownloadCard({ available }: { available: boolean }) {
     <div className="card sys-block">
       <div className="card-header">
         <h2 className="card-title">
-          <Download size={17} strokeWidth={1.5} />
+          <Download size={17} />
           {t('Herunterladen')}
         </h2>
       </div>
       <div className="card-body strix-download-list">
         <div className="strix-download">
-          <Archive size={20} strokeWidth={1.5} />
+          <Archive size={20} />
           <div>
             <strong>
               {t('Komplette Sicherung')}
@@ -122,7 +122,7 @@ export default function DownloadCard({ available }: { available: boolean }) {
           </button>
         </div>
         <div className="strix-download">
-          <Package size={20} strokeWidth={1.5} />
+          <Package size={20} />
           <div>
             <strong>
               {t('HAProxy ohne Strix')}

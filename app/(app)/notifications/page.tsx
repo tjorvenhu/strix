@@ -16,6 +16,7 @@ import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import ChannelsPanel from '@/components/notifications/ChannelsPanel';
 import { formatAgo, formatDateTime } from '@/components/system/format';
 import { useT } from '@/lib/i18n/react';
+import KvRow from '@/ui/tool/KvRow';
 import { LOCALES, LOCALE_NAMES, msgid, type Locale } from '@/lib/i18n';
 // Rein: Ports und Beschriftungen der Verschlüsselung.
 import { SMTP_DEFAULT_PORTS, SMTP_SECURITY_CHOICES } from '@/lib/mail/config';
@@ -386,48 +387,49 @@ function Notifications() {
           </span>
         </div>
         <div className="dash-kv">
-          <div className="dash-kv-row">
-            <span className="dash-kv-label">{t('SMTP-Konto')}</span>
-            <span className={`dash-kv-value ${configured ? '' : 'muted'}`}>
-              {configured
+          <KvRow
+            label={t('SMTP-Konto')}
+            value={
+              configured
                 ? `${settings.smtpHost}:${settings.smtpPort}`
-                : t('Server oder Absender fehlt. Es geht keine Mail hinaus.')}
-            </span>
-          </div>
-          <div className="dash-kv-row">
-            <span className="dash-kv-label">{t('Empfänger')}</span>
-            <span className={`dash-kv-value ${settings.notifyRecipients.length > 0 ? '' : 'muted'}`}>
-              {settings.notifyRecipients.length > 0
+                : t('Server oder Absender fehlt. Es geht keine Mail hinaus.')
+            }
+            tone={configured ? undefined : 'muted'}
+          />
+          <KvRow
+            label={t('Empfänger')}
+            value={
+              settings.notifyRecipients.length > 0
                 ? settings.notifyRecipients.length
-                : t('Keiner. Es geht keine Mail hinaus.')}
-            </span>
-          </div>
-          <div className="dash-kv-row">
-            <span className="dash-kv-label">{t('Letzter Versand')}</span>
-            {status === null ? (
-              <span className="dash-kv-value muted">{t('Unbekannt')}</span>
-            ) : last === null ? (
-              <span className="dash-kv-value muted">{t('Noch keiner')}</span>
-            ) : (
-              <span className={`dash-kv-value ${last.ok ? '' : 'is-danger'}`} data-tooltip={formatDateTime(last.at, locale)}>
-                {t('{kind}, {ago}, {outcome}', { kind: lastKind ?? '', ago: formatAgo(now, last.at, locale), outcome: lastOutcome })}
-              </span>
-            )}
-          </div>
-          <div className="dash-kv-row">
-            <span className="dash-kv-label">{t('Kanäle')}</span>
-            <span
-              className={`dash-kv-value ${failingChannels.length > 0 ? 'is-danger' : activeChannels.length > 0 ? '' : 'muted'}`}
-            >
-              {channels === null
+                : t('Keiner. Es geht keine Mail hinaus.')
+            }
+            tone={settings.notifyRecipients.length > 0 ? undefined : 'muted'}
+          />
+          <KvRow
+            label={t('Letzter Versand')}
+            value={
+              status === null
+                ? t('Unbekannt')
+                : last === null
+                  ? t('Noch keiner')
+                  : t('{kind}, {ago}, {outcome}', { kind: lastKind ?? '', ago: formatAgo(now, last.at, locale), outcome: lastOutcome })
+            }
+            tone={status === null || last === null ? 'muted' : last.ok ? undefined : 'danger'}
+            tooltip={last ? formatDateTime(last.at, locale) : undefined}
+          />
+          <KvRow
+            label={t('Kanäle')}
+            value={
+              channels === null
                 ? t('Unbekannt')
                 : activeChannels.length === 0
                   ? t('Keiner eingeschaltet')
                   : failingChannels.length > 0
                     ? t('{count} eingeschaltet, {failed} mit Fehler', { count: activeChannels.length, failed: failingChannels.length })
-                    : t('{count} eingeschaltet', { count: activeChannels.length })}
-            </span>
-          </div>
+                    : t('{count} eingeschaltet', { count: activeChannels.length })
+            }
+            tone={failingChannels.length > 0 ? 'danger' : activeChannels.length > 0 ? undefined : 'muted'}
+          />
         </div>
         {last && !last.ok && last.error && <div className="detail-error">{last.error}</div>}
       </div>
@@ -440,7 +442,7 @@ function Notifications() {
           <div className="card-header">
             <div>
               <h2 className="card-title">
-                <Mail size={17} strokeWidth={1.5} />
+                <Mail size={17} />
                 {t('SMTP-Konto')}
               </h2>
               <p className="card-subtitle">{t('Über dieses Konto verschickt Strix alle Mails.')}</p>
@@ -562,7 +564,7 @@ function Notifications() {
 
             <div className="strix-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
-                {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
+                {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
                 {t('Speichern')}
               </button>
               {settings.smtpPassSet && (
@@ -572,7 +574,7 @@ function Notifications() {
                   onClick={() => void clearPassword()}
                   disabled={saving || clearingPassword}
                 >
-                  {clearingPassword ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Trash2 size={16} strokeWidth={1.5} />}
+                  {clearingPassword ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
                   {t('Passwort entfernen')}
                 </button>
               )}
@@ -610,7 +612,7 @@ function Notifications() {
                   }
                   data-tooltip-pos="left"
                 >
-                  {testing ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Send size={16} strokeWidth={1.5} />}
+                  {testing ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
                   {t('Testmail senden')}
                 </button>
               </div>
@@ -626,7 +628,7 @@ function Notifications() {
             <div className="card-header">
               <div>
                 <h2 className="card-title">
-                  <Users size={17} strokeWidth={1.5} />
+                  <Users size={17} />
                   {t('Empfänger')}
                 </h2>
                 <p className="card-subtitle">{t('Jede Adresse bekommt jede Benachrichtigung als eigene Mail.')}</p>
@@ -655,7 +657,7 @@ function Notifications() {
                           )
                         }
                       >
-                        <X size={14} strokeWidth={1.5} />
+                        <X size={14} />
                       </button>
                     </span>
                   ))}
@@ -675,7 +677,7 @@ function Notifications() {
                   spellCheck={false}
                 />
                 <button className="btn btn-secondary" type="submit" disabled={savingRecipients || !recipient.trim()}>
-                  {savingRecipients ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Plus size={16} strokeWidth={1.5} />}
+                  {savingRecipients ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}
                   {t('Hinzufügen')}
                 </button>
               </form>
@@ -686,7 +688,7 @@ function Notifications() {
             <div className="card-header">
               <div>
                 <h2 className="card-title">
-                  <Languages size={17} strokeWidth={1.5} />
+                  <Languages size={17} />
                   {t('Sprache der Mails')}
                   <InfoHint text={t('Gilt für jede Mail von Strix: Benachrichtigungen, Testmail und die Mails zum Konto. Eine Mail zum Konto (neues Passwort, Passkey) geht in der Sprache, die der Inhaber unter „Konto“ gewählt hat, wenn er eine gewählt hat.')} />
                 </h2>
@@ -715,7 +717,7 @@ function Notifications() {
           <div className="card-header">
             <div>
               <h2 className="card-title">
-                <BellRing size={17} strokeWidth={1.5} />
+                <BellRing size={17} />
                 {t('Ereignisse')}
                 <InfoHint text={t('Dasselbe Ereignis für dieselbe Sache kommt höchstens einmal am Tag. Fällt ein Eintrag zehnmal aus, ist das eine Mail. Hält der Zustand an, kommt am nächsten Tag eine Erinnerung.')} />
               </h2>

@@ -119,7 +119,7 @@ export default function CertificateSourceCard({
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <ShieldCheck size={17} strokeWidth={1.5} />
+            <ShieldCheck size={17} />
             {t('Herkunft')}
             <InfoHint text={t( 'Ein Wechsel gilt für neue Zertifikate. Bestehende werden weiter beim bisherigen Server erneuert.' )} />
           </h2>
@@ -138,7 +138,7 @@ export default function CertificateSourceCard({
             disabled={saving}
             onClick={() => setSource('acme')}
           >
-            <ShieldCheck size={18} strokeWidth={1.5} />
+            <ShieldCheck size={18} />
             <span className="strix-choice-text">
               <strong>{t('Über ACME ausstellen')}</strong>
               <span>{t('Strix beantragt Zertifikate selbst und erneuert sie vor dem Ablauf.')}</span>
@@ -151,7 +151,7 @@ export default function CertificateSourceCard({
             disabled={saving}
             onClick={() => setSource('upload')}
           >
-            <Upload size={18} strokeWidth={1.5} />
+            <Upload size={18} />
             <span className="strix-choice-text">
               <strong>{t('Nur hochladen')}</strong>
               <span>
@@ -274,7 +274,7 @@ export default function CertificateSourceCard({
 
         <div className="strix-form-actions">
           <button className="btn btn-primary" type="submit" disabled={saving || !changed}>
-            {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
+            {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
             {t('Speichern')}
           </button>
         </div>

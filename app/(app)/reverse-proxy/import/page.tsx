@@ -310,7 +310,7 @@ export default function ReverseProxyImportPage() {
         </div>
         <div className="card-body">
           {inputError && <div className="alert alert-danger"><ErrorNote text={inputError} /></div>}
-          <div className="strix-inline-actions">
+          <div className="strix-form-actions">
             <button
               type="button"
               className="btn btn-secondary"
@@ -350,7 +350,7 @@ export default function ReverseProxyImportPage() {
               }}
             />
           </div>
-          <div className="strix-inline-actions">
+          <div className="strix-form-actions">
             <button
               type="button"
               className="btn btn-primary"
@@ -538,7 +538,7 @@ export default function ReverseProxyImportPage() {
               </div>
             )}
 
-            <div className="strix-inline-actions" style={{ marginTop: 16 }}>
+            <div className="strix-form-actions" style={{ marginTop: 16 }}>
               <button
                 type="button"
                 className="btn btn-primary"

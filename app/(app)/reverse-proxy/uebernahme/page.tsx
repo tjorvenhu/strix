@@ -17,6 +17,7 @@ import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { formatBytes, formatDate, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { useCopy } from '@/ui/tool/useCopy';
 // Nur Typen: die Datei dahinter erreicht `lib/db` und `lib/docker`.
 import type { TakeoverOverview, TakeoverPreview } from '@/lib/takeover';
 
@@ -40,6 +41,7 @@ export default function TakeoverPage() {
   const { apiFetch } = useApp();
   const confirm = useConfirm();
   const { notify } = useToast();
+  const copy = useCopy();
   const { t, plural, locale } = useT();
   const fileInput = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<TakeoverOverview | null>(null);
@@ -111,15 +113,6 @@ export default function TakeoverPage() {
     if (await send('/api/haproxy/takeover', { method: 'DELETE' }, 'discard', t('Verwerfen fehlgeschlagen'))) await load();
   }
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(COMMAND);
-      notify({ message: t('Kopiert'), variant: 'success' });
-    } catch {
-      notify({ message: t('Kopieren nicht möglich. Bitte von Hand markieren.'), variant: 'error' });
-    }
-  }
-
   const preview = data?.preview ?? null;
   const busyPorts = preview?.trial.busy ?? [];
   const canTry = (preview?.trial.ports.length ?? 0) > 0;
@@ -182,12 +175,12 @@ export default function TakeoverPage() {
               className="btn btn-secondary btn-icon"
               data-tooltip={t('Kopieren')}
               aria-label={t('Kopieren')}
-              onClick={() => void copy()}
+              onClick={() => void copy(COMMAND)}
             >
               <Copy size={16} />
             </button>
           </div>
-          <div className="strix-inline-actions">
+          <div className="strix-form-actions">
             <button
               type="button"
               className={preview ? 'btn btn-secondary' : 'btn btn-primary'}
@@ -362,7 +355,7 @@ export default function TakeoverPage() {
                   })}
                 </div>
               )}
-              <div className="strix-inline-actions">
+              <div className="strix-form-actions">
                 <button
                   type="button"
                   className="btn btn-primary"

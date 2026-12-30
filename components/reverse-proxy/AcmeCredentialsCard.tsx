@@ -231,7 +231,7 @@ export default function AcmeCredentialsCard() {
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <KeyRound size={17} strokeWidth={1.5} />
+            <KeyRound size={17} />
             {t('DNS-Zugangsdaten für Wildcards')}
             <InfoHint text={t('Für Wildcards und in internen Installationen beweist Strix über einen DNS-Eintrag, dass die Domain Ihnen gehört. Dafür braucht es diesen Zugang, auch bei jeder Erneuerung. Anzeigen lässt er sich danach nicht mehr.')} />
           </h2>

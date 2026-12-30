@@ -70,7 +70,12 @@
 
 .strix-actions-end { justify-content: flex-end; }
 
+/* Ein Wert, den es nicht gibt, und Nebensätze in einer Tabelle. */
 .strix-muted { color: var(--text-secondary); }
+
+/* Blättern unter einer Liste (`ui/tool/Pager.tsx`). */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; }
+.pager__page { font-size: 0.8125rem; color: var(--text-tertiary); }
 
 /* Zeilen einer Liste in einer Karte schließen mit deren Rand ab. */
 .strix-list .activity-row { padding-left: 0; padding-right: 0; }
@@ -141,8 +146,7 @@
  * Uhrzeit, weil darunter steht, was mit älteren Sicherungen geschieht. */
 .strix-auto-keep { flex: 0 1 16rem; }
 
-/* ── Allgemein, Benachrichtigungen ──
- * Knöpfe unter einem Formular in einer Karte, links wie die Felder darüber.
+/* Knöpfe unter einem Formular oder einer Liste, links wie die Felder darüber.
  * `.page-actions` rückt nach rechts und gehört in den Seitenkopf. */
 .strix-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
@@ -279,9 +283,13 @@
 
 .strix-choice-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 
-.strix-choice-text strong { font-weight: 600; }
+.strix-choice-text strong { font-size: 0.875rem; font-weight: 600; }
 
-.strix-choice-text span { font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
+.strix-choice-text span { font-size: 0.8125rem; line-height: 1.45; color: var(--text-secondary); }
+
+/* Der Assistent setzt alles eine Stufe größer. */
+.strix-setup .strix-choice-text strong { font-size: 1rem; }
+.strix-setup .strix-choice-text span { font-size: 0.875rem; }
 
 /* In der Einrichtung nebeneinander, solange jede Karte 15rem behält. */
 .strix-setup .strix-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
@@ -354,10 +362,6 @@
 
 /* In einem Fließtext (Kopf einer Zone) sitzt das Zeichen auf der Zeile. */
 .page-subtitle .strix-provider { gap: 6px; vertical-align: bottom; color: var(--text); }
-
-/* ── Dialog eines Reverse-Proxy-Ziels ──
- * Knöpfe unter einer Liste: „hinzufügen" und daneben die Vorschläge. */
-.strix-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* Die DNS-Zeile einer Domain: Name, darunter worauf sie auflöst. Ohne Zone steht
  * statt des Schalters ein Zeichen, gleich breit, damit die Texte untereinander beginnen. */
@@ -446,9 +450,6 @@
 
 /* Die Wahl der Sprache unter „Konto": zwei Einträge brauchen keine volle Breite. */
 .strix-locale-field { max-width: 20rem; margin-bottom: 0; }
-
-/* PEM im Dialog „Zertifikat hochladen": Spalten wie in der Datei. */
-.form-textarea.mono { font-family: var(--font-mono); font-size: 0.8125rem; }
 
 /* Zertifizierungsstellen: je Zertifikat der Inhaber, darunter der Fingerabdruck
    in voller Länge. Er bricht um, statt die Tabelle breit zu ziehen. */
@@ -597,7 +598,7 @@
 .dash-section { margin-bottom: 1.5rem; }
 .dash-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
 .dash-section > .sys-block, .dash-section .live-kpis { margin-bottom: 0; }
-.dash-section-title { display: inline-flex; align-items: center; gap: 8px; font: 600 0.8125rem/1.4 var(--font-sans); color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; }
+.dash-section-title { display: inline-flex; align-items: center; gap: 8px; font: 600 0.875rem/1.4 var(--font-sans); letter-spacing: -0.015em; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; }
 .dash-section-title > svg { color: var(--text-tertiary); }
 .dash-section-tools { margin-left: auto; display: inline-flex; gap: 2px; }
 .dash-layout-list { display: flex; flex-direction: column; gap: 6px; }
@@ -615,7 +616,7 @@
 
 .strix-download > div { display: grid; flex: 1; gap: 2px; min-width: 0; }
 
-.strix-download > div > strong { font-weight: 600; }
+.strix-download > div > strong { font-size: 0.875rem; font-weight: 600; }
 
 .strix-download > div > span { font-size: 0.8125rem; color: var(--text-secondary); }
 

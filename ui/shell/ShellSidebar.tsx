@@ -90,7 +90,7 @@ export function ShellSidebar({ onSearch, logo, status, profile, version, ...pane
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
         >
-          {open ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
+          {open ? <X size={20} /> : <Menu size={20} />}
         </button>
         <button
           type="button"
@@ -99,14 +99,14 @@ export function ShellSidebar({ onSearch, logo, status, profile, version, ...pane
           aria-expanded={!narrow}
           onClick={toggleNarrow}
         >
-          <Menu size={20} strokeWidth={1.5} />
+          <Menu size={20} />
         </button>
         <Link href={panel.root} className="shell-topbar__logo">
           {logo ?? <Logo width={104} />}
         </Link>
         {onSearch && (
           <button type="button" className="shell-search" aria-label={t("Suche öffnen")} onClick={onSearch}>
-            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+            <Search size={16} aria-hidden="true" />
             <span className="shell-search__label">{t("Suchen")}</span>
             <kbd className="shell-search__kbd">{t("Strg K")}</kbd>
           </button>
@@ -142,7 +142,7 @@ export function ShellSidebar({ onSearch, logo, status, profile, version, ...pane
                 aria-expanded={!narrow}
                 onClick={toggleNarrow}
               >
-                {narrow ? <ChevronsRight size={16} strokeWidth={1.5} /> : <ChevronsLeft size={16} strokeWidth={1.5} />}
+                {narrow ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
               </button>
             </>
           }

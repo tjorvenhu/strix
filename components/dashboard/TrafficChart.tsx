@@ -6,9 +6,11 @@ import { useApp } from '@/components/AppShell';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
 import Skeleton from '@/components/Skeleton';
-import { ChartCard } from '@/ui/charts/ChartCard';
-import { TimeSeriesChart } from '@/ui/charts/TimeSeriesChart';
-import { formatCountShort, msgid } from '@/lib/i18n';
+import MetricChart, { ChartCard } from '@/components/systems/MetricChart';
+import Segmented from '@/ui/tool/Segmented';
+import { STATS_FORMATS, STATUS_SERIES } from '@/app/(app)/reverse-proxy/statistiken/format';
+import type { ChartPoint } from '@/lib/systems/series';
+import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 
 const RANGES = [
@@ -20,17 +22,12 @@ const RANGES = [
 const POLL_MS = 60_000;
 const HEIGHT = 248;
 
-interface SeriesRow {
-  at: string;
-  http2xx?: number | null;
-  http3xx?: number | null;
-  http4xx?: number | null;
-  http5xx?: number | null;
-}
+type SeriesRow = { at: string } & Record<string, number | null>;
 
 /**
- * Anfragen nach Statusklasse, gestapelt: die Höhe ist das Aufkommen, die Farbe
- * sagt, wie es ausging. Fehler liegen oben. Einzelheiten stehen unter „Statistik".
+ * Anfragen nach Statusklasse, dasselbe Diagramm wie unter „Statistik". Nicht gestapelt:
+ * im Stapel liegt die Linie einer Klasse ohne Anfragen auf der Summe der anderen, und
+ * null Serverfehler sehen so hoch aus wie die erfolgreichen Anfragen.
  */
 export default function TrafficChart() {
   const { apiFetch } = useApp();
@@ -57,17 +54,7 @@ export default function TrafficChart() {
   useMountedLoad(load);
   usePolling(load, POLL_MS);
 
-  const data = useMemo(() => (rows ?? []).map(({ at, ...rest }) => ({ t: Date.parse(at), ...rest })), [rows]);
-  const series = useMemo(
-    () => [
-      { key: 'http2xx', name: t('2xx erfolgreich'), color: 'var(--viz-2xx)' },
-      { key: 'http3xx', name: t('3xx weitergeleitet'), color: 'var(--viz-3xx)' },
-      { key: 'http4xx', name: t('4xx Anfragefehler'), color: 'var(--viz-4xx)' },
-      { key: 'http5xx', name: t('5xx Serverfehler'), color: 'var(--viz-5xx)' },
-    ],
-    [t]
-  );
-  const format = useCallback((value: number) => formatCountShort(locale, value), [locale]);
+  const data = useMemo<ChartPoint[]>(() => (rows ?? []).map(({ at, ...rest }) => ({ t: Date.parse(at), ...rest })), [rows]);
 
   return (
     <ChartCard
@@ -78,34 +65,25 @@ export default function TrafficChart() {
           <Link className="btn btn-ghost btn-sm" href="/reverse-proxy/statistiken">
             {t('Zur Statistik')}
           </Link>
-          <div className="segmented" role="group" aria-label={t('Zeitraum')}>
-            {RANGES.map((range) => (
-              <button
-                key={range.hours}
-                type="button"
-                className={range.hours === hours ? 'active' : ''}
-                aria-pressed={range.hours === hours}
-                onClick={() => setHours(range.hours)}
-              >
-                {t(range.label)}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label={t('Zeitraum')}
+            value={hours}
+            options={RANGES.map((range) => ({ value: range.hours as number, label: t(range.label) }))}
+            onChange={setHours}
+          />
         </div>
       }
     >
       {rows === null ? (
         <Skeleton height={HEIGHT} />
       ) : (
-        <TimeSeriesChart
+        <MetricChart
           data={data}
-          series={series}
+          series={STATUS_SERIES[locale]}
+          format={STATS_FORMATS[locale].countShort}
           rangeMs={hours * 3_600_000}
-          variant="area"
-          stacked
           integers
-          format={format}
-          yWidth={44}
+          area
           height={HEIGHT}
         />
       )}

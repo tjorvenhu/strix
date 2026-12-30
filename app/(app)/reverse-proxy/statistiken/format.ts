@@ -17,10 +17,11 @@ import {
   formatKb,
   formatMs,
   LOCALES,
+  msgid,
   translate,
   type Locale,
 } from '@/lib/i18n';
-import type { ChartSeries } from '@/lib/systems/series';
+import { seriesColor, type ChartSeries } from '@/lib/systems/series';
 
 export interface StatsFormats {
   /** Tausendertrennung, sonst nichts. Anfragen sind ganze Dinge. */
@@ -68,3 +69,15 @@ export function seriesPerLocale(series: ChartSeries[]): Readonly<Record<Locale, 
     Object.fromEntries(LOCALES.map((locale) => [locale, { enumerable: true, get: () => named(locale) }]))
   ) as Record<Locale, ChartSeries[]>;
 }
+
+/**
+ * Anfragen nach Statusklasse, für die Statistik und „Verkehr" auf der Übersicht.
+ * Fehler zuletzt: ihre Linien liegen damit vor den anderen.
+ */
+export const STATUS_SERIES = seriesPerLocale([
+  { key: 'http2xx', name: msgid('2xx erfolgreich'), color: 'var(--viz-2xx)' },
+  { key: 'http3xx', name: msgid('3xx weitergeleitet'), color: 'var(--viz-3xx)' },
+  { key: 'httpOther', name: msgid('Andere'), color: seriesColor(7) },
+  { key: 'http4xx', name: msgid('4xx Anfragefehler'), color: 'var(--viz-4xx)' },
+  { key: 'http5xx', name: msgid('5xx Serverfehler'), color: 'var(--viz-5xx)' },
+]);

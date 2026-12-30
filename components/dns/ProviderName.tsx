@@ -26,7 +26,7 @@ export function ProviderLogo({ provider, size }: { provider: DnsProviderId; size
   const Icon = ICONS[provider];
   // Ein Symbol wirkt bei gleicher Kantenlänge größer als ein Zeichen mit Rand.
   return Icon ? (
-    <Icon size={size <= 20 ? size : Math.round(size * 0.65)} strokeWidth={1.5} aria-hidden="true" />
+    <Icon size={size <= 20 ? size : Math.round(size * 0.65)} aria-hidden="true" />
   ) : null;
 }
 

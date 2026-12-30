@@ -30,27 +30,9 @@
   margin-bottom: 12px; font-size: 0.8125rem; color: var(--text-tertiary);
 }
 
-.logs-meta .mono { font-family: var(--font-mono); font-size: 0.75rem; }
+.logs-meta .mono { font-size: 0.75rem; }
 
 .logs-more { display: flex; justify-content: center; margin-top: 16px; }
-
-/* ── Protokoll: Blättern und lange Einzelheiten ── */
-.audit-pager {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
-  margin-top: 16px;
-}
-
-.audit-pager-page { font-size: 0.8125rem; color: var(--text-tertiary); }
-
-.audit-pager-buttons { display: flex; gap: 8px; }
-
-/* „Ganz anzeigen" am Ende gekürzter Einzelheiten: ein Link im Text, kein Knopf daneben. */
-.audit-more {
-  padding: 0; border: none; background: none; cursor: pointer;
-  font: inherit; color: var(--accent);
-}
-
-.audit-more:hover { text-decoration: underline; }
 
 /* Weiterleitung, Karte „Zustand": je Ziel eine Zeile mit Namen und Marke, darunter seine Werte. */
 .audit-state-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -109,9 +91,7 @@
 .logs-col-code { width: 5.25rem; }
 .logs-col-duration { width: 5.5rem; }
 
-.logs-muted { color: var(--text-tertiary); }
-
-.logs-mono { font-family: var(--font-mono); font-size: 0.75rem; }
+.logs-table .mono { font-size: 0.75rem; }
 
 .logs-action { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -124,7 +104,7 @@
 
 .logs-message .badge-status { flex-shrink: 0; }
 
-.logs-message .logs-mono { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.logs-message .mono { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Der Tooltip einer gekürzten Zelle sitzt an der HÜLLE und nicht an dem
  * Element, das kürzt: dessen `overflow: hidden` schnitte die Sprechblase mit
@@ -162,7 +142,7 @@
   .logs-table-wrap .logs-runs td,
   .logs-table-wrap .logs-runs td:first-child,
   .logs-table-wrap .logs-runs td:last-child {
-    display: grid; grid-template-columns: 7.75rem minmax(0, 1fr); column-gap: 0.75rem;
+    display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: 0.75rem;
     padding: 0.25rem 0; border: none; border-radius: 0; text-align: left;
   }
 
@@ -179,36 +159,9 @@
   .logs-runs td[data-label="actions"]::before { content: none; }
 
   .logs-runs tr:hover td { background: none; }
-}
 
-@container (max-width: 760px) {
-  .logs-lines,
-  .logs-lines tbody,
-  .logs-lines tr,
-  .logs-lines td { display: block; width: 100%; }
-
-  .logs-lines thead, .logs-lines colgroup { display: none; }
-
-  .logs-lines tr { padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--line); }
-
-  .logs-lines tbody tr:last-child { border-bottom: none; }
-
-  .logs-table-wrap .logs-lines td,
-  .logs-table-wrap .logs-lines td:first-child,
-  .logs-table-wrap .logs-lines td:last-child {
-    display: grid; grid-template-columns: 6.25rem minmax(0, 1fr); column-gap: 0.75rem;
-    padding: 0.25rem 0; border: none; border-radius: 0; text-align: left;
-  }
-
-  .logs-lines td > * { grid-column: 2; }
-
-  .logs-lines td::before {
-    content: attr(data-label);
-    grid-column: 1; grid-row: 1 / span 4; padding-top: 0.1rem;
-    font-size: 0.75rem; color: var(--text-tertiary);
-  }
-
-  .logs-lines tr:hover td { background: none; }
+  /* Neben der Marke bliebe dem Text auf dem Handy ein Drittel der Breite. */
+  .logs-message { flex-direction: column; gap: 4px; }
 }
 
 /* ── Fassungen: Tabelle und Unterschied ── */

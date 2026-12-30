@@ -149,7 +149,7 @@ export default function BaseSettingsCard({
       <div className="base-settings__head">
         <div>
           <h2 className="card-title">
-            <FileCog size={16} />
+            <FileCog size={17} />
             {t('Grundkonfiguration')}
             <InfoHint text={t('Strix richtet HAProxy mit diesen Werten ein. Sie sind auf Sicherheit und Tempo abgestimmt und gelten für jedes Ziel.')} />
           </h2>

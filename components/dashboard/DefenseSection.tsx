@@ -47,7 +47,7 @@ export default function DefenseSection() {
   if (data.active && data.scanned === 0) {
     return (
       <div className="card defense-calm">
-        <FileX size={20} strokeWidth={1.5} />
+        <FileX size={20} />
         <div>
           <strong>{t('Es gibt kein Log zum Auswerten')}</strong>
           <span>{t('Im Log von HAProxy steht noch keine Zeile. Ob jemand abgewiesen wurde, ist deshalb unbekannt.')}</span>
@@ -62,7 +62,7 @@ export default function DefenseSection() {
   if (data.total === 0) {
     return (
       <div className="card defense-calm">
-        {data.active ? <ShieldCheck size={20} strokeWidth={1.5} /> : <ShieldOff size={20} strokeWidth={1.5} />}
+        {data.active ? <ShieldCheck size={20} /> : <ShieldOff size={20} />}
         <div>
           <strong>{data.active ? t('Niemand abgewiesen') : t('Strix weist zurzeit niemanden ab')}</strong>
           <span>

@@ -124,7 +124,7 @@ export default function SecurityPrompt() {
                 router.push('/konto?bereich=passkeys&passkey=neu');
               }}
             >
-              <KeyRound size={18} strokeWidth={1.5} />
+              <KeyRound size={18} />
               <span className="strix-choice-text">
                 <strong>{t('Passkey hinterlegen')}</strong>
                 <span>{passkeyReason ?? t('Anmelden mit Fingerabdruck, Gesicht oder Gerätesperre.')}</span>
@@ -139,7 +139,7 @@ export default function SecurityPrompt() {
                 setTwoFactor(true);
               }}
             >
-              <ShieldCheck size={18} strokeWidth={1.5} />
+              <ShieldCheck size={18} />
               <span className="strix-choice-text">
                 <strong>{t('Zweiten Faktor einrichten')}</strong>
                 <span>{t('Ein Code aus einer Authenticator-App zusätzlich zum Passwort.')}</span>

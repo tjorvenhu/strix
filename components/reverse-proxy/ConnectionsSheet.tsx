@@ -15,7 +15,7 @@ import { formatCount, formatDuration, formatTime } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { BarList } from '@/ui/charts/BarList';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { Roll } from '@/ui/primitives/Roll';
+import Kpi from '@/ui/tool/Kpi';
 import { Overlay } from '@/ui/tool/Overlay';
 
 const POLL_MS = 3_000;
@@ -119,7 +119,7 @@ export default function ConnectionsSheet({
             )
           ) : data.total === 0 ? (
             <div className="empty-state">
-              <Plug size={40} strokeWidth={1.5} />
+              <Plug size={40} />
               <h3>{t('Gerade ist niemand verbunden')}</h3>
               <p>{t('Neue Verbindungen erscheinen hier von selbst.')}</p>
             </div>
@@ -131,13 +131,7 @@ export default function ConnectionsSheet({
                   { label: t('Davon aktiv'), icon: <Activity size={16} />, value: data.active },
                   { label: t('Adressen'), icon: <Users size={16} />, value: data.addresses },
                 ].map((tile) => (
-                  <div className="kpi" key={tile.label}>
-                    <span className="kpi-icon">{tile.icon}</span>
-                    <span className="kpi-body">
-                      <span className="kpi-value"><Roll value={formatCount(locale, tile.value)} /></span>
-                      <span className="kpi-label">{tile.label}</span>
-                    </span>
-                  </div>
+                  <Kpi key={tile.label} icon={tile.icon} label={tile.label} value={formatCount(locale, tile.value)} />
                 ))}
               </div>
               {!data.complete && (

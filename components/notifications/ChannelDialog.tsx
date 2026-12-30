@@ -189,7 +189,7 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
                           setSecretVisible(true);
                         }}
                       >
-                        <KeyRound size={16} strokeWidth={1.5} />
+                        <KeyRound size={16} />
                         {t('Erzeugen')}
                       </button>
                     )}
@@ -207,7 +207,7 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
                   {t('Ereignisse')}
                   <InfoHint text={t('Die Auswahl gilt nur für diesen Kanal. Wozu eine Mail hinausgeht, steht im Reiter „Ereignisse“.')} />
                 </span>
-                <span className="strix-inline-actions">
+                <span className="strix-form-actions">
                   <button className="btn btn-ghost btn-sm" type="button" disabled={saving} onClick={() => setAll(true)}>
                     {t('Alle')}
                   </button>
@@ -250,11 +250,11 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
             </button>
             <button className="btn btn-primary" type="submit" disabled={saving || missing !== null}>
               {saving ? (
-                <Loader2 size={16} strokeWidth={1.5} className="spin" />
+                <Loader2 size={16} className="spin" />
               ) : channel ? (
-                <Save size={16} strokeWidth={1.5} />
+                <Save size={16} />
               ) : (
-                <Plus size={16} strokeWidth={1.5} />
+                <Plus size={16} />
               )}
               {channel ? t('Speichern') : t('Anlegen')}
             </button>

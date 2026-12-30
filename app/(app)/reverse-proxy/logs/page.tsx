@@ -5,12 +5,13 @@ import PageHeading from '@/components/PageHeading';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { History } from 'lucide-react';
 import { SkeletonRows } from '@/components/Skeleton';
+import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import RunsView from './RunsView';
 import HaproxyLogView from './HaproxyLogView';
 import BrandLogo from '@/components/BrandLogo';
-import { useTabMotion } from '@/components/AreaTabs';
+import AreaTabs, { type Area } from '@/components/AreaTabs';
 import '../../../logs.css';
 
 /**
@@ -28,6 +29,13 @@ import '../../../logs.css';
  */
 
 type View = 'runs' | 'haproxy';
+
+const HaproxyMark = ({ size = 15 }: { size?: number | string }) => <BrandLogo brand="haproxy" size={Number(size)} />;
+
+const VIEWS: readonly Area<View>[] = [
+  { key: 'runs', label: msgid('Vorgänge'), icon: History },
+  { key: 'haproxy', label: msgid('HAProxy-Log'), icon: HaproxyMark },
+];
 
 /** Der Reiter in der Adresse (`?ansicht=`). „Vorgänge" steht ohne Angabe da. */
 const IN_ADDRESS: Record<Exclude<View, 'runs'>, string> = { haproxy: 'haproxy' };
@@ -55,7 +63,6 @@ function LogsPage() {
     setSeen(wanted);
     setView(fromAddress);
   }
-  const motion = useTabMotion(view);
 
   const select = useCallback(
     (next: View) => {
@@ -90,28 +97,7 @@ function LogsPage() {
         </div>
       </div>
 
-      <div className={`tabs ${motion}`} role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'runs'}
-          className={`tab ${view === 'runs' ? 'active' : ''}`}
-          onClick={() => select('runs')}
-        >
-          <History size={15} />
-          {t('Vorgänge')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'haproxy'}
-          className={`tab ${view === 'haproxy' ? 'active' : ''}`}
-          onClick={() => select('haproxy')}
-        >
-          <BrandLogo brand="haproxy" size={15} />
-          {t('HAProxy-Log')}
-        </button>
-      </div>
+      <AreaTabs areas={VIEWS} value={view} onChange={select} />
 
       {view === 'runs' ? <RunsView /> : <HaproxyLogView />}
     </>

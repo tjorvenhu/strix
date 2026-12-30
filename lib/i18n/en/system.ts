@@ -516,7 +516,6 @@ export const system: Dictionary = {
   'Keine Sicherung im Ordner': 'No backup in the folder',
   'Nach dem letzten Lauf lag dort kein Archiv.': 'After the last run, there was no archive there.',
   'Hier steht jeder Lauf mit seinen Schritten, auch die nach Zeitplan.': 'Every run is listed here with its steps, including scheduled ones.',
-  'Beginn': 'Start',
   'Ergebnis': 'Result',
   'Datei': 'File',
   'Größe': 'Size',

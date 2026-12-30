@@ -602,13 +602,13 @@ function MoveStages({ stages }: { stages: AddressMoveStage[] }) {
         return (
           <li key={stage.key} className={`strix-step ${state}`} style={{ '--i': index } as CSSProperties}>
             {stage.status === 'ok' ? (
-              <Check size={14} strokeWidth={1.5} />
+              <Check size={14} />
             ) : stage.status === 'error' ? (
-              <X size={14} strokeWidth={1.5} />
+              <X size={14} />
             ) : stage.status === 'running' ? (
-              <Loader2 size={14} strokeWidth={1.5} className="spin" />
+              <Loader2 size={14} className="spin" />
             ) : (
-              <Circle size={14} strokeWidth={1.5} />
+              <Circle size={14} />
             )}
             <span className="strix-step-text">
               <span className="strix-step-label">{t(MOVE_STAGE_LABELS[stage.key])}</span>

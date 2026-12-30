@@ -4,9 +4,12 @@ import {
   formatDateTime as formatDateTimeIn,
   formatDuration,
   formatRelative,
+  MISSING,
   msgid,
   type Locale,
+  type Translator,
 } from '@/lib/i18n';
+import { BUNDLE_TRIGGER } from '@/lib/updates/plan';
 
 /**
  * Zeit- und Zustandsangaben, wie Übersicht und Updates sie beide schreiben.
@@ -60,6 +63,20 @@ export function formatUptime(now: number, iso: string | null, locale: Locale = '
 export function formatClock(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** Die Dauer eines Laufs, solange er läuft bis jetzt. */
+export function runDuration(run: { startedAt: string; completedAt: string | null }, now: number): string {
+  const start = Date.parse(run.startedAt);
+  const end = run.completedAt ? Date.parse(run.completedAt) : now;
+  return Number.isNaN(start) || Number.isNaN(end) ? MISSING : formatClock(end - start);
+}
+
+/** Wer einen Lauf ausgelöst hat: ein Konto, der Zeitplan oder die mitgelieferte Fassung. */
+export function triggeredByLabel(value: string | null, t: Translator['t']): string {
+  if (!value) return MISSING;
+  if (value === BUNDLE_TRIGGER) return t('Mitgelieferte Fassung');
+  return value === 'scheduler' ? t('Zeitplan') : value;
 }
 
 /**

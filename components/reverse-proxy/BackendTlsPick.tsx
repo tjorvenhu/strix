@@ -4,6 +4,7 @@ import { useId } from 'react';
 import Link from 'next/link';
 import { Info } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import Segmented from '@/ui/tool/Segmented';
 import Select, { type SelectOption } from '@/components/Select';
 import {
   HTTPS_PORT_HINTS,
@@ -153,20 +154,16 @@ export default function BackendTlsPick({
         />
       </div>
       <div>
-        <div className="segmented" role="group" aria-label={t(label)}>
-          {MODES.map((entry) => (
-            <button
-              key={entry}
-              type="button"
-              className={mode === entry ? 'active' : ''}
-              aria-pressed={mode === entry}
-              disabled={entry === 'verify' && verifyBlocked}
-              onClick={() => pick(entry)}
-            >
-              {t(LABELS[entry])}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t(label)}
+          value={mode}
+          options={MODES.map((entry) => ({
+            value: entry,
+            label: t(LABELS[entry]),
+            disabled: entry === 'verify' && verifyBlocked,
+          }))}
+          onChange={pick}
+        />
       </div>
       <span className="form-hint">{t(SUMMARIES[kind])}</span>
       {mode === 'verify' && (

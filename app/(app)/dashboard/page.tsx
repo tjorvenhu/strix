@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Cable,
   CalendarClock,
-  Check,
   ChevronRight,
   Download,
   Layers,
@@ -21,11 +20,13 @@ import {
   RotateCw,
   ShieldCheck,
   Unplug,
-  X,
   LayoutList,
 } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { Roll } from '@/ui/primitives/Roll';
+import Kpi from '@/ui/tool/Kpi';
+import KvRow from '@/ui/tool/KvRow';
+import RunBadge from '@/components/runs/RunBadge';
+import RunStepList from '@/components/runs/RunStepList';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -42,15 +43,14 @@ import DefenseSection from '@/components/dashboard/DefenseSection';
 import { DashSection, LayoutDialog, useDashboardLayout } from '@/components/dashboard/DashboardLayout';
 import {
   COMPONENT_LABELS,
-  RUN_STATUS_CLASS,
-  RUN_STATUS_LABELS,
   formatAgo,
+  formatClock,
   formatDate,
   formatDateTime,
   formatUptime,
   versionStep,
 } from '@/components/system/format';
-import { formatNumber, formatTime, msgid, type Translator } from '@/lib/i18n';
+import { MISSING, formatNumber, formatTime, msgid, type Translator } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import type { HaproxyAction, UpdateComponent, UpdateState } from '@/lib/types';
 import type { BootstrapState } from '@/lib/bootstrap';
@@ -89,88 +89,6 @@ const BOOTSTRAP_LABELS: Record<BootstrapState['status'], string> = {
   error: msgid('Mit Fehlern'),
   skipped: msgid('Übersprungen'),
 };
-
-type Tone = 'danger' | 'warning' | 'ok';
-
-function Kpi({
-  href,
-  icon,
-  label,
-  value,
-  sub,
-  tone,
-}: {
-  href: string;
-  icon: ReactNode;
-  label: string;
-  /** `null` heißt unbekannt und steht auch so da. */
-  value: number | null;
-  sub?: string;
-  tone?: Tone;
-}) {
-  const { t, locale } = useT();
-  return (
-    <Link href={href} className={`kpi${tone && value !== null ? ` is-${tone}` : ''}`}>
-      <span className="kpi-icon">{icon}</span>
-      <span className="kpi-body">
-        <span className="kpi-value">
-          {value === null ? <small>{t('Unbekannt')}</small> : <Roll value={formatNumber(locale, value)} />}
-          {value !== null && sub && <small> {sub}</small>}
-        </span>
-        <span className="kpi-label">{label}</span>
-      </span>
-    </Link>
-  );
-}
-
-function KvRow({
-  label,
-  hint,
-  value,
-  tone,
-  tooltip,
-}: {
-  label: string;
-  hint?: string;
-  value: ReactNode;
-  tone?: 'danger' | 'warning' | 'muted';
-  tooltip?: string;
-}) {
-  return (
-    <div className="dash-kv-row">
-      <span className="dash-kv-label">
-        <span>
-          {label}
-          {hint && <InfoHint text={hint} />}
-        </span>
-      </span>
-      <span
-        className={`dash-kv-value${tone ? (tone === 'muted' ? ' muted' : ` is-${tone}`) : ''}`}
-        data-tooltip={tooltip}
-        data-tooltip-pos={tooltip ? 'left' : undefined}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function StepList({ steps }: { steps: BootstrapState['steps'] }) {
-  const { t } = useT();
-  return (
-    <ul className="strix-steps strix-flag-detail">
-      {steps.map((step, index) => (
-        <li key={`${index}-${step.label}`} className={`strix-step ${step.ok ? 'is-ok' : 'is-failed'}`}>
-          {step.ok ? <Check size={14} strokeWidth={1.5} /> : <X size={14} strokeWidth={1.5} />}
-          <span className="strix-step-text">
-            <span className="strix-step-label">{t(step.label)}</span>
-            {step.detail && <span className="strix-step-detail">{t(step.detail)}</span>}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /**
  * „HAProxy läuft nicht": die eine Fläche, die eine Handlung trägt. Die Ausgabe
@@ -228,7 +146,7 @@ function HaproxyDown({
   if (haproxy.exists === false) {
     return (
       <div className="alert alert-danger sys-block strix-flag">
-        <AlertTriangle size={16} strokeWidth={1.5} />
+        <AlertTriangle size={16} />
         <div className="strix-flag-body">
           <strong>{t('Der Container von HAProxy fehlt.')}</strong>
           <span>
@@ -245,7 +163,7 @@ function HaproxyDown({
   const looping = haproxy.status === 'restarting';
   return (
     <div className="alert alert-danger sys-block strix-flag">
-      <AlertTriangle size={16} strokeWidth={1.5} />
+      <AlertTriangle size={16} />
       <div className="strix-flag-body">
         <strong>{looping ? t('HAProxy startet immer wieder neu.') : t('HAProxy läuft nicht.')}</strong>
         <span>
@@ -258,16 +176,16 @@ function HaproxyDown({
       </div>
       <div className="strix-flag-actions">
         <button type="button" className="btn btn-secondary btn-sm" onClick={toggle} aria-expanded={open}>
-          <ChevronRight size={14} strokeWidth={1.5} />
+          <ChevronRight size={14} />
           {t('Ausgabe')}
         </button>
         <button type="button" className="btn btn-primary btn-sm" onClick={start} disabled={busy}>
           {busy ? (
-            <Loader2 size={14} strokeWidth={1.5} className="spin" />
+            <Loader2 size={14} className="spin" />
           ) : looping ? (
-            <RotateCw size={14} strokeWidth={1.5} />
+            <RotateCw size={14} />
           ) : (
-            <Play size={14} strokeWidth={1.5} />
+            <Play size={14} />
           )}
           {looping ? t('Neu starten') : t('Starten')}
         </button>
@@ -303,7 +221,7 @@ function RenewalFailed({ at, output }: { at: string; output: string | null }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="alert alert-warning sys-block strix-flag">
-      <AlertTriangle size={16} strokeWidth={1.5} />
+      <AlertTriangle size={16} />
       <div className="strix-flag-body">
         <strong>{t('Die letzte Erneuerung der Zertifikate meldet einen Fehler.')}</strong>
         <span>
@@ -320,7 +238,7 @@ function RenewalFailed({ at, output }: { at: string; output: string | null }) {
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
           >
-            <ChevronRight size={14} strokeWidth={1.5} />
+            <ChevronRight size={14} />
             {t('Ausgabe')}
           </button>
         </div>
@@ -338,7 +256,7 @@ function UnhealthyTargets({ proxy }: { proxy: SystemProxy }) {
   const allDown = proxy.unhealthy.every((target) => target.health === 'down');
   return (
     <div className={`alert ${allDown ? 'alert-danger' : 'alert-warning'} sys-block strix-flag`}>
-      <Unplug size={16} strokeWidth={1.5} />
+      <Unplug size={16} />
       <div className="strix-flag-body">
         <strong>
           {plural(proxy.unhealthy.length, {
@@ -371,7 +289,7 @@ function UpdatesAvailable({ states }: { states: UpdateState[] }) {
   if (pending.length === 0) return null;
   return (
     <div className="alert alert-info sys-block strix-flag">
-      <Download size={16} strokeWidth={1.5} />
+      <Download size={16} />
       <div className="strix-flag-body">
         <strong>{pending.length === 1 ? t('Update verfügbar') : t('Updates verfügbar')}</strong>
         <span>
@@ -386,7 +304,7 @@ function UpdatesAvailable({ states }: { states: UpdateState[] }) {
       <div className="strix-flag-actions">
         <Link className="btn btn-primary btn-sm" href="/updates">
           {t('Zu den Updates')}
-          <ArrowRight size={14} strokeWidth={1.5} />
+          <ArrowRight size={14} />
         </Link>
       </div>
     </div>
@@ -685,12 +603,12 @@ export default function DashboardPage() {
       </div>
       <div className="page-actions">
         <button type="button" className="btn btn-ghost" onClick={() => setLayoutOpen(true)} disabled={!data}>
-          <LayoutList size={16} strokeWidth={1.5} />
+          <LayoutList size={16} />
           {t('Anpassen')}
         </button>
         <RefreshButton busy={refreshing} onClick={refresh} />
         <Link className="btn btn-primary" href="/reverse-proxy?neu=1">
-          <Plus size={16} strokeWidth={1.5} />
+          <Plus size={16} />
           {t('Ziel anlegen')}
         </Link>
       </div>
@@ -731,7 +649,7 @@ export default function DashboardPage() {
 
       {error && (
         <div className="alert alert-danger sys-block">
-          <AlertTriangle size={16} strokeWidth={1.5} />
+          <AlertTriangle size={16} />
           <span>{t('Die Angaben sind nicht aktuell: {error}', { error })}</span>
         </div>
       )}
@@ -740,7 +658,7 @@ export default function DashboardPage() {
 
       {!docker.available && (
         <div className="alert alert-danger sys-block strix-flag">
-          <AlertTriangle size={16} strokeWidth={1.5} />
+          <AlertTriangle size={16} />
           <div className="strix-flag-body">
             <strong>{t('Strix erreicht Docker nicht.')}</strong>
             <span>
@@ -757,18 +675,20 @@ export default function DashboardPage() {
 
       {bootstrap.status === 'error' && (
         <div className="alert alert-danger sys-block strix-flag">
-          <AlertTriangle size={16} strokeWidth={1.5} />
+          <AlertTriangle size={16} />
           <div className="strix-flag-body">
             <strong>{t('Die Ersteinrichtung ist mit Fehlern beendet.')}</strong>
             <span>{t('Sie läuft bei jedem Start von Strix erneut und holt nach, was fehlt.')}</span>
           </div>
-          <StepList steps={bootstrap.steps} />
+          <div className="strix-flag-detail">
+            <RunStepList steps={bootstrap.steps} />
+          </div>
         </div>
       )}
 
       {proxy.error && (
         <div className="alert alert-warning sys-block strix-flag">
-          <AlertTriangle size={16} strokeWidth={1.5} />
+          <AlertTriangle size={16} />
           <div className="strix-flag-body">
             <strong>{t('Die Konfiguration von HAProxy war nicht zu lesen.')}</strong>
             <span>{t('Ziele, Gruppen und Weiterleitungen sind deshalb unbekannt.')}</span>
@@ -789,7 +709,7 @@ export default function DashboardPage() {
 
       {empty && (
         <div className="empty-state sys-block">
-          <Network size={40} strokeWidth={1.5} />
+          <Network size={40} />
           <h3>{t('Noch kein Ziel angelegt')}</h3>
           <p>
             {t(
@@ -798,7 +718,7 @@ export default function DashboardPage() {
           </p>
           <Link className="btn btn-primary" href="/reverse-proxy">
             {t('Zu den Zielen')}
-            <ArrowRight size={16} strokeWidth={1.5} />
+            <ArrowRight size={16} />
           </Link>
         </div>
       )}
@@ -817,25 +737,25 @@ export default function DashboardPage() {
             <div className="kpi-grid strix-kpis-8">
               <Kpi
                 href="/reverse-proxy"
-                icon={<Network size={16} strokeWidth={1.5} />}
+                icon={<Network size={16} />}
                 label={t('Ziele')}
                 value={services}
               />
               <Kpi
                 href="/reverse-proxy"
-                icon={<Layers size={16} strokeWidth={1.5} />}
+                icon={<Layers size={16} />}
                 label={t('Gruppen')}
                 value={own(proxy.scopes, proxy.surface.scopes)}
               />
               <Kpi
                 href="/reverse-proxy"
-                icon={<Cable size={16} strokeWidth={1.5} />}
+                icon={<Cable size={16} />}
                 label={t('TCP-Weiterleitungen')}
                 value={proxy.streams}
               />
               <Kpi
                 href="/reverse-proxy"
-                icon={<Unplug size={16} strokeWidth={1.5} />}
+                icon={<Unplug size={16} />}
                 label={t('Ziel nicht erreichbar')}
                 value={unhealthyCount}
                 sub={proxy.checked ? t('von {count} geprüften', { count: formatNumber(locale, proxy.checked) }) : undefined}
@@ -843,27 +763,27 @@ export default function DashboardPage() {
               />
               <Kpi
                 href="/reverse-proxy/zertifikate"
-                icon={<ShieldCheck size={16} strokeWidth={1.5} />}
+                icon={<ShieldCheck size={16} />}
                 label={t('Zertifikate')}
                 value={certificates.total}
               />
               <Kpi
                 href="/reverse-proxy/zertifikate"
-                icon={<CalendarClock size={16} strokeWidth={1.5} />}
+                icon={<CalendarClock size={16} />}
                 label={t('Laufen in {days} Tagen ab', { days: certificates.warnDays })}
                 value={certificates.expiring}
                 tone={expired ? 'danger' : certificates.expiring ? 'warning' : undefined}
               />
               <Kpi
                 href="/reverse-proxy/logs"
-                icon={<AlertTriangle size={16} strokeWidth={1.5} />}
+                icon={<AlertTriangle size={16} />}
                 label={t('Vorgänge fehlgeschlagen')}
                 value={runs.failed}
                 tone={runs.failed ? 'danger' : undefined}
               />
               <Kpi
                 href="/updates"
-                icon={<Download size={16} strokeWidth={1.5} />}
+                icon={<Download size={16} />}
                 label={t('Updates verfügbar')}
                 value={pendingUpdates}
                 tone={pendingUpdates ? 'warning' : undefined}
@@ -947,7 +867,7 @@ export default function DashboardPage() {
                                       aria-label={t('HAProxy neu starten')}
                                       onClick={confirmRestart}
                                     >
-                                      <RotateCw size={16} strokeWidth={1.5} />
+                                      <RotateCw size={16} />
                                     </button>
                                   </div>
                                 )}
@@ -957,7 +877,7 @@ export default function DashboardPage() {
                               <td data-label="primary">
                                 <div className="strix-part">
                                   <span className="kpi-icon">
-                                    <LayoutDashboard size={16} strokeWidth={1.5} />
+                                    <LayoutDashboard size={16} />
                                   </span>
                                   <div>
                                     <strong>Strix</strong>
@@ -1106,18 +1026,15 @@ export default function DashboardPage() {
                                     {ACTION_LABELS[run.action] ? t(ACTION_LABELS[run.action]) : run.action}
                                   </td>
                                   <td data-label={t('Status')}>
-                                    <span className={`badge-status ${RUN_STATUS_CLASS[run.status] ?? 'badge-neutral'}`}>
-                                      {run.status === 'running' && <Loader2 size={12} strokeWidth={1.5} className="spin" />}
-                                      {RUN_STATUS_LABELS[run.status] ? t(RUN_STATUS_LABELS[run.status]) : run.status}
-                                    </span>
+                                    <RunBadge status={run.status} />
                                   </td>
-                                  <td data-label={t('Dauer')}>{run.duration !== null ? `${run.duration} s` : ''}</td>
+                                  <td data-label={t('Dauer')}>{run.duration !== null ? formatClock(run.duration * 1000) : MISSING}</td>
                                   <td data-label={t('Zeitpunkt')}>
                                     <span data-tooltip={formatDateTime(run.startedAt, locale)}>
                                       {formatAgo(now, run.startedAt, locale)}
                                     </span>
                                   </td>
-                                  <td data-label={t('Ausgelöst von')}>{run.triggeredBy ?? ''}</td>
+                                  <td data-label={t('Ausgelöst von')}>{run.triggeredBy ?? MISSING}</td>
                                 </tr>
                               ))}
                             </tbody>

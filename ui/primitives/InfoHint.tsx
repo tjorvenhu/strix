@@ -45,7 +45,7 @@ export function InfoHint({ text, children, position }: Props) {
         event.stopPropagation()
       }}
     >
-      <Info size={14} strokeWidth={1.5} />
+      <Info size={14} />
     </span>
   )
 }

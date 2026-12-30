@@ -2517,6 +2517,10 @@ Zahl herauskommt.
   bleibt draußen. Ohne `area` füllte `TimeSeriesChart` nur bis drei Reihen,
   „Anfragen nach Statusklasse" mit fünf stand deshalb als einziges Diagramm
   ohne Fläche da.
+  „Verkehr" auf der Übersicht zeigt dieselben Reihen im selben Diagramm
+  (`STATUS_SERIES` in `statistiken/format.ts`). Es war gestapelt, und dort liegt die
+  Linie einer Klasse ohne Anfragen auf der Summe der anderen: null Serverfehler sahen
+  so hoch aus wie die erfolgreichen Anfragen.
 - **Die Live-Kennzahlen** (`components/reverse-proxy/LiveTraffic.tsx`) stehen
   oben auf der Übersicht und auf dieser Seite, eine Komponente für beide:
   Anfragen und Datenrate pro Sekunde, Antwortzeit der Ziele, offene

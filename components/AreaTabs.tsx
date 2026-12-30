@@ -1,8 +1,7 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ComponentType } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import type { LucideIcon } from 'lucide-react';
 import { useT } from '@/lib/i18n/react';
 
 /**
@@ -23,7 +22,8 @@ export interface Area<K extends string> {
   key: K;
   /** Ein Schlüssel für `t()`, mit `msgid` markiert. */
   label: string;
-  icon: LucideIcon;
+  /** Ein Symbol aus `lucide-react` oder ein Zeichen (`BrandLogo`). */
+  icon: ComponentType<{ size?: number | string }>;
 }
 
 export function useArea<K extends string>(

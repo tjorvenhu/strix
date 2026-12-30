@@ -551,7 +551,7 @@ function Certificates() {
                   </div>
                 ) : row.certificates.length === 0 ? (
                   <div className="empty-state">
-                    <ShieldCheck size={32} />
+                    <ShieldCheck size={40} />
                     <h3>{t('Noch kein Zertifikat')}</h3>
                     <p>{t('Das erste entsteht mit dem ersten Ziel.')}</p>
                   </div>
@@ -638,7 +638,7 @@ function Certificates() {
 
                 {row.uploaded.length === 0 ? (
                   <div className="empty-state">
-                    <Upload size={32} />
+                    <Upload size={40} />
                     <h3>{t('Kein hochgeladenes Zertifikat')}</h3>
                     <p>{t('Ein eigenes Zertifikat laden Sie mit dem Knopf oben hoch: PEM mit Kette und den privaten Schlüssel.')}</p>
                   </div>

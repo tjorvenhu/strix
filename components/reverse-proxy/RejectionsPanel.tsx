@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { FileX, Loader2, MapPin, Route, Search, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
+import { FileX, Loader2, MapPin, Route, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useConfirm } from '@/components/ConfirmDialog';
 import ErrorNote from '@/components/ErrorNote';
@@ -18,6 +18,7 @@ import { countryName } from '@/lib/country-flags';
 import { exceptionPath, FIXES, REJECTION_LABELS, type RejectionGroup, type RejectionKind } from '@/lib/haproxy/rejections';
 import { formatCount, formatRelative } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import SearchField from '@/ui/tool/SearchField';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { Overlay } from '@/ui/tool/Overlay';
 
@@ -88,7 +89,7 @@ export default function RejectionsPanel() {
     return (
       <section className="card">
         <div className="empty-state">
-          <FileX size={36} />
+          <FileX size={40} />
           <h3>{t('Es gibt kein Log zum Auswerten')}</h3>
           <p>{t('Im Log von HAProxy steht noch keine Zeile. Ob jemand abgewiesen wurde, ist deshalb unbekannt.')}</p>
         </div>
@@ -100,7 +101,7 @@ export default function RejectionsPanel() {
     return (
       <section className="card">
         <div className="empty-state">
-          <ShieldCheck size={36} />
+          <ShieldCheck size={40} />
           <h3>{t('Niemand abgewiesen')}</h3>
           <p>{data.complete ? t('In den letzten 24 Stunden kam jeder durch.') : rejectionPeriod(data, t, locale)}</p>
         </div>
@@ -114,7 +115,7 @@ export default function RejectionsPanel() {
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              <ShieldAlert size={16} strokeWidth={1.5} />
+              <ShieldAlert size={17} />
               {t('Abgewiesen')}
               <InfoHint
                 text={t(
@@ -147,17 +148,12 @@ export default function RejectionsPanel() {
                 <X size={12} />
               </button>
             )}
-            <div className="page-search">
-              <Search size={15} />
-              <input
-                className="form-input"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('Adresse, Land oder Seite')}
-                aria-label={t('Abgewiesene durchsuchen')}
-                autoComplete="off"
-              />
-            </div>
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              placeholder={t('Adresse, Land oder Seite')}
+              label={t('Abgewiesene durchsuchen')}
+            />
           </div>
         </div>
         {shown.length === 0 && <p className="form-hint">{t('Dazu gibt es keinen Eintrag.')}</p>}

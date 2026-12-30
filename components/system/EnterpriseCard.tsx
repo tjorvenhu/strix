@@ -70,7 +70,7 @@ export default function EnterpriseCard({ enabled, onChange }: { enabled: boolean
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <Building2 size={17} strokeWidth={1.5} />
+            <Building2 size={17} />
             {t('Enterprise-Modus')}
             <InfoHint text={t('Der Modus blendet nur ein und aus. Was schon eingerichtet ist, läuft weiter und bleibt auch ohne ihn sichtbar.')} />
           </h2>
@@ -96,7 +96,7 @@ export default function EnterpriseCard({ enabled, onChange }: { enabled: boolean
           const kept = !enabled && session.features?.[key] === true;
           return (
             <div key={key} className={`feature-row${shown || kept ? ' is-on' : ''}`}>
-              <Icon size={16} strokeWidth={1.5} />
+              <Icon size={16} />
               <span>
                 <strong>{t(title)}</strong>
                 <small>{t(text)}</small>

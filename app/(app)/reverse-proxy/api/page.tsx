@@ -19,6 +19,7 @@ import { InfoHint } from '@/ui/primitives/InfoHint';
 import McpAccess from '@/components/reverse-proxy/McpAccess';
 import { formatDate, formatRelative, msgid, type Locale } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { useCopy } from '@/ui/tool/useCopy';
 import { Overlay } from '@/ui/tool/Overlay';
 import Select from '@/components/Select';
 import { ACCESS_HINTS, ACCESS_LABELS, ACCESS_LEVELS, type AccessLevel } from '@/lib/service-access';
@@ -110,6 +111,7 @@ function ApiPage() {
   const { apiFetch } = useApp();
   const [area, selectArea] = useArea(AREAS, '/reverse-proxy/api');
   const { notify } = useToast();
+  const copy = useCopy();
   const confirm = useConfirm();
   const now = useNow(30_000);
   const { t, rich, locale } = useT();
@@ -196,16 +198,6 @@ function ApiPage() {
   }, [load]);
 
   usePolling(() => load(true), 30_000);
-
-  async function copy(text: string) {
-    // Ohne HTTPS gibt es `navigator.clipboard` nicht: dann wirft schon der Zugriff.
-    try {
-      await navigator.clipboard.writeText(text);
-      notify({ message: t('Kopiert'), variant: 'success' });
-    } catch {
-      notify({ message: t('Kopieren nicht möglich. Bitte von Hand markieren.'), variant: 'error' });
-    }
-  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

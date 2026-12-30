@@ -18,7 +18,7 @@ export default function RunStepList({ steps, pending = [] }: { steps: HaproxySte
     <ul className="strix-steps">
       {steps.map((step, index) => (
         <li key={`${index}-${step.label}`} className={`strix-step ${step.ok ? 'is-ok' : 'is-failed'}`}>
-          {step.ok ? <Check size={14} strokeWidth={1.5} /> : <X size={14} strokeWidth={1.5} />}
+          {step.ok ? <Check size={14} /> : <X size={14} />}
           <span className="strix-step-text">
             <span className="strix-step-label">{t(step.label)}</span>
             {step.detail && <span className="strix-step-detail">{t(step.detail)}</span>}
@@ -28,9 +28,9 @@ export default function RunStepList({ steps, pending = [] }: { steps: HaproxySte
       {pending.map((label, index) => (
         <li key={`pending-${label}`} className={`strix-step ${index === 0 ? 'is-running' : 'is-pending'}`}>
           {index === 0 ? (
-            <Loader2 size={14} strokeWidth={1.5} className="spin" />
+            <Loader2 size={14} className="spin" />
           ) : (
-            <Circle size={14} strokeWidth={1.5} />
+            <Circle size={14} />
           )}
           <span className="strix-step-text">
             <span className="strix-step-label">{t(label)}</span>

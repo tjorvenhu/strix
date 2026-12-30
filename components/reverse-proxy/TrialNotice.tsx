@@ -56,7 +56,7 @@ export default function TrialNotice({ ports }: { ports: TrialPort[] }) {
 
   return (
     <div className="alert alert-warning sys-block strix-flag">
-      <FlaskConical size={16} strokeWidth={1.5} />
+      <FlaskConical size={16} />
       <div className="strix-flag-body">
         <strong>
           {t('HAProxy läuft zur Probe auf anderen Ports')}

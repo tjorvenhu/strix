@@ -5,7 +5,6 @@ import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
   Archive,
-  ChevronRight,
   FolderClock,
   History,
   Loader2,
@@ -21,13 +20,14 @@ import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import { SkeletonDetail } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
-import { RUN_STATUS_CLASS, RUN_STATUS_LABELS, formatClock } from '@/components/system/format';
-import { MISSING, formatBytes, formatDateTime, msgid, type Translator } from '@/lib/i18n';
+import { runDuration, triggeredByLabel } from '@/components/system/format';
+import { MISSING, formatBytes, formatDateTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import RestorePanel from '@/components/backup/RestorePanel';
 import DownloadCard from '@/components/backup/DownloadCard';
 import EncryptionCard from '@/components/backup/EncryptionCard';
 import RunStepList from '@/components/runs/RunStepList';
+import RunBadge, { RunToggle } from '@/components/runs/RunBadge';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { remainingBackupSteps } from '@/lib/backup/plan';
 // Nur Typen: die Dateien dahinter erreichen `lib/db` und `lib/docker`.
@@ -79,18 +79,6 @@ function readKeepField(raw: string, previous: string): string {
   const digits = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
   if (digits === '') return '';
   return Number(digits) > KEEP_MAX ? previous : digits;
-}
-
-function triggeredByLabel(value: string | null, t: Translator['t']): string {
-  if (!value) return MISSING;
-  return value === 'scheduler' ? t('Zeitplan') : value;
-}
-
-function runDuration(run: RunView, now: number): string {
-  const start = Date.parse(run.startedAt);
-  const end = run.completedAt ? Date.parse(run.completedAt) : now;
-  if (Number.isNaN(start) || Number.isNaN(end)) return MISSING;
-  return formatClock(end - start);
 }
 
 function RunSteps({ run }: { run: RunView }) {
@@ -261,7 +249,7 @@ function Backup() {
           onClick={() => void saveAndStart()}
           disabled={!canStart}
         >
-          {locked ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Archive size={16} strokeWidth={1.5} />}
+          {locked ? <Loader2 size={16} className="spin" /> : <Archive size={16} />}
           {draft ? t('Speichern und jetzt sichern') : t('Jetzt sichern')}
         </button>
       </div>
@@ -296,7 +284,7 @@ function Backup() {
 
       {!data.available && (
         <div className="alert alert-warning sys-block">
-          <AlertTriangle size={16} strokeWidth={1.5} />
+          <AlertTriangle size={16} />
           <span>{t('Die Sicherung braucht Docker. Strix läuft gerade nicht in einem Container.')}</span>
         </div>
       )}
@@ -318,7 +306,7 @@ function Backup() {
         <div className="card sys-block">
           <div className="card-header">
             <h2 className="card-title">
-              <FolderClock size={17} strokeWidth={1.5} />
+              <FolderClock size={17} />
               {t('Auf dem Server sichern')}
             </h2>
           </div>
@@ -403,7 +391,7 @@ function Backup() {
 
             <div className="strix-form-actions">
               <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
-                {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
+                {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
                 {t('Speichern')}
               </button>
             </div>
@@ -441,7 +429,7 @@ function Backup() {
 
           {data.runs.length === 0 ? (
             <div className="empty-state">
-              <Archive size={32} strokeWidth={1.5} />
+              <Archive size={40} />
               <h3>{t('Noch kein Lauf')}</h3>
               <p>{t('Hier steht jeder Lauf mit seinen Schritten, auch die nach Zeitplan.')}</p>
             </div>
@@ -450,8 +438,8 @@ function Backup() {
               <table className="table table-cards">
                 <thead>
                   <tr>
-                    <th>{t('Beginn')}</th>
-                    <th>{t('Ergebnis')}</th>
+                    <th>{t('Zeitpunkt')}</th>
+                    <th>{t('Status')}</th>
                     <th>{t('Datei')}</th>
                     <th className="sys-th-num">{t('Größe')}</th>
                     <th>{t('Dauer')}</th>
@@ -468,20 +456,17 @@ function Backup() {
                           <td data-label="primary">
                             <strong>{formatDateTime(locale, run.startedAt)}</strong>
                           </td>
-                          <td data-label={t('Ergebnis')}>
-                            <span className={`badge-status ${RUN_STATUS_CLASS[run.status] ?? 'badge-neutral'}`}>
-                              {run.status === 'running' && <Loader2 size={12} strokeWidth={1.5} className="spin" />}
-                              {RUN_STATUS_LABELS[run.status] ? t(RUN_STATUS_LABELS[run.status]) : run.status}
-                            </span>
+                          <td data-label={t('Status')}>
+                            <RunBadge status={run.status} />
                             {run.error && <div className="detail-error">{t(run.error)}</div>}
                           </td>
                           <td data-label={t('Datei')}>
                             {run.status === 'success' && run.fileName ? (
-                              <span className="strix-inline-actions">
-                                <span className="ranking-mono">{run.fileName}</span>
+                              <span className="strix-form-actions">
+                                <span className="mono">{run.fileName}</span>
                                 {run.encrypted && (
                                   <span className="badge-status badge-neutral">
-                                    <LockKeyhole size={12} strokeWidth={1.5} />
+                                    <LockKeyhole size={12} />
                                     {t('Verschlüsselt')}
                                   </span>
                                 )}
@@ -502,19 +487,7 @@ function Backup() {
                           </td>
                           <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run.triggeredBy, t)}</td>
                           <td data-label="actions">
-                            <div className="actions strix-actions-end">
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-icon btn-sm"
-                                data-tooltip={open ? t('Schritte ausblenden') : t('Schritte anzeigen')}
-                                data-tooltip-pos="left"
-                                aria-label={open ? t('Schritte ausblenden') : t('Schritte anzeigen')}
-                                aria-expanded={open}
-                                onClick={() => toggleRun(run.$id)}
-                              >
-                                <ChevronRight size={16} strokeWidth={1.5} />
-                              </button>
-                            </div>
+                            <RunToggle open={open} onToggle={() => toggleRun(run.$id)} />
                           </td>
                         </tr>
                         {open && (

@@ -13,7 +13,7 @@ export function DoneAddress({ url, children }: { url: string; children: ReactNod
   return (
     <div className="strix-done">
       <div className="strix-done-address">
-        <ShieldCheck size={24} strokeWidth={1.5} />
+        <ShieldCheck size={24} />
         <div>
           <small>{t('Neue Adresse')}</small>
           <strong>{url}</strong>

@@ -57,7 +57,7 @@ export function ThemeToggle() {
       data-tooltip={t(label)}
       onClick={(event) => reveal(event.currentTarget, next)}
     >
-      <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
+      <Icon size={18} aria-hidden="true" />
     </button>
   )
 }

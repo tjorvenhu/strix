@@ -11,6 +11,7 @@ import { errorText } from '@/components/errorText';
 import { formatAgo, formatDateTime } from '@/components/system/format';
 import { formatCount } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import KvRow from '@/ui/tool/KvRow';
 // Rein: Auswahlmöglichkeiten und Vorgaben.
 import {
   HTTP_BODY_CHOICES,
@@ -101,25 +102,18 @@ function StateRows({ status, now }: { status: ForwardStatus; now: number }) {
   const { t, locale } = useT();
   return (
     <div className="dash-kv">
-      <div className="dash-kv-row">
-        <span className="dash-kv-label">{t('Letzte Zustellung')}</span>
-        {status.lastSuccessAt ? (
-          <span className="dash-kv-value" data-tooltip={formatDateTime(status.lastSuccessAt, locale)}>
-            {formatAgo(now, status.lastSuccessAt, locale)}
-          </span>
-        ) : (
-          <span className="dash-kv-value muted">{t('Noch keine')}</span>
-        )}
-      </div>
-      <div className="dash-kv-row">
-        <span className="dash-kv-label">
-          {t('Rückstand')}
-          <InfoHint text={t('Einträge, die der Empfänger noch nicht angenommen hat. Sie gehen hinaus, sobald er wieder antwortet.')} />
-        </span>
-        <span className={`dash-kv-value ${status.backlog ? 'is-warning' : ''}`}>
-          {status.backlog === null ? t('Unbekannt') : formatCount(locale, status.backlog)}
-        </span>
-      </div>
+      <KvRow
+        label={t('Letzte Zustellung')}
+        value={status.lastSuccessAt ? formatAgo(now, status.lastSuccessAt, locale) : t('Noch keine')}
+        tone={status.lastSuccessAt ? undefined : 'muted'}
+        tooltip={status.lastSuccessAt ? formatDateTime(status.lastSuccessAt, locale) : undefined}
+      />
+      <KvRow
+        label={t('Rückstand')}
+        hint={t('Einträge, die der Empfänger noch nicht angenommen hat. Sie gehen hinaus, sobald er wieder antwortet.')}
+        value={status.backlog === null ? t('Unbekannt') : formatCount(locale, status.backlog)}
+        tone={status.backlog ? 'warning' : undefined}
+      />
     </div>
   );
 }
@@ -320,7 +314,7 @@ export default function ForwardingView({
             <div className="card-header">
               <div>
                 <h2 className="card-title">
-                  <Server size={17} strokeWidth={1.5} />
+                  <Server size={17} />
                   Syslog
                   <InfoHint text={t('Jeder Eintrag geht als Nachricht nach RFC 5424 an einen Syslog-Server, in der Reihenfolge des Protokolls. Weitergeleitet wird, was ab dem Einschalten geschieht. Frühere Einträge liefert der Export.')} />
                 </h2>
@@ -505,7 +499,7 @@ export default function ForwardingView({
 
               <div className="strix-form-actions">
                 <button className="btn btn-primary" type="submit" disabled={saving !== null || !syslogDraft}>
-                  {saving === 'syslog' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
+                  {saving === 'syslog' ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
                   {t('Speichern')}
                 </button>
                 <button
@@ -517,7 +511,7 @@ export default function ForwardingView({
                     !syslogSaved ? t('Erst den Server speichern.') : syslogDraft !== null ? t('Erst die Änderungen speichern.') : undefined
                   }
                 >
-                  {testing === 'syslog' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Send size={16} strokeWidth={1.5} />}
+                  {testing === 'syslog' ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
                   {t('Testnachricht senden')}
                 </button>
               </div>
@@ -528,7 +522,7 @@ export default function ForwardingView({
             <div className="card-header">
               <div>
                 <h2 className="card-title">
-                  <Globe size={17} strokeWidth={1.5} />
+                  <Globe size={17} />
                   {t('HTTP-Endpunkt')}
                   <InfoHint text={t('Jeder Eintrag geht als JSON per POST an eine Adresse. Zugestellt heißt hier: der Endpunkt antwortet mit 2xx. Weitergeleitet wird, was ab dem Einschalten geschieht.')} />
                 </h2>
@@ -647,7 +641,7 @@ export default function ForwardingView({
 
               <div className="strix-form-actions">
                 <button className="btn btn-primary" type="submit" disabled={saving !== null || !httpDraft}>
-                  {saving === 'http' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
+                  {saving === 'http' ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
                   {t('Speichern')}
                 </button>
                 <button
@@ -659,12 +653,12 @@ export default function ForwardingView({
                     !httpSaved ? t('Erst die Adresse speichern.') : httpDraft !== null ? t('Erst die Änderungen speichern.') : undefined
                   }
                 >
-                  {testing === 'http' ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Send size={16} strokeWidth={1.5} />}
+                  {testing === 'http' ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
                   {t('Testnachricht senden')}
                 </button>
                 {settings.http.headerValueSet && (
                   <button className="btn btn-ghost" type="button" onClick={() => void clearHeaderValue()} disabled={saving !== null}>
-                    <Trash2 size={16} strokeWidth={1.5} />
+                    <Trash2 size={16} />
                     {t('Wert entfernen')}
                   </button>
                 )}
@@ -677,7 +671,7 @@ export default function ForwardingView({
           <div className="card">
             <div className="card-header">
               <h2 className="card-title">
-                <Activity size={17} strokeWidth={1.5} />
+                <Activity size={17} />
                 {t('Zustand')}
               </h2>
             </div>
@@ -696,7 +690,7 @@ export default function ForwardingView({
           <div className="card">
             <div className="card-header">
               <h2 className="card-title">
-                <Download size={17} strokeWidth={1.5} />
+                <Download size={17} />
                 {t('Selbst abholen')}
                 <InfoHint text={t('Ein SIEM kann das Protokoll auch selbst holen: GET /api/internal/audit mit einem API-Key. Mit after=<cursor> liefert jede Anfrage, was seit der vorigen dazukam, jeden Eintrag genau einmal.')} />
               </h2>

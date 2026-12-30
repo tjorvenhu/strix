@@ -593,12 +593,12 @@ export default function AppearancePage() {
               disabled={saving || !dirty || !valid}
               onClick={() => void save(draft, t('Die Darstellung ist gespeichert.'))}
             >
-              {saving ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
+              {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
               {t('Speichern')}
             </button>
             {dirty && (
               <button className="btn btn-secondary" type="button" disabled={saving} onClick={() => setDraft(fromView(saved))}>
-                <Undo2 size={16} strokeWidth={1.5} />
+                <Undo2 size={16} />
                 {t('Verwerfen')}
               </button>
             )}
@@ -608,7 +608,7 @@ export default function AppearancePage() {
               disabled={saving || isDefault}
               onClick={() => void resetAll()}
             >
-              <RotateCcw size={16} strokeWidth={1.5} />
+              <RotateCcw size={16} />
               {t('Aussehen von Strix')}
             </button>
           </div>

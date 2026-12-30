@@ -16,7 +16,7 @@ import { SkeletonChart, SkeletonKpis, SkeletonRows } from '@/components/Skeleton
 import Select from '@/components/Select';
 import { BarList, type BarListItem } from '@/ui/charts/BarList';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { Roll } from '@/ui/primitives/Roll';
+import Kpi from '@/ui/tool/Kpi';
 import CountryFlag from '@/components/CountryFlag';
 import { countryName } from '@/lib/country-flags';
 import MetricChart, { ChartCard } from '@/components/systems/MetricChart';
@@ -29,7 +29,7 @@ import { statusColor, statusName, type Dimension } from '@/lib/haproxy/traffic-d
 import type { ChartPoint } from '@/lib/systems/series';
 import { MISSING, formatBytes, formatCount, formatDateTime, formatShare, formatTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
-import { STATS_FORMATS, seriesPerLocale } from './format';
+import { STATS_FORMATS, STATUS_SERIES, seriesPerLocale } from './format';
 
 /**
  * Die Auswertung des Reverse-Proxys.
@@ -165,17 +165,6 @@ const RANGES = [
   { value: '168', label: msgid('Letzte 7 Tage') },
   { value: '336', label: msgid('Letzte 14 Tage') },
 ];
-
-/** Die Statusklassen in der Reihenfolge, in der sie gestapelt werden: gut
- *  unten, kaputt oben. Sonst liegt die 5xx-Spur zwischen zwei harmlosen
- *  Bändern und ist beim Überfliegen nicht zu finden. */
-const STATUS_SERIES = seriesPerLocale([
-  { key: 'http2xx', name: msgid('2xx erfolgreich'), color: 'var(--viz-2xx)' },
-  { key: 'http3xx', name: msgid('3xx weitergeleitet'), color: 'var(--viz-3xx)' },
-  { key: 'httpOther', name: msgid('Andere'), color: seriesColor(7) },
-  { key: 'http4xx', name: msgid('4xx Anfragefehler'), color: 'var(--viz-4xx)' },
-  { key: 'http5xx', name: msgid('5xx Serverfehler'), color: 'var(--viz-5xx)' },
-]);
 
 const TRAFFIC_SERIES = seriesPerLocale([
   { key: 'bytesOutKb', name: msgid('Ausgehend'), color: seriesColor(0) },
@@ -588,13 +577,13 @@ function StatsView() {
               icon={<Users size={16} />}
               label={t('IP-Adressen')}
               value={traffic ? fmt.count(traffic.totals.uniqueIps) : MISSING}
-              onOpen={traffic?.totals.parsed ? () => setOpening({ tab: 'ip' }) : undefined}
+              onClick={traffic?.totals.parsed ? () => setOpening({ tab: 'ip' }) : undefined}
             />
             <Kpi
               icon={<Globe size={16} />}
               label={t('Länder')}
               value={traffic ? fmt.count(traffic.countries.length) : MISSING}
-              onOpen={traffic?.countries.length ? () => setOpening({ tab: 'country' }) : undefined}
+              onClick={traffic?.countries.length ? () => setOpening({ tab: 'country' }) : undefined}
             />
             <Kpi
               icon={<ShieldBan size={16} />}
@@ -800,34 +789,6 @@ function StatsView() {
  * Bausteine
  * ══════════════════════════════════════════════════════════════════════ */
 
-function Kpi({
-  icon,
-  label,
-  value,
-  onOpen,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  /** Macht die Kachel zum Knopf, der die Einzelheiten öffnet. */
-  onOpen?: () => void;
-}) {
-  const body = (
-    <>
-      <span className="kpi-icon">{icon}</span>
-      <span className="kpi-body">
-        <span className="kpi-value"><Roll value={value} /></span>
-        <span className="kpi-label">{label}</span>
-      </span>
-    </>
-  );
-  return onOpen ? (
-    <button type="button" className="kpi" onClick={onOpen}>{body}</button>
-  ) : (
-    <div className="kpi">{body}</div>
-  );
-}
-
 /** So viele Zeilen stehen auf der Karte, der Rest im Fenster. */
 const RANKED = 12;
 
@@ -991,7 +952,7 @@ function TrafficSection({
               rows={traffic.ips.map((entry) => ({
                 key: entry.key,
                 count: entry.count,
-                label: <span className="ranking-mono">{entry.key}</span>,
+                label: <span className="mono">{entry.key}</span>,
                 icon: entry.country ? (
                   <CountryFlag code={entry.country} title={countryName(entry.country, locale)} />
                 ) : undefined,
@@ -1023,7 +984,7 @@ function TrafficSection({
               rows={traffic.methods.map((entry) => ({
                 key: entry.key,
                 count: entry.count,
-                label: <span className="ranking-mono">{entry.key}</span>,
+                label: <span className="mono">{entry.key}</span>,
               }))}
               onOpen={onOpen}
             />
@@ -1052,7 +1013,7 @@ function TrafficSection({
                   key: entry.key,
                   count: entry.count,
                   title: entry.key,
-                  label: <span className="ranking-mono">{entry.key}</span>,
+                  label: <span className="mono">{entry.key}</span>,
                 }))}
                 onOpen={onOpen}
               />

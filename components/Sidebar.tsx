@@ -248,7 +248,7 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
               aria-current={pathname === ACCOUNT_PAGE.href ? 'page' : undefined}
               onClick={close}
             >
-              <UserCog size={16} strokeWidth={1.5} aria-hidden="true" />
+              <UserCog size={16} aria-hidden="true" />
               {t(ACCOUNT_PAGE.label)}
             </Link>
           )}

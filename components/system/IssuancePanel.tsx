@@ -152,7 +152,7 @@ export default function IssuancePanel() {
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              <Network size={17} strokeWidth={1.5} />
+              <Network size={17} />
               {t('Art der Installation')}
             </h2>
             <p className="card-subtitle">{t('Sie bestimmt, wie neue Zertifikate ausgestellt werden.')}</p>
@@ -170,7 +170,7 @@ export default function IssuancePanel() {
                 disabled={savingExposure}
                 onClick={() => void saveExposure(option.value)}
               >
-                {option.value === 'internal' ? <Home size={18} strokeWidth={1.5} /> : <Globe size={18} strokeWidth={1.5} />}
+                {option.value === 'internal' ? <Home size={18} /> : <Globe size={18} />}
                 <span className="strix-choice-text">
                   <strong>{t(option.title)}</strong>
                   <span>{t(option.text)}</span>
@@ -192,7 +192,7 @@ export default function IssuancePanel() {
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              <AtSign size={17} strokeWidth={1.5} />
+              <AtSign size={17} />
               {t("E-Mail für Let's Encrypt")}
             </h2>
             <p className="card-subtitle">{t("Unter dieser Adresse führt Let's Encrypt Ihr Konto.")}</p>
@@ -224,7 +224,7 @@ export default function IssuancePanel() {
 
           <div className="strix-form-actions">
             <button className="btn btn-primary" type="submit" disabled={savingEmail || !emailChanged}>
-              {savingEmail ? <Loader2 size={16} strokeWidth={1.5} className="spin" /> : <Save size={16} strokeWidth={1.5} />}
+              {savingEmail ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
               {t('Speichern')}
             </button>
           </div>

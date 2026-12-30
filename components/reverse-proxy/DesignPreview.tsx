@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Monitor, Moon, Smartphone, Sun } from 'lucide-react';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import Segmented from '@/ui/tool/Segmented';
 import { useT } from '@/lib/i18n/react';
 import { formatNumber } from '@/lib/i18n';
 import { DESIGN_PAGES, designPageHtml, designPageLabel, designPageSizes } from '@/lib/haproxy/design-pages';
@@ -103,48 +104,24 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
             hint: t(entry.hint),
           }))}
         />
-        <div className="segmented" role="group" aria-label={t('Breite der Vorschau')}>
-          <button
-            type="button"
-            className={viewport === 'wide' ? 'active' : ''}
-            aria-pressed={viewport === 'wide'}
-            onClick={() => setViewport('wide')}
-          >
-            <Monitor size={15} />
-            {t('Bildschirm')}
-          </button>
-          <button
-            type="button"
-            className={viewport === 'narrow' ? 'active' : ''}
-            aria-pressed={viewport === 'narrow'}
-            onClick={() => setViewport('narrow')}
-          >
-            <Smartphone size={15} />
-            {t('Handy')}
-          </button>
-        </div>
-        <div className="segmented" role="group" aria-label={t('Farbschema des Besuchers')}>
-          <button
-            type="button"
-            className={scheme === 'light' ? 'active' : ''}
-            aria-pressed={scheme === 'light'}
-            aria-label={t('Hell')}
-            data-tooltip={t('Hell')}
-            onClick={() => setScheme('light')}
-          >
-            <Sun size={15} />
-          </button>
-          <button
-            type="button"
-            className={scheme === 'dark' ? 'active' : ''}
-            aria-pressed={scheme === 'dark'}
-            aria-label={t('Dunkel')}
-            data-tooltip={t('Dunkel')}
-            onClick={() => setScheme('dark')}
-          >
-            <Moon size={15} />
-          </button>
-        </div>
+        <Segmented
+          label={t('Breite der Vorschau')}
+          value={viewport}
+          options={[
+            { value: 'wide', label: t('Bildschirm'), icon: <Monitor size={15} /> },
+            { value: 'narrow', label: t('Handy'), icon: <Smartphone size={15} /> },
+          ]}
+          onChange={setViewport}
+        />
+        <Segmented
+          label={t('Farbschema des Besuchers')}
+          value={scheme}
+          options={[
+            { value: 'light', label: t('Hell'), icon: <Sun size={15} />, iconOnly: true },
+            { value: 'dark', label: t('Dunkel'), icon: <Moon size={15} />, iconOnly: true },
+          ]}
+          onChange={setScheme}
+        />
       </div>
 
       <div className="strix-design-stage" ref={stage} style={{ height: height * scale }}>
