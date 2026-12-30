@@ -8,6 +8,7 @@ import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { startRun } from '@/components/runs/runs';
 import { KEEP_PASSWORD, toCreateInput, type HaproxyService, type ServiceKind } from '@/lib/haproxy/config';
+import { NO_EXCEPTIONS } from '@/lib/haproxy/lock-exceptions';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
 import LockDialog, { type LockChoice } from './LockDialog';
@@ -301,6 +302,8 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
           lockPassword: choice?.mode === 'password' ? choice.password : '',
           lockUsers: choice?.mode === 'users' ? choice.users : [],
           ...(choice?.mode === 'ip' ? { allowedIps: choice.addresses } : {}),
+          // Ausnahmen gehören zu einer Anmeldung und gehen mit ihr.
+          ...NO_EXCEPTIONS,
         }),
       });
       const data = await res.json();

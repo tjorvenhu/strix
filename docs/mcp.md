@@ -102,7 +102,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 |---|---|---|
 | `get_proxy` | lesen | das eine HAProxy: Gruppen, DNS-Hooks, `acmeReady`. Der Einstieg |
 | `list_services`, `get_service` | lesen | Ziele, gefiltert über Gruppe oder exakte Domain |
-| `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId`. Mit `botCheck` (Bot-Prüfung am Ziel) und `guardExempt` (Fehler des Ziels zählen nicht als auffälliges Verhalten). `lockUsers` beschränkt die gesperrten Domains auf Konten von Strix |
+| `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId`. Mit `botCheck` (Bot-Prüfung am Ziel) und `guardExempt` (Fehler des Ziels zählen nicht als auffälliges Verhalten). `lockUsers` beschränkt die gesperrten Domains auf Konten von Strix, `openPaths`, `bypassIps` und `deniedPaths` sind die Ausnahmen davon |
 | `update_service` | schreiben | Ziel ändern, **Teil-Patch** → `runId`. Was fehlt, bleibt, was gesendet wird, gilt, auch `null` und die leere Liste ([`reverse-proxy-api.md`](reverse-proxy-api.md), „`PATCH /services/<id>`“) |
 | `delete_service` | schreiben | Ziel entfernen, DNS nur mit `removeDns: true` → `runId` |
 | `list_streams`, `get_stream` | lesen | TCP-Weiterleitungen |

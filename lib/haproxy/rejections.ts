@@ -27,6 +27,7 @@ export type RejectionKind =
   | 'bot'
   | 'login'
   | 'admin-only'
+  | 'denied-path'
   | 'no-site'
   | 'proxy'
   | 'app'
@@ -51,6 +52,8 @@ export interface RejectionContext {
   lists: boolean;
   /** Ziele mit Passwortabfrage: deren Seite kommt mit 403, abgewiesen ist damit niemand. */
   passwordTargets: ReadonlySet<string>;
+  /** Ob die Anfrage auf einen Pfad ging, den ihr Ziel immer sperrt (`lock-exceptions.ts`). */
+  deniedPath: (entry: RequestEntry) => boolean;
   countryOf: (ip: string) => string | null;
 }
 
@@ -64,6 +67,7 @@ export const REJECTION_LABELS: Record<RejectionKind, string> = {
   bot: msgid('Bot-Prüfung nicht gelöst'),
   login: msgid('Nicht angemeldet'),
   'admin-only': msgid('Nur für bestimmte Adressen'),
+  'denied-path': msgid('Gesperrter Pfad'),
   'no-site': msgid('Unbekannte Domain'),
   proxy: msgid('Von HAProxy abgelehnt'),
   app: msgid('Von der Anwendung abgelehnt'),
@@ -144,6 +148,7 @@ export function rejectionOf(entry: RequestEntry, context: RejectionContext): Rej
     if (entry.mark === 'muster' && !reported) return { kind: 'pattern', match: patternMatch(entry.path) };
     const country = context.countryOf(entry.clientIp);
     if (country && context.protection?.blockedCountries.includes(country)) return { kind: 'blocked-country', match: country };
+    if (context.deniedPath(entry)) return { kind: 'denied-path', match: null };
     // Der gemeldete Treffer überschreibt den Vermerk der Sperrliste: sie kann es auch gewesen sein.
     if (reported && context.lists) return { kind: context.adminOnly ? 'proxy' : 'list', match: null };
     return { kind: context.adminOnly ? 'admin-only' : 'proxy', match: null };

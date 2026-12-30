@@ -7,17 +7,21 @@
  *
  * Braucht Docker. `tests/haproxy/user-lock.test.ts` hält fest, was geschrieben und
  * zurückgelesen wird. Ob `hmac` und `strcmp` in HAProxy dasselbe rechnen wie Node, und wohin
- * eine Anfrage ohne Cookie geht, zeigt nur HAProxy.
+ * eine Anfrage ohne Cookie geht, zeigt nur HAProxy. Dasselbe gilt für die Ausnahmen
+ * (`lock-exceptions.ts`): welche Pfade und Adressen vorbeikommen, an beiden Sperren mit Anmeldung.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addService, type CreateServiceInput } from '../lib/haproxy/config';
 import { ACCESS_COOKIE, ACCESS_PATHS, sealedText, syncAccess } from '../lib/haproxy/user-lock';
+import { createPasswordLock } from '../lib/haproxy/password-lock';
+import { lockPages } from '../lib/haproxy/lock-page';
+import { PATH_CASES, PATH_EXCEPTIONS } from '../tests/helpers/lock-paths';
 import { bundledVersion } from '../lib/updates/bundle';
 
 const VERSIONS = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ['2.8', '3.0', bundledVersion('haproxy')];
@@ -60,6 +64,20 @@ const service = (id: string, patch: Partial<CreateServiceInput> = {}): CreateSer
   responseHeaders: [], requestHeaders: [], tunnel: false, healthcheck: false, backendTls: 'off', ...patch,
 });
 
+/** Ein Ziel, das auf WebSocket umstellt und danach zurückschickt, was kommt. HAProxy selbst kann kein 101 antworten. */
+const WEBSOCKET = `use IO::Socket::INET;
+$SIG{PIPE} = 'IGNORE';
+my $server = IO::Socket::INET->new(LocalAddr => '127.0.0.1', LocalPort => 9002, Listen => 5, ReuseAddr => 1) or die $!;
+while (my $client = $server->accept) {
+  while (my $line = <$client>) { last if $line =~ /^\\r?\\n$/ }
+  print $client "HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\\r\\n\\r\\n";
+  $client->flush;
+  sysread $client, my $data, 100;
+  syswrite $client, $data;
+  close $client;
+}
+`;
+
 let failed = 0;
 function check(name: string, ok: boolean, detail = '') {
   if (!ok) failed++;
@@ -84,6 +102,30 @@ function get(host: string, path: string, cookie = '', method = 'GET'): Promise<R
   });
 }
 
+/** Was über eine auf WebSocket umgestellte Verbindung zurückkommt, sonst der Status. */
+function upgrade(host: string, path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const req = request({
+      host: '127.0.0.1', port: PORT, path,
+      headers: { host, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' },
+    });
+    req.on('upgrade', (_res, socket) => {
+      socket.on('error', reject);
+      socket.once('data', (data) => {
+        socket.destroy();
+        resolve(data.toString());
+      });
+      socket.write('hallo');
+    });
+    req.on('response', (res) => {
+      res.resume();
+      resolve(String(res.statusCode));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 const now = () => Math.floor(Date.now() / 1000);
 /** Wie `issueAccess` in `lib/auth/site-access.ts`. */
 function cookie(subject: string, id: string, until = now() + 600, key = KEY): string {
@@ -102,8 +144,26 @@ async function verify(version: string) {
   let text = addService(BASE, service('fotos'));
   text = addService(text, service('wiki', { userLock: { users: ['ada', 'ben'], key: KEY } }));
   text = addService(text, service('offen', { lockedDomains: [], userLock: null }));
+  // Dieselben Ausnahmen an beiden Sperren. `netz` und `netz-passwort` lassen dazu jede Adresse durch.
+  const password = { userLock: null, passwordLock: createPasswordLock('Geheim-12345') };
+  const everyone = { bypassIps: ['0.0.0.0/1', '128.0.0.0/1', '::/1', '8000::/1'] };
+  text = addService(text, service('pfade', PATH_EXCEPTIONS));
+  text = addService(text, service('pfade2', { ...password, ...PATH_EXCEPTIONS }));
+  const websocket = { ...PATH_EXCEPTIONS, servers: [{ name: '', target: '127.0.0.1:9002', weight: null }] };
+  text = addService(text, service('ws', websocket));
+  text = addService(text, service('ws2', { ...password, ...websocket }));
+  text = addService(text, service('netz', { ...PATH_EXCEPTIONS, ...everyone }));
+  text = addService(text, service('netz2', { ...password, ...PATH_EXCEPTIONS, ...everyone }));
+  text = addService(text, service('fremd', { bypassIps: ['192.0.2.0/24', '2001:db8::/32'] }));
+  text = addService(text, service('lang', {
+    openPaths: Array.from({ length: 50 }, (_, i) => `/offen/abschnitt/${i}/*`),
+    deniedPaths: Array.from({ length: 50 }, (_, i) => `/zu/abschnitt/unterabschnitt/${i}/*`),
+  }));
   text = addService(text, service('leer', { userLock: { users: ['weg'], key: KEY } }));
   try {
+    mkdirSync(join(dir, 'strix-lock'));
+    for (const page of lockPages()) writeFileSync(join(dir, 'strix-lock', page.file), page.html);
+    writeFileSync(join(dir, 'websocket.pl'), WEBSOCKET);
     writeFileSync(join(dir, 'haproxy.cfg'), syncAccess(text, { port: 7080, generations }));
     remove();
     // Als root wie im Stack: `mkdtemp` legt den Ordner unter Linux nur für den Besitzer lesbar an.
@@ -118,6 +178,8 @@ async function verify(version: string) {
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
     }
+
+    docker('exec', '-d', NAME, 'perl', '/etc/haproxy/websocket.pl');
 
     check('eine offene Website bleibt offen', (await get('offen.test', '/')).body === 'drin');
     const first = await get('fotos.test', '/alben/1?a=b&c=d e'.replace(' ', '%20'));
@@ -158,6 +220,35 @@ async function verify(version: string) {
     ]) {
       check(`Cookie ${name} gilt nicht`, (await get('fotos.test', '/', value)).status === 302);
     }
+    // 429: die Passwortabfrage zählt jede Eingabe, nach zehn ist Schluss.
+    const outcome = ({ status, body }: Reply) => (body === 'drin' ? 'open' : status === 403 ? 'denied' : [302, 401, 429].includes(status) ? 'login' : String(status));
+    for (const [name, host] of [['Benutzer', 'pfade.test'], ['Passwort', 'pfade2.test']]) {
+      for (const method of ['GET', 'POST']) {
+        const wrong: string[] = [];
+        for (const { path, expected } of PATH_CASES) {
+          const got = outcome(await get(host, path, '', method));
+          if (got !== expected) wrong.push(`${path} ist ${got} statt ${expected}`);
+        }
+        check(`${name}, ${method}: ${PATH_CASES.length} Pfade offen, gesperrt oder mit Anmeldung`, wrong.length === 0, wrong.join(', '));
+      }
+      check(`${name}: der Parameter zählt nicht zum Pfad`, outcome(await get(host, '/health?a=/../b')) === 'open' && outcome(await get(host, '/x?/api/')) === 'login');
+    }
+    for (const host of ['ws.test', 'ws2.test']) {
+      const [open, locked] = [await upgrade(host, '/api/live'), await upgrade(host, '/live')];
+      check(`${host}: ein offener Pfad gilt auch für WebSocket, ein anderer nicht`, open === 'hallo' && (locked === '302' || locked === '401'), `${open}, ${locked}`);
+    }
+    const signedIn = cookie('ada.aaaaaaaaaa', 'pfade');
+    check('angemeldet kommt man auf jeden übrigen Pfad', (await get('pfade.test', '/apifoo', signedIn)).body === 'drin');
+    check('auf einen gesperrten auch dann nicht', outcome(await get('pfade.test', '/admin/x', signedIn)) === 'denied');
+    check('die Anmeldung bleibt daneben erreichbar', (await get('pfade.test', ACCESS_PATHS.login)).body.startsWith('strix /api/access/login'));
+    for (const host of ['netz.test', 'netz2.test']) {
+      const replies = await Promise.all(['/', '/admin/x', '/api/../admin', '/apifoo'].map((path) => get(host, path)));
+      check(`${host}: von einer genannten Adresse ohne Anmeldung, auch auf gesperrte Pfade`, replies.every((reply) => reply.body === 'drin'));
+    }
+    check('von jeder anderen Adresse zur Anmeldung', (await get('fremd.test', '/')).status === 302);
+    check('lange Listen gelten bis zum Ende',
+      outcome(await get('lang.test', '/offen/abschnitt/49/x')) === 'open' && outcome(await get('lang.test', '/zu/abschnitt/unterabschnitt/49/x')) === 'denied');
+
     check('ohne übriges Konto kommt niemand durch', (await get('leer.test', '/', cookie('', 'leer'))).status === 302);
   } finally {
     remove();

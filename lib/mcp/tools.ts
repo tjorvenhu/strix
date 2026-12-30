@@ -41,6 +41,7 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { Locale } from '../i18n';
 import type { HaproxyActor } from '../haproxy/runner';
 import { HAPROXY_BALANCE, isBackendTls } from '../haproxy/config';
+import { LOCK_PATHS_MAX } from '../haproxy/lock-exceptions';
 import { STREAM_BALANCE } from '../haproxy/streams';
 import {
   RUN_ACTIONS,
@@ -304,7 +305,35 @@ const serviceFields = {
     .optional()
     .describe(
       'Strix accounts (email address or account ID) that may reach lockedDomains after signing in; everyone else sees a login page. ' +
-        'Not together with lockPassword. [] or null removes this lock type. Apps that do not sign in through a browser cannot get in.'
+        'Not together with lockPassword. [] or null removes this lock type. Apps that do not sign in through a browser cannot get in, ' +
+        'except through openPaths or bypassIps.'
+    ),
+  openPaths: z
+    .array(z.string())
+    .max(LOCK_PATHS_MAX)
+    .nullable()
+    .optional()
+    .describe(
+      'Paths of lockedDomains that need no sign-in, for any method and WebSocket: exact ("/health") or everything below ("/api/*", which matches neither /api nor /apifoo). ' +
+        'Only with lockUsers or lockPassword. A path with "..", "//", "%2e" or "%2f" stays locked. [] or null removes them.'
+    ),
+  bypassIps: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe(
+      'IPs or CIDR ranges that reach lockedDomains without signing in; everyone else still gets the login. ' +
+        'Only with lockUsers or lockPassword. Not the same as allowedIps, which is a lock type of its own. [] or null removes them.'
+    ),
+  deniedPaths: z
+    .array(z.string())
+    .max(LOCK_PATHS_MAX)
+    .nullable()
+    .optional()
+    .describe(
+      'Paths of lockedDomains that always return 403, even after signing in, except for bypassIps. Same notation as openPaths, wins over openPaths. ' +
+        '"/admin/*" includes /admin itself and any upper/lower case. As soon as one is set, requests with ".." or broken encoding get 403 too. ' +
+        'Only with lockUsers or lockPassword, not on the surface target. [] or null removes them.'
     ),
   responseHeaders: z
     .array(headerRule)

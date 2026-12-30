@@ -176,6 +176,10 @@ export interface ServiceView {
   lockUsers: string[];
   /** Die Adressen und Netze, die hineindürfen, mit `lockMode: 'ip'`. */
   allowedIps: string[];
+  /** Ausnahmen, mit `lockMode: 'users'` und `'password'`. Geprüft in der Reihenfolge `bypassIps`, `deniedPaths`, `openPaths`. */
+  openPaths: string[];
+  bypassIps: string[];
+  deniedPaths: string[];
   servers: ServerEntry[];
   /** Gesetzt heißt: der Eintrag leitet weiter, statt etwas zu bedienen. Dann
    *  sind `servers` und `routes` leer. */
@@ -253,6 +257,9 @@ export function serviceView(
       service.lockedDomains.length === 0 ? null : service.userLock ? 'users' : service.passwordLock ? 'password' : 'ip',
     lockUsers: service.userLock?.users ?? [],
     allowedIps: service.allowedIps,
+    openPaths: service.openPaths,
+    bypassIps: service.bypassIps,
+    deniedPaths: service.deniedPaths,
     servers: service.servers.map(serverEntry),
     redirect: service.redirect ? { ...service.redirect } : null,
     routes: service.routes.map((route) => ({

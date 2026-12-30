@@ -11,9 +11,11 @@ import { getSSHConfig, localServer } from '../helpers';
 import { sshExec } from '../ssh';
 import { withEnv } from '../shell';
 import { logTail } from './access-log';
-import { HAPROXY_CFG, parseGlobalSettings, parseHaproxyConfig } from './config';
+import { HAPROXY_CFG, ownsDomain, parseGlobalSettings, parseHaproxyConfig } from './config';
 import { HAPROXY_LOG_FILE } from '../haproxy-log';
+import { addressInNetwork } from '../geoip/networks';
 import { listShieldHits } from './bans';
+import { deniedPathTest } from './lock-exceptions';
 import { parseLogOutput, type RequestEntry } from './log-view';
 import { summariseRejections, type RejectionContext, type RejectionSummary } from './rejections';
 
@@ -106,6 +108,9 @@ export async function rejectionContext(): Promise<Settings> {
   const { protection, shield } = parseGlobalSettings(text);
   const services = parseHaproxyConfig(text);
   const adminOnly = services.some((service) => service.lockedDomains.length > 0 && !service.passwordLock && !service.userLock);
+  const withDenied = services
+    .filter((service) => service.deniedPaths.length > 0)
+    .map(({ lockedDomains, bypassIps, deniedPaths }) => ({ lockedDomains, bypassIps, denied: deniedPathTest(deniedPaths) }));
   const bot = (shield !== null && shield.bot !== 'targets') || services.some((service) => service.botCheck);
   const blocks = protection !== null && (protection.blockedIps.length > 0 || protection.blockedCountries.length > 0 || protection.rateLimit !== null);
   return {
@@ -115,9 +120,18 @@ export async function rejectionContext(): Promise<Settings> {
     probesLogged: shield?.probes === 'log',
     lists: shield !== null && shield.lists.length > 0,
     passwordTargets: new Set(services.filter((service) => service.passwordLock).map((service) => service.id)),
+    deniedPath: ({ host, path, clientIp }) =>
+      path !== null &&
+      withDenied.some(
+        (service) =>
+          // Eine von Hand geschriebene Grundkonfiguration nennt die Domain im Log vielleicht nicht.
+          (host === null || ownsDomain(service.lockedDomains, host)) &&
+          !service.bypassIps.some((network) => addressInNetwork(clientIp, network)) &&
+          service.denied(path.split('?')[0])
+      ),
     countryOf: (ip) => lookupCountry(table, ip),
     // Nicht lesbar (von Hand geändert) heißt nicht „aus".
-    active: adminOnly || bot || blocks || shield === null || protection === null || shield.probes === 'block' || shield.guard !== null || shield.lists.length > 0,
+    active: adminOnly || withDenied.length > 0 || bot || blocks || shield === null || protection === null || shield.probes === 'block' || shield.guard !== null || shield.lists.length > 0,
     banHits: shield?.ban?.hits ?? null,
     timed: Boolean(shield?.ban || shield?.guard),
   };

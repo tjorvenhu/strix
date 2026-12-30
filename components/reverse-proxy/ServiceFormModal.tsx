@@ -50,6 +50,7 @@ import { readDuration } from '@/lib/haproxy/base-settings';
 import { needsDnsChallenge } from '@/lib/haproxy/challenge';
 import { certCovers } from '@/lib/haproxy/certs';
 import { refuseSurfaceLockout, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
+import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/haproxy/lock-exceptions';
 import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
@@ -58,6 +59,7 @@ import { firstSelectable, type ProxyRow } from './types';
 import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import GroupPick from './GroupPick';
+import LockExceptionsSection from './LockExceptionsSection';
 import FormHint from '@/components/FormHint';
 import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
 import BackendTlsPick from './BackendTlsPick';
@@ -404,6 +406,12 @@ export default function ServiceFormModal({
   const [allowedIps, setAllowedIps] = useState<string[]>(
     source?.allowedIps.length ? source.allowedIps : clientIp ? [clientIp] : []
   );
+  /** Wer und was an der Anmeldung vorbeikommt. Bleibt beim Wechsel zwischen Benutzern und Passwort stehen. */
+  const [exceptions, setExceptions] = useState<LockExceptions>({
+    openPaths: source?.openPaths ?? [],
+    bypassIps: source?.bypassIps ?? [],
+    deniedPaths: source?.deniedPaths ?? [],
+  });
   /** Ob der Eintrag schon ein Passwort hat, das stehen bleiben kann. */
   const hasStoredPassword = !!edit?.service.passwordLock;
 
@@ -553,6 +561,7 @@ export default function ServiceFormModal({
     passwordLock: lockingByPassword ? KEEP_PASSWORD : null,
     userLock: lockingByUsers ? { users: lockUsers, key: '' } : null,
     ...(lockingByIp ? { allowedIps: allowedIps.map((ip) => ip.trim()).filter(Boolean) } : {}),
+    ...(lockingByUsers || lockingByPassword ? readExceptionsInput({ ...exceptions }) : NO_EXCEPTIONS),
     // Eine Weiterleitung hat kein Backend, in dem die Zeilen stünden, und ihr
     // Formular zeigt sie nicht.
     responseHeaders: redirecting ? [] : sentHeaders('response'),
@@ -1910,6 +1919,13 @@ export default function ServiceFormModal({
               )}
               </>)}
               {tab === 'schutz' && (<>
+              {(access === 'users' || access === 'password') && (
+                <LockExceptionsSection
+                  value={exceptions}
+                  onChange={setExceptions}
+                  deniable={surface === null || exceptions.deniedPaths.length > 0}
+                />
+              )}
               {!redirecting && (experimental || botCheck) && (
                 <section className="form-section">
                   <div className="form-subsection-head">

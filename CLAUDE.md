@@ -18,6 +18,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 |---|---|
 | `lib/haproxy/`, `app/(app)/reverse-proxy/`, `components/reverse-proxy/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md): dort steht zu fast jeder Zeile, warum die naheliegende Lösung einmal danebenging |
 | `lib/acme/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Der ACME-Client" und „Wildcards": warum das Ablageformat das von acme.sh ist, wie gewartet und erneuert wird |
+| `lib/haproxy/lock-exceptions.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ausnahmen von der Anmeldung“ |
 | `lib/haproxy/user-lock.ts`, `site-access-refresh.ts`, `lib/auth/site-access.ts`, `site-login.ts`, `app/api/access/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Sperre auf Benutzer" |
 | `lib/takeover/`, `lib/haproxy/trial-ports.ts`, `app/api/haproxy/takeover/`, `app/api/haproxy/trial/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ein HAProxy vom Host übernehmen“ und „Probe auf anderen Ports“ |
 | `lib/dns/`, `app/(app)/dns/` | [`docs/dns.md`](docs/dns.md) |

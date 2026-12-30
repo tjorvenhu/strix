@@ -140,6 +140,34 @@ describe('Mit Passwort sperren', () => {
     expect(toCreateInput(service)).toEqual(SERVICE);
   });
 
+  it('kennt Ausnahmen und liest sie zurück', () => {
+    const exceptions = { openPaths: ['/health', '/api/*'], bypassIps: ['10.0.0.0/8'], deniedPaths: ['/admin/*'] };
+    const text = addService(CONFIG, { ...SERVICE, ...exceptions });
+    const service = find(text, 'vorschau');
+    expect(service).toMatchObject({ ...exceptions, passwordLock: LOCK, extras: [], editable: true });
+    expect(toCreateInput(service)).toEqual({ ...SERVICE, ...exceptions });
+    expect(removeService(text, 'vorschau')).toBe(CONFIG);
+    // Jede Regel der Abfrage lässt die Ausnahmen aus, auch die Zählung der Versuche.
+    const asking = text.split('\n').filter((line) => line.includes('!pass_vorschau'));
+    expect(asking).toHaveLength(6);
+    for (const line of asking) expect(line).toContain('!{ var(txn.strix_lock_ok) -m bool }');
+    const denies = text.split('\n').filter((line) => line.includes('deny_status 403'));
+    expect(denies).toHaveLength(3);
+    for (const line of denies) expect(find(text.replace(`${line}\n`, ''), 'vorschau').editable).toBe(false);
+  });
+
+  it('lässt mit gesperrten Pfaden allein die sechs Regeln, wie sie sind', () => {
+    const text = addService(CONFIG, { ...SERVICE, deniedPaths: ['/admin'] });
+    for (const rule of passwordLockRules('vorschau', 'host_vorschau', LOCK)) expect(text).toContain(rule);
+    expect(find(text, 'vorschau')).toMatchObject({ deniedPaths: ['/admin'], editable: true });
+  });
+
+  it('behält Ausnahmen, die ein Aufrufer nicht nennt', () => {
+    const text = addService(CONFIG, { ...SERVICE, openPaths: ['/health'] });
+    expect(find(replaceService(text, 'vorschau', { ...SERVICE, passwordLock: KEEP_PASSWORD }), 'vorschau').openPaths).toEqual(['/health']);
+    expect(find(replaceService(text, 'vorschau', { ...SERVICE, openPaths: [] }), 'vorschau').openPaths).toEqual([]);
+  });
+
   it('geht beim Löschen spurlos weg', () => {
     expect(removeService(locked, 'vorschau')).toBe(CONFIG);
   });

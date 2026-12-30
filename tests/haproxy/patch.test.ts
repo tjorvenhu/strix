@@ -10,6 +10,7 @@ import {
   type CreateServiceInput,
   type HaproxyService,
 } from '@/lib/haproxy/config';
+import { NO_EXCEPTIONS } from '@/lib/haproxy/lock-exceptions';
 import { readServiceRequest } from '@/lib/haproxy/password-lock';
 import { mergeServicePatch, mergeStreamPatch } from '@/lib/haproxy/patch';
 import { addStream, parseStreams, readStreamInput, replaceStream, type CreateStreamInput } from '@/lib/haproxy/streams';
@@ -37,6 +38,9 @@ const FULL: CreateServiceInput = {
   sticky: true,
   lockedDomains: ['app.example.org', 'www.example.org'],
   passwordLock: LOCK,
+  openPaths: ['/health', '/api/*'],
+  bypassIps: ['192.0.2.0/24'],
+  deniedPaths: ['/admin/*'],
   responseHeaders: [{ name: 'X-Frame-Options', value: 'DENY' }],
   requestHeaders: [{ name: 'X-Tenant', value: 'eins' }],
   tunnel: true,
@@ -76,7 +80,10 @@ describe('PATCH eines Ziels', () => {
     routes: [{ routes: [] }, ['routes']],
     balance: [{ balance: null }, ['balance']],
     sticky: [{ sticky: false }, ['sticky']],
-    lockedDomains: [{ lockedDomains: [] }, ['lockedDomains', 'passwordLock']],
+    lockedDomains: [{ lockedDomains: [] }, ['lockedDomains', 'passwordLock', 'openPaths', 'bypassIps', 'deniedPaths']],
+    openPaths: [{ openPaths: null }, ['openPaths']],
+    bypassIps: [{ bypassIps: ['198.51.100.7'] }, ['bypassIps']],
+    deniedPaths: [{ deniedPaths: [] }, ['deniedPaths']],
     responseHeaders: [{ responseHeaders: [] }, ['responseHeaders']],
     requestHeaders: [{ requestHeaders: [{ name: 'X-Tenant', value: 'zwei' }] }, ['requestHeaders']],
     tunnel: [{ tunnel: false }, ['tunnel']],
@@ -134,12 +141,21 @@ describe('PATCH eines Ziels', () => {
     });
 
     it('bleibt mit Adressen, was sie ist, und wechselt nur auf Ansage', () => {
-      const ips = addService(FRAME, { ...FULL, passwordLock: null, allowedIps: ['192.0.2.0/24'] });
+      const ips = addService(FRAME, { ...FULL, ...NO_EXCEPTIONS, passwordLock: null, allowedIps: ['192.0.2.0/24'] });
       expect(patch({ tunnel: false }, ips)).toMatchObject({ allowedIps: ['192.0.2.0/24'], passwordLock: null });
-      expect(patch({ allowedIps: ['198.51.100.7'] }).allowedIps).toEqual(['198.51.100.7']);
+      expect(patch({ allowedIps: ['198.51.100.7'] })).toMatchObject({ allowedIps: ['198.51.100.7'], ...NO_EXCEPTIONS });
       expect(mergeServicePatch(read(CONFIG), {})).not.toHaveProperty('passwordLock');
       expect(readServiceRequest(mergeServicePatch(read(CONFIG), {})).passwordLock).toBe(INHERIT_LOCK);
     });
+  });
+
+  it('nimmt Ausnahmen beim Wechsel zu Benutzern mit und lehnt sie ohne Anmeldung ab', () => {
+    const { openPaths, bypassIps, deniedPaths } = FULL;
+    expect(patch({ lockUsers: ['ada'] })).toMatchObject({ passwordLock: null, userLock: { users: ['ada'] }, openPaths, bypassIps, deniedPaths });
+    expect(() => patch({ lockedDomains: [], deniedPaths: ['/admin/*'] })).toThrow(/gesperrte Pfade/);
+    expect(() => patch({ allowedIps: ['198.51.100.7'], openPaths: ['/health'] })).toThrow(/Offene Pfade/);
+    const ips = addService(FRAME, { ...FULL, ...NO_EXCEPTIONS, passwordLock: null, allowedIps: ['192.0.2.0/24'] });
+    expect(() => patch({ openPaths: ['/health'] }, ips)).toThrow(/Offene Pfade/);
   });
 
   describe('Wechsel der Art', () => {

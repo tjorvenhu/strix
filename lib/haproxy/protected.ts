@@ -179,10 +179,17 @@ export function withOpenApi(input: CreateServiceInput, surface: SurfaceTarget | 
 export function refuseSurfaceLockout(
   surface: SurfaceTarget | null,
   id: string,
-  next: Pick<CreateServiceInput, 'lockedDomains' | 'passwordLock' | 'userLock' | 'allowedIps'>,
+  next: Pick<CreateServiceInput, 'lockedDomains' | 'passwordLock' | 'userLock' | 'allowedIps' | 'deniedPaths'>,
   clientIp: string | null | undefined
 ): Message | null {
-  if (!surface || surface.serviceId !== id || !clientIp || !isPublicAddress(clientIp)) return null;
+  if (!surface || surface.serviceId !== id) return null;
+  // Gilt auch für Angemeldete und trifft leicht eine Route, die die Oberfläche selbst braucht.
+  if (next.deniedPaths?.length) {
+    return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Einzelne Pfade lassen sich hier nicht sperren.', {
+      url: surface.url,
+    });
+  }
+  if (!clientIp || !isPublicAddress(clientIp)) return null;
   if (!surfaceLocked(surface, next.lockedDomains) || next.passwordLock || next.userLock) return null;
   // Ohne Liste bleibt die bisherige stehen, und durch die kam der Aufrufer gerade.
   if (!next.allowedIps || next.allowedIps.some((network) => addressInNetwork(clientIp, network))) return null;

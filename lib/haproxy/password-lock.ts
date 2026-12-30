@@ -12,6 +12,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ApiError } from '../api';
 import {
+  EXCEPTIONS_WITHOUT_LOGIN,
   KEEP_PASSWORD,
   legacyPresetError,
   readServiceInput,
@@ -19,6 +20,7 @@ import {
   type CreateServiceInput,
   type PasswordLock,
 } from './config';
+import { hasExceptions } from './lock-exceptions';
 import { INHERIT_USERS } from './user-lock';
 
 /**
@@ -70,6 +72,7 @@ export function readServiceRequest(body: unknown): CreateServiceInput {
   if (input.userLock && input.userLock !== INHERIT_USERS) {
     input = { ...input, userLock: { ...input.userLock, key: randomBytes(32).toString('base64') } };
   }
+  if (hasExceptions(input) && !input.passwordLock && !input.userLock) throw new ApiError(EXCEPTIONS_WITHOUT_LOGIN);
   const raw = (body ?? {}) as Record<string, unknown>;
   const password = typeof raw.lockPassword === 'string' ? raw.lockPassword : '';
   if (password === '' || input.passwordLock !== KEEP_PASSWORD) return input;

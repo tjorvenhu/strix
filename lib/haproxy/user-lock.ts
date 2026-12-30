@@ -19,6 +19,8 @@
  * Rein: keine Datenbank, kein `node:crypto`. Ausgestellt wird in `lib/auth/site-access.ts`.
  */
 
+import { exceptionRules, NO_EXCEPTIONS, readExceptions, type LockExceptions } from './lock-exceptions';
+
 export const ACCESS_COOKIE = 'strix_user';
 export const ACCESS_BACKEND = 'strix_login';
 export const ACCESS_MARKER = '# Anmeldung: Ziele nur für bestimmte Benutzer';
@@ -58,6 +60,9 @@ export function sealedText(subject: string, until: number | string, serviceId: s
   return `${subject}|${until}|${serviceId}`;
 }
 
+/** Gesetzt heißt: durchgelassen, sei es mit Cookie, über eine Ausnahme oder auf dem Weg zur Anmeldung. */
+const PASSED = 'txn.strix_user_ok';
+
 /** `--`: eine Kennung mit einem Strich am Anfang läse HAProxy sonst als Option. */
 function allowedTest(subjects: readonly string[]): string {
   return `{ var(txn.strix_user) -m str -- ${subjects.length > 0 ? subjects.join(' ') : NOBODY} }`;
@@ -67,19 +72,27 @@ function allowedTest(subjects: readonly string[]): string {
  * Die Regeln im Frontend. `target` ist die ACL der gesperrten Domains, `subjects` sind die
  * erlaubten Konten, wie sie in der Datei stehen.
  */
-export function userLockRules(id: string, target: string, subjects: readonly string[], key: string): string[] {
-  const open = `if ${target} !{ var(txn.strix_user_ok) -m bool }`;
+export function userLockRules(
+  id: string,
+  target: string,
+  subjects: readonly string[],
+  key: string,
+  exceptions: LockExceptions = NO_EXCEPTIONS
+): string[] {
+  const open = `if ${target} !{ var(${PASSED}) -m bool }`;
   const cookie = (field: number) => `req.cook(${ACCESS_COOKIE}),field(${field},|)`;
   return [
+    // Vor dem Cookie: ein gesperrter Pfad gilt auch für Angemeldete.
+    ...exceptionRules(target, PASSED, exceptions),
     `http-request set-var(txn.strix_user) ${cookie(1)} if ${target}`,
     `http-request set-var(txn.strix_user_until) ${cookie(2)} if ${target}`,
     `http-request set-var(txn.strix_user_now) date if ${target}`,
     `http-request set-var(txn.strix_user_seal) var(txn.strix_user),concat(|,txn.strix_user_until,|${id}),hmac(sha256,${key}),hex,lower if ${target}`,
-    `http-request set-var(txn.strix_user_ok) bool(true) if ${target} ` +
+    `http-request set-var(${PASSED}) bool(true) if ${target} ` +
       `${allowedTest(subjects)} ` +
       `{ var(txn.strix_user_until),sub(txn.strix_user_now) -m int gt 0 } ` +
       `{ ${cookie(3)},strcmp(txn.strix_user_seal) eq 0 }`,
-    `http-request set-var(txn.strix_user_ok) bool(true) if ${target} { path ${ACCESS_PATHS.login} ${ACCESS_PATHS.logout} }`,
+    `http-request set-var(${PASSED}) bool(true) if ${target} { path ${ACCESS_PATHS.login} ${ACCESS_PATHS.logout} }`,
     // Wer eine Seite aufruft, wird zur Anmeldung geschickt. Alles andere bekommt 401: ein
     // Formular oder ein Programm könnte mit einer Umleitung nichts anfangen.
     `http-request return status 302 hdr Location "${ACCESS_PATHS.login}?weiter=%[pathq,url_enc]" hdr Cache-Control no-store ${open} METH_GET`,
@@ -109,16 +122,17 @@ export function readUserLock(
   target: string,
   ruleTexts: readonly string[],
   uses: readonly string[]
-): { lock: UserLock; rules: string[] } | null {
+): { lock: UserLock; exceptions: LockExceptions; rules: string[] } | null {
   const key = ruleTexts.map((text) => SEAL_KEY.exec(text)?.[1]).find(Boolean);
   const allowed = ruleTexts.find((text) => ALLOWED.test(text));
   if (!key || !allowed || !uses.includes(userLockUse(target))) return null;
   const subjects = subjectsOf(allowed);
   const parts = subjects.map((subject) => SUBJECT.exec(subject));
   if (parts.some((part) => part === null) || !KEY.test(key)) return null;
-  const rules = userLockRules(id, target, subjects, key);
+  const exceptions = readExceptions(target, PASSED, ruleTexts);
+  const rules = userLockRules(id, target, subjects, key, exceptions);
   if (!rules.every((rule) => ruleTexts.includes(rule))) return null;
-  return { lock: { users: parts.map((part) => part![1]), key }, rules };
+  return { lock: { users: parts.map((part) => part![1]), key }, exceptions, rules };
 }
 
 /** Der Schlüssel, mit dem in dieser Datei gesiegelt wird. `null`: es gibt keine solche Sperre. */

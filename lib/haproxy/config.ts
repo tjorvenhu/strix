@@ -50,6 +50,15 @@ import {
   userLockUse,
   type UserLock,
 } from './user-lock';
+import {
+  exceptionRules,
+  hasExceptions,
+  NO_EXCEPTIONS,
+  readExceptions,
+  readExceptionsInput,
+  validateLockPaths,
+  type LockExceptions,
+} from './lock-exceptions';
 
 export const HAPROXY_CFG = '/etc/haproxy/haproxy.cfg';
 export const HAPROXY_CERT_DIR = '/etc/haproxy/certs';
@@ -1219,6 +1228,10 @@ export interface HaproxyService {
    * Benutzer gefragt sind. Eigene je Ziel. Sonst leer.
    */
   allowedIps: string[];
+  /** Ausnahmen von Passwort und Benutzern, siehe `lock-exceptions.ts`. Bei jeder anderen Sperre leer. */
+  openPaths: string[];
+  bypassIps: string[];
+  deniedPaths: string[];
   /** Die Sperre auf Adressen lässt API und MCP von Strix durch. Nur am Ziel der Oberfläche. */
   apiOpen?: boolean;
   healthcheck: boolean;
@@ -1353,6 +1366,10 @@ export interface CreateServiceInput {
    * der es nicht kennt, soll niemanden aussperren (`replaceService`).
    */
   allowedIps?: string[];
+  /** Ausnahmen von Passwort und Benutzern (`lock-exceptions.ts`). Fehlt ein Feld, bleibt es beim Ändern, wie es ist. */
+  openPaths?: string[];
+  bypassIps?: string[];
+  deniedPaths?: string[];
   /** Siehe `HaproxyService.apiOpen`. Setzt `provision.ts`, kein Aufrufer. */
   apiOpen?: boolean;
   /**
@@ -1589,6 +1606,9 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     const invalid = validateAllowedIps(input.allowedIps);
     if (invalid) return invalid;
   }
+
+  const exceptionInvalid = validateLockPaths(input) ?? validateAddressList(input.bypassIps ?? []);
+  if (exceptionInvalid) return exceptionInvalid;
 
   const seenRouteNames = new Set<string>();
   const seenPaths = new Set<string>();
@@ -2362,7 +2382,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       ipFull || ipPartial || fullPass || !lockedSubset
         ? null
         : readPasswordLock(id, lockAcl, ruleTexts, passAclTexts);
-    const passwordLock = fullPass ?? partialPass;
+    const passwordLock = (fullPass ?? partialPass)?.lock ?? null;
 
     /* ── Und mit Benutzern ── */
     const loginUses = useBackends.filter((other) => other.backend === ACCESS_BACKEND).map((other) => other.text);
@@ -2387,9 +2407,12 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     if ((ipFull || ipPartial) && (allowedIps.length === 0 || !allowedIps.every(isValidSourceAddress))) {
       extras.push(`acl ${allowAcl} src ${allowedIps.join(' ')}`.trim());
     }
-    const passRules = passwordLock
-      ? passwordLockRules(id, fullPass ? aclName : lockAcl, passwordLock)
-      : [];
+    const passRules = (fullPass ?? partialPass)?.rules ?? [];
+    const exceptions = (fullPass ?? partialPass ?? userLock)?.exceptions ?? NO_EXCEPTIONS;
+    // Etwa eine Liste aus einer Datei: gelesen wird sie, das Formular kennt sie nicht.
+    if (validateLockPaths(exceptions) || validateAddressList(exceptions.bypassIps)) {
+      extras.push(...[...passRules, ...(userLock?.rules ?? [])].slice(0, 1));
+    }
 
     let lockedDomains: string[] = [];
     if (ipFull || fullPass || fullUsers) {
@@ -2522,6 +2545,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       passwordLock: lockedDomains.length > 0 ? passwordLock : null,
       userLock: lockedDomains.length > 0 ? (userLock?.lock ?? null) : null,
       allowedIps: lockedDomains.length > 0 ? allowedIps : [],
+      ...(lockedDomains.length > 0 ? exceptions : NO_EXCEPTIONS),
       ...(lockedDomains.length > 0 && apiOpen ? { apiOpen: true } : {}),
       healthcheck,
       responseHeaders: backend?.responseHeaders ?? [],
@@ -2717,11 +2741,15 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
     const users = userLockOf(input);
     if (users) {
       // Ohne den Stand der Konten: den trägt `syncAccess` vor jeder Prüfung ein.
-      lines.push(...userLockRules(input.id, target, users.users, users.key).map((line) => `    ${line}`));
+      lines.push(
+        ...userLockRules(input.id, target, users.users, users.key, exceptionsOf(input)).map((line) => `    ${line}`)
+      );
       lines.push(`    ${userLockUse(target)}`);
     } else if (password) {
       lines.push(`    ${passAclLine(input.id, password)}`);
-      lines.push(...passwordLockRules(input.id, target, password).map((line) => `    ${line}`));
+      lines.push(
+        ...passwordLockRules(input.id, target, password, exceptionsOf(input)).map((line) => `    ${line}`)
+      );
     } else {
       lines.push(...allowAclLines(input.id, input.allowedIps ?? []).map((line) => `    ${line}`));
       lines.push(`    ${lockRuleFor(target, allowAclFor(input.id), input.apiOpen === true)}`);
@@ -3226,6 +3254,9 @@ export function passAclLine(id: string, lock: PasswordLock): string {
   return `acl ${passAclFor(id)} req.cook(${cookieOf(id, lock)}) -m str ${lock.token}`;
 }
 
+/** Gesetzt heißt: eine Ausnahme lässt diese Anfrage ohne Passwort durch. */
+const LOCK_EXEMPT = 'txn.strix_lock_ok';
+
 /**
  * Die sechs Regeln der Passwortsperre, in der Reihenfolge, in der HAProxy sie
  * prüft. `target` ist die ACL der gesperrten Domains: die Host-ACL oder
@@ -3244,15 +3275,24 @@ export function passAclLine(id: string, lock: PasswordLock): string {
  *     `//fremd.example` als `Location` sonst auf eine fremde Seite zeigte.
  *  5. Jede andere Eingabe: die Seite mit dem Hinweis.
  *  6. Alles Übrige: die Abfrage.
+ *
+ * Davor stehen die Ausnahmen, wenn es welche gibt.
  */
-export function passwordLockRules(id: string, target: string, lock: PasswordLock): string[] {
-  const open = `${target} !${passAclFor(id)}`;
+export function passwordLockRules(
+  id: string,
+  target: string,
+  lock: PasswordLock,
+  exceptions: LockExceptions = NO_EXCEPTIONS
+): string[] {
+  const exempt = exceptions.openPaths.length > 0 || exceptions.bypassIps.length > 0;
+  const open = `${target} !${passAclFor(id)}${exempt ? ` !{ var(${LOCK_EXEMPT}) -m bool }` : ''}`;
   const page = (status: number, file: string, condition: string) =>
     `http-request return status ${status} content-type "text/html; charset=utf-8" ` +
     `hdr Cache-Control no-store file ${LOCK_PAGE_DIR}/${file} if ${condition}`;
   const cookie = `${cookieOf(id, lock)}=${lock.token}; Path=/; Max-Age=${LOCK_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`;
 
   return [
+    ...exceptionRules(target, LOCK_EXEMPT, exceptions),
     `http-request track-sc2 src table ${id} if ${open} METH_POST`,
     page(
       429,
@@ -3284,8 +3324,9 @@ function readPasswordLock(
   target: string,
   ruleTexts: string[],
   passAclTexts: string[]
-): PasswordLock | null {
+): { lock: PasswordLock; exceptions: LockExceptions; rules: string[] } | null {
   if (passAclTexts.length !== 1) return null;
+  const exceptions = readExceptions(target, LOCK_EXEMPT, ruleTexts);
   const token = passAclTexts[0].split(/\s+/).pop() ?? '';
   const cookie = / req\.cook\(([^()]+)\) /.exec(passAclTexts[0])?.[1];
 
@@ -3299,7 +3340,8 @@ function readPasswordLock(
       ...(cookie && cookie !== lockCookieFor(id) ? { cookie } : {}),
     };
     if (!isValidPasswordLock(lock) || passAclTexts[0] !== passAclLine(id, lock)) continue;
-    if (passwordLockRules(id, target, lock).every((rule) => ruleTexts.includes(rule))) return lock;
+    const rules = passwordLockRules(id, target, lock, exceptions);
+    if (rules.every((rule) => ruleTexts.includes(rule))) return { lock, exceptions, rules };
   }
   return null;
 }
@@ -3327,6 +3369,15 @@ function userLockOf(input: CreateServiceInput): UserLock | null {
   if (!input.userLock || input.userLock === INHERIT_USERS || input.lockedDomains.length === 0) return null;
   return input.userLock;
 }
+
+function exceptionsOf(input: CreateServiceInput): LockExceptions {
+  return { openPaths: input.openPaths ?? [], bypassIps: input.bypassIps ?? [], deniedPaths: input.deniedPaths ?? [] };
+}
+
+/** Ausnahmen gibt es nur, wo sich jemand anmeldet. Still weggelassen stünde ein gesperrter Pfad offen. */
+export const EXCEPTIONS_WITHOUT_LOGIN = msg(
+  'Offene Pfade, Adressen ohne Anmeldung und gesperrte Pfade gibt es nur an Domains, die mit Passwort oder für Benutzer gesperrt sind.'
+);
 
 /**
  * Derselbe Eintrag ohne Salz, Hash und Cookie-Wert, für den Weg zum Browser.
@@ -4560,6 +4611,9 @@ export function addService(text: string, input: CreateServiceInput): string {
   if (input.lockedDomains.length > 0 && password === null && users === null && !input.allowedIps?.length) {
     throw new HaproxyConfigError(NO_ALLOWED_IPS);
   }
+  if (input.lockedDomains.length > 0 && password === null && users === null && hasExceptions(input)) {
+    throw new HaproxyConfigError(EXCEPTIONS_WITHOUT_LOGIN);
+  }
 
   // Ob es die Gruppe gibt, weiß nur die Konfiguration. Ein unvollständiger
   // Bereich (nur einer der beiden Marker) ist kein Ziel: der Dienst-Block landete
@@ -4765,6 +4819,16 @@ export function replaceService(
   // Ein Schlüssel für die ganze Datei: mit einem neuen wären alle anderen Websites abgemeldet.
   const key = accessKeyOf(text);
   if (key && next.userLock && next.userLock !== INHERIT_USERS) next = { ...next, userLock: { ...next.userLock, key } };
+  // Dasselbe für die Ausnahmen, solange sich an der Sperre jemand anmeldet.
+  if (existing && (next.passwordLock || next.userLock)) {
+    const { openPaths, bypassIps, deniedPaths } = existing;
+    next = {
+      ...next,
+      openPaths: next.openPaths ?? openPaths,
+      bypassIps: next.bypassIps ?? bypassIps,
+      deniedPaths: next.deniedPaths ?? deniedPaths,
+    };
+  }
   return addService(removeService(text, oldId), next);
 }
 
@@ -4810,6 +4874,9 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
         : service.passwordLock,
     ...(service.userLock ? { userLock: { users: [...service.userLock.users], key: service.userLock.key } } : {}),
     ...(service.allowedIps.length > 0 ? { allowedIps: [...service.allowedIps] } : {}),
+    ...(service.openPaths.length > 0 ? { openPaths: [...service.openPaths] } : {}),
+    ...(service.bypassIps.length > 0 ? { bypassIps: [...service.bypassIps] } : {}),
+    ...(service.deniedPaths.length > 0 ? { deniedPaths: [...service.deniedPaths] } : {}),
     ...(service.apiOpen ? { apiOpen: true } : {}),
     responseHeaders: service.responseHeaders.map((rule) => ({ ...rule })),
     requestHeaders: service.requestHeaders.map((rule) => ({ ...rule })),
@@ -5028,6 +5095,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     // Neben Passwort oder Benutzern gelten sie nicht: wer eine gelesene Definition mit einem
     // neuen Passwort zurückschickt, meint das Passwort.
     ...(sentIps && lockedDomains.length > 0 && !wantsPassword && !lockUsers?.length ? { allowedIps: sentIps } : {}),
+    ...readExceptionsInput(raw),
     responseHeaders,
     requestHeaders: readHeaders(raw.requestHeaders),
     tunnel: raw.tunnel === true || legacyPreset === 'coolify',

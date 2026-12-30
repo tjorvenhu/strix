@@ -2094,7 +2094,8 @@ siegel = HMAC-SHA256(schlüssel, "<konto>.<stand>|<bis>|<ziel>")
   Anfang:** hinter einem Anfang läge die ganze Oberfläche offen.
 - **Wer eine Seite aufruft, wird zur Anmeldung geschickt, alles andere bekommt 401.** Ein
   Formular oder ein Programm könnte mit einer Umleitung nichts anfangen. Programme, die sich
-  nicht im Browser anmelden (Apps, Webhooks), kommen deshalb nicht durch.
+  nicht im Browser anmelden (Apps, Webhooks), kommen deshalb nur über eine Ausnahme durch,
+  siehe unten.
 - **Die Sperre zählt nur vollständig** (`readUserLock`), wie die Passwortsperre: jede Regel
   und die Weiche zur Anmeldung müssen so dastehen, wie das Modul sie schriebe, sonst ist der
   Eintrag nur lesbar.
@@ -2127,6 +2128,42 @@ Website.
 **Geprüft** mit `pnpm haproxy:verify-access` (Docker: HAProxy 2.8, 3.0 und die mitgelieferte
 Fassung) und `tests/haproxy/user-lock.test.ts`. Wer die Regeln oder das Siegel ändert, lässt
 beides laufen: rechnen Strix und HAProxy verschieden, kommt niemand mehr hinein.
+
+### Ausnahmen von der Anmeldung: `lib/haproxy/lock-exceptions.ts`
+
+Drei Listen je Ziel, für die Sperre auf Benutzer und die Passwortsperre dieselben:
+`bypassIps` (Adressen ohne Anmeldung), `deniedPaths` (immer 403) und `openPaths` (ohne
+Anmeldung). Geprüft wird in dieser Reihenfolge, danach kommt die Anmeldung.
+
+- **`bypassIps` ist nicht `allowedIps`.** `allowedIps` ist eine eigene Art der Sperre: wer nicht
+  darin steht, bekommt 403. Hier sieht er die Anmeldung.
+- **Ein Pfad ist genau (`/health`) oder ein Anfang bis zum Schrägstrich (`/api/*`).** Ein Anfang
+  ohne Schrägstrich ließe `/apifoo` durch und wird abgelehnt, ebenso `/*` und alles unter
+  `/.strix/`.
+- **Im Zweifel zu, in beide Richtungen.** HAProxy vergleicht den Pfad, wie er ankommt, die
+  Anwendung löst `..`, `%2e` und `//` oft selbst auf. Ein offener Anfang gilt deshalb nur, wenn es
+  am Pfad nichts aufzulösen gibt. Der Preis: `/api/a%2Fb` braucht die Anmeldung. Ein gesperrter
+  Pfad gilt dagegen auch kodiert, doppelt kodiert, mit `//`, mit `;parameter` und in jeder Groß- und
+  Kleinschreibung (Express und IIS unterscheiden sie nicht), und `/admin/*` meint auch `/admin`.
+- **Sobald ein Pfad gesperrt ist, bekommen `..`, Rückstrich, Steuerzeichen und kaputte Kodierung auf
+  der ganzen Domain 403.** Browser schicken das nicht, sie lösen `..` selbst auf.
+- **Kaputte Kodierung und Nullbyte prüft eine eigene Regel vor den anderen.** An `%zz` scheitert
+  `url_dec`, und bei `%00` endet für den Mustervergleich der Text: in beiden Fällen träfe die Regel
+  darunter nicht, und der gesperrte Pfad wäre offen.
+- **Durchgelassen heißt eine Variable** (`txn.strix_user_ok`, `txn.strix_lock_ok`), keine ACL: so
+  gibt es keinen neuen Namen, der beim Entfernen mitgehen müsste. Ohne Ausnahme steht keine Zeile
+  mehr da als früher, bestehende Dateien lesen sich unverändert.
+- **Gelesen wird aus den Regeln selbst**, und nur vollständig, wie die Sperren.
+- **Fehlt ein Feld beim Ändern, bleibt die Liste** (`replaceService`), auch beim Wechsel zwischen
+  Passwort und Benutzern. An einem Ziel ohne Anmeldung ist eine Ausnahme ein Fehler: still
+  weggelassen stünde ein gesperrter Pfad offen.
+- **Am Ziel der Oberfläche gibt es keine gesperrten Pfade** (`refuseSurfaceLockout`): sie gelten auch
+  für Angemeldete und träfen leicht eine Route, die Strix selbst braucht.
+- **Die Bot-Prüfung ist davon unabhängig.** Steht sie am Ziel, trifft sie auch offene Pfade. Ihre
+  Ausnahmen stehen unter „Schutzregeln".
+
+Die Fälle stehen einmal in `tests/helpers/lock-paths.ts` und laufen im Test gegen dieselben Muster in
+JavaScript, in `pnpm haproxy:verify-access` gegen HAProxy. Das Nullbyte fiel nur dort auf.
 
 ### Die Fehlerseiten
 

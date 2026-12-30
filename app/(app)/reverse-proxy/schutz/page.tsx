@@ -2,7 +2,8 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, Plus, RefreshCw, Route, ScanSearch, ShieldAlert, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
+import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, RefreshCw, Route, ScanSearch, ShieldAlert, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
+import EntryList from '@/components/EntryList';
 import RefreshButton from '@/components/RefreshButton';
 import AddressSheet, { AddressButton } from '@/components/reverse-proxy/AddressSheet';
 import RejectionsPanel from '@/components/reverse-proxy/RejectionsPanel';
@@ -109,59 +110,6 @@ const DURATION_OPTIONS: { value: BanDuration; label: string }[] = [
 function toggleList(lists: BlocklistId[], id: BlocklistId, on: boolean): BlocklistId[] {
   // In der Reihenfolge der Quellen, damit Ein- und wieder Ausschalten nichts als geändert zeigt.
   return BLOCKLIST_SOURCES.map((source) => source.id).filter((entry) => (entry === id ? on : lists.includes(entry)));
-}
-
-/** Eine Liste aus Textfeldern. Es bleibt immer eines stehen, in das man tippen kann. */
-function EntryList({
-  values,
-  onChange,
-  placeholder,
-  label,
-  add,
-  disabled,
-}: {
-  values: string[];
-  onChange: (values: string[]) => void;
-  placeholder: string;
-  label: (index: number) => string;
-  add: string;
-  disabled: boolean;
-}) {
-  const { t } = useT();
-  return (
-    <div className="form-list">
-      {values.map((value, index) => (
-        <div className="form-list-row" key={index}>
-          <input
-            className="form-input mono"
-            value={value}
-            placeholder={placeholder}
-            aria-label={label(index + 1)}
-            disabled={disabled}
-            onChange={(event) => onChange(values.map((entry, i) => (i === index ? event.target.value : entry)))}
-          />
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon btn-sm"
-            aria-label={t('Entfernen')}
-            disabled={disabled}
-            onClick={() => {
-              const rest = values.filter((_, i) => i !== index);
-              onChange(rest.length > 0 ? rest : ['']);
-            }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      ))}
-      <div>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={disabled} onClick={() => onChange([...values, ''])}>
-          <Plus size={14} />
-          {add}
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export default function ShieldPage() {

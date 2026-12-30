@@ -29,6 +29,33 @@ export const access: Dictionary = {
   'Adressen ohne Prüfung': 'Addresses without checks',
   'Einzelne IPs oder Netze wie 10.0.0.0/8.': 'Single IPs or networks like 10.0.0.0/8.',
   'Adresse {index}': 'Address {index}',
+  'Ausnahmen von der Anmeldung': 'Exceptions from signing in',
+  'Zuerst zählt die Adresse, dann die gesperrten Pfade, dann die offenen. Wer danach übrig bleibt, meldet sich an.':
+    'The address counts first, then the blocked paths, then the open ones. Everyone else signs in.',
+  'Für Apps, Webhooks und Ihr eigenes Netz.': 'For apps, webhooks and your own network.',
+  'Offene Pfade': 'Open paths',
+  '/health meint genau diesen Pfad, /api/* alles unter /api/. Offen sind sie für jede Methode und für WebSocket. Ein Pfad mit .., // oder %2F bleibt gesperrt.':
+    '/health means exactly this path, /api/* everything below /api/. They are open for every method and for WebSocket. A path with .., // or %2F stays locked.',
+  'Offener Pfad {index}': 'Open path {index}',
+  'Adressen ohne Anmeldung': 'Addresses without sign-in',
+  'Von diesen IPs und Netzen kommt jeder ohne Anmeldung durch, auch auf gesperrte Pfade. Alle anderen melden sich an.':
+    'Anyone from these IPs and networks gets through without signing in, including to blocked paths. Everyone else signs in.',
+  'Adresse ohne Anmeldung {index}': 'Address without sign-in {index}',
+  'Gesperrte Pfade': 'Blocked paths',
+  'Diese Pfade bekommen immer 403, auch nach der Anmeldung. Nur die Adressen ohne Anmeldung kommen durch. /admin/* meint auch /admin selbst, Groß- und Kleinschreibung zählt nicht.':
+    'These paths always get 403, even after signing in. Only the addresses without sign-in get through. /admin/* also means /admin itself, upper and lower case do not matter.',
+  'Gesperrter Pfad {index}': 'Blocked path {index}',
+  'Gesperrter Pfad': 'Blocked path',
+  '/* meint jeden Pfad. Ändern Sie dafür die Art der Sperre.': '/* means every path. Change the type of lock instead.',
+  'Ungültiger Pfad: {path}. Erlaubt ist ein genauer Pfad wie /health oder ein Anfang wie /api/*.':
+    'Invalid path: {path}. Use an exact path like /health or a beginning like /api/*.',
+  'Der Pfad {path} gehört der Anmeldung von Strix.': 'The path {path} belongs to the Strix sign-in.',
+  'Zu viele Pfade: höchstens {max} je Liste.': 'Too many paths: at most {max} per list.',
+  'Der Pfad {path} ist zugleich offen und gesperrt.': 'The path {path} is both open and blocked.',
+  'Offene Pfade, Adressen ohne Anmeldung und gesperrte Pfade gibt es nur an Domains, die mit Passwort oder für Benutzer gesperrt sind.':
+    'Open paths, addresses without sign-in and blocked paths only exist on domains locked with a password or to users.',
+  'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Einzelne Pfade lassen sich hier nicht sperren.':
+    'The Strix interface is reached through this target ({url}). Single paths cannot be blocked here.',
   '„{id}“ auf Benutzer beschränken': 'Restrict “{id}” to users',
   'Verwaltet Strix': 'Manages Strix',
   'Darf hier alles, und dazu auf freigegebene Websites.': 'Can do everything here, and reach the websites you allow.',

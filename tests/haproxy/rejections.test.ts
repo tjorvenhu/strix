@@ -16,6 +16,7 @@ const CONTEXT: RejectionContext = {
   probesLogged: false,
   lists: false,
   passwordTargets: new Set(['geheim']),
+  deniedPath: (entry) => entry.path === '/intern',
   countryOf: (ip) => (ip === '192.0.2.9' ? 'XK' : 'DE'),
 };
 
@@ -43,6 +44,7 @@ describe('Der Grund', () => {
     expect(kind({ status: 403, end: 'PR--', mark: '{sperre}' })).toBe('ban');
     expect(kind({ status: 403, end: 'PR--', ip: '198.51.100.7' })).toBe('blocked-ip');
     expect(kind({ status: 403, end: 'PR--', ip: '192.0.2.9' })).toBe('blocked-country');
+    expect(kind({ status: 403, end: 'PR--', path: '/intern' })).toBe('denied-path');
     expect(kind({ status: 403, end: 'PR--' })).toBe('admin-only');
     expect(kind({ status: 403, end: 'PR--' }, { ...CONTEXT, adminOnly: false })).toBe('proxy');
     expect(kind({ status: 429, end: 'PR--' })).toBe('rate');

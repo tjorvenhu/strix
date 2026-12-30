@@ -11,6 +11,7 @@ import { errorText } from '@/components/errorText';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { ownsDomain, toCreateInput, validateAllowedIps, type HaproxyService } from '@/lib/haproxy/config';
+import { NO_EXCEPTIONS } from '@/lib/haproxy/lock-exceptions';
 import { refuseSurfaceLockout, surfaceLocked, type SurfaceTarget } from '@/lib/haproxy/protected';
 import { targetHref } from '@/lib/haproxy/target-links';
 import { useT } from '@/lib/i18n/react';
@@ -117,6 +118,8 @@ export default function SurfaceAccessCard() {
           ...toCreateInput(service),
           lockedDomains,
           ...(value.restricted ? { allowedIps: addresses } : {}),
+          // Ohne Anmeldung an diesem Ziel gibt es davon keine Ausnahmen.
+          ...(value.restricted || lockedDomains.length === 0 ? NO_EXCEPTIONS : {}),
         }),
       });
       const data = await res.json();

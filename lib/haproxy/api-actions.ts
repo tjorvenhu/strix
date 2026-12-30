@@ -332,7 +332,7 @@ export async function updateServiceRun(
   const patch = await withUserIds(body);
   const resolve = (current: HaproxyService): CreateServiceInput => {
     const merged = mergeServicePatch(current, patch);
-    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers].some((list) => Array.isArray(list) && list.length > 0);
+    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers, merged.openPaths, merged.bypassIps, merged.deniedPaths].some((list) => Array.isArray(list) && list.length > 0);
     if (locks && patch.lockedDomains === undefined && current.lockedDomains.length === 0) throw LOCK_WITHOUT_DOMAINS();
     const next = readServiceRequest(merged);
     const invalid = validateCreateInput(next);

@@ -189,6 +189,16 @@ describe('refuseSurfaceLockout', () => {
   });
 });
 
+describe('Gesperrte Pfade am Ziel der Oberfläche', () => {
+  const next = { lockedDomains: ['strix.example.org'], passwordLock: 'unchanged' as const, deniedPaths: ['/api/*'] };
+
+  it('gibt es nicht, auch nicht über die API ohne bekannte Adresse', () => {
+    expect(de(refuseSurfaceLockout(target(), 'strix', next, null))).toMatch(/Einzelne Pfade/);
+    expect(refuseSurfaceLockout(target(), 'strix', { ...next, deniedPaths: [] }, null)).toBeNull();
+    expect(refuseSurfaceLockout(target(), 'shop', next, null)).toBeNull();
+  });
+});
+
 describe('refuseSurfaceUpdate', () => {
   it('lehnt eine Änderung ab, nach der das Ziel die Domain nicht mehr trägt', () => {
     const message = de(refuseSurfaceUpdate(target(), 'strix', ['neu.example.org']));
