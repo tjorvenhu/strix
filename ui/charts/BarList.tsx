@@ -67,7 +67,7 @@ export function BarList({
             <span className="viz-bars__head">
               <span className="viz-bars__label">
                 {item.icon && <span className="viz-bars__icon">{item.icon}</span>}
-                <span className="viz-bars__name" title={item.title}>{item.label}</span>
+                <span className="viz-bars__name" data-tooltip={item.title} data-tooltip-cut>{item.label}</span>
               </span>
               <span className="viz-bars__value">
                 {format(item.value)}

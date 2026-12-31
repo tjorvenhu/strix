@@ -126,7 +126,7 @@ export function streamSourceBadge(stream: HaproxyStream, t: Translator['t']): Ta
       icon: <ShieldOff size={SIZE} />,
       label: t('Von überall'),
       tooltip: t(
-        'Keine Absenderliste: der Port nimmt Verbindungen von jeder Adresse an. Was dahinter liegt, ist die einzige Prüfung, die noch stattfindet.'
+        'Der Port nimmt Verbindungen von jeder Adresse an, sobald die Firewall ihn durchlässt. Geprüft wird dann nur noch vom Ziel selbst.'
       ),
     };
   }

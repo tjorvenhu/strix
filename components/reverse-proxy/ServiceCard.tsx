@@ -63,7 +63,6 @@ export default function ServiceCard({
   return (
     <TargetCard
       title={name}
-      titleHint={t('{domains} · Dienst-ID {id}', { domains: service.domains.join(', ') || service.id, id: service.id })}
       more={more}
       destinations={
         service.redirect

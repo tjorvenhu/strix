@@ -393,6 +393,8 @@ Einträgen.
   wenn sie gebraucht werden. Was sonst groß ist und nicht jede Seite braucht, ebenso. Nicht mit
   `next/dynamic`: React lässt dessen Platzhalter mindestens 300 ms stehen. Mehrere Diagramme zeichnen
   sich nacheinander, sonst hält das Öffnen der Seite an.
+- **Kein `title` an einem Element.** Der Tooltip des Browsers sieht überall anders aus und kommt spät.
+  `data-tooltip` zeigt den eigenen, mit `data-tooltip-cut` nur bei abgeschnittenem Text.
 - **Gleiche Teile, ein Baustein:** ein Fenster mit Formular ist `FormDialog`, eine Zeile mit Schalter
   `SwitchRow`, der Knopf am Ende eines Formulars `SaveButton`, „Ihr Passwort“ `OwnPasswordField`, die
   Einstellungen von Strix liest und ändert `useSettings`.

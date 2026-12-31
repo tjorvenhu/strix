@@ -747,7 +747,7 @@ function Requests({
           <li key={`${entry.time}-${index}`} style={{ '--i': Math.min(index, 12) } as CSSProperties}>
             <span className={`badge-status ${statusBadge(entry.status)}`}>{entry.status ?? MISSING}</span>
             <span className="request-list__main">
-              <span className="mono request-list__path" title={entry.path ?? undefined}>
+              <span className="mono request-list__path" data-tooltip={entry.path ?? undefined} data-tooltip-cut>
                 {[entry.method, `${entry.host ?? ''}${entry.path ?? ''}`].filter(Boolean).join(' ') || MISSING}
               </span>
               <span className="request-list__meta">

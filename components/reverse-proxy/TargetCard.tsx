@@ -68,7 +68,6 @@ const SHOWN = 3;
 
 export function TargetCard({
   title,
-  titleHint,
   more,
   destinations,
   emptyText,
@@ -81,7 +80,6 @@ export function TargetCard({
   menu,
 }: {
   title: string;
-  titleHint?: string;
   /** Weitere Domains, unter dem Namen. */
   more?: string[];
   destinations: Destination[];
@@ -103,7 +101,7 @@ export function TargetCard({
   return (
     <article className={`target-card${pending !== null ? ' is-working' : fresh ? ' is-fresh' : ''}${open ? ' is-open' : ''}`}>
       <header className="target-card__head">
-        <h3 className="target-card__title" title={titleHint}>
+        <h3 className="target-card__title">
           {open ? (
             <button type="button" className="target-card__open" onClick={onOpen}>
               {title}

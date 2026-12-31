@@ -154,7 +154,7 @@ export default function Select<T extends string>({
         {selected ? (
           <>
             {selected.icon}
-            <span className="custom-select-value" title={selected.label}>
+            <span className="custom-select-value" data-tooltip={selected.label} data-tooltip-cut>
               {selected.label}
             </span>
           </>
@@ -225,7 +225,7 @@ export default function Select<T extends string>({
                     in einem Aufklappmenü die Sorte Bedienelement, die man beim
                     Zielen auf einen Eintrag versehentlich zieht.
                   */}
-                  <span className="custom-select-label" title={option.label}>
+                  <span className="custom-select-label" data-tooltip={option.label} data-tooltip-cut>
                     {option.label}
                   </span>
                   {(option.hint || option.disabledReason) && (

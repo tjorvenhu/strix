@@ -85,7 +85,6 @@ export const proxyForms: Dictionary = {
   'Ein Besucher bleibt über einen Cookie bei dem Ziel, auf dem er gelandet ist. HAProxy setzt ihn selbst und nimmt ihn aus der Anfrage, bevor sie hinten ankommt.':
     'A cookie keeps a visitor on the target they landed on. HAProxy sets it itself and removes it from the request before it reaches the target.',
   'Header': 'Headers',
-  '{domains} · Dienst-ID {id}': '{domains} · Service ID {id}',
   'Der Vorgang läuft. Der Fortschritt steht unten rechts.': 'The task is running. Progress is shown at the bottom right.',
 
 
@@ -93,14 +92,12 @@ export const proxyForms: Dictionary = {
   'Außerhalb von Strix angelegt, deshalb hier nicht zu bearbeiten':
     'Created outside Strix, so it cannot be edited here',
   'Von überall': 'From anywhere',
-  'Keine Absenderliste: der Port nimmt Verbindungen von jeder Adresse an. Was dahinter liegt, ist die einzige Prüfung, die noch stattfindet.':
-    'No source list: the port accepts connections from any address. Whatever is behind it is the only check left.',
+  'Der Port nimmt Verbindungen von jeder Adresse an, sobald die Firewall ihn durchlässt. Geprüft wird dann nur noch vom Ziel selbst.':
+    'The port accepts connections from any address as soon as the firewall lets them through. After that only the target itself checks them.',
   '{count} Absender': '{count} sources',
   'Nur erreichbar von {addresses}. Alles andere wird abgewiesen, bevor ein Byte gelesen wird.':
     'Only reachable from {addresses}. Everything else is rejected before a single byte is read.',
   'Wie die Verbindungen auf die Ziele verteilt werden': 'How connections are distributed across the targets',
-  'TCP-Weiterleitung {id} · Port {port} · Erreichbar von außen nur, wenn der Port auch in der Firewall freigegeben ist':
-    'TCP forward {id} · Port {port} · Reachable from outside only if the port is also open in the firewall',
   'Port unbekannt': 'Port unknown',
   'kein Ziel eingetragen': 'no target configured',
 

@@ -52,10 +52,6 @@ export default function StreamCard({
   return (
     <TargetCard
       title={stream.port === null ? t('Port unbekannt') : t('Port {port}', { port: stream.port })}
-      titleHint={t(
-        'TCP-Weiterleitung {id} · Port {port} · Erreichbar von außen nur, wenn der Port auch in der Firewall freigegeben ist',
-        { id: stream.id, port: stream.port ?? t('unbekannt') }
-      )}
       destinations={stream.servers.map((server) => ({ key: server.name, address: server.target }))}
       emptyText={t('kein Ziel eingetragen')}
       badges={badges}

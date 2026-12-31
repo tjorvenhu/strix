@@ -26,6 +26,9 @@ interface Shown {
  *
  * Gelesen wird beim Zeigen, nicht beim Rendern: `data-tooltip` ändert sich mit
  * dem Zustand der Seite, und die Ebene braucht kein Wissen über die Komponenten.
+ *
+ * Mit `data-tooltip-cut` erscheint er nur, wenn der Text im Element abgeschnitten ist. Das `title`
+ * des Browsers gibt es in Strix nicht (`tests/ui/native-tooltip.test.ts`).
  */
 export function TooltipLayer() {
   const [shown, setShown] = useState<Shown | null>(null)
@@ -42,7 +45,7 @@ export function TooltipLayer() {
       const el = target instanceof Element ? (target.closest("[data-tooltip]") as HTMLElement | null) : null
       if (!el) return false
       const text = el.getAttribute("data-tooltip")?.replace(/\s+/g, " ").trim()
-      if (!text) return false
+      if (!text || (el.hasAttribute("data-tooltip-cut") && el.scrollWidth <= el.clientWidth)) return false
       anchorRef.current = el
       setPlace(null)
       setShown({

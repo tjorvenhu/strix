@@ -175,7 +175,7 @@ export default function RejectionsPanel() {
                   {group.kind === 'pattern' && group.match && <span className="mono reject-list__match">{group.match}</span>}
                   <span className="reject-list__paths mono">
                     {group.paths.map(({ host, path }) => (
-                      <span key={`${host}${path}`} title={`${host ?? ''}${path}`}>
+                      <span key={`${host}${path}`} data-tooltip={`${host ?? ''}${path}`} data-tooltip-cut>
                         {host}
                         {path}
                       </span>
