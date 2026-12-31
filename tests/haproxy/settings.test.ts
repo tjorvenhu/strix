@@ -262,6 +262,12 @@ describe('readGlobalSettingsPatch', () => {
     expect(patch({ blockedIps: [] }).protection?.rateLimit).toBeNull();
   });
 
+  it('ein einzelner Text ist ein Eintrag und keine leere Liste', () => {
+    expect(readGlobalSettingsPatch({ proxyProtocolFrom: '192.0.2.1' }, CURRENT)).toMatchObject({ proxyProtocolFrom: ['192.0.2.1'] });
+    expect(readGlobalSettingsPatch({ proxyProtocolFrom: null }, CURRENT)).toMatchObject({ proxyProtocolFrom: [] });
+    expect(readGlobalSettingsPatch({ blockedIps: '192.0.2.1' }, CURRENT)).toMatchObject({ protection: { blockedIps: ['192.0.2.1'] } });
+  });
+
   it('macht aus einem fehlenden Marker keine erfundenen Zeilen', () => {
     // `httpsLines: null` heißt „den Block gibt es nicht". Der Patch reicht eine
     // leere Liste weiter, und `applyGlobalSettings` lehnt sie gleich danach mit

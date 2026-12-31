@@ -10,6 +10,7 @@ import {
   type CreateServiceInput,
   type HaproxyService,
 } from '@/lib/haproxy/config';
+import { readCustomInput } from '@/lib/haproxy/custom-lines';
 import { NO_EXCEPTIONS } from '@/lib/haproxy/lock-exceptions';
 import { readServiceRequest } from '@/lib/haproxy/password-lock';
 import { mergeServicePatch, mergeStreamPatch } from '@/lib/haproxy/patch';
@@ -169,6 +170,15 @@ describe('PATCH eines Ziels', () => {
     expect(patch({ allowedIps: ['198.51.100.7'] })).toMatchObject({ allowedIps: ['198.51.100.7'], openPaths, bypassIps, deniedPaths });
     const ips = addService(FRAME, { ...FULL, ...NO_EXCEPTIONS, passwordLock: null, allowedIps: ['192.0.2.0/24'] });
     expect(patch({ openPaths: ['/health'] }, ips)).toMatchObject({ openPaths: ['/health'], allowedIps: ['192.0.2.0/24'] });
+  });
+
+  it('ein Wert der falschen Art schaltet nichts still ab', () => {
+    for (const sendProxy of [false, '', 'ja']) expect(() => patch({ sendProxy }), String(sendProxy)).toThrow('PROXY-Protokoll');
+    for (const userHeaders of ['Remote-User', []]) expect(() => patch({ userHeaders }), String(userHeaders)).toThrow('Kopfzeile');
+    // Ein einzelner Text ist ein Eintrag.
+    expect(patch({ blockedCountries: 'cn' })).toMatchObject({ blockedCountries: ['CN'], allowedCountries: [] });
+    expect(patch({ allowedCountries: 'de' }).allowedCountries).toEqual(['DE']);
+    expect(readCustomInput({ custom: 'timeout server 5m' })).toEqual({ backend: ['timeout server 5m'], frontend: [] });
   });
 
   describe('Wechsel der Art', () => {

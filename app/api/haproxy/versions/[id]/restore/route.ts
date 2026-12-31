@@ -1,6 +1,6 @@
 import { onlyOnce } from '@/lib/answers';
 import { requireCsrf, requireSession } from '@/lib/session';
-import { ok, handleError } from '@/lib/api';
+import { ok, handleError, optionalJsonBody } from '@/lib/api';
 import { getClientIP } from '@/lib/audit';
 import { startConfigRestore } from '@/lib/haproxy/config-versions';
 
@@ -15,7 +15,8 @@ export const POST = onlyOnce(async (request: Request, { params }: Params) => {
     await requireCsrf(request);
     const session = await requireSession(request);
     const { id } = await params;
-    return ok(await startConfigRestore(id, { userId: session.userId, email: session.email, ip: getClientIP(request) }));
+    const { confirmProxyProtocol } = await optionalJsonBody(request);
+    return ok(await startConfigRestore(id, { userId: session.userId, email: session.email, ip: getClientIP(request) }, confirmProxyProtocol === true));
   } catch (err) {
     return handleError(err);
   }

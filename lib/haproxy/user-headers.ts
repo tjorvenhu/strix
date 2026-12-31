@@ -85,11 +85,15 @@ export function validateUserHeaders(headers: UserHeaders | null | undefined, fix
   return null;
 }
 
-/** Aus einem Request-Rumpf. `true` nimmt die üblichen Namen, eine leere Angabe lässt eine weg. `undefined`: nicht genannt. */
+/**
+ * Aus einem Request-Rumpf. `true` nimmt die üblichen Namen, eine leere Angabe lässt eine weg. `undefined`: nicht genannt.
+ * Nur `null` und `false` schalten ab: alles andere wird eine Angabe ohne Namen, und die lehnt die Prüfung ab.
+ */
 export function readUserHeadersInput(value: unknown): UserHeaders | null | undefined {
   if (value === undefined) return undefined;
   if (value === true) return { ...DEFAULT_USER_HEADERS };
-  if (typeof value !== 'object' || value === null) return null;
+  if (value === null || value === false) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) return { user: null, email: null, name: null, groups: null };
   const raw = value as Partial<Record<UserHeaderField, unknown>>;
   return Object.fromEntries(
     USER_HEADER_FIELDS.map((field) => [field, raw[field] === undefined ? DEFAULT_USER_HEADERS[field] : String(raw[field] ?? '').trim() || null])

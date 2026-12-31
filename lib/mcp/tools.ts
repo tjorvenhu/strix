@@ -267,6 +267,11 @@ const backendVerifyHost = z
       'Only with backendTls "verify" or "ca:<name>"; ignored and not stored with "off" and "insecure". Omit or null: the requested domain.'
   );
 
+const confirmProxyProtocol = z
+  .boolean()
+  .optional()
+  .describe('Needed when the change could cut your own connection (409 explains why). Ask the user first.');
+
 const sendProxy = z
   .enum(['v1', 'v2'])
   .nullable()
@@ -989,10 +994,7 @@ export const TOOLS: ToolDefinition[] = [
           'Addresses or networks of a load balancer in front of HAProxy. From them HAProxy expects the PROXY protocol (v1 or v2) on ports 80 and 443 and rejects connections without it; ' +
             'from everyone else it is not accepted. Switch the load balancer over at the same time. [] turns it off.'
         ),
-      confirmProxyProtocol: z
-        .boolean()
-        .optional()
-        .describe('Needed when the change could cut your own connection (409 explains why). Ask the user first.'),
+      confirmProxyProtocol,
       blockedIps: z.array(z.string()).optional().describe('Replace the list of blocked IPs or CIDR ranges (403 for every service).'),
       addBlockedIps: z.array(z.string()).optional().describe('Block these IPs or CIDR ranges in addition.'),
       removeBlockedIps: z.array(z.string()).optional().describe('Unblock these entries of blockedIps.'),
@@ -1750,9 +1752,9 @@ export const TOOLS: ToolDefinition[] = [
       'Refused with a reason, without any change, when a certificate, certificate authority or error page it needs is gone, ' +
       'or when Strix itself would no longer be reachable. DNS records and certificates are not restored. ' +
       'Side effects: rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run.',
-    input: { id: z.string().describe('id from list_config_versions.') },
+    input: { id: z.string().describe('id from list_config_versions.'), confirmProxyProtocol },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    run: async (args, ctx) => started(await startConfigRestore(args.id, ctx.actor)),
+    run: async (args, ctx) => started(await startConfigRestore(args.id, ctx.actor, args.confirmProxyProtocol === true)),
   }),
 
   defineTool({

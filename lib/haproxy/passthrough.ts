@@ -82,7 +82,9 @@ export interface NameRule {
 }
 
 /** Ob eine Wildcard diesen Namen oder diese engere Wildcard trifft, in jeder Tiefe wie `-m end`. */
-const under = (wildcard: string, name: string) => name.length > wildcard.length && name.toLowerCase().endsWith(wildcard.slice(1).toLowerCase());
+export const under = (wildcard: string, name: string) =>
+  // Gleich lang sind auch `*.example.org` und `a.example.org`.
+  name.length >= wildcard.length && name.toLowerCase() !== wildcard.toLowerCase() && name.toLowerCase().endsWith(wildcard.slice(1).toLowerCase());
 
 /**
  * Die Namen in der Reihenfolge, in der HAProxy sie prüft: der genauere zuerst. Von den Domains der übrigen Ziele

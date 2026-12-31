@@ -28,7 +28,7 @@
 import { parseAddress } from '../geoip/format';
 import { addressInNetwork } from '../geoip/networks';
 import { msg, type Message } from '../i18n/translate';
-import { chunks, clean, VALUES_PER_LINE } from './blocks';
+import { asList, chunks, clean, VALUES_PER_LINE } from './blocks';
 
 export interface CountryRule {
   /** ISO-Codes aus zwei Großbuchstaben, sortiert. Besucher von dort werden abgewiesen. */
@@ -127,8 +127,7 @@ export function geoBlockCountries(text: string): string[] {
 
 /* ── Eingabe ── */
 
-const codes = (value: unknown): string[] =>
-  Array.isArray(value) ? [...new Set(value.map((entry) => String(entry).trim().toUpperCase()).filter(Boolean))].sort() : [];
+const codes = (value: unknown): string[] => [...new Set(asList(value).map((entry) => entry.toUpperCase()))].sort();
 
 /** Aus einem Request-Rumpf, normalisiert und nicht geprüft. */
 export function readCountries(raw: Readonly<Record<string, unknown>>): CountryRule {
@@ -156,7 +155,7 @@ export function validateCountries(rule: CountryRule): Message | null {
  * beide da, und der Aufrufer bekäme einen Fehler für etwas, das er nicht geschickt hat.
  */
 export function mergeCountries(current: CountryRule, given: Readonly<Record<string, unknown>>): Record<keyof CountryRule, unknown> {
-  const fills = (key: keyof CountryRule) => Array.isArray(given[key]) && given[key].length > 0;
+  const fills = (key: keyof CountryRule) => asList(given[key]).length > 0;
   return {
     blockedCountries: 'blockedCountries' in given ? given.blockedCountries : fills('allowedCountries') ? [] : current.blockedCountries,
     allowedCountries: 'allowedCountries' in given ? given.allowedCountries : fills('blockedCountries') ? [] : current.allowedCountries,

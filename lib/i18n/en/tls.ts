@@ -148,7 +148,26 @@ export const tls: Record<string, string> = {
   'Eine Zeile vor dem Ziel antwortet selbst. Das Client-Zertifikat prüft HAProxy erst danach: diese Antwort bekommt auch, wer keines hat.':
     'A line in front of the target answers by itself. HAProxy checks the client certificate only afterwards: visitors without one get this answer too.',
 
+  'Client-Zertifikate von mehreren Zertifizierungsstellen ({list}) gehen mit HAProxy {version} nicht: wer ein Zertifikat der einen hat, käme damit auch an Ziele, die eine andere verlangen. Aktualisieren Sie HAProxy, mindestens auf 3.4.4, 3.2.23, 3.0.27 oder 2.8.28, oder nehmen Sie für alle Ziele dieselbe Stelle.':
+    'Client certificates from several certificate authorities ({list}) do not work with HAProxy {version}: whoever has a certificate from one of them would also reach targets that require another. Update HAProxy to at least 3.4.4, 3.2.23, 3.0.27 or 2.8.28, or use the same authority for all targets.',
+  '{address} meint auch IPv4-Adressen in der Schreibweise von IPv6. Tragen Sie IPv4-Adressen als solche ein, zum Beispiel 10.0.0.0/8.':
+    '{address} also covers IPv4 addresses written as IPv6. Enter IPv4 addresses as such, for example 10.0.0.0/8.',
+  'Für TLS durchreichen schreibt Strix Zeilen in haproxy.cfg, und dort hat jemand etwas geändert. Es fehlt „{expected}“. Nehmen Sie die Änderung zurück, vorher schreibt Strix nichts.':
+    'Strix writes lines into haproxy.cfg for TLS passthrough, and someone changed something there. “{expected}” is missing. Undo the change, Strix writes nothing before that.',
+  'Für TLS durchreichen schreibt Strix Zeilen in haproxy.cfg, und dort hat jemand etwas geändert. Vor „{found}“ gehört eine Leerzeile. Nehmen Sie die Änderung zurück, vorher schreibt Strix nichts.':
+    'Strix writes lines into haproxy.cfg for TLS passthrough, and someone changed something there. An empty line belongs before “{found}”. Undo the change, Strix writes nothing before that.',
+  'Für TLS durchreichen schreibt Strix Zeilen in haproxy.cfg, und dort hat jemand etwas geändert. Statt „{found}“ gehört dorthin „{expected}“. Nehmen Sie die Änderung zurück, vorher schreibt Strix nichts.':
+    'Strix writes lines into haproxy.cfg for TLS passthrough, and someone changed something there. Instead of “{found}” it should say “{expected}”. Undo the change, Strix writes nothing before that.',
+  'Die Domains von „{id}“ (acl sni_{id}) hat jemand in haproxy.cfg so geändert, dass Strix sie nicht mehr liest. Das Ziel bekäme keine Verbindungen mehr. Nehmen Sie die Änderung zurück, vorher schreibt Strix nichts.':
+    'Someone changed the domains of “{id}” (acl sni_{id}) in haproxy.cfg so that Strix no longer reads them. The target would get no more connections. Undo the change, Strix writes nothing before that.',
+  'Mit „chroot {value}“ geht TLS durchreichen nicht: HAProxy braucht dort einen festen Ordner. Tragen Sie in haproxy.cfg unter „global“ einen ein, zum Beispiel „chroot /var/lib/haproxy“.':
+    'TLS passthrough does not work with “chroot {value}”: HAProxy needs a fixed folder there. Enter one in haproxy.cfg under “global”, for example “chroot /var/lib/haproxy”.',
+  'Trotzdem zurückholen': 'Restore anyway',
+  'Die Fassung wird geprüft…': 'Checking the version…',
+
   // Import und Übernahme
+  'Der Port nimmt seine Zertifikate aus der Liste {file} (crt-list). Darin kann stehen, dass Besucher ein Client-Zertifikat brauchen, und Strix liest sie nicht. Importiert wäre die Domain vielleicht für jeden erreichbar. Nennen Sie die Zertifikate in der Zeile „bind“ mit crt, oder legen Sie das Ziel von Hand an.':
+    'The port takes its certificates from the list {file} (crt-list). It can say that visitors need a client certificate, and Strix does not read it. Once imported, anyone might reach the domain. Name the certificates in the “bind” line with crt, or create the target by hand.',
   'Die Ports dieses Frontends verlangen Client-Zertifikate auf verschiedene Weise. Strix kennt eine je Ziel.':
     'The ports of this frontend ask for client certificates in different ways. Strix knows one per target.',
   'Die Frage nach einem Client-Zertifikat entfällt: die Ports dieses Frontends stellen sie verschieden.':

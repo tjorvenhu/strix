@@ -20,7 +20,8 @@
  * HAProxy wählt je Schlüsselart (EC, RSA) das erste passende Zertifikat und nimmt eines mit Wildcard, wenn es
  * unter dem genauen Namen keines dieser Art gibt. Stünde in der Liste nur eines, käme ein Besucher mit der
  * anderen Art an der Frage vorbei. Umgekehrt trifft eine Wildcard auch genaue Domains anderer Ziele: die stehen
- * ohne Zusatz in der Liste.
+ * ohne Zusatz in der Liste. Und liegt unter einer Wildcard noch ein Zertifikat mit genauem Namen, den kein Ziel nennt,
+ * nähme HAProxy es, ohne zu fragen: auch der Name steht darin, mit der Frage der Wildcard.
  *
  * ── SNI und Host ──
  *
@@ -33,6 +34,7 @@
  */
 
 import { msg, type Message } from '../i18n/translate';
+import { under } from './passthrough';
 import { headerKey, isStripHeadersRule, stripHeadersRule } from './strip-headers';
 import { isUsableHeader, USER_HEADER_FIELDS, type UserHeaders } from './user-headers';
 
@@ -70,10 +72,9 @@ export function validateClientCert(
   return null;
 }
 
-/** Aus einem Request-Rumpf. `undefined`: nicht genannt. */
+/** Aus einem Request-Rumpf. `undefined`: nicht genannt. Nur `null` schaltet ab: aus allem anderen ohne Stelle macht die Prüfung eine Absage. */
 export function readClientCertInput(value: unknown): ClientCert | null | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'object' || value === null) return null;
+  if (value === undefined || value === null) return value;
   const raw = value as Partial<Record<keyof ClientCert, unknown>>;
   return {
     ca: String(raw.ca ?? '').trim().toLowerCase(),
@@ -144,6 +145,21 @@ export const clientCertAuthorities = (text: string): string[] => [
   ...new Set(text.split('\n').flatMap((line) => ACL.exec(line.trim())?.[2] ?? [])),
 ];
 
+/** Ab welcher Fassung ihres Zweigs HAProxy Sitzungen trennt („isolate TLS session resumption per authentication policy“). Ab 3.5 immer. */
+const ISOLATED_SINCE: Readonly<Record<string, number>> = { '2.6': 33, '2.8': 28, '3.0': 27, '3.2': 23, '3.3': 14, '3.4': 4 };
+
+/**
+ * Ob HAProxy eine TLS-Sitzung nur dort fortsetzt, wo dieselbe Stelle gilt. Vorher öffnete eine mit dem Zertifikat der
+ * einen Stelle auch ein Ziel, das eine andere verlangt: geprüft wird beim Fortsetzen nicht noch einmal. `null`: unbekannt.
+ */
+export function isolatesSessions(version: string | null): boolean | null {
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(version ?? '');
+  if (!match) return null;
+  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
+  if (major > 3 || (major === 3 && minor >= 5)) return true;
+  return patch >= (ISOLATED_SINCE[`${major}.${minor}`] ?? Infinity);
+}
+
 /**
  * Der Inhalt von `CLIENT_CERT_LIST`. `files`: die Dateien im Ordner der Zertifikate, in der Reihenfolge, in der HAProxy
  * sie liest. `covers`: ob ein Name aus einem Zertifikat eine Domain abdeckt (`certCovers`).
@@ -155,22 +171,31 @@ export function renderClientCertList(
   covers: (pattern: string, domain: string) => boolean
 ): string {
   const asked = services.filter((service) => service.clientCert !== null);
-  const wildcards = asked.flatMap((service) => service.domains.filter((domain) => domain.startsWith('*.')));
+  const named = services.flatMap((service) => service.domains.map((domain) => ({ domain, service })));
   const lines: string[] = [];
   const add = (domain: string, options: string) => {
     for (const file of files) {
       if (file.domains.some((name) => covers(name, domain))) lines.push(`${file.path}${options} ${domain}`);
     }
   };
-  for (const { domains, clientCert } of asked) {
-    const { file, crl } = authority(clientCert!.ca);
-    const verify = `verify ${clientCert!.required ? 'required' : 'optional'}`;
-    for (const domain of domains) add(domain, ` [ca-file ${file} ${verify}${crl ? ` crl-file ${crl}` : ''}]`);
+  const question = (cert: ClientCert) => {
+    const { file, crl } = authority(cert.ca);
+    return ` [ca-file ${file} verify ${cert.required ? 'required' : 'optional'}${crl ? ` crl-file ${crl}` : ''}]`;
+  };
+  const questions = asked.flatMap(({ domains, clientCert }) => domains.map((name) => ({ name, cert: clientCert! })));
+  // Namen aus den Dateien, die kein Ziel wörtlich nennt: die Anfrage bekommt das Ziel der engsten Wildcard darüber.
+  for (const name of new Set(files.flatMap((file) => file.domains.map((domain) => domain.toLowerCase())))) {
+    if (named.some(({ domain }) => domain === name)) continue;
+    const [owner] = named
+      .filter(({ domain }) => domain.startsWith('*.') && under(domain, name))
+      .sort((a, b) => b.domain.length - a.domain.length);
+    if (owner?.service.clientCert) questions.push({ name, cert: owner.service.clientCert });
   }
+  for (const { name, cert } of questions) add(name, question(cert));
   for (const service of services) {
     if (service.clientCert) continue;
     for (const domain of service.domains) {
-      if (!domain.startsWith('*.') && wildcards.some((wildcard) => covers(wildcard, domain))) add(domain, '');
+      if (!domain.startsWith('*.') && questions.some(({ name }) => covers(name, domain))) add(domain, '');
     }
   }
   // Ohne `strict-sni` bekommt ein Besucher ohne Namen das zuerst geladene Zertifikat. Das bleibt das erste des Ordners.

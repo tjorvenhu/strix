@@ -12,7 +12,7 @@ import {
 } from '@/lib/haproxy/config';
 import { caReferenced, caUsers } from '@/lib/haproxy/backend-ca';
 import { certCovers } from '@/lib/haproxy/certs';
-import { CLIENT_CERT_LIST, renderClientCertList, type ClientCert } from '@/lib/haproxy/client-cert';
+import { CLIENT_CERT_LIST, isolatesSessions, renderClientCertList, type ClientCert } from '@/lib/haproxy/client-cert';
 import { referencedFiles } from '@/lib/haproxy/config-version-check';
 import { syncEdge } from '@/lib/haproxy/edge';
 import { mergeServicePatch } from '@/lib/haproxy/patch';
@@ -102,6 +102,16 @@ describe('Am Ziel', () => {
     expect(readServiceInput({ scope: 'KUNDEN', domains, servers, clientCert: { ca: ' Firma ' } }).clientCert).toEqual({ ca: 'firma', required: true, header: null });
   });
 
+  it('nur null schaltet ab, alles andere ohne Stelle ist eine Absage', () => {
+    const current = find(addService(CONFIG, SERVICE));
+    const patched = (clientCert: unknown) => readServiceInput(mergeServicePatch(current, { clientCert }));
+    expect(patched(null).clientCert).toBeNull();
+    for (const wrong of ['firma', true, false, 1, [], '']) {
+      const message = validateCreateInput(patched(wrong));
+      expect(message && germanText(message), JSON.stringify(wrong)).toContain('Zertifizierungsstelle');
+    }
+  });
+
   it('die Oberfläche von Strix nur freiwillig', () => {
     const surface = { serviceId: 'app', url: 'https://app.example.org' } as Parameters<typeof refuseSurfaceLockout>[0];
     const open = { lockedDomains: [], passwordLock: null };
@@ -129,6 +139,13 @@ describe('Die Stelle, gegen die geprüft wird', () => {
   });
 });
 
+describe('Sitzungen zwischen zwei Stellen', () => {
+  it.each<[string | null, boolean | null]>([
+    ['3.4.3', false], ['3.4.4', true], ['3.2.22', false], ['3.2.23-1+deb13u1', true], ['3.0.27', true], ['3.0.26', false], ['2.8.28', true], ['2.8.27', false],
+    ['3.1.17', false], ['2.4.36', false], ['3.5-dev2', true], ['3.10.0', true], ['4.0.0', true], [null, null],
+  ])('%s: %s', (version, isolated) => expect(isolatesSessions(version)).toBe(isolated));
+});
+
 describe('Die Liste der Namen', () => {
   const files = [
     { path: '/c/app.example.org.pem', domains: ['app.example.org'] },
@@ -153,6 +170,22 @@ describe('Die Liste der Namen', () => {
     expect(lines).toContain('/c/wild.pem [ca-file /ca/partner.pem verify optional] *.example.org');
     expect(lines).toContain('/c/app.example.org.pem app.example.org');
     expect(lines).toContain('/c/wild.pem app.example.org');
+  });
+
+  it('ein Zertifikat mit genauem Namen unter der Wildcard fragt auch dann, wenn ihn kein Ziel nennt', () => {
+    const lines = render([{ domains: ['*.example.org'], clientCert: CERT }]).split('\n');
+    const verify = '[ca-file /ca/firma.pem verify required crl-file /ca/firma.crl]';
+    expect(lines).toContain(`/c/app.example.org.pem ${verify} app.example.org`);
+    expect(lines).toContain(`/c/wild.pem ${verify} app.example.org`);
+    // Steht eine engere Wildcard eines offenen Ziels darüber, gehört der Name dem.
+    const deep = [{ path: '/c/a.lab.example.org.pem', domains: ['a.lab.example.org'] }];
+    const open = [{ domains: ['*.example.org'], clientCert: CERT }, { domains: ['*.lab.example.org'], clientCert: null }];
+    expect(renderClientCertList(open, deep, authority, certCovers)).not.toContain('a.lab.example.org.pem [');
+    expect(renderClientCertList(open.slice(0, 1), deep, authority, certCovers)).toContain(`/c/a.lab.example.org.pem ${verify} a.lab.example.org\n`);
+    // Ist der Name aus der Datei selbst eine Wildcard, bleibt ein offenes Ziel darunter offen.
+    const lab = [{ path: '/c/lab.pem', domains: ['*.lab.example.org'] }];
+    const below = renderClientCertList([{ domains: ['*.example.org'], clientCert: CERT }, { domains: ['b.lab.example.org'], clientCert: null }], lab, authority, certCovers);
+    expect(below).toContain(`/c/lab.pem ${verify} *.lab.example.org\n/c/lab.pem b.lab.example.org\n`);
   });
 
   it('ist ohne Ziel mit Client-Zertifikat leer', () => {

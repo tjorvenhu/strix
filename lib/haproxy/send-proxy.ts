@@ -17,6 +17,6 @@ export function sendProxyOf(word: string | undefined): SendProxy | null {
   return word === SEND_PROXY_WORDS.v1 ? 'v1' : word === SEND_PROXY_WORDS.v2 ? 'v2' : null;
 }
 
-/** Aus einem Request-Rumpf. Ein unbekannter Wert geht durch und wird von der Prüfung abgelehnt. */
-export const readSendProxyInput = (value: unknown): SendProxy | null => (value ? (String(value).trim() as SendProxy) : null);
+/** Aus einem Request-Rumpf. Nur `null` schaltet ab, ein unbekannter Wert geht durch und wird von der Prüfung abgelehnt. */
+export const readSendProxyInput = (value: unknown): SendProxy | null => (value === undefined || value === null ? null : (String(value).trim() as SendProxy));
 export const isSendProxy = (value: unknown): value is SendProxy | null | undefined => value === null || value === undefined || value === 'v1' || value === 'v2';

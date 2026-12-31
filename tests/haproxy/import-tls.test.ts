@@ -128,6 +128,12 @@ describe('Import: Client-Zertifikate', () => {
     expect(site(`${CA} verify optional`, rules)).toMatchObject({ problems: [], service: { clientCert: { ca: 'firma', required: true, header: 'X-Client-Name' } } });
   });
 
+  it('eine crt-list kann danach fragen, ohne dass es an der Zeile steht: ein Grund für jede Domain', () => {
+    const list = site('crt-list /etc/haproxy/list.txt');
+    expect(list).toMatchObject({ service: null, problems: [expect.stringContaining('/etc/haproxy/list.txt')] });
+    expect(site(`${CA} verify optional crt-list /etc/haproxy/list.txt`).problems).toHaveLength(1);
+  });
+
   it('verify none fragt niemanden', () => {
     expect(site(`${CA} verify none`).service?.clientCert).toBeUndefined();
   });

@@ -62,6 +62,7 @@ EC="-newkey ec -pkeyopt ec_paramgen_curve:prime256v1"
 leaf ../certs/_.example.test.pem "/CN=wild" "subjectAltName=DNS:*.example.test,DNS:example.test" server "$EC"
 leaf ../certs/pflicht.example.test.pem "/CN=pflicht.example.test" "subjectAltName=DNS:pflicht.example.test" server "-newkey rsa:2048"
 leaf ../certs/_.team.example.test.pem "/CN=team" "subjectAltName=DNS:*.team.example.test" server "$EC"
+leaf ../certs/alt.team.example.test.pem "/CN=alt" "subjectAltName=DNS:alt.team.example.test" server "$EC"
 leaf ../ziel.pem "/CN=ziel" "subjectAltName=DNS:direkt.example.test,DNS:*.weit.example.test" server "$EC"
 AUTH="extendedKeyUsage=clientAuth"
 leaf ../client/ada.pem "/CN=Ada Müller/O=Eins" "$AUTH" eins "$EC"
@@ -264,12 +265,12 @@ async function verify(version: string) {
     const forged = ['-H', 'X-SSL-Client-CN: chef', '-H', 'x_ssl_client_cn: chef', '-H', 'X-SSL_Client-CN: chef'];
     for (const proto of protocols) {
       const url = (name: string) => `https://${name}.example.test/`;
-      const [open, none, ada, gone, foreign, evil, asked, askedYes, askedWrong, forgedHeader, sneaky, sneakyAsked, wild, wildAda, wildOpen] = calls(dir, VISITOR, [
+      const [open, none, ada, gone, foreign, evil, asked, askedYes, askedWrong, forgedHeader, sneaky, sneakyAsked, wild, wildAda, wildOpen, wildOld, wildOldAda] = calls(dir, VISITOR, [
         curl(proto, url('offen')), curl(proto, url('pflicht')), curl(proto, url('pflicht'), ...cert('ada'), ...forged), curl(proto, url('pflicht'), ...cert('weg')),
         curl(proto, url('pflicht'), ...cert('fremd')), curl(proto, url('pflicht'), ...cert('boese')), curl(proto, url('frage'), ...forged, '-w', '%{http_code}'),
         curl(proto, url('frage'), ...cert('fremd'), ...forged), curl(proto, url('frage'), ...cert('ada')), curl(proto, url('offen'), ...forged),
         curl(proto, url('offen'), '-H', 'Host: pflicht.example.test', '-w', '%{http_code}'), curl(proto, url('frage'), ...cert('fremd'), '-H', 'Host: pflicht.example.test', '-w', '%{http_code}'),
-        curl(proto, url('x.team')), curl(proto, url('x.team'), ...cert('ada')), curl(proto, url('offen.team')),
+        curl(proto, url('x.team')), curl(proto, url('x.team'), ...cert('ada')), curl(proto, url('offen.team')), curl(proto, url('alt.team')), curl(proto, url('alt.team'), ...cert('ada')),
       ]);
       const name = proto.slice(2);
       const seen = proto === '--http1.1' ? 'ver=1.1' : proto === '--http2' ? 'ver=2.0' : 'ver=3.0';
@@ -287,6 +288,7 @@ async function verify(version: string) {
       check(`${name}: Verbindung zu einer offenen Domain, Host der geschützten: 421`, sneaky.body.endsWith('421') && !sneaky.body.includes('ver='), sneaky.body);
       check(`${name}: Verbindung mit dem Zertifikat einer anderen Stelle, Host der geschützten: 421`, sneakyAsked.body.endsWith('421') && !sneakyAsked.body.includes('ver='), sneakyAsked.body);
       check(`${name}: unter einer Wildcard gilt die Pflicht für jeden Namen`, wild.code !== 0 && has(wildAda, seen), `${wild.body} ${wildAda.body}`);
+      check(`${name}: auch für einen mit eigenem Zertifikat, den kein Ziel nennt`, wildOld.code !== 0 && has(wildOldAda, seen), `${wildOld.body} ${wildOldAda.body}`);
       check(`${name}: eine genaue Domain eines anderen Ziels darunter nicht`, has(wildOpen, seen), wildOpen.body);
     }
     const rsa = ['--tls-max', '1.2', '--ciphers', 'ECDHE-RSA-AES128-GCM-SHA256'];

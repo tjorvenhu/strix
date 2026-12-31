@@ -45,7 +45,7 @@
 
 import { msg, msgid } from '../i18n/translate';
 import { clean, HTTPS_MARKER, SECTION_KEYWORDS } from './blocks';
-import { syncEdge } from './edge';
+import { syncEdge, withoutEdge } from './edge';
 import { plainListeners, readProxyFrom } from './listeners';
 import {
   FORMER_ADMIN_ACL,
@@ -658,7 +658,7 @@ export function applyBaseConfigDrifts(text: string, options: BaseConfigOptions, 
     }
   }
 
-  let current = plainListeners(text);
+  let current = withoutEdge(text);
   for (const { id } of order) {
     const analysis = analyze(current, options);
     const drift = analysis.drifts.find((entry) => entry.id === id);

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { ApiError } from '@/lib/api';
 import { SECTION_SEP, HEREDOC_DELIMITER } from '@/lib/shell';
-import { addService, backendCaFile, type CreateServiceInput } from '@/lib/haproxy/config';
+import { addService, backendCaFile, replaceService, syncShield, type CreateServiceInput } from '@/lib/haproxy/config';
 import { inspectCaUpload, type InspectedCa } from '@/lib/haproxy/backend-ca';
 import { WITHOUT_SURFACE_PROTECTION } from '@/lib/haproxy/protected';
 import { germanText } from '@/lib/i18n/translate';
@@ -9,6 +9,8 @@ import { ISSUING_CERT, ROOT_CERT } from './fixtures/ca-certs';
 import { LEAF_CERT } from './fixtures/upload-certs';
 import { CLIENT_ROOT, ISSUING_CRL, ROOT_CRL } from './fixtures/client-ca';
 import { CLIENT_CERT_LIST } from '@/lib/haproxy/client-cert';
+import { DEFAULT_SHIELD, SHIELD_FILES } from '@/lib/haproxy/shield';
+import { DEFAULT_USER_HEADERS, USER_MAP_FILE } from '@/lib/haproxy/user-headers';
 import { syncEdge } from '@/lib/haproxy/edge';
 
 /**
@@ -26,6 +28,11 @@ const machine = vi.hoisted(() => ({
   /** Was `haproxy -c` antwortet. */
   checkCode: 0,
   reloadCode: 0,
+  version: '3.4.11',
+  /** Was gilt, während HAProxy neu lädt. */
+  loaded: null as string | null,
+  /** Wie oft die Zertifikate gelesen wurden. */
+  listings: 0,
   log: [] as string[],
 }));
 
@@ -40,6 +47,17 @@ function words(command: string): string[] {
 // Die Sperre fragt die Rolle des Knotens aus der Datenbank (`tests/sync/guard.test.ts`).
 // Hier geht es um die Dateien der Zertifizierungsstellen.
 vi.mock('@/lib/dns/delegation', () => ({ delegatedDomains: async () => [] }));
+vi.mock('@/lib/settings', async (original) => ({
+  ...(await original<typeof import('@/lib/settings')>()),
+  getSettings: async () => ({ experimental: true, publicUrl: null }),
+}));
+vi.mock('@/lib/auth/site-access', () => ({
+  accessContext: async () => ({
+    port: 7080, generations: new Map([['ada', 'aaaaaaaaaa'], ['ben', 'bbbbbbbbbb']]), groups: new Map(), returnTo: null,
+    people: new Map(['ada', 'ben'].map((id) => [id, { name: id, email: `${id}@example.org`, groups: [] }])),
+  }),
+}));
+vi.mock('@/lib/haproxy/config-version-store', () => ({ captureConfig: async () => true }));
 vi.mock('@/lib/sync/role', () => ({ assertProxyWritable: async () => undefined, isReplica: async () => false }));
 
 vi.mock('@/lib/ssh', () => ({
@@ -48,9 +66,10 @@ vi.mock('@/lib/ssh', () => ({
     const { files } = machine;
 
     // Die Runde von `probeProxy`: Version, Zertifikatsordner, Prüfsumme, die Datei.
+    if (command.startsWith(`sha256sum '${CFG}'`)) return out(machine.log.includes('fremd') ? '0'.repeat(64) : 'f'.repeat(64));
     if (command.includes('sha256sum')) {
       const config = files.get(CFG) ?? '';
-      return out(['HAProxy version 3.4.0-abc 2026/01/01', 'ja', 'f'.repeat(64), config].join(`\n${SECTION_SEP}\n`));
+      return out([`HAProxy version ${machine.version} 2026/01/01`, 'ja', 'f'.repeat(64), config].join(`\n${SECTION_SEP}\n`));
     }
     if (command.startsWith(`for f in '${DIR}'/*.pem`)) {
       return out(
@@ -62,14 +81,24 @@ vi.mock('@/lib/ssh', () => ({
       );
     }
     if (command.startsWith("'awk'")) {
+      machine.listings++;
       return out(`==> app.example.org.pem\n${LEAF_CERT}\n`);
     }
-    if (command.startsWith('grep -qs ')) return (files.get(CFG) ?? '').includes(CLIENT_CERT_LIST) ? out(files.get(CFG)!) : out('', 1);
+    if (command.startsWith('grep -qs')) return (files.get(CFG) ?? '').includes(CLIENT_CERT_LIST) ? out(files.get(CFG)!) : out('', 1);
     if (/^'cat' '[^']+'$/.test(command)) return files.has(words(command)[1]) ? out(files.get(words(command)[1])!) : out('cat: no such file', 1);
-    if (command.includes('domains.list')) {
-      if (command.includes("'tee'")) files.set(CLIENT_CERT_LIST, command.slice(command.indexOf('\n') + 1, command.lastIndexOf(`\n${HEREDOC_DELIMITER}`) + 1));
+    const tee = /'tee' '([^']+)'/.exec(command.split('\n')[0]);
+    if (tee) {
+      files.set(tee[1], command.slice(command.indexOf('\n') + 1, command.lastIndexOf(`\n${HEREDOC_DELIMITER}`) + 1));
       return out('');
     }
+    if (/^'cp' (?:'-a' )?'\/etc\/haproxy\/haproxy\.cfg/.test(command)) {
+      const [from, to] = words(command).slice(-2);
+      files.set(to, files.get(from)!);
+      return out('');
+    }
+    if (command === `'rm' '-f' '${CFG}.strix-new'`) return files.delete(`${CFG}.strix-new`), out('');
+    if (command.startsWith('ls -1 ')) return out('1\n');
+    if (command === `'haproxy' '-c' '-f' '${CFG}.strix-new'`) return out('unknown keyword', machine.checkCode);
     if (command.includes('cat > "$1"')) {
       const body = command.slice(command.indexOf('\n') + 1, command.lastIndexOf(`\n${HEREDOC_DELIMITER}`) + 1);
       // `sh -c <skript> sh <ziel> <ordner>`: das Ziel ist `$1`.
@@ -101,6 +130,7 @@ vi.mock('@/lib/ssh', () => ({
     }
     if (command === "'strix-reload'") {
       machine.log.push('reload');
+      machine.loaded = files.get(CLIENT_CERT_LIST) ?? null;
       return out('', machine.reloadCode);
     }
     if (command.startsWith("test -f '")) {
@@ -112,7 +142,7 @@ vi.mock('@/lib/ssh', () => ({
   }),
 }));
 
-const { precheckUpdate, readBackendCas, removeBackendCa, saveCaCrl, uploadBackendCa } = await import('@/lib/haproxy/provision');
+const { checkCandidate, precheckCreate, precheckUpdate, readBackendCas, removeBackendCa, saveCaCrl, updateGlobalSettings, uploadBackendCa } = await import('@/lib/haproxy/provision');
 
 const server = { $id: 'local', name: 'test', host: '127.0.0.1', roleReverseProxy: true };
 
@@ -166,6 +196,9 @@ beforeEach(() => {
   machine.files = new Map([[CFG, BASE]]);
   machine.checkCode = 0;
   machine.reloadCode = 0;
+  machine.version = '3.4.11';
+  machine.loaded = null;
+  machine.listings = 0;
   machine.log = [];
 });
 
@@ -354,6 +387,8 @@ describe('Sperrlisten für Client-Zertifikate', () => {
     machine.checkCode = 1;
     await refused(saveCaCrl(server, 'firma', null));
     expect(machine.files.get(CRL_FILE)?.trim()).toBe(ROOT_CRL);
+    // Die Liste der Domains ebenso: ohne sie gälten gesperrte Zertifikate nach dem nächsten Start wieder.
+    expect(machine.files.get(CLIENT_CERT_LIST)).toContain(`crl-file ${CRL_FILE}`);
   });
 
   it('eine fremde kommt nicht auf die Platte, und eine neue Stelle nicht neben die alte Liste', async () => {
@@ -372,5 +407,82 @@ describe('Sperrlisten für Client-Zertifikate', () => {
     machine.files.set(CFG, BASE);
     await removeBackendCa(server, 'firma');
     expect([...machine.files.keys()].filter((path) => path.startsWith(DIR))).toEqual([]);
+  });
+});
+
+describe('Dateien, die zu einer Fassung von haproxy.cfg gehören', () => {
+  const MARKED = BASE.replace('certs/\n', 'certs/\n\n    # Globale HTTPS-Settings\n    option forwardfor\n');
+  const LOCK = { users: ['ada'], groups: [], key: Buffer.alloc(32, 7).toString('base64') };
+  const OWN = [CLIENT_CERT_LIST, USER_MAP_FILE, SHIELD_FILES.challenge];
+  const current = (): Record<string, string | undefined> => Object.fromEntries(OWN.map((file) => [file, machine.files.get(file)]));
+  const shielded = (text: string, difficulty: 'normal' | 'hard') => syncShield(text, { settings: { ...DEFAULT_SHIELD, bot: 'always', difficulty }, newKey: Buffer.alloc(32, 9).toString('base64') });
+  const service: CreateServiceInput = {
+    ...INPUT, clientCert: { ca: 'firma', required: true, header: null }, lockedDomains: ['app.example.org'], userLock: LOCK, userHeaders: { ...DEFAULT_USER_HEADERS },
+  };
+  /** Ein Vorgang, der jede dieser Dateien ändert. */
+  const other = (raw: string) => shielded(replaceService(raw, 'app', { ...service, clientCert: { ca: 'firma', required: false, header: null }, userLock: { ...LOCK, users: ['ben'] } }), 'hard');
+
+  beforeEach(async () => {
+    await uploadBackendCa(server, inspected('firma', CLIENT_ROOT), false);
+    machine.files.set(CFG, syncEdge(shielded(addService(MARKED, service), 'normal')));
+    // Einmal einsetzen, was gilt: danach liegen die Dateien dazu da.
+    await updateGlobalSettings(server, { httpsLines: ['option forwardfor', 'option httplog'] });
+    machine.log = [];
+    machine.listings = 0;
+  });
+
+  it('eine gelungene Vorschau hinterlässt keine davon', async () => {
+    const before = current();
+    expect(before[CLIENT_CERT_LIST]).toContain('verify required');
+    expect(before[USER_MAP_FILE]).toMatch(/^ada /);
+    const candidate = await checkCandidate(server, (probe) => other(probe.raw));
+    expect(candidate).toMatchObject({ ok: true, after: expect.stringContaining('optional firma') });
+    expect(current()).toEqual(before);
+  });
+
+  it('eine abgelehnte auch nicht', async () => {
+    const before = current();
+    machine.checkCode = 1;
+    expect((await checkCandidate(server, (probe) => other(probe.raw))).ok).toBe(false);
+    expect(current()).toEqual(before);
+  });
+
+  it('hat jemand die Datei inzwischen geändert, bleibt es bei der, die gilt', async () => {
+    const before = current();
+    const config = machine.files.get(CFG);
+    machine.log.push('fremd');
+    await updateGlobalSettings(server, { httpsLines: ['option forwardfor'], shield: { ...DEFAULT_SHIELD, bot: 'always', difficulty: 'hard' } });
+    expect(machine.files.get(CFG)).toBe(config);
+    expect(current()).toEqual(before);
+  });
+
+  it('scheitert das Neuladen, lädt der Rückweg die alten', async () => {
+    const before = current();
+    machine.reloadCode = 1;
+    await updateGlobalSettings(server, { httpsLines: ['option forwardfor'], shield: { ...DEFAULT_SHIELD, bot: 'always', difficulty: 'hard' } });
+    expect(current()).toEqual(before);
+    expect(machine.loaded).toBe(before[CLIENT_CERT_LIST]);
+  });
+
+  it('prüfen und neu laden lesen die Zertifikate einmal', async () => {
+    await uploadBackendCa(server, inspected('firma', CLIENT_ROOT), true);
+    expect(machine.log.filter((entry) => ['check', 'reload'].includes(entry))).toEqual(['check', 'reload']);
+    expect(machine.listings).toBe(1);
+    machine.listings = 0;
+    await updateGlobalSettings(server, { httpsLines: ['option forwardfor'] });
+    expect(machine.listings).toBe(1);
+  });
+
+  it('zwei Stellen gehen nur, wo HAProxy die Sitzungen dazwischen trennt', async () => {
+    await uploadBackendCa(server, ROOT, false);
+    const second: CreateServiceInput = { ...INPUT, id: 'zwei', domains: ['zwei.example.org'], clientCert: { ca: 'intern', required: true, header: null } };
+    const challenge = {} as Parameters<typeof precheckCreate>[2];
+    machine.version = '3.0.26';
+    const answer = await refused(precheckCreate(server, second, challenge));
+    expect(answer.status).toBe(409);
+    expect(answer.text).toContain('Aktualisieren Sie HAProxy');
+    await precheckCreate(server, { ...second, clientCert: { ca: 'firma', required: true, header: null } }, challenge);
+    machine.version = '3.0.27';
+    await precheckCreate(server, second, challenge);
   });
 });

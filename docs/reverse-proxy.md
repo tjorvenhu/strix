@@ -1074,7 +1074,10 @@ steht, wie sie in die Datei kommen.
   Grundkonfiguration, die Fristen (`base-settings.ts`), die Probe auf anderen Ports. Der Block des
   PROXY-Protokolls steht vor den `bind`-Zeilen, weil die Sperre auf Benutzer ihre Zeilen hinter die letzte setzt.
 - **Von Hand geänderte Blöcke bleiben stehen.** Eine eigene Regel mit `expect-proxy` zeigt Strix an und ändert
-  sie nicht.
+  sie nicht. Weichen die Blöcke fürs Durchreichen von dem ab, was Strix schreibt, bricht jeder Vorgang ab und nennt
+  die Zeile (`assertUntouched`): herausnehmen und neu einsetzen löschte die Änderung sonst still. Verglichen wird mit
+  dem, was dieselben Funktionen aus den gelesenen Namen und Ports noch einmal schrieben. Auch ein Ziel, dessen
+  `sni_<id>` nicht mehr lesbar ist, hält auf: es fiele sonst aus der Verteilung.
 
 **Gemessen** mit 400 Zielen (800 Domains) und HAProxy 3.4.11 auf vier Kernen:
 
@@ -1105,9 +1108,20 @@ aus dem Zertifikat (CN) in einer Kopfzeile. Die Stellen sind dieselben wie für 
 - **Die Liste ist abgeleitet** aus den Zielen, den Dateien im Ordner der Zertifikate und den Sperrlisten.
   Strix schreibt sie vor jeder Prüfung und jedem Neuladen neu, auch wenn nur ein Zertifikat erneuert wurde. Lässt
   sie sich nicht schreiben, gilt die Prüfung als gescheitert: HAProxy nähme die alte klaglos.
+- **Am Ende jedes Vorgangs passt sie zur gültigen `haproxy.cfg`** (`derived` in `provision.ts`, angeglichen unter der
+  Sperre). Geprüft wird mit der Liste der neuen Fassung. Nach einer Vorschau, einer Absage oder einem Rückweg lüde der
+  nächste Start sonst die falsche, und nennt sie eine gelöschte Datei, startet HAProxy nicht. Dasselbe gilt für
+  `strix-identity/users.map` und die Seite der Bot-Prüfung in `strix-shield`. Die Listen der Länder und die
+  Sperrlisten hängen an keiner Fassung.
 - **Jede Datei, die den Namen abdeckt, steht darin.** HAProxy wählt je Art des Schlüssels ein Zertifikat. Mit
   nur einem Eintrag käme ein Besucher mit der anderen Art an der Frage vorbei. Genaue Domains anderer Ziele unter
-  einer geschützten Wildcard stehen ohne Zusatz da, sonst würden auch ihre Besucher gefragt.
+  einer geschützten Wildcard stehen ohne Zusatz da, sonst würden auch ihre Besucher gefragt. Ein Name aus einer
+  Zertifikatsdatei, den kein Ziel nennt, steht mit der Frage der Wildcard darin: HAProxy nähme sonst diese Datei, ohne
+  zu fragen.
+- **Mehrere Zertifizierungsstellen brauchen ein HAProxy, das TLS-Sitzungen dazwischen trennt** (`isolatesSessions`):
+  ab 3.4.4, 3.3.14, 3.2.23, 3.0.27, 2.8.28 und 2.6.33 („isolate TLS session resumption per authentication policy“ im
+  Changelog). Vorher setzte es eine Sitzung mit dem Zertifikat der einen Stelle auch an einem Ziel der anderen fort,
+  ohne neu zu prüfen. Strix lehnt dort die zweite Stelle ab. Mit einer gibt es das Problem nicht.
 - **SNI und Host müssen übereinstimmen, sonst 421.** Geprüft wird das Zertifikat zu dem Namen, unter dem die
   Verbindung entstand. Ohne Vergleich öffnete jemand eine Verbindung zu einer offenen Domain und fragte darin nach
   der geschützten. 421 und nicht 403: ein Browser benutzt eine Verbindung für mehrere Domains, wenn ihr Zertifikat
@@ -1148,7 +1162,7 @@ darin als ACL `sni_<id>`, die keine Regel benutzt.
   vorher.
 - **Ein Unix-Socket und kein Port auf 127.0.0.1**: HAProxy glaubt dort jeder Adresse, die im PROXY-Protokoll
   steht. Er liegt im `chroot` und gehört dem Benutzer von HAProxy. Mit `chroot auto` (ab 3.3) ist der Ordner leer,
-  dann ist es ein abstrakter Socket.
+  dann lehnt Strix das Durchreichen ab: einen abstrakten Socket öffnete jedes Programm auf dem Server.
 - **Der genauere Name gewinnt.** Unter einer durchgereichten Wildcard gehen genaue Domains anderer Ziele weiter an
   diese (`nameRules`). Eine Domain steht nur an einem Ziel, das prüfen beide Seiten.
 - **HTTP/3 läuft über UDP und bleibt an `public_https`.** Eine durchgereichte Domain gibt es darüber nicht: fragt
@@ -1175,10 +1189,12 @@ Verbindungen auf TCP-Ebene weitergibt, sähe HAProxy nur dessen Adresse. Mit `ex
 nimmt es die echte aus dem PROXY-Protokoll, Fassung 1 und 2, auf Port 80 und 443.
 
 - **Nur von eingetragenen Adressen.** Von jeder anderen ist die Zeile ein kaputter Anfang, und die Verbindung endet.
-  Netze größer als /8 (IPv6: /16) lehnt Strix ab: jeder darin gäbe sich eine beliebige Adresse.
+  Netze größer als /8 (IPv6: /16) lehnt Strix ab: jeder darin gäbe sich eine beliebige Adresse. Ebenso alles, was
+  `::ffff:0:0/96` berührt: darin liegt jede IPv4-Adresse.
 - **Von den eingetragenen wird es verlangt.** Schickt der Load Balancer es noch nicht, kommt über ihn nichts mehr an.
   Kommt der Aufrufer selbst von dort oder fällt eine Adresse weg, warnt die Seite und will ein Ja
-  (`proxyProtocolWarning`), API und MCP antworten mit 409 bis `confirmProxyProtocol: true`. Ganz ausschließen lässt es
+  (`proxyProtocolWarning`), API und MCP antworten mit 409 bis `confirmProxyProtocol: true`. Dasselbe beim Zurückholen
+  einer Fassung, die eine andere Liste hat. Ganz ausschließen lässt es
   sich nicht: Strix und der Load Balancer lassen sich nur nacheinander umstellen.
 - **HTTP/3 kennt kein PROXY-Protokoll.** Über UDP kommt weiter die Adresse, von der das Paket stammt.
 - Unter „Offene Verbindungen“ fehlen Verbindungen des Load Balancers, zu denen gerade keine Anfrage läuft: wer
@@ -3361,7 +3377,8 @@ Hindernis.
   ein Grund.
 - Client-Zertifikate: `verify required` oder `optional` mit der Datei einer hinterlegten Stelle, dazu
   `deny … if !{ ssl_c_used }` und der Name in einer Kopfzeile. Verlangt ein Port ein Zertifikat einer Stelle, die Strix
-  nicht kennt, wird **keine** Domain dahinter übernommen: sie wäre danach für jeden offen.
+  nicht kennt, wird **keine** Domain dahinter übernommen: sie wäre danach für jeden offen. Dasselbe bei `crt-list` an
+  einem Port: in der Liste kann `verify` stehen, und Strix liest sie nicht.
 - PROXY-Protokoll: `send-proxy` und `send-proxy-v2` an der server-Zeile. `accept-proxy` und `expect-proxy` stehen als
   Hinweis in der Liste, die Adressen des Load Balancers trägt man in den Einstellungen ein.
 - Der Modus kommt aus dem Abschnitt, sonst aus `defaults` (auch benannten mit
@@ -3618,6 +3635,8 @@ Reload, bei Fehler zurück. Vorher wird abgelehnt (`409`, nichts geändert), wen
   (`refuseSurfaceLoss` in `protected.ts`: verglichen wird das Backend, denn in
   einer alten Fassung kann eine Wildcard dieselbe Domain bedienen),
 - der alte Zugriffsschutz den träfe, der gerade zurückholt (`lockoutReason`),
+- HAProxy das PROXY-Protokoll danach von anderen Adressen erwartet und die Verbindung des Aufrufers abreißen könnte
+  (`proxyProtocolWarning`). Das ist eine Rückfrage: mit `confirmProxyProtocol: true` geht es trotzdem,
 - dieser Knoten ein Folgeknoten ist.
 
 **Eine Fassung aus der Zeit vor der Umbenennung** geht beim Öffnen durch
