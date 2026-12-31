@@ -7,7 +7,7 @@ import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 
 const FIELD_LABELS: Record<UserHeaderField, string> = {
-  user: msgid('Benutzer'),
+  user: msgid('Benutzername'),
   email: msgid('E-Mail'),
   name: msgid('Name'),
   groups: msgid('Gruppen'),

@@ -16,7 +16,7 @@ export const portal: Record<string, string> = {
   'An': 'On',
   'Anmelden schaltet den Anschluss frei.': 'Signing in lets the connection through.',
   'Niemand kommt darüber durch.': 'Nobody gets through this way.',
-  'Erfasst': 'Captured',
+  'Erfasst': 'Covered',
   'IPv4 und IPv6': 'IPv4 and IPv6',
   'Jede Adresse': 'Every address',
   'Nur eine von beiden': 'Only one of the two',
