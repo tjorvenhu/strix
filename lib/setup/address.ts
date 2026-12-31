@@ -1,5 +1,6 @@
 import os from 'node:os';
 import { Resolver } from 'node:dns/promises';
+import { nameserverAddresses } from '../dns/nameservers';
 import type { Exposure } from '../types';
 import { lookupPublicAddress } from './public-address';
 import { hasPublicIpv4, judgeAddresses, orderRecordAddresses, pickServerAddresses, type AddressVerdict } from './rules';
@@ -41,34 +42,6 @@ async function askAddresses(resolver: Resolver, domain: string): Promise<string[
   return [...(v4 ?? []), ...(v6 ?? [])];
 }
 
-/** Die Zonen, in denen die Domain liegen kann, die engste zuerst: `a.b.example.org`, `b.example.org`, `example.org`. Rein. */
-export function zoneCandidates(domain: string): string[] {
-  const labels = domain.toLowerCase().replace(/\.$/, '').split('.').filter(Boolean);
-  const zones: string[] = [];
-  for (let from = 0; from < labels.length - 1; from++) zones.push(labels.slice(from).join('.'));
-  return zones;
-}
-
-/** Wie viele Nameserver einer Zone gefragt werden. Einer, der antwortet, genügt. */
-const MAX_NAMESERVERS = 3;
-
-/**
- * Die Adressen der Nameserver, die für die Domain zuständig sind: von der
- * Domain aufwärts die erste Zone, die Nameserver nennt.
- */
-async function nameserverAddresses(resolver: Resolver, domain: string): Promise<string[]> {
-  for (const zone of zoneCandidates(domain)) {
-    const names = await resolver.resolveNs(zone).catch(() => [] as string[]);
-    if (names.length === 0) continue;
-    const found = await Promise.all(
-      names.slice(0, MAX_NAMESERVERS).map((name) => resolver.resolve4(name).catch(() => [] as string[]))
-    );
-    const addresses = found.flat();
-    if (addresses.length > 0) return addresses.slice(0, MAX_NAMESERVERS);
-  }
-  return [];
-}
-
 /** Unter welchen Adressen dieser Server erreichbar ist: seine eigenen und die, auf die `host` zeigt (hinter NAT). */
 export async function ownAddresses(host: string | null): Promise<string[]> {
   const named = host ? await askAddresses(new Resolver({ timeout: 3_000, tries: 1 }), host) : null;
@@ -108,7 +81,7 @@ async function askAuthoritative(resolver: Resolver, domain: string): Promise<str
  * selbst gefragt (`askAuthoritative`): ein gerade erst angelegter Eintrag steht
  * dort sofort.
  */
-async function resolveDomain(domain: string): Promise<string[] | null> {
+export async function resolveDomain(domain: string): Promise<string[] | null> {
   const resolver = new Resolver({ timeout: 3000, tries: 2 });
   const seen = await askAddresses(resolver, domain);
   if (seen && seen.length > 0) return seen;

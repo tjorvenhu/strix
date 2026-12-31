@@ -8,9 +8,8 @@
 import { isIP } from 'node:net';
 import { ApiError } from '../api';
 import { msg } from '../i18n/translate';
-import { localServer } from '../helpers';
-import { readConfiguredStatsSocket, rememberedStatsSocket } from './stats-collect';
-import { askStatsSocket } from './stats-socket';
+import { askHaproxy } from './stats-ask';
+import type { Ask } from './stats-socket';
 import { BANS_BACKEND, CAUGHT_BACKEND, WATCH_BACKEND } from './shield';
 
 export interface ShieldHit {
@@ -41,20 +40,6 @@ export function parseBanTable(text: string, reason: ShieldHit['reason'] = 'patte
     });
   }
   return hits.sort((a, b) => b.hits - a.hits || a.address.localeCompare(b.address));
-}
-
-type Ask = (command: string) => Promise<string | null>;
-
-/** Ein Kommando an das laufende HAProxy. `null`: es antwortet nicht. */
-export async function askHaproxy(command: string): Promise<string | null> {
-  const server = localServer();
-  const socket = rememberedStatsSocket(server.$id) ?? (await readConfiguredStatsSocket(server).catch(() => null));
-  if (!socket) return null;
-  try {
-    return await askStatsSocket(socket, command, 3000);
-  } catch {
-    return null;
-  }
 }
 
 /** `null`: HAProxy antwortet nicht. Eine leere Liste heißt dagegen: niemand. */

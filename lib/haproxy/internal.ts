@@ -28,23 +28,29 @@
 
 import { ApiError } from '../api';
 import { msg, msgid } from '../i18n/translate';
+import type { AccessLevel } from '../access';
 import { getClientIP } from '../audit';
 import { autoDnsDomains, domainsWithoutZone } from '../dns/sync';
 import { selectedDnsDomains } from '../dns/zones';
 import { probeProxy, type ProxyProbe } from './provision';
 import {
   parseScopes,
+  onReserve,
   scopeSlug,
   serviceHealth,
   type BackendTls,
   type HeaderRule,
   type HaproxyService,
   type HaproxyScopeInfo,
+  type BackendServerState,
   type ServiceHealth,
 } from './config';
-import type { HaproxyStream } from './streams';
 import type { ClientCert } from './client-cert';
+import type { CountryRule } from './countries';
+import type { HealthcheckOptions } from './healthcheck';
+import type { PathRewrite } from './path-rewrite';
 import type { SendProxy } from './send-proxy';
+import { isOpenToAll, type HaproxyStream } from './streams';
 import type { UserHeaders } from './user-headers';
 import { trialPorts, type TrialPort } from './trial-ports';
 import { surfaceTarget, type SurfaceProtection, type SurfaceTarget } from './protected';
@@ -98,9 +104,10 @@ export function wantedServer(request: Request, body?: { serverId?: unknown }): s
  */
 export function haproxyActor(
   actor: { userId: string; userEmail: string },
-  request: Request
+  request: Request,
+  access?: AccessLevel
 ): HaproxyActor {
-  return { userId: actor.userId, email: actor.userEmail, ip: getClientIP(request) };
+  return { userId: actor.userId, email: actor.userEmail, ip: getClientIP(request), ...(access ? { access } : {}) };
 }
 
 /**
@@ -134,6 +141,8 @@ interface ServerEntry {
   target: string;
   check: boolean;
   weight: number | null;
+  /** Eine Reserve: bekommt erst dann etwas, wenn keins der übrigen Ziele antwortet. */
+  backup: boolean;
 }
 
 function serverEntry(s: {
@@ -141,8 +150,9 @@ function serverEntry(s: {
   target: string;
   check: boolean;
   weight: number | null;
+  backup?: boolean;
 }): ServerEntry {
-  return { name: s.name, target: s.target, check: s.check, weight: s.weight };
+  return { name: s.name, target: s.target, check: s.check, weight: s.weight, backup: s.backup === true };
 }
 
 /**
@@ -154,7 +164,7 @@ function serverEntry(s: {
  * ein Aufrufer VOR seinem nächsten Aufruf hat — ein PATCH auf einen Eintrag mit
  * `editable: false` wird abgelehnt, und das soll er vorher wissen können.
  */
-export interface ServiceView {
+export interface ServiceView extends CountryRule, HealthcheckOptions {
   serverId: string;
   serverName: string;
   id: string;
@@ -181,6 +191,14 @@ export interface ServiceView {
   openPaths: string[];
   bypassIps: string[];
   deniedPaths: string[];
+  /** Kennungen der Konten und Benutzergruppen, deren angemeldete Adressen durchkommen (Captive Portal). */
+  portalUsers: string[];
+  portalGroups: string[];
+  /** Dieses Ziel ist die Seite des Captive Portals. */
+  portalPage: boolean;
+  /** Eigene HAProxy-Zeilen: im Backend des Ziels, und `http-request`-Regeln nur für seine Domains. */
+  customBackend: string[];
+  customFrontend: string[];
   /** Unter welchen Namen das Ziel den angemeldeten Benutzer bekommt. `null`: gar nicht. */
   userHeaders: UserHeaders | null;
   servers: ServerEntry[];
@@ -198,6 +216,7 @@ export interface ServiceView {
     /** Wie beim Ziel, eigen je Regel. */
     backendVerifyHost: string | null;
     sendProxy: SendProxy | null;
+    rewrite: PathRewrite | null;
   }[];
   /** Das Verteilverfahren. `null` heißt: keine `balance`-Zeile, es gilt der
    *  `defaults`-Block der Maschine. Nicht „roundrobin" — was dort steht, weiß
@@ -217,6 +236,10 @@ export interface ServiceView {
   guardExempt: boolean;
   /** Besucher sehen die Wartungsseite statt des Ziels. */
   paused: boolean;
+  /** HAProxy packt Textantworten auf dem Weg zum Besucher. */
+  compression: boolean;
+  /** Der Anfang des Pfads, den das Ziel statt des aufgerufenen bekommt. `null`: es bekommt den aufgerufenen. */
+  rewrite: PathRewrite | null;
   healthcheck: boolean;
   /** Wie HAProxy die Ziele anspricht: `off` HTTP, `insecure` HTTPS ohne
    *  Prüfung des Zertifikats, `verify` HTTPS gegen die CAs des Systems,
@@ -247,12 +270,14 @@ export interface ServiceView {
   /** Was HAProxy über die Ziele sagt. `unknown` heißt: keine Antwort am
    *  Stats-Socket oder kein Healthcheck, nie „alles unten". */
   health: ServiceHealth;
+  /** Kein gewöhnliches Ziel antwortet, die Reserve ist eingesprungen. */
+  onReserve: boolean;
 }
 
 export function serviceView(
   server: Server,
   service: HaproxyService,
-  health: ServiceHealth,
+  states: readonly BackendServerState[],
   surface: SurfaceTarget | null
 ): ServiceView {
   return {
@@ -271,6 +296,11 @@ export function serviceView(
     openPaths: service.openPaths,
     bypassIps: service.bypassIps,
     deniedPaths: service.deniedPaths,
+    portalUsers: service.portal?.users ?? [],
+    portalGroups: service.portal?.groups ?? [],
+    portalPage: service.portalPage,
+    customBackend: service.custom?.backend ?? [],
+    customFrontend: service.custom?.frontend ?? [],
     userHeaders: service.userHeaders,
     servers: service.servers.map(serverEntry),
     redirect: service.redirect ? { ...service.redirect } : null,
@@ -282,6 +312,7 @@ export function serviceView(
       backendTls: route.backendTls,
       backendVerifyHost: route.backendVerifyHost,
       sendProxy: route.sendProxy,
+      rewrite: route.rewrite,
     })),
     balance: service.balance,
     sticky: service.sticky,
@@ -291,7 +322,14 @@ export function serviceView(
     botCheck: service.botCheck,
     guardExempt: service.guardExempt,
     paused: service.paused,
+    compression: service.compression,
+    rewrite: service.rewrite,
+    blockedCountries: service.blockedCountries,
+    allowedCountries: service.allowedCountries,
     healthcheck: service.healthcheck,
+    healthcheckPath: service.healthcheckPath,
+    healthcheckHost: service.healthcheckHost,
+    healthcheckStatus: service.healthcheckStatus,
     backendTls: service.backendTls,
     backendVerifyHost: service.backendVerifyHost,
     sendProxy: service.sendProxy,
@@ -302,7 +340,8 @@ export function serviceView(
     shadowedBy: service.shadowedBy,
     lockedBy: service.lockedBy,
     extras: service.extras,
-    health,
+    health: serviceHealth(service, states),
+    onReserve: onReserve(service, states),
   };
 }
 
@@ -314,7 +353,7 @@ export function servicesOf(
 ): ServiceView[] {
   const surface = surfaceTarget(probe.services, protection);
   return probe.services.map((service) =>
-    serviceView(server, service, serviceHealth(service, probe.serverStates), surface)
+    serviceView(server, service, probe.serverStates, surface)
   );
 }
 
@@ -329,7 +368,7 @@ export function servicesOf(
  * `port: null` heißt **unbekannt** und nicht 0: der Abschnitt trägt keine
  * lesbare `bind`-Zeile. Dann ist er auch nicht bearbeitbar.
  */
-export interface StreamView {
+export interface StreamView extends CountryRule {
   serverId: string;
   serverName: string;
   id: string;
@@ -344,19 +383,25 @@ export interface StreamView {
   servers: ServerEntry[];
   balance: string | null;
   check: boolean;
-  /** Von welchen Adressen der Port erreichbar ist. **Leer heißt: von überall** —
-   *  eine Auskunft, die ein Aufrufer vor seinem nächsten Schritt haben will. */
+  /** Von welchen festen Adressen der Port erreichbar ist. */
   allowedSources: string[];
+  /** Kennungen der Konten und Benutzergruppen, deren angemeldete Adressen ihn erreichen (Captive Portal). */
+  portalUsers: string[];
+  portalGroups: string[];
+  /** Jeder erreicht den Port: weder feste noch angemeldete Adressen sind verlangt. */
+  openToAll: boolean;
   editable: boolean;
   removable: boolean;
   extras: string[];
   health: ServiceHealth;
+  /** Wie beim Ziel: die Reserve ist eingesprungen. */
+  onReserve: boolean;
 }
 
 export function streamView(
   server: Server,
   stream: HaproxyStream,
-  health: ServiceHealth
+  states: readonly BackendServerState[]
 ): StreamView {
   return {
     serverId: server.$id,
@@ -372,20 +417,23 @@ export function streamView(
     balance: stream.balance,
     check: stream.check,
     allowedSources: stream.allowedSources,
+    portalUsers: stream.portal?.users ?? [],
+    portalGroups: stream.portal?.groups ?? [],
+    openToAll: isOpenToAll(stream),
+    blockedCountries: stream.blockedCountries,
+    allowedCountries: stream.allowedCountries,
     editable: stream.editable,
     removable: stream.removable,
     extras: stream.extras,
-    health,
+    // Ein `listen`-Abschnitt taucht in `show stat` unter seinem Namen auf wie jedes Backend, hat aber keine Pfad-Regeln.
+    health: serviceHealth({ id: stream.id, routes: [] }, states),
+    onReserve: onReserve(stream, states),
   };
 }
 
-/** Die TCP-Weiterleitungen einer Maschine aus einer bereits gelesenen Probe.
- *  Ein `listen`-Abschnitt taucht in `show stat` unter seinem Namen auf wie
- *  jedes Backend, hat aber keine Pfad-Regeln. */
+/** Die TCP-Weiterleitungen einer Maschine aus einer bereits gelesenen Probe. */
 export function streamsOf(server: Server, probe: ProxyProbe): StreamView[] {
-  return probe.streams.map((stream) =>
-    streamView(server, stream, serviceHealth({ id: stream.id, routes: [] }, probe.serverStates))
-  );
+  return probe.streams.map((stream) => streamView(server, stream, probe.serverStates));
 }
 
 /**

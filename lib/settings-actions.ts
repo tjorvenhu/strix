@@ -70,6 +70,7 @@ const FIELD_LABELS: Record<keyof SettingsInput, string> = {
   experimental: 'Experimentelle Funktionen',
   shieldParked: 'Aufgehobene Schutzregeln',
   dnsWait: 'Wartezeit nach dem DNS-Eintrag',
+  portalMinutes: 'Dauer einer Freischaltung am Captive Portal',
   setupStatus: 'Einrichtung',
 };
 

@@ -34,7 +34,9 @@ import {
   DEFAULT_WAPI_VERSION,
   TSIG_ALGORITHMS,
   infobloxAccess,
+  PASSWORD_VALUE,
   packAccess,
+  packFields,
   rfc2136Access,
   tsigKeyFile,
   validateInfoblox,
@@ -42,9 +44,10 @@ import {
   type InfobloxInput,
   type Rfc2136Input,
 } from '../dns/access';
+import { DELEGATION_HOOK } from '../dns/delegation-rules';
 
 /** Wie ein Feld im Formular aussieht. */
-type DnsCredentialKind = 'secret' | 'text' | 'select' | 'pem';
+type DnsCredentialKind = 'secret' | 'password' | 'text' | 'select' | 'pem';
 
 export interface DnsCredentialField {
   /**
@@ -58,7 +61,10 @@ export interface DnsCredentialField {
   required: boolean;
   /** Ein Satz zu dem, was man sonst falsch macht. */
   hint?: string;
-  /** Ohne Angabe ein Geheimnis: die Eingabe wird nicht angezeigt. */
+  /**
+   * Ohne Angabe ein Geheimnis: die Eingabe wird nicht angezeigt. Ein Passwort, das ein Mensch
+   * gewählt haben kann, trägt mehr Zeichen als ein Token.
+   */
   kind?: DnsCredentialKind;
   /** Nur `select`: die Werte, der erste ist die Vorgabe. Gezeigt werden sie, wie sie heißen. */
   options?: readonly string[];
@@ -119,12 +125,16 @@ export interface DnsProvider {
   /** Was aus einer geprüften Eingabe auf der Maschine wird. Ohne Angabe: je Feld `SAVED_<name>`. */
   build?: (values: Record<string, string>) => CredentialPlan;
   /**
-   * Der Zugang für den Bereich „DNS" als Text (`lib/dns/access.ts`), bei einem
-   * Anbieter, dessen Zugang mehr ist als das eine Feld `apiTokenField`.
+   * Der Zugang als Text, wenn er anders aussieht als die Felder unter ihren
+   * Namen (`lib/dns/access.ts`).
    */
   access?: (values: Record<string, string>) => string;
   /**
-   * Strix wartet nach dem TXT-Eintrag eine feste Zeit, statt die Nameserver zu
+   * Nur gegen nachgestellte Antworten geprüft, nie an einem echten Konto. Die Oberfläche sagt es dazu.
+   */
+  untested?: true;
+  /**
+   * Ein Nameserver, den man selbst betreibt. Strix wartet nach dem TXT-Eintrag eine feste Zeit, statt die Nameserver zu
    * fragen, ob er sichtbar ist: eine Zone im eigenen
    * Netz sieht dort niemand. Siehe `lib/haproxy/challenge.ts`.
    */
@@ -170,9 +180,10 @@ function infobloxInput(values: Record<string, string>): InfobloxInput {
 /**
  * Die Anbieter, die über dieses Formular einzurichten sind.
  *
- * Dieselben vier wie im Bereich „DNS“ (`lib/dns/provider.ts`): dort steht, wie ein Eintrag
- * entsteht. Ein weiterer Anbieter ist ein Eintrag hier, einer dort und einer in `dnsAccess`.
- * Die Schreibweise der Namen zählt: unter ihnen liegen die Zugangsdaten schon auf den Servern.
+ * Dieselben wie im Bereich „DNS“ (`lib/dns/provider.ts`): dort steht, wie ein Eintrag
+ * entsteht. Ein weiterer Anbieter ist ein Eintrag hier und einer dort.
+ * Die Schreibweise der Namen zählt: unter ihnen liegen die Zugangsdaten schon auf den Servern,
+ * und mit den Namen von acme.sh gilt auch, was ein übernommener Server mitbringt.
  */
 export const DNS_PROVIDERS: readonly DnsProvider[] = [
   {
@@ -210,14 +221,175 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
           'Ein Token mit der Berechtigung „Zone · DNS · Bearbeiten" auf den betreffenden Zonen. Nicht der Global API Key.'
         ),
       },
+    ],
+    // Von acme.sh. Strix findet die Zone über den Token.
+    alsoSaved: ['CF_Account_ID'],
+    note: msgid('Der Token wird für jede Zone in diesem Konto benutzt. Eine neue Domain braucht danach nichts mehr.'),
+  },
+  {
+    hook: 'dns_ionos',
+    label: 'IONOS',
+    consoleUrl: 'https://developer.hosting.ionos.de/keys',
+    logo: '/providers/ionos.svg',
+    untested: true,
+    fields: [
       {
-        name: 'CF_Account_ID',
-        label: msgid('Account-ID'),
+        name: 'IONOS_PREFIX',
+        label: msgid('Präfix'),
+        required: true,
+        kind: 'text',
+        hint: msgid('IONOS zeigt Präfix und Secret beim Anlegen des API-Keys, das Secret nur einmal.'),
+      },
+      { name: 'IONOS_SECRET', label: msgid('Secret'), required: true },
+    ],
+    note: msgid('Der API-Key gilt für alle Domains des Vertrags.'),
+  },
+  {
+    hook: 'dns_netcup',
+    label: 'netcup',
+    consoleUrl: 'https://www.customercontrolpanel.de/',
+    logo: '/providers/netcup.svg',
+    untested: true,
+    fields: [
+      { name: 'NC_CID', label: msgid('Kundennummer'), required: true, kind: 'text' },
+      {
+        name: 'NC_Apikey',
+        label: msgid('Legacy API Key'),
+        required: true,
+        hint: msgid('Im CCP unter Stammdaten, API. Ein Key der neuen API reicht nicht, er kann nur Zertifikate.'),
+      },
+      { name: 'NC_Apipw', label: msgid('Legacy API Password'), required: true, kind: 'password' },
+    ],
+    // Von acme.sh.
+    alsoSaved: ['NC_Apikey_Legacy'],
+    note: msgid('Der Zugang gilt für alle Domains mit den Nameservern von netcup.'),
+  },
+  {
+    hook: 'dns_inwx',
+    label: 'INWX',
+    consoleUrl: 'https://www.inwx.de/',
+    untested: true,
+    fields: [
+      {
+        name: 'INWX_User',
+        label: msgid('Benutzername'),
+        required: true,
+        kind: 'text',
+        hint: msgid('Am besten ein Unterkonto, das nur DNS verwalten darf. API-Tokens gibt es bei INWX nicht.'),
+      },
+      { name: 'INWX_Password', label: msgid('Passwort'), required: true, kind: 'password' },
+      {
+        name: 'INWX_Shared_Secret',
+        label: msgid('Geheimnis der Authenticator-App'),
         required: false,
-        hint: msgid('Nur nötig, wenn der Token für mehrere Konten gilt. Steht in der Cloudflare-Übersicht rechts.'),
+        hint: msgid('Nur mit zweitem Faktor: der Text, den INWX beim Einrichten neben dem QR-Code zeigt.'),
       },
     ],
-    note: msgid('Der Token wird für jede Zone in diesem Konto benutzt. Eine neue Domain braucht danach nichts mehr.'),
+    // Von acme.sh.
+    alsoSaved: ['INWX_Cookie'],
+  },
+  {
+    hook: 'dns_desec',
+    label: 'deSEC',
+    consoleUrl: 'https://desec.io/tokens',
+    untested: true,
+    apiTokenField: 'DEDYN_TOKEN',
+    fields: [
+      {
+        name: 'DEDYN_TOKEN',
+        label: msgid('API-Token'),
+        required: true,
+        hint: msgid('Unter Token Management. Er braucht Schreibrecht auf die Domain, sonst keine Rechte.'),
+      },
+    ],
+  },
+  {
+    hook: 'dns_ovh',
+    label: 'OVHcloud',
+    consoleUrl:
+      'https://eu.api.ovh.com/createToken/?GET=/domain/zone&GET=/domain/zone/*&POST=/domain/zone/*&PUT=/domain/zone/*&DELETE=/domain/zone/*',
+    logo: '/providers/ovh.svg',
+    untested: true,
+    fields: [
+      {
+        name: 'OVH_END_POINT',
+        label: msgid('Region des Kontos'),
+        required: false,
+        kind: 'select',
+        options: ['ovh-eu', 'ovh-ca', 'ovh-us'],
+      },
+      {
+        name: 'OVH_AK',
+        label: msgid('Application Key'),
+        required: true,
+        hint: msgid('Der Link unten öffnet die Seite von OVH mit den nötigen Rechten. Als Gültigkeit „Unlimited“ wählen.'),
+      },
+      { name: 'OVH_AS', label: msgid('Application Secret'), required: true },
+      { name: 'OVH_CK', label: msgid('Consumer Key'), required: true },
+    ],
+  },
+  {
+    hook: 'dns_aws',
+    label: 'Amazon Route 53',
+    consoleUrl: 'https://console.aws.amazon.com/iam/home#/users',
+    logo: '/providers/route53.svg',
+    untested: true,
+    fields: [
+      {
+        name: 'AWS_ACCESS_KEY_ID',
+        label: msgid('Access Key ID'),
+        required: true,
+        kind: 'text',
+        hint: msgid(
+          'Von einem IAM-Benutzer mit den Rechten route53:ListHostedZones, GetHostedZone, ListResourceRecordSets, ChangeResourceRecordSets und GetChange.'
+        ),
+      },
+      { name: 'AWS_SECRET_ACCESS_KEY', label: msgid('Secret Access Key'), required: true },
+    ],
+    // Von acme.sh.
+    alsoSaved: ['AWS_DNS_SLOWRATE'],
+  },
+  {
+    hook: 'dns_azure',
+    label: 'Azure DNS',
+    consoleUrl: 'https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
+    logo: '/providers/azure.svg',
+    untested: true,
+    fields: [
+      { name: 'AZUREDNS_SUBSCRIPTIONID', label: msgid('Abonnement-ID'), required: true, kind: 'text' },
+      { name: 'AZUREDNS_TENANTID', label: msgid('Verzeichnis-ID (Mandant)'), required: true, kind: 'text' },
+      {
+        name: 'AZUREDNS_APPID',
+        label: msgid('Anwendungs-ID (Client)'),
+        required: true,
+        kind: 'text',
+        hint: msgid('Eine App-Registrierung mit der Rolle „DNS Zone Contributor“ auf der Zone oder ihrer Ressourcengruppe.'),
+      },
+      {
+        name: 'AZUREDNS_CLIENTSECRET',
+        label: msgid('Geheimer Clientschlüssel'),
+        required: true,
+        hint: msgid('Der Wert, nicht die ID des Schlüssels. Er läuft ab: danach gelingt keine Erneuerung mehr.'),
+      },
+    ],
+    // Von acme.sh.
+    alsoSaved: ['AZUREDNS_ACCESSTOKEN', 'AZUREDNS_TOKENVALIDTO', 'AZUREDNS_MANAGEDIDENTITY', 'AZUREDNS_PRIVATEZONE'],
+  },
+  {
+    hook: 'dns_dgon',
+    label: 'DigitalOcean',
+    consoleUrl: 'https://cloud.digitalocean.com/account/api/tokens',
+    logo: '/providers/digitalocean.svg',
+    untested: true,
+    apiTokenField: 'DO_API_KEY',
+    fields: [
+      {
+        name: 'DO_API_KEY',
+        label: msgid('API-Token'),
+        required: true,
+        hint: msgid('Ein Personal Access Token mit den Rechten domain: read, create, update und delete.'),
+      },
+    ],
   },
   {
     /* Ein eigener Nameserver (BIND und andere) über RFC 2136. Name, Verfahren und Geheimnis
@@ -333,6 +505,7 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     files: [INFOBLOX_CA_FILE],
     note: msgid('Über die WAPI der Appliance, mit einem Benutzer für alle Zonen seiner View.'),
     fixedWait: true,
+    untested: true,
     trust: true,
     validate: (values) => validateInfoblox(infobloxInput(values)),
     build: (values) => {
@@ -357,6 +530,11 @@ export function findDnsProvider(hook: string): DnsProvider | null {
   return DNS_PROVIDERS.find((provider) => provider.hook === hook) ?? null;
 }
 
+/** Der Name zu einer Kennung, wie ihn jemand liest. Die Seite zeigt ihn mit `t()`. */
+export function hookLabel(hook: string): string {
+  return hook === DELEGATION_HOOK ? msgid('CNAME-Eintrag') : (findDnsProvider(hook)?.label ?? hook);
+}
+
 /**
  * Welche `SAVED_*`-Zeilen ein Vorgang aus `account.conf` nimmt, bevor er die
  * neuen anhängt.
@@ -376,18 +554,18 @@ export function plainNamesToClear(provider: DnsProvider): string[] {
 }
 
 /**
- * Der Zugang, mit dem der Bereich „DNS" beim selben Anbieter arbeitet: der eine
- * Token, oder die Zugangsdaten als Text. Leer, wenn der Anbieter dort nicht
- * angebunden werden kann.
+ * Der Zugang als ein Text, mit dem `lib/dns/` arbeitet: der eine Token, oder die
+ * Zugangsdaten als JSON.
  */
 export function zoneAccess(provider: DnsProvider, values: Record<string, string>): string {
   if (provider.access) return provider.access(values);
-  return provider.apiTokenField ? (values[provider.apiTokenField] ?? '') : '';
+  if (provider.apiTokenField) return values[provider.apiTokenField] ?? '';
+  return packFields(Object.fromEntries(provider.fields.map(({ name }) => [name, values[name] ?? ''])));
 }
 
 /** Ob der Anbieter mit mehreren Angaben arbeitet statt mit einem Token. */
 export function hasCredentialForm(provider: DnsProvider): boolean {
-  return provider.access !== undefined;
+  return provider.apiTokenField === undefined;
 }
 
 /**
@@ -432,7 +610,13 @@ export function validateDnsCredentials(input: DnsCredentialInput): Message | nul
     }
     // Ein Anbieter mit eigener Prüfung kennt je Feld seine Regel (unten).
     if (!value || provider.validate) continue;
-    if (!CREDENTIAL_VALUE.test(value)) {
+    const password = provider.fields.some((field) => field.name === name && field.kind === 'password');
+    if (password && !PASSWORD_VALUE.test(value)) {
+      return msg(
+        'Das Passwort enthält ein Zeichen, das hier nicht geht. Erlaubt sind Buchstaben, Ziffern und Sonderzeichen ohne Leerzeichen, Apostroph, Backslash und Umlaute.'
+      );
+    }
+    if (!password && !CREDENTIAL_VALUE.test(value)) {
       return msg(
         'Der Wert für {name} enthält ein Zeichen, das dort nicht vorkommt. Erlaubt sind Buchstaben, Ziffern und . _ ~ + / = : @ -',
         { name }

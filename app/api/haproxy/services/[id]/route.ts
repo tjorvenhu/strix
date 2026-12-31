@@ -45,7 +45,7 @@ export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
     const { runId } = await updateServiceRun(
       id,
       await jsonBody(request),
-      { userId: session.userId, email: session.email, ip },
+      { userId: session.userId, email: session.email, ip, access: session.access },
       { clientIp: ip }
     );
     return ok({ runId });

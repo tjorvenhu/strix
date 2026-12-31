@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { packAccess, type Rfc2136Access } from '@/lib/dns/access';
 import { CLASS, OPCODE, TYPE, type TsigKey } from '@/lib/dns/dns-wire';
 import { DnsUnreachableError } from '@/lib/dns/errors';
-import { RFC2136_DEFAULT_TTL, createRfc2136, decodeRecordId, type Rfc2136Provider } from '@/lib/dns/rfc2136';
+import { RFC2136_DEFAULT_TTL, createRfc2136, decodeRecordId } from '@/lib/dns/rfc2136';
 import type { DnsRecord } from '@/lib/dns/records';
 import { FakeNameserver, rr } from './fake-nameserver';
 
@@ -23,7 +23,7 @@ const OTHER: TsigKey = { name: 'other-key', algorithm: 'hmac-sha512', secret: Bu
 const ZONE = { id: 'ns1.example.org', name: 'example.org' };
 
 let server: FakeNameserver;
-let provider: Rfc2136Provider;
+let provider: ReturnType<typeof createRfc2136>;
 
 const access = (over: Partial<Rfc2136Access> = {}): string =>
   packAccess({ server: 'ns1.example.org', port: 53, keyName: 'strix-key', algorithm: 'hmac-sha256', secret: SECRET, ...over });
@@ -312,12 +312,12 @@ describe('updateRecord und deleteRecord', () => {
 
 describe('probe', () => {
   it('nimmt jede unterschriebene Antwort als Beweis für den Schlüssel', async () => {
-    await expect(provider.probe({ server: 'ns1', port: 53, keyName: 'strix-key', algorithm: 'hmac-sha256', secret: SECRET })).resolves.toBeUndefined();
+    await expect(provider.probe(packAccess({ server: 'ns1', port: 53, keyName: 'strix-key', algorithm: 'hmac-sha256', secret: SECRET }))).resolves.toBeUndefined();
   });
 
   it('scheitert mit einem falschen Schlüssel', async () => {
     await expect(
-      provider.probe({ server: 'ns1', port: 53, keyName: 'fremd', algorithm: 'hmac-sha256', secret: SECRET })
+      provider.probe(packAccess({ server: 'ns1', port: 53, keyName: 'fremd', algorithm: 'hmac-sha256', secret: SECRET }))
     ).rejects.toThrow('kennt keinen TSIG-Schlüssel');
   });
 });

@@ -1,12 +1,10 @@
 'use client';
 
-import { Fragment, useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import Link from '@/ui/tool/Link';
 import {
   Plus, Loader2, X, Server, Info, Globe, Lock,
   CornerUpRight, Scale, RefreshCw, ShieldCheck, SlidersHorizontal, Shield,
-  CircleCheck, CircleDashed, CircleAlert, Database,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useAllowed } from '@/components/useAllowed';
@@ -36,7 +34,6 @@ import {
   validateNewService,
   readVerifyHostInput,
   certificateChanged,
-  isWildcardDomain,
   healthcheckPossible,
   serviceKind,
   type HaproxyScope,
@@ -48,14 +45,15 @@ import {
   type CreateServiceInput,
 } from '@/lib/haproxy/config';
 import { readDuration } from '@/lib/haproxy/base-settings';
-import { needsDnsChallenge } from '@/lib/haproxy/challenge';
-import { certCovers } from '@/lib/haproxy/certs';
-import { refuseSurfaceLockout, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
+import { readHealthcheckInput } from '@/lib/haproxy/healthcheck';
+import { refuseSurfaceLockout, refuseSurfaceOptions, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
+import { customTarget, hasCustomLines, sameCustomLines, toLines, type CustomArea } from '@/lib/haproxy/custom-lines';
+import type { LineDiff } from '@/lib/haproxy/line-diff';
+import { hasSubjects } from '@/lib/haproxy/subjects';
 import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/haproxy/lock-exceptions';
 import type { UserHeaders } from '@/lib/haproxy/user-headers';
 import type { ClientCert } from '@/lib/haproxy/client-cert';
 import type { SendProxy } from '@/lib/haproxy/send-proxy';
-import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
 import { useT } from '@/lib/i18n/react';
@@ -64,14 +62,23 @@ import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import GroupPick from './GroupPick';
 import LockExceptionsSection from './LockExceptionsSection';
+import PortalAddresses from './PortalAddresses';
+import CountryRulePick, { useCountryContext } from './CountryRulePick';
+import { countryDraft, countryRule } from './countryDraft';
+import HealthcheckFields, { healthcheckOptions, type HealthcheckDraft } from './HealthcheckFields';
+import ReserveFields, { splitReserves, type ReserveRow } from './ReserveFields';
+import { rewriteDraft, rewriteOf } from './RewriteFields';
 import FormHint from '@/components/FormHint';
+import CustomLinesSection, { type CustomProblemRow } from './CustomLinesSection';
 import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
 import BackendTlsPick from './BackendTlsPick';
 import { TARGET_KIND_LABELS } from './TargetKindDialog';
 import TargetInput, { useTargetSuggestions } from './TargetInput';
+import { useDomainSetup } from './useDomainSetup';
 import UserPicker from './UserPicker';
 import UserHeadersSection from './UserHeadersSection';
 import { Overlay } from '@/ui/tool/Overlay';
+import dynamic from 'next/dynamic';
 import Segmented from '@/ui/tool/Segmented';
 
 /**
@@ -106,6 +113,9 @@ function toServerInput(row: ServerRow) {
   };
 }
 
+/** Selten gebraucht: erst laden, wenn jemand eigene Zeilen speichert. */
+const CustomPreviewDialog = dynamic(() => import('./CustomPreviewDialog'));
+
 /** Symbol und ein Satz unter dem Titel: dieselben wie in der Auswahl davor (`TargetKindDialog`). */
 const KIND_HEAD: Record<ServiceKind, { icon: typeof Globe; sub: string }> = {
   proxy: { icon: Globe, sub: msgid('Eine Domain auf ein Ziel, mit Zertifikat.') },
@@ -122,8 +132,14 @@ const KIND_TITLES: Record<ServiceKind, { create: string; edit: string }> = {
 /** Wer die Domains aufrufen darf. */
 type Access = 'open' | 'users' | 'ip' | 'password';
 
-/** So lange wartet der Knopf zum Absenden auf den DNS-Anbieter. */
-const DNS_PATIENCE_MS = 3_000;
+/** Eine Adresse mit Schema davor. */
+const SCHEME = /^(https?):\/\/([^/]*)/i;
+
+/** Der Healthcheck eines Eintrags für das Formular. Was üblich ist, bleibt ein Platzhalter. */
+function healthcheckDraft(service: HaproxyService): Partial<HealthcheckDraft> {
+  const { healthcheckPath = '', healthcheckHost, healthcheckStatus = '' } = readHealthcheckInput({ ...service }, service.domains[0]);
+  return { path: healthcheckPath, host: healthcheckHost ?? '', status: healthcheckStatus };
+}
 
 type FormTab = 'domains' | 'ziel' | 'schutz' | 'erweitert';
 
@@ -202,14 +218,6 @@ interface Props {
   }) => void;
 }
 
-/** Ausgeschrieben, damit `tests/ui/css-classes.test.ts` jede Klasse findet. */
-const DNS_STATE_CLASS = {
-  matches: 'strix-dns-state is-matches',
-  elsewhere: 'strix-dns-state is-elsewhere',
-  unresolved: 'strix-dns-state is-unresolved',
-  unknown: 'strix-dns-state is-unknown',
-} as const;
-
 export default function ServiceFormModal({
   proxies,
   edit,
@@ -281,26 +289,16 @@ export default function ServiceFormModal({
   const [scope, setScope] = useState<HaproxyScope>(
     edit?.service.scope ?? firstSelectable(scopeOptions, [source?.scope, defaultScope])
   );
-  /**
-   * Welcher DNS-Anbieter die Challenge setzt. Nur nötig, wo es über DNS geht
-   * (`dnsHookNeeded`): bei einer Wildcard und in einer internen Installation.
-   *
-   * Er ist NICHT Teil von `CreateServiceInput` und wird deshalb auch beim
-   * Bearbeiten nicht vorbelegt — er steht in keiner Zeile von `haproxy.cfg`,
-   * und dorthin zurückgelesen werden kann nur, was dort steht. Für die
-   * Erneuerung braucht ihn ohnehin niemand mehr: Strix merkt ihn sich beim
-   * ersten Antrag.
-   */
-  const [dnsHook, setDnsHook] = useState('');
   const [domains, setDomains] = useState<string[]>(
     edit && edit.service.domains.length > 0 ? [...edit.service.domains] : ['']
   );
   /** Die angebundenen DNS-Zonen, als Vorschläge in den Domainfeldern. */
   const zoneNames = useZoneNames();
   const targetSuggestions = useTargetSuggestions();
+  const { regular, reserves: knownReserves } = splitReserves(source?.servers ?? []);
   const [backends, setBackends] = useState<ServerRow[]>(
-    source && source.servers.length > 0
-      ? source.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight === null ? '' : String(s.weight) }))
+    regular.length > 0
+      ? regular.map((s) => ({ name: s.name, target: s.target, weight: s.weight === null ? '' : String(s.weight) }))
       : // Eine Lastverteilung startet mit zwei Zeilen. Sie ist die einzige der
         // Arten, bei der eine einzelne keinen Sinn ergibt, und eine Zeile plus
         // ein Knopf ist eine Aufforderung, die das Formular selbst erfüllen kann.
@@ -308,6 +306,8 @@ export default function ServiceFormModal({
         ? [{ ...EMPTY_SERVER }, { ...EMPTY_SERVER }]
         : [{ ...EMPTY_SERVER }]
   );
+  /** Springen ein, wenn keins der Ziele darüber antwortet. */
+  const [reserves, setReserves] = useState<ReserveRow[]>(knownReserves.map(({ name, target }) => ({ name, target })));
   /** Verfahren, Gewichtung und Bindung bedeuten erst ab dem zweiten Ziel etwas. */
   const spreading = balancing && backends.length > 1;
   const [redirectTo, setRedirectTo] = useState(source?.redirect?.to ?? '');
@@ -330,6 +330,7 @@ export default function ServiceFormModal({
       backendTls: route.backendTls,
       backendVerifyHost: route.backendVerifyHost ?? '',
       sendProxy: route.sendProxy,
+      rewrite: rewriteDraft(route.rewrite),
     })) ?? []
   );
   /**
@@ -361,7 +362,18 @@ export default function ServiceFormModal({
   const [tunnel, setTunnel] = useState(source?.tunnel ?? false);
   const [botCheck, setBotCheck] = useState(source?.botCheck ?? false);
   const [guardExempt, setGuardExempt] = useState(source?.guardExempt ?? false);
-  const [healthcheck, setHealthcheck] = useState(source?.healthcheck ?? true);
+  const [healthcheck, setHealthcheck] = useState<HealthcheckDraft>({
+    on: source?.healthcheck ?? true,
+    // Was üblich ist, steht als Platzhalter da und nicht als Eingabe.
+    path: '',
+    host: '',
+    status: '',
+    ...(source?.healthcheck ? healthcheckDraft(source) : {}),
+  });
+  const [compression, setCompression] = useState(source?.compression ?? false);
+  const [rewrite, setRewrite] = useState(rewriteDraft(source?.rewrite));
+  const [countries, setCountries] = useState(countryDraft(source));
+  const countryChoice = useCountryContext(countries.mode !== 'all');
   /** Wie HAProxy mit den Zielen spricht. Beim Bearbeiten aus der Datei gelesen
    *  (`readServerParams`), sonst HTTP. */
   const [backendTls, setBackendTls] = useState<BackendTls>(source?.backendTls ?? 'off');
@@ -420,6 +432,15 @@ export default function ServiceFormModal({
     deniedPaths: source?.deniedPaths ?? [],
     portal: source?.portal ?? null,
   });
+  const mayCustomize = useAllowed()('POST /api/haproxy/services/preview');
+  /** Die eigenen Zeilen, wie sie im Feld stehen. Eine Kopie bekommt sie nur, wer sie ändern darf. */
+  const [custom, setCustom] = useState<Record<CustomArea, string>>(() => {
+    const given = edit || mayCustomize ? source?.custom : null;
+    return { backend: given?.backend.join('\n') ?? '', frontend: given?.frontend.join('\n') ?? '' };
+  });
+  /** Was HAProxy an ihnen beanstandet hat. Mit der nächsten Änderung ist es überholt. */
+  const [refused, setRefused] = useState<CustomProblemRow[]>([]);
+  const [preview, setPreview] = useState<{ diff: LineDiff; warnings: string[] } | null>(null);
   /** Ob der Eintrag schon ein Passwort hat, das stehen bleiben kann. */
   const hasStoredPassword = !!edit?.service.passwordLock;
 
@@ -535,6 +556,7 @@ export default function ServiceFormModal({
   const userHeadersShown = lockingByUsers || Boolean(edit?.service.userHeaders);
 
   const names = routeNames(routes);
+  const checkOptions = healthcheckOptions(healthcheck, domainList[0]);
   const input: CreateServiceInput = {
     scope,
     // Leer heißt beim Anlegen: der Server vergibt sie.
@@ -546,6 +568,7 @@ export default function ServiceFormModal({
           // Die Gewichtung gibt es nur in der Lastverteilung; ohne sie steht in
           // der Zeile keine `weight`-Angabe.
           .map((row) => (spreading ? toServerInput(row) : { ...toServerInput(row), weight: null }))
+          .concat(reserves.map((row) => ({ name: row.name, target: row.target.trim(), weight: null, backup: true })))
           .filter((b) => b.target),
     redirect: redirecting
       ? { to: redirectTo.trim(), keepPath: redirectKeepPath, permanent: redirectPermanent }
@@ -563,6 +586,7 @@ export default function ServiceFormModal({
           // Nur, wo geprüft wird, und nur, wenn einer dasteht: sonst fehlt das Feld.
           ...readVerifyHostInput(route.backendVerifyHost, route.backendTls),
           sendProxy: route.sendProxy,
+          rewrite: rewriteOf(route.rewrite),
         })),
     balance: spreading ? balance : null,
     sticky: spreading && sticky,
@@ -580,6 +604,7 @@ export default function ServiceFormModal({
     tunnel: !redirecting && tunnel,
     botCheck: !redirecting && botCheck,
     guardExempt: !redirecting && guardExempt,
+    custom: redirecting ? null : { backend: toLines(custom.backend), frontend: toLines(custom.frontend) },
     // Umgelegt wird das im Menü der Karte. Eine Änderung hier lässt es, wie es ist.
     paused: !redirecting && (edit?.service.paused ?? false),
     // Ein Ziel, das sie schon entfernt, tut es weiter, auch wenn es anders gesperrt oder offen wird.
@@ -589,16 +614,18 @@ export default function ServiceFormModal({
     // so vor, wie er ihn gesetzt hat, statt ihn erneut umlegen zu müssen.
     healthcheck:
       !redirecting &&
-      healthcheck &&
-      healthcheckPossible(domainList),
+      healthcheck.on &&
+      healthcheckPossible(domainList, checkOptions.healthcheckHost),
+    ...(redirecting ? {} : checkOptions),
+    compression: !redirecting && compression,
+    rewrite: redirecting ? null : rewriteOf(rewrite),
+    ...countryRule(countries),
     // Das Weiterleitungs-Formular zeigt die Frage nicht, also schickt es HTTP.
     backendTls: redirecting ? 'off' : backendTls,
     ...readVerifyHostInput(backendVerifyHost, redirecting ? 'off' : backendTls),
     sendProxy: redirecting ? null : sendProxy,
     clientCert: redirecting ? null : clientCert,
   };
-  /** Die Eingabe als ein Wert: woran eine Meldung der Prüfung hängt (`formErrorFor`). */
-  const inputKey = JSON.stringify([input, lockPassword, dnsHook]);
   // Dieselbe Funktion, die die Route aufruft. Zwei Regelwerke wären ein Dialog,
   // der etwas durchlässt, was der Server danach ablehnt.
   const inputError = editingId ? validateCreateInput(input) : validateNewService(input);
@@ -611,8 +638,9 @@ export default function ServiceFormModal({
   const tabCounts: Record<FormTab, number> = {
     domains: 0,
     ziel: 0,
-    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0) + (input.userHeaders ? 1 : 0),
-    erweitert: input.routes.length + addonCount + (input.sendProxy ? 1 : 0) + (input.clientCert ? 1 : 0),
+    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0) + (countries.codes.length > 0 ? 1 : 0) + (input.userHeaders ? 1 : 0),
+    erweitert:
+      input.routes.length + addonCount + (input.rewrite ? 1 : 0) + (input.compression ? 1 : 0) + (hasCustomLines(input.custom) ? 1 : 0) + (input.sendProxy ? 1 : 0) + (input.clientCert ? 1 : 0),
   };
 
   /* Das Ziel, über das die Adresse von Strix läuft, behält deren Domain
@@ -623,6 +651,7 @@ export default function ServiceFormModal({
     edit && edit.proxy.surface?.serviceId === edit.service.id ? edit.proxy.surface : null;
   const surfaceError = surface
     ? (refuseSurfaceUpdate(surface, surface.serviceId, input.domains, input.paused) ??
+      refuseSurfaceOptions(surface, surface.serviceId, input) ??
       refuseSurfaceLockout(surface, surface.serviceId, input, clientIp))
     : null;
 
@@ -630,73 +659,24 @@ export default function ServiceFormModal({
    *  Funktion, nach der die Route sich richtet — damit der Hinweis im Dialog
    *  nicht etwas anderes ankündigt, als danach passiert. */
   const certNeeded = edit ? certificateChanged(edit.service.domains, input.domains) : false;
-
-  /* ── Wildcards und interne Installationen ──
-   *
-   * Der Hook wird verlangt, sobald das Zertifikat über DNS-01 ausgestellt wird
-   * und eines fällig wäre — beim Anlegen immer, beim Bearbeiten nur bei
-   * geänderten Domains. DNS-01 ist es bei einer Wildcard und bei jeder Domain
-   * einer internen Installation (`needsDnsChallenge`, dieselbe Regel wie in der
-   * Route). Die Liste kommt vom Server: es sind die Anbieter mit hinterlegtem Zugang. */
-  const healthcheckAllowed = healthcheckPossible(input.domains);
   const selectedProxy = proxies.find((p) => p.$id === serverId) ?? null;
-  const hasWildcard = input.domains.some(isWildcardDomain);
-  const dnsHooks = selectedProxy?.dnsHooks ?? [];
-  /** Ob ein Zertifikat fällig wäre: beim Anlegen immer, beim Bearbeiten nur bei geänderten Domains. */
-  const certificateDue = input.domains.length > 0 && (!editingId || certNeeded);
-  /**
-   * Liegt schon ein gültiges Zertifikat für alle Domains da (eine Wildcard von
-   * früher, ein hochgeladenes), wird nichts beantragt: dann braucht es weder
-   * einen Hook noch ein Hochladen. Dieselbe Regel wie `findCertificateFor`.
-   */
-  const certificatePresent =
-    input.domains.length > 0 &&
-    (selectedProxy?.presentCertificates ?? []).some((names) =>
-      input.domains.every((domain) => names.some((pattern) => certCovers(pattern, domain)))
-    );
-  const uploadOnly = selectedProxy?.certificateSource === 'upload';
-  /** „Nur hochladen" und nichts da: erst hochladen, dann anlegen. */
-  const uploadMissing = uploadOnly && certificateDue && !certificatePresent;
-  const dnsHookNeeded =
-    !uploadOnly &&
-    !certificatePresent &&
-    needsDnsChallenge(input.domains, selectedProxy?.exposure ?? 'public', selectedProxy?.httpChallenge ?? false) &&
-    (!editingId || certNeeded);
-  const dnsHookMissing = dnsHookNeeded && dnsHooks.length === 0;
-  /**
-   * Ohne Wildcard steht die Auswahl nur da, wenn es etwas zu wählen gibt: in
-   * einer internen Installation ginge sie sonst bei jedem Ziel auf und zeigte
-   * immer denselben einen Eintrag. Bei einer Wildcard bleibt sie wie bisher.
-   */
-  const dnsHookSelectShown = dnsHookNeeded && !dnsHookMissing && (hasWildcard || dnsHooks.length > 1);
-
-  /**
-   * Gibt es genau einen eingerichteten Hook, ist er gewählt.
-   *
-   * Abgeleitet und nicht in den Zustand geschrieben: die Liste kommt mit der
-   * Antwort der Route, und ein Wert, den ein Effekt nachziehen müsste, wäre
-   * genau einen Render lang veraltet. Wer aus mehreren wählt, überschreibt das
-   * mit `dnsHook`.
-   */
-  const effectiveDnsHook = dnsHook || (dnsHooks.length === 1 ? dnsHooks[0] : '');
-
-  /** „Bitte wählen" gibt es nur, wenn es etwas zu wählen gibt. Bei genau einem
-   *  Hook wäre es ein zweiter Eintrag, dessen einzige Wirkung ein Fehler beim
-   *  Speichern ist. */
-  const hookOptions =
-    dnsHooks.length === 1
-      ? [{ value: dnsHooks[0], label: dnsHooks[0] }]
-      : [
-          { value: '', label: t('Bitte wählen') },
-          ...dnsHooks.map((hook) => ({ value: hook, label: hook })),
-        ];
+  const setup = useDomainSetup({
+    domains: input.domains,
+    proxy: selectedProxy,
+    changed: !editingId || certNeeded,
+    compact: simple,
+  });
+  /** Die Eingabe als ein Wert: woran eine Meldung der Prüfung hängt (`formErrorFor`). */
+  const inputKey = JSON.stringify([input, lockPassword, setup.key]);
 
   /** „Nur einzelne" ohne eine einzige Auswahl wäre ein Eintrag, der gesperrt
    *  aussieht und offen ist. Leer heißt: nichts zu beanstanden. */
   const accessError =
     access !== 'open' && domainList.length > 0 && effectiveLocked.length === 0
       ? t('Für die Sperre ist keine Domain ausgewählt.')
-      : '';
+      : access !== 'open' && exceptions.portal && !hasSubjects(exceptions.portal)
+        ? t('Wählen Sie aus, wessen angemeldete Adressen durchkommen.')
+        : '';
 
   /** Was am Passwort der Sperre noch fehlt. Leer heißt: nichts. */
   const lockPasswordError = !lockingByPassword
@@ -707,151 +687,6 @@ export default function ServiceFormModal({
         ? ''
         : t('Für die Passwortsperre fehlt das Passwort.');
 
-
-  /* ── DNS ──
-   *
-   * Ob eine Domain in einer Zone liegt, die hier verwaltet wird, und ob der
-   * Eintrag schon steht, weiß nur der Server: der API-Token verlässt ihn nicht,
-   * und der Bestand soll der ECHTE bei Cloudflare sein und nicht der, den wir
-   * uns gemerkt haben.
-   *
-   * Gefragt wird entprellt, weil die Antwort an einem Feld hängt, in das gerade
-   * jemand tippt: ohne die halbe Sekunde wäre jeder Buchstabe von `app.kunde.example`
-   * eine Abfrage über zwölf Zonen. */
-  const domainsKey = input.domains.join(',');
-  const [dnsMatches, setDnsMatches] = useState<DomainMatch[]>([]);
-  /** Zu welchen Domains die Antwort in `dnsMatches` gehört. Weicht er von
-   *  `domainsKey` ab, läuft die Abfrage noch oder wartet auf das Entprellen. */
-  const [dnsMatchesKey, setDnsMatchesKey] = useState('');
-  /**
-   * Für welche Domains ein Eintrag gesetzt werden soll.
-   *
-   * Je Domain und nicht ein Schalter für alle: ein Dienst bedient oft
-   * `kunde.example` und `app.example.org`, und gemeint ist manchmal nur die zweite.
-   *
-   * **Ein fehlender Eintrag heißt: die Vorgabe** (`dnsChosen`). Sie ist AN:
-   * der Schalter erscheint nur für Domains in einer Zone, die hier
-   * eingerichtet ist, und die richtet man ein, damit genau das passiert. AUS
-   * ist sie nur, wenn die Domain schon woanders auflöst (`resolvesElsewhere`,
-   * meist intern). Hier steht deshalb nur, was jemand selbst gewählt hat: eine
-   * Vorgabe in den Zustand zu schreiben, wenn die Antwort eintrifft, wäre einen
-   * Render lang eine Zeile, deren Haken beim Speichern nicht mitzählt.
-   */
-  const [dnsWanted, setDnsWanted] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    let live = true;
-    const list = domainsKey.split(',').filter(Boolean);
-    // Auch der leere Fall läuft über den Timer und nicht im Rumpf des Effekts:
-    // ein `setState` dort löst eine zweite Renderrunde aus, noch bevor die
-    // erste gezeichnet ist (react-hooks/set-state-in-effect).
-    const timer = setTimeout(() => {
-      if (list.length === 0) {
-        setDnsMatches([]);
-        setDnsMatchesKey('');
-        return;
-      }
-      apiFetch(`/api/dns/match?domains=${encodeURIComponent(list.join(','))}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (live) {
-            setDnsMatches(data.success ? (data.data as DomainMatch[]) : []);
-            setDnsMatchesKey(list.join(','));
-          }
-        })
-        // Ohne Antwort bleibt der Abschnitt weg, auch der Spinner. Das Formular
-        // muss auch dann bedienbar sein, wenn Cloudflare gerade nicht
-        // erreichbar ist — der Reverse-Proxy hat damit nichts zu tun.
-        .catch(() => {
-          if (live) {
-            setDnsMatches([]);
-            setDnsMatchesKey(list.join(','));
-          }
-        });
-    }, 500);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [domainsKey, apiFetch]);
-
-  /** Die Domains, für die es hier überhaupt etwas zu entscheiden gibt. */
-  const dnsRows = dnsMatches.filter((match) => match.zone !== null);
-  /** Was der Abschnitt zeigt: dazu jede Domain, deren Auflösung etwas sagt. */
-  const dnsShown = dnsMatches.filter((match) => match.zone !== null || match.resolution !== null);
-  /**
-   * Solange die Antwort nicht zu den eingetippten Domains passt, steht für jede
-   * eine Zeile mit Spinner: sonst wäre der Abschnitt leer oder zeigte den Stand
-   * der vorigen Eingabe, und es sähe aus, als gäbe es nichts zu prüfen.
-   * Auch für eine Wildcard ohne Zone, die in der Antwort fehlt: bis dahin ist der Knopf gesperrt.
-   */
-  const dnsQueryKey = domainsKey.split(',').filter(Boolean).join(',');
-  const dnsChecking = dnsQueryKey !== '' && dnsMatchesKey !== dnsQueryKey;
-  const dnsPending = dnsChecking ? input.domains.map(normalizeDomain).filter(Boolean) : [];
-  /** Für welche Eingabe der DNS-Anbieter zu lange braucht: dann geht es ohne ihn weiter. */
-  const [dnsSlowKey, setDnsSlowKey] = useState('');
-  useEffect(() => {
-    if (!dnsChecking) return;
-    const timer = setTimeout(() => setDnsSlowKey(dnsQueryKey), DNS_PATIENCE_MS);
-    return () => clearTimeout(timer);
-  }, [dnsChecking, dnsQueryKey]);
-  const dnsSlow = dnsChecking && dnsSlowKey === dnsQueryKey;
-  /**
-   * Wer an einem Ziel etwas anderes als die Domains ändert, wartet nicht auf den DNS-Anbieter. Speichert
-   * er vor dessen Antwort, setzt Strix auch keinen Eintrag, von dem nichts zu sehen war (`dnsDomains`).
-   */
-  const dnsBlocks = dnsChecking && !dnsSlow && (!edit || certNeeded);
-
-  /**
-   * Löst die Domain schon auf, ohne in der angebundenen Zone zu stehen, kommt
-   * die Antwort von woanders, meist vom DNS-Server im eigenen Netz. Ein Eintrag
-   * in der Zone machte sie dann im ganzen Internet auflösbar, und das will, wer
-   * sie bewusst nur intern führt, gerade nicht. Deshalb steht der Schalter dann
-   * aus und muss ausdrücklich eingeschaltet werden.
-   */
-  function resolvesElsewhere(match: DomainMatch): boolean {
-    const verdict = match.resolution?.verdict;
-    return !!match.zone && !!match.plan && !match.existing && !match.error && (verdict === 'matches' || verdict === 'elsewhere');
-  }
-
-  /** Ob der Eintrag gesetzt werden soll: was jemand gewählt hat, sonst die Vorgabe. */
-  function dnsChosen(match: DomainMatch): boolean {
-    return dnsWanted[match.domain] ?? !resolvesElsewhere(match);
-  }
-
-  /** Worauf die Domain gerade zeigt, in einem Satz. */
-  function resolutionText(match: DomainMatch): string | null {
-    const resolution = match.resolution;
-    if (!resolution) return null;
-    const addresses = (resolution.addresses ?? []).join(', ');
-    if (resolvesElsewhere(match) && match.zone) {
-      return dnsChosen(match)
-        ? t('Löst schon auf ({addresses}), aber nicht über {zone}. Mit dem Eintrag ist die Domain im ganzen Internet auflösbar.', {
-            addresses,
-            zone: match.zone.name,
-          })
-        : t('Löst schon auf ({addresses}), aber nicht über {zone}, etwa über den DNS-Server Ihres Netzes. Eingeschaltet wird sie im ganzen Internet auflösbar.', {
-            addresses,
-            zone: match.zone.name,
-          });
-    }
-    switch (resolution.verdict) {
-      case 'matches':
-        return t('Zeigt auf {addresses}, diesen Server.', { addresses });
-      case 'elsewhere':
-        return t('Zeigt auf {addresses}. Diese Adresse trägt der Server nicht selbst. Hinter einem Router kann das stimmen.', { addresses });
-      case 'unresolved':
-        return match.zone && match.plan && !match.existing && !match.error
-          ? t('Löst noch nicht auf.')
-          : t('Löst noch nicht auf. Der DNS-Eintrag fehlt.');
-      default:
-        return t('Die DNS-Abfrage ist gescheitert.');
-    }
-  }
-  /** Was mitgeschickt wird: möglich, noch nicht vorhanden und gewählt (siehe `dnsChosen`). */
-  const dnsDomains = dnsChecking
-    ? [] // Die Antwort gehört noch zur vorigen Eingabe.
-    : dnsRows.filter((m) => m.plan && !m.existing && !m.error && dnsChosen(m)).map((m) => m.domain);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -868,28 +703,54 @@ export default function ServiceFormModal({
       setFormError(t(surfaceError));
       return;
     }
-    // Dieselbe Bedingung, die `assertIssuable` auf dem Server prüft. Hier
-    // vorweg, damit die Eingabe nicht für eine Meldung weggeworfen wird, die
-    // ein Feld daneben beantwortet.
-    if (uploadMissing) {
-      setFormError(
-        t('Diese Installation stellt keine Zertifikate selbst aus. Laden Sie zuerst unter Zertifikate eins hoch, das die Domains abdeckt.')
-      );
-      return;
-    }
-    if (dnsHookNeeded && !effectiveDnsHook) {
-      setFormError(
-        dnsHooks.length === 0
-          ? t(
-              hasWildcard
-                ? 'Für eine Wildcard-Domain braucht Strix Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.'
-                : 'In dieser internen Installation braucht jedes Zertifikat Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.'
-            )
-          : t('Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt.')
-      );
+    if (setup.problem) {
+      setFormError(setup.problem);
       return;
     }
     setFormError('');
+    setSaving(true);
+    // Eigene Zeilen prüft erst HAProxy, und wer sie ändert, sieht vorher, was daraus wird.
+    if (hasCustomLines(input.custom) && !sameCustomLines(input.custom, edit?.service.custom)) await previewCustom();
+    else await send();
+  }
+
+  /** Was beide Aufrufe schicken, die Prüfung und das Speichern. */
+  const requestBody = () => ({
+    serverId,
+    ...input,
+    lockPassword: lockingByPassword ? lockPassword : '',
+    lockUsers: lockingByUsers ? lockUsers : [],
+    lockGroups: lockingByUsers ? lockGroups : [],
+    ...setup.sent,
+  });
+
+  async function previewCustom() {
+    try {
+      const res = await apiFetch('/api/haproxy/services/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...requestBody(), ...(editingId ? { target: editingId } : {}) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      const { problems, other, warnings, diff } = data.data as { problems: CustomProblemRow[]; other: string | null; warnings: string[]; diff: LineDiff | null };
+      if (diff) {
+        setPreview({ diff, warnings });
+        return;
+      }
+      // Gezählt wird, was geschickt wurde: ohne Leerzeilen am Rand. So steht es danach auch im Feld.
+      setCustom({ backend: input.custom?.backend.join('\n') ?? '', frontend: input.custom?.frontend.join('\n') ?? '' });
+      setRefused(problems);
+      setTab('erweitert');
+      setFormError(other ? t('HAProxy lehnt die Konfiguration ab: {detail}', { detail: other }) : t('HAProxy lehnt eine der eigenen Zeilen ab.'));
+    } catch (err: unknown) {
+      notify({ variant: 'error', title: t('Prüfen fehlgeschlagen'), message: errorText(err, t('Die eigenen Zeilen ließen sich nicht prüfen.')) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function send() {
     setSaving(true);
     try {
       const res = await apiFetch(
@@ -897,17 +758,7 @@ export default function ServiceFormModal({
         {
           method: editingId ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            serverId,
-            ...input,
-            lockPassword: lockingByPassword ? lockPassword : '',
-            lockUsers: lockingByUsers ? lockUsers : [],
-            lockGroups: lockingByUsers ? lockGroups : [],
-            // Was das Formular nicht zeigt, schickt es nicht: ohne Auswahl
-            // nimmt die Route den einen eingerichteten Hook selbst.
-            dnsHook: dnsHookSelectShown ? effectiveDnsHook : '',
-            dnsDomains,
-          }),
+          body: JSON.stringify(requestBody()),
         }
       );
       const data = await res.json();
@@ -972,7 +823,7 @@ export default function ServiceFormModal({
       ? { tone: 'warning', text: missing }
       : null;
   /** Ob der Knopf zum Anlegen oder Speichern frei ist: dieselbe Bedingung wie bisher. */
-  const submitReady = !inputError && !surfaceError && !accessError && !dnsBlocks;
+  const submitReady = !inputError && !surfaceError && !accessError && !setup.waiting;
 
   /**
    * Was zu den Domains zu sagen oder zu entscheiden ist: Zertifikat und DNS. Steht in der
@@ -992,218 +843,7 @@ export default function ServiceFormModal({
           </div>
         )}
 
-        {uploadMissing && (
-          <div className="alert alert-warning">
-            <span>
-              {rich(
-                'Diese Installation stellt keine Zertifikate selbst aus, und für diese Domains liegt keins vor. Laden Sie es zuerst unter {page} hoch.',
-                { page: <Link href="/reverse-proxy/zertifikate">{t('Zertifikate')}</Link> }
-              )}
-            </span>
-          </div>
-        )}
-        {certificateDue && certificatePresent && (uploadOnly || needsDnsChallenge(input.domains, selectedProxy?.exposure ?? 'public', selectedProxy?.httpChallenge ?? false)) && (
-          <p className="form-hint">{t('Ein Zertifikat für diese Domains liegt vor. Es wird keins beantragt.')}</p>
-        )}
-
-        {/* ── DNS-Anbieter ──
-            Nur da, wenn das Zertifikat über DNS ausgestellt wird: bei einer
-            Wildcard und in einer internen Installation. */}
-        {dnsHookNeeded && (
-          <div className="form-group">
-            <label className="form-label">
-              {t(hasWildcard ? 'DNS-Anbieter für die Wildcard' : 'Zertifikat über DNS')}
-            </label>
-            {dnsHookMissing ? (
-              <div className="alert alert-warning">
-                {t(
-                  hasWildcard
-                    ? 'Eine Wildcard geht nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.'
-                    : 'Intern geht es nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.'
-                )}{' '}
-                {t('Den Zugang hinterlegen Sie einmal unter Zertifikate, Ausstellung. Er gilt auch für jede Erneuerung.')}
-              </div>
-            ) : (
-              <>
-                {dnsHookSelectShown && (
-                  <Select
-                    value={effectiveDnsHook}
-                    onChange={setDnsHook}
-                    options={hookOptions}
-                  />
-                )}
-                {!hasWildcard && (
-                  <span className="form-hint">
-                    {dnsHookSelectShown
-                      ? t('Interne Installation: das Zertifikat wird über DNS ausgestellt.')
-                      : t('Interne Installation: ausgestellt wird über {hook}.', { hook: effectiveDnsHook })}
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-        )}
-
-        {/* ── DNS ──
-            Je Domain eine Zeile: worauf sie gerade auflöst, und liegt
-            sie in einer Zone, die hier eingerichtet ist, der Schalter
-            für den Eintrag. Eine Wildcard ohne Zone fehlt: sie hat
-            keine eigene Adresse, und es gäbe nichts zu entscheiden. */}
-        {(dnsShown.length > 0 || dnsPending.length > 0) && (
-          <div className="form-group form-section-part">
-            {/* Ein eigener Kopf wie der des Abschnitts: die Einträge
-                sind die zweite Frage dieses Schritts, nicht ein Feld
-                der ersten. */}
-            {!simple && <div className="form-section-head">
-              <span className="form-section-icon">
-                <Database size={17} />
-              </span>
-              <div>
-                <div className="form-section-title">
-                  {t('DNS-Einträge')}
-                  {dnsRows.length > 0 && (
-                    <InfoHint
-                      text={t(
-                        'Der Eintrag zeigt auf die Domain der Zone selbst, deren A-Eintrag auf diesen Server zeigt. Beim Entfernen des Ziels wird angeboten, ihn mitzunehmen.'
-                      )}
-                    />
-                  )}
-                </div>
-                <div className="form-section-sub">{t('Worauf jede Domain zeigt, und ob Strix den Eintrag setzt.')}</div>
-              </div>
-            </div>}
-            <div className="form-list strix-dns-rows">
-              {dnsPending.map((domain) => (
-                <div className="form-list-row" key={domain}>
-                  <span className="strix-dns-state is-checking">
-                    <Loader2 size={16} className="spin" />
-                  </span>
-                  <span className="strix-dns-text">
-                    <strong>{domain}</strong>
-                    <span className="form-hint">{t('DNS wird abgefragt…')}</span>
-                  </span>
-                </div>
-              ))}
-              {dnsSlow && (!edit || certNeeded) && (
-                <div className="alert alert-warning">
-                  {t('Der DNS-Anbieter antwortet nicht. Speichern geht trotzdem, einen DNS-Eintrag setzt Strix dann nicht.')}
-                </div>
-              )}
-              {dnsPending.length === 0 && dnsShown.map((match) => {
-                const resolution = resolutionText(match);
-                if (!match.zone) {
-                  const verdict = match.resolution?.verdict ?? 'unknown';
-                  return (
-                    <div className="form-list-row" key={match.domain}>
-                      <span className={DNS_STATE_CLASS[verdict]}>
-                        {verdict === 'matches' ? (
-                          <CircleCheck size={16} />
-                        ) : verdict === 'unresolved' ? (
-                          <CircleDashed size={16} />
-                        ) : (
-                          <CircleAlert size={16} />
-                        )}
-                      </span>
-                      <span className="strix-dns-text">
-                        <strong>{match.domain}</strong>
-                        {resolution && <span className="form-hint">{resolution}</span>}
-                      </span>
-                    </div>
-                  );
-                }
-
-                const zoneName = match.zone.name;
-                // Vier Zustände, und jeder sagt etwas anderes darüber,
-                // ob hier noch eine Entscheidung offen ist.
-                const settled = !!match.existing?.managed;
-                const foreign = !!match.existing && !match.existing.managed;
-                const unreadable = !!match.error;
-                const impossible = !match.plan;
-                const locked = settled || foreign || unreadable || impossible;
-
-                const fqdn = match.plan?.fqdn ?? '';
-                const tooltip = settled
-                  ? t('DNS-Zone {zone}: {fqdn} ist bereits als CNAME auf {zone} eingerichtet.', { zone: zoneName, fqdn })
-                  : foreign
-                    ? t('Dort steht ein {type}-Eintrag auf {content}. Er wird nicht angefasst.', {
-                        type: match.existing?.type ?? '',
-                        content: match.existing?.content ?? '',
-                      })
-                    : unreadable
-                      ? t('Die Zone {zone} ist gerade nicht lesbar: {error}', {
-                          zone: zoneName,
-                          error: match.error ? t(match.error) : '',
-                        })
-                      : impossible
-                        ? (match.blocked ? t(match.blocked) : '')
-                        : match.zone.provider === 'cloudflare'
-                          ? t('Legt {fqdn} als CNAME auf {zone} an, ohne Cloudflare-Proxy.', { fqdn, zone: zoneName })
-                          : t('Legt {fqdn} als CNAME auf {zone} an.', { fqdn, zone: zoneName });
-
-                // Links der Zustand als Symbol, in der Mitte die Domain und
-                // ein Satz, rechts der Schalter: so liest sich jede Zeile
-                // gleich, ob es etwas zu entscheiden gibt oder nicht.
-                const chosen = settled || (!locked && dnsChosen(match));
-                const state = settled
-                  ? t('Der Eintrag steht schon in {zone}.', { zone: zoneName })
-                  : foreign
-                    ? t('Dort steht ein {type}-Eintrag, er bleibt.', { type: match.existing?.type ?? '' })
-                    : unreadable
-                      ? t('Die Zone {zone} ist nicht lesbar.', { zone: zoneName })
-                      : impossible
-                        ? t('Hier ist kein Eintrag möglich.')
-                        : chosen
-                          ? t('Wird als CNAME in {zone} angelegt.', { zone: zoneName })
-                          : t('Es wird kein Eintrag angelegt.');
-
-                return (
-                  <label className="form-list-row" key={match.domain} data-tooltip={tooltip}>
-                    <span className={settled ? DNS_STATE_CLASS.matches : locked ? DNS_STATE_CLASS.elsewhere : DNS_STATE_CLASS.unresolved}>
-                      {settled ? <CircleCheck size={16} /> : locked ? <CircleAlert size={16} /> : <CircleDashed size={16} />}
-                    </span>
-                    <span className="strix-dns-text">
-                      <strong>{match.domain}</strong>
-                      <span className="form-hint">{[resolution, state].filter(Boolean).join(' ')}</span>
-                    </span>
-                    <span className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={chosen}
-                        disabled={locked}
-                        onChange={(e) => {
-                          // Den Wert JETZT lesen, nicht in der Update-Funktion: React setzt das
-                          // kontrollierte Feld nach dem Ereignis auf den alten Stand zurück, und
-                          // läuft die Funktion erst danach, läse sie wieder „an“. Dann blieb der
-                          // Eintrag gewählt, obwohl der Haken herausgenommen war.
-                          const checked = e.target.checked;
-                          setDnsWanted((current) => ({ ...current, [match.domain]: checked }));
-                        }}
-                        aria-label={t('DNS-Eintrag für {domain}', { domain: match.domain })}
-                      />
-                      <span className="toggle-slider" />
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {hasWildcard && (
-          <div className="form-note">
-            <Info size={14} />
-            <span>
-              {rich(
-                'Eine Wildcard deckt genau eine Ebene ab: {one} ja, {two} nein. {apex} selbst gehört zusätzlich in die Liste.',
-                {
-                  one: <code>{'app.kunde.example'}</code>,
-                  two: <code>{'a.b.kunde.example'}</code>,
-                  apex: <code>{'kunde.example'}</code>,
-                }
-              )}
-            </span>
-          </div>
-        )}
+        {setup.notes}
     </>
   );
 
@@ -1215,7 +855,7 @@ export default function ServiceFormModal({
 
   /** Eine eingefügte Adresse mit Schema sagt gleich, was das Ziel spricht. */
   function setTarget(index: number, value: string) {
-    const url = /^(https?):\/\/([^/]*)/i.exec(value.trim());
+    const url = SCHEME.exec(value.trim());
     if (url) setBackendTls(url[1].toLowerCase() === 'https' ? (backendTls === 'off' ? 'insecure' : backendTls) : 'off');
     setBackends(backends.map((b, i) => (i === index ? { ...b, target: url ? url[2] : value } : b)));
   }
@@ -1610,7 +1250,7 @@ export default function ServiceFormModal({
                         onClick={() => onSwitchKind('balance')}
                       >
                         <Scale size={14} />
-                        {t('Zweites Ziel: auf Lastverteilung umstellen')}
+                        {t('Auf mehrere Ziele verteilen')}
                       </button>
                       <InfoHint
                         text={t('Öffnet dasselbe Ziel im Lastverteilungs-Formular, mit Verfahren, Gewichtung und Sitzungsbindung.')}
@@ -1628,6 +1268,21 @@ export default function ServiceFormModal({
                     )}
                   </span>
                 )}
+
+                <ReserveFields
+                  value={reserves}
+                  onChange={setReserves}
+                  field={(target, onTarget, label) => (
+                    <TargetInput
+                      value={target}
+                      onChange={(next) => onTarget(SCHEME.exec(next.trim())?.[2] ?? next)}
+                      suggestions={targetSuggestions}
+                      ariaLabel={label}
+                    />
+                  )}
+                  checked={input.healthcheck}
+                  onCheck={healthcheckPossible(domainList, checkOptions.healthcheckHost) ? () => setHealthcheck({ ...healthcheck, on: true }) : null}
+                />
 
                 <div className="form-subsection">
                   <BackendTlsPick
@@ -1703,55 +1358,14 @@ export default function ServiceFormModal({
                 </div>
                 )}
 
-                <div className="form-subsection">
-                  <div className="form-subsection-head">
-                    <div>
-                      <div className="form-section-title">{t('Healthcheck')}</div>
-                      <div className="form-section-sub">
-                        {t('HAProxy prüft die Ziele und nimmt ein totes aus dem Betrieb.')}
-                      </div>
-                    </div>
-                    {/* `label` und nicht `span`: das eigentliche Kästchen ist
-                        unsichtbar, und nur ein Label reicht den Klick auf den
-                        Slider weiter. */}
-                    <label className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={input.healthcheck}
-                        onChange={(e) => setHealthcheck(e.target.checked)}
-                        disabled={!healthcheckAllowed}
-                        aria-label={t('Healthcheck')}
-                      />
-                      <span className="toggle-slider" />
-                    </label>
-                  </div>
-                  {/* Was der Check tut, steht fest — deshalb hier als Auskunft
-                      und nicht als drei Felder, die man ohnehin nicht ändern
-                      kann. */}
-                  {!healthcheckAllowed ? (
-                    <div className="form-note">
-                      <Info size={14} />
-                      <span>
-                        {rich(
-                          'Aus, weil die Hauptdomain eine Wildcard ist: der Check schickt sie als Host-Header, und {domain} ist kein Hostname. Das Ziel antwortete mit 404, und HAProxy nähme es aus dem Betrieb. Mit einer echten Domain an erster Stelle geht der Schalter wieder.',
-                          { domain: <code>{domains[0]?.trim()}</code> }
-                        )}
-                      </span>
-                    </div>
-                  ) : (
-                    healthcheck && (
-                      <div className="form-note">
-                        <Info size={14} />
-                        <span>
-                          {rich(
-                            'GET auf {path} mit dem Host-Header {host}. Antwortet ein Ziel mit einem Serverfehler (5xx) oder gar nicht, nimmt HAProxy es aus dem Betrieb.',
-                            { path: <code>/</code>, host: <code>{domains[0]?.trim() || t('Hauptdomain')}</code> }
-                          )}
-                        </span>
-                      </div>
-                    )
-                  )}
-                </div>
+                <HealthcheckFields
+                  value={healthcheck}
+                  onChange={setHealthcheck}
+                  mainDomain={domainList[0] ?? ''}
+                  active={input.healthcheck}
+                  wildcard={!healthcheckPossible(domainList)}
+                  fixed={surface !== null}
+                />
                 </>
                 )}
               </section>
@@ -1818,6 +1432,9 @@ export default function ServiceFormModal({
                     emptyHint={t('Einzelne Adressen oder Netze wie 10.0.0.0/8, je Feld eine Angabe.')}
                     ownIp={clientIp}
                   />
+                )}
+                {access === 'ip' && (
+                  <PortalAddresses value={exceptions.portal} onChange={(portal) => setExceptions({ ...exceptions, portal })} proxy={selectedProxy} />
                 )}
 
                 {access === 'password' && (
@@ -1918,11 +1535,21 @@ export default function ServiceFormModal({
                   value={exceptions}
                   onChange={setExceptions}
                   deniable={surface === null || exceptions.deniedPaths.length > 0}
+                  proxy={selectedProxy}
                 />
               )}
               {!redirecting && (access === 'users' || edit?.service.userHeaders) && (
                 <UserHeadersSection value={userHeaders} onChange={setUserHeaders} signIn={access === 'users'} />
               )}
+              <CountryRulePick
+                value={countries}
+                onChange={setCountries}
+                context={countryChoice.context}
+                failed={countryChoice.failed}
+                onRetry={countryChoice.retry}
+                text={t(countries.mode === 'allow' ? 'Besucher aus anderen Ländern bekommen 403.' : 'Besucher aus diesen Ländern bekommen 403.')}
+                note={access === 'open' ? undefined : t('Gilt zusätzlich zur Sperre. Keine Ausnahme davon hebt es auf.')}
+              />
               {!redirecting && (experimental || botCheck) && (
                 <section className="form-section">
                   <div className="form-subsection-head">
@@ -1993,6 +1620,13 @@ export default function ServiceFormModal({
                   tunnel={tunnel}
                   onTunnel={setTunnel}
                   tunnelShown={tunnelShown}
+                  compression={compression}
+                  onCompression={setCompression}
+                  rewrite={rewrite}
+                  onRewrite={surface === null || rewrite.mode !== 'keep' ? setRewrite : null}
+                  host={domainList[0] ?? ''}
+                  target={backends[0]?.target.trim() ?? ''}
+                  pathLocks={effectiveLocked.length > 0 && exceptions.openPaths.length + exceptions.deniedPaths.length > 0}
                   verifyUnsupported={verifyUnsupported}
                   authorities={backendCas}
                   sendProxy={sendProxy}
@@ -2000,6 +1634,17 @@ export default function ServiceFormModal({
                   clientCert={clientCert}
                   onClientCert={setClientCert}
                   surface={surface !== null}
+                />
+              )}
+              {tab === 'erweitert' && !redirecting && (
+                <CustomLinesSection
+                  value={custom}
+                  onChange={(next) => {
+                    setCustom(next);
+                    setRefused([]);
+                  }}
+                  refused={refused}
+                  target={customTarget({ lockedDomains: effectiveLocked, deniedPaths: exceptions.deniedPaths, clientCert: input.clientCert, userHeaders: input.userHeaders })}
                 />
               )}
 
@@ -2019,7 +1664,7 @@ export default function ServiceFormModal({
         )}
         {/* Anlegen und Speichern gehen aus jedem Schritt, sobald nichts mehr
             fehlt: Zugriff und Erweitert sind Zusätze, durch die niemand klicken
-            muss. Auf die DNS-Abfrage wartet der Knopf kurz (`dnsBlocks`): der
+            muss. Auf die DNS-Abfrage wartet der Knopf kurz (`setup.waiting`): der
             Eintrag einer eben getippten Domain fiele beim Speichern sonst weg. */}
         {simple ? (
           <div className="modal-footer form-wizard-foot">
@@ -2031,7 +1676,7 @@ export default function ServiceFormModal({
               <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
                 {t('Abbrechen')}
               </button>
-              <button type="submit" className="btn btn-primary" disabled={saving || dnsBlocks}>
+              <button type="submit" className="btn btn-primary" disabled={saving || setup.waiting}>
                 {saving && <Loader2 size={16} className="spin" />}
                 {t('Anlegen')}
               </button>
@@ -2051,6 +1696,15 @@ export default function ServiceFormModal({
         )}
       </form>
     </div>
+  {preview && (
+    <CustomPreviewDialog
+      diff={preview.diff}
+      warnings={preview.warnings}
+      saving={saving}
+      onApply={() => void send().then(() => setPreview(null))}
+      onClose={() => setPreview(null)}
+    />
+  )}
   </Overlay>
   );
 }

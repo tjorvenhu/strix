@@ -12,6 +12,7 @@ import {
   parseGlobalHeaders,
   parseDefaultsTunnel,
   parseGlobalSettings,
+  onReserve,
   parseScopes,
   serviceHealth,
   type HaproxyService,
@@ -96,6 +97,8 @@ interface ProxyRow {
    *  Die TCP-Weiterleitungen stehen mit drin: ein `listen`-Abschnitt taucht in
    *  `show stat` unter seinem Namen auf wie jedes Backend. */
   health: Record<string, ServiceHealth>;
+  /** Die Einträge, bei denen gerade die Reserve einspringt. */
+  onReserve: string[];
   /** Wie viele Zeilen der Grundkonfiguration in der Datei fehlen
    *  (`base-config-diff.ts`). Die Karte von HAProxy verweist dann auf
    *  Zertifikate, Ausstellung. Aus demselben Text gerechnet, ohne Runde. */
@@ -122,6 +125,7 @@ const UNREAD: Omit<Reading, 'error'> = {
   botCheck: 'off',
   defaultsTunnel: null,
   health: {},
+  onReserve: [],
   baseConfigMissing: 0,
   trialPorts: [],
 };
@@ -168,6 +172,7 @@ export async function GET(request: Request) {
           // sonst ist er für `show stat` ein Proxy wie jeder andere.
           ...probe.streams.map((stream) => [stream.id, serviceHealth({ id: stream.id, routes: [] }, probe.serverStates)]),
         ]),
+        onReserve: [...probe.services, ...probe.streams].filter((entry) => onReserve(entry, probe.serverStates)).map((entry) => entry.id),
         baseConfigMissing: diffBaseConfig(fromTrialPorts(raw), baseConfigOptions(raw)).drifts.filter(
           (drift) => drift.kind === 'missing'
         ).length,
@@ -214,7 +219,7 @@ export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession(request);
-    const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };
+    const actor = { userId: session.userId, email: session.email, ip: getClientIP(request), access: session.access };
     const { runId, serviceId } = await createServiceRun(await jsonBody(request), actor);
     return ok({ runId, serviceId });
   } catch (err) {

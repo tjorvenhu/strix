@@ -11,13 +11,14 @@ import {
   readServiceInput,
   removeService,
   toCreateInput,
+  validateNewService,
   type CreateServiceInput,
 } from '@/lib/haproxy/config';
 import { syncEdge } from '@/lib/haproxy/edge';
 import { plainListeners, PROXY_FROM_MAX, readProxyFrom, validateProxyFrom } from '@/lib/haproxy/listeners';
 import { nameRules, passthroughEntries } from '@/lib/haproxy/passthrough';
 import { mergeStreamPatch } from '@/lib/haproxy/patch';
-import { refuseSurfacePassthrough } from '@/lib/haproxy/protected';
+import { refuseSurfaceOptions, refuseSurfacePassthrough } from '@/lib/haproxy/protected';
 import { proxyProtocolWarning } from '@/lib/haproxy/protection-guard';
 import { addStream, parseBindPorts, parseStreams, removeStream, replaceStream, toStreamInput, validateNewStream, type CreateStreamInput } from '@/lib/haproxy/streams';
 import { fromTrialPorts, inRealPorts, toTrialPorts } from '@/lib/haproxy/trial-ports';
@@ -101,6 +102,27 @@ describe('TLS durchreichen', () => {
     // Gelesen werden weiter alle anderen Ziele, und keine Sperre greift hinter dem Backend.
     expect(parseHaproxyConfig(config).map((service) => service.id)).toContain('app');
     expect(config).toContain('tcp-request content reject if !{ src 198.51.100.0/24 }');
+  });
+
+  it('kennt Reserve, Länder und angemeldete Adressen, in einem Backend geprüft', () => {
+    const input = passed('tls_mail', ['mail.example.org'], {
+      servers: [{ name: 'server1', target: '192.0.2.9:443', weight: null }, { name: 'server2', target: '192.0.2.10:443', weight: null, backup: true }],
+      sendProxy: 'v2',
+      allowedCountries: ['AT', 'DE'],
+      portal: { users: ['ada'], groups: [] },
+      allowedSources: ['198.51.100.0/24'],
+    });
+    const config = syncEdge(addStream(WITH_SITE, input));
+    const stream = parseStreams(config).find((entry) => entry.id === 'tls_mail')!;
+    expect(stream).toMatchObject({ sendProxy: 'v2', allowedCountries: ['AT', 'DE'], portal: input.portal, allowedSources: input.allowedSources, extras: [], editable: true });
+    expect(stream.servers.map((server) => server.backup ?? false)).toEqual([false, true]);
+    expect(replaceStream(config, 'tls_mail', toStreamInput(stream))).toBe(config);
+    const own = config.slice(config.indexOf('backend tls_mail'), config.indexOf('# END AUTO KUNDEN BACKENDS'));
+    // In einem Backend lehnt HAProxy `connection` ab.
+    expect(own).not.toContain('tcp-request connection');
+    expect(own).toContain('server2 192.0.2.10:443 check send-proxy-v2 backup');
+    // Von Hand vertauscht ist nicht mehr, was Strix schreibt.
+    expect(parseStreams(config.replace('tcp-request content reject if !strix_allowed', 'tcp-request connection reject if !strix_allowed')).find((entry) => entry.id === 'tls_mail')).toMatchObject({ editable: false });
   });
 
   it('der genauere Name gewinnt, auch gegen eine durchgereichte Wildcard', () => {
@@ -247,6 +269,32 @@ describe('Zusammen mit dem, was sonst an den Ports hängt', () => {
   it('die globalen Einstellungen lassen sich speichern', () => {
     const settings = parseGlobalSettings(ALL);
     expect(applyGlobalSettings(ALL, { ...settings, httpsLines: settings.httpsLines ?? [], protection: settings.protection ?? undefined, shield: settings.shield ?? undefined, proxyProtocolFrom: LB })).toBe(ALL);
+  });
+
+  it('Healthcheck mit eigenem Host, Reserve und Umschreiben gehen mit PROXY-Protokoll und Client-Zertifikat zusammen', () => {
+    const input = site('app', ['app.example.org'], {
+      servers: [{ name: 'server1', target: '192.0.2.4:443', weight: null }, { name: 'server2', target: '192.0.2.5:443', weight: null, backup: true }],
+      sendProxy: 'v2', clientCert: { ...CERT, header: 'X-Wer' }, healthcheck: true, healthcheckPath: '/health', healthcheckHost: 'innen.example.org', backendTls: 'insecure',
+      rewrite: { from: '/a', to: '/' }, compression: true, blockedCountries: ['CN'],
+      custom: { backend: ['timeout server 5m'], frontend: ['http-request deny if { path /alt }'] },
+    });
+    const config = syncEdge(addService(BASE, input));
+    const service = parseHaproxyConfig(config).find((entry) => entry.id === 'app')!;
+    expect(service).toMatchObject({ extras: [], editable: true, sendProxy: 'v2', clientCert: input.clientCert, rewrite: input.rewrite, healthcheckHost: 'innen.example.org' });
+    expect(syncEdge(addService(BASE, toCreateInput(service)))).toBe(config);
+  });
+
+  it('die Oberfläche selbst bekommt kein PROXY-Protokoll', () => {
+    const surface = { serviceId: 'app', scope: 'KUNDEN', host: 'app.example.org', url: 'https://app.example.org' };
+    expect(refuseSurfaceOptions(surface, 'app', { sendProxy: 'v2', healthcheck: false })).not.toBeNull();
+    expect(refuseSurfaceOptions(surface, 'app', { sendProxy: null, healthcheck: false })).toBeNull();
+  });
+
+  it('die Portalseite kennt weder das eine noch das andere', () => {
+    const portal = (extra: Partial<CreateServiceInput>) => validateNewService({ ...site('', ['vpn.example.org']), portalPage: true, healthcheck: false, ...extra });
+    expect(portal({})).toBeNull();
+    expect(portal({ clientCert: CERT })).not.toBeNull();
+    expect(portal({ sendProxy: 'v1' })).not.toBeNull();
   });
 
   it('ein Ziel mit PROXY-Protokoll und Pfad-Regel wird gelesen, wie es geschrieben wurde', () => {

@@ -5,7 +5,6 @@ export const runs: Dictionary = {
   "Noch {count} Tag": "{count} day left",
   "Noch {count} Tage": "{count} days left",
   "Statistik, Logs, Audit-Log und Historie. Dazu Sicherung, Updates und Darstellung.": "Statistics, logs, audit log and history. Plus backup, updates and appearance.",
-  "Dafür braucht es die Domain und den Zugang zu ihrer Zone, etwa einen API-Token von Hetzner oder Cloudflare.": "You need the domain and access to its zone, for example an API token from Hetzner or Cloudflare.",
   "Audit-Log": "Audit log",
   "Weitere Aktionen": "More actions",
   "Adresse von Strix und welche Funktionen zu sehen sind.": "The address of Strix and which features are shown.",

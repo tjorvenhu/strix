@@ -4,8 +4,8 @@ import { Fragment } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, CornerUpRight, Ellipsis, Loader2, Lock, Pause } from 'lucide-react';
 import { useT } from '@/lib/i18n/react';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
-import { Badge, HEALTH_BADGES } from './TargetCard';
-import { extraBadges, healthBadge, protectionBadges, readOnlyHint, streamSourceBadge, targetTitle } from './serviceBadges';
+import { Badge, HEALTH_BADGES, RESERVE_BADGE } from './TargetCard';
+import { extraBadges, healthBadge, protectionBadges, readOnlyHint, streamAccessBadges, targetTitle } from './serviceBadges';
 import { runForEntry } from './pendingRuns';
 import type { TargetActions } from './useTargetActions';
 import { ServiceMenu, StreamMenu } from './TargetMenu';
@@ -20,7 +20,7 @@ function StateMark({ row }: { row: TargetRow }) {
   const { t } = useT();
   if (row.state === 'redirect') return <CornerUpRight size={14} className="target-mark" aria-hidden="true" />;
   if (row.state === 'paused') return <Pause size={14} className="target-mark is-paused" aria-hidden="true" />;
-  const { label, tone, tooltip } = HEALTH_BADGES[row.state];
+  const { label, tone, tooltip } = row.onReserve ? RESERVE_BADGE : HEALTH_BADGES[row.state];
   return <span className={`target-mark target-dot ${DOT[tone]}`} role="img" aria-label={t(label)} data-tooltip={t(tooltip)} />;
 }
 
@@ -86,12 +86,12 @@ export default function TargetTable({
     const group = onGroup && groups.find((entry) => entry.scope.toUpperCase() === row.scope.toUpperCase());
     const badges = [
       ...(service && (isTrouble(row) || row.state === 'redirect' || row.state === 'paused')
-        ? [healthBadge(service, proxy.health[service.id] ?? 'unknown', t)]
+        ? [healthBadge(service, proxy.health[service.id] ?? 'unknown', t, row.onReserve)]
         : []),
-      ...(stream && isTrouble(row) ? [{ key: 'health', ...HEALTH_BADGES[proxy.health[stream.id] ?? 'unknown'], icon: <span className="dot" /> }] : [])
+      ...(stream && isTrouble(row) ? [{ key: 'health', ...(row.onReserve ? RESERVE_BADGE : HEALTH_BADGES[proxy.health[stream.id] ?? 'unknown']), icon: <span className="dot" /> }] : [])
         .map((badge) => ({ ...badge, label: t(badge.label), tooltip: t(badge.tooltip) })),
       ...(service ? protectionBadges(service, proxy, translator) : []),
-      ...(stream ? [streamSourceBadge(stream, t)] : []),
+      ...(stream ? streamAccessBadges(stream, translator) : []),
       ...(service ? extraBadges(service, proxy, readOnlyHint(service, t), t).filter((badge) => badge.key === 'shadowed' || badge.key === 'readonly' || badge.key === 'client-cert') : []),
     ];
     return (

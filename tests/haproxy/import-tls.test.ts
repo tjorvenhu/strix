@@ -142,6 +142,12 @@ describe('Import: PROXY-Protokoll', () => {
     expect(rule.entries[0].problems).toEqual([]);
   });
 
+  it('der Healthcheck schickt es von selbst mit, allein kennt Strix es dort nicht', () => {
+    const server = (words: string) => parseImport(`listen db\n mode tcp\n bind :5432\n server a 192.0.2.1:5432 check ${words}\n`).entries[0];
+    expect(server('check-send-proxy send-proxy-v2').stream).toMatchObject({ sendProxy: 'v2' });
+    expect(server('check-send-proxy').problems.join(' ')).toContain('check-send-proxy');
+  });
+
   it('verschiedene Fassungen in einem Backend sind ein Grund', () => {
     const mixed = parseImport('listen db\n mode tcp\n bind :5432\n server a 192.0.2.1:5432 send-proxy\n server b 192.0.2.2:5432\n');
     expect(mixed.entries[0].problems.join(' ')).toContain('PROXY-Protokoll');

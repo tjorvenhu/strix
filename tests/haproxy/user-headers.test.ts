@@ -13,7 +13,8 @@ import { referencedFiles } from '@/lib/haproxy/config-version-check';
 import { mergeServicePatch } from '@/lib/haproxy/patch';
 import { createPasswordLock } from '@/lib/haproxy/password-lock';
 import { stripHeadersRule } from '@/lib/haproxy/strip-headers';
-import { DEFAULT_USER_HEADERS, renderUserMap, USER_MAP_FILE, userMapUpdate, usesUserHeaders, type Person, type UserHeaders } from '@/lib/haproxy/user-headers';
+import { DEFAULT_USER_HEADERS, renderUserMap, USER_MAP_FILE, usesUserHeaders, type Person, type UserHeaders } from '@/lib/haproxy/user-headers';
+import { replaceMap } from '@/lib/haproxy/stats-socket';
 import { forwardedPeople, isListed, syncAccess } from '@/lib/haproxy/user-lock';
 
 /**
@@ -238,13 +239,15 @@ describe('Die Liste', () => {
     expect(renderUserMap(new Map([['ada', { name: 'Ada', email: 'a@example.org', groups }]])).length).toBeLessThan(5000);
   });
 
-  it('teilt den Austausch zur Laufzeit in Kommandos, die HAProxy annimmt', () => {
+  it('teilt den Austausch zur Laufzeit in Kommandos, die HAProxy annimmt', async () => {
     const many = new Map(Array.from({ length: 500 }, (_, i) => [`konto${i}`, people.get('ada')!] as const));
     const content = renderUserMap(many);
-    const commands = userMapUpdate(7, content);
+    const commands: string[] = [];
+    const ask = async (command: string) => (commands.push(command), command.startsWith('prepare') ? 'New version created: 7\n' : '\n');
+    expect(await replaceMap(ask, USER_MAP_FILE, content)).toBe(true);
     expect(commands.length).toBeGreaterThan(3);
     expect(commands.every((command) => command.length < 16_000)).toBe(true);
     expect(commands.at(-1)).toBe(`commit map @7 ${USER_MAP_FILE}`);
-    expect(commands.slice(0, -1).map((command) => command.slice(command.indexOf('\n') + 1)).join('')).toBe(content);
+    expect(commands.slice(1, -1).map((command) => command.slice(command.indexOf('\n') + 1)).join('')).toBe(content);
   });
 });

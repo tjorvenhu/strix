@@ -16,6 +16,8 @@
 import { HTTPS_RELAY } from './passthrough';
 
 export interface ActiveStream {
+  /** Womit `shutdown session` sie meint. */
+  session: string;
   /** `<Adresse>:<Port>`: daran erkennt man dieselbe Verbindung in beiden Quellen. */
   peer: string;
   address: string;
@@ -89,6 +91,7 @@ export function parseSessions(text: string): ActiveStream[] {
     // Dieselbe Verbindung steht mit derselben Adresse noch einmal da, an `public_https`.
     if (backend === HTTPS_RELAY) continue;
     streams.push({
+      session: line.slice(0, line.indexOf(':')).trim(),
       peer: `${source.address}:${source.port}`,
       address: source.address,
       backend: !backend || backend === '<NONE>' ? null : backend,

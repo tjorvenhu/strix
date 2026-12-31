@@ -1,9 +1,8 @@
 'use client';
 
-import { Ban, Gauge, Globe2, Info, Plus, ShieldAlert, X } from 'lucide-react';
+import { Ban, Gauge, Info, Plus, ShieldAlert, X } from 'lucide-react';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import CountryFlag from '@/components/CountryFlag';
 import { countryName } from '@/lib/country-flags';
 import {
   PROTECTION_MARKER,
@@ -16,6 +15,9 @@ import {
 } from '@/lib/haproxy/config';
 import { formatCount, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import type { CountryContext } from '@/lib/haproxy/country-context';
+import CountryRulePick from './CountryRulePick';
+import { countryDraft, countryRule, type CountryDraft } from './countryDraft';
 
 /**
  * Der Zugriffsschutz auf „Reverse-Proxy → Einstellungen": gesperrte Adressen,
@@ -30,21 +32,15 @@ import { useT } from '@/lib/i18n/react';
  *  tippen kann, ohne dass sofort eine 0 dasteht. */
 export interface ProtectionDraft {
   blockedIps: string[];
-  blockedCountries: string[];
+  countries: CountryDraft;
   rateLimit: { requests: string; period: RatePeriod } | null;
-}
-
-export interface ProtectionContext {
-  /** Die Länder, die die GeoIP-Tabelle kennt. Leer heißt: keine Tabelle. */
-  countries: string[];
-  client: { ip: string; country: string | null };
 }
 
 export function protectionDraft(protection: AccessProtection): ProtectionDraft {
   return {
     // Eine leere Zeile am Ende, damit man tippen kann.
     blockedIps: protection.blockedIps.length > 0 ? [...protection.blockedIps] : [''],
-    blockedCountries: [...protection.blockedCountries],
+    countries: countryDraft(protection),
     rateLimit: protection.rateLimit
       ? { requests: String(protection.rateLimit.requests), period: protection.rateLimit.period }
       : null,
@@ -55,7 +51,7 @@ export function protectionDraft(protection: AccessProtection): ProtectionDraft {
 export function protectionPayload(draft: ProtectionDraft) {
   return {
     blockedIps: draft.blockedIps,
-    blockedCountries: draft.blockedCountries,
+    ...countryRule(draft.countries),
     rateLimit: draft.rateLimit
       ? { requests: Number(draft.rateLimit.requests.trim()), period: draft.rateLimit.period }
       : null,
@@ -76,8 +72,7 @@ export default function ProtectionSection({
   /** `null`: der Block steht von Hand geändert in der Datei. */
   value: ProtectionDraft | null;
   onChange: (next: ProtectionDraft) => void;
-  context: ProtectionContext | null;
-
+  context: CountryContext | null;
 }) {
   const { t, rich, locale } = useT();
 
@@ -94,13 +89,10 @@ export default function ProtectionSection({
     );
   }
 
-  const countries = context?.countries ?? [];
-  const available = countries.filter((code) => !value.blockedCountries.includes(code));
   const client = context?.client ?? null;
   const clientKnown = client && client.ip !== 'unknown';
 
   return (
-
     <div className="form-columns">
       <section className="form-section">
         <div className="form-section-head">
@@ -156,75 +148,15 @@ export default function ProtectionSection({
             {t('Adresse hinzufügen')}
           </button>
         </div>
-
-        <div className="form-section-head" style={{ marginTop: 8 }}>
-          <span className="form-section-icon">
-            <Globe2 size={17} />
-          </span>
-          <div>
-            <div className="form-section-title">
-              {value.blockedCountries.length > 0
-                ? t('Gesperrte Länder ({count})', { count: value.blockedCountries.length })
-                : t('Gesperrte Länder')}
-            </div>
-            <div className="form-section-sub">
-              {t('Besucher aus diesen Ländern bekommen 403.')}
-            </div>
-          </div>
-        </div>
-
-        {/* Chips, die umbrechen, statt einer Zeile je Land: mit zwanzig
-            Ländern wäre die Liste sonst länger als der Rest der Seite. */}
-        {value.blockedCountries.length === 0 ? (
-          <div className="form-list-empty">{t('Kein Land gesperrt.')}</div>
-        ) : (
-          <div className="entity-card-tags">
-            {[...value.blockedCountries]
-              .sort((a, b) => countryName(a, locale).localeCompare(countryName(b, locale), locale))
-              .map((code) => (
-              <span className="entity-card-tag strix-country-chip" key={code} data-tooltip={code}>
-                <CountryFlag code={code} />
-                <span>{countryName(code, locale)}</span>
-                <button
-                  type="button"
-                  className="strix-chip-remove"
-                  aria-label={t('{country} entfernen', { country: countryName(code, locale) })}
-                  onClick={() =>
-                    onChange({ ...value, blockedCountries: value.blockedCountries.filter((c) => c !== code) })
-                  }
-                >
-                  <X size={13} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-
-        {countries.length === 0 ? (
-          <div className="form-note">
-            <Info size={14} />
-            <span>{t('Ohne Länder-Tabelle lässt sich kein Land sperren. Holen lässt sie sich im Reiter „Herkunft von Adressen“.')}</span>
-          </div>
-        ) : (
-          <Select<string>
-            value={null}
-            onChange={(code) =>
-              onChange({ ...value, blockedCountries: [...value.blockedCountries, code].sort() })
-            }
-            options={available
-              .map((code) => ({
-                value: code,
-                label: countryName(code, locale),
-                hint: code,
-                icon: <CountryFlag code={code} />,
-              }))
-              .sort((a, b) => a.label.localeCompare(b.label, locale))}
-            placeholder={t('Land hinzufügen')}
-            searchable
-            searchPlaceholder={t('Land suchen')}
-          />
-        )}
       </section>
+
+      <CountryRulePick
+        value={value.countries}
+        onChange={(countries) => onChange({ ...value, countries })}
+        context={context}
+        text={t(value.countries.mode === 'allow' ? 'Besucher aus anderen Ländern bekommen 403.' : 'Besucher aus diesen Ländern bekommen 403.')}
+        note={t('Das gilt für jedes Ziel. Weitere Regeln stehen am Ziel.')}
+      />
 
       <section className="form-section">
         <div className="form-subsection-head">

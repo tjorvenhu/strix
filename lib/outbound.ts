@@ -5,11 +5,15 @@
  * nicht je Anfrage sagen. Vertraut wird den Stellen von Node, denen des Containers und den
  * hinterlegten Dateien (`*.pem`) in `trust`. Ein Proxy aus der Umgebung gilt.
  *
+ * `http://` geht nur, wo der Aufrufer es zulässt: ein acme-dns-Server im eigenen Netz hat oft kein
+ * Zertifikat.
+ *
  * Node folgt keiner Weiterleitung von selbst, und das bleibt so.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { Agent as PlainAgent, request as plainRequest } from 'node:http';
 import { Agent, request } from 'node:https';
 import { getCACertificates } from 'node:tls';
 
@@ -47,16 +51,17 @@ function trusted(dirs: readonly string[]): string[] {
 
 // `HTTPS_PROXY` und `NO_PROXY` gelten auch hier: in manchen Firmennetzen führt kein anderer Weg hinaus.
 const agent = new Agent({ proxyEnv: process.env });
+const plainAgent = new PlainAgent({ proxyEnv: process.env });
 
 export function outbound(url: string, { method, headers, body, trust, timeoutMs }: OutboundInit): Promise<OutboundResponse> {
   return new Promise((resolve, reject) => {
-    const { host } = new URL(url);
-    const req = request(
+    const { host, protocol } = new URL(url);
+    const plain = protocol === 'http:';
+    const req = (plain ? plainRequest : request)(
       url,
       {
         method,
-        agent,
-        ca: trusted(trust),
+        ...(plain ? { agent: plainAgent } : { agent, ca: trusted(trust) }),
         headers: { 'User-Agent': 'Strix', ...headers, ...(body === undefined ? {} : { 'Content-Length': Buffer.byteLength(body) }) },
       },
       (res) => {

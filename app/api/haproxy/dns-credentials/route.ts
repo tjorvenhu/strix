@@ -5,7 +5,9 @@ import { msg } from '@/lib/i18n';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { writeDnsCredentials } from '@/lib/haproxy/provision';
 import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
-import { findDnsProvider } from '@/lib/haproxy/dns-credentials';
+import { checkDnsAccess } from '@/lib/dns/access-check';
+import { findDnsProvider, validateDnsCredentials } from '@/lib/haproxy/dns-credentials';
+import { getT } from '@/lib/i18n/server';
 
 /**
  * Die DNS-Zugangsdaten einer Proxy-Maschine setzen oder entfernen.
@@ -49,6 +51,12 @@ export const PUT = onlyOnce(async (request: Request) => {
       values[field.name] = String(body.values?.[field.name] ?? '').trim();
     }
 
+    const invalid = validateDnsCredentials({ hook, values, remove: false });
+    if (invalid) throw new ApiError(invalid);
+    // Vor dem Ablegen: ein abgelehnter Zugang soll nichts überschreiben, das noch gilt.
+    const check = await checkDnsAccess(hook, values);
+    if (check.result === 'rejected') throw new ApiError(check.detail);
+
     const dnsHooks = await writeDnsCredentials(server, { hook, values, remove: false });
 
     await logAudit({
@@ -68,7 +76,9 @@ export const PUT = onlyOnce(async (request: Request) => {
       ip: getClientIP(request) ?? undefined,
     });
 
-    return ok({ dnsHooks });
+    // Der Anbieter war nicht zu fragen: gespeichert ist der Zugang trotzdem.
+    const { t } = await getT();
+    return ok({ dnsHooks, unchecked: check.result === 'unknown' ? t(check.detail) : null });
   } catch (err) {
     return handleError(err);
   }

@@ -201,6 +201,14 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       })),
     },
     {
+      name: 'strix_target_on_reserve',
+      help: 'One series per target whose regular servers are all down while a backup server answers. Absent otherwise.',
+      type: 'gauge',
+      samples: proxy.unhealthy
+        .filter((target) => target.onReserve)
+        .map((target) => ({ labels: { target: target.id, kind: target.kind }, value: 1 })),
+    },
+    {
       name: 'strix_certificates',
       help: 'Certificates Strix knows: issued through ACME or uploaded.',
       type: 'gauge',

@@ -27,27 +27,24 @@
 import { ApiError } from '../api';
 import { msg, translate, type Locale, type Message } from '../i18n';
 import {
-  decodeRecordId,
   hasValue,
   planCreate,
   planDelete,
   planUpdate,
-  rrsetName,
   rrsetToRecords,
   rrsetsToRecords,
   writeConflict,
-  writeValue,
   type HetznerRRSet,
-  type RecordKey,
   type RRSetStep,
   type ValueTarget,
 } from './hetzner-rrsets';
+import { DnsUnreachableError } from './errors';
+import { fetchProvider } from './http';
+import { decodeRecordId, rrsetName, writeValue, type RecordKey } from './rrsets';
 import type { DnsRecord } from './records';
 import type { DnsProvider, ProviderZone, RecordWrite, ZoneRef } from './provider';
 
 const API = 'https://api.hetzner.cloud/v1';
-
-const TIMEOUT_MS = 10_000;
 
 /** Mehr gibt die API je Seite nicht her. */
 const PER_PAGE = 50;
@@ -123,7 +120,7 @@ class PartialChangeError extends ApiError {
  * dem englischen Satz von Hetzner weiter: ihn zu verschlucken wäre schlimmer,
  * als ihn nicht übersetzt zu haben.
  */
-function failure(status: number, error: RawError | null): HetznerError {
+function failure(status: number, error: RawError | null): ApiError {
   const code = error?.code ?? null;
   const told = (message: Message, as = 502) => new HetznerError(message, as, code);
 
@@ -162,10 +159,13 @@ function failure(status: number, error: RawError | null): HetznerError {
     );
   }
   if (status === 429) {
-    return told(
-      msg('Hetzner nimmt von diesem Projekt gerade keine weiteren Anfragen an. Bitte in einer Minute noch einmal versuchen.')
+    return new DnsUnreachableError(
+      msg('Hetzner nimmt von diesem Projekt gerade keine weiteren Anfragen an. Bitte in einer Minute noch einmal versuchen.'),
+      502
     );
   }
+  // Eine Störung sagt nichts über den Token.
+  if (status >= 500) return new DnsUnreachableError(msg('Hetzner hat mit {status} geantwortet.', { status }), 502);
   return told(
     error?.message
       ? msg('Hetzner: {message}', { message: error.message })
@@ -174,28 +174,15 @@ function failure(status: number, error: RawError | null): HetznerError {
 }
 
 async function call<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-        ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...init.headers,
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      // Wie bei Cloudflare: ein zwischengespeicherter Bestand wäre die zweite
-      // Quelle, gegen die es hier keine Collection gibt.
-      cache: 'no-store',
-    });
-  } catch (err) {
-    const reason =
-      err instanceof Error && err.name === 'TimeoutError'
-        ? msg('Hetzner hat nicht rechtzeitig geantwortet.')
-        : msg('Hetzner ist nicht erreichbar.');
-    throw new ApiError(reason, 502);
-  }
+  const response = await fetchProvider('Hetzner', `${API}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+      ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...init.headers,
+    },
+  });
 
   let body: (T & { error?: RawError }) | null = null;
   try {

@@ -5,17 +5,21 @@ import { msg } from '@/lib/i18n';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { localServer } from '@/lib/helpers';
 import { probeProxy, writeDnsCredentials } from '@/lib/haproxy/provision';
+import { checkDnsAccess } from '@/lib/dns/access-check';
+import { viewDelegationById } from '@/lib/dns/delegation-actions';
+import { DELEGATION_HOOK } from '@/lib/dns/delegation-rules';
+import { getLocale } from '@/lib/i18n/server';
 import { findDnsProvider, validateDnsCredentials, zoneAccess } from '@/lib/haproxy/dns-credentials';
 import { readSetupView } from '@/lib/setup';
-import { checkDnsToken } from '@/lib/setup/token-check';
 import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store';
 
 /**
  * Die Einrichtung: der DNS-Anbieter.
  *
- * Vier Antworten. Zugangsdaten eintragen (`hook`, `values`), einen schon
- * eingerichteten Hook übernehmen (`keep`), einen eigenen DNS-Server nennen
- * (`manual`), oder den Schritt überspringen (`skip`, aus der Zeit vor
+ * Fünf Antworten. Zugangsdaten eintragen (`hook`, `values`), einen schon
+ * eingerichteten Hook übernehmen (`keep`), einen CNAME-Weg nehmen, der eben unter
+ * `/api/dns/delegations` entstand (`delegation`: seine Kennung), einen eigenen
+ * DNS-Server nennen (`manual`), oder den Schritt überspringen (`skip`, aus der Zeit vor
  * `manual`; nur eine öffentliche Installation darf es).
  *
  * „Eigener DNS-Server" heißt: Strix richtet bei keinem Anbieter etwas ein und
@@ -26,9 +30,7 @@ import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store
  * (`writeDnsCredentials`): der Token geht nach `account.conf`. Über Erfolg
  * entscheidet der Rückabgleich: welche Anbieter danach vollständig eingetragen sind.
  *
- * Kann der Anbieter auch Zonen verwalten (`zoneAccess`: der Token, bei
- * RFC 2136 und Infoblox die Zugangsdaten), hält der Assistent den Zugang
- * verschlüsselt, bis die Einrichtung zu Ende ist: mit der Domain aus dem nächsten Schritt
+ * Den Zugang (`zoneAccess`) hält der Assistent verschlüsselt, bis die Einrichtung zu Ende ist: mit der Domain aus dem nächsten Schritt
  * richtet er die Zone unter „DNS" ein und setzt auf Wunsch den Eintrag der
  * Oberfläche. Im Protokoll steht er nie.
  */
@@ -43,6 +45,7 @@ export async function PUT(request: Request) {
       keep?: unknown;
       skip?: unknown;
       manual?: unknown;
+      delegation?: unknown;
     }>(request);
 
     const state = await getSetupState();
@@ -79,6 +82,16 @@ export async function PUT(request: Request) {
       return ok({ setup: await readSetupView(), tokenCheck: null });
     }
 
+    if (typeof body.delegation === 'string') {
+      // Dieselbe Prüfung wie hinter dem Knopf: ohne den Eintrag scheiterte erst das Ausführen.
+      const view = await viewDelegationById(body.delegation, await getLocale());
+      if (view.state !== 'ok' && view.state !== 'unknown') throw new ApiError(view.message, 409);
+      await updateSetupState({ dns: 'configured', dnsHook: DELEGATION_HOOK });
+      await setDnsAccess(null);
+      await audit(`DNS-Anbieter: CNAME-Eintrag für ${view.domain}`);
+      return ok({ setup: await readSetupView(), tokenCheck: null });
+    }
+
     const server = localServer();
 
     if (typeof body.keep === 'string') {
@@ -106,7 +119,7 @@ export async function PUT(request: Request) {
     if (invalid) throw new ApiError(invalid);
 
     // Vor dem Ablegen: ein abgelehnter Token soll nichts hinterlassen.
-    const tokenCheck = await checkDnsToken(hook, values);
+    const tokenCheck = await checkDnsAccess(hook, values);
     if (tokenCheck.result === 'rejected') throw new ApiError(tokenCheck.detail);
 
     const dnsHooks = await writeDnsCredentials(server, { hook, values, remove: false });
@@ -121,7 +134,7 @@ export async function PUT(request: Request) {
 
     await updateSetupState({ dns: 'configured', dnsHook: hook });
     const apiToken = zoneAccess(provider, values);
-    await setDnsAccess(apiToken ? { hook, token: apiToken } : null);
+    await setDnsAccess({ hook, token: apiToken });
     await logAudit({
       userId: session.userId,
       userEmail: session.email,

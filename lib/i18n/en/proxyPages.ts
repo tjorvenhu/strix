@@ -241,7 +241,6 @@ export const proxyPages: Dictionary = {
   '{min} bis {max} Sekunden': '{min} to {max} seconds',
   'Gespeichert. Die Wartezeit gilt für Zertifikate, die ab jetzt ausgestellt werden.':
     'Saved. The wait applies to certificates issued from now on.',
-  'Token beim Anbieter anlegen': 'Create a token at the provider',
 
   // API (`api/page.tsx`)
   'Einträge, gefiltert über ?scope= ?domain=': 'entries, filtered by ?scope= ?domain=',
@@ -521,12 +520,8 @@ export const proxyPages: Dictionary = {
     'Blocked addresses',
   'IPs oder Netze, die kein Ziel erreichen.':
     'IPs or networks that reach no target.',
-  'Gesperrte Länder':
-    'Blocked countries',
   'Besucher aus diesen Ländern bekommen 403.':
     'Visitors from these countries get 403.',
-  'Kein Land gesperrt.':
-    'No country blocked.',
   'Land hinzufügen':
     'Add country',
   'Land suchen':
@@ -550,7 +545,6 @@ export const proxyPages: Dictionary = {
   'Gilt für alle Websites. Sich selbst können Sie nicht aussperren.':
     'Applies to every website. You cannot lock yourself out.',
   '{country} entfernen': 'Remove {country}',
-  'Gesperrte Länder ({count})': 'Blocked countries ({count})',
   'DNS-Zugangsdaten': 'DNS credentials',
   'Änderungen speichern': 'Save changes',
   'Ungespeicherte Änderungen': 'Unsaved changes',

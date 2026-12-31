@@ -4,11 +4,11 @@ import { generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { dnsAccess, dnsSolver, parseTsigKey, zoneFor } from '@/lib/acme/dns-challenge';
+import { dnsAccess, dnsSolver, parseTsigKey } from '@/lib/acme/dns-challenge';
 import { createCsr } from '@/lib/acme/csr';
 import { tsigKeyFile } from '@/lib/dns/access';
 import { cloudflare } from '@/lib/dns/cloudflare';
-import { credentialLines, DNS_PROVIDERS } from '@/lib/haproxy/dns-credentials';
+import { credentialLines, DNS_PROVIDERS, findDnsProvider, zoneAccess } from '@/lib/haproxy/dns-credentials';
 
 /**
  * Was Strix zu Zertifikaten liest und schreibt. Das Format stammt von acme.sh: eine Installation
@@ -112,13 +112,13 @@ describe('Der TXT-Eintrag eines abgebrochenen Versuchs', () => {
     vi.spyOn(cloudflare, 'listZones').mockResolvedValue([zone]);
     vi.spyOn(cloudflare, 'createRecord').mockRejectedValue(new Error('steht dort bereits'));
     const list = vi.spyOn(cloudflare, 'listRecords').mockResolvedValue([left]);
-    const solver = dnsSolver(access, 0, () => undefined);
+    const solver = dnsSolver({ access, wait: 0, log: () => undefined });
     await solver.present([proof]);
     await solver.cleanup([proof]);
     expect(remove.mock.calls.map((call) => call[2])).toEqual([left]);
 
     list.mockResolvedValue([{ ...(left as object), content: '"fremd"' } as never]);
-    await expect(dnsSolver(access, 0, () => undefined).present([proof])).rejects.toThrow('steht dort bereits');
+    await expect(dnsSolver({ access, wait: 0, log: () => undefined }).present([proof])).rejects.toThrow('steht dort bereits');
     vi.restoreAllMocks();
   });
 });
@@ -158,6 +158,14 @@ describe('DNS-Zugänge', () => {
     dns_hetznercloud: { HETZNER_TOKEN: 'hetzner-token' },
     dns_nsupdate: { NSUPDATE_SERVER: 'ns1.example.org', NSUPDATE_SERVER_PORT: '', TSIG_NAME: 'strix', TSIG_ALGORITHM: 'hmac-sha512', TSIG_SECRET: 'c2VjcmV0LXNlY3JldC1zZWNyZXQ=' },
     dns_infoblox: { Infoblox_Server: 'grid.example.org', Infoblox_User: 'strix', Infoblox_Password: 'a:b!c', Infoblox_View: '', Infoblox_WAPI: '2.12', Infoblox_CA: '' },
+    dns_ionos: { IONOS_PREFIX: 'prefix', IONOS_SECRET: 'geheim' },
+    dns_netcup: { NC_CID: '12345', NC_Apikey: 'key', NC_Apipw: 'pa"ss$1' },
+    dns_inwx: { INWX_User: 'strix', INWX_Password: 'pa&ss|1', INWX_Shared_Secret: '' },
+    dns_desec: { DEDYN_TOKEN: 'desec-token' },
+    dns_ovh: { OVH_END_POINT: '', OVH_AK: 'ak', OVH_AS: 'as', OVH_CK: 'ck' },
+    dns_aws: { AWS_ACCESS_KEY_ID: 'AKIDEXAMPLE', AWS_SECRET_ACCESS_KEY: 'a/b+c=' },
+    dns_azure: { AZUREDNS_SUBSCRIPTIONID: 'sub', AZUREDNS_TENANTID: 'tenant', AZUREDNS_APPID: 'app', AZUREDNS_CLIENTSECRET: 'x~y.z' },
+    dns_dgon: { DO_API_KEY: 'do-token' },
   };
 
   it('liest von jedem Anbieter zurück, was das Formular ablegt', () => {
@@ -166,23 +174,20 @@ describe('DNS-Zugänge', () => {
       const key = tsigKeyFile({ keyName: 'strix', algorithm: 'hmac-sha512', secret: values.dns_nsupdate.TSIG_SECRET });
       const access = dnsAccess(hook, conf(lines), (file) => (file.endsWith('.key') ? key : null));
       expect(access, hook).not.toBeNull();
+      // Unter „DNS“ und für Zertifikate ist es derselbe Text: damit öffnet derselbe Anbieter.
+      if (hook !== 'dns_nsupdate' && hook !== 'dns_infoblox') {
+        expect(access!.token, hook).toBe(zoneAccess(findDnsProvider(hook)!, values[hook]));
+      }
       expect(dnsAccess(hook, conf([]), () => null), `${hook} ohne Angaben`).toBeNull();
       if (hook === 'dns_infoblox') expect(JSON.parse(access!.token)).toMatchObject({ username: 'strix', password: 'a:b!c', wapiVersion: '2.12', view: 'default' });
       if (hook === 'dns_nsupdate') expect(JSON.parse(access!.token)).toMatchObject({ server: 'ns1.example.org', port: 53, algorithm: 'hmac-sha512' });
     }
-    expect(dnsAccess('dns_ovh', conf(["SAVED_OVH='x'"]), () => null)).toBeNull();
+    expect(dnsAccess('dns_gandi', conf(["SAVED_GANDI='x'"]), () => null)).toBeNull();
   });
 
   it('versteht eine Schlüsseldatei nur ganz', () => {
     expect(parseTsigKey('key "k" { algorithm hmac-sha256; secret "YWJj"; };')).toEqual({ keyName: 'k', algorithm: 'hmac-sha256', secret: 'YWJj' });
     expect(parseTsigKey('key "k" { secret "YWJj"; };')).toBeNull();
-  });
-
-  it('findet die engste Zone', () => {
-    const zones = ['example.org', 'sub.example.org', 'ample.org'].map((name) => ({ id: name, name }));
-    expect(zoneFor(zones, 'a.sub.example.org')?.name).toBe('sub.example.org');
-    expect(zoneFor(zones, 'example.org')?.name).toBe('example.org');
-    expect(zoneFor(zones, 'fremd.example')).toBeNull();
   });
 });
 

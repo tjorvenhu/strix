@@ -61,6 +61,16 @@ export type NotificationEvent =
       downSince: string | null;
     }
   | {
+      /** Alle gewöhnlichen Ziele eines Eintrags stehen, die Reserve ist eingesprungen. */
+      type: 'backend_on_reserve';
+      kind: TargetKind;
+      id: string;
+      addresses: string[];
+      /** Die Ziele, die nicht antworten. */
+      targets: string[];
+      since: string;
+    }
+  | {
       type: 'haproxy_down';
       container: string;
       /** `false`: es gibt den Container nicht. */
@@ -171,6 +181,11 @@ export const NOTIFICATION_EVENT_GROUPS: NotificationEventGroup[] = [
         description: msgid('Ein Eintrag, dessen Ausfall gemeldet wurde, antwortet wieder.'),
       },
       {
+        type: 'backend_on_reserve',
+        label: msgid('Reserve eingesprungen'),
+        description: msgid('Bei zwei Prüfungen in Folge antwortet nur noch die Reserve.'),
+      },
+      {
         type: 'run_failed',
         label: msgid('Vorgang gescheitert'),
         description: msgid('Ein Vorgang am Reverse-Proxy endet mit einem Fehler.'),
@@ -240,6 +255,7 @@ export function eventSubject(event: NotificationEvent): string {
       return 'authorities';
     case 'backend_down':
     case 'backend_recovered':
+    case 'backend_on_reserve':
       return `${event.kind}:${event.id}`;
     case 'haproxy_down':
       return event.container;

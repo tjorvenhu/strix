@@ -19,7 +19,8 @@ import { join } from 'node:path';
 import { addService, replaceService, parseHaproxyConfig, toCreateInput, type CreateServiceInput } from '../lib/haproxy/config';
 import { lockPages } from '../lib/haproxy/lock-page';
 import { portalMapFile, renderPortalMap } from '../lib/haproxy/portal';
-import { DEFAULT_USER_HEADERS, renderUserMap, USER_MAP_FILE, userMapUpdate, type Person } from '../lib/haproxy/user-headers';
+import { DEFAULT_USER_HEADERS, renderUserMap, USER_MAP_FILE, type Person } from '../lib/haproxy/user-headers';
+import { replaceMap } from '../lib/haproxy/stats-socket';
 import { ACCESS_COOKIE, forwardedPeople, sealedText, syncAccess } from '../lib/haproxy/user-lock';
 import { bundledVersion } from '../lib/updates/bundle';
 
@@ -227,9 +228,7 @@ async function verify(version: string) {
     const crowd = new Map<string, Person>([...PEOPLE, ['ada', { name: 'Ada Neu', email: 'neu@example.org', groups: [] }]]);
     for (let i = 0; i < 400; i++) crowd.set(`konto${i}`, { name: `Jürgen Größe ${i}`, email: `konto${i}@example.org`, groups: ['Ärzte', 'Technik'] });
     const content = renderUserMap(crowd);
-    const next = Number(/version created: (\d+)/.exec(ask(`prepare map ${USER_MAP_FILE}`))?.[1]);
-    const answers = userMapUpdate(next, content).map((command) => ask(command).trim());
-    check('HAProxy nimmt die neue Liste an', answers.every((answer) => answer === ''), answers.join(' | '));
+    check('HAProxy nimmt die neue Liste an', await replaceMap(async (command) => ask(command), USER_MAP_FILE, content), '');
     const loaded = ask(`show map ${USER_MAP_FILE}`).split('\n').filter((line) => line.startsWith('0x')).map((line) => `${line.slice(line.indexOf(' ') + 1)}\n`).sort().join('');
     check('und führt danach genau diese', loaded === content, `${loaded.length} statt ${content.length}`);
     check('der neue Name gilt sofort', same(identity(await http1('app.test', '/', [cookie('app')])), ['remote-user: neu@example.org', 'remote-email: neu@example.org', 'remote-name: Ada Neu']));

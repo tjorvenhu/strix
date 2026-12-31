@@ -145,6 +145,10 @@ export const tls: Record<string, string> = {
 
   'Unter {host} ist die Oberfläche von Strix erreichbar ({url}). Diese Domain lässt sich nicht durchreichen.':
     'The Strix interface is reached at {host} ({url}). This domain cannot be passed through.',
+  'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Sie versteht das PROXY-Protokoll nicht.':
+    'The Strix interface is reached through this target ({url}). It does not understand the PROXY protocol.',
+  'Eine Zeile vor dem Ziel antwortet selbst. Das Client-Zertifikat prüft HAProxy erst danach: diese Antwort bekommt auch, wer keines hat.':
+    'A line in front of the target answers by itself. HAProxy checks the client certificate only afterwards: visitors without one get this answer too.',
 
   // Import und Übernahme
   'Die Ports dieses Frontends verlangen Client-Zertifikate auf verschiedene Weise. Strix kennt eine je Ziel.':

@@ -169,13 +169,3 @@ export function renderUserMap(people: ReadonlyMap<string, Person>): string {
     .sort()
     .join('');
 }
-
-/** Die Kommandos, die eine Liste im laufenden HAProxy austauschen: angelegt neben der gültigen, dann in einem Schritt getauscht. */
-export function userMapUpdate(version: number, content: string, size = 12_000): string[] {
-  const parts: string[] = [];
-  for (const line of content.split('\n').filter(Boolean)) {
-    if (parts.length === 0 || parts[parts.length - 1].length + line.length > size) parts.push('');
-    parts[parts.length - 1] += `${line}\n`;
-  }
-  return [...parts.map((part) => `add map @${version} ${USER_MAP_FILE} <<\n${part}`), `commit map @${version} ${USER_MAP_FILE}`];
-}

@@ -1,14 +1,16 @@
 import Image from 'next/image';
-import { Network, ServerCog, type LucideIcon } from 'lucide-react';
+import { AtSign, KeyRound, Network, ServerCog, type LucideIcon } from 'lucide-react';
 import { dnsProviderInfo } from '@/lib/dns/provider-info';
 import type { DnsProviderId } from '@/lib/dns/zones';
 
 /**
  * Anbieter ohne eigenes Zeichen: ein Nameserver, den man selbst betreibt, hat
- * keins, und das von Infoblox liegt hier nicht. Sie bekommen ein Symbol in der
- * Akzentfarbe, wie die Karte „Eigener DNS-Server" im Assistenten.
+ * keins, und die von INWX, deSEC und Infoblox liegen hier nicht. Sie bekommen ein Symbol in der
+ * Akzentfarbe.
  */
 const ICONS: Partial<Record<DnsProviderId, LucideIcon>> = {
+  inwx: AtSign,
+  desec: KeyRound,
   rfc2136: ServerCog,
   infoblox: Network,
 };

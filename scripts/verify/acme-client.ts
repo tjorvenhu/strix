@@ -1,6 +1,6 @@
 /**
  * Läuft im Container von `scripts/verify-acme.ts`: dieselben Funktionen, mit denen Strix
- * Zertifikate ausstellt, gegen Pebble und BIND. Gibt je Prüfung eine Zeile JSON aus.
+ * Zertifikate ausstellt, gegen Pebble, BIND und acme-dns. Gibt je Prüfung eine Zeile JSON aus.
  */
 
 import { X509Certificate, createPrivateKey } from 'node:crypto';
@@ -8,6 +8,10 @@ import { connect, createServer } from 'node:net';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configuredHooks, issueCertificate, listCertificates, registerAcmeAccount, forgetCertificate } from '../../lib/acme';
+import { packAccess } from '../../lib/dns/access';
+import { connectZone } from '../../lib/dns/connect';
+import { createDelegation, listDelegations } from '../../lib/dns/delegation-actions';
+import { ensureDatabase } from '../../lib/setup-db';
 import { accountDir, certificateBundle, ensureHome, parseConf, patchConf, renewalDue, writePrivate, ACME_HOME } from '../../lib/acme/store';
 
 const SERVER = 'https://pebble:14000/dir';
@@ -65,12 +69,61 @@ async function first() {
   const dns = await failure(issueCertificate({ domains: ['*.example.test', 'example.test'], server: SERVER, hook: 'dns_nsupdate', wait: 2 }, log));
   report('DNS-01 stellt Wildcard und Domain zugleich aus', dns === '' && leafOf('*.example.test').subjectAltName === 'DNS:*.example.test, DNS:example.test', dns);
   report('Server, Anbieter und Wartezeit sind gemerkt', JSON.stringify([certOf('*.example.test')?.server, certOf('*.example.test')?.hook, certOf('*.example.test')?.wait]) === JSON.stringify([SERVER, 'dns_nsupdate', 2]));
-  const unknown = await failure(issueCertificate({ domains: ['a.example.test'], server: SERVER, hook: 'dns_ovh', wait: null }, log));
-  report('ein unbekannter DNS-Anbieter wird beim Namen genannt', /ovh wird nicht mehr unterstützt/.test(unknown), unknown);
+  const unknown = await failure(issueCertificate({ domains: ['a.example.test'], server: SERVER, hook: 'dns_gandi', wait: null }, log));
+  report('ein unbekannter DNS-Anbieter wird beim Namen genannt', /gandi wird nicht mehr unterstützt/.test(unknown), unknown);
 
   forgetCertificate('rsa.example.test', '2048');
   report('ein vergessenes Zertifikat ist weg', certOf('rsa.example.test') === null);
   bridge.close();
+}
+
+const ACTOR = { userId: 'verify', userEmail: 'verify' };
+const issueNames = (name: string) => leafOf(name).subjectAltName;
+
+/** Ein CNAME in eine Zone, die Strix ändern darf, und die Anmeldung bei acme-dns. */
+async function delegate() {
+  await ensureDatabase();
+  await connectZone({
+    provider: 'rfc2136',
+    domain: 'example.test',
+    token: packAccess({ server: 'bind', port: 53, keyName: 'strix-key', algorithm: 'hmac-sha256', secret: keySecret }),
+  });
+  const zone = await createDelegation({ domain: 'fremd.test', zone: 'example.test' }, ACTOR, 'de');
+  report('der CNAME in die angebundene Zone wird gefunden', zone.state === 'ok', zone.message);
+
+  const lines: string[] = [];
+  const issue = (domains: string[], hook = 'dns_delegation') =>
+    failure(issueCertificate({ domains, server: SERVER, hook, wait: 2 }, (line) => lines.push(line)));
+  const first = await issue(['*.fremd.test', 'fremd.test']);
+  report('darüber entsteht ein Zertifikat für Domain und Wildcard', first === '' && issueNames('*.fremd.test') === 'DNS:*.fremd.test, DNS:fremd.test', first);
+  report('die TXT-Einträge standen am Ziel des CNAMEs', lines.some((line) => line.endsWith('unter _acme-challenge.fremd.test.example.test')), lines.join(' | '));
+
+  const { domains, server, hook, wait } = certOf('*.fremd.test')!;
+  const again = await failure(issueCertificate({ domains, server, hook, wait }, () => undefined));
+  report('die Erneuerung nimmt denselben Weg', again === '' && hook === 'dns_delegation', `${hook} ${again}`);
+
+  const mixed = await issue(['fremd.test', 'rsa.example.test'], 'dns_nsupdate');
+  report('in einem Zertifikat gehen CNAME und eigener Zugang nebeneinander', mixed === '', mixed);
+
+  const none = await issue(['leer.test']);
+  report('ohne CNAME-Weg nennt der Antrag die Domain', /^leer\.test: Dafür ist kein CNAME-Weg/.test(none), none);
+
+  const acmeDns = await createDelegation({ domain: 'andere.test', server: 'http://acme-dns' }, ACTOR, 'de');
+  report('acme-dns vergibt ein Ziel', acmeDns.record.value.endsWith('.auth.dienst.test'), acmeDns.record.value);
+  report('und die Prüfung sagt, dass der Eintrag noch fehlt', acmeDns.state === 'missing', `${acmeDns.state}: ${acmeDns.message}`);
+  const early = await issue(['andere.test']);
+  report('vorher scheitert der Antrag mit demselben Satz', early === acmeDns.message, early);
+  console.log(JSON.stringify({ target: acmeDns.record.value }));
+}
+
+/** Der CNAME zu acme-dns steht jetzt. */
+async function delegated() {
+  const view = (await listDelegations('de')).find((entry) => entry.domain === 'andere.test')!;
+  report('der CNAME zu acme-dns wird gefunden', view.state === 'ok', `${view.state}: ${view.message}`);
+  for (const step of ['stellt Domain und Wildcard zugleich aus', 'erneuert sie']) {
+    const result = await failure(issueCertificate({ domains: ['andere.test', '*.andere.test'], server: SERVER, hook: 'dns_delegation', wait: null }, () => undefined));
+    report(`über acme-dns ${step}`, result === '' && issueNames('andere.test') === 'DNS:andere.test, DNS:*.andere.test', result);
+  }
 }
 
 /** Pebble wurde neu gestartet und kennt das Konto nicht mehr. */
@@ -89,7 +142,7 @@ async function binding() {
   report('mit dem richtigen nimmt er das Konto an', right.ok, JSON.stringify(right));
 }
 
-const phases: Record<string, () => Promise<unknown>> = { first, second, binding };
+const phases: Record<string, () => Promise<unknown>> = { first, delegate, delegated, second, binding };
 writeFileSync('/tmp/phase', phase);
 phases[phase]().then(() => process.exit(0), (err: unknown) => {
   report(`Durchlauf ${phase}`, false, err instanceof Error ? (err.stack ?? err.message) : String(err));

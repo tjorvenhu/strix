@@ -20,6 +20,7 @@ import {
   STREAM_PORT_MAX,
   STREAM_PORT_MIN,
   TLS_PORT,
+  isOpenToAll,
   validateNewStream,
   validateStreamInput,
   type CreateStreamInput,
@@ -27,14 +28,21 @@ import {
   type StreamBalance,
 } from '@/lib/haproxy/streams';
 import type { SendProxy } from '@/lib/haproxy/send-proxy';
+import { hasSubjects, type Subjects } from '@/lib/haproxy/subjects';
 import { useT } from '@/lib/i18n/react';
 import { firstSelectable, type ProxyRow } from './types';
 import GroupPick from './GroupPick';
+import PortalAddresses from './PortalAddresses';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import PassthroughSection from './PassthroughSection';
 import SendProxyPick from './SendProxyPick';
+import CountryRulePick, { useCountryContext } from './CountryRulePick';
+import { countryDraft, countryRule } from './countryDraft';
+import ReserveFields, { splitReserves, type ReserveRow } from './ReserveFields';
 import { msg, msgid } from '@/lib/i18n';
 import { Overlay } from '@/ui/tool/Overlay';
+
+const NOBODY_CHOSEN = msg('Wählen Sie aus, wessen angemeldete Adressen durchkommen.');
 
 /**
  * Anlegen und Bearbeiten einer TCP-Weiterleitung.
@@ -172,15 +180,19 @@ export default function StreamFormModal({
   const serverId = edit?.proxy.$id ?? usable[0]?.$id ?? '';
   const [name, setName] = useState(edit?.stream.name ?? '');
   const [port, setPort] = useState(edit?.stream.port ? String(edit.stream.port) : '');
+  const { regular, reserves: knownReserves } = splitReserves(source?.servers ?? []);
   const [servers, setServers] = useState<ServerRow[]>(
-    source && source.servers.length > 0
-      ? source.servers.map((s) => ({
+    regular.length > 0
+      ? regular.map((s) => ({
           name: s.name,
           target: s.target,
           weight: s.weight === null ? '' : String(s.weight),
         }))
       : [{ ...EMPTY_SERVER }]
   );
+  const [reserves, setReserves] = useState<ReserveRow[]>(knownReserves.map(({ name: known, target }) => ({ name: known, target })));
+  const [countries, setCountries] = useState(countryDraft(source));
+  const countryChoice = useCountryContext(countries.mode !== 'all');
   const [balance, setBalance] = useState<StreamBalance | null>(source?.balance ?? null);
   /** Vorbelegt an: eine Verbindungsprobe ist bei TCP das Einzige, was sich
    *  überhaupt prüfen lässt, und ohne sie weiß HAProxy von einem toten Ziel
@@ -189,6 +201,7 @@ export default function StreamFormModal({
   const [allowedSources, setAllowedSources] = useState<string[]>(
     source?.allowedSources ?? []
   );
+  const [portal, setPortal] = useState<Subjects | null>(source?.portal ?? null);
 
   /** Die Gruppe der Oberfläche steht nicht zur Wahl, außer der Eintrag liegt
    *  schon darin (`refuseSurfaceScopeEntry`, dieselbe Regel wie die Route). */
@@ -223,17 +236,22 @@ export default function StreamFormModal({
         // `weight`-Angabe in einer Zeile, in der sie nichts bedeutet.
         weight: balancing ? readWeight(s.weight) : null,
       }))
+      .concat(reserves.map((row) => ({ name: row.name, target: row.target.trim(), weight: null, backup: true })))
       .filter((s) => s.target),
     balance: balancing ? balance : null,
     check,
     // Die Liste hält eine leere Zeile bereit, damit man tippen kann, ohne
     // vorher auf „hinzufügen" zu drücken. Sie ist keine Adresse.
     allowedSources: allowedSources.map((s) => s.trim()).filter(Boolean),
+    portal,
+    ...countryRule(countries),
   };
-  // Dieselbe Funktion, die die Route aufruft.
+  // Dieselbe Funktion, die die Route aufruft. Eingeschaltet und niemand gewählt sagt der Dialog selbst.
   const inputError =
     passthrough && input.domains?.length === 0
       ? msg('Mindestens eine Domain wird benötigt.')
+      : portal && !hasSubjects(portal)
+      ? NOBODY_CHOSEN
       : editingId
         ? validateStreamInput(input)
         : validateNewStream(input);
@@ -540,7 +558,7 @@ export default function StreamFormModal({
                     </span>
                     <div>
                       <div className="form-section-title">{t('Erreichbar von')}</div>
-                      <div className="form-section-sub">{t('Leer heißt: von jeder Adresse im Internet.')}</div>
+                      <div className="form-section-sub">{t(portal ? 'Von diesen Adressen, und von angemeldeten.' : 'Leer heißt: von jeder Adresse im Internet.')}</div>
                     </div>
                   </div>
 
@@ -553,7 +571,9 @@ export default function StreamFormModal({
                     emptyHint={t('Einzelne Adressen oder Netze wie 10.0.0.0/8, je Feld eine Angabe.')}
                   />
 
-                  {passthrough ? null : input.allowedSources.length === 0 ? (
+                  <PortalAddresses value={portal} onChange={setPortal} proxy={proxies.find((p) => p.$id === serverId) ?? null} />
+
+                  {passthrough ? null : isOpenToAll(input) ? (
                     <div className="alert alert-warning">
                       <ShieldAlert size={16} />
                       <span>
@@ -576,6 +596,17 @@ export default function StreamFormModal({
               </div>
 
               <div className="form-col">
+                {tab === 'zugriff' && (
+                  <CountryRulePick
+                    value={countries}
+                    onChange={setCountries}
+                    context={countryChoice.context}
+                    failed={countryChoice.failed}
+                    onRetry={countryChoice.retry}
+                    text={t(countries.mode === 'allow' ? 'Verbindungen aus anderen Ländern werden abgewiesen.' : 'Verbindungen aus diesen Ländern werden abgewiesen.')}
+                    note={input.allowedSources.length > 0 ? t('Gilt zusätzlich zur Liste der Adressen.') : undefined}
+                  />
+                )}
                 {/* ── Wohin ── */}
                 {tab === 'ziel' && (
 <section className="form-section">
@@ -670,6 +701,23 @@ export default function StreamFormModal({
                       )}
                     </span>
                   )}
+
+                  <ReserveFields
+                    value={reserves}
+                    onChange={setReserves}
+                    field={(target, onTarget, label) => (
+                      <input
+                        className="form-input"
+                        value={target}
+                        onChange={(e) => onTarget(e.target.value)}
+                        placeholder="10.10.0.51:5432"
+                        aria-label={label}
+                        autoComplete="off"
+                      />
+                    )}
+                    checked={check}
+                    onCheck={() => setCheck(true)}
+                  />
 
                   <div className="form-subsection">
                     {balancing && (

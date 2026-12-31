@@ -41,8 +41,11 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { Locale } from '../i18n';
 import type { HaproxyActor } from '../haproxy/runner';
 import { HAPROXY_BALANCE, isBackendTls } from '../haproxy/config';
+import { CUSTOM_LINES_MAX } from '../haproxy/custom-lines';
 import { LOCK_PATHS_MAX } from '../haproxy/lock-exceptions';
 import { STREAM_BALANCE, STREAM_NAME_MAX } from '../haproxy/streams';
+import { createPortal, portalNames, portalOverview, removeGrants, removePortal, updatePortal } from '../portal/actions';
+import { PORTAL_MINUTES } from '../portal/rules';
 import {
   RUN_ACTIONS,
   RUN_STATUSES,
@@ -58,6 +61,7 @@ import {
   getStream,
   listCertificates,
   listProxies,
+  previewServiceRun,
   listRuns,
   listServices,
   listStreams,
@@ -69,6 +73,9 @@ import {
 } from '../haproxy/api-actions';
 import { systemOverview } from '../system/overview';
 import { readStatsOverview } from '../haproxy/stats-overview';
+import { createDelegation, listDelegations, removeDelegation, viewDelegationById } from '../dns/delegation-actions';
+import { PUBLIC_ACME_DNS } from '../dns/delegation-rules';
+import { DNS_PROVIDER_INFOS } from '../dns/provider-info';
 import { checkZones } from '../dns/zone-check';
 import { UPDATE_COMPONENTS, checkUpdatesNow, getUpdateRun, startComponentUpdate, updatesOverview } from '../updates/actions';
 import { backupOverview, changeBackupSettings, getBackupRun, startBackupRun } from '../backup/actions';
@@ -194,6 +201,43 @@ const serverEntry = z.object({
       'Share relative to the other servers, 0 to 256. Omit or null: no weight line, HAProxy default applies (NOT 1). ' +
         '0 drains a server without dropping its sticky sessions.'
     ),
+  backup: z
+    .boolean()
+    .optional()
+    .describe(
+      'true: reserve server, used only while no other server answers (with several, the first that answers). ' +
+        'Needs healthcheck (targets) or check (TCP forwards), at least one server without backup, and no weight. Default false.'
+    ),
+});
+
+const rewrite = z
+  .object({
+    from: z.string().describe('Path prefix the visitor calls, e.g. "/app". "/" means every path.'),
+    to: z.string().describe('Prefix the upstream gets instead, e.g. "/shop". "/" removes the prefix.'),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    'Rewrites the start of the path on the way to the upstream: {"from":"/app","to":"/"} turns /app/x into /x and /app into /. ' +
+      'Matches whole path segments only (/apple stays). Locks, open and denied paths and path rules still see the path the visitor called. ' +
+      'Responses are not changed: redirects, cookies and links created by the app keep the path it knows. Omit or null: no rewriting.'
+  );
+
+/** Die beiden Listen, am Ziel, an einer Weiterleitung und für alle dieselben. */
+const countryFields = (scope: string) => ({
+  blockedCountries: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe(`Countries whose visitors are rejected ${scope}, ISO 3166 alpha-2 codes like ["RU", "CN"]. Replaces the list. Addresses without a known country pass.`),
+  allowedCountries: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe(
+      `Only visitors from these countries get through ${scope}. Not together with blockedCountries: sending one non-empty list replaces the other. ` +
+        'Private addresses (LAN, VPN) always pass, public addresses without a known country do not. [] turns it off.'
+    ),
 });
 
 /** Dieselbe Allow-Liste wie `validateCreateInput`; das Schema sagt es nur früher. */
@@ -238,8 +282,8 @@ const routeEntry = z.object({
     .array(z.string())
     .describe('Path prefixes starting with "/", no spaces, each path only once across all rules, e.g. ["/terminal"].'),
   servers: z
-    .array(serverEntry.omit({ weight: true }))
-    .describe('Upstreams for these paths. No weight: a path rule separates traffic, it does not balance it.'),
+    .array(serverEntry.omit({ weight: true, backup: true }))
+    .describe('Upstreams for these paths. No weight and no reserve: a path rule separates traffic, it does not balance it.'),
   check: z
     .boolean()
     .optional()
@@ -251,6 +295,7 @@ const routeEntry = z.object({
     'Own setting per rule, not inherited from the target (see backendVerifyHost of the target).'
   ),
   sendProxy,
+  rewrite: rewrite.describe('Own setting per rule, not inherited from the target (see rewrite of the target), e.g. {"from":"/terminal","to":"/"}.'),
 });
 
 const headerRule = z.object({
@@ -259,6 +304,24 @@ const headerRule = z.object({
 });
 
 /** Die Felder eines Ziels, wie `POST /services` sie nimmt (docs/reverse-proxy-api.md). */
+/** Angemeldete Adressen, an Zielen und an TCP-Weiterleitungen. */
+const portalFields = {
+  portalUsers: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe(
+      'Strix accounts (email address or account ID) whose signed-in addresses get through, in addition to fixed IPs and to any other lock. ' +
+        'They sign in at the captive portal (get_portal); the whole internet connection they come from is let through, so the service must keep its own login. ' +
+        'Closed for everyone while nobody is signed in or no portal is set up. [] or null removes them.'
+    ),
+  portalGroups: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe('Like portalUsers, for the members of these Strix user groups (name or ID).'),
+};
+
 const serviceFields = {
   scope: z
     .string()
@@ -301,12 +364,12 @@ const serviceFields = {
     .optional()
     .describe(
       'Domains of this target that are locked: open only to allowedIps (HTTP 403 for everyone else), to lockUsers after signing in, ' +
-        'or with lockPassword. Name one of the three.'
+        'to portalUsers from their signed-in addresses, or with lockPassword. Name at least one of them.'
     ),
   allowedIps: z
     .array(z.string())
     .optional()
-    .describe('IPs or CIDR ranges that may reach lockedDomains, for this target only. Needed unless lockPassword or lockUsers is set.'),
+    .describe('IPs or CIDR ranges that may reach lockedDomains, for this target only. Needed unless lockPassword, lockUsers or portalUsers is set.'),
   lockPassword: z
     .string()
     .optional()
@@ -353,6 +416,26 @@ const serviceFields = {
       'Paths of lockedDomains that always return 403, even after signing in or from allowedIps, except for bypassIps. Same notation as openPaths, wins over openPaths. ' +
         '"/admin/*" includes /admin itself and any upper/lower case. As soon as one is set, requests with ".." or broken encoding get 403 too. ' +
         'Works with every lock type, not on the surface target. [] or null removes them.'
+    ),
+  ...portalFields,
+  customBackend: z
+    .array(z.string())
+    .max(CUSTOM_LINES_MAX)
+    .nullable()
+    .optional()
+    .describe(
+      'Raw HAProxy directives for the backend of this target, one per entry, for what no other field covers, e.g. ["timeout server 5m"]. ' +
+        'No sections, servers, mode, bind, Lua, environment variables or names Strix uses itself. Needs a key with full access. ' +
+        'Try them with preview_service first. [] or null removes them.'
+    ),
+  customFrontend: z
+    .array(z.string())
+    .max(CUSTOM_LINES_MAX)
+    .nullable()
+    .optional()
+    .describe(
+      'Raw http-request rules that run after the lock of this target, e.g. ["http-request deny if { path_beg /old }"]. ' +
+        'Strix limits every rule to the domains of this target. They cannot change the Host. Needs a key with full access.'
     ),
   responseHeaders: z
     .array(headerRule)
@@ -420,7 +503,31 @@ const serviceFields = {
   healthcheck: z
     .boolean()
     .optional()
-    .describe('HTTP health check against domains[0]. Default false. Ignored when domains[0] is a wildcard or redirect is set.'),
+    .describe('HTTP health check against domains[0]. Default false. Ignored when redirect is set, or when domains[0] is a wildcard and healthcheckHost is missing.'),
+  healthcheckPath: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Path the health check calls, as the upstream knows it (rewrite does not apply), e.g. "/health". Default "/".'),
+  healthcheckHost: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Host header of the health check, e.g. "app.example.com" or "localhost:8080". Omit or null: domains[0]. Required for a check when domains[0] is a wildcard.'),
+  healthcheckStatus: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Status codes that count as healthy, codes and ranges with commas, e.g. "200-399,401". Default "200-499": only 5xx or no answer takes the server out.'),
+  compression: z
+    .boolean()
+    .optional()
+    .describe(
+      'HAProxy compresses text responses (HTML, CSS, JavaScript, JSON, SVG) for browsers that accept gzip. Responses that are already compressed, images, server-sent events and WebSocket stay untouched. ' +
+        'Costs CPU, and should stay off where a page shows secrets next to visitor input (BREACH). Default false. Ignored with redirect.'
+    ),
+  rewrite,
+  ...countryFields('at this target, in addition to any lock (openPaths and bypassIps do not lift it)'),
   backendTls,
   backendVerifyHost,
   dnsDomains: z
@@ -471,8 +578,11 @@ const streamFields = {
     .array(z.string())
     .optional()
     .describe(
-      'IPs or CIDR ranges allowed to connect, e.g. ["10.0.0.0/8"]. EMPTY, OR OMITTED ON CREATE, MEANS: REACHABLE FROM EVERYWHERE.'
+      'IPs or CIDR ranges allowed to connect, e.g. ["10.0.0.0/8"]. ' +
+        'EMPTY, OR OMITTED ON CREATE, MEANS: REACHABLE FROM EVERYWHERE, unless portalUsers or portalGroups is set.'
     ),
+  ...portalFields,
+  ...countryFields('at this port, in addition to allowedSources'),
 };
 
 /** Dieselben Felder beim Ändern: keines ist Pflicht, was fehlt, bleibt (`lib/haproxy/patch.ts`). */
@@ -550,7 +660,8 @@ export const TOOLS: ToolDefinition[] = [
       'Lists the reverse proxy targets (HTTP services: domains -> upstream servers). ' +
       'Filter by scope or by exact domain (no substring match: "example.com" does not match "app.example.com"). ' +
       'Always check "unreachable" before concluding from an empty list: it means the configuration could not be read. ' +
-      'Each target carries editable/removable/surface flags and health (up, down, partial, unknown).',
+      'Each target carries editable/removable/surface flags and health (up, down, partial, unknown). ' +
+      'onReserve=true: no regular server answers and a backup server has taken over.',
     input: {
       scope: z.string().optional().describe('Only targets in this scope, e.g. "KUNDEN".'),
       domain: z.string().optional().describe('Only targets serving exactly this domain, e.g. "shop.example.com".'),
@@ -618,6 +729,22 @@ export const TOOLS: ToolDefinition[] = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     run: async ({ id, newId, ...rest }, ctx) =>
       started(await updateServiceRun(id, { ...rest, id: newId ?? '' }, ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'preview_service',
+    title: 'Preview custom lines',
+    description:
+      'Checks customBackend and customFrontend with HAProxy without changing anything, together with the other fields you send. ' +
+      'problems name the field (area) and the entry (line, from 0) HAProxy rejects, other is anything it rejects elsewhere, ' +
+      'warnings say what could get around a lock, diff is the change to haproxy.cfg (null while something is wrong).',
+    input: { id: z.string().optional().describe('Target ID to preview a change. Omit it for a new target.'), ...servicePatch },
+    // Ändert nichts und ist trotzdem kein Lesen: was HAProxy beanstandet, kann Zeilen fremder Dateien nennen.
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async ({ id, ...rest }, ctx) => {
+      const { problems, warnings, ...preview } = await previewServiceRun(id ?? null, rest, false);
+      return { ...preview, problems: problems.map((entry) => ({ ...entry, text: ctx.t(entry.text) })), warnings: warnings.map((entry) => ctx.t(entry)) };
+    },
   }),
 
   defineTool({
@@ -715,7 +842,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Update TCP forward',
     description:
       'Changes a TCP forward. ' + PATCH_RULE +
-      'allowedSources: [] makes the port reachable from everywhere. ' +
+      'allowedSources: [] makes the port reachable from everywhere, unless portalUsers or portalGroups is set. ' +
       'Side effects: rewrites haproxy.cfg and reloads HAProxy; open connections may drop. Returns { runId }; poll get_run.',
     input: {
       id: z.string().describe('CURRENT forward ID.'),
@@ -737,6 +864,69 @@ export const TOOLS: ToolDefinition[] = [
     input: { id: z.string().describe('Forward ID.') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     run: async (args, ctx) => started(await deleteStreamRun(args.id, {}, ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'get_portal',
+    area: 'proxy',
+    title: 'Captive portal',
+    description:
+      'The captive portal: a public page where people sign in with their Strix account, after which the public IP they come from is let through for a limited time. ' +
+      'page: null until it is set up, paused: switched off. minutes: how long an address stays open after the page was last seen. ' +
+      'entries: targets and TCP forwards that let signed-in addresses through (portalUsers, portalGroups); only=true means nobody gets in without the portal. ' +
+      'grants: who is let through right now, from which addresses (IPv6 as /64) and until when, on this node only. ' +
+      'dns: whether both IPv4 and IPv6 addresses are captured; state "missing" lists the DNS records that are needed.',
+    input: { dns: z.boolean().optional().describe('Also look up the DNS names for IPv4 and IPv6. Takes a few seconds. Default false.') },
+    annotations: { ...READ_ONLY, openWorldHint: true },
+    run: async (args) => {
+      const portal = await portalOverview();
+      return args.dns && portal.page ? { ...portal, dns: await portalNames() } : portal;
+    },
+  }),
+
+  defineTool({
+    name: 'set_portal',
+    area: 'proxy',
+    title: 'Set up or change the captive portal',
+    description:
+      'Creates the captive portal when there is none (domain required), otherwise changes what you send. ' +
+      'Creating works like create_service: certificate, haproxy.cfg, reload, and with dnsDomains="auto" the DNS record. ' +
+      'If the server has IPv4 and IPv6, Strix adds two names for them afterwards. ' +
+      'on=false ends every grant at once; entries that rely on the portal alone are then closed for everyone. See get_portal entries first. ' +
+      'Returns { runId } (null when nothing in haproxy.cfg changed); poll get_run.',
+    input: {
+      domain: z.string().optional().describe('Public domain of the page, e.g. "vpn.example.org". Its record must point straight at this server, not through a CDN.'),
+      minutes: z.union(PORTAL_MINUTES.map((value) => z.literal(value))).optional().describe('Default 60.'),
+      on: z.boolean().optional().describe('Only for an existing portal.'),
+      dnsDomains: serviceFields.dnsDomains,
+      dnsHook: serviceFields.dnsHook,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    run: async (args, ctx) => started((await portalOverview()).page ? await updatePortal(args, ctx.actor) : await createPortal(args, ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'delete_portal',
+    area: 'proxy',
+    title: 'Remove the captive portal',
+    description:
+      'Removes the portal page with its certificate and the DNS records Strix created for it. Every grant ends. ' +
+      'Entries that rely on the portal alone stay closed for everyone. Returns { runId }; poll get_run.',
+    input: {},
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    run: async (_args, ctx) => started(await removePortal(ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'delete_portal_grants',
+    area: 'proxy',
+    title: 'End captive portal grants',
+    description:
+      'Ends one grant or all of them. Takes effect at once without a reload, and cuts open TCP connections that were only allowed through it. ' +
+      'The person can sign in again: block or change the account to prevent that.',
+    input: { id: z.string().optional().describe('Grant ID from get_portal. Omit it to end all grants.') },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    run: (args, ctx) => removeGrants(args.id ?? null, ctx.actor),
   }),
 
   defineTool({
@@ -770,7 +960,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Returns what belongs to HAProxy as a whole: the global HTTPS lines (e.g. HSTS), the access protection and the shield. ' +
       'Who may reach a locked target is set on the target (allowedIps of get_service). ' +
-      'protection holds blocked IPs/networks, blocked countries (ISO codes) and the rate limit per address; null means the block was edited by hand and is read-only. ' +
+      'protection holds blocked IPs/networks, blocked or exclusively allowed countries (ISO codes) and the rate limit per address; null means the block was edited by hand and is read-only. ' +
       'shield holds the built-in rules (attack patterns, suspicious behaviour, public blocklists, bot check).',
     input: {},
     annotations: READ_ONLY,
@@ -783,7 +973,8 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Partial update of the global settings: only the fields you send change. ' +
 
-      'blockedIps, blockedCountries and rateLimit set the access protection for every service, without exceptions. ' +
+      'blockedIps, blockedCountries, allowedCountries and rateLimit set the access protection for every service, without exceptions. ' +
+      'Certificate validation under /.well-known/acme-challenge/ always passes the country rules. ' +
       'Side effects: rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run. Example: {"addBlockedIps":["203.0.113.7"]}.',
     input: {
 
@@ -805,12 +996,15 @@ export const TOOLS: ToolDefinition[] = [
       blockedIps: z.array(z.string()).optional().describe('Replace the list of blocked IPs or CIDR ranges (403 for every service).'),
       addBlockedIps: z.array(z.string()).optional().describe('Block these IPs or CIDR ranges in addition.'),
       removeBlockedIps: z.array(z.string()).optional().describe('Unblock these entries of blockedIps.'),
-      addBlockedCountries: z.array(z.string()).optional().describe('Block these countries in addition.'),
-      removeBlockedCountries: z.array(z.string()).optional().describe('Unblock these countries.'),
-      blockedCountries: z
+      addBlockedCountries: z
         .array(z.string())
         .optional()
-        .describe('Replace the blocked countries, ISO 3166 alpha-2 codes like ["RU", "CN"]. Needs the GeoIP table.'),
+        .describe('Block these countries in addition. While allowedCountries is set: take them off that list.'),
+      removeBlockedCountries: z
+        .array(z.string())
+        .optional()
+        .describe('Unblock these countries. While allowedCountries is set: add them to that list.'),
+      ...countryFields('at every service'),
       rateLimit: z
         .object({
           requests: z.number().int().describe('More requests than this per period and address get 429 (10 to 100000).'),
@@ -961,12 +1155,64 @@ export const TOOLS: ToolDefinition[] = [
     area: 'proxy',
     title: 'List DNS zones',
     description:
-      'DNS zones connected to Strix (Cloudflare, Hetzner, an own nameserver via RFC 2136, or Infoblox) and whether their access works right now; asks the provider live. ' +
+      `DNS zones connected to Strix (${DNS_PROVIDER_INFOS.map((info) => info.label).join(', ')}) and whether their access works right now; asks the provider live. ` +
       'Domains inside these zones can get DNS records automatically (dnsDomains on create_service). ' +
       'Connecting a zone needs a provider token and is only possible in the Strix web interface.',
     input: {},
     annotations: { ...READ_ONLY, idempotentHint: true, openWorldHint: true },
     run: (_args, ctx) => checkZones(ctx.locale),
+  }),
+
+  defineTool({
+    name: 'list_dns_delegations',
+    area: 'proxy',
+    title: 'List CNAME delegations for certificates',
+    description:
+      'Domains whose certificates are validated through a CNAME instead of access to their DNS provider. Each entry has the record a human ' +
+      'creates once at the provider (record.name, record.value) and its state right now, asked live: ok, missing, wrong (points elsewhere), ' +
+      'blocked (a TXT record is in the way), target (record fine, target unusable) or unknown, with a message saying what to do. ' +
+      'An entry covers the domain and the wildcard directly below it. While at least one exists, get_proxy lists "dns_delegation" in dnsHooks; ' +
+      'it is used automatically for covered domains.',
+    input: {},
+    annotations: { ...READ_ONLY, idempotentHint: true, openWorldHint: true },
+    run: (_args, ctx) => listDelegations(ctx.locale),
+  }),
+
+  defineTool({
+    name: 'check_dns_delegation',
+    area: 'proxy',
+    title: 'Check CNAME delegation',
+    description: 'Checks one delegation (id from list_dns_delegations): whether the CNAME exists and leads to its target. Strix runs the same check before every certificate request.',
+    input: { id: z.string().describe('ID from list_dns_delegations.') },
+    annotations: { ...READ_ONLY, idempotentHint: true, openWorldHint: true },
+    run: (args, ctx) => viewDelegationById(args.id, ctx.locale),
+  }),
+
+  defineTool({
+    name: 'create_dns_delegation',
+    title: 'Set up CNAME delegation',
+    description:
+      'Prepares certificates for a domain whose DNS provider Strix has no access to. Pass exactly one of zone (a zone from list_dns_zones that will hold ' +
+      'the TXT records) or server (URL of an acme-dns server). Returns the CNAME record: tell the user to create it at the DNS provider of the domain, then use ' +
+      'check_dns_delegation. Nothing changes at the provider by itself. Whoever runs the acme-dns server could have certificates issued for the domain: ' +
+      `use the public one (${PUBLIC_ACME_DNS}) only if the user agrees to that.`,
+    input: {
+      domain: z.string().describe('Domain, e.g. "example.org". Also covers "*.example.org", not "app.example.org".'),
+      zone: z.string().optional().describe('Name of a connected zone, e.g. "example.net".'),
+      server: z.string().optional().describe('acme-dns server, e.g. "https://auth.example.net".'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: (args, ctx) => createDelegation(args, auditActor(ctx.actor), ctx.locale),
+  }),
+
+  defineTool({
+    name: 'delete_dns_delegation',
+    title: 'Remove CNAME delegation',
+    description:
+      'Removes a delegation (id from list_dns_delegations). Certificates validated through it can no longer be renewed. The CNAME at the provider stays until someone removes it there.',
+    input: { id: z.string().describe('ID from list_dns_delegations.') },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    run: (args, ctx) => removeDelegation(args.id, auditActor(ctx.actor)),
   }),
 
   /* ── Updates ── */

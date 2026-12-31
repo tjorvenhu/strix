@@ -75,7 +75,8 @@ describe('jede Route sagt, welches Recht sie verlangt', () => {
       .filter((file) => !/requireServiceToken|require(Verified)?Session\(request\)/.test(readFileSync(file, 'utf8')))
       .map((file) => `/${relative('app', dirname(file)).replaceAll('\\', '/')}`);
     expect(open.sort()).toEqual([
-      '/api/access/login', '/api/access/logout', '/api/access/return',
+      '/api/access/login', '/api/access/logout',
+      '/api/access/portal', '/api/access/portal/address', '/api/access/portal/state', '/api/access/return',
       '/api/auth/2fa/validate', '/api/auth/forgot-password', '/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/auth/oidc/callback', '/api/auth/oidc/start', '/api/auth/options',
       '/api/auth/passkey/login/options', '/api/auth/passkey/login/verify', '/api/auth/reset-password',
       '/api/branding/favicon', '/api/branding/logo/[slot]', '/api/health', '/api/setup', '/api/sync/node',
@@ -103,9 +104,10 @@ describe('jede Route sagt, welches Recht sie verlangt', () => {
       Object.values(methods).some((need) => allows('proxy', need)) ? [route.replace('/api/internal/', '')] : []
     );
     expect(open).toEqual([
-      '/api/mcp', 'haproxy/proxies', 'haproxy/services', 'haproxy/services/[id]', 'haproxy/streams', 'haproxy/streams/[id]', 'haproxy/scopes',
+      '/api/mcp', 'haproxy/proxies', 'haproxy/services', 'haproxy/services/[id]', 'haproxy/streams', 'haproxy/streams/[id]',
+      'haproxy/portal', 'haproxy/portal/names', 'haproxy/portal/grants', 'haproxy/scopes',
       'haproxy/runs', 'haproxy/runs/[id]', 'haproxy/certificates', 'haproxy/certificates/issue', 'haproxy/certificate-authorities',
-      'haproxy/target-check', 'dns/zones',
+      'haproxy/target-check', 'dns/zones', 'dns/delegations', 'dns/delegations/[id]',
     ]);
   });
 });

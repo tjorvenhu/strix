@@ -187,12 +187,16 @@ Alle unter `/api/internal/haproxy/`.
 | `GET /proxies` | das eine HAProxy: Gruppen, DNS-Hooks, `acmeReady` |
 | `GET /services` | Einträge, gefiltert über `?scope=` `?domain=` |
 | `POST /services` | anlegen → `{ runId, serviceId }` |
+| `POST /services/preview` | eigene Zeilen prüfen, ohne etwas zu ändern. Nur mit „Alles“ |
 | `GET /services/<id>` | ein Eintrag, mit `editable` / `removable` / `health` |
 | `PATCH /services/<id>` | ändern → `{ runId }` |
 | `DELETE /services/<id>` | entfernen → `{ runId }` |
 | `GET /streams` | TCP-Weiterleitungen; mit `?port=` stattdessen: ist der Port frei |
 | `POST /streams` | anlegen → `{ runId, streamId }` |
 | `GET`/`PATCH`/`DELETE /streams/<id>` | einzeln lesen, ändern, entfernen |
+| `GET`/`POST`/`PATCH`/`DELETE /portal` | das Captive Portal: Stand mit Freischaltungen, einrichten, ändern, entfernen |
+| `GET`/`POST /portal/names` | die Namen der Portalseite für IPv4 und IPv6: nachsehen, einrichten |
+| `DELETE /portal/grants` | eine Freischaltung beenden (`{ "id": … }`), ohne `id` alle |
 | `GET /runs` | die Historie, gefiltert über `?serviceId=` `?mine=true` |
 | `GET /runs/<id>` | Stand des Vorgangs: `status`, `phase`, `steps` |
 | `GET /versions` | gespeicherte Fassungen von `haproxy.cfg` |
@@ -222,7 +226,7 @@ type Proxy = {
   host: string;            // "127.0.0.1"
   version: string | null;  // null heißt unbekannt, nicht "nicht installiert"
   acmeReady: boolean;      // false → Anlegen mit Domain scheitert
-  dnsHooks: string[];      // eingerichtete DNS-Anbieter für Zertifikate, z. B. ["dns_cf"]
+  dnsHooks: string[];      // eingerichtete DNS-Anbieter für Zertifikate, z. B. ["dns_cf"], dazu "dns_delegation", sobald es einen CNAME-Weg gibt
   scopes: {
     name: string;          // so heißt sie im Aufruf: "KUNDEN"
     slug: string;          // Adressteil in der Oberfläche
@@ -264,13 +268,16 @@ type Service = {
   openPaths: string[];                      // Ausnahmen von der Sperre: für jeden offen
   bypassIps: string[];                      // Adressen, die immer durchkommen
   deniedPaths: string[];                    // immer 403, außer für bypassIps
+  portalUsers: string[];                    // Konten, deren angemeldete Adressen durchkommen
+  portalGroups: string[];                   // ebenso Benutzergruppen
+  portalPage: boolean;                      // die Seite des Captive Portals selbst
   // Unter welchen Namen das Ziel den angemeldeten Benutzer bekommt. null: gar nicht.
   userHeaders: { user: string | null; email: string | null; name: string | null; groups: string | null } | null;
   lockMode: "ip" | "password" | "users" | null;   // wie sie gesperrt sind; null ohne gesperrte Domain
   // `weight: null` heißt: es steht KEINE weight-Angabe in der Zeile, es gilt
   // HAProxys Vorgabe. Nicht 1 — wer null als 1 zurückschickt, schreibt eine
   // Zahl in jede Zeile, in der vorher keine stand.
-  servers: { name: string; target: string; check: boolean; weight: number | null }[];
+  servers: { name: string; target: string; check: boolean; weight: number | null; backup: boolean }[];   // backup: Reserve
   // Gesetzt: die Domains werden weitergeleitet statt bedient. Dann sind
   // `servers`, `routes` und die Header leer, `tunnel` und `healthcheck` false.
   redirect: { to: string; keepPath: boolean; permanent: boolean } | null;
@@ -283,6 +290,7 @@ type Service = {
     backendTls: 'off' | 'insecure' | 'verify' | `ca:${string}`;   // eigen je Regel, siehe unten
     backendVerifyHost: string | null;                              // eigen je Regel, siehe unten
     sendProxy: 'v1' | 'v2' | null;                                 // eigen je Regel
+    rewrite: { from: string; to: string } | null;                  // eigen je Regel, siehe unten
   }[];
   // Das Verteilverfahren. null heißt: keine balance-Zeile, es gilt der
   // defaults-Block der Konfiguration — nicht "roundrobin".
@@ -296,7 +304,14 @@ type Service = {
   botCheck: boolean;           // neue Besucher lösen zuerst eine Aufgabe (docs/schutzregeln.md)
   guardExempt: boolean;        // Fehler dieses Ziels zählen nicht als auffälliges Verhalten
   paused: boolean;             // Besucher sehen die Wartungsseite (503) statt des Ziels
+  compression: boolean;        // HAProxy packt Textantworten
+  rewrite: { from: string; to: string } | null;   // der Anfang des Pfads, den das Ziel bekommt
+  blockedCountries: string[];  // ISO-Codes, 403 an diesem Ziel
+  allowedCountries: string[];  // gesetzt: nur von dort. Nie neben blockedCountries
   healthcheck: boolean;
+  healthcheckPath: string;     // "/", wenn nichts anderes eingestellt ist
+  healthcheckHost: string | null;   // null: domains[0]
+  healthcheckStatus: string;   // "200-499", wenn nichts anderes eingestellt ist
   // Wie HAProxy die Ziele anspricht: HTTP, HTTPS ohne Prüfung des Zertifikats,
   // HTTPS mit Prüfung gegen die CAs des Systems oder gegen eine hinterlegte
   // Zertifizierungsstelle ("ca:intern-root", Namen aus /certificate-authorities).
@@ -318,6 +333,7 @@ type Service = {
   lockedBy: string[];
   extras: string[];            // Zeilen, die dieser Weg nicht abbilden kann
   health: 'up' | 'down' | 'partial' | 'unknown';
+  onReserve: boolean;          // kein gewöhnliches Ziel antwortet, die Reserve ist eingesprungen
 };
 
 // data: {
@@ -350,6 +366,8 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "openPaths": [],                    // optional, nur mit lockedDomains: "/health", "/api/*"
   "bypassIps": [],                    // optional, ebenso: IPs und Netze, die immer durchkommen
   "deniedPaths": [],                  // optional, ebenso: immer 403, außer für bypassIps
+  "portalUsers": [],                  // optional, ebenso: angemeldete Adressen dieser Konten
+  "portalGroups": [],                 // optional, ebenso: und dieser Benutzergruppen
   "userHeaders": null,                // optional, nur mit lockUsers/lockGroups: true oder eigene Namen
   "lockPassword": "…",                // optional: sperrt mit Passwort statt auf Adressen
   "responseHeaders": [{ "name": "X-Frame-Options", "value": "SAMEORIGIN" }],   // optional
@@ -358,7 +376,13 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "botCheck": false,                  // optional: neue Besucher lösen zuerst eine Aufgabe
   "guardExempt": false,               // optional: Fehler dieses Ziels sperren niemanden
   "paused": false,                    // optional: Wartungsseite statt des Ziels, nicht bei der Oberfläche von Strix
+  "compression": false,               // optional: Textantworten packen
+  "rewrite": null,                    // optional: { "from": "/app", "to": "/" }
+  "blockedCountries": [],             // optional: Besucher von dort bekommen 403
+  "allowedCountries": [],             // optional, statt blockedCountries: nur Besucher von dort
   "healthcheck": true,
+  "healthcheckPath": "/health",       // optional, sonst "/"
+  "healthcheckStatus": "200-399",     // optional, sonst "200-499"
   "backendTls": "off",                // optional: "insecure", "verify" oder "ca:<name>", wenn das Ziel HTTPS spricht
   "backendVerifyHost": null,          // optional: Name im Zertifikat des Ziels, wenn es nicht die Domain nennt
   "dnsDomains": "auto",               // optional
@@ -456,8 +480,9 @@ Domains, die aus der Liste fallen, verlieren ihren DNS-Eintrag — aber nur, wen
 Strix ihn selbst gesetzt hat.
 
 Bei `surface: true` muss die Domain aus der Adresse von Strix in `domains`
-bleiben (oder von einer Wildcard darin getroffen werden), sonst `409`. Alles
-andere an dem Eintrag lässt sich ändern.
+bleiben (oder von einer Wildcard darin getroffen werden), sonst `409`. Ebenso
+abgelehnt werden dort `rewrite`, eigene Angaben zum Healthcheck und eine
+Länderregel, die den Aufrufer selbst träfe. Alles andere an dem Eintrag lässt sich ändern.
 
 ### `DELETE /services/<id>`
 
@@ -510,14 +535,20 @@ type Stream = {
   port: number | null;         // null: keine lesbare bind-Zeile, dann editable: false
   domains: string[];           // gesetzt: TLS dieser Domains wird auf Port 443 durchgereicht
   sendProxy: 'v1' | 'v2' | null;   // PROXY-Protokoll zum Ziel
-  servers: { name: string; target: string; check: boolean; weight: number | null }[];
+  servers: { name: string; target: string; check: boolean; weight: number | null; backup: boolean }[];
   balance: 'roundrobin' | 'leastconn' | 'source' | 'random' | null;
   check: boolean;              // TCP-Verbindungsprobe auf den Zielen
-  allowedSources: string[];    // LEER HEISST: von überall erreichbar
+  allowedSources: string[];    // feste Adressen
+  portalUsers: string[];       // Konten, deren angemeldete Adressen den Port erreichen
+  portalGroups: string[];      // ebenso Benutzergruppen
+  blockedCountries: string[];  // wie beim Ziel, zusätzlich zu allowedSources
+  allowedCountries: string[];
+  openToAll: boolean;          // weder Adressen noch erlaubte Länder: von überall erreichbar
   editable: boolean;
   removable: boolean;
   extras: string[];
   health: 'up' | 'down' | 'partial' | 'unknown';
+  onReserve: boolean;          // kein gewöhnliches Ziel antwortet, die Reserve ist eingesprungen
 };
 
 // data: { streams: Stream[]; unreachable: […] }
@@ -534,7 +565,9 @@ POST /streams
   "servers": [{ "name": "db1", "target": "10.0.0.50:5432", "weight": null }],
   "balance": null,                  // optional; "uri" gibt es hier nicht
   "check": true,
-  "allowedSources": ["10.0.0.0/8"]  // optional — leer heißt von überall
+  "allowedSources": ["10.0.0.0/8"], // optional — leer heißt von überall
+  "portalUsers": [],                // optional — dann heißt eine leere Liste oben nicht „von überall“
+  "allowedCountries": ["DE"]        // optional, oder blockedCountries
 }
 → data: { runId: string; serverId: string; streamId: string }
 ```
@@ -570,7 +603,7 @@ POST /streams
 HAProxy liest nur den Namen aus dem Aufbau der Verbindung (SNI), das Zertifikat liegt am Ziel. `port` darf fehlen
 oder `443` sein. Ohne `id` heißt der Eintrag `tls_mail_example_org`, eine eigene muss mit `tls_` beginnen. Eine Domain,
 die schon ein anderes Ziel bedient, ergibt `409`. Sperren, Länder, Schutzregeln und Ratenbegrenzung greifen an diesen
-Domains nicht, nur `allowedSources`. Aus einer Portweiterleitung wird durch `PATCH` kein durchgereichtes TLS und
+Domains nicht, nur was am Eintrag selbst steht (`allowedSources`, angemeldete Adressen, seine Länder). Aus einer Portweiterleitung wird durch `PATCH` kein durchgereichtes TLS und
 umgekehrt.
 
 **`sendProxy`** (`"v1"`, `"v2"` oder `null`) schickt dem Ziel die Adresse des Absenders über das PROXY-Protokoll. Das
@@ -595,6 +628,23 @@ weggelassenes Feld, und wer nur ein Ziel änderte, machte nebenbei eine Datenban
 `DELETE` braucht keinen Rumpf (`serverId` ist weglassbar). Kein `removeDns` — es
 gibt keinen Eintrag, der dazugehören könnte. Der Port nimmt danach keine
 Verbindungen mehr an, und was gerade darüber läuft, bricht ab.
+
+### `/portal`
+
+`GET` liefert `{ page, minutes, entries, grants }`. `page` ist `null`, solange nichts eingerichtet ist, und
+trägt `paused: true`, wenn das Portal aus ist. `entries` sind die Ziele und Weiterleitungen mit angemeldeten
+Adressen, `only: true` heißt: ohne Portal ist der Eintrag für alle zu. `grants` nennt je Anmeldung die
+Adressen mit ihrem Ende, nur auf diesem Knoten.
+
+```jsonc
+// POST: einrichten. domain ist Pflicht, der Rest wie beim Anlegen eines Ziels.
+{ "domain": "vpn.example.org", "minutes": 60, "dnsDomains": ["vpn.example.org"] }
+// PATCH: ändern. on: false beendet alle Freischaltungen sofort.
+{ "on": true, "minutes": 120 }
+```
+
+`minutes` ist 15, 30, 60, 120, 240, 480, 720 oder 1440. Die Antwort trägt `runId`, bei `PATCH` `null`, wenn
+sich an `haproxy.cfg` nichts ändert.
 
 ### `GET /runs`, `GET /runs/<runId>`
 
@@ -722,6 +772,7 @@ type Settings = {
   protection: {                 // null: der Block # Zugriffsschutz ist von Hand geändert
     blockedIps: string[];       // 403 für jeden Dienst
     blockedCountries: string[]; // ISO-Codes, 403 für jeden Dienst
+    allowedCountries: string[]; // gesetzt: nur von dort, nie neben blockedCountries
     rateLimit: { requests: number; period: '10s' | '1m' | '10m' } | null;
   } | null;
   shield: {                     // null: der Block # Schutzregeln ist von Hand geändert
@@ -758,6 +809,7 @@ PATCH { "shield": { "addFreePaths": ["/api/webhook"] } }   // ausnehmen, ebenso 
 
 PATCH { "httpsLines": ["option forwardfor", …] }
 PATCH { "blockedCountries": ["RU", "CN"] }    // die ganze Liste ersetzen
+PATCH { "allowedCountries": ["AT", "CH", "DE"] }   // nur diese zulassen, blockedCountries fällt weg
 PATCH { "blockedIps": ["203.0.113.0/24"] }
 PATCH { "rateLimit": { "requests": 300, "period": "10s" } }
 PATCH { "rateLimit": null }                   // abschalten
@@ -767,9 +819,10 @@ PATCH { "shield": { "lists": ["spamhaus"] } } // die ganze Liste ersetzen
 → data: { runId, serverId, protection }
 ```
 
-Ein Land, das die GeoIP-Tabelle nicht kennt, wird mit `400` abgelehnt. Anders
-als in der Oberfläche prüft die Route nicht, ob der Aufrufer sich selbst
-aussperrt. Was die Sperren in `haproxy.cfg` schreiben, steht in
+Ein Land, das die GeoIP-Tabelle nicht kennt, wird mit `400` abgelehnt. Eine Sperre,
+die den Aufrufer selbst träfe, mit `409`. Solange `allowedCountries` gesetzt ist, meinen
+`addBlockedCountries` und `removeBlockedCountries` diese Liste: sperren nimmt ein Land heraus,
+zulassen nimmt es auf. Was die Sperren in `haproxy.cfg` schreiben, steht in
 `docs/reverse-proxy.md`, „Der Zugriffsschutz".
 
 **`proxyProtocolFrom` kann Verbindungen kappen.** Von eingetragenen Adressen verlangt HAProxy das PROXY-Protokoll
@@ -901,7 +954,8 @@ Einstellungen). Sie hinterlegen einen Token für DNS-01, eine Einrichtung, die m
 einmal macht, und zwar für einen ganzen Anbieter: je Anbieter gibt es genau
 einen Zugang, ein zweiter überschreibt den ersten. Ein Aufruf, der das nebenbei
 tut, nähme dem ersten Zertifikat bei der nächsten Erneuerung den richtigen
-Token weg, und auffallen würde es zwei Monate später.
+Token weg, und auffallen würde es zwei Monate später. Ohne ein Geheimnis im Aufruf geht der
+Weg über einen CNAME (`POST /dns/delegations`).
 
 ## Die Felder eines Eintrags
 
@@ -914,6 +968,7 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `domains` | Mindestens eine, kleingeschrieben, keine Dubletten. **`domains[0]` ist die Hauptdomain**: nach ihr heißt die PEM-Datei, und sie geht als Host-Header in den Healthcheck. Wildcards werden `*.kunde.example` geschrieben — ein Stern woanders ist ein Tippfehler und wird abgelehnt. |
 | `servers` | Mindestens eins, außer bei einer Weiterleitung. `target` ist `host:port`, Port 1–65535. `name` darf leer sein, dann heißen sie `server1`, `server2`, … Mehr als eins ist Lastverteilung. |
 | `servers[].weight` | Der Anteil eines Ziels im Verhältnis zu den anderen, 0 bis 256. **Fehlt oder `null` heißt: es wird keine `weight`-Angabe geschrieben** und HAProxys Vorgabe gilt (alle gleich) — nicht 1. **`0`** nimmt ein Ziel aus der Verteilung, ohne seine gebundenen Sitzungen abzuwerfen: der Weg, einen Server in Ruhe herauszunehmen. Es gibt sie **nur am Backend des Dienstes**, nicht an den Zielen einer Pfad-Regel: die verteilt nichts, sie trennt. |
+| `servers[].backup` | `true`: eine Reserve. Sie bekommt erst dann etwas, wenn kein anderes Ziel antwortet, bei mehreren die erste, die antwortet. Braucht `healthcheck` (bei einer TCP-Weiterleitung `check`), mindestens ein Ziel ohne `backup` und kein `weight`, sonst `400`. Fehlt das Feld: ein gewöhnliches Ziel. Nicht an den Zielen einer Pfad-Regel. Ob sie eingesprungen ist, sagt `onReserve`. |
 | `balance` | `roundrobin`, `leastconn`, `source`, `uri` oder `random`. `null` schreibt keine `balance`-Zeile und lässt den `defaults`-Block der Konfiguration gelten. Bei einer Weiterleitung wird ein Wert abgelehnt: sie hat keine Ziele. |
 | `sticky` | Sitzungsbindung über einen Cookie, den HAProxy selbst setzt und vor dem Ziel wieder aus der Anfrage nimmt. Nötig für alles, was Sitzungen im Arbeitsspeicher hält statt in einer gemeinsamen Datenbank; ohne das wird ein Besucher bei jeder Anfrage neu angemeldet. Schließt eine Weiterleitung aus. |
 | `redirect` | Statt `servers`: die Domains werden weitergeleitet. `to` ist eine vollständige Adresse mit Schema (`https://example.com`) ohne Leerzeichen, `#` oder Anführungszeichen, `%20` und Ähnliches wörtlich. `keepPath: true` hängt Pfad und Query an (`/preise` → `…/preise`, ein `/` am Ende von `to` fällt dabei weg), `false` schickt alles auf die Zieladresse selbst. `permanent: true` ist 301, sonst 302. **Zusammen mit `servers`, `routes`, Headern oder `tunnel` wird der Rumpf abgelehnt**: alle setzen ein Backend mit Zielen voraus, und auf die Antwort einer Weiterleitung, die HAProxy selbst erzeugt, wirken Header-Regeln nicht. Ein Zertifikat wird trotzdem ausgestellt. |
@@ -922,6 +977,8 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `allowedIps` | Die IPs und Netze, von denen die Domains aus `lockedDomains` erreichbar sind, alle anderen bekommen 403. Gilt nur für dieses Ziel. **Fehlt das Feld beim Ändern, bleibt die Liste, wie sie ist.** Neben `lockPassword` oder `lockUsers` zählt es nicht. |
 | `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf Adressen. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |
 | `lockUsers` | Beschränkt die Domains aus `lockedDomains` auf Konten von Strix, genannt mit E-Mail-Adresse oder Kennung. Besucher melden sich unter `/.strix/anmelden` derselben Domain an. Zurück kommen die Kennungen (`lockMode: "users"`). Nicht zusammen mit `lockPassword`. Eine leere Liste nimmt diese Art der Sperre weg, ein fehlendes Feld lässt sie stehen, solange auch `passwordLock` fehlt. Unbekannte Konten: `400`. Programme, die sich nicht im Browser anmelden, kommen nur über `openPaths` oder `bypassIps` durch. |
+| `portalUsers`, `portalGroups` | Konten (E-Mail-Adresse oder Kennung) und Benutzergruppen (Name oder Kennung), deren angemeldete Adressen durchkommen, zusätzlich zu `allowedIps`, `lockUsers` oder `lockPassword`. An einer TCP-Weiterleitung zusätzlich zu `allowedSources`. Ohne eingerichtetes Portal kommt darüber niemand durch. `[]` oder `null` nimmt sie weg, ein fehlendes Feld lässt sie stehen. Siehe [`captive-portal.md`](captive-portal.md). |
+| `customBackend`, `customFrontend` | Eigene HAProxy-Zeilen als Liste: im Backend des Ziels, und `http-request`-Regeln nach der Sperre, die Strix auf die Domains des Ziels begrenzt. Setzen und ändern nur Keys mit „Alles“ (sonst `403`), ein fehlendes Feld lässt sie stehen. `[]` oder `null` nimmt sie weg. Vorher prüfen: `POST /services/preview` mit demselben Rumpf, beim Ändern dazu `"target": "<id>"`. Die Antwort nennt `problems` je Feld (`area`) und Eintrag (`line`, von 0), `other`, `warnings` und `diff`. Was nicht geht, steht in [`reverse-proxy.md`](reverse-proxy.md), „Eigene HAProxy-Zeilen“. |
 | `openPaths` | Pfade der gesperrten Domains, die für jeden offen sind, mit jeder Methode und WebSocket: genau (`/health`) oder alles darunter (`/api/*`, nicht `/api` und nicht `/apifoo`). Ein Pfad mit `..`, `//`, `%2e` oder `%2f` bleibt gesperrt. Höchstens 50. |
 | `lockGroups` | Benutzergruppen, deren Mitglieder durchkommen, genannt mit Namen oder Kennung, neben oder statt `lockUsers`. Nicht die Gruppen von Zielen (`scope`). Wer beim Ändern nur eines der beiden Felder nennt, behält das andere. |
 | `userHeaders` | Gibt dem Ziel den angemeldeten Benutzer als Kopfzeilen mit, nur zusammen mit `lockUsers` oder `lockGroups`. `true` nimmt `Remote-User`, `Remote-Email`, `Remote-Name` und `Remote-Groups`, ein Objekt mit `user`, `email`, `name`, `groups` nennt eigene Namen, `null` darin lässt eine Angabe weg. Fehlt das Feld beim Ändern, bleibt es, wie es ist, auch wenn die Art der Sperre wechselt: das Ziel glaubt den Kopfzeilen vielleicht weiter, und Strix entfernt sie aus jeder Anfrage. **Das Ziel darf nur über Strix erreichbar sein.** Wer es direkt aufruft, gibt sich sonst als jeder Benutzer aus. |
@@ -934,13 +991,17 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `botCheck` | `true`: jeder neue Besucher löst im Browser zuerst eine Rechenaufgabe (docs/schutzregeln.md). Hält alles ohne JavaScript ab, auch gewollte Apps und Schnittstellen. Fehlt das Feld: aus. Bei einer Weiterleitung fällt es weg. Sind experimentelle Funktionen ausgeschaltet, wird es gespeichert, wirkt aber nicht. |
 | `guardExempt` | `true`: Fehler dieses Ziels (401, 403, 404) zählen nicht als auffälliges Verhalten (`shield.guard`, docs/schutzregeln.md). Für Anwendungen, die im normalen Betrieb oft so antworten. Eine bestehende Sperre gilt auch an diesem Ziel. Fehlt das Feld: aus, die Fehler zählen mit. Bei einer Weiterleitung fällt es weg. |
 | `preset` | Nur noch angenommen, nie gemeldet: `nextcloud` wird zu den beiden Headern der Antwort, `coolify` zu `tunnel: true`, `default` zu nichts. Ein anderer Wert ergibt `400`. |
-| `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
+| `compression` | `true`: HAProxy packt HTML, CSS, JavaScript, JSON, XML und SVG für Besucher, die gzip können. Schon Gepacktes, Bilder, Server-Sent Events und WebSocket bleiben, wie sie sind. Kostet Rechenzeit, und eine Seite, die Geheimnisse neben Eingaben des Besuchers zeigt, sollte es nicht einschalten (BREACH). Fehlt das Feld: aus. |
+| `rewrite`, `routes[].rewrite` | Schreibt den Anfang des Pfads auf dem Weg zum Ziel um. `{ "from": "/app", "to": "/" }` macht aus `/app/x` ein `/x`, `{ "from": "/", "to": "/shop" }` setzt `/shop` davor. Nur ganze Teile: `/apple` bleibt. Sperren, `openPaths`, `deniedPaths` und die Pfade der Regeln meinen weiter den aufgerufenen Pfad. Antworten bleiben unberührt, auch `Location`. Jede Pfad-Regel hat ein eigenes Feld und erbt es **nicht**. `null` oder fehlend: der Pfad bleibt. Buchstaben, Ziffern und `._~@:+=,-`, sonst `400`. |
+| `blockedCountries`, `allowedCountries` | Länder als ISO-Codes (`"DE"`), für dieses Ziel oder diese TCP-Weiterleitung. Entweder Besucher von dort abweisen oder nur sie zulassen. Beide gefüllt: `400`. **Wer beim Ändern nur eine Liste nennt und sie füllt, stellt um.** Private Adressen kommen immer durch, öffentliche ohne bekanntes Land nur bei `blockedCountries`. Gilt zusätzlich zur Sperre: `openPaths` und `bypassIps` heben es nicht auf. `/.well-known/acme-challenge/<Token>` kommt immer durch. |
+| `healthcheckPath`, `healthcheckHost`, `healthcheckStatus` | Was HAProxy fragt und was als gesund gilt. Fehlend oder `null`: `/`, `domains[0]` und `200-499`. Der Pfad ist der, den das Ziel kennt, `rewrite` gilt dafür nicht. `healthcheckHost` ist ein Name oder eine IPv4-Adresse, auf Wunsch mit Port. `healthcheckStatus` sind Codes und Bereiche mit Komma (`200-399,401`). Ohne `healthcheck: true` werden sie nicht gespeichert. |
+| `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist und `healthcheckHost` fehlt** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
 | `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen). |
 | `sendProxy` | `"v1"` oder `"v2"`: HAProxy nennt den Zielen die Adresse des Besuchers über das PROXY-Protokoll. **Das Ziel muss es erwarten**, sonst beantwortet es keine Anfrage. Websites brauchen es selten, die Adresse steht schon in `X-Forwarded-For`. Fehlt das Feld oder `null`: aus. Jede Pfad-Regel hat ein eigenes `routes[].sendProxy`. |
 | `clientCert` | Client-Zertifikate der Besucher (mTLS): `{ "ca": "firma", "required": true, "header": "X-SSL-Client-CN" }`. `ca` ist eine Stelle aus `GET /certificate-authorities`. Mit `required: false` fragt HAProxy danach und lässt auch ohne durch, fehlt die Angabe, gilt Pflicht. `header` ist die Kopfzeile, in der das Ziel den Namen (CN) bekommt, `null`: keine. Strix entfernt sie aus jeder Anfrage. Fehlt das Feld beim Ändern, bleibt es, wie es ist, `null` schaltet ab. Am Ziel der Oberfläche nur mit `required: false`, sonst `409`. |
 | `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Domains ohne Zone nennt der Lauf in einem Schritt, er gilt trotzdem als gelungen. Eine Liste → genau diese, geschnitten mit `domains`. Fehlt zu einer die Zone, endet der Lauf mit `error` und dem Grund, das Ziel entsteht trotzdem. |
-| `dnsHook` | Der DNS-Anbieter für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein. |
+| `dnsHook` | Der DNS-Anbieter für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein, außer jede Domain hat einen CNAME-Weg (`GET /dns/delegations`, [`strix-api.md`](strix-api.md)): dann gilt `dns_delegation` von selbst. |
 
 ## Fallen, die Zeit kosten
 

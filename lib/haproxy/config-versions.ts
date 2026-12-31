@@ -23,11 +23,12 @@ import { msg } from '../i18n/translate';
 import { getSettings } from '../settings';
 import { assertProxyWritable } from '../sync/role';
 import { COLLECTIONS, type ConfigVersionCause, type HaproxyConfigVersion, type HaproxyRun } from '../types';
-import { HAPROXY_CFG, parseGlobalSettings } from './config';
+import { HAPROXY_CFG, parseGlobalSettings, parseHaproxyConfig } from './config';
 import { maskSecrets } from './config-secrets';
 import { listVersions, openConfig, readConfigText, VERSIONS_KEEP } from './config-version-store';
 import { diffLines, type LineDiff } from './line-diff';
-import { lockoutReason } from './protection-guard';
+import { surfaceTarget } from './protected';
+import { countryLockout, lockoutReason } from './protection-guard';
 import { precheckRestore } from './provision';
 import { fromTrialPorts, inRealPorts } from './trial-ports';
 import { startHaproxyRun, type HaproxyActor } from './runner';
@@ -153,9 +154,11 @@ export async function startConfigRestore(
 
   // Wie beim Speichern des Zugriffsschutzes: eine alte Sperre soll nicht den treffen, der sie zurückholt.
   const { protection: access, formerExempt } = parseGlobalSettings(text);
-  if (access && actor.ip) {
-    const country = lookupCountry(await geoipTable(), actor.ip);
-    const lockout = lockoutReason(access, { ip: actor.ip, country }, formerExempt);
+  if (actor.ip) {
+    const caller = { ip: actor.ip, country: lookupCountry(await geoipTable(), actor.ip) };
+    const services = parseHaproxyConfig(text);
+    const surface = services.find((service) => service.id === surfaceTarget(services, protection)?.serviceId);
+    const lockout = (access && lockoutReason(access, caller, formerExempt)) ?? (surface ? countryLockout(surface, caller) : null);
     if (lockout) throw new ApiError(lockout, 409);
   }
 

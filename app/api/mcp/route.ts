@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
     const locale = mcpLocale(request);
     const server = createMcpServer(
-      { actor: haproxyActor(serviceActor(service), request), locale, t: createTranslator(locale).t },
+      { actor: haproxyActor(serviceActor(service), request, service.access), locale, t: createTranslator(locale).t },
       service.access
     );
     const transport = new WebStandardStreamableHTTPServerTransport({

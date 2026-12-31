@@ -33,7 +33,7 @@ const FULL: CreateServiceInput = {
     { name: 'web2', target: '10.0.0.2:443', weight: 1 },
   ],
   redirect: null,
-  routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: 'ws1', target: '10.0.0.1:6001' }], check: true, backendTls: 'insecure' }],
+  routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: 'ws1', target: '10.0.0.1:6001' }], check: true, backendTls: 'insecure', rewrite: { from: '/ws', to: '/' } }],
   balance: 'leastconn',
   sticky: true,
   lockedDomains: ['app.example.org', 'www.example.org'],
@@ -48,6 +48,12 @@ const FULL: CreateServiceInput = {
   guardExempt: true,
   paused: true,
   healthcheck: true,
+  healthcheckPath: '/health',
+  healthcheckHost: 'innen.example.org',
+  healthcheckStatus: '200-299',
+  compression: true,
+  rewrite: { from: '/', to: '/shop' },
+  allowedCountries: ['AT', 'DE'],
   backendTls: 'verify',
   backendVerifyHost: 'app01.intern.example',
 };
@@ -90,7 +96,14 @@ describe('PATCH eines Ziels', () => {
     botCheck: [{ botCheck: false }, ['botCheck']],
     guardExempt: [{ guardExempt: false }, ['guardExempt']],
     paused: [{ paused: false }, ['paused']],
-    healthcheck: [{ healthcheck: false }, ['healthcheck', 'servers']],
+    healthcheck: [{ healthcheck: false }, ['healthcheck', 'servers', 'healthcheckPath', 'healthcheckHost', 'healthcheckStatus']],
+    healthcheckPath: [{ healthcheckPath: null }, ['healthcheckPath']],
+    healthcheckHost: [{ healthcheckHost: null }, ['healthcheckHost']],
+    healthcheckStatus: [{ healthcheckStatus: '200,204' }, ['healthcheckStatus']],
+    compression: [{ compression: false }, ['compression']],
+    rewrite: [{ rewrite: null }, ['rewrite']],
+    allowedCountries: [{ allowedCountries: [] }, ['allowedCountries']],
+    blockedCountries: [{ blockedCountries: ['CN'] }, ['blockedCountries', 'allowedCountries']],
     backendTls: [{ backendTls: 'insecure' }, ['backendTls', 'backendVerifyHost', 'servers']],
     backendVerifyHost: [{ backendVerifyHost: null }, ['backendVerifyHost']],
   };
@@ -172,7 +185,7 @@ describe('PATCH eines Ziels', () => {
     });
 
     it('und zurück, sobald Ziele kommen', () => {
-      const redirect = addService(FRAME, { ...FULL, redirect: TO, servers: [], routes: [], balance: null, sticky: false, responseHeaders: [], requestHeaders: [], tunnel: false, botCheck: false, guardExempt: false, paused: false, healthcheck: false, backendTls: 'off', backendVerifyHost: null });
+      const redirect = addService(FRAME, { ...FULL, redirect: TO, servers: [], routes: [], balance: null, sticky: false, responseHeaders: [], requestHeaders: [], tunnel: false, botCheck: false, guardExempt: false, paused: false, healthcheck: false, backendTls: 'off', backendVerifyHost: null, compression: false, rewrite: null });
       expect(patch({ servers: [{ target: '10.0.0.1:80' }] }, redirect)).toMatchObject({ redirect: null, servers: [{ target: '10.0.0.1:80' }] });
       expect(patch({ redirect: { permanent: true } }, redirect).redirect).toEqual({ ...TO, permanent: true });
       expect(() => patch({ redirect: null }, redirect)).toThrow();

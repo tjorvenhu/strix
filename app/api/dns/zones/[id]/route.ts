@@ -4,6 +4,7 @@ import { COLLECTIONS } from '@/lib/types';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { replaceZoneToken } from '@/lib/dns/connect';
+import { assertZoneUnused } from '@/lib/dns/delegation-actions';
 import { accessFromInput, dnsProviderLabel } from '@/lib/dns/provider-info';
 import { getZoneRow } from '@/lib/dns/store';
 import { providerOf } from '@/lib/dns/zones';
@@ -15,7 +16,7 @@ interface Params {
 
 interface PatchBody {
   apiToken?: string;
-  /** RFC 2136 und Infoblox: die Felder des Anbieters nach Namen. */
+  /** Die Felder des Anbieters nach Namen. */
   values?: Record<string, unknown>;
 }
 
@@ -75,6 +76,7 @@ export async function DELETE(request: Request, { params }: Params) {
     const { id } = await params;
     await assertDataWritable('dns');
     const zone = await getZoneRow(id);
+    await assertZoneUnused(zone);
 
     await deleteDocument(COLLECTIONS.DNS_ZONES, id);
 

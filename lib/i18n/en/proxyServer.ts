@@ -347,8 +347,6 @@ export const proxyServer: Dictionary = {
     'The healthcheck needs a domain without an asterisk. Without it, HAProxy would also send traffic to dead targets.',
   'Der Healthcheck entfällt: er braucht eine Domain ohne Stern.':
     'The healthcheck is dropped: it needs a domain without an asterisk.',
-  'Healthcheck an. Bisher: „{line}". Strix prüft GET / mit dem Host-Header {domain} und erwartet eine Antwort unter 500.':
-    'Healthcheck on. Previously: "{line}". Strix checks GET / with the Host header {domain} and expects an answer below 500.',
   'Die Ziele werden über die Verbindung geprüft (check ohne option httpchk). Strix kennt am Hauptziel nur die HTTP-Prüfung.':
     'The targets are checked by connection (check without option httpchk). For the main target, Strix only supports the HTTP check.',
   'Die Verbindungsprüfung entfällt. Bei einem einzigen Ziel ändert das nichts daran, wohin der Verkehr geht.':
@@ -381,8 +379,6 @@ export const proxyServer: Dictionary = {
   '{rule}: eine Gewichtung an einer Pfad-Regel kennt Strix nicht.':
     '{rule}: Strix does not support a weight on a path rule.',
   '{rule}: nur ein Teil der Ziele wird geprüft.': '{rule}: only some of the targets are checked.',
-  '{rule}: Header und lange Verbindungen stehen dort anders als am Hauptziel. Strix setzt sie für alle gleich.':
-    '{rule}: headers and long connections are set differently there than on the main target. Strix sets them the same for all.',
   'Eine Weiterleitung mit Pfad-Regeln kennt Strix nicht.': 'Strix does not support a redirect with path rules.',
   '{target} (Gewicht {weight})': '{target} (weight {weight})',
   '{code}, mit Pfad': '{code}, with path',
@@ -547,8 +543,6 @@ export const proxyServer: Dictionary = {
   'Aus der Hetzner-Konsole: im Projekt der Zone unter Sicherheit, API-Tokens. Mit Lese- und Schreibrecht.': 'From the Hetzner console: in the project of the zone under Security, API tokens. With read and write access.',
   'Der Token gilt für alle Zonen seines Projekts.': 'The token applies to all zones of its project.',
   'Ein Token mit der Berechtigung „Zone · DNS · Bearbeiten" auf den betreffenden Zonen. Nicht der Global API Key.': 'A token with the permission "Zone · DNS · Edit" on the zones in question. Not the Global API Key.',
-  'Account-ID': 'Account ID',
-  'Nur nötig, wenn der Token für mehrere Konten gilt. Steht in der Cloudflare-Übersicht rechts.': 'Only needed if the token applies to several accounts. Shown on the right of the Cloudflare overview.',
   'Der Token wird für jede Zone in diesem Konto benutzt. Eine neue Domain braucht danach nichts mehr.': 'The token is used for every zone in this account. A new domain needs nothing more after that.',
   // RFC 2136 und Infoblox: die Felder aus `DNS_PROVIDERS`
   'Als Name oder IP-Adresse. Nur der primäre Nameserver einer Zone nimmt Änderungen an.':
@@ -760,8 +754,6 @@ export const proxyServer: Dictionary = {
     'Your address {ip} falls under the block {network}. This interface would no longer be reachable for you either.',
   'Ihre Adresse {ip} liegt im gesperrten Land {country}. Damit wäre auch diese Oberfläche für Sie nicht mehr erreichbar.':
     'Your address {ip} is in the blocked country {country}. This interface would no longer be reachable for you either.',
-  'Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich oben auf dieser Seite holen.':
-    'The country block needs the GeoIP table. You can fetch it at the top of this page.',
   'Die GeoIP-Tabelle kennt diese Länder nicht: {codes}.':
     'The GeoIP table does not know these countries: {codes}.',
 
@@ -776,7 +768,6 @@ export const proxyServer: Dictionary = {
   "Diese Fassung braucht eine Zertifizierungsstelle, die nicht mehr hinterlegt ist: {files}. Hinterlegen Sie sie unter Zertifikate, Reiter Zertifizierungsstellen, und holen Sie die Fassung danach zurück. Es wurde nichts geändert.": "This version needs a certificate authority that is no longer stored: {files}. Add it under Certificates, tab Certificate authorities, then restore the version. Nothing was changed.",
   "Diese Fassung braucht eine Fehlerseite, die es nicht mehr gibt: {files}. Es wurde nichts geändert.": "This version needs an error page that no longer exists: {files}. Nothing was changed.",
   "Diese Fassung braucht eine Datei in /etc/haproxy, die es nicht mehr gibt: {files}. Es wurde nichts geändert.": "This version needs a file in /etc/haproxy that no longer exists: {files}. Nothing was changed.",
-  "Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen. Es wurde nichts geändert.": "This version blocks countries, and the GeoIP table for that is missing. It can be fetched under Access, Country table. Nothing was changed.",
   "Mit dieser Fassung kämen Domains zurück, für die es kein gültiges Zertifikat mehr gibt: {domains}. Stellen Sie es unter Zertifikate aus und holen Sie die Fassung danach zurück. Es wurde nichts geändert.": "This version would bring back domains that no longer have a valid certificate: {domains}. Issue it under Certificates, then restore the version. Nothing was changed.",
 
   // Grundkonfiguration

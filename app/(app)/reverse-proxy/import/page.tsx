@@ -30,6 +30,7 @@ import {
 } from '@/lib/haproxy/import';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { msgid } from '@/lib/i18n';
+import { hookLabel } from '@/lib/haproxy/dns-credentials';
 import { useT } from '@/lib/i18n/react';
 
 /**
@@ -450,7 +451,7 @@ export default function ReverseProxyImportPage() {
                       setDnsHook(hook);
                       void computePreview(hook);
                     }}
-                    options={preview.dnsHooks.map((hook) => ({ value: hook, label: hook }))}
+                    options={preview.dnsHooks.map((hook) => ({ value: hook, label: t(hookLabel(hook)) }))}
                   />
                 </div>
               )}

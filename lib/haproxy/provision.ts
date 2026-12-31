@@ -71,18 +71,18 @@ import {
   assignServiceId,
   type GlobalSettings,
   type GlobalSettingsInput,
-  geoBlockCountries,
-  geoBlockFile,
-  GEO_BLOCK_DIR,
   syncShield,
   type ShieldContext,
   readGlobalSettingsPatch,
   validateGlobalSettings,
 } from './config';
 import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
+import { countriesOf, GEO_BLOCK_DIR, geoBlockCountries, geoBlockFile, type CountryRule } from './countries';
+import { countryLockout } from './protection-guard';
 import { forwardedPeople, INHERIT_USERS, syncAccess, usesAccess } from './user-lock';
 import { renderUserMap, USER_HEADERS_DIR, USER_MAP_FILE, usesUserHeaders } from './user-headers';
 import { accessContext } from '../auth/site-access';
+import { ensurePortalFiles } from '../portal/sync';
 import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, shieldListFiles, shieldOutdated, usesShieldFiles } from './shield';
 import { ensureBlocklists, fetchBlocklist } from './blocklist-fetch';
 import { renderBotPage } from './bot-page';
@@ -164,7 +164,10 @@ import {
   TRUST_SYNC,
   type CredentialFile,
   type DnsCredentialInput,
+  hookLabel,
 } from './dns-credentials';
+import { delegatedDomains } from '../dns/delegation';
+import { DELEGATION_HOOK } from '../dns/delegation-rules';
 import {
   planChallenge,
   type ChallengeChoice,
@@ -177,6 +180,7 @@ import {
   withOpenApi,
   refuseSurfaceLoss,
   refuseSurfacePassthrough,
+  refuseSurfaceOptions,
   refuseSurfaceUpdate,
   refuseSurfaceScopeRemoval,
   refuseSurfaceScopeEntry,
@@ -457,8 +461,11 @@ export interface ProxyProbe {
   /** Ob sich Zertifikate ausstellen und ablegen lassen. Sonst gibt es kein Anlegen. */
   acmeReady: boolean;
   /** Die DNS-Anbieter mit hinterlegten Zugangsdaten. Leer heißt: keine Wildcard
-   *  ausstellbar, denn HTTP-01 kann sie nicht. Siehe `configuredHooks`. */
+   *  ausstellbar, denn HTTP-01 kann sie nicht. Siehe `configuredHooks`. Dazu
+   *  `DELEGATION_HOOK`, sobald für eine Domain ein CNAME eingerichtet ist. */
   dnsHooks: string[];
+  /** Die Domains, die über einen CNAME geprüft werden (`lib/dns/delegation.ts`). */
+  delegated: string[];
   configReadable: boolean;
   raw: string;
 }
@@ -719,7 +726,7 @@ export async function writeDnsCredentials(
       }
     }
 
-    return (await probeProxy(server)).dnsHooks;
+    return configuredHooks();
   });
 }
 
@@ -757,6 +764,8 @@ export async function probeProxy(server: Server): Promise<ProxyProbe> {
   // Nur eine lesbare Antwort: „unbekannt“ wird nicht gemerkt.
   if (container !== null && known === null && parseHaproxyVersion(asked)) knownVersion = { container, line: asked };
 
+  // Eine Datenbank, die gerade nicht antwortet, ist kein Grund, HAProxy als unlesbar zu melden.
+  const delegated = await delegatedDomains().catch(() => []);
   const configReadable = digest.length > 0;
   const socket = configReadable ? parseStatsSocket(raw) : null;
 
@@ -768,7 +777,8 @@ export async function probeProxy(server: Server): Promise<ProxyProbe> {
     streams: configReadable ? parseStreams(fromTrialPorts(raw)) : [],
     serverStates: socket ? await probeServerStates(socket) : [],
     acmeReady: certDir.trim() === 'ja' && acmeReady(),
-    dnsHooks: configuredHooks(),
+    dnsHooks: [...configuredHooks(), ...(delegated.length > 0 ? [DELEGATION_HOOK] : [])],
+    delegated,
     configReadable,
     raw,
   };
@@ -1000,7 +1010,7 @@ async function ensureGeoBlockFiles(
   if (!table) {
     return {
       ok: false,
-      detail: 'Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen.',
+      detail: 'Für Regeln nach Land fehlt die GeoIP-Tabelle. Sie lässt sich unter „Besucher“, Reiter „Listen und Tabellen“ holen.',
     };
   }
 
@@ -1227,6 +1237,25 @@ async function assertCasPresent(
 }
 
 /**
+ * Ein Land, das die Tabelle nicht kennt, ergäbe eine leere Liste: eine Sperre, die nichts sperrt, oder eine
+ * Zulassung, mit der niemand durchkommt. Das soll vorher auffallen.
+ */
+async function assertCountriesKnown(input: Partial<CountryRule>): Promise<void> {
+  const { blockedCountries, allowedCountries } = countriesOf(input);
+  const countries = [...blockedCountries, ...allowedCountries];
+  if (countries.length === 0) return;
+  const table = await geoipTable();
+  if (!table) {
+    throw new ApiError(msg('Für Regeln nach Land fehlt die GeoIP-Tabelle. Sie lässt sich unter „Besucher“, Reiter „Listen und Tabellen“ holen.'), 409);
+  }
+  const known = new Set(knownCountries(table));
+  const unknown = countries.filter((code) => !known.has(code));
+  if (unknown.length > 0) {
+    throw new ApiError(msg('Die GeoIP-Tabelle kennt diese Länder nicht: {codes}.', { codes: unknown.join(', ') }));
+  }
+}
+
+/**
  * Was Strix vor jeder Prüfung an der Datei nachzieht, und die Dateien daneben, die sie nennt.
  * `text` ist die Fassung, die geschrieben wird.
  */
@@ -1260,6 +1289,7 @@ export async function prepareConfig(
   text = syncEdge(text);
   const clientCerts = await ensureClientCertList(ssh, text);
   if (!clientCerts.ok) return { ok: false, detail: clientCerts.detail };
+  await ensurePortalFiles(text);
   const countries = geoBlockCountries(text);
   if (countries.length > 0) {
     const lists = await ensureGeoBlockFiles(ssh, countries);
@@ -1280,7 +1310,7 @@ export async function prepareConfig(
 async function stageAndCheck(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   given: string
-): Promise<{ ok: boolean; detail: string }> {
+): Promise<{ ok: boolean; detail: string; output?: string; text?: string }> {
   let prepared: Awaited<ReturnType<typeof prepareConfig>>;
   try {
     prepared = await prepareConfig(ssh, given);
@@ -1302,10 +1332,8 @@ async function stageAndCheck(
   const check = await checkProxy(ssh, STAGING_CFG);
   // Abgelehnt: die Liste gehört wieder zu der Datei, die weiter gilt.
   if (check.code !== 0) await alignClientCertList(ssh);
-  return {
-    ok: check.code === 0,
-    detail: tail(check.stderr || check.stdout),
-  };
+  const output = check.stderr || check.stdout;
+  return { ok: check.code === 0, detail: tail(output), output, text: prepared.text };
 }
 
 /**
@@ -1488,7 +1516,7 @@ async function assertIssuable(
   domains: string[],
   challenge: ChallengeChoice
 ): Promise<void> {
-  const plan = planChallenge(domains, challenge, probe.dnsHooks);
+  const plan = planChallenge(domains, challenge, probe.dnsHooks, probe.delegated);
   if (probe.acmeReady && plan.method !== 'unavailable') return;
 
   const { certs } = await probeCoverage(ssh);
@@ -1527,7 +1555,7 @@ async function issueAndDeploy(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   domains: string[],
   challenge: ChallengeChoice,
-  dnsHooks: string[],
+  probe: Pick<ProxyProbe, 'dnsHooks' | 'delegated'>,
   coverage: Coverage,
   steps: StepLog,
   /** Die Ziele ohne das, um das es geht: ihnen darf der Antrag kein Zertifikat wegnehmen. */
@@ -1558,7 +1586,7 @@ async function issueAndDeploy(
     replaced,
     change.stale
   );
-  const plan = planChallenge(names, challenge, dnsHooks);
+  const plan = planChallenge(names, challenge, probe.dnsHooks, probe.delegated);
   // Lässt sich nichts beantragen, ist das bisherige besser als ein Ziel, das sich nicht mehr ändern lässt.
   const existing = found && replaced.includes(found) && plan.method !== 'unavailable' ? null : found;
   const mainDomain = names[0];
@@ -1610,7 +1638,7 @@ async function issueAndDeploy(
     label: msgid('Zertifikat ausgestellt'),
     ok: true,
     detail:
-      `${names.join(', ')} (${hook ? `DNS-01 über ${findDnsProvider(hook)?.label ?? hook}` : 'HTTP-01'}, ${challenge.acmeServer})` +
+      `${names.join(', ')} (${hook ? `DNS-01 über ${hookLabel(hook)}` : 'HTTP-01'}, ${challenge.acmeServer})` +
       (inherited.length > 0 ? `. ${inherited.join(', ')} bleibt darin, weil andere Ziele das bisherige Zertifikat mitbenutzen` : '') +
       // Es liegt unter demselben Namen: das hochgeladene ist danach weg.
       (coverage.uploaded.some((cert) => cert.file === pemFileName(mainDomain))
@@ -1764,7 +1792,7 @@ export async function createService(
     await steps.phase('certificate');
     const coverage = await probeCoverage(ssh);
     const others = parseHaproxyConfig(probe.raw);
-    if (!(await issueAndDeploy(ssh, input.domains, challenge, probe.dnsHooks, coverage, steps, others))) {
+    if (!(await issueAndDeploy(ssh, input.domains, challenge, probe, coverage, steps, others))) {
       return { steps: steps.steps };
     }
 
@@ -1939,6 +1967,27 @@ export async function deleteService(
   });
 }
 
+export interface Candidate {
+  ok: boolean;
+  /** Die Datei von jetzt und die, die daraus würde. */
+  before: string;
+  after: string;
+  /** Was HAProxy dazu sagt, ungekürzt. */
+  output: string;
+}
+
+/** Eine Konfiguration bauen und von HAProxy prüfen lassen, ohne etwas zu ändern. */
+export async function checkCandidate(server: Server, build: (probe: ProxyProbe) => string): Promise<Candidate> {
+  return withProxyLockLocal(server.$id, async () => {
+    const ssh = await getSSHConfig(server);
+    const probe = await readableProbe(server);
+    const next = build(probe);
+    const staged = await stageAndCheck(ssh, next);
+    await sshExec(ssh, buildCommand(['rm', '-f', STAGING_CFG]), SHORT_MS).catch(() => null);
+    return { ok: staged.ok, before: probe.raw, after: staged.text ?? next, output: staged.output ?? staged.detail };
+  });
+}
+
 /**
  * Einen Dienst ändern: Domains, Ziele, Namen, Healthcheck, Zusätze, Bereich.
  *
@@ -1986,7 +2035,7 @@ export async function updateService(
     const surface = surfaceTarget(probe.services, protection);
     const input = withOpenApi(resolve ? resolve(current) : given, surface, oldId);
     assertSurfaceKept(
-      refuseSurfaceUpdate(surface, oldId, input.domains, input.paused)
+      refuseSurfaceUpdate(surface, oldId, input.domains, input.paused) ?? refuseSurfaceOptions(surface, oldId, input)
     );
 
     assertLockSupported(server, probe, input);
@@ -2020,7 +2069,7 @@ export async function updateService(
     };
     if (certNeeded) {
       const coverage = await probeCoverage(ssh);
-      if (!(await issueAndDeploy(ssh, input.domains, challenge, probe.dnsHooks, coverage, steps, others, certChange))) {
+      if (!(await issueAndDeploy(ssh, input.domains, challenge, probe, coverage, steps, others, certChange))) {
         return { steps: steps.steps };
       }
     } else {
@@ -2179,7 +2228,7 @@ export async function precheckCreate(
   protection?: SurfaceProtection
 ): Promise<CreateServiceInput> {
   const probe = await readableProbe(server);
-  if (protection) {
+  if (protection && !input.portalPage) {
     assertSurfaceKept(refuseSurfaceScopeEntry(surfaceTarget(probe.services, protection), input.scope, null, null));
   }
   await assertIssuable(await getSSHConfig(server), probe, input.domains, challenge);
@@ -2187,6 +2236,7 @@ export async function precheckCreate(
   await assertUsersExist(input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
+  await assertCountriesKnown(input);
 
   // Vergeben und vormerken ohne ein `await` dazwischen: sonst läse ein zweiter
   // Aufruf die Liste, bevor dieser sich eingetragen hat.
@@ -2220,12 +2270,16 @@ export async function precheckUpdate(
   const probe = await readableProbe(server);
   const current = probe.services.find((s) => s.id === oldId);
   if (!current) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id: oldId, file: HAPROXY_CFG }), 404);
+  const surface = surfaceTarget(probe.services, protection);
   assertSurfaceKept(
-    refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains, input.paused)
+    refuseSurfaceUpdate(surface, oldId, input.domains, input.paused) ?? refuseSurfaceOptions(surface, oldId, input)
   );
-  assertSurfaceKept(refuseSurfaceLockout(surfaceTarget(probe.services, protection), oldId, input, protection.clientIp));
+  assertSurfaceKept(refuseSurfaceLockout(surface, oldId, input, protection.clientIp));
+  if (surface?.serviceId === oldId && protection.caller) {
+    assertSurfaceKept(countryLockout(countriesOf(input), protection.caller));
+  }
   assertSurfaceKept(
-    refuseSurfaceScopeEntry(surfaceTarget(probe.services, protection), input.scope, oldId, current.scope)
+    refuseSurfaceScopeEntry(surface, input.scope, oldId, current.scope)
   );
   if (!current.editable) {
     throw new ApiError(serviceNotEditable(oldId, current.extras));
@@ -2237,6 +2291,7 @@ export async function precheckUpdate(
   await assertUsersExist(input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
+  await assertCountriesKnown(input);
   const next = replaceService(probe.raw, oldId, input);
   assertNothingShadowed(probe.raw, next, input.id, oldId);
   assertSurfaceNotPassed(next, protection);
@@ -2294,7 +2349,7 @@ export async function issueCertificate(
     await assertIssuable(ssh, probe, domains, challenge);
 
     await steps.phase('certificate');
-    await issueAndDeploy(ssh, domains, challenge, probe.dnsHooks, await probeCoverage(ssh), steps, probe.services);
+    await issueAndDeploy(ssh, domains, challenge, probe, await probeCoverage(ssh), steps, probe.services);
     return { steps: steps.steps };
   });
 }
@@ -3019,6 +3074,7 @@ export async function precheckStreamCreate(
       ? { ...input, id: assignStreamId(probe.raw, input.port, currentlyReserved(), input.domains) }
       : input;
   assertNotReserved(input.id);
+  await assertCountriesKnown(input);
   // Wirft als HaproxyConfigError bei belegtem Namen oder belegtem Port.
   const next = addStream(fromTrialPorts(probe.raw), assigned);
   if (protection) assertSurfaceNotPassed(next, protection);
@@ -3052,6 +3108,7 @@ export async function precheckStreamUpdate(
     );
   }
   if (!current.editable) throw new ApiError(streamNotEditable(current));
+  await assertCountriesKnown(input);
 
   const next = replaceStream(fromTrialPorts(probe.raw), oldId, input);
   if (protection) assertSurfaceNotPassed(next, protection);
@@ -3143,25 +3200,7 @@ export async function precheckSettings(
   // Wirft als HaproxyConfigError bei fehlendem Marker oder einem von Hand
   // geänderten Block, bevor irgendetwas geschrieben wird.
   syncEdge(applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() }), input.proxyProtocolFrom);
-
-  // Ein Land, das die Tabelle nicht kennt, ergäbe eine leere Liste und eine
-  // Sperre, die nichts sperrt. Das soll vorher auffallen.
-  const countries = input.protection?.blockedCountries ?? [];
-  if (countries.length > 0) {
-    const table = await geoipTable();
-    if (!table) {
-      throw new ApiError(
-        msg('Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich oben auf dieser Seite holen.')
-      );
-    }
-    const known = new Set(knownCountries(table));
-    const unknown = countries.filter((code) => !known.has(code));
-    if (unknown.length > 0) {
-      throw new ApiError(
-        msg('Die GeoIP-Tabelle kennt diese Länder nicht: {codes}.', { codes: unknown.join(', ') })
-      );
-    }
-  }
+  await assertCountriesKnown(input.protection ?? {});
 }
 
 export async function updateGlobalSettings(
@@ -3670,7 +3709,7 @@ async function assertRestorable(
   if (geoBlockCountries(text).length > 0 && !(await geoipTable())) {
     throw new ApiError(
       msg(
-        'Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen. Es wurde nichts geändert.'
+        'Diese Fassung hat Regeln nach Land, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter „Besucher“, Reiter „Listen und Tabellen“ holen. Es wurde nichts geändert.'
       ),
       409
     );

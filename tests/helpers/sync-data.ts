@@ -63,6 +63,7 @@ export function sampleSyncData(): SyncData {
       acmeDirectory: null,
       acmeHttpReachable: false,
     oidcReturnHost: null,
+    portalMinutes: 60,
       dnsWait: 60,
     },
     channels: [
@@ -76,6 +77,7 @@ export function sampleSyncData(): SyncData {
       },
     ],
     dnsZones: [{ id: 'zone-a', provider: 'cloudflare', name: 'example.org', zoneId: 'cf-1', access: 'token-a' }],
+    dnsDelegations: [{ id: 'delegation-a', domain: 'example.com', kind: 'acme-dns', target: 'a1b2.auth.example.net', server: 'https://auth.example.net', access: 'acme-dns-a' }],
     serviceTokens: [
       {
         id: 'tok-a',

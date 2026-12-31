@@ -149,6 +149,8 @@ const names = Object.keys(PORTAL_PATHS) as (keyof typeof PORTAL_PATHS)[];
 /** Woran das Backend der Portalseite zu erkennen ist. Alle Zeilen oder keine. */
 export const PORTAL_PAGE_LINES: readonly string[] = [
   `http-request deny deny_status 404 if !{ path -m str -- ${names.map((name) => PORTAL_PATHS[name]).join(' ')} }`,
+  // Die Adresse, um die es geht, hängt nicht daran, was im Block der globalen Einstellungen steht.
+  'http-request set-header X-Forwarded-For %[src]',
   ...names.map((name) => `http-request set-path ${PORTAL_ROUTES[name]} if { path -m str -- ${PORTAL_PATHS[name]} }`),
 ];
 
@@ -181,7 +183,7 @@ export function familyDomain(domain: string, family: AddressFamily, apex: boolea
 
 /** Unter welchem Namen die Seite je Adressfamilie erreichbar ist. Leer: sie erfasst nur die Adresse, von der jemand kommt. */
 export function familyHosts(domains: readonly string[]): Partial<Record<AddressFamily, string>> {
-  const [main] = domains;
+  const [main = ''] = domains;
   const hosts: Partial<Record<AddressFamily, string>> = {};
   for (const family of [4, 6] as const) {
     const host = domains.find((domain) => domain === familyDomain(main, family, false) || domain === familyDomain(main, family, true));

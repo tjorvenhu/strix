@@ -29,6 +29,7 @@ import { logAudit } from '../audit';
 import { localServer } from '../helpers';
 import { challengeFor, getSettings, updateSettings } from '../settings';
 import { planChallenge, type ChallengeChoice } from '../haproxy/challenge';
+import { hookLabel } from '../haproxy/dns-credentials';
 import {
   findScope,
   parseScopes,
@@ -86,9 +87,9 @@ interface StageContext extends RunContext {
 const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> = {
   async dns({ state, challenge }) {
     const probe = await probeProxy(localServer());
-    const plan = planChallenge(certificateDomains(state), challenge, probe.dnsHooks);
+    const plan = planChallenge(certificateDomains(state), challenge, probe.dnsHooks, probe.delegated);
     if (plan.method === 'unavailable') throw new ApiError(plan.message);
-    return plan.method === 'dns' ? `${plan.hook} ist eingerichtet.` : msgid('Nicht nötig.');
+    return plan.method === 'dns' ? `${hookLabel(plan.hook)} ist eingerichtet.` : msgid('Nicht nötig.');
   },
 
   async scope(context) {

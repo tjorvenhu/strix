@@ -43,7 +43,7 @@ describe('adoptNames', () => {
     const tls = addService(HOST_CONFIG, { ...base('intern', 'intern.example.org'), backendTls: backendCaTls('firma') });
     const safe = applyGlobalSettings(tls, {
       httpsLines: ['http-response set-header Strict-Transport-Security "max-age=31536000"'],
-      protection: { blockedIps: ['198.51.100.7'], blockedCountries: ['AQ'], rateLimit: null },
+      protection: { blockedIps: ['198.51.100.7'], blockedCountries: ['AQ'], allowedCountries: [], rateLimit: null },
     });
     const foreign = safe.replaceAll('/etc/haproxy/strix-', '/etc/haproxy/kite-').replaceAll('strix_blocked', 'kite_blocked');
     const { text, dirs, kept } = adoptNames(foreign);

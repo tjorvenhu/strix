@@ -15,7 +15,6 @@
 import {
   BACKEND_CA_DIR,
   backendCaFile,
-  GEO_BLOCK_DIR,
   HAPROXY_CERT_DIR,
   LOCK_PAGE_DIR,
   type HaproxyService,
@@ -23,6 +22,7 @@ import {
 import { clean } from './blocks';
 import { CLIENT_CERT_DIR, clientCertAuthorities } from './client-cert';
 import { certCovers } from './certs';
+import { GEO_BLOCK_DIR } from './countries';
 import { PORTAL_DIR } from './portal';
 import { SHIELD_DIR } from './shield';
 import { USER_HEADERS_DIR } from './user-headers';

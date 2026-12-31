@@ -212,20 +212,11 @@ function within(name: string, zone: string): boolean {
   return name === zone || name.endsWith(`.${zone}`);
 }
 
-export interface Rfc2136Provider extends DnsProvider {
-  /**
-   * Ob der Nameserver den Schlüssel kennt, ohne dass eine Zone feststeht: eine
-   * unterschriebene Frage, auf die jede unterschriebene Antwort genügt. Für den
-   * Einrichtungsassistenten, der die Domain erst im nächsten Schritt erfährt.
-   */
-  probe(access: Rfc2136Access): Promise<void>;
-}
-
 /** `exchange` und `clock` sind im Betrieb TCP und die Uhr, im Test nachgestellt. */
 export function createRfc2136(
   exchange: DnsExchange = tcpExchange,
   clock: () => number = () => Date.now()
-): Rfc2136Provider {
+): DnsProvider & Required<Pick<DnsProvider, 'probe'>> {
   function accessOf(token: string): { access: Rfc2136Access; key: TsigKey } {
     const access = readRfc2136Access(token);
     if (!access) {
@@ -482,8 +473,10 @@ export function createRfc2136(
   return {
     id: 'rfc2136',
 
-    async probe(access) {
-      await ask(access, keyOf(access), '.', TYPE.SOA);
+    // Eine unterschriebene Frage, auf die jede unterschriebene Antwort genügt.
+    async probe(token) {
+      const { access, key } = accessOf(token);
+      await ask(access, key, '.', TYPE.SOA);
     },
 
     async listZones(token, near): Promise<ProviderZone[]> {
@@ -602,4 +595,4 @@ export function createRfc2136(
   };
 }
 
-export const rfc2136: Rfc2136Provider = createRfc2136();
+export const rfc2136 = createRfc2136();

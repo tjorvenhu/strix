@@ -1,6 +1,7 @@
 /**
- * Der Zugang zu einem Anbieter, der mehr braucht als einen Token: RFC 2136
- * (Nameserver und TSIG-Schlüssel) und Infoblox (Appliance, Konto, View).
+ * Der Zugang zu einem Anbieter, der mehr braucht als einen Token. Mit eigener
+ * Prüfung für RFC 2136 (Nameserver und TSIG-Schlüssel) und Infoblox (Appliance,
+ * Konto, View), für die übrigen reichen die Felder unter ihren Namen (`packFields`).
  *
  * Für `lib/dns` bleibt der Zugang ein Text, wie der Token von Cloudflare und
  * Hetzner: `connect.ts` und `store.ts` verschlüsseln und entschlüsseln ihn,
@@ -146,8 +147,8 @@ export function tsigKeyFile(access: Pick<Rfc2136Access, 'keyName' | 'algorithm' 
 
 const INFOBLOX_SERVER = /^(?=.{1,260}$)[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:\d{1,5})?$/;
 const INFOBLOX_USER = /^[A-Za-z0-9._@-]{1,64}$/;
-/** Druckbares ASCII ohne Leerzeichen, Apostroph und Backslash. */
-const INFOBLOX_PASSWORD = /^[\x21-\x26\x28-\x5B\x5D-\x7E]{1,128}$/;
+/** Ein Passwort: druckbares ASCII ohne Leerzeichen, Apostroph und Backslash (siehe oben). */
+export const PASSWORD_VALUE = /^[\x21-\x26\x28-\x5B\x5D-\x7E]{1,128}$/;
 const INFOBLOX_VIEW = /^[A-Za-z0-9._-]([A-Za-z0-9._ -]{0,62}[A-Za-z0-9._-])?$/;
 const WAPI_VERSION = /^\d{1,2}(\.\d{1,2}){1,2}$/;
 
@@ -197,7 +198,7 @@ export function validateInfoblox(input: InfobloxInput): Message | null {
     return msg('Der Benutzer besteht aus Buchstaben, Ziffern und . _ @ -');
   }
   if (!input.password) return msg('Bitte das Passwort des Benutzers angeben.');
-  if (!INFOBLOX_PASSWORD.test(input.password)) {
+  if (!PASSWORD_VALUE.test(input.password)) {
     return msg(
       'Das Passwort enthält ein Zeichen, das hier nicht geht. Erlaubt sind Buchstaben, Ziffern und Sonderzeichen ohne Leerzeichen, Apostroph, Backslash und Umlaute.'
     );
@@ -246,6 +247,18 @@ function unpack(token: string): Record<string, unknown> | null {
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/**
+ * Der Zugang eines Anbieters im Internet mit mehreren Angaben (IONOS, OVH und andere): die Felder
+ * unter ihren Namen aus `DNS_PROVIDERS`. Was in ihnen stehen darf, prüft `validateDnsCredentials`.
+ */
+export function packFields(values: Record<string, string>): string {
+  return JSON.stringify(values);
+}
+
+export function unpackFields(token: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(unpack(token) ?? {}).map(([name, value]) => [name, text(value)]));
+}
 
 /** Der gespeicherte Zugang, noch einmal geprüft. `null`, wenn er keiner ist. */
 export function readRfc2136Access(token: string): Rfc2136Access | null {

@@ -19,7 +19,7 @@ import { schedulerStatus } from '../scheduler';
 import { logFollowerStatus } from '../haproxy-log';
 import { probeProxy, readCertificateInventory, type ProxyProbe } from '../haproxy/provision';
 import type { UploadedCertificate } from '../haproxy/cert-upload';
-import { HAPROXY_CERT_DIR, parseScopes, scopeSlug, serviceHealth, type ServiceHealth } from '../haproxy/config';
+import { HAPROXY_CERT_DIR, onReserve, parseScopes, scopeSlug, serviceHealth, type ServiceHealth } from '../haproxy/config';
 import { surfaceTarget } from '../haproxy/protected';
 import { getSettings } from '../settings';
 import { pemFileName, type AcmeCertificate } from '../haproxy/certs';
@@ -84,6 +84,8 @@ interface UnhealthyTarget {
   id: string;
   kind: 'service' | 'stream';
   health: Extract<ServiceHealth, 'down' | 'partial'>;
+  /** Die Reserve ist eingesprungen: es läuft, aber kein gewöhnliches Ziel antwortet. */
+  onReserve: boolean;
   /** Adressteil der Gruppe. `null` bei einem von Hand gepflegten Eintrag. */
   slug: string | null;
 }
@@ -268,12 +270,14 @@ function summarizeProxy(probe: ProxyProbe, publicUrl: string | null): SystemProx
       scope: service.scope,
       // Pausiert ist Absicht: dahinter darf der Dienst stehen, ohne dass jemand davon hört.
       health: service.paused ? ('unknown' as const) : serviceHealth(service, probe.serverStates),
+      onReserve: onReserve(service, probe.serverStates),
     })),
     ...probe.streams.map((stream) => ({
       id: stream.id,
       kind: 'stream' as const,
       scope: stream.scope,
       health: serviceHealth({ id: stream.id, routes: [] }, probe.serverStates),
+      onReserve: onReserve(stream, probe.serverStates),
     })),
   ];
   const checked = targets.filter((target) => target.health !== 'unknown');
@@ -284,6 +288,7 @@ function summarizeProxy(probe: ProxyProbe, publicUrl: string | null): SystemProx
         id: target.id,
         kind: target.kind,
         health: target.health,
+        onReserve: target.onReserve,
         slug: target.scope ? scopeSlug(target.scope) : null,
       });
     }

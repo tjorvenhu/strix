@@ -10,7 +10,7 @@ import { listGroups, listProviders } from '../auth/groups';
 import { readGroup, readProviderSettings } from '../auth/oidc/rules';
 import { limitedRoles } from '../auth/roles';
 import { getSettings } from '../settings';
-import { COLLECTIONS, type DnsZone, type NotificationChannel, type ServiceToken, type TwoFactorConfig, type UserIdentity } from '../types';
+import { COLLECTIONS, type DnsDelegation, type DnsZone, type NotificationChannel, type ServiceToken, type TwoFactorConfig, type UserIdentity } from '../types';
 import {
   SYNCED_SETTINGS,
   TOKEN_DESCRIPTION_MAX,
@@ -28,13 +28,14 @@ function clip(text: string, max: number): string {
 }
 
 export async function collectData(): Promise<SyncData> {
-  const [rows, roles, twoFactor, settings, channels, zones, tokens, providers, identities, groups] = await Promise.all([
+  const [rows, roles, twoFactor, settings, channels, zones, delegations, tokens, providers, identities, groups] = await Promise.all([
     readAccountRows(),
     limitedRoles(),
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
     getSettings(),
     listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS),
     listAll<DnsZone>(COLLECTIONS.DNS_ZONES),
+    listAll<DnsDelegation>(COLLECTIONS.DNS_DELEGATIONS),
     listAll<ServiceToken>(COLLECTIONS.SERVICE_TOKENS),
     listProviders(),
     listAll<UserIdentity>(COLLECTIONS.USER_IDENTITIES),
@@ -84,6 +85,14 @@ export async function collectData(): Promise<SyncData> {
       name: zone.name,
       zoneId: zone.zoneId,
       access: openKey(zone.apiToken),
+    })),
+    dnsDelegations: delegations.map(({ $id, domain, kind, target, server, access }) => ({
+      id: $id,
+      domain,
+      kind,
+      target,
+      server,
+      access: openKey(access),
     })),
     serviceTokens: tokens.map((token) => ({
       id: token.$id,

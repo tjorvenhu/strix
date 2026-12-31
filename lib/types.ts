@@ -1,5 +1,6 @@
 import type { StatRates } from './haproxy/stats-parse';
 import type { AccessLevel, UserRole } from './access';
+import type { DnsProviderId } from './dns/zones';
 import type { KnownIdentity, ProviderSettings, UserGroupData } from './auth/oidc/rules';
 import type { EnterpriseFeature } from './enterprise-features';
 import type { BundleRelation } from './updates/bundle';
@@ -91,6 +92,21 @@ export interface UserIdentity extends DbDoc, KnownIdentity {
   /** Die Adresse beim Anbieter, zum Wiedererkennen unter „Konto“. */
   email: string;
   lastLoginAt: string;
+}
+
+/** Eine Anmeldung am Captive Portal (`lib/portal/grants.ts`). Bleibt auf diesem Knoten. */
+export interface PortalGrant extends DbDoc {
+  userId: string;
+  email: string;
+  /** Der Name des Anbieters, über den die Anmeldung lief. */
+  provider: string | null;
+  /** Der Stand des Kontos bei der Anmeldung (`lib/auth/site-access.ts`). */
+  generation: string;
+  since: string;
+  /** Bis dahin lässt sie sich verlängern. Danach meldet man sich neu an. */
+  signedInUntil: string;
+  /** Adressen (IPv4) und Netze (IPv6, /64), jede mit eigenem Ende. */
+  addresses: { address: string; since: string; until: string }[];
 }
 
 /** Eine Benutzergruppe. Nicht zu verwechseln mit den Gruppen von Zielen (`HaproxyScope`). */
@@ -250,18 +266,36 @@ export interface DnsZone extends DbDoc {
    * Fehlt an Zeilen aus der Zeit, in der es nur Cloudflare gab. Gelesen wird
    * deshalb über `providerOf` (`lib/dns/zones.ts`), nie über das Feld.
    */
-  provider?: 'cloudflare' | 'hetzner' | 'rfc2136' | 'infoblox';
+  provider?: DnsProviderId;
   name: string;
   /** Die Kennung der Zone beim Anbieter. */
   zoneId: string;
   /**
-   * Der Zugang, verschlüsselt. Bei Cloudflare und Hetzner der API-Token, bei
-   * RFC 2136 und Infoblox die Zugangsdaten als JSON (`lib/dns/access.ts`).
+   * Der Zugang, verschlüsselt: ein API-Token oder, wo es mehrere Angaben sind,
+   * die Zugangsdaten als JSON (`lib/dns/access.ts`).
    */
   apiToken: string;
   status: DnsZoneStatus;
   lastCheckedAt: string | null;
   lastError: string | null;
+}
+
+/**
+ * Eine Domain, deren Prüfung für Zertifikate woanders beantwortet wird: beim Anbieter steht einmal
+ * ein CNAME unter `_acme-challenge.<domain>`, und den TXT-Eintrag setzt Strix an seinem Ziel
+ * (`lib/dns/delegation.ts`).
+ */
+export interface DnsDelegation extends DbDoc {
+  /** Ohne `*.`: gilt für diesen Namen und die Wildcard darunter. */
+  domain: string;
+  /** `zone`: das Ziel liegt in einer angebundenen Zone. `acme-dns`: auf einem acme-dns-Server. */
+  kind: 'zone' | 'acme-dns';
+  /** Worauf der CNAME zeigen muss. */
+  target: string;
+  /** Die Adresse des acme-dns-Servers, `null` bei `zone`. */
+  server: string | null;
+  /** Der Zugang beim acme-dns-Server, verschlüsselt. `null` bei `zone`: dort gilt der Zugang der Zone. */
+  access: string | null;
 }
 
 export interface ServiceToken extends DbDoc {
@@ -351,6 +385,8 @@ export interface Settings extends DbDoc {
    * von außen erreichbar, wo Strix es nicht ist (`lib/auth/oidc/flow.ts`).
    */
   oidcReturnHost: string | null;
+  /** Wie lange eine Freischaltung am Captive Portal gilt, in Minuten (`lib/portal/rules.ts`). */
+  portalMinutes: number;
   /** Funktionen für größere Umgebungen zeigen (Abgleich, Weiterleitung an ein SIEM). Vorgabe aus. */
   enterprise: boolean;
   /** Ob experimentelle Funktionen wirken dürfen (`lib/haproxy/experimental.ts`). Vorgabe an: jede ist für sich aus. */
@@ -478,6 +514,7 @@ export const NOTIFICATION_EVENT_TYPES = [
   'backend_ca_expiring',
   'backend_down',
   'backend_recovered',
+  'backend_on_reserve',
   'haproxy_down',
   'run_failed',
   'update_available',
@@ -602,6 +639,7 @@ export const COLLECTIONS = {
   USER_GROUPS: 'user_groups',
   USER_IDENTITIES: 'user_identities',
   IDENTITY_PROVIDERS: 'identity_providers',
+  PORTAL_GRANTS: 'portal_grants',
   SETTINGS: 'settings',
   AUDIT_LOGS: 'audit_logs',
   AUDIT_SETTINGS: 'audit_settings',
@@ -612,6 +650,7 @@ export const COLLECTIONS = {
   GEOIP_TABLE: 'geoip_table',
   PAGE_DESIGN: 'page_design',
   DNS_ZONES: 'dns_zones',
+  DNS_DELEGATIONS: 'dns_delegations',
   SERVICE_TOKENS: 'service_tokens',
   API_REQUESTS: 'api_requests',
   UPDATE_STATE: 'update_state',

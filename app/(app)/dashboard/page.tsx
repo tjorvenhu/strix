@@ -277,7 +277,7 @@ function UnhealthyTargets({ proxy }: { proxy: SystemProxy }) {
               ) : (
                 target.id
               )}
-              {target.health === 'partial' && ` ${t('(teilweise)')}`}
+              {target.onReserve ? ` ${t('(auf Reserve)')}` : target.health === 'partial' && ` ${t('(teilweise)')}`}
             </span>
           ))}
           {rest > 0 && ` ${t('und {count} weitere', { count: rest })}`}

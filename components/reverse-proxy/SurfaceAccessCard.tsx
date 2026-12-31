@@ -28,7 +28,7 @@ interface Current {
 /**
  * Wer die Oberfläche von Strix aufrufen darf.
  *
- * Ihr Ziel steht unter „Ziele“ nicht (`isSurface`), und wer es sperren will, sucht
+ * Ihr Ziel steht unter „Ziele“ nicht (`belongsToStrix`), und wer es sperren will, sucht
  * hier. Es ist keine zweite Einstellung: gelesen und geschrieben wird dieselbe
  * Sperre wie im Dialog des Ziels, über dieselbe Route. Eine Sperre auf Benutzer
  * oder mit Passwort zeigt die Karte nur und führt zum Dialog.

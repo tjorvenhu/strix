@@ -79,5 +79,6 @@ export function withoutSecrets(service: HaproxyService): HaproxyService {
     requestHeaders: service.requestHeaders.map(maskHeader),
     responseHeaders: service.responseHeaders.map(maskHeader),
     extras: service.extras.map(maskSecrets),
+    custom: service.custom && { backend: service.custom.backend.map(maskSecrets), frontend: service.custom.frontend.map(maskSecrets) },
   };
 }

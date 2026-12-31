@@ -5,8 +5,8 @@ import { EyeOff, Scale } from 'lucide-react';
 import type { ServiceHealth } from '@/lib/haproxy/config';
 import { STREAM_BALANCE_LABELS, type HaproxyStream } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
-import { HEALTH_BADGES, TargetCard, type TargetBadge } from './TargetCard';
-import { streamSourceBadge } from './serviceBadges';
+import { HEALTH_BADGES, RESERVE_BADGE, TargetCard, type TargetBadge } from './TargetCard';
+import { streamAccessBadges } from './serviceBadges';
 import { StreamMenu, type StreamMenuActions } from './TargetMenu';
 
 interface Props extends StreamMenuActions {
@@ -15,6 +15,8 @@ interface Props extends StreamMenuActions {
   pendingKind?: 'write' | 'delete';
   fresh?: boolean;
   health: ServiceHealth;
+  /** Die Reserve ist eingesprungen. */
+  onReserve?: boolean;
   footer?: ReactNode;
 }
 
@@ -25,19 +27,21 @@ export default function StreamCard({
   pendingKind = 'write',
   fresh = false,
   health,
+  onReserve = false,
   footer,
   ...actions
 }: Props) {
-  const { t } = useT();
+  const translator = useT();
+  const { t } = translator;
   const readOnlyReason =
     stream.extras.length > 0
       ? t('Nicht abgebildet: {extras}', { extras: stream.extras.join(' · ') })
       : t('Außerhalb von Strix angelegt, deshalb hier nicht zu bearbeiten');
-  const state = HEALTH_BADGES[health];
+  const state = onReserve ? RESERVE_BADGE : HEALTH_BADGES[health];
   const badges: TargetBadge[] = [
     { key: 'health', label: t(state.label), icon: <span className="dot" />, tone: state.tone, tooltip: t(state.tooltip) },
-    streamSourceBadge(stream, t),
-    ...(stream.balance && stream.servers.length > 1
+    ...streamAccessBadges(stream, translator),
+    ...(stream.balance && stream.servers.filter((server) => !server.backup).length > 1
       ? [{
           key: 'balance',
           icon: <Scale size={12} />,
@@ -54,7 +58,7 @@ export default function StreamCard({
     <TargetCard
       title={stream.name || port}
       more={stream.name ? [port, ...stream.domains.slice(1)] : stream.domains.length > 1 ? stream.domains.slice(1) : undefined}
-      destinations={stream.servers.map((server) => ({ key: server.name, address: server.target }))}
+      destinations={stream.servers.map((server) => ({ key: server.name, address: server.target, reserve: server.backup }))}
       emptyText={t('kein Ziel eingetragen')}
       badges={badges}
       footer={footer}

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { belongsIntoStandalone, STANDALONE_DIR, standaloneCompose, writeStandalone } from '@/lib/backup/standalone';
 import { addScope, addService } from '@/lib/haproxy/config';
+import { addStream } from '@/lib/haproxy/streams';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
 import { bundledImage } from '@/lib/updates/bundle';
 
@@ -23,11 +24,16 @@ function machine(): { source: string; target: string } {
     fs.writeFileSync(path.join(source, file), text);
   };
   const key = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
-  put('haproxy.cfg', addService(addScope(renderBaseConfig({ ipv6: false, errorStatuses: [503] }), 'WEB'), {
+  const config = addService(addScope(renderBaseConfig({ ipv6: false, errorStatuses: [503] }), 'WEB'), {
     scope: 'WEB', id: 'fotos', domains: ['fotos.example.org'], servers: [{ name: '', target: '10.0.0.5:80', weight: null }], redirect: null, routes: [],
     balance: null, sticky: false, lockedDomains: ['fotos.example.org'], passwordLock: null, userLock: { users: ['ada'], groups: [], key },
     responseHeaders: [], requestHeaders: [], tunnel: false, healthcheck: true, backendTls: 'off',
+  });
+  put('haproxy.cfg', addStream(config, {
+    scope: 'WEB', id: 'tcp_2222', name: 'SSH Büro', port: 2222, servers: [{ name: '', target: '10.0.0.5:22', weight: null }], balance: null, check: false,
+    allowedSources: [], portal: { users: ['ada'], groups: [] },
   }));
+  put('strix-portal/tcp_2222.map', '');
   put('haproxy.cfg.backup-20261222-100000', 'alt');
   put('errors/503.http', 'seite');
   put('errors/503.http.strix-original', 'alt');
@@ -45,10 +51,11 @@ describe('HAProxy ohne Strix', () => {
     const root = path.join(target, STANDALONE_DIR);
     const files = (fs.readdirSync(root, { recursive: true }) as string[]).map((file) => file.replaceAll('\\', '/')).filter((file) => fs.statSync(path.join(root, file)).isFile()).sort();
     expect(files).toEqual([
-      'README.txt', 'docker-compose.yml', 'haproxy/certs/example.org.pem', 'haproxy/errors/503.http', 'haproxy/haproxy.cfg', 'haproxy/strix-shield/paths.lst',
+      'README.txt', 'docker-compose.yml', 'haproxy/certs/example.org.pem', 'haproxy/errors/503.http', 'haproxy/haproxy.cfg', 'haproxy/strix-portal/tcp_2222.map', 'haproxy/strix-shield/paths.lst',
     ]);
     const readme = fs.readFileSync(path.join(root, 'README.txt'), 'utf8');
     expect(readme).toContain('fotos.example.org');
+    expect(readme).toContain('SSH Büro (Port 2222)');
     expect(readme).toContain('HAProxy 3.4.9 oder neuer');
     expect(readme).toContain('Without Docker');
   });

@@ -783,3 +783,115 @@ describe('Prozentzeichen in einer Weiterleitung', () => {
     expect(target('http-request redirect location https://x.example/%[path]')).toBeUndefined();
   });
 });
+
+describe('Healthcheck, Reserve, Umschreibung und Komprimierung', () => {
+  const read = (...backend: string[]) =>
+    parseImport(
+      ['defaults', ' mode http', 'frontend f', ' bind :443 ssl crt /x', ' acl a hdr(host) -i app.example.org', ' use_backend app if a', 'backend app', ...backend.map((line) => ` ${line}`)].join('\n')
+    ).entries[0];
+  const SERVER = 'server web1 10.0.0.1:80 check';
+  /** Was übernommen wird, schreibt Strix und liest es unverändert zurück. */
+  const service = (...backend: string[]) => {
+    const found = read(...backend);
+    expect(found.problems).toEqual([]);
+    const input = { ...found.service!, scope: 'IMPORTIERT', id: 'app' };
+    const text = addService(FRESH, input);
+    expect(toCreateInput(parseHaproxyConfig(text)[0])).toEqual(input);
+    return found.service!;
+  };
+
+  it('liest Pfad, Host und Codes in beiden Schreibweisen', () => {
+    const modern = service('option httpchk', 'http-check send meth GET uri /health ver HTTP/1.1 hdr Host innen.example.org', 'http-check expect status 200-204', SERVER);
+    expect(modern).toMatchObject({ healthcheck: true, healthcheckPath: '/health', healthcheckHost: 'innen.example.org', healthcheckStatus: '200-204' });
+    const old = read('option httpchk GET /ping HTTP/1.1\\r\\nHost:\\ app.example.org', SERVER);
+    // Ohne `expect` erwartet HAProxy 2xx und 3xx. Der Host der Hauptdomain ist keine eigene Angabe.
+    expect(old.service).toMatchObject({ healthcheck: true, healthcheckPath: '/ping', healthcheckStatus: '200-399' });
+    expect(old.service).not.toHaveProperty('healthcheckHost');
+    expect(old.notes.join()).toContain('GET /ping mit dem Host app.example.org, erwartet wird 200-399');
+  });
+
+  it('sagt, was es anders prüft als bisher', () => {
+    const found = read('option httpchk HEAD /', 'http-check expect rstatus ^[23]', SERVER);
+    expect(found.service).toMatchObject({ healthcheck: true });
+    expect(found.service).not.toHaveProperty('healthcheckStatus');
+    expect(found.notes.join()).toContain('Bisher: „option httpchk HEAD /"');
+  });
+
+  it('übernimmt eine Reserve, ohne ihr Gewicht und ihre Marke', () => {
+    const found = service('option httpchk', SERVER, 'server web2 10.0.0.2:80 check backup weight 5');
+    expect(found.servers).toEqual([{ name: 'web1', target: '10.0.0.1:80', weight: null }, { name: 'web2', target: '10.0.0.2:80', weight: null, backup: true }]);
+    const bound = read('cookie STRIXSRV insert indirect nocache httponly secure', 'option httpchk', `${SERVER} cookie web1`, 'server web2 10.0.0.2:80 check cookie web2 backup');
+    expect(bound.service).toMatchObject({ sticky: true });
+    expect(bound.targets).toEqual(['10.0.0.1:80', '10.0.0.2:80 (Reserve)']);
+    // Ohne Prüfung sprang sie nie ein. Das still zu ändern wäre geraten.
+    expect(read('server web1 10.0.0.1:80', 'server web2 10.0.0.2:80 backup').problems.join()).toContain('springt nie ein');
+  });
+
+  it('erkennt die üblichen Schreibweisen einer Umschreibung', () => {
+    const cases: [line: string, from: string, to: string][] = [
+      ['http-request replace-path /app(/)?(.*) /\\2', '/app', '/'],
+      ['http-request replace-path ^/app/(.*) /\\1', '/app', '/'],
+      ['http-request replace-path ^/app/?(.*)$ /\\1', '/app', '/'],
+      ['http-request replace-path "^/app(/|$)(.*)" "/\\2"', '/app', '/'],
+      ['http-request replace-uri ^/v1\\.2/(.*) /api/\\1', '/v1.2', '/api'],
+      ['http-request replace-path ^/app(.*) /neu\\1', '/app', '/neu'],
+      ['http-request replace-path (.*) /neu\\1', '/', '/neu'],
+      ['http-request set-path /neu%[path]', '/', '/neu'],
+      ['http-request set-path %[path,regsub(^/app/,/)]', '/app', '/'],
+      ['http-request set-path %[path,regsub(^/app,)] if { path_beg /app }', '/app', '/'],
+      ['http-request replace-path ^/app(/+|$)(.*)$ /\\2', '/app', '/'],
+    ];
+    for (const [line, from, to] of cases) expect(service(line, SERVER.replace(' check', '')).rewrite, line).toEqual({ from, to });
+  });
+
+  it('und lehnt ab, was mehr tut', () => {
+    for (const line of [
+      'http-request replace-path ^/(app|web)/(.*) /\\2',
+      'http-request replace-path ^/app/(.*) /neu\\1',
+      'http-request replace-path ^/app/(.*) /\\2',
+      'http-request replace-path ^/a.b/(.*) /\\1',
+      'http-request set-path /fest',
+      'http-request set-path %[path,regsub(^/app,,g)]',
+      'http-request replace-path ^/app/(.*) /\\1 if METH_GET',
+      'http-request replace-path ^/app/(.*) /\\1 if { path_beg /web }',
+    ]) {
+      expect(read(line, SERVER).problems.join(), line).toContain('den Anfang des Pfads');
+    }
+  });
+
+  it('übernimmt die Komprimierung, auch neben Pfad-Regeln nur überall gleich', () => {
+    expect(service('compression algo gzip deflate', 'compression type text/html', 'compression offload', SERVER.replace(' check', '')).compression).toBe(true);
+    expect(read('compression algo identity', SERVER).problems).toHaveLength(1);
+  });
+
+  it('kennt die Reserve auch in mode tcp', () => {
+    const [found] = parseImport('listen db\n mode tcp\n bind :5432\n server a 10.0.0.1:5432 check\n server b 10.0.0.2:5432 check backup\n').entries;
+    expect(found.stream?.servers[1]).toMatchObject({ name: 'b', backup: true });
+  });
+});
+
+describe('Was Strix nicht kennt', () => {
+  const CONFIG = (lines: string[]) => `frontend web
+    bind :80
+    use_backend app if { hdr(host) -i app.example.org }
+
+backend app
+${lines.map((line) => `    ${line}`).join('\n')}
+    server a 10.0.0.5:80
+`;
+  const read = (lines: string[], keepForeign: boolean) => parseImport(CONFIG(lines), undefined, { keepForeign }).entries[0];
+  const FOREIGN = ['timeout server 5m', 'http-response set-header X-A "%[src]  b" if { path /x }   # Notiz', 'timeout tunnel 4h', 'http-reuse always'];
+
+  it('wird zu eigenen Zeilen, wenn der Aufrufer sie anlegen darf, und ist sonst ein Hindernis', () => {
+    const kept = read(FOREIGN, true);
+    expect(kept.problems).toEqual([]);
+    expect(kept.service?.custom).toEqual({ backend: ['timeout server 5m', 'http-response set-header X-A "%[src]  b" if { path /x }', 'timeout tunnel 4h', 'http-reuse always'], frontend: [] });
+    expect(kept.notes.filter((note) => note.startsWith('Als eigene Zeile übernommen'))).toHaveLength(4);
+    expect(read(FOREIGN, false).problems).toHaveLength(4);
+  });
+
+  it('bleibt ein Hindernis, wo eine eigene Zeile nicht ginge', () => {
+    for (const line of ['http-request lua.foo', 'use-server a if TRUE', 'http-request set-var(txn.strix_x) int(1)']) expect(read([line], true).problems, line).toHaveLength(1);
+    expect(read(['acl intern src 10.0.0.0/8', 'http-request deny if !intern'], true).problems).toHaveLength(1);
+  });
+});

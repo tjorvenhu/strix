@@ -58,6 +58,11 @@ const nextConfig: NextConfig = {
       headers: [{ key: 'Content-Security-Policy', value: CSP }],
     },
     {
+      // Die Seite des Captive Portals fragt unter ihren Namen für IPv4 und IPv6 nach.
+      source: '/api/access/portal',
+      headers: [{ key: 'Content-Security-Policy', value: CSP.replace("connect-src 'self'", "connect-src 'self' https:") }],
+    },
+    {
       // Hochgeladene Bilder der Darstellung, ohne Anmeldung erreichbar. Ein SVG, das
       // jemand direkt öffnet, ist sonst ein Dokument der Oberfläche: `sandbox` hält
       // darin alles an. Steht nach der Regel oben, damit dieser Wert gewinnt; was eine

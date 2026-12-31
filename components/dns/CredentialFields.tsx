@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n/react';
 import type { DnsCredentialField } from '@/lib/haproxy/dns-credentials';
 
 /**
- * Die Felder eines DNS-Anbieter, wie `DNS_PROVIDERS` sie beschreibt: ein
+ * Die Felder eines DNS-Anbieters, wie `DNS_PROVIDERS` sie beschreibt: ein
  * Geheimnis, ein Text, eine Auswahl oder ein Zertifikat als PEM.
  *
  * Eine Stelle für die drei Formulare, die sie zeigen (Assistent, Zugangsdaten
@@ -50,7 +50,8 @@ export default function CredentialFields({
           <div className={form ? 'form-group' : 'auth-field'} key={field.name}>
             <label className={form ? 'form-label' : undefined} htmlFor={id}>
               {t(field.label)}
-              {!field.required && ` ${t('(optional)')}`}
+              {/* Eine Auswahl hat immer einen Wert, da gibt es nichts wegzulassen. */}
+              {!field.required && kind !== 'select' && ` ${t('(optional)')}`}
               {hint.hint && <InfoHint text={hint.hint} />}
             </label>
 
@@ -79,12 +80,12 @@ export default function CredentialFields({
                 id={id}
                 className={input}
                 // Ein Geheimnis als Passwortfeld, weil daneben jemand steht.
-                type={kind === 'secret' ? 'password' : 'text'}
+                type={kind === 'text' ? 'text' : 'password'}
                 value={value}
                 onChange={(e) => onChange(field.name, e.target.value)}
                 placeholder={field.placeholder}
                 disabled={disabled}
-                autoComplete={kind === 'secret' ? 'new-password' : 'off'}
+                autoComplete={kind === 'text' ? 'off' : 'new-password'}
                 spellCheck={false}
               />
             )}

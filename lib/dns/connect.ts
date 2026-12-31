@@ -349,3 +349,16 @@ export async function ensureAddressRecord(
     return { outcome: 'updated', type };
   });
 }
+
+/** Die Einträge dieser Art unter einem Namen entfernen. Andere Arten bleiben, und was der Anbieter festhält. */
+export async function removeAddressRecords(zoneDocumentId: string, name: string, type: 'A' | 'AAAA'): Promise<void> {
+  const zone = await getZoneRow(zoneDocumentId);
+  const fqdn = normalizeDomain(name);
+  const provider = providerFor(zone);
+  await withZone(zone, async (token, ref) => {
+    const records = await provider.listRecords(token, ref, [fqdn]);
+    for (const record of records) {
+      if (record.type === type && !record.locked && normalizeDomain(record.name) === fqdn) await provider.deleteRecord(token, ref, record);
+    }
+  });
+}

@@ -16,39 +16,46 @@ import { ownTargetName } from '@/lib/haproxy/traffic-detail';
 import type { ProxyRow } from './types';
 
 export function useTargetNames(): (backend: string) => string {
+  return useTargetInfo().nameOf;
+}
+
+/** Dazu, wer gerade auf seiner Reserve läuft. `reload` liest beides neu. */
+export function useTargetInfo(): { nameOf: (backend: string) => string; onReserve: string[]; reload: () => Promise<void> } {
   const { apiFetch } = useApp();
   const { t } = useT();
   const [domains, setDomains] = useState<ReadonlyMap<string, string>>(new Map());
+  const [onReserve, setOnReserve] = useState<string[]>([]);
 
-  useMountedLoad(
-    useCallback(async () => {
-      try {
-        const res = await apiFetch('/api/haproxy/services');
-        const answer = await res.json();
-        if (!answer.success) return;
-        const proxies = answer.data as ProxyRow[];
-        const services = proxies.flatMap((proxy) => proxy.services);
-        setDomains(
-          new Map([
-            ...proxies.flatMap((proxy) => proxy.streams).flatMap(({ id, name, port }) => (name ? [[id, name] as const] : port === null ? [] : [[id, t('Port {port} (TCP)', { port })] as const])),
-            ...services.flatMap(({ id, domains: [first], routes }) =>
-              first
-                ? [[id, first] as const, ...routes.map(({ name, paths }) => [routeBackendFor(id, name), `${first}${paths[0] ?? ''}`] as const)]
-                : []
-            ),
-          ])
-        );
-      } catch {
-        // Ohne die Domains stehen die Namen aus HAProxy da.
-      }
-    }, [apiFetch, t])
-  );
+  const reload = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/haproxy/services');
+      const answer = await res.json();
+      if (!answer.success) return;
+      const proxies = answer.data as ProxyRow[];
+      const services = proxies.flatMap((proxy) => proxy.services);
+      setOnReserve(proxies.flatMap((proxy) => proxy.onReserve ?? []));
+      setDomains(
+        new Map([
+          ...proxies.flatMap((proxy) => proxy.streams).flatMap(({ id, name, port }) => (name ? [[id, name] as const] : port === null ? [] : [[id, t('Port {port} (TCP)', { port })] as const])),
+          ...services.flatMap(({ id, domains: [first], routes }) =>
+            first
+              ? [[id, first] as const, ...routes.map(({ name, paths }) => [routeBackendFor(id, name), `${first}${paths[0] ?? ''}`] as const)]
+              : []
+          ),
+        ])
+      );
+    } catch {
+      // Ohne die Domains stehen die Namen aus HAProxy da.
+    }
+  }, [apiFetch, t]);
+  useMountedLoad(reload);
 
-  return useCallback(
-    (backend) => {
+  const nameOf = useCallback(
+    (backend: string) => {
       const own = ownTargetName(backend);
       return own ? t(own) : (domains.get(backend) ?? backend);
     },
     [domains, t]
   );
+  return { nameOf, onReserve, reload };
 }

@@ -246,8 +246,8 @@ allem HTTPS (TCP 443) zu diesen Hosts:
   `registry-1.docker.io`, `auth.docker.io`, `production.cloudfront.docker.com`,
   `production.cloudflare.docker.com`
 - **Zertifikate:** `acme-v02.api.letsencrypt.org`, bei DNS-01 dazu
-  die API des DNS-Anbieters (`api.cloudflare.com` oder
-  `api.hetzner.cloud`). Mit einem eigenen Nameserver (RFC 2136) stattdessen
+  die API des DNS-Anbieters (etwa `api.cloudflare.com` oder
+  `api.hetzner.cloud`, alle in [`betrieb.md`](betrieb.md), „Zertifikate und DNS“). Mit einem eigenen Nameserver (RFC 2136) stattdessen
   Port 53 (TCP und UDP) dorthin, mit Infoblox Port 443 zur Appliance
 - **Herkunft von Adressen:** `download.db-ip.com` (Länder, Netzbetreiber), `raw.githubusercontent.com` (VPN, Rechenzentren), `check.torproject.org` (Tor)
 - **Öffentliche Sperrlisten**, nur wenn Sie sie unter „Schutzregeln“ einschalten:
@@ -272,7 +272,7 @@ Nach dem Start öffnet `http://<IP-des-Servers>:7080` den Assistenten:
 |---|---|
 | **1. Konto** | Sie legen das erste Konto an, mit dem Sie Strix verwalten |
 | **2. Erreichbarkeit** | Aus dem Internet erreichbar oder nur im eigenen Netz? Davon hängt ab, wie Zertifikate entstehen |
-| **3. DNS** (nur im eigenen Netz) | Cloudflare oder Hetzner mit einem API-Token, auf Wunsch ein eigener Nameserver (RFC 2136) oder Infoblox. Ohne solchen Anbieter wählen Sie einen eigenen ACME-Server oder laden Zertifikate hoch |
+| **3. DNS** (nur im eigenen Netz) | Ihr DNS-Anbieter mit seinem Zugang: Hetzner, Cloudflare, IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS, DigitalOcean, ein eigener Nameserver (RFC 2136) oder Infoblox. Bei jedem anderen legen Sie einmal einen CNAME-Eintrag an, oder Sie wählen einen eigenen ACME-Server oder laden Zertifikate hoch |
 | **4. Adresse** | Die Domain für Strix selbst, etwa `strix.example.org`. Strix zeigt den nötigen DNS-Eintrag |
 | **5. Einrichten** | Strix stellt das Zertifikat aus und ist danach per HTTPS erreichbar |
 
@@ -547,7 +547,7 @@ Zwei Server mit je einer vollständigen Installation. Einer ist der
 Hauptknoten, dort wird geändert. Der andere ist Folgeknoten: er bekommt nach
 jeder Änderung die Konfiguration, Zertifikate, Fehlerseiten und die Konten bei der
 Zertifizierungsstelle und liefert damit aus, wenn der Hauptknoten ausfällt. Dazu kommen
-Konten, Einstellungen, DNS-Zonen und API-Keys.
+Konten, Einstellungen, DNS-Zonen, CNAME-Wege und API-Keys.
 
 Beide Server brauchen dieselbe Fassung von Strix. Zuerst auf beiden unter „Allgemein“ den Enterprise-Modus einschalten,
 dann erscheint „Abgleich“ in der Leiste.
@@ -642,10 +642,10 @@ etwa mit `systemctl disable --now apache2`. Danach `docker compose up -d`.
 - **Zeigt die Domain auf diesen Server?** Der Dialog eines Ziels zeigt, worauf
   sie auflöst. Ein neuer DNS-Eintrag braucht manchmal einige Minuten.
 - **Ist Port 80 aus dem Internet erreichbar?** Let's Encrypt prüft darüber.
-  Steht der Server nur im eigenen Netz, gibt es drei Wege: einen DNS-Anbieter
-  mit API (Cloudflare, Hetzner, ein eigener Nameserver über RFC 2136,
-  Infoblox), einen eigenen ACME-Server im Netz oder hochgeladene Zertifikate. Das alles steht
-  unter „Zertifikate“: hochgeladen wird im ersten Reiter, DNS-Anbieter,
+  Steht der Server nur im eigenen Netz, gibt es vier Wege: einen DNS-Anbieter
+  mit API, einen CNAME-Eintrag, den Sie bei einem beliebigen Anbieter einmal anlegen,
+  einen eigenen ACME-Server im Netz oder hochgeladene Zertifikate. Das alles steht
+  unter „Zertifikate“: hochgeladen wird im ersten Reiter, DNS-Anbieter, CNAME-Eintrag,
   ACME-Server und Herkunft stehen unter „Ausstellung“. Ein eigener ACME-Server
   und eigene Nameserver erscheinen im Enterprise-Modus („Allgemein“).
 - **Zu viele Versuche?** Let's Encrypt begrenzt fehlgeschlagene Anträge. Zum

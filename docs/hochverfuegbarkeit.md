@@ -8,7 +8,8 @@ nicht, dass ein Strix mehrere Server verwaltet, sondern: zwei (oder mehr)
 vollständige Installationen, von denen eine der **Hauptknoten** ist und die
 anderen **Folgeknoten**. Am Hauptknoten wird geändert. Er überträgt nach jeder
 Änderung an die Folgeknoten, was HAProxy zum Ausliefern braucht, und dazu, was
-man zum Bedienen braucht: Konten, Einstellungen, DNS-Zonen und API-Keys.
+man zum Bedienen braucht: Konten, Einstellungen, DNS-Zonen, CNAME-Wege für Zertifikate
+und API-Keys.
 Fällt er aus, liefert ein Folgeknoten mit demselben
 Stand weiter aus, und nach einer Beförderung arbeitet man dort mit denselben
 Konten und Zugängen weiter.
@@ -54,7 +55,7 @@ Fassung unter `/etc/haproxy` anlegt, geht damit von selbst mit.
 
 | Ordner | Was mitgeht | Was nicht, und warum |
 |---|---|---|
-| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.strix-previous` und `.strix-original`), `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/` (samt Sperrlisten), `strix-identity/`, `strix-mtls/`, jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.strix-new` (vorläufige Dateien), `*.strix-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.strix-*` (Ordner von Zurückspielen und Abgleich) |
+| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.strix-previous` und `.strix-original`), `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/` (samt Sperrlisten), `strix-identity/`, `strix-mtls/`, jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.strix-new` (vorläufige Dateien), `*.strix-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.strix-*` (Ordner von Zurückspielen und Abgleich), `strix-portal/` (Freischaltungen des Captive Portals, die jeder Knoten selbst führt) |
 | `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei, `strix-trust/` | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/`, `http.header`: Reste des Programms, das bis 0.8 ausstellte. Ausführbares nimmt kein Knoten von einem anderen an |
 
 Verweise und Sonderdateien (Sockets) gehen nie mit. Was übergangen wurde,
@@ -76,6 +77,7 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 | Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Strix, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails, der Schalter „Experimentelle Funktionen“ samt aufgehobenen Schutzregeln (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
 | Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
+| CNAME-Wege für Zertifikate | Domain, Ziel und der Zugang bei acme-dns ([`dns.md`](dns.md), „Delegation") | nichts |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
 
 **Der Schalter für Experimentelles geht mit der Datei.** In `haproxy.cfg` stehen die
@@ -121,6 +123,7 @@ Passwort enden die Sitzungen dieses Kontos auch auf dem Folgeknoten
 | Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `strix-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
 | Sicherung, Updates, Weiterleitung des Protokolls | Je Knoten eingestellt. |
 | Statistik, Logs, Protokoll, Historie | Je Knoten: jeder zählt, was er selbst ausliefert und tut. |
+| Freischaltungen des Captive Portals | Je Knoten: jede Anmeldung lüde sonst HAProxy auf dem Folgeknoten neu. Nach einem Wechsel meldet man sich neu an ([`captive-portal.md`](captive-portal.md#hochverfügbarkeit)). |
 | Fassungen von `haproxy.cfg` | Je Knoten. Der Folgeknoten hält jeden übernommenen Stand selbst fest (`sync`), davor auch einen von Hand geänderten. Zurückholen geht nur auf dem Hauptknoten. |
 
 Eine zurückgespielte Sicherung des Hauptknotens bringt die Rolle „Hauptknoten"
@@ -165,7 +168,8 @@ Reihenfolge seiner Prüfungen hält `tests/security/sync-api.test.ts` fest:
 Fehlversuche (20 je Adresse und Stunde, dann `429`), Kopfzeile, Länge (ein
 Paket höchstens 96 MB, eine Frage 16 KB), Einmalwert, erst dann der Rumpf. Wer
 den Schlüssel nicht zeigt, bekommt immer dieselbe Absage (`401`), auch wenn
-hier gar keiner gesetzt ist.
+hier gar keiner gesetzt ist. Regeln nach Land lassen den Endpunkt immer durch
+(`ALWAYS_OPEN`, `lib/haproxy/countries.ts`): der Hauptknoten kann in einem anderen Land stehen.
 
 Zwei Arten von Anfragen: `status` (die Auskunft, `NodeReport`) und `apply`
 (ein Paket).
@@ -197,7 +201,7 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
 4. Liegt der Stand schon so vor, wird nichts getauscht und nicht neu geladen.
    Ein neues Passwort lädt HAProxy also nicht neu.
 5. **Danach die Daten** (`data-apply.ts`): Einstellungen, Kanäle, Konten,
-   DNS-Zonen, API-Keys, jeder Teil für sich. Scheitert einer, laufen die
+   DNS-Zonen, CNAME-Wege, API-Keys, jeder Teil für sich. Scheitert einer, laufen die
    übrigen trotzdem, und der Lauf gilt als gescheitert. Die Daten werden auch
    eingesetzt, wenn HAProxy die Dateien abgelehnt hat: ein entferntes Konto
    soll nicht daran hängen, ob eine `haproxy.cfg` dort lädt. Geschrieben wird

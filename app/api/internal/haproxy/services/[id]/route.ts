@@ -46,7 +46,7 @@ export const PATCH = idempotent(async (request: Request, { params }: Params) => 
       await updateServiceRun(
         id,
         { ...body, serverId: wantedServer(request, body) },
-        haproxyActor(serviceActor(service), request)
+        haproxyActor(serviceActor(service), request, service.access)
       )
     );
   } catch (err) {

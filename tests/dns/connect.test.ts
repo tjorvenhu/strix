@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DnsProvider, ProviderZone, RecordWrite, ZoneRef } from '@/lib/dns/provider';
 import type { DnsRecord } from '@/lib/dns/records';
-import type { DnsProviderId } from '@/lib/dns/zones';
+import { DNS_PROVIDER_IDS, type DnsProviderId } from '@/lib/dns/zones';
 
 /**
  * Eine Zone einrichten und einen Adress-Eintrag sicherstellen, ohne Netz und
@@ -161,12 +161,7 @@ async function zoneWith(provider: DnsProviderId | undefined, records: DnsRecord[
 
 beforeEach(() => {
   resetFakeDb();
-  providers = {
-    cloudflare: fakeProvider('cloudflare'),
-    hetzner: fakeProvider('hetzner'),
-    rfc2136: fakeProvider('rfc2136'),
-    infoblox: fakeProvider('infoblox'),
-  };
+  providers = Object.fromEntries(DNS_PROVIDER_IDS.map((id) => [id, fakeProvider(id)])) as typeof providers;
 });
 
 describe('dnsProviderForHook', () => {

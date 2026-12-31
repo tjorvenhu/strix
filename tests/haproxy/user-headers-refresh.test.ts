@@ -12,7 +12,7 @@ const machine = vi.hoisted(() => ({
 const people = () => new Map([['ada', { name: machine.name, email: 'ada@example.org', groups: [] }]]);
 
 vi.mock('@/lib/auth/site-access', () => ({ accessContext: async () => ({ people: people() }) }));
-vi.mock('@/lib/haproxy/bans', () => ({
+vi.mock('@/lib/haproxy/stats-ask', () => ({
   askHaproxy: async (command: string) => {
     if (machine.loaded === null) return null;
     if (command.startsWith('show map')) return machine.loaded.split('\n').filter(Boolean).map((line, i) => `0x${i} ${line}`).join('\n');

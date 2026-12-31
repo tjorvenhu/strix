@@ -251,6 +251,7 @@ describe('channelMessage', () => {
     { type: 'backend_ca_expiring', authorities: [{ name: 'intern', expiresAt: '2026-12-06T12:00:00.000Z', daysLeft: 12, usedBy: ['a'] }] },
     { type: 'backend_down', kind: 'service', id: 'shop', addresses: ['shop.example.org'], targets: ['10.0.0.5:80'], since: '2026-11-24T11:56:00.000Z' },
     { type: 'backend_recovered', kind: 'stream', id: 'pg', addresses: ['Port 5432'], up: 1, total: 2, downSince: null },
+    { type: 'backend_on_reserve', kind: 'service', id: 'shop', addresses: ['shop.example.org'], targets: ['10.0.0.5:80'], since: '2026-11-24T11:56:00.000Z' },
     { type: 'haproxy_down', container: 'strix-haproxy', exists: true, status: 'exited', since: '2026-11-24T11:58:00.000Z' },
     { type: 'run_failed', action: 'create', entry: 'shop', addresses: null, error: 'Zeile 1\n\tZeile 2', triggeredBy: null },
     { type: 'update_available', component: 'strix', currentVersion: '0.6.0', latestVersion: '0.7.0', latestDigest: null },

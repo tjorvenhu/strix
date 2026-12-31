@@ -4,7 +4,6 @@ import {
   applyGlobalSettings,
   parseGlobalSettings,
   parseProtection,
-  geoBlockCountries,
   validateProtection,
   protectionLines,
   settleAdminIps,
@@ -15,6 +14,7 @@ import {
   type GlobalSettingsInput,
 } from '@/lib/haproxy/config';
 import { countryNetworks, addressInNetwork, geoBlockFileContent, knownCountries } from '@/lib/geoip/networks';
+import { geoBlockCountries } from '@/lib/haproxy/countries';
 import { lockoutReason } from '@/lib/haproxy/protection-guard';
 import type { GeoTable } from '@/lib/geoip/format';
 import { germanText, type Message } from '@/lib/i18n/translate';
@@ -35,6 +35,7 @@ const HTTPS_LINES = parseGlobalSettings(BASE).httpsLines!;
 const FULL: AccessProtection = {
   blockedIps: ['203.0.113.7', '198.51.100.0/24'],
   blockedCountries: ['CN', 'RU'],
+  allowedCountries: [],
   rateLimit: { requests: 300, period: '10s' },
 };
 
@@ -87,7 +88,7 @@ describe('Zugriffsschutz in haproxy.cfg', () => {
     // Bis 0.11 waren die Admin-IPs von Länder- und Ratensperre ausgenommen. Fiele das mit dem
     // ersten Vorgang nach dem Update weg, sperrte ein Update aus.
     const old = applyGlobalSettings(BASE, input(FULL))
-      .replace('if strix_blocked_countries', 'if strix_blocked_countries !admin_ips')
+      .replace(/if strix_blocked_countries .*/, 'if strix_blocked_countries !admin_ips')
       .replace('gt 300 }', 'gt 300 } !admin_ips')
       .replace(`    ${PROTECTION_MARKER}`, `    # Admin-IPs\n    acl admin_ips src 192.0.2.10\n\n    ${PROTECTION_MARKER}`);
     expect(parseProtection(old)).toEqual(FULL);
@@ -97,6 +98,14 @@ describe('Zugriffsschutz in haproxy.cfg', () => {
     const saved = settleAdminIps(applyGlobalSettings(old, input(FULL)));
     expect(saved).toBe(applyGlobalSettings(BASE, input(FULL)));
     expect(parseGlobalSettings(saved).formerExempt).toEqual([]);
+  });
+
+  it('liest die Ländersperre von vor der Ausnahme für Zertifikate und lässt sie stehen, bis sich etwas ändert', () => {
+    const before = applyGlobalSettings(BASE, input(FULL)).replace(/if strix_blocked_countries .*/, 'if strix_blocked_countries');
+    expect(parseProtection(before)).toEqual(FULL);
+    expect(applyGlobalSettings(before, input(FULL))).toBe(before);
+    const changed = { ...FULL, blockedCountries: ['CN'] };
+    expect(applyGlobalSettings(before, input(changed))).toBe(applyGlobalSettings(BASE, input(changed)));
   });
 
   it('entfernt den Block wieder spurlos', () => {

@@ -24,6 +24,7 @@ import { renderClientCertList } from '../lib/haproxy/client-cert';
 import { addScope, addService, backendCaFile, parseHaproxyConfig, type CreateServiceInput } from '../lib/haproxy/config';
 import { syncEdge } from '../lib/haproxy/edge';
 import { parseStatRows } from '../lib/haproxy/stats-parse';
+import { portalEntries, renderPortalMap } from '../lib/haproxy/portal';
 import { addStream, type CreateStreamInput } from '../lib/haproxy/streams';
 import { fromTrialPorts, toTrialPorts } from '../lib/haproxy/trial-ports';
 import { bundledVersion } from '../lib/updates/bundle';
@@ -34,6 +35,10 @@ const PROXY = 'strix-verify-edge-haproxy';
 const IMAGE = 'strix-verify-edge-client';
 const SUBNET = '10.197.31';
 const [HAPROXY_IP, VISITOR, BALANCER, STRANGER] = [2, 10, 20, 30].map((host) => `${SUBNET}.${host}`);
+
+/** Ein Besucher hinter dem Load Balancer. */
+const REAL = '203.0.113.77';
+const PORTAL = { users: ['ada'], groups: [] };
 
 const docker = (args: string[], input?: string) =>
   execFileSync('docker', args, { encoding: 'utf8', input, env: { ...process.env, MSYS_NO_PATHCONV: '1' }, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024 });
@@ -187,11 +192,21 @@ function config(options: { mtls: boolean; passthrough: boolean; proxyFrom: strin
     text = addService(text, service('teamoffen', { domains: ['offen.team.example.test'] }));
   }
   text = addService(text, service('v1', { servers: [{ name: '', target: '127.0.0.1:9002', weight: null }], sendProxy: 'v1', healthcheck: true }));
+  // Eigener Pfad und Host, HTTPS und eine Reserve: der Healthcheck schickt es überall mit.
+  text = addService(text, service('reserve', {
+    servers: [{ name: '', target: '127.0.0.1:9', weight: null }, { name: '', target: '127.0.0.1:9444', weight: null, backup: true }],
+    sendProxy: 'v2', backendTls: 'insecure', healthcheck: true, healthcheckPath: '/health', healthcheckHost: 'innen.example.test', healthcheckStatus: '200', rewrite: { from: '/a', to: '/b' }, compression: true,
+  }));
   text = addService(text, service('v2', { servers: [{ name: '', target: '127.0.0.1:9002', weight: null }], sendProxy: 'v2' }));
   if (options.passthrough) {
     text = addStream(text, passed('tls_direkt', ['direkt.example.test']));
     text = addStream(text, passed('tls_weit', ['*.weit.example.test'], { servers: [{ name: '', target: '127.0.0.1:9444', weight: null }], sendProxy: 'v2' }));
     text = addStream(text, passed('tls_zu', ['zu.example.test'], { allowedSources: ['192.0.2.0/24'] }));
+    // Angemeldete Adressen und Länder: beides hängt an der echten Adresse des Besuchers.
+    text = addStream(text, passed('tls_portal', ['portal.example.test'], { portal: PORTAL }));
+    text = addStream(text, passed('tls_land', ['land.example.test'], { allowedCountries: ['DE'] }));
+    text = addService(text, service('angemeldet', { lockedDomains: ['angemeldet.example.test'], allowedIps: [], portal: PORTAL }));
+    text = addService(text, service('laender', { blockedCountries: ['CN'] }));
     text = addService(text, service('mitten', { domains: ['mitten.weit.example.test'] }));
   }
   return syncEdge(text, options.proxyFrom);
@@ -208,6 +223,10 @@ function start(version: string, dir: string, text: string, crl: string | null) {
     (name) => ({ file: backendCaFile(name), crl: name === 'eins' && crl ? '/etc/haproxy/strix-ca/eins.crl' : null }), certCovers
   );
   writeFileSync(join(dir, 'strix-mtls', 'domains.list'), list);
+  for (const folder of ['strix-portal', 'strix-geo']) mkdirSync(join(dir, folder), { recursive: true });
+  for (const { id } of portalEntries(text)) writeFileSync(join(dir, 'strix-portal', `${id}.map`), renderPortalMap(new Map([[VISITOR, 4e9 / 2], [REAL, 4e9 / 2], [STRANGER, 1]])));
+  writeFileSync(join(dir, 'strix-geo', 'DE.lst'), '203.0.113.0/24\n');
+  writeFileSync(join(dir, 'strix-geo', 'CN.lst'), '198.51.100.0/24\n');
   writeFileSync(join(dir, 'haproxy.cfg'), `${text}${APP}`);
   quiet('rm', '-f', PROXY);
   docker(['run', '-d', '--name', PROXY, '--network', NET, '--ip', HAPROXY_IP, '--user', 'root', '--tmpfs', '/run/haproxy', '-v', `${dir}:/etc/haproxy`,
@@ -223,7 +242,7 @@ const ask = (command: string) => {
   const answer = spawnSync('docker', ['exec', '-i', PROXY, 'socat', '-t', '5', 'STDIO', 'UNIX-CONNECT:/run/haproxy/admin.sock'], { input: `${command}\n`, encoding: 'utf8' }).stdout ?? '';
   return command === 'show info' ? answer.replace('Name: HAProxy', 'started') : answer;
 };
-const warnings = () => logs().split('\n').filter((line) => /^\[(WARNING|ALERT)\]/.test(line) && !/'http-request' rule placed after a 'use_backend'/.test(line)).join('\n');
+const warnings = () => logs().split('\n').filter((line) => /^\[(WARNING|ALERT)\]/.test(line) && !/'http-request' rule placed after a 'use_backend'|Server reserve\/server1 is DOWN/.test(line)).join('\n');
 
 const has = (answer: Answer, ...parts: string[]) => answer.code === 0 && parts.every((part) => answer.body.includes(part));
 const cn = (answer: Answer) => / cn=(.*?) alle=/.exec(answer.body)?.[1] ?? null;
@@ -320,7 +339,7 @@ async function verify(version: string) {
     const request = (host: string) => `GET / HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`;
     const raw = (sni: string, prefix = '') => ({ kind: 'raw', host: HAPROXY_IP, port: 443, sni, prefix, request: request(sni) });
     const plain80 = (prefix = '') => ({ kind: 'raw', host: HAPROXY_IP, port: 80, tls: false, prefix, sni: '', request: request('offen.example.test') });
-    const real = '203.0.113.77';
+    const real = REAL;
     const [lb1, lb2, lbPassed, lbBare, lb80] = calls(dir, BALANCER, [raw('offen.example.test', proxyV1(real)), raw('offen.example.test', proxyV2(real)), raw('a.weit.example.test', proxyV2(real)), raw('offen.example.test'), plain80(proxyV1(real))]);
     check('vom Load Balancer: Version 1, das Ziel sieht den Besucher', has(lb1, `xff=${real} `), lb1.body);
     check('vom Load Balancer: Version 2', has(lb2, `xff=${real} `), lb2.body);
@@ -330,6 +349,19 @@ async function verify(version: string) {
     const [spoof1, spoof2, spoof80, honest] = calls(dir, STRANGER, [raw('offen.example.test', proxyV1(real)), raw('offen.example.test', proxyV2(real)), plain80(proxyV1(real)), raw('offen.example.test')]);
     check('von jeder anderen Adresse gilt es nicht', [spoof1, spoof2].every((answer) => answer.code !== 0) && !spoof80.body.includes(' 301 '), `${spoof1.body} ${spoof2.body} ${spoof80.body}`);
     check('und ohne kommt sie weiter durch', has(honest, `xff=${STRANGER} `), honest.body);
+    const gone = '198.51.100.9';
+    const [openPortal, openSite, home] = calls(dir, VISITOR, [raw('portal.example.test'), raw('angemeldet.example.test'), raw('land.example.test')]);
+    const [shutPortal, shutSite] = calls(dir, STRANGER, [raw('portal.example.test'), raw('angemeldet.example.test')]);
+    check('angemeldete Adressen kommen durch, durchgereicht und an einer Website', has(openPortal, 'ziel ') && has(openSite, ' 200 '), `${openPortal.body} ${openSite.body}`);
+    check('eine abgelaufene nicht', shutPortal.code !== 0 && has(shutSite, ' 403 '), `${shutPortal.body} ${shutSite.body}`);
+    const [lbPortal, lbSite, lbGone, lbGoneSite, lbLand, lbLandGone, lbCn, lbDe] = calls(dir, BALANCER, [
+      raw('portal.example.test', proxyV2(real)), raw('angemeldet.example.test', proxyV2(real)), raw('portal.example.test', proxyV2(gone)), raw('angemeldet.example.test', proxyV2(gone)),
+      raw('land.example.test', proxyV2(real)), raw('land.example.test', proxyV2(gone)), raw('laender.example.test', proxyV2(gone)), raw('laender.example.test', proxyV2(real)),
+    ]);
+    check('über den Load Balancer zählt die Adresse des Besuchers, nicht seine', has(lbPortal, 'ziel ') && has(lbSite, ' 200 ') && lbGone.code !== 0 && has(lbGoneSite, ' 403 '), [lbPortal, lbSite, lbGone, lbGoneSite].map((a) => a.body.slice(0, 60)).join(' | '));
+    check('auch für Länder, durchgereicht und an einer Website', has(home, 'ziel ') && has(lbLand, 'ziel ') && lbLandGone.code !== 0 && has(lbCn, ' 403 ') && has(lbDe, ' 200 '), [home, lbLand, lbLandGone, lbCn, lbDe].map((a) => a.body.slice(0, 60)).join(' | '));
+    const [reserve] = calls(dir, VISITOR, [curl('--http2', 'https://reserve.example.test/a')]);
+    check('mit HTTPS, eigenem Healthcheck und Reserve', has(reserve, `ziel src=${VISITOR} `) && /^reserve,server2,.*,UP,/m.test(ask('show stat')), reserve.body);
     const [v1, v2] = calls(dir, VISITOR, [curl('--http2', 'https://v1.example.test/'), curl('--http2', 'https://v2.example.test/')]);
     check('PROXY-Protokoll zum Ziel, Version 1 und 2', has(v1, `proxy src=${VISITOR}`) && has(v2, `proxy src=${VISITOR}`), `${v1.body} ${v2.body}`);
     check('der Healthcheck kommt damit zurecht', /^v1,server1,.*,UP,/m.test(ask('show stat')), ask('show stat').split('\n').find((line) => line.startsWith('v1,server1')) ?? '');

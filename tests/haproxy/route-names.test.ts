@@ -8,7 +8,7 @@ const row = (path: string, name = ''): RouteRow => ({
   servers: [{ name: '', target: '10.10.0.5:6002' }],
   check: true,
   backendTls: 'off',
-  backendVerifyHost: '', sendProxy: null,
+  backendVerifyHost: '', sendProxy: null, rewrite: { mode: 'keep', from: '', to: '' },
 });
 
 describe('Der Name einer Pfad-Regel', () => {

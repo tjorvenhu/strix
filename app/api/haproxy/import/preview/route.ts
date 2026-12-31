@@ -30,7 +30,7 @@ import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    await requireSession(request);
+    const { access } = await requireSession(request);
 
     // Vor dem Lesen: ein Rumpf, der als JSON schon viel größer ist als jede
     // Konfiguration, wird gar nicht erst entpackt.
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       throw new ApiError(msg('Die HAProxy-Konfiguration ist nicht lesbar. Der Zustand steht in der Übersicht.'), 409);
     }
 
-    const result = parseImport(text, t);
+    const result = parseImport(text, t, { keepForeign: access === 'all' });
 
     /* Ob auf einem Port schon etwas anderes lauscht, sagt nur die Maschine
      * (`ss`). Gefragt wird nur für Ports, die sonst übernehmbar wären: jede
@@ -76,6 +76,7 @@ export async function POST(request: Request) {
           config: probe.raw,
           exposure,
           dnsHooks: probe.dnsHooks,
+          delegated: probe.delegated,
           dnsHook,
           source: settings.certificateSource,
           httpReachable: challengeFor(settings, dnsHook).httpReachable,

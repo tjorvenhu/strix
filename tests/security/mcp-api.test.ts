@@ -22,7 +22,7 @@ describe('/api/mcp', () => {
   });
 
   it('reicht den Dienst als Actor weiter, damit Lauf und Audit den Namen des Tokens tragen', () => {
-    expect(post).toContain('haproxyActor(serviceActor(service), request)');
+    expect(post).toContain('haproxyActor(serviceActor(service), request, service.access)');
   });
 
   it('benutzt keine Sitzung und kein zweites Token-System', () => {

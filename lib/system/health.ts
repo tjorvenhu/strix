@@ -156,6 +156,17 @@ export function judge(
         })
       )
     );
+  } else if (proxy.unhealthy.some((target) => target.onReserve)) {
+    checks.push(
+      check(
+        'targets',
+        'warn',
+        plural(proxy.unhealthy.filter((target) => target.onReserve).length, {
+          one: 'Ein Ziel läuft auf seiner Reserve.',
+          other: '{count} Ziele laufen auf ihrer Reserve.',
+        })
+      )
+    );
   } else if (proxy.partial > 0) {
     checks.push(
       check(

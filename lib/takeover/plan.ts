@@ -384,7 +384,7 @@ function certificateReport(
     const others = (entry.conf.get('Le_Alt') ?? '').split(',').filter((domain) => domain && domain !== 'no');
     const alias = [entry.conf.get('Le_ChallengeAlias'), entry.conf.get('Le_DomainAlias')].some((value) => value && value !== 'no');
     let reason: Message | null = null;
-    if (alias) reason = msg('Die Prüfung läuft über eine andere Domain (Alias). Das kann Strix nicht.');
+    if (alias) reason = msg('Die Prüfung läuft über eine andere Domain (Alias). Richten Sie dafür unter Zertifikate, Ausstellung einen CNAME-Weg ein und stellen Sie das Zertifikat vor dem Ablauf neu aus.');
     else if (hook && !findDnsProvider(hook)) {
       reason = msg('Den DNS-Anbieter {hook} kennt Strix nicht. Richten Sie einen anderen unter „DNS“ ein und stellen Sie das Zertifikat vor dem Ablauf neu aus.', { hook: hook.replace(/^dns_/, '') });
     } else if (hook && !dnsAccess(hook, account, read)) {

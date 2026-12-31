@@ -243,8 +243,8 @@ needs HTTPS (TCP 443) to these hosts:
   `registry-1.docker.io`, `auth.docker.io`, `production.cloudfront.docker.com`,
   `production.cloudflare.docker.com`
 - **Certificates:** `acme-v02.api.letsencrypt.org`, with DNS-01 also
-  the API of the DNS provider (`api.cloudflare.com` or
-  `api.hetzner.cloud`). With your own name server (RFC 2136) port 53 (TCP and
+  the API of the DNS provider (such as `api.cloudflare.com` or
+  `api.hetzner.cloud`, all of them in [`betrieb.md`](betrieb.md), German). With your own name server (RFC 2136) port 53 (TCP and
   UDP) to it instead, with Infoblox port 443 to the appliance
 - **Origin of addresses:** `download.db-ip.com` (countries, network operators), `raw.githubusercontent.com` (VPN, data centers), `check.torproject.org` (Tor)
 - **Public blocklists**, only if you switch them on under "Protection rules":
@@ -270,7 +270,7 @@ After the start, `http://<server-ip>:7080` opens the wizard:
 |---|---|
 | **1. Account** | You create the first account to manage Strix |
 | **2. Reachability** | Reachable from the internet or only on your private network? This decides how certificates are issued |
-| **3. DNS** (private network only) | Cloudflare or Hetzner with an API token, if you like your own name server (RFC 2136) or Infoblox. Without such a provider you choose your own ACME server or upload certificates |
+| **3. DNS** (private network only) | Your DNS provider with its access: Hetzner, Cloudflare, IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS, DigitalOcean, your own name server (RFC 2136), or Infoblox. With any other provider you create a CNAME record once, or you choose your own ACME server or upload certificates |
 | **4. Address** | The domain for Strix itself, for example `strix.example.org`. Strix shows the required DNS record |
 | **5. Set up** | Strix issues the certificate and is reachable over HTTPS afterwards |
 
@@ -633,10 +633,10 @@ with `systemctl disable --now apache2`. Then `docker compose up -d`.
 - **Does the domain point to this server?** The target dialog shows what it
   resolves to. A new DNS record can take a few minutes.
 - **Is port 80 reachable from the internet?** Let's Encrypt validates through
-  it. If the server is only on your private network, there are three ways: a DNS
-  provider with an API (Cloudflare, Hetzner, your own name server over RFC 2136,
-  Infoblox), your own ACME server on the network, or uploaded certificates. All of it is
-  under "Certificates": uploads in the first tab, DNS provider, ACME server and
+  it. If the server is only on your private network, there are four ways: a DNS
+  provider with an API, a CNAME record that you create once at any provider,
+  your own ACME server on the network, or uploaded certificates. All of it is
+  under "Certificates": uploads in the first tab, DNS provider, CNAME record, ACME server and
   source under "Issuance". Your own ACME server and name servers appear in
   enterprise mode ("General").
 - **Too many attempts?** Let's Encrypt limits failed requests. Use

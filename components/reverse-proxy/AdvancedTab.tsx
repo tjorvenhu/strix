@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, Cable, ChevronDown, ExternalLink, ListPlus, Network, Plus, Trash2, Waypoints, X } from 'lucide-react';
+import { ArrowRight, Cable, ChevronDown, ExternalLink, ListPlus, Network, Plus, Route, Shrink, Trash2, Waypoints, X } from 'lucide-react';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import {
@@ -18,6 +18,7 @@ import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import BackendTlsPick from './BackendTlsPick';
 import ClientCertSection from './ClientCertSection';
+import RewriteFields, { rewriteDraft, rewriteOf, type RewriteDraft } from './RewriteFields';
 import SendProxyPick from './SendProxyPick';
 
 /**
@@ -46,6 +47,7 @@ export interface RouteRow {
   /** Der Name, gegen den geprüft wird, wie er im Feld steht. Leer: die Domain der Anfrage. */
   backendVerifyHost: string;
   sendProxy: SendProxy | null;
+  rewrite: RewriteDraft;
 }
 
 /** Ein Header im Formular. Eine Liste für beide Richtungen: so bleibt die Zeile stehen, wenn jemand die Richtung wechselt. */
@@ -61,7 +63,12 @@ const EMPTY_ROUTE: RouteRow = {
   backendTls: 'off',
   backendVerifyHost: '',
   sendProxy: null,
+  rewrite: rewriteDraft(null),
 };
+
+const REWRITE_HINT = msgid(
+  'Das Ziel weiß nichts davon: Weiterleitungen, Cookies und Links, die es selbst erzeugt, nennen seinen eigenen Pfad. Viele Anwendungen haben dafür eine Einstellung wie „Base URL“.'
+);
 
 /** Die Namen, unter denen die Regeln geschrieben werden: der eingetragene, sonst einer aus dem Pfad. */
 export function routeNames(routes: readonly RouteRow[]): string[] {
@@ -157,10 +164,12 @@ function RouteCard({
   name,
   onChange,
   onRemove,
+  host,
   verifyUnsupported,
   authorities,
 }: {
   route: RouteRow;
+  host: string;
   /** Der Name, unter dem die Regel gespeichert wird, wenn niemand einen einträgt. */
   name: string;
   onChange: (patch: Partial<RouteRow>) => void;
@@ -175,6 +184,7 @@ function RouteCard({
     route.backendTls === 'off' ? null : route.backendTls === 'insecure' ? t('HTTPS') : t('HTTPS, geprüft'),
     route.check ? null : t('Ohne Verbindungsprüfung'),
     route.sendProxy ? t('PROXY-Protokoll') : null,
+    rewriteOf(route.rewrite) ? t('Pfad umgeschrieben') : null,
   ].filter((note): note is string => note !== null);
 
   return (
@@ -231,6 +241,19 @@ function RouteCard({
 
       {open && (
         <div className="route-card__more">
+          <div className="form-group">
+            <div className="form-label-row">
+              <span className="form-label">{t('Pfad umschreiben')}</span>
+              <InfoHint text={t(REWRITE_HINT)} />
+            </div>
+            <RewriteFields
+              value={route.rewrite}
+              onChange={(rewrite) => onChange({ rewrite })}
+              host={host}
+              target={route.servers[0]?.target.trim() ?? ''}
+              suggestion={route.paths[0]?.trim() ?? ''}
+            />
+          </div>
           <BackendTlsPick
             value={route.backendTls}
             onChange={(value) => onChange({ backendTls: value })}
@@ -300,6 +323,13 @@ export default function AdvancedTab({
   tunnel,
   onTunnel,
   tunnelShown,
+  compression,
+  onCompression,
+  rewrite,
+  onRewrite,
+  host,
+  target,
+  pathLocks,
   verifyUnsupported,
   authorities,
   sendProxy,
@@ -317,6 +347,16 @@ export default function AdvancedTab({
   tunnel: boolean;
   onTunnel: (tunnel: boolean) => void;
   tunnelShown: boolean;
+  compression: boolean;
+  onCompression: (compression: boolean) => void;
+  rewrite: RewriteDraft;
+  /** `null` am Ziel der Oberfläche: dort bleibt der Pfad, wie er ist. */
+  onRewrite: ((rewrite: RewriteDraft) => void) | null;
+  /** Domain und Ziel für das Beispiel. */
+  host: string;
+  target: string;
+  /** Ob einzelne Pfade offen oder gesperrt sind: dann muss man wissen, welcher Pfad gemeint ist. */
+  pathLocks: boolean;
   verifyUnsupported: string | null;
   authorities: string[];
   sendProxy: SendProxy | null;
@@ -355,6 +395,7 @@ export default function AdvancedTab({
             key={index}
             route={route}
             name={names[index]}
+            host={host}
             onChange={(patch) => onRoutes(routes.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)))}
             onRemove={() => onRoutes(routes.filter((_, i) => i !== index))}
             verifyUnsupported={verifyUnsupported}
@@ -362,6 +403,27 @@ export default function AdvancedTab({
           />
         ))}
       </section>
+
+      {onRewrite && (
+        <section className="form-section">
+          <SectionHead
+            icon={<Route size={17} />}
+            title={t('Pfad umschreiben')}
+            info={t(REWRITE_HINT)}
+            text={t('Das Ziel bekommt einen anderen Pfad, als der Besucher aufruft.')}
+            action={null}
+          />
+          <RewriteFields value={rewrite} onChange={onRewrite} host={host} target={target} suggestion="" />
+          {routes.length > 0 && rewrite.mode !== 'keep' && (
+            <span className="form-hint">{t('Gilt nicht für die Pfad-Regeln, die haben ihre eigene Angabe.')}</span>
+          )}
+        </section>
+      )}
+      {pathLocks && (rewrite.mode !== 'keep' || routes.some((route) => route.rewrite.mode !== 'keep')) && (
+        <div className="alert alert-warning">
+          <span>{t('Offene und gesperrte Pfade meinen den Pfad, den der Besucher aufruft, nicht den umgeschriebenen.')}</span>
+        </div>
+      )}
 
       <section className="form-section">
         <SectionHead
@@ -442,15 +504,39 @@ export default function AdvancedTab({
 
       <ClientCertSection value={clientCert} onChange={onClientCert} authorities={authorities} surface={surface} />
 
+      {!surface && (
+        <section className="form-section">
+          <SectionHead
+            icon={<Network size={17} />}
+            title={t('PROXY-Protokoll zum Ziel')}
+            info={t('Websites brauchen es selten: die Adresse des Besuchers steht schon in X-Forwarded-For. Manche Programme lesen sie nur aus dem PROXY-Protokoll. Eine Pfad-Regel hat ihre eigene Einstellung.')}
+            text={t('Wie das Ziel die Adresse des Besuchers erfährt.')}
+            action={null}
+          />
+          <SendProxyPick value={sendProxy} onChange={onSendProxy} />
+        </section>
+      )}
+
       <section className="form-section">
         <SectionHead
-          icon={<Network size={17} />}
-          title={t('PROXY-Protokoll zum Ziel')}
-          info={t('Websites brauchen es selten: die Adresse des Besuchers steht schon in X-Forwarded-For. Manche Programme lesen sie nur aus dem PROXY-Protokoll. Eine Pfad-Regel hat ihre eigene Einstellung.')}
-          text={t('Wie das Ziel die Adresse des Besuchers erfährt.')}
-          action={null}
+          icon={<Shrink size={17} />}
+          title={t('Komprimierung')}
+          info={t(
+            'HAProxy packt HTML, CSS, JavaScript, JSON und SVG. Was schon gepackt ankommt, Bilder, Live-Meldungen (Server-Sent Events) und WebSocket bleiben, wie sie sind. Aus lassen, wenn das Ziel selbst packt, der Server kaum Rechenzeit frei hat oder eine Seite Geheimnisse neben Eingaben des Besuchers zeigt: aus der gepackten Größe ließen sie sich erraten (BREACH).'
+          )}
+          text={t(compression ? 'Textantworten kommen gepackt beim Besucher an.' : 'Antworten gehen so hinaus, wie das Ziel sie schickt.')}
+          action={
+            <label className="toggle-switch">
+              <input
+                type="checkbox"
+                checked={compression}
+                onChange={(event) => onCompression(event.target.checked)}
+                aria-label={t('Komprimierung')}
+              />
+              <span className="toggle-slider" />
+            </label>
+          }
         />
-        <SendProxyPick value={sendProxy} onChange={onSendProxy} />
       </section>
 
       {/* Hält schon die Grundkonfiguration offene Verbindungen, gibt es hier nichts einzustellen. */}

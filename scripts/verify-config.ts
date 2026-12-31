@@ -28,7 +28,9 @@ import {
 import { errorFiles } from '../lib/haproxy/error-pages';
 import { lockPages } from '../lib/haproxy/lock-page';
 import { createPasswordLock } from '../lib/haproxy/password-lock';
+import { portalEntries } from '../lib/haproxy/portal';
 import { addStream, parseStreams } from '../lib/haproxy/streams';
+import { geoBlockCountries } from '../lib/haproxy/countries';
 import { DEFAULT_SHIELD, patternFile } from '../lib/haproxy/shield';
 import { renderBotPage } from '../lib/haproxy/bot-page';
 import { DEFAULT_USER_HEADERS, renderUserMap } from '../lib/haproxy/user-headers';
@@ -49,7 +51,10 @@ const BASE: CreateServiceInput = {
   balance: null, sticky: false, lockedDomains: [], passwordLock: null, responseHeaders: [], requestHeaders: [], tunnel: false,
   botCheck: false, guardExempt: false, healthcheck: true, backendTls: 'off',
 };
-const service = (id: string, patch: Partial<CreateServiceInput>): CreateServiceInput => ({ ...BASE, id, domains: [`${id}.example.org`], ...patch });
+const PORTAL = { users: ['ada'], groups: ['technik'] };
+/** Mehr, als in eine Zeile passen. */
+const MANY_COUNTRIES = ['AT', 'DE', ...Array.from({ length: 26 }, (_, i) => `Q${String.fromCharCode(65 + i)}`)];
+const service = (id: string, patch: Partial<CreateServiceInput>): CreateServiceInput => ({ ...BASE, id, domains: [`${id.replaceAll('_', '-')}.example.org`], ...patch });
 
 interface Edge {
   clientCerts?: boolean;
@@ -101,10 +106,44 @@ function fullConfig(edge: Edge): string {
       bypassIps: ['198.51.100.9'],
       deniedPaths: ['/admin/*'],
     }),
+    service('portalip', { lockedDomains: ['portalip.example.org'], allowedIps: [], portal: PORTAL }),
+    service('portalpass', {
+      lockedDomains: ['portalpass.example.org'], passwordLock: createPasswordLock('Geheim-12345'), portal: PORTAL, bypassIps: ['192.0.2.1'], deniedPaths: ['/admin/*'],
+    }),
+    service('vpn', { domains: ['vpn.example.org', 'vpn-v4.example.org'], healthcheck: false, portalPage: true, servers: [{ name: '', target: '127.0.0.1:7080', weight: null }] }),
+    service('eigene', {
+      lockedDomains: ['eigene.example.org'], allowedIps: ['192.0.2.0/24'],
+      custom: {
+        backend: ['# für die Kasse', 'timeout server 5m', 'http-response set-header X-A "b # c"', 'http-request set-header Host intern.example.org'],
+        frontend: ['http-request deny if { path_beg /alt } || { path_beg /neu } !METH_GET', 'http-request set-header X-B "\\$x"'],
+      },
+    }),
     service('wildcard', { domains: ['*.wild.example.org'], healthcheck: false }),
     service('umleitung', { servers: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: true, permanent: true } }),
     service('geprueft', { botCheck: true, guardExempt: true }),
     service('pausiert', { paused: true, tunnel: true }),
+    service('pruefung', { healthcheckPath: '/health?voll=1', healthcheckHost: 'innen.example.org:8080', healthcheckStatus: '200-299,401' }),
+    service('pruefung_wildcard', { domains: ['*.pruefung.example.org'], healthcheckHost: 'app.pruefung.example.org', backendTls: 'insecure' }),
+    service('reserve', { servers: [{ name: '', target: '10.0.0.11:80', weight: null }, { name: '', target: '10.0.0.12:80', weight: null, backup: true }] }),
+    service('umschreiben', { rewrite: { from: '/app', to: '/' } }),
+    service('komprimiert', { compression: true }),
+    service('laender', { blockedCountries: ['CN'] }),
+    service('laender_weiterleitung', { servers: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: true, permanent: false }, allowedCountries: MANY_COUNTRIES }),
+    // Alles davon auf einmal, neben allem, was sonst an einem Ziel steht. Ohne Pause: hinter ihr läuft keine Regel mehr, und HAProxy sagt das.
+    service('alles', {
+      servers: [
+        { name: '', target: '10.0.0.13:8443', weight: 2 }, { name: '', target: '10.0.0.14:8443', weight: 1 },
+        { name: '', target: '10.0.0.15:8443', weight: null, backup: true }, { name: '', target: 'gibt-es-nicht.invalid:8443', weight: null, backup: true },
+      ],
+      balance: 'uri', sticky: true, tunnel: true, botCheck: true, guardExempt: true, compression: true, backendTls: 'verify',
+      healthcheckPath: '/health', healthcheckHost: 'innen.example.org', healthcheckStatus: '200',
+      rewrite: { from: '/a.b', to: '/neu' }, allowedCountries: MANY_COUNTRIES,
+      responseHeaders: [{ name: 'X-Frame-Options', value: 'DENY' }], requestHeaders: [{ name: 'X-Test', value: '1' }],
+      lockedDomains: ['alles.example.org'], passwordLock: createPasswordLock('Geheim-12345'), openPaths: ['/a.b/offen/*'], deniedPaths: ['/a.b/zu'],
+      routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: '', target: '10.0.0.9:6001' }], check: true, backendTls: 'insecure', rewrite: { from: '/ws', to: '/' }, sendProxy: 'v1' }],
+      sendProxy: 'v2',
+      ...(edge.clientCerts ? { clientCert: { ca: 'firma', required: true, header: 'X-SSL-Client-CN' } } : {}),
+    }),
     service('benutzer', {
       lockedDomains: ['benutzer.example.org'],
       userLock: { users: ['ada'], groups: ['technik'], key: Buffer.from('0123456789abcdef0123456789abcdef').toString('base64') },
@@ -132,11 +171,20 @@ function fullConfig(edge: Edge): string {
   for (const input of services) text = addService(text, input);
   text = syncAccess(text, { port: 7080, generations: new Map([['ada', 'aaaaaaaaaa'], ['ben', 'bbbbbbbbbb']]), groups: new Map([['technik', ['ben']]]), returnTo: null });
   text = addStream(text, { scope: 'TEST', id: 'tcp_db', name: 'SSH "Büro" #2 \$HOME', port: 5432, servers: [{ name: '', target: '10.0.0.10:5432', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'] });
+  text = addStream(text, { scope: 'TEST', id: 'tcp_ssh', name: '', port: 2222, servers: [{ name: '', target: '10.0.0.10:22', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'], portal: PORTAL });
+  text = addStream(text, { scope: 'TEST', id: 'tcp_rdp', name: '', port: 3389, servers: [{ name: '', target: '10.0.0.10:3389', weight: null }], balance: null, check: true, allowedSources: [], portal: PORTAL });
+  text = addStream(text, {
+    scope: 'TEST', id: 'tcp_reserve', name: '', port: 5433, balance: 'leastconn', check: true, allowedSources: ['10.0.0.0/8'], allowedCountries: MANY_COUNTRIES, sendProxy: 'v1',
+    servers: [{ name: '', target: '10.0.0.10:5432', weight: null }, { name: '', target: '10.0.0.11:5432', weight: null, backup: true }],
+  });
   if (edge.passthrough) {
-    const passed = { scope: 'TEST', name: 'Post', port: 443, balance: null, check: true };
-    text = addStream(text, { ...passed, id: 'tls_mail', domains: ['mail.example.org', '*.mail.example.org'], servers: [{ name: '', target: '10.0.0.11:443', weight: null }], sendProxy: 'v2', allowedSources: ['10.0.0.0/8'] });
+    const passed = { scope: 'TEST', port: 443, check: true };
+    text = addStream(text, {
+      ...passed, id: 'tls_mail', name: 'Post', domains: ['mail.example.org', '*.mail.example.org'], balance: 'leastconn', sendProxy: 'v2', allowedSources: ['10.0.0.0/8'], portal: PORTAL, allowedCountries: MANY_COUNTRIES,
+      servers: [{ name: '', target: '10.0.0.11:443', weight: null }, { name: '', target: '10.0.0.12:443', weight: null, backup: true }],
+    });
     // Mehr Namen, als HAProxy Wörter in eine Zeile nimmt.
-    text = addStream(text, { ...passed, id: 'tls_viele', name: '', domains: Array.from({ length: 150 }, (_, i) => `n${i}.wild.example.org`), servers: [{ name: '', target: '10.0.0.12:443', weight: null }], allowedSources: [] });
+    text = addStream(text, { ...passed, id: 'tls_viele', name: '', balance: null, domains: Array.from({ length: 150 }, (_, i) => `n${i}.wild.example.org`), servers: [{ name: '', target: '10.0.0.12:443', weight: null }], allowedSources: [] });
   }
   text = syncShield(text, {
     settings: {
@@ -171,6 +219,7 @@ for (const { label, text } of configs) {
   }
 }
 
+const { text } = configs[configs.length - 1];
 const dir = mkdtempSync(join(tmpdir(), 'strix-config-'));
 const put = (name: string, content: string) => {
   mkdirSync(dirname(join(dir, name)), { recursive: true });
@@ -180,12 +229,13 @@ let failed = false;
 try {
   for (const file of errorFiles()) put(`errors/${file.status}.http`, file.content);
   for (const page of lockPages()) put(`strix-lock/${page.file}`, page.html);
+  for (const country of geoBlockCountries(text)) put(`strix-geo/${country}.lst`, '198.51.100.0/24\n');
+  for (const { id } of portalEntries(text)) put(`strix-portal/${id}.map`, '');
   put('strix-identity/users.map', renderUserMap(new Map([['ada', { name: 'Ada Müller', email: 'ada@example.org', groups: ['Technik'] }]])));
   put(
     'strix-mtls/domains.list',
-    renderClientCertList(parseHaproxyConfig(configs[configs.length - 1].text), [{ path: '/etc/haproxy/certs/a.pem', domains: ['*.example.org', '*.frei.example.org'] }], (name) => ({ file: backendCaFile(name), crl: null }), certCovers)
+    renderClientCertList(parseHaproxyConfig(text), [{ path: '/etc/haproxy/certs/a.pem', domains: ['*.example.org', '*.frei.example.org'] }], (name) => ({ file: backendCaFile(name), crl: null }), certCovers)
   );
-  put('strix-geo/CN.lst', '198.51.100.0/24\n');
   for (const kind of ['paths', 'queries', 'agents'] as const) put(`strix-shield/${kind}.lst`, patternFile(kind));
   for (const id of ['spamhaus', 'attackers', 'tor']) put(`strix-shield/list-${id}.lst`, '198.51.100.9\n');
   put('strix-shield/challenge.html', renderBotPage('normal'));

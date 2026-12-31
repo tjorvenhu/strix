@@ -30,6 +30,9 @@ import { runs } from './runs';
 import { access } from './access';
 import { identity } from './identity';
 import { portal } from './portal';
+import { custom } from './custom';
+import { targetOptions } from './targetOptions';
+import { dns } from './dns';
 import { userHeaders } from './userHeaders';
 import { tls } from './tls';
 
@@ -60,6 +63,9 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   access,
   identity,
   portal,
+  custom,
+  targetOptions,
+  dns,
   userHeaders,
   tls,
 };

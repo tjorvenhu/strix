@@ -185,7 +185,7 @@ export function usesUserLock(text: string): boolean {
 }
 
 /** Ob sich vor einer Website oder am Captive Portal jemand anmeldet. */
-const hasLogins = (text: string) => usesUserLock(text) || portalPageId(text) !== null;
+export const hasLogins = (text: string) => usesUserLock(text) || portalPageId(text) !== null;
 
 /** Ob in der Datei etwas steht, das an den Konten hängt. */
 export const usesAccess = (text: string) => hasLogins(text) || text.includes(ACCESS_MARKER);

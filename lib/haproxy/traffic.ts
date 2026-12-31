@@ -27,6 +27,7 @@ import { parseLogOutput } from './log-view';
 import { rejectionOf } from './rejections';
 import { rejectionContext, SCAN_LINES } from './rejections-read';
 import { addressInNetwork } from '../geoip/networks';
+import { refusesCountry } from './countries';
 import type { TrafficDetail } from './traffic-detail';
 
 /**
@@ -216,7 +217,9 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
   const { protection } = context;
   const blockedBy = filter.ip
     ? protection?.blockedIps.find((network) => addressInNetwork(filter.ip!, network))
-    : protection?.blockedCountries.find((code) => code === country);
+    : country && country !== NO_COUNTRY && protection && refusesCountry(protection, country)
+      ? country
+      : null;
   const withCountry = stats.ips.map((entry) => ({ ...entry, country: lookupCountry(table, entry.key) }));
   const sum = (key: 'http2xx' | 'http3xx' | 'http4xx' | 'http5xx' | 'httpOther') =>
     stats.backends.reduce((total, entry) => total + entry[key], 0);

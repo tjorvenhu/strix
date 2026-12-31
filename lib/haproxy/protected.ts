@@ -30,6 +30,8 @@
 
 import { ownsDomain, type CreateServiceInput } from './config';
 import { passedTo, passthroughEntries } from './passthrough';
+import { isDefaultHealthcheck } from './healthcheck';
+import type { Caller } from './protection-guard';
 import { addressInNetwork } from '../geoip/networks';
 import { isPublicAddress } from '../setup/rules';
 import { msg, type Message } from '../i18n/translate';
@@ -44,6 +46,8 @@ export interface SurfaceProtection {
    * die eines Skripts und sagt nichts darüber, wer die Oberfläche braucht.
    */
   clientIp?: string | null;
+  /** Wer den Vorgang auslöst, auch ein Skript: eine Länderregel am Ziel der Oberfläche träfe API und MCP genauso. */
+  caller?: Caller;
 }
 
 /** Nur für die Einrichtung (`lib/setup/run.ts`): sie verlegt die Oberfläche selbst. */
@@ -150,6 +154,33 @@ export function refuseSurfaceUpdate(
     'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Die Domain {host} muss deshalb bei diesem Ziel bleiben. Wer die Adresse ändern will, ändert sie unter Allgemein. Danach lässt sich die Domain ändern.',
     { url: surface.url, host: surface.host }
   );
+}
+
+/**
+ * Womit sich die Oberfläche am eigenen Ziel abschalten ließe: ein umgeschriebener Pfad führt ins Leere, und
+ * ein Healthcheck, dem ihre Antwort nicht genügt, nimmt sie aus dem Betrieb. Das PROXY-Protokoll versteht sie nicht.
+ */
+export function refuseSurfaceOptions(
+  surface: SurfaceTarget | null,
+  id: string,
+  next: Pick<CreateServiceInput, 'sendProxy' | 'rewrite' | 'healthcheck' | 'healthcheckPath' | 'healthcheckHost' | 'healthcheckStatus'>
+): Message | null {
+  if (!surface || surface.serviceId !== id) return null;
+  if (next.rewrite) {
+    return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Der Pfad lässt sich hier nicht umschreiben.', {
+      url: surface.url,
+    });
+  }
+  if (next.sendProxy) {
+    return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Sie versteht das PROXY-Protokoll nicht.', {
+      url: surface.url,
+    });
+  }
+  return next.healthcheck && !isDefaultHealthcheck(next)
+    ? msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Pfad, Host und Statuscodes des Healthchecks bleiben hier, wie sie sind.', {
+        url: surface.url,
+      })
+    : null;
 }
 
 /** Ob die Adresse von Strix an diesem Ziel gesperrt ist, egal auf welche Art. */

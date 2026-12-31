@@ -6,8 +6,8 @@ import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
-import Select from '@/components/Select';
-import CredentialFields from '@/components/dns/CredentialFields';
+import ProviderPicker from '@/components/dns/ProviderPicker';
+import ProviderAccessFields, { accessFilled } from '@/components/dns/ProviderAccessFields';
 import { ProviderLogo } from '@/components/dns/ProviderName';
 import DnsWaitSetting from '@/components/reverse-proxy/DnsWaitSetting';
 import {
@@ -17,7 +17,8 @@ import {
   validateDnsCredentials,
   type DnsProvider,
 } from '@/lib/haproxy/dns-credentials';
-import { dnsProviderForHook } from '@/lib/dns/zones';
+import { dnsProviderForHook, hookForDnsProvider } from '@/lib/dns/zones';
+import { dnsProviderInfo } from '@/lib/dns/provider-info';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
@@ -29,9 +30,6 @@ interface SettingsRow {
   dnsHooks: string[];
   error: string | null;
 }
-
-/** Anbieter, die man selbst betreibt. Zur Wahl stehen sie nur im Enterprise-Modus (`lib/enterprise.ts`). */
-const OWN_SERVERS = ['dns_nsupdate', 'dns_infoblox'];
 
 /**
  * Die Zugangsdaten, mit denen Strix die TXT-Einträge für DNS-01 setzt. Steht
@@ -94,28 +92,18 @@ export default function AcmeCredentialsCard() {
 
   function missingProviders(row: SettingsRow): DnsProvider[] {
     return DNS_PROVIDERS.filter(
-      (provider) => !row.dnsHooks.includes(provider.hook) && (ownServers || !OWN_SERVERS.includes(provider.hook))
+      (provider) => !row.dnsHooks.includes(provider.hook) && (ownServers || !provider.fixedWait)
     );
   }
 
   function startAdd(row: SettingsRow) {
-    // Der erste noch freie Anbieter steht vorausgewählt: eine Auswahl, die man
-    // erst aufklappen muss, um überhaupt etwas tippen zu können, ist ein Klick
-    // ohne Entscheidung.
-    setAddHook(missingProviders(row)[0]?.hook ?? '');
+    setAddHook('');
     setAddingFor(row.$id);
   }
 
   function cancelAdd() {
     setAddingFor(null);
     setCredDraft({});
-  }
-
-  /** Ob für diesen Anbieter überhaupt etwas getippt wurde. Ein Knopf, der immer
-   *  aktiv ist und beim Klick nichts tut, ist keine Auskunft. */
-  function hasCredentialInput(key: string, provider: DnsProvider | null): boolean {
-    if (!provider) return false;
-    return provider.fields.some((field) => (credDraft[`${key}|${field.name}`] ?? '').trim());
   }
 
   /** Die getippten Werte für einen Anbieter wieder aus dem Formular nehmen. */
@@ -160,6 +148,11 @@ export default function AcmeCredentialsCard() {
        * einem Namen steht, den kein Hook liest, wäre sonst ein grüner Haken ohne
        * Deckung — und aufgefallen wäre er erst beim ersten Wildcard-Antrag. */
       const active = (data.data.dnsHooks as string[]).includes(provider.hook);
+      // Nicht zu fragen heißt nicht falsch: gespeichert ist er, geprüft nicht.
+      if (active && data.data.unchecked) {
+        notify({ variant: 'warning', title: provider.label, message: data.data.unchecked as string });
+        return;
+      }
       notify({
         variant: active ? 'success' : 'error',
         title: provider.label,
@@ -222,6 +215,11 @@ export default function AcmeCredentialsCard() {
   if (!row || row.error) return null;
 
   const configured = configuredProviders(row);
+  const addId = dnsProviderForHook(addHook);
+  const adding = addId ? dnsProviderInfo(addId) : null;
+  const addValues = Object.fromEntries(
+    (adding?.fields ?? []).map((field) => [field.name, credDraft[`${row.$id}|${addHook}|${field.name}`] ?? ''])
+  );
   const canAdd = addingFor === null && missingProviders(row).length > 0;
 
   return (
@@ -279,26 +277,21 @@ export default function AcmeCredentialsCard() {
         {addingFor === row.$id && (
           <div className="form-subsection">
             <div className="form-group">
-              <label className="form-label">{t('Anbieter')}</label>
-              <Select
-                value={addHook}
-                onChange={setAddHook}
-                options={missingProviders(row).map((provider) => ({
-                  value: provider.hook,
-                  label: provider.label,
-                }))}
+              <label className="form-label" htmlFor="certProvider">{t('Anbieter')}</label>
+              <ProviderPicker
+                id="certProvider"
+                value={adding?.id ?? null}
+                own={ownServers}
+                hidden={configured.flatMap((provider) => dnsProviderForHook(provider.hook) ?? [])}
+                onChange={(next) => setAddHook(hookForDnsProvider(next))}
+                disabled={savingCred !== null}
               />
             </div>
 
-            {findDnsProvider(addHook) && (
-              <CredentialFields
-                fields={findDnsProvider(addHook)!.fields}
-                values={Object.fromEntries(
-                  findDnsProvider(addHook)!.fields.map((field) => [
-                    field.name,
-                    credDraft[`${row.$id}|${addHook}|${field.name}`] ?? '',
-                  ])
-                )}
+            {adding && (
+              <ProviderAccessFields
+                info={adding}
+                values={addValues}
                 onChange={(field, value) =>
                   setCredDraft((before) => ({ ...before, [`${row.$id}|${addHook}|${field}`]: value }))
                 }
@@ -320,10 +313,7 @@ export default function AcmeCredentialsCard() {
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                disabled={
-                  savingCred !== null ||
-                  !hasCredentialInput(`${row.$id}|${addHook}`, findDnsProvider(addHook))
-                }
+                disabled={savingCred !== null || !adding || !accessFilled(adding, addValues)}
                 onClick={() => {
                   const provider = findDnsProvider(addHook);
                   if (provider) void saveCredentials(row, provider);
@@ -338,24 +328,10 @@ export default function AcmeCredentialsCard() {
               </button>
             </div>
 
-            {findDnsProvider(addHook) && (
+            {findDnsProvider(addHook)?.note && (
               <div className="form-note">
                 <Info size={14} />
-                <span>
-                  {findDnsProvider(addHook)!.note ? (
-                    <>{t(findDnsProvider(addHook)!.note!)} </>
-                  ) : null}
-                  {/* Ein Anbieter, den man selbst betreibt, hat keine Konsole. */}
-                  {findDnsProvider(addHook)!.consoleUrl && (
-                    <a
-                      href={findDnsProvider(addHook)!.consoleUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {t('Token beim Anbieter anlegen')}
-                    </a>
-                  )}
-                </span>
+                <span>{t(findDnsProvider(addHook)!.note!)}</span>
               </div>
             )}
           </div>

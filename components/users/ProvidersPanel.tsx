@@ -19,7 +19,7 @@ import type { TrialResult } from '@/lib/auth/oidc/trial';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import ProviderDialog from './ProviderDialog';
-import { ReturnUrlField } from './ProviderFields';
+import CopyField from '@/components/CopyField';
 
 export interface ProviderData {
   providers: ProviderView[];
@@ -238,7 +238,7 @@ function ReturnHostCard({ data, reload }: { data: ProviderData; reload: () => Pr
         </div>
       </div>
       <div className="card-body">
-        <ReturnUrlField url={data.returnUrl!} />
+        <CopyField value={data.returnUrl!} label={t('Weiterleitungs-URI')} />
         <form className="form-group" onSubmit={save}>
           <label className="form-label" htmlFor="returnHost">
             {t('Andere Domain')}

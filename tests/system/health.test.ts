@@ -8,7 +8,7 @@ import {
   type SyncHealthInput,
 } from '@/lib/system/health';
 import { renderMetrics, escapeLabel } from '@/lib/system/metrics';
-import type { SystemContainer, SystemOverview } from '@/lib/system/overview';
+import type { SystemContainer, SystemOverview, SystemProxy } from '@/lib/system/overview';
 import type { CertificateDue } from '@/lib/system/certificates';
 
 const NOW = Date.parse('2026-11-26T12:00:00.000Z');
@@ -75,6 +75,8 @@ function statusOf(overview: SystemOverview, id: string, backup: BackupHealthInpu
   return judge(overview, { backup }, de, NOW).checks.find((entry) => entry.id === id)?.status;
 }
 
+const ON_RESERVE: SystemProxy['unhealthy'] = [{ id: 'shop', kind: 'service', health: 'partial', onReserve: true, slug: 'websites' }];
+
 describe('judge', () => {
   it('ist ok, wenn alles läuft, und sagt dann nichts', () => {
     const report = judge(healthy(), { backup: NO_BACKUP }, de, NOW);
@@ -109,6 +111,12 @@ describe('judge', () => {
     expect(report.checks.find((entry) => entry.id === 'targets')?.message).toBe(
       '2 Ziele sind nicht erreichbar.'
     );
+  });
+
+  it('sagt, wenn ein Ziel nur noch auf seiner Reserve läuft', () => {
+    const overview = healthy({ proxy: { ...healthy().proxy, partial: 1, unhealthy: ON_RESERVE } });
+    const report = judge(overview, { backup: NO_BACKUP }, de, NOW);
+    expect(report.checks.find((entry) => entry.id === 'targets')).toMatchObject({ status: 'warn', message: 'Ein Ziel läuft auf seiner Reserve.' });
   });
 
   it('weiß nichts über die Ziele, wenn HAProxy kein Backend prüft', () => {
@@ -289,6 +297,12 @@ describe('renderMetrics', () => {
     expect(text).not.toContain('c.example.org');
   });
 
+  it('nennt, wer auf seiner Reserve läuft', () => {
+    const text = metrics(healthy({ proxy: { ...healthy().proxy, partial: 1, unhealthy: ON_RESERVE } }));
+    expect(text).toContain('strix_target_on_reserve{target="shop",kind="service"} 1');
+    expect(metrics(healthy())).not.toContain('strix_target_on_reserve{');
+  });
+
   it('nennt jedes Ziel ohne Backend und die Sicherung', () => {
     const fresh = new Date(NOW - HOUR).toISOString();
     const text = metrics(
@@ -296,7 +310,7 @@ describe('renderMetrics', () => {
         proxy: {
           ...healthy().proxy,
           down: 1,
-          unhealthy: [{ id: 'shop_example_org', kind: 'service', health: 'down', slug: 'websites' }],
+          unhealthy: [{ id: 'shop_example_org', kind: 'service', health: 'down', onReserve: false, slug: 'websites' }],
         },
       }),
       { backup: { enabled: true, lastRun: { status: 'error', startedAt: fresh }, lastSuccessAt: fresh } }

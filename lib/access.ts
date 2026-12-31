@@ -74,9 +74,13 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
 
   '/api/internal/haproxy/proxies': { GET: read('proxy') },
   '/api/internal/haproxy/services': { GET: read('proxy'), POST: write('proxy') },
+  '/api/internal/haproxy/services/preview': { POST: write('system') },
   '/api/internal/haproxy/services/[id]': { GET: read('proxy'), PATCH: write('proxy'), DELETE: write('proxy') },
   '/api/internal/haproxy/streams': { GET: read('proxy'), POST: write('proxy') },
   '/api/internal/haproxy/streams/[id]': { GET: read('proxy'), PATCH: write('proxy'), DELETE: write('proxy') },
+  '/api/internal/haproxy/portal': { GET: read('proxy'), POST: write('proxy'), PATCH: write('proxy'), DELETE: write('proxy') },
+  '/api/internal/haproxy/portal/names': { GET: read('proxy'), POST: write('proxy') },
+  '/api/internal/haproxy/portal/grants': { DELETE: write('proxy') },
   '/api/internal/haproxy/scopes': { GET: read('proxy'), POST: write('proxy'), DELETE: write('proxy') },
   '/api/internal/haproxy/runs': { GET: read('proxy') },
   '/api/internal/haproxy/runs/[id]': { GET: read('proxy') },
@@ -86,6 +90,9 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/internal/haproxy/target-check': { GET: read('proxy') },
   // Welche Zonen angebunden sind: davon hängt ab, ob ein Ziel seinen DNS-Eintrag bekommt.
   '/api/internal/dns/zones': { GET: read('proxy') },
+  // Für welche Domains ein CNAME eingerichtet ist: davon hängt ab, ob ein Zertifikat ausstellbar ist.
+  '/api/internal/dns/delegations': { GET: read('proxy'), POST: write('system') },
+  '/api/internal/dns/delegations/[id]': { GET: read('proxy'), DELETE: write('system') },
 
   '/api/internal/haproxy/settings': { GET: read('system'), PATCH: write('system') },
   '/api/internal/haproxy/base-config': { GET: read('system'), POST: write('system'), PATCH: write('system') },
@@ -146,11 +153,17 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/dns/match': { GET: read('proxy') },
   '/api/dns/zones/names': { GET: read('proxy') },
   '/api/haproxy/services': { GET: read('proxy'), POST: write('proxy') },
+  // Nur für eigene Zeilen, und die ändert nur „Alles“.
+  '/api/haproxy/services/preview': { POST: write('system') },
   '/api/haproxy/services/[id]': { PATCH: write('proxy'), DELETE: write('proxy') },
   '/api/haproxy/streams': { GET: read('proxy'), POST: write('proxy') },
   '/api/haproxy/streams/[id]': { PATCH: write('proxy'), DELETE: write('proxy') },
   '/api/haproxy/scopes': { POST: write('proxy'), DELETE: write('proxy') },
   '/api/haproxy/site-users': { GET: read('proxy') },
+  '/api/haproxy/portal': { GET: read('proxy'), POST: write('proxy'), PATCH: write('proxy'), DELETE: write('proxy') },
+  '/api/haproxy/portal/names': { GET: read('proxy'), POST: write('proxy') },
+  '/api/haproxy/portal/grants': { DELETE: write('proxy') },
+  '/api/haproxy/countries': { GET: read('proxy') },
   // Fragt nur, ob unter einer Adresse etwas antwortet, und wird deshalb wie ein Lesen behandelt.
   '/api/haproxy/target-help': { GET: read('proxy'), POST: read('proxy') },
   '/api/haproxy/import': { POST: write('proxy') },
@@ -209,6 +222,8 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/branding': { GET: read('system'), PATCH: write('system') },
   '/api/dns/zones': { GET: read('system'), POST: write('system') },
   '/api/dns/zones/[id]': { PATCH: write('system'), DELETE: write('system') },
+  '/api/dns/delegations': { GET: read('system'), POST: write('system') },
+  '/api/dns/delegations/[id]': { GET: read('system'), DELETE: write('system') },
   '/api/geoip': { GET: read('system'), POST: write('system'), PATCH: write('system'), DELETE: write('system') },
   '/api/geoip/refresh': { POST: write('system') },
   '/api/mail/status': { GET: read('system') },

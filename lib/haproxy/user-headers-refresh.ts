@@ -14,10 +14,11 @@ import { ApiError } from '../api';
 import { accessContext } from '../auth/site-access';
 import { getSSHConfig, localServer } from '../helpers';
 import { msg } from '../i18n/translate';
-import { askHaproxy } from './bans';
 import { HAPROXY_CFG } from './config';
 import { ensureFiles, loadLists, withProxyLock } from './provision';
-import { renderUserMap, USER_HEADERS_DIR, USER_MAP_FILE, userMapUpdate, usesUserHeaders } from './user-headers';
+import { askHaproxy } from './stats-ask';
+import { replaceMap } from './stats-socket';
+import { renderUserMap, USER_HEADERS_DIR, USER_MAP_FILE, usesUserHeaders } from './user-headers';
 import { forwardedPeople } from './user-lock';
 
 const readText = (file: string) => fs.readFile(file, 'utf8').catch(() => null);
@@ -35,13 +36,6 @@ async function loadedMap(): Promise<string | null> {
   return answer.split('\n').filter((line) => line.startsWith('0x')).map((line) => `${line.slice(line.indexOf(' ') + 1).trimEnd()}\n`).sort().join('');
 }
 
-async function replaceLoaded(content: string): Promise<boolean> {
-  const version = /version created: (\d+)/.exec((await askHaproxy(`prepare map ${USER_MAP_FILE}`)) ?? '')?.[1];
-  if (!version) return false;
-  for (const command of userMapUpdate(Number(version), content)) await askHaproxy(command);
-  return (await loadedMap()) === content;
-}
-
 export async function refreshUserMap(): Promise<'none' | 'unchanged' | 'updated' | 'reloaded'> {
   const wanted = await wantedMap();
   if (wanted === null) return 'none';
@@ -57,7 +51,7 @@ export async function refreshUserMap(): Promise<'none' | 'unchanged' | 'updated'
     const written = await ensureFiles(ssh, USER_HEADERS_DIR, [{ path: USER_MAP_FILE, content }]);
     if (!written.ok) throw new ApiError(msg('{file} ließ sich nicht schreiben: {detail}', { file: USER_MAP_FILE, detail: written.detail }), 502);
     const loaded = await loadedMap();
-    if (loaded === null || loaded === content || (await replaceLoaded(content))) return 'updated';
+    if (loaded === null || loaded === content || (await replaceMap(askHaproxy, USER_MAP_FILE, content))) return 'updated';
     // Der Socket einer übernommenen Konfiguration darf vielleicht nur lesen.
     await loadLists(ssh);
     return 'reloaded';

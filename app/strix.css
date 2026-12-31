@@ -346,20 +346,15 @@
 
 .strix-provider { display: inline-flex; align-items: center; gap: 8px; }
 
-/* Die Anbieter im Dialog „Domain hinzufügen" unter „DNS": nur Zeichen und Name,
- * deshalb nebeneinander und mittig statt untereinander mit Text darunter. Vier
- * passen nicht in eine Zeile des Dialogs: sie brechen um, zwei je Zeile. */
 /* Zwei Möglichkeiten nebeneinander, gleich hoch. */
 .strix-choices-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 
-.strix-choices-row { flex-flow: row wrap; }
+/* Ein CNAME-Weg unter „Ausstellung“: die Zeile, darunter aufgeklappt der Eintrag. */
+.strix-delegation + .strix-delegation { border-top: 1px solid var(--line); }
 
-.strix-choices-row .strix-choice { align-items: center; flex: 1 1 11rem; width: auto; }
+.strix-delegation > .form-subsection { margin-bottom: 14px; }
 
-/* Ein Anbieter ohne eigenes Zeichen trägt ein Symbol. Es ist kleiner als ein
- * Zeichen (18 statt 28 px, `ProviderLogo`): der Rand füllt den Unterschied,
- * damit Karten und Namen aller Anbieter gleich hoch und gleich eingerückt sind. */
-.strix-choices-row .strix-choice > svg { margin: 5px; }
+.strix-delegation-action { align-self: flex-start; justify-self: start; }
 
 /* In einem Fließtext (Kopf einer Zone) sitzt das Zeichen auf der Zeile. */
 .page-subtitle .strix-provider { gap: 6px; vertical-align: bottom; color: var(--text); }
@@ -763,3 +758,15 @@
 .form-more[open] > summary > svg { transform: rotate(90deg); }
 .form-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .form-more > .form-group { margin: 0; padding: 0 1rem 1rem; }
+
+/* ── Captive Portal ── */
+.portal-intro ol { display: grid; gap: 0.75rem; margin: 0.5rem 0 1.25rem; padding: 0; list-style: none; text-align: left; }
+.portal-intro li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0.75rem; color: var(--text-secondary); font-size: 0.875rem; }
+.portal-intro li > svg { margin: 0; color: var(--accent); }
+.portal-names { flex-direction: column; align-items: flex-start; }
+.portal-names ul { margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; }
+.portal-names li { overflow-wrap: anywhere; }
+
+/* ── Eigene HAProxy-Zeilen ── */
+.custom-lines { white-space: pre; overflow-x: auto; }
+.custom-problems { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; color: var(--danger-fg); font-size: 0.8125rem; overflow-wrap: anywhere; }

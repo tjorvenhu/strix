@@ -366,6 +366,31 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
       };
     }
 
+    case 'backend_on_reserve': {
+      const name = targetName(event.kind, event.id, event.addresses, w);
+      return {
+        subject: t('{name}: läuft auf der Reserve', { name }),
+        eyebrow: t('Reverse-Proxy'),
+        heading: t('Die Reserve ist eingesprungen'),
+        body:
+          mailText(
+            t('Von den gewöhnlichen Zielen des Eintrags {id} auf {node} antwortet keins mehr. Alles geht jetzt an die Reserve.', {
+              id: strong(event.id),
+              node,
+            })
+          ) +
+          mailFacts([
+            ...targetFacts(event.kind, event.id, event.addresses, w),
+            { label: t('Antworten nicht'), value: event.targets.join(', ') },
+            { label: t('Seit'), value: w.when(event.since) },
+          ]) +
+          mailText(
+            t('Was zu tun ist: Prüfen, ob der Dienst auf den Zielen läuft und von diesem Server aus erreichbar ist. Sobald eines wieder antwortet, geht von selbst alles dorthin zurück.')
+          ),
+        action: { label: t('Ziele ansehen'), path: '/reverse-proxy' },
+      };
+    }
+
     case 'backend_recovered': {
       const name = targetName(event.kind, event.id, event.addresses, w);
       const all = event.up === event.total;

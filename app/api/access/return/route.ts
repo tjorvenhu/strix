@@ -1,4 +1,4 @@
-import { lockedSite } from '@/lib/auth/site-access';
+import { loginSite } from '@/lib/auth/site-access';
 import { returnLocation } from '@/lib/auth/oidc/flow';
 import { getSettings } from '@/lib/settings';
 
@@ -9,7 +9,7 @@ import { getSettings } from '@/lib/settings';
  */
 export async function GET(request: Request) {
   try {
-    const location = await returnLocation(new URL(request.url), await getSettings(), async (host) => (await lockedSite(host)) !== null);
+    const location = await returnLocation(new URL(request.url), await getSettings(), async (host) => (await loginSite(host)) !== null);
     const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
     return new Response(null, location ? { status: 303, headers: { ...headers, Location: location } } : { status: 404, headers });
   } catch (err) {

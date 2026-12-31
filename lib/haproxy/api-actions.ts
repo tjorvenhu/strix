@@ -44,14 +44,15 @@ import {
   type ProxyProbe,
 } from './provision';
 import { mergeServicePatch, mergeStreamPatch } from './patch';
+import { previewService, type CustomPreview } from './custom-check';
+import { readCustomInput, sameCustomLines, type CustomLines } from './custom-lines';
 import { parseSteps, startHaproxyRun, stepsAsLog, type HaproxyActor } from './runner';
 import { geoipTable } from '../geoip/store';
 import { lookupCountry } from '../geoip/format';
-import { lockoutReason, proxyProtocolWarning } from './protection-guard';
+import { lockoutReason, proxyProtocolWarning, type Caller } from './protection-guard';
 import {
   HaproxyConfigError,
   readGlobalSettingsPatch,
-  serviceHealth,
   settingsEditable,
   validateCreateInput,
   validateGlobalSettings,
@@ -218,7 +219,7 @@ export async function getService(id: string, serverId?: string | null): Promise<
   }
 
   const surface = surfaceTarget(probe.services, { publicUrl: (await getSettings()).publicUrl });
-  return serviceView(server, service, serviceHealth(service, probe.serverStates), surface);
+  return serviceView(server, service, probe.serverStates, surface);
 }
 
 /** Was eine schreibende Funktion zurückgibt: der Lauf, den der Aufrufer abfragt. */
@@ -228,30 +229,33 @@ export interface ServiceRunStarted {
   serviceId: string;
 }
 
-/** `lockUsers` nennt Konten mit Kennung oder E-Mail-Adresse, `lockGroups` Benutzergruppen mit Kennung oder Namen. In die Datei kommt die Kennung. */
+/** In die Datei kommt die Kennung. Genannt werden Konten auch mit ihrer E-Mail-Adresse und Benutzergruppen mit ihrem Namen. */
 async function withUserIds(given: Record<string, unknown>): Promise<Record<string, unknown>> {
-  let body = given;
-  if (Array.isArray(body.lockGroups) && body.lockGroups.length > 0) {
-    const groups = await listGroups();
-    const lockGroups = body.lockGroups.map((entry) => {
+  const body = { ...given };
+  const named = (fields: string[]) => fields.filter((field) => Array.isArray(body[field]) && (body[field] as unknown[]).length > 0);
+
+  const groupFields = named(['lockGroups', 'portalGroups']);
+  const groups = groupFields.length > 0 ? await listGroups() : [];
+  for (const field of groupFields) {
+    body[field] = (body[field] as unknown[]).map((entry) => {
       const name = String(entry).trim();
       const group = groups.find(({ $id }) => $id === name) ?? groups.find((other) => other.name.toLowerCase() === name.toLowerCase());
       if (!group) throw new ApiError(msg('Eine Benutzergruppe „{name}“ gibt es nicht.', { name }));
       return group.$id;
     });
-    body = { ...body, lockGroups };
   }
-  if (!Array.isArray(body.lockUsers)) return body;
-  const lockUsers = await Promise.all(
-    body.lockUsers.map(async (entry) => {
-      const name = String(entry).trim();
-      if (!name.includes('@')) return name;
-      const user = await findUserByEmail(name);
-      if (!user) throw new ApiError(msg('Für {email} gibt es kein Konto.', { email: name }));
-      return user.$id;
-    })
-  );
-  return { ...body, lockUsers };
+  for (const field of named(['lockUsers', 'portalUsers'])) {
+    body[field] = await Promise.all(
+      (body[field] as unknown[]).map(async (entry) => {
+        const name = String(entry).trim();
+        if (!name.includes('@')) return name;
+        const user = await findUserByEmail(name);
+        if (!user) throw new ApiError(msg('Für {email} gibt es kein Konto.', { email: name }));
+        return user.$id;
+      })
+    );
+  }
+  return body;
 }
 
 /**
@@ -268,7 +272,7 @@ export async function createServiceRun(
   const server = await resolveProxy(body.serverId);
 
   // Mit dem Passwort der Sperre, falls eins mitkam (lib/haproxy/password-lock.ts).
-  const draft = readServiceRequest(await withUserIds(body));
+  const draft = readServiceRequest(guardCustomLines(await withUserIds(body), null, actor));
   const invalid = validateNewService(draft);
   if (invalid) throw new ApiError(invalid);
 
@@ -293,9 +297,30 @@ export async function createServiceRun(
   return { runId: run.$id, serverId: server.$id, serviceId: input.id };
 }
 
+/**
+ * Eigene Zeilen ändert nur, wer „Alles“ darf: mit ihnen lässt sich jede Datei ausliefern, die HAProxy
+ * lesen kann. Wer es nicht darf, kann das Ziel trotzdem ändern. Der Rumpf verliert die Zeilen dann, statt
+ * den Stand von eben zu tragen: im Lauf gelten die, die dort stehen.
+ */
+function guardCustomLines(body: Record<string, unknown>, current: CustomLines | null, actor: HaproxyActor): Record<string, unknown> {
+  if (actor.access === 'all') return body;
+  const partly = body.customBackend !== undefined || body.customFrontend !== undefined;
+  const given = readCustomInput(partly ? { customBackend: current?.backend, customFrontend: current?.frontend, ...body } : body);
+  if (given !== undefined && !sameCustomLines(given, current)) {
+    throw new ApiError(msg('Eigene HAProxy-Zeilen ändert nur, wer „Alles“ darf.'), 403);
+  }
+  const { custom: _custom, customBackend: _backend, customFrontend: _frontend, ...rest } = body;
+  return rest;
+}
+
 /** Wer eine Sperre beschreibt, ohne eine Domain zu nennen, meint nicht „keine Sperre“. */
 const LOCK_WITHOUT_DOMAINS = () =>
   new ApiError(msg('Nennen Sie in lockedDomains, welche Domains gesperrt werden. Bisher ist dieses Ziel offen.'));
+
+/** Von wo und aus welchem Land jemand gerade zugreift: niemand soll sich mit einer Sperre selbst treffen. */
+async function callerOf({ ip }: HaproxyActor): Promise<Caller | undefined> {
+  return ip ? { ip, country: lookupCountry(await geoipTable(), ip) } : undefined;
+}
 
 /** Der Aufruf kommt aus einem Formular der Oberfläche. */
 export interface FromForm {
@@ -319,7 +344,9 @@ export async function updateServiceRun(
 ): Promise<ServiceRunStarted> {
   const server = await resolveProxy(body.serverId);
 
-  const patch = await withUserIds(body);
+  const named = await withUserIds(body);
+  const known = form && actor.access === 'all' ? null : ((await readableProbeOf(server)).services.find((service) => service.id === id) ?? null);
+  const patch = guardCustomLines(named, known?.custom ?? null, actor);
   const whole = (): CreateServiceInput => {
     const sent = readServiceRequest(patch);
     // Ohne `id` behält der Eintrag seine: aus der Domain ergibt sie sich nur beim Anlegen.
@@ -330,28 +357,31 @@ export async function updateServiceRun(
   };
   const resolve = (current: HaproxyService): CreateServiceInput => {
     const merged = mergeServicePatch(current, patch);
-    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers, merged.lockGroups, merged.openPaths, merged.bypassIps, merged.deniedPaths].some((list) => Array.isArray(list) && list.length > 0);
+    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers, merged.lockGroups, merged.portalUsers, merged.portalGroups, merged.openPaths, merged.bypassIps, merged.deniedPaths].some((list) => Array.isArray(list) && list.length > 0);
     if (locks && patch.lockedDomains === undefined && current.lockedDomains.length === 0) throw LOCK_WITHOUT_DOMAINS();
     const next = readServiceRequest(merged);
     const invalid = validateCreateInput(next);
     if (invalid) throw new ApiError(invalid);
     return next;
   };
-  const patched = async (): Promise<CreateServiceInput> => {
-    const known = (await readableProbeOf(server)).services.find((service) => service.id === id);
+  const patched = (): CreateServiceInput => {
     if (!known) {
       throw new ApiError(msg('Auf "{server}" gibt es kein Ziel mit der ID "{id}".', { server: server.name, id }), 404);
     }
     if (!known.editable) throw new ApiError(serviceNotEditable(id, known.extras), 409);
     return resolve(known);
   };
-  const input = form ? whole() : await patched();
+  const input = form ? whole() : patched();
 
   const dnsHook = String(body.dnsHook ?? '').trim() || null;
   const settings = await getSettings();
   const challenge = challengeFor(settings, dnsHook);
   // Das Ziel, über das die Oberfläche läuft, behält deren Domain (`protected.ts`).
-  const protection = { publicUrl: settings.publicUrl, ...(form ? { clientIp: form.clientIp } : {}) };
+  const protection = {
+    publicUrl: settings.publicUrl,
+    ...(form ? { clientIp: form.clientIp } : {}),
+    ...(input.blockedCountries || input.allowedCountries ? { caller: await callerOf(actor) } : {}),
+  };
 
   await asConflict(() => precheckUpdate(server, id, input, challenge, protection));
 
@@ -372,6 +402,21 @@ export async function updateServiceRun(
   });
 
   return { runId: run.$id, serverId: server.$id, serviceId: input.id };
+}
+
+/**
+ * Was aus einem Ziel mit eigenen Zeilen würde, ohne etwas zu ändern: Beanstandungen von HAProxy je Zeile,
+ * worauf zu achten ist, und der Unterschied an der Datei. `id` ist `null` beim Anlegen, `form` wie bei
+ * `updateServiceRun`.
+ */
+export async function previewServiceRun(id: string | null, body: Record<string, unknown>, form: boolean): Promise<CustomPreview> {
+  const patch = await withUserIds(body);
+  const current = id === null ? null : ((await readableProbeOf(localServer())).services.find((service) => service.id === id) ?? null);
+  if (id !== null && !current) throw new ApiError(msg('Das Ziel gibt es nicht mehr.'), 404);
+  const draft = readServiceRequest(current && !form ? mergeServicePatch(current, patch) : patch);
+  const input = id !== null && draft.id === '' ? { ...draft, id } : draft;
+  // Beim Anlegen gibt es keine Zeilen zu erben, beim Ändern stehen sie schon da.
+  return previewService(id, input.custom === undefined && current?.custom ? { ...input, custom: current.custom } : input);
 }
 
 /**
@@ -459,9 +504,7 @@ export async function getStream(id: string, serverId?: string | null): Promise<S
       404
     );
   }
-  // Ein `listen`-Abschnitt taucht in `show stat` unter seinem Namen auf wie
-  // jedes Backend, hat aber keine Pfad-Regeln.
-  return streamView(server, stream, serviceHealth({ id: stream.id, routes: [] }, probe.serverStates));
+  return streamView(server, stream, probe.serverStates);
 }
 
 export interface StreamRunStarted {
@@ -477,7 +520,7 @@ export async function createStreamRun(
 ): Promise<StreamRunStarted> {
   const server = await resolveProxy(body.serverId);
 
-  const draft = readStreamInput(body);
+  const draft = readStreamInput(await withUserIds(body));
   const invalid = validateNewStream(draft);
   if (invalid) throw new ApiError(invalid);
 
@@ -504,9 +547,10 @@ export async function updateStreamRun(
   form = false
 ): Promise<StreamRunStarted> {
   const server = await resolveProxy(body.serverId);
+  const patch = await withUserIds(body);
 
   const whole = (): CreateStreamInput => {
-    const sent = readStreamInput(body);
+    const sent = readStreamInput(patch);
     // Auch wenn der Port sich ändert: abgeleitet wird die Kennung nur beim Anlegen.
     const next = sent.id === '' ? { ...sent, id } : sent;
     const invalid = validateStreamInput(next);
@@ -515,7 +559,7 @@ export async function updateStreamRun(
   };
 
   const resolve = (current: HaproxyStream): CreateStreamInput => {
-    const next = readStreamInput(mergeStreamPatch(current, body));
+    const next = readStreamInput(mergeStreamPatch(current, patch));
     const invalid = validateStreamInput(next);
     if (invalid) throw new ApiError(invalid);
     return next;
@@ -723,11 +767,9 @@ export async function patchProxySettings(
 
   // Wie in der Oberfläche: wer sich mit der Sperre selbst träfe, käme danach
   // auch über die API nicht mehr herein, um sie zurückzunehmen.
-  if (input.protection && actor.ip) {
-    const table = await geoipTable();
-    const lockout = lockoutReason(input.protection, { ip: actor.ip, country: lookupCountry(table, actor.ip) });
-    if (lockout) throw new ApiError(lockout, 409);
-  }
+  const caller = input.protection && (await callerOf(actor));
+  const lockout = input.protection && caller ? lockoutReason(input.protection, caller) : null;
+  if (lockout) throw new ApiError(lockout, 409);
 
   if (input.proxyProtocolFrom && body.confirmProxyProtocol !== true) {
     const warning = proxyProtocolWarning(settings.proxyProtocolFrom ?? [], input.proxyProtocolFrom, actor.ip ?? null);
