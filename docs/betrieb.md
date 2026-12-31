@@ -257,12 +257,17 @@ Anbieter und keine Benutzergruppe eingetragen ist: eine laufende Anmeldung endet
   „Anbieter“ die Domain eines Ziels (`oidcReturnHost`).
 - **Ein Konto hängt an Anbieter und `sub`**, nie an der E-Mail-Adresse. Beim ersten Mal verbindet sich
   ein bestehendes Konto nur mit bestätigter Adresse, und eines mit „Alles“ nur aus der angemeldeten
-  Sitzung unter „Konto“. Entra bestätigt keine Adressen: dort geht es immer nur so.
+  Sitzung unter „Konto“. Entra bestätigt keine Adressen: dort geht es immer nur so. Je Anbieter hat ein
+  Benutzer eine Verbindung: eine dort neu vergebene Adresse erbt nicht das alte Konto.
 - **Neue Konten** entstehen nur, wenn es am Anbieter eingeschaltet ist, und dürfen „Nur Websites“,
-  also ohne Freigabe nichts. Mail-Domains und Gruppen begrenzen jede Anmeldung, nicht nur die erste.
+  also ohne Freigabe nichts. Der Anbieter muss die Adresse bestätigen (außer Entra, dort vergibt sie das
+  Verzeichnis): ein Ziel bekommt sie als `Remote-User` und hielte sonst jeden für den, dessen Adresse er
+  beim Anbieter eingetragen hat. Mail-Domains und Gruppen begrenzen jede Anmeldung, nicht nur die erste.
 - **Ohne Passwort kein zweiter Weg.** Ein solches Konto bekommt weder Passkey noch Link zum
   Zurücksetzen: beides gälte noch, wenn der Anbieter es längst gesperrt hat. Wo sonst das eigene
-  Passwort gefragt wird, zählt eine Anmeldung aus den letzten 15 Minuten (`own-password.ts`).
+  Passwort gefragt wird, zählt eine Anmeldung aus den letzten 15 Minuten, bei der der Anbieter wirklich
+  gefragt hat (`external-session.ts`): „Neu anmelden“ verlangt `prompt=login` und `max_age=0`, geprüft
+  wird `auth_time`. Schickt ein Anbieter die Angabe nicht, gilt, dass Strix gefragt hat.
 - **Der zweite Faktor ist Sache des Anbieters.** Einer in Strix gilt nur für die Anmeldung mit Passwort.
 - **Eigene Zertifizierungsstelle:** die unter „Zertifikate, Zertifizierungsstellen“ hochgeladenen gelten
   auch für den Anbieter (`lib/outbound.ts`).
@@ -271,7 +276,7 @@ Anbieter und keine Benutzergruppe eingetragen ist: eine laufende Anmeldung endet
 Benutzergruppe, ein ausgeschalteter Anbieter. Vor Websites nach dem nächsten Angleichen, also nach
 Sekunden. Was sich **beim Anbieter** ändert, erfährt Strix erst bei der nächsten Anmeldung dort.
 Deshalb gilt eine Anmeldung über einen Anbieter nur einen Tag statt einer Woche, an der Oberfläche
-(`signInExternal` in `lib/auth/core`) wie vor Websites (`EXTERNAL_SECONDS`). Wer schneller sein muss,
+(`signInExternal` in `lib/auth/core`, das Ende prüft `lib/session.ts` am Token selbst) wie vor Websites (`EXTERNAL_SECONDS`). Wer schneller sein muss,
 sperrt das Konto in Strix. Gibt der Anbieter keine Auskunft über Gruppen (Entra bei mehr als 200),
 bleiben die zuletzt bekannten.
 

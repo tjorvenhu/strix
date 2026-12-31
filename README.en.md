@@ -86,7 +86,15 @@ Live traffic by the second, health of your targets, validity of your certificate
   <img src="docs/images/en/sperren.webp" alt="Video: restricting a website to two users. One of them then signs in and sees the page." width="100%">
 </p>
 
-Choose who may open a website. Visitors sign in with their Strix account before they see the page. This also works for services without a sign-in of their own. For simple cases, a shared password or a list of allowed IP addresses is enough.
+Choose which people or groups may open a website. Visitors sign in before they see the page, with their Strix account or with your company account. This also works for services without a sign-in of their own. If a service accepts sign-in by header, Strix tells it who is there. For simple cases, a shared password or a list of allowed IP addresses is enough.
+
+### SSH and other ports only after signing in
+
+<p align="center">
+  <img src="docs/images/en/portal.webp" alt="ALT_PORTAL" width="100%">
+</p>
+
+With the captive portal a port stays closed until someone signs in on a web page. Their own connection is then let through for an hour, for SSH, remote desktop or an app that cannot handle a sign-in in front of it. After that it closes by itself.
 
 ### See who visits, and act right away
 
@@ -119,6 +127,22 @@ HAProxy recognizes typical attacks, addresses on public blocklists and attempts 
 <td align="center"><sub>Error pages: ready-made, your own design or your own file</sub></td>
 </tr>
 <tr>
+<td><img src="docs/images/en/oidc.webp" alt="ALT_OIDC"></td>
+<td><img src="docs/images/en/rollen.webp" alt="ALT_ROLLEN"></td>
+</tr>
+<tr>
+<td align="center"><sub>Sign-in with the company account through OIDC (enterprise mode)</sub></td>
+<td align="center"><sub>Four roles, from "Everything" to "Websites only"</sub></td>
+</tr>
+<tr>
+<td><img src="docs/images/en/dns.webp" alt="ALT_DNS"></td>
+<td><img src="docs/images/en/erweitert.webp" alt="ALT_ERWEITERT"></td>
+</tr>
+<tr>
+<td align="center"><sub>DNS at twelve providers</sub></td>
+<td align="center"><sub>Rarely used options live under "Advanced"</sub></td>
+</tr>
+<tr>
 <td><img src="docs/images/en/sicherung.webp" alt="Downloading a backup, storing one daily or taking HAProxy without Strix"></td>
 <td><img src="docs/images/en/schutzregeln.webp" alt="Setting up protection rules: attack patterns, bans and suspicious behavior"></td>
 </tr>
@@ -130,17 +154,20 @@ HAProxy recognizes typical attacks, addresses on public blocklists and attempts 
 
 | Area | What Strix can do |
 |---|---|
-| **Routing** | Domains to services on your network, load balancing, HTTP redirects, TCP ports, single paths to another port, import of an existing `haproxy.cfg` with preview, takeover of a running HAProxy including its certificates ([moving](docs/installation.en.md#moving-from-an-haproxy-on-the-host)) |
-| **Certificates** | Let's Encrypt, ZeroSSL or your own ACME server, renewed automatically, wildcards included. Strix speaks ACME itself, without an extra program. You can also upload your own certificates |
-| **DNS** | Read and create records at Cloudflare, Hetzner, on your own name server (RFC 2136) or in Infoblox |
-| **Access** | Users, password or allowed addresses per website, country blocking, a limit for too many requests |
-| **Accounts** | Second factor, passkeys, separate accounts for websites only |
+| **Routing** | Domains to services on your network, load balancing with a standby, HTTP redirects, TCP ports, single paths to another service, path rewriting, compressed responses, TLS passthrough to the target, PROXY protocol. Plus import of an existing `haproxy.cfg` with preview, takeover of a running HAProxy including its certificates ([moving](docs/installation.en.md#moving-from-an-haproxy-on-the-host)) |
+| **Certificates** | Let's Encrypt, ZeroSSL or your own ACME server, renewed automatically, wildcards included. Strix speaks ACME itself, without an extra program. You can also upload your own certificates. Client certificates (mTLS) per target, with a revocation list |
+| **DNS** | Read and create records at Hetzner, Cloudflare, IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS and DigitalOcean, on your own name server (RFC 2136) or in Infoblox. With any other provider, a CNAME record created once is enough for certificates |
+| **Access** | Users, user groups, password or allowed addresses per website, exceptions for single paths, countries for all targets or per target, a captive portal for ports, a limit for too many requests |
+| **Accounts** | Four roles, user groups, second factor, passkeys |
 | **Monitoring** | Statistics, searchable log, alerts by email, Slack, Teams, Discord, Telegram, Mattermost or webhook, metrics for Prometheus |
 | **Operations** | Updates on click or automatically, daily and encrypted backups, the last 50 versions of the configuration to go back to |
-| **Larger environments** | A second server as standby, forwarding of the audit log to a SIEM, your own logo and color |
+| **Larger environments** | Sign-in through OIDC, tested with Keycloak, a second server as standby, forwarding of the audit log to a SIEM, your own logo and color |
+| **For experts** | Your own HAProxy lines per target. HAProxy checks them first, and Strix shows what changes |
 | **Automation** | API with tokens and an [MCP server](docs/mcp.md) to control Strix from Claude and other AI clients |
 
-The Infoblox integration has not been tested against a real appliance yet.
+Strix shows what is listed under "Larger environments" once you switch on enterprise mode. It costs nothing.
+
+IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS, DigitalOcean and Infoblox have not been tried with a real account yet. They are tested against rebuilt interfaces. The same goes for sign-in with Entra ID, Google and Authentik, which follows their documentation. Feedback is welcome.
 
 <details>
 <summary><b>Control Strix from Claude</b></summary>
@@ -194,8 +221,8 @@ Strix is developed with **[Claude Code](https://claude.com/claude-code)** by Ant
 
 What is made with AI has to pass the same checks as any other code. Before every release, these run automatically:
 
-- more than 3000 tests, plus type checking and a linter
-- checks against real HAProxy in several versions: configuration, sign-in, protection rules, error pages
+- more than 4800 tests, plus type checking and a linter
+- checks against real HAProxy in several versions: configuration, sign-in, captive portal, client certificates, protection rules, error pages
 - issuing certificates against a test server for ACME (Pebble) and a real name server (BIND)
 
 The guidelines Claude follows here are public in [`CLAUDE.md`](CLAUDE.md) (German). Strix is an independent project and not a product of Anthropic.
@@ -224,7 +251,8 @@ Apart from the installation guide, the documentation is written in German.
 | [Installation and operations](docs/installation.en.md) | All ways to install, settings, updates, backups, moving, troubleshooting |
 | [Protection rules](docs/schutzregeln.md) | What is recognized, bans, bot check, limits |
 | [High availability](docs/hochverfuegbarkeit.md) | A second server as standby |
-| [DNS](docs/dns.md) | Cloudflare, Hetzner, your own name server, Infoblox |
+| [Captive portal](docs/captive-portal.md) | Open ports and websites only after signing in |
+| [DNS](docs/dns.md) | All providers, your own name server, certificates through a CNAME record |
 | [API](docs/reverse-proxy-api.md) and [MCP](docs/mcp.md) | Control Strix from scripts and AI clients |
 | [Audit log](docs/protokoll.md) | Reading, export, forwarding to a SIEM |
 | [Reverse proxy](docs/reverse-proxy.md) and [Operations](docs/betrieb.md) | How Strix works inside and why |
@@ -244,6 +272,6 @@ Copyright (C) 2026 Tjorven Hüther. Strix is free software under the [GNU Affero
 - Networks of VPN providers and data centers come from [X4BNet](https://github.com/X4BNet/lists_vpn) (MIT), Tor exits from the [Tor Project](https://check.torproject.org/), the addresses of search engines and iCloud Private Relay from their operators.
 - The flags come from [`flag-icons`](https://github.com/lipis/flag-icons) (MIT).
 - The Hetzner and Cloudflare logos come from [Simple Icons](https://simpleicons.org) (CC0).
-- HAProxy, Hetzner, Cloudflare, Infoblox, BIND, Claude and Anthropic are trademarks of their owners. Strix is not affiliated with any of them.
+- HAProxy, Claude, Anthropic and the DNS and sign-in providers named here are trademarks of their owners. Strix is not affiliated with any of them.
 
 </details>
