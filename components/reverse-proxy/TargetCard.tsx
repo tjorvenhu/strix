@@ -6,6 +6,7 @@ import type { ServiceHealth } from '@/lib/haproxy/config';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { ShellMenu } from '@/ui/shell/ShellMenu';
+import { TargetKindMark, type TargetKind } from './TargetKindDialog';
 
 /**
  * Die Karte eines Ziels, für Domains (`ServiceCard`) und TCP-Weiterleitungen
@@ -76,6 +77,7 @@ export interface Destination {
 const SHOWN = 3;
 
 export function TargetCard({
+  kind,
   title,
   more,
   destinations,
@@ -88,6 +90,7 @@ export function TargetCard({
   lockedReason,
   menu,
 }: {
+  kind: TargetKind;
   title: string;
   /** Klein unter dem Namen: weitere Domains, oder der Port einer TCP-Weiterleitung mit Namen. */
   more?: string[];
@@ -109,6 +112,7 @@ export function TargetCard({
   const open = pending === null && lockedReason === null;
   return (
     <article className={`target-card${pending !== null ? ' is-working' : fresh ? ' is-fresh' : ''}${open ? ' is-open' : ''}`}>
+      <TargetKindMark kind={kind} />
       <header className="target-card__head">
         <h3 className="target-card__title">
           {open ? (

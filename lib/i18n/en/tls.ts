@@ -39,8 +39,6 @@ export const tls: Record<string, string> = {
   'Die Zeilen „bind“ für Port 443 unterscheiden sich in ihren Angaben zu TLS. TLS durchreichen geht nur, wenn sie gleich sind.':
     'The “bind” lines for port 443 differ in their TLS settings. TLS passthrough only works if they are the same.',
   'TLS durchreichen': 'TLS passthrough',
-  'TLS durchgereicht': 'TLS passthrough on',
-  'HAProxy öffnet die Verbindung nicht. Das Zertifikat liegt beim Ziel.': 'HAProxy does not open the connection. The certificate is on the target.',
   'Durchgereichte Domain bearbeiten': 'Edit passthrough domain',
   'Durchgereichte Domain entfernen?': 'Remove passthrough domain?',
   '{domains} ist danach nicht mehr erreichbar, und was gerade darüber läuft, bricht ab. Ein DNS-Eintrag dazu bleibt stehen.':

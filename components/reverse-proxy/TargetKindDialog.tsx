@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Globe, Scale, CornerUpRight, Cable, LockKeyhole } from 'lucide-react';
+import { X, Globe, Scale, CornerUpRight, Cable, LockKeyhole, type LucideIcon } from 'lucide-react';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { Overlay } from '@/ui/tool/Overlay';
@@ -58,34 +58,42 @@ export const TARGET_KIND_LABELS: Record<TargetKind, string> = {
   passthrough: msgid('TLS durchreichen'),
 };
 
+const KIND_ICONS: Record<TargetKind, LucideIcon> = { proxy: Globe, balance: Scale, redirect: CornerUpRight, stream: Cable, passthrough: LockKeyhole };
+
+/** Was für ein Ziel es ist, mit demselben Zeichen und Wort wie beim Anlegen. Leise: gesucht wird nach dem Namen. */
+export function TargetKindMark({ kind }: { kind: TargetKind }) {
+  const { t } = useT();
+  const Icon = KIND_ICONS[kind];
+  return (
+    <span className="target-kind">
+      <Icon size={13} aria-hidden="true" />
+      {t(TARGET_KIND_LABELS[kind])}
+    </span>
+  );
+}
+
 const KINDS: {
   kind: TargetKind;
-  icon: React.ReactNode;
   sub: string;
 }[] = [
   {
     kind: 'proxy',
-    icon: <Globe size={18} />,
     sub: msgid('Eine Domain auf einen Dienst, mit Zertifikat. Passt fast immer.'),
   },
   {
     kind: 'balance',
-    icon: <Scale size={18} />,
     sub: msgid('Eine Domain auf mehrere Server, die sich die Arbeit teilen.'),
   },
   {
     kind: 'redirect',
-    icon: <CornerUpRight size={18} />,
     sub: msgid('Wer die Domain aufruft, landet auf einer anderen Adresse.'),
   },
   {
     kind: 'stream',
-    icon: <Cable size={18} />,
     sub: msgid('Ein Port ohne Domain, etwa für Datenbank, SSH oder E-Mail.'),
   },
   {
     kind: 'passthrough',
-    icon: <LockKeyhole size={18} />,
     sub: msgid('Eine Domain, deren Zertifikat beim Ziel liegt. Selten nötig.'),
   },
 ];
@@ -114,20 +122,23 @@ export default function TargetKindDialog({
         </div>
         <div className="modal-body">
           <div className="kind-grid">
-            {KINDS.map(({ kind, icon, sub }) => (
+            {KINDS.map(({ kind, sub }) => {
+              const Icon = KIND_ICONS[kind];
+              return (
               <button
                 type="button"
                 key={kind}
                 className="kind-card"
                 onClick={() => onPick(kind)}
               >
-                <span className="kind-card-icon">{icon}</span>
+                <span className="kind-card-icon"><Icon size={18} /></span>
                 <span className="kind-card-text">
                   <span className="kind-card-title">{t(TARGET_KIND_LABELS[kind])}</span>
                   <span className="kind-card-sub">{t(sub)}</span>
                 </span>
               </button>
-            ))}
+              );
+            })}
           </div>
           {/* Kein Satz „die Auswahl lässt sich später ändern": sie stimmt nur
               für einen der Wege (Reverse-Proxy → Lastverteilung, im Formular

@@ -8,6 +8,7 @@ import { Badge, HEALTH_BADGES, RESERVE_BADGE } from './TargetCard';
 import { extraBadges, healthBadge, protectionBadges, readOnlyHint, streamAccessBadges, targetTitle } from './serviceBadges';
 import { runForEntry } from './pendingRuns';
 import type { TargetActions } from './useTargetActions';
+import { TargetKindMark } from './TargetKindDialog';
 import { ServiceMenu, StreamMenu } from './TargetMenu';
 import { ResponseCell, TrafficCell } from './TargetTraffic';
 import { isTrouble, nextOrder, type TargetOrder, type TargetRow, type TargetSection, type TargetSort } from './targetList';
@@ -145,6 +146,9 @@ export default function TargetTable({
             </div>
           </div>
         </td>
+        <td className="target-col-kind">
+          <TargetKindMark kind={row.kind} />
+        </td>
         <td className="target-col-traffic">
           <TrafficCell row={row} since={since} />
         </td>
@@ -193,6 +197,7 @@ export default function TargetTable({
         <thead>
           <tr>
             <SortHead by="name" label={t('Ziel')} order={order} onOrder={onOrder} />
+            <th className="target-col-kind">{t('Typ')}</th>
             <SortHead by="requests" label={t('Letzte 24 Stunden')} order={order} onOrder={onOrder} className="target-col-traffic" />
             <SortHead by="response" label={t('Antwortzeit')} order={order} onOrder={onOrder} className="target-col-response" />
             <th className="target-col-menu" aria-label={t('Aktionen')} />
@@ -203,7 +208,7 @@ export default function TargetTable({
             <Fragment key={key}>
               {title !== null && (
                 <tr className="target-section">
-                  <th colSpan={4} scope="colgroup">
+                  <th colSpan={5} scope="colgroup">
                     {key === 'locked' && <Lock size={14} aria-hidden="true" />}
                     {t(title)}
                     <small>{plural(rows.length, { one: '{count} Ziel', other: '{count} Ziele' })}</small>

@@ -14,6 +14,8 @@ import { belongsToStrix, type ProxyRow, type ScopePage } from './types';
 /** Eine Weiterleitung hat kein Ziel, das antworten könnte, und ein pausiertes fragt niemand. */
 type TargetState = ServiceHealth | 'redirect' | 'paused';
 
+export const streamKind = (stream: Pick<HaproxyStream, 'domains'>): TargetKind => (stream.domains.length > 0 ? 'passthrough' : 'stream');
+
 export interface TargetRow {
   id: string;
   scope: string;
@@ -97,7 +99,7 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
     .map((stream): TargetRow => ({
       id: stream.id,
       scope: stream.scope as string,
-      kind: stream.domains.length > 0 ? 'passthrough' : 'stream',
+      kind: streamKind(stream),
       proxy,
       service: null,
       stream,

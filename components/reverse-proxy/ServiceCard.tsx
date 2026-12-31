@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { backendCaName, type BackendTls, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import { backendCaName, serviceKind, type BackendTls, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { useT } from '@/lib/i18n/react';
 import type { Translator } from '@/lib/i18n/translate';
 import { TargetCard } from './TargetCard';
@@ -62,6 +62,7 @@ export default function ServiceCard({
 
   return (
     <TargetCard
+      kind={serviceKind(service)}
       title={name}
       more={more}
       destinations={

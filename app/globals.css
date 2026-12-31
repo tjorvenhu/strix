@@ -31,6 +31,9 @@
 .target-card.is-open:has(.target-card__open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Die Karte trägt den Rahmen, der Name darin nicht noch einen. */
 .app-shell .target-card__open:focus-visible { outline: none; }
+/* Was für ein Ziel es ist, über dem Namen: auf jeder Karte dieselbe Höhe. */
+.target-kind { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--text-tertiary); font-size: 0.75rem; line-height: 1.25rem; white-space: nowrap; }
+.target-kind svg { flex-shrink: 0; }
 .target-card__head { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 2rem; }
 .target-card__title { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: 1rem; font-weight: 600; line-height: 2rem; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .target-card__open { padding: 0; border: none; outline: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
@@ -189,7 +192,8 @@ button.target-name:hover { color: var(--accent); }
   .target-list tr:last-child { border-bottom: none; }
   .target-list .table :is(td, th) { width: auto; height: auto; padding: 0; border: none; }
   .target-list .target-col-menu { grid-area: 1 / 2; }
-  .target-list .target-col-traffic { grid-area: 2 / 1 / auto / -1; margin: 0.25rem 0 0 1.625rem; }
+  .target-list .target-col-kind { grid-area: 2 / 1 / auto / -1; margin: 0.25rem 0 0 1.625rem; }
+  .target-list .target-col-traffic { grid-area: 3 / 1 / auto / -1; margin: 0.25rem 0 0 1.625rem; }
   .target-list .target-col-traffic:not(:has(a)) { display: none; }
   .target-list .target-section { padding-block: 0.625rem; }
   .target-traffic__figures { display: flex; gap: 0.75rem; min-width: 0; color: var(--text-secondary); font-size: 0.75rem; }

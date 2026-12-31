@@ -1,11 +1,11 @@
 import {
-  BadgeCheck, Bot, Code2, Cookie, CornerUpRight, EyeOff, GitBranch, Globe2, IdCard, KeyRound, Lock, LockKeyhole, Pause, Route, Scale, ShieldAlert, ShieldCheck, ShieldOff, Shrink, SlidersHorizontal, Timer, Users,
+  BadgeCheck, Bot, Code2, Cookie, CornerUpRight, EyeOff, GitBranch, Globe2, IdCard, KeyRound, Lock, Pause, Route, Scale, ShieldAlert, ShieldCheck, ShieldOff, Shrink, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { countryName } from '@/lib/country-flags';
 import type { CountryRule } from '@/lib/haproxy/countries';
 import { isOpenToAll, type HaproxyStream } from '@/lib/haproxy/streams';
-import type { Translator } from '@/lib/i18n/translate';
+import { msgid, type Translator } from '@/lib/i18n/translate';
 import { HEALTH_BADGES, RESERVE_BADGE, type TargetBadge } from './TargetCard';
 import type { TargetRow } from './targetList';
 import type { ProxyRow } from './types';
@@ -17,11 +17,13 @@ export function healthBadge(service: HaproxyService, health: ServiceHealth, t: T
   if (service.redirect) {
     return {
       key: 'health',
-      label: t('Weiterleitung'),
+      label: service.redirect.permanent ? '301' : '302',
       icon: <CornerUpRight size={SIZE} />,
-      tooltip: t(service.redirect.keepPath ? '{code}, der Pfad geht mit' : '{code}, ohne den Pfad', {
-        code: service.redirect.permanent ? '301' : '302',
-      }),
+      tooltip: t(
+        service.redirect.permanent
+          ? service.redirect.keepPath ? msgid('Dauerhaft umgezogen, der Pfad geht mit') : msgid('Dauerhaft umgezogen, ohne den Pfad')
+          : service.redirect.keepPath ? msgid('Vorübergehend, der Pfad geht mit') : msgid('Vorübergehend, ohne den Pfad')
+      ),
     };
   }
   if (service.paused) {
@@ -151,17 +153,7 @@ export function streamAccessBadges(stream: HaproxyStream, translator: Translator
   // Nennt der Eintrag die Länder, aus denen man hineinkommt, steht er nicht jedem offen.
   if (sources.length === 0 && !stream.portal && stream.allowedCountries.length > 0) return countries;
   // Wie bei jeder Website: offen ist der Normalfall, und das Ziel hat sein eigenes Zertifikat.
-  if (stream.domains.length > 0 && isOpenToAll(stream)) {
-    return [
-      ...countries,
-      {
-        key: 'passthrough',
-        icon: <LockKeyhole size={SIZE} />,
-        label: t('TLS durchgereicht'),
-        tooltip: t('HAProxy öffnet die Verbindung nicht. Das Zertifikat liegt beim Ziel.'),
-      },
-    ];
-  }
+  if (stream.domains.length > 0 && isOpenToAll(stream)) return countries;
   if (isOpenToAll(stream)) {
     return [...countries, {
       key: 'open',

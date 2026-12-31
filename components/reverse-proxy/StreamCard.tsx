@@ -7,6 +7,7 @@ import { STREAM_BALANCE_LABELS, type HaproxyStream } from '@/lib/haproxy/streams
 import { useT } from '@/lib/i18n/react';
 import { HEALTH_BADGES, RESERVE_BADGE, TargetCard, type TargetBadge } from './TargetCard';
 import { streamAccessBadges } from './serviceBadges';
+import { streamKind } from './targetList';
 import { StreamMenu, type StreamMenuActions } from './TargetMenu';
 
 interface Props extends StreamMenuActions {
@@ -56,6 +57,7 @@ export default function StreamCard({
   const phase = pendingPhase ? t(pendingPhase) : null;
   return (
     <TargetCard
+      kind={streamKind(stream)}
       title={stream.name || port}
       more={stream.name ? [port, ...stream.domains.slice(1)] : stream.domains.length > 1 ? stream.domains.slice(1) : undefined}
       destinations={stream.servers.map((server) => ({ key: server.name, address: server.target, reserve: server.backup }))}

@@ -608,8 +608,10 @@ export const proxyPages: Dictionary = {
   '{count} Fehler': '{count} errors',
 
   // Karten der Ziele
-  '{code}, der Pfad geht mit': '{code}, the path is kept',
-  '{code}, ohne den Pfad': '{code}, without the path',
+  'Dauerhaft umgezogen, der Pfad geht mit': 'Moved for good, the path is kept',
+  'Dauerhaft umgezogen, ohne den Pfad': 'Moved for good, without the path',
+  'Vorübergehend, der Pfad geht mit': 'Temporary, the path is kept',
+  'Vorübergehend, ohne den Pfad': 'Temporary, without the path',
   'Gilt für alle Ziele, eingestellt unter Schutzregeln': 'Applies to all targets, set under Protection rules',
   'Ein Pfad': 'One path',
   '{count} Pfade': '{count} paths',
