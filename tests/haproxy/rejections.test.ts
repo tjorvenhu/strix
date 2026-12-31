@@ -41,6 +41,7 @@ describe('Der Grund', () => {
   it('unterscheidet, was abgewiesen hat', () => {
     expect(kind({ status: 403, end: 'PR--', mark: '{muster}', path: '/.env' })).toBe('pattern');
     expect(kind({ status: 403, end: 'PR--', mark: '{liste}' })).toBe('list');
+    expect(kind({ status: 403, end: 'PR--', mark: '{netz}' })).toBe('origin');
     expect(kind({ status: 403, end: 'PR--', mark: '{sperre}' })).toBe('ban');
     expect(kind({ status: 403, end: 'PR--', ip: '198.51.100.7' })).toBe('blocked-ip');
     expect(kind({ status: 403, end: 'PR--', ip: '192.0.2.9' })).toBe('blocked-country');

@@ -4,7 +4,7 @@ import Link from '@/ui/tool/Link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
-  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ArrowLeftRight, Lock, type LucideIcon,
+  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ArrowLeftRight, Lock, MapPinned, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import LanguageMenu from '@/components/LanguageMenu';
@@ -71,6 +71,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: msgid('Sicherheit'),
     items: [
       { label: msgid('Zugriff'), href: '/zugriff', icon: Lock },
+      { label: msgid('Besucher'), href: '/besucher', icon: MapPinned },
       { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', icon: Shield, feature: 'experimental' },
     ],
   },

@@ -60,6 +60,7 @@ describe('NAV_PAGES', () => {
   it('nennt den Bereich als Nebenzeile, außer er hieße wie die Seite', () => {
     expect(NAV_PAGES.find((page) => page.href === '/reverse-proxy/logs')?.subtitle).toBe('Verkehr');
     expect(NAV_PAGES.find((page) => page.href === '/zugriff')?.subtitle).toBe('Sicherheit');
+    expect(NAV_PAGES.find((page) => page.href === '/besucher')?.subtitle).toBe('Sicherheit');
     expect(NAV_PAGES.find((page) => page.href === '/dashboard')?.subtitle).toBeUndefined();
   });
 });

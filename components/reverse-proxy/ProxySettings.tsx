@@ -6,7 +6,7 @@ import ErrorNote from '@/components/ErrorNote';
 import Link from '@/ui/tool/Link';
 import {
   ShieldCheck, Loader2, X, Network, Save, Lock, Plus, Info,
-  Globe, FileCog, FileClock,
+  FileCog, FileClock,
 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
@@ -18,7 +18,6 @@ import { HTTPS_MARKER, type GlobalSettings } from '@/lib/haproxy/config';
 import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
 
 import AreaTabs, { useArea, type Area as AreaEntry } from '@/components/AreaTabs';
-import GeoipPanel from '@/components/reverse-proxy/GeoipPanel';
 import BaseConfigPanel from '@/components/reverse-proxy/BaseConfigPanel';
 import VersionsView from '@/components/reverse-proxy/VersionsView';
 import ProtectionSection, {
@@ -50,11 +49,11 @@ import { msgid } from '@/lib/i18n';
  *
  * Zwei Seiten zeigen sie, jede ihre Reiter: „HAProxy“ (`/reverse-proxy/einstellungen`)
  * die Technik samt Grundkonfiguration und früheren Fassungen, „Zugriff“ (`/zugriff`),
- * wer überhaupt hereinkommt, samt der Länder-Tabelle dafür. Geschrieben wird von
+ * wer überhaupt hereinkommt. Geschrieben wird von
  * beiden derselbe Block in einem Zug.
  */
 
-type Area = 'https' | 'zugriff' | 'laender' | 'grundkonfiguration' | 'fassungen';
+type Area = 'https' | 'zugriff' | 'grundkonfiguration' | 'fassungen';
 
 export type SettingsPageKey = 'haproxy' | 'access';
 
@@ -75,7 +74,6 @@ const PAGES: Record<SettingsPageKey, { title: string; note: string; path: string
     path: '/zugriff',
     areas: [
       { key: 'zugriff', label: msgid('Regeln'), icon: Lock },
-      { key: 'laender', label: msgid('Herkunft von Adressen'), icon: Globe },
     ],
   },
 };
@@ -300,9 +298,8 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
 
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
-      <AreaTabs areas={areas} value={area} onChange={select} dirty={(key) => !pendingRun && rows.some((row) => areaDirty(row, key))} />
+      {areas.length > 1 && <AreaTabs areas={areas} value={area} onChange={select} dirty={(key) => !pendingRun && rows.some((row) => areaDirty(row, key))} />}
 
-      {area === 'laender' && <GeoipPanel />}
       {area === 'zugriff' && <SurfaceAccessCard />}
       {area === 'grundkonfiguration' && <BaseConfigPanel />}
       {area === 'fassungen' && <VersionsView />}

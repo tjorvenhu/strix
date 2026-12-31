@@ -1,4 +1,4 @@
-import type { NetworkKind } from '../geoip/network-kinds';
+import type { NetworkKind } from '../geoip/network-sources';
 import type { Operator } from '../geoip/operators';
 import { msgid } from '../i18n/translate';
 import type { Counted, TrafficFilter } from './access-log';

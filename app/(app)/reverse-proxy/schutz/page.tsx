@@ -2,13 +2,14 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from '@/ui/tool/Link';
-import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, RefreshCw, Route, ScanSearch, ShieldAlert, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
+import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, Route, ScanSearch, ShieldAlert, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
 import EntryList from '@/components/EntryList';
 import RefreshButton from '@/components/RefreshButton';
+import BlocklistsArea from '@/components/reverse-proxy/BlocklistsArea';
 import AddressSheet, { AddressButton } from '@/components/reverse-proxy/AddressSheet';
 import RejectionsPanel from '@/components/reverse-proxy/RejectionsPanel';
 import {
-  anyRuleActive, botCheckActive, draftAfterSave, rebaseDraft, toDraft, toSettings, type ShieldDraft,
+  anyRuleActive, draftAfterSave, rebaseDraft, toDraft, toSettings, type ShieldDraft,
 } from '@/components/reverse-proxy/shieldDraft';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -24,8 +25,7 @@ import { usePolling } from '@/components/usePolling';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import Segmented from '@/ui/tool/Segmented';
-import { formatCount, formatRelative, msgid } from '@/lib/i18n';
-import { useNow } from '@/components/useNow';
+import { formatCount, msgid } from '@/lib/i18n';
 import { targetHref } from '@/lib/haproxy/target-links';
 import { useT } from '@/lib/i18n/react';
 import {
@@ -35,15 +35,14 @@ import {
   GUARD_DEFAULT,
   GUARD_LOGINS,
   GUARD_SCANS,
+  needsBot,
   SURGE_RATE,
   type BanDuration,
-  type BlocklistId,
   type BotDifficulty,
   type BotMode,
   type ProbeMode,
   type ShieldSettings,
 } from '@/lib/haproxy/shield';
-import { BLOCKLIST_SOURCES } from '@/lib/haproxy/blocklist-sources';
 import type { ShieldOverview } from '@/lib/haproxy/shield-actions';
 
 const POLL_MS = 15_000;
@@ -65,7 +64,7 @@ const AREAS: Area<ShieldArea>[] = [
 
 const AREA_FIELDS: Record<ShieldArea, (keyof ShieldSettings)[]> = {
   angriffe: ['probes', 'ban', 'guard'],
-  sperrlisten: ['lists'],
+  sperrlisten: ['lists', 'checks'],
   bots: ['bot', 'surgeRate', 'difficulty'],
   ausnahmen: ['freePaths', 'freeIps'],
   abgewiesen: [],
@@ -107,11 +106,6 @@ const DURATION_OPTIONS: { value: BanDuration; label: string }[] = [
   { value: '24h', label: msgid('24 Stunden') },
 ];
 
-function toggleList(lists: BlocklistId[], id: BlocklistId, on: boolean): BlocklistId[] {
-  // In der Reihenfolge der Quellen, damit Ein- und wieder Ausschalten nichts als geändert zeigt.
-  return BLOCKLIST_SOURCES.map((source) => source.id).filter((entry) => (entry === id ? on : lists.includes(entry)));
-}
-
 export default function ShieldPage() {
   return (
     <Suspense fallback={<SkeletonRows />}>
@@ -123,7 +117,6 @@ export default function ShieldPage() {
 function Shield() {
   const [area, selectArea] = useArea(AREAS, '/reverse-proxy/schutz');
   const [address, setAddress] = useState<string | null>(null);
-  const now = useNow(60_000);
   const { apiFetch } = useApp();
   const { notify } = useToast();
   const confirm = useConfirm();
@@ -210,7 +203,7 @@ function Shield() {
   };
 
   const ruleActive = form !== null && anyRuleActive(form, botTargets);
-  const botActive = form !== null && botCheckActive(form, botTargets);
+  const botActive = form !== null && needsBot(form, botTargets);
   const hasExceptions = form !== null && [...form.freePaths, ...form.freeIps].some((entry) => entry.trim() !== '');
 
   async function save() {
@@ -565,61 +558,13 @@ function Shield() {
               </div>
             )}
             {area === 'sperrlisten' && (
-              <div className="strix-stack">
-                <section className="card">
-                  <div className="card-header">
-                    <div>
-                      <h2 className="card-title">
-                        <ListX size={17} />
-                        {t('Öffentliche Sperrlisten')}
-                        <InfoHint
-                          text={t(
-                            'Strix holt die eingeschalteten Listen einmal am Tag. Dabei geht nur die Anfrage nach der Datei hinaus, nichts über Ihre Besucher. Private Netze und Adressen ohne Prüfung trifft keine Liste.'
-                          )}
-                        />
-                      </h2>
-                      <p className="card-subtitle">{t('Wer darauf steht, bekommt 403 an jedem Ziel.')}</p>
-                    </div>
-                    {(saved?.lists.length ?? 0) > 0 && (
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => void fetchLists()} disabled={fetching}>
-                        {fetching ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
-                        {t('Jetzt holen')}
-                      </button>
-                    )}
-                  </div>
-                  <div className="strix-switch-list">
-                    {BLOCKLIST_SOURCES.map((source) => {
-                      const state = data?.lists.find((entry) => entry.id === source.id);
-                      const on = form.lists.includes(source.id);
-                      return (
-                        <label className="strix-switch-row" key={source.id}>
-                          <span className="strix-switch-text">
-                            <span className="form-label">{t(source.label)}</span>
-                            <span className="form-hint">{t(source.text)}</span>
-                            {state?.at && (
-                              <span className="form-hint">
-                                {t('{count} Einträge, geholt {when}', {
-                                  count: formatCount(locale, state.entries ?? 0),
-                                  when: formatRelative(locale, now, state.at),
-                                })}
-                              </span>
-                            )}
-                            {state?.error && <span className="form-hint is-error">{state.error}</span>}
-                          </span>
-                          <span className="toggle-switch">
-                            <input
-                              type="checkbox"
-                              checked={on}
-                              onChange={(event) => change({ lists: toggleList(form.lists, source.id, event.target.checked) })}
-                            />
-                            <span className="toggle-slider" />
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </section>
-              </div>
+              <BlocklistsArea
+                form={form}
+                change={change}
+                states={data?.lists ?? []}
+                fetching={fetching}
+                onFetch={saved && saved.lists.length + saved.checks.length > 0 ? () => void fetchLists() : null}
+              />
             )}
             {area === 'bots' && (
               <div className="strix-cols">

@@ -239,7 +239,7 @@ Copyright (C) 2026 Tjorven Hüther. Strix ist freie Software unter der [GNU Affe
 <summary><b>Lizenzen und Marken Dritter</b></summary>
 
 - Die mitgelieferte Länder-Tabelle stammt von [DB-IP](https://db-ip.com) („IP to Country Lite“, CC BY 4.0). Neue Stände und die Tabelle der Netzbetreiber („IP to ASN Lite“) holt Strix selbst von dort.
-- Netze von VPN-Anbietern und Rechenzentren kommen von [X4BNet](https://github.com/X4BNet/lists_vpn) (MIT), Tor-Ausgänge vom [Tor-Projekt](https://check.torproject.org/).
+- Netze von VPN-Anbietern und Rechenzentren kommen von [X4BNet](https://github.com/X4BNet/lists_vpn) (MIT), Tor-Ausgänge vom [Tor-Projekt](https://check.torproject.org/), die Adressen von Suchmaschinen und iCloud Privat-Relay von ihren Betreibern.
 - Die Flaggen stammen aus [`flag-icons`](https://github.com/lipis/flag-icons) (MIT).
 - Die Zeichen von Hetzner und Cloudflare stammen aus [Simple Icons](https://simpleicons.org) (CC0).
 - HAProxy, Hetzner, Cloudflare, Infoblox, BIND, Claude und Anthropic sind Marken ihrer Inhaber. Strix steht mit keinem von ihnen in Verbindung.

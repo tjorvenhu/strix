@@ -16,6 +16,7 @@ import { addressInNetwork } from '../geoip/networks';
 import { listShieldHits } from './bans';
 import { deniedPathTest } from './lock-exceptions';
 import { parseLogOutput, type RequestEntry } from './log-view';
+import { needsBot } from './shield';
 import { summariseRejections, type RejectionContext, type RejectionSummary } from './rejections';
 
 /** Obergrenze an Arbeit: mehr Zeilen liest niemand, auch wenn 24 Stunden mehr hätten. */
@@ -109,7 +110,7 @@ export async function rejectionContext(): Promise<Settings> {
   const withDenied = services
     .filter((service) => service.deniedPaths.length > 0)
     .map(({ lockedDomains, bypassIps, deniedPaths }) => ({ lockedDomains, bypassIps, denied: deniedPathTest(deniedPaths) }));
-  const bot = (shield !== null && shield.bot !== 'targets') || services.some((service) => service.botCheck);
+  const bot = (shield !== null && needsBot(shield, false)) || services.some((service) => service.botCheck);
   const blocks = protection !== null && (protection.blockedIps.length > 0 || protection.blockedCountries.length > 0 || protection.rateLimit !== null);
   return {
     protection,

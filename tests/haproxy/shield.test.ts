@@ -47,6 +47,9 @@ describe('Schutzregeln in haproxy.cfg', () => {
     ['Verhalten', settings({ guard: { logins: 10, scans: 100, duration: '1h' } })],
     ['Verhalten, nur Anmeldungen', settings({ guard: { logins: 5, scans: null, duration: '24h' } })],
     ['Sperrlisten', settings({ lists: ['spamhaus', 'tor'] })],
+    ['VPN und Rechenzentren sperren', settings({ lists: ['spamhaus', 'vpn', 'hosting'] })],
+    ['Tor prüfen, VPN sperren', settings({ lists: ['vpn'], checks: ['tor'], difficulty: 'easy' })],
+    ['Herkunft prüfen, Bots bei Andrang', settings({ checks: ['tor', 'vpn', 'hosting'], bot: 'surge', surgeRate: 90 })],
     ['Bots bei Andrang', settings({ bot: 'surge', surgeRate: 350, difficulty: 'hard' })],
     ['Bots immer, mit Pfaden', settings({ bot: 'always', freePaths: ['/api/', '/hook'] })],
     ['Ausnahmen für Adressen', settings({ probes: 'block', freeIps: ['203.0.113.7', '10.0.0.0/8', '2001:db8::/32'] })],
@@ -119,6 +122,18 @@ describe('Schutzregeln in haproxy.cfg', () => {
     }
     expect(lines).toContain('http-request set-var(txn.strix_free) bool(true) if strix_shield_path !strix_shield_unclear');
     expect(lines).toContain('http-request set-var(txn.strix_bot_ok) bool(true) if { path_beg /api/sync/ } !strix_shield_unclear');
+  });
+
+  it('lässt bei VPN und Rechenzentren Bekannte, die Oberfläche und den Abgleich durch', () => {
+    const text = write(BASE, settings({ lists: ['tor', 'hosting'], checks: ['vpn'] }));
+    const at = (needle: string) => text.indexOf(needle);
+    expect(at('acl strix_known src -f /etc/haproxy/strix-shield/list-known.lst')).toBeGreaterThan(-1);
+    expect(at('set-var(txn.strix_home) bool(true) if { req.hdr(host),host_only -i strix.example.org }')).toBeGreaterThan(-1);
+    expect(text).toContain('http-request deny deny_status 403 if strix_origin !strix_shield_free !{ var(txn.strix_home) -m bool }');
+    expect(text).toContain('if strix_doubt !{ var(txn.strix_home) -m bool } !{ var(txn.strix_bot_ok) -m bool }');
+    // Tor sperrt ohne diese Ausnahmen, wie bisher.
+    expect(text).toContain('acl strix_listed src -f /etc/haproxy/strix-shield/list-tor.lst');
+    expect(write(BASE, settings({ lists: ['tor'] }))).not.toContain('strix_home');
   });
 
   it('lehnt einen freien Pfad mit Anführungszeichen ab', () => {
@@ -256,6 +271,12 @@ describe('Verhalten und Sperrlisten', () => {
 
   it('bringt die Auswahl der Listen in eine feste Reihenfolge', () => {
     expect(readShieldInput({ lists: ['tor', 'spamhaus', 'tor'] })?.lists).toEqual(['spamhaus', 'tor']);
+    // Eine Liste sperrt oder prüft: wer nur eines nennt, stellt um.
+    const checked = settings({ checks: ['tor', 'vpn'], lists: ['spamhaus'] });
+    expect(readShieldInput({ lists: ['spamhaus', 'vpn'] }, checked)).toMatchObject({ lists: ['spamhaus', 'vpn'], checks: ['tor'] });
+    expect(readShieldInput({ checks: ['tor'] }, settings({ lists: ['spamhaus', 'tor'] }))).toMatchObject({ lists: ['spamhaus'], checks: ['tor'] });
+    expect(validateShield(readShieldInput({ lists: ['vpn'], checks: ['vpn'] })!)).not.toBeNull();
+    expect(validateShield(readShieldInput({ checks: ['spamhaus'] })!)).not.toBeNull();
   });
 });
 

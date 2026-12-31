@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BLOCKLIST_SOURCES } from '@/lib/haproxy/blocklist-sources';
 import { blockEntry, blocklistContent, parseBlocklist, readBlocklistHead } from '@/lib/haproxy/blocklists';
 import { fetchBlocklist } from '@/lib/haproxy/blocklist-fetch';
-import { BLOCKLIST_IDS } from '@/lib/haproxy/shield';
+import { BLOCKLIST_IDS, shieldListFiles } from '@/lib/haproxy/shield';
+
+vi.mock('@/lib/settings', () => ({ getSettings: async () => ({ publicUrl: 'https://strix.example.org' }) }));
+vi.mock('@/lib/setup/address', () => ({ ownAddresses: async () => ['192.168.1.5', '192.0.2.7'] }));
 
 /** Eine kaputte oder gekaperte Liste darf niemanden aussperren, der nicht darauf gehört. */
 
@@ -30,9 +33,42 @@ describe('parseBlocklist', () => {
   });
 });
 
+describe('Adressen, die immer durchkommen', () => {
+  it('liest die Dateien von Google, Bing und Apple', () => {
+    const google = '{\n  "creationTime": "2026-12-01T10:00:00.0",\n  "prefixes": [{\n    "ipv6Prefix": "2001:db8:4801::/48"\n  }, {\n    "ipv4Prefix": "198.51.100.0/27"\n  }]\n}\n';
+    const apple = '203.0.113.0/31,DE,DE-BE,Berlin,\n2001:db8:a::/64,US,US-CA,Los Angeles,\n';
+    expect(parseBlocklist(google + apple)).toEqual(['2001:db8:4801::/48', '198.51.100.0/27', '203.0.113.0/31', '2001:db8:a::/64']);
+  });
+
+  it('holt sie, sobald VPN oder Rechenzentren an der Reihe sind, und nur dann', () => {
+    expect(shieldListFiles({ lists: ['spamhaus', 'tor'], checks: [] })).toEqual(['spamhaus', 'tor']);
+    expect(shieldListFiles({ lists: ['hosting'], checks: [] })).toEqual(['hosting', 'known']);
+    expect(shieldListFiles({ lists: ['spamhaus'], checks: ['tor'] })).toEqual(['spamhaus', 'tor', 'known']);
+  });
+
+  it('nimmt den eigenen Server dazu und hält einen Ausfall einer Suchmaschine aus', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bekannt-'));
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('duckduckgo')) return new Response('', { status: 404 });
+      if (url.includes('icloud')) return new Response(Array.from({ length: 1024 }, (_, i) => `23.0.${i >> 8}.${i & 255}/32,DE,DE-BE,Berlin,`).join('\n'));
+      return new Response(Array.from({ length: 100 }, (_, i) => `"ipv4Prefix": "${url.includes('google') ? 24 : url.includes('bing') ? 25 : 26}.0.${i}.0/24"`).join('\n'));
+    });
+    await fetchBlocklist('known', dir);
+    const lines = (await readFile(join(dir, 'list-known.lst'), 'utf8')).split('\n').filter((line) => line && !line.startsWith('#'));
+    // 1024 einzelne Adressen nebeneinander sind ein Netz. Die private des Servers steht nicht darin.
+    expect(lines).toHaveLength(302);
+    expect(lines).toContain('192.0.2.7');
+    expect(lines).toContain('23.0.0.0/22');
+    vi.stubGlobal('fetch', async (url: string) => new Response(url.includes('google') ? '' : '1.1.1.1', { status: url.includes('google') ? 503 : 200 }));
+    await expect(fetchBlocklist('known', dir)).rejects.toThrow('503');
+    vi.unstubAllGlobals();
+    await rm(dir, { recursive: true, force: true });
+  });
+});
+
 describe('die Datei', () => {
   it('nennt Stand und Zahl im Kopf', () => {
-    const text = blocklistContent(BLOCKLIST_SOURCES[0], ['198.51.100.7'], new Date('2026-12-22T10:00:00.000Z'));
+    const text = blocklistContent('https://example.org/', ['198.51.100.7'], new Date('2026-12-22T10:00:00.000Z'));
     expect(readBlocklistHead(text)).toEqual({ at: '2026-12-22T10:00:00.000Z', entries: 1 });
     expect(text.split('\n').filter((line) => line && !line.startsWith('#'))).toEqual(['198.51.100.7']);
   });

@@ -22,7 +22,7 @@ experimentell: ein Schalter nimmt es auf einmal weg (siehe „Experimentell").
 - `BOT_LINE` im Backend eines Ziels mit eigener Bot-Prüfung, `CALM_LINE` im Backend eines
   Ziels, dessen Fehler nicht zählen.
 - Die Dateien unter `/etc/haproxy/strix-shield/`: drei Listen mit Mustern, die Seite der
-  Bot-Prüfung und je eingeschalteter Sperrliste eine Datei `list-<id>.lst`.
+  Bot-Prüfung und je eingeschalteter Sperrliste eine Datei `list-<id>.lst` (`shieldListFiles`).
   `ensureShieldFiles` (`provision.ts`) schreibt Muster und Seite vor jeder Prüfung der Datei,
   wenn sie abweichen. Eine neue Fassung von Strix kommt so mit dem nächsten Vorgang an.
 
@@ -58,7 +58,7 @@ Sie ist nicht beliebig (`shieldLines`):
    welche gibt: sonst gälte jeder Block von vor dieser Zeile als von Hand geändert.
 2. **Alle Gründe, dann ein Vermerk, dann die Absagen.** Nach einer Absage liest HAProxy
    nicht weiter, der Grund käme nicht mehr ins Log. Es gibt ein Feld für alle Gründe
-   (`txn.strix_why`, im Log `{liste}`, `{muster}` oder `{sperre}`): jede eigene
+   (`txn.strix_why`, im Log `{liste}`, `{netz}`, `{muster}` oder `{sperre}`): jede eigene
    `capture`-Regel hinge der Logzeile ein weiteres an.
 3. **Zählen und Absage der Angriffsmuster.** Wer schon gesperrt ist, kommt nicht bis
    hierher. Seine Anfragen verlängern die Sperre also nicht.
@@ -161,6 +161,29 @@ Ziel, außer auf freien Pfaden und von freien Adressen. Die Quellen stehen in
 | `spamhaus` | Spamhaus DROP, IPv4 und IPv6 | 200 | gekaperte Netze, trifft kaum je einen Falschen |
 | `attackers` | blocklist.de | 1000 | Angreifer der letzten zwei Tage, darunter geteilte Anschlüsse |
 | `tor` | Ausgänge des Tor-Netzes | 100 | auch Menschen, die nur anonym bleiben wollen |
+| `vpn` | VPN-Anbieter (X4BNet) | 3000 | nur verbreitete Anbieter, kein Firmen-VPN |
+| `hosting` | Rechenzentren und Clouds (X4BNet) | 10000 | auch Webhooks, Überwachung und eigene Server |
+
+`tor`, `vpn` und `hosting` sagen nur, woher jemand kommt, nicht, dass er etwas will
+(`ORIGIN_LISTS`). Sie haben deshalb drei Stufen: aus, prüfen (`checks`: die Aufgabe der
+Bot-Prüfung, ein Browser löst sie von selbst) und sperren (`lists`). Eine Liste sperrt oder
+prüft, nie beides. Wer über die API nur eines der beiden Felder nennt, stellt um.
+
+**Wer bei `vpn`, `hosting` und jeder Prüfung immer durchkommt** (`txn.strix_home`):
+
+- **Suchmaschinen und iCloud Privat-Relay**, nach den Listen ihrer Betreiber
+  (`list-known.lst`). Nachgemessen im Dezember 2026: von Google und DuckDuckGo steht jedes
+  Netz auf der Liste der Rechenzentren, und jedes IPv4-Netz von iCloud Privat-Relay auf der
+  der VPN-Anbieter. Ohne die Ausnahme verlöre eine Website ihren Platz in der Suche und viele
+  Besucher mit iPhone oder Mac.
+- **Dieser Server selbst**: seine Schnittstellen und die Adressen, auf die die Domain von Strix
+  zeigt. Dienste rufen einander oft über ihre öffentliche Adresse auf, und die gehört einem
+  Rechenzentrum.
+- **Die Oberfläche von Strix** (`freeHost`) und `/api/sync/`: wer selbst über ein VPN
+  arbeitet, sperrt sich nicht aus, und Folgeknoten stehen meist in Rechenzentren.
+
+Die Seite zeigt zu jeder dieser Listen, wen sie in den letzten 24 Stunden getroffen hätte
+(`origins-read.ts`), und warnt, wenn die eigene Adresse daraufsteht.
 
 **Der Quelle wird nicht getraut** (`blocklists.ts`). Eine kaputte oder gekaperte Liste soll
 niemanden aussperren, der nicht darauf gehört:
@@ -228,7 +251,7 @@ Konfiguration nebeneinander klären. Dieselben Gründe stehen in der Statistik b
 Anfragen.
 
 - **Der Grund ist zusammengesetzt, nicht abgelesen.** HAProxy vermerkt ihn nur bei den
-  Schutzregeln (`{liste}`, `{muster}`, `{sperre}`). Alles andere ergibt sich aus dem Ende der
+  Schutzregeln (`{liste}`, `{netz}`, `{muster}`, `{sperre}`). Alles andere ergibt sich aus dem Ende der
   Sitzung (`P`: eine Regel lehnte ab, `L`: HAProxy antwortete selbst, `S`: das Ziel) und dem,
   was heute eingestellt ist. Wurde seither umgestellt, nennt die Zeile, was heute zutrifft.
 - **Was die Anwendung selbst ablehnte, ein ausgefallenes Ziel, eine unbekannte Domain und eine

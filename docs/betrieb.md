@@ -1443,7 +1443,8 @@ Let's Encrypt nur, wenn die Zone auch im Internet ausgeliefert wird.
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
 | `download.db-ip.com` | 443 | Strix (`lib/geoip/fetch.ts`) | Neue Tabellen der Länder und Netzbetreiber. Strix folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte Länder-Tabelle gilt weiter, der Netzbetreiber bleibt unbekannt |
-| `raw.githubusercontent.com` | 443 | Strix (`lib/geoip/network-kinds-store.ts`) | Netze von VPN-Anbietern und Rechenzentren (X4BNet), einmal am Tag. Derselbe Schalter wie die Länder-Tabelle | nein, ohne sie fehlen die Marken im Fenster einer Adresse |
+| `raw.githubusercontent.com` | 443 | Strix (`lib/geoip/network-kinds-store.ts`) | Netze von VPN-Anbietern und Rechenzentren (X4BNet), einmal am Tag. Derselbe Schalter wie die Länder-Tabelle | nur, wenn VPN oder Rechenzentren geprüft oder gesperrt werden |
+| `mask-api.icloud.com`, `developers.google.com`, `www.bing.com`, `search.developer.apple.com`, `duckduckgo.com` | 443 | Strix (`lib/geoip/network-sources.ts`) | Netze von iCloud Privat-Relay und der Suchmaschinen, einmal am Tag | wie die Zeile darüber: ohne Apple und Google ließen sich diese Listen nicht einschalten |
 | `www.spamhaus.org` | 443 | Strix (`lib/haproxy/blocklist-fetch.ts`) | Sperrliste „Spamhaus DROP“, einmal am Tag | nur mit dieser Liste |
 | `lists.blocklist.de` | 443 | Strix | Sperrliste „blocklist.de“ | nur mit dieser Liste |
 | `check.torproject.org` | 443 | Strix | Marke „Tor“ zu einer Adresse, dazu die Sperrliste „Tor-Ausgänge“ | nein, ohne sie fehlt die Marke |

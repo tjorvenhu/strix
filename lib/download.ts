@@ -1,9 +1,21 @@
 /** Eine öffentliche Liste holen. Nach außen geht die Anfrage nach einer Datei, nichts über diese Installation. */
 
 const TIMEOUT_MS = 30_000;
-const MAX_BYTES = 8 * 1024 * 1024;
+/** Die größte ist die von Apple mit 12 MB. */
+const MAX_BYTES = 32 * 1024 * 1024;
 
-export async function downloadList(url: string): Promise<string> {
+const running = new Map<string, Promise<string>>();
+
+/** Die Sperrlisten und die Auskunft zu einer Adresse holen manche Datei zur selben Zeit: dann nur einmal. */
+export function downloadList(url: string): Promise<string> {
+  const known = running.get(url);
+  if (known) return known;
+  const download = read(url).finally(() => running.delete(url));
+  running.set(url, download);
+  return download;
+}
+
+async function read(url: string): Promise<string> {
   const { host } = new URL(url);
   const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'Strix' } });
   if (!response.ok) throw new Error(`${host} antwortet mit ${response.status}.`);

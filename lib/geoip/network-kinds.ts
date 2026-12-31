@@ -1,17 +1,16 @@
 /**
- * Was für ein Netz hinter einer Adresse steht: Tor, ein VPN-Anbieter oder ein Rechenzentrum.
+ * Was für ein Netz hinter einer Adresse steht: eine Suchmaschine, iCloud Privat-Relay, Tor, ein
+ * VPN-Anbieter oder ein Rechenzentrum.
  *
- * Eine Auskunft im Fenster einer Adresse, keine Sperre: dafür gibt es die Sperrlisten
- * (`lib/haproxy/blocklists.ts`). Die Listen kennen die verbreiteten Anbieter und nicht jeden.
+ * Eine Auskunft, keine Sperre: dafür gibt es die Sperrlisten (`lib/haproxy/blocklists.ts`), die
+ * dieselben Quellen nehmen. Die Listen kennen die verbreiteten Anbieter und nicht jeden.
  * Ohne Treffer heißt es deshalb nichts, und nie „kein VPN“.
  *
  * Rein, nachgeschlagen wird im Prozess: keine Adresse verlässt den Server.
  */
 
 import { parseAddress } from './format';
-
-export const NETWORK_KINDS = ['tor', 'vpn', 'hosting'] as const;
-export type NetworkKind = (typeof NETWORK_KINDS)[number];
+import { NETWORK_KINDS, type NetworkKind } from './network-sources';
 
 /** Je Familie und Länge des Netzes seine Anfänge. Eine Adresse braucht so je Länge einen Blick. */
 type Networks = Record<4 | 6, Map<number, Set<bigint>>>;
@@ -43,11 +42,13 @@ function contains(networks: Networks | undefined, family: 4 | 6, key: bigint): b
 
 /**
  * Wozu eine Adresse gehört. VPN-Anbieter und Tor-Ausgänge stehen selbst in Rechenzentren:
- * „Rechenzentrum“ sagt dann nichts Neues und entfällt.
+ * „Rechenzentrum“ sagt dann nichts Neues und entfällt. Suchmaschinen und iCloud Privat-Relay
+ * stehen auch auf den Listen der übrigen, dort aber zu Unrecht: sie gelten allein.
  */
 export function networkKinds(table: KindTable, ip: string): NetworkKind[] {
   const parsed = parseAddress(ip);
   if (!parsed) return [];
   const found = NETWORK_KINDS.filter((kind) => contains(table[kind], parsed.family, parsed.key));
+  if (found[0] === 'search' || found[0] === 'relay') return [found[0]];
   return found.length > 1 ? found.filter((kind) => kind !== 'hosting') : found;
 }

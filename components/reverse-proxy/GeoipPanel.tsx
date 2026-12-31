@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { Globe, Upload, Loader2, ExternalLink, RotateCcw, Check, RefreshCw } from 'lucide-react';
+import { ExternalLink, ListTree, Loader2, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -12,27 +12,20 @@ import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
 import { SkeletonRows } from '@/components/Skeleton';
 import type { GeoipOverview } from '@/lib/geoip/fetch';
-import { formatDateTimeMedium, formatNumber, msgid, type Locale, type Translator } from '@/lib/i18n';
+import SwitchRow from '@/components/SwitchRow';
+import { NETWORK_KINDS, NETWORK_SOURCES, type NetworkKind } from '@/lib/geoip/network-sources';
+import { formatDateTimeMedium, formatNumber, MISSING, msgid, type Locale, type Translator } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 
 /**
- * Die Länder-Tabelle der Statistik und die der Netzbetreiber: ihr Stand, und dass Strix beide
- * selbst holt (`lib/geoip/fetch.ts`).
- *
- * Sie steht hier und nicht bei den Systemeinstellungen, weil sie genau eine Sache betrifft: woher
- * die Besucher in der Statistik kommen. Der Upload steht hinten, er ist für Server, die nicht
- * nach außen dürfen.
+ * Woraus Strix liest, woher ein Besucher kommt: die Tabellen der Länder und Netzbetreiber und die
+ * Listen der Netze (`lib/geoip/network-sources.ts`), mit Umfang, Stand und Quelle. Strix holt alle
+ * selbst. Der Upload steht hinten, er ist für Server, die nicht nach außen dürfen.
  *
  * Der Stand einer hochgeladenen Datei kommt aus ihrem Namen (`dbip-country-lite-2026-08.csv.gz`),
  * in der CSV steht er nicht. Das Hochladedatum zu nehmen wäre falsch: wer eine ein Jahr alte
  * Datei von heute hochlädt, hätte danach einen grünen Haken ohne Deckung.
  */
-
-const KIND_LISTS = [
-  { kind: 'vpn', label: msgid('VPN-Anbieter') },
-  { kind: 'hosting', label: msgid('Rechenzentren') },
-  { kind: 'tor', label: msgid('Tor-Ausgänge') },
-] as const;
 
 const ORIGIN_LABELS: Record<GeoipOverview['origin'], string> = {
   fetched: msgid('Von db-ip.com geholt'),
@@ -58,10 +51,24 @@ export default function GeoipPanel() {
   const { apiFetch } = useApp();
   const { notify } = useToast();
   const confirm = useConfirm();
-  const { t, plural, rich, locale } = useT();
+  const { t, plural, locale } = useT();
   const formatTime = (iso: string) => formatDateTimeMedium(locale, iso);
 
   const [status, setStatus] = useState<GeoipOverview | null>(null);
+
+  function countryState({ version, ageDays, stale }: GeoipOverview): string {
+    const age = ageDays === null ? null : plural(ageDays, { one: '{count} Tag alt', other: '{count} Tage alt' });
+    return [version ?? t('Unbekannt'), age, stale ? t('veraltet') : null].filter(Boolean).join(', ');
+  }
+
+  /** Woher diese Fassung stammt, und wer sie wann hochgeladen hat. */
+  function countryNote({ origin, uploadedAt, uploadedBy }: GeoipOverview): string {
+    const label = t(ORIGIN_LABELS[origin]);
+    if (!uploadedAt || (origin !== 'fetched' && origin !== 'uploaded')) return label;
+    return uploadedBy
+      ? t('{label}, {time} von {user}', { label, time: formatTime(uploadedAt), user: uploadedBy })
+      : t('{label}, {time}', { label, time: formatTime(uploadedAt) });
+  }
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<'refresh' | 'switch' | 'upload' | 'reset' | null>(null);
   /** Nur die Prüfung des Dateinamens vor dem Senden. Was der Server antwortet, ist eine Meldung. */
@@ -226,6 +233,43 @@ export default function GeoipPanel() {
     }
   }
 
+  const kindRow = (kind: NetworkKind) => {
+    const { label, text, credit, homepage } = NETWORK_SOURCES[kind];
+    const list = status?.kinds.lists[kind];
+    return {
+      name: t(label),
+      text: t(text),
+      size: list ? t('{count} Netze', { count: formatNumber(locale, list.count) }) : MISSING,
+      state: list ? formatTime(list.at) : t('Noch keine Liste'),
+      note: null,
+      source: credit,
+      href: homepage,
+    };
+  };
+  // Der Wortlaut „IP Geolocation by DB-IP“ ist durch die Lizenz vorgegeben.
+  const dbip = { source: 'IP Geolocation by DB-IP, CC BY 4.0', href: 'https://db-ip.com' };
+  const rows = status
+    ? [
+        {
+          name: t('Länder'),
+          text: t('Für die Statistik und die Ländersperre.'),
+          size: status.v4Count === null || status.v6Count === null ? t('Unbekannt') : ranges(locale, t, status.v4Count, status.v6Count),
+          state: countryState(status),
+          note: countryNote(status),
+          ...dbip,
+        },
+        {
+          name: t('Netzbetreiber'),
+          text: t('Wem das Netz einer Adresse gehört.'),
+          size: status.operators ? formatNumber(locale, status.operators.count) : MISSING,
+          state: status.operators?.version ?? t('Noch keine Tabelle'),
+          note: null,
+          ...dbip,
+        },
+        ...NETWORK_KINDS.map(kindRow),
+      ]
+    : [];
+
   const overridden = status?.origin === 'fetched' || status?.origin === 'uploaded';
 
   return (
@@ -233,11 +277,11 @@ export default function GeoipPanel() {
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <Globe size={17} />
-            {t('Herkunft von Adressen')}
+            <ListTree size={17} />
+            {t('Listen und Tabellen')}
             <InfoHint
               text={t(
-                'Daraus macht die Statistik aus einer Adresse ein Land, den Betreiber ihres Netzes und ob sie zu Tor, einem VPN-Anbieter oder einem Rechenzentrum gehört. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.'
+                'Daraus liest Strix zu einer Adresse das Land, den Betreiber ihres Netzes und ob dahinter ein VPN, Tor, ein Rechenzentrum oder eine Suchmaschine steht. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.'
               )}
             />
           </h2>
@@ -294,119 +338,61 @@ export default function GeoipPanel() {
             </div>
           )}
 
-          <dl className="detail-grid">
-            <div>
-              <dt>{t('Stand')}</dt>
-              <dd>{status.version ?? t('Unbekannt')}</dd>
-            </div>
-            <div>
-              <dt>{t('Herkunft')}</dt>
-              <dd>{t(ORIGIN_LABELS[status.origin])}</dd>
-            </div>
-            <div>
-              <dt>{t('Alter')}</dt>
-              <dd>
-                {status.ageDays === null ? (
-                  t('Unbekannt')
-                ) : status.stale ? (
-                  <span style={{ color: 'var(--warning)' }}>
-                    {plural(status.ageDays, { one: '{count} Tag, veraltet', other: '{count} Tage, veraltet' })}
-                  </span>
-                ) : (
-                  <span
-                    style={{
-                      color: 'var(--success)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    <Check size={13} /> {plural(status.ageDays, { one: '{count} Tag', other: '{count} Tage' })}
-                  </span>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>{t('Bereiche')}</dt>
-              <dd>
-                {status.v4Count === null || status.v6Count === null
-                  ? t('Unbekannt')
-                  : ranges(locale, t, status.v4Count, status.v6Count)}
-              </dd>
-            </div>
-            <div>
-              <dt>{t('Netzbetreiber')}</dt>
-              <dd>
-                {status.operators
-                  ? t('{count}, Stand {version}', {
-                      count: formatNumber(locale, status.operators.count),
-                      version: status.operators.version,
-                    })
-                  : t('Noch keine Tabelle')}
-              </dd>
-            </div>
-            {KIND_LISTS.map(({ kind, label }) => {
-              const list = status.kinds.lists[kind];
-              return (
-                <div key={kind}>
-                  <dt>{t(label)}</dt>
-                  <dd>
-                    {list
-                      ? t('{count} Netze, geholt {time}', { count: formatNumber(locale, list.count), time: formatTime(list.at) })
-                      : t('Noch keine Liste')}
-                  </dd>
-                </div>
-              );
-            })}
-            <div>
-              <dt>{t('Letzter Versuch')}</dt>
-              <dd>
-                {status.lastAttemptAt === null
-                  ? t('Noch keiner')
-                  : status.lastAttemptError
-                    ? t('{time}, gescheitert', { time: formatTime(status.lastAttemptAt) })
-                    : t('{time}, ohne Fehler', { time: formatTime(status.lastAttemptAt) })}
-              </dd>
-            </div>
-            {overridden && status.uploadedAt && (
-              <div>
-                <dt>{t(status.origin === 'fetched' ? 'Geholt' : 'Hochgeladen')}</dt>
-                <dd>
-                  {status.uploadedBy
-                    ? t('{time} von {user}', { time: formatTime(status.uploadedAt), user: status.uploadedBy })
-                    : status.origin === 'fetched'
-                      ? t('{time}, selbsttätig', { time: formatTime(status.uploadedAt) })
-                      : formatTime(status.uploadedAt)}
-                </dd>
-              </div>
-            )}
-          </dl>
+          <div className="table-wrap">
+            <table className="table table-cards">
+              <thead>
+                <tr>
+                  <th>{t('Liste')}</th>
+                  <th>{t('Umfang')}</th>
+                  <th>{t('Stand')}</th>
+                  <th>{t('Quelle')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.name}>
+                    <td data-label="primary">
+                      <strong>{row.name}</strong>
+                      <div className="detail-sub">{row.text}</div>
+                    </td>
+                    <td data-label={t('Umfang')}>{row.size}</td>
+                    <td data-label={t('Stand')}>
+                      {row.state}
+                      {row.note && <div className="detail-sub">{row.note}</div>}
+                    </td>
+                    <td data-label={t('Quelle')}>
+                      <a href={row.href} target="_blank" rel="noopener noreferrer">
+                        {row.source}
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <div className="detail-block">
-            <label className="form-subsection" style={{ cursor: 'pointer' }}>
-              <div className="form-subsection-head">
-                <div>
-                  <div className="form-section-title">
-                    {t('Selbsttätig erneuern')}
-                    <InfoHint
-                      text={t(
-                        'Die Tabellen für Länder und Netzbetreiber stellt DB-IP am Monatsanfang ein. Die Listen für VPN und Rechenzentren (X4BNet, von GitHub) und für Tor (torproject.org) holt Strix jeden Tag. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt alles auf seinem Stand, bis es von Hand erneuert wird.'
-                      )}
-                    />
-                  </div>
-                  <div className="form-section-sub">{t('Tabellen holt Strix einmal im Monat, Netzlisten einmal am Tag.')}</div>
-                </div>
-                <span className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={status.autoRefresh}
-                    disabled={busy !== null}
-                    onChange={(event) => void setAutoRefresh(event.target.checked)}
+            <SwitchRow
+              label={
+                <>
+                  {t('Selbsttätig erneuern')}
+                  <InfoHint
+                    text={t(
+                      'Die Tabellen für Länder und Netzbetreiber stellt DB-IP am Monatsanfang ein. Die Netzlisten holt Strix jeden Tag von den Quellen in der Tabelle. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt alles auf seinem Stand, bis es von Hand erneuert wird.'
+                    )}
                   />
-                  <span className="toggle-slider" />
-                </span>
-              </div>
-            </label>
+                </>
+              }
+              hint={
+                <>
+                  {t('Tabellen holt Strix einmal im Monat, Netzlisten einmal am Tag.')}
+                  {status.lastAttemptAt && ` ${t('Zuletzt versucht: {time}.', { time: formatTime(status.lastAttemptAt) })}`}
+                </>
+              }
+              checked={status.autoRefresh}
+              disabled={busy !== null}
+              onChange={(next) => void setAutoRefresh(next)}
+            />
           </div>
 
           <div className="detail-block">
@@ -463,21 +449,6 @@ export default function GeoipPanel() {
             </div>
           </div>
 
-          <p className="form-hint" style={{ marginTop: 16 }}>
-            {rich('Länder und Netzbetreiber: {link}, Lizenz CC BY 4.0. VPN und Rechenzentren: {x4b}, Lizenz MIT.', {
-              x4b: (
-                <a href="https://github.com/X4BNet/lists_vpn" target="_blank" rel="noopener noreferrer">
-                  {'X4BNet lists_vpn'}
-                </a>
-              ),
-              link: (
-                // Der Wortlaut der Namensnennung ist durch die Lizenz vorgegeben.
-                <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">
-                  {'IP Geolocation by DB-IP'}
-                </a>
-              ),
-            })}
-          </p>
         </>
       )}
     </div>

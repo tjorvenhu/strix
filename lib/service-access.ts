@@ -74,6 +74,7 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/internal/haproxy/error-pages': { GET: read('system'), POST: write('system') },
   '/api/internal/haproxy/log': { GET: read('system') },
   '/api/internal/haproxy/rejections': { GET: read('system') },
+  '/api/internal/haproxy/origins': { GET: read('system') },
   '/api/internal/haproxy/stats': { GET: read('system') },
 
   '/api/internal/audit': { GET: read('system') },

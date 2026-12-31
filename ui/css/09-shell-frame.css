@@ -11,6 +11,10 @@
   outline-offset: 2px;
 }
 
+/* Der Rahmen folgt den Ecken des Elements, und ein Link im Text hat keine: eckig soll er nie sein.
+ * Ohne Gewicht (`:where`), damit jede eigene Rundung gilt. */
+:where(a, button, summary, [tabindex], [role='button']):where(:focus-visible) { border-radius: var(--radius-sm); }
+
 .app-shell {
   display: grid;
   grid-template-areas: "top top" "side main";

@@ -11,10 +11,9 @@
  */
 
 import { BlockList, isIP, isIPv4 } from 'node:net';
-import type { BlocklistSource } from './blocklist-sources';
 
-/** Größer wird keine Datei: blocklist.de hat rund 30 000 Zeilen. */
-const MAX_ENTRIES = 200_000;
+/** Größer wird keine Datei: die von Apple hat rund 290 000 Zeilen. */
+const MAX_ENTRIES = 500_000;
 
 /** Netze, die nie von außen kommen dürfen oder nie eine einzelne Gegenstelle sind. */
 const PRIVATE_V4 = [
@@ -41,24 +40,33 @@ export function blockEntry(raw: string): string | null {
   const bits = Number(prefix);
   // Kleiner als /8 oder /19 hieße: ein ganzer Kontinent.
   if (family === 4 ? bits < 8 || bits > 32 : bits < 19 || bits > 128) return null;
-  // Auch umgekehrt: `192.0.0.0/8` ist selbst kein privates Netz, enthält aber eines.
-  const net = new BlockList();
-  net.addSubnet(address, bits, family === 4 ? 'ipv4' : 'ipv6');
-  if (family === 4 && PRIVATE_V4.some(([start]) => net.check(start))) return null;
+  // Auch umgekehrt: `192.0.0.0/8` ist selbst kein privates Netz, enthält aber eines. Ab /16 trifft das nicht mehr zu.
+  if (family === 4 && bits < 16) {
+    const net = new BlockList();
+    net.addSubnet(address, bits, 'ipv4');
+    if (PRIVATE_V4.some(([start]) => net.check(start))) return null;
+  }
   return `${address}/${bits}`;
 }
 
-/** Eine Zeile je Eintrag, als Text oder als JSON mit `cidr` (Spamhaus). */
+const PREFIX_LINE = /"ipv[46]Prefix":\s*"([^"]+)"/;
+
+/** Eine Zeile je Eintrag: als Text, als CSV (Apple), als JSON mit `cidr` (Spamhaus) oder mit `ipv4Prefix` (Google, Bing). */
 export function parseBlocklist(body: string): string[] {
   const found = new Set<string>();
   for (const line of body.split('\n')) {
-    let value = line.replace(/[#;].*$/, '').trim();
-    if (value.startsWith('{')) {
+    let value = line.trim();
+    const prefix = PREFIX_LINE.exec(value);
+    if (prefix) {
+      value = prefix[1];
+    } else if (value.startsWith('{')) {
       try {
         value = String((JSON.parse(value) as { cidr?: unknown }).cidr ?? '');
       } catch {
         continue;
       }
+    } else {
+      value = value.replace(/[#;,].*$/, '').trim();
     }
     const entry = value ? blockEntry(value) : null;
     if (entry) found.add(entry);
@@ -68,8 +76,8 @@ export function parseBlocklist(body: string): string[] {
 }
 
 /** Der Kopf nennt Stand und Zahl: so weiß die Oberfläche beides, ohne sie anderswo zu führen. */
-export function blocklistContent(source: BlocklistSource, entries: readonly string[], at: Date): string {
-  return `# Von Strix geschrieben. Quelle: ${source.homepage}\n# Stand: ${at.toISOString()}, Einträge: ${entries.length}\n${entries.join('\n')}\n`;
+export function blocklistContent(homepage: string, entries: readonly string[], at: Date): string {
+  return `# Von Strix geschrieben. Quelle: ${homepage}\n# Stand: ${at.toISOString()}, Einträge: ${entries.length}\n${entries.join('\n')}\n`;
 }
 
 export function readBlocklistHead(text: string): { at: string; entries: number } | null {

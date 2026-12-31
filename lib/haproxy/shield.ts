@@ -74,11 +74,26 @@ const BAN_DURATIONS = ['10m', '1h', '24h'] as const;
 export type BanDuration = (typeof BAN_DURATIONS)[number];
 
 /** Öffentliche Sperrlisten, die Strix täglich holt (`blocklists.ts`). */
-export const BLOCKLIST_IDS = ['spamhaus', 'attackers', 'tor'] as const;
+export const BLOCKLIST_IDS = ['spamhaus', 'attackers', 'tor', 'vpn', 'hosting'] as const;
 export type BlocklistId = (typeof BLOCKLIST_IDS)[number];
 
-export function blocklistFile(id: BlocklistId): string {
+/** Sagt nur, woher jemand kommt, nicht, dass er etwas will: hier geht auch die Bot-Prüfung statt der Sperre. */
+export const ORIGIN_LISTS = ['tor', 'vpn', 'hosting'] as const satisfies readonly BlocklistId[];
+export type OriginList = (typeof ORIGIN_LISTS)[number];
+/** Darauf stehen auch Suchmaschinen, iCloud Privat-Relay und eigene Server (`KNOWN_FILE`). */
+const BROAD_LISTS: readonly BlocklistId[] = ['vpn', 'hosting'];
+
+/** Eine Datei mit Netzen in `SHIELD_DIR`. `known`: wer trotz `vpn`, `hosting` und Prüfung immer durchkommt. */
+export type ListFileId = BlocklistId | 'known';
+
+export function blocklistFile(id: ListFileId): string {
   return `${SHIELD_DIR}/list-${id}.lst`;
+}
+
+/** Welche Dateien die Regeln brauchen. */
+export function shieldListFiles({ lists, checks }: Pick<ShieldSettings, 'lists' | 'checks'>): ListFileId[] {
+  const broad = checks.length > 0 || lists.some((id) => BROAD_LISTS.includes(id));
+  return [...lists, ...checks, ...(broad ? (['known'] as const) : [])];
 }
 
 /** Wer sich so verhält, ist für `duration` gesperrt. `null`: danach wird nicht gesehen. */
@@ -95,7 +110,10 @@ export interface ShieldSettings {
   /** Nach so vielen Treffern ist die Adresse gesperrt. Nur mit `probes: 'block'`. */
   ban: { hits: number; duration: BanDuration } | null;
   guard: GuardSettings | null;
+  /** Wer darauf steht, bekommt 403. */
   lists: BlocklistId[];
+  /** Wer darauf steht, löst erst die Aufgabe der Bot-Prüfung. */
+  checks: OriginList[];
   bot: BotMode;
   /** Anfragen je Sekunde über alle Ziele, ab denen `surge` jeden prüft. */
   surgeRate: number;
@@ -122,6 +140,7 @@ export const DEFAULT_SHIELD: ShieldSettings = {
   ban: null,
   guard: null,
   lists: [],
+  checks: [],
   bot: 'targets',
   surgeRate: 200,
   difficulty: 'normal',
@@ -156,8 +175,9 @@ export function usesBotLine(text: string): boolean {
   return text.split('\n').some((line) => clean(line) === BOT_LINE);
 }
 
-function needsBot(state: ShieldState, targets: boolean): boolean {
-  return state.bot !== 'targets' || targets;
+/** Ob HAProxy für irgendjemanden Aufgaben rechnet. `targets`: ein Ziel verlangt es selbst. */
+export function needsBot(state: Pick<ShieldSettings, 'bot' | 'checks'>, targets: boolean): boolean {
+  return state.bot !== 'targets' || state.checks.length > 0 || targets;
 }
 
 /** Eine Fassung des Blocks bis 0.13.1: freie Pfade galten ungeprüft. */
@@ -204,8 +224,28 @@ export function shieldLines(state: ShieldState, targets: boolean, former: Former
   const reasons: string[] = [];
   const denials: string[] = [];
 
-  if (lists.length > 0) {
-    for (const id of lists) reasons.push(`acl strix_listed src -f ${blocklistFile(id)}`);
+  const broad = lists.filter((id) => BROAD_LISTS.includes(id));
+  const strict = lists.filter((id) => !BROAD_LISTS.includes(id));
+  if (broad.length > 0 || state.checks.length > 0) {
+    // Wer hier gemeint ist, ist nur verdächtig, weil er von einem Server kommt. Suchmaschinen, die
+    // eigenen Server, die Oberfläche von Strix und der Abgleich zwischen Knoten tun das auch.
+    out.push(
+      `acl strix_known src -f ${blocklistFile('known')}`,
+      'http-request set-var(txn.strix_home) bool(true) if strix_known',
+      ...(state.freeHost
+        ? [`http-request set-var(txn.strix_home) bool(true) if { req.hdr(host),host_only -i ${state.freeHost} }`]
+        : []),
+      'http-request set-var(txn.strix_home) bool(true) if { path_beg /api/sync/ } !strix_shield_unclear'
+    );
+  }
+  if (broad.length > 0) {
+    for (const id of broad) reasons.push(`acl strix_origin src -f ${blocklistFile(id)}`);
+    const from = 'if strix_origin !strix_shield_free !{ var(txn.strix_home) -m bool }';
+    reasons.push(`http-request set-var(txn.strix_why) str(netz) ${from}`);
+    denials.push(`http-request deny deny_status 403 ${from}`);
+  }
+  if (strict.length > 0) {
+    for (const id of strict) reasons.push(`acl strix_listed src -f ${blocklistFile(id)}`);
     const listed = `if strix_listed !strix_shield_free${unlessAdmin}`;
     reasons.push(`http-request set-var(txn.strix_why) str(liste) ${listed}`);
     denials.push(`http-request deny deny_status 403 ${listed}`);
@@ -291,6 +331,12 @@ export function shieldLines(state: ShieldState, targets: boolean, former: Former
       `http-request set-var(txn.strix_bot_proof) ${task('strix_bot_seen')},concat(.,txn.strix_bot_nonce),sha2(256),hex,lower`,
       `http-request set-var(txn.strix_bot_ok) bool(true) if { var(txn.strix_bot_age) -m int 0 1 } { var(txn.strix_bot_proof) -m beg ${BOT_DIFFICULTY[state.difficulty]} }`
     );
+    if (state.checks.length > 0) {
+      out.push(
+        ...state.checks.map((id) => `acl strix_doubt src -f ${blocklistFile(id)}`),
+        BOT_LINE.replace(' unless { var(txn.strix_bot_ok) -m bool }', ' if strix_doubt !{ var(txn.strix_home) -m bool } !{ var(txn.strix_bot_ok) -m bool }')
+      );
+    }
     if (state.bot !== 'targets') {
       const surge = state.bot === 'surge' ? ` { fe_req_rate gt ${state.surgeRate} }` : '';
       out.push(BOT_LINE.replace(' unless { var(txn.strix_bot_ok) -m bool }', ` if${surge} !{ var(txn.strix_bot_ok) -m bool }`));
@@ -361,7 +407,7 @@ export function guessShield(text: string): ShieldState {
   const range = shieldBlockRange(lines);
   const body = range ? lines.slice(range.start + 1, range.end).map(clean) : [];
 
-  const state: ShieldState = { ...DEFAULT_SHIELD, freePaths: [], freeIps: [], lists: [], botKey: null, freeHost: null };
+  const state: ShieldState = { ...DEFAULT_SHIELD, freePaths: [], freeIps: [], lists: [], checks: [], botKey: null, freeHost: null };
   const has = (needle: string) => body.some((line) => line.includes(needle));
   const find = (pattern: RegExp) => body.map((line) => pattern.exec(line)).find(Boolean) ?? null;
 
@@ -373,7 +419,10 @@ export function guessShield(text: string): ShieldState {
     const hits = find(/^acl strix_banned .* ge (\d+)$/);
     if (hits) state.ban = { hits: Number(hits[1]), duration: tableExpire(lines, BANS_MARKER) };
   }
-  state.lists = BLOCKLIST_IDS.filter((id) => has(`acl strix_listed src -f ${blocklistFile(id)}`));
+  state.lists = BLOCKLIST_IDS.filter((id) =>
+    has(`acl ${BROAD_LISTS.includes(id) ? 'strix_origin' : 'strix_listed'} src -f ${blocklistFile(id)}`)
+  );
+  state.checks = ORIGIN_LISTS.filter((id) => has(`acl strix_doubt src -f ${blocklistFile(id)}`));
   const logins = find(/^acl strix_over src,table_gpc0_rate\(\w+\) ge (\d+)$/);
   const scans = find(/^acl strix_over src,table_gpc1_rate\(\w+\) ge (\d+)$/);
   if (logins || scans) {
@@ -525,6 +574,10 @@ export function validateShield(settings: ShieldSettings): Message | null {
   for (const id of settings.lists) {
     if (!BLOCKLIST_IDS.includes(id)) return msg('Diese Sperrliste kennt Strix nicht: {id}.', { id });
   }
+  for (const id of settings.checks) {
+    if (!ORIGIN_LISTS.includes(id)) return msg('Prüfen statt sperren geht nur bei {lists}, nicht bei {id}.', { lists: ORIGIN_LISTS.join(', '), id });
+    if (settings.lists.includes(id)) return msg('Die Liste {id} kann entweder sperren oder prüfen, nicht beides.', { id });
+  }
   const { surgeRate } = settings;
   if (!Number.isInteger(surgeRate) || surgeRate < SURGE_RATE.min || surgeRate > SURGE_RATE.max) {
     return msg('Der Schwellwert braucht eine ganze Zahl von {min} bis {max} Anfragen pro Sekunde.', { ...SURGE_RATE });
@@ -556,10 +609,10 @@ export function validateShield(settings: ShieldSettings): Message | null {
 }
 
 /** Unbekanntes bleibt am Ende stehen: die Prüfung nennt es beim Namen. */
-function orderedLists(given: string[]): BlocklistId[] {
-  const known = BLOCKLIST_IDS.filter((id) => given.includes(id));
-  const unknown = given.filter((id) => !(BLOCKLIST_IDS as readonly string[]).includes(id));
-  return [...known, ...(unknown as BlocklistId[])];
+function orderedLists<T extends string>(ids: readonly T[], given: string[]): T[] {
+  const known = ids.filter((id) => given.includes(id));
+  const unknown = given.filter((id) => !(ids as readonly string[]).includes(id));
+  return [...known, ...(unknown as T[])];
 }
 
 /** Eine Liste ganz ersetzen oder nur ergänzen. Was schon dasteht, kommt kein zweites Mal dazu. */
@@ -578,6 +631,9 @@ export function readShieldInput(value: unknown, current: ShieldSettings = DEFAUL
   const guard = 'guard' in raw ? raw.guard : current.guard;
   const rawGuard = guard && typeof guard === 'object' ? (guard as Record<string, unknown>) : null;
   const count = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+  // In fester Reihenfolge und ohne Doppelte, damit dieselbe Auswahl dieselben Zeilen ergibt.
+  const lists = Array.isArray(raw.lists) ? orderedLists(BLOCKLIST_IDS, raw.lists.map(String)) : null;
+  const checks = Array.isArray(raw.checks) ? orderedLists(ORIGIN_LISTS, raw.checks.map(String)) : null;
   return {
     probes: String(raw.probes ?? current.probes) as ProbeMode,
     ban: rawBan ? { hits: Number(rawBan.hits), duration: String(rawBan.duration) as BanDuration } : null,
@@ -588,8 +644,9 @@ export function readShieldInput(value: unknown, current: ShieldSettings = DEFAUL
           duration: String(rawGuard.duration ?? GUARD_DEFAULT.duration) as BanDuration,
         }
       : null,
-    // In fester Reihenfolge und ohne Doppelte, damit dieselbe Auswahl dieselben Zeilen ergibt.
-    lists: Array.isArray(raw.lists) ? orderedLists(raw.lists.map(String)) : current.lists,
+    // Wer nur eines nennt, stellt um: eine Liste, die ab jetzt sperrt, prüft nicht mehr, und umgekehrt.
+    lists: lists ?? current.lists.filter((id) => !(checks as readonly string[] | null)?.includes(id)),
+    checks: checks ?? current.checks.filter((id) => !lists?.includes(id)),
     bot: String(raw.bot ?? current.bot) as BotMode,
     surgeRate: Number(raw.surgeRate ?? current.surgeRate),
     difficulty: String(raw.difficulty ?? current.difficulty) as BotDifficulty,

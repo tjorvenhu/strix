@@ -1,6 +1,7 @@
 /** Die öffentlichen Sperrlisten, die zur Wahl stehen. Rein, auch für den Browser. */
 
 import { msgid } from '../i18n/translate';
+import { NETWORK_SOURCES } from '../geoip/network-sources';
 import type { BlocklistId } from './shield';
 
 export interface BlocklistSource {
@@ -31,12 +32,7 @@ export const BLOCKLIST_SOURCES: readonly BlocklistSource[] = [
     urls: ['https://lists.blocklist.de/lists/all.txt'],
     min: 1000,
   },
-  {
-    id: 'tor',
-    label: msgid('Tor-Ausgänge'),
-    text: msgid('Wer über das Tor-Netz kommt. Darunter sind auch Menschen, die nur anonym bleiben wollen.'),
-    homepage: 'https://check.torproject.org/',
-    urls: ['https://check.torproject.org/torbulkexitlist'],
-    min: 100,
-  },
+  { id: 'tor', ...NETWORK_SOURCES.tor },
+  { id: 'vpn', ...NETWORK_SOURCES.vpn },
+  { id: 'hosting', ...NETWORK_SOURCES.hosting },
 ];

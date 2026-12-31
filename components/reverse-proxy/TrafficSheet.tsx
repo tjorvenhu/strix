@@ -18,7 +18,7 @@ import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
 import { countryName } from '@/lib/country-flags';
 import { NO_COUNTRY, readTimeFilter, timeFilter } from '@/lib/haproxy/access-log';
-import type { NetworkKind } from '@/lib/geoip/network-kinds';
+import type { NetworkKind } from '@/lib/geoip/network-sources';
 import { REJECTION_LABELS } from '@/lib/haproxy/rejections';
 import {
   filterOf,
@@ -459,6 +459,8 @@ function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null })
 
 /** Aus öffentlichen Listen: ohne Marke heißt es nicht, dass jemand kein VPN benutzt. */
 const KIND_LABELS: Record<NetworkKind, { label: string; text: string }> = {
+  search: { label: msgid('Suchmaschine'), text: msgid('An der eigenen Adresse erkannt, nicht am Namen des Browsers') },
+  relay: { label: 'iCloud Privat-Relay', text: msgid('Ein Mensch mit iPhone oder Mac, dessen Adresse Apple verbirgt') },
   tor: { label: 'Tor', text: msgid('Ausgang des Tor-Netzes') },
   vpn: { label: 'VPN', text: msgid('Netz eines bekannten VPN-Anbieters') },
   hosting: { label: msgid('Rechenzentrum'), text: msgid('Ein Server oder Cloud-Dienst, kein privater Anschluss') },

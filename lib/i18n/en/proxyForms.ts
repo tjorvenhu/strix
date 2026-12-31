@@ -293,18 +293,10 @@ export const proxyForms: Dictionary = {
   'Es gilt die Zeit aus der Grundkonfiguration.': 'The time from the base configuration applies.',
 
   // Länder-Tabelle (`GeoipPanel.tsx`)
-  'Herkunft von Adressen': 'Origin of addresses',
-  'Daraus macht die Statistik aus einer Adresse ein Land, den Betreiber ihres Netzes und ob sie zu Tor, einem VPN-Anbieter oder einem Rechenzentrum gehört. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.':
-    'From this, the statistics derive an address\'s country, the operator of its network and whether it belongs to Tor, a VPN provider or a data center. The lookup happens in Strix itself: no visitor address is sent to an external service.',
-  'Die Tabellen für Länder und Netzbetreiber stellt DB-IP am Monatsanfang ein. Die Listen für VPN und Rechenzentren (X4BNet, von GitHub) und für Tor (torproject.org) holt Strix jeden Tag. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt alles auf seinem Stand, bis es von Hand erneuert wird.':
-    'DB-IP publishes the tables of countries and network operators at the beginning of the month. Strix fetches the lists for VPN and data centers (X4BNet, from GitHub) and for Tor (torproject.org) every day. Visitor addresses do not leave the server. When turned off, everything stays as it is until renewed manually.',
   'Tabellen holt Strix einmal im Monat, Netzlisten einmal am Tag.':
     'Strix downloads the tables once a month and the network lists once a day.',
-  'Länder und Netzbetreiber: {link}, Lizenz CC BY 4.0. VPN und Rechenzentren: {x4b}, Lizenz MIT.':
-    'Countries and network operators: {link}, license CC BY 4.0. VPN and data centers: {x4b}, license MIT.',
   'VPN-Anbieter': 'VPN providers',
   'Rechenzentren': 'Data centers',
-  '{count} Netze, geholt {time}': '{count} networks, fetched {time}',
   'Noch keine Liste': 'No list yet',
   'Nicht alle Netzlisten kamen an.': 'Not all network lists arrived.',
   'Bis zum nächsten Versuch gelten die vorigen.': 'The previous ones apply until the next attempt.',
@@ -318,7 +310,6 @@ export const proxyForms: Dictionary = {
   'Betreiber-Tabelle auf Stand {version}.': 'Operator table at version {version}.',
   'Länder-Tabelle auf Stand {version}.': 'Country table at version {version}.',
   'Netzbetreiber': 'Network operators',
-  '{count}, Stand {version}': '{count}, version {version}',
   'Noch keine Tabelle': 'No table yet',
   'Der Datensatz „IP to Country Lite“ oder „IP to ASN Lite“ von DB-IP, monatlich und kostenlos. Welcher es ist, erkennt Strix. Die Datei wird genommen, wie sie kommt: gepackt (.csv.gz) oder ausgepackt. Der Monat muss im Dateinamen stehen, nur dort ist der Stand vermerkt.':
     'The “IP to Country Lite” or “IP to ASN Lite” dataset from DB-IP, monthly and free. Strix recognizes which one it is. The file is accepted as it comes: packed (.csv.gz) or unpacked. The month must be in the file name, it is the only place that states the version.',
@@ -354,18 +345,8 @@ export const proxyForms: Dictionary = {
     'Address ranges are reassigned all the time, so the countries in the statistics become less accurate over time.',
   'Stand': 'Version',
   'Herkunft': 'Source',
-  'Alter': 'Age',
-  '{count} Tag, veraltet': '{count} day, outdated',
-  '{count} Tage, veraltet': '{count} days, outdated',
-  'Bereiche': 'Ranges',
-  'Letzter Versuch': 'Last attempt',
   'Noch keiner': 'None yet',
-  '{time}, gescheitert': '{time}, failed',
-  '{time}, ohne Fehler': '{time}, no errors',
-  'Geholt': 'Fetched',
   'Hochgeladen': 'Uploaded',
-  '{time} von {user}': '{time} by {user}',
-  '{time}, selbsttätig': '{time}, automatically',
   'Selbsttätig erneuern': 'Renew automatically',
   'Von Hand hochladen': 'Upload manually',
   'Für Server ohne Zugang nach außen.': 'For servers without outbound access.',

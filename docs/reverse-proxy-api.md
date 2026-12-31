@@ -698,7 +698,8 @@ type Settings = {
       scans: number | null;     // 404 in einer Minute, 10 bis 10000
       duration: '10m' | '1h' | '24h';
     } | null;
-    lists: ('spamhaus' | 'attackers' | 'tor')[];   // öffentliche Sperrlisten
+    lists: ('spamhaus' | 'attackers' | 'tor' | 'vpn' | 'hosting')[];   // öffentliche Sperrlisten
+    checks: ('tor' | 'vpn' | 'hosting')[];   // statt sperren: erst die Bot-Prüfung lösen
     bot: 'targets' | 'surge' | 'always';
     surgeRate: number;          // Anfragen je Sekunde, ab denen 'surge' jeden prüft
     difficulty: 'easy' | 'normal' | 'hard';
@@ -735,7 +736,7 @@ aussperrt. Was die Sperren in `haproxy.cfg` schreiben, steht in
 `docs/reverse-proxy.md`, „Der Zugriffsschutz".
 
 **`shield` sind die Schutzregeln** ([`schutzregeln.md`](schutzregeln.md)). Auch hier
-bleibt stehen, was im Objekt fehlt. `ban`, `guard` und `lists` gelten dabei als
+bleibt stehen, was im Objekt fehlt. `ban`, `guard`, `lists` und `checks` gelten dabei als
 Ganzes: `{ "guard": { "logins": 10 } }` zählt danach keine fehlenden Seiten mehr.
 `null` schaltet `ban` und `guard` ab. Wer `probes` von `"block"` wegstellt, muss
 `ban: null` mitschicken, sonst `400`.

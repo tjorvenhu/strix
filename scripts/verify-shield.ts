@@ -126,8 +126,8 @@ async function withProxy(
   settings: ShieldSettings,
   botTarget: boolean,
   run: () => Promise<void>,
-  /** Was auf der Sperrliste steht, und ob Experimentelles ausgeschaltet ist. */
-  extra: { listed?: string; paused?: boolean } = {}
+  /** Was auf der Sperrliste und auf der Liste der Bekannten steht, und ob Experimentelles ausgeschaltet ist. */
+  extra: { listed?: string; known?: string; paused?: boolean } = {}
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'strix-shield-'));
   try {
@@ -138,7 +138,8 @@ async function withProxy(
       ['queries.lst', patternFile('queries')],
       ['agents.lst', patternFile('agents')],
       ['challenge.html', renderBotPage(settings.difficulty)],
-      ['list-spamhaus.lst', `# Kopf\n${extra.listed ?? '192.0.2.1'}\n2001:db8::/32\n`],
+      ...['spamhaus', 'vpn', 'hosting', 'tor'].map((id) => [`list-${id}.lst`, `# Kopf\n${extra.listed ?? '192.0.2.1'}\n2001:db8::/32\n`]),
+      ['list-known.lst', `# Kopf\n${extra.known ?? '192.0.2.2'}\n`],
     ]) {
       writeFileSync(join(dir, 'strix-shield', file), content);
     }
@@ -246,6 +247,28 @@ async function verify(version: string) {
   }, { listed: '0.0.0.0/0' });
   await withProxy(version, { ...DEFAULT_SHIELD, lists: ['spamhaus'] }, false, async () => {
     check('wer nicht darauf steht, kommt durch', (await get('/')).status === 200);
+  });
+
+  const everyone = '0.0.0.0/0';
+  await withProxy(version, { ...DEFAULT_SHIELD, lists: ['hosting'], freePaths: ['/frei/'] }, false, async () => {
+    check('sperrt, wer aus einem Rechenzentrum kommt', (await get('/')).status === 403);
+    check('der Vermerk steht im Log', /\{netz\}/.test(logs()));
+    check('die Oberfläche von Strix bleibt erreichbar', (await get('/', { host: 'strix.test' })).status === 200);
+    check('der Abgleich zwischen Knoten bleibt erreichbar', (await get('/api/sync/apply', { host: 'knoten.test' })).status === 200);
+    check('aber nicht über einen Umweg im Pfad', (await get('/api/sync/../../x')).status === 403);
+    check('freie Pfade bleiben frei', (await get('/frei/x')).status === 200);
+  }, { listed: everyone });
+  await withProxy(version, { ...DEFAULT_SHIELD, lists: ['hosting'], checks: ['vpn'] }, false, async () => {
+    check('Suchmaschinen und iCloud Privat-Relay kommen durch', (await get('/')).body === 'drin');
+  }, { listed: everyone, known: everyone });
+  await withProxy(version, { ...DEFAULT_SHIELD, checks: ['vpn'] }, false, async () => {
+    const page = await get('/');
+    check('wer über ein VPN kommt, löst die Aufgabe', page.status === 403 && page.body.includes('<script>'), String(page.status));
+    check('und kommt danach durch', (await get('/', { cookie: solve(page.body) })).body === 'drin');
+    check('die Oberfläche von Strix fragt nicht', (await get('/', { host: 'strix.test' })).status === 200);
+  }, { listed: everyone });
+  await withProxy(version, { ...DEFAULT_SHIELD, checks: ['vpn'] }, false, async () => {
+    check('wer nicht darüber kommt, merkt nichts', (await get('/')).body === 'drin');
   });
 
   await withProxy(version, { ...DEFAULT_SHIELD, probes: 'block', bot: 'always' }, true, async () => {

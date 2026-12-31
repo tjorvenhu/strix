@@ -82,7 +82,7 @@ import {
 import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
 import { ACCESS_MARKER, INHERIT_USERS, syncAccess, usesUserLock } from './user-lock';
 import { accessContext } from '../auth/site-access';
-import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, shieldOutdated, usesShieldFiles } from './shield';
+import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, shieldListFiles, shieldOutdated, usesShieldFiles } from './shield';
 import { ensureBlocklists, fetchBlocklist } from './blocklist-fetch';
 import { renderBotPage } from './bot-page';
 import { getSettings } from '../settings';
@@ -931,7 +931,7 @@ async function ensureShieldFiles(
 ): Promise<{ ok: boolean; detail: string }> {
   const shield = parseShield(text, FORMER_ADMIN_ACL) ?? guessShield(text);
   try {
-    await ensureBlocklists(shield.lists);
+    await ensureBlocklists(shieldListFiles(shield));
   } catch (err) {
     return { ok: false, detail: `Die Sperrliste ließ sich nicht holen: ${err instanceof Error ? err.message : String(err)}` };
   }
@@ -1026,7 +1026,7 @@ export async function refreshBlocklists(server: Server): Promise<'none' | 'uncha
   if (await isReplica()) return 'none';
   const before = await probeProxy(server);
   if (!before.configReadable) return 'none';
-  const enabled = (parseShield(before.raw, FORMER_ADMIN_ACL) ?? guessShield(before.raw)).lists;
+  const enabled = shieldListFiles(parseShield(before.raw, FORMER_ADMIN_ACL) ?? guessShield(before.raw));
   // Auch ohne Sperrliste: ausstehen kann eine Länderliste.
   if (enabled.length === 0 && !lists.__strix_lists_unloaded) return 'none';
   // Geholt wird vor der Sperre: eine langsame Quelle hält sonst jeden Vorgang auf.

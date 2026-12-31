@@ -39,6 +39,7 @@ import {
   usesBotLine,
   validateShield,
   WATCH_BACKEND,
+  needsBot,
   readShieldInput,
   type ShieldSettings,
   type ShieldState,
@@ -3805,8 +3806,8 @@ export function publicShield(state: ShieldState): ShieldSettings;
 export function publicShield(state: ShieldState | null): ShieldSettings | null;
 export function publicShield(state: ShieldState | null): ShieldSettings | null {
   if (!state) return null;
-  const { probes, ban, guard, lists, bot, surgeRate, difficulty, freePaths, freeIps } = state;
-  return { probes, ban, guard, lists, bot, surgeRate, difficulty, freePaths, freeIps };
+  const { probes, ban, guard, lists, checks, bot, surgeRate, difficulty, freePaths, freeIps } = state;
+  return { probes, ban, guard, lists, checks, bot, surgeRate, difficulty, freePaths, freeIps };
 }
 
 /**
@@ -3845,7 +3846,7 @@ export function syncShield(
   }
   const paused = options.paused ?? current.paused ?? false;
   const wanted = paused ? DEFAULT_SHIELD : { ...current, ...options.settings };
-  const bot = !paused && (wanted.bot !== 'targets' || targets);
+  const bot = !paused && needsBot(wanted, targets);
   const state: ShieldState = {
     ...wanted,
     botKey: bot ? (current.botKey ?? options.newKey ?? null) : null,

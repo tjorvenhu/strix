@@ -1,8 +1,8 @@
 /**
  * Warum eine Anfrage abgewiesen wurde.
  *
- * HAProxy schreibt den Grund nur bei den Schutzregeln ins Log (`{liste}`, `{muster}`,
- * `{sperre}`, siehe `shieldLines`). Alles andere ergibt sich aus dem Ende der Sitzung (`P`:
+ * HAProxy schreibt den Grund nur bei den Schutzregeln ins Log (`{liste}`, `{netz}`,
+ * `{muster}`, `{sperre}`, siehe `shieldLines`). Alles andere ergibt sich aus dem Ende der Sitzung (`P`:
  * eine Regel lehnte ab, `L`: HAProxy antwortete selbst, `S`: das Ziel) zusammen mit dem, was
  * gerade eingestellt ist. Wurde seither etwas umgestellt, kann der Grund ein anderer gewesen
  * sein: die Zeile sagt dann, was heute zutrifft.
@@ -21,6 +21,7 @@ export type RejectionKind =
   | 'blocked-ip'
   | 'blocked-country'
   | 'list'
+  | 'origin'
   | 'pattern'
   | 'ban'
   | 'rate'
@@ -61,6 +62,7 @@ export const REJECTION_LABELS: Record<RejectionKind, string> = {
   'blocked-ip': msgid('Adresse gesperrt'),
   'blocked-country': msgid('Land gesperrt'),
   list: msgid('Steht auf einer Sperrliste'),
+  origin: msgid('Kommt aus VPN oder Rechenzentrum'),
   pattern: msgid('Angriffsmuster erkannt'),
   ban: msgid('Auf Zeit gesperrt'),
   rate: msgid('Zu viele Anfragen'),
@@ -82,6 +84,7 @@ export const FIXES: Partial<Record<RejectionKind, 'exception' | 'unblock'>> = {
   'blocked-ip': 'unblock',
   'blocked-country': 'unblock',
   list: 'exception',
+  origin: 'exception',
   pattern: 'exception',
   ban: 'exception',
   bot: 'exception',
@@ -143,6 +146,7 @@ export function rejectionOf(entry: RequestEntry, context: RejectionContext): Rej
     const entryIp = context.protection?.blockedIps.find((network) => addressInNetwork(entry.clientIp, network));
     if (entryIp) return { kind: 'blocked-ip', match: entryIp };
     if (entry.mark === 'liste') return { kind: 'list', match: null };
+    if (entry.mark === 'netz') return { kind: 'origin', match: null };
     if (entry.mark === 'sperre') return { kind: 'ban', match: null };
     const reported = entry.mark === 'muster' && context.probesLogged;
     if (entry.mark === 'muster' && !reported) return { kind: 'pattern', match: patternMatch(entry.path) };

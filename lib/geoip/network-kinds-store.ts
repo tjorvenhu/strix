@@ -8,21 +8,12 @@
 
 import { getSingleton, updateDocument } from '../db';
 import { readGeoipInfo } from '../db/geoip-query';
-import { downloadList } from '../download';
-import { parseBlocklist } from '../haproxy/blocklists';
 import { COLLECTIONS } from '../types';
-import { compileNetworks, NETWORK_KINDS, type KindTable, type NetworkKind } from './network-kinds';
+import { fetchNetworks } from './fetch-networks';
+import { compileNetworks, type KindTable } from './network-kinds';
+import { NETWORK_KINDS, NETWORK_SOURCES, type NetworkKind } from './network-sources';
 import { packTable, unpackTable } from './pack';
 import { readGeoipRefresh } from './store';
-
-const X4B = 'https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output';
-
-/** `min`: weniger Einträge liefert die Quelle nie, wenn sie gesund ist. */
-const SOURCES: Record<NetworkKind, { name: string; urls: string[]; min: number }> = {
-  tor: { name: 'Tor-Projekt', urls: ['https://check.torproject.org/torbulkexitlist'], min: 100 },
-  vpn: { name: 'X4BNet (VPN)', urls: [`${X4B}/vpn/ipv4.txt`, `${X4B}/vpn/ipv6.txt`], min: 3_000 },
-  hosting: { name: 'X4BNet (Rechenzentren)', urls: [`${X4B}/datacenter/ipv4.txt`, `${X4B}/datacenter/ipv6.txt`], min: 10_000 },
-};
 
 const ROW = 'network-kinds';
 /** Zehn Minuten unter einem Tag: der Scheduler ruft täglich zur selben Minute. */
@@ -68,17 +59,9 @@ export function kindTable(): Promise<KindTable> {
 export async function kindsStatus(): Promise<{ lists: KindStates; error: string | null }> {
   const row = await readGeoipInfo<KindsRow>(ROW);
   return {
-    lists: { tor: row?.states.tor ?? null, vpn: row?.states.vpn ?? null, hosting: row?.states.hosting ?? null },
+    lists: Object.fromEntries(NETWORK_KINDS.map((kind) => [kind, row?.states[kind] ?? null])) as KindStates,
     error: row?.lastError ?? null,
   };
-}
-
-async function fetchList(kind: NetworkKind): Promise<string[]> {
-  const { name, urls, min } = SOURCES[kind];
-  // Dieselbe Prüfung wie bei den Sperrlisten: nur Adressen und Netze, keine privaten, keine riesigen.
-  const entries = parseBlocklist((await Promise.all(urls.map(downloadList))).join('\n'));
-  if (entries.length < min) throw new Error(`${name} liefert nur ${entries.length} Einträge, erwartet sind mindestens ${min}.`);
-  return entries;
 }
 
 async function refresh(): Promise<string | null> {
@@ -86,7 +69,7 @@ async function refresh(): Promise<string | null> {
   const lists = unpack(row.payload);
   const states = { ...row.states };
   const at = new Date().toISOString();
-  const results = await Promise.allSettled(NETWORK_KINDS.map(fetchList));
+  const results = await Promise.allSettled(NETWORK_KINDS.map((kind) => fetchNetworks(NETWORK_SOURCES[kind], NETWORK_SOURCES[kind].label)));
   const failures: string[] = [];
   results.forEach((result, index) => {
     const kind = NETWORK_KINDS[index];
@@ -94,7 +77,7 @@ async function refresh(): Promise<string | null> {
       lists[kind] = result.value;
       states[kind] = { at, count: result.value.length };
     } else {
-      failures.push(`${SOURCES[kind].name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);
+      failures.push(`${NETWORK_SOURCES[kind].label}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);
     }
   });
   const lastError = failures.length > 0 ? failures.join(' ') : null;

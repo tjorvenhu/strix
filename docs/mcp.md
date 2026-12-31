@@ -108,11 +108,10 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `list_streams`, `get_stream` | lesen | TCP-Weiterleitungen |
 | `check_port` | lesen | ist der Port frei |
 | `check_target` | lesen | ob unter einer Adresse etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
-| `check_target` | lesen | ob unter einer Adresse etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
 | `create_stream`, `update_stream`, `delete_stream` | schreiben | TCP-Weiterleitungen → `runId`. `update_stream` ist ein Teil-Patch wie `update_service` |
 | `create_scope`, `delete_scope` | schreiben | Gruppen → `runs` |
 | `get_proxy_settings` | lesen | HTTPS-Zeilen, Zugriffsschutz (`protection`) und Schutzregeln (`shield`) |
-| `update_proxy_settings` | schreiben | Teil-Patch der Einstellungen → `runId`. Einzelne Adressen und Länder sperren `addBlockedIps`, `removeBlockedIps`, `addBlockedCountries` und `removeBlockedCountries`, ausnehmen `shield.addFreePaths` und `shield.addFreeIps`. `shield` sind die Schutzregeln, darin `probes` und `ban` (Angriffsmuster), `guard` (auffälliges Verhalten), `lists` (Sperrlisten) und `bot`. Mit `409` abgelehnt, solange experimentelle Funktionen ausgeschaltet sind |
+| `update_proxy_settings` | schreiben | Teil-Patch der Einstellungen → `runId`. Einzelne Adressen und Länder sperren `addBlockedIps`, `removeBlockedIps`, `addBlockedCountries` und `removeBlockedCountries`, ausnehmen `shield.addFreePaths` und `shield.addFreeIps`. `shield` sind die Schutzregeln, darin `probes` und `ban` (Angriffsmuster), `guard` (auffälliges Verhalten), `lists` (Sperrlisten), `checks` (VPN, Tor, Rechenzentren prüfen statt sperren) und `bot`. Mit `409` abgelehnt, solange experimentelle Funktionen ausgeschaltet sind |
 | `get_run` | lesen | Stand eines Laufs, mit `waitSeconds` bis 50 s wartend |
 | `list_runs` | lesen | die Historie, gefiltert |
 | `list_certificates` | lesen | was Strix ausgestellt hat, samt „benutzt von" |
@@ -138,6 +137,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `restart_haproxy` | schreiben | Neustart des Containers |
 | `get_haproxy_log` | lesen | letzte Zeilen des Logs, gefiltert |
 | `list_rejections` | lesen | wer zuletzt abgewiesen wurde und warum, je Adresse und Grund |
+| `list_visitor_origins` | lesen | woher die Besucher der letzten 24 Stunden kamen: Suchmaschine, iCloud Privat-Relay, Tor, VPN, Rechenzentrum, eigenes Netz, übrige |
 | `list_audit_log` | lesen | das Protokoll: wer was wann getan hat, gefiltert, geblättert über `before` und `after` |
 | `delete_certificate` | schreiben | übriges ausgestelltes Zertifikat entfernen |
 | `reissue_certificate` | schreiben | nie ausgestellten Antrag erneut stellen → `runId` |
@@ -171,6 +171,7 @@ Welche Route zu welchem Werkzeug gehört:
 | HAProxy-Container | `GET`/`POST system/haproxy` | `get_haproxy_container`, `restart_haproxy` |
 | Log | `GET haproxy/log` | `get_haproxy_log` |
 | Abgewiesene Anfragen | `GET haproxy/rejections` | `list_rejections` |
+| Herkunft der Besucher | `GET haproxy/origins` | `list_visitor_origins` |
 | Protokoll | `GET audit` | `list_audit_log` |
 | Grundkonfiguration | `GET`/`POST`/`PATCH haproxy/base-config` | `get_base_config_diff`, `apply_base_config`, `update_base_settings` |
 | Fassungen | `GET haproxy/versions`, `GET haproxy/versions/<id>`, `POST haproxy/versions/<id>/restore` | `list_config_versions`, `get_config_version_diff`, `restore_config_version` |

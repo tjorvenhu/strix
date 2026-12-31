@@ -80,8 +80,8 @@ export function tailCommand(path: string, lines: number): string {
  * Zerlegen
  * ══════════════════════════════════════════════════════════════════════ */
 
-/** Warum die Schutzregeln anschlugen: Sperrliste, Angriffsmuster, Sperre auf Zeit. */
-type ShieldMark = 'liste' | 'muster' | 'sperre';
+/** Warum die Schutzregeln anschlugen: Sperrliste, VPN oder Rechenzentrum, Angriffsmuster, Sperre auf Zeit. */
+type ShieldMark = 'liste' | 'netz' | 'muster' | 'sperre';
 
 export type LogLevel = 'notice' | 'warning' | 'alert';
 
@@ -154,7 +154,7 @@ const SYSLOG_HEAD = /^[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \S+ haproxy(?:\[\d
 const HTTP_LINE =
   /^(\S+) \[([^\]]+)\] (\S+) (\S+) (\S+) (-?\d+) \+?(-?\d+) \S+ \S+ (\S+) \S+ \S+((?: \{.*?\})*)(?: "(.*)")?\s*$/;
 
-const MARK = /[{|](liste|muster|sperre)[}|]/;
+const MARK = /[{|](liste|netz|muster|sperre)[}|]/;
 
 const TCP_LINE = /^(\S+) \[([^\]]+)\] (\S+) (\S+) (-?\d+\/-?\d+\/\+?-?\d+) \+?(-?\d+) (\S{2}) \S+ \S+\s*$/;
 

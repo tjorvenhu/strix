@@ -46,6 +46,7 @@ hier, die Tabelle dort sagt, welche.
 | `GET /haproxy/log` | letzte Zeilen des Logs, `?lines=` `?filter=` `?q=` |
 | `GET /haproxy/target-check` | ob unter `?target=host:port` etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
 | `GET /haproxy/rejections` | wer zuletzt abgewiesen wurde und warum, je Adresse und Grund |
+| `GET /haproxy/origins` | woher die Besucher der letzten 24 Stunden kamen, je Gruppe mit den häufigsten Adressen |
 | `GET /haproxy/base-config` | Abgleich mit der Grundkonfiguration |
 | `POST /haproxy/base-config` | `{ "ids": [...] }` übernehmen, synchron mit Schritten |
 | `PATCH /haproxy/base-config` | `{ "values": { "server": 120, "tlsMin": "TLSv1.3" } }`: einzelne Werte anpassen, Fristen in Sekunden. Gilt für alle Ziele |

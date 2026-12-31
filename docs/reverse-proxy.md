@@ -1650,8 +1650,7 @@ Minutentakt, diese Seite alle zwei Minuten und nur, wenn sie offen ist.
 
 **Zwei Seiten, eine Komponente** (`components/reverse-proxy/ProxySettings.tsx`):
 „HAProxy" (`/reverse-proxy/einstellungen`: HTTPS, Grundkonfiguration, Fassungen)
-und „Zugriff" (`/zugriff`: Regeln mit dem Zugriffsschutz,
-Länder-Tabelle). „Zugriff" liegt nicht unter `/reverse-proxy/`: dort verdeckte es
+und „Zugriff" (`/zugriff`: der Zugriffsschutz). „Zugriff" liegt nicht unter `/reverse-proxy/`: dort verdeckte es
 eine Gruppe, die so heißt. Die DNS-Zugangsdaten für Zertifikate stehen unter
 „Zertifikate", Reiter „Ausstellung" (`AcmeCredentialsCard.tsx`). Der gewählte
 Reiter steht als `?bereich=` in der Adresse, alte Adressen leitet
@@ -2789,9 +2788,14 @@ Besucher, einzeln und zeitgestempelt, an einen Dritten.
   selben Aufbau mit anderem Kopf (`operators.ts`), in einer eigenen Zeile von
   `geoip_table`. Sie kommt mit demselben Abruf und demselben Schalter. Mitgeliefert wird
   sie nicht: sie ist dreimal so groß, und ohne sie fehlt nur der Name.
-- **Tor, VPN und Rechenzentrum sind eine Auskunft, keine Sperre**
-  (`network-kinds.ts`). Die Listen kommen täglich von torproject.org und X4BNet (MIT) und
-  gehen durch dieselbe Prüfung wie die Sperrlisten (`parseBlocklist`). Sie kennen die
+- **Was hinter einer Adresse steht** (Suchmaschine, iCloud Privat-Relay, Tor, VPN,
+  Rechenzentrum) sagen Listen, die Strix täglich holt. Die Quellen stehen einmal in
+  `network-sources.ts`, auch für die Sperrlisten ([`schutzregeln.md`](schutzregeln.md)), und
+  gehen durch dieselbe Prüfung (`parseBlocklist`). Jede Adresse gehört zur ersten Gruppe, die
+  passt: Suchmaschinen und iCloud Privat-Relay stehen vorn, weil die Listen der übrigen sie
+  mitführen. Die 285 000 Netze von Apple werden zu 14 000 zusammengefasst (`cidr.ts`). Die
+  Seite „Besucher“ (`/besucher`) zählt danach die letzten 24 Stunden aus dem Log aus
+  (`lib/haproxy/origins-read.ts`) und zeigt alle Listen mit Stand und Quelle. Sie kennen die
   verbreiteten Anbieter: eine Adresse ohne Marke kann trotzdem zu einem VPN gehören, deshalb
   steht nirgends „kein VPN“. Fällt eine Quelle aus, gilt ihre Liste von gestern.
 - **Strix holt sich die Tabelle selbst** (`lib/geoip/fetch.ts`). Ein Upload von

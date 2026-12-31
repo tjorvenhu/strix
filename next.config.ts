@@ -34,7 +34,8 @@ const nextConfig: NextConfig = {
     });
     return [
       moved('/reverse-proxy/einstellungen', 'bereich', 'zugriff', '/zugriff'),
-      moved('/reverse-proxy/einstellungen', 'bereich', 'laender', '/zugriff?bereich=laender'),
+      moved('/reverse-proxy/einstellungen', 'bereich', 'laender', '/besucher?bereich=listen'),
+      moved('/zugriff', 'bereich', 'laender', '/besucher?bereich=listen'),
       moved('/reverse-proxy/einstellungen', 'bereich', 'dns', '/reverse-proxy/zertifikate?bereich=ausstellung'),
       moved('/system', 'bereich', 'zertifikate', '/reverse-proxy/zertifikate?bereich=ausstellung'),
       moved('/reverse-proxy/logs', 'ansicht', 'fassungen', '/reverse-proxy/einstellungen?bereich=fassungen'),

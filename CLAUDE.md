@@ -21,6 +21,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | `lib/haproxy/lock-exceptions.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ausnahmen von der Sperre“ |
 | `lib/haproxy/user-lock.ts`, `site-access-refresh.ts`, `lib/auth/site-access.ts`, `site-login.ts`, `app/api/access/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Sperre auf Benutzer" |
 | `lib/takeover/`, `lib/haproxy/trial-ports.ts`, `app/api/haproxy/takeover/`, `app/api/haproxy/trial/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ein HAProxy vom Host übernehmen“ und „Probe auf anderen Ports“ |
+| `lib/geoip/`, `lib/haproxy/origins*.ts`, `app/(app)/besucher/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Länder rechnet Strix im eigenen Prozess“, und [`docs/schutzregeln.md`](docs/schutzregeln.md), „Sperrlisten“: woher ein Besucher kommt, eine Quelle für Auskunft und Sperre |
 | `lib/dns/`, `app/(app)/dns/` | [`docs/dns.md`](docs/dns.md) |
 | `app/api/internal/haproxy/` | [`docs/reverse-proxy-api.md`](docs/reverse-proxy-api.md) |
 | `app/api/internal/` außerhalb von `haproxy/`, die `actions.ts`/`*-actions.ts` in `lib/` | [`docs/strix-api.md`](docs/strix-api.md), dazu [`docs/mcp.md`](docs/mcp.md), „Keine eigene Logik in den Werkzeugen" und „Was es bewusst nicht gibt" |

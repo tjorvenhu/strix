@@ -717,3 +717,30 @@
   .base-settings__head, .base-settings__actions { flex-wrap: wrap; }
   .base-settings__field { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 }
+
+/* ── Besucher: Gruppen nach Herkunft, jede Zeile öffnet daneben ihre Adressen ── */
+.origin-list { display: grid; gap: 0.25rem; margin: 0 -0.625rem; padding: 0; list-style: none; }
+.origin-row {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem;
+  width: 100%; padding: 0.625rem; border: none; border-radius: var(--radius); background: none; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; transition: background var(--shell-base);
+}
+.origin-row:hover { background: var(--surface-hover); }
+.origin-row.is-active { background: var(--accent-subtle); }
+.origin-row__icon { display: grid; place-items: center; color: var(--text-tertiary); }
+.origin-row.is-active .origin-row__icon { color: var(--accent); }
+.origin-row__text, .origin-row__figures { display: grid; gap: 0.125rem; min-width: 0; }
+.origin-row :is(strong) { font-size: 0.875rem; font-weight: 600; }
+.origin-row small { color: var(--text-tertiary); font-size: 0.75rem; line-height: 1.4; }
+.origin-row__figures { justify-items: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.origin-row__bar { grid-column: 2 / -1; height: 3px; overflow: hidden; border-radius: var(--radius-full); background: var(--line); }
+.origin-row__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; transition: transform var(--shell-base) var(--shell-ease); }
+.origin-address > :first-child { display: grid; gap: 0.125rem; min-width: 0; }
+.origin-address small { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; color: var(--text-tertiary); font-size: 0.75rem; }
+.origin-more { align-self: flex-start; margin-top: 1rem; }
+
+/* Eine Zeile mit drei Stufen statt eines Schalters. Schmal steht die Wahl unter dem Text. */
+.strix-switch-row.is-choice { flex-wrap: wrap; cursor: default; }
+.strix-switch-row.is-choice > .strix-switch-text { flex: 1 1 16rem; align-items: flex-start; }
+.origin-seen { color: var(--accent); }
+.origin-seen:hover { text-decoration: underline; text-underline-offset: 3px; }

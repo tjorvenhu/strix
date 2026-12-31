@@ -81,7 +81,7 @@ import {
   settingsOverview,
 } from '../settings-actions';
 import { EXPOSURES, CERTIFICATE_SOURCES } from '../settings';
-import { BLOCKLIST_IDS } from '../haproxy/shield';
+import { BLOCKLIST_IDS, ORIGIN_LISTS } from '../haproxy/shield';
 import { checkAddressMove } from '../address-move';
 import { reissueCertificate, removeCertificate } from '../haproxy/certificate-actions';
 import {
@@ -99,6 +99,7 @@ import {
 import { getConfigVersionDiff, listConfigVersions, startConfigRestore } from '../haproxy/config-versions';
 import { readHaproxyLog } from '../haproxy/log-read';
 import { readRejections } from '../haproxy/rejections-read';
+import { readOrigins } from '../haproxy/origins-read';
 import { checkTarget } from '../haproxy/target-help';
 import { LOG_FILTERS } from '../haproxy/log-view';
 import { AUDIT_ACTOR_TYPES, AUDIT_PAGE_MAX, readAuditLog, readAuditQuery } from '../audit-log/read';
@@ -757,7 +758,13 @@ export const TOOLS: ToolDefinition[] = [
           lists: z
             .array(z.enum(BLOCKLIST_IDS))
             .optional()
-            .describe('Public blocklists, fetched daily: "spamhaus" (hijacked networks), "attackers" (blocklist.de, may hit shared addresses), "tor" (exit nodes).'),
+            .describe('Public blocklists, fetched daily, answered with 403: "spamhaus" (hijacked networks), "attackers" (blocklist.de, may hit shared addresses), "tor" (exit nodes), ' +
+              '"vpn" (known VPN providers), "hosting" (data centers: also hits webhooks, monitoring and your other servers, add those to freeIps). ' +
+              'For "vpn" and "hosting" search engines, iCloud Private Relay, this server and the Strix interface always get through.'),
+          checks: z
+            .array(z.enum(ORIGIN_LISTS))
+            .optional()
+            .describe('Softer than lists: visitors on these lists solve the bot check first. Browsers pass by themselves, programs do not. A list is either in lists or in checks.'),
           bot: z
             .enum(['targets', 'surge', 'always'])
             .optional()
@@ -1195,7 +1202,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Rejected requests',
     description:
       'Who was turned away in the last 24 hours and why: total, number of addresses, requests per hour, reasons, and one group per client address and reason ' +
-      '(blocked address or country, public blocklist, attack pattern, temporary ban, rate limit, bot check, only for certain addresses), ' +
+      '(blocked address or country, public blocklist, VPN or data center, attack pattern, temporary ban, rate limit, bot check, only for certain addresses), ' +
       'with the matching part, the requested pages, count and last time. banned: addresses temporarily banned right now (null: no such rule). ' +
       'complete=false: the log does not reach back 24 hours, counting starts at since. scanned=0: there is no log to evaluate, so whether anybody was rejected is unknown. truncated=true: the figures are minimum values. ' +
       'The reason is derived from the current settings. ' +
@@ -1204,6 +1211,20 @@ export const TOOLS: ToolDefinition[] = [
     input: {},
     annotations: READ_ONLY,
     run: () => readRejections(),
+  }),
+
+  defineTool({
+    name: 'list_visitor_origins',
+    title: 'Where visitors come from',
+    description:
+      'Visitors of the last 24 hours grouped by what stands behind their address: search (verified search engines), relay (iCloud Private Relay), ' +
+      'tor, vpn (known VPN providers), hosting (data centers and clouds), local (own network), other (on no list, usually an ordinary connection). ' +
+      'Every address counts once. Per group: addresses, requests, refused (rejected by HAProxy) and the eight busiest addresses with country and network operator. ' +
+      'missing: lists not fetched yet, their visitors are counted under other. scanned=0: there is no log, so who visited is unknown. ' +
+      'Check this before blocking or checking "vpn", "hosting" or "tor" with update_proxy_settings (shield.lists, shield.checks).',
+    input: {},
+    annotations: READ_ONLY,
+    run: () => readOrigins(),
   }),
 
   defineTool({

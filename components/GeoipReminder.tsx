@@ -97,7 +97,7 @@ export default function GeoipReminder() {
         )}
         {!status.autoRefresh && <>{t('Das selbsttätige Erneuern ist abgeschaltet.')} </>}
         {rich('Unter {link} lässt sich die Tabelle holen oder hochladen.', {
-          link: <Link href="/zugriff?bereich=laender">{t('Zugriff')}</Link>,
+          link: <Link href="/besucher?bereich=listen">{t('Besucher')}</Link>,
         })}
       </span>
     </div>

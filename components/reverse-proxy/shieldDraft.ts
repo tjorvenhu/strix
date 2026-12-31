@@ -1,6 +1,6 @@
 /** Der Entwurf der Seite „Schutzregeln“, ohne React: was das Formular hält und was davon in die Datei passt. */
 
-import { DEFAULT_SHIELD, type BanDuration, type ShieldSettings } from '@/lib/haproxy/shield';
+import { DEFAULT_SHIELD, needsBot, type BanDuration, type ShieldSettings } from '@/lib/haproxy/shield';
 
 /** Was das Formular hält: Zahlen als Text, damit man sie leeren und neu tippen kann. */
 export interface ShieldDraft extends Omit<ShieldSettings, 'ban' | 'guard' | 'surgeRate'> {
@@ -27,16 +27,11 @@ export function toDraft(settings: ShieldSettings): ShieldDraft {
   };
 }
 
-type Rules = Pick<ShieldSettings, 'probes' | 'lists' | 'bot'> & { guard: unknown };
-
-/** Ob irgendwo eine Bot-Prüfung läuft. `botTargets`: mindestens ein Ziel hat sie selbst eingeschaltet. */
-export function botCheckActive({ bot }: Pick<Rules, 'bot'>, botTargets: boolean): boolean {
-  return bot !== 'targets' || botTargets;
-}
+type Rules = Pick<ShieldSettings, 'probes' | 'lists' | 'checks' | 'bot'> & { guard: unknown };
 
 /** Ob eine Regel eingeschaltet ist. Ohne eine schreibt `shieldLines` keinen Block, also auch keine Ausnahmen. */
 export function anyRuleActive(rules: Rules, botTargets: boolean): boolean {
-  return rules.probes !== 'off' || rules.guard !== null || rules.lists.length > 0 || botCheckActive(rules, botTargets);
+  return rules.probes !== 'off' || rules.guard !== null || rules.lists.length > 0 || needsBot(rules, botTargets);
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -60,7 +55,7 @@ export function toSettings(draft: ShieldDraft, botTargets: boolean): ShieldSetti
         }
       : null,
     surgeRate: draft.bot === 'surge' ? Number(draft.surgeRate) : DEFAULT_SHIELD.surgeRate,
-    difficulty: botCheckActive(draft, botTargets) ? draft.difficulty : DEFAULT_SHIELD.difficulty,
+    difficulty: needsBot(draft, botTargets) ? draft.difficulty : DEFAULT_SHIELD.difficulty,
     freePaths: active ? entries(draft.freePaths) : [],
     freeIps: active ? entries(draft.freeIps) : [],
   };

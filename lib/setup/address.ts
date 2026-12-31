@@ -69,6 +69,12 @@ async function nameserverAddresses(resolver: Resolver, domain: string): Promise<
   return [];
 }
 
+/** Unter welchen Adressen dieser Server erreichbar ist: seine eigenen und die, auf die `host` zeigt (hinter NAT). */
+export async function ownAddresses(host: string | null): Promise<string[]> {
+  const named = host ? await askAddresses(new Resolver({ timeout: 3_000, tries: 1 }), host) : null;
+  return [...new Set([...serverAddresses(), ...(named ?? [])])];
+}
+
 /**
  * Dieselbe Frage direkt an die Nameserver der Domain.
  *

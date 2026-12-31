@@ -12,7 +12,7 @@ import { Roll } from '@/ui/primitives/Roll';
 const TOP_REASONS = 4;
 
 /** Der Zeitraum in Worten: 24 Stunden, oder ab wann das Log reicht. */
-export function rejectionPeriod(data: RejectionsView, t: ReturnType<typeof useT>['t'], locale: Locale): string {
+export function rejectionPeriod(data: Pick<RejectionsView, 'complete' | 'since'>, t: ReturnType<typeof useT>['t'], locale: Locale): string {
   return data.complete ? t('Letzte 24 Stunden') : t('Seit {time}', { time: formatTime(locale, data.since) });
 }
 
