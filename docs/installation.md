@@ -292,6 +292,31 @@ dahinter. Um Zertifikat und Konfiguration kümmert sich Strix.
 > in `.env` setzen. Die Zertifikate sind dann nicht gültig, aber jeder Ablauf
 > lässt sich testen.
 
+## Wenn Sie mehr brauchen
+
+**Ein DNS-Anbieter, den Strix nicht kennt.** Unter „Zertifikate“, „Ausstellung“ richten Sie einen CNAME-Eintrag für Zertifikate
+ein. Strix zeigt, was Sie einmal bei Ihrem Anbieter eintragen. Der Eintrag zeigt in eine Domain,
+die Strix verwaltet, oder zu einem acme-dns-Server. Danach erneuern sich die Zertifikate von selbst.
+
+<img src="images/de/cname.webp" alt="Zertifikate über einen CNAME-Eintrag: Name und Ziel zum Kopieren, Strix bestätigt, dass der Eintrag stimmt" width="100%">
+
+**Anmeldung mit dem Firmenkonto (OIDC).** Schalten Sie unter „Allgemein“ den Enterprise-Modus ein. Dann
+gibt es unter „Benutzer“ den Reiter „Anbieter“:
+
+1. Beim Anbieter eine Anwendung mit der Rückkehradresse anlegen, die Strix dort anzeigt. Eine reicht für alle Websites.
+2. In Strix Adresse, Client-ID und Client-Secret eintragen und die Probe-Anmeldung starten (Kolben in der Zeile). Strix zeigt, was der Anbieter schickt, und ändert noch nichts.
+3. Einschalten. Wer sich zum ersten Mal anmeldet, darf nichts, bis eine Benutzergruppe ihm etwas freigibt.
+
+Der Anbieter muss die E-Mail-Adresse als bestätigt melden, sonst entstehen keine neuen Konten. Mindestens ein
+Konto mit Passwort bleibt immer bestehen, falls der Anbieter ausfällt.
+
+**SSH oder ein anderer Port erst nach der Anmeldung.** Unter „Captive Portal“ einschalten und die Domain
+der Anmeldeseite eintragen, dann beim Ziel unter „Zugriff“ auswählen, wer darüber hineindarf. Näheres:
+[`captive-portal.md`](captive-portal.md).
+
+**Ein Load Balancer davor.** Spricht er das PROXY-Protokoll, tragen Sie seine Adressen unter „HAProxy“,
+„Globale Einstellungen“ ein. Sonst sieht Strix bei jedem Besucher nur die Adresse des Load Balancers.
+
 ## Einstellungen
 
 Alle Angaben in `.env` neben `docker-compose.yml` sind freiwillig. Eine Vorlage

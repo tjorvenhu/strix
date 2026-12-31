@@ -289,6 +289,31 @@ behind it. Strix takes care of certificate and configuration.
 > `STRIX_ACME_SERVER=letsencrypt_test` in `.env`. The certificates are not
 > trusted then, but every step can be tested.
 
+## When you need more
+
+**A DNS provider Strix does not know.** Under "Certificates", "Issuance" you set up a CNAME record for certificates. Strix shows
+what to enter once at your provider. The record points into a domain Strix manages, or to an acme-dns
+server. After that the certificates renew by themselves.
+
+<img src="images/en/cname.webp" alt="Certificates through a CNAME record: name and target to copy, Strix confirms that the record is correct" width="100%">
+
+**Sign-in with the company account (OIDC).** Switch on enterprise mode under "General". "Users" then has the
+tab "Provider":
+
+1. At the provider, create an application with the return address shown by Strix. One is enough for all websites.
+2. In Strix, enter the address, client ID and client secret and start the trial sign-in (the flask in the row). Strix shows what the provider sends and changes nothing yet.
+3. Switch it on. Someone who signs in for the first time may do nothing until a user group allows something.
+
+The provider has to report the email address as confirmed, otherwise no new accounts are created. At least one
+account with a password always remains, in case the provider is down.
+
+**SSH or another port only after signing in.** Switch on "Captive portal" and enter the domain of the sign-in
+page, then choose at the target, under "Access", who may get in that way. More:
+[`captive-portal.md`](captive-portal.md) (German).
+
+**A load balancer in front.** If it speaks the PROXY protocol, enter its addresses under "HAProxy",
+"Global settings". Otherwise Strix only sees the address of the load balancer for every visitor.
+
 ## Configuration
 
 All settings in `.env` next to `docker-compose.yml` are optional. A template
