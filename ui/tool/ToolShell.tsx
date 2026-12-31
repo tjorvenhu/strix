@@ -142,9 +142,11 @@ export function ToolShell<S extends ToolSession>({
           headers: { "content-type": "application/json" },
         })
       }
+      // Darf das Konto es nicht mehr, wurde seine Rolle eben geändert: dann stimmen auch die Knöpfe nicht.
+      if (res.status === 403) load().catch(() => {})
       return res
     },
-    [csrfToken, t]
+    [csrfToken, load, t]
   )
 
   useEffect(() => {

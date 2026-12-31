@@ -39,9 +39,11 @@ import { isLocale, msg, type Locale } from '../i18n';
 import { has2FAEnabled, remove2FA } from '../two-factor';
 import { assertDataWritable } from '../sync/role';
 import { validateEmail, validatePassword } from '../validation';
-import { COLLECTIONS, type TwoFactorConfig, type UserRole, type UserState } from '../types';
+import { COLLECTIONS, type TwoFactorConfig, type UserState } from '../types';
 import { auth } from './config';
-import { roleOf, websiteUsers, writeRole } from './roles';
+import type { UserRole } from '../access';
+import { exclusive } from '../exclusive';
+import { limitedRoles, roleOf, writeRole } from './roles';
 import { sessionsChanged } from './session-cache';
 
 /** Better-Auths Name für die Anmeldung mit E-Mail und Passwort. */
@@ -118,12 +120,12 @@ export async function countUsers(): Promise<number> {
  */
 export async function listUsers(): Promise<PublicUser[]> {
   const ctx = await context();
-  const [users, twoFactor, states, passkeys, websiteOnly] = await Promise.all([
+  const [users, twoFactor, states, passkeys, roles] = await Promise.all([
     ctx.internalAdapter.listUsers() as Promise<AdapterUser[]>,
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
     listAll<UserState>(COLLECTIONS.USER_STATE),
     countPasskeysByUser(),
-    websiteUsers(),
+    limitedRoles(),
   ]);
   const withTotp = new Set(twoFactor.filter((row) => row.enabled).map((row) => row.userId));
   const lastLogin = new Map(states.map((row) => [row.$id, row.lastLoginAt]));
@@ -132,11 +134,20 @@ export async function listUsers(): Promise<PublicUser[]> {
     .map(toRecord)
     .map((user) => ({
       ...user,
-      role: websiteOnly.has(user.$id) ? ('website' as const) : ('admin' as const),
+      role: roles.get(user.$id) ?? ('all' as const),
       totpEnabled: withTotp.has(user.$id),
       passkeyCount: passkeys.get(user.$id) ?? 0,
       lastLoginAt: lastLogin.get(user.$id) ?? null,
     }))
+    .sort((a, b) => a.email.localeCompare(b.email));
+}
+
+/** Für wen sich eine Website freigeben lässt, nach Adresse sortiert. */
+export async function listSiteUsers(): Promise<{ $id: string; name: string; email: string }[]> {
+  const users = (await (await context()).internalAdapter.listUsers()) as AdapterUser[];
+  return users
+    .map(toRecord)
+    .map(({ $id, name, email }) => ({ $id, name, email }))
     .sort((a, b) => a.email.localeCompare(b.email));
 }
 
@@ -177,9 +188,9 @@ export async function findUserByEmail(email: string): Promise<{ $id: string; ema
  * `id` setzt nur die Ersteinrichtung. Dort ist die feste Kennung der Schutz vor
  * zwei gleichzeitigen Anfragen: die zweite läuft in den Primärschlüssel.
  *
- * Die Einschränkung auf Websites steht, bevor es das Konto gibt. Ein Konto ohne
- * Rollenzeile verwaltet Strix, und auch ohne Zugang wäre es nicht harmlos: „Passwort
- * vergessen“ legt den Zugang an. Scheitert ein Schritt, bleibt nichts Halbes zurück.
+ * Die Rolle steht, bevor es das Konto gibt. Ein Konto ohne Rollenzeile darf alles, und auch ohne
+ * Zugang wäre es nicht harmlos: „Passwort vergessen“ legt den Zugang an. Scheitert ein Schritt,
+ * bleibt nichts Halbes zurück.
  */
 export async function createUser(input: {
   email: string;
@@ -203,10 +214,10 @@ export async function createUser(input: {
   const hash = await ctx.password.hash(input.password);
 
   const id = input.id ?? randomBytes(16).toString('hex');
-  const role = input.role ?? 'admin';
+  const role = input.role ?? 'all';
   let created: AdapterUser | null = null;
   try {
-    if (role === 'website') await writeRole(id, role);
+    if (role !== 'all') await writeRole(id, role);
     created = (await ctx.internalAdapter.createUser(
       { id, name, email, emailVerified: true },
       { method: 'email-password' }
@@ -223,7 +234,7 @@ export async function createUser(input: {
     try {
       // Erst das Konto, dann seine Einschränkung. Ein vorhandenes mit dieser Kennung bleibt stehen.
       if (created) await ctx.internalAdapter.deleteUser(id);
-      if (role === 'website') await writeRole(id, 'admin');
+      if (role !== 'all') await writeRole(id, 'all');
     } catch (undoErr) {
       console.error('[auth] Ein halb angelegtes Konto ließ sich nicht entfernen:', undoErr);
     }
@@ -305,11 +316,25 @@ export async function endSessions(userId: string): Promise<void> {
   sessionsChanged();
 }
 
-/** Die Art eines Kontos ändern. Wer es tut, verwaltet Strix selbst, also bleibt immer jemand übrig. */
+/**
+ * Ein anderes Konto herabstufen oder entfernen. Dass danach noch jemand alles darf, folgt daraus, wer
+ * es tut: das eigene Konto ist tabu, und wer es tut, darf in diesem Augenblick selbst alles. Dafür
+ * geht es nacheinander, sonst nähmen zwei Konten einander gleichzeitig die Rechte.
+ */
+function managing<T>(actingUserId: string, task: () => Promise<T>): Promise<T> {
+  return exclusive('accounts', async () => {
+    const [role, known] = await Promise.all([roleOf(actingUserId), context().then((ctx) => ctx.internalAdapter.findUserById(actingUserId))]);
+    // Ein eben entferntes Konto hat keine Zeile, und keine Zeile heißt „Alles“.
+    if (!known || role !== 'all') throw new ApiError(msg('Ihr Konto darf keine Konten mehr verwalten. Laden Sie die Seite neu.'), 403);
+    return task();
+  });
+}
+
+/** Was ein Konto darf. Gilt sofort, auch in offenen Sitzungen. */
 export async function setRole(userId: string, actingUserId: string, role: UserRole): Promise<void> {
   await assertDataWritable('accounts');
-  if (userId === actingUserId) throw new ApiError(msg('Die Art des eigenen Kontos lässt sich nicht ändern.'));
-  await writeRole(userId, role);
+  if (userId === actingUserId) throw new ApiError(msg('Die Rolle des eigenen Kontos lässt sich nicht ändern.'));
+  await managing(actingUserId, () => writeRole(userId, role));
   if (role === 'website') await endSessions(userId);
   sessionsChanged();
 }
@@ -374,13 +399,12 @@ export async function setUserLocale(userId: string, locale: Locale): Promise<voi
 export async function deleteUser(userId: string, actingUserId: string): Promise<void> {
   await assertDataWritable('accounts');
   if (userId === actingUserId) throw new ApiError(msg('Das eigene Konto lässt sich nicht entfernen.'));
-  if ((await countUsers()) <= 1) throw new ApiError(msg('Das letzte Konto lässt sich nicht entfernen.'));
 
-  await (await context()).internalAdapter.deleteUser(userId);
+  await managing(actingUserId, async () => (await context()).internalAdapter.deleteUser(userId));
   sessionsChanged();
 
   await remove2FA(userId);
   await deleteDocument(COLLECTIONS.USER_STATE, userId);
   // Zuletzt: bis das Konto weg ist, bleibt es, was es war.
-  await writeRole(userId, 'admin');
+  await writeRole(userId, 'all');
 }

@@ -175,7 +175,7 @@ suite('Konten', () => {
   });
 
   it('löscht weder das letzte noch das eigene Konto', async () => {
-    await expect(users.deleteUser(firstId, 'jemand-anderes')).rejects.toThrow(/letzte Konto/);
+    await expect(users.deleteUser(firstId, 'jemand-anderes')).rejects.toMatchObject({ status: 403 });
 
     const second = await users.createUser({ email: 'bert@example.com', name: 'Bert', password: PASSWORD });
     await expect(users.deleteUser(firstId, firstId)).rejects.toThrow(/eigene Konto/);
@@ -193,7 +193,7 @@ suite('Konten', () => {
     expect(await (await config.auth()).api.getSession({ headers: cookieHeader(session!.headers) })).toBeNull();
     expect(await twoFactor.get2FAConfig(second.$id)).toBeNull();
     expect(await signIn('bert@example.com', PASSWORD)).toBeNull();
-    await expect(users.deleteUser(firstId, 'jemand-anderes')).rejects.toThrow(/letzte Konto/);
+    await expect(users.deleteUser(firstId, 'jemand-anderes')).rejects.toMatchObject({ status: 403 });
   });
 
   it('strix-admin setzt ein Passwort, das die Anmeldung annimmt, und räumt das Konto ab', async () => {
@@ -291,7 +291,7 @@ suite('Konten', () => {
     const guest = await users.createUser({ email: 'gast@example.com', name: 'Gast', password: PASSWORD, role: 'website' });
     expect(guest.role).toBe('website');
     expect(await roles.roleOf(guest.$id)).toBe('website');
-    expect(await roles.roleOf(firstId)).toBe('admin');
+    expect(await roles.roleOf(firstId)).toBe('all');
     expect((await users.checkCredentials(' Gast@example.com', PASSWORD))?.$id).toBe(guest.$id);
     expect(await users.checkCredentials('gast@example.com', 'falsch')).toBeNull();
     expect(await users.checkCredentials('niemand@example.com', PASSWORD)).toBeNull();
@@ -300,11 +300,38 @@ suite('Konten', () => {
     await expect(users.setPassword(firstId, firstId, NEW_PASSWORD)).rejects.toThrow(/eigene Passwort/);
     await users.setPassword(guest.$id, firstId, NEW_PASSWORD);
     expect(await users.checkCredentials('gast@example.com', PASSWORD)).toBeNull();
-    await users.setRole(guest.$id, firstId, 'admin');
-    expect(await roles.roleOf(guest.$id)).toBe('admin');
+    await users.setRole(guest.$id, firstId, 'all');
+    expect(await roles.roleOf(guest.$id)).toBe('all');
     await users.setRole(guest.$id, firstId, 'website');
     await users.deleteUser(guest.$id, firstId);
-    expect([...(await roles.websiteUsers())]).toEqual([]);
+    expect([...(await roles.limitedRoles())]).toEqual([]);
+  });
+
+  it('lässt immer jemanden übrig, der alles darf, auch wenn zwei gleichzeitig zugreifen', async () => {
+    const roles = await import('@/lib/auth/roles');
+    const second = await users.createUser({ email: 'zwei@example.com', name: 'Zwei', password: PASSWORD });
+    const both = await Promise.allSettled([users.setRole(second.$id, firstId, 'read'), users.setRole(firstId, second.$id, 'read')]);
+    expect(both.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const loser = (await roles.roleOf(firstId)) === 'all' ? second.$id : firstId;
+    const winner = loser === firstId ? second.$id : firstId;
+    await expect(users.deleteUser(winner, loser)).rejects.toMatchObject({ status: 403 });
+    await expect(users.setRole(winner, loser, 'read')).rejects.toMatchObject({ status: 403 });
+    await users.setRole(loser, winner, 'all');
+
+    // Ein eben entferntes Konto hat keine Rolle mehr und darf trotzdem nichts.
+    const removed = await Promise.allSettled([users.deleteUser(second.$id, firstId), users.deleteUser(firstId, second.$id)]);
+    expect(removed.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await users.countUsers()).toBe(1);
+    // Die übrigen Fälle rechnen mit dem ersten Konto.
+    if (!(await users.getUser(firstId))) throw new Error('Das erste Konto sollte zuerst an der Reihe sein.');
+  });
+
+  it('gibt einer Rolle, die sie nicht kennt, so wenig wie möglich', async () => {
+    const roles = await import('@/lib/auth/roles');
+    await roles.writeRole('aus-der-zukunft', 'superkraft' as never);
+    expect(await roles.roleOf('aus-der-zukunft')).toBe('website');
+    await roles.writeRole('aus-der-zukunft', 'all');
+    expect((await roles.limitedRoles()).size).toBe(0);
   });
 
   it('lässt von einem Konto nichts übrig, dessen Einschränkung sich nicht schreiben ließ', async () => {

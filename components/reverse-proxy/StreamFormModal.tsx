@@ -5,6 +5,7 @@ import ErrorNote from '@/components/ErrorNote';
 import FormHint from '@/components/FormHint';
 import { Plus, Loader2, X, Cable, Server, ShieldAlert, Info, Check, Shield } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import Select from '@/components/Select';
@@ -125,6 +126,8 @@ export default function StreamFormModal({
   const { apiFetch } = useApp();
   const { notify } = useToast();
   const { t, rich } = useT();
+  /** Zum Ansehen: dasselbe Fenster, nichts darin lässt sich ändern. */
+  const readOnly = !useAllowed()('PATCH /api/haproxy/streams/x');
 
   /* Anders als bei einem Dienst zählt `acmeReady` hier nicht: eine
    * TCP-Weiterleitung braucht kein Zertifikat. Auch ohne lässt sich ein
@@ -328,13 +331,13 @@ export default function StreamFormModal({
           </span>
           <div className="form-wizard-titles">
             <h2 className="modal-title">
-              {t(editingId ? 'TCP-Weiterleitung bearbeiten' : 'TCP-Weiterleitung anlegen')}
+              {t(readOnly ? 'TCP-Weiterleitung' : editingId ? 'TCP-Weiterleitung bearbeiten' : 'TCP-Weiterleitung anlegen')}
               {edit && <span className="modal-subject">{edit.stream.port === null ? editingId : t('Port {port}', { port: edit.stream.port })}</span>}
               {template && <span className="modal-subject">{t('Kopie von {name}', { name: t('Port {port}', { port: template.port ?? template.id }) })}</span>}
             </h2>
             <p className="form-wizard-sub">{t('Ein Port dieses Servers an ein Ziel dahinter.')}</p>
           </div>
-          <GroupPick value={scope} options={scopeOptions} onChange={setScope} />
+          {!readOnly && <GroupPick value={scope} options={scopeOptions} onChange={setScope} />}
           <button
             type="button"
             className="modal-close"
@@ -350,6 +353,7 @@ export default function StreamFormModal({
           <div className="modal-body">
             <FormSteps steps={STREAM_TABS} value={tab} onChange={setTab} />
 
+            <fieldset className="form-lock" disabled={readOnly}>
             <div className="form-columns">
               <div className="form-col">
                 {tab === 'port' && (
@@ -674,12 +678,13 @@ export default function StreamFormModal({
 
               </div>
             </div>
+            </fieldset>
           </div>
 
           {/* Der Grund, aus dem der Knopf unten gesperrt ist, als Zeile über dem
               Fuß wie in `ServiceFormModal`. Nach einem Absenden, das die
               Prüfung beanstandet hat, deren Meldung. */}
-          {(formError || (inputError && started)) && (
+          {!readOnly && (formError || (inputError && started)) && (
             <div className="form-wizard-hint">
               {formError ? (
                 <FormHint tone="danger"><ErrorNote text={formError} /></FormHint>
@@ -698,6 +703,7 @@ export default function StreamFormModal({
             submitReady={!inputError && portCheck?.free !== false}
             submitLabel={t(editingId ? 'Speichern' : 'Anlegen')}
             submitIcon={<Cable size={16} />}
+            readOnly={readOnly}
           />
         </form>
       </div>

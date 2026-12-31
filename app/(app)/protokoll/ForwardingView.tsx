@@ -13,6 +13,7 @@ import { errorText } from '@/components/errorText';
 import { formatAgo, formatDateTime } from '@/components/system/format';
 import { formatCount } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import AccessLock from '@/components/AccessLock';
 import KvRow from '@/ui/tool/KvRow';
 // Rein: Auswahlmöglichkeiten und Vorgaben.
 import {
@@ -309,377 +310,379 @@ export default function ForwardingView({
   const plainHttp = /^http:\/\//i.test(http.url.trim());
 
   return (
-    <div className="strix-fit">
-      <div className="strix-main-side sys-block">
-        <div className="strix-stack">
-          <div className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">
-                  <Server size={17} />
-                  Syslog
-                  <InfoHint text={t('Jeder Eintrag geht als Nachricht nach RFC 5424 an einen Syslog-Server, in der Reihenfolge des Protokolls. Weitergeleitet wird, was ab dem Einschalten geschieht. Frühere Einträge liefert der Export.')} />
-                </h2>
-                <p className="card-subtitle">{t('Für rsyslog, syslog-ng, Graylog, QRadar und andere.')}</p>
-              </div>
-            </div>
-
-            <form className="card-body" onSubmit={saveSyslog}>
-              {syslogError && <div className="alert alert-danger">{syslogError}</div>}
-
-              <SwitchRow
-                label={t('An den Syslog-Server weiterleiten')}
-                checked={syslog.enabled}
-                disabled={saving !== null}
-                onChange={(next) => editSyslog({ enabled: next })}
-              />
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="syslog-host">{t('Server')}</label>
-                  <input
-                    id="syslog-host"
-                    className="form-input"
-                    type="text"
-                    placeholder="siem.example.org"
-                    value={syslog.host}
-                    disabled={saving !== null}
-                    onChange={(event) => editSyslog({ host: event.target.value })}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="syslog-port">{t('Port')}</label>
-                  <input
-                    id="syslog-port"
-                    className="form-input"
-                    type="text"
-                    inputMode="numeric"
-                    value={syslog.port}
-                    disabled={saving !== null}
-                    onChange={(event) => editSyslog({ port: event.target.value.replace(/\D/g, '').slice(0, 5) })}
-                    autoComplete="off"
-                  />
+    <AccessLock action="PATCH /api/audit/settings">
+      <div className="strix-fit">
+        <div className="strix-main-side sys-block">
+          <div className="strix-stack">
+            <div className="card">
+              <div className="card-header">
+                <div>
+                  <h2 className="card-title">
+                    <Server size={17} />
+                    Syslog
+                    <InfoHint text={t('Jeder Eintrag geht als Nachricht nach RFC 5424 an einen Syslog-Server, in der Reihenfolge des Protokolls. Weitergeleitet wird, was ab dem Einschalten geschieht. Frühere Einträge liefert der Export.')} />
+                  </h2>
+                  <p className="card-subtitle">{t('Für rsyslog, syslog-ng, Graylog, QRadar und andere.')}</p>
                 </div>
               </div>
 
-              <div className="form-row">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="syslog-protocol">{t('Übertragung')}</label>
-                  <Select
-                    id="syslog-protocol"
-                    value={syslog.protocol}
-                    disabled={saving !== null}
-                    options={SYSLOG_PROTOCOL_CHOICES.map((option) => ({ ...option, hint: t(option.hint) }))}
-                    onChange={(value) =>
-                      editSyslog({
-                        protocol: value,
-                        // Der Port folgt, solange er der übliche der bisherigen Übertragung war.
-                        port:
-                          syslog.port === String(SYSLOG_DEFAULT_PORTS[syslog.protocol])
-                            ? String(SYSLOG_DEFAULT_PORTS[value])
-                            : syslog.port,
-                      })
-                    }
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="syslog-format">{t('Format')}</label>
-                  <Select
-                    id="syslog-format"
-                    value={syslog.format}
-                    disabled={saving !== null}
-                    options={SYSLOG_FORMAT_CHOICES.map((option) => ({ ...option, hint: t(option.hint) }))}
-                    onChange={(value) => editSyslog({ format: value })}
-                  />
-                </div>
-              </div>
+              <form className="card-body" onSubmit={saveSyslog}>
+                {syslogError && <div className="alert alert-danger">{syslogError}</div>}
 
-              {syslog.protocol !== 'tls' && (
-                <div className="alert alert-warning">
-                  {syslog.protocol === 'udp'
-                    ? t('Über UDP geht das Protokoll unverschlüsselt durchs Netz, und eine verlorene Nachricht bemerkt niemand.')
-                    : t('Über TCP geht das Protokoll unverschlüsselt durchs Netz.')}
-                </div>
-              )}
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="syslog-facility">
-                    {t('Facility')}
-                    <InfoHint text={t('Die Einordnung der Nachricht beim Empfänger. Viele Syslog-Server sortieren danach in Dateien.')} />
-                  </label>
-                  <Select
-                    id="syslog-facility"
-                    value={syslog.facility}
-                    disabled={saving !== null}
-                    options={SYSLOG_FACILITY_NAMES.map((value) => ({ value, label: value }))}
-                    onChange={(value) => editSyslog({ facility: value })}
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="syslog-app">
-                    {t('Name der Anwendung')}
-                    <InfoHint text={t('Steht im Kopf jeder Nachricht (APP-NAME). Daran erkennt der Empfänger, was von Strix kommt.')} />
-                  </label>
-                  <input
-                    id="syslog-app"
-                    className="form-input"
-                    type="text"
-                    value={syslog.appName}
-                    maxLength={48}
-                    disabled={saving !== null}
-                    onChange={(event) => editSyslog({ appName: event.target.value })}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </div>
-              </div>
-
-              {syslog.protocol !== 'udp' && (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="syslog-framing">
-                    {t('Trennung der Nachrichten')}
-                    <InfoHint text={t('Woran der Empfänger auf einer Verbindung das Ende einer Nachricht erkennt. Kommt dort nur eine einzige lange Zeile an, ist es die falsche Wahl.')} />
-                  </label>
-                  <Select
-                    id="syslog-framing"
-                    value={syslog.framing}
-                    disabled={saving !== null}
-                    options={SYSLOG_FRAMING_CHOICES.map((option) => ({ ...option, label: t(option.label), hint: t(option.hint) }))}
-                    onChange={(value) => editSyslog({ framing: value })}
-                  />
-                </div>
-              )}
-
-              {syslog.protocol === 'tls' && (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="syslog-ca">
-                    {t('CA-Zertifikat (PEM)')}
-                    <InfoHint text={t('Nur nötig, wenn das Zertifikat des Syslog-Servers aus einer eigenen PKI stammt. Leer: geprüft wird gegen die CAs des Systems. Das Zertifikat wird immer geprüft.')} />
-                  </label>
-                  <textarea
-                    id="syslog-ca"
-                    className="form-textarea mono"
-                    rows={4}
-                    placeholder="-----BEGIN CERTIFICATE-----"
-                    value={syslog.caPem}
-                    disabled={saving !== null}
-                    onChange={(event) => editSyslog({ caPem: event.target.value })}
-                    spellCheck={false}
-                  />
-                </div>
-              )}
-
-              <SwitchRow
-                label={
-                  <>
-                    {t('Zugriffslog von HAProxy mitschicken')}
-                    <InfoHint text={t('Jede Zeile, die HAProxy schreibt, geht zusätzlich an diesen Server, mit dem Namen „haproxy“. Ohne Garantie: nimmt der Server nichts an, warten die letzten 5.000 Zeilen, ältere fallen weg.')} />
-                  </>
-                }
-                hint={t('Jede Anfrage an den Proxy, das können sehr viele sein.')}
-                checked={syslog.haproxyLog}
-                disabled={saving !== null}
-                onChange={(next) => editSyslog({ haproxyLog: next })}
-              />
-
-              <div className="strix-form-actions">
-                <SaveButton saving={saving === 'syslog'} disabled={saving !== null || !syslogDraft} />
-                <button
-                  className="btn btn-secondary"
-                  type="button"
-                  onClick={() => void sendTest('syslog')}
-                  disabled={testing !== null || !syslogSaved || syslogDraft !== null}
-                  data-tooltip={
-                    !syslogSaved ? t('Erst den Server speichern.') : syslogDraft !== null ? t('Erst die Änderungen speichern.') : undefined
-                  }
-                >
-                  {testing === 'syslog' ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
-                  {t('Testnachricht senden')}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          <div className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">
-                  <Globe size={17} />
-                  {t('HTTP-Endpunkt')}
-                  <InfoHint text={t('Jeder Eintrag geht als JSON per POST an eine Adresse. Zugestellt heißt hier: der Endpunkt antwortet mit 2xx. Weitergeleitet wird, was ab dem Einschalten geschieht.')} />
-                </h2>
-                <p className="card-subtitle">{t('Für Splunk HEC, Elastic, Logstash und eigene Webhooks.')}</p>
-              </div>
-            </div>
-
-            <form className="card-body" onSubmit={saveHttp}>
-              {httpError && <div className="alert alert-danger">{httpError}</div>}
-
-              <SwitchRow
-                label={t('An den Endpunkt weiterleiten')}
-                checked={http.enabled}
-                disabled={saving !== null}
-                onChange={(next) => editHttp({ enabled: next })}
-              />
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="http-url">{t('Adresse')}</label>
-                <input
-                  id="http-url"
-                  className="form-input"
-                  type="url"
-                  placeholder="https://siem.example.org:8088/services/collector/event"
-                  value={http.url}
+                <SwitchRow
+                  label={t('An den Syslog-Server weiterleiten')}
+                  checked={syslog.enabled}
                   disabled={saving !== null}
-                  onChange={(event) => editHttp({ url: event.target.value })}
-                  autoComplete="off"
-                  spellCheck={false}
+                  onChange={(next) => editSyslog({ enabled: next })}
                 />
-              </div>
 
-              {plainHttp && (
-                <div className="alert alert-warning">
-                  {t('Über http:// gehen das Protokoll und der Wert der Kopfzeile unverschlüsselt durchs Netz.')}
-                </div>
-              )}
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="http-body">{t('Aufbau')}</label>
-                <Select
-                  id="http-body"
-                  value={http.body}
-                  disabled={saving !== null}
-                  options={HTTP_BODY_CHOICES.map((option) => ({ ...option, hint: t(option.hint) }))}
-                  onChange={(value) => editHttp({ body: value })}
-                />
-              </div>
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="http-header-name">
-                    {t('Kopfzeile')}
-                    <InfoHint text={t('Der Name der Kopfzeile, mit der sich Strix am Endpunkt ausweist. Meist Authorization.')} />
-                  </label>
-                  <input
-                    id="http-header-name"
-                    className="form-input"
-                    type="text"
-                    placeholder="Authorization"
-                    value={http.headerName}
-                    disabled={saving !== null}
-                    onChange={(event) => editHttp({ headerName: event.target.value })}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </div>
-                <div className="form-group">
-                  <div className="form-label-row">
-                    <label className="form-label" htmlFor="http-header-value">{t('Wert')}</label>
-                    <span className={`badge-status ${settings.http.headerValueSet ? 'badge-success' : 'badge-neutral'}`}>
-                      <span className="dot" />
-                      {settings.http.headerValueSet ? t('Gesetzt') : t('Nicht gesetzt')}
-                    </span>
-                    <InfoHint text={t('Der ganze Wert, etwa „Splunk <Token>“ oder „Bearer <Token>“. Er liegt verschlüsselt in der Datenbank und wird nach dem Speichern nicht mehr angezeigt.')} />
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="syslog-host">{t('Server')}</label>
+                    <input
+                      id="syslog-host"
+                      className="form-input"
+                      type="text"
+                      placeholder="siem.example.org"
+                      value={syslog.host}
+                      disabled={saving !== null}
+                      onChange={(event) => editSyslog({ host: event.target.value })}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
                   </div>
-                  <input
-                    id="http-header-value"
-                    className="form-input"
-                    type="password"
-                    placeholder={settings.http.headerValueSet ? t('Leer lassen, um ihn zu behalten') : ''}
-                    value={http.headerValue}
-                    disabled={saving !== null}
-                    onChange={(event) => editHttp({ headerValue: event.target.value })}
-                    autoComplete="new-password"
-                  />
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="syslog-port">{t('Port')}</label>
+                    <input
+                      id="syslog-port"
+                      className="form-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={syslog.port}
+                      disabled={saving !== null}
+                      onChange={(event) => editSyslog({ port: event.target.value.replace(/\D/g, '').slice(0, 5) })}
+                      autoComplete="off"
+                    />
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="syslog-protocol">{t('Übertragung')}</label>
+                    <Select
+                      id="syslog-protocol"
+                      value={syslog.protocol}
+                      disabled={saving !== null}
+                      options={SYSLOG_PROTOCOL_CHOICES.map((option) => ({ ...option, hint: t(option.hint) }))}
+                      onChange={(value) =>
+                        editSyslog({
+                          protocol: value,
+                          // Der Port folgt, solange er der übliche der bisherigen Übertragung war.
+                          port:
+                            syslog.port === String(SYSLOG_DEFAULT_PORTS[syslog.protocol])
+                              ? String(SYSLOG_DEFAULT_PORTS[value])
+                              : syslog.port,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="syslog-format">{t('Format')}</label>
+                    <Select
+                      id="syslog-format"
+                      value={syslog.format}
+                      disabled={saving !== null}
+                      options={SYSLOG_FORMAT_CHOICES.map((option) => ({ ...option, hint: t(option.hint) }))}
+                      onChange={(value) => editSyslog({ format: value })}
+                    />
+                  </div>
+                </div>
+
+                {syslog.protocol !== 'tls' && (
+                  <div className="alert alert-warning">
+                    {syslog.protocol === 'udp'
+                      ? t('Über UDP geht das Protokoll unverschlüsselt durchs Netz, und eine verlorene Nachricht bemerkt niemand.')
+                      : t('Über TCP geht das Protokoll unverschlüsselt durchs Netz.')}
+                  </div>
+                )}
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="syslog-facility">
+                      {t('Facility')}
+                      <InfoHint text={t('Die Einordnung der Nachricht beim Empfänger. Viele Syslog-Server sortieren danach in Dateien.')} />
+                    </label>
+                    <Select
+                      id="syslog-facility"
+                      value={syslog.facility}
+                      disabled={saving !== null}
+                      options={SYSLOG_FACILITY_NAMES.map((value) => ({ value, label: value }))}
+                      onChange={(value) => editSyslog({ facility: value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="syslog-app">
+                      {t('Name der Anwendung')}
+                      <InfoHint text={t('Steht im Kopf jeder Nachricht (APP-NAME). Daran erkennt der Empfänger, was von Strix kommt.')} />
+                    </label>
+                    <input
+                      id="syslog-app"
+                      className="form-input"
+                      type="text"
+                      value={syslog.appName}
+                      maxLength={48}
+                      disabled={saving !== null}
+                      onChange={(event) => editSyslog({ appName: event.target.value })}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </div>
+                </div>
+
+                {syslog.protocol !== 'udp' && (
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="syslog-framing">
+                      {t('Trennung der Nachrichten')}
+                      <InfoHint text={t('Woran der Empfänger auf einer Verbindung das Ende einer Nachricht erkennt. Kommt dort nur eine einzige lange Zeile an, ist es die falsche Wahl.')} />
+                    </label>
+                    <Select
+                      id="syslog-framing"
+                      value={syslog.framing}
+                      disabled={saving !== null}
+                      options={SYSLOG_FRAMING_CHOICES.map((option) => ({ ...option, label: t(option.label), hint: t(option.hint) }))}
+                      onChange={(value) => editSyslog({ framing: value })}
+                    />
+                  </div>
+                )}
+
+                {syslog.protocol === 'tls' && (
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="syslog-ca">
+                      {t('CA-Zertifikat (PEM)')}
+                      <InfoHint text={t('Nur nötig, wenn das Zertifikat des Syslog-Servers aus einer eigenen PKI stammt. Leer: geprüft wird gegen die CAs des Systems. Das Zertifikat wird immer geprüft.')} />
+                    </label>
+                    <textarea
+                      id="syslog-ca"
+                      className="form-textarea mono"
+                      rows={4}
+                      placeholder="-----BEGIN CERTIFICATE-----"
+                      value={syslog.caPem}
+                      disabled={saving !== null}
+                      onChange={(event) => editSyslog({ caPem: event.target.value })}
+                      spellCheck={false}
+                    />
+                  </div>
+                )}
+
+                <SwitchRow
+                  label={
+                    <>
+                      {t('Zugriffslog von HAProxy mitschicken')}
+                      <InfoHint text={t('Jede Zeile, die HAProxy schreibt, geht zusätzlich an diesen Server, mit dem Namen „haproxy“. Ohne Garantie: nimmt der Server nichts an, warten die letzten 5.000 Zeilen, ältere fallen weg.')} />
+                    </>
+                  }
+                  hint={t('Jede Anfrage an den Proxy, das können sehr viele sein.')}
+                  checked={syslog.haproxyLog}
+                  disabled={saving !== null}
+                  onChange={(next) => editSyslog({ haproxyLog: next })}
+                />
+
+                <div className="strix-form-actions">
+                  <SaveButton saving={saving === 'syslog'} disabled={saving !== null || !syslogDraft} />
+                  <button
+                    className="btn btn-secondary"
+                    type="button"
+                    onClick={() => void sendTest('syslog')}
+                    disabled={testing !== null || !syslogSaved || syslogDraft !== null}
+                    data-tooltip={
+                      !syslogSaved ? t('Erst den Server speichern.') : syslogDraft !== null ? t('Erst die Änderungen speichern.') : undefined
+                    }
+                  >
+                    {testing === 'syslog' ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
+                    {t('Testnachricht senden')}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="card">
+              <div className="card-header">
+                <div>
+                  <h2 className="card-title">
+                    <Globe size={17} />
+                    {t('HTTP-Endpunkt')}
+                    <InfoHint text={t('Jeder Eintrag geht als JSON per POST an eine Adresse. Zugestellt heißt hier: der Endpunkt antwortet mit 2xx. Weitergeleitet wird, was ab dem Einschalten geschieht.')} />
+                  </h2>
+                  <p className="card-subtitle">{t('Für Splunk HEC, Elastic, Logstash und eigene Webhooks.')}</p>
                 </div>
               </div>
 
-              {!plainHttp && (
+              <form className="card-body" onSubmit={saveHttp}>
+                {httpError && <div className="alert alert-danger">{httpError}</div>}
+
+                <SwitchRow
+                  label={t('An den Endpunkt weiterleiten')}
+                  checked={http.enabled}
+                  disabled={saving !== null}
+                  onChange={(next) => editHttp({ enabled: next })}
+                />
+
                 <div className="form-group">
-                  <label className="form-label" htmlFor="http-ca">
-                    {t('CA-Zertifikat (PEM)')}
-                    <InfoHint text={t('Nur nötig, wenn das Zertifikat des Endpunkts aus einer eigenen PKI stammt. Leer: geprüft wird gegen die CAs des Systems. Das Zertifikat wird immer geprüft.')} />
-                  </label>
-                  <textarea
-                    id="http-ca"
-                    className="form-textarea mono"
-                    rows={4}
-                    placeholder="-----BEGIN CERTIFICATE-----"
-                    value={http.caPem}
+                  <label className="form-label" htmlFor="http-url">{t('Adresse')}</label>
+                  <input
+                    id="http-url"
+                    className="form-input"
+                    type="url"
+                    placeholder="https://siem.example.org:8088/services/collector/event"
+                    value={http.url}
                     disabled={saving !== null}
-                    onChange={(event) => editHttp({ caPem: event.target.value })}
+                    onChange={(event) => editHttp({ url: event.target.value })}
+                    autoComplete="off"
                     spellCheck={false}
                   />
                 </div>
-              )}
 
-              <div className="strix-form-actions">
-                <SaveButton saving={saving === 'http'} disabled={saving !== null || !httpDraft} />
-                <button
-                  className="btn btn-secondary"
-                  type="button"
-                  onClick={() => void sendTest('http')}
-                  disabled={testing !== null || !httpSaved || httpDraft !== null}
-                  data-tooltip={
-                    !httpSaved ? t('Erst die Adresse speichern.') : httpDraft !== null ? t('Erst die Änderungen speichern.') : undefined
-                  }
-                >
-                  {testing === 'http' ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
-                  {t('Testnachricht senden')}
-                </button>
-                {settings.http.headerValueSet && (
-                  <button className="btn btn-ghost" type="button" onClick={() => void clearHeaderValue()} disabled={saving !== null}>
-                    <Trash2 size={16} />
-                    {t('Wert entfernen')}
-                  </button>
+                {plainHttp && (
+                  <div className="alert alert-warning">
+                    {t('Über http:// gehen das Protokoll und der Wert der Kopfzeile unverschlüsselt durchs Netz.')}
+                  </div>
                 )}
-              </div>
-            </form>
-          </div>
-        </div>
 
-        <div className="strix-side">
-          <div className="card">
-            <div className="card-header">
-              <h2 className="card-title">
-                <Activity size={17} />
-                {t('Zustand')}
-              </h2>
-            </div>
-            <div className="card-body">
-              <StateBlock status={statusOf('syslog')} title="Syslog" now={now} />
-              <StateBlock status={statusOf('http')} title={t('HTTP-Endpunkt')} now={now} />
+                <div className="form-group">
+                  <label className="form-label" htmlFor="http-body">{t('Aufbau')}</label>
+                  <Select
+                    id="http-body"
+                    value={http.body}
+                    disabled={saving !== null}
+                    options={HTTP_BODY_CHOICES.map((option) => ({ ...option, hint: t(option.hint) }))}
+                    onChange={(value) => editHttp({ body: value })}
+                  />
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="http-header-name">
+                      {t('Kopfzeile')}
+                      <InfoHint text={t('Der Name der Kopfzeile, mit der sich Strix am Endpunkt ausweist. Meist Authorization.')} />
+                    </label>
+                    <input
+                      id="http-header-name"
+                      className="form-input"
+                      type="text"
+                      placeholder="Authorization"
+                      value={http.headerName}
+                      disabled={saving !== null}
+                      onChange={(event) => editHttp({ headerName: event.target.value })}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <div className="form-label-row">
+                      <label className="form-label" htmlFor="http-header-value">{t('Wert')}</label>
+                      <span className={`badge-status ${settings.http.headerValueSet ? 'badge-success' : 'badge-neutral'}`}>
+                        <span className="dot" />
+                        {settings.http.headerValueSet ? t('Gesetzt') : t('Nicht gesetzt')}
+                      </span>
+                      <InfoHint text={t('Der ganze Wert, etwa „Splunk <Token>“ oder „Bearer <Token>“. Er liegt verschlüsselt in der Datenbank und wird nach dem Speichern nicht mehr angezeigt.')} />
+                    </div>
+                    <input
+                      id="http-header-value"
+                      className="form-input"
+                      type="password"
+                      placeholder={settings.http.headerValueSet ? t('Leer lassen, um ihn zu behalten') : ''}
+                      value={http.headerValue}
+                      disabled={saving !== null}
+                      onChange={(event) => editHttp({ headerValue: event.target.value })}
+                      autoComplete="new-password"
+                    />
+                  </div>
+                </div>
+
+                {!plainHttp && (
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="http-ca">
+                      {t('CA-Zertifikat (PEM)')}
+                      <InfoHint text={t('Nur nötig, wenn das Zertifikat des Endpunkts aus einer eigenen PKI stammt. Leer: geprüft wird gegen die CAs des Systems. Das Zertifikat wird immer geprüft.')} />
+                    </label>
+                    <textarea
+                      id="http-ca"
+                      className="form-textarea mono"
+                      rows={4}
+                      placeholder="-----BEGIN CERTIFICATE-----"
+                      value={http.caPem}
+                      disabled={saving !== null}
+                      onChange={(event) => editHttp({ caPem: event.target.value })}
+                      spellCheck={false}
+                    />
+                  </div>
+                )}
+
+                <div className="strix-form-actions">
+                  <SaveButton saving={saving === 'http'} disabled={saving !== null || !httpDraft} />
+                  <button
+                    className="btn btn-secondary"
+                    type="button"
+                    onClick={() => void sendTest('http')}
+                    disabled={testing !== null || !httpSaved || httpDraft !== null}
+                    data-tooltip={
+                      !httpSaved ? t('Erst die Adresse speichern.') : httpDraft !== null ? t('Erst die Änderungen speichern.') : undefined
+                    }
+                  >
+                    {testing === 'http' ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
+                    {t('Testnachricht senden')}
+                  </button>
+                  {settings.http.headerValueSet && (
+                    <button className="btn btn-ghost" type="button" onClick={() => void clearHeaderValue()} disabled={saving !== null}>
+                      <Trash2 size={16} />
+                      {t('Wert entfernen')}
+                    </button>
+                  )}
+                </div>
+              </form>
             </div>
           </div>
-          {settings.syslog.enabled && settings.syslog.haproxyLog && overview.haproxyLog.dropped > 0 && (
-            <div className="alert alert-warning">
-              {t('Seit dem Start von Strix sind {count} Zeilen von HAProxy weggefallen, weil der Syslog-Server sie nicht annahm.', {
-                count: formatCount(locale, overview.haproxyLog.dropped),
-              })}
+
+          <div className="strix-side">
+            <div className="card">
+              <div className="card-header">
+                <h2 className="card-title">
+                  <Activity size={17} />
+                  {t('Zustand')}
+                </h2>
+              </div>
+              <div className="card-body">
+                <StateBlock status={statusOf('syslog')} title="Syslog" now={now} />
+                <StateBlock status={statusOf('http')} title={t('HTTP-Endpunkt')} now={now} />
+              </div>
             </div>
-          )}
-          <div className="card">
-            <div className="card-header">
-              <h2 className="card-title">
-                <Download size={17} />
-                {t('Selbst abholen')}
-                <InfoHint text={t('Ein SIEM kann das Protokoll auch selbst holen: GET /api/internal/audit mit einem API-Key. Mit after=<cursor> liefert jede Anfrage, was seit der vorigen dazukam, jeden Eintrag genau einmal.')} />
-              </h2>
-            </div>
-            <p className="form-list-empty">
-              {t('Statt der Weiterleitung oder zusätzlich: über die API mit einem API-Key.')}
-            </p>
-            <div className="strix-form-actions">
-              <Link className="btn btn-secondary btn-sm" href="/reverse-proxy/api">
-                {t('API und MCP')}
-              </Link>
+            {settings.syslog.enabled && settings.syslog.haproxyLog && overview.haproxyLog.dropped > 0 && (
+              <div className="alert alert-warning">
+                {t('Seit dem Start von Strix sind {count} Zeilen von HAProxy weggefallen, weil der Syslog-Server sie nicht annahm.', {
+                  count: formatCount(locale, overview.haproxyLog.dropped),
+                })}
+              </div>
+            )}
+            <div className="card">
+              <div className="card-header">
+                <h2 className="card-title">
+                  <Download size={17} />
+                  {t('Selbst abholen')}
+                  <InfoHint text={t('Ein SIEM kann das Protokoll auch selbst holen: GET /api/internal/audit mit einem API-Key. Mit after=<cursor> liefert jede Anfrage, was seit der vorigen dazukam, jeden Eintrag genau einmal.')} />
+                </h2>
+              </div>
+              <p className="form-list-empty">
+                {t('Statt der Weiterleitung oder zusätzlich: über die API mit einem API-Key.')}
+              </p>
+              <div className="strix-form-actions">
+                <Link className="btn btn-secondary btn-sm" href="/reverse-proxy/api">
+                  {t('API und MCP')}
+                </Link>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </AccessLock>
   );
 }

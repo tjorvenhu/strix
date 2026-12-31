@@ -153,28 +153,44 @@ Schlüssel des HMAC ist aus `encryptionKey` abgeleitet: ein Abzug der Datenbank
 allein reicht nicht zum Durchprobieren, und nach dem Zurückspielen einer
 Sicherung gelten die Codes weiter, weil `secrets.json` mitkommt.
 
-## Zwei Arten von Konten: `lib/auth/roles.ts`
+## Rollen der Konten: `lib/access.ts`, `lib/auth/roles.ts`
 
-| Art | In der Oberfläche | Darf |
+| Rolle | In der Oberfläche | Darf |
 |---|---|---|
-| `admin` | „Verwaltet Strix“ | alles, wie bisher jedes Konto |
+| `all` | „Alles“ | alles |
+| `proxy` | „Reverse-Proxy“ | Ziele, TCP, Gruppen und Zertifikate lesen und ändern, dazu Übersicht, Statistik, Logs und Besucher ansehen |
+| `read` | „Nur lesen“ | alles ansehen außer Geheimnissen, nichts ändern |
 | `website` | „Nur Websites“ | sich vor Websites anmelden, die auf Benutzer beschränkt sind ([`reverse-proxy.md`](reverse-proxy.md), „Die Sperre auf Benutzer“), sonst nichts |
 
-- **Eine Zeile in `user_roles` gibt es nur für `website`**, ihre Kennung ist die des
-  Kontos. Ohne Zeile verwaltet ein Konto Strix: so brauchen bestehende Konten keine
+Die ersten drei heißen und bedeuten dasselbe wie die Rechte der API-Keys. Ein Unterschied ist
+Absicht: ein Key mit „Reverse-Proxy“ liest weder Statistik noch Log, ein Konto schon. Wer ein Ziel
+betreut, muss sehen, ob es läuft und wer es aufruft.
+
+- **Eine Tabelle für alle:** `ROUTES` in `lib/access.ts` nennt je Route und Methode, was sie
+  verlangt. `requireSession(request)` setzt sie für Konten durch, `requireServiceToken` für Keys.
+  Eine Route ohne Zeile verlangt „Alles“, und `tests/security/access.test.ts` verlangt für jede eine.
+- **Die Oberfläche fragt dieselbe Tabelle** (`useAllowed`): ein Knopf steht da, genau wenn seine
+  Anfrage durchginge. `AccessLock` sperrt ein ganzes Formular und nimmt seine Knöpfe weg,
+  `PageGate` ersetzt eine Seite, die ein Konto nicht lesen darf. Die Leiste und die Suche lassen sie weg.
+- **„Nur lesen“ sieht keine Geheimnisse.** Werte von Headern und Zeilen, die nach einem Zugang
+  aussehen, kommen als `***` (`withoutSecrets` in `lib/haproxy/config-secrets.ts`). Herunterladen
+  von Sicherungen und `HAProxy ohne Strix` gelten als Schreiben: darin liegen private Schlüssel.
+- **Eine geänderte Rolle gilt sofort.** Gelesen wird sie bei jeder Anfrage, nicht bei der Anmeldung.
+  Die Anmeldung lehnt „Nur Websites“ zusätzlich mit `403` ab, damit dort der Grund steht.
+- **Wer alles darf, hat keine Zeile in `user_roles`**: so brauchen bestehende Konten keine
   Umstellung. Lässt sich die Tabelle nicht lesen, fliegt der Fehler weiter. Aus
-  „nicht lesbar“ darf kein Konto werden, das alles darf.
+  „nicht lesbar“ darf kein Konto werden, das alles darf. Eine Rolle, die diese Fassung nicht
+  kennt, gilt als „Nur Websites“. Ältere Fassungen lesen jede Zeile so.
 - **Beim Anlegen steht die Zeile vor dem Konto** (`createUser`), beim Entfernen fällt
-  sie nach ihm: ein Konto, dem sie auch nur kurz fehlt, verwaltet Strix.
-- **Durchgesetzt in `getSession`** (`lib/session.ts`), nicht erst bei der Anmeldung:
-  eine Sitzung aus der Zeit vor der Umstellung nützt danach nichts mehr. Die
-  Anmeldung mit Passwort oder Passkey lehnt solche Konten zusätzlich mit `403` ab,
-  damit dort der Grund steht.
-- **Das eigene Konto lässt sich weder umstellen noch entfernen.** So bleibt immer
-  jemand, der Strix verwaltet.
-- **Nicht in `user_state`:** den führt jeder Knoten selbst, die Art eines Kontos muss
+  sie nach ihm: ein Konto, dem sie auch nur kurz fehlt, darf alles.
+- **Es bleibt immer jemand mit „Alles“.** Das eigene Konto lässt sich weder umstellen noch
+  entfernen, und beides geht nacheinander (`managing` in `lib/auth/users.ts`): sonst nähmen zwei
+  Konten einander gleichzeitig die Rechte.
+- **Für die Freigabe einer Website** bekommt „Reverse-Proxy“ nur Name und Adresse der Konten
+  (`GET /api/haproxy/site-users`), nicht die Seite „Benutzer“.
+- **Nicht in `user_state`:** den führt jeder Knoten selbst, die Rolle eines Kontos muss
   aber mit dem Abgleich mitgehen ([`hochverfuegbarkeit.md`](hochverfuegbarkeit.md)).
-- `PATCH /api/users/<id>` setzt Art und ein neues Passwort (das beendet alle
+- `PATCH /api/users/<id>` setzt Rolle und ein neues Passwort (das beendet alle
   Sitzungen des Kontos) und schreibt `user_updated` ins Protokoll. API und MCP
   verwalten weiter keine Konten.
 - **Ein neuer Zugang zu allem verlangt das eigene Passwort** (`requireOwnPassword`,

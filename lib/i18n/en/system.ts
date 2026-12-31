@@ -992,4 +992,5 @@ export const system: Dictionary = {
   'Strix hat nicht geantwortet.': 'Strix did not respond.',
   'Aufgetreten am {when}. Dasselbe steht im Log des Containers.': 'Occurred on {when}. The container log has the same.',
   'Ziel bearbeiten': 'Edit target',
+  'Ziel ansehen': 'View target',
 };

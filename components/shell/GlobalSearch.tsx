@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import SharedGlobalSearch, { type GlobalSearchGroup } from '@/ui/shell/GlobalSearch';
 import { useApp } from '@/components/AppShell';
 import { NAV_PAGES, type NavFeature } from '@/components/Sidebar';
+import { useAllowed, type Action } from '@/components/useAllowed';
 import { useT } from '@/lib/i18n/react';
 import {
   SEARCH_MAX_PER_GROUP,
@@ -19,9 +20,16 @@ export { openGlobalSearch } from '@/ui/shell/GlobalSearch';
  * Die Seiten aus der Navigation, im Browser gefiltert: sie stehen sofort da.
  * Gesucht wird in den Namen der gewählten Sprache, denn die stehen in der Leiste.
  */
-function pagesFor(query: string, t: (text: string) => string, features: Partial<Record<NavFeature, boolean>>): GlobalSearchGroup[] {
+function pagesFor(
+  query: string,
+  t: (text: string) => string,
+  features: Partial<Record<NavFeature, boolean>>,
+  allowed: (action: Action) => boolean
+): GlobalSearchGroup[] {
   const words = searchWords(query);
-  const pages = NAV_PAGES.filter((page) => !page.feature || features[page.feature] === true).map((page) => ({
+  const pages = NAV_PAGES.filter(
+    (page) => (!page.feature || features[page.feature] === true) && (!page.needs || allowed(page.needs))
+  ).map((page) => ({
     ...page,
     title: t(page.title),
     subtitle: page.subtitle ? t(page.subtitle) : undefined,
@@ -42,7 +50,11 @@ export default function GlobalSearch() {
   const { apiFetch } = useApp();
   const { t } = useT();
   const { sync, branding, experimental } = useApp().session.features ?? {};
-  const localGroups = useCallback((query: string) => pagesFor(query, t, { sync, branding, experimental }), [t, sync, branding, experimental]);
+  const allowed = useAllowed();
+  const localGroups = useCallback(
+    (query: string) => pagesFor(query, t, { sync, branding, experimental }, allowed),
+    [t, sync, branding, experimental, allowed]
+  );
 
   const search = useCallback(
     async (query: string): Promise<GlobalSearchGroup[]> => {

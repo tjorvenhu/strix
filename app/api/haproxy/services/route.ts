@@ -21,6 +21,7 @@ import {
 } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
 import { fromTrialPorts, trialPorts, type TrialPort } from '@/lib/haproxy/trial-ports';
+import { maskSecrets, withoutSecrets } from '@/lib/haproxy/config-secrets';
 import { surfaceTarget, type SurfaceTarget } from '@/lib/haproxy/protected';
 import { localServer } from '@/lib/helpers';
 import type { CertificateSource, Exposure } from '@/lib/types';
@@ -127,7 +128,7 @@ const UNREAD: Omit<Reading, 'error'> = {
 
 export async function GET(request: Request) {
   try {
-    await requireSession(request);
+    const { access } = await requireSession(request);
     const { t } = await getT();
 
     const server = localServer();
@@ -154,9 +155,9 @@ export async function GET(request: Request) {
         backendCas: (authorities ?? []).map((ca) => ca.name),
         // Ohne Hash und Cookie-Wert der Passwortsperre: der Cookie-Wert
         // ist der Durchlass selbst und gehört nicht in den Browser.
-        services: probe.services.map(withoutLockSecret),
+        services: probe.services.map(access === 'read' ? withoutSecrets : withoutLockSecret),
         surface: surfaceTarget(probe.services, { publicUrl: settings.publicUrl }),
-        streams: probe.streams,
+        streams: access === 'read' ? probe.streams.map((stream) => ({ ...stream, extras: stream.extras.map(maskSecrets) })) : probe.streams,
         scopes: parseScopes(raw),
         globalHeaders: parseGlobalHeaders(raw),
         botCheck: !settings.experimental ? 'off' : parseGlobalSettings(raw).shield?.bot === 'always' ? 'all' : 'targets',

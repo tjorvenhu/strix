@@ -6,6 +6,7 @@ import { getClientIP } from '@/lib/audit';
 import { patchProxySettings } from '@/lib/haproxy/api-actions';
 import { readGlobalSettings } from '@/lib/haproxy/provision';
 import { settingsEditable, type GlobalSettings } from '@/lib/haproxy/config';
+import { maskSecrets } from '@/lib/haproxy/config-secrets';
 import { localServer } from '@/lib/helpers';
 import { geoipTable } from '@/lib/geoip/store';
 import { knownCountries } from '@/lib/geoip/networks';
@@ -52,14 +53,20 @@ async function protectionContext(request: Request): Promise<ProtectionContext> {
 
 export async function GET(request: Request) {
   try {
-    await requireSession(request);
+    const { access } = await requireSession(request);
     const { t } = await getT();
     const server = localServer();
     const base = { $id: server.$id, name: server.name, host: server.host };
 
     // Ein Proxy, der gerade nicht antwortet, ist eine Auskunft und kein Fehler der Seite.
     const row: SettingsRow = await readGlobalSettings(server).then(
-      ({ settings, dnsHooks }) => ({ ...base, settings, dnsHooks, editable: settingsEditable(settings), error: null }),
+      ({ settings, dnsHooks }) => ({
+        ...base,
+        settings: access === 'read' ? { ...settings, httpsLines: settings.httpsLines?.map(maskSecrets) ?? null } : settings,
+        dnsHooks,
+        editable: settingsEditable(settings),
+        error: null,
+      }),
       (err: unknown) => ({
         ...base,
         settings: null,

@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { formatCount, formatDate } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import AccessLock from '@/components/AccessLock';
 import KvRow from '@/ui/tool/KvRow';
 // Nur der Typ: die Datei dahinter erreicht `lib/db`.
 import type { AuditOverview } from '@/lib/audit-log/actions';
@@ -75,61 +76,63 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
   }
 
   return (
-    <div className="strix-fit">
-      <div className="strix-main-side sys-block">
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                <Archive size={17} />
-                {t('Aufbewahrung')}
-                <InfoHint text={t('Einmal am Tag entfernt Strix, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.')} />
-              </h2>
-              <p className="card-subtitle">{t('Wie lange ein Eintrag im Protokoll bleibt.')}</p>
-            </div>
-          </div>
-
-          <form className="card-body" onSubmit={submit}>
-            {formError && <div className="alert alert-danger">{formError}</div>}
-            <div className="form-group">
-              <label className="form-label" htmlFor="audit-retention">{t('Tage')}</label>
-              <input
-                id="audit-retention"
-                className="form-input"
-                type="text"
-                inputMode="numeric"
-                value={value}
-                disabled={saving}
-                onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 4))}
-                autoComplete="off"
-              />
-              <p className="form-hint">{t('Zwischen {min} und {max} Tagen.', { min: retentionMin, max: retentionMax })}</p>
-            </div>
-            <div className="strix-form-actions">
-              <SaveButton saving={saving} disabled={draft === null || draft === String(current)} />
-            </div>
-          </form>
-        </div>
-
-        <div className="strix-side">
+    <AccessLock action="PATCH /api/audit/settings">
+      <div className="strix-fit">
+        <div className="strix-main-side sys-block">
           <div className="card">
             <div className="card-header">
-              <h2 className="card-title">
-                <Database size={17} />
-                {t('Bestand')}
-              </h2>
+              <div>
+                <h2 className="card-title">
+                  <Archive size={17} />
+                  {t('Aufbewahrung')}
+                  <InfoHint text={t('Einmal am Tag entfernt Strix, was älter ist. Was bis dahin an ein SIEM weitergeleitet oder exportiert wurde, bleibt dort erhalten.')} />
+                </h2>
+                <p className="card-subtitle">{t('Wie lange ein Eintrag im Protokoll bleibt.')}</p>
+              </div>
             </div>
-            <div className="dash-kv">
-              <KvRow label={t('Einträge')} value={formatCount(locale, overview.totals.count)} />
-              <KvRow
-                label={t('Ältester Eintrag')}
-                value={overview.totals.oldest ? formatDate(locale, overview.totals.oldest) : t('Noch keiner')}
-                tone={overview.totals.oldest ? undefined : 'muted'}
-              />
+
+            <form className="card-body" onSubmit={submit}>
+              {formError && <div className="alert alert-danger">{formError}</div>}
+              <div className="form-group">
+                <label className="form-label" htmlFor="audit-retention">{t('Tage')}</label>
+                <input
+                  id="audit-retention"
+                  className="form-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={value}
+                  disabled={saving}
+                  onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 4))}
+                  autoComplete="off"
+                />
+                <p className="form-hint">{t('Zwischen {min} und {max} Tagen.', { min: retentionMin, max: retentionMax })}</p>
+              </div>
+              <div className="strix-form-actions">
+                <SaveButton saving={saving} disabled={draft === null || draft === String(current)} />
+              </div>
+            </form>
+          </div>
+
+          <div className="strix-side">
+            <div className="card">
+              <div className="card-header">
+                <h2 className="card-title">
+                  <Database size={17} />
+                  {t('Bestand')}
+                </h2>
+              </div>
+              <div className="dash-kv">
+                <KvRow label={t('Einträge')} value={formatCount(locale, overview.totals.count)} />
+                <KvRow
+                  label={t('Ältester Eintrag')}
+                  value={overview.totals.oldest ? formatDate(locale, overview.totals.oldest) : t('Noch keiner')}
+                  tone={overview.totals.oldest ? undefined : 'muted'}
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </AccessLock>
   );
 }

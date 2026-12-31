@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Eye, FileClock, GitCompareArrows, Undo2 } from 'lucide-react';
 import RefreshButton from '@/components/RefreshButton';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useConfirm } from '@/components/ConfirmDialog';
 import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
@@ -42,7 +43,7 @@ export default function VersionsView() {
   const { t, plural, locale } = useT();
   const nameOf = useTargetNames();
   const confirm = useConfirm();
-  const replica = session.features?.replica === true;
+  const restorable = useAllowed()('POST /api/haproxy/versions/x/restore') && session.features?.replica !== true;
 
   const [list, setList] = useState<ConfigVersionList | null>(null);
   const [loading, setLoading] = useState(true);
@@ -210,7 +211,7 @@ export default function VersionsView() {
                             <GitCompareArrows size={14} />
                             {t('Unterschied')}
                           </button>
-                          {!replica && (
+                          {restorable && (
                             <button className="btn btn-secondary btn-sm" onClick={() => restore(version)}>
                               <Undo2 size={14} />
                               {t('Zurückholen')}
@@ -228,7 +229,7 @@ export default function VersionsView() {
       )}
 
       {open && (
-        <VersionDiffDialog version={open} onRestore={replica ? null : () => restore(open)} onClose={close} />
+        <VersionDiffDialog version={open} onRestore={restorable ? () => restore(open) : null} onClose={close} />
       )}
     </>
   );

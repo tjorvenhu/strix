@@ -76,7 +76,6 @@ export const auth: Dictionary = {
   'Der Name fehlt oder ist zu lang.': 'The name is missing or too long.',
   'Für diese E-Mail-Adresse gibt es schon ein Konto.': 'An account with this email address already exists.',
   'Das eigene Konto lässt sich nicht entfernen.': 'You cannot remove your own account.',
-  'Das letzte Konto lässt sich nicht entfernen.': 'The last account cannot be removed.',
   'Dieses Konto gibt es nicht mehr.': 'This account no longer exists.',
 
   // Fehler des Anmeldedienstes (`lib/auth/errors.ts`)

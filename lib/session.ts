@@ -18,6 +18,8 @@
 
 import { headers } from 'next/headers';
 import { createHmac } from 'node:crypto';
+import { accountRefusal, allows, needOf } from './access';
+import { ApiError } from './api';
 import { auth } from './auth/config';
 import { roleOf } from './auth/roles';
 import { oncePerRequest, sessionsChanged } from './auth/session-cache';
@@ -51,6 +53,7 @@ const ANONYMOUS: Session = Object.freeze({
   name: '',
   twoFactorVerified: false,
   csrfToken: '',
+  access: 'read',
 });
 
 interface Loaded {
@@ -66,7 +69,7 @@ async function readSession(requestHeaders: Headers): Promise<Loaded> {
   const userId = result.user.id;
   const [role, has2FA] = await Promise.all([roleOf(userId), has2FAEnabled(userId)]);
   // Ein Konto nur für Websites hat hier nichts verloren, auch mit gültiger Sitzung nicht.
-  if (role !== 'admin') return { session: ANONYMOUS, token: '' };
+  if (role === 'website') return { session: ANONYMOUS, token: '' };
   const token = result.session.token;
 
   const session = Object.freeze({
@@ -76,6 +79,7 @@ async function readSession(requestHeaders: Headers): Promise<Loaded> {
     // Ohne eingerichteten zweiten Faktor gibt es nichts zu bestätigen.
     twoFactorVerified: has2FA ? await check2FAVerified(userId, token) : true,
     csrfToken: csrfFor(token),
+    access: role,
   });
   return { session, token };
 }
@@ -96,11 +100,17 @@ export async function currentSessionToken(): Promise<string> {
   return token;
 }
 
-/** Angemeldet, und ein eingerichteter zweiter Faktor ist in dieser Sitzung gezeigt. */
-export async function requireSession(_request: Request): Promise<Session> {
+/**
+ * Angemeldet, ein eingerichteter zweiter Faktor ist in dieser Sitzung gezeigt, und das Konto darf,
+ * was die Route verlangt (`ROUTES` in `lib/access.ts`). Die eine Stelle, an der das geprüft wird.
+ */
+export async function requireSession(request: Request): Promise<Session> {
   const session = await getSession();
   if (!session.userId) throw new Error('Unauthorized');
   if (!session.twoFactorVerified) throw new Error('2FA-Verifizierung erforderlich');
+  if (!allows(session.access, needOf(request.method, new URL(request.url).pathname))) {
+    throw new ApiError(accountRefusal(session.access), 403);
+  }
   return session;
 }
 

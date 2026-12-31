@@ -26,7 +26,7 @@
 
 import { createDocument, deleteDocument, listAll, updateDocument } from '../db';
 import { replaceAccountRows } from '../db/account-rows';
-import { websiteUsers, writeRole } from '../auth/roles';
+import { limitedRoles, writeRole } from '../auth/roles';
 import { encrypt } from '../crypto';
 import { msgid } from '../i18n/translate';
 import { getSettings, settingsPatch, type SettingsInput } from '../settings';
@@ -136,17 +136,17 @@ async function applyTwoFactor(wanted: readonly SyncTwoFactor[]): Promise<{ chang
 }
 
 async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult> {
-  // Die Einschränkungen zuerst, die Aufhebungen zuletzt: dazwischen darf kein Konto, das nur
-  // für Websites da ist, in die Oberfläche kommen.
-  const website = new Set(accounts.users.filter((user) => user.role === 'website').map((user) => user.id));
-  const before = await websiteUsers();
-  for (const id of website) await writeRole(id, 'website');
+  // Die Einschränkungen zuerst, die Aufhebungen zuletzt: dazwischen darf kein Konto mehr dürfen,
+  // als es hier wie dort darf.
+  const wanted = new Map(accounts.users.filter((user) => user.role !== 'all').map((user) => [user.id, user.role]));
+  const before = await limitedRoles();
+  for (const [id, role] of wanted) await writeRole(id, role);
   // Vor den Konten, überzählige danach: ein Konto mit Passwort soll nie ohne den zweiten
   // Faktor dastehen, den es auf dem Hauptknoten hat, auch nicht, wenn hier etwas scheitert.
   const { changes, surplus } = await applyTwoFactor(accounts.twoFactor);
   const change = await replaceAccountRows(accounts);
-  for (const id of before) if (!website.has(id)) await writeRole(id, 'admin');
-  const roles = accounts.users.filter((user) => !change.added.includes(user.id) && before.has(user.id) !== website.has(user.id)).length;
+  for (const id of before.keys()) if (!wanted.has(id)) await writeRole(id, 'all');
+  const roles = accounts.users.filter((user) => !change.added.includes(user.id) && before.get(user.id) !== wanted.get(user.id)).length;
   for (const id of surplus) await deleteDocument(COLLECTIONS.TWO_FACTOR, id);
   const twoFactor = changes + surplus.length;
   for (const userId of change.removed) await deleteDocument(COLLECTIONS.USER_STATE, userId).catch(() => undefined);
@@ -154,7 +154,7 @@ async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult
   if (change.added.length > 0) parts.push(`${change.added.length} neu`);
   if (change.removed.length > 0) parts.push(`${change.removed.length} entfernt`);
   if (change.passwordChanged.length > 0) parts.push(`${count(change.passwordChanged.length, 'Passwort', 'Passwörter')} geändert`);
-  if (roles > 0) parts.push(`${count(roles, 'Art', 'Arten')} geändert`);
+  if (roles > 0) parts.push(`${count(roles, 'Rolle', 'Rollen')} geändert`);
   if (twoFactor > 0) parts.push(`${count(twoFactor, 'zweiter Faktor', 'zweite Faktoren')} geändert`);
   return { detail: parts.join(', '), changed: parts.length > 1 };
 }

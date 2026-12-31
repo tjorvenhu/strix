@@ -2,11 +2,13 @@
 
 import { Suspense } from 'react';
 import { ListTree, Users } from 'lucide-react';
+import AccessLock from '@/components/AccessLock';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import PageHeading from '@/components/PageHeading';
 import GeoipPanel from '@/components/reverse-proxy/GeoipPanel';
 import OriginsPanel from '@/components/reverse-proxy/OriginsPanel';
 import { SkeletonRows } from '@/components/Skeleton';
+import { useAllowed } from '@/components/useAllowed';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 
@@ -28,14 +30,17 @@ export default function VisitorsPage() {
 
 function Visitors() {
   const { t } = useT();
-  const [area, select] = useArea(AREAS, '/besucher');
+  const allowed = useAllowed();
+  // Die Listen gehören zu den Einstellungen von Strix, wer kam, zu den Zielen.
+  const areas = allowed('GET /api/geoip') ? AREAS : AREAS.slice(0, 1);
+  const [area, select] = useArea(areas, '/besucher');
   return (
     <>
       <div className="page-header">
         <PageHeading title={t('Besucher')} note={t('Woher sie kommen und was hinter ihren Adressen steht.')} />
       </div>
-      <AreaTabs areas={AREAS} value={area} onChange={select} />
-      {area === 'herkunft' ? <OriginsPanel /> : <GeoipPanel />}
+      {areas.length > 1 && <AreaTabs areas={areas} value={area} onChange={select} />}
+      {area === 'herkunft' ? <OriginsPanel /> : <AccessLock action="PATCH /api/geoip"><GeoipPanel /></AccessLock>}
     </>
   );
 }

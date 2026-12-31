@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { FileX, Loader2, MapPin, Route, ShieldAlert, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useConfirm } from '@/components/ConfirmDialog';
 import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
@@ -27,6 +28,7 @@ export default function RejectionsPanel() {
   const { apiFetch } = useApp();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
+  const allowed = useAllowed();
   const now = useNow(60_000);
   const params = useSearchParams();
   const { data, error } = useRejections();
@@ -183,13 +185,13 @@ export default function RejectionsPanel() {
                   </span>
                 </div>
                 <div className="reject-list__do">
-                  {fix === 'exception' && (
+                  {fix === 'exception' && allowed('POST /api/haproxy/shield/exceptions') && (
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => setExcepting(group)}>
                       <ShieldCheck size={14} />
                       {t('Ausnahme anlegen')}
                     </button>
                   )}
-                  {fix === 'unblock' && group.match && (
+                  {fix === 'unblock' && group.match && allowed('POST /api/haproxy/blocks') && (
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => unblock(group)}>
                       <Undo2 size={14} />
                       {t('Zulassen')}

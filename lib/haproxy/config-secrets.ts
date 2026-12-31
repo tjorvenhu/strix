@@ -12,6 +12,8 @@
  * Rein: Zeile rein, Zeile raus. `tests/haproxy/config-secrets.test.ts`.
  */
 
+import { withoutLockSecret, type HaproxyService } from './config';
+
 const SECRET_MASK = '***';
 
 /** Ein Argument, wie HAProxy es liest: Anführungszeichen und `\ ` gehören dazu. */
@@ -60,6 +62,22 @@ const RULES: [RegExp, string][] = [
   [/(?<![\w+-])(?=[\w+-]*[a-z])(?=[\w+-]*[A-Z])(?=[\w+-]*\d)[\w+-]{40,}={0,2}/g, SECRET_MASK],
 ];
 
+/** Ein Header mit Name und Wert: verdeckt, wenn der Name nach einem Zugang klingt oder der Wert nach einem aussieht. */
+export function maskHeader<T extends { name: string; value: string }>(rule: T): T {
+  const value = new RegExp(`^${SECRET_NAME}$`, 'i').test(rule.name) ? SECRET_MASK : maskSecrets(rule.value);
+  return value === rule.value ? rule : { ...rule, value };
+}
+
 export function maskSecrets(line: string): string {
   return RULES.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), line);
+}
+
+/** Ein Ziel ohne Schlüssel der Sperren (`withoutLockSecret`) und ohne die Werte von Headern und fremden Zeilen, die nach einem Zugang aussehen: für „Nur lesen“. */
+export function withoutSecrets(service: HaproxyService): HaproxyService {
+  return {
+    ...withoutLockSecret(service),
+    requestHeaders: service.requestHeaders.map(maskHeader),
+    responseHeaders: service.responseHeaders.map(maskHeader),
+    extras: service.extras.map(maskSecrets),
+  };
 }

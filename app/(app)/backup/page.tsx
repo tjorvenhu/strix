@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
@@ -89,7 +91,9 @@ export default function BackupPage() {
 
 function Backup() {
   const { apiFetch } = useApp();
-  const [area, selectArea] = useArea(AREAS, '/backup');
+  const allowed = useAllowed();
+  const areas = allowed('POST /api/backup/restore/start') ? AREAS : AREAS.filter((entry) => entry.key !== 'zurueckspielen');
+  const [area, selectArea] = useArea(areas, '/backup');
   const { notify } = useToast();
   const { t, locale } = useT();
 
@@ -224,7 +228,7 @@ function Backup() {
         <h1 className="page-title">{t('Sicherung')}</h1>
         <p className="page-subtitle">{t('Herunterladen, täglich auf dem Server ablegen und zurückspielen.')}</p>
       </div>
-      {(draft ?? data?.settings)?.hostPath?.trim() && (
+      {allowed('POST /api/backup') && (draft ?? data?.settings)?.hostPath?.trim() && (
       <div className="page-actions">
         <button
           type="button"
@@ -248,7 +252,7 @@ function Backup() {
           <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>
         ) : (
           <>
-            <AreaTabs areas={AREAS} value={area} onChange={selectArea} />
+            <AreaTabs areas={areas} value={area} onChange={selectArea} />
             <SkeletonDetail />
           </>
         )}
@@ -301,7 +305,7 @@ function Backup() {
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
       <AreaTabs
-        areas={AREAS}
+        areas={areas}
         value={area}
         onChange={selectArea}
         dirty={(key) => key === 'einstellungen' && (draft !== null || encryptionDirty)}
@@ -310,8 +314,9 @@ function Backup() {
       {/* Bleibt eingehängt wie das Zurückspielen darunter: ein eingetippter
           Sicherungsschlüssel soll einen Wechsel des Reiters überstehen. */}
       <div hidden={area !== 'einstellungen'}>
-        <DownloadCard available={data.available} />
+        {allowed('POST /api/backup/download') && <DownloadCard available={data.available} />}
 
+        <AccessLock action="PATCH /api/backup">
         <div className="card sys-block">
           <div className="card-header">
             <h2 className="card-title">
@@ -410,18 +415,21 @@ function Backup() {
           onSaved={load}
           onDirty={setEncryptionDirty}
         />
+        </AccessLock>
       </div>
 
       {/* Bleibt auf jedem Reiter eingehängt: ein geprüftes Archiv und das
           eingetippte Passwort sollen einen Wechsel des Reiters überstehen. */}
-      <div hidden={area !== 'zurueckspielen'}>
-        <RestorePanel
-          files={data.files}
-          filesAsOf={data.filesAsOf}
-          listedPath={listedRun?.hostPath ?? null}
-          hostPath={data.settings.hostPath}
-        />
-      </div>
+      {allowed('POST /api/backup/restore/start') && (
+        <div hidden={area !== 'zurueckspielen'}>
+          <RestorePanel
+            files={data.files}
+            filesAsOf={data.filesAsOf}
+            listedPath={listedRun?.hostPath ?? null}
+            hostPath={data.settings.hostPath}
+          />
+        </div>
+      )}
 
       {area === 'historie' && (
         <RunHistory

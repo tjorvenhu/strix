@@ -5,6 +5,7 @@ import Link from '@/ui/tool/Link';
 import { BadgeCheck, Loader2, Plus, Replace, Trash2 } from 'lucide-react';
 import ErrorNote from '@/components/ErrorNote';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { usePolling } from '@/components/usePolling';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { useNow } from '@/components/useNow';
@@ -44,6 +45,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
+  const allowed = useAllowed();
   const nameOf = useTargetNames();
   // Stündlich genügt: daran hängt nur, ob „läuft bald ab" oder „abgelaufen" dasteht.
   const now = useNow(60 * 60 * 1000);
@@ -198,15 +200,17 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
             </span>
           </h2>
           <span className="section-hint">{t('Erneuert niemand von selbst. Strix erinnert vor dem Ablauf.')}</span>
-          <button
-            className="btn btn-primary btn-sm"
-            style={{ marginLeft: 'auto' }}
-            disabled={list === null || list.error !== null || removing !== null}
-            onClick={() => setEditing({ replace: null })}
-          >
-            <Plus size={14} />
-            {t('Hinterlegen')}
-          </button>
+          {allowed('POST /api/haproxy/certificate-authorities') && (
+            <button
+              className="btn btn-primary btn-sm"
+              style={{ marginLeft: 'auto' }}
+              disabled={list === null || list.error !== null || removing !== null}
+              onClick={() => setEditing({ replace: null })}
+            >
+              <Plus size={14} />
+              {t('Hinterlegen')}
+            </button>
+          )}
         </div>
 
         {list?.error ? null : authorities.length === 0 ? (
@@ -257,17 +261,19 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
                     <td data-label={t('Benutzt von')}>{usersCell(ca)}</td>
                     <td data-label="actions">
                       <div className="strix-form-actions" style={{ flexWrap: 'nowrap' }}>
-                        <button
-                          className="btn btn-ghost btn-icon btn-sm"
-                          data-tooltip={t('Ersetzen')}
-                          aria-label={t('Ersetzen')}
-                          disabled={removing !== null}
-                          onClick={() => setEditing({ replace: ca })}
-                        >
-                          <Replace size={16} />
-                        </button>
+                        {allowed('POST /api/haproxy/certificate-authorities') && (
+                          <button
+                            className="btn btn-ghost btn-icon btn-sm"
+                            data-tooltip={t('Ersetzen')}
+                            aria-label={t('Ersetzen')}
+                            disabled={removing !== null}
+                            onClick={() => setEditing({ replace: ca })}
+                          >
+                            <Replace size={16} />
+                          </button>
+                        )}
                         {/* Solange ein Ziel sie benutzt, gibt es nichts zu entfernen: die Route lehnte es ab. */}
-                        {ca.usedBy.length === 0 && (
+                        {ca.usedBy.length === 0 && allowed('DELETE /api/haproxy/certificate-authorities') && (
                           <button
                             className="btn btn-ghost btn-icon btn-sm"
                             data-tooltip={t('Entfernen')}

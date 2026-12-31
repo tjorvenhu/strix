@@ -13,6 +13,7 @@ import {
 import BrandLogo from '@/components/BrandLogo';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { usePolling } from '@/components/usePolling';
@@ -95,6 +96,7 @@ export default function UpdatesPage() {
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
+  const allowed = useAllowed();
   const now = useNow(30_000);
 
   const [data, setData] = useState<UpdatesData | null>(null);
@@ -279,14 +281,12 @@ export default function UpdatesPage() {
         <p className="page-subtitle">{t('Strix und die mitgelieferte Fassung von HAProxy.')}</p>
       </div>
       <div className="page-actions">
-        <button type="button" className="btn btn-secondary" onClick={check} disabled={!data || checking || locked}>
-          {checking ? (
-            <Loader2 size={16} className="spin" />
-          ) : (
-            <RefreshCw size={16} />
-          )}
-          {t('Jetzt prüfen')}
-        </button>
+        {allowed('POST /api/updates') && (
+          <button type="button" className="btn btn-secondary" onClick={check} disabled={!data || checking || locked}>
+            {checking ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
+            {t('Jetzt prüfen')}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -417,7 +417,7 @@ export default function UpdatesPage() {
                 }
                 badge={badge}
                 actions={
-                  available && state ? (
+                  available && state && allowed('POST /api/updates/strix') ? (
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
@@ -531,7 +531,7 @@ export default function UpdatesPage() {
                 <input
                   type="checkbox"
                   checked={data.settings.autoUpdate}
-                  disabled={savingSettings}
+                  disabled={savingSettings || !allowed('PATCH /api/settings')}
                   aria-label={t('Strix selbsttätig aktualisieren')}
                   onChange={(event) => void saveSettings({ autoUpdate: event.target.checked })}
                 />
@@ -553,7 +553,7 @@ export default function UpdatesPage() {
               type="time"
               className="form-input"
               value={timeValue}
-              disabled={savingSettings}
+              disabled={savingSettings || !allowed('PATCH /api/settings')}
               onChange={(event) => setTimeDraft(event.target.value)}
               onBlur={() => {
                 if (timeDraft && timeDraft !== data.settings.autoUpdateTime) {

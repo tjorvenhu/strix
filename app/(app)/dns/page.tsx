@@ -5,6 +5,7 @@ import ErrorNote from '@/components/ErrorNote';
 import { ExternalLink, Globe, Info, KeyRound, Plus, Save, Trash2 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import FormDialog from '@/components/FormDialog';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
@@ -64,6 +65,7 @@ export default function DnsZonesPage() {
   const { notify } = useToast();
   const now = useNow(30_000);
   const { t, rich, locale } = useT();
+  const allowed = useAllowed();
 
   const [zones, setZones] = useState<ZoneRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -254,10 +256,12 @@ export default function DnsZonesPage() {
           <p className="page-subtitle">{t('Angebundene Domains und ihr Zugang zum DNS-Anbieter.')}</p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-primary" onClick={openModal}>
-            <Plus size={16} />
-            {t('Domain anbinden')}
-          </button>
+          {allowed('POST /api/dns/zones') && (
+            <button className="btn btn-primary" onClick={openModal}>
+              <Plus size={16} />
+              {t('Domain anbinden')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -293,26 +297,30 @@ export default function DnsZonesPage() {
               }
               actions={
                 <>
-                  <button
-                    className="btn btn-ghost btn-icon btn-sm"
-                    data-tooltip={t('Zugang austauschen')}
-                    aria-label={t('Zugang austauschen')}
-                    onClick={() => {
-                      setRotating(zone);
-                      setNewToken('');
-                      setNewValues({});
-                    }}
-                  >
-                    <KeyRound size={16} />
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-icon btn-sm"
-                    data-tooltip={t('Anbindung entfernen')}
-                    aria-label={t('Anbindung entfernen')}
-                    onClick={() => handleDelete(zone)}
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  {allowed('PATCH /api/dns/zones/x') && (
+                    <button
+                      className="btn btn-ghost btn-icon btn-sm"
+                      data-tooltip={t('Zugang austauschen')}
+                      aria-label={t('Zugang austauschen')}
+                      onClick={() => {
+                        setRotating(zone);
+                        setNewToken('');
+                        setNewValues({});
+                      }}
+                    >
+                      <KeyRound size={16} />
+                    </button>
+                  )}
+                  {allowed('DELETE /api/dns/zones/x') && (
+                    <button
+                      className="btn btn-ghost btn-icon btn-sm"
+                      data-tooltip={t('Anbindung entfernen')}
+                      aria-label={t('Anbindung entfernen')}
+                      onClick={() => handleDelete(zone)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
                 </>
               }
             >

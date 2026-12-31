@@ -66,6 +66,7 @@ import { createDocument, deleteDocument, listDocuments, updateDocument, Query, t
 import { isSecureRequest } from './auth/config';
 import { sessionsChanged } from './auth/session-cache';
 import { secrets } from './secrets';
+import { exclusive } from './exclusive';
 import { decryptTOTPSecret, encryptTOTPSecret, matchTOTPStep } from './totp';
 import { findRecoveryCode, generateRecoveryCodes, hashRecoveryCode } from './recovery-codes';
 import { COLLECTIONS, type TwoFactorConfig } from './types';
@@ -146,7 +147,7 @@ function freshRecoveryCodes(): { codes: string[]; data: Partial<TwoFactorConfig>
  */
 export async function enable2FA(config: WithMeta<TwoFactorConfig>, usedStep: number | null = null): Promise<string[]> {
   await assertDataWritable('accounts');
-  return exclusive(config.userId, async () => {
+  return inTurn(config.userId, async () => {
     const { codes, data } = freshRecoveryCodes();
     await updateDocument<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR, config.$id, {
       ...data,
@@ -176,7 +177,7 @@ export function totpStepIsFresh(step: number, lastStep: number | null | undefine
  * öffnen. Das ist ein abgelehnter Code, kein offenes Tor (siehe `has2FAEnabled`).
  */
 export async function consumeTOTPCode(userId: string, code: string, now = Date.now()): Promise<TotpOutcome> {
-  return exclusive(userId, async () => {
+  return inTurn(userId, async () => {
     const config = await get2FAConfig(userId);
     if (!config?.enabled) return 'wrong';
     let secret: string;
@@ -205,7 +206,7 @@ export function recoveryCodesLeft(config: TwoFactorConfig | null): number {
  */
 export async function replaceRecoveryCodes(userId: string): Promise<string[] | null> {
   await assertDataWritable('accounts');
-  return exclusive(userId, async () => {
+  return inTurn(userId, async () => {
     const config = await get2FAConfig(userId);
     if (!config?.enabled) return null;
     const { codes, data } = freshRecoveryCodes();
@@ -220,7 +221,7 @@ export async function replaceRecoveryCodes(userId: string): Promise<string[] | n
  * falscher Code, kein zweiter Faktor, keine Codes.
  */
 export async function consumeRecoveryCode(userId: string, input: string): Promise<{ remaining: number } | null> {
-  return exclusive(userId, async () => {
+  return inTurn(userId, async () => {
     const config = await get2FAConfig(userId);
     const hashes = config?.enabled ? (config.recoveryCodes ?? []) : [];
     const index = findRecoveryCode(hashes, input);
@@ -231,21 +232,8 @@ export async function consumeRecoveryCode(userId: string, input: string): Promis
   });
 }
 
-// Am Prozess und nicht im Modul: lädt Next es zweimal, gäbe es sonst zwei Schlangen.
-const g = globalThis as typeof globalThis & { __strixTwoFactorQueues?: Map<string, Promise<unknown>> };
-const queues = (g.__strixTwoFactorQueues ??= new Map());
-
-/** Führt `task` erst aus, wenn alles davor für dieses Konto fertig ist. Siehe Kopf. */
-async function exclusive<T>(userId: string, task: () => Promise<T>): Promise<T> {
-  const run = (queues.get(userId) ?? Promise.resolve()).then(task);
-  const tail = run.catch(() => undefined);
-  queues.set(userId, tail);
-  try {
-    return await run;
-  } finally {
-    if (queues.get(userId) === tail) queues.delete(userId);
-  }
-}
+/** Je Konto nacheinander. Siehe Kopf. */
+const inTurn = <T>(userId: string, task: () => Promise<T>) => exclusive(`two-factor:${userId}`, task);
 
 /** Den zweiten Faktor eines Kontos entfernen. Liefert, ob es einen gab. */
 export async function remove2FA(userId: string): Promise<boolean> {

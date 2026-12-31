@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { maskSecrets } from '@/lib/haproxy/config-secrets';
+import { maskHeader, maskSecrets } from '@/lib/haproxy/config-secrets';
 import { passAclLine, passwordLockRules } from '@/lib/haproxy/config';
 import { DEFAULT_SHIELD, shieldLines } from '@/lib/haproxy/shield';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
@@ -62,5 +62,15 @@ describe('maskSecrets', () => {
     ]) {
       expect(maskSecrets(line)).toBe(line);
     }
+  });
+});
+
+describe('ein Ziel für „Nur lesen“', () => {
+  it('zeigt Header, aber keinen Zugang darin', () => {
+    expect(maskHeader({ name: 'X-Api-Key', value: 'geheim' }).value).toBe('***');
+    expect(maskHeader({ name: 'Authorization', value: 'Basic eDp5' }).value).toBe('***');
+    expect(maskHeader({ name: 'X-Weiter', value: 'Bearer abc.def' }).value).not.toContain('abc');
+    const plain = { name: 'X-Frame-Options', value: 'DENY' };
+    expect(maskHeader(plain)).toBe(plain);
   });
 });

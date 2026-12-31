@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { Globe, Pencil, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import { Eye, Globe, Network, Pencil, Plus, Save, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import FormDialog from '@/components/FormDialog';
 import OwnPasswordField from '@/components/OwnPasswordField';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -16,16 +17,13 @@ import { formatDate, formatDateTimeMedium } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 // Nur der Typ: die Datei dahinter erreicht den Anmeldedienst und damit `lib/db`.
 import type { PublicUser } from '@/lib/auth/users';
-import { msgid } from '@/lib/i18n';
-import type { UserRole } from '@/lib/types';
+import { ROLE_HINTS, ROLE_LABELS, USER_ROLES, type UserRole } from '@/lib/access';
 
-const ROLES: { value: UserRole; label: string; hint: string; icon: typeof Globe }[] = [
-  { value: 'admin', label: msgid('Verwaltet Strix'), hint: msgid('Darf hier alles, und dazu auf freigegebene Websites.'), icon: ShieldCheck },
-  { value: 'website', label: msgid('Nur Websites'), hint: msgid('Kommt nur auf Websites, für die Sie das Konto freigeben.'), icon: Globe },
-];
+const ROLE_ICONS: Record<UserRole, LucideIcon> = { all: ShieldCheck, proxy: Network, read: Eye, website: Globe };
 
 export default function UsersPage() {
   const { apiFetch, session } = useApp();
+  const manage = useAllowed()('POST /api/users');
   const confirm = useConfirm();
   const { notify } = useToast();
   const { t, locale } = useT();
@@ -86,7 +84,7 @@ export default function UsersPage() {
   }
 
   /** Hätte danach jemand einen neuen Zugang zu allem, verlangt die Route das eigene Passwort. */
-  const needsOwnPassword = role === 'admin' && (editing?.role !== 'admin' || password !== '');
+  const needsOwnPassword = role === 'all' && (editing?.role !== 'all' || password !== '');
 
   async function handleSubmit() {
     setSaving(true);
@@ -146,10 +144,12 @@ export default function UsersPage() {
           <p className="page-subtitle">{t('Wer Strix verwaltet und wer auf geschützte Websites darf.')}</p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-primary" onClick={openCreate}>
-            <Plus size={16} />
-            {t('Benutzer anlegen')}
-          </button>
+          {manage && (
+            <button className="btn btn-primary" onClick={openCreate}>
+              <Plus size={16} />
+              {t('Benutzer anlegen')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -175,6 +175,7 @@ export default function UsersPage() {
             <tbody>
               {users.map((user) => {
                 const own = user.$id === session.userId;
+                const RoleIcon = ROLE_ICONS[user.role];
                 return (
                   <tr key={user.$id}>
                     <td data-label="primary">
@@ -188,8 +189,8 @@ export default function UsersPage() {
                     <td data-label={t('Name')}>{user.name}</td>
                     <td data-label={t('Zugriff')}>
                       <span className="badge-status badge-neutral">
-                        {user.role === 'admin' ? <ShieldCheck size={12} /> : <Globe size={12} />}
-                        {t(user.role === 'admin' ? 'Verwaltet Strix' : 'Nur Websites')}
+                        <RoleIcon size={12} />
+                        {t(ROLE_LABELS[user.role])}
                       </span>
                     </td>
                     <td data-label={t('Zweiter Faktor')}>
@@ -202,7 +203,7 @@ export default function UsersPage() {
                     <td data-label={t('Letzte Anmeldung')}>{user.lastLoginAt ? formatDateTimeMedium(locale, user.lastLoginAt) : t('noch nie')}</td>
                     <td data-label={t('Angelegt')}>{formatDate(locale, user.$createdAt)}</td>
                     <td data-label="actions">
-                      <div className="actions strix-actions-end">
+                      {manage && <div className="actions strix-actions-end">
                         {!own && (
                           <button
                             className="btn btn-ghost btn-icon btn-sm"
@@ -224,7 +225,7 @@ export default function UsersPage() {
                         >
                           <Trash2 size={16} />
                         </button>
-                      </div>
+                      </div>}
                     </td>
                   </tr>
                 );
@@ -245,24 +246,27 @@ export default function UsersPage() {
           onClose={() => setModalOpen(false)}
         >
           <div className="kind-grid strix-mode" role="radiogroup" aria-label={t('Zugriff')}>
-            {ROLES.map(({ value, label, hint, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={role === value}
-                className={`kind-card${role === value ? ' active' : ''}`}
-                onClick={() => setRole(value)}
-              >
-                <span className="kind-card-icon">
-                  <Icon size={18} />
-                </span>
-                <span className="kind-card-text">
-                  <span className="kind-card-title">{t(label)}</span>
-                  <span className="kind-card-sub">{t(hint)}</span>
-                </span>
-              </button>
-            ))}
+            {USER_ROLES.map((value) => {
+              const Icon = ROLE_ICONS[value];
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={role === value}
+                  className={`kind-card${role === value ? ' active' : ''}`}
+                  onClick={() => setRole(value)}
+                >
+                  <span className="kind-card-icon">
+                    <Icon size={18} />
+                  </span>
+                  <span className="kind-card-text">
+                    <span className="kind-card-title">{t(ROLE_LABELS[value])}</span>
+                    <span className="kind-card-sub">{t(ROLE_HINTS[value])}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {!editing && (

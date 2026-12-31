@@ -7,6 +7,7 @@ import SwitchRow from '@/components/SwitchRow';
 import SaveButton from '@/components/SaveButton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { useSettings } from '@/components/useSettings';
 import { useToast } from '@/components/Toast';
@@ -417,6 +418,7 @@ function Notifications() {
       {/* Der Entwurf des SMTP-Kontos liegt in der Seite und bleibt beim Wechsel des Reiters stehen. */}
       <AreaTabs areas={AREAS} value={area} onChange={selectArea} dirty={(key) => key === 'smtp' && draft !== null} />
 
+      <AccessLock action="PATCH /api/settings">
       {area === 'smtp' && (
         <div className="card sys-block">
           <div className="card-header">
@@ -723,6 +725,7 @@ function Notifications() {
           </div>
         </div>
       )}
+      </AccessLock>
     </>
   );
 }

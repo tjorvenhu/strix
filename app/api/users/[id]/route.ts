@@ -1,7 +1,7 @@
 import { requireCsrf, requireSession } from '@/lib/session';
 import { getUser, deleteUser, setPassword, setRole } from '@/lib/auth/users';
 import { requireOwnPassword } from '@/lib/auth/own-password';
-import { isUserRole } from '@/lib/auth/roles';
+import { isUserRole, ROLE_LABELS } from '@/lib/access';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
@@ -13,7 +13,7 @@ async function findAccount(id: string) {
 }
 
 /**
- * Art des Kontos und ein neues Passwort. Was fehlt, bleibt.
+ * Rolle des Kontos und ein neues Passwort. Was fehlt, bleibt.
  *
  * Hätte danach jemand einen neuen Zugang mit allen Rechten, verlangt es das eigene Passwort
  * (`ownPassword`). Rechte wegnehmen geht ohne.
@@ -26,11 +26,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     const user = await findAccount(id);
     const { role, password, ownPassword } = await jsonBody<{ role?: unknown; password?: unknown; ownPassword?: unknown }>(request);
-    if (role !== undefined && !isUserRole(role)) throw new ApiError(msg('Diese Art von Konto gibt es nicht.'));
+    if (role !== undefined && !isUserRole(role)) throw new ApiError(msg('Diese Rolle gibt es nicht.'));
     if (password !== undefined && typeof password !== 'string') throw new ApiError(msg('Das Passwort fehlt.'));
 
-    const staysAdmin = user.role === 'admin' && !password;
-    if ((role ?? user.role) === 'admin' && !staysAdmin) await requireOwnPassword(session, ownPassword);
+    const unchanged = user.role === 'all' && !password;
+    if ((role ?? user.role) === 'all' && !unchanged) await requireOwnPassword(session, ownPassword);
 
     const changes: string[] = [];
     if (password) {
@@ -39,7 +39,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     if (role && role !== user.role) {
       await setRole(id, session.userId, role);
-      changes.push(role === 'website' ? 'nur für Websites' : 'verwaltet Strix');
+      changes.push(`${ROLE_LABELS[user.role]} → ${ROLE_LABELS[role]}`);
     }
 
     if (changes.length > 0) {

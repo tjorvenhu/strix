@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from '@/ui/tool/Link';
-import { Loader2, Pencil, Save, ShieldCheck } from 'lucide-react';
+import EditTargetLink from '@/components/reverse-proxy/EditTargetLink';
+import { Loader2, Save, ShieldCheck } from 'lucide-react';
 import SwitchRow from '@/components/SwitchRow';
 import { useApp } from '@/components/AppShell';
 import ErrorNote from '@/components/ErrorNote';
@@ -165,10 +165,7 @@ export default function SurfaceAccessCard() {
       <div className="card-body">
         {otherLock || !service.editable || !service.scope ? (
           <div>
-            <Link className="btn btn-secondary" href={targetHref(service.id)}>
-              <Pencil size={16} />
-              {t('Ziel bearbeiten')}
-            </Link>
+            <EditTargetLink href={targetHref(service.id)} />
           </div>
         ) : (
           <>

@@ -88,7 +88,7 @@ export async function POST(request: Request) {
 
     clearFailures(failureKey);
     const { token, user } = signIn.response;
-    if ((await roleOf(user.id)) !== 'admin') {
+    if ((await roleOf(user.id)) === 'website') {
       await endSessions(user.id);
       await logAudit({ userId: user.id, userEmail: user.email, action: 'login_failed', ip, details: 'Konto ist nur für Websites' });
       throw new ApiError(WEBSITE_ONLY, 403);

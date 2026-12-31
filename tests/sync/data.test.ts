@@ -92,9 +92,9 @@ describe('was als Datenteil angenommen wird', () => {
     expect(parsed).not.toHaveProperty('sessions');
   });
 
-  it('kein Konto ohne Art: im Zweifel dürfte es sonst alles', () => {
-    expect(parse((data) => delete data.accounts.users[0].role)).toThrow(/Art/);
-    expect(parse((data) => (data.accounts.users[0].role = 'chef'))).toThrow(/Art/);
+  it('kein Konto ohne Rolle: im Zweifel dürfte es sonst alles', () => {
+    expect(parse((data) => delete data.accounts.users[0].role)).toThrow(/Rolle/);
+    expect(parse((data) => (data.accounts.users[0].role = 'chef'))).toThrow(/Rolle/);
     expect(parse((data) => data.accounts.users.forEach((user: any) => (user.role = 'website')))).toThrow(/das Strix verwaltet/);
   });
 

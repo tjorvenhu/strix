@@ -1,4 +1,5 @@
 import type { StatRates } from './haproxy/stats-parse';
+import type { AccessLevel, UserRole } from './access';
 import type { EnterpriseFeature } from './enterprise-features';
 import type { BundleRelation } from './updates/bundle';
 
@@ -16,6 +17,8 @@ export interface SessionData {
   /** `false` nur, solange ein eingerichteter zweiter Faktor noch nicht gezeigt wurde. */
   twoFactorVerified: boolean;
   csrfToken: string;
+  /** Was das Konto in der Oberfläche darf. */
+  access: AccessLevel;
   /** Die gewählte Sprache der Oberfläche, `null` ohne Wahl. Nur in `/api/auth/me`. */
   locale?: 'de' | 'en' | null;
   /** Die eingetragene Adresse von Strix (Protokoll und Host), `null` ohne. Nur in `/api/auth/me`. */
@@ -63,12 +66,9 @@ export interface UserState extends DbDoc {
   securityPromptDismissedAt?: string | null;
 }
 
-/** `admin` verwaltet Strix, `website` kommt nur durch die Anmeldung vor Websites. */
-export type UserRole = 'admin' | 'website';
-
-/** Kennung ist die des Kontos. Nur Konten, die Strix nicht verwalten, haben eine Zeile. */
+/** Kennung ist die des Kontos. Wer alles darf, hat keine Zeile. */
 export interface UserRoleRow extends DbDoc {
-  role: 'website';
+  role: Exclude<UserRole, 'all'>;
 }
 
 /* ── Die Maschine ──

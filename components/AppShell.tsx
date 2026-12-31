@@ -10,6 +10,7 @@ import type { SessionData } from '@/lib/types';
 import SecurityPrompt from './SecurityPrompt';
 import AddressNotice from './AddressNotice';
 import ErrorDetails from './ErrorDetails';
+import PageGate from './PageGate';
 import ReplicaNotice from './ReplicaNotice';
 
 /** Sitzung und `apiFetch` (mit CSRF-Token). Für jeden Aufruf an /api. */
@@ -67,7 +68,7 @@ export default function AppShell({
       }
     >
       <ReplicaNotice />
-      {children}
+      <PageGate>{children}</PageGate>
     </ToolShell>
   );
 }

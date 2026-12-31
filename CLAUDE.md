@@ -36,7 +36,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | `lib/notifications/`, `components/notifications/`, `app/api/notifications/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Benachrichtigungen“ mit „Kanäle“: die Adresse eines Webhooks ist ein Geheimnis und steht in keiner Meldung |
 | `lib/backup/`, `app/(app)/backup/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Sicherung“, auch für „HAProxy ohne Strix“ |
 | `lib/branding/`, `app/(app)/system/darstellung/`, `app/branding.css`, `ui/primitives/Logo.tsx` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Darstellung" |
-| `lib/auth/roles.ts`, `app/api/users/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Zwei Arten von Konten“ |
+| `lib/access.ts`, `lib/auth/roles.ts`, `app/api/users/`, `components/useAllowed.ts` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Rollen der Konten“ |
 | `lib/auth/`, `lib/session.ts`, `lib/two-factor.ts`, `app/api/auth/`, `app/api/account/` | die Köpfe der Dateien: dort steht zu jeder Stelle, warum sie so ist |
 | `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/strix.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
 | `README.md`, `README.en.md`, `docs/installation*.md`, `docs/images/` | Beide Sprachen gemeinsam ändern. Die README zeigt und wirbt, Anleitungen stehen in `docs/installation*.md`. Aufnahmen nur mit Beispieldaten (`example.org`, Dokumentations-IPs) |
@@ -107,9 +107,10 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   (`auth_*`) legt `lib/db/auth-tables.ts` an. Die Adresse von Strix steht nicht
   in der Umgebung, sondern in den Einstellungen (`publicUrl`), und `auth()` baut
   die Instanz danach.
-- **Zwei Arten von Konten** (`lib/auth/roles.ts`): ohne Zeile in `user_roles` verwaltet ein
-  Konto Strix und darf alles, mit `website` kommt es nur durch die Anmeldung vor Websites
-  (`lib/haproxy/user-lock.ts`) und nie in die Oberfläche. Durchgesetzt in `getSession`.
+- **Vier Rollen** (`lib/access.ts`): „Alles“, „Reverse-Proxy“, „Nur lesen“ wie bei den API-Keys,
+  dazu „Nur Websites“, das nur durch die Anmeldung vor Websites kommt
+  (`lib/haproxy/user-lock.ts`). Eine Tabelle (`ROUTES`) sagt je Route, was sie verlangt, für
+  Konten, Keys und die Oberfläche.
 - **Der zweite Faktor ist freiwillig** (`lib/two-factor.ts`): wer keinen hat, ist
   nach dem Passwort angemeldet. **Passkeys gibt es nur, wenn die Adresse von
   Strix und ein SMTP-Konto eingerichtet sind** (`lib/auth/passkey-rules.ts`,
@@ -131,11 +132,12 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   Build benutzt.
 - **Ehrliche Nullwerte.** `updateAvailable: null` heißt unbekannt, nicht
   „aktuell". Eine leere `ss`-Ausgabe heißt unbekannt, nicht „alle Ports frei".
-- **Routen:** `requireCsrf` → `requireSession` → Logik → `logAudit` → `ok()`,
+- **Routen:** `requireCsrf` → `requireSession(request)` → Logik → `logAudit` → `ok()`,
   alles in `try/catch` mit `handleError(err)`. Kann eine Route HAProxy neu
-  laden, steht `onlyOnce` darum (`lib/answers.ts`). Die Routen unter
-  `app/api/internal/` nehmen statt der Sitzung ein Token (`requireServiceToken`), stehen mit
-  ihrem Recht in `lib/access.ts` und schreibend in `idempotent` (`lib/idempotency.ts`).
+  laden, steht `onlyOnce` darum (`lib/answers.ts`). Jede Route steht mit ihrem Recht in
+  `ROUTES` (`lib/access.ts`). Die Routen unter
+  `app/api/internal/` nehmen statt der Sitzung ein Token (`requireServiceToken`) und
+  stehen schreibend in `idempotent` (`lib/idempotency.ts`).
   Was Oberfläche, interne API und MCP gemeinsam können, steht als Funktion in
   `lib/` (sie schreibt auch das Audit) und wird nicht in eine Route kopiert.
 - **Oberfläche:** `apiFetch` aus `useApp()`, nie nacktes `fetch`. `<Select>`

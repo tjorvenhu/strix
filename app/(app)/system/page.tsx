@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import Link from '@/ui/tool/Link';
 import ErrorNote from '@/components/ErrorNote';
-import { ArrowRightLeft, Globe, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Globe, Loader2, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
+import EditTargetLink from '@/components/reverse-proxy/EditTargetLink';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { useSettings } from '@/components/useSettings';
 import { useToast } from '@/components/Toast';
@@ -118,6 +119,7 @@ export default function GeneralSettingsPage() {
 
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
+      <AccessLock action="PATCH /api/settings">
       <div className="card sys-block">
         <div className="card-header">
           <div>
@@ -161,12 +163,7 @@ export default function GeneralSettingsPage() {
               <ArrowRightLeft size={16} />
               {settings.publicUrl ? t('Adresse ändern') : t('Adresse einrichten')}
             </button>
-            {surfaceHref && (
-              <Link className="btn btn-secondary" href={surfaceHref}>
-                <Pencil size={16} />
-                {t('Ziel bearbeiten')}
-              </Link>
-            )}
+            {surfaceHref && <EditTargetLink href={surfaceHref} />}
             {settings.publicUrl && (
               <button className="btn btn-secondary" type="button" onClick={removeUrl} disabled={removingUrl}>
                 {removingUrl ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
@@ -186,6 +183,7 @@ export default function GeneralSettingsPage() {
         enabled={settings.enterprise}
         onChange={async (enterprise) => void (await patch({ enterprise }))}
       />
+      </AccessLock>
 
       {wizardOpen && moveView && (
         <AddressMoveWizard

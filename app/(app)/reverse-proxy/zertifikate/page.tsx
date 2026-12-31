@@ -7,6 +7,8 @@ import Link from '@/ui/tool/Link';
 import { ShieldCheck, Loader2, RotateCw, Network, Info, Upload, Replace, Trash2, BadgeCheck, FilePen } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
+import { useAllowed } from '@/components/useAllowed';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import { useToast } from '@/components/Toast';
@@ -120,8 +122,11 @@ export default function ReverseProxyCertificatesPage() {
 
 function Certificates() {
   const { apiFetch, session } = useApp();
+  const allowed = useAllowed();
   const authoritiesVisible = session.features?.authorities === true;
-  const areas = AREAS.filter((entry) => entry.key !== 'zertifizierungsstellen' || authoritiesVisible);
+  const areas = AREAS.filter(
+    (entry) => (entry.key !== 'zertifizierungsstellen' || authoritiesVisible) && (entry.key !== 'ausstellung' || allowed('GET /api/settings'))
+  );
   const [area, selectArea] = useArea(areas, '/reverse-proxy/zertifikate');
   /** Der Reiter der Zertifizierungsstellen lädt selbst. „Aktualisieren" stößt ihn an. */
   const authorities = useRef<AuthoritiesHandle>(null);
@@ -460,7 +465,7 @@ function Certificates() {
             <RefreshButton busy={refreshing} onClick={refresh} />
           )}
           {/* Hochgeladen wird hier ein Zertifikat für Besucher. Eine Zertifizierungsstelle hinterlegt ihr Reiter. */}
-          {area === 'zertifikate' && (
+          {area === 'zertifikate' && allowed('POST /api/haproxy/certificates') && (
             <button className="btn btn-primary" onClick={() => setUploading({ replace: null })} disabled={loading || rows.length === 0 || removing !== null}>
               <Upload size={16} />
               {t('Hochladen')}
@@ -471,7 +476,11 @@ function Certificates() {
 
       <AreaTabs areas={areas} value={area} onChange={selectArea} />
 
-      {area === 'ausstellung' && <IssuancePanel />}
+      {area === 'ausstellung' && (
+        <AccessLock action="PATCH /api/settings">
+          <IssuancePanel />
+        </AccessLock>
+      )}
 
       {area === 'zertifizierungsstellen' && <CertificateAuthoritiesPanel ref={authorities} />}
 
@@ -527,7 +536,7 @@ function Certificates() {
                     </span>
                   </h2>
                   <span className="section-hint">{t('Erneuern sich von selbst.')}</span>
-                  {unused.length > 1 && (
+                  {unused.length > 1 && allowed('DELETE /api/haproxy/certificates') && (
                     <button
                       className="btn btn-secondary btn-sm"
                       style={{ marginLeft: 'auto' }}
@@ -588,7 +597,7 @@ function Certificates() {
                             <td data-label="actions">
                               {/* Ohne `nowrap` stehen die zwei Knöpfe eines nie ausgestellten Antrags untereinander. */}
                               <div className="strix-form-actions" style={{ flexWrap: 'nowrap' }}>
-                                {cert.createdAt === null && row.source === 'acme' && (
+                                {cert.createdAt === null && row.source === 'acme' && allowed('POST /api/haproxy/certificates/issue') && (
                                   <button
                                     className="btn btn-ghost btn-icon btn-sm"
                                     data-tooltip={t('Erneut beantragen')}
@@ -598,7 +607,7 @@ function Certificates() {
                                     <RotateCw size={16} />
                                   </button>
                                 )}
-                                {unused.includes(cert) && (
+                                {unused.includes(cert) && allowed('DELETE /api/haproxy/certificates') && (
                                   <button
                                     className="btn btn-ghost btn-icon btn-sm"
                                     data-tooltip={t('Entfernen')}
@@ -667,24 +676,28 @@ function Certificates() {
                             <td data-label={t('Benutzt von')}>{usersCell(cert.usedBy)}</td>
                             <td data-label="actions">
                               <div className="strix-form-actions">
-                                <button
-                                  className="btn btn-ghost btn-icon btn-sm"
-                                  data-tooltip={t('Ersetzen')}
-                                  aria-label={t('Ersetzen')}
-                                  disabled={removing !== null}
-                                  onClick={() => setUploading({ replace: cert })}
-                                >
-                                  <Replace size={16} />
-                                </button>
-                                <button
-                                  className="btn btn-ghost btn-icon btn-sm"
-                                  data-tooltip={t('Entfernen')}
-                                  aria-label={t('Entfernen')}
-                                  disabled={removing !== null}
-                                  onClick={() => void remove(cert)}
-                                >
-                                  {removing === cert.file ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
-                                </button>
+                                {allowed('POST /api/haproxy/certificates') && (
+                                  <button
+                                    className="btn btn-ghost btn-icon btn-sm"
+                                    data-tooltip={t('Ersetzen')}
+                                    aria-label={t('Ersetzen')}
+                                    disabled={removing !== null}
+                                    onClick={() => setUploading({ replace: cert })}
+                                  >
+                                    <Replace size={16} />
+                                  </button>
+                                )}
+                                {allowed('DELETE /api/haproxy/certificates') && (
+                                  <button
+                                    className="btn btn-ghost btn-icon btn-sm"
+                                    data-tooltip={t('Entfernen')}
+                                    aria-label={t('Entfernen')}
+                                    disabled={removing !== null}
+                                    onClick={() => void remove(cert)}
+                                  >
+                                    {removing === cert.file ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>

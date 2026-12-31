@@ -22,6 +22,7 @@ import { withConfigOrigin } from './config-version-store';
 import { applyPageDesign } from './page-design-apply';
 import { loadPageDesign } from './page-design-store';
 import type { BaseConfigDiff } from './base-config-diff';
+import { maskSecrets } from './config-secrets';
 import { validateBaseSettings, writeDuration, type BaseSetting, type BaseSettingsInput } from './base-settings';
 import type { ErrorPageEntry } from './error-pages';
 
@@ -69,7 +70,10 @@ export async function readBaseConfigRows(t: Translate, locale: Locale): Promise<
   const server = localServer();
   const base = { $id: server.$id, name: server.name };
   try {
-    return [{ ...base, ...(await readBaseConfigState(server)), error: null }];
+    const { diff, ...state } = await readBaseConfigState(server);
+    // Ausgewählt wird über die Kennung, den Text braucht nur, wer ihn liest.
+    const drifts = diff?.drifts.map((drift) => ({ ...drift, current: drift.current && maskSecrets(drift.current) }));
+    return [{ ...base, ...state, diff: diff && { ...diff, drifts: drifts ?? [] }, error: null }];
   } catch (err) {
     return [{ ...base, diff: null, settings: [], error: rowError(err, t, locale) }];
   }

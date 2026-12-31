@@ -3,9 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from '@/ui/tool/Link';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useT } from '@/lib/i18n/react';
-// Nur der Typ: die Datei dahinter erreicht den Anmeldedienst und damit `lib/db`.
-import type { PublicUser } from '@/lib/auth/users';
 
 interface Props {
   selected: string[];
@@ -15,13 +14,14 @@ interface Props {
 /** Wer eine Website aufrufen darf: die Konten von Strix, jedes mit einem Schalter. */
 export default function UserPicker({ selected, onChange }: Props) {
   const { apiFetch } = useApp();
+  const allowed = useAllowed();
   const { t } = useT();
-  const [users, setUsers] = useState<PublicUser[] | null>(null);
+  const [users, setUsers] = useState<{ $id: string; name: string; email: string }[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
-    apiFetch('/api/users')
+    apiFetch('/api/haproxy/site-users')
       .then((res) => res.json())
       .then((data) => {
         if (!live) return;
@@ -62,7 +62,7 @@ export default function UserPicker({ selected, onChange }: Props) {
       </div>
       <span className="form-hint">
         {t('Apps, die sich nicht im Browser anmelden, kommen nicht durch.')}{' '}
-        <Link href="/users">{t('Benutzer verwalten')}</Link>
+        {allowed('POST /api/users') && <Link href="/users">{t('Benutzer verwalten')}</Link>}
       </span>
     </div>
   );

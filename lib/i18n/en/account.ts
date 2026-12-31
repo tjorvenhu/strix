@@ -147,4 +147,16 @@ export const account: Dictionary = {
   'Ein Wiederherstellungscode ersetzt bei der Anmeldung einmal den Code aus der App, wenn die App verloren geht.': 'A recovery code replaces the code from the app once when signing in, if the app is lost.',
   'Ein Passkey liegt auf Ihrem Gerät oder in Ihrem Passwortmanager. Geht das Gerät verloren, melden Sie sich wie bisher mit dem Passwort an.': 'A passkey lives on your device or in your password manager. If the device is lost, sign in with your password as before.',
   'Unter dieser Adresse kann Ihr Passwortmanager die Anmeldung speichern. Auch ein Passkey hängt an ihr.': 'Your password manager can save the sign-in at this address. A passkey is tied to it as well.',
+
+  // Rollen (`lib/access.ts`)
+  'Diese Seite ist für Ihr Konto nicht freigegeben': 'Your account has no access to this page',
+  'Was ein Konto darf, legt jemand mit „Alles“ unter „Benutzer“ fest.': 'Someone with “Everything” decides what an account may do, under “Users”.',
+  'Ansehen': 'View',
+  'Verwaltet Strix, mit Konten, Updates und Sicherung.': 'Manages Strix, including accounts, updates and backups.',
+  'Ziele, Zertifikate und Statistik. Keine Einstellungen von Strix.': 'Targets, certificates and statistics. No Strix settings.',
+  'Sieht alles außer Geheimnissen. Ändert nichts.': 'Sees everything except secrets. Changes nothing.',
+  'Ihr Konto darf nur lesen.': 'Your account may only read.',
+  'Ihr Konto darf Ziele und Zertifikate verwalten, das hier nicht. Ein Konto mit „Alles“ kann es.': 'Your account may manage targets and certificates, but not this. An account with “Everything” can.',
+  'Ihr Konto darf keine Konten mehr verwalten. Laden Sie die Seite neu.': 'Your account may no longer manage accounts. Please reload the page.',
+  'Die Rolle des eigenen Kontos lässt sich nicht ändern.': 'You cannot change the role of your own account.',
 };

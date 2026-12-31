@@ -78,6 +78,7 @@ export function FormWizardFooter<K extends string>({
   submitReady,
   submitLabel,
   submitIcon,
+  readOnly = false,
 }: {
   steps: readonly FormStep<K>[];
   value: K;
@@ -88,10 +89,21 @@ export function FormWizardFooter<K extends string>({
   /** Schon übersetzt: „Anlegen" oder „Speichern". */
   submitLabel: string;
   submitIcon?: ReactNode;
+  /** Zum Ansehen: kein Weg zum Speichern, nur einer hinaus. */
+  readOnly?: boolean;
 }) {
   const { t } = useT();
   const index = Math.max(0, steps.findIndex((entry) => entry.key === value));
   const next = steps[index + 1] ?? null;
+  if (readOnly) {
+    return (
+      <div className="modal-footer">
+        <button type="button" className="btn btn-secondary" onClick={onClose}>
+          {t('Schließen')}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="modal-footer form-wizard-foot">
       <div className="form-wizard-progress" aria-hidden="true">

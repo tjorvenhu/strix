@@ -24,7 +24,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import type { Settings, UserRole } from '../types';
+import { isUserRole, type UserRole } from '../access';
+import type { Settings } from '../types';
 
 /* ── Konten ── */
 
@@ -273,7 +274,7 @@ function unique(values: readonly string[], what: string): void {
 }
 
 function role(value: unknown): UserRole {
-  if (value !== 'admin' && value !== 'website') fail('Konto: die Art fehlt oder ist unbekannt.');
+  if (!isUserRole(value)) fail('Konto: die Rolle fehlt oder ist unbekannt.');
   return value as UserRole;
 }
 
@@ -310,7 +311,7 @@ function parseAccounts(value: unknown): SyncAccounts {
     createdAt: text(row, 'createdAt', 'Zugang', 64),
   }));
   unique(accounts.map((account) => account.id), 'Zugänge');
-  const admins = new Set(users.filter((user) => user.role === 'admin').map((user) => user.id));
+  const admins = new Set(users.filter((user) => user.role === 'all').map((user) => user.id));
   if (!accounts.some((account) => account.providerId === 'credential' && account.password && admins.has(account.userId))) {
     fail('Der Datenteil nennt kein Konto mit Passwort, das Strix verwaltet. Am Folgeknoten könnte sich niemand mehr anmelden.');
   }

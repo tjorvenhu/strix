@@ -6,6 +6,7 @@ import {
   Activity, AlertTriangle, ArrowDownUp, ArrowLeft, Ban, ChevronRight, Loader2, RefreshCw, ShieldAlert, Timer, Undo2, X,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useTabMotion } from '@/components/AreaTabs';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
@@ -411,6 +412,7 @@ function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null })
   const { apiFetch } = useApp();
   const confirm = useConfirm();
   const { t, locale } = useT();
+  const allowed = useAllowed();
   const country = pin.dim === 'country';
   // Steht die Adresse nicht selbst in der Liste, sondern ihr Netz, fällt das ganze Netz weg.
   const entry = blockedBy ?? pin.value;
@@ -449,10 +451,12 @@ function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null })
   return (
     <span className="sheet__block">
       {blocked && <span className="badge-status badge-danger">{t('Gesperrt')}</span>}
-      <button type="button" className="btn btn-secondary btn-sm" onClick={ask}>
-        {blocked ? <Undo2 size={14} /> : <Ban size={14} />}
-        {blocked ? t('Zulassen') : t('Zugriff sperren')}
-      </button>
+      {allowed('POST /api/haproxy/blocks') && (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={ask}>
+          {blocked ? <Undo2 size={14} /> : <Ban size={14} />}
+          {blocked ? t('Zulassen') : t('Zugriff sperren')}
+        </button>
+      )}
     </span>
   );
 }

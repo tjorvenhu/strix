@@ -7,6 +7,7 @@ import {
   Ellipsis, FileInput, FolderMinus, FolderPlus, Info, LayoutGrid, List, Loader2, Network, RefreshCw, Search, X, PackageOpen,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { EntityGrid } from '@/components/EntityCard';
 import ErrorNote from '@/components/ErrorNote';
@@ -122,6 +123,8 @@ function TargetsView() {
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, rich } = useT();
+  const allowed = useAllowed();
+  const manageGroups = allowed('POST /api/haproxy/scopes');
   const searchParams = useSearchParams();
   const wantedGroup = searchParams.get('gruppe');
   const wantedTarget = searchParams.get('dienst');
@@ -226,8 +229,8 @@ function TargetsView() {
     wanted.current = true;
     window.history.replaceState(window.history.state, '', url.pathname);
     const open = writableGroups(proxies);
-    if (open.length > 0) actions.create(open[0].scope);
-  }, [loading, proxies, actions]);
+    if (open.length > 0 && allowed('POST /api/haproxy/services')) actions.create(open[0].scope);
+  }, [loading, proxies, actions, allowed]);
 
   usePolling(() => load(true), POLL_MS);
   usePolling(loadTraffic, TRAFFIC_POLL_MS);
@@ -421,7 +424,9 @@ function TargetsView() {
     new Set(proxies.flatMap((proxy) => [...proxy.services, ...proxy.streams].map((entry) => entry.id)))
   );
   const ready = !loading && proxies.length > 0;
-  const newTarget = <NewTargetButton busy={actions.preparing} onClick={() => actions.create(createIn?.scope ?? null)} />;
+  const newTarget = allowed('POST /api/haproxy/services') && (
+    <NewTargetButton busy={actions.preparing} onClick={() => actions.create(createIn?.scope ?? null)} />
+  );
 
   function pickState(next: StateFilter) {
     setState(next);
@@ -454,20 +459,26 @@ function TargetsView() {
             >
               {(close) => (
                 <>
-                  <button type="button" role="menuitem" className="shell-menu__item" onClick={() => { close(); openNewScope(); }}>
-                    <FolderPlus size={16} />
-                    {t('Gruppe anlegen')}
-                  </button>
+                  {manageGroups && (
+                    <button type="button" role="menuitem" className="shell-menu__item" onClick={() => { close(); openNewScope(); }}>
+                      <FolderPlus size={16} />
+                      {t('Gruppe anlegen')}
+                    </button>
+                  )}
                   {/* Bei mehreren steht es neben der Auswahl. */}
-                  {groups.length === 1 && removeItem(groups[0], close)}
-                  <Link role="menuitem" className="shell-menu__item" href="/reverse-proxy/import" onClick={close}>
-                    <FileInput size={16} />
-                    {t('Konfiguration importieren')}
-                  </Link>
-                  <Link role="menuitem" className="shell-menu__item" href="/reverse-proxy/uebernahme" onClick={close}>
-                    <PackageOpen size={16} />
-                    {t('HAProxy vom Host übernehmen')}
-                  </Link>
+                  {manageGroups && groups.length === 1 && removeItem(groups[0], close)}
+                  {allowed('POST /api/haproxy/import') && (
+                    <Link role="menuitem" className="shell-menu__item" href="/reverse-proxy/import" onClick={close}>
+                      <FileInput size={16} />
+                      {t('Konfiguration importieren')}
+                    </Link>
+                  )}
+                  {allowed('POST /api/haproxy/takeover') && (
+                    <Link role="menuitem" className="shell-menu__item" href="/reverse-proxy/uebernahme" onClick={close}>
+                      <PackageOpen size={16} />
+                      {t('HAProxy vom Host übernehmen')}
+                    </Link>
+                  )}
                   <button type="button" role="menuitem" className="shell-menu__item" onClick={() => { close(); void refresh(); }}>
                     <RefreshCw size={16} />
                     {t('Aktualisieren')}
@@ -528,10 +539,10 @@ function TargetsView() {
                       options={[
                         { value: '', label: t('Alle Gruppen') },
                         ...groups.map((page) => ({ value: page.slug, label: page.title })),
-                        { value: NEW_GROUP, label: t('Gruppe anlegen'), icon: <FolderPlus size={15} /> },
+                        ...(manageGroups ? [{ value: NEW_GROUP, label: t('Gruppe anlegen'), icon: <FolderPlus size={15} /> }] : []),
                       ]}
                     />
-                    {group && (
+                    {group && manageGroups && (
                       <ShellMenu
                         triggerClassName="btn btn-ghost btn-icon"
                         ariaLabel={t('Aktionen für {name}', { name: group.title })}

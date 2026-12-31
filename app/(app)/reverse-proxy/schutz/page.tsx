@@ -12,6 +12,8 @@ import {
   anyRuleActive, draftAfterSave, rebaseDraft, toDraft, toSettings, type ShieldDraft,
 } from '@/components/reverse-proxy/shieldDraft';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
@@ -121,6 +123,7 @@ function Shield() {
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
+  const editable = useAllowed()('PATCH /api/haproxy/shield');
   const [data, setData] = useState<ShieldOverview | null>(null);
   /** Der Entwurf und der Stand der Datei, von dem er ausgeht. `null`: das Formular zeigt die Datei. */
   const [edited, setEdited] = useState<{ draft: ShieldDraft; base: ShieldSettings } | null>(null);
@@ -291,10 +294,12 @@ function Shield() {
               {t('Verwerfen')}
             </button>
           )}
-          <button className="btn btn-primary" onClick={() => void save()} disabled={!dirty || saving}>
-            {saving && <Loader2 size={16} className="spin" />}
-            {t('Speichern')}
-          </button>
+          {editable && (
+            <button className="btn btn-primary" onClick={() => void save()} disabled={!dirty || saving}>
+              {saving && <Loader2 size={16} className="spin" />}
+              {t('Speichern')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -314,7 +319,7 @@ function Shield() {
                 : t('Sie wirken weiter. Bearbeiten lassen sie sich hier erst, wenn Strix sie neu schreiben darf.')}
             </span>
           </div>
-          {!draft && data.guess && (
+          {editable && !draft && data.guess && (
             <div className="strix-flag-actions">
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdited({ draft: toDraft(data.guess!), base: data.guess! })}>
                 {t('Neu schreiben')}
@@ -340,6 +345,7 @@ function Shield() {
             </div>
           )}
           <div className="strix-fit">
+            <AccessLock action="PATCH /api/haproxy/shield">
             {area === 'angriffe' && (
               <div className="strix-main-side">
                 <div className="strix-stack">
@@ -647,8 +653,6 @@ function Shield() {
                 </section>
               </div>
             )}
-            {area === 'abgewiesen' && <RejectionsPanel />}
-            {address && <AddressSheet ip={address} onClose={() => setAddress(null)} />}
             {area === 'ausnahmen' && (
               <div className="strix-stack">
                 <section className="card">
@@ -713,6 +717,9 @@ function Shield() {
                 </section>
               </div>
             )}
+            </AccessLock>
+            {area === 'abgewiesen' && <RejectionsPanel />}
+            {address && <AddressSheet ip={address} onClose={() => setAddress(null)} />}
           </div>
         </>
       )}

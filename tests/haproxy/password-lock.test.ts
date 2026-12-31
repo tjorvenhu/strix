@@ -507,7 +507,7 @@ describe('Die Routen', () => {
 
   it('geben Hash und Cookie-Wert nicht an den Browser', () => {
     expect(source('app/api/haproxy/services/route.ts')).toContain(
-      'services: probe.services.map(withoutLockSecret)'
+      "services: probe.services.map(access === 'read' ? withoutSecrets : withoutLockSecret)"
     );
   });
 

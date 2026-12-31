@@ -20,6 +20,8 @@ import {
 import ErrorNote from '@/components/ErrorNote';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
@@ -100,6 +102,7 @@ export default function SyncPage() {
 
 function Sync() {
   const { apiFetch, reload: reloadSession } = useApp();
+  const allowed = useAllowed();
   const [area, selectArea] = useArea(AREAS, '/abgleich');
   const { notify } = useToast();
   const copy = useCopy();
@@ -318,7 +321,7 @@ function Sync() {
         </h1>
         <p className="page-subtitle">{t('Konfiguration, Zertifikate, Konten und Einstellungen für weitere Knoten.')}</p>
       </div>
-      {data?.role === 'primary' && (
+      {data?.role === 'primary' && allowed('POST /api/sync') && (
         <div className="page-actions">
           <button
             type="button"
@@ -406,6 +409,7 @@ function Sync() {
 
       <AreaTabs areas={AREAS} value={area} onChange={selectArea} />
 
+      <AccessLock action="PATCH /api/sync">
       {area === 'zustand' && data.role === 'single' && (
         <div className="empty-state">
           <ArrowLeftRight size={40} />
@@ -861,6 +865,7 @@ function Sync() {
           </div>
         </Overlay>
       )}
+      </AccessLock>
     </>
   );
 }

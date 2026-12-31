@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
@@ -300,8 +301,16 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
 
       {areas.length > 1 && <AreaTabs areas={areas} value={area} onChange={select} dirty={(key) => !pendingRun && rows.some((row) => areaDirty(row, key))} />}
 
-      {area === 'zugriff' && <SurfaceAccessCard />}
-      {area === 'grundkonfiguration' && <BaseConfigPanel />}
+      {area === 'zugriff' && (
+        <AccessLock action="PATCH /api/haproxy/services/x">
+          <SurfaceAccessCard />
+        </AccessLock>
+      )}
+      {area === 'grundkonfiguration' && (
+        <AccessLock action="POST /api/haproxy/base-config">
+          <BaseConfigPanel />
+        </AccessLock>
+      )}
       {area === 'fassungen' && <VersionsView />}
 
       {(area === 'https' || area === 'zugriff') &&
@@ -321,7 +330,8 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
             </div>
           )
         ) : (
-          rows.map((row) => {
+          <AccessLock action="PATCH /api/haproxy/settings">
+          {rows.map((row) => {
             const value = valueOf(row);
             const noMarker = !row.error && row.settings?.httpsLines == null && (
               <div className="alert alert-warning sys-block">
@@ -451,7 +461,8 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
 
               </Fragment>
             );
-          })
+          })}
+          </AccessLock>
         ))}
 
     </>

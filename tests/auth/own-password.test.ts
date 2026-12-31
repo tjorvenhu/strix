@@ -85,11 +85,11 @@ describe('Konten', () => {
   const NEW = { name: 'Neu', email: 'neu@example.org', password: 'Neues-Passwort-1' };
 
   it('ein Verwalter entsteht nur mit dem eigenen Passwort, auch ohne genannte Art', async () => {
-    for (const body of [{ ...NEW, role: 'admin' }, NEW, { ...NEW, role: 'admin', ownPassword: NEW.password }]) {
+    for (const body of [{ ...NEW, role: 'all' }, NEW, { ...NEW, role: 'all', ownPassword: NEW.password }]) {
       expect((await users.POST(request('POST', body))).status).toBe(400);
     }
     expect(db.createUser).not.toHaveBeenCalled();
-    expect((await users.POST(request('POST', { ...NEW, role: 'admin', ownPassword: RIGHT }))).status).toBe(200);
+    expect((await users.POST(request('POST', { ...NEW, role: 'all', ownPassword: RIGHT }))).status).toBe(200);
   });
 
   it('ein Konto nur für Websites entsteht ohne', async () => {
@@ -98,11 +98,11 @@ describe('Konten', () => {
   });
 
   it('zum Verwalter machen verlangt es, zurückstufen nicht', async () => {
-    expect((await user.PATCH(request('PATCH', { role: 'admin' }), params)).status).toBe(400);
+    expect((await user.PATCH(request('PATCH', { role: 'all' }), params)).status).toBe(400);
     expect(db.setRole).not.toHaveBeenCalled();
-    expect((await user.PATCH(request('PATCH', { role: 'admin', ownPassword: RIGHT }), params)).status).toBe(200);
+    expect((await user.PATCH(request('PATCH', { role: 'all', ownPassword: RIGHT }), params)).status).toBe(200);
 
-    db.user.role = 'admin';
+    db.user.role = 'all';
     db.verify.mockClear();
     expect((await user.PATCH(request('PATCH', { role: 'website', password: 'Neues-Passwort-1' }), params)).status).toBe(200);
     expect(db.verify).not.toHaveBeenCalled();
@@ -110,7 +110,7 @@ describe('Konten', () => {
 
   it('das Passwort eines Verwalters setzen verlangt es, das eines Kontos für Websites nicht', async () => {
     expect((await user.PATCH(request('PATCH', { password: 'Neues-Passwort-1' }), params)).status).toBe(200);
-    db.user.role = 'admin';
+    db.user.role = 'all';
     db.setPassword.mockClear();
     expect((await user.PATCH(request('PATCH', { password: 'Neues-Passwort-1' }), params)).status).toBe(400);
     expect(db.setPassword).not.toHaveBeenCalled();

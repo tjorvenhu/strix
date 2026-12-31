@@ -4,6 +4,7 @@ import { useState } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import { FileWarning, Loader2, Paintbrush } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
@@ -80,6 +81,7 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural } = useT();
+  const allowed = useAllowed();
   const [busy, setBusy] = useState(false);
 
   async function write(target: ErrorPagesRow, count: number) {
@@ -144,7 +146,7 @@ export default function ErrorPagesPanel({ row, onWritten }: ErrorPagesPanelProps
           </h2>
           <p className="card-subtitle">{t('Was die Konfiguration von HAProxy an Fehlerdateien nennt.')}</p>
         </div>
-        {row && writable > 0 && (
+        {row && writable > 0 && allowed('POST /api/haproxy/error-pages') && (
           <button className="btn btn-primary btn-sm" onClick={() => write(row, writable)} disabled={busy}>
             {busy ? <Loader2 size={15} className="spin" /> : <Paintbrush size={15} />}
             {t('{count} auf den gespeicherten Stand bringen', { count: writable })}

@@ -93,7 +93,7 @@ export async function POST(request: Request) {
       throw new Error('Die Anmeldung mit Passkey hat keine Sitzung geliefert.');
     }
 
-    if ((await roleOf(user.id)) !== 'admin') {
+    if ((await roleOf(user.id)) === 'website') {
       await endSessions(user.id);
       throw new ApiError(msg('Dieses Konto ist nur für Websites da. Melden Sie sich direkt auf der Website an.'), 403);
     }

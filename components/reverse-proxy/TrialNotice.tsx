@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { FlaskConical, Loader2 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -18,6 +19,7 @@ export default function TrialNotice({ ports }: { ports: TrialPort[] }) {
   const confirm = useConfirm();
   const { notify } = useToast();
   const { t } = useT();
+  const allowed = useAllowed();
   const [busy, setBusy] = useState(false);
   if (ports.length === 0) return null;
   const https = ports.find((entry) => entry.port === 443);
@@ -75,10 +77,12 @@ export default function TrialNotice({ ports }: { ports: TrialPort[] }) {
         </span>
       </div>
       <div className="strix-flag-actions">
-        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void end()}>
-          {busy && <Loader2 size={14} className="spin" />}
-          {t('Auf die eigentlichen Ports umstellen')}
-        </button>
+        {allowed('POST /api/haproxy/trial') && (
+          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void end()}>
+            {busy && <Loader2 size={14} className="spin" />}
+            {t('Auf die eigentlichen Ports umstellen')}
+          </button>
+        )}
       </div>
     </div>
   );

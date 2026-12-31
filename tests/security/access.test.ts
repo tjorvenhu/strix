@@ -5,8 +5,8 @@ import { ACCESS_LEVELS, accessOf, allows, needOf, ROUTES, type AccessLevel, type
 import { handlers } from '../helpers/route-handlers';
 
 /**
- * Was ein API-Key darf. Der wichtigste Fall ist der, den niemand bemerkt: eine neue Route, die für
- * einen Key offen ist, der sie nicht benutzen soll.
+ * Was ein API-Key und ein Konto darf. Der wichtigste Fall ist der, den niemand bemerkt: eine neue
+ * Route, die für jemanden offen ist, der sie nicht benutzen soll.
  */
 
 const db = vi.hoisted(() => ({ token: {} as Record<string, unknown>, audits: [] as Record<string, unknown>[] }));
@@ -36,6 +36,14 @@ const routes = [...files('app/api/internal'), 'app/api/mcp/route.ts'].map((file)
   methods: handlers(readFileSync(file, 'utf8')).map((handler) => handler.method as HttpMethod),
 }));
 
+/** Die Routen der Oberfläche: jede, die eine Sitzung verlangt. */
+const own = files('app/api')
+  .filter((file) => /require(Verified)?Session\(/.test(readFileSync(file, 'utf8')))
+  .map((file) => ({
+    route: `/${relative('app', dirname(file)).replaceAll('\\', '/')}`,
+    methods: handlers(readFileSync(file, 'utf8')).map((handler) => handler.method as HttpMethod),
+  }));
+
 describe('jede Route sagt, welches Recht sie verlangt', () => {
   it.each(routes)('$route', ({ route, methods }) => {
     // Der MCP-Endpunkt lehnt GET und DELETE selbst ab, ohne Anmeldung.
@@ -47,8 +55,41 @@ describe('jede Route sagt, welches Recht sie verlangt', () => {
     }
   });
 
+  it.each(own)('$route', ({ route, methods }) => {
+    expect(Object.keys(ROUTES[route] ?? {}).sort(), 'in ROUTES eintragen (lib/access.ts)').toEqual([...methods].sort());
+    for (const method of methods) {
+      const need = ROUTES[route][method]!;
+      expect(needOf(method, route.replace(/\[\w+\]/g, 'x1'))).toEqual(need);
+      // Was schreibt und trotzdem als Lesen gilt, steht hier mit Namen, damit es niemand nebenbei wird.
+      const reads = ['/api/haproxy/target-help', '/api/audit/export'].includes(route);
+      if (method !== 'GET' && need.area !== 'own') expect(need.write, method).toBe(!reads);
+    }
+  });
+
   it('kennt keine Route, die es nicht gibt', () => {
-    expect(Object.keys(ROUTES).filter((route) => !routes.some((entry) => entry.route === route))).toEqual([]);
+    expect(Object.keys(ROUTES).filter((route) => ![...routes, ...own].some((entry) => entry.route === route))).toEqual([]);
+  });
+
+  it('jede Route der Oberfläche prüft die Sitzung mit ihrer Anfrage oder ist mit Absicht offen', () => {
+    const open = files('app/api')
+      .filter((file) => !/requireServiceToken|require(Verified)?Session\(request\)/.test(readFileSync(file, 'utf8')))
+      .map((file) => `/${relative('app', dirname(file)).replaceAll('\\', '/')}`);
+    expect(open.sort()).toEqual([
+      '/api/access/login', '/api/access/logout',
+      '/api/auth/2fa/validate', '/api/auth/forgot-password', '/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/auth/options',
+      '/api/auth/passkey/login/options', '/api/auth/passkey/login/verify', '/api/auth/reset-password',
+      '/api/branding/favicon', '/api/branding/logo/[slot]', '/api/health', '/api/setup', '/api/sync/node',
+    ]);
+  });
+
+  it('hält „Reverse-Proxy“ von allem fern, was Strix selbst ausmacht, und lässt „Nur lesen“ nichts ändern', () => {
+    const closed = ['/api/users', '/api/settings', '/api/settings/service-tokens', '/api/updates', '/api/backup', '/api/sync', '/api/audit'];
+    for (const route of closed) expect(allows('proxy', needOf('GET', route)), route).toBe(false);
+    for (const [route, methods] of Object.entries(ROUTES)) {
+      for (const need of Object.values(methods)) if (need.write && need.area !== 'own') expect(allows('read', need), route).toBe(false);
+    }
+    // Private Schlüssel sind auch zum Lesen zu.
+    for (const route of ['/api/backup/download', '/api/haproxy/standalone']) expect(allows('read', needOf('POST', route))).toBe(false);
   });
 
   it('ohne Angabe ist eine Route nur für „Alles“ offen, auch zum Lesen', () => {
@@ -58,7 +99,7 @@ describe('jede Route sagt, welches Recht sie verlangt', () => {
   });
 
   it('gibt „Reverse-Proxy“ nur, was zu einem Ziel gehört', () => {
-    const open = Object.entries(ROUTES).flatMap(([route, methods]) =>
+    const open = Object.entries(ROUTES).filter(([route]) => routes.some((entry) => entry.route === route)).flatMap(([route, methods]) =>
       Object.values(methods).some((need) => allows('proxy', need)) ? [route.replace('/api/internal/', '')] : []
     );
     expect(open).toEqual([

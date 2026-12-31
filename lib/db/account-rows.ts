@@ -14,7 +14,7 @@
 import type { SyncAccount, SyncPasskey, SyncUser } from '../sync/data';
 import { sql, type Sql } from './postgres-driver';
 
-/** Die Art eines Kontos steht in `user_roles`, nicht in diesen Tabellen. */
+/** Die Rolle eines Kontos steht in `user_roles`, nicht in diesen Tabellen. */
 export interface AccountRows {
   users: Omit<SyncUser, 'role'>[];
   accounts: SyncAccount[];

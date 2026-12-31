@@ -20,6 +20,7 @@ import {
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import type { Brand } from '@/ui/primitives/brand';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -316,6 +317,7 @@ export default function AppearancePage() {
     <>
       {header}
 
+      <AccessLock action="PATCH /api/branding">
       <div className="strix-design sys-block">
         <div className="form-columns">
           <section className="form-section">
@@ -619,6 +621,7 @@ export default function AppearancePage() {
           <BrandingPreview brand={brand} accent={accent} favicon={favicon} />
         </div>
       </div>
+      </AccessLock>
     </>
   );
 }

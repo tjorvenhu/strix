@@ -106,12 +106,20 @@ suite('getSession in einer Anfrage', () => {
     await expect(session.currentSessionToken()).rejects.toThrow('Unauthorized');
   });
 
-  it('folgt der Art des Kontos und einem neuen Passwort', async () => {
+  it('folgt der Rolle des Kontos, auch in einer offenen Sitzung, und einem neuen Passwort', async () => {
+    const boss = (await users.createUser({ email: 'chefin@example.com', name: 'Chefin', password: PASSWORD })).$id;
+    const ask = (method: string, path: string) => session.requireSession(new Request(`http://strix${path}`, { method }));
     await newRequest();
     expect((await session.getSession()).userId).toBe(anna);
-    await users.setRole(anna, 'jemand-anderes', 'website');
+    await users.setRole(anna, boss, 'read');
+    await expect(ask('GET', '/api/settings')).resolves.toMatchObject({ access: 'read' });
+    await expect(ask('PATCH', '/api/settings')).rejects.toMatchObject({ status: 403 });
+    await users.setRole(anna, boss, 'proxy');
+    await expect(ask('PATCH', '/api/haproxy/services/shop')).resolves.toBeTruthy();
+    await expect(ask('GET', '/api/users')).rejects.toMatchObject({ status: 403 });
+    await users.setRole(anna, boss, 'website');
     expect((await session.getSession()).userId).toBe('');
-    await users.setRole(anna, 'jemand-anderes', 'admin');
+    await users.setRole(anna, boss, 'all');
 
     await newRequest();
     expect((await session.getSession()).userId).toBe(anna);

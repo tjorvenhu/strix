@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
+import AccessLock from '@/components/AccessLock';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
@@ -240,6 +242,7 @@ export default function ErrorPagesDesignPage() {
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
+  const editable = useAllowed()('PUT /api/haproxy/error-pages/design');
   const number = (value: number) => formatNumber(locale, value);
 
   const [saved, setSaved] = useState<PageDesign | null>(null);
@@ -575,7 +578,7 @@ export default function ErrorPagesDesignPage() {
         />
         <div className="page-actions">
           <RefreshButton busy={refreshing} onClick={refresh} />
-          {saved && !isDefaultDesign(saved) && (
+          {editable && saved && !isDefaultDesign(saved) && (
             <button className="btn btn-secondary" onClick={reset} disabled={busy !== null}>
               {busy === 'reset' ? <Loader2 size={16} className="spin" /> : <RotateCcw size={16} />}
               {t('Zurück auf das Design von Strix')}
@@ -587,14 +590,12 @@ export default function ErrorPagesDesignPage() {
               {t('Verwerfen')}
             </button>
           )}
-          <button
-            className="btn btn-primary"
-            onClick={save}
-            disabled={!dirty || problem !== null || busy !== null}
-          >
-            {busy === 'save' ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-            {t('Speichern und ausliefern')}
-          </button>
+          {editable && (
+            <button className="btn btn-primary" onClick={save} disabled={!dirty || problem !== null || busy !== null}>
+              {busy === 'save' ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
+              {t('Speichern und ausliefern')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -609,6 +610,7 @@ export default function ErrorPagesDesignPage() {
         </div>
       ) : (
         <div className="strix-design sys-block">
+          <AccessLock action="PUT /api/haproxy/error-pages/design">
           <div className="form-columns">
             <section className="form-section">
               <div className="form-section-head">
@@ -921,6 +923,8 @@ export default function ErrorPagesDesignPage() {
             </>
             )}
           </div>
+
+          </AccessLock>
 
           <DesignPreview design={preview} brand={brand} pageId={page.id} onPageChange={setPageId} />
         </div>

@@ -1,31 +1,38 @@
 /**
- * Die zwei Arten von Konten. Ohne Zeile verwaltet ein Konto Strix und darf alles; mit
- * `website` kommt es nur durch die Anmeldung vor Websites (`site-access.ts`) und nie in die
- * Oberfläche. Durchgesetzt wird das in `getSession` (`lib/session.ts`), nicht erst bei der
- * Anmeldung: eine Sitzung aus der Zeit davor nützt danach nichts mehr.
+ * Was ein Konto darf (`UserRole` in `lib/access.ts`). Ohne Zeile darf es alles. Mit `website`
+ * kommt es nur durch die Anmeldung vor Websites (`site-access.ts`) und nie in die Oberfläche.
+ * Durchgesetzt wird es bei jeder Anfrage (`lib/session.ts`) und nicht erst bei der Anmeldung:
+ * eine geänderte Rolle gilt sofort, auch in offenen Sitzungen.
  *
- * In einer eigenen Tabelle und nicht in `user_state`: den führt jeder Knoten selbst, die Art
+ * In einer eigenen Tabelle und nicht in `user_state`: den führt jeder Knoten selbst, die Rolle
  * eines Kontos geht mit dem Abgleich mit (`lib/sync/data.ts`).
  */
 
-import { createDocument, deleteDocument, findDocument, listAll } from '../db';
-import { COLLECTIONS, type UserRole, type UserRoleRow } from '../types';
+import { isUserRole, type UserRole } from '../access';
+import { createDocument, deleteDocument, findDocument, listAll, updateDocument } from '../db';
+import { COLLECTIONS, type UserRoleRow } from '../types';
 
-export function isUserRole(value: unknown): value is UserRole {
-  return value === 'admin' || value === 'website';
-}
+/** Eine Rolle, die diese Fassung nicht kennt, darf so wenig wie möglich. */
+const known = (row: UserRoleRow): UserRole => (isUserRole(row.role) ? row.role : 'website');
 
 /** Ein Fehler der Datenbank fliegt weiter: aus „nicht lesbar" darf kein Konto werden, das alles darf. */
 export async function roleOf(userId: string): Promise<UserRole> {
-  return (await findDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId)) ? 'website' : 'admin';
+  const row = await findDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId);
+  return row ? known(row) : 'all';
 }
 
-export async function websiteUsers(): Promise<Set<string>> {
-  return new Set((await listAll<UserRoleRow>(COLLECTIONS.USER_ROLES)).map((row) => row.$id));
+/** Die Rolle jedes Kontos, das nicht alles darf. */
+export async function limitedRoles(): Promise<Map<string, UserRole>> {
+  return new Map((await listAll<UserRoleRow>(COLLECTIONS.USER_ROLES)).map((row) => [row.$id, known(row)]));
 }
 
 export async function writeRole(userId: string, role: UserRole): Promise<void> {
-  if ((await roleOf(userId)) === role) return;
-  if (role === 'website') await createDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, { role: 'website' }, userId);
-  else await deleteDocument(COLLECTIONS.USER_ROLES, userId);
+  const row = await findDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId);
+  if (role === 'all') {
+    if (row) await deleteDocument(COLLECTIONS.USER_ROLES, userId);
+  } else if (!row) {
+    await createDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, { role }, userId);
+  } else if (row.role !== role) {
+    await updateDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId, { role });
+  }
 }

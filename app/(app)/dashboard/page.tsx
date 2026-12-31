@@ -26,6 +26,7 @@ import KvRow from '@/ui/tool/KvRow';
 import RunBadge from '@/components/runs/RunBadge';
 import RunStepList from '@/components/runs/RunStepList';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { usePolling } from '@/components/usePolling';
@@ -102,6 +103,7 @@ function HaproxyDown({
 }) {
   const { apiFetch } = useApp();
   const { t } = useT();
+  const allowed = useAllowed();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [logs, setLogs] = useState<string | null>(null);
@@ -173,20 +175,24 @@ function HaproxyDown({
         </span>
       </div>
       <div className="strix-flag-actions">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={toggle} aria-expanded={open}>
-          <ChevronRight size={14} />
-          {t('Ausgabe')}
-        </button>
-        <button type="button" className="btn btn-primary btn-sm" onClick={start} disabled={busy}>
-          {busy ? (
-            <Loader2 size={14} className="spin" />
-          ) : looping ? (
-            <RotateCw size={14} />
-          ) : (
-            <Play size={14} />
-          )}
-          {looping ? t('Neu starten') : t('Starten')}
-        </button>
+        {allowed('GET /api/system/haproxy') && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={toggle} aria-expanded={open}>
+            <ChevronRight size={14} />
+            {t('Ausgabe')}
+          </button>
+        )}
+        {allowed('POST /api/system/haproxy') && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={start} disabled={busy}>
+            {busy ? (
+              <Loader2 size={14} className="spin" />
+            ) : looping ? (
+              <RotateCw size={14} />
+            ) : (
+              <Play size={14} />
+            )}
+            {looping ? t('Neu starten') : t('Starten')}
+          </button>
+        )}
       </div>
       {open &&
         (logError ? (
@@ -501,6 +507,7 @@ export default function DashboardPage() {
   const confirm = useConfirm();
   const now = useNow(10_000);
   const { t, plural, locale } = useT();
+  const allowed = useAllowed();
 
   const [data, setData] = useState<SystemOverview | null>(null);
   const [error, setError] = useState('');
@@ -605,10 +612,12 @@ export default function DashboardPage() {
           {t('Anpassen')}
         </button>
         <RefreshButton busy={refreshing} onClick={refresh} />
-        <Link className="btn btn-primary" href="/reverse-proxy?neu=1">
-          <Plus size={16} />
-          {t('Ziel anlegen')}
-        </Link>
+        {allowed('POST /api/haproxy/services') && (
+          <Link className="btn btn-primary" href="/reverse-proxy?neu=1">
+            <Plus size={16} />
+            {t('Ziel anlegen')}
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -653,7 +662,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <SetupReminder />
+      {allowed('POST /api/setup/status') && <SetupReminder />}
 
       {!docker.available && (
         <div className="alert alert-danger sys-block strix-flag">
@@ -704,7 +713,7 @@ export default function DashboardPage() {
 
       <UpdatesAvailable states={updates} />
 
-      <GeoipReminder />
+      {allowed('GET /api/geoip') && <GeoipReminder />}
 
       {empty && (
         <div className="empty-state sys-block">
@@ -850,7 +859,7 @@ export default function DashboardPage() {
                                 <UpdateBadge state={stateOf('haproxy')} />
                               </td>
                               <td data-label="actions">
-                                {haproxy.running && (
+                                {haproxy.running && allowed('POST /api/system/haproxy') && (
                                   <div className="actions strix-actions-end">
                                     <button
                                       type="button"

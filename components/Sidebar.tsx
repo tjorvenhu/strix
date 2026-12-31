@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import LanguageMenu from '@/components/LanguageMenu';
+import { useAllowed, type Action } from '@/components/useAllowed';
 import { ShellSidebar, ShellStatus, type ShellNavArea, type ShellNavGroup } from '@/ui/shell/ShellSidebar';
 import { ShellProfileMenu } from '@/ui/shell/ShellProfileMenu';
 import { msgid } from '@/lib/i18n/translate';
@@ -31,6 +32,8 @@ interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  /** Was ihre Seite zuerst liest. Wer das nicht darf, sieht den Eintrag nicht. */
+  needs?: Action;
   /** Nur zu sehen, wenn die Installation das mitbringt (`SessionData.features`). */
   feature?: NavFeature;
   badge?: NavCount;
@@ -52,49 +55,49 @@ interface NavSection {
 const NAV_SECTIONS: NavSection[] = [
   {
     title: msgid('Übersicht'),
-    items: [{ label: msgid('Übersicht'), href: '/dashboard', icon: LayoutDashboard }],
+    items: [{ label: msgid('Übersicht'), href: '/dashboard', needs: 'GET /api/system', icon: LayoutDashboard }],
   },
   {
     // Was durch den Proxy geht: einrichten und zusehen.
     title: msgid('Verkehr'),
     items: [
-      { label: msgid('Ziele'), href: '/reverse-proxy', icon: Network },
-      { label: msgid('Zertifikate'), href: '/reverse-proxy/zertifikate', icon: ShieldCheck },
-      { label: msgid('DNS'), href: '/dns', icon: Globe },
-      { label: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', icon: FileWarning },
-      { label: msgid('Statistik'), href: '/reverse-proxy/statistiken', icon: Activity },
-      { label: msgid('Logs'), href: '/reverse-proxy/logs', icon: ScrollText },
+      { label: msgid('Ziele'), href: '/reverse-proxy', needs: 'GET /api/haproxy/services', icon: Network },
+      { label: msgid('Zertifikate'), href: '/reverse-proxy/zertifikate', needs: 'GET /api/haproxy/certificates', icon: ShieldCheck },
+      { label: msgid('DNS'), href: '/dns', needs: 'GET /api/dns/zones', icon: Globe },
+      { label: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', needs: 'GET /api/haproxy/error-pages', icon: FileWarning },
+      { label: msgid('Statistik'), href: '/reverse-proxy/statistiken', needs: 'GET /api/haproxy/stats', icon: Activity },
+      { label: msgid('Logs'), href: '/reverse-proxy/logs', needs: 'GET /api/haproxy/log', icon: ScrollText },
     ],
   },
   {
     // Wer und was abgewiesen wird.
     title: msgid('Sicherheit'),
     items: [
-      { label: msgid('Zugriff'), href: '/zugriff', icon: Lock },
-      { label: msgid('Besucher'), href: '/besucher', icon: MapPinned },
-      { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', icon: Shield, feature: 'experimental' },
+      { label: msgid('Zugriff'), href: '/zugriff', needs: 'GET /api/haproxy/settings', icon: Lock },
+      { label: msgid('Besucher'), href: '/besucher', needs: 'GET /api/haproxy/origins', icon: MapPinned },
+      { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', needs: 'GET /api/haproxy/shield', icon: Shield, feature: 'experimental' },
     ],
   },
   {
     // Was im Alltag anfällt: aktuell halten, sichern, nachsehen.
     title: msgid('Betrieb'),
     items: [
-      { label: msgid('Updates'), href: '/updates', icon: PackageCheck, badge: 'updates' },
-      { label: msgid('Sicherung'), href: '/backup', icon: DatabaseBackup },
-      { label: msgid('Abgleich'), href: '/abgleich', icon: ArrowLeftRight, feature: 'sync' },
-      { label: msgid('Audit-Log'), href: '/protokoll', icon: ClipboardList },
-      { label: msgid('Benachrichtigungen'), href: '/notifications', icon: Bell },
+      { label: msgid('Updates'), href: '/updates', needs: 'GET /api/updates', icon: PackageCheck, badge: 'updates' },
+      { label: msgid('Sicherung'), href: '/backup', needs: 'GET /api/backup', icon: DatabaseBackup },
+      { label: msgid('Abgleich'), href: '/abgleich', needs: 'GET /api/sync', icon: ArrowLeftRight, feature: 'sync' },
+      { label: msgid('Audit-Log'), href: '/protokoll', needs: 'GET /api/audit', icon: ClipboardList },
+      { label: msgid('Benachrichtigungen'), href: '/notifications', needs: 'GET /api/notifications/channels', icon: Bell },
     ],
   },
   {
     // Was man einmal einstellt.
     title: msgid('Einstellungen'),
     items: [
-      { label: msgid('Allgemein'), href: '/system', icon: Settings },
-      { label: msgid('HAProxy'), href: '/reverse-proxy/einstellungen', icon: SlidersHorizontal },
-      { label: msgid('Benutzer'), href: '/users', icon: Users },
-      { label: msgid('API und MCP'), href: '/reverse-proxy/api', icon: Plug },
-      { label: msgid('Darstellung'), href: '/system/darstellung', icon: Palette, feature: 'branding' },
+      { label: msgid('Allgemein'), href: '/system', needs: 'GET /api/settings', icon: Settings },
+      { label: msgid('HAProxy'), href: '/reverse-proxy/einstellungen', needs: 'GET /api/haproxy/settings', icon: SlidersHorizontal },
+      { label: msgid('Benutzer'), href: '/users', needs: 'GET /api/users', icon: Users },
+      { label: msgid('API und MCP'), href: '/reverse-proxy/api', needs: 'GET /api/settings/service-tokens', icon: Plug },
+      { label: msgid('Darstellung'), href: '/system/darstellung', needs: 'GET /api/branding', icon: Palette, feature: 'branding' },
     ],
   },
 ];
@@ -110,7 +113,7 @@ const ACCOUNT_PAGE: NavItem = { label: msgid('Konto'), href: '/konto', icon: Use
  * Jede Seite der Navigation als Suchtreffer, mit ihrem Bereich als Nebenzeile.
  * Speist die Gruppe „Seiten" der globalen Suche.
  */
-export const NAV_PAGES: { title: string; subtitle?: string; href: string; feature?: NavFeature }[] = [
+export const NAV_PAGES: { title: string; subtitle?: string; href: string; feature?: NavFeature; needs?: Action }[] = [
   ...NAV_SECTIONS.flatMap((section) =>
     section.items.map((item) => ({
       title: item.label,
@@ -118,6 +121,7 @@ export const NAV_PAGES: { title: string; subtitle?: string; href: string; featur
       subtitle: section.title === item.label ? undefined : section.title,
       href: item.href,
       ...(item.feature ? { feature: item.feature } : {}),
+      needs: item.needs,
     }))
   ),
   { title: ACCOUNT_PAGE.label, href: ACCOUNT_PAGE.href },
@@ -132,12 +136,26 @@ export const NAV_PAGES: { title: string; subtitle?: string; href: string; featur
  * fällt auf „Ziele".
  */
 export function activeArea(pathname: string): string | null {
+  return activeItem(pathname)?.label ?? null;
+}
+
+/** Seiten ohne eigenen Eintrag, die mehr verlangen als der, zu dem sie gehören. */
+const EXTRA_NEEDS: Record<string, Action> = {
+  '/reverse-proxy/import': 'POST /api/haproxy/import',
+  '/reverse-proxy/uebernahme': 'GET /api/haproxy/takeover',
+};
+
+export function pageNeeds(pathname: string): Action | undefined {
+  return EXTRA_NEEDS[pathname] ?? activeItem(pathname)?.needs;
+}
+
+function activeItem(pathname: string): NavItem | null {
   let best: NavItem | null = null;
   for (const item of [...NAV_SECTIONS.flatMap((section) => section.items), ACCOUNT_PAGE]) {
     const matches = pathname === item.href || pathname.startsWith(`${item.href}/`);
     if (matches && (!best || item.href.length > best.href.length)) best = item;
   }
-  return best?.label ?? null;
+  return best;
 }
 
 /** Schlüssel, der auch als Teil einer HTML-Kennung taugt. */
@@ -148,12 +166,15 @@ function slug(value: string): string {
 /** Aus den Bereichen wird die Gliederung für `ShellSidebar`: je Bereich eine Gruppe mit Überschrift. */
 function buildNavigation(
   t: (text: string) => string,
-  features: Partial<Record<NavFeature, boolean>>
+  features: Partial<Record<NavFeature, boolean>>,
+  allowed: (action: Action) => boolean
 ): { groups: ShellNavGroup[]; areas: ShellNavArea[] } {
   const groups: ShellNavGroup[] = [];
   const areas: ShellNavArea[] = [];
 
   for (const section of NAV_SECTIONS) {
+    const items = section.items.filter((item) => (!item.feature || features[item.feature]) && (!item.needs || allowed(item.needs)));
+    if (items.length === 0) continue;
     const group = `gruppe${slug(section.title)}`;
     groups.push({
       key: group,
@@ -161,8 +182,7 @@ function buildNavigation(
       heading: groups.length === 0 ? undefined : t(section.title),
       label: t(section.title),
     });
-    for (const item of section.items) {
-      if (item.feature && !features[item.feature]) continue;
+    for (const item of items) {
       areas.push({
         key: `seite${slug(item.href)}`,
         href: item.href,
@@ -196,7 +216,11 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
   const pathname = usePathname();
   const { t } = useT();
   const { sync, branding, experimental } = features;
-  const navigation = useMemo(() => buildNavigation(t, { sync, branding, experimental }), [t, sync, branding, experimental]);
+  const allowed = useAllowed();
+  const navigation = useMemo(
+    () => buildNavigation(t, { sync, branding, experimental }, allowed),
+    [t, sync, branding, experimental, allowed]
+  );
   const [state, setState] = useState<NavState>({});
 
   useEffect(() => {

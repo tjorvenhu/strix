@@ -240,7 +240,7 @@ suite('der Datenteil gegen Postgres', () => {
     // Der Zähler eines Passkeys geht nicht zurück.
     expect((await collect.collectData()).accounts.passkeys[0].counter).toBe(7);
     // Ben ist hier wie dort nur für Websites da.
-    expect((await users.listUsers()).map((user) => [user.$id, user.role]).sort()).toEqual([[ada, 'admin'], [ben, 'website']].sort());
+    expect((await users.listUsers()).map((user) => [user.$id, user.role]).sort()).toEqual([[ada, 'all'], [ben, 'website']].sort());
   });
 
   it('fasst beim zweiten Mal nichts an', async () => {

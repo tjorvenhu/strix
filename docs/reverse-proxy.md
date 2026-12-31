@@ -2128,7 +2128,7 @@ Hauptknoten.
 
 **Die Anmeldung selbst** (`lib/auth/site-login.ts`, `site-access.ts`) nimmt dieselben Konten,
 Passwörter und zweiten Faktoren wie die Oberfläche, auch Konten der Art „Nur Websites"
-([`betrieb.md`](betrieb.md), „Zwei Arten von Konten"). Begrenzt sind 30 Versuche je Adresse und
+([`betrieb.md`](betrieb.md), „Rollen der Konten"). Begrenzt sind 30 Versuche je Adresse und
 20 je Konto in 15 Minuten, mehr als an der Oberfläche, weil ein Büro sich eine Adresse teilt.
 Fehlschläge zählen in denselben Tageszähler je Konto wie dort (`login-guard.ts`): sonst bekäme
 ein Angreifer mit jeder Website neue Versuche. Zwischen Passwort und Code trägt der Browser

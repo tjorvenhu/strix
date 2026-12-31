@@ -5,6 +5,7 @@ import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
 import { Ban, Bot, Copy, KeyRound, Link2, Pencil, Plus, Save, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import FormDialog from '@/components/FormDialog';
 import OwnPasswordField from '@/components/OwnPasswordField';
 import { usePolling } from '@/components/usePolling';
@@ -116,6 +117,7 @@ function ApiPage() {
   const confirm = useConfirm();
   const now = useNow(30_000);
   const { t, rich, locale } = useT();
+  const allowed = useAllowed();
 
   const [tokens, setTokens] = useState<TokenRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -294,16 +296,18 @@ function ApiPage() {
           </p>
         </div>
         <div className="page-actions">
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              setOwnPassword('');
-              setModalOpen(true);
-            }}
-          >
-            <Plus size={16} />
-            {t('API-Key anlegen')}
-          </button>
+          {allowed('POST /api/settings/service-tokens') && (
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setOwnPassword('');
+                setModalOpen(true);
+              }}
+            >
+              <Plus size={16} />
+              {t('API-Key anlegen')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -336,7 +340,7 @@ function ApiPage() {
                 name={token.name}
                 subtitle={token.description || undefined}
                 badge={<span className="badge-status badge-success">{t('Aktiv')}</span>}
-                actions={
+                actions={allowed('PATCH /api/settings/service-tokens/x') && (
                   <>
                     <button
                       className="btn btn-ghost btn-icon btn-sm"
@@ -360,7 +364,7 @@ function ApiPage() {
                       <Ban size={16} />
                     </button>
                   </>
-                }
+                )}
               >
                 <EntityField label={t('Key')} mono>{`${token.prefix}…`}</EntityField>
                 <EntityField label={t('Recht')}>

@@ -9,6 +9,7 @@ import {
   CircleCheck, CircleDashed, CircleAlert, Database,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { suggestPassword } from '@/components/suggestPassword';
@@ -63,6 +64,7 @@ import LockExceptionsSection from './LockExceptionsSection';
 import FormHint from '@/components/FormHint';
 import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
 import BackendTlsPick from './BackendTlsPick';
+import { TARGET_KIND_LABELS } from './TargetKindDialog';
 import TargetInput, { useTargetSuggestions } from './TargetInput';
 import UserPicker from './UserPicker';
 import { Overlay } from '@/ui/tool/Overlay';
@@ -222,6 +224,8 @@ export default function ServiceFormModal({
   const experimental = session.features?.experimental === true;
   const { notify } = useToast();
   const { t, rich } = useT();
+  /** Zum Ansehen: dasselbe Fenster, nichts darin lässt sich ändern. */
+  const readOnly = !useAllowed()('PATCH /api/haproxy/services/x');
 
   /**
    * Welches Formular gilt.
@@ -1214,13 +1218,13 @@ export default function ServiceFormModal({
             steht die Art des Eintrags da und nicht die eines Klicks. */}
         <div className="form-wizard-titles">
           <h2 className="modal-title">
-            {simple ? t('Ziel anlegen') : t(edit ? KIND_TITLES[kind].edit : KIND_TITLES[kind].create)}
+            {simple ? t('Ziel anlegen') : t(readOnly ? TARGET_KIND_LABELS[kind] : edit ? KIND_TITLES[kind].edit : KIND_TITLES[kind].create)}
             {edit && <span className="modal-subject">{edit.service.domains[0] ?? editingId}</span>}
             {template && <span className="modal-subject">{t('Kopie von {name}', { name: template.domains[0] ?? template.id })}</span>}
           </h2>
           <p className="form-wizard-sub">{t(KIND_HEAD[kind].sub)}</p>
         </div>
-        <GroupPick value={scope} options={scopeOptions} onChange={setScope} />
+        {!readOnly && <GroupPick value={scope} options={scopeOptions} onChange={setScope} />}
         <button
           type="button"
           className="modal-close"
@@ -1242,6 +1246,7 @@ export default function ServiceFormModal({
           {/* Alles bleibt im Zustand des Formulars: ein Wechsel verliert
               nichts, und gespeichert wird immer der ganze Eintrag. */}
           {!simple && <FormSteps steps={steps} value={tab} onChange={setTab} />}
+          <fieldset className="form-lock" disabled={readOnly}>
 
           {simple && (
             <div className="form-simple">
@@ -1337,7 +1342,7 @@ export default function ServiceFormModal({
                   )}
                 </div>
 
-                <div className="form-group">
+                {(!readOnly || domains.length > 1) && <div className="form-group">
                   <label className="form-label">{t('Weitere Domains')}</label>
                   {domains.length > 1 && (
                     <div className="form-list">
@@ -1378,7 +1383,7 @@ export default function ServiceFormModal({
                       {t('Domain hinzufügen')}
                     </button>
                   </div>
-                </div>
+                </div>}
 
                 {domainNotes}
               </section>
@@ -1983,12 +1988,13 @@ export default function ServiceFormModal({
             </div>
           </div>
           )}
+          </fieldset>
         </div>
         {/* Was noch fehlt, in einer Zeile über dem Fuß: dort endet der Blick
             beim Ausfüllen, und dort sitzt der Knopf zum Weitergehen. Sie steht
             außerhalb des scrollenden Teils und ist deshalb in jedem Schritt zu
             sehen, auch wenn das Fehlende in einem anderen steht. */}
-        {hint && (
+        {hint && !readOnly && (
           <div className="form-wizard-hint">
             <FormHint tone={hint.tone}>{hint.tone === 'danger' ? <ErrorNote text={hint.text} /> : hint.text}</FormHint>
           </div>
@@ -2022,6 +2028,7 @@ export default function ServiceFormModal({
           saving={saving}
           submitReady={submitReady}
           submitLabel={t(editingId ? 'Speichern' : 'Anlegen')}
+          readOnly={readOnly}
         />
         )}
       </form>
