@@ -102,16 +102,16 @@ Stunde (`429`), zurückgezogen heißt `401`.
 |---|---|---|
 | `get_proxy` | lesen | das eine HAProxy: Gruppen, DNS-Hooks, `acmeReady`. Der Einstieg |
 | `list_services`, `get_service` | lesen | Ziele, gefiltert über Gruppe oder exakte Domain |
-| `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId`. Mit `botCheck` (Bot-Prüfung am Ziel) und `guardExempt` (Fehler des Ziels zählen nicht als auffälliges Verhalten). `lockUsers` und `lockGroups` beschränken die gesperrten Domains auf Konten und Benutzergruppen von Strix, `openPaths`, `bypassIps` und `deniedPaths` sind die Ausnahmen davon |
+| `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId`. Mit `botCheck` (Bot-Prüfung am Ziel) und `guardExempt` (Fehler des Ziels zählen nicht als auffälliges Verhalten). `lockUsers` und `lockGroups` beschränken die gesperrten Domains auf Konten und Benutzergruppen von Strix, `openPaths`, `bypassIps` und `deniedPaths` sind die Ausnahmen davon. `servers[].backup` ist eine Reserve, `rewrite` schreibt den Anfang des Pfads um, `compression` packt Textantworten, `blockedCountries` oder `allowedCountries` regeln die Länder, `healthcheckPath`, `healthcheckHost` und `healthcheckStatus` den Healthcheck |
 | `update_service` | schreiben | Ziel ändern, **Teil-Patch** → `runId`. Was fehlt, bleibt, was gesendet wird, gilt, auch `null` und die leere Liste ([`reverse-proxy-api.md`](reverse-proxy-api.md), „`PATCH /services/<id>`“) |
 | `delete_service` | schreiben | Ziel entfernen, DNS nur mit `removeDns: true` → `runId` |
 | `list_streams`, `get_stream` | lesen | TCP-Weiterleitungen |
 | `check_port` | lesen | ist der Port frei |
 | `check_target` | lesen | ob unter einer Adresse etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
-| `create_stream`, `update_stream`, `delete_stream` | schreiben | TCP-Weiterleitungen → `runId`. `update_stream` ist ein Teil-Patch wie `update_service` |
+| `create_stream`, `update_stream`, `delete_stream` | schreiben | TCP-Weiterleitungen → `runId`. `update_stream` ist ein Teil-Patch wie `update_service`. Reserve und Länder wie beim Ziel |
 | `create_scope`, `delete_scope` | schreiben | Gruppen → `runs` |
 | `get_proxy_settings` | lesen | HTTPS-Zeilen, Zugriffsschutz (`protection`) und Schutzregeln (`shield`) |
-| `update_proxy_settings` | schreiben | Teil-Patch der Einstellungen → `runId`. Einzelne Adressen und Länder sperren `addBlockedIps`, `removeBlockedIps`, `addBlockedCountries` und `removeBlockedCountries`, ausnehmen `shield.addFreePaths` und `shield.addFreeIps`. `shield` sind die Schutzregeln, darin `probes` und `ban` (Angriffsmuster), `guard` (auffälliges Verhalten), `lists` (Sperrlisten), `checks` (VPN, Tor, Rechenzentren prüfen statt sperren) und `bot`. Mit `409` abgelehnt, solange experimentelle Funktionen ausgeschaltet sind |
+| `update_proxy_settings` | schreiben | Teil-Patch der Einstellungen → `runId`. Einzelne Adressen und Länder sperren `addBlockedIps`, `removeBlockedIps`, `addBlockedCountries` und `removeBlockedCountries`, nur bestimmte Länder zulassen `allowedCountries`, ausnehmen `shield.addFreePaths` und `shield.addFreeIps`. `shield` sind die Schutzregeln, darin `probes` und `ban` (Angriffsmuster), `guard` (auffälliges Verhalten), `lists` (Sperrlisten), `checks` (VPN, Tor, Rechenzentren prüfen statt sperren) und `bot`. Mit `409` abgelehnt, solange experimentelle Funktionen ausgeschaltet sind |
 | `get_run` | lesen | Stand eines Laufs, mit `waitSeconds` bis 50 s wartend |
 | `list_runs` | lesen | die Historie, gefiltert |
 | `list_certificates` | lesen | was Strix ausgestellt hat, samt „benutzt von" |

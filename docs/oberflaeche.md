@@ -75,6 +75,7 @@ laufen auseinander. Geprüft von `tests/ui/shared-parts.test.ts`.
 | Kennzahl | `ui/tool/Kpi.tsx` |
 | Wahl aus wenigen kurzen Möglichkeiten | `ui/tool/Segmented.tsx` |
 | Suchfeld über einer Liste | `ui/tool/SearchField.tsx` |
+| Länder sperren oder zulassen | `components/reverse-proxy/CountryRulePick.tsx` |
 | Blättern | `ui/tool/Pager.tsx` |
 | Bezeichnung und Wert (`.dash-kv`) | `ui/tool/KvRow.tsx` |
 | Kopieren | `useCopy` (`ui/tool/useCopy.ts`) |

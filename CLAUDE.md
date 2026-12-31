@@ -18,6 +18,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 |---|---|
 | `lib/haproxy/`, `app/(app)/reverse-proxy/`, `components/reverse-proxy/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md): dort steht zu fast jeder Zeile, warum die naheliegende Lösung einmal danebenging |
 | `lib/acme/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Der ACME-Client" und „Wildcards": warum das Ablageformat das von acme.sh ist, wie gewartet und erneuert wird |
+| `lib/haproxy/healthcheck.ts`, `path-rewrite.ts`, `compression.ts`, `countries.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), die gleichnamigen Abschnitte ab „Der Healthcheck“ |
 | `lib/haproxy/lock-exceptions.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ausnahmen von der Sperre“ |
 | `lib/haproxy/user-lock.ts`, `site-access-refresh.ts`, `lib/auth/site-access.ts`, `site-login.ts`, `app/api/access/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Sperre auf Benutzer" |
 | `lib/takeover/`, `lib/haproxy/trial-ports.ts`, `app/api/haproxy/takeover/`, `app/api/haproxy/trial/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ein HAProxy vom Host übernehmen“ und „Probe auf anderen Ports“ |
@@ -187,7 +188,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   [`docs/i18n.md`](docs/i18n.md).
 - Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`, die ACLs `lock_…`, `pass_…` und `allow_…`,
   `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
-  `/etc/haproxy/strix-shield`, `strix_blocked_…`, die Backends `strix_bans`, `strix_watch` und
+  `/etc/haproxy/strix-shield`, `strix_blocked_…`, `strix_allowed_countries`, die Backends `strix_bans`, `strix_watch` und
   `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, die Cookies `strix_oidc_…`, das Backend `strix_login` und die Pfade
   `/.strix/anmelden`, `/.strix/abmelden` und `/.strix/rueckkehr`, die Gruppe `STRIX`, Cookie `STRIXSRV`, der Kommentar `# STRIX PROBE:`, `.strix-original`),
   werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
@@ -204,7 +205,7 @@ Die Tests gegen die Datenbank (Treiber, Konten, `strix-admin`) laufen nur, wenn
 `TEST_DATABASE_URL` auf ein Postgres zeigt, sonst werden sie übersprungen und
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
-`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
+`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, Healthcheck, Reserve, Umschreiben, Komprimierung und Länder `pnpm haproxy:verify-options`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
 den Abgleich zwischen Knoten (anwenden, ablehnen,
 zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 gegen BIND `pnpm dns:verify`,
 das Ausstellen von Zertifikaten gegen Pebble und BIND `pnpm acme:verify`, die Anmeldung über einen Anbieter gegen Keycloak `pnpm oidc:verify`. Den ganzen Stack lokal:

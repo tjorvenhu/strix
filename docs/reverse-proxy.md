@@ -205,6 +205,121 @@ stehen: Zertifikat, Sperre, Pfad-Regeln, Header.
 - **Pausiert ist Absicht:** weder Mail noch Übersicht melden, dass das Ziel dahinter steht.
 - **Nicht für die Oberfläche von Strix** (`refuseSurfaceUpdate`) und nicht für eine Weiterleitung.
 
+### Der Healthcheck: `lib/haproxy/healthcheck.ts`
+
+Drei Angaben am Ziel, jede mit einer Vorgabe: der Pfad (`/`), der Host (die Hauptdomain) und die
+Statuscodes, die als gesund gelten (`200-499`). Ohne eigene Angabe steht in der Datei Zeichen für
+Zeichen, was immer dort stand.
+
+- **`200-499` und nicht `200-399`:** viele Anwendungen antworten auf `/` ohne Anmeldung mit 401, 403
+  oder 404. Wer enger prüfen will, stellt es ein. Bis 0.6 schrieb Strix `200-399`. So eine Zeile liest
+  sich heute als eigene Angabe und bleibt stehen, bis jemand sie ändert.
+- **Der Pfad ist der des Ziels.** HAProxy fragt es direkt, eine Umschreibung (siehe unten) gilt dabei nicht.
+- **Ein anderer Host als die Hauptdomain ist eine eigene Angabe** und bleibt, auch wenn sich die
+  Hauptdomain ändert. Ohne eigene Angabe zieht er mit.
+- **Unter einer Wildcard** geht der Check nur mit eigenem Host (`healthcheckPossible`).
+- **Mit HTTPS zum Ziel** nennt `check-sni` denselben Namen wie der Host-Header, denn manche Server
+  lehnen zwei verschiedene ab. Ein fester Name im Zertifikat (`backendVerifyHost`) geht vor.
+- **Am Ziel der Oberfläche bleibt alles bei der Vorgabe** (`refuseSurfaceOptions`): ein Code, den Strix
+  nicht schickt, nähme die Oberfläche aus dem Betrieb, in der man ihn zurücknehmen müsste.
+
+Eine Pfad-Regel prüft weiter nur, ob der Port antwortet (`check` ohne `option httpchk`).
+
+### Reserve: `server … backup`
+
+Eine Reserve bekommt erst dann etwas, wenn keins der gewöhnlichen Ziele den Healthcheck besteht. Bei
+mehreren nimmt HAProxy die erste, die antwortet (`option allbackups` schreibt Strix nicht). Für Ziele und
+TCP-Weiterleitungen dieselbe Prüfung (`validateReserve`):
+
+- **Sie braucht den Healthcheck**, bei TCP die Verbindungsprüfung. Ohne ihn hält HAProxy jedes Ziel für
+  gesund, und die Reserve springt nie ein. Das lehnt Strix ab, und das Formular bietet daneben an, ihn
+  einzuschalten. Steht so etwas von Hand in der Datei, bleibt es stehen und der Eintrag ist nur lesbar.
+- **Mindestens ein gewöhnliches Ziel** steht daneben, und die Reserve hat kein Gewicht.
+- **Sie trägt keine Marke der Sitzungsbindung.** Mit Marke bliebe jeder, der einmal auf ihr gelandet ist,
+  dort, auch wenn die gewöhnlichen Ziele längst wieder antworten. Ohne Marke nimmt HAProxy den Cookie
+  zurück, und der Besucher geht von selbst zurück.
+- **Eine Reserve macht aus einem Reverse-Proxy keine Lastverteilung** (`serviceKind`): sie verteilt nichts.
+- **An einer Pfad-Regel gibt es keine**, wie auch kein Gewicht: die Regel trennt nur.
+
+**Dass sie eingesprungen ist, sagt `onReserve`** aus `show stat`: kein gewöhnliches Ziel ist `UP`, eine
+Reserve schon. `health` bleibt dabei `partial`, daneben steht `onReserve` in API und MCP. Karte und Liste
+zeigen „Läuft auf Reserve“, die Statistik nennt es über den Zahlen, die Übersicht am Ziel. Dazu die Metrik
+`strix_target_on_reserve` und die Meldung `backend_on_reserve` nach zwei Prüfungen in Folge.
+
+### Pfade umschreiben: `lib/haproxy/path-rewrite.ts`
+
+Der Anfang des Pfads fällt auf dem Weg zum Ziel weg oder wird ersetzt, am Ziel und an jeder Pfad-Regel für
+sich (`rewrite: { from, to }`). `to: "/"` heißt wegnehmen, `from: "/"` heißt davorsetzen.
+
+```
+    http-request replace-path ^/app(/+|$)(.*)$ /\2          # /app/x → /x
+    http-request replace-path ^/app(/.*)?$ /shop\1          # /app/x → /shop/x
+```
+
+- **Die Zeile steht im Backend und dort zuletzt.** HAProxy wertet alle Regeln des Frontends vorher aus:
+  Sperren, offene und gesperrte Pfade, Weichen, Schutzregeln und das Log sehen den Pfad, den der Besucher
+  aufgerufen hat. Wer `/admin` sperrt und `/app` wegnimmt, muss also `/app/admin` sperren. Das Formular
+  sagt es, sobald beides eingestellt ist.
+- **Nicht in jedem Backend des Eintrags**, anders als die Zusätze: eine Pfad-Regel hat ihre eigene Angabe.
+- **Nur ganze Teile:** `/app` meint `/app` und `/app/…`, nicht `/apple`, auch wenn die Weiche der Regel
+  (`path_beg`) `/apple` mitnimmt.
+- **`/app` ohne Schrägstrich am Ende wird `/`.** Relative Links einer Seite, die so aufgerufen wird,
+  zeigen im Browser trotzdem neben den Pfad. Strix leitet nicht auf `/app/` um.
+- **Mehrere Schrägstriche gehen beim Wegnehmen mit.** Aus `/app//boese.example` würde sonst
+  `//boese.example`, und das lesen Anwendungen als Adresse eines anderen Servers.
+- **Die Antwort bleibt, wie sie ist.** `Location`, der Pfad eines Cookies und Links im HTML nennen den
+  Pfad, den das Ziel kennt. Strix ändert daran nichts: ein Muster, das Antworten umschreibt, träfe auch,
+  was es nicht soll. Die Anwendung braucht dafür ihre eigene Einstellung (oft „Base URL“).
+- **Nicht am Ziel der Oberfläche** (`refuseSurfaceOptions`).
+
+### Komprimierung: `lib/haproxy/compression.ts`
+
+Ein Schalter je Ziel, Vorgabe aus. Zwei Zeilen in jedem Backend des Eintrags, sie zählen nur zusammen.
+HAProxy lässt von selbst in Ruhe, was schon gepackt ist, was `no-transform` trägt und wer es nicht kann. Die
+Arten stehen einzeln da, weil HAProxy nur ihren Anfang vergleicht: `text/` träfe `text/event-stream`, und
+Server-Sent Events kämen in Blöcken statt sofort. `compression offload` steht nicht da: es nähme dem Ziel
+die Möglichkeit, selbst zu packen.
+
+**Wann sie schadet:** das Ziel packt selbst (dann tut sie nichts), der Server hat kaum Rechenzeit frei, oder
+eine Seite zeigt Geheimnisse neben Eingaben des Besuchers. Aus der gepackten Größe ließen sie sich dann
+erraten (BREACH).
+
+### Länder an einem Ziel: `lib/haproxy/countries.ts`
+
+`blockedCountries` sperrt, `allowedCountries` lässt nur diese zu, nie beides. Dieselben Felder und
+dieselben Zeilen gibt es für alle Ziele („Der Zugriffsschutz“), am Ziel und an einer
+TCP-Weiterleitung.
+
+| Wer | „Diese sperren“ | „Nur diese zulassen“ |
+|---|---|---|
+| Adresse aus einem genannten Land | abgewiesen | kommt durch |
+| Adresse aus einem anderen Land | kommt durch | abgewiesen |
+| öffentliche Adresse ohne bekanntes Land | kommt durch | **abgewiesen** |
+| private Adresse (`PRIVATE_NETWORKS`: LAN, VPN, `100.64.0.0/10`) | kommt durch | **kommt durch** |
+| Prüfung für Zertifikate, Abgleich zwischen Knoten | kommt durch | kommt durch |
+
+- **Am Ziel stehen die Zeilen im Backend, nicht im Frontend.** Dort hinge die Regel an der Host-ACL, und
+  die einer Wildcard trifft auch genaue Domains, die zu einem anderen Ziel gehören, die der Oberfläche
+  eingeschlossen. Im Backend gilt sie genau für das, was dieses Ziel bekommt, und kostet Anfragen an andere
+  Ziele nichts. Der Preis: an einem gesperrten Ziel sieht ein Besucher aus einem abgewiesenen Land zuerst
+  die Anmeldung und erst danach 403.
+- **Sie steht dort zuerst**, auch vor der Wartungsseite: wer nicht hineindarf, erfährt nicht, dass
+  gewartet wird.
+- **Keine Ausnahme von einer Sperre hebt sie auf.** Offene Pfade, `bypassIps` und angemeldete Adressen
+  setzen Variablen, die diese Regel nicht liest. Beides gilt zugleich, auch bei TCP neben den erlaubten
+  Absendern.
+- **`ALWAYS_OPEN` ist ein ganzer Ausdruck und kein Anfang.** Let's Encrypt prüft aus wechselnden Ländern,
+  deshalb kommt `/.well-known/acme-challenge/<Token>` immer durch, dazu `/api/sync/node` für den
+  Abgleich. Mit `path_beg` wäre über `/.well-known/acme-challenge/../../` jede Seite offen. Eine
+  TCP-Weiterleitung kennt keine Pfade, dort gibt es keine Ausnahme.
+- **Dieser Server selbst zählt mit seiner öffentlichen Adresse.** Ruft ein Dienst hier einen anderen über
+  dessen Domain auf und steht der Server in einem Land, das nicht zugelassen ist, bekommt er 403.
+- **Niemand sperrt sich selbst aus** (`countryLockout`): am Ziel der Oberfläche mit der Adresse dessen, der
+  ändert, auch über API und MCP und beim Zurückholen einer Fassung. An anderen Zielen sagt es das Formular.
+
+Geprüft mit `pnpm haproxy:verify-options`: Umschreiben, Reserve samt Rückkehr und Sitzungsbindung,
+Statuscodes, Komprimierung samt Live-Strom und WebSocket, Länder über IPv4, IPv6 und TCP.
+
 ### Hilfe beim Eintragen: `lib/haproxy/target-help.ts`
 
 Das Feld „Leitet an" schlägt die Container dieses Servers vor, die einen Port veröffentlichen, und
@@ -674,9 +789,8 @@ Konfigurationstext nach.
   rendert dafür jede Kombination aus Zusätzen und Healthcheck und besteht darauf,
   dass sie danach bearbeitbar ist und `toCreateInput` exakt die Eingabe
   zurückgibt; `tests/haproxy/routes.test.ts` tut dasselbe für die Pfad-Regeln.
-  Die Healthcheck-Gruppe zählt dabei nur vollständig UND mit dem Host-Header der
-  Hauptdomain: ein `hdr Host alt.example` unter einer inzwischen anders heißenden
-  Domain würde beim Speichern still umgeschrieben.
+  Die Healthcheck-Gruppe zählt dabei nur vollständig. Ein anderer Host als die
+  Hauptdomain ist eine eigene Angabe und bleibt beim Speichern stehen.
 - **Ändern ist EIN Schreibvorgang, kein Löschen-und-Anlegen.** Die neue
   Konfiguration entsteht in einem Text (`replaceService`), wird in einem
   `haproxy -c` geprüft und mit einem Reload gültig. Zwei Vorgänge wären zwei
@@ -751,7 +865,7 @@ Konfigurationstext nach.
   Zeile zum Kommentar, aus `code 301` würde nichts, und die Weiterleitung stünde
   ohne Code da. Leerzeichen trennen Argumente, ein Anführungszeichen bricht die
   Zeile auf.
-- **Zusätze statt Presets: jeder ist EINE Zeile in JEDEM Backend des
+- **Zusätze statt Presets: jeder ist EINE Zeile (die Komprimierung zwei) in JEDEM Backend des
   Eintrags**, auch in denen der Pfad-Regeln: feste Header der
   Antwort (`http-response set-header`), feste Header der Anfrage
   (`http-request set-header`), der Schalter „Lange Verbindungen"
@@ -1155,8 +1269,8 @@ Neuladen (`deployRenewed`).
 Unterstrich statt des Sterns: ein Stern im Dateinamen ist in jedem Shell-Muster ein Zeichen zu
 viel.
 
-**Der Healthcheck verträgt keine Wildcard als Hauptdomain — und das ist eine
-Bedingung, keine Meldung.** Er schickt `hdr Host <domains[0]>`, und `*.kunde.example`
+**Der Healthcheck verträgt keine Wildcard als Hauptdomain, solange kein eigener Host
+gesetzt ist — und das ist eine Bedingung, keine Meldung.** Er schickt `hdr Host <domains[0]>`, und `*.kunde.example`
 ist als Host-Header kein gültiger Name: das Ziel antwortete mit 404, und HAProxy
 nähme ein funktionierendes Backend aus dem Betrieb. Dieselbe Überlegung, aus der
 eine Pfad-Regel gar kein `option httpchk` bekommt.
@@ -1789,12 +1903,19 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
     acl strix_blocked_ips src 203.0.113.7 198.51.100.0/24
     http-request deny deny_status 403 if strix_blocked_ips
     acl strix_blocked_countries src -f /etc/haproxy/strix-geo/CN.lst -f /etc/haproxy/strix-geo/RU.lst
-    http-request deny deny_status 403 if strix_blocked_countries
+    http-request deny deny_status 403 if strix_blocked_countries !{ path_reg ^/([.]well-known/acme-challenge/[A-Za-z0-9_-]+|api/sync/node)$ }
     stick-table type ipv6 size 100k expire 20s store http_req_rate(10s)
     http-request track-sc1 src
     http-request deny deny_status 429 if { sc_http_req_rate(1) gt 300 }
 ```
 
+- **Länder sperren oder nur bestimmte zulassen**, eins von beiden (`blockedCountries`,
+  `allowedCountries`). Beim Zulassen heißt die ACL `strix_allowed_countries`, nennt dazu die privaten Netze,
+  und die Regel ist verneint. Was für private Adressen und unbekannte Länder gilt, steht unter „Länder an
+  einem Ziel“, es ist dieselbe Funktion (`countryLines`).
+- **Bis 1.0 stand hinter der Ländersperre keine Ausnahme.** So ein Block liest sich weiter und bleibt stehen,
+  bis jemand etwas am Zugriffsschutz ändert. Das Formular schickt den Schutz bei jedem Speichern mit,
+  geschrieben wird er nur, wenn er danach ein anderer ist (`sameProtection`).
 - **Nur im HTTPS-Frontend.** Im HTTP-Frontend liegt die ACME-Prüfung, und
   Let's Encrypt prüft von Rechnern in mehreren Ländern aus: eine Ländersperre
   dort ließe HTTP-01 scheitern. Wer über HTTP kommt, landet per Umleitung ohnehin
@@ -1838,11 +1959,12 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   `refreshGeoBlockFiles`. Hat sich eine Liste geändert, wird geprüft und neu
   geladen. Ein Fehler steht im Log und macht den Import nicht ungültig.
 - **Ein Land, das die Tabelle nicht kennt, wird vorab abgelehnt**
-  (`precheckSettings`), sonst gäbe es eine leere Liste und eine Sperre, die
-  nichts sperrt. Ohne Tabelle lässt sich kein Land sperren.
+  (`assertCountriesKnown`, auch an einem Ziel), sonst gäbe es eine leere Liste: eine Sperre,
+  die nichts sperrt, oder eine Zulassung, mit der niemand durchkommt. Ohne Tabelle gibt es
+  keine Regel nach Land.
 - **Niemand sperrt sich selbst aus.** Die Oberfläche läuft über dasselbe
   HAProxy. Die Route `/api/haproxy/settings` lehnt mit 409 ab, wenn die eigene
-  Adresse unter eine gesperrte Adresse fällt oder ihr Land gesperrt ist
+  Adresse unter eine gesperrte Adresse fällt, ihr Land gesperrt oder nicht zugelassen ist
   (`lockoutReason`, `lib/haproxy/protection-guard.ts`). Die
   Seite nennt die eigene Adresse und ihr Land. Für `/api/internal` und MCP gilt
   dasselbe mit der Adresse des Aufrufers: er käme danach auch nicht mehr herein,
@@ -1856,7 +1978,9 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   `addBlockedCountries`, `removeBlockedCountries`), auch in der API und über MCP.
   Ausgerechnet wird der Patch im Lock, gegen die Datei, wie sie dann ist: sonst nähme
   eine Seite, die seit einer Stunde offen steht, die Sperren von inzwischen zurück.
-  Der Schutz vor dem eigenen Aussperren gilt auch hier. Ist eine Adresse über ihr Netz
+  Der Schutz vor dem eigenen Aussperren gilt auch hier. Sind nur bestimmte Länder zugelassen, heißt
+  „Sperren“ aus dieser Liste nehmen und „Zulassen“ hinein; das letzte lässt sich so nicht nehmen, denn
+  ohne ein Land wäre jedes zugelassen. Ist eine Adresse über ihr Netz
   gesperrt, hebt „Zulassen" den ganzen Eintrag auf, und das Fenster sagt es vorher.
 
 ### Abgleich mit der Grundkonfiguration: `lib/haproxy/base-config-diff.ts`
@@ -2969,7 +3093,8 @@ Ziel, das Klartext mit einem TLS-Server spricht. Deshalb gilt die Regel von
 Eintrag**, mit Zeile und Grund. Was übernommen wird, verhält sich wie vorher.
 Wo Strix etwas bewusst selbst festlegt, steht ein Hinweis am Eintrag und nicht
 still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
-(`STRIXSRV`), die Form des Healthchecks, `option forwardfor`.
+(`STRIXSRV`), eine Reserve ohne Gewicht und Marke, welche Arten komprimiert werden,
+`option forwardfor`. Die Zeilen dafür liest `lib/haproxy/import-options.ts`.
 
 **Was erkannt wird:**
 
@@ -2988,8 +3113,11 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
   mit `ssl verify none`, `ssl verify required ca-file @system-ca` oder der Datei
   einer hinterlegten Zertifizierungsstelle als `ca-file`), `balance` aus der
   Allow-Liste, `cookie … insert` mit Marke auf jeder server-Zeile (als
-  Sitzungsbindung), `option httpchk`/`http-check` (nur als „Healthcheck an",
-  Strix prüft GET /, Antwort unter 500), `http-request`/`http-response set-header`
+  Sitzungsbindung), `backup` als Reserve, `option httpchk`/`http-check` mit Pfad, Host und
+  Codes (ohne `expect` gelten 200 bis 399 wie bei HAProxy, eine andere Methode oder ein
+  Vergleich des Textes steht als Hinweis da), `http-request replace-path`, `replace-uri` und
+  `set-path`, die den Anfang des Pfads wegnehmen oder ersetzen, `compression algo gzip`,
+  `http-request`/`http-response set-header`
   mit festem Text, `timeout tunnel` von genau einer Stunde in jeder
   Schreibweise.
 - Weiterleitungen: `http-request redirect location|prefix … code 301|302 if
@@ -3026,7 +3154,7 @@ Seite für unbekannte Domains), `stats`, `userlist`, Lua, Regeln mit Ausdrücken
 oder Umgebungsvariablen (`%[src]`, `"$NAME"`), Map-Dateien, Weichen nach SNI in
 `mode tcp` (Durchreichen von TLS nach Namen), IPv6-Ziele (`BACKEND_TARGET` in
 `config.ts` kennt sie nicht), Parameter auf der server-Zeile außer `check`,
-`weight`, `cookie` und den HTTPS-Wörtern (`inter`, `send-proxy`, `backup`, …;
+`weight`, `cookie`, `backup` und den HTTPS-Wörtern (`inter`, `send-proxy`, …;
 was von `ssl` übernommen wird, steht unter „Ziele, die HTTPS sprechen"), TCP-Ports an
 einer festen Adresse (Strix bände an alle, der Port stünde weiter offen), Backends
 ohne Weiche. Ein `\` am Zeilenende ist keine Fortsetzung: HAProxy kennt keine
