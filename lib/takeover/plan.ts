@@ -30,6 +30,7 @@ import { HAPROXY_CERT_DIR, parseHaproxyConfig, parseScopes, httpsBlockRange } fr
 import { maskSecrets } from '../haproxy/config-secrets';
 import { parseStreams, streamLabel } from '../haproxy/streams';
 import { shieldBlockRange } from '../haproxy/shield';
+import { portalEntries } from '../haproxy/portal';
 import { usersInConfig } from '../haproxy/user-lock';
 import { isExcludedPath, type RootName } from '../sync/bundle';
 import { msg, type Message } from '../i18n/translate';
@@ -267,8 +268,8 @@ export function planTakeover(files: ArchiveFiles, current: CurrentState): Takeov
   if (!current.experimental && shieldBlockRange(host.text.split('\n')) !== null) {
     whole(msg('Die Schutzregeln fallen weg, solange experimentelle Funktionen unter „Allgemein“ ausgeschaltet sind.'));
   }
-  if (usersInConfig(host.text).length > 0) {
-    whole(msg('Ziele mit Sperre auf Benutzer lassen nur Konten durch, die es hier gibt. Prüfen Sie die Auswahl nach der Übernahme.'));
+  if (usersInConfig(host.text).length > 0 || portalEntries(host.text).length > 0) {
+    whole(msg('Sperren auf Benutzer und angemeldete Adressen gelten nur für Konten, die es hier gibt. Prüfen Sie die Auswahl nach der Übernahme.'));
   }
   if (services.some((service) => service.servers.some((server) => /^(?:127\.|localhost:)/.test(server.target)))) {
     whole(msg('Mindestens ein Ziel liegt auf dem Server selbst (127.0.0.1). Auf einem anderen Server ist es dort nicht erreichbar.'));

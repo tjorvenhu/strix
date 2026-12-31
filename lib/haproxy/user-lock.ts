@@ -25,6 +25,8 @@
 import { RETURN_PATH } from '../auth/oidc/rules';
 import { chunks, HTTPS_MARKER } from './blocks';
 import { exceptionRules, NO_EXCEPTIONS, readExceptions, type LockExceptions } from './lock-exceptions';
+import { portalPageId } from './portal';
+import { GROUP_MARK, isUserId, type Subjects } from './subjects';
 
 export const ACCESS_COOKIE = 'strix_user';
 export const ACCESS_BACKEND = 'strix_login';
@@ -36,11 +38,7 @@ const RETURN_MARKER = '# Anmeldung: Rückkehr vom Anbieter';
 /** Wie lange eine Anmeldung mit Passwort gilt, in Sekunden: eine Woche, wie in Strix selbst. */
 export const ACCESS_SECONDS = 7 * 24 * 60 * 60;
 
-export interface UserLock {
-  /** Kennungen der erlaubten Konten. */
-  users: string[];
-  /** Kennungen der erlaubten Benutzergruppen. */
-  groups: string[];
+export interface UserLock extends Subjects {
   /** Base64. Einer für die ganze Datei. */
   key: string;
 }
@@ -48,16 +46,11 @@ export interface UserLock {
 /** Wie `INHERIT_LOCK` bei der Passwortsperre: ein Aufrufer, der das Feld nicht kennt, ändert nichts. */
 export const INHERIT_USERS = 'inherit';
 
-const USER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SUBJECT = /^([A-Za-z0-9_-]{1,64})(?:\.([0-9a-f]{10}))?$/;
 const KEY = /^[A-Za-z0-9+/]{20,}={0,2}$/;
-/** Steht allein da, wenn von den erlaubten Konten keines mehr übrig ist, und vor der Kennung einer
- *  Benutzergruppe. Das Zeichen trennt die Felder des Cookies, das erste kann beidem nie gleichen. */
-const NOBODY = '|';
-
-export function isUserId(value: unknown): value is string {
-  return typeof value === 'string' && USER_ID.test(value);
-}
+/** Steht allein da, wenn von den erlaubten Konten keines mehr übrig ist, und als `GROUP_MARK` vor der
+ *  Kennung einer Benutzergruppe. Das Zeichen trennt die Felder des Cookies, das erste kann beidem nie gleichen. */
+const NOBODY = GROUP_MARK;
 
 export function isValidUserLock(lock: UserLock): boolean {
   return KEY.test(lock.key) && [...lock.users, ...lock.groups].every(isUserId);
@@ -109,7 +102,7 @@ export function userLockRules(
   const cookie = (field: number) => `req.cook(${ACCESS_COOKIE}),field(${field},|)`;
   return [
     // Vor dem Cookie: ein gesperrter Pfad gilt auch für Angemeldete.
-    ...exceptionRules(target, PASSED, exceptions),
+    ...exceptionRules(id, target, PASSED, exceptions),
     `http-request set-var(txn.strix_user) ${cookie(1)} if ${target}`,
     `http-request set-var(txn.strix_user_until) ${cookie(2)} if ${target}`,
     `http-request set-var(txn.strix_user_now) date if ${target}`,
@@ -154,7 +147,8 @@ export function readUserLock(
   id: string,
   target: string,
   ruleTexts: readonly string[],
-  uses: readonly string[]
+  uses: readonly string[],
+  portal: Subjects | null = null
 ): { lock: UserLock; exceptions: LockExceptions; rules: string[] } | null {
   const key = ruleTexts.map((text) => SEAL_KEY.exec(text)?.[1]).find(Boolean);
   const listed = ruleTexts.filter((text) => ALLOWED.test(text));
@@ -163,7 +157,7 @@ export function readUserLock(
   const users = allowed.users.map(idOf);
   const groups = allowed.groups.map((group) => group.id);
   if (!users.every(isUserId) || !groups.every(isUserId) || !KEY.test(key)) return null;
-  const exceptions = readExceptions(target, PASSED, ruleTexts);
+  const exceptions = readExceptions(id, target, PASSED, ruleTexts, portal);
   const rules = userLockRules(id, target, allowed, key, exceptions);
   if (!rules.every((rule) => ruleTexts.includes(rule)) || !listed.every((text) => rules.includes(text))) return null;
   return { lock: { users, groups, key }, exceptions, rules };
@@ -182,8 +176,11 @@ export function usesUserLock(text: string): boolean {
   return accessKeyOf(text) !== null;
 }
 
+/** Ob sich vor einer Website oder am Captive Portal jemand anmeldet. */
+const hasLogins = (text: string) => usesUserLock(text) || portalPageId(text) !== null;
+
 /** Ob in der Datei etwas steht, das an den Konten hängt. */
-export const usesAccess = (text: string) => usesUserLock(text) || text.includes(ACCESS_MARKER);
+export const usesAccess = (text: string) => hasLogins(text) || text.includes(ACCESS_MARKER);
 
 /** Welche Konten und Benutzergruppen in der Datei stehen, je einmal. */
 export function usersInConfig(text: string): string[] {
@@ -211,7 +208,7 @@ export interface AccessContext {
   groups: ReadonlyMap<string, readonly string[]>;
   /**
    * Die Domain der Rückkehradresse, solange sich jemand über einen Anbieter anmelden kann. `needed`: auch
-   * ohne ein Ziel mit Benutzersperre, weil sie nicht die von Strix ist.
+   * ohne Benutzersperre und Captive Portal, weil sie nicht die von Strix ist.
    */
   returnTo: { host: string; needed: boolean } | null;
 }
@@ -238,12 +235,14 @@ function returnLines(host: string): string[] {
   return [RETURN_MARKER, `http-request allow ${at}`, `use_backend ${ACCESS_BACKEND} ${at}`];
 }
 
-/** Den Block an den Anfang des Frontends der Ziele setzen, oder herausnehmen. */
-function placeReturn(lines: string[], host: string | null): string[] {
+/** Den Block an den Anfang des Frontends der Ziele setzen, oder herausnehmen. `portal`: das Ziel mit der Portalseite. */
+function placeReturn(lines: string[], host: string | null, portal: string | null): string[] {
   const old = lines.findIndex((line) => line.trim() === RETURN_MARKER);
   // Marke, zwei Zeilen und die Leerzeile davor.
   const rest = old === -1 ? [...lines] : [...lines.slice(0, old - 1), ...lines.slice(old + 3)];
-  const inside = rest.findIndex((line) => line.trim() === HTTPS_MARKER || SEAL_KEY.test(line.trim()));
+  const inside = rest.findIndex(
+    (line) => line.trim() === HTTPS_MARKER || SEAL_KEY.test(line.trim()) || (portal !== null && line.trim() === `use_backend ${portal} if host_${portal}`)
+  );
   if (!host || inside === -1) return rest;
   const head = rest.slice(0, inside).findLastIndex((line) => /^frontend\s/.test(line));
   const bind = rest.slice(head, inside).findLastIndex((line) => /^\s+bind\s/.test(line));
@@ -278,8 +277,8 @@ export function syncAccess(text: string, context: AccessContext): string {
     );
   }
   const locks = usesUserLock(text);
-  const returning = context.returnTo !== null && (locks || context.returnTo.needed);
-  const lines = placeReturn(aligned, returning ? context.returnTo!.host : null);
+  const returning = context.returnTo !== null && (hasLogins(text) || context.returnTo.needed);
+  const lines = placeReturn(aligned, returning ? context.returnTo!.host : null, portalPageId(text));
 
   const start = lines.findIndex((line) => line.trim() === ACCESS_MARKER);
   const wanted = locks || returning ? backendLines(context.port, returning) : [];

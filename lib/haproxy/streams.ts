@@ -41,6 +41,8 @@
 
 import { msg, msgid, type Message } from '../i18n/translate';
 import { clean, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
+import { PORTAL_STREAM_OPEN, portalAclFor, portalAclLines, portalStreamRule, readPortalAcl, readPortalInput, validatePortalAccess } from './portal';
+import type { Subjects } from './subjects';
 import {
   HaproxyConfigError,
   escapeRegExp,
@@ -142,11 +144,13 @@ export interface HaproxyStream {
    *  Verbindungsprobe: nimmt der Port drüben Verbindungen an. */
   check: boolean;
   /**
-   * Von welchen Adressen der Port erreichbar ist. Leer heißt: von überall.
+   * Von welchen festen Adressen der Port erreichbar ist. Leer heißt nur ohne `portal`: von überall.
    *
    * Eine eigene Liste je Eintrag, wie bei den Zielen (`HaproxyService.allowedIps`).
    */
   allowedSources: string[];
+  /** Wessen angemeldete Adressen den Port erreichen (`portal.ts`), zusätzlich zu den festen. */
+  portal: Subjects | null;
   /** Trägt den `# AUTO: id`-Kommentar, stammt also aus einem Vorgang wie diesem. */
   auto: boolean;
   /** Zeilen des Abschnitts, die dieses Modul nicht abbildet. Wie bei einem
@@ -174,7 +178,13 @@ export interface CreateStreamInput {
   balance: StreamBalance | null;
   check: boolean;
   allowedSources: string[];
+  /** Fehlt das Feld, bleibt es beim Ändern, wie es ist: ein Aufrufer, der es nicht kennt, soll den Port nicht öffnen. */
+  portal?: Subjects | null;
 }
+
+/** Ob jeder den Port erreicht. */
+export const isOpenToAll = ({ allowedSources, portal }: Pick<CreateStreamInput, 'allowedSources' | 'portal'>): boolean =>
+  allowedSources.length === 0 && !portal;
 
 /* ── Was in einen Abschnitt geschrieben wird ── */
 
@@ -193,11 +203,18 @@ const LOG_LINE = 'option tcplog';
 /** Die Sperre auf die erlaubten Absender. `connection` und nicht `content`: die
  *  Entscheidung hängt allein an der Quell-IP, und dann soll sie fallen, bevor
  *  ein einziges Byte gelesen wird. */
-function sourceRuleFor(sources: string[]): string {
-  return `tcp-request connection reject if !{ src ${sources.join(' ')} }`;
+function sourceRuleFor(sources: string[], portal: boolean): string {
+  const allowed = [...(sources.length > 0 ? [`{ src ${sources.join(' ')} }`] : []), ...(portal ? [PORTAL_STREAM_OPEN] : [])];
+  return `tcp-request connection reject if ${allowed.map((condition) => `!${condition}`).join(' ')}`;
 }
 
-const SOURCE_RULE = /^tcp-request\s+connection\s+reject\s+if\s+!\{\s*src\s+([^}]+?)\s*\}$/;
+/** Wer den Port erreicht. Keine Zeile heißt: jeder. */
+function accessLines(id: string, sources: string[], portal: Subjects | null | undefined): string[] {
+  if (isOpenToAll({ allowedSources: sources, portal })) return [];
+  return [...portalAclLines(id, portal), ...(portal ? [portalStreamRule(id)] : []), sourceRuleFor(sources, Boolean(portal))];
+}
+
+const SOURCE_RULE = /^tcp-request\s+connection\s+reject\s+if\s+!\{\s*src\s+([^}]+?)\s*\}(\s.*)?$/;
 const BALANCE_RULE = /^balance\s+(\S+)$/;
 /** Die `bind`-Zeile, so wie `renderStreamBlock` sie schreibt: nur der Port,
  *  ohne Adresse davor und ohne Parameter dahinter. Alles andere (`ssl`, `v4v6`,
@@ -294,7 +311,7 @@ function validateStream(input: CreateStreamInput, idGiven: boolean): Message | n
     if (seenSources.has(source)) return msg('Die Adresse {address} steht doppelt in der Liste.', { address: source });
     seenSources.add(source);
   }
-  const over = wordsOverLimit(sourceRuleFor(input.allowedSources));
+  const over = wordsOverLimit(sourceRuleFor(input.allowedSources, Boolean(input.portal)));
   if (over > 0) {
     return msg('Zu viele Absenderadressen: {count}. In eine Zeile von HAProxy passen {max}. Fassen Sie sie zu Netzen zusammen.', {
       count: input.allowedSources.length,
@@ -302,7 +319,7 @@ function validateStream(input: CreateStreamInput, idGiven: boolean): Message | n
     });
   }
 
-  return null;
+  return validatePortalAccess(input.portal);
 }
 
 /* ── Lesen ── */
@@ -427,8 +444,8 @@ export function parseStreams(text: string): HaproxyStream[] {
     log: boolean;
     balance: StreamBalance | null;
     servers: HaproxyBackendServer[];
-    allowedSources: string[];
-    sourceRules: number;
+    /** Die Zeilen, die sagen, wer den Port erreicht: Absage, Nachschlagen und wessen Adressen zählen. */
+    access: string[];
     extras: string[];
   } | null = null;
 
@@ -446,7 +463,16 @@ export function parseStreams(text: string): HaproxyStream[] {
     if (c.bindLines === 0) extras.push(msgid('ohne bind-Zeile'));
     if (c.mode !== 'tcp') extras.push(c.mode === null ? msgid('ohne mode-Zeile') : `mode ${c.mode}`);
     if (!c.log) extras.push(msgid('ohne option tcplog'));
-    if (c.sourceRules > 1) extras.push(msgid('mehrere tcp-request-connection-Regeln'));
+
+    const portal = readPortalAcl(c.id, c.access.filter((line) => line.startsWith(`acl ${portalAclFor(c.id)} `)));
+    const rules = c.access.filter((line) => line.startsWith('tcp-request'));
+    const allowedSources = SOURCE_RULE.exec(rules.at(-1) ?? '')?.[1].split(/\s+/) ?? [];
+    // Leerzeichen in der Klammer schreibt mancher von Hand anders, am Sinn ändert das nichts.
+    const plain = (lines: string[]) => lines.join('\n').replace(/[^\S\n]+/g, ' ');
+    if (plain(accessLines(c.id, allowedSources, portal)) !== plain(c.access)) {
+      if (rules.length > 1 && !portal) extras.push(msgid('mehrere tcp-request-connection-Regeln'));
+      else extras.push(...c.access);
+    }
 
     // `check` gilt für alle oder für keinen: gemischt geschrieben käme beim
     // Speichern für die Hälfte etwas anderes heraus, als dasteht.
@@ -466,7 +492,8 @@ export function parseStreams(text: string): HaproxyStream[] {
       servers: c.servers,
       balance: c.balance,
       check,
-      allowedSources: c.allowedSources,
+      allowedSources,
+      portal,
       auto: autoIds.has(c.id),
       extras,
       removable,
@@ -500,8 +527,7 @@ export function parseStreams(text: string): HaproxyStream[] {
         log: false,
         balance: null,
         servers: [],
-        allowedSources: [],
-        sourceRules: 0,
+        access: [],
         extras: [],
       };
       return;
@@ -556,14 +582,8 @@ export function parseStreams(text: string): HaproxyStream[] {
       return;
     }
 
-    const source = SOURCE_RULE.exec(line);
-    if (source) {
-      current.sourceRules++;
-      if (current.sourceRules === 1) {
-        current.allowedSources = source[1].split(/\s+/).filter(Boolean);
-      } else {
-        current.extras.push(line);
-      }
+    if (/^tcp-request\s+connection\s/.test(line) || line.startsWith(`acl ${portalAclFor(current.id)} `)) {
+      current.access.push(line);
       return;
     }
 
@@ -606,9 +626,7 @@ export function renderStreamBlock(input: CreateStreamInput): string[] {
 
   // Vor allem anderen: wer die Datei liest, soll sehen, dass der Port nicht
   // offen ist, bevor er sieht, wohin er zeigt.
-  if (input.allowedSources.length > 0) {
-    lines.push(`    ${sourceRuleFor(input.allowedSources)}`);
-  }
+  lines.push(...accessLines(input.id, input.allowedSources, input.portal).map((line) => `    ${line}`));
   if (input.balance) lines.push(`    balance ${input.balance}`);
 
   lines.push('');
@@ -785,7 +803,8 @@ export function removeStream(text: string, id: string): string {
  * beiden kein Reload liegt, in dem der Port nicht bedient wird.
  */
 export function replaceStream(text: string, oldId: string, input: CreateStreamInput): string {
-  return insertStream(removeStream(text, oldId), input, oldId);
+  const portal = input.portal === undefined ? parseStreams(text).find((stream) => stream.id === oldId)?.portal : input.portal;
+  return insertStream(removeStream(text, oldId), { ...input, portal }, oldId);
 }
 
 /**
@@ -811,6 +830,7 @@ export function toStreamInput(stream: HaproxyStream): CreateStreamInput {
     balance: stream.balance,
     check: stream.check,
     allowedSources: [...stream.allowedSources],
+    ...(stream.portal ? { portal: structuredClone(stream.portal) } : {}),
   };
 }
 
@@ -822,6 +842,7 @@ export function readStreamInput(body: unknown): CreateStreamInput {
   const raw = (body ?? {}) as Record<string, unknown>;
 
   const rawBalance = String(raw.balance ?? '').trim();
+  const portal = readPortalInput(raw);
 
   return {
     scope: String(raw.scope ?? '').trim(),
@@ -846,5 +867,6 @@ export function readStreamInput(body: unknown): CreateStreamInput {
     allowedSources: Array.isArray(raw.allowedSources)
       ? raw.allowedSources.map((entry) => String(entry).trim()).filter(Boolean)
       : [],
+    ...(portal !== undefined ? { portal } : {}),
   };
 }

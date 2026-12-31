@@ -1,11 +1,13 @@
 /**
  * Ausnahmen von den drei Sperren: auf Benutzer (`user-lock.ts`), mit Passwort und auf Adressen (`config.ts`).
  *
- * Reihenfolge: `bypassIps` → `deniedPaths` → `openPaths` → die Sperre selbst.
+ * Reihenfolge: `bypassIps` → `deniedPaths` → `openPaths` → `portal` → die Sperre selbst.
  *
  * - `bypassIps`: von dort kommt jeder durch, ohne Anmeldung und auch auf gesperrte Pfade.
  * - `deniedPaths`: immer 403, auch nach der Anmeldung und von einer erlaubten Adresse.
  * - `openPaths`: für jeden offen, mit jeder Methode und als WebSocket.
+ * - `portal`: von einer Adresse, die gerade am Captive Portal angemeldet ist (`portal.ts`). Gesperrte
+ *   Pfade bleiben auch dort gesperrt.
  *
  * ── Zwei Richtungen, zweimal im Zweifel zu ──
  *
@@ -24,18 +26,27 @@
 
 import { msg, type Message } from '../i18n/translate';
 import { chunks } from './blocks';
+import { portalPassRules, readPortalInput } from './portal';
+import type { Subjects } from './subjects';
 
 export interface LockExceptions {
   openPaths: string[];
   bypassIps: string[];
   deniedPaths: string[];
+  /** Wessen angemeldete Adressen durchkommen. */
+  portal: Subjects | null;
 }
 
-export const NO_EXCEPTIONS: LockExceptions = { openPaths: [], bypassIps: [], deniedPaths: [] };
+export const NO_EXCEPTIONS: LockExceptions = { openPaths: [], bypassIps: [], deniedPaths: [], portal: null };
 export const LOCK_PATHS_MAX = 50;
 
+/** Ob eine Ausnahme jemanden durchlässt. Ein gesperrter Pfad tut das nicht. */
+export function letsSomeonePass({ openPaths, bypassIps, portal }: LockExceptions): boolean {
+  return openPaths.length + bypassIps.length > 0 || portal !== null;
+}
+
 export function hasExceptions(input: Partial<LockExceptions>): boolean {
-  return [input.openPaths, input.bypassIps, input.deniedPaths].some((list) => (list?.length ?? 0) > 0);
+  return Boolean(input.deniedPaths?.length) || letsSomeonePass({ ...NO_EXCEPTIONS, ...input });
 }
 
 /* ── Die Schreibweise ── */
@@ -60,16 +71,18 @@ function readList(value: unknown): string[] | undefined {
   return Array.isArray(value) ? [...new Set(value.map((entry) => String(entry).trim()).filter(Boolean))] : [];
 }
 
-/** Die drei Felder aus einem Request-Rumpf. Was fehlt, fehlt auch hier: dann bleibt beim Ändern der Stand der Datei. */
+/** Die Felder aus einem Request-Rumpf. Was fehlt, fehlt auch hier: dann bleibt beim Ändern der Stand der Datei. */
 export function readExceptionsInput(raw: Readonly<Record<string, unknown>>): Partial<LockExceptions> {
   const openPaths = readList(raw.openPaths);
   const bypassIps = readList(raw.bypassIps);
   // Ein gesperrter Pfad gilt mit und ohne Schrägstrich am Ende, also steht er ohne da.
   const deniedPaths = readList(raw.deniedPaths)?.map((path) => (path.length > 1 ? path.replace(/\/+$/, '') || '/' : path));
+  const portal = readPortalInput(raw);
   return {
     ...(openPaths ? { openPaths: exactFirst(openPaths) } : {}),
     ...(bypassIps ? { bypassIps } : {}),
     ...(deniedPaths ? { deniedPaths: [...new Set(deniedPaths)] } : {}),
+    ...(portal !== undefined ? { portal } : {}),
   };
 }
 
@@ -135,8 +148,8 @@ const TWICE = '{ path,url_dec,url_dec -m reg -i -- ';
  * Die Regeln vor denen der Sperre. `target` ist die ACL der gesperrten Domains, `flag` die Variable,
  * die „durchgelassen" heißt. Ohne Ausnahme keine Zeile: so liest sich auch jede Datei von vorher.
  */
-export function exceptionRules(target: string, flag: string, exceptions: LockExceptions): string[] {
-  const { bypassIps, deniedPaths } = exceptions;
+export function exceptionRules(id: string, target: string, flag: string, exceptions: LockExceptions): string[] {
+  const { bypassIps, deniedPaths, portal } = exceptions;
   const openPaths = exactFirst(exceptions.openPaths);
   const pass = passRule(target, flag);
   const deny = denyRule(target, flag);
@@ -150,14 +163,21 @@ export function exceptionRules(target: string, flag: string, exceptions: LockExc
     ...chunks(openPaths.filter(isPrefix).map((path) => path.slice(0, -1))).map(
       (part) => `${pass}{ path -m beg -- ${part.join(' ')} } !{ path -m reg -i -- ${UNCLEAR} }`
     ),
+    ...(portal ? portalPassRules(id, target, flag) : []),
   ];
 }
 
 /**
  * Die Ausnahmen aus den Zeilen eines Eintrags. Ein Vorschlag: der Aufrufer schreibt die Regeln damit
- * neu und nimmt ihn nur, wenn genau diese Zeilen dastehen.
+ * neu und nimmt ihn nur, wenn genau diese Zeilen dastehen. `portal`: wer laut ACL des Eintrags zählt.
  */
-export function readExceptions(target: string, flag: string, ruleTexts: readonly string[]): LockExceptions {
+export function readExceptions(
+  id: string,
+  target: string,
+  flag: string,
+  ruleTexts: readonly string[],
+  portal: Subjects | null
+): LockExceptions {
   const pass = passRule(target, flag);
   const deny = denyRule(target, flag) + ONCE;
   const wordsAfter = (start: string) =>
@@ -171,6 +191,7 @@ export function readExceptions(target: string, flag: string, ruleTexts: readonly
       ...wordsAfter(`${pass}{ path -m str -- `),
       ...wordsAfter(`${pass}{ path -m beg -- `).map((start) => `${start}*`),
     ],
+    portal: portal && portalPassRules(id, target, flag).every((rule) => ruleTexts.includes(rule)) ? portal : null,
   };
 }
 

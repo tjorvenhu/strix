@@ -64,6 +64,7 @@ const EXCLUDED: Record<RootName, readonly { pattern: RegExp; reason: string }[]>
     { pattern: /(^|\/)[^/]*\.strix-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
     { pattern: /^[^/]*\.strix-previous$/, reason: 'Zwischenstände beim Hochladen und Entfernen von Zertifikaten' },
     { pattern: /^\.strix-[^/]*$/, reason: 'Ordner des Zurückspielens und des Abgleichs selbst' },
+    { pattern: /^strix-portal$/, reason: 'angemeldete Adressen, die jeder Knoten für sich führt (docs/hochverfuegbarkeit.md)' },
   ],
   acme: [
     // Bis 0.8 lag hier das Programm, das die Zertifikate ausstellte. Gebraucht wird es nicht

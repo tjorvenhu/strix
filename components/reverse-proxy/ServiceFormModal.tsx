@@ -410,6 +410,7 @@ export default function ServiceFormModal({
     openPaths: source?.openPaths ?? [],
     bypassIps: source?.bypassIps ?? [],
     deniedPaths: source?.deniedPaths ?? [],
+    portal: source?.portal ?? null,
   });
   /** Ob der Eintrag schon ein Passwort hat, das stehen bleiben kann. */
   const hasStoredPassword = !!edit?.service.passwordLock;

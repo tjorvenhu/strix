@@ -15,6 +15,7 @@
 
 import { locksEveryDomain, ownsDomain, type HaproxyService } from './config';
 import type { HaproxyStream } from './streams';
+import type { Subjects } from './subjects';
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -48,6 +49,13 @@ function mergeServers(current: readonly Server[], list: unknown): unknown {
       (!name && current.length === 1 && list.length === 1 ? current[0] : undefined);
     return { ...(known ? { name: known.name, target: known.target, weight: known.weight ?? null } : {}), ...given, name: name || known?.name || '' };
   });
+}
+
+/** Konten und Benutzergruppen sind eine Auswahl in zwei Feldern: wer eines nennt, behält das andere. */
+function mergeSubjects(current: Subjects | null, given: Body, users: string, groups: string): Record<string, unknown> {
+  if (!current || (given[users] === undefined && given[groups] === undefined)) return {};
+  const pick = (name: string, before: string[]) => (given[name] === null ? [] : (given[name] ?? before));
+  return { [users]: pick(users, current.users), [groups]: pick(groups, current.groups) };
 }
 
 /** Was eine Weiterleitung nicht haben kann. Wer ein Ziel zu einer macht, meint, dass es wegfällt. */
@@ -111,15 +119,14 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     botCheck: current.botCheck,
     guardExempt: current.guardExempt,
     paused: current.paused,
+    portalPage: current.portalPage,
     healthcheck: current.healthcheck,
     backendTls: current.backendTls,
     backendVerifyHost: current.backendVerifyHost,
     ...(becomesRedirect ? WITHOUT_TARGET : {}),
     ...given,
-    // Benutzer und Benutzergruppen sind eine Sperre in zwei Feldern: wer eines nennt, behält das andere.
-    ...(current.userLock && (given.lockUsers !== undefined || given.lockGroups !== undefined)
-      ? { lockUsers: given.lockUsers ?? (given.lockUsers === null ? [] : current.userLock.users), lockGroups: given.lockGroups ?? (given.lockGroups === null ? [] : current.userLock.groups) }
-      : {}),
+    ...mergeSubjects(current.userLock, given, 'lockUsers', 'lockGroups'),
+    ...mergeSubjects(current.portal, given, 'portalUsers', 'portalGroups'),
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
     ...(isObject(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
     ...(Array.isArray(given.routes)
@@ -149,6 +156,7 @@ export function mergeStreamPatch(current: HaproxyStream, body: Body): Record<str
     check: current.check,
     allowedSources: current.allowedSources,
     ...given,
+    ...mergeSubjects(current.portal, given, 'portalUsers', 'portalGroups'),
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
   };
 }

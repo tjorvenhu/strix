@@ -21,6 +21,7 @@ import {
 } from './config';
 import { clean } from './blocks';
 import { certCovers } from './certs';
+import { PORTAL_DIR } from './portal';
 import { SHIELD_DIR } from './shield';
 import { msg, type Message } from '../i18n/translate';
 
@@ -34,7 +35,7 @@ export interface FileReference {
 const ROOT = '/etc/haproxy/';
 
 /** Diese Ordner füllt der Vorgang selbst, bevor er prüft (`stageAndCheck`). */
-export const WRITTEN_BY_RUN = [LOCK_PAGE_DIR, GEO_BLOCK_DIR, SHIELD_DIR];
+export const WRITTEN_BY_RUN = [LOCK_PAGE_DIR, GEO_BLOCK_DIR, SHIELD_DIR, PORTAL_DIR];
 
 function kindOf(keyword: string, path: string): ReferenceKind {
   if (path.startsWith(`${BACKEND_CA_DIR}/`) || /^(ca-file|ca-verify-file|crl-file)$/.test(keyword)) return 'ca';
