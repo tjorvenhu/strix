@@ -112,6 +112,9 @@ export default function TargetTable({
                   +{row.otherNames.length}
                 </span>
               )}
+              {stream?.name && stream.port !== null && (
+                <span className="badge-status badge-neutral">{t('Port {port}', { port: stream.port })}</span>
+              )}
               {run ? (
                 <span className="badge-status badge-neutral">
                   <Loader2 size={12} className="spin" />

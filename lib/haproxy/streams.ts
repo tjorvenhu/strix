@@ -40,7 +40,7 @@
  */
 
 import { msg, msgid, type Message } from '../i18n/translate';
-import { clean, SECTION_KEYWORDS } from './blocks';
+import { clean, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
 import {
   HaproxyConfigError,
   escapeRegExp,
@@ -126,6 +126,8 @@ export interface HaproxyStream {
   /** In welchem Marker-Block der Eintrag steht. `null` heißt: außerhalb — von
    *  Hand gepflegt, wird angezeigt und nicht angefasst. */
   scope: HaproxyScope | null;
+  /** Wie der Eintrag heißen soll (`description` im Abschnitt). Leer: er heißt nach seinem Port. */
+  name: string;
   /**
    * Der Port aus der `bind`-Zeile. `null` heißt: keine lesbare Zeile — keine,
    * mehrere, oder eine mit Parametern, die dieses Formular nicht kennt.
@@ -166,6 +168,7 @@ interface StreamServerInput {
 export interface CreateStreamInput {
   scope: HaproxyScope;
   id: string;
+  name: string;
   port: number;
   servers: StreamServerInput[];
   balance: StreamBalance | null;
@@ -201,6 +204,17 @@ const BALANCE_RULE = /^balance\s+(\S+)$/;
  *  eine feste Adresse) wird gelesen und nicht nachgebaut. */
 const BIND_LINE = /^bind\s+:(\d{1,5})$/;
 
+/** `description` ist reiner Text für Menschen: HAProxy zeigt ihn auf seiner Statistikseite. */
+const NAME_LINE = /^description "(.*)"$/;
+export const STREAM_NAME_MAX = 60;
+const isStreamName = (name: string) => name.length <= STREAM_NAME_MAX && name === name.trim() && !/\p{C}/u.test(name);
+
+/** Der Eintrag in einer Zeile, für Protokoll, Meldungen und Historie. */
+export function streamLabel({ name, port }: Pick<CreateStreamInput, 'name'> & { port: number | null }): string {
+  const address = port === null ? '' : `Port ${port}`;
+  return name && address ? `${name} (${address})` : name || address;
+}
+
 export const STREAM_PORT_MIN = 1;
 export const STREAM_PORT_MAX = 65535;
 
@@ -229,6 +243,10 @@ function validateStream(input: CreateStreamInput, idGiven: boolean): Message | n
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(input.scope)) return msg('Es wurde keine Gruppe ausgewählt.');
   if (idGiven && !isValidServiceId(input.id)) {
     return msg('Die Kennung darf nur a-z, 0-9 und _ enthalten und muss mit einem Buchstaben oder einer Ziffer beginnen.');
+  }
+
+  if (!isStreamName(input.name)) {
+    return msg('Der Name darf höchstens {max} Zeichen haben und keine Zeilenumbrüche.', { max: STREAM_NAME_MAX });
   }
 
   if (!Number.isInteger(input.port) || input.port < STREAM_PORT_MIN || input.port > STREAM_PORT_MAX) {
@@ -399,6 +417,7 @@ export function parseStreams(text: string): HaproxyStream[] {
   let current: {
     id: string;
     index: number;
+    name: string;
     binds: number[];
     /** Wie viele `bind`-Zeilen dastanden, auch die unlesbaren. Aus `binds`
      *  allein ließe sich „keine" nicht von „eine, aber mit Parametern"
@@ -442,6 +461,7 @@ export function parseStreams(text: string): HaproxyStream[] {
     streams.push({
       id: c.id,
       scope,
+      name: c.name,
       port,
       servers: c.servers,
       balance: c.balance,
@@ -473,6 +493,7 @@ export function parseStreams(text: string): HaproxyStream[] {
       current = {
         id: listen[1],
         index,
+        name: '',
         binds: [],
         bindLines: 0,
         mode: null,
@@ -501,6 +522,12 @@ export function parseStreams(text: string): HaproxyStream[] {
     }
     if (/^bind\s/.test(line)) {
       current.bindLines++;
+      return;
+    }
+
+    const name = unquoted(NAME_LINE.exec(line)?.[1] ?? '"');
+    if (name && current.name === '' && isStreamName(name)) {
+      current.name = name;
       return;
     }
 
@@ -574,6 +601,7 @@ export function parseStreams(text: string): HaproxyStream[] {
 export function renderStreamBlock(input: CreateStreamInput): string[] {
   const lines = ['', `# AUTO: ${input.id}`, `listen ${input.id}`, `    ${MODE_LINE}`, `    ${LOG_LINE}`];
 
+  if (input.name) lines.push(`    description ${quoted(input.name)}`);
   lines.push(`    bind :${input.port}`);
 
   // Vor allem anderen: wer die Datei liest, soll sehen, dass der Port nicht
@@ -777,6 +805,7 @@ export function toStreamInput(stream: HaproxyStream): CreateStreamInput {
   return {
     scope: stream.scope,
     id: stream.id,
+    name: stream.name,
     port: stream.port,
     servers: stream.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight })),
     balance: stream.balance,
@@ -797,6 +826,7 @@ export function readStreamInput(body: unknown): CreateStreamInput {
   return {
     scope: String(raw.scope ?? '').trim(),
     id: String(raw.id ?? '').trim().toLowerCase(),
+    name: String(raw.name ?? '').trim(),
     // `Number` und nicht `parseInt`: „8080abc" soll als ungültig durchfallen
     // und nicht als 8080 durchgehen. NaN scheitert an `Number.isInteger`.
     port: Number(String(raw.port ?? '').trim()),

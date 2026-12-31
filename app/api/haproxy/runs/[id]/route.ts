@@ -39,7 +39,8 @@ export async function GET(request: Request, { params }: Params) {
       serverId: run.serverId,
       serverName: run.serviceId,
       // Die erste Domain nennt den Lauf in der Oberfläche: `shop_example_org` erkennt niemand wieder.
-      domain: run.domains?.split(/[\s,]+/)[0] || null,
+      // Bei einer TCP-Weiterleitung steht dort ihr Name, und der darf Leerzeichen und Kommas haben.
+      domain: (run.action.startsWith('stream-') ? run.domains : run.domains?.split(/[\s,]+/)[0]) || null,
       action: run.action,
       status: run.status,
       phase: run.phase,

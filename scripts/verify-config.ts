@@ -93,7 +93,7 @@ function fullConfig(): string {
     service('pausiert', { paused: true, tunnel: true }),
   ];
   for (const input of services) text = addService(text, input);
-  text = addStream(text, { scope: 'TEST', id: 'tcp_db', port: 5432, servers: [{ name: '', target: '10.0.0.10:5432', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'] });
+  text = addStream(text, { scope: 'TEST', id: 'tcp_db', name: 'SSH "Büro" #2 \$HOME', port: 5432, servers: [{ name: '', target: '10.0.0.10:5432', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'] });
   return syncShield(text, {
     settings: {
       ...DEFAULT_SHIELD,

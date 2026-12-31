@@ -318,6 +318,8 @@ export interface StreamView {
   id: string;
   scope: string | null;
   scopeSlug: string | null;
+  /** Der frei gewählte Name. Leer: keiner. */
+  name: string;
   port: number | null;
   servers: ServerEntry[];
   balance: string | null;
@@ -342,6 +344,7 @@ export function streamView(
     id: stream.id,
     scope: stream.scope,
     scopeSlug: stream.scope ? scopeSlug(stream.scope) : null,
+    name: stream.name,
     port: stream.port,
     servers: stream.servers.map(serverEntry),
     balance: stream.balance,

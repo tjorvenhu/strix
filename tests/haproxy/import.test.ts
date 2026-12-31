@@ -173,6 +173,7 @@ describe('parseImport: was übernommen wird', () => {
     expect(entry('tcp:5432').stream).toEqual({
       scope: '',
       id: '',
+      name: 'Datenbank Büro',
       port: 5432,
       servers: [
         { name: 'db1', target: '10.0.0.70:5432', weight: null },

@@ -100,9 +100,9 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
   return badges;
 }
 
-/** Der Name eines Ziels in der Liste: seine Domain oder sein Port. */
+/** Der Name eines Ziels in der Liste: seine Domain, der Name einer TCP-Weiterleitung oder ihr Port. */
 export function targetTitle(row: Pick<TargetRow, 'name' | 'stream'>, t: Translator['t']): string {
-  if (!row.stream) return row.name;
+  if (row.name || !row.stream) return row.name;
   return row.stream.port === null ? row.stream.id : t('Port {port} (TCP)', { port: row.stream.port });
 }
 

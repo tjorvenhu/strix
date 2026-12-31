@@ -42,7 +42,7 @@ import type { Locale } from '../i18n';
 import type { HaproxyActor } from '../haproxy/runner';
 import { HAPROXY_BALANCE, isBackendTls } from '../haproxy/config';
 import { LOCK_PATHS_MAX } from '../haproxy/lock-exceptions';
-import { STREAM_BALANCE } from '../haproxy/streams';
+import { STREAM_BALANCE, STREAM_NAME_MAX } from '../haproxy/streams';
 import {
   RUN_ACTIONS,
   RUN_STATUSES,
@@ -394,6 +394,11 @@ const streamFields = {
     .min(1)
     .max(65535)
     .describe('Public port on this server. 22, 80, 443 and 8888 are refused. Check with check_port first.'),
+  name: z
+    .string()
+    .max(STREAM_NAME_MAX)
+    .optional()
+    .describe('Display name, e.g. "SSH file server". Shown instead of the port. Empty: the forward is shown as its port.'),
   servers: z.array(serverEntry).min(1).describe('Upstreams, e.g. [{"target":"10.0.0.50:5432"}].'),
   balance: z
     .enum(STREAM_BALANCE)

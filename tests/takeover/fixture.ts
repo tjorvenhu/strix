@@ -97,6 +97,7 @@ export const HOST_CONFIG = kite(
   addStream(entries, {
     scope: 'WEB',
     id: 'tcp_5432',
+    name: '',
     port: 5432,
     servers: [{ name: 'db1', target: '10.0.0.20:5432', weight: null }],
     balance: null,

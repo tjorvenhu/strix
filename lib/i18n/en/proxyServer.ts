@@ -426,6 +426,10 @@ export const proxyServer: Dictionary = {
   'Auf dieses Backend zeigt keine Weiche. Es wird nicht übernommen.':
     'No use_backend rule points to this backend. It is not imported.',
   'Port {port} steht schon in Zeile {line}.': 'Port {port} already appears in line {line}.',
+  'Die Beschreibung „{text}“ entfällt: ein Ziel heißt in Strix nach seiner Domain.':
+    'The description “{text}” is dropped: in Strix a target is named after its domain.',
+  'Der Name darf höchstens {max} Zeichen haben und keine Zeilenumbrüche.':
+    'The name can have at most {max} characters and no line breaks.',
   'Die Domain {domain} wird in Strix schon von „{service}" bedient.':
     'In Strix, the domain {domain} is already served by "{service}".',
   'Zertifikate lassen sich gerade nicht ausstellen. Der Zustand steht in der Übersicht.':

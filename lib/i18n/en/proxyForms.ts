@@ -13,6 +13,8 @@ export const proxyForms: Dictionary = {
   'Nicht abgebildet: {extras}': 'Not represented: {extras}',
   'Nur lesbar': 'Read-only',
   'Port {port}': 'Port {port}',
+  'SSH Dateiserver': 'SSH file server',
+  'Freiwillig. Ohne Namen heißt die Weiterleitung nach ihrem Port.': 'Optional. Without a name, the forward is called by its port.',
   'Gewicht': 'Weight',
   'Gewicht von Ziel {number}': 'Weight of target {number}',
   'Ziel hinzufügen': 'Add target',

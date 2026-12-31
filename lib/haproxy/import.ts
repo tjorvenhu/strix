@@ -82,6 +82,7 @@ import {
   assignStreamId,
   bindConflict,
   validateNewStream,
+  STREAM_NAME_MAX,
   type CreateStreamInput,
   type StreamBalance,
 } from './streams';
@@ -923,6 +924,8 @@ interface ProxyRead {
   requestHeaders: HeaderRule[];
   tunnel: boolean;
   redirect: RedirectTarget | null;
+  /** Nur in `mode tcp`: der Name der Weiterleitung. */
+  description: string;
   sources: string[];
   sourceRules: number;
   tcpCheck: boolean;
@@ -994,6 +997,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     requestHeaders: [],
     tunnel: false,
     redirect: null,
+    description: '',
     sources: [],
     sourceRules: 0,
     tcpCheck: false,
@@ -1037,6 +1041,11 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     // Aufrufer: er weiß, wovor der Abschnitt steht.
     if (kw === 'mode') continue;
     if (kw === 'log' && w[1] === 'global' && w.length === 2) continue;
+    if (kw === 'description') {
+      read.description = w.slice(1).join(' ').trim().slice(0, STREAM_NAME_MAX).trim();
+      if (!tcp) read.notes.push(t('Die Beschreibung „{text}“ entfällt: ein Ziel heißt in Strix nach seiner Domain.', { text: read.description }));
+      continue;
+    }
     if (kw === 'balance') {
       if (w.length === 2 && read.balance === null) read.balance = w[1].toLowerCase();
       else problem(line, t('„{line}": ein Verfahren mit Parameter oder ein zweites kennt Strix nicht.', { line: line.text }));
@@ -1968,6 +1977,7 @@ function streamEntry(
   const stream: CreateStreamInput = {
     scope: '',
     id: '',
+    name: read.description,
     port: port ?? 0,
     servers: read.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight })),
     balance: (STREAM_BALANCE as readonly string[]).includes(read.balance ?? '')
@@ -2129,6 +2139,7 @@ function readImport(text: string): ImportResult {
     const read: ProxyRead = {
       ...(target?.read ?? own),
       problems: [...own.problems, ...(target?.read.problems ?? [])],
+      description: own.description || (target?.read.description ?? ''),
       sources: own.sources,
       sourceRules: own.sourceRules,
       notes: [...own.notes, ...(target?.read.notes ?? [])],

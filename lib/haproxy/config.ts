@@ -22,7 +22,7 @@
  * lesbar daneben stehen.
  */
 
-import { blockRange, chunks, clean, SECTION_KEYWORDS, VALUES_PER_LINE } from './blocks';
+import { blockRange, chunks, clean, quoted, SECTION_KEYWORDS, unquoted, VALUES_PER_LINE } from './blocks';
 import { isValidSourceAddress } from './source-address';
 import { interpolate, msg, msgid, type Message, type Params } from '../i18n/translate';
 import {
@@ -346,8 +346,7 @@ function validateHeaders(rules: readonly HeaderRule[], direction: HeaderDirectio
  * am Ende des Werts.
  */
 export function headerLine(direction: HeaderDirection, rule: HeaderRule): string {
-  const value = rule.value.replace(/%/g, '%%').replace(/[\\"$]/g, '\\$&');
-  return `http-${direction} set-header ${rule.name} "${value}"`;
+  return `http-${direction} set-header ${rule.name} ${quoted(rule.value.replace(/%/g, '%%'))}`;
 }
 
 const HEADER_RULE = /^http-(request|response) set-header (\S+) "(.*)"$/;
@@ -356,25 +355,8 @@ const HEADER_RULE = /^http-(request|response) set-header (\S+) "(.*)"$/;
  *  geschrieben (ein einzelnes `%`, ein `$NAME`, ein Backslash vor etwas
  *  anderem als `\`, `"` oder `$`). */
 function unmaskHeaderValue(masked: string): string | null {
-  let value = '';
-  for (let i = 0; i < masked.length; i++) {
-    const ch = masked[i];
-    const next = masked[i + 1];
-    if (ch === '\\') {
-      if (next !== '\\' && next !== '"' && next !== '$') return null;
-      value += next;
-      i++;
-    } else if (ch === '%') {
-      if (next !== '%') return null;
-      value += '%';
-      i++;
-    } else if (ch === '"' || ch === '$') {
-      return null;
-    } else {
-      value += ch;
-    }
-  }
-  return value;
+  const value = unquoted(masked);
+  return value !== null && /^(?:[^%]|%%)*$/.test(value) ? value.replace(/%%/g, '%') : null;
 }
 
 /**

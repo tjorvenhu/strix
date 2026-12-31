@@ -7,6 +7,19 @@ export function clean(line: string): string {
   return line.replace(/\r$/, '').trim();
 }
 
+/**
+ * Text wörtlich in eine Zeile setzen. In Anführungszeichen ersetzt HAProxy `$NAME` durch eine
+ * Umgebungsvariable, deshalb bekommen `"`, `$` und der Backslash einen Backslash davor.
+ */
+export function quoted(text: string): string {
+  return `"${text.replace(/[\\"$]/g, '\\$&')}"`;
+}
+
+/** Das Gegenstück, ohne die Anführungszeichen. `null`: so hätte `quoted` es nicht geschrieben. */
+export function unquoted(inner: string): string | null {
+  return /^(?:[^\\"$]|\\[\\"$])*$/.test(inner) ? inner.replace(/\\(.)/g, '$1') : null;
+}
+
 /** Wo ein Konfigurationsabschnitt endet: jedes dieser Wörter beginnt einen neuen. */
 export const SECTION_KEYWORDS =
   /^(global|defaults|frontend|backend|listen|resolvers|peers|userlist|mailers|cache|ring|http-errors|program)\b/;

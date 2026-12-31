@@ -187,7 +187,7 @@ describe('PATCH eines Ziels', () => {
 
 describe('PATCH einer TCP-Weiterleitung', () => {
   const STREAM: CreateStreamInput = {
-    scope: 'WEB', id: 'db', port: 5432, servers: [{ name: 'a', target: '10.0.0.5:5432', weight: 2 }], balance: 'leastconn', check: true, allowedSources: ['192.0.2.0/24'],
+    scope: 'WEB', id: 'db', name: '', port: 5432, servers: [{ name: 'a', target: '10.0.0.5:5432', weight: 2 }], balance: 'leastconn', check: true, allowedSources: ['192.0.2.0/24'],
   };
   const text = addStream(FRAME, STREAM);
   const change = (body: Record<string, unknown>) =>

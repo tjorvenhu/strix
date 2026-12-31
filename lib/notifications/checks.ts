@@ -14,6 +14,7 @@ import { containerInfo, haproxyContainerName } from '../docker';
 import { probeProxy, readBackendCas, readCertificateInventory } from '../haproxy/provision';
 import { CA_WARN_DAYS, caDaysLeft, caUsers } from '../haproxy/backend-ca';
 import { HAPROXY_CERT_DIR, serviceHealth, type BackendServerState, type HaproxyRoute } from '../haproxy/config';
+import { streamLabel } from '../haproxy/streams';
 import { pemFileName } from '../haproxy/certs';
 import { CERT_WARN_DAYS, UPLOAD_WARN_DAYS, certificateDue, pemExpiry, uploadedDue } from '../system/certificates';
 import { notify } from './index';
@@ -125,7 +126,7 @@ async function checkTargets(now: string): Promise<void> {
       {
         kind: 'stream',
         id: stream.id,
-        addresses: stream.port === null ? [] : [`Port ${stream.port}`],
+        addresses: [streamLabel(stream)].filter(Boolean),
         targets: stream.servers.map((server) => server.target),
       },
       [stream.id],

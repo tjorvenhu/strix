@@ -6,6 +6,7 @@ import { probeProxy } from '@/lib/haproxy/provision';
 import { surfaceTarget } from '@/lib/haproxy/protected';
 import { getSettings } from '@/lib/settings';
 import { findScope, parseScopes, type HaproxyScopeInfo } from '@/lib/haproxy/config';
+import { streamLabel } from '@/lib/haproxy/streams';
 import { targetHref } from '@/lib/haproxy/target-links';
 import {
   SEARCH_MIN_LENGTH,
@@ -68,11 +69,11 @@ export async function GET(request: Request) {
     const streams = searchRows(
       probe.streams,
       words,
-      (stream) => [stream.id, stream.port, ...stream.servers.map((server) => server.target)],
+      (stream) => [stream.id, stream.name, stream.port, ...stream.servers.map((server) => server.target)],
       (stream) => {
         const scope = scopeOf(scopes, stream.scope);
         return {
-          title: stream.port === null ? stream.id : `Port ${stream.port}`,
+          title: streamLabel(stream) || stream.id,
           subtitle: [stream.id, scope?.label].filter(Boolean).join(' · '),
           href: scope ? targetHref(stream.id) : '/reverse-proxy',
         };

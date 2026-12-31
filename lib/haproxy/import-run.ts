@@ -24,7 +24,7 @@ import {
   scopeLabel,
   type CreateServiceInput,
 } from './config';
-import type { CreateStreamInput } from './streams';
+import { streamLabel, type CreateStreamInput } from './streams';
 import {
   createService,
   createStream,
@@ -78,7 +78,7 @@ function clip(text: string, max = 1000): string {
 /** Was in der Historie unter „Domains" und „Ziele" steht. */
 export function describeImport(plan: ImportPlan): { domains: string | null; targets: string | null } {
   const names = plan.items.flatMap((item) =>
-    item.service ? item.service.domains : item.stream ? [`Port ${item.stream.port}`] : []
+    item.service ? item.service.domains : item.stream ? [streamLabel(item.stream)] : []
   );
   const count = plan.items.length === 1 ? 'ein Eintrag' : `${plan.items.length} Einträge`;
   return {

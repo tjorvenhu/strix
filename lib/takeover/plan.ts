@@ -28,7 +28,7 @@ import { FALLBACK_PEM_NAME, certificateNames, isPemFileName } from '../haproxy/c
 import { domainsWithoutCertificate, WRITTEN_BY_RUN } from '../haproxy/config-version-check';
 import { HAPROXY_CERT_DIR, parseHaproxyConfig, parseScopes, httpsBlockRange } from '../haproxy/config';
 import { maskSecrets } from '../haproxy/config-secrets';
-import { parseStreams } from '../haproxy/streams';
+import { parseStreams, streamLabel } from '../haproxy/streams';
 import { shieldBlockRange } from '../haproxy/shield';
 import { usersInConfig } from '../haproxy/user-lock';
 import { isExcludedPath, type RootName } from '../sync/bundle';
@@ -297,7 +297,7 @@ export function planTakeover(files: ArchiveFiles, current: CurrentState): Takeov
         })),
         ...streams.map((stream) => ({
           id: stream.id,
-          label: stream.port === null ? stream.id : `Port ${stream.port}`,
+          label: streamLabel(stream) || stream.id,
           editable: stream.editable,
           extras: stream.extras.map(maskSecrets),
         })),

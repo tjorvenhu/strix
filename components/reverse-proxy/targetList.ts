@@ -94,7 +94,7 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
       proxy,
       service: null,
       stream,
-      name: '',
+      name: stream.name,
       otherNames: [],
       destinations: stream.servers.map((server) => server.target),
       state: proxy.health[stream.id] ?? 'unknown',

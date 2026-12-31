@@ -498,6 +498,7 @@ type Stream = {
   id: string;                  // Kennung = Name des listen-Abschnitts
   scope: string | null;
   scopeSlug: string | null;
+  name: string;                // frei gewählt, leer: keiner
   port: number | null;         // null: keine lesbare bind-Zeile, dann editable: false
   servers: { name: string; target: string; check: boolean; weight: number | null }[];
   balance: 'roundrobin' | 'leastconn' | 'source' | 'random' | null;
@@ -518,6 +519,7 @@ POST /streams
   "serverId": "local",              // weglassbar
   "scope": "KUNDEN",                // Pflicht
   "id": "pg_kunde",                 // optional, a-z 0-9 _; fehlt sie: tcp_<port>
+  "name": "SSH Dateiserver",        // optional, höchstens 60 Zeichen
   "port": 5432,                     // Pflicht, 1–65535
   "servers": [{ "name": "db1", "target": "10.0.0.50:5432", "weight": null }],
   "balance": null,                  // optional; "uri" gibt es hier nicht

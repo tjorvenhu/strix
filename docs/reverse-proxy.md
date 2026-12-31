@@ -856,6 +856,10 @@ Frontends liegt — ein `listen` innerhalb eines `frontend` wäre keine gültige
 Konfiguration. Sie steht deshalb in derselben Liste, und `scopeMarkers`/`scopeResolver` sind aus `config.ts` exportiert
 statt hier ein zweites Mal geschrieben.
 
+- **Der Name ist die Zeile `description`** und damit wie alles andere nur in
+  `haproxy.cfg`. Ohne Namen steht keine Zeile da. Die Kennung hängt nicht an ihm:
+  umbenennen ändert weder Statistik noch API. Geschrieben wird er mit `quoted`
+  (`lib/haproxy/blocks.ts`), sonst setzte HAProxy `$HOME` ein.
 - **Der Port ist die einzige Stelle, an der `haproxy -c` nicht reicht.** Die
   Prüfung liest die Datei, sie **bindet keine Sockets**. Ein doppelt vergebener
   Port kommt also durch und scheitert erst beim Reload — also dann, wenn die

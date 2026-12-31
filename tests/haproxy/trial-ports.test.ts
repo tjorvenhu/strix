@@ -54,7 +54,7 @@ describe('Probe auf anderen Ports', () => {
   });
 
   it('schreibt eine Weiterleitung, die während der Probe entsteht, mit ihrem gemeinten Port', () => {
-    const input = { scope: 'TCP', id: 'tcp_5432', port: 5432, servers: [{ name: '', target: '10.0.0.5:5432', weight: null }], balance: null, check: true, allowedSources: [] };
+    const input = { scope: 'TCP', id: 'tcp_5432', name: '', port: 5432, servers: [{ name: '', target: '10.0.0.5:5432', weight: null }], balance: null, check: true, allowedSources: [] };
     const next = inRealPorts(TRIAL, (text) => addStream(addScope(text, 'TCP'), input));
     expect(bound(next)).toContain(13432);
     expect(trialPorts(next)).toContainEqual({ port: 5432, trial: 13432 });

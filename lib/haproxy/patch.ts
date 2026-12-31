@@ -138,6 +138,7 @@ export function mergeStreamPatch(current: HaproxyStream, body: Body): Record<str
   return {
     scope: current.scope ?? '',
     id: current.id,
+    name: current.name,
     port: current.port,
     servers: current.servers.map(({ name, target, weight }) => ({ name, target, weight })),
     balance: current.balance,

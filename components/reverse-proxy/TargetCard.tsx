@@ -80,7 +80,7 @@ export function TargetCard({
   menu,
 }: {
   title: string;
-  /** Weitere Domains, unter dem Namen. */
+  /** Klein unter dem Namen: weitere Domains, oder der Port einer TCP-Weiterleitung mit Namen. */
   more?: string[];
   destinations: Destination[];
   emptyText: string;

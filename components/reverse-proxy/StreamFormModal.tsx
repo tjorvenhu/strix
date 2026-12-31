@@ -16,6 +16,7 @@ import {
   STREAM_BALANCE,
   STREAM_BALANCE_LABELS,
   STREAM_BALANCE_HINTS,
+  STREAM_NAME_MAX,
   STREAM_PORT_MAX,
   STREAM_PORT_MIN,
   validateNewStream,
@@ -147,6 +148,7 @@ export default function StreamFormModal({
   /** Es gibt genau einen HAProxy. Die Kennung geht weiter im Rumpf mit, weil
    *  die Routen und die Historie sie tragen. */
   const serverId = edit?.proxy.$id ?? usable[0]?.$id ?? '';
+  const [name, setName] = useState(edit?.stream.name ?? '');
   const [port, setPort] = useState(edit?.stream.port ? String(edit.stream.port) : '');
   const [servers, setServers] = useState<ServerRow[]>(
     source && source.servers.length > 0
@@ -186,6 +188,7 @@ export default function StreamFormModal({
     scope,
     // Leer heißt beim Anlegen: der Server vergibt sie.
     id: editingId ?? '',
+    name: name.trim(),
     port: Number(port.trim()),
     servers: servers
       .map((s) => ({
@@ -297,7 +300,7 @@ export default function StreamFormModal({
           ? t('TCP-Weiterleitung „{id}“ ändern', { id: startedId })
           : t('TCP-Weiterleitung „{id}“ anlegen', { id: startedId }),
         serviceId: startedId,
-        title: t('Port {port}', { port: input.port }),
+        title: input.name || t('Port {port}', { port: input.port }),
         isNew: !editingId,
       });
     } catch (err: unknown) {
@@ -332,8 +335,8 @@ export default function StreamFormModal({
           <div className="form-wizard-titles">
             <h2 className="modal-title">
               {t(readOnly ? 'TCP-Weiterleitung' : editingId ? 'TCP-Weiterleitung bearbeiten' : 'TCP-Weiterleitung anlegen')}
-              {edit && <span className="modal-subject">{edit.stream.port === null ? editingId : t('Port {port}', { port: edit.stream.port })}</span>}
-              {template && <span className="modal-subject">{t('Kopie von {name}', { name: t('Port {port}', { port: template.port ?? template.id }) })}</span>}
+              {edit && <span className="modal-subject">{edit.stream.name || (edit.stream.port === null ? editingId : t('Port {port}', { port: edit.stream.port }))}</span>}
+              {template && <span className="modal-subject">{t('Kopie von {name}', { name: template.name || t('Port {port}', { port: template.port ?? template.id }) })}</span>}
             </h2>
             <p className="form-wizard-sub">{t('Ein Port dieses Servers an ein Ziel dahinter.')}</p>
           </div>
@@ -371,6 +374,20 @@ export default function StreamFormModal({
                         {t('Ein Port dieses Servers, durchgereicht an ein Ziel dahinter.')}
                       </div>
                     </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="stream-name">{t('Name')}</label>
+                    <input
+                      id="stream-name"
+                      className="form-input"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={STREAM_NAME_MAX}
+                      placeholder={t('SSH Dateiserver')}
+                      autoComplete="off"
+                    />
+                    <span className="form-hint">{t('Freiwillig. Ohne Namen heißt die Weiterleitung nach ihrem Port.')}</span>
                   </div>
 
                   <div className="form-group">

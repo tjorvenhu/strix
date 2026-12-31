@@ -83,6 +83,7 @@ backend nichts
 const INPUT: CreateStreamInput = {
   scope: 'KUNDEN',
   id: 'redis_kunde',
+  name: '',
   port: 6379,
   servers: [{ name: 'redis', target: '10.10.0.60:6379', weight: null }],
   balance: null,
@@ -113,6 +114,22 @@ describe('parseStreams', () => {
     expect(pg.auto).toBe(true);
     expect(pg.extras).toEqual([]);
     expect(pg.editable).toBe(true);
+  });
+
+  it('schreibt den Namen als description und liest ihn wörtlich zurück', () => {
+    for (const name of ['SSH Büro', 'a "b" #2 $HOME \\ 50% %[src]', 'x\\']) {
+      const text = addStream(CONFIG, { ...INPUT, name });
+      const read = parseStreams(text).find((s) => s.id === INPUT.id)!;
+      expect(read.name).toBe(name);
+      expect(read.editable).toBe(true);
+      expect(replaceStream(text, INPUT.id, toStreamInput(read))).toBe(text);
+    }
+  });
+
+  it('schreibt ohne Namen keine Zeile, und nimmt keinen, der aus ihr ausbricht', () => {
+    expect(addStream(CONFIG, INPUT)).not.toContain('description');
+    expect(validateStreamInput({ ...INPUT, name: 'a\n    server x 1.2.3.4:1' })).not.toBeNull();
+    expect(validateStreamInput({ ...INPUT, name: 'x'.repeat(61) })).not.toBeNull();
   });
 
   it('macht einen Abschnitt ohne option tcplog nur lesbar', () => {

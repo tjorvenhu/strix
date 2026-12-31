@@ -83,10 +83,11 @@ const PAGE_SIZE = 25;
  */
 const LIST_ROWS = 2;
 
-function ItemList({ value }: { value: string | null }) {
+/** `single`: der Name einer TCP-Weiterleitung, in dem ein Komma nichts trennt. */
+function ItemList({ value, single = false }: { value: string | null; single?: boolean }) {
   const { t } = useT();
   if (!value) return <span className="strix-muted">{MISSING}</span>;
-  const items = value.split(/,\s*/).filter(Boolean);
+  const items = single ? [value] : value.split(/,\s*/).filter(Boolean);
   const rest = items.length - LIST_ROWS;
   return (
     <span className="logs-tip" data-tooltip={items.join('\n')}>
@@ -287,7 +288,7 @@ export default function RunsView() {
                   </td>
                   <td data-label={t('Ziel')}>
                     {/* Die Kennung steht nur, wo es keine Domain gibt: eine Gruppe, ein Port, eine Einstellung. */}
-                    {run.domains ? <ItemList value={run.domains} /> : <strong>{run.serviceId}</strong>}
+                    {run.domains ? <ItemList value={run.domains} single={run.action.startsWith('stream-')} /> : <strong>{run.serviceId}</strong>}
                     {!run.domains && run.renamedTo && <div className="detail-sub">→ {run.renamedTo}</div>}
                   </td>
                   <td data-label={t('Leitet an')}>

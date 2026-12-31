@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Aus dem Namen eines Backends die Domain machen, die jemand eingetragen hat.
+ * Aus dem Namen eines Backends die Domain oder den Namen machen, den jemand eingetragen hat.
  *
  * Statistik und Log kennen nur den Namen aus `haproxy.cfg` (`shop_example_org`).
  * Bis die Ziele geladen sind, und für entfernte Ziele, bleibt es bei diesem Namen.
@@ -30,7 +30,7 @@ export function useTargetNames(): (backend: string) => string {
         const services = proxies.flatMap((proxy) => proxy.services);
         setDomains(
           new Map([
-            ...proxies.flatMap((proxy) => proxy.streams).flatMap(({ id, port }) => (port === null ? [] : [[id, t('Port {port} (TCP)', { port })] as const])),
+            ...proxies.flatMap((proxy) => proxy.streams).flatMap(({ id, name, port }) => (name ? [[id, name] as const] : port === null ? [] : [[id, t('Port {port} (TCP)', { port })] as const])),
             ...services.flatMap(({ id, domains: [first], routes }) =>
               first
                 ? [[id, first] as const, ...routes.map(({ name, paths }) => [routeBackendFor(id, name), `${first}${paths[0] ?? ''}`] as const)]

@@ -47,6 +47,7 @@ const SERVICE: CreateServiceInput = {
 const STREAM: CreateStreamInput = {
   scope: 'KUNDEN',
   id: 'postgres',
+  name: '',
   port: 5432,
   servers: [{ name: 'db', target: '10.0.0.9:5432', weight: null }],
   balance: null,

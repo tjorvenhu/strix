@@ -609,6 +609,7 @@ describe('Die Kennung einer TCP-Weiterleitung', () => {
     const input: CreateStreamInput = {
       scope: 'KUNDEN',
       id: '',
+      name: '',
       port: 5432,
       servers: [{ name: 'db', target: '10.0.0.5:5432', weight: null }],
       balance: null,
