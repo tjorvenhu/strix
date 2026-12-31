@@ -121,7 +121,7 @@ export default function TargetKindDialog({
           </button>
         </div>
         <div className="modal-body">
-          <div className="kind-grid">
+          <div className="kind-grid is-pairs">
             {KINDS.map(({ kind, sub }) => {
               const Icon = KIND_ICONS[kind];
               return (
