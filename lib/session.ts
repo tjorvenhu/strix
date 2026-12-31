@@ -21,6 +21,7 @@ import { createHmac } from 'node:crypto';
 import { accountRefusal, allows, needOf } from './access';
 import { ApiError } from './api';
 import { auth } from './auth/config';
+import { externalExpired, provenFresh } from './auth/external-session';
 import { roleOf } from './auth/roles';
 import { oncePerRequest, sessionsChanged } from './auth/session-cache';
 import { validateCsrfToken } from './csrf';
@@ -72,6 +73,8 @@ async function readSession(requestHeaders: Headers): Promise<Loaded> {
   // Ein Konto nur für Websites hat hier nichts verloren, auch mit gültiger Sitzung nicht.
   if (role === 'website' || role === 'blocked') return { session: ANONYMOUS, token: '', startedAt: 0 };
   const token = result.session.token;
+  const startedAt = new Date(result.session.createdAt).getTime();
+  if (externalExpired(token, startedAt)) return { session: ANONYMOUS, token: '', startedAt: 0 };
 
   const session = Object.freeze({
     userId,
@@ -82,7 +85,7 @@ async function readSession(requestHeaders: Headers): Promise<Loaded> {
     csrfToken: csrfFor(token),
     access: role,
   });
-  return { session, token, startedAt: new Date(result.session.createdAt).getTime() };
+  return { session, token, startedAt };
 }
 
 async function loadSession(): Promise<Loaded> {
@@ -101,9 +104,10 @@ export async function currentSessionToken(): Promise<string> {
   return token;
 }
 
-/** Wann sich das Konto in dieser Sitzung angemeldet hat, in Millisekunden. */
-export async function sessionStartedAt(): Promise<number> {
-  return (await loadSession()).startedAt;
+/** Wann diese Sitzung begann, in Millisekunden, und ob dabei beim Anbieter jemand etwas eingegeben hat. */
+export async function sessionStart(): Promise<{ at: number; fresh: boolean }> {
+  const { startedAt, token } = await loadSession();
+  return { at: startedAt, fresh: provenFresh(token) };
 }
 
 /**

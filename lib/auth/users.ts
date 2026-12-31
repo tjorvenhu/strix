@@ -44,7 +44,7 @@ import { COLLECTIONS, type TwoFactorConfig, type UserGroup, type UserIdentity, t
 import { auth } from './config';
 import type { UserRole } from '../access';
 import { exclusive } from '../exclusive';
-import { listGroups, listIdentities, listProviders } from './groups';
+import { byUser, listGroups, listIdentities, listProviders } from './groups';
 import { groupsOf, strongestRole } from './oidc/rules';
 import { clearRole, limitedRoles, ownRole, roleOf, writeRole, type OwnRole } from './roles';
 import { sessionsChanged } from './session-cache';
@@ -145,13 +145,14 @@ export async function listUsers(): Promise<PublicUser[]> {
     listProviders(),
   ]);
   const withTotp = new Set(twoFactor.filter((row) => row.enabled).map((row) => row.userId));
+  const identitiesOf = byUser(identities);
   const lastLogin = new Map(states.map((row) => [row.$id, row.lastLoginAt]));
 
   return users
     .map(toRecord)
     .map((user) => ({
       ...user,
-      ...accessView(user.$id, roles.get(user.$id) ?? { role: 'all', blocked: false }, groups, identities.filter((row) => row.userId === user.$id), providers),
+      ...accessView(user.$id, roles.get(user.$id) ?? { role: 'all', blocked: false }, groups, identitiesOf(user.$id), providers),
       hasPassword: passwords.has(user.$id),
       totpEnabled: withTotp.has(user.$id),
       passkeyCount: passkeys.get(user.$id) ?? 0,
@@ -178,7 +179,7 @@ function accessView(
 }
 
 /** Die Konten, die ein Passwort haben. */
-async function passwordHolders(): Promise<Set<string>> {
+export async function passwordHolders(): Promise<Set<string>> {
   return new Set((await readAccountRows()).accounts.flatMap((row) => (row.password ? [row.userId] : [])));
 }
 
@@ -380,15 +381,17 @@ export async function endSessions(userId: string): Promise<void> {
 /**
  * Konten verwalten, nacheinander: sonst nähmen zwei einander gleichzeitig die Rechte.
  *
- * `without`: das Konto, das danach fehlt oder weniger darf. Übrig bleiben muss eines, das von sich aus
+ * `without`: das Konto, das danach fehlt oder weniger darf, gefragt erst, wenn sonst niemand mehr schreibt.
+ * Übrig bleiben muss eines, das von sich aus
  * alles darf und ein Passwort hat. Dass der Handelnde alles darf, genügt dafür nicht: er kann es durch
  * eine Benutzergruppe dürfen und sich über einen Anbieter anmelden, der morgen ausfällt.
  */
-function managing<T>(actingUserId: string, without: string | null, task: () => Promise<T>): Promise<T> {
+function managing<T>(actingUserId: string, losing: () => Promise<string | null>, task: () => Promise<T>): Promise<T> {
   return exclusive('accounts', async () => {
     const [role, known] = await Promise.all([roleOf(actingUserId), context().then((ctx) => ctx.internalAdapter.findUserById(actingUserId))]);
     // Ein eben entferntes Konto hat keine Zeile, und keine Zeile heißt „Alles“.
     if (!known || role !== 'all') throw new ApiError(msg('Ihr Konto darf keine Konten mehr verwalten. Laden Sie die Seite neu.'), 403);
+    const without = await losing();
     if (without !== null) {
       const [holders, limited] = await Promise.all([passwordHolders(), limitedRoles()]);
       if (![...holders].some((id) => id !== without && !limited.has(id))) {
@@ -403,8 +406,12 @@ function managing<T>(actingUserId: string, without: string | null, task: () => P
 export async function setRole(userId: string, actingUserId: string, change: Partial<OwnRole>): Promise<void> {
   await assertDataWritable('accounts');
   if (userId === actingUserId) throw new ApiError(msg('Die Rolle des eigenen Kontos lässt sich nicht ändern.'));
-  const next = { ...(await ownRole(userId)), ...change };
-  await managing(actingUserId, next.role === 'all' && !next.blocked ? null : userId, () => writeRole(userId, next));
+  let next: OwnRole = { role: 'website', blocked: true };
+  const losing = async () => {
+    next = { ...(await ownRole(userId)), ...change };
+    return next.role === 'all' && !next.blocked ? null : userId;
+  };
+  await managing(actingUserId, losing, () => writeRole(userId, next));
   if (next.role === 'website' || next.blocked) await endSessions(userId);
   sessionsChanged();
 }
@@ -470,7 +477,7 @@ export async function deleteUser(userId: string, actingUserId: string): Promise<
   await assertDataWritable('accounts');
   if (userId === actingUserId) throw new ApiError(msg('Das eigene Konto lässt sich nicht entfernen.'));
 
-  await managing(actingUserId, userId, async () => (await context()).internalAdapter.deleteUser(userId));
+  await managing(actingUserId, async () => userId, async () => (await context()).internalAdapter.deleteUser(userId));
   sessionsChanged();
 
   await deleteWhere(COLLECTIONS.USER_IDENTITIES, [Query.equal('userId', userId)]);

@@ -259,6 +259,7 @@ const OUTCOMES: Record<TrialResult['outcome'], string> = {
   linked: msgid('Verbindet sich mit dem Konto zu dieser Adresse, außer es darf alles.'),
   created: msgid('Legt ein neues Konto an.'),
   conflict: msgid('Geht nicht: Das Konto zu dieser Adresse gibt es schon, und der Anbieter bestätigt sie nicht. Verbinden geht unter „Konto“.'),
+  unverified: msgid('Geht nicht: Neue Konten entstehen nur, wenn der Anbieter die E-Mail-Adresse bestätigt.'),
   no_account: msgid('Geht nicht: Es gibt noch kein Konto, und neue legt der Anbieter nicht an.'),
 };
 
@@ -286,7 +287,7 @@ function TrialDialog({ result, onClose }: { result: TrialResult; onClose: () => 
           </button>
         </div>
         <div className="modal-body">
-          <div className={`alert ${result.refused || result.outcome === 'conflict' || result.outcome === 'no_account' ? 'alert-warning' : 'alert-success'}`}>
+          <div className={`alert ${result.refused || result.outcome === 'conflict' || result.outcome === 'unverified' || result.outcome === 'no_account' ? 'alert-warning' : 'alert-success'}`}>
             <span>{t(result.refused ? REFUSED[result.refused] : OUTCOMES[result.outcome])}</span>
           </div>
           <div className="dash-kv">

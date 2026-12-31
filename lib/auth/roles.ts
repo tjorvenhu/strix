@@ -40,7 +40,12 @@ export async function ownRole(userId: string): Promise<OwnRole> {
 /** Was ein Konto jetzt darf, mit seinen Benutzergruppen. */
 export async function roleOf(userId: string): Promise<Standing> {
   const own = await ownRole(userId);
-  if (own.blocked) return 'blocked';
+  return own.blocked ? 'blocked' : groupsRole(userId, own);
+}
+
+/** Dasselbe, als wäre es nicht gesperrt. */
+export async function groupsRole(userId: string, given?: OwnRole): Promise<UserRole> {
+  const own = given ?? (await ownRole(userId));
   if (own.role === 'all') return 'all';
   const groups = (await listGroups()).filter((group) => group.role !== null);
   return groups.length === 0 ? own.role : strongestRole(own.role, groupsOf(userId, groups, await listIdentities(userId)));

@@ -6,24 +6,26 @@
  * An Anbieter und `sub`, nie an der E-Mail-Adresse. Die Adresse zählt nur beim ersten Mal und nur,
  * wenn der Anbieter sie bestätigt: sonst käme in ein fremdes Konto, wer dort dessen Adresse einträgt.
  * Ein Konto, das alles darf, verbindet sich auch dann nicht von selbst, sondern nur aus einer
- * angemeldeten Sitzung: dafür reicht das Wort des Anbieters nicht.
+ * angemeldeten Sitzung: dafür reicht das Wort des Anbieters nicht. Und je Anbieter hat ein Benutzer
+ * eine Verbindung: eine Adresse, die dort neu vergeben wurde, erbt nicht das alte Konto.
  *
  * ── Was ein neues Konto darf ──
  *
  * „Nur Websites“, und das heißt ohne Freigabe: nichts. Mehr geben nur Benutzergruppen, und die legt
- * jemand mit „Alles“ an.
+ * jemand mit „Alles“ an. Es entsteht nur mit bestätigter Adresse: Ziele bekommen sie als `Remote-User`
+ * und hielten sonst jeden für den, dessen Adresse er beim Anbieter eingetragen hat.
  */
 
 import { createHash } from 'node:crypto';
-import { createDocument, findDocument, updateDocument } from '../../db';
+import { createDocument, findDocument, listDocuments, Query, updateDocument } from '../../db';
 import { exclusive } from '../../exclusive';
 import { isReplica } from '../../sync/role';
 import { COLLECTIONS, type IdentityProvider, type UserIdentity } from '../../types';
 import { validateEmail } from '../../validation';
 import { sessionsChanged } from '../session-cache';
-import { roleOf } from '../roles';
+import { groupsRole } from '../roles';
 import { createUser, findUserByEmail, getUser } from '../users';
-import { refusedBy, type Identity, type LoginProblem } from './rules';
+import { ownsAddress, refusedBy, type Identity, type LoginProblem } from './rules';
 
 /** Warum es nicht geht: `problem` für die Person, `detail` für das Protokoll. */
 export class LoginRefused extends Error {
@@ -68,6 +70,9 @@ async function remember(provider: IdentityProvider, identity: Identity, userId: 
   sessionsChanged();
 }
 
+const hasOther = async (provider: IdentityProvider, userId: string): Promise<boolean> =>
+  (await listDocuments<UserIdentity>(COLLECTIONS.USER_IDENTITIES, [Query.equal('userId', userId), Query.equal('provider', provider.$id), Query.limit(1)])).length > 0;
+
 /**
  * Der Benutzer hinter einer geprüften Anmeldung. `linkTo`: er ist schon angemeldet und verbindet sich.
  * Wirft `LoginRefused`.
@@ -97,6 +102,7 @@ export function accountFor(provider: IdentityProvider, identity: Identity, linkT
     if (linkTo) {
       const user = await getUser(linkTo);
       if (!user) throw new LoginRefused('kein_konto', `${who}, das Konto dazu gibt es nicht mehr`);
+      if (await hasOther(provider, linkTo)) throw new LoginRefused('schon_verbunden', `${who}, der Benutzer hat dort schon eine andere Verbindung`);
       await remember(provider, identity, linkTo, null);
       return { user, outcome: 'linked' };
     }
@@ -105,12 +111,14 @@ export function accountFor(provider: IdentityProvider, identity: Identity, linkT
     const existing = await findUserByEmail(identity.email);
     if (existing) {
       if (!identity.emailVerified) throw new LoginRefused('konto_vorhanden', `${who}, das Konto gibt es schon, und der Anbieter bestätigt die Adresse nicht`);
-      if ((await roleOf(existing.$id)) === 'all') throw new LoginRefused('konto_vorhanden', `${who}, ein Konto mit „Alles“ verbindet sich nur unter „Konto“`);
+      if ((await groupsRole(existing.$id)) === 'all') throw new LoginRefused('konto_vorhanden', `${who}, ein Konto mit „Alles“ verbindet sich nur unter „Konto“`);
+      if (await hasOther(provider, existing.$id)) throw new LoginRefused('konto_vorhanden', `${who}, das Konto hängt dort schon an einer anderen Kennung`);
       await remember(provider, identity, existing.$id, null);
       return { user: existing, outcome: 'linked' };
     }
 
     if (!provider.autoCreate) throw new LoginRefused('kein_konto', `${who}, neue Konten legt der Anbieter nicht an`);
+    if (!ownsAddress(provider.kind, identity)) throw new LoginRefused('unbestaetigt', `${who}, ${REFUSALS.unverified}`);
     const user = await createUser({ email: identity.email, name: identity.name || identity.email, password: null, role: 'website' });
     await remember(provider, identity, user.$id, null);
     return { user, outcome: 'created' };

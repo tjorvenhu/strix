@@ -30,7 +30,7 @@ import type { Person } from '../haproxy/user-headers';
 import { secrets } from '../secrets';
 import { getSettings } from '../settings';
 import { listenPort } from '../setup/rules';
-import { listGroups, listIdentities, loginProviders } from './groups';
+import { byUser, listGroups, listIdentities, loginProviders } from './groups';
 import { surfaceHost } from './oidc/address';
 import { groupsOf } from './oidc/rules';
 import { limitedRoles, ownRole } from './roles';
@@ -59,9 +59,10 @@ export async function accessContext(): Promise<AccessContext & { people: Readonl
   const generations = new Map<string, string>();
   const members = new Map<string, string[]>(groups.map((group) => [group.$id, []]));
   const people = new Map<string, Person>();
+  const identitiesOf = byUser(identities);
   for (const { id, name, email } of users) {
     if (limited.get(id)?.blocked) continue;
-    const own = identities.filter((row) => row.userId === id);
+    const own = identitiesOf(id);
     const generation = generationOf(passwords.get(id) ?? null, own);
     if (!generation) continue;
     generations.set(id, generation);
@@ -79,6 +80,9 @@ export async function accessContext(): Promise<AccessContext & { people: Readonl
   };
 }
 
+/** Dieser Host kommt in Adressen, auch in die Rückkehr vom Anbieter: `evil.example/.kunde.example` endet wie eine Wildcard. */
+export const HOST = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/;
+
 /**
  * Das Ziel hinter einem Host, an dem man sich anmeldet: eine Website mit Sperre auf Benutzer oder die
  * Seite des Captive Portals unter ihrer ersten Domain. `null`: dort braucht niemand eine Anmeldung.
@@ -86,7 +90,7 @@ export async function accessContext(): Promise<AccessContext & { people: Readonl
 export async function loginSite(host: string): Promise<HaproxyService | null> {
   const name = host.toLowerCase().replace(/:\d+$/, '');
   const text = await fs.readFile(HAPROXY_CFG, 'utf8').catch(() => '');
-  if (!name || !hasLogins(text)) return null;
+  if (!HOST.test(name) || !hasLogins(text)) return null;
   return (
     parseHaproxyConfig(text).find((service) =>
       service.portalPage ? !service.paused && service.domains[0] === name : service.userLock !== null && ownsDomain(service.lockedDomains, name)

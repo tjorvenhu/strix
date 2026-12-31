@@ -26,6 +26,12 @@ export async function listIdentities(userId?: string): Promise<UserIdentity[]> {
   return rows.filter((row) => enabled.has(row.provider));
 }
 
+/** Die Verbindungen je Benutzer, einmal sortiert: mit vielen Konten ginge jede Frage sonst über alle. */
+export function byUser(identities: readonly UserIdentity[]): (userId: string) => readonly UserIdentity[] {
+  const rows = Map.groupBy(identities, (row) => row.userId);
+  return (userId) => rows.get(userId) ?? [];
+}
+
 /** Die eingeschalteten Anbieter, für die Knöpfe auf einer Anmeldeseite. */
 export async function loginProviders(): Promise<{ id: string; name: string; kind: IdentityProvider['kind'] }[]> {
   return (await listProviders()).filter((provider) => provider.enabled).map(({ $id, name, kind }) => ({ id: $id, name, kind }));

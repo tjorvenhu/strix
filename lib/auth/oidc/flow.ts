@@ -27,7 +27,7 @@ import { findDocument } from '../../db';
 import { secrets } from '../../secrets';
 import { COLLECTIONS, type IdentityProvider, type Settings } from '../../types';
 import { accountFor, LoginRefused, type Account } from './accounts';
-import { authorizationUrl, ProviderError, redeem } from './protocol';
+import { authorizationUrl, namesItself, ProviderError, redeem } from './protocol';
 import { surfaceHost } from './address';
 import { identityFrom, type Identity } from './rules';
 
@@ -148,6 +148,9 @@ export async function finishLogin(request: Request, host: string, redirectUri: s
   const issuer = params.get('iss');
   if (issuer !== null && issuer !== client.issuer && issuer.replace(/\/+$/, '') !== client.issuer.replace(/\/+$/, '')) {
     throw new LoginRefused('anbieter', `${provider.name}: die Antwort kam von einem anderen Anbieter`);
+  }
+  if (issuer === null && (await namesItself(client.issuer))) {
+    throw new LoginRefused('anbieter', `${provider.name}: die Antwort sagt nicht, von wem sie kommt`);
   }
   const code = params.get('code');
   if (!code) {

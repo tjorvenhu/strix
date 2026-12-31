@@ -10,7 +10,7 @@ import { createDocument, deleteDocument, findDocument, updateDocument } from '..
 import { msg } from '../i18n/translate';
 import { assertDataWritable } from '../sync/role';
 import { COLLECTIONS, type UserGroup } from '../types';
-import { listGroups, listIdentities, listProviders } from './groups';
+import { byUser, listGroups, listIdentities, listProviders } from './groups';
 import { groupsOf, MAX_GROUPS, readGroup, validateGroup, widensToAll, type UserGroupData } from './oidc/rules';
 import type { Actor } from './oidc/providers';
 import { requireOwnPassword } from './own-password';
@@ -25,6 +25,7 @@ export interface GroupView extends UserGroupData {
 
 export async function groupViews(): Promise<GroupView[]> {
   const [groups, identities, users] = await Promise.all([listGroups(), listIdentities(), listSiteUsers()]);
+  const identitiesOf = byUser(identities);
   return groups.map(({ $id, name, role, members, claims }) => ({
     id: $id,
     name,
@@ -32,7 +33,7 @@ export async function groupViews(): Promise<GroupView[]> {
     members,
     claims,
     allMembers: users
-      .filter((user) => groupsOf(user.$id, [{ members, claims }], identities.filter((row) => row.userId === user.$id)).length > 0)
+      .filter((user) => groupsOf(user.$id, [{ members, claims }], identitiesOf(user.$id)).length > 0)
       .map((user) => user.$id),
   }));
 }

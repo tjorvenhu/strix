@@ -319,3 +319,16 @@ export function accessOf(areas: string | null | undefined): AccessLevel | null {
   if (areas === null || areas === undefined || areas === '') return 'all';
   return ACCESS_LEVELS.includes(areas as AccessLevel) ? (areas as AccessLevel) : null;
 }
+
+/**
+ * Ob nach dieser Änderung jemand einen neuen Zugang zu allem hätte: dann verlangt die Route das eigene
+ * Passwort, und der Dialog zeigt das Feld dafür. `effectiveRole` zählt die Benutzergruppen mit: wer
+ * „Alles“ nur durch eine Gruppe hat, öffnet mit einem neuen Passwort genauso viel.
+ */
+export function opensEverything(
+  before: { role: UserRole; effectiveRole: UserRole; blocked: boolean },
+  change: { role?: UserRole; blocked?: boolean; password: boolean }
+): boolean {
+  if ((change.role ?? before.role) !== 'all' && before.effectiveRole !== 'all') return false;
+  return change.password || (change.role === 'all' && before.role !== 'all') || (before.blocked && change.blocked === false);
+}

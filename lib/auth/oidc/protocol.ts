@@ -128,6 +128,9 @@ export async function discover(issuer: string, fresh = false): Promise<Endpoints
   return endpoints;
 }
 
+/** Ob der Anbieter versprochen hat, sich in jeder Antwort zu nennen. Antwortet er gerade nicht, scheitert das Einlösen ohnehin. */
+export const namesItself = (issuer: string): Promise<boolean> => discover(issuer).then((endpoints) => endpoints.namesItself, () => false);
+
 async function signingKeys(issuer: string, endpoints: Endpoints, again: boolean): Promise<{ kid: string | null; key: KeyObject }[]> {
   const entry = remembered.get(issuer);
   const age = entry?.keys ? Date.now() - entry.keys.at : Infinity;
@@ -178,6 +181,8 @@ export async function authorizationUrl(
     scopes: ['openid', 'profile', 'email'],
     ...(options.fresh ? { prompt: 'login' as const } : {}),
   });
+  // Nur damit muss der Anbieter `auth_time` mitschicken (OpenID Connect Core, 3.1.2.1).
+  if (options.fresh) url.searchParams.set('max_age', '0');
   return url.toString();
 }
 

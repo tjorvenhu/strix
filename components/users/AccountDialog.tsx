@@ -12,7 +12,7 @@ import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
 // Nur der Typ: die Datei dahinter erreicht den Anmeldedienst und damit `lib/db`.
 import type { PublicUser } from '@/lib/auth/users';
-import { ROLE_HINTS, ROLE_LABELS, USER_ROLES, type UserRole } from '@/lib/access';
+import { opensEverything, ROLE_HINTS, ROLE_LABELS, USER_ROLES, type UserRole } from '@/lib/access';
 
 export const ROLE_ICONS: Record<UserRole, LucideIcon> = { all: ShieldCheck, proxy: Network, read: Eye, website: Globe };
 
@@ -30,7 +30,7 @@ export default function AccountDialog({ account, onSaved, onClose }: { account: 
   const [saving, setSaving] = useState(false);
 
   /** Hätte danach jemand einen neuen Zugang zu allem, verlangt die Route das eigene Passwort. */
-  const needsOwnPassword = role === 'all' && !blocked && (account?.role !== 'all' || account.blocked || password !== '');
+  const needsOwnPassword = account ? opensEverything(account, { role, blocked, password: password !== '' }) : role === 'all';
 
   async function submit() {
     setSaving(true);

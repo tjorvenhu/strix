@@ -215,6 +215,22 @@ suite('Anmeldung über einen Anbieter', () => {
     expect(await problem(login(link).then(flow.signedIn))).toBe('schon_verbunden');
   });
 
+  it('legt ohne bestätigte Adresse kein Konto an und lässt eine neu vergebene nicht ins alte', async () => {
+    idp.claims = { sub: 's-chef', email: 'chef@example.org' };
+    expect(await problem(login().then(flow.signedIn))).toBe('unbestaetigt');
+    expect(await users.findUserByEmail('chef@example.org')).toBeNull();
+    // Dieselbe Adresse, beim Anbieter inzwischen jemand anderes.
+    idp.claims = { sub: 's-ben-neu', email: 'ben@example.org', email_verified: true };
+    expect(await problem(login().then(flow.signedIn))).toBe('konto_vorhanden');
+  });
+
+  it('verbindet auch ein gesperrtes Konto mit „Alles“ nicht über die Adresse', async () => {
+    const { $id } = await users.createUser({ email: 'zu@example.org', name: 'Zu', password: PASSWORD, role: 'all' });
+    await users.setRole($id, adminId, { blocked: true });
+    idp.claims = { sub: 's-zu', email: 'zu@example.org', email_verified: true };
+    expect(await problem(login().then(flow.signedIn))).toBe('konto_vorhanden');
+  });
+
   it('gibt mit einer Benutzergruppe mehr, sofort und nur so lange der Anbieter sie nennt', async () => {
     const ada = (await users.findUserByEmail('ada@example.org'))!.$id;
     await expect(groups.createGroup({ name: 'Chefs', role: 'all', claims: [{ provider, value: 'tech' }] }, session(), actor())).rejects.toThrow(/Passwort/);
@@ -286,9 +302,15 @@ suite('Anmeldung über einen Anbieter', () => {
     expect(other.requests).not.toContain('POST /token');
   });
 
+  it('sperrt nur, was gerade gemeint ist, auch wenn zwei zugleich ändern', async () => {
+    const { $id } = await users.createUser({ email: 'zwei@example.org', name: 'Zwei', password: PASSWORD, role: 'read' });
+    await Promise.all([users.setRole($id, adminId, { blocked: true }), users.setRole($id, adminId, { role: 'proxy' })]);
+    expect(await roles.ownRole($id)).toEqual({ role: 'proxy', blocked: true });
+  });
+
   it('lässt sich am Server abschalten, ohne die Oberfläche', async () => {
     const ada = (await users.findUserByEmail('ada@example.org'))!.$id;
-    await (await import('@/lib/auth/config')).auth().then((auth) => auth.api.signInExternal({ body: { userId: ada }, headers: new Headers() }));
+    await (await import('@/lib/auth/config')).auth().then((auth) => auth.api.signInExternal({ body: { userId: ada, fresh: false }, headers: new Headers() }));
     const { sql } = await import('@/lib/db/postgres-driver');
     const sessions = async () => (await sql()`select 1 from auth_sessions where user_id = ${ada}`).length;
     expect(await sessions()).toBe(1);

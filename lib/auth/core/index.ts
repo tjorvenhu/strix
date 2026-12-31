@@ -20,6 +20,7 @@ import { setSessionCookie } from 'better-auth/cookies';
 import { z } from 'zod';
 import { passkey } from '@better-auth/passkey';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
+import { externalToken } from '../external-session';
 import { authSchemaMap } from './schema';
 import { resetPasswordMail, type MailContent } from './mail';
 
@@ -149,16 +150,17 @@ function passkeyPlugin(options: AuthOptions, support: PasskeySupport) {
  * (`lib/auth/oidc`). Nur serverseitig aufrufbar, und einen HTTP-Handler hängt Strix nirgends ein.
  *
  * Sie gilt einen Tag und nicht eine Woche: wer beim Anbieter gesperrt wird, soll nicht so lange
- * weiterarbeiten. Beim Anbieter noch angemeldet, kostet die nächste Anmeldung einen Klick.
+ * weiterarbeiten. Beim Anbieter noch angemeldet, kostet die nächste Anmeldung einen Klick. Better-Auth
+ * verlängert sie trotzdem, sobald sein Cookie dafür fehlt. Das Ende prüft deshalb `lib/session.ts`.
  */
 function externalSignIn() {
   return {
     id: 'strix-external-sign-in',
     endpoints: {
-      signInExternal: createAuthEndpoint({ method: 'POST', body: z.object({ userId: z.string() }) }, async (ctx) => {
+      signInExternal: createAuthEndpoint({ method: 'POST', body: z.object({ userId: z.string(), fresh: z.boolean() }) }, async (ctx) => {
         const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
         if (!user) throw new APIError('UNAUTHORIZED');
-        const session = await ctx.context.internalAdapter.createSession(user.id, true);
+        const session = await ctx.context.internalAdapter.createSession(user.id, true, { token: externalToken(ctx.body.fresh) }, true);
         await setSessionCookie(ctx, { session, user }, true);
         return { token: session.token };
       }),

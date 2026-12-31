@@ -213,17 +213,20 @@ export function identityFrom(claims: Claims, groupsClaim: string): Identity {
   };
 }
 
+/** Ob die Adresse dieser Person gehört. Bei Entra vergibt sie das eigene Verzeichnis und sagt es nicht dazu. */
+export const ownsAddress = (kind: ProviderSettings['kind'], identity: Pick<Identity, 'emailVerified'>): boolean => identity.emailVerified || kind === 'entra';
+
 /**
  * Warum sich jemand nicht anmelden darf, `null`: er darf. Gilt bei jeder Anmeldung und nicht nur der
  * ersten: wer beim Anbieter aus der Gruppe fliegt, kommt beim nächsten Mal nicht mehr herein.
  *
  * Eine Mail-Domain zählt nur, wenn der Anbieter die Adresse bestätigt: wo sich jeder selbst anmelden
- * kann, trüge sonst jeder die passende ein. Bei Entra vergibt sie das eigene Verzeichnis.
+ * kann, trüge sonst jeder die passende ein.
  */
 export function refusedBy(provider: Pick<ProviderSettings, 'kind' | 'allowedDomains' | 'allowedGroups'>, identity: Identity): 'domain' | 'unverified' | 'group' | 'groups_unknown' | null {
   if (provider.allowedDomains.length > 0) {
     if (!provider.allowedDomains.includes(identity.email.split('@')[1] ?? '')) return 'domain';
-    if (!identity.emailVerified && provider.kind !== 'entra') return 'unverified';
+    if (!ownsAddress(provider.kind, identity)) return 'unverified';
   }
   if (provider.allowedGroups.length > 0) {
     if (identity.groups === null) return 'groups_unknown';
@@ -323,6 +326,7 @@ export const LOGIN_PROBLEMS = {
   gesperrt: msgid('Dieses Konto ist gesperrt.'),
   nur_websites: msgid('Dieses Konto ist nur für Websites da. Melden Sie sich direkt auf der Website an.'),
   ohne_adresse: msgid('Der Anbieter hat keine E-Mail-Adresse mitgeschickt. Ohne sie gibt es kein Konto.'),
+  unbestaetigt: msgid('Der Anbieter bestätigt Ihre E-Mail-Adresse nicht. Bestätigen Sie sie dort oder lassen Sie sich ein Konto anlegen.'),
   folgeknoten: msgid('Neue Konten entstehen am Hauptknoten. Melden Sie sich dort einmal an.'),
   schon_verbunden: msgid('Dieses Konto beim Anbieter ist schon mit einem anderen Benutzer verbunden.'),
 } as const;

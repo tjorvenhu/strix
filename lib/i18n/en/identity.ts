@@ -135,6 +135,7 @@ export const identity: Record<string, string> = {
   'Legt ein neues Konto an.': 'Creates a new account.',
   'Geht nicht: Das Konto zu dieser Adresse gibt es schon, und der Anbieter bestätigt sie nicht. Verbinden geht unter „Konto“.':
     'Not possible: the account with this address already exists, and the provider does not verify it. Connect it under “Account”.',
+  'Geht nicht: Neue Konten entstehen nur, wenn der Anbieter die E-Mail-Adresse bestätigt.': 'Not possible: new accounts are only created if the provider confirms the email address.',
   'Geht nicht: Es gibt noch kein Konto, und neue legt der Anbieter nicht an.': 'Not possible: there is no account yet, and the provider does not create new ones.',
   'Geht nicht: Die Mail-Domain ist nicht zugelassen.': 'Not possible: the mail domain is not allowed.',
   'Geht nicht: Der Anbieter bestätigt die Adresse nicht, und zugelassen sind nur bestimmte Mail-Domains.':
@@ -151,6 +152,10 @@ export const identity: Record<string, string> = {
   /* Konto und Anmeldung */
   'Mit {name} anmelden': 'Sign in with {name}',
   'Ihre Anmeldung darf dafür höchstens 15 Minuten her sein.': 'You must have signed in within the last 15 minutes for this.',
+  'Der Anbieter hat Sie ohne neue Eingabe angemeldet. Klicken Sie auf „Neu anmelden“ und weisen Sie sich dort noch einmal aus.':
+    'The provider signed you in without asking again. Click “Sign in again” and prove who you are there once more.',
+  'Der Anbieter bestätigt Ihre E-Mail-Adresse nicht. Bestätigen Sie sie dort oder lassen Sie sich ein Konto anlegen.':
+    'The provider does not confirm your email address. Confirm it there or have an account created for you.',
   'Ihre Anmeldung ist älter als 15 Minuten. Melden Sie sich dafür neu an.': 'You signed in more than 15 minutes ago. Sign in again for this.',
   'Das Konto ist verbunden. Sie können sich ab jetzt auch darüber anmelden.': 'The account is connected. From now on you can also sign in with it.',
   'Verbinden': 'Connect',

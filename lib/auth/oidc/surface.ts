@@ -8,6 +8,7 @@ import { getSettings } from '../../settings';
 import type { Settings } from '../../types';
 import { auth, sessionHeaders } from '../config';
 import { forwardAuthCookies } from '../passkeys';
+import { justSignedIn } from '../external-session';
 import { roleOf } from '../roles';
 import { recordLogin } from '../users';
 import { getSession } from '../../session';
@@ -69,7 +70,7 @@ async function openSession(request: Request, finished: Finished, ip: string): Pr
   if (role === 'blocked') throw new LoginRefused('gesperrt', `${user.email}, Konto gesperrt`);
   if (role === 'website') throw new LoginRefused('nur_websites', `${user.email}, Konto ist nur für Websites`);
 
-  const session = await (await auth()).api.signInExternal({ body: { userId: user.$id }, headers: await sessionHeaders(request), returnHeaders: true });
+  const session = await (await auth()).api.signInExternal({ body: { userId: user.$id, fresh: justSignedIn(finished.claims, finished.attempt.fresh === true) }, headers: await sessionHeaders(request), returnHeaders: true });
   // Den zweiten Faktor verlangt der Anbieter. Ein eigener in Strix gilt für die Anmeldung mit Passwort.
   await set2FACookie(user.$id, session.response.token);
   await recordLogin(user.$id);

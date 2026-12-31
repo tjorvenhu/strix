@@ -12,7 +12,7 @@ import { listGroups } from '../groups';
 import { findUserByEmail } from '../users';
 import { identityId } from './accounts';
 import type { Finished } from './flow';
-import { groupsOf, refusedBy, type Identity } from './rules';
+import { groupsOf, ownsAddress, refusedBy, type Identity } from './rules';
 
 export interface TrialResult {
   provider: string;
@@ -21,7 +21,7 @@ export interface TrialResult {
   claims: string[];
   refused: ReturnType<typeof refusedBy>;
   /** Was eine echte Anmeldung täte. */
-  outcome: 'known' | 'linked' | 'created' | 'conflict' | 'no_account';
+  outcome: 'known' | 'linked' | 'created' | 'conflict' | 'unverified' | 'no_account';
   /** Die Benutzergruppen, zu denen er dadurch gehörte. */
   groups: string[];
 }
@@ -46,7 +46,7 @@ export async function rememberTrial({ provider, identity, claims }: Finished, us
       identity,
       claims: Object.keys(claims).sort(),
       refused: refusedBy(provider, identity),
-      outcome: known ? 'known' : existing ? (identity.emailVerified ? 'linked' : 'conflict') : provider.autoCreate ? 'created' : 'no_account',
+      outcome: known ? 'known' : existing ? (identity.emailVerified ? 'linked' : 'conflict') : !provider.autoCreate ? 'no_account' : ownsAddress(provider.kind, identity) ? 'created' : 'unverified',
       groups: groups.map((group) => group.name),
     },
   });
