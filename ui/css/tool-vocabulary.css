@@ -909,9 +909,6 @@ button.kpi { display: flex; flex-direction: column; justify-content: flex-start;
 
 .form-simple .form-group { margin: 0; }
 
-.form-simple-other { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.8125rem; cursor: pointer; }
-
-.form-simple-other:hover { text-decoration: underline; }
 
 /* Das Domainfeld mit Vorschlägen: füllt die Zeile wie ein gewöhnliches Feld. */
 .strix-domain-input { flex: 1 1 auto; min-width: 0; }

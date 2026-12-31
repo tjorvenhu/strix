@@ -178,8 +178,6 @@ interface Props {
    * Anlegen ist die Auswahl davor der Weg.
    */
   onSwitchKind?: (kind: ServiceKind) => void;
-  /** Aus der kurzen Maske zur Auswahl der Art: Lastverteilung, Weiterleitung, TCP-Port. */
-  onOtherKind?: () => void;
   /** Der Bereich, mit dem ein neuer Eintrag startet — die Seite, von der aus
    *  der Dialog geöffnet wurde. */
   defaultScope: HaproxyScope;
@@ -214,7 +212,6 @@ export default function ServiceFormModal({
   template = null,
   kind: wantedKind = 'proxy',
   onSwitchKind,
-  onOtherKind,
   defaultScope,
   onClose,
   onStarted,
@@ -1218,7 +1215,7 @@ export default function ServiceFormModal({
             steht die Art des Eintrags da und nicht die eines Klicks. */}
         <div className="form-wizard-titles">
           <h2 className="modal-title">
-            {simple ? t('Ziel anlegen') : t(readOnly ? TARGET_KIND_LABELS[kind] : edit ? KIND_TITLES[kind].edit : KIND_TITLES[kind].create)}
+            {t(readOnly ? TARGET_KIND_LABELS[kind] : edit ? KIND_TITLES[kind].edit : KIND_TITLES[kind].create)}
             {edit && <span className="modal-subject">{edit.service.domains[0] ?? editingId}</span>}
             {template && <span className="modal-subject">{t('Kopie von {name}', { name: template.domains[0] ?? template.id })}</span>}
           </h2>
@@ -1279,11 +1276,6 @@ export default function ServiceFormModal({
                 )}
               </div>
               {domainNotes}
-              {onOtherKind && (
-                <button type="button" className="form-simple-other" onClick={onOtherKind} disabled={saving}>
-                  {t('Stattdessen Lastverteilung, Weiterleitung oder TCP-Port')}
-                </button>
-              )}
             </div>
           )}
 

@@ -62,9 +62,8 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
   /**
    * Welcher Dialog offen ist.
    *
-   * „Ziel anlegen“ öffnet gleich die kurze Maske für den Normalfall, eine Domain
-   * auf einen Dienst. Was für ein Ziel es sonst werden soll, fragt erst `kindDialog`,
-   * und dorthin führt ein Verweis in der Maske.
+   * „Ziel anlegen“ fragt zuerst, was für ein Ziel es werden soll (`kindDialog`), und
+   * öffnet danach das Formular dieser Art.
    *
    * `service` und `stream` sind getrennt und nicht ein Feld mit einem
    * Unterscheider: es sind zwei Formulare, und ein gemeinsamer Typ hieße, in
@@ -450,7 +449,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
           id: data.data.runId,
           label: t('TCP-Weiterleitung „{id}“ entfernen', { id: stream.id }),
           serviceId: stream.id,
-          title: t('Port {port}', { port: stream.port ?? '?' }),
+          title: stream.name || t('Port {port}', { port: stream.port ?? '?' }),
           isNew: false,
           kind: 'delete',
           phase: null,
@@ -503,8 +502,11 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
               });
               return;
             }
-            if (pick === 'stream') setStreamDialog({ edit: null });
-            else setDialog({ kind: pick, edit: null });
+            void withGroup((created) => {
+              if (created) setScope(created);
+              if (pick === 'stream') setStreamDialog({ edit: null });
+              else setDialog({ kind: pick, edit: null });
+            });
           }}
         />
       )}
@@ -519,10 +521,6 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
           edit={dialog.edit}
           template={dialog.template}
           kind={dialog.kind ?? undefined}
-          onOtherKind={() => {
-            setDialog(null);
-            setKindDialog(true);
-          }}
           onSwitchKind={(next) => setDialog((current) => current && { ...current, kind: next })}
           defaultScope={scope}
           onClose={() => setDialog(null)}
@@ -554,11 +552,10 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
     fresh,
     lockingId,
     preparing,
-    create: (name) =>
-      void withGroup((created) => {
-        setScope(name ?? created ?? '');
-        setDialog({ kind: 'proxy', edit: null });
-      }),
+    create: (name) => {
+      setScope(name ?? '');
+      setKindDialog(true);
+    },
     edit: (proxy, service) => setDialog({ kind: null, edit: { proxy, service } }),
     duplicate: (service) =>
       void withGroup((created) => {

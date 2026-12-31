@@ -284,7 +284,7 @@ Scheitert ein Schritt, bleibt das Konto bestehen. Sie können die Eingaben
 ändern und es erneut versuchen, oder später weitermachen: die Übersicht erinnert
 daran.
 
-**Danach:** „Ziel anlegen“ fragt nach zwei Dingen: der Domain und dem Dienst
+**Danach:** „Ziel anlegen“, „Reverse-Proxy“, und dann zwei Dinge: die Domain und der Dienst
 dahinter. Um Zertifikat und Konfiguration kümmert sich Strix.
 
 > [!TIP]

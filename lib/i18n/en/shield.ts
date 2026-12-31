@@ -169,7 +169,6 @@ export const shield: Dictionary = {
   'IP-Adresse oder Name des Dienstes, mit Port.': 'IP address or name of the service, with port.',
   'Das Ziel spricht HTTPS. Sein eigenes Zertifikat wird nicht geprüft.': 'The target speaks HTTPS. Its own certificate is not checked.',
   'Weitere Einstellungen': 'More settings',
-  'Stattdessen Lastverteilung, Weiterleitung oder TCP-Port': 'Load balancing, redirect or TCP port instead',
   'Eine Domain auf einen Dienst, mit Zertifikat. Passt fast immer.': 'One domain to one service, with a certificate. Fits almost always.',
   'Eine Domain auf mehrere Server, die sich die Arbeit teilen.': 'One domain to several servers that share the load.',
   'Wer die Domain aufruft, landet auf einer anderen Adresse.': 'Whoever opens the domain ends up at another address.',

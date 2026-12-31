@@ -281,7 +281,7 @@ When you then open Strix at its own address for the first time, a dialog offers 
 If a step fails, the account stays. You can change your input and try again,
 or continue later: the overview reminds you.
 
-**Afterwards:** "Create target" asks for two things: the domain and the service
+**Afterwards:** "Create target", "Reverse proxy", and then two things: the domain and the service
 behind it. Strix takes care of certificate and configuration.
 
 > [!TIP]
