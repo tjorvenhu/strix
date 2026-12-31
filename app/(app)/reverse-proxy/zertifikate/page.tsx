@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Link from '@/ui/tool/Link';
@@ -124,7 +125,9 @@ export default function ReverseProxyCertificatesPage() {
 function Certificates() {
   const { apiFetch, session } = useApp();
   const allowed = useAllowed();
-  const authoritiesVisible = session.features?.authorities === true;
+  // Ohne Enterprise-Modus steht der Reiter nicht da. Wer aus einem Ziel hierher geschickt wird, braucht ihn trotzdem.
+  const [asked] = useState(useSearchParams().get('bereich') === 'zertifizierungsstellen');
+  const authoritiesVisible = asked || session.features?.authorities === true;
   const areas = AREAS.filter(
     (entry) => (entry.key !== 'zertifizierungsstellen' || authoritiesVisible) && (entry.key !== 'ausstellung' || allowed('GET /api/settings'))
   );
