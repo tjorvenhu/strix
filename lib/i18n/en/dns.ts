@@ -173,6 +173,8 @@ export const dns: Dictionary = {
   "Geheimnis der Authenticator-App": "Authenticator app secret",
   "Nur mit zweitem Faktor: der Text, den INWX beim Einrichten neben dem QR-Code zeigt.":
     "Only with a second factor: the text INWX shows next to the QR code during setup.",
+  "Das ist nicht das Geheimnis der Authenticator-App. Es besteht aus den Buchstaben A bis Z und den Ziffern 2 bis 7, ohne Leerzeichen. Tragen Sie den Text ein, den INWX beim Einrichten neben dem QR-Code zeigt, nicht den sechsstelligen Code.":
+    "This is not the secret of the authenticator app. It consists of the letters A to Z and the digits 2 to 7, without spaces. Enter the text INWX shows next to the QR code during setup, not the six-digit code.",
   "Unter Token Management. Er braucht Schreibrecht auf die Domain, sonst keine Rechte.":
     "Under Token Management. It needs write access to the domain and no other rights.",
   "Region des Kontos": "Account region",

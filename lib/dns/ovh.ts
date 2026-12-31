@@ -6,8 +6,8 @@
  *
  * Jede Anfrage trägt den Schlüssel der Anwendung und den des Kontos und ist mit dem Geheimnis
  * unterschrieben, samt Uhrzeit. Geht die Uhr hier anders als dort, lehnt OVH ab: deshalb fragt
- * Strix einmal, wie spät es bei OVH ist, und rechnet den Abstand ein. Europa, Kanada und USA sind
- * getrennt, ein Schlüssel gilt nur in seiner Region.
+ * Strix einmal je Stunde, wie spät es bei OVH ist, und rechnet den Abstand ein. Europa, Kanada
+ * und USA sind getrennt, ein Schlüssel gilt nur in seiner Region.
  *
  * ── Ein Schlüssel darf nur, was man ihm erlaubt hat ──
  *
@@ -37,19 +37,28 @@ export const OVH_ENDPOINTS = {
   'ovh-us': 'https://api.us.ovhcloud.com/1.0',
 } as const;
 
-const clockOffsets = new Map<string, number>();
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** So lange gilt ein Abstand der Uhren: die eigene kann inzwischen gestellt worden sein. */
+const CLOCK_MS = 60 * 60_000;
+const clockOffsets = new Map<string, { offset: number; until: number }>();
 
 /** Wie weit die Uhr dieser Region vor der eigenen geht, in Sekunden. */
 async function clockOffset(base: string): Promise<number> {
   const known = clockOffsets.get(base);
-  if (known !== undefined) return known;
+  if (known && known.until > Date.now()) return known.offset;
   const { json } = await callProvider(LABEL, `${base}/auth/time`);
-  const offset = typeof json === 'number' ? json - Math.floor(Date.now() / 1000) : 0;
-  clockOffsets.set(base, offset);
+  // Keine Uhrzeit: mit der eigenen versuchen und beim nächsten Mal wieder fragen.
+  if (typeof json !== 'number') return 0;
+  const offset = json - Math.floor(Date.now() / 1000);
+  clockOffsets.set(base, { offset, until: Date.now() + CLOCK_MS });
   return offset;
 }
 
-async function call<T>(token: string, method: string, path: string, body?: unknown): Promise<T> {
+/** So lehnt OVH eine Unterschrift ab, auch wenn nur die Uhrzeit darin nicht stimmt. */
+const SIGNATURE_ERRORS = ['INVALID_SIGNATURE', 'QUERY_TIME_OUT'];
+
+async function call<T>(token: string, method: string, path: string, body?: unknown, again = false): Promise<T> {
   const fields = readFields(token, LABEL, ['OVH_AK', 'OVH_AS', 'OVH_CK']);
   const base = OVH_ENDPOINTS[(fields.OVH_END_POINT || 'ovh-eu') as keyof typeof OVH_ENDPOINTS] ?? OVH_ENDPOINTS['ovh-eu'];
   const url = `${base}${path}`;
@@ -70,6 +79,10 @@ async function call<T>(token: string, method: string, path: string, body?: unkno
   });
   if (answer.status >= 400) {
     const error = answer.json as { errorCode?: string; message?: string } | null;
+    if (!again && SIGNATURE_ERRORS.includes(error?.errorCode ?? '')) {
+      clockOffsets.delete(base);
+      return call(token, method, path, body, true);
+    }
     // Ein unbekannter oder abgelaufener Schlüssel kommt hier als 403, wie ein fehlendes Recht.
     if (error?.errorCode === 'INVALID_CREDENTIAL' || error?.errorCode === 'NOT_CREDENTIAL' || error?.errorCode === 'INVALID_KEY') {
       throw credentialsRejected(LABEL);
@@ -133,7 +146,31 @@ const values = (input: RecordWrite, zone: ZoneRef) => ({
   ttl: input.ttl ?? 0,
 });
 
-const refresh = (token: string, zone: ZoneRef) => call(token, 'POST', `${zonePath(zone)}/refresh`);
+const REFRESH_DELAYS_MS = [1_000, 3_000];
+
+/** Ohne `refresh` steht die Änderung nur in der Verwaltung, und kein Nameserver zeigt sie. */
+async function refresh(token: string, zone: ZoneRef): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await call(token, 'POST', `${zonePath(zone)}/refresh`);
+      return;
+    } catch (err) {
+      if (notHere(err) || attempt >= REFRESH_DELAYS_MS.length) throw err;
+      await pause(REFRESH_DELAYS_MS[attempt]);
+    }
+  }
+}
+
+interface Credential {
+  status?: string;
+  rules?: { method: string; path: string }[];
+}
+
+const missingRight = (method: string, path: string) =>
+  new ApiError(
+    msg('Dem OVH-Schlüssel fehlt ein Recht: {method} auf {path}. Legen Sie ihn mit diesem Recht neu an.', { method, path }),
+    403
+  );
 
 /** So viele Einträge auf einmal: OVH nennt zu einer Zone nur Kennungen, jeder ist eine eigene Anfrage. */
 const PARALLEL = 10;
@@ -142,8 +179,22 @@ export const ovh: DnsProvider = {
   id: 'ovh',
   listZones,
 
+  /** Die Liste der Zonen taugt dafür nicht: ein Schlüssel für eine einzige Zone darf sie nicht sehen. */
+  async probe(token) {
+    const credential = await call<Credential>(token, 'GET', '/auth/currentCredential').catch((err: unknown) => {
+      // Abgelehnt ist nur diese Auskunft, der Schlüssel selbst gilt.
+      if (notHere(err)) return null;
+      throw err;
+    });
+    if (credential?.status && credential.status !== 'validated') throw credentialsRejected(LABEL);
+    const zones = '/domain/zone/';
+    const writes = ({ method, path }: { method: string; path: string }) =>
+      method === 'POST' && (path.startsWith(zones) || (path.includes('*') && zones.startsWith(path.split('*')[0])));
+    if (credential?.rules && !credential.rules.some(writes)) throw missingRight('POST', `${zones}*`);
+  },
+
   async assertWritable(token, zone) {
-    const credential = await call<{ rules?: { method: string; path: string }[] }>(token, 'GET', '/auth/currentCredential').catch(() => null);
+    const credential = await call<Credential>(token, 'GET', '/auth/currentCredential').catch(() => null);
     // Ohne Auskunft entscheidet der erste Eintrag.
     if (!credential?.rules) return;
     const needed = [
@@ -152,15 +203,7 @@ export const ovh: DnsProvider = {
       ['POST', `${zonePath(zone)}/refresh`],
     ];
     const missing = needed.find(([method, path]) => !granted(credential.rules!, method, path));
-    if (missing) {
-      throw new ApiError(
-        msg('Dem OVH-Schlüssel fehlt ein Recht: {method} auf {path}. Legen Sie ihn mit diesem Recht neu an.', {
-          method: missing[0],
-          path: missing[1].replace(/\/1$/, '/*'),
-        }),
-        403
-      );
-    }
+    if (missing) throw missingRight(missing[0], missing[1].replace(/\/1$/, '/*'));
   },
 
   async listRecords(token, zone, names) {
@@ -178,7 +221,11 @@ export const ovh: DnsProvider = {
 
   async createRecord(token, zone, input) {
     const created = await call<RawRecord>(token, 'POST', `${zonePath(zone)}/record`, { fieldType: input.type, ...values(input, zone) });
-    await refresh(token, zone);
+    await refresh(token, zone).catch(async (err: unknown) => {
+      // Sonst gälte er beim nächsten Versuch als vorhanden, und kein Nameserver zeigte ihn.
+      await call(token, 'DELETE', `${zonePath(zone)}/record/${created.id}`).catch(() => null);
+      throw err;
+    });
     return toRecord(created, zone);
   },
 

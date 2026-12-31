@@ -8,10 +8,11 @@ import { probeProxy, readCertificateInventory, uploadCertificate } from '@/lib/h
 import { removeCertificate } from '@/lib/haproxy/certificate-actions';
 import { certificateKeepers, certificateUse, pemFileName, type AcmeCertificate } from '@/lib/haproxy/certs';
 import { inspectUpload, isPemFileName, servedFiles, type UploadedCertificate } from '@/lib/haproxy/cert-upload';
+import { openHooks, planChallenge } from '@/lib/haproxy/challenge';
 import { scopeSlug, type HaproxyService } from '@/lib/haproxy/config';
 import { surfaceTarget } from '@/lib/haproxy/protected';
 import { localServer } from '@/lib/helpers';
-import { getSettings } from '@/lib/settings';
+import { challengeFor, getSettings } from '@/lib/settings';
 import type { CertificateSource } from '@/lib/types';
 
 /**
@@ -58,6 +59,8 @@ interface CertificateRow extends AcmeCertificate {
   /** Die Dienste, die es halten (`certificateKeepers`): `usedBy` und dazu,
    *  wessen Domain es abdeckt. Leer heißt, es lässt sich löschen. */
   keptBy: string[];
+  /** Die DNS-Anbieter, die für einen neuen Antrag in Frage kommen (`openHooks`). */
+  dnsHooks: string[];
 }
 
 interface UploadedRow extends UploadedCertificate {
@@ -71,7 +74,6 @@ interface ProxyCertificates {
   /** Ohne den Zertifikatsordner gibt es keine Liste, und die leere Liste hieße sonst „keine
    *  Zertifikate" statt „nicht gefragt". */
   acmeReady: boolean;
-  dnsHooks: string[];
   /** `upload`: Strix beantragt nie selbst. */
   source: CertificateSource;
   certificates: CertificateRow[];
@@ -104,7 +106,8 @@ export async function GET(request: Request) {
   try {
     await requireSession(request);
     const { t } = await getT();
-    const { certificateSource, publicUrl } = await getSettings();
+    const settings = await getSettings();
+    const { certificateSource, publicUrl } = settings;
     const server = localServer();
     const base = { $id: server.$id, name: server.name, host: server.host, source: certificateSource };
 
@@ -118,7 +121,6 @@ export async function GET(request: Request) {
       row = {
         ...base,
         acmeReady: probe.acmeReady,
-        dnsHooks: probe.dnsHooks,
         certificates: acme.map((cert) => {
           const file = pemFileName(cert.mainDomain);
           const deployed =
@@ -130,6 +132,7 @@ export async function GET(request: Request) {
             deployed,
             usedBy: deployed === false ? [] : usersOf(file),
             keptBy: certificateKeepers(cert, files, probe.services).map((service) => service.id),
+            dnsHooks: openHooks(planChallenge(cert.domains, challengeFor(settings, null), probe.dnsHooks, probe.delegated)),
           };
         }),
         uploaded: inventory.uploaded.map((cert) => ({ ...cert, usedBy: usersOf(cert.file) })),
@@ -139,7 +142,6 @@ export async function GET(request: Request) {
       row = {
         ...base,
         acmeReady: false,
-        dnsHooks: [],
         certificates: [],
         uploaded: [],
         error: err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.'),

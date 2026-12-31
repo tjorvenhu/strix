@@ -323,7 +323,8 @@ nichts: erst der CNAME, den ein Mensch beim Anbieter anlegt, gibt ihr eine Domai
   einem Modell mit englischen Werkzeugbeschreibungen deutsche Fehler.
 - **`get_run` wartet höchstens 50 Sekunden** (`waitSeconds`). Das liegt unter
   dem üblichen Timeout eines Werkzeugaufrufs in den Clients. Ein ganzer Lauf
-  mit Zertifikat dauert bis zu fünf Minuten; das Modell fragt dann mehrmals.
+  mit Zertifikat dauert meist unter fünf, bei einem langsamen DNS-Anbieter bis
+  zu 20 Minuten; das Modell fragt dann mehrmals.
 
 ### Die Schemas
 

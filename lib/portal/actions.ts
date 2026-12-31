@@ -5,6 +5,7 @@ import { logAudit } from '../audit';
 import { localServer } from '../helpers';
 import { createServiceRun, deleteServiceRun, updateServiceRun, type ServiceRunStarted } from '../haproxy/api-actions';
 import { scopeSlug, type HaproxyService } from '../haproxy/config';
+import { CERTIFICATE_RUN_MS } from '../dns/records';
 import { familyHosts } from '../haproxy/portal';
 import { probeProxy, type ProxyProbe } from '../haproxy/provision';
 import { waitForRun, type HaproxyActor } from '../haproxy/runner';
@@ -16,9 +17,6 @@ import type { PortalGrant } from '../types';
 import { activeAddresses, endGrant, listGrants } from './grants';
 import { ensurePortalRecords, readPortalNames, removePortalRecords, type PortalNames } from './names';
 import { syncPortal } from './sync';
-
-/** So lange darf das Zertifikat brauchen, bis Strix danach die Namen für IPv4 und IPv6 einrichtet. */
-const RUN_MS = 10 * 60_000;
 
 export interface PortalEntryView {
   id: string;
@@ -120,7 +118,7 @@ async function setMinutes(minutes: unknown, actor: HaproxyActor): Promise<void> 
 
 /** Wenn die Seite steht: die Namen für IPv4 und IPv6. Scheitert das, läuft das Portal mit einer Adresse, und die Seite in Strix sagt es. */
 function extendWhenDone(runId: string, actor: HaproxyActor): void {
-  void waitForRun(runId, RUN_MS)
+  void waitForRun(runId, CERTIFICATE_RUN_MS)
     .then(async (run) => {
       if (run.status !== 'success') return;
       const names = await portalNames();
@@ -154,7 +152,7 @@ export async function updatePortal(body: Record<string, unknown>, actor: Haproxy
   if (Object.keys(change).length === 0) return { runId: null };
   const { runId } = await updateServiceRun(page.id, change, actor);
   if (moves) {
-    void waitForRun(runId, RUN_MS).then((run) => (run.status === 'success' ? removePortalRecords(page.domains) : undefined)).catch(() => undefined);
+    void waitForRun(runId, CERTIFICATE_RUN_MS).then((run) => (run.status === 'success' ? removePortalRecords(page.domains) : undefined)).catch(() => undefined);
     extendWhenDone(runId, actor);
   }
   return { runId };
@@ -175,7 +173,7 @@ export async function extendPortal(actor: HaproxyActor): Promise<{ runId: string
 export async function removePortal(actor: HaproxyActor): Promise<ServiceRunStarted> {
   const page = await requirePage();
   const started = await deleteServiceRun(page.id, { removeDns: true }, actor);
-  void waitForRun(started.runId, RUN_MS)
+  void waitForRun(started.runId, CERTIFICATE_RUN_MS)
     .then((run) => (run.status === 'success' ? removePortalRecords(page.domains) : undefined))
     .catch((err: unknown) => console.error('[portal] DNS-Einträge nicht entfernt:', err instanceof Error ? err.message : err));
   return started;

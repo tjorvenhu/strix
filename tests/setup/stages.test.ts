@@ -8,6 +8,9 @@ vi.mock('@/lib/haproxy/runner', () => ({
 }));
 
 import { HaproxyConfigError } from '@/lib/haproxy/config';
+import { DNS_PROVIDER_IDS } from '@/lib/dns/zones';
+import { visibleLimit } from '@/lib/dns/records';
+import { waitForRun } from '@/lib/haproxy/runner';
 import { finished, prechecked, runStages } from '@/lib/setup/stages';
 import type { HaproxyRun, SetupStage } from '@/lib/types';
 
@@ -58,7 +61,14 @@ describe('finished', () => {
   it('wirft mit dem Grund des Laufs', async () => {
     await expect(finished(runs.gut as HaproxyRun, { attachRun })).resolves.toBeUndefined();
     await expect(finished(runs.schlecht as HaproxyRun, { attachRun })).rejects.toThrow('Prüfen: unknown keyword');
-    await expect(finished(runs.offen as HaproxyRun, { attachRun })).rejects.toThrow(/nach acht Minuten/);
+    await expect(finished(runs.offen as HaproxyRun, { attachRun })).rejects.toThrow(/nach zwanzig Minuten/);
+  });
+
+  it('wartet länger, als der langsamste DNS-Anbieter für den TXT-Eintrag brauchen darf', async () => {
+    await finished(runs.gut as HaproxyRun, { attachRun });
+    const waited = vi.mocked(waitForRun).mock.lastCall![1];
+    expect(waited).toBe(20 * 60_000);
+    for (const id of DNS_PROVIDER_IDS) expect(waited, id).toBeGreaterThan(visibleLimit(id) + 4 * 60_000);
   });
 });
 

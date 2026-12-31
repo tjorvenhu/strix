@@ -8,15 +8,13 @@ import { ApiError } from '../api';
 import { localServer } from '../helpers';
 import { uploadedCoverage } from '../haproxy/cert-upload';
 import { findCertificateFor } from '../haproxy/certs';
+import { CERTIFICATE_RUN_MS } from '../dns/records';
 import type { ChallengeChoice } from '../haproxy/challenge';
 import { HaproxyConfigError } from '../haproxy/config';
 import { precheckCertificate, readCertificateInventory } from '../haproxy/provision';
 import { parseSteps, startHaproxyRun, waitForRun, type HaproxyActor } from '../haproxy/runner';
 import { msg, msgid } from '../i18n/translate';
 import type { HaproxyRun, SetupStageStatus } from '../types';
-
-/** Ein Zertifikat darf fünf Minuten brauchen, dazu Prüfung und Neuladen. */
-const RUN_TIMEOUT_MS = 8 * 60_000;
 
 export interface RunContext {
   challenge: ChallengeChoice;
@@ -34,7 +32,7 @@ export interface RunContext {
  */
 function failureOf(run: HaproxyRun): string {
   if (run.status === 'running') {
-    return msgid('Der Vorgang lief nach acht Minuten noch. Sein Ergebnis steht im Protokoll des Reverse-Proxys.');
+    return msgid('Der Vorgang lief nach zwanzig Minuten noch. Sein Ergebnis steht im Protokoll des Reverse-Proxys.');
   }
   if (run.error) return run.error;
   const failed = parseSteps(run.steps).find((step) => !step.ok);
@@ -44,7 +42,7 @@ function failureOf(run: HaproxyRun): string {
 /** Warten, bis der Lauf fertig ist. Wirft mit seinem Grund, wenn er scheitert. */
 export async function finished(run: HaproxyRun, context: Pick<RunContext, 'attachRun'>): Promise<void> {
   await context.attachRun(run.$id);
-  const done = await waitForRun(run.$id, RUN_TIMEOUT_MS);
+  const done = await waitForRun(run.$id, CERTIFICATE_RUN_MS);
   if (done.status !== 'success') throw new ApiError(failureOf(done));
 }
 

@@ -64,7 +64,8 @@ export type ChallengePlan =
   | { method: 'http' }
   /** `wait`: feste Wartezeit in Sekunden statt der öffentlichen Prüfung, sonst `null`. */
   | { method: 'dns'; hook: string; wait: number | null }
-  | { method: 'unavailable'; message: Message };
+  /** `choices`: es fehlt nur die Wahl zwischen diesen Anbietern. */
+  | { method: 'unavailable'; message: Message; choices?: string[] };
 
 /** Zwischen dem TXT-Eintrag und der Frage an die Zertifizierungsstelle. */
 export const DEFAULT_DNS_WAIT = 30;
@@ -180,6 +181,7 @@ export function planChallenge(
 
   return {
     method: 'unavailable',
+    choices: dnsHooks,
     message: msg(
       wildcard
         ? 'Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt. Eingerichtet: {hooks}.'
@@ -187,4 +189,13 @@ export function planChallenge(
       { hooks: dnsHooks.map(hookLabel).join(', ') }
     ),
   };
+}
+
+/**
+ * Die DNS-Anbieter, die ein Plan ohne genannten Anbieter offenlässt, für die Oberfläche: bei
+ * einem gilt er ohne Wahl, bei mehreren muss jemand wählen.
+ */
+export function openHooks(plan: ChallengePlan): string[] {
+  if (plan.method === 'dns') return [plan.hook];
+  return plan.method === 'unavailable' ? (plan.choices ?? []) : [];
 }

@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, CircleDashed, Database, Info, Loader2 } from 
 import { useApp } from '@/components/AppShell';
 import Select from '@/components/Select';
 import { certCovers } from '@/lib/haproxy/certs';
-import { needsDnsChallenge } from '@/lib/haproxy/challenge';
+import { needsDnsChallenge, openHooks, planChallenge } from '@/lib/haproxy/challenge';
 import { isWildcardDomain } from '@/lib/haproxy/config';
 import { hookLabel } from '@/lib/haproxy/dns-credentials';
 import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
@@ -76,10 +76,10 @@ export function useDomainSetup({
    * Der Hook wird verlangt, sobald das Zertifikat über DNS-01 ausgestellt wird
    * und eines fällig wäre — beim Anlegen immer, beim Bearbeiten nur bei
    * geänderten Domains. DNS-01 ist es bei einer Wildcard und bei jeder Domain
-   * einer internen Installation (`needsDnsChallenge`, dieselbe Regel wie in der
-   * Route). Die Liste kommt vom Server: es sind die Anbieter mit hinterlegtem Zugang. */
+   * einer internen Installation. Ob es dabei etwas zu wählen gibt, sagt
+   * `planChallenge`, dieselbe Regel wie in der Route: hat jede Domain einen
+   * CNAME-Weg, gilt er von selbst, und zur Wahl steht er nie. */
   const hasWildcard = domains.some(isWildcardDomain);
-  const dnsHooks = selectedProxy?.dnsHooks ?? [];
   const certificateDue = domains.length > 0 && changed;
   /**
    * Liegt schon ein gültiges Zertifikat für alle Domains da (eine Wildcard von
@@ -94,11 +94,18 @@ export function useDomainSetup({
   const uploadOnly = selectedProxy?.certificateSource === 'upload';
   /** „Nur hochladen" und nichts da: erst hochladen, dann anlegen. */
   const uploadMissing = uploadOnly && certificateDue && !certificatePresent;
-  const dnsHookNeeded =
-    !uploadOnly &&
-    !certificatePresent &&
-    needsDnsChallenge(domains, selectedProxy?.exposure ?? 'public', selectedProxy?.httpChallenge ?? false) &&
-    changed;
+  const exposure = selectedProxy?.exposure ?? 'public';
+  const httpReachable = selectedProxy?.httpChallenge ?? false;
+  const overDns = needsDnsChallenge(domains, exposure, httpReachable);
+  const dnsHookNeeded = !uploadOnly && !certificatePresent && certificateDue && overDns;
+  const plan = planChallenge(
+    domains,
+    // Der ACME-Server ist für die Regel unerheblich.
+    { exposure, httpReachable, source: 'acme', acmeServer: '', dnsHook: null },
+    selectedProxy?.dnsHooks ?? [],
+    selectedProxy?.delegated ?? []
+  );
+  const dnsHooks = openHooks(plan);
   const dnsHookMissing = dnsHookNeeded && dnsHooks.length === 0;
   /**
    * Ohne Wildcard steht die Auswahl nur da, wenn es etwas zu wählen gibt: in
@@ -108,14 +115,15 @@ export function useDomainSetup({
   const dnsHookSelectShown = dnsHookNeeded && !dnsHookMissing && (hasWildcard || dnsHooks.length > 1);
 
   /**
-   * Gibt es genau einen eingerichteten Hook, ist er gewählt.
+   * Kommt genau ein Hook in Frage, ist er gewählt. Eine Wahl von vorhin gilt
+   * nur, solange sie noch zur Auswahl steht.
    *
    * Abgeleitet und nicht in den Zustand geschrieben: die Liste kommt mit der
    * Antwort der Route, und ein Wert, den ein Effekt nachziehen müsste, wäre
    * genau einen Render lang veraltet. Wer aus mehreren wählt, überschreibt das
    * mit `dnsHook`.
    */
-  const effectiveDnsHook = dnsHook || (dnsHooks.length === 1 ? dnsHooks[0] : '');
+  const effectiveDnsHook = dnsHooks.length === 1 ? dnsHooks[0] : dnsHooks.includes(dnsHook) ? dnsHook : '';
 
   /** „Bitte wählen" gibt es nur, wenn es etwas zu wählen gibt. Bei genau einem
    *  Hook wäre es ein zweiter Eintrag, dessen einzige Wirkung ein Fehler beim
@@ -274,6 +282,8 @@ export function useDomainSetup({
     ? [] // Die Antwort gehört noch zur vorigen Eingabe.
     : dnsRows.filter((m) => m.plan && !m.existing && !m.error && dnsChosen(m)).map((m) => m.domain);
 
+  /** Was fehlt, im Satz der Route. */
+  const missingAccess = plan.method === 'unavailable' ? t(plan.message) : null;
   // Dieselbe Bedingung, die `assertIssuable` auf dem Server prüft. Hier vorweg, damit die Eingabe
   // nicht für eine Meldung weggeworfen wird, die ein Feld daneben beantwortet.
   const problem = uploadMissing
@@ -282,11 +292,7 @@ export function useDomainSetup({
       ? null
       : dnsHooks.length > 0
         ? t('Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt.')
-        : t(
-            hasWildcard
-              ? 'Für eine Wildcard-Domain braucht Strix Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.'
-              : 'In dieser internen Installation braucht jedes Zertifikat Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.'
-          );
+        : missingAccess;
 
   const notes = (
     <>
@@ -300,7 +306,7 @@ export function useDomainSetup({
             </span>
           </div>
         )}
-        {certificateDue && certificatePresent && (uploadOnly || needsDnsChallenge(domains, selectedProxy?.exposure ?? 'public', selectedProxy?.httpChallenge ?? false)) && (
+        {certificateDue && certificatePresent && (uploadOnly || overDns) && (
           <p className="form-hint">{t('Ein Zertifikat für diese Domains liegt vor. Es wird keins beantragt.')}</p>
         )}
 
@@ -313,14 +319,7 @@ export function useDomainSetup({
               {t(hasWildcard ? 'DNS-Anbieter für die Wildcard' : 'Zertifikat über DNS')}
             </label>
             {dnsHookMissing ? (
-              <div className="alert alert-warning">
-                {t(
-                  hasWildcard
-                    ? 'Eine Wildcard geht nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.'
-                    : 'Intern geht es nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.'
-                )}{' '}
-                {t('Den Zugang hinterlegen Sie einmal unter Zertifikate, Ausstellung. Er gilt auch für jede Erneuerung.')}
-              </div>
+              <div className="alert alert-warning">{missingAccess}</div>
             ) : (
               <>
                 {dnsHookSelectShown && (

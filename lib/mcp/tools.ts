@@ -167,7 +167,7 @@ const POLL_MS = 2000;
 
 /** Hinweis an das Modell nach einem gestarteten Lauf. */
 const NEXT_STEP =
-  'The change runs in the background (DNS, certificate, haproxy -c, reload) and can take up to 5 minutes. ' +
+  'The change runs in the background (DNS, certificate, haproxy -c, reload) and can take up to 20 minutes with a slow DNS provider. ' +
   'Call get_run with this runId and waitSeconds=50, repeatedly, until status is no longer "running". ' +
   'status "error" does not mean nothing happened: read steps.';
 
@@ -1066,7 +1066,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Status of a background run started by a write tool: status (running, success, warning, error, cancelled), phase, steps and a text log. ' +
       `With waitSeconds (max ${MAX_WAIT_SECONDS}) the call waits until the run is finished or the time is up, so call it with ` +
-      `waitSeconds=${MAX_WAIT_SECONDS} until status is not "running"; a certificate can take up to 5 minutes. ` +
+      `waitSeconds=${MAX_WAIT_SECONDS} until status is not "running"; a certificate can take up to 20 minutes with a slow DNS provider. ` +
       'status "error" does not mean nothing happened: a DNS record or certificate may already exist, the steps say what got through. Nothing is rolled back.',
     input: {
       runId: z.string().describe('runId returned by a write tool.'),
@@ -1612,7 +1612,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Requests a certificate again that Strix knows but that was never issued (createdAt null in list_certificates), ' +
       'typically a wildcard whose DNS challenge failed during setup. Only with its own domains; issued certificates are renewed by Strix itself (409). ' +
-      'Returns { runId }; poll get_run, issuing can take up to 5 minutes.',
+      'Returns { runId }; poll get_run, issuing can take up to 20 minutes with a slow DNS provider.',
     input: {
       mainDomain: z.string().describe('Main domain of the pending request.'),
       dnsHook: z.string().optional().describe('DNS provider (from get_proxy dnsHooks). Only needed when more than one is set up.'),

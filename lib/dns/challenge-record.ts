@@ -5,7 +5,7 @@
  */
 
 import type { DnsProvider, ZoneRef } from './provider';
-import { PROVIDER_RULES, type DnsRecord } from './records';
+import { PROVIDER_RULES, visibleLimit, type DnsRecord } from './records';
 import { normalizeDomain } from './zones';
 
 export interface ChallengeRoute {
@@ -15,6 +15,8 @@ export interface ChallengeRoute {
   zone: string | null;
   /** Ein Nameserver, den man selbst betreibt: gewartet wird die eingestellte Zeit, statt nachzusehen. */
   ownServer: boolean;
+  /** So lange darf es dauern, bis alle Nameserver der Zone ihn zeigen (`PROVIDER_RULES`). */
+  visibleLimitMs: number;
   /** Setzt den Eintrag. Zurück kommt, wie er wieder weggeht. */
   place(value: string): Promise<() => Promise<void>>;
 }
@@ -31,6 +33,7 @@ export function providerRoute(input: {
     name,
     zone: zone.name,
     ownServer,
+    visibleLimitMs: visibleLimit(provider.id),
     async place(value) {
       const record = await provider
         .createRecord(token, zone, { type: 'TXT', name, content: value, ttl: PROVIDER_RULES[provider.id].defaultTtl })

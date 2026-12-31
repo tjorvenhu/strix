@@ -70,6 +70,8 @@ export interface DnsCredentialField {
   options?: readonly string[];
   /** Was gilt, wenn das Feld leer bleibt. */
   placeholder?: string;
+  /** Was nur an diesem Feld zu prüfen ist, vor der Prüfung aller. Bekommt keinen leeren Wert. */
+  check?: (value: string) => Message | null;
 }
 
 /** Eine Datei neben `account.conf`. `content: null` heißt: sie soll nicht (mehr) daliegen. */
@@ -283,6 +285,13 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
         label: msgid('Geheimnis der Authenticator-App'),
         required: false,
         hint: msgid('Nur mit zweitem Faktor: der Text, den INWX beim Einrichten neben dem QR-Code zeigt.'),
+        // Der sechsstellige Code der App landet hier leicht statt des Geheimnisses.
+        check: (value) =>
+          /^[A-Z2-7]{8,}=*$/i.test(value)
+            ? null
+            : msg(
+                'Das ist nicht das Geheimnis der Authenticator-App. Es besteht aus den Buchstaben A bis Z und den Ziffern 2 bis 7, ohne Leerzeichen. Tragen Sie den Text ein, den INWX beim Einrichten neben dem QR-Code zeigt, nicht den sechsstelligen Code.'
+              ),
       },
     ],
     // Von acme.sh.
@@ -605,12 +614,15 @@ export function validateDnsCredentials(input: DnsCredentialInput): Message | nul
   if (!provider) return msg('Unbekannter DNS-Anbieter.');
 
   for (const [name, value] of Object.entries(input.values)) {
-    if (!provider.fields.some((field) => field.name === name)) {
+    const field = provider.fields.find((entry) => entry.name === name);
+    if (!field) {
       return msg('Das Feld {name} gehört nicht zu {provider}.', { name, provider: provider.label });
     }
     // Ein Anbieter mit eigener Prüfung kennt je Feld seine Regel (unten).
     if (!value || provider.validate) continue;
-    const password = provider.fields.some((field) => field.name === name && field.kind === 'password');
+    const invalid = field.check?.(value);
+    if (invalid) return invalid;
+    const password = field.kind === 'password';
     if (password && !PASSWORD_VALUE.test(value)) {
       return msg(
         'Das Passwort enthält ein Zeichen, das hier nicht geht. Erlaubt sind Buchstaben, Ziffern und Sonderzeichen ohne Leerzeichen, Apostroph, Backslash und Umlaute.'

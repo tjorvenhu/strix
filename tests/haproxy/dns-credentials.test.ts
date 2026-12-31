@@ -202,6 +202,15 @@ describe('validateDnsCredentials', () => {
     expect(validateDnsCredentials({ hook: 'dns_erfunden', values: {}, remove: false })).not.toBeNull();
     expect(findDnsProvider('dns_erfunden')).toBeNull();
   });
+
+  it('erkennt am Geheimnis von INWX, was keins ist', () => {
+    const check = (secret: string) =>
+      validateDnsCredentials({ hook: 'dns_inwx', values: { INWX_User: 'strix', INWX_Password: 'pw', INWX_Shared_Secret: secret }, remove: false });
+    for (const good of ['', 'JBSWY3DPEHPK3PXP', 'jbswy3dpehpk3pxp====']) expect(check(good), good).toBeNull();
+    for (const bad of ['234567', 'JBSW Y3DP EHPK 3PXP', 'JBSWY3DPEHPK3PX1', 'JBSWY3DP-EHPK3PXP']) {
+      expect(check(bad)?.text, bad).toContain('nicht das Geheimnis der Authenticator-App');
+    }
+  });
 });
 
 describe('credentialLines', () => {

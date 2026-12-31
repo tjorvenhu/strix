@@ -107,6 +107,19 @@ describe('Amazon Route 53', () => {
     expect(records.map(({ content, ttl }) => [content, ttl])).toEqual([['v=spf1 <a> & "b"', 60], ['zwei', 60]]);
   });
 
+  it('wartet auf die Nameserver nur, wenn ein Wert dazukommt', async () => {
+    const changes = () => calls.filter((call) => call.url.pathname.includes('/change/')).length;
+    const write = (content: string) => route53.createRecord(TOKEN, ZONE, { type: 'TXT', name: '_acme-challenge.example.org', content, ttl: null });
+    const first = await write('wert-der-domain');
+    const second = await write('wert-der-wildcard');
+    expect(changes()).toBe(2);
+    status = 'PENDING';
+    await route53.deleteRecord(TOKEN, ZONE, first);
+    await route53.deleteRecord(TOKEN, ZONE, second);
+    expect(changes()).toBe(2);
+    expect(sets.size).toBe(0);
+  });
+
   it('liest den Stern zurück und lässt einen Alias in Ruhe', async () => {
     await route53.createRecord(TOKEN, ZONE, { type: 'CNAME', name: '*.example.org', content: 'example.org', ttl: null });
     expect((await route53.listRecords(TOKEN, ZONE, ['*.example.org'])).map((record) => record.name)).toEqual(['*.example.org']);

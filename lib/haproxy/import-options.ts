@@ -22,6 +22,8 @@ export function readForeignCheck(lines: readonly (readonly string[])[]): Foreign
   // Ohne `expect` zählen für HAProxy 2xx und 3xx.
   const check: ForeignCheck = { healthcheckPath: '/', healthcheckHost: null, healthcheckStatus: '200-399', exact: true };
   let method = 'OPTIONS';
+  // Strix schickt eine Anfrage und erwartet eine Antwort. Eine Folge davon ist mehr, als es prüft.
+  const seen = new Set<string>();
 
   for (const words of lines) {
     if (words[0].toLowerCase() === 'option') {
@@ -38,6 +40,8 @@ export function readForeignCheck(lines: readonly (readonly string[])[]): Foreign
       continue;
     }
     const [, kind, ...rest] = words;
+    if (seen.has(kind)) check.exact = false;
+    seen.add(kind);
     if (kind === 'send') {
       for (let i = 0; i < rest.length; ) {
         const word = rest[i];

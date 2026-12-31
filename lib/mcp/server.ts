@@ -25,7 +25,7 @@ const INSTRUCTIONS = [
   'Strix manages exactly one HAProxy reverse proxy with Let\'s Encrypt certificates and optional DNS records.',
   'Start with get_proxy to learn the scope names and whether certificates can be issued.',
   'Every write tool for targets, TCP forwards, scopes and proxy settings starts a background run and returns a runId.',
-  'Poll get_run with waitSeconds=50 until status is not "running"; issuing a certificate can take up to 5 minutes.',
+  'Poll get_run with waitSeconds=50 until status is not "running"; issuing a certificate can take up to 20 minutes with a slow DNS provider.',
   'update_service and update_stream are partial: a field you omit keeps its value, a field you send (also null or []) is set.',
   'The target through which Strix itself is reached (surface=true) cannot be deleted.',
   'Beyond the proxy: get_system_status for health, get_updates/start_update/get_update_run for image updates ' +

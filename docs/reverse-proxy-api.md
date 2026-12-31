@@ -1070,7 +1070,7 @@ async function strix<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /** Wartet, bis der Vorgang durch ist. Wirft, wenn er scheitert. */
-async function awaitRun(runId: string, timeoutMs = 6 * 60_000): Promise<Run> {
+async function awaitRun(runId: string, timeoutMs = 21 * 60_000): Promise<Run> {
   const until = Date.now() + timeoutMs;
   for (;;) {
     const run = await strix<Run>(`/runs/${runId}`);
@@ -1110,10 +1110,10 @@ export async function createProxyTarget(input: {
 }
 ```
 
-Zwei Dinge daran sind Absicht: das Timeout liegt **über** den fünf Minuten, die
-allein die Zertifikatsausstellung dauern darf, und ein Timeout wirft, ohne
-aufzuräumen — der Vorgang läuft in Strix weiter, und ihn hier für gescheitert
-zu erklären hieße, ihn zweimal zu starten.
+Zwei Dinge daran sind Absicht: das Timeout liegt **über** den 20 Minuten, die
+ein Vorgang mit Zertifikat bei einem langsamen DNS-Anbieter dauern darf, und ein
+Timeout wirft, ohne aufzuräumen — der Vorgang läuft in Strix weiter, und ihn hier
+für gescheitert zu erklären hieße, ihn zweimal zu starten.
 
 ## Für den, der die Routen ändert
 

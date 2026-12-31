@@ -67,8 +67,10 @@ function keyArguments(call: ts.CallExpression): ts.Expression[] {
   if (name === 'translate') return call.arguments.slice(1, 2);
   if (name === 'plural') {
     const out: ts.Expression[] = [];
-    for (const arg of call.arguments) {
-      if (!ts.isObjectLiteralExpression(arg)) continue;
+    // Auch `plural(n, port ? { one, other } : { one, other })`.
+    const forms = (node: ts.Expression): ts.ObjectLiteralExpression[] =>
+      ts.isObjectLiteralExpression(node) ? [node] : ts.isConditionalExpression(node) ? [...forms(node.whenTrue), ...forms(node.whenFalse)] : [];
+    for (const arg of call.arguments.flatMap(forms)) {
       for (const prop of arg.properties) {
         if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && ['one', 'other'].includes(prop.name.text)) {
           out.push(prop.initializer);

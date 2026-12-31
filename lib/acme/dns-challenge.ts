@@ -88,13 +88,15 @@ interface Placed {
   zone: string;
   name: string;
   value: string;
+  limitMs: number;
 }
 
 /** So lange, bis jeder Nameserver der Zone alle Einträge zeigt. `false`: sie waren nicht zu fragen. */
-async function visibleEverywhere(placed: readonly Placed[], limitMs: number, log: (line: string) => void): Promise<boolean> {
-  const until = Date.now() + limitMs;
+async function visibleEverywhere(placed: readonly Placed[], log: (line: string) => void): Promise<boolean> {
+  const start = Date.now();
   for (const zoneName of new Set(placed.map((entry) => entry.zone))) {
     const wanted = placed.filter((entry) => entry.zone === zoneName);
+    const { limitMs } = wanted[0];
     const servers = await resolveNs(zoneName)
       .then((names) => Promise.all(names.map((name) => resolve4(name).catch(() => [] as string[]))))
       .then((lists) => lists.flat())
@@ -121,7 +123,7 @@ async function visibleEverywhere(placed: readonly Placed[], limitMs: number, log
         }
       }
       if (waiting.size === 0) break;
-      if (Date.now() > until) throw new Error(`Der TXT-Eintrag für ${zoneName} ist nach ${Math.round(limitMs / 1000)} Sekunden noch nicht auf allen Nameservern.`);
+      if (Date.now() > start + limitMs) throw new Error(`Der TXT-Eintrag für ${zoneName} ist nach ${Math.round(limitMs / 1000)} Sekunden noch nicht auf allen Nameservern.`);
       await sleep(3_000);
     }
     if ([...silent.values()].filter((misses) => misses >= 3).length === servers.length) return false;
@@ -132,7 +134,6 @@ async function visibleEverywhere(placed: readonly Placed[], limitMs: number, log
 
 /** Wie lange gewartet wird, wenn die Nameserver von hier nicht zu fragen sind. */
 const BLIND_WAIT_S = 60;
-const VISIBLE_LIMIT_MS = 5 * 60_000;
 /**
  * acme-dns zeigt einen Wert sofort, mit einer TTL von einer Sekunde. So lange kann der Resolver der
  * Zertifizierungsstelle noch den von einem Versuch gerade eben haben.
@@ -171,20 +172,24 @@ export function dnsSolver({ access, wait, log, delegation, missing }: DnsSolverO
     type: 'dns-01',
     async present(proofs: readonly Proof[]) {
       const toSee: Placed[] = [];
+      // Eine Domain und ihre Wildcard werden am selben Namen geprüft: nachgesehen wird dafür einmal.
+      const routes = new Map<string, ChallengeRoute>();
       let seconds = 0;
       for (const proof of proofs) {
-        const route = await routeFor(proof.domain);
+        const asked = challengeName(proof.domain);
+        const route = routes.get(asked) ?? (await routeFor(proof.domain));
+        routes.set(asked, route);
         undo.push({ name: route.name, remove: await route.place(proof.dnsValue) });
-        const elsewhere = route.name !== challengeName(proof.domain);
+        const elsewhere = route.name !== asked;
         log(`${proof.domain}: TXT-Eintrag gesetzt${elsewhere ? ` unter ${route.name}` : ''}`);
         if (route.zone === null) {
           seconds = Math.max(seconds, ACME_DNS_WAIT_S);
           continue;
         }
         if (route.ownServer || (wait !== null && !elsewhere)) seconds = Math.max(seconds, wait ?? DEFAULT_DNS_WAIT);
-        else toSee.push({ zone: route.zone, name: route.name, value: proof.dnsValue });
+        else toSee.push({ zone: route.zone, name: route.name, value: proof.dnsValue, limitMs: route.visibleLimitMs });
       }
-      if (toSee.length > 0 && !(await visibleEverywhere(toSee, VISIBLE_LIMIT_MS, log))) seconds = Math.max(seconds, BLIND_WAIT_S);
+      if (toSee.length > 0 && !(await visibleEverywhere(toSee, log))) seconds = Math.max(seconds, BLIND_WAIT_S);
       if (seconds > 0) {
         log(`Warten auf den Nameserver: ${seconds} Sekunden`);
         await sleep(seconds * 1000);

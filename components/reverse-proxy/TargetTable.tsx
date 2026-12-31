@@ -143,6 +143,7 @@ export default function TargetTable({
                   +{row.destinations.length - 1}
                 </span>
               )}
+              <TargetKindMark kind={row.kind} />
             </div>
           </div>
         </td>

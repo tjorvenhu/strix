@@ -1542,7 +1542,7 @@ Namen schon benutzt, deshalb stehen beide hier.
 
 **Port 53 nach außen beschleunigt DNS-01, nötig ist er nicht.** Strix fragt die
 Nameserver der Zone selbst und meldet sich bei der Zertifizierungsstelle, sobald
-alle den Eintrag zeigen, höchstens nach fünf Minuten. Sind sie von hier nicht zu
+alle den Eintrag zeigen, höchstens nach fünf Minuten (INWX sechs, netcup und IONOS 15). Sind sie von hier nicht zu
 fragen (Firewall), wartet es stattdessen 60 Sekunden. DNS over HTTPS braucht es
 nicht.
 

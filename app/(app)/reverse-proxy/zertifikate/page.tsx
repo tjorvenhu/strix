@@ -89,6 +89,8 @@ interface CertificateRow extends AcmeCertificate {
   deployed: boolean | null;
   /** Wer es hält: `usedBy` und die Ziele, deren Domains es abdeckt. Leer heißt löschbar. */
   keptBy: string[];
+  /** Die DNS-Anbieter, die für einen neuen Antrag in Frage kommen. */
+  dnsHooks: string[];
 }
 
 interface UploadedRow extends UploadedCertificate {
@@ -100,7 +102,6 @@ interface ProxyCertificates {
   name: string;
   host: string;
   acmeReady: boolean;
-  dnsHooks: string[];
   source: CertificateSource;
   certificates: CertificateRow[];
   uploaded: UploadedRow[];
@@ -145,7 +146,7 @@ function Certificates() {
   const [uploading, setUploading] = useState<{ replace: UploadedRow | null } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   /** Der nie ausgestellte Antrag, der gerade noch einmal gestellt wird. */
-  const [issuing, setIssuing] = useState<{ cert: CertificateRow; dnsHooks: string[] } | null>(null);
+  const [issuing, setIssuing] = useState<CertificateRow | null>(null);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -602,7 +603,7 @@ function Certificates() {
                                     className="btn btn-ghost btn-icon btn-sm"
                                     data-tooltip={t('Erneut beantragen')}
                                     aria-label={t('Erneut beantragen')}
-                                    onClick={() => setIssuing({ cert, dnsHooks: row.dnsHooks })}
+                                    onClick={() => setIssuing(cert)}
                                   >
                                     <RotateCw size={16} />
                                   </button>
@@ -716,10 +717,10 @@ function Certificates() {
 
       {issuing && (
         <CertificateIssueDialog
-          mainDomain={issuing.cert.mainDomain}
-          domains={issuing.cert.domains}
+          mainDomain={issuing.mainDomain}
+          domains={issuing.domains}
           dnsHooks={issuing.dnsHooks}
-          onIssue={(dnsHook) => issue(issuing.cert, dnsHook)}
+          onIssue={(dnsHook) => issue(issuing, dnsHook)}
           onError={(message) => notify({ variant: 'error', title: t('Beantragen fehlgeschlagen'), message })}
           onClose={() => setIssuing(null)}
         />

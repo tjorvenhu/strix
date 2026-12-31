@@ -83,16 +83,21 @@ const g = globalThis as typeof globalThis & {
 };
 const shared = (g.__strixInwx ??= { sessions: new Map(), lastStep: new Map() });
 
-async function unlockCode(key: string, secret: string): Promise<string> {
-  const last = shared.lastStep.get(key);
-  if (last === Math.floor(Date.now() / 1000 / PERIOD_S)) {
-    await new Promise((resolve) => setTimeout(resolve, (last + 1) * PERIOD_S * 1000 - Date.now() + 500));
-  }
-  shared.lastStep.set(key, Math.floor(Date.now() / 1000 / PERIOD_S));
-  return new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), algorithm: 'SHA1', digits: 6, period: PERIOD_S }).generate();
+/** Ein Code gehört zum Geheimnis: zwei Zugänge zum selben Konto teilen sich die halben Minuten. */
+async function unlockCode(secret: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000 / PERIOD_S);
+  const last = shared.lastStep.get(secret) ?? 0;
+  // Vor dem Warten vergeben: wer dazukommt, nimmt die halbe Minute danach. Weit voraus liegt die
+  // letzte nur, wenn die Uhr zurückgestellt wurde.
+  const step = last < now || last > now + 10 ? now : last + 1;
+  shared.lastStep.set(secret, step);
+  if (step > now) await new Promise((resolve) => setTimeout(resolve, step * PERIOD_S * 1000 - Date.now() + 500));
+  return new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), algorithm: 'SHA1', digits: 6, period: PERIOD_S }).generate({
+    timestamp: step * PERIOD_S * 1000,
+  });
 }
 
-async function login(key: string, token: string): Promise<string> {
+async function login(token: string): Promise<string> {
   const fields = readFields(token, LABEL, ['INWX_User', 'INWX_Password']);
   const { answer, cookie } = await send<{ tfa?: string }>('account.login', { user: fields.INWX_User, pass: fields.INWX_Password }, null);
   if (answer.code !== CODE.ok) throw failure(answer);
@@ -104,7 +109,7 @@ async function login(key: string, token: string): Promise<string> {
       502
     );
   }
-  const unlocked = await send('account.unlock', { tan: await unlockCode(key, fields.INWX_Shared_Secret) }, cookie);
+  const unlocked = await send('account.unlock', { tan: await unlockCode(fields.INWX_Shared_Secret) }, cookie);
   if (unlocked.answer.code !== CODE.ok) {
     throw new ApiError(msg('INWX hat den Code des zweiten Faktors abgelehnt. Bitte prüfen Sie das Geheimnis und die Uhrzeit dieses Servers.'), 502);
   }
@@ -113,18 +118,23 @@ async function login(key: string, token: string): Promise<string> {
 
 async function call<T>(token: string, method: string, params: object): Promise<T> {
   const key = createHash('sha256').update(token).digest('hex');
+  // Nur die eigene verwerfen: eine andere Anfrage kann sich inzwischen neu angemeldet haben.
+  const drop = (own: Promise<string>) => {
+    if (shared.sessions.get(key) === own) shared.sessions.delete(key);
+  };
   for (let fresh = false; ; fresh = true) {
     let session = shared.sessions.get(key);
     const reused = session !== undefined;
     if (!session) {
-      session = login(key, token);
-      shared.sessions.set(key, session);
-      session.catch(() => shared.sessions.delete(key));
+      const opened = login(token);
+      session = opened;
+      shared.sessions.set(key, opened);
+      opened.catch(() => drop(opened));
     }
     const { answer } = await send<T>(method, params, await session);
     if (answer.code === CODE.ok) return answer.resData as T;
     if (answer.code === CODE.authentication && reused && !fresh) {
-      shared.sessions.delete(key);
+      drop(session);
       continue;
     }
     throw failure(answer);

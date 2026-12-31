@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
@@ -8,6 +8,9 @@ import { dnsAccess, dnsSolver, parseTsigKey } from '@/lib/acme/dns-challenge';
 import { createCsr } from '@/lib/acme/csr';
 import { tsigKeyFile } from '@/lib/dns/access';
 import { cloudflare } from '@/lib/dns/cloudflare';
+import { ionos } from '@/lib/dns/ionos';
+import { netcup } from '@/lib/dns/netcup';
+import type { DnsProvider } from '@/lib/dns/provider';
 import { credentialLines, DNS_PROVIDERS, findDnsProvider, zoneAccess } from '@/lib/haproxy/dns-credentials';
 
 /**
@@ -27,6 +30,17 @@ vi.mock('@/lib/acme/http', () => ({
     acme.posts.push({ url, payload: JSON.parse(Buffer.from(JSON.parse(init.body).payload, 'base64url').toString()) });
     if (url.endsWith('/new')) return reply(201, {}, { location: url.replace(/new$/, 'acct/1') });
     return acme.refuses ? reply(500, { type: 'urn:ietf:params:acme:error:serverInternal' }) : reply(200);
+  },
+}));
+
+/** Der Nameserver der Zone: er zeigt den TXT-Eintrag erst ab `at`. */
+const nameserver = vi.hoisted(() => ({ shows: { at: 0, value: '' } }));
+vi.mock('node:dns/promises', () => ({
+  resolveNs: async () => ['ns1.example.net'],
+  resolve4: async () => ['192.0.2.53'],
+  Resolver: class {
+    setServers() {}
+    resolveTxt = async () => (Date.now() >= nameserver.shows.at ? [[nameserver.shows.value]] : []);
   },
 }));
 
@@ -120,6 +134,34 @@ describe('Der TXT-Eintrag eines abgebrochenen Versuchs', () => {
     list.mockResolvedValue([{ ...(left as object), content: '"fremd"' } as never]);
     await expect(dnsSolver({ access, wait: 0, log: () => undefined }).present([proof])).rejects.toThrow('steht dort bereits');
     vi.restoreAllMocks();
+  });
+});
+
+describe('Warten, bis der TXT-Eintrag zu sehen ist', () => {
+  const proof = { domain: 'app.example.org', dnsValue: 'wert' } as never;
+  const present = async (provider: DnsProvider) => {
+    vi.spyOn(provider, 'listZones').mockResolvedValue([{ id: 'z', name: 'example.org', delegated: null }]);
+    vi.spyOn(provider, 'createRecord').mockResolvedValue({ id: 'r1' } as never);
+    const done = dnsSolver({ access: { provider: provider.id, token: 't' }, wait: null, log: () => undefined })
+      .present([proof])
+      .then(() => 'zu sehen', (err: Error) => err.message);
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    return done;
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('dauert bei netcup und IONOS bis zu 15 Minuten, sonst fünf', async () => {
+    vi.useFakeTimers();
+    for (const provider of [netcup, ionos]) {
+      nameserver.shows = { at: Date.now() + 14 * 60_000, value: 'wert' };
+      expect(await present(provider), provider.id).toBe('zu sehen');
+    }
+    nameserver.shows = { at: Date.now() + 14 * 60_000, value: 'wert' };
+    expect(await present(cloudflare)).toContain('nach 300 Sekunden noch nicht');
   });
 });
 
