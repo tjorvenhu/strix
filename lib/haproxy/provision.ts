@@ -77,7 +77,7 @@ import {
   validateGlobalSettings,
 } from './config';
 import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
-import { GEO_BLOCK_DIR, geoBlockCountries, geoBlockFile, type CountryRule } from './countries';
+import { countriesOf, GEO_BLOCK_DIR, geoBlockCountries, geoBlockFile, type CountryRule } from './countries';
 import { countryLockout } from './protection-guard';
 import { INHERIT_USERS, syncAccess, usesAccess } from './user-lock';
 import { accessContext } from '../auth/site-access';
@@ -1182,17 +1182,12 @@ async function assertCasPresent(
   }
 }
 
-const ruleOf = (input: Partial<CountryRule>): CountryRule => ({
-  blockedCountries: input.blockedCountries ?? [],
-  allowedCountries: input.allowedCountries ?? [],
-});
-
 /**
  * Ein Land, das die Tabelle nicht kennt, ergäbe eine leere Liste: eine Sperre, die nichts sperrt, oder eine
  * Zulassung, mit der niemand durchkommt. Das soll vorher auffallen.
  */
 async function assertCountriesKnown(input: Partial<CountryRule>): Promise<void> {
-  const { blockedCountries, allowedCountries } = ruleOf(input);
+  const { blockedCountries, allowedCountries } = countriesOf(input);
   const countries = [...blockedCountries, ...allowedCountries];
   if (countries.length === 0) return;
   const table = await geoipTable();
@@ -2184,7 +2179,7 @@ export async function precheckUpdate(
   );
   assertSurfaceKept(refuseSurfaceLockout(surface, oldId, input, protection.clientIp));
   if (surface?.serviceId === oldId && protection.caller) {
-    assertSurfaceKept(countryLockout(ruleOf(input), protection.caller));
+    assertSurfaceKept(countryLockout(countriesOf(input), protection.caller));
   }
   assertSurfaceKept(
     refuseSurfaceScopeEntry(surface, input.scope, oldId, current.scope)

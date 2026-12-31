@@ -81,15 +81,15 @@ export default function ReserveFields({
       )}
 
       {value.length > 0 && !checked && (
-        <div className="alert alert-warning">
-          <span>
-            {t('Ohne Prüfung der Ziele merkt HAProxy keinen Ausfall. Die Reserve springt so nie ein.')}{' '}
-            {onCheck && (
-              <button type="button" className="text-action" onClick={onCheck}>
+        <div className="alert alert-warning strix-flag">
+          <span className="strix-flag-body">{t('Ohne Prüfung der Ziele merkt HAProxy keinen Ausfall. Die Reserve springt so nie ein.')}</span>
+          {onCheck && (
+            <div className="strix-flag-actions">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onCheck}>
                 {t('Prüfung einschalten')}
               </button>
-            )}
-          </span>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -41,7 +41,7 @@
 
 import { msg, msgid, type Message } from '../i18n/translate';
 import { clean, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
-import { countryLines, guessCountries, isCountryLine, readCountries, readCountryLines, validateCountries, type CountryRule } from './countries';
+import { countriesOf, countryLines, guessCountries, isCountryLine, readCountries, readCountryLines, validateCountries, type CountryRule } from './countries';
 import { PORTAL_STREAM_OPEN, portalAclFor, portalAclLines, portalStreamRule, readPortalAcl, readPortalInput, validatePortalAccess } from './portal';
 import type { Subjects } from './subjects';
 import {
@@ -326,11 +326,6 @@ function validateStream(input: CreateStreamInput, idGiven: boolean): Message | n
 
   return validateReserve(input.servers, input.check) ?? validateCountries(countriesOf(input)) ?? validatePortalAccess(input.portal);
 }
-
-const countriesOf = (input: Partial<CountryRule>): CountryRule => ({
-  blockedCountries: input.blockedCountries ?? [],
-  allowedCountries: input.allowedCountries ?? [],
-});
 
 /* ── Lesen ── */
 

@@ -66,6 +66,12 @@ const REJECT = {
 /** Was die Zeilen abweisen: Anfragen eines Ziels oder Verbindungen einer TCP-Weiterleitung. */
 export type CountryScope = keyof typeof REJECT;
 
+/** Die Regel aus einer Eingabe, in der sie fehlen darf. */
+export const countriesOf = (input: Partial<CountryRule>): CountryRule => ({
+  blockedCountries: input.blockedCountries ?? [],
+  allowedCountries: input.allowedCountries ?? [],
+});
+
 export const hasCountries = (rule: CountryRule): boolean => rule.blockedCountries.length + rule.allowedCountries.length > 0;
 
 /**

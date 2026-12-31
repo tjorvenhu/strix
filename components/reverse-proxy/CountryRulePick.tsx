@@ -127,13 +127,13 @@ export default function CountryRulePick({
           )}
 
           {failed ? (
-            <div className="alert alert-danger">
-              <span>
-                {t('Die Länder ließen sich nicht laden.')}{' '}
-                <button type="button" className="text-action" onClick={onRetry}>
+            <div className="alert alert-danger strix-flag">
+              <span className="strix-flag-body">{t('Die Länder ließen sich nicht laden.')}</span>
+              <div className="strix-flag-actions">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
                   {t('Erneut versuchen')}
                 </button>
-              </span>
+              </div>
             </div>
           ) : context && context.countries.length === 0 ? (
             <div className="alert alert-warning">

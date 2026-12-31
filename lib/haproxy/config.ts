@@ -25,6 +25,7 @@
 import { blockRange, chunks, clean, HTTPS_MARKER, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
 import { COMPRESSION_LINES } from './compression';
 import {
+  countriesOf,
   countryLines,
   guessCountries,
   hasCountries,
@@ -1495,11 +1496,6 @@ function validateDomainCount(domains: string[]): Message | null {
   }
   return null;
 }
-
-const countriesOf = (input: Partial<CountryRule>): CountryRule => ({
-  blockedCountries: input.blockedCountries ?? [],
-  allowedCountries: input.allowedCountries ?? [],
-});
 
 /** Außer Domains, Gruppe und Pause gibt es an der Portalseite nichts einzustellen. */
 function isPlainPortalPage(input: CreateServiceInput): boolean {
