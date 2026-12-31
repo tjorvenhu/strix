@@ -175,9 +175,6 @@ export const DESIGN_TEXT_LIMITS = {
   footer: 200,
 } as const;
 
-/** Mehr Base64 kann kein Logo tragen, das in die Seite passt. Vor dem Entpacken geprüft. */
-const LOGO_BASE64_MAX = Math.ceil(PAGE_MAX_BYTES / 3) * 4;
-
 /* ── Das Logo ── */
 
 export function base64ToBytes(data: string): Uint8Array | null {
@@ -314,8 +311,10 @@ function readColor(value: unknown, name: string, t: T): { value: string | null }
 }
 
 /** Ein Logo, das in keine Seite passen kann, schon vor dem Entpacken. */
-function logoTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string {
-  return createTranslator(locale).t(
+function logoTooLargeMessage(locale: Locale, max: number): string {
+  const { t } = createTranslator(locale);
+  if (max !== PAGE_MAX_BYTES) return t('Das Bild ist zu groß. Erlaubt sind bis {max} KB.', { max: formatNumber(locale, max / 1024) });
+  return t(
     'Das Logo ist zu groß. Die ganze Seite darf samt Logo höchstens {max} Bytes haben.',
     { max: formatNumber(locale, PAGE_MAX_BYTES) }
   );
@@ -367,13 +366,14 @@ export function requestTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string 
   );
 }
 
-function readLogo(value: unknown, t: T, locale: Locale): { value: DesignLogo } | { error: string } {
+function readLogo(value: unknown, t: T, locale: Locale, max: number): { value: DesignLogo } | { error: string } {
   if (value === null || value === undefined) return { value: { kind: 'strix' } };
   if (!isRecord(value)) return { error: t('Das Logo ist ungültig.') };
   if (value.kind === 'strix' || value.kind === 'none') return { value: { kind: value.kind } };
   if (value.kind !== 'custom' || typeof value.data !== 'string') return { error: t('Das Logo ist ungültig.') };
 
-  if (value.data.length > LOGO_BASE64_MAX) return { error: logoTooLargeMessage(locale) };
+  // Mehr Base64 kann kein Logo tragen, das passt. Vor dem Entpacken geprüft.
+  if (value.data.length > Math.ceil(max / 3) * 4) return { error: logoTooLargeMessage(locale, max) };
   const bytes = base64ToBytes(value.data);
   if (!bytes) return { error: t('Das Logo ließ sich nicht lesen.') };
   const mime = sniffLogoType(bytes);
@@ -393,9 +393,10 @@ function readLogo(value: unknown, t: T, locale: Locale): { value: DesignLogo } |
  * `design-pages.ts` (`designSizeError`).
  *
  * `messages` ist die Sprache des Grundes, also die der Oberfläche, nicht die
- * der Seiten (`design.locale`).
+ * der Seiten (`design.locale`). `logoMax` ist größer, wo nicht HAProxy die Seite
+ * ausliefert (`lib/portal/design-store.ts`).
  */
-export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE): DesignParse {
+export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE, logoMax = PAGE_MAX_BYTES): DesignParse {
   const { t } = createTranslator(messages);
   if (!isRecord(raw)) return fail(t('Das Design ist ungültig.'));
 
@@ -407,7 +408,7 @@ export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE)
   const text = readColor(colorsIn.text, t('Die Textfarbe'), t);
   if ('error' in text) return fail(text.error);
 
-  const logo = readLogo(raw.logo, t, messages);
+  const logo = readLogo(raw.logo, t, messages, logoMax);
   if ('error' in logo) return fail(logo.error);
 
   const brand = readOptionalText(raw.brand, t('Der Schriftzug'), DESIGN_TEXT_LIMITS.brand, t);

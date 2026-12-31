@@ -350,6 +350,8 @@ export interface StaticPage {
   locale?: Locale
   /** Was im Tab steht. Vorgabe ist `title`. */
   documentTitle?: string
+  /** Das Symbol im Tab, als Data-URI. Nur, wo die Seite nicht unter der Größe von HAProxy bleiben muss. */
+  icon?: string
   /** Eine Zeile über der Überschrift, fertig maskiert wie `body`. */
   kicker?: string
   /** Überschrift der Karte. */
@@ -378,6 +380,7 @@ export function renderStaticPage(page: StaticPage, theme: StaticTheme = {}): str
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="robots" content="noindex, nofollow">' +
     `<title>${escapeHtml(page.documentTitle ?? plain(page.title, locale))}</title>` +
+    (page.icon ? `<link rel="icon" href="${escapeHtml(page.icon)}">` : "") +
     `<style>${staticStyle(theme)}</style>` +
     "</head>" +
     "<body>" +

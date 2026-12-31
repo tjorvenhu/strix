@@ -55,9 +55,11 @@ export async function reachableBy(userId: string, portal: string): Promise<Reach
       .flatMap((service) => service.lockedDomains.map((domain) => ({ name: domain, href: domain.startsWith('*.') ? null : `https://${domain}` }))),
     ...parseStreams(text)
       .filter((stream) => ids.has(stream.id) && stream.port !== null)
-      .map(({ name, port }) => {
+      .flatMap(({ name, port, domains }): Reachable[] => {
+        // Durchgereichtes TLS hört auf seine eigenen Namen, nicht auf den der Portalseite. Ob dahinter eine Website steht, weiß Strix nicht: kein Link.
+        if (domains.length > 0) return domains.map((domain) => ({ name: domain, href: null }));
         const address = `${portal}:${port}`;
-        return name ? { name, note: address, href: null } : { name: address, href: null };
+        return [name ? { name, note: address, href: null } : { name: address, href: null }];
       }),
   ];
 }

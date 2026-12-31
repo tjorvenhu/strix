@@ -632,8 +632,9 @@ button.kpi { display: flex; flex-direction: column; justify-content: flex-start;
 /* ── Tabellen: runde Fläche, gedämpfte Kopfzeile ──
  * Die Zeilen sind dicht gesetzt: hier stehen Logs und Listen mit hunderten
  * Zeilen. */
+/* Nach unten nie: die Zeilen gleiten beim Laden von unten herein, und das zeigte sonst kurz eine Leiste. */
 .table-wrap {
-  overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card);
+  overflow-x: auto; overflow-y: hidden; border: 1px solid var(--border); border-radius: var(--radius-card);
   background: var(--surface); box-shadow: var(--shadow-raised);
 }
 

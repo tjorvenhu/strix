@@ -6,7 +6,7 @@
  * ein Neuladen. Jede Adresse kommt aus der Verbindung, die HAProxy sieht: die Seite schickt nie eine mit.
  */
 
-import { both, staticButton, staticNote, staticRows, type Said } from '@/ui/static/page';
+import { both, staticButton } from '@/ui/static/page';
 import { getClientIP, logAudit } from '../audit';
 import { renderAccessPage } from '../auth/site-page';
 import { sameOrigin } from '../auth/same-origin';
@@ -18,17 +18,15 @@ import { getSettings } from '../settings';
 import type { PortalGrant } from '../types';
 import { CLEAR_PORTAL_COOKIE, endGrant, familyOf, grantOf, issueProof, readProof, seenFrom } from './grants';
 import { syncPortal } from './sync';
+import { grantedPage, LEFT } from './granted-page';
 import { auditOpened, reachableBy, visitorAddress } from './visitor';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 const toLogin = () =>
   new Response(null, { status: 303, headers: { ...NO_STORE, Location: PORTAL_PATHS.login, 'Set-Cookie': CLEAR_PORTAL_COOKIE } });
 
-const LEFT = both(msgid('noch {minutes} Min.'), { minutes: '#' });
 const shown = (grant: PortalGrant) => grant.addresses.map(({ address, until }) => ({ address, until: Date.parse(until) }));
-const minutesLeft = (until: number) => String(Math.max(0, Math.ceil((until - Date.now()) / 60_000)));
-const fill = (text: Said, minutes: string): Said =>
-  typeof text === 'string' ? text.replace('#', minutes) : { de: text.de.replace('#', minutes), en: text.en.replace('#', minutes) };
+const minutesLeft = (until: number) => Math.max(0, Math.ceil((until - Date.now()) / 60_000));
 
 /** Die Freischaltung dieses Browsers verlängern, oder um die Adresse erweitern, von der er gerade kommt. */
 async function renew(id: string, request: Request): Promise<PortalGrant | null> {
@@ -70,19 +68,17 @@ export async function showPortal(request: Request, service: HaproxyService, host
     address: PORTAL_PATHS.address,
     hosts: Object.values(familyHosts(service.domains)),
   };
+  const page = grantedPage(shown(grant).map(({ address, until }) => ({ address, minutes: minutesLeft(until) })), reachable);
   return renderAccessPage(
     {
-      title: msgid('Sie sind freigeschaltet'),
-      subtitle: msgid('Solange diese Seite offen ist, bleibt es dabei.'),
+      ...page,
       body:
-        staticRows(both(msgid('Ihre Adressen')), shown(grant).map(({ address, until }) => ({ name: address, note: fill(LEFT, minutesLeft(until)) })), 'own') +
-        staticRows(both(msgid('Damit erreichbar')), reachable) +
-        staticNote(both(msgid('Freigeschaltet ist Ihr ganzer Anschluss. Wer im selben Netz ist, kommt auch durch.'))) +
-        `<form method="post" action="${PORTAL_PATHS.state}">${staticButton(both(msgid('Jetzt beenden')), null)}</form>` +
+        page.body +
         // In einem Skript darf `</` nicht vorkommen, der Rest ist JSON.
         `<script>${SCRIPT}${JSON.stringify(config).replace(/</g, '\\u003c')})</script>`,
     },
-    200
+    200,
+    true
   );
 }
 
@@ -112,11 +108,12 @@ export async function portalState(request: Request, host: string): Promise<Respo
   }
   const response = await renderAccessPage(
     {
-      title: msgid('Beendet'),
-      subtitle: msgid('Ihre Adresse ist nicht mehr freigeschaltet.'),
+      title: both(msgid('Beendet')),
+      subtitle: both(msgid('Ihre Adresse ist nicht mehr freigeschaltet.')),
       body: staticButton(both(msgid('Neu anmelden')), PORTAL_PATHS.login),
     },
-    200
+    200,
+    true
   );
   response.headers.append('Set-Cookie', CLEAR_PORTAL_COOKIE);
   return response;

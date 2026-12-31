@@ -898,11 +898,14 @@ export const TOOLS: ToolDefinition[] = [
       'Creating works like create_service: certificate, haproxy.cfg, reload, and with dnsDomains="auto" the DNS record. ' +
       'If the server has IPv4 and IPv6, Strix adds two names for them afterwards. ' +
       'on=false ends every grant at once; entries that rely on the portal alone are then closed for everyone. See get_portal entries first. ' +
-      'Returns { runId } (null when nothing in haproxy.cfg changed); poll get_run.',
+      'Returns { runId } (null when nothing in haproxy.cfg changed), with entries on an existing portal also { accessRunIds }; poll get_run.',
     input: {
       domain: z.string().optional().describe('Public domain of the page, e.g. "vpn.example.org". Its record must point straight at this server, not through a CDN.'),
       minutes: z.union(PORTAL_MINUTES.map((value) => z.literal(value))).optional().describe('Default 60.'),
       on: z.boolean().optional().describe('Only for an existing portal.'),
+      entries: z.array(z.string()).optional().describe('IDs of TCP forwards and locked targets (get_portal candidates) that should become reachable through the portal. A forward open to everyone is closed to everyone else afterwards.'),
+      users: z.array(z.string()).optional().describe('Accounts (email address or ID) that get through to entries. entries needs users or groups.'),
+      groups: z.array(z.string()).optional().describe('User groups (name or ID) that get through to entries.'),
       dnsDomains: serviceFields.dnsDomains,
       dnsHook: serviceFields.dnsHook,
     },

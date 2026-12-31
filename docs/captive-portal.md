@@ -111,3 +111,16 @@ stehen nirgends.
 danach, zu nach Ablauf ohne Strix, offen nach Neuladen und Neustart, für HTTP und TCP, dazu das Trennen und
 die Pfade der Portalseite. `tests/portal/portal-flow.test.ts` läuft gegen eine Datenbank,
 `tests/haproxy/portal.test.ts` hält die Datei fest.
+
+## Auswahl und Aussehen
+
+- **Ohne Auswahl sieht jeder nur „Kein Zugriff“.** Deshalb fragt der Assistent des Portals gleich, was darüber
+  erreichbar sein soll und für wen (`lib/portal/access.ts`), und die Seite bietet es danach unter „Darüber
+  erreichbar“ an. Geschrieben wird dasselbe wie im Dialog des Ziels, dort ändert man es auch wieder. Beim
+  Einrichten wartet die Auswahl, bis die Seite steht.
+- **Eine bisher offene Weiterleitung ist danach für alle anderen zu.** Das steht vor dem Speichern da.
+- **Das Aussehen kommt aus der Darstellung**, oder aus den Fehlerseiten, wenn jemand die selbst gestaltet hat. Unter
+  „Gestalten“ bekommt das Portal ein eigenes (`lib/portal/design-store.ts`, dieselbe Form und dieselben Felder wie
+  die Fehlerseiten). Die Seite schickt Strix und nicht HAProxy: das Logo darf 256 KB haben statt gut 10, und
+  gespeichert gilt es sofort. Das Symbol im Tab steckt in der Seite, weil unter dieser Domain keine Datei erreichbar ist.
+- **Die Gestaltung bleibt je Knoten**, wie die Darstellung.

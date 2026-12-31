@@ -8,7 +8,7 @@
  * der Cookie, den HAProxy prüft.
  */
 
-import { both, staticAlternatives, staticButton, staticForm, type Said } from '@/ui/static/page';
+import { both, staticButton, staticForm, type Said } from '@/ui/static/page';
 import { getClientIP, logAudit } from '../audit';
 import type { HaproxyService } from '../haproxy/config';
 import { refreshSiteAccess, refreshSiteAccessSoon } from '../haproxy/site-access-refresh';
@@ -28,7 +28,9 @@ import { beginLogin, dropSlip, finishLogin, isReturn, signedIn } from './oidc/fl
 import { LOGIN_PROBLEMS } from './oidc/rules';
 import { roleOf } from './roles';
 import { sameOrigin, startedHere } from './same-origin';
-import { renderAccessPage as render, type AccessPage as Page } from './site-page';
+import { ownLook, signInPage, type AccessPage as Page } from './access-page';
+import { loadPortalDesign } from '../portal/design-store';
+import { renderAccessPage as render } from './site-page';
 import { issueAccess, issueTicket, readTicket, safeReturn } from './site-access';
 import { checkCredentials, getUser, recordLogin } from './users';
 
@@ -44,33 +46,17 @@ const label = (key: string): Said => both(key);
 async function passwordPage(visitor: Pick<Visitor, 'service' | 'target'>, options: { status?: number; note?: Page['note']; email?: string } = {}): Promise<Response> {
   const providers = await loginProviders();
   const back = visitor.target === '/' ? '' : `&weiter=${encodeURIComponent(visitor.target)}`;
-  return render(
-    {
-      title: msgid('Anmelden'),
-      subtitle: visitor.service.portalPage
-        ? msgid('Danach ist die Adresse Ihres Anschlusses für eine begrenzte Zeit freigeschaltet.')
-        : msgid('Diese Seite ist nur für bestimmte Benutzer.'),
-      note: options.note,
-      body: staticForm({
-        fields: [
-          { name: 'email', label: label(msgid('E-Mail')), type: 'email', autocomplete: 'username', value: options.email },
-          { name: 'password', label: label(msgid('Passwort')), type: 'password', autocomplete: 'current-password' },
-        ],
-        submit: label(msgid('Anmelden')),
-      }) + staticAlternatives(
-        both(msgid('oder')),
-        providers.map(({ id, name }) => ({ label: both(msgid('Mit {name} anmelden'), { name }), href: `${ACCESS_PATHS.login}?anbieter=${id}${back}` }))
-      ),
-    },
-    options.status ?? 200
-  );
+  const portal = visitor.service.portalPage;
+  const own = portal ? ownLook(await loadPortalDesign()) : null;
+  const page = signInPage({ portal, texts: own?.lock, providers, back, note: options.note, email: options.email });
+  return render(page, options.status ?? 200, portal);
 }
 
-function codePage(ticket: string, note?: Page['note'], status = 200): Promise<Response> {
+function codePage(portal: boolean, ticket: string, note?: Page['note'], status = 200): Promise<Response> {
   return render(
     {
-      title: msgid('Code eingeben'),
-      subtitle: msgid('Der sechsstellige Code aus Ihrer App oder ein Wiederherstellungscode.'),
+      title: both(msgid('Code eingeben')),
+      subtitle: both(msgid('Der sechsstellige Code aus Ihrer App oder ein Wiederherstellungscode.')),
       note,
       body: staticForm({
         fields: [{ name: 'code', label: label(msgid('Code')), type: 'text', autocomplete: 'one-time-code' }],
@@ -78,15 +64,16 @@ function codePage(ticket: string, note?: Page['note'], status = 200): Promise<Re
         submit: label(msgid('Bestätigen')),
       }),
     },
-    status
+    status,
+    portal
   );
 }
 
 export function loggedOutPage(): Promise<Response> {
   return render(
     {
-      title: msgid('Abgemeldet'),
-      subtitle: msgid('Sie sind auf dieser Website abgemeldet.'),
+      title: both(msgid('Abgemeldet')),
+      subtitle: both(msgid('Sie sind auf dieser Website abgemeldet.')),
       body: staticButton(both(msgid('Neu anmelden')), ACCESS_PATHS.login),
     },
     200
@@ -96,11 +83,12 @@ export function loggedOutPage(): Promise<Response> {
 function deniedPage(portal: boolean): Promise<Response> {
   return render(
     {
-      title: msgid('Kein Zugriff'),
-      subtitle: portal ? msgid('Für Ihr Konto ist hier nichts freigegeben.') : msgid('Ihr Konto ist für diese Website nicht freigegeben.'),
+      title: both(msgid('Kein Zugriff')),
+      subtitle: both(portal ? msgid('Für Ihr Konto ist hier nichts freigegeben.') : msgid('Ihr Konto ist für diese Website nicht freigegeben.')),
       body: staticButton(both(msgid('Anderes Konto verwenden')), ACCESS_PATHS.login),
     },
-    403
+    403,
+    portal
   );
 }
 
@@ -120,8 +108,8 @@ const placeOf = ({ service, host }: Visitor) => (service.portalPage ? 'Captive P
 function waitPage(target: string): Promise<Response> {
   return render(
     {
-      title: msgid('Einen Augenblick'),
-      subtitle: msgid('Ihr Zugang wird gerade eingerichtet. Versuchen Sie es in einer Minute noch einmal.'),
+      title: both(msgid('Einen Augenblick')),
+      subtitle: both(msgid('Ihr Zugang wird gerade eingerichtet. Versuchen Sie es in einer Minute noch einmal.')),
       body: staticButton(both(msgid('Erneut versuchen')), target),
     },
     503
@@ -196,7 +184,7 @@ async function passwordStep(visitor: Visitor, email: string, password: string): 
   }
   clearFailures(failureKey);
   if ((await roleOf(user.$id)) === 'blocked') return refusedPage(visitor, new LoginRefused('gesperrt', 'Konto gesperrt'), user);
-  if (await has2FAEnabled(user.$id)) return codePage(issueTicket(user.$id, visitor.service.id));
+  if (await has2FAEnabled(user.$id)) return codePage(visitor.service.portalPage, issueTicket(user.$id, visitor.service.id));
   return letIn(visitor, user.$id, user.email);
 }
 
@@ -211,7 +199,7 @@ async function codeStep(visitor: Visitor, ticket: string, given: string): Promis
     !rateLimit(`2fa:${user.$id}`, CODES.burst, CODES.burstMs).success ||
     failuresBlocked(failureKey, CODES.perDay, FAILURE_WINDOW_MS).blocked
   ) {
-    return codePage(ticket, TOO_MANY, 429);
+    return codePage(visitor.service.portalPage, ticket, TOO_MANY, 429);
   }
 
   const code = given.replace(/\s+/g, '');
@@ -220,12 +208,12 @@ async function codeStep(visitor: Visitor, ticket: string, given: string): Promis
     ? (await consumeRecoveryCode(user.$id, code)) ? 'ok' : 'wrong'
     : await consumeTOTPCode(user.$id, code);
   if (outcome === 'used') {
-    return codePage(ticket, { text: msgid('Dieser Code wurde schon benutzt. Bitte warten Sie auf den nächsten.'), tone: 'warning' }, 401);
+    return codePage(visitor.service.portalPage, ticket, { text: msgid('Dieser Code wurde schon benutzt. Bitte warten Sie auf den nächsten.'), tone: 'warning' }, 401);
   }
   if (outcome !== 'ok') {
     recordFailure(failureKey);
     await logAudit({ userId: user.$id, userEmail: user.email, action: '2fa_failed', ip: visitor.ip, details: placeOf(visitor) });
-    return codePage(ticket, { text: msgid('Der Code stimmt nicht.'), tone: 'error' }, 401);
+    return codePage(visitor.service.portalPage, ticket, { text: msgid('Der Code stimmt nicht.'), tone: 'error' }, 401);
   }
   clearFailures(failureKey);
   if (recovery) {

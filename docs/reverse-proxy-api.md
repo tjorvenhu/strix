@@ -641,7 +641,14 @@ Adressen mit ihrem Ende, nur auf diesem Knoten.
 { "domain": "vpn.example.org", "minutes": 60, "dnsDomains": ["vpn.example.org"] }
 // PATCH: ändern. on: false beendet alle Freischaltungen sofort.
 { "on": true, "minutes": 120 }
+// In beiden: was darüber erreichbar sein soll, und für wen.
+{ "entries": ["tcp_2211"], "users": ["ada@example.org"], "groups": ["Technik"] }
 ```
+
+`entries` nennt Kennungen aus `candidates` in der Antwort von `GET`: TCP-Weiterleitungen und gesperrte Websites,
+die noch nicht über das Portal erreichbar sind. `open: true` heißt, dass bisher jeder hineinkommt, danach nur noch
+die Auswahl. Beim Einrichten entstehen die Vorgänge dafür, sobald die Seite steht, bei `PATCH` sofort
+(`accessRunIds`). Wieder entfernen: `portalUsers` und `portalGroups` am Eintrag selbst.
 
 `minutes` ist 15, 30, 60, 120, 240, 480, 720 oder 1440. Die Antwort trägt `runId`, bei `PATCH` `null`, wenn
 sich an `haproxy.cfg` nichts ändert.

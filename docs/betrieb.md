@@ -231,7 +231,8 @@ Zielen, deshalb heißt es überall „Benutzergruppe“.
 
 Eine Funktion des Enterprise-Modus (`oidc` in `lib/enterprise-features.ts`), für die Oberfläche und
 für die Sperre auf Benutzer vor Websites. Ausgeblendet wird sie mit dem Modus nur, solange kein
-Anbieter und keine Benutzergruppe eingetragen ist: eine laufende Anmeldung endet dadurch nicht.
+Anbieter eingetragen ist: eine laufende Anmeldung endet dadurch nicht. Benutzergruppen gehören nicht dazu, die
+braucht man auch mit wenigen Konten.
 
 | Datei | Was darin steht |
 |---|---|

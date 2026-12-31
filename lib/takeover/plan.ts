@@ -269,7 +269,7 @@ export function planTakeover(files: ArchiveFiles, current: CurrentState): Takeov
     whole(msg('Die Schutzregeln fallen weg, solange experimentelle Funktionen unter „Allgemein“ ausgeschaltet sind.'));
   }
   if (usersInConfig(host.text).length > 0 || portalEntries(host.text).length > 0) {
-    whole(msg('Sperren auf Benutzer und angemeldete Adressen gelten nur für Konten, die es hier gibt. Prüfen Sie die Auswahl nach der Übernahme.'));
+    whole(msg('Sperren auf Benutzer und Captive-Portal-IPs gelten nur für Konten, die es hier gibt. Prüfen Sie die Auswahl nach der Übernahme.'));
   }
   if (services.some((service) => service.servers.some((server) => /^(?:127\.|localhost:)/.test(server.target)))) {
     whole(msg('Mindestens ein Ziel liegt auf dem Server selbst (127.0.0.1). Auf einem anderen Server ist es dort nicht erreichbar.'));

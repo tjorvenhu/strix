@@ -66,7 +66,7 @@ import PortalAddresses from './PortalAddresses';
 import CountryRulePick, { useCountryContext } from './CountryRulePick';
 import { countryDraft, countryRule } from './countryDraft';
 import HealthcheckFields, { healthcheckOptions, type HealthcheckDraft } from './HealthcheckFields';
-import ReserveFields, { splitReserves, type ReserveRow } from './ReserveFields';
+import ReserveFields, { AddReserve, splitReserves, type ReserveRow } from './ReserveFields';
 import { rewriteDraft, rewriteOf } from './RewriteFields';
 import FormHint from '@/components/FormHint';
 import CustomLinesSection, { type CustomProblemRow } from './CustomLinesSection';
@@ -679,7 +679,7 @@ export default function ServiceFormModal({
     access !== 'open' && domainList.length > 0 && effectiveLocked.length === 0
       ? t('Für die Sperre ist keine Domain ausgewählt.')
       : access !== 'open' && exceptions.portal && !hasSubjects(exceptions.portal)
-        ? t('Wählen Sie aus, wessen angemeldete Adressen durchkommen.')
+        ? t('Wählen Sie aus, wer über das Captive Portal durchkommt.')
         : '';
 
   /** Was am Passwort der Sperre noch fehlt. Leer heißt: nichts. */
@@ -1227,52 +1227,6 @@ export default function ServiceFormModal({
                   ))}
                 </div>
 
-                {balancing && (
-                  <div>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setBackends([...backends, { ...EMPTY_SERVER }])}
-                    >
-                      <Plus size={14} />
-                      {t('Ziel hinzufügen')}
-                    </button>
-                  </div>
-                )}
-                <span className="form-hint">
-                  {t('Adresse und Port, wie HAProxy sie erreicht, meist im privaten Netz.')}
-                </span>
-                {/* Der eine Weg von hier ins größere Formular. Ohne ihn wäre
-                    ein zweites Ziel hinter einer laufenden Domain nur über
-                    Löschen und Neuanlegen zu haben. */}
-                {!balancing && editingId && onSwitchKind && (
-                  <div>
-                    <div className="form-label-row">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => onSwitchKind('balance')}
-                      >
-                        <Scale size={14} />
-                        {t('Auf mehrere Ziele verteilen')}
-                      </button>
-                      <InfoHint
-                        text={t('Öffnet dasselbe Ziel im Lastverteilungs-Formular, mit Verfahren, Gewichtung und Sitzungsbindung.')}
-                      />
-                    </div>
-                    {/* Die Folge bleibt sichtbar: sie gilt vor dem Klick. */}
-                    <span className="form-hint">{t('Nicht gespeicherte Eingaben gehen dabei verloren.')}</span>
-                  </div>
-                )}
-                {spreading && (
-                  <span className="form-hint">
-                    {rich(
-                      'Das Gewicht ist der Anteil eines Ziels im Verhältnis zu den anderen: 2 gegen 1 heißt doppelt so viele Anfragen. Leer heißt, dass keine {weight}-Angabe geschrieben wird und HAProxys Vorgabe gilt (alle gleich). {zero} nimmt ein Ziel aus der Verteilung, ohne seine gebundenen Sitzungen abzuwerfen: der Weg, einen Server in Ruhe herauszunehmen.',
-                      { weight: <code>{'weight'}</code>, zero: <strong>0</strong> }
-                    )}
-                  </span>
-                )}
-
                 <ReserveFields
                   value={reserves}
                   onChange={setReserves}
@@ -1287,6 +1241,59 @@ export default function ServiceFormModal({
                   checked={input.healthcheck}
                   onCheck={healthcheckPossible(domainList, checkOptions.healthcheckHost) ? () => setHealthcheck({ ...healthcheck, on: true }) : null}
                 />
+
+                {balancing && (
+                  <div className="strix-form-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setBackends([...backends, { ...EMPTY_SERVER }])}
+                    >
+                      <Plus size={14} />
+                      {t('Ziel hinzufügen')}
+                    </button>
+                    <AddReserve value={reserves} onChange={setReserves} />
+                  </div>
+                )}
+                <span className="form-hint">
+                  {t('Adresse und Port, wie HAProxy sie erreicht, meist im privaten Netz.')}
+                </span>
+                {/* Der eine Weg von hier ins größere Formular. Ohne ihn wäre
+                    ein zweites Ziel hinter einer laufenden Domain nur über
+                    Löschen und Neuanlegen zu haben. */}
+                {!balancing && !(editingId && onSwitchKind) && (
+                  <div>
+                    <AddReserve value={reserves} onChange={setReserves} />
+                  </div>
+                )}
+                {!balancing && editingId && onSwitchKind && (
+                  <div>
+                    <div className="strix-form-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onSwitchKind('balance')}
+                      >
+                        <Scale size={14} />
+                        {t('Auf mehrere Ziele verteilen')}
+                      </button>
+                      <InfoHint
+                        text={t('Öffnet dasselbe Ziel im Lastverteilungs-Formular, mit Verfahren, Gewichtung und Sitzungsbindung.')}
+                      />
+                      <AddReserve value={reserves} onChange={setReserves} />
+                    </div>
+                    {/* Die Folge bleibt sichtbar: sie gilt vor dem Klick. */}
+                    <span className="form-hint">{t('Nicht gespeicherte Eingaben gehen dabei verloren.')}</span>
+                  </div>
+                )}
+                {spreading && (
+                  <span className="form-hint">
+                    {rich(
+                      'Das Gewicht ist der Anteil eines Ziels im Verhältnis zu den anderen: 2 gegen 1 heißt doppelt so viele Anfragen. Leer heißt, dass keine {weight}-Angabe geschrieben wird und HAProxys Vorgabe gilt (alle gleich). {zero} nimmt ein Ziel aus der Verteilung, ohne seine gebundenen Sitzungen abzuwerfen: der Weg, einen Server in Ruhe herauszunehmen.',
+                      { weight: <code>{'weight'}</code>, zero: <strong>0</strong> }
+                    )}
+                  </span>
+                )}
 
                 <div className="form-subsection">
                   <BackendTlsPick

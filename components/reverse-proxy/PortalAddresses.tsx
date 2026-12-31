@@ -9,7 +9,7 @@ import type { ProxyRow } from './types';
 import UserPicker from './UserPicker';
 
 /**
- * „Angemeldete Adressen“: wer sich am Captive Portal anmeldet, kommt von seinem Anschluss aus durch. An
+ * „Captive-Portal-IPs“: wer sich am Captive Portal anmeldet, kommt von seinem Anschluss aus durch. An
  * den erlaubten Adressen eines Ziels, bei seinen Ausnahmen und an einer TCP-Weiterleitung dieselbe
  * Auswahl. Ohne Portal steht sie nur da, wo sie schon eingeschaltet ist.
  */
@@ -31,7 +31,7 @@ export default function PortalAddresses({
       <SwitchRow
         label={
           <>
-            {t('Angemeldete Adressen')}
+            {t('Captive-Portal-IPs')}
             <InfoHint
               text={t(
                 'Wer sich am Captive Portal anmeldet, dessen Internetanschluss kommt hier für eine begrenzte Zeit durch. Gedacht für alles, was sich nicht im Browser anmelden kann: SSH, Datenbanken, Apps.'
@@ -39,7 +39,7 @@ export default function PortalAddresses({
             />
           </>
         }
-        hint={t('Wer sich am Captive Portal anmeldet, kommt durch.')}
+        hint={t('Wer sich am Captive Portal anmeldet, kommt von seiner IP-Adresse aus durch.')}
         checked={value !== null}
         onChange={(on) => onChange(on ? { users: [], groups: [] } : null)}
       />

@@ -1,30 +1,38 @@
 'use client';
 
-import { Cable, Globe, Waypoints } from 'lucide-react';
+import { Cable, Globe, Plus, Waypoints } from 'lucide-react';
 import { targetHref } from '@/lib/haproxy/target-links';
 import { useT } from '@/lib/i18n/react';
 import type { PortalEntryView } from '@/lib/portal/actions';
 import Link from '@/ui/tool/Link';
 
-/** Was über angemeldete Adressen erreichbar ist. Ausgewählt wird am Ziel selbst. */
-export default function PortalEntries({ entries, on }: { entries: PortalEntryView[]; on: boolean }) {
+/** Was über das Portal erreichbar ist. Mehrere auf einmal wählt man hier aus, ändern lässt sich jedes am Ziel selbst. */
+export default function PortalEntries({ entries, on, onAdd }: { entries: PortalEntryView[]; on: boolean; /** `null`: es gibt nichts auszuwählen, oder das Konto darf es nicht. */ onAdd: (() => void) | null }) {
   const { t, plural } = useT();
+  const add = onAdd && (
+    <button type="button" className={entries.length === 0 ? 'btn btn-primary' : 'btn btn-secondary btn-sm'} onClick={onAdd}>
+      <Plus size={14} />
+      {t('Ziele auswählen')}
+    </button>
+  );
   return (
     <div className="card">
       <div className="card-header">
         <div>
           <h2 className="card-title">{t('Darüber erreichbar')}</h2>
-          <p className="card-subtitle">{t('Ausgewählt wird am Ziel, unter Zugriff.')}</p>
+          <p className="card-subtitle">{t('Je Ziel ändern Sie es dort unter Zugriff.')}</p>
         </div>
+        {entries.length > 0 && add}
       </div>
       {entries.length === 0 ? (
         <div className="empty-state">
           <Waypoints size={40} />
           <h3>{t('Noch kein Ziel')}</h3>
           <p>
-            {t('Schalten Sie an einem Ziel oder einer TCP-Weiterleitung „Angemeldete Adressen“ ein.')}{' '}
-            <Link href="/reverse-proxy">{t('Zu den Zielen')}</Link>
+            {t(onAdd ? 'Wer sich anmeldet, bekommt „Kein Zugriff“, bis Sie hier etwas auswählen.' : 'Dafür braucht es eine TCP-Weiterleitung oder eine gesperrte Website.')}{' '}
+            {!onAdd && <Link href="/reverse-proxy">{t('Zu den Zielen')}</Link>}
           </p>
+          {add}
         </div>
       ) : (
         <div className="table-wrap">

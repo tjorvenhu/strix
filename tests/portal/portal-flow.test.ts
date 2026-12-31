@@ -155,6 +155,14 @@ suite('Captive Portal', () => {
     expect(await all()).toEqual([]);
   });
 
+  it('nennt durchgereichtes TLS bei seinem eigenen Namen und einen Port unter der Adresse der Portalseite', async () => {
+    const file = path.join(world.dir, 'haproxy.cfg');
+    fs.writeFileSync(file, addStream(fs.readFileSync(file, 'utf8'), { scope: 'TEST', id: 'tls_mail_example_org', name: '', port: 443, domains: ['mail.example.org'], servers: [{ name: '', target: '10.0.0.6:443', weight: null }], balance: null, check: false, allowedSources: [], portal: { users: [ada], groups: [] } }));
+    const { reachableBy } = await import('@/lib/portal/visitor');
+    const streams = (await reachableBy(ada, HOST)).filter(({ href }) => href === null);
+    expect(streams).toEqual([{ name: 'SSH', note: `${HOST}:2222`, href: null }, { name: 'mail.example.org', href: null }]);
+  });
+
   it('verlängert erst nach einem Zehntel der Zeit und nimmt eine zweite Adresse dazu', async () => {
     const cookie = cookieOf(await signIn());
     world.asked = [];
@@ -245,6 +253,44 @@ suite('Captive Portal', () => {
     await sync.ensurePortalFiles(config());
     await sync.syncPortal();
     expect(cut()).toEqual(['shutdown session 0xb1']);
+  });
+
+  it('sieht mit eigener Gestaltung eigen aus, vor einer Website bleibt alles beim Alten', async () => {
+    const { loadPortalDesign, savePortalDesign } = await import('@/lib/portal/design-store');
+    const { defaultPageDesign } = await import('@/lib/haproxy/page-design');
+    const show = async (service: Awaited<ReturnType<typeof site>>, host: string) => (await login.showSiteLogin(request(`https://${host}/.strix/anmelden`), service, host)).text();
+    const before = await show(await site(), HOST);
+    expect(before).toContain('<link rel="icon" href="data:image/svg+xml,');
+    // Größer, als HAProxy eine Seite ausliefern könnte: diese schickt Strix.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><desc>${'x'.repeat(40_000)}</desc></svg>`;
+    await savePortalDesign({
+      ...defaultPageDesign(), mode: 'designed', colors: { accent: '#aa3300', background: null, text: null }, footer: 'Fragen an die IT',
+      logo: { kind: 'custom', mime: 'image/svg+xml', data: Buffer.from(svg).toString('base64') }, lock: { title: 'Fernzugang', subtitle: null, submit: 'Los' },
+    });
+    expect((await loadPortalDesign()).logo.kind).toBe('custom');
+    const own = await show(await site(), HOST);
+    for (const part of ['<h1>Fernzugang</h1>', 'Los</button>', '#aa3300', 'Fragen an die IT']) expect(own).toContain(part);
+    expect(own.length).toBeGreaterThan(40_000);
+    const wiki = service('wiki', { lockedDomains: ['wiki.example.org'] }) as never;
+    expect(await show(wiki, 'wiki.example.org')).not.toContain('Fernzugang');
+    await savePortalDesign(defaultPageDesign());
+    expect(await show(await site(), HOST)).toBe(before);
+  });
+
+  it('bietet zur Auswahl an, was es noch nicht ist, und prüft alles vor dem Schreiben', async () => {
+    const { portalCandidates, readAccessPlan } = await import('@/lib/portal/access');
+    const { parseHaproxyConfig } = await import('@/lib/haproxy/config');
+    const { parseStreams } = await import('@/lib/haproxy/streams');
+    let text = fs.readFileSync(path.join(world.dir, 'haproxy.cfg'), 'utf8');
+    text = addService(text, service('offen', {}));
+    text = addService(text, service('gesperrt', { lockedDomains: ['gesperrt.example.org'], allowedIps: ['192.0.2.1'] }));
+    text = addStream(text, { scope: 'TEST', id: 'tcp_5432', name: 'Datenbank', port: 5432, servers: [{ name: '', target: '10.0.0.5:5432', weight: null }], balance: null, check: false, allowedSources: [] });
+    const candidates = portalCandidates({ services: parseHaproxyConfig(text), streams: parseStreams(text) }, null);
+    expect(candidates.map(({ id, open }) => [id, open])).toEqual([['tcp_5432', true], ['gesperrt', false]]);
+    expect(await readAccessPlan({ entries: [] }, candidates)).toBeNull();
+    expect(await readAccessPlan({ entries: 'tcp_5432', users: ['ada@example.org'], groups: ['technik'] }, candidates)).toMatchObject({ portalUsers: [ada], portalGroups: [team] });
+    await expect(readAccessPlan({ entries: ['tcp_5432'] }, candidates)).rejects.toThrow(/wer über das Captive Portal/);
+    await expect(readAccessPlan({ entries: ['offen'], users: [ada] }, candidates)).rejects.toMatchObject({ status: 409 });
   });
 
   it('beginnt den Weg zum Anbieter nicht von einer fremden Seite aus', async () => {

@@ -311,7 +311,7 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
     const renamedStream = opts.streamInput && opts.streamInput.id !== serviceId
       ? ` → ${opts.streamInput.id}`
       : '';
-    const from = [...s.allowedSources, ...(s.portal ? ['angemeldeten Adressen'] : [])];
+    const from = [...s.allowedSources, ...(s.portal ? ['Captive-Portal-IPs'] : [])];
     const sources = [isOpenToAll(s) ? 'von überall' : from.length > 0 ? `nur von ${from.join(', ')}` : '', countriesText(s)].filter(Boolean).join(', ');
     return (
       `${s.domains?.length ? 'TLS' : 'TCP'} ${serviceId}${renamedStream}: ${streamLabel(s)} → ` +

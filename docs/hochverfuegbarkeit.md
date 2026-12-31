@@ -120,7 +120,7 @@ Passwort enden die Sitzungen dieses Kontos auch auf dem Folgeknoten
 
 | In der Datenbank | Auf dem Folgeknoten |
 |---|---|
-| Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `strix-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
+| Design der Fehlerseiten und der Portalseite, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `strix-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
 | Sicherung, Updates, Weiterleitung des Protokolls | Je Knoten eingestellt. |
 | Statistik, Logs, Protokoll, Historie | Je Knoten: jeder zählt, was er selbst ausliefert und tut. |
 | Freischaltungen des Captive Portals | Je Knoten: jede Anmeldung lüde sonst HAProxy auf dem Folgeknoten neu. Nach einem Wechsel meldet man sich neu an ([`captive-portal.md`](captive-portal.md#hochverfügbarkeit)). |

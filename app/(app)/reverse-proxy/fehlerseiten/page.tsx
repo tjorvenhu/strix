@@ -1,12 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Link from '@/ui/tool/Link';
 import {
-  Code, ImageIcon, LayoutTemplate, Loader2, Palette, RotateCcw, Save, Type,
-  Upload, Undo2,
+  Code, LayoutTemplate, Loader2, Palette, RotateCcw, Save, Type, Undo2,
 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
@@ -19,14 +18,16 @@ import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
 import { SkeletonChart, SkeletonForm } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import ColorField from '@/components/reverse-proxy/ColorField';
+import ColorsSection from '@/components/reverse-proxy/design/ColorsSection';
+import FooterField from '@/components/reverse-proxy/design/FooterField';
+import LogoSection from '@/components/reverse-proxy/design/LogoSection';
+import OverrideField from '@/components/reverse-proxy/design/OverrideField';
+import { previewable } from '@/components/reverse-proxy/design/previewable';
 import DesignPreview from '@/components/reverse-proxy/DesignPreview';
 import ErrorPagesPanel, { type ErrorPagesRow } from '@/components/reverse-proxy/ErrorPagesPanel';
-import { STATIC_THEME_DEFAULTS, isHexColor } from '@/ui/static/page';
 import { useT } from '@/lib/i18n/react';
 import { formatNumber, msgid, LOCALES, LOCALE_NAMES, type Locale } from '@/lib/i18n';
 import {
-  base64ToBytes,
   bytesToBase64,
   defaultPageDesign,
   builtInDesign,
@@ -34,10 +35,7 @@ import {
   parsePageDesign,
   sniffLogoType,
   DESIGN_TEXT_LIMITS,
-  LOGO_TYPES,
   PAGE_MAX_BYTES,
-  type DesignColors,
-  type DesignLogo,
   type ErrorTextOverride,
   type LockTexts,
   type PageDesign,
@@ -89,24 +87,6 @@ interface DesignResult {
   entries: ErrorPageEntry[];
 }
 
-const COLOR_FIELDS: { key: keyof DesignColors; label: string; hint: string }[] = [
-  {
-    key: 'accent',
-    label: msgid('Akzent'),
-    hint: msgid('Knöpfe und Fokusrahmen. Die Schrift auf dem Knopf wird hell oder dunkel, je nachdem, was mehr Kontrast hat.'),
-  },
-  {
-    key: 'background',
-    label: msgid('Hintergrund'),
-    hint: msgid('Die Fläche der Seite. Karte und Kopfleiste werden daraus abgeleitet: auf hellem Grund weiß, auf dunklem etwas heller als der Grund.'),
-  },
-  {
-    key: 'text',
-    label: msgid('Text'),
-    hint: msgid('Überschrift und Fließtext. Gedämpfter Text und Rahmen entstehen als Mischung aus Text und Hintergrund.'),
-  },
-];
-
 const MODES: { mode: PageMode; label: string; hint: string }[] = [
   {
     mode: 'standard',
@@ -131,36 +111,6 @@ function ModeIcon({ mode }: { mode: PageMode }) {
   return <LayoutTemplate size={18} />;
 }
 
-function logoBytes(data: string): number {
-  return base64ToBytes(data)?.length ?? 0;
-}
-
-/**
- * Was die Vorschau zeigt, solange ein Feld gerade nicht gültig ist: dort die
- * Vorgabe. Ein halb getippter Farbwert soll die Vorschau nicht leeren.
- */
-function previewable(draft: PageDesign): PageDesign {
-  if (draft.mode === 'custom') return previewableCustom(draft);
-  const color = (value: string | null) => (value !== null && isHexColor(value) ? value : null);
-  const text = (value: string | null | undefined) => (value && value.trim() ? value : null);
-  const parsed = parsePageDesign({
-    ...draft,
-    colors: {
-      accent: color(draft.colors.accent),
-      background: color(draft.colors.background),
-      text: color(draft.colors.text),
-    },
-    errors: Object.fromEntries(
-      Object.entries(draft.errors).map(([status, entry]) => [
-        status,
-        { title: text(entry?.title), text: text(entry?.text) },
-      ])
-    ),
-    lock: { title: text(draft.lock.title), subtitle: text(draft.lock.subtitle), submit: text(draft.lock.submit) },
-  });
-  return parsed.ok ? parsed.design : defaultPageDesign();
-}
-
 /**
  * Eigenes HTML, solange es noch nicht gültig ist (zu groß, leer): die Vorschau
  * zeigt trotzdem, was dasteht. Die Meldung dazu steht über der Seite.
@@ -177,65 +127,6 @@ function previewableCustom(draft: PageDesign): PageDesign {
 }
 
 const same = (a: PageDesign | null, b: PageDesign | null) => JSON.stringify(a) === JSON.stringify(b);
-
-interface OverrideFieldProps {
-  label: string;
-  value: string | null | undefined;
-  fallback: string;
-  max: number;
-  multiline?: boolean;
-  onChange: (value: string | null) => void;
-}
-
-/**
- * Ein Text mit Vorgabe. Das Feld zeigt den Text, der gerade gilt. Wer genau die
- * Vorgabe eintippt, hat keinen eigenen Text, sondern die Vorgabe.
- */
-function OverrideField({ label, value, fallback, max, multiline, onChange }: OverrideFieldProps) {
-  const { t } = useT();
-  const custom = value !== null && value !== undefined;
-  const shown = custom ? value : fallback;
-  const change = (next: string) => onChange(next === fallback ? null : next);
-
-  return (
-    <div className="form-group">
-      <div className="form-label-row">
-        <span className="form-label">{label}</span>
-        {custom && <span className="badge-status badge-neutral">{t('Eigener Text')}</span>}
-      </div>
-      <div className="strix-design-field">
-        {multiline ? (
-          <textarea
-            className="form-textarea"
-            aria-label={label}
-            rows={3}
-            value={shown}
-            maxLength={max}
-            onChange={(event) => change(event.target.value)}
-          />
-        ) : (
-          <input
-            className="form-input"
-            aria-label={label}
-            value={shown}
-            maxLength={max}
-            onChange={(event) => change(event.target.value)}
-          />
-        )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon"
-          data-tooltip={t('Zurück auf den Text von Strix')}
-          aria-label={t('{label}: zurück auf den Text von Strix', { label })}
-          disabled={!custom}
-          onClick={() => onChange(null)}
-        >
-          <RotateCcw size={16} />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export default function ErrorPagesDesignPage() {
   const { apiFetch } = useApp();
@@ -255,10 +146,6 @@ export default function ErrorPagesDesignPage() {
   const [busy, setBusy] = useState<'save' | 'reset' | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [pageId, setPageId] = useState(DESIGN_PAGES[0].id);
-  /** Das zuletzt gewählte eigene Logo, damit „Eigenes“ nach „Keines“ es wiederfindet. */
-  const [lastCustom, setLastCustom] = useState<Extract<DesignLogo, { kind: 'custom' }> | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-
   const loadDesign = useCallback(async () => {
     try {
       const res = await apiFetch('/api/haproxy/error-pages/design');
@@ -303,7 +190,7 @@ export default function ErrorPagesDesignPage() {
   const dirty = draft !== null && !same(draft, saved);
 
   const parsed = useMemo(() => (current ? parsePageDesign(current, locale) : null), [current, locale]);
-  const preview = useMemo(() => (current ? previewable(current) : defaultPageDesign()), [current]);
+  const preview = useMemo(() => (current ? (current.mode === 'custom' ? previewableCustom(current) : previewable(current)) : defaultPageDesign()), [current]);
   const problem =
     parsed && !parsed.ok ? parsed.error : parsed?.ok ? designSizeError(parsed.design, locale, brand) : null;
 
@@ -361,11 +248,6 @@ export default function ErrorPagesDesignPage() {
     setDraft({ ...current, ...patch });
   }
 
-  function setColor(key: keyof DesignColors, value: string | null) {
-    if (!current) return;
-    edit({ colors: { ...current.colors, [key]: value } });
-  }
-
   function setErrorText(status: number, field: keyof ErrorTextOverride, value: string | null) {
     if (!current) return;
     const entry = { ...current.errors[status], [field]: value ?? undefined };
@@ -413,8 +295,7 @@ export default function ErrorPagesDesignPage() {
     return current.errors[entry.status] !== undefined;
   }
 
-  async function pickLogo(file: File) {
-    if (!current) return;
+  async function readLogo(file: File) {
     // Größer als eine ganze Seite passt nie. So wird eine solche Datei gar nicht
     // erst gelesen. Verkleinert wird nicht: das Ergebnis hätte niemand gesehen.
     if (file.size > PAGE_MAX_BYTES) {
@@ -426,7 +307,7 @@ export default function ErrorPagesDesignPage() {
           { size: number(file.size), budget: number(logoByteBudget(preview, brand)) }
         ),
       });
-      return;
+      return null;
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mime = sniffLogoType(bytes);
@@ -436,26 +317,15 @@ export default function ErrorPagesDesignPage() {
         title: t('Kein Bild'),
         message: t('Die Datei ist kein SVG, PNG, JPEG oder WebP. Geprüft wird der Inhalt der Datei, nicht ihre Endung.'),
       });
-      return;
+      return null;
     }
     const logo = { kind: 'custom' as const, mime, data: bytesToBase64(bytes) };
     const tooLarge = designSizeError({ ...preview, logo }, locale, brand);
     if (tooLarge) {
       notify({ variant: 'error', title: t('Logo zu groß'), message: tooLarge });
-      return;
+      return null;
     }
-    setLastCustom(logo);
-    edit({ logo });
-  }
-
-  function chooseLogo(kind: DesignLogo['kind']) {
-    if (kind === 'custom') {
-      const known = lastCustom ?? (saved?.logo.kind === 'custom' ? saved.logo : null);
-      if (known) edit({ logo: known });
-      else fileInput.current?.click();
-      return;
-    }
-    edit({ logo: { kind } });
+    return logo;
   }
 
   function report(result: DesignResult, done: string) {
@@ -720,119 +590,17 @@ export default function ErrorPagesDesignPage() {
 
             {current.mode === 'designed' && (
               <>
-                <section className="form-section">
-                  <div className="form-section-head">
-                    <span className="form-section-icon">
-                      <Palette size={17} />
-                    </span>
-                    <div>
-                      <div className="form-section-title">{t('Farben')}</div>
-                      <div className="form-section-sub">
-                        {brand?.accent
-                          ? t('Leer heißt: Akzent aus der Darstellung, sonst die Farbe von Strix.')
-                          : t('Leer heißt: die Farbe von Strix.')}
-                      </div>
-                    </div>
-                  </div>
-                  {COLOR_FIELDS.map((field) => (
-                    <ColorField
-                      key={field.key}
-                      label={t(field.label)}
-                      hint={t(field.hint)}
-                      value={current.colors[field.key]}
-                      fallback={(field.key === 'accent' ? brand?.accent : null) ?? STATIC_THEME_DEFAULTS[field.key]}
-                      onChange={(value) => setColor(field.key, value)}
-                    />
-                  ))}
-                </section>
+                <ColorsSection colors={current.colors} brandAccent={brand?.accent ?? null} onChange={(colors) => edit({ colors })} />
 
-                <section className="form-section">
-                  <div className="form-section-head">
-                    <span className="form-section-icon">
-                      <ImageIcon size={17} />
-                    </span>
-                    <div>
-                      <div className="form-section-title">
-                        {t('Logo und Name')}
-                        <InfoHint text={t('Das Logo steckt als Data-URI in jeder Seite: HAProxy liefert eine Fehlerseite als eine Datei aus und lädt nichts nach. Erlaubt sind SVG, PNG, JPEG und WebP, geprüft am Inhalt der Datei. Ein SVG wird als Bild eingebunden und führt kein Skript aus. Strix verkleinert keine Bilder.')} />
-                      </div>
-                      <div className="form-section-sub">{t('Oben auf jeder Seite.')}</div>
-                    </div>
-                  </div>
-
-                  <div className="choice-group" role="group" aria-label={t('Logo')}>
-                    {(
-                      [
-                        ['strix', brand ? msgid('Aus der Darstellung') : msgid('Logo von Strix')],
-                        ['custom', msgid('Eigenes')],
-                        ['none', msgid('Keines')],
-                      ] as const
-                    ).map(([kind, label]) => (
-                      <button
-                        key={kind}
-                        type="button"
-                        className={`choice-btn${current.logo.kind === kind ? ' active' : ''}`}
-                        aria-pressed={current.logo.kind === kind}
-                        onClick={() => chooseLogo(kind)}
-                      >
-                        {t(label)}
-                      </button>
-                    ))}
-                  </div>
-
-                  <input
-                    ref={fileInput}
-                    type="file"
-                    accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
-                    style={{ display: 'none' }}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      event.target.value = '';
-                      if (file) void pickLogo(file);
-                    }}
-                  />
-
-                  {current.logo.kind === 'custom' && (
-                    <div className="strix-design-field">
-                      <span className="form-hint">
-                        {t('{type}, {bytes} Bytes', {
-                          type: LOGO_TYPES[current.logo.mime],
-                          bytes: number(logoBytes(current.logo.data)),
-                        })}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => fileInput.current?.click()}
-                      >
-                        <Upload size={14} />
-                        {t('Andere Datei')}
-                      </button>
-                    </div>
-                  )}
-                  <span className="form-hint">
-                    {t('Mit den jetzigen Texten passt eine Logo-Datei bis {bytes} Bytes.', {
-                      bytes: number(logoByteBudget(preview, brand)),
-                    })}
-                  </span>
-
-                  <div className="form-group">
-                    <div className="form-label-row">
-                      <label className="form-label" htmlFor="design-brand">
-                        {t('Name neben dem Logo')}
-                      </label>
-                      <InfoHint text={t('Optional, etwa der Name der Firma. Steht neben dem Logo oder allein, wenn kein Logo gewählt ist.')} />
-                    </div>
-                    <input
-                      id="design-brand"
-                      className="form-input"
-                      value={current.brand}
-                      maxLength={DESIGN_TEXT_LIMITS.brand}
-                      placeholder={t('Kein Name')}
-                      onChange={(event) => edit({ brand: event.target.value })}
-                    />
-                  </div>
-                </section>
+                <LogoSection
+                  logo={current.logo}
+                  brand={current.brand}
+                  branded={brand !== null}
+                  info={t('Das Logo steckt als Data-URI in jeder Seite: HAProxy liefert eine Fehlerseite als eine Datei aus und lädt nichts nach. Erlaubt sind SVG, PNG, JPEG und WebP, geprüft am Inhalt der Datei. Ein SVG wird als Bild eingebunden und führt kein Skript aus. Strix verkleinert keine Bilder.')}
+                  limit={t('Mit den jetzigen Texten passt eine Logo-Datei bis {bytes} Bytes.', { bytes: number(logoByteBudget(preview, brand)) })}
+                  read={readLogo}
+                  onChange={edit}
+                />
 
                 <section className="form-section">
                   <div className="form-section-head">
@@ -903,22 +671,7 @@ export default function ErrorPagesDesignPage() {
               </>
             )}
 
-              <div className="form-group">
-                <div className="form-label-row">
-                  <label className="form-label" htmlFor="design-footer">
-                    {t('Fußzeile')}
-                  </label>
-                  <InfoHint text={t('Optional, auf jeder Seite unten, etwa ein Kontakt. Ein Link wird daraus nicht: die Seite zeigt den Text, wie er hier steht.')} />
-                </div>
-                <input
-                  id="design-footer"
-                  className="form-input"
-                  value={current.footer}
-                  maxLength={DESIGN_TEXT_LIMITS.footer}
-                  placeholder={t('Keine Fußzeile')}
-                  onChange={(event) => edit({ footer: event.target.value })}
-                />
-              </div>
+              <FooterField value={current.footer} onChange={(footer) => edit({ footer })} />
             </section>
             </>
             )}

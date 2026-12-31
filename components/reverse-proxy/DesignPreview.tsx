@@ -1,15 +1,14 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Monitor, Moon, Smartphone, Sun } from 'lucide-react';
+import { useMemo } from 'react';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import Segmented from '@/ui/tool/Segmented';
 import { useT } from '@/lib/i18n/react';
 import { formatNumber } from '@/lib/i18n';
 import { DESIGN_PAGES, designPageHtml, designPageLabel, designPageSizes } from '@/lib/haproxy/design-pages';
 import { PAGE_MAX_BYTES, type PageDesign } from '@/lib/haproxy/page-design';
 import type { PageBrand } from '@/lib/haproxy/page-brand';
+import PagePreview from './design/PagePreview';
 
 /**
  * Die Vorschau einer Fehlerseite oder der Passwortabfrage.
@@ -21,45 +20,7 @@ import type { PageBrand } from '@/lib/haproxy/page-brand';
  * im Browser mit dem Entwurf aus dem Formular. Eine eigene Fassung für die
  * Vorschau gibt es nicht, also auch keine, die anders aussehen könnte als das
  * Ergebnis.
- *
- * ── Warum `iframe` mit `sandbox` ──
- *
- * Die Seite bringt ihr eigenes `<style>` mit und würde sonst die Oberfläche
- * umfärben. Das leere `sandbox` nimmt ihr außerdem alles, was sie hier nicht
- * braucht: Skripte (sie blenden „Zurück" ein), das Abschicken des Formulars,
- * den Zugriff auf die Sitzung. `srcDoc` und kein Verweis auf eine Route: der
- * Entwurf ist noch nirgends gespeichert, und die CSP der Oberfläche
- * (`next.config.ts`) erlaubt ein solches Dokument samt eingebettetem Logo
- * (`img-src data:`), ohne dass sie sich dafür ändern müsste.
- *
- * `inert`: ein Klick auf „Zur Startseite" lüde sonst Strix in den Rahmen.
- *
- * Die Seite im Rahmen spricht die Sprache des Designs (`design.locale`), alles
- * drumherum die der Oberfläche.
- *
- * ── Hell und dunkel ──
- *
- * Die Seite von Strix folgt `prefers-color-scheme` des Besuchers, eine eigene
- * Vorlage kann es auch. Im Rahmen gilt dafür das `color-scheme` des `iframe`
- * selbst, nicht das des Rechners, an dem jemand Strix bedient: so zeigt der
- * Umschalter beide Fassungen, ohne das Dokument anzufassen.
- *
- * ── Warum verkleinert ──
- *
- * Die Fehlerseite hat unter 640 px eine eigene Anordnung. In einer Spalte von
- * 500 px sähe man immer nur die, also nie, was ein Besucher am Bildschirm
- * sieht. Der Rahmen bekommt deshalb die Maße eines Bildschirms und wird als
- * Ganzes auf die Breite der Spalte verkleinert.
  */
-
-const VIEWPORTS = {
-  wide: { width: 1280, height: 800 },
-  narrow: { width: 390, height: 760 },
-} as const;
-
-type Viewport = keyof typeof VIEWPORTS;
-
-type Scheme = 'light' | 'dark';
 
 interface DesignPreviewProps {
   design: PageDesign;
@@ -71,30 +32,17 @@ interface DesignPreviewProps {
 
 export default function DesignPreview({ design, brand, pageId, onPageChange }: DesignPreviewProps) {
   const { t, locale } = useT();
-  const [viewport, setViewport] = useState<Viewport>('wide');
-  const [scheme, setScheme] = useState<Scheme>('light');
-  const [available, setAvailable] = useState(0);
-  const stage = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setAvailable(entry.contentRect.width));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
   const page = DESIGN_PAGES.find((entry) => entry.id === pageId) ?? DESIGN_PAGES[0];
-  const html = useDeferredValue(useMemo(() => designPageHtml(page, design, brand), [page, design, brand]));
+  const html = useMemo(() => designPageHtml(page, design, brand), [page, design, brand]);
   const largest = useMemo(() => designPageSizes(design, brand)[0], [design, brand]);
 
-  const { width, height } = VIEWPORTS[viewport];
-  const scale = Math.min(1, available / width);
   const over = largest.bytes > PAGE_MAX_BYTES;
 
   return (
-    <div className="card strix-design-preview">
-      <div className="strix-design-bar">
+    <PagePreview
+      html={html}
+      title={t('Vorschau: {page}', { page: designPageLabel(page, t) })}
+      pick={
         <Select
           value={page.id}
           onChange={onPageChange}
@@ -104,43 +52,8 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
             hint: t(entry.hint),
           }))}
         />
-        <Segmented
-          label={t('Breite der Vorschau')}
-          value={viewport}
-          options={[
-            { value: 'wide', label: t('Bildschirm'), icon: <Monitor size={15} /> },
-            { value: 'narrow', label: t('Handy'), icon: <Smartphone size={15} /> },
-          ]}
-          onChange={setViewport}
-        />
-        <Segmented
-          label={t('Farbschema des Besuchers')}
-          value={scheme}
-          options={[
-            { value: 'light', label: t('Hell'), icon: <Sun size={15} />, iconOnly: true },
-            { value: 'dark', label: t('Dunkel'), icon: <Moon size={15} />, iconOnly: true },
-          ]}
-          onChange={setScheme}
-        />
-      </div>
-
-      <div className="strix-design-stage" ref={stage} style={{ height: height * scale }}>
-        <iframe
-          className="strix-design-frame"
-          title={t('Vorschau: {page}', { page: designPageLabel(page, t) })}
-          sandbox=""
-          inert
-          srcDoc={html}
-          style={{
-            width,
-            height,
-            colorScheme: scheme,
-            transform: `scale(${scale})`,
-            marginLeft: Math.max(0, (available - width * scale) / 2),
-          }}
-        />
-      </div>
-
+      }
+    >
       <div className="form-group">
         <div className="form-label-row">
           <span className="form-label">
@@ -162,6 +75,6 @@ export default function DesignPreview({ design, brand, pageId, onPageChange }: D
         </div>
         <span className="form-hint">{t('Am größten ist „{page}“.', { page: designPageLabel(largest.page, t) })}</span>
       </div>
-    </div>
+    </PagePreview>
   );
 }

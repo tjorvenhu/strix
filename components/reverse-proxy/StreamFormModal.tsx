@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import FormHint from '@/components/FormHint';
-import { Plus, Loader2, X, Cable, Globe, LockKeyhole, Server, ShieldAlert, Info, Check, Shield } from 'lucide-react';
+import { Plus, Loader2, X, Cable, Globe, LockKeyhole, Server, ShieldAlert, Info, Check, Shield, SlidersHorizontal } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
@@ -38,11 +38,11 @@ import PassthroughSection from './PassthroughSection';
 import SendProxyPick from './SendProxyPick';
 import CountryRulePick, { useCountryContext } from './CountryRulePick';
 import { countryDraft, countryRule } from './countryDraft';
-import ReserveFields, { splitReserves, type ReserveRow } from './ReserveFields';
+import ReserveFields, { AddReserve, splitReserves, type ReserveRow } from './ReserveFields';
 import { msg, msgid } from '@/lib/i18n';
 import { Overlay } from '@/ui/tool/Overlay';
 
-const NOBODY_CHOSEN = msg('Wählen Sie aus, wessen angemeldete Adressen durchkommen.');
+const NOBODY_CHOSEN = msg('Wählen Sie aus, wer über das Captive Portal durchkommt.');
 
 /**
  * Anlegen und Bearbeiten einer TCP-Weiterleitung.
@@ -100,13 +100,14 @@ function readPortField(raw: string, previous: string): string {
   return Number(digits) > STREAM_PORT_MAX ? previous : digits;
 }
 
-type StreamTab = 'port' | 'ziel' | 'zugriff';
+type StreamTab = 'port' | 'ziel' | 'zugriff' | 'erweitert';
 
-/** Dieselbe Führung wie im Dialog der Ziele: erst der Port, dann wohin, dann wer darf. */
+/** Dieselbe Führung wie im Dialog der Ziele: erst der Port, dann wohin, dann wer darf, zuletzt Seltenes. */
 const STREAM_TABS: FormStep<StreamTab>[] = [
   { key: 'port', label: msgid('Port'), next: msgid('Weiter zum Port'), icon: Cable },
   { key: 'ziel', label: msgid('Ziel'), next: msgid('Weiter zum Ziel'), icon: Server },
   { key: 'zugriff', label: msgid('Zugriff'), next: msgid('Weiter zum Zugriff'), icon: Shield },
+  { key: 'erweitert', label: msgid('Erweitert'), next: msgid('Weiter zu Erweitert'), icon: SlidersHorizontal },
 ];
 
 const PASSTHROUGH_TABS: FormStep<StreamTab>[] = [
@@ -407,7 +408,11 @@ export default function StreamFormModal({
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
-            <FormSteps steps={tabs} value={tab} onChange={setTab} />
+            <FormSteps
+              steps={tabs.map((step) => (step.key === 'erweitert' ? { ...step, count: (sendProxy ? 1 : 0) + (check ? 0 : 1) } : step))}
+              value={tab}
+              onChange={setTab}
+            />
 
             <fieldset className="form-lock" disabled={readOnly}>
             <div className="form-columns">
@@ -558,7 +563,7 @@ export default function StreamFormModal({
                     </span>
                     <div>
                       <div className="form-section-title">{t('Erreichbar von')}</div>
-                      <div className="form-section-sub">{t(portal ? 'Von diesen Adressen, und von angemeldeten.' : 'Leer heißt: von jeder Adresse im Internet.')}</div>
+                      <div className="form-section-sub">{t(portal ? 'Von diesen Adressen und von Captive-Portal-IPs.' : 'Leer heißt: von jeder Adresse im Internet.')}</div>
                     </div>
                   </div>
 
@@ -680,28 +685,6 @@ export default function StreamFormModal({
                     ))}
                   </div>
 
-                  <div>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setServers([...servers, { ...EMPTY_SERVER }])}
-                    >
-                      <Plus size={14} />
-                      {t('Ziel hinzufügen')}
-                    </button>
-                  </div>
-                  <span className="form-hint">
-                    {t(passthrough ? 'Wie HAProxy das Ziel erreicht, mit dem Port, auf dem es HTTPS spricht.' : 'Wie HAProxy das Ziel erreicht. Der Port darf ein anderer sein als hier.')}
-                  </span>
-                  {balancing && (
-                    <span className="form-hint">
-                      {rich(
-                        'Das Gewicht ist der Anteil eines Ziels im Verhältnis zu den anderen. Leer heißt, dass keine {weight}-Angabe geschrieben wird und HAProxys Vorgabe gilt. {zero} nimmt ein Ziel aus der Verteilung, ohne bestehende Verbindungen zu trennen.',
-                        { weight: <code>{'weight'}</code>, zero: <strong>0</strong> }
-                      )}
-                    </span>
-                  )}
-
                   <ReserveFields
                     value={reserves}
                     onChange={setReserves}
@@ -719,9 +702,31 @@ export default function StreamFormModal({
                     onCheck={() => setCheck(true)}
                   />
 
-                  <div className="form-subsection">
-                    {balancing && (
-                      <div className="form-group">
+                  <div className="strix-form-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setServers([...servers, { ...EMPTY_SERVER }])}
+                    >
+                      <Plus size={14} />
+                      {t('Ziel hinzufügen')}
+                    </button>
+                    <AddReserve value={reserves} onChange={setReserves} />
+                  </div>
+                  <span className="form-hint">
+                    {t(passthrough ? 'Wie HAProxy das Ziel erreicht, mit dem Port, auf dem es HTTPS spricht.' : 'Wie HAProxy das Ziel erreicht. Der Port darf ein anderer sein als hier.')}
+                  </span>
+                  {balancing && (
+                    <span className="form-hint">
+                      {rich(
+                        'Das Gewicht ist der Anteil eines Ziels im Verhältnis zu den anderen. Leer heißt, dass keine {weight}-Angabe geschrieben wird und HAProxys Vorgabe gilt. {zero} nimmt ein Ziel aus der Verteilung, ohne bestehende Verbindungen zu trennen.',
+                        { weight: <code>{'weight'}</code>, zero: <strong>0</strong> }
+                      )}
+                    </span>
+                  )}
+
+                  {balancing && (
+                    <div className="form-subsection"><div className="form-group">
                         <div className="form-label-row">
                           <label className="form-label">{t('Verteilverfahren')}</label>
                           {/* „URI Hash" fehlt in der Auswahl, und das ist kein Versehen:
@@ -745,9 +750,13 @@ export default function StreamFormModal({
                             })),
                           ]}
                         />
-                      </div>
-                    )}
+                    </div></div>
+                  )}
+                </section>
+)}
 
+                {tab === 'erweitert' && (
+                <section className="form-section">
                     <div className="form-subsection-head">
                       <div>
                         <div className="form-section-title">{t('Verbindungsprüfung')}</div>
@@ -771,9 +780,10 @@ export default function StreamFormModal({
                         {t('Aus heißt: über den Zustand der Ziele ist nichts bekannt, und die Karte zeigt keine Farbe. HAProxy schickt Verbindungen auch an ein Ziel, das nicht antwortet.')}
                       </div>
                     )}
-                  </div>
-
-                  <div className="form-subsection">
+                </section>
+                )}
+                {tab === 'erweitert' && (
+                <section className="form-section">
                     <div className="form-group">
                       <div className="form-label-row">
                         <label className="form-label">{t('PROXY-Protokoll zum Ziel')}</label>
@@ -781,9 +791,8 @@ export default function StreamFormModal({
                       </div>
                       <SendProxyPick value={sendProxy} onChange={setSendProxy} />
                     </div>
-                  </div>
                 </section>
-)}
+                )}
 
                 {tab === 'ziel' && (
                 <div className="form-note">

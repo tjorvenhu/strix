@@ -229,7 +229,7 @@ export function refuseSurfaceLockout(
   if (!surfaceLocked(surface, next.lockedDomains) || next.passwordLock || next.userLock) return null;
   // Schaltet jemand das Portal aus, käme niemand mehr hinein, der es wieder einschalten könnte.
   if (next.portal && next.allowedIps && next.allowedIps.length + (next.bypassIps?.length ?? 0) === 0) {
-    return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Neben den angemeldeten Adressen braucht es mindestens eine feste.', {
+    return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Neben den Captive-Portal-IPs braucht es mindestens eine feste.', {
       url: surface.url,
     });
   }

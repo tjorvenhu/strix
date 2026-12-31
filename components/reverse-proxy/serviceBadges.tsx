@@ -55,7 +55,7 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, trans
     const users = service.userLock?.users.length ?? null;
     const userGroups = service.userLock?.groups.length ?? 0;
     const names = locked.join(', ');
-    const addresses = [...service.allowedIps, ...(service.portal ? [t('angemeldeten Adressen')] : [])].join(', ');
+    const addresses = [...service.allowedIps, ...(service.portal ? [t('Captive-Portal-IPs')] : [])].join(', ');
     badges.push({
       key: 'lock',
       tone: 'warning',
@@ -166,7 +166,7 @@ export function streamAccessBadges(stream: HaproxyStream, translator: Translator
     }];
   }
   if (sources.length === 0) {
-    return [...countries, { key: 'limited', tone: 'warning', icon: <Users size={SIZE} />, label: t('Angemeldete Adressen'), tooltip: t('Erreichbar nach der Anmeldung am Captive Portal, sonst zu.') }];
+    return [...countries, { key: 'limited', tone: 'warning', icon: <Users size={SIZE} />, label: t('Captive-Portal-IPs'), tooltip: t('Erreichbar nach der Anmeldung am Captive Portal, sonst zu.') }];
   }
   return [...countries, {
     key: 'limited',
@@ -174,7 +174,7 @@ export function streamAccessBadges(stream: HaproxyStream, translator: Translator
     icon: <ShieldAlert size={SIZE} />,
     label: sources.length === 1 ? sources[0] : t('{count} Absender', { count: sources.length }),
     tooltip: stream.portal
-      ? t('Nur erreichbar von {addresses} und von angemeldeten Adressen.', { addresses: sources.join(', ') })
+      ? t('Nur erreichbar von {addresses} und von Captive-Portal-IPs.', { addresses: sources.join(', ') })
       : t('Nur erreichbar von {addresses}. Alles andere wird abgewiesen, bevor ein Byte gelesen wird.', {
           addresses: sources.join(', '),
         }),

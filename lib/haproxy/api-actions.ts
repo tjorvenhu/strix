@@ -230,7 +230,7 @@ export interface ServiceRunStarted {
 }
 
 /** In die Datei kommt die Kennung. Genannt werden Konten auch mit ihrer E-Mail-Adresse und Benutzergruppen mit ihrem Namen. */
-async function withUserIds(given: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function withUserIds(given: Record<string, unknown>): Promise<Record<string, unknown>> {
   const body = { ...given };
   const named = (fields: string[]) => fields.filter((field) => Array.isArray(body[field]) && (body[field] as unknown[]).length > 0);
 

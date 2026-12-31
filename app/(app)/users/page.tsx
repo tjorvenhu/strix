@@ -18,8 +18,8 @@ import type { PublicUser } from '@/lib/auth/users';
 import type { GroupView } from '@/lib/auth/group-actions';
 
 /**
- * Benutzer: Konten, Benutzergruppen und die Anbieter, über die man sich anmeldet. Die beiden letzten
- * gehören zum Enterprise-Modus: ohne sie steht nur die Liste der Konten da, ohne Reiter.
+ * Benutzer: Konten, Benutzergruppen und die Anbieter, über die man sich anmeldet. Die Anbieter gehören
+ * zum Enterprise-Modus, ohne ihn fehlt ihr Reiter.
  */
 
 type UsersArea = 'konten' | 'gruppen' | 'anbieter';
@@ -57,7 +57,8 @@ function UsersView() {
   const manage = useAllowed()('POST /api/users');
   const { t } = useT();
   const extended = session.features?.oidc === true;
-  const [area, selectArea] = useArea(extended ? AREAS : AREAS.slice(0, 1), '/users');
+  const areas = extended ? AREAS : AREAS.filter((entry) => entry.key !== 'anbieter');
+  const [area, selectArea] = useArea(areas, '/users');
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -72,7 +73,7 @@ function UsersView() {
     try {
       const [users, groups, sources] = await Promise.all([
         get('/api/users'),
-        extended ? get('/api/user-groups') : [],
+        get('/api/user-groups'),
         extended ? get('/api/identity-providers') : NO_SOURCES,
       ]);
       setData({ users, groups, sources });
@@ -108,7 +109,7 @@ function UsersView() {
       </div>
 
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
-      {extended && <AreaTabs areas={AREAS} value={area} onChange={selectArea} />}
+      {<AreaTabs areas={areas} value={area} onChange={selectArea} />}
 
       {!data ? (
         !error && <SkeletonTable columns={6} rows={4} />

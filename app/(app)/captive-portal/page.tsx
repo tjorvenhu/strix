@@ -5,6 +5,7 @@ import { DoorOpen, KeyRound, Timer, Waypoints } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
+import PortalAccessDialog from '@/components/portal/PortalAccessDialog';
 import PortalCard from '@/components/portal/PortalCard';
 import PortalDialog from '@/components/portal/PortalDialog';
 import PortalEntries from '@/components/portal/PortalEntries';
@@ -33,6 +34,7 @@ export default function CaptivePortalPage() {
   const [portal, setPortal] = useState<PortalOverview | null>(null);
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [runId, setRunId] = useState('');
 
   const load = useCallback(async () => {
@@ -84,7 +86,7 @@ export default function CaptivePortalPage() {
           <div className="strix-main-side">
             <div className="strix-stack">
               <PortalGrants grants={portal.grants} reload={load} />
-              <PortalEntries entries={portal.entries} on={!page.paused} />
+              <PortalEntries entries={portal.entries} on={!page.paused} onAdd={manage && portal.candidates.length > 0 ? () => setChoosing(true) : null} />
             </div>
             <div className="strix-side">
               <PortalCard portal={portal} page={page} busy={runId !== ''} onStarted={setRunId} onEdit={() => setDialog(true)} />
@@ -95,7 +97,7 @@ export default function CaptivePortalPage() {
         <>
           {portal.entries.length > 0 && (
             <div className="alert alert-warning sys-block">
-              {t('Ohne Portal kommt über angemeldete Adressen niemand durch: {names}.', { names: portal.entries.map((entry) => entry.name).join(', ') })}
+              {t('Ohne Portal kommt hier niemand über Captive-Portal-IPs durch: {names}.', { names: portal.entries.map((entry) => entry.name).join(', ') })}
             </div>
           )}
           <div className="card">
@@ -121,6 +123,7 @@ export default function CaptivePortalPage() {
         </>
       )}
 
+      {choosing && portal && <PortalAccessDialog candidates={portal.candidates} onClose={() => setChoosing(false)} />}
       {dialog && portal && (
         <PortalDialog
           portal={portal}

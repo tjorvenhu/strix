@@ -50,12 +50,9 @@ export interface PageBrand {
   logoTooLarge: boolean;
 }
 
-/** Mehr Base64 trägt keine Seite. */
-const IMAGE_BASE64_MAX = Math.ceil(PAGE_MAX_BYTES / 3) * 4;
-
-function pageImage(image: BrandingImage | null): PageBrandImage | 'too-large' | null {
+function pageImage(image: BrandingImage | null, max: number): PageBrandImage | 'too-large' | null {
   if (!image) return null;
-  return image.data.length > IMAGE_BASE64_MAX ? 'too-large' : { mime: image.mime, data: image.data };
+  return image.data.length > Math.ceil(max / 3) * 4 ? 'too-large' : { mime: image.mime, data: image.data };
 }
 
 /**
@@ -64,10 +61,12 @@ function pageImage(image: BrandingImage | null): PageBrandImage | 'too-large' | 
  */
 export function pageBrandFrom(
   branding: Branding,
-  images: { logo: BrandingImage | null; logoDark: BrandingImage | null }
+  images: { logo: BrandingImage | null; logoDark: BrandingImage | null },
+  /** Was ein Bild wiegen darf. Vorgabe ist die Grenze einer Seite, die HAProxy ausliefert. */
+  max = PAGE_MAX_BYTES
 ): PageBrand | null {
-  const logo = branding.images.logo ? pageImage(images.logo) : null;
-  const logoDark = branding.images.logoDark ? pageImage(images.logoDark) : null;
+  const logo = branding.images.logo ? pageImage(images.logo, max) : null;
+  const logoDark = branding.images.logoDark ? pageImage(images.logoDark, max) : null;
   const brand: PageBrand = {
     name: branding.name,
     accent: branding.accent ? readableAccent(branding.accent) : null,

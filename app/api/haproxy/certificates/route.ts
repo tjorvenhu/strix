@@ -97,7 +97,7 @@ function usersByFile(
     const served = files.find((entry) => entry.file === file);
     return (served ? (use.get(served) ?? []) : []).map((service) => ({
       id: service.id,
-      slug: service.scope && service.id !== surfaceId ? scopeSlug(service.scope) : null,
+      slug: service.scope && service.id !== surfaceId && !service.portalPage ? scopeSlug(service.scope) : null,
     }));
   };
 }

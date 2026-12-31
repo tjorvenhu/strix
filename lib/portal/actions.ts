@@ -8,12 +8,14 @@ import { scopeSlug, type HaproxyService } from '../haproxy/config';
 import { CERTIFICATE_RUN_MS } from '../dns/records';
 import { familyHosts } from '../haproxy/portal';
 import { probeProxy, type ProxyProbe } from '../haproxy/provision';
+import { surfaceTarget } from '../haproxy/protected';
 import { waitForRun, type HaproxyActor } from '../haproxy/runner';
 import { streamLabel } from '../haproxy/streams';
 import { msg } from '../i18n/translate';
 import { getSettings, updateSettings } from '../settings';
 import { listenPort, normalizeSetupDomain, SETUP_SCOPE, validateSetupDomain } from '../setup/rules';
 import type { PortalGrant } from '../types';
+import { applyAccessPlan, portalCandidates, readAccessPlan, type PortalCandidate } from './access';
 import { activeAddresses, endGrant, listGrants } from './grants';
 import { ensurePortalRecords, readPortalNames, removePortalRecords, type PortalNames } from './names';
 import { syncPortal } from './sync';
@@ -41,8 +43,10 @@ export interface PortalOverview {
   /** `null`: nicht eingerichtet. */
   page: { id: string; domain: string; paused: boolean; hosts: string[]; editable: boolean } | null;
   minutes: number;
-  /** Was über angemeldete Adressen erreichbar ist. */
+  /** Was über das Portal erreichbar ist. */
   entries: PortalEntryView[];
+  /** Was es noch werden kann. */
+  candidates: PortalCandidate[];
   /** Wer gerade freigeschaltet ist, die neuesten zuerst. */
   grants: PortalGrantView[];
 }
@@ -76,6 +80,9 @@ function entriesOf({ services, streams }: ProxyProbe): PortalEntryView[] {
   ];
 }
 
+const candidatesOf = (probe: ProxyProbe, publicUrl: string | null): PortalCandidate[] =>
+  portalCandidates(probe, surfaceTarget(probe.services, { publicUrl })?.serviceId ?? null);
+
 export async function portalOverview(): Promise<PortalOverview> {
   const [probe, settings, grants] = await Promise.all([readProbe(), getSettings(), listGrants()]);
   const page = pageOf(probe);
@@ -89,6 +96,7 @@ export async function portalOverview(): Promise<PortalOverview> {
     },
     minutes: settings.portalMinutes,
     entries: entriesOf(probe),
+    candidates: candidatesOf(probe, settings.publicUrl),
     grants: grants
       .map((grant) => ({ id: grant.$id, email: grant.email, provider: grant.provider, since: grant.since, addresses: activeAddresses(grant) }))
       .filter((grant) => grant.addresses.length > 0)
@@ -127,35 +135,45 @@ function extendWhenDone(runId: string, actor: HaproxyActor): void {
     .catch((err: unknown) => console.error('[portal] Namen für IPv4 und IPv6 nicht eingerichtet:', err instanceof Error ? err.message : err));
 }
 
+/** Mit `entries` ist gleich ausgewählt, was darüber erreichbar ist. Eingetragen wird es, wenn die Seite steht: vorher käme niemand hinein. */
 export async function createPortal(body: Record<string, unknown>, actor: HaproxyActor): Promise<ServiceRunStarted> {
+  const plan = await readAccessPlan(body, candidatesOf(await readProbe(), (await getSettings()).publicUrl));
   const started = await createServiceRun(
     { ...readTarget(body), scope: SETUP_SCOPE, servers: [{ target: `127.0.0.1:${listenPort(process.env.PORT)}` }], portalPage: true },
     actor
   );
   if (body.minutes !== undefined) await setMinutes(body.minutes, actor);
+  if (plan) {
+    void waitForRun(started.runId, CERTIFICATE_RUN_MS)
+      .then((run) => (run.status === 'success' ? applyAccessPlan(plan, actor) : undefined))
+      .catch((err: unknown) => console.error('[portal] Auswahl der Ziele nicht eingetragen:', err instanceof Error ? err.message : err));
+  }
   extendWhenDone(started.runId, actor);
   return started;
 }
 
 /**
- * Dauer, Domain, ein und aus. Was fehlt, bleibt. Ausschalten pausiert das Ziel der Seite: alle
+ * Dauer, Domain, ein und aus, und mit `entries` weitere Ziele. Was fehlt, bleibt. Ausschalten pausiert das Ziel der Seite: alle
  * Freischaltungen enden (`syncPortal`), Zertifikat und DNS-Einträge bleiben fürs Wiedereinschalten.
  */
-export async function updatePortal(body: Record<string, unknown>, actor: HaproxyActor): Promise<{ runId: string | null }> {
+export async function updatePortal(body: Record<string, unknown>, actor: HaproxyActor): Promise<{ runId: string | null; accessRunIds?: string[] }> {
+  const probe = await readProbe();
+  const page = pageOf(probe) ?? (await requirePage());
+  const plan = await readAccessPlan(body, candidatesOf(probe, (await getSettings()).publicUrl));
   if (body.minutes !== undefined) await setMinutes(body.minutes, actor);
-  const page = await requirePage();
   const moves = body.domain !== undefined && normalizeSetupDomain(String(body.domain)) !== page.domains[0];
   const change = {
     ...(moves ? readTarget(body) : {}),
     ...(typeof body.on === 'boolean' && body.on === page.paused ? { paused: !body.on } : {}),
   };
-  if (Object.keys(change).length === 0) return { runId: null };
+  const accessRunIds = plan ? await applyAccessPlan(plan, actor) : undefined;
+  if (Object.keys(change).length === 0) return { runId: null, ...(accessRunIds ? { accessRunIds } : {}) };
   const { runId } = await updateServiceRun(page.id, change, actor);
   if (moves) {
     void waitForRun(runId, CERTIFICATE_RUN_MS).then((run) => (run.status === 'success' ? removePortalRecords(page.domains) : undefined)).catch(() => undefined);
     extendWhenDone(runId, actor);
   }
-  return { runId };
+  return { runId, ...(accessRunIds ? { accessRunIds } : {}) };
 }
 
 /** Die Namen für IPv4 und IPv6 an die Seite hängen: Einträge, Zertifikat, Domains. */

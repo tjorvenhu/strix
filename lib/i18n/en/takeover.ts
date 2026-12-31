@@ -149,7 +149,7 @@ export const takeover: Dictionary = {
     'The section of the global settings is missing. Access protection and global headers therefore cannot be changed.',
   'Die Schutzregeln fallen weg, solange experimentelle Funktionen unter „Allgemein“ ausgeschaltet sind.':
     'The protection rules are dropped as long as experimental features are switched off under “General”.',
-  'Sperren auf Benutzer und angemeldete Adressen gelten nur für Konten, die es hier gibt. Prüfen Sie die Auswahl nach der Übernahme.':
+  'Sperren auf Benutzer und Captive-Portal-IPs gelten nur für Konten, die es hier gibt. Prüfen Sie die Auswahl nach der Übernahme.':
     'Locks to users and signed-in addresses only count accounts that exist here. Check the selection after the takeover.',
   'Mindestens ein Ziel liegt auf dem Server selbst (127.0.0.1). Auf einem anderen Server ist es dort nicht erreichbar.':
     'At least one target is on the server itself (127.0.0.1). On another server it cannot be reached there.',

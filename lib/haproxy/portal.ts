@@ -74,7 +74,7 @@ export function readPortalInput(raw: Readonly<Record<string, unknown>>): Subject
 
 export function validatePortalAccess(access: Subjects | null | undefined): Message | null {
   return access && !isValidPortalAccess(access)
-    ? msg('Die Angaben zu den angemeldeten Adressen haben nicht die erwartete Form.')
+    ? msg('Die Angaben zu den Captive-Portal-IPs haben nicht die erwartete Form.')
     : null;
 }
 

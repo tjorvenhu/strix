@@ -16,9 +16,25 @@ export function splitReserves<T extends { backup?: boolean }>(servers: readonly 
   return { regular: servers.filter((server) => !server.backup), reserves: servers.filter((server) => server.backup) };
 }
 
+/** Neben „Ziel hinzufügen“: mehr steht ohne eine Reserve nicht da. */
+export function AddReserve({ value, onChange }: { value: ReserveRow[]; onChange: (next: ReserveRow[]) => void }) {
+  const { t } = useT();
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm"
+      data-tooltip={t('Springt ein, wenn kein anderes Ziel antwortet.')}
+      onClick={() => onChange([...value, { name: '', target: '' }])}
+    >
+      <Plus size={14} />
+      {t('Reserve')}
+    </button>
+  );
+}
+
 /**
- * Die Reserve unter den Zielen, für Websites und TCP-Weiterleitungen. Ein eigener Abschnitt und kein
- * Haken je Zeile: so bleibt die Liste der Ziele, wie sie ist, und eine Reserve hat kein Gewicht.
+ * Die Reserve unter den Zielen, für Websites und TCP-Weiterleitungen. Eine eigene Liste und kein
+ * Haken je Zeile: so bleibt die der Ziele, wie sie ist, und eine Reserve hat kein Gewicht.
  */
 export default function ReserveFields({
   value,
@@ -37,50 +53,38 @@ export default function ReserveFields({
   onCheck: (() => void) | null;
 }) {
   const { t } = useT();
+  if (value.length === 0) return null;
   return (
-    <div className="form-subsection">
-      <div className="form-subsection-head">
-        <div>
-          <div className="form-label-row">
-            <div className="form-section-title">{t('Reserve')}</div>
-            <InfoHint
-              text={t(
-                'Bekommt erst dann etwas, wenn keins der Ziele darüber die Prüfung besteht. Bei mehreren nimmt HAProxy die erste, die antwortet. Sobald ein gewöhnliches Ziel wieder antwortet, geht alles dorthin zurück, auch mit Sitzungsbindung.'
-              )}
-            />
+    <>
+      <div className="form-list">
+        <div className="form-list-head">
+          <span>{t('Reserve')}</span>
+          <InfoHint
+            text={t(
+              'Bekommt erst dann etwas, wenn keins der Ziele darüber die Prüfung besteht. Bei mehreren nimmt HAProxy die erste, die antwortet. Sobald ein gewöhnliches Ziel wieder antwortet, geht alles dorthin zurück, auch mit Sitzungsbindung.'
+            )}
+          />
+        </div>
+        {value.map((row, index) => (
+          <div className="form-list-row" key={index}>
+            {field(
+              row.target,
+              (target) => onChange(value.map((entry, i) => (i === index ? { ...entry, target } : entry))),
+              t('Adresse der Reserve')
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              data-tooltip={t('Zeile entfernen')}
+              aria-label={t('Zeile entfernen')}
+              onClick={() => onChange(value.filter((_, i) => i !== index))}
+            >
+              <X size={16} />
+            </button>
           </div>
-          <div className="form-section-sub">{t('Springt ein, wenn kein anderes Ziel antwortet.')}</div>
-        </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange([...value, { name: '', target: '' }])}>
-          <Plus size={14} />
-          {t('Reserve')}
-        </button>
+        ))}
       </div>
-
-      {value.length > 0 && (
-        <div className="form-list">
-          {value.map((row, index) => (
-            <div className="form-list-row" key={index}>
-              {field(
-                row.target,
-                (target) => onChange(value.map((entry, i) => (i === index ? { ...entry, target } : entry))),
-                t('Adresse der Reserve')
-              )}
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon"
-                data-tooltip={t('Zeile entfernen')}
-                aria-label={t('Zeile entfernen')}
-                onClick={() => onChange(value.filter((_, i) => i !== index))}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {value.length > 0 && !checked && (
+      {!checked && (
         <div className="alert alert-warning strix-flag">
           <span className="strix-flag-body">{t('Ohne Prüfung der Ziele merkt HAProxy keinen Ausfall. Die Reserve springt so nie ein.')}</span>
           {onCheck && (
@@ -92,6 +96,6 @@ export default function ReserveFields({
           )}
         </div>
       )}
-    </div>
+    </>
   );
 }
