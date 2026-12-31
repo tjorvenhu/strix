@@ -778,3 +778,10 @@
 /* ── Eigene HAProxy-Zeilen ── */
 .custom-lines { white-space: pre; overflow-x: auto; }
 .custom-problems { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; color: var(--danger-fg); font-size: 0.8125rem; overflow-wrap: anywhere; }
+
+/* ── Symbol im Tab der Portalseite ── */
+.portal-icon { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.portal-icon > .form-hint { flex: 1 1 8rem; margin: 0; }
+/* Wie im Tab eines hellen Browsers: das Symbol steht dort nie auf der Farbe von Strix. */
+.portal-icon__tile { display: grid; place-items: center; width: 3rem; height: 3rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color-scheme: light; }
+.portal-icon__tile img { object-fit: contain; }

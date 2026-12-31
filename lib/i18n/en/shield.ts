@@ -221,4 +221,10 @@ export const shield: Dictionary = {
   "Zu Allgemein": "Go to General",
   "Auch Apps, Suchmaschinen und Schnittstellen kommen dann nicht mehr durch. Deren Pfade unter „Ausnahmen“ eintragen, sonst fallen sie aus.": "Apps, search engines and APIs will not get through either. Enter their paths under “Exceptions”, or they stop working.",
   "Diese Schutzregel ist ausgeschaltet. Einschalten: Allgemein, „Experimentelle Funktionen“.": "This protection rule is switched off. Switch it on under General, “Experimental features”.",
+  "Steht auf dieser Sperrliste und bekommt an jedem Ziel 403.": "Is on this blocklist and gets 403 at every target.",
+  "Steht auf dieser Liste und löst erst die Aufgabe der Bot-Prüfung.": "Is on this list and has to solve the bot check first.",
+  "Steht auf dieser Liste, kommt aber über eine Ausnahme durch.": "Is on this list but gets through because of an exception.",
+  "Durch die Schutzregeln, nach Treffern oder auffälligem Verhalten.": "By the protection rules, after hits or suspicious behavior.",
+  "Gesperrt, noch {minutes} Min.": "Banned for {minutes} more min",
+  "Sperrliste: {name}": "Blocklist: {name}",
 };

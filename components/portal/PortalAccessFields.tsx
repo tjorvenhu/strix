@@ -25,6 +25,7 @@ export default function PortalAccessFields({
   onChange: (next: PortalChoice) => void;
 }) {
   const { t } = useT();
+  const websites = candidates.some((entry) => entry.kind === 'service' && value.entries.includes(entry.id));
   const opened = candidates.filter((entry) => entry.open && value.entries.includes(entry.id));
   return (
     <>
@@ -64,6 +65,11 @@ export default function PortalAccessFields({
       {opened.length > 0 && (
         <div className="alert alert-warning">
           {t('Bisher kommt dort jeder hinein: {names}. Danach nur noch, wer sich am Portal angemeldet hat.', { names: opened.map((entry) => entry.name).join(', ') })}
+        </div>
+      )}
+      {websites && (
+        <div className="alert alert-info">
+          {t('Freigeschaltet ist der ganze Anschluss, auch andere im selben Netz. Bei Websites geht es strenger: mit der Sperre „Benutzer“ am Ziel meldet sich jeder Browser selbst an.')}
         </div>
       )}
       {value.entries.length > 0 && (

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  ListX,
   Activity, AlertTriangle, ArrowDownUp, ArrowLeft, Ban, ChevronRight, Loader2, RefreshCw, ShieldAlert, Timer, Undo2, X,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
@@ -19,6 +20,9 @@ import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
 import { countryName } from '@/lib/country-flags';
 import { NO_COUNTRY, readTimeFilter, timeFilter } from '@/lib/haproxy/access-log';
+import type { AddressStanding } from '@/lib/haproxy/address-standing';
+import { BLOCKLIST_SOURCES } from '@/lib/haproxy/blocklist-sources';
+import Link from '@/ui/tool/Link';
 import type { NetworkKind } from '@/lib/geoip/network-sources';
 import { REJECTION_LABELS } from '@/lib/haproxy/rejections';
 import {
@@ -267,7 +271,9 @@ export default function TrafficSheet({
               ) : (
                 nameOf(scope) || t('Alle Zugriffe')
               )}
-              {detail?.origin?.kinds.map((kind) => (
+              {detail?.standing && <Standing standing={detail.standing} onLeave={onClose} />}
+              {/* Was schon als Sperrliste dasteht, nicht noch einmal. */}
+              {detail?.origin?.kinds.filter((kind) => !detail.standing?.lists.some(({ id }) => id === kind)).map((kind) => (
                 <span key={kind} className="badge-status badge-neutral" data-tooltip={t(KIND_LABELS[kind].text)}>
                   {t(KIND_LABELS[kind].label)}
                 </span>
@@ -471,6 +477,42 @@ const KIND_LABELS: Record<NetworkKind, { label: string; text: string }> = {
 };
 
 /** Land und Betreiber des Netzes. Zu einer Adresse im eigenen Netz kennt der Datensatz beides nicht. */
+const EFFECT_TEXT: Record<AddressStanding['lists'][number]['effect'], string> = {
+  block: msgid('Steht auf dieser Sperrliste und bekommt an jedem Ziel 403.'),
+  check: msgid('Steht auf dieser Liste und löst erst die Aufgabe der Bot-Prüfung.'),
+  none: msgid('Steht auf dieser Liste, kommt aber über eine Ausnahme durch.'),
+};
+
+/** Auf welchen Sperrlisten eine Adresse steht, und ob sie gerade auf Zeit gesperrt ist. */
+function Standing({ standing, onLeave }: { standing: AddressStanding; onLeave: () => void }) {
+  const { t } = useT();
+  const linked = useAllowed()('GET /api/haproxy/shield');
+  const { lists, bannedFor } = standing;
+  return (
+    <>
+      {bannedFor !== null && (
+        <span className="badge-status badge-danger" data-tooltip={t('Durch die Schutzregeln, nach Treffern oder auffälligem Verhalten.')}>
+          <ShieldAlert size={12} aria-hidden="true" />
+          {t('Gesperrt, noch {minutes} Min.', { minutes: Math.max(1, Math.ceil(bannedFor / 60)) })}
+        </span>
+      )}
+      {lists.map(({ id, effect }) => {
+        const badge = {
+          className: `badge-status ${effect === 'block' ? 'badge-danger' : effect === 'check' ? 'badge-warning' : 'badge-neutral'}`,
+          'data-tooltip': t(EFFECT_TEXT[effect]),
+          children: (
+            <>
+              <ListX size={12} aria-hidden="true" />
+              {t('Sperrliste: {name}', { name: t(BLOCKLIST_SOURCES.find((source) => source.id === id)?.label ?? id) })}
+            </>
+          ),
+        };
+        return linked ? <Link key={id} href="/reverse-proxy/schutz?bereich=sperrlisten" onClick={onLeave} {...badge} /> : <span key={id} {...badge} />;
+      })}
+    </>
+  );
+}
+
 function originText(origin: NonNullable<TrafficDetail['origin']>, locale: Locale, t: Translator['t']): string {
   const { country, operator } = origin;
   if (!country && !operator) return t('Land und Betreiber unbekannt');

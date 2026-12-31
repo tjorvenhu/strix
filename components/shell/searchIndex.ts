@@ -119,7 +119,7 @@ export const SEARCH_ENTRIES: SearchEntry[] = [
   { title: msgid('Endpunkte'), page: msgid('API und MCP'), href: '/reverse-proxy/api?bereich=endpunkte', icon: Plug, words: 'rest curl dokumentation endpoint', needs: 'GET /api/settings/service-tokens' },
   { title: msgid('MCP'), page: msgid('API und MCP'), href: '/reverse-proxy/api?bereich=mcp', icon: Bot, words: 'claude cursor ki ai assistent', needs: 'GET /api/settings/service-tokens' },
   // Seiten für Besucher
-  { title: msgid('Portalseite gestalten'), page: msgid('Captive Portal'), href: '/captive-portal/gestaltung', icon: Palette, words: 'design logo farbe text sprache branding', needs: 'GET /api/haproxy/portal' },
+  { title: msgid('Portalseite gestalten'), page: msgid('Captive Portal'), href: '/captive-portal/gestaltung', icon: Palette, words: 'design logo farbe text sprache branding symbol favicon tab icon', needs: 'GET /api/haproxy/portal' },
   { title: msgid('Sprache der Vorgabetexte'), page: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', icon: Languages, words: 'language englisch deutsch fehlerseite', needs: 'GET /api/haproxy/error-pages' },
   { title: msgid('Seite der Passwortabfrage'), page: msgid('Fehlerseiten'), href: '/reverse-proxy/fehlerseiten', icon: Lock, words: 'password lock login design', needs: 'GET /api/haproxy/error-pages' },
   { title: msgid('Akzentfarbe'), page: msgid('Darstellung'), href: '/system/darstellung', icon: Palette, words: 'color branding farbe', needs: 'GET /api/branding', feature: 'branding' },

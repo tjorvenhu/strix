@@ -164,8 +164,7 @@ schreibt. `provider-info.ts` schlägt über den Hook nach, `dnsProviderForHook` 
 kein Zeichen unter `public/providers/`: `components/dns/ProviderName.tsx` zeigt für sie ein
 Symbol. An allen drei Stellen (Assistent, Zugangsdaten für Zertifikate, Zone anbinden)
 stehen dieselben Bausteine: `ProviderPicker` (die Wahl, mit Suche) und
-`ProviderAccessFields` (Felder, Link dorthin, wo der Zugang entsteht, Hinweis „noch an
-keinem echten Konto erprobt" aus `untested`).
+`ProviderAccessFields` (Felder, Link dorthin, wo der Zugang entsteht).
 
 ## Es gibt keine Collection für die Einträge
 
@@ -394,14 +393,13 @@ wie Hetzner einen Namen wie `*` im Pfad erwartet, und in welchen Fällen es `loc
 
 ## Die Anbieter ohne eigenes Kapitel
 
-IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS und DigitalOcean. **Keiner davon
-lief je gegen ein echtes Konto.** Gebaut sind sie nach der veröffentlichten Dokumentation
+IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS und DigitalOcean. Gebaut
+sind sie nach der veröffentlichten Dokumentation
 (bei IONOS, OVH und DigitalOcean der maschinenlesbaren Beschreibung), dazu den
 entsprechenden Hooks von acme.sh. Geprüft wird jeder gegen einen Nachbau, der sich merkt, was
 geschrieben wurde (`tests/dns/<anbieter>.test.ts`), und alle gegen dieselbe Folge
 (`behavesLikeAProvider` in `tests/dns/fake-fetch.ts`): Zone finden, zwei TXT-Werte unter einem
-Namen, einen davon entfernen, CNAME, Adresse ändern. Die Oberfläche sagt es an jedem dazu
-(`untested` in `DNS_PROVIDERS`). Wer einen an einem echten Konto erprobt hat, nimmt das weg.
+Namen, einen davon entfernen, CNAME, Adresse ändern.
 
 | | führt | Eigenheiten |
 |---|---|---|

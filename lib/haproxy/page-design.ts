@@ -126,6 +126,8 @@ export interface PageDesign {
   mode: PageMode;
   colors: DesignColors;
   logo: DesignLogo;
+  /** Das Symbol im Tab, nur an der Portalseite: auf den Seiten von HAProxy fehlt der Platz. */
+  icon?: LogoFile;
   /** Schriftzug neben dem Logo. Leer heißt keiner. */
   brand: string;
   /** Zeile am Fuß jeder Seite. Leer heißt keine. */
@@ -411,6 +413,9 @@ export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE,
   const logo = readLogo(raw.logo, t, messages, logoMax);
   if ('error' in logo) return fail(logo.error);
 
+  const icon = raw.icon === null || raw.icon === undefined ? null : readLogoFile(raw.icon, t, messages, logoMax);
+  if (icon && 'error' in icon) return fail(icon.error);
+
   const brand = readOptionalText(raw.brand, t('Der Schriftzug'), DESIGN_TEXT_LIMITS.brand, t);
   if ('error' in brand) return fail(brand.error);
   const footer = readOptionalText(raw.footer, t('Die Fußzeile'), DESIGN_TEXT_LIMITS.footer, t);
@@ -477,6 +482,7 @@ export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE,
     design: {
       mode,
       ...own,
+      ...(icon ? { icon: icon.value } : {}),
       locale: isLocale(raw.locale) ? raw.locale : 'de',
       custom: custom.value,
     },

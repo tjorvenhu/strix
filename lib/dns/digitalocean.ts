@@ -1,6 +1,5 @@
 /**
- * Der Zugang zu DigitalOcean. Gebaut nach der veröffentlichten Beschreibung der API (Fassung 2),
- * noch an keinem echten Konto erprobt.
+ * Der Zugang zu DigitalOcean. Gebaut nach der veröffentlichten Beschreibung der API (Fassung 2).
  *
  * DigitalOcean führt einzelne Einträge mit Kennung. Ihr Name ist relativ zur Domain (`@` ist die
  * Domain selbst), gesucht wird aber nach dem vollen. Ein Ziel muss beim Schreiben auf einen Punkt

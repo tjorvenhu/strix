@@ -32,8 +32,6 @@ export interface DnsProviderInfo {
   form: boolean;
   /** Ein Nameserver, den man selbst betreibt: RFC 2136 und Infoblox. */
   own: boolean;
-  /** An keinem echten Konto erprobt. */
-  untested: boolean;
   fields: readonly DnsCredentialField[];
 }
 
@@ -48,7 +46,6 @@ export function dnsProviderInfo(id: DnsProviderId): DnsProviderInfo {
     consoleUrl: provider?.consoleUrl ?? null,
     form: provider ? hasCredentialForm(provider) : false,
     own: provider?.fixedWait === true,
-    untested: provider?.untested === true,
     fields: provider?.fields ?? [],
   };
 }

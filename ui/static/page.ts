@@ -268,9 +268,17 @@ const plain = (text: Said, locale: Locale) => (typeof text === "string" ? text :
 
 const icon = (path: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
-/* Aus lucide: languages, refresh-cw, house. */
+/* Aus lucide: languages, refresh-cw, house, globe, cable. */
 const ICON_LANGUAGES = icon("m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6")
 const ICON_RETRY = icon("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5")
+/** Woran man eine Website und einen Port auseinanderhält, dieselben Zeichen wie in Strix. */
+const ROW_ICONS = {
+  website: icon("M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"),
+  port: icon(
+    "M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9M21 21v-2h-4M3 5h4V3M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3"
+  ),
+}
+export type StaticRowIcon = keyof typeof ROW_ICONS
 const ICON_HOME = icon("M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-8h6v8")
 
 /**
@@ -455,7 +463,7 @@ export function staticAlternatives(divider: Said, links: readonly { label: Said;
 /** Eine beschriftete Liste. Bringt ihr Aussehen selbst mit, aus demselben Grund wie `staticAlternatives`. */
 export function staticRows(
   heading: Said,
-  rows: readonly { name: string; note?: Said; href?: string | null }[],
+  rows: readonly { name: string; note?: Said; href?: string | null; icon?: StaticRowIcon }[],
   id?: string
 ): string {
   if (rows.length === 0) return ""
@@ -465,12 +473,14 @@ export function staticRows(
     ".rows li{display:flex;justify-content:space-between;gap:1rem;padding:.625rem .875rem;font-size:.875rem}" +
     ".rows li+li{border-top:1px solid var(--border)}.rows li>:first-child{min-width:0;overflow-wrap:anywhere}" +
     ".rows a{color:var(--link);text-underline-offset:2px}.rows .mono{font-variant-numeric:tabular-nums}" +
-    ".rows .dim{min-width:0;color:var(--text-tertiary);text-align:right;overflow-wrap:anywhere}</style>" +
+    ".rows .dim{min-width:0;color:var(--text-tertiary);text-align:right;overflow-wrap:anywhere}" +
+    ".rows .with{display:flex;align-items:center;gap:.625rem}.rows .with svg{flex:none;width:1rem;height:1rem;color:var(--text-tertiary);transition:color .2s}.rows li:hover .with svg{color:var(--accent)}</style>" +
     `<section class="rows"><h2>${say(heading)}</h2><ul${id ? ` id="${id}"` : ""}>` +
     rows
-      .map(({ name, note, href }) => {
+      .map(({ name, note, href, icon }) => {
         const label = href ? `<a href="${escapeHtml(href)}">${escapeHtml(name)}</a>` : `<span class="mono">${escapeHtml(name)}</span>`
-        return `<li>${label}${note ? `<span class="dim">${say(note)}</span>` : ""}</li>`
+        const first = icon ? `<span class="with">${ROW_ICONS[icon]}${label}</span>` : label
+        return `<li>${first}${note ? `<span class="dim">${say(note)}</span>` : ""}</li>`
       })
       .join("") +
     "</ul></section>"

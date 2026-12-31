@@ -167,8 +167,6 @@ HAProxy erkennt typische Angriffe, Adressen auf öffentlichen Sperrlisten und Ve
 
 Was unter „Größere Umgebungen“ steht, zeigt Strix erst, wenn Sie es unter „Allgemein“ einschalten, jede Funktion für sich. Es kostet nichts.
 
-Noch an keinem echten Konto erprobt sind IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS, DigitalOcean und Infoblox. Geprüft sind sie gegen nachgebaute Schnittstellen. Dasselbe gilt für die Anmeldung mit Entra ID, Google und Authentik: sie folgt deren Dokumentation. Rückmeldungen sind willkommen.
-
 <details>
 <summary><b>Strix aus Claude steuern</b></summary>
 

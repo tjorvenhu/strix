@@ -132,10 +132,6 @@ export interface DnsProvider {
    */
   access?: (values: Record<string, string>) => string;
   /**
-   * Nur gegen nachgestellte Antworten geprüft, nie an einem echten Konto. Die Oberfläche sagt es dazu.
-   */
-  untested?: true;
-  /**
    * Ein Nameserver, den man selbst betreibt. Strix wartet nach dem TXT-Eintrag eine feste Zeit, statt die Nameserver zu
    * fragen, ob er sichtbar ist: eine Zone im eigenen
    * Netz sieht dort niemand. Siehe `lib/haproxy/challenge.ts`.
@@ -233,7 +229,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     label: 'IONOS',
     consoleUrl: 'https://developer.hosting.ionos.de/keys',
     logo: '/providers/ionos.svg',
-    untested: true,
     fields: [
       {
         name: 'IONOS_PREFIX',
@@ -251,7 +246,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     label: 'netcup',
     consoleUrl: 'https://www.customercontrolpanel.de/',
     logo: '/providers/netcup.svg',
-    untested: true,
     fields: [
       { name: 'NC_CID', label: msgid('Kundennummer'), required: true, kind: 'text' },
       {
@@ -270,7 +264,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     hook: 'dns_inwx',
     label: 'INWX',
     consoleUrl: 'https://www.inwx.de/',
-    untested: true,
     fields: [
       {
         name: 'INWX_User',
@@ -301,7 +294,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     hook: 'dns_desec',
     label: 'deSEC',
     consoleUrl: 'https://desec.io/tokens',
-    untested: true,
     apiTokenField: 'DEDYN_TOKEN',
     fields: [
       {
@@ -318,7 +310,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     consoleUrl:
       'https://eu.api.ovh.com/createToken/?GET=/domain/zone&GET=/domain/zone/*&POST=/domain/zone/*&PUT=/domain/zone/*&DELETE=/domain/zone/*',
     logo: '/providers/ovh.svg',
-    untested: true,
     fields: [
       {
         name: 'OVH_END_POINT',
@@ -342,7 +333,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     label: 'Amazon Route 53',
     consoleUrl: 'https://console.aws.amazon.com/iam/home#/users',
     logo: '/providers/route53.svg',
-    untested: true,
     fields: [
       {
         name: 'AWS_ACCESS_KEY_ID',
@@ -363,7 +353,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     label: 'Azure DNS',
     consoleUrl: 'https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
     logo: '/providers/azure.svg',
-    untested: true,
     fields: [
       { name: 'AZUREDNS_SUBSCRIPTIONID', label: msgid('Abonnement-ID'), required: true, kind: 'text' },
       { name: 'AZUREDNS_TENANTID', label: msgid('Verzeichnis-ID (Mandant)'), required: true, kind: 'text' },
@@ -389,7 +378,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     label: 'DigitalOcean',
     consoleUrl: 'https://cloud.digitalocean.com/account/api/tokens',
     logo: '/providers/digitalocean.svg',
-    untested: true,
     apiTokenField: 'DO_API_KEY',
     fields: [
       {
@@ -514,7 +502,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
     files: [INFOBLOX_CA_FILE],
     note: msgid('Über die WAPI der Appliance, mit einem Benutzer für alle Zonen seiner View.'),
     fixedWait: true,
-    untested: true,
     trust: true,
     validate: (values) => validateInfoblox(infobloxInput(values)),
     build: (values) => {

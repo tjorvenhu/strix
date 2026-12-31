@@ -129,5 +129,13 @@ die Pfade der Portalseite. `tests/portal/portal-flow.test.ts` läuft gegen eine 
 - **Das Aussehen kommt aus der Darstellung**, oder aus den Fehlerseiten, wenn jemand die selbst gestaltet hat. Unter
   „Gestalten“ bekommt das Portal ein eigenes (`lib/portal/design-store.ts`, dieselbe Form und dieselben Felder wie
   die Fehlerseiten). Die Seite schickt Strix und nicht HAProxy: das Logo darf 256 KB haben statt gut 10, und
-  gespeichert gilt es sofort. Das Symbol im Tab steckt in der Seite, weil unter dieser Domain keine Datei erreichbar ist.
-- **Die Gestaltung bleibt je Knoten**, wie die Darstellung.
+  gespeichert gilt es sofort. Das Symbol im Tab steckt in der Seite, weil unter dieser Domain keine Datei erreichbar ist. Welches es ist,
+  entscheidet `accessIcon`: das eigene, das der Darstellung, der Anfangsbuchstabe des Namens, das Logo, das Zeichen von Strix.
+- **Die Gestaltung geht beim Abgleich mit** ([`hochverfuegbarkeit.md`](hochverfuegbarkeit.md)).
+
+## Was eine Adresse nicht unterscheiden kann
+
+Freigeschaltet ist der ganze Anschluss: hinter einer IPv4 stehen alle Geräte im selben Netz. An einem Port wie SSH
+sieht HAProxy nur die Adresse und den verschlüsselten Strom, einen zweiten Faktor kann es dort nicht verlangen. Den
+muss der Dienst selbst haben (SSH-Schlüssel), oder ein VPN davor. Vor einer Website geht es: die Sperre auf Benutzer gilt
+je Browser, dort braucht es das Portal nicht. Die Auswahl der Ziele sagt das, sobald eine Website dabei ist.

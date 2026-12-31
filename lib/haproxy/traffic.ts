@@ -24,6 +24,7 @@ import {
   type TrafficFilter,
 } from './access-log';
 import { parseLogOutput } from './log-view';
+import { addressStanding } from './address-standing';
 import { targetHosts, withHosts } from './target-hosts';
 import { rejectionOf } from './rejections';
 import { rejectionContext, SCAN_LINES } from './rejections-read';
@@ -209,11 +210,11 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
   const { stats } = await analyseLog({ backend, filter: rest, ips, detail: true, lines: window ? undefined : lines, window });
   if (!stats) throw new ApiError(msg(NO_LOG), 409);
 
-  const [table, operators, kinds, context, hosts] = await Promise.all([
+  const [table, operators, kinds, [context, standing], hosts] = await Promise.all([
     geoipTable(),
     filter.ip ? operatorTable() : null,
     filter.ip ? kindTable() : {},
-    rejectionContext(),
+    rejectionContext().then(async (context) => [context, filter.ip ? await addressStanding(filter.ip, context) : null] as const),
     targetHosts(),
   ]);
   const { protection } = context;
@@ -266,6 +267,7 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
       entry.kind === 'request' ? [{ ...entry, rejection: rejectionOf(entry, context) }] : []
     ),
     blockedBy: blockedBy ?? null,
+    standing,
     origin: filter.ip
       ? {
           country: lookupCountry(table, filter.ip),

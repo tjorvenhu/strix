@@ -167,8 +167,6 @@ HAProxy recognizes typical attacks, addresses on public blocklists and attempts 
 
 Strix shows what is listed under "Larger environments" once you switch it on under "General", each feature on its own. It costs nothing.
 
-IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS, DigitalOcean and Infoblox have not been tried with a real account yet. They are tested against rebuilt interfaces. The same goes for sign-in with Entra ID, Google and Authentik, which follows their documentation. Feedback is welcome.
-
 <details>
 <summary><b>Control Strix from Claude</b></summary>
 

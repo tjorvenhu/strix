@@ -1,6 +1,5 @@
 /**
- * Der Zugang zu deSEC (`desec.io`). Gebaut nach der Dokumentation (desec.readthedocs.io), noch
- * an keinem echten Konto erprobt.
+ * Der Zugang zu deSEC (`desec.io`). Gebaut nach der Dokumentation (desec.readthedocs.io).
  *
  * deSEC führt Sätze und schreibt sie nur als Ganzes (`rrset-provider.ts`). Geschrieben wird über
  * den Sammelaufruf `PUT …/rrsets/`: er legt an, was fehlt, ersetzt, was da ist, und entfernt

@@ -1,6 +1,6 @@
 /**
  * Der Zugang zu IONOS (Hosting-DNS). Gebaut nach der veröffentlichten Beschreibung der API
- * (developer.hosting.ionos.de, Fassung 1.0.2), noch an keinem echten Konto erprobt.
+ * (developer.hosting.ionos.de, Fassung 1.0.2).
  *
  * IONOS führt einzelne Einträge mit Kennung, unter ihrem vollen Namen und mit Zielen ohne Punkt
  * am Ende. Ein abgeschalteter Eintrag (`disabled`) ist im DNS nicht zu sehen und zählt hier

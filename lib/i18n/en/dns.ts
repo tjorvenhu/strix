@@ -71,8 +71,6 @@ export const dns: Dictionary = {
   "Über eine angebundene Zone": "Through a connected zone",
   "Eintrag ansehen": "View record",
   "Zugang bei {provider} anlegen": "Create access at {provider}",
-  "{provider} ist noch an keinem echten Konto erprobt.":
-    "{provider} has not been tried with a real account yet.",
   "Eigener Nameserver": "Your own nameserver",
   "Anbieter suchen": "Search providers",
   "Anbieter wählen": "Choose a provider",

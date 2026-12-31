@@ -2,6 +2,8 @@
 
 import { both, staticButton, staticNote, staticRows, type Said } from '@/ui/static/page';
 import type { AccessPage } from '../auth/access-page';
+// Nur der Typ: die Datei dahinter erreicht `lib/db`.
+import type { Reachable } from './visitor';
 import { PORTAL_PATHS } from '../haproxy/portal';
 import { msgid } from '../i18n/translate';
 
@@ -13,7 +15,7 @@ const fill = (text: Said, minutes: string): Said =>
 
 export function grantedPage(
   addresses: readonly { address: string; minutes: number }[],
-  reachable: readonly { name: string; note?: string; href: string | null }[]
+  reachable: readonly Pick<Reachable, 'name' | 'note' | 'href' | 'icon'>[]
 ): AccessPage {
   return {
     symbol: 'ok',

@@ -160,7 +160,7 @@ suite('Captive Portal', () => {
     fs.writeFileSync(file, addStream(fs.readFileSync(file, 'utf8'), { scope: 'TEST', id: 'tls_mail_example_org', name: '', port: 443, domains: ['mail.example.org'], servers: [{ name: '', target: '10.0.0.6:443', weight: null }], balance: null, check: false, allowedSources: [], portal: { users: [ada], groups: [] } }));
     const { reachableBy } = await import('@/lib/portal/visitor');
     const streams = (await reachableBy(ada, HOST)).filter(({ href }) => href === null);
-    expect(streams).toEqual([{ name: 'SSH', note: `${HOST}:2222`, href: null }, { name: 'mail.example.org', href: null }]);
+    expect(streams).toEqual([{ name: 'SSH', note: `${HOST}:2222`, href: null, icon: 'port' }, { name: 'mail.example.org', href: null, icon: 'port' }]);
   });
 
   it('verlängert erst nach einem Zehntel der Zeit und nimmt eine zweite Adresse dazu', async () => {

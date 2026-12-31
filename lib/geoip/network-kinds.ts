@@ -13,7 +13,7 @@ import { parseAddress } from './format';
 import { NETWORK_KINDS, type NetworkKind } from './network-sources';
 
 /** Je Familie und Länge des Netzes seine Anfänge. Eine Adresse braucht so je Länge einen Blick. */
-type Networks = Record<4 | 6, Map<number, Set<bigint>>>;
+export type Networks = Record<4 | 6, Map<number, Set<bigint>>>;
 export type KindTable = Partial<Record<NetworkKind, Networks>>;
 
 const BITS = { 4: 32, 6: 128 } as const;
@@ -51,4 +51,10 @@ export function networkKinds(table: KindTable, ip: string): NetworkKind[] {
   const found = NETWORK_KINDS.filter((kind) => contains(table[kind], parsed.family, parsed.key));
   if (found[0] === 'search' || found[0] === 'relay') return [found[0]];
   return found.length > 1 ? found.filter((kind) => kind !== 'hosting') : found;
+}
+
+/** Ob eine Adresse in einer dieser Listen liegt. */
+export function networksContain(networks: Networks, ip: string): boolean {
+  const parsed = parseAddress(ip);
+  return parsed !== null && contains(networks, parsed.family, parsed.key);
 }

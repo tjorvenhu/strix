@@ -4,7 +4,8 @@
  */
 
 import { brandedTheme, type PageBrand } from '../haproxy/page-brand';
-import { builtInDesign, type LockTexts, type PageDesign } from '../haproxy/page-design';
+import { faviconSvg, imageDimensions } from '../branding/branding';
+import { base64ToBytes, builtInDesign, logoDataUri, type LockTexts, type LogoFile, type PageDesign } from '../haproxy/page-design';
 import { ACCESS_PATHS } from '../haproxy/user-lock';
 import { msgid } from '../i18n/translate';
 import { both, renderStaticPage, staticAlternatives, staticForm, staticNote, staticSymbol, type Said, type StaticSymbol } from '@/ui/static/page';
@@ -27,12 +28,42 @@ export interface AccessLook {
   shared: PageDesign;
   /** Aus der Darstellung. */
   brand: PageBrand | null;
-  /** Das Symbol im Tab, als Data-URI: unter dieser Domain gibt es keine Datei dafür. */
-  icon: string;
+  /** Das Symbol im Tab aus der Darstellung, als Data-URI. */
+  icon: string | null;
 }
 
 /** Die eigene Gestaltung des Portals, `null`: es sieht aus wie die übrigen Seiten. */
 export const ownLook = (design: PageDesign | null): PageDesign | null => (design?.mode === 'designed' ? design : null);
+
+/** Ab diesem Verhältnis von Breite zu Höhe ist ein Logo im Tab nur noch ein Strich. */
+const WIDE_LOGO = 1.5;
+
+/** Das linke Quadrat eines breiten Logos: dort steht meistens das Zeichen. `null`: es passt so, wie es ist. */
+function leftSquare(logo: LogoFile): string | null {
+  const bytes = base64ToBytes(logo.data);
+  const size = bytes && imageDimensions(bytes, logo.mime);
+  if (!size || size.width / size.height < WIDE_LOGO) return null;
+  return `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+      `<image width="${Math.round((64 * size.width) / size.height)}" height="64" href="data:${logo.mime};base64,${logo.data}"/></svg>`
+  )}`;
+}
+
+/**
+ * Das Symbol im Tab, als Data-URI: unter dieser Domain gibt es keine Datei dafür. Es gehört zum Aussehen der Seite.
+ * Ein Name wird zum Anfangsbuchstaben, ein Logo ohne Namen steht selbst da, und nur ohne beides das Zeichen von Strix.
+ */
+export function accessIcon(look: AccessLook): string {
+  const own = ownLook(look.portal);
+  if (own?.icon) return logoDataUri(own.icon);
+  if (look.icon) return look.icon;
+  const design = own ?? builtInDesign(look.shared);
+  const theme = brandedTheme(design, look.brand);
+  const name = design.brand || look.brand?.name || null;
+  const logo = design.logo.kind === 'custom' ? design.logo : look.brand?.logo;
+  if (!name && theme.logo) return (logo && leftSquare(logo)) ?? theme.logo.src;
+  return `data:image/svg+xml,${encodeURIComponent(faviconSvg({ name, accent: theme.accent ?? null }))}`;
+}
 
 export function accessDocument(page: AccessPage, look: AccessLook): string {
   const design = ownLook(look.portal) ?? builtInDesign(look.shared);
@@ -41,7 +72,7 @@ export function accessDocument(page: AccessPage, look: AccessLook): string {
       locale: design.locale,
       title: page.title,
       subtitle: page.subtitle,
-      icon: look.icon,
+      icon: accessIcon(look),
       kicker: page.symbol && staticSymbol(page.symbol),
       body: (page.note ? staticNote(both(page.note.text), page.note.tone) : '') + page.body,
     },

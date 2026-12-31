@@ -1,6 +1,5 @@
 /**
- * Der Zugang zu OVHcloud. Gebaut nach der veröffentlichten Beschreibung der API (Fassung 1.0),
- * noch an keinem echten Konto erprobt.
+ * Der Zugang zu OVHcloud. Gebaut nach der veröffentlichten Beschreibung der API (Fassung 1.0).
  *
  * ── Drei Schlüssel und eine Uhr ──
  *

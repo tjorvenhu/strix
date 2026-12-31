@@ -18,7 +18,8 @@ import { SkeletonChart, SkeletonForm } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
 import { useAllowed } from '@/components/useAllowed';
 import { useMountedLoad } from '@/components/useMountedLoad';
-import { accessDocument, SIGN_IN_TEXTS, signInPage, type AccessLook } from '@/lib/auth/access-page';
+import PortalIconSection from '@/components/portal/PortalIconSection';
+import { accessDocument, accessIcon, SIGN_IN_TEXTS, signInPage, type AccessLook } from '@/lib/auth/access-page';
 import { BRANDING_IMAGE_MAX_BYTES, checkImageBytes } from '@/lib/branding/branding';
 import { DESIGN_TEXT_LIMITS, parsePageDesign, type LockTexts, type PageDesign, type PageMode } from '@/lib/haproxy/page-design';
 import { formatNumber, LOCALE_NAMES, LOCALES, msgid, translate } from '@/lib/i18n';
@@ -41,8 +42,8 @@ type PreviewId = (typeof PAGES)[number]['id'];
 const SAMPLE = {
   addresses: [{ address: '203.0.113.7', minutes: 60 }],
   reachable: [
-    { name: 'SSH', note: 'vpn.example.org:2222', href: null },
-    { name: 'wiki.example.org', href: null },
+    { name: 'SSH', note: 'vpn.example.org:2222', href: null, icon: 'port' as const },
+    { name: 'wiki.example.org', href: null, icon: 'website' as const },
   ],
 };
 
@@ -95,7 +96,7 @@ export default function PortalDesignPage() {
   async function readLogo(file: File) {
     const image = checkImageBytes(new Uint8Array(await file.arrayBuffer()), locale);
     if ('value' in image) return image.value;
-    notify({ variant: 'error', title: t('Dieses Logo geht nicht'), message: image.error });
+    notify({ variant: 'error', title: t('Dieses Bild geht nicht'), message: image.error });
     return null;
   }
 
@@ -227,6 +228,7 @@ export default function PortalDesignPage() {
                     read={readLogo}
                     onChange={edit}
                   />
+                  <PortalIconSection own={current.icon ?? null} shown={accessIcon({ ...look, portal: previewable(current, BRANDING_IMAGE_MAX_BYTES) })} read={readLogo} onChange={(icon) => edit({ icon })} />
                   <section className="form-section">
                     <div className="form-section-head">
                       <span className="form-section-icon">

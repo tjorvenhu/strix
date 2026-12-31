@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Info } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import CredentialFields from './CredentialFields';
 import type { DnsProviderInfo } from '@/lib/dns/provider-info';
 import { useT } from '@/lib/i18n/react';
@@ -11,9 +11,8 @@ export function accessFilled(info: DnsProviderInfo, given: Record<string, string
 }
 
 /**
- * Der Zugang zu einem Anbieter: seine Felder, der Link dorthin, wo er entsteht, und ob ihn schon
- * jemand an einem echten Konto erprobt hat. Dieselben Zeilen im Assistenten, unter „DNS“ und bei
- * den Zugangsdaten für Zertifikate.
+ * Der Zugang zu einem Anbieter: seine Felder und der Link dorthin, wo er entsteht. Dieselben Zeilen im
+ * Assistenten, unter „DNS“ und bei den Zugangsdaten für Zertifikate.
  */
 export default function ProviderAccessFields({
   info,
@@ -46,12 +45,6 @@ export default function ProviderAccessFields({
             <ExternalLink size={12} />
           </a>
         </p>
-      )}
-      {info.untested && (
-        <div className="form-note">
-          <Info size={14} />
-          <span>{t('{provider} ist noch an keinem echten Konto erprobt.', { provider: info.label })}</span>
-        </div>
       )}
     </>
   );

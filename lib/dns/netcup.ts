@@ -1,6 +1,6 @@
 /**
  * Der Zugang zu netcup über die DNS-Schnittstelle des CCP. Gebaut nach ihrer Beschreibung
- * (`endpoint.php`), noch an keinem echten Konto erprobt.
+ * (`endpoint.php`).
  *
  * ── Eine Sitzung je Vorgang ──
  *

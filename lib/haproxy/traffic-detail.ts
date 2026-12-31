@@ -1,6 +1,7 @@
 import type { NetworkKind } from '../geoip/network-sources';
 import type { Operator } from '../geoip/operators';
 import { msgid } from '../i18n/translate';
+import type { AddressStanding } from './address-standing';
 import type { Counted, TrafficFilter } from './access-log';
 import type { RequestEntry } from './log-view';
 import type { Rejection } from './rejections';
@@ -40,6 +41,8 @@ export interface TrafficDetail {
   entries: (RequestEntry & { rejection: Rejection | null })[];
   /** Zu der Adresse oder dem Land, auf das eingegrenzt ist: der Eintrag der Sperre, oder `null`, wenn keine gilt. */
   blockedBy: string | null;
+  /** Was die Schutzregeln über die Adresse sagen, auf die eingegrenzt ist. */
+  standing: AddressStanding | null;
   /** Woher die Adresse kommt, auf die eingegrenzt ist. `null` darin heißt unbekannt, ohne `kinds` sagt keine Liste etwas. */
   origin: { country: string | null; operator: Operator | null; kinds: NetworkKind[] } | null;
 }

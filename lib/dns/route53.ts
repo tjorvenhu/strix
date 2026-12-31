@@ -1,6 +1,5 @@
 /**
- * Der Zugang zu Amazon Route 53. Gebaut nach der API-Referenz (Fassung 2013-04-01), noch an
- * keinem echten Konto erprobt.
+ * Der Zugang zu Amazon Route 53. Gebaut nach der API-Referenz (Fassung 2013-04-01).
  *
  * ── Ein Satz wird getauscht, nicht überschrieben ──
  *

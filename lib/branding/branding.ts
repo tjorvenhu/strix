@@ -335,6 +335,9 @@ function escapeXml(value: string): string {
 /** Die beiden Teile des Zeichens von Strix aus `ui/static/logo.ts`, ohne den Schriftzug. */
 const MARK_PATHS = [...STATIC_LOGO_SVG.matchAll(/<path fill="(#[0-9a-f]{6})"([^>]*)\/>/g)].slice(0, 2);
 
+/** Der Ausschnitt um das Zeichen, wie in `public/strix-mark.svg`. Mit einem falschen ist das Symbol leer. */
+const MARK_BOX = '2 2 60 60';
+
 /** Das erzeugte Symbol als SVG. Nur aufrufen, wenn `faviconHref` kein hochgeladenes nennt. */
 export function faviconSvg(branding: Pick<Branding, 'name' | 'accent'>): string {
   const palette = deriveAccent(branding.accent ?? STRIX_ACCENT);
@@ -350,7 +353,7 @@ export function faviconSvg(branding: Pick<Branding, 'name' | 'accent'>): string 
   // Zwei Töne wie im Original: der linke Teil im Akzent, der rechte in seinem Hover.
   const [dark, light] = MARK_PATHS;
   return (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="198 184 567 351">' +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK_BOX}">` +
     `<path fill="${palette.accent}"${dark?.[2] ?? ''}/>` +
     `<path fill="${palette.hover}"${light?.[2] ?? ''}/></svg>`
   );

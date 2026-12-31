@@ -1,6 +1,6 @@
 /** Schickt eine Seite der Anmeldung (`access-page.ts`) mit dem Aussehen, das gerade gilt. */
 
-import { faviconSvg, BRANDING_IMAGE_MAX_BYTES } from '../branding/branding';
+import { BRANDING_IMAGE_MAX_BYTES } from '../branding/branding';
 import { loadBrandingImage, loadBrandingSafe } from '../branding/store';
 import { pageBrandFrom } from '../haproxy/page-brand';
 import { logoDataUri } from '../haproxy/page-design';
@@ -20,7 +20,7 @@ export async function loadAccessLook(portal: boolean): Promise<AccessLook> {
     portal: own,
     shared,
     brand: pageBrandFrom(branding, logo, BRANDING_IMAGE_MAX_BYTES),
-    icon: icon ? logoDataUri(icon) : `data:image/svg+xml,${encodeURIComponent(faviconSvg(branding))}`,
+    icon: icon && logoDataUri(icon),
   };
 }
 

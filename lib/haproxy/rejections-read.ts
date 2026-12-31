@@ -16,6 +16,7 @@ import { HAPROXY_LOG_FILE } from '../haproxy-log';
 import { addressInNetwork } from '../geoip/networks';
 import { listShieldHits } from './bans';
 import { deniedPathTest } from './lock-exceptions';
+import { guessShield, type ShieldSettings } from './shield';
 import { parseLogOutput, type RequestEntry } from './log-view';
 import { targetHosts, withHosts } from './target-hosts';
 import { needsBot } from './shield';
@@ -101,6 +102,8 @@ interface Settings extends RejectionContext {
   /** Ab wie vielen Treffern die Sperre nach Angriffsmustern greift. */
   banHits: number | null;
   timed: boolean;
+  /** Die eingestellten Schutzregeln, auch aus einem von Hand geänderten Block. */
+  shield: ShieldSettings;
 }
 
 export async function rejectionContext(): Promise<Settings> {
@@ -121,6 +124,7 @@ export async function rejectionContext(): Promise<Settings> {
   );
   const blocks = protectionActive(protection) || countryRules.size > 0;
   return {
+    shield: shield ?? guessShield(text),
     protection,
     adminOnly,
     bot,

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, Info } from 'lucide-react';
-import { HEALTHCHECK_DEFAULTS, isDefaultHealthcheck, readHealthcheckInput } from '@/lib/haproxy/healthcheck';
+import { HEALTHCHECK_DEFAULTS, readHealthcheckInput } from '@/lib/haproxy/healthcheck';
 import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 
@@ -39,7 +39,8 @@ export default function HealthcheckFields({
 }) {
   const { t, rich } = useT();
   const options = { ...HEALTHCHECK_DEFAULTS, ...healthcheckOptions(value, mainDomain) };
-  const [open, setOpen] = useState(!isDefaultHealthcheck(options));
+  // Immer zu, auch mit eigenen Angaben: welche gelten, sagt der Satz darüber.
+  const [open, setOpen] = useState(false);
   const possible = !wildcard || value.host.trim() !== '';
   // Unter einer Wildcard stehen die Felder immer da: erst mit einem Host gibt es etwas einzuschalten.
   const shown = !fixed && (wildcard || (active && open));

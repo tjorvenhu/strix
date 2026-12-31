@@ -292,7 +292,6 @@ schaltet jeden Anbieter aus und beendet alle Sitzungen darüber, dazu die der Ko
 
 **Geprüft** mit `pnpm oidc:verify` gegen Keycloak in Docker, mit eigener Zertifizierungsstelle, und mit
 `tests/auth/oidc-flow.test.ts` gegen einen nachgestellten Anbieter (Fälschungen, Konten, Gruppen).
-Entra, Google und Authentik sind nach ihrer Dokumentation gebaut und an keinem echten Konto erprobt.
 
 ## Der Docker-Socket
 

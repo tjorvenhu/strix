@@ -1,6 +1,6 @@
 /**
  * Der Zugang zu Azure DNS über den Azure Resource Manager (Fassung 2018-05-01). Gebaut nach der
- * API-Referenz, noch an keinem echten Konto erprobt.
+ * API-Referenz.
  *
  * Angemeldet wird ein Dienstprinzipal: Verzeichnis, Anwendung und ihr Geheimnis ergeben ein Token
  * für eine Stunde. Es bleibt im Speicher, sonst wäre jede Anfrage zwei. Die Kennung einer Zone

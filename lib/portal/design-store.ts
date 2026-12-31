@@ -10,6 +10,7 @@ import { defaultPageDesign, parsePageDesign, type PageDesign } from '../haproxy/
 import { assertDataWritable } from '../sync/role';
 
 const PORTAL_DESIGN_ID = 'portal';
+type StoredDesign = Omit<PageDesign, 'icon'> & { icon: PageDesign['icon'] | null };
 
 export async function loadPortalDesign(): Promise<PageDesign> {
   const row = await getSingleton<PageDesign>(COLLECTIONS.PAGE_DESIGN, PORTAL_DESIGN_ID, defaultPageDesign());
@@ -26,5 +27,6 @@ export async function savePortalDesign(design: PageDesign): Promise<void> {
 /** Ohne die Sperre für Folgeknoten, für den Abgleich selbst (`lib/sync/look-store.ts`). */
 export async function writePortalDesign(design: PageDesign): Promise<void> {
   await getSingleton<PageDesign>(COLLECTIONS.PAGE_DESIGN, PORTAL_DESIGN_ID, defaultPageDesign());
-  await updateDocument<PageDesign>(COLLECTIONS.PAGE_DESIGN, PORTAL_DESIGN_ID, design);
+  // Ein fehlendes Feld ließe das gespeicherte stehen: ein zurückgesetztes Symbol bliebe.
+  await updateDocument<StoredDesign>(COLLECTIONS.PAGE_DESIGN, PORTAL_DESIGN_ID, { ...design, icon: design.icon ?? null });
 }

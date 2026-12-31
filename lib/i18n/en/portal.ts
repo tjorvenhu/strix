@@ -111,7 +111,6 @@ export const portal: Record<string, string> = {
   'Logo, Farben und Name wie auf den übrigen Seiten für Besucher.': 'Logo, colors and name as on the other pages for visitors.',
   'Eigene Farben, eigenes Logo und eigene Texte nur für das Portal.': 'Your own colors, logo and texts for the portal only.',
   'Nach der Anmeldung': 'After signing in',
-  'Dieses Logo geht nicht': 'This logo does not work',
   'Gespeichert. Die Portalseite zeigt es sofort.': 'Saved. The portal page shows it right away.',
   'Das Design ließ sich nicht speichern.': 'The design could not be saved.',
   'Portalseite gestalten': 'Design the portal page',
@@ -146,4 +145,9 @@ export const portal: Record<string, string> = {
   "Logo, Farben und Name kommen von Ihren selbst gestalteten Fehlerseiten.": "The logo, colors and name come from the error pages you designed yourself.",
   "Zu den Fehlerseiten": "Go to error pages",
   "Logo, Name und Akzentfarbe kommen aus der Darstellung.": "The logo, name and accent color come from Appearance.",
+  "Freigeschaltet ist der ganze Anschluss, auch andere im selben Netz. Bei Websites geht es strenger: mit der Sperre „Benutzer“ am Ziel meldet sich jeder Browser selbst an.": "The whole connection is let through, including others on the same network. Websites can be stricter: with the “Users” lock on the target, every browser signs in for itself.",
+  "Dieses Bild geht nicht": "This image does not work",
+  "Symbol neben dem Titel im Browser-Tab.": "The icon next to the title in the browser tab.",
+  "Am besten quadratisch, ein SVG oder etwa 64 × 64 Pixel. Ohne eigenes steht der Anfangsbuchstabe des Namens da, sonst das Logo.": "Best square, an SVG or about 64 × 64 pixels. Without one of your own, the first letter of the name is shown, otherwise the logo.",
+  "Automatisch gewählt": "Chosen automatically",
 };

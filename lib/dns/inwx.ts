@@ -1,6 +1,6 @@
 /**
  * Der Zugang zu INWX über die JSON-Fassung ihrer Domrobot-API. Gebaut nach den Methoden der
- * Dokumentation und den Clients von INWX, libdns und lego, noch an keinem echten Konto erprobt.
+ * Dokumentation und den Clients von INWX, libdns und lego.
  *
  * ── Eine Sitzung, kein Token ──
  *

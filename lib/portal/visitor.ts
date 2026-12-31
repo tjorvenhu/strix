@@ -14,6 +14,7 @@ import { getSettings } from '../settings';
 import { serverAddresses } from '../setup/address';
 import { endGrant, grantOf, openGrant, portalAddress, portalCookie } from './grants';
 import { syncPortal } from './sync';
+import type { StaticRowIcon } from '@/ui/static/page';
 
 const readConfig = () => fs.readFile(HAPROXY_CFG, 'utf8').catch(() => '');
 
@@ -40,6 +41,7 @@ export interface Reachable {
   note?: string;
   /** Eine Website lässt sich öffnen, ein Port nicht. */
   href: string | null;
+  icon: StaticRowIcon;
 }
 
 /** Was dieses Konto über eine freigeschaltete Adresse erreicht. `portal` ist die Adresse der Portalseite. */
@@ -52,14 +54,14 @@ export async function reachableBy(userId: string, portal: string): Promise<Reach
   return [
     ...parseHaproxyConfig(text)
       .filter((service) => ids.has(service.id) && !service.paused)
-      .flatMap((service) => service.lockedDomains.map((domain) => ({ name: domain, href: domain.startsWith('*.') ? null : `https://${domain}` }))),
+      .flatMap((service) => service.lockedDomains.map((domain) => ({ name: domain, href: domain.startsWith('*.') ? null : `https://${domain}`, icon: 'website' as const }))),
     ...parseStreams(text)
       .filter((stream) => ids.has(stream.id) && stream.port !== null)
       .flatMap(({ name, port, domains }): Reachable[] => {
         // Durchgereichtes TLS hört auf seine eigenen Namen, nicht auf den der Portalseite. Ob dahinter eine Website steht, weiß Strix nicht: kein Link.
-        if (domains.length > 0) return domains.map((domain) => ({ name: domain, href: null }));
+        if (domains.length > 0) return domains.map((domain) => ({ name: domain, href: null, icon: 'port' }));
         const address = `${portal}:${port}`;
-        return [name ? { name, note: address, href: null } : { name: address, href: null }];
+        return [name ? { name, note: address, href: null, icon: 'port' } : { name: address, href: null, icon: 'port' }];
       }),
   ];
 }

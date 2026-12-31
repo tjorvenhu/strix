@@ -177,6 +177,16 @@ describe('Was die Seiten sehen', () => {
     const mark = faviconSvg({ name: null, accent: '#1d4ed8' });
     expect(mark.match(/<path /g)).toHaveLength(2);
     expect(mark).toContain('fill="#1d4ed8"');
+    // Sichtbar ist nur, was im Ausschnitt liegt: mit dem des alten Logos war das Symbol leer.
+    const [left, top, width, height] = /viewBox="([^"]+)"/.exec(mark)![1].split(' ').map(Number);
+    const starts = [...mark.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
+    expect(starts.length).toBeGreaterThan(3);
+    for (const [x, y] of starts) {
+      expect(x).toBeGreaterThanOrEqual(left);
+      expect(x).toBeLessThanOrEqual(left + width);
+      expect(y).toBeGreaterThanOrEqual(top);
+      expect(y).toBeLessThanOrEqual(top + height);
+    }
   });
 
   it('ein hochgeladenes Symbol gilt vor dem erzeugten', () => {
