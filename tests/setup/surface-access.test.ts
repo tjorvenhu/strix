@@ -135,7 +135,7 @@ describe('die Oberfläche nur von bestimmten Adressen', () => {
 
 describe('die Nameserver der Domain', () => {
   it('sucht die Zone von der Domain aufwärts, nie bei der Top-Level-Domain', async () => {
-    const { zoneCandidates } = await import('@/lib/setup/address');
+    const { zoneCandidates } = await import('@/lib/dns/nameservers');
     expect(zoneCandidates('strix.intern.example.org')).toEqual(['strix.intern.example.org', 'intern.example.org', 'example.org']);
     expect(zoneCandidates('Example.ORG.')).toEqual(['example.org']);
     expect(zoneCandidates('localhost')).toEqual([]);

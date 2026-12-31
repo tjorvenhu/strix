@@ -1,22 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import {
+  planCreate,
+  planDelete,
+  planUpdate,
+  rrsetToRecords,
+  rrsetsToRecords,
+  writeConflict as conflictOf,
+  type HetznerRRSet,
+  type ValueTarget,
+} from '@/lib/dns/hetzner-rrsets';
+import {
   decodeRecordId,
   encodeRecordId,
   formatTxt,
   parseTxt,
-  planCreate,
-  planDelete,
-  planUpdate,
   readValue,
   rrsetFqdn,
   rrsetName,
-  rrsetToRecords,
-  rrsetsToRecords,
-  writeConflict as conflictOf,
   writeValue,
-  type HetznerRRSet,
-  type ValueTarget,
-} from '@/lib/dns/hetzner-rrsets';
+} from '@/lib/dns/rrsets';
 import { germanText } from '@/lib/i18n';
 
 /** Die Meldung als deutscher Text: die Prüfung liefert sie als `msg()`. */

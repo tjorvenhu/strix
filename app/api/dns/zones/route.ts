@@ -24,9 +24,9 @@ export async function GET(request: Request) {
 interface CreateBody {
   provider?: string;
   name?: string;
-  /** Cloudflare und Hetzner: der API-Token. */
+  /** Nur der Token, bei einem Anbieter, der sonst nichts braucht. */
   apiToken?: string;
-  /** RFC 2136 und Infoblox: die Felder des Anbieters nach Namen. */
+  /** Die Felder des Anbieters nach Namen. */
   values?: Record<string, unknown>;
 }
 

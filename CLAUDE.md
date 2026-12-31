@@ -51,7 +51,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 - **Hochverfügbarkeit ist ein Abgleich, keine Serverliste** (`lib/sync/`,
   abschaltbar, Vorgabe aus): zwei vollständige Installationen, der Hauptknoten
   überträgt `/etc/haproxy` und den Ordner der Zertifikate an die Folgeknoten, dazu
-  als Datenteil Konten, Einstellungen, DNS-Zonen und API-Keys
+  als Datenteil Konten, Einstellungen, DNS-Zonen, CNAME-Wege und API-Keys
   (`lib/sync/data.ts`). Ein Folgeknoten ändert daran nichts,
   gesperrt in `withProxyLock` und `startHaproxyRun`, für den Datenteil mit
   `assertDataWritable`. Was nur dieser Knoten an sich tut, nimmt
@@ -92,15 +92,17 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   ACME-Server beantragt wird (`acmeDirectory`, mit `acmeHttpReachable` geht
   HTTP-01 auch intern). Hochgeladene Zertifikate sind PEM-Dateien in
   `/etc/haproxy/certs`, die Strix nicht ausgestellt hat (`lib/haproxy/cert-upload.ts`).
-- **DNS bei vier Anbietern** (`lib/dns/`): Cloudflare, Hetzner, ein eigener
-  Nameserver über RFC 2136 (`rfc2136.ts`, TSIG) und Infoblox (`infoblox.ts`,
-  WAPI) hinter einer Schnittstelle (`provider.ts`). Die letzten beiden zählen
-  nichts auf: wer liest, gibt Domain und Namen mit. Die Zugänge der Zonen
+- **DNS bei zwölf Anbietern** (`lib/dns/`): je eine Datei hinter einer Schnittstelle
+  (`provider.ts`), darunter ein eigener Nameserver über RFC 2136
+  (`rfc2136.ts`, TSIG) und Infoblox (`infoblox.ts`, WAPI). Nicht alle zählen
+  auf: wer liest, gibt Domain und Namen mit. Die Zugänge der Zonen
   liegen verschlüsselt in der Datenbank, die Einträge werden bei jedem Aufruf
   vom Anbieter gelesen.
-  Hetzner rechnet in RRSets, die Abbildung auf einzelne Einträge steht in
-  `hetzner-rrsets.ts`. Einen Zugang richtet nur `connectZone` ein
-  (`connect.ts`), auch der Assistent.
+  Hetzner, deSEC, Route 53 und Azure rechnen in RRSets, die Abbildung auf
+  einzelne Einträge steht in `hetzner-rrsets.ts` und `rrset-provider.ts`.
+  Einen Zugang richtet nur `connectZone` ein (`connect.ts`), auch der Assistent. Wo Strix keinen Zugang hat, zeigt für
+  Zertifikate ein einmal angelegter CNAME in eine angebundene Zone oder zu einem
+  acme-dns-Server (`delegation.ts`, Kennung `dns_delegation`).
 - **Postgres als Dokumentenspeicher** (`lib/db/postgres-driver.ts`,
   `lib/db/sql.ts`). Je Collection eine Tabelle mit dem Dokument als `jsonb`, ein
   neues Feld braucht keine Migration. Wonach gefiltert wird, gehört in
@@ -192,7 +194,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
   `/etc/haproxy/strix-shield`, `/etc/haproxy/strix-portal`, `strix_blocked_…`, `strix_allowed_countries`, die Backends `strix_bans`, `strix_watch` und
   `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, Cookie `strix_portal`, die Cookies `strix_oidc_…`, das Backend `strix_login` und die Pfade
-  `/.strix/anmelden`, `/.strix/abmelden`, `/.strix/rueckkehr`, `/.strix/portal` und `/.strix/adresse`, die Gruppe `STRIX`, Cookie `STRIXSRV`, die Kommentare `# STRIX PROBE:` und `# BEGIN EIGENE ZEILEN`, `.strix-original`),
+  `/.strix/anmelden`, `/.strix/abmelden`, `/.strix/rueckkehr`, `/.strix/portal` und `/.strix/adresse`, die Gruppe `STRIX`, Cookie `STRIXSRV`, bei Zertifikaten `dns_delegation`, die Kommentare `# STRIX PROBE:` und `# BEGIN EIGENE ZEILEN`, `.strix-original`),
   werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
   Umbenennung braucht eine Umstellung in `lib/legacy/config.ts`.
 
@@ -210,5 +212,5 @@ Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
 `pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, Healthcheck, Reserve, Umschreiben, Komprimierung und Länder `pnpm haproxy:verify-options`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, angemeldete Adressen `pnpm haproxy:verify-portal`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
 den Abgleich zwischen Knoten (anwenden, ablehnen,
 zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 gegen BIND `pnpm dns:verify`,
-das Ausstellen von Zertifikaten gegen Pebble und BIND `pnpm acme:verify`, die Anmeldung über einen Anbieter gegen Keycloak `pnpm oidc:verify`. Den ganzen Stack lokal:
+das Ausstellen von Zertifikaten gegen Pebble, BIND und acme-dns `pnpm acme:verify`, die Anmeldung über einen Anbieter gegen Keycloak `pnpm oidc:verify`. Den ganzen Stack lokal:
 `docker compose -f docker-compose.dev.yml up -d --build`.

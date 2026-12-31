@@ -385,17 +385,19 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    sofort in den Einstellungen (`exposure`). An ihr hängt, ob Zertifikate über
    HTTP-01 oder immer über DNS-01 ausgestellt werden, siehe
    [`reverse-proxy.md`](reverse-proxy.md), „Interne Installation".
-3. **DNS-Anbieter**, nur intern (Hetzner, Cloudflare oder „Anderer Anbieter“, auf
-   Wunsch RFC 2136 und Infoblox). Der Token eines Anbieters wird ihm einmal vorgezeigt
-   (`lib/setup/token-check.ts`) und geht dann über denselben Weg wie unter
-   Reverse-Proxy, Einstellungen nach `account.conf`. Lehnt der Anbieter ihn ab,
-   wird nichts abgelegt. **RFC 2136** (ein eigener Nameserver mit
-   TSIG-Schlüssel) und **Infoblox** haben statt des Tokens mehrere Felder
-   (`components/dns/CredentialFields.tsx`). Vorgezeigt werden sie über den
-   Anbieter selbst (`probe`): eine unterschriebene Frage an den Nameserver,
-   eine Anmeldung an der Appliance. Abgelehnt heißt auch hier: nichts wird
-   abgelegt. Nicht erreichbar heißt unbekannt, dann wird trotzdem abgelegt.
-   **„Anderer Anbieter“** (`dns: 'manual'`) heißt: Strix richtet bei keinem
+3. **DNS-Anbieter**, nur intern: eine Auswahl mit Suche über alle Anbieter und, am Ende,
+   „Anderer Anbieter“. Gezeigt werden nur die Felder des gewählten
+   (`components/dns/ProviderPicker.tsx`, `ProviderAccessFields.tsx`, dieselben wie unter
+   „DNS“). Der Zugang wird dem Anbieter einmal vorgezeigt (`lib/dns/access-check.ts`) und geht
+   dann über denselben Weg wie unter „Zertifikate, Ausstellung“ nach `account.conf`.
+   Abgelehnt heißt: nichts wird abgelegt. Nicht erreichbar heißt unbekannt, dann wird
+   trotzdem abgelegt.
+   **„Anderer Anbieter“ hat zwei Wege.** „Einen CNAME-Eintrag anlegen“ ist die Delegation
+   ([`dns.md`](dns.md), „Delegation"): Domain und Ziel angeben, den Eintrag kopieren, prüfen.
+   Weiter geht es erst, wenn er steht oder nicht zu prüfen ist. Die Domain steht damit vor dem
+   Schritt „Adresse“ fest: er schlägt `strix.<domain>` vor und fragt nicht nach der Wildcard,
+   ohne sie bräuchte die Oberfläche einen zweiten CNAME (`delegatedWildcard`).
+   **„Zertifikate ohne DNS“** (`dns: 'manual'`) heißt: Strix richtet bei keinem
    Anbieter etwas ein und nennt stattdessen die Einträge (Name, Typ, Wert), die
    von Hand gesetzt werden. Die Karte ersetzt „Überspringen", das dasselbe hieß,
    ohne es zu sagen, und intern nicht erlaubt war. Jetzt ist es intern wie
@@ -1524,9 +1526,19 @@ Namen schon benutzt, deshalb stehen beide hier.
 | Der Anbieter für die Anmeldung, etwa `login.microsoftonline.com` oder `accounts.google.com` und `www.googleapis.com`, `oauth2.googleapis.com` | 443 | Strix und der Browser der Benutzer | Anmeldung über OIDC | nur dann |
 | `api.cloudflare.com` | 443 | Strix | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
 | `api.hetzner.cloud` | 443 | Strix | dasselbe bei Hetzner | mit Hetzner |
+| `api.hosting.ionos.com` | 443 | Strix | dasselbe bei IONOS | mit IONOS |
+| `ccp.netcup.net` | 443 | Strix | dasselbe bei netcup | mit netcup |
+| `api.domrobot.com` | 443 | Strix | dasselbe bei INWX | mit INWX |
+| `desec.io` | 443 | Strix | dasselbe bei deSEC | mit deSEC |
+| `eu.api.ovh.com`, `ca.api.ovh.com` oder `api.us.ovhcloud.com` | 443 | Strix | dasselbe bei OVHcloud | mit OVHcloud |
+| `route53.amazonaws.com` | 443 | Strix | dasselbe bei Route 53 | mit Route 53 |
+| `management.azure.com`, `login.microsoftonline.com` | 443 | Strix | dasselbe bei Azure DNS | mit Azure DNS |
+| `api.digitalocean.com` | 443 | Strix | dasselbe bei DigitalOcean | mit DigitalOcean |
+| Der acme-dns-Server, öffentlich `auth.acme-dns.io` | 443, oder der eingetragene Port | Strix | TXT-Einträge für Domains mit CNAME-Weg | mit acme-dns |
+| `1.1.1.1`, `9.9.9.9` | 53 UDP und TCP | Strix (`lib/dns/delegation.ts`) | Ob der CNAME steht, wenn das eigene Netz ihn nicht zeigt | empfohlen mit einem CNAME-Weg |
 | Der eigene Nameserver (primär) | 53 TCP, oder der eingetragene Port | Strix | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |
 | Die Infoblox-Appliance (Grid Master) | 443, oder der eingetragene Port | Strix | dasselbe über die WAPI | mit Infoblox |
-| Die Nameserver der Zone, bei Cloudflare und Hetzner also deren | 53 UDP und TCP | Strix (`lib/acme/dns-challenge.ts`) | Nach dem Setzen des TXT-Eintrags fragt Strix jeden von ihnen, ob er ihn zeigt | empfohlen für DNS-01 bei Cloudflare und Hetzner |
+| Die Nameserver der Zone, also die des Anbieters | 53 UDP und TCP | Strix (`lib/acme/dns-challenge.ts`) | Nach dem Setzen des TXT-Eintrags fragt Strix jeden von ihnen, ob er ihn zeigt | empfohlen für DNS-01, außer bei eigenen Nameservern |
 
 **Port 53 nach außen beschleunigt DNS-01, nötig ist er nicht.** Strix fragt die
 Nameserver der Zone selbst und meldet sich bei der Zertifizierungsstelle, sobald
@@ -1620,10 +1632,10 @@ Danach `docker compose up -d`.
   `NODE_USE_ENV_PROXY=1`** ([Node.js, `NODE_USE_ENV_PROXY`](https://nodejs.org/docs/latest-v24.x/api/cli.html#node_use_env_proxy1),
   seit 24.0.0, Stabilität „Active Development“). Der Docker-Socket ist ein
   Unix-Socket und geht nie über den Proxy.
-- **Der ACME-Server** (auch Let's Encrypt) geht über `HTTPS_PROXY`, auch ohne
-  `NODE_USE_ENV_PROXY`: Strix spricht ihn über `node:https` an, weil nur dort je
-  Anfrage eine eigene Zertifizierungsstelle gelten kann (`lib/acme/http.ts`). Ein
-  ACME-Server im eigenen Netz gehört in `NO_PROXY`.
+- **Der ACME-Server** (auch Let's Encrypt) und ein acme-dns-Server gehen über `HTTPS_PROXY`, auch ohne
+  `NODE_USE_ENV_PROXY`: Strix spricht sie über `node:https` an, weil nur dort je
+  Anfrage eine eigene Zertifizierungsstelle gelten kann (`lib/outbound.ts`). Ein
+  Server im eigenen Netz gehört in `NO_PROXY`.
 - **Nicht über den Proxy gehen** eine Infoblox-Appliance und der eigene Nameserver:
   sie müssen direkt erreichbar sein.
 - **HAProxy und Postgres** brauchen keinen Proxy.

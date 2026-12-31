@@ -23,14 +23,14 @@ export interface ProviderRules {
   proxy: boolean;
   /**
    * Was „keine eigene TTL" heißt. Cloudflare: 1, der Anbieter entscheidet.
-   * Hetzner: `null`, es gilt die Vorgabe der Zone. RFC 2136 und Infoblox:
-   * `null`, der Anbieter nimmt die TTL, die der Name schon hat, sonst seine
-   * Vorgabe (`rfc2136.ts`: eine Stunde, Infoblox: die der Zone).
+   * Alle anderen: `null`, der Anbieter nimmt die TTL, die der Name schon hat,
+   * sonst die der Zone oder, wo es keine gibt, eine feste (`rfc2136.ts`: eine
+   * Stunde).
    */
   defaultTtl: number | null;
   /**
-   * Ob der Zugang seine Zonen aufzählen kann. Ein Nameserver über RFC 2136
-   * kann es nicht, und ein Infoblox-Grid führt oft Tausende: beide suchen
+   * Ob der Zugang seine Zonen aufzählen kann. Ein Nameserver über RFC 2136 und
+   * netcup können es nicht, und ein Infoblox-Grid führt oft Tausende: sie suchen
    * stattdessen die Zone zu der Domain, die `listZones` als `near` bekommt.
    * Die Meldung „der Token sieht: …" gibt es dort deshalb nicht.
    */
@@ -40,6 +40,14 @@ export interface ProviderRules {
 export const PROVIDER_RULES: Record<DnsProviderId, ProviderRules> = {
   cloudflare: { proxy: true, defaultTtl: TTL_AUTO, listsZones: true },
   hetzner: { proxy: false, defaultTtl: null, listsZones: true },
+  ionos: { proxy: false, defaultTtl: null, listsZones: true },
+  netcup: { proxy: false, defaultTtl: null, listsZones: false },
+  inwx: { proxy: false, defaultTtl: null, listsZones: true },
+  desec: { proxy: false, defaultTtl: null, listsZones: true },
+  ovh: { proxy: false, defaultTtl: null, listsZones: true },
+  route53: { proxy: false, defaultTtl: null, listsZones: true },
+  azure: { proxy: false, defaultTtl: null, listsZones: true },
+  digitalocean: { proxy: false, defaultTtl: null, listsZones: true },
   rfc2136: { proxy: false, defaultTtl: null, listsZones: false },
   infoblox: { proxy: false, defaultTtl: null, listsZones: false },
 };
@@ -47,15 +55,15 @@ export const PROVIDER_RULES: Record<DnsProviderId, ProviderRules> = {
 /** Ein Eintrag, wie Strix ihn führt, bei jedem Anbieter gleich. */
 export interface DnsRecord {
   /**
-   * Die Kennung beim Anbieter. Bei Cloudflare und Infoblox seine eigene, bei
-   * Hetzner und RFC 2136 aus Name, Art und Wert gebildet: dort gibt es keine.
+   * Die Kennung beim Anbieter, oder aus Name, Art und Wert gebildet
+   * (`rrsets.ts`), wo es keine gibt: bei RFC 2136 und jedem, der Sätze führt.
    */
   id: string;
   type: string;
   /** Der volle Name. */
   name: string;
   content: string;
-  /** `null`: keine eigene TTL, es gilt die Vorgabe der Zone (Hetzner, Infoblox). */
+  /** `null`: keine eigene TTL, es gilt die Vorgabe der Zone. */
   ttl: number | null;
   /** Nur bei Cloudflare je wahr. */
   proxied: boolean;

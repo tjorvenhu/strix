@@ -73,6 +73,9 @@ import {
 } from '../haproxy/api-actions';
 import { systemOverview } from '../system/overview';
 import { readStatsOverview } from '../haproxy/stats-overview';
+import { createDelegation, listDelegations, removeDelegation, viewDelegationById } from '../dns/delegation-actions';
+import { PUBLIC_ACME_DNS } from '../dns/delegation-rules';
+import { DNS_PROVIDER_INFOS } from '../dns/provider-info';
 import { checkZones } from '../dns/zone-check';
 import { UPDATE_COMPONENTS, checkUpdatesNow, getUpdateRun, startComponentUpdate, updatesOverview } from '../updates/actions';
 import { backupOverview, changeBackupSettings, getBackupRun, startBackupRun } from '../backup/actions';
@@ -1084,12 +1087,64 @@ export const TOOLS: ToolDefinition[] = [
     area: 'proxy',
     title: 'List DNS zones',
     description:
-      'DNS zones connected to Strix (Cloudflare, Hetzner, an own nameserver via RFC 2136, or Infoblox) and whether their access works right now; asks the provider live. ' +
+      `DNS zones connected to Strix (${DNS_PROVIDER_INFOS.map((info) => info.label).join(', ')}) and whether their access works right now; asks the provider live. ` +
       'Domains inside these zones can get DNS records automatically (dnsDomains on create_service). ' +
       'Connecting a zone needs a provider token and is only possible in the Strix web interface.',
     input: {},
     annotations: { ...READ_ONLY, idempotentHint: true, openWorldHint: true },
     run: (_args, ctx) => checkZones(ctx.locale),
+  }),
+
+  defineTool({
+    name: 'list_dns_delegations',
+    area: 'proxy',
+    title: 'List CNAME delegations for certificates',
+    description:
+      'Domains whose certificates are validated through a CNAME instead of access to their DNS provider. Each entry has the record a human ' +
+      'creates once at the provider (record.name, record.value) and its state right now, asked live: ok, missing, wrong (points elsewhere), ' +
+      'blocked (a TXT record is in the way), target (record fine, target unusable) or unknown, with a message saying what to do. ' +
+      'An entry covers the domain and the wildcard directly below it. While at least one exists, get_proxy lists "dns_delegation" in dnsHooks; ' +
+      'it is used automatically for covered domains.',
+    input: {},
+    annotations: { ...READ_ONLY, idempotentHint: true, openWorldHint: true },
+    run: (_args, ctx) => listDelegations(ctx.locale),
+  }),
+
+  defineTool({
+    name: 'check_dns_delegation',
+    area: 'proxy',
+    title: 'Check CNAME delegation',
+    description: 'Checks one delegation (id from list_dns_delegations): whether the CNAME exists and leads to its target. Strix runs the same check before every certificate request.',
+    input: { id: z.string().describe('ID from list_dns_delegations.') },
+    annotations: { ...READ_ONLY, idempotentHint: true, openWorldHint: true },
+    run: (args, ctx) => viewDelegationById(args.id, ctx.locale),
+  }),
+
+  defineTool({
+    name: 'create_dns_delegation',
+    title: 'Set up CNAME delegation',
+    description:
+      'Prepares certificates for a domain whose DNS provider Strix has no access to. Pass exactly one of zone (a zone from list_dns_zones that will hold ' +
+      'the TXT records) or server (URL of an acme-dns server). Returns the CNAME record: tell the user to create it at the DNS provider of the domain, then use ' +
+      'check_dns_delegation. Nothing changes at the provider by itself. Whoever runs the acme-dns server could have certificates issued for the domain: ' +
+      `use the public one (${PUBLIC_ACME_DNS}) only if the user agrees to that.`,
+    input: {
+      domain: z.string().describe('Domain, e.g. "example.org". Also covers "*.example.org", not "app.example.org".'),
+      zone: z.string().optional().describe('Name of a connected zone, e.g. "example.net".'),
+      server: z.string().optional().describe('acme-dns server, e.g. "https://auth.example.net".'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: (args, ctx) => createDelegation(args, auditActor(ctx.actor), ctx.locale),
+  }),
+
+  defineTool({
+    name: 'delete_dns_delegation',
+    title: 'Remove CNAME delegation',
+    description:
+      'Removes a delegation (id from list_dns_delegations). Certificates validated through it can no longer be renewed. The CNAME at the provider stays until someone removes it there.',
+    input: { id: z.string().describe('ID from list_dns_delegations.') },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    run: (args, ctx) => removeDelegation(args.id, auditActor(ctx.actor)),
   }),
 
   /* ── Updates ── */

@@ -90,6 +90,8 @@ export type AuditAction =
   | 'dns_zone_deleted'
   | 'dns_record_created'
   | 'dns_record_updated'
+  | 'dns_delegation_created'
+  | 'dns_delegation_deleted'
   | 'service_token_created'
   | 'service_token_revoked'
   | 'saved_target_created'
@@ -146,6 +148,9 @@ interface AuditParams {
   details?: string;
   ip?: string;
 }
+
+/** Wer etwas tut, für Funktionen, die ihr Protokoll selbst schreiben. */
+export type AuditActor = Pick<AuditParams, 'userId' | 'userEmail' | 'ip'>;
 
 /** Schreibt eine Zeile ins Protokoll. Scheitert nie nach außen. */
 export async function logAudit(params: AuditParams): Promise<void> {

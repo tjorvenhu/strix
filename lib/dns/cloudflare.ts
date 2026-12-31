@@ -23,13 +23,12 @@
 
 import { ApiError } from '../api';
 import { msg, type Message } from '../i18n';
+import { DnsUnreachableError } from './errors';
+import { fetchProvider } from './http';
 import { TTL_AUTO, type DnsRecord } from './records';
 import type { DnsProvider, ProviderZone, RecordWrite } from './provider';
 
 const API = 'https://api.cloudflare.com/client/v4';
-
-/** Cloudflare antwortet in aller Regel binnen Sekunden. Zehn ist großzügig. */
-const TIMEOUT_MS = 10_000;
 
 interface CloudflareEnvelope<T> {
   success: boolean;
@@ -79,29 +78,14 @@ async function call<T>(
   path: string,
   init: RequestInit = {}
 ): Promise<CloudflareEnvelope<T>> {
-  let response: Response;
-  try {
-    response = await fetch(`${API}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        ...init.headers,
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      // Next cacht `fetch` in Server-Komponenten von sich aus. Ein
-      // zwischengespeicherter Eintragsbestand wäre genau die zweite Quelle,
-      // gegen die es hier keine Collection gibt.
-      cache: 'no-store',
-    });
-  } catch (err) {
-    // Ein Timeout ist hier kein 500er: die Zone ist erreichbar oder eben nicht,
-    // und das ist eine Auskunft an den Benutzer.
-    const reason = err instanceof Error && err.name === 'TimeoutError'
-      ? msg('Cloudflare hat nicht rechtzeitig geantwortet.')
-      : msg('Cloudflare ist nicht erreichbar.');
-    throw new ApiError(reason, 502);
-  }
+  const response = await fetchProvider('Cloudflare', `${API}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...init.headers,
+    },
+  });
 
   let body: CloudflareEnvelope<T> | null = null;
   try {
@@ -117,7 +101,9 @@ async function call<T>(
       response.status === 403
         ? msg('Der API-Token darf diese Zone nicht bearbeiten. Er braucht die Berechtigung „Zone → DNS → Bearbeiten".')
         : msg('Cloudflare hat mit {status} geantwortet.', { status: response.status });
-    throw new ApiError(message(body, fallback), response.status === 403 ? 403 : 502);
+    // Eine Störung oder eine Ratengrenze sagt nichts über den Token.
+    const Failure = response.status >= 500 || response.status === 429 ? DnsUnreachableError : ApiError;
+    throw new Failure(message(body, fallback), response.status === 403 ? 403 : 502);
   }
 
   return body;

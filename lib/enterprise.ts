@@ -46,7 +46,7 @@ export async function enterpriseState(): Promise<EnterpriseState> {
       siem: audit.syslog.enabled || audit.http.enabled,
       authorities,
       acmeServer: settings.acmeDirectory !== null,
-      dnsServers: zones.some((zone) => dnsProviderInfo(providerOf(zone)).form),
+      dnsServers: zones.some((zone) => dnsProviderInfo(providerOf(zone)).own),
       branding: hasBranding(branding),
     },
   };

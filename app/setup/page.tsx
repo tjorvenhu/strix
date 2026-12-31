@@ -14,10 +14,10 @@ import {
   Loader2,
   Play,
   RefreshCw,
-
   Search,
-    Server,
+  Server,
   ShieldCheck,
+  Signpost,
   Upload,
   UserPlus,
   Waypoints,
@@ -30,7 +30,10 @@ import { SetupSuccess } from './SetupSuccess';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import IpAllowList from '@/components/IpAllowList';
 import FormHint from '@/components/FormHint';
-import CredentialFields from '@/components/dns/CredentialFields';
+import DelegationForm from '@/components/dns/DelegationForm';
+import DelegationRecord from '@/components/dns/DelegationRecord';
+import ProviderAccessFields from '@/components/dns/ProviderAccessFields';
+import ProviderPicker from '@/components/dns/ProviderPicker';
 import { ProviderLogo as DnsProviderLogo } from '@/components/dns/ProviderName';
 import ProviderFields, { useProviderForm } from '@/components/users/ProviderFields';
 import { RETURN_PATH } from '@/lib/auth/oidc/rules';
@@ -41,13 +44,10 @@ import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
 import { msgid, type Translatable } from '@/lib/i18n/translate';
 import { formatDate } from '@/lib/i18n/format';
-import {
-  DNS_PROVIDERS,
-  findDnsProvider,
-  hasCredentialForm,
-  validateDnsCredentials,
-} from '@/lib/haproxy/dns-credentials';
-import { dnsProviderForHook } from '@/lib/dns/zones';
+import { findDnsProvider, hookLabel, validateDnsCredentials } from '@/lib/haproxy/dns-credentials';
+import { DELEGATION_HOOK, type DelegationView } from '@/lib/dns/delegation-rules';
+import { dnsProviderInfo } from '@/lib/dns/provider-info';
+import { dnsProviderForHook, type DnsProviderId } from '@/lib/dns/zones';
 import { needsDnsChallenge } from '@/lib/haproxy/challenge';
 import { normalizeAcmeDirectory, validateAcmeDirectory, validateEab } from '@/lib/acme-server';
 import {
@@ -59,6 +59,8 @@ import {
   certificateDomains,
   certificateFactsOf,
   certificatePathOpen,
+  delegatedWildcard,
+  delegationMissing,
   executionOutcome,
   isPublicAddress,
   normalizeSetupDomain,
@@ -638,6 +640,22 @@ function LoginStep({ setup, csrf, onSaved, back }: { setup: SetupView; csrf: str
 
 /* ── DNS-Anbieter ── */
 
+/** Die zwei Wege ohne Zugang zum Anbieter. */
+const OTHER_WAYS = [
+  {
+    value: 'delegation',
+    title: msgid('Einen CNAME-Eintrag anlegen'),
+    text: msgid('Einmal eintragen, danach stellt Strix Zertifikate von selbst aus.'),
+    icon: <Signpost size={18} />,
+  },
+  {
+    value: 'manual',
+    title: msgid('Zertifikate ohne DNS'),
+    text: msgid('Zertifikate kommen dann von einer eigenen CA, oder Sie laden sie hoch.'),
+    icon: <Server size={18} />,
+  },
+] as const;
+
 function DnsStep({
   setup,
   csrf,
@@ -651,27 +669,43 @@ function DnsStep({
 }) {
   const { t } = useT();
   const configured = setup.dnsHooks ?? [];
-  /** Ein Hook aus `DNS_PROVIDERS` oder `MANUAL_DNS` für den eigenen DNS-Server. */
-  const [hook, setHook] = useState<string>(
-    setup.dns === 'manual' ? MANUAL_DNS : setup.dnsHook && findDnsProvider(setup.dnsHook) ? setup.dnsHook : ''
+  const before = setup.dnsHook ? dnsProviderForHook(setup.dnsHook) : null;
+  const [choice, setChoice] = useState<DnsProviderId | 'other' | null>(
+    setup.dns === 'manual' || setup.dnsHook === DELEGATION_HOOK ? 'other' : before
+  );
+  const [way, setWay] = useState<(typeof OTHER_WAYS)[number]['value'] | null>(
+    setup.dns === 'manual' ? 'manual' : setup.dnsHook === DELEGATION_HOOK ? 'delegation' : null
   );
   const [values, setValues] = useState<Record<string, string>>({});
-  /** Eigene Nameserver mit API: für wenige, also erst auf Wunsch. */
-  const [more, setMore] = useState(false);
+  /** Der CNAME-Weg, sobald es ihn gibt. `undefined`: noch nicht nachgesehen. */
+  const [delegation, setDelegation] = useState<DelegationView | null | undefined>(undefined);
   const [error, setError] = useState('');
   const { notify } = useToast();
   const [saving, setSaving] = useState(false);
 
-  const provider = hook ? findDnsProvider(hook) : null;
+  const info = choice !== null && choice !== 'other' ? dnsProviderInfo(choice) : null;
+  const delegating = choice === 'other' && way === 'delegation';
+  const ready = delegation?.state === 'ok' || delegation?.state === 'unknown';
+
+  const request = useCallback(<T,>(path: string, init: { method: string; body?: string }) => call<T>(csrf, path, init), [csrf]);
+
+  // Einer von vorhin, nach „Zurück“ oder einem Neuladen.
+  useEffect(() => {
+    if (!delegating || delegation !== undefined) return;
+    let live = true;
+    request<DelegationView[]>('/api/dns/delegations', { method: 'GET' })
+      .then((rows) => live && setDelegation(rows[0] ?? null))
+      .catch(() => live && setDelegation(null));
+    return () => {
+      live = false;
+    };
+  }, [delegating, delegation, request]);
 
   async function send(body: Record<string, unknown>, fallback: string) {
     setError('');
     setSaving(true);
     try {
-      const data = await call<{ setup: SetupView }>(csrf, '/api/setup/dns', {
-        method: 'PUT',
-        body: JSON.stringify(body),
-      });
+      const data = await request<{ setup: SetupView }>('/api/setup/dns', { method: 'PUT', body: JSON.stringify(body) });
       onSaved(data.setup);
     } catch (err: unknown) {
       notify({ variant: 'error', title: t('Fehlgeschlagen'), message: message(err, fallback, t) });
@@ -681,24 +715,40 @@ function DnsStep({
 
   function save(e: FormEvent) {
     e.preventDefault();
-    if (hook === MANUAL_DNS) {
+    if (choice === 'other' && way === 'manual') {
       void send({ manual: true }, msgid('Die Auswahl ließ sich nicht speichern.'));
       return;
     }
-    if (!provider) {
-      setError(t('Bitte wählen Sie einen DNS-Anbieter.'));
+    if (delegating) {
+      if (delegation && ready) void send({ delegation: delegation.id }, msgid('Die Auswahl ließ sich nicht speichern.'));
       return;
     }
-    const trimmed = Object.fromEntries(
-      provider.fields.map((field) => [field.name, (values[field.name] ?? '').trim()])
-    );
+    if (!info) {
+      setError(choice === 'other' ? t('Bitte wählen Sie eine der beiden Möglichkeiten.') : t('Bitte wählen Sie einen DNS-Anbieter.'));
+      return;
+    }
+    const trimmed = Object.fromEntries(info.fields.map((field) => [field.name, (values[field.name] ?? '').trim()]));
     // Dieselbe Prüfung wie in der Route.
-    const invalid = validateDnsCredentials({ hook: provider.hook, values: trimmed, remove: false });
+    const invalid = validateDnsCredentials({ hook: info.hook, values: trimmed, remove: false });
     if (invalid) {
       setError(t(invalid));
       return;
     }
-    void send({ hook: provider.hook, values: trimmed }, msgid('Die Zugangsdaten ließen sich nicht speichern.'));
+    void send({ hook: info.hook, values: trimmed }, msgid('Die Zugangsdaten ließen sich nicht speichern.'));
+  }
+
+  /** Eine andere Domain oder ein anderes Ziel: der bisherige Weg geht weg, das Formular kommt wieder. */
+  async function restart(view: DelegationView) {
+    setSaving(true);
+    try {
+      await request(`/api/dns/delegations/${view.id}`, { method: 'DELETE' });
+      setDelegation(null);
+      setError('');
+    } catch (err: unknown) {
+      notify({ variant: 'error', title: t('Fehlgeschlagen'), message: message(err, msgid('Der CNAME-Weg ließ sich nicht entfernen.'), t) });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -706,9 +756,7 @@ function DnsStep({
       {configured.length > 0 && (
         <div className="strix-setup-note">
           <span>
-            {t('Schon eingerichtet: {providers}.', {
-              providers: configured.map((name) => findDnsProvider(name)?.label ?? name).join(', '),
-            })}
+            {t('Schon eingerichtet: {providers}.', { providers: configured.map((name) => t(hookLabel(name))).join(', ') })}
           </span>
           <div className="strix-form-actions">
             {configured.map((name) => (
@@ -719,112 +767,105 @@ function DnsStep({
                 disabled={saving}
                 onClick={() => void send({ keep: name }, msgid('Der Anbieter ließ sich nicht übernehmen.'))}
               >
-                {t('Mit {provider} weiter', { provider: findDnsProvider(name)?.label ?? name })}
+                {t('Mit {provider} weiter', { provider: t(hookLabel(name)) })}
               </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="strix-choices strix-choices-three">
-        {DNS_PROVIDERS.filter((option) => !option.fixedWait || more || hook === option.hook).map((option) => (
-          <button
-            key={option.hook}
-            type="button"
-            className={`strix-choice${hook === option.hook ? ' is-selected' : ''}`}
-            aria-pressed={hook === option.hook}
-            disabled={saving}
-            onClick={() => {
-              setHook(option.hook);
-              setValues({});
-              setError('');
-            }}
-          >
-            <ProviderLogo hook={option.hook} size={32} />
-            <span className="strix-choice-text">
-              <strong>{option.label}</strong>
-              {option.note && <span>{t(option.note)}</span>}
-            </span>
-            {hook === option.hook && (
-              <span className="strix-choice-check">
-                <Check size={12} strokeWidth={3} />
-              </span>
-            )}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={`strix-choice${hook === MANUAL_DNS ? ' is-selected' : ''}`}
-          aria-pressed={hook === MANUAL_DNS}
+      <div className="auth-field">
+        <label htmlFor="setup-dns-provider">{t('DNS-Anbieter')}</label>
+        <ProviderPicker
+          id="setup-dns-provider"
+          value={choice}
+          own
+          extra={[
+            {
+              value: 'other',
+              label: t('Anderer Anbieter'),
+              hint: t('Mit einem CNAME-Eintrag oder ganz ohne DNS'),
+              icon: <Server size={20} />,
+            },
+          ]}
           disabled={saving}
-          onClick={() => {
-            setHook(MANUAL_DNS);
+          onChange={(next) => {
+            setChoice(next);
             setValues({});
             setError('');
           }}
-        >
-          <Server size={18} />
-          <span className="strix-choice-text">
-            <strong>{t('Anderer Anbieter')}</strong>
-            <span>{t('Zertifikate kommen dann von einer eigenen CA, oder Sie laden sie hoch.')}</span>
-          </span>
-          {hook === MANUAL_DNS && (
-            <span className="strix-choice-check">
-              <Check size={12} strokeWidth={3} />
-            </span>
-          )}
-        </button>
+        />
       </div>
 
-      {!more && (
-        <button type="button" className="btn btn-ghost btn-sm strix-setup-more" disabled={saving} onClick={() => setMore(true)}>
-          {t('Eigener Nameserver mit API (RFC 2136, Infoblox)')}
-        </button>
+      {info && (
+        <>
+          <ProviderAccessFields
+            info={info}
+            values={values}
+            onChange={(field, value) => setValues((prior) => ({ ...prior, [field]: value }))}
+            skin="auth"
+            idPrefix="dns"
+            disabled={saving}
+          />
+          <p className="auth-hint">
+            {t('Strix speichert den Zugang verschlüsselt.')}
+            <InfoHint text={t('Damit stellt Strix Zertifikate aus und legt die DNS-Einträge Ihrer Ziele an.')} />
+          </p>
+        </>
       )}
 
-      {provider && (
-        <>
-          <div className="strix-setup-pair">
-            <CredentialFields
-              fields={provider.fields}
-              values={values}
-              onChange={(field, value) => setValues((before) => ({ ...before, [field]: value }))}
-              skin="auth"
-              idPrefix="dns"
+      {choice === 'other' && (
+        <div className="strix-choices">
+          {OTHER_WAYS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={`strix-choice${way === option.value ? ' is-selected' : ''}`}
+              aria-pressed={way === option.value}
               disabled={saving}
-            />
-          </div>
-          <p className="auth-hint">
-            {hasCredentialForm(provider) ? (
-              <>
-                {t('Strix speichert die Zugangsdaten verschlüsselt.')}
-                <InfoHint
-                  text={t(
-                    'Mit den Zugangsdaten stellt Strix Zertifikate aus und verwaltet die DNS-Einträge Ihrer Ziele. Sie liegen verschlüsselt.'
-                  )}
-                />
-              </>
-            ) : provider.apiTokenField ? (
-              <>
-                {t('Strix speichert den Token verschlüsselt.')}
-                <InfoHint
-                  text={t(
-                    'Mit dem Token stellt Strix Zertifikate aus und verwaltet die DNS-Einträge Ihrer Ziele. Er liegt verschlüsselt.'
-                  )}
-                />
-              </>
-            ) : (
-              t('Mit dem Token stellt Strix Zertifikate aus.')
-            )}
-            {provider.consoleUrl && (
-              <>
-                {' '}
-                <a href={provider.consoleUrl} target="_blank" rel="noreferrer">
-                  {t('Token bei {provider} anlegen', { provider: provider.label })}
-                </a>
-              </>
-            )}
-          </p>
+              onClick={() => {
+                setWay(option.value);
+                setError('');
+              }}
+            >
+              {option.icon}
+              <span className="strix-choice-text">
+                <strong>{t(option.title)}</strong>
+                <span>{t(option.text)}</span>
+              </span>
+              {way === option.value && (
+                <span className="strix-choice-check">
+                  <Check size={12} strokeWidth={3} />
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {delegating && delegation === null && (
+        <DelegationForm
+          send={request}
+          idPrefix="setup-delegation"
+          onCreated={(view) => {
+            setDelegation(view);
+            setError('');
+          }}
+        />
+      )}
+      {delegating && delegation && (
+        <>
+          <DelegationRecord
+            view={delegation}
+            send={request}
+            onChecked={(view) => {
+              setDelegation(view);
+              setError('');
+            }}
+          />
+          <button type="button" className="btn btn-ghost btn-sm strix-setup-more" disabled={saving} onClick={() => void restart(delegation)}>
+            {t('Andere Domain oder anderes Ziel')}
+          </button>
         </>
       )}
 
@@ -832,21 +873,14 @@ function DnsStep({
 
       <div className="strix-setup-nav">
         {back}
-        <button className="auth-submit" type="submit" disabled={saving || !hook}>
+        <button className="auth-submit" type="submit" disabled={saving || choice === null || (choice === 'other' && way === null) || (delegating && !ready)}>
           {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
-          {saving && provider ? t('Wird geprüft…') : hook === MANUAL_DNS ? t('Weiter') : t('Speichern und weiter')}
+          {saving && info ? t('Wird geprüft…') : info ? t('Speichern und weiter') : t('Weiter')}
         </button>
       </div>
     </form>
   );
 }
-
-/**
- * Ein Anbieter ohne API als dritte Karte. Kein Hook: Strix richtet dann bei
- * keinem Anbieter etwas ein und nennt die Einträge (`dns: 'manual'`). Er
- * ersetzt „Überspringen", das dasselbe hieß, nur ohne es zu sagen.
- */
-const MANUAL_DNS = 'manual';
 
 /**
  * Das Zeichen des Anbieters, oder sein Symbol, wenn er kein eigenes hat
@@ -878,7 +912,8 @@ function CertificatesStep({
   const dnsReady = setup.dns === 'configured';
   // Let's Encrypt erreicht eine interne Installation nur über DNS-01.
   const letsEncryptPossible = !internal || dnsReady;
-  const providerLabel = (setup.dnsHook && findDnsProvider(setup.dnsHook)?.label) || setup.dnsHook || '';
+  const providerLabel = setup.dnsHook ? t(hookLabel(setup.dnsHook)) : '';
+  const viaDelegation = setup.dnsHook === DELEGATION_HOOK;
   /** Ein Nameserver oder eine Appliance, die man selbst betreibt (`fixedWait`). */
   const ownDns = Boolean(setup.dnsHook && findDnsProvider(setup.dnsHook)?.fixedWait);
 
@@ -916,10 +951,14 @@ function CertificatesStep({
       title: "Let's Encrypt",
       text: internal
         ? dnsReady
-          ? t('Über DNS bei {provider}. Erneuert sich von selbst.', { provider: providerLabel })
+          ? viaDelegation
+            ? t('Über den CNAME-Eintrag. Erneuert sich von selbst.')
+            : t('Über DNS bei {provider}. Erneuert sich von selbst.', { provider: providerLabel })
           : t('Erreicht diesen Server nur über DNS mit API.')
         : dnsReady
-          ? t('Über Port 80, Wildcards über DNS bei {provider}.', { provider: providerLabel })
+          ? viaDelegation
+            ? t('Über Port 80, Wildcards über den CNAME-Eintrag.')
+            : t('Über Port 80, Wildcards über DNS bei {provider}.', { provider: providerLabel })
           : t('Über Port 80. Eine Wildcard geht ohne DNS-Anbieter mit API nicht.'),
       icon: <ShieldCheck size={18} />,
       disabled: !letsEncryptPossible,
@@ -1258,7 +1297,10 @@ function AddressStep({
   /** Eine Wildcard stellt nur Strix über einen DNS-Anbieter aus. */
   const dnsReady = wildcardPossible(setup, certificateFactsOf(setup));
 
-  const [domainDraft, setDomainDraft] = useState(setup.domain ?? '');
+  /** Über einen CNAME steht mit der Domain fest, welches Zertifikat entsteht. */
+  const viaDelegation = internal && dnsReady && setup.dnsHook === DELEGATION_HOOK && !certificateFactsOf(setup).httpReachable;
+
+  const [domainDraft, setDomainDraft] = useState(setup.domain ?? (viaDelegation && setup.delegated[0] ? `strix.${setup.delegated[0]}` : ''));
   // Bei „intern" vorbelegt an: weitere Ziele unter der Basis brauchen dann kein neues Zertifikat.
   const [wildcard, setWildcard] = useState(setup.domain ? setup.wildcard : internal && dnsReady);
   /** Für welche Domain die Prüfung läuft: gesetzt von „Eintrag prüfen" und nach „anlegen". */
@@ -1285,7 +1327,7 @@ function AddressStep({
   // Die Basis ist immer die Domain eine Ebene darüber: `*.example.org` für
   // `strix.example.org`. Jede andere deckte die Oberfläche nicht ab (`validateWildcardBase`).
   const base = suggestedBase ?? '';
-  const wildcardOn = dnsReady && wildcard && base !== '';
+  const wildcardOn = viaDelegation ? delegatedWildcard(domain, setup.delegated) === true : dnsReady && wildcard && base !== '';
   // Wer die Einrichtung unter einer öffentlichen Adresse aufruft, hat die
   // Adresse schon in der Hand, unter der der Server von außen erreichbar ist.
   // Sie geht vor dem, was der Server über sich selbst weiß: hinter einer
@@ -1372,6 +1414,7 @@ function AddressStep({
     e.preventDefault();
     const invalid =
       validateSetupDomain(domain) ??
+      (viaDelegation && delegatedWildcard(domain, setup.delegated) === null ? delegationMissing(domain, setup.delegated) : null) ??
       (wildcardOn ? validateWildcardBase(domain, base) : null) ??
       validateSurfaceIps(allowedIps);
     if (invalid) {
@@ -1421,7 +1464,7 @@ function AddressStep({
         </div>
       )}
 
-      {dnsReady && base && (
+      {dnsReady && !viaDelegation && base && (
         <SwitchRow
           label={
             <>
@@ -1634,7 +1677,7 @@ function RunStep({
   const domains = certificateDomains(setup);
   const issuance = issuanceOf(setup, domains);
   const providerLabel =
-    (setup.dnsHook && findDnsProvider(setup.dnsHook)?.label) || setup.dnsHook || t('Ihrem DNS-Anbieter');
+    setup.dnsHook ? t(hookLabel(setup.dnsHook)) : t('Ihrem DNS-Anbieter');
   /** Bei „nur hochladen" geht es erst los, wenn ein Zertifikat die Domain abdeckt. */
   const uploadMissing = issuance === 'upload' && !setup.presentCertificate;
 
@@ -1718,7 +1761,7 @@ function RunStep({
                 ) : issuance === 'dns' ? (
                   <span className="strix-provider">
                     {setup.dnsHook && <ProviderLogo hook={setup.dnsHook} size={18} />}
-                    {t('über DNS bei {provider}', { provider: providerLabel })}
+                    {setup.dnsHook === DELEGATION_HOOK ? t('über den CNAME-Eintrag') : t('über DNS bei {provider}', { provider: providerLabel })}
                   </span>
                 ) : setup.acmeDirectory ? (
                   t('über den eigenen ACME-Server')

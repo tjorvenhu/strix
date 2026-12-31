@@ -35,6 +35,7 @@ import {
   COLLECTIONS,
   NOTIFICATION_EVENT_TYPES,
   SETTINGS_ID,
+  type DnsDelegation,
   type DnsZone,
   type NotificationChannel,
   type NotificationEventType,
@@ -49,7 +50,7 @@ import { parseAccess } from '../notifications/channel-access';
 import { readAccess, readChannelKind, readChannelName } from '../notifications/channels';
 import { clearChannelDelivery } from '../notifications/state';
 import { localDataFingerprint } from './data-collect';
-import { canonical, type SyncChannel, type SyncData, type SyncDnsZone, type SyncServiceToken, type SyncTwoFactor } from './data';
+import { canonical, type SyncChannel, type SyncData, type SyncDnsDelegation, type SyncDnsZone, type SyncServiceToken, type SyncTwoFactor } from './data';
 import { openKey } from './store';
 import type { SyncStep } from './types';
 
@@ -298,6 +299,17 @@ async function applyZones(wanted: readonly SyncDnsZone[]): Promise<PartResult> {
   return { detail: changes === 0 ? `${zones}, unverändert` : `${zones}, ${changes} geändert`, changed: changes > 0 };
 }
 
+async function applyDelegations(wanted: readonly SyncDnsDelegation[]): Promise<PartResult> {
+  const changes = await replaceRows<DnsDelegation>(
+    COLLECTIONS.DNS_DELEGATIONS,
+    new Map(wanted.map(({ id, access, ...row }) => [id, { ...row, access: access === null ? null : seal(access) }])),
+    // Verschlüsselt sieht derselbe Zugang jedes Mal anders aus.
+    (row, { access, ...want }) => matches<DnsDelegation>(row, want) && openKey(row.access) === openKey(access ?? null)
+  );
+  const paths = count(wanted.length, 'CNAME-Weg', 'CNAME-Wege');
+  return { detail: changes === 0 ? `${paths}, unverändert` : `${paths}, ${changes} geändert`, changed: changes > 0 };
+}
+
 const TOKEN_FIELDS = ['name', 'tokenHash', 'prefix', 'description', 'createdBy', 'revokedAt', 'scopes', 'areas', 'allowedIps'] as const;
 
 async function applyTokens(wanted: readonly SyncServiceToken[]): Promise<PartResult> {
@@ -346,6 +358,7 @@ export async function applyData(data: SyncData, onStep?: (step: SyncStep) => voi
     await part('Kanäle', msgid('Kanäle übernommen'), msgid('Kanäle übernehmen'), () => applyChannels(data.channels)),
     await part('Konten', msgid('Konten übernommen'), msgid('Konten übernehmen'), () => applyAccounts(data.accounts)),
     await part('DNS-Zonen', msgid('DNS-Zonen übernommen'), msgid('DNS-Zonen übernehmen'), () => applyZones(data.dnsZones)),
+    await part('CNAME-Wege', msgid('CNAME-Wege übernommen'), msgid('CNAME-Wege übernehmen'), () => applyDelegations(data.dnsDelegations)),
     await part('API-Keys', msgid('API-Keys übernommen'), msgid('API-Keys übernehmen'), () => applyTokens(data.serviceTokens)),
   ];
 

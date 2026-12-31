@@ -301,9 +301,9 @@ describe('Schreiben', () => {
 describe('probe', () => {
   it('prüft Anmeldung und View', async () => {
     const base = { server: 'infoblox.example.org', username: 'strix', password: 'geh3im!', wapiVersion: '2.2.2', ca: null };
-    await expect(provider.probe({ ...base, view: 'default' })).resolves.toBeUndefined();
-    await expect(provider.probe({ ...base, view: 'fehlt' })).rejects.toThrow('gibt es auf der Appliance nicht');
-    await expect(provider.probe({ ...base, view: 'default', password: 'x' })).rejects.toThrow('Anmeldung abgelehnt');
+    await expect(provider.probe(packAccess({ ...base, view: 'default' }))).resolves.toBeUndefined();
+    await expect(provider.probe(packAccess({ ...base, view: 'fehlt' }))).rejects.toThrow('gibt es auf der Appliance nicht');
+    await expect(provider.probe(packAccess({ ...base, view: 'default', password: 'x' }))).rejects.toThrow('Anmeldung abgelehnt');
   });
 });
 

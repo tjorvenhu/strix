@@ -7,6 +7,7 @@ import Select from '@/components/Select';
 import { certCovers } from '@/lib/haproxy/certs';
 import { needsDnsChallenge } from '@/lib/haproxy/challenge';
 import { isWildcardDomain } from '@/lib/haproxy/config';
+import { hookLabel } from '@/lib/haproxy/dns-credentials';
 import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
@@ -121,10 +122,10 @@ export function useDomainSetup({
    *  Speichern ist. */
   const hookOptions =
     dnsHooks.length === 1
-      ? [{ value: dnsHooks[0], label: dnsHooks[0] }]
+      ? [{ value: dnsHooks[0], label: t(hookLabel(dnsHooks[0])) }]
       : [
           { value: '', label: t('Bitte wählen') },
-          ...dnsHooks.map((hook) => ({ value: hook, label: hook })),
+          ...dnsHooks.map((hook) => ({ value: hook, label: t(hookLabel(hook)) })),
         ];
 
 
@@ -333,7 +334,7 @@ export function useDomainSetup({
                   <span className="form-hint">
                     {dnsHookSelectShown
                       ? t('Interne Installation: das Zertifikat wird über DNS ausgestellt.')
-                      : t('Interne Installation: ausgestellt wird über {hook}.', { hook: effectiveDnsHook })}
+                      : t('Interne Installation: ausgestellt wird über {hook}.', { hook: t(hookLabel(effectiveDnsHook)) })}
                   </span>
                 )}
               </>

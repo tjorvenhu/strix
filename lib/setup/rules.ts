@@ -258,6 +258,25 @@ export function validateWildcardBase(domain: string, base: string): Message | nu
   return null;
 }
 
+/**
+ * Welches Zertifikat ein CNAME-Weg für die Oberfläche hergibt: die Wildcard darüber (`true`), nur
+ * die Domain selbst (`false`) oder keins (`null`). Zu wählen gibt es dabei nichts: ohne die
+ * Wildcard bräuchte `strix.example.org` einen eigenen CNAME.
+ */
+export function delegatedWildcard(domain: string, delegated: readonly string[]): boolean | null {
+  const base = wildcardBaseOf(domain);
+  if (base && delegated.includes(base)) return true;
+  return delegated.includes(domain) ? false : null;
+}
+
+/** Warum der CNAME-Weg für diese Domain nicht reicht. */
+export function delegationMissing(domain: string, delegated: readonly string[]): Message {
+  return msg('Der CNAME-Eintrag gilt für {delegated} und eine Ebene darunter. {domain} liegt dort nicht.', {
+    domain,
+    delegated: delegated.join(', '),
+  });
+}
+
 /** Die Domains des Zertifikats: die Basis samt Wildcard, oder nur die eine Domain. */
 export function certificateDomains(state: Pick<SetupChoices, 'domain' | 'wildcard' | 'wildcardBase'>): string[] {
   if (!state.domain) return [];

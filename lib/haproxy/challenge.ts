@@ -19,6 +19,13 @@
  * Die Erneuerung fragt hier nicht nach: Methode und Server stehen beim Zertifikat. Eine
  * umgestellte Installation ändert nur künftige Anträge.
  *
+ * ── Delegation ──
+ *
+ * Steht für jeden Namen ein CNAME bereit (`lib/dns/delegation-rules.ts`), braucht der Antrag
+ * keinen Zugang zu einem Anbieter und niemand muss einen nennen. Sonst gilt der gewählte, und
+ * die Namen mit CNAME gehen trotzdem über diesen: neben ihm nähme der Anbieter keinen
+ * TXT-Eintrag an.
+ *
  * ── Warten statt nachsehen ──
  *
  * Nach dem Setzen des TXT-Eintrags fragt Strix die Nameserver der Zone, bis alle ihn zeigen
@@ -29,7 +36,8 @@
  */
 
 import { isWildcardDomain } from './config';
-import { findDnsProvider } from './dns-credentials';
+import { DELEGATION_HOOK, undelegated } from '../dns/delegation-rules';
+import { findDnsProvider, hookLabel } from './dns-credentials';
 import { effectiveAcmeServer } from '../acme-server';
 import { msg, type Message } from '../i18n/translate';
 import type { CertificateSource, Exposure, Settings } from '../types';
@@ -72,10 +80,6 @@ export function hookWaits(hook: string): boolean {
   return findDnsProvider(hook)?.fixedWait === true;
 }
 
-function providerLabel(hook: string): string {
-  return findDnsProvider(hook)?.label ?? hook;
-}
-
 function dnsPlan(hook: string, choice: ChallengeChoice): ChallengePlan {
   return { method: 'dns', hook, wait: hookWaits(hook) ? (choice.dnsWait ?? DEFAULT_DNS_WAIT) : null };
 }
@@ -111,11 +115,13 @@ export function needsDnsChallenge(domains: string[], exposure: Exposure, httpRea
  * `dnsHooks` sind die eingerichteten Hooks der Maschine. Ist genau einer
  * eingerichtet, gilt er, ohne dass ihn jemand nennt. Bei mehreren muss er
  * gewählt sein: welcher Anbieter die Zone führt, lässt sich nicht raten.
+ * `delegated`: die Domains, für die ein CNAME eingerichtet ist (`delegatedDomains`).
  */
 export function planChallenge(
   domains: string[],
   choice: ChallengeChoice,
-  dnsHooks: string[]
+  configured: readonly string[],
+  delegated: readonly string[] = []
 ): ChallengePlan {
   if (choice.source === 'upload') {
     return {
@@ -129,7 +135,22 @@ export function planChallenge(
 
   if (!needsDnsChallenge(domains, choice.exposure, choice.httpReachable)) return { method: 'http' };
 
+  const open = undelegated(domains, delegated);
+  // Zeigt ein CNAME in eine Zone auf dem eigenen Nameserver, gilt dort die Wartezeit.
+  if (open.length === 0) return { method: 'dns', hook: DELEGATION_HOOK, wait: choice.dnsWait ?? DEFAULT_DNS_WAIT };
+
   const wildcard = domains.some(isWildcardDomain);
+  const dnsHooks = configured.filter((hook) => hook !== DELEGATION_HOOK);
+
+  if (delegated.length > 0 && (dnsHooks.length === 0 || choice.dnsHook === DELEGATION_HOOK)) {
+    return {
+      method: 'unavailable',
+      message: msg(
+        'Für {domains} fehlt der CNAME-Weg. Eingerichtet ist er für {delegated}, jeweils mit der Wildcard darunter. Ergänzen Sie ihn unter Zertifikate, Ausstellung.',
+        { domains: open.join(', '), delegated: delegated.join(', ') }
+      ),
+    };
+  }
 
   if (dnsHooks.length === 0) {
     return {
@@ -149,8 +170,8 @@ export function planChallenge(
     return {
       method: 'unavailable',
       message: msg('Der DNS-Anbieter {hook} ist nicht eingerichtet. Zur Auswahl stehen: {hooks}.', {
-        hook: providerLabel(choice.dnsHook),
-        hooks: dnsHooks.map(providerLabel).join(', '),
+        hook: hookLabel(choice.dnsHook),
+        hooks: dnsHooks.map(hookLabel).join(', '),
       }),
     };
   }
@@ -163,7 +184,7 @@ export function planChallenge(
       wildcard
         ? 'Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt. Eingerichtet: {hooks}.'
         : 'Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt. Eingerichtet: {hooks}.',
-      { hooks: dnsHooks.map(providerLabel).join(', ') }
+      { hooks: dnsHooks.map(hookLabel).join(', ') }
     ),
   };
 }

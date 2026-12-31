@@ -121,6 +121,8 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `get_system_status` | lesen | die Übersicht: Container, Zertifizierungsstelle, Ziele ohne Backend, Zertifikate, Updates |
 | `get_traffic_stats` | lesen | Summen und meistbesuchte Ziele aus der Statistik |
 | `list_dns_zones` | lesen | angebundene Zonen und ob ihr Zugang gerade geht |
+| `list_dns_delegations`, `check_dns_delegation` | lesen | Domains, deren Zertifikate über einen CNAME geprüft werden, je mit dem Eintrag und was noch fehlt |
+| `create_dns_delegation`, `delete_dns_delegation` | schreiben | einen CNAME-Weg einrichten (Ziel: angebundene Zone oder acme-dns-Server) und entfernen. Den CNAME legt ein Mensch beim Anbieter an |
 | `get_updates` | lesen | Stand je Bestandteil, letzte Läufe; `check: true` fragt vorher die Registries |
 | `start_update` | schreiben | Update von `haproxy` oder `strix` → `runId` |
 | `get_update_run` | lesen | Stand eines Update-Laufs, mit `waitSeconds` |
@@ -165,6 +167,7 @@ Welche Route zu welchem Werkzeug gehört:
 | Überwachung | `GET health`, `GET metrics` | keins: für Werkzeuge, die Statuscode oder Prometheus-Text lesen. Die Daten dahinter liefert `get_system_status` |
 | Statistik | `GET haproxy/stats` | `get_traffic_stats` |
 | DNS | `GET dns/zones` | `list_dns_zones` |
+| CNAME-Wege | `GET`/`POST dns/delegations`, `GET`/`DELETE dns/delegations/<id>` | `list_dns_delegations`, `create_dns_delegation`, `check_dns_delegation`, `delete_dns_delegation` |
 | Updates | `GET updates` (`?check=1`), `POST updates/<component>`, `GET updates/runs/<id>` | `get_updates`, `start_update`, `get_update_run` |
 | Sicherung | `GET`/`PATCH`/`POST backup`, `GET backup/runs/<id>` | `get_backup`, `update_backup_settings`, `start_backup`, `get_backup_run` |
 | Abgleich zwischen Knoten | `GET`/`POST sync`, `GET sync/runs/<id>` | `get_sync`, `start_sync`, `get_sync_run` |
@@ -260,6 +263,11 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 | Live-Kennzahlen (Sekundenwerte) | Noch nicht: daran wird parallel gearbeitet. `get_traffic_stats` liefert die gespeicherte Zeitreihe. |
 | Einrichtungsassistent | Läuft einmal, vor dem ersten Key. |
 | Abgleich zwischen Knoten: Rolle, Kopplungsschlüssel, Folgeknoten eintragen und entfernen | Der Kopplungsschlüssel ist ein Geheimnis, mit dem sich die Konfiguration samt Zertifikaten und die Konten eines Knotens ersetzen lassen. Und wer die Rolle umstellt, entscheidet, welcher Knoten den anderen überschreibt. Lesen und „Jetzt abgleichen" gehen (`get_sync`, `start_sync`). Siehe [`hochverfuegbarkeit.md`](hochverfuegbarkeit.md). |
+
+**Eine Delegation anzulegen geht trotzdem**, auch zu einem acme-dns-Server: dessen Zugang
+vergibt der Server an Strix, er steht weder im Aufruf noch in der Antwort. Und sie öffnet allein
+nichts: erst der CNAME, den ein Mensch beim Anbieter anlegt, gibt ihr eine Domain. Verlangt ist
+„Alles“.
 
 ### Anmeldung (`app/api/mcp/route.ts`)
 

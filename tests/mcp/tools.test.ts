@@ -67,6 +67,8 @@ const more = vi.hoisted(() => ({
   changeCertificateSettings: vi.fn(async () => ({})),
   sendTestMailAs: vi.fn(async () => ({ sent: true })),
   checkAddressMove: vi.fn(),
+  createDelegation: vi.fn(async () => ({})),
+  removeDelegation: vi.fn(async () => ({})),
   removeCertificate: vi.fn(async () => ({ mainDomain: 'x', reloaded: true })),
   reissueCertificate: vi.fn(async () => ({ runId: 'c1' })),
   listCertificateAuthorities: vi.fn(async () => ({ warnDays: 30, authorities: [], error: null })),
@@ -92,6 +94,12 @@ const more = vi.hoisted(() => ({
   startConfigRestore: vi.fn(async () => ({ runId: 'v1', serverId: 'local', versionId: 'x' })),
 }));
 
+vi.mock('@/lib/dns/delegation-actions', () => ({
+  listDelegations: vi.fn(),
+  viewDelegationById: vi.fn(),
+  createDelegation: more.createDelegation,
+  removeDelegation: more.removeDelegation,
+}));
 vi.mock('@/lib/updates/actions', () => ({
   UPDATE_COMPONENTS: ['haproxy', 'strix'],
   updatesOverview: more.updatesOverview,
@@ -196,6 +204,9 @@ const OTHER_WRITING = [
   'restart_haproxy',
   'delete_certificate',
   'reissue_certificate',
+  // Der Zugang zu einem acme-dns-Server entsteht dabei im Server und kommt nie heraus.
+  'create_dns_delegation',
+  'delete_dns_delegation',
   // Zertifizierungsstellen sind kein Geheimnis: hochladen geht, anders als bei den Zertifikaten der Domains.
   'upload_certificate_authority',
   'delete_certificate_authority',
@@ -231,7 +242,7 @@ describe('die Werkzeugliste', () => {
     // Wer alles zurückschickt, überschreibt, was inzwischen jemand anderes geändert hat.
     for (const entry of TOOLS) expect(entry.description, entry.name).not.toMatch(/complete definition|send everything back/i);
     const zones = TOOLS.find((entry) => entry.name === 'list_dns_zones')!.description;
-    for (const provider of ['Cloudflare', 'Hetzner', 'RFC 2136', 'Infoblox']) expect(zones).toContain(provider);
+    for (const provider of ['Cloudflare', 'Hetzner', 'IONOS', 'Azure DNS', 'RFC 2136', 'Infoblox']) expect(zones).toContain(provider);
   });
 
   it('schreibt genau mit den Werkzeugen, die dafür vorgesehen sind', () => {
@@ -393,6 +404,8 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     ['restart_haproxy', {}, 'restartHaproxy', auditActor],
     ['delete_certificate', { mainDomain: 'old.example.com' }, 'removeCertificate', { allowUploaded: false }],
     ['reissue_certificate', { mainDomain: '*.example.com' }, 'reissueCertificate', actor],
+    ['create_dns_delegation', { domain: 'example.org', zone: 'example.net' }, 'createDelegation', ctx.locale],
+    ['delete_dns_delegation', { id: 'd1' }, 'removeDelegation', auditActor],
     // Das letzte Argument ist die Sprache des Aufrufers, für die Hinweise der Antwort.
     ['upload_certificate_authority', { name: 'intern-root', certificate: 'PEM' }, 'saveCertificateAuthority', ctx.t],
     ['delete_certificate_authority', { name: 'intern-root' }, 'removeCertificateAuthority', auditActor],

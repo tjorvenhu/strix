@@ -35,6 +35,7 @@ function words(command: string): string[] {
 
 // Die Sperre fragt die Rolle des Knotens aus der Datenbank (`tests/sync/guard.test.ts`).
 // Hier geht es um die Dateien der Zertifizierungsstellen.
+vi.mock('@/lib/dns/delegation', () => ({ delegatedDomains: async () => [] }));
 vi.mock('@/lib/sync/role', () => ({ assertProxyWritable: async () => undefined, isReplica: async () => false }));
 
 vi.mock('@/lib/ssh', () => ({

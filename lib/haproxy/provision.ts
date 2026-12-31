@@ -161,7 +161,10 @@ import {
   TRUST_SYNC,
   type CredentialFile,
   type DnsCredentialInput,
+  hookLabel,
 } from './dns-credentials';
+import { delegatedDomains } from '../dns/delegation';
+import { DELEGATION_HOOK } from '../dns/delegation-rules';
 import {
   planChallenge,
   type ChallengeChoice,
@@ -445,8 +448,11 @@ export interface ProxyProbe {
   /** Ob sich Zertifikate ausstellen und ablegen lassen. Sonst gibt es kein Anlegen. */
   acmeReady: boolean;
   /** Die DNS-Anbieter mit hinterlegten Zugangsdaten. Leer heißt: keine Wildcard
-   *  ausstellbar, denn HTTP-01 kann sie nicht. Siehe `configuredHooks`. */
+   *  ausstellbar, denn HTTP-01 kann sie nicht. Siehe `configuredHooks`. Dazu
+   *  `DELEGATION_HOOK`, sobald für eine Domain ein CNAME eingerichtet ist. */
   dnsHooks: string[];
+  /** Die Domains, die über einen CNAME geprüft werden (`lib/dns/delegation.ts`). */
+  delegated: string[];
   configReadable: boolean;
   raw: string;
 }
@@ -707,7 +713,7 @@ export async function writeDnsCredentials(
       }
     }
 
-    return (await probeProxy(server)).dnsHooks;
+    return configuredHooks();
   });
 }
 
@@ -745,6 +751,8 @@ export async function probeProxy(server: Server): Promise<ProxyProbe> {
   // Nur eine lesbare Antwort: „unbekannt“ wird nicht gemerkt.
   if (container !== null && known === null && parseHaproxyVersion(asked)) knownVersion = { container, line: asked };
 
+  // Eine Datenbank, die gerade nicht antwortet, ist kein Grund, HAProxy als unlesbar zu melden.
+  const delegated = await delegatedDomains().catch(() => []);
   const configReadable = digest.length > 0;
   const socket = configReadable ? parseStatsSocket(raw) : null;
 
@@ -756,7 +764,8 @@ export async function probeProxy(server: Server): Promise<ProxyProbe> {
     streams: configReadable ? parseStreams(fromTrialPorts(raw)) : [],
     serverStates: socket ? await probeServerStates(socket) : [],
     acmeReady: certDir.trim() === 'ja' && acmeReady(),
-    dnsHooks: configuredHooks(),
+    dnsHooks: [...configuredHooks(), ...(delegated.length > 0 ? [DELEGATION_HOOK] : [])],
+    delegated,
     configReadable,
     raw,
   };
@@ -1448,7 +1457,7 @@ async function assertIssuable(
   domains: string[],
   challenge: ChallengeChoice
 ): Promise<void> {
-  const plan = planChallenge(domains, challenge, probe.dnsHooks);
+  const plan = planChallenge(domains, challenge, probe.dnsHooks, probe.delegated);
   if (probe.acmeReady && plan.method !== 'unavailable') return;
 
   const { certs } = await probeCoverage(ssh);
@@ -1487,7 +1496,7 @@ async function issueAndDeploy(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   domains: string[],
   challenge: ChallengeChoice,
-  dnsHooks: string[],
+  probe: Pick<ProxyProbe, 'dnsHooks' | 'delegated'>,
   coverage: Coverage,
   steps: StepLog,
   /** Die Ziele ohne das, um das es geht: ihnen darf der Antrag kein Zertifikat wegnehmen. */
@@ -1518,7 +1527,7 @@ async function issueAndDeploy(
     replaced,
     change.stale
   );
-  const plan = planChallenge(names, challenge, dnsHooks);
+  const plan = planChallenge(names, challenge, probe.dnsHooks, probe.delegated);
   // Lässt sich nichts beantragen, ist das bisherige besser als ein Ziel, das sich nicht mehr ändern lässt.
   const existing = found && replaced.includes(found) && plan.method !== 'unavailable' ? null : found;
   const mainDomain = names[0];
@@ -1570,7 +1579,7 @@ async function issueAndDeploy(
     label: msgid('Zertifikat ausgestellt'),
     ok: true,
     detail:
-      `${names.join(', ')} (${hook ? `DNS-01 über ${findDnsProvider(hook)?.label ?? hook}` : 'HTTP-01'}, ${challenge.acmeServer})` +
+      `${names.join(', ')} (${hook ? `DNS-01 über ${hookLabel(hook)}` : 'HTTP-01'}, ${challenge.acmeServer})` +
       (inherited.length > 0 ? `. ${inherited.join(', ')} bleibt darin, weil andere Ziele das bisherige Zertifikat mitbenutzen` : '') +
       // Es liegt unter demselben Namen: das hochgeladene ist danach weg.
       (coverage.uploaded.some((cert) => cert.file === pemFileName(mainDomain))
@@ -1724,7 +1733,7 @@ export async function createService(
     await steps.phase('certificate');
     const coverage = await probeCoverage(ssh);
     const others = parseHaproxyConfig(probe.raw);
-    if (!(await issueAndDeploy(ssh, input.domains, challenge, probe.dnsHooks, coverage, steps, others))) {
+    if (!(await issueAndDeploy(ssh, input.domains, challenge, probe, coverage, steps, others))) {
       return { steps: steps.steps };
     }
 
@@ -2001,7 +2010,7 @@ export async function updateService(
     };
     if (certNeeded) {
       const coverage = await probeCoverage(ssh);
-      if (!(await issueAndDeploy(ssh, input.domains, challenge, probe.dnsHooks, coverage, steps, others, certChange))) {
+      if (!(await issueAndDeploy(ssh, input.domains, challenge, probe, coverage, steps, others, certChange))) {
         return { steps: steps.steps };
       }
     } else {
@@ -2270,7 +2279,7 @@ export async function issueCertificate(
     await assertIssuable(ssh, probe, domains, challenge);
 
     await steps.phase('certificate');
-    await issueAndDeploy(ssh, domains, challenge, probe.dnsHooks, await probeCoverage(ssh), steps, probe.services);
+    await issueAndDeploy(ssh, domains, challenge, probe, await probeCoverage(ssh), steps, probe.services);
     return { steps: steps.steps };
   });
 }

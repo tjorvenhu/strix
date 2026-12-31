@@ -226,7 +226,7 @@ type Proxy = {
   host: string;            // "127.0.0.1"
   version: string | null;  // null heißt unbekannt, nicht "nicht installiert"
   acmeReady: boolean;      // false → Anlegen mit Domain scheitert
-  dnsHooks: string[];      // eingerichtete DNS-Anbieter für Zertifikate, z. B. ["dns_cf"]
+  dnsHooks: string[];      // eingerichtete DNS-Anbieter für Zertifikate, z. B. ["dns_cf"], dazu "dns_delegation", sobald es einen CNAME-Weg gibt
   scopes: {
     name: string;          // so heißt sie im Aufruf: "KUNDEN"
     slug: string;          // Adressteil in der Oberfläche
@@ -905,7 +905,8 @@ Einstellungen). Sie hinterlegen einen Token für DNS-01, eine Einrichtung, die m
 einmal macht, und zwar für einen ganzen Anbieter: je Anbieter gibt es genau
 einen Zugang, ein zweiter überschreibt den ersten. Ein Aufruf, der das nebenbei
 tut, nähme dem ersten Zertifikat bei der nächsten Erneuerung den richtigen
-Token weg, und auffallen würde es zwei Monate später.
+Token weg, und auffallen würde es zwei Monate später. Ohne ein Geheimnis im Aufruf geht der
+Weg über einen CNAME (`POST /dns/delegations`).
 
 ## Die Felder eines Eintrags
 
@@ -948,7 +949,7 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
 | `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen). |
 | `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Domains ohne Zone nennt der Lauf in einem Schritt, er gilt trotzdem als gelungen. Eine Liste → genau diese, geschnitten mit `domains`. Fehlt zu einer die Zone, endet der Lauf mit `error` und dem Grund, das Ziel entsteht trotzdem. |
-| `dnsHook` | Der DNS-Anbieter für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein. |
+| `dnsHook` | Der DNS-Anbieter für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein, außer jede Domain hat einen CNAME-Weg (`GET /dns/delegations`, [`strix-api.md`](strix-api.md)): dann gilt `dns_delegation` von selbst. |
 
 ## Fallen, die Zeit kosten
 

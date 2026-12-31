@@ -10,6 +10,7 @@ import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { SkeletonDetail } from '@/components/Skeleton';
 import CertificateSourceCard from '@/components/system/CertificateSourceCard';
+import DelegationsCard from '@/components/dns/DelegationsCard';
 import AcmeCredentialsCard from '@/components/reverse-proxy/AcmeCredentialsCard';
 import { msgid } from '@/lib/i18n';
 import { useSettings } from '@/components/useSettings';
@@ -150,6 +151,7 @@ export default function IssuancePanel() {
       <CertificateSourceCard settings={settings} onSaved={setSettings} />
 
       {settings.certificateSource === 'acme' && <AcmeCredentialsCard />}
+      {settings.certificateSource === 'acme' && <DelegationsCard />}
 
       {settings.certificateSource === 'acme' && (
       <div className="card sys-block">

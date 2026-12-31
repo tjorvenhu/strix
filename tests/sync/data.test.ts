@@ -42,6 +42,7 @@ describe('der Fingerabdruck der Daten', () => {
     expect(changed((data) => (data.settings.smtpPass = 'neu'))).not.toBe(base);
     expect(changed((data) => (data.settings.notifyRecipients = []))).not.toBe(base);
     expect(changed((data) => (data.dnsZones[0].access = 'token-b'))).not.toBe(base);
+    expect(changed((data) => (data.dnsDelegations[0].target = 'b.example.net'))).not.toBe(base);
     expect(changed((data) => (data.channels[0].enabled = false))).not.toBe(base);
     expect(changed((data) => (data.channels[0].access = '{}'))).not.toBe(base);
     expect(changed((data) => data.channels[0].events.reverse())).toBe(base);
@@ -121,6 +122,8 @@ describe('was als Datenteil angenommen wird', () => {
     expect(() => parseSyncData(null)).toThrow(SyncDataError);
     expect(() => parseSyncData([])).toThrow(SyncDataError);
     expect(parse((data) => delete data.dnsZones)).toThrow(/DNS-Zonen/);
+    expect(parse((data) => delete data.dnsDelegations)).toThrow(/CNAME-Wege/);
+    expect(parse((data) => (data.dnsDelegations[0].kind = 'fremd'))).toThrow(/Art ist unbekannt/);
     expect(parse((data) => delete data.channels)).toThrow(/Kanäle/);
     expect(parse((data) => (data.channels[0].events = 'haproxy_down'))).toThrow(/Ereignisse/);
     expect(parse((data) => (data.channels[0].enabled = 1))).toThrow(SyncDataError);

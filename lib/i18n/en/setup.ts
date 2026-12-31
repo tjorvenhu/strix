@@ -42,10 +42,6 @@ export const setup: Dictionary = {
   "Der Anbieter ließ sich nicht übernehmen.": "The provider could not be applied.",
   "Mit {provider} weiter": "Continue with {provider}",
   "(optional)": "(optional)",
-  'Mit dem Token stellt Strix Zertifikate aus und verwaltet die DNS-Einträge Ihrer Ziele. Er liegt verschlüsselt.':
-    'With the token Strix issues certificates and manages the DNS records of your targets. It is stored encrypted.',
-  'Mit dem Token stellt Strix Zertifikate aus.':
-    'With the token Strix issues certificates.',
   "Token bei {provider} anlegen": "Create a token at {provider}",
   "Wird geprüft…": "Checking…",
   "Speichern und weiter": "Save and continue",
@@ -117,10 +113,7 @@ export const setup: Dictionary = {
   "Die Einrichtung läuft bereits.": "The setup is already running.",
   "Die Einrichtung ist noch nicht vollständig beantwortet.": "Not all setup questions are answered yet.",
   "Der Schritt ist fehlgeschlagen.": "The step failed.",
-  "{provider} hat den Token abgelehnt (HTTP {status}). Bitte prüfen Sie, ob er vollständig kopiert ist und die nötigen Rechte hat. Es wurde nichts gespeichert.": "{provider} rejected the token (HTTP {status}). Please check that it was copied completely and has the required permissions. Nothing was saved.",
-  "{provider} antwortete mit HTTP {status}. Ob der Token gilt, zeigt sich beim Ausstellen des Zertifikats.": "{provider} answered with HTTP {status}. Whether the token is valid will show when the certificate is issued.",
   "Für diesen Anbieter gibt es keine Vorabprüfung.": "There is no advance check for this provider.",
-  "{provider} war nicht erreichbar. Ob der Token gilt, zeigt sich beim Ausstellen des Zertifikats.": "{provider} could not be reached. Whether the token is valid will show when the certificate is issued.",
   // Zertifikate: hochladen, eigener ACME-Server, eigener DNS-Server
   "Ein Wildcard-Zertifikat braucht einen DNS-Anbieter und Zertifikate über ACME. Beides wird in den Schritten davor gewählt.": "A wildcard certificate needs a DNS provider and certificates through ACME. Both are chosen in the previous steps.",
   "So entsteht kein Zertifikat: Let's Encrypt erreicht eine interne Installation nur über einen DNS-Anbieter. Wählen Sie einen eigenen ACME-Server, der Strix über Port 80 erreicht, oder laden Sie Zertifikate hoch.": "This way no certificate can be issued: Let's Encrypt reaches an internal installation only through a DNS provider. Choose your own ACME server that reaches Strix on port 80, or upload certificates.",
@@ -152,12 +145,8 @@ export const setup: Dictionary = {
   "Später": "Later",
   // Schritt „SMTP-Konto" (app/setup/page.tsx, app/api/setup/mail)
   'Im eigenen Netz erreicht Let\'s Encrypt den Server nicht, Zertifikate kommen deshalb über Ihren DNS-Anbieter. Im Internet prüft Let\'s Encrypt jede Domain über Port 80.': 'On your own network, Let\'s Encrypt cannot reach the server, so certificates come through your DNS provider. On the internet, Let\'s Encrypt checks every domain over port 80.',
-  'Strix speichert den Token verschlüsselt.': 'Strix stores the token encrypted.',
-  'Strix speichert die Zugangsdaten verschlüsselt.': 'Strix stores the credentials encrypted.',
   "Let's Encrypt prüft den DNS-Eintrag aus dem Internet. Das gelingt nur, wenn Ihre Zone bei {provider} auch dort ausgeliefert wird. Für eine Zone nur im eigenen Netz wählen Sie einen eigenen ACME-Server.":
     "Let's Encrypt checks the DNS record from the internet. That only works if your zone at {provider} is served there as well. For a zone on your own network only, choose your own ACME server.",
-  'Mit den Zugangsdaten stellt Strix Zertifikate aus und verwaltet die DNS-Einträge Ihrer Ziele. Sie liegen verschlüsselt.':
-    'With the credentials Strix issues certificates and manages the DNS records of your targets. They are stored encrypted.',
   '{provider} war nicht erreichbar. Ob die Zugangsdaten gelten, zeigt sich beim Ausstellen des Zertifikats.':
     '{provider} could not be reached. Whether the credentials are valid will show when the certificate is issued.',
   'Ihre eigene Adresse {ip} steht nicht in der Liste. Die Oberfläche wäre danach für Sie nicht mehr aufrufbar.':
@@ -187,7 +176,6 @@ export const setup: Dictionary = {
     'Only useful if the record definitely exists and this server just cannot see it. If it is really missing, the certificate fails.',
   'Anderer Anbieter': 'Another provider',
   'Zertifikate kommen dann von einer eigenen CA, oder Sie laden sie hoch.': 'Certificates then come from your own CA, or you upload them.',
-  'Eigener Nameserver mit API (RFC 2136, Infoblox)': 'Your own name server with an API (RFC 2136, Infoblox)',
   "über den eigenen ACME-Server": 'from your own ACME server',
   "von Let's Encrypt": "from Let's Encrypt",
   'HAProxy vorbereiten': 'Prepare HAProxy',

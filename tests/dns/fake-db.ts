@@ -63,3 +63,7 @@ export async function updateDocument(collectionId: string, documentId: string, d
   rows.set(documentId, next);
   return { ...next };
 }
+
+export async function deleteDocument(collectionId: string, documentId: string): Promise<void> {
+  table(collectionId).delete(documentId);
+}

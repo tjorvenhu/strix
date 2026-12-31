@@ -346,20 +346,15 @@
 
 .strix-provider { display: inline-flex; align-items: center; gap: 8px; }
 
-/* Die Anbieter im Dialog „Domain hinzufügen" unter „DNS": nur Zeichen und Name,
- * deshalb nebeneinander und mittig statt untereinander mit Text darunter. Vier
- * passen nicht in eine Zeile des Dialogs: sie brechen um, zwei je Zeile. */
 /* Zwei Möglichkeiten nebeneinander, gleich hoch. */
 .strix-choices-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 
-.strix-choices-row { flex-flow: row wrap; }
+/* Ein CNAME-Weg unter „Ausstellung“: die Zeile, darunter aufgeklappt der Eintrag. */
+.strix-delegation + .strix-delegation { border-top: 1px solid var(--line); }
 
-.strix-choices-row .strix-choice { align-items: center; flex: 1 1 11rem; width: auto; }
+.strix-delegation > .form-subsection { margin-bottom: 14px; }
 
-/* Ein Anbieter ohne eigenes Zeichen trägt ein Symbol. Es ist kleiner als ein
- * Zeichen (18 statt 28 px, `ProviderLogo`): der Rand füllt den Unterschied,
- * damit Karten und Namen aller Anbieter gleich hoch und gleich eingerückt sind. */
-.strix-choices-row .strix-choice > svg { margin: 5px; }
+.strix-delegation-action { align-self: flex-start; justify-self: start; }
 
 /* In einem Fließtext (Kopf einer Zone) sitzt das Zeichen auf der Zeile. */
 .page-subtitle .strix-provider { gap: 6px; vertical-align: bottom; color: var(--text); }

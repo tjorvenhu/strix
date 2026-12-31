@@ -9,7 +9,7 @@ entfernen und erneut beantragen.
 Zugang, Antwortform, Fehler und Bindung an Adressen sind dieselben wie bei der
 [Reverse-Proxy-API](reverse-proxy-api.md) („Zugang", „Antwortform"). Es sind
 **dieselben Keys**. Lesen darf hier ein Key mit dem Recht „Nur lesen“ oder „Alles“,
-ändern nur „Alles“. Auch `Idempotency-Key` gilt für jeden schreibenden Aufruf. Ausnahme: `GET /dns/zones` geht auch mit „Reverse-Proxy“.
+ändern nur „Alles“. Auch `Idempotency-Key` gilt für jeden schreibenden Aufruf. Ausnahme: `GET /dns/zones` und `GET /dns/delegations` gehen auch mit „Reverse-Proxy“.
 Jedes Werkzeug des [MCP-Servers](mcp.md) ruft dieselbe Funktion wie eine Route
 hier, die Tabelle dort sagt, welche.
 
@@ -41,6 +41,10 @@ hier, die Tabelle dort sagt, welche.
 | `PATCH /geoip` | `{ "autoRefresh": true }` |
 | `POST /geoip/refresh` | jetzt von db-ip.com holen, wartet (Sekunden) |
 | `GET /dns/zones` | angebundene Zonen und ob ihr Zugang geht |
+| `GET /dns/delegations` | Domains, deren Zertifikate über einen CNAME geprüft werden: `record` (der Eintrag beim Anbieter), `state` (`ok`, `missing`, `wrong`, `blocked`, `target`, `unknown`) und `message`. Fragt das DNS |
+| `POST /dns/delegations` | `{ "domain": "example.org", "zone": "example.net" }` oder `{ "domain": …, "server": "https://auth.example.net" }`: legt den Weg an und nennt den CNAME. Noch einmal dasselbe gibt den vorhandenen zurück (`created: false`) |
+| `GET /dns/delegations/<id>` | einen davon prüfen |
+| `DELETE /dns/delegations/<id>` | ihn entfernen. Zertifikate, die darüber entstanden, lassen sich danach nicht mehr erneuern |
 | `GET /audit` | das Protokoll: `?from=` `?to=` `?actor=` `?area=` `?q=` `?limit=`, weiter mit `?before=` oder `?after=` |
 | `GET /haproxy/stats` | Zeitreihe aus der Datenbank, `?hours=` `?scope=` |
 | `GET /haproxy/log` | letzte Zeilen des Logs, `?lines=` `?filter=` `?q=` |
@@ -238,7 +242,7 @@ Die Gründe stehen in [`mcp.md`](mcp.md), „Was es bewusst nicht gibt". Kurz:
   `lib/updates/actions.ts`, `lib/backup/actions.ts`, `lib/settings-actions.ts`,
   `lib/haproxy/certificate-actions.ts`, `lib/haproxy/ca-actions.ts`, `lib/haproxy/maintenance-actions.ts`,
   `lib/haproxy/log-read.ts`, `lib/system/haproxy-container.ts`,
-  `lib/geoip/actions.ts`, `lib/audit-log/read.ts` und `lib/sync/actions.ts`. Vorher stand die Logik in den Routen unter
+  `lib/geoip/actions.ts`, `lib/dns/delegation-actions.ts`, `lib/audit-log/read.ts` und `lib/sync/actions.ts`. Vorher stand die Logik in den Routen unter
   `app/api/`; dort steht jetzt nur noch Anmeldung, Rumpf und Aufruf.
 - **Der Actor ist `{ ...serviceActor(service), ip: getClientIP(request) }`**,
   bei Läufen am Reverse-Proxy `haproxyActor(serviceActor(service), request)`.

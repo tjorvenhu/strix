@@ -1,7 +1,7 @@
 /**
  * Der Datenteil eines Pakets: was nicht in einer Datei steht und trotzdem auf
  * beiden Knoten gleich sein soll. Konten samt Benutzergruppen und Anbietern für die Anmeldung,
- * Einstellungen, DNS-Zonen und API-Keys.
+ * Einstellungen, DNS-Zonen, CNAME-Wege für Zertifikate und API-Keys.
  *
  * ── Geheimnisse im Klartext ──
  *
@@ -175,6 +175,17 @@ export interface SyncDnsZone {
   access: string | null;
 }
 
+/** Eine Domain, die über einen CNAME geprüft wird. */
+export interface SyncDnsDelegation {
+  id: string;
+  domain: string;
+  kind: 'zone' | 'acme-dns';
+  target: string;
+  server: string | null;
+  /** Der Zugang beim acme-dns-Server im Klartext. `null`: es gibt keinen, oder er ist auf dem Hauptknoten nicht lesbar. */
+  access: string | null;
+}
+
 export interface SyncServiceToken {
   id: string;
   name: string;
@@ -193,6 +204,7 @@ export interface SyncData {
   settings: SyncSettingsData;
   channels: SyncChannel[];
   dnsZones: SyncDnsZone[];
+  dnsDelegations: SyncDnsDelegation[];
   serviceTokens: SyncServiceToken[];
 }
 
@@ -230,7 +242,7 @@ function sorted<T>(rows: readonly T[], key: (row: T) => string): T[] {
  * Passkeys gehört nicht dazu: er steigt mit jeder Anmeldung, auf jedem Knoten
  * für sich.
  */
-export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | 'channels' | 'dnsZones' | 'serviceTokens'>): string {
+export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | 'channels' | 'dnsZones' | 'dnsDelegations' | 'serviceTokens'>): string {
   return digest({
     users: sorted(data.accounts.users, (row) => row.id),
     accounts: sorted(data.accounts.accounts, (row) => row.id),
@@ -245,6 +257,7 @@ export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | '
     settings: { ...data.settings, notifyRecipients: [...data.settings.notifyRecipients] },
     channels: sorted(data.channels, (row) => row.id).map((row) => ({ ...row, events: [...row.events].sort() })),
     dnsZones: sorted(data.dnsZones, (row) => row.id),
+    dnsDelegations: sorted(data.dnsDelegations, (row) => row.id),
     serviceTokens: sorted(data.serviceTokens, (row) => row.id),
   });
 }
@@ -490,6 +503,21 @@ export function parseSyncData(value: unknown): SyncData {
   unique(dnsZones.map((zone) => zone.id), 'DNS-Zonen');
   unique(dnsZones.map((zone) => zone.name), 'DNS-Zonen');
 
+  const dnsDelegations: SyncDnsDelegation[] = rows(raw.dnsDelegations, 'CNAME-Wege').map((row) => {
+    const kind = row.kind;
+    if (kind !== 'zone' && kind !== 'acme-dns') fail('CNAME-Weg: die Art ist unbekannt.');
+    return {
+      id: text(row, 'id', 'CNAME-Weg', 200),
+      domain: text(row, 'domain', 'CNAME-Weg', 255),
+      kind: kind as SyncDnsDelegation['kind'],
+      target: text(row, 'target', 'CNAME-Weg', 255),
+      server: textOrNull(row, 'server', 'CNAME-Weg', 300),
+      access: textOrNull(row, 'access', 'CNAME-Weg', 2000),
+    };
+  });
+  unique(dnsDelegations.map((row) => row.id), 'CNAME-Wege');
+  unique(dnsDelegations.map((row) => row.domain), 'CNAME-Wege');
+
   const serviceTokens: SyncServiceToken[] = rows(raw.serviceTokens, 'API-Keys').map((row) => {
     const tokenHash = text(row, 'tokenHash', 'API-Key', 64);
     if (!/^[0-9a-f]{64}$/.test(tokenHash)) fail('API-Key: der Hash hat nicht die erwartete Form.');
@@ -514,6 +542,7 @@ export function parseSyncData(value: unknown): SyncData {
     settings: parseSettings(raw.settings),
     channels,
     dnsZones,
+    dnsDelegations,
     serviceTokens,
   };
 }

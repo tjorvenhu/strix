@@ -107,7 +107,7 @@ describe('jede Route sagt, welches Recht sie verlangt', () => {
       '/api/mcp', 'haproxy/proxies', 'haproxy/services', 'haproxy/services/[id]', 'haproxy/streams', 'haproxy/streams/[id]',
       'haproxy/portal', 'haproxy/portal/names', 'haproxy/portal/grants', 'haproxy/scopes',
       'haproxy/runs', 'haproxy/runs/[id]', 'haproxy/certificates', 'haproxy/certificates/issue', 'haproxy/certificate-authorities',
-      'haproxy/target-check', 'dns/zones',
+      'haproxy/target-check', 'dns/zones', 'dns/delegations', 'dns/delegations/[id]',
     ]);
   });
 });

@@ -140,6 +140,8 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   dns_zone_deleted: info('dns', msgid('Anbindung der DNS-Zone entfernt')),
   dns_record_created: info('dns', msgid('DNS-Eintrag angelegt')),
   dns_record_updated: info('dns', msgid('DNS-Eintrag geändert')),
+  dns_delegation_created: info('dns', msgid('CNAME-Weg für Zertifikate eingerichtet')),
+  dns_delegation_deleted: info('dns', msgid('CNAME-Weg für Zertifikate entfernt')),
 
 
   backup_settings_updated: info('backup', msgid('Einstellungen der Sicherung geändert')),

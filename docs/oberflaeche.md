@@ -78,7 +78,8 @@ laufen auseinander. Geprüft von `tests/ui/shared-parts.test.ts`.
 | Länder sperren oder zulassen | `components/reverse-proxy/CountryRulePick.tsx` |
 | Blättern | `ui/tool/Pager.tsx` |
 | Bezeichnung und Wert (`.dash-kv`) | `ui/tool/KvRow.tsx` |
-| Kopieren | `useCopy` (`ui/tool/useCopy.ts`) |
+| Kopieren | `useCopy` (`ui/tool/useCopy.ts`), ein Wert zum Eintragen woanders `components/CopyField.tsx` |
+| Wahl des DNS-Anbieters, seine Felder | `components/dns/ProviderPicker.tsx`, `ProviderAccessFields.tsx` |
 | Reiter einer Seite | `components/AreaTabs.tsx` |
 | Zustand eines Laufs, Knopf für seine Schritte | `components/runs/RunBadge.tsx` |
 | Historie von Läufen, Schritte in der Zeile | `components/runs/RunHistory.tsx` |

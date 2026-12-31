@@ -6,6 +6,7 @@ import { RotateCw } from 'lucide-react';
 import FormDialog from '@/components/FormDialog';
 import Select from '@/components/Select';
 import { errorText } from '@/components/errorText';
+import { hookLabel } from '@/lib/haproxy/dns-credentials';
 import { useT } from '@/lib/i18n/react';
 
 /**
@@ -75,7 +76,7 @@ export default function CertificateIssueDialog({ mainDomain, domains, dnsHooks, 
           <Select
             value={dnsHook}
             onChange={setDnsHook}
-            options={dnsHooks.map((hook) => ({ value: hook, label: hook }))}
+            options={dnsHooks.map((hook) => ({ value: hook, label: t(hookLabel(hook)) }))}
             placeholder={t('Bitte wählen')}
             disabled={saving}
           />
