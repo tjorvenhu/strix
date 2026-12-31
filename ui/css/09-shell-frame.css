@@ -475,35 +475,81 @@
   .shell-topbar .shell-topbar__drawer { display: none; }
 }
 
-/* Ab 1024 px schmal: nur Symbole, der Name steht im Tooltip (`title`). */
+/* Ab 1024 px schmal: nur Symbole, der Name steht im Tooltip (`title`).
+   Der Wechsel ist eine Bewegung: die Leiste ändert ihre Breite, die Namen blenden aus, die
+   Überschriften klappen ein, und jedes Symbol gleitet an seinen Platz. Deshalb steht hier nichts
+   auf `position: absolute`, was sich nicht bewegen könnte, und kein Name bricht dabei um. */
 @media (min-width: 1024px) {
+  .app-shell__sidebar {
+    --narrow-inner: calc(var(--shell-sidebar-narrow) - 1px);
+    transition: width var(--shell-slow) var(--shell-ease);
+  }
+
+  .app-shell__sidebar .shell-nav__label,
+  .app-shell__sidebar .shell-sidebar__version {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: opacity var(--shell-base) var(--shell-ease);
+  }
+
+  /* Drei Klassen, weil die Regel für alles Drückbare in `motion.css` zwei zählt und später kommt. */
+  .app-shell .app-shell__sidebar .shell-nav__heading {
+    height: 1.875rem;
+    min-height: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition:
+      height var(--shell-slow) var(--shell-ease),
+      opacity var(--shell-base) var(--shell-ease),
+      color var(--shell-fast),
+      scale var(--shell-base) var(--shell-ease);
+  }
+
+  .app-shell .app-shell__sidebar .shell-nav__item {
+    transition:
+      padding var(--shell-slow) var(--shell-ease),
+      background-color var(--shell-fast),
+      color var(--shell-fast),
+      scale var(--shell-base) var(--shell-ease);
+  }
+
+  .app-shell__sidebar .shell-sidebar__footer {
+    transition: padding var(--shell-slow) var(--shell-ease);
+  }
+
+  .shell-sidebar__collapse svg {
+    transition: transform var(--shell-slow) var(--shell-ease);
+  }
+
   .app-shell__sidebar--narrow {
     width: var(--shell-sidebar-narrow);
   }
 
-  .app-shell__sidebar--narrow .shell-nav__heading,
   .app-shell__sidebar--narrow .shell-nav__label,
   .app-shell__sidebar--narrow .shell-sidebar__version {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    min-height: 0;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    opacity: 0;
   }
 
-  /* Ohne Überschrift lässt sich nichts zuklappen: alles steht offen. */
+  /* Ohne Überschrift lässt sich nichts zuklappen: alles steht offen, und der Knopf ist nicht erreichbar. */
+  .app-shell .app-shell__sidebar--narrow .shell-nav__heading {
+    height: 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+
   .app-shell__sidebar--narrow .shell-nav__fold {
     grid-template-rows: 1fr;
     opacity: 1;
     visibility: visible;
+    transition:
+      grid-template-rows var(--shell-slow) var(--shell-ease),
+      opacity var(--shell-slow) var(--shell-ease);
   }
 
+  /* Das Symbol (18 px) steht in der Mitte, gerechnet statt zentriert: so gleitet es. */
   .app-shell__sidebar--narrow .shell-nav__item {
-    justify-content: center;
-    padding-inline: 0;
+    padding-inline: calc((var(--narrow-inner) - 1.25rem - 18px) / 2) 0;
   }
 
   .app-shell__sidebar--narrow .shell-count {
@@ -513,12 +559,11 @@
   }
 
   .app-shell__sidebar--narrow .shell-sidebar__footer {
-    justify-content: center;
-    padding: 0;
+    padding: 0 calc((var(--narrow-inner) - 2.25rem) / 2) 0 0;
   }
 
-  .app-shell__sidebar--narrow .shell-sidebar__collapse {
-    margin: 0;
+  .app-shell__sidebar--narrow .shell-sidebar__collapse svg {
+    transform: rotate(180deg);
   }
 }
 
@@ -891,7 +936,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .app-shell__sidebar,
-  .app-shell__sidebar--open {
+  .app-shell__sidebar--open,
+  .app-shell .app-shell__sidebar :is(.shell-nav__label, .shell-nav__heading, .shell-nav__item, .shell-nav__fold, .shell-sidebar__version, .shell-sidebar__footer),
+  .shell-sidebar__collapse svg {
     transition: none;
   }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react"
 import Link from "next/link"
-import { ChevronsLeft, ChevronsRight, Menu, Search, X } from "lucide-react"
+import { ChevronsLeft, Menu, Search, X } from "lucide-react"
 import { Logo } from "../primitives/Logo"
 import { useT } from "@/lib/i18n/react"
 import { ShellSidebarPanel, type ShellSidebarPanelProps } from "./ShellSidebarPanel"
@@ -142,7 +142,7 @@ export function ShellSidebar({ onSearch, logo, status, profile, version, ...pane
                 aria-expanded={!narrow}
                 onClick={toggleNarrow}
               >
-                {narrow ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+                <ChevronsLeft size={16} />
               </button>
             </>
           }

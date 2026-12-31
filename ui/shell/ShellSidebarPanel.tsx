@@ -336,7 +336,8 @@ export function ShellSidebarPanel({
         </button>
         <div
           className={closed ? "shell-nav__fold" : "shell-nav__fold shell-nav__fold--open"}
-          inert={closed}
+          // Schmal stehen alle Gruppen offen. In der Schublade verbirgt die zugeklappte schon `visibility`.
+          inert={closed && !narrow}
           onTransitionEnd={onFoldSettled}
         >
           <div className="shell-nav__clip">
