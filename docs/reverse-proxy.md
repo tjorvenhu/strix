@@ -1510,6 +1510,10 @@ dort **jedes** Zertifikat über DNS-01, nicht nur die Wildcard.
   dessen Erneuerungseintrag. Wer die Art umstellt, ändert nur
   künftige Anträge: ein über HTTP-01 ausgestelltes Zertifikat wird weiter über
   HTTP-01 erneuert. Das steht auch neben dem Schalter.
+- **Auch HTTP-01 wartet auf das DNS** (`awaitNames` in `lib/acme/http-challenge.ts`). Legt Strix den Eintrag einer
+  neuen Domain selbst an, steht er nicht sofort überall, und die Zertifizierungsstelle antwortete sonst mit
+  „NXDOMAIN“. Beantragt wird, wenn die Nameserver der Zone ihn zeigen, höchstens anderthalb Minuten später. War er
+  eben erst da und fehlt der Zertifizierungsstelle trotzdem, gibt es nach einer Minute genau einen zweiten Versuch.
 - **Bei einem eigenen Nameserver und bei Infoblox wartet Strix, statt
   nachzusehen.** Nach dem Setzen des TXT-Eintrags fragt Strix sonst jeden
   Nameserver der Zone, bis alle ihn zeigen (siehe „Der ACME-Client"). Eine Zone im

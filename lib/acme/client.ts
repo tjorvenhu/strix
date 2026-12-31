@@ -11,6 +11,7 @@
 
 import { createHash, createHmac, createPublicKey, sign, type KeyObject } from 'node:crypto';
 import type { AcmeResponse, AcmeTransport } from './http';
+import { sleep } from './nameserver-wait';
 
 const b64 = (data: Buffer | string) => Buffer.from(data).toString('base64url');
 
@@ -102,8 +103,6 @@ function problemText(problem: Problem | undefined): string {
   const details = (problem.subproblems ?? []).map((sub) => [sub.identifier?.value, sub.detail].filter(Boolean).join(': '));
   return [problem.type, problem.detail, ...details].filter(Boolean).join(' ');
 }
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export interface AccountOptions {
   email: string | null;

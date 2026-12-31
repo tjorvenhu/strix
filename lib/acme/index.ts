@@ -18,6 +18,7 @@ import { AcmeClient, AcmeError, type Solver } from './client';
 import { createCsr } from './csr';
 import { dnsAccess, dnsSolver, type DnsAccess } from './dns-challenge';
 import { httpSolver } from './http-challenge';
+import { sleep } from './nameserver-wait';
 import { httpsTransport, type AcmeTransport } from './http';
 import { anyAccountEmail, directoryUrl, ensureHome, homeReady, openAccount, readAccountConf, rememberRequest, saveCertificate } from './store';
 
@@ -179,18 +180,23 @@ export function issueCertificate(
     const keyLength = /^\d+$/.test(request.keyLength ?? '') ? request.keyLength! : 'ec-384';
     ensureHome();
     rememberRequest({ ...request, domains, mainDomain: domains[0], keyLength });
-    let solver = overrides.solver;
-    if (!solver) {
-      const { hook, wait } = request;
-      solver = hook
-        ? dnsSolver({ access: accessFor(hook), wait, log, delegation: (domain) => delegationRoute(domain, log), missing: missingAccess(hook) })
-        : httpSolver();
-    }
+    const { hook, wait } = request;
+    const http = hook || overrides.solver ? null : httpSolver(log);
+    const solver =
+      overrides.solver ??
+      http ??
+      dnsSolver({ access: accessFor(hook!), wait, log, delegation: (domain) => delegationRoute(domain, log), missing: missingAccess(hook!) });
     const { privateKey, publicKey } = newKey(keyLength);
     const csr = createCsr(domains, privateKey, publicKey);
     const attempt = async (fresh: boolean) =>
       (await connect(request.server, null, { fresh, log, transport: overrides.transport })).issue(domains, csr, solver);
-    const chain = await attempt(false).catch((err: unknown) => {
+    const chain = await attempt(false).catch(async (err: unknown) => {
+      // Der Eintrag ist eben erst entstanden, und die Stelle fragte einen Ort, an dem er noch fehlt.
+      if (err instanceof AcmeError && err.type === 'urn:ietf:params:acme:error:dns' && http?.fresh()) {
+        log('Die Zertifizierungsstelle sieht den DNS-Eintrag noch nicht. Zweiter Versuch in 60 Sekunden');
+        await sleep(60_000);
+        return attempt(false);
+      }
       // Das gemerkte Konto gibt es dort nicht mehr. Ein neues meldet sich mit demselben Schlüssel an.
       if (err instanceof AcmeError && err.type === 'urn:ietf:params:acme:error:accountDoesNotExist') return attempt(true);
       throw err;

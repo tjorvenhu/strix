@@ -30,6 +30,7 @@ import { dnsProviderForHook, matchZone, type DnsProviderId } from '../dns/zones'
 import { DEFAULT_DNS_WAIT } from '../haproxy/challenge';
 import { findDnsProvider, zoneAccess } from '../haproxy/dns-credentials';
 import type { Proof, Solver } from './client';
+import { seenOnAll, sleep } from './nameserver-wait';
 
 export interface DnsAccess {
   provider: DnsProviderId;
@@ -82,8 +83,6 @@ export function dnsAccess(hook: string, conf: ReadonlyMap<string, string>, readF
   }
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 interface Placed {
   zone: string;
   name: string;
@@ -102,31 +101,11 @@ async function visibleEverywhere(placed: readonly Placed[], log: (line: string) 
       .then((lists) => lists.flat())
       .catch(() => [] as string[]);
     if (servers.length === 0) return false;
-    const waiting = new Set(servers);
-    const silent = new Map<string, number>();
-    while (waiting.size > 0) {
-      for (const server of [...waiting]) {
-        const resolver = new Resolver({ timeout: 3_000, tries: 1 });
-        resolver.setServers([server]);
-        try {
-          const seen = await Promise.all(
-            wanted.map(async ({ name, value }) => (await resolver.resolveTxt(name)).some((chunks) => chunks.join('') === value))
-          );
-          if (seen.every(Boolean)) waiting.delete(server);
-        } catch (err) {
-          const code = (err as { code?: string }).code;
-          if (code === 'ENODATA' || code === 'ENOTFOUND') continue;
-          // Dieser Nameserver antwortet hier nicht. Nach dem dritten Mal zählt er nicht mehr.
-          const misses = (silent.get(server) ?? 0) + 1;
-          silent.set(server, misses);
-          if (misses >= 3) waiting.delete(server);
-        }
-      }
-      if (waiting.size === 0) break;
-      if (Date.now() > start + limitMs) throw new Error(`Der TXT-Eintrag für ${zoneName} ist nach ${Math.round(limitMs / 1000)} Sekunden noch nicht auf allen Nameservern.`);
-      await sleep(3_000);
-    }
-    if ([...silent.values()].filter((misses) => misses >= 3).length === servers.length) return false;
+    const check = async (resolver: Resolver) =>
+      (await Promise.all(wanted.map(async ({ name, value }) => (await resolver.resolveTxt(name)).some((chunks) => chunks.join('') === value)))).every(Boolean);
+    const { state } = await seenOnAll(servers, check, start + limitMs - Date.now());
+    if (state === 'late') throw new Error(`Der TXT-Eintrag für ${zoneName} ist nach ${Math.round(limitMs / 1000)} Sekunden noch nicht auf allen Nameservern.`);
+    if (state === 'blind') return false;
     log(`${zoneName}: TXT-Eintrag ist auf allen Nameservern zu sehen`);
   }
   return true;
