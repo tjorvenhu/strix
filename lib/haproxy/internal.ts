@@ -35,14 +35,19 @@ import { selectedDnsDomains } from '../dns/zones';
 import { probeProxy, type ProxyProbe } from './provision';
 import {
   parseScopes,
+  onReserve,
   scopeSlug,
   serviceHealth,
   type BackendTls,
   type HeaderRule,
   type HaproxyService,
   type HaproxyScopeInfo,
+  type BackendServerState,
   type ServiceHealth,
 } from './config';
+import type { CountryRule } from './countries';
+import type { HealthcheckOptions } from './healthcheck';
+import type { PathRewrite } from './path-rewrite';
 import { isOpenToAll, type HaproxyStream } from './streams';
 import { trialPorts, type TrialPort } from './trial-ports';
 import { surfaceTarget, type SurfaceProtection, type SurfaceTarget } from './protected';
@@ -133,6 +138,8 @@ interface ServerEntry {
   target: string;
   check: boolean;
   weight: number | null;
+  /** Eine Reserve: bekommt erst dann etwas, wenn keins der übrigen Ziele antwortet. */
+  backup: boolean;
 }
 
 function serverEntry(s: {
@@ -140,8 +147,9 @@ function serverEntry(s: {
   target: string;
   check: boolean;
   weight: number | null;
+  backup?: boolean;
 }): ServerEntry {
-  return { name: s.name, target: s.target, check: s.check, weight: s.weight };
+  return { name: s.name, target: s.target, check: s.check, weight: s.weight, backup: s.backup === true };
 }
 
 /**
@@ -153,7 +161,7 @@ function serverEntry(s: {
  * ein Aufrufer VOR seinem nächsten Aufruf hat — ein PATCH auf einen Eintrag mit
  * `editable: false` wird abgelehnt, und das soll er vorher wissen können.
  */
-export interface ServiceView {
+export interface ServiceView extends CountryRule, HealthcheckOptions {
   serverId: string;
   serverName: string;
   id: string;
@@ -202,6 +210,7 @@ export interface ServiceView {
     backendTls: BackendTls;
     /** Wie beim Ziel, eigen je Regel. */
     backendVerifyHost: string | null;
+    rewrite: PathRewrite | null;
   }[];
   /** Das Verteilverfahren. `null` heißt: keine `balance`-Zeile, es gilt der
    *  `defaults`-Block der Maschine. Nicht „roundrobin" — was dort steht, weiß
@@ -221,6 +230,10 @@ export interface ServiceView {
   guardExempt: boolean;
   /** Besucher sehen die Wartungsseite statt des Ziels. */
   paused: boolean;
+  /** HAProxy packt Textantworten auf dem Weg zum Besucher. */
+  compression: boolean;
+  /** Der Anfang des Pfads, den das Ziel statt des aufgerufenen bekommt. `null`: es bekommt den aufgerufenen. */
+  rewrite: PathRewrite | null;
   healthcheck: boolean;
   /** Wie HAProxy die Ziele anspricht: `off` HTTP, `insecure` HTTPS ohne
    *  Prüfung des Zertifikats, `verify` HTTPS gegen die CAs des Systems,
@@ -247,12 +260,14 @@ export interface ServiceView {
   /** Was HAProxy über die Ziele sagt. `unknown` heißt: keine Antwort am
    *  Stats-Socket oder kein Healthcheck, nie „alles unten". */
   health: ServiceHealth;
+  /** Kein gewöhnliches Ziel antwortet, die Reserve ist eingesprungen. */
+  onReserve: boolean;
 }
 
 export function serviceView(
   server: Server,
   service: HaproxyService,
-  health: ServiceHealth,
+  states: readonly BackendServerState[],
   surface: SurfaceTarget | null
 ): ServiceView {
   return {
@@ -285,6 +300,7 @@ export function serviceView(
       check: route.check,
       backendTls: route.backendTls,
       backendVerifyHost: route.backendVerifyHost,
+      rewrite: route.rewrite,
     })),
     balance: service.balance,
     sticky: service.sticky,
@@ -294,7 +310,14 @@ export function serviceView(
     botCheck: service.botCheck,
     guardExempt: service.guardExempt,
     paused: service.paused,
+    compression: service.compression,
+    rewrite: service.rewrite,
+    blockedCountries: service.blockedCountries,
+    allowedCountries: service.allowedCountries,
     healthcheck: service.healthcheck,
+    healthcheckPath: service.healthcheckPath,
+    healthcheckHost: service.healthcheckHost,
+    healthcheckStatus: service.healthcheckStatus,
     backendTls: service.backendTls,
     backendVerifyHost: service.backendVerifyHost,
     editable: service.editable,
@@ -303,7 +326,8 @@ export function serviceView(
     shadowedBy: service.shadowedBy,
     lockedBy: service.lockedBy,
     extras: service.extras,
-    health,
+    health: serviceHealth(service, states),
+    onReserve: onReserve(service, states),
   };
 }
 
@@ -315,7 +339,7 @@ export function servicesOf(
 ): ServiceView[] {
   const surface = surfaceTarget(probe.services, protection);
   return probe.services.map((service) =>
-    serviceView(server, service, serviceHealth(service, probe.serverStates), surface)
+    serviceView(server, service, probe.serverStates, surface)
   );
 }
 
@@ -330,7 +354,7 @@ export function servicesOf(
  * `port: null` heißt **unbekannt** und nicht 0: der Abschnitt trägt keine
  * lesbare `bind`-Zeile. Dann ist er auch nicht bearbeitbar.
  */
-export interface StreamView {
+export interface StreamView extends CountryRule {
   serverId: string;
   serverName: string;
   id: string;
@@ -353,12 +377,14 @@ export interface StreamView {
   removable: boolean;
   extras: string[];
   health: ServiceHealth;
+  /** Wie beim Ziel: die Reserve ist eingesprungen. */
+  onReserve: boolean;
 }
 
 export function streamView(
   server: Server,
   stream: HaproxyStream,
-  health: ServiceHealth
+  states: readonly BackendServerState[]
 ): StreamView {
   return {
     serverId: server.$id,
@@ -375,20 +401,20 @@ export function streamView(
     portalUsers: stream.portal?.users ?? [],
     portalGroups: stream.portal?.groups ?? [],
     openToAll: isOpenToAll(stream),
+    blockedCountries: stream.blockedCountries,
+    allowedCountries: stream.allowedCountries,
     editable: stream.editable,
     removable: stream.removable,
     extras: stream.extras,
-    health,
+    // Ein `listen`-Abschnitt taucht in `show stat` unter seinem Namen auf wie jedes Backend, hat aber keine Pfad-Regeln.
+    health: serviceHealth({ id: stream.id, routes: [] }, states),
+    onReserve: onReserve(stream, states),
   };
 }
 
-/** Die TCP-Weiterleitungen einer Maschine aus einer bereits gelesenen Probe.
- *  Ein `listen`-Abschnitt taucht in `show stat` unter seinem Namen auf wie
- *  jedes Backend, hat aber keine Pfad-Regeln. */
+/** Die TCP-Weiterleitungen einer Maschine aus einer bereits gelesenen Probe. */
 export function streamsOf(server: Server, probe: ProxyProbe): StreamView[] {
-  return probe.streams.map((stream) =>
-    streamView(server, stream, serviceHealth({ id: stream.id, routes: [] }, probe.serverStates))
-  );
+  return probe.streams.map((stream) => streamView(server, stream, probe.serverStates));
 }
 
 /**

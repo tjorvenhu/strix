@@ -8,7 +8,7 @@ import { scopeSlug, type HaproxyService } from '../haproxy/config';
 import { familyHosts } from '../haproxy/portal';
 import { probeProxy, type ProxyProbe } from '../haproxy/provision';
 import { waitForRun, type HaproxyActor } from '../haproxy/runner';
-import { isOpenToAll, streamLabel } from '../haproxy/streams';
+import { streamLabel } from '../haproxy/streams';
 import { msg } from '../i18n/translate';
 import { getSettings, updateSettings } from '../settings';
 import { listenPort, normalizeSetupDomain, SETUP_SCOPE, validateSetupDomain } from '../setup/rules';
@@ -72,7 +72,7 @@ function entriesOf({ services, streams }: ProxyProbe): PortalEntryView[] {
     ),
     ...streams.flatMap((stream): PortalEntryView[] =>
       stream.portal
-        ? [{ id: stream.id, kind: 'stream', name: streamLabel(stream), scopeSlug: stream.scope && scopeSlug(stream.scope), ...stream.portal, only: isOpenToAll({ ...stream, portal: null }) }]
+        ? [{ id: stream.id, kind: 'stream', name: streamLabel(stream), scopeSlug: stream.scope && scopeSlug(stream.scope), ...stream.portal, only: stream.allowedSources.length === 0 }]
         : []
     ),
   ];

@@ -88,7 +88,7 @@ Gesucht wird im dekodierten Pfad, in den Parametern und im User-Agent
 
 - **Adressen ohne Prüfung** (`freeIps`, Adressen und Netze, höchstens 50) gelten genauso für
   alle Regeln dieser Seite, aber nur für sie. Gedacht für einen Dienst, der von außen zugreift
-  und wie ein Angreifer aussieht. Durch Ländersperre, Ratenbegrenzung und die Sperre eines
+  und wie ein Angreifer aussieht. Durch Länderregeln (für alle und am Ziel), Ratenbegrenzung und die Sperre eines
   Ziels kommt er damit nicht. Hier stehen auch die Admin-IPs einer Installation
   von vor 0.12, die von allen Regeln ausgenommen waren (`parseShield`).
 

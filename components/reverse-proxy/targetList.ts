@@ -4,7 +4,8 @@
  */
 
 import { routeBackendFor, serviceKind, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
-import { isOpenToAll, type HaproxyStream } from '@/lib/haproxy/streams';
+import { hasCountries } from '@/lib/haproxy/countries';
+import type { HaproxyStream } from '@/lib/haproxy/streams';
 import { msgid } from '@/lib/i18n';
 import { trafficOf, type TargetTraffic, type TargetTrafficView } from '@/lib/haproxy/target-traffic';
 import type { TargetKind } from './TargetKindDialog';
@@ -25,7 +26,9 @@ export interface TargetRow {
   otherNames: string[];
   destinations: string[];
   state: TargetState;
-  /** Ob etwas davor steht, das Besucher aufhält: Sperre, Bot-Prüfung, Liste der Absender. */
+  /** Die Reserve ist eingesprungen: es läuft, aber kein gewöhnliches Ziel antwortet. */
+  onReserve: boolean;
+  /** Ob etwas davor steht, das Besucher aufhält: Sperre, Länder, Bot-Prüfung, Liste der Absender. */
   protected: boolean;
   /** Ob nicht jeder hineindarf: gesperrt, ganz oder für einzelne Domains, oder nur für bestimmte Absender. */
   locked: boolean;
@@ -47,6 +50,8 @@ export interface TargetOrder {
 export type TargetGrouping = 'access' | 'group' | 'none';
 export const TARGET_GROUPINGS: readonly TargetGrouping[] = ['access', 'group', 'none'];
 
+const isOnReserve = (proxy: ProxyRow, id: string): boolean => proxy.onReserve?.includes(id) ?? false;
+
 export function isTrouble(row: Pick<TargetRow, 'state'>): boolean {
   return row.state === 'down' || row.state === 'partial';
 }
@@ -59,6 +64,7 @@ function isLocked(service: HaproxyService): boolean {
 function guarded(service: HaproxyService, proxy: ProxyRow): boolean {
   return (
     isLocked(service) ||
+    hasCountries(service) ||
     (!service.redirect && (proxy.botCheck === 'all' || (service.botCheck && proxy.botCheck !== 'off')))
   );
 }
@@ -81,6 +87,7 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
         ? [service.redirect.to]
         : service.servers.map((server) => `${server.tls === 'off' ? 'http' : 'https'}://${server.target}`),
       state: service.redirect ? 'redirect' : service.paused ? 'paused' : (proxy.health[service.id] ?? 'unknown'),
+      onReserve: !service.paused && isOnReserve(proxy, service.id),
       protected: guarded(service, proxy),
       locked: isLocked(service),
       traffic: measured([service.id, ...service.routes.map((route) => routeBackendFor(service.id, route.name))]),
@@ -98,8 +105,9 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
       otherNames: [],
       destinations: stream.servers.map((server) => server.target),
       state: proxy.health[stream.id] ?? 'unknown',
-      protected: !isOpenToAll(stream),
-      locked: !isOpenToAll(stream),
+      onReserve: isOnReserve(proxy, stream.id),
+      protected: stream.allowedSources.length > 0 || stream.portal !== null || hasCountries(stream),
+      locked: stream.allowedSources.length > 0 || stream.portal !== null,
       traffic: measured([stream.id]),
     }));
   return [...services, ...streams];

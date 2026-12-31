@@ -244,7 +244,6 @@ export const proxyForms: Dictionary = {
     'A browser remembers a 301 and no longer requests the old address. If you change it later, you will not reach anyone who has been here before until their cache expires.',
   'Adresse und Port, wie HAProxy sie erreicht, meist im privaten Netz.':
     'Address and port as HAProxy reaches them, usually in the private network.',
-  'Zweites Ziel: auf Lastverteilung umstellen': 'Second target: switch to load balancer',
   'Öffnet dasselbe Ziel im Lastverteilungs-Formular, mit Verfahren, Gewichtung und Sitzungsbindung.':
     'Opens the same target in the load balancer form, with algorithm, weights and session persistence.',
   'Das Gewicht ist der Anteil eines Ziels im Verhältnis zu den anderen: 2 gegen 1 heißt doppelt so viele Anfragen. Leer heißt, dass keine {weight}-Angabe geschrieben wird und HAProxys Vorgabe gilt (alle gleich). {zero} nimmt ein Ziel aus der Verteilung, ohne seine gebundenen Sitzungen abzuwerfen: der Weg, einen Server in Ruhe herauszunehmen.':
@@ -256,10 +255,6 @@ export const proxyForms: Dictionary = {
   'Ein Besucher bleibt bei dem Ziel, auf dem er gelandet ist.': 'A visitor stays on the target they landed on.',
   'Jede Anfrage kann bei einem anderen Ziel landen.': 'Each request may land on a different target.',
   'HAProxy prüft die Ziele und nimmt ein totes aus dem Betrieb.': 'HAProxy checks the targets and takes a dead one out of service.',
-  'Aus, weil die Hauptdomain eine Wildcard ist: der Check schickt sie als Host-Header, und {domain} ist kein Hostname. Das Ziel antwortete mit 404, und HAProxy nähme es aus dem Betrieb. Mit einer echten Domain an erster Stelle geht der Schalter wieder.':
-    'Off because the primary domain is a wildcard: the check sends it as the Host header, and {domain} is not a host name. The target would answer with 404, and HAProxy would take it out of service. With a real domain in first place, the switch works again.',
-  'GET auf {path} mit dem Host-Header {host}. Antwortet ein Ziel mit einem Serverfehler (5xx) oder gar nicht, nimmt HAProxy es aus dem Betrieb.':
-    'GET on {path} with the Host header {host}. If a target answers with a server error (5xx) or not at all, HAProxy takes it out of service.',
   'Zugriff': 'Access',
   'Jede Adresse kommt durch.': 'Every address gets through.',
   'Nur diese Adressen kommen durch, alle anderen bekommen 403.':
@@ -299,8 +294,6 @@ export const proxyForms: Dictionary = {
   'Noch keine Liste': 'No list yet',
   'Nicht alle Netzlisten kamen an.': 'Not all network lists arrived.',
   'Bis zum nächsten Versuch gelten die vorigen.': 'The previous ones apply until the next attempt.',
-  'Ohne Länder-Tabelle lässt sich kein Land sperren. Holen lässt sie sich im Reiter „Herkunft von Adressen“.':
-    'Without a country table no country can be blocked. You can fetch it on the “Origin of addresses” tab.',
   'Tabellen auf Stand {version}': 'Tables at version {version}',
   'Länder und Netzbetreiber von db-ip.com geholt.': 'Fetched countries and network operators from db-ip.com.',
   'Die Tabellen sind aktuell': 'The tables are up to date',

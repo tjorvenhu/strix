@@ -8,9 +8,7 @@ import { readGlobalSettings } from '@/lib/haproxy/provision';
 import { settingsEditable, type GlobalSettings } from '@/lib/haproxy/config';
 import { maskSecrets } from '@/lib/haproxy/config-secrets';
 import { localServer } from '@/lib/helpers';
-import { geoipTable } from '@/lib/geoip/store';
-import { knownCountries } from '@/lib/geoip/networks';
-import { lookupCountry } from '@/lib/geoip/format';
+import { countryContext } from '@/lib/haproxy/country-context';
 
 /**
  * Was für alle Ziele gilt: die Zeilen unter `# Globale HTTPS-Settings`, der
@@ -32,23 +30,6 @@ interface SettingsRow {
   dnsHooks: string[];
   editable: boolean;
   error: string | null;
-}
-
-/** Was die Ländersperre zur Auswahl braucht, einmal für die ganze Seite: die
- *  Länder, die die GeoIP-Tabelle kennt, und woher die Anfrage gerade kommt.
- *  Die eigene Adresse steht da, damit man sieht, wen eine Sperre träfe. */
-interface ProtectionContext {
-  countries: string[];
-  client: { ip: string; country: string | null };
-}
-
-async function protectionContext(request: Request): Promise<ProtectionContext> {
-  const table = await geoipTable();
-  const ip = getClientIP(request);
-  return {
-    countries: table ? knownCountries(table) : [],
-    client: { ip, country: lookupCountry(table, ip) },
-  };
 }
 
 export async function GET(request: Request) {
@@ -76,7 +57,7 @@ export async function GET(request: Request) {
       })
     );
     // Der Kontext einmal neben den Zeilen, nicht in jeder.
-    return ok({ rows: [row], protectionContext: await protectionContext(request) });
+    return ok({ rows: [row], protectionContext: await countryContext(request) });
   } catch (err) {
     return handleError(err);
   }

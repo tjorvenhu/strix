@@ -62,6 +62,8 @@ export interface ProxyRow {
   /** Was HAProxy über die Ziele weiß, je Dienst-ID. Ein fehlender Eintrag heißt
    *  „nicht bekannt" und nicht „in Ordnung". */
   health: Record<string, ServiceHealth>;
+  /** Die Einträge, bei denen gerade die Reserve einspringt. Fehlt das Feld (andere Routen), ist nichts bekannt. */
+  onReserve?: string[];
   error: string | null;
 }
 

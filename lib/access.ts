@@ -160,6 +160,7 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/haproxy/portal': { GET: read('proxy'), POST: write('proxy'), PATCH: write('proxy'), DELETE: write('proxy') },
   '/api/haproxy/portal/names': { GET: read('proxy'), POST: write('proxy') },
   '/api/haproxy/portal/grants': { DELETE: write('proxy') },
+  '/api/haproxy/countries': { GET: read('proxy') },
   // Fragt nur, ob unter einer Adresse etwas antwortet, und wird deshalb wie ein Lesen behandelt.
   '/api/haproxy/target-help': { GET: read('proxy'), POST: read('proxy') },
   '/api/haproxy/import': { POST: write('proxy') },

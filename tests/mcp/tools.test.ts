@@ -210,7 +210,10 @@ const OTHER_WRITING = [
   'delete_portal_grants',
 ];
 
-const WRITING = [...RUN_WRITING, ...OTHER_WRITING];
+/** Ändern nichts, verlangen aber „Alles“. */
+const FULL_ONLY = ['preview_service'];
+
+const WRITING = [...RUN_WRITING, ...OTHER_WRITING, ...FULL_ONLY];
 
 beforeEach(() => {
   for (const fn of Object.values(actions)) fn.mockClear();

@@ -41,6 +41,7 @@
 
 import { msg, msgid, type Message } from '../i18n/translate';
 import { clean, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
+import { countriesOf, countryLines, guessCountries, isCountryLine, readCountries, readCountryLines, validateCountries, type CountryRule } from './countries';
 import { PORTAL_STREAM_OPEN, portalAclFor, portalAclLines, portalStreamRule, readPortalAcl, readPortalInput, validatePortalAccess } from './portal';
 import type { Subjects } from './subjects';
 import {
@@ -61,6 +62,7 @@ import {
   scopeMarkers,
   scopeResolver,
   serverParams,
+  validateReserve,
   WEIGHT_MAX,
   WEIGHT_MIN,
   type HaproxyBackendServer,
@@ -122,7 +124,8 @@ const RESERVED_PORTS: Record<number, Message> = {
   ),
 };
 
-export interface HaproxyStream {
+/** Die Länder gelten zusätzlich zu Absendern und angemeldeten Adressen: keine Freigabe hebt sie auf. */
+export interface HaproxyStream extends CountryRule {
   /** Der Name des `listen`-Abschnitts. Er ist die Kennung. */
   id: string;
   /** In welchem Marker-Block der Eintrag steht. `null` heißt: außerhalb — von
@@ -167,9 +170,11 @@ interface StreamServerInput {
   /** Der Anteil dieses Ziels. `null` schreibt keine `weight`-Angabe. Dieselbe
    *  Bedeutung wie beim Dienst, siehe `HaproxyBackendServer.weight`. */
   weight: number | null;
+  /** Springt ein, wenn kein anderes Ziel Verbindungen annimmt. Siehe `HaproxyBackendServer.backup`. */
+  backup?: boolean;
 }
 
-export interface CreateStreamInput {
+export interface CreateStreamInput extends Partial<CountryRule> {
   scope: HaproxyScope;
   id: string;
   name: string;
@@ -182,9 +187,9 @@ export interface CreateStreamInput {
   portal?: Subjects | null;
 }
 
-/** Ob jeder den Port erreicht. */
-export const isOpenToAll = ({ allowedSources, portal }: Pick<CreateStreamInput, 'allowedSources' | 'portal'>): boolean =>
-  allowedSources.length === 0 && !portal;
+/** Ob jeder den Port erreicht. Gesperrte Länder ändern daran nichts, erlaubte schon. */
+export const isOpenToAll = ({ allowedSources, portal, allowedCountries }: Pick<CreateStreamInput, 'allowedSources' | 'portal' | 'allowedCountries'>): boolean =>
+  allowedSources.length === 0 && !portal && !allowedCountries?.length;
 
 /* ── Was in einen Abschnitt geschrieben wird ── */
 
@@ -210,7 +215,7 @@ function sourceRuleFor(sources: string[], portal: boolean): string {
 
 /** Wer den Port erreicht. Keine Zeile heißt: jeder. */
 function accessLines(id: string, sources: string[], portal: Subjects | null | undefined): string[] {
-  if (isOpenToAll({ allowedSources: sources, portal })) return [];
+  if (sources.length === 0 && !portal) return [];
   return [...portalAclLines(id, portal), ...(portal ? [portalStreamRule(id)] : []), sourceRuleFor(sources, Boolean(portal))];
 }
 
@@ -319,7 +324,7 @@ function validateStream(input: CreateStreamInput, idGiven: boolean): Message | n
     });
   }
 
-  return validatePortalAccess(input.portal);
+  return validateReserve(input.servers, input.check) ?? validateCountries(countriesOf(input)) ?? validatePortalAccess(input.portal);
 }
 
 /* ── Lesen ── */
@@ -446,6 +451,8 @@ export function parseStreams(text: string): HaproxyStream[] {
     servers: HaproxyBackendServer[];
     /** Die Zeilen, die sagen, wer den Port erreicht: Absage, Nachschlagen und wessen Adressen zählen. */
     access: string[];
+    /** Die Zeilen der Länderregel (`countries.ts`). */
+    countryLines: string[];
     extras: string[];
   } | null = null;
 
@@ -481,6 +488,11 @@ export function parseStreams(text: string): HaproxyStream[] {
       extras.push(msgid('server-Zeilen mit unterschiedlichem check'));
     }
 
+    if (!readCountryLines(c.countryLines, 'tcp')) extras.push(...c.countryLines);
+    if (validateReserve(c.servers, check)) {
+      extras.push(...c.servers.filter((s) => s.backup).map((s) => `server ${s.name} ${s.target} backup`));
+    }
+
     const scope = scopeOf(c.index);
     const removable = scope !== null;
 
@@ -494,6 +506,7 @@ export function parseStreams(text: string): HaproxyStream[] {
       check,
       allowedSources,
       portal,
+      ...guessCountries(c.countryLines),
       auto: autoIds.has(c.id),
       extras,
       removable,
@@ -528,6 +541,7 @@ export function parseStreams(text: string): HaproxyStream[] {
         balance: null,
         servers: [],
         access: [],
+        countryLines: [],
         extras: [],
       };
       return;
@@ -582,6 +596,11 @@ export function parseStreams(text: string): HaproxyStream[] {
       return;
     }
 
+    if (isCountryLine(line)) {
+      current.countryLines.push(line);
+      return;
+    }
+
     if (/^tcp-request\s+connection\s/.test(line) || line.startsWith(`acl ${portalAclFor(current.id)} `)) {
       current.access.push(line);
       return;
@@ -591,8 +610,8 @@ export function parseStreams(text: string): HaproxyStream[] {
     if (server) {
       // Dieselbe Zeilenform wie in einem Backend, also derselbe Leser. Ein
       // eigener hier wäre der, der die Gewichtung vergisst.
-      const { check, weight, cookie, tls, leftover } = readServerParams(server[3] ?? '');
-      current.servers.push({ name: server[1], target: server[2], check, weight, tls });
+      const { check, weight, cookie, tls, backup, leftover } = readServerParams(server[3] ?? '');
+      current.servers.push({ name: server[1], target: server[2], check, weight, tls, ...(backup ? { backup } : {}) });
       // Eine Cookie-Marke gibt es in `mode tcp` nicht: sie setzt HTTP voraus.
       // Steht sie da, hat sie jemand von Hand hingeschrieben. Dasselbe für
       // `ssl`: eine Weiterleitung reicht durch, was kommt, und entschlüsselt
@@ -626,6 +645,7 @@ export function renderStreamBlock(input: CreateStreamInput): string[] {
 
   // Vor allem anderen: wer die Datei liest, soll sehen, dass der Port nicht
   // offen ist, bevor er sieht, wohin er zeigt.
+  lines.push(...countryLines(countriesOf(input), 'tcp').map((line) => `    ${line}`));
   lines.push(...accessLines(input.id, input.allowedSources, input.portal).map((line) => `    ${line}`));
   if (input.balance) lines.push(`    balance ${input.balance}`);
 
@@ -640,6 +660,7 @@ export function renderStreamBlock(input: CreateStreamInput): string[] {
         cookie: null,
         tls: 'off',
         checkSni: null,
+        backup: server.backup,
       })}`
     );
   });
@@ -826,11 +847,13 @@ export function toStreamInput(stream: HaproxyStream): CreateStreamInput {
     id: stream.id,
     name: stream.name,
     port: stream.port,
-    servers: stream.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight })),
+    servers: stream.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight, ...(s.backup ? { backup: true } : {}) })),
     balance: stream.balance,
     check: stream.check,
     allowedSources: [...stream.allowedSources],
     ...(stream.portal ? { portal: structuredClone(stream.portal) } : {}),
+    ...(stream.blockedCountries.length > 0 ? { blockedCountries: [...stream.blockedCountries] } : {}),
+    ...(stream.allowedCountries.length > 0 ? { allowedCountries: [...stream.allowedCountries] } : {}),
   };
 }
 
@@ -843,6 +866,7 @@ export function readStreamInput(body: unknown): CreateStreamInput {
 
   const rawBalance = String(raw.balance ?? '').trim();
   const portal = readPortalInput(raw);
+  const { blockedCountries, allowedCountries } = readCountries(raw);
 
   return {
     scope: String(raw.scope ?? '').trim(),
@@ -858,6 +882,7 @@ export function readStreamInput(body: unknown): CreateStreamInput {
             name: String(s.name ?? '').trim(),
             target: String(s.target ?? '').trim(),
             weight: readWeight(s.weight),
+            ...(s.backup === true ? { backup: true } : {}),
           };
         })
       : [],
@@ -868,5 +893,7 @@ export function readStreamInput(body: unknown): CreateStreamInput {
       ? raw.allowedSources.map((entry) => String(entry).trim()).filter(Boolean)
       : [],
     ...(portal !== undefined ? { portal } : {}),
+    ...(blockedCountries.length > 0 ? { blockedCountries } : {}),
+    ...(allowedCountries.length > 0 ? { allowedCountries } : {}),
   };
 }

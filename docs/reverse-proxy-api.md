@@ -275,7 +275,7 @@ type Service = {
   // `weight: null` heißt: es steht KEINE weight-Angabe in der Zeile, es gilt
   // HAProxys Vorgabe. Nicht 1 — wer null als 1 zurückschickt, schreibt eine
   // Zahl in jede Zeile, in der vorher keine stand.
-  servers: { name: string; target: string; check: boolean; weight: number | null }[];
+  servers: { name: string; target: string; check: boolean; weight: number | null; backup: boolean }[];   // backup: Reserve
   // Gesetzt: die Domains werden weitergeleitet statt bedient. Dann sind
   // `servers`, `routes` und die Header leer, `tunnel` und `healthcheck` false.
   redirect: { to: string; keepPath: boolean; permanent: boolean } | null;
@@ -287,6 +287,7 @@ type Service = {
     check: boolean;
     backendTls: 'off' | 'insecure' | 'verify' | `ca:${string}`;   // eigen je Regel, siehe unten
     backendVerifyHost: string | null;                              // eigen je Regel, siehe unten
+    rewrite: { from: string; to: string } | null;                  // eigen je Regel, siehe unten
   }[];
   // Das Verteilverfahren. null heißt: keine balance-Zeile, es gilt der
   // defaults-Block der Konfiguration — nicht "roundrobin".
@@ -300,7 +301,14 @@ type Service = {
   botCheck: boolean;           // neue Besucher lösen zuerst eine Aufgabe (docs/schutzregeln.md)
   guardExempt: boolean;        // Fehler dieses Ziels zählen nicht als auffälliges Verhalten
   paused: boolean;             // Besucher sehen die Wartungsseite (503) statt des Ziels
+  compression: boolean;        // HAProxy packt Textantworten
+  rewrite: { from: string; to: string } | null;   // der Anfang des Pfads, den das Ziel bekommt
+  blockedCountries: string[];  // ISO-Codes, 403 an diesem Ziel
+  allowedCountries: string[];  // gesetzt: nur von dort. Nie neben blockedCountries
   healthcheck: boolean;
+  healthcheckPath: string;     // "/", wenn nichts anderes eingestellt ist
+  healthcheckHost: string | null;   // null: domains[0]
+  healthcheckStatus: string;   // "200-499", wenn nichts anderes eingestellt ist
   // Wie HAProxy die Ziele anspricht: HTTP, HTTPS ohne Prüfung des Zertifikats,
   // HTTPS mit Prüfung gegen die CAs des Systems oder gegen eine hinterlegte
   // Zertifizierungsstelle ("ca:intern-root", Namen aus /certificate-authorities).
@@ -319,6 +327,7 @@ type Service = {
   lockedBy: string[];
   extras: string[];            // Zeilen, die dieser Weg nicht abbilden kann
   health: 'up' | 'down' | 'partial' | 'unknown';
+  onReserve: boolean;          // kein gewöhnliches Ziel antwortet, die Reserve ist eingesprungen
 };
 
 // data: {
@@ -360,7 +369,13 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "botCheck": false,                  // optional: neue Besucher lösen zuerst eine Aufgabe
   "guardExempt": false,               // optional: Fehler dieses Ziels sperren niemanden
   "paused": false,                    // optional: Wartungsseite statt des Ziels, nicht bei der Oberfläche von Strix
+  "compression": false,               // optional: Textantworten packen
+  "rewrite": null,                    // optional: { "from": "/app", "to": "/" }
+  "blockedCountries": [],             // optional: Besucher von dort bekommen 403
+  "allowedCountries": [],             // optional, statt blockedCountries: nur Besucher von dort
   "healthcheck": true,
+  "healthcheckPath": "/health",       // optional, sonst "/"
+  "healthcheckStatus": "200-399",     // optional, sonst "200-499"
   "backendTls": "off",                // optional: "insecure", "verify" oder "ca:<name>", wenn das Ziel HTTPS spricht
   "backendVerifyHost": null,          // optional: Name im Zertifikat des Ziels, wenn es nicht die Domain nennt
   "dnsDomains": "auto",               // optional
@@ -458,8 +473,9 @@ Domains, die aus der Liste fallen, verlieren ihren DNS-Eintrag — aber nur, wen
 Strix ihn selbst gesetzt hat.
 
 Bei `surface: true` muss die Domain aus der Adresse von Strix in `domains`
-bleiben (oder von einer Wildcard darin getroffen werden), sonst `409`. Alles
-andere an dem Eintrag lässt sich ändern.
+bleiben (oder von einer Wildcard darin getroffen werden), sonst `409`. Ebenso
+abgelehnt werden dort `rewrite`, eigene Angaben zum Healthcheck und eine
+Länderregel, die den Aufrufer selbst träfe. Alles andere an dem Eintrag lässt sich ändern.
 
 ### `DELETE /services/<id>`
 
@@ -510,17 +526,20 @@ type Stream = {
   scopeSlug: string | null;
   name: string;                // frei gewählt, leer: keiner
   port: number | null;         // null: keine lesbare bind-Zeile, dann editable: false
-  servers: { name: string; target: string; check: boolean; weight: number | null }[];
+  servers: { name: string; target: string; check: boolean; weight: number | null; backup: boolean }[];
   balance: 'roundrobin' | 'leastconn' | 'source' | 'random' | null;
   check: boolean;              // TCP-Verbindungsprobe auf den Zielen
   allowedSources: string[];    // feste Adressen
   portalUsers: string[];       // Konten, deren angemeldete Adressen den Port erreichen
   portalGroups: string[];      // ebenso Benutzergruppen
-  openToAll: boolean;          // weder feste noch angemeldete Adressen: von überall erreichbar
+  blockedCountries: string[];  // wie beim Ziel, zusätzlich zu allowedSources
+  allowedCountries: string[];
+  openToAll: boolean;          // weder Adressen noch erlaubte Länder: von überall erreichbar
   editable: boolean;
   removable: boolean;
   extras: string[];
   health: 'up' | 'down' | 'partial' | 'unknown';
+  onReserve: boolean;          // kein gewöhnliches Ziel antwortet, die Reserve ist eingesprungen
 };
 
 // data: { streams: Stream[]; unreachable: […] }
@@ -538,7 +557,8 @@ POST /streams
   "balance": null,                  // optional; "uri" gibt es hier nicht
   "check": true,
   "allowedSources": ["10.0.0.0/8"], // optional — leer heißt von überall
-  "portalUsers": []                 // optional — dann heißt eine leere Liste oben nicht „von überall“
+  "portalUsers": [],                // optional — dann heißt eine leere Liste oben nicht „von überall“
+  "allowedCountries": ["DE"]        // optional, oder blockedCountries
 }
 → data: { runId: string; serverId: string; streamId: string }
 ```
@@ -721,6 +741,7 @@ type Settings = {
   protection: {                 // null: der Block # Zugriffsschutz ist von Hand geändert
     blockedIps: string[];       // 403 für jeden Dienst
     blockedCountries: string[]; // ISO-Codes, 403 für jeden Dienst
+    allowedCountries: string[]; // gesetzt: nur von dort, nie neben blockedCountries
     rateLimit: { requests: number; period: '10s' | '1m' | '10m' } | null;
   } | null;
   shield: {                     // null: der Block # Schutzregeln ist von Hand geändert
@@ -755,6 +776,7 @@ PATCH { "shield": { "addFreePaths": ["/api/webhook"] } }   // ausnehmen, ebenso 
 
 PATCH { "httpsLines": ["option forwardfor", …] }
 PATCH { "blockedCountries": ["RU", "CN"] }    // die ganze Liste ersetzen
+PATCH { "allowedCountries": ["AT", "CH", "DE"] }   // nur diese zulassen, blockedCountries fällt weg
 PATCH { "blockedIps": ["203.0.113.0/24"] }
 PATCH { "rateLimit": { "requests": 300, "period": "10s" } }
 PATCH { "rateLimit": null }                   // abschalten
@@ -763,9 +785,10 @@ PATCH { "shield": { "lists": ["spamhaus"] } } // die ganze Liste ersetzen
 → data: { runId, serverId, protection }
 ```
 
-Ein Land, das die GeoIP-Tabelle nicht kennt, wird mit `400` abgelehnt. Anders
-als in der Oberfläche prüft die Route nicht, ob der Aufrufer sich selbst
-aussperrt. Was die Sperren in `haproxy.cfg` schreiben, steht in
+Ein Land, das die GeoIP-Tabelle nicht kennt, wird mit `400` abgelehnt. Eine Sperre,
+die den Aufrufer selbst träfe, mit `409`. Solange `allowedCountries` gesetzt ist, meinen
+`addBlockedCountries` und `removeBlockedCountries` diese Liste: sperren nimmt ein Land heraus,
+zulassen nimmt es auf. Was die Sperren in `haproxy.cfg` schreiben, steht in
 `docs/reverse-proxy.md`, „Der Zugriffsschutz".
 
 **`shield` sind die Schutzregeln** ([`schutzregeln.md`](schutzregeln.md)). Auch hier
@@ -895,6 +918,7 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `domains` | Mindestens eine, kleingeschrieben, keine Dubletten. **`domains[0]` ist die Hauptdomain**: nach ihr heißt die PEM-Datei, und sie geht als Host-Header in den Healthcheck. Wildcards werden `*.kunde.example` geschrieben — ein Stern woanders ist ein Tippfehler und wird abgelehnt. |
 | `servers` | Mindestens eins, außer bei einer Weiterleitung. `target` ist `host:port`, Port 1–65535. `name` darf leer sein, dann heißen sie `server1`, `server2`, … Mehr als eins ist Lastverteilung. |
 | `servers[].weight` | Der Anteil eines Ziels im Verhältnis zu den anderen, 0 bis 256. **Fehlt oder `null` heißt: es wird keine `weight`-Angabe geschrieben** und HAProxys Vorgabe gilt (alle gleich) — nicht 1. **`0`** nimmt ein Ziel aus der Verteilung, ohne seine gebundenen Sitzungen abzuwerfen: der Weg, einen Server in Ruhe herauszunehmen. Es gibt sie **nur am Backend des Dienstes**, nicht an den Zielen einer Pfad-Regel: die verteilt nichts, sie trennt. |
+| `servers[].backup` | `true`: eine Reserve. Sie bekommt erst dann etwas, wenn kein anderes Ziel antwortet, bei mehreren die erste, die antwortet. Braucht `healthcheck` (bei einer TCP-Weiterleitung `check`), mindestens ein Ziel ohne `backup` und kein `weight`, sonst `400`. Fehlt das Feld: ein gewöhnliches Ziel. Nicht an den Zielen einer Pfad-Regel. Ob sie eingesprungen ist, sagt `onReserve`. |
 | `balance` | `roundrobin`, `leastconn`, `source`, `uri` oder `random`. `null` schreibt keine `balance`-Zeile und lässt den `defaults`-Block der Konfiguration gelten. Bei einer Weiterleitung wird ein Wert abgelehnt: sie hat keine Ziele. |
 | `sticky` | Sitzungsbindung über einen Cookie, den HAProxy selbst setzt und vor dem Ziel wieder aus der Anfrage nimmt. Nötig für alles, was Sitzungen im Arbeitsspeicher hält statt in einer gemeinsamen Datenbank; ohne das wird ein Besucher bei jeder Anfrage neu angemeldet. Schließt eine Weiterleitung aus. |
 | `redirect` | Statt `servers`: die Domains werden weitergeleitet. `to` ist eine vollständige Adresse mit Schema (`https://example.com`) ohne Leerzeichen, `#` oder Anführungszeichen, `%20` und Ähnliches wörtlich. `keepPath: true` hängt Pfad und Query an (`/preise` → `…/preise`, ein `/` am Ende von `to` fällt dabei weg), `false` schickt alles auf die Zieladresse selbst. `permanent: true` ist 301, sonst 302. **Zusammen mit `servers`, `routes`, Headern oder `tunnel` wird der Rumpf abgelehnt**: alle setzen ein Backend mit Zielen voraus, und auf die Antwort einer Weiterleitung, die HAProxy selbst erzeugt, wirken Header-Regeln nicht. Ein Zertifikat wird trotzdem ausgestellt. |
@@ -916,7 +940,11 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `botCheck` | `true`: jeder neue Besucher löst im Browser zuerst eine Rechenaufgabe (docs/schutzregeln.md). Hält alles ohne JavaScript ab, auch gewollte Apps und Schnittstellen. Fehlt das Feld: aus. Bei einer Weiterleitung fällt es weg. Sind experimentelle Funktionen ausgeschaltet, wird es gespeichert, wirkt aber nicht. |
 | `guardExempt` | `true`: Fehler dieses Ziels (401, 403, 404) zählen nicht als auffälliges Verhalten (`shield.guard`, docs/schutzregeln.md). Für Anwendungen, die im normalen Betrieb oft so antworten. Eine bestehende Sperre gilt auch an diesem Ziel. Fehlt das Feld: aus, die Fehler zählen mit. Bei einer Weiterleitung fällt es weg. |
 | `preset` | Nur noch angenommen, nie gemeldet: `nextcloud` wird zu den beiden Headern der Antwort, `coolify` zu `tunnel: true`, `default` zu nichts. Ein anderer Wert ergibt `400`. |
-| `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
+| `compression` | `true`: HAProxy packt HTML, CSS, JavaScript, JSON, XML und SVG für Besucher, die gzip können. Schon Gepacktes, Bilder, Server-Sent Events und WebSocket bleiben, wie sie sind. Kostet Rechenzeit, und eine Seite, die Geheimnisse neben Eingaben des Besuchers zeigt, sollte es nicht einschalten (BREACH). Fehlt das Feld: aus. |
+| `rewrite`, `routes[].rewrite` | Schreibt den Anfang des Pfads auf dem Weg zum Ziel um. `{ "from": "/app", "to": "/" }` macht aus `/app/x` ein `/x`, `{ "from": "/", "to": "/shop" }` setzt `/shop` davor. Nur ganze Teile: `/apple` bleibt. Sperren, `openPaths`, `deniedPaths` und die Pfade der Regeln meinen weiter den aufgerufenen Pfad. Antworten bleiben unberührt, auch `Location`. Jede Pfad-Regel hat ein eigenes Feld und erbt es **nicht**. `null` oder fehlend: der Pfad bleibt. Buchstaben, Ziffern und `._~@:+=,-`, sonst `400`. |
+| `blockedCountries`, `allowedCountries` | Länder als ISO-Codes (`"DE"`), für dieses Ziel oder diese TCP-Weiterleitung. Entweder Besucher von dort abweisen oder nur sie zulassen. Beide gefüllt: `400`. **Wer beim Ändern nur eine Liste nennt und sie füllt, stellt um.** Private Adressen kommen immer durch, öffentliche ohne bekanntes Land nur bei `blockedCountries`. Gilt zusätzlich zur Sperre: `openPaths` und `bypassIps` heben es nicht auf. `/.well-known/acme-challenge/<Token>` kommt immer durch. |
+| `healthcheckPath`, `healthcheckHost`, `healthcheckStatus` | Was HAProxy fragt und was als gesund gilt. Fehlend oder `null`: `/`, `domains[0]` und `200-499`. Der Pfad ist der, den das Ziel kennt, `rewrite` gilt dafür nicht. `healthcheckHost` ist ein Name oder eine IPv4-Adresse, auf Wunsch mit Port. `healthcheckStatus` sind Codes und Bereiche mit Komma (`200-399,401`). Ohne `healthcheck: true` werden sie nicht gespeichert. |
+| `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist und `healthcheckHost` fehlt** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
 | `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen). |
 | `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Domains ohne Zone nennt der Lauf in einem Schritt, er gilt trotzdem als gelungen. Eine Liste → genau diese, geschnitten mit `domains`. Fehlt zu einer die Zone, endet der Lauf mit `error` und dem Grund, das Ziel entsteht trotzdem. |

@@ -166,7 +166,8 @@ Reihenfolge seiner Prüfungen hält `tests/security/sync-api.test.ts` fest:
 Fehlversuche (20 je Adresse und Stunde, dann `429`), Kopfzeile, Länge (ein
 Paket höchstens 96 MB, eine Frage 16 KB), Einmalwert, erst dann der Rumpf. Wer
 den Schlüssel nicht zeigt, bekommt immer dieselbe Absage (`401`), auch wenn
-hier gar keiner gesetzt ist.
+hier gar keiner gesetzt ist. Regeln nach Land lassen den Endpunkt immer durch
+(`ALWAYS_OPEN`, `lib/haproxy/countries.ts`): der Hauptknoten kann in einem anderen Land stehen.
 
 Zwei Arten von Anfragen: `status` (die Auskunft, `NodeReport`) und `apply`
 (ein Paket).

@@ -906,6 +906,7 @@ bekommt eine eigene Mail.
 | `haproxy_down` | der Container läuft bei zwei Prüfungen in Folge nicht | alle zwei Minuten |
 | `backend_down` | kein Ziel eines Eintrags antwortet, bei zwei Prüfungen in Folge | alle zwei Minuten |
 | `backend_recovered` | ein Eintrag, dessen Ausfall gemeldet wurde, antwortet zweimal in Folge wieder | alle zwei Minuten |
+| `backend_on_reserve` | kein gewöhnliches Ziel eines Eintrags antwortet, die Reserve ist eingesprungen, bei zwei Prüfungen in Folge. Ohne eigene Entwarnung | alle zwei Minuten |
 | `run_failed` | ein Vorgang am Reverse-Proxy endet mit einem Fehler | `lib/haproxy/runner.ts` |
 | `update_available` | die Update-Prüfung findet ein neues Abbild von Strix, einmal je Fassung | `lib/updates/check.ts` |
 | `update_completed`, `update_failed` | Ende eines Update-Laufs, auch beim Abgleich nach dem Start | `lib/updates/apply.ts` |

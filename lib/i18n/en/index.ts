@@ -31,6 +31,7 @@ import { access } from './access';
 import { identity } from './identity';
 import { portal } from './portal';
 import { custom } from './custom';
+import { targetOptions } from './targetOptions';
 
 export type Dictionary = Readonly<Record<string, string>>;
 
@@ -60,6 +61,7 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   identity,
   portal,
   custom,
+  targetOptions,
 };
 
 export const en: Dictionary = Object.freeze(Object.assign({}, ...Object.values(PARTS)));

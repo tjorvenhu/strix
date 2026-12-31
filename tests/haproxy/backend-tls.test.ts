@@ -11,7 +11,6 @@ import {
   serverParams,
   backendCheckSni,
   backendTlsParams,
-  serviceHealth,
   backendVerifyHostFor,
   isValidVerifyHost,
   readVerifyHostInput,
@@ -476,7 +475,7 @@ describe('readServerParams und serverParams', () => {
           const verifyHost = backendVerifyHostFor(tls, host);
           const checkSni = backendCheckSni(check, tls, 'app.example.org', host);
           const written = serverParams({ check, weight: 4, cookie: 's1', tls, verifyHost: host, checkSni });
-          expect(readServerParams(written), written).toEqual({ check, weight: 4, cookie: 's1', tls, verifyHost, checkSni, leftover: [] });
+          expect(readServerParams(written), written).toEqual({ check, weight: 4, cookie: 's1', tls, verifyHost, checkSni, backup: false, leftover: [] });
         }
       }
     }
@@ -658,7 +657,6 @@ describe('die Sicht der API', () => {
   it('liefert den festen Namen immer mit, auch als null: ein PATCH ersetzt die ganze Definition', async () => {
     const { serviceView } = await import('@/lib/haproxy/internal');
     const server = { $id: 'local', name: 'test', host: '127.0.0.1', roleReverseProxy: true };
-    const health = serviceHealth({ id: 'pve', routes: [] }, []);
     const named = serviceView(
       server,
       find(
@@ -670,14 +668,14 @@ describe('die Sicht der API', () => {
         }),
         'pve'
       ),
-      health,
+      [],
       null
     );
     expect(named.backendTls).toBe('ca:intern-root');
     expect(named.backendVerifyHost).toBe('app01.intern.example');
     expect(named.routes[0]).toMatchObject({ backendTls: 'verify', backendVerifyHost: null });
 
-    const plain = serviceView(server, find(addService(CONFIG, INPUT), 'pve'), health, null);
+    const plain = serviceView(server, find(addService(CONFIG, INPUT), 'pve'), [], null);
     expect(plain).toHaveProperty('backendVerifyHost', null);
 
     // Was die API liefert, nimmt sie unverändert wieder an und schreibt dieselbe Datei.

@@ -214,7 +214,7 @@ describe('readGlobalSettingsPatch', () => {
   const CURRENT: GlobalSettings = {
     httpsLines: ['option forwardfor', 'http-request set-header X-Forwarded-Proto https'],
     formerExempt: [],
-    protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['RU'], rateLimit: null },
+    protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['RU'], allowedCountries: [], rateLimit: null },
     shield: DEFAULT_SHIELD,
   };
 
@@ -240,10 +240,10 @@ describe('readGlobalSettingsPatch', () => {
   });
 
   it('sperrt und entsperrt einzelne Adressen und Länder, ohne die übrige Liste zu kennen', () => {
-    const base = { ...CURRENT, protection: { blockedIps: ['198.51.100.7'], blockedCountries: ['RU'], rateLimit: null } };
+    const base = { ...CURRENT, protection: { blockedIps: ['198.51.100.7'], blockedCountries: ['RU'], allowedCountries: [], rateLimit: null } };
     const apply = (body: unknown) => (readGlobalSettingsPatch(body, base) as GlobalSettingsInput).protection;
     expect(apply({ addBlockedIps: ['203.0.113.9', '198.51.100.7'] })?.blockedIps).toEqual(['198.51.100.7', '203.0.113.9']);
-    expect(apply({ removeBlockedIps: ['198.51.100.7'] })).toEqual({ blockedIps: [], blockedCountries: ['RU'], rateLimit: null });
+    expect(apply({ removeBlockedIps: ['198.51.100.7'] })).toEqual({ blockedIps: [], blockedCountries: ['RU'], allowedCountries: [], rateLimit: null });
     expect(apply({ addBlockedCountries: ['cn'] })?.blockedCountries).toEqual(['CN', 'RU']);
     expect(apply({ removeBlockedCountries: ['RU'] })?.blockedCountries).toEqual([]);
     expect(apply({ removeBlockedCountries: ['ru'] })?.blockedCountries).toEqual([]);
@@ -253,6 +253,7 @@ describe('readGlobalSettingsPatch', () => {
     expect(patch({ rateLimit: { requests: 200, period: '1m' } }).protection).toEqual({
       blockedIps: ['198.51.100.0/24'],
       blockedCountries: ['RU'],
+      allowedCountries: [],
       rateLimit: { requests: 200, period: '1m' },
     });
     expect(patch({ blockedCountries: ['cn', 'RU'] }).protection?.blockedCountries).toEqual(['CN', 'RU']);

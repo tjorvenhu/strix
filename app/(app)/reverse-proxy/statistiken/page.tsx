@@ -24,7 +24,7 @@ import { seriesColor } from '@/lib/systems/series';
 import ConnectionsSheet from '@/components/reverse-proxy/ConnectionsSheet';
 import LiveTraffic, { type LiveMetric } from '@/components/reverse-proxy/LiveTraffic';
 import TrafficSheet, { openingAt, type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
-import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
+import { useTargetInfo } from '@/components/reverse-proxy/useTargetNames';
 import type { StatsOverview } from '@/lib/haproxy/stats-overview';
 import type { TrafficOverview } from '@/lib/haproxy/traffic';
 import { timeFilter } from '@/lib/haproxy/access-log';
@@ -190,7 +190,9 @@ function StatsView() {
     [router]
   );
 
-  const nameOf = useTargetNames();
+  const { nameOf, onReserve, reload: reloadTargets } = useTargetInfo();
+  /** Welche Ziele der Hinweis nennt: das gewählte, sonst alle. */
+  const reserves = scope ? onReserve.filter((id) => id === scope) : onReserve;
   /** Mit dem Dienst, zu dem sie gehört: unter einem anderen Titel stünden die Zahlen falsch. */
   const [loaded, setLoaded] = useState<{ scope: string; stats: StatsOverview } | null>(null);
   const stats = loaded?.scope === scope ? loaded.stats : null;
@@ -272,7 +274,10 @@ function StatsView() {
 
   // Kein eigener Takt: `LiveTraffic` meldet die neue Runde des Sammlers, und
   // genau dann gibt es einen neuen Punkt.
-  const onRound = useCallback(() => void loadStats(), [loadStats]);
+  const onRound = useCallback(() => {
+    void loadStats();
+    void reloadTargets();
+  }, [loadStats, reloadTargets]);
 
   /** Eigener Zustand für den Knopf, damit die Liste stehen bleibt statt hinter
    *  einem Platzhalter zu verschwinden — siehe docs/oberflaeche.md. */
@@ -438,6 +443,16 @@ function StatsView() {
 
 
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
+
+      {reserves.length > 0 && (
+        <div className="alert alert-warning sys-block">
+          <span>
+            {t('Läuft auf Reserve: {targets}. Kein gewöhnliches Ziel antwortet, die Zahlen kommen gerade von der Reserve.', {
+              targets: reserves.map(nameOf).join(', '),
+            })}
+          </span>
+        </div>
+      )}
 
       {/* Neu eingehängt je Dienst: sonst meldete der Wechsel eine „neue Runde". */}
       <LiveTraffic key={scope} scope={scope || undefined} onOpen={openMetric} onRound={onRound} />

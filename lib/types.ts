@@ -495,6 +495,7 @@ export const NOTIFICATION_EVENT_TYPES = [
   'backend_ca_expiring',
   'backend_down',
   'backend_recovered',
+  'backend_on_reserve',
   'haproxy_down',
   'run_failed',
   'update_available',

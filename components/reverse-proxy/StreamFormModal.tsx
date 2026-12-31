@@ -32,6 +32,9 @@ import { firstSelectable, type ProxyRow } from './types';
 import GroupPick from './GroupPick';
 import PortalAddresses from './PortalAddresses';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
+import CountryRulePick, { useCountryContext } from './CountryRulePick';
+import { countryDraft, countryRule } from './countryDraft';
+import ReserveFields, { splitReserves, type ReserveRow } from './ReserveFields';
 import { msg, msgid } from '@/lib/i18n';
 import { Overlay } from '@/ui/tool/Overlay';
 
@@ -155,15 +158,19 @@ export default function StreamFormModal({
   const serverId = edit?.proxy.$id ?? usable[0]?.$id ?? '';
   const [name, setName] = useState(edit?.stream.name ?? '');
   const [port, setPort] = useState(edit?.stream.port ? String(edit.stream.port) : '');
+  const { regular, reserves: knownReserves } = splitReserves(source?.servers ?? []);
   const [servers, setServers] = useState<ServerRow[]>(
-    source && source.servers.length > 0
-      ? source.servers.map((s) => ({
+    regular.length > 0
+      ? regular.map((s) => ({
           name: s.name,
           target: s.target,
           weight: s.weight === null ? '' : String(s.weight),
         }))
       : [{ ...EMPTY_SERVER }]
   );
+  const [reserves, setReserves] = useState<ReserveRow[]>(knownReserves.map(({ name: known, target }) => ({ name: known, target })));
+  const [countries, setCountries] = useState(countryDraft(source));
+  const countryChoice = useCountryContext(countries.mode !== 'all');
   const [balance, setBalance] = useState<StreamBalance | null>(source?.balance ?? null);
   /** Vorbelegt an: eine Verbindungsprobe ist bei TCP das Einzige, was sich
    *  überhaupt prüfen lässt, und ohne sie weiß HAProxy von einem toten Ziel
@@ -204,6 +211,7 @@ export default function StreamFormModal({
         // `weight`-Angabe in einer Zeile, in der sie nichts bedeutet.
         weight: balancing ? readWeight(s.weight) : null,
       }))
+      .concat(reserves.map((row) => ({ name: row.name, target: row.target.trim(), weight: null, backup: true })))
       .filter((s) => s.target),
     balance: balancing ? balance : null,
     check,
@@ -211,6 +219,7 @@ export default function StreamFormModal({
     // vorher auf „hinzufügen" zu drücken. Sie ist keine Adresse.
     allowedSources: allowedSources.map((s) => s.trim()).filter(Boolean),
     portal,
+    ...countryRule(countries),
   };
   // Dieselbe Funktion, die die Route aufruft. Eingeschaltet und niemand gewählt sagt der Dialog selbst.
   const inputError =
@@ -544,6 +553,17 @@ export default function StreamFormModal({
               </div>
 
               <div className="form-col">
+                {tab === 'zugriff' && (
+                  <CountryRulePick
+                    value={countries}
+                    onChange={setCountries}
+                    context={countryChoice.context}
+                    failed={countryChoice.failed}
+                    onRetry={countryChoice.retry}
+                    text={t(countries.mode === 'allow' ? 'Verbindungen aus anderen Ländern werden abgewiesen.' : 'Verbindungen aus diesen Ländern werden abgewiesen.')}
+                    note={input.allowedSources.length > 0 ? t('Gilt zusätzlich zur Liste der Adressen.') : undefined}
+                  />
+                )}
                 {/* ── Wohin ── */}
                 {tab === 'ziel' && (
 <section className="form-section">
@@ -638,6 +658,23 @@ export default function StreamFormModal({
                       )}
                     </span>
                   )}
+
+                  <ReserveFields
+                    value={reserves}
+                    onChange={setReserves}
+                    field={(target, onTarget, label) => (
+                      <input
+                        className="form-input"
+                        value={target}
+                        onChange={(e) => onTarget(e.target.value)}
+                        placeholder="10.10.0.51:5432"
+                        aria-label={label}
+                        autoComplete="off"
+                      />
+                    )}
+                    checked={check}
+                    onCheck={() => setCheck(true)}
+                  />
 
                   <div className="form-subsection">
                     {balancing && (

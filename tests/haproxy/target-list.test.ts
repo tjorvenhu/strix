@@ -1,3 +1,4 @@
+import { NO_COUNTRIES } from '@/lib/haproxy/countries';
 import { describe, expect, it } from 'vitest';
 import {
   countTargets, matchesQuery, matchesState, nextOrder, sortTargets, targetRows, targetSections,
@@ -22,6 +23,7 @@ const service = (id: string, extra: object = {}) => ({
   lockedBy: [],
   botCheck: false,
   paused: false,
+  ...NO_COUNTRIES,
   ...extra,
 });
 
@@ -40,7 +42,7 @@ function proxy(extra: object = {}): ProxyRow {
       service('neu'),
       service('fremd', { scope: null }),
     ],
-    streams: [{ id: 'tcp_22', name: '', scope: 'PUBLIC', port: 22, servers: [{ target: 'git:22' }], allowedSources: ['192.0.2.1'] }],
+    streams: [{ id: 'tcp_22', name: '', scope: 'PUBLIC', port: 22, servers: [{ target: 'git:22' }], allowedSources: ['192.0.2.1'], ...NO_COUNTRIES }],
     surface: { serviceId: 'strix', scope: 'STRIX' },
     health: { blog: 'up', app: 'up', kaputt: 'down', halb: 'partial', pause: 'down', alt: 'down', tcp_22: 'up' },
     botCheck: 'targets',

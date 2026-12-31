@@ -36,7 +36,7 @@ vi.mock('@/lib/ssh', () => ({
 const { refreshBlocklists, refreshGeoBlockFiles } = await import('@/lib/haproxy/provision');
 const SERVER = { $id: 'local', name: 'test' } as never;
 const BASE = addScope(renderBaseConfig({ ipv6: false, errorStatuses: [] }), 'STANDARD');
-const protection = { blockedIps: [], blockedCountries: ['CN'], rateLimit: null };
+const protection = { blockedIps: [], blockedCountries: ['CN'], allowedCountries: [], rateLimit: null };
 
 beforeEach(() => {
   Object.assign(machine, { config: applyGlobalSettings(BASE, { httpsLines: [], protection }), check: 0, reload: 0, reloads: 0, fetched: true });

@@ -45,6 +45,7 @@ export default function TargetCards({ sections, actions }: { sections: TargetSec
           key={id}
           {...shared}
           stream={stream}
+          onReserve={rest.onReserve}
           onEdit={() => actions.editStream(proxy, stream)}
           onDuplicate={() => actions.duplicateStream(stream)}
           onDelete={() => actions.removeStream(proxy, stream)}

@@ -10,14 +10,15 @@ import { parseLogLine, type RequestEntry } from '@/lib/haproxy/log-view';
 /** Warum HAProxy eine Anfrage abwies, aus der Logzeile und den Einstellungen. Die Zeilen sind die eines echten HAProxy. */
 
 const CONTEXT: RejectionContext = {
-  protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['XK'], rateLimit: null },
+  protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['XK'], allowedCountries: [], rateLimit: null },
   adminOnly: true,
   bot: true,
   probesLogged: false,
   lists: false,
   passwordTargets: new Set(['geheim']),
   deniedPath: (entry) => entry.path === '/intern',
-  countryOf: (ip) => (ip === '192.0.2.9' ? 'XK' : 'DE'),
+  countryOf: (ip) => (ip === '192.0.2.9' ? 'XK' : ip === '203.0.113.99' ? null : 'DE'),
+  countryRules: new Map([['nur_at', { blockedCountries: [], allowedCountries: ['AT'] }]]),
 };
 
 function line(options: { ip?: string; status: number; end: string; target?: string; mark?: string; path?: string }): RequestEntry {
@@ -45,6 +46,10 @@ describe('Der Grund', () => {
     expect(kind({ status: 403, end: 'PR--', mark: '{sperre}' })).toBe('ban');
     expect(kind({ status: 403, end: 'PR--', ip: '198.51.100.7' })).toBe('blocked-ip');
     expect(kind({ status: 403, end: 'PR--', ip: '192.0.2.9' })).toBe('blocked-country');
+    expect(kind({ status: 403, end: 'PR--', target: 'nur_at/<NOSRV>' })).toBe('target-country');
+    const onlyDe = { ...CONTEXT, protection: { ...CONTEXT.protection!, blockedCountries: [], allowedCountries: ['DE'] } };
+    expect(rejectionOf(line({ status: 403, end: 'PR--', ip: '203.0.113.99' }), onlyDe)).toEqual({ kind: 'blocked-country', match: null });
+    expect(kind({ status: 403, end: 'PR--' }, onlyDe)).toBe('admin-only');
     expect(kind({ status: 403, end: 'PR--', path: '/intern' })).toBe('denied-path');
     expect(kind({ status: 403, end: 'PR--' })).toBe('admin-only');
     expect(kind({ status: 403, end: 'PR--' }, { ...CONTEXT, adminOnly: false })).toBe('proxy');

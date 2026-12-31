@@ -150,6 +150,19 @@ const SAMPLES: { event: NotificationEvent; subject: string; text: string[]; path
     text: ['intern-root', 'in 12 Tagen', 'benutzt von kunde_shop, intern_wiki', 'proxy01', 'Was zu tun ist', '503'],
     path: '/reverse-proxy/zertifikate?bereich=zertifizierungsstellen',
   },
+  {
+    event: {
+      type: 'backend_on_reserve',
+      kind: 'service',
+      id: 'kunde_shop',
+      addresses: ['shop.example.org'],
+      targets: ['10.0.0.5:8080'],
+      since: '2026-11-24T11:56:00.000Z',
+    },
+    subject: 'shop.example.org: läuft auf der Reserve',
+    text: ['kunde_shop', '10.0.0.5:8080', 'Alles geht jetzt an die Reserve', 'proxy01', 'Was zu tun ist'],
+    path: '/reverse-proxy',
+  },
 ];
 
 describe('notificationMail', () => {

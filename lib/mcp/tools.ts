@@ -198,6 +198,43 @@ const serverEntry = z.object({
       'Share relative to the other servers, 0 to 256. Omit or null: no weight line, HAProxy default applies (NOT 1). ' +
         '0 drains a server without dropping its sticky sessions.'
     ),
+  backup: z
+    .boolean()
+    .optional()
+    .describe(
+      'true: reserve server, used only while no other server answers (with several, the first that answers). ' +
+        'Needs healthcheck (targets) or check (TCP forwards), at least one server without backup, and no weight. Default false.'
+    ),
+});
+
+const rewrite = z
+  .object({
+    from: z.string().describe('Path prefix the visitor calls, e.g. "/app". "/" means every path.'),
+    to: z.string().describe('Prefix the upstream gets instead, e.g. "/shop". "/" removes the prefix.'),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    'Rewrites the start of the path on the way to the upstream: {"from":"/app","to":"/"} turns /app/x into /x and /app into /. ' +
+      'Matches whole path segments only (/apple stays). Locks, open and denied paths and path rules still see the path the visitor called. ' +
+      'Responses are not changed: redirects, cookies and links created by the app keep the path it knows. Omit or null: no rewriting.'
+  );
+
+/** Die beiden Listen, am Ziel, an einer Weiterleitung und für alle dieselben. */
+const countryFields = (scope: string) => ({
+  blockedCountries: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe(`Countries whose visitors are rejected ${scope}, ISO 3166 alpha-2 codes like ["RU", "CN"]. Replaces the list. Addresses without a known country pass.`),
+  allowedCountries: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe(
+      `Only visitors from these countries get through ${scope}. Not together with blockedCountries: sending one non-empty list replaces the other. ` +
+        'Private addresses (LAN, VPN) always pass, public addresses without a known country do not. [] turns it off.'
+    ),
 });
 
 /** Dieselbe Allow-Liste wie `validateCreateInput`; das Schema sagt es nur früher. */
@@ -233,8 +270,8 @@ const routeEntry = z.object({
     .array(z.string())
     .describe('Path prefixes starting with "/", no spaces, each path only once across all rules, e.g. ["/terminal"].'),
   servers: z
-    .array(serverEntry.omit({ weight: true }))
-    .describe('Upstreams for these paths. No weight: a path rule separates traffic, it does not balance it.'),
+    .array(serverEntry.omit({ weight: true, backup: true }))
+    .describe('Upstreams for these paths. No weight and no reserve: a path rule separates traffic, it does not balance it.'),
   check: z
     .boolean()
     .optional()
@@ -245,6 +282,7 @@ const routeEntry = z.object({
   backendVerifyHost: backendVerifyHost.describe(
     'Own setting per rule, not inherited from the target (see backendVerifyHost of the target).'
   ),
+  rewrite: rewrite.describe('Own setting per rule, not inherited from the target (see rewrite of the target), e.g. {"from":"/terminal","to":"/"}.'),
 });
 
 const headerRule = z.object({
@@ -419,7 +457,31 @@ const serviceFields = {
   healthcheck: z
     .boolean()
     .optional()
-    .describe('HTTP health check against domains[0]. Default false. Ignored when domains[0] is a wildcard or redirect is set.'),
+    .describe('HTTP health check against domains[0]. Default false. Ignored when redirect is set, or when domains[0] is a wildcard and healthcheckHost is missing.'),
+  healthcheckPath: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Path the health check calls, as the upstream knows it (rewrite does not apply), e.g. "/health". Default "/".'),
+  healthcheckHost: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Host header of the health check, e.g. "app.example.com" or "localhost:8080". Omit or null: domains[0]. Required for a check when domains[0] is a wildcard.'),
+  healthcheckStatus: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Status codes that count as healthy, codes and ranges with commas, e.g. "200-399,401". Default "200-499": only 5xx or no answer takes the server out.'),
+  compression: z
+    .boolean()
+    .optional()
+    .describe(
+      'HAProxy compresses text responses (HTML, CSS, JavaScript, JSON, SVG) for browsers that accept gzip. Responses that are already compressed, images, server-sent events and WebSocket stay untouched. ' +
+        'Costs CPU, and should stay off where a page shows secrets next to visitor input (BREACH). Default false. Ignored with redirect.'
+    ),
+  rewrite,
+  ...countryFields('at this target, in addition to any lock (openPaths and bypassIps do not lift it)'),
   backendTls,
   backendVerifyHost,
   dnsDomains: z
@@ -464,6 +526,7 @@ const streamFields = {
         'EMPTY, OR OMITTED ON CREATE, MEANS: REACHABLE FROM EVERYWHERE, unless portalUsers or portalGroups is set.'
     ),
   ...portalFields,
+  ...countryFields('at this port, in addition to allowedSources'),
 };
 
 /** Dieselben Felder beim Ändern: keines ist Pflicht, was fehlt, bleibt (`lib/haproxy/patch.ts`). */
@@ -541,7 +604,8 @@ export const TOOLS: ToolDefinition[] = [
       'Lists the reverse proxy targets (HTTP services: domains -> upstream servers). ' +
       'Filter by scope or by exact domain (no substring match: "example.com" does not match "app.example.com"). ' +
       'Always check "unreachable" before concluding from an empty list: it means the configuration could not be read. ' +
-      'Each target carries editable/removable/surface flags and health (up, down, partial, unknown).',
+      'Each target carries editable/removable/surface flags and health (up, down, partial, unknown). ' +
+      'onReserve=true: no regular server answers and a backup server has taken over.',
     input: {
       scope: z.string().optional().describe('Only targets in this scope, e.g. "KUNDEN".'),
       domain: z.string().optional().describe('Only targets serving exactly this domain, e.g. "shop.example.com".'),
@@ -619,7 +683,8 @@ export const TOOLS: ToolDefinition[] = [
       'problems name the field (area) and the entry (line, from 0) HAProxy rejects, other is anything it rejects elsewhere, ' +
       'warnings say what could get around a lock, diff is the change to haproxy.cfg (null while something is wrong).',
     input: { id: z.string().optional().describe('Target ID to preview a change. Omit it for a new target.'), ...servicePatch },
-    annotations: { ...READ_ONLY },
+    // Ändert nichts und ist trotzdem kein Lesen: was HAProxy beanstandet, kann Zeilen fremder Dateien nennen.
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: async ({ id, ...rest }, ctx) => {
       const { problems, warnings, ...preview } = await previewServiceRun(id ?? null, rest, false);
       return { ...preview, problems: problems.map((entry) => ({ ...entry, text: ctx.t(entry.text) })), warnings: warnings.map((entry) => ctx.t(entry)) };
@@ -835,7 +900,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Returns what belongs to HAProxy as a whole: the global HTTPS lines (e.g. HSTS), the access protection and the shield. ' +
       'Who may reach a locked target is set on the target (allowedIps of get_service). ' +
-      'protection holds blocked IPs/networks, blocked countries (ISO codes) and the rate limit per address; null means the block was edited by hand and is read-only. ' +
+      'protection holds blocked IPs/networks, blocked or exclusively allowed countries (ISO codes) and the rate limit per address; null means the block was edited by hand and is read-only. ' +
       'shield holds the built-in rules (attack patterns, suspicious behaviour, public blocklists, bot check).',
     input: {},
     annotations: READ_ONLY,
@@ -848,7 +913,8 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Partial update of the global settings: only the fields you send change. ' +
 
-      'blockedIps, blockedCountries and rateLimit set the access protection for every service, without exceptions. ' +
+      'blockedIps, blockedCountries, allowedCountries and rateLimit set the access protection for every service, without exceptions. ' +
+      'Certificate validation under /.well-known/acme-challenge/ always passes the country rules. ' +
       'Side effects: rewrites haproxy.cfg and reloads HAProxy. Returns { runId }; poll get_run. Example: {"addBlockedIps":["203.0.113.7"]}.',
     input: {
 
@@ -859,12 +925,15 @@ export const TOOLS: ToolDefinition[] = [
       blockedIps: z.array(z.string()).optional().describe('Replace the list of blocked IPs or CIDR ranges (403 for every service).'),
       addBlockedIps: z.array(z.string()).optional().describe('Block these IPs or CIDR ranges in addition.'),
       removeBlockedIps: z.array(z.string()).optional().describe('Unblock these entries of blockedIps.'),
-      addBlockedCountries: z.array(z.string()).optional().describe('Block these countries in addition.'),
-      removeBlockedCountries: z.array(z.string()).optional().describe('Unblock these countries.'),
-      blockedCountries: z
+      addBlockedCountries: z
         .array(z.string())
         .optional()
-        .describe('Replace the blocked countries, ISO 3166 alpha-2 codes like ["RU", "CN"]. Needs the GeoIP table.'),
+        .describe('Block these countries in addition. While allowedCountries is set: take them off that list.'),
+      removeBlockedCountries: z
+        .array(z.string())
+        .optional()
+        .describe('Unblock these countries. While allowedCountries is set: add them to that list.'),
+      ...countryFields('at every service'),
       rateLimit: z
         .object({
           requests: z.number().int().describe('More requests than this per period and address get 429 (10 to 100000).'),

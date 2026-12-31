@@ -142,6 +142,7 @@ scrape_configs:
 | `strix_container_running{container}`, `strix_container_restarts{container}`, `strix_container_start_time_seconds{container}` | der Container von HAProxy (`haproxy`) |
 | `strix_targets{kind}`, `strix_targets_checked`, `strix_targets_unhealthy{state}` | Ziele (`service`) und TCP-Weiterleitungen (`stream`), davon `down` und `partial` |
 | `strix_target_unhealthy{target,kind,state}` | je Ziel ohne oder mit einem Teil der Backends, sonst keine Zeile |
+| `strix_target_on_reserve{target,kind}` | je Ziel, das gerade auf seiner Reserve läuft, sonst keine Zeile |
 | `strix_certificates`, `strix_certificates_due` | Zertifikate, davon fällig |
 | `strix_certificate_expiry_timestamp_seconds{domain,source}` | Ablauf je Zertifikat, `source` ist `acme` oder `uploaded` |
 | `strix_certificate_renewal_ok` | Ergebnis des letzten täglichen Laufs |

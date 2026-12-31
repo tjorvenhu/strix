@@ -45,6 +45,7 @@ export const SEVERITIES: Record<NotificationEventType, ChannelSeverity> = {
   backend_ca_expiring: 'warning',
   backend_down: 'danger',
   backend_recovered: 'success',
+  backend_on_reserve: 'warning',
   haproxy_down: 'danger',
   run_failed: 'danger',
   update_available: 'info',
@@ -117,6 +118,8 @@ function content(event: NotificationEvent, { t }: Translator): { text: string; t
         text: t('{up} von {total} Zielen antworten.', { up: event.up, total: event.total }),
         target: list(event.addresses, t) ?? event.id,
       };
+    case 'backend_on_reserve':
+      return { text: t('Kein gewöhnliches Ziel antwortet. Fällt auch die Reserve aus, steht der Eintrag.'), target: list(event.addresses, t) ?? event.id };
     case 'haproxy_down':
       return { text: t('Über diesen Server ist keine Domain und keine Weiterleitung erreichbar.'), target: event.container };
     case 'run_failed':

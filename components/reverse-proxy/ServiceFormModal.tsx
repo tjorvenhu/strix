@@ -45,7 +45,8 @@ import {
   type CreateServiceInput,
 } from '@/lib/haproxy/config';
 import { readDuration } from '@/lib/haproxy/base-settings';
-import { refuseSurfaceLockout, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
+import { readHealthcheckInput } from '@/lib/haproxy/healthcheck';
+import { refuseSurfaceLockout, refuseSurfaceOptions, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
 import { hasCustomLines, sameCustomLines, toLines, type CustomArea } from '@/lib/haproxy/custom-lines';
 import type { LineDiff } from '@/lib/haproxy/line-diff';
 import { hasSubjects } from '@/lib/haproxy/subjects';
@@ -59,6 +60,11 @@ import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import GroupPick from './GroupPick';
 import LockExceptionsSection from './LockExceptionsSection';
 import PortalAddresses from './PortalAddresses';
+import CountryRulePick, { useCountryContext } from './CountryRulePick';
+import { countryDraft, countryRule } from './countryDraft';
+import HealthcheckFields, { healthcheckOptions, type HealthcheckDraft } from './HealthcheckFields';
+import ReserveFields, { splitReserves, type ReserveRow } from './ReserveFields';
+import { rewriteDraft, rewriteOf } from './RewriteFields';
 import FormHint from '@/components/FormHint';
 import CustomLinesSection, { type CustomProblemRow } from './CustomLinesSection';
 import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
@@ -121,6 +127,15 @@ const KIND_TITLES: Record<ServiceKind, { create: string; edit: string }> = {
 
 /** Wer die Domains aufrufen darf. */
 type Access = 'open' | 'users' | 'ip' | 'password';
+
+/** Eine Adresse mit Schema davor. */
+const SCHEME = /^(https?):\/\/([^/]*)/i;
+
+/** Der Healthcheck eines Eintrags für das Formular. Was üblich ist, bleibt ein Platzhalter. */
+function healthcheckDraft(service: HaproxyService): Partial<HealthcheckDraft> {
+  const { healthcheckPath = '', healthcheckHost, healthcheckStatus = '' } = readHealthcheckInput({ ...service }, service.domains[0]);
+  return { path: healthcheckPath, host: healthcheckHost ?? '', status: healthcheckStatus };
+}
 
 type FormTab = 'domains' | 'ziel' | 'schutz' | 'erweitert';
 
@@ -276,9 +291,10 @@ export default function ServiceFormModal({
   /** Die angebundenen DNS-Zonen, als Vorschläge in den Domainfeldern. */
   const zoneNames = useZoneNames();
   const targetSuggestions = useTargetSuggestions();
+  const { regular, reserves: knownReserves } = splitReserves(source?.servers ?? []);
   const [backends, setBackends] = useState<ServerRow[]>(
-    source && source.servers.length > 0
-      ? source.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight === null ? '' : String(s.weight) }))
+    regular.length > 0
+      ? regular.map((s) => ({ name: s.name, target: s.target, weight: s.weight === null ? '' : String(s.weight) }))
       : // Eine Lastverteilung startet mit zwei Zeilen. Sie ist die einzige der
         // Arten, bei der eine einzelne keinen Sinn ergibt, und eine Zeile plus
         // ein Knopf ist eine Aufforderung, die das Formular selbst erfüllen kann.
@@ -286,6 +302,8 @@ export default function ServiceFormModal({
         ? [{ ...EMPTY_SERVER }, { ...EMPTY_SERVER }]
         : [{ ...EMPTY_SERVER }]
   );
+  /** Springen ein, wenn keins der Ziele darüber antwortet. */
+  const [reserves, setReserves] = useState<ReserveRow[]>(knownReserves.map(({ name, target }) => ({ name, target })));
   /** Verfahren, Gewichtung und Bindung bedeuten erst ab dem zweiten Ziel etwas. */
   const spreading = balancing && backends.length > 1;
   const [redirectTo, setRedirectTo] = useState(source?.redirect?.to ?? '');
@@ -307,6 +325,7 @@ export default function ServiceFormModal({
       check: route.check,
       backendTls: route.backendTls,
       backendVerifyHost: route.backendVerifyHost ?? '',
+      rewrite: rewriteDraft(route.rewrite),
     })) ?? []
   );
   /**
@@ -338,7 +357,18 @@ export default function ServiceFormModal({
   const [tunnel, setTunnel] = useState(source?.tunnel ?? false);
   const [botCheck, setBotCheck] = useState(source?.botCheck ?? false);
   const [guardExempt, setGuardExempt] = useState(source?.guardExempt ?? false);
-  const [healthcheck, setHealthcheck] = useState(source?.healthcheck ?? true);
+  const [healthcheck, setHealthcheck] = useState<HealthcheckDraft>({
+    on: source?.healthcheck ?? true,
+    // Was üblich ist, steht als Platzhalter da und nicht als Eingabe.
+    path: '',
+    host: '',
+    status: '',
+    ...(source?.healthcheck ? healthcheckDraft(source) : {}),
+  });
+  const [compression, setCompression] = useState(source?.compression ?? false);
+  const [rewrite, setRewrite] = useState(rewriteDraft(source?.rewrite));
+  const [countries, setCountries] = useState(countryDraft(source));
+  const countryChoice = useCountryContext(countries.mode !== 'all');
   /** Wie HAProxy mit den Zielen spricht. Beim Bearbeiten aus der Datei gelesen
    *  (`readServerParams`), sonst HTTP. */
   const [backendTls, setBackendTls] = useState<BackendTls>(source?.backendTls ?? 'off');
@@ -516,6 +546,7 @@ export default function ServiceFormModal({
   const lockingByIp = access === 'ip' && effectiveLocked.length > 0;
 
   const names = routeNames(routes);
+  const checkOptions = healthcheckOptions(healthcheck, domainList[0]);
   const input: CreateServiceInput = {
     scope,
     // Leer heißt beim Anlegen: der Server vergibt sie.
@@ -527,6 +558,7 @@ export default function ServiceFormModal({
           // Die Gewichtung gibt es nur in der Lastverteilung; ohne sie steht in
           // der Zeile keine `weight`-Angabe.
           .map((row) => (spreading ? toServerInput(row) : { ...toServerInput(row), weight: null }))
+          .concat(reserves.map((row) => ({ name: row.name, target: row.target.trim(), weight: null, backup: true })))
           .filter((b) => b.target),
     redirect: redirecting
       ? { to: redirectTo.trim(), keepPath: redirectKeepPath, permanent: redirectPermanent }
@@ -543,6 +575,7 @@ export default function ServiceFormModal({
           backendTls: route.backendTls,
           // Nur, wo geprüft wird, und nur, wenn einer dasteht: sonst fehlt das Feld.
           ...readVerifyHostInput(route.backendVerifyHost, route.backendTls),
+          rewrite: rewriteOf(route.rewrite),
         })),
     balance: spreading ? balance : null,
     sticky: spreading && sticky,
@@ -568,8 +601,12 @@ export default function ServiceFormModal({
     // so vor, wie er ihn gesetzt hat, statt ihn erneut umlegen zu müssen.
     healthcheck:
       !redirecting &&
-      healthcheck &&
-      healthcheckPossible(domainList),
+      healthcheck.on &&
+      healthcheckPossible(domainList, checkOptions.healthcheckHost),
+    ...(redirecting ? {} : checkOptions),
+    compression: !redirecting && compression,
+    rewrite: redirecting ? null : rewriteOf(rewrite),
+    ...countryRule(countries),
     // Das Weiterleitungs-Formular zeigt die Frage nicht, also schickt es HTTP.
     backendTls: redirecting ? 'off' : backendTls,
     ...readVerifyHostInput(backendVerifyHost, redirecting ? 'off' : backendTls),
@@ -586,8 +623,8 @@ export default function ServiceFormModal({
   const tabCounts: Record<FormTab, number> = {
     domains: 0,
     ziel: 0,
-    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0),
-    erweitert: input.routes.length + addonCount + (hasCustomLines(input.custom) ? 1 : 0),
+    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0) + (countries.codes.length > 0 ? 1 : 0),
+    erweitert: input.routes.length + addonCount + (input.rewrite ? 1 : 0) + (input.compression ? 1 : 0) + (hasCustomLines(input.custom) ? 1 : 0),
   };
 
   /* Das Ziel, über das die Adresse von Strix läuft, behält deren Domain
@@ -598,6 +635,7 @@ export default function ServiceFormModal({
     edit && edit.proxy.surface?.serviceId === edit.service.id ? edit.proxy.surface : null;
   const surfaceError = surface
     ? (refuseSurfaceUpdate(surface, surface.serviceId, input.domains, input.paused) ??
+      refuseSurfaceOptions(surface, surface.serviceId, input) ??
       refuseSurfaceLockout(surface, surface.serviceId, input, clientIp))
     : null;
 
@@ -605,7 +643,6 @@ export default function ServiceFormModal({
    *  Funktion, nach der die Route sich richtet — damit der Hinweis im Dialog
    *  nicht etwas anderes ankündigt, als danach passiert. */
   const certNeeded = edit ? certificateChanged(edit.service.domains, input.domains) : false;
-  const healthcheckAllowed = healthcheckPossible(input.domains);
   const selectedProxy = proxies.find((p) => p.$id === serverId) ?? null;
   const setup = useDomainSetup({
     domains: input.domains,
@@ -802,7 +839,7 @@ export default function ServiceFormModal({
 
   /** Eine eingefügte Adresse mit Schema sagt gleich, was das Ziel spricht. */
   function setTarget(index: number, value: string) {
-    const url = /^(https?):\/\/([^/]*)/i.exec(value.trim());
+    const url = SCHEME.exec(value.trim());
     if (url) setBackendTls(url[1].toLowerCase() === 'https' ? (backendTls === 'off' ? 'insecure' : backendTls) : 'off');
     setBackends(backends.map((b, i) => (i === index ? { ...b, target: url ? url[2] : value } : b)));
   }
@@ -1197,7 +1234,7 @@ export default function ServiceFormModal({
                         onClick={() => onSwitchKind('balance')}
                       >
                         <Scale size={14} />
-                        {t('Zweites Ziel: auf Lastverteilung umstellen')}
+                        {t('Auf mehrere Ziele verteilen')}
                       </button>
                       <InfoHint
                         text={t('Öffnet dasselbe Ziel im Lastverteilungs-Formular, mit Verfahren, Gewichtung und Sitzungsbindung.')}
@@ -1215,6 +1252,21 @@ export default function ServiceFormModal({
                     )}
                   </span>
                 )}
+
+                <ReserveFields
+                  value={reserves}
+                  onChange={setReserves}
+                  field={(target, onTarget, label) => (
+                    <TargetInput
+                      value={target}
+                      onChange={(next) => onTarget(SCHEME.exec(next.trim())?.[2] ?? next)}
+                      suggestions={targetSuggestions}
+                      ariaLabel={label}
+                    />
+                  )}
+                  checked={input.healthcheck}
+                  onCheck={healthcheckPossible(domainList, checkOptions.healthcheckHost) ? () => setHealthcheck({ ...healthcheck, on: true }) : null}
+                />
 
                 <div className="form-subsection">
                   <BackendTlsPick
@@ -1290,55 +1342,14 @@ export default function ServiceFormModal({
                 </div>
                 )}
 
-                <div className="form-subsection">
-                  <div className="form-subsection-head">
-                    <div>
-                      <div className="form-section-title">{t('Healthcheck')}</div>
-                      <div className="form-section-sub">
-                        {t('HAProxy prüft die Ziele und nimmt ein totes aus dem Betrieb.')}
-                      </div>
-                    </div>
-                    {/* `label` und nicht `span`: das eigentliche Kästchen ist
-                        unsichtbar, und nur ein Label reicht den Klick auf den
-                        Slider weiter. */}
-                    <label className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={input.healthcheck}
-                        onChange={(e) => setHealthcheck(e.target.checked)}
-                        disabled={!healthcheckAllowed}
-                        aria-label={t('Healthcheck')}
-                      />
-                      <span className="toggle-slider" />
-                    </label>
-                  </div>
-                  {/* Was der Check tut, steht fest — deshalb hier als Auskunft
-                      und nicht als drei Felder, die man ohnehin nicht ändern
-                      kann. */}
-                  {!healthcheckAllowed ? (
-                    <div className="form-note">
-                      <Info size={14} />
-                      <span>
-                        {rich(
-                          'Aus, weil die Hauptdomain eine Wildcard ist: der Check schickt sie als Host-Header, und {domain} ist kein Hostname. Das Ziel antwortete mit 404, und HAProxy nähme es aus dem Betrieb. Mit einer echten Domain an erster Stelle geht der Schalter wieder.',
-                          { domain: <code>{domains[0]?.trim()}</code> }
-                        )}
-                      </span>
-                    </div>
-                  ) : (
-                    healthcheck && (
-                      <div className="form-note">
-                        <Info size={14} />
-                        <span>
-                          {rich(
-                            'GET auf {path} mit dem Host-Header {host}. Antwortet ein Ziel mit einem Serverfehler (5xx) oder gar nicht, nimmt HAProxy es aus dem Betrieb.',
-                            { path: <code>/</code>, host: <code>{domains[0]?.trim() || t('Hauptdomain')}</code> }
-                          )}
-                        </span>
-                      </div>
-                    )
-                  )}
-                </div>
+                <HealthcheckFields
+                  value={healthcheck}
+                  onChange={setHealthcheck}
+                  mainDomain={domainList[0] ?? ''}
+                  active={input.healthcheck}
+                  wildcard={!healthcheckPossible(domainList)}
+                  fixed={surface !== null}
+                />
                 </>
                 )}
               </section>
@@ -1511,6 +1522,15 @@ export default function ServiceFormModal({
                   proxy={selectedProxy}
                 />
               )}
+              <CountryRulePick
+                value={countries}
+                onChange={setCountries}
+                context={countryChoice.context}
+                failed={countryChoice.failed}
+                onRetry={countryChoice.retry}
+                text={t(countries.mode === 'allow' ? 'Besucher aus anderen Ländern bekommen 403.' : 'Besucher aus diesen Ländern bekommen 403.')}
+                note={access === 'open' ? undefined : t('Gilt zusätzlich zur Sperre. Keine Ausnahme davon hebt es auf.')}
+              />
               {!redirecting && (experimental || botCheck) && (
                 <section className="form-section">
                   <div className="form-subsection-head">
@@ -1581,6 +1601,13 @@ export default function ServiceFormModal({
                   tunnel={tunnel}
                   onTunnel={setTunnel}
                   tunnelShown={tunnelShown}
+                  compression={compression}
+                  onCompression={setCompression}
+                  rewrite={rewrite}
+                  onRewrite={surface === null || rewrite.mode !== 'keep' ? setRewrite : null}
+                  host={domainList[0] ?? ''}
+                  target={backends[0]?.target.trim() ?? ''}
+                  pathLocks={effectiveLocked.length > 0 && exceptions.openPaths.length + exceptions.deniedPaths.length > 0}
                   verifyUnsupported={verifyUnsupported}
                   authorities={backendCas}
                 />

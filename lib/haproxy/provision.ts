@@ -71,15 +71,14 @@ import {
   assignServiceId,
   type GlobalSettings,
   type GlobalSettingsInput,
-  geoBlockCountries,
-  geoBlockFile,
-  GEO_BLOCK_DIR,
   syncShield,
   type ShieldContext,
   readGlobalSettingsPatch,
   validateGlobalSettings,
 } from './config';
 import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
+import { countriesOf, GEO_BLOCK_DIR, geoBlockCountries, geoBlockFile, type CountryRule } from './countries';
+import { countryLockout } from './protection-guard';
 import { INHERIT_USERS, syncAccess, usesAccess } from './user-lock';
 import { accessContext } from '../auth/site-access';
 import { ensurePortalFiles } from '../portal/sync';
@@ -174,6 +173,7 @@ import {
   refuseSurfaceLockout,
   withOpenApi,
   refuseSurfaceLoss,
+  refuseSurfaceOptions,
   refuseSurfaceUpdate,
   refuseSurfaceScopeRemoval,
   refuseSurfaceScopeEntry,
@@ -957,7 +957,7 @@ async function ensureGeoBlockFiles(
   if (!table) {
     return {
       ok: false,
-      detail: 'Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen.',
+      detail: 'Für Regeln nach Land fehlt die GeoIP-Tabelle. Sie lässt sich unter „Besucher“, Reiter „Listen und Tabellen“ holen.',
     };
   }
 
@@ -1180,6 +1180,25 @@ async function assertCasPresent(
       ),
       409
     );
+  }
+}
+
+/**
+ * Ein Land, das die Tabelle nicht kennt, ergäbe eine leere Liste: eine Sperre, die nichts sperrt, oder eine
+ * Zulassung, mit der niemand durchkommt. Das soll vorher auffallen.
+ */
+async function assertCountriesKnown(input: Partial<CountryRule>): Promise<void> {
+  const { blockedCountries, allowedCountries } = countriesOf(input);
+  const countries = [...blockedCountries, ...allowedCountries];
+  if (countries.length === 0) return;
+  const table = await geoipTable();
+  if (!table) {
+    throw new ApiError(msg('Für Regeln nach Land fehlt die GeoIP-Tabelle. Sie lässt sich unter „Besucher“, Reiter „Listen und Tabellen“ holen.'), 409);
+  }
+  const known = new Set(knownCountries(table));
+  const unknown = countries.filter((code) => !known.has(code));
+  if (unknown.length > 0) {
+    throw new ApiError(msg('Die GeoIP-Tabelle kennt diese Länder nicht: {codes}.', { codes: unknown.join(', ') }));
   }
 }
 
@@ -1948,7 +1967,7 @@ export async function updateService(
     const surface = surfaceTarget(probe.services, protection);
     const input = withOpenApi(resolve ? resolve(current) : given, surface, oldId);
     assertSurfaceKept(
-      refuseSurfaceUpdate(surface, oldId, input.domains, input.paused)
+      refuseSurfaceUpdate(surface, oldId, input.domains, input.paused) ?? refuseSurfaceOptions(surface, oldId, input)
     );
 
     assertLockSupported(server, probe, input);
@@ -2143,6 +2162,7 @@ export async function precheckCreate(
   await assertUsersExist(input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
+  await assertCountriesKnown(input);
 
   // Vergeben und vormerken ohne ein `await` dazwischen: sonst läse ein zweiter
   // Aufruf die Liste, bevor dieser sich eingetragen hat.
@@ -2174,12 +2194,16 @@ export async function precheckUpdate(
   const probe = await readableProbe(server);
   const current = probe.services.find((s) => s.id === oldId);
   if (!current) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id: oldId, file: HAPROXY_CFG }), 404);
+  const surface = surfaceTarget(probe.services, protection);
   assertSurfaceKept(
-    refuseSurfaceUpdate(surfaceTarget(probe.services, protection), oldId, input.domains, input.paused)
+    refuseSurfaceUpdate(surface, oldId, input.domains, input.paused) ?? refuseSurfaceOptions(surface, oldId, input)
   );
-  assertSurfaceKept(refuseSurfaceLockout(surfaceTarget(probe.services, protection), oldId, input, protection.clientIp));
+  assertSurfaceKept(refuseSurfaceLockout(surface, oldId, input, protection.clientIp));
+  if (surface?.serviceId === oldId && protection.caller) {
+    assertSurfaceKept(countryLockout(countriesOf(input), protection.caller));
+  }
   assertSurfaceKept(
-    refuseSurfaceScopeEntry(surfaceTarget(probe.services, protection), input.scope, oldId, current.scope)
+    refuseSurfaceScopeEntry(surface, input.scope, oldId, current.scope)
   );
   if (!current.editable) {
     throw new ApiError(serviceNotEditable(oldId, current.extras));
@@ -2191,6 +2215,7 @@ export async function precheckUpdate(
   await assertUsersExist(input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
+  await assertCountriesKnown(input);
   assertNothingShadowed(probe.raw, replaceService(probe.raw, oldId, input), input.id, oldId);
   return current;
 }
@@ -2874,6 +2899,7 @@ export async function precheckStreamCreate(
       ? { ...input, id: assignStreamId(probe.raw, input.port, currentlyReserved()) }
       : input;
   assertNotReserved(input.id);
+  await assertCountriesKnown(input);
   // Wirft als HaproxyConfigError bei belegtem Namen oder belegtem Port.
   addStream(fromTrialPorts(probe.raw), assigned);
   if (input.id === '') reserveId(assigned.id);
@@ -2905,6 +2931,7 @@ export async function precheckStreamUpdate(
     );
   }
   if (!current.editable) throw new ApiError(streamNotEditable(current));
+  await assertCountriesKnown(input);
 
   replaceStream(fromTrialPorts(probe.raw), oldId, input);
   if (input.port !== current.port) {
@@ -2994,25 +3021,7 @@ export async function precheckSettings(
   // Wirft als HaproxyConfigError bei fehlendem Marker oder einem von Hand
   // geänderten Block, bevor irgendetwas geschrieben wird.
   applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() });
-
-  // Ein Land, das die Tabelle nicht kennt, ergäbe eine leere Liste und eine
-  // Sperre, die nichts sperrt. Das soll vorher auffallen.
-  const countries = input.protection?.blockedCountries ?? [];
-  if (countries.length > 0) {
-    const table = await geoipTable();
-    if (!table) {
-      throw new ApiError(
-        msg('Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich oben auf dieser Seite holen.')
-      );
-    }
-    const known = new Set(knownCountries(table));
-    const unknown = countries.filter((code) => !known.has(code));
-    if (unknown.length > 0) {
-      throw new ApiError(
-        msg('Die GeoIP-Tabelle kennt diese Länder nicht: {codes}.', { codes: unknown.join(', ') })
-      );
-    }
-  }
+  await assertCountriesKnown(input.protection ?? {});
 }
 
 export async function updateGlobalSettings(
@@ -3520,7 +3529,7 @@ async function assertRestorable(
   if (geoBlockCountries(text).length > 0 && !(await geoipTable())) {
     throw new ApiError(
       msg(
-        'Diese Fassung sperrt Länder, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen. Es wurde nichts geändert.'
+        'Diese Fassung hat Regeln nach Land, und dafür fehlt die GeoIP-Tabelle. Sie lässt sich unter „Besucher“, Reiter „Listen und Tabellen“ holen. Es wurde nichts geändert.'
       ),
       409
     );
