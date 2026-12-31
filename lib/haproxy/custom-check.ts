@@ -43,6 +43,13 @@ function placeOf(lines: readonly string[], id: string, at: number): { area: Cust
   return start === -1 || at === start ? null : { area, line: at - start - 1 };
 }
 
+/** Ein unbekanntes Wort beantwortet HAProxy mit allen, die es kennt, und das sind Dutzende. */
+function shortened(message: string): Translatable {
+  const [, word, guess] = /but got '([^']+)'(?:.*?[Dd]id you mean '([^']+)')?/.exec(message) ?? [];
+  if (!word) return message;
+  return guess ? msg('HAProxy kennt „{word}“ hier nicht. Gemeint ist vielleicht „{guess}“.', { word, guess }) : msg('HAProxy kennt „{word}“ hier nicht.', { word });
+}
+
 /** Die Beanstandungen einer Ausgabe, getrennt nach eigenen Zeilen und dem Rest. Warnungen nur an eigenen Zeilen. */
 export function sortComplaints(output: string, text: string, id: string): Pick<CustomPreview, 'problems' | 'other'> {
   const lines = text.split('\n');
@@ -53,7 +60,7 @@ export function sortComplaints(output: string, text: string, id: string): Pick<C
     const place = number ? placeOf(lines, id, Number(number) - 1) : null;
     if (place) {
       // Die Reihenfolge der Regeln schreibt Strix so, daran ist an den eigenen Zeilen nichts zu ändern.
-      if (!/will still be processed before/.test(message)) problems.push({ ...place, text: message });
+      if (!/will still be processed before/.test(message)) problems.push({ ...place, text: shortened(message) });
     } else if (raw.startsWith('[ALERT]') && !/Fatal errors found|Error\(s\) found/.test(raw)) rest.push(number ? message : raw.replace(/^\[ALERT\]\s*(\(\d+\)\s*)?:\s*/, ''));
   }
   return { problems, other: rest.length > 0 ? rest.join('\n') : null };

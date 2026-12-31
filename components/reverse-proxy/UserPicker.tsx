@@ -36,6 +36,8 @@ export default function UserPicker({ selected, onChange, groups, onGroups, note 
   const [choices, setChoices] = useState<Choices | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
+  /** Wer beim Öffnen schon gewählt war, steht oben. Danach springt keine Zeile mehr. */
+  const [chosen] = useState(() => new Set([...selected, ...(groups ?? [])]));
 
   useEffect(() => {
     let live = true;
@@ -72,6 +74,7 @@ export default function UserPicker({ selected, onChange, groups, onGroups, note 
       toggle: () => onChange(toggled(selected, $id)),
     })),
   ];
+  rows?.sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)));
   const needle = query.trim().toLowerCase();
   const shown = rows?.filter((row) => !needle || `${row.name} ${row.detail}`.toLowerCase().includes(needle));
 

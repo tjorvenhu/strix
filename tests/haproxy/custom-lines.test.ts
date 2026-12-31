@@ -156,5 +156,7 @@ describe('In haproxy.cfg', () => {
       problems: [{ area: 'backend', line: 3, text: "'http-response' expects …" }, { area: 'frontend', line: 1, text: 'missing …' }],
       other: 'etwas anderes',
     });
+    const [{ text: short }] = sortComplaints(complaint(at('X-A'), "'http-response' expects 'a', 'b', but got 'set-headerr'. Did you mean 'set-header' maybe ?"), text, 'wiki').problems;
+    expect(short).toMatchObject({ params: { word: 'set-headerr', guess: 'set-header' } });
   });
 });

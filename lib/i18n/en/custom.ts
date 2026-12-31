@@ -15,6 +15,8 @@ export const custom: Record<string, string> = {
     'http-request rules that apply before a request goes to the target or to a path rule, but only after the lock. Strix limits them to the domains of this target itself.',
   'Zeile {line}': 'Line {line}',
   'Das ändert sich an der Konfiguration': 'What changes in the configuration',
+  'HAProxy kennt „{word}“ hier nicht.': 'HAProxy does not know “{word}” here.',
+  'HAProxy kennt „{word}“ hier nicht. Gemeint ist vielleicht „{guess}“.': 'HAProxy does not know “{word}” here. Perhaps “{guess}” is meant.',
   'HAProxy lehnt eine der eigenen Zeilen ab.': 'HAProxy rejects one of the custom lines.',
   'HAProxy lehnt die Konfiguration ab: {detail}': 'HAProxy rejects the configuration: {detail}',
   'Die eigenen Zeilen ließen sich nicht prüfen.': 'The custom lines could not be checked.',
