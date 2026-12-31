@@ -20,7 +20,7 @@ import { liveStats, LIVE_WINDOW_MINUTES, type LiveStats } from './stats-live';
 
 /** Abschnitte, die Strix selbst braucht und die kein Ziel sind. Auch unter früheren Namen: die Zahlen bleiben 14 Tage. */
 const OWN_SECTIONS = new RegExp(
-  `^(default_404|acme_challenge|(${['strix', ...OLD_NAMES.map(({ name }) => name)].join('|')})_(bans|watch|caught|login))$`
+  `^(default_404|acme_challenge|(${['strix', ...OLD_NAMES.map(({ name }) => name)].join('|')})_(bans|watch|caught|login|https))$`
 );
 
 export interface StatsOverview {

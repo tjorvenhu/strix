@@ -43,6 +43,8 @@ import {
   type ServiceHealth,
 } from './config';
 import type { HaproxyStream } from './streams';
+import type { ClientCert } from './client-cert';
+import type { SendProxy } from './send-proxy';
 import type { UserHeaders } from './user-headers';
 import { trialPorts, type TrialPort } from './trial-ports';
 import { surfaceTarget, type SurfaceProtection, type SurfaceTarget } from './protected';
@@ -195,6 +197,7 @@ export interface ServiceView {
     backendTls: BackendTls;
     /** Wie beim Ziel, eigen je Regel. */
     backendVerifyHost: string | null;
+    sendProxy: SendProxy | null;
   }[];
   /** Das Verteilverfahren. `null` heißt: keine `balance`-Zeile, es gilt der
    *  `defaults`-Block der Maschine. Nicht „roundrobin" — was dort steht, weiß
@@ -222,6 +225,10 @@ export interface ServiceView {
   /** Der feste Name, gegen den das Zertifikat der Ziele geprüft wird. `null`:
    *  die Domain der Anfrage. */
   backendVerifyHost: string | null;
+  /** Ob das Ziel die Adresse des Besuchers über das PROXY-Protokoll bekommt, und in welcher Fassung. */
+  sendProxy: SendProxy | null;
+  /** Client-Zertifikate (mTLS) an allen Domains des Ziels. `null`: HAProxy fragt nach keinem. */
+  clientCert: ClientCert | null;
   editable: boolean;
   removable: boolean;
   /**
@@ -274,6 +281,7 @@ export function serviceView(
       check: route.check,
       backendTls: route.backendTls,
       backendVerifyHost: route.backendVerifyHost,
+      sendProxy: route.sendProxy,
     })),
     balance: service.balance,
     sticky: service.sticky,
@@ -286,6 +294,8 @@ export function serviceView(
     healthcheck: service.healthcheck,
     backendTls: service.backendTls,
     backendVerifyHost: service.backendVerifyHost,
+    sendProxy: service.sendProxy,
+    clientCert: service.clientCert,
     editable: service.editable,
     removable: service.removable,
     surface: surface?.serviceId === service.id,
@@ -328,6 +338,9 @@ export interface StreamView {
   /** Der frei gewählte Name. Leer: keiner. */
   name: string;
   port: number | null;
+  /** Gesetzt heißt: TLS dieser Domains wird auf Port 443 durchgereicht. */
+  domains: string[];
+  sendProxy: SendProxy | null;
   servers: ServerEntry[];
   balance: string | null;
   check: boolean;
@@ -353,6 +366,8 @@ export function streamView(
     scopeSlug: stream.scope ? scopeSlug(stream.scope) : null,
     name: stream.name,
     port: stream.port,
+    domains: stream.domains,
+    sendProxy: stream.sendProxy,
     servers: stream.servers.map(serverEntry),
     balance: stream.balance,
     check: stream.check,

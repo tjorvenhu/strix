@@ -84,7 +84,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
   /** Die Gruppe, in der angelegt wird. */
   const [scope, setScope] = useState('');
   const [streamDialog, setStreamDialog] = useState<
-    { edit: { proxy: ProxyRow; stream: HaproxyStream } | null; template?: HaproxyStream } | null
+    { edit: { proxy: ProxyRow; stream: HaproxyStream } | null; template?: HaproxyStream; passthrough?: boolean } | null
   >(null);
 
   /**
@@ -426,11 +426,11 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
    */
   async function handleDeleteStream(proxy: ProxyRow, stream: HaproxyStream) {
     await confirm({
-      title: t('TCP-Weiterleitung entfernen?'),
-      message: t(
-        'Port {port} nimmt danach keine Verbindungen mehr an, und was gerade darüber läuft, bricht ab.',
-        { id: stream.id, port: stream.port ?? '?' }
-      ),
+      title: t(stream.domains.length > 0 ? 'Durchgereichte Domain entfernen?' : 'TCP-Weiterleitung entfernen?'),
+      message:
+        stream.domains.length > 0
+          ? t('{domains} ist danach nicht mehr erreichbar, und was gerade darüber läuft, bricht ab. Ein DNS-Eintrag dazu bleibt stehen.', { domains: stream.domains.join(', ') })
+          : t('Port {port} nimmt danach keine Verbindungen mehr an, und was gerade darüber läuft, bricht ab.', { id: stream.id, port: stream.port ?? '?' }),
       requireText: stream.id,
       requireTextLabel: t('Zum Bestätigen die Kennung abtippen:'),
       confirmLabel: t('Endgültig entfernen'),
@@ -448,7 +448,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
           id: data.data.runId,
           label: t('TCP-Weiterleitung „{id}“ entfernen', { id: stream.id }),
           serviceId: stream.id,
-          title: stream.name || t('Port {port}', { port: stream.port ?? '?' }),
+          title: stream.name || (stream.domains[0] ?? t('Port {port}', { port: stream.port ?? '?' })),
           isNew: false,
           kind: 'delete',
           phase: null,
@@ -490,7 +490,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
             /* Ein Dienst braucht ein Zertifikat, eine TCP-Weiterleitung nicht. Die
                Auswahl bleibt deshalb vollständig, und die Meldung kommt erst
                hier: eine ausgegraute Karte sagte nicht, woran es liegt. */
-            if (pick !== 'stream' && usable.length === 0) {
+            if (pick !== 'stream' && pick !== 'passthrough' && usable.length === 0) {
               notify({
                 variant: 'warning',
                 title: t('Zertifikate sind nicht eingerichtet'),
@@ -503,7 +503,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
             }
             void withGroup((created) => {
               if (created) setScope(created);
-              if (pick === 'stream') setStreamDialog({ edit: null });
+              if (pick === 'stream' || pick === 'passthrough') setStreamDialog({ edit: null, passthrough: pick === 'passthrough' });
               else setDialog({ kind: pick, edit: null });
             });
           }}
@@ -535,6 +535,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
           proxies={proxies}
           edit={streamDialog.edit}
           template={streamDialog.template}
+          passthrough={streamDialog.passthrough}
           defaultScope={scope}
           onClose={() => setStreamDialog(null)}
           onStarted={(run) => {

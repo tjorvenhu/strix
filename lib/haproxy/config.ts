@@ -65,6 +65,10 @@ import {
 } from './lock-exceptions';
 import { PORTAL_PAGE_LINES, portalAclFor, portalAclLines, readPortalAcl, validatePortalAccess } from './portal';
 import { hasSubjects, isUserId, readSubjects, type Subjects } from './subjects';
+import { clientCertLines, isClientCertLine, readClientCert, readClientCertInput, validateClientCert, type ClientCert } from './client-cert';
+import { HTTPS_RELAY, passthroughConflict, passthroughEntries, SNI_FRONTEND } from './passthrough';
+import { readProxyFrom, validateProxyFrom } from './listeners';
+import { isSendProxy, readSendProxyInput, sendProxyOf, sendProxyParam, type SendProxy } from './send-proxy';
 import { isUserHeaderLine, readUserHeaders, readUserHeadersInput, userHeaderLines, validateUserHeaders, type UserHeaders } from './user-headers';
 
 export const HAPROXY_CFG = '/etc/haproxy/haproxy.cfg';
@@ -393,13 +397,16 @@ interface ServiceAddons {
   paused?: boolean;
   portalPage?: boolean;
   userHeaders?: UserHeaders | null;
+  clientCert?: ClientCert | null;
 }
 
 /** In der Reihenfolge, in der eine Anfrage sie durchläuft: erst die
  *  Verbindung, dann der Weg zum Ziel, dann der Weg zurück. */
 function addonLines(addons: ServiceAddons): string[] {
   return [
-    // Zuerst: wer die Wartungsseite bekommt, löst vorher keine Aufgabe.
+    // Vor allem anderen: ohne das richtige Zertifikat gibt es auch keine Wartungsseite.
+    ...clientCertLines(addons.clientCert),
+    // Wer die Wartungsseite bekommt, löst vorher keine Aufgabe.
     ...(addons.paused ? [PAUSE_LINE] : []),
     ...(addons.portalPage ? PORTAL_PAGE_LINES : []),
     ...(addons.tunnel ? [TUNNEL_LINE] : []),
@@ -1109,6 +1116,8 @@ export interface HaproxyRoute {
   /** Der feste Name, gegen den das Zertifikat der Ziele dieser Regel geprüft
    *  wird. `null`: die Domain der Anfrage. Siehe `isValidVerifyHost`. */
   backendVerifyHost: string | null;
+  /** Das PROXY-Protokoll zu den Zielen dieser Regel, eigen wie das HTTPS (`send-proxy.ts`). */
+  sendProxy: SendProxy | null;
 }
 
 /**
@@ -1245,6 +1254,10 @@ export interface HaproxyService {
    *  (`sni str(<name>)`). `null`: die Domain der Anfrage. Nur bei `verify` und
    *  `ca:<name>` gesetzt. */
   backendVerifyHost: string | null;
+  /** Ob das Ziel die Adresse des Besuchers über das PROXY-Protokoll bekommt (`send-proxy.ts`). Für alle Zeilen des eigenen Backends. */
+  sendProxy: SendProxy | null;
+  /** Client-Zertifikate (mTLS), für alle Domains des Ziels (`client-cert.ts`). `null`: HAProxy fragt nach keinem. */
+  clientCert: ClientCert | null;
   /** Trägt den `# AUTO: id`-Kommentar, stammt also aus einem Vorgang wie diesem. */
   auto: boolean;
   /**
@@ -1330,6 +1343,7 @@ export interface RouteInput {
   backendTls: BackendTls;
   /** Eigen je Regel, siehe `CreateServiceInput.backendVerifyHost`. */
   backendVerifyHost?: string | null;
+  sendProxy?: SendProxy | null;
 }
 
 export interface CreateServiceInput {
@@ -1416,6 +1430,10 @@ export interface CreateServiceInput {
    * schreibt wie vorher.
    */
   backendVerifyHost?: string | null;
+  /** Siehe `HaproxyService.sendProxy`. Fehlt das Feld, heißt das nein. */
+  sendProxy?: SendProxy | null;
+  /** Siehe `HaproxyService.clientCert`. Fehlt das Feld, bleibt es beim Ändern, wie es ist: niemand soll nebenbei ein Ziel öffnen. */
+  clientCert?: ClientCert | null;
 }
 
 /**
@@ -1459,7 +1477,7 @@ function validateDomainCount(domains: string[]): Message | null {
 /** Außer Domains, Gruppe und Pause gibt es an der Portalseite nichts einzustellen. */
 function isPlainPortalPage(input: CreateServiceInput): boolean {
   const extras = [input.routes, input.lockedDomains, input.requestHeaders, input.responseHeaders].some((list) => list.length > 0);
-  return !extras && !input.redirect && !input.sticky && !input.tunnel && !input.botCheck && input.backendTls === 'off';
+  return !extras && !input.redirect && !input.sticky && !input.tunnel && !input.botCheck && !input.clientCert && !input.sendProxy && input.backendTls === 'off';
 }
 
 function validateService(input: CreateServiceInput, idGiven: boolean): Message | null {
@@ -1477,6 +1495,11 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
   if (headersInvalid) return headersInvalid;
   const userHeadersInvalid = validateUserHeaders(input.userHeaders, input.requestHeaders);
   if (userHeadersInvalid) return userHeadersInvalid;
+  const clientCertInvalid = validateClientCert(input.clientCert, { fixed: input.requestHeaders, userHeaders: input.userHeaders });
+  if (clientCertInvalid) return clientCertInvalid;
+  if (![input, ...input.routes].every((entry) => isSendProxy(entry.sendProxy))) {
+    return msg('Unbekannte Fassung des PROXY-Protokolls. Erlaubt sind v1 und v2.');
+  }
   // Der Wert geht als Wort in eine Zeile der Konfiguration. Eine Allow-Liste
   // und kein Freitextfeld, aus demselben Grund wie bei den DNS-Anbietern.
   if (input.balance !== null && !HAPROXY_BALANCE.includes(input.balance)) {
@@ -1550,6 +1573,9 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     }
     if (input.backendTls !== 'off') {
       return msg('Eine Weiterleitung hat kein HTTPS zum Ziel.');
+    }
+    if (input.clientCert || input.sendProxy) {
+      return msg('Eine Weiterleitung hat keine Client-Zertifikate und kein PROXY-Protokoll.');
     }
   } else {
     const serversInvalid = validateServers(input.servers, null);
@@ -1855,6 +1881,7 @@ export function readServerParams(rest: string): {
   /** Der feste Name aus `sni str(<name>)`, sonst `null` (SNI aus dem Host). */
   verifyHost: string | null;
   checkSni: string | null;
+  sendProxy: SendProxy | null;
   leftover: string[];
 } {
   const tokens = rest.trim().split(/\s+/).filter(Boolean);
@@ -1914,7 +1941,10 @@ export function readServerParams(rest: string): {
     at += 2;
   }
 
-  return { check, weight, cookie, tls, verifyHost, checkSni, leftover: tokens.slice(at) };
+  const sendProxy = sendProxyOf(tokens[at]);
+  if (sendProxy) at++;
+
+  return { check, weight, cookie, tls, verifyHost, checkSni, sendProxy, leftover: tokens.slice(at) };
 }
 
 /**
@@ -1941,6 +1971,7 @@ export function serverParams(input: {
   /** Der feste Name, gegen den geprüft wird. Fehlt er, gilt die Domain der Anfrage. */
   verifyHost?: string | null;
   checkSni: string | null;
+  sendProxy?: SendProxy | null;
 }): string {
   return [
     input.check ? ' check' : '',
@@ -1948,6 +1979,7 @@ export function serverParams(input: {
     input.cookie === null ? '' : ` cookie ${input.cookie}`,
     input.tls === 'off' ? '' : ` ${backendTlsParams(input.tls, input.verifyHost ?? null)}`,
     input.tls === 'off' || input.checkSni === null ? '' : ` check-sni ${input.checkSni}`,
+    sendProxyParam(input.sendProxy),
   ].join('');
 }
 
@@ -1956,7 +1988,7 @@ interface ParsedBackend {
   servers: HaproxyBackendServer[];
   /** Je server-Zeile, in derselben Reihenfolge: ihr Text, ihr `check-sni` und
    *  ihr fester SNI. Erst am Ende ausgewertet, wenn die Hauptdomain feststeht. */
-  serverLines: { text: string; checkSni: string | null; verifyHost: string | null }[];
+  serverLines: { text: string; checkSni: string | null; verifyHost: string | null; sendProxy: SendProxy | null }[];
   /** Die Zeilen der Healthcheck-Gruppe, wie sie dastehen. Erst am Ende
    *  ausgewertet: sie müssen vollständig sein UND den richtigen Host-Header
    *  tragen, sonst schriebe ein Neuschreiben etwas anderes hin. */
@@ -1974,6 +2006,9 @@ interface ParsedBackend {
   /** Die Zeilen, die den Benutzer weitergeben. Auch sie gelten nur vollständig. */
   userHeaderLines: string[];
   userHeaders: UserHeaders | null;
+  /** Dasselbe für die Client-Zertifikate. */
+  clientCertLines: string[];
+  clientCert: ClientCert | null;
   /** Die Weiterleitung, wenn genau eine dasteht. Eine zweite ist ein
    *  `extras`-Eintrag: das Formular kennt eine. */
   redirect: RedirectTarget | null;
@@ -2007,19 +2042,20 @@ function readBackendTls(
   backend: ParsedBackend,
   check: boolean,
   mainDomain: string
-): { tls: BackendTls; verifyHost: string | null; extras: string[] } {
+): { tls: BackendTls; verifyHost: string | null; sendProxy: SendProxy | null; extras: string[] } {
   const tls = backend.servers[0]?.tls ?? 'off';
   // Wie die Art: der Name der ersten Zeile gilt. Das Formular kennt einen je
   // Backend, und eine Zeile mit einem anderen prüfte neu geschrieben gegen
   // den falschen.
   const verifyHost = backend.serverLines[0]?.verifyHost ?? null;
+  const sendProxy = backend.serverLines[0]?.sendProxy ?? null;
   const expectedSni = backendCheckSni(check, tls, mainDomain, verifyHost);
   const extras = backend.servers.flatMap((server, position) => {
     const line = backend.serverLines[position];
     if (!line || backend.extras.includes(line.text)) return [];
-    return server.tls !== tls || line.verifyHost !== verifyHost || line.checkSni !== expectedSni ? [line.text] : [];
+    return server.tls !== tls || line.verifyHost !== verifyHost || line.checkSni !== expectedSni || line.sendProxy !== sendProxy ? [line.text] : [];
   });
-  return { tls, verifyHost, extras };
+  return { tls, verifyHost, sendProxy, extras };
 }
 
 /**
@@ -2098,6 +2134,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
           portalPage: false,
           userHeaderLines: [],
           userHeaders: null,
+          clientCertLines: [],
+          clientCert: null,
           redirect: null,
           balance: null,
           stickyCookie: null,
@@ -2126,10 +2164,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
          * sie es nicht. Eine anders sortierte Zeile käme beim Speichern
          * umsortiert heraus, und ein Diff, in dem sich Zeilen bewegen, ohne
          * dass sich etwas ändert, ist der, den beim Nachsehen niemand liest. */
-        const { check, weight, cookie, tls, verifyHost, checkSni, leftover } = readServerParams(server[3] ?? '');
+        const { check, weight, cookie, tls, verifyHost, checkSni, sendProxy, leftover } = readServerParams(server[3] ?? '');
 
         entry.servers.push({ name, target: server[2], check, weight, tls });
-        entry.serverLines.push({ text: line, checkSni, verifyHost });
+        entry.serverLines.push({ text: line, checkSni, verifyHost, sendProxy });
         // Die Marke MUSS der eigene Servername sein: HAProxy schickt den Wert
         // aus dem Cookie an genau den Server, der so heißt. Ein abweichender
         // Wert bindet an ein anderes Ziel, und neu geschrieben stünde dort der
@@ -2171,6 +2209,11 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
 
       if (isUserHeaderLine(line)) {
         entry.userHeaderLines.push(line);
+        return;
+      }
+
+      if (isClientCertLine(line)) {
+        entry.clientCertLines.push(line);
         return;
       }
 
@@ -2314,6 +2357,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
   for (const backend of backends.values()) {
     backend.userHeaders = readUserHeaders(backend.userHeaderLines);
     if (!backend.userHeaders) backend.extras.push(...backend.userHeaderLines);
+    backend.clientCert = readClientCert(backend.clientCertLines);
+    if (!backend.clientCert) backend.extras.push(...backend.clientCertLines);
   }
 
   const backendUses = new Map<string, number>();
@@ -2503,7 +2548,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     // ist der, den ein Neuschreiben setzen würde.
     const backendTls = backend
       ? readBackendTls(backend, healthcheck, domains[0] ?? '')
-      : { tls: 'off' as const, verifyHost: null, extras: [] };
+      : { tls: 'off' as const, verifyHost: null, sendProxy: null, extras: [] };
     extras.push(...backendTls.extras);
 
     // `option httpchk` ohne `check` auf der server-Zeile prüft nichts; unsere
@@ -2589,6 +2634,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       userHeaders: backend?.userHeaders ?? null,
       backendTls: backendTls.tls,
       backendVerifyHost: backendTls.verifyHost,
+      sendProxy: backendTls.sendProxy,
+      clientCert: backend?.clientCert ?? null,
       auto: autoIds.has(id),
       extras,
       removable,
@@ -2691,6 +2738,7 @@ function readRoute(
     check,
     backendTls: tls.tls,
     backendVerifyHost: tls.verifyHost,
+    sendProxy: tls.sendProxy,
     // Eine Pfad-Regel schreibt keine httpchk-Zeilen: eine WebSocket-Strecke
     // antwortet auf ein `GET /` nicht mit 200. Stehen dort welche, hat sie
     // jemand von Hand gesetzt, und ein Neuschreiben nähme sie weg.
@@ -2897,6 +2945,7 @@ export function renderBackendBlock(input: CreateServiceInput): string[] {
         tls: input.backendTls,
         verifyHost: input.backendVerifyHost,
         checkSni: backendCheckSni(input.healthcheck, input.backendTls, input.domains[0], input.backendVerifyHost),
+        sendProxy: input.sendProxy,
       })}`
     );
   });
@@ -2943,6 +2992,7 @@ function renderRouteBackend(input: CreateServiceInput, route: RouteInput): strin
         tls: route.backendTls,
         verifyHost: route.backendVerifyHost,
         checkSni: backendCheckSni(route.check, route.backendTls, input.domains[0], route.backendVerifyHost),
+        sendProxy: route.sendProxy,
       })}`
     );
   });
@@ -3518,16 +3568,17 @@ export function usesSystemCa(input: Pick<CreateServiceInput, 'backendTls' | 'rou
 
 /**
  * Die hinterlegten Zertifizierungsstellen, gegen die eine Eingabe oder ein
- * gelesener Eintrag prüft, im Backend oder in einer Regel. Jede einmal.
+ * gelesener Eintrag prüft: im Backend, in einer Regel oder die Zertifikate seiner Besucher. Jede einmal.
  */
 export function usedBackendCas(input: {
   backendTls: BackendTls;
   routes: readonly { backendTls: BackendTls }[];
+  clientCert?: ClientCert | null;
 }): string[] {
   const names = [input.backendTls, ...input.routes.map((route) => route.backendTls)]
     .map(backendCaName)
     .filter((name): name is string => name !== null);
-  return [...new Set(names)];
+  return [...new Set([...names, ...(input.clientCert ? [input.clientCert.ca] : [])])];
 }
 
 /** Ob diese Konfiguration die Seiten der Abfrage braucht. Sie müssen auf der
@@ -3554,6 +3605,8 @@ export interface GlobalSettings {
   protection: AccessProtection | null;
   /** Der Block unter `# Schutzregeln` (`shield.ts`). `null`: von Hand geändert. */
   shield: ShieldSettings | null;
+  /** Von welchen Adressen HAProxy auf Port 80 und 443 das PROXY-Protokoll erwartet (`listeners.ts`). `null`: von Hand eingerichtet. */
+  proxyProtocolFrom: string[] | null;
 }
 
 export interface GlobalSettingsInput {
@@ -3564,6 +3617,8 @@ export interface GlobalSettingsInput {
   shield?: ShieldSettings;
   /** `true`: auch einen Neu schreiben, den jemand von Hand geändert hat. Nur mit `shield`. */
   shieldReplace?: boolean;
+  /** Fehlt das Feld, bleibt die Liste, wie sie ist. Eingesetzt wird sie von `syncEdge`. */
+  proxyProtocolFrom?: string[];
   /** Der Teil-Patch der API, wie er kam. Der Lauf rechnet ihn unter der Sperre
    *  gegen den Stand aus, der dann in der Datei steht (`readGlobalSettingsPatch`),
    *  statt gegen den vom Zeitpunkt der Anfrage: zwei Aufrufe „diese Adresse
@@ -4009,6 +4064,7 @@ export function parseGlobalSettings(text: string): GlobalSettings {
     formerExempt: exempt ? formerAddresses(lines, FORMER_ADMIN_ACL) : [],
     protection: parseProtection(text),
     shield: publicShield(parseShield(text, FORMER_ADMIN_ACL)),
+    proxyProtocolFrom: readProxyFrom(text),
   };
 
   const block = httpsBlockRange(lines);
@@ -4139,7 +4195,7 @@ export function validateGlobalSettings(input: GlobalSettingsInput): Message | nu
     if (bad) return bad;
   }
   const protection = input.protection ? validateProtection(input.protection) : null;
-  return protection ?? (input.shield ? validateShield(input.shield) : null);
+  return protection ?? (input.shield ? validateShield(input.shield) : null) ?? validateProxyFrom(input.proxyProtocolFrom ?? []);
 }
 
 /**
@@ -4545,7 +4601,7 @@ export function removeScope(text: string, name: string, alsoOccupiedBy: string[]
  * lehnte HAProxy die ganze Datei ab, wenn später jemand die Anmeldung oder die Schutzregeln einschaltet.
  */
 export function isReservedSection(name: string): boolean {
-  return [ACCESS_BACKEND, BANS_BACKEND, WATCH_BACKEND, CAUGHT_BACKEND].includes(name);
+  return [ACCESS_BACKEND, BANS_BACKEND, WATCH_BACKEND, CAUGHT_BACKEND, SNI_FRONTEND, HTTPS_RELAY].includes(name);
 }
 
 /**
@@ -4646,6 +4702,9 @@ export function addService(text: string, input: CreateServiceInput): string {
   return insertService(text, input, []);
 }
 
+/** Auch `streams.ts` lehnt damit ab. */
+export const DOMAIN_PASSED = ({ domain, id }: { domain: string; id: string }) => msg('Die Domain {domain} reicht schon „{id}“ durch.', { domain, id });
+
 const HEADERS_WITHOUT_USERS = msg('Den Benutzer weitergeben geht nur an einem Ziel, an dem sich Benutzer anmelden. Wählen Sie unter „Zugriff“ zuerst „Benutzer“.');
 
 /** `kept`: die Namen, die der Eintrag vor der Änderung schon trug. */
@@ -4668,6 +4727,9 @@ function insertService(text: string, input: CreateServiceInput, kept: readonly s
       })
     );
   }
+
+  const passed = passthroughConflict(passthroughEntries(text), input.domains);
+  if (passed) throw new HaproxyConfigError(DOMAIN_PASSED(passed));
 
   // Sperren ohne Adressen wäre eine Regel auf eine ACL, die es nicht gibt:
   // HAProxy lehnt die ganze Datei ab, und der Vorgang scheiterte erst beim
@@ -4902,6 +4964,7 @@ export function replaceService(
     };
   }
   if (existing?.portalPage) next = { ...next, portalPage: true };
+  if (next.clientCert === undefined && existing?.clientCert && !next.redirect) next = { ...next, clientCert: existing.clientCert };
   // Wechselt nur die Sperre, bleiben die Zeilen: ohne sie käme jeder Besucher mit einer eigenen Kopfzeile durch.
   if (next.userHeaders === undefined && existing?.userHeaders && !next.redirect) next = { ...next, userHeaders: existing.userHeaders };
   if (next.userHeaders && !existing?.userHeaders && !userLockOf(next)) throw new HaproxyConfigError(HEADERS_WITHOUT_USERS);
@@ -4940,6 +5003,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
       // Nur, wenn einer gesetzt ist: das Feld ist freiwillig, und ohne es ist
       // die Eingabe dieselbe wie vor seiner Einführung.
       ...(route.backendVerifyHost !== null ? { backendVerifyHost: route.backendVerifyHost } : {}),
+      ...(route.sendProxy ? { sendProxy: route.sendProxy } : {}),
     })),
     balance: service.balance,
     sticky: service.sticky,
@@ -4968,6 +5032,8 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     healthcheck: service.healthcheck,
     backendTls: service.backendTls,
     ...(service.backendVerifyHost !== null ? { backendVerifyHost: service.backendVerifyHost } : {}),
+    ...(service.sendProxy ? { sendProxy: service.sendProxy } : {}),
+    ...(service.clientCert ? { clientCert: { ...service.clientCert } } : {}),
   };
 }
 
@@ -5023,6 +5089,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
           check: r.check === true,
           backendTls: readBackendTlsInput(r.backendTls),
           ...readVerifyHostInput(r.backendVerifyHost, readBackendTlsInput(r.backendTls)),
+          ...(r.sendProxy ? { sendProxy: readSendProxyInput(r.sendProxy) } : {}),
         };
       })
     : [];
@@ -5093,6 +5160,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     : null;
 
   const userHeaders = redirect ? null : readUserHeadersInput(raw.userHeaders);
+  const clientCert = redirect ? null : readClientCertInput(raw.clientCert);
 
   return {
     // Ein unbekannter Wert wird durchgereicht und von der Prüfung abgelehnt,
@@ -5153,6 +5221,8 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     // sprechen könnten, und ihr Formular zeigt die Frage nicht.
     backendTls: redirect ? 'off' : readBackendTlsInput(raw.backendTls),
     ...readVerifyHostInput(raw.backendVerifyHost, redirect ? 'off' : readBackendTlsInput(raw.backendTls)),
+    ...(raw.sendProxy && !redirect ? { sendProxy: readSendProxyInput(raw.sendProxy) } : {}),
+    ...(clientCert !== undefined ? { clientCert } : {}),
   };
 }
 
@@ -5220,6 +5290,7 @@ export function readGlobalSettingsPatch(
     // gleich danach mit dem Grund ab, hier wäre eine Vermutung fehl am Platz.
     httpsLines: list(raw.httpsLines) ?? current.httpsLines ?? [],
     ...(protection ? { protection } : {}),
+    ...(raw.proxyProtocolFrom !== undefined ? { proxyProtocolFrom: list(raw.proxyProtocolFrom) ?? [] } : {}),
     ...(raw.shield
       ? { shield: readShieldInput(raw.shield, current.shield ?? undefined), shieldReplace: replacesShield(raw.shield) }
       : {}),

@@ -424,13 +424,10 @@ export const proxyPages: Dictionary = {
     'The file of {name} is removed. After that it can no longer be picked on any target.',
   'Die Zertifizierungsstelle {name} ist entfernt.': 'The certificate authority {name} is removed.',
   'Die Zertifizierungsstelle ließ sich nicht entfernen.': 'The certificate authority could not be removed.',
-  'Für Ziele, die HTTPS sprechen und deren Zertifikat aus einer eigenen CA kommt. Hinterlegen Sie hier das Zertifikat der CA und wählen Sie sie am Ziel unter „HTTPS, Zertifikat prüfen“ aus. HAProxy nimmt das Zertifikat des Ziels dann nur an, wenn diese Stelle es ausgestellt hat und es für die aufgerufene Domain gilt oder für den Namen, der am Ziel unter „Name im Zertifikat“ steht.':
-    'For targets that speak HTTPS and whose certificate comes from your own CA. Add the CA certificate here and pick it on the target under "HTTPS, verify certificate". HAProxy then accepts the target certificate only if this authority issued it and it is valid for the requested domain or for the name set on the target under "Name in the certificate".',
   '{count} Stelle': '{count} authority',
   '{count} Stellen': '{count} authorities',
   'Hinterlegen': 'Add',
   'Keine Zertifizierungsstelle hinterlegt': 'No certificate authority added',
-  'Gebraucht wird sie für Ziele, deren Zertifikat aus einer eigenen CA kommt.': 'It is needed for targets whose certificate comes from your own CA.',
   'Zertifikate der Stelle': 'Certificates of the authority',
   '(ausgestellt von {issuer})': '(issued by {issuer})',
   'Fingerabdruck SHA-256': 'SHA-256 fingerprint',

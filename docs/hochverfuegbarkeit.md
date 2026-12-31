@@ -54,7 +54,7 @@ Fassung unter `/etc/haproxy` anlegt, geht damit von selbst mit.
 
 | Ordner | Was mitgeht | Was nicht, und warum |
 |---|---|---|
-| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.strix-previous` und `.strix-original`), `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/` (samt Sperrlisten), `strix-identity/`, jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.strix-new` (vorläufige Dateien), `*.strix-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.strix-*` (Ordner von Zurückspielen und Abgleich) |
+| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.strix-previous` und `.strix-original`), `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/` (samt Sperrlisten), `strix-identity/`, `strix-mtls/`, jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.strix-new` (vorläufige Dateien), `*.strix-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.strix-*` (Ordner von Zurückspielen und Abgleich) |
 | `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei, `strix-trust/` | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/`, `http.header`: Reste des Programms, das bis 0.8 ausstellte. Ausführbares nimmt kein Knoten von einem anderen an |
 
 Verweise und Sonderdateien (Sockets) gehen nie mit. Was übergangen wurde,

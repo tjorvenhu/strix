@@ -74,6 +74,8 @@ const WITHOUT_TARGET = {
   healthcheck: false,
   backendTls: 'off',
   backendVerifyHost: null,
+  sendProxy: null,
+  clientCert: null,
 };
 
 /**
@@ -102,6 +104,7 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     check: route.check,
     backendTls: route.backendTls,
     backendVerifyHost: route.backendVerifyHost,
+    sendProxy: route.sendProxy,
   }));
 
   return {
@@ -125,6 +128,8 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     healthcheck: current.healthcheck,
     backendTls: current.backendTls,
     backendVerifyHost: current.backendVerifyHost,
+    sendProxy: current.sendProxy,
+    clientCert: current.clientCert,
     ...(becomesRedirect ? WITHOUT_TARGET : {}),
     ...given,
     ...mergeSubjects(current.userLock, given, 'lockUsers', 'lockGroups'),
@@ -132,6 +137,7 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
     // `true` heißt „weitergeben“, auch wenn es schon so ist. Dann bleiben die eigenen Namen.
     ...(current.userHeaders && given.userHeaders ? { userHeaders: { ...current.userHeaders, ...(isObject(given.userHeaders) ? sent(given.userHeaders) : {}) } } : {}),
+    ...(isObject(given.clientCert) && current.clientCert ? { clientCert: { ...current.clientCert, ...sent(given.clientCert) } } : {}),
     ...(isObject(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
     ...(Array.isArray(given.routes)
       ? {
@@ -155,6 +161,9 @@ export function mergeStreamPatch(current: HaproxyStream, body: Body): Record<str
     id: current.id,
     name: current.name,
     port: current.port,
+    // Leer statt weggelassen: aus einem eigenen Port wird keine durchgereichte Domain, das sagt `replaceStream`.
+    domains: current.domains,
+    sendProxy: current.sendProxy,
     servers: current.servers.map(({ name, target, weight }) => ({ name, target, weight })),
     balance: current.balance,
     check: current.check,

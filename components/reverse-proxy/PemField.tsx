@@ -23,7 +23,7 @@ export default function PemField({
   hint: string;
   rows: number;
   /** Was in der ersten Zeile steht, für den Platzhalter. */
-  kind?: 'CERTIFICATE' | 'PRIVATE KEY';
+  kind?: 'CERTIFICATE' | 'PRIVATE KEY' | 'X509 CRL';
   accept?: string;
   value: string;
   onChange: (value: string) => void;

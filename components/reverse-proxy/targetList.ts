@@ -20,7 +20,7 @@ export interface TargetRow {
   proxy: ProxyRow;
   service: HaproxyService | null;
   stream: HaproxyStream | null;
-  /** Die Hauptdomain. Bei einer TCP-Weiterleitung leer: ihren Namen („Port 5432“) übersetzt die Liste. */
+  /** Die Hauptdomain. Bei einem Port ohne Namen leer: ihren Namen („Port 5432“) übersetzt die Liste. */
   name: string;
   otherNames: string[];
   destinations: string[];
@@ -90,12 +90,12 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
     .map((stream): TargetRow => ({
       id: stream.id,
       scope: stream.scope as string,
-      kind: 'stream',
+      kind: stream.domains.length > 0 ? 'passthrough' : 'stream',
       proxy,
       service: null,
       stream,
-      name: stream.name,
-      otherNames: [],
+      name: stream.name || (stream.domains[0] ?? ''),
+      otherNames: stream.name ? stream.domains : stream.domains.slice(1),
       destinations: stream.servers.map((server) => server.target),
       state: proxy.health[stream.id] ?? 'unknown',
       protected: stream.allowedSources.length > 0,
@@ -162,11 +162,12 @@ function domainParts(name: string): [base: string, rest: string] {
 
 /** Erst nach Hauptdomain, dann nach dem Rest: alle Adressen einer Domain stehen beisammen, sie selbst zuerst. */
 function byName(a: TargetRow, b: TargetRow): number {
-  if (a.stream && b.stream) return (a.stream.port ?? 0) - (b.stream.port ?? 0);
-  // Ports stehen hinter den Domains.
-  if (a.stream || b.stream) return a.stream ? 1 : -1;
-  const [left, right] = [domainParts(a.name), domainParts(b.name)];
-  return left[0].localeCompare(right[0], 'de') || left[1].localeCompare(right[1], 'de');
+  // Eine durchgereichte Domain steht bei den Domains, Ports stehen dahinter.
+  const [left, right] = [a, b].map((row) => row.stream !== null && row.stream.domains.length === 0);
+  if (left && right) return (a.stream!.port ?? 0) - (b.stream!.port ?? 0);
+  if (left || right) return left ? 1 : -1;
+  const [one, other] = [a, b].map((row) => domainParts(row.stream?.domains[0] ?? row.name));
+  return one[0].localeCompare(other[0], 'de') || one[1].localeCompare(other[1], 'de');
 }
 
 const VALUE: Record<Exclude<TargetSort, 'name'>, (row: TargetRow) => number | null> = {

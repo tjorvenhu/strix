@@ -288,7 +288,9 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
   }
   if (opts.settings) {
     const { targets } = describe(opts);
-    return `Globale Einstellungen: ${targets}${suffix}`;
+    const from = opts.settings.proxyProtocolFrom;
+    const proxied = from ? `, PROXY-Protokoll ${from.length > 0 ? `von ${from.join(', ')}` : 'aus'}` : '';
+    return `Globale Einstellungen: ${targets}${proxied}${suffix}`;
   }
   if (opts.streamInput ?? opts.stream) {
     /* Die Absenderliste steht mit im Text und nicht nur der Port. „Port 5432
@@ -301,7 +303,7 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
     const sources =
       s.allowedSources.length > 0 ? `nur von ${s.allowedSources.join(', ')}` : 'von überall';
     return (
-      `TCP ${serviceId}${renamedStream}: ${streamLabel(s)} → ` +
+      `${s.domains?.length ? 'TLS' : 'TCP'} ${serviceId}${renamedStream}: ${streamLabel(s)} → ` +
       `${s.servers.map((t) => t.target).join(', ')} (${sources})${suffix}`
     );
   }
@@ -311,7 +313,8 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
         input.redirect ? input.redirect.to : input.servers.map((s) => s.target).join(', ')
       }`
     : '';
-  return `${serviceId}${renamed}${what}${suffix}`;
+  const cert = input?.clientCert ? `, Client-Zertifikat ${input.clientCert.required ? 'Pflicht' : 'freiwillig'} (${input.clientCert.ca})` : '';
+  return `${serviceId}${renamed}${what}${cert}${suffix}`;
 }
 
 /**

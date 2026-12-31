@@ -34,6 +34,12 @@
  * dem Port sitzt (sshd, ein Postgres, ein Docker-Mapping), weiß diese Datei
  * nicht; danach fragt die Vorabprüfung in `provision.ts`.
  *
+ * ── TLS durchreichen ──
+ *
+ * Eine Weiterleitung mit `domains` statt eines eigenen Ports: Port 443, nach dem Namen verteilt. Für das
+ * Formular ist es dieselbe Sache (Ziele, wer darf hin, Verfahren), in der Datei ein Backend statt eines
+ * `listen`, denn den Port öffnet `strix_sni` für alle zusammen (`passthrough.ts`, `listeners.ts`).
+ *
  * Ohne Importe außer denen aus `config.ts` und `lib/i18n` (rein), damit
  * Formular und Route dieselbe Prüfung benutzen und `tests/haproxy/streams.test.ts`
  * jede Einfügung an echtem Konfigurationstext nachrechnen kann.
@@ -42,15 +48,30 @@
 import { msg, msgid, type Message } from '../i18n/translate';
 import { clean, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
 import { PORTAL_STREAM_OPEN, portalAclFor, portalAclLines, portalStreamRule, readPortalAcl, readPortalInput, validatePortalAccess } from './portal';
+import {
+  PASSTHROUGH_PREFIX,
+  passthroughAclFor,
+  passthroughAclLines,
+  passthroughConflict,
+  passthroughEntries,
+  readPassthroughAcl,
+} from './passthrough';
+import { isSendProxy, readSendProxyInput, type SendProxy } from './send-proxy';
 import type { Subjects } from './subjects';
 import {
+  DOMAIN_PASSED,
   HaproxyConfigError,
   escapeRegExp,
   firstFreeId,
   insertBeforeScopeMarker,
   isValidBackendName,
   isValidBackendTarget,
+  isValidDomain,
   isValidServiceId,
+  isWildcardDomain,
+  findDomainConflict,
+  parseHaproxyConfig,
+  serviceIdFor,
   isValidSourceAddress,
   isReservedSection,
   isValidWeight,
@@ -138,7 +159,11 @@ export interface HaproxyStream {
    * null".
    */
   port: number | null;
+  /** Gesetzt heißt: TLS dieser Domains wird auf Port 443 durchgereicht. Sonst leer. */
+  domains: string[];
   servers: HaproxyBackendServer[];
+  /** Ob das Ziel die Adresse des Besuchers über das PROXY-Protokoll bekommt. */
+  sendProxy: SendProxy | null;
   balance: StreamBalance | null;
   /** Ob die server-Zeilen ein `check` tragen. In `mode tcp` ist das eine reine
    *  Verbindungsprobe: nimmt der Port drüben Verbindungen an. */
@@ -173,7 +198,10 @@ export interface CreateStreamInput {
   scope: HaproxyScope;
   id: string;
   name: string;
+  /** Mit `domains` immer 443. */
   port: number;
+  domains?: string[];
+  sendProxy?: SendProxy | null;
   servers: StreamServerInput[];
   balance: StreamBalance | null;
   check: boolean;
@@ -209,12 +237,14 @@ function sourceRuleFor(sources: string[], portal: boolean): string {
 }
 
 /** Wer den Port erreicht. Keine Zeile heißt: jeder. */
-function accessLines(id: string, sources: string[], portal: Subjects | null | undefined): string[] {
+function accessLines(id: string, sources: string[], portal: Subjects | null | undefined, passed = false): string[] {
   if (isOpenToAll({ allowedSources: sources, portal })) return [];
-  return [...portalAclLines(id, portal), ...(portal ? [portalStreamRule(id)] : []), sourceRuleFor(sources, Boolean(portal))];
+  const rules = [...(portal ? [portalStreamRule(id)] : []), sourceRuleFor(sources, Boolean(portal))];
+  // Eine durchgereichte Verbindung hat `strix_sni` schon angenommen. In einem Backend gibt es nur noch `content`.
+  return [...portalAclLines(id, portal), ...(passed ? rules.map((rule) => rule.replace('tcp-request connection', 'tcp-request content')) : rules)];
 }
 
-const SOURCE_RULE = /^tcp-request\s+connection\s+reject\s+if\s+!\{\s*src\s+([^}]+?)\s*\}(\s.*)?$/;
+const SOURCE_RULE = /^tcp-request\s+(?:connection|content)\s+reject\s+if\s+!\{\s*src\s+([^}]+?)\s*\}(\s.*)?$/;
 const BALANCE_RULE = /^balance\s+(\S+)$/;
 /** Die `bind`-Zeile, so wie `renderStreamBlock` sie schreibt: nur der Port,
  *  ohne Adresse davor und ohne Parameter dahinter. Alles andere (`ssl`, `v4v6`,
@@ -227,10 +257,13 @@ export const STREAM_NAME_MAX = 60;
 const isStreamName = (name: string) => name.length <= STREAM_NAME_MAX && name === name.trim() && !/\p{C}/u.test(name);
 
 /** Der Eintrag in einer Zeile, für Protokoll, Meldungen und Historie. */
-export function streamLabel({ name, port }: Pick<CreateStreamInput, 'name'> & { port: number | null }): string {
-  const address = port === null ? '' : `Port ${port}`;
+export function streamLabel({ name, port, domains }: Pick<CreateStreamInput, 'name' | 'domains'> & { port: number | null }): string {
+  const address = domains?.length ? domains.join(', ') : port === null ? '' : `Port ${port}`;
   return name && address ? `${name} (${address})` : name || address;
 }
+
+/** Der Port aller Websites, und damit der jeder durchgereichten Verbindung. */
+export const TLS_PORT = 443;
 
 export const STREAM_PORT_MIN = 1;
 export const STREAM_PORT_MAX = 65535;
@@ -255,6 +288,20 @@ export function validateNewStream(input: CreateStreamInput): Message | null {
   return validateStream(input, input.id !== '');
 }
 
+/** Die Domains einer durchgereichten Verbindung. */
+function validatePassedDomains({ domains = [], port, id }: CreateStreamInput, idGiven: boolean): Message | null {
+  const seen = new Set<string>();
+  for (const domain of domains) {
+    if (domain.includes('*') && !isWildcardDomain(domain)) return msg('Eine Wildcard wird als *.beispiel.example geschrieben: {domain}', { domain });
+    if (!isValidDomain(domain)) return msg('Ungültiger Domainname: {domain}', { domain });
+    if (seen.has(domain)) return msg('Die Domain {domain} steht doppelt in der Liste.', { domain });
+    seen.add(domain);
+  }
+  if (port !== TLS_PORT) return msg('TLS lässt sich nur auf Port 443 durchreichen.');
+  if (idGiven && !id.startsWith(PASSTHROUGH_PREFIX)) return msg('Die Kennung beginnt hier mit {prefix}.', { prefix: PASSTHROUGH_PREFIX });
+  return null;
+}
+
 /** Eine `Message`: das Formular übersetzt sie mit `t()`, die Route wirft sie als `ApiError`. */
 function validateStream(input: CreateStreamInput, idGiven: boolean): Message | null {
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(input.scope)) return msg('Es wurde keine Gruppe ausgewählt.');
@@ -272,8 +319,9 @@ function validateStream(input: CreateStreamInput, idGiven: boolean): Message | n
       max: STREAM_PORT_MAX,
     });
   }
-  const reserved = RESERVED_PORTS[input.port];
-  if (reserved) return reserved;
+  const domainsInvalid = input.domains?.length ? validatePassedDomains(input, idGiven) : (RESERVED_PORTS[input.port] ?? null);
+  if (domainsInvalid) return domainsInvalid;
+  if (!isSendProxy(input.sendProxy)) return msg('Unbekannte Fassung des PROXY-Protokolls. Erlaubt sind v1 und v2.');
 
   if (input.balance !== null && !STREAM_BALANCE.includes(input.balance)) {
     return msg('Unbekanntes Verteilverfahren.');
@@ -434,6 +482,10 @@ export function parseStreams(text: string): HaproxyStream[] {
   let current: {
     id: string;
     index: number;
+    /** Ein `backend` und kein `listen`: zählt nur, wenn es eine durchgereichte Verbindung ist. */
+    backend: boolean;
+    sni: string[];
+    sendProxy: (SendProxy | null)[];
     name: string;
     binds: number[];
     /** Wie viele `bind`-Zeilen dastanden, auch die unlesbaren. Aus `binds`
@@ -453,23 +505,26 @@ export function parseStreams(text: string): HaproxyStream[] {
     if (!current) return;
     const c = current;
     current = null;
+    if (c.backend && c.sni.length === 0) return;
 
     const extras = [...c.extras];
+    const domains = c.backend ? readPassthroughAcl(c.id, c.sni) : [];
+    if (domains === null || (c.backend && !c.id.startsWith(PASSTHROUGH_PREFIX))) extras.push(...c.sni);
     // Genau eine lesbare `bind`-Zeile. Zwei Ports in einem Abschnitt sind
     // gültige Konfiguration und trotzdem nichts, was dieses Formular
     // zurückschriebe — es hat ein Feld.
-    const port = c.bindLines === 1 && c.binds.length === 1 ? c.binds[0] : null;
+    const port = c.backend ? TLS_PORT : c.bindLines === 1 && c.binds.length === 1 ? c.binds[0] : null;
     if (port === null && c.bindLines > 0) extras.push(`bind (${c.bindLines}×, nicht abbildbar)`);
-    if (c.bindLines === 0) extras.push(msgid('ohne bind-Zeile'));
+    if (c.bindLines === 0 && !c.backend) extras.push(msgid('ohne bind-Zeile'));
     if (c.mode !== 'tcp') extras.push(c.mode === null ? msgid('ohne mode-Zeile') : `mode ${c.mode}`);
-    if (!c.log) extras.push(msgid('ohne option tcplog'));
+    if (!c.log && !c.backend) extras.push(msgid('ohne option tcplog'));
 
     const portal = readPortalAcl(c.id, c.access.filter((line) => line.startsWith(`acl ${portalAclFor(c.id)} `)));
     const rules = c.access.filter((line) => line.startsWith('tcp-request'));
     const allowedSources = SOURCE_RULE.exec(rules.at(-1) ?? '')?.[1].split(/\s+/) ?? [];
     // Leerzeichen in der Klammer schreibt mancher von Hand anders, am Sinn ändert das nichts.
     const plain = (lines: string[]) => lines.join('\n').replace(/[^\S\n]+/g, ' ');
-    if (plain(accessLines(c.id, allowedSources, portal)) !== plain(c.access)) {
+    if (plain(accessLines(c.id, allowedSources, portal, c.backend)) !== plain(c.access)) {
       if (rules.length > 1 && !portal) extras.push(msgid('mehrere tcp-request-connection-Regeln'));
       else extras.push(...c.access);
     }
@@ -480,6 +535,8 @@ export function parseStreams(text: string): HaproxyStream[] {
     if (c.servers.some((s) => s.check !== check)) {
       extras.push(msgid('server-Zeilen mit unterschiedlichem check'));
     }
+    const sendProxy = c.sendProxy[0] ?? null;
+    if (c.sendProxy.some((version) => version !== sendProxy)) extras.push(msgid('server-Zeilen mit unterschiedlichem PROXY-Protokoll'));
 
     const scope = scopeOf(c.index);
     const removable = scope !== null;
@@ -489,7 +546,9 @@ export function parseStreams(text: string): HaproxyStream[] {
       scope,
       name: c.name,
       port,
+      domains: domains ?? [],
       servers: c.servers,
+      sendProxy,
       balance: c.balance,
       check,
       allowedSources,
@@ -514,12 +573,15 @@ export function parseStreams(text: string): HaproxyStream[] {
       return;
     }
 
-    const listen = /^listen\s+(\S+)\s*$/.exec(line);
+    const listen = /^(listen|backend)\s+(\S+)\s*$/.exec(line);
     if (listen) {
       finish();
       current = {
-        id: listen[1],
+        id: listen[2],
         index,
+        backend: listen[1] === 'backend',
+        sni: [],
+        sendProxy: [],
         name: '',
         binds: [],
         bindLines: 0,
@@ -582,7 +644,12 @@ export function parseStreams(text: string): HaproxyStream[] {
       return;
     }
 
-    if (/^tcp-request\s+connection\s/.test(line) || line.startsWith(`acl ${portalAclFor(current.id)} `)) {
+    if (line.startsWith(`acl ${passthroughAclFor(current.id)} `)) {
+      current.sni.push(line);
+      return;
+    }
+
+    if (/^tcp-request\s+(connection|content)\s/.test(line) || line.startsWith(`acl ${portalAclFor(current.id)} `)) {
       current.access.push(line);
       return;
     }
@@ -591,8 +658,9 @@ export function parseStreams(text: string): HaproxyStream[] {
     if (server) {
       // Dieselbe Zeilenform wie in einem Backend, also derselbe Leser. Ein
       // eigener hier wäre der, der die Gewichtung vergisst.
-      const { check, weight, cookie, tls, leftover } = readServerParams(server[3] ?? '');
+      const { check, weight, cookie, tls, sendProxy, leftover } = readServerParams(server[3] ?? '');
       current.servers.push({ name: server[1], target: server[2], check, weight, tls });
+      current.sendProxy.push(sendProxy);
       // Eine Cookie-Marke gibt es in `mode tcp` nicht: sie setzt HTTP voraus.
       // Steht sie da, hat sie jemand von Hand hingeschrieben. Dasselbe für
       // `ssl`: eine Weiterleitung reicht durch, was kommt, und entschlüsselt
@@ -619,14 +687,18 @@ export function parseStreams(text: string): HaproxyStream[] {
  * die nichts unterscheidet.
  */
 export function renderStreamBlock(input: CreateStreamInput): string[] {
-  const lines = ['', `# AUTO: ${input.id}`, `listen ${input.id}`, `    ${MODE_LINE}`, `    ${LOG_LINE}`];
+  const passed = Boolean(input.domains?.length);
+  const lines = ['', `# AUTO: ${input.id}`, `${passed ? 'backend' : 'listen'} ${input.id}`, `    ${MODE_LINE}`];
+  // Ein Backend führt kein Protokoll, das tut das Frontend davor.
+  if (!passed) lines.push(`    ${LOG_LINE}`);
 
   if (input.name) lines.push(`    description ${quoted(input.name)}`);
-  lines.push(`    bind :${input.port}`);
+  if (passed) lines.push(...passthroughAclLines(input.id, input.domains!).map((line) => `    ${line}`));
+  else lines.push(`    bind :${input.port}`);
 
   // Vor allem anderen: wer die Datei liest, soll sehen, dass der Port nicht
   // offen ist, bevor er sieht, wohin er zeigt.
-  lines.push(...accessLines(input.id, input.allowedSources, input.portal).map((line) => `    ${line}`));
+  lines.push(...accessLines(input.id, input.allowedSources, input.portal, passed).map((line) => `    ${line}`));
   if (input.balance) lines.push(`    balance ${input.balance}`);
 
   lines.push('');
@@ -640,6 +712,7 @@ export function renderStreamBlock(input: CreateStreamInput): string[] {
         cookie: null,
         tls: 'off',
         checkSni: null,
+        sendProxy: input.sendProxy,
       })}`
     );
   });
@@ -656,6 +729,16 @@ export function renderStreamBlock(input: CreateStreamInput): string[] {
  */
 export function addStream(text: string, input: CreateStreamInput): string {
   return insertStream(text, input, null);
+}
+
+/** Eine Domain gehört entweder einem Ziel, dessen Verbindungen HAProxy öffnet, oder einem, das sie durchreicht. */
+function assertDomainsFree(text: string, domains: string[]): void {
+  const passed = passthroughConflict(passthroughEntries(text), domains);
+  if (passed) throw new HaproxyConfigError(DOMAIN_PASSED(passed));
+  const served = findDomainConflict(parseHaproxyConfig(text), domains);
+  if (served) {
+    throw new HaproxyConfigError(msg('Die Domain {domain} wird bereits von "{id}" bedient.', { domain: served.domain, id: served.service.id }));
+  }
 }
 
 /** `kept`: der Name, den der Abschnitt vor der Änderung schon trug. */
@@ -680,7 +763,8 @@ function insertStream(text: string, input: CreateStreamInput, kept: string | nul
     );
   }
 
-  const conflict = bindConflict(text, input.port);
+  if (input.domains?.length) assertDomainsFree(text, input.domains);
+  const conflict = input.domains?.length ? null : bindConflict(text, input.port);
   if (conflict) {
     throw new HaproxyConfigError(
       msg(
@@ -719,17 +803,18 @@ function sectionNamed(lines: string[], id: string): string | undefined {
 /**
  * Die Kennung für eine neue Weiterleitung, frei in DIESER Konfiguration: `tcp_5432`, und ist sie
  * vergeben, mit Zähler. Der Port ist, was sie eindeutig macht: zwei auf demselben lehnt `addStream`
- * ab. `reserved` wie bei `assignServiceId`: vergeben, aber noch nicht geschrieben.
+ * ab. Eine durchgereichte Verbindung heißt nach ihrer ersten Domain. `reserved` wie bei `assignServiceId`: vergeben, aber noch nicht geschrieben.
  */
 export function assignStreamId(
   text: string,
   port: number,
-  reserved: Iterable<string> = []
+  reserved: Iterable<string> = [],
+  domains: readonly string[] = []
 ): string {
   const lines = text.split('\n');
   const held = new Set(reserved);
   return firstFreeId(
-    `tcp_${port}`,
+    domains.length > 0 ? `${PASSTHROUGH_PREFIX}${serviceIdFor(domains[0])}` : `tcp_${port}`,
     (id) => held.has(id) || sectionNamed(lines, id) !== undefined
   );
 }
@@ -755,6 +840,8 @@ export function removeStream(text: string, id: string): string {
   let skipping = false;
   let touched = false;
   let lastWasSkipped = false;
+  // Ein Backend nur, wenn es keins eines anderen Ziels ist.
+  const passed = passthroughEntries(text).some((entry) => entry.id === id);
 
   const skip = () => {
     if (!lastWasSkipped && out.length > 0 && clean(out[out.length - 1]) === '') out.pop();
@@ -778,7 +865,7 @@ export function removeStream(text: string, id: string): string {
       continue;
     }
 
-    if (new RegExp(`^listen\\s+${escapeRegExp(id)}\\s*$`).test(line)) {
+    if (new RegExp(`^${passed ? 'backend' : 'listen'}\\s+${escapeRegExp(id)}\\s*$`).test(line)) {
       skip();
       skipping = true;
       continue;
@@ -803,7 +890,13 @@ export function removeStream(text: string, id: string): string {
  * beiden kein Reload liegt, in dem der Port nicht bedient wird.
  */
 export function replaceStream(text: string, oldId: string, input: CreateStreamInput): string {
-  const portal = input.portal === undefined ? parseStreams(text).find((stream) => stream.id === oldId)?.portal : input.portal;
+  const before = parseStreams(text).find((stream) => stream.id === oldId);
+  const portal = input.portal === undefined ? before?.portal : input.portal;
+  if (before && before.domains.length > 0 !== Boolean(input.domains?.length)) {
+    throw new HaproxyConfigError(
+      msg('Aus einer Weiterleitung mit eigenem Port wird keine durchgereichte Domain und umgekehrt. Legen Sie sie neu an.')
+    );
+  }
   return insertStream(removeStream(text, oldId), { ...input, portal }, oldId);
 }
 
@@ -826,6 +919,8 @@ export function toStreamInput(stream: HaproxyStream): CreateStreamInput {
     id: stream.id,
     name: stream.name,
     port: stream.port,
+    ...(stream.domains.length > 0 ? { domains: [...stream.domains] } : {}),
+    ...(stream.sendProxy ? { sendProxy: stream.sendProxy } : {}),
     servers: stream.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight })),
     balance: stream.balance,
     check: stream.check,
@@ -843,6 +938,8 @@ export function readStreamInput(body: unknown): CreateStreamInput {
 
   const rawBalance = String(raw.balance ?? '').trim();
   const portal = readPortalInput(raw);
+  // Genaue zuerst, so stehen und lesen sie sich in der Datei.
+  const domains = Array.isArray(raw.domains) ? raw.domains.map((entry) => String(entry).trim().toLowerCase()).filter(Boolean) : [];
 
   return {
     scope: String(raw.scope ?? '').trim(),
@@ -850,7 +947,9 @@ export function readStreamInput(body: unknown): CreateStreamInput {
     name: String(raw.name ?? '').trim(),
     // `Number` und nicht `parseInt`: „8080abc" soll als ungültig durchfallen
     // und nicht als 8080 durchgehen. NaN scheitert an `Number.isInteger`.
-    port: Number(String(raw.port ?? '').trim()),
+    port: Number(String(raw.port ?? (domains.length > 0 ? TLS_PORT : '')).trim()),
+    ...(domains.length > 0 ? { domains: [...domains.filter((name) => !isWildcardDomain(name)), ...domains.filter(isWildcardDomain)] } : {}),
+    ...(raw.sendProxy ? { sendProxy: readSendProxyInput(raw.sendProxy) } : {}),
     servers: Array.isArray(raw.servers)
       ? raw.servers.map((entry) => {
           const s = (entry ?? {}) as Record<string, unknown>;

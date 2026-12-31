@@ -37,7 +37,7 @@ export const POST = onlyOnce(async (request: Request) => {
     await requireCsrf(request);
     const session = await requireSession(request);
     const { t } = await getT();
-    const body = await jsonBody<{ name?: unknown; certificate?: unknown; replace?: unknown }>(request);
+    const body = await jsonBody<{ name?: unknown; certificate?: unknown; crl?: unknown; replace?: unknown }>(request);
     return ok(
       await saveCertificateAuthority(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) }, t)
     );

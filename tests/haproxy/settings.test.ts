@@ -214,6 +214,7 @@ describe('readGlobalSettingsPatch', () => {
   const CURRENT: GlobalSettings = {
     httpsLines: ['option forwardfor', 'http-request set-header X-Forwarded-Proto https'],
     formerExempt: [],
+    proxyProtocolFrom: [],
     protection: { blockedIps: ['198.51.100.0/24'], blockedCountries: ['RU'], rateLimit: null },
     shield: DEFAULT_SHIELD,
   };

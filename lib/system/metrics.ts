@@ -22,6 +22,7 @@
  * Minutenwerte (`GET /api/internal/haproxy/stats`).
  */
 
+import type { VisitorAuthority } from '../haproxy/visitor-authorities';
 import type { CertificateDue } from './certificates';
 import type { BackupHealthInput, CheckStatus, ForwardHealthInput, HealthReport, SyncHealthInput } from './health';
 import type { SystemContainer, SystemOverview } from './overview';
@@ -84,9 +85,11 @@ export interface MetricsInput {
   forwarding?: ForwardHealthInput[] | null;
   /** Der Abgleich zwischen Knoten. `null` oder fehlend: nicht zu lesen. */
   sync?: SyncHealthInput | null;
+  /** Wogegen Client-Zertifikate geprüft werden. `null` oder fehlend: nicht zu lesen. */
+  visitorAuthorities?: VisitorAuthority[] | null;
 }
 
-export function renderMetrics({ overview, health, certificates, backup, forwarding, sync }: MetricsInput): string {
+export function renderMetrics({ overview, health, certificates, backup, forwarding, sync, visitorAuthorities }: MetricsInput): string {
   const peers = sync?.role === 'primary' ? sync.peers : [];
   const forwards = (forwarding ?? []).filter((target) => target.enabled);
   const containers: { role: string; container: SystemContainer }[] = [
@@ -214,6 +217,15 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
       help: 'Expiration of a certificate as Unix time, read from the file HAProxy loads.',
       type: 'gauge',
       samples: expiries,
+    },
+    {
+      name: 'strix_client_ca_expiry_timestamp_seconds',
+      help: 'Expiration as Unix time of what HAProxy checks client certificates against: the authority (kind ca) and its revocation list (kind crl).',
+      type: 'gauge',
+      samples: (visitorAuthorities ?? []).flatMap(({ name, kind, expiresAt }) => {
+        const value = seconds(expiresAt);
+        return value === null ? [] : [{ labels: { authority: name, kind }, value }];
+      }),
     },
     {
       name: 'strix_certificate_renewal_ok',

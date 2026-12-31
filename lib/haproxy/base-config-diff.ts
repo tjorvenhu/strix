@@ -45,6 +45,8 @@
 
 import { msg, msgid } from '../i18n/translate';
 import { clean, HTTPS_MARKER, SECTION_KEYWORDS } from './blocks';
+import { syncEdge } from './edge';
+import { plainListeners, readProxyFrom } from './listeners';
 import {
   FORMER_ADMIN_ACL,
   protectionBlockRange,
@@ -408,7 +410,9 @@ function driftId(section: string, kind: BaseConfigDriftKind, line: string, occur
   return `${section}|${kind}|${line}${occurrence ? `|${occurrence}` : ''}`;
 }
 
-function analyze(text: string, options: BaseConfigOptions): Analysis {
+/** Verglichen wird die Datei, wie sie ohne Client-Zertifikate, Durchreichen und PROXY-Protokoll aussähe: die `bind`-Zeilen darin gehören dann Strix (`listeners.ts`). */
+function analyze(given: string, options: BaseConfigOptions): Analysis {
+  const text = plainListeners(given);
   const expectedLines = renderBaseConfig(options).split('\n');
   const lines = text.split('\n');
 
@@ -654,12 +658,13 @@ export function applyBaseConfigDrifts(text: string, options: BaseConfigOptions, 
     }
   }
 
-  let current = text;
+  let current = plainListeners(text);
   for (const { id } of order) {
     const analysis = analyze(current, options);
     const drift = analysis.drifts.find((entry) => entry.id === id);
     if (!drift) continue;
     current = applyOne(analysis, drift).join('\n');
   }
-  return current;
+  const from = readProxyFrom(text);
+  return syncEdge(current, from?.length ? from : undefined);
 }

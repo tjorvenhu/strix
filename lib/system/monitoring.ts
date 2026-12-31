@@ -17,6 +17,7 @@ import {
   type SyncHealthInput,
 } from './health';
 import { renderMetrics } from './metrics';
+import { readVisitorAuthorities } from '../haproxy/visitor-authorities';
 import { listCertificateExpiries, systemOverview } from './overview';
 
 /** So viele Läufe zurück wird nach dem letzten gelungenen gesehen. */
@@ -74,13 +75,14 @@ async function readSyncHealth(): Promise<SyncHealthInput | null> {
 }
 
 export async function readHealth(translator: Translator): Promise<HealthReport> {
-  const [overview, backup, forwarding, sync] = await Promise.all([
+  const [overview, backup, forwarding, sync, visitorAuthorities] = await Promise.all([
     systemOverview(),
     readBackupHealth(),
     readForwardHealth(),
     readSyncHealth(),
+    readVisitorAuthorities(),
   ]);
-  return judge(overview, { backup, forwarding, sync }, translator);
+  return judge(overview, { backup, forwarding, sync, visitorAuthorities }, translator);
 }
 
 /**
@@ -88,17 +90,19 @@ export async function readHealth(translator: Translator): Promise<HealthReport> 
  * die Sprache ist deshalb gleich.
  */
 export async function readMetrics(translator: Translator): Promise<string> {
-  const [overview, backup, forwarding, sync, certificates] = await Promise.all([
+  const [overview, backup, forwarding, sync, visitorAuthorities, certificates] = await Promise.all([
     systemOverview(),
     readBackupHealth(),
     readForwardHealth(),
     readSyncHealth(),
+    readVisitorAuthorities(),
     listCertificateExpiries(),
   ]);
   return renderMetrics({
     overview,
-    health: judge(overview, { backup, forwarding, sync }, translator),
+    health: judge(overview, { backup, forwarding, sync, visitorAuthorities }, translator),
     certificates,
+    visitorAuthorities,
     backup,
     forwarding,
     sync,

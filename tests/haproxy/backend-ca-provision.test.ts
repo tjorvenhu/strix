@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { ApiError } from '@/lib/api';
 import { SECTION_SEP, HEREDOC_DELIMITER } from '@/lib/shell';
 import { addService, backendCaFile, type CreateServiceInput } from '@/lib/haproxy/config';
@@ -6,6 +6,10 @@ import { inspectCaUpload, type InspectedCa } from '@/lib/haproxy/backend-ca';
 import { WITHOUT_SURFACE_PROTECTION } from '@/lib/haproxy/protected';
 import { germanText } from '@/lib/i18n/translate';
 import { ISSUING_CERT, ROOT_CERT } from './fixtures/ca-certs';
+import { LEAF_CERT } from './fixtures/upload-certs';
+import { CLIENT_ROOT, ISSUING_CRL, ROOT_CRL } from './fixtures/client-ca';
+import { CLIENT_CERT_LIST } from '@/lib/haproxy/client-cert';
+import { syncEdge } from '@/lib/haproxy/edge';
 
 /**
  * Hinterlegen, Ersetzen und Entfernen einer Zertifizierungsstelle gegen eine
@@ -50,11 +54,20 @@ vi.mock('@/lib/ssh', () => ({
     if (command.startsWith(`for f in '${DIR}'/*.pem`)) {
       return out(
         [...files.entries()]
-          .filter(([path]) => path.startsWith(`${DIR}/`) && path.endsWith('.pem'))
+          .filter(([path]) => path.startsWith(`${DIR}/`))
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([path, content]) => `==> ${path.slice(DIR.length + 1)}\n${content}\n`)
           .join('')
       );
+    }
+    if (command.startsWith("'awk'")) {
+      return out(`==> app.example.org.pem\n${LEAF_CERT}\n`);
+    }
+    if (command.startsWith('grep -qs ')) return (files.get(CFG) ?? '').includes(CLIENT_CERT_LIST) ? out(files.get(CFG)!) : out('', 1);
+    if (/^'cat' '[^']+'$/.test(command)) return files.has(words(command)[1]) ? out(files.get(words(command)[1])!) : out('cat: no such file', 1);
+    if (command.includes('domains.list')) {
+      if (command.includes("'tee'")) files.set(CLIENT_CERT_LIST, command.slice(command.indexOf('\n') + 1, command.lastIndexOf(`\n${HEREDOC_DELIMITER}`) + 1));
+      return out('');
     }
     if (command.includes('cat > "$1"')) {
       const body = command.slice(command.indexOf('\n') + 1, command.lastIndexOf(`\n${HEREDOC_DELIMITER}`) + 1);
@@ -98,7 +111,7 @@ vi.mock('@/lib/ssh', () => ({
   }),
 }));
 
-const { precheckUpdate, readBackendCas, removeBackendCa, uploadBackendCa } = await import('@/lib/haproxy/provision');
+const { precheckUpdate, readBackendCas, removeBackendCa, saveCaCrl, uploadBackendCa } = await import('@/lib/haproxy/provision');
 
 const server = { $id: 'local', name: 'test', host: '127.0.0.1', roleReverseProxy: true };
 
@@ -309,5 +322,54 @@ describe('ein Ziel auf eine Zertifizierungsstelle umstellen', () => {
     );
     expect(answer.text).toContain('Die Zertifizierungsstelle zweite ist nicht hinterlegt');
     expect(answer.text).not.toContain('intern ist');
+  });
+});
+
+describe('Sperrlisten für Client-Zertifikate', () => {
+  const CLIENT = () => inspected('firma', CLIENT_ROOT);
+  const CRL_FILE = `${DIR}/firma.crl`;
+  const protect = () => machine.files.set(CFG, syncEdge(addService(BASE.replace('certs/\n', 'certs/\n\n    # Globale HTTPS-Settings\n    option forwardfor\n'), { ...INPUT, clientCert: { ca: 'firma', required: true, header: null } })));
+
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-05T12:00:00Z') }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('eine neue Liste lädt HAProxy, wenn ein Ziel seine Besucher danach prüft', async () => {
+    await uploadBackendCa(server, CLIENT(), false);
+    expect(await saveCaCrl(server, 'firma', ROOT_CRL)).toMatchObject({ reloaded: false, usedBy: [] });
+    expect(machine.files.get(CRL_FILE)?.trim()).toBe(ROOT_CRL);
+    protect();
+    machine.log = [];
+    expect(await saveCaCrl(server, 'firma', ROOT_CRL)).toMatchObject({ reloaded: true, usedBy: ['app'], ca: { crl: { info: { revoked: 1 } } } });
+    expect(machine.log).toContain('reload');
+    expect(machine.files.get(CLIENT_CERT_LIST)).toContain(
+      `/etc/haproxy/certs/app.example.org.pem [ca-file ${DIR}/firma.pem verify required crl-file ${CRL_FILE}] app.example.org\n`
+    );
+    expect([...machine.files.keys()].filter((path) => path.includes('strix-previous') || path.includes('strix-new'))).toEqual([]);
+  });
+
+  it('lehnt HAProxy ab, gilt die alte weiter', async () => {
+    await uploadBackendCa(server, { ...CLIENT(), crl: `${ROOT_CRL}\n` }, false);
+    protect();
+    machine.checkCode = 1;
+    await refused(saveCaCrl(server, 'firma', null));
+    expect(machine.files.get(CRL_FILE)?.trim()).toBe(ROOT_CRL);
+  });
+
+  it('eine fremde kommt nicht auf die Platte, und eine neue Stelle nicht neben die alte Liste', async () => {
+    await uploadBackendCa(server, { ...CLIENT(), crl: ROOT_CRL }, false);
+    expect((await refused(saveCaCrl(server, 'firma', ISSUING_CRL))).text).toContain('stammt nicht');
+    const answer = await refused(uploadBackendCa(server, inspected('firma', ROOT_CERT), true));
+    expect(answer.status).toBe(409);
+    expect(answer.text).toContain('gehört nicht zur neuen');
+    expect((await refused(saveCaCrl(server, 'andere', ROOT_CRL))).status).toBe(404);
+  });
+
+  it('geht mit der Stelle, und die nicht, solange ein Ziel seine Besucher danach prüft', async () => {
+    await uploadBackendCa(server, { ...CLIENT(), crl: ROOT_CRL }, false);
+    protect();
+    expect((await refused(removeBackendCa(server, 'firma'))).status).toBe(409);
+    machine.files.set(CFG, BASE);
+    await removeBackendCa(server, 'firma');
+    expect([...machine.files.keys()].filter((path) => path.startsWith(DIR))).toEqual([]);
   });
 });

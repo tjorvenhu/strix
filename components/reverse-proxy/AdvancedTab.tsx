@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, Cable, ChevronDown, ExternalLink, ListPlus, Plus, Trash2, Waypoints, X } from 'lucide-react';
+import { ArrowRight, Cable, ChevronDown, ExternalLink, ListPlus, Network, Plus, Trash2, Waypoints, X } from 'lucide-react';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import {
@@ -12,9 +12,13 @@ import {
   type HeaderDirection,
   type HeaderRule,
 } from '@/lib/haproxy/config';
+import type { ClientCert } from '@/lib/haproxy/client-cert';
+import type { SendProxy } from '@/lib/haproxy/send-proxy';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import BackendTlsPick from './BackendTlsPick';
+import ClientCertSection from './ClientCertSection';
+import SendProxyPick from './SendProxyPick';
 
 /**
  * Der Schritt „Erweitert" eines Ziels: Pfad-Regeln, Header, lange Verbindungen.
@@ -41,6 +45,7 @@ export interface RouteRow {
   backendTls: BackendTls;
   /** Der Name, gegen den geprüft wird, wie er im Feld steht. Leer: die Domain der Anfrage. */
   backendVerifyHost: string;
+  sendProxy: SendProxy | null;
 }
 
 /** Ein Header im Formular. Eine Liste für beide Richtungen: so bleibt die Zeile stehen, wenn jemand die Richtung wechselt. */
@@ -55,6 +60,7 @@ const EMPTY_ROUTE: RouteRow = {
   check: true,
   backendTls: 'off',
   backendVerifyHost: '',
+  sendProxy: null,
 };
 
 /** Die Namen, unter denen die Regeln geschrieben werden: der eingetragene, sonst einer aus dem Pfad. */
@@ -168,6 +174,7 @@ function RouteCard({
   const notes = [
     route.backendTls === 'off' ? null : route.backendTls === 'insecure' ? t('HTTPS') : t('HTTPS, geprüft'),
     route.check ? null : t('Ohne Verbindungsprüfung'),
+    route.sendProxy ? t('PROXY-Protokoll') : null,
   ].filter((note): note is string => note !== null);
 
   return (
@@ -254,6 +261,10 @@ function RouteCard({
               <span className="toggle-slider" />
             </label>
           </div>
+          <div className="form-group">
+            <span className="form-label">{t('PROXY-Protokoll zum Ziel')}</span>
+            <SendProxyPick value={route.sendProxy} onChange={(sendProxy) => onChange({ sendProxy })} />
+          </div>
           <label className="form-group">
             <span className="form-label">
               {t('Name in Statistik und Log')}
@@ -291,6 +302,11 @@ export default function AdvancedTab({
   tunnelShown,
   verifyUnsupported,
   authorities,
+  sendProxy,
+  onSendProxy,
+  clientCert,
+  onClientCert,
+  surface,
 }: {
   routes: RouteRow[];
   onRoutes: (routes: RouteRow[]) => void;
@@ -303,6 +319,11 @@ export default function AdvancedTab({
   tunnelShown: boolean;
   verifyUnsupported: string | null;
   authorities: string[];
+  sendProxy: SendProxy | null;
+  onSendProxy: (value: SendProxy | null) => void;
+  clientCert: ClientCert | null;
+  onClientCert: (value: ClientCert | null) => void;
+  surface: boolean;
 }) {
   const { t } = useT();
   const names = routeNames(routes);
@@ -417,6 +438,19 @@ export default function AdvancedTab({
             </div>
           </div>
         )}
+      </section>
+
+      <ClientCertSection value={clientCert} onChange={onClientCert} authorities={authorities} surface={surface} />
+
+      <section className="form-section">
+        <SectionHead
+          icon={<Network size={17} />}
+          title={t('PROXY-Protokoll zum Ziel')}
+          info={t('Websites brauchen es selten: die Adresse des Besuchers steht schon in X-Forwarded-For. Manche Programme lesen sie nur aus dem PROXY-Protokoll. Eine Pfad-Regel hat ihre eigene Einstellung.')}
+          text={t('Wie das Ziel die Adresse des Besuchers erfährt.')}
+          action={null}
+        />
+        <SendProxyPick value={sendProxy} onChange={onSendProxy} />
       </section>
 
       {/* Hält schon die Grundkonfiguration offene Verbindungen, gibt es hier nichts einzustellen. */}

@@ -69,7 +69,7 @@ export async function GET(request: Request) {
     const streams = searchRows(
       probe.streams,
       words,
-      (stream) => [stream.id, stream.name, stream.port, ...stream.servers.map((server) => server.target)],
+      (stream) => [stream.id, stream.name, stream.port, ...stream.domains, ...stream.servers.map((server) => server.target)],
       (stream) => {
         const scope = scopeOf(scopes, stream.scope);
         return {

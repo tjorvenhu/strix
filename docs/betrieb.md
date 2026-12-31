@@ -19,7 +19,7 @@ Alle Daten liegen in einem Ordner auf dem Server: `STRIX_STORAGE`, ohne Angabe
 | Unterordner | In `strix` | In `strix-haproxy` | In `strix-postgres` | Inhalt |
 |---|---|---|---|---|
 | `strix/` | `/data` | | | `secrets.json`, Zähler der Anmeldeversuche |
-| `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/`, `strix-identity/`, Sicherungen |
+| `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/`, `strix-identity/`, `strix-mtls/`, Sicherungen |
 | `run/haproxy/` | `/run/haproxy` | `/run/haproxy` | | `admin.sock` (Stats), `master.sock` (Neuladen) |
 | `log/` | `/var/log/haproxy` | | | `haproxy.log`, der Mitschnitt für die Statistik |
 | `acme/` | `/root/.acme.sh` | | | Konten bei den Zertifizierungsstellen, Zertifikate, DNS-Zugangsdaten. Das Format ist das von acme.sh, siehe [`reverse-proxy.md`](reverse-proxy.md), „Der ACME-Client“ |
@@ -902,7 +902,7 @@ bekommt eine eigene Mail.
 |---|---|---|
 | `certificate_renewal_failed` | ein Zertifikat ließ sich nicht erneuern oder nicht einsetzen | täglicher Lauf |
 | `certificate_expiring` | ein Zertifikat ist weniger als 14 Tage gültig, eine Mail für alle | täglicher Lauf |
-| `backend_ca_expiring` | eine hinterlegte Zertifizierungsstelle, die ein Ziel benutzt, ist weniger als 30 Tage gültig, eine Mail für alle | täglicher Lauf |
+| `backend_ca_expiring` | eine hinterlegte Zertifizierungsstelle, die ein Ziel benutzt, ist weniger als 30 Tage gültig, oder die Sperrliste für Client-Zertifikate läuft ab (im letzten Drittel ihrer Laufzeit, höchstens sieben Tage vorher), eine Mail für alle | täglicher Lauf |
 | `haproxy_down` | der Container läuft bei zwei Prüfungen in Folge nicht | alle zwei Minuten |
 | `backend_down` | kein Ziel eines Eintrags antwortet, bei zwei Prüfungen in Folge | alle zwei Minuten |
 | `backend_recovered` | ein Eintrag, dessen Ausfall gemeldet wurde, antwortet zweimal in Folge wieder | alle zwei Minuten |

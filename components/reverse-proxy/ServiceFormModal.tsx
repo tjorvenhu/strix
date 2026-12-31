@@ -53,6 +53,8 @@ import { certCovers } from '@/lib/haproxy/certs';
 import { refuseSurfaceLockout, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
 import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/haproxy/lock-exceptions';
 import type { UserHeaders } from '@/lib/haproxy/user-headers';
+import type { ClientCert } from '@/lib/haproxy/client-cert';
+import type { SendProxy } from '@/lib/haproxy/send-proxy';
 import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
@@ -327,6 +329,7 @@ export default function ServiceFormModal({
       check: route.check,
       backendTls: route.backendTls,
       backendVerifyHost: route.backendVerifyHost ?? '',
+      sendProxy: route.sendProxy,
     })) ?? []
   );
   /**
@@ -402,6 +405,8 @@ export default function ServiceFormModal({
   /** Wer hineindarf, bei der Sperre auf Benutzer. */
   const [lockUsers, setLockUsers] = useState<string[]>(source?.userLock?.users ?? []);
   const [lockGroups, setLockGroups] = useState<string[]>(source?.userLock?.groups ?? []);
+  const [clientCert, setClientCert] = useState<ClientCert | null>(source?.clientCert ?? null);
+  const [sendProxy, setSendProxy] = useState<SendProxy | null>(source?.sendProxy ?? null);
   const [userHeaders, setUserHeaders] = useState<UserHeaders | null>(source?.userHeaders ?? null);
   /** Von wo man hineindarf, bei der Sperre auf Adressen. Vorschlag: die eigene. */
   const clientIp = proxies.find((p) => p.$id === serverId)?.clientIp ?? null;
@@ -557,6 +562,7 @@ export default function ServiceFormModal({
           backendTls: route.backendTls,
           // Nur, wo geprüft wird, und nur, wenn einer dasteht: sonst fehlt das Feld.
           ...readVerifyHostInput(route.backendVerifyHost, route.backendTls),
+          sendProxy: route.sendProxy,
         })),
     balance: spreading ? balance : null,
     sticky: spreading && sticky,
@@ -588,6 +594,8 @@ export default function ServiceFormModal({
     // Das Weiterleitungs-Formular zeigt die Frage nicht, also schickt es HTTP.
     backendTls: redirecting ? 'off' : backendTls,
     ...readVerifyHostInput(backendVerifyHost, redirecting ? 'off' : backendTls),
+    sendProxy: redirecting ? null : sendProxy,
+    clientCert: redirecting ? null : clientCert,
   };
   /** Die Eingabe als ein Wert: woran eine Meldung der Prüfung hängt (`formErrorFor`). */
   const inputKey = JSON.stringify([input, lockPassword, dnsHook]);
@@ -604,7 +612,7 @@ export default function ServiceFormModal({
     domains: 0,
     ziel: 0,
     schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0) + (input.userHeaders ? 1 : 0),
-    erweitert: input.routes.length + addonCount,
+    erweitert: input.routes.length + addonCount + (input.sendProxy ? 1 : 0) + (input.clientCert ? 1 : 0),
   };
 
   /* Das Ziel, über das die Adresse von Strix läuft, behält deren Domain
@@ -1987,6 +1995,11 @@ export default function ServiceFormModal({
                   tunnelShown={tunnelShown}
                   verifyUnsupported={verifyUnsupported}
                   authorities={backendCas}
+                  sendProxy={sendProxy}
+                  onSendProxy={setSendProxy}
+                  clientCert={clientCert}
+                  onClientCert={setClientCert}
+                  surface={surface !== null}
                 />
               )}
 

@@ -223,6 +223,21 @@ describe('notificationMail', () => {
     expect(single(1)).toBe('Zertifizierungsstelle intern-root läuft in einem Tag ab');
   });
 
+  it('nennt eine Sperrliste beim Namen und sagt, was nach ihrem Ablauf geschieht', () => {
+    const crl = (daysLeft: number) => ({ name: 'firma', expiresAt: '2026-11-28T18:00:00.000Z', daysLeft, usedBy: ['wiki'], crl: true as const });
+    const mail = notificationMail({ type: 'backend_ca_expiring', authorities: [crl(4)] }, ctx);
+    expect(mail.subject).toBe('Sperrliste von firma läuft am 28.11.2026 ab');
+    expect(mail.text).toContain('jedes Client-Zertifikat dieser Stelle ab');
+    expect(mail.text).not.toContain('503');
+    expect(notificationMail({ type: 'backend_ca_expiring', authorities: [crl(-1)] }, ctx).subject).toBe('Sperrliste von firma ist abgelaufen');
+    const both = notificationMail(
+      { type: 'backend_ca_expiring', authorities: [crl(4), { name: 'firma', expiresAt: '2026-12-06T12:00:00.000Z', daysLeft: 12, usedBy: ['wiki'] }] },
+      ctx
+    );
+    expect(both.text).toContain('Sperrliste von firma');
+    expect(both.text).toContain('503');
+  });
+
   it('maskiert, was von außen kommt', () => {
     const mail = notificationMail({ type: 'backup_failed', detail: '<img src=x onerror=alert(1)>' }, ctx);
     expect(mail.html).not.toContain('<img src=x');

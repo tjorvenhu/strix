@@ -1,5 +1,5 @@
 import {
-  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, IdCard, KeyRound, Lock, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
+  BadgeCheck, Bot, Cookie, CornerUpRight, EyeOff, GitBranch, IdCard, KeyRound, Lock, LockKeyhole, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
@@ -123,6 +123,15 @@ export function readOnlyHint(service: HaproxyService, t: Translator['t']): strin
  */
 export function streamSourceBadge(stream: HaproxyStream, t: Translator['t']): TargetBadge {
   const { allowedSources: sources } = stream;
+  // Wie bei jeder Website: offen ist der Normalfall, und das Ziel hat sein eigenes Zertifikat.
+  if (stream.domains.length > 0 && sources.length === 0) {
+    return {
+      key: 'passthrough',
+      icon: <LockKeyhole size={SIZE} />,
+      label: t('TLS durchgereicht'),
+      tooltip: t('HAProxy öffnet die Verbindung nicht. Das Zertifikat liegt beim Ziel.'),
+    };
+  }
   if (sources.length === 0) {
     return {
       key: 'open',
@@ -195,6 +204,14 @@ export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyRe
         .join(' · '),
     },
     headers.length > 0 && { key: 'headers', icon: <SlidersHorizontal size={SIZE} />, label: t('Header'), tooltip: headers.join(' · ') },
+    service.clientCert !== null && {
+      key: 'client-cert',
+      icon: <BadgeCheck size={SIZE} />,
+      label: t('Client-Zertifikat'),
+      tooltip: service.clientCert.required
+        ? t('Hinein kommt nur, wer ein Zertifikat von {ca} hat.', { ca: service.clientCert.ca })
+        : t('HAProxy fragt nach einem Zertifikat von {ca} und lässt auch ohne durch.', { ca: service.clientCert.ca }),
+    },
     service.userHeaders !== null && {
       key: 'user-headers',
       icon: <IdCard size={SIZE} />,

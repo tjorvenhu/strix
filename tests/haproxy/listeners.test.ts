@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest';
+import { renderBaseConfig } from '@/lib/haproxy/base-config';
+import { applyBaseConfigDrifts, diffBaseConfig } from '@/lib/haproxy/base-config-diff';
+import { readBaseSettings, writeBaseSettings } from '@/lib/haproxy/base-settings';
+import {
+  addScope,
+  addService,
+  applyGlobalSettings,
+  parseGlobalSettings,
+  parseHaproxyConfig,
+  readServiceInput,
+  removeService,
+  toCreateInput,
+  type CreateServiceInput,
+} from '@/lib/haproxy/config';
+import { syncEdge } from '@/lib/haproxy/edge';
+import { plainListeners, PROXY_FROM_MAX, readProxyFrom, validateProxyFrom } from '@/lib/haproxy/listeners';
+import { nameRules, passthroughEntries } from '@/lib/haproxy/passthrough';
+import { mergeStreamPatch } from '@/lib/haproxy/patch';
+import { refuseSurfacePassthrough } from '@/lib/haproxy/protected';
+import { proxyProtocolWarning } from '@/lib/haproxy/protection-guard';
+import { addStream, parseBindPorts, parseStreams, removeStream, replaceStream, toStreamInput, validateNewStream, type CreateStreamInput } from '@/lib/haproxy/streams';
+import { fromTrialPorts, inRealPorts, toTrialPorts } from '@/lib/haproxy/trial-ports';
+import { germanText, type Message } from '@/lib/i18n/translate';
+
+/**
+ * Was Strix an Port 80 und 443 einsetzt und wieder herausnimmt. Ob HAProxy damit das Richtige tut, zeigt
+ * `scripts/verify-tls-edge.ts`.
+ */
+
+const OPTIONS = { ipv6: true, errorStatuses: [404, 503] };
+const BASE = addScope(renderBaseConfig(OPTIONS), 'KUNDEN');
+const site = (id: string, domains: string[], extra: Partial<CreateServiceInput> = {}): CreateServiceInput => ({
+  ...readServiceInput({ scope: 'KUNDEN', id, domains, servers: [{ name: 'server1', target: '192.0.2.4:80' }] }),
+  ...extra,
+});
+const passed = (id: string, domains: string[], extra: Partial<CreateStreamInput> = {}): CreateStreamInput => ({
+  scope: 'KUNDEN',
+  id,
+  name: '',
+  port: 443,
+  domains,
+  servers: [{ name: 'server1', target: '192.0.2.9:443', weight: null }],
+  balance: null,
+  check: true,
+  allowedSources: [],
+  ...extra,
+});
+const CERT = { ca: 'firma', required: true, header: null };
+
+const WITH_SITE = addService(BASE, site('app', ['app.example.org']));
+const PASSED = syncEdge(addStream(WITH_SITE, passed('tls_mail', ['mail.example.org'])));
+const LB = ['192.0.2.1', '2001:db8::/64'];
+const ALL = syncEdge(addStream(addService(BASE, site('app', ['app.example.org'], { clientCert: CERT })), passed('tls_mail', ['mail.example.org'])), LB);
+const text = (message: Message | null) => (message ? germanText(message) : null);
+
+describe('Ohne eingeschaltete Funktion', () => {
+  it('bleibt die Datei Zeichen für Zeichen dieselbe', () => {
+    expect(syncEdge(WITH_SITE)).toBe(WITH_SITE);
+    expect(syncEdge(WITH_SITE, [])).toBe(WITH_SITE);
+    expect(plainListeners(WITH_SITE)).toBe(WITH_SITE);
+    const foreign = 'frontend web\r\n  bind *:80\r\n  bind :443 ssl crt /x.pem # eigenes\r\n';
+    expect(syncEdge(foreign)).toBe(foreign);
+  });
+
+  it('auch wieder, nachdem alles ausgeschaltet ist', () => {
+    const off = syncEdge(removeStream(ALL, 'tls_mail'), []);
+    expect(off).toContain('crt-list');
+    expect(syncEdge(removeService(off, 'app'))).toBe(removeService(WITH_SITE, 'app'));
+    expect(plainListeners(PASSED)).toBe(addStream(WITH_SITE, passed('tls_mail', ['mail.example.org'])));
+  });
+});
+
+describe('TLS durchreichen', () => {
+  it('stellt ein Frontend vor Port 443 und lässt HTTP/3, wo es ist', () => {
+    const [front, back] = [PASSED.slice(PASSED.indexOf('frontend strix_sni')), PASSED.slice(0, PASSED.indexOf('frontend strix_sni'))];
+    expect(front).toMatch(/^ {4}bind :443$/m);
+    expect(front).toContain('use_backend tls_mail if { req.ssl_sni -i mail.example.org }');
+    expect(front).toContain('default_backend strix_https');
+    expect(front).toContain('send-proxy-v2');
+    expect(back).toContain('# STRIX SNI: bind :443 ');
+    expect(back).toMatch(/^ {4}bind unix@\S+ accept-proxy .*mode 600 .*\bssl crt \/etc\/haproxy\/certs\//m);
+    expect(back.match(/^ {4}bind quic\S+/gm)).toEqual(BASE.match(/^ {4}bind quic\S+/gm));
+    expect(back).not.toMatch(/^ {4}bind :443/m);
+  });
+
+  it('ist beim zweiten Mal unverändert und schreibt jeden Port nur einmal', () => {
+    expect(syncEdge(PASSED)).toBe(PASSED);
+    expect(syncEdge(ALL)).toBe(ALL);
+    const sections = parseBindPorts(ALL).filter((bind) => bind.port === 443).map((bind) => bind.section);
+    expect(new Set(sections)).toEqual(new Set([...parseBindPorts(BASE).filter((bind) => bind.port === 443 && bind.section !== 'frontend public_https').map((bind) => bind.section), ...sections]));
+    expect(sections).toContain('frontend strix_sni');
+  });
+
+  it('liest das Ziel wieder, und derselbe Eintrag noch einmal ändert nichts', () => {
+    const input = passed('tls_mail', ['mail.example.org', '*.mail.example.org'], { sendProxy: 'v1', allowedSources: ['198.51.100.0/24'], name: 'Post' });
+    const config = syncEdge(addStream(WITH_SITE, input));
+    const stream = parseStreams(config).find((entry) => entry.id === 'tls_mail')!;
+    expect(stream).toMatchObject({ domains: input.domains, port: 443, sendProxy: 'v1', allowedSources: input.allowedSources, name: 'Post', extras: [], editable: true });
+    expect(syncEdge(replaceStream(config, 'tls_mail', toStreamInput(stream)!))).toBe(config);
+    // Gelesen werden weiter alle anderen Ziele, und keine Sperre greift hinter dem Backend.
+    expect(parseHaproxyConfig(config).map((service) => service.id)).toContain('app');
+    expect(config).toContain('tcp-request content reject if !{ src 198.51.100.0/24 }');
+  });
+
+  it('der genauere Name gewinnt, auch gegen eine durchgereichte Wildcard', () => {
+    const entries = [{ id: 'tls_alle', domains: ['*.example.org'] }, { id: 'tls_lab', domains: ['*.lab.example.org', 'x.example.org'] }];
+    expect(nameRules(entries, ['app.example.org', 'www.example.com'])).toEqual([
+      { name: 'x.example.org', id: 'tls_lab' },
+      { name: 'app.example.org', id: null },
+      { name: '*.lab.example.org', id: 'tls_lab' },
+      { name: '*.example.org', id: 'tls_alle' },
+    ]);
+    const config = syncEdge(addStream(WITH_SITE, passed('tls_alle', ['*.example.org'])));
+    expect(config).toContain('use_backend strix_https if { req.ssl_sni -i app.example.org }');
+    // Kommt ein Ziel dazu, kommt sein Name dazu.
+    expect(syncEdge(addService(config, site('neu', ['neu.example.org'])))).toMatch(/use_backend strix_https if \{ req\.ssl_sni -i [^}]*neu\.example\.org/);
+  });
+
+  it('dieselbe Domain geht nicht zweimal', () => {
+    expect(() => addStream(PASSED, passed('tls_b', ['mail.example.org']))).toThrow();
+    expect(() => addStream(PASSED, passed('tls_b', ['app.example.org']))).toThrow();
+    expect(() => addService(PASSED, site('b', ['mail.example.org']))).toThrow();
+    expect(() => addService(PASSED, site('strix_sni', ['b.example.org']))).toThrow();
+  });
+
+  it('prüft die Eingabe', () => {
+    const check = (extra: Partial<CreateStreamInput>) => text(validateNewStream(passed('', ['mail.example.org'], extra)));
+    expect(check({})).toBeNull();
+    expect(check({ port: 8443 })).toContain('nur auf Port 443');
+    expect(check({ domains: ['mail'] })).toContain('Ungültiger Domainname');
+    expect(check({ domains: ['a.example.org', 'a.example.org'] })).toContain('doppelt');
+    expect(check({ domains: ['a*.example.org'] })).toContain('Wildcard');
+    expect(check({ sendProxy: 'v3' as 'v2' })).toContain('PROXY-Protokoll');
+    expect(check({ domains: [] })).toContain('Websites');
+  });
+
+  it('eine Änderung ohne Domains lässt sie stehen', () => {
+    const stream = parseStreams(PASSED).find((entry) => entry.id === 'tls_mail')!;
+    expect(mergeStreamPatch(stream, { name: 'Post' }).domains).toEqual(['mail.example.org']);
+  });
+
+  it('von Hand geänderte Namen sind nicht mehr zu ändern', () => {
+    const changed = PASSED.replace('acl sni_tls_mail req.ssl_sni -i mail.example.org', 'acl sni_tls_mail req.ssl_sni -m beg -i mail');
+    expect(parseStreams(changed).find((entry) => entry.id === 'tls_mail')).toMatchObject({ editable: false });
+    expect(passthroughEntries(changed)).toEqual([]);
+  });
+
+  it('die Oberfläche von Strix geht nicht ans falsche Ziel', () => {
+    const refused = (own: string, domains: string[], host = 'strix.example.org') => refuseSurfacePassthrough({ serviceId: 'app', scope: 'KUNDEN', host, url: `https://${host}` }, addStream(addService(BASE, site('app', [own])), passed('tls_a', domains)), [own]) !== null;
+    expect(refused('*.example.org', ['strix.example.org'])).toBe(true);
+    expect(refused('strix.example.org', ['*.example.org'])).toBe(false);
+    expect(refused('*.lab.example.org', ['*.example.org'], 'strix.lab.example.org')).toBe(false);
+    expect(refused('*.example.org', ['mail.example.org'])).toBe(false);
+  });
+
+  it('braucht einen eigenen Port 443', () => {
+    const bare = addScope('frontend web\n    mode http\n    bind :80\n\n    # Globale HTTPS-Settings\n    option forwardfor\n', 'KUNDEN');
+    expect(() => syncEdge(addStream(bare, passed('tls_a', ['a.example.org'])))).toThrow(/Port 443/);
+  });
+
+  it('der Socket liegt im chroot, oder ohne einen dort, wo HAProxy ihn findet', () => {
+    const socket = (config: string) => /server https (\S+)/.exec(syncEdge(addStream(config, passed('tls_a', ['a.example.org']))))![1];
+    expect(BASE).toContain('chroot /var/lib/haproxy');
+    expect(socket(BASE)).toBe('unix@/strix-https.sock');
+    expect(socket(BASE.replace('    chroot /var/lib/haproxy\n', ''))).toBe('unix@/var/lib/haproxy/strix-https.sock');
+    expect(socket(BASE.replace('chroot /var/lib/haproxy', 'chroot auto'))).toBe('abns@strix-https');
+  });
+});
+
+describe('PROXY-Protokoll vom Load Balancer', () => {
+  it('steht einmal je Frontend mit Port 80 oder 443 und wird wieder gelesen', () => {
+    const config = syncEdge(WITH_SITE, LB);
+    const rule = 'tcp-request connection expect-proxy layer4 if { src 192.0.2.1 2001:db8::/64 }';
+    expect(config.split(rule)).toHaveLength(3);
+    expect(readProxyFrom(config)).toEqual(LB);
+    expect(parseGlobalSettings(config).proxyProtocolFrom).toEqual(LB);
+    expect(syncEdge(config)).toBe(config);
+    expect(syncEdge(config, [])).toBe(WITH_SITE);
+  });
+
+  it('mit durchgereichtem TLS nur an den Ports nach außen', () => {
+    const inner = ALL.slice(ALL.indexOf('frontend public_https'), ALL.indexOf('frontend strix_sni'));
+    expect(ALL.match(/expect-proxy/g)).toHaveLength(2 + (/bind quic/.test(inner) && inner.includes('expect-proxy') ? 1 : 0));
+    expect(ALL.slice(ALL.indexOf('frontend strix_sni'))).toContain('expect-proxy');
+  });
+
+  it('von Hand eingerichtet bleibt es und lässt sich hier nicht ändern', () => {
+    const own = WITH_SITE.replace('    bind :443', '    tcp-request connection expect-proxy layer4 if { src 192.0.2.77 }\n    bind :443');
+    expect(readProxyFrom(own)).toBeNull();
+    expect(syncEdge(own)).toBe(own);
+    expect(() => syncEdge(own, LB)).toThrow(/von Hand/);
+  });
+
+  it('nimmt nur Adressen, die ein Load Balancer sein können', () => {
+    expect(validateProxyFrom(LB)).toBeNull();
+    expect(text(validateProxyFrom(['0.0.0.0/0']))).toContain('zu groß');
+    expect(text(validateProxyFrom(['::/0']))).toContain('zu groß');
+    expect(text(validateProxyFrom(['lb.example.org']))).toContain('Keine gültige Adresse');
+    expect(text(validateProxyFrom(['192.0.2.1', '192.0.2.1']))).toContain('doppelt');
+    expect(text(validateProxyFrom(Array.from({ length: PROXY_FROM_MAX + 1 }, (_, i) => `192.0.2.${i}`)))).toContain('Mehr als');
+  });
+
+  it('warnt, wenn die eigene Verbindung abreißen könnte', () => {
+    expect(text(proxyProtocolWarning([], ['192.0.2.0/24'], '192.0.2.5'))).toContain('192.0.2.5');
+    expect(proxyProtocolWarning([], ['192.0.2.0/24'], '198.51.100.5')).toBeNull();
+    expect(proxyProtocolWarning(LB, LB, '192.0.2.1')).toBeNull();
+    expect(text(proxyProtocolWarning(LB, [], '198.51.100.5'))).toContain('Schalten Sie es dort');
+  });
+});
+
+describe('Zusammen mit dem, was sonst an den Ports hängt', () => {
+  it('die Probe auf anderen Ports findet zurück', () => {
+    const trial = toTrialPorts(ALL, 8000).text;
+    expect(trial).toContain('bind :8443');
+    expect(fromTrialPorts(trial)).toBe(ALL);
+    expect(syncEdge(trial)).toBe(trial);
+    const added = inRealPorts(trial, (config) => syncEdge(addStream(config, passed('tls_b', ['b.example.org']))));
+    expect(fromTrialPorts(added)).toBe(syncEdge(addStream(ALL, passed('tls_b', ['b.example.org']))));
+  });
+
+  it('der Vergleich mit der Grundkonfiguration meldet keine Abweichung', () => {
+    const before = diffBaseConfig(BASE, OPTIONS);
+    for (const config of [PASSED, ALL, syncEdge(WITH_SITE, LB)]) expect(diffBaseConfig(config, OPTIONS)).toEqual(before);
+  });
+
+  it('eine Abweichung wird angeglichen, ohne die Zusätze zu verlieren', () => {
+    const line = /^ {4}bind quic.*\n/m.exec(ALL)![0];
+    const broken = ALL.replace(line, '');
+    const fixed = applyBaseConfigDrifts(broken, OPTIONS, diffBaseConfig(broken, OPTIONS).drifts.map((drift) => drift.id));
+    expect(fixed).toContain(line);
+    expect(readProxyFrom(fixed)).toEqual(LB);
+    expect(syncEdge(fixed)).toBe(fixed);
+  });
+
+  it('die Werte der Grundkonfiguration landen in der richtigen Zeile', () => {
+    expect(readBaseSettings(ALL, OPTIONS)).toEqual(readBaseSettings(BASE, OPTIONS));
+    expect(writeBaseSettings(ALL, OPTIONS, {})).toBe(ALL);
+    const change = { client: 77, tlsMin: 'TLSv1.3' };
+    expect(writeBaseSettings(BASE, OPTIONS, change)).not.toBe(BASE);
+    const changed = writeBaseSettings(ALL, OPTIONS, change);
+    expect(readBaseSettings(changed, OPTIONS)).toEqual(readBaseSettings(writeBaseSettings(BASE, OPTIONS, change), OPTIONS));
+    expect(syncEdge(changed, LB)).toBe(changed);
+    expect(fromTrialPorts(writeBaseSettings(toTrialPorts(ALL, 8000).text, OPTIONS, change))).toBe(changed);
+  });
+
+  it('die globalen Einstellungen lassen sich speichern', () => {
+    const settings = parseGlobalSettings(ALL);
+    expect(applyGlobalSettings(ALL, { ...settings, httpsLines: settings.httpsLines ?? [], protection: settings.protection ?? undefined, shield: settings.shield ?? undefined, proxyProtocolFrom: LB })).toBe(ALL);
+  });
+
+  it('ein Ziel mit PROXY-Protokoll und Pfad-Regel wird gelesen, wie es geschrieben wurde', () => {
+    const input = site('app', ['app.example.org'], {
+      sendProxy: 'v2',
+      healthcheck: true,
+      backendTls: 'insecure',
+      routes: [{ name: 'api', paths: ['/api'], servers: [{ name: 'server1', target: '192.0.2.4:81' }], check: true, backendTls: 'off', sendProxy: 'v1' }],
+    });
+    const config = addService(BASE, input);
+    const service = parseHaproxyConfig(config).find((entry) => entry.id === 'app')!;
+    expect(service).toMatchObject({ sendProxy: 'v2', extras: [], editable: true, routes: [{ sendProxy: 'v1' }] });
+    expect(addService(BASE, toCreateInput(service))).toBe(config);
+  });
+});

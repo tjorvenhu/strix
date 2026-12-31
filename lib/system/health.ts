@@ -22,6 +22,7 @@
  * Ausfall des Docker-Sockets nie.
  */
 
+import type { VisitorAuthority } from '../haproxy/visitor-authorities';
 import type { Translator } from '../i18n';
 import type { RunStatus } from '../types';
 import type { SystemOverview } from './overview';
@@ -82,6 +83,8 @@ export interface HealthExtras {
   forwarding?: ForwardHealthInput[] | null;
   /** Fehlt das Feld, wird der Abgleich nicht geprüft. */
   sync?: SyncHealthInput | null;
+  /** Wogegen Client-Zertifikate geprüft werden. Fehlt es oder ist es leer, gibt es kein solches Ziel. */
+  visitorAuthorities?: VisitorAuthority[] | null;
 }
 
 /** Eine tägliche Sicherung, die so lange nicht gelang, ist ausgefallen. */
@@ -108,7 +111,7 @@ function containerCheck(
 
 export function judge(
   overview: SystemOverview,
-  { backup, forwarding, sync }: HealthExtras,
+  { backup, forwarding, sync, visitorAuthorities }: HealthExtras,
   { t, plural }: Translator,
   now = Date.now()
 ): HealthReport {
@@ -204,6 +207,23 @@ export function judge(
     );
   } else {
     checks.push(check('certificates', 'ok'));
+  }
+
+  const dueAuthorities = (visitorAuthorities ?? []).filter((authority) => authority.due);
+  if (visitorAuthorities?.length) {
+    checks.push(
+      dueAuthorities.length === 0
+        ? check('client_certificates', 'ok')
+        : check(
+            'client_certificates',
+            'warn',
+            dueAuthorities.some((authority) => authority.daysLeft < 0)
+              ? t('Eine Zertifizierungsstelle oder Sperrliste für Client-Zertifikate ist abgelaufen. An diesen Zielen kommt niemand mehr hinein: {list}.', {
+                  list: [...new Set(dueAuthorities.flatMap((authority) => authority.usedBy))].join(', '),
+                })
+              : t('Eine Zertifizierungsstelle oder Sperrliste für Client-Zertifikate läuft bald ab.')
+          )
+    );
   }
 
   const renewal = overview.scheduler.lastRenewal;

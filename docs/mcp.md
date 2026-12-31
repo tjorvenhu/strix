@@ -141,8 +141,8 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `list_audit_log` | lesen | das Protokoll: wer was wann getan hat, gefiltert, geblättert über `before` und `after` |
 | `delete_certificate` | schreiben | übriges ausgestelltes Zertifikat entfernen |
 | `reissue_certificate` | schreiben | nie ausgestellten Antrag erneut stellen → `runId` |
-| `list_certificate_authorities` | lesen | hinterlegte Zertifizierungsstellen für die Prüfung der Ziele, samt „benutzt von" |
-| `upload_certificate_authority`, `delete_certificate_authority` | schreiben | Zertifizierungsstelle hinterlegen oder ersetzen, entfernen |
+| `list_certificate_authorities` | lesen | hinterlegte Zertifizierungsstellen für die Prüfung der Ziele und der Client-Zertifikate, mit Sperrliste und „benutzt von" |
+| `upload_certificate_authority`, `delete_certificate_authority` | schreiben | Zertifizierungsstelle oder nur ihre Sperrliste hinterlegen oder ersetzen, entfernen |
 | `get_base_config_diff`, `apply_base_config` | lesen, schreiben | Abgleich mit der Grundkonfiguration, Auswahl übernehmen |
 | `update_base_settings` | schreiben | Fristen und älteste TLS-Version für alle Ziele anpassen |
 | `list_config_versions`, `get_config_version_diff` | lesen | gespeicherte Fassungen von `haproxy.cfg`, Unterschied einer Fassung zu heute, Hashes und Schlüssel als `***` |

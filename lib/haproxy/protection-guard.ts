@@ -16,6 +16,22 @@ import { parseAddress } from '../geoip/format';
 import { msg, type Message } from '../i18n/translate';
 import type { AccessProtection } from './config';
 
+/**
+ * Ob mit einer neuen Liste für das PROXY-Protokoll die Verbindung des Aufrufers abreißen könnte. Ob ein Load Balancer
+ * es schickt, sieht HAProxy erst an der nächsten Verbindung. Deshalb keine Absage, sondern eine Rückfrage: Strix und der
+ * Load Balancer lassen sich nur nacheinander umstellen.
+ */
+export function proxyProtocolWarning(before: readonly string[], after: readonly string[], clientIp: string | null): Message | null {
+  if (before.some((address) => !after.includes(address))) {
+    return msg('Schickt der Load Balancer das PROXY-Protokoll weiter, kommt über ihn danach keine Verbindung mehr zustande, auch nicht zu dieser Oberfläche. Schalten Sie es dort gleich danach aus.');
+  }
+  const added = after.filter((address) => !before.includes(address));
+  if (!clientIp || !parseAddress(clientIp) || !added.some((address) => addressInNetwork(clientIp, address))) return null;
+  return msg('Sie kommen gerade von {ip}, und von dort erwartet HAProxy danach das PROXY-Protokoll. Schickt der Load Balancer es noch nicht, ist diese Oberfläche für Sie nicht mehr erreichbar. Halten Sie einen Weg am Load Balancer vorbei bereit, oder stellen Sie ihn gleich danach um.', {
+    ip: clientIp,
+  });
+}
+
 export function lockoutReason(
   protection: AccessProtection,
   client: { ip: string; country: string | null },

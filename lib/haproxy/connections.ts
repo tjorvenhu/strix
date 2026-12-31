@@ -13,6 +13,8 @@
  * Rein, damit es einen Test gibt. Gelesen wird in `connections-read.ts`.
  */
 
+import { HTTPS_RELAY } from './passthrough';
+
 export interface ActiveStream {
   /** `<Adresse>:<Port>`: daran erkennt man dieselbe Verbindung in beiden Quellen. */
   peer: string;
@@ -84,6 +86,8 @@ export function parseSessions(text: string): ActiveStream[] {
     // Der eigene Aufruf am Socket steht als `src=unix:3 fe=GLOBAL` mit in der Liste.
     if (!source || source.address === 'unix' || field('fe') === 'GLOBAL') continue;
     const backend = field('be');
+    // Dieselbe Verbindung steht mit derselben Adresse noch einmal da, an `public_https`.
+    if (backend === HTTPS_RELAY) continue;
     streams.push({
       peer: `${source.address}:${source.port}`,
       address: source.address,

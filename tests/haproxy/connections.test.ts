@@ -59,6 +59,12 @@ describe('offene Verbindungen', () => {
     expect(view('tcp_5432').groups.map((group) => group.address)).toEqual(['192.0.2.6']);
   });
 
+  it('zählt den Umweg über strix_https nicht noch einmal', () => {
+    const line = (frontend: string, backend: string) =>
+      `0x7a9270041310: proto=tcpv4 src=192.0.2.1:44746 fe=${frontend} be=${backend} srv=https ts=00 epoch=0 age=4s calls=2 rate=0 cpu=0 lat=0 exp=1s rc=0 c_exp=\n`;
+    expect(parseSessions(line('strix_sni', 'strix_https') + line('public_https', 'blog') + line('strix_sni', 'tls_mail')).map((entry) => entry.backend)).toEqual(['blog', 'tls_mail']);
+  });
+
   it('sagt es, wenn die wartenden unbekannt sind', () => {
     expect(view(undefined, '')).toMatchObject({ total: 3, complete: false });
   });

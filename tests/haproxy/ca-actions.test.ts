@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { ApiError } from '@/lib/api';
 import { createTranslator } from '@/lib/i18n';
 import { addService, parseHaproxyConfig, type CreateServiceInput } from '@/lib/haproxy/config';
 import { listedCas } from '@/lib/haproxy/backend-ca';
 import { LEAF_KEY } from './fixtures/upload-certs';
+import { CLIENT_ROOT, EXPIRED_CRL, ROOT_CRL } from './fixtures/client-ca';
 import { EXPIRED_ROOT_CERT, PINNED_CERT, ROOT_CERT, ROOT_NOT_AFTER } from './fixtures/ca-certs';
 
 /**
@@ -21,6 +22,7 @@ const calls = vi.hoisted(() => ({
     usedBy: [] as string[],
   })),
   removeBackendCa: vi.fn(),
+  saveCaCrl: vi.fn(),
 }));
 
 vi.mock('@/lib/audit', () => ({ logAudit: calls.logAudit }));
@@ -30,6 +32,7 @@ vi.mock('@/lib/haproxy/provision', () => ({
   readBackendCas: calls.readBackendCas,
   uploadBackendCa: calls.uploadBackendCa,
   removeBackendCa: calls.removeBackendCa,
+  saveCaCrl: calls.saveCaCrl,
 }));
 
 const { listCertificateAuthorities, removeCertificateAuthority, saveCertificateAuthority } = await import(
@@ -114,6 +117,39 @@ describe('saveCertificateAuthority', () => {
   });
 });
 
+describe('Sperrlisten', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-05T12:00:00Z') }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('kommen mit der Stelle oder allein, und das Protokoll sagt, wie lange sie gelten', async () => {
+    expect(await saveCertificateAuthority({ name: 'firma', certificate: CLIENT_ROOT, crl: ROOT_CRL }, actor, de)).toMatchObject({ crlNextUpdate: '2027-01-31T00:00:00.000Z' });
+    expect(calls.uploadBackendCa.mock.calls[0][1]).toMatchObject({ crl: expect.stringContaining('BEGIN X509 CRL') });
+    expect(calls.logAudit.mock.calls[0][0].details).toContain('Sperrliste bis 2027-01-31');
+
+    const [ca] = listedCas([{ file: 'firma.pem', pem: CLIENT_ROOT }, { file: 'firma.crl', pem: ROOT_CRL }]);
+    calls.saveCaCrl.mockResolvedValue({ ca, reloaded: true, usedBy: ['wiki'] });
+    expect(await saveCertificateAuthority({ name: 'Firma', crl: ROOT_CRL, replace: true }, actor, de)).toMatchObject({ reloaded: true, usedBy: ['wiki'], crlNextUpdate: '2027-01-31T00:00:00.000Z' });
+    expect(calls.saveCaCrl.mock.calls[0].slice(1)).toEqual(['firma', ROOT_CRL]);
+    expect(calls.uploadBackendCa).toHaveBeenCalledTimes(1);
+    expect(calls.logAudit.mock.calls[1][0].details).toBe('firma: Sperrliste ersetzt, 1 gesperrt, gültig bis 2027-01-31');
+  });
+
+  it('leer heißt entfernen, nicht genannt heißt behalten', async () => {
+    const [ca] = listedCas([{ file: 'firma.pem', pem: CLIENT_ROOT }]);
+    calls.saveCaCrl.mockResolvedValue({ ca, reloaded: true, usedBy: [] });
+    await saveCertificateAuthority({ name: 'firma', crl: null, replace: true }, actor, de);
+    expect(calls.saveCaCrl.mock.calls[0].slice(1)).toEqual(['firma', null]);
+    expect(calls.logAudit.mock.calls[0][0].details).toBe('firma: Sperrliste entfernt');
+    await saveCertificateAuthority({ name: 'firma', certificate: CLIENT_ROOT, replace: true }, actor, de);
+    expect(calls.uploadBackendCa.mock.calls[0][1]).not.toHaveProperty('crl');
+  });
+
+  it('eine abgelaufene kommt nicht bis zur Maschine', async () => {
+    expect((await refused(saveCertificateAuthority({ name: 'firma', certificate: CLIENT_ROOT, crl: EXPIRED_CRL }, actor, de))).message).toContain('nur bis zum 2026-01-31');
+    expect(calls.uploadBackendCa).not.toHaveBeenCalled();
+  });
+});
+
 describe('removeCertificateAuthority', () => {
   it('entfernt und nennt im Protokoll, was in der Datei stand', async () => {
     calls.removeBackendCa.mockResolvedValue(listedCas([{ file: 'intern.pem', pem: ROOT_CERT }])[0]);
@@ -170,7 +206,7 @@ describe('listCertificateAuthorities', () => {
     expect(list.warnDays).toBe(30);
     expect(list.authorities.map((ca) => ca.name)).toEqual(['alt', 'intern', 'kaputt']);
     const [old, intern, broken] = list.authorities;
-    expect(intern.usedBy).toEqual([{ id: 'app', slug: 'intern' }]);
+    expect(intern.usedBy).toEqual([{ id: 'app', slug: 'intern', checks: ['target'] }]);
     expect(intern.daysLeft).toBeGreaterThan(3000);
     expect(old.usedBy).toEqual([]);
     expect(old.daysLeft).toBeLessThan(0);

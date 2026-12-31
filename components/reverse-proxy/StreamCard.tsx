@@ -48,12 +48,12 @@ export default function StreamCard({
     ...(stream.editable ? [] : [{ key: 'readonly', icon: <EyeOff size={12} />, label: t('Nur lesbar'), tooltip: readOnlyReason }]),
   ];
 
-  const port = stream.port === null ? t('Port unbekannt') : t('Port {port}', { port: stream.port });
+  const port = stream.domains.length > 0 ? stream.domains[0] : stream.port === null ? t('Port unbekannt') : t('Port {port}', { port: stream.port });
   const phase = pendingPhase ? t(pendingPhase) : null;
   return (
     <TargetCard
       title={stream.name || port}
-      more={stream.name ? [port] : undefined}
+      more={stream.name ? [port, ...stream.domains.slice(1)] : stream.domains.length > 1 ? stream.domains.slice(1) : undefined}
       destinations={stream.servers.map((server) => ({ key: server.name, address: server.target }))}
       emptyText={t('kein Ziel eingetragen')}
       badges={badges}

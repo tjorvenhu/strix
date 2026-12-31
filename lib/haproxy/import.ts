@@ -83,9 +83,14 @@ import {
   bindConflict,
   validateNewStream,
   STREAM_NAME_MAX,
+  TLS_PORT,
   type CreateStreamInput,
   type StreamBalance,
 } from './streams';
+import { acceptsProxy, clientCertOf, clientCertRule, helloAcls, isExpectProxy, isHelloLine, pointsAt } from './import-tls';
+import type { ClientCert } from './client-cert';
+import { passthroughConflict, passthroughEntries } from './passthrough';
+import { sendProxyOf, type SendProxy } from './send-proxy';
 import { planChallenge } from './challenge';
 import { findCertificateFor, type AcmeCertificate } from './certs';
 import { createTranslator, msg, msgid, type Message, type Translator } from '../i18n/translate';
@@ -148,8 +153,8 @@ export const LE_FAILURES_PER_HOUR = 5;
 
 /* ── Was herauskommt ── */
 
-/** Die Art, wie sie in der Vorschau steht. Dieselben vier wie beim Anlegen. */
-export type ImportKind = 'proxy' | 'balance' | 'redirect' | 'tcp';
+/** Die Art, wie sie in der Vorschau steht. Dieselben wie beim Anlegen. */
+export type ImportKind = 'proxy' | 'balance' | 'redirect' | 'tcp' | 'passthrough';
 
 export interface ImportEntry {
   /**
@@ -699,6 +704,7 @@ interface ServerRead {
   tls: BackendTls;
   /** Der feste Name, gegen den geprüft wird (`sni str(…)` oder `verifyhost`). */
   verifyHost: string | null;
+  sendProxy: SendProxy | null;
   notes: string[];
 }
 
@@ -860,6 +866,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
   let check = false;
   let weight: number | null = null;
   let cookie: string | null = null;
+  let sendProxy: SendProxy | null = null;
   const tls = {
     ssl: false,
     verify: null as string | null,
@@ -880,6 +887,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
       }
       weight = value;
     } else if (param === 'cookie') cookie = params[++i] ?? '';
+    else if (sendProxyOf(param)) sendProxy = sendProxyOf(param);
     else if (param === 'ssl') tls.ssl = true;
     // `check-ssl` ist bei `ssl` die Vorgabe, `check-sni` schreibt Strix selbst
     // (die Hauptdomain, `backendCheckSni`).
@@ -901,7 +909,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
     problems.push(mode.problem);
     return null;
   }
-  return { name, target: addr, check, weight, cookie, tls: mode.tls, verifyHost: mode.verifyHost, notes };
+  return { name, target: addr, check, weight, cookie, tls: mode.tls, verifyHost: mode.verifyHost, sendProxy, notes };
 }
 
 /* ── Was ein Backend- oder listen-Abschnitt hergibt ── */
@@ -1145,6 +1153,8 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
 /* ── Frontends ── */
 
 interface DomainRoute {
+  /** Was das Frontend mit TLS an Client-Zertifikaten verlangt. `undefined`: nur ohne TLS gesehen. */
+  clientCert?: ClientCert | null;
   main: { backend: string; line: number } | null;
   redirect: { target: RedirectTarget; line: number } | null;
   paths: { paths: string[]; backend: string; line: number }[];
@@ -1196,6 +1206,8 @@ interface FrontendContext {
   skipped: SkippedLine[];
   usedBackends: Set<string>;
   backendNames: Set<string>;
+  /** Die Frontends, vor denen ein anderes dieser Datei Port 443 nach dem Namen verteilt, mit dessen Regeln für Besucher. */
+  relayed: Map<Section, Line[]>;
 }
 
 function readHttpFrontend(section: Section, ctx: FrontendContext): void {
@@ -1461,10 +1473,30 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
     }
   }
 
+  const relay = ctx.relayed.get(section);
+  const client = clientCertOf(binds);
+  let clientCert = client.cert;
+  if (client.problem) frontendWide.push({ line: settings.find((l) => l.words.includes('verify')) ?? section.head, reason: t(client.problem) });
+  for (const line of relay ?? []) {
+    frontendWide.push({ line, reason: t('Das Frontend davor beschränkt, wer Port 443 erreicht. Strix übernimmt das nicht, importiert wäre die Domain für jeden erreichbar.') });
+  }
+  if (!relay && acceptsProxy(binds, others.map((l) => l.words))) {
+    skip(
+      others.find((l) => isExpectProxy(l.words)) ?? settings.find((l) => l.words.includes('accept-proxy')) ?? section.head,
+      t('Das PROXY-Protokoll nimmt Strix nur von eingetragenen Adressen an. Tragen Sie den Load Balancer unter Einstellungen, HAProxy ein.')
+    );
+  }
+
   /* Alles andere mit Wirkung: eine Regel für eine Domain gehört zu deren
    * Eintrag und macht ihn unvollständig, eine ohne Domain gilt für alle. */
   for (const line of others) {
     const kw = line.words[0].toLowerCase();
+    const certRule = clientCertRule(line.words, clientCert);
+    if (certRule) {
+      clientCert = certRule;
+      continue;
+    }
+    if (isExpectProxy(line.words)) continue;
     if (/^(http-request|http-response|http-after-response|tcp-request|tcp-response)$/.test(kw)) {
       const lua = /lua\./.test(line.text) || line.words.includes('use-service');
       const { cond } = splitRule(line.words.slice(1));
@@ -1571,9 +1603,11 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
       );
     }
     const unusual = ports.filter((p) => p !== 80 && p !== 443);
+    if (tls) route.clientCert = clientCert;
+    if (client.note) route.notes.push(t(client.note));
     if (!tls) {
       route.notes.push(noTlsNote(label));
-    } else if (unusual.length > 0) {
+    } else if (unusual.length > 0 && !relay) {
       route.notes.push(t('Lief bisher auf Port {ports}. In Strix läuft es auf 443.', { ports: unusual.join(', ') }));
     }
     if (section.modeAssumed) {
@@ -1599,6 +1633,14 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
         })
       );
     }
+    if (previous.clientCert !== undefined && route.clientCert !== undefined && JSON.stringify(previous.clientCert) !== JSON.stringify(route.clientCert)) {
+      previous.problems.push(t('{domain} verlangt in {sources} ein anderes Client-Zertifikat als in {section}. Strix kennt eine Regel je Ziel.', {
+        domain,
+        sources: previous.sources.join(', '),
+        section: label,
+      }));
+    }
+    previous.clientCert ??= route.clientCert;
     previous.problems.push(...route.problems);
     previous.notes.push(...route.notes.filter((n) => !isNoTlsNote(n)));
     // Über HTTPS schon erreichbar: dann ist die Fassung ohne TLS die Umleitung
@@ -1733,6 +1775,16 @@ function verifyHostOf(read: ProxyRead, problems: string[], where?: string): stri
   return hosts[0] || null;
 }
 
+/** Eine Fassung für alle Ziele eines Backends. */
+function sendProxyFor(read: ProxyRead, problems: string[], where?: string): SendProxy | null {
+  const versions = unique(read.servers.map((s) => s.sendProxy));
+  if (versions.length > 1) {
+    const reason = t('Nur ein Teil der Ziele bekommt das PROXY-Protokoll, oder in verschiedenen Fassungen. Strix kennt eine je Backend.');
+    problems.push(where ? `${where}: ${reason}` : reason);
+  }
+  return versions[0] ?? null;
+}
+
 const TLS_LABELS: Record<'insecure' | 'verify', string> = {
   insecure: msgid('HTTPS zum Ziel'),
   verify: msgid('HTTPS zum Ziel, Zertifikat geprüft'),
@@ -1819,6 +1871,8 @@ function httpEntry(
         service.backendTls = backendTlsOf(read, problems);
         const verifyHost = verifyHostOf(read, problems);
         if (verifyHost !== null) service.backendVerifyHost = verifyHost;
+        const sendProxy = sendProxyFor(read, problems);
+        if (sendProxy) service.sendProxy = sendProxy;
       }
     }
   }
@@ -1870,6 +1924,7 @@ function httpEntry(
         ? path.backend.slice(main.length + 1)
         : path.backend;
     const routeHost = verifyHostOf(read, problems, where);
+    const routeProxy = sendProxyFor(read, problems, where);
     const routeInput: RouteInput = {
       name: routeName(short, names),
       paths: path.paths,
@@ -1877,10 +1932,15 @@ function httpEntry(
       check: checks > 0 && checks === read.servers.length,
       backendTls: backendTlsOf(read, problems, where),
       ...(routeHost !== null ? { backendVerifyHost: routeHost } : {}),
+      ...(routeProxy ? { sendProxy: routeProxy } : {}),
     };
     service.routes.push(routeInput);
   }
 
+  if (route.clientCert) {
+    if (!service.redirect) service.clientCert = route.clientCert;
+    else if (route.clientCert.required) problems.push(t('Eine Weiterleitung, die ein Client-Zertifikat verlangt, kennt Strix nicht.'));
+  }
   if (service.redirect && service.routes.length > 0) {
     problems.push(t('Eine Weiterleitung mit Pfad-Regeln kennt Strix nicht.'));
   }
@@ -1918,6 +1978,8 @@ function httpEntry(
       ...service.requestHeaders.map((h) => t('Header an das Ziel: {name}', { name: h.name })),
       ...service.responseHeaders.map((h) => t('Header an den Besucher: {name}', { name: h.name })),
       ...(service.tunnel ? [t('Lange Verbindungen')] : []),
+      ...(service.clientCert ? [t(service.clientCert.required ? 'Client-Zertifikat von {name}, Pflicht' : 'Client-Zertifikat von {name}, freiwillig', { name: service.clientCert.ca })] : []),
+      ...(service.sendProxy || service.routes.some((r) => r.sendProxy) ? [t('PROXY-Protokoll zum Ziel')] : []),
       ...(service.backendTls !== 'off' ? [tlsLabel(service.backendTls)] : []),
       ...unique([service.backendVerifyHost, ...service.routes.map((r) => r.backendVerifyHost)].filter((host): host is string => !!host)).map(
         (host) => t('Name im Zertifikat: {host}', { host })
@@ -1938,7 +2000,9 @@ function streamEntry(
   binds: BindRead[],
   read: ProxyRead,
   extraProblems: string[],
-  source: string
+  source: string,
+  /** TLS durchreichen: die Namen und wo sie stehen. */
+  passed: { domains: string[]; line: number } | null = null
 ): ImportEntry {
   const problems = [...extraProblems, ...read.problems];
   const notes = [...read.notes];
@@ -1956,9 +2020,9 @@ function streamEntry(
       t('Der Port ist an eine bestimmte Adresse gebunden. Strix bindet an alle, der Port stünde danach weiter offen als vorher.')
     );
   }
-  const foreign = unique(binds.flatMap((b) => b.params.filter((p) => p !== 'v4v6' && p !== 'v6only' && p !== 'ssl')));
+  const foreign = unique(binds.flatMap((b) => b.params.filter((p) => p !== 'v4v6' && p !== 'v6only' && p !== 'ssl' && !(passed && p === 'accept-proxy'))));
   if (foreign.length > 0) problems.push(t('Die Angaben {options} an bind kennt Strix nicht.', { options: foreign.join(' ') }));
-  if (binds.some((b) => b.ipv6)) {
+  if (!passed && binds.some((b) => b.ipv6)) {
     notes.push(t('Strix bindet den Port mit „bind :Port" wie jede TCP-Weiterleitung, ohne eigene IPv6-Zeile.'));
   }
 
@@ -1974,11 +2038,15 @@ function streamEntry(
   }
 
   const port = ports.length === 1 ? ports[0] : null;
+  if (passed && port !== TLS_PORT) problems.push(t('Nach dem Namen (SNI) verteilt Strix nur Port 443.'));
+  const sendProxy = sendProxyFor(read, problems);
   const stream: CreateStreamInput = {
     scope: '',
     id: '',
     name: read.description,
     port: port ?? 0,
+    ...(passed ? { domains: passed.domains } : {}),
+    ...(sendProxy ? { sendProxy } : {}),
     servers: read.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight })),
     balance: (STREAM_BALANCE as readonly string[]).includes(read.balance ?? '')
       ? (read.balance as StreamBalance)
@@ -1992,16 +2060,17 @@ function streamEntry(
   }
 
   return {
-    key: `tcp:${port ?? head.name ?? head.head.no}`,
-    kind: 'tcp',
+    key: passed ? `tls:${passed.domains.join(',')}` : `tcp:${port ?? head.name ?? head.head.no}`,
+    kind: passed ? 'passthrough' : 'tcp',
     source,
-    line: head.head.no,
-    domains: [],
+    line: passed?.line ?? head.head.no,
+    domains: passed?.domains ?? [],
     port,
     targets: read.servers.map((s) => (s.weight === null ? s.target : t('{target} (Gewicht {weight})', { target: s.target, weight: s.weight }))),
     extras: [
       ...(stream.balance ? [`balance ${stream.balance}`] : []),
       ...(stream.check ? [t('Verbindungsprüfung')] : []),
+      ...(sendProxy ? [t('PROXY-Protokoll zum Ziel')] : []),
       stream.allowedSources.length > 0
         ? t('nur von {sources}', { sources: stream.allowedSources.join(', ') })
         : t('offen für alle'),
@@ -2011,6 +2080,125 @@ function streamEntry(
     service: null,
     stream: problems.length === 0 ? stream : null,
   };
+}
+
+/* ── TLS durchreichen nach dem Namen ── */
+
+const keywordOf = (line: Line) => line.words[0].toLowerCase();
+
+/** Das Frontend dieser Datei, zu dem ein Backend zurückführt. */
+function localFrontend(backend: Section | undefined, sections: Section[]): Section | null {
+  const servers = backend?.body.filter((l) => keywordOf(l) === 'server') ?? [];
+  if (servers.length !== 1) return null;
+  return (
+    sections.find(
+      (s) => (s.kind === 'frontend' || s.kind === 'listen') && s !== backend && s.body.some((l) => keywordOf(l) === 'bind' && pointsAt(servers[0].words[2] ?? '', l.words[1] ?? ''))
+    ) ?? null
+  );
+}
+
+/**
+ * Ein TCP-Frontend, das Verbindungen nach dem Namen verteilt: je Backend ein Ziel „TLS durchreichen“. `null`: es
+ * verteilt nach etwas anderem.
+ */
+function passthroughFrontend(
+  section: Section,
+  ctx: FrontendContext,
+  backendOf: (name: string) => { section: Section; read: ProxyRead } | null,
+  isRelay: (backend: string) => boolean
+): ImportEntry[] | null {
+  const aclLines = section.body.filter((l) => keywordOf(l) === 'acl');
+  const hello = helloAcls(aclLines.map((l) => l.words));
+  const acls = new Map<string, Meaning>();
+  for (const { words } of aclLines) {
+    // Nur der Name aus dem Aufbau der Verbindung: einen Host gibt es in mode tcp nicht.
+    const meaning = /^req[._]ssl_sni/i.test(words[2] ?? '') ? classifyAcl(words.slice(2)) : ({ kind: 'other', reason: '' } as const);
+    acls.set(words[1], acls.has(words[1]) ? combine([acls.get(words[1])!, meaning]) : meaning);
+  }
+
+  const claims: { domain: string; backend: string; line: Line; notes: string[] }[] = [];
+  for (const line of section.body) {
+    if (keywordOf(line) !== 'use_backend') continue;
+    const { action, cond, unless } = splitRule(line.words.slice(1));
+    if (line.error || line.env || !cond || unless || action.length !== 1 || /\{ (?!req[._]ssl_sni)/i.test(cond.join(' '))) return null;
+    for (const group of parseCondition(cond, acls)) {
+      const meaning = group[0]?.meaning;
+      if (group.length !== 1 || group[0].negated || meaning?.kind !== 'host') return null;
+      claims.push(...meaning.domains.map((domain) => ({ domain, backend: action[0], line, notes: meaning.notes })));
+    }
+  }
+
+  const label = `frontend ${section.name ?? ''}`.trim();
+  const own = readProxyBody({
+    ...section,
+    body: section.body.filter((l) => !['default_backend', 'use_backend'].includes(keywordOf(l)) && !isHelloLine(l.words, hello) && !isExpectProxy(l.words)),
+  });
+  const targets = new Map<string, { domains: string[]; line: number; notes: string[]; problems: string[] }>();
+  claims.forEach(({ domain, backend, line, notes }, index) => {
+    ctx.usedBackends.add(backend);
+    if (isRelay(backend)) return;
+    const earlier = claims.slice(0, index).find((claim) => claim.domain === domain);
+    if (earlier) {
+      ctx.skipped.push({
+        line: line.no,
+        text: line.text,
+        reason: t('{domain} geht schon in Zeile {line} an {backend}. Diese Weiche kam nie zum Zug.', { domain, line: earlier.line.no, backend: earlier.backend }),
+      });
+      return;
+    }
+    const target = targets.get(backend) ?? { domains: [], line: line.no, notes: [], problems: [] };
+    targets.set(backend, target);
+    target.domains.push(domain);
+    target.notes.push(...notes);
+    const shadow = claims.slice(0, index).find((claim) => claim.backend !== backend && shadows(claim.domain, domain));
+    if (shadow) {
+      target.problems.push(
+        t('Zeile {line}: {domain} (Zeile {earlier}) greift vorher. In Strix käme diese Domain zuerst zum Zug, das änderte, wohin ihr Verkehr geht.', {
+          line: line.no,
+          domain: shadow.domain,
+          earlier: String(shadow.line.no),
+        })
+      );
+    }
+  });
+
+  const defaultLine = section.body.find((l) => keywordOf(l) === 'default_backend');
+  if (defaultLine) {
+    const backend = defaultLine.words[1] ?? '';
+    ctx.usedBackends.add(backend);
+    ctx.skipped.push({
+      line: defaultLine.no,
+      text: defaultLine.text,
+      reason: isRelay(backend)
+        ? t('Das führt zu einem Frontend dieser Datei. Port 443 verteilt Strix selbst.')
+        : t('Was keine Weiche trifft, ging an {backend}. In Strix antwortet an dieser Stelle die Seite für unbekannte Domains.', { backend }),
+    });
+  }
+  if (acceptsProxy(own.binds, section.body.map((l) => l.words))) {
+    ctx.skipped.push({
+      line: (section.body.find((l) => isExpectProxy(l.words) || l.words.includes('accept-proxy')) ?? section.head).no,
+      text: label,
+      reason: t('Das PROXY-Protokoll nimmt Strix nur von eingetragenen Adressen an. Tragen Sie den Load Balancer unter Einstellungen, HAProxy ein.'),
+    });
+  }
+
+  return [...targets].map(([name, target]) => {
+    const found = backendOf(name);
+    const problems = [...target.problems, ...own.problems];
+    if (!found) problems.push(t('Das Backend {backend} steht nicht in der Datei.', { backend: name }));
+    else if (found.section.mode !== 'tcp') problems.push(t('Das Backend {backend} läuft nicht in mode tcp.', { backend: name }));
+    if (own.servers.length > 0) problems.push(t('Das Frontend trägt eigene server-Zeilen.'));
+    const read = found?.read ?? own;
+    if (own.sources.length > 0 && read.sources.length > 0 && read !== own) problems.push(t('Mehrere Absenderlisten: Strix kennt eine.'));
+    return streamEntry(
+      section,
+      own.binds,
+      { ...read, sources: own.sources.length > 0 ? own.sources : read.sources, notes: [...own.notes, ...target.notes, ...(read === own ? [] : read.notes)] },
+      problems,
+      `${label} → backend ${name}`,
+      { domains: orderDomains(target.domains), line: target.line }
+    );
+  });
 }
 
 /* ── Der ganze Text ── */
@@ -2059,7 +2247,18 @@ function readImport(text: string): ImportResult {
     return { section, read: reads.get(name)! };
   };
 
-  const ctx: FrontendContext = { routes: new Map(), skipped, usedBackends: new Set(), backendNames };
+  /* Ein TCP-Frontend auf Port 443, hinter dem ein weiteres derselben Datei steht: was es über Besucher sagt, gilt auch dort. */
+  const relayed = new Map<Section, Line[]>();
+  const relayOf = (backend: string) => localFrontend(proxies.get(backend), sections);
+  for (const section of sections) {
+    if (section.kind !== 'frontend' || section.mode !== 'tcp') continue;
+    const rules = section.body.filter((l) => keywordOf(l) === 'tcp-request' && ACCESS_ACTIONS.test(l.words.slice(1, 4).join(' ')));
+    for (const line of section.body.filter((l) => ['default_backend', 'use_backend'].includes(keywordOf(l)))) {
+      const behind = relayOf(line.words[1] ?? '');
+      if (behind) relayed.set(behind, rules);
+    }
+  }
+  const ctx: FrontendContext = { routes: new Map(), skipped, usedBackends: new Set(), backendNames, relayed };
 
   for (const section of sections) {
     const range =
@@ -2101,9 +2300,8 @@ function readImport(text: string): ImportResult {
     }
 
     /* TCP: ein `listen` mit eigenen Zielen, oder ein `frontend` mit
-     * `default_backend`. Weichen (meist nach SNI) heißen, dass der Port je
-     * nach Name woanders hingeht: das ist Durchreichen von TLS nach Namen,
-     * und das kennt Strix nicht. */
+     * `default_backend`. Weichen nach dem Namen (SNI) sind TLS durchreichen,
+     * andere kennt Strix nicht. */
     const label = `${section.kind} ${section.name ?? ''}`.trim();
     if (section.kind === 'listen') {
       const read = readProxyBody(section, global);
@@ -2114,16 +2312,22 @@ function readImport(text: string): ImportResult {
       entries.push(streamEntry(section, read.binds, read, [], label));
       continue;
     }
+    const defaultLine = section.body.find((l) => l.words[0].toLowerCase() === 'default_backend');
+    const backendName = defaultLine?.words[1] ?? '';
+    const switches = section.body.some((l) => l.words[0].toLowerCase() === 'use_backend');
+    if (switches || relayOf(backendName)) {
+      const passed = passthroughFrontend(section, ctx, backendOf, (name) => relayOf(name) !== null);
+      if (passed) {
+        entries.push(...passed);
+        continue;
+      }
+    }
     const own = readProxyBody({
       ...section,
       body: section.body.filter((l) => !['default_backend', 'use_backend'].includes(l.words[0].toLowerCase())),
     });
     const extra: string[] = [];
-    if (section.body.some((l) => l.words[0].toLowerCase() === 'use_backend')) {
-      extra.push(t('Weichen in mode tcp (etwa nach SNI, TLS wird durchgereicht) kennt Strix nicht.'));
-    }
-    const defaultLine = section.body.find((l) => l.words[0].toLowerCase() === 'default_backend');
-    const backendName = defaultLine?.words[1] ?? '';
+    if (switches) extra.push(t('In mode tcp kennt Strix nur Weichen nach dem Namen (SNI), ohne weitere Bedingung.'));
     ctx.usedBackends.add(backendName);
     for (const l of section.body.filter((x) => x.words[0].toLowerCase() === 'use_backend')) {
       ctx.usedBackends.add(splitRule(l.words.slice(1)).action[0] ?? '');
@@ -2153,7 +2357,7 @@ function readImport(text: string): ImportResult {
   /* Die Domains: wer denselben Weg hat, wird ein Eintrag. */
   const groups = new Map<string, { domains: string[]; route: DomainRoute }>();
   for (const [domain, route] of ctx.routes) {
-    const key = `${routeSignature(route)}|${route.problems.length > 0 ? 'x' : ''}`;
+    const key = `${routeSignature(route)}|${route.problems.length > 0 ? 'x' : ''}|${JSON.stringify(route.clientCert ?? null)}`;
     const group = groups.get(key);
     if (!group) {
       groups.set(key, { domains: [domain], route: { ...route, problems: [...route.problems], notes: [...route.notes], sources: [...route.sources] } });
@@ -2246,13 +2450,26 @@ export function assessImport(
 function assessEntries(entries: ImportEntry[], env: ImportEnvironment): AssessedEntry[] {
   const services = parseHaproxyConfig(env.config);
   const taken: string[] = [];
+  const passed = passthroughEntries(env.config);
+  // Dieselbe Domain, in derselben Datei schon nach dem Namen verteilt: ein eigenes Ziel dahinter bekam nie etwas.
+  const inFile = new Set(entries.flatMap((entry) => entry.stream?.domains ?? []));
 
   return entries.map((entry): AssessedEntry => {
     if (entry.problems.length > 0 || (!entry.service && !entry.stream)) {
       return { ...entry, state: 'unsupported', reason: entry.problems[0] ?? null, id: null };
     }
-    if (entry.service) {
-      const conflict = findDomainConflict(services, entry.service.domains);
+    const domains = entry.service?.domains ?? entry.stream?.domains ?? [];
+    const through = passthroughConflict(passed, domains);
+    if (through) {
+      return {
+        ...entry,
+        state: 'conflict',
+        reason: t('Die Domain {domain} wird in Strix schon von „{service}" bedient.', { domain: through.domain, service: through.id }),
+        id: null,
+      };
+    }
+    if (domains.length > 0) {
+      const conflict = findDomainConflict(services, domains);
       if (conflict) {
         return {
           ...entry,
@@ -2263,6 +2480,12 @@ function assessEntries(entries: ImportEntry[], env: ImportEnvironment): Assessed
           }),
           id: null,
         };
+      }
+    }
+    if (entry.service) {
+      const twice = domains.find((domain) => inFile.has(domain));
+      if (twice) {
+        return { ...entry, state: 'conflict', reason: t('Die Domain {domain} wird in dieser Datei durchgereicht. Beides zugleich geht nicht.', { domain: twice }), id: null };
       }
       const covered = findCertificateFor(env.certificates ?? [], entry.service.domains) !== null;
       const source = env.source ?? 'acme';
@@ -2295,6 +2518,11 @@ function assessEntries(entries: ImportEntry[], env: ImportEnvironment): Assessed
     }
 
     const stream = entry.stream!;
+    if (stream.domains?.length) {
+      const id = assignStreamId(env.config, stream.port, taken, stream.domains);
+      taken.push(id);
+      return { ...entry, state: 'ready', reason: null, id };
+    }
     const bound = bindConflict(env.config, stream.port);
     if (bound) {
       return {

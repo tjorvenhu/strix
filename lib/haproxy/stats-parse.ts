@@ -28,10 +28,12 @@
  * läse auf der neueren Version irgendeine andere Zahl und meldete sie als
  * Antwortzeit — auffallen würde das nie, weil eine plausible Zahl herauskommt.
  *
- * Rein und ohne einen einzigen Import: die Grenzfälle sind prüfbar, ohne dass
+ * Rein, importiert sind nur Namen von Abschnitten: die Grenzfälle sind prüfbar, ohne dass
  * ein Proxy läuft — der Reload (Zähler springen zurück), die ausgefallene
  * Runde, die Version ohne `hrsp_other`.
  */
+
+import { HTTPS_RELAY, PASSTHROUGH_PREFIX, SNI_FRONTEND } from './passthrough';
 
 /* ══════════════════════════════════════════════════════════════════════
  * Die Zeilen
@@ -157,8 +159,14 @@ export function parseStatRows(csv: string): StatCounters[] {
     rows.filter((cells) => cells[sv] !== 'FRONTEND' && cells[sv] !== 'BACKEND').map((cells) => cells[px])
   );
 
+  // Zwischen `strix_sni` und `strix_https` zählte jede Verbindung ein zweites Mal (`listeners.ts`). Was dort wirklich
+  // endet, sind die durchgereichten: für die Summe steht an der Stelle des Frontends, was über ihre Backends lief.
+  const mode = at('mode');
+  const isPassed = (cells: string[]) => cells[sv] === 'BACKEND' && cells[mode] === 'tcp' && cells[px].startsWith(PASSTHROUGH_PREFIX);
+
   const out: StatCounters[] = [];
   for (const cells of rows) {
+    if (cells[px] === SNI_FRONTEND || cells[px] === HTTPS_RELAY) continue;
 
     const marker = cells[sv];
     const kind: StatKind | null =
@@ -196,6 +204,7 @@ export function parseStatRows(csv: string): StatCounters[] {
       sessionsCurrent: cell(index.scur),
       sessionsMax: cell(index.smax),
     });
+    if (isPassed(cells)) out.push({ ...out[out.length - 1], kind: 'frontend' });
   }
   return out;
 }

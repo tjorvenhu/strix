@@ -10,6 +10,8 @@ import { HAPROXY_CFG } from './config';
 import { groupConnections, parseEstablished, parseSessions, type ConnectionsView } from './connections';
 import { readConfiguredStatsSocket, rememberedStatsSocket } from './stats-collect';
 import { askStatsSocket } from './stats-socket';
+import { addressInNetwork } from '../geoip/networks';
+import { readProxyFrom } from './listeners';
 import { parseBindPorts } from './streams';
 
 const PROBE_MS = 5_000;
@@ -28,9 +30,15 @@ export async function readConnections(scope?: string): Promise<ConnectionsView> 
   if (sessions === null) throw new ApiError(msg('HAProxy antwortet gerade nicht.'), 502);
 
   const binds = parseBindPorts(config);
+  // Ein Load Balancer davor ist kein Besucher. Wer hinter ihm steht, weiß nur HAProxy, und nur, solange etwas läuft.
+  const relays = readProxyFrom(config) ?? [];
+  const isVisitor = (address: string) => !relays.some((network) => addressInNetwork(address, network));
   return groupConnections({
     streams: parseSessions(sessions),
-    tcp: established?.code === 0 ? parseEstablished(established.stdout, new Set(binds.map((bind) => bind.port))) : null,
+    tcp:
+      established?.code === 0
+        ? (parseEstablished(established.stdout, new Set(binds.map((bind) => bind.port)))?.filter(({ address }) => isVisitor(address)) ?? null)
+        : null,
     scope,
     portTargets: new Map(
       binds.filter((bind) => bind.section.startsWith('listen ')).map((bind) => [bind.port, bind.section.slice('listen '.length)])

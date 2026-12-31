@@ -101,7 +101,9 @@ function content(event: NotificationEvent, { t }: Translator): { text: string; t
     }
     case 'backend_ca_expiring':
       return {
-        text: t('Nach dem Ablauf lehnt HAProxy die Ziele ab, die dagegen prüfen.'),
+        text: event.authorities.every((ca) => ca.crl)
+          ? t('Nach dem Ablauf lehnt HAProxy jedes Client-Zertifikat dieser Stelle ab.')
+          : t('Nach dem Ablauf lehnt HAProxy die Ziele ab, die dagegen prüfen.'),
         target: list(event.authorities.map((ca) => ca.name), t),
       };
     case 'backend_down':

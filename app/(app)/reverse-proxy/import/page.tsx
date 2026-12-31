@@ -51,6 +51,7 @@ const KIND_LABELS: Record<ImportKind, string> = {
   balance: msgid('Lastverteilung'),
   redirect: msgid('HTTP-Weiterleitung'),
   tcp: msgid('TCP-Weiterleitung'),
+  passthrough: msgid('TLS durchreichen'),
 };
 
 const STATE_LABELS: Record<ImportState, string> = {

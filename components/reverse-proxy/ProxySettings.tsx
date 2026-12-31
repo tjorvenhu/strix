@@ -28,6 +28,9 @@ import ProtectionSection, {
   type ProtectionContext,
   type ProtectionDraft,
 } from '@/components/reverse-proxy/ProtectionSection';
+import LoadBalancerCard from '@/components/reverse-proxy/LoadBalancerCard';
+import { useConfirm } from '@/components/ConfirmDialog';
+import { proxyProtocolWarning } from '@/lib/haproxy/protection-guard';
 import SurfaceAccessCard from '@/components/reverse-proxy/SurfaceAccessCard';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { useT } from '@/lib/i18n/react';
@@ -95,6 +98,8 @@ interface Draft {
 
   /** `null`: der Block steht von Hand geändert da und geht nicht mit. */
   protection: ProtectionDraft | null;
+  /** Dasselbe für die Load Balancer davor. */
+  proxyProtocolFrom: string[] | null;
 }
 
 export default function ProxySettings({ page }: { page: SettingsPageKey }) {
@@ -112,6 +117,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
   const { title, note, path, areas } = PAGES[page];
   const [area, select] = useArea(areas, path, page === 'haproxy' ? { grundkonfiguration: 'grundkonfiguration' } : {});
   const { notify } = useToast();
+  const confirm = useConfirm();
   const { t, rich } = useT();
 
   const [rows, setRows] = useState<SettingsRow[]>([]);
@@ -210,7 +216,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
     const base = baseOf(row);
     if (!now || !base) return false;
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    if (key === 'https') return !same(now.httpsLines, base.httpsLines);
+    if (key === 'https') return !same(now.httpsLines, base.httpsLines) || !same(now.proxyProtocolFrom, base.proxyProtocolFrom);
     if (key === 'zugriff') return !same(now.protection, base.protection);
     return false;
   }
@@ -225,6 +231,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
       httpsLines: lines.length > 0 ? [...lines] : [''],
 
       protection: row.settings.protection ? protectionDraft(row.settings.protection) : null,
+      proxyProtocolFrom: row.settings.proxyProtocolFrom,
     };
   }
 
@@ -237,6 +244,14 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
   async function save(row: SettingsRow) {
     const value = draft[row.$id];
     if (!value) return;
+    const proxyFrom = value.proxyProtocolFrom?.map((entry) => entry.trim()).filter(Boolean) ?? null;
+    const warning = proxyFrom && proxyProtocolWarning(row.settings?.proxyProtocolFrom ?? [], proxyFrom, protectionContext?.client.ip ?? null);
+    if (
+      warning &&
+      !(await confirm({ title: t('Verbindung könnte abreißen'), message: t(warning), confirmLabel: t('Trotzdem übernehmen'), variant: 'danger' }))
+    ) {
+      return;
+    }
     setSaving(row.$id);
     try {
       const res = await apiFetch('/api/haproxy/settings', {
@@ -248,6 +263,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
 
           // Fehlt das Feld, bleibt ein von Hand geänderter Block stehen.
           ...(value.protection ? { protection: protectionPayload(value.protection) } : {}),
+          ...(proxyFrom ? { proxyProtocolFrom: proxyFrom, confirmProxyProtocol: Boolean(warning) } : {}),
         }),
       });
       const data = await res.json();
@@ -431,6 +447,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
                         </div>
                       </div>
                     )}
+                    {value && <LoadBalancerCard value={value.proxyProtocolFrom} onChange={(proxyProtocolFrom) => edit(row, { proxyProtocolFrom })} />}
                   </>
                 )}
 

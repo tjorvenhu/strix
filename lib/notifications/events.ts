@@ -28,6 +28,8 @@ export interface ExpiringAuthority {
   daysLeft: number;
   /** Die Ziele, die gegen sie prüfen: sie sind es, die nach dem Ablauf ausfallen. */
   usedBy: string[];
+  /** Es geht um ihre Sperrliste, nicht um sie selbst. */
+  crl?: true;
 }
 
 export type TargetKind = 'service' | 'stream';
