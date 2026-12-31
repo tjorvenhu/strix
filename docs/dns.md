@@ -74,7 +74,10 @@ Routen, `sync.ts` und `connect.ts` holen sich den Anbieter einer Zone mit
 |---|---|
 | `provider.ts` | die Schnittstelle (`DnsProvider`) und die Zuordnung Kennung → Anbieter |
 | `cloudflare.ts`, `hetzner.ts` | je ein Anbieter: URL, Fehlermeldungen, Blättern |
-| `hetzner-rrsets.ts` | RRSet ↔ Einträge, rein und ohne Netz |
+| `http.ts` | der Weg zu einem Anbieter im Internet: Zeitlimit, Meldung, wenn er nicht antwortet |
+| `rrsets.ts` | Kennung, Schreibweise und Namen der Werte bei Anbietern, die in Sätzen rechnen, rein |
+| `hetzner-rrsets.ts` | die Sätze von Hetzner und die Schritte einer Änderung, rein und ohne Netz |
+| `nameservers.ts` | welche Nameserver für eine Domain zuständig sind |
 | `rfc2136.ts` | der eigene Nameserver: Abfragen und Änderungen über TCP, jede mit TSIG |
 | `dns-wire.ts` | DNS-Nachrichten und TSIG als Bytes, rein und ohne Netz |
 | `infoblox.ts` | die Appliance über die WAPI, mit `node:https` wegen der eigenen CA |
@@ -278,7 +281,8 @@ arbeitet auf dem Namen der Zone, und den führen alle gleich.
 Hetzner kennt keinen einzelnen Eintrag mit Kennung. Es führt je Name und Art einen Satz
 von Werten (`www/A` mit zwei Adressen), und die TTL gehört dem Satz. Strix rechnet wie bei
 Cloudflare mit einem Eintrag je Wert. Die Abbildung steht in
-`lib/dns/hetzner-rrsets.ts`, rein und ohne Netz (`tests/dns/hetzner-rrsets.test.ts`).
+`lib/dns/hetzner-rrsets.ts`, Kennung und Schreibweise der Werte in `rrsets.ts`, beides rein
+und ohne Netz (`tests/dns/hetzner-rrsets.test.ts`).
 
 **Die Kennung eines Eintrags ist Name, Art und Wert**, lesbar verpackt (base64url) und
 nicht gehasht. So benennt Hetzner einen Wert selbst, und zum Entfernen braucht es den

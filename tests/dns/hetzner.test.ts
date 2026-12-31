@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hetzner } from '@/lib/dns/hetzner';
-import { encodeRecordId, type HetznerRRSet } from '@/lib/dns/hetzner-rrsets';
+import type { HetznerRRSet } from '@/lib/dns/hetzner-rrsets';
 import type { DnsRecord } from '@/lib/dns/records';
+import { encodeRecordId } from '@/lib/dns/rrsets';
 
 /**
  * Der Zugang zu Hetzner, ohne Netz: `fetch` ist untergeschoben, führt Buch und

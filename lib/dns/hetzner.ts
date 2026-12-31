@@ -27,27 +27,23 @@
 import { ApiError } from '../api';
 import { msg, translate, type Locale, type Message } from '../i18n';
 import {
-  decodeRecordId,
   hasValue,
   planCreate,
   planDelete,
   planUpdate,
-  rrsetName,
   rrsetToRecords,
   rrsetsToRecords,
   writeConflict,
-  writeValue,
   type HetznerRRSet,
-  type RecordKey,
   type RRSetStep,
   type ValueTarget,
 } from './hetzner-rrsets';
+import { fetchProvider } from './http';
+import { decodeRecordId, rrsetName, writeValue, type RecordKey } from './rrsets';
 import type { DnsRecord } from './records';
 import type { DnsProvider, ProviderZone, RecordWrite, ZoneRef } from './provider';
 
 const API = 'https://api.hetzner.cloud/v1';
-
-const TIMEOUT_MS = 10_000;
 
 /** Mehr gibt die API je Seite nicht her. */
 const PER_PAGE = 50;
@@ -174,28 +170,15 @@ function failure(status: number, error: RawError | null): HetznerError {
 }
 
 async function call<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-        ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...init.headers,
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      // Wie bei Cloudflare: ein zwischengespeicherter Bestand wäre die zweite
-      // Quelle, gegen die es hier keine Collection gibt.
-      cache: 'no-store',
-    });
-  } catch (err) {
-    const reason =
-      err instanceof Error && err.name === 'TimeoutError'
-        ? msg('Hetzner hat nicht rechtzeitig geantwortet.')
-        : msg('Hetzner ist nicht erreichbar.');
-    throw new ApiError(reason, 502);
-  }
+  const response = await fetchProvider('Hetzner', `${API}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+      ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...init.headers,
+    },
+  });
 
   let body: (T & { error?: RawError }) | null = null;
   try {

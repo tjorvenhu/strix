@@ -79,8 +79,6 @@ export const system: Dictionary = {
   "Ein Eintrag mit diesem Namen und dieser Art steht dort bereits.": "A record with this name and type already exists there.",
   "Cloudflare kennt keinen Eintrag mit dieser ID mehr. Vermutlich wurde er im Dashboard gelöscht.": "Cloudflare no longer knows a record with this ID. It was probably deleted in the dashboard.",
   "Cloudflare: {message}": "Cloudflare: {message}",
-  "Cloudflare hat nicht rechtzeitig geantwortet.": "Cloudflare did not respond in time.",
-  "Cloudflare ist nicht erreichbar.": "Cloudflare cannot be reached.",
 
   // RFC 2136 und Infoblox: `lib/dns/access.ts`, `lib/dns/connect.ts`, `lib/dns/rfc2136.ts`, `lib/dns/infoblox.ts`
   "Bitte die Zugangsdaten für {provider} angeben.": "Please enter the credentials for {provider}.",
@@ -163,8 +161,6 @@ export const system: Dictionary = {
   "Hetzner nimmt von diesem Projekt gerade keine weiteren Anfragen an. Bitte in einer Minute noch einmal versuchen.": "Hetzner is not accepting further requests from this project right now. Please try again in a minute.",
   "Hetzner: {message}": "Hetzner: {message}",
   "Hetzner hat mit {status} geantwortet.": "Hetzner responded with {status}.",
-  "Hetzner hat nicht rechtzeitig geantwortet.": "Hetzner did not respond in time.",
-  "Hetzner ist nicht erreichbar.": "Hetzner cannot be reached.",
   "Hetzner hat die Änderung nicht ausgeführt: {reason}.": "Hetzner did not carry out the change: {reason}.",
   "Hetzner hat die Änderung nicht ausgeführt: ohne Angabe eines Grundes.": "Hetzner did not carry out the change: no reason given.",
   "Hetzner hat die Änderung angenommen, aber noch nicht ausgeführt. Ob der Eintrag steht, zeigt die Liste in ein paar Sekunden.": "Hetzner accepted the change but has not carried it out yet. The list shows in a few seconds whether the record is in place.",
