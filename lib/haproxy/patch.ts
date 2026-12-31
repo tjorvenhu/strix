@@ -21,7 +21,7 @@ import type { Subjects } from './subjects';
 type Body = Readonly<Record<string, unknown>>;
 
 const text = (value: unknown) => String(value ?? '').trim();
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Nur, was wirklich dasteht: ein Feld mit `undefined` hat niemand geschickt. */
 function sent(body: Body): Record<string, unknown> {
@@ -160,7 +160,8 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     ...mergeCustom(current.custom, given),
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
     // `true` heißt „weitergeben“, auch wenn es schon so ist. Dann bleiben die eigenen Namen.
-    ...(current.userHeaders && given.userHeaders ? { userHeaders: { ...current.userHeaders, ...(isObject(given.userHeaders) ? sent(given.userHeaders) : {}) } } : {}),
+    ...(current.userHeaders && given.userHeaders === true ? { userHeaders: current.userHeaders } : {}),
+    ...(current.userHeaders && isObject(given.userHeaders) ? { userHeaders: { ...current.userHeaders, ...sent(given.userHeaders) } } : {}),
     ...(isObject(given.clientCert) && current.clientCert ? { clientCert: { ...current.clientCert, ...sent(given.clientCert) } } : {}),
     ...(isObject(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
     ...(Array.isArray(given.routes)

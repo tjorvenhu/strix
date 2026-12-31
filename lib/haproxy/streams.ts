@@ -965,6 +965,7 @@ export function readStreamInput(body: unknown): CreateStreamInput {
 
   const rawBalance = String(raw.balance ?? '').trim();
   const portal = readPortalInput(raw);
+  const sendProxy = readSendProxyInput(raw.sendProxy);
   // Genaue zuerst, so stehen und lesen sie sich in der Datei.
   const domains = Array.isArray(raw.domains) ? raw.domains.map((entry) => String(entry).trim().toLowerCase()).filter(Boolean) : [];
   const { blockedCountries, allowedCountries } = readCountries(raw);
@@ -977,7 +978,7 @@ export function readStreamInput(body: unknown): CreateStreamInput {
     // und nicht als 8080 durchgehen. NaN scheitert an `Number.isInteger`.
     port: Number(String(raw.port ?? (domains.length > 0 ? TLS_PORT : '')).trim()),
     ...(domains.length > 0 ? { domains: [...domains.filter((name) => !isWildcardDomain(name)), ...domains.filter(isWildcardDomain)] } : {}),
-    ...(raw.sendProxy ? { sendProxy: readSendProxyInput(raw.sendProxy) } : {}),
+    ...(sendProxy !== null ? { sendProxy } : {}),
     servers: Array.isArray(raw.servers)
       ? raw.servers.map((entry) => {
           const s = (entry ?? {}) as Record<string, unknown>;

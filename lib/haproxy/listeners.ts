@@ -11,7 +11,8 @@
  *
  * Sie greifen ineinander: wer Port 443 öffnet, erwartet auch das PROXY-Protokoll. Deshalb nimmt Strix vor jeder
  * Prüfung erst alles heraus (`plainListeners`) und setzt dann ein, was heute gilt (`syncListeners`). Ohne
- * eingeschalteten Zusatz kommt dabei Zeichen für Zeichen dieselbe Datei heraus.
+ * eingeschalteten Zusatz kommt dabei Zeichen für Zeichen dieselbe Datei heraus. Hat jemand die Blöcke von Hand
+ * geändert, bricht es vorher ab (`assertUntouched`): die Änderung wäre sonst still weg.
  *
  * ── Das Frontend davor ──
  *
@@ -34,7 +35,7 @@ import { msg, type Message } from '../i18n/translate';
 import { clean, HTTPS_MARKER, SECTION_KEYWORDS } from './blocks';
 import { CLIENT_CERT_LIST } from './client-cert';
 import { groupedRules, HTTPS_RELAY, nameRules, SNI_FRONTEND, type PassthroughEntry } from './passthrough';
-import { isValidSourceAddress } from './source-address';
+import { isValidSourceAddress, touchesMappedIpv4 } from './source-address';
 
 const SNI_MARKER = '# TLS durchreichen: verteilt Port 443 nach dem Namen, von Strix geschrieben';
 const SNI_BIND = '# STRIX SNI: ';
@@ -136,36 +137,149 @@ export function validateProxyFrom(addresses: readonly string[]): Message | null 
   for (const address of addresses) {
     if (!isValidSourceAddress(address)) return msg('Keine gültige Adresse: {address}. Erwartet wird eine IP oder ein Netz wie 10.0.0.0/8.', { address });
     if (isTooWide(address)) return msg('Das Netz {address} ist zu groß. Jeder darin könnte sich mit dem PROXY-Protokoll eine beliebige Adresse geben. Tragen Sie die Adressen des Load Balancers ein.', { address });
+    if (touchesMappedIpv4(address)) return msg('{address} meint auch IPv4-Adressen in der Schreibweise von IPv6. Tragen Sie IPv4-Adressen als solche ein, zum Beispiel 10.0.0.0/8.', { address });
     if (seen.has(address)) return msg('Die Adresse {address} steht doppelt in der Liste.', { address });
     seen.add(address);
   }
   return addresses.length > PROXY_FROM_MAX ? msg('Mehr als {max} Einträge gehen nicht.', { max: PROXY_FROM_MAX }) : null;
 }
 
+/* ── Die Blöcke fürs Durchreichen ── */
+
+type NameGroup = ReturnType<typeof groupedRules>[number];
+
+const SNI = 'req.ssl_sni';
+const HOST = 'req.hdr(host),host_only';
+
+/** Eine Verbindung zu einer anderen Domain, über die jemand nach einer durchgereichten fragt: ein Browser baut danach eine neue auf. */
+const misdirectedLines = (groups: readonly NameGroup[]): string[] => [
+  MISDIRECTED_MARKER,
+  ...groups.toReversed().map(({ id, condition }) => `http-request set-var(txn.strix_tls) bool(${id === null ? 'false' : 'true'}) if { ${condition.replace(SNI, HOST)} }`),
+  'http-request return status 421 content-type "text/plain; charset=utf-8" string "Misdirected Request" hdr Cache-Control no-store if { var(txn.strix_tls) -m bool }',
+];
+
+const sniLines = (groups: readonly NameGroup[], binds: readonly Bind[], server: string): string[] => [
+  SNI_MARKER,
+  `frontend ${SNI_FRONTEND}`,
+  '    mode tcp',
+  '    option tcplog',
+  ...binds.map((bind) => `    bind ${[bind.address, ...bind.outer].join(' ')}`),
+  '    tcp-request inspect-delay 5s',
+  '    tcp-request content accept if { req.ssl_hello_type 1 }',
+  ...groups.map(({ id, condition }) => `    use_backend ${id ?? HTTPS_RELAY} if { ${condition} }`),
+  `    default_backend ${HTTPS_RELAY}`,
+  '',
+  `backend ${HTTPS_RELAY}`,
+  '    mode tcp',
+  // Wie lange eine Verbindung ohne Daten offen bleibt, entscheidet das Frontend dahinter.
+  '    timeout tunnel 24h',
+  // Dieselbe Verbindung steht dort noch einmal im Log, mit Anfrage und Ziel.
+  '    tcp-request content set-log-level silent',
+  `    server https ${server} send-proxy-v2`,
+];
+
+/** Die Zeile hinter dem Block, der bei `start` beginnt. `null`: ihm fehlt das Ende. */
+function sniEnd(lines: readonly string[], start: number): number | null {
+  let end = start;
+  while (end < lines.length && clean(lines[end]) !== `backend ${HTTPS_RELAY}`) end++;
+  if (end === lines.length) return null;
+  do end++;
+  while (end < lines.length && /^\s+\S/.test(lines[end]));
+  return end;
+}
+
+const RULE = /^use_backend (\S+) if \{ (req\.ssl_sni (?:-m end )?-i [^{}]+) \}$/;
+const INNER_BIND = new RegExp(`^bind unix@\\S*/${SOCKET.replace('.', '\\.')} accept-proxy(?: user \\S+)?(?: group \\S+)? mode 600 (.+)$`);
+const SERVER = new RegExp(`^server https (unix@\\S*/${SOCKET.replace('.', '\\.')}) `);
+
+const changedByHand = (found: string, expected: string): ListenerError =>
+  new ListenerError(
+    found === ''
+      ? msg('Für TLS durchreichen schreibt Strix Zeilen in haproxy.cfg, und dort hat jemand etwas geändert. Es fehlt „{expected}“. Nehmen Sie die Änderung zurück, vorher schreibt Strix nichts.', { expected })
+      : expected === ''
+        ? msg('Für TLS durchreichen schreibt Strix Zeilen in haproxy.cfg, und dort hat jemand etwas geändert. Vor „{found}“ gehört eine Leerzeile. Nehmen Sie die Änderung zurück, vorher schreibt Strix nichts.', { found })
+        : msg('Für TLS durchreichen schreibt Strix Zeilen in haproxy.cfg, und dort hat jemand etwas geändert. Statt „{found}“ gehört dorthin „{expected}“. Nehmen Sie die Änderung zurück, vorher schreibt Strix nichts.', { found, expected })
+  );
+
+function assertSame(found: readonly string[], expected: readonly string[]): void {
+  for (let i = 0; i < Math.max(found.length, expected.length); i++) {
+    const [is, should] = [found[i] ?? '', clean(expected[i] ?? '')];
+    if (is !== should) throw changedByHand(is, should);
+  }
+}
+
+/**
+ * Wirft, wenn die Blöcke fürs Durchreichen nicht mehr so dastehen, wie Strix sie schreibt. Verglichen wird mit dem, was
+ * dieselben Funktionen aus den gelesenen Namen und Ports noch einmal schrieben. `entries`: die Ziele von jetzt. Mit den
+ * gemeinten Ports, nicht denen einer Probe.
+ */
+export function assertUntouched(text: string, entries: readonly PassthroughEntry[]): void {
+  if (![SNI_MARKER, SNI_BIND, MISDIRECTED_MARKER, `frontend ${SNI_FRONTEND}`, `backend ${HTTPS_RELAY}`].some((mark) => text.includes(mark))) return;
+  const ownProxy = readProxyFrom(text) !== null;
+  const lines = text.split('\n').map(clean).filter((line, index, all) => !ownProxy || (line !== PROXY_MARKER && all[index - 1] !== PROXY_MARKER));
+
+  const start = lines.indexOf(SNI_MARKER);
+  if (start === -1) throw changedByHand('', SNI_MARKER);
+  const next = lines.findIndex((line, index) => index > start && line === `backend ${HTTPS_RELAY}`);
+  if (next === -1) throw changedByHand('', `backend ${HTTPS_RELAY}`);
+  let end = next + 1;
+  while (end < lines.length && !SECTION_KEYWORDS.test(lines[end])) end++;
+  // Eine Überschrift dahinter gehört schon zum nächsten Abschnitt.
+  while (lines[end - 1] === '' || lines[end - 1].startsWith('#')) end--;
+  const block = lines.slice(start, end);
+
+  const groups = block.flatMap((line): NameGroup[] => {
+    const rule = RULE.exec(line);
+    return rule ? [{ id: rule[1] === HTTPS_RELAY ? null : rule[1], condition: rule[2] }] : [];
+  });
+  const kept = lines.flatMap((line, index) => (line.startsWith(SNI_BIND) ? [index] : []));
+  const binds = kept.flatMap((index) => readBind(lines[index].slice(SNI_BIND.length)) ?? []);
+  const server = block.flatMap((line) => SERVER.exec(line)?.[1] ?? [])[0] ?? `unix@/${SOCKET}`;
+  assertSame(block, sniLines(groups, binds, server));
+
+  const expected = [...misdirectedLines(groups), ''];
+  const marker = lines.indexOf(MISDIRECTED_MARKER);
+  if (marker === -1) throw changedByHand('', MISDIRECTED_MARKER);
+  assertSame(lines.slice(marker, marker + expected.length), expected);
+
+  const inner = lines[kept[0] + 1] ?? '';
+  const tls = binds[0]?.tls.join(' ') ?? '';
+  if (INNER_BIND.exec(inner)?.[1] !== tls) throw changedByHand(inner, `bind unix@…/${SOCKET} accept-proxy … ${tls}`);
+
+  // Steht das Ziel noch da und nennt keine lesbaren Domains, fiele es still aus der Verteilung.
+  const lost = groups.find(({ id }) => id !== null && !entries.some((entry) => entry.id === id) && lines.includes(`backend ${id}`));
+  if (lost) {
+    throw new ListenerError(
+      msg('Die Domains von „{id}“ (acl sni_{id}) hat jemand in haproxy.cfg so geändert, dass Strix sie nicht mehr liest. Das Ziel bekäme keine Verbindungen mehr. Nehmen Sie die Änderung zurück, vorher schreibt Strix nichts.', { id: lost.id! })
+    );
+  }
+}
+
 /* ── Herausnehmen ── */
 
 const withoutList = (bind: string): string => bind.replace(` crt-list ${CLIENT_CERT_LIST}`, '');
 
-/** Die Datei ohne die drei Zusätze: so, wie sie wäre, hätte sie nie jemand eingeschaltet. */
+/** Ob einer der Zusätze eingesetzt ist. */
+export const hasListeners = (text: string): boolean => [SNI_MARKER, SNI_BIND, MISDIRECTED_MARKER, PROXY_MARKER, CLIENT_CERT_LIST].some((mark) => text.includes(mark));
+
+/** Die Datei ohne die drei Zusätze: so, wie sie wäre, hätte sie nie jemand eingeschaltet. Wer sie danach schreibt, ruft vorher `assertUntouched`. */
 export function plainListeners(text: string): string {
-  if (![SNI_MARKER, SNI_BIND, MISDIRECTED_MARKER, PROXY_MARKER, CLIENT_CERT_LIST].some((mark) => text.includes(mark))) return text;
+  if (!hasListeners(text)) return text;
   const keepsProxy = readProxyFrom(text) === null;
-  // Ohne das Ende ist der Block von Hand geändert: dann sagt HAProxy, was nicht stimmt.
-  const whole = text.split('\n').some((line) => clean(line) === `backend ${HTTPS_RELAY}`);
   const lines = text.split('\n');
   const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = clean(lines[i]);
-    if (line === SNI_MARKER && whole) {
+    const blockEnd = line === SNI_MARKER ? sniEnd(lines, i) : null;
+    if (blockEnd !== null) {
       // Bis hinter das zweite Backend. Die Leerzeile davor kam mit dem Block.
       if (clean(out.at(-1) ?? 'x') === '') out.pop();
-      while (i + 1 < lines.length && clean(lines[i]) !== `backend ${HTTPS_RELAY}`) i++;
-      while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1])) i++;
+      i = blockEnd - 1;
       continue;
     }
     if (line === MISDIRECTED_MARKER) {
-      while (i + 1 < lines.length && clean(lines[i + 1]) !== '') i++;
-      i++;
+      while (i + 1 < lines.length && lines[i + 1].includes('txn.strix_tls')) i++;
+      if (clean(lines[i + 1] ?? 'x') === '') i++;
       continue;
     }
     if (line === PROXY_MARKER && !keepsProxy) {
@@ -188,7 +302,7 @@ export interface ListenerContext {
   /** Es gibt ein Ziel mit Client-Zertifikaten. */
   clientCerts: boolean;
   passthrough: readonly PassthroughEntry[];
-  /** Die Domains aller Ziele, deren Verbindungen HAProxy selbst öffnet. */
+  /** Die Domains aller Ziele, deren Verbindungen HAProxy selbst öffnet. Gebraucht nur neben einer durchgereichten Wildcard. */
   httpDomains: readonly string[];
   /** Fehlt es, bleibt, was dasteht. */
   proxyFrom?: readonly string[];
@@ -220,8 +334,13 @@ function relaySocket(lines: readonly string[]): { bind: string; server: string }
   };
   const chroot = setting('chroot');
   const owner = ['user', 'group'].flatMap((name) => (setting(name) ? [`${name} ${setting(name)}`] : []));
-  // Ein `chroot`, dessen Ordner HAProxy selbst anlegt (`auto`, ab 3.3), ist leer. Dorthin kommt keine Datei.
-  if (chroot && !chroot.startsWith('/')) return { bind: 'abns@strix-https accept-proxy', server: 'abns@strix-https' };
+  // Ein `chroot`, dessen Ordner HAProxy selbst anlegt (`auto`, ab 3.3), ist leer, dorthin kommt keine Datei. Einen abstrakten
+  // Socket öffnete jedes Programm auf dem Server und gäbe sich mit dem PROXY-Protokoll eine beliebige Adresse.
+  if (chroot && !chroot.startsWith('/')) {
+    throw new ListenerError(
+      msg('Mit „chroot {value}“ geht TLS durchreichen nicht: HAProxy braucht dort einen festen Ordner. Tragen Sie in haproxy.cfg unter „global“ einen ein, zum Beispiel „chroot /var/lib/haproxy“.', { value: chroot })
+    );
+  }
   const dir = (chroot ?? '/var/lib/haproxy').replace(/\/+$/, '');
   return { bind: [`unix@${dir}/${SOCKET} accept-proxy`, ...owner, 'mode 600'].join(' '), server: `unix@${chroot ? '' : dir}/${SOCKET}` };
 }
@@ -235,7 +354,7 @@ function withPassthrough(lines: string[], context: ListenerContext): string[] {
     throw new ListenerError(msg('Die Zeilen „bind“ für Port 443 unterscheiden sich in ihren Angaben zu TLS. TLS durchreichen geht nur, wenn sie gleich sind.'));
   }
   const socket = relaySocket(lines);
-  const rules = nameRules(context.passthrough, context.httpDomains);
+  const groups = groupedRules(nameRules(context.passthrough, context.httpDomains), SNI);
 
   let first = true;
   const inner = lines.slice(section.start, section.end).flatMap((line) => {
@@ -248,39 +367,9 @@ function withPassthrough(lines: string[], context: ListenerContext): string[] {
   });
   const marker = inner.findIndex((line) => clean(line) === HTTPS_MARKER);
   const indent = /^\s*/.exec(inner[marker])![0];
-  // Eine Verbindung zu einer anderen Domain, über die jemand nach einer durchgereichten fragt: ein Browser baut danach eine neue auf.
-  inner.splice(
-    marker,
-    0,
-    ...[
-      MISDIRECTED_MARKER,
-      ...groupedRules(rules, 'req.hdr(host),host_only')
-        .reverse()
-        .map(({ id, condition }) => `http-request set-var(txn.strix_tls) bool(${id === null ? 'false' : 'true'}) if { ${condition} }`),
-      'http-request return status 421 content-type "text/plain; charset=utf-8" string "Misdirected Request" hdr Cache-Control no-store if { var(txn.strix_tls) -m bool }',
-    ].map((line) => `${indent}${line}`),
-    ''
-  );
+  inner.splice(marker, 0, ...misdirectedLines(groups).map((line) => `${indent}${line}`), '');
 
-  const block = [
-    SNI_MARKER,
-    `frontend ${SNI_FRONTEND}`,
-    '    mode tcp',
-    '    option tcplog',
-    ...binds.map((bind) => `    bind ${[bind.address, ...bind.outer].join(' ')}`),
-    '    tcp-request inspect-delay 5s',
-    '    tcp-request content accept if { req.ssl_hello_type 1 }',
-    ...groupedRules(rules, 'req.ssl_sni').map(({ id, condition }) => `    use_backend ${id ?? HTTPS_RELAY} if { ${condition} }`),
-    `    default_backend ${HTTPS_RELAY}`,
-    '',
-    `backend ${HTTPS_RELAY}`,
-    '    mode tcp',
-    // Wie lange eine Verbindung ohne Daten offen bleibt, entscheidet das Frontend dahinter.
-    '    timeout tunnel 24h',
-    // Dieselbe Verbindung steht dort noch einmal im Log, mit Anfrage und Ziel.
-    '    tcp-request content set-log-level silent',
-    `    server https ${socket.server} send-proxy-v2`,
-  ];
+  const block = sniLines(groups, binds, socket.server);
   const next = [...lines.slice(0, section.start), ...inner, ...lines.slice(section.end)];
   let last = next.length;
   while (last > 0 && clean(next[last - 1]) === '') last--;
@@ -307,6 +396,7 @@ export function syncListeners(text: string, context: ListenerContext): string {
     throw new ListenerError(msg('Das PROXY-Protokoll wurde in der Konfiguration von Hand eingerichtet. Entfernen Sie diese Zeilen („expect-proxy“) zuerst.'));
   }
   const from = context.proxyFrom ?? current ?? [];
+  assertUntouched(text, context.passthrough);
   let lines = plainListeners(text).split('\n');
   if (context.clientCerts) lines = withClientCertList(lines);
   if (context.passthrough.length > 0) lines = withPassthrough(lines, context);

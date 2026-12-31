@@ -4,7 +4,8 @@
  * Reverse-Proxy weiter, auch wenn es Strix nicht mehr gibt.
  *
  * Was HAProxy allein nicht kann, steht in der Anleitung: Zertifikate erneuern, Sperrlisten
- * auffrischen, die Anmeldung vor Websites, die nur bestimmte Benutzer erreichen, und am Captive Portal.
+ * auffrischen, auch die für Client-Zertifikate, die Anmeldung vor Websites, die nur bestimmte Benutzer erreichen, und
+ * am Captive Portal.
  *
  * Geprüft in `tests/backup/standalone.test.ts`.
  */
@@ -12,8 +13,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { X509Certificate } from 'node:crypto';
-import { parseHaproxyConfig } from '../haproxy/config';
+import { listedCas } from '../haproxy/backend-ca';
+import { BACKEND_CA_DIR, parseHaproxyConfig } from '../haproxy/config';
 import { parseStreams, streamLabel } from '../haproxy/streams';
+import { visitorAuthorities, type VisitorAuthority } from '../haproxy/visitor-authorities';
 
 /** Der Ordner im Archiv. */
 export const STANDALONE_DIR = 'haproxy-standalone';
@@ -59,9 +62,13 @@ interface StandaloneFacts {
   userLocked: string[];
   /** Ziele und Ports, die angemeldete Adressen vom Captive Portal durchlassen. */
   signedIn: string[];
+  /** Wogegen HAProxy die Client-Zertifikate der Besucher prüft. `usedBy`: die Domains. */
+  visitors: Pick<VisitorAuthority, 'name' | 'kind' | 'expiresAt' | 'usedBy'>[];
 }
 
-function standaloneReadme({ image, createdAt, certificates, userLocked, signedIn }: StandaloneFacts): string {
+function standaloneReadme({ image, createdAt, certificates, userLocked, signedIn, visitors }: StandaloneFacts): string {
+  const ends = (crl: string, ca: string) =>
+    visitors.map(({ name, kind, expiresAt, usedBy }) => `  ${expiresAt.slice(0, 10)}  ${kind === 'crl' ? crl : ca} ${name}: ${usedBy.join(', ')}`);
   const expiry = certificates.map((cert) => `  ${cert.notAfter.slice(0, 10)}  ${cert.domain}  (haproxy/certs/${cert.file})`);
   const list = (lines: string[], none: string) => (lines.length > 0 ? lines.join('\n') : `  ${none}`);
   const day = createdAt.toISOString().slice(0, 10);
@@ -94,6 +101,10 @@ ${list(expiry, 'keine Zertifikate')}
 ${list(userLocked.map((domain) => `  ${domain}`), 'keine')}
   - Am Captive Portal meldet sich niemand mehr an. Hier kommt darüber niemand durch:
 ${list(signedIn.map((name) => `  ${name}`), 'nichts')}
+  - Client-Zertifikate: Sperrlisten (CRL) holt niemand mehr. Nach diesen Tagen kommt an
+    den genannten Websites niemand mehr hinein, auch nicht mit gültigem Zertifikat:
+${list(ends('Sperrliste', 'Zertifizierungsstelle'), 'keine')}
+    Vorher die neue Datei unter demselben Namen in haproxy/strix-ca ablegen und neu starten.
 
 
 HAProxy without Strix (as of ${day})
@@ -124,6 +135,10 @@ ${list(expiry, 'no certificates')}
 ${list(userLocked.map((domain) => `  ${domain}`), 'none')}
   - Nobody can sign in at the captive portal any more. Nobody gets through that way here:
 ${list(signedIn.map((name) => `  ${name}`), 'nothing')}
+  - Client certificates: nobody fetches revocation lists (CRL) any more. After these days
+    nobody gets into the websites listed, not even with a valid certificate:
+${list(ends('Revocation list', 'Certificate authority'), 'none')}
+    Before that, put the new file into haproxy/strix-ca under the same name and restart.
 `;
 }
 
@@ -141,6 +156,16 @@ function readCertificates(dir: string): StandaloneFacts['certificates'] {
     }
   }
   return found;
+}
+
+function readVisitors(copy: string, services: ReturnType<typeof parseHaproxyConfig>, now: Date): StandaloneFacts['visitors'] {
+  const dir = path.join(/*turbopackIgnore: true*/ copy, path.posix.basename(BACKEND_CA_DIR));
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((file) => /\.(pem|crl)$/.test(file)) : [];
+  const authorities = listedCas(files.map((file) => ({ file, pem: fs.readFileSync(path.join(/*turbopackIgnore: true*/ dir, file), 'utf8') })));
+  return visitorAuthorities(authorities, services, now.getTime()).map((entry) => ({
+    ...entry,
+    usedBy: services.filter((service) => entry.usedBy.includes(service.id)).flatMap((service) => service.domains),
+  }));
 }
 
 /** Den Ordner zusammenstellen. `target` gibt es danach mit `STANDALONE_DIR` darin. */
@@ -166,6 +191,7 @@ export function writeStandalone(source: string, target: string, image: string, n
         ...services.filter((service) => service.portal).flatMap((service) => service.lockedDomains),
         ...parseStreams(config).filter((stream) => stream.portal).map(streamLabel),
       ],
+      visitors: readVisitors(copy, services, now),
     })
   );
 }

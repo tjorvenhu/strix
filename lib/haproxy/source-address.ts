@@ -15,3 +15,13 @@ export function isValidSourceAddress(value: string): boolean {
   if (!v6 || !v6[1].includes(':') || !parseAddress(v6[1])) return false;
   return v6[3] === undefined || Number(v6[3]) <= 128;
 }
+
+/** Ob ein Netz oder eine Adresse in IPv6 auch `::ffff:0:0/96` trifft. Darin liegt jede IPv4-Adresse, und HAProxy vergleicht sie so. */
+export function touchesMappedIpv4(value: string): boolean {
+  const v6 = IPV6.exec(value);
+  if (!v6 || !v6[1].includes(':')) return false;
+  const start = parseAddress(v6[1]);
+  if (start?.family === 4) return true;
+  const rest = 128n - BigInt(v6[3] ?? 128);
+  return start !== null && start.key >> rest === (0xffffn << 32n) >> rest;
+}

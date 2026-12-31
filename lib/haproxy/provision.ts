@@ -34,7 +34,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sshExec, type SSHExecResult } from '../ssh';
 import { containerState, haproxyContainerName } from '../docker';
-import { getSSHConfig } from '../helpers';
+import { getSSHConfig, localServer } from '../helpers';
 import { buildCommand, withStdin, batchCommands, splitSections, shellEscape } from '../shell';
 import { ApiError } from '../api';
 import { germanText, msg, msgid, type Message } from '../i18n/translate';
@@ -187,7 +187,7 @@ import {
   type SurfaceProtection,
 } from './protected';
 import { fromTrialPorts, inRealPorts, livePort, trialPorts, type TrialPort } from './trial-ports';
-import { CLIENT_CERT_DIR, CLIENT_CERT_LIST, renderClientCertList, usesClientCerts } from './client-cert';
+import { CLIENT_CERT_DIR, CLIENT_CERT_LIST, clientCertAuthorities, isolatesSessions, renderClientCertList, usesClientCerts } from './client-cert';
 import { syncEdge } from './edge';
 import type { Server, HaproxyPhase } from '../types';
 import { assertProxyWritable, isReplica } from '../sync/role';
@@ -267,10 +267,29 @@ async function tryExec(
  */
 const lists = globalThis as typeof globalThis & { __strix_lists_unloaded?: boolean };
 
-export async function reloadProxy(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<SSHExecResult> {
-  await alignClientCertList(ssh);
+/**
+ * Die Dateien, die Strix aus `haproxy.cfg` ableitet, gehören zu genau einer Fassung davon: bei welchen Domains HAProxy
+ * nach einem Client-Zertifikat fragt, welche Benutzer es weitergibt, wie schwer die Rechnung der Bot-Prüfung ist. Geprüft
+ * werden kann nur, wenn sie schon zur neuen Fassung passen. Wird die dann nicht eingesetzt (eine Vorschau, eine Absage,
+ * ein Fehler, ein Rückweg), lüde der Abgleich oder der nächste Start die falschen, und nennt die Liste eine gelöschte
+ * Datei, startet HAProxy gar nicht. Deshalb merkt sich der Prozess, ob sie zur gültigen Fassung passen, und
+ * `lockChain` gleicht sie an, bevor der nächste Vorgang dran ist. Nur wer die Sperre hält, ändert daran etwas.
+ */
+const derived = {
+  /** Sie passen zu der Datei, die gilt. */
+  settled: true,
+  /** `prepareConfig` hat in diesem Vorgang auch die geschrieben, die nur an `haproxy.cfg` und den Konten hängen. */
+  prepared: false,
+};
+
+/** `aligned`: direkt davor geprüft oder eingesetzt. Die Zertifikate dafür noch einmal zu lesen brächte nichts Neues. */
+export async function reloadProxy(ssh: Awaited<ReturnType<typeof getSSHConfig>>, aligned = false): Promise<SSHExecResult> {
+  if (!aligned) await alignDerivedFiles(ssh);
   const reload = await tryExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
-  if (reload.code === 0) lists.__strix_lists_unloaded = false;
+  if (reload.code === 0) {
+    lists.__strix_lists_unloaded = false;
+    derived.settled = true;
+  }
   return reload;
 }
 
@@ -279,8 +298,10 @@ async function checkProxy(ssh: Awaited<ReturnType<typeof getSSHConfig>>, file = 
   // Neben der neuen Datei hat `prepareConfig` die Liste schon geschrieben.
   // Eine alte Liste nähme HAProxy klaglos: dann fehlte die Sperrliste, und niemand erführe es.
   if (file === HAPROXY_CFG) {
-    const list = await alignClientCertList(ssh);
-    if (!list.ok) return { code: 1, stdout: '', stderr: list.detail };
+    // Lehnt HAProxy ab, stellt der Aufrufer die Dateien davor zurück.
+    derived.settled = false;
+    const files = await alignDerivedFiles(ssh);
+    if (!files.ok) return { code: 1, stdout: '', stderr: files.detail };
   }
   return tryExec(ssh, buildCommand(['haproxy', '-c', '-f', file]), CHECK_MS);
 }
@@ -323,6 +344,8 @@ locks.queued ??= new Map();
  *    geändert hat, entscheidet dort der Fingerabdruck, nicht der Aufrufer.
  *
  * Was ein Folgeknoten selbst tun darf, nimmt `withProxyLockLocal`.
+ *
+ * Am Ende jedes Vorgangs passen die abgeleiteten Dateien wieder zur gültigen Fassung (`derived`).
  */
 export function withProxyLock<T>(serverId: string, fn: () => Promise<T>): Promise<T>;
 export function withProxyLock<T>(
@@ -385,7 +408,13 @@ async function lockChain<T>(
   try {
     if (ahead > 0) await Promise.resolve(reporter?.onPhase?.('queued')).catch(() => {});
     await previous;
-    return await fn();
+    try {
+      return await fn();
+    } finally {
+      if (!derived.settled) await alignDerivedFiles(await getSSHConfig(localServer()));
+      derived.settled = true;
+      derived.prepared = false;
+    }
   } finally {
     const left = (locks.queued.get(serverId) ?? 1) - 1;
     if (left > 0) locks.queued.set(serverId, left);
@@ -956,16 +985,41 @@ async function ensureClientCertList(
   return ensureFiles(ssh, CLIENT_CERT_DIR, [{ path: CLIENT_CERT_LIST, content }]);
 }
 
+/** Die Liste der weitergegebenen Benutzer. */
+async function ensureUserMap(ssh: Awaited<ReturnType<typeof getSSHConfig>>, text: string, people: Parameters<typeof forwardedPeople>[1]): Promise<{ ok: boolean; detail: string }> {
+  return ensureFiles(ssh, USER_HEADERS_DIR, [{ path: USER_MAP_FILE, content: renderUserMap(forwardedPeople(text, people)) }]);
+}
+
 /**
- * Die Liste an die Datei angleichen, die gerade gilt. Vor jeder Prüfung und jedem Neuladen: ein erneuertes,
- * hochgeladenes oder entferntes Zertifikat ändert sie auch, ohne dass jemand `haproxy.cfg` anfasst.
+ * Die abgeleiteten Dateien an die Fassung angleichen, die gerade gilt. Vor jeder Prüfung und jedem Neuladen die Liste der
+ * Client-Zertifikate: ein erneuertes, hochgeladenes oder entferntes Zertifikat ändert sie auch, ohne dass jemand
+ * `haproxy.cfg` anfasst. Die übrigen nur, wenn `prepareConfig` sie für eine andere Fassung geschrieben hat.
+ *
+ * Listen der Länder und der Sperrlisten hängen an keiner Fassung: eine Datei je Land und Liste, der Inhalt ist derselbe.
  */
-async function alignClientCertList(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<{ ok: boolean; detail: string }> {
-  const current = await tryExec(ssh, `grep -qs ${shellEscape(CLIENT_CERT_LIST)} ${shellEscape(HAPROXY_CFG)} && cat ${shellEscape(HAPROXY_CFG)}`, SHORT_MS);
+export async function alignDerivedFiles(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<{ ok: boolean; detail: string }> {
+  const marks = [CLIENT_CERT_LIST, ...(derived.prepared ? [USER_MAP_FILE, SHIELD_DIR] : [])];
+  const current = await tryExec(
+    ssh,
+    `grep -qsF ${marks.map((mark) => `-e ${shellEscape(mark)}`).join(' ')} ${shellEscape(HAPROXY_CFG)} && cat ${shellEscape(HAPROXY_CFG)}`,
+    SHORT_MS
+  );
   if (current.code !== 0) return { ok: true, detail: '' };
-  const list = await ensureClientCertList(ssh, current.stdout).catch((err: unknown) => ({ ok: false, detail: String(err) }));
-  if (!list.ok) console.error(`[haproxy] Liste der Client-Zertifikate: ${list.detail}`);
-  return list;
+  const text = current.stdout;
+  const steps = [
+    () => ensureClientCertList(ssh, text),
+    ...(derived.prepared && usesUserHeaders(text) ? [async () => ensureUserMap(ssh, text, (await accessContext()).people)] : []),
+    ...(derived.prepared && usesShieldFiles(text) ? [() => ensureShieldFiles(ssh, text)] : []),
+  ];
+  // Jede für sich: scheitert eine, stimmen wenigstens die anderen.
+  let result = { ok: true, detail: '' };
+  for (const step of steps) {
+    const done = await step().catch((err: unknown) => ({ ok: false, detail: err instanceof Error ? err.message : String(err) }));
+    if (done.ok) continue;
+    console.error(`[haproxy] Datei passt nicht zu haproxy.cfg: ${done.detail}`);
+    if (result.ok) result = done;
+  }
+  return result;
 }
 
 /** Was die Schutzregeln außer ihren Einstellungen brauchen, siehe `syncShield`. */
@@ -1066,7 +1120,7 @@ export async function refreshGeoBlockFiles(server: Server): Promise<'none' | 'un
 export async function loadLists(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<void> {
   const check = await checkProxy(ssh);
   if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
-  const reload = await reloadProxy(ssh);
+  const reload = await reloadProxy(ssh, true);
   if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
 }
 
@@ -1202,6 +1256,20 @@ function assertTlsSupported(probe: ProxyProbe, input: CreateServiceInput): void 
   }
 }
 
+/** Eine weitere Stelle für Client-Zertifikate auf einem HAProxy, das Sitzungen zwischen ihnen nicht trennt (`isolatesSessions`). */
+function assertSessionsIsolated(probe: ProxyProbe, next: string): void {
+  const before = clientCertAuthorities(probe.raw);
+  const after = clientCertAuthorities(next);
+  if (after.length < 2 || after.every((name) => before.includes(name)) || isolatesSessions(probe.version) !== false) return;
+  throw new ApiError(
+    msg(
+      'Client-Zertifikate von mehreren Zertifizierungsstellen ({list}) gehen mit HAProxy {version} nicht: wer ein Zertifikat der einen hat, käme damit auch an Ziele, die eine andere verlangen. Aktualisieren Sie HAProxy, mindestens auf 3.4.4, 3.2.23, 3.0.27 oder 2.8.28, oder nehmen Sie für alle Ziele dieselbe Stelle.',
+      { list: after.join(', '), version: String(probe.version) }
+    ),
+    409
+  );
+}
+
 /**
  * Ein Ziel, das gegen eine Zertifizierungsstelle prüfen soll, die nicht
  * hinterlegt ist. `haproxy -c` lehnte die Datei ab („unable to load CA file"),
@@ -1263,6 +1331,8 @@ export async function prepareConfig(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   given: string
 ): Promise<{ ok: true; text: string } | { ok: false; detail: string }> {
+  derived.settled = false;
+  derived.prepared = true;
   let text = given;
   if (usesLockPages(text)) {
     const pages = await ensureFiles(ssh, LOCK_PAGE_DIR, lockPageFiles());
@@ -1282,7 +1352,7 @@ export async function prepareConfig(
     const accounts = await accessContext();
     text = syncAccess(text, accounts);
     if (usesUserHeaders(text)) {
-      const people = await ensureFiles(ssh, USER_HEADERS_DIR, [{ path: USER_MAP_FILE, content: renderUserMap(forwardedPeople(text, accounts.people)) }]);
+      const people = await ensureUserMap(ssh, text, accounts.people);
       if (!people.ok) return { ok: false, detail: people.detail };
     }
   }
@@ -1317,10 +1387,7 @@ async function stageAndCheck(
   } catch (err) {
     return { ok: false, detail: err instanceof Error ? err.message : String(err) };
   }
-  if (!prepared.ok) {
-    await alignClientCertList(ssh);
-    return prepared;
-  }
+  if (!prepared.ok) return prepared;
 
   // `tee` gibt den Inhalt auf stdout wieder aus; das wird verworfen. Eine
   // haproxy.cfg ist ein paar Kilobyte groß, der doppelte Weg fällt nicht ins
@@ -1330,8 +1397,6 @@ async function stageAndCheck(
     return { ok: false, detail: tail(write.stderr || write.stdout) };
   }
   const check = await checkProxy(ssh, STAGING_CFG);
-  // Abgelehnt: die Liste gehört wieder zu der Datei, die weiter gilt.
-  if (check.code !== 0) await alignClientCertList(ssh);
   const output = check.stderr || check.stdout;
   return { ok: check.code === 0, detail: tail(output), output, text: prepared.text };
 }
@@ -1398,7 +1463,8 @@ async function installAndReload(
     return false;
   }
 
-  const reload = await reloadProxy(ssh);
+  // `prepareConfig` hat die abgeleiteten Dateien für genau diese Fassung geschrieben.
+  const reload = await reloadProxy(ssh, true);
   if (reload.code !== 0) {
     await sshExec(ssh, buildCommand(['cp', '-a', backup, HAPROXY_CFG]), SHORT_MS).catch(() => null);
     await reloadProxy(ssh);
@@ -1787,6 +1853,7 @@ export async function createService(
     // Let's Encrypt zählt gegen ein Kontingent.
     const nextConfig = addService(probe.raw, input);
     assertNothingShadowed(probe.raw, nextConfig, input.id);
+    assertSessionsIsolated(probe, nextConfig);
 
     /* ── Zertifikat ── */
     await steps.phase('certificate');
@@ -2048,6 +2115,7 @@ export async function updateService(
     // `replaceService` entfernt den alten Eintrag zuerst.
     const nextConfig = replaceService(probe.raw, oldId, input);
     assertNothingShadowed(probe.raw, nextConfig, input.id, oldId);
+    assertSessionsIsolated(probe, nextConfig);
 
     const certNeeded = certificateChanged(current.domains, input.domains);
     const oldMain = current.domains[0] ?? null;
@@ -2141,6 +2209,8 @@ export async function updateService(
           });
           continue;
         }
+        // Die Liste der Client-Zertifikate kann diese Datei noch nennen.
+        derived.settled = false;
         await sshExec(ssh, buildCommand(['rm', '-f', '--', pemPath(old.mainDomain)]), SHORT_MS).catch(() => null);
         await dropCertificate(old, steps);
       }
@@ -2248,6 +2318,7 @@ export async function precheckCreate(
   // Wirft als HaproxyConfigError bei doppelter ID oder belegter Domain.
   const next = addService(probe.raw, assigned);
   assertNothingShadowed(probe.raw, next, assigned.id);
+  assertSessionsIsolated(probe, next);
   syncEdge(next);
   if (input.id === '') reserveId(assigned.id);
   return assigned;
@@ -2294,6 +2365,7 @@ export async function precheckUpdate(
   await assertCountriesKnown(input);
   const next = replaceService(probe.raw, oldId, input);
   assertNothingShadowed(probe.raw, next, input.id, oldId);
+  assertSessionsIsolated(probe, next);
   assertSurfaceNotPassed(next, protection);
   syncEdge(next);
   return current;
@@ -2402,7 +2474,7 @@ export async function reloadOrRestore(
     await restore();
     return { stage: 'check', detail: tail(check.stderr || check.stdout) };
   }
-  const reload = await reloadProxy(ssh);
+  const reload = await reloadProxy(ssh, true);
   if (reload.code !== 0) {
     await restore();
     await reloadProxy(ssh);
@@ -3693,6 +3765,7 @@ async function assertRestorable(
   const next = parseHaproxyConfig(text);
   assertSurfaceKept(refuseSurfaceLoss(probe.services, next, protection));
   assertSurfaceNotPassed(text, protection);
+  assertSessionsIsolated(probe, text);
 
   const files = referencedFiles(text);
   if (files.length > 0) {

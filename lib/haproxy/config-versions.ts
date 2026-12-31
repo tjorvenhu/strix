@@ -19,7 +19,7 @@ import { getDocument, listDocuments, NotFoundError, Query, type WithMeta } from 
 import { lookupCountry } from '../geoip/format';
 import { geoipTable } from '../geoip/store';
 import { getSSHConfig, localServer } from '../helpers';
-import { msg } from '../i18n/translate';
+import { msg, type Message } from '../i18n/translate';
 import { getSettings } from '../settings';
 import { assertProxyWritable } from '../sync/role';
 import { COLLECTIONS, type ConfigVersionCause, type HaproxyConfigVersion, type HaproxyRun } from '../types';
@@ -28,7 +28,8 @@ import { maskSecrets } from './config-secrets';
 import { listVersions, openConfig, readConfigText, VERSIONS_KEEP } from './config-version-store';
 import { diffLines, type LineDiff } from './line-diff';
 import { surfaceTarget } from './protected';
-import { countryLockout, lockoutReason } from './protection-guard';
+import { readProxyFrom } from './listeners';
+import { countryLockout, lockoutReason, proxyProtocolWarning } from './protection-guard';
 import { precheckRestore } from './provision';
 import { fromTrialPorts, inRealPorts } from './trial-ports';
 import { startHaproxyRun, type HaproxyActor } from './runner';
@@ -142,14 +143,29 @@ export async function getConfigVersionDiff(id: string): Promise<ConfigVersionDif
   };
 }
 
-/** Eine Fassung zurückholen. Was sich ohne Schreiben sagen lässt, kommt als Fehler zurück. */
+/** Wie beim Speichern der Einstellungen: ob mit der Fassung die Verbindung des Aufrufers abreißen könnte. */
+const cutsConnection = (today: string | null, text: string, ip: string | null): Message | null =>
+  proxyProtocolWarning(readProxyFrom(today ?? '') ?? [], readProxyFrom(text) ?? [], ip);
+
+/** Dieselbe Frage vorab, für die Rückfrage der Oberfläche. */
+export async function restoreWarning(id: string, ip: string | null): Promise<Message | null> {
+  const today = await currentText();
+  return cutsConnection(today, (await versionWithText(id, today)).text, ip);
+}
+
+/**
+ * Eine Fassung zurückholen. Was sich ohne Schreiben sagen lässt, kommt als Fehler zurück. `confirmProxyProtocol`: der
+ * Aufrufer kennt die Warnung zum PROXY-Protokoll und will es trotzdem.
+ */
 export async function startConfigRestore(
   id: string,
-  actor: HaproxyActor
+  actor: HaproxyActor,
+  confirmProxyProtocol: boolean
 ): Promise<{ runId: string; serverId: string; versionId: string }> {
   await assertProxyWritable();
   const server = localServer();
-  const { row, text } = await versionWithText(id, await currentText());
+  const today = await currentText();
+  const { row, text } = await versionWithText(id, today);
   const protection = { publicUrl: (await getSettings()).publicUrl };
 
   // Wie beim Speichern des Zugriffsschutzes: eine alte Sperre soll nicht den treffen, der sie zurückholt.
@@ -163,6 +179,8 @@ export async function startConfigRestore(
   }
 
   await precheckRestore(server, text, protection);
+  const warning = confirmProxyProtocol ? null : cutsConnection(today, text, actor.ip ?? null);
+  if (warning) throw new ApiError(warning, 409);
   const run = await startHaproxyRun({
     server,
     action: 'version-restore',

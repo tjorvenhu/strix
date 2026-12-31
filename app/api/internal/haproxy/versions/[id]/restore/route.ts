@@ -1,6 +1,6 @@
 import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
-import { ok, handleError } from '@/lib/api';
+import { ok, handleError, optionalJsonBody } from '@/lib/api';
 import { serviceActor } from '@/lib/audit';
 import { haproxyActor } from '@/lib/haproxy/internal';
 import { startConfigRestore } from '@/lib/haproxy/config-versions';
@@ -14,7 +14,8 @@ export const POST = idempotent(async (request: Request, { params }: Params) => {
   try {
     const service = await requireServiceToken(request);
     const { id } = await params;
-    return ok(await startConfigRestore(id, haproxyActor(serviceActor(service), request)));
+    const { confirmProxyProtocol } = await optionalJsonBody(request);
+    return ok(await startConfigRestore(id, haproxyActor(serviceActor(service), request), confirmProxyProtocol === true));
   } catch (err) {
     return handleError(err);
   }

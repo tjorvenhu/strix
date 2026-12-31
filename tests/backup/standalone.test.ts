@@ -4,9 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { belongsIntoStandalone, STANDALONE_DIR, standaloneCompose, writeStandalone } from '@/lib/backup/standalone';
 import { addScope, addService } from '@/lib/haproxy/config';
+import { describeCrl } from '@/lib/haproxy/crl';
 import { addStream } from '@/lib/haproxy/streams';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
 import { bundledImage } from '@/lib/updates/bundle';
+import { CLIENT_ROOT, ROOT_CRL } from '../haproxy/fixtures/client-ca';
 
 /** HAProxy zum Mitnehmen: was im Ordner liegt, und dass die Anleitung sagt, was ohne Strix fehlt. */
 
@@ -24,11 +26,18 @@ function machine(): { source: string; target: string } {
     fs.writeFileSync(path.join(source, file), text);
   };
   const key = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
-  const config = addService(addScope(renderBaseConfig({ ipv6: false, errorStatuses: [503] }), 'WEB'), {
+  const locked = addService(addScope(renderBaseConfig({ ipv6: false, errorStatuses: [503] }), 'WEB'), {
     scope: 'WEB', id: 'fotos', domains: ['fotos.example.org'], servers: [{ name: '', target: '10.0.0.5:80', weight: null }], redirect: null, routes: [],
     balance: null, sticky: false, lockedDomains: ['fotos.example.org'], passwordLock: null, userLock: { users: ['ada'], groups: [], key },
     responseHeaders: [], requestHeaders: [], tunnel: false, healthcheck: true, backendTls: 'off',
   });
+  const config = addService(locked, {
+    scope: 'WEB', id: 'team', domains: ['team.example.org', 'intern.example.org'], servers: [{ name: '', target: '10.0.0.6:80', weight: null }], redirect: null, routes: [],
+    balance: null, sticky: false, lockedDomains: [], passwordLock: null, clientCert: { ca: 'firma', required: true, header: null },
+    responseHeaders: [], requestHeaders: [], tunnel: false, healthcheck: true, backendTls: 'off',
+  });
+  put('strix-ca/firma.pem', CLIENT_ROOT);
+  put('strix-ca/firma.crl', ROOT_CRL);
   put('haproxy.cfg', addStream(config, {
     scope: 'WEB', id: 'tcp_2222', name: 'SSH Büro', port: 2222, servers: [{ name: '', target: '10.0.0.5:22', weight: null }], balance: null, check: false,
     allowedSources: [], portal: { users: ['ada'], groups: [] },
@@ -51,13 +60,17 @@ describe('HAProxy ohne Strix', () => {
     const root = path.join(target, STANDALONE_DIR);
     const files = (fs.readdirSync(root, { recursive: true }) as string[]).map((file) => file.replaceAll('\\', '/')).filter((file) => fs.statSync(path.join(root, file)).isFile()).sort();
     expect(files).toEqual([
-      'README.txt', 'docker-compose.yml', 'haproxy/certs/example.org.pem', 'haproxy/errors/503.http', 'haproxy/haproxy.cfg', 'haproxy/strix-portal/tcp_2222.map', 'haproxy/strix-shield/paths.lst',
+      'README.txt', 'docker-compose.yml', 'haproxy/certs/example.org.pem', 'haproxy/errors/503.http', 'haproxy/haproxy.cfg', 'haproxy/strix-ca/firma.crl', 'haproxy/strix-ca/firma.pem', 'haproxy/strix-portal/tcp_2222.map', 'haproxy/strix-shield/paths.lst',
     ]);
     const readme = fs.readFileSync(path.join(root, 'README.txt'), 'utf8');
     expect(readme).toContain('fotos.example.org');
     expect(readme).toContain('SSH Büro (Port 2222)');
     expect(readme).toContain('HAProxy 3.4.9 oder neuer');
     expect(readme).toContain('Without Docker');
+    // Läuft die Sperrliste ab, kommt dort niemand mehr hinein, und ohne Strix erinnert niemand daran.
+    const until = describeCrl(ROOT_CRL)!.nextUpdate!.slice(0, 10);
+    expect(readme).toContain(`  ${until}  Sperrliste firma: team.example.org, intern.example.org`);
+    expect(readme).toContain(`  ${until}  Revocation list firma: team.example.org, intern.example.org`);
   });
 
   it('startet dasselbe Abbild auf dieselbe Weise wie der Stack', () => {

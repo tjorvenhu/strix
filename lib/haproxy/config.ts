@@ -3996,10 +3996,8 @@ export function validateProtection(protection: AccessProtection): Message | null
 function readProtectionInput(value: unknown): AccessProtection | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const raw = value as Record<string, unknown>;
-  const list = (entry: unknown): string[] =>
-    Array.isArray(entry) ? entry.map((item) => String(item).trim()).filter(Boolean) : [];
   return {
-    blockedIps: list(raw.blockedIps),
+    blockedIps: asList(raw.blockedIps),
     ...readCountries(raw),
     rateLimit: readRateLimit(raw.rateLimit),
   };
@@ -5253,7 +5251,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
           check: r.check === true,
           backendTls: readBackendTlsInput(r.backendTls),
           ...readVerifyHostInput(r.backendVerifyHost, readBackendTlsInput(r.backendTls)),
-          ...(r.sendProxy ? { sendProxy: readSendProxyInput(r.sendProxy) } : {}),
+          ...(readSendProxyInput(r.sendProxy) !== null ? { sendProxy: readSendProxyInput(r.sendProxy) } : {}),
           ...readRewrite(r.rewrite),
         };
       })
@@ -5326,6 +5324,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
   const countries = readCountries(raw);
   const userHeaders = redirect ? null : readUserHeadersInput(raw.userHeaders);
   const clientCert = redirect ? null : readClientCertInput(raw.clientCert);
+  const sendProxy = readSendProxyInput(raw.sendProxy);
 
   return {
     // Ein unbekannter Wert wird durchgereicht und von der Prüfung abgelehnt,
@@ -5392,7 +5391,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     // sprechen könnten, und ihr Formular zeigt die Frage nicht.
     backendTls: redirect ? 'off' : readBackendTlsInput(raw.backendTls),
     ...readVerifyHostInput(raw.backendVerifyHost, redirect ? 'off' : readBackendTlsInput(raw.backendTls)),
-    ...(raw.sendProxy && !redirect ? { sendProxy: readSendProxyInput(raw.sendProxy) } : {}),
+    ...(sendProxy !== null && !redirect ? { sendProxy } : {}),
     ...(clientCert !== undefined ? { clientCert } : {}),
   };
 }
@@ -5422,8 +5421,6 @@ export function readGlobalSettingsPatch(
   current: GlobalSettings
 ): GlobalSettingsInput | { error: Message } {
   const raw = (body ?? {}) as Record<string, unknown>;
-  const list = (value: unknown): string[] | null =>
-    Array.isArray(value) ? value.map((entry) => String(entry).trim()).filter(Boolean) : null;
 
   if (['adminIps', 'addAdminIps', 'removeAdminIps'].some((key) => key in raw)) {
     return {
@@ -5442,13 +5439,13 @@ export function readGlobalSettingsPatch(
     const changed = (entries: string[], add: unknown, remove: unknown) => {
       // Ländercodes nimmt Strix auch klein: verglichen wird in der Schreibweise der Datei. Bei Adressen
       // zählt sie nur in IPv6, und dort bedeutet groß und klein dasselbe.
-      const drop = new Set((list(remove) ?? []).map((entry) => entry.toUpperCase()));
+      const drop = new Set(asList(remove).map((entry) => entry.toUpperCase()));
       const kept = entries.filter((entry) => !drop.has(entry.toUpperCase()));
       const known = new Set(kept.map((entry) => entry.toUpperCase()));
-      return [...kept, ...(list(add) ?? []).filter((entry) => !known.has(entry.toUpperCase()))];
+      return [...kept, ...asList(add).filter((entry) => !known.has(entry.toUpperCase()))];
     };
     const countries = mergeCountries(base, raw);
-    const allowed = list(countries.allowedCountries) ?? [];
+    const allowed = asList(countries.allowedCountries);
     // Sind nur bestimmte Länder zugelassen, heißt „sperren“ aus der Liste nehmen und „zulassen“ hinein.
     const changedAllowed = allowed.length > 0 ? changed(allowed, raw.removeBlockedCountries, raw.addBlockedCountries) : [];
     if (allowed.length > 0 && changedAllowed.length === 0) {
@@ -5457,11 +5454,11 @@ export function readGlobalSettingsPatch(
       };
     }
     protection = readProtectionInput({
-      blockedIps: changed('blockedIps' in raw ? (list(raw.blockedIps) ?? []) : base.blockedIps, raw.addBlockedIps, raw.removeBlockedIps),
+      blockedIps: changed('blockedIps' in raw ? asList(raw.blockedIps) : base.blockedIps, raw.addBlockedIps, raw.removeBlockedIps),
       blockedCountries:
         allowed.length > 0
           ? countries.blockedCountries
-          : changed(list(countries.blockedCountries) ?? [], raw.addBlockedCountries, raw.removeBlockedCountries),
+          : changed(asList(countries.blockedCountries), raw.addBlockedCountries, raw.removeBlockedCountries),
       allowedCountries: changedAllowed,
       rateLimit: 'rateLimit' in raw ? raw.rateLimit : base.rateLimit,
     });
@@ -5470,9 +5467,9 @@ export function readGlobalSettingsPatch(
   return {
     // `null` heißt „es gibt den Marker nicht" — `applyGlobalSettings` lehnt das
     // gleich danach mit dem Grund ab, hier wäre eine Vermutung fehl am Platz.
-    httpsLines: list(raw.httpsLines) ?? current.httpsLines ?? [],
+    httpsLines: Array.isArray(raw.httpsLines) ? asList(raw.httpsLines) : (current.httpsLines ?? []),
     ...(protection ? { protection } : {}),
-    ...(raw.proxyProtocolFrom !== undefined ? { proxyProtocolFrom: list(raw.proxyProtocolFrom) ?? [] } : {}),
+    ...(raw.proxyProtocolFrom !== undefined ? { proxyProtocolFrom: asList(raw.proxyProtocolFrom) } : {}),
     ...(raw.shield
       ? { shield: readShieldInput(raw.shield, current.shield ?? undefined), shieldReplace: replacesShield(raw.shield) }
       : {}),

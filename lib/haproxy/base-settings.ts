@@ -10,8 +10,8 @@
 
 import { msg, msgid, type Message } from '../i18n/translate';
 import { HaproxyConfigError } from './config';
-import { syncEdge } from './edge';
-import { plainListeners, readProxyFrom } from './listeners';
+import { syncEdge, withoutEdge } from './edge';
+import { readProxyFrom } from './listeners';
 import { applyBaseConfigDrifts, baseDirective, diffBaseConfig, type BaseConfigDrift } from './base-config-diff';
 import type { BaseConfigOptions } from './base-config';
 
@@ -118,7 +118,7 @@ export function validateBaseSettings(input: unknown): Message | null {
 export function writeBaseSettings(text: string, options: BaseConfigOptions, input: BaseSettingsInput): string {
   // Die Stellen gelten in der Datei ohne die Zusätze an den `bind`-Zeilen, so liest sie der Vergleich.
   const from = readProxyFrom(text);
-  let next = plainListeners(text);
+  let next = withoutEdge(text);
   for (const spec of BASE_SETTINGS) {
     const value = input[spec.key];
     if (value === undefined) continue;
@@ -126,7 +126,7 @@ export function writeBaseSettings(text: string, options: BaseConfigOptions, inpu
       const missing = diffBaseConfig(next, options).drifts.find(
         (drift) => drift.kind === 'missing' && drift.section === spec.section && coveredBy(drift) === spec
       );
-      if (missing) next = plainListeners(applyBaseConfigDrifts(next, options, [missing.id]));
+      if (missing) next = withoutEdge(applyBaseConfigDrifts(next, options, [missing.id]));
     }
     const { current } = baseDirective(next, options, spec.section, spec.directive);
     if (!current) throw new HaproxyConfigError(msg('In der Konfiguration fehlt der Abschnitt {section}.', { section: spec.section }));

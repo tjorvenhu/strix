@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
 import { applyBaseConfigDrifts, diffBaseConfig } from '@/lib/haproxy/base-config-diff';
 import { readBaseSettings, writeBaseSettings } from '@/lib/haproxy/base-settings';
@@ -14,6 +14,7 @@ import {
   validateNewService,
   type CreateServiceInput,
 } from '@/lib/haproxy/config';
+import * as configModule from '@/lib/haproxy/config';
 import { syncEdge } from '@/lib/haproxy/edge';
 import { plainListeners, PROXY_FROM_MAX, readProxyFrom, validateProxyFrom } from '@/lib/haproxy/listeners';
 import { nameRules, passthroughEntries } from '@/lib/haproxy/passthrough';
@@ -133,6 +134,8 @@ describe('TLS durchreichen', () => {
       { name: '*.lab.example.org', id: 'tls_lab' },
       { name: '*.example.org', id: 'tls_alle' },
     ]);
+    // Auch ein Name mit nur einem Buchstaben davor, so lang wie die Wildcard selbst.
+    expect(nameRules([{ id: 'tls_alle', domains: ['*.example.org'] }], ['a.example.org'])[0]).toEqual({ name: 'a.example.org', id: null });
     const config = syncEdge(addStream(WITH_SITE, passed('tls_alle', ['*.example.org'])));
     expect(config).toContain('use_backend strix_https if { req.ssl_sni -i app.example.org }');
     // Kommt ein Ziel dazu, kommt sein Name dazu.
@@ -186,7 +189,51 @@ describe('TLS durchreichen', () => {
     expect(BASE).toContain('chroot /var/lib/haproxy');
     expect(socket(BASE)).toBe('unix@/strix-https.sock');
     expect(socket(BASE.replace('    chroot /var/lib/haproxy\n', ''))).toBe('unix@/var/lib/haproxy/strix-https.sock');
-    expect(socket(BASE.replace('chroot /var/lib/haproxy', 'chroot auto'))).toBe('abns@strix-https');
+    expect(() => socket(BASE.replace('chroot /var/lib/haproxy', 'chroot auto'))).toThrow(/chroot auto/);
+  });
+
+  it('deutet nur neben einer durchgereichten Wildcard die ganze Datei', () => {
+    const parse = vi.spyOn(configModule, 'parseHaproxyConfig');
+    syncEdge(PASSED);
+    syncEdge(addService(BASE, site('app', ['app.example.org'], { clientCert: CERT })));
+    expect(parse).not.toHaveBeenCalled();
+    syncEdge(addStream(WITH_SITE, passed('tls_alle', ['*.example.org'])));
+    expect(parse).toHaveBeenCalled();
+    parse.mockRestore();
+  });
+});
+
+describe('Von Hand geändert', () => {
+  const edits: [string, string | RegExp, string, string][] = [
+    ['eine eigene Regel im Frontend davor', '    mode tcp\n    option tcplog\n', '    mode tcp\n    option tcplog\n    maxconn 500\n', 'maxconn 500'],
+    ['eine eigene Weiche davor', '    default_backend strix_https', '    use_backend tls_x if { req.ssl_sni -i x.example.org }\n    default_backend strix_https', 'x.example.org'],
+    ['eine Zeile hinter dem Block', / send-proxy-v2\n*$/, ' send-proxy-v2\n\n    timeout server 5m\n', 'timeout server 5m'],
+    ['eine Angabe an der inneren bind-Zeile', /( {4}bind unix@.*)/, '$1 ssl-min-ver TLSv1.3', 'ssl-min-ver TLSv1.3'],
+    ['eine fehlende Leerzeile vor den globalen Einstellungen', '-m bool }\n\n', '-m bool }\n', 'Leerzeile'],
+    ['eine fehlende Zeile', '    tcp-request inspect-delay 5s\n', '', 'inspect-delay'],
+    ['ein fehlendes Ende', /\nbackend strix_https\n[^]*$/, '\n', 'backend strix_https'],
+    ['umgeschriebene Domains', 'acl sni_tls_mail req.ssl_sni -i mail', 'acl sni_tls_mail req.ssl_sni -m str -i mail', 'acl sni_tls_mail'],
+  ];
+
+  it.each(edits)('%s hält jede Änderung auf, statt still zu verschwinden', (_name, from, to, named) => {
+    const changed = PASSED.replace(from, to);
+    expect(changed).not.toBe(PASSED);
+    const attempts = [
+      () => syncEdge(addService(changed, site('neu', ['neu.example.org']))),
+      () => syncEdge(changed, LB),
+      () => writeBaseSettings(changed, OPTIONS, { client: 77 }),
+    ];
+    for (const attempt of attempts) expect(attempt).toThrow(named);
+  });
+
+  it('beim Entfernen des letzten Ziels bleiben die globalen Einstellungen auch ohne die Leerzeile', () => {
+    const plain = plainListeners(PASSED.replace('-m bool }\n\n', '-m bool }\n'));
+    for (const kept of ['# Globale HTTPS-Settings', 'Strict-Transport-Security', 'acl host_app']) expect(plain).toContain(kept);
+  });
+
+  it('auch während einer Probe erkennt Strix seine eigenen Zeilen', () => {
+    const trial = toTrialPorts(PASSED, 8000).text;
+    expect(fromTrialPorts(writeBaseSettings(trial, OPTIONS, { client: 77 }))).toBe(writeBaseSettings(PASSED, OPTIONS, { client: 77 }));
   });
 });
 
@@ -219,6 +266,9 @@ describe('PROXY-Protokoll vom Load Balancer', () => {
     expect(text(validateProxyFrom(['0.0.0.0/0']))).toContain('zu groß');
     expect(text(validateProxyFrom(['::/0']))).toContain('zu groß');
     expect(text(validateProxyFrom(['lb.example.org']))).toContain('Keine gültige Adresse');
+    // Darin liegt jede IPv4-Adresse, in der Schreibweise, in der HAProxy sie vergleicht.
+    for (const mapped of ['::/16', '::ffff:0:0/96', '::ffff:0:0/90', '::ffff:c000:200/120', '::ffff:c000:201']) expect(text(validateProxyFrom([mapped])), mapped).toContain('IPv4');
+    for (const fine of ['::1', '64:ff9b::/96', '::fffe:0:0/96', 'fd00::/16']) expect(validateProxyFrom([fine]), fine).toBeNull();
     expect(text(validateProxyFrom(['192.0.2.1', '192.0.2.1']))).toContain('doppelt');
     expect(text(validateProxyFrom(Array.from({ length: PROXY_FROM_MAX + 1 }, (_, i) => `192.0.2.${i}`)))).toContain('Mehr als');
   });

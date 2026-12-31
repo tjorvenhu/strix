@@ -66,6 +66,8 @@ export function readCustomInput(raw: Readonly<Record<string, unknown>>): CustomL
   if (raw.customBackend === undefined && raw.customFrontend === undefined) {
     const whole = raw.custom as Partial<CustomLines> | null | undefined;
     if (whole === undefined) return undefined;
+    // Weder Objekt noch `null`: wie ein Text in `customBackend`, statt still alle Zeilen wegzunehmen.
+    if (whole !== null && (typeof whole !== 'object' || Array.isArray(whole))) return { backend: toLines(whole), frontend: [] };
     return { backend: toLines(whole?.backend ?? []), frontend: toLines(whole?.frontend ?? []) };
   }
   return { backend: toLines(raw.customBackend ?? []), frontend: toLines(raw.customFrontend ?? []) };

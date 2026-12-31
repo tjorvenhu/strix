@@ -1550,7 +1550,7 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
   const relay = ctx.relayed.get(section);
   const client = clientCertOf(binds);
   let clientCert = client.cert;
-  if (client.problem) frontendWide.push({ line: settings.find((l) => l.words.includes('verify')) ?? section.head, reason: t(client.problem) });
+  if (client.problem) frontendWide.push({ line: settings.find((l) => l.words.includes('crt-list') || l.words.includes('verify')) ?? section.head, reason: t(client.problem) });
   for (const line of relay ?? []) {
     frontendWide.push({ line, reason: t('Das Frontend davor beschränkt, wer Port 443 erreicht. Strix übernimmt das nicht, importiert wäre die Domain für jeden erreichbar.') });
   }

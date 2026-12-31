@@ -7,6 +7,7 @@ import { TEST_DATABASE_URL, announceSkip, createTestSchema, dropTestSchema } fro
 import { SECTION_SEP, HEREDOC_DELIMITER } from '@/lib/shell';
 import { addScope, addService, replaceService, type CreateServiceInput } from '@/lib/haproxy/config';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
+import { syncEdge } from '@/lib/haproxy/edge';
 import { COLLECTIONS, type HaproxyConfigVersion, type HaproxyRun } from '@/lib/types';
 
 /**
@@ -257,7 +258,7 @@ suite('Fassungen der Konfiguration', () => {
     it('läuft wie jeder Vorgang und lässt den heutigen Stand als Fassung stehen', async () => {
       const id = await twoVersions();
       machine.files.set(CFG, `${V2}# von Hand\n`);
-      const { runId } = await versions.startConfigRestore(id, actor);
+      const { runId } = await versions.startConfigRestore(id, actor, false);
       const run = await finished(runId);
 
       expect(run).toMatchObject({ status: 'success', action: 'version-restore', triggeredBy: 'max@example.org' });
@@ -282,7 +283,7 @@ suite('Fassungen der Konfiguration', () => {
     it('setzt nichts ein, wenn haproxy -c ablehnt', async () => {
       const id = await twoVersions();
       machine.checkCode = 1;
-      const run = await finished((await versions.startConfigRestore(id, actor)).runId);
+      const run = await finished((await versions.startConfigRestore(id, actor, false)).runId);
       expect(run.status).toBe('error');
       expect(machine.log).toEqual(['prüfen']);
       expect(machine.files.get(CFG)).toBe(V2);
@@ -291,7 +292,7 @@ suite('Fassungen der Konfiguration', () => {
     it('stellt den alten Stand wieder her, wenn das Neuladen scheitert, und speichert nichts Neues', async () => {
       const id = await twoVersions();
       machine.reloadFails = 1;
-      const run = await finished((await versions.startConfigRestore(id, actor)).runId);
+      const run = await finished((await versions.startConfigRestore(id, actor, false)).runId);
       expect(run.status).toBe('error');
       expect(machine.log).toEqual(['prüfen', 'backup', 'einsetzen', 'laden', 'einsetzen', 'laden']);
       expect(machine.files.get(CFG)).toBe(V2);
@@ -302,7 +303,7 @@ suite('Fassungen der Konfiguration', () => {
     async function refused(id: string, text: string) {
       const before = machine.files.get(CFG);
       const runs = (await db.listAll(COLLECTIONS.HAPROXY_RUNS)).length;
-      await expect(versions.startConfigRestore(id, actor)).rejects.toMatchObject({ status: 409, message: expect.stringContaining(text) });
+      await expect(versions.startConfigRestore(id, actor, false)).rejects.toMatchObject({ status: 409, message: expect.stringContaining(text) });
       expect((await db.listAll(COLLECTIONS.HAPROXY_RUNS)).length).toBe(runs);
       expect(machine.files.get(CFG)).toBe(before);
       expect(machine.log).toEqual([]);
@@ -321,6 +322,21 @@ suite('Fassungen der Konfiguration', () => {
 
     it('nennt Domains, für die das Zertifikat fehlt', async () => {
       await refused(await twoVersions(V1, SURFACE), 'kein gültiges Zertifikat mehr gibt: app.example.org');
+    });
+
+    it('fragt nach, wenn sich ändert, von wo HAProxy das PROXY-Protokoll erwartet', async () => {
+      const caller = { ...actor, ip: '192.0.2.7' };
+      const withBalancer = await twoVersions(syncEdge(V1, ['192.0.2.0/24']), V2);
+      expect(await versions.restoreWarning(withBalancer, caller.ip)).toMatchObject({ params: { ip: caller.ip } });
+      expect(await versions.restoreWarning(withBalancer, '198.51.100.7')).toBeNull();
+      await expect(versions.startConfigRestore(withBalancer, caller, false)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('PROXY-Protokoll') });
+      expect(machine.log).toEqual([]);
+      expect((await finished((await versions.startConfigRestore(withBalancer, caller, true)).runId)).status).toBe('success');
+
+      // Und andersherum: die Fassung kennt den Load Balancer nicht, der es heute schickt.
+      const without = (await store.listVersions()).find((row) => store.openConfig(row.content) === V2)!.$id;
+      machine.log = [];
+      await refused(without, 'Schalten Sie es dort');
     });
 
     it('lässt das Ziel der Oberfläche nicht wegfallen', async () => {

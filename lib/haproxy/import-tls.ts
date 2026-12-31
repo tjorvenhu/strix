@@ -28,6 +28,14 @@ const valueOf = (params: readonly string[], word: string) => (params.includes(wo
 
 /** Was die Ports eines Frontends an Client-Zertifikaten verlangen. */
 export function clientCertOf(binds: readonly BindParams[]): FrontendClientCert {
+  const list = binds.filter((bind) => bind.ssl).map(({ params }) => valueOf(params, 'crt-list')).find((file) => file !== null);
+  if (list !== undefined) {
+    return {
+      cert: null,
+      problem: msg('Der Port nimmt seine Zertifikate aus der Liste {file} (crt-list). Darin kann stehen, dass Besucher ein Client-Zertifikat brauchen, und Strix liest sie nicht. Importiert wäre die Domain vielleicht für jeden erreichbar. Nennen Sie die Zertifikate in der Zeile „bind“ mit crt, oder legen Sie das Ziel von Hand an.', { file: list }),
+      note: null,
+    };
+  }
   const asks = binds
     .filter((bind) => bind.ssl)
     .map(({ params }) => {

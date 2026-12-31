@@ -12,7 +12,7 @@ import { SkeletonTable } from '@/components/Skeleton';
 import { usePolling } from '@/components/usePolling';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { openRun, startRun, subscribeRunFinished } from '@/components/runs/runs';
-import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
+import { MISSING, formatDateTime, msgid, type Message } from '@/lib/i18n';
 import { useTargetNames } from './useTargetNames';
 import { useT } from '@/lib/i18n/react';
 import type { ConfigVersionList, ConfigVersionView } from '@/lib/haproxy/config-versions';
@@ -86,17 +86,32 @@ export default function VersionsView() {
   const close = useCallback(() => setOpen(null), []);
 
   async function restore(version: ConfigVersionView) {
+    const message = t(
+      'Die Konfiguration wird durch die Fassung vom {date} ersetzt. Jede spätere Änderung an Zielen, Weiterleitungen, Gruppen und Einstellungen fällt weg. Der heutige Stand bleibt als Fassung stehen.',
+      { date: formatDateTime(locale, version.savedAt) }
+    );
+    let warned = false;
+    // Lässt sich das nicht klären, fragt die Route beim Zurückholen selbst danach.
+    const askFirst = async () => {
+      const res = await apiFetch(`/api/haproxy/versions/${version.id}`);
+      const warning: Message | null = (await res.json()).data?.warning ?? null;
+      if (!warning) return {};
+      warned = true;
+      return { title: t('Verbindung könnte abreißen'), message: `${t(warning)} ${message}`, confirmLabel: t('Trotzdem zurückholen') };
+    };
     await confirm({
       title: t('Fassung zurückholen?'),
-      message: t(
-        'Die Konfiguration wird durch die Fassung vom {date} ersetzt. Jede spätere Änderung an Zielen, Weiterleitungen, Gruppen und Einstellungen fällt weg. Der heutige Stand bleibt als Fassung stehen.',
-        { date: formatDateTime(locale, version.savedAt) }
-      ),
+      message,
+      pending: { text: t('Die Fassung wird geprüft…'), result: askFirst().catch(() => ({})) },
       confirmLabel: t('Zurückholen'),
       variant: 'danger',
       failedTitle: t('Zurückholen fehlgeschlagen'),
       onConfirm: async () => {
-        const res = await apiFetch(`/api/haproxy/versions/${version.id}/restore`, { method: 'POST' });
+        const res = await apiFetch(`/api/haproxy/versions/${version.id}/restore`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmProxyProtocol: warned }),
+        });
         const body = await res.json();
         if (!res.ok || !body.success) throw new Error(body.error);
         setOpen(null);

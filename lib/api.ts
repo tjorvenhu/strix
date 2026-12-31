@@ -102,6 +102,11 @@ export async function jsonBody<T = Record<string, unknown>>(request: Request): P
   return body as T;
 }
 
+/** Für Routen, die auch ohne Rumpf gelten. */
+export async function optionalJsonBody<T = Record<string, unknown>>(request: Request): Promise<Partial<T>> {
+  return (await request.clone().text()).trim() === '' ? {} : jsonBody<Partial<T>>(request);
+}
+
 /**
  * Für schreibende Routen ohne Sitzung, die also kein CSRF-Token prüfen können. Ein Formular auf
  * einer fremden Seite schickt alles außer `application/json`: dafür fragt der Browser erst nach,

@@ -1205,7 +1205,9 @@ irgendeinem Linux-Server weiter, auch wenn es Strix nicht mehr gibt:
   Abgleich nicht anstößt.
 - **Was ohne Strix fehlt**, steht in der Anleitung statt nirgends: niemand
   erneuert die Zertifikate, niemand frischt die Sperrlisten auf, und an Websites
-  mit Benutzersperre kann sich niemand mehr anmelden.
+  mit Benutzersperre kann sich niemand mehr anmelden. Prüft HAProxy Client-Zertifikate,
+  stehen dort die Tage, an denen Zertifizierungsstelle und CRL ablaufen, mit den
+  Websites, an denen danach niemand mehr hineinkommt.
 - **Keine Sicherung.** Datenbank, Schlüssel und DNS-Zugangsdaten sind nicht dabei,
   zurückspielen lässt sich das Archiv nicht.
 

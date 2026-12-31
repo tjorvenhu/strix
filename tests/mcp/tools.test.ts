@@ -411,7 +411,7 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     ['delete_certificate_authority', { name: 'intern-root' }, 'removeCertificateAuthority', auditActor],
     ['apply_base_config', { ids: ['global|missing|x'] }, 'applyBaseConfig', auditActor],
     ['update_base_settings', { server: 120 }, 'changeBaseSettings', auditActor],
-    ['restore_config_version', { id: 'x' }, 'startConfigRestore', actor],
+    ['restore_config_version', { id: 'x' }, 'startConfigRestore', false],
     ['redeploy_error_pages', {}, 'redeployErrorPages', auditActor],
     ['refresh_geoip', {}, 'refreshGeoipNow', auditActor],
     ['set_geoip_auto_refresh', { autoRefresh: true }, 'changeGeoipAutoRefresh', auditActor],
@@ -430,7 +430,8 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     expect(calls).toHaveLength(1);
     expect(calls[0][calls[0].length - 1]).toEqual(last);
     // Wo der Actor nicht das letzte Argument ist, steht er davor.
-    if (last !== auditActor && last !== actor) expect(calls[0]).toContainEqual(auditActor);
+    if (last === false) expect(calls[0]).toContainEqual(actor);
+    else if (last !== auditActor && last !== actor) expect(calls[0]).toContainEqual(auditActor);
   });
 
   it('start_update sagt, dass die Verbindung bei einem Update von Strix abbricht', async () => {

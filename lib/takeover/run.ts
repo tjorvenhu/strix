@@ -25,6 +25,7 @@ import { captureConfig } from '../haproxy/config-version-store';
 import { HAPROXY_CFG, parseHaproxyConfig } from '../haproxy/config';
 import { refuseSurfaceLoss, type SurfaceProtection } from '../haproxy/protected';
 import {
+  alignDerivedFiles,
   prepareConfig,
   readableProbe,
   readForeignPorts,
@@ -139,9 +140,12 @@ export async function completeTakeover(
   server: Server,
   state: TakeoverState
 ): Promise<{ ok: true; config: string; haproxy: ArchiveFiles } | { ok: false; detail: string }> {
-  const prepared = await prepareConfig(await getSSHConfig(server), state.config);
+  const ssh = await getSSHConfig(server);
+  const prepared = await prepareConfig(ssh, state.config);
   if (!prepared.ok) return prepared;
   const written = collect({ haproxy: ROOT_DIRS.haproxy });
+  // Im heutigen Ordner gilt weiter die heutige Fassung. Aus ihm kommt auch der Rückweg.
+  await alignDerivedFiles(ssh);
   const haproxy: ArchiveFiles = new Map(state.haproxy);
   for (const entry of written.entries) {
     if (entry.type !== 'file' || !WRITTEN_BY_STRIX.test(entry.path)) continue;
