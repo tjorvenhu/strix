@@ -1,23 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, ChevronRight, Copy, Loader2, PlugZap, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Check, ChevronRight, Loader2, PlugZap, ShieldCheck, TriangleAlert } from 'lucide-react';
+import CopyField from '@/components/CopyField';
 import EntryList from '@/components/EntryList';
 import Select from '@/components/Select';
 import SwitchRow from '@/components/SwitchRow';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
+import type { Send } from '@/components/useSend';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { useCopy } from '@/ui/tool/useCopy';
 import { PROVIDER_KIND_INFO, PROVIDER_KINDS, PROVIDER_NAME_MAX, type ProviderKind } from '@/lib/auth/oidc/rules';
 // Nur Typen: die Datei dahinter erreicht `lib/db`.
 import type { ProviderCheck, ProviderView } from '@/lib/auth/oidc/providers';
 import { useT } from '@/lib/i18n/react';
 
 type Checked = Omit<ProviderCheck, 'problem'> & { problem: string | null };
-
-/** Eine Anfrage an Strix, die die Daten liefert oder mit der Meldung der Route wirft. */
-export type Send = <T>(path: string, init: { method: string; body: string }) => Promise<T>;
 
 /**
  * Die Eingaben zu einem Anbieter, für den Dialog unter „Benutzer“ und den Schritt der Einrichtung.
@@ -46,20 +44,6 @@ export function useProviderForm(provider: ProviderView | null) {
 }
 
 export type ProviderForm = ReturnType<typeof useProviderForm>;
-
-/** Die Rückkehradresse, zum Kopieren. Ohne sie nimmt kein Anbieter die Anmeldung an. */
-export function ReturnUrlField({ url }: { url: string }) {
-  const copy = useCopy();
-  const { t } = useT();
-  return (
-    <div className="form-list-row">
-      <input className="form-input mono" readOnly value={url} aria-label={t('Weiterleitungs-URI')} onFocus={(event) => event.target.select()} />
-      <button type="button" className="btn btn-secondary btn-icon" data-tooltip={t('Kopieren')} aria-label={t('Kopieren')} onClick={() => copy(url)}>
-        <Copy size={16} />
-      </button>
-    </div>
-  );
-}
 
 export default function ProviderFields({ form, returnUrl, saving, send }: { form: ProviderForm; returnUrl: string; saving: boolean; send: Send }) {
   const { notify } = useToast();
@@ -112,7 +96,7 @@ export default function ProviderFields({ form, returnUrl, saving, send }: { form
 
       <div className="form-group">
         <span className="form-label">{t('Beim Anbieter eintragen')}</span>
-        <ReturnUrlField url={returnUrl} />
+        <CopyField value={returnUrl} label={t('Weiterleitungs-URI')} />
         <ol className="form-steps-list">
           {info.steps.map((step) => (
             <li key={step}>{t(step)}</li>

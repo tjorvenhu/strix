@@ -7,6 +7,7 @@ import { renderBaseConfig } from '@/lib/haproxy/base-config';
 
 const machine = vi.hoisted(() => ({ config: '', files: new Map<string, string>(), check: 0, reload: 0, reloads: 0, fetched: true }));
 
+vi.mock('@/lib/dns/delegation', () => ({ delegatedDomains: async () => [] }));
 vi.mock('@/lib/sync/role', () => ({ assertProxyWritable: async () => undefined, isReplica: async () => false }));
 vi.mock('@/lib/geoip/store', () => ({ geoipTable: async () => ({}) }));
 vi.mock('@/lib/geoip/networks', async (original) => ({

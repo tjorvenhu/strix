@@ -1,5 +1,6 @@
 import type { StatRates } from './haproxy/stats-parse';
 import type { AccessLevel, UserRole } from './access';
+import type { DnsProviderId } from './dns/zones';
 import type { KnownIdentity, ProviderSettings, UserGroupData } from './auth/oidc/rules';
 import type { EnterpriseFeature } from './enterprise-features';
 import type { BundleRelation } from './updates/bundle';
@@ -250,18 +251,36 @@ export interface DnsZone extends DbDoc {
    * Fehlt an Zeilen aus der Zeit, in der es nur Cloudflare gab. Gelesen wird
    * deshalb über `providerOf` (`lib/dns/zones.ts`), nie über das Feld.
    */
-  provider?: 'cloudflare' | 'hetzner' | 'rfc2136' | 'infoblox';
+  provider?: DnsProviderId;
   name: string;
   /** Die Kennung der Zone beim Anbieter. */
   zoneId: string;
   /**
-   * Der Zugang, verschlüsselt. Bei Cloudflare und Hetzner der API-Token, bei
-   * RFC 2136 und Infoblox die Zugangsdaten als JSON (`lib/dns/access.ts`).
+   * Der Zugang, verschlüsselt: ein API-Token oder, wo es mehrere Angaben sind,
+   * die Zugangsdaten als JSON (`lib/dns/access.ts`).
    */
   apiToken: string;
   status: DnsZoneStatus;
   lastCheckedAt: string | null;
   lastError: string | null;
+}
+
+/**
+ * Eine Domain, deren Prüfung für Zertifikate woanders beantwortet wird: beim Anbieter steht einmal
+ * ein CNAME unter `_acme-challenge.<domain>`, und den TXT-Eintrag setzt Strix an seinem Ziel
+ * (`lib/dns/delegation.ts`).
+ */
+export interface DnsDelegation extends DbDoc {
+  /** Ohne `*.`: gilt für diesen Namen und die Wildcard darunter. */
+  domain: string;
+  /** `zone`: das Ziel liegt in einer angebundenen Zone. `acme-dns`: auf einem acme-dns-Server. */
+  kind: 'zone' | 'acme-dns';
+  /** Worauf der CNAME zeigen muss. */
+  target: string;
+  /** Die Adresse des acme-dns-Servers, `null` bei `zone`. */
+  server: string | null;
+  /** Der Zugang beim acme-dns-Server, verschlüsselt. `null` bei `zone`: dort gilt der Zugang der Zone. */
+  access: string | null;
 }
 
 export interface ServiceToken extends DbDoc {
@@ -612,6 +631,7 @@ export const COLLECTIONS = {
   GEOIP_TABLE: 'geoip_table',
   PAGE_DESIGN: 'page_design',
   DNS_ZONES: 'dns_zones',
+  DNS_DELEGATIONS: 'dns_delegations',
   SERVICE_TOKENS: 'service_tokens',
   API_REQUESTS: 'api_requests',
   UPDATE_STATE: 'update_state',

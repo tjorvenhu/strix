@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { ExternalLink, Globe, Info, KeyRound, Plus, Save, Trash2 } from 'lucide-react';
+import { Globe, Info, KeyRound, Plus, Save, Trash2 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
 import { useAllowed } from '@/components/useAllowed';
@@ -13,11 +13,11 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import EntityCard, { EntityGrid, EntityField } from '@/components/EntityCard';
-import ProviderName, { ProviderLogo } from '@/components/dns/ProviderName';
-import CredentialFields from '@/components/dns/CredentialFields';
+import ProviderName from '@/components/dns/ProviderName';
+import ProviderPicker from '@/components/dns/ProviderPicker';
+import ProviderAccessFields, { accessFilled } from '@/components/dns/ProviderAccessFields';
 import { validateZoneName, normalizeDomain, type DnsProviderId } from '@/lib/dns/zones';
-import { DNS_PROVIDER_INFOS, accessFromInput, dnsProviderInfo, type DnsProviderInfo } from '@/lib/dns/provider-info';
-import { PROVIDER_RULES } from '@/lib/dns/records';
+import { accessFromInput, dnsProviderInfo } from '@/lib/dns/provider-info';
 import { SkeletonCards } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { formatRelative } from '@/lib/i18n';
@@ -34,16 +34,9 @@ import { useT } from '@/lib/i18n/react';
  * gibt es `EntityCard`. Ob der Zugang funktioniert, prüft die Route bei jedem
  * Aufruf beim Anbieter.
  *
- * Der Zugang ist bei Cloudflare und Hetzner ein Token, bei einem eigenen
- * Nameserver (RFC 2136) und Infoblox sind es mehrere Angaben
- * (`DnsProviderInfo.form`). Beide Dialoge zeigen dann die Felder des Anbieters
- * (`CredentialFields`) statt des einen Token-Felds.
+ * Beide Dialoge zeigen die Felder des Anbieters (`ProviderAccessFields`), wie der
+ * Assistent und die Zugangsdaten für Zertifikate.
  */
-
-/** Ob jedes Pflichtfeld etwas trägt. Was darin stehen darf, prüft `accessFromInput`. */
-function filled(info: DnsProviderInfo, given: Record<string, string>): boolean {
-  return info.fields.every((field) => !field.required || (given[field.name] ?? '').trim() !== '');
-}
 
 interface ZoneRow {
   $id: string;
@@ -75,15 +68,13 @@ export default function DnsZonesPage() {
   /** `null`, bis jemand wählt: eine Vorgabe hier wäre ein Token beim falschen Anbieter. */
   const [provider, setProvider] = useState<DnsProviderId | null>(null);
   const [name, setName] = useState('');
-  const [apiToken, setApiToken] = useState('');
-  /** Die Felder eines Anbieters mit mehreren Angaben, nach Namen. */
+  /** Die Felder des Anbieters, nach Namen. */
   const [values, setValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
   /** Die Zone, deren Zugang gerade ausgetauscht wird. */
   const [rotating, setRotating] = useState<ZoneRow | null>(null);
-  const [newToken, setNewToken] = useState('');
   const [newValues, setNewValues] = useState<Record<string, string>>({});
 
   const load = useCallback(
@@ -119,7 +110,6 @@ export default function DnsZonesPage() {
   function openModal() {
     setProvider(null);
     setName('');
-    setApiToken('');
     setValues({});
     setFormError('');
     setModalOpen(true);
@@ -133,7 +123,7 @@ export default function DnsZonesPage() {
       return;
     }
     // Dieselbe Prüfung wie in der Route.
-    const access = accessFromInput(chosen.id, { token: apiToken, values });
+    const access = accessFromInput(chosen.id, { values });
     if ('error' in access) {
       setFormError(t(access.error));
       return;
@@ -147,15 +137,14 @@ export default function DnsZonesPage() {
         body: JSON.stringify({
           provider: chosen.id,
           name: normalizeDomain(name),
-          ...(chosen.form ? { values } : { apiToken }),
+          values,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Die Domain ließ sich nicht anbinden.'));
       const added = data.data as { name: string; created: boolean; delegated: boolean | null };
       setModalOpen(false);
-      setApiToken('');
-      setValues({});
+        setValues({});
       notify({
         variant: 'success',
         message: added.created
@@ -187,7 +176,7 @@ export default function DnsZonesPage() {
 
   async function handleRotate() {
     if (!rotating || !rotatingInfo) return;
-    const access = accessFromInput(rotating.provider, { token: newToken, values: newValues });
+    const access = accessFromInput(rotating.provider, { values: newValues });
     if ('error' in access) {
       notify({ variant: 'error', title: rotatingInfo.label, message: t(access.error) });
       return;
@@ -197,13 +186,12 @@ export default function DnsZonesPage() {
       const res = await apiFetch(`/api/dns/zones/${rotating.$id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(rotatingInfo.form ? { values: newValues } : { apiToken: newToken }),
+        body: JSON.stringify({ values: newValues }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Der Zugang ließ sich nicht austauschen.'));
       notify({ variant: 'success', message: t('Der Zugang für {name} ist ausgetauscht.', { name: rotating.name }) });
       setRotating(null);
-      setNewToken('');
       setNewValues({});
       await load(true);
     } catch (err: unknown) {
@@ -277,7 +265,7 @@ export default function DnsZonesPage() {
           <h3>{t('Noch keine Domain angebunden')}</h3>
           <p>
             {t(
-              'Dafür braucht es die Domain und den Zugang zu ihrer Zone, etwa einen API-Token von Hetzner oder Cloudflare.'
+              'Dafür braucht es die Domain und den Zugang zu Ihrem DNS-Anbieter, meist einen API-Token.'
             )}
           </p>
         </div>
@@ -304,8 +292,7 @@ export default function DnsZonesPage() {
                       aria-label={t('Zugang austauschen')}
                       onClick={() => {
                         setRotating(zone);
-                        setNewToken('');
-                        setNewValues({});
+                                          setNewValues({});
                       }}
                     >
                       <KeyRound size={16} />
@@ -330,7 +317,7 @@ export default function DnsZonesPage() {
               {/* Ein eigener Nameserver und eine Appliance sind selbst die Stelle,
                   die antwortet: wohin die Domain delegiert ist, sagen sie nicht.
                   Ihre Kennung nennt dafür, wen Strix anspricht. */}
-              {PROVIDER_RULES[zone.provider].listsZones ? (
+              {!dnsProviderInfo(zone.provider).own ? (
                 // Zeigen sie auf den Anbieter, ist nichts zu tun, und die Zeile entfällt.
                 zone.delegated !== true && (
                   <EntityField label={t('Nameserver')}>
@@ -360,7 +347,7 @@ export default function DnsZonesPage() {
           submitLabel={t('Anbinden')}
           busy={saving}
           ready={
-            !!chosen && !nameError && name.trim() !== '' && (chosen.form ? filled(chosen, values) : apiToken.trim() !== '')
+            !!chosen && !nameError && name.trim() !== '' && accessFilled(chosen, values)
           }
           onSubmit={handleSubmit}
           onClose={() => setModalOpen(false)}
@@ -368,27 +355,18 @@ export default function DnsZonesPage() {
           {formError && <div className="alert alert-danger sys-block"><ErrorNote text={formError} /></div>}
 
           <div className="form-group">
-            <span className="form-label">{t('Anbieter')}</span>
-            <div className="strix-choices strix-choices-row">
-              {DNS_PROVIDER_INFOS.filter((option) => ownServers || !option.form).map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  className={`strix-choice${provider === option.id ? ' is-selected' : ''}`}
-                  aria-pressed={provider === option.id}
-                  disabled={saving}
-                  onClick={() => {
-                    setProvider(option.id);
-                    setFormError('');
-                  }}
-                >
-                  <ProviderLogo provider={option.id} size={28} />
-                  <span className="strix-choice-text">
-                    <strong>{option.label}</strong>
-                  </span>
-                </button>
-              ))}
-            </div>
+            <label className="form-label" htmlFor="dnsProvider">{t('Anbieter')}</label>
+            <ProviderPicker
+              id="dnsProvider"
+              value={provider}
+              own={ownServers}
+              disabled={saving}
+              onChange={(next) => {
+                setProvider(next);
+                setValues({});
+                setFormError('');
+              }}
+            />
           </div>
 
           {chosen && (
@@ -411,60 +389,20 @@ export default function DnsZonesPage() {
                 {nameError && <div className="alert alert-warning">{t(nameError)}</div>}
               </div>
 
-              {chosen.form ? (
-                <>
-                  <CredentialFields
-                    fields={chosen.fields}
-                    values={values}
-                    onChange={(field, value) => setValues((before) => ({ ...before, [field]: value }))}
-                    skin="form"
-                    idPrefix="dnsNew"
-                    disabled={saving}
-                  />
-                  <div className="form-note">
-                    <Info size={14} />
-                    <span>
-                      {t('Die Zugangsdaten werden beim Anbinden sofort geprüft und verschlüsselt gespeichert.')}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="form-group">
-                    <label className="form-label">
-                      {t('API-Token')}
-                      <InfoHint
-                        text={
-                          (chosen.tokenHint ? `${t(chosen.tokenHint)} ` : '') +
-                          t('Er wird verschlüsselt gespeichert und verlässt den Server nicht.')
-                        }
-                      />
-                    </label>
-                    <input
-                      className="form-input"
-                      type="password"
-                      value={apiToken}
-                      onChange={(e) => setApiToken(e.target.value)}
-                      autoComplete="off"
-                      required
-                    />
-                    {chosen.consoleUrl && (
-                      <span className="form-hint">
-                        <a href={chosen.consoleUrl} target="_blank" rel="noreferrer">
-                          {t('Token bei {provider} anlegen', { provider: chosen.label })} <ExternalLink size={12} />
-                        </a>
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="form-note">
-                    <Info size={14} />
-                    <span>
-                      {t('Der Token wird beim Anbinden sofort bei {provider} geprüft.', { provider: chosen.label })}
-                    </span>
-                  </div>
-                </>
-              )}
+              <ProviderAccessFields
+                info={chosen}
+                values={values}
+                onChange={(field, value) => setValues((before) => ({ ...before, [field]: value }))}
+                skin="form"
+                idPrefix="dnsNew"
+                disabled={saving}
+              />
+              <div className="form-note">
+                <Info size={14} />
+                <span>
+                  {t('Der Zugang wird sofort bei {provider} geprüft und verschlüsselt gespeichert.', { provider: chosen.label })}
+                </span>
+              </div>
             </>
           )}
         </FormDialog>
@@ -472,57 +410,26 @@ export default function DnsZonesPage() {
 
       {rotating && rotatingInfo && (
         <FormDialog
-          title={
-            rotatingInfo.form
-              ? t('Zugangsdaten für „{name}“', { name: rotating.name })
-              : t('API-Token für „{name}“', { name: rotating.name })
-          }
+          title={t('Zugang für „{name}“', { name: rotating.name })}
           icon={Save}
           submitLabel={t('Speichern')}
           busy={saving}
-          ready={rotatingInfo.form ? filled(rotatingInfo, newValues) : newToken.trim() !== ''}
+          ready={accessFilled(rotatingInfo, newValues)}
           onSubmit={handleRotate}
           onClose={() => setRotating(null)}
         >
-          {rotatingInfo.form ? (
-            <>
-              <CredentialFields
-                fields={rotatingInfo.fields}
-                values={newValues}
-                onChange={(field, value) => setNewValues((before) => ({ ...before, [field]: value }))}
-                skin="form"
-                idPrefix="dnsRotate"
-                disabled={saving}
-              />
-              <div className="form-note">
-                <Info size={14} />
-                <span>
-                  {t('Die bisherigen Zugangsdaten werden ersetzt, sobald die neuen die Zone erreichen.')}
-                </span>
-              </div>
-            </>
-          ) : (
-            <div className="form-group">
-              <div className="form-label-row">
-                <label className="form-label" htmlFor="dnsNewToken">
-                  {t('Neuer Token von {provider}', { provider: rotatingInfo.label })}
-                </label>
-                <InfoHint
-                  text={t('Der neue Token muss dieselbe Zone sehen. Sonst wird er abgelehnt, und der bisherige bleibt stehen.')}
-                />
-              </div>
-              <input
-                id="dnsNewToken"
-                className="form-input"
-                type="password"
-                value={newToken}
-                onChange={(e) => setNewToken(e.target.value)}
-                autoComplete="off"
-                required
-              />
-              <span className="form-hint">{t('Der bisherige Token wird ersetzt.')}</span>
-            </div>
-          )}
+          <ProviderAccessFields
+            info={rotatingInfo}
+            values={newValues}
+            onChange={(field, value) => setNewValues((before) => ({ ...before, [field]: value }))}
+            skin="form"
+            idPrefix="dnsRotate"
+            disabled={saving}
+          />
+          <div className="form-note">
+            <Info size={14} />
+            <span>{t('Der bisherige Zugang wird ersetzt, sobald der neue diese Zone erreicht.')}</span>
+          </div>
         </FormDialog>
       )}
     </>

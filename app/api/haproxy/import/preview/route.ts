@@ -76,6 +76,7 @@ export async function POST(request: Request) {
           config: probe.raw,
           exposure,
           dnsHooks: probe.dnsHooks,
+          delegated: probe.delegated,
           dnsHook,
           source: settings.certificateSource,
           httpReachable: challengeFor(settings, dnsHook).httpReachable,

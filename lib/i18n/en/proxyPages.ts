@@ -241,7 +241,6 @@ export const proxyPages: Dictionary = {
   '{min} bis {max} Sekunden': '{min} to {max} seconds',
   'Gespeichert. Die Wartezeit gilt für Zertifikate, die ab jetzt ausgestellt werden.':
     'Saved. The wait applies to certificates issued from now on.',
-  'Token beim Anbieter anlegen': 'Create a token at the provider',
 
   // API (`api/page.tsx`)
   'Einträge, gefiltert über ?scope= ?domain=': 'entries, filtered by ?scope= ?domain=',

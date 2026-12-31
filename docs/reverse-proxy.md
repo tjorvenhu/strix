@@ -1014,10 +1014,10 @@ Der Token steht nie im Protokoll, und zurück kommt nur, welche Anbieter eingeri
 
 **Welcher Anbieter eingerichtet ist, wird abgeleitet und nicht hinterlegt**
 (`configuredHooks`): eingerichtet ist, wessen Zugangsdaten vollständig dastehen. Die
-Kennungen (`dns_cf`, `dns_hetznercloud`, `dns_nsupdate`, `dns_infoblox`) und das Wort „Hook"
+Kennungen (`dns_cf`, `dns_aws`, `dns_nsupdate` und die übrigen in [`dns.md`](dns.md)) und das Wort „Hook"
 im Code sind die von acme.sh, weil sie so in den Erneuerungseinträgen und in der API stehen.
 Andere Anbieter, die jemand früher von Hand in acme.sh eingerichtet hat, gehen seit 0.9 nicht
-mehr: der Antrag scheitert mit einer Meldung, die den Anbieter und die vier möglichen nennt.
+mehr: der Antrag scheitert mit einer Meldung, die den Anbieter und die möglichen nennt.
 Der gewählte Hook ist ein Parameter des **Vorgangs** und **nicht** Teil von
 `CreateServiceInput`: er steht in keiner Zeile von `haproxy.cfg` und wäre dort ein
 Feld, das `toCreateInput` erfinden müsste.
@@ -1027,9 +1027,13 @@ sondern der
 **Name**: er geht in einen regulären Ausdruck in einem Kommando, das als root
 läuft. Der Wert
 wird trotzdem geprüft, und zwar eng: er liegt als `KEY='wert'` in der Datei, die sich
-auch eine ältere Fassung von Strix noch als Shell-Text einliest. Es sind dieselben vier
-Anbieter wie im Bereich „DNS": ein weiterer ist ein Eintrag in `DNS_PROVIDERS`, einer in
-`lib/dns/provider.ts` und einer in `dnsAccess`.
+auch eine ältere Fassung von Strix noch als Shell-Text einliest. Es sind dieselben
+Anbieter wie im Bereich „DNS": ein weiterer ist ein Eintrag in `DNS_PROVIDERS` und einer in
+`lib/dns/provider.ts`. Die Namen der Felder sind die von acme.sh, so gilt auch, was ein
+übernommener Server mitbringt. `dnsAccess` liest sie allgemein zurück, nur RFC 2136 und Infoblox haben eigene Zeilen.
+Bevor etwas abgelegt wird, zeigt Strix den Zugang dem Anbieter vor
+(`lib/dns/access-check.ts`): lehnt er ab, bleibt stehen, was vorher galt. Antwortet er nicht,
+wird gespeichert, und die Oberfläche sagt, dass er ungeprüft ist.
 
 **Zwei Anbieter passen nicht in „je Feld eine `SAVED_`-Zeile"**, und beschreiben
 deshalb selbst, was aus dem Formular wird (`build`, `validate`, `access` am
@@ -1086,10 +1090,11 @@ zu lesen ist (`configuredHooks`), und nicht, was gerade geschickt wurde. Ein Tok
 ankommt, aber unter einem Namen steht, den niemand liest, wäre sonst ein grüner Haken ohne
 Deckung und fiele erst beim ersten Wildcard-Antrag auf.
 
-**Es gibt genau einen Weg: DNS-01 mit einem Token, der die Zone erreicht.** Den
-Umweg über einen CNAME in eine andere Zone
-gibt es bewusst nicht: zwei Wege zur selben Sache sind zwei, die man beim
-Fehlersuchen auseinanderhalten muss.
+**Ohne Zugang zur Zone geht es über einen CNAME**, der einmal von Hand angelegt wird und
+in eine angebundene Zone oder zu einem acme-dns-Server zeigt ([`dns.md`](dns.md), „Delegation").
+Bis 1.0 gab es das bewusst nicht: zwei Wege zur selben Sache sind zwei, die man beim
+Fehlersuchen auseinanderhalten muss. Bei vielen Anbietern gibt es aber gar keinen Zugang, und
+die Prüfung sagt genau, was fehlt.
 
 **Die Grenze, die daraus folgt und die man kennen muss:** `account.conf` hält je
 Anbieter genau einen Zugang (`SAVED_CF_Token`). Zwei Tokens desselben Anbieters gehen also
@@ -1213,6 +1218,9 @@ dort **jedes** Zertifikat über DNS-01, nicht nur die Wildcard.
   nicht raten. Ein genannter Hook, der nicht eingerichtet ist, wird abgelehnt,
   auch wenn genau ein anderer da wäre. Das gilt für Wildcards genauso, und für
   `/api/internal/haproxy/services` wie für die Oberfläche.
+- **Steht für jeden Namen ein CNAME bereit**, ist der Hook `dns_delegation`, egal was
+  eingerichtet oder gewählt ist. Fehlt er für einen und gibt es keinen Anbieter, nennt die
+  Vorabprüfung den Namen.
 - **Ohne Hook sagt die Vorabprüfung, was fehlt**: bei einer internen
   Installation, dass sie intern ist und unter Reverse-Proxy, Einstellungen die
   DNS-Zugangsdaten fehlen, und welche Wege ohne sie bleiben (eigener
@@ -1266,7 +1274,7 @@ konnte das Ausstellen über Nacht kaputt machen. Seit 0.9 spricht Strix ACME (RF
 | `csr.ts` | Der Zertifikatsantrag als DER |
 | `http.ts` | Die Anfragen, mit den eigenen Zertifizierungsstellen |
 | `http-challenge.ts` | HTTP-01: lauscht nur während einer Prüfung auf `127.0.0.1:8888`, dorthin leitet HAProxy |
-| `dns-challenge.ts` | DNS-01: TXT-Eintrag setzen, warten, entfernen, über die Anbieter aus `lib/dns/` |
+| `dns-challenge.ts` | DNS-01: TXT-Eintrag setzen, warten, entfernen, über die Anbieter aus `lib/dns/` oder am Ziel eines CNAMEs (`lib/dns/delegation.ts`) |
 | `store.ts` | Konten, Schlüssel und Zertifikate auf der Platte |
 | `renew.ts` | Die tägliche Erneuerung |
 
@@ -1277,7 +1285,7 @@ konnte das Ausstellen über Nacht kaputt machen. Seit 0.9 spricht Strix ACME (RF
   Fassung zurückgeht, findet alles vor, und Sicherung und Abgleich tragen dieselben Dateien.
   Der Pfad bleibt, weil das Compose-File auf dem Server steht und nicht im Abbild: dort ist
   das Volume eingehängt.
-- **Bei Cloudflare und Hetzner fragt Strix die Nameserver der Zone**, jeden einzeln, bis alle
+- **Außer bei eigenen Nameservern fragt Strix die Nameserver der Zone**, jeden einzeln, bis alle
   den TXT-Eintrag zeigen, höchstens fünf Minuten. Die Zertifizierungsstelle fragt dieselben,
   und sieht einer den Eintrag noch nicht, ist die Prüfung gescheitert und nicht vertagt. Wer
   dreimal nicht antwortet, zählt nicht. Ist keiner zu fragen (Port 53 gesperrt), wartet Strix
@@ -1306,8 +1314,9 @@ konnte das Ausstellen über Nacht kaputt machen. Seit 0.9 spricht Strix ACME (RF
   Zertifizierungsstelle gelten kann. `HTTPS_PROXY` und `NO_PROXY` gelten trotzdem
   ([`betrieb.md`](betrieb.md), „Durch einen Proxy").
 
-**Geprüft** gegen Pebble und BIND mit `pnpm acme:verify` (Docker): HTTP-01, DNS-01 mit
-Wildcard, RSA, ein vergessenes Konto und External Account Binding. Ohne Docker prüfen
+**Geprüft** gegen Pebble, BIND und acme-dns mit `pnpm acme:verify` (Docker): HTTP-01, DNS-01 mit
+Wildcard, CNAME in eine angebundene Zone und zu acme-dns, RSA, ein vergessenes Konto und
+External Account Binding. Ohne Docker prüfen
 `tests/acme/` das Lesen und Schreiben der Dateien und die Erneuerung.
 
 ### Ein Zertifikat ohne Ziel

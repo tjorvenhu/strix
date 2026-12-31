@@ -227,13 +227,7 @@ function query(params: Record<string, string | number>): string {
     .join('&');
 }
 
-export interface InfobloxProvider extends DnsProvider {
-  /**
-   * Ob die Appliance die Anmeldung annimmt und die DNS-View kennt, ohne dass
-   * eine Zone feststeht. Für den Einrichtungsassistenten.
-   */
-  probe(access: InfobloxAccess): Promise<void>;
-}
+export type InfobloxProvider = DnsProvider & Required<Pick<DnsProvider, 'probe'>>;
 
 export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
   function accessOf(token: string): InfobloxAccess {
@@ -391,8 +385,8 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
   return {
     id: 'infoblox',
 
-    async probe(access) {
-      await assertView(access);
+    async probe(token) {
+      await assertView(accessOf(token));
     },
 
     async listZones(token, near): Promise<ProviderZone[]> {

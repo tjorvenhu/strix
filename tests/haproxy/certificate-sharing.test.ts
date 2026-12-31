@@ -31,6 +31,7 @@ const CFG = '/etc/haproxy/haproxy.cfg';
 const DIR = '/etc/haproxy/certs';
 const words = (command: string) => [...command.matchAll(/'((?:[^']|'\\'')*)'/g)].map((match) => match[1].replace(/'\\''/g, "'"));
 
+vi.mock('@/lib/dns/delegation', () => ({ delegatedDomains: async () => [] }));
 vi.mock('@/lib/sync/role', () => ({ assertProxyWritable: async () => undefined, isReplica: async () => false }));
 vi.mock('@/lib/haproxy/config-version-store', async (original) => ({
   ...(await original<typeof import('@/lib/haproxy/config-version-store')>()),

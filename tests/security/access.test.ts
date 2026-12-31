@@ -105,7 +105,7 @@ describe('jede Route sagt, welches Recht sie verlangt', () => {
     expect(open).toEqual([
       '/api/mcp', 'haproxy/proxies', 'haproxy/services', 'haproxy/services/[id]', 'haproxy/streams', 'haproxy/streams/[id]', 'haproxy/scopes',
       'haproxy/runs', 'haproxy/runs/[id]', 'haproxy/certificates', 'haproxy/certificates/issue', 'haproxy/certificate-authorities',
-      'haproxy/target-check', 'dns/zones',
+      'haproxy/target-check', 'dns/zones', 'dns/delegations', 'dns/delegations/[id]',
     ]);
   });
 });

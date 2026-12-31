@@ -117,6 +117,11 @@ suite('der Datenteil gegen Postgres', () => {
       events: ['backend_down', 'haproxy_down'],
       access: crypto.encrypt(CHANNEL_ACCESS),
     }, 'chan-1');
+    await db.createDocument(
+      types.COLLECTIONS.DNS_DELEGATIONS,
+      { domain: 'example.com', kind: 'acme-dns', target: 'a1.auth.example.net', server: 'https://auth.example.net', access: crypto.encrypt('acme-dns-zugang') },
+      'delegation-1'
+    );
     await db.createDocument(types.COLLECTIONS.DNS_ZONES, {
       provider: 'hetzner',
       name: 'example.org',
@@ -186,6 +191,7 @@ suite('der Datenteil gegen Postgres', () => {
     await settings.updateSettings({ exposure: 'public', smtpPass: null, notifyRecipients: [] });
     await db.updateDocument(types.COLLECTIONS.NOTIFICATION_CHANNELS, 'chan-1', { enabled: false, access: crypto.encrypt('{"token":"alt"}') });
     await db.createDocument(types.COLLECTIONS.NOTIFICATION_CHANNELS, { name: 'Lokal', kind: 'slack', enabled: true, events: ['haproxy_down'], access: crypto.encrypt('{"url":"https://hooks.example.org/lokal"}') }, 'chan-lokal');
+    await db.deleteDocument(types.COLLECTIONS.DNS_DELEGATIONS, 'delegation-1');
     await db.deleteDocument(types.COLLECTIONS.DNS_ZONES, 'zone-1');
     await db.createDocument(types.COLLECTIONS.DNS_ZONES, { provider: 'cloudflare', name: 'example.org', zoneId: 'cf-9', apiToken: crypto.encrypt('alt'), status: 'ok', lastCheckedAt: null, lastError: null }, 'zone-lokal');
     await db.createDocument(types.COLLECTIONS.SERVICE_TOKENS, { name: 'lokal', tokenHash: 'b'.repeat(64), prefix: 'strix_lokal', description: null, createdBy: null, lastUsedAt: null, lastUsedIp: null, revokedAt: null, scopes: null, areas: null, allowedIps: null }, 'tok-lokal');
@@ -198,7 +204,7 @@ suite('der Datenteil gegen Postgres', () => {
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))));
     expect(result.steps.filter((step) => !step.ok)).toEqual([]);
     expect(result).toMatchObject({ ok: true });
-    expect(result.steps.map((step) => step.label)).toEqual(['Einstellungen übernommen', 'Kanäle übernommen', 'Konten übernommen', 'DNS-Zonen übernommen', 'API-Keys übernommen']);
+    expect(result.steps.map((step) => step.label)).toEqual(['Einstellungen übernommen', 'Kanäle übernommen', 'Konten übernommen', 'DNS-Zonen übernommen', 'CNAME-Wege übernommen', 'API-Keys übernommen']);
     expect(result.steps[1].detail).toBe('1 Kanal, 2 geändert');
     expect(result.steps[2].detail).toBe('2 Konten, 1 entfernt, 1 Passwort geändert, 2 zweite Faktoren geändert');
 
@@ -234,6 +240,9 @@ suite('der Datenteil gegen Postgres', () => {
     const zones = await db.listAll<import('@/lib/types').DnsZone>(types.COLLECTIONS.DNS_ZONES);
     expect(zones).toMatchObject([{ $id: 'zone-1', provider: 'hetzner', zoneId: 'hz-1', status: 'ok', lastError: null }]);
     expect(crypto.decrypt(zones[0].apiToken)).toBe('zonen-token');
+    const delegations = await db.listAll<import('@/lib/types').DnsDelegation>(types.COLLECTIONS.DNS_DELEGATIONS);
+    expect(delegations).toMatchObject([{ $id: 'delegation-1', domain: 'example.com', target: 'a1.auth.example.net' }]);
+    expect(crypto.decrypt(delegations[0].access!)).toBe('acme-dns-zugang');
     const tokens = await db.listAll<import('@/lib/types').ServiceToken>(types.COLLECTIONS.SERVICE_TOKENS);
     // Wann der Key hier zuletzt benutzt wurde, bleibt stehen: das führt jeder Knoten selbst.
     expect(tokens).toMatchObject([{ $id: 'tok-1', name: 'deploy', lastUsedAt: expect.any(String), lastUsedIp: '10.0.0.9' }]);
@@ -249,6 +258,7 @@ suite('der Datenteil gegen Postgres', () => {
       accounts: (await driver.sql()`select id, updated_at::text from auth_accounts order by id`).map((row) => row.updated_at),
       channels: (await db.listAll(types.COLLECTIONS.NOTIFICATION_CHANNELS)).map((row) => row.$updatedAt),
       zones: (await db.listAll(types.COLLECTIONS.DNS_ZONES)).map((row) => row.$updatedAt),
+      delegations: (await db.listAll(types.COLLECTIONS.DNS_DELEGATIONS)).map((row) => row.$updatedAt),
       tokens: (await db.listAll(types.COLLECTIONS.SERVICE_TOKENS)).map((row) => row.$updatedAt),
       twoFactor: (await db.listAll(types.COLLECTIONS.TWO_FACTOR)).map((row) => row.$updatedAt),
       settings: (await settings.getSettings()).$updatedAt,
@@ -257,7 +267,7 @@ suite('der Datenteil gegen Postgres', () => {
     const sessions = await sessionsOf(ben);
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))));
     expect(result.ok).toBe(true);
-    expect(result.steps.map((step) => step.detail)).toEqual(['unverändert', '1 Kanal, unverändert', '2 Konten', '1 Zone, unverändert', '1 API-Key, unverändert']);
+    expect(result.steps.map((step) => step.detail)).toEqual(['unverändert', '1 Kanal, unverändert', '2 Konten', '1 Zone, unverändert', '1 CNAME-Weg, unverändert', '1 API-Key, unverändert']);
     expect(await stamp()).toEqual(before);
     expect(await sessionsOf(ben)).toBe(sessions);
   });
@@ -320,6 +330,7 @@ suite('der Datenteil gegen Postgres', () => {
       ['Kanäle übernehmen', false],
       ['Konten übernommen', true],
       ['DNS-Zonen übernommen', true],
+      ['CNAME-Wege übernommen', true],
       ['API-Keys übernommen', true],
     ]);
     expect((await settings.getSettings()).smtpHost).toBe('mail.example.org');

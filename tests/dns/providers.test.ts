@@ -29,7 +29,7 @@ describe('dnsProviderForHook', () => {
 
   it('gibt für alles andere null', () => {
     expect(dnsProviderForHook('dns_hetzner')).toBeNull();
-    expect(dnsProviderForHook('dns_aws')).toBeNull();
+    expect(dnsProviderForHook('dns_gandi')).toBeNull();
     expect(dnsProviderForHook('')).toBeNull();
     // Der Name eines Objekt-Felds ist kein Hook.
     expect(dnsProviderForHook('toString')).toBeNull();
@@ -57,9 +57,9 @@ describe('providerOf', () => {
   });
 
   it('hält einen unbekannten Wert nicht für einen Anbieter', () => {
-    expect(isDnsProviderId('route53')).toBe(false);
+    expect(isDnsProviderId('gandi')).toBe(false);
     expect(isDnsProviderId(undefined)).toBe(false);
-    expect(providerOf({ provider: 'route53' })).toBe('cloudflare');
+    expect(providerOf({ provider: 'gandi' })).toBe('cloudflare');
   });
 });
 
@@ -84,7 +84,7 @@ describe('dnsProviderInfo', () => {
       expect(info.form).toBe(false);
       expect(info.logo).toMatch(/^\/providers\/[a-z]+\.svg$/);
       expect(info.consoleUrl).toMatch(/^https:\/\//);
-      expect(info.tokenHint).toBeTruthy();
+      expect(info.fields.map((field) => field.kind ?? 'secret')).toEqual(['secret']);
     }
   });
 
@@ -95,7 +95,7 @@ describe('dnsProviderInfo', () => {
       // Kein Zeichen und keine Konsole: die Oberfläche zeigt ein Symbol und keinen Link.
       expect(info.logo).toBeNull();
       expect(info.consoleUrl).toBeNull();
-      expect(info.tokenHint).toBeNull();
+      expect(info.own).toBe(true);
       expect(info.fields.filter((field) => field.required).length).toBeGreaterThan(1);
     }
   });
@@ -104,7 +104,8 @@ describe('dnsProviderInfo', () => {
 describe('accessFromInput', () => {
   it('nimmt bei einem Anbieter mit Token den Token, ohne Rand', () => {
     expect(accessFromInput('hetzner', { token: ' geheim ', values: { egal: 'x' } })).toEqual({ access: 'geheim' });
-    expect(accessFromInput('cloudflare', {})).toEqual({ access: '' });
+    expect(accessFromInput('cloudflare', { values: { CF_Token: ' geheim ' } })).toEqual({ access: 'geheim' });
+    expect('error' in accessFromInput('cloudflare', {})).toBe(true);
   });
 
   it('baut bei einem Anbieter mit Feldern den Zugang aus ihnen und prüft sie dabei', () => {

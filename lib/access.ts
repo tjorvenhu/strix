@@ -86,6 +86,9 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/internal/haproxy/target-check': { GET: read('proxy') },
   // Welche Zonen angebunden sind: davon hängt ab, ob ein Ziel seinen DNS-Eintrag bekommt.
   '/api/internal/dns/zones': { GET: read('proxy') },
+  // Für welche Domains ein CNAME eingerichtet ist: davon hängt ab, ob ein Zertifikat ausstellbar ist.
+  '/api/internal/dns/delegations': { GET: read('proxy'), POST: write('system') },
+  '/api/internal/dns/delegations/[id]': { GET: read('proxy'), DELETE: write('system') },
 
   '/api/internal/haproxy/settings': { GET: read('system'), PATCH: write('system') },
   '/api/internal/haproxy/base-config': { GET: read('system'), POST: write('system'), PATCH: write('system') },
@@ -209,6 +212,8 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/branding': { GET: read('system'), PATCH: write('system') },
   '/api/dns/zones': { GET: read('system'), POST: write('system') },
   '/api/dns/zones/[id]': { PATCH: write('system'), DELETE: write('system') },
+  '/api/dns/delegations': { GET: read('system'), POST: write('system') },
+  '/api/dns/delegations/[id]': { GET: read('system'), DELETE: write('system') },
   '/api/geoip': { GET: read('system'), POST: write('system'), PATCH: write('system'), DELETE: write('system') },
   '/api/geoip/refresh': { POST: write('system') },
   '/api/mail/status': { GET: read('system') },

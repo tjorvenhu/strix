@@ -24,9 +24,9 @@ import {
   wildcardPossible,
   type CertificateFacts,
   type SetupChoices,
+  delegatedWildcard,
 } from '@/lib/setup/rules';
 import { validateCreateInput } from '@/lib/haproxy/config';
-import { judgeTokenResponse } from '@/lib/setup/token-check';
 import { withDefaults, setupOpen } from '@/lib/settings';
 
 /**
@@ -430,21 +430,13 @@ describe('judgeAddresses', () => {
   });
 });
 
-describe('judgeTokenResponse', () => {
-  it('nimmt eine gelungene Antwort an', () => {
-    expect(judgeTokenResponse('Cloudflare', 200)).toEqual({ result: 'accepted' });
-  });
-
-  it.each([400, 401, 403])('liest %i als Ablehnung und sagt, dass nichts gespeichert wurde', (status) => {
-    const check = judgeTokenResponse('Hetzner', status);
-    expect(check.result).toBe('rejected');
-    expect((check as { message: string }).message).toContain('Hetzner');
-    expect((check as { message: string }).message).toContain('nichts gespeichert');
-  });
-
-  it.each([429, 500, 503])('behauptet bei %i nichts', (status) => {
-    // Ein Ausfall beim Anbieter ist kein falscher Token.
-    expect(judgeTokenResponse('Cloudflare', status).result).toBe('unknown');
+describe('delegatedWildcard', () => {
+  it('nimmt die Wildcard, wo der CNAME eine Ebene darüber steht, sonst nur die Domain selbst', () => {
+    expect(delegatedWildcard('strix.example.org', ['example.org'])).toBe(true);
+    expect(delegatedWildcard('strix.example.org', ['strix.example.org'])).toBe(false);
+    expect(delegatedWildcard('strix.example.org', ['strix.example.org', 'example.org'])).toBe(true);
+    expect(delegatedWildcard('a.b.example.org', ['example.org'])).toBeNull();
+    expect(delegatedWildcard('strix.example.com', ['example.org'])).toBeNull();
   });
 });
 

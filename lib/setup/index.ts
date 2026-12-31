@@ -50,6 +50,8 @@ export interface SetupView extends Omit<SetupChoices, 'execution'> {
    * kann: das Token liegt noch vor, und der Anbieter hat eine Anbindung.
    */
   dnsApi: boolean;
+  /** Die Domains, für die ein CNAME-Weg eingerichtet ist (`lib/dns/delegation-rules.ts`). */
+  delegated: string[];
   /** Die unter „DNS" eingerichtete Zone, in der die Domain liegt. */
   dnsZone: string | null;
   /** Aus den Einstellungen: woher Zertifikate kommen und bei welchem ACME-Server. */
@@ -114,6 +116,7 @@ export async function readSetupView(): Promise<SetupView> {
     enterprise: settings.enterprise,
     activeExposure: settings.exposure,
     dnsHooks,
+    delegated: probe ? probe.delegated : [],
     acmeReady: probe ? probe.acmeReady : null,
     execution: settleExecution(execution, setupExecutionAlive()),
     publicUrl: publicOrigin(settings),

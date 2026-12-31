@@ -28,28 +28,27 @@ export interface DnsProviderInfo {
   logo: string | null;
   /** Wo der Token entsteht. `null` bei einem Anbieter, den man selbst betreibt. */
   consoleUrl: string | null;
-  /** Welcher Token es sein muss. Nur bei einem Anbieter mit einem Token. */
-  tokenHint: string | null;
-  /**
-   * Der Zugang besteht aus mehreren Angaben (`fields`) statt aus einem Token:
-   * RFC 2136 und Infoblox.
-   */
+  /** Der Zugang besteht aus mehreren Angaben statt aus einem Token. */
   form: boolean;
+  /** Ein Nameserver, den man selbst betreibt: RFC 2136 und Infoblox. */
+  own: boolean;
+  /** An keinem echten Konto erprobt. */
+  untested: boolean;
   fields: readonly DnsCredentialField[];
 }
 
 export function dnsProviderInfo(id: DnsProviderId): DnsProviderInfo {
   const hook = hookForDnsProvider(id);
   const provider = findDnsProvider(hook);
-  const form = provider ? hasCredentialForm(provider) : false;
   return {
     id,
     hook,
     label: provider?.label ?? id,
     logo: provider?.logo ?? null,
     consoleUrl: provider?.consoleUrl ?? null,
-    tokenHint: form ? null : (provider?.fields.find((field) => field.required)?.hint ?? null),
-    form,
+    form: provider ? hasCredentialForm(provider) : false,
+    own: provider?.fixedWait === true,
+    untested: provider?.untested === true,
     fields: provider?.fields ?? [],
   };
 }
@@ -72,7 +71,9 @@ export function accessFromInput(
 ): { access: string } | { error: Message } {
   const info = dnsProviderInfo(id);
   const provider = findDnsProvider(info.hook);
-  if (!provider || !info.form) return { access: typeof input.token === 'string' ? input.token.trim() : '' };
+  if (!provider || (!info.form && typeof input.token === 'string')) {
+    return { access: typeof input.token === 'string' ? input.token.trim() : '' };
+  }
 
   const raw = typeof input.values === 'object' && input.values !== null ? (input.values as Record<string, unknown>) : {};
   const values: Record<string, string> = {};

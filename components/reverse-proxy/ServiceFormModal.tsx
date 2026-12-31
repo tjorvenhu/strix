@@ -55,6 +55,7 @@ import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/h
 import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
+import { hookLabel } from '@/lib/haproxy/dns-credentials';
 import { useT } from '@/lib/i18n/react';
 import { firstSelectable, type ProxyRow } from './types';
 import DomainInput, { useZoneNames } from './DomainInput';
@@ -669,10 +670,10 @@ export default function ServiceFormModal({
    *  Speichern ist. */
   const hookOptions =
     dnsHooks.length === 1
-      ? [{ value: dnsHooks[0], label: dnsHooks[0] }]
+      ? [{ value: dnsHooks[0], label: t(hookLabel(dnsHooks[0])) }]
       : [
           { value: '', label: t('Bitte wählen') },
-          ...dnsHooks.map((hook) => ({ value: hook, label: hook })),
+          ...dnsHooks.map((hook) => ({ value: hook, label: t(hookLabel(hook)) })),
         ];
 
   /** „Nur einzelne" ohne eine einzige Auswahl wäre ein Eintrag, der gesperrt
@@ -1020,7 +1021,7 @@ export default function ServiceFormModal({
                   <span className="form-hint">
                     {dnsHookSelectShown
                       ? t('Interne Installation: das Zertifikat wird über DNS ausgestellt.')
-                      : t('Interne Installation: ausgestellt wird über {hook}.', { hook: effectiveDnsHook })}
+                      : t('Interne Installation: ausgestellt wird über {hook}.', { hook: t(hookLabel(effectiveDnsHook)) })}
                   </span>
                 )}
               </>

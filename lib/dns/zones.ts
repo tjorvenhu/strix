@@ -24,7 +24,19 @@ const PROXY_RECORD_TYPE = 'CNAME';
  * Nameserver (BIND und andere, Änderungen über RFC 2136 mit TSIG), `infoblox`
  * eine Infoblox-Appliance (WAPI).
  */
-export type DnsProviderId = 'cloudflare' | 'hetzner' | 'rfc2136' | 'infoblox';
+export type DnsProviderId =
+  | 'hetzner'
+  | 'cloudflare'
+  | 'ionos'
+  | 'netcup'
+  | 'inwx'
+  | 'desec'
+  | 'ovh'
+  | 'route53'
+  | 'azure'
+  | 'digitalocean'
+  | 'rfc2136'
+  | 'infoblox';
 
 /**
  * Die Kennung unter Zertifikate, die mit demselben Token arbeitet wie der Bereich „DNS".
@@ -36,6 +48,14 @@ export type DnsProviderId = 'cloudflare' | 'hetzner' | 'rfc2136' | 'infoblox';
 const PROVIDER_HOOKS: Record<DnsProviderId, string> = {
   hetzner: 'dns_hetznercloud',
   cloudflare: 'dns_cf',
+  ionos: 'dns_ionos',
+  netcup: 'dns_netcup',
+  inwx: 'dns_inwx',
+  desec: 'dns_desec',
+  ovh: 'dns_ovh',
+  route53: 'dns_aws',
+  azure: 'dns_azure',
+  digitalocean: 'dns_dgon',
   rfc2136: 'dns_nsupdate',
   infoblox: 'dns_infoblox',
 };
@@ -47,7 +67,7 @@ export function isDnsProviderId(value: unknown): value is DnsProviderId {
   return (DNS_PROVIDER_IDS as unknown[]).includes(value);
 }
 
-/** dns_cf → cloudflare, dns_hetznercloud → hetzner, dns_nsupdate → rfc2136, dns_infoblox → infoblox, sonst null. */
+/** `dns_cf` → `cloudflare`, `dns_aws` → `route53`. `null`: diesen Anbieter kennt Strix nicht. */
 export function dnsProviderForHook(hook: string): DnsProviderId | null {
   return DNS_PROVIDER_IDS.find((id) => PROVIDER_HOOKS[id] === hook) ?? null;
 }

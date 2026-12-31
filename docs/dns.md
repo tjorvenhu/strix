@@ -4,14 +4,25 @@
 änderst.**
 
 Der Bereich „DNS" ist eine **Anbindung**, keine Verwaltung von Einträgen. Strix hält den
-Zugang zu Zonen bei vier Anbietern und schreibt damit nur, was es selbst braucht:
+Zugang zu Zonen bei zwölf Anbietern und schreibt damit nur, was es selbst braucht:
 
 | Anbieter | Kennung | Zugang | Kennung bei den Zugangsdaten für Zertifikate |
 |---|---|---|---|
 | Hetzner (das DNS in der Cloud-Konsole) | `hetzner` | API-Token | `dns_hetznercloud` |
 | Cloudflare | `cloudflare` | API-Token | `dns_cf` |
+| IONOS (Hosting) | `ionos` | Präfix und Secret | `dns_ionos` |
+| netcup (CCP) | `netcup` | Kundennummer, Legacy API Key und Passwort | `dns_netcup` |
+| INWX | `inwx` | Benutzer, Passwort, wahlweise das Geheimnis des zweiten Faktors | `dns_inwx` |
+| deSEC | `desec` | API-Token | `dns_desec` |
+| OVHcloud | `ovh` | Region und drei Schlüssel | `dns_ovh` |
+| Amazon Route 53 | `route53` | Access Key | `dns_aws` |
+| Azure DNS | `azure` | Dienstprinzipal | `dns_azure` |
+| DigitalOcean | `digitalocean` | API-Token | `dns_dgon` |
 | Ein eigener Nameserver über RFC 2136 (BIND und andere) | `rfc2136` | Nameserver und TSIG-Schlüssel | `dns_nsupdate` |
 | Infoblox (WAPI) | `infoblox` | Appliance, Benutzer, Passwort, DNS-View | `dns_infoblox` |
+
+Wo Strix keinen Zugang zum Anbieter bekommt, reicht für Zertifikate ein einmal angelegter
+CNAME: siehe „Delegation".
 
 Geschrieben wird:
 
@@ -45,16 +56,17 @@ Nicht jede Installation hat einen Anbieter mit API. Ein Netz mit Pi-hole,
 AdGuard Home oder dem Router trägt seine Einträge von Hand ein, und ein BIND,
 für den niemand einen TSIG-Schlüssel freigeben will, ebenso. (Mit TSIG-Schlüssel
 ist ein eigener Nameserver ein Anbieter wie die anderen, siehe „RFC 2136".)
-Dafür steht im Assistenten neben den Anbietern die Karte „Eigener
-DNS-Server" (`SetupState.dns: 'manual'`). Gewählt heißt: Strix legt bei keinem
+Dafür steht im Assistenten unter „Anderer Anbieter" die Karte „Zertifikate ohne
+DNS" (`SetupState.dns: 'manual'`), neben dem Weg über einen CNAME. Gewählt heißt: Strix legt bei keinem
 Anbieter etwas an, es gibt keine Zone unter „DNS", und überall, wo sonst ein
 Eintrag entstünde, steht, was einzutragen ist (der Schritt „Adresse der
 Oberfläche" nennt Name, Typ und Wert, „Wo" sagt „In Ihrem DNS-Server").
 
 Was es nicht gibt, und warum: DNS-01 von Hand (der
 TXT-Eintrag wird abgetippt). Damit ließe sich ein Zertifikat einmal ausstellen,
-aber nie erneuern, ohne dass alle 60 Tage jemand einen TXT-Eintrag setzt. Ohne
-Anbieter mit API kommen Zertifikate deshalb über HTTP-01 (öffentlich, oder intern
+aber nie erneuern, ohne dass alle 60 Tage jemand einen TXT-Eintrag setzt. Einmal
+abtippen reicht dagegen beim CNAME, siehe „Delegation". Ohne
+Anbieter mit API und ohne CNAME kommen Zertifikate über HTTP-01 (öffentlich, oder intern
 mit einem eigenen ACME-Server, der Strix über Port 80 erreicht) oder werden
 hochgeladen, siehe [`reverse-proxy.md`](reverse-proxy.md), „Hochgeladene
 Zertifikate" und „Ein eigener ACME-Server". Eine Wildcard geht dann nur
@@ -65,19 +77,23 @@ hochgeladen.
 `lib/dns/provider.ts` beschreibt, was Strix von einem Anbieter braucht: die Zonen eines
 Zugangs nennen, die Einträge einer Zone lesen, einen Eintrag anlegen, ändern, löschen.
 Gelesen wird, um zu wissen, was unter einem Namen schon steht; geschrieben wird nur von
-`sync.ts` und `ensureAddressRecord`. Dahinter stehen `cloudflare.ts`, `hetzner.ts`,
-`rfc2136.ts` und `infoblox.ts`, und nur dort entsteht eine Anfrage an den Anbieter.
+`sync.ts`, `ensureAddressRecord` und, für Zertifikate, `challenge-record.ts`. Dahinter steht
+je Anbieter eine Datei, und nur dort entsteht eine Anfrage an ihn.
 Routen, `sync.ts` und `connect.ts` holen sich den Anbieter einer Zone mit
 `providerFor(zone)` und kennen keinen beim Namen.
 
 | Datei | Was dort steht |
 |---|---|
 | `provider.ts` | die Schnittstelle (`DnsProvider`) und die Zuordnung Kennung → Anbieter |
-| `cloudflare.ts`, `hetzner.ts` | je ein Anbieter: URL, Fehlermeldungen, Blättern |
-| `http.ts` | der Weg zu einem Anbieter im Internet: Zeitlimit, Meldung, wenn er nicht antwortet |
+| `cloudflare.ts`, `hetzner.ts`, `ionos.ts`, `netcup.ts`, `inwx.ts`, `desec.ts`, `ovh.ts`, `route53.ts`, `azure.ts`, `digitalocean.ts` | je ein Anbieter: Anmeldung, Blättern, seine Schreibweise |
+| `http.ts` | der Weg zu einem Anbieter im Internet: Zeitlimit, Ratengrenzen, was eine Ablehnung heißt |
+| `rrset-provider.ts` | was bei jedem Anbieter gleich ist, der einen Satz nur als Ganzes schreibt (deSEC, Route 53, Azure) |
+| `sigv4.ts` | die Unterschrift von AWS, rein |
 | `rrsets.ts` | Kennung, Schreibweise und Namen der Werte bei Anbietern, die in Sätzen rechnen, rein |
 | `hetzner-rrsets.ts` | die Sätze von Hetzner und die Schritte einer Änderung, rein und ohne Netz |
-| `nameservers.ts` | welche Nameserver für eine Domain zuständig sind |
+| `nameservers.ts` | welche Nameserver für eine Domain zuständig sind, und ob es die des Anbieters sind |
+| `access-check.ts` | ein Zugang wird dem Anbieter vorgezeigt, bevor er für Zertifikate abgelegt wird |
+| `delegation-rules.ts`, `delegation.ts`, `delegation-actions.ts`, `acme-dns.ts`, `challenge-record.ts` | der Weg über einen CNAME, siehe „Delegation" |
 | `rfc2136.ts` | der eigene Nameserver: Abfragen und Änderungen über TCP, jede mit TSIG |
 | `dns-wire.ts` | DNS-Nachrichten und TSIG als Bytes, rein und ohne Netz |
 | `infoblox.ts` | die Appliance über die WAPI, mit `node:https` wegen der eigenen CA |
@@ -90,16 +106,16 @@ Routen, `sync.ts` und `connect.ts` holen sich den Anbieter einer Zone mit
 | `connect.ts` | eine Zone anbinden, den Token austauschen, einen Adress-Eintrag sicherstellen |
 | `sync.ts` | der DNS-Teil eines Reverse-Proxy-Vorgangs |
 
-**Der Zugang ist für alles außerhalb des Anbieters ein Text.** Bei Cloudflare und Hetzner
-ist es der API-Token. Bei RFC 2136 und Infoblox sind es mehrere Angaben, als JSON
+**Der Zugang ist für alles außerhalb des Anbieters ein Text.** Bei Cloudflare, Hetzner, deSEC
+und DigitalOcean ist es der API-Token. Bei den anderen sind es mehrere Angaben, als JSON
 (`access.ts`). `connect.ts` und `store.ts` verschlüsseln und entschlüsseln ihn, ohne
 hineinzusehen, und `dns_zones.apiToken` heißt weiter so. Wer den Zugang aus einem
 Formular baut, nimmt `accessFromInput` (`provider-info.ts`): es prüft die Felder mit
 derselben Funktion wie die Zugangsdaten für Zertifikate.
 
-**Nicht jeder Anbieter zählt auf.** Cloudflare und Hetzner nennen alle Zonen eines
-Tokens und alle Einträge einer Zone. Ein Nameserver über RFC 2136 kann beides nicht
-(ohne Zonentransfer), und ein Infoblox-Grid führt oft Tausende Zonen. Deshalb sagt
+**Nicht jeder Anbieter zählt auf.** Die meisten nennen alle Zonen eines Zugangs und alle
+Einträge einer Zone. Ein Nameserver über RFC 2136 kann beides nicht (ohne Zonentransfer),
+netcup nennt seine Zonen nur Wiederverkäufern, und ein Infoblox-Grid führt oft Tausende. Deshalb sagt
 jeder Aufrufer dazu, worum es ihm geht:
 
 - `listZones(token, near)` bekommt die Domain. Wer nicht aufzählt
@@ -108,7 +124,9 @@ jeder Aufrufer dazu, worum es ihm geht:
   liefert, was unter ihnen steht. `sync.ts`, `ensureAddressRecord` und
   `/api/dns/match` geben die Namen ihrer Zone mit.
 - `assertWritable(token, zone)` gibt es nur, wo Lesen und Ändern zweierlei sind
-  (RFC 2136). `connect.ts` ruft es vor dem Speichern.
+  (RFC 2136, OVH). `connect.ts` ruft es vor dem Speichern.
+- `probe(token)` prüft einen Zugang, bevor eine Domain feststeht. Es gibt ihn nur, wo
+  `listZones` ohne Domain nichts nennt; bei den anderen ist die Liste die Prüfung.
 
 Wer aufzählen kann, darf `near` und `names` übergehen. Für einen neuen Aufrufer heißt
 das: immer mitgeben, sonst liest er bei RFC 2136 nichts.
@@ -131,14 +149,19 @@ und deshalb liest jede Stelle über `providerOf(zone)` und nie über das Feld
 | Notiz am Eintrag (`comment`) | ja | ja | gibt es nicht | ja |
 | ob die Nameserver auf den Anbieter zeigen (`delegated`) | ja | ja | `null`, er ist selbst der Nameserver | `null` |
 
+Die übrigen acht stehen unter „Die Anbieter ohne eigenes Kapitel". Einen Proxy und Notizen
+kennt dort keiner, und eine Zone aufzählen kann nur netcup nicht.
+
 **Name, Zeichen, Konsole und Felder stehen genau einmal**, bei den Zugangsdaten für
 Zertifikate (`DNS_PROVIDERS` in `lib/haproxy/dns-credentials.ts`): es ist derselbe Anbieter,
 ob Strix damit eine Wildcard ausstellt oder den Eintrag eines Ziels
 schreibt. `provider-info.ts` schlägt über den Hook nach, `dnsProviderForHook` und
-`hookForDnsProvider` in `zones.ts` sind die Brücke. RFC 2136 und Infoblox haben kein
-Zeichen unter `public/providers/`: `components/dns/ProviderName.tsx` zeigt für sie ein
-Symbol. Ihre Felder zeigt an allen drei Stellen (Assistent, Zugangsdaten für
-Zertifikate, Zone anbinden) derselbe Baustein, `components/dns/CredentialFields.tsx`.
+`hookForDnsProvider` in `zones.ts` sind die Brücke. INWX, deSEC, RFC 2136 und Infoblox haben
+kein Zeichen unter `public/providers/`: `components/dns/ProviderName.tsx` zeigt für sie ein
+Symbol. An allen drei Stellen (Assistent, Zugangsdaten für Zertifikate, Zone anbinden)
+stehen dieselben Bausteine: `ProviderPicker` (die Wahl, mit Suche) und
+`ProviderAccessFields` (Felder, Link dorthin, wo der Zugang entsteht, Hinweis „noch an
+keinem echten Konto erprobt" aus `untested`).
 
 ## Es gibt keine Collection für die Einträge
 
@@ -184,7 +207,7 @@ Daraus folgen drei Dinge, die zusammengehören:
   Token, der für eine andere Domain (Cloudflare) oder ein anderes Projekt (Hetzner)
   erzeugt wurde, und „nicht gefunden" schickt einen dabei in die falsche Richtung.
 
-Welcher Token es sein muss: bei Cloudflare ein API-Token mit „Zone → DNS → Bearbeiten"
+Welcher Zugang es sein muss, steht am Feld (`hint` in `DNS_PROVIDERS`). Bei Cloudflare ein API-Token mit „Zone → DNS → Bearbeiten"
 auf der Zone, bei Hetzner ein Token des Projekts, in dem die Zone liegt, mit Lese- und
 Schreibrecht. Der von Hetzner gilt für alle Zonen seines Projekts, und es ist derselbe,
 der bei den Zugangsdaten für Zertifikate `HETZNER_TOKEN` heißt. Bei RFC 2136 ist es ein TSIG-Schlüssel,
@@ -221,13 +244,13 @@ Funktion, `connectZone` in `lib/dns/connect.ts`. Drei Entscheidungen stehen dort
   Prüfung (`delegation_status`). `null` heißt unbekannt (bei Hetzner: noch nicht
   geprüft) und nicht „ja". Die Seite warnt beim Anbinden nur bei einem klaren Nein und
   zeigt den Stand danach an jeder Zone.
-- **Wer nicht aufzählt, wird nach der Domain gefragt.** RFC 2136 und Infoblox bekommen
+- **Wer nicht aufzählt, wird nach der Domain gefragt.** RFC 2136, netcup und Infoblox bekommen
   sie als `near` und liefern die Zone, in der sie liegt. Findet sich keine, nennt die
   Meldung keine Zonen, „die der Zugang stattdessen sieht": es gibt keine Liste, aus der
   sie kämen. Die Fehler davor (falscher Schlüssel, abgelehnte Anmeldung, falsche View)
   wirft der Anbieter selbst, mit seinem Grund.
 - **Lesen dürfen heißt nicht ändern dürfen.** Wo der Anbieter das unterscheidet
-  (`assertWritable`, heute nur RFC 2136), wird es vor dem Speichern geprüft. Ein
+  (`assertWritable`, heute RFC 2136 und OVH), wird es vor dem Speichern geprüft. Ein
   Schlüssel ohne Freigabe fiele sonst erst beim ersten Ziel auf.
 
 **Den Token austauschen ist nicht dasselbe** (`replaceZoneToken`): dort muss der neue
@@ -365,6 +388,95 @@ wie Hetzner einen Namen wie `*` im Pfad erwartet, und in welchen Fällen es `loc
 `conflict` meldet. Wer hier einen Fehler findet, findet ihn in `hetzner.ts` oder
 `hetzner-rrsets.ts` und sonst nirgends.
 
+## Die Anbieter ohne eigenes Kapitel
+
+IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS und DigitalOcean. **Keiner davon
+lief je gegen ein echtes Konto.** Gebaut sind sie nach der veröffentlichten Dokumentation
+(bei IONOS, OVH und DigitalOcean der maschinenlesbaren Beschreibung), dazu den
+entsprechenden Hooks von acme.sh. Geprüft wird jeder gegen einen Nachbau, der sich merkt, was
+geschrieben wurde (`tests/dns/<anbieter>.test.ts`), und alle gegen dieselbe Folge
+(`behavesLikeAProvider` in `tests/dns/fake-fetch.ts`): Zone finden, zwei TXT-Werte unter einem
+Namen, einen davon entfernen, CNAME, Adresse ändern. Die Oberfläche sagt es an jedem dazu
+(`untested` in `DNS_PROVIDERS`). Wer einen an einem echten Konto erprobt hat, nimmt das weg.
+
+| | führt | Eigenheiten |
+|---|---|---|
+| IONOS | einzelne Einträge | Namen voll, Ziele ohne Punkt. Abgeschaltete Einträge zählen nicht, Sekundärzonen auch nicht |
+| netcup | einzelne Einträge | je Vorgang anmelden und abmelden, die Zone wird gesucht, eine TTL je Eintrag gibt es nicht. Die neue API von netcup (Schlüssel mit 64 Zeichen) setzt nur Einträge für Zertifikate: Strix erkennt ihren Schlüssel und sagt, welcher hierher gehört |
+| INWX | einzelne Einträge | Sitzung über ein Cookie, bleibt im Speicher. Mit zweitem Faktor rechnet Strix den Code. INWX nimmt denselben kein zweites Mal, dann wartet Strix bis zur nächsten halben Minute. TTL ab 300. Verlangt das Konto eine TAN per SMS, geht es nicht |
+| deSEC | Sätze | ein Satz wird als Ganzes ersetzt, ohne Vorbedingung. TTL meist ab 3600. 15 Änderungen je Minute und 100 je Stunde und Domain |
+| OVHcloud | einzelne Einträge | jede Anfrage unterschrieben, mit der Uhrzeit von OVH. Ein Schlüssel nur für eine Zone darf die Liste nicht sehen: gefragt wird zuerst nach der Zone. Beim Anbinden prüft Strix, ob Anlegen und Entfernen erlaubt sind. Jede Änderung gilt erst nach `refresh` |
+| Route 53 | Sätze | alter Satz weg und neuer hin in einem Auftrag, der ganz gilt oder gar nicht. Ein Alias und Sätze mit Gewichtung bleiben unberührt. Strix wartet bis zu 45 Sekunden, bis alle Nameserver die Änderung kennen |
+| Azure DNS | Sätze | Token für eine Stunde, bleibt im Speicher. `If-Match` schützt vor Überschreiben. Nur die öffentliche Cloud |
+| DigitalOcean | einzelne Einträge | Ziele mit Punkt schreiben, ohne lesen, `@` für die Domain selbst |
+
+- **Eine Ratengrenze wird kurz abgewartet** (`callProvider`): zweimal, höchstens zehn Sekunden,
+  wenn der Anbieter mit `Retry-After` sagt, wie lange. Danach ist es dieselbe Auskunft wie
+  „nicht erreichbar", ebenso jede Antwort ab 500: sie sagt nichts über den Zugang.
+- **Mehrere Zonen desselben Namens** gibt es bei Route 53 und Azure. `withDelegation` fragt
+  das DNS, auf welche die Domain zeigt, und stellt sie nach vorn. Dieselbe Abfrage ergibt
+  `delegated` für deSEC, OVH und DigitalOcean. Bei IONOS, netcup und INWX sind die
+  Nameserver nirgends verbindlich genannt: dort bleibt es `null`, unbekannt.
+- **Die Antwort geht nie samt Zugang in eine Meldung.** Den Satz des Anbieters gibt Strix weiter,
+  wo er etwas Neues sagt, nicht bei einer abgelehnten Anmeldung.
+
+Insbesondere nur gelesen und nicht ausprobiert: ob IONOS über `recordName` genau diesen Namen
+liefert, ob netcup ein Ziel mit Punkt so zurückgibt, ob INWX in `nameserver.info` nach dem
+vollen Namen sucht, und wie Azure einen Dienstprinzipal behandelt, der nur eine Zone sehen
+darf. Die Methoden von INWX stehen nur noch in der Übersicht ihrer Dokumentation, die
+Einzelseiten waren beim Bau nicht abrufbar: Parameter und Antworten kommen aus ihrem eigenen
+Client und denen von libdns und lego.
+
+## Delegation: ein CNAME statt eines Zugangs
+
+Bei DNS-01 fragt die Zertifizierungsstelle nach dem TXT-Eintrag `_acme-challenge.<domain>` und
+folgt dabei einem CNAME. Zeigt dort einmal einer dauerhaft an eine Stelle, die Strix ändern
+darf, braucht es beim Anbieter der Domain keinen Zugang. Eingerichtet wird das unter
+„Zertifikate", Reiter „Ausstellung" (`components/dns/DelegationsCard.tsx`), im Assistenten
+unter „Anderer Anbieter", über die API und über MCP. Die Oberfläche nennt es „CNAME-Weg".
+
+| Ziel | Worauf der CNAME zeigt | Zugang |
+|---|---|---|
+| Eine angebundene Zone (`kind: 'zone'`) | `_acme-challenge.<domain>.<zone>` | der der Zone unter „DNS" |
+| Ein acme-dns-Server (`kind: 'acme-dns'`) | der Name, den der Server bei der Anmeldung vergibt | den vergibt der Server, verschlüsselt gespeichert |
+
+- **Ein CNAME gilt für die Domain und die Wildcard darunter**, beide werden am selben Namen
+  geprüft. `app.example.org` braucht seinen eigenen. Der sinnvolle Fall ist deshalb die
+  Domain samt Wildcard, und der Assistent wählt genau das.
+- **Ein CNAME geht vor.** Steht für einen Namen einer bereit, geht der TXT-Eintrag dorthin,
+  auch wenn der Vorgang einen Anbieter nennt: neben einem CNAME nähme der keinen an. Namen
+  ohne CNAME im selben Zertifikat gehen über den Anbieter. Haben alle einen, muss niemand
+  einen Anbieter nennen (`planChallenge`). In `dnsHooks` und beim Zertifikat steht dann
+  `dns_delegation`, eine feste Kennung.
+- **Eine Prüfung** (`checkDelegation`): hinter dem Knopf „Prüfen", beim Laden der Liste und vor
+  jedem Antrag, beim Ausstellen wie beim Erneuern. Fehlt der Eintrag, scheitert der Antrag
+  hier und nicht bei der Zertifizierungsstelle, wo er gegen ein Kontingent zählt. Sie sagt
+  genau, was fehlt: kein Eintrag, falsches Ziel, ein TXT-Eintrag im Weg, die doppelt
+  angehängte Domain im Namen oder im Ziel, eine Zone, die nicht mehr angebunden ist, ein
+  acme-dns-Server, der nicht antwortet.
+- **Gefragt werden die Nameserver der Domain, erst von innen, dann von außen.** Ein Netz mit
+  eigenem DNS führt oft eine innere Fassung der Domain. Die Zertifizierungsstelle sieht die
+  äußere, also zählt der CNAME, wenn eine von beiden ihn zeigt. Außen heißt: über `1.1.1.1`
+  und `9.9.9.9`. Sind die nicht zu fragen, ist das Ergebnis `unknown` und nicht „fehlt", und
+  der Antrag wird versucht.
+- **Wer einen acme-dns-Server betreibt, kann Zertifikate für die Domain bekommen**: er
+  beantwortet die Prüfung. Beim öffentlichen (`auth.acme-dns.io`) sagt die Oberfläche das vor dem
+  Klick. Ein eigener braucht Port 53 aus dem Internet. Ohne HTTPS geht der Zugang im
+  Klartext über das Netz, auch das steht dann da.
+- **Strix meldet sich bei acme-dns selbst an** (`POST /register`). Steht dort
+  `disable_registration` auf `true`, sagt die Meldung, dass es für die Einrichtung kurz aus
+  sein muss. Zugangsdaten von Hand einzutragen gibt es nicht. acme-dns hält zwei Werte je
+  Name, das reicht für Domain und Wildcard, und wegzuräumen gibt es nichts. Nachzusehen auch
+  nicht: Strix wartet nur zwei Sekunden, länger als die TTL dort.
+- **Eine Zone, in die noch ein CNAME zeigt, lässt sich nicht aus „DNS" entfernen**
+  (`assertZoneUnused`): auffallen würde es sonst erst bei der nächsten Erneuerung.
+- **Entfernen ändert beim Anbieter nichts.** Der CNAME bleibt, bis ihn dort jemand löscht.
+
+Gespeichert in `dns_delegations` (`domain`, `kind`, `target`, `server`, `access`), im Protokoll
+als `dns_delegation_created` und `dns_delegation_deleted`, auf Folgeknoten mit dem Abgleich.
+Geprüft gegen Pebble, BIND und einen echten acme-dns-Server mit `pnpm acme:verify`: beide
+Ziele, Domain samt Wildcard, Erneuern, ein Zertifikat mit CNAME und eigenem Zugang nebeneinander.
+
 ## RFC 2136: ein eigener Nameserver
 
 Für BIND und jeden Nameserver, der Änderungen als DNS-UPDATE (RFC 2136) mit einem
@@ -498,8 +610,8 @@ Proxy sagt.
 **Der Schalter arbeitet für jeden Anbieter gleich**, und `sync.ts` kennt keinen beim
 Namen: es bekommt den Anbieter über `providerFor(zone)`. Angelegt wird derselbe Eintrag,
 ein CNAME auf die Zone selbst. Was abweicht, kommt aus `PROVIDER_RULES`: die TTL ist die
-Vorgabe des Anbieters (Cloudflare `1`, Hetzner und Infoblox die der Zone, RFC 2136 eine
-Stunde), und `proxied: false` geht nur an Cloudflare mit. Bei Hetzner steht der Wert als
+Vorgabe des Anbieters (Cloudflare `1`, RFC 2136 eine Stunde, sonst die der Zone oder eine
+feste je Anbieter), und `proxied: false` geht nur an Cloudflare mit. Bei Hetzner steht der Wert als
 `example.org.` mit Punkt in der Zone und kommt ohne Punkt zurück, bei RFC 2136 und
 Infoblox ebenfalls ohne Punkt und klein, `isProxyRecord` erkennt ihn also unverändert.
 Die Zone selbst bekommt bei keinem Anbieter einen CNAME (`proxyRecordPlan`). Bei
@@ -610,7 +722,8 @@ Anbieter: gelöscht wird nur die Zeile in `dns_zones`. Die Zugangsdaten für Zer
 („Zertifikate“, Reiter „Ausstellung“) bleiben dabei auch stehen. Weg ist nur der Zugang von
 hier, und damit der Haken im Proxy-Dialog. Der Bestätigungsdialog sagt genau das: ein
 Knopf, der wie „aus der Liste nehmen" aussieht und eine ganze Domain offline nimmt,
-wäre die teuerste Verwechslung, die diese Seite anbieten könnte.
+wäre die teuerste Verwechslung, die diese Seite anbieten könnte. Abgelehnt wird es nur, solange
+ein CNAME-Weg in die Zone zeigt.
 
 Protokolliert wird `dns_zone_created`, `dns_zone_updated` und `dns_zone_deleted` für die
 Anbindung, `dns_record_created` und `dns_record_updated` für den Eintrag, den der

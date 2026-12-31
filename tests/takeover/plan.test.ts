@@ -73,7 +73,8 @@ describe('planTakeover', () => {
       ).report.certificates[0];
     expect(dns('dns_cf')).toMatchObject({ renewal: 'dns', reason: null });
     expect(dns('dns_hetznercloud').reason?.text).toContain('fehlen Zugangsdaten');
-    expect(dns('dns_ovh').reason?.params).toEqual({ hook: 'ovh' });
+    expect(dns('dns_ovh').reason?.params).toEqual({ provider: 'OVHcloud' });
+    expect(dns('dns_gandi').reason?.params).toEqual({ hook: 'gandi' });
     expect(dns('dns_cf', { Le_ChallengeAlias: 'alias.example.org' }).renewal).toBe('blocked');
 
     const without = hostFiles({ 'etc/haproxy/haproxy.cfg': HOST_CONFIG.replace('use_backend acme_challenge if acme', '') });

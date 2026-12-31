@@ -2223,6 +2223,8 @@ export interface ImportEnvironment {
   config: string;
   exposure: Exposure;
   dnsHooks: string[];
+  /** Domains, die über einen CNAME geprüft werden. */
+  delegated?: string[];
   dnsHook: string | null;
   /** Aus den Einstellungen. Fehlt es, gilt das Verhalten davor: Strix, HTTP-01 nur öffentlich. */
   source?: CertificateSource;
@@ -2284,7 +2286,8 @@ function assessEntries(entries: ImportEntry[], env: ImportEnvironment): Assessed
           acmeServer: '',
           httpReachable: env.httpReachable ?? false,
         },
-        env.dnsHooks
+        env.dnsHooks,
+        env.delegated
       );
       if (!covered && plan.method === 'unavailable') {
         return { ...entry, state: 'blocked', reason: t(plan.message), id: null };

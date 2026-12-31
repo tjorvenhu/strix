@@ -7,7 +7,9 @@ import { getSettings, updateSettings } from '@/lib/settings';
 import { readSetupView } from '@/lib/setup';
 import { checkDomainAddress } from '@/lib/setup/address';
 import {
+  certificateDomains,
   certificateFactsOf,
+  delegationMissing,
   isPublicAddress,
   normalizeSetupDomain,
   normalizeSurfaceIps,
@@ -18,7 +20,10 @@ import {
 } from '@/lib/setup/rules';
 import { addressInNetwork } from '@/lib/geoip/networks';
 import { getDnsAccess, getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store';
+import { needsDnsChallenge } from '@/lib/haproxy/challenge';
 import { connectZone } from '@/lib/dns/connect';
+import { delegatedDomains } from '@/lib/dns/delegation';
+import { DELEGATION_HOOK, undelegated } from '@/lib/dns/delegation-rules';
 import { dnsProviderForHook } from '@/lib/dns/zones';
 
 /**
@@ -98,6 +103,15 @@ export async function PUT(request: Request) {
       wildcardBase = normalizeSetupDomain(String(body.wildcardBase ?? ''));
       const badBase = validateWildcardBase(domain, wildcardBase);
       if (badBase) throw new ApiError(badBase);
+    }
+
+    if (state.dnsHook === DELEGATION_HOOK) {
+      const { source, httpReachable } = certificateFactsOf(await getSettings());
+      const wanted = certificateDomains({ domain, wildcard, wildcardBase });
+      const delegated = await delegatedDomains();
+      if (source === 'acme' && needsDnsChallenge(wanted, state.exposure ?? 'public', httpReachable) && undelegated(wanted, delegated).length > 0) {
+        throw new ApiError(delegationMissing(domain, delegated));
+      }
     }
 
     // Von welchen Adressen die Oberfläche aufrufbar sein soll. Nur aus dem

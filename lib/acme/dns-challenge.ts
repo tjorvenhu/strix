@@ -1,7 +1,8 @@
 /**
  * DNS-01: ein TXT-Eintrag unter `_acme-challenge.<domain>`, gesetzt über dieselben Anbieter
  * wie der Bereich „DNS“ (`lib/dns/provider.ts`), mit den Zugangsdaten unter Zertifikate,
- * Ausstellung.
+ * Ausstellung. Steht für die Domain ein CNAME bereit (`lib/dns/delegation.ts`), geht er an
+ * dessen Ziel, egal welcher Anbieter gewählt ist.
  *
  * ── Warten, bis er zu sehen ist ──
  *
@@ -21,9 +22,13 @@ import {
   DEFAULT_INFOBLOX_VIEW,
   DEFAULT_WAPI_VERSION,
 } from '../dns/access';
-import { providerFor, type ZoneRef } from '../dns/provider';
-import type { DnsRecord } from '../dns/records';
-import type { DnsProviderId } from '../dns/zones';
+import { providerRoute, type ChallengeRoute } from '../dns/challenge-record';
+import { challengeName } from '../dns/delegation-rules';
+import { providerFor } from '../dns/provider';
+import { dnsProviderInfo } from '../dns/provider-info';
+import { dnsProviderForHook, matchZone, type DnsProviderId } from '../dns/zones';
+import { DEFAULT_DNS_WAIT } from '../haproxy/challenge';
+import { findDnsProvider, zoneAccess } from '../haproxy/dns-credentials';
 import type { Proof, Solver } from './client';
 
 export interface DnsAccess {
@@ -46,14 +51,6 @@ export function parseTsigKey(text: string): { keyName: string; algorithm: string
 export function dnsAccess(hook: string, conf: ReadonlyMap<string, string>, readFile: (path: string) => string | null): DnsAccess | null {
   const saved = (name: string) => conf.get(`SAVED_${name}`) || conf.get(name) || '';
   switch (hook) {
-    case 'dns_cf': {
-      const token = saved('CF_Token');
-      return token ? { provider: 'cloudflare', token } : null;
-    }
-    case 'dns_hetznercloud': {
-      const token = saved('HETZNER_TOKEN');
-      return token ? { provider: 'hetzner', token } : null;
-    }
     case 'dns_nsupdate': {
       const key = parseTsigKey(readFile(saved('NSUPDATE_KEY')) ?? '');
       if (!key) return null;
@@ -73,32 +70,31 @@ export function dnsAccess(hook: string, conf: ReadonlyMap<string, string>, readF
       });
       return readInfobloxAccess(token) ? { provider: 'infoblox', token } : null;
     }
-    default:
-      return null;
+    default: {
+      // Alle übrigen: je Feld eine Zeile unter seinem Namen.
+      const credentials = findDnsProvider(hook);
+      const provider = dnsProviderForHook(hook);
+      if (!credentials || !provider) return null;
+      const values = Object.fromEntries(credentials.fields.map(({ name }) => [name, saved(name)]));
+      if (credentials.fields.some((field) => field.required && !values[field.name])) return null;
+      return { provider, token: zoneAccess(credentials, values) };
+    }
   }
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Die Zone, in der ein Name liegt: die längste, die passt. */
-export function zoneFor(zones: readonly ZoneRef[], domain: string): ZoneRef | null {
-  const name = domain.toLowerCase();
-  const fitting = zones.filter((zone) => name === zone.name.toLowerCase() || name.endsWith(`.${zone.name.toLowerCase()}`));
-  return fitting.sort((a, b) => b.name.length - a.name.length)[0] ?? null;
-}
-
 interface Placed {
-  zone: ZoneRef;
+  zone: string;
   name: string;
   value: string;
-  record: DnsRecord;
 }
 
 /** So lange, bis jeder Nameserver der Zone alle Einträge zeigt. `false`: sie waren nicht zu fragen. */
 async function visibleEverywhere(placed: readonly Placed[], limitMs: number, log: (line: string) => void): Promise<boolean> {
   const until = Date.now() + limitMs;
-  for (const zoneName of new Set(placed.map((entry) => entry.zone.name))) {
-    const wanted = placed.filter((entry) => entry.zone.name === zoneName);
+  for (const zoneName of new Set(placed.map((entry) => entry.zone))) {
+    const wanted = placed.filter((entry) => entry.zone === zoneName);
     const servers = await resolveNs(zoneName)
       .then((names) => Promise.all(names.map((name) => resolve4(name).catch(() => [] as string[]))))
       .then((lists) => lists.flat())
@@ -137,44 +133,66 @@ async function visibleEverywhere(placed: readonly Placed[], limitMs: number, log
 /** Wie lange gewartet wird, wenn die Nameserver von hier nicht zu fragen sind. */
 const BLIND_WAIT_S = 60;
 const VISIBLE_LIMIT_MS = 5 * 60_000;
+/**
+ * acme-dns zeigt einen Wert sofort, mit einer TTL von einer Sekunde. So lange kann der Resolver der
+ * Zertifizierungsstelle noch den von einem Versuch gerade eben haben.
+ */
+const ACME_DNS_WAIT_S = 2;
 
-export function dnsSolver(access: DnsAccess, wait: number | null, log: (line: string) => void): Solver {
-  const provider = providerFor(access.provider);
-  const placed: Placed[] = [];
+export interface DnsSolverOptions {
+  /** `null`: für keinen Anbieter ist etwas hinterlegt. Dann braucht jede Domain ihren CNAME. */
+  access: DnsAccess | null;
+  /**
+   * Feste Wartezeit in Sekunden, `null`: nachsehen. Am Ziel eines CNAMEs gilt sie nur auf einem
+   * eigenen Nameserver.
+   */
+  wait: number | null;
+  log: (line: string) => void;
+  /** Der Weg über einen CNAME, `null`, wo es keinen gibt. */
+  delegation?: (domain: string) => Promise<ChallengeRoute | null>;
+  /** Was fehlt, wenn es weder einen Zugang noch einen CNAME gibt. */
+  missing?: string;
+}
+
+export function dnsSolver({ access, wait, log, delegation, missing }: DnsSolverOptions): Solver {
+  const undo: { name: string; remove: () => Promise<void> }[] = [];
+
+  async function routeFor(domain: string): Promise<ChallengeRoute> {
+    const delegated = await delegation?.(domain);
+    if (delegated) return delegated;
+    if (!access) throw new Error(`${domain}: ${missing ?? 'Dafür ist kein DNS-Zugang hinterlegt.'}`);
+    const provider = providerFor(access.provider);
+    const zone = matchZone(domain, await provider.listZones(access.token, domain));
+    if (!zone) throw new Error(`${domain}: Der hinterlegte DNS-Zugang kennt keine Zone für diese Domain.`);
+    return providerRoute({ provider, token: access.token, zone, name: challengeName(domain), ownServer: dnsProviderInfo(access.provider).own });
+  }
+
   return {
     type: 'dns-01',
     async present(proofs: readonly Proof[]) {
+      const toSee: Placed[] = [];
+      let seconds = 0;
       for (const proof of proofs) {
-        const zone = zoneFor(await provider.listZones(access.token, proof.domain), proof.domain);
-        if (!zone) throw new Error(`${proof.domain}: Der hinterlegte DNS-Zugang kennt keine Zone für diese Domain.`);
-        const name = `_acme-challenge.${proof.domain}`;
-        const record = await provider
-          .createRecord(access.token, zone, { type: 'TXT', name, content: proof.dnsValue, ttl: null })
-          .catch(async (err: unknown) => {
-            // Ein abgebrochener Versuch ließ ihn stehen, und die Zertifizierungsstelle verlangt für denselben
-            // Antrag wieder denselben Wert. Er gilt, und danach wird er weggeräumt.
-            const present = await provider.listRecords(access.token, zone, [name]).catch(() => []);
-            const same = present.find(
-              (entry) =>
-                entry.type.toUpperCase() === 'TXT' &&
-                entry.name.toLowerCase().replace(/\.$/, '') === name.toLowerCase() &&
-                entry.content.replace(/^"(.*)"$/, '$1') === proof.dnsValue
-            );
-            if (!same) throw err;
-            return same;
-          });
-        placed.push({ zone, name, value: proof.dnsValue, record });
-        log(`${proof.domain}: TXT-Eintrag gesetzt`);
+        const route = await routeFor(proof.domain);
+        undo.push({ name: route.name, remove: await route.place(proof.dnsValue) });
+        const elsewhere = route.name !== challengeName(proof.domain);
+        log(`${proof.domain}: TXT-Eintrag gesetzt${elsewhere ? ` unter ${route.name}` : ''}`);
+        if (route.zone === null) {
+          seconds = Math.max(seconds, ACME_DNS_WAIT_S);
+          continue;
+        }
+        if (route.ownServer || (wait !== null && !elsewhere)) seconds = Math.max(seconds, wait ?? DEFAULT_DNS_WAIT);
+        else toSee.push({ zone: route.zone, name: route.name, value: proof.dnsValue });
       }
-      const seconds = wait ?? ((await visibleEverywhere(placed, VISIBLE_LIMIT_MS, log)) ? 0 : BLIND_WAIT_S);
+      if (toSee.length > 0 && !(await visibleEverywhere(toSee, VISIBLE_LIMIT_MS, log))) seconds = Math.max(seconds, BLIND_WAIT_S);
       if (seconds > 0) {
         log(`Warten auf den Nameserver: ${seconds} Sekunden`);
         await sleep(seconds * 1000);
       }
     },
     async cleanup() {
-      for (const { zone, record, name } of placed.splice(0)) {
-        await provider.deleteRecord(access.token, zone, record).catch((err: unknown) => {
+      for (const { name, remove } of undo.splice(0)) {
+        await remove().catch((err: unknown) => {
           log(`${name}: TXT-Eintrag ließ sich nicht entfernen: ${err instanceof Error ? err.message : err}`);
         });
       }

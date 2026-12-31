@@ -177,6 +177,31 @@ describe('planChallenge', () => {
   });
 });
 
+describe('mit einem CNAME-Weg', () => {
+  const via = (domains: string[], delegated: string[], hooks: string[] = [], dnsHook: string | null = null, exposure: Exposure = 'internal') =>
+    planChallenge(domains, { exposure, dnsHook, source: 'acme', acmeServer: 'letsencrypt', httpReachable: false, dnsWait: 45 }, hooks, delegated);
+
+  it('gilt für die Domain und die Wildcard darunter, ohne dass jemand einen Anbieter nennt', () => {
+    expect(via(WILDCARD, ['example.org'])).toEqual({ method: 'dns', hook: 'dns_delegation', wait: 45 });
+    // Auch neben mehreren Anbietern, zwischen denen sonst gewählt werden müsste.
+    expect(via(WILDCARD, ['example.org'], ['dns_cf', 'dns_ovh', 'dns_delegation'])).toMatchObject({ hook: 'dns_delegation' });
+  });
+
+  it('öffentlich ändert sich für eine einzelne Domain nichts', () => {
+    expect(via(PLAIN, ['example.org', 'app.example.org'], [], null, 'public')).toEqual({ method: 'http' });
+  });
+
+  it('nennt die Domain, für die er fehlt', () => {
+    const message = text(via(PLAIN, ['example.org'], ['dns_delegation']));
+    expect(message).toContain('Für app.example.org fehlt der CNAME-Weg');
+    expect(text(via(PLAIN, ['example.org'], ['dns_cf', 'dns_delegation'], 'dns_delegation'))).toContain('fehlt der CNAME-Weg');
+  });
+
+  it('nimmt für den Rest den Anbieter, den es gibt', () => {
+    expect(via(['example.org', 'app.example.net'], ['example.org'], ['dns_cf', 'dns_delegation'])).toMatchObject({ method: 'dns', hook: 'dns_cf' });
+  });
+});
+
 describe('challengeChoice', () => {
   const settings = (patch: Partial<{
     exposure: Exposure;

@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { DEFAULT_ACME_SERVER, type EabInput } from '../acme-server';
+import { delegationRoute } from '../dns/delegation';
+import { DELEGATION_HOOK } from '../dns/delegation-rules';
 import { DNS_PROVIDERS, INFOBLOX_CA_FILE, TRUST_SYNC } from '../haproxy/dns-credentials';
 import { msg, msgid, type Message } from '../i18n/translate';
 import { buildCommand } from '../shell';
@@ -179,11 +181,10 @@ export function issueCertificate(
     rememberRequest({ ...request, domains, mainDomain: domains[0], keyLength });
     let solver = overrides.solver;
     if (!solver) {
-      if (request.hook) {
-        const access = accessFor(request.hook);
-        if (!access) throw new Error(missingAccess(request.hook));
-        solver = dnsSolver(access, request.wait, log);
-      } else solver = httpSolver();
+      const { hook, wait } = request;
+      solver = hook
+        ? dnsSolver({ access: accessFor(hook), wait, log, delegation: (domain) => delegationRoute(domain, log), missing: missingAccess(hook) })
+        : httpSolver();
     }
     const { privateKey, publicKey } = newKey(keyLength);
     const csr = createCsr(domains, privateKey, publicKey);
@@ -202,6 +203,7 @@ export function issueCertificate(
 }
 
 function missingAccess(hook: string): string {
+  if (hook === DELEGATION_HOOK) return 'Dafür ist kein CNAME-Weg eingerichtet. Er entsteht unter Zertifikate, Ausstellung.';
   const provider = DNS_PROVIDERS.find((entry) => entry.hook === hook);
   return provider
     ? `Für ${provider.label} sind keine vollständigen Zugangsdaten hinterlegt.`

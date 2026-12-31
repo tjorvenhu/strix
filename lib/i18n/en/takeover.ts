@@ -156,7 +156,8 @@ export const takeover: Dictionary = {
   'Beim Erneuern von {domain} lief bisher dieser Befehl. Strix führt ihn nicht aus.': 'So far, this command ran when {domain} was renewed. Strix does not run it.',
   'Der Schlüssel für den eigenen Nameserver fehlt im Archiv. Tragen Sie ihn unter „DNS“ neu ein.':
     'The key for your own name server is missing from the archive. Enter it again under “DNS”.',
-  'Die Prüfung läuft über eine andere Domain (Alias). Das kann Strix nicht.': 'The challenge runs through another domain (alias). Strix cannot do that.',
+  'Die Prüfung läuft über eine andere Domain (Alias). Richten Sie dafür unter Zertifikate, Ausstellung einen CNAME-Weg ein und stellen Sie das Zertifikat vor dem Ablauf neu aus.':
+    'The check runs through another domain (alias). Set up a CNAME path for it under Certificates, Issuance and issue the certificate again before it expires.',
   'Den DNS-Anbieter {hook} kennt Strix nicht. Richten Sie einen anderen unter „DNS“ ein und stellen Sie das Zertifikat vor dem Ablauf neu aus.':
     'Strix does not know the DNS provider {hook}. Set up another one under “DNS” and issue the certificate again before it expires.',
   'Für {provider} fehlen Zugangsdaten. Tragen Sie sie unter „DNS“ ein.': 'Credentials for {provider} are missing. Enter them under “DNS”.',

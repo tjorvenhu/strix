@@ -148,9 +148,9 @@ describe('POST /api/mcp', () => {
 
       auth.access = 'proxy';
       expect((await names()).map((tool) => tool.name).sort()).toEqual([
-        'check_port', 'check_target', 'create_scope', 'create_service', 'create_stream', 'delete_certificate', 'delete_certificate_authority',
+        'check_dns_delegation', 'check_port', 'check_target', 'create_scope', 'create_service', 'create_stream', 'delete_certificate', 'delete_certificate_authority',
         'delete_scope', 'delete_service', 'delete_stream', 'get_proxy', 'get_run', 'get_service', 'get_stream', 'list_certificate_authorities',
-        'list_certificates', 'list_dns_zones', 'list_runs', 'list_services', 'list_streams', 'reissue_certificate', 'update_service',
+        'list_certificates', 'list_dns_delegations', 'list_dns_zones', 'list_runs', 'list_services', 'list_streams', 'reissue_certificate', 'update_service',
         'update_stream', 'upload_certificate_authority',
       ]);
       const denied = await call('tools/call', { name: 'update_settings', arguments: {} });

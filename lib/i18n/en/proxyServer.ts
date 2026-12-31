@@ -549,8 +549,6 @@ export const proxyServer: Dictionary = {
   'Aus der Hetzner-Konsole: im Projekt der Zone unter Sicherheit, API-Tokens. Mit Lese- und Schreibrecht.': 'From the Hetzner console: in the project of the zone under Security, API tokens. With read and write access.',
   'Der Token gilt für alle Zonen seines Projekts.': 'The token applies to all zones of its project.',
   'Ein Token mit der Berechtigung „Zone · DNS · Bearbeiten" auf den betreffenden Zonen. Nicht der Global API Key.': 'A token with the permission "Zone · DNS · Edit" on the zones in question. Not the Global API Key.',
-  'Account-ID': 'Account ID',
-  'Nur nötig, wenn der Token für mehrere Konten gilt. Steht in der Cloudflare-Übersicht rechts.': 'Only needed if the token applies to several accounts. Shown on the right of the Cloudflare overview.',
   'Der Token wird für jede Zone in diesem Konto benutzt. Eine neue Domain braucht danach nichts mehr.': 'The token is used for every zone in this account. A new domain needs nothing more after that.',
   // RFC 2136 und Infoblox: die Felder aus `DNS_PROVIDERS`
   'Als Name oder IP-Adresse. Nur der primäre Nameserver einer Zone nimmt Änderungen an.':

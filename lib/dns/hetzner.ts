@@ -38,6 +38,7 @@ import {
   type RRSetStep,
   type ValueTarget,
 } from './hetzner-rrsets';
+import { DnsUnreachableError } from './errors';
 import { fetchProvider } from './http';
 import { decodeRecordId, rrsetName, writeValue, type RecordKey } from './rrsets';
 import type { DnsRecord } from './records';
@@ -119,7 +120,7 @@ class PartialChangeError extends ApiError {
  * dem englischen Satz von Hetzner weiter: ihn zu verschlucken wäre schlimmer,
  * als ihn nicht übersetzt zu haben.
  */
-function failure(status: number, error: RawError | null): HetznerError {
+function failure(status: number, error: RawError | null): ApiError {
   const code = error?.code ?? null;
   const told = (message: Message, as = 502) => new HetznerError(message, as, code);
 
@@ -158,10 +159,13 @@ function failure(status: number, error: RawError | null): HetznerError {
     );
   }
   if (status === 429) {
-    return told(
-      msg('Hetzner nimmt von diesem Projekt gerade keine weiteren Anfragen an. Bitte in einer Minute noch einmal versuchen.')
+    return new DnsUnreachableError(
+      msg('Hetzner nimmt von diesem Projekt gerade keine weiteren Anfragen an. Bitte in einer Minute noch einmal versuchen.'),
+      502
     );
   }
+  // Eine Störung sagt nichts über den Token.
+  if (status >= 500) return new DnsUnreachableError(msg('Hetzner hat mit {status} geantwortet.', { status }), 502);
   return told(
     error?.message
       ? msg('Hetzner: {message}', { message: error.message })

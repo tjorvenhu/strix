@@ -23,6 +23,7 @@
 
 import { ApiError } from '../api';
 import { msg, type Message } from '../i18n';
+import { DnsUnreachableError } from './errors';
 import { fetchProvider } from './http';
 import { TTL_AUTO, type DnsRecord } from './records';
 import type { DnsProvider, ProviderZone, RecordWrite } from './provider';
@@ -100,7 +101,9 @@ async function call<T>(
       response.status === 403
         ? msg('Der API-Token darf diese Zone nicht bearbeiten. Er braucht die Berechtigung „Zone → DNS → Bearbeiten".')
         : msg('Cloudflare hat mit {status} geantwortet.', { status: response.status });
-    throw new ApiError(message(body, fallback), response.status === 403 ? 403 : 502);
+    // Eine Störung oder eine Ratengrenze sagt nichts über den Token.
+    const Failure = response.status >= 500 || response.status === 429 ? DnsUnreachableError : ApiError;
+    throw new Failure(message(body, fallback), response.status === 403 ? 403 : 502);
   }
 
   return body;

@@ -8,7 +8,8 @@ nicht, dass ein Strix mehrere Server verwaltet, sondern: zwei (oder mehr)
 vollständige Installationen, von denen eine der **Hauptknoten** ist und die
 anderen **Folgeknoten**. Am Hauptknoten wird geändert. Er überträgt nach jeder
 Änderung an die Folgeknoten, was HAProxy zum Ausliefern braucht, und dazu, was
-man zum Bedienen braucht: Konten, Einstellungen, DNS-Zonen und API-Keys.
+man zum Bedienen braucht: Konten, Einstellungen, DNS-Zonen, CNAME-Wege für Zertifikate
+und API-Keys.
 Fällt er aus, liefert ein Folgeknoten mit demselben
 Stand weiter aus, und nach einer Beförderung arbeitet man dort mit denselben
 Konten und Zugängen weiter.
@@ -76,6 +77,7 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 | Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Strix, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails, der Schalter „Experimentelle Funktionen“ samt aufgehobenen Schutzregeln (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
 | Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
+| CNAME-Wege für Zertifikate | Domain, Ziel und der Zugang bei acme-dns ([`dns.md`](dns.md), „Delegation") | nichts |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
 
 **Der Schalter für Experimentelles geht mit der Datei.** In `haproxy.cfg` stehen die
@@ -197,7 +199,7 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
 4. Liegt der Stand schon so vor, wird nichts getauscht und nicht neu geladen.
    Ein neues Passwort lädt HAProxy also nicht neu.
 5. **Danach die Daten** (`data-apply.ts`): Einstellungen, Kanäle, Konten,
-   DNS-Zonen, API-Keys, jeder Teil für sich. Scheitert einer, laufen die
+   DNS-Zonen, CNAME-Wege, API-Keys, jeder Teil für sich. Scheitert einer, laufen die
    übrigen trotzdem, und der Lauf gilt als gescheitert. Die Daten werden auch
    eingesetzt, wenn HAProxy die Dateien abgelehnt hat: ein entferntes Konto
    soll nicht daran hängen, ob eine `haproxy.cfg` dort lädt. Geschrieben wird
