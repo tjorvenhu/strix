@@ -2,6 +2,8 @@
 export const custom: Record<string, string> = {
   'Eigene HAProxy-Zeilen': 'Custom HAProxy lines',
   'Eigene Zeilen': 'Custom lines',
+  'Als eigene Zeile übernommen: {line}': 'Kept as a custom line: {line}',
+  '{rule}: eigene Zeilen an einer Pfad-Regel kennt Strix nicht.': '{rule}: Strix does not support custom lines on a path rule.',
   'An diesem Ziel stehen eigene HAProxy-Zeilen, siehe Erweitert.': 'This target has custom HAProxy lines, see Advanced.',
   'Für alles, wofür es hier kein Feld gibt.': 'For everything there is no field for.',
   'Für alles, wofür es hier kein Feld gibt. Strix lässt jede Zeile vor dem Speichern von HAProxy prüfen und zeigt, was sich an der Konfiguration ändert.':

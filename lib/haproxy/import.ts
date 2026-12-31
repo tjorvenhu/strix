@@ -87,6 +87,7 @@ import {
   type StreamBalance,
 } from './streams';
 import { planChallenge } from './challenge';
+import { customProblems } from './custom-lines';
 import { readForeignCheck, readForeignCompression, readForeignRewrite, type ForeignCheck } from './import-options';
 import { readHealthcheckInput, validateHealthcheck, type HealthcheckOptions } from './healthcheck';
 import type { PathRewrite } from './path-rewrite';
@@ -208,6 +209,8 @@ interface Line {
   no: number;
   /** Zur Anzeige, ohne Kommentar. */
   text: string;
+  /** Dasselbe mit jedem Leerzeichen, wie es dasteht. */
+  raw: string;
   words: string[];
   env: boolean;
   error: string | null;
@@ -310,6 +313,7 @@ function readLines(text: string): Line[] {
     out.push({
       no: index + 1,
       text: displayText(source.replace(/\s+/g, ' ')),
+      raw: displayText(source),
       words: tokens.map((token) => token.text),
       env: tokens.some((token) => token.env),
       error:
@@ -711,9 +715,11 @@ interface ServerRead {
 interface GlobalRead {
   /** `ssl-server-verify none`: ein `ssl` ohne `verify` prüft dann nicht. */
   serverVerifyNone: boolean;
+  /** Was Strix nicht kennt, wird zu eigenen Zeilen (`custom-lines.ts`). Nur für jemanden, der sie anlegen darf. */
+  keepForeign: boolean;
 }
 
-const NO_GLOBAL: GlobalRead = { serverVerifyNone: false };
+const NO_GLOBAL: GlobalRead = { serverVerifyNone: false, keepForeign: false };
 
 /** Ein SNI, der die Domain der Anfrage ist: so, wie Strix ihn schreibt, oder
  *  gleichwertig (ohne Port, kleingeschrieben). */
@@ -939,6 +945,8 @@ interface ProxyRead {
   responseHeaders: HeaderRule[];
   requestHeaders: HeaderRule[];
   tunnel: boolean;
+  /** Was als eigene Zeile mitkommt. */
+  custom: string[];
   redirect: RedirectTarget | null;
   /** Nur in `mode tcp`: der Name der Weiterleitung. */
   description: string;
@@ -1014,6 +1022,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
+    custom: [],
     redirect: null,
     description: '',
     sources: [],
@@ -1031,6 +1040,17 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
       srcAcls.set(line.words[1], combine([...(srcAcls.has(line.words[1]) ? [srcAcls.get(line.words[1])!] : []), classifyAcl(line.words.slice(2))]));
     }
   }
+
+  /** Eine Zeile, für die es kein Feld gibt. Nennt sie eine ACL dieses Abschnitts, stünde sie ohne deren Zeile da. */
+  const foreign = (line: Line, reason: string) => {
+    const usesAcl = line.words.some((word) => srcAcls.has(word.replace(/^!+/, '')));
+    if (!global.keepForeign || tcp || usesAcl || customProblems({ backend: [line.raw], frontend: [] }).length > 0) {
+      problem(line, reason);
+      return;
+    }
+    read.custom.push(line.raw);
+    read.notes.push(t('Als eigene Zeile übernommen: {line}', { line: line.text }));
+  };
 
   for (const line of section.body) {
     const w = line.words;
@@ -1121,7 +1141,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     }
     if (kw === 'timeout' && w[1] === 'tunnel' && !tcp) {
       if (w.length === 3 && durationMs(w[2]) === 3_600_000) read.tunnel = true;
-      else problem(line, t('timeout tunnel {value}: Strix kennt für lange Verbindungen genau eine Stunde.', { value: w[2] ?? '' }));
+      else foreign(line, t('timeout tunnel {value}: Strix kennt für lange Verbindungen genau eine Stunde.', { value: w[2] ?? '' }));
       continue;
     }
     if ((kw === 'http-request' || kw === 'http-response') && w[1] === 'set-header' && !tcp) {
@@ -1130,7 +1150,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
       const rule = value === null ? null : { name: w[2], value };
       const invalid = rule ? validateHeaderRule(rule) : null;
       if (!rule) {
-        problem(
+        foreign(
           line,
           t('„{line}": ein Header mit Ausdruck oder Bedingung lässt sich nur als fester Text übernehmen.', { line: line.text })
         );
@@ -1181,7 +1201,7 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
       problem(line, t('Die Statistikseite von HAProxy übernimmt Strix nicht. Es zeigt eigene Zahlen.'));
       continue;
     }
-    problem(line, t('„{line}" bildet Strix nicht ab.', { line: line.text }));
+    foreign(line, t('„{line}" bildet Strix nicht ab.', { line: line.text }));
   }
   if (read.compression.algo && !read.compression.type) {
     read.notes.push(t('Komprimierung: Strix packt nur Text wie HTML, CSS, JavaScript und JSON, keine Bilder und Archive.'));
@@ -1860,7 +1880,7 @@ function httpEntry(
       notes.push(...read.notes);
       if (read.redirect) {
         if (read.servers.length > 0) problems.push(t('Das Backend leitet weiter und hat zugleich Ziele.'));
-        if (read.balance || read.cookie || read.httpchk || read.tunnel || read.compression.algo || read.rewrite || read.requestHeaders.length || read.responseHeaders.length) {
+        if (read.balance || read.cookie || read.httpchk || read.tunnel || read.custom.length > 0 || read.compression.algo || read.rewrite || read.requestHeaders.length || read.responseHeaders.length) {
           problems.push(t('Das Backend leitet weiter und trägt daneben Einstellungen für Ziele.'));
         }
         service.redirect = read.redirect;
@@ -1881,6 +1901,7 @@ function httpEntry(
         if (check) Object.assign(service, readHealthcheckInput({ ...check }, domains[0]));
         if (read.compression.algo) service.compression = true;
         if (read.rewrite) service.rewrite = read.rewrite;
+        if (read.custom.length > 0) service.custom = { backend: read.custom, frontend: [] };
         service.requestHeaders = read.requestHeaders;
         service.responseHeaders = read.responseHeaders;
         service.tunnel = read.tunnel;
@@ -1903,6 +1924,7 @@ function httpEntry(
     const where = t('Pfad-Regel {paths} (backend {backend})', { paths: path.paths.join(' '), backend: path.backend });
     problems.push(...read.problems.map((p) => `${where}: ${p}`));
     notes.push(...read.notes);
+    if (read.custom.length > 0) problems.push(t('{rule}: eigene Zeilen an einer Pfad-Regel kennt Strix nicht.', { rule: where }));
     if (read.redirect) problems.push(t('{rule}: eine Weiterleitung als Pfad-Regel kennt Strix nicht.', { rule: where }));
     if (read.servers.length === 0) problems.push(t('{rule}: kein Ziel.', { rule: where }));
     if (read.balance) problems.push(t('{rule}: ein Verfahren an einer Pfad-Regel kennt Strix nicht.', { rule: where }));
@@ -2101,13 +2123,13 @@ const SECTION_REASONS: Record<string, string> = {
 
 /**
  * Den Text lesen. Gründe und Hinweise stehen in der Sprache von `translator`,
- * ohne ihn auf Deutsch (so, wie ein Lauf sie speichert).
+ * ohne ihn auf Deutsch (so, wie ein Lauf sie speichert). `keepForeign`: siehe `GlobalRead`.
  */
-export function parseImport(text: string, translator?: Translate): ImportResult {
-  return withTranslator(translator, () => readImport(text));
+export function parseImport(text: string, translator?: Translate, { keepForeign = false } = {}): ImportResult {
+  return withTranslator(translator, () => readImport(text, keepForeign));
 }
 
-function readImport(text: string): ImportResult {
+function readImport(text: string, keepForeign: boolean): ImportResult {
   const skipped: SkippedLine[] = [];
   const sections = readSections(readLines(text), skipped);
   const entries: ImportEntry[] = [];
@@ -2120,6 +2142,7 @@ function readImport(text: string): ImportResult {
     sections.filter((s) => s.kind === 'backend' || s.kind === 'listen').map((s) => s.name ?? '')
   );
   const global: GlobalRead = {
+    keepForeign,
     serverVerifyNone: sections.some(
       (s) =>
         s.kind === 'global' &&

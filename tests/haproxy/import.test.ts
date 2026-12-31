@@ -869,3 +869,29 @@ describe('Healthcheck, Reserve, Umschreibung und Komprimierung', () => {
     expect(found.stream?.servers[1]).toMatchObject({ name: 'b', backup: true });
   });
 });
+
+describe('Was Strix nicht kennt', () => {
+  const CONFIG = (lines: string[]) => `frontend web
+    bind :80
+    use_backend app if { hdr(host) -i app.example.org }
+
+backend app
+${lines.map((line) => `    ${line}`).join('\n')}
+    server a 10.0.0.5:80
+`;
+  const read = (lines: string[], keepForeign: boolean) => parseImport(CONFIG(lines), undefined, { keepForeign }).entries[0];
+  const FOREIGN = ['timeout server 5m', 'http-response set-header X-A "%[src]  b" if { path /x }   # Notiz', 'timeout tunnel 4h', 'http-reuse always'];
+
+  it('wird zu eigenen Zeilen, wenn der Aufrufer sie anlegen darf, und ist sonst ein Hindernis', () => {
+    const kept = read(FOREIGN, true);
+    expect(kept.problems).toEqual([]);
+    expect(kept.service?.custom).toEqual({ backend: ['timeout server 5m', 'http-response set-header X-A "%[src]  b" if { path /x }', 'timeout tunnel 4h', 'http-reuse always'], frontend: [] });
+    expect(kept.notes.filter((note) => note.startsWith('Als eigene Zeile übernommen'))).toHaveLength(4);
+    expect(read(FOREIGN, false).problems).toHaveLength(4);
+  });
+
+  it('bleibt ein Hindernis, wo eine eigene Zeile nicht ginge', () => {
+    for (const line of ['http-request lua.foo', 'use-server a if TRUE', 'http-request set-var(txn.strix_x) int(1)']) expect(read([line], true).problems, line).toHaveLength(1);
+    expect(read(['acl intern src 10.0.0.0/8', 'http-request deny if !intern'], true).problems).toHaveLength(1);
+  });
+});

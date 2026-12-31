@@ -88,7 +88,7 @@ export const POST = onlyOnce(async (request: Request) => {
     // Ohne `busyPorts`: ob auf einem Port etwas lauscht, fragt der Lauf
     // innerhalb des Locks ohnehin noch einmal.
     const assessed = assessImport(
-      parseImport(text, t).entries,
+      parseImport(text, t, { keepForeign: session.access === 'all' }).entries,
       {
         config: probe.raw,
         exposure,

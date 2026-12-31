@@ -3138,6 +3138,11 @@ still darin: TLS und Zertifikat, der Name des Cookies der Sitzungsbindung
 (`STRIXSRV`), eine Reserve ohne Gewicht und Marke, welche Arten komprimiert werden,
 `option forwardfor`. Die Zeilen dafür liest `lib/haproxy/import-options.ts`.
 
+**Was Strix nicht kennt, kommt als eigene Zeile mit** (`timeout server`, `http-reuse`, Header mit Ausdruck oder
+Bedingung), wenn der Benutzer „Alles" darf und `customProblems` nichts dagegen hat. Es steht als Hinweis am
+Eintrag. Nennt die Zeile eine ACL ihres Backends oder steht sie im Backend einer Pfad-Regel, bleibt sie ein
+Hindernis.
+
 **Was erkannt wird:**
 
 - Host-ACLs: `hdr(host)`, `req.hdr(host)` (mit `,lower`, `-i`, `-m str`),
