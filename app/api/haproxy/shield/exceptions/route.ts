@@ -9,7 +9,7 @@ import { patchProxySettings } from '@/lib/haproxy/api-actions';
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { path, ip } = await jsonBody<{ path?: unknown; ip?: unknown }>(request);
     const one = (value: unknown) => (typeof value === 'string' && value.trim() ? [value.trim()] : []);
     const shield = { addFreePaths: one(path), addFreeIps: one(ip) };

@@ -19,7 +19,7 @@ import { setDnsAccess } from '@/lib/setup/store';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ status?: unknown }>(request);
 
     if (body.status !== 'skipped') {

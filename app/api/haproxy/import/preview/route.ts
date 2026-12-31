@@ -30,7 +30,7 @@ import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    await requireSession();
+    await requireSession(request);
 
     // Vor dem Lesen: ein Rumpf, der als JSON schon viel größer ist als jede
     // Konfiguration, wird gar nicht erst entpackt.

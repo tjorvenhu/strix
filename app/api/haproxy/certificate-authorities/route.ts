@@ -17,9 +17,9 @@ import {
  * `/etc/haproxy/strix-ca` ist die Wahrheit. Die Logik samt Protokoll steht in
  * `lib/haproxy/ca-actions.ts`, dieselbe für die interne API und MCP.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { t } = await getT();
     return ok(await listCertificateAuthorities(t));
   } catch (err) {
@@ -35,7 +35,7 @@ export async function GET() {
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { t } = await getT();
     const body = await jsonBody<{ name?: unknown; certificate?: unknown; replace?: unknown }>(request);
     return ok(
@@ -50,7 +50,7 @@ export const POST = onlyOnce(async (request: Request) => {
 export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     return ok(
       await removeCertificateAuthority(new URL(request.url).searchParams.get('name'), {
         userId: session.userId,

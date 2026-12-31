@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     return ok(await createPairingKey({ userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));
   } catch (err) {
     return handleError(err);

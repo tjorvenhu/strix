@@ -52,7 +52,7 @@ async function resolutionOf(domain: string, exposure: Exposure): Promise<DomainM
 
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const url = new URL(request.url);
     const domains = (url.searchParams.get('domains') ?? '')
       .split(',')

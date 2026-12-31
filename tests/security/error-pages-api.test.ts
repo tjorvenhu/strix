@@ -23,7 +23,7 @@ describe('die Reihenfolge der Prüfungen', () => {
   });
 
   it.each(CASES)('$file $method prüft die Sitzung', ({ body }) => {
-    expect(body).toContain('await requireSession()');
+    expect(body).toContain('await requireSession(request)');
   });
 
   it.each(CASES.filter((handler) => handler.method !== 'GET'))(
@@ -32,7 +32,7 @@ describe('die Reihenfolge der Prüfungen', () => {
       const csrf = body.indexOf('await requireCsrf(request)');
       expect(csrf).toBeGreaterThan(-1);
       for (const marker of [
-        'await requireSession()',
+        'await requireSession(request)',
         'await jsonBody',
         'await getProxyServer',
         'await savePageDesign',

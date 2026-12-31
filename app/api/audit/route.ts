@@ -9,7 +9,7 @@ import { readAuditLog, readAuditQuery } from '@/lib/audit-log/read';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const query = readAuditQuery(Object.fromEntries(new URL(request.url).searchParams));
     return ok(await readAuditLog(query));
   } catch (err) {

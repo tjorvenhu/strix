@@ -13,7 +13,7 @@ import { msg } from '@/lib/i18n';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const rl = rateLimit(`2fa-setup:${session.userId}`, 5, 15 * 60 * 1000);
     if (!rl.success) throw new ApiError(msg('Zu viele Versuche. Bitte warten Sie 15 Minuten.'), 429);

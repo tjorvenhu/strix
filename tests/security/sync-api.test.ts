@@ -44,13 +44,13 @@ describe('die Routen der Oberfläche', () => {
   });
 
   it.each(CASES)('$file $method verlangt eine Sitzung', ({ body }) => {
-    expect(body).toContain('await requireSession()');
+    expect(body).toContain('await requireSession(request)');
     expect(body).toContain('handleError(err)');
   });
 
   it.each(CASES.filter((c) => c.method !== 'GET'))('$file $method prüft zuerst den CSRF-Token', ({ body }) => {
     const csrf = body.indexOf('await requireCsrf(request)');
-    const session = body.indexOf('await requireSession()');
+    const session = body.indexOf('await requireSession(request)');
     expect(csrf, 'requireCsrf(request) fehlt').toBeGreaterThan(-1);
     expect(csrf).toBeLessThan(session);
     for (const marker of ['await jsonBody', 'await params', 'changeSyncRole(', 'createPairingKey(', 'addSyncPeer(', 'removeSyncPeer(', 'startSyncRun(']) {

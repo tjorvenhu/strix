@@ -9,7 +9,7 @@ import { msg } from '@/lib/i18n';
 export async function DELETE(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const { password } = await jsonBody<{ password?: unknown }>(request);
     await requireOwnPassword(session, password);

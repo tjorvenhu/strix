@@ -7,7 +7,7 @@ import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { readAccessLevel } from '@/lib/service-auth';
 import { normaliseAllowedIps, serialiseAllowedIps } from '@/lib/ip-allow';
-import { ACCESS_LABELS, accessOf } from '@/lib/service-access';
+import { ACCESS_LABELS, accessOf } from '@/lib/access';
 import type { ServiceToken } from '@/lib/types';
 import { assertDataWritable } from '@/lib/sync/role';
 
@@ -31,7 +31,7 @@ async function findToken(id: string): Promise<ServiceToken> {
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
 
     const token = await findToken(id);
@@ -78,7 +78,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
 
     const token = await findToken(id);

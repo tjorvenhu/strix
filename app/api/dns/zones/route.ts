@@ -12,9 +12,9 @@ import { isDnsProviderId, normalizeDomain, validateZoneName } from '@/lib/dns/zo
  * Die angebundenen Domains, und ob ihr Zugang gerade funktioniert. Die Prüfung
  * je Zone steht in `lib/dns/zone-check.ts`, der MCP-Server ruft sie auch.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await checkZones(await getLocale()));
   } catch (err) {
     return handleError(err);
@@ -42,7 +42,7 @@ interface CreateBody {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<CreateBody>(request);
 
     const name = normalizeDomain(String(body.name ?? ''));

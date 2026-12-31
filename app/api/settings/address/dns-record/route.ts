@@ -17,7 +17,7 @@ import { zoneForDomain } from '@/lib/dns/store';
 export async function PUT(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ domain?: unknown; address?: unknown }>(request);
 
     if ((await getSettings()).exposure !== 'public') {

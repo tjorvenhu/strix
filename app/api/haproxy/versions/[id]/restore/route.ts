@@ -13,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 export const POST = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     return ok(await startConfigRestore(id, { userId: session.userId, email: session.email, ip: getClientIP(request) }));
   } catch (err) {

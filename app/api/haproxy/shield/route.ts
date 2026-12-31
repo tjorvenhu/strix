@@ -6,9 +6,9 @@ import { patchProxySettings } from '@/lib/haproxy/api-actions';
 import { readShield } from '@/lib/haproxy/shield-actions';
 
 /** Die Schutzregeln, wie sie in `haproxy.cfg` stehen, dazu wer gerade gesperrt ist. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await readShield());
   } catch (err) {
     return handleError(err);
@@ -19,7 +19,7 @@ export async function GET() {
 export const PATCH = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ shield?: unknown }>(request);
     return ok(
       await patchProxySettings(

@@ -24,7 +24,7 @@ import { readCertificateSettings, saveCertificateSettings } from '@/lib/certific
 export async function PUT(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     await assertSetupOpen();
     const input = readCertificateSettings(await jsonBody(request));
 

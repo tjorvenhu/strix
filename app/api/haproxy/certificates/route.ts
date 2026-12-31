@@ -100,9 +100,9 @@ function usersByFile(
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { t } = await getT();
     const { certificateSource, publicUrl } = await getSettings();
     const server = localServer();
@@ -159,7 +159,7 @@ export async function GET() {
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ certificate?: unknown; privateKey?: unknown; replace?: unknown }>(request);
 
     const replace = typeof body.replace === 'string' && body.replace ? body.replace : null;
@@ -213,7 +213,7 @@ export const POST = onlyOnce(async (request: Request) => {
 export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const params = new URL(request.url).searchParams;
     return ok(
       await removeCertificate(

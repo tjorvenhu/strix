@@ -17,7 +17,7 @@ import { assertDataWritable } from '@/lib/sync/role';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireVerifiedSession();
+    const session = await requireVerifiedSession(request);
     await assertDataWritable('accounts');
 
     const rl = rateLimit(`passkey-register:${session.userId}`, 10, 15 * 60 * 1000);

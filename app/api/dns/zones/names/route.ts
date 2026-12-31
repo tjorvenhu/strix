@@ -9,9 +9,9 @@ import { providerOf } from '@/lib/dns/zones';
  * prüft dabei jeden Zugang beim Anbieter, und das dauert länger, als ein Feld
  * auf seine Vorschläge warten soll.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const zones = await listZoneRows();
     return ok({ zones: zones.map((zone) => ({ name: zone.name, provider: providerOf(zone) })) });
   } catch (err) {

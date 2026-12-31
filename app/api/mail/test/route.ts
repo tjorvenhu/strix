@@ -10,7 +10,7 @@ import { sendTestMailAs } from '@/lib/settings-actions';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody(request);
     return ok(
       await sendTestMailAs(

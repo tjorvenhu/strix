@@ -41,13 +41,13 @@ describe('die Routen des Protokolls', () => {
   });
 
   it.each(CASES)('$file $method verlangt eine Sitzung', ({ body }) => {
-    expect(body).toContain('await requireSession()');
+    expect(body).toContain('await requireSession(request)');
     expect(body).not.toContain('requireServiceToken');
   });
 
   it.each(WRITING)('$file $method prüft CSRF und Sitzung, bevor es den Rumpf liest', ({ body }) => {
     const csrf = body.indexOf('await requireCsrf(request)');
-    const session = body.indexOf('await requireSession()');
+    const session = body.indexOf('await requireSession(request)');
     const read = body.indexOf('await jsonBody');
     expect(csrf).toBeGreaterThan(-1);
     expect(csrf).toBeLessThan(session);

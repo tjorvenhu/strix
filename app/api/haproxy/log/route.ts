@@ -9,7 +9,7 @@ import { logQuery, readHaproxyLog } from '@/lib/haproxy/log-read';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await readHaproxyLog(logQuery(request)));
   } catch (err) {
     return handleError(err);

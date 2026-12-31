@@ -20,7 +20,7 @@ async function change(request: Request, action: 'scope-add' | 'scope-remove', ac
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     return await change(request, 'scope-add', { userId: session.userId, email: session.email, ip: getClientIP(request) });
   } catch (err) {
     return handleError(err);
@@ -30,7 +30,7 @@ export const POST = onlyOnce(async (request: Request) => {
 export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     return await change(request, 'scope-remove', { userId: session.userId, email: session.email, ip: getClientIP(request) });
   } catch (err) {
     return handleError(err);

@@ -7,9 +7,9 @@ export const dynamic = 'force-dynamic';
 
 export type { BackupOverview, BackupRunForClient } from '@/lib/backup/actions';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await backupOverview());
   } catch (err) {
     return handleError(err);
@@ -19,7 +19,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody(request);
     return ok(
       await changeBackupSettings(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) })
@@ -32,7 +32,7 @@ export async function PATCH(request: Request) {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     return ok(await startBackupRun({ userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));
   } catch (err) {
     return handleError(err);

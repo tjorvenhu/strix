@@ -28,7 +28,7 @@ interface AcknowledgeInput {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const input = await jsonBody<AcknowledgeInput>(request);
 
     const ids = Array.isArray(input.ids)

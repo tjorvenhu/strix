@@ -37,7 +37,7 @@ describe('die Routen des Imports', () => {
 
   it.each(CASES)('$file $method prüft CSRF, dann die Sitzung, vor allem anderen', ({ body }) => {
     const csrf = body.indexOf('await requireCsrf(request)');
-    const session = body.indexOf('await requireSession()');
+    const session = body.indexOf('await requireSession(request)');
     expect(csrf, 'requireCsrf(request) nicht gefunden').toBeGreaterThan(-1);
     expect(session, 'requireSession() nicht gefunden').toBeGreaterThan(csrf);
     for (const marker of ['await jsonBody', 'await probeProxy', 'await getProxyServer', 'parseImport(', 'await startHaproxyRun']) {

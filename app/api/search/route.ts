@@ -31,7 +31,7 @@ function scopeOf(scopes: HaproxyScopeInfo[], name: string | null): HaproxyScopeI
 
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
 
     const query = (new URL(request.url).searchParams.get('q') ?? '').trim().slice(0, 100);
     if (query.length < SEARCH_MIN_LENGTH) return ok({ groups: [] });

@@ -13,7 +13,7 @@ import {
   tokenPrefix,
 } from '@/lib/service-auth';
 import { normaliseAllowedIps, parseAllowedIps, serialiseAllowedIps } from '@/lib/ip-allow';
-import { ACCESS_LABELS, accessOf } from '@/lib/service-access';
+import { ACCESS_LABELS, accessOf } from '@/lib/access';
 import type { ServiceToken } from '@/lib/types';
 import { assertDataWritable } from '@/lib/sync/role';
 
@@ -24,9 +24,9 @@ import { assertDataWritable } from '@/lib/sync/role';
  * und Nutzungsspuren. Ein Hash in der Antwort wäre kein unmittelbares Leck,
  * aber er gehört auf keinen Bildschirm und in kein Browser-Log.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const tokens = await listAll<ServiceToken>(COLLECTIONS.SERVICE_TOKENS);
 
     const safe = tokens.map((t) => ({
@@ -54,7 +54,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     await assertDataWritable('tokens');
     const { name, description, allowedIps, access, ownPassword } = await jsonBody<{
       name?: string;

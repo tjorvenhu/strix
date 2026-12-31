@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const declared = Number(request.headers.get('content-length') ?? '');
     if (Number.isFinite(declared) && declared > RESTORE_MAX_BYTES) {

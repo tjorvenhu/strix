@@ -10,7 +10,7 @@ import { startComponentUpdate } from '@/lib/updates/actions';
 export async function POST(request: Request, { params }: { params: Promise<{ component: string }> }) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { component } = await params;
     return ok(
       await startComponentUpdate(component, {

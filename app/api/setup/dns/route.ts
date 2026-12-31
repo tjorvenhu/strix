@@ -35,7 +35,7 @@ import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store
 export async function PUT(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     await assertSetupOpen();
     const body = await jsonBody<{
       hook?: unknown;

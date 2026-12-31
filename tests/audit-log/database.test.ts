@@ -280,7 +280,7 @@ suite('Protokoll gegen Postgres', () => {
         })
       );
       expect(saved.status).toBe(200);
-      const text = JSON.stringify(await saved.json()) + JSON.stringify(await (await GET()).json());
+      const text = JSON.stringify(await saved.json()) + JSON.stringify(await (await GET(new Request('http://strix/x'))).json());
       expect(text).not.toContain('streng-geheim');
       expect(text).toContain('"headerValueSet":true');
 
@@ -407,7 +407,7 @@ suite('Protokoll gegen Postgres', () => {
           10_000,
           'die Störung im Zustand'
         );
-        const failing = (await (await GET()).json()).data.forwarding.find((entry: { destination: string }) => entry.destination === 'syslog');
+        const failing = (await (await GET(new Request('http://strix/x'))).json()).data.forwarding.find((entry: { destination: string }) => entry.destination === 'syslog');
         expect(failing.lastError).toContain(`127.0.0.1:${port}`);
         expect(failing.backlog).toBeGreaterThanOrEqual(2);
 
@@ -416,7 +416,7 @@ suite('Protokoll gegen Postgres', () => {
         await waitFor(() => siem.lines().length >= 2, 30_000, 'die nachgelieferten Nachrichten');
         expect(siem.payloads().slice(0, 2).map((payload) => payload.details)).toEqual(['während des Ausfalls 1', 'während des Ausfalls 2']);
         await waitFor(async () => (await forward.readForwardState('syslog')).failingSince === null, 5000, 'das Ende der Störung');
-        const healthy = (await (await GET()).json()).data.forwarding.find((entry: { destination: string }) => entry.destination === 'syslog');
+        const healthy = (await (await GET(new Request('http://strix/x'))).json()).data.forwarding.find((entry: { destination: string }) => entry.destination === 'syslog');
         expect(healthy).toMatchObject({ enabled: true, backlog: 0, lastError: null });
 
         await siem.close();

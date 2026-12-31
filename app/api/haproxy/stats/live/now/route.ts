@@ -15,7 +15,7 @@ import { secondStats } from '@/lib/haproxy/stats-seconds';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
 
     const scope = new URL(request.url).searchParams.get('scope')?.trim() || undefined;
     const now = Date.now();

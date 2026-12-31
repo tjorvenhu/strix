@@ -16,7 +16,7 @@ import { startSetupExecution } from '@/lib/setup/run';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const ip = getClientIP(request);
     await startSetupExecution({ userId: session.userId, email: session.email, ip });

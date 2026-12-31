@@ -25,7 +25,7 @@ async function surfaceId(): Promise<string | null> {
 
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const params = new URL(request.url).searchParams;
     const domain = params.get('domain');
     if (domain !== null) return ok(await checkAddressMove(domain));
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ domain?: unknown; confirmed?: unknown }>(request);
 
     const ip = getClientIP(request);

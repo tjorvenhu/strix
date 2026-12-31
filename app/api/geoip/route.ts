@@ -31,9 +31,9 @@ import { followGeoipChange } from '@/lib/geoip/follow';
  * nicht wissen kann: ob aus der Datei überhaupt Bereiche geworden sind.
  */
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await geoipOverview());
   } catch (err) {
     return handleError(err);
@@ -44,7 +44,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     // Der Stand kommt aus dem Dateinamen, den das Formular gelesen hat. Geprüft
     // wird er beim Import.
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody(request);
     return ok(
       await changeGeoipAutoRefresh(body.autoRefresh, {
@@ -108,7 +108,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     await clearGeoipTable();
     followGeoipChange();

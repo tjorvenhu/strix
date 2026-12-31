@@ -95,7 +95,7 @@ describe('Routen, die HAProxy neu laden können', () => {
   it.each(cases)('$file $method prüft CSRF, dann die Sitzung', ({ body }) => {
     const csrf = body.indexOf('await requireCsrf(request)');
     expect(csrf).toBeGreaterThan(-1);
-    expect(body.indexOf('await requireSession()')).toBeGreaterThan(csrf);
+    expect(body.indexOf('await requireSession(request)')).toBeGreaterThan(csrf);
   });
 
   it.each(cases.filter(({ file }) => !HARMLESS.some((name) => file === `${root}/${name}/route.ts`)))(

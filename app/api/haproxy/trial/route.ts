@@ -9,9 +9,9 @@ import { startHaproxyRun } from '@/lib/haproxy/runner';
 export const dynamic = 'force-dynamic';
 
 /** Ob HAProxy zur Probe auf anderen Ports lauscht (`lib/haproxy/trial-ports.ts`). */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await readTrialState(localServer()));
   } catch (err) {
     return handleError(err);
@@ -22,7 +22,7 @@ export async function GET() {
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const server = localServer();
     await precheckTrialEnd(server);
     const run = await startHaproxyRun({

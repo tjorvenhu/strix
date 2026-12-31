@@ -18,9 +18,9 @@ async function running(name: string): Promise<boolean | null> {
  * Fassung. Fragt keine Registry, nur den Stand der letzten Prüfung und die Engine
  * auf dieser Maschine.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const [updates, proxy] = await Promise.all([
       pendingUpdateCount(),
       running(haproxyContainerName()),

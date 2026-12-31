@@ -2,9 +2,9 @@ import { requireCsrf, requireSession } from '@/lib/session';
 import { ok, handleError } from '@/lib/api';
 import { checkUpdatesNow, updatesOverview } from '@/lib/updates/actions';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await updatesOverview());
   } catch (err) {
     return handleError(err);
@@ -15,7 +15,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    await requireSession();
+    await requireSession(request);
     return ok(await checkUpdatesNow());
   } catch (err) {
     return handleError(err);

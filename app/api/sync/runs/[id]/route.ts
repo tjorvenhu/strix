@@ -8,9 +8,9 @@ type Params = { params: Promise<{ id: string }> };
 export const dynamic = 'force-dynamic';
 
 /** Ein Lauf des Abgleichs für das Fenster der Läufe (`components/runs/RunOverlay.tsx`). */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { id } = await params;
     const { t } = await getT();
     return ok(await getSyncRun(id, t));

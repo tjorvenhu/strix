@@ -11,9 +11,9 @@ type Params = { params: Promise<{ id: string }> };
 export const dynamic = 'force-dynamic';
 
 /** Ein Sicherungslauf für das Fenster der Läufe (`components/runs/RunOverlay.tsx`). */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { id } = await params;
     const run = await findDocument<BackupRun>(BACKUP_RUNS, id);
     if (!run) throw new ApiError(msg('Diesen Lauf gibt es nicht.'), 404);

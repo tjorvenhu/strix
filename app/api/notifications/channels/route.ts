@@ -4,9 +4,9 @@ import { getClientIP } from '@/lib/audit';
 import { channelViews, createChannel } from '@/lib/notifications/channels';
 
 /** Die Kanäle neben der Mail, mit ihrem letzten Zustand. Vom Zugang nur, ob er lesbar ist. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await channelViews());
   } catch (err) {
     return handleError(err);
@@ -20,7 +20,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody(request);
     return ok(await createChannel(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));
   } catch (err) {

@@ -11,7 +11,7 @@ import { readTrafficOverview } from '@/lib/haproxy/traffic';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const backend = new URL(request.url).searchParams.get('scope')?.trim() || undefined;
     const fresh = request.headers.get('cache-control')?.includes('no-cache') ?? false;
     return ok(await readTrafficOverview({ backend, fresh }));

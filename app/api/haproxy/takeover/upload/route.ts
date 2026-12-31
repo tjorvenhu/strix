@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const name = new URL(request.url).searchParams.get('name');
     await stageTakeover(request.body, name, { userId: session.userId, email: session.email, ip: getClientIP(request) });
     const { t } = await getT();

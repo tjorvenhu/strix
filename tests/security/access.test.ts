@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { ACCESS_LEVELS, accessOf, allows, needOf, ROUTES, type AccessLevel, type HttpMethod } from '@/lib/service-access';
+import { ACCESS_LEVELS, accessOf, allows, needOf, ROUTES, type AccessLevel, type HttpMethod } from '@/lib/access';
 import { handlers } from '../helpers/route-handlers';
 
 /**
@@ -40,7 +40,7 @@ describe('jede Route sagt, welches Recht sie verlangt', () => {
   it.each(routes)('$route', ({ route, methods }) => {
     // Der MCP-Endpunkt lehnt GET und DELETE selbst ab, ohne Anmeldung.
     const wanted = route === '/api/mcp' ? ['POST'] : methods;
-    expect(Object.keys(ROUTES[route] ?? {}).sort(), 'in ROUTES eintragen (lib/service-access.ts)').toEqual([...wanted].sort());
+    expect(Object.keys(ROUTES[route] ?? {}).sort(), 'in ROUTES eintragen (lib/access.ts)').toEqual([...wanted].sort());
     for (const method of wanted as HttpMethod[]) {
       if (route !== '/api/mcp') expect(ROUTES[route][method]!.write, method).toBe(method !== 'GET');
       expect(needOf(method, route.replace(/\[\w+\]/g, 'x1'))).toEqual(ROUTES[route][method]);

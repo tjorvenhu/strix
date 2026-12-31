@@ -15,7 +15,7 @@ import { readStatsOverview, statsQuery } from '@/lib/haproxy/stats-overview';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
 
     return ok(await readStatsOverview(statsQuery(request)));
   } catch (err) {

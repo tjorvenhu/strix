@@ -22,9 +22,9 @@ import { readErrorPageRows, redeployErrorPages } from '@/lib/haproxy/maintenance
  * `lib/haproxy/maintenance-actions.ts`, die interne API ruft dieselbe.
  */
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { t, locale } = await getT();
     return ok(await readErrorPageRows(t, locale));
   } catch (err) {
@@ -36,7 +36,7 @@ export async function GET() {
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ serverId?: string }>(request);
     return ok(
       await redeployErrorPages(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) ?? undefined })

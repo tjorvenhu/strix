@@ -22,7 +22,7 @@ interface Params {
 export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };
     const { runId } = await updateStreamRun(id, await jsonBody(request), actor, true);
@@ -42,7 +42,7 @@ export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
 export const DELETE = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     const body = await jsonBody<{ serverId?: string }>(request).catch(
       () => ({}) as { serverId?: string }

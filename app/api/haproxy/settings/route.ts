@@ -52,7 +52,7 @@ async function protectionContext(request: Request): Promise<ProtectionContext> {
 
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { t } = await getT();
     const server = localServer();
     const base = { $id: server.$id, name: server.name, host: server.host };
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
 export const PATCH = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };
     const { runId } = await patchProxySettings(await jsonBody(request), actor);
     return ok({ runId });

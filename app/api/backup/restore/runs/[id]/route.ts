@@ -12,9 +12,9 @@ export const dynamic = 'force-dynamic';
  * Nach dem Neustart steht der Lauf in der zurückgespielten Datenbank, unter
  * derselben Kennung.
  */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { id } = await params;
     const run = await restoreRunView(id);
     if (!run) throw new ApiError(msg('Diesen Lauf gibt es nicht.'), 404);

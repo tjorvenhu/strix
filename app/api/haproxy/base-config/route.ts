@@ -16,9 +16,9 @@ import { applyBaseConfig, changeBaseSettings, readBaseConfigRows } from '@/lib/h
  * in `lib/haproxy/maintenance-actions.ts`, die interne API ruft dieselbe.
  */
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { t, locale } = await getT();
     return ok(await readBaseConfigRows(t, locale));
   } catch (err) {
@@ -30,7 +30,7 @@ export async function GET() {
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ serverId?: string; ids?: unknown }>(request);
     return ok(
       await applyBaseConfig(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) ?? undefined })
@@ -44,7 +44,7 @@ export const POST = onlyOnce(async (request: Request) => {
 export const PATCH = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ serverId?: string; values?: unknown }>(request);
     return ok(
       await changeBaseSettings(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) ?? undefined })

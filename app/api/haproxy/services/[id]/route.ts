@@ -39,7 +39,7 @@ interface DeleteBody {
 export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     const ip = getClientIP(request);
     const { runId } = await updateServiceRun(
@@ -66,7 +66,7 @@ export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
 export const DELETE = onlyOnce(async (request: Request, { params }: Params) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     const body = await jsonBody<DeleteBody>(request).catch(() => ({}) as DeleteBody);
     const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };

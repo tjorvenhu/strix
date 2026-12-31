@@ -13,7 +13,7 @@ import { readLiveStats } from '@/lib/haproxy/stats-overview';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
 
     const url = new URL(request.url);
     return ok(await readLiveStats({ scope: url.searchParams.get('scope')?.trim() || undefined }));

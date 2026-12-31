@@ -23,7 +23,7 @@ export const dynamic = 'force-dynamic';
 export async function PUT(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const { passphrase, password } = await jsonBody<{ passphrase?: unknown; password?: unknown }>(request);
     await requireOwnPassword(session, password);

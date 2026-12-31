@@ -4,9 +4,9 @@ import { getClientIP } from '@/lib/audit';
 import { auditOverview, changeAuditSettings, readAuditSettingsInput } from '@/lib/audit-log/actions';
 
 /** Aufbewahrung, Weiterleitung und ihr Zustand (letzte Zustellung, Rückstand, Fehler). */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await auditOverview());
   } catch (err) {
     return handleError(err);
@@ -21,7 +21,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const input = readAuditSettingsInput(await jsonBody(request));
     return ok(
       await changeAuditSettings(input, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) })

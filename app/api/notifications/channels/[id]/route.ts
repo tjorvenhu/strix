@@ -14,7 +14,7 @@ interface Params {
 export async function PATCH(request: Request, { params }: Params) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     const body = await jsonBody(request);
     return ok(await changeChannel(id, body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));
@@ -26,7 +26,7 @@ export async function PATCH(request: Request, { params }: Params) {
 export async function DELETE(request: Request, { params }: Params) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     return ok(await removeChannel(id, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));
   } catch (err) {

@@ -92,7 +92,7 @@ suite('getSession in einer Anfrage', () => {
     const spy = vi.spyOn((await config.auth()).api, 'getSession');
     const { csrfToken } = await session.getSession();
     await session.requireCsrf(new Request('http://strix.test/', { headers: { 'x-csrf-token': csrfToken } }));
-    expect((await session.requireSession()).userId).toBe(anna);
+    expect((await session.requireSession(new Request('http://strix/x'))).userId).toBe(anna);
     expect(session.csrfFor(await session.currentSessionToken())).toBe(csrfToken);
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
@@ -125,9 +125,9 @@ suite('getSession in einer Anfrage', () => {
     expect((await session.getSession()).twoFactorVerified).toBe(true);
     await twoFactor.enable2FA((await twoFactor.get2FAConfig(anna))!);
     expect((await session.getSession()).twoFactorVerified).toBe(false);
-    await expect(session.requireSession()).rejects.toThrow('2FA');
+    await expect(session.requireSession(new Request('http://strix/x'))).rejects.toThrow('2FA');
     await twoFactor.set2FACookie(anna, await session.currentSessionToken());
-    expect((await session.requireSession()).userId).toBe(anna);
+    expect((await session.requireSession(new Request('http://strix/x'))).userId).toBe(anna);
     await twoFactor.clear2FACookie();
     expect((await session.getSession()).twoFactorVerified).toBe(false);
     await twoFactor.remove2FA(anna);

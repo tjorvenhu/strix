@@ -8,7 +8,7 @@
  * ── Was hier fehlt, ist zu ──
  *
  * Eine Route, die nicht in `ROUTES` steht, verlangt „Alles“, auch zum Lesen. Eine neue ist damit
- * nie aus Versehen für einen eingeschränkten Key offen, und `tests/security/service-access.test.ts`
+ * nie aus Versehen für einen eingeschränkten Key offen, und `tests/security/access.test.ts`
  * verlangt für jede eine Zeile. Durchgesetzt wird es an einer Stelle: `requireServiceToken`.
  * Die Werkzeuge des MCP-Servers nennen ihren Bereich selbst (`area` in `lib/mcp/tools.ts`), auch
  * dort heißt keine Angabe „Alles“.

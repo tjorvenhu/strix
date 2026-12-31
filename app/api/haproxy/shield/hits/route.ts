@@ -8,7 +8,7 @@ import { releaseShieldHits } from '@/lib/haproxy/shield-actions';
 export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ address?: string }>(request);
     await releaseShieldHits(body.address ?? null, {
       userId: session.userId,

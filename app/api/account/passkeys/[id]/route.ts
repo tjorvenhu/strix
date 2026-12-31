@@ -28,7 +28,7 @@ async function loadOwnPasskey(passkeys: PasskeyApi, requestHeaders: Headers, id:
 export async function PATCH(request: Request, { params }: Params) {
   try {
     await requireCsrf(request);
-    const session = await requireVerifiedSession();
+    const session = await requireVerifiedSession(request);
     await assertDataWritable('accounts');
     const passkeys = await requirePasskeys();
     const { id } = await params;
@@ -60,7 +60,7 @@ export async function PATCH(request: Request, { params }: Params) {
 export async function DELETE(request: Request, { params }: Params) {
   try {
     await requireCsrf(request);
-    const session = await requireVerifiedSession();
+    const session = await requireVerifiedSession(request);
     await assertDataWritable('accounts');
     const passkeys = await requirePasskeys();
     const { id } = await params;

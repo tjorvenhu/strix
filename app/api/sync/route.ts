@@ -8,9 +8,9 @@ export const dynamic = 'force-dynamic';
 export type { SyncOverview, SyncPeerView, SyncRunView } from '@/lib/sync/actions';
 
 /** Der Abgleich, wie ihn die Seite „Abgleich" zeigt: Rolle, Gegenstellen, Läufe. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await syncOverview());
   } catch (err) {
     return handleError(err);
@@ -21,7 +21,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody(request);
     return ok(await changeSyncRole(body, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));
   } catch (err) {
@@ -33,7 +33,7 @@ export async function PATCH(request: Request) {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     return ok(await startSyncRun({ userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));
   } catch (err) {
     return handleError(err);

@@ -13,7 +13,7 @@ import { readTrafficDetail } from '@/lib/haproxy/traffic';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const filter = parseTrafficFilter(new URL(request.url).searchParams);
     if (!filter) throw new ApiError(msg('Diesen Filter gibt es nicht.'));
     return ok(await readTrafficDetail(filter));

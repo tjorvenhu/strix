@@ -6,7 +6,7 @@ import { originOf, readOrigins } from '@/lib/haproxy/origins-read';
 /** Woher die Besucher der letzten 24 Stunden kamen, und woher der, der fragt. */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const [view, you] = await Promise.all([readOrigins(), originOf(getClientIP(request))]);
     return ok({ ...view, you });
   } catch (err) {

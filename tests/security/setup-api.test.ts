@@ -37,7 +37,7 @@ describe('jede Route der Einrichtung verlangt eine Anmeldung', () => {
   );
 
   it.each(cases)('$file $method prüft die Sitzung', ({ body }) => {
-    expect(body).toContain('await requireSession()');
+    expect(body).toContain('await requireSession(request)');
   });
 
   it.each(cases.filter((handler) => handler.method !== 'GET'))(
@@ -45,7 +45,7 @@ describe('jede Route der Einrichtung verlangt eine Anmeldung', () => {
     ({ body }) => {
       const csrf = body.indexOf('await requireCsrf(request)');
       expect(csrf, 'requireCsrf(request) nicht gefunden').toBeGreaterThan(-1);
-      for (const marker of ['await requireSession()', 'await jsonBody', 'await getSetupState', 'await updateSettings']) {
+      for (const marker of ['await requireSession(request)', 'await jsonBody', 'await getSetupState', 'await updateSettings']) {
         const at = body.indexOf(marker);
         if (at > -1) expect(csrf, `${marker} steht vor der CSRF-Prüfung`).toBeLessThan(at);
       }

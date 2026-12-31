@@ -23,7 +23,7 @@ import { useT } from '@/lib/i18n/react';
 import { useCopy } from '@/ui/tool/useCopy';
 import { Overlay } from '@/ui/tool/Overlay';
 import Select from '@/components/Select';
-import { ACCESS_HINTS, ACCESS_LABELS, ACCESS_LEVELS, type AccessLevel } from '@/lib/service-access';
+import { ACCESS_HINTS, ACCESS_LABELS, ACCESS_LEVELS, type AccessLevel } from '@/lib/access';
 
 /**
  * Der Zugang zur Reverse-Proxy-API an einer Stelle: wohin, womit, von wo — und
@@ -31,7 +31,7 @@ import { ACCESS_HINTS, ACCESS_LABELS, ACCESS_LEVELS, type AccessLevel } from '@/
  * Schlüssel, ein anderer Endpunkt.
  *
  * Die Schlüssel liegen in `service_tokens` und werden nur hier verwaltet. Was
- * einer darf, sagt sein Recht (`lib/service-access.ts`), für API und MCP gleich.
+ * einer darf, sagt sein Recht (`lib/access.ts`), für API und MCP gleich.
  */
 
 interface TokenRow {

@@ -8,9 +8,9 @@ import { discardStagedTakeover, startTakeover, takeoverOverview } from '@/lib/ta
 export const dynamic = 'force-dynamic';
 
 /** Die Vorschau zum bereitliegenden Archiv, gemessen an dem, was jetzt hier steht. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { t } = await getT();
     return ok(await takeoverOverview(t));
   } catch (err) {
@@ -22,7 +22,7 @@ export async function GET() {
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ id?: unknown; fingerprint?: unknown; trial?: unknown }>(request);
     return ok(await startTakeover(body, { userId: session.userId, email: session.email, ip: getClientIP(request) }));
   } catch (err) {
@@ -33,7 +33,7 @@ export const POST = onlyOnce(async (request: Request) => {
 export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    await requireSession();
+    await requireSession(request);
     discardStagedTakeover();
     return ok();
   } catch (err) {

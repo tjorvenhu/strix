@@ -11,9 +11,9 @@ import { discardStaged, restoreOverview } from '@/lib/backup/restore';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await restoreOverview());
   } catch (err) {
     return handleError(err);
@@ -24,7 +24,7 @@ export async function GET() {
 export async function DELETE(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     if (discardStaged()) {
       await logAudit({
         userId: session.userId,

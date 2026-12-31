@@ -109,9 +109,9 @@ function describeChanges(before: Branding, after: Branding): string[] {
   return changes;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(view(await loadBranding()));
   } catch (err) {
     return handleError(err);
@@ -121,7 +121,7 @@ export async function GET() {
 export const PATCH = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const locale = await getLocale();
 
     if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {

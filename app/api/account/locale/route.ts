@@ -14,7 +14,7 @@ import { setLocaleCookie } from '@/lib/i18n/server';
 export async function PUT(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const { locale } = await jsonBody<{ locale?: unknown }>(request);
     if (!isLocale(locale)) throw new ApiError(msg('Diese Sprache gibt es nicht.'));

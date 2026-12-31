@@ -28,7 +28,7 @@ import { findDnsProvider } from '@/lib/haproxy/dns-credentials';
 export const PUT = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{
       serverId?: string;
       hook?: string;
@@ -85,7 +85,7 @@ export const PUT = onlyOnce(async (request: Request) => {
 export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ serverId?: string; hook?: string }>(request);
 
     const server = await getServer(body.serverId || LOCAL_SERVER_ID);

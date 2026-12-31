@@ -132,9 +132,9 @@ async function audit(
   });
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     // Die Darstellung kommt mit: die Vorschau rechnet im Browser dieselben Seiten.
     const design = await loadPageDesign();
     return ok({ design, brand: activeBrand() });
@@ -146,7 +146,7 @@ export async function GET() {
 export const PUT = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const locale = await getLocale();
 
     if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
@@ -173,7 +173,7 @@ export const PUT = onlyOnce(async (request: Request) => {
 export const DELETE = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const server = await getServer(LOCAL_SERVER_ID);
     const result = await deliver(server, await savePageDesign(defaultPageDesign()), await getLocale());

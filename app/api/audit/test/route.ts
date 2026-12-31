@@ -10,7 +10,7 @@ import { sendForwardTest } from '@/lib/audit-log/actions';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody(request);
     return ok(
       await sendForwardTest(body.destination, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) })

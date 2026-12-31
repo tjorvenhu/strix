@@ -8,9 +8,9 @@ import { findError } from '@/lib/error-log';
  * Meldung (`lib/error-log.ts`). Nur mit Sitzung: der Text kann Pfade und
  * Ausgaben von Kommandos enthalten.
  */
-export async function GET(_request: Request, context: { params: Promise<{ code: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ code: string }> }) {
   try {
-    await requireSession();
+    await requireSession(request);
     const { code } = await context.params;
     const entry = findError(code);
     if (!entry) {

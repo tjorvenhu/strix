@@ -23,7 +23,7 @@
  * einen Namen und keine ID — deshalb wird ein zurückgezogenes Token gesperrt
  * und nicht gelöscht.
  *
- * **Ein Token hat eines von drei Rechten** (`lib/service-access.ts`), und geprüft
+ * **Ein Token hat eines von drei Rechten** (`lib/access.ts`), und geprüft
  * wird hier, bevor eine Route etwas tut: sie muss dafür nichts angeben und kann
  * es deshalb nicht vergessen. Was kein Token darf (Geheimnisse, Konten, die
  * Adresse von Strix), fehlt in der API ganz und steht in docs/mcp.md. Dazu
@@ -37,7 +37,7 @@ import { COLLECTIONS } from './types';
 import { ApiError } from './api';
 import { msg } from './i18n/translate';
 import { getClientIP, logAudit, serviceActor } from './audit';
-import { ACCESS_LABELS, ACCESS_LEVELS, accessOf, accessRefusal, allows, needOf, type AccessLevel } from './service-access';
+import { ACCESS_LABELS, ACCESS_LEVELS, accessOf, accessRefusal, allows, needOf, type AccessLevel } from './access';
 import { ipAllowed, parseAllowedIps, readableEntry } from './ip-allow';
 import { failuresBlocked, rateKey, recordFailure } from './rate-limit';
 import type { ServiceToken } from './types';

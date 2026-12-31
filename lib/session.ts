@@ -97,7 +97,7 @@ export async function currentSessionToken(): Promise<string> {
 }
 
 /** Angemeldet, und ein eingerichteter zweiter Faktor ist in dieser Sitzung gezeigt. */
-export async function requireSession(): Promise<Session> {
+export async function requireSession(_request: Request): Promise<Session> {
   const session = await getSession();
   if (!session.userId) throw new Error('Unauthorized');
   if (!session.twoFactorVerified) throw new Error('2FA-Verifizierung erforderlich');
@@ -114,8 +114,8 @@ export async function requireSession(): Promise<Session> {
  * sagen, was sie meinen, und damit eine spätere Pflicht zum zweiten Faktor an
  * einer Stelle einzuschalten wäre.
  */
-export async function requireVerifiedSession(): Promise<Session> {
-  return requireSession();
+export async function requireVerifiedSession(request: Request): Promise<Session> {
+  return requireSession(request);
 }
 
 /** Nach dem Passwort, vor dem zweiten Faktor. Nur für die Routen der Bestätigung und das Abmelden. */

@@ -1020,10 +1020,10 @@ anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
   Pipeline fragt auch nach einem Neustart noch. Die Antworten stehen in
   `api_requests`, je Knoten, und werden täglich geräumt.
 - **Das Recht prüft `requireServiceToken`, nicht die Route.** Was jede Route
-  verlangt, steht in einer Tabelle (`ROUTES` in `lib/service-access.ts`). Eine
+  verlangt, steht in einer Tabelle (`ROUTES` in `lib/access.ts`). Eine
   Route, die dort fehlt, verlangt „Alles“, auch zum Lesen: eine neue ist nie aus
   Versehen offen. Ein Test liest alle Routendateien und verlangt je Methode eine
-  Zeile (`tests/security/service-access.test.ts`). Ein Argument an der Route wäre
+  Zeile (`tests/security/access.test.ts`). Ein Argument an der Route wäre
   das, was man bei der nächsten vergisst. Gespeichert wird das Recht in `areas`
   am `ServiceToken` (`null`: „Alles“, so steht es an jedem alten Key). Das Feld
   überträgt der Abgleich schon. `scopes` ist ohne Bedeutung. Ein Wert, den diese

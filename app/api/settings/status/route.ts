@@ -4,9 +4,9 @@ import { getSettings, publicOrigin } from '@/lib/settings';
 import { isMailConfigured } from '@/lib/mail/config';
 
 /** Was andere Seiten wissen müssen, bevor sie etwas anbieten, das an Adresse oder Mailversand hängt. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const settings = await getSettings();
     return ok({ publicUrl: publicOrigin(settings), mailConfigured: isMailConfigured(settings) });
   } catch (err) {

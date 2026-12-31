@@ -29,7 +29,7 @@
  * ── Rechte ──
  *
  * Ein Client sieht nur die Werkzeuge, die sein Key benutzen darf
- * (`lib/service-access.ts`): `area` sagt, wozu eines gehört, `readOnlyHint`, ob
+ * (`lib/access.ts`): `area` sagt, wozu eines gehört, `readOnlyHint`, ob
  * es schreibt. Ohne `area` braucht es das Recht „Alles“ (oder „Nur lesen“, wenn
  * es nur liest).
  * Schreibende Werkzeuge reichen `ctx.actor` in den Lauf, damit Historie und
@@ -109,7 +109,7 @@ import { geoipOverview } from '../geoip/fetch';
 import { changeGeoipAutoRefresh, refreshGeoipNow } from '../geoip/actions';
 import { LOCALES } from '../i18n/locale';
 import { NOTIFICATION_EVENT_TYPES } from '../types';
-import type { AccessArea } from '../service-access';
+import type { AccessArea } from '../access';
 
 export interface ToolContext {
   /** Wer schreibt: der Name des Tokens, für Lauf und Audit. */
@@ -126,7 +126,7 @@ export interface ToolDefinition {
   annotations: ToolAnnotations;
   /** Schreibt etwas (startet einen Lauf). Gegenstück zu `readOnlyHint`. */
   writes: boolean;
-  /** Wozu es gehört, für das Recht des Keys (`lib/service-access.ts`). */
+  /** Wozu es gehört, für das Recht des Keys (`lib/access.ts`). */
   area: AccessArea;
   run: (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
 }

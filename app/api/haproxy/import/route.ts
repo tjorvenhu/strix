@@ -39,7 +39,7 @@ import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     if (Number(request.headers.get('content-length') ?? 0) > IMPORT_MAX_BYTES * 3) {
       throw new ApiError(msg('Die Konfiguration ist größer als {size} MB.', { size: IMPORT_MAX_BYTES / 1_000_000 }), 413);

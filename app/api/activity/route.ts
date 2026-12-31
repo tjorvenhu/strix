@@ -32,9 +32,9 @@ export interface ActivityJob {
  * hier bis zum nächsten Abgleich weiter als `running`: sichtbar statt
  * versteckt. Der Abgleich beim Start räumt ihn auf.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
 
     const running = [Query.equal('status', 'running'), Query.orderDesc('startedAt'), Query.limit(50)];
     const [haproxy, updates, backups, syncs] = await Promise.all([

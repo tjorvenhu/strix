@@ -31,7 +31,7 @@ import { dnsProviderForHook } from '@/lib/dns/zones';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const domain = normalizeSetupDomain(new URL(request.url).searchParams.get('domain') ?? '');
     const invalid = validateSetupDomain(domain);
     if (invalid) throw new ApiError(invalid);
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     await assertSetupOpen();
     const body = await jsonBody<{
       domain?: unknown;

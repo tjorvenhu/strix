@@ -35,7 +35,7 @@ interface PatchBody {
 export async function PATCH(request: Request, { params }: Params) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     const body = await jsonBody<PatchBody>(request);
 
@@ -71,7 +71,7 @@ export async function PATCH(request: Request, { params }: Params) {
 export async function DELETE(request: Request, { params }: Params) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     await assertDataWritable('dns');
     const zone = await getZoneRow(id);

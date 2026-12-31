@@ -34,7 +34,7 @@ import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const url = new URL(request.url);
 
     const serverId = url.searchParams.get('serverId') || LOCAL_SERVER_ID;
@@ -67,7 +67,7 @@ export async function GET(request: Request) {
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };
     const { runId, streamId } = await createStreamRun(await jsonBody(request), actor);
     return ok({ runId, serviceId: streamId });

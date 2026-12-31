@@ -8,7 +8,7 @@ import { msg } from '@/lib/i18n';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     // Eine offene Sitzung soll kein Weg sein, das aktuelle Passwort durchzuprobieren.
     const rl = rateLimit(`password:${session.userId}`, 5, 15 * 60 * 1000);

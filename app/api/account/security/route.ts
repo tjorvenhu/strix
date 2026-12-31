@@ -15,9 +15,9 @@ import { msg } from '@/lib/i18n';
  * weiß nur der Browser, deshalb geht die Adresse mit und der Vergleich steht
  * im Fenster.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const session = await requireVerifiedSession();
+    const session = await requireVerifiedSession(request);
     const [user, settings, passkeys, dismissed] = await Promise.all([
       getUser(session.userId),
       getSettings(),
@@ -42,7 +42,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireVerifiedSession();
+    const session = await requireVerifiedSession(request);
     await dismissSecurityPrompt(session.userId);
     return ok();
   } catch (err) {

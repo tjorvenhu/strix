@@ -28,9 +28,9 @@ import { assertDataWritable } from '@/lib/sync/role';
  * steht immer da und nennt dann, was einzurichten ist. Die Liste ist in dem
  * Fall leer, auch wenn noch Passkeys hinterlegt sind. Benutzbar sind sie nicht.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireVerifiedSession();
+    await requireVerifiedSession(request);
     const status = await passkeyStatus();
     if (!status.available) {
       return ok({ available: false, missing: status.missing, passkeys: [], max: MAX_PASSKEYS_PER_USER });
@@ -57,7 +57,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireVerifiedSession();
+    const session = await requireVerifiedSession(request);
     await assertDataWritable('accounts');
     const passkeys = await requirePasskeys();
 

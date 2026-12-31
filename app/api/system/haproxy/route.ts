@@ -8,7 +8,7 @@ import { haproxyContainer, restartHaproxy } from '@/lib/system/haproxy-container
 /** Der Container von HAProxy, mit `?logs=1` samt seiner letzten Ausgabe. */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const wantsLogs = new URL(request.url).searchParams.get('logs') === '1';
     return ok(await haproxyContainer({ logs: wantsLogs }));
   } catch (err) {
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const body = await jsonBody<{ action?: string }>(request);
     if (body.action !== 'restart') throw new ApiError(msg('Unbekannte Aktion.'));
     return ok(await restartHaproxy({ userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));

@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const { id, password } = await jsonBody<{ id?: unknown; password?: unknown }>(request);
     await requireOwnPassword(session, password);

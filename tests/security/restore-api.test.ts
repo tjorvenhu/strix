@@ -50,13 +50,13 @@ describe('die Routen des Zurückspielens', () => {
   });
 
   it.each(CASES)('$file $method verlangt eine Sitzung', ({ body }) => {
-    expect(body).toContain('await requireSession()');
+    expect(body).toContain('await requireSession(request)');
     expect(body).toContain('handleError(err)');
   });
 
   it.each(WRITING)('$file $method prüft CSRF, dann die Sitzung, vor allem anderen', ({ body }) => {
     const csrf = body.indexOf('await requireCsrf(request)');
-    const session = body.indexOf('await requireSession()');
+    const session = body.indexOf('await requireSession(request)');
     expect(csrf, 'requireCsrf(request) nicht gefunden').toBeGreaterThan(-1);
     expect(session, 'requireSession() nicht gefunden').toBeGreaterThan(csrf);
     for (const marker of TOUCHES) {
@@ -111,7 +111,7 @@ describe('die Route des Sicherungsschlüssels', () => {
 
   it('kennt nur das Setzen, und das mit CSRF, Sitzung und Passwort in dieser Reihenfolge', () => {
     expect(handlers(source).map((handler) => handler.method)).toEqual(['PUT']);
-    const order = ['await requireCsrf(request)', 'await requireSession()', 'await jsonBody', 'await requireOwnPassword(session, password)', 'changeBackupPassphrase('].map(
+    const order = ['await requireCsrf(request)', 'await requireSession(request)', 'await jsonBody', 'await requireOwnPassword(session, password)', 'changeBackupPassphrase('].map(
       (marker) => put.body.indexOf(marker)
     );
     for (const at of order) expect(at).toBeGreaterThan(-1);

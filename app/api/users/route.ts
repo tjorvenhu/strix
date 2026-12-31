@@ -6,9 +6,9 @@ import { isUserRole } from '@/lib/auth/roles';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     return ok(await listUsers());
   } catch (err) {
     return handleError(err);
@@ -18,7 +18,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
 
     const { name, email, password, role, ownPassword } = await jsonBody<{
       name?: unknown;

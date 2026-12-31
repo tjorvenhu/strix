@@ -12,7 +12,7 @@ import { patchProxySettings } from '@/lib/haproxy/api-actions';
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { ip, country, blocked } = await jsonBody<{ ip?: unknown; country?: unknown; blocked?: unknown }>(request);
     const verb = blocked === false ? 'remove' : 'add';
     const patch =

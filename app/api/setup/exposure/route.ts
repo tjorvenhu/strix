@@ -18,7 +18,7 @@ import type { Exposure } from '@/lib/types';
 export async function PUT(request: Request) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     await assertSetupOpen();
     const body = await jsonBody<{ exposure?: unknown }>(request);
 

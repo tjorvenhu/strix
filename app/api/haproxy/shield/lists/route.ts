@@ -8,7 +8,7 @@ import { refreshShieldLists } from '@/lib/haproxy/shield-actions';
 export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     return ok(await refreshShieldLists({ userId: session.userId, email: session.email, ip: getClientIP(request) }));
   } catch (err) {
     return handleError(err);

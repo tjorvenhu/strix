@@ -7,7 +7,7 @@ import { testChannel } from '@/lib/notifications/channels';
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireCsrf(request);
-    const session = await requireSession();
+    const session = await requireSession(request);
     const { id } = await params;
     return ok(await testChannel(id, { userId: session.userId, userEmail: session.email, ip: getClientIP(request) }));
   } catch (err) {

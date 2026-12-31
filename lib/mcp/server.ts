@@ -15,7 +15,7 @@ import { STRIX_VERSION } from '../version';
 import { ApiError } from '../api';
 import { rememberError } from '../error-log';
 import { translate } from '../i18n';
-import { allows, type AccessLevel } from '../service-access';
+import { allows, type AccessLevel } from '../access';
 import { TOOLS, type ToolContext, type ToolDefinition } from './tools';
 
 const MCP_SERVER_NAME = 'strix';

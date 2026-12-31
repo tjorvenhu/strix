@@ -17,7 +17,7 @@ import { parseSteps } from '@/lib/haproxy/runner';
  */
 export async function GET(request: Request) {
   try {
-    await requireSession();
+    await requireSession(request);
     const query = new URL(request.url).searchParams;
     const runs = await findRuns(
       {
