@@ -25,6 +25,7 @@ import {
   usesUserLock,
   type AccessContext,
 } from '../haproxy/user-lock';
+import type { Person } from '../haproxy/user-headers';
 import { secrets } from '../secrets';
 import { getSettings } from '../settings';
 import { listenPort } from '../setup/rules';
@@ -43,7 +44,8 @@ function generationOf(passwordHash: string | null, identities: readonly { $id: s
   return createHash('sha256').update(`strix-access:${seed}`).digest('hex').slice(0, 10);
 }
 
-export async function accessContext(): Promise<AccessContext> {
+/** `people`: Name, E-Mail und Gruppen je Konto, für die Ziele, die sie als Kopfzeilen bekommen. */
+export async function accessContext(): Promise<AccessContext & { people: ReadonlyMap<string, Person> }> {
   const [{ users, accounts }, limited, identities, groups, providers, settings] = await Promise.all([
     readAccountRows(),
     limitedRoles(),
@@ -55,19 +57,23 @@ export async function accessContext(): Promise<AccessContext> {
   const passwords = new Map(accounts.map((row) => [row.userId, row.password]));
   const generations = new Map<string, string>();
   const members = new Map<string, string[]>(groups.map((group) => [group.$id, []]));
-  for (const { id } of users) {
+  const people = new Map<string, Person>();
+  for (const { id, name, email } of users) {
     if (limited.get(id)?.blocked) continue;
     const own = identities.filter((row) => row.userId === id);
     const generation = generationOf(passwords.get(id) ?? null, own);
     if (!generation) continue;
     generations.set(id, generation);
-    for (const group of groupsOf(id, groups, own)) members.get(group.$id)!.push(id);
+    const ownGroups = groupsOf(id, groups, own);
+    for (const group of ownGroups) members.get(group.$id)!.push(id);
+    people.set(id, { name, email, groups: ownGroups.map((group) => group.name) });
   }
   const host = settings.oidcReturnHost ?? surfaceHost(settings);
   return {
     port: listenPort(process.env.PORT),
     generations,
     groups: members,
+    people,
     returnTo: host && providers.length > 0 ? { host: host.replace(/:\d+$/, ''), needed: settings.oidcReturnHost !== null } : null,
   };
 }

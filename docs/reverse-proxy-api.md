@@ -264,6 +264,8 @@ type Service = {
   openPaths: string[];                      // Ausnahmen von der Sperre: für jeden offen
   bypassIps: string[];                      // Adressen, die immer durchkommen
   deniedPaths: string[];                    // immer 403, außer für bypassIps
+  // Unter welchen Namen das Ziel den angemeldeten Benutzer bekommt. null: gar nicht.
+  userHeaders: { user: string | null; email: string | null; name: string | null; groups: string | null } | null;
   lockMode: "ip" | "password" | "users" | null;   // wie sie gesperrt sind; null ohne gesperrte Domain
   // `weight: null` heißt: es steht KEINE weight-Angabe in der Zeile, es gilt
   // HAProxys Vorgabe. Nicht 1 — wer null als 1 zurückschickt, schreibt eine
@@ -344,6 +346,7 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "openPaths": [],                    // optional, nur mit lockedDomains: "/health", "/api/*"
   "bypassIps": [],                    // optional, ebenso: IPs und Netze, die immer durchkommen
   "deniedPaths": [],                  // optional, ebenso: immer 403, außer für bypassIps
+  "userHeaders": null,                // optional, nur mit lockUsers/lockGroups: true oder eigene Namen
   "lockPassword": "…",                // optional: sperrt mit Passwort statt auf Adressen
   "responseHeaders": [{ "name": "X-Frame-Options", "value": "SAMEORIGIN" }],   // optional
   "requestHeaders": [],               // optional
@@ -875,6 +878,7 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `lockUsers` | Beschränkt die Domains aus `lockedDomains` auf Konten von Strix, genannt mit E-Mail-Adresse oder Kennung. Besucher melden sich unter `/.strix/anmelden` derselben Domain an. Zurück kommen die Kennungen (`lockMode: "users"`). Nicht zusammen mit `lockPassword`. Eine leere Liste nimmt diese Art der Sperre weg, ein fehlendes Feld lässt sie stehen, solange auch `passwordLock` fehlt. Unbekannte Konten: `400`. Programme, die sich nicht im Browser anmelden, kommen nur über `openPaths` oder `bypassIps` durch. |
 | `openPaths` | Pfade der gesperrten Domains, die für jeden offen sind, mit jeder Methode und WebSocket: genau (`/health`) oder alles darunter (`/api/*`, nicht `/api` und nicht `/apifoo`). Ein Pfad mit `..`, `//`, `%2e` oder `%2f` bleibt gesperrt. Höchstens 50. |
 | `lockGroups` | Benutzergruppen, deren Mitglieder durchkommen, genannt mit Namen oder Kennung, neben oder statt `lockUsers`. Nicht die Gruppen von Zielen (`scope`). Wer beim Ändern nur eines der beiden Felder nennt, behält das andere. |
+| `userHeaders` | Gibt dem Ziel den angemeldeten Benutzer als Kopfzeilen mit, nur zusammen mit `lockUsers` oder `lockGroups`. `true` nimmt `Remote-User`, `Remote-Email`, `Remote-Name` und `Remote-Groups`, ein Objekt mit `user`, `email`, `name`, `groups` nennt eigene Namen, `null` darin lässt eine Angabe weg. Fehlt das Feld beim Ändern, bleibt es, wie es ist, auch wenn die Art der Sperre wechselt: das Ziel glaubt den Kopfzeilen vielleicht weiter, und Strix entfernt sie aus jeder Anfrage. **Das Ziel darf nur über Strix erreichbar sein.** Wer es direkt aufruft, gibt sich sonst als jeder Benutzer aus. |
 | `bypassIps` | IPs und Netze, die immer durchkommen, ohne Anmeldung und auch auf `deniedPaths`. Mit `lockPassword` oder `lockUsers` sehen alle anderen die Anmeldung. Mit `allowedIps` lohnt sich das Feld nur neben `deniedPaths`. |
 | `deniedPaths` | Pfade, die immer 403 liefern, auch nach der Anmeldung und für `allowedIps`. Schreibweise wie `openPaths`, gewinnt gegen sie. `/admin/*` meint auch `/admin`, Groß- und Kleinschreibung zählt nicht. Ist einer gesetzt, bekommen auch Anfragen mit `..` oder kaputter Kodierung 403. Höchstens 50, nicht am Ziel der Oberfläche. |
 | | Für alle drei: mit jeder Art der Sperre, ohne gesperrte Domain `400`. **Fehlt ein Feld beim Ändern, bleibt die Liste, wie sie ist.** `[]` oder `null` leert sie. |

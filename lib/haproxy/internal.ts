@@ -43,6 +43,7 @@ import {
   type ServiceHealth,
 } from './config';
 import type { HaproxyStream } from './streams';
+import type { UserHeaders } from './user-headers';
 import { trialPorts, type TrialPort } from './trial-ports';
 import { surfaceTarget, type SurfaceProtection, type SurfaceTarget } from './protected';
 import type { HaproxyActor } from './runner';
@@ -178,6 +179,8 @@ export interface ServiceView {
   openPaths: string[];
   bypassIps: string[];
   deniedPaths: string[];
+  /** Unter welchen Namen das Ziel den angemeldeten Benutzer bekommt. `null`: gar nicht. */
+  userHeaders: UserHeaders | null;
   servers: ServerEntry[];
   /** Gesetzt heißt: der Eintrag leitet weiter, statt etwas zu bedienen. Dann
    *  sind `servers` und `routes` leer. */
@@ -261,6 +264,7 @@ export function serviceView(
     openPaths: service.openPaths,
     bypassIps: service.bypassIps,
     deniedPaths: service.deniedPaths,
+    userHeaders: service.userHeaders,
     servers: service.servers.map(serverEntry),
     redirect: service.redirect ? { ...service.redirect } : null,
     routes: service.routes.map((route) => ({

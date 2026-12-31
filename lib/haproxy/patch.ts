@@ -70,6 +70,7 @@ const WITHOUT_TARGET = {
   botCheck: false,
   guardExempt: false,
   paused: false,
+  userHeaders: null,
   healthcheck: false,
   backendTls: 'off',
   backendVerifyHost: null,
@@ -120,6 +121,7 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     guardExempt: current.guardExempt,
     paused: current.paused,
     portalPage: current.portalPage,
+    userHeaders: current.userHeaders,
     healthcheck: current.healthcheck,
     backendTls: current.backendTls,
     backendVerifyHost: current.backendVerifyHost,
@@ -128,6 +130,8 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     ...mergeSubjects(current.userLock, given, 'lockUsers', 'lockGroups'),
     ...mergeSubjects(current.portal, given, 'portalUsers', 'portalGroups'),
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
+    // `true` heißt „weitergeben“, auch wenn es schon so ist. Dann bleiben die eigenen Namen.
+    ...(current.userHeaders && given.userHeaders ? { userHeaders: { ...current.userHeaders, ...(isObject(given.userHeaders) ? sent(given.userHeaders) : {}) } } : {}),
     ...(isObject(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
     ...(Array.isArray(given.routes)
       ? {

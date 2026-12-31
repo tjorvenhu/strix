@@ -52,6 +52,7 @@ import { needsDnsChallenge } from '@/lib/haproxy/challenge';
 import { certCovers } from '@/lib/haproxy/certs';
 import { refuseSurfaceLockout, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
 import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/haproxy/lock-exceptions';
+import type { UserHeaders } from '@/lib/haproxy/user-headers';
 import { normalizeDomain, type DomainMatch } from '@/lib/dns/zones';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
@@ -67,6 +68,7 @@ import BackendTlsPick from './BackendTlsPick';
 import { TARGET_KIND_LABELS } from './TargetKindDialog';
 import TargetInput, { useTargetSuggestions } from './TargetInput';
 import UserPicker from './UserPicker';
+import UserHeadersSection from './UserHeadersSection';
 import { Overlay } from '@/ui/tool/Overlay';
 import Segmented from '@/ui/tool/Segmented';
 
@@ -400,6 +402,7 @@ export default function ServiceFormModal({
   /** Wer hineindarf, bei der Sperre auf Benutzer. */
   const [lockUsers, setLockUsers] = useState<string[]>(source?.userLock?.users ?? []);
   const [lockGroups, setLockGroups] = useState<string[]>(source?.userLock?.groups ?? []);
+  const [userHeaders, setUserHeaders] = useState<UserHeaders | null>(source?.userHeaders ?? null);
   /** Von wo man hineindarf, bei der Sperre auf Adressen. Vorschlag: die eigene. */
   const clientIp = proxies.find((p) => p.$id === serverId)?.clientIp ?? null;
   const [allowedIps, setAllowedIps] = useState<string[]>(
@@ -524,6 +527,8 @@ export default function ServiceFormModal({
   const lockingByPassword = access === 'password' && effectiveLocked.length > 0;
   const lockingByIp = access === 'ip' && effectiveLocked.length > 0;
 
+  const userHeadersShown = lockingByUsers || Boolean(edit?.service.userHeaders);
+
   const names = routeNames(routes);
   const input: CreateServiceInput = {
     scope,
@@ -571,6 +576,8 @@ export default function ServiceFormModal({
     guardExempt: !redirecting && guardExempt,
     // Umgelegt wird das im Menü der Karte. Eine Änderung hier lässt es, wie es ist.
     paused: !redirecting && (edit?.service.paused ?? false),
+    // Ein Ziel, das sie schon entfernt, tut es weiter, auch wenn es anders gesperrt oder offen wird.
+    userHeaders: !redirecting && userHeadersShown ? userHeaders : null,
     // Eine Wildcard als Hauptdomain schließt ihn aus. Der Schalter behält
     // dabei seinen Wert im Zustand — wer die Domain wieder ändert, findet ihn
     // so vor, wie er ihn gesetzt hat, statt ihn erneut umlegen zu müssen.
@@ -596,7 +603,7 @@ export default function ServiceFormModal({
   const tabCounts: Record<FormTab, number> = {
     domains: 0,
     ziel: 0,
-    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0),
+    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0) + (input.userHeaders ? 1 : 0),
     erweitert: input.routes.length + addonCount,
   };
 
@@ -1904,6 +1911,9 @@ export default function ServiceFormModal({
                   onChange={setExceptions}
                   deniable={surface === null || exceptions.deniedPaths.length > 0}
                 />
+              )}
+              {!redirecting && (access === 'users' || edit?.service.userHeaders) && (
+                <UserHeadersSection value={userHeaders} onChange={setUserHeaders} signIn={access === 'users'} />
               )}
               {!redirecting && (experimental || botCheck) && (
                 <section className="form-section">

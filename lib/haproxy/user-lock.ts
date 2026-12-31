@@ -27,6 +27,7 @@ import { chunks, HTTPS_MARKER } from './blocks';
 import { exceptionRules, NO_EXCEPTIONS, readExceptions, type LockExceptions } from './lock-exceptions';
 import { portalPageId } from './portal';
 import { GROUP_MARK, isUserId, type Subjects } from './subjects';
+import { SIGNED_IN, type Person } from './user-headers';
 
 export const ACCESS_COOKIE = 'strix_user';
 export const ACCESS_BACKEND = 'strix_login';
@@ -74,9 +75,9 @@ interface Allowed {
 }
 
 /** `--`: eine Kennung mit einem Strich am Anfang läse HAProxy sonst als Option. */
-function allowedLines(target: string, { users, groups }: Allowed): string[] {
+function allowedLines(target: string, { users, groups }: Allowed, flag: string): string[] {
   const line = (subjects: readonly string[]) =>
-    `http-request set-var(${PASSED}) bool(true) if ${target} ` +
+    `http-request set-var(${flag}) bool(true) if ${target} ` +
     `{ var(txn.strix_user) -m str -- ${subjects.join(' ')} } ` +
     `{ var(txn.strix_user_until),sub(txn.strix_user_now) -m int gt 0 } ` +
     `{ req.cook(${ACCESS_COOKIE}),field(3,|),strcmp(txn.strix_user_seal) eq 0 }`;
@@ -90,13 +91,18 @@ function allowedLines(target: string, { users, groups }: Allowed): string[] {
   ];
 }
 
-/** Die Regeln im Frontend. `target` ist die ACL der gesperrten Domains. */
+/**
+ * Die Regeln im Frontend. `target` ist die ACL der gesperrten Domains. `forward`: das Ziel bekommt den
+ * Benutzer als Kopfzeilen (`user-headers.ts`). Dann merkt sich eine eigene Variable, wer angemeldet ist:
+ * `PASSED` gilt auch für alle, die eine Ausnahme durchlässt.
+ */
 export function userLockRules(
   id: string,
   target: string,
   allowed: Allowed,
   key: string,
-  exceptions: LockExceptions = NO_EXCEPTIONS
+  exceptions: LockExceptions = NO_EXCEPTIONS,
+  forward = false
 ): string[] {
   const open = `if ${target} !{ var(${PASSED}) -m bool }`;
   const cookie = (field: number) => `req.cook(${ACCESS_COOKIE}),field(${field},|)`;
@@ -107,7 +113,8 @@ export function userLockRules(
     `http-request set-var(txn.strix_user_until) ${cookie(2)} if ${target}`,
     `http-request set-var(txn.strix_user_now) date if ${target}`,
     `http-request set-var(txn.strix_user_seal) var(txn.strix_user),concat(|,txn.strix_user_until,|${id}),hmac(sha256,${key}),hex,lower if ${target}`,
-    ...allowedLines(target, allowed),
+    ...allowedLines(target, allowed, forward ? SIGNED_IN : PASSED),
+    ...(forward ? [`http-request set-var(${PASSED}) bool(true) if ${target} { var(${SIGNED_IN}) -m bool }`] : []),
     `http-request set-var(${PASSED}) bool(true) if ${target} { path ${ACCESS_PATHS.login} ${ACCESS_PATHS.logout} }`,
     // Wer eine Seite aufruft, wird zur Anmeldung geschickt. Alles andere bekommt 401: ein
     // Formular oder ein Programm könnte mit einer Umleitung nichts anfangen.
@@ -121,7 +128,7 @@ export function userLockUse(target: string): string {
   return `use_backend ${ACCESS_BACKEND} if ${target} { path ${ACCESS_PATHS.login} ${ACCESS_PATHS.logout} }`;
 }
 
-const ALLOWED = /^(\s*)http-request set-var\(\S+\) bool\(true\) if (\S+) \{ var\(txn\.strix_user\) -m str -- ([^{}]+) \}/;
+const ALLOWED = /^(\s*)http-request set-var\((\S+)\) bool\(true\) if (\S+) \{ var\(txn\.strix_user\) -m str -- ([^{}]+) \}/;
 const SEAL_KEY = /^http-request set-var\(txn\.strix_user_seal\) .*hmac\(sha256,([^()]+)\)/;
 
 /** Was in solchen Zeilen steht. Die Zeilen einer Gruppe gehören zusammen, auch wenn sie sich auf mehrere verteilt. */
@@ -129,7 +136,7 @@ function allowedIn(lines: readonly string[]): Allowed {
   const users: string[] = [];
   const groups = new Map<string, string[]>();
   for (const line of lines) {
-    const [first, ...rest] = ALLOWED.exec(line)?.[3].split(/\s+/).filter(Boolean) ?? [];
+    const [first, ...rest] = ALLOWED.exec(line)?.[4].split(/\s+/).filter(Boolean) ?? [];
     if (!first || first === NOBODY) continue;
     if (first.startsWith(NOBODY)) groups.set(first.slice(1), [...(groups.get(first.slice(1)) ?? []), ...rest]);
     else users.push(first, ...rest);
@@ -149,7 +156,7 @@ export function readUserLock(
   ruleTexts: readonly string[],
   uses: readonly string[],
   portal: Subjects | null = null
-): { lock: UserLock; exceptions: LockExceptions; rules: string[] } | null {
+): { lock: UserLock; exceptions: LockExceptions; rules: string[]; forward: boolean } | null {
   const key = ruleTexts.map((text) => SEAL_KEY.exec(text)?.[1]).find(Boolean);
   const listed = ruleTexts.filter((text) => ALLOWED.test(text));
   if (!key || listed.length === 0 || !uses.includes(userLockUse(target))) return null;
@@ -158,9 +165,10 @@ export function readUserLock(
   const groups = allowed.groups.map((group) => group.id);
   if (!users.every(isUserId) || !groups.every(isUserId) || !KEY.test(key)) return null;
   const exceptions = readExceptions(id, target, PASSED, ruleTexts, portal);
-  const rules = userLockRules(id, target, allowed, key, exceptions);
+  const forward = ALLOWED.exec(listed[0])?.[2] === SIGNED_IN;
+  const rules = userLockRules(id, target, allowed, key, exceptions, forward);
   if (!rules.every((rule) => ruleTexts.includes(rule)) || !listed.every((text) => rules.includes(text))) return null;
-  return { lock: { users, groups, key }, exceptions, rules };
+  return { lock: { users, groups, key }, exceptions, rules, forward };
 }
 
 /** Der Schlüssel, mit dem in dieser Datei gesiegelt wird. `null`: es gibt keine solche Sperre. */
@@ -197,6 +205,16 @@ export function isListed(text: string, serviceId: string, subject: string): bool
   const next = lines.findIndex((line, index) => index > start && SEAL_KEY.test(line.trim()));
   const { users, groups } = allowedIn(lines.slice(start, next === -1 ? undefined : next));
   return users.includes(subject) || groups.some((group) => group.members.includes(subject));
+}
+
+/**
+ * Wessen Angaben in die Liste der weitergegebenen Benutzer gehören: wer an ein Ziel darf, das sie bekommt.
+ * Gerechnet aus der Datei, wie sie geschrieben wird, also nach `syncAccess`.
+ */
+export function forwardedPeople(text: string, people: ReadonlyMap<string, Person>): Map<string, Person> {
+  const { users, groups } = allowedIn(text.split('\n').filter((line) => ALLOWED.exec(line)?.[2] === SIGNED_IN));
+  const ids = [...users, ...groups.flatMap((group) => group.members)].map(idOf);
+  return new Map(ids.flatMap((id) => (id && people.has(id) ? [[id, people.get(id)!] as const] : [])));
 }
 
 export interface AccessContext {
@@ -261,19 +279,19 @@ export function syncAccess(text: string, context: AccessContext): string {
   const given = text.split('\n');
   const aligned: string[] = [];
   for (let i = 0; i < given.length; i++) {
-    const [, indent, target] = ALLOWED.exec(given[i]) ?? [];
+    const [, indent, flag, target] = ALLOWED.exec(given[i]) ?? [];
     if (target === undefined) {
       aligned.push(given[i]);
       continue;
     }
     const block = [given[i]];
-    while (i + 1 < given.length && ALLOWED.exec(given[i + 1])?.[2] === target) block.push(given[++i]);
+    while (i + 1 < given.length && ALLOWED.exec(given[i + 1])?.[3] === target) block.push(given[++i]);
     const { users, groups } = allowedIn(block);
     aligned.push(
       ...allowedLines(target, {
         users: current(users.map(idOf)),
         groups: groups.flatMap(({ id }) => (context.groups.has(id) ? [{ id, members: current(context.groups.get(id)!) }] : [])),
-      }).map((line) => indent + line)
+      }, flag).map((line) => indent + line)
     );
   }
   const locks = usesUserLock(text);

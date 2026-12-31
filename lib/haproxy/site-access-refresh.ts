@@ -3,6 +3,8 @@
  *
  * - die erlaubten Benutzer: ein neues Passwort oder ein entferntes Konto soll auch vor den Websites
  *   gelten, die nur bestimmte Benutzer erreichen (`user-lock.ts`),
+ * - Name, E-Mail und Gruppen der Benutzer, die ein Ziel als Kopfzeilen bekommt. Dafür lädt HAProxy
+ *   nicht neu (`user-headers-refresh.ts`),
  * - die Schutzregeln nach einem Update auf die heutige Fassung (`shieldOutdated`). Eine Lücke in der
  *   alten soll nicht offen bleiben, bis jemand zufällig ein Ziel ändert.
  *
@@ -20,6 +22,7 @@ import { withConfigOrigin } from './config-version-store';
 import { FORMER_ADMIN_ACL, HAPROXY_CFG } from './config';
 import { alignConfig } from './provision';
 import { shieldOutdated } from './shield';
+import { refreshUserMap } from './user-headers-refresh';
 
 const DEBOUNCE_MS = 1_500;
 
@@ -42,9 +45,10 @@ export async function refreshSiteAccess(): Promise<void> {
   }
   state.running = true;
   try {
-    const cause = await outdated();
     // Auf einem Folgeknoten kommt die Datei fertig vom Hauptknoten.
-    if (!cause || (await isReplica())) return;
+    if (await isReplica()) return;
+    const cause = await outdated();
+    if (!cause) return void (await refreshUserMap());
     const result = await withConfigOrigin({ cause, by: null, subject: null, runId: null }, () => alignConfig(localServer()));
     const failed = result.steps.find((step) => !step.ok);
     if (failed) console.error(`[haproxy] Konfiguration nicht angeglichen: ${failed.label}: ${failed.detail ?? ''}`);

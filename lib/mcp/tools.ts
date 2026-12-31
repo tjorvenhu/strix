@@ -361,6 +361,23 @@ const serviceFields = {
       'Every new visitor of this service must solve a small proof of work in the browser first. Blocks clients without JavaScript, ' +
         'including wanted ones (apps, APIs, search engines): leave it off for services used by apps. Ignored with redirect.'
     ),
+  userHeaders: z
+    .union([
+      z.boolean(),
+      z.object({
+        user: z.string().nullable().optional().describe('Header with the user, default "Remote-User". Strix sends the email address.'),
+        email: z.string().nullable().optional().describe('Header with the email address, default "Remote-Email".'),
+        name: z.string().nullable().optional().describe('Header with the display name (UTF-8), default "Remote-Name".'),
+        groups: z.string().nullable().optional().describe('Header with the names of the Strix user groups, comma separated, default "Remote-Groups".'),
+      }),
+    ])
+    .nullable()
+    .optional()
+    .describe(
+      'Tell the service who is signed in, as request headers (trusted header / proxy authentication). Only with lockUsers or lockGroups. ' +
+        'true uses the default names, null inside the object leaves one out, null or false turns it off. Strix removes these headers from every visitor request. ' +
+        'WARNING: the service must only be reachable through Strix, anyone reaching it directly could pose as any user. Ignored with redirect.'
+    ),
   guardExempt: z
     .boolean()
     .optional()

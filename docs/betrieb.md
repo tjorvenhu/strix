@@ -19,7 +19,7 @@ Alle Daten liegen in einem Ordner auf dem Server: `STRIX_STORAGE`, ohne Angabe
 | Unterordner | In `strix` | In `strix-haproxy` | In `strix-postgres` | Inhalt |
 |---|---|---|---|---|
 | `strix/` | `/data` | | | `secrets.json`, Zähler der Anmeldeversuche |
-| `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/`, Sicherungen |
+| `haproxy/` | `/etc/haproxy` | `/etc/haproxy` (nur lesend) | | `haproxy.cfg`, `certs/`, `errors/`, `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/`, `strix-identity/`, Sicherungen |
 | `run/haproxy/` | `/run/haproxy` | `/run/haproxy` | | `admin.sock` (Stats), `master.sock` (Neuladen) |
 | `log/` | `/var/log/haproxy` | | | `haproxy.log`, der Mitschnitt für die Statistik |
 | `acme/` | `/root/.acme.sh` | | | Konten bei den Zertifizierungsstellen, Zertifikate, DNS-Zugangsdaten. Das Format ist das von acme.sh, siehe [`reverse-proxy.md`](reverse-proxy.md), „Der ACME-Client“ |
