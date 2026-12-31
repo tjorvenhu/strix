@@ -70,12 +70,13 @@ export default function ServiceCard({
           : service.servers.map((server) => ({
               key: server.name,
               address: server.target,
+              reserve: server.backup,
               secure: server.tls === 'off' ? undefined : tlsHint(server.tls, service.backendVerifyHost, t),
             }))
       }
       emptyText={t('kein Ziel eingetragen')}
       badges={[
-        healthBadge(service, health, t),
+        healthBadge(service, health, t, proxy.onReserve?.includes(service.id)),
         ...protectionBadges(service, proxy, translator),
         ...extraBadges(service, proxy, readOnlyReason, t),
       ]}

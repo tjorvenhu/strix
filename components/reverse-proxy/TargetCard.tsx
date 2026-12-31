@@ -56,11 +56,20 @@ export const HEALTH_BADGES: Record<ServiceHealth, { label: string; tone: NonNull
   unknown: { label: msgid('Nicht geprüft'), tone: 'neutral', tooltip: msgid('HAProxy prüft dieses Ziel nicht, oder sein Zustand ist nicht bekannt.') },
 };
 
+/** Statt „Teilweise erreichbar“: es läuft, aber nur noch über die Reserve. */
+export const RESERVE_BADGE = {
+  label: msgid('Läuft auf Reserve'),
+  tone: 'warning',
+  tooltip: msgid('Kein gewöhnliches Ziel antwortet, alles geht an die Reserve'),
+} as const;
+
 export interface Destination {
   key: string;
   address: string;
   /** Steht als Schloss davor, etwa wie das Zertifikat geprüft wird. */
   secure?: string;
+  /** Steht klein dahinter: springt nur ein, wenn die anderen ausfallen. */
+  reserve?: boolean;
 }
 
 /** So viele Adressen stehen auf der Karte. Mehr hat nur eine große Lastverteilung. */
@@ -135,6 +144,7 @@ export function TargetCard({
                 <LockKeyhole size={13} aria-label={t('HTTPS')} />
               </span>
             )}
+            {entry.reserve && <span className="badge-status badge-neutral">{t('Reserve')}</span>}
           </li>
         ))}
         {destinations.length > SHOWN && (

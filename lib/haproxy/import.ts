@@ -87,6 +87,9 @@ import {
   type StreamBalance,
 } from './streams';
 import { planChallenge } from './challenge';
+import { readForeignCheck, readForeignCompression, readForeignRewrite, type ForeignCheck } from './import-options';
+import { readHealthcheckInput, validateHealthcheck, type HealthcheckOptions } from './healthcheck';
+import type { PathRewrite } from './path-rewrite';
 import { findCertificateFor, type AcmeCertificate } from './certs';
 import { createTranslator, msg, msgid, type Message, type Translator } from '../i18n/translate';
 import type { CertificateSource, Exposure } from '../types';
@@ -247,7 +250,8 @@ function tokenize(text: string): { tokens: Token[]; error: string | null } {
         current += String.fromCharCode(parseInt(text.slice(i + 1, i + 3), 16));
         i += 2;
       } else {
-        current += ESCAPES[next] ?? next;
+        // Vor allem anderen bleibt der Rückstrich stehen, etwa `\1` und `\.` in einem Muster.
+        current += ESCAPES[next] ?? (/[\\ #"'$]/.test(next) ? next : `\\${next}`);
       }
       started = true;
       continue;
@@ -699,6 +703,7 @@ interface ServerRead {
   tls: BackendTls;
   /** Der feste Name, gegen den geprüft wird (`sni str(…)` oder `verifyhost`). */
   verifyHost: string | null;
+  backup: boolean;
   notes: string[];
 }
 
@@ -858,6 +863,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
   }
 
   let check = false;
+  let backup = false;
   let weight: number | null = null;
   let cookie: string | null = null;
   const tls = {
@@ -872,6 +878,7 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
   for (let i = 0; i < params.length; i++) {
     const param = params[i];
     if (param === 'check') check = true;
+    else if (param === 'backup') backup = true;
     else if (param === 'weight') {
       const value = Number(params[++i]);
       if (!isValidWeight(value)) {
@@ -901,7 +908,13 @@ function readServer(words: string[], problems: string[], global: GlobalRead = NO
     problems.push(mode.problem);
     return null;
   }
-  return { name, target: addr, check, weight, cookie, tls: mode.tls, verifyHost: mode.verifyHost, notes };
+  if (backup && weight !== null) {
+    notes.push(t('server {name}: das Gewicht entfällt. Von mehreren Reserven nimmt HAProxy die erste, die antwortet.', { name }));
+  }
+  if (backup && cookie !== null) {
+    notes.push(t('server {name}: die Reserve trägt in Strix keine Marke. Besucher gehen zurück, sobald ein gewöhnliches Ziel wieder antwortet.', { name }));
+  }
+  return { name, target: addr, check, weight: backup ? null : weight, cookie, tls: mode.tls, verifyHost: mode.verifyHost, backup, notes };
 }
 
 /* ── Was ein Backend- oder listen-Abschnitt hergibt ── */
@@ -919,7 +932,10 @@ interface ProxyRead {
   servers: ServerRead[];
   balance: string | null;
   cookie: { name: string; options: string[] } | null;
-  httpchk: string | null;
+  /** Die Zeilen der HTTP-Prüfung: ihr Text für den Hinweis, ihre Wörter zum Lesen. */
+  httpchk: { text: string; lines: string[][] } | null;
+  compression: { algo: boolean; type: boolean };
+  rewrite: PathRewrite | null;
   responseHeaders: HeaderRule[];
   requestHeaders: HeaderRule[];
   tunnel: boolean;
@@ -993,6 +1009,8 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     balance: null,
     cookie: null,
     httpchk: null,
+    compression: { algo: false, type: false },
+    rewrite: null,
     responseHeaders: [],
     requestHeaders: [],
     tunnel: false,
@@ -1055,12 +1073,39 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
       read.cookie = { name: w[1] ?? '', options: w.slice(2).map((o) => o.toLowerCase()) };
       continue;
     }
-    if (kw === 'option' && w[1] === 'httpchk' && !tcp) {
-      read.httpchk = line.text;
+    if (((kw === 'option' && w[1] === 'httpchk') || kw === 'http-check') && !tcp) {
+      read.httpchk ??= { text: line.text, lines: [] };
+      if (kw === 'option') read.httpchk.text = line.text;
+      read.httpchk.lines.push(w);
       continue;
     }
-    if (kw === 'http-check' && !tcp) {
-      read.httpchk ??= line.text;
+    if (kw === 'compression' && !tcp) {
+      const kind = readForeignCompression(w);
+      if (!kind) problem(line, t('„{line}" bildet Strix nicht ab.', { line: line.text }));
+      else if (kind === 'offload') read.notes.push(t('compression offload entfällt: packt das Ziel selbst, reicht Strix es so weiter.'));
+      else read.compression[kind] = true;
+      continue;
+    }
+    if (kw === 'http-request' && ['replace-path', 'replace-uri', 'set-path'].includes(w[1]) && !tcp) {
+      const { action, cond, unless } = splitRule(w.slice(1));
+      const rewrite = readForeignRewrite(action);
+      const terms = cond ? parseCondition(cond, srcAcls).flat() : [];
+      // Eine Bedingung auf denselben Anfang sagt nur noch einmal, was das Muster schon verlangt.
+      const [term] = terms;
+      const same =
+        !cond ||
+        (!unless && terms.length === 1 && !term.negated && term.meaning.kind === 'path' && term.meaning.paths.every((path) => rewrite && path.replace(/\/+$/, '') === rewrite.from));
+      if (!rewrite || !same || read.rewrite) {
+        problem(line, t('„{line}": Strix kennt nur, den Anfang des Pfads wegzunehmen oder zu ersetzen, einmal je Backend und ohne Bedingung.', { line: line.text }));
+      } else {
+        read.rewrite = rewrite;
+        read.notes.push(
+          t('Pfad umschreiben: {from} wird zu {to}. Strix nimmt nur ganze Teile des Pfads, {from}xyz bleibt also, wie es ist, und {from} ohne Schrägstrich am Ende zählt mit.', {
+            from: rewrite.from,
+            to: rewrite.to,
+          })
+        );
+      }
       continue;
     }
     if (kw === 'option' && w[1] === 'forwardfor' && !tcp) {
@@ -1137,6 +1182,11 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
       continue;
     }
     problem(line, t('„{line}" bildet Strix nicht ab.', { line: line.text }));
+  }
+  if (read.compression.algo && !read.compression.type) {
+    read.notes.push(t('Komprimierung: Strix packt nur Text wie HTML, CSS, JavaScript und JSON, keine Bilder und Archive.'));
+  } else if (read.compression.algo) {
+    read.notes.push(t('Komprimierung: welche Arten gepackt werden, legt Strix fest (HTML, CSS, JavaScript, JSON, SVG).'));
   }
   if (read.sourceRules > 1) read.problems.push(t('Mehrere Absenderlisten: Strix kennt eine.'));
   return read;
@@ -1633,37 +1683,43 @@ function sameHeaders(a: HeaderRule[], b: HeaderRule[]): boolean {
 
 /**
  * Ob geprüft wird, und wie Strix es abbildet. Strix kennt am Hauptziel genau
- * eine Prüfung: `option httpchk` mit GET / und dem Host-Header der
- * Hauptdomain, und `check` auf jeder server-Zeile.
+ * eine Prüfung: ein GET auf einen Pfad mit einem Host und erwarteten Codes, und
+ * `check` auf jeder server-Zeile. `null`: keine.
  */
 function healthcheckOf(
   read: ProxyRead,
   domains: string[],
   problems: string[],
   notes: string[]
-): boolean {
+): HealthcheckOptions | null {
   const checks = read.servers.filter((s) => s.check).length;
   if (checks > 0 && checks < read.servers.length) {
     problems.push(t('Nur ein Teil der Ziele wird geprüft. Strix prüft alle oder keins.'));
-    return false;
+    return null;
   }
   const all = checks > 0;
   if (read.httpchk && all) {
-    if (!healthcheckPossible(domains)) {
+    const { exact, ...check }: ForeignCheck = readForeignCheck(read.httpchk.lines);
+    if (!healthcheckPossible(domains, check.healthcheckHost)) {
       if (read.servers.length > 1) {
         problems.push(t('Der Healthcheck braucht eine Domain ohne Stern. Ohne ihn verteilte HAProxy auch auf tote Ziele.'));
       } else {
         notes.push(t('Der Healthcheck entfällt: er braucht eine Domain ohne Stern.'));
       }
-      return false;
+      return null;
     }
+    const invalid = validateHealthcheck(check);
+    if (invalid) {
+      problems.push(t(invalid));
+      return null;
+    }
+    const values = { path: check.healthcheckPath, host: check.healthcheckHost ?? domains[0], status: check.healthcheckStatus };
     notes.push(
-      t('Healthcheck an. Bisher: „{line}". Strix prüft GET / mit dem Host-Header {domain} und erwartet eine Antwort unter 500.', {
-        line: read.httpchk,
-        domain: domains[0],
-      })
+      exact
+        ? t('Healthcheck: GET {path} mit dem Host {host}, erwartet wird {status}.', values)
+        : t('Healthcheck an. Bisher: „{line}". Strix fragt GET {path} mit dem Host {host} und erwartet {status}.', { line: read.httpchk.text, ...values })
     );
-    return true;
+    return check;
   }
   if (all) {
     if (read.servers.length > 1) {
@@ -1674,11 +1730,13 @@ function healthcheckOf(
       notes.push(t('Die Verbindungsprüfung entfällt. Bei einem einzigen Ziel ändert das nichts daran, wohin der Verkehr geht.'));
     }
   }
-  return false;
+  return null;
 }
 
 function stickyOf(read: ProxyRead, problems: string[], notes: string[]): boolean {
-  const marked = read.servers.filter((s) => s.cookie !== null);
+  // Eine Reserve trägt in Strix keine Marke, siehe `renderBackendBlock`.
+  const bound = read.servers.filter((s) => !s.backup);
+  const marked = bound.filter((s) => s.cookie !== null);
   if (!read.cookie) {
     if (marked.length > 0) problems.push(t('Cookie-Marken auf den server-Zeilen ohne cookie-Zeile im Backend.'));
     return false;
@@ -1698,7 +1756,7 @@ function stickyOf(read: ProxyRead, problems: string[], notes: string[]): boolean
     problems.push(t('Die Angaben {options} am Cookie kennt Strix nicht.', { options: foreign.join(' ') }));
     return false;
   }
-  if (marked.length !== read.servers.length) {
+  if (marked.length !== bound.length) {
     problems.push(t('Die Sitzungsbindung steht nicht auf jeder server-Zeile.'));
     return false;
   }
@@ -1765,6 +1823,12 @@ function emptyService(domains: string[]): CreateServiceInput {
   };
 }
 
+/** Ein Ziel in der Vorschau, mit dem, was es von den anderen unterscheidet. */
+function targetText({ target, weight, backup }: { target: string; weight: number | null; backup?: boolean }): string {
+  if (backup) return t('{target} (Reserve)', { target });
+  return weight === null ? target : t('{target} (Gewicht {weight})', { target, weight });
+}
+
 function httpEntry(
   domains: string[],
   route: DomainRoute,
@@ -1796,7 +1860,7 @@ function httpEntry(
       notes.push(...read.notes);
       if (read.redirect) {
         if (read.servers.length > 0) problems.push(t('Das Backend leitet weiter und hat zugleich Ziele.'));
-        if (read.balance || read.cookie || read.httpchk || read.tunnel || read.requestHeaders.length || read.responseHeaders.length) {
+        if (read.balance || read.cookie || read.httpchk || read.tunnel || read.compression.algo || read.rewrite || read.requestHeaders.length || read.responseHeaders.length) {
           problems.push(t('Das Backend leitet weiter und trägt daneben Einstellungen für Ziele.'));
         }
         service.redirect = read.redirect;
@@ -1807,12 +1871,16 @@ function httpEntry(
         if (read.balance !== null && !(HAPROXY_BALANCE as readonly string[]).includes(read.balance)) {
           problems.push(t('Das Verfahren balance {balance} kennt Strix nicht.', { balance: read.balance }));
         }
-        service.servers = read.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight }));
+        service.servers = read.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight, ...(s.backup ? { backup: true } : {}) }));
         service.balance = (HAPROXY_BALANCE as readonly string[]).includes(read.balance ?? '')
           ? (read.balance as HaproxyBalance)
           : null;
         service.sticky = stickyOf(read, problems, notes);
-        service.healthcheck = healthcheckOf(read, domains, problems, notes);
+        const check = healthcheckOf(read, domains, problems, notes);
+        service.healthcheck = check !== null;
+        if (check) Object.assign(service, readHealthcheckInput({ ...check }, domains[0]));
+        if (read.compression.algo) service.compression = true;
+        if (read.rewrite) service.rewrite = read.rewrite;
         service.requestHeaders = read.requestHeaders;
         service.responseHeaders = read.responseHeaders;
         service.tunnel = read.tunnel;
@@ -1845,6 +1913,9 @@ function httpEntry(
     if (read.servers.some((s) => s.weight !== null)) {
       problems.push(t('{rule}: eine Gewichtung an einer Pfad-Regel kennt Strix nicht.', { rule: where }));
     }
+    if (read.servers.some((s) => s.backup)) {
+      problems.push(t('{rule}: eine Reserve an einer Pfad-Regel kennt Strix nicht.', { rule: where }));
+    }
     const checks = read.servers.filter((s) => s.check).length;
     if (checks > 0 && checks < read.servers.length) {
       problems.push(t('{rule}: nur ein Teil der Ziele wird geprüft.', { rule: where }));
@@ -1852,11 +1923,12 @@ function httpEntry(
     // Strix schreibt die Zusätze in JEDES Backend des Eintrags.
     if (
       read.tunnel !== service.tunnel ||
+      read.compression.algo !== (service.compression === true) ||
       !sameHeaders(read.requestHeaders, service.requestHeaders) ||
       !sameHeaders(read.responseHeaders, service.responseHeaders)
     ) {
       problems.push(
-        t('{rule}: Header und lange Verbindungen stehen dort anders als am Hauptziel. Strix setzt sie für alle gleich.', {
+        t('{rule}: Header, lange Verbindungen und Komprimierung stehen dort anders als am Hauptziel. Strix setzt sie für alle gleich.', {
           rule: where,
         })
       );
@@ -1877,6 +1949,7 @@ function httpEntry(
       check: checks > 0 && checks === read.servers.length,
       backendTls: backendTlsOf(read, problems, where),
       ...(routeHost !== null ? { backendVerifyHost: routeHost } : {}),
+      ...(read.rewrite ? { rewrite: read.rewrite } : {}),
     };
     service.routes.push(routeInput);
   }
@@ -1901,7 +1974,7 @@ function httpEntry(
     targets: service.redirect
       ? [`→ ${service.redirect.to}`]
       : [
-          ...service.servers.map((s) => (s.weight === null ? s.target : t('{target} (Gewicht {weight})', { target: s.target, weight: s.weight }))),
+          ...service.servers.map(targetText),
           ...service.routes.map((r) => `${r.paths.join(' ')} → ${r.servers.map((s) => s.target).join(', ')}`),
         ],
     extras: [
@@ -1918,6 +1991,8 @@ function httpEntry(
       ...service.requestHeaders.map((h) => t('Header an das Ziel: {name}', { name: h.name })),
       ...service.responseHeaders.map((h) => t('Header an den Besucher: {name}', { name: h.name })),
       ...(service.tunnel ? [t('Lange Verbindungen')] : []),
+      ...(service.compression ? [t('Komprimierung')] : []),
+      ...[service.rewrite, ...service.routes.map((r) => r.rewrite)].flatMap((rewrite) => (rewrite ? [t('Pfad: {from} wird zu {to}', { ...rewrite })] : [])),
       ...(service.backendTls !== 'off' ? [tlsLabel(service.backendTls)] : []),
       ...unique([service.backendVerifyHost, ...service.routes.map((r) => r.backendVerifyHost)].filter((host): host is string => !!host)).map(
         (host) => t('Name im Zertifikat: {host}', { host })
@@ -1979,7 +2054,7 @@ function streamEntry(
     id: '',
     name: read.description,
     port: port ?? 0,
-    servers: read.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight })),
+    servers: read.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight, ...(s.backup ? { backup: true } : {}) })),
     balance: (STREAM_BALANCE as readonly string[]).includes(read.balance ?? '')
       ? (read.balance as StreamBalance)
       : null,
@@ -1998,7 +2073,7 @@ function streamEntry(
     line: head.head.no,
     domains: [],
     port,
-    targets: read.servers.map((s) => (s.weight === null ? s.target : t('{target} (Gewicht {weight})', { target: s.target, weight: s.weight }))),
+    targets: read.servers.map(targetText),
     extras: [
       ...(stream.balance ? [`balance ${stream.balance}`] : []),
       ...(stream.check ? [t('Verbindungsprüfung')] : []),

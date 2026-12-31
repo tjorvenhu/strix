@@ -1,17 +1,19 @@
 import {
-  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
+  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, Globe2, KeyRound, Lock, Pause, Route, Scale, ShieldAlert, ShieldCheck, ShieldOff, Shrink, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import { countryName } from '@/lib/country-flags';
+import type { CountryRule } from '@/lib/haproxy/countries';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
 import type { Translator } from '@/lib/i18n/translate';
-import { HEALTH_BADGES, type TargetBadge } from './TargetCard';
+import { HEALTH_BADGES, RESERVE_BADGE, type TargetBadge } from './TargetCard';
 import type { TargetRow } from './targetList';
 import type { ProxyRow } from './types';
 
 const SIZE = 12;
 
 /** Ob das Ziel antwortet. Eine Weiterleitung hat keins: HAProxy antwortet selbst. */
-export function healthBadge(service: HaproxyService, health: ServiceHealth, t: Translator['t']): TargetBadge {
+export function healthBadge(service: HaproxyService, health: ServiceHealth, t: Translator['t'], onReserve = false): TargetBadge {
   if (service.redirect) {
     return {
       key: 'health',
@@ -31,7 +33,7 @@ export function healthBadge(service: HaproxyService, health: ServiceHealth, t: T
       tooltip: t('Besucher sehen die Wartungsseite.'),
     };
   }
-  const { label, tone, tooltip } = HEALTH_BADGES[health];
+  const { label, tone, tooltip } = onReserve ? RESERVE_BADGE : HEALTH_BADGES[health];
   return { key: 'health', label: t(label), icon: <span className="dot" />, tone, tooltip: t(tooltip) };
 }
 
@@ -39,8 +41,9 @@ export function healthBadge(service: HaproxyService, health: ServiceHealth, t: T
  * Was Besucher aufhält: die Sperre und die Bot-Prüfung, auch wenn sie nicht am Ziel steht,
  * sondern für alle gilt. Dieselben Marken in der Liste und auf der Karte.
  */
-export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, plural }: Translator): TargetBadge[] {
-  const badges: TargetBadge[] = [];
+export function protectionBadges(service: HaproxyService, proxy: ProxyRow, translator: Translator): TargetBadge[] {
+  const { t, plural } = translator;
+  const badges: TargetBadge[] = countryBadge(service, translator);
   const locked = service.lockedDomains;
   if (locked.length > 0) {
     const all = locksEveryDomain(service.domains, locked);
@@ -104,6 +107,26 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
   return badges;
 }
 
+/** Aus welchen Ländern jemand an diesen Eintrag kommt, wenn nicht aus allen. */
+export function countryBadge({ blockedCountries, allowedCountries }: CountryRule, { t, locale }: Translator): TargetBadge[] {
+  const only = allowedCountries.length > 0;
+  const codes = only ? allowedCountries : blockedCountries;
+  if (codes.length === 0) return [];
+  const countries = codes.map((code) => countryName(code, locale)).join(', ');
+  return [
+    {
+      key: 'countries',
+      tone: 'warning',
+      icon: <Globe2 size={SIZE} />,
+      label:
+        codes.length === 1
+          ? t(only ? 'Nur aus {country}' : 'Nicht aus {country}', { country: countries })
+          : t(only ? 'Nur aus {count} Ländern' : 'Nicht aus {count} Ländern', { count: codes.length }),
+      tooltip: t(only ? 'Nur Besucher aus diesen Ländern kommen durch: {countries}' : 'Besucher aus diesen Ländern werden abgewiesen: {countries}', { countries }),
+    },
+  ];
+}
+
 /** Der Name eines Ziels in der Liste: seine Domain, der Name einer TCP-Weiterleitung oder ihr Port. */
 export function targetTitle(row: Pick<TargetRow, 'name' | 'stream'>, t: Translator['t']): string {
   if (row.name || !row.stream) return row.name;
@@ -121,10 +144,14 @@ export function readOnlyHint(service: HaproxyService, t: Translator['t']): strin
  * Wer an eine TCP-Weiterleitung herankommt. Die offene ist die auffälligste Marke: hinter einem
  * durchgereichten Port liegt kein Zertifikat und womöglich keine Anmeldung.
  */
-export function streamSourceBadge(stream: HaproxyStream, t: Translator['t']): TargetBadge {
+export function streamAccessBadges(stream: HaproxyStream, translator: Translator): TargetBadge[] {
+  const { t } = translator;
   const { allowedSources: sources } = stream;
+  const countries = countryBadge(stream, translator);
+  // Nennt der Eintrag die Länder, aus denen man hineinkommt, steht er nicht jedem offen.
+  if (sources.length === 0 && stream.allowedCountries.length > 0) return countries;
   if (sources.length === 0) {
-    return {
+    return [...countries, {
       key: 'open',
       tone: 'danger',
       icon: <ShieldOff size={SIZE} />,
@@ -132,9 +159,9 @@ export function streamSourceBadge(stream: HaproxyStream, t: Translator['t']): Ta
       tooltip: t(
         'Der Port nimmt Verbindungen von jeder Adresse an, sobald die Firewall ihn durchlässt. Geprüft wird dann nur noch vom Ziel selbst.'
       ),
-    };
+    }];
   }
-  return {
+  return [...countries, {
     key: 'limited',
     tone: 'warning',
     icon: <ShieldAlert size={SIZE} />,
@@ -142,7 +169,7 @@ export function streamSourceBadge(stream: HaproxyStream, t: Translator['t']): Ta
     tooltip: t('Nur erreichbar von {addresses}. Alles andere wird abgewiesen, bevor ein Byte gelesen wird.', {
       addresses: sources.join(', '),
     }),
-  };
+  }];
 }
 
 /** Alles Übrige, was an einem Ziel eingestellt ist. */
@@ -172,7 +199,7 @@ export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyRe
       tooltip: t('Strix ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.', { url: surface.url }),
     },
     !service.editable && { key: 'readonly', icon: <EyeOff size={SIZE} />, label: t('Nur lesbar'), tooltip: readOnlyReason },
-    service.balance !== null && service.servers.length > 1 && {
+    service.balance !== null && service.servers.filter((server) => !server.backup).length > 1 && {
       key: 'balance',
       icon: <Scale size={SIZE} />,
       label: t(BALANCE_LABELS[service.balance]),
@@ -191,8 +218,20 @@ export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyRe
       icon: <GitBranch size={SIZE} />,
       label: t(service.routes.length === 1 ? 'Ein Pfad' : '{count} Pfade', { count: service.routes.length }),
       tooltip: service.routes
-        .map((route) => `${route.paths.join(' ')} → ${route.servers.map((server) => server.target).join(', ')}`)
+        .map((route) => `${route.paths.join(' ')} → ${route.servers.map((server) => server.target).join(', ')}${route.rewrite ? ` (${route.rewrite.from} → ${route.rewrite.to})` : ''}`)
         .join(' · '),
+    },
+    service.rewrite !== null && {
+      key: 'rewrite',
+      icon: <Route size={SIZE} />,
+      label: t('Pfad umgeschrieben'),
+      tooltip: `${service.rewrite.from} → ${service.rewrite.to}`,
+    },
+    service.compression && {
+      key: 'compression',
+      icon: <Shrink size={SIZE} />,
+      label: t('Komprimiert'),
+      tooltip: t('Textantworten kommen gepackt beim Besucher an.'),
     },
     headers.length > 0 && { key: 'headers', icon: <SlidersHorizontal size={SIZE} />, label: t('Header'), tooltip: headers.join(' · ') },
     service.tunnel && {

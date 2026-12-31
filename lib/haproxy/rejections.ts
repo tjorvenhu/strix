@@ -13,6 +13,7 @@
 import { addressInNetwork } from '../geoip/networks';
 import { msgid } from '../i18n/translate';
 import type { AccessProtection } from './config';
+import { refusesAddress, type CountryRule } from './countries';
 import type { RequestEntry } from './log-view';
 import { isFreePath, PROBE_PATTERNS } from './shield';
 import { ACCESS_BACKEND } from './user-lock';
@@ -20,6 +21,7 @@ import { ACCESS_BACKEND } from './user-lock';
 export type RejectionKind =
   | 'blocked-ip'
   | 'blocked-country'
+  | 'target-country'
   | 'list'
   | 'origin'
   | 'pattern'
@@ -56,11 +58,14 @@ export interface RejectionContext {
   /** Ob die Anfrage auf einen Pfad ging, den ihr Ziel immer sperrt (`lock-exceptions.ts`). */
   deniedPath: (entry: RequestEntry) => boolean;
   countryOf: (ip: string) => string | null;
+  /** Die Länderregeln einzelner Ziele, je Backend. */
+  countryRules: ReadonlyMap<string, CountryRule>;
 }
 
 export const REJECTION_LABELS: Record<RejectionKind, string> = {
   'blocked-ip': msgid('Adresse gesperrt'),
   'blocked-country': msgid('Land gesperrt'),
+  'target-country': msgid('Land an diesem Ziel gesperrt'),
   list: msgid('Steht auf einer Sperrliste'),
   origin: msgid('Kommt aus VPN oder Rechenzentrum'),
   pattern: msgid('Angriffsmuster erkannt'),
@@ -151,7 +156,10 @@ export function rejectionOf(entry: RequestEntry, context: RejectionContext): Rej
     const reported = entry.mark === 'muster' && context.probesLogged;
     if (entry.mark === 'muster' && !reported) return { kind: 'pattern', match: patternMatch(entry.path) };
     const country = context.countryOf(entry.clientIp);
-    if (country && context.protection?.blockedCountries.includes(country)) return { kind: 'blocked-country', match: country };
+    if (context.protection && refusesAddress(context.protection, entry.clientIp, country)) return { kind: 'blocked-country', match: country };
+    // Die Regel eines Ziels steht in seinem Backend, das Log nennt es also.
+    const rule = entry.backend === null ? undefined : context.countryRules.get(entry.backend);
+    if (rule && refusesAddress(rule, entry.clientIp, country)) return { kind: 'target-country', match: country };
     if (context.deniedPath(entry)) return { kind: 'denied-path', match: null };
     // Der gemeldete Treffer überschreibt den Vermerk der Sperrliste: sie kann es auch gewesen sein.
     if (reported && context.lists) return { kind: context.adminOnly ? 'proxy' : 'list', match: null };

@@ -13,7 +13,7 @@ import { localServer } from '../helpers';
 import { containerInfo, haproxyContainerName } from '../docker';
 import { probeProxy, readBackendCas, readCertificateInventory } from '../haproxy/provision';
 import { CA_WARN_DAYS, caDaysLeft, caUsers } from '../haproxy/backend-ca';
-import { HAPROXY_CERT_DIR, serviceHealth, type BackendServerState, type HaproxyRoute } from '../haproxy/config';
+import { HAPROXY_CERT_DIR, onReserve, serviceHealth, type BackendServerState, type HaproxyBackendServer, type HaproxyRoute } from '../haproxy/config';
 import { streamLabel } from '../haproxy/streams';
 import { pemFileName } from '../haproxy/certs';
 import { CERT_WARN_DAYS, UPLOAD_WARN_DAYS, certificateDue, pemExpiry, uploadedDue } from '../system/certificates';
@@ -30,12 +30,14 @@ interface CheckState {
   running: boolean;
   haproxy: Map<string, Streak>;
   targets: Map<string, Streak>;
+  /** Wer auf seiner Reserve läuft. `down` heißt hier: die gewöhnlichen Ziele stehen. */
+  reserve: Map<string, Streak>;
 }
 
 const globalState = globalThis as unknown as { __strixNotifyChecks?: CheckState };
 
 function state(): CheckState {
-  const s = (globalState.__strixNotifyChecks ??= { running: false, haproxy: new Map(), targets: new Map() });
+  const s = (globalState.__strixNotifyChecks ??= { running: false, haproxy: new Map(), targets: new Map(), reserve: new Map() });
   return s;
 }
 
@@ -76,6 +78,8 @@ interface Target {
   id: string;
   addresses: string[];
   targets: string[];
+  /** Die gewöhnlichen Ziele des eigenen Backends, ohne Reserve und ohne Pfad-Regeln. */
+  regular: string[];
   up: number;
   total: number;
 }
@@ -91,16 +95,19 @@ async function checkTargets(now: string): Promise<void> {
   const probe = await probeProxy(localServer());
   if (!probe.configReadable) {
     s.targets = new Map();
+    s.reserve = new Map();
     return;
   }
 
   const known = new Map<string, Target>();
   const observations = new Map<string, Observed>();
-  const observe = (target: Omit<Target, 'up' | 'total'>, backends: string[], routes: HaproxyRoute[]) => {
+  const reserves = new Map<string, Observed>();
+  const observe = (target: Omit<Target, 'up' | 'total' | 'regular'>, servers: HaproxyBackendServer[], backends: string[], routes: HaproxyRoute[]) => {
     const health = serviceHealth({ id: target.id, routes }, probe.serverStates);
     if (health === 'unknown') return;
     const key = `${target.kind}:${target.id}`;
-    known.set(key, { ...target, ...counts(backends, probe.serverStates) });
+    known.set(key, { ...target, regular: servers.filter((server) => !server.backup).map((server) => server.target), ...counts(backends, probe.serverStates) });
+    if (servers.some((server) => server.backup)) reserves.set(key, onReserve({ id: target.id, servers }, probe.serverStates) ? 'down' : 'up');
     observations.set(key, health === 'down' ? 'down' : 'up');
   };
 
@@ -117,6 +124,7 @@ async function checkTargets(now: string): Promise<void> {
           ...service.routes.flatMap((route) => route.servers.map((server) => server.target)),
         ],
       },
+      service.servers,
       [service.id, ...service.routes.map((route) => route.backend)],
       service.routes
     );
@@ -129,6 +137,7 @@ async function checkTargets(now: string): Promise<void> {
         addresses: [streamLabel(stream)].filter(Boolean),
         targets: stream.servers.map((server) => server.target),
       },
+      stream.servers,
       [stream.id],
       []
     );
@@ -169,6 +178,15 @@ async function checkTargets(now: string): Promise<void> {
       announced.outlets
     );
   }
+
+  const reserve = advanceStreaks(s.reserve, reserves, now);
+  s.reserve = reserve.streaks;
+  for (const entry of reserve.down) {
+    const { kind, id, addresses, regular } = known.get(entry.id)!;
+    await notify({ type: 'backend_on_reserve', kind, id, addresses, targets: regular, since: entry.since });
+  }
+  // Ohne eigene Entwarnung. Vermerkt wird es trotzdem: das nächste Einspringen ist wieder eine Meldung wert.
+  for (const key of reserve.recovered) await resolveOutage(key, now, 'backend_on_reserve');
 }
 
 /** Alle zwei Minuten: läuft HAProxy, antworten die Ziele. */
@@ -179,7 +197,10 @@ export async function runHealthChecks(): Promise<void> {
   try {
     const now = new Date().toISOString();
     if (await checkHaproxy(now)) await checkTargets(now);
-    else s.targets = new Map();
+    else {
+      s.targets = new Map();
+      s.reserve = new Map();
+    }
   } catch (err) {
     log('Prüfung von HAProxy und Zielen gescheitert', err);
   } finally {

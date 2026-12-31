@@ -10,7 +10,8 @@ import { geoipTable } from '../geoip/store';
 import { getSSHConfig, localServer } from '../helpers';
 import { sshExec } from '../ssh';
 import { awkCommand, logTail } from './access-log';
-import { HAPROXY_CFG, ownsDomain, parseGlobalSettings, parseHaproxyConfig } from './config';
+import { HAPROXY_CFG, ownsDomain, parseGlobalSettings, parseHaproxyConfig, protectionActive } from './config';
+import { hasCountries } from './countries';
 import { HAPROXY_LOG_FILE } from '../haproxy-log';
 import { addressInNetwork } from '../geoip/networks';
 import { listShieldHits } from './bans';
@@ -111,7 +112,14 @@ export async function rejectionContext(): Promise<Settings> {
     .filter((service) => service.deniedPaths.length > 0)
     .map(({ lockedDomains, bypassIps, deniedPaths }) => ({ lockedDomains, bypassIps, denied: deniedPathTest(deniedPaths) }));
   const bot = (shield !== null && needsBot(shield, false)) || services.some((service) => service.botCheck);
-  const blocks = protection !== null && (protection.blockedIps.length > 0 || protection.blockedCountries.length > 0 || protection.rateLimit !== null);
+  const countryRules = new Map(
+    services
+      .filter(hasCountries)
+      .flatMap(({ id, routes, blockedCountries, allowedCountries }) =>
+        [id, ...routes.map((route) => route.backend)].map((backend) => [backend, { blockedCountries, allowedCountries }] as const)
+      )
+  );
+  const blocks = protectionActive(protection) || countryRules.size > 0;
   return {
     protection,
     adminOnly,
@@ -129,6 +137,7 @@ export async function rejectionContext(): Promise<Settings> {
           service.denied(path.split('?')[0])
       ),
     countryOf: (ip) => lookupCountry(table, ip),
+    countryRules,
     // Nicht lesbar (von Hand geändert) heißt nicht „aus".
     active: adminOnly || withDenied.length > 0 || bot || blocks || shield === null || protection === null || shield.probes === 'block' || shield.guard !== null || shield.lists.length > 0,
     banHits: shield?.ban?.hits ?? null,

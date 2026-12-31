@@ -17,6 +17,7 @@ import { usePolling } from '@/components/usePolling';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { HTTPS_MARKER } from '@/lib/haproxy/blocks';
 import type { GlobalSettings } from '@/lib/haproxy/config';
+import type { CountryContext } from '@/lib/haproxy/country-context';
 import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
 
 import AreaTabs, { useArea, type Area as AreaEntry } from '@/components/AreaTabs';
@@ -25,7 +26,6 @@ import VersionsView from '@/components/reverse-proxy/VersionsView';
 import ProtectionSection, {
   protectionDraft,
   protectionPayload,
-  type ProtectionContext,
   type ProtectionDraft,
 } from '@/components/reverse-proxy/ProtectionSection';
 import SurfaceAccessCard from '@/components/reverse-proxy/SurfaceAccessCard';
@@ -115,7 +115,7 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
   const { t, rich } = useT();
 
   const [rows, setRows] = useState<SettingsRow[]>([]);
-  const [protectionContext, setProtectionContext] = useState<ProtectionContext | null>(null);
+  const [protectionContext, setProtectionContext] = useState<CountryContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');

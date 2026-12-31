@@ -142,6 +142,7 @@ describe('diffBaseConfig', () => {
       protection: {
         blockedIps: ['198.51.100.0/24'],
         blockedCountries: ['RU'],
+        allowedCountries: [],
         rateLimit: { requests: 300, period: '10s' },
       },
     });

@@ -127,17 +127,21 @@ export interface ResolvedOutage {
  * Einen gemeldeten Ausfall überall als vorbei vermerken. `null`: er wurde
  * nirgends gemeldet, dann ist auch keine Entwarnung fällig.
  */
-export async function resolveOutage(subject: string, at: string): Promise<ResolvedOutage | null> {
+export async function resolveOutage(
+  subject: string,
+  at: string,
+  type: 'backend_down' | 'backend_on_reserve' = 'backend_down'
+): Promise<ResolvedOutage | null> {
   const outlets = new Set<string>();
   const since: string[] = [];
-  const mail = await resolveState('backend_down', subject, at);
+  const mail = await resolveState(type, subject, at);
   if (mail) {
     outlets.add(MAIL_OUTLET);
     since.push(mail.firstSentAt ?? mail.lastSentAt);
   }
   try {
     for (const channel of await listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS)) {
-      const state = await resolveState('backend_down', channelSubject(channel.$id, subject), at);
+      const state = await resolveState(type, channelSubject(channel.$id, subject), at);
       if (!state) continue;
       outlets.add(channel.$id);
       since.push(state.firstSentAt ?? state.lastSentAt);

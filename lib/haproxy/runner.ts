@@ -61,6 +61,7 @@ import { msgid } from '../i18n/translate';
 import type { ChallengeChoice } from './challenge';
 import type { SurfaceProtection } from './protected';
 import type { CreateServiceInput, HaproxyService, GlobalSettingsInput } from './config';
+import type { CountryRule } from './countries';
 import { streamLabel, type CreateStreamInput, type HaproxyStream } from './streams';
 import type { Server, HaproxyRun, HaproxyAction, HaproxyPhase, RunStatus } from '../types';
 
@@ -196,8 +197,9 @@ function describe(opts: RunOptions): { domains: string | null; targets: string |
   if (opts.settings) {
     // Kein Dienst, keine Domains. Was sich geändert hat, steht als Zusammenfassung
     // in der Ziel-Spalte — sonst wäre die Zeile in der Historie leer.
-    const { httpsLines } = opts.settings;
-    const written = httpsLines.join(' · ') || msgid('nichts gesetzt');
+    const { httpsLines, protection } = opts.settings;
+    const countries = protection ? countriesText(protection) : '';
+    const written = [...(countries ? [`Besucher ${countries}`] : []), ...httpsLines].join(' · ') || msgid('nichts gesetzt');
     return {
       domains: null,
       // Die Spalte fasst 1024 Zeichen. Ein Block, der darüber hinausgeht, soll
@@ -272,6 +274,12 @@ function protectionOf(opts: RunOptions): SurfaceProtection {
   return opts.protection;
 }
 
+/** Wer nach seinem Land durchkommt. Leer: die Regel nennt keins. */
+function countriesText({ blockedCountries, allowedCountries }: Partial<CountryRule>): string {
+  if (allowedCountries?.length) return `nur aus ${allowedCountries.join(', ')}`;
+  return blockedCountries?.length ? `nicht aus ${blockedCountries.join(', ')}` : '';
+}
+
 function auditDetails(opts: RunOptions, failure: string | null): string {
   const { serviceId, input } = opts;
   const suffix = failure ? `, fehlgeschlagen: ${failure}` : '';
@@ -298,8 +306,10 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
     const renamedStream = opts.streamInput && opts.streamInput.id !== serviceId
       ? ` → ${opts.streamInput.id}`
       : '';
-    const sources =
-      s.allowedSources.length > 0 ? `nur von ${s.allowedSources.join(', ')}` : 'von überall';
+    const sources = [
+      s.allowedSources.length > 0 ? `nur von ${s.allowedSources.join(', ')}` : s.allowedCountries?.length ? '' : 'von überall',
+      countriesText(s),
+    ].filter(Boolean).join(', ');
     return (
       `TCP ${serviceId}${renamedStream}: ${streamLabel(s)} → ` +
       `${s.servers.map((t) => t.target).join(', ')} (${sources})${suffix}`
@@ -308,8 +318,8 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
   const renamed = input && input.id !== serviceId ? ` → ${input.id}` : '';
   const what = input
     ? `: ${input.domains.join(', ')} → ${
-        input.redirect ? input.redirect.to : input.servers.map((s) => s.target).join(', ')
-      }`
+        input.redirect ? input.redirect.to : input.servers.map((s) => (s.backup ? `${s.target} (Reserve)` : s.target)).join(', ')
+      }${countriesText(input) && ` (${countriesText(input)})`}`
     : '';
   return `${serviceId}${renamed}${what}${suffix}`;
 }

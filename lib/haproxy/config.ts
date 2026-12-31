@@ -22,7 +22,31 @@
  * lesbar daneben stehen.
  */
 
-import { blockRange, chunks, clean, HTTPS_MARKER, quoted, SECTION_KEYWORDS, unquoted, VALUES_PER_LINE } from './blocks';
+import { blockRange, chunks, clean, HTTPS_MARKER, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
+import { COMPRESSION_LINES } from './compression';
+import {
+  countryLines,
+  guessCountries,
+  hasCountries,
+  isCountryLine,
+  mergeCountries,
+  NO_COUNTRIES,
+  readCountries,
+  readCountryLines,
+  validateCountries,
+  type CountryRule,
+} from './countries';
+import {
+  HEALTHCHECK_LINE,
+  healthcheckLines,
+  healthcheckSni,
+  readHealthcheckInput,
+  readHealthcheckLines,
+  validateHealthcheck,
+  HEALTHCHECK_DEFAULTS,
+  type HealthcheckOptions,
+} from './healthcheck';
+import { readRewriteInput, readRewriteLine, rewriteLine, validateRewrite, type PathRewrite } from './path-rewrite';
 import { isValidSourceAddress } from './source-address';
 import { interpolate, msg, msgid, type Message, type Params } from '../i18n/translate';
 import {
@@ -391,6 +415,7 @@ interface ServiceAddons {
   guardExempt?: boolean;
   paused?: boolean;
   portalPage?: boolean;
+  compression?: boolean;
 }
 
 /** In der Reihenfolge, in der eine Anfrage sie durchläuft: erst die
@@ -405,6 +430,7 @@ function addonLines(addons: ServiceAddons): string[] {
     ...(addons.guardExempt ? [CALM_LINE] : []),
     ...addons.requestHeaders.map((rule) => headerLine('request', rule)),
     ...addons.responseHeaders.map((rule) => headerLine('response', rule)),
+    ...(addons.compression ? COMPRESSION_LINES : []),
   ];
 }
 
@@ -733,7 +759,8 @@ export function domainCovers(pattern: string, host: string): boolean {
  * tun, was das Formular auch selbst tun kann. Der Schalter geht deshalb aus und
  * wird gesperrt, mit dem Grund daneben — sichtbar und nicht still.
  */
-export function healthcheckPossible(domains: string[]): boolean {
+export function healthcheckPossible(domains: string[], ownHost?: string | null): boolean {
+  if (ownHost) return true;
   // Noch keine Domain getippt heißt „nichts spricht dagegen" und nicht
   // „unmöglich": sonst wäre der Schalter beim Öffnen des Dialogs gesperrt und
   // ginge erst auf, wenn das erste Feld gefüllt ist.
@@ -851,6 +878,9 @@ export interface HaproxyBackendServer {
   /** Wie HAProxy dieses Ziel anspricht, siehe `BackendTls`. Gelesen wird es je
    *  Zeile; das Formular kennt es je Backend (`CreateServiceInput.backendTls`). */
   tls: BackendTls;
+  /** Eine Reserve (`server … backup`): bekommt erst dann etwas, wenn keins der übrigen Ziele antwortet.
+   *  Bei mehreren die erste, die antwortet. Fehlt das Feld, ist es ein gewöhnliches Ziel. */
+  backup?: boolean;
 }
 
 /**
@@ -1014,10 +1044,12 @@ export function backendCheckSni(
   check: boolean,
   tls: BackendTls,
   mainDomain: string,
-  verifyHost: string | null = null
+  verifyHost: string | null = null,
+  checkHost: string | null = null
 ): string | null {
   if (!check || tls === 'off') return null;
-  const fixed = backendVerifyHostFor(tls, verifyHost);
+  // Der Check nennt im SNI denselben Namen wie im Host-Header: Apache etwa lehnt zwei verschiedene ab.
+  const fixed = backendVerifyHostFor(tls, verifyHost) ?? healthcheckSni(checkHost);
   if (fixed !== null) return fixed;
   if (!mainDomain || isWildcardDomain(mainDomain)) return null;
   return mainDomain;
@@ -1055,7 +1087,7 @@ export type ServiceKind = 'proxy' | 'balance' | 'redirect';
  * unterscheiden sich in den server-Zeilen (`check` steht nur im gelesenen). */
 export function serviceKind(service: {
   redirect: RedirectTarget | null;
-  servers: readonly { weight: number | null }[];
+  servers: readonly { weight: number | null; backup?: boolean }[];
   balance: HaproxyBalance | null;
   sticky: boolean;
 }): ServiceKind {
@@ -1063,7 +1095,8 @@ export function serviceKind(service: {
   if (
     service.balance !== null ||
     service.sticky ||
-    service.servers.length > 1 ||
+    // Eine Reserve verteilt nichts: sie wartet.
+    service.servers.filter((s) => !s.backup).length > 1 ||
     service.servers.some((s) => s.weight !== null)
   ) {
     return 'balance';
@@ -1106,6 +1139,8 @@ export interface HaproxyRoute {
   /** Der feste Name, gegen den das Zertifikat der Ziele dieser Regel geprüft
    *  wird. `null`: die Domain der Anfrage. Siehe `isValidVerifyHost`. */
   backendVerifyHost: string | null;
+  /** Der Pfad, den das Ziel bekommt (`path-rewrite.ts`). Eigen je Regel. */
+  rewrite: PathRewrite | null;
 }
 
 /**
@@ -1150,7 +1185,7 @@ export interface RedirectTarget {
   permanent: boolean;
 }
 
-export interface HaproxyService {
+export interface HaproxyService extends CountryRule, HealthcheckOptions {
   /** Der Backend-Name. Er ist die Kennung des Dienstes. */
   id: string;
   aclName: string;
@@ -1232,6 +1267,10 @@ export interface HaproxyService {
   paused: boolean;
   /** Dieses Ziel ist die Seite des Captive Portals (`PORTAL_PAGE_LINES`). */
   portalPage: boolean;
+  /** `COMPRESSION_LINES` stehen im Backend. */
+  compression: boolean;
+  /** Der Pfad, den das Ziel bekommt. Nicht für die Pfad-Regeln, die haben ihren eigenen. */
+  rewrite: PathRewrite | null;
   /** Wie die Ziele des eigenen Backends angesprochen werden. Stehen dort
    *  verschiedene Arten nebeneinander, gilt die der ersten Zeile, und der
    *  Eintrag ist nur lesbar. */
@@ -1297,6 +1336,8 @@ interface BackendServerInput {
   /** Der Anteil dieses Ziels. `null` schreibt keine `weight`-Angabe und lässt
    *  HAProxys Vorgabe gelten. Siehe `HaproxyBackendServer.weight`. */
   weight: number | null;
+  /** Siehe `HaproxyBackendServer.backup`. Braucht den Healthcheck und mindestens ein gewöhnliches Ziel daneben. */
+  backup?: boolean;
 }
 
 /**
@@ -1325,9 +1366,11 @@ export interface RouteInput {
   backendTls: BackendTls;
   /** Eigen je Regel, siehe `CreateServiceInput.backendVerifyHost`. */
   backendVerifyHost?: string | null;
+  rewrite?: PathRewrite | null;
 }
 
-export interface CreateServiceInput {
+/** Die Länder und die Angaben zum Healthcheck sind freiwillig: ohne sie bleibt es bei dem, was immer galt. */
+export interface CreateServiceInput extends Partial<CountryRule>, Partial<HealthcheckOptions> {
   scope: HaproxyScope;
   id: string;
   domains: string[];
@@ -1394,6 +1437,10 @@ export interface CreateServiceInput {
    * genauen Pfade durchlassen, stünde die Oberfläche offen. Einmal gesetzt, bleibt es deshalb dabei (`replaceService`).
    */
   portalPage?: boolean;
+  /** Textantworten auf dem Weg zum Besucher packen (`compression.ts`). Fehlt das Feld, heißt das nein. */
+  compression?: boolean;
+  /** Der Pfad, den das Ziel bekommt (`path-rewrite.ts`). */
+  rewrite?: PathRewrite | null;
   healthcheck: boolean;
   /** Wie HAProxy die Ziele des eigenen Backends anspricht. Gilt für jede
    *  server-Zeile darin, nicht für die der Pfad-Regeln (die haben ihr eigenes).
@@ -1449,10 +1496,16 @@ function validateDomainCount(domains: string[]): Message | null {
   return null;
 }
 
+const countriesOf = (input: Partial<CountryRule>): CountryRule => ({
+  blockedCountries: input.blockedCountries ?? [],
+  allowedCountries: input.allowedCountries ?? [],
+});
+
 /** Außer Domains, Gruppe und Pause gibt es an der Portalseite nichts einzustellen. */
 function isPlainPortalPage(input: CreateServiceInput): boolean {
   const extras = [input.routes, input.lockedDomains, input.requestHeaders, input.responseHeaders].some((list) => list.length > 0);
-  return !extras && !input.redirect && !input.sticky && !input.tunnel && !input.botCheck && input.backendTls === 'off';
+  const own = input.compression || input.rewrite || hasCountries(countriesOf(input));
+  return !extras && !own && !input.redirect && !input.sticky && !input.tunnel && !input.botCheck && input.backendTls === 'off';
 }
 
 function validateService(input: CreateServiceInput, idGiven: boolean): Message | null {
@@ -1527,6 +1580,7 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     if (input.botCheck) {
       return msg('Eine Weiterleitung hat keine Bot-Prüfung.');
     }
+    if (input.compression) return msg('Eine Weiterleitung hat keine Antwort, die sich komprimieren ließe.');
     if (addonLines(input).length > 0) {
       return msg('Eine Weiterleitung hat keine Header und keine langen Verbindungen.');
     }
@@ -1542,10 +1596,16 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     if (input.backendTls !== 'off') {
       return msg('Eine Weiterleitung hat kein HTTPS zum Ziel.');
     }
+    if (input.rewrite) return msg('Eine Weiterleitung schreibt keinen Pfad um.');
   } else {
-    const serversInvalid = validateServers(input.servers, null);
+    const serversInvalid = validateServers(input.servers, null) ?? validateReserve(input.servers, input.healthcheck);
     if (serversInvalid) return serversInvalid;
   }
+  const optionInvalid =
+    (input.healthcheck ? validateHealthcheck(input) : null) ??
+    (input.rewrite ? validateRewrite(input.rewrite) : null) ??
+    validateCountries(countriesOf(input));
+  if (optionInvalid) return optionInvalid;
 
   // Eine gesperrte Domain, die dem Eintrag nicht gehört, wäre eine ACL auf eine
   // fremde Domain — der Verkehr dorthin ginge weiterhin woanders hin, und die
@@ -1654,7 +1714,7 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     const routeHostInvalid = validateVerifyHost(route.backendTls, route.backendVerifyHost);
     if (routeHostInvalid) return routeHostInvalid;
 
-    const routeServers = validateServers(route.servers, name);
+    const routeServers = validateServers(route.servers, name) ?? (route.rewrite ? validateRewrite(route.rewrite) : null);
     if (routeServers) return routeServers;
   }
 
@@ -1725,6 +1785,23 @@ function validateServers(
   return null;
 }
 
+/**
+ * Eine Reserve springt ein, wenn HAProxy die übrigen Ziele für tot hält, und das erfährt es nur aus dem
+ * Healthcheck. Ohne ihn stünde sie da und bekäme nie etwas. Für Ziele und TCP-Weiterleitungen gleich.
+ */
+export function validateReserve(servers: readonly { target: string; weight: number | null; backup?: boolean }[], check: boolean): Message | null {
+  const reserves = servers.filter((server) => server.backup);
+  if (reserves.length === 0) return null;
+  if (reserves.length === servers.length) {
+    return msg('Neben einer Reserve braucht es mindestens ein gewöhnliches Ziel, für das sie einspringt.');
+  }
+  const weighted = reserves.find((server) => server.weight !== null);
+  if (weighted) return msg('Die Reserve {target} hat kein Gewicht: sie bekommt alles oder nichts.', { target: weighted.target });
+  return check
+    ? null
+    : msg('Eine Reserve braucht die Prüfung der Ziele. Ohne sie merkt HAProxy keinen Ausfall, und die Reserve springt nie ein.');
+}
+
 /* ── Lesen ── */
 
 /**
@@ -1753,25 +1830,6 @@ export function scopeResolver(lines: string[], kind: ScopeKind) {
  *
  * Wer `renderBackendBlock` erweitert, erweitert diese Liste mit. Der Test
  * „was gerendert wurde, ist danach bearbeitbar" hält das fest. */
-
-/** Die drei Healthcheck-Zeilen, wie `renderBackendBlock` sie schreibt. Mit dem
- *  Host-Header, denn der hängt an der Hauptdomain. */
-function healthcheckLinesFor(mainDomain: string, expect = HEALTHCHECK_EXPECT): string[] {
-  return ['option httpchk', `http-check send meth GET uri / ver HTTP/1.1 hdr Host ${mainDomain}`, expect];
-}
-
-/**
- * Auch 4xx heißt: das Ziel lebt. Viele Anwendungen antworten auf `/` ohne Anmeldung mit 401,
- * 403 oder 404, und mit `200-399` nahm HAProxy sie aus dem Betrieb: jeder Besucher bekam 503
- * von einer Anwendung, die lief. Weg ist ein Ziel, das 5xx schickt oder gar nicht antwortet.
- */
-const HEALTHCHECK_EXPECT = 'http-check expect status 200-499';
-/** Wie die Zeile bis 0.6 hieß. Wird gelesen und beim nächsten Speichern des Ziels ersetzt. */
-const HEALTHCHECK_EXPECT_BEFORE = 'http-check expect status 200-399';
-
-/** Ob eine Zeile zur Healthcheck-Gruppe gehört — unabhängig davon, ob die
- *  Gruppe vollständig und der Host-Header der richtige ist. */
-const HEALTHCHECK_LINE = /^(option httpchk$|http-check )/;
 
 /** Die `balance`-Zeile, so wie `renderBackendBlock` sie schreibt: ein Wort und
  *  nichts dahinter. `balance uri whole` oder `balance hdr(Host)` fällt bewusst
@@ -1846,6 +1904,8 @@ export function readServerParams(rest: string): {
   /** Der feste Name aus `sni str(<name>)`, sonst `null` (SNI aus dem Host). */
   verifyHost: string | null;
   checkSni: string | null;
+  /** `backup` steht am Ende: eine Reserve. */
+  backup: boolean;
   leftover: string[];
 } {
   const tokens = rest.trim().split(/\s+/).filter(Boolean);
@@ -1905,7 +1965,10 @@ export function readServerParams(rest: string): {
     at += 2;
   }
 
-  return { check, weight, cookie, tls, verifyHost, checkSni, leftover: tokens.slice(at) };
+  const backup = tokens[at] === 'backup';
+  if (backup) at++;
+
+  return { check, weight, cookie, tls, verifyHost, checkSni, backup, leftover: tokens.slice(at) };
 }
 
 /**
@@ -1932,6 +1995,7 @@ export function serverParams(input: {
   /** Der feste Name, gegen den geprüft wird. Fehlt er, gilt die Domain der Anfrage. */
   verifyHost?: string | null;
   checkSni: string | null;
+  backup?: boolean;
 }): string {
   return [
     input.check ? ' check' : '',
@@ -1939,6 +2003,7 @@ export function serverParams(input: {
     input.cookie === null ? '' : ` cookie ${input.cookie}`,
     input.tls === 'off' ? '' : ` ${backendTlsParams(input.tls, input.verifyHost ?? null)}`,
     input.tls === 'off' || input.checkSni === null ? '' : ` check-sni ${input.checkSni}`,
+    input.backup ? ' backup' : '',
   ].join('');
 }
 
@@ -1962,6 +2027,12 @@ interface ParsedBackend {
   /** Was von `PORTAL_PAGE_LINES` dasteht. Sie gelten nur vollständig und in dieser Reihenfolge. */
   portalLines: string[];
   portalPage: boolean;
+  /** Was von `COMPRESSION_LINES` dasteht. Auch sie gelten nur zusammen. */
+  compressionLines: string[];
+  compression: boolean;
+  rewrite: PathRewrite | null;
+  /** Die Zeilen der Länderregel, wie sie dastehen (`readCountryLines`). */
+  countryLines: string[];
   /** Die Weiterleitung, wenn genau eine dasteht. Eine zweite ist ein
    *  `extras`-Eintrag: das Formular kennt eine. */
   redirect: RedirectTarget | null;
@@ -1994,14 +2065,15 @@ interface ParsedBackend {
 function readBackendTls(
   backend: ParsedBackend,
   check: boolean,
-  mainDomain: string
+  mainDomain: string,
+  checkHost: string | null = null
 ): { tls: BackendTls; verifyHost: string | null; extras: string[] } {
   const tls = backend.servers[0]?.tls ?? 'off';
   // Wie die Art: der Name der ersten Zeile gilt. Das Formular kennt einen je
   // Backend, und eine Zeile mit einem anderen prüfte neu geschrieben gegen
   // den falschen.
   const verifyHost = backend.serverLines[0]?.verifyHost ?? null;
-  const expectedSni = backendCheckSni(check, tls, mainDomain, verifyHost);
+  const expectedSni = backendCheckSni(check, tls, mainDomain, verifyHost, checkHost);
   const extras = backend.servers.flatMap((server, position) => {
     const line = backend.serverLines[position];
     if (!line || backend.extras.includes(line.text)) return [];
@@ -2084,6 +2156,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
           paused: false,
           portalLines: [],
           portalPage: false,
+          compressionLines: [],
+          compression: false,
+          rewrite: null,
+          countryLines: [],
           redirect: null,
           balance: null,
           stickyCookie: null,
@@ -2112,16 +2188,18 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
          * sie es nicht. Eine anders sortierte Zeile käme beim Speichern
          * umsortiert heraus, und ein Diff, in dem sich Zeilen bewegen, ohne
          * dass sich etwas ändert, ist der, den beim Nachsehen niemand liest. */
-        const { check, weight, cookie, tls, verifyHost, checkSni, leftover } = readServerParams(server[3] ?? '');
+        const { check, weight, cookie, tls, verifyHost, checkSni, backup, leftover } = readServerParams(server[3] ?? '');
 
-        entry.servers.push({ name, target: server[2], check, weight, tls });
+        entry.servers.push({ name, target: server[2], check, weight, tls, ...(backup ? { backup } : {}) });
         entry.serverLines.push({ text: line, checkSni, verifyHost });
         // Die Marke MUSS der eigene Servername sein: HAProxy schickt den Wert
         // aus dem Cookie an genau den Server, der so heißt. Ein abweichender
         // Wert bindet an ein anderes Ziel, und neu geschrieben stünde dort der
         // Name — eine stille Umleitung aller gebundenen Sitzungen.
         if (cookie === name) entry.cookieServerLines.push(line);
-        if (leftover.length > 0 || (cookie !== null && cookie !== name)) entry.extras.push(line);
+        // Eine Reserve trägt weder Gewicht noch Marke, siehe `renderBackendBlock`.
+        const odd = backup && (weight !== null || cookie !== null);
+        if (leftover.length > 0 || (cookie !== null && cookie !== name) || odd) entry.extras.push(line);
         return;
       }
 
@@ -2152,6 +2230,24 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       if (PORTAL_PAGE_LINES.includes(line)) {
         entry.portalLines.push(line);
         entry.portalPage = entry.portalLines.join('\n') === PORTAL_PAGE_LINES.join('\n');
+        return;
+      }
+
+      if (COMPRESSION_LINES.includes(line)) {
+        entry.compressionLines.push(line);
+        entry.compression = entry.compressionLines.join('\n') === COMPRESSION_LINES.join('\n');
+        return;
+      }
+
+      if (isCountryLine(line)) {
+        entry.countryLines.push(line);
+        return;
+      }
+
+      const rewrite = readRewriteLine(line);
+      if (rewrite) {
+        if (entry.rewrite) entry.extras.push(line);
+        else entry.rewrite = rewrite;
         return;
       }
 
@@ -2308,7 +2404,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
 
     const id = use.backend;
     const backend = backends.get(id);
-    const extras: string[] = [...(backend?.extras ?? [])];
+    const extras: string[] = [...(backend ? [...backend.extras, ...halfLines(backend)] : [])];
     // Eine Portalseite, an der jemand Zeilen geändert hat: nur lesen.
     if (backend && !backend.portalPage) extras.push(...backend.portalLines);
 
@@ -2456,27 +2552,21 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     // anderen ist nicht reproduzierbar: beim Speichern stünde dort, was im
     // Backend des Dienstes steht.
     const ownAddons = backend ? addonLines(backend) : [];
+    const ownShared = [...(backend?.countryLines ?? []), ...ownAddons];
     const routeAddonsMatch = routes.every(
-      (route) => route.addonLines.join('\n') === ownAddons.join('\n')
+      (route) => route.addonLines.join('\n') === ownShared.join('\n')
     );
 
-    // Die Healthcheck-Gruppe muss vollständig sein UND den Host-Header der
-    // Hauptdomain tragen: `hdr Host alt.example` unter einer Domain, die inzwischen
-    // anders heißt, würde beim Speichern still umgeschrieben.
+    // Der Healthcheck zählt nur vollständig. Ein anderer Host als die Hauptdomain ist eine eigene Angabe.
     const checkLines = backend?.checkLines ?? [];
-    const expectedCheck = healthcheckLinesFor(
-      domains[0] ?? '',
-      checkLines.includes(HEALTHCHECK_EXPECT_BEFORE) ? HEALTHCHECK_EXPECT_BEFORE : HEALTHCHECK_EXPECT
-    );
-    const healthcheck =
-      checkLines.length === expectedCheck.length &&
-      expectedCheck.every((l) => checkLines.includes(l));
+    const checkOptions = readHealthcheckLines(checkLines, domains[0] ?? '');
+    const healthcheck = checkOptions !== null;
     if (checkLines.length > 0 && !healthcheck) extras.push(...checkLines);
 
     // HTTPS zum Ziel: eine Art für alle Zeilen, und der SNI des Healthchecks
     // ist der, den ein Neuschreiben setzen würde.
     const backendTls = backend
-      ? readBackendTls(backend, healthcheck, domains[0] ?? '')
+      ? readBackendTls(backend, healthcheck, domains[0] ?? '', checkOptions?.healthcheckHost)
       : { tls: 'off' as const, verifyHost: null, extras: [] };
     extras.push(...backendTls.extras);
 
@@ -2494,7 +2584,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     const ownServers = backend?.servers ?? [];
     const cookieLines = backend?.cookieServerLines ?? [];
     const stickyCookie = backend?.stickyCookie ?? null;
-    const sticky = stickyCookie !== null && ownServers.length > 0 && cookieLines.length === ownServers.length;
+    const bound = ownServers.filter((server) => !server.backup);
+    const sticky = stickyCookie !== null && bound.length > 0 && cookieLines.length === bound.length;
+    // Eine Reserve, die nie einspringt, hat jemand von Hand so gemeint.
+    if (validateReserve(ownServers, healthcheck)) extras.push(...reserveLines(backend));
     if (!sticky) {
       if (stickyCookie) extras.push(stickyLine(stickyCookie));
       extras.push(...cookieLines);
@@ -2510,6 +2603,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       (ownServers.length === 0 &&
         routes.length === 0 &&
         ownAddons.length === 0 &&
+        !backend?.rewrite &&
         checkLines.length === 0 &&
         (backend?.balance ?? null) === null &&
         stickyCookie === null);
@@ -2560,6 +2654,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       guardExempt: backend?.guardExempt ?? false,
       paused: backend?.paused ?? false,
       portalPage: backend?.portalPage ?? false,
+      compression: backend?.compression ?? false,
+      rewrite: backend?.rewrite ?? null,
+      ...guessCountries(backend?.countryLines ?? []),
+      ...(checkOptions ?? HEALTHCHECK_DEFAULTS),
       backendTls: backendTls.tls,
       backendVerifyHost: backendTls.verifyHost,
       auto: autoIds.has(id),
@@ -2609,6 +2707,18 @@ function reachesLock(other: HaproxyService, service: HaproxyService): boolean {
     // als durchgelassen, die Variable ist dieselbe (`userLockRules`).
     return !(other.userLock && service.userLock && ownsDomain(service.lockedDomains, domain));
   });
+}
+
+/** Zeilen, die nur zusammen gelten und hier nicht vollständig oder nicht so dastehen, wie Strix sie schreibt. */
+function halfLines(backend: ParsedBackend): string[] {
+  return [
+    ...(backend.compression ? [] : backend.compressionLines),
+    ...(readCountryLines(backend.countryLines, 'http') ? [] : backend.countryLines),
+  ];
+}
+
+function reserveLines(backend: ParsedBackend | undefined): string[] {
+  return backend ? backend.serverLines.filter((_, index) => backend.servers[index].backup).map((line) => line.text) : [];
 }
 
 /** Eine Pfad-Regel beim Lesen: alles, was sie nicht reproduzierbar macht,
@@ -2664,15 +2774,18 @@ function readRoute(
     check,
     backendTls: tls.tls,
     backendVerifyHost: tls.verifyHost,
+    rewrite: backend.rewrite,
     // Eine Pfad-Regel schreibt keine httpchk-Zeilen: eine WebSocket-Strecke
     // antwortet auf ein `GET /` nicht mit 200. Stehen dort welche, hat sie
     // jemand von Hand gesetzt, und ein Neuschreiben nähme sie weg.
     //
-    // Dasselbe gilt für eine Gewichtung: `RouteServerInput` kennt keine, das
+    // Dasselbe gilt für eine Reserve und eine Gewichtung: `RouteServerInput` kennt sie nicht, das
     // Formular zeigt keine, und `renderRouteBackend` schriebe sie nicht wieder
     // hin. Gelesen wird sie trotzdem — die Karte soll das Ziel zeigen.
     extras: [
       ...backend.extras,
+      ...halfLines(backend),
+      ...reserveLines(backend),
       ...backend.checkLines,
       ...(mixed ? servers.map((s) => `server ${s.name} ${s.target}`) : []),
       ...servers
@@ -2680,7 +2793,7 @@ function readRoute(
         .map((s) => `server ${s.name} ${s.target} weight ${s.weight}`),
       ...tls.extras,
     ],
-    addonLines: addonLines(backend),
+    addonLines: [...backend.countryLines, ...addonLines(backend)],
     index: use.index,
   };
 }
@@ -2796,10 +2909,13 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
   return lines;
 }
 
-/** Die Zusätze, eingerückt und mit einer Leerzeile dahinter. Sie stehen in
- *  JEDEM Backend des Dienstes. */
-function addonBlock(addons: ServiceAddons): string[] {
-  const lines = addonLines(addons);
+/**
+ * Die Länder und die Zusätze, eingerückt und mit einer Leerzeile dahinter. Sie stehen in JEDEM Backend des
+ * Dienstes: zuerst, wer überhaupt durchkommt. Eine Umschreibung gehört dagegen zu genau einem und steht
+ * zuletzt: alles davor sieht den Pfad des Besuchers.
+ */
+function addonBlock(entry: ServiceAddons & Partial<CountryRule>, rewrite: PathRewrite | null | undefined): string[] {
+  const lines = [...countryLines(countriesOf(entry), 'http'), ...addonLines(entry), ...(rewrite ? [rewriteLine(rewrite)] : [])];
   return lines.length === 0 ? [] : [...lines.map((line) => `    ${line}`), ''];
 }
 
@@ -2832,6 +2948,7 @@ export function renderBackendBlock(input: CreateServiceInput): string[] {
   // voraus, den es hier nicht gibt — `validateCreateInput` lehnt es vorher ab.
   if (input.redirect) {
     if (lockTable) lines.push(`    ${LOCK_TABLE_LINE}`);
+    lines.push(...countryLines(countriesOf(input), 'http').map((line) => `    ${line}`));
     lines.push(`    ${redirectLine(input.redirect)}`);
     return lines;
   }
@@ -2846,13 +2963,10 @@ export function renderBackendBlock(input: CreateServiceInput): string[] {
   if (input.sticky) head.push(`    ${stickyLine(input.stickyCookie)}`);
   if (head.length > 0) lines.push(...head, '');
 
-  lines.push(...addonBlock(input));
+  lines.push(...addonBlock(input, input.rewrite));
 
   if (input.healthcheck) {
-    // Der Host-Header trägt die Hauptdomain: ein virtueller Host antwortet auf
-    // eine Anfrage ohne passenden Host sonst mit 404, und der Healthcheck
-    // nähme ein funktionierendes Ziel aus dem Betrieb.
-    lines.push(...healthcheckLinesFor(input.domains[0]).map((line) => `    ${line}`));
+    lines.push(...healthcheckLines(input.domains[0], input).map((line) => `    ${line}`));
     lines.push('');
   }
 
@@ -2866,10 +2980,14 @@ export function renderBackendBlock(input: CreateServiceInput): string[] {
         // Die Cookie-Marke ist der Servername und nichts Eigenes. HAProxy
         // schickt den Wert aus dem Cookie an den Server, der so heißt — ein
         // zweiter Name daneben wäre eine zweite Quelle für dieselbe Zuordnung.
-        cookie: input.sticky ? name : null,
+        //
+        // Eine Reserve trägt keine: wer einmal auf ihr gelandet ist, bliebe sonst dort, auch wenn die
+        // gewöhnlichen Ziele längst wieder antworten. Ohne Marke nimmt HAProxy den Cookie zurück.
+        cookie: input.sticky && !server.backup ? name : null,
         tls: input.backendTls,
         verifyHost: input.backendVerifyHost,
-        checkSni: backendCheckSni(input.healthcheck, input.backendTls, input.domains[0], input.backendVerifyHost),
+        checkSni: backendCheckSni(input.healthcheck, input.backendTls, input.domains[0], input.backendVerifyHost, input.healthcheckHost),
+        backup: server.backup,
       })}`
     );
   });
@@ -2899,7 +3017,7 @@ function renderRouteBackend(input: CreateServiceInput, route: RouteInput): strin
   const lines = [
     '',
     `backend ${routeBackendFor(input.id, route.name)}`,
-    ...addonBlock(input),
+    ...addonBlock(input, route.rewrite),
   ];
 
   const names = serverNames(route.servers);
@@ -3000,7 +3118,7 @@ export type ServiceHealth = 'up' | 'down' | 'partial' | 'unknown';
  */
 export function serviceHealth(
   service: Pick<HaproxyService, 'id' | 'routes'>,
-  states: BackendServerState[]
+  states: readonly BackendServerState[]
 ): ServiceHealth {
   const own = new Set([service.id, ...service.routes.map((route) => route.backend)]);
   const relevant = states.filter((s) => own.has(s.backend) && s.status !== 'no check');
@@ -3010,6 +3128,20 @@ export function serviceHealth(
   if (up === relevant.length) return 'up';
   if (up === 0) return 'down';
   return 'partial';
+}
+
+/**
+ * Ob ein Eintrag gerade auf seiner Reserve läuft: von den gewöhnlichen Zielen antwortet keins, von den
+ * Reserven mindestens eine. Er arbeitet, und trotzdem sollte jemand davon wissen. Für ein Ziel und eine
+ * TCP-Weiterleitung gleich: beide heißen in `show stat` nach ihrer Kennung.
+ */
+export function onReserve(
+  { id, servers }: { id: string; servers: readonly { name: string; backup?: boolean }[] },
+  states: readonly BackendServerState[]
+): boolean {
+  const up = new Set(states.filter((state) => state.backend === id && state.status.startsWith('UP')).map((state) => state.server));
+  const answers = (backup: boolean) => servers.some((server) => Boolean(server.backup) === backup && up.has(server.name));
+  return answers(true) && !answers(false);
 }
 
 /* ── Globale Einstellungen ──
@@ -3578,8 +3710,6 @@ export interface ShieldContext {
 
 export const PROTECTION_MARKER = '# Zugriffsschutz';
 const BLOCKED_IPS_ACL = 'strix_blocked_ips';
-const BLOCKED_COUNTRIES_ACL = 'strix_blocked_countries';
-export const GEO_BLOCK_DIR = '/etc/haproxy/strix-geo';
 
 export const RATE_PERIODS = ['10s', '1m', '10m'] as const;
 export type RatePeriod = (typeof RATE_PERIODS)[number];
@@ -3590,15 +3720,14 @@ export interface RateLimit {
   period: RatePeriod;
 }
 
-export interface AccessProtection {
+/** Die Länder: siehe `countries.ts`. */
+export interface AccessProtection extends CountryRule {
   blockedIps: string[];
-  /** ISO-Codes aus zwei Großbuchstaben, sortiert. */
-  blockedCountries: string[];
   /** `null` heißt: keine Begrenzung. */
   rateLimit: RateLimit | null;
 }
 
-export const EMPTY_PROTECTION: AccessProtection = { blockedIps: [], blockedCountries: [], rateLimit: null };
+export const EMPTY_PROTECTION: AccessProtection = { blockedIps: [], ...NO_COUNTRIES, rateLimit: null };
 
 export const RATE_LIMIT_MIN = 10;
 export const RATE_LIMIT_MAX = 100_000;
@@ -3611,14 +3740,14 @@ export const RATE_LIMIT_DEFAULT: RateLimit = { requests: 300, period: '10s' };
  *  Zeitraums, damit die Rate über den ganzen Zeitraum gezählt wird. */
 const RATE_EXPIRE: Record<RatePeriod, string> = { '10s': '20s', '1m': '2m', '10m': '20m' };
 
-export function geoBlockFile(country: string): string {
-  return `${GEO_BLOCK_DIR}/${country}.lst`;
-}
-
-/** Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block.
- *  `formerExempt`: mit der Ausnahme, die es bis 0.11 gab, nur zum Wiedererkennen. */
-export function protectionLines(protection: AccessProtection, formerExempt = false): string[] {
-  const unlessAdmin = formerExempt ? ` !${FORMER_ADMIN_ACL}` : '';
+/**
+ * Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block.
+ *
+ * `former` gibt es nur zum Wiedererkennen: bis 1.0 stand hinter der Ländersperre keine Ausnahme für die
+ * Prüfung von Zertifikaten (`plain`), bis 0.11 eine für die gemeinsame Adressliste (`admin`).
+ */
+export function protectionLines(protection: AccessProtection, former?: 'plain' | 'admin'): string[] {
+  const unlessAdmin = former === 'admin' ? ` !${FORMER_ADMIN_ACL}` : '';
   const out: string[] = [];
 
   if (protection.blockedIps.length > 0) {
@@ -3628,13 +3757,7 @@ export function protectionLines(protection: AccessProtection, formerExempt = fal
     out.push(`http-request deny deny_status 403 if ${BLOCKED_IPS_ACL}`);
   }
 
-  if (protection.blockedCountries.length > 0) {
-    // Zwei Wörter je Land (`-f <datei>`).
-    for (const part of chunks(protection.blockedCountries, VALUES_PER_LINE / 2)) {
-      out.push(`acl ${BLOCKED_COUNTRIES_ACL} src ${part.map((c) => `-f ${geoBlockFile(c)}`).join(' ')}`);
-    }
-    out.push(`http-request deny deny_status 403 if ${BLOCKED_COUNTRIES_ACL}${unlessAdmin}`);
-  }
+  out.push(...(former ? countryLines(protection, 'http', unlessAdmin) : countryLines(protection, 'http')));
 
   if (protection.rateLimit) {
     const { requests, period } = protection.rateLimit;
@@ -3671,9 +3794,8 @@ export function parseProtection(text: string): AccessProtection | null {
   const body: string[] = [];
   for (let i = range.start + 1; i < range.end; i++) body.push(clean(lines[i]));
 
-  const candidate: AccessProtection = { blockedIps: [], blockedCountries: [], rateLimit: null };
+  const candidate: AccessProtection = { blockedIps: [], ...guessCountries(body), rateLimit: null };
   const ipAcl = new RegExp(`^acl\\s+${BLOCKED_IPS_ACL}\\s+src\\s+(.+)$`);
-  const countryAcl = new RegExp(`^acl\\s+${BLOCKED_COUNTRIES_ACL}\\s+src\\s+(.+)$`);
   const table = /^stick-table\s.*\shttp_req_rate\((\S+)\)$/;
   const rate = /^http-request\s+deny\s+deny_status\s+429\s+if\s+\{\s*sc_http_req_rate\(1\)\s+gt\s+(\d+)\s*\}/;
 
@@ -3683,16 +3805,6 @@ export function parseProtection(text: string): AccessProtection | null {
     let match = ipAcl.exec(line);
     if (match) {
       candidate.blockedIps.push(...match[1].split(/\s+/).filter(Boolean));
-      continue;
-    }
-    match = countryAcl.exec(line);
-    if (match) {
-      const words = match[1].split(/\s+/).filter(Boolean);
-      for (let i = 0; i < words.length; i += 2) {
-        const file = new RegExp(`^${GEO_BLOCK_DIR}/([A-Z]{2})\\.lst$`).exec(words[i + 1] ?? '');
-        if (words[i] !== '-f' || !file) return null;
-        candidate.blockedCountries.push(file[1]);
-      }
       continue;
     }
     match = table.exec(line);
@@ -3711,47 +3823,24 @@ export function parseProtection(text: string): AccessProtection | null {
 
   const same = (expected: string[]) =>
     expected.length === body.length && expected.every((line, i) => line === body[i]);
-  if (same(protectionLines(candidate)) || same(protectionLines(candidate, true))) {
-    return candidate;
-  }
-  return null;
+  return ([undefined, 'plain', 'admin'] as const).some((former) => same(protectionLines(candidate, former))) ? candidate : null;
 }
 
-/** Die Länder, deren Listen die Konfiguration lädt. Gelesen aus jeder Zeile
- *  der ACL, auch aus einem Block, der sonst nicht lesbar ist: die Dateien
- *  müssen liegen, sobald eine Zeile auf sie zeigt, sonst lehnt HAProxy die
- *  ganze Konfiguration ab. */
-export function geoBlockCountries(text: string): string[] {
-  const found = new Set<string>();
-  const acl = new RegExp(`^acl\\s+${BLOCKED_COUNTRIES_ACL}\\s`);
-  const file = new RegExp(`${GEO_BLOCK_DIR}/([A-Z]{2})\\.lst`, 'g');
-  for (const raw of text.split('\n')) {
-    const line = clean(raw);
-    if (!acl.test(line)) continue;
-    for (const match of line.matchAll(file)) found.add(match[1]);
-  }
-  return [...found].sort();
+function sameProtection(a: AccessProtection, b: AccessProtection): boolean {
+  return protectionLines(a).join('\n') === protectionLines(b).join('\n');
 }
 
 /** Ob eine Konfiguration überhaupt etwas sperrt. Für die Anzeige. */
 export function protectionActive(protection: AccessProtection | null): boolean {
   return (
     protection !== null &&
-    (protection.blockedIps.length > 0 || protection.blockedCountries.length > 0 || protection.rateLimit !== null)
+    (protection.blockedIps.length > 0 || hasCountries(protection) || protection.rateLimit !== null)
   );
 }
 
 export function validateProtection(protection: AccessProtection): Message | null {
-  const invalid = validateAddressList(protection.blockedIps);
+  const invalid = validateAddressList(protection.blockedIps) ?? validateCountries(protection);
   if (invalid) return invalid;
-  const countries = new Set<string>();
-  for (const code of protection.blockedCountries) {
-    if (!/^[A-Z]{2}$/.test(code) || code === 'ZZ') {
-      return msg('Kein Ländercode: {code}. Erwartet werden zwei Buchstaben wie DE.', { code });
-    }
-    if (countries.has(code)) return msg('Das Land {code} steht doppelt in der Liste.', { code });
-    countries.add(code);
-  }
   const limit = protection.rateLimit;
   if (limit) {
     if (!(RATE_PERIODS as readonly string[]).includes(limit.period)) {
@@ -3776,7 +3865,7 @@ function readProtectionInput(value: unknown): AccessProtection | undefined {
     Array.isArray(entry) ? entry.map((item) => String(item).trim()).filter(Boolean) : [];
   return {
     blockedIps: list(raw.blockedIps),
-    blockedCountries: [...new Set(list(raw.blockedCountries).map((code) => code.toUpperCase()))].sort(),
+    ...readCountries(raw),
     rateLimit: readRateLimit(raw.rateLimit),
   };
 }
@@ -4148,7 +4237,8 @@ export function applyGlobalSettings(text: string, input: GlobalSettingsInput): s
         )
       );
     }
-  } else if (input.protection) {
+  } else if (input.protection && (current.formerExempt.length > 0 || !sameProtection(current.protection, input.protection))) {
+    // Unverändert bleibt der Block, wie er ist, auch in der Fassung von früher: das Formular schickt ihn immer mit.
     lines = applyProtectionBlock(lines, input.protection);
   }
 
@@ -4896,7 +4986,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     scope: service.scope,
     id: service.id,
     domains: [...service.domains],
-    servers: service.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight })),
+    servers: service.servers.map((s) => ({ name: s.name, target: s.target, weight: s.weight, ...(s.backup ? { backup: true } : {}) })),
     redirect: service.redirect ? { ...service.redirect } : null,
     routes: service.routes.map((route) => ({
       name: route.name,
@@ -4907,6 +4997,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
       // Nur, wenn einer gesetzt ist: das Feld ist freiwillig, und ohne es ist
       // die Eingabe dieselbe wie vor seiner Einführung.
       ...(route.backendVerifyHost !== null ? { backendVerifyHost: route.backendVerifyHost } : {}),
+      ...(route.rewrite ? { rewrite: { ...route.rewrite } } : {}),
     })),
     balance: service.balance,
     sticky: service.sticky,
@@ -4931,7 +5022,12 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     ...(service.guardExempt ? { guardExempt: true } : {}),
     ...(service.paused ? { paused: true } : {}),
     ...(service.portalPage ? { portalPage: true } : {}),
+    ...(service.compression ? { compression: true } : {}),
+    ...(service.rewrite ? { rewrite: { ...service.rewrite } } : {}),
+    ...(service.blockedCountries.length > 0 ? { blockedCountries: [...service.blockedCountries] } : {}),
+    ...(service.allowedCountries.length > 0 ? { allowedCountries: [...service.allowedCountries] } : {}),
     healthcheck: service.healthcheck,
+    ...(service.healthcheck ? readHealthcheckInput({ ...service }, service.domains[0]) : {}),
     backendTls: service.backendTls,
     ...(service.backendVerifyHost !== null ? { backendVerifyHost: service.backendVerifyHost } : {}),
   };
@@ -4989,6 +5085,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
           check: r.check === true,
           backendTls: readBackendTlsInput(r.backendTls),
           ...readVerifyHostInput(r.backendVerifyHost, readBackendTlsInput(r.backendTls)),
+          ...readRewrite(r.rewrite),
         };
       })
     : [];
@@ -5058,6 +5155,9 @@ export function readServiceInput(body: unknown): CreateServiceInput {
       }
     : null;
 
+  const checkOptions = readHealthcheckInput(raw, domains[0]);
+  const countries = readCountries(raw);
+
   return {
     // Ein unbekannter Wert wird durchgereicht und von der Prüfung abgelehnt,
     // nicht auf einen Vorgabewert gebogen: die erste Gruppe der Liste, weil das
@@ -5111,7 +5211,12 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     // annehmen statt sie für eine Frage zurückzuweisen, die sie selbst
     // beantworten kann. Dasselbe bei einer Weiterleitung: sie hat kein Ziel,
     // das sich prüfen ließe.
-    healthcheck: raw.healthcheck === true && !redirect && healthcheckPossible(domains),
+    healthcheck: raw.healthcheck === true && !redirect && healthcheckPossible(domains, checkOptions.healthcheckHost),
+    ...(raw.healthcheck === true && !redirect ? checkOptions : {}),
+    ...(raw.compression === true && !redirect ? { compression: true } : {}),
+    ...(redirect ? {} : readRewrite(raw.rewrite)),
+    ...(countries.blockedCountries.length > 0 ? { blockedCountries: countries.blockedCountries } : {}),
+    ...(countries.allowedCountries.length > 0 ? { allowedCountries: countries.allowedCountries } : {}),
     // Wie `balance`: bei einer Weiterleitung gibt es keine Ziele, die etwas
     // sprechen könnten, und ihr Formular zeigt die Frage nicht.
     backendTls: redirect ? 'off' : readBackendTlsInput(raw.backendTls),
@@ -5155,7 +5260,7 @@ export function readGlobalSettingsPatch(
   // `rateLimit: null` schaltet die Begrenzung ab, ein fehlendes Feld nicht.
   let protection: AccessProtection | undefined;
   const touchesProtection = [
-    'blockedIps', 'blockedCountries', 'rateLimit', 'addBlockedIps', 'removeBlockedIps', 'addBlockedCountries', 'removeBlockedCountries',
+    'blockedIps', 'blockedCountries', 'allowedCountries', 'rateLimit', 'addBlockedIps', 'removeBlockedIps', 'addBlockedCountries', 'removeBlockedCountries',
   ].some((key) => key in raw);
   if (touchesProtection) {
     const base = current.protection ?? EMPTY_PROTECTION;
@@ -5167,13 +5272,22 @@ export function readGlobalSettingsPatch(
       const known = new Set(kept.map((entry) => entry.toUpperCase()));
       return [...kept, ...(list(add) ?? []).filter((entry) => !known.has(entry.toUpperCase()))];
     };
+    const countries = mergeCountries(base, raw);
+    const allowed = list(countries.allowedCountries) ?? [];
+    // Sind nur bestimmte Länder zugelassen, heißt „sperren“ aus der Liste nehmen und „zulassen“ hinein.
+    const changedAllowed = allowed.length > 0 ? changed(allowed, raw.removeBlockedCountries, raw.addBlockedCountries) : [];
+    if (allowed.length > 0 && changedAllowed.length === 0) {
+      return {
+        error: msg('Das ist das letzte zugelassene Land. Ohne es wäre jedes Land zugelassen. Ändern Sie dafür die Regel unter „Zugriff“.'),
+      };
+    }
     protection = readProtectionInput({
       blockedIps: changed('blockedIps' in raw ? (list(raw.blockedIps) ?? []) : base.blockedIps, raw.addBlockedIps, raw.removeBlockedIps),
-      blockedCountries: changed(
-        'blockedCountries' in raw ? (list(raw.blockedCountries) ?? []) : base.blockedCountries,
-        raw.addBlockedCountries,
-        raw.removeBlockedCountries
-      ),
+      blockedCountries:
+        allowed.length > 0
+          ? countries.blockedCountries
+          : changed(list(countries.blockedCountries) ?? [], raw.addBlockedCountries, raw.removeBlockedCountries),
+      allowedCountries: changedAllowed,
       rateLimit: 'rateLimit' in raw ? raw.rateLimit : base.rateLimit,
     });
   }
@@ -5188,6 +5302,11 @@ export function readGlobalSettingsPatch(
       : {}),
   };
 }
+
+const readRewrite = (value: unknown): { rewrite?: PathRewrite } => {
+  const rewrite = readRewriteInput(value);
+  return rewrite ? { rewrite } : {};
+};
 
 /** Leere Zeilen fallen weg statt abgelehnt zu werden: das Formular hält eine
  *  bereit, damit man tippen kann. Eine halb gefüllte bleibt und fällt in der
@@ -5210,6 +5329,7 @@ function readServers(value: unknown): BackendServerInput[] {
       name: String(s.name ?? '').trim(),
       target: String(s.target ?? '').trim(),
       weight: readWeight(s.weight),
+      ...(s.backup === true ? { backup: true } : {}),
     };
   });
 }

@@ -47,11 +47,10 @@ import { mergeServicePatch, mergeStreamPatch } from './patch';
 import { parseSteps, startHaproxyRun, stepsAsLog, type HaproxyActor } from './runner';
 import { geoipTable } from '../geoip/store';
 import { lookupCountry } from '../geoip/format';
-import { lockoutReason } from './protection-guard';
+import { lockoutReason, type Caller } from './protection-guard';
 import {
   HaproxyConfigError,
   readGlobalSettingsPatch,
-  serviceHealth,
   settingsEditable,
   validateCreateInput,
   validateGlobalSettings,
@@ -218,7 +217,7 @@ export async function getService(id: string, serverId?: string | null): Promise<
   }
 
   const surface = surfaceTarget(probe.services, { publicUrl: (await getSettings()).publicUrl });
-  return serviceView(server, service, serviceHealth(service, probe.serverStates), surface);
+  return serviceView(server, service, probe.serverStates, surface);
 }
 
 /** Was eine schreibende Funktion zurückgibt: der Lauf, den der Aufrufer abfragt. */
@@ -297,6 +296,11 @@ export async function createServiceRun(
 const LOCK_WITHOUT_DOMAINS = () =>
   new ApiError(msg('Nennen Sie in lockedDomains, welche Domains gesperrt werden. Bisher ist dieses Ziel offen.'));
 
+/** Von wo und aus welchem Land jemand gerade zugreift: niemand soll sich mit einer Sperre selbst treffen. */
+async function callerOf({ ip }: HaproxyActor): Promise<Caller | undefined> {
+  return ip ? { ip, country: lookupCountry(await geoipTable(), ip) } : undefined;
+}
+
 /** Der Aufruf kommt aus einem Formular der Oberfläche. */
 export interface FromForm {
   /** Von wo der Mensch davor zugreift: er soll sich nicht selbst aussperren (`refuseSurfaceLockout`). */
@@ -351,7 +355,11 @@ export async function updateServiceRun(
   const settings = await getSettings();
   const challenge = challengeFor(settings, dnsHook);
   // Das Ziel, über das die Oberfläche läuft, behält deren Domain (`protected.ts`).
-  const protection = { publicUrl: settings.publicUrl, ...(form ? { clientIp: form.clientIp } : {}) };
+  const protection = {
+    publicUrl: settings.publicUrl,
+    ...(form ? { clientIp: form.clientIp } : {}),
+    ...(input.blockedCountries || input.allowedCountries ? { caller: await callerOf(actor) } : {}),
+  };
 
   await asConflict(() => precheckUpdate(server, id, input, challenge, protection));
 
@@ -459,9 +467,7 @@ export async function getStream(id: string, serverId?: string | null): Promise<S
       404
     );
   }
-  // Ein `listen`-Abschnitt taucht in `show stat` unter seinem Namen auf wie
-  // jedes Backend, hat aber keine Pfad-Regeln.
-  return streamView(server, stream, serviceHealth({ id: stream.id, routes: [] }, probe.serverStates));
+  return streamView(server, stream, probe.serverStates);
 }
 
 export interface StreamRunStarted {
@@ -720,11 +726,9 @@ export async function patchProxySettings(
 
   // Wie in der Oberfläche: wer sich mit der Sperre selbst träfe, käme danach
   // auch über die API nicht mehr herein, um sie zurückzunehmen.
-  if (input.protection && actor.ip) {
-    const table = await geoipTable();
-    const lockout = lockoutReason(input.protection, { ip: actor.ip, country: lookupCountry(table, actor.ip) });
-    if (lockout) throw new ApiError(lockout, 409);
-  }
+  const caller = input.protection && (await callerOf(actor));
+  const lockout = input.protection && caller ? lockoutReason(input.protection, caller) : null;
+  if (lockout) throw new ApiError(lockout, 409);
 
   await asConflict(() => precheckSettings(server, input));
 

@@ -14,13 +14,13 @@
 
 import {
   BACKEND_CA_DIR,
-  GEO_BLOCK_DIR,
   HAPROXY_CERT_DIR,
   LOCK_PAGE_DIR,
   type HaproxyService,
 } from './config';
 import { clean } from './blocks';
 import { certCovers } from './certs';
+import { GEO_BLOCK_DIR } from './countries';
 import { PORTAL_DIR } from './portal';
 import { SHIELD_DIR } from './shield';
 import { msg, type Message } from '../i18n/translate';

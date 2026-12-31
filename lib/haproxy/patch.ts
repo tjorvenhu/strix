@@ -14,6 +14,7 @@
  */
 
 import { locksEveryDomain, ownsDomain, type HaproxyService } from './config';
+import { mergeCountries } from './countries';
 import type { HaproxyStream } from './streams';
 import type { Subjects } from './subjects';
 
@@ -31,6 +32,7 @@ interface Server {
   name: string;
   target: string;
   weight?: number | null;
+  backup?: boolean;
 }
 
 /**
@@ -47,7 +49,13 @@ function mergeServers(current: readonly Server[], list: unknown): unknown {
     const known =
       current.find((server) => (name ? server.name === name : server.target === text(given.target))) ??
       (!name && current.length === 1 && list.length === 1 ? current[0] : undefined);
-    return { ...(known ? { name: known.name, target: known.target, weight: known.weight ?? null } : {}), ...given, name: name || known?.name || '' };
+    // Wer aus einem Ziel eine Reserve macht, meint, dass sein Gewicht wegfällt.
+    const weight = given.backup === true ? null : (known?.weight ?? null);
+    return {
+      ...(known ? { name: known.name, target: known.target, weight, backup: known.backup === true } : {}),
+      ...given,
+      name: name || known?.name || '',
+    };
   });
 }
 
@@ -71,6 +79,8 @@ const WITHOUT_TARGET = {
   guardExempt: false,
   paused: false,
   healthcheck: false,
+  compression: false,
+  rewrite: null,
   backendTls: 'off',
   backendVerifyHost: null,
 };
@@ -101,13 +111,14 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     check: route.check,
     backendTls: route.backendTls,
     backendVerifyHost: route.backendVerifyHost,
+    rewrite: route.rewrite,
   }));
 
   return {
     scope: current.scope ?? '',
     id: current.id,
     domains: current.domains,
-    servers: current.servers.map(({ name, target, weight }) => ({ name, target, weight })),
+    servers: current.servers.map(({ name, target, weight, backup }) => ({ name, target, weight, backup })),
     redirect: becomesTarget ? null : current.redirect,
     routes,
     balance: current.balance,
@@ -121,10 +132,16 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     paused: current.paused,
     portalPage: current.portalPage,
     healthcheck: current.healthcheck,
+    healthcheckPath: current.healthcheckPath,
+    healthcheckHost: current.healthcheckHost,
+    healthcheckStatus: current.healthcheckStatus,
+    compression: current.compression,
+    rewrite: current.rewrite,
     backendTls: current.backendTls,
     backendVerifyHost: current.backendVerifyHost,
     ...(becomesRedirect ? WITHOUT_TARGET : {}),
     ...given,
+    ...mergeCountries(current, given),
     ...mergeSubjects(current.userLock, given, 'lockUsers', 'lockGroups'),
     ...mergeSubjects(current.portal, given, 'portalUsers', 'portalGroups'),
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
@@ -151,11 +168,12 @@ export function mergeStreamPatch(current: HaproxyStream, body: Body): Record<str
     id: current.id,
     name: current.name,
     port: current.port,
-    servers: current.servers.map(({ name, target, weight }) => ({ name, target, weight })),
+    servers: current.servers.map(({ name, target, weight, backup }) => ({ name, target, weight, backup })),
     balance: current.balance,
     check: current.check,
     allowedSources: current.allowedSources,
     ...given,
+    ...mergeCountries(current, given),
     ...mergeSubjects(current.portal, given, 'portalUsers', 'portalGroups'),
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
   };

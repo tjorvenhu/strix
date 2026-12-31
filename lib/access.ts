@@ -151,6 +151,7 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/haproxy/streams/[id]': { PATCH: write('proxy'), DELETE: write('proxy') },
   '/api/haproxy/scopes': { POST: write('proxy'), DELETE: write('proxy') },
   '/api/haproxy/site-users': { GET: read('proxy') },
+  '/api/haproxy/countries': { GET: read('proxy') },
   // Fragt nur, ob unter einer Adresse etwas antwortet, und wird deshalb wie ein Lesen behandelt.
   '/api/haproxy/target-help': { GET: read('proxy'), POST: read('proxy') },
   '/api/haproxy/import': { POST: write('proxy') },
