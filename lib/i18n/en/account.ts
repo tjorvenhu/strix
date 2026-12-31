@@ -22,7 +22,8 @@ export const account: Dictionary = {
     'The password is changed. All other sessions of this account have ended.',
   'Das aktuelle Passwort stimmt nicht.': 'The current password is wrong.',
   'Das aktuelle und das neue Passwort sind erforderlich.': 'The current and the new password are required.',
-  'Das Passwort ist erforderlich.': 'The password is required.',
+  'Bitte geben Sie Ihr Passwort ein.': 'Please enter your password.',
+  'Ihr Passwort stimmt nicht.': 'Your password is wrong.',
 
   // Zweiter Faktor
   'Zweiter Faktor': 'Second factor',

@@ -3,7 +3,7 @@
 import { Fragment, Suspense, useEffect, useState, useCallback } from 'react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import {
   ShieldCheck, Loader2, X, Network, Save, Lock, Plus, Info,
   Globe, FileCog, FileClock,

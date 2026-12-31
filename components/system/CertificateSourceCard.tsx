@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { Loader2, Save, ShieldCheck, Upload } from 'lucide-react';
+import { ShieldCheck, Upload } from 'lucide-react';
+import SwitchRow from '@/components/SwitchRow';
+import SaveButton from '@/components/SaveButton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import Select from '@/components/Select';
 import { useApp } from '@/components/AppShell';
@@ -245,27 +247,21 @@ export default function CertificateSourceCard({
                   </div>
                 </div>
 
-                <label className="strix-switch-row">
-                  <span className="strix-switch-text">
-                    <span>
+                <SwitchRow
+                  label={
+                    <>
                       {t('Dieser ACME-Server erreicht Strix über HTTP (Port 80)')}
                       <InfoHint
                         text={t(
                           'Nur für interne Installationen, typisch bei einer eigenen CA im selben Netz: dann braucht es keinen DNS-Anbieter. Wildcards schon.'
                         )}
                       />
-                    </span>
-                  </span>
-                  <span className="toggle-switch">
-                    <input
-                      type="checkbox"
-                      checked={httpReachable}
-                      disabled={saving}
-                      onChange={(e) => setHttpReachable(e.target.checked)}
-                    />
-                    <span className="toggle-slider" />
-                  </span>
-                </label>
+                    </>
+                  }
+                  checked={httpReachable}
+                  disabled={saving}
+                  onChange={setHttpReachable}
+                />
               </>
             )}
           </>
@@ -273,10 +269,7 @@ export default function CertificateSourceCard({
 
 
         <div className="strix-form-actions">
-          <button className="btn btn-primary" type="submit" disabled={saving || !changed}>
-            {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-            {t('Speichern')}
-          </button>
+          <SaveButton saving={saving} disabled={!changed} />
         </div>
       </form>
     </div>

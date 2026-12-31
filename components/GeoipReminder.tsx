@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { Globe } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useT } from '@/lib/i18n/react';

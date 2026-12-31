@@ -23,7 +23,7 @@ import { actionsOfArea, areaOf, isAuditArea, isFailure, type AuditArea } from '.
 /** So lange gilt der jüngste Rand des Protokolls als noch nicht fest. */
 export const SETTLE_MS = 1500;
 
-export const AUDIT_PAGE_DEFAULT = 50;
+const AUDIT_PAGE_DEFAULT = 50;
 export const AUDIT_PAGE_MAX = 1000;
 
 export const AUDIT_ACTOR_TYPES = ['user', 'service', 'system'] as const;

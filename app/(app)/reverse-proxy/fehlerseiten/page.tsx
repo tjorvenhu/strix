@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import {
   Code, ImageIcon, LayoutTemplate, Loader2, Palette, RotateCcw, Save, Type,
   Upload, Undo2,

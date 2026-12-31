@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import type { ReactNode } from 'react';
 import { errorTone } from '@/lib/haproxy/stats-live';
 import { formatBytes, formatCount, formatMs, formatShare, MISSING } from '@/lib/i18n';

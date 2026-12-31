@@ -1,11 +1,12 @@
 'use client';
 
-import { Suspense, useEffect, useState, useCallback, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, useCallback } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
-import {
-  KeyRound, Plus, Ban, Loader2, Copy, X, Pencil, Link2, Bot } from 'lucide-react';
+import { Ban, Bot, Copy, KeyRound, Link2, Pencil, Plus, Save, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import FormDialog from '@/components/FormDialog';
+import OwnPasswordField from '@/components/OwnPasswordField';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -166,6 +167,8 @@ function ApiPage() {
   const [newIps, setNewIps] = useState<string[]>(['']);
   const [newAccess, setNewAccess] = useState<AccessLevel>('proxy');
   const [saving, setSaving] = useState(false);
+  /** Ein Key, der alles darf, verlangt das eigene Passwort: neu, oder wenn einer dahin aufsteigt. */
+  const [ownPassword, setOwnPassword] = useState('');
 
   /** Das Token, dessen Recht und Adressen gerade bearbeitet werden. */
   const [editing, setEditing] = useState<TokenRow | null>(null);
@@ -199,14 +202,13 @@ function ApiPage() {
 
   usePolling(() => load(true), 30_000);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handleSubmit() {
     setSaving(true);
     try {
       const res = await apiFetch('/api/settings/service-tokens', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, description, allowedIps: newIps, access: newAccess }),
+        body: JSON.stringify({ name, description, allowedIps: newIps, access: newAccess, ...(newAccess === 'all' ? { ownPassword } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Der Vorgang ist fehlgeschlagen.'));
@@ -235,7 +237,7 @@ function ApiPage() {
       const res = await apiFetch(`/api/settings/service-tokens/${editing.$id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ allowedIps: editIps, access: editAccess }),
+        body: JSON.stringify({ allowedIps: editIps, access: editAccess, ...(editAccess === 'all' ? { ownPassword } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Der Vorgang ist fehlgeschlagen.'));
@@ -292,7 +294,13 @@ function ApiPage() {
           </p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-primary" onClick={() => setModalOpen(true)}>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              setOwnPassword('');
+              setModalOpen(true);
+            }}
+          >
             <Plus size={16} />
             {t('API-Key anlegen')}
           </button>
@@ -335,6 +343,7 @@ function ApiPage() {
                       data-tooltip={t('Recht und Adressen')}
                       aria-label={t('Recht und Adressen')}
                       onClick={() => {
+                        setOwnPassword('');
                         setEditing(token);
                         setEditAccess(token.access ?? 'read');
                         setEditIps(token.allowedIps.length > 0 ? [...token.allowedIps] : ['']);
@@ -484,96 +493,72 @@ function ApiPage() {
       {area === 'mcp' && <McpAccess publicUrl={publicUrl} loading={settingsState === 'loading'} failed={settingsState === 'failed'} />}
 
       {modalOpen && (
-        <Overlay onDismiss={() => !saving && setModalOpen(false)}>
-          <div className="modal">
-            <div className="modal-header">
-              <h2 className="modal-title">{t('API-Key anlegen')}</h2>
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label className="form-label">
-                    {t('Name')}
-                    <InfoHint
-                      text={t(
-                        'Steht so im Aktivitätsprotokoll und in der Liste der Vorgänge oben. Der Name des Dienstes, nicht der des Menschen.'
-                      )}
-                    />
-                  </label>
-                  <input
-                    className="form-input"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={t('deploy-skript')}
-                    autoComplete="off"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">{t('Notiz')}</label>
-                  <input
-                    className="form-input"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder={t('Optional: wofür wird er benutzt?')}
-                  />
-                </div>
-                <AccessPick value={newAccess} onChange={setNewAccess} disabled={saving} />
-                <IpAllowList value={newIps} onChange={setNewIps} disabled={saving} />
-              </div>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setModalOpen(false)}
-                  disabled={saving}
-                >
-                  {t('Abbrechen')}
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>
-                  {saving && <Loader2 size={16} className="spin" />}
-                  {t('Anlegen')}
-                </button>
-              </div>
-            </form>
+        <FormDialog
+          title={t('API-Key anlegen')}
+          icon={Plus}
+          submitLabel={t('Anlegen')}
+          busy={saving}
+          onSubmit={handleSubmit}
+          onClose={() => setModalOpen(false)}
+        >
+          <div className="form-group">
+            <label className="form-label">
+              {t('Name')}
+              <InfoHint
+                text={t(
+                  'Steht so im Aktivitätsprotokoll und in der Liste der Vorgänge oben. Der Name des Dienstes, nicht der des Menschen.'
+                )}
+              />
+            </label>
+            <input
+              className="form-input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('deploy-skript')}
+              autoComplete="off"
+              required
+            />
           </div>
-        </Overlay>
+          <div className="form-group">
+            <label className="form-label">{t('Notiz')}</label>
+            <input
+              className="form-input"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t('Optional: wofür wird er benutzt?')}
+            />
+          </div>
+          <AccessPick value={newAccess} onChange={setNewAccess} disabled={saving} />
+          <IpAllowList value={newIps} onChange={setNewIps} disabled={saving} />
+          {newAccess === 'all' && <KeyPassword value={ownPassword} onChange={setOwnPassword} disabled={saving} />}
+        </FormDialog>
       )}
 
       {editing && (
-        <Overlay onDismiss={() => !saving && setEditing(null)}>
-          <div className="modal">
-            <div className="modal-header">
-              <h2 className="modal-title">
-                {t('Recht und Adressen für „{name}“', { name: editing.name })}
-                <InfoHint
-                  text={t(
-                    'Verglichen wird gegen die Adresse, die bei Strix ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.'
-                  )}
-                />
-              </h2>
-            </div>
-            <div className="modal-body">
-              <AccessPick value={editAccess} onChange={setEditAccess} disabled={saving} />
-              <IpAllowList value={editIps} onChange={setEditIps} disabled={saving} />
-              <span className="form-hint">{t('Wirkt sofort. Der Key bleibt derselbe.')}</span>
-            </div>
-            <div className="modal-footer">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setEditing(null)}
-                disabled={saving}
-              >
-                {t('Abbrechen')}
-              </button>
-              <button type="button" className="btn btn-primary" onClick={saveEdit} disabled={saving}>
-                {saving && <Loader2 size={16} className="spin" />}
-                {t('Speichern')}
-              </button>
-            </div>
-          </div>
-        </Overlay>
+        <FormDialog
+          title={
+            <>
+              {t('Recht und Adressen für „{name}“', { name: editing.name })}
+              <InfoHint
+                text={t(
+                  'Verglichen wird gegen die Adresse, die bei Strix ankommt. Steht sie nicht auf der Liste, antwortet der Aufruf mit 403 und nennt sie.'
+                )}
+              />
+            </>
+          }
+          icon={Save}
+          submitLabel={t('Speichern')}
+          busy={saving}
+          onSubmit={saveEdit}
+          onClose={() => setEditing(null)}
+        >
+          <AccessPick value={editAccess} onChange={setEditAccess} disabled={saving} />
+          <IpAllowList value={editIps} onChange={setEditIps} disabled={saving} />
+          <span className="form-hint">{t('Wirkt sofort. Der Key bleibt derselbe.')}</span>
+          {editAccess === 'all' && editing.access !== 'all' && (
+            <KeyPassword value={ownPassword} onChange={setOwnPassword} disabled={saving} />
+          )}
+        </FormDialog>
       )}
 
       {issued && (
@@ -644,4 +629,9 @@ function AccessPick({ value, onChange, disabled }: { value: AccessLevel; onChang
       <span className="form-hint">{t(ACCESS_HINTS[value])}</span>
     </div>
   );
+}
+
+function KeyPassword(props: { value: string; onChange: (value: string) => void; disabled: boolean }) {
+  const { t } = useT();
+  return <OwnPasswordField id="tokenOwnPassword" hint={t('Zur Sicherheit: Dieser Key darf danach alles.')} {...props} />;
 }

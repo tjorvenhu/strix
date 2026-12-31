@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
-import { Activity, Download, Globe, Loader2, Save, Send, Server, Trash2 } from 'lucide-react';
+import Link from '@/ui/tool/Link';
+import { Activity, Download, Globe, Loader2, Send, Server, Trash2 } from 'lucide-react';
+import SwitchRow from '@/components/SwitchRow';
+import SaveButton from '@/components/SaveButton';
 import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -325,20 +327,12 @@ export default function ForwardingView({
             <form className="card-body" onSubmit={saveSyslog}>
               {syslogError && <div className="alert alert-danger">{syslogError}</div>}
 
-              <label className="strix-switch-row">
-                <span className="strix-switch-text">
-                  <span className="form-label">{t('An den Syslog-Server weiterleiten')}</span>
-                </span>
-                <span className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={syslog.enabled}
-                    disabled={saving !== null}
-                    onChange={(event) => editSyslog({ enabled: event.target.checked })}
-                  />
-                  <span className="toggle-slider" />
-                </span>
-              </label>
+              <SwitchRow
+                label={t('An den Syslog-Server weiterleiten')}
+                checked={syslog.enabled}
+                disabled={saving !== null}
+                onChange={(next) => editSyslog({ enabled: next })}
+              />
 
               <div className="form-row">
                 <div className="form-group">
@@ -478,30 +472,21 @@ export default function ForwardingView({
                 </div>
               )}
 
-              <label className="strix-switch-row">
-                <span className="strix-switch-text">
-                  <span className="form-label">
+              <SwitchRow
+                label={
+                  <>
                     {t('Zugriffslog von HAProxy mitschicken')}
                     <InfoHint text={t('Jede Zeile, die HAProxy schreibt, geht zusätzlich an diesen Server, mit dem Namen „haproxy“. Ohne Garantie: nimmt der Server nichts an, warten die letzten 5.000 Zeilen, ältere fallen weg.')} />
-                  </span>
-                  <span className="form-hint">{t('Jede Anfrage an den Proxy, das können sehr viele sein.')}</span>
-                </span>
-                <span className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={syslog.haproxyLog}
-                    disabled={saving !== null}
-                    onChange={(event) => editSyslog({ haproxyLog: event.target.checked })}
-                  />
-                  <span className="toggle-slider" />
-                </span>
-              </label>
+                  </>
+                }
+                hint={t('Jede Anfrage an den Proxy, das können sehr viele sein.')}
+                checked={syslog.haproxyLog}
+                disabled={saving !== null}
+                onChange={(next) => editSyslog({ haproxyLog: next })}
+              />
 
               <div className="strix-form-actions">
-                <button className="btn btn-primary" type="submit" disabled={saving !== null || !syslogDraft}>
-                  {saving === 'syslog' ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-                  {t('Speichern')}
-                </button>
+                <SaveButton saving={saving === 'syslog'} disabled={saving !== null || !syslogDraft} />
                 <button
                   className="btn btn-secondary"
                   type="button"
@@ -533,20 +518,12 @@ export default function ForwardingView({
             <form className="card-body" onSubmit={saveHttp}>
               {httpError && <div className="alert alert-danger">{httpError}</div>}
 
-              <label className="strix-switch-row">
-                <span className="strix-switch-text">
-                  <span className="form-label">{t('An den Endpunkt weiterleiten')}</span>
-                </span>
-                <span className="toggle-switch">
-                  <input
-                    type="checkbox"
-                    checked={http.enabled}
-                    disabled={saving !== null}
-                    onChange={(event) => editHttp({ enabled: event.target.checked })}
-                  />
-                  <span className="toggle-slider" />
-                </span>
-              </label>
+              <SwitchRow
+                label={t('An den Endpunkt weiterleiten')}
+                checked={http.enabled}
+                disabled={saving !== null}
+                onChange={(next) => editHttp({ enabled: next })}
+              />
 
               <div className="form-group">
                 <label className="form-label" htmlFor="http-url">{t('Adresse')}</label>
@@ -640,10 +617,7 @@ export default function ForwardingView({
               )}
 
               <div className="strix-form-actions">
-                <button className="btn btn-primary" type="submit" disabled={saving !== null || !httpDraft}>
-                  {saving === 'http' ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-                  {t('Speichern')}
-                </button>
+                <SaveButton saving={saving === 'http'} disabled={saving !== null || !httpDraft} />
                 <button
                   className="btn btn-secondary"
                   type="button"

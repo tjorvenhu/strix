@@ -1,10 +1,7 @@
 import { requireSession } from '@/lib/session';
-import { listDocuments, Query } from '@/lib/db';
-import { COLLECTIONS } from '@/lib/types';
 import { ok, handleError } from '@/lib/api';
-import { RUN_ACTIONS, RUN_STATUSES } from '@/lib/haproxy/api-actions';
+import { findRuns } from '@/lib/haproxy/api-actions';
 import { parseSteps } from '@/lib/haproxy/runner';
-import type { HaproxyRun, RunStatus, HaproxyAction } from '@/lib/types';
 
 /**
  * Die Historie des Reverse-Proxys, gefiltert und seitenweise.
@@ -21,32 +18,19 @@ import type { HaproxyRun, RunStatus, HaproxyAction } from '@/lib/types';
 export async function GET(request: Request) {
   try {
     await requireSession();
-    const url = new URL(request.url);
-    const serverId = url.searchParams.get('serverId');
-    const status = url.searchParams.get('status');
-    const action = url.searchParams.get('action');
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 200);
-    const offset = Math.max(Number(url.searchParams.get('offset') ?? 0) || 0, 0);
-
-    // `?source=api` — nur die Vorgänge, die über /api/internal/haproxy kamen.
-    // Das ist der Filter der Seite „Reverse-Proxy → API und MCP": sie soll zeigen, ob
-    // die Pipeline durchkommt, und nicht, was jemand nebenher im Dialog getan
-    // hat. Gefiltert wird über `triggeredByTokenId` und nicht über den Namen —
-    // ein Mensch und ein Token stehen beide mit ihrem Namen in `triggeredBy`.
-    // Läufe von vor dieser Spalte tragen sie nicht und fehlen hier deshalb.
-    const source = url.searchParams.get('source');
-
-    const runs = await listDocuments<HaproxyRun>(COLLECTIONS.HAPROXY_RUNS, [
-      ...(serverId ? [Query.equal('serverId', serverId)] : []),
-      ...(source === 'api' ? [Query.isNotNull('triggeredByTokenId')] : []),
-      ...(status && RUN_STATUSES.includes(status as RunStatus) ? [Query.equal('status', status)] : []),
-      ...(action && RUN_ACTIONS.includes(action as HaproxyAction)
-        ? [Query.equal('action', action)]
-        : []),
-      Query.orderDesc('startedAt'),
-      Query.limit(limit),
-      Query.offset(offset),
-    ]);
+    const query = new URL(request.url).searchParams;
+    const runs = await findRuns(
+      {
+        serverId: query.get('serverId'),
+        status: query.get('status'),
+        action: query.get('action'),
+        // `?source=api`: der Filter der Seite „API und MCP“. Sie soll zeigen, ob die Pipeline durchkommt.
+        mine: query.get('source') === 'api',
+        limit: query.get('limit'),
+        offset: query.get('offset'),
+      },
+      { size: 50, max: 200 }
+    );
 
     return ok(runs.map((run) => ({ ...run, steps: parseSteps(run.steps) })));
   } catch (err) {

@@ -1,10 +1,14 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { BellRing, Languages, Loader2, Mail, Plus, Save, Send, Trash2, Users, Webhook, X } from 'lucide-react';
+import { BellRing, Languages, Loader2, Mail, Plus, Send, Trash2, Users, Webhook, X } from 'lucide-react';
+import SwitchRow from '@/components/SwitchRow';
+import SaveButton from '@/components/SaveButton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import { useMountedLoad } from '@/components/useMountedLoad';
+import { useSettings } from '@/components/useSettings';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -80,9 +84,8 @@ function Notifications() {
   const { t, locale } = useT();
   const now = useNow(30_000);
 
-  const [settings, setSettings] = useState<SettingsView | null>(null);
+  const { settings, error, patch: patchSettings } = useSettings();
   const [status, setStatus] = useState<NotificationStatus | null>(null);
-  const [error, setError] = useState('');
   const [channels, setChannels] = useState<ChannelView[] | null>(null);
   const [channelsError, setChannelsError] = useState('');
 
@@ -123,37 +126,14 @@ function Notifications() {
     }
   }, [apiFetch, t]);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await apiFetch('/api/settings', { cache: 'no-store' });
-      const body = await res.json();
-      if (!body.success) throw new Error(body.error);
-      setSettings(body.data as SettingsView);
-      setError('');
-    } catch {
-      setError(t('Die Einstellungen konnten nicht geladen werden.'));
-    }
-  }, [apiFetch, t]);
-
-  useEffect(() => {
-    void load();
-    void loadStatus();
-    void loadChannels();
-  }, [load, loadStatus, loadChannels]);
+  useMountedLoad(loadStatus);
+  useMountedLoad(loadChannels);
 
   usePolling(loadStatus, POLL_MS);
   usePolling(loadChannels, POLL_MS);
 
   async function patch(payload: Record<string, unknown>): Promise<SettingsView> {
-    const res = await apiFetch('/api/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const body = await res.json();
-    if (!body.success) throw new Error(body.error || t('Die Einstellung ließ sich nicht speichern.'));
-    const next = body.data.settings as SettingsView;
-    setSettings(next);
+    const { settings: next } = await patchSettings(payload);
     void loadStatus();
     return next;
   }
@@ -563,10 +543,7 @@ function Notifications() {
             </div>
 
             <div className="strix-form-actions">
-              <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
-                {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-                {t('Speichern')}
-              </button>
+              <SaveButton saving={saving} disabled={!draft} />
               {settings.smtpPassSet && (
                 <button
                   className="btn btn-ghost"
@@ -731,21 +708,14 @@ function Notifications() {
                 <div className="form-section-title">{t(group.title)}</div>
                 <div className="strix-switch-list">
                   {group.events.map((event) => (
-                    <label className="strix-switch-row" key={event.type}>
-                      <span className="strix-switch-text">
-                        <span className="form-label">{t(event.label)}</span>
-                        <span className="form-hint">{t(event.description)}</span>
-                      </span>
-                      <span className="toggle-switch">
-                        <input
-                          type="checkbox"
-                          checked={settings.notifyEvents[event.type]}
-                          disabled={savingEvent !== null}
-                          onChange={(change) => void toggleEvent(event.type, change.target.checked)}
-                        />
-                        <span className="toggle-slider" />
-                      </span>
-                    </label>
+                    <SwitchRow
+                      key={event.type}
+                      label={t(event.label)}
+                      hint={t(event.description)}
+                      checked={settings.notifyEvents[event.type]}
+                      disabled={savingEvent !== null}
+                      onChange={(next) => void toggleEvent(event.type, next)}
+                    />
                   ))}
                 </div>
               </div>

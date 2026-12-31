@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, RefreshCw, Route, ScanSearch, ShieldAlert, ShieldCheck, Undo2, UserX, X } from 'lucide-react';
 import EntryList from '@/components/EntryList';
 import RefreshButton from '@/components/RefreshButton';

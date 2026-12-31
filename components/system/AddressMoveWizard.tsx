@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import SwitchRow from '@/components/SwitchRow';
 import {
   ArrowLeft, ArrowRight, Check, Circle, ExternalLink, Globe, Loader2, Play, RefreshCw, Search, X,
 } from 'lucide-react';
@@ -416,15 +417,12 @@ export default function AddressMoveWizard({
 
 
                   {check?.gate === 'confirm' && (
-                    <label className="strix-switch-row">
-                      <span className="strix-switch-text">
-                        <span>{t('Die Domain führt trotzdem zu diesem Server, etwa über eine Adressumsetzung (NAT).')}</span>
-                      </span>
-                      <span className="toggle-switch">
-                        <input type="checkbox" checked={confirmed} disabled={busy} onChange={(e) => setConfirmed(e.target.checked)} />
-                        <span className="toggle-slider" />
-                      </span>
-                    </label>
+                    <SwitchRow
+                      label={t('Die Domain führt trotzdem zu diesem Server, etwa über eine Adressumsetzung (NAT).')}
+                      checked={confirmed}
+                      disabled={busy}
+                      onChange={setConfirmed}
+                    />
                   )}
 
                   {/* Auch ohne Ergebnis: nach einer gescheiterten Prüfung ist das der Weg weiter. */}

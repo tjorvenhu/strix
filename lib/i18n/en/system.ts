@@ -713,6 +713,8 @@ export const system: Dictionary = {
   'Das Konto ließ sich nicht entfernen.': 'The account could not be removed.',
   'Das Konto von {name} ist entfernt.': 'The account of {name} is removed.',
   'Benutzer anlegen': 'Create user',
+  'Passwort für dieses Konto': 'Password for this account',
+  'Zur Sicherheit: Dieses Konto darf danach alles.': 'For security: this account can then do everything.',
   'E-Mail': 'Email',
   'Letzte Anmeldung': 'Last sign-in',
   'Sie': 'You',

@@ -74,6 +74,13 @@ export async function resolveProxy(serverId: unknown): Promise<Server> {
   return local;
 }
 
+/** Wo `serverId` steht: im Rumpf, wenn es einen gibt, sonst in der Adresse. */
+export function wantedServer(request: Request, body?: { serverId?: unknown }): string | null {
+  const fromBody = body?.serverId;
+  if (fromBody !== undefined && fromBody !== null) return String(fromBody);
+  return new URL(request.url).searchParams.get('serverId');
+}
+
 /**
  * Der Aufrufer als Actor für Lauf und Audit.
  *

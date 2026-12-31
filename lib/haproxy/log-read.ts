@@ -39,12 +39,19 @@ import {
 
 const READ_MS = 30_000;
 
-/** Die Parameter wie in der Adresse der Seite: `lines`, `filter`, `q`. Alles darf fehlen. */
-export async function readHaproxyLog(params: {
+interface LogQuery {
   lines?: string | number | null;
   filter?: string | null;
   q?: string | null;
-}): Promise<HaproxyLogView> {
+}
+
+export function logQuery(request: Request): LogQuery {
+  const query = new URL(request.url).searchParams;
+  return { lines: query.get('lines'), filter: query.get('filter'), q: query.get('q') };
+}
+
+/** Alles darf fehlen. */
+export async function readHaproxyLog(params: LogQuery): Promise<HaproxyLogView> {
   const limit = clampLines(params.lines ?? null);
   const filterParam = params.filter ?? 'all';
   const filter = isLogFilter(filterParam) ? filterParam : 'all';

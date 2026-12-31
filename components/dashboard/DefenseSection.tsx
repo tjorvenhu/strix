@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, FileX, ShieldCheck, ShieldOff } from 'lucide-react';
 import CountryFlag from '@/components/CountryFlag';

@@ -57,7 +57,7 @@ export function withConfigOrigin<T>(origin: ConfigOrigin, fn: () => Promise<T>):
   return origins.run(origin, fn);
 }
 
-export function sealConfig(text: string): string {
+function sealConfig(text: string): string {
   return encrypt(gzipSync(Buffer.from(text, 'utf8')).toString('base64'));
 }
 

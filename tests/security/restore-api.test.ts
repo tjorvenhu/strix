@@ -69,15 +69,14 @@ describe('die Routen des Zurückspielens', () => {
     expect(body).toContain('logAudit(');
   });
 
-  it('der Start prüft das Passwort mit Sperre, bevor er etwas vorbereitet', () => {
+  // Die Sperre gegen Raten steckt in `requireOwnPassword`: tests/auth/own-password.test.ts.
+  it('der Start prüft das Passwort, bevor er etwas vorbereitet', () => {
     const start = WRITING.find((c) => c.file === join(DIR, 'start', 'route.ts'))!.body;
-    const limit = start.indexOf('rateLimit(');
-    const password = start.indexOf('verifyPassword(');
+    const password = start.indexOf('await requireOwnPassword(session, password)');
     const prepare = start.indexOf('prepareRestore(');
     const audit = start.indexOf('logAudit(');
     const begin = start.indexOf('beginRestore(');
-    expect(limit).toBeGreaterThan(-1);
-    expect(limit).toBeLessThan(password);
+    expect(password).toBeGreaterThan(-1);
     expect(password).toBeLessThan(prepare);
     // Der Eintrag vor dem Start: so steht er auch in der Sicherung von unmittelbar vorher.
     expect(prepare).toBeLessThan(audit);
@@ -110,9 +109,9 @@ describe('die Route des Sicherungsschlüssels', () => {
   const source = readFileSync('app/api/backup/encryption/route.ts', 'utf8');
   const [put] = handlers(source);
 
-  it('kennt nur das Setzen, und das mit CSRF, Sitzung, Sperre und Passwort in dieser Reihenfolge', () => {
+  it('kennt nur das Setzen, und das mit CSRF, Sitzung und Passwort in dieser Reihenfolge', () => {
     expect(handlers(source).map((handler) => handler.method)).toEqual(['PUT']);
-    const order = ['await requireCsrf(request)', 'await requireSession()', 'rateLimit(', 'await jsonBody', 'verifyPassword(', 'changeBackupPassphrase('].map(
+    const order = ['await requireCsrf(request)', 'await requireSession()', 'await jsonBody', 'await requireOwnPassword(session, password)', 'changeBackupPassphrase('].map(
       (marker) => put.body.indexOf(marker)
     );
     for (const at of order) expect(at).toBeGreaterThan(-1);

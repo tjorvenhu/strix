@@ -53,7 +53,7 @@ const BATCH = 100;
 /** Ein Durchgang gibt höchstens so viele Stapel ab, dann ist der nächste dran. */
 const MAX_BATCHES = 50;
 /** Der Rückstand wird höchstens bis hierhin gezählt. */
-export const BACKLOG_CAP = 5000;
+const BACKLOG_CAP = 5000;
 /** Nach einem Fehler: frühestens so viel später der nächste Versuch. */
 const RETRY_MS = [5000, 15_000, 60_000];
 /** Ab dieser Dauer ohne Erfolg geht eine Benachrichtigung hinaus. */
@@ -150,7 +150,7 @@ export async function startForwardingFrom(destination: ForwardDestination, now: 
 
 /* ── Nachrichten ── */
 
-export function syslogTargetOf(settings: SyslogSettings): SyslogTarget | null {
+function syslogTargetOf(settings: SyslogSettings): SyslogTarget | null {
   if (!settings.host) return null;
   return {
     host: settings.host,
@@ -161,7 +161,7 @@ export function syslogTargetOf(settings: SyslogSettings): SyslogTarget | null {
   };
 }
 
-export function httpTargetOf(settings: HttpSettings): HttpTarget | null {
+function httpTargetOf(settings: HttpSettings): HttpTarget | null {
   if (!settings.url) return null;
   return {
     url: settings.url,
@@ -336,7 +336,7 @@ export async function runAuditForwarding(): Promise<void> {
 }
 
 /** Nach einem neuen Eintrag: gleich weiterleiten, sobald der Rand des Protokolls fest ist. */
-export function kickAuditForwarding(): void {
+function kickAuditForwarding(): void {
   const settings = memory().settings;
   // Vor dem ersten Durchgang ist unbekannt, ob etwas eingeschaltet ist: dann nachsehen.
   if (settings && !settings.syslog.enabled && !settings.http.enabled) return;

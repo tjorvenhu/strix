@@ -1,4 +1,5 @@
 import { requireSession, requireCsrf } from '@/lib/session';
+import { requireOwnPassword } from '@/lib/auth/own-password';
 import { findDocument, updateDocument } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/types';
 import { logAudit, getClientIP } from '@/lib/audit';
@@ -6,9 +7,17 @@ import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { readAccessLevel } from '@/lib/service-auth';
 import { normaliseAllowedIps, serialiseAllowedIps } from '@/lib/ip-allow';
-import { ACCESS_LABELS } from '@/lib/service-access';
+import { ACCESS_LABELS, accessOf } from '@/lib/service-access';
 import type { ServiceToken } from '@/lib/types';
 import { assertDataWritable } from '@/lib/sync/role';
+
+/** Der Key, den eine Anfrage ändern will. */
+async function findToken(id: string): Promise<ServiceToken> {
+  await assertDataWritable('tokens');
+  const token = await findDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id);
+  if (!token) throw new ApiError(msg('Diesen API-Key gibt es nicht.'), 404);
+  return token;
+}
 
 /**
  * Ein Token zurückziehen.
@@ -23,11 +32,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   try {
     await requireCsrf(request);
     const session = await requireSession();
-    await assertDataWritable('tokens');
     const { id } = await params;
 
-    const token = await findDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id);
-    if (!token) throw new ApiError(msg('Diesen API-Key gibt es nicht.'), 404);
+    const token = await findToken(id);
     if (token.revokedAt) throw new ApiError(msg('Token ist bereits zurückgezogen.'));
 
     await updateDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id, {
@@ -62,6 +69,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
  * **Ein Teil-Patch: angefasst wird nur, was im Rumpf steht** (`allowedIps`,
  * `access`). Ein Rumpf ohne beides ändert nichts und wird abgelehnt.
  *
+ * Auf „Alles“ heben verlangt das eigene Passwort (`ownPassword`), wie das Anlegen.
+ *
  * Ein zurückgezogenes Token bekommt keine neuen Rechte: `revokedAt` ist
  * endgültig, und ein Recht auf einer toten Zeile zu ändern sähe nach Wirkung
  * aus, wo keine ist.
@@ -70,14 +79,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   try {
     await requireCsrf(request);
     const session = await requireSession();
-    await assertDataWritable('tokens');
     const { id } = await params;
 
-    const token = await findDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id);
-    if (!token) throw new ApiError(msg('Diesen API-Key gibt es nicht.'), 404);
+    const token = await findToken(id);
     if (token.revokedAt) throw new ApiError(msg('Ein zurückgezogenes Token lässt sich nicht ändern.'));
 
-    const body = await jsonBody<{ allowedIps?: string[]; access?: string }>(request);
+    const body = await jsonBody<{ allowedIps?: string[]; access?: string; ownPassword?: unknown }>(request);
 
     const changes: Partial<ServiceToken> = {};
     const notes: string[] = [];
@@ -95,6 +102,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     if (body.access !== undefined) {
       const level = readAccessLevel(body.access);
+      if (level === 'all' && accessOf(token.areas) !== 'all') await requireOwnPassword(session, body.ownPassword);
       changes.areas = level;
       notes.push(`Recht: ${ACCESS_LABELS[level]}`);
     }

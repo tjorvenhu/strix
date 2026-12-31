@@ -17,6 +17,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import OwnPasswordField from '@/components/OwnPasswordField';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -432,21 +433,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
                     {t('Scheitert diese Sicherung, wird nichts zurückgespielt.')}
                   </span>
                 </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="restore-password">
-                    {t('Ihr Passwort')}
-                  </label>
-                  <input
-                    id="restore-password"
-                    className="form-input"
-                    type="password"
-                    required
-                    value={password}
-                    disabled={locked}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete="current-password"
-                  />
-                </div>
+                <OwnPasswordField id="restore-password" value={password} onChange={setPassword} disabled={locked} />
               </>
             )}
 

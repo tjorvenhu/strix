@@ -220,7 +220,7 @@ export function publicHost(settings: Pick<Settings, 'publicUrl'>): string | null
   return origin ? new URL(origin).hostname : null;
 }
 
-export const MAX_RECIPIENTS = 20;
+const MAX_RECIPIENTS = 20;
 
 /** Empfänger ohne Leerraum und ohne Doppelte. Die Schreibweise der ersten Nennung bleibt. */
 export function normalizeRecipients(input: readonly unknown[]): string[] {

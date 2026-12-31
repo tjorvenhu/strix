@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { usePathname } from 'next/navigation';
 import { ArrowLeftRight, ArrowRight } from 'lucide-react';
 import { useApp } from '@/components/AppShell';

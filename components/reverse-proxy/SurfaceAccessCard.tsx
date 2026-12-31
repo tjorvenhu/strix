@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { Loader2, Pencil, Save, ShieldCheck } from 'lucide-react';
+import SwitchRow from '@/components/SwitchRow';
 import { useApp } from '@/components/AppShell';
 import ErrorNote from '@/components/ErrorNote';
 import IpAllowList from '@/components/IpAllowList';
@@ -171,20 +172,12 @@ export default function SurfaceAccessCard() {
           </div>
         ) : (
           <>
-            <label className="strix-switch-row">
-              <span className="strix-switch-text">
-                <span className="form-label">{t('Nur von bestimmten Adressen aufrufbar')}</span>
-              </span>
-              <span className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={value.restricted}
-                  disabled={busy}
-                  onChange={(event) => setDraft({ ...value, restricted: event.target.checked })}
-                />
-                <span className="toggle-slider" />
-              </span>
-            </label>
+            <SwitchRow
+              label={t('Nur von bestimmten Adressen aufrufbar')}
+              checked={value.restricted}
+              disabled={busy}
+              onChange={(next) => setDraft({ ...value, restricted: next })}
+            />
 
             {value.restricted && (
               <IpAllowList

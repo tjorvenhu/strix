@@ -1,6 +1,6 @@
 import { requireSession } from '@/lib/session';
 import { ok, handleError } from '@/lib/api';
-import { readStatsOverview } from '@/lib/haproxy/stats-overview';
+import { readStatsOverview, statsQuery } from '@/lib/haproxy/stats-overview';
 
 /**
  * Die Zeitreihe des Reverse-Proxys.
@@ -17,13 +17,7 @@ export async function GET(request: Request) {
   try {
     await requireSession();
 
-    const url = new URL(request.url);
-    return ok(
-      await readStatsOverview({
-        hours: Number(url.searchParams.get('hours') ?? 24),
-        scope: url.searchParams.get('scope')?.trim() || undefined,
-      })
-    );
+    return ok(await readStatsOverview(statsQuery(request)));
   } catch (err) {
     return handleError(err);
   }

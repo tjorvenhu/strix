@@ -1,11 +1,11 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
-import { FileUp, Upload, X } from 'lucide-react';
-import { InfoHint } from '@/ui/primitives/InfoHint';
+import { useState } from 'react';
+import { Upload } from 'lucide-react';
+import FormDialog from '@/components/FormDialog';
+import PemField from './PemField';
 import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
-import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Ein Zertifikat samt Schlüssel hochladen oder ein hochgeladenes ersetzen.
@@ -47,14 +47,8 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
   const [privateKey, setPrivateKey] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const certFile = useRef<HTMLInputElement>(null);
-  const keyFile = useRef<HTMLInputElement>(null);
 
-  async function readFile(input: HTMLInputElement, set: (text: string) => void) {
-    const file = input.files?.[0];
-    // Sonst meldet der Browser keine Änderung, wenn dieselbe Datei noch einmal gewählt wird.
-    input.value = '';
-    if (!file) return;
+  async function readFile(file: File, set: (text: string) => void) {
     if (file.size > MAX_FILE) {
       setError(t('Die Datei ist größer als 100 KB. Ein Zertifikat mit Kette ist kleiner.'));
       return;
@@ -63,8 +57,7 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
     set(await file.text());
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit() {
     if (!certificate.trim()) {
       setError(t('Bitte fügen Sie das Zertifikat ein.'));
       return;
@@ -83,113 +76,54 @@ export default function CertificateUploadDialog({ replace, expected, onUpload, o
   }
 
   return (
-    <Overlay onDismiss={() => !saving && onClose()}>
-      <form className="modal" onSubmit={submit}>
-        <div className="modal-header">
-          <h2 className="modal-title">
-            {replace ? t('Zertifikat ersetzen') : t('Zertifikat hochladen')}
-            {replace && <span className="modal-subject">{replace.file}</span>}
-          </h2>
-          <button type="button" className="modal-close" onClick={onClose} disabled={saving} aria-label={t('Dialog schließen')}>
-            <X size={18} />
-          </button>
-        </div>
+    <FormDialog
+      title={replace ? t('Zertifikat ersetzen') : t('Zertifikat hochladen')}
+      subject={replace?.file}
+      icon={Upload}
+      submitLabel={replace ? t('Ersetzen') : t('Hochladen')}
+      busy={saving}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      {expected && expected.length > 0 && (
+        <p className="form-hint">{t('Es muss {domains} abdecken.', { domains: expected.join(', ') })}</p>
+      )}
+      {replace && replace.domains.length > 0 && (
+        <p className="form-hint">
+          {t('Bisher abgedeckt: {domains}. Das neue muss abdecken, was Ziele brauchen.', {
+            domains: replace.domains.join(', '),
+          })}
+        </p>
+      )}
 
-        <div className="modal-body">
-          {expected && expected.length > 0 && (
-            <p className="form-hint">{t('Es muss {domains} abdecken.', { domains: expected.join(', ') })}</p>
-          )}
-          {replace && replace.domains.length > 0 && (
-            <p className="form-hint">
-              {t('Bisher abgedeckt: {domains}. Das neue muss abdecken, was Ziele brauchen.', {
-                domains: replace.domains.join(', '),
-              })}
-            </p>
-          )}
+      <PemField
+        id="upload-certificate"
+        label={t('Zertifikat mit Kette (PEM)')}
+        hint={t(
+          'Zuerst das Zertifikat der Domain, danach die Zwischenzertifikate. Eine fertige PEM-Datei für HAProxy mit dem Schlüssel darin geht auch, dann bleibt das Feld darunter leer.'
+        )}
+        rows={6}
+        value={certificate}
+        onChange={setCertificate}
+        onFile={(file) => readFile(file, setCertificate)}
+        disabled={saving}
+      />
+      <PemField
+        id="upload-key"
+        label={t('Privater Schlüssel (PEM)')}
+        hint={t(
+          'Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Strix nicht gespeichert.'
+        )}
+        rows={4}
+        kind="PRIVATE KEY"
+        accept=".pem,.key,.txt"
+        value={privateKey}
+        onChange={setPrivateKey}
+        onFile={(file) => readFile(file, setPrivateKey)}
+        disabled={saving}
+      />
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="upload-certificate">
-              {t('Zertifikat mit Kette (PEM)')}
-              <InfoHint
-                text={t(
-                  'Zuerst das Zertifikat der Domain, danach die Zwischenzertifikate. Eine fertige PEM-Datei für HAProxy mit dem Schlüssel darin geht auch, dann bleibt das Feld darunter leer.'
-                )}
-              />
-            </label>
-            <textarea
-              id="upload-certificate"
-              className="form-textarea mono"
-              rows={6}
-              value={certificate}
-              onChange={(e) => setCertificate(e.target.value)}
-              placeholder="-----BEGIN CERTIFICATE-----"
-              disabled={saving}
-              spellCheck={false}
-              autoComplete="off"
-            />
-            <div className="strix-form-actions">
-              <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => certFile.current?.click()}>
-                <FileUp size={14} />
-                {t('Aus Datei laden')}
-              </button>
-            </div>
-            <input
-              ref={certFile}
-              type="file"
-              accept=".pem,.crt,.cer,.txt"
-              hidden
-              onChange={(e) => void readFile(e.target, setCertificate)}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="upload-key">
-              {t('Privater Schlüssel (PEM)')}
-              <InfoHint
-                text={t(
-                  'Unverschlüsselt, HAProxy fragt beim Laden nach keinem Passwort. Er geht direkt in die Datei auf dem Server und wird in Strix nicht gespeichert.'
-                )}
-              />
-            </label>
-            <textarea
-              id="upload-key"
-              className="form-textarea mono"
-              rows={4}
-              value={privateKey}
-              onChange={(e) => setPrivateKey(e.target.value)}
-              placeholder="-----BEGIN PRIVATE KEY-----"
-              disabled={saving}
-              spellCheck={false}
-              autoComplete="off"
-            />
-            <div className="strix-form-actions">
-              <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => keyFile.current?.click()}>
-                <FileUp size={14} />
-                {t('Aus Datei laden')}
-              </button>
-            </div>
-            <input
-              ref={keyFile}
-              type="file"
-              accept=".pem,.key,.txt"
-              hidden
-              onChange={(e) => void readFile(e.target, setPrivateKey)}
-            />
-          </div>
-
-          {error && <div className="alert alert-danger">{error}</div>}
-        </div>
-
-        <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-            {t('Abbrechen')}
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? <span className="btn-spinner" aria-hidden="true" /> : <Upload size={16} />}
-            {replace ? t('Ersetzen') : t('Hochladen')}
-          </button>
-        </div>
-      </form>
-    </Overlay>
+      {error && <div className="alert alert-danger">{error}</div>}
+    </FormDialog>
   );
 }

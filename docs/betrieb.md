@@ -177,6 +177,15 @@ Sicherung gelten die Codes weiter, weil `secrets.json` mitkommt.
 - `PATCH /api/users/<id>` setzt Art und ein neues Passwort (das beendet alle
   Sitzungen des Kontos) und schreibt `user_updated` ins Protokoll. API und MCP
   verwalten weiter keine Konten.
+- **Ein neuer Zugang zu allem verlangt das eigene Passwort** (`requireOwnPassword`,
+  `lib/auth/own-password.ts`): ein Verwalterkonto anlegen, ein Konto dazu machen, das
+  Passwort eines anderen Verwalters setzen, einen API-Key mit „Alles“ anlegen oder dahin
+  heben. Sonst machte jemand an einem offen stehenden Rechner aus einer Sitzung, die
+  endet, einen Zugang, der bleibt. Rechte wegnehmen, sperren und entfernen geht ohne:
+  das muss im Ernstfall schnell gehen. Dieselbe Funktion steht vor dem Abschalten des
+  zweiten Faktors, neuen Wiederherstellungscodes, dem Herunterladen und Zurückspielen
+  einer Sicherung und dem Sicherungsschlüssel. Alle teilen sich einen Zähler: fünf
+  falsche in 15 Minuten, ein richtiges setzt ihn zurück.
 
 ## Der Docker-Socket
 

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,

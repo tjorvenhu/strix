@@ -59,11 +59,16 @@ class ZoneRecords {
     private readonly names: readonly string[]
   ) {}
 
-  zoneOf(domain: string): DnsZone | null {
-    return matchZone(domain, this.zones);
+  static async of(domains: string[]): Promise<ZoneRecords> {
+    return new ZoneRecords(await listZoneRows(), domains.map(normalizeDomain));
   }
 
-  async of(zone: DnsZone): Promise<DnsRecord[]> {
+  /** Jede Domain des Vorgangs mit der Zone, in der sie liegt. */
+  pairs(): { domain: string; zone: DnsZone | null }[] {
+    return this.names.map((domain) => ({ domain, zone: matchZone(domain, this.zones) }));
+  }
+
+  async read(zone: DnsZone): Promise<DnsRecord[]> {
     const cached = this.cache.get(zone.$id);
     if (cached) return cached;
     const here = this.names.filter((name) => zoneCovers(zone.name, name));
@@ -136,12 +141,10 @@ export async function domainsWithoutZone(domains: string[]): Promise<string[]> {
  */
 export async function ensureProxyRecords(domains: string[]): Promise<HaproxyStep[]> {
   if (domains.length === 0) return [];
-  const zones = new ZoneRecords(await listZoneRows(), domains.map(normalizeDomain));
+  const zones = await ZoneRecords.of(domains);
   const steps: HaproxyStep[] = [];
 
-  for (const raw of domains) {
-    const domain = normalizeDomain(raw);
-    const zone = zones.zoneOf(domain);
+  for (const { domain, zone } of zones.pairs()) {
     if (!zone) {
       steps.push({
         label: `DNS-Eintrag ${domain}`,
@@ -164,7 +167,7 @@ export async function ensureProxyRecords(domains: string[]): Promise<HaproxyStep
     }
 
     try {
-      const existing = findByName(await zones.of(zone), plan.fqdn);
+      const existing = findByName(await zones.read(zone), plan.fqdn);
       if (existing && isProxyRecord(existing, zone.name)) {
         steps.push({
           label: `DNS-Eintrag ${plan.fqdn}`,
@@ -229,18 +232,16 @@ export async function ensureProxyRecords(domains: string[]): Promise<HaproxyStep
  */
 export async function removeProxyRecords(domains: string[]): Promise<HaproxyStep[]> {
   if (domains.length === 0) return [];
-  const zones = new ZoneRecords(await listZoneRows(), domains.map(normalizeDomain));
+  const zones = await ZoneRecords.of(domains);
   const steps: HaproxyStep[] = [];
 
-  for (const raw of domains) {
-    const domain = normalizeDomain(raw);
-    const zone = zones.zoneOf(domain);
+  for (const { domain, zone } of zones.pairs()) {
     if (!zone) continue;
     const plan = proxyRecordPlan(domain, zone.name);
     if (!plan) continue;
 
     try {
-      const existing = findByName(await zones.of(zone), plan.fqdn);
+      const existing = findByName(await zones.read(zone), plan.fqdn);
       if (!existing) continue;
       if (!isProxyRecord(existing, zone.name)) {
         steps.push({

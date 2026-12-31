@@ -95,7 +95,7 @@ async function context() {
   return (await auth()).$context;
 }
 
-export function normaliseEmail(email: string): string {
+function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 

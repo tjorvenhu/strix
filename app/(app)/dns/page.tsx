@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState, useCallback, type FormEvent } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { Globe, Plus, Loader2, Trash2, KeyRound, Info, ExternalLink } from 'lucide-react';
+import { ExternalLink, Globe, Info, KeyRound, Plus, Save, Trash2 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';
+import FormDialog from '@/components/FormDialog';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -20,7 +21,6 @@ import { SkeletonCards } from '@/components/Skeleton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { formatRelative } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
-import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Die angebundenen Domains: der Zugang zum DNS-Anbieter, nicht ihre Einträge.
@@ -123,8 +123,7 @@ export default function DnsZonesPage() {
     setModalOpen(true);
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handleSubmit() {
     if (!chosen) return;
     const invalid = validateZoneName(name);
     if (invalid) {
@@ -184,8 +183,7 @@ export default function DnsZonesPage() {
     }
   }
 
-  async function handleRotate(e: FormEvent) {
-    e.preventDefault();
+  async function handleRotate() {
     if (!rotating || !rotatingInfo) return;
     const access = accessFromInput(rotating.provider, { token: newToken, values: newValues });
     if ('error' in access) {
@@ -348,218 +346,176 @@ export default function DnsZonesPage() {
       )}
 
       {modalOpen && (
-        <Overlay onDismiss={() => !saving && setModalOpen(false)}>
-          <div className="modal">
-            <div className="modal-header">
-              <h2 className="modal-title">{t('Domain anbinden')}</h2>
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body">
-                {formError && <div className="alert alert-danger sys-block"><ErrorNote text={formError} /></div>}
+        <FormDialog
+          title={t('Domain anbinden')}
+          icon={Plus}
+          submitLabel={t('Anbinden')}
+          busy={saving}
+          ready={
+            !!chosen && !nameError && name.trim() !== '' && (chosen.form ? filled(chosen, values) : apiToken.trim() !== '')
+          }
+          onSubmit={handleSubmit}
+          onClose={() => setModalOpen(false)}
+        >
+          {formError && <div className="alert alert-danger sys-block"><ErrorNote text={formError} /></div>}
 
-                <div className="form-group">
-                  <span className="form-label">{t('Anbieter')}</span>
-                  <div className="strix-choices strix-choices-row">
-                    {DNS_PROVIDER_INFOS.filter((option) => ownServers || !option.form).map((option) => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        className={`strix-choice${provider === option.id ? ' is-selected' : ''}`}
-                        aria-pressed={provider === option.id}
-                        disabled={saving}
-                        onClick={() => {
-                          setProvider(option.id);
-                          setFormError('');
-                        }}
-                      >
-                        <ProviderLogo provider={option.id} size={28} />
-                        <span className="strix-choice-text">
-                          <strong>{option.label}</strong>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {chosen && (
-                  <>
-                    <div className="form-group">
-                      <label className="form-label">{t('Domain')}</label>
-                      <input
-                        className="form-input"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="example.org"
-                        autoComplete="off"
-                        required
-                      />
-                      <span className="form-hint">
-                        {rich('Ohne {scheme}. Angebunden wird die Zone, in der sie liegt.', {
-                          scheme: <code>https://</code>,
-                        })}
-                      </span>
-                      {nameError && <div className="alert alert-warning">{t(nameError)}</div>}
-                    </div>
-
-                    {chosen.form ? (
-                      <>
-                        <CredentialFields
-                          fields={chosen.fields}
-                          values={values}
-                          onChange={(field, value) => setValues((before) => ({ ...before, [field]: value }))}
-                          skin="form"
-                          idPrefix="dnsNew"
-                          disabled={saving}
-                        />
-                        <div className="form-note">
-                          <Info size={14} />
-                          <span>
-                            {t('Die Zugangsdaten werden beim Anbinden sofort geprüft und verschlüsselt gespeichert.')}
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="form-group">
-                          <label className="form-label">
-                            {t('API-Token')}
-                            <InfoHint
-                              text={
-                                (chosen.tokenHint ? `${t(chosen.tokenHint)} ` : '') +
-                                t('Er wird verschlüsselt gespeichert und verlässt den Server nicht.')
-                              }
-                            />
-                          </label>
-                          <input
-                            className="form-input"
-                            type="password"
-                            value={apiToken}
-                            onChange={(e) => setApiToken(e.target.value)}
-                            autoComplete="off"
-                            required
-                          />
-                          {chosen.consoleUrl && (
-                            <span className="form-hint">
-                              <a href={chosen.consoleUrl} target="_blank" rel="noreferrer">
-                                {t('Token bei {provider} anlegen', { provider: chosen.label })} <ExternalLink size={12} />
-                              </a>
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="form-note">
-                          <Info size={14} />
-                          <span>
-                            {t('Der Token wird beim Anbinden sofort bei {provider} geprüft.', { provider: chosen.label })}
-                          </span>
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-              <div className="modal-footer">
+          <div className="form-group">
+            <span className="form-label">{t('Anbieter')}</span>
+            <div className="strix-choices strix-choices-row">
+              {DNS_PROVIDER_INFOS.filter((option) => ownServers || !option.form).map((option) => (
                 <button
+                  key={option.id}
                   type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setModalOpen(false)}
+                  className={`strix-choice${provider === option.id ? ' is-selected' : ''}`}
+                  aria-pressed={provider === option.id}
                   disabled={saving}
+                  onClick={() => {
+                    setProvider(option.id);
+                    setFormError('');
+                  }}
                 >
-                  {t('Abbrechen')}
+                  <ProviderLogo provider={option.id} size={28} />
+                  <span className="strix-choice-text">
+                    <strong>{option.label}</strong>
+                  </span>
                 </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={
-                    saving ||
-                    !chosen ||
-                    !!nameError ||
-                    name.trim() === '' ||
-                    (chosen.form ? !filled(chosen, values) : apiToken.trim() === '')
-                  }
-                >
-                  {saving && <Loader2 size={16} className="spin" />}
-                  {t('Anbinden')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </Overlay>
-      )}
-
-      {rotating && rotatingInfo && (
-        <Overlay onDismiss={() => !saving && setRotating(null)}>
-          <div className="modal">
-            <div className="modal-header">
-              <h2 className="modal-title">
-                {rotatingInfo.form
-                  ? t('Zugangsdaten für „{name}“', { name: rotating.name })
-                  : t('API-Token für „{name}“', { name: rotating.name })}
-              </h2>
+              ))}
             </div>
-            <form onSubmit={handleRotate}>
-              <div className="modal-body">
-                {rotatingInfo.form ? (
-                  <>
-                    <CredentialFields
-                      fields={rotatingInfo.fields}
-                      values={newValues}
-                      onChange={(field, value) => setNewValues((before) => ({ ...before, [field]: value }))}
-                      skin="form"
-                      idPrefix="dnsRotate"
-                      disabled={saving}
-                    />
-                    <div className="form-note">
-                      <Info size={14} />
-                      <span>
-                        {t('Die bisherigen Zugangsdaten werden ersetzt, sobald die neuen die Zone erreichen.')}
-                      </span>
-                    </div>
-                  </>
-                ) : (
+          </div>
+
+          {chosen && (
+            <>
+              <div className="form-group">
+                <label className="form-label">{t('Domain')}</label>
+                <input
+                  className="form-input"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="example.org"
+                  autoComplete="off"
+                  required
+                />
+                <span className="form-hint">
+                  {rich('Ohne {scheme}. Angebunden wird die Zone, in der sie liegt.', {
+                    scheme: <code>https://</code>,
+                  })}
+                </span>
+                {nameError && <div className="alert alert-warning">{t(nameError)}</div>}
+              </div>
+
+              {chosen.form ? (
+                <>
+                  <CredentialFields
+                    fields={chosen.fields}
+                    values={values}
+                    onChange={(field, value) => setValues((before) => ({ ...before, [field]: value }))}
+                    skin="form"
+                    idPrefix="dnsNew"
+                    disabled={saving}
+                  />
+                  <div className="form-note">
+                    <Info size={14} />
+                    <span>
+                      {t('Die Zugangsdaten werden beim Anbinden sofort geprüft und verschlüsselt gespeichert.')}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
                   <div className="form-group">
-                    <div className="form-label-row">
-                      <label className="form-label" htmlFor="dnsNewToken">
-                        {t('Neuer Token von {provider}', { provider: rotatingInfo.label })}
-                      </label>
+                    <label className="form-label">
+                      {t('API-Token')}
                       <InfoHint
-                        text={t('Der neue Token muss dieselbe Zone sehen. Sonst wird er abgelehnt, und der bisherige bleibt stehen.')}
+                        text={
+                          (chosen.tokenHint ? `${t(chosen.tokenHint)} ` : '') +
+                          t('Er wird verschlüsselt gespeichert und verlässt den Server nicht.')
+                        }
                       />
-                    </div>
+                    </label>
                     <input
-                      id="dnsNewToken"
                       className="form-input"
                       type="password"
-                      value={newToken}
-                      onChange={(e) => setNewToken(e.target.value)}
+                      value={apiToken}
+                      onChange={(e) => setApiToken(e.target.value)}
                       autoComplete="off"
                       required
                     />
-                    <span className="form-hint">{t('Der bisherige Token wird ersetzt.')}</span>
+                    {chosen.consoleUrl && (
+                      <span className="form-hint">
+                        <a href={chosen.consoleUrl} target="_blank" rel="noreferrer">
+                          {t('Token bei {provider} anlegen', { provider: chosen.label })} <ExternalLink size={12} />
+                        </a>
+                      </span>
+                    )}
                   </div>
-                )}
+
+                  <div className="form-note">
+                    <Info size={14} />
+                    <span>
+                      {t('Der Token wird beim Anbinden sofort bei {provider} geprüft.', { provider: chosen.label })}
+                    </span>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </FormDialog>
+      )}
+
+      {rotating && rotatingInfo && (
+        <FormDialog
+          title={
+            rotatingInfo.form
+              ? t('Zugangsdaten für „{name}“', { name: rotating.name })
+              : t('API-Token für „{name}“', { name: rotating.name })
+          }
+          icon={Save}
+          submitLabel={t('Speichern')}
+          busy={saving}
+          ready={rotatingInfo.form ? filled(rotatingInfo, newValues) : newToken.trim() !== ''}
+          onSubmit={handleRotate}
+          onClose={() => setRotating(null)}
+        >
+          {rotatingInfo.form ? (
+            <>
+              <CredentialFields
+                fields={rotatingInfo.fields}
+                values={newValues}
+                onChange={(field, value) => setNewValues((before) => ({ ...before, [field]: value }))}
+                skin="form"
+                idPrefix="dnsRotate"
+                disabled={saving}
+              />
+              <div className="form-note">
+                <Info size={14} />
+                <span>
+                  {t('Die bisherigen Zugangsdaten werden ersetzt, sobald die neuen die Zone erreichen.')}
+                </span>
               </div>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setRotating(null)}
-                  disabled={saving}
-                >
-                  {t('Abbrechen')}
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={saving || (rotatingInfo.form ? !filled(rotatingInfo, newValues) : newToken.trim() === '')}
-                >
-                  {saving && <Loader2 size={16} className="spin" />}
-                  {t('Speichern')}
-                </button>
+            </>
+          ) : (
+            <div className="form-group">
+              <div className="form-label-row">
+                <label className="form-label" htmlFor="dnsNewToken">
+                  {t('Neuer Token von {provider}', { provider: rotatingInfo.label })}
+                </label>
+                <InfoHint
+                  text={t('Der neue Token muss dieselbe Zone sehen. Sonst wird er abgelehnt, und der bisherige bleibt stehen.')}
+                />
               </div>
-            </form>
-          </div>
-        </Overlay>
+              <input
+                id="dnsNewToken"
+                className="form-input"
+                type="password"
+                value={newToken}
+                onChange={(e) => setNewToken(e.target.value)}
+                autoComplete="off"
+                required
+              />
+              <span className="form-hint">{t('Der bisherige Token wird ersetzt.')}</span>
+            </div>
+          )}
+        </FormDialog>
       )}
     </>
   );

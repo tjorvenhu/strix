@@ -1,13 +1,11 @@
 import { assertSetupOpen } from '@/lib/setup/run';
-import net from 'node:net';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { connectZone, ensureAddressRecord } from '@/lib/dns/connect';
+import { connectZone, ensureAddressRecord, readAddressRecord } from '@/lib/dns/connect';
 import { dnsProviderForHook } from '@/lib/dns/zones';
 import { readSetupView } from '@/lib/setup';
-import { normalizeSetupDomain, validateSetupDomain } from '@/lib/setup/rules';
 import { getDnsAccess, getSetupState } from '@/lib/setup/store';
 
 /**
@@ -32,14 +30,7 @@ export async function PUT(request: Request) {
     const state = await getSetupState();
     if (!state.exposure) throw new ApiError(msg('Bitte wählen Sie zuerst die Erreichbarkeit.'));
 
-    const domain = normalizeSetupDomain(String(body.domain ?? ''));
-    const invalid = validateSetupDomain(domain);
-    if (invalid) throw new ApiError(invalid);
-
-    const address = String(body.address ?? '').trim();
-    if (net.isIP(address) === 0) {
-      throw new ApiError(msg('Der Wert muss eine IPv4- oder IPv6-Adresse sein, etwa 192.0.2.10.'));
-    }
+    const { domain, address } = readAddressRecord(body);
 
     const access = await getDnsAccess();
     const provider = access ? dnsProviderForHook(access.hook) : null;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { BadgeCheck, Loader2, Plus, Replace, Trash2 } from 'lucide-react';
 import ErrorNote from '@/components/ErrorNote';
 import { useApp } from '@/components/AppShell';

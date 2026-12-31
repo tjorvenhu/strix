@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { RotateCw, X } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
+import FormDialog from '@/components/FormDialog';
 import Select from '@/components/Select';
 import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
-import { Overlay } from '@/ui/tool/Overlay';
 
 /**
  * Einen nie ausgestellten Antrag noch einmal stellen.
@@ -38,8 +38,7 @@ export default function CertificateIssueDialog({ mainDomain, domains, dnsHooks, 
   const [saving, setSaving] = useState(false);
   const chooseHook = dnsHooks.length > 1;
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit() {
     if (chooseHook && !dnsHook) {
       setError(t('Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt.'));
       return;
@@ -57,49 +56,33 @@ export default function CertificateIssueDialog({ mainDomain, domains, dnsHooks, 
   }
 
   return (
-    <Overlay onDismiss={() => !saving && onClose()}>
-      <form className="modal" onSubmit={submit}>
-        <div className="modal-header">
-          <h2 className="modal-title">
-            {t('Erneut beantragen')}
-            <span className="modal-subject">{mainDomain}</span>
-          </h2>
-          <button type="button" className="modal-close" onClick={onClose} disabled={saving} aria-label={t('Dialog schließen')}>
-            <X size={18} />
-          </button>
+    <FormDialog
+      title={t('Erneut beantragen')}
+      subject={mainDomain}
+      icon={RotateCw}
+      submitLabel={t('Beantragen')}
+      busy={saving}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <p className="form-hint">
+        {t('Gilt für {domains}. Ziele mit eigenem Zertifikat behalten es.', { domains: domains.join(', ') })}
+      </p>
+
+      {chooseHook && (
+        <div className="form-group">
+          <label className="form-label">{t('DNS-Anbieter')}</label>
+          <Select
+            value={dnsHook}
+            onChange={setDnsHook}
+            options={dnsHooks.map((hook) => ({ value: hook, label: hook }))}
+            placeholder={t('Bitte wählen')}
+            disabled={saving}
+          />
         </div>
+      )}
 
-        <div className="modal-body">
-          <p className="form-hint">
-            {t('Gilt für {domains}. Ziele mit eigenem Zertifikat behalten es.', { domains: domains.join(', ') })}
-          </p>
-
-          {chooseHook && (
-            <div className="form-group">
-              <label className="form-label">{t('DNS-Anbieter')}</label>
-              <Select
-                value={dnsHook}
-                onChange={setDnsHook}
-                options={dnsHooks.map((hook) => ({ value: hook, label: hook }))}
-                placeholder={t('Bitte wählen')}
-                disabled={saving}
-              />
-            </div>
-          )}
-
-          {error && <div className="alert alert-danger"><ErrorNote text={error} /></div>}
-        </div>
-
-        <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-            {t('Abbrechen')}
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? <span className="btn-spinner" aria-hidden="true" /> : <RotateCw size={16} />}
-            {t('Beantragen')}
-          </button>
-        </div>
-      </form>
-    </Overlay>
+      {error && <div className="alert alert-danger"><ErrorNote text={error} /></div>}
+    </FormDialog>
   );
 }

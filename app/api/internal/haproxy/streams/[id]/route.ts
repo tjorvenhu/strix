@@ -2,7 +2,7 @@ import { idempotent } from '@/lib/idempotency';
 import { requireServiceToken } from '@/lib/service-auth';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { serviceActor } from '@/lib/audit';
-import { haproxyActor } from '@/lib/haproxy/internal';
+import { haproxyActor, wantedServer } from '@/lib/haproxy/internal';
 import { deleteStreamRun, getStream, updateStreamRun } from '@/lib/haproxy/api-actions';
 
 /**
@@ -17,13 +17,6 @@ import { deleteStreamRun, getStream, updateStreamRun } from '@/lib/haproxy/api-a
 
 interface Params {
   params: Promise<{ id: string }>;
-}
-
-/** Wo `serverId` steht: im Rumpf, wenn es einen gibt, sonst in der Adresse. */
-function wantedServer(request: Request, body?: { serverId?: unknown }): string | null {
-  const fromBody = body?.serverId;
-  if (fromBody !== undefined && fromBody !== null) return String(fromBody);
-  return new URL(request.url).searchParams.get('serverId');
 }
 
 export async function GET(request: Request, { params }: Params) {

@@ -1,6 +1,6 @@
 import { requireSession } from '@/lib/session';
 import { ok, handleError } from '@/lib/api';
-import { readHaproxyLog } from '@/lib/haproxy/log-read';
+import { logQuery, readHaproxyLog } from '@/lib/haproxy/log-read';
 
 /**
  * Die letzten Zeilen des HAProxy-Logs für die Seite „Reverse-Proxy → Logs".
@@ -10,14 +10,7 @@ import { readHaproxyLog } from '@/lib/haproxy/log-read';
 export async function GET(request: Request) {
   try {
     await requireSession();
-    const url = new URL(request.url);
-    return ok(
-      await readHaproxyLog({
-        lines: url.searchParams.get('lines'),
-        filter: url.searchParams.get('filter'),
-        q: url.searchParams.get('q'),
-      })
-    );
+    return ok(await readHaproxyLog(logQuery(request)));
   } catch (err) {
     return handleError(err);
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { Info } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import Segmented from '@/ui/tool/Segmented';

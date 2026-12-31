@@ -42,6 +42,12 @@ export function clampHours(value: number): number {
   return Math.min(24 * HAPROXY_METRICS_RETENTION_DAYS, Math.max(1, Math.floor(value)));
 }
 
+/** `?hours=` (Vorgabe 24) und `?scope=` aus der Adresse. */
+export function statsQuery(request: Request): { hours: number; scope?: string } {
+  const query = new URL(request.url).searchParams;
+  return { hours: Number(query.get('hours') ?? 24), scope: query.get('scope')?.trim() || undefined };
+}
+
 export async function readStatsOverview(options: { hours: number; scope?: string }): Promise<StatsOverview> {
   const hours = clampHours(options.hours);
   const { scope } = options;

@@ -381,12 +381,19 @@ Einträgen.
   ununterbrochen zeichnen. Was läuft (ein Vorgang, ein Platzhalter), darf sich bewegen, solange es
   läuft. Ein Zustand bewegt sich höchstens beim Erscheinen. Bewegt werden `transform` und `opacity`.
 - **Daten kommen vor dem Klick.** `apiFetch` merkt sich, was eine Seite beim Öffnen liest, und holt
-  es, sobald jemand auf ihren Link zeigt (`ui/tool/warmRequests.ts`). Eine neue Seite braucht dafür nichts.
+  es, sobald jemand auf ihren Link zeigt (`ui/tool/warmRequests.ts`). Beim Neuladen fragt schon das HTML
+  dasselbe ab, bevor das Programm da ist. Eine neue Seite braucht dafür nichts.
 - **Seiten auch.** Jede ist dynamisch (das Layout liest Cookies), und davon holt Next von selbst nichts
   vorab. `ToolShell` lädt die Seiten der Leiste nach dem Öffnen und jede beim Zeigen auf ihren Link.
+  Links kommen aus `@/ui/tool/Link`, nicht aus `next/link`: dessen Vorladen fragt je Link zweimal und bekommt nichts.
   Eine Seite holt ihre Daten deshalb im Browser und nicht auf dem Server: was der Server mitgäbe, wäre alt.
 - **Ein Lauf wird einmal abgefragt**, von seiner Karte. Seiten hören zu (`subscribeRunFinished`,
   `subscribeRunUpdates`). Was `usePolling` aufruft, gibt sein Versprechen zurück, dann stapelt sich nichts.
 - **Schweres lädt nach.** Diagramme (`TimeSeriesChart`) und das englische Wörterbuch kommen erst,
-  wenn sie gebraucht werden. Was sonst groß ist und nicht jede Seite braucht, ebenso.
+  wenn sie gebraucht werden. Was sonst groß ist und nicht jede Seite braucht, ebenso. Nicht mit
+  `next/dynamic`: React lässt dessen Platzhalter mindestens 300 ms stehen. Mehrere Diagramme zeichnen
+  sich nacheinander, sonst hält das Öffnen der Seite an.
+- **Gleiche Teile, ein Baustein:** ein Fenster mit Formular ist `FormDialog`, eine Zeile mit Schalter
+  `SwitchRow`, der Knopf am Ende eines Formulars `SaveButton`, „Ihr Passwort“ `OwnPasswordField`, die
+  Einstellungen von Strix liest und ändert `useSettings`.
 - **Lesen, was zusammengehört, gleichzeitig.** Zwei unabhängige `await` nacheinander sind doppelte Wartezeit.

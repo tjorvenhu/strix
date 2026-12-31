@@ -34,7 +34,7 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import { secrets } from './secrets';
 
-export const RECOVERY_CODE_COUNT = 10;
+const RECOVERY_CODE_COUNT = 10;
 const CODE_LENGTH = 10;
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 

@@ -155,16 +155,7 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
             <div className="modal-body">
               <UserPicker selected={users} onChange={setUsers} />
             </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={() => setStep('kind')}>
-                <ArrowLeft size={16} />
-                {t('Zurück')}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={users.length === 0}>
-                <Lock size={16} />
-                {t('Sperren')}
-              </button>
-            </div>
+            <StepFooter onBack={() => setStep('kind')} disabled={users.length === 0} />
           </form>
         ) : step === 'ip' ? (
           <form
@@ -187,16 +178,7 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
                   : t('Gilt nur für dieses Ziel. Alle anderen bekommen 403.')}
               </p>
             </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={() => setStep('kind')}>
-                <ArrowLeft size={16} />
-                {t('Zurück')}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={!!addressError}>
-                <Lock size={16} />
-                {t('Sperren')}
-              </button>
-            </div>
+            <StepFooter onBack={() => setStep('kind')} disabled={!!addressError} />
           </form>
         ) : (
           <form onSubmit={handleSubmit}>
@@ -238,19 +220,26 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
                 </p>
               </div>
             </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={() => setStep('kind')}>
-                <ArrowLeft size={16} />
-                {t('Zurück')}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={!!passwordError}>
-                <Lock size={16} />
-                {t('Sperren')}
-              </button>
-            </div>
+            <StepFooter onBack={() => setStep('kind')} disabled={!!passwordError} />
           </form>
         )}
       </div>
     </Overlay>
+  );
+}
+
+function StepFooter({ onBack, disabled }: { onBack: () => void; disabled: boolean }) {
+  const { t } = useT();
+  return (
+    <div className="modal-footer">
+      <button type="button" className="btn btn-secondary" onClick={onBack}>
+        <ArrowLeft size={16} />
+        {t('Zurück')}
+      </button>
+      <button type="submit" className="btn btn-primary" disabled={disabled}>
+        <Lock size={16} />
+        {t('Sperren')}
+      </button>
+    </div>
   );
 }

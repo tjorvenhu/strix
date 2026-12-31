@@ -30,6 +30,7 @@ import { websiteUsers, writeRole } from '../auth/roles';
 import { encrypt } from '../crypto';
 import { msgid } from '../i18n/translate';
 import { getSettings, settingsPatch, type SettingsInput } from '../settings';
+import { recordSteps } from './apply-core';
 import {
   COLLECTIONS,
   NOTIFICATION_EVENT_TYPES,
@@ -292,16 +293,7 @@ export interface DataApplyResult {
 }
 
 export async function applyData(data: SyncData, onStep?: (step: SyncStep) => void | Promise<void>): Promise<DataApplyResult> {
-  const steps: SyncStep[] = [];
-  const push = async (label: string, ok: boolean, detail?: string) => {
-    const step: SyncStep = { label, ok, ...(detail ? { detail: detail.slice(0, 1500) } : {}) };
-    steps.push(step);
-    try {
-      await onStep?.(step);
-    } catch {
-      // Wer mitliest, hält das Anwenden nicht auf.
-    }
-  };
+  const { steps, push } = recordSteps(onStep);
   const changes: string[] = [];
   const part = async (name: string, done: string, failed: string, work: () => Promise<PartResult>): Promise<boolean> => {
     try {

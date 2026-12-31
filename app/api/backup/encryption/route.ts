@@ -1,9 +1,8 @@
 import { requireCsrf, requireSession } from '@/lib/session';
-import { verifyPassword } from '@/lib/auth/users';
+import { requireOwnPassword } from '@/lib/auth/own-password';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { getClientIP } from '@/lib/audit';
-import { rateLimit } from '@/lib/rate-limit';
 import { changeBackupPassphrase } from '@/lib/backup/actions';
 
 export const dynamic = 'force-dynamic';
@@ -26,12 +25,8 @@ export async function PUT(request: Request) {
     await requireCsrf(request);
     const session = await requireSession();
 
-    const rl = rateLimit(`backup-encryption:${session.userId}`, 5, 15 * 60 * 1000);
-    if (!rl.success) throw new ApiError(msg('Zu viele Versuche. Bitte warten Sie 15 Minuten.'), 429);
-
     const { passphrase, password } = await jsonBody<{ passphrase?: unknown; password?: unknown }>(request);
-    if (typeof password !== 'string' || !password) throw new ApiError(msg('Das Passwort ist erforderlich.'));
-    if (!(await verifyPassword(session.userId, password))) throw new ApiError(msg('Das Passwort stimmt nicht.'));
+    await requireOwnPassword(session, password);
     if (passphrase === undefined) throw new ApiError(msg('Der Sicherungsschlüssel fehlt.'));
 
     return ok(

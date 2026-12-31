@@ -1,4 +1,5 @@
 import { requireSession, requireCsrf } from '@/lib/session';
+import { requireOwnPassword } from '@/lib/auth/own-password';
 import { listAll, createDocument, Query } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/types';
 import { validateName } from '@/lib/validation';
@@ -55,12 +56,14 @@ export async function POST(request: Request) {
     await requireCsrf(request);
     const session = await requireSession();
     await assertDataWritable('tokens');
-    const { name, description, allowedIps, access } = await jsonBody<{
+    const { name, description, allowedIps, access, ownPassword } = await jsonBody<{
       name?: string;
       description?: string;
       /** Erlaubte Adressen und CIDR-Bereiche. Leer heißt: von überall. */
       allowedIps?: string[];
       access?: string;
+      /** Das Passwort dessen, der anlegt. Nur für einen Key, der alles darf. */
+      ownPassword?: unknown;
     }>(request);
 
     if (!name || !validateName(name)) throw new ApiError(msg('Ungültiger Name.'));
@@ -89,6 +92,7 @@ export async function POST(request: Request) {
       );
     }
 
+    if (level === 'all') await requireOwnPassword(session, ownPassword);
     const token = generateServiceToken();
 
     const created = await createDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, {

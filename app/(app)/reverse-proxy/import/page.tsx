@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import PageHeading from '@/components/PageHeading';
 import {
   Upload, Eye, Loader2, FileInput, ChevronRight,

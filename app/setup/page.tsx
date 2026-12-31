@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import SwitchRow from '@/components/SwitchRow';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -1008,27 +1009,21 @@ function CertificatesStep({
             </div>
           </div>
           {internal && (
-            <label className="strix-switch-row">
-              <span className="strix-switch-text">
-                <span>
+            <SwitchRow
+              label={
+                <>
                   {t('Dieser ACME-Server erreicht Strix über HTTP (Port 80)')}
                   <InfoHint
                     text={t(
                       "Dann prüft er jede Domain über Port 80, wie Let's Encrypt es im Internet tut. Typisch für eine CA im selben Netz. Wildcards gehen weiter nur über DNS."
                     )}
                   />
-                </span>
-              </span>
-              <span className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={httpReachable}
-                  disabled={saving}
-                  onChange={(e) => setHttpReachable(e.target.checked)}
-                />
-                <span className="toggle-slider" />
-              </span>
-            </label>
+                </>
+              }
+              checked={httpReachable}
+              disabled={saving}
+              onChange={setHttpReachable}
+            />
           )}
         </>
       )}
@@ -1365,27 +1360,21 @@ function AddressStep({
       )}
 
       {dnsReady && base && (
-        <label className="strix-switch-row">
-          <span className="strix-switch-text">
-            <span>
+        <SwitchRow
+          label={
+            <>
               {t('Wildcard-Zertifikat für *.{base} ausstellen', { base })}
               <InfoHint
                 text={t(
                   'Weitere Ziele unter dieser Basis finden das Zertifikat dann vor und brauchen kein eigenes. Ausgestellt wird es über Ihren DNS-Anbieter.'
                 )}
               />
-            </span>
-          </span>
-          <span className="toggle-switch">
-            <input
-              type="checkbox"
-              checked={wildcard}
-              disabled={saving}
-              onChange={(e) => setWildcard(e.target.checked)}
-            />
-            <span className="toggle-slider" />
-          </span>
-        </label>
+            </>
+          }
+          checked={wildcard}
+          disabled={saving}
+          onChange={setWildcard}
+        />
       )}
 
       <div className="strix-setup-note">
@@ -1493,27 +1482,21 @@ function AddressStep({
       </div>
 
       {!internal && (
-        <label className="strix-switch-row">
-          <span className="strix-switch-text">
-            <span>
+        <SwitchRow
+          label={
+            <>
               {t('Oberfläche nur von bestimmten Adressen aufrufbar')}
               <InfoHint
                 text={t(
                   'Unter ihrer Domain antwortet die Oberfläche dann nur diesen Adressen und Netzen, alle anderen bekommen 403. Ausgenommen sind API und MCP, dort zählen die Adressen am Key. Ändern lässt sich die Liste danach unter „Zugriff“.'
                 )}
               />
-            </span>
-          </span>
-          <span className="toggle-switch">
-            <input
-              type="checkbox"
-              checked={restricted}
-              disabled={saving}
-              onChange={(e) => setRestricted(e.target.checked)}
-            />
-            <span className="toggle-slider" />
-          </span>
-        </label>
+            </>
+          }
+          checked={restricted}
+          disabled={saving}
+          onChange={setRestricted}
+        />
       )}
       {!internal && restricted && (
         <div className="strix-setup-note">

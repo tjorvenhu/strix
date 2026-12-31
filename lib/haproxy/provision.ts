@@ -1341,7 +1341,7 @@ async function installAndReload(
  * Rein, damit `tests/haproxy/prune.test.ts` es mit einer echten Bash nachprüfen
  * kann statt mit einer zweiten Meinung darüber, was Quoting tut.
  */
-export function backupGlob(cfg: string = HAPROXY_CFG): string {
+function backupGlob(cfg: string = HAPROXY_CFG): string {
   return `${shellEscape(cfg)}.backup-*`;
 }
 
@@ -2184,7 +2184,7 @@ export async function precheckUpdate(
  * „Benutzt von".
  */
 
-export function validateCertificateDomains(domains: string[]): Message | null {
+function validateCertificateDomains(domains: string[]): Message | null {
   if (domains.length === 0) return msg('Mindestens eine Domain wird benötigt.');
   for (const domain of domains) {
     if (!isValidDomain(domain)) return msg('"{domain}" ist keine gültige Domain.', { domain });

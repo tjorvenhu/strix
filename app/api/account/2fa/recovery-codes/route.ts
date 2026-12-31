@@ -1,8 +1,7 @@
 import { requireCsrf, requireSession } from '@/lib/session';
-import { verifyPassword } from '@/lib/auth/users';
+import { requireOwnPassword } from '@/lib/auth/own-password';
 import { replaceRecoveryCodes } from '@/lib/two-factor';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { rateLimit } from '@/lib/rate-limit';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 
@@ -19,12 +18,8 @@ export async function POST(request: Request) {
     await requireCsrf(request);
     const session = await requireSession();
 
-    const rl = rateLimit(`2fa-recovery:${session.userId}`, 5, 15 * 60 * 1000);
-    if (!rl.success) throw new ApiError(msg('Zu viele Versuche. Bitte warten Sie 15 Minuten.'), 429);
-
     const { password } = await jsonBody<{ password?: unknown }>(request);
-    if (typeof password !== 'string' || !password) throw new ApiError(msg('Das Passwort ist erforderlich.'));
-    if (!(await verifyPassword(session.userId, password))) throw new ApiError(msg('Das Passwort stimmt nicht.'));
+    await requireOwnPassword(session, password);
 
     const recoveryCodes = await replaceRecoveryCodes(session.userId);
     if (!recoveryCodes) throw new ApiError(msg('Der zweite Faktor ist nicht eingerichtet.'));

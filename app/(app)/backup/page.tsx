@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import SaveButton from '@/components/SaveButton';
 import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
@@ -10,7 +11,6 @@ import {
   Loader2,
   LockKeyhole,
   RotateCcw,
-  Save,
 } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
@@ -399,10 +399,7 @@ function Backup() {
             </div>
 
             <div className="strix-form-actions">
-              <button className="btn btn-primary" type="submit" disabled={saving || !draft}>
-                {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-                {t('Speichern')}
-              </button>
+              <SaveButton saving={saving} disabled={!draft} />
             </div>
           </form>
         </div>

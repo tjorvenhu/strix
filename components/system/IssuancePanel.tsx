@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useState, type FormEvent } from 'react';
-import { AtSign, Globe, Home, Loader2, Network, Save } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { AtSign, Globe, Home, Network } from 'lucide-react';
+import SaveButton from '@/components/SaveButton';
 import ErrorNote from '@/components/ErrorNote';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -12,10 +12,8 @@ import { SkeletonDetail } from '@/components/Skeleton';
 import CertificateSourceCard from '@/components/system/CertificateSourceCard';
 import AcmeCredentialsCard from '@/components/reverse-proxy/AcmeCredentialsCard';
 import { msgid } from '@/lib/i18n';
-import { useMountedLoad } from '@/components/useMountedLoad';
+import { useSettings } from '@/components/useSettings';
 import { useT } from '@/lib/i18n/react';
-// Nur der Typ: die Datei dahinter erreicht `lib/db`.
-import type { SettingsView } from '@/lib/settings';
 import type { Exposure } from '@/lib/types';
 
 /** Dieselben zwei Möglichkeiten wie im Assistenten, mit der Folge für künftige Zertifikate. */
@@ -32,52 +30,20 @@ const EXPOSURE_CHOICES: { value: Exposure; title: string; text: string }[] = [
   },
 ];
 
-interface SaveResult {
-  settings: SettingsView;
-  acme: { ok: boolean; detail: string } | null;
-}
-
 /**
  * „Zertifikate“, Reiter „Ausstellung“: alles, was bestimmt, wie ein neues Zertifikat
  * entsteht: Art der Installation, Herkunft, DNS-Zugangsdaten und der Kontakt beim
  * ACME-Server.
  */
 export default function IssuancePanel() {
-  const { apiFetch } = useApp();
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t } = useT();
 
-  const [settings, setSettings] = useState<SettingsView | null>(null);
-  const [error, setError] = useState('');
+  const { settings, setSettings, error, patch } = useSettings();
   const [emailDraft, setEmailDraft] = useState<string | null>(null);
   const [savingEmail, setSavingEmail] = useState(false);
   const [savingExposure, setSavingExposure] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await apiFetch('/api/settings', { cache: 'no-store' });
-      const body = await res.json();
-      if (!body.success) throw new Error(body.error);
-      setSettings(body.data as SettingsView);
-      setError('');
-    } catch {
-      setError(t('Die Einstellungen konnten nicht geladen werden.'));
-    }
-  }, [apiFetch, t]);
-
-  useMountedLoad(load);
-
-  async function patch(payload: Record<string, unknown>): Promise<SaveResult> {
-    const res = await apiFetch('/api/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const body = await res.json();
-    if (!body.success) throw new Error(body.error || t('Die Einstellung ließ sich nicht speichern.'));
-    return body.data as SaveResult;
-  }
 
   async function saveEmail(event: FormEvent) {
     event.preventDefault();
@@ -85,7 +51,6 @@ export default function IssuancePanel() {
     setSavingEmail(true);
     try {
       const result = await patch({ acmeEmail: emailDraft.trim() || null });
-      setSettings(result.settings);
       setEmailDraft(null);
       if (result.acme && !result.acme.ok) {
         notify({
@@ -129,8 +94,7 @@ export default function IssuancePanel() {
 
     setSavingExposure(true);
     try {
-      const result = await patch({ exposure: next });
-      setSettings(result.settings);
+      await patch({ exposure: next });
       notify({ variant: 'success', message: t('Die Art der Installation ist umgestellt. Sie gilt für neue Zertifikate.') });
     } catch (err: unknown) {
       notify({ variant: 'error', message: errorText(err, t('Die Einstellung ließ sich nicht speichern.')) });
@@ -223,10 +187,7 @@ export default function IssuancePanel() {
           </div>
 
           <div className="strix-form-actions">
-            <button className="btn btn-primary" type="submit" disabled={savingEmail || !emailChanged}>
-              {savingEmail ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-              {t('Speichern')}
-            </button>
+            <SaveButton saving={savingEmail} disabled={!emailChanged} />
           </div>
         </form>
       </div>

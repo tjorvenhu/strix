@@ -1,14 +1,15 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { Archive, Download, Loader2, Package, X } from 'lucide-react';
+import { useState } from 'react';
+import { Archive, Download, Package } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import FormDialog from '@/components/FormDialog';
+import OwnPasswordField from '@/components/OwnPasswordField';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { saveResponse } from '@/components/saveResponse';
 import { useT } from '@/lib/i18n/react';
-import { Overlay } from '@/ui/tool/Overlay';
 
 /** Was der Dialog lädt: die Sicherung von Strix, oder HAProxy zum Weiterlaufen ohne Strix. */
 type DownloadKind = 'backup' | 'standalone';
@@ -30,8 +31,7 @@ export function DownloadBackupDialog({
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit() {
     setBusy(true);
     try {
       const res = await apiFetch(standalone ? '/api/haproxy/standalone' : '/api/backup/download', {
@@ -50,44 +50,18 @@ export function DownloadBackupDialog({
   }
 
   return (
-    <Overlay onDismiss={() => !busy && onClose()}>
-      <div className="modal">
-        <div className="modal-header">
-          <h2 className="modal-title">{t(standalone ? 'HAProxy herunterladen' : 'Sicherung herunterladen')}</h2>
-          <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label={t('Dialog schließen')}>
-            <X size={18} />
-          </button>
-        </div>
-        <form onSubmit={submit}>
-          <div className="modal-body">
-            <p className="form-hint">{t('Die Datei enthält private Schlüssel. Bitte sicher aufbewahren.')}</p>
-            <div className="form-group">
-              <label className="form-label" htmlFor="download-password">{t('Passwort Ihres Kontos')}</label>
-              <input
-                id="download-password"
-                className="form-input"
-                type="password"
-                required
-                autoFocus
-                autoComplete="current-password"
-                value={password}
-                disabled={busy}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
-              {t('Abbrechen')}
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={busy || !password}>
-              {busy ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
-              {busy ? t('Wird erstellt…') : t('Herunterladen')}
-            </button>
-          </div>
-        </form>
-      </div>
-    </Overlay>
+    <FormDialog
+      title={t(standalone ? 'HAProxy herunterladen' : 'Sicherung herunterladen')}
+      icon={Download}
+      submitLabel={busy ? t('Wird erstellt…') : t('Herunterladen')}
+      busy={busy}
+      ready={password !== ''}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <p className="form-hint">{t('Die Datei enthält private Schlüssel. Bitte sicher aufbewahren.')}</p>
+      <OwnPasswordField id="download-password" value={password} onChange={setPassword} disabled={busy} autoFocus />
+    </FormDialog>
   );
 }
 

@@ -6,6 +6,9 @@
  * Seite, was sie beim Öffnen liest, und der Rahmen fragt dasselbe vorab, sobald jemand auf
  * ihren Link zeigt. Es gibt deshalb keine Liste, die mit jeder neuen Seite zu pflegen wäre.
  *
+ * Beim Neuladen zeigt niemand auf einen Link. Dafür fragt schon das HTML (`EARLY_SCRIPT`, vor dem
+ * Programm), was dieselbe Seite beim letzten Laden las. Bis das Programm läuft, sind die Antworten da.
+ *
  * Eine vorgeholte Antwort gilt einmal, nur kurz und nur beim Öffnen der Seite: was eine offene
  * Seite nachlädt, soll neu sein. Jede Änderung und jeder beendete Vorgang wirft alle weg.
  */
@@ -14,7 +17,9 @@ const STORAGE_KEY = "strix-page-requests-v1"
 /** Was so kurz nach dem Wechsel gelesen wird, gehört zum Öffnen der Seite. */
 const OPENING_MS = 1_000
 const FRESH_MS = 8_000
-const PER_PAGE = 4
+const PER_PAGE = 8
+/** Beim Laden kommt dazu, was der Rahmen liest. */
+const PER_LOAD = 14
 
 /** Liest der Rahmen auf jeder Seite, oder läuft im Sekundentakt. */
 const SHARED = /^\/api\/(auth|activity|nav-counts|account\/security|search|setup|settings\/address|haproxy\/stats\/live)/
@@ -23,6 +28,31 @@ let page = ""
 let openedAt = 0
 let known: Record<string, string[]> | null = null
 const warm = new Map<string, { at: number; response: Promise<Response> }>()
+
+/** Die Seite, mit der das Fenster geladen wurde. */
+let loaded = ""
+const loadKey = (path: string) => `laden ${path}`
+
+type Early = { at: number; answers: Record<string, Promise<Response>> }
+
+/** Steht im HTML der Oberfläche. Nur eigene Adressen unter `/api/`, gleich was im Speicher steht. */
+export const EARLY_SCRIPT = `(function(){try{
+var list=JSON.parse(localStorage.getItem(${JSON.stringify(STORAGE_KEY)})||"{}")["laden "+location.pathname];
+if(!Array.isArray(list))return;
+var early=window.__strixEarly={at:Date.now(),answers:{}};
+list.slice(0,${PER_LOAD}).forEach(function(url){
+if(typeof url!=="string"||url.indexOf("/api/")!==0)return;
+var answer=early.answers[url]=fetch(url);answer.catch(function(){})})
+}catch(e){}})()`
+
+/** Was das HTML schon gefragt hat, gilt wie jede vorgeholte Antwort. */
+function takeEarly(): void {
+  const holder = window as { __strixEarly?: Early }
+  const early = holder.__strixEarly
+  if (!early) return
+  delete holder.__strixEarly
+  for (const [url, response] of Object.entries(early.answers)) warm.set(url, { at: early.at, response })
+}
 
 function requests(): Record<string, string[]> {
   if (known) return known
@@ -38,21 +68,35 @@ function requests(): Record<string, string[]> {
 /** Eine Seite geht auf: ab jetzt zählt, was sie liest. Beliebig oft mit derselben Seite. */
 export function pageOpened(path: string): void {
   if (typeof window === "undefined" || path === page) return
+  const all = requests()
+  if (!page) {
+    loaded = path
+    takeEarly()
+    delete all[loadKey(path)]
+  }
+  // Von vorn: was die Seite nicht mehr liest, soll auch niemand mehr vorab holen.
+  delete all[path]
   page = path
   openedAt = Date.now()
 }
 
-/** Merkt sich eine lesende Anfrage der Seite. */
-export function rememberRequest(url: string): void {
-  if (!page || Date.now() - openedAt > OPENING_MS || !url.startsWith("/api/") || SHARED.test(url)) return
+function remember(key: string, url: string, max: number): boolean {
   const all = requests()
-  const list = Array.isArray(all[page]) ? all[page] : []
-  if (list.includes(url)) return
+  const list = Array.isArray(all[key]) ? all[key] : []
+  if (list.includes(url)) return false
   // Dieselbe Route mit anderen Angaben ersetzt die alte, etwa ein anderer Zeitraum.
   const route = url.split("?")[0]
-  all[page] = [...list.filter((entry) => entry.split("?")[0] !== route), url].slice(-PER_PAGE)
+  all[key] = [...list.filter((entry) => entry.split("?")[0] !== route), url].slice(-max)
+  return true
+}
+
+/** Merkt sich eine lesende Anfrage der Seite. */
+export function rememberRequest(url: string): void {
+  if (!page || Date.now() - openedAt > OPENING_MS || !url.startsWith("/api/")) return
+  const changed = [page === loaded && remember(loadKey(page), url, PER_LOAD), !SHARED.test(url) && remember(page, url, PER_PAGE)]
+  if (!changed.includes(true)) return
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(requests()))
   } catch {
     // Ohne Speicher gilt es bis zum Neuladen.
   }

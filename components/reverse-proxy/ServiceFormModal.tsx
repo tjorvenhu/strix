@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import {
   Plus, Loader2, X, Server, Info, Globe, Lock,
   CornerUpRight, Scale, RefreshCw, ShieldCheck, SlidersHorizontal, Shield,

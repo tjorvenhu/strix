@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import SwitchRow from '@/components/SwitchRow';
 import ErrorNote from '@/components/ErrorNote';
 import { useRouter } from 'next/navigation';
 import {
@@ -437,20 +438,12 @@ export default function AppearancePage() {
               </div>
             </div>
 
-            <label className="strix-switch-row">
-              <span className="strix-switch-text">
-                <span>{t('Pille zeigen')}</span>
-              </span>
-              <span className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={draft.pillEnabled}
-                  disabled={saving}
-                  onChange={(event) => edit({ pillEnabled: event.target.checked })}
-                />
-                <span className="toggle-slider" />
-              </span>
-            </label>
+            <SwitchRow
+              label={t('Pille zeigen')}
+              checked={draft.pillEnabled}
+              disabled={saving}
+              onChange={(next) => edit({ pillEnabled: next })}
+            />
 
             <div className="form-group">
               <div className="form-label-row">

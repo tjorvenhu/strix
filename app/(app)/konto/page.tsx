@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import {
   Check,
   Copy,
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
 import { useApp } from '@/components/AppShell';
+import OwnPasswordField from '@/components/OwnPasswordField';
 import { useAccountLocale } from '@/components/useAccountLocale';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
@@ -740,19 +741,7 @@ function Account() {
                 <div className="alert alert-warning">
                   {t('Danach reicht für die Anmeldung das Passwort. Das hinterlegte Geheimnis wird entfernt.')}
                 </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="disablePassword">{t('Passwort')}</label>
-                  <input
-                    id="disablePassword"
-                    className="form-input"
-                    type="password"
-                    required
-                    value={disablePassword}
-                    onChange={(e) => setDisablePassword(e.target.value)}
-                    autoComplete="current-password"
-                    autoFocus
-                  />
-                </div>
+                <OwnPasswordField id="disablePassword" value={disablePassword} onChange={setDisablePassword} autoFocus />
               </div>
               <div className="modal-footer">
                 <button
@@ -823,19 +812,7 @@ function Account() {
               <form onSubmit={handleCreateCodes}>
                 <div className="modal-body">
                   <p className="form-hint">{t('Zehn neue Codes entstehen und werden einmal angezeigt.')}</p>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="recoveryPassword">{t('Passwort')}</label>
-                    <input
-                      id="recoveryPassword"
-                      className="form-input"
-                      type="password"
-                      required
-                      value={recoveryPassword}
-                      onChange={(e) => setRecoveryPassword(e.target.value)}
-                      autoComplete="current-password"
-                      autoFocus
-                    />
-                  </div>
+                  <OwnPasswordField id="recoveryPassword" value={recoveryPassword} onChange={setRecoveryPassword} autoFocus />
                 </div>
                 <div className="modal-footer">
                   <button type="button" className="btn btn-secondary" onClick={closeRecovery} disabled={creatingCodes}>

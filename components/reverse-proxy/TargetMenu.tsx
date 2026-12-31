@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { BarChart3, Copy, ExternalLink, Lock, LockOpen, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import { isWildcardDomain, type HaproxyService } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';

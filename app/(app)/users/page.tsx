@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import ErrorNote from '@/components/ErrorNote';
-import { Globe, Loader2, Pencil, Plus, Save, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Globe, Pencil, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import FormDialog from '@/components/FormDialog';
+import OwnPasswordField from '@/components/OwnPasswordField';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -16,7 +18,6 @@ import { useT } from '@/lib/i18n/react';
 import type { PublicUser } from '@/lib/auth/users';
 import { msgid } from '@/lib/i18n';
 import type { UserRole } from '@/lib/types';
-import { Overlay } from '@/ui/tool/Overlay';
 
 const ROLES: { value: UserRole; label: string; hint: string; icon: typeof Globe }[] = [
   { value: 'admin', label: msgid('Verwaltet Strix'), hint: msgid('Darf hier alles, und dazu auf freigegebene Websites.'), icon: ShieldCheck },
@@ -40,6 +41,7 @@ export default function UsersPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [ownPassword, setOwnPassword] = useState('');
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -69,6 +71,7 @@ export default function UsersPage() {
     setName('');
     setEmail('');
     setPassword('');
+    setOwnPassword('');
     setModalOpen(true);
   }
 
@@ -78,17 +81,25 @@ export default function UsersPage() {
     setName(user.name);
     setEmail(user.email);
     setPassword('');
+    setOwnPassword('');
     setModalOpen(true);
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  /** Hätte danach jemand einen neuen Zugang zu allem, verlangt die Route das eigene Passwort. */
+  const needsOwnPassword = role === 'admin' && (editing?.role !== 'admin' || password !== '');
+
+  async function handleSubmit() {
     setSaving(true);
     try {
       const res = await apiFetch(editing ? `/api/users/${editing.$id}` : '/api/users', {
         method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editing ? { role, ...(password ? { password } : {}) } : { name, email, password, role }),
+        body: JSON.stringify({
+          role,
+          ...(editing ? {} : { name, email }),
+          ...(password ? { password } : {}),
+          ...(needsOwnPassword ? { ownPassword } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -224,114 +235,96 @@ export default function UsersPage() {
       )}
 
       {modalOpen && (
-        <Overlay onDismiss={() => !saving && setModalOpen(false)}>
-          <div className="modal">
-            <div className="modal-header">
-              <h2 className="modal-title">
-                {t(editing ? 'Benutzer bearbeiten' : 'Benutzer anlegen')}
-                {editing && <span className="modal-subject">{editing.email}</span>}
-              </h2>
+        <FormDialog
+          title={t(editing ? 'Benutzer bearbeiten' : 'Benutzer anlegen')}
+          subject={editing?.email}
+          icon={editing ? Save : Plus}
+          submitLabel={t(editing ? 'Speichern' : 'Anlegen')}
+          busy={saving}
+          onSubmit={handleSubmit}
+          onClose={() => setModalOpen(false)}
+        >
+          <div className="kind-grid strix-mode" role="radiogroup" aria-label={t('Zugriff')}>
+            {ROLES.map(({ value, label, hint, icon: Icon }) => (
               <button
+                key={value}
                 type="button"
-                className="modal-close"
-                onClick={() => setModalOpen(false)}
-                disabled={saving}
-                aria-label={t('Dialog schließen')}
+                role="radio"
+                aria-checked={role === value}
+                className={`kind-card${role === value ? ' active' : ''}`}
+                onClick={() => setRole(value)}
               >
-                <X size={18} />
+                <span className="kind-card-icon">
+                  <Icon size={18} />
+                </span>
+                <span className="kind-card-text">
+                  <span className="kind-card-title">{t(label)}</span>
+                  <span className="kind-card-sub">{t(hint)}</span>
+                </span>
               </button>
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body">
-                <div className="kind-grid strix-mode" role="radiogroup" aria-label={t('Zugriff')}>
-                  {ROLES.map(({ value, label, hint, icon: Icon }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={role === value}
-                      className={`kind-card${role === value ? ' active' : ''}`}
-                      onClick={() => setRole(value)}
-                    >
-                      <span className="kind-card-icon">
-                        <Icon size={18} />
-                      </span>
-                      <span className="kind-card-text">
-                        <span className="kind-card-title">{t(label)}</span>
-                        <span className="kind-card-sub">{t(hint)}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-
-                {!editing && (<>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="userName">{t('Name')}</label>
-                  <input
-                    id="userName"
-                    className="form-input"
-                    required
-                    maxLength={100}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={t('Max Mustermann')}
-                    autoComplete="off"
-                    autoFocus
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="userEmail">{t('E-Mail-Adresse')}</label>
-                  <input
-                    id="userEmail"
-                    className="form-input"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={t('max@example.com')}
-                    autoComplete="off"
-                  />
-                </div>
-
-                </>)}
-                <div className="form-group">
-                  <div className="form-label-row">
-                    <label className="form-label" htmlFor="userPassword">{t(editing ? 'Neues Passwort' : 'Passwort')}</label>
-                    <InfoHint text={t('Das Passwort geben Sie selbst an die Person weiter. Strix verschickt es nicht.')} />
-                  </div>
-                  <input
-                    id="userPassword"
-                    className="form-input"
-                    type="password"
-                    required={!editing}
-                    placeholder={editing ? t('Leer lassen: das bisherige bleibt') : ''}
-                    minLength={10}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="new-password"
-                  />
-                  <p className="form-hint">{t('Mindestens 10 Zeichen mit Groß- und Kleinbuchstaben und einer Zahl.')}</p>
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setModalOpen(false)}
-                  disabled={saving}
-                >
-                  {t('Abbrechen')}
-                </button>
-                <button className="btn btn-primary" type="submit" disabled={saving}>
-                  {saving ? <Loader2 size={16} className="spin" /> : editing ? <Save size={16} /> : <Plus size={16} />}
-                  {t(editing ? 'Speichern' : 'Anlegen')}
-                </button>
-              </div>
-            </form>
+            ))}
           </div>
-        </Overlay>
+
+          {!editing && (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="userName">{t('Name')}</label>
+                <input
+                  id="userName"
+                  className="form-input"
+                  required
+                  maxLength={100}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t('Max Mustermann')}
+                  autoComplete="off"
+                  autoFocus
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="userEmail">{t('E-Mail-Adresse')}</label>
+                <input
+                  id="userEmail"
+                  className="form-input"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t('max@example.com')}
+                  autoComplete="off"
+                />
+              </div>
+            </>
+          )}
+          <div className="form-group">
+            <div className="form-label-row">
+              <label className="form-label" htmlFor="userPassword">{t(editing ? 'Neues Passwort' : 'Passwort für dieses Konto')}</label>
+              <InfoHint text={t('Das Passwort geben Sie selbst an die Person weiter. Strix verschickt es nicht.')} />
+            </div>
+            <input
+              id="userPassword"
+              className="form-input"
+              type="password"
+              required={!editing}
+              placeholder={editing ? t('Leer lassen: das bisherige bleibt') : ''}
+              minLength={10}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+            <p className="form-hint">{t('Mindestens 10 Zeichen mit Groß- und Kleinbuchstaben und einer Zahl.')}</p>
+          </div>
+          {needsOwnPassword && (
+            <OwnPasswordField
+              id="userOwnPassword"
+              value={ownPassword}
+              onChange={setOwnPassword}
+              hint={t('Zur Sicherheit: Dieses Konto darf danach alles.')}
+              disabled={saving}
+            />
+          )}
+        </FormDialog>
       )}
     </>
   );

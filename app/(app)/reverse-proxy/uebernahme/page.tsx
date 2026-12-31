@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { ChevronRight, Copy, Loader2, PackageOpen, Trash2, Upload } from 'lucide-react';
 import '../../../logs.css';
 import ErrorNote from '@/components/ErrorNote';

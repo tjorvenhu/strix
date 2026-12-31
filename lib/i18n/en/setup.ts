@@ -201,7 +201,6 @@ export const setup: Dictionary = {
   'Herunterladen fehlgeschlagen': 'Download failed',
   'Sicherung herunterladen': 'Download backup',
   'Die Datei enthält private Schlüssel. Bitte sicher aufbewahren.': 'The file contains private keys. Please keep it in a safe place.',
-  'Passwort Ihres Kontos': 'Password of your account',
   'Wird erstellt…': 'Being created…',
   'Komplette Sicherung': 'Complete backup',
   'Datenbank, Schlüssel, HAProxy mit Zertifikaten und Fehlerseiten. Nicht dabei: Zugriffsprotokoll und Abbilder.':

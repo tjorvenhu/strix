@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { ShieldCheck, Loader2, RotateCw, Network, Info, Upload, Replace, Trash2, BadgeCheck, FilePen } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
 import { useApp } from '@/components/AppShell';

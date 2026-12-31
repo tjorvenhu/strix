@@ -61,17 +61,23 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promise<ApplyResult> {
+/** Sammelt die Schritte eines Laufs und reicht jeden gleich weiter. */
+export function recordSteps(onStep: ApplyDeps['onStep']) {
   const steps: SyncStep[] = [];
   const push = async (label: string, ok: boolean, detail?: string) => {
     const step: SyncStep = { label, ok, ...(detail ? { detail: detail.slice(0, 1500) } : {}) };
     steps.push(step);
     try {
-      await deps.onStep?.(step);
+      await onStep?.(step);
     } catch {
       // Wer mitliest, hält das Anwenden nicht auf.
     }
   };
+  return { steps, push };
+}
+
+export async function applyUnpacked(unpacked: Unpacked, deps: ApplyDeps): Promise<ApplyResult> {
+  const { steps, push } = recordSteps(deps.onStep);
   const roots = unpacked.meta.roots;
   const dirs = Object.fromEntries(roots.map((root) => [root, deps.dirs[root]])) as Partial<Record<RootName, string>>;
   const readLocal = (): string | null => {

@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useRef, useState } from 'react';
+import Link from '@/ui/tool/Link';
 import ErrorNote from '@/components/ErrorNote';
 import { ArrowRightLeft, Globe, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useMountedLoad } from '@/components/useMountedLoad';
+import { useSettings } from '@/components/useSettings';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -15,15 +17,7 @@ import { targetHref } from '@/lib/haproxy/target-links';
 import { useT } from '@/lib/i18n/react';
 import EnterpriseCard from '@/components/system/EnterpriseCard';
 import ExperimentalCard from '@/components/system/ExperimentalCard';
-// Nur der Typ: die Datei dahinter erreicht `lib/db`.
-import type { SettingsView } from '@/lib/settings';
 import type { AddressMoveView } from '@/lib/address-move';
-
-interface SaveResult {
-  settings: SettingsView;
-  acme: { ok: boolean; detail: string } | null;
-  runId: string | null;
-}
 
 /**
  * „Allgemein“: unter welcher Adresse Strix steht und was die Installation zeigt.
@@ -35,8 +29,8 @@ export default function GeneralSettingsPage() {
   const confirm = useConfirm();
   const { t } = useT();
 
-  const [settings, setSettings] = useState<SettingsView | null>(null);
-  const [error, setError] = useState('');
+  const { settings, error: settingsError, reload, patch } = useSettings();
+  const [moveError, setMoveError] = useState('');
   /** Stand des Umzugs auf eine neue Adresse. Läuft einer, geht der Assistent beim ersten Laden auf. */
   const [moveView, setMoveView] = useState<AddressMoveView | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -47,37 +41,26 @@ export default function GeneralSettingsPage() {
   const openRunningMove = useRef(true);
   const [removingUrl, setRemovingUrl] = useState(false);
 
-  const load = useCallback(async () => {
+  const loadMove = useCallback(async () => {
     try {
-      const read = (url: string) => apiFetch(url, { cache: 'no-store' }).then((res) => res.json());
-      const [body, moveBody] = await Promise.all([read('/api/settings'), read('/api/settings/address?ziel=1')]);
-      if (!body.success || !moveBody.success) throw new Error(body.error ?? moveBody.error);
-      setSettings(body.data as SettingsView);
-      const next = moveBody.data as AddressMoveView & { surfaceId: string | null };
+      const res = await apiFetch('/api/settings/address?ziel=1', { cache: 'no-store' });
+      const body = await res.json();
+      if (!body.success) throw new Error(body.error);
+      const next = body.data as AddressMoveView & { surfaceId: string | null };
       setMoveView(next);
       setSurfaceHref(next.surfaceId ? targetHref(next.surfaceId) : null);
       if (openRunningMove.current && moveOutcome(next.move) === 'running') setWizardOpen(true);
       openRunningMove.current = false;
-      setError('');
+      setMoveError('');
     } catch {
-      setError(t('Die Einstellungen konnten nicht geladen werden.'));
+      setMoveError(t('Die Einstellungen konnten nicht geladen werden.'));
     }
   }, [apiFetch, t]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useMountedLoad(loadMove);
 
-  async function patch(payload: Record<string, unknown>): Promise<SaveResult> {
-    const res = await apiFetch('/api/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const body = await res.json();
-    if (!body.success) throw new Error(body.error || t('Die Einstellung ließ sich nicht speichern.'));
-    return body.data as SaveResult;
-  }
+  const error = settingsError || moveError;
+  const load = () => Promise.all([reload(), loadMove()]);
 
   /** Die Adresse entfernen. Ändern geht über den Assistenten (`AddressMoveWizard`). */
   async function removeUrl() {
@@ -94,8 +77,7 @@ export default function GeneralSettingsPage() {
 
     setRemovingUrl(true);
     try {
-      const result = await patch({ publicUrl: null });
-      setSettings(result.settings);
+      await patch({ publicUrl: null });
       notify({ variant: 'success', message: t('Die Adresse ist entfernt. Mails enthalten keinen Link in die Oberfläche.') });
     } catch (err: unknown) {
       notify({ variant: 'error', message: errorText(err, t('Die Adresse ließ sich nicht speichern.')) });
@@ -197,16 +179,12 @@ export default function GeneralSettingsPage() {
 
       <ExperimentalCard
         enabled={settings.experimental}
-        onChange={async (experimental) => {
-          const result = await patch({ experimental });
-          setSettings(result.settings);
-          return result.runId;
-        }}
+        onChange={async (experimental) => (await patch({ experimental })).runId}
       />
 
       <EnterpriseCard
         enabled={settings.enterprise}
-        onChange={async (enterprise) => setSettings((await patch({ enterprise })).settings)}
+        onChange={async (enterprise) => void (await patch({ enterprise }))}
       />
 
       {wizardOpen && moveView && (

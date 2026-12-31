@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/ui/tool/Link';
 import { useSearchParams } from 'next/navigation';
 import {
   Ellipsis, FileInput, FolderMinus, FolderPlus, Info, LayoutGrid, List, Loader2, Network, RefreshCw, Search, X, PackageOpen,

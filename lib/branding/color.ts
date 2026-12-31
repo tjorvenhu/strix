@@ -112,22 +112,7 @@ function rgba(hex: string, alpha: number): string {
  * erreicht. Ist die Farbe schon dunkel genug, bleibt sie, wie sie ist.
  */
 export function readableAccent(hex: string): string {
-  if (contrastRatio(hex, WHITE) >= MIN_CONTRAST) return hex;
-  const start = rgbToOklch(hexToRgb(hex));
-  let low = 0;
-  let high = start.l;
-  let best = oklchToHex({ ...start, l: 0 });
-  for (let i = 0; i < 30; i++) {
-    const mid = (low + high) / 2;
-    const candidate = oklchToHex({ ...start, l: mid });
-    if (contrastRatio(candidate, WHITE) >= MIN_CONTRAST) {
-      best = candidate;
-      low = mid;
-    } else {
-      high = mid;
-    }
-  }
-  return best;
+  return readableOn(hex, WHITE);
 }
 
 export interface AccentPalette {
@@ -230,8 +215,7 @@ export function accentTone(hex: string, lightness: number, chroma: number): stri
 
 /**
  * Die hellste Fassung von `hex`, die auf `background` mindestens `MIN_CONTRAST`
- * erreicht, gesucht in OKLCH nach unten. Wie `readableAccent`, nur gegen eine
- * beliebige helle Fläche.
+ * erreicht, gesucht in OKLCH nach unten.
  */
 export function readableOn(hex: string, background: string): string {
   if (contrastRatio(hex, background) >= MIN_CONTRAST) return hex;

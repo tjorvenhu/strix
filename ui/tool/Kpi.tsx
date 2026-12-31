@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import Link from "./Link";
 import { formatNumber } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { Roll } from '../primitives/Roll';

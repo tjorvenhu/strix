@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type TransitionEvent } from "react"
-import Link from "next/link"
+import Link from "../tool/Link"
 import { usePathname } from "next/navigation"
 import { ChevronDown, type LucideIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/react"

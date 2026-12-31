@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Archive, Database, Loader2, Save } from 'lucide-react';
+import { Archive, Database } from 'lucide-react';
+import SaveButton from '@/components/SaveButton';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
@@ -105,10 +106,7 @@ export default function RetentionView({ overview, draft, setDraft, save }: Props
               <p className="form-hint">{t('Zwischen {min} und {max} Tagen.', { min: retentionMin, max: retentionMax })}</p>
             </div>
             <div className="strix-form-actions">
-              <button className="btn btn-primary" type="submit" disabled={saving || draft === null || draft === String(current)}>
-                {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-                {t('Speichern')}
-              </button>
+              <SaveButton saving={saving} disabled={draft === null || draft === String(current)} />
             </div>
           </form>
         </div>

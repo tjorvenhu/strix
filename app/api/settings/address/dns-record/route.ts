@@ -1,12 +1,10 @@
-import net from 'node:net';
 import { requireCsrf, requireSession } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { getSettings } from '@/lib/settings';
-import { ensureAddressRecord } from '@/lib/dns/connect';
+import { ensureAddressRecord, readAddressRecord } from '@/lib/dns/connect';
 import { zoneForDomain } from '@/lib/dns/store';
-import { normalizeSetupDomain, validateSetupDomain } from '@/lib/setup/rules';
 
 /**
  * Der DNS-Eintrag der neuen Adresse, auf Bestätigung im Assistenten gesetzt.
@@ -26,14 +24,7 @@ export async function PUT(request: Request) {
       throw new ApiError(msg('Bei einer internen Installation gehört der Eintrag in den DNS-Server des eigenen Netzes.'));
     }
 
-    const domain = normalizeSetupDomain(String(body.domain ?? ''));
-    const invalid = validateSetupDomain(domain);
-    if (invalid) throw new ApiError(invalid);
-
-    const address = String(body.address ?? '').trim();
-    if (net.isIP(address) === 0) {
-      throw new ApiError(msg('Der Wert muss eine IPv4- oder IPv6-Adresse sein, etwa 192.0.2.10.'));
-    }
+    const { domain, address } = readAddressRecord(body);
 
     const zone = await zoneForDomain(domain);
     if (!zone) throw new ApiError(msg('{domain} liegt in keiner Zone, die unter DNS eingerichtet ist.', { domain }));

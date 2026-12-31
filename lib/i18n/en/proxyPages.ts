@@ -318,6 +318,7 @@ export const proxyPages: Dictionary = {
   'Wirkt sofort. Der Key bleibt derselbe.':
     'Takes effect immediately. The key stays the same.',
   'Key für „{name}“': 'Key for “{name}”',
+  'Zur Sicherheit: Dieser Key darf danach alles.': 'For security: this key can then do everything.',
   'Jetzt kopieren. Gespeichert wird nur ein Hash. Nach dem Schließen ist der Klartext weg, und es bleibt nur, einen neuen Key auszustellen.':
     'Copy it now. Only a hash is stored. After closing, the plain text is gone, and the only option is to issue a new key.',
   'Im aufrufenden Dienst als {header} mitschicken.': 'Send it from the calling service as {header}.',

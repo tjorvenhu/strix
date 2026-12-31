@@ -73,7 +73,7 @@ const target = (id: string, domain: string, extra: Partial<CreateServiceInput> =
 });
 
 /** Dieselbe Datei mit den Namen des anderen Werkzeugs. */
-export const kite = (text: string) =>
+const kite = (text: string) =>
   text
     .replaceAll(`${LOCK_PAGE_DIR}/`, '/etc/haproxy/kite-lock/')
     .replaceAll(LOCK_FIELD, 'kite_lock_password')

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
-import Link from "next/link"
+import Link from "../tool/Link"
 import { ChevronsLeft, Menu, Search, X } from "lucide-react"
 import { Logo } from "../primitives/Logo"
 import { useT } from "@/lib/i18n/react"

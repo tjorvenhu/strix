@@ -38,6 +38,13 @@ const config = [
       '@next/next/no-img-element': 'off',
     },
   },
+  {
+    files: ['app/(app)/**', 'components/**', 'ui/**'],
+    ignores: ['ui/tool/Link.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [{ name: 'next/link', message: 'In der Oberfläche `@/ui/tool/Link`.' }] }],
+    },
+  },
 ];
 
 export default config;

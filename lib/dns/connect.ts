@@ -33,6 +33,7 @@
  */
 
 import { isIP } from 'node:net';
+import { normalizeSetupDomain, validateSetupDomain } from '../setup/rules';
 import { createDocument, updateDocument } from '../db';
 import { COLLECTIONS, type DnsZone } from '../types';
 import { encrypt } from '../crypto';
@@ -227,6 +228,19 @@ export async function replaceZoneToken(zoneDocumentId: string, token: string): P
     access(provider, found, secret)
   );
   return forClient(updated);
+}
+
+/** Domain und Adresse der Oberfläche aus einem Formular, geprüft. Wirft mit der Meldung für den Benutzer. */
+export function readAddressRecord(body: { domain?: unknown; address?: unknown }): { domain: string; address: string } {
+  const domain = normalizeSetupDomain(String(body.domain ?? ''));
+  const invalid = validateSetupDomain(domain);
+  if (invalid) throw new ApiError(invalid);
+
+  const address = String(body.address ?? '').trim();
+  if (isIP(address) === 0) {
+    throw new ApiError(msg('Der Wert muss eine IPv4- oder IPv6-Adresse sein, etwa 192.0.2.10.'));
+  }
+  return { domain, address };
 }
 
 /**

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { AlertTriangle, Copy, KeyRound, Loader2, LockKeyhole, RefreshCw, ShieldOff } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
+import OwnPasswordField from '@/components/OwnPasswordField';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -277,21 +278,7 @@ export default function EncryptionCard({ encrypted, unreadable, onSaved, onDirty
 
         {mode !== 'idle' && (
           <>
-            <div className="form-group">
-              <label className="form-label" htmlFor="backup-encryption-password">
-                {t('Ihr Passwort')}
-              </label>
-              <input
-                id="backup-encryption-password"
-                className="form-input"
-                type="password"
-                required
-                value={password}
-                disabled={saving}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
-              />
-            </div>
+            <OwnPasswordField id="backup-encryption-password" value={password} onChange={setPassword} disabled={saving} />
 
             <div className="strix-form-actions">
               <button className={mode === 'remove' ? 'btn btn-danger' : 'btn btn-primary'} type="submit" disabled={!ready || saving}>

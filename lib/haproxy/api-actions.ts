@@ -581,21 +581,18 @@ export interface RunFilter {
   status?: string | null;
   action?: string | null;
   mine?: boolean;
-  limit?: number | null;
-  offset?: number | null;
+  limit?: number | string | null;
+  offset?: number | string | null;
 }
 
 /**
- * Die Historie. `mine` grenzt auf die Vorgänge über ein Token ein (API und
- * MCP), gefiltert über `triggeredByTokenId` und nicht über den Namen: ein
- * Mensch und ein Token stehen beide mit ihrem Namen in `triggeredBy`.
+ * Die Historie als Zeilen, die jüngste zuerst, je Seite höchstens `max`. `mine` grenzt auf die
+ * Vorgänge über ein Token ein (API und MCP), gefiltert über `triggeredByTokenId` und nicht über
+ * den Namen: ein Mensch und ein Token stehen beide mit ihrem Namen in `triggeredBy`.
  */
-export async function listRuns(filter: RunFilter) {
-  const limit = Math.min(Math.max(Number(filter.limit ?? 25) || 25, 1), 100);
-  const offset = Math.max(Number(filter.offset ?? 0) || 0, 0);
+export function findRuns(filter: RunFilter, page: { size: number; max: number }): Promise<HaproxyRun[]> {
   const { serverId, serviceId, status, action } = filter;
-
-  const runs = await listDocuments<HaproxyRun>(COLLECTIONS.HAPROXY_RUNS, [
+  return listDocuments<HaproxyRun>(COLLECTIONS.HAPROXY_RUNS, [
     ...(serverId ? [Query.equal('serverId', serverId)] : []),
     // Auch die Kennung einer TCP-Weiterleitung steht in dieser Spalte.
     ...(serviceId ? [Query.equal('serviceId', serviceId)] : []),
@@ -603,10 +600,14 @@ export async function listRuns(filter: RunFilter) {
     ...(status && RUN_STATUSES.includes(status as RunStatus) ? [Query.equal('status', status)] : []),
     ...(action && RUN_ACTIONS.includes(action as HaproxyAction) ? [Query.equal('action', action)] : []),
     Query.orderDesc('startedAt'),
-    Query.limit(limit),
-    Query.offset(offset),
+    Query.limit(Math.min(Math.max(Number(filter.limit ?? page.size) || page.size, 1), page.max)),
+    Query.offset(Math.max(Number(filter.offset ?? 0) || 0, 0)),
   ]);
+}
 
+/** Die Historie, wie API und MCP sie zeigen. */
+export async function listRuns(filter: RunFilter) {
+  const runs = await findRuns(filter, { size: 25, max: 100 });
   return runs.map((run) => ({
     id: run.$id,
     serverId: run.serverId,

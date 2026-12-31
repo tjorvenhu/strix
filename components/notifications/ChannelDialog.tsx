@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { KeyRound, Loader2, Plus, Save, X } from 'lucide-react';
+import SwitchRow from '@/components/SwitchRow';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import Select from '@/components/Select';
@@ -222,18 +223,13 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
                     <div className="form-section-title">{t(group.title)}</div>
                     <div className="strix-switch-list">
                       {group.events.map((event) => (
-                        <label className="strix-switch-row" key={event.type}>
-                          <span className="form-label">{t(event.label)}</span>
-                          <span className="toggle-switch">
-                            <input
-                              type="checkbox"
-                              checked={events.has(event.type)}
-                              disabled={saving}
-                              onChange={(change) => setEvent(event.type, change.target.checked)}
-                            />
-                            <span className="toggle-slider" />
-                          </span>
-                        </label>
+                        <SwitchRow
+                          key={event.type}
+                          label={t(event.label)}
+                          checked={events.has(event.type)}
+                          disabled={saving}
+                          onChange={(next) => setEvent(event.type, next)}
+                        />
                       ))}
                     </div>
                   </div>
