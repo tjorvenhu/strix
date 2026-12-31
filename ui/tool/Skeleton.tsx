@@ -38,7 +38,7 @@ export function SkeletonButton({ width = 129 }: { width?: number }) {
 }
 
 /** Karten einer Sammlung (`EntityCard`): Symbol, Name, zwei Zeilen, Knöpfe. */
-export function SkeletonCards({ count = 3, actions = 3, size }: { count?: number; actions?: number; size?: 'three' }) {
+export function SkeletonCards({ count = 3, actions = 3, size }: { count?: number; actions?: number; size?: 'three' | 'compact' }) {
   return (
     <div aria-busy="true">
       <EntityGrid size={size}>

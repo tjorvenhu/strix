@@ -12,7 +12,7 @@ import { EntityGrid } from '@/components/EntityCard';
 import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
 import Select from '@/components/Select';
-import { SkeletonButton, SkeletonKpis, SkeletonTable } from '@/components/Skeleton';
+import Skeleton, { SkeletonButton, SkeletonCards, SkeletonKpis, SkeletonTable } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
 import { usePolling } from '@/components/usePolling';
 import NewTargetButton from '@/components/reverse-proxy/NewTargetButton';
@@ -43,7 +43,7 @@ import SearchField from '@/ui/tool/SearchField';
 import Segmented from '@/ui/tool/Segmented';
 
 /**
- * Die Seite „Ziele“: alle Ziele aller Gruppen, als Liste oder als Karten.
+ * Die Seite „Ziele“: alle Ziele aller Gruppen, als Karten oder als Liste.
  *
  * Oben stehen vier Kennzahlen, jede ist der Filter für das, was sie zählt. Die Liste sagt, wohin
  * eine Domain zeigt, wie es ihrem Ziel geht und was darüber läuft. Anlegen und Ändern geht gleich
@@ -137,7 +137,7 @@ function TargetsView() {
   const [kind, setKind] = useState<TargetKind | ''>('');
   const [order, setOrder] = useState<TargetOrder>({ by: 'name', reversed: false });
   const [grouping, setGrouping] = useState<TargetGrouping>('access');
-  const [view, setView] = useState<'list' | 'cards'>('list');
+  const [view, setView] = useState<'list' | 'cards'>('cards');
 
   /** Der Dialog für eine neue Gruppe. `null` heißt: zu. */
   const [newScope, setNewScope] = useState<string | null>(null);
@@ -149,7 +149,7 @@ function TargetsView() {
 
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(VIEW_KEY) === 'cards') setView('cards');
+      if (window.localStorage.getItem(VIEW_KEY) === 'list') setView('list');
       const parted = window.localStorage.getItem(GROUPING_KEY) as TargetGrouping;
       if (TARGET_GROUPINGS.includes(parted)) setGrouping(parted);
       const [by, direction] = (window.localStorage.getItem(ORDER_KEY) ?? '').split(' ');
@@ -511,7 +511,16 @@ function TargetsView() {
       {loading ? (
         <>
           <SkeletonKpis count={4} />
-          <SkeletonTable columns={3} search />
+          {view === 'cards' ? (
+            <>
+              <div className="target-tools">
+                <Skeleton width={288} height="var(--control-height)" radius="var(--radius-input)" />
+              </div>
+              <SkeletonCards count={6} size="compact" />
+            </>
+          ) : (
+            <SkeletonTable columns={3} search />
+          )}
         </>
       ) : proxies.length === 0 ? (
         // Nach einem Ladefehler ist die Liste leer, weil sie unbekannt ist: dann steht nur die Meldung oben.

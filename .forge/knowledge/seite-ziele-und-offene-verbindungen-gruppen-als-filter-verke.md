@@ -1,8 +1,8 @@
 ---
 title: "Seite „Ziele“ und offene Verbindungen: Gruppen als Filter, Verkehr je Ziel, show sess und ss"
-summary: "Warum Gruppen keine Seite mehr haben, wie Links auf ein Ziel aussehen, woher Verkehr je Ziel und offene Verbindungen kommen und wie man beides im Dev-Stack mit echten Verbindungen prüft. Vor Änderungen an TargetTable, targetList, connections.ts oder LiveTraffic lesen."
+summary: "Warum Gruppen keine Seite mehr haben, welche Ansicht Vorgabe ist, wie Links auf ein Ziel aussehen, woher offene Verbindungen kommen und wie man beides im Dev-Stack prüft. Vor Änderungen an TargetTable, targetList, connections.ts oder LiveTraffic lesen."
 tags: ["ui","haproxy","entscheidung","stolperfalle","vorschau"]
-updated: "2026-12-23T07:43:05.872Z"
+updated: "2026-12-31T00:36:11.626Z"
 ---
 
 # Seite „Ziele“ und offene Verbindungen
@@ -11,7 +11,8 @@ updated: "2026-12-23T07:43:05.872Z"
 
 - Eine Gruppe ist ein Filter (`?gruppe=<slug>`), keine Seite. Auswahl erst ab zwei Gruppen. `[scope]/page.tsx` leitet alte Adressen um, nicht `next.config.ts`: Umleitungen gelten dort vor den festen Seiten.
 - Links auf ein Ziel nur über `targetHref` (`lib/haproxy/target-links.ts`).
-- Die vier Kennzahlen sind Filter. Liste ist Vorgabe, Karten merkt sich der Browser. Gestörtes steht immer oben, Grün ist nur ein Punkt.
+- Vorgabe sind Karten und „Gesperrte getrennt“ (Wunsch des Nutzers, 2026-12-31, davor war es die Liste). Die Wahl merkt sich nur der Browser, nicht der Server: eine neue Vorgabe gilt deshalb auch auf bestehenden Installationen für jeden, der noch nie umgeschaltet hat.
+- Die vier Kennzahlen sind Filter. Gestörtes steht immer oben, Grün ist nur ein Punkt.
 - Eine Kachel führt zu ihrem Wert (`?wert=`), nicht nur auf die Seite, auf der er irgendwo steht.
 
 ## Offene Verbindungen
