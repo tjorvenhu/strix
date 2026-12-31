@@ -3,6 +3,8 @@
  * und jeder Zusatz, den die Oberfläche anbietet, in einer Datei. Eine Warnung zählt als Fehler:
  * HAProxy nimmt vieles an, was es im nächsten Zweig ablehnt oder was nichts bewirkt.
  *
+ * Was an den Ports 80 und 443 selbst etwas ändert (`listeners.ts`), einzeln und zusammen.
+ *
  *   pnpm haproxy:verify-config            # 2.8, 3.0 und die mitgelieferte Fassung
  *   pnpm haproxy:verify-config 3.4.9
  */
@@ -17,6 +19,7 @@ import {
   addScope,
   addService,
   applyGlobalSettings,
+  backendCaFile,
   parseGlobalSettings,
   parseHaproxyConfig,
   syncShield,
@@ -32,6 +35,9 @@ import { DEFAULT_SHIELD, patternFile } from '../lib/haproxy/shield';
 import { renderBotPage } from '../lib/haproxy/bot-page';
 import { DEFAULT_USER_HEADERS, renderUserMap } from '../lib/haproxy/user-headers';
 import { syncAccess } from '../lib/haproxy/user-lock';
+import { certCovers } from '../lib/haproxy/certs';
+import { renderClientCertList } from '../lib/haproxy/client-cert';
+import { syncEdge } from '../lib/haproxy/edge';
 
 /**
  * Jeder Eintrag steht für sich: seine Sperren, dann sein `use_backend`. Die Sperre des nächsten
@@ -50,7 +56,13 @@ const PORTAL = { users: ['ada'], groups: ['technik'] };
 const MANY_COUNTRIES = ['AT', 'DE', ...Array.from({ length: 26 }, (_, i) => `Q${String.fromCharCode(65 + i)}`)];
 const service = (id: string, patch: Partial<CreateServiceInput>): CreateServiceInput => ({ ...BASE, id, domains: [`${id.replaceAll('_', '-')}.example.org`], ...patch });
 
-function fullConfig(): string {
+interface Edge {
+  clientCerts?: boolean;
+  passthrough?: boolean;
+  proxyFrom?: string[];
+}
+
+function fullConfig(edge: Edge): string {
   let text = addScope(renderBaseConfig({ ipv6: true, errorStatuses: errorFiles().map((file) => file.status) }), 'TEST');
   const current = parseGlobalSettings(text);
   text = applyGlobalSettings(text, {
@@ -128,7 +140,9 @@ function fullConfig(): string {
       rewrite: { from: '/a.b', to: '/neu' }, allowedCountries: MANY_COUNTRIES,
       responseHeaders: [{ name: 'X-Frame-Options', value: 'DENY' }], requestHeaders: [{ name: 'X-Test', value: '1' }],
       lockedDomains: ['alles.example.org'], passwordLock: createPasswordLock('Geheim-12345'), openPaths: ['/a.b/offen/*'], deniedPaths: ['/a.b/zu'],
-      routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: '', target: '10.0.0.9:6001' }], check: true, backendTls: 'insecure', rewrite: { from: '/ws', to: '/' } }],
+      routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: '', target: '10.0.0.9:6001' }], check: true, backendTls: 'insecure', rewrite: { from: '/ws', to: '/' }, sendProxy: 'v1' }],
+      sendProxy: 'v2',
+      ...(edge.clientCerts ? { clientCert: { ca: 'firma', required: true, header: 'X-SSL-Client-CN' } } : {}),
     }),
     service('benutzer', {
       lockedDomains: ['benutzer.example.org'],
@@ -138,6 +152,21 @@ function fullConfig(): string {
       requestHeaders: [{ name: 'X-Test', value: '1' }],
       routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: '', target: '10.0.0.9:6001' }], check: false, backendTls: 'off' }],
     }),
+    ...(edge.clientCerts
+      ? [
+          service('zertifikat', {
+            clientCert: { ca: 'firma', required: true, header: 'X-SSL-Client-CN' },
+            routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: '', target: '10.0.0.9:6001' }], check: false, backendTls: 'off' as const, sendProxy: 'v1' as const }],
+            sendProxy: 'v2',
+          }),
+          service('zertifikat_frei', {
+            clientCert: { ca: 'firma', required: false, header: null },
+            lockedDomains: ['zertifikat-frei.example.org'],
+            domains: ['zertifikat-frei.example.org', '*.frei.example.org'],
+            passwordLock: createPasswordLock('Geheim-12345'),
+          }),
+        ]
+      : []),
   ];
   for (const input of services) text = addService(text, input);
   text = syncAccess(text, { port: 7080, generations: new Map([['ada', 'aaaaaaaaaa'], ['ben', 'bbbbbbbbbb']]), groups: new Map([['technik', ['ben']]]), returnTo: null });
@@ -145,10 +174,19 @@ function fullConfig(): string {
   text = addStream(text, { scope: 'TEST', id: 'tcp_ssh', name: '', port: 2222, servers: [{ name: '', target: '10.0.0.10:22', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'], portal: PORTAL });
   text = addStream(text, { scope: 'TEST', id: 'tcp_rdp', name: '', port: 3389, servers: [{ name: '', target: '10.0.0.10:3389', weight: null }], balance: null, check: true, allowedSources: [], portal: PORTAL });
   text = addStream(text, {
-    scope: 'TEST', id: 'tcp_reserve', name: '', port: 5433, balance: 'leastconn', check: true, allowedSources: ['10.0.0.0/8'], allowedCountries: MANY_COUNTRIES,
+    scope: 'TEST', id: 'tcp_reserve', name: '', port: 5433, balance: 'leastconn', check: true, allowedSources: ['10.0.0.0/8'], allowedCountries: MANY_COUNTRIES, sendProxy: 'v1',
     servers: [{ name: '', target: '10.0.0.10:5432', weight: null }, { name: '', target: '10.0.0.11:5432', weight: null, backup: true }],
   });
-  return syncShield(text, {
+  if (edge.passthrough) {
+    const passed = { scope: 'TEST', port: 443, check: true };
+    text = addStream(text, {
+      ...passed, id: 'tls_mail', name: 'Post', domains: ['mail.example.org', '*.mail.example.org'], balance: 'leastconn', sendProxy: 'v2', allowedSources: ['10.0.0.0/8'], portal: PORTAL, allowedCountries: MANY_COUNTRIES,
+      servers: [{ name: '', target: '10.0.0.11:443', weight: null }, { name: '', target: '10.0.0.12:443', weight: null, backup: true }],
+    });
+    // Mehr Namen, als HAProxy Wörter in eine Zeile nimmt.
+    text = addStream(text, { ...passed, id: 'tls_viele', name: '', balance: null, domains: Array.from({ length: 150 }, (_, i) => `n${i}.wild.example.org`), servers: [{ name: '', target: '10.0.0.12:443', weight: null }], allowedSources: [] });
+  }
+  text = syncShield(text, {
     settings: {
       ...DEFAULT_SHIELD,
       probes: 'block',
@@ -161,15 +199,27 @@ function fullConfig(): string {
     newKey: 'k'.repeat(44),
     freeHost: 'strix.example.org',
   });
+  return syncEdge(text, edge.proxyFrom);
 }
 
-const text = fullConfig();
-const odd = [...parseHaproxyConfig(text), ...parseStreams(text)].filter((entry) => !entry.editable || entry.extras.length > 0);
-if (odd.length > 0) {
-  console.error(`Strix liest seine eigene Ausgabe nicht vollständig zurück: ${JSON.stringify(odd.map((e) => [e.id, e.extras]))}`);
-  process.exit(1);
+const FROM = ['192.0.2.1', '2001:db8::/64'];
+const VARIANTS: [string, Edge][] = [
+  ['ohne Zusatz an den Ports', {}],
+  ['Client-Zertifikate', { clientCerts: true }],
+  ['TLS durchreichen', { passthrough: true }],
+  ['PROXY-Protokoll', { proxyFrom: FROM }],
+  ['alles zusammen', { clientCerts: true, passthrough: true, proxyFrom: FROM }],
+];
+const configs = VARIANTS.map(([label, edge]) => ({ label, text: fullConfig(edge) }));
+for (const { label, text } of configs) {
+  const odd = [...parseHaproxyConfig(text), ...parseStreams(text)].filter((entry) => !entry.editable || entry.extras.length > 0);
+  if (odd.length > 0) {
+    console.error(`${label}: Strix liest seine eigene Ausgabe nicht vollständig zurück: ${JSON.stringify(odd.map((e) => [e.id, e.extras]))}`);
+    process.exit(1);
+  }
 }
 
+const { text } = configs[configs.length - 1];
 const dir = mkdtempSync(join(tmpdir(), 'strix-config-'));
 const put = (name: string, content: string) => {
   mkdirSync(dirname(join(dir, name)), { recursive: true });
@@ -182,6 +232,10 @@ try {
   for (const country of geoBlockCountries(text)) put(`strix-geo/${country}.lst`, '198.51.100.0/24\n');
   for (const { id } of portalEntries(text)) put(`strix-portal/${id}.map`, '');
   put('strix-identity/users.map', renderUserMap(new Map([['ada', { name: 'Ada Müller', email: 'ada@example.org', groups: ['Technik'] }]])));
+  put(
+    'strix-mtls/domains.list',
+    renderClientCertList(parseHaproxyConfig(text), [{ path: '/etc/haproxy/certs/a.pem', domains: ['*.example.org', '*.frei.example.org'] }], (name) => ({ file: backendCaFile(name), crl: null }), certCovers)
+  );
   for (const kind of ['paths', 'queries', 'agents'] as const) put(`strix-shield/${kind}.lst`, patternFile(kind));
   for (const id of ['spamhaus', 'attackers', 'tor']) put(`strix-shield/list-${id}.lst`, '198.51.100.9\n');
   put('strix-shield/challenge.html', renderBotPage('normal'));
@@ -190,24 +244,27 @@ try {
   for (const version of versions) {
     const name = `strix-verify-config-${process.pid}`;
     // Die offiziellen Abbilder vor 3.3 sind ohne QUIC gebaut, auch `limited-quic` hilft dort nicht.
-    put('haproxy.cfg', /^(2\.|3\.[0-2](\.|$))/.test(version) ? text.replace(/^ *bind quic.*\n/gm, '') : text);
+    configs.forEach(({ text }, index) => put(`test-${index}.cfg`, /^(2\.|3\.[0-2](\.|$))/.test(version) ? text.replace(/^ *bind quic.*\n/gm, '') : text));
     execFileSync('docker', ['run', '-d', '--rm', '--name', name, '--user', 'root', `haproxy:${version}`, 'sleep', '60'], { stdio: 'ignore' });
     try {
       execFileSync('docker', ['cp', `${dir}/.`, `${name}:/etc/haproxy`], { stdio: 'ignore' });
-      const check = spawnSync(
+      execFileSync(
         'docker',
         ['exec', name, 'sh', '-c',
-          'mkdir -p /etc/haproxy/certs /run/haproxy && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=example.org -keyout /tmp/k -out /tmp/c 2>/dev/null; ' +
-          'cat /tmp/c /tmp/k > /etc/haproxy/certs/a.pem; haproxy -c -f /etc/haproxy/haproxy.cfg'],
-        { encoding: 'utf8' }
+          'mkdir -p /etc/haproxy/certs /etc/haproxy/strix-ca /run/haproxy && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=example.org -keyout /tmp/k -out /tmp/c 2>/dev/null; ' +
+          'cat /tmp/c /tmp/k > /etc/haproxy/certs/a.pem; cp /tmp/c /etc/haproxy/strix-ca/firma.pem'],
+        { stdio: 'ignore' }
       );
-      const problems = `${check.stdout}${check.stderr}`
-        .split('\n')
-        .filter((line) => /^\[(WARNING|ALERT|EMERG)\]/.test(line) && !EXPECTED.test(line));
-      const ok = check.status === 0 && problems.length === 0;
-      failed ||= !ok;
-      console.log(`${ok ? 'ok  ' : 'FEHLER'} HAProxy ${version}`);
-      if (!ok) console.log(problems.join('\n') || `${check.stdout}${check.stderr}`.trim());
+      configs.forEach(({ label }, index) => {
+        const check = spawnSync('docker', ['exec', name, 'haproxy', '-c', '-f', `/etc/haproxy/test-${index}.cfg`], { encoding: 'utf8' });
+        const problems = `${check.stdout}${check.stderr}`
+          .split('\n')
+          .filter((line) => /^\[(WARNING|ALERT|EMERG)\]/.test(line) && !EXPECTED.test(line));
+        const ok = check.status === 0 && problems.length === 0;
+        failed ||= !ok;
+        console.log(`${ok ? 'ok  ' : 'FEHLER'} HAProxy ${version}: ${label}`);
+        if (!ok) console.log(problems.join('\n') || `${check.stdout}${check.stderr}`.trim());
+      });
     } finally {
       spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });
     }

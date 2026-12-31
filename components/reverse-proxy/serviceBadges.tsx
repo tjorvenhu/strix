@@ -1,5 +1,5 @@
 import {
-  Bot, Code2, Cookie, CornerUpRight, EyeOff, GitBranch, Globe2, IdCard, KeyRound, Lock, Pause, Route, Scale, ShieldAlert, ShieldCheck, ShieldOff, Shrink, SlidersHorizontal, Timer, Users,
+  BadgeCheck, Bot, Code2, Cookie, CornerUpRight, EyeOff, GitBranch, Globe2, IdCard, KeyRound, Lock, LockKeyhole, Pause, Route, Scale, ShieldAlert, ShieldCheck, ShieldOff, Shrink, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { countryName } from '@/lib/country-flags';
@@ -150,6 +150,18 @@ export function streamAccessBadges(stream: HaproxyStream, translator: Translator
   const countries = countryBadge(stream, translator);
   // Nennt der Eintrag die Länder, aus denen man hineinkommt, steht er nicht jedem offen.
   if (sources.length === 0 && !stream.portal && stream.allowedCountries.length > 0) return countries;
+  // Wie bei jeder Website: offen ist der Normalfall, und das Ziel hat sein eigenes Zertifikat.
+  if (stream.domains.length > 0 && isOpenToAll(stream)) {
+    return [
+      ...countries,
+      {
+        key: 'passthrough',
+        icon: <LockKeyhole size={SIZE} />,
+        label: t('TLS durchgereicht'),
+        tooltip: t('HAProxy öffnet die Verbindung nicht. Das Zertifikat liegt beim Ziel.'),
+      },
+    ];
+  }
   if (isOpenToAll(stream)) {
     return [...countries, {
       key: 'open',
@@ -239,6 +251,14 @@ export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyRe
       tooltip: t('Textantworten kommen gepackt beim Besucher an.'),
     },
     headers.length > 0 && { key: 'headers', icon: <SlidersHorizontal size={SIZE} />, label: t('Header'), tooltip: headers.join(' · ') },
+    service.clientCert !== null && {
+      key: 'client-cert',
+      icon: <BadgeCheck size={SIZE} />,
+      label: t('Client-Zertifikat'),
+      tooltip: service.clientCert.required
+        ? t('Hinein kommt nur, wer ein Zertifikat von {ca} hat.', { ca: service.clientCert.ca })
+        : t('HAProxy fragt nach einem Zertifikat von {ca} und lässt auch ohne durch.', { ca: service.clientCert.ca }),
+    },
     service.custom !== null && {
       key: 'custom',
       icon: <Code2 size={SIZE} />,

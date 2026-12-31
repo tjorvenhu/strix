@@ -189,6 +189,19 @@ describe('judge', () => {
     expect(status({ ...base, role: 'replica', appliedAt: '2026-11-26T11:00:00.000Z', intact: true, dataIntact: true })).toBe('ok');
   });
 
+  it('warnt vor dem Ablauf dessen, wogegen Client-Zertifikate geprüft werden, und nur, wenn es solche Ziele gibt', () => {
+    const authority = { name: 'firma', kind: 'crl' as const, expiresAt: '2026-11-28T00:00:00.000Z', daysLeft: 1, due: false, usedBy: ['wiki'] };
+    const entry = (visitorAuthorities: (typeof authority)[] | null) =>
+      judge(healthy(), { backup: NO_BACKUP, visitorAuthorities }, de, NOW).checks.find((check) => check.id === 'client_certificates');
+    expect(entry(null)).toBeUndefined();
+    expect(entry([])).toBeUndefined();
+    expect(entry([authority])?.status).toBe('ok');
+    expect(entry([{ ...authority, due: true }])).toMatchObject({ status: 'warn', message: expect.stringContaining('läuft bald ab') });
+    expect(entry([{ ...authority, due: true, daysLeft: -1 }])).toMatchObject({ status: 'warn', message: expect.stringContaining('wiki') });
+    const text = renderMetrics({ overview: healthy(), health: judge(healthy(), { backup: NO_BACKUP }, de, NOW), certificates: [], backup: NO_BACKUP, visitorAuthorities: [authority] });
+    expect(text).toContain(`strix_client_ca_expiry_timestamp_seconds{authority="firma",kind="crl"} ${Date.parse(authority.expiresAt) / 1000}`);
+  });
+
   it('übersetzt die Meldungen', () => {
     const report = judge(
       healthy({ haproxy: container('strix-haproxy', { running: false }) }),

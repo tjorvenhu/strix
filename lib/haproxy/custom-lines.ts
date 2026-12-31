@@ -25,6 +25,9 @@
 
 import { msg, type Message } from '../i18n/translate';
 import { clean, SECTION_KEYWORDS } from './blocks';
+import type { ClientCert } from './client-cert';
+import { headerKey } from './strip-headers';
+import type { UserHeaders } from './user-headers';
 
 export interface CustomLines {
   backend: string[];
@@ -90,12 +93,12 @@ const ifAt = (words: readonly string[]) => words.findIndex((word, index) => inde
 /** Abschnitte, die `SECTION_KEYWORDS` nicht nennt, weil Strix sie nie liest. */
 const MORE_SECTIONS = /^(fcgi-app|crt-store|log-forward|log-profile|traces|acme|namespace_list)\b/;
 /** Was nur Strix schreibt. `mode`, `bind` und Server hängen an Feldern der Oberfläche. */
-const OWNED = /^(mode|bind|server|server-template|default-server|use_backend|default_backend|use-server)\b/;
-const OWN_NAMES = /strix|\b(?:host|lock|pass|allow|portal|route)_[a-z0-9_]/i;
+const OWNED = /^(mode|bind|server|server-template|default-server|use_backend|default_backend|use-server|http-send-name-header|tcp-request\s+connection)\b/;
+const OWN_NAMES = /strix|\b(?:host|lock|pass|allow|portal|route|sni)_[a-z0-9_]/i;
 /** Auch die Formen, die mehrere Kopfzeilen auf einmal treffen: `del-header … -m`, `set-headers-bin`. */
 const HOST_RULE = /^http-request\s+(?:(?:set|add|del|replace)-header\s+"?host\b|(?:set|replace)-uri\b|\S+-headers-bin\b|del-header\s.*\s-m(?:\s|$))/i;
 /** Überschriften, an denen Strix seine eigenen Blöcke findet. Eine zweite hielte es für seinen und ersetzte, was darunter steht. */
-const OWN_COMMENTS = /^#\s*(?:AUTO|BEGIN|END|STRIX|=|Globale HTTPS-Settings|Zugriffsschutz|Schutzregeln|Anmeldung|Admin-IPs)/i;
+const OWN_COMMENTS = /^#\s*(?:AUTO|BEGIN|END|STRIX|=|Globale HTTPS-Settings|Zugriffsschutz|Schutzregeln|Anmeldung|Admin-IPs|TLS durchreichen|Durchgereichte Domains|PROXY-Protokoll)/i;
 
 function lineProblem(area: CustomArea, given: string): Message | null {
   if (given === '') return null;
@@ -142,7 +145,30 @@ export function customProblems(custom: CustomLines): CustomProblem[] {
 }
 
 /** Was man vor dem Speichern wissen muss. Keine Absage: die Zeilen können genau das wollen. */
-export function customWarnings(custom: CustomLines, target: { locked: boolean; deniedPaths: readonly string[] }): Message[] {
+export interface CustomTarget {
+  locked: boolean;
+  deniedPaths: readonly string[];
+  /** Hinein kommt nur, wer ein Client-Zertifikat hat. */
+  clientCert: boolean;
+  /** Die Kopfzeilen, die dem Ziel sagen, wer da kommt (`user-headers.ts`, `client-cert.ts`). */
+  identity: readonly string[];
+}
+
+export function customTarget(input: {
+  lockedDomains: readonly string[];
+  deniedPaths?: readonly string[];
+  clientCert?: ClientCert | null;
+  userHeaders?: UserHeaders | null;
+}): CustomTarget {
+  return {
+    locked: input.lockedDomains.length > 0,
+    deniedPaths: input.deniedPaths ?? [],
+    clientCert: input.clientCert?.required === true,
+    identity: [input.clientCert?.header, ...Object.values(input.userHeaders ?? {})].filter((name): name is string => !!name),
+  };
+}
+
+export function customWarnings(custom: CustomLines, target: CustomTarget): Message[] {
   const text = [...custom.backend, ...custom.frontend].filter((line) => !line.startsWith('#')).join('\n');
   const warnings: Message[] = [];
   if (/^http-request\s+(?:set-path|set-pathq|replace-path|replace-pathq|set-query|normalize-uri)\b/m.test(text) && (target.deniedPaths.length > 0 || target.locked)) {
@@ -151,8 +177,14 @@ export function customWarnings(custom: CustomLines, target: { locked: boolean; d
   if (/^http-request\s+set-src(?:-port)?\b/m.test(text) || /^http-request\s+(?:set|add|del|replace)-header\s+"?(?:x-forwarded-|x-real-ip|forwarded\b)/im.test(text)) {
     warnings.push(msg('Eine Zeile ändert die Adresse des Besuchers. Das Ziel hält dann vielleicht jemand anderen für den Absender.'));
   }
-  if (/^http-request\s+(?:set|add|del|replace)-header\s+"?(?:remote[-_]|authorization\b|cookie\b)/im.test(text)) {
+  const own = new Set(target.identity.map(headerKey));
+  const named = [...text.matchAll(/^http-request\s+(?:set|add|del|replace)-header\s+(\S+)/gim)].some((match) => own.has(headerKey(bare(match[1]))));
+  if (named || /^http-request\s+(?:set|add|del|replace)-header\s+"?(?:remote[-_]|authorization\b|cookie\b)/im.test(text)) {
     warnings.push(msg('Eine Zeile ändert, als wer jemand beim Ziel ankommt. Prüfen Sie, dass sich darüber niemand als ein anderer ausgibt.'));
+  }
+  // Die Prüfung steht im Backend. Über eine Verbindung zu einer anderen Domain kommt man bis zu diesen Zeilen.
+  if (target.clientCert && custom.frontend.some((line) => /^http-request\s+(?:return|redirect)\b/.test(line))) {
+    warnings.push(msg('Eine Zeile vor dem Ziel antwortet selbst. Das Client-Zertifikat prüft HAProxy erst danach: diese Antwort bekommt auch, wer keines hat.'));
   }
   if (/\b(?:file|lf-file|errorfile\s+\d+|errorfiles)\s+"?\//.test(text)) {
     warnings.push(msg('Eine Zeile liefert eine Datei vom Server aus. Jeder Besucher bekommt sie zu sehen.'));

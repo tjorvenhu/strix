@@ -38,7 +38,7 @@ export const POST = idempotent(async (request: Request) => {
   try {
     const service = await requireServiceToken(request);
     const { t } = await getT();
-    const body = await jsonBody<{ name?: unknown; certificate?: unknown; replace?: unknown }>(request);
+    const body = await jsonBody<{ name?: unknown; certificate?: unknown; crl?: unknown; replace?: unknown }>(request);
     return ok(await saveCertificateAuthority(body, { ...serviceActor(service), ip: getClientIP(request) }, t));
   } catch (err) {
     return handleError(err);

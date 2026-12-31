@@ -106,6 +106,7 @@ der Anfrage (`Accept-Language`).
 | `haproxy` | Container steht, fehlt oder meldet sich nicht bereit | |
 | `targets` | | Ziel ohne oder mit nur einem Teil der Backends |
 | `certificates` | ein Zertifikat ist abgelaufen | läuft bald ab, Erneuerung überfällig, Ablauf nicht lesbar |
+| `client_certificates` | | eine Zertifizierungsstelle oder Sperrliste, gegen die Client-Zertifikate geprüft werden, läuft bald ab oder ist abgelaufen. Fehlt ohne ein solches Ziel |
 | `renewal` | | die letzte tägliche Erneuerung meldet einen Fehler |
 | `scheduler` | Zeitplan läuft nicht | Abruf der Statistik gescheitert |
 | `runs` | | gescheiterter Vorgang, den niemand abgehakt hat |
@@ -149,6 +150,7 @@ scrape_configs:
 | `strix_target_on_reserve{target,kind}` | je Ziel, das gerade auf seiner Reserve läuft, sonst keine Zeile |
 | `strix_certificates`, `strix_certificates_due` | Zertifikate, davon fällig |
 | `strix_certificate_expiry_timestamp_seconds{domain,source}` | Ablauf je Zertifikat, `source` ist `acme` oder `uploaded` |
+| `strix_client_ca_expiry_timestamp_seconds{authority,kind}` | bis wann Client-Zertifikate geprüft werden können, `kind` ist `ca` (Zertifizierungsstelle) oder `crl` (Sperrliste). Fehlt ohne ein solches Ziel |
 | `strix_certificate_renewal_ok` | Ergebnis des letzten täglichen Laufs |
 | `strix_runs_failed`, `strix_runs_running` | Vorgänge am Reverse-Proxy |
 | `strix_update_available{component}` | 1, wenn es ein neueres Abbild gibt |

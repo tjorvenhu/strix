@@ -71,13 +71,15 @@ Backend-Adresse (`matchesQuery` in `components/reverse-proxy/targetList.ts`).
 - **Feste Kennungen**, die in `haproxy.cfg` oder auf der Platte stehen und
   zurückgelesen werden: die Gruppe `STRIX`, Cookie `STRIXSRV`, `strix_lock_<id>`,
   `/etc/haproxy/strix-lock/`, `/etc/haproxy/strix-ca/<name>.pem` (hinterlegte
-  Zertifizierungsstellen), `.strix-original` / `.strix-previous`,
+  Zertifizierungsstellen, daneben `<name>.crl`), `/etc/haproxy/strix-mtls/domains.list`,
+  die Abschnitte und Marken aus „Was an Port 80 und 443 dazukommt“,
+  `.strix-original` / `.strix-previous`,
   `haproxy.cfg.strix-new`, dazu die der Schutzregeln
   ([`schutzregeln.md`](schutzregeln.md)). Sie zu ändern hieße, dass bestehende
   Einträge nicht mehr wiedererkannt werden: das braucht eine Umstellung in
   `lib/legacy/config.ts` ([`betrieb.md`](betrieb.md#installationen-von-vor-der-umbenennung)).
 
-### Vier Arten, zwei Formulare
+### Fünf Arten, zwei Formulare
 
 „Ziel anlegen" führt zuerst auf eine Auswahl (`TargetKindDialog`) und erst
 danach ins Formular:
@@ -88,6 +90,7 @@ danach ins Formular:
 | **Lastverteilung** | Eine Domain auf mehrere Ziele, mit `balance` und auf Wunsch Sitzungsbindung | Dienst, `ServiceFormModal` |
 | **HTTP-Weiterleitung** | Eine Domain antwortet mit 301/302 | Dienst, `ServiceFormModal` |
 | **TCP-Weiterleitung** | Ein Port dieses Servers, durchgereicht | `listen`-Abschnitt, `StreamFormModal` |
+| **TLS durchreichen** | Eine Domain auf Port 443, deren Verbindung HAProxy nicht öffnet | Backend, `StreamFormModal` |
 
 **Jede Auswahl führt auf ein eigenes Formular, das nur seine Felder zeigt.** Im
 Reverse-Proxy-Formular gibt es kein Verteilverfahren, keine Gewichtung und keine
@@ -128,7 +131,9 @@ Verfahren leert, hat danach einen Reverse-Proxy. Ohne den Knopf wäre ein zweite
 Webserver hinter einer laufenden Domain nur über Löschen und Neuanlegen zu
 haben — Domain offline, Zertifikat weg, neuer Antrag gegen das Kontingent.
 
-**Die vierte ist etwas anderes**, siehe „TCP-Weiterleitungen" weiter unten.
+**Die letzten beiden sind etwas anderes**, siehe „TCP-Weiterleitungen" und „TLS durchreichen“ weiter unten.
+Sie teilen sich ein Formular: beide reichen Verbindungen durch und kennen weder Zertifikat noch
+Kopfzeilen noch Pfade.
 
 ### Lastverteilung: `balance` und die Sitzungsbindung
 
@@ -1053,6 +1058,137 @@ Pfad-Regeln, Header, Sperre einzelner Domains. Alle fünf setzen HTTP voraus.
 Die Kennung des `listen`-Abschnitts ergibt sich aus dem Port (`tcp_5432`), wie
 die Dienst-ID aus der Domain, und bleibt, wenn sich der Port ändert.
 
+### Was an Port 80 und 443 dazukommt: `lib/haproxy/listeners.ts`
+
+Drei Funktionen ändern die `bind`-Zeilen selbst: Client-Zertifikate, TLS durchreichen und das
+PROXY-Protokoll von einem Load Balancer davor. Die nächsten drei Abschnitte sagen, was jede tut. Hier
+steht, wie sie in die Datei kommen.
+
+- **Erst alles heraus, dann hinein, was gilt.** `plainListeners` liefert die Datei, wie sie ohne die
+  Zusätze wäre, `syncListeners` setzt sie nach den Zielen von heute wieder ein. `syncEdge` ruft beides vor
+  jeder Prüfung (`prepareConfig`). Ist nichts eingeschaltet, kommt Zeichen für Zeichen dieselbe Datei
+  heraus, auch nach dem Ausschalten.
+- **Die ursprüngliche Zeile steht als Kommentar darüber** (`# STRIX SNI: bind :443 …`), wie bei der Probe auf
+  anderen Ports. Einen zweiten Merker gibt es nicht.
+- **Wer `bind`-Zeilen liest, vergleicht oder schreibt, rechnet ohne die Zusätze**: der Abgleich mit der
+  Grundkonfiguration, die Fristen (`base-settings.ts`), die Probe auf anderen Ports. Der Block des
+  PROXY-Protokolls steht vor den `bind`-Zeilen, weil die Sperre auf Benutzer ihre Zeilen hinter die letzte setzt.
+- **Von Hand geänderte Blöcke bleiben stehen.** Eine eigene Regel mit `expect-proxy` zeigt Strix an und ändert
+  sie nicht.
+
+**Gemessen** mit 400 Zielen (800 Domains) und HAProxy 3.4.11 auf vier Kernen:
+
+| | `haproxy -c` | Anfragen je Sekunde | neue Verbindungen je Sekunde |
+|---|---|---|---|
+| ohne Zusatz | 211 ms | 13 500 | 1 860 |
+| 50 Ziele mit Client-Zertifikat | 246 ms | 13 500 | 1 890 |
+| PROXY-Protokoll | 213 ms | 13 800 | 1 770 |
+| 50 Ziele durchgereicht | 211 ms | 10 800 | 1 010 |
+
+TLS durchreichen kostet also alle anderen Ziele etwas: jede Verbindung geht einmal mehr durch HAProxy. Deshalb
+gibt es das Frontend davor nur, solange ein Ziel es braucht. Die Seite rechnet weiter schnell: `syncEdge` braucht
+unter einer Millisekunde, wenn nichts eingeschaltet ist, und 70 mit allem.
+
+**Geprüft** mit `pnpm haproxy:verify-edge` (2.8, 3.0 und die mitgelieferte Fassung, HTTP/1.1, HTTP/2, HTTP/3),
+`pnpm haproxy:verify-config` und `tests/haproxy/listeners.test.ts`.
+
+### Client-Zertifikate: `lib/haproxy/client-cert.ts`
+
+Ein Ziel lässt nur herein, wer ein Zertifikat einer hinterlegten Zertifizierungsstelle vorzeigt (`clientCert`,
+„Pflicht“), oder es fragt danach und lässt auch ohne durch („freiwillig“). Auf Wunsch bekommt das Ziel den Namen
+aus dem Zertifikat (CN) in einer Kopfzeile. Die Stellen sind dieselben wie für die Prüfung der Ziele
+(„Hinterlegte Zertifizierungsstellen“), dort hängt auch die Sperrliste.
+
+- **Gefragt wird je Domain, nicht je Port.** An der `bind`-Zeile gälte `verify` für jede Website, und jeder
+  Browser zeigte überall ein Fenster zur Auswahl eines Zertifikats. Deshalb steht es je Name in
+  `/etc/haproxy/strix-mtls/domains.list` (`crt-list`), vor dem Ordner der Zertifikate.
+- **Die Liste ist abgeleitet** aus den Zielen, den Dateien im Ordner der Zertifikate und den Sperrlisten.
+  Strix schreibt sie vor jeder Prüfung und jedem Neuladen neu, auch wenn nur ein Zertifikat erneuert wurde. Lässt
+  sie sich nicht schreiben, gilt die Prüfung als gescheitert: HAProxy nähme die alte klaglos.
+- **Jede Datei, die den Namen abdeckt, steht darin.** HAProxy wählt je Art des Schlüssels ein Zertifikat. Mit
+  nur einem Eintrag käme ein Besucher mit der anderen Art an der Frage vorbei. Genaue Domains anderer Ziele unter
+  einer geschützten Wildcard stehen ohne Zusatz da, sonst würden auch ihre Besucher gefragt.
+- **SNI und Host müssen übereinstimmen, sonst 421.** Geprüft wird das Zertifikat zu dem Namen, unter dem die
+  Verbindung entstand. Ohne Vergleich öffnete jemand eine Verbindung zu einer offenen Domain und fragte darin nach
+  der geschützten. 421 und nicht 403: ein Browser benutzt eine Verbindung für mehrere Domains, wenn ihr Zertifikat
+  sie abdeckt, und baut auf 421 eine neue auf.
+- **Die Regeln stehen im Backend**, auch in dem jeder Pfad-Regel. Im Frontend träfe die Bedingung einer Wildcard
+  auch genaue Domains, die zu anderen Zielen gehören.
+- **Eigene Zeilen „vor dem Ziel“ laufen vor dieser Prüfung**, sie stehen im Frontend. Antwortet eine davon selbst,
+  bekommt die Antwort auch, wer ohne Zertifikat über eine andere Domain kommt. Das sagt `customWarnings`.
+- **Die Kopfzeile fällt aus jeder Anfrage heraus**, in jeder Schreibweise (`strip-headers.ts`, dieselbe Regel wie
+  bei den Benutzern), und wird nur mit geprüftem Zertifikat gesetzt. Steuerzeichen im Namen fallen weg.
+- **HTTP/3:** Browser zeigen dort kein Zertifikat. Bei „Pflicht“ kommt die Verbindung nicht zustande und der
+  Browser weicht auf HTTP/2 aus. Bei „freiwillig“ antwortet HAProxy ohne Zertifikat mit 421, dann fragt der Browser
+  über HTTP/2.
+- **Das Ziel der Oberfläche fragt nur freiwillig** (`refuseSurfaceLockout`): mit Pflicht käme auch der Browser nicht
+  mehr hinein, der es zurücknehmen will.
+- **Die Prüfung für Zertifikate über HTTP-01 läuft auf Port 80** und ist nicht betroffen.
+- **Vor dem Ablauf** der Stelle (30 Tage) und der Sperrliste (das letzte Drittel ihrer Laufzeit, höchstens sieben
+  Tage) kommt eine Meldung (`backend_ca_expiring`), dazu `client_certificates` in `GET /api/internal/health` und
+  `strix_client_ca_expiry_timestamp_seconds`. Nach dem Ablauf lehnt HAProxy jedes Zertifikat dieser Stelle ab.
+
+**Sperrlisten (CRL): `lib/haproxy/crl.ts`.** Eine Datei `<name>.crl` neben der Zertifizierungsstelle. Fehlt die Liste
+einer Zwischenstelle, ist sie abgelaufen oder von einer anderen Stelle, lehnt OpenSSL **jedes** Zertifikat ab, und
+`haproxy -c` sagt nichts dazu. Deshalb prüft Strix vor dem Schreiben Unterschrift, Laufzeit und ob jede Stelle der
+Datei ihre Liste hat. Node liest keine Sperrlisten, die nötigen Felder liest ein kleiner Leser für DER. Ein Skript
+tauscht nur die Liste aus, mit `replace: true` und ohne `certificate`. Wird die Stelle ersetzt und die alte Liste passt
+nicht mehr, lehnt Strix ab.
+
+### TLS durchreichen: `lib/haproxy/passthrough.ts`
+
+Ein Ziel, das sein TLS selbst macht: HAProxy liest nur den Namen, den der Browser beim Aufbau nennt (SNI), und
+reicht die Verbindung unverändert weiter. Das Zertifikat liegt am Ziel. Im Modell ist es eine TCP-Weiterleitung mit
+`domains` statt eines eigenen Ports, in der Datei ein Backend `tls_<domain>` in seiner Gruppe. Seine Domains stehen
+darin als ACL `sni_<id>`, die keine Regel benutzt.
+
+- **Vor `public_https` steht ein TCP-Frontend `strix_sni`**, aber nur, solange es ein solches Ziel gibt. Es
+  übernimmt Port 443 und gibt alles Übrige über `strix_https` an `public_https`, über einen Unix-Socket und mit dem
+  PROXY-Protokoll. Dort kommt jeder mit seiner echten Adresse an: Statistik, Sperren, Länder und Raten rechnen wie
+  vorher.
+- **Ein Unix-Socket und kein Port auf 127.0.0.1**: HAProxy glaubt dort jeder Adresse, die im PROXY-Protokoll
+  steht. Er liegt im `chroot` und gehört dem Benutzer von HAProxy. Mit `chroot auto` (ab 3.3) ist der Ordner leer,
+  dann ist es ein abstrakter Socket.
+- **Der genauere Name gewinnt.** Unter einer durchgereichten Wildcard gehen genaue Domains anderer Ziele weiter an
+  diese (`nameRules`). Eine Domain steht nur an einem Ziel, das prüfen beide Seiten.
+- **HTTP/3 läuft über UDP und bleibt an `public_https`.** Eine durchgereichte Domain gibt es darüber nicht: fragt
+  jemand über eine Verbindung zu einer anderen Domain nach ihr, bekommt er 421 und baut eine neue auf.
+- **Was es dabei nicht gibt**, zeigt das Formular nicht: Zertifikat, Sperre auf Benutzer oder Passwort, Kopfzeilen,
+  Pfade, Bot-Prüfung, Fehlerseiten. Auch die Schutzregeln, die Länder für alle Ziele und die Ratenbegrenzung greifen
+  nicht, sie stehen in `public_https`. Es gelten die Regeln am Ziel: erlaubte Adressen, angemeldete Adressen, Länder.
+  In einem Backend heißen sie `tcp-request content`, `connection` lehnt HAProxy dort ab.
+- **Sein Zertifikat holt sich das Ziel selbst**, über DNS-01 oder TLS-ALPN-01. HTTP-01 geht nicht: Port 80 beantwortet
+  Strix.
+- **Die Domain der Oberfläche lässt sich nicht durchreichen** (`refuseSurfacePassthrough`), auch nicht unter einer
+  Wildcard, wenn das Ziel der Oberfläche selbst nur eine weitere hat.
+- **Der DNS-Eintrag** entsteht auf Wunsch beim Anlegen, wie bei den anderen Zielen. Beim Entfernen bleibt er stehen.
+- **In Log und Statistik zählt jede Verbindung einmal.** `strix_https` schreibt kein Log, und `parseStatRows` lässt
+  die Zwischenstation weg.
+- **Einschalten, ändern und neu laden verlieren keine Verbindung.** Beim Entfernen des letzten Ziels dieser Art
+  reißen unter Last einzelne ab, die gerade erst entstehen (1 bis 6 von rund 8 000): sie stehen noch zwischen den beiden
+  Frontends, wenn der alte Prozess den inneren Socket schließt.
+
+### PROXY-Protokoll
+
+**Vom Load Balancer davor** (`proxyProtocolFrom`, Einstellungen, HAProxy). Steht vor Strix ein Load Balancer, der
+Verbindungen auf TCP-Ebene weitergibt, sähe HAProxy nur dessen Adresse. Mit `expect-proxy layer4 if { src … }`
+nimmt es die echte aus dem PROXY-Protokoll, Fassung 1 und 2, auf Port 80 und 443.
+
+- **Nur von eingetragenen Adressen.** Von jeder anderen ist die Zeile ein kaputter Anfang, und die Verbindung endet.
+  Netze größer als /8 (IPv6: /16) lehnt Strix ab: jeder darin gäbe sich eine beliebige Adresse.
+- **Von den eingetragenen wird es verlangt.** Schickt der Load Balancer es noch nicht, kommt über ihn nichts mehr an.
+  Kommt der Aufrufer selbst von dort oder fällt eine Adresse weg, warnt die Seite und will ein Ja
+  (`proxyProtocolWarning`), API und MCP antworten mit 409 bis `confirmProxyProtocol: true`. Ganz ausschließen lässt es
+  sich nicht: Strix und der Load Balancer lassen sich nur nacheinander umstellen.
+- **HTTP/3 kennt kein PROXY-Protokoll.** Über UDP kommt weiter die Adresse, von der das Paket stammt.
+- Unter „Offene Verbindungen“ fehlen Verbindungen des Load Balancers, zu denen gerade keine Anfrage läuft: wer
+  dahintersteht, weiß nur HAProxy.
+
+**Zum Ziel** (`sendProxy`, je Ziel und je Pfad-Regel, auch an TCP-Weiterleitungen): `send-proxy` oder
+`send-proxy-v2` an der server-Zeile. Das Ziel muss es erwarten, sonst beantwortet es keine Anfrage. Der Healthcheck
+schickt es von selbst mit, auch über HTTPS, mit eigenem Pfad und an einer Reserve. Am Ziel der Oberfläche lehnt Strix
+es ab (`refuseSurfaceOptions`): es selbst versteht das PROXY-Protokoll nicht.
+
 ### Der DNS-Eintrag zum Ziel
 
 Liegt eine Domain des Dienstes in einer Zone, die unter `/dns` eingerichtet ist, bietet
@@ -1545,7 +1681,9 @@ prüfen" bei „Geprüft gegen" aus (`backendTls: 'ca:<name>'`, siehe „Ziele, 
 HTTPS sprechen"). Nennt das Zertifikat des Ziels nur dessen internen Namen,
 kommt der in das Feld „Name im Zertifikat" darunter (`backendVerifyHost`). Das ist die andere Richtung als alles Übrige auf der Seite:
 dort stehen Zertifikate, die HAProxy Besuchern ausliefert, hier
-Vertrauensanker, gegen die es selbst prüft.
+Vertrauensanker, gegen die es selbst prüft. Dieselbe Stelle taugt auch für die
+Client-Zertifikate der Besucher, mit einer Sperrliste daneben (siehe
+„Client-Zertifikate“).
 
 - **Die Platte ist die Wahrheit, auch hier.** Eine Zertifizierungsstelle ist
   eine Datei `/etc/haproxy/strix-ca/<name>.pem`. Keine Collection, aus demselben
@@ -1608,8 +1746,8 @@ Vertrauensanker, gegen die es selbst prüft.
   Lauf abgelehnt** (`assertCasPresent`, 409 mit dem Weg zum Hinterlegen) und im
   Lauf unter dem Lock noch einmal: dazwischen kann sie jemand entfernt haben.
   `validateCreateInput` prüft nur die Form des Namens, es sieht die Platte nicht.
-- **„Benutzt von"** sind die Ziele, die im Backend oder in einer Pfad-Regel
-  gegen die Stelle prüfen (`caUsers`), mit Link zum Bearbeiten wie bei den
+- **„Benutzt von"** sind die Ziele, die im Backend, in einer Pfad-Regel oder bei
+  ihren Besuchern gegen die Stelle prüfen (`caUsers`), mit Link zum Bearbeiten wie bei den
   Zertifikaten. Der Knopf zum Entfernen steht nur an einer unbenutzten.
 - **Der Fingerabdruck steht ganz da** (SHA-256 je Zertifikat der Datei). Er
   beantwortet die Frage, um die es bei einer Root geht: ist es die richtige.
@@ -3214,6 +3352,16 @@ Hindernis.
   `default_backend`; Port aus `bind :port`, `*:port`, `0.0.0.0:port`, Absender
   aus `tcp-request connection reject if !{ src … }` (auch mit benannter
   `src`-ACL).
+- TLS durchreichen (`lib/haproxy/import-tls.ts`): ein `frontend` in `mode tcp` auf Port 443
+  mit `use_backend … if { req.ssl_sni … }` wird je Backend ein Ziel. Führt eine Weiche oder
+  `default_backend` zu einem Frontend derselben Datei (127.0.0.1 oder Socket), fällt der Umweg weg, und die
+  Domains dahinter kommen als eigene Ziele. Beschränkt das vordere Frontend, wer Port 443 erreicht, ist das für sie
+  ein Grund.
+- Client-Zertifikate: `verify required` oder `optional` mit der Datei einer hinterlegten Stelle, dazu
+  `deny … if !{ ssl_c_used }` und der Name in einer Kopfzeile. Verlangt ein Port ein Zertifikat einer Stelle, die Strix
+  nicht kennt, wird **keine** Domain dahinter übernommen: sie wäre danach für jeden offen.
+- PROXY-Protokoll: `send-proxy` und `send-proxy-v2` an der server-Zeile. `accept-proxy` und `expect-proxy` stehen als
+  Hinweis in der Liste, die Adressen des Load Balancers trägt man in den Einstellungen ein.
 - Der Modus kommt aus dem Abschnitt, sonst aus `defaults` (auch benannten mit
   `from`), sonst gilt HAProxys Vorgabe `tcp`. Ein Backend ohne `mode http`
   hinter einem HTTP-Frontend ist deshalb ein Grund und keine Annahme.
@@ -3239,10 +3387,10 @@ routen, ergeben einen Eintrag; routen sie verschieden, ist das ein Grund.
 Zertifikate der Frontends (`bind … ssl crt …`), die Umleitung auf HTTPS (macht
 Strix selbst), `default_backend` eines HTTP-Frontends (in Strix antwortet dort die
 Seite für unbekannte Domains), `stats`, `userlist`, Lua, Regeln mit Ausdrücken
-oder Umgebungsvariablen (`%[src]`, `"$NAME"`), Map-Dateien, Weichen nach SNI in
-`mode tcp` (Durchreichen von TLS nach Namen), IPv6-Ziele (`BACKEND_TARGET` in
+oder Umgebungsvariablen (`%[src]`, `"$NAME"`), Map-Dateien, Weichen in `mode tcp`
+nach etwas anderem als dem Namen, IPv6-Ziele (`BACKEND_TARGET` in
 `config.ts` kennt sie nicht), Parameter auf der server-Zeile außer `check`,
-`weight`, `cookie`, `backup` und den HTTPS-Wörtern (`inter`, `send-proxy`, …;
+`weight`, `cookie`, `backup` und den HTTPS-Wörtern (`inter`, `track`, …;
 was von `ssl` übernommen wird, steht unter „Ziele, die HTTPS sprechen"), TCP-Ports an
 einer festen Adresse (Strix bände an alle, der Port stünde weiter offen), Backends
 ohne Weiche. Ein `\` am Zeilenende ist keine Fortsetzung: HAProxy kennt keine
@@ -3259,7 +3407,7 @@ die Vorschau als voraussichtlich; fest wird sie im Lauf (`assignServiceId`).
 
 **Beim Ausführen wird der Vorschau nicht geglaubt.** Der Browser schickt den
 Text und die Schlüssel der gewählten Einträge (`http:<domains>`,
-`tcp:<port>`); die Route liest den Text erneut, prüft jeden gewählten Eintrag
+`tcp:<port>`, `tls:<domains>`); die Route liest den Text erneut, prüft jeden gewählten Eintrag
 gegen den jetzigen Stand und lehnt ab, was nicht mehr übernehmbar ist. Eine
 neue Gruppe prüft `validateScopeName` samt der Namen der Unterseiten; der
 Vorschlag ist deshalb `IMPORTIERT` und nicht `IMPORT`, dessen Seite unter

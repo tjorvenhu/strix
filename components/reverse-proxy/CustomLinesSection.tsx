@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Code2 } from 'lucide-react';
 import { useAllowed } from '@/components/useAllowed';
-import { customProblems, customWarnings, hasCustomLines, type CustomArea, type CustomLines } from '@/lib/haproxy/custom-lines';
+import { customProblems, customWarnings, hasCustomLines, type CustomArea, type CustomLines, type CustomTarget } from '@/lib/haproxy/custom-lines';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
@@ -45,7 +45,7 @@ export default function CustomLinesSection({
   onChange: (next: Record<CustomArea, string>) => void;
   /** Was HAProxy bei der letzten Prüfung beanstandet hat, solange sich seitdem nichts geändert hat. */
   refused: CustomProblemRow[];
-  target: { locked: boolean; deniedPaths: readonly string[] };
+  target: CustomTarget;
 }) {
   const { t } = useT();
   const editable = useAllowed()('POST /api/haproxy/services/preview');

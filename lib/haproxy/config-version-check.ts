@@ -14,11 +14,13 @@
 
 import {
   BACKEND_CA_DIR,
+  backendCaFile,
   HAPROXY_CERT_DIR,
   LOCK_PAGE_DIR,
   type HaproxyService,
 } from './config';
 import { clean } from './blocks';
+import { CLIENT_CERT_DIR, clientCertAuthorities } from './client-cert';
 import { certCovers } from './certs';
 import { GEO_BLOCK_DIR } from './countries';
 import { PORTAL_DIR } from './portal';
@@ -36,7 +38,7 @@ export interface FileReference {
 const ROOT = '/etc/haproxy/';
 
 /** Diese Ordner füllt der Vorgang selbst, bevor er prüft (`stageAndCheck`). */
-export const WRITTEN_BY_RUN = [LOCK_PAGE_DIR, GEO_BLOCK_DIR, SHIELD_DIR, PORTAL_DIR, USER_HEADERS_DIR];
+export const WRITTEN_BY_RUN = [LOCK_PAGE_DIR, GEO_BLOCK_DIR, SHIELD_DIR, PORTAL_DIR, USER_HEADERS_DIR, CLIENT_CERT_DIR];
 
 function kindOf(keyword: string, path: string): ReferenceKind {
   if (path.startsWith(`${BACKEND_CA_DIR}/`) || /^(ca-file|ca-verify-file|crl-file)$/.test(keyword)) return 'ca';
@@ -69,6 +71,8 @@ export function referencedFiles(config: string): FileReference[] {
       if (!found.has(path)) found.set(path, { kind: kindOf(keyword, path), path });
     });
   }
+  // Wessen Client-Zertifikate gelten, steht nur mit dem Namen da.
+  for (const path of clientCertAuthorities(config).map(backendCaFile)) found.set(path, { kind: 'ca', path });
   return [...found.values()];
 }
 

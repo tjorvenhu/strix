@@ -42,7 +42,7 @@ function proxy(extra: object = {}): ProxyRow {
       service('neu'),
       service('fremd', { scope: null }),
     ],
-    streams: [{ id: 'tcp_22', name: '', scope: 'PUBLIC', port: 22, servers: [{ target: 'git:22' }], allowedSources: ['192.0.2.1'], ...NO_COUNTRIES }],
+    streams: [{ id: 'tcp_22', name: '', scope: 'PUBLIC', port: 22, domains: [], servers: [{ target: 'git:22' }], allowedSources: ['192.0.2.1'], ...NO_COUNTRIES }],
     surface: { serviceId: 'strix', scope: 'STRIX' },
     health: { blog: 'up', app: 'up', kaputt: 'down', halb: 'partial', pause: 'down', alt: 'down', tcp_22: 'up' },
     botCheck: 'targets',

@@ -475,7 +475,7 @@ describe('readServerParams und serverParams', () => {
           const verifyHost = backendVerifyHostFor(tls, host);
           const checkSni = backendCheckSni(check, tls, 'app.example.org', host);
           const written = serverParams({ check, weight: 4, cookie: 's1', tls, verifyHost: host, checkSni });
-          expect(readServerParams(written), written).toEqual({ check, weight: 4, cookie: 's1', tls, verifyHost, checkSni, backup: false, leftover: [] });
+          expect(readServerParams(written), written).toEqual({ check, weight: 4, cookie: 's1', tls, verifyHost, checkSni, sendProxy: null, backup: false, leftover: [] });
         }
       }
     }

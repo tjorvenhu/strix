@@ -13,6 +13,7 @@ import { localServer } from '../helpers';
 import { containerInfo, haproxyContainerName } from '../docker';
 import { probeProxy, readBackendCas, readCertificateInventory } from '../haproxy/provision';
 import { CA_WARN_DAYS, caDaysLeft, caUsers } from '../haproxy/backend-ca';
+import { visitorAuthorities } from '../haproxy/visitor-authorities';
 import { HAPROXY_CERT_DIR, onReserve, serviceHealth, type BackendServerState, type HaproxyBackendServer, type HaproxyRoute } from '../haproxy/config';
 import { streamLabel } from '../haproxy/streams';
 import { pemFileName } from '../haproxy/certs';
@@ -235,7 +236,8 @@ async function expiringCertificates(now: number): Promise<ExpiringCertificate[]>
 
 /**
  * Die hinterlegten Zertifizierungsstellen, die bald ablaufen. Nur, was ein
- * Ziel benutzt: eine Datei, gegen die niemand prüft, lässt nichts ausfallen.
+ * Ziel benutzt: eine Datei, gegen die niemand prüft, lässt nichts ausfallen. Dazu die Sperrlisten
+ * für Client-Zertifikate, die viel kürzer gelten (`crl.ts`).
  */
 async function expiringAuthorities(now: number): Promise<ExpiringAuthority[]> {
   const server = localServer();
@@ -249,6 +251,9 @@ async function expiringAuthorities(now: number): Promise<ExpiringAuthority[]> {
     if (ca.notAfter === null || daysLeft === null || daysLeft >= CA_WARN_DAYS) continue;
     const usedBy = caUsers(ca.name, services).map((service) => service.id);
     if (usedBy.length > 0) out.push({ name: ca.name, expiresAt: ca.notAfter, daysLeft, usedBy });
+  }
+  for (const { kind, due, name, expiresAt, daysLeft, usedBy } of visitorAuthorities(authorities, services, now)) {
+    if (kind === 'crl' && due) out.push({ name, expiresAt, daysLeft, usedBy, crl: true });
   }
   return out;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import FormHint from '@/components/FormHint';
-import { Plus, Loader2, X, Cable, Server, ShieldAlert, Info, Check, Shield } from 'lucide-react';
+import { Plus, Loader2, X, Cable, Globe, LockKeyhole, Server, ShieldAlert, Info, Check, Shield } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
@@ -19,6 +19,7 @@ import {
   STREAM_NAME_MAX,
   STREAM_PORT_MAX,
   STREAM_PORT_MIN,
+  TLS_PORT,
   isOpenToAll,
   validateNewStream,
   validateStreamInput,
@@ -26,12 +27,15 @@ import {
   type HaproxyStream,
   type StreamBalance,
 } from '@/lib/haproxy/streams';
+import type { SendProxy } from '@/lib/haproxy/send-proxy';
 import { hasSubjects, type Subjects } from '@/lib/haproxy/subjects';
 import { useT } from '@/lib/i18n/react';
 import { firstSelectable, type ProxyRow } from './types';
 import GroupPick from './GroupPick';
 import PortalAddresses from './PortalAddresses';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
+import PassthroughSection from './PassthroughSection';
+import SendProxyPick from './SendProxyPick';
 import CountryRulePick, { useCountryContext } from './CountryRulePick';
 import { countryDraft, countryRule } from './countryDraft';
 import ReserveFields, { splitReserves, type ReserveRow } from './ReserveFields';
@@ -55,6 +59,11 @@ const NOBODY_CHOSEN = msg('Wählen Sie aus, wessen angemeldete Adressen durchkom
  * doppelt vergebener Port kommt also durch die Prüfung und scheitert erst beim
  * Reload. Die Antwort kann hier niemand rechnen — sie steht in `ss -Hltn` auf
  * dem Proxy.
+ *
+ * ── TLS durchreichen ──
+ *
+ * Derselbe Dialog mit Domains statt eines Ports (`passthrough`): wohin, wer darf und was dabei nicht geht, ist
+ * dasselbe. Nur der erste Schritt ist ein anderer (`PassthroughSection`).
  *
  * ── Die Absenderliste steht ganz oben und nicht unten ──
  *
@@ -100,7 +109,14 @@ const STREAM_TABS: FormStep<StreamTab>[] = [
   { key: 'zugriff', label: msgid('Zugriff'), next: msgid('Weiter zum Zugriff'), icon: Shield },
 ];
 
+const PASSTHROUGH_TABS: FormStep<StreamTab>[] = [
+  { key: 'port', label: msgid('Domains'), next: msgid('Weiter zu den Domains'), icon: Globe },
+  ...STREAM_TABS.slice(1),
+];
+
 interface Props {
+  /** Nur beim Anlegen: Domains auf Port 443 statt eines eigenen Ports. Sonst sagt es der Eintrag. */
+  passthrough?: boolean;
   /** Die Antwort von `/api/haproxy/services`: in Strix genau ein Eintrag. */
   proxies: ProxyRow[];
   /** Gesetzt heißt bearbeiten. */
@@ -128,6 +144,7 @@ export default function StreamFormModal({
   proxies,
   edit,
   template = null,
+  passthrough: wanted = false,
   defaultScope,
   onClose,
   onStarted,
@@ -147,6 +164,11 @@ export default function StreamFormModal({
    *  vergeben. Danach bleibt sie, auch wenn sich der Port ändert. */
   const editingId = edit?.stream.id ?? null;
   const source = edit?.stream ?? template;
+  const passthrough = source ? source.domains.length > 0 : wanted;
+  const [domains, setDomains] = useState<string[]>(edit && edit.stream.domains.length > 0 ? [...edit.stream.domains] : ['']);
+  const [dns, setDns] = useState(false);
+  const [sendProxy, setSendProxy] = useState<SendProxy | null>(source?.sendProxy ?? null);
+  const tabs = passthrough ? PASSTHROUGH_TABS : STREAM_TABS;
 
   const [saving, setSaving] = useState(false);
   /** Nur die Prüfung vor dem Absenden. Was die Route antwortet, ist eine Meldung. */
@@ -202,7 +224,10 @@ export default function StreamFormModal({
     // Leer heißt beim Anlegen: der Server vergibt sie.
     id: editingId ?? '',
     name: name.trim(),
-    port: Number(port.trim()),
+    port: passthrough ? TLS_PORT : Number(port.trim()),
+    // Leer steht hier das Leerzeichen eines Felds, in das noch niemand getippt hat.
+    ...(passthrough ? { domains: domains.map((domain) => domain.trim().toLowerCase()).filter(Boolean) } : {}),
+    sendProxy,
     servers: servers
       .map((s) => ({
         name: s.name.trim(),
@@ -223,14 +248,16 @@ export default function StreamFormModal({
   };
   // Dieselbe Funktion, die die Route aufruft. Eingeschaltet und niemand gewählt sagt der Dialog selbst.
   const inputError =
-    portal && !hasSubjects(portal)
+    passthrough && input.domains?.length === 0
+      ? msg('Mindestens eine Domain wird benötigt.')
+      : portal && !hasSubjects(portal)
       ? NOBODY_CHOSEN
       : editingId
         ? validateStreamInput(input)
         : validateNewStream(input);
   /** Ein leeres Formular ist nicht falsch ausgefüllt, sondern noch gar nicht:
    *  die Meldung zu `inputError` steht erst da, wenn etwas eingetragen ist. */
-  const started = port !== '' || input.servers.length > 0 || input.allowedSources.length > 0;
+  const started = port !== '' || Boolean(input.domains?.length) || input.servers.length > 0 || input.allowedSources.length > 0;
 
   /* ── Der Port, geprüft auf der Maschine ──
    *
@@ -256,6 +283,7 @@ export default function StreamFormModal({
     const timer = setTimeout(() => {
       if (
         !serverId ||
+        passthrough ||
         !Number.isInteger(portNumber) ||
         portNumber < STREAM_PORT_MIN ||
         portNumber > STREAM_PORT_MAX
@@ -290,7 +318,7 @@ export default function StreamFormModal({
       live = false;
       clearTimeout(timer);
     };
-  }, [serverId, portNumber, editingId, apiFetch]);
+  }, [serverId, portNumber, editingId, passthrough, apiFetch]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -308,7 +336,7 @@ export default function StreamFormModal({
         {
           method: editingId ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ serverId, ...input }),
+          body: JSON.stringify({ serverId, ...input, ...(passthrough && !editingId && dns ? { dnsDomains: 'auto' } : {}) }),
         }
       );
       const data = await res.json();
@@ -321,7 +349,7 @@ export default function StreamFormModal({
           ? t('TCP-Weiterleitung „{id}“ ändern', { id: startedId })
           : t('TCP-Weiterleitung „{id}“ anlegen', { id: startedId }),
         serviceId: startedId,
-        title: input.name || t('Port {port}', { port: input.port }),
+        title: input.name || (input.domains?.[0] ?? t('Port {port}', { port: input.port })),
         isNew: !editingId,
       });
     } catch (err: unknown) {
@@ -351,15 +379,19 @@ export default function StreamFormModal({
             Titel, ein Satz. Schritte hat dieser Dialog keine, er passt auf eine Seite. */}
         <div className="modal-header form-wizard-head">
           <span className="form-wizard-icon">
-            <Cable size={22} />
+            {passthrough ? <LockKeyhole size={22} /> : <Cable size={22} />}
           </span>
           <div className="form-wizard-titles">
             <h2 className="modal-title">
-              {t(readOnly ? 'TCP-Weiterleitung' : editingId ? 'TCP-Weiterleitung bearbeiten' : 'TCP-Weiterleitung anlegen')}
-              {edit && <span className="modal-subject">{edit.stream.name || (edit.stream.port === null ? editingId : t('Port {port}', { port: edit.stream.port }))}</span>}
-              {template && <span className="modal-subject">{t('Kopie von {name}', { name: template.name || t('Port {port}', { port: template.port ?? template.id }) })}</span>}
+              {passthrough
+                ? t(readOnly ? 'TLS durchreichen' : editingId ? 'Durchgereichte Domain bearbeiten' : 'TLS durchreichen')
+                : t(readOnly ? 'TCP-Weiterleitung' : editingId ? 'TCP-Weiterleitung bearbeiten' : 'TCP-Weiterleitung anlegen')}
+              {edit && <span className="modal-subject">{edit.stream.name || edit.stream.domains[0] || (edit.stream.port === null ? editingId : t('Port {port}', { port: edit.stream.port }))}</span>}
+              {template && <span className="modal-subject">{t('Kopie von {name}', { name: template.name || template.domains[0] || t('Port {port}', { port: template.port ?? template.id }) })}</span>}
             </h2>
-            <p className="form-wizard-sub">{t('Ein Port dieses Servers an ein Ziel dahinter.')}</p>
+            <p className="form-wizard-sub">
+              {t(passthrough ? 'Eine Domain, deren Zertifikat beim Ziel liegt.' : 'Ein Port dieses Servers an ein Ziel dahinter.')}
+            </p>
           </div>
           {!readOnly && <GroupPick value={scope} options={scopeOptions} onChange={setScope} />}
           <button
@@ -375,12 +407,23 @@ export default function StreamFormModal({
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
-            <FormSteps steps={STREAM_TABS} value={tab} onChange={setTab} />
+            <FormSteps steps={tabs} value={tab} onChange={setTab} />
 
             <fieldset className="form-lock" disabled={readOnly}>
             <div className="form-columns">
               <div className="form-col">
-                {tab === 'port' && (
+                {tab === 'port' && passthrough && (
+                  <PassthroughSection
+                    name={name}
+                    onName={setName}
+                    domains={domains}
+                    onDomains={setDomains}
+                    editingId={editingId}
+                    dns={dns}
+                    onDns={setDns}
+                  />
+                )}
+                {tab === 'port' && !passthrough && (
 <section className="form-section">
                   <div className="form-section-head">
                     <span className="form-section-icon">
@@ -530,7 +573,7 @@ export default function StreamFormModal({
 
                   <PortalAddresses value={portal} onChange={setPortal} proxy={proxies.find((p) => p.$id === serverId) ?? null} />
 
-                  {isOpenToAll(input) ? (
+                  {passthrough ? null : isOpenToAll(input) ? (
                     <div className="alert alert-warning">
                       <ShieldAlert size={16} />
                       <span>
@@ -601,7 +644,7 @@ export default function StreamFormModal({
                               )
                             )
                           }
-                          placeholder="10.10.0.50:5432"
+                          placeholder={passthrough ? '10.10.0.50:443' : '10.10.0.50:5432'}
                           autoComplete="off"
                         />
                         {balancing && (
@@ -648,7 +691,7 @@ export default function StreamFormModal({
                     </button>
                   </div>
                   <span className="form-hint">
-                    {t('Wie HAProxy das Ziel erreicht. Der Port darf ein anderer sein als hier.')}
+                    {t(passthrough ? 'Wie HAProxy das Ziel erreicht, mit dem Port, auf dem es HTTPS spricht.' : 'Wie HAProxy das Ziel erreicht. Der Port darf ein anderer sein als hier.')}
                   </span>
                   {balancing && (
                     <span className="form-hint">
@@ -729,6 +772,16 @@ export default function StreamFormModal({
                       </div>
                     )}
                   </div>
+
+                  <div className="form-subsection">
+                    <div className="form-group">
+                      <div className="form-label-row">
+                        <label className="form-label">{t('PROXY-Protokoll zum Ziel')}</label>
+                        <InfoHint text={t('Das Ziel sieht sonst als Absender nur diesen Server. Mit dem PROXY-Protokoll nennt HAProxy ihm am Anfang jeder Verbindung die echte Adresse.')} />
+                      </div>
+                      <SendProxyPick value={sendProxy} onChange={setSendProxy} />
+                    </div>
+                  </div>
                 </section>
 )}
 
@@ -763,14 +816,14 @@ export default function StreamFormModal({
           )}
 
           <FormWizardFooter
-            steps={STREAM_TABS}
+            steps={tabs}
             value={tab}
             onChange={setTab}
             onClose={onClose}
             saving={saving}
             submitReady={!inputError && portCheck?.free !== false}
             submitLabel={t(editingId ? 'Speichern' : 'Anlegen')}
-            submitIcon={<Cable size={16} />}
+            submitIcon={passthrough ? <LockKeyhole size={16} /> : <Cable size={16} />}
             readOnly={readOnly}
           />
         </form>

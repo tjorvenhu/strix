@@ -17,19 +17,21 @@ import { logAudit } from '../audit';
 import { localServer } from '../helpers';
 import { germanText, type Params, type Translatable } from '../i18n/translate';
 import { getSettings } from '../settings';
-import { scopeSlug } from './config';
+import { scopeSlug, usedBackendCas } from './config';
 import { surfaceTarget } from './protected';
 import {
   CA_WARN_DAYS,
   caDaysLeft,
   caUsers,
+  inspectCaCrl,
   inspectCaUpload,
   normalizeCaName,
   validateCaName,
   type BackendCa,
   type CaCertificate,
 } from './backend-ca';
-import { probeProxy, readBackendCas, removeBackendCa, uploadBackendCa } from './provision';
+import { crlDaysLeft, crlEnding } from './crl';
+import { probeProxy, readBackendCas, removeBackendCa, saveCaCrl, uploadBackendCa } from './provision';
 
 /** Übersetzen in der Sprache des Aufrufers. */
 type Translate = (text: Translatable, params?: Params) => string;
@@ -45,12 +47,18 @@ interface CaUser {
   id: string;
   /** `null`: der Eintrag liegt außerhalb aller Gruppen und hat keine Seite, oder über ihn ist Strix selbst erreichbar. */
   slug: string | null;
+  /** Wofür: das Zertifikat des Ziels, das seiner Besucher oder beides. */
+  checks: ('target' | 'visitors')[];
 }
 
 export interface CaRow extends BackendCa {
   usedBy: CaUser[];
   /** Ganze Tage bis zum frühesten Ablauf. Negativ heißt abgelaufen, `null` unbekannt. */
   daysLeft: number | null;
+  /** Dasselbe für die Sperrliste. `null`: keine, unlesbar oder ohne Ablauf. */
+  crlDaysLeft: number | null;
+  /** Die Sperrliste läuft bald ab oder ist abgelaufen. */
+  crlEnding: boolean;
 }
 
 export interface CaList {
@@ -77,9 +85,15 @@ export async function listCertificateAuthorities(t: Translate): Promise<CaList> 
       authorities: authorities.map((ca) => ({
         ...ca,
         daysLeft: caDaysLeft(ca, now),
+        crlDaysLeft: ca.crl?.info ? crlDaysLeft(ca.crl.info, now) : null,
+        crlEnding: ca.crl?.info ? crlEnding(ca.crl.info, now) : false,
         usedBy: caUsers(ca.name, probe.services).map((service) => ({
           id: service.id,
           slug: service.scope && service.id !== surface?.serviceId ? scopeSlug(service.scope) : null,
+          checks: [
+            ...(usedBackendCas({ ...service, clientCert: null }).includes(ca.name) ? (['target'] as const) : []),
+            ...(service.clientCert?.ca === ca.name ? (['visitors'] as const) : []),
+          ],
         })),
       })),
       error: null,
@@ -97,7 +111,9 @@ export interface CaSaved {
   name: string;
   file: string;
   certificates: CaCertificate[];
-  notAfter: string;
+  notAfter: string | null;
+  /** Bis wann die Sperrliste gilt. `null`: keine oder ohne Ablauf. */
+  crlNextUpdate: string | null;
   /** Ob HAProxy neu geladen hat: nur, wenn ein Ziel die Datei schon benutzt. */
   reloaded: boolean;
   usedBy: string[];
@@ -108,12 +124,18 @@ export interface CaSaved {
 /**
  * Eine Zertifizierungsstelle hinterlegen (`replace: false`) oder die Datei
  * einer hinterlegten austauschen (`replace: true`).
+ *
+ * `crl` ist die Sperrliste dazu, `null` oder leer entfernt sie. Mit `replace` und ohne `certificate` geht es nur um
+ * sie: der übliche Aufruf eines Skripts, das jede Woche die neue Liste bringt.
  */
 export async function saveCertificateAuthority(
-  body: { name?: unknown; certificate?: unknown; replace?: unknown },
+  body: { name?: unknown; certificate?: unknown; crl?: unknown; replace?: unknown },
   actor: CaActor,
   t: Translate
 ): Promise<CaSaved> {
+  const crl = body.crl === undefined ? undefined : typeof body.crl === 'string' && body.crl.trim() ? body.crl : null;
+  if (body.replace === true && crl !== undefined && !String(body.certificate ?? '').trim()) return saveCrl(body.name, crl, actor);
+
   const checked = inspectCaUpload(
     {
       name: typeof body.name === 'string' ? body.name : '',
@@ -122,7 +144,16 @@ export async function saveCertificateAuthority(
     Date.now()
   );
   if (!checked.ok) throw new ApiError(checked.message);
-  const upload = checked.value;
+  const upload = { ...checked.value };
+  let crlNextUpdate: string | null = null;
+  if (crl) {
+    const list = inspectCaCrl(crl, upload.pem, Date.now());
+    if (!list.ok) throw new ApiError(list.message);
+    upload.crl = list.pem;
+    crlNextUpdate = list.info.nextUpdate;
+  } else if (crl === null && body.replace === true) {
+    upload.crl = null;
+  }
   const replace = body.replace === true;
 
   const server = localServer();
@@ -139,6 +170,7 @@ export async function saveCertificateAuthority(
       upload.certificates
         .map((cert) => `${cert.subject} (gültig bis ${cert.notAfter.slice(0, 10)}, SHA-256 ${cert.fingerprint})`)
         .join('; ') +
+      (upload.crl ? `, Sperrliste ${crlNextUpdate ? `bis ${crlNextUpdate.slice(0, 10)}` : 'ohne Ablauf'}` : '') +
       (result.reloaded ? `, HAProxy neu geladen, benutzt von ${result.usedBy.join(', ') || 'einer Zeile von Hand'}` : '') +
       (upload.warnings.length > 0 ? `, Hinweise: ${upload.warnings.map(germanText).join(' ')}` : ''),
   });
@@ -148,9 +180,38 @@ export async function saveCertificateAuthority(
     file: upload.file,
     certificates: upload.certificates,
     notAfter: upload.notAfter,
+    crlNextUpdate,
     reloaded: result.reloaded,
     usedBy: result.usedBy,
     warnings: upload.warnings.map((warning) => t(warning)),
+  };
+}
+
+async function saveCrl(given: unknown, crl: string | null, actor: CaActor): Promise<CaSaved> {
+  const name = normalizeCaName(typeof given === 'string' ? given : '');
+  const invalid = validateCaName(name);
+  if (invalid) throw new ApiError(invalid);
+  const server = localServer();
+  const { ca, reloaded, usedBy } = await saveCaCrl(server, name, crl);
+  const info = ca.crl?.info ?? null;
+  await logAudit({
+    ...actor,
+    action: 'haproxy_ca_uploaded',
+    resource: 'server',
+    resourceId: server.$id,
+    details: info
+      ? `${name}: Sperrliste ersetzt, ${info.revoked} gesperrt, ${info.nextUpdate ? `gültig bis ${info.nextUpdate.slice(0, 10)}` : 'ohne Ablauf'}`
+      : `${name}: Sperrliste entfernt`,
+  });
+  return {
+    name,
+    file: ca.file,
+    certificates: ca.certificates,
+    notAfter: ca.notAfter,
+    crlNextUpdate: info?.nextUpdate ?? null,
+    reloaded,
+    usedBy,
+    warnings: [],
   };
 }
 

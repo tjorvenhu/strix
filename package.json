@@ -32,6 +32,7 @@
     "haproxy:verify-config": "tsx scripts/verify-config.ts",
     "haproxy:verify-options": "tsx scripts/verify-target-options.ts",
     "haproxy:verify-headers": "tsx scripts/verify-user-headers.ts",
+    "haproxy:verify-edge": "tsx scripts/verify-tls-edge.ts",
     "sync:verify": "tsx scripts/verify-sync.ts",
     "acme:verify": "tsx scripts/verify-acme.ts",
     "oidc:verify": "tsx scripts/verify-oidc.ts",

@@ -412,8 +412,6 @@ export const proxyServer: Dictionary = {
   'Lua-Skripte übernimmt Strix nicht.': 'Strix does not import Lua scripts.',
   'Abschnitte der Art {kind} kennt Strix nicht.': 'Strix does not support sections of type {kind}.',
   'mode {mode} kennt Strix nicht.': 'Strix does not support mode {mode}.',
-  'Weichen in mode tcp (etwa nach SNI, TLS wird durchgereicht) kennt Strix nicht.':
-    'Strix does not support use_backend rules in mode tcp (for example by SNI, with TLS passed through).',
   'Das Frontend hat kein default_backend.': 'The frontend has no default_backend.',
   'Das Backend {backend} läuft nicht in mode tcp.': 'The backend {backend} does not run in mode tcp.',
   'Das Frontend trägt eigene server-Zeilen.': 'The frontend has its own server lines.',

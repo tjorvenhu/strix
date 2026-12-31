@@ -289,6 +289,7 @@ type Service = {
     check: boolean;
     backendTls: 'off' | 'insecure' | 'verify' | `ca:${string}`;   // eigen je Regel, siehe unten
     backendVerifyHost: string | null;                              // eigen je Regel, siehe unten
+    sendProxy: 'v1' | 'v2' | null;                                 // eigen je Regel
     rewrite: { from: string; to: string } | null;                  // eigen je Regel, siehe unten
   }[];
   // Das Verteilverfahren. null heißt: keine balance-Zeile, es gilt der
@@ -318,6 +319,9 @@ type Service = {
   // Der feste Name, gegen den das Zertifikat der Ziele geprüft wird, statt der
   // Domain der Anfrage ("app01.intern.example"). null: die Domain der Anfrage.
   backendVerifyHost: string | null;
+  sendProxy: 'v1' | 'v2' | null;       // PROXY-Protokoll zum Ziel
+  // Client-Zertifikate der Besucher (mTLS). null: es wird nicht danach gefragt.
+  clientCert: { ca: string; required: boolean; header: string | null } | null;
   editable: boolean;           // false → PATCH wird abgelehnt
   removable: boolean;          // false → DELETE wird abgelehnt
   // true: über dieses Ziel läuft die Adresse von Strix. DELETE wird abgelehnt,
@@ -529,6 +533,8 @@ type Stream = {
   scopeSlug: string | null;
   name: string;                // frei gewählt, leer: keiner
   port: number | null;         // null: keine lesbare bind-Zeile, dann editable: false
+  domains: string[];           // gesetzt: TLS dieser Domains wird auf Port 443 durchgereicht
+  sendProxy: 'v1' | 'v2' | null;   // PROXY-Protokoll zum Ziel
   servers: { name: string; target: string; check: boolean; weight: number | null; backup: boolean }[];
   balance: 'roundrobin' | 'leastconn' | 'source' | 'random' | null;
   check: boolean;              // TCP-Verbindungsprobe auf den Zielen
@@ -580,6 +586,28 @@ Pfad liest, und den gibt es in `mode tcp` nicht — HAProxy lehnt die Datei ab.
 Vier Ports sind gesperrt und kommen als `400` zurück: **22** (SSH, der Zugang
 zum Server), **80**, **443** und **8888** (die ACME-Challenge, ohne die sich
 kein Zertifikat mehr erneuern lässt).
+
+**TLS durchreichen** ist dieselbe Route mit `domains` statt `port`:
+
+```jsonc
+POST /streams
+{
+  "scope": "KUNDEN",
+  "domains": ["mail.example.org", "*.mail.example.org"],
+  "servers": [{ "name": "", "target": "10.0.0.60:443", "weight": null }],
+  "check": true,
+  "dnsDomains": "auto"              // optional, wie bei den Zielen, nur beim Anlegen
+}
+```
+
+HAProxy liest nur den Namen aus dem Aufbau der Verbindung (SNI), das Zertifikat liegt am Ziel. `port` darf fehlen
+oder `443` sein. Ohne `id` heißt der Eintrag `tls_mail_example_org`, eine eigene muss mit `tls_` beginnen. Eine Domain,
+die schon ein anderes Ziel bedient, ergibt `409`. Sperren, Länder, Schutzregeln und Ratenbegrenzung greifen an diesen
+Domains nicht, nur was am Eintrag selbst steht (`allowedSources`, angemeldete Adressen, seine Länder). Aus einer Portweiterleitung wird durch `PATCH` kein durchgereichtes TLS und
+umgekehrt.
+
+**`sendProxy`** (`"v1"`, `"v2"` oder `null`) schickt dem Ziel die Adresse des Absenders über das PROXY-Protokoll. Das
+Ziel muss es erwarten.
 
 **Die Firewall macht dieser Aufruf nicht auf.** Er ändert `haproxy.cfg` und lädt
 HAProxy neu, mehr nicht. Damit der Port von außen erreichbar ist, muss er
@@ -763,6 +791,8 @@ type Settings = {
     freePaths: string[];        // Pfade ohne Prüfung
     freeIps: string[];          // Adressen und Netze ohne Prüfung, höchstens 50
   } | null;
+  // Adressen eines Load Balancers davor, von denen HAProxy das PROXY-Protokoll verlangt. null: von Hand eingerichtet.
+  proxyProtocolFrom: string[] | null;
   editable: boolean;
   dnsHooks: string[];
 };
@@ -783,6 +813,7 @@ PATCH { "allowedCountries": ["AT", "CH", "DE"] }   // nur diese zulassen, blocke
 PATCH { "blockedIps": ["203.0.113.0/24"] }
 PATCH { "rateLimit": { "requests": 300, "period": "10s" } }
 PATCH { "rateLimit": null }                   // abschalten
+PATCH { "proxyProtocolFrom": ["192.0.2.10"] }  // die ganze Liste ersetzen, [] schaltet ab
 PATCH { "shield": { "guard": { "logins": 10, "scans": 100, "duration": "1h" } } }
 PATCH { "shield": { "lists": ["spamhaus"] } } // die ganze Liste ersetzen
 → data: { runId, serverId, protection }
@@ -793,6 +824,11 @@ die den Aufrufer selbst träfe, mit `409`. Solange `allowedCountries` gesetzt is
 `addBlockedCountries` und `removeBlockedCountries` diese Liste: sperren nimmt ein Land heraus,
 zulassen nimmt es auf. Was die Sperren in `haproxy.cfg` schreiben, steht in
 `docs/reverse-proxy.md`, „Der Zugriffsschutz".
+
+**`proxyProtocolFrom` kann Verbindungen kappen.** Von eingetragenen Adressen verlangt HAProxy das PROXY-Protokoll
+auf Port 80 und 443, von allen anderen nimmt es keines an. Kommt der Aufruf selbst von einer neuen Adresse der Liste
+oder fällt eine weg, antwortet die Route mit `409` und dem Grund. Mit `"confirmProxyProtocol": true` gilt es trotzdem.
+Höchstens 20 Einträge, kein Netz größer als /8 (IPv6: /16).
 
 **`shield` sind die Schutzregeln** ([`schutzregeln.md`](schutzregeln.md)). Auch hier
 bleibt stehen, was im Objekt fehlt. `ban`, `guard`, `lists` und `checks` gelten dabei als
@@ -847,7 +883,8 @@ type ProxyCertificates = {
 ### `GET`, `POST`, `DELETE /certificate-authorities`
 
 Die hinterlegten Zertifizierungsstellen, gegen die ein Ziel das Zertifikat
-seines Backends prüfen kann (`backendTls: "ca:<name>"`). Gedacht für Ziele mit
+seines Backends (`backendTls: "ca:<name>"`) oder die seiner Besucher (`clientCert`)
+prüfen kann. Gedacht für Ziele mit
 Zertifikat aus einer internen CA. Das sind Vertrauensanker und keine
 Zertifikate, die HAProxy Besuchern ausliefert (die stehen unter
 `/certificates`).
@@ -869,7 +906,12 @@ type CertificateAuthorities = {
     }[];
     notAfter: string | null;   // der früheste Ablauf der Datei
     daysLeft: number | null;   // negativ: abgelaufen
-    usedBy: { id: string; slug: string | null }[];   // Ziele, die gegen sie prüfen
+    // Ziele, die gegen sie prüfen: ihr Backend ("target"), ihre Besucher ("visitors") oder beide
+    usedBy: { id: string; slug: string | null; checks: ('target' | 'visitors')[] }[];
+    // Die Sperrliste für Client-Zertifikate. null: keine. info: null: nicht lesbar
+    crl: { file: string; info: { thisUpdate: string; nextUpdate: string | null; revoked: number } | null } | null;
+    crlDaysLeft: number | null;
+    crlEnding: boolean;        // läuft bald ab oder ist abgelaufen
   }[];
   error: string | null;        // gesetzt: nicht lesbar, die Liste heißt dann „unbekannt"
 };
@@ -879,7 +921,7 @@ type CertificateAuthorities = {
 hinterlegt eine Stelle. `certificate` ist PEM, ein Zertifikat oder mehrere
 hintereinander (Root und Zwischenstellen). Der Name: Kleinbuchstaben, Ziffern
 und Bindestriche, höchstens 40 Zeichen. Er wird zum Dateinamen und bleibt.
-Synchron, Antwort `{ name, file, certificates, notAfter, reloaded, usedBy, warnings }`.
+Synchron, Antwort `{ name, file, certificates, notAfter, crlNextUpdate, reloaded, usedBy, warnings }`.
 
 - **Hochladen geht hier**, anders als bei `/certificates`: in der Datei steht
   kein Geheimnis. Ein privater Schlüssel im Text ergibt `400`, ebenso ein
@@ -890,6 +932,10 @@ Synchron, Antwort `{ name, file, certificates, notAfter, reloaded, usedBy, warni
   wenn es sie nicht gibt). Benutzt ein Ziel sie, prüft HAProxy die
   Konfiguration und lädt neu (`reloaded: true`). Ziele, deren Zertifikat die
   neue Datei nicht bestätigt, antworten danach mit 503.
+- **`crl`** ist die Sperrliste für Client-Zertifikate, PEM, bei mehreren Stellen eine je Stelle hintereinander.
+  `{ "name": "firma", "crl": "-----BEGIN X509 CRL-----…", "replace": true }` ohne `certificate` tauscht nur sie aus, das
+  ist der Aufruf für ein Skript. `null` entfernt sie, ein fehlendes Feld lässt sie stehen. Eine abgelaufene, fremde oder
+  unvollständige ergibt `400`: HAProxy lehnte damit jedes Client-Zertifikat ab.
 - `warnings` ist eine Liste von Sätzen, etwa dass ein selbst signiertes
   Zertifikat eines Servers nur genau dieses Ziel durchlässt.
 
@@ -898,7 +944,7 @@ solange `haproxy.cfg` ihre Datei nirgends nennt (`409` mit den Zielen sonst):
 mit einer `ca-file`, die fehlt, lädt HAProxy die ganze Konfiguration nicht
 mehr. Antwort `{ name }`.
 
-Ein Ziel mit `backendTls: "ca:<name>"`, dessen Stelle nicht hinterlegt ist,
+Ein Ziel mit `backendTls: "ca:<name>"` oder `clientCert`, dessen Stelle nicht hinterlegt ist,
 wird beim Anlegen und Ändern mit `409` abgelehnt, bevor ein Lauf startet.
 
 ### Was es hier bewusst nicht gibt
@@ -952,6 +998,8 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `healthcheck` | **Geht nicht, wenn `domains[0]` eine Wildcard ist und `healthcheckHost` fehlt** — `*.kunde.example` ist als Host-Header kein gültiger Name, das Ziel antwortete mit 404 und HAProxy nähme ein funktionierendes Backend aus dem Betrieb. Der Wert wird in dem Fall stillschweigend auf `false` normalisiert, nicht abgelehnt. |
 | `backendTls` | Wie HAProxy die Ziele anspricht. **Fehlt oder `"off"`: HTTP**, wie bisher. `"insecure"`: HTTPS, das Zertifikat des Ziels wird nicht geprüft (`ssl verify none`), für selbst signierte wie bei Proxmox (8006) oder TrueNAS. `"verify"`: HTTPS, das Zertifikat muss von einer CA stammen, der das System vertraut, und für die aufgerufene Domain gelten (`ssl verify required ca-file @system-ca`); braucht HAProxy 2.6 oder neuer, sonst `400`. `"ca:<name>"`: wie `"verify"`, aber gegen eine hinterlegte Zertifizierungsstelle statt der CAs des Systems, für Ziele mit Zertifikat aus einer internen CA (`ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`); der Name kommt aus `GET /certificate-authorities`, eine nicht hinterlegte Stelle ergibt `409`. Wo geprüft wird, muss das Zertifikat des Ziels für die aufgerufene Domain gelten, oder für den Namen in `backendVerifyHost`. Ohne `backendVerifyHost` geht in allen HTTPS-Fällen die Domain der Anfrage als SNI hinaus (`sni req.hdr(host)`), der Healthcheck bekommt `domains[0]` (`check-sni`). Gilt für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendTls` und erbt es **nicht**. Ein anderer Wert ergibt `400`, ebenso ein HTTPS-Wert zusammen mit `redirect`. |
 | `backendVerifyHost` | Der Name, gegen den HAProxy das Zertifikat der Ziele prüft, wenn es nicht die Domain der Anfrage sein soll, etwa `"app01.intern.example"` bei einem Ziel mit Zertifikat aus einer internen CA. **Fehlt, `null` oder leer: die Domain der Anfrage**, wie bisher. HAProxy schickt den Namen dann als SNI (`sni str(<name>)`), auch im Healthcheck (`check-sni <name>`), und prüft das Zertifikat dagegen. Der Host-Header zum Ziel bleibt die Domain der Anfrage. Ein kleingeschriebener Hostname ohne Stern und ohne Port, keine IP-Adresse, sonst `400`. Wirkt nur bei `backendTls` `"verify"` und `"ca:<name>"`; bei `"off"` und `"insecure"` wird er verworfen und nicht gespeichert. Ein Name für alle `servers`; jede Pfad-Regel hat ein eigenes `routes[].backendVerifyHost` und erbt es **nicht**. `GET` liefert das Feld immer (`null` ohne Namen). |
+| `sendProxy` | `"v1"` oder `"v2"`: HAProxy nennt den Zielen die Adresse des Besuchers über das PROXY-Protokoll. **Das Ziel muss es erwarten**, sonst beantwortet es keine Anfrage. Websites brauchen es selten, die Adresse steht schon in `X-Forwarded-For`. Fehlt das Feld oder `null`: aus. Jede Pfad-Regel hat ein eigenes `routes[].sendProxy`. |
+| `clientCert` | Client-Zertifikate der Besucher (mTLS): `{ "ca": "firma", "required": true, "header": "X-SSL-Client-CN" }`. `ca` ist eine Stelle aus `GET /certificate-authorities`. Mit `required: false` fragt HAProxy danach und lässt auch ohne durch, fehlt die Angabe, gilt Pflicht. `header` ist die Kopfzeile, in der das Ziel den Namen (CN) bekommt, `null`: keine. Strix entfernt sie aus jeder Anfrage. Fehlt das Feld beim Ändern, bleibt es, wie es ist, `null` schaltet ab. Am Ziel der Oberfläche nur mit `required: false`, sonst `409`. |
 | `dnsDomains` | Fehlt → beim DNS-Anbieter wird nichts angefasst. `"auto"` → jede Domain, für die unter `/dns` eine Zone eingerichtet ist. Domains ohne Zone nennt der Lauf in einem Schritt, er gilt trotzdem als gelungen. Eine Liste → genau diese, geschnitten mit `domains`. Fehlt zu einer die Zone, endet der Lauf mit `error` und dem Grund, das Ziel entsteht trotzdem. |
 | `dnsHook` | Der DNS-Anbieter für DNS-01, aus `dnsHooks` von `GET /proxies`. DNS-01 gilt bei einer Wildcard und, in einer als intern eingerichteten Installation, bei jeder Domain. Ist genau ein Hook eingerichtet, darf das Feld fehlen. Bei mehreren muss es gesetzt sein, außer jede Domain hat einen CNAME-Weg (`GET /dns/delegations`, [`strix-api.md`](strix-api.md)): dann gilt `dns_delegation` von selbst. |
 

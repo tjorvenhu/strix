@@ -267,6 +267,15 @@ const backendVerifyHost = z
       'Only with backendTls "verify" or "ca:<name>"; ignored and not stored with "off" and "insecure". Omit or null: the requested domain.'
   );
 
+const sendProxy = z
+  .enum(['v1', 'v2'])
+  .nullable()
+  .optional()
+  .describe(
+    'Send the PROXY protocol to the upstream so it learns the real client address: "v2" (binary, usual) or "v1" (text). ' +
+      'The upstream must expect it, otherwise it answers no request anymore. Omit or null: off.'
+  );
+
 const routeEntry = z.object({
   name: z.string().describe('Rule name, a-z 0-9 _, e.g. "terminal".'),
   paths: z
@@ -285,6 +294,7 @@ const routeEntry = z.object({
   backendVerifyHost: backendVerifyHost.describe(
     'Own setting per rule, not inherited from the target (see backendVerifyHost of the target).'
   ),
+  sendProxy,
   rewrite: rewrite.describe('Own setting per rule, not inherited from the target (see rewrite of the target), e.g. {"from":"/terminal","to":"/"}.'),
 });
 
@@ -444,6 +454,22 @@ const serviceFields = {
       'Every new visitor of this service must solve a small proof of work in the browser first. Blocks clients without JavaScript, ' +
         'including wanted ones (apps, APIs, search engines): leave it off for services used by apps. Ignored with redirect.'
     ),
+  sendProxy,
+  clientCert: z
+    .object({
+      ca: z.string().describe('Name of the certificate authority that issued the client certificates (from list_certificate_authorities).'),
+      required: z
+        .boolean()
+        .optional()
+        .describe('Default true: without a valid certificate no connection is made. false: HAProxy asks for one and lets everybody through. Must be false for the service through which Strix itself is reached.'),
+      header: z.string().nullable().optional().describe('Request header that carries the common name of the certificate to the upstream, e.g. "X-SSL-Client-CN". Strix removes it from visitor requests. null: not sent.'),
+    })
+    .nullable()
+    .optional()
+    .describe(
+      'Client certificates (mTLS) for all domains of this service, in addition to any lock. null turns it off. ' +
+        'With required=true every client without a certificate is cut off, including apps and monitoring. Ignored with redirect.'
+    ),
   userHeaders: z
     .union([
       z.boolean(),
@@ -525,7 +551,17 @@ const streamFields = {
     .int()
     .min(1)
     .max(65535)
-    .describe('Public port on this server. 22, 80, 443 and 8888 are refused. Check with check_port first.'),
+    .optional()
+    .describe('Public port on this server. 22, 80, 443 and 8888 are refused. Check with check_port first. Leave it out with domains.'),
+  domains: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'TLS passthrough instead of an own port: HAProxy reads only the server name (SNI) on port 443 and passes the encrypted connection for these domains on. ' +
+        'The upstream needs its own valid certificate; locks, headers and protection rules are not possible. Wildcards are written "*.example.com". ' +
+        'A domain belongs either to a service or to a passthrough. Cannot be changed into a port later.'
+    ),
+  sendProxy,
   name: z
     .string()
     .max(STREAM_NAME_MAX)
@@ -734,7 +770,7 @@ export const TOOLS: ToolDefinition[] = [
     area: 'proxy',
     title: 'List TCP forwards',
     description:
-      'Lists TCP forwards: a port on this server passed through to upstream servers (no HTTP, no domain, no certificate). ' +
+      'Lists TCP forwards: a port on this server passed through to upstream servers (no HTTP, no certificate). With domains set it is a TLS passthrough on port 443. ' +
       'allowedSources empty means reachable from everywhere. Check "unreachable" before trusting an empty list.',
     input: { scope: z.string().optional().describe('Only forwards in this scope.') },
     annotations: READ_ONLY,
@@ -784,13 +820,17 @@ export const TOOLS: ToolDefinition[] = [
     area: 'proxy',
     title: 'Create TCP forward',
     description:
-      'Creates a TCP forward: HAProxy listens on port and passes connections to servers. ' +
+      'Creates a TCP forward: HAProxy listens on port and passes connections to servers. With domains instead of port it passes TLS on port 443 through by server name. ' +
       'Without allowedSources the port is open to everyone. This does not open any firewall. ' +
       'Side effects: rewrites haproxy.cfg and reloads HAProxy. Returns { runId, streamId }; poll get_run. ' +
       'Example: {"scope":"KUNDEN","port":5432,"servers":[{"target":"10.0.0.50:5432"}],"check":true,"allowedSources":["10.0.0.0/8"]}.',
     input: {
       ...streamFields,
-      id: z.string().optional().describe('Optional ID, a-z 0-9 _. Omit it: tcp_<port>, returned as streamId.'),
+      id: z.string().optional().describe('Optional ID, a-z 0-9 _. Omit it: tcp_<port>, with domains tls_<domain>, returned as streamId.'),
+      dnsDomains: z
+        .union([z.literal('auto'), z.array(z.string())])
+        .optional()
+        .describe('Only with domains: DNS records to create. "auto": every domain with a zone here. Omit: none.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     run: async (args, ctx) => started(await createStreamRun(args, ctx.actor)),
@@ -942,6 +982,17 @@ export const TOOLS: ToolDefinition[] = [
         .array(z.string())
         .optional()
         .describe('Replace the global HTTPS lines, e.g. ["http-response set-header Strict-Transport-Security max-age=31536000"].'),
+      proxyProtocolFrom: z
+        .array(z.string())
+        .optional()
+        .describe(
+          'Addresses or networks of a load balancer in front of HAProxy. From them HAProxy expects the PROXY protocol (v1 or v2) on ports 80 and 443 and rejects connections without it; ' +
+            'from everyone else it is not accepted. Switch the load balancer over at the same time. [] turns it off.'
+        ),
+      confirmProxyProtocol: z
+        .boolean()
+        .optional()
+        .describe('Needed when the change could cut your own connection (409 explains why). Ask the user first.'),
       blockedIps: z.array(z.string()).optional().describe('Replace the list of blocked IPs or CIDR ranges (403 for every service).'),
       addBlockedIps: z.array(z.string()).optional().describe('Block these IPs or CIDR ranges in addition.'),
       removeBlockedIps: z.array(z.string()).optional().describe('Unblock these entries of blockedIps.'),
@@ -1576,8 +1627,9 @@ export const TOOLS: ToolDefinition[] = [
     title: 'List certificate authorities',
     description:
       'Certificate authorities stored for checking upstream certificates (backendTls "ca:<name>"): name, file, their certificates ' +
-      '(subject, issuer, notAfter, SHA-256 fingerprint), daysLeft until the earliest expiry and usedBy (target IDs). ' +
-      'These are trust anchors for upstreams with a certificate from an internal CA, not certificates served to visitors (see list_certificates).',
+      '(subject, issuer, notAfter, SHA-256 fingerprint), daysLeft until the earliest expiry, crl (revocation list with nextUpdate and number of revoked certificates) and usedBy ' +
+      '(target IDs, checks says for what: "target" upstream certificate, "visitors" client certificates). ' +
+      'These are trust anchors for upstreams with a certificate from an internal CA and for client certificates, not certificates served to visitors (see list_certificates).',
     input: {},
     annotations: READ_ONLY,
     run: (_args, ctx) => listCertificateAuthorities(ctx.t),
@@ -1589,14 +1641,19 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Store certificate authority',
     description:
       'Stores the certificate of a certificate authority (PEM, one certificate or a bundle of root and intermediates) under a name, ' +
-      'so targets can check their upstream certificate against it with backendTls "ca:<name>". Only certificates: a private key is rejected. ' +
+      'so targets can check their upstream certificate against it with backendTls "ca:<name>" or the certificates of visitors with clientCert. Only certificates: a private key is rejected. ' +
       'Rejected as well: expired certificates and a server certificate that is neither a CA nor self-signed. ' +
       'Without replace an existing name is not overwritten (409). With replace=true the file of an existing authority is exchanged; ' +
       'if a target uses it, HAProxy is checked and reloaded (reloaded=true) and upstreams whose certificate the new file no longer confirms answer 503. ' +
       'Synchronous, no run. Returns name, certificates, notAfter, reloaded, usedBy, warnings.',
     input: {
       name: z.string().describe('Lowercase letters, digits and hyphens, up to 40 characters, e.g. "intern-root". It becomes the file name and stays.'),
-      certificate: z.string().describe('PEM text starting with -----BEGIN CERTIFICATE-----. Several certificates one after another are a bundle.'),
+      certificate: z.string().optional().describe('PEM text starting with -----BEGIN CERTIFICATE-----. Several certificates one after another are a bundle. Leave it out together with replace=true to exchange only the crl.'),
+      crl: z
+        .string()
+        .nullable()
+        .optional()
+        .describe('Certificate revocation list(s) for client certificates (clientCert), PEM or base64 DER, signed by this authority and still valid. Every CA certificate of the file needs one. null with replace=true removes it. Replace it before crl.info.nextUpdate: an expired list makes HAProxy reject every client certificate.'),
       replace: z.boolean().optional().describe('true: exchange the file of an authority that already exists under this name.'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },

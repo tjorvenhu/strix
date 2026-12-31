@@ -29,6 +29,7 @@
  */
 
 import { ownsDomain, type CreateServiceInput } from './config';
+import { passedTo, passthroughEntries } from './passthrough';
 import { isDefaultHealthcheck } from './healthcheck';
 import type { Caller } from './protection-guard';
 import { addressInNetwork } from '../geoip/networks';
@@ -157,16 +158,21 @@ export function refuseSurfaceUpdate(
 
 /**
  * Womit sich die Oberfläche am eigenen Ziel abschalten ließe: ein umgeschriebener Pfad führt ins Leere, und
- * ein Healthcheck, dem ihre Antwort nicht genügt, nimmt sie aus dem Betrieb.
+ * ein Healthcheck, dem ihre Antwort nicht genügt, nimmt sie aus dem Betrieb. Das PROXY-Protokoll versteht sie nicht.
  */
 export function refuseSurfaceOptions(
   surface: SurfaceTarget | null,
   id: string,
-  next: Pick<CreateServiceInput, 'rewrite' | 'healthcheck' | 'healthcheckPath' | 'healthcheckHost' | 'healthcheckStatus'>
+  next: Pick<CreateServiceInput, 'sendProxy' | 'rewrite' | 'healthcheck' | 'healthcheckPath' | 'healthcheckHost' | 'healthcheckStatus'>
 ): Message | null {
   if (!surface || surface.serviceId !== id) return null;
   if (next.rewrite) {
     return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Der Pfad lässt sich hier nicht umschreiben.', {
+      url: surface.url,
+    });
+  }
+  if (next.sendProxy) {
+    return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Sie versteht das PROXY-Protokoll nicht.', {
       url: surface.url,
     });
   }
@@ -204,10 +210,16 @@ export function withOpenApi(input: CreateServiceInput, surface: SurfaceTarget | 
 export function refuseSurfaceLockout(
   surface: SurfaceTarget | null,
   id: string,
-  next: Pick<CreateServiceInput, 'lockedDomains' | 'passwordLock' | 'userLock' | 'allowedIps' | 'bypassIps' | 'deniedPaths' | 'portal'>,
+  next: Pick<CreateServiceInput, 'clientCert' | 'lockedDomains' | 'passwordLock' | 'userLock' | 'allowedIps' | 'bypassIps' | 'deniedPaths' | 'portal'>,
   clientIp: string | null | undefined
 ): Message | null {
   if (!surface || surface.serviceId !== id) return null;
+  // Auch der Browser, der es zurücknehmen will, und jeder Aufruf der API bräuchten dann eines.
+  if (next.clientCert?.required) {
+    return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Ein Client-Zertifikat geht hier nur freiwillig.', {
+      url: surface.url,
+    });
+  }
   // Gilt auch für Angemeldete und trifft leicht eine Route, die die Oberfläche selbst braucht.
   if (next.deniedPaths?.length) {
     return msg('Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Einzelne Pfade lassen sich hier nicht sperren.', {
@@ -227,6 +239,13 @@ export function refuseSurfaceLockout(
   return msg('Ihre eigene Adresse {ip} steht nicht in der Liste. Die Oberfläche wäre danach für Sie nicht mehr aufrufbar.', {
     ip: clientIp,
   });
+}
+
+/** Die Meldung, wenn in dieser Konfiguration ein anderes Ziel die Domain der Oberfläche durchreicht: dann kommt dort niemand mehr an. */
+export function refuseSurfacePassthrough(surface: SurfaceTarget | null, config: string, httpDomains: readonly string[]): Message | null {
+  const id = surface && passedTo(passthroughEntries(config), httpDomains, surface.host);
+  if (!id) return null;
+  return msg('Unter {host} ist die Oberfläche von Strix erreichbar ({url}). Diese Domain lässt sich nicht durchreichen.', { host: surface.host, url: surface.url });
 }
 
 /** Was `refuseSurfaceLoss` von einem Ziel wissen muss. */

@@ -143,8 +143,10 @@ import {
 } from './cert-upload';
 import {
   caListingCommand,
+  caCrlFile,
   caReferenced,
   caUsers,
+  inspectCaCrl,
   listedCas,
   type BackendCa,
   type InspectedCa,
@@ -177,6 +179,7 @@ import {
   refuseSurfaceLockout,
   withOpenApi,
   refuseSurfaceLoss,
+  refuseSurfacePassthrough,
   refuseSurfaceOptions,
   refuseSurfaceUpdate,
   refuseSurfaceScopeRemoval,
@@ -184,6 +187,8 @@ import {
   type SurfaceProtection,
 } from './protected';
 import { fromTrialPorts, inRealPorts, livePort, trialPorts, type TrialPort } from './trial-ports';
+import { CLIENT_CERT_DIR, CLIENT_CERT_LIST, renderClientCertList, usesClientCerts } from './client-cert';
+import { syncEdge } from './edge';
 import type { Server, HaproxyPhase } from '../types';
 import { assertProxyWritable, isReplica } from '../sync/role';
 import { explainAcmeFailure } from './acme-errors';
@@ -263,13 +268,20 @@ async function tryExec(
 const lists = globalThis as typeof globalThis & { __strix_lists_unloaded?: boolean };
 
 export async function reloadProxy(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<SSHExecResult> {
+  await alignClientCertList(ssh);
   const reload = await tryExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
   if (reload.code === 0) lists.__strix_lists_unloaded = false;
   return reload;
 }
 
 /** Ob HAProxy die Datei annimmt, die gerade gilt. */
-function checkProxy(ssh: Awaited<ReturnType<typeof getSSHConfig>>, file = HAPROXY_CFG): Promise<SSHExecResult> {
+async function checkProxy(ssh: Awaited<ReturnType<typeof getSSHConfig>>, file = HAPROXY_CFG): Promise<SSHExecResult> {
+  // Neben der neuen Datei hat `prepareConfig` die Liste schon geschrieben.
+  // Eine alte Liste nähme HAProxy klaglos: dann fehlte die Sperrliste, und niemand erführe es.
+  if (file === HAPROXY_CFG) {
+    const list = await alignClientCertList(ssh);
+    if (!list.ok) return { code: 1, stdout: '', stderr: list.detail };
+  }
   return tryExec(ssh, buildCommand(['haproxy', '-c', '-f', file]), CHECK_MS);
 }
 
@@ -925,6 +937,37 @@ export async function ensureFiles(
   return { ok: true, detail: '' };
 }
 
+/**
+ * Bei welchen Domains HAProxy nach einem Client-Zertifikat fragt (`client-cert.ts`). Hängt an den Zielen, an den
+ * Dateien im Ordner der Zertifikate und an den Sperrlisten, gilt also nur für den Moment.
+ */
+async function ensureClientCertList(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  text: string
+): Promise<{ ok: boolean; detail: string }> {
+  if (!usesClientCerts(text)) return { ok: true, detail: '' };
+  const [listing, authorities] = await Promise.all([probeListing(ssh), probeCas(ssh)]);
+  if (!listing || !authorities) return { ok: false, detail: 'Die Zertifikate für die Prüfung der Besucher ließen sich nicht lesen.' };
+  const files = listing
+    .map(({ file, pem }) => ({ path: `${HAPROXY_CERT_DIR}/${file}`, domains: describePem(file, pem).domains }))
+    .sort((a, b) => (a.path < b.path ? -1 : 1));
+  const crls = new Map(authorities.map((ca) => [ca.name, ca.crl?.file ?? null]));
+  const content = renderClientCertList(parseHaproxyConfig(text), files, (name) => ({ file: backendCaFile(name), crl: crls.get(name) ?? null }), certCovers);
+  return ensureFiles(ssh, CLIENT_CERT_DIR, [{ path: CLIENT_CERT_LIST, content }]);
+}
+
+/**
+ * Die Liste an die Datei angleichen, die gerade gilt. Vor jeder Prüfung und jedem Neuladen: ein erneuertes,
+ * hochgeladenes oder entferntes Zertifikat ändert sie auch, ohne dass jemand `haproxy.cfg` anfasst.
+ */
+async function alignClientCertList(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<{ ok: boolean; detail: string }> {
+  const current = await tryExec(ssh, `grep -qs ${shellEscape(CLIENT_CERT_LIST)} ${shellEscape(HAPROXY_CFG)} && cat ${shellEscape(HAPROXY_CFG)}`, SHORT_MS);
+  if (current.code !== 0) return { ok: true, detail: '' };
+  const list = await ensureClientCertList(ssh, current.stdout).catch((err: unknown) => ({ ok: false, detail: String(err) }));
+  if (!list.ok) console.error(`[haproxy] Liste der Client-Zertifikate: ${list.detail}`);
+  return list;
+}
+
 /** Was die Schutzregeln außer ihren Einstellungen brauchen, siehe `syncShield`. */
 async function shieldContext(): Promise<ShieldContext> {
   const settings = await getSettings();
@@ -1168,7 +1211,7 @@ function assertTlsSupported(probe: ProxyProbe, input: CreateServiceInput): void 
  */
 async function assertCasPresent(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
-  input: Pick<CreateServiceInput, 'backendTls' | 'routes'>
+  input: Pick<CreateServiceInput, 'backendTls' | 'routes' | 'clientCert'>
 ): Promise<void> {
   const wanted = usedBackendCas(input);
   if (wanted.length === 0) return;
@@ -1243,6 +1286,9 @@ export async function prepareConfig(
       if (!people.ok) return { ok: false, detail: people.detail };
     }
   }
+  text = syncEdge(text);
+  const clientCerts = await ensureClientCertList(ssh, text);
+  if (!clientCerts.ok) return { ok: false, detail: clientCerts.detail };
   await ensurePortalFiles(text);
   const countries = geoBlockCountries(text);
   if (countries.length > 0) {
@@ -1271,7 +1317,10 @@ async function stageAndCheck(
   } catch (err) {
     return { ok: false, detail: err instanceof Error ? err.message : String(err) };
   }
-  if (!prepared.ok) return prepared;
+  if (!prepared.ok) {
+    await alignClientCertList(ssh);
+    return prepared;
+  }
 
   // `tee` gibt den Inhalt auf stdout wieder aus; das wird verworfen. Eine
   // haproxy.cfg ist ein paar Kilobyte groß, der doppelte Weg fällt nicht ins
@@ -1281,6 +1330,8 @@ async function stageAndCheck(
     return { ok: false, detail: tail(write.stderr || write.stdout) };
   }
   const check = await checkProxy(ssh, STAGING_CFG);
+  // Abgelehnt: die Liste gehört wieder zu der Datei, die weiter gilt.
+  if (check.code !== 0) await alignClientCertList(ssh);
   const output = check.stderr || check.stdout;
   return { ok: check.code === 0, detail: tail(output), output, text: prepared.text };
 }
@@ -2158,6 +2209,12 @@ function assertSurfaceKept(refusal: string | Message | null): void {
   if (refusal) throw new ApiError(refusal, 409);
 }
 
+/** Wirft, wenn in dieser Datei ein anderes Ziel die Domain der Oberfläche durchreicht. */
+function assertSurfaceNotPassed(text: string, protection: SurfaceProtection): void {
+  const services = parseHaproxyConfig(text);
+  assertSurfaceKept(refuseSurfacePassthrough(surfaceTarget(services, protection), text, services.flatMap((service) => service.domains)));
+}
+
 /**
  * Gibt die Eingabe zurück, wie sie geschrieben wird: kam sie ohne ID, trägt
  * sie jetzt die vergebene (`assignServiceId`). Mit ihr startet der Aufrufer
@@ -2189,7 +2246,9 @@ export async function precheckCreate(
       : input;
   assertNotReserved(input.id);
   // Wirft als HaproxyConfigError bei doppelter ID oder belegter Domain.
-  assertNothingShadowed(probe.raw, addService(probe.raw, assigned), assigned.id);
+  const next = addService(probe.raw, assigned);
+  assertNothingShadowed(probe.raw, next, assigned.id);
+  syncEdge(next);
   if (input.id === '') reserveId(assigned.id);
   return assigned;
 }
@@ -2233,7 +2292,10 @@ export async function precheckUpdate(
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
   await assertCountriesKnown(input);
-  assertNothingShadowed(probe.raw, replaceService(probe.raw, oldId, input), input.id, oldId);
+  const next = replaceService(probe.raw, oldId, input);
+  assertNothingShadowed(probe.raw, next, input.id, oldId);
+  assertSurfaceNotPassed(next, protection);
+  syncEdge(next);
   return current;
 }
 
@@ -2541,6 +2603,78 @@ export async function removeUploadedCertificate(server: Server, file: string): P
 const CA_STAGING = '/etc/haproxy/strix-ca.pem.strix-new';
 const CA_PREVIOUS = '/etc/haproxy/strix-ca.pem.strix-previous';
 
+const CRL_STAGING = '/etc/haproxy/strix-ca.crl.strix-new';
+const CRL_PREVIOUS = '/etc/haproxy/strix-ca.crl.strix-previous';
+
+/** Die Sperrliste einer Stelle austauschen (`null`: entfernen). Zurück kommt der Rückweg. */
+async function swapCrl(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  name: string,
+  crl: string | null,
+  had: boolean
+): Promise<() => Promise<void>> {
+  const target = caCrlFile(name);
+  const restore = async () => {
+    await sshExec(ssh, had ? `cat ${shellEscape(CRL_PREVIOUS)} > ${shellEscape(target)}` : buildCommand(['rm', '-f', '--', target]), SHORT_MS).catch(() => null);
+  };
+  const failed = (res: SSHExecResult) => new ApiError(msg('Die Sperrliste ließ sich nicht einsetzen: {detail}', { detail: tail(res.stderr || res.stdout) }));
+  if (had) {
+    const keep = await tryExec(ssh, buildCommand(['cp', '-a', '--', target, CRL_PREVIOUS]), SHORT_MS);
+    if (keep.code !== 0) throw failed(keep);
+  }
+  if (crl === null) {
+    await sshExec(ssh, buildCommand(['rm', '-f', '--', target]), SHORT_MS);
+    return restore;
+  }
+  const write = await tryExec(ssh, withStdin(['sh', '-c', 'mkdir -p "$2" && umask 022 && cat > "$1"', 'sh', CRL_STAGING, BACKEND_CA_DIR], crl), SHORT_MS);
+  const install =
+    write.code === 0
+      ? await tryExec(ssh, `cat ${shellEscape(CRL_STAGING)} > ${shellEscape(target)} && chmod 644 ${shellEscape(target)}`, SHORT_MS)
+      : write;
+  await sshExec(ssh, buildCommand(['rm', '-f', '--', CRL_STAGING]), SHORT_MS).catch(() => null);
+  if (install.code !== 0) {
+    await restore();
+    throw failed(install);
+  }
+  return restore;
+}
+
+/** Der Inhalt einer Datei im Ordner der Zertifizierungsstellen. */
+async function readCaText(ssh: Awaited<ReturnType<typeof getSSHConfig>>, file: string): Promise<string> {
+  const res = await tryExec(ssh, buildCommand(['cat', file]), SHORT_MS);
+  if (res.code !== 0) throw new ApiError(msg('{file} ist nicht lesbar.', { file }));
+  return res.stdout;
+}
+
+/**
+ * Nur die Sperrliste einer hinterlegten Stelle ersetzen oder entfernen. Geprüft wird sie gegen die Zertifikate,
+ * die daliegen (`inspectCaCrl`).
+ */
+export async function saveCaCrl(
+  server: Server,
+  name: string,
+  crl: string | null
+): Promise<{ ca: BackendCa; reloaded: boolean; usedBy: string[] }> {
+  return withProxyLock(server.$id, async () => {
+    const ssh = await getSSHConfig(server);
+    const probe = await readableProbe(server);
+    const ca = (await probeCas(ssh))?.find((entry) => entry.name === name);
+    if (!ca) throw new ApiError(msg('Eine Zertifizierungsstelle mit dem Namen {name} ist nicht hinterlegt.', { name }), 404);
+    const checked = crl === null ? null : inspectCaCrl(crl, await readCaText(ssh, ca.file), Date.now());
+    if (checked && !checked.ok) throw new ApiError(checked.message);
+
+    const restore = await swapCrl(ssh, name, checked?.pem ?? null, ca.crl !== null);
+    const used = usesClientCerts(probe.raw) && caReferenced(name, probe.raw);
+    if (used) await checkAndReload(ssh, restore);
+    await sshExec(ssh, buildCommand(['rm', '-f', '--', CRL_PREVIOUS]), SHORT_MS).catch(() => null);
+    return {
+      ca: { ...ca, crl: checked ? { file: caCrlFile(name), info: checked.info } : null },
+      reloaded: used,
+      usedBy: probe.services.filter((service) => service.clientCert?.ca === name).map((service) => service.id),
+    };
+  });
+}
+
 async function probeCas(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<BackendCa[] | null> {
   const res = await sshExec(ssh, caListingCommand(BACKEND_CA_DIR), SHORT_MS).catch(() => null);
   return res && res.code === 0 ? listedCas(parsePemListing(res.stdout)) : null;
@@ -2585,6 +2719,18 @@ export async function uploadBackendCa(
       throw new ApiError(msg('Eine Zertifizierungsstelle mit dem Namen {name} ist nicht hinterlegt.', { name: upload.name }), 404);
     }
 
+    // Mit einer Sperrliste, die nicht zur neuen Stelle gehört, lehnte HAProxy jedes Client-Zertifikat ab.
+    const hadCrl = existing.find((ca) => ca.name === upload.name)?.crl ?? null;
+    if (hadCrl && upload.crl === undefined) {
+      const fits = inspectCaCrl(await readCaText(ssh, hadCrl.file), upload.pem, 0);
+      if (!fits.ok) {
+        throw new ApiError(
+          msg('Die hinterlegte Sperrliste gehört nicht zur neuen Zertifizierungsstelle. Fügen Sie die passende mit ein, oder entfernen Sie die alte zuerst.'),
+          409
+        );
+      }
+    }
+
     const target = upload.file;
     const write = await sshExec(
       ssh,
@@ -2608,7 +2754,9 @@ export async function uploadBackendCa(
         );
       }
     }
+    let restoreCrl = async () => {};
     const restore = async () => {
+      await restoreCrl();
       await sshExec(
         ssh,
         present ? `cat ${shellEscape(CA_PREVIOUS)} > ${shellEscape(target)}` : buildCommand(['rm', '-f', '--', target]),
@@ -2630,10 +2778,17 @@ export async function uploadBackendCa(
       );
     }
 
+    if (upload.crl !== undefined) {
+      restoreCrl = await swapCrl(ssh, upload.name, upload.crl, hadCrl !== null).catch(async (err: unknown) => {
+        await restore();
+        throw err;
+      });
+    }
+
     const referenced = caReferenced(upload.name, probe.raw);
     // Scheitert es, bleibt die Sicherung liegen: sie ist dann der einzige Rückweg von Hand.
     if (referenced) await checkAndReload(ssh, restore);
-    await sshExec(ssh, buildCommand(['rm', '-f', '--', CA_PREVIOUS]), SHORT_MS).catch(() => null);
+    await sshExec(ssh, buildCommand(['rm', '-f', '--', CA_PREVIOUS, CRL_PREVIOUS]), SHORT_MS).catch(() => null);
     return { reloaded: referenced, usedBy: caUsers(upload.name, probe.services).map((service) => service.id) };
   });
 }
@@ -2670,7 +2825,7 @@ export async function removeBackendCa(server: Server, name: string): Promise<Bac
       );
     }
 
-    const remove = await sshExec(ssh, buildCommand(['rm', '-f', '--', ca.file]), SHORT_MS);
+    const remove = await sshExec(ssh, buildCommand(['rm', '-f', '--', ca.file, ...(ca.crl ? [ca.crl.file] : [])]), SHORT_MS);
     if (remove.code !== 0) {
       throw new ApiError(
         msg('Die Zertifizierungsstelle ließ sich nicht entfernen: {detail}', { detail: tail(remove.stderr || remove.stdout) })
@@ -2811,12 +2966,15 @@ export async function createStream(
     // einmal, denn die Antwort darf nicht aus der Momentaufnahme der
     // Vorabprüfung kommen.
     const nextConfig = inRealPorts(probe.raw, (text) => addStream(text, input));
-    await assertPortFree(ssh, probe.raw, input.port, server.name);
-    await steps.push({
-      label: `Port ${input.port} ist frei`,
-      ok: true,
-      detail: msgid('Weder in der Konfiguration noch auf diesem Server hält ihn jemand.'),
-    });
+    // Port 443 hält HAProxy selbst, für alle Domains zusammen.
+    if (!input.domains?.length) {
+      await assertPortFree(ssh, probe.raw, input.port, server.name);
+      await steps.push({
+        label: `Port ${input.port} ist frei`,
+        ok: true,
+        detail: msgid('Weder in der Konfiguration noch auf diesem Server hält ihn jemand.'),
+      });
+    }
 
     return writeStreamConfig(nextConfig, probe.digest, ssh, steps);
   }).finally(() => reservedIds.delete(input.id));
@@ -2913,15 +3071,17 @@ export async function precheckStreamCreate(
   }
   const assigned =
     input.id === ''
-      ? { ...input, id: assignStreamId(probe.raw, input.port, currentlyReserved()) }
+      ? { ...input, id: assignStreamId(probe.raw, input.port, currentlyReserved(), input.domains) }
       : input;
   assertNotReserved(input.id);
   await assertCountriesKnown(input);
   // Wirft als HaproxyConfigError bei belegtem Namen oder belegtem Port.
-  addStream(fromTrialPorts(probe.raw), assigned);
+  const next = addStream(fromTrialPorts(probe.raw), assigned);
+  if (protection) assertSurfaceNotPassed(next, protection);
+  syncEdge(next);
   if (input.id === '') reserveId(assigned.id);
   try {
-    await assertPortFree(await getSSHConfig(server), probe.raw, input.port, server.name);
+    if (!input.domains?.length) await assertPortFree(await getSSHConfig(server), probe.raw, input.port, server.name);
   } catch (err) {
     if (input.id === '') reservedIds.delete(assigned.id);
     throw err;
@@ -2950,7 +3110,9 @@ export async function precheckStreamUpdate(
   if (!current.editable) throw new ApiError(streamNotEditable(current));
   await assertCountriesKnown(input);
 
-  replaceStream(fromTrialPorts(probe.raw), oldId, input);
+  const next = replaceStream(fromTrialPorts(probe.raw), oldId, input);
+  if (protection) assertSurfaceNotPassed(next, protection);
+  syncEdge(next);
   if (input.port !== current.port) {
     await assertPortFree(await getSSHConfig(server), probe.raw, input.port, server.name);
   }
@@ -3037,7 +3199,7 @@ export async function precheckSettings(
   const probe = await readableProbe(server);
   // Wirft als HaproxyConfigError bei fehlendem Marker oder einem von Hand
   // geänderten Block, bevor irgendetwas geschrieben wird.
-  applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() });
+  syncEdge(applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() }), input.proxyProtocolFrom);
   await assertCountriesKnown(input.protection ?? {});
 }
 
@@ -3065,7 +3227,7 @@ export async function updateGlobalSettings(
       input = resolved;
     }
 
-    const nextConfig = applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() });
+    const nextConfig = syncEdge(applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() }), input.proxyProtocolFrom);
     if (nextConfig === probe.raw) {
       await steps.push({
         label: msgid('Keine Änderung'),
@@ -3530,6 +3692,7 @@ async function assertRestorable(
 ): Promise<void> {
   const next = parseHaproxyConfig(text);
   assertSurfaceKept(refuseSurfaceLoss(probe.services, next, protection));
+  assertSurfaceNotPassed(text, protection);
 
   const files = referencedFiles(text);
   if (files.length > 0) {

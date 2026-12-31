@@ -49,7 +49,7 @@ import { readCustomInput, sameCustomLines, type CustomLines } from './custom-lin
 import { parseSteps, startHaproxyRun, stepsAsLog, type HaproxyActor } from './runner';
 import { geoipTable } from '../geoip/store';
 import { lookupCountry } from '../geoip/format';
-import { lockoutReason, type Caller } from './protection-guard';
+import { lockoutReason, proxyProtocolWarning, type Caller } from './protection-guard';
 import {
   HaproxyConfigError,
   readGlobalSettingsPatch,
@@ -532,6 +532,8 @@ export async function createStreamRun(
     action: 'stream-create',
     serviceId: input.id,
     streamInput: input,
+    // Nur eine durchgereichte Domain hat einen Namen im DNS.
+    ...(input.domains?.length ? { dns: await readDnsOrders(body.dnsDomains, input.domains) } : {}),
     actor,
   });
   return { runId: run.$id, serverId: server.$id, streamId: input.id };
@@ -730,6 +732,7 @@ export async function getProxySettings(serverId?: string | null) {
     formerExempt: settings.formerExempt,
     protection: settings.protection,
     shield: settings.shield,
+    proxyProtocolFrom: settings.proxyProtocolFrom,
     editable: settingsEditable(settings),
     dnsHooks,
   };
@@ -767,6 +770,11 @@ export async function patchProxySettings(
   const caller = input.protection && (await callerOf(actor));
   const lockout = input.protection && caller ? lockoutReason(input.protection, caller) : null;
   if (lockout) throw new ApiError(lockout, 409);
+
+  if (input.proxyProtocolFrom && body.confirmProxyProtocol !== true) {
+    const warning = proxyProtocolWarning(settings.proxyProtocolFrom ?? [], input.proxyProtocolFrom, actor.ip ?? null);
+    if (warning) throw new ApiError(warning, 409);
+  }
 
   await asConflict(() => precheckSettings(server, input));
 

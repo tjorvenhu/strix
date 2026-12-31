@@ -206,6 +206,9 @@ export function adaptHostConfig(original: string, context: HostContext): HostRes
     if (/^(?:unix@|abns@|\/)/.test(address)) {
       note(index, msg('HAProxy lauscht hier auf einem Socket. Auf dem Server ist er danach nicht mehr da.'));
     }
+    if (/\saccept-proxy(?:\s|$)/.test(line)) {
+      note(index, msg('Dieser Port verlangt von jeder Verbindung das PROXY-Protokoll. Wer nicht über den Load Balancer kommt, erreicht ihn nicht.'));
+    }
     if (paths.length === 0) return raw;
     const dirs = paths.filter((path) => path.startsWith('/') && context.has(path.replace(/\/+$/, '')) === 'dir');
     if (paths.length === 1 && dirs.length === 1 && dirs[0].replace(/\/+$/, '') !== HAPROXY_CERT_DIR) {

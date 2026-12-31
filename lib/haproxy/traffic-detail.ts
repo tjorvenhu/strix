@@ -47,6 +47,7 @@ export interface TrafficDetail {
 const OWN_TARGETS: Record<string, string> = {
   public_https: msgid('Von HAProxy beantwortet'),
   public_http: msgid('Von HAProxy beantwortet'),
+  strix_sni: msgid('Von HAProxy beantwortet'),
   default_404: msgid('Unbekannte Domain'),
   strix_login: msgid('Anmeldung vor Websites'),
 };

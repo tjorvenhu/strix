@@ -155,12 +155,34 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
     return date;
   }
 
+  /** Bis wann die Sperrliste gilt, unter dem Ablauf der Stelle: sie läuft fast immer früher ab. */
+  function crlLine(ca: CaRow): ReactNode {
+    if (!ca.crl) return null;
+    if (!ca.crl.info) return <div className="form-hint">{t('Sperrliste nicht lesbar')}</div>;
+    const { nextUpdate, revoked } = ca.crl.info;
+    const count = plural(revoked, { one: '1 Zertifikat gesperrt', other: '{count} Zertifikate gesperrt' });
+    if (!nextUpdate) return <div className="form-hint">{t('Sperrliste ohne Ablauf, {count}', { count })}</div>;
+    const date = formatDate(locale, nextUpdate);
+    if (ca.crlEnding) {
+      return (
+        <div>
+          <span className={ca.crlDaysLeft !== null && ca.crlDaysLeft < 0 ? 'badge-status badge-danger' : 'badge-status badge-warning'} data-tooltip={count}>
+            <span className="dot" />
+            {t(ca.crlDaysLeft !== null && ca.crlDaysLeft < 0 ? 'Sperrliste abgelaufen am {date}' : 'Sperrliste läuft am {date} ab', { date })}
+          </span>
+        </div>
+      );
+    }
+    return <div className="form-hint">{t('Sperrliste bis {date}, {count}', { date, count })}</div>;
+  }
+
   const usersCell = (ca: CaRow): ReactNode =>
     ca.usedBy.length > 0 ? (
       ca.usedBy.map((user, index) => (
         // Das Komma hängt am Namen davor: so beginnt nach einem Umbruch keine Zeile mit ihm.
         <span key={user.id}>
           {user.slug ? <Link href={targetHref(user.id)}>{nameOf(user.id)}</Link> : nameOf(user.id)}
+          {user.checks.includes('visitors') && <span style={{ color: 'var(--text-secondary)' }}> {t('(Besucher)')}</span>}
           {index < ca.usedBy.length - 1 && ', '}
         </span>
       ))
@@ -192,7 +214,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
             {t('Zertifizierungsstellen')}
             <InfoHint
               text={t(
-                'Für Ziele, die HTTPS sprechen und deren Zertifikat aus einer eigenen CA kommt. Hinterlegen Sie hier das Zertifikat der CA und wählen Sie sie am Ziel unter „HTTPS, Zertifikat prüfen“ aus. HAProxy nimmt das Zertifikat des Ziels dann nur an, wenn diese Stelle es ausgestellt hat und es für die aufgerufene Domain gilt oder für den Namen, der am Ziel unter „Name im Zertifikat“ steht.'
+                'Eine eigene Zertifizierungsstelle bestätigt die Zertifikate von Zielen oder die von Besuchern. Für Ziele: am Ziel unter „HTTPS, Zertifikat prüfen“ auswählen. HAProxy nimmt dessen Zertifikat dann nur an, wenn diese Stelle es ausgestellt hat und es für die aufgerufene Domain gilt oder für den Namen unter „Name im Zertifikat“. Für Besucher: am Ziel unter „Erweitert“, „Client-Zertifikate“.'
               )}
             />
             <span className="section-count">
@@ -217,7 +239,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
           <div className="empty-state">
             <BadgeCheck size={40} />
             <h3>{t('Keine Zertifizierungsstelle hinterlegt')}</h3>
-            <p>{t('Gebraucht wird sie für Ziele, deren Zertifikat aus einer eigenen CA kommt.')}</p>
+            <p>{t('Gebraucht wird sie für Ziele mit einem Zertifikat aus einer eigenen CA und für Client-Zertifikate.')}</p>
           </div>
         ) : (
           <div className="table-wrap">
@@ -257,7 +279,10 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
                             </div>
                           ))}
                     </td>
-                    <td data-label={t('Gültig bis')}>{expiryCell(ca, warnDays)}</td>
+                    <td data-label={t('Gültig bis')}>
+                      {expiryCell(ca, warnDays)}
+                      {crlLine(ca)}
+                    </td>
                     <td data-label={t('Benutzt von')}>{usersCell(ca)}</td>
                     <td data-label="actions">
                       <div className="strix-form-actions" style={{ flexWrap: 'nowrap' }}>
@@ -296,7 +321,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
 
       {editing && (
         <CertificateAuthorityDialog
-          replace={editing.replace ? { name: editing.replace.name, usedBy: editing.replace.usedBy.map((user) => user.id) } : null}
+          replace={editing.replace ? { name: editing.replace.name, usedBy: editing.replace.usedBy.filter((user) => user.checks.includes('target')).map((user) => user.id), crl: editing.replace.crl !== null } : null}
           onSave={save}
           onError={(message) =>
             notify({

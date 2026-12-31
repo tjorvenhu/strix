@@ -21,13 +21,16 @@ import { useT } from '@/lib/i18n/react';
 
 export interface AuthorityBody {
   name: string;
-  certificate: string;
+  /** Fehlt beim Ersetzen: es geht nur um die Sperrliste. */
+  certificate?: string;
+  /** Leer: die Sperrliste entfernen. Fehlt es, bleibt sie, wie sie ist. */
+  crl?: string;
   replace: boolean;
 }
 
 interface Props {
   /** Die Stelle, deren Datei ausgetauscht wird. `null`: eine neue. */
-  replace: { name: string; usedBy: string[] } | null;
+  replace: { name: string; usedBy: string[]; crl: boolean } | null;
   onSave: (body: AuthorityBody) => Promise<void>;
   onError: (message: string) => void;
   onClose: () => void;
@@ -35,11 +38,25 @@ interface Props {
 
 /** Größer ist kein Bündel mehr, das prüft auch der Server (`MAX_CA_INPUT`). */
 const MAX_FILE = 300_000;
+const MAX_CRL_FILE = 1_000_000;
+
+/** Zertifizierungsstellen liefern Sperrlisten oft binär aus (DER). Der Server nimmt sie dann als Base64. */
+async function readCrl(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const text = new TextDecoder().decode(bytes);
+  if (text.includes('-----BEGIN')) return text;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary);
+}
 
 export default function CertificateAuthorityDialog({ replace, onSave, onError, onClose }: Props) {
   const { t } = useT();
   const [name, setName] = useState(replace?.name ?? '');
   const [certificate, setCertificate] = useState('');
+  const [crl, setCrl] = useState('');
+  const [dropCrl, setDropCrl] = useState(false);
+  const [crlOpen, setCrlOpen] = useState(replace?.crl ?? false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -68,14 +85,15 @@ export default function CertificateAuthorityDialog({ replace, onSave, onError, o
       setError(t('Bitte geben Sie der Zertifizierungsstelle einen Namen.'));
       return;
     }
-    if (!certificate.trim()) {
+    const listed = dropCrl ? { crl: '' } : crl.trim() ? { crl: crl.trim() } : {};
+    if (!certificate.trim() && (!replace || Object.keys(listed).length === 0)) {
       setError(t('Bitte fügen Sie das Zertifikat der Zertifizierungsstelle ein.'));
       return;
     }
     setError('');
     setSaving(true);
     try {
-      await onSave({ name: name.trim().toLowerCase(), certificate, replace: replace !== null });
+      await onSave({ name: name.trim().toLowerCase(), ...(certificate.trim() ? { certificate } : {}), ...listed, replace: replace !== null });
     } catch (err: unknown) {
       onError(errorText(err, t('Die Zertifizierungsstelle ließ sich nicht hinterlegen.')));
       setSaving(false);
@@ -140,6 +158,67 @@ export default function CertificateAuthorityDialog({ replace, onSave, onError, o
         onFile={readFile}
         disabled={saving}
       />
+
+      {replace && <span className="form-hint">{t('Leer lassen, wenn nur die Sperrliste neu ist.')}</span>}
+
+      <div className="form-subsection">
+        <div className="form-subsection-head">
+          <div>
+            <div className="form-label-row">
+              <div className="form-section-title">{t('Sperrliste')}</div>
+              <InfoHint
+                text={t(
+                  'Welche Client-Zertifikate dieser Stelle nicht mehr gelten, obwohl sie noch nicht abgelaufen sind. Nur für Ziele, die Zertifikate von Besuchern verlangen. Eine Sperrliste gilt oft nur Tage: danach lehnt HAProxy jedes Zertifikat ab, bis die neue da ist. Strix erinnert vorher. Zwischenstellen brauchen ihre eigene, alle Listen kommen hintereinander in das Feld.'
+                )}
+              />
+            </div>
+            <div className="form-section-sub">{t(crlOpen ? 'Muss vor ihrem Ablauf ersetzt werden.' : 'Freiwillig, für zurückgezogene Client-Zertifikate.')}</div>
+          </div>
+          {!replace?.crl && (
+            <label className="toggle-switch">
+              <input
+                type="checkbox"
+                checked={crlOpen}
+                onChange={(event) => {
+                  setCrlOpen(event.target.checked);
+                  if (!event.target.checked) setCrl('');
+                }}
+                disabled={saving}
+                aria-label={t('Sperrliste')}
+              />
+              <span className="toggle-slider" />
+            </label>
+          )}
+        </div>
+        {crlOpen && !dropCrl && (
+          <PemField
+            id="authority-crl"
+            label={t(replace?.crl ? 'Neue Sperrliste (PEM)' : 'Sperrliste (PEM)')}
+            hint={t('Als Text einfügen oder die Datei der Zertifizierungsstelle laden, .crl oder .pem.')}
+            rows={5}
+            kind="X509 CRL"
+            accept=".crl,.pem,.txt"
+            value={crl}
+            onChange={setCrl}
+            onFile={async (file) => {
+              if (file.size > MAX_CRL_FILE) return setError(t('Die Sperrliste ist größer als 1 MB.'));
+              setError('');
+              setCrl(await readCrl(file));
+            }}
+            disabled={saving}
+          />
+        )}
+        {replace?.crl && (
+          <label className="form-list-row">
+            <span className="toggle-switch">
+              <input type="checkbox" checked={dropCrl} onChange={(event) => setDropCrl(event.target.checked)} disabled={saving} />
+              <span className="toggle-slider" />
+            </span>
+            <span>{t('Sperrliste entfernen')}</span>
+          </label>
+        )}
+        {dropCrl && <div className="alert alert-warning">{t('Zurückgezogene Zertifikate gelten danach wieder, bis sie ablaufen.')}</div>}
+      </div>
 
       {error && <div className="alert alert-danger">{error}</div>}
     </FormDialog>

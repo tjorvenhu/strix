@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Globe, Scale, CornerUpRight, Cable } from 'lucide-react';
+import { X, Globe, Scale, CornerUpRight, Cable, LockKeyhole } from 'lucide-react';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { Overlay } from '@/ui/tool/Overlay';
@@ -34,13 +34,13 @@ import { Overlay } from '@/ui/tool/Overlay';
  * Öffnen als Reverse-Proxy vor, ohne dass irgendwo ein Feld umgestellt wurde.
  */
 
-/** Die drei Arten, die auf einen Dienst hinauslaufen, plus die TCP-Weiterleitung,
- *  die ein eigener Abschnitt in der Konfiguration ist. */
-export type TargetKind = 'proxy' | 'balance' | 'redirect' | 'stream';
+/** Die drei Arten, die auf einen Dienst hinauslaufen, plus die beiden, die HAProxy nur weiterreicht: ein eigener
+ *  Port oder TLS einer Domain. */
+export type TargetKind = 'proxy' | 'balance' | 'redirect' | 'stream' | 'passthrough';
 
 /** In dieser Reihenfolge stehen sie überall: in der Auswahl beim Anlegen und im
  *  Filter über der Liste. */
-export const TARGET_KINDS: TargetKind[] = ['proxy', 'balance', 'redirect', 'stream'];
+export const TARGET_KINDS: TargetKind[] = ['proxy', 'balance', 'redirect', 'stream', 'passthrough'];
 
 /**
  * Die Wörter, an einer Stelle.
@@ -55,6 +55,7 @@ export const TARGET_KIND_LABELS: Record<TargetKind, string> = {
   balance: msgid('Lastverteilung'),
   redirect: msgid('HTTP-Weiterleitung'),
   stream: msgid('TCP-Weiterleitung'),
+  passthrough: msgid('TLS durchreichen'),
 };
 
 const KINDS: {
@@ -81,6 +82,11 @@ const KINDS: {
     kind: 'stream',
     icon: <Cable size={18} />,
     sub: msgid('Ein Port ohne Domain, etwa für Datenbank, SSH oder E-Mail.'),
+  },
+  {
+    kind: 'passthrough',
+    icon: <LockKeyhole size={18} />,
+    sub: msgid('Eine Domain, deren Zertifikat beim Ziel liegt. Selten nötig.'),
   },
 ];
 

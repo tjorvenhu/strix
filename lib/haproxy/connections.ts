@@ -13,6 +13,8 @@
  * Rein, damit es einen Test gibt. Gelesen wird in `connections-read.ts`.
  */
 
+import { HTTPS_RELAY } from './passthrough';
+
 export interface ActiveStream {
   /** Womit `shutdown session` sie meint. */
   session: string;
@@ -86,6 +88,8 @@ export function parseSessions(text: string): ActiveStream[] {
     // Der eigene Aufruf am Socket steht als `src=unix:3 fe=GLOBAL` mit in der Liste.
     if (!source || source.address === 'unix' || field('fe') === 'GLOBAL') continue;
     const backend = field('be');
+    // Dieselbe Verbindung steht mit derselben Adresse noch einmal da, an `public_https`.
+    if (backend === HTTPS_RELAY) continue;
     streams.push({
       session: line.slice(0, line.indexOf(':')).trim(),
       peer: `${source.address}:${source.port}`,

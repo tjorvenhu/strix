@@ -263,3 +263,25 @@ describe('hasMeasurement', () => {
     expect(hasMeasurement(some)).toBe(true);
   });
 });
+
+describe('mit durchgereichtem TLS', () => {
+  const rows = parseStatRows(
+    [
+      COLUMNS,
+      row({ pxname: 'strix_sni', svname: 'FRONTEND', stot: 130, bin: 1300 }),
+      row({ pxname: 'strix_https', svname: 'https', stot: 100 }),
+      row({ pxname: 'strix_https', svname: 'BACKEND', stot: 100, bin: 1000 }),
+      row({ pxname: 'public_https', svname: 'FRONTEND', stot: 100, bin: 1000, req_tot: 400 }),
+      row({ pxname: 'tls_mail', svname: 'server1', stot: 30, status: 'UP' }),
+      row({ pxname: 'tls_mail', svname: 'BACKEND', stot: 30, bin: 300, mode: 'tcp' }),
+    ]
+      .map((line, index) => (index === 0 ? `${line}mode,` : `${line}${line.startsWith('tls_mail,BACKEND') ? 'tcp' : 'http'}`))
+      .join('\n')
+  );
+
+  it('zählt jede Verbindung einmal', () => {
+    expect(rows.map((entry) => `${entry.scope}/${entry.kind}`)).toEqual(['public_https/frontend', 'tls_mail/backend', 'tls_mail/frontend']);
+    const total = rows.filter((entry) => entry.kind === 'frontend').reduce((sum, entry) => sum + (entry.bytesIn ?? 0), 0);
+    expect(total).toBe(1300);
+  });
+});

@@ -11,7 +11,7 @@ import { syncPortal } from '../portal/sync';
 import { clean } from './blocks';
 import { addService, assignServiceId, replaceService, type CreateServiceInput } from './config';
 import { maskSecrets } from './config-secrets';
-import { customBegin, customProblems, customWarnings, hasCustomLines, isCustomEnd, type CustomArea } from './custom-lines';
+import { customBegin, customProblems, customTarget, customWarnings, hasCustomLines, isCustomEnd, type CustomArea } from './custom-lines';
 import { diffLines, type LineDiff } from './line-diff';
 import { checkCandidate } from './provision';
 
@@ -91,7 +91,7 @@ export async function previewService(id: string | null, input: CreateServiceInpu
   return {
     problems,
     other: fatal ? (other ?? (problems.length === 0 ? candidate.output.trim().slice(-600) : null)) : null,
-    warnings: customWarnings(custom!, { locked: input.lockedDomains.length > 0, deniedPaths: input.deniedPaths ?? [] }),
+    warnings: customWarnings(custom!, customTarget(input)),
     diff: fatal ? null : { ...diff, hunks: diff.hunks.map((hunk) => hunk.map((line) => ({ ...line, text: maskSecrets(line.text) }))) },
   };
 }

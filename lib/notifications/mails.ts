@@ -176,6 +176,9 @@ function authoritySubject(authorities: ExpiringAuthority[], w: Writer): string {
   if (authorities.length === 1) {
     const [ca] = authorities;
     const name = ca.name;
+    if (ca.crl) {
+      return ca.daysLeft < 0 ? w.t('Sperrliste von {name} ist abgelaufen', { name }) : w.t('Sperrliste von {name} läuft am {date} ab', { name, date: w.day(ca.expiresAt) });
+    }
     if (ca.daysLeft < 0) return w.t('Zertifizierungsstelle {name} ist abgelaufen', { name });
     if (ca.daysLeft === 0) return w.t('Zertifizierungsstelle {name} läuft in weniger als 24 Stunden ab', { name });
     return w.plural(
@@ -281,6 +284,28 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
     case 'backend_ca_expiring': {
       const authorities = [...event.authorities].sort((a, b) => a.daysLeft - b.daysLeft);
       const subject = authoritySubject(authorities, w);
+      const lists = authorities.filter((ca) => ca.crl);
+      const action = { label: t('Zertifizierungsstellen ansehen'), path: '/reverse-proxy/zertifikate?bereich=zertifizierungsstellen' };
+      const whatToDoWithLists = mailText(
+        t(
+          'Was zu tun ist: holen Sie die neue Sperrliste der Zertifizierungsstelle und ersetzen Sie die alte unter Zertifikate, Reiter Zertifizierungsstellen. Nach ihrem Ablauf lehnt HAProxy jedes Client-Zertifikat dieser Stelle ab, auch gültige.'
+        )
+      );
+      if (lists.length === authorities.length) {
+        return {
+          subject,
+          eyebrow: t('Zertifikate'),
+          heading: subject,
+          body:
+            mailText(t('Auf {node} prüft HAProxy die Zertifikate von Besuchern gegen eine Sperrliste, die bald oder schon nicht mehr gilt.', { node })) +
+            mailFacts(
+              authorities.map((ca) => ({ label: ca.name, value: `${certificateState(ca, w)}, ${t('benutzt von {list}', { list: ca.usedBy.join(', ') })}` })),
+              { stacked: true }
+            ) +
+            whatToDoWithLists,
+          action,
+        };
+      }
       return {
         subject,
         eyebrow: t('Zertifikate'),
@@ -294,17 +319,18 @@ function draft(event: NotificationEvent, ctx: NotificationMailContext, w: Writer
           ) +
           mailFacts(
             authorities.map((ca) => ({
-              label: ca.name,
+              label: ca.crl ? t('Sperrliste von {name}', { name: ca.name }) : ca.name,
               value: `${certificateState(ca, w)}, ${t('benutzt von {list}', { list: ca.usedBy.join(', ') })}`,
             })),
             { stacked: true }
           ) +
+          (lists.length > 0 ? whatToDoWithLists : '') +
           mailText(
             t(
               'Was zu tun ist: eine hinterlegte Zertifizierungsstelle erneuert niemand von selbst. Holen Sie das neue Zertifikat der CA und ersetzen Sie die Datei unter Zertifikate, Reiter Zertifizierungsstellen. Nach dem Ablauf lehnt HAProxy die Ziele ab, die dagegen prüfen, und Besucher bekommen dort einen Fehler 503.'
             )
           ),
-        action: { label: t('Zertifizierungsstellen ansehen'), path: '/reverse-proxy/zertifikate?bereich=zertifizierungsstellen' },
+        action,
       };
     }
 

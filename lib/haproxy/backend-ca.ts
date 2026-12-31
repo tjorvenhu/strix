@@ -11,6 +11,9 @@
  * aus (`backendTls: 'ca:<name>'`, `config.ts`). Geschrieben wird
  * `ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`.
  *
+ * Dieselbe Datei sagt auf Wunsch, wessen Client-Zertifikate ein Ziel annimmt (`client-cert.ts`). Dafür kann
+ * neben ihr eine Sperrliste liegen, `<name>.crl` (`crl.ts`).
+ *
  * ── Die Platte ist die Wahrheit ──
  *
  * Wie bei den hochgeladenen Zertifikaten (`cert-upload.ts`) steht keine
@@ -39,7 +42,9 @@ import { X509Certificate } from 'node:crypto';
 import { msg, type Message } from '../i18n/translate';
 import { shellEscape } from '../shell';
 import { LISTING_MARK } from './cert-upload';
-import { backendCaFile, isValidCaName, usedBackendCas, type HaproxyService } from './config';
+import { clientCertAuthorities } from './client-cert';
+import { BACKEND_CA_DIR, backendCaFile, isValidCaName, usedBackendCas, type HaproxyService } from './config';
+import { describeCrl, inspectCrl, type CrlInfo } from './crl';
 
 /** Ein Bündel aus Root und Zwischenstellen ist ein paar KB. Mehr ist die Sammlung eines ganzen Systems. */
 const MAX_CA_INPUT = 300_000;
@@ -80,7 +85,15 @@ export interface BackendCa {
   certificates: CaCertificate[];
   /** Der früheste Ablauf unter den Zertifikaten. `null`: nicht lesbar. */
   notAfter: string | null;
+  /** Die Sperrliste daneben. `info` ist `null`, wenn sie sich nicht lesen lässt. */
+  crl: { file: string; info: CrlInfo | null } | null;
 }
+
+/** Mehr als zwanzigtausend gesperrte Zertifikate. */
+export const MAX_CRL_INPUT = 1_500_000;
+
+/** Die Sperrliste einer Zertifizierungsstelle, wie HAProxy sie in `crl-file` liest. */
+export const caCrlFile = (name: string): string => `${BACKEND_CA_DIR}/${name}.crl`;
 
 export interface CaUploadInput {
   name: string;
@@ -97,6 +110,8 @@ export interface InspectedCa {
   pem: string;
   /** Was der Benutzer wissen muss, ohne dass es das Hinterlegen verhindert. */
   warnings: Message[];
+  /** Die Sperrliste dazu, geprüft. `null`: entfernen. Fehlt es, bleibt, was daliegt. */
+  crl?: string | null;
 }
 
 export type CaCheck = { ok: true; value: InspectedCa } | { ok: false; message: Message };
@@ -273,15 +288,15 @@ export function inspectCaUpload(input: CaUploadInput, now: number): CaCheck {
 /* ── Auf der Platte ── */
 
 /**
- * Jede PEM-Datei des Ordners ganz, je mit `==> <name>` davor (`parsePemListing`). Ganz, weil eine
+ * Jede PEM-Datei des Ordners ganz und jede Sperrliste, je mit `==> <name>` davor (`parsePemListing`). Ganz, weil eine
  * Datei mehrere Zertifikate tragen kann und keines davon ein Geheimnis ist.
  * Begrenzt, damit eine fremde, große Datei die Antwort nicht füllt.
  */
 export function caListingCommand(dir: string): string {
   const quoted = shellEscape(dir);
   return (
-    `for f in ${quoted}/*.pem; do [ -f "$f" ] || continue; printf '${LISTING_MARK}%s\\n' "\${f##*/}"; ` +
-    `head -c ${MAX_CA_INPUT} "$f"; printf '\\n'; done`
+    `for f in ${quoted}/*.pem ${quoted}/*.crl; do [ -f "$f" ] || continue; printf '${LISTING_MARK}%s\\n' "\${f##*/}"; ` +
+    `head -c ${MAX_CRL_INPUT} "$f"; printf '\\n'; done`
   );
 }
 
@@ -293,6 +308,7 @@ export function caListingCommand(dir: string): string {
  */
 export function listedCas(listing: { file: string; pem: string }[]): BackendCa[] {
   const out: BackendCa[] = [];
+  const crls = new Map(listing.filter(({ file }) => file.endsWith('.crl')).map(({ file, pem }) => [file.slice(0, -'.crl'.length), pem]));
   for (const entry of listing) {
     if (!entry.file.endsWith('.pem')) continue;
     const name = entry.file.slice(0, -'.pem'.length);
@@ -303,12 +319,29 @@ export function listedCas(listing: { file: string; pem: string }[]): BackendCa[]
     } catch {
       certificates = [];
     }
-    out.push({ name, file: backendCaFile(name), certificates, notAfter: earliest(certificates) });
+    const crl = crls.get(name);
+    out.push({
+      name,
+      file: backendCaFile(name),
+      certificates,
+      notAfter: earliest(certificates),
+      crl: crl === undefined ? null : { file: caCrlFile(name), info: describeCrl(crl) },
+    });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Die Ziele, die gegen diese Zertifizierungsstelle prüfen, im Backend oder in einer Pfad-Regel. */
+/**
+ * Eine Sperrliste gegen die Zertifikate einer Stelle prüfen. `pem` ist der Inhalt ihrer Datei.
+ */
+export function inspectCaCrl(crl: string, pem: string, now: number): ReturnType<typeof inspectCrl> {
+  if (crl.length > MAX_CRL_INPUT) return { ok: false, message: msg('Die Sperrliste ist größer als 1,5 MB.') };
+  const certs = (pem.match(CERT_BLOCK) ?? []).map((block) => new X509Certificate(block));
+  const authorities = certs.map((cert) => ({ cert, ...describe(cert) })).filter(({ ca }) => ca);
+  return inspectCrl(crl, authorities, now);
+}
+
+/** Die Ziele, die gegen diese Zertifizierungsstelle prüfen: das Zertifikat ihres Backends, einer Pfad-Regel oder ihrer Besucher. */
 export function caUsers(name: string, services: HaproxyService[]): HaproxyService[] {
   return services.filter((service) => usedBackendCas(service).includes(name));
 }
@@ -320,6 +353,8 @@ export function caUsers(name: string, services: HaproxyService[]): HaproxyServic
  * Konfiguration nicht mehr.
  */
 export function caReferenced(name: string, config: string): boolean {
+  // Bei Client-Zertifikaten steht nur der Name da, die Datei nennt die abgeleitete Liste (`client-cert.ts`).
+  if (clientCertAuthorities(config).includes(name)) return true;
   const file = backendCaFile(name);
   return config.split('\n').some((line) => {
     const text = line.trim();

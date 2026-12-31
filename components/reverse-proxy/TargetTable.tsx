@@ -92,7 +92,7 @@ export default function TargetTable({
         .map((badge) => ({ ...badge, label: t(badge.label), tooltip: t(badge.tooltip) })),
       ...(service ? protectionBadges(service, proxy, translator) : []),
       ...(stream ? streamAccessBadges(stream, translator) : []),
-      ...(service ? extraBadges(service, proxy, readOnlyHint(service, t), t).filter((badge) => badge.key === 'shadowed' || badge.key === 'readonly') : []),
+      ...(service ? extraBadges(service, proxy, readOnlyHint(service, t), t).filter((badge) => badge.key === 'shadowed' || badge.key === 'readonly' || badge.key === 'client-cert') : []),
     ];
     return (
       <tr key={row.id} className={actions.fresh.has(row.id) ? 'is-fresh-row' : undefined}>
@@ -112,7 +112,7 @@ export default function TargetTable({
                   +{row.otherNames.length}
                 </span>
               )}
-              {stream?.name && stream.port !== null && (
+              {stream?.name && stream.port !== null && stream.domains.length === 0 && (
                 <span className="badge-status badge-neutral">{t('Port {port}', { port: stream.port })}</span>
               )}
               {run ? (

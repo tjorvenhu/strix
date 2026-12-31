@@ -90,6 +90,8 @@ const WITHOUT_TARGET = {
   rewrite: null,
   backendTls: 'off',
   backendVerifyHost: null,
+  sendProxy: null,
+  clientCert: null,
 };
 
 /**
@@ -118,6 +120,7 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     check: route.check,
     backendTls: route.backendTls,
     backendVerifyHost: route.backendVerifyHost,
+    sendProxy: route.sendProxy,
     rewrite: route.rewrite,
   }));
 
@@ -147,6 +150,8 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     rewrite: current.rewrite,
     backendTls: current.backendTls,
     backendVerifyHost: current.backendVerifyHost,
+    sendProxy: current.sendProxy,
+    clientCert: current.clientCert,
     ...(becomesRedirect ? WITHOUT_TARGET : {}),
     ...given,
     ...mergeCountries(current, given),
@@ -156,6 +161,7 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
     // `true` heißt „weitergeben“, auch wenn es schon so ist. Dann bleiben die eigenen Namen.
     ...(current.userHeaders && given.userHeaders ? { userHeaders: { ...current.userHeaders, ...(isObject(given.userHeaders) ? sent(given.userHeaders) : {}) } } : {}),
+    ...(isObject(given.clientCert) && current.clientCert ? { clientCert: { ...current.clientCert, ...sent(given.clientCert) } } : {}),
     ...(isObject(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
     ...(Array.isArray(given.routes)
       ? {
@@ -179,6 +185,9 @@ export function mergeStreamPatch(current: HaproxyStream, body: Body): Record<str
     id: current.id,
     name: current.name,
     port: current.port,
+    // Leer statt weggelassen: aus einem eigenen Port wird keine durchgereichte Domain, das sagt `replaceStream`.
+    domains: current.domains,
+    sendProxy: current.sendProxy,
     servers: current.servers.map(({ name, target, weight, backup }) => ({ name, target, weight, backup })),
     balance: current.balance,
     check: current.check,

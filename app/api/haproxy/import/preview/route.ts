@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     const busyPorts: Record<number, string> = {};
     for (const entry of result.entries) {
       const port = entry.stream?.port;
-      if (port === undefined || bindConflict(probe.raw, port)) continue;
+      if (port === undefined || entry.stream?.domains?.length || bindConflict(probe.raw, port)) continue;
       const check = await checkStreamPort(server, port, undefined, t);
       if (!check.free && check.reason) busyPorts[port] = check.reason;
     }

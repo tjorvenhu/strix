@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   customFrontendBlock,
   customProblems,
+  customTarget,
   customWarnings,
   readCustomInput,
   readFrontendLines,
   toLines,
   type CustomArea,
+  type CustomTarget,
 } from '@/lib/haproxy/custom-lines';
 import { HTTPS_MARKER } from '@/lib/haproxy/blocks';
 import { SHIELD_MARKER } from '@/lib/haproxy/shield';
@@ -17,7 +19,7 @@ import { sortComplaints } from '@/lib/haproxy/custom-check';
 import { mergeServicePatch } from '@/lib/haproxy/patch';
 
 const problems = (area: CustomArea, line: string) => customProblems({ backend: [], frontend: [], [area]: [line] });
-const warnings = (lines: string[], target = { locked: true, deniedPaths: ['/admin'] }) => customWarnings({ backend: lines, frontend: [] }, target).map(germanText);
+const warnings = (lines: string[], target: CustomTarget = { locked: true, deniedPaths: ['/admin'], clientCert: false, identity: [] }) => customWarnings({ backend: lines, frontend: [] }, target).map(germanText);
 
 describe('Eigene Zeilen', () => {
   it.each([
@@ -34,7 +36,8 @@ describe('Eigene Zeilen', () => {
   it.each([
     'backend anderes', 'frontend x', 'global', 'listen x', 'userlist x', 'resolvers x', 'cache x', 'crt-store x', 'fcgi-app x', 'defaults',
     '.if defined(X)', '.endif', 'http-request lua.foo', 'http-request use-service lua.x', 'lua-load /x.lua',
-    '# BEGIN AUTO X SERVICES', '# AUTO: x', '# END EIGENE ZEILEN x', '# ======', HTTPS_MARKER, PROTECTION_MARKER, SHIELD_MARKER, ACCESS_MARKER, '#schutzregeln', '# Admin-IPs',
+    '# BEGIN AUTO X SERVICES', '# AUTO: x', '# END EIGENE ZEILEN x', '# ======', HTTPS_MARKER, PROTECTION_MARKER, SHIELD_MARKER, ACCESS_MARKER, '#schutzregeln', '# Admin-IPs', '# Durchgereichte Domains', '# PROXY-Protokoll vom Load Balancer davor',
+    'http-request set-var(txn.strix_tls) bool(true)', 'tcp-request connection expect-proxy layer4', 'http-send-name-header X-SSL-Client-CN', 'http-request deny if sni_tls_mail',
     'http-request set-var(txn.strix_user_ok) bool(true)', 'use_backend strix_login', 'http-request deny if host_wiki',
     'server x 10.0.0.1:80', 'mode tcp', 'bind :81', `http-request deny ${'x'.repeat(1000)}`, 'http-request allow # if { path /a }', 'http-request set-header X "a', "http-request set-header X 'a", 'http-request set-header X a\\',
     '"backend" x', 'b\\ackend x', '\\x62ackend x', 'http-request lu\\a.foo', 'http-request set-var(txn.str\\ix_user_ok) bool(true)', 'http-request set-header "${X-Host}" a', 'http-request deny\u0000',
@@ -101,10 +104,19 @@ describe('Eigene Zeilen', () => {
   it('warnt, wo sich eine Sperre oder die Herkunft umgehen lässt', () => {
     expect(warnings(['timeout server 5m', '# http-request set-path /x'])).toEqual([]);
     expect(warnings(['http-request set-path /admin'])).toHaveLength(1);
-    expect(warnings(['http-request set-path /admin'], { locked: false, deniedPaths: [] })).toEqual([]);
+    expect(warnings(['http-request set-path /admin'], customTarget({ lockedDomains: [] }))).toEqual([]);
     expect(warnings(['http-request set-header X-Forwarded-For 1.2.3.4'])).toHaveLength(1);
     expect(warnings(['http-request set-header Remote-User admin'])).toHaveLength(1);
     expect(warnings(['http-request return status 200 file /etc/haproxy/haproxy.cfg'])).toHaveLength(1);
+  });
+
+  it('sagt es, wenn eine Zeile an der Identität oder am Client-Zertifikat vorbeigeht', () => {
+    const target = customTarget({ lockedDomains: [], clientCert: { ca: 'firma', required: true, header: 'X-Wer' } });
+    expect(warnings(['http-request set-header "x_wer" a'], target)[0]).toContain('als wer jemand');
+    expect(warnings(['http-request set-header X-Anderer a'], target)).toEqual([]);
+    const answer = (custom: CustomTarget) => customWarnings({ backend: [], frontend: ['http-request return status 200'] }, custom).map(germanText);
+    expect(answer(target)[0]).toContain('Client-Zertifikat prüft HAProxy erst danach');
+    expect(answer({ ...target, clientCert: false })).toEqual([]);
   });
 });
 

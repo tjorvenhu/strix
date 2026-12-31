@@ -81,7 +81,7 @@ describe('parseImport: was übernommen wird', () => {
         'http:shop.example.org,www.shop.example.org',
         'tcp:2525',
         'tcp:5432',
-        'tcp:8443',
+        'tls:a.example.org',
       ].sort()
     );
   });
@@ -222,8 +222,8 @@ describe('parseImport: was nicht übernommen wird, mit Grund', () => {
     expect(entry('http:inline.example.org').problems.join(' ')).toContain('IPv6');
   });
 
-  it('SNI-Weichen in mode tcp nicht', () => {
-    const tls = entry('tcp:8443');
+  it('SNI-Weichen auf einem anderen Port als 443 nicht', () => {
+    const tls = entry('tls:a.example.org');
     expect(tls.stream).toBeNull();
     expect(tls.problems.join(' ')).toContain('SNI');
   });

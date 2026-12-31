@@ -34,6 +34,7 @@ import { custom } from './custom';
 import { targetOptions } from './targetOptions';
 import { dns } from './dns';
 import { userHeaders } from './userHeaders';
+import { tls } from './tls';
 
 export type Dictionary = Readonly<Record<string, string>>;
 
@@ -66,6 +67,7 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   targetOptions,
   dns,
   userHeaders,
+  tls,
 };
 
 export const en: Dictionary = Object.freeze(Object.assign({}, ...Object.values(PARTS)));

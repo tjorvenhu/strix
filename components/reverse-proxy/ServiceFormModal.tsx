@@ -47,11 +47,13 @@ import {
 import { readDuration } from '@/lib/haproxy/base-settings';
 import { readHealthcheckInput } from '@/lib/haproxy/healthcheck';
 import { refuseSurfaceLockout, refuseSurfaceOptions, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
-import { hasCustomLines, sameCustomLines, toLines, type CustomArea } from '@/lib/haproxy/custom-lines';
+import { customTarget, hasCustomLines, sameCustomLines, toLines, type CustomArea } from '@/lib/haproxy/custom-lines';
 import type { LineDiff } from '@/lib/haproxy/line-diff';
 import { hasSubjects } from '@/lib/haproxy/subjects';
 import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/haproxy/lock-exceptions';
 import type { UserHeaders } from '@/lib/haproxy/user-headers';
+import type { ClientCert } from '@/lib/haproxy/client-cert';
+import type { SendProxy } from '@/lib/haproxy/send-proxy';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
 import { useT } from '@/lib/i18n/react';
@@ -327,6 +329,7 @@ export default function ServiceFormModal({
       check: route.check,
       backendTls: route.backendTls,
       backendVerifyHost: route.backendVerifyHost ?? '',
+      sendProxy: route.sendProxy,
       rewrite: rewriteDraft(route.rewrite),
     })) ?? []
   );
@@ -414,6 +417,8 @@ export default function ServiceFormModal({
   /** Wer hineindarf, bei der Sperre auf Benutzer. */
   const [lockUsers, setLockUsers] = useState<string[]>(source?.userLock?.users ?? []);
   const [lockGroups, setLockGroups] = useState<string[]>(source?.userLock?.groups ?? []);
+  const [clientCert, setClientCert] = useState<ClientCert | null>(source?.clientCert ?? null);
+  const [sendProxy, setSendProxy] = useState<SendProxy | null>(source?.sendProxy ?? null);
   const [userHeaders, setUserHeaders] = useState<UserHeaders | null>(source?.userHeaders ?? null);
   /** Von wo man hineindarf, bei der Sperre auf Adressen. Vorschlag: die eigene. */
   const clientIp = proxies.find((p) => p.$id === serverId)?.clientIp ?? null;
@@ -580,6 +585,7 @@ export default function ServiceFormModal({
           backendTls: route.backendTls,
           // Nur, wo geprüft wird, und nur, wenn einer dasteht: sonst fehlt das Feld.
           ...readVerifyHostInput(route.backendVerifyHost, route.backendTls),
+          sendProxy: route.sendProxy,
           rewrite: rewriteOf(route.rewrite),
         })),
     balance: spreading ? balance : null,
@@ -617,6 +623,8 @@ export default function ServiceFormModal({
     // Das Weiterleitungs-Formular zeigt die Frage nicht, also schickt es HTTP.
     backendTls: redirecting ? 'off' : backendTls,
     ...readVerifyHostInput(backendVerifyHost, redirecting ? 'off' : backendTls),
+    sendProxy: redirecting ? null : sendProxy,
+    clientCert: redirecting ? null : clientCert,
   };
   // Dieselbe Funktion, die die Route aufruft. Zwei Regelwerke wären ein Dialog,
   // der etwas durchlässt, was der Server danach ablehnt.
@@ -631,7 +639,8 @@ export default function ServiceFormModal({
     domains: 0,
     ziel: 0,
     schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0) + (countries.codes.length > 0 ? 1 : 0) + (input.userHeaders ? 1 : 0),
-    erweitert: input.routes.length + addonCount + (input.rewrite ? 1 : 0) + (input.compression ? 1 : 0) + (hasCustomLines(input.custom) ? 1 : 0),
+    erweitert:
+      input.routes.length + addonCount + (input.rewrite ? 1 : 0) + (input.compression ? 1 : 0) + (hasCustomLines(input.custom) ? 1 : 0) + (input.sendProxy ? 1 : 0) + (input.clientCert ? 1 : 0),
   };
 
   /* Das Ziel, über das die Adresse von Strix läuft, behält deren Domain
@@ -1620,6 +1629,11 @@ export default function ServiceFormModal({
                   pathLocks={effectiveLocked.length > 0 && exceptions.openPaths.length + exceptions.deniedPaths.length > 0}
                   verifyUnsupported={verifyUnsupported}
                   authorities={backendCas}
+                  sendProxy={sendProxy}
+                  onSendProxy={setSendProxy}
+                  clientCert={clientCert}
+                  onClientCert={setClientCert}
+                  surface={surface !== null}
                 />
               )}
               {tab === 'erweitert' && !redirecting && (
@@ -1630,7 +1644,7 @@ export default function ServiceFormModal({
                     setRefused([]);
                   }}
                   refused={refused}
-                  target={{ locked: effectiveLocked.length > 0, deniedPaths: exceptions.deniedPaths }}
+                  target={customTarget({ lockedDomains: effectiveLocked, deniedPaths: exceptions.deniedPaths, clientCert: input.clientCert, userHeaders: input.userHeaders })}
                 />
               )}
 

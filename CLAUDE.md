@@ -24,6 +24,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | `lib/haproxy/user-lock.ts`, `site-access-refresh.ts`, `lib/auth/site-access.ts`, `site-login.ts`, `app/api/access/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Sperre auf Benutzer" |
 | `lib/portal/`, `lib/haproxy/portal*.ts`, `app/api/access/portal/`, `app/(app)/captive-portal/`, `components/portal/` | [`docs/captive-portal.md`](docs/captive-portal.md): warum HAProxy das Ende einer Freischaltung selbst kennt, woher die Adresse kommt, was je Knoten bleibt |
 | `lib/haproxy/user-headers*.ts`, `strip-headers.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Den Benutzer an das Ziel weitergeben“: warum Kopfzeilen immer entfernt werden und nur mit Anmeldung gesetzt |
+| `lib/haproxy/listeners.ts`, `edge.ts`, `passthrough.ts`, `client-cert.ts`, `crl.ts`, `send-proxy.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Was an Port 80 und 443 dazukommt“ und die drei Abschnitte danach: Client-Zertifikate, TLS durchreichen, PROXY-Protokoll |
 | `lib/takeover/`, `lib/haproxy/trial-ports.ts`, `app/api/haproxy/takeover/`, `app/api/haproxy/trial/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ein HAProxy vom Host übernehmen“ und „Probe auf anderen Ports“ |
 | `lib/geoip/`, `lib/haproxy/origins*.ts`, `app/(app)/besucher/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Länder rechnet Strix im eigenen Prozess“, und [`docs/schutzregeln.md`](docs/schutzregeln.md), „Sperrlisten“: woher ein Besucher kommt, eine Quelle für Auskunft und Sperre |
 | `lib/dns/`, `app/(app)/dns/` | [`docs/dns.md`](docs/dns.md) |
@@ -192,10 +193,10 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   `lib/i18n/format.ts`; Englisch steht in `lib/i18n/en/`. Siehe
   [`docs/i18n.md`](docs/i18n.md).
 - Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`, die ACLs `lock_…`, `pass_…`, `allow_…` und `portal_…`,
-  `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
+  `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem` und `.crl`, `/etc/haproxy/strix-mtls/domains.list`, `/etc/haproxy/strix-geo`,
   `/etc/haproxy/strix-shield`, `/etc/haproxy/strix-portal`, `/etc/haproxy/strix-identity/users.map`, die Variablen `txn.strix_…`, `strix_blocked_…`, `strix_allowed_countries`, die Backends `strix_bans`, `strix_watch` und
   `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, Cookie `strix_portal`, die Cookies `strix_oidc_…`, das Backend `strix_login` und die Pfade
-  `/.strix/anmelden`, `/.strix/abmelden`, `/.strix/rueckkehr`, `/.strix/portal` und `/.strix/adresse`, die Gruppe `STRIX`, Cookie `STRIXSRV`, bei Zertifikaten `dns_delegation`, die Kommentare `# STRIX PROBE:` und `# BEGIN EIGENE ZEILEN`, `.strix-original`),
+  `/.strix/anmelden`, `/.strix/abmelden`, `/.strix/rueckkehr`, `/.strix/portal` und `/.strix/adresse`, die Gruppe `STRIX`, Cookie `STRIXSRV`, bei Zertifikaten `dns_delegation`, die ACLs `strix_mtls` und `sni_…`, `strix_sni`, `strix_https`, Kennungen mit `tls_` vorn, der Socket `strix-https.sock`, die Marken in `listeners.ts`, die Kommentare `# STRIX PROBE:`, `# STRIX SNI:` und `# BEGIN EIGENE ZEILEN`, `.strix-original`),
   werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
   Umbenennung braucht eine Umstellung in `lib/legacy/config.ts`.
 
@@ -210,7 +211,7 @@ Die Tests gegen die Datenbank (Treiber, Konten, `strix-admin`) laufen nur, wenn
 `TEST_DATABASE_URL` auf ein Postgres zeigt, sonst werden sie übersprungen und
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
-`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, Healthcheck, Reserve, Umschreiben, Komprimierung und Länder `pnpm haproxy:verify-options`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, Benutzer in Kopfzeilen `pnpm haproxy:verify-headers`, angemeldete Adressen `pnpm haproxy:verify-portal`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
+`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, Healthcheck, Reserve, Umschreiben, Komprimierung und Länder `pnpm haproxy:verify-options`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, Benutzer in Kopfzeilen `pnpm haproxy:verify-headers`, angemeldete Adressen `pnpm haproxy:verify-portal`, Client-Zertifikate, TLS durchreichen und PROXY-Protokoll `pnpm haproxy:verify-edge`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
 den Abgleich zwischen Knoten (anwenden, ablehnen,
 zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 gegen BIND `pnpm dns:verify`,
 das Ausstellen von Zertifikaten gegen Pebble, BIND und acme-dns `pnpm acme:verify`, die Anmeldung über einen Anbieter gegen Keycloak `pnpm oidc:verify`. Den ganzen Stack lokal:
