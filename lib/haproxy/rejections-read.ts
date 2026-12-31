@@ -9,8 +9,7 @@ import { lookupCountry } from '../geoip/format';
 import { geoipTable } from '../geoip/store';
 import { getSSHConfig, localServer } from '../helpers';
 import { sshExec } from '../ssh';
-import { withEnv } from '../shell';
-import { logTail } from './access-log';
+import { awkCommand, logTail } from './access-log';
 import { HAPROXY_CFG, ownsDomain, parseGlobalSettings, parseHaproxyConfig } from './config';
 import { HAPROXY_LOG_FILE } from '../haproxy-log';
 import { addressInNetwork } from '../geoip/networks';
@@ -36,8 +35,7 @@ const CACHE_MS = 10_000;
  * Eine Seite mit 403 (`L`) bekommt auch, wer die Bot-Prüfung gleich darauf löst oder das
  * Passwort eintippt. Kam dieselbe Adresse danach durch, fällt die Zeile weg.
  *
- * Felder: 1 Zeitpunkt, 3 Adresse mit Port, 8 Status, 12 Ende der Sitzung. Ohne Erweiterungen
- * von gawk: je nach Abbild ist `awk` ein mawk.
+ * Felder: 1 Zeitpunkt, 3 Adresse mit Port, 8 Status, 12 Ende der Sitzung.
  */
 const AWK_PROGRAM = `
 NR == 1 { first = $1 }
@@ -62,8 +60,8 @@ END {
 
 /** Ein eben gedrehtes Log beginnt mitten am Tag: dann kommt der Rest aus der vorigen Datei. */
 export function rejectionsCommand(file: string, since: string): string {
-  const awk = withEnv({ LC_ALL: 'C', STRIX_SINCE: since }, ['awk', '-v', `keep=${KEEP_LINES}`, AWK_PROGRAM]);
-  return `${logTail(file, SCAN_LINES, since)} | ${awk}`;
+  const awk = awkCommand({ LC_ALL: 'C', STRIX_SINCE: since }, ['-v', `keep=${KEEP_LINES}`, AWK_PROGRAM]);
+  return `${logTail(file, SCAN_LINES, since)} | { ${awk}; }`;
 }
 
 /** Die erste Zeile der Ausgabe: wie weit das Log reicht. `from`: Beginn des gefragten Zeitraums. */

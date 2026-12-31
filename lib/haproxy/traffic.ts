@@ -1,10 +1,10 @@
 import { ApiError } from '../api';
 import { getSSHConfig, localServer } from '../helpers';
 import { lookupCountry } from '../geoip/format';
-import { geoipTable } from '../geoip/store';
+import { lookupOperator } from '../geoip/operators';
+import { geoipTable, operatorTable } from '../geoip/store';
 import { msg, msgid } from '../i18n';
 import { sshExec } from '../ssh';
-import type { Server } from '../types';
 import {
   analyseCommand,
   discoverCommand,
@@ -13,6 +13,8 @@ import {
   NO_COUNTRY,
   type AccessLogStats,
   type AnalyseOptions,
+  type BackendTraffic,
+  type Counted,
   type LogSource,
   type TrafficFilter,
 } from './access-log';
@@ -32,15 +34,17 @@ import type { TrafficDetail } from './traffic-detail';
 const PROBE_MS = 120_000;
 
 /** Meldung für „es gibt kein Log": eine Auskunft, keine Null. */
-export const NO_LOG = msgid(
+const NO_LOG = msgid(
   'Es wurde kein HAProxy-Log gefunden. Strix schreibt das Log des HAProxy-Containers nach /var/log/haproxy/haproxy.log mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert oder läuft nicht.'
 );
 
-export async function analyseLog(
-  server: Server,
-  options: Omit<AnalyseOptions, 'source'>
-): Promise<{ source: LogSource; stats: AccessLogStats | null }> {
-  const ssh = await getSSHConfig(server);
+interface Analysis {
+  source: LogSource;
+  stats: AccessLogStats | null;
+}
+
+async function analyseLog(options: Omit<AnalyseOptions, 'source'>): Promise<Analysis> {
+  const ssh = await getSSHConfig(localServer());
   const source = parseDiscovery((await sshExec(ssh, discoverCommand(), 30_000)).stdout);
   if (source.kind === 'none') return { source, stats: null };
   const result = await sshExec(ssh, analyseCommand({ ...options, source }), PROBE_MS);
@@ -48,50 +52,152 @@ export async function analyseLog(
 }
 
 /**
- * Welche Adressen zu einem Land gehören. Das weiß nur die Länder-Tabelle hier und nicht
- * awk: ein eigener Lauf über dieselben Zeilen holt die Adressen, danach geht die Auswahl
- * als Liste mit. Es sind die häufigsten (`IP_LIMIT`), dieselben wie in der Übersicht.
+ * Die letzten Auswertungen ohne Filter, je Dienst eine.
  *
- * Kurz gemerkt: wer sich durch ein Land klickt, löst sonst jeden Lauf doppelt aus.
+ * Ein Lauf über das ganze Log dauert Sekunden. Wer die Statistik öffnet, sieht deshalb sofort
+ * die letzte, mit ihrem Zeitstempel, und die Seite holt danach leise eine neue. Älter als
+ * `KEEP_MS` gilt sie nicht mehr: dann wäre sie keine Auskunft über jetzt.
+ */
+const KEEP_MS = 60 * 60_000;
+const KEEP_MAX = 20;
+
+interface Kept extends Analysis {
+  at: number;
+}
+
+const kept = new Map<string, Kept>();
+const running = new Map<string, Promise<Kept>>();
+
+/** Eine Auswertung, die höchstens `maxAgeMs` alt ist. Läuft schon eine, bekommt jeder deren Ergebnis. */
+async function recentAnalysis(backend: string | undefined, maxAgeMs: number): Promise<Kept> {
+  const key = backend ?? '';
+  const known = kept.get(key);
+  if (known && Date.now() - known.at <= maxAgeMs) return known;
+
+  let run = running.get(key);
+  if (!run) {
+    run = analyseLog({ backend })
+      .then((analysis) => {
+        const entry = { ...analysis, at: Date.now() };
+        // Neu eingereiht: weg fällt, was am längsten niemand ausgewertet hat.
+        kept.delete(key);
+        kept.set(key, entry);
+        for (const old of kept.keys()) {
+          if (kept.size <= KEEP_MAX) break;
+          kept.delete(old);
+        }
+        return entry;
+      })
+      .finally(() => running.delete(key));
+    running.set(key, run);
+  }
+  return run;
+}
+
+const IP_ROWS = 50;
+const PATH_ROWS = 25;
+
+export interface TrafficOverview {
+  /** Wann das Log gelesen wurde. */
+  collectedAt: string;
+  /** Ob es ein Log gibt. Ohne ist alles darunter leer, und das heißt unbekannt, nicht null. */
+  logFound: boolean;
+  lines: number;
+  parsed: number;
+  uniqueIps: number;
+  from: string | null;
+  to: string | null;
+  countries: { code: string; count: number }[];
+  /**
+   * Welcher Anteil der Anfragen in der Länderverteilung steckt. Die Adressliste ist gekappt
+   * (`IP_LIMIT`), ohne diese Zahl behauptete die Verteilung eine Vollständigkeit, die sie nicht hat.
+   */
+  countryCoverage: number | null;
+  geoipAvailable: boolean;
+  ips: (Counted & { country: string | null })[];
+  paths: Counted[];
+  statusCodes: Counted[];
+  methods: Counted[];
+  hours: AccessLogStats['hours'];
+  backends: BackendTraffic[];
+}
+
+/**
+ * Wer auf den Reverse-Proxy zugreift: Adressen, Länder, Pfade, Statuscodes.
+ *
+ * An den Browser gehen fünfzig Adressen und nicht die dreitausend, aus denen die Länder
+ * gerechnet werden: eine Liste aller Besucher muss nicht in einem Tab liegen, damit ein
+ * Balkendiagramm daraus wird. Wer sie sehen will, öffnet sie ausdrücklich (`readTrafficDetail`).
+ */
+export async function readTrafficOverview(options: { backend?: string; fresh?: boolean }): Promise<TrafficOverview> {
+  const { stats, source, at } = await recentAnalysis(options.backend, options.fresh ? 0 : KEEP_MS);
+  const table = await geoipTable();
+  const ips = (stats?.ips ?? []).map((entry) => ({ ...entry, country: lookupCountry(table, entry.key) }));
+  const parsed = stats?.parsed ?? 0;
+  const covered = ips.reduce((sum, entry) => sum + entry.count, 0);
+
+  return {
+    collectedAt: new Date(at).toISOString(),
+    logFound: source.kind !== 'none',
+    lines: stats?.lines ?? 0,
+    parsed,
+    uniqueIps: stats?.uniqueIps ?? 0,
+    from: stats?.from ?? null,
+    to: stats?.to ?? null,
+    countries: byCountry(ips)
+      .filter(({ key }) => key !== NO_COUNTRY)
+      .map(({ key, count }) => ({ code: key, count })),
+    countryCoverage: parsed > 0 ? covered / parsed : null,
+    geoipAvailable: table !== null,
+    ips: ips.slice(0, IP_ROWS),
+    paths: (stats?.paths ?? []).slice(0, PATH_ROWS),
+    statusCodes: stats?.statusCodes ?? [],
+    methods: stats?.methods ?? [],
+    hours: stats?.hours ?? [],
+    backends: stats?.backends ?? [],
+  };
+}
+
+function byCountry(ips: readonly (Counted & { country: string | null })[]): Counted[] {
+  const counts = new Map<string, number>();
+  for (const entry of ips) {
+    const code = entry.country ?? NO_COUNTRY;
+    counts.set(code, (counts.get(code) ?? 0) + entry.count);
+  }
+  return [...counts].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count);
+}
+
+/**
+ * Welche Adressen zu einem Land gehören. Das weiß nur die Länder-Tabelle hier und nicht
+ * awk: die Adressen kommen aus der Auswertung ohne Filter, danach geht die Auswahl als Liste
+ * mit. Es sind die häufigsten (`IP_LIMIT`), dieselben wie in der Übersicht.
  */
 const IPS_MS = 60_000;
-const recentIps = new Map<string, { at: number; ips: string[] }>();
 
-async function ipsOfCountry(server: Server, backend: string | undefined, country: string): Promise<string[]> {
-  const key = backend ?? '';
-  let known = recentIps.get(key);
-  if (!known || Date.now() - known.at > IPS_MS) {
-    const { stats } = await analyseLog(server, { backend });
-    known = { at: Date.now(), ips: (stats?.ips ?? []).map((entry) => entry.key) };
-    for (const [other, entry] of recentIps) if (Date.now() - entry.at > IPS_MS) recentIps.delete(other);
-    recentIps.set(key, known);
-  }
-  const table = await geoipTable();
-  return known.ips.filter((ip) => (lookupCountry(table, ip) ?? NO_COUNTRY) === country);
+async function ipsOfCountry(backend: string | undefined, country: string): Promise<string[]> {
+  const [{ stats }, table] = await Promise.all([recentAnalysis(backend, IPS_MS), geoipTable()]);
+  return (stats?.ips ?? []).map((entry) => entry.key).filter((ip) => (lookupCountry(table, ip) ?? NO_COUNTRY) === country);
 }
 
 /** Alles zu dem, was der Filter übrig lässt. Ein leerer Filter heißt: alle Zugriffe. */
 export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficDetail> {
-  const server = localServer();
   const { backend, country, ...rest } = filter;
-  const ips = country ? await ipsOfCountry(server, backend, country) : undefined;
+  const ips = country ? await ipsOfCountry(backend, country) : undefined;
   // Eine Adresse kommt auch aus der Liste der Abgewiesenen, und die reicht 24 Stunden zurück.
   const lines = filter.ip ? SCAN_LINES : undefined;
-  const { stats } = await analyseLog(server, { backend, filter: rest, ips, detail: true, lines });
+  const { stats } = await analyseLog({ backend, filter: rest, ips, detail: true, lines });
   if (!stats) throw new ApiError(msg(NO_LOG), 409);
 
-  const [table, context] = await Promise.all([geoipTable(), rejectionContext()]);
+  const [table, operators, context] = await Promise.all([
+    geoipTable(),
+    filter.ip ? operatorTable() : null,
+    rejectionContext(),
+  ]);
   const { protection } = context;
   const blockedBy = filter.ip
     ? protection?.blockedIps.find((network) => addressInNetwork(filter.ip!, network))
     : protection?.blockedCountries.find((code) => code === country);
   const withCountry = stats.ips.map((entry) => ({ ...entry, country: lookupCountry(table, entry.key) }));
-  const countries = new Map<string, number>();
-  for (const entry of withCountry) {
-    const code = entry.country ?? NO_COUNTRY;
-    countries.set(code, (countries.get(code) ?? 0) + entry.count);
-  }
-
   const sum = (key: 'http2xx' | 'http3xx' | 'http4xx' | 'http5xx' | 'httpOther') =>
     stats.backends.reduce((total, entry) => total + entry[key], 0);
 
@@ -116,9 +222,7 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
     uniqueIps: stats.uniqueIps,
     uniquePaths: stats.uniquePaths,
     ips: withCountry,
-    countries: table
-      ? [...countries].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count)
-      : null,
+    countries: table ? byCountry(withCountry) : null,
     backends: stats.backends.map((entry) => ({
       key: entry.backend,
       count: entry.requests,
@@ -134,5 +238,6 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
       entry.kind === 'request' ? [{ ...entry, rejection: rejectionOf(entry, context) }] : []
     ),
     blockedBy: blockedBy ?? null,
+    origin: filter.ip ? { country: lookupCountry(table, filter.ip), operator: lookupOperator(operators, filter.ip) } : null,
   };
 }

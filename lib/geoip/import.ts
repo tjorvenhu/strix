@@ -1,5 +1,6 @@
 /**
- * Aus einer Datei von DB-IP die gültige Länder-Tabelle machen.
+ * Aus einer Datei von DB-IP die gültige Tabelle machen, der Länder oder der Betreiber. Welche es
+ * ist, sagt ihr Inhalt.
  *
  * Zwei Wege führen hierher: der eigene Abruf (`./fetch.ts`) und der Upload von
  * Hand (`app/api/geoip/route.ts`). Beide müssen dieselbe Datei gleich
@@ -12,15 +13,16 @@
 
 import { msg } from '../i18n/translate';
 import { compileGeoTable, GeoTableError } from './format';
-import { GEOIP_MAX_UPLOAD_BYTES, GEOIP_SOURCE_NAME, unpackUpload } from './pack';
-import { storeGeoipTable } from './store';
+import { compileOperators, listsOperators } from './operators';
+import { GEOIP_MAX_UPLOAD_BYTES, GEOIP_SOURCE_NAME, OPERATORS_SOURCE_NAME, unpackUpload, type GeoDataset } from './pack';
+import { storeGeoipTable, storeOperators } from './store';
 import { followGeoipChange } from './follow';
 
 export interface GeoipImport {
+  dataset: GeoDataset;
   version: string;
-  countryCount: number;
-  v4Count: number;
-  v6Count: number;
+  /** Was daraus wurde, für das Protokoll. */
+  summary: string;
 }
 
 export async function importGeoipFile(input: {
@@ -54,7 +56,17 @@ export async function importGeoipFile(input: {
   }
 
   const builtAt = new Date().toISOString();
-  const built = compileGeoTable(unpackUpload(input.bytes), {
+  const csv = unpackUpload(input.bytes);
+  if (listsOperators(csv)) {
+    const { bytes, count, rangeCount } = compileOperators(csv, { version, source: OPERATORS_SOURCE_NAME, builtAt });
+    if (rangeCount < 1000) {
+      throw new GeoTableError(msg('Aus der Datei wurden nur {count} Bereiche. Sie ist unvollständig.', { count: rangeCount }));
+    }
+    await storeOperators({ bytes, version, source: OPERATORS_SOURCE_NAME, builtAt, operatorCount: count });
+    return { dataset: 'asn', version, summary: `Betreiber-Tabelle, Stand ${version}: ${count} Betreiber` };
+  }
+
+  const built = compileGeoTable(csv, {
     version,
     source: GEOIP_SOURCE_NAME,
     builtAt,
@@ -87,9 +99,10 @@ export async function importGeoipFile(input: {
   followGeoipChange();
 
   return {
+    dataset: 'country',
     version,
-    countryCount: built.countries.length,
-    v4Count: built.v4Count,
-    v6Count: built.v6Count,
+    summary:
+      `Länder-Tabelle, Stand ${version}: ${built.v4Count} IPv4- und ${built.v6Count} IPv6-Bereiche, ` +
+      `${built.countries.length} Länder`,
   };
 }

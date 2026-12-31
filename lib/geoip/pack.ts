@@ -11,11 +11,15 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { msg } from '../i18n/translate';
 import { GeoTableError } from './format';
 
-/** Wo der Datensatz herkommt. Steht im Hinweis, damit niemand suchen muss. */
-export const GEOIP_SOURCE_URL = 'https://db-ip.com/db/download/ip-to-country-lite';
+/** Wo es beide Datensätze gibt. */
+export const GEOIP_SOURCE_URL = 'https://db-ip.com/db/lite.php';
 
 /** Wie die Quelle heißt, wenn eine Datei nichts anderes sagt. */
 export const GEOIP_SOURCE_NAME = 'DB-IP IP to Country Lite';
+export const OPERATORS_SOURCE_NAME = 'DB-IP IP to ASN Lite';
+
+/** Zwei Datensätze, je Monat eine Datei: Länder und Betreiber der Netze. */
+export type GeoDataset = 'country' | 'asn';
 
 /**
  * Die Adresse der Datei eines Monats.
@@ -23,14 +27,14 @@ export const GEOIP_SOURCE_NAME = 'DB-IP IP to Country Lite';
  * Steht hier und nicht in `./fetch.ts`, weil `./build.ts` dieselbe Adresse
  * braucht und `lib/db` nicht mitziehen soll. `month` zählt von 1.
  */
-export function geoipDownloadUrl(year: number, month: number): string {
+export function geoipDownloadUrl(year: number, month: number, dataset: GeoDataset = 'country'): string {
   if (!Number.isInteger(year) || year < 2000 || year > 9999) {
     throw new RangeError(`Kein Jahr, zu dem es einen Datensatz gibt: ${year}`);
   }
   if (!Number.isInteger(month) || month < 1 || month > 12) {
     throw new RangeError(`Kein Monat: ${month}`);
   }
-  return `https://download.db-ip.com/free/dbip-country-lite-${year}-${String(month).padStart(2, '0')}.csv.gz`;
+  return `https://download.db-ip.com/free/dbip-${dataset}-lite-${year}-${String(month).padStart(2, '0')}.csv.gz`;
 }
 
 /**
@@ -54,7 +58,7 @@ export function datasetAgeDays(version: string | null, builtAt: string | null, n
 }
 
 /** Größer nimmt weder der Upload noch der eigene Abruf an. Der gepackte
- *  Datensatz liegt bei 4,5 MB; 32 sind reichlich Luft und trotzdem eine Grenze. */
+ *  Datensatz der Länder liegt bei 4,5 MB, der der Betreiber bei 7; 32 sind reichlich Luft und trotzdem eine Grenze. */
 export const GEOIP_MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
 
 export function packTable(bytes: Uint8Array): Buffer {

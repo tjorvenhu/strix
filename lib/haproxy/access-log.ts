@@ -143,6 +143,14 @@ const IP_LIMIT = 3000;
 const PATH_LIMIT = 100;
 const DETAIL_PATHS = 1000;
 
+/**
+ * Ein Lauf von awk, mit mawk, wo es das gibt: Debian bringt es mit, und es ist an langen Logs
+ * etwa doppelt so schnell wie gawk. Programme bleiben deshalb ohne Erweiterungen von gawk.
+ */
+export function awkCommand(env: Record<string, string>, args: string[]): string {
+  return `a=$(command -v mawk || command -v awk); ${withEnv(env, ['command'])} "$a" ${buildCommand(args)}`;
+}
+
 const MARK_IPS = '__STRIX_IPS__';
 const MARK_PATHS = '__STRIX_PATHS__';
 const MARK_LINES = '__STRIX_LINES__';
@@ -170,9 +178,9 @@ export const DETAIL_ENTRIES = 50;
  *
  * ── Warum Adressen und Pfade in Dateien gehen ──
  *
- * Sortiert wird mit `sort`, nicht in awk: `asort` gibt es nur in gawk, und auf
- * Debian ist `awk` ein mawk. Ein Programm, das je nach Abbild still nichts
- * liefert, ist keine Auswertung.
+ * Sortiert wird mit `sort`, nicht in awk: `asort` gibt es nur in gawk. Gerechnet wird mit
+ * mawk (`awkCommand`), das für dieselben Zeilen gut die Hälfte der Zeit braucht. Dessen `%d` endet
+ * bei 2 GB, Bytes stehen deshalb als `%.0f`.
  *
  * ── Warum die Zeiten geprüft werden ──
  *
@@ -194,7 +202,9 @@ export const DETAIL_ENTRIES = 50;
  *
  * Die Filter kommen über die Umgebung (`ENVIRON`) und nicht über `-v`: dort löst awk
  * Rückstriche auf, und ein Pfad mit einem darin fände sich selbst nicht. Verglichen wird
- * als Text (`"" ==`), sonst wäre der Pfad `1e1` dasselbe wie `10`. Eine Liste von
+ * als Text (`"" ==`), sonst wäre der Pfad `1e1` dasselbe wie `10`. Eine Zeile, in der das
+ * Gesuchte nirgends steht, fällt weg, bevor awk sie in Felder zerlegt: das ist fast die ganze
+ * Arbeit, und eine einzelne Adresse steht in wenigen Zeilen. Eine Liste von
  * Adressen (ein Land) steht in einer Datei neben den Ergebnissen. `detail` nimmt je Pfad
  * das Ziel dazu und hebt die neuesten Zeilen auf.
  *
@@ -204,7 +214,9 @@ export const DETAIL_ENTRIES = 50;
  */
 const AWK_PROGRAM = String.raw`
 BEGIN {
+  tmp = ENVIRON["STRIX_TMP"]
   only = ENVIRON["STRIX_BACKEND"] ""
+  part = only ~ /^\(/ ? "" : only
   wantIp = ENVIRON["STRIX_IP"] ""
   wantStatus = ENVIRON["STRIX_STATUS"] ""
   wantMethod = ENVIRON["STRIX_METHOD"] ""
@@ -215,6 +227,9 @@ BEGIN {
 }
 {
   total++
+  if (wantIp != "" && !index($0, wantIp)) next
+  if (part != "" && !index($0, part)) next
+  if (wantPath != "" && !index($0, wantPath)) next
   ci = 0
   for (i = 1; i <= NF && i <= 14; i++) { if (substr($i, 1, 1) == "[") { ci = i; break } }
   if (ci < 2 || ci + 5 > NF) next
@@ -296,13 +311,13 @@ BEGIN {
   }
 }
 END {
-  printf "T %d %d %d\n", total, parsed, bytes
+  printf "T %d %d %.0f\n", total, parsed, bytes
   if (first != "") printf "F %s\n", first
   if (last != "") printf "L %s\n", last
   printf "D %.0f %d\n", took, tookCount
   if (seenFirst != "") printf "A %s\nZ %s\n", seenFirst, seenLast
   if (detail) for (j = parsed - keep + 1; j <= parsed; j++) if (j > 0) print ring[j % keep] > (tmp "/lines")
-  for (k in req) printf "B %d %d %d %d %d %d %d %s\n", req[k], c2[k], c3[k], c4[k], c5[k], co[k], beb[k], k
+  for (k in req) printf "B %d %d %d %d %d %d %.0f %s\n", req[k], c2[k], c3[k], c4[k], c5[k], co[k], beb[k], k
   for (k in codes) printf "S %s %d\n", k, codes[k]
   for (k in methods) printf "M %s %d\n", k, methods[k]
   for (k in hours) printf "H %s %d\n", k, hours[k]
@@ -395,7 +410,7 @@ export function analyseCommand(options: AnalyseOptions): string {
       : `journalctl -u haproxy -n ${limit} --no-pager -q -o cat 2>/dev/null`;
 
   const { filter = {}, ips } = options;
-  const awk = withEnv(
+  const awk = awkCommand(
     {
       STRIX_BACKEND: options.backend ?? '',
       STRIX_IP: filter.ip ?? '',
@@ -405,16 +420,16 @@ export function analyseCommand(options: AnalyseOptions): string {
       STRIX_PICK: ips ? '1' : '',
       STRIX_DETAIL: options.detail ? '1' : '',
     },
-    ['awk']
+    ['-v', `keep=${DETAIL_ENTRIES}`, AWK_PROGRAM]
   );
 
   // Ein Verzeichnis je Lauf und `trap`, damit auch ein Abbruch nichts liegen
   // lässt. Ohne das sammelten sich auf einer Maschine, die viel ausgewertet
   // wird, Temp-Verzeichnisse an, die niemand mehr zuordnen kann.
   return (
-    `d=$(mktemp -d) || exit 1; trap "rm -rf \\"$d\\"" EXIT; ` +
+    `d=$(mktemp -d) || exit 1; export STRIX_TMP="$d"; trap "rm -rf \\"$d\\"" EXIT; ` +
     (ips ? `printf '%s\\n' ${shellEscape(ips.join('\n'))} > "$d/pick"; ` : '') +
-    `${reader} | ${awk} -v tmp="$d" -v keep=${DETAIL_ENTRIES} ${shellEscape(AWK_PROGRAM)}; ` +
+    `${reader} | { ${awk}; }; ` +
     `printf '%s\\n' ${shellEscape(MARK_IPS)}; ` +
     `sort -rn -k1,1 "$d/ip" 2>/dev/null | head -n ${IP_LIMIT}; ` +
     `printf '%s\\n' ${shellEscape(MARK_PATHS)}; ` +

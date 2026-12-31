@@ -45,10 +45,18 @@ function dataset(): Uint8Array {
 
 const FILE = dataset();
 
+/** Dasselbe für die Betreiber der Netze. */
+const OPERATORS_FILE = gzipSync(
+  Array.from({ length: 1200 }, (_, i) => `10.${i >> 8}.${i & 255}.0,10.${i >> 8}.${i & 255}.255,${i + 1},"Netz ${i}, GmbH"`).join('\n')
+);
+
 /** Was `fetch` je Monat antwortet. Ein Monat, der hier fehlt, ist ein 404. */
 type Answer = 'file' | Response | Error;
 let answers: Record<string, Answer>;
 let asked: string[];
+/** Die Betreiber gibt es für dieselben Monate wie die Länder, außer ein Test nimmt sie weg. */
+let operators: Answer | undefined;
+let askedOperators: string[];
 
 function monthIn(url: string): string {
   return /(\d{4}-\d{2})\.csv\.gz$/.exec(url)?.[1] ?? url;
@@ -83,10 +91,17 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   answers = {};
   asked = [];
+  operators = 'file';
+  askedOperators = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request) => {
       const url = String(input instanceof Request ? input.url : input);
+      if (url.includes('dbip-asn-lite')) {
+        askedOperators.push(url);
+        if (operators === 'file' && answers[monthIn(url)] !== undefined) return new Response(Buffer.from(OPERATORS_FILE), { status: 200 });
+        return new Response('nicht da', { status: 404 });
+      }
       asked.push(url);
       const answer = answers[monthIn(url)];
       if (answer instanceof Error) throw answer;
@@ -100,6 +115,7 @@ beforeEach(async () => {
   forgetProcessMemory();
   if (!TEST_DATABASE_URL) return;
   await store.clearGeoipTable();
+  await store.storeOperators({ bytes: new Uint8Array(), version: '', source: '', builtAt: '', operatorCount: 0 });
   await store.writeGeoipRefresh({ autoRefresh: true, lastAttemptAt: null, lastAttemptError: null });
 });
 
@@ -107,6 +123,37 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describeWithDatabase('Betreiber der Netze', () => {
+  it('kommen mit demselben Abruf und lassen sich nachschlagen', async () => {
+    at('2031-03-15T10:00:00Z');
+    answers['2031-03'] = 'file';
+    const { lookupOperator } = await import('@/lib/geoip/operators');
+
+    const result = await geoip.refreshGeoip();
+
+    expect(askedOperators).toEqual(['https://download.db-ip.com/free/dbip-asn-lite-2031-03.csv.gz']);
+    expect(result.summaries).toHaveLength(2);
+    expect((await geoip.geoipOverview()).operators).toEqual({ version: '2031-03', count: 1200 });
+    expect(lookupOperator(await store.operatorTable(), '10.0.7.9')).toEqual({ asn: 8, name: 'Netz 7, GmbH' });
+  });
+
+  it('werden nachgeholt, auch wenn die Länder schon aktuell sind', async () => {
+    at('2031-03-15T10:00:00Z');
+    answers['2031-03'] = 'file';
+    operators = undefined;
+    const first = await geoip.refreshGeoip();
+    // Die Länder sind da, und der Fehler der anderen Datei geht nicht unter.
+    expect(first).toMatchObject({ ok: false, version: '2031-03', changed: true });
+    expect((await geoip.geoipOverview()).version).toBe('2031-03');
+
+    asked = [];
+    operators = 'file';
+    at('2031-03-16T10:00:00Z');
+    expect(await geoip.maybeRefreshGeoip()).toMatchObject({ ok: true, changed: true });
+    expect(asked).toEqual([]);
+  });
 });
 
 describe('geoipDownloadUrl', () => {
@@ -137,7 +184,7 @@ describeWithDatabase('refreshGeoip: welcher Monat', () => {
 
     const result = await geoip.refreshGeoip({ actor: 'admin@example.org' });
 
-    expect(result).toEqual({ ok: true, version: '2031-03', changed: true, error: null });
+    expect(result).toMatchObject({ ok: true, version: '2031-03', changed: true, error: null });
     expect(asked.map(monthIn)).toEqual(['2031-03']);
 
     const overview = await geoip.geoipOverview();
@@ -154,7 +201,7 @@ describeWithDatabase('refreshGeoip: welcher Monat', () => {
 
     const result = await geoip.refreshGeoip();
 
-    expect(result).toEqual({ ok: true, version: '2031-04', changed: true, error: null });
+    expect(result).toMatchObject({ ok: true, version: '2031-04', changed: true, error: null });
     expect(asked.map(monthIn)).toEqual(['2031-05', '2031-04']);
   });
 
@@ -174,7 +221,6 @@ describeWithDatabase('refreshGeoip: welcher Monat', () => {
     const result = await geoip.refreshGeoip();
 
     expect(result.ok).toBe(false);
-    expect(result.changed).toBe(false);
     expect(result.error).toContain('2031-05');
     expect(result.error).toContain('2031-04');
     expect((await geoip.geoipOverview()).lastAttemptError).toBe(result.error);
@@ -192,7 +238,7 @@ describeWithDatabase('refreshGeoip: nichts tun, wenn aktuell', () => {
     at('2031-03-20T10:00:00Z');
     const result = await geoip.refreshGeoip();
 
-    expect(result).toEqual({ ok: true, version: '2031-03', changed: false, error: null });
+    expect(result).toMatchObject({ ok: true, version: '2031-03', changed: false, error: null });
     expect(asked).toEqual([]);
     expect((await geoip.geoipOverview()).uploadedAt).toBe(before.uploadedAt);
   });
@@ -207,7 +253,7 @@ describeWithDatabase('refreshGeoip: nichts tun, wenn aktuell', () => {
     at('2031-05-01T00:30:00Z');
     const result = await geoip.refreshGeoip();
 
-    expect(result).toEqual({ ok: true, version: '2031-04', changed: false, error: null });
+    expect(result).toMatchObject({ ok: true, version: '2031-04', changed: false, error: null });
     // Nur die Frage nach dem neuen Monat, kein zweites Laden des alten.
     expect(asked.map(monthIn)).toEqual(['2031-05']);
     expect((await geoip.geoipOverview()).uploadedAt).toBe(before.uploadedAt);
@@ -252,7 +298,7 @@ describeWithDatabase('refreshGeoip: was nicht geladen wird', () => {
 
     const result = await geoip.refreshGeoip();
 
-    expect(result).toEqual({ ok: true, version: '2031-03', changed: true, error: null });
+    expect(result).toMatchObject({ ok: true, version: '2031-03', changed: true, error: null });
     expect(asked).toHaveLength(2);
   });
 
@@ -287,10 +333,9 @@ describeWithDatabase('refreshGeoip: was nicht geladen wird', () => {
 
     const result = await geoip.refreshGeoip();
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: false,
       version: null,
-      changed: false,
       error: 'db-ip.com ist nicht erreichbar (ENOTFOUND). Hat dieser Server Zugang nach außen?',
     });
   });
@@ -303,7 +348,7 @@ describeWithDatabase('maybeRefreshGeoip', () => {
 
     const result = await geoip.maybeRefreshGeoip();
 
-    expect(result).toEqual({ ok: true, version: '2031-03', changed: true, error: null });
+    expect(result).toMatchObject({ ok: true, version: '2031-03', changed: true, error: null });
     // Selbsttätig geholt: niemand hat es ausgelöst.
     expect((await geoip.geoipOverview()).uploadedBy).toBeNull();
   });
@@ -350,7 +395,7 @@ describeWithDatabase('maybeRefreshGeoip', () => {
     at('2031-06-02T03:16:59.900Z');
     answers['2031-06'] = 'file';
     const second = await geoip.maybeRefreshGeoip();
-    expect(second).toEqual({ ok: true, version: '2031-06', changed: true, error: null });
+    expect(second).toMatchObject({ ok: true, version: '2031-06', changed: true, error: null });
     expect((await geoip.geoipOverview()).lastAttemptError).toBeNull();
   });
 

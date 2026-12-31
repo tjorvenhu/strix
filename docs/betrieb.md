@@ -1417,7 +1417,7 @@ Let's Encrypt nur, wenn die Zone auch im Internet ausgeliefert wird.
 
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
-| `download.db-ip.com` | 443 | Strix (`lib/geoip/fetch.ts`) | Neue Länder-Tabelle. Strix folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte gilt weiter |
+| `download.db-ip.com` | 443 | Strix (`lib/geoip/fetch.ts`) | Neue Tabellen der Länder und Netzbetreiber. Strix folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte Länder-Tabelle gilt weiter, der Netzbetreiber bleibt unbekannt |
 | `www.spamhaus.org` | 443 | Strix (`lib/haproxy/blocklist-fetch.ts`) | Sperrliste „Spamhaus DROP“, einmal am Tag | nur mit dieser Liste |
 | `lists.blocklist.de` | 443 | Strix | Sperrliste „blocklist.de“ | nur mit dieser Liste |
 | `check.torproject.org` | 443 | Strix | Sperrliste „Tor-Ausgänge“ | nur mit dieser Liste |

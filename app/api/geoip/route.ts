@@ -69,13 +69,11 @@ export async function POST(request: Request) {
       action: 'geoip_table_updated',
       resource: 'settings',
       resourceId: 'geoip',
-      details:
-        `Länder-Tabelle auf Stand ${imported.version} gehoben: ${imported.v4Count} IPv4- und ` +
-        `${imported.v6Count} IPv6-Bereiche, ${imported.countryCount} Länder`,
+      details: `Von Hand hochgeladen: ${imported.summary}`,
       ip: getClientIP(request) ?? undefined,
     });
 
-    return ok(await geoipOverview());
+    return ok({ ...(await geoipOverview()), imported: imported.dataset });
   } catch (err) {
     return handleError(err);
   }

@@ -148,7 +148,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `list_config_versions`, `get_config_version_diff` | lesen | gespeicherte Fassungen von `haproxy.cfg`, Unterschied einer Fassung zu heute, Hashes und Schlüssel als `***` |
 | `restore_config_version` | schreiben | eine Fassung zurückholen → `runId` |
 | `get_error_pages`, `redeploy_error_pages` | lesen, schreiben | Fehlerseiten, im gespeicherten Design neu schreiben |
-| `get_geoip`, `refresh_geoip`, `set_geoip_auto_refresh` | lesen, schreiben | Länder-Tabelle |
+| `get_geoip`, `refresh_geoip`, `set_geoip_auto_refresh` | lesen, schreiben | Tabellen der Länder und Netzbetreiber |
 
 Welche Route zu welchem Werkzeug gehört:
 

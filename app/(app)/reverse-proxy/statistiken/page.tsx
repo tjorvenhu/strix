@@ -25,6 +25,8 @@ import ConnectionsSheet from '@/components/reverse-proxy/ConnectionsSheet';
 import LiveTraffic, { type LiveMetric } from '@/components/reverse-proxy/LiveTraffic';
 import TrafficSheet, { type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
 import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
+import type { StatsOverview } from '@/lib/haproxy/stats-overview';
+import type { TrafficOverview } from '@/lib/haproxy/traffic';
 import { statusColor, statusName, type Dimension } from '@/lib/haproxy/traffic-detail';
 import type { ChartPoint } from '@/lib/systems/series';
 import { MISSING, formatBytes, formatCount, formatDateTime, formatShare, formatTime, msgid } from '@/lib/i18n';
@@ -48,15 +50,17 @@ import { STATS_FORMATS, STATUS_SERIES, seriesPerLocale } from './format';
  *    Tagen alle fünfzehn Sekunden neu gelesen wird.
  *  - **Wer** zugegriffen hat: Adressen, Länder, Pfade. Das steht nur im
  *    Access-Log auf der Maschine, und ein Lauf liest dort bis zu 200 000 Zeilen.
- *    Deshalb ein eigener, langsamer Takt (`TRAFFIC_POLL_MS`), und nie zwei
- *    Läufe gleichzeitig.
+ *    Beim Öffnen steht deshalb die letzte Auswertung da, die der Server noch hat,
+ *    und eine neue kommt leise hinterher. Danach ein eigener, langsamer Takt
+ *    (`TRAFFIC_POLL_MS`), und nie zwei Läufe gleichzeitig.
  *
  * Sie in EINE Route zu legen hätte geheißen, dass jeder Poll-Takt das Log
  * liest. Deshalb zwei Routen und zwei Ladezustände, sichtbar getrennt: der
  * untere Block trägt seinen eigenen Knopf und seinen eigenen Zeitstempel.
  *
  * Nachladen ist immer leise: kein Platzhalter, kein Spinner. Den gibt es nur
- * beim ersten Laden und nach einer Handlung (Zeitraum, Dienst, Knopf).
+ * beim ersten Laden und beim Wechsel des Dienstes. Ein anderer Zeitraum tauscht
+ * die Zahlen aus, ohne die Seite zu leeren.
  *
  * ── Warum der Zeitraum nur für die obere Hälfte gilt ──
  *
@@ -74,74 +78,6 @@ import { STATS_FORMATS, STATUS_SERIES, seriesPerLocale } from './format';
  */
 
 /* ══════════════════════════════════════════════════════════════════════
- * Was von den Routen kommt
- * ══════════════════════════════════════════════════════════════════════ */
-
-type Metrics = Record<string, number | null>;
-
-interface StatsResponse {
-  hours: number;
-  bucketMinutes: number;
-  /** Wie viele Rasterpunkte dahinterstehen. Unter zwei gibt es keine Differenz
-   *  und damit keinen einzigen Balken — siehe den Hinweis auf der Seite. */
-  samples: number;
-  series: ({ at: string } & Metrics)[];
-  totals: Metrics;
-  services: { scope: string; serverId: string; serverName: string; requests: number }[];
-  proxies: { $id: string; name: string }[];
-}
-
-interface Counted {
-  key: string;
-  count: number;
-}
-
-interface TrafficResponse {
-  collectedAt: string;
-  scope: string | null;
-  lines: number;
-  proxies: {
-    serverId: string;
-    serverName: string;
-    source: 'file' | 'journal' | 'none';
-    logPath: string | null;
-    error: string | null;
-    lines: number | null;
-    parsed: number | null;
-    from: string | null;
-    to: string | null;
-  }[];
-  totals: {
-    lines: number;
-    parsed: number;
-    bytes: number;
-    uniqueIps: number;
-    uniqueIpsExact: boolean;
-    from: string | null;
-    to: string | null;
-  };
-  countries: { code: string; count: number }[];
-  countryCoverage: number | null;
-  countryUnknown: number;
-  geoipAvailable: boolean;
-  ips: (Counted & { country: string | null })[];
-  paths: Counted[];
-  statusCodes: Counted[];
-  methods: Counted[];
-  hours: { hour: string; count: number }[];
-  backends: {
-    backend: string;
-    requests: number;
-    http2xx: number;
-    http3xx: number;
-    http4xx: number;
-    http5xx: number;
-    httpOther: number;
-    bytes: number;
-  }[];
-}
-
-/* ══════════════════════════════════════════════════════════════════════
  * Konstanten — stabil, weil MetricChart memoisiert ist
  * ══════════════════════════════════════════════════════════════════════ */
 
@@ -154,6 +90,8 @@ interface TrafficResponse {
  * darüber in Stunden rechnet. Ein verdeckter Tab fragt nicht (`usePolling`).
  */
 const TRAFFIC_POLL_MS = 120_000;
+/** Eine Auswertung, die beim Öffnen älter ist, wird gleich erneuert. */
+const TRAFFIC_FRESH_MS = 30_000;
 
 const METRICS: readonly LiveMetric[] = ['anfragen', 'menge', 'antwortzeit', 'verbindungen', 'fehler'];
 const isMetric = (value: string): value is LiveMetric => (METRICS as readonly string[]).includes(value);
@@ -255,12 +193,14 @@ function StatsView() {
   );
 
   const nameOf = useTargetNames();
-  const [stats, setStats] = useState<StatsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  /** Mit dem Dienst, zu dem sie gehört: unter einem anderen Titel stünden die Zahlen falsch. */
+  const [loaded, setLoaded] = useState<{ scope: string; stats: StatsOverview } | null>(null);
+  const stats = loaded?.scope === scope ? loaded.stats : null;
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const [traffic, setTraffic] = useState<TrafficResponse | null>(null);
+  const [analysed, setAnalysed] = useState<{ scope: string; traffic: TrafficOverview } | null>(null);
+  const traffic = analysed?.scope === scope ? analysed.traffic : null;
   const [trafficLoading, setTrafficLoading] = useState(false);
   const [trafficError, setTrafficError] = useState('');
 
@@ -286,13 +226,14 @@ function StatsView() {
 
   /** `?wert=`: von einer Kachel der Übersicht. Erst wenn die Diagramme stehen, sonst gibt es nichts, wohin. */
   const wanted = searchParams.get('wert');
+  const ready = stats !== null;
   useEffect(() => {
-    if (!wanted || loading) return;
+    if (!wanted || !ready) return;
     const url = new URL(window.location.href);
     url.searchParams.delete('wert');
     window.history.replaceState(null, '', url);
     if (isMetric(wanted)) openMetric(wanted);
-  }, [wanted, loading, openMetric]);
+  }, [wanted, ready, openMetric]);
 
   const chart = (metric: LiveMetric) => ({ id: `wert-${metric}`, className: pointed === metric ? 'is-pointed' : undefined });
 
@@ -303,9 +244,8 @@ function StatsView() {
   const statsRequest = useRef(0);
 
   const loadStats = useCallback(
-    async (quiet = false) => {
+    async () => {
       const id = ++statsRequest.current;
-      if (!quiet) setLoading(true);
       try {
         const params = new URLSearchParams({ hours });
         if (scope) params.set('scope', scope);
@@ -313,12 +253,10 @@ function StatsView() {
         const data = await res.json();
         if (id !== statsRequest.current) return;
         if (!data.success) throw new Error(data.error);
-        setStats(data.data as StatsResponse);
+        setLoaded({ scope, stats: data.data as StatsOverview });
         setError('');
       } catch (err: unknown) {
         if (id === statsRequest.current) setError(errorText(err, t('Die Zeitreihe konnte nicht geladen werden.')));
-      } finally {
-        if (id === statsRequest.current) setLoading(false);
       }
     },
     [apiFetch, hours, scope, t]
@@ -331,14 +269,14 @@ function StatsView() {
   // Kein eigener Takt: `LiveTraffic` meldet die neue Runde des Sammlers, und
   // genau dann gibt es einen neuen Punkt. Ein fester Takt von einer Minute lag
   // bis zu einer Minute daneben, ein schnellerer läse dieselben Zeilen mehrfach.
-  const onRound = useCallback(() => void loadStats(true), [loadStats]);
+  const onRound = useCallback(() => void loadStats(), [loadStats]);
 
   /** Eigener Zustand für den Knopf, damit die Liste stehen bleibt statt hinter
    *  einem Platzhalter zu verschwinden — siehe docs/oberflaeche.md. */
   const refresh = useCallback(async () => {
     setRefreshing(true);
     const started = Date.now();
-    await loadStats(true);
+    await loadStats();
     // Ohne Mindestdauer blitzt der Spinner bei einer schnellen Antwort nur auf,
     // und das sieht aus wie ein Fehler statt wie ein Ladevorgang.
     const rest = 400 - (Date.now() - started);
@@ -353,48 +291,62 @@ function StatsView() {
   /** Wie bei der Zeitreihe: nach einem Wechsel des Dienstes gilt nur die Antwort auf die letzte Anfrage. */
   const trafficRequest = useRef(0);
 
-  const loadTraffic = useCallback(
-    async (quiet = false) => {
-      if (quiet && trafficBusy.current) return;
+  /** Gibt zurück, wie alt die Auswertung ist, oder `null`, wenn sie nicht mehr gefragt war. */
+  const readTraffic = useCallback(
+    async (fresh: boolean): Promise<number | null> => {
       const id = ++trafficRequest.current;
       trafficBusy.current = true;
-      if (!quiet) {
-        setTrafficLoading(true);
-        setTrafficError('');
-      }
       try {
         const params = new URLSearchParams();
         if (scope) params.set('scope', scope);
-        const res = await apiFetch(`/api/haproxy/traffic?${params}`);
+        const res = await apiFetch(
+          `/api/haproxy/traffic?${params}`,
+          fresh ? { headers: { 'Cache-Control': 'no-cache' } } : undefined
+        );
         const data = await res.json();
-        if (id !== trafficRequest.current) return;
+        if (id !== trafficRequest.current) return null;
         if (!data.success) throw new Error(data.error);
-        setTraffic(data.data as TrafficResponse);
+        const next = data.data as TrafficOverview;
+        setAnalysed({ scope, traffic: next });
         setTrafficError('');
+        return Date.now() - Date.parse(next.collectedAt);
       } catch (err: unknown) {
-        // Leise gescheitert: die letzte Auswertung bleibt stehen, ihr
-        // Zeitstempel zeigt, wie alt sie ist.
-        if (!quiet && id === trafficRequest.current) {
-          setTrafficError(errorText(err, t('Die Zugriffe konnten nicht ausgewertet werden.')));
-        }
+        if (id !== trafficRequest.current) return null;
+        throw err;
       } finally {
         // Ein überholter Lauf räumt nicht auf: der neuere läuft noch und tut es selbst.
-        if (id === trafficRequest.current) {
-          trafficBusy.current = false;
-          if (!quiet) setTrafficLoading(false);
-        }
+        if (id === trafficRequest.current) trafficBusy.current = false;
       }
     },
-    [apiFetch, scope, t]
+    [apiFetch, scope]
   );
+
+  const refreshTraffic = useCallback(async () => {
+    // Leise gescheitert: die letzte Auswertung bleibt stehen, ihr Zeitstempel zeigt, wie alt sie ist.
+    if (!trafficBusy.current) await readTraffic(true).catch(() => null);
+  }, [readTraffic]);
+
+  const failTraffic = useCallback(
+    (err: unknown) => setTrafficError(errorText(err, t('Die Zugriffe konnten nicht ausgewertet werden.'))),
+    [t]
+  );
+
+  /** Der Knopf: die Zahlen bleiben stehen, bis die neuen da sind. */
+  const analyseAgain = useCallback(async () => {
+    setTrafficLoading(true);
+    await readTraffic(true).catch(failTraffic);
+    setTrafficLoading(false);
+  }, [readTraffic, failTraffic]);
 
   // Beim Öffnen und bei jedem Wechsel des Dienstes. NICHT
   // beim Zeitraum: der gilt für die Zeitreihe, das Log liest immer sein Fenster.
   useEffect(() => {
-    loadTraffic();
-  }, [loadTraffic]);
+    readTraffic(false).then((age) => {
+      if (age !== null && age > TRAFFIC_FRESH_MS) void refreshTraffic();
+    }, failTraffic);
+  }, [readTraffic, refreshTraffic, failTraffic]);
 
-  usePolling(() => loadTraffic(true), TRAFFIC_POLL_MS);
+  usePolling(refreshTraffic, TRAFFIC_POLL_MS);
 
   /* ── Aus den Antworten Diagramme ── */
 
@@ -416,7 +368,9 @@ function StatsView() {
     [traffic]
   );
 
-  const rangeMs = Number(hours) * 3_600_000;
+  /** Der Zeitraum der Zahlen, die dastehen. Kurz nach einem Wechsel ist das noch der vorige. */
+  const shownHours = stats?.hours ?? Number(hours);
+  const rangeMs = shownHours * 3_600_000;
   const totals = stats?.totals ?? {};
   const requests = totals.requests ?? null;
   const errorRate =
@@ -500,14 +454,16 @@ function StatsView() {
       {/* Neu eingehängt je Dienst: sonst meldete der Wechsel eine „neue Runde". */}
       <LiveTraffic key={scope} scope={scope || undefined} onOpen={openMetric} onRound={onRound} />
 
-      {loading ? (
-        <>
-          <SkeletonKpis count={8} />
-          <div className="viz-grid">
-            <SkeletonChart />
-            <SkeletonChart />
-          </div>
-        </>
+      {!stats ? (
+        !error && (
+          <>
+            <SkeletonKpis count={8} />
+            <div className="viz-grid">
+              <SkeletonChart />
+              <SkeletonChart />
+            </div>
+          </>
+        )
       ) : (
         <>
           {/*
@@ -519,7 +475,7 @@ function StatsView() {
             andere erst nach der zweiten Runde. Ohne diesen Satz stehen fünf
             Diagramme auf „keine Messwerte", und das liest sich wie „kaputt".
           */}
-          {stats && stats.samples < 2 && (
+          {stats.samples < 2 && (
             <div className="alert alert-info sys-block">
               <Timer size={16} style={{ flexShrink: 0 }} />
               <span>
@@ -533,7 +489,7 @@ function StatsView() {
               darüber nennt ihn, sonst liest man sie neben den Live-Werten als
               dieselbe Art Zahl. */}
           <div className="live-kpis-head">
-            <strong>{t(RANGES.find((range) => range.value === hours)?.label ?? RANGES[1].label)}</strong>
+            <strong>{t(RANGES.find((range) => Number(range.value) === shownHours)?.label ?? RANGES[1].label)}</strong>
           </div>
           <div className="kpi-grid strix-kpis-8 sys-block">
             <Kpi
@@ -576,8 +532,8 @@ function StatsView() {
             <Kpi
               icon={<Users size={16} />}
               label={t('IP-Adressen')}
-              value={traffic ? fmt.count(traffic.totals.uniqueIps) : MISSING}
-              onClick={traffic?.totals.parsed ? () => setOpening({ tab: 'ip' }) : undefined}
+              value={traffic ? fmt.count(traffic.uniqueIps) : MISSING}
+              onClick={traffic?.parsed ? () => setOpening({ tab: 'ip' }) : undefined}
             />
             <Kpi
               icon={<Globe size={16} />}
@@ -633,7 +589,7 @@ function StatsView() {
               title={t('Anfragen nach Statusklasse')}
               subtitle={t(
                 'Summe je {minutes} Minuten, je Klasse eine Linie. Das Gesamtaufkommen steht als Kennzahl oben.',
-                { minutes: stats?.bucketMinutes ?? 5 }
+                { minutes: stats.bucketMinutes }
               )}
             >
               <MetricChart
@@ -724,15 +680,15 @@ function StatsView() {
             <ChartCard
               title={t('Zugriffe je Stunde')}
               subtitle={
-                traffic?.totals.from
+                traffic?.from
                   ? t('Aus dem Access-Log, {from} bis {to}.', {
-                      from: formatDateTime(locale, traffic.totals.from),
-                      to: traffic.totals.to ? formatDateTime(locale, traffic.totals.to) : MISSING,
+                      from: formatDateTime(locale, traffic.from),
+                      to: traffic.to ? formatDateTime(locale, traffic.to) : MISSING,
                     })
                   : t('Aus dem Access-Log.')
               }
             >
-              {trafficLoading ? (
+              {!traffic && !trafficError ? (
                 <div className="viz-empty">
                   <Loader2 size={16} className="spin" style={{ marginRight: 8 }} />
                   {t('Das Log wird ausgewertet…')}
@@ -742,34 +698,28 @@ function StatsView() {
                   data={hourPoints}
                   series={REQUEST_SERIES[locale]}
                   format={fmt.countShort}
-                integers
+                  integers
                   rangeMs={24 * 3_600_000}
                   area
                 />
               )}
             </ChartCard>
           </div>
-
-          {/* ── Wer zugreift ── */}
-          <TrafficSection
-            traffic={traffic}
-            loading={trafficLoading}
-            error={trafficError}
-            onReload={() => loadTraffic()}
-            onOpen={setOpening}
-            scope={scope}
-          />
-
-          {/* ── Die Dienste ── */}
-          {!scope && stats && (
-            <ServiceTable
-              nameOf={nameOf}
-              services={stats.services}
-              onSelect={selectScope}
-              hours={Number(hours)}
-            />
-          )}
         </>
+      )}
+
+      {/* ── Wer zugreift ── eigene Quelle, eigenes Tempo: wartet nicht auf die Zeitreihe. */}
+      <TrafficSection
+        traffic={traffic}
+        busy={trafficLoading}
+        error={trafficError}
+        onReload={analyseAgain}
+        onOpen={setOpening}
+        scope={scope}
+      />
+
+      {!scope && stats && (
+        <ServiceTable nameOf={nameOf} services={stats.services} onSelect={selectScope} hours={stats.hours} />
       )}
 
       {connections && !opening && (
@@ -842,22 +792,21 @@ function RankingCard({
  */
 function TrafficSection({
   traffic,
-  loading,
+  busy,
   error,
   onReload,
   onOpen,
   scope,
 }: {
-  traffic: TrafficResponse | null;
-  loading: boolean;
+  traffic: TrafficOverview | null;
+  /** Der Knopf arbeitet. Die Zahlen bleiben dabei stehen. */
+  busy: boolean;
   error: string;
   onReload: () => void;
   onOpen: (opening: TrafficOpening) => void;
   scope: string;
 }) {
   const { t, plural, locale } = useT();
-  const withoutLog = traffic?.proxies.filter((proxy) => proxy.source === 'none') ?? [];
-  const failed = traffic?.proxies.filter((proxy) => proxy.error) ?? [];
 
   return (
     <div className="sys-block">
@@ -872,28 +821,22 @@ function TrafficSection({
           <p className="card-subtitle">
             {traffic
               ? t('{parsed} von {lines} gelesenen Zeilen ausgewertet, zuletzt {time}.', {
-                  parsed: formatCount(locale, traffic.totals.parsed),
-                  lines: formatCount(locale, traffic.totals.lines),
+                  parsed: formatCount(locale, traffic.parsed),
+                  lines: formatCount(locale, traffic.lines),
                   time: formatTime(locale, traffic.collectedAt, true),
                 })
               : t('Aus dem Access-Log von HAProxy.')}
           </p>
         </div>
-        <button className="btn btn-secondary btn-sm" onClick={onReload} disabled={loading}>
-          {loading ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
+        <button className="btn btn-secondary btn-sm" onClick={onReload} disabled={busy}>
+          {busy ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
           {t('Neu auswerten')}
         </button>
       </div>
 
       {error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
-      {failed.map((proxy) => (
-        <div className="alert alert-warning sys-block" key={proxy.serverId}>
-          {proxy.error}
-        </div>
-      ))}
-
-      {!loading && traffic && withoutLog.length > 0 && failed.length === 0 && (
+      {traffic && !traffic.logFound && (
         <div className="alert alert-info sys-block">
           {t(
             'Es wurde kein HAProxy-Log gefunden. Strix schreibt das Log des HAProxy-Containers mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert. Die Zahlen oben (aus HAProxys eigener Statistik) stimmen trotzdem.'
@@ -901,12 +844,14 @@ function TrafficSection({
         </div>
       )}
 
-      {loading ? (
-        <div className="viz-grid">
-          <SkeletonChart />
-          <SkeletonChart />
-        </div>
-      ) : !traffic || traffic.totals.parsed === 0 ? (
+      {!traffic ? (
+        !error && (
+          <div className="viz-grid">
+            <SkeletonChart />
+            <SkeletonChart />
+          </div>
+        )
+      ) : traffic.parsed === 0 ? (
         <div className="empty-state">
           <FileText size={40} />
           <h3>{t('Keine auswertbaren Zeilen')}</h3>
@@ -945,7 +890,7 @@ function TrafficSection({
             <RankingCard
               dim="ip"
               title={t('Adressen')}
-              subtitle={plural(traffic.totals.uniqueIps, {
+              subtitle={plural(traffic.uniqueIps, {
                 one: '{count} Adresse im Fenster.',
                 other: '{count} verschiedene im Fenster.',
               })}
@@ -1093,7 +1038,7 @@ function ServiceTable({
   onSelect,
   hours,
 }: {
-  services: StatsResponse['services'];
+  services: StatsOverview['services'];
   nameOf: (backend: string) => string;
   onSelect: (scope: string) => void;
   hours: number;

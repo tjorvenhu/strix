@@ -32,6 +32,7 @@ import {
 import { startLogFollower } from './haproxy-log';
 import { HEALTH_CHECK_INTERVAL_MS, runDailyChecks, runHealthChecks } from './notifications/checks';
 import { maybeRefreshGeoip } from './geoip/fetch';
+import { warmHistory } from './haproxy/stats-history';
 import { getBackupSettings } from './backup/settings';
 import {
   BACKUP_INTERRUPTED,
@@ -360,6 +361,7 @@ export async function initializeScheduler(): Promise<void> {
   setTimeout(() => void alignBundled((line) => log(`Angleichen: ${line}`)), 90_000);
   // Eine frische Installation bringt den Stand des Abbilds mit: gleich nachsehen.
   setTimeout(() => void maybeRefreshGeoip(), 30_000);
+  setTimeout(() => void warmHistory().catch((err) => log(`Zeitreihe nicht vorgeladen: ${err instanceof Error ? err.message : String(err)}`)), 45_000);
   // Ein Server, der nachts aus ist, erreicht 03:17 nie: ohne das erneuerte er nichts und warnte auch nicht.
   setTimeout(() => void runDaily(), DAILY_AFTER_START_MS);
   log('gestartet');

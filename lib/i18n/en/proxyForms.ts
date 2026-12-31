@@ -288,6 +288,28 @@ export const proxyForms: Dictionary = {
   'Es gilt die Zeit aus der Grundkonfiguration.': 'The time from the base configuration applies.',
 
   // Länder-Tabelle (`GeoipPanel.tsx`)
+  'Tabellen auf Stand {version}': 'Tables at version {version}',
+  'Länder und Netzbetreiber von db-ip.com geholt.': 'Fetched countries and network operators from db-ip.com.',
+  'Die Tabellen sind aktuell': 'The tables are up to date',
+  'Strix erneuert die Tabellen wieder selbst.': 'Strix renews the tables automatically again.',
+  'Strix lädt die Tabellen nicht mehr selbst.': 'Strix no longer downloads the tables automatically.',
+  'Betreiber-Tabelle auf Stand {version}.': 'Operator table at version {version}.',
+  'Länder-Tabelle auf Stand {version}.': 'Country table at version {version}.',
+  'Länder und Netzbetreiber': 'Countries and network operators',
+  'Aus zwei Tabellen macht die Statistik aus einer Adresse ein Land und den Betreiber ihres Netzes. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.':
+    'Two tables turn an address into a country and the operator of its network. The lookup happens in Strix itself: no visitor address is sent to an external service.',
+  'Netzbetreiber': 'Network operators',
+  '{count}, Stand {version}': '{count}, version {version}',
+  'Noch keine Tabelle': 'No table yet',
+  'Solange eine Tabelle nicht vom laufenden Monat ist, fragt Strix einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleiben die Tabellen auf ihrem Stand, bis sie von Hand erneuert werden.':
+    'As long as a table is not from the current month, Strix asks db-ip.com for the new file once a day. DB-IP publishes it at the beginning of the month. Visitor addresses do not leave the server. When turned off, the tables stay at their version until renewed manually.',
+  'Strix lädt einmal im Monat zwei Dateien von db-ip.com.': 'Strix downloads two files from db-ip.com once a month.',
+  'Der Datensatz „IP to Country Lite“ oder „IP to ASN Lite“ von DB-IP, monatlich und kostenlos. Welcher es ist, erkennt Strix. Die Datei wird genommen, wie sie kommt: gepackt (.csv.gz) oder ausgepackt. Der Monat muss im Dateinamen stehen, nur dort ist der Stand vermerkt.':
+    'The “IP to Country Lite” or “IP to ASN Lite” dataset from DB-IP, monthly and free. Strix recognizes which one it is. The file is accepted as it comes: packed (.csv.gz) or unpacked. The month must be in the file name, it is the only place that states the version.',
+  'Länder und Netzbetreiber: {link}, Lizenz CC BY 4.0.':
+    'Countries and network operators: {link}, license CC BY 4.0.',
+  'Aus der Datei wurden nur {count} Bereiche. Sie ist unvollständig.':
+    'The file yielded only {count} ranges. It is incomplete.',
   'Von db-ip.com geholt': 'Fetched from db-ip.com',
   'Von Hand hochgeladen': 'Uploaded manually',
   'Mit Strix mitgeliefert': 'Bundled with Strix',
@@ -296,18 +318,11 @@ export const proxyForms: Dictionary = {
   'Keine Tabelle vorhanden. {renewal}': 'No table available. {renewal}',
   'Stand {version}. {renewal}': 'Version {version}. {renewal}',
   '{v4} IPv4 · {v6} IPv6': '{v4} IPv4 · {v6} IPv6',
-  'Länder-Tabelle auf Stand {version}': 'Country table at version {version}',
-  '{v4} IPv4- und {v6} IPv6-Bereiche von db-ip.com geholt.': 'Fetched {v4} IPv4 and {v6} IPv6 ranges from db-ip.com.',
-  'Von db-ip.com geholt.': 'Fetched from db-ip.com.',
-  'Länder-Tabelle ist aktuell': 'Country table is up to date',
   'Stand {version}. Eine neuere Datei gibt es bei DB-IP noch nicht.': 'Version {version}. DB-IP does not have a newer file yet.',
   'Erneuern fehlgeschlagen': 'Renewal failed',
-  'Strix erneuert die Länder-Tabelle wieder selbst.': 'Strix renews the country table automatically again.',
-  'Strix lädt die Länder-Tabelle nicht mehr selbst.': 'Strix no longer downloads the country table automatically.',
   'Umschalten fehlgeschlagen': 'Switching failed',
   '„{file}“ nennt keinen Stand. Erwartet wird der Monat im Dateinamen, so wie DB-IP ihn ausliefert: dbip-country-lite-2026-08.csv.gz':
     '“{file}” does not state a version. The month is expected in the file name, the way DB-IP delivers it: dbip-country-lite-2026-08.csv.gz',
-  '{v4} IPv4- und {v6} IPv6-Bereiche übernommen.': 'Imported {v4} IPv4 and {v6} IPv6 ranges.',
   'Die Datei konnte nicht gelesen werden.': 'The file could not be read.',
   'Auf die mitgelieferte Tabelle zurück?': 'Go back to the bundled table?',
   'Danach gilt die mitgelieferte Fassung. Sie ist in der Regel älter. Beim nächsten selbsttätigen Abruf holt Strix wieder die aktuelle.':
@@ -316,8 +331,6 @@ export const proxyForms: Dictionary = {
     'The bundled version then applies again. It is usually older, so the countries in the statistics become less accurate. Nothing else changes.',
   'Es gilt wieder die mitgelieferte Tabelle.': 'The bundled table applies again.',
   'Länder-Tabelle': 'Country table',
-  'Aus ihr macht die Statistik aus einer Adresse ein Land. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.':
-    'The statistics use it to turn an address into a country. The lookup happens in Strix itself: no visitor address is sent to a third-party service.',
   'Jetzt erneuern': 'Renew now',
   'Der Zustand der Länder-Tabelle konnte nicht geladen werden.': 'The state of the country table could not be loaded.',
   'Der letzte Abruf am {time} ist gescheitert.': 'The last download on {time} failed.',
@@ -341,18 +354,11 @@ export const proxyForms: Dictionary = {
   '{time} von {user}': '{time} by {user}',
   '{time}, selbsttätig': '{time}, automatically',
   'Selbsttätig erneuern': 'Renew automatically',
-  'Solange die Tabelle nicht vom laufenden Monat ist, fragt Strix einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt die Tabelle auf ihrem Stand, bis sie von Hand erneuert wird.':
-    'As long as the table is not from the current month, Strix asks db-ip.com for the new file once a day. DB-IP publishes it at the start of the month. Visitor addresses do not leave the server. When turned off, the table stays at its version until it is renewed manually.',
-  'Strix lädt einmal im Monat eine Datei von db-ip.com.':
-    'Strix downloads a file from db-ip.com once a month.',
   'Von Hand hochladen': 'Upload manually',
-  'Der Datensatz „IP to Country Lite“ von DB-IP, monatlich und kostenlos. Die Datei wird genommen, wie sie kommt: gepackt (.csv.gz) oder ausgepackt. Der Monat muss im Dateinamen stehen, nur dort ist der Stand des Datensatzes vermerkt.':
-    'The “IP to Country Lite” dataset from DB-IP, monthly and free. The file is taken as it comes: compressed (.csv.gz) or uncompressed. The month must be in the file name, it is the only place where the version of the dataset is recorded.',
   'Für Server ohne Zugang nach außen.': 'For servers without outbound access.',
   'Datei wählen': 'Choose file',
   'Datensatz bei DB-IP': 'Dataset at DB-IP',
   'Auf mitgelieferte zurück': 'Back to bundled table',
-  'Länderdaten: {link}, Lizenz CC BY 4.0.': 'Country data: {link}, license CC BY 4.0.',
   // Zertifikate: hochladen, eigener ACME-Server, eigener DNS-Server
   "Diese Installation stellt keine Zertifikate selbst aus. Laden Sie zuerst unter Zertifikate eins hoch, das die Domains abdeckt.": "This installation does not issue certificates itself. First upload one under Certificates that covers the domains.",
   "Diese Installation stellt keine Zertifikate selbst aus, und für diese Domains liegt keins vor. Laden Sie es zuerst unter {page} hoch.": "This installation does not issue certificates itself, and there is none for these domains. Upload it first under {page}.",

@@ -1,177 +1,76 @@
 import { describe, it, expect } from 'vitest';
-import {
-  bucketMs,
-  bucketise,
-  foldInBackends,
-  sumUp,
-} from '@/lib/haproxy/stats-series';
+import type { MetricSlot } from '@/lib/db/metrics-query';
+import { foldInBackends, STEPS, stepFor, sumUp, toPoints } from '@/lib/haproxy/stats-series';
 import { HAPROXY_METRICS_RETENTION_DAYS } from '@/lib/haproxy/stats-collect';
 import { clampHours } from '@/lib/haproxy/stats-overview';
-import type { HaproxyMetric } from '@/lib/types';
 
 /**
- * Aus Messzeilen werden Diagrammpunkte.
- *
- * Der Test ist da, weil beim ersten Anlauf genau hier zwei Fehler standen, die
- * eine Seite ergeben, die nicht kaputt aussieht, sondern falsch:
- *
- *  - Die Antwortzeiten wurden aus den FRONTEND-Zeilen genommen. `qtime`,
- *    `ctime`, `rtime` und `ttime` stehen dort aber leer — ein Frontend hat kein
- *    Ziel und misst keine Antwortzeit. Das Diagramm blieb für immer leer.
- *  - Die Mittelwerte wurden ungewichtet gemittelt. Ein Backend mit drei
- *    Anfragen und 900 ms zog die Kurve dann genauso weit hoch wie eines mit
- *    zehntausend Anfragen und 40 ms.
+ * Aus Fenstern werden Diagrammpunkte. Wie Zeilen zu Fenstern werden, prüft
+ * `tests/db/metrics-query.test.ts` gegen ein echtes Postgres.
  */
 
-const BASE: HaproxyMetric = {
-  $id: 'x', $createdAt: '', $updatedAt: '',
-  serverId: 's1', scope: 'a', kind: 'backend', collectedAt: '',
-  requests: null, http2xx: null, http3xx: null, http4xx: null, http5xx: null,
-  httpOther: null, denied: null, errors: null, retries: null,
-  bytesInKb: null, bytesOutKb: null,
-  responseMs: null, totalMs: null, queueMs: null,
-  sessionsCurrent: null, sessionsMax: null,
-} as HaproxyMetric;
+const NOON = Date.parse('2026-02-06T12:00:00.000Z');
 
-function metric(at: string, values: Partial<HaproxyMetric>): HaproxyMetric {
-  return { ...BASE, collectedAt: at, ...values };
+function slot(values: Partial<MetricSlot> = {}): MetricSlot {
+  return {
+    kind: 'backend', scope: 'a', at: NOON, rounds: 1,
+    requests: null, http2xx: null, http3xx: null, http4xx: null, http5xx: null, httpOther: null,
+    denied: null, errors: null, retries: null, bytesInKb: null, bytesOutKb: null,
+    sessionsCurrent: null, sessionsMax: null,
+    responseMsTop: null, responseMsWeight: null, totalMsTop: null, totalMsWeight: null, queueMsTop: null, queueMsWeight: null,
+    ...values,
+  };
 }
 
-const HOUR = 60 * 60_000;
-
-describe('bucketMs', () => {
+describe('stepFor', () => {
   it('wählt das Raster nach dem Zeitraum', () => {
-    expect(bucketMs(3)).toBe(60_000);
-    expect(bucketMs(6)).toBe(2 * 60_000);
-    expect(bucketMs(24)).toBe(10 * 60_000);
-    expect(bucketMs(72)).toBe(30 * 60_000);
-    expect(bucketMs(720)).toBe(12 * HOUR);
+    expect(stepFor(3).width).toBe(60_000);
+    expect(stepFor(6).width).toBe(2 * 60_000);
+    expect(stepFor(24).width).toBe(10 * 60_000);
+    expect(stepFor(72).width).toBe(30 * 60_000);
+    expect(stepFor(336).width).toBe(2 * 60 * 60_000);
   });
 
   it('bleibt in jeder Stufe unter rund 200 Punkten je Reihe', () => {
     // Feiner zu rastern macht die Kurve nicht genauer, sondern nur langsamer:
     // eine Kachel ist rund 900 Pixel breit.
-    for (const hours of [3, 6, 24, 72, 168, 720]) {
-      expect(Math.round((hours * HOUR) / bucketMs(hours))).toBeLessThanOrEqual(200);
-    }
+    for (const { hours, width } of STEPS) expect((hours * 3_600_000) / width).toBeLessThanOrEqual(200);
   });
 });
 
-describe('bucketise: Mengen', () => {
-  it('summiert über Zeitpunkte UND Abschnitte', () => {
-    const points = bucketise(
-      [
-        metric('2026-02-06T12:00:00.000Z', { scope: 'a', requests: 100 }),
-        metric('2026-02-06T12:00:00.000Z', { scope: 'b', requests: 50 }),
-        metric('2026-02-06T12:30:00.000Z', { scope: 'a', requests: 30 }),
-      ],
-      HOUR
-    );
-    expect(points).toHaveLength(1);
-    expect(points[0].requests).toBe(180);
-  });
-
-  it('trennt die Fenster', () => {
-    const points = bucketise(
-      [
-        metric('2026-02-06T12:59:00.000Z', { requests: 10 }),
-        metric('2026-02-06T13:01:00.000Z', { requests: 20 }),
-      ],
-      HOUR
-    );
-    expect(points.map((p) => p.requests)).toEqual([10, 20]);
+describe('toPoints', () => {
+  it('sortiert nach der Zeit', () => {
+    const points = toPoints([slot({ at: NOON + 60_000, requests: 2 }), slot({ requests: 1 })]);
+    expect(points.map((point) => point.requests)).toEqual([1, 2]);
     expect(points[0].at).toBe('2026-02-06T12:00:00.000Z');
   });
 
-  it('macht aus lauter Unbekanntem kein 0', () => {
+  it('mittelt Momentanwerte über die Runden', () => {
+    expect(toPoints([slot({ rounds: 2, sessionsCurrent: 8 })])[0].sessionsCurrent).toBe(4);
+  });
+
+  it('teilt Antwortzeiten durch ihr Gewicht, und ohne eine Anfrage gibt es keine', () => {
+    expect(toPoints([slot({ responseMsTop: 402_700, responseMsWeight: 10_003 })])[0].responseMs).toBe(40);
+    expect(toPoints([slot({ responseMsTop: 0, responseMsWeight: 0 })])[0].responseMs).toBeNull();
+  });
+
+  it('macht aus Unbekanntem keine 0', () => {
     // Eine Stunde ohne Messung ist eine Lücke in der Kurve und kein Nullbalken.
-    const points = bucketise([metric('2026-02-06T12:00:00.000Z', { sessionsCurrent: 3 })], HOUR);
-    expect(points[0].requests).toBeNull();
-    expect(points[0].bytesOutKb).toBeNull();
-  });
-});
-
-describe('bucketise: Momentanwerte', () => {
-  it('addiert über die Abschnitte und mittelt über die Zeitpunkte', () => {
-    /*
-     * Vier gleichzeitige Sitzungen hier und drei dort sind sieben gleichzeitige
-     * — über die Abschnitte gehört das addiert. Über die Zeitpunkte gehört es
-     * gemittelt: aufaddiert wäre eine Stunde mit zwei Proben doppelt so voll
-     * wie eine mit einer.
-     */
-    const points = bucketise(
-      [
-        metric('2026-02-06T12:00:00.000Z', { scope: 'a', sessionsCurrent: 4 }),
-        metric('2026-02-06T12:00:00.000Z', { scope: 'b', sessionsCurrent: 3 }),
-        metric('2026-02-06T12:30:00.000Z', { scope: 'a', sessionsCurrent: 1 }),
-      ],
-      HOUR
-    );
-    // (4 + 3) und 1, gemittelt über zwei Zeitpunkte.
-    expect(points[0].sessionsCurrent).toBe(4);
-  });
-});
-
-describe('bucketise: Mittelwerte', () => {
-  it('gewichtet die Antwortzeit mit den Anfragen', () => {
-    const points = bucketise(
-      [
-        metric('2026-02-06T12:00:00.000Z', { scope: 'gross', requests: 10_000, responseMs: 40 }),
-        metric('2026-02-06T12:00:00.000Z', { scope: 'klein', requests: 3, responseMs: 900 }),
-      ],
-      HOUR
-    );
-    // Ungewichtet wären es 470 ms — eine Zahl, die für keinen der beiden
-    // Dienste stimmt und für die Maschine erst recht nicht.
-    expect(points[0].responseMs).toBe(40);
-  });
-
-  it('ohne bekannte Anfragen zählt die Zeile einfach', () => {
-    const points = bucketise(
-      [
-        metric('2026-02-06T12:00:00.000Z', { scope: 'a', responseMs: 100 }),
-        metric('2026-02-06T12:00:00.000Z', { scope: 'b', responseMs: 200 }),
-      ],
-      HOUR
-    );
-    expect(points[0].responseMs).toBe(150);
-  });
-
-  it('ein Fenster ohne eine einzige Anfrage hat keine Antwortzeit', () => {
-    // Und nicht die Antwortzeit 0: durch null geteilt wäre hier eine erfundene
-    // Zahl entstanden.
-    const points = bucketise(
-      [metric('2026-02-06T12:00:00.000Z', { requests: 0, responseMs: 87 })],
-      HOUR
-    );
-    expect(points[0].responseMs).toBeNull();
+    const [point] = toPoints([slot({ sessionsCurrent: 3 })]);
+    expect(point.requests).toBeNull();
+    expect(point.bytesOutKb).toBeNull();
+    expect(point.responseMs).toBeNull();
   });
 });
 
 describe('foldInBackends', () => {
-  const frontend = bucketise(
-    [
-      metric('2026-02-06T12:00:00.000Z', {
-        kind: 'frontend', requests: 500, denied: 4, errors: 1,
-        sessionsCurrent: 12, responseMs: null, retries: null,
-      }),
-    ],
-    HOUR
-  );
-  const backend = bucketise(
-    [
-      metric('2026-02-06T12:00:00.000Z', {
-        kind: 'backend', requests: 480, denied: 2, errors: 3,
-        responseMs: 87, totalMs: 91, queueMs: 0, retries: 6,
-      }),
-    ],
-    HOUR
-  );
+  const at = '2026-02-06T12:00:00.000Z';
+  const frontend = [{ at, requests: 500, denied: 4, errors: 1, sessionsCurrent: 12, responseMs: null, retries: null }];
+  const backend = [{ at, requests: 480, denied: 2, errors: 3, responseMs: 87, totalMs: 91, queueMs: 0, retries: 6 }];
   const merged = foldInBackends(frontend, backend);
 
   it('trägt die reinen Backend-Spalten nach', () => {
-    // Der Fehler, wegen dem es diese Funktion gibt: ohne sie blieben
-    // Antwortzeiten und Wiederholungen in der Übersicht für immer leer.
+    // Ohne sie blieben Antwortzeiten und Wiederholungen in der Übersicht für immer leer.
     expect(merged[0].responseMs).toBe(87);
     expect(merged[0].totalMs).toBe(91);
     expect(merged[0].queueMs).toBe(0);
@@ -193,7 +92,7 @@ describe('foldInBackends', () => {
   });
 
   it('zählt Aufrufe unbekannter Domains nicht als abgewiesen', () => {
-    const unknown = bucketise([metric('2026-02-06T12:00:00.000Z', { scope: 'default_404', denied: 3 })], HOUR);
+    const unknown = [{ at, denied: 3 }];
     expect(foldInBackends(frontend, backend, unknown)[0].denied).toBe(1);
     expect(foldInBackends(frontend, [], unknown)[0].denied).toBe(1);
   });

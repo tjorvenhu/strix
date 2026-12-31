@@ -16,29 +16,16 @@ import { formatDateTimeMedium, formatNumber, msgid, type Locale, type Translator
 import { useT } from '@/lib/i18n/react';
 
 /**
- * Die Länder-Tabelle der Statistik: ihr Stand, und dass Strix sie selbst holt.
+ * Die Länder-Tabelle der Statistik und die der Netzbetreiber: ihr Stand, und dass Strix beide
+ * selbst holt (`lib/geoip/fetch.ts`).
  *
- * ── Warum das hier steht und nicht bei den Systemeinstellungen ──
+ * Sie steht hier und nicht bei den Systemeinstellungen, weil sie genau eine Sache betrifft: woher
+ * die Besucher in der Statistik kommen. Der Upload steht hinten, er ist für Server, die nicht
+ * nach außen dürfen.
  *
- * Weil es genau eine Sache betrifft: die Länderverteilung auf
- * `/reverse-proxy/statistiken`. Unter „Einstellungen" der Anwendung stünde eine
- * Datei, deren Zweck man von dort aus nicht sieht.
- *
- * ── Warum der Zustand vorn steht und der Upload hinten ──
- *
- * Früher war diese Karte ein Formular: Datei bei DB-IP holen, hier hochladen,
- * jeden Monat. Das unterblieb. Jetzt holt Strix die Datei selbst
- * (`lib/geoip/fetch.ts`), und die Karte sagt, ob das klappt. Der Upload bleibt
- * für Server, die nicht nach außen dürfen.
- *
- * ── Warum der Stand beim Upload aus dem Dateinamen kommt ──
- *
- * DB-IP liefert `dbip-country-lite-2026-08.csv.gz`, und der Monat darin ist die
- * einzige Stelle, an der steht, von wann der Datensatz ist — in der CSV selbst
- * steht er nicht. Er wird deshalb hier ausgelesen und mitgeschickt, und die
- * Route lehnt ab, was ihn nicht hat. Das Hochladedatum stattdessen zu nehmen
- * wäre die bequeme und falsche Lösung: wer eine ein Jahr alte Datei von heute
- * hochlädt, hätte danach einen grünen Haken ohne Deckung.
+ * Der Stand einer hochgeladenen Datei kommt aus ihrem Namen (`dbip-country-lite-2026-08.csv.gz`),
+ * in der CSV steht er nicht. Das Hochladedatum zu nehmen wäre falsch: wer eine ein Jahr alte
+ * Datei von heute hochlädt, hätte danach einen grünen Haken ohne Deckung.
  */
 
 const ORIGIN_LABELS: Record<GeoipOverview['origin'], string> = {
@@ -106,18 +93,12 @@ export default function GeoipPanel() {
         next.changed
           ? {
               variant: 'success',
-              title: t('Länder-Tabelle auf Stand {version}', { version: next.version ?? t('unbekannt') }),
-              message:
-                next.v4Count !== null && next.v6Count !== null
-                  ? t('{v4} IPv4- und {v6} IPv6-Bereiche von db-ip.com geholt.', {
-                      v4: formatNumber(locale, next.v4Count),
-                      v6: formatNumber(locale, next.v6Count),
-                    })
-                  : t('Von db-ip.com geholt.'),
+              title: t('Tabellen auf Stand {version}', { version: next.version ?? t('unbekannt') }),
+              message: t('Länder und Netzbetreiber von db-ip.com geholt.'),
             }
           : {
               variant: 'info',
-              title: t('Länder-Tabelle ist aktuell'),
+              title: t('Die Tabellen sind aktuell'),
               message: t('Stand {version}. Eine neuere Datei gibt es bei DB-IP noch nicht.', {
                 version: next.version ?? t('unbekannt'),
               }),
@@ -151,7 +132,7 @@ export default function GeoipPanel() {
       notify({
         variant: 'success',
         message: t(
-          enabled ? 'Strix erneuert die Länder-Tabelle wieder selbst.' : 'Strix lädt die Länder-Tabelle nicht mehr selbst.'
+          enabled ? 'Strix erneuert die Tabellen wieder selbst.' : 'Strix lädt die Tabellen nicht mehr selbst.'
         ),
       });
     } catch (err) {
@@ -169,9 +150,6 @@ export default function GeoipPanel() {
     setFormError('');
     const version = /(\d{4}-\d{2})/.exec(file.name)?.[1];
     if (!version) {
-      // Vor dem Hochladen und nicht danach: 4,5 MB durch die Leitung zu
-      // schicken, um dann am Dateinamen zu scheitern, ist eine Wartezeit für
-      // nichts.
       setFormError(
         t(
           '„{file}“ nennt keinen Stand. Erwartet wird der Monat im Dateinamen, so wie DB-IP ihn ausliefert: dbip-country-lite-2026-08.csv.gz',
@@ -191,14 +169,12 @@ export default function GeoipPanel() {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
-      const next = data.data as GeoipOverview;
+      const next = data.data as GeoipOverview & { imported: 'country' | 'asn' };
       setStatus(next);
       notify({
         variant: 'success',
-        title: t('Länder-Tabelle auf Stand {version}', { version }),
-        message: t('{v4} IPv4- und {v6} IPv6-Bereiche übernommen.', {
-          v4: formatNumber(locale, next.v4Count ?? 0),
-          v6: formatNumber(locale, next.v6Count ?? 0),
+        message: t(next.imported === 'asn' ? 'Betreiber-Tabelle auf Stand {version}.' : 'Länder-Tabelle auf Stand {version}.', {
+          version,
         }),
       });
     } catch (err) {
@@ -252,10 +228,10 @@ export default function GeoipPanel() {
         <div>
           <h2 className="card-title">
             <Globe size={17} style={{ marginRight: 6, verticalAlign: '-2px' }} />
-            {t('Länder-Tabelle')}
+            {t('Länder und Netzbetreiber')}
             <InfoHint
               text={t(
-                'Aus ihr macht die Statistik aus einer Adresse ein Land. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.'
+                'Aus zwei Tabellen macht die Statistik aus einer Adresse ein Land und den Betreiber ihres Netzes. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.'
               )}
             />
           </h2>
@@ -344,6 +320,17 @@ export default function GeoipPanel() {
               </dd>
             </div>
             <div>
+              <dt>{t('Netzbetreiber')}</dt>
+              <dd>
+                {status.operators
+                  ? t('{count}, Stand {version}', {
+                      count: formatNumber(locale, status.operators.count),
+                      version: status.operators.version,
+                    })
+                  : t('Noch keine Tabelle')}
+              </dd>
+            </div>
+            <div>
               <dt>{t('Letzter Versuch')}</dt>
               <dd>
                 {status.lastAttemptAt === null
@@ -375,11 +362,11 @@ export default function GeoipPanel() {
                     {t('Selbsttätig erneuern')}
                     <InfoHint
                       text={t(
-                        'Solange die Tabelle nicht vom laufenden Monat ist, fragt Strix einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt die Tabelle auf ihrem Stand, bis sie von Hand erneuert wird.'
+                        'Solange eine Tabelle nicht vom laufenden Monat ist, fragt Strix einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleiben die Tabellen auf ihrem Stand, bis sie von Hand erneuert werden.'
                       )}
                     />
                   </div>
-                  <div className="form-section-sub">{t('Strix lädt einmal im Monat eine Datei von db-ip.com.')}</div>
+                  <div className="form-section-sub">{t('Strix lädt einmal im Monat zwei Dateien von db-ip.com.')}</div>
                 </div>
                 <span className="toggle-switch">
                   <input
@@ -400,7 +387,7 @@ export default function GeoipPanel() {
                 {t('Von Hand hochladen')}
                 <InfoHint
                   text={t(
-                    'Der Datensatz „IP to Country Lite“ von DB-IP, monatlich und kostenlos. Die Datei wird genommen, wie sie kommt: gepackt (.csv.gz) oder ausgepackt. Der Monat muss im Dateinamen stehen, nur dort ist der Stand des Datensatzes vermerkt.'
+                    'Der Datensatz „IP to Country Lite“ oder „IP to ASN Lite“ von DB-IP, monatlich und kostenlos. Welcher es ist, erkennt Strix. Die Datei wird genommen, wie sie kommt: gepackt (.csv.gz) oder ausgepackt. Der Monat muss im Dateinamen stehen, nur dort ist der Stand vermerkt.'
                   )}
                 />
               </label>
@@ -449,7 +436,7 @@ export default function GeoipPanel() {
           </div>
 
           <p className="form-hint" style={{ marginTop: 16 }}>
-            {rich('Länderdaten: {link}, Lizenz CC BY 4.0.', {
+            {rich('Länder und Netzbetreiber: {link}, Lizenz CC BY 4.0.', {
               link: (
                 // Der Wortlaut der Namensnennung ist durch die Lizenz vorgegeben.
                 <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">

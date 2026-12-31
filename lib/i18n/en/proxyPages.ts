@@ -570,6 +570,9 @@ export const proxyPages: Dictionary = {
   'Die Grenze gilt auch für diese Oberfläche.': 'The limit applies to this interface as well.',
 
   // Einzelheiten der Statistik
+  'Land und Betreiber unbekannt': 'Country and operator unknown',
+  'Land unbekannt': 'Country unknown',
+  'Betreiber unbekannt': 'Operator unknown',
   'Alle anzeigen': 'Show all',
   'Keine Antwort': 'No response',
   'Diesen Filter gibt es nicht.': 'There is no such filter.',

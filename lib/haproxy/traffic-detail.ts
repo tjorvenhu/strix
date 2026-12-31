@@ -1,3 +1,4 @@
+import type { Operator } from '../geoip/operators';
 import { msgid } from '../i18n/translate';
 import type { Counted, TrafficFilter } from './access-log';
 import type { RequestEntry } from './log-view';
@@ -33,6 +34,8 @@ export interface TrafficDetail {
   entries: (RequestEntry & { rejection: Rejection | null })[];
   /** Zu der Adresse oder dem Land, auf das eingegrenzt ist: der Eintrag der Sperre, oder `null`, wenn keine gilt. */
   blockedBy: string | null;
+  /** Woher die Adresse kommt, auf die eingegrenzt ist. `null` darin heißt unbekannt. */
+  origin: { country: string | null; operator: Operator | null } | null;
 }
 
 /** Was im Log als Ziel steht und keines ist: HAProxy selbst, die Anmeldung, die Seite für fremde Namen. */

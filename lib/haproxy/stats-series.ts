@@ -6,9 +6,9 @@
  * `lib/` steht: es soll prüfbar sein, ohne dass eine Datenbank läuft. Die
  * Grenzfälle sind sonst nicht zu treffen — der Messpunkt ohne Vorgängerin, die
  * Spalte, die es nur in einer BACKEND-Zeile gibt, das Fenster, in dem gar keine
- * Anfrage kam.
+ * Anfrage kam. Zusammengezählt wird schon in der Datenbank (`lib/db/metrics-query.ts`).
  *
- * Ohne Laufzeit-Importe: `HaproxyMetric` kommt als reiner Typ herein.
+ * Ohne Laufzeit-Importe: die Typen kommen als reine Typen herein.
  *
  * ── Warum überhaupt verdichtet wird ──
  *
@@ -17,7 +17,7 @@
  * und Arbeit für den Browser, ohne dass ein Pixel dazukäme.
  */
 
-import type { HaproxyMetric } from '../types';
+import type { MetricSlot } from '../db/metrics-query';
 
 /**
  * Der Erfassungstakt.
@@ -45,17 +45,20 @@ export const HAPROXY_METRICS_INTERVAL_MS = 60_000;
  *
  * Die Stufen folgen dem Minutentakt der Erfassung: ein gröberes Raster würfe
  * den größten Teil der Messungen weg. Feiner geht trotzdem nicht beliebig
- * — unterhalb von rund zweihundert Punkten je Reihe zeichnet Recharts mehr
+ * — oberhalb von rund zweihundert Punkten je Reihe zeichnet Recharts mehr
  * Stützstellen, als die Kachel Pixel hat, und die Kurve wird nicht genauer,
  * sondern nur langsamer.
  */
-export function bucketMs(hours: number): number {
-  if (hours <= 3) return 60_000;
-  if (hours <= 6) return 2 * 60_000;
-  if (hours <= 24) return 10 * 60_000;
-  if (hours <= 24 * 3) return 30 * 60_000;
-  if (hours <= 24 * 14) return 2 * 60 * 60_000;
-  return 12 * 60 * 60_000;
+export const STEPS = [
+  { hours: 3, width: 60_000 },
+  { hours: 6, width: 2 * 60_000 },
+  { hours: 24, width: 10 * 60_000 },
+  { hours: 24 * 3, width: 30 * 60_000 },
+  { hours: 24 * 14, width: 2 * 60 * 60_000 },
+] as const;
+
+export function stepFor(hours: number): (typeof STEPS)[number] {
+  return STEPS.find((step) => hours <= step.hours) ?? STEPS[STEPS.length - 1];
 }
 
 /**
@@ -88,80 +91,29 @@ export type MetricField = (typeof SUMMED)[number] | (typeof GAUGE)[number] | (ty
 export type Point = { at: string } & Partial<Record<MetricField, number | null>>;
 
 /**
- * Zeilen in ein Raster.
+ * Fenster zu Punkten, das älteste zuerst.
  *
  * Ein Feld bleibt `null`, wenn im ganzen Fenster kein einziger Wert dafür
  * bekannt war. Das ist der Unterschied zwischen „in dieser Stunde kam nichts"
  * und „in dieser Stunde haben wir nicht gemessen", und die Kurve lässt die
  * Lücke aus, statt auf 0 zu fallen.
  */
-export function bucketise(rows: HaproxyMetric[], width: number): Point[] {
-  interface Bucket {
-    sums: Map<string, number>;
-    /** Je Zeitpunkt die Summe über die Abschnitte, siehe `GAUGE`. */
-    gauges: Map<string, Map<string, number>>;
-    weighted: Map<string, { top: number; bottom: number }>;
-  }
-  const buckets = new Map<number, Bucket>();
-
-  for (const row of rows) {
-    const at = Date.parse(row.collectedAt);
-    if (!Number.isFinite(at)) continue;
-    const slot = Math.floor(at / width) * width;
-    let bucket = buckets.get(slot);
-    if (!bucket) {
-      bucket = { sums: new Map(), gauges: new Map(), weighted: new Map() };
-      buckets.set(slot, bucket);
-    }
-
-    for (const field of SUMMED) {
-      const value = row[field];
-      if (value === null || value === undefined) continue;
-      bucket.sums.set(field, (bucket.sums.get(field) ?? 0) + value);
-    }
-
-    for (const field of GAUGE) {
-      const value = row[field];
-      if (value === null || value === undefined) continue;
-      let perTime = bucket.gauges.get(field);
-      if (!perTime) {
-        perTime = new Map();
-        bucket.gauges.set(field, perTime);
-      }
-      perTime.set(row.collectedAt, (perTime.get(row.collectedAt) ?? 0) + value);
-    }
-
-    for (const field of WEIGHTED) {
-      const value = row[field];
-      if (value === null || value === undefined) continue;
-      // Ohne bekannte Anfragen zählt die Zeile einfach — besser ein
-      // ungewichteter Beitrag als gar keiner.
-      const weight = row.requests ?? 1;
-      const acc = bucket.weighted.get(field) ?? { top: 0, bottom: 0 };
-      acc.top += value * weight;
-      acc.bottom += weight;
-      bucket.weighted.set(field, acc);
-    }
-  }
-
-  return [...buckets.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([slot, bucket]) => {
-      const point: Point = { at: new Date(slot).toISOString() };
-      for (const field of SUMMED) {
-        point[field] = bucket.sums.has(field) ? bucket.sums.get(field)! : null;
-      }
+export function toPoints(slots: readonly MetricSlot[]): Point[] {
+  return [...slots]
+    .sort((a, b) => a.at - b.at)
+    .map((slot) => {
+      const point: Point = { at: new Date(slot.at).toISOString() };
+      for (const field of SUMMED) point[field] = slot[field];
       for (const field of GAUGE) {
-        const perTime = bucket.gauges.get(field);
-        point[field] = perTime
-          ? Math.round([...perTime.values()].reduce((a, b) => a + b, 0) / perTime.size)
-          : null;
+        const total = slot[field];
+        point[field] = total === null || slot.rounds === 0 ? null : Math.round(total / slot.rounds);
       }
       for (const field of WEIGHTED) {
-        const acc = bucket.weighted.get(field);
+        const top = slot[`${field}Top`];
+        const weight = slot[`${field}Weight`];
         // Ein Fenster, in dem alle Gewichte 0 sind (keine Anfrage), hat keine
         // Antwortzeit — und nicht die Antwortzeit 0.
-        point[field] = acc && acc.bottom > 0 ? Math.round(acc.top / acc.bottom) : null;
+        point[field] = top !== null && weight ? Math.round(top / weight) : null;
       }
       return point;
     });

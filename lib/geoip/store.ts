@@ -41,8 +41,10 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { getSingleton, updateDocument } from '../db';
+import { readGeoipInfo } from '../db/geoip-query';
 import { COLLECTIONS } from '../types';
 import { decodeGeoTable, type GeoTable } from './format';
+import { decodeOperators, type OperatorTable } from './operators';
 import { datasetAgeDays, packTable, unpackTable, GEOIP_STALE_DAYS } from './pack';
 import type { GeoipTable } from '../types';
 
@@ -50,21 +52,14 @@ import type { GeoipTable } from '../types';
 const BUNDLED_FILE = 'dbip-country-lite.bin.gz';
 
 const g = globalThis as typeof globalThis & {
-  __strix_geoip?: { key: string; table: GeoTable } | null;
+  /** `undefined`: noch nicht gelesen. Geschrieben wird nur hier, jedes Schreiben leert es. */
+  __strix_geoip?: Promise<GeoTable | null>;
+  __strix_operators?: Promise<OperatorTable | null>;
 };
 
-/**
- * Die Zeile samt der Felder, die `GeoipTable` in `lib/types.ts` noch nicht
- * führt. Alle vier fehlen an einer Zeile aus der Zeit davor, deshalb optional.
- */
-type GeoipRow = GeoipTable & {
-  /** Die Fassung kam über den eigenen Abruf und nicht über einen Upload. */
-  fetched?: boolean;
-  /** Der Schalter „selbsttätig holen". Fehlt er, gilt: an. */
-  autoRefresh?: boolean;
-  lastAttemptAt?: string | null;
-  lastAttemptError?: string | null;
-};
+/** Die Kennungen der beiden Zeilen in `geoip_table`. */
+const COUNTRIES_ROW = 'current';
+const OPERATORS_ROW = 'operators';
 
 /* ══════════════════════════════════════════════════════════════════════
  * Lesen
@@ -98,9 +93,9 @@ export interface GeoipStatus {
   stale: boolean;
 }
 
-/** Die geholte oder hochgeladene Fassung, oder eine leere Zeile. */
-async function storedRow() {
-  return getSingleton<GeoipRow>(COLLECTIONS.GEOIP_TABLE, 'current', {
+/** Die geholte oder hochgeladene Fassung samt Tabelle, oder eine leere Zeile. */
+async function storedRow(id = COUNTRIES_ROW) {
+  return getSingleton<GeoipTable>(COLLECTIONS.GEOIP_TABLE, id, {
     version: '',
     source: '',
     builtAt: '',
@@ -141,38 +136,47 @@ async function bundledBytes(): Promise<Uint8Array | null> {
   return null;
 }
 
-/**
- * Die gültige Tabelle: hochgeladen, sonst mitgeliefert, sonst keine.
- *
- * Der Cache-Schlüssel ist die Herkunft samt Stand. Damit wirkt ein Upload
- * sofort, ohne dass irgendwo ein Zwischenspeicher geleert werden muss — und
- * ohne dass jede Anfrage die 700 000 Bereiche neu auffaltet.
- */
-export async function geoipTable(): Promise<GeoTable | null> {
-  const row = await storedRow();
+/** Die gültige Tabelle: hochgeladen, sonst mitgeliefert, sonst keine. */
+export function geoipTable(): Promise<GeoTable | null> {
+  return (g.__strix_geoip ??= forgetOnFailure(readCountries(), () => (g.__strix_geoip = undefined)));
+}
 
+/** Die Betreiber der Netze. Mitgeliefert wird keine Tabelle: vor dem ersten Abruf gibt es keine. */
+export function operatorTable(): Promise<OperatorTable | null> {
+  return (g.__strix_operators ??= forgetOnFailure(readOperators(), () => (g.__strix_operators = undefined)));
+}
+
+/** Eine Datenbank, die gerade nicht antwortet, heißt nicht für immer „keine Tabelle“. */
+function forgetOnFailure<T>(reading: Promise<T>, forget: () => void): Promise<T> {
+  reading.catch(forget);
+  return reading;
+}
+
+async function readCountries(): Promise<GeoTable | null> {
+  const row = await storedRow();
   if (row.payload) {
-    const key = `uploaded:${row.uploadedAt}`;
-    if (g.__strix_geoip?.key === key) return g.__strix_geoip.table;
     try {
-      const table = decodeGeoTable(unpackTable(Buffer.from(row.payload, 'base64')));
-      g.__strix_geoip = { key, table };
-      return table;
+      return decodeGeoTable(unpackTable(Buffer.from(row.payload, 'base64')));
     } catch {
       // Eine unlesbare hochgeladene Fassung darf die mitgelieferte nicht
       // mitreißen. Sie kann nur durch einen Upload entstanden sein, der die
       // Prüfung bestanden hat — also ist hier etwas anderes kaputt.
-      g.__strix_geoip = null;
     }
   }
-
-  if (g.__strix_geoip?.key === 'bundled') return g.__strix_geoip.table;
   const bytes = await bundledBytes();
   if (!bytes) return null;
   try {
-    const table = decodeGeoTable(unpackTable(bytes));
-    g.__strix_geoip = { key: 'bundled', table };
-    return table;
+    return decodeGeoTable(unpackTable(bytes));
+  } catch {
+    return null;
+  }
+}
+
+async function readOperators(): Promise<OperatorTable | null> {
+  const row = await storedRow(OPERATORS_ROW);
+  if (!row.payload) return null;
+  try {
+    return decodeOperators(unpackTable(Buffer.from(row.payload, 'base64')));
   } catch {
     return null;
   }
@@ -181,9 +185,9 @@ export async function geoipTable(): Promise<GeoTable | null> {
 /** Was der Hinweis und die Einstellungsseite anzeigen. Liest die Tabelle mit,
  *  weil die mitgelieferte Fassung ihren Stand nur in sich selbst trägt. */
 export async function geoipStatus(now = Date.now()): Promise<GeoipStatus> {
-  const row = await storedRow();
+  const row = await readGeoipInfo<GeoipTable>(COUNTRIES_ROW);
 
-  if (row.payload) {
+  if (row?.stored) {
     return describe({
       origin: row.fetched ? 'fetched' : 'uploaded',
       version: row.version || null,
@@ -226,6 +230,12 @@ export async function geoipStatus(now = Date.now()): Promise<GeoipStatus> {
   });
 }
 
+/** Stand der Betreiber-Tabelle, `null` ohne eine. */
+export async function operatorsStatus(): Promise<{ version: string; count: number } | null> {
+  const row = await readGeoipInfo<GeoipTable>(OPERATORS_ROW);
+  return row?.stored ? { version: row.version, count: row.operatorCount ?? 0 } : null;
+}
+
 function describe(input: Omit<GeoipStatus, 'ageDays' | 'stale'> & { now: number }): GeoipStatus {
   const { now, ...rest } = input;
   // Ein unlesbares Datum heißt unbekannt und nicht „frisch": ohne Alter kann
@@ -259,30 +269,44 @@ export async function storeGeoipTable(input: {
   fetched?: boolean;
 }): Promise<void> {
   await storedRow();
-  const uploadedAt = new Date().toISOString();
-  await updateDocument<GeoipRow>(COLLECTIONS.GEOIP_TABLE, 'current', {
+  await updateDocument<GeoipTable>(COLLECTIONS.GEOIP_TABLE, COUNTRIES_ROW, {
     fetched: input.fetched === true,
     version: input.version,
     source: input.source,
     builtAt: input.builtAt,
-    uploadedAt,
+    uploadedAt: new Date().toISOString(),
     uploadedBy: input.uploadedBy,
     countryCount: input.countryCount,
     v4Count: input.v4Count,
     v6Count: input.v6Count,
     payload: packTable(input.bytes).toString('base64'),
   });
-  // Der Schlüssel enthält `uploadedAt`, der alte Eintrag ist damit ohnehin tot.
-  // Ihn hier zu löschen spart trotzdem die 700 000 Bereiche im Speicher, bis
-  // das nächste Mal jemand fragt.
-  g.__strix_geoip = null;
+  g.__strix_geoip = undefined;
+}
+
+/** Die Betreiber-Tabelle ablegen, in ihrer eigenen Zeile. */
+export async function storeOperators(input: {
+  bytes: Uint8Array;
+  version: string;
+  source: string;
+  builtAt: string;
+  operatorCount: number;
+}): Promise<void> {
+  const { bytes, ...info } = input;
+  await storedRow(OPERATORS_ROW);
+  await updateDocument<GeoipTable>(COLLECTIONS.GEOIP_TABLE, OPERATORS_ROW, {
+    ...info,
+    uploadedAt: new Date().toISOString(),
+    payload: packTable(bytes).toString('base64'),
+  });
+  g.__strix_operators = undefined;
 }
 
 /** Die geholte oder hochgeladene Fassung verwerfen und wieder die mitgelieferte
  *  benutzen. */
 export async function clearGeoipTable(): Promise<void> {
   await storedRow();
-  await updateDocument<GeoipRow>(COLLECTIONS.GEOIP_TABLE, 'current', {
+  await updateDocument<GeoipTable>(COLLECTIONS.GEOIP_TABLE, COUNTRIES_ROW, {
     fetched: false,
     version: '',
     source: '',
@@ -294,7 +318,7 @@ export async function clearGeoipTable(): Promise<void> {
     v6Count: 0,
     payload: '',
   });
-  g.__strix_geoip = null;
+  g.__strix_geoip = undefined;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -312,15 +336,15 @@ export interface GeoipRefreshRecord {
 }
 
 export async function readGeoipRefresh(): Promise<GeoipRefreshRecord> {
-  const row = await storedRow();
+  const row = await readGeoipInfo<GeoipTable>(COUNTRIES_ROW);
   return {
-    autoRefresh: row.autoRefresh !== false,
-    lastAttemptAt: row.lastAttemptAt || null,
-    lastAttemptError: row.lastAttemptError || null,
+    autoRefresh: row?.autoRefresh !== false,
+    lastAttemptAt: row?.lastAttemptAt || null,
+    lastAttemptError: row?.lastAttemptError || null,
   };
 }
 
 export async function writeGeoipRefresh(patch: Partial<GeoipRefreshRecord>): Promise<void> {
   await storedRow();
-  await updateDocument<GeoipRow>(COLLECTIONS.GEOIP_TABLE, 'current', patch);
+  await updateDocument<GeoipTable>(COLLECTIONS.GEOIP_TABLE, COUNTRIES_ROW, patch);
 }

@@ -5,15 +5,16 @@
  * Nur lesend, und nur aus der Datenbank: der Lauf, der sie füllt, hängt am
  * Scheduler (`stats-collect.ts`). HAProxy selbst wird hier nicht gefragt,
  * sonst dauerte jeder Aufruf so lange wie eine Abfrage des Stats-Sockets.
- * Gerechnet wird in `stats-series.ts`. Gebraucht von der Statistik-Seite
+ * Gelesen wird über `stats-history.ts`, gerechnet in `stats-series.ts`. Gebraucht von der Statistik-Seite
  * (`app/api/haproxy/stats`) und vom MCP-Server.
  */
 
 import { OLD_NAMES } from '@/bin/legacy-name.mjs';
-import { readBackendSlots } from '../db/metrics-query';
-import { HAPROXY_METRICS_RETENTION_DAYS, readHaproxyMetrics } from './stats-collect';
-import { proxyServers } from './internal';
-import { bucketMs, bucketise, foldInBackends, sumUp, type Point } from './stats-series';
+import { readRecentMetrics, type MetricSlot } from '../db/metrics-query';
+import { localServer } from '../helpers';
+import { HAPROXY_METRICS_RETENTION_DAYS } from './stats-collect';
+import { readHistory } from './stats-history';
+import { foldInBackends, stepFor, sumUp, toPoints, type Point } from './stats-series';
 import { foldSlots, TARGET_TRAFFIC_HOURS, type TargetTrafficView } from './target-traffic';
 import { liveStats, LIVE_WINDOW_MINUTES, type LiveStats } from './stats-live';
 
@@ -41,15 +42,12 @@ export function clampHours(value: number): number {
   return Math.min(24 * HAPROXY_METRICS_RETENTION_DAYS, Math.max(1, Math.floor(value)));
 }
 
-export async function readStatsOverview(options: {
-  hours: number;
-  scope?: string;
-  serverId?: string;
-}): Promise<StatsOverview> {
+export async function readStatsOverview(options: { hours: number; scope?: string }): Promise<StatsOverview> {
   const hours = clampHours(options.hours);
-  const { scope, serverId } = options;
-  const since = new Date(Date.now() - hours * 3_600_000).toISOString();
-  const width = bucketMs(hours);
+  const { scope } = options;
+  const slots = await readHistory(hours);
+  const pointsOf = (kind: MetricSlot['kind'], section: string | null) =>
+    toPoints(slots.filter((slot) => slot.kind === kind && slot.scope === section));
 
   /*
    * MIT `scope` ist die BACKEND-Zeile gemeint, und die Einschränkung ist
@@ -57,56 +55,33 @@ export async function readStatsOverview(options: {
    * EINEM Namen mit beiden Sammelzeilen auf. Ohne `kind` käme jede seiner
    * Sitzungen doppelt in die Summe.
    *
-   * Die Backend-Zeilen werden IMMER ungefiltert gelesen, auch im Drilldown.
-   * Sie tragen zwei Dinge: die Reihe des einen Dienstes und die Liste der
-   * Abschnitte. Auf `scope` eingeschränkt stünde in dieser Liste genau der
-   * Dienst, in dem man gerade steckt, und damit ließe sich von dort nirgendwo
-   * mehr hin.
+   * Ohne `scope` sind BEIDE Sorten nötig: die Flussgrößen kommen aus den
+   * Frontends (Begründung bei `foldInBackends`), die vier reinen
+   * Backend-Spalten aus den Backends.
    */
-  const backendRows = await readHaproxyMetrics({ since, kind: 'backend', serverId });
-
-  let series: Point[];
-  if (scope) {
-    series = bucketise(
-      backendRows.filter((row) => row.scope === scope),
-      width
-    );
-  } else {
-    // Ohne `scope` sind BEIDE Sorten nötig: die Flussgrößen kommen aus den
-    // Frontends (Begründung bei `foldInBackends`), die vier reinen
-    // Backend-Spalten aus den Backends.
-    const frontendRows = await readHaproxyMetrics({ since, kind: 'frontend', serverId });
-    series = foldInBackends(
-      bucketise(frontendRows, width),
-      bucketise(backendRows, width),
-      bucketise(backendRows.filter((row) => row.scope === 'default_404'), width)
-    );
-  }
+  const series = scope
+    ? pointsOf('backend', scope)
+    : foldInBackends(pointsOf('frontend', null), pointsOf('backend', null), pointsOf('backend', 'default_404'));
 
   // Aus der Zeitreihe und nicht aus der laufenden Konfiguration: ein Dienst,
   // der gestern gelöscht wurde, hat gestern Verkehr gehabt.
-  const seen = new Map<string, { scope: string; serverId: string; requests: number }>();
-  for (const row of backendRows) {
-    const key = `${row.serverId}|${row.scope}`;
-    const entry = seen.get(key) ?? { scope: row.scope, serverId: row.serverId, requests: 0 };
-    entry.requests += row.requests ?? 0;
-    seen.set(key, entry);
+  const requests = new Map<string, number>();
+  for (const slot of slots) {
+    if (slot.kind !== 'backend' || slot.scope === null || OWN_SECTIONS.test(slot.scope)) continue;
+    requests.set(slot.scope, (requests.get(slot.scope) ?? 0) + (slot.requests ?? 0));
   }
 
-  const servers = await proxyServers();
-  const names = new Map(servers.map((server) => [server.$id, server.name]));
-
+  const server = localServer();
   return {
     hours,
-    bucketMinutes: width / 60_000,
+    bucketMinutes: stepFor(hours).width / 60_000,
     series,
     samples: series.length,
     totals: sumUp(series),
-    services: [...seen.values()]
-      .filter((service) => !OWN_SECTIONS.test(service.scope))
-      .map((entry) => ({ ...entry, serverName: names.get(entry.serverId) ?? '—' }))
+    services: [...requests]
+      .map(([name, count]) => ({ scope: name, serverId: server.$id, requests: count, serverName: server.name }))
       .sort((a, b) => b.requests - a.requests),
-    proxies: servers.map((server) => ({ $id: server.$id, name: server.name })),
+    proxies: [{ $id: server.$id, name: server.name }],
   };
 }
 
@@ -118,14 +93,16 @@ export async function readStatsOverview(options: {
 export async function readLiveStats(options: { scope?: string } = {}): Promise<LiveStats> {
   const now = Date.now();
   const since = new Date(now - (LIVE_WINDOW_MINUTES + 2) * 60_000).toISOString();
-  const rows = await readHaproxyMetrics(
-    options.scope ? { since, kind: 'backend', scope: options.scope } : { since }
-  );
-  return liveStats(rows, now, options.scope);
+  return liveStats(await readRecentMetrics(since, options.scope), now, options.scope);
 }
 
 /** Der Verkehr der letzten 24 Stunden je Abschnitt, für die Liste „Ziele“. */
 export async function readTargetTraffic(): Promise<TargetTrafficView> {
-  const since = new Date(Date.now() - TARGET_TRAFFIC_HOURS * 3_600_000).toISOString();
-  return { since, backends: foldSlots(await readBackendSlots(since, 3600)) };
+  const now = Date.now();
+  const since = now - TARGET_TRAFFIC_HOURS * 3_600_000;
+  const { width } = stepFor(TARGET_TRAFFIC_HOURS);
+  return {
+    since: new Date(since).toISOString(),
+    backends: foldSlots(await readHistory(TARGET_TRAFFIC_HOURS, now), since, width),
+  };
 }

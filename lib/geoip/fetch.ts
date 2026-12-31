@@ -1,8 +1,8 @@
 /**
- * Strix holt sich die Länder-Tabelle selbst.
+ * Strix holt sich die Tabellen der Länder und der Netzbetreiber selbst.
  *
- * DB-IP veröffentlicht den Datensatz „IP to Country Lite" jeden Monat unter
- * einer Adresse, die sich aus dem Monat ergibt. Die Datei von Hand
+ * DB-IP veröffentlicht „IP to Country Lite" und „IP to ASN Lite" jeden Monat unter
+ * Adressen, die sich aus dem Monat ergeben. Eine Datei von Hand
  * herunterzuladen und hier wieder hochzuladen geht weiterhin, unterbleibt aber
  * erfahrungsgemäß. Deshalb fragt der Scheduler einmal am Tag
  * `maybeRefreshGeoip()`, und die Seite hat einen Knopf für `refreshGeoip()`.
@@ -46,9 +46,11 @@ import {
   GEOIP_SOURCE_NAME,
   GEOIP_SOURCE_URL,
   GEOIP_STALE_DAYS,
+  type GeoDataset,
 } from './pack';
 import {
   geoipStatus,
+  operatorsStatus,
   readGeoipRefresh,
   writeGeoipRefresh,
   type GeoipRefreshRecord,
@@ -57,7 +59,7 @@ import {
 
 export { geoipDownloadUrl };
 
-/** Die ganze Anfrage samt Laden der 4,5 MB. Großzügig für eine langsame Leitung. */
+/** Die ganze Anfrage samt Laden einer Datei (4,5 und 7 MB). Großzügig für eine langsame Leitung. */
 const FETCH_TIMEOUT_MS = 120_000;
 
 /**
@@ -78,12 +80,16 @@ export interface GeoipRefreshResult {
   version: string | null;
   /** Ob eine neue Tabelle geschrieben wurde. */
   changed: boolean;
+  /** Was geschrieben wurde, für das Protokoll. */
+  summaries: string[];
   /** Ein Satz für die Oberfläche. `null`, wenn es gut ging. */
   error: string | null;
 }
 
 /** Was die Oberfläche über die Tabelle und das Holen wissen muss. */
 export interface GeoipOverview extends GeoipStatus, GeoipRefreshRecord {
+  /** Die Tabelle der Netzbetreiber, `null` ohne eine. Sie kommt mit demselben Abruf. */
+  operators: { version: string; count: number } | null;
   sourceUrl: string;
   sourceName: string;
   staleAfterDays: number;
@@ -206,8 +212,8 @@ async function readLimited(response: Response): Promise<Uint8Array> {
 }
 
 /** Die Datei eines Monats, oder `null`, wenn DB-IP sie (noch) nicht anbietet. */
-async function download(month: Month, signal: AbortSignal): Promise<Uint8Array | null> {
-  let url = new URL(geoipDownloadUrl(month.year, month.month));
+async function download(dataset: GeoDataset, month: Month, signal: AbortSignal): Promise<Uint8Array | null> {
+  let url = new URL(geoipDownloadUrl(month.year, month.month, dataset));
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     assertAllowed(url);
@@ -266,8 +272,18 @@ function describeFailure(err: unknown): string {
  * Holen
  * ══════════════════════════════════════════════════════════════════════ */
 
-async function fetchNewest(now: Date, actor: string | null): Promise<GeoipRefreshResult> {
-  const have = comparable((await geoipStatus(now.getTime())).version);
+async function currentVersion(dataset: GeoDataset, now: number): Promise<string | null> {
+  const status = dataset === 'country' ? await geoipStatus(now) : await operatorsStatus();
+  return comparable(status?.version ?? null);
+}
+
+/** Den neuesten Datensatz einspielen, falls es einen neueren gibt. */
+async function fetchNewest(
+  dataset: GeoDataset,
+  now: Date,
+  actor: string | null
+): Promise<{ version: string; summary: string | null }> {
+  const have = await currentVersion(dataset, now.getTime());
   const current = monthOf(now);
   const candidates = [current, monthBefore(current)];
   const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
@@ -275,20 +291,11 @@ async function fetchNewest(now: Date, actor: string | null): Promise<GeoipRefres
   for (const candidate of candidates) {
     // Auch die mitgelieferte Fassung zählt: steht sie schon auf diesem Monat,
     // gibt es nichts zu laden. Und eine neuere wird nie durch eine ältere ersetzt.
-    if (have !== null && have >= candidate.version) {
-      return { ok: true, version: have, changed: false, error: null };
-    }
+    if (have !== null && have >= candidate.version) return { version: have, summary: null };
 
-    const bytes = await download(candidate, signal);
+    const bytes = await download(dataset, candidate, signal);
     if (bytes === null) continue;
-
-    await importGeoipFile({
-      bytes,
-      version: candidate.version,
-      uploadedBy: actor,
-      fetched: true,
-    });
-    return { ok: true, version: candidate.version, changed: true, error: null };
+    return importGeoipFile({ bytes, version: candidate.version, uploadedBy: actor, fetched: true });
   }
 
   throw new GeoipFetchError(
@@ -296,18 +303,29 @@ async function fetchNewest(now: Date, actor: string | null): Promise<GeoipRefres
   );
 }
 
+/** Beide Tabellen. Scheitert eine, kommt die andere trotzdem. */
+async function fetchAll(now: Date, actor: string | null): Promise<GeoipRefreshResult> {
+  const result: GeoipRefreshResult = { ok: true, version: null, changed: false, summaries: [], error: null };
+  for (const dataset of ['country', 'asn'] as const) {
+    try {
+      const { version, summary } = await fetchNewest(dataset, now, actor);
+      if (dataset === 'country') result.version = version;
+      if (summary) result.summaries.push(summary);
+    } catch (err) {
+      result.ok = false;
+      result.error ??= describeFailure(err);
+    }
+  }
+  result.changed = result.summaries.length > 0;
+  return result;
+}
+
 async function attempt(actor: string | null): Promise<GeoipRefreshResult> {
   const state = memory();
   const startedAt = new Date();
   state.lastStartedAt = startedAt.getTime();
 
-  let result: GeoipRefreshResult;
-  try {
-    result = await fetchNewest(startedAt, actor);
-  } catch (err) {
-    result = { ok: false, version: null, changed: false, error: describeFailure(err) };
-  }
-
+  const result = await fetchAll(startedAt, actor);
   state.lastAttemptAt = startedAt.toISOString();
   state.lastAttemptError = result.error;
   try {
@@ -366,19 +384,21 @@ export async function maybeRefreshGeoip(): Promise<GeoipRefreshResult | null> {
     if (!stored.autoRefresh) return null;
     if (withinRetry(stored.lastAttemptAt ? Date.parse(stored.lastAttemptAt) : null, now)) return null;
 
-    const have = comparable((await geoipStatus(now)).version);
-    if (have !== null && have >= monthOf(new Date(now)).version) return null;
+    const have = await Promise.all([currentVersion('country', now), currentVersion('asn', now)]);
+    const newest = monthOf(new Date(now)).version;
+    if (have.every((version) => version !== null && version >= newest)) return null;
 
     const result = await refreshGeoip();
     if (!result.ok) {
       console.error(`[geoip] Selbsttätiger Abruf gescheitert: ${result.error}`);
-    } else if (result.changed) {
+    }
+    if (result.changed) {
       await logAudit({
         ...systemActor(),
         action: 'geoip_table_updated',
         resource: 'settings',
         resourceId: 'geoip',
-        details: `Länder-Tabelle selbsttätig von db-ip.com geholt, Stand ${result.version}`,
+        details: `Selbsttätig von db-ip.com geholt: ${result.summaries.join('. ')}`,
       });
     }
     return result;
@@ -399,7 +419,7 @@ export async function setGeoipAutoRefresh(enabled: boolean): Promise<void> {
 /** Der Zustand für Einstellungsseite und Hinweis: Tabelle, Schalter, letzter
  *  Versuch. Vom letzten Versuch gilt der jüngere aus Prozess und Datenbank. */
 export async function geoipOverview(): Promise<GeoipOverview> {
-  const [status, stored] = await Promise.all([geoipStatus(), readGeoipRefresh()]);
+  const [status, stored, operators] = await Promise.all([geoipStatus(), readGeoipRefresh(), operatorsStatus()]);
   const state = memory();
   const fromMemory =
     state.lastAttemptAt !== null &&
@@ -407,6 +427,7 @@ export async function geoipOverview(): Promise<GeoipOverview> {
 
   return {
     ...status,
+    operators,
     autoRefresh: stored.autoRefresh,
     lastAttemptAt: fromMemory ? state.lastAttemptAt : stored.lastAttemptAt,
     lastAttemptError: fromMemory ? state.lastAttemptError : stored.lastAttemptError,

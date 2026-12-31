@@ -13,13 +13,12 @@
  *
  * ── Warum nicht `probeProxy()` aus `provision.ts` ──
  *
- * Das holt zusätzlich `haproxy -v`, die Prüfsumme der Datei, die DNS-Anbieter
- * und die DNS-Anbieter und parst die ganze Konfiguration. Für ein paar Zahlen im
+ * Das holt zusätzlich `haproxy -v`, die Prüfsumme der Datei und die DNS-Anbieter
+ * und parst die ganze Konfiguration. Für ein paar Zahlen im
  * Minutentakt ist das ein Vielfaches an Arbeit.
  */
 
-import { createDocument, listAll, Query } from '../db';
-import { COLLECTIONS } from '../types';
+import { insertMetrics } from '../db/metrics-query';
 import { sshExec } from '../ssh';
 import { getSSHConfig } from '../helpers';
 import { buildCommand, shellEscape } from '../shell';
@@ -33,7 +32,7 @@ import {
   type StatCounters,
   type StatSnapshot,
 } from './stats-parse';
-import type { HaproxyMetric, Server } from '../types';
+import type { Server } from '../types';
 
 /**
  * Der Takt — definiert in `./stats-series.ts` und hier nur weitergereicht.
@@ -251,6 +250,7 @@ export async function collectHaproxyMetrics(now = Date.now()): Promise<HaproxyMe
      * `usableGap`, ob der Abstand noch als Fenster taugt — und wenn nicht, ist
      * die Antwort eine Lücke und keine aufsummierte Spitze.
      */
+    const rows: Parameters<typeof insertMetrics>[0] = [];
     for (const counters of probe.rows) {
       const key = keyFor(server.$id, counters);
       const current: StatSnapshot = { at: probe.at, counters, uptimeSec: probe.uptimeSec };
@@ -260,46 +260,18 @@ export async function collectHaproxyMetrics(now = Date.now()): Promise<HaproxyMe
       // Kein Messwert, keine Zeile.
       if (!hasMeasurement(rates)) continue;
 
-      try {
-        await createDocument<HaproxyMetric>(COLLECTIONS.HAPROXY_METRICS, {
-          serverId: server.$id,
-          scope: counters.scope,
-          kind: counters.kind,
-          collectedAt: at,
-          ...rates,
-        });
-        written++;
-      } catch (err) {
-        errors.push(`Zeile für ${counters.scope}: ${message(err)}`);
-      }
+      rows.push({ serverId: server.$id, scope: counters.scope, kind: counters.kind, collectedAt: at, ...rates });
+    }
+
+    try {
+      await insertMetrics(rows);
+      written += rows.length;
+    } catch (err) {
+      errors.push(`Zeitreihe nicht gespeichert: ${message(err)}`);
     }
   }
 
   return { written, proxies: reached, errors };
-}
-
-/**
- * Die Zeitreihe eines Zeitraums.
- *
- * Eigene Funktion statt einer Abfrage in der Route, weil beide Seiten der
- * Statistik-Seite sie brauchen: die Übersicht über alle Frontends und die
- * Aufschlüsselung eines einzelnen Dienstes.
- */
-export async function readHaproxyMetrics(options: {
-  since: string;
-  kind?: 'frontend' | 'backend';
-  serverId?: string;
-  scope?: string;
-}): Promise<HaproxyMetric[]> {
-  const filters = [Query.greaterThanEqual('collectedAt', options.since)];
-  if (options.kind) filters.push(Query.equal('kind', options.kind));
-  if (options.serverId) filters.push(Query.equal('serverId', options.serverId));
-  if (options.scope) filters.push(Query.equal('scope', options.scope));
-
-  // Auch hier: Zeilen von vor dem Filter beim Sammeln stehen noch in der Datenbank.
-  const rows = await listAll<HaproxyMetric>(COLLECTIONS.HAPROXY_METRICS, filters);
-  rows.sort((a, b) => a.collectedAt.localeCompare(b.collectedAt));
-  return rows;
 }
 
 function message(err: unknown): string {

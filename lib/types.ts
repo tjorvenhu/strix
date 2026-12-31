@@ -199,6 +199,8 @@ export interface GeoipTable extends DbDoc {
   countryCount: number;
   v4Count: number;
   v6Count: number;
+  /** Nur an der Zeile der Betreiber. */
+  operatorCount?: number;
   payload: string;
   /** Von db-ip.com geholt und nicht von Hand hochgeladen. */
   fetched?: boolean;

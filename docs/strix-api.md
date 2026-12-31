@@ -37,7 +37,7 @@ hier, die Tabelle dort sagt, welche.
 | `PUT /settings/certificates` | `source`, `acmeDirectory`, `httpReachable`, ohne EAB-Schlüssel |
 | `GET /settings/address?domain=` | Prüfung einer neuen Adresse für Strix, nur lesend |
 | `POST /mail/test` | `{ "to": "…" }`: Testmail, fünf je zehn Minuten und Key |
-| `GET /geoip` | Stand der Länder-Tabelle |
+| `GET /geoip` | Stand der Tabellen von Ländern und Netzbetreibern |
 | `PATCH /geoip` | `{ "autoRefresh": true }` |
 | `POST /geoip/refresh` | jetzt von db-ip.com holen, wartet (Sekunden) |
 | `GET /dns/zones` | angebundene Zonen und ob ihr Zugang geht |

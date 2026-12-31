@@ -22,7 +22,6 @@ export async function GET(request: Request) {
       await readStatsOverview({
         hours: Number(url.searchParams.get('hours') ?? 24),
         scope: url.searchParams.get('scope')?.trim() || undefined,
-        serverId: url.searchParams.get('serverId')?.trim() || undefined,
       })
     );
   } catch (err) {

@@ -47,18 +47,20 @@ const empty = (): BackendTraffic => ({
   hours: Array<number | null>(TARGET_TRAFFIC_HOURS).fill(null),
 });
 
-export function foldSlots(rows: readonly MetricSlot[]): Record<string, BackendTraffic> {
+/** Fenster zu Abschnitten. Eine Stunde zählt von `since` an, das Fenster gehört zu der, in der seine Mitte liegt. */
+export function foldSlots(slots: readonly MetricSlot[], since: number, width: number): Record<string, BackendTraffic> {
   const backends: Record<string, BackendTraffic> = {};
-  for (const row of rows) {
-    const entry = (backends[row.scope] ??= empty());
-    entry.requests = add(entry.requests, row.requests);
-    entry.http5xx = add(entry.http5xx, row.http5xx);
-    entry.bytesKb = add(entry.bytesKb, row.bytesKb);
-    entry.responseTop += row.responseTop ?? 0;
-    entry.responseBottom += row.responseBottom ?? 0;
-    // Eine Messung in der Sekunde der Abfrage läge sonst hinter dem Ende.
-    const hour = Math.min(Math.max(row.slot, 0), TARGET_TRAFFIC_HOURS - 1);
-    entry.hours[hour] = add(entry.hours[hour], row.requests);
+  for (const slot of slots) {
+    if (slot.kind !== 'backend' || slot.scope === null) continue;
+    const entry = (backends[slot.scope] ??= empty());
+    entry.requests = add(entry.requests, slot.requests);
+    entry.http5xx = add(entry.http5xx, slot.http5xx);
+    entry.bytesKb = add(entry.bytesKb, add(slot.bytesInKb, slot.bytesOutKb));
+    entry.responseTop += slot.responseMsTop ?? 0;
+    entry.responseBottom += slot.responseMsWeight ?? 0;
+    const hour = Math.floor((slot.at + width / 2 - since) / 3_600_000);
+    const at = Math.min(Math.max(hour, 0), TARGET_TRAFFIC_HOURS - 1);
+    entry.hours[at] = add(entry.hours[at], slot.requests);
   }
   return backends;
 }

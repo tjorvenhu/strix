@@ -1436,7 +1436,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'GeoIP table',
     description:
       'The country table used for country statistics and blockedCountries: version, origin (bundled, fetched or uploaded), ' +
-      'number of IPv4 and IPv6 ranges, autoRefresh and the last fetch attempt.',
+      'number of IPv4 and IPv6 ranges, autoRefresh and the last fetch attempt. operators: the table of network operators (AS number and name), null without one.',
     input: {},
     annotations: READ_ONLY,
     run: () => geoipOverview(),
@@ -1446,7 +1446,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'refresh_geoip',
     title: 'Refresh GeoIP table',
     description:
-      'Fetches the current country table from db-ip.com now and waits for it (seconds). changed=false: it was already current. ' +
+      'Fetches the current country and network operator tables from db-ip.com now and waits for it (seconds). changed=false: it was already current. ' +
       'Fails with 502 when db-ip.com does not deliver; the existing table stays.',
     input: {},
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },

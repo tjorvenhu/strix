@@ -26,23 +26,19 @@ export interface GeoipActor {
  */
 export async function refreshGeoipNow(actor: GeoipActor) {
   const result = await refreshGeoip({ actor: actor.userEmail });
-  // 502: Strix selbst ist in Ordnung, die Gegenseite hat nicht geliefert.
-  if (!result.ok) throw new ApiError(result.error ?? msg('Der Abruf ist gescheitert.'), 502);
-
-  const overview = await geoipOverview();
   if (result.changed) {
     await logAudit({
       ...actor,
       action: 'geoip_table_updated',
       resource: 'settings',
       resourceId: 'geoip',
-      details:
-        `Länder-Tabelle von db-ip.com geholt, Stand ${result.version}: ${overview.v4Count} IPv4- und ` +
-        `${overview.v6Count} IPv6-Bereiche`,
+      details: `Von db-ip.com geholt: ${result.summaries.join('. ')}`,
     });
   }
+  // 502: Strix selbst ist in Ordnung, die Gegenseite hat nicht geliefert.
+  if (!result.ok) throw new ApiError(result.error ?? msg('Der Abruf ist gescheitert.'), 502);
 
-  return { ...overview, changed: result.changed };
+  return { ...(await geoipOverview()), changed: result.changed };
 }
 
 /** Der Schalter „Selbsttätig erneuern". */

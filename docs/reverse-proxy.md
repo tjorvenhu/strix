@@ -2654,13 +2654,12 @@ Zahl herauskommt.
   gelesen und nicht alle fünfzehn Sekunden. Das Access-Log wertet die Seite
   alle zwei Minuten neu aus (`TRAFFIC_POLL_MS`), nie zwei Läufe zugleich, ohne
   Platzhalter; ein leiser Fehlschlag lässt die letzte Auswertung mit ihrem
-  Zeitstempel stehen. Platzhalter gibt es nur nach einer Handlung (Zeitraum,
-  Dienst, Knopf).
+  Zeitstempel stehen. Platzhalter gibt es nur beim ersten Laden und beim Wechsel
+  des Dienstes, ein anderer Zeitraum tauscht die Zahlen aus.
 
 **Der Weg zu einem einzelnen Dienst geht auf drei Arten**, und das ist Absicht:
 über die Dienstliste unten, über die Auswahl oben rechts (die auch im Drilldown
-noch alle Dienste kennt — deshalb liest die Route die Backend-Zeilen dort
-ungefiltert) und über den Statistik-Knopf auf der Zielkarte. Der trägt
+noch alle Dienste kennt) und über den Statistik-Knopf auf der Zielkarte. Der trägt
 `?dienst=<id>`, denselben Parameter, mit dem auch die Zertifikatsseite auf einen
 Eintrag zeigt; die Adresse wandert beim Wechseln mit (`replace`, nicht `push` —
 wer durch fünf Dienste klickt, will danach mit einem Schritt heraus).
@@ -2672,10 +2671,16 @@ zueinander. Dasselbe für die Zahlen aus dem Log — welcher Dienst wie viel hat
 sagt in der Übersicht schon die Dienstliste aus der Zeitreihe, und zwei Listen
 derselben Sache aus zwei Quellen nebeneinander sind vor allem eine Frage danach,
 welche denn nun stimmt.
-- **Verdichtet wird in der Route und nicht im Browser.** Vierzehn Tage im
-  Minutentakt sind 20 160 Punkte je Reihe für ein Diagramm, das 900 Pixel
-  breit ist. Summen werden dabei **summiert**, Mittelwerte **gemittelt**: die
-  Antwortzeit einer Stunde ist nicht die Summe von zwölf Antwortzeiten.
+- **Zusammengezählt wird in der Datenbank** (`metricSlotsSql` in
+  `lib/db/metrics-query.ts`), nicht im Prozess und nicht im Browser. Vierzehn Tage
+  im Minutentakt sind 20 160 Zeilen **je Abschnitt**, bei dreißig Zielen über eine
+  halbe Million. Sie seitenweise zu holen dauerte für sieben Tage über eine Minute.
+- **Ein abgeschlossenes Fenster wird einmal gelesen** (`stats-history.ts`): es
+  ändert sich nie mehr. Aus der Datenbank kommen danach nur das angeschnittene Fenster
+  am Anfang und die jüngsten Minuten, vierzehn Tage kosten so Millisekunden. Die Liste
+  „Ziele“ rechnet aus demselben Speicher. Nach dem Start füllt ihn der Scheduler
+  (`warmHistory`), zwei Tage je Anweisung, damit ein kleiner Server nicht in die Frist
+  für eine Abfrage läuft.
 
 **Jede Zeile führt weiter.** Land, Adresse, Status, Methode und Pfad öffnen ihre
 Einzelheiten in einem Fenster vom Rand (`components/reverse-proxy/TrafficSheet.tsx`,
@@ -2688,8 +2693,14 @@ Route `/api/haproxy/traffic/detail`), „Alle anzeigen“ und die Kacheln „IP-
   eigene Auswertung: sonst stünden auf Karte und Fenster zwei Zahlen für dasselbe. Die
   Filter gehen über die Umgebung hinein, nie in den Programmtext, und werden als Text
   verglichen.
-- **Ein Land kennt awk nicht.** Ein Lauf davor holt die Adressen, die Länder-Tabelle
-  wählt aus, und die Auswahl geht als Datei mit (eine Minute gemerkt, `ipsOfCountry`).
+- **Eine Zeile, in der das Gesuchte nirgends steht, fällt sofort weg**, bevor awk sie in
+  Felder zerlegt. Eine Adresse steht in wenigen Zeilen, ein Klick darauf kostet deshalb
+  einen Bruchteil der ganzen Auswertung.
+- **Ein Land kennt awk nicht.** Die Adressen kommen aus der Auswertung ohne Filter, die
+  Länder-Tabelle wählt aus, und die Auswahl geht als Datei mit (`ipsOfCountry`).
+- **Zu einer Adresse stehen Land und Betreiber ihres Netzes da** (`TrafficDetail.origin`,
+  `lib/geoip/operators.ts`). Der Betreiber ist, wem das Netz gehört, nicht unbedingt, bei
+  wem der Besucher Kunde ist. Kennt der Datensatz ihn nicht, steht das da.
 - **Ein Pfad gehört zu seinem Ziel** (`Pin.backend`): `/` gibt es auf jeder Website. In
   den Einzelheiten stehen Pfade deshalb auch ohne gewählten Dienst, mit dem Ziel darunter.
 - **Die Marken in der Ausgabe zählen nur auf eigener Zeile:** ein Besucher kann sie in
@@ -2706,8 +2717,10 @@ Herkunft, Land und Pfad keine Zähler; das steht ausschließlich in den Zeilen, 
   und schreibt es nach `/var/log/haproxy/haproxy.log`; ab 256 MB wird die Datei
   beiseitegelegt (`.1`, eine Vorgängerin bleibt). Nach einem Neustart von Strix
   geht es beim Zeitstempel der letzten Zeile weiter.
-- **Gerechnet wird mit `awk` und nicht im Node-Prozess.** Ein Proxy mit ein
-  paar Seiten
+- **Gerechnet wird mit `awk` und nicht im Node-Prozess**, und zwar mit mawk, wo es das
+  gibt (`awkCommand`): an langen Logs etwa doppelt so schnell wie gawk. Die Programme
+  bleiben ohne Erweiterungen von gawk, und Bytes stehen als `%.0f`, weil `%d` in mawk bei
+  2 GB endet. Ein Proxy mit ein paar Seiten
   schreibt am Tag Millionen Zeilen — sie in den Prozess zu lesen wären Hunderte
   Megabyte für ein Ergebnis von zwei Kilobyte. Ein `awk` liefert die
   fertigen Summen, dieselbe Überlegung wie bei `ss -Hltn` in
@@ -2738,11 +2751,11 @@ Herkunft, Land und Pfad keine Zähler; das steht ausschließlich in den Zeilen, 
   stehen unverändert daneben. Der Pfad kommt aus einer festen Liste
   (`LOG_CANDIDATES`) und nie aus einer Eingabe: er geht in ein Kommando, das als
   root läuft.
-- **Sie wird NICHT gepollt.** Ein Lauf liest in der Vorgabe 200 000 Zeilen
-  (`DEFAULT_LINE_LIMIT`, höchstens zwei Millionen) —
-  das ist eine Handlung und kein Hintergrundtakt. Deshalb hat der Block seinen
-  eigenen Knopf und seinen eigenen Zeitstempel, während die Zeitreihe darüber im
-  Minutentakt nachlädt.
+- **Die letzte Auswertung bleibt eine Stunde gemerkt** (`recentAnalysis` in `traffic.ts`).
+  Ein Lauf liest 200 000 Zeilen und dauert Sekunden: beim Öffnen steht deshalb sofort die
+  letzte da, mit ihrem Zeitstempel, und eine neue kommt leise hinterher. Mit
+  `Cache-Control: no-cache` rechnet die Route neu. Der Block hat dafür seinen eigenen Knopf
+  und wartet nicht auf die Zeitreihe darüber.
 
 **Die Länder rechnet Strix im eigenen Prozess und kein Dritter.**
 `lib/geoip/` trägt eine Adressbereich-Tabelle, die im Prozess nachgeschlagen
@@ -2759,6 +2772,10 @@ Besucher, einzeln und zeitgestempelt, an einen Dritten.
   Adressen; Länder werden nicht feiner als ein /64 vergeben (59 von 348 330
   Bereichen liegen darunter). Mit Delta und Varint sind es am Ende 773 KB im
   Repository statt 9,3 MB.
+- **Die Betreiber der Netze sind eine zweite Tabelle**, „IP to ASN Lite“ von DB-IP, im
+  selben Aufbau mit anderem Kopf (`operators.ts`), in einer eigenen Zeile von
+  `geoip_table`. Sie kommt mit demselben Abruf und demselben Schalter. Mitgeliefert wird
+  sie nicht: sie ist dreimal so groß, und ohne sie fehlt nur der Name.
 - **Strix holt sich die Tabelle selbst** (`lib/geoip/fetch.ts`). Ein Upload von
   Hand, jeden Monat, ist genau die Sorte Aufgabe, die unterbleibt. Der Scheduler ruft `maybeRefreshGeoip()` kurz nach dem
   Start und einmal am Tag. Es tut nichts, wenn das Holen abgeschaltet ist, wenn

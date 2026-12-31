@@ -32,7 +32,7 @@ import {
 } from '@/lib/haproxy/traffic-detail';
 import {
   MISSING, formatBytes, formatCount, formatCountShort, formatDateTime, formatMs, formatShare, formatTime, msgid,
-  type Locale,
+  type Locale, type Translator,
 } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import { VIZ_COLORS, type ChartSeries } from '@/lib/systems/series';
@@ -262,8 +262,13 @@ export default function TrafficSheet({
           )}
           <div className="sheet__heading">
             <h2 className="sheet__title">
-              {last ? <PinLabel pin={last} locale={locale} nameOf={nameOf} full /> : nameOf(scope) || t('Alle Zugriffe')}
+              {last ? (
+                <PinLabel pin={last} locale={locale} nameOf={nameOf} country={detail?.origin?.country} full />
+              ) : (
+                nameOf(scope) || t('Alle Zugriffe')
+              )}
             </h2>
+            {detail?.origin && <p className="sheet__origin">{originText(detail.origin, locale, t)}</p>}
             <p className="sheet__sub">
               {detail?.from && detail.to
                 ? t('{from} bis {to}', {
@@ -437,16 +442,28 @@ function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null })
   );
 }
 
-/** Der Name einer Eingrenzung. `full`: mit dem, was in der Überschrift Platz hat. */
+/** Land und Betreiber des Netzes. Zu einer Adresse im eigenen Netz kennt der Datensatz beides nicht. */
+function originText(origin: NonNullable<TrafficDetail['origin']>, locale: Locale, t: Translator['t']): string {
+  const { country, operator } = origin;
+  if (!country && !operator) return t('Land und Betreiber unbekannt');
+  return [
+    country ? countryName(country, locale) : t('Land unbekannt'),
+    operator ? `${operator.name} (AS${operator.asn})` : t('Betreiber unbekannt'),
+  ].join(' · ');
+}
+
+/** Der Name einer Eingrenzung. `full`: mit dem, was in der Überschrift Platz hat, `country`: das Land einer Adresse. */
 function PinLabel({
   pin,
   locale,
   nameOf,
+  country,
   full = false,
 }: {
   pin: Pin;
   locale: Locale;
   nameOf: (backend: string) => string;
+  country?: string | null;
   full?: boolean;
 }): ReactNode {
   const { t } = useT();
@@ -467,7 +484,15 @@ function PinLabel({
       </>
     );
   }
-  return pin.dim === 'ip' || pin.dim === 'path' ? <span className="mono">{pin.value}</span> : nameOf(pin.value);
+  if (pin.dim === 'ip') {
+    return (
+      <>
+        {country && <CountryFlag code={country} title={countryName(country, locale)} />}
+        <span className="mono">{pin.value}</span>
+      </>
+    );
+  }
+  return pin.dim === 'path' ? <span className="mono">{pin.value}</span> : nameOf(pin.value);
 }
 
 /** Oben auf jeder Ebene: vier Zahlen, die Statusklassen als ein Band, der Verlauf. */

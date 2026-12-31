@@ -31,9 +31,8 @@ import {
  *    plausibel aus.
  *  - Die IPv6-Adresse mit Port. `2001:db8::1:33122` von links getrennt ergibt
  *    `2001` — eine Adresse, die es gibt, und damit ein Land, das nicht stimmt.
- *  - Das Sortieren über `sort` statt in awk. `asort` gibt es nur in gawk, und
- *    auf Debian ist `awk` ein mawk. Ein Programm, das je nach Abbild still
- *    nichts liefert, ist keine Auswertung.
+ *  - Was mawk und gawk verschieden machen: `asort` kennt nur gawk, und `%d` endet in mawk
+ *    bei 2 GB. Beides liefert still etwas Falsches, keinen Fehler.
  *
  * Braucht eine echte Bash im PATH, wie `pnpm test` insgesamt (aus Git Bash
  * läuft es, aus PowerShell nicht).
@@ -108,6 +107,26 @@ function analyse(backend?: string, log: string = LOG, more: Partial<AnalyseOptio
   });
   return parseAnalysis(execFileSync('bash', ['-c', command], { encoding: 'utf8' }));
 }
+
+describe('analyseCommand: Grenzfälle', () => {
+  it('zählt Bytes über 2 GB', () => {
+    const log = Array.from({ length: 3 }, () => line({ ip: '203.0.113.7', backend: 'kunde_shop', status: 200, bytes: 2_000_000_000, path: '/iso' })).join('\n');
+    const stats = analyse(undefined, log);
+    expect(stats.bytes).toBe(6_000_000_000);
+    expect(stats.backends[0].bytes).toBe(6_000_000_000);
+  });
+
+  it('nimmt eine Adresse nicht schon, weil sie irgendwo in der Zeile steht', () => {
+    const log = [
+      line({ ip: '203.0.113.7', backend: 'kunde_shop', status: 200, bytes: 1, path: '/' }),
+      line({ ip: '203.0.113.70', backend: 'kunde_shop', status: 200, bytes: 1, path: '/' }),
+      line({ ip: '198.51.100.4', backend: 'kunde_shop', status: 200, bytes: 1, path: '/von/203.0.113.7' }),
+    ].join('\n');
+    const stats = analyse(undefined, log, { filter: { ip: '203.0.113.7' } });
+    // Gelesen sind alle drei, gemeint ist eine.
+    expect([stats.lines, stats.parsed]).toEqual([3, 1]);
+  });
+});
 
 describe('parseDiscovery', () => {
   it('nimmt den ersten Kandidaten der Liste', () => {

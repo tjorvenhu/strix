@@ -80,28 +80,9 @@ export interface IpKey {
  * gesucht: sonst landete jeder IPv4-Besucher im `::ffff:0:0/96`-Bereich.
  */
 export function ipToKey(text: string): IpKey | null {
-  const value = text.trim();
-  if (!value) return null;
-
-  if (!value.includes(':')) {
-    const key = ipv4ToNumber(value);
-    return key === null ? null : { family: 4, key };
-  }
-
-  // `::ffff:1.2.3.4` und `::ffff:0102:0304` sind dieselbe IPv4-Adresse.
-  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(value);
-  if (mapped) {
-    const key = ipv4ToNumber(mapped[1]);
-    return key === null ? null : { family: 4, key };
-  }
-
-  const full = ipv6ToBigInt(value);
-  if (full === null) return null;
-  if (full >= 0xffffn << 32n && full < (0xffffn << 32n) + (1n << 32n)) {
-    return { family: 4, key: full & 0xffffffffn };
-  }
+  const parsed = parseAddress(text);
   // Nur die oberen 64 Bit, siehe Kopf der Datei.
-  return { family: 6, key: full >> 64n };
+  return parsed?.family === 6 ? { family: 6, key: parsed.key >> 64n } : parsed;
 }
 
 /**
@@ -126,18 +107,17 @@ export function parseAddress(text: string): IpKey | null {
 }
 
 function ipv4ToNumber(value: string): bigint | null {
-  const parts = value.split('.');
-  if (parts.length !== 4) return null;
-  let out = 0n;
-  for (const part of parts) {
-    // `Number('')` ist 0 und `Number('1e2')` ist 100 — beides wäre hier eine
-    // erfundene Adresse. Deshalb erst die Form, dann der Wert.
-    if (!/^\d{1,3}$/.test(part)) return null;
-    const octet = Number(part);
+  // `Number('')` ist 0 und `Number('1e2')` ist 100, beides wäre eine erfundene
+  // Adresse. Deshalb erst die Form, dann der Wert.
+  const parts = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
+  if (!parts) return null;
+  let out = 0;
+  for (let i = 1; i <= 4; i++) {
+    const octet = Number(parts[i]);
     if (octet > 255) return null;
-    out = (out << 8n) | BigInt(octet);
+    out = out * 256 + octet;
   }
-  return out;
+  return BigInt(out);
 }
 
 function ipv6ToBigInt(value: string): bigint | null {
@@ -174,9 +154,7 @@ function ipv6ToBigInt(value: string): bigint | null {
   if (sides.length === 1 ? missing !== 0 : missing < 1) return null;
 
   const groups = [...head, ...Array<string>(missing).fill('0'), ...tail];
-  let out = 0n;
-  for (const group of groups) out = (out << 16n) | BigInt(parseInt(group, 16));
-  return out;
+  return BigInt(`0x${groups.map((group) => group.padStart(4, '0')).join('')}`);
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -200,14 +178,9 @@ export interface GeoTableMeta {
   builtAt: string;
 }
 
-export interface GeoTable extends GeoTableMeta {
+export interface GeoTable extends GeoTableMeta, Ranges {
   countries: string[];
-  /** Aufsteigend sortierte Bereichsanfänge, 32 Bit. */
-  starts4: Uint32Array;
-  /** Der Landindex zum Anfang an derselben Stelle. */
   codes4: Uint8Array;
-  /** Dasselbe für IPv6, gekürzt auf die oberen 64 Bit. */
-  starts6: BigUint64Array;
   codes6: Uint8Array;
 }
 
@@ -234,7 +207,7 @@ export class GeoTableError extends Error implements Message {
 
 /* ── Varint ── */
 
-function pushVarint(out: number[], value: number): void {
+export function pushVarint(out: number[], value: number): void {
   let rest = value;
   while (rest >= 0x80) {
     out.push((rest & 0x7f) | 0x80);
@@ -254,11 +227,11 @@ function pushVarintBig(out: number[], value: bigint): void {
 
 /** Ein Zeiger, der beim Lesen mitwandert. Ein Rückgabepaar je Varint wäre bei
  *  700 000 Werten eine Million kurzlebiger Objekte. */
-interface Cursor {
+export interface Cursor {
   at: number;
 }
 
-function readVarint(bytes: Uint8Array, cursor: Cursor): number {
+export function readVarint(bytes: Uint8Array, cursor: Cursor): number {
   let out = 0;
   let scale = 1;
   for (;;) {
@@ -284,7 +257,7 @@ function readVarintBig(bytes: Uint8Array, cursor: Cursor): bigint {
 
 /* ── Übersetzen ── */
 
-interface Entry {
+export interface Entry {
   key: bigint;
   code: string;
 }
@@ -305,52 +278,10 @@ export function compileGeoTable(
   csv: string,
   meta: GeoTableMeta
 ): { bytes: Uint8Array; countries: string[]; v4Count: number; v6Count: number } {
-  const v4: Entry[] = [];
-  const v6: Entry[] = [];
-
-  for (const line of csv.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const cells = trimmed.split(',');
-    if (cells.length < 3) continue;
-
+  const { v4: table4, v6: table6 } = readRanges(csv, (cells) => {
     const code = cells[2].trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(code)) continue;
-
-    const start = ipToKey(cells[0]);
-    if (!start) continue;
-    // Das Ende zählt nur für die Lückenprüfung unten.
-    const end = ipToKey(cells[1]);
-    if (start.family === 6) {
-      /* Die Tabelle kennt bei IPv6 nur /64. Ein Bereich, der mitten in einem
-       * /64 anfängt (weil davor ein einzelner Host eines anderen Landes
-       * herausgeschnitten ist), hätte denselben Schlüssel wie der Bereich davor,
-       * fiele als Doppelter weg, und seine Endmarke machte alles dahinter zu
-       * „unbekannt": Besucher ohne Land, und Adressen eines gesperrten Landes,
-       * die in keiner Sperrliste stehen. Deshalb gehört jedes /64 dem Bereich,
-       * der an seinem Anfang gilt: der Anfang wird auf die nächste Grenze
-       * aufgerundet, und ein Bereich, der kein ganzes /64 beginnt, entfällt. */
-      const fullStart = parseAddress(cells[0]);
-      const fullEnd = parseAddress(cells[1]);
-      if (!fullStart || fullStart.family !== 6) continue;
-      const startKey = (fullStart.key + (1n << 64n) - 1n) >> 64n;
-      if (fullEnd && fullEnd.family === 6 && fullEnd.key >= fullStart.key) {
-        const endKey = fullEnd.key >> 64n;
-        if (startKey > endKey) continue;
-        v6.push({ key: startKey, code }, { key: endKey + 1n, code: '' });
-      } else {
-        v6.push({ key: startKey, code });
-      }
-      continue;
-    }
-    v4.push({ key: start.key, code });
-    if (end && end.family === 4 && end.key >= start.key) {
-      v4.push({ key: end.key + 1n, code: '' });
-    }
-  }
-
-  const table4 = normalise(v4, 0xffffffffn);
-  const table6 = normalise(v6, (1n << 64n) - 1n);
+    return /^[A-Z]{2}$/.test(code) ? code : null;
+  });
 
   const countries = [...new Set([...table4, ...table6].map((e) => e.code))].sort();
   if (countries.length > 256) {
@@ -366,28 +297,61 @@ export function compileGeoTable(
   body.push(countries.length === 256 ? 0 : countries.length); // 256 als 0, siehe decode
   for (const code of countries) body.push(code.charCodeAt(0), code.charCodeAt(1));
 
-  pushVarint(body, table4.length);
-  let previous4 = 0n;
-  for (const entry of table4) {
-    pushVarint(body, Number(entry.key - previous4));
-    previous4 = entry.key;
-    body.push(indexOf.get(entry.code)!);
-  }
+  pushRanges(body, table4, table6, (code) => body.push(indexOf.get(code)!));
 
-  pushVarint(body, table6.length);
-  let previous6 = 0n;
-  for (const entry of table6) {
-    pushVarintBig(body, entry.key - previous6);
-    previous6 = entry.key;
-    body.push(indexOf.get(entry.code)!);
-  }
-
-  const header = new TextEncoder().encode(`${MAGIC}\n${JSON.stringify(meta)}\n`);
-  const bytes = new Uint8Array(header.length + body.length);
-  bytes.set(header, 0);
-  bytes.set(Uint8Array.from(body), header.length);
+  const bytes = withHeader(MAGIC, meta, body);
 
   return { bytes, countries, v4Count: table4.length, v6Count: table6.length };
+}
+
+/**
+ * Die Bereiche einer Datei von DB-IP, lückenlos und sortiert: `Anfang,Ende,…`, IPv4 und IPv6
+ * gemischt. `codeOf` nennt, wozu ein Bereich gehört, `null` überspringt die Zeile.
+ */
+export function readRanges(
+  csv: string,
+  codeOf: (cells: string[], line: string) => string | null
+): { v4: Entry[]; v6: Entry[] } {
+  const v4: Entry[] = [];
+  const v6: Entry[] = [];
+
+  for (const line of csv.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const cells = trimmed.split(',');
+    if (cells.length < 3) continue;
+
+    const code = codeOf(cells, trimmed);
+    if (code === null) continue;
+
+    const start = parseAddress(cells[0]);
+    if (!start) continue;
+    // Das Ende zählt nur für die Lückenprüfung.
+    const end = parseAddress(cells[1]);
+    const closed = end !== null && end.family === start.family && end.key >= start.key;
+    if (start.family === 4) {
+      v4.push({ key: start.key, code });
+      if (closed) v4.push({ key: end.key + 1n, code: '' });
+      continue;
+    }
+    /* Die Tabelle kennt bei IPv6 nur /64. Ein Bereich, der mitten in einem
+     * /64 anfängt (weil davor ein einzelner Host eines anderen Landes
+     * herausgeschnitten ist), hätte denselben Schlüssel wie der Bereich davor,
+     * fiele als Doppelter weg, und seine Endmarke machte alles dahinter zu
+     * „unbekannt": Besucher ohne Land, und Adressen eines gesperrten Landes,
+     * die in keiner Sperrliste stehen. Deshalb gehört jedes /64 dem Bereich,
+     * der an seinem Anfang gilt: der Anfang wird auf die nächste Grenze
+     * aufgerundet, und ein Bereich, der kein ganzes /64 beginnt, entfällt. */
+    const startKey = (start.key + (1n << 64n) - 1n) >> 64n;
+    if (!closed) {
+      v6.push({ key: startKey, code });
+      continue;
+    }
+    const endKey = end.key >> 64n;
+    if (startKey <= endKey) v6.push({ key: startKey, code }, { key: endKey + 1n, code: '' });
+  }
+
+  return { v4: normalise(v4, 0xffffffffn), v6: normalise(v6, (1n << 64n) - 1n) };
 }
 
 /**
@@ -449,22 +413,7 @@ function normalise(entries: Entry[], max: bigint): Entry[] {
 /* ── Zurücklesen ── */
 
 export function decodeGeoTable(bytes: Uint8Array): GeoTable {
-  const text = new TextDecoder().decode(bytes.subarray(0, 512));
-  const firstBreak = text.indexOf('\n');
-  const secondBreak = text.indexOf('\n', firstBreak + 1);
-  if (firstBreak < 0 || secondBreak < 0 || text.slice(0, firstBreak) !== MAGIC) {
-    throw new GeoTableError(msg('Das ist keine übersetzte Länder-Tabelle.'));
-  }
-
-  let meta: GeoTableMeta;
-  try {
-    meta = JSON.parse(text.slice(firstBreak + 1, secondBreak)) as GeoTableMeta;
-  } catch {
-    throw new GeoTableError(msg('Der Kopf der Länder-Tabelle ist unlesbar.'));
-  }
-
-  // Der Kopf ist ASCII, also ist die Zeichenzahl auch die Byteanzahl.
-  const cursor: Cursor = { at: secondBreak + 1 };
+  const { meta, cursor } = readHeader(MAGIC, bytes);
 
   const rawCount = bytes[cursor.at++];
   const countryCount = rawCount === 0 ? 256 : rawCount;
@@ -473,27 +422,75 @@ export function decodeGeoTable(bytes: Uint8Array): GeoTable {
     countries.push(String.fromCharCode(bytes[cursor.at++], bytes[cursor.at++]));
   }
 
+  const ranges = readTables(bytes, cursor, (count) => new Uint8Array(count), () => bytes[cursor.at++]);
+  return { ...meta, countries, ...ranges };
+}
+
+/* ── Der Aufbau beider Tabellen (Länder hier, Betreiber in `./operators.ts`) ── */
+
+/** Kopf, Angaben zur Herkunft, dann die Werte. */
+export function withHeader(magic: string, meta: GeoTableMeta, body: number[]): Uint8Array {
+  const header = new TextEncoder().encode(`${magic}\n${JSON.stringify(meta)}\n`);
+  const bytes = new Uint8Array(header.length + body.length);
+  bytes.set(header, 0);
+  bytes.set(body, header.length);
+  return bytes;
+}
+
+export function readHeader(magic: string, bytes: Uint8Array): { meta: GeoTableMeta; cursor: Cursor } {
+  const text = new TextDecoder().decode(bytes.subarray(0, 512));
+  const firstBreak = text.indexOf('\n');
+  const secondBreak = text.indexOf('\n', firstBreak + 1);
+  if (firstBreak < 0 || secondBreak < 0 || text.slice(0, firstBreak) !== magic) {
+    throw new GeoTableError(msg('Das ist keine übersetzte Länder-Tabelle.'));
+  }
+  try {
+    // Der Kopf ist ASCII, also ist die Zeichenzahl auch die Byteanzahl.
+    return { meta: JSON.parse(text.slice(firstBreak + 1, secondBreak)) as GeoTableMeta, cursor: { at: secondBreak + 1 } };
+  } catch {
+    throw new GeoTableError(msg('Der Kopf der Länder-Tabelle ist unlesbar.'));
+  }
+}
+
+/** Beide Familien: die Anzahl, dann je Bereich der Abstand zum vorigen Anfang und wozu er gehört. */
+export function pushRanges(body: number[], v4: Entry[], v6: Entry[], pushCode: (code: string) => void): void {
+  for (const entries of [v4, v6]) {
+    pushVarint(body, entries.length);
+    let previous = 0n;
+    for (const entry of entries) {
+      pushVarintBig(body, entry.key - previous);
+      previous = entry.key;
+      pushCode(entry.code);
+    }
+  }
+}
+
+export function readTables<T extends Uint8Array | Uint32Array>(
+  bytes: Uint8Array,
+  cursor: Cursor,
+  codesFor: (count: number) => T,
+  readCode: () => number
+): { starts4: Uint32Array; codes4: T; starts6: BigUint64Array; codes6: T } {
   const count4 = readVarint(bytes, cursor);
   const starts4 = new Uint32Array(count4);
-  const codes4 = new Uint8Array(count4);
+  const codes4 = codesFor(count4);
   let previous4 = 0;
   for (let i = 0; i < count4; i++) {
     previous4 += readVarint(bytes, cursor);
     starts4[i] = previous4;
-    codes4[i] = bytes[cursor.at++];
+    codes4[i] = readCode();
   }
 
   const count6 = readVarint(bytes, cursor);
   const starts6 = new BigUint64Array(count6);
-  const codes6 = new Uint8Array(count6);
+  const codes6 = codesFor(count6);
   let previous6 = 0n;
   for (let i = 0; i < count6; i++) {
     previous6 += readVarintBig(bytes, cursor);
     starts6[i] = previous6;
-    codes6[i] = bytes[cursor.at++];
+    codes6[i] = readCode();
   }
-
-  return { ...meta, countries, starts4, codes4, starts6, codes6 };
+  return { starts4, codes4, starts6, codes6 };
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -508,45 +505,35 @@ export function decodeGeoTable(bytes: Uint8Array): GeoTable {
  * Aufrufer zeigt dafür einen Strich und keine Flagge.
  */
 export function lookupCountry(table: GeoTable | null, ip: string): string | null {
-  if (!table) return null;
-  const parsed = ipToKey(ip);
-  if (!parsed) return null;
-
-  if (parsed.family === 4) {
-    const index = floorIndex(table.starts4, Number(parsed.key));
-    if (index < 0) return null;
-    return named(table, table.codes4[index]);
-  }
-
-  const index = floorIndexBig(table.starts6, parsed.key);
-  if (index < 0) return null;
-  return named(table, table.codes6[index]);
+  const code = table && rangeCode(table, ip);
+  const country = code === null ? undefined : table?.countries[code];
+  return !country || country === UNKNOWN_COUNTRY ? null : country;
 }
 
-function named(table: GeoTable, index: number): string | null {
-  const code = table.countries[index];
-  if (!code || code === UNKNOWN_COUNTRY) return null;
-  return code;
+/** Bereichsanfänge und wozu jeder gehört. */
+export interface Ranges {
+  /** Aufsteigend sortiert, 32 Bit. */
+  starts4: Uint32Array;
+  /** Der Index zum Anfang an derselben Stelle. */
+  codes4: Uint8Array | Uint32Array;
+  /** Dasselbe für IPv6, gekürzt auf die oberen 64 Bit. */
+  starts6: BigUint64Array;
+  codes6: Uint8Array | Uint32Array;
+}
+
+/** Der Index des Bereichs, in dem eine Adresse liegt. */
+export function rangeCode(ranges: Ranges, ip: string): number | null {
+  const parsed = ipToKey(ip);
+  if (!parsed) return null;
+  const [starts, codes, key] =
+    parsed.family === 4
+      ? [ranges.starts4, ranges.codes4, Number(parsed.key)]
+      : [ranges.starts6, ranges.codes6, parsed.key];
+  return codes[floorIndex(starts, key)] ?? null;
 }
 
 /** Die Stelle des größten Anfangs, der nicht über dem Suchwert liegt. */
-function floorIndex(starts: Uint32Array, key: number): number {
-  let low = 0;
-  let high = starts.length - 1;
-  let found = -1;
-  while (low <= high) {
-    const middle = (low + high) >>> 1;
-    if (starts[middle] <= key) {
-      found = middle;
-      low = middle + 1;
-    } else {
-      high = middle - 1;
-    }
-  }
-  return found;
-}
-
-function floorIndexBig(starts: BigUint64Array, key: bigint): number {
+function floorIndex(starts: Uint32Array | BigUint64Array, key: number | bigint): number {
   let low = 0;
   let high = starts.length - 1;
   let found = -1;
