@@ -2,7 +2,7 @@
 title: "Neuer Schreibweg an haproxy.cfg und neue HaproxyAction: withConfigOrigin, Listen, Tests mit nachgebauter Maschine"
 summary: "Was ein neuer Schreibweg an haproxy.cfg für die Fassungen setzen muss, welche Listen eine neue HaproxyAction braucht (auch die, die der Typecheck nicht findet) und wie man Läufe ohne HAProxy gegen Postgres testet."
 tags: ["haproxy","konvention","stolperfalle","tests"]
-updated: "2026-12-29T19:56:21.157Z"
+updated: "2026-12-31T10:36:21.465Z"
 ---
 
 # Neuer Schreibweg, neue Art von Lauf
@@ -20,7 +20,7 @@ Aufbau und Regeln stehen in `docs/reverse-proxy.md`, „Fassungen der Konfigurat
 
 Der Typecheck findet die `Record<HaproxyAction, …>`: `AUDIT_ACTIONS` in `runner.ts`, `ACTION_LABELS` in `app/(app)/dashboard/page.tsx` und `components/reverse-proxy/runLabels.ts`, `RUN_ACTION_LABELS` in `lib/notifications/mails.ts`.
 
-**Er findet nicht:** `ACTIONS` in `app/api/haproxy/runs/route.ts`, `RUN_ACTIONS` in `lib/haproxy/api-actions.ts` (fehlt sie, zeigt der Filter ungefiltert alles), `haproxyPhases` in `components/runPhases.ts`, den Typ `Run` in `docs/reverse-proxy-api.md`.
+**Er findet nicht:** `RUN_ACTIONS` in `lib/haproxy/api-actions.ts` (fehlt sie, zeigt der Filter ungefiltert alles), `haproxyPhases` in `components/runPhases.ts`, den Typ `Run` in `docs/reverse-proxy-api.md`.
 
 ## Testen
 
