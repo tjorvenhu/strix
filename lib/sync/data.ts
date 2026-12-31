@@ -137,6 +137,7 @@ export const SYNCED_SETTINGS = [
   'acmeDirectory',
   'acmeHttpReachable',
   'oidcReturnHost',
+  'portalMinutes',
   'dnsWait',
   // Zusammen mit der Datei: dort stehen die Schutzregeln nur, solange der Schalter an ist.
   'experimental',
@@ -442,7 +443,7 @@ function parseSettings(value: unknown): SyncSettingsData {
   if (!events || typeof events !== 'object' || Array.isArray(events) || Object.values(events).some((entry) => typeof entry !== 'boolean')) {
     fail('Die Schalter der Benachrichtigungen haben nicht die erwartete Form.');
   }
-  if (typeof raw.smtpPort !== 'number' || typeof raw.dnsWait !== 'number' || typeof raw.acmeHttpReachable !== 'boolean' || typeof raw.experimental !== 'boolean') {
+  if (typeof raw.smtpPort !== 'number' || typeof raw.dnsWait !== 'number' || typeof raw.portalMinutes !== 'number' || typeof raw.acmeHttpReachable !== 'boolean' || typeof raw.experimental !== 'boolean') {
     fail('Die Einstellungen haben nicht die erwartete Form.');
   }
   for (const key of ['smtpSecurity', 'mailLocale', 'exposure', 'certificateSource'] as const) {

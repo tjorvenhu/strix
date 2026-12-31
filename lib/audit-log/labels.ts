@@ -62,6 +62,9 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   '2fa_recovery_code_used': info('auth', msgid('Wiederherstellungscode benutzt')),
   password_reset_requested: info('auth', msgid('Neues Passwort angefordert')),
   password_reset_completed: info('auth', msgid('Passwort über Link neu gesetzt')),
+  portal_opened: info('auth', msgid('Am Captive Portal freigeschaltet')),
+  portal_ended: info('auth', msgid('Freischaltung beendet')),
+  portal_removed: info('auth', msgid('Freischaltung entfernt')),
 
   password_changed: info('accounts', msgid('Passwort geändert')),
   passkey_added: info('accounts', msgid('Passkey hinterlegt')),
@@ -115,6 +118,7 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   haproxy_trial_ended: info('proxy', msgid('Von den Probeports umgestellt')),
   haproxy_trial_failed: info('proxy', msgid('Umstellen von den Probeports gescheitert')),
   haproxy_restarted: info('proxy', msgid('HAProxy neu gestartet')),
+  portal_updated: info('proxy', msgid('Captive Portal geändert')),
   haproxy_version_failed: info('proxy', msgid('Zurückholen einer Fassung gescheitert')),
   geoip_table_updated: info('proxy', msgid('Länder-Tabelle erneuert')),
   geoip_table_reset: info('proxy', msgid('Länder-Tabelle zurückgesetzt')),

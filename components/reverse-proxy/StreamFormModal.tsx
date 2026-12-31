@@ -19,18 +19,23 @@ import {
   STREAM_NAME_MAX,
   STREAM_PORT_MAX,
   STREAM_PORT_MIN,
+  isOpenToAll,
   validateNewStream,
   validateStreamInput,
   type CreateStreamInput,
   type HaproxyStream,
   type StreamBalance,
 } from '@/lib/haproxy/streams';
+import { hasSubjects, type Subjects } from '@/lib/haproxy/subjects';
 import { useT } from '@/lib/i18n/react';
 import { firstSelectable, type ProxyRow } from './types';
 import GroupPick from './GroupPick';
+import PortalAddresses from './PortalAddresses';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
-import { msgid } from '@/lib/i18n';
+import { msg, msgid } from '@/lib/i18n';
 import { Overlay } from '@/ui/tool/Overlay';
+
+const NOBODY_CHOSEN = msg('Wählen Sie aus, wessen angemeldete Adressen durchkommen.');
 
 /**
  * Anlegen und Bearbeiten einer TCP-Weiterleitung.
@@ -167,6 +172,7 @@ export default function StreamFormModal({
   const [allowedSources, setAllowedSources] = useState<string[]>(
     source?.allowedSources ?? []
   );
+  const [portal, setPortal] = useState<Subjects | null>(source?.portal ?? null);
 
   /** Die Gruppe der Oberfläche steht nicht zur Wahl, außer der Eintrag liegt
    *  schon darin (`refuseSurfaceScopeEntry`, dieselbe Regel wie die Route). */
@@ -204,9 +210,15 @@ export default function StreamFormModal({
     // Die Liste hält eine leere Zeile bereit, damit man tippen kann, ohne
     // vorher auf „hinzufügen" zu drücken. Sie ist keine Adresse.
     allowedSources: allowedSources.map((s) => s.trim()).filter(Boolean),
+    portal,
   };
-  // Dieselbe Funktion, die die Route aufruft.
-  const inputError = editingId ? validateStreamInput(input) : validateNewStream(input);
+  // Dieselbe Funktion, die die Route aufruft. Eingeschaltet und niemand gewählt sagt der Dialog selbst.
+  const inputError =
+    portal && !hasSubjects(portal)
+      ? NOBODY_CHOSEN
+      : editingId
+        ? validateStreamInput(input)
+        : validateNewStream(input);
   /** Ein leeres Formular ist nicht falsch ausgefüllt, sondern noch gar nicht:
    *  die Meldung zu `inputError` steht erst da, wenn etwas eingetragen ist. */
   const started = port !== '' || input.servers.length > 0 || input.allowedSources.length > 0;
@@ -494,7 +506,7 @@ export default function StreamFormModal({
                     </span>
                     <div>
                       <div className="form-section-title">{t('Erreichbar von')}</div>
-                      <div className="form-section-sub">{t('Leer heißt: von jeder Adresse im Internet.')}</div>
+                      <div className="form-section-sub">{t(portal ? 'Von diesen Adressen, und von angemeldeten.' : 'Leer heißt: von jeder Adresse im Internet.')}</div>
                     </div>
                   </div>
 
@@ -507,7 +519,9 @@ export default function StreamFormModal({
                     emptyHint={t('Einzelne Adressen oder Netze wie 10.0.0.0/8, je Feld eine Angabe.')}
                   />
 
-                  {input.allowedSources.length === 0 ? (
+                  <PortalAddresses value={portal} onChange={setPortal} proxy={proxies.find((p) => p.$id === serverId) ?? null} />
+
+                  {isOpenToAll(input) ? (
                     <div className="alert alert-warning">
                       <ShieldAlert size={16} />
                       <span>

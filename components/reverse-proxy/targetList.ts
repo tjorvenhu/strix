@@ -4,11 +4,11 @@
  */
 
 import { routeBackendFor, serviceKind, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
-import type { HaproxyStream } from '@/lib/haproxy/streams';
+import { isOpenToAll, type HaproxyStream } from '@/lib/haproxy/streams';
 import { msgid } from '@/lib/i18n';
 import { trafficOf, type TargetTraffic, type TargetTrafficView } from '@/lib/haproxy/target-traffic';
 import type { TargetKind } from './TargetKindDialog';
-import { isSurface, type ProxyRow, type ScopePage } from './types';
+import { belongsToStrix, type ProxyRow, type ScopePage } from './types';
 
 /** Eine Weiterleitung hat kein Ziel, das antworten könnte, und ein pausiertes fragt niemand. */
 type TargetState = ServiceHealth | 'redirect' | 'paused';
@@ -67,7 +67,7 @@ function guarded(service: HaproxyService, proxy: ProxyRow): boolean {
 export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): TargetRow[] {
   const measured = (ids: string[]) => (traffic ? trafficOf(traffic, ids) : null);
   const services = proxy.services
-    .filter((service) => service.scope !== null && !isSurface(proxy, service))
+    .filter((service) => service.scope !== null && !belongsToStrix(proxy, service))
     .map((service): TargetRow => ({
       id: service.id,
       scope: service.scope as string,
@@ -98,8 +98,8 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
       otherNames: [],
       destinations: stream.servers.map((server) => server.target),
       state: proxy.health[stream.id] ?? 'unknown',
-      protected: stream.allowedSources.length > 0,
-      locked: stream.allowedSources.length > 0,
+      protected: !isOpenToAll(stream),
+      locked: !isOpenToAll(stream),
       traffic: measured([stream.id]),
     }));
   return [...services, ...streams];

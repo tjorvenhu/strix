@@ -21,10 +21,11 @@ import {
   ACCESS_SECONDS,
   isListed,
   sealedText,
+  hasLogins,
   syncAccess,
-  usesUserLock,
   type AccessContext,
 } from '../haproxy/user-lock';
+import type { Subjects } from '../haproxy/subjects';
 import { secrets } from '../secrets';
 import { getSettings } from '../settings';
 import { listenPort } from '../setup/rules';
@@ -72,17 +73,31 @@ export async function accessContext(): Promise<AccessContext> {
   };
 }
 
-/** Das gesperrte Ziel hinter einem Host. `null`: dort braucht niemand eine Anmeldung. */
-export async function lockedSite(host: string): Promise<HaproxyService | null> {
+/**
+ * Das Ziel hinter einem Host, an dem man sich anmeldet: eine Website mit Sperre auf Benutzer oder die
+ * Seite des Captive Portals unter ihrer ersten Domain. `null`: dort braucht niemand eine Anmeldung.
+ */
+export async function loginSite(host: string): Promise<HaproxyService | null> {
   const name = host.toLowerCase().replace(/:\d+$/, '');
   const text = await fs.readFile(HAPROXY_CFG, 'utf8').catch(() => '');
-  if (!name || !usesUserLock(text)) return null;
+  if (!name || !hasLogins(text)) return null;
   return (
-    parseHaproxyConfig(text).find(
-      (service) => service.userLock !== null && ownsDomain(service.lockedDomains, name)
+    parseHaproxyConfig(text).find((service) =>
+      service.portalPage ? !service.paused && service.domains[0] === name : service.userLock !== null && ownsDomain(service.lockedDomains, name)
     ) ?? null
   );
 }
+
+/** Der Stand eines Kontos und seine Gruppen. `null`: es kommt nirgends durch. */
+export async function standingOf(userId: string): Promise<{ generation: string; groups: string[] } | null> {
+  const [own, identities, passwordHash, groups] = await Promise.all([ownRole(userId), listIdentities(userId), readPasswordHash(userId), listGroups()]);
+  const generation = own.blocked ? null : generationOf(passwordHash, identities);
+  return generation ? { generation, groups: groupsOf(userId, groups, identities).map((group) => group.$id) } : null;
+}
+
+/** Ob ein Konto zu einer Auswahl gehört, selbst oder über eine seiner Gruppen. */
+export const belongsTo = (subjects: Subjects, userId: string, groups: readonly string[]): boolean =>
+  subjects.users.includes(userId) || subjects.groups.some((group) => groups.includes(group));
 
 function seal(key: string, subject: string, until: number, serviceId: string): string {
   // HAProxy liest den Schlüssel von `hmac()` als Base64.
@@ -102,12 +117,9 @@ export async function issueAccess(
   { external = false, now = Date.now() }: { external?: boolean; now?: number } = {}
 ): Promise<SiteAccess | null> {
   const lock = service.userLock;
-  if (!lock || (await ownRole(userId)).blocked) return null;
-  const identities = await listIdentities(userId);
-  if (!lock.users.includes(userId) && !groupsOf(userId, await listGroups(), identities).some((group) => lock.groups.includes(group.$id))) return null;
-  const generation = generationOf(await readPasswordHash(userId), identities);
-  if (!generation) return null;
-  const subject = `${userId}.${generation}`;
+  const standing = lock && (await standingOf(userId));
+  if (!standing || !belongsTo(lock, userId, standing.groups)) return null;
+  const subject = `${userId}.${standing.generation}`;
   const seconds = external ? EXTERNAL_SECONDS : ACCESS_SECONDS;
   const until = Math.floor(now / 1000) + seconds;
   const value = `${subject}|${until}|${seal(lock.key, subject, until, service.id)}`;

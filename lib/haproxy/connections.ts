@@ -14,6 +14,8 @@
  */
 
 export interface ActiveStream {
+  /** Womit `shutdown session` sie meint. */
+  session: string;
   /** `<Adresse>:<Port>`: daran erkennt man dieselbe Verbindung in beiden Quellen. */
   peer: string;
   address: string;
@@ -85,6 +87,7 @@ export function parseSessions(text: string): ActiveStream[] {
     if (!source || source.address === 'unix' || field('fe') === 'GLOBAL') continue;
     const backend = field('be');
     streams.push({
+      session: line.slice(0, line.indexOf(':')).trim(),
       peer: `${source.address}:${source.port}`,
       address: source.address,
       backend: !backend || backend === '<NONE>' ? null : backend,

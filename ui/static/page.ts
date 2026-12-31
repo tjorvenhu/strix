@@ -408,9 +408,10 @@ export function staticNote(text: Said, tone: "error" | "warning" | "info" = "inf
 
 /**
  * Ein Knopf, der ein Link ist. `href: ""` lädt die Adresse neu, unter der die Seite gerade
- * steht: das Richtige für „Erneut versuchen" auf einer Fehlerseite.
+ * steht: das Richtige für „Erneut versuchen" auf einer Fehlerseite. `null`: er schickt das Formular ab, in dem er steht.
  */
-export function staticButton(label: Said, href: string, symbol = ""): string {
+export function staticButton(label: Said, href: string | null, symbol = ""): string {
+  if (href === null) return `<button class="btn" type="submit">${symbol}${say(label)}</button>`
   return `<a class="btn" href="${escapeHtml(href)}">${symbol}${say(label)}</a>`
 }
 
@@ -483,6 +484,31 @@ export function staticAlternatives(divider: Said, links: readonly { label: Said;
     ".btn.alt:hover{border-color:var(--accent);background:transparent}</style>" +
     `<div class="or">${say(divider)}</div>` +
     links.map((link) => `<a class="btn alt" href="${escapeHtml(link.href)}">${say(link.label)}</a>`).join("")
+  )
+}
+
+/** Eine beschriftete Liste. Bringt ihr Aussehen selbst mit, aus demselben Grund wie `staticAlternatives`. */
+export function staticRows(
+  heading: Said,
+  rows: readonly { name: string; note?: Said; href?: string | null }[],
+  id?: string
+): string {
+  if (rows.length === 0) return ""
+  return (
+    "<style>.rows{margin:0 0 1.25rem;text-align:left}.rows h2{margin:0 0 .5rem;font-size:.875rem;font-weight:500}" +
+    ".rows ul{margin:0;padding:0;list-style:none;border:1px solid var(--border);border-radius:8px}" +
+    ".rows li{display:flex;justify-content:space-between;gap:1rem;padding:.625rem .875rem;font-size:.875rem}" +
+    ".rows li+li{border-top:1px solid var(--border)}.rows li>:first-child{min-width:0;overflow-wrap:anywhere}" +
+    ".rows a{color:var(--link);text-underline-offset:2px}.rows .mono{font-variant-numeric:tabular-nums}" +
+    ".rows .dim{min-width:0;color:var(--text-tertiary);text-align:right;overflow-wrap:anywhere}</style>" +
+    `<section class="rows"><h2>${say(heading)}</h2><ul${id ? ` id="${id}"` : ""}>` +
+    rows
+      .map(({ name, note, href }) => {
+        const label = href ? `<a href="${escapeHtml(href)}">${escapeHtml(name)}</a>` : `<span class="mono">${escapeHtml(name)}</span>`
+        return `<li>${label}${note ? `<span class="dim">${say(note)}</span>` : ""}</li>`
+      })
+      .join("") +
+    "</ul></section>"
   )
 }
 

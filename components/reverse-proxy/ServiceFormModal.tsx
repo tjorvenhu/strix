@@ -46,6 +46,7 @@ import {
 } from '@/lib/haproxy/config';
 import { readDuration } from '@/lib/haproxy/base-settings';
 import { refuseSurfaceLockout, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
+import { hasSubjects } from '@/lib/haproxy/subjects';
 import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/haproxy/lock-exceptions';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
@@ -55,6 +56,7 @@ import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import GroupPick from './GroupPick';
 import LockExceptionsSection from './LockExceptionsSection';
+import PortalAddresses from './PortalAddresses';
 import FormHint from '@/components/FormHint';
 import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
 import BackendTlsPick from './BackendTlsPick';
@@ -587,9 +589,10 @@ export default function ServiceFormModal({
    *  nicht etwas anderes ankündigt, als danach passiert. */
   const certNeeded = edit ? certificateChanged(edit.service.domains, input.domains) : false;
   const healthcheckAllowed = healthcheckPossible(input.domains);
+  const selectedProxy = proxies.find((p) => p.$id === serverId) ?? null;
   const setup = useDomainSetup({
     domains: input.domains,
-    proxy: proxies.find((p) => p.$id === serverId) ?? null,
+    proxy: selectedProxy,
     changed: !editingId || certNeeded,
     compact: simple,
   });
@@ -601,7 +604,9 @@ export default function ServiceFormModal({
   const accessError =
     access !== 'open' && domainList.length > 0 && effectiveLocked.length === 0
       ? t('Für die Sperre ist keine Domain ausgewählt.')
-      : '';
+      : access !== 'open' && exceptions.portal && !hasSubjects(exceptions.portal)
+        ? t('Wählen Sie aus, wessen angemeldete Adressen durchkommen.')
+        : '';
 
   /** Was am Passwort der Sperre noch fehlt. Leer heißt: nichts. */
   const lockPasswordError = !lockingByPassword
@@ -1348,6 +1353,9 @@ export default function ServiceFormModal({
                     ownIp={clientIp}
                   />
                 )}
+                {access === 'ip' && (
+                  <PortalAddresses value={exceptions.portal} onChange={(portal) => setExceptions({ ...exceptions, portal })} proxy={selectedProxy} />
+                )}
 
                 {access === 'password' && (
                   <div className="form-group">
@@ -1447,6 +1455,7 @@ export default function ServiceFormModal({
                   value={exceptions}
                   onChange={setExceptions}
                   deniable={surface === null || exceptions.deniedPaths.length > 0}
+                  proxy={selectedProxy}
                 />
               )}
               {!redirecting && (experimental || botCheck) && (

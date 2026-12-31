@@ -14,6 +14,8 @@ interface Props {
   /** Mit Benutzergruppen: die gewählten. Fehlt es, stehen nur einzelne Konten zur Wahl. */
   groups?: string[];
   onGroups?: (groups: string[]) => void;
+  /** Was unter der Auswahl steht. Ohne Angabe der Satz zur Anmeldung vor einer Website, `null`: nichts. */
+  note?: string | null;
 }
 
 interface Choices {
@@ -27,7 +29,7 @@ const SEARCH_FROM = 9;
 const toggled = (list: string[], id: string) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]);
 
 /** Wer eine Website aufrufen darf oder zu einer Benutzergruppe gehört, jeder Eintrag mit einem Schalter. */
-export default function UserPicker({ selected, onChange, groups, onGroups }: Props) {
+export default function UserPicker({ selected, onChange, groups, onGroups, note }: Props) {
   const { apiFetch } = useApp();
   const allowed = useAllowed();
   const { t } = useT();
@@ -100,7 +102,7 @@ export default function UserPicker({ selected, onChange, groups, onGroups }: Pro
       </div>
       {onGroups && (
         <span className="form-hint">
-          {t('Apps, die sich nicht im Browser anmelden, kommen nicht durch.')}{' '}
+          {note === undefined ? t('Apps, die sich nicht im Browser anmelden, kommen nicht durch.') : note}{' '}
           {allowed('POST /api/users') && <Link href="/users">{t('Benutzer verwalten')}</Link>}
         </span>
       )}

@@ -2,7 +2,7 @@ import {
   Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
-import type { HaproxyStream } from '@/lib/haproxy/streams';
+import { isOpenToAll, type HaproxyStream } from '@/lib/haproxy/streams';
 import type { Translator } from '@/lib/i18n/translate';
 import { HEALTH_BADGES, type TargetBadge } from './TargetCard';
 import type { TargetRow } from './targetList';
@@ -50,7 +50,7 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
     const users = service.userLock?.users.length ?? null;
     const userGroups = service.userLock?.groups.length ?? 0;
     const names = locked.join(', ');
-    const addresses = service.allowedIps.join(', ');
+    const addresses = [...service.allowedIps, ...(service.portal ? [t('angemeldeten Adressen')] : [])].join(', ');
     badges.push({
       key: 'lock',
       tone: 'warning',
@@ -123,7 +123,7 @@ export function readOnlyHint(service: HaproxyService, t: Translator['t']): strin
  */
 export function streamSourceBadge(stream: HaproxyStream, t: Translator['t']): TargetBadge {
   const { allowedSources: sources } = stream;
-  if (sources.length === 0) {
+  if (isOpenToAll(stream)) {
     return {
       key: 'open',
       tone: 'danger',
@@ -134,14 +134,19 @@ export function streamSourceBadge(stream: HaproxyStream, t: Translator['t']): Ta
       ),
     };
   }
+  if (sources.length === 0) {
+    return { key: 'limited', tone: 'warning', icon: <Users size={SIZE} />, label: t('Angemeldete Adressen'), tooltip: t('Erreichbar nach der Anmeldung am Captive Portal, sonst zu.') };
+  }
   return {
     key: 'limited',
     tone: 'warning',
     icon: <ShieldAlert size={SIZE} />,
     label: sources.length === 1 ? sources[0] : t('{count} Absender', { count: sources.length }),
-    tooltip: t('Nur erreichbar von {addresses}. Alles andere wird abgewiesen, bevor ein Byte gelesen wird.', {
-      addresses: sources.join(', '),
-    }),
+    tooltip: stream.portal
+      ? t('Nur erreichbar von {addresses} und von angemeldeten Adressen.', { addresses: sources.join(', ') })
+      : t('Nur erreichbar von {addresses}. Alles andere wird abgewiesen, bevor ein Byte gelesen wird.', {
+          addresses: sources.join(', '),
+        }),
   };
 }
 

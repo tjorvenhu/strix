@@ -9,6 +9,7 @@
  *  - einmal am Tag und kurz nach dem Start: Zertifikate erneuern und Altes aufräumen
  *  - jede Stunde: Zertifikate erneuern, die nur Tage gelten
  *  - jede Minute: das Protokoll an ein SIEM nachliefern, falls eines eingerichtet ist
+ *  - jede Minute: die Freischaltungen des Captive Portals an HAProxy angleichen
  *  - alle fünf Minuten: tragen die Folgeknoten den Stand von hier (`lib/sync/`)
  */
 
@@ -49,6 +50,8 @@ import { onProxyChange, refreshBlocklists } from './haproxy/provision';
 import { checkPeers, requestSyncSoon } from './sync/send';
 import { onDataChange } from './sync/kick';
 import { refreshSiteAccess, refreshSiteAccessSoon } from './haproxy/site-access-refresh';
+import { followPortalAddress } from './portal/names';
+import { syncPortal } from './portal/sync';
 import { reconcileSync } from './sync/apply';
 import { isReplica } from './sync/role';
 
@@ -136,6 +139,7 @@ async function runDaily(): Promise<void> {
     // Die Länder-Tabelle, falls ein neuer Monat begonnen hat. Wirft nie.
     void maybeRefreshGeoip();
     void maybeRefreshNetworkKinds();
+    void followPortalAddress().catch((err) => log(`Namen des Captive Portals nicht geprüft: ${err instanceof Error ? err.message : String(err)}`));
     // Die eingeschalteten Sperrlisten. Scheitert eine Quelle, gilt die Liste von gestern.
     void refreshBlocklists(localServer()).catch((err) => log(`Sperrlisten nicht geholt: ${err instanceof Error ? err.message : String(err)}`));
 
@@ -186,6 +190,9 @@ async function tickMinute(): Promise<void> {
 
   // Die Weiterleitung des Protokolls: holt nach, was ein Ziel eben nicht annahm. Wirft nie.
   void runAuditForwarding();
+
+  // Was sich ohne Anstoß änderte: `strix-admin reset-password`, ein Socket, der eben nicht antwortete.
+  void syncPortal();
 
   // Kurz nach drei: dann ist auf einem Proxy am wenigsten los.
   if (timeReached('03:17', from, to)) void runDaily();
@@ -311,12 +318,17 @@ export async function initializeScheduler(): Promise<void> {
   // Der Abgleich zwischen Knoten: was der vorige Prozess offen ließ, und der
   // Anstoß nach jedem Vorgang am Proxy.
   await reconcileSync().catch((err) => log(`Abgleich der Knoten nicht aufgeräumt: ${err}`));
-  onProxyChange(requestSyncSoon);
+  onProxyChange(() => {
+    requestSyncSoon();
+    void syncPortal();
+  });
   // Ebenso nach jeder Handlung an Konten, Einstellungen, Zonen und API-Keys.
   onDataChange(() => {
     requestSyncSoon();
     refreshSiteAccessSoon();
+    void syncPortal();
   });
+  void syncPortal();
 
   startLogFollower();
 

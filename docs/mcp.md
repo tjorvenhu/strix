@@ -109,6 +109,8 @@ Stunde (`429`), zurückgezogen heißt `401`.
 | `check_port` | lesen | ist der Port frei |
 | `check_target` | lesen | ob unter einer Adresse etwas antwortet, von HAProxy aus gesehen, und ob es HTTPS spricht |
 | `create_stream`, `update_stream`, `delete_stream` | schreiben | TCP-Weiterleitungen → `runId`. `update_stream` ist ein Teil-Patch wie `update_service` |
+| `get_portal` | lesen | Captive Portal: Seite, Einträge mit angemeldeten Adressen, Freischaltungen, mit `dns` auch die Namen für IPv4 und IPv6 |
+| `set_portal`, `delete_portal`, `delete_portal_grants` | schreiben | Portal einrichten, ändern, entfernen → `runId`; Freischaltungen beenden |
 | `create_scope`, `delete_scope` | schreiben | Gruppen → `runs` |
 | `get_proxy_settings` | lesen | HTTPS-Zeilen, Zugriffsschutz (`protection`) und Schutzregeln (`shield`) |
 | `update_proxy_settings` | schreiben | Teil-Patch der Einstellungen → `runId`. Einzelne Adressen und Länder sperren `addBlockedIps`, `removeBlockedIps`, `addBlockedCountries` und `removeBlockedCountries`, ausnehmen `shield.addFreePaths` und `shield.addFreeIps`. `shield` sind die Schutzregeln, darin `probes` und `ban` (Angriffsmuster), `guard` (auffälliges Verhalten), `lists` (Sperrlisten), `checks` (VPN, Tor, Rechenzentren prüfen statt sperren) und `bot`. Mit `409` abgelehnt, solange experimentelle Funktionen ausgeschaltet sind |

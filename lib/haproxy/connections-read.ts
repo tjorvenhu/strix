@@ -8,19 +8,16 @@ import { buildCommand } from '../shell';
 import { sshExec } from '../ssh';
 import { HAPROXY_CFG } from './config';
 import { groupConnections, parseEstablished, parseSessions, type ConnectionsView } from './connections';
-import { readConfiguredStatsSocket, rememberedStatsSocket } from './stats-collect';
-import { askStatsSocket } from './stats-socket';
+import { askHaproxy } from './stats-ask';
 import { parseBindPorts } from './streams';
 
 const PROBE_MS = 5_000;
 
 /** Die offenen Verbindungen in diesem Moment. Woraus sie entstehen, steht in `connections.ts`. */
 export async function readConnections(scope?: string): Promise<ConnectionsView> {
-  const server = localServer();
-  const ssh = await getSSHConfig(server);
-  const socket = rememberedStatsSocket(server.$id) ?? (await readConfiguredStatsSocket(server).catch(() => null));
+  const ssh = await getSSHConfig(localServer());
   const [sessions, established, config, table] = await Promise.all([
-    socket ? askStatsSocket(socket, 'show sess', PROBE_MS).catch(() => null) : null,
+    askHaproxy('show sess', PROBE_MS),
     sshExec(ssh, buildCommand(['ss', '-Htn', 'state', 'established']), PROBE_MS).catch(() => null),
     fs.readFile(HAPROXY_CFG, 'utf8').catch(() => ''),
     geoipTable(),

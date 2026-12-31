@@ -8,9 +8,8 @@
 import { isIP } from 'node:net';
 import { ApiError } from '../api';
 import { msg } from '../i18n/translate';
-import { localServer } from '../helpers';
-import { readConfiguredStatsSocket, rememberedStatsSocket } from './stats-collect';
-import { askStatsSocket } from './stats-socket';
+import { askHaproxy } from './stats-ask';
+import type { Ask } from './stats-socket';
 import { BANS_BACKEND, CAUGHT_BACKEND, WATCH_BACKEND } from './shield';
 
 export interface ShieldHit {
@@ -43,24 +42,11 @@ export function parseBanTable(text: string, reason: ShieldHit['reason'] = 'patte
   return hits.sort((a, b) => b.hits - a.hits || a.address.localeCompare(b.address));
 }
 
-type Ask = (command: string) => Promise<string | null>;
-
-async function ask(command: string): Promise<string | null> {
-  const server = localServer();
-  const socket = rememberedStatsSocket(server.$id) ?? (await readConfiguredStatsSocket(server).catch(() => null));
-  if (!socket) return null;
-  try {
-    return await askStatsSocket(socket, command, 3000);
-  } catch {
-    return null;
-  }
-}
-
 /** `null`: HAProxy antwortet nicht. Eine leere Liste heißt dagegen: niemand. */
 export async function listShieldHits(): Promise<ShieldHit[] | null> {
   const [patterns, behaviour] = await Promise.all([
-    ask(`show table ${BANS_BACKEND}`),
-    ask(`show table ${CAUGHT_BACKEND}`),
+    askHaproxy(`show table ${BANS_BACKEND}`),
+    askHaproxy(`show table ${CAUGHT_BACKEND}`),
   ]);
   if (patterns === null || behaviour === null) return null;
   // Ohne die Regel gibt es die Tabelle nicht: „No such table".
@@ -103,7 +89,7 @@ async function emptyTable(table: string, key: string, send: Ask): Promise<void> 
 }
 
 /** Eine Adresse freigeben, oder ohne Angabe alle. */
-export async function clearShieldHits(address: string | null, send: Ask = ask): Promise<void> {
+export async function clearShieldHits(address: string | null, send: Ask = askHaproxy): Promise<void> {
   if (address !== null && isIP(address) === 0) {
     throw new ApiError(msg('Keine gültige Adresse: {address}.', { address }));
   }

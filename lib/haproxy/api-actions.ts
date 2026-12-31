@@ -228,30 +228,33 @@ export interface ServiceRunStarted {
   serviceId: string;
 }
 
-/** `lockUsers` nennt Konten mit Kennung oder E-Mail-Adresse, `lockGroups` Benutzergruppen mit Kennung oder Namen. In die Datei kommt die Kennung. */
+/** In die Datei kommt die Kennung. Genannt werden Konten auch mit ihrer E-Mail-Adresse und Benutzergruppen mit ihrem Namen. */
 async function withUserIds(given: Record<string, unknown>): Promise<Record<string, unknown>> {
-  let body = given;
-  if (Array.isArray(body.lockGroups) && body.lockGroups.length > 0) {
-    const groups = await listGroups();
-    const lockGroups = body.lockGroups.map((entry) => {
+  const body = { ...given };
+  const named = (fields: string[]) => fields.filter((field) => Array.isArray(body[field]) && (body[field] as unknown[]).length > 0);
+
+  const groupFields = named(['lockGroups', 'portalGroups']);
+  const groups = groupFields.length > 0 ? await listGroups() : [];
+  for (const field of groupFields) {
+    body[field] = (body[field] as unknown[]).map((entry) => {
       const name = String(entry).trim();
       const group = groups.find(({ $id }) => $id === name) ?? groups.find((other) => other.name.toLowerCase() === name.toLowerCase());
       if (!group) throw new ApiError(msg('Eine Benutzergruppe „{name}“ gibt es nicht.', { name }));
       return group.$id;
     });
-    body = { ...body, lockGroups };
   }
-  if (!Array.isArray(body.lockUsers)) return body;
-  const lockUsers = await Promise.all(
-    body.lockUsers.map(async (entry) => {
-      const name = String(entry).trim();
-      if (!name.includes('@')) return name;
-      const user = await findUserByEmail(name);
-      if (!user) throw new ApiError(msg('Für {email} gibt es kein Konto.', { email: name }));
-      return user.$id;
-    })
-  );
-  return { ...body, lockUsers };
+  for (const field of named(['lockUsers', 'portalUsers'])) {
+    body[field] = await Promise.all(
+      (body[field] as unknown[]).map(async (entry) => {
+        const name = String(entry).trim();
+        if (!name.includes('@')) return name;
+        const user = await findUserByEmail(name);
+        if (!user) throw new ApiError(msg('Für {email} gibt es kein Konto.', { email: name }));
+        return user.$id;
+      })
+    );
+  }
+  return body;
 }
 
 /**
@@ -330,7 +333,7 @@ export async function updateServiceRun(
   };
   const resolve = (current: HaproxyService): CreateServiceInput => {
     const merged = mergeServicePatch(current, patch);
-    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers, merged.lockGroups, merged.openPaths, merged.bypassIps, merged.deniedPaths].some((list) => Array.isArray(list) && list.length > 0);
+    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers, merged.lockGroups, merged.portalUsers, merged.portalGroups, merged.openPaths, merged.bypassIps, merged.deniedPaths].some((list) => Array.isArray(list) && list.length > 0);
     if (locks && patch.lockedDomains === undefined && current.lockedDomains.length === 0) throw LOCK_WITHOUT_DOMAINS();
     const next = readServiceRequest(merged);
     const invalid = validateCreateInput(next);
@@ -477,7 +480,7 @@ export async function createStreamRun(
 ): Promise<StreamRunStarted> {
   const server = await resolveProxy(body.serverId);
 
-  const draft = readStreamInput(body);
+  const draft = readStreamInput(await withUserIds(body));
   const invalid = validateNewStream(draft);
   if (invalid) throw new ApiError(invalid);
 
@@ -502,9 +505,10 @@ export async function updateStreamRun(
   form = false
 ): Promise<StreamRunStarted> {
   const server = await resolveProxy(body.serverId);
+  const patch = await withUserIds(body);
 
   const whole = (): CreateStreamInput => {
-    const sent = readStreamInput(body);
+    const sent = readStreamInput(patch);
     // Auch wenn der Port sich ändert: abgeleitet wird die Kennung nur beim Anlegen.
     const next = sent.id === '' ? { ...sent, id } : sent;
     const invalid = validateStreamInput(next);
@@ -513,7 +517,7 @@ export async function updateStreamRun(
   };
 
   const resolve = (current: HaproxyStream): CreateStreamInput => {
-    const next = readStreamInput(mergeStreamPatch(current, body));
+    const next = readStreamInput(mergeStreamPatch(current, patch));
     const invalid = validateStreamInput(next);
     if (invalid) throw new ApiError(invalid);
     return next;

@@ -4,7 +4,7 @@ import Link from '@/ui/tool/Link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
-  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ArrowLeftRight, Lock, MapPinned, type LucideIcon,
+  Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ArrowLeftRight, Lock, DoorOpen, MapPinned, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import LanguageMenu from '@/components/LanguageMenu';
@@ -74,6 +74,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: msgid('Sicherheit'),
     items: [
       { label: msgid('Zugriff'), href: '/zugriff', needs: 'GET /api/haproxy/settings', icon: Lock },
+      { label: msgid('Captive Portal'), href: '/captive-portal', needs: 'GET /api/haproxy/portal', icon: DoorOpen },
       { label: msgid('Besucher'), href: '/besucher', needs: 'GET /api/haproxy/origins', icon: MapPinned },
       { label: msgid('Schutzregeln'), href: '/reverse-proxy/schutz', needs: 'GET /api/haproxy/shield', icon: Shield, feature: 'experimental' },
     ],

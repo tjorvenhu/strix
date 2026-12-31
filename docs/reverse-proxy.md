@@ -2156,7 +2156,8 @@ beides laufen: rechnen Strix und HAProxy verschieden, kommt niemand mehr hinein.
 
 Drei Listen je Ziel, für alle drei Arten der Sperre dieselben: `bypassIps` (kommt immer durch),
 `deniedPaths` (immer 403) und `openPaths` (für jeden offen). Geprüft wird in dieser Reihenfolge,
-danach entscheidet die Sperre.
+danach die angemeldeten Adressen des Captive Portals ([`captive-portal.md`](captive-portal.md)), dann
+entscheidet die Sperre.
 
 - **`bypassIps` ist nicht `allowedIps`.** `allowedIps` ist eine eigene Art der Sperre: wer nicht
   darin steht, bekommt 403. Bei Benutzern und Passwort sieht er statt dessen die Anmeldung.

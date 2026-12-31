@@ -54,7 +54,7 @@ Fassung unter `/etc/haproxy` anlegt, geht damit von selbst mit.
 
 | Ordner | Was mitgeht | Was nicht, und warum |
 |---|---|---|
-| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.strix-previous` und `.strix-original`), `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/` (samt Sperrlisten), jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.strix-new` (vorläufige Dateien), `*.strix-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.strix-*` (Ordner von Zurückspielen und Abgleich) |
+| `/etc/haproxy` | `haproxy.cfg`, `certs/`, `errors/` (samt `.strix-previous` und `.strix-original`), `strix-lock/`, `strix-geo/`, `strix-ca/`, `strix-shield/` (samt Sperrlisten), jeder weitere Ordner | `haproxy.cfg.backup-*` (Sicherungskopien jedes Schreibvorgangs), `*.strix-new` (vorläufige Dateien), `*.strix-previous` in der obersten Ebene (Zwischenstände beim Hochladen), `.strix-*` (Ordner von Zurückspielen und Abgleich), `strix-portal/` (Freischaltungen des Captive Portals, die jeder Knoten selbst führt) |
 | `/root/.acme.sh` | `account.conf`, `ca/`, die Ordner der Zertifikate mit ihren Erneuerungseinträgen, die TSIG-Schlüsseldatei, `strix-trust/` | `acme.sh`, `acme.sh.env`, `dnsapi/`, `deploy/`, `notify/`, `http.header`: Reste des Programms, das bis 0.8 ausstellte. Ausführbares nimmt kein Knoten von einem anderen an |
 
 Verweise und Sonderdateien (Sockets) gehen nie mit. Was übergangen wurde,
@@ -121,6 +121,7 @@ Passwort enden die Sitzungen dieses Kontos auch auf dem Folgeknoten
 | Design der Fehlerseiten, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `strix-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
 | Sicherung, Updates, Weiterleitung des Protokolls | Je Knoten eingestellt. |
 | Statistik, Logs, Protokoll, Historie | Je Knoten: jeder zählt, was er selbst ausliefert und tut. |
+| Freischaltungen des Captive Portals | Je Knoten: jede Anmeldung lüde sonst HAProxy auf dem Folgeknoten neu. Nach einem Wechsel meldet man sich neu an ([`captive-portal.md`](captive-portal.md#hochverfügbarkeit)). |
 | Fassungen von `haproxy.cfg` | Je Knoten. Der Folgeknoten hält jeden übernommenen Stand selbst fest (`sync`), davor auch einen von Hand geänderten. Zurückholen geht nur auf dem Hauptknoten. |
 
 Eine zurückgespielte Sicherung des Hauptknotens bringt die Rolle „Hauptknoten"

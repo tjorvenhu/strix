@@ -26,12 +26,14 @@
  * jeder andere Vorgang an `haproxy.cfg`.
  */
 
+import fs from 'node:fs/promises';
 import { logAudit, systemActor } from '../audit';
 import { sshExec } from '../ssh';
 import { buildCommand } from '../shell';
 import { LOCAL_SERVER_ID, getSSHConfig, localServer } from '../helpers';
 import { HAPROXY_CFG } from '../haproxy/config';
 import { withProxyLockLocal } from '../haproxy/provision';
+import { ensurePortalFiles } from '../portal/sync';
 import { captureConfig, withConfigOrigin } from '../haproxy/config-version-store';
 import { msgid } from '../i18n/translate';
 import { CHECK_MS, RELOAD_MS, applyUnpacked } from './apply-core';
@@ -59,6 +61,8 @@ function tail(text: string, max = 800): string {
 }
 
 async function checkConfig(): Promise<{ ok: boolean; detail: string }> {
+  // Die angemeldeten Adressen führt jeder Knoten selbst, im Paket sind sie nicht.
+  await ensurePortalFiles(await fs.readFile(HAPROXY_CFG, 'utf8'));
   const ssh = await getSSHConfig(localServer());
   const res = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
   return { ok: res.code === 0, detail: tail(res.stderr || res.stdout) };

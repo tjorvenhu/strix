@@ -193,6 +193,9 @@ Alle unter `/api/internal/haproxy/`.
 | `GET /streams` | TCP-Weiterleitungen; mit `?port=` stattdessen: ist der Port frei |
 | `POST /streams` | anlegen → `{ runId, streamId }` |
 | `GET`/`PATCH`/`DELETE /streams/<id>` | einzeln lesen, ändern, entfernen |
+| `GET`/`POST`/`PATCH`/`DELETE /portal` | das Captive Portal: Stand mit Freischaltungen, einrichten, ändern, entfernen |
+| `GET`/`POST /portal/names` | die Namen der Portalseite für IPv4 und IPv6: nachsehen, einrichten |
+| `DELETE /portal/grants` | eine Freischaltung beenden (`{ "id": … }`), ohne `id` alle |
 | `GET /runs` | die Historie, gefiltert über `?serviceId=` `?mine=true` |
 | `GET /runs/<id>` | Stand des Vorgangs: `status`, `phase`, `steps` |
 | `GET /versions` | gespeicherte Fassungen von `haproxy.cfg` |
@@ -264,6 +267,9 @@ type Service = {
   openPaths: string[];                      // Ausnahmen von der Sperre: für jeden offen
   bypassIps: string[];                      // Adressen, die immer durchkommen
   deniedPaths: string[];                    // immer 403, außer für bypassIps
+  portalUsers: string[];                    // Konten, deren angemeldete Adressen durchkommen
+  portalGroups: string[];                   // ebenso Benutzergruppen
+  portalPage: boolean;                      // die Seite des Captive Portals selbst
   lockMode: "ip" | "password" | "users" | null;   // wie sie gesperrt sind; null ohne gesperrte Domain
   // `weight: null` heißt: es steht KEINE weight-Angabe in der Zeile, es gilt
   // HAProxys Vorgabe. Nicht 1 — wer null als 1 zurückschickt, schreibt eine
@@ -344,6 +350,8 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "openPaths": [],                    // optional, nur mit lockedDomains: "/health", "/api/*"
   "bypassIps": [],                    // optional, ebenso: IPs und Netze, die immer durchkommen
   "deniedPaths": [],                  // optional, ebenso: immer 403, außer für bypassIps
+  "portalUsers": [],                  // optional, ebenso: angemeldete Adressen dieser Konten
+  "portalGroups": [],                 // optional, ebenso: und dieser Benutzergruppen
   "lockPassword": "…",                // optional: sperrt mit Passwort statt auf Adressen
   "responseHeaders": [{ "name": "X-Frame-Options", "value": "SAMEORIGIN" }],   // optional
   "requestHeaders": [],               // optional
@@ -504,7 +512,10 @@ type Stream = {
   servers: { name: string; target: string; check: boolean; weight: number | null }[];
   balance: 'roundrobin' | 'leastconn' | 'source' | 'random' | null;
   check: boolean;              // TCP-Verbindungsprobe auf den Zielen
-  allowedSources: string[];    // LEER HEISST: von überall erreichbar
+  allowedSources: string[];    // feste Adressen
+  portalUsers: string[];       // Konten, deren angemeldete Adressen den Port erreichen
+  portalGroups: string[];      // ebenso Benutzergruppen
+  openToAll: boolean;          // weder feste noch angemeldete Adressen: von überall erreichbar
   editable: boolean;
   removable: boolean;
   extras: string[];
@@ -525,7 +536,8 @@ POST /streams
   "servers": [{ "name": "db1", "target": "10.0.0.50:5432", "weight": null }],
   "balance": null,                  // optional; "uri" gibt es hier nicht
   "check": true,
-  "allowedSources": ["10.0.0.0/8"]  // optional — leer heißt von überall
+  "allowedSources": ["10.0.0.0/8"], // optional — leer heißt von überall
+  "portalUsers": []                 // optional — dann heißt eine leere Liste oben nicht „von überall“
 }
 → data: { runId: string; serverId: string; streamId: string }
 ```
@@ -564,6 +576,23 @@ weggelassenes Feld, und wer nur ein Ziel änderte, machte nebenbei eine Datenban
 `DELETE` braucht keinen Rumpf (`serverId` ist weglassbar). Kein `removeDns` — es
 gibt keinen Eintrag, der dazugehören könnte. Der Port nimmt danach keine
 Verbindungen mehr an, und was gerade darüber läuft, bricht ab.
+
+### `/portal`
+
+`GET` liefert `{ page, minutes, entries, grants }`. `page` ist `null`, solange nichts eingerichtet ist, und
+trägt `paused: true`, wenn das Portal aus ist. `entries` sind die Ziele und Weiterleitungen mit angemeldeten
+Adressen, `only: true` heißt: ohne Portal ist der Eintrag für alle zu. `grants` nennt je Anmeldung die
+Adressen mit ihrem Ende, nur auf diesem Knoten.
+
+```jsonc
+// POST: einrichten. domain ist Pflicht, der Rest wie beim Anlegen eines Ziels.
+{ "domain": "vpn.example.org", "minutes": 60, "dnsDomains": ["vpn.example.org"] }
+// PATCH: ändern. on: false beendet alle Freischaltungen sofort.
+{ "on": true, "minutes": 120 }
+```
+
+`minutes` ist 15, 30, 60, 120, 240, 480, 720 oder 1440. Die Antwort trägt `runId`, bei `PATCH` `null`, wenn
+sich an `haproxy.cfg` nichts ändert.
 
 ### `GET /runs`, `GET /runs/<runId>`
 
@@ -873,6 +902,7 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `allowedIps` | Die IPs und Netze, von denen die Domains aus `lockedDomains` erreichbar sind, alle anderen bekommen 403. Gilt nur für dieses Ziel. **Fehlt das Feld beim Ändern, bleibt die Liste, wie sie ist.** Neben `lockPassword` oder `lockUsers` zählt es nicht. |
 | `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf Adressen. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |
 | `lockUsers` | Beschränkt die Domains aus `lockedDomains` auf Konten von Strix, genannt mit E-Mail-Adresse oder Kennung. Besucher melden sich unter `/.strix/anmelden` derselben Domain an. Zurück kommen die Kennungen (`lockMode: "users"`). Nicht zusammen mit `lockPassword`. Eine leere Liste nimmt diese Art der Sperre weg, ein fehlendes Feld lässt sie stehen, solange auch `passwordLock` fehlt. Unbekannte Konten: `400`. Programme, die sich nicht im Browser anmelden, kommen nur über `openPaths` oder `bypassIps` durch. |
+| `portalUsers`, `portalGroups` | Konten (E-Mail-Adresse oder Kennung) und Benutzergruppen (Name oder Kennung), deren angemeldete Adressen durchkommen, zusätzlich zu `allowedIps`, `lockUsers` oder `lockPassword`. An einer TCP-Weiterleitung zusätzlich zu `allowedSources`. Ohne eingerichtetes Portal kommt darüber niemand durch. `[]` oder `null` nimmt sie weg, ein fehlendes Feld lässt sie stehen. Siehe [`captive-portal.md`](captive-portal.md). |
 | `openPaths` | Pfade der gesperrten Domains, die für jeden offen sind, mit jeder Methode und WebSocket: genau (`/health`) oder alles darunter (`/api/*`, nicht `/api` und nicht `/apifoo`). Ein Pfad mit `..`, `//`, `%2e` oder `%2f` bleibt gesperrt. Höchstens 50. |
 | `lockGroups` | Benutzergruppen, deren Mitglieder durchkommen, genannt mit Namen oder Kennung, neben oder statt `lockUsers`. Nicht die Gruppen von Zielen (`scope`). Wer beim Ändern nur eines der beiden Felder nennt, behält das andere. |
 | `bypassIps` | IPs und Netze, die immer durchkommen, ohne Anmeldung und auch auf `deniedPaths`. Mit `lockPassword` oder `lockUsers` sehen alle anderen die Anmeldung. Mit `allowedIps` lohnt sich das Feld nur neben `deniedPaths`. |

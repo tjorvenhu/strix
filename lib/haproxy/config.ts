@@ -63,7 +63,7 @@ import {
   validateLockPaths,
   type LockExceptions,
 } from './lock-exceptions';
-import { PORTAL_PAGE_LINES, portalAclFor, portalAclLines, readPortalAcl, validatePortalAccess } from './portal';
+import { PORTAL_PAGE_LINES, portalAclFor, portalAclLines, portalPageId, readPortalAcl, validatePortalAccess } from './portal';
 import { hasSubjects, isUserId, readSubjects, type Subjects } from './subjects';
 
 export const HAPROXY_CFG = '/etc/haproxy/haproxy.cfg';
@@ -4623,6 +4623,11 @@ function insertService(text: string, input: CreateServiceInput, kept: readonly s
   const invalid = validateCreateInput(input);
   if (invalid) throw new HaproxyConfigError(invalid);
 
+  if (input.portalPage && portalPageId(text) !== null) {
+    throw new HaproxyConfigError(msg('Es gibt schon ein Captive Portal. Mehr als eines geht nicht.'));
+  }
+  // Die Portalseite liegt in der Gruppe von Strix. Ohne Assistent hat die noch niemand angelegt.
+  if (input.portalPage && !findScope(parseScopes(text), input.scope)) text = addScope(text, input.scope);
   const services = parseHaproxyConfig(text);
   let lines = text.split('\n');
 

@@ -108,7 +108,7 @@ async function askAuthoritative(resolver: Resolver, domain: string): Promise<str
  * selbst gefragt (`askAuthoritative`): ein gerade erst angelegter Eintrag steht
  * dort sofort.
  */
-async function resolveDomain(domain: string): Promise<string[] | null> {
+export async function resolveDomain(domain: string): Promise<string[] | null> {
   const resolver = new Resolver({ timeout: 3000, tries: 2 });
   const seen = await askAddresses(resolver, domain);
   if (seen && seen.length > 0) return seen;

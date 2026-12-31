@@ -5,6 +5,8 @@ import EntryList from '@/components/EntryList';
 import { useT } from '@/lib/i18n/react';
 import type { LockExceptions } from '@/lib/haproxy/lock-exceptions';
 import { InfoHint } from '@/ui/primitives/InfoHint';
+import PortalAddresses from './PortalAddresses';
+import type { ProxyRow } from './types';
 
 /** Wer und was an der Sperre eines Ziels vorbeikommt, und was auch dahinter zu bleibt. */
 export default function LockExceptionsSection({
@@ -12,6 +14,7 @@ export default function LockExceptionsSection({
   value,
   onChange,
   deniable,
+  proxy,
 }: {
   /** Ob sich Besucher anmelden (Benutzer, Passwort). Sonst entscheidet ihre Adresse. */
   signIn: boolean;
@@ -19,6 +22,7 @@ export default function LockExceptionsSection({
   onChange: (next: LockExceptions) => void;
   /** Am Ziel der Oberfläche lassen sich keine einzelnen Pfade sperren (`refuseSurfaceLockout`). */
   deniable: boolean;
+  proxy: ProxyRow | null;
 }) {
   const { t } = useT();
   return (
@@ -81,6 +85,9 @@ export default function LockExceptionsSection({
           keepOne={false}
         />
       </div>
+
+      {/* Ohne Anmeldung gehören sie zu den erlaubten Adressen, unter „Zugriff“. */}
+      {signIn && <PortalAddresses value={value.portal} onChange={(portal) => onChange({ ...value, portal })} proxy={proxy} />}
 
       {deniable && (
         <div className="form-group">

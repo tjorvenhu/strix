@@ -61,7 +61,7 @@ import { msgid } from '../i18n/translate';
 import type { ChallengeChoice } from './challenge';
 import type { SurfaceProtection } from './protected';
 import type { CreateServiceInput, HaproxyService, GlobalSettingsInput } from './config';
-import { streamLabel, type CreateStreamInput, type HaproxyStream } from './streams';
+import { isOpenToAll, streamLabel, type CreateStreamInput, type HaproxyStream } from './streams';
 import type { Server, HaproxyRun, HaproxyAction, HaproxyPhase, RunStatus } from '../types';
 
 export interface HaproxyActor {
@@ -299,7 +299,7 @@ function auditDetails(opts: RunOptions, failure: string | null): string {
       ? ` → ${opts.streamInput.id}`
       : '';
     const sources =
-      s.allowedSources.length > 0 ? `nur von ${s.allowedSources.join(', ')}` : 'von überall';
+      isOpenToAll(s) ? 'von überall' : `nur von ${[...s.allowedSources, ...(s.portal ? ['angemeldeten Adressen'] : [])].join(', ')}`;
     return (
       `TCP ${serviceId}${renamedStream}: ${streamLabel(s)} → ` +
       `${s.servers.map((t) => t.target).join(', ')} (${sources})${suffix}`

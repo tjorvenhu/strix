@@ -81,6 +81,10 @@ const more = vi.hoisted(() => ({
   haproxyContainer: vi.fn(),
   restartHaproxy: vi.fn(async () => ({ wasRunning: true })),
   geoipOverview: vi.fn(),
+  portalOverview: vi.fn(async () => ({ page: { id: 'vpn' } })),
+  updatePortal: vi.fn(async () => ({ runId: 'r1' })),
+  removePortal: vi.fn(async () => ({ runId: 'r1' })),
+  removeGrants: vi.fn(async () => ({ removed: 1 })),
   refreshGeoipNow: vi.fn(async () => ({ changed: false })),
   changeGeoipAutoRefresh: vi.fn(async () => ({})),
   listConfigVersions: vi.fn(async () => ({ versions: [], keep: 50, changedOutside: null })),
@@ -118,6 +122,14 @@ vi.mock('@/lib/address-move', () => ({ checkAddressMove: more.checkAddressMove }
 vi.mock('@/lib/haproxy/certificate-actions', () => ({
   removeCertificate: more.removeCertificate,
   reissueCertificate: more.reissueCertificate,
+}));
+vi.mock('@/lib/portal/actions', () => ({
+  portalOverview: more.portalOverview,
+  updatePortal: more.updatePortal,
+  removePortal: more.removePortal,
+  removeGrants: more.removeGrants,
+  createPortal: vi.fn(),
+  portalNames: vi.fn(),
 }));
 vi.mock('@/lib/haproxy/ca-actions', () => ({
   listCertificateAuthorities: more.listCertificateAuthorities,
@@ -193,6 +205,9 @@ const OTHER_WRITING = [
   'redeploy_error_pages',
   'refresh_geoip',
   'set_geoip_auto_refresh',
+  'set_portal',
+  'delete_portal',
+  'delete_portal_grants',
 ];
 
 const WRITING = [...RUN_WRITING, ...OTHER_WRITING];
@@ -384,6 +399,9 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     ['redeploy_error_pages', {}, 'redeployErrorPages', auditActor],
     ['refresh_geoip', {}, 'refreshGeoipNow', auditActor],
     ['set_geoip_auto_refresh', { autoRefresh: true }, 'changeGeoipAutoRefresh', auditActor],
+    ['set_portal', { minutes: 30 }, 'updatePortal', actor],
+    ['delete_portal', {}, 'removePortal', actor],
+    ['delete_portal_grants', { id: 'x' }, 'removeGrants', actor],
   ];
 
   it('deckt jedes übrige schreibende Werkzeug ab', () => {

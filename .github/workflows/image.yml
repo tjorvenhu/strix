@@ -93,6 +93,7 @@ jobs:
       - run: pnpm haproxy:verify-tls
       - run: pnpm haproxy:verify-shield
       - run: pnpm haproxy:verify-access
+      - run: pnpm haproxy:verify-portal
       - run: pnpm haproxy:verify-config
       - run: pnpm acme:verify
 

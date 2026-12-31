@@ -11,6 +11,9 @@
 
 import net from 'node:net';
 
+/** Ein Kommando an HAProxy. `null`: keine Antwort. */
+export type Ask = (command: string) => Promise<string | null>;
+
 /** Die Antwort darf nicht unbegrenzt wachsen. `show stat` mit tausend Abschnitten hat einige hundert KB. */
 const MAX_ANSWER_BYTES = 8 * 1024 * 1024;
 

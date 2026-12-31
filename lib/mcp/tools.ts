@@ -43,6 +43,8 @@ import type { HaproxyActor } from '../haproxy/runner';
 import { HAPROXY_BALANCE, isBackendTls } from '../haproxy/config';
 import { LOCK_PATHS_MAX } from '../haproxy/lock-exceptions';
 import { STREAM_BALANCE, STREAM_NAME_MAX } from '../haproxy/streams';
+import { createPortal, portalNames, portalOverview, removeGrants, removePortal, updatePortal } from '../portal/actions';
+import { PORTAL_MINUTES } from '../portal/rules';
 import {
   RUN_ACTIONS,
   RUN_STATUSES,
@@ -249,6 +251,24 @@ const headerRule = z.object({
 });
 
 /** Die Felder eines Ziels, wie `POST /services` sie nimmt (docs/reverse-proxy-api.md). */
+/** Angemeldete Adressen, an Zielen und an TCP-Weiterleitungen. */
+const portalFields = {
+  portalUsers: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe(
+      'Strix accounts (email address or account ID) whose signed-in addresses get through, in addition to fixed IPs and to any other lock. ' +
+        'They sign in at the captive portal (get_portal); the whole internet connection they come from is let through, so the service must keep its own login. ' +
+        'Closed for everyone while nobody is signed in or no portal is set up. [] or null removes them.'
+    ),
+  portalGroups: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe('Like portalUsers, for the members of these Strix user groups (name or ID).'),
+};
+
 const serviceFields = {
   scope: z
     .string()
@@ -291,12 +311,12 @@ const serviceFields = {
     .optional()
     .describe(
       'Domains of this target that are locked: open only to allowedIps (HTTP 403 for everyone else), to lockUsers after signing in, ' +
-        'or with lockPassword. Name one of the three.'
+        'to portalUsers from their signed-in addresses, or with lockPassword. Name at least one of them.'
     ),
   allowedIps: z
     .array(z.string())
     .optional()
-    .describe('IPs or CIDR ranges that may reach lockedDomains, for this target only. Needed unless lockPassword or lockUsers is set.'),
+    .describe('IPs or CIDR ranges that may reach lockedDomains, for this target only. Needed unless lockPassword, lockUsers or portalUsers is set.'),
   lockPassword: z
     .string()
     .optional()
@@ -344,6 +364,7 @@ const serviceFields = {
         '"/admin/*" includes /admin itself and any upper/lower case. As soon as one is set, requests with ".." or broken encoding get 403 too. ' +
         'Works with every lock type, not on the surface target. [] or null removes them.'
     ),
+  ...portalFields,
   responseHeaders: z
     .array(headerRule)
     .max(20)
@@ -418,8 +439,10 @@ const streamFields = {
     .array(z.string())
     .optional()
     .describe(
-      'IPs or CIDR ranges allowed to connect, e.g. ["10.0.0.0/8"]. EMPTY, OR OMITTED ON CREATE, MEANS: REACHABLE FROM EVERYWHERE.'
+      'IPs or CIDR ranges allowed to connect, e.g. ["10.0.0.0/8"]. ' +
+        'EMPTY, OR OMITTED ON CREATE, MEANS: REACHABLE FROM EVERYWHERE, unless portalUsers or portalGroups is set.'
     ),
+  ...portalFields,
 };
 
 /** Dieselben Felder beim Ändern: keines ist Pflicht, was fehlt, bleibt (`lib/haproxy/patch.ts`). */
@@ -658,7 +681,7 @@ export const TOOLS: ToolDefinition[] = [
     title: 'Update TCP forward',
     description:
       'Changes a TCP forward. ' + PATCH_RULE +
-      'allowedSources: [] makes the port reachable from everywhere. ' +
+      'allowedSources: [] makes the port reachable from everywhere, unless portalUsers or portalGroups is set. ' +
       'Side effects: rewrites haproxy.cfg and reloads HAProxy; open connections may drop. Returns { runId }; poll get_run.',
     input: {
       id: z.string().describe('CURRENT forward ID.'),
@@ -680,6 +703,69 @@ export const TOOLS: ToolDefinition[] = [
     input: { id: z.string().describe('Forward ID.') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     run: async (args, ctx) => started(await deleteStreamRun(args.id, {}, ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'get_portal',
+    area: 'proxy',
+    title: 'Captive portal',
+    description:
+      'The captive portal: a public page where people sign in with their Strix account, after which the public IP they come from is let through for a limited time. ' +
+      'page: null until it is set up, paused: switched off. minutes: how long an address stays open after the page was last seen. ' +
+      'entries: targets and TCP forwards that let signed-in addresses through (portalUsers, portalGroups); only=true means nobody gets in without the portal. ' +
+      'grants: who is let through right now, from which addresses (IPv6 as /64) and until when, on this node only. ' +
+      'dns: whether both IPv4 and IPv6 addresses are captured; state "missing" lists the DNS records that are needed.',
+    input: { dns: z.boolean().optional().describe('Also look up the DNS names for IPv4 and IPv6. Takes a few seconds. Default false.') },
+    annotations: { ...READ_ONLY, openWorldHint: true },
+    run: async (args) => {
+      const portal = await portalOverview();
+      return args.dns && portal.page ? { ...portal, dns: await portalNames() } : portal;
+    },
+  }),
+
+  defineTool({
+    name: 'set_portal',
+    area: 'proxy',
+    title: 'Set up or change the captive portal',
+    description:
+      'Creates the captive portal when there is none (domain required), otherwise changes what you send. ' +
+      'Creating works like create_service: certificate, haproxy.cfg, reload, and with dnsDomains="auto" the DNS record. ' +
+      'If the server has IPv4 and IPv6, Strix adds two names for them afterwards. ' +
+      'on=false ends every grant at once; entries that rely on the portal alone are then closed for everyone. See get_portal entries first. ' +
+      'Returns { runId } (null when nothing in haproxy.cfg changed); poll get_run.',
+    input: {
+      domain: z.string().optional().describe('Public domain of the page, e.g. "vpn.example.org". Its record must point straight at this server, not through a CDN.'),
+      minutes: z.union(PORTAL_MINUTES.map((value) => z.literal(value))).optional().describe('Default 60.'),
+      on: z.boolean().optional().describe('Only for an existing portal.'),
+      dnsDomains: serviceFields.dnsDomains,
+      dnsHook: serviceFields.dnsHook,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    run: async (args, ctx) => started((await portalOverview()).page ? await updatePortal(args, ctx.actor) : await createPortal(args, ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'delete_portal',
+    area: 'proxy',
+    title: 'Remove the captive portal',
+    description:
+      'Removes the portal page with its certificate and the DNS records Strix created for it. Every grant ends. ' +
+      'Entries that rely on the portal alone stay closed for everyone. Returns { runId }; poll get_run.',
+    input: {},
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    run: async (_args, ctx) => started(await removePortal(ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'delete_portal_grants',
+    area: 'proxy',
+    title: 'End captive portal grants',
+    description:
+      'Ends one grant or all of them. Takes effect at once without a reload, and cuts open TCP connections that were only allowed through it. ' +
+      'The person can sign in again: block or change the account to prevent that.',
+    input: { id: z.string().optional().describe('Grant ID from get_portal. Omit it to end all grants.') },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    run: (args, ctx) => removeGrants(args.id ?? null, ctx.actor),
   }),
 
   defineTool({

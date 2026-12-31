@@ -20,6 +20,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | `lib/acme/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Der ACME-Client" und „Wildcards": warum das Ablageformat das von acme.sh ist, wie gewartet und erneuert wird |
 | `lib/haproxy/lock-exceptions.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ausnahmen von der Sperre“ |
 | `lib/haproxy/user-lock.ts`, `site-access-refresh.ts`, `lib/auth/site-access.ts`, `site-login.ts`, `app/api/access/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Sperre auf Benutzer" |
+| `lib/portal/`, `lib/haproxy/portal*.ts`, `app/api/access/portal/`, `app/(app)/captive-portal/`, `components/portal/` | [`docs/captive-portal.md`](docs/captive-portal.md): warum HAProxy das Ende einer Freischaltung selbst kennt, woher die Adresse kommt, was je Knoten bleibt |
 | `lib/takeover/`, `lib/haproxy/trial-ports.ts`, `app/api/haproxy/takeover/`, `app/api/haproxy/trial/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ein HAProxy vom Host übernehmen“ und „Probe auf anderen Ports“ |
 | `lib/geoip/`, `lib/haproxy/origins*.ts`, `app/(app)/besucher/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Länder rechnet Strix im eigenen Prozess“, und [`docs/schutzregeln.md`](docs/schutzregeln.md), „Sperrlisten“: woher ein Besucher kommt, eine Quelle für Auskunft und Sperre |
 | `lib/dns/`, `app/(app)/dns/` | [`docs/dns.md`](docs/dns.md) |
@@ -185,11 +186,11 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   `msg()` (Meldung einer Route) oder `msgid()`, Datum und Zahlen über
   `lib/i18n/format.ts`; Englisch steht in `lib/i18n/en/`. Siehe
   [`docs/i18n.md`](docs/i18n.md).
-- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`, die ACLs `lock_…`, `pass_…` und `allow_…`,
+- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`, die ACLs `lock_…`, `pass_…`, `allow_…` und `portal_…`,
   `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
-  `/etc/haproxy/strix-shield`, `strix_blocked_…`, die Backends `strix_bans`, `strix_watch` und
-  `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, die Cookies `strix_oidc_…`, das Backend `strix_login` und die Pfade
-  `/.strix/anmelden`, `/.strix/abmelden` und `/.strix/rueckkehr`, die Gruppe `STRIX`, Cookie `STRIXSRV`, der Kommentar `# STRIX PROBE:`, `.strix-original`),
+  `/etc/haproxy/strix-shield`, `/etc/haproxy/strix-portal`, `strix_blocked_…`, die Backends `strix_bans`, `strix_watch` und
+  `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, Cookie `strix_portal`, die Cookies `strix_oidc_…`, das Backend `strix_login` und die Pfade
+  `/.strix/anmelden`, `/.strix/abmelden`, `/.strix/rueckkehr`, `/.strix/portal` und `/.strix/adresse`, die Gruppe `STRIX`, Cookie `STRIXSRV`, der Kommentar `# STRIX PROBE:`, `.strix-original`),
   werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
   Umbenennung braucht eine Umstellung in `lib/legacy/config.ts`.
 
@@ -204,7 +205,7 @@ Die Tests gegen die Datenbank (Treiber, Konten, `strix-admin`) laufen nur, wenn
 `TEST_DATABASE_URL` auf ein Postgres zeigt, sonst werden sie übersprungen und
 sagen das. Wie man eines startet, steht in `tests/helpers/test-database.ts`.
 Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
-`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
+`pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, angemeldete Adressen `pnpm haproxy:verify-portal`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
 den Abgleich zwischen Knoten (anwenden, ablehnen,
 zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 gegen BIND `pnpm dns:verify`,
 das Ausstellen von Zertifikaten gegen Pebble und BIND `pnpm acme:verify`, die Anmeldung über einen Anbieter gegen Keycloak `pnpm oidc:verify`. Den ganzen Stack lokal:

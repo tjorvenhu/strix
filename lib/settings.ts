@@ -7,6 +7,7 @@ import { DEFAULT_SMTP_PORT, SMTP_SECURITIES, parseSender } from './mail/config';
 import { rememberPublicUrl } from './mail/installation';
 import { isLocale, msg, type Locale } from './i18n';
 import { normalizeAcmeDirectory, validateAcmeDirectory } from './acme-server';
+import { BAD_MINUTES, DEFAULT_PORTAL_MINUTES, validPortalMinutes } from './portal/rules';
 import { SYNCED_SETTINGS, canonical } from './sync/data';
 import { assertDataWritable } from './sync/role';
 import {
@@ -72,6 +73,7 @@ const DEFAULTS: SettingsData = {
   acmeDirectory: null,
   acmeHttpReachable: false,
   oidcReturnHost: null,
+  portalMinutes: DEFAULT_PORTAL_MINUTES,
   enterprise: false,
   experimental: true,
   shieldParked: null,
@@ -110,6 +112,7 @@ export function withDefaults(row: Partial<Settings>): SettingsData {
     acmeDirectory: typeof merged.acmeDirectory === 'string' && merged.acmeDirectory ? merged.acmeDirectory : null,
     acmeHttpReachable: merged.acmeHttpReachable === true,
     oidcReturnHost: typeof merged.oidcReturnHost === 'string' && merged.oidcReturnHost ? merged.oidcReturnHost : null,
+    portalMinutes: validPortalMinutes(merged.portalMinutes) ? merged.portalMinutes : DEFAULTS.portalMinutes,
     enterprise: merged.enterprise === true,
     experimental: merged.experimental !== false,
     shieldParked: typeof merged.shieldParked === 'string' && merged.shieldParked ? merged.shieldParked : null,
@@ -130,8 +133,8 @@ export async function getSettings(): Promise<Settings> {
   return settings;
 }
 
-/** Was der Browser von den Einstellungen sieht: alles außer dem SMTP-Passwort. */
-export interface SettingsView extends Omit<SettingsData, 'smtpPass' | 'shieldParked'> {
+/** Was der Browser von den Einstellungen sieht: alles außer dem SMTP-Passwort und dem, was eine andere Seite zeigt. */
+export interface SettingsView extends Omit<SettingsData, 'smtpPass' | 'shieldParked' | 'portalMinutes'> {
   smtpPassSet: boolean;
   /** Der Port, auf dem Strix lauscht. `null`, wenn er nicht gesetzt ist. */
   listenPort: number | null;
@@ -265,6 +268,7 @@ export interface SettingsInput {
   acmeHttpReachable?: boolean;
   /** `null`: die Domain von Strix. */
   oidcReturnHost?: string | null;
+  portalMinutes?: number;
   enterprise?: boolean;
   experimental?: boolean;
   /** Nur für `lib/haproxy/experimental.ts` und den Abgleich. */
@@ -416,6 +420,10 @@ export function settingsPatch(
     const host = input.oidcReturnHost?.trim().toLowerCase() || null;
     if (host && !validateHostname(host)) throw new ApiError(msg('Die Domain für die Rückkehr ist kein gültiger Name.'));
     patch.oidcReturnHost = host;
+  }
+  if (input.portalMinutes !== undefined) {
+    if (!validPortalMinutes(input.portalMinutes)) throw new ApiError(BAD_MINUTES);
+    patch.portalMinutes = input.portalMinutes;
   }
   if (input.acmeHttpReachable !== undefined) {
     if (typeof input.acmeHttpReachable !== 'boolean') {

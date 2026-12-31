@@ -526,7 +526,8 @@ describe('Die Routen', () => {
     // Anlegen, Ändern aus dem Formular, Ändern als Teil-Patch.
     expect(actions.match(/readServiceRequest\(/g)).toHaveLength(3);
     expect(actions).not.toContain('readServiceInput');
-    expect(actions.match(/await withUserIds\(body\)/g)).toHaveLength(2);
+    // Je zwei Wege für Ziele und TCP-Weiterleitungen.
+    expect(actions.match(/await withUserIds\(body\)/g)).toHaveLength(4);
     for (const root of ['app/api/haproxy/services', 'app/api/internal/haproxy/services']) {
       expect(source(`${root}/route.ts`), root).toContain('createServiceRun(');
       expect(source(`${root}/[id]/route.ts`), root).toContain('updateServiceRun(');

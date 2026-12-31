@@ -63,6 +63,7 @@ export function sampleSyncData(): SyncData {
       acmeDirectory: null,
       acmeHttpReachable: false,
     oidcReturnHost: null,
+    portalMinutes: 60,
       dnsWait: 60,
     },
     channels: [

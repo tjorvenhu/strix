@@ -42,7 +42,7 @@ import {
   type HaproxyScopeInfo,
   type ServiceHealth,
 } from './config';
-import type { HaproxyStream } from './streams';
+import { isOpenToAll, type HaproxyStream } from './streams';
 import { trialPorts, type TrialPort } from './trial-ports';
 import { surfaceTarget, type SurfaceProtection, type SurfaceTarget } from './protected';
 import type { HaproxyActor } from './runner';
@@ -178,6 +178,11 @@ export interface ServiceView {
   openPaths: string[];
   bypassIps: string[];
   deniedPaths: string[];
+  /** Kennungen der Konten und Benutzergruppen, deren angemeldete Adressen durchkommen (Captive Portal). */
+  portalUsers: string[];
+  portalGroups: string[];
+  /** Dieses Ziel ist die Seite des Captive Portals. */
+  portalPage: boolean;
   servers: ServerEntry[];
   /** Gesetzt heißt: der Eintrag leitet weiter, statt etwas zu bedienen. Dann
    *  sind `servers` und `routes` leer. */
@@ -261,6 +266,9 @@ export function serviceView(
     openPaths: service.openPaths,
     bypassIps: service.bypassIps,
     deniedPaths: service.deniedPaths,
+    portalUsers: service.portal?.users ?? [],
+    portalGroups: service.portal?.groups ?? [],
+    portalPage: service.portalPage,
     servers: service.servers.map(serverEntry),
     redirect: service.redirect ? { ...service.redirect } : null,
     routes: service.routes.map((route) => ({
@@ -327,9 +335,13 @@ export interface StreamView {
   servers: ServerEntry[];
   balance: string | null;
   check: boolean;
-  /** Von welchen Adressen der Port erreichbar ist. **Leer heißt: von überall** —
-   *  eine Auskunft, die ein Aufrufer vor seinem nächsten Schritt haben will. */
+  /** Von welchen festen Adressen der Port erreichbar ist. */
   allowedSources: string[];
+  /** Kennungen der Konten und Benutzergruppen, deren angemeldete Adressen ihn erreichen (Captive Portal). */
+  portalUsers: string[];
+  portalGroups: string[];
+  /** Jeder erreicht den Port: weder feste noch angemeldete Adressen sind verlangt. */
+  openToAll: boolean;
   editable: boolean;
   removable: boolean;
   extras: string[];
@@ -353,6 +365,9 @@ export function streamView(
     balance: stream.balance,
     check: stream.check,
     allowedSources: stream.allowedSources,
+    portalUsers: stream.portal?.users ?? [],
+    portalGroups: stream.portal?.groups ?? [],
+    openToAll: isOpenToAll(stream),
     editable: stream.editable,
     removable: stream.removable,
     extras: stream.extras,

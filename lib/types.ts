@@ -93,6 +93,21 @@ export interface UserIdentity extends DbDoc, KnownIdentity {
   lastLoginAt: string;
 }
 
+/** Eine Anmeldung am Captive Portal (`lib/portal/grants.ts`). Bleibt auf diesem Knoten. */
+export interface PortalGrant extends DbDoc {
+  userId: string;
+  email: string;
+  /** Der Name des Anbieters, über den die Anmeldung lief. */
+  provider: string | null;
+  /** Der Stand des Kontos bei der Anmeldung (`lib/auth/site-access.ts`). */
+  generation: string;
+  since: string;
+  /** Bis dahin lässt sie sich verlängern. Danach meldet man sich neu an. */
+  signedInUntil: string;
+  /** Adressen (IPv4) und Netze (IPv6, /64), jede mit eigenem Ende. */
+  addresses: { address: string; since: string; until: string }[];
+}
+
 /** Eine Benutzergruppe. Nicht zu verwechseln mit den Gruppen von Zielen (`HaproxyScope`). */
 export interface UserGroup extends DbDoc, UserGroupData {}
 
@@ -351,6 +366,8 @@ export interface Settings extends DbDoc {
    * von außen erreichbar, wo Strix es nicht ist (`lib/auth/oidc/flow.ts`).
    */
   oidcReturnHost: string | null;
+  /** Wie lange eine Freischaltung am Captive Portal gilt, in Minuten (`lib/portal/rules.ts`). */
+  portalMinutes: number;
   /** Funktionen für größere Umgebungen zeigen (Abgleich, Weiterleitung an ein SIEM). Vorgabe aus. */
   enterprise: boolean;
   /** Ob experimentelle Funktionen wirken dürfen (`lib/haproxy/experimental.ts`). Vorgabe an: jede ist für sich aus. */
@@ -602,6 +619,7 @@ export const COLLECTIONS = {
   USER_GROUPS: 'user_groups',
   USER_IDENTITIES: 'user_identities',
   IDENTITY_PROVIDERS: 'identity_providers',
+  PORTAL_GRANTS: 'portal_grants',
   SETTINGS: 'settings',
   AUDIT_LOGS: 'audit_logs',
   AUDIT_SETTINGS: 'audit_settings',

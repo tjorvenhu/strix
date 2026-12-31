@@ -82,6 +82,7 @@ import {
 import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
 import { INHERIT_USERS, syncAccess, usesAccess } from './user-lock';
 import { accessContext } from '../auth/site-access';
+import { ensurePortalFiles } from '../portal/sync';
 import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, shieldListFiles, shieldOutdated, usesShieldFiles } from './shield';
 import { ensureBlocklists, fetchBlocklist } from './blocklist-fetch';
 import { renderBotPage } from './bot-page';
@@ -1206,6 +1207,7 @@ export async function prepareConfig(
   }
   // Wer durch darf, hängt am heutigen Stand seines Kontos: ein neues Passwort meldet ab.
   if (usesAccess(text)) text = syncAccess(text, await accessContext());
+  await ensurePortalFiles(text);
   const countries = geoBlockCountries(text);
   if (countries.length > 0) {
     const lists = await ensureGeoBlockFiles(ssh, countries);
@@ -2114,7 +2116,7 @@ export async function precheckCreate(
   protection?: SurfaceProtection
 ): Promise<CreateServiceInput> {
   const probe = await readableProbe(server);
-  if (protection) {
+  if (protection && !input.portalPage) {
     assertSurfaceKept(refuseSurfaceScopeEntry(surfaceTarget(probe.services, protection), input.scope, null, null));
   }
   await assertIssuable(await getSSHConfig(server), probe, input.domains, challenge);
