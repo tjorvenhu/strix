@@ -41,6 +41,7 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { Locale } from '../i18n';
 import type { HaproxyActor } from '../haproxy/runner';
 import { HAPROXY_BALANCE, isBackendTls } from '../haproxy/config';
+import { CUSTOM_LINES_MAX } from '../haproxy/custom-lines';
 import { LOCK_PATHS_MAX } from '../haproxy/lock-exceptions';
 import { STREAM_BALANCE, STREAM_NAME_MAX } from '../haproxy/streams';
 import { createPortal, portalNames, portalOverview, removeGrants, removePortal, updatePortal } from '../portal/actions';
@@ -60,6 +61,7 @@ import {
   getStream,
   listCertificates,
   listProxies,
+  previewServiceRun,
   listRuns,
   listServices,
   listStreams,
@@ -365,6 +367,25 @@ const serviceFields = {
         'Works with every lock type, not on the surface target. [] or null removes them.'
     ),
   ...portalFields,
+  customBackend: z
+    .array(z.string())
+    .max(CUSTOM_LINES_MAX)
+    .nullable()
+    .optional()
+    .describe(
+      'Raw HAProxy directives for the backend of this target, one per entry, for what no other field covers, e.g. ["timeout server 5m"]. ' +
+        'No sections, servers, mode, bind, Lua, environment variables or names Strix uses itself. Needs a key with full access. ' +
+        'Try them with preview_service first. [] or null removes them.'
+    ),
+  customFrontend: z
+    .array(z.string())
+    .max(CUSTOM_LINES_MAX)
+    .nullable()
+    .optional()
+    .describe(
+      'Raw http-request rules that run after the lock of this target, e.g. ["http-request deny if { path_beg /old }"]. ' +
+        'Strix limits every rule to the domains of this target. They cannot change the Host. Needs a key with full access.'
+    ),
   responseHeaders: z
     .array(headerRule)
     .max(20)
@@ -588,6 +609,21 @@ export const TOOLS: ToolDefinition[] = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     run: async ({ id, newId, ...rest }, ctx) =>
       started(await updateServiceRun(id, { ...rest, id: newId ?? '' }, ctx.actor)),
+  }),
+
+  defineTool({
+    name: 'preview_service',
+    title: 'Preview custom lines',
+    description:
+      'Checks customBackend and customFrontend with HAProxy without changing anything, together with the other fields you send. ' +
+      'problems name the field (area) and the entry (line, from 0) HAProxy rejects, other is anything it rejects elsewhere, ' +
+      'warnings say what could get around a lock, diff is the change to haproxy.cfg (null while something is wrong).',
+    input: { id: z.string().optional().describe('Target ID to preview a change. Omit it for a new target.'), ...servicePatch },
+    annotations: { ...READ_ONLY },
+    run: async ({ id, ...rest }, ctx) => {
+      const { problems, warnings, ...preview } = await previewServiceRun(id ?? null, rest, false);
+      return { ...preview, problems: problems.map((entry) => ({ ...entry, text: ctx.t(entry.text) })), warnings: warnings.map((entry) => ctx.t(entry)) };
+    },
   }),
 
   defineTool({

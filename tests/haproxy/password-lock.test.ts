@@ -523,11 +523,11 @@ describe('Die Routen', () => {
     // Ändern, das alte Passwort.
     // Oberfläche, /api/internal und der MCP-Server lesen über `lib/haproxy/api-actions.ts`.
     const actions = source('lib/haproxy/api-actions.ts');
-    // Anlegen, Ändern aus dem Formular, Ändern als Teil-Patch.
-    expect(actions.match(/readServiceRequest\(/g)).toHaveLength(3);
+    // Anlegen, Ändern aus dem Formular, Ändern als Teil-Patch, die Vorschau.
+    expect(actions.match(/readServiceRequest\(/g)).toHaveLength(4);
     expect(actions).not.toContain('readServiceInput');
-    // Je zwei Wege für Ziele und TCP-Weiterleitungen.
-    expect(actions.match(/await withUserIds\(body\)/g)).toHaveLength(4);
+    // Je zwei Wege für Ziele und TCP-Weiterleitungen, dazu die Vorschau.
+    expect(actions.match(/await withUserIds\(body\)/g)).toHaveLength(5);
     for (const root of ['app/api/haproxy/services', 'app/api/internal/haproxy/services']) {
       expect(source(`${root}/route.ts`), root).toContain('createServiceRun(');
       expect(source(`${root}/[id]/route.ts`), root).toContain('updateServiceRun(');

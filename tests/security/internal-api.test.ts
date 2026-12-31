@@ -84,7 +84,9 @@ describe('jede interne Route prüft das Token', () => {
    * ausliefert, ist damit nicht abgedeckt — dafür gibt es keine Regel, die eine
    * Datei lesen kann, sondern nur den Blick beim Schreiben.
    */
-  const writing = files.filter(writes);
+  /** Nimmt einen Rumpf, ändert aber nichts. */
+  const checks = (file: string) => file.replaceAll('\\', '/').endsWith('/services/preview/route.ts');
+  const writing = files.filter((file) => writes(file) && !checks(file));
 
   it('findet schreibende Routen, damit die Erkennung nicht still leerläuft', () => {
     expect(writing.length).toBeGreaterThan(0);

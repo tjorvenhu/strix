@@ -65,6 +65,18 @@ import {
 } from './lock-exceptions';
 import { PORTAL_PAGE_LINES, portalAclFor, portalAclLines, portalPageId, readPortalAcl, validatePortalAccess } from './portal';
 import { hasSubjects, isUserId, readSubjects, type Subjects } from './subjects';
+import {
+  customBackendBlock,
+  customBegin,
+  customFrontendBlock,
+  customProblems,
+  hasCustomLines,
+  isCustomEnd,
+  readCustomInput,
+  readFrontendLines,
+  type CustomArea,
+  type CustomLines,
+} from './custom-lines';
 
 export const HAPROXY_CFG = '/etc/haproxy/haproxy.cfg';
 export const HAPROXY_CERT_DIR = '/etc/haproxy/certs';
@@ -1232,6 +1244,8 @@ export interface HaproxyService {
   paused: boolean;
   /** Dieses Ziel ist die Seite des Captive Portals (`PORTAL_PAGE_LINES`). */
   portalPage: boolean;
+  /** Eigene Zeilen (`custom-lines.ts`). Ändern darf sie nur, wer „Alles“ darf. */
+  custom: CustomLines | null;
   /** Wie die Ziele des eigenen Backends angesprochen werden. Stehen dort
    *  verschiedene Arten nebeneinander, gilt die der ersten Zeile, und der
    *  Eintrag ist nur lesbar. */
@@ -1394,6 +1408,8 @@ export interface CreateServiceInput {
    * genauen Pfade durchlassen, stünde die Oberfläche offen. Einmal gesetzt, bleibt es deshalb dabei (`replaceService`).
    */
   portalPage?: boolean;
+  /** Fehlt es, bleiben beim Ändern die Zeilen, die dastehen: ein Aufrufer, der sie nicht kennt, soll sie nicht entfernen. */
+  custom?: CustomLines | null;
   healthcheck: boolean;
   /** Wie HAProxy die Ziele des eigenen Backends anspricht. Gilt für jede
    *  server-Zeile darin, nicht für die der Pfad-Regeln (die haben ihr eigenes).
@@ -1606,6 +1622,12 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
 
   if (input.portalPage && !isPlainPortalPage(input)) {
     return msg('An der Seite des Captive Portals lassen sich nur Domains und Gruppe ändern.');
+  }
+
+  if (hasCustomLines(input.custom)) {
+    if (input.redirect || input.portalPage) return msg('Eigene Zeilen gibt es nur an einem Ziel mit Servern.');
+    const [problem] = customProblems(input.custom!);
+    if (problem) return problem.message;
   }
 
   const exceptionInvalid =
@@ -2010,6 +2032,16 @@ function readBackendTls(
   return { tls, verifyHost, extras };
 }
 
+/** Ob hinter der Anfangsmarke eigener Zeilen ihre Endmarke kommt, bevor ein Abschnitt beginnt. Sonst ist sie ein Kommentar. */
+function closesCustom(lines: readonly string[], start: number, id: string): boolean {
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = clean(lines[i]);
+    if (isCustomEnd(line, id)) return true;
+    if (SECTION_KEYWORDS.test(line) || /^#\s*AUTO:/.test(line)) return false;
+  }
+  return false;
+}
+
 /**
  * Die Dienste einer Konfiguration.
  *
@@ -2051,10 +2083,26 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
   /** ACL-Name → ihre Zeilen, für `portal_<id>`. Die fünfte Sorte: wessen angemeldete Adressen zählen. */
   const portalAcls = new Map<string, string[]>();
 
+  /** Kennung → die eigenen Zeilen dieses Ziels, je Stelle. */
+  const customBlocks: Record<CustomArea, Map<string, string[]>> = { backend: new Map(), frontend: new Map() };
+  let custom: { id: string; lines: string[] } | null = null;
+
   let currentBackend: string | null = null;
 
   lines.forEach((raw, index) => {
     const line = clean(raw);
+
+    if (custom) {
+      if (isCustomEnd(line, custom.id)) custom = null;
+      else custom.lines.push(line);
+      return;
+    }
+    const own = customBegin(line);
+    if (own && closesCustom(lines, index, own)) {
+      custom = { id: own, lines: [] };
+      customBlocks[currentBackend === own ? 'backend' : 'frontend'].set(own, custom.lines);
+      return;
+    }
 
     if (currentBackend !== null && (SECTION_KEYWORDS.test(line) || /^#\s*AUTO:/.test(line))) {
       currentBackend = null;
@@ -2309,6 +2357,10 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     const id = use.backend;
     const backend = backends.get(id);
     const extras: string[] = [...(backend?.extras ?? [])];
+    const writtenFrontend = customBlocks.frontend.get(id) ?? [];
+    const ownFrontend = readFrontendLines(writtenFrontend, aclName);
+    if (!ownFrontend) extras.push(...writtenFrontend);
+    const ownLines: CustomLines = { backend: customBlocks.backend.get(id) ?? [], frontend: ownFrontend ?? [] };
     // Eine Portalseite, an der jemand Zeilen geändert hat: nur lesen.
     if (backend && !backend.portalPage) extras.push(...backend.portalLines);
 
@@ -2560,6 +2612,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       guardExempt: backend?.guardExempt ?? false,
       paused: backend?.paused ?? false,
       portalPage: backend?.portalPage ?? false,
+      custom: hasCustomLines(ownLines) ? ownLines : null,
       backendTls: backendTls.tls,
       backendVerifyHost: backendTls.verifyHost,
       auto: autoIds.has(id),
@@ -2781,6 +2834,9 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
     }
   }
 
+  // Hinter der Sperre: `http-request allow` beendet die Regeln, die danach kämen.
+  lines.push(...customFrontendBlock(input.id, acl, input.custom));
+
   /* Die Weichen der Pfad-Regeln stehen VOR der des Dienstes, und das ist keine
    * Kosmetik: HAProxy nimmt die erste passende, und die Weiche ohne
    * Pfadbedingung passt für jede Anfrage an diese Domain. Stünde sie oben,
@@ -2873,6 +2929,8 @@ export function renderBackendBlock(input: CreateServiceInput): string[] {
       })}`
     );
   });
+
+  lines.push(...customBackendBlock(input.id, input.custom));
 
   for (const route of input.routes) {
     lines.push(...renderRouteBackend(input, route));
@@ -4734,6 +4792,7 @@ export function removeService(text: string, id: string): string {
   const out: string[] = [];
 
   let skippingBackend = false;
+  let skippingCustom = false;
   let touched = false;
   let lastWasSkipped = false;
 
@@ -4769,6 +4828,12 @@ export function removeService(text: string, id: string): string {
     }
 
     if (line === `# AUTO: ${id}`) {
+      skip();
+      continue;
+    }
+
+    if (skippingCustom || customBegin(line) === id) {
+      skippingCustom = !isCustomEnd(line, id);
       skip();
       continue;
     }
@@ -4877,6 +4942,8 @@ export function replaceService(
     };
   }
   if (existing?.portalPage) next = { ...next, portalPage: true };
+  // Eine Weiterleitung hat keine Server und damit auch keine eigenen Zeilen.
+  if (next.custom === undefined && !next.redirect) next = { ...next, custom: existing?.custom };
   const kept = [oldId, ...(existing?.routes.map((route) => route.backend) ?? [])];
   return insertService(removeService(text, oldId), next, kept);
 }
@@ -4936,6 +5003,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     ...(service.guardExempt ? { guardExempt: true } : {}),
     ...(service.paused ? { paused: true } : {}),
     ...(service.portalPage ? { portalPage: true } : {}),
+    ...(service.custom ? { custom: structuredClone(service.custom) } : {}),
     healthcheck: service.healthcheck,
     backendTls: service.backendTls,
     ...(service.backendVerifyHost !== null ? { backendVerifyHost: service.backendVerifyHost } : {}),
@@ -5110,6 +5178,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     guardExempt: raw.guardExempt === true && !redirect,
     paused: raw.paused === true && !redirect,
     ...(raw.portalPage === true ? { portalPage: true } : {}),
+    ...(redirect ? {} : withCustom(readCustomInput(raw))),
     // Eine Wildcard als Hauptdomain schließt den Healthcheck aus, siehe
     // `healthcheckPossible`. Normalisiert und nicht abgelehnt: das Formular
     // sperrt den Schalter bereits, und die Route soll dieselbe Eingabe
@@ -5123,6 +5192,8 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     ...readVerifyHostInput(raw.backendVerifyHost, redirect ? 'off' : readBackendTlsInput(raw.backendTls)),
   };
 }
+
+const withCustom = (custom: CustomLines | undefined) => (custom === undefined ? {} : { custom: hasCustomLines(custom) ? custom : null });
 
 /**
  * Die globalen Einstellungen aus einem Request-Rumpf, normalisiert und nicht

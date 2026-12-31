@@ -46,6 +46,8 @@ import {
 } from '@/lib/haproxy/config';
 import { readDuration } from '@/lib/haproxy/base-settings';
 import { refuseSurfaceLockout, refuseSurfaceUpdate } from '@/lib/haproxy/protected';
+import { hasCustomLines, sameCustomLines, toLines, type CustomArea } from '@/lib/haproxy/custom-lines';
+import type { LineDiff } from '@/lib/haproxy/line-diff';
 import { hasSubjects } from '@/lib/haproxy/subjects';
 import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/haproxy/lock-exceptions';
 import { msgid } from '@/lib/i18n';
@@ -58,6 +60,7 @@ import GroupPick from './GroupPick';
 import LockExceptionsSection from './LockExceptionsSection';
 import PortalAddresses from './PortalAddresses';
 import FormHint from '@/components/FormHint';
+import CustomLinesSection, { type CustomProblemRow } from './CustomLinesSection';
 import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './AdvancedTab';
 import BackendTlsPick from './BackendTlsPick';
 import { TARGET_KIND_LABELS } from './TargetKindDialog';
@@ -65,6 +68,7 @@ import TargetInput, { useTargetSuggestions } from './TargetInput';
 import { useDomainSetup } from './useDomainSetup';
 import UserPicker from './UserPicker';
 import { Overlay } from '@/ui/tool/Overlay';
+import dynamic from 'next/dynamic';
 import Segmented from '@/ui/tool/Segmented';
 
 /**
@@ -98,6 +102,9 @@ function toServerInput(row: ServerRow) {
     weight: readWeight(row.weight),
   };
 }
+
+/** Selten gebraucht: erst laden, wenn jemand eigene Zeilen speichert. */
+const CustomPreviewDialog = dynamic(() => import('./CustomPreviewDialog'));
 
 /** Symbol und ein Satz unter dem Titel: dieselben wie in der Auswahl davor (`TargetKindDialog`). */
 const KIND_HEAD: Record<ServiceKind, { icon: typeof Globe; sub: string }> = {
@@ -387,6 +394,15 @@ export default function ServiceFormModal({
     deniedPaths: source?.deniedPaths ?? [],
     portal: source?.portal ?? null,
   });
+  const mayCustomize = useAllowed()('POST /api/haproxy/services/preview');
+  /** Die eigenen Zeilen, wie sie im Feld stehen. Eine Kopie bekommt sie nur, wer sie ändern darf. */
+  const [custom, setCustom] = useState<Record<CustomArea, string>>(() => {
+    const given = edit || mayCustomize ? source?.custom : null;
+    return { backend: given?.backend.join('\n') ?? '', frontend: given?.frontend.join('\n') ?? '' };
+  });
+  /** Was HAProxy an ihnen beanstandet hat. Mit der nächsten Änderung ist es überholt. */
+  const [refused, setRefused] = useState<CustomProblemRow[]>([]);
+  const [preview, setPreview] = useState<{ diff: LineDiff; warnings: string[] } | null>(null);
   /** Ob der Eintrag schon ein Passwort hat, das stehen bleiben kann. */
   const hasStoredPassword = !!edit?.service.passwordLock;
 
@@ -544,6 +560,7 @@ export default function ServiceFormModal({
     tunnel: !redirecting && tunnel,
     botCheck: !redirecting && botCheck,
     guardExempt: !redirecting && guardExempt,
+    custom: redirecting ? null : { backend: toLines(custom.backend), frontend: toLines(custom.frontend) },
     // Umgelegt wird das im Menü der Karte. Eine Änderung hier lässt es, wie es ist.
     paused: !redirecting && (edit?.service.paused ?? false),
     // Eine Wildcard als Hauptdomain schließt ihn aus. Der Schalter behält
@@ -570,7 +587,7 @@ export default function ServiceFormModal({
     domains: 0,
     ziel: 0,
     schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0),
-    erweitert: input.routes.length + addonCount,
+    erweitert: input.routes.length + addonCount + (hasCustomLines(input.custom) ? 1 : 0),
   };
 
   /* Das Ziel, über das die Adresse von Strix läuft, behält deren Domain
@@ -639,20 +656,56 @@ export default function ServiceFormModal({
     }
     setFormError('');
     setSaving(true);
+    // Eigene Zeilen prüft erst HAProxy, und wer sie ändert, sieht vorher, was daraus wird.
+    if (hasCustomLines(input.custom) && !sameCustomLines(input.custom, edit?.service.custom)) await previewCustom();
+    else await send();
+  }
+
+  /** Was beide Aufrufe schicken, die Prüfung und das Speichern. */
+  const requestBody = () => ({
+    serverId,
+    ...input,
+    lockPassword: lockingByPassword ? lockPassword : '',
+    lockUsers: lockingByUsers ? lockUsers : [],
+    lockGroups: lockingByUsers ? lockGroups : [],
+    ...setup.sent,
+  });
+
+  async function previewCustom() {
+    try {
+      const res = await apiFetch('/api/haproxy/services/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...requestBody(), ...(editingId ? { target: editingId } : {}) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      const { problems, other, warnings, diff } = data.data as { problems: CustomProblemRow[]; other: string | null; warnings: string[]; diff: LineDiff | null };
+      if (diff) {
+        setPreview({ diff, warnings });
+        return;
+      }
+      // Gezählt wird, was geschickt wurde: ohne Leerzeilen am Rand. So steht es danach auch im Feld.
+      setCustom({ backend: input.custom?.backend.join('\n') ?? '', frontend: input.custom?.frontend.join('\n') ?? '' });
+      setRefused(problems);
+      setTab('erweitert');
+      setFormError(other ? t('HAProxy lehnt die Konfiguration ab: {detail}', { detail: other }) : t('HAProxy lehnt eine der eigenen Zeilen ab.'));
+    } catch (err: unknown) {
+      notify({ variant: 'error', title: t('Prüfen fehlgeschlagen'), message: errorText(err, t('Die eigenen Zeilen ließen sich nicht prüfen.')) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function send() {
+    setSaving(true);
     try {
       const res = await apiFetch(
         editingId ? `/api/haproxy/services/${encodeURIComponent(editingId)}` : '/api/haproxy/services',
         {
           method: editingId ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            serverId,
-            ...input,
-            lockPassword: lockingByPassword ? lockPassword : '',
-            lockUsers: lockingByUsers ? lockUsers : [],
-            lockGroups: lockingByUsers ? lockGroups : [],
-            ...setup.sent,
-          }),
+          body: JSON.stringify(requestBody()),
         }
       );
       const data = await res.json();
@@ -1532,6 +1585,17 @@ export default function ServiceFormModal({
                   authorities={backendCas}
                 />
               )}
+              {tab === 'erweitert' && !redirecting && (
+                <CustomLinesSection
+                  value={custom}
+                  onChange={(next) => {
+                    setCustom(next);
+                    setRefused([]);
+                  }}
+                  refused={refused}
+                  target={{ locked: effectiveLocked.length > 0, deniedPaths: exceptions.deniedPaths }}
+                />
+              )}
 
             </div>
           </div>
@@ -1581,6 +1645,15 @@ export default function ServiceFormModal({
         )}
       </form>
     </div>
+  {preview && (
+    <CustomPreviewDialog
+      diff={preview.diff}
+      warnings={preview.warnings}
+      saving={saving}
+      onApply={() => void send().then(() => setPreview(null))}
+      onClose={() => setPreview(null)}
+    />
+  )}
   </Overlay>
   );
 }

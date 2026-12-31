@@ -74,6 +74,7 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
 
   '/api/internal/haproxy/proxies': { GET: read('proxy') },
   '/api/internal/haproxy/services': { GET: read('proxy'), POST: write('proxy') },
+  '/api/internal/haproxy/services/preview': { POST: write('system') },
   '/api/internal/haproxy/services/[id]': { GET: read('proxy'), PATCH: write('proxy'), DELETE: write('proxy') },
   '/api/internal/haproxy/streams': { GET: read('proxy'), POST: write('proxy') },
   '/api/internal/haproxy/streams/[id]': { GET: read('proxy'), PATCH: write('proxy'), DELETE: write('proxy') },
@@ -149,6 +150,8 @@ export const ROUTES: Readonly<Record<string, Partial<Record<HttpMethod, AccessNe
   '/api/dns/match': { GET: read('proxy') },
   '/api/dns/zones/names': { GET: read('proxy') },
   '/api/haproxy/services': { GET: read('proxy'), POST: write('proxy') },
+  // Nur für eigene Zeilen, und die ändert nur „Alles“.
+  '/api/haproxy/services/preview': { POST: write('system') },
   '/api/haproxy/services/[id]': { PATCH: write('proxy'), DELETE: write('proxy') },
   '/api/haproxy/streams': { GET: read('proxy'), POST: write('proxy') },
   '/api/haproxy/streams/[id]': { PATCH: write('proxy'), DELETE: write('proxy') },

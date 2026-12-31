@@ -214,7 +214,7 @@ export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession(request);
-    const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };
+    const actor = { userId: session.userId, email: session.email, ip: getClientIP(request), access: session.access };
     const { runId, serviceId } = await createServiceRun(await jsonBody(request), actor);
     return ok({ runId, serviceId });
   } catch (err) {

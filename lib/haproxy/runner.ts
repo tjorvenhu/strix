@@ -59,6 +59,7 @@ import { withConfigOrigin } from './config-version-store';
 import { formatDateTime } from '../i18n/format';
 import { msgid } from '../i18n/translate';
 import type { ChallengeChoice } from './challenge';
+import type { UserRole } from '../access';
 import type { SurfaceProtection } from './protected';
 import type { CreateServiceInput, HaproxyService, GlobalSettingsInput } from './config';
 import { isOpenToAll, streamLabel, type CreateStreamInput, type HaproxyStream } from './streams';
@@ -68,6 +69,8 @@ export interface HaproxyActor {
   userId: string;
   email: string;
   ip: string | null;
+  /** Was der Aufrufer darf, wo es darauf ankommt: eigene Zeilen ändert nur „Alles“. Fehlt es, heißt das nein. */
+  access?: UserRole;
 }
 
 /**

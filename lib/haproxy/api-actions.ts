@@ -44,6 +44,8 @@ import {
   type ProxyProbe,
 } from './provision';
 import { mergeServicePatch, mergeStreamPatch } from './patch';
+import { previewService, type CustomPreview } from './custom-check';
+import { readCustomInput, sameCustomLines, type CustomLines } from './custom-lines';
 import { parseSteps, startHaproxyRun, stepsAsLog, type HaproxyActor } from './runner';
 import { geoipTable } from '../geoip/store';
 import { lookupCountry } from '../geoip/format';
@@ -271,7 +273,7 @@ export async function createServiceRun(
   const server = await resolveProxy(body.serverId);
 
   // Mit dem Passwort der Sperre, falls eins mitkam (lib/haproxy/password-lock.ts).
-  const draft = readServiceRequest(await withUserIds(body));
+  const draft = readServiceRequest(guardCustomLines(await withUserIds(body), null, actor));
   const invalid = validateNewService(draft);
   if (invalid) throw new ApiError(invalid);
 
@@ -294,6 +296,22 @@ export async function createServiceRun(
   });
 
   return { runId: run.$id, serverId: server.$id, serviceId: input.id };
+}
+
+/**
+ * Eigene Zeilen ändert nur, wer „Alles“ darf: mit ihnen lässt sich jede Datei ausliefern, die HAProxy
+ * lesen kann. Wer es nicht darf, kann das Ziel trotzdem ändern. Der Rumpf verliert die Zeilen dann, statt
+ * den Stand von eben zu tragen: im Lauf gelten die, die dort stehen.
+ */
+function guardCustomLines(body: Record<string, unknown>, current: CustomLines | null, actor: HaproxyActor): Record<string, unknown> {
+  if (actor.access === 'all') return body;
+  const partly = body.customBackend !== undefined || body.customFrontend !== undefined;
+  const given = readCustomInput(partly ? { customBackend: current?.backend, customFrontend: current?.frontend, ...body } : body);
+  if (given !== undefined && !sameCustomLines(given, current)) {
+    throw new ApiError(msg('Eigene HAProxy-Zeilen ändert nur, wer „Alles“ darf.'), 403);
+  }
+  const { custom: _custom, customBackend: _backend, customFrontend: _frontend, ...rest } = body;
+  return rest;
 }
 
 /** Wer eine Sperre beschreibt, ohne eine Domain zu nennen, meint nicht „keine Sperre“. */
@@ -322,7 +340,9 @@ export async function updateServiceRun(
 ): Promise<ServiceRunStarted> {
   const server = await resolveProxy(body.serverId);
 
-  const patch = await withUserIds(body);
+  const named = await withUserIds(body);
+  const known = form && actor.access === 'all' ? null : ((await readableProbeOf(server)).services.find((service) => service.id === id) ?? null);
+  const patch = guardCustomLines(named, known?.custom ?? null, actor);
   const whole = (): CreateServiceInput => {
     const sent = readServiceRequest(patch);
     // Ohne `id` behält der Eintrag seine: aus der Domain ergibt sie sich nur beim Anlegen.
@@ -340,15 +360,14 @@ export async function updateServiceRun(
     if (invalid) throw new ApiError(invalid);
     return next;
   };
-  const patched = async (): Promise<CreateServiceInput> => {
-    const known = (await readableProbeOf(server)).services.find((service) => service.id === id);
+  const patched = (): CreateServiceInput => {
     if (!known) {
       throw new ApiError(msg('Auf "{server}" gibt es kein Ziel mit der ID "{id}".', { server: server.name, id }), 404);
     }
     if (!known.editable) throw new ApiError(serviceNotEditable(id, known.extras), 409);
     return resolve(known);
   };
-  const input = form ? whole() : await patched();
+  const input = form ? whole() : patched();
 
   const dnsHook = String(body.dnsHook ?? '').trim() || null;
   const settings = await getSettings();
@@ -375,6 +394,21 @@ export async function updateServiceRun(
   });
 
   return { runId: run.$id, serverId: server.$id, serviceId: input.id };
+}
+
+/**
+ * Was aus einem Ziel mit eigenen Zeilen würde, ohne etwas zu ändern: Beanstandungen von HAProxy je Zeile,
+ * worauf zu achten ist, und der Unterschied an der Datei. `id` ist `null` beim Anlegen, `form` wie bei
+ * `updateServiceRun`.
+ */
+export async function previewServiceRun(id: string | null, body: Record<string, unknown>, form: boolean): Promise<CustomPreview> {
+  const patch = await withUserIds(body);
+  const current = id === null ? null : ((await readableProbeOf(localServer())).services.find((service) => service.id === id) ?? null);
+  if (id !== null && !current) throw new ApiError(msg('Das Ziel gibt es nicht mehr.'), 404);
+  const draft = readServiceRequest(current && !form ? mergeServicePatch(current, patch) : patch);
+  const input = id !== null && draft.id === '' ? { ...draft, id } : draft;
+  // Beim Anlegen gibt es keine Zeilen zu erben, beim Ändern stehen sie schon da.
+  return previewService(id, input.custom === undefined && current?.custom ? { ...input, custom: current.custom } : input);
 }
 
 /**

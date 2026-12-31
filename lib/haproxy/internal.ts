@@ -28,6 +28,7 @@
 
 import { ApiError } from '../api';
 import { msg, msgid } from '../i18n/translate';
+import type { AccessLevel } from '../access';
 import { getClientIP } from '../audit';
 import { autoDnsDomains, domainsWithoutZone } from '../dns/sync';
 import { selectedDnsDomains } from '../dns/zones';
@@ -95,9 +96,10 @@ export function wantedServer(request: Request, body?: { serverId?: unknown }): s
  */
 export function haproxyActor(
   actor: { userId: string; userEmail: string },
-  request: Request
+  request: Request,
+  access?: AccessLevel
 ): HaproxyActor {
-  return { userId: actor.userId, email: actor.userEmail, ip: getClientIP(request) };
+  return { userId: actor.userId, email: actor.userEmail, ip: getClientIP(request), ...(access ? { access } : {}) };
 }
 
 /**
@@ -183,6 +185,9 @@ export interface ServiceView {
   portalGroups: string[];
   /** Dieses Ziel ist die Seite des Captive Portals. */
   portalPage: boolean;
+  /** Eigene HAProxy-Zeilen: im Backend des Ziels, und `http-request`-Regeln nur für seine Domains. */
+  customBackend: string[];
+  customFrontend: string[];
   servers: ServerEntry[];
   /** Gesetzt heißt: der Eintrag leitet weiter, statt etwas zu bedienen. Dann
    *  sind `servers` und `routes` leer. */
@@ -269,6 +274,8 @@ export function serviceView(
     portalUsers: service.portal?.users ?? [],
     portalGroups: service.portal?.groups ?? [],
     portalPage: service.portalPage,
+    customBackend: service.custom?.backend ?? [],
+    customFrontend: service.custom?.frontend ?? [],
     servers: service.servers.map(serverEntry),
     redirect: service.redirect ? { ...service.redirect } : null,
     routes: service.routes.map((route) => ({

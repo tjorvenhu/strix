@@ -1228,7 +1228,7 @@ export async function prepareConfig(
 async function stageAndCheck(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   given: string
-): Promise<{ ok: boolean; detail: string }> {
+): Promise<{ ok: boolean; detail: string; output?: string; text?: string }> {
   let prepared: Awaited<ReturnType<typeof prepareConfig>>;
   try {
     prepared = await prepareConfig(ssh, given);
@@ -1245,10 +1245,8 @@ async function stageAndCheck(
     return { ok: false, detail: tail(write.stderr || write.stdout) };
   }
   const check = await checkProxy(ssh, STAGING_CFG);
-  return {
-    ok: check.code === 0,
-    detail: tail(check.stderr || check.stdout),
-  };
+  const output = check.stderr || check.stdout;
+  return { ok: check.code === 0, detail: tail(output), output, text: prepared.text };
 }
 
 /**
@@ -1879,6 +1877,27 @@ export async function deleteService(
     }
 
     return { steps: steps.steps, released };
+  });
+}
+
+export interface Candidate {
+  ok: boolean;
+  /** Die Datei von jetzt und die, die daraus würde. */
+  before: string;
+  after: string;
+  /** Was HAProxy dazu sagt, ungekürzt. */
+  output: string;
+}
+
+/** Eine Konfiguration bauen und von HAProxy prüfen lassen, ohne etwas zu ändern. */
+export async function checkCandidate(server: Server, build: (probe: ProxyProbe) => string): Promise<Candidate> {
+  return withProxyLockLocal(server.$id, async () => {
+    const ssh = await getSSHConfig(server);
+    const probe = await readableProbe(server);
+    const next = build(probe);
+    const staged = await stageAndCheck(ssh, next);
+    await sshExec(ssh, buildCommand(['rm', '-f', STAGING_CFG]), SHORT_MS).catch(() => null);
+    return { ok: staged.ok, before: probe.raw, after: staged.text ?? next, output: staged.output ?? staged.detail };
   });
 }
 

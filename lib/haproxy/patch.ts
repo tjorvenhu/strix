@@ -58,6 +58,12 @@ function mergeSubjects(current: Subjects | null, given: Body, users: string, gro
   return { [users]: pick(users, current.users), [groups]: pick(groups, current.groups) };
 }
 
+/** Dasselbe für die beiden Stellen mit eigenen Zeilen. */
+function mergeCustom(current: HaproxyService['custom'], given: Body): Record<string, unknown> {
+  if (given.customBackend === undefined && given.customFrontend === undefined) return {};
+  return { customBackend: given.customBackend ?? (given.customBackend === null ? [] : current?.backend), customFrontend: given.customFrontend ?? (given.customFrontend === null ? [] : current?.frontend) };
+}
+
 /** Was eine Weiterleitung nicht haben kann. Wer ein Ziel zu einer macht, meint, dass es wegfällt. */
 const WITHOUT_TARGET = {
   servers: [],
@@ -127,6 +133,7 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     ...given,
     ...mergeSubjects(current.userLock, given, 'lockUsers', 'lockGroups'),
     ...mergeSubjects(current.portal, given, 'portalUsers', 'portalGroups'),
+    ...mergeCustom(current.custom, given),
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
     ...(isObject(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
     ...(Array.isArray(given.routes)

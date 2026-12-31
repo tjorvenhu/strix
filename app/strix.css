@@ -767,3 +767,7 @@
 .portal-names { flex-direction: column; align-items: flex-start; }
 .portal-names ul { margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; }
 .portal-names li { overflow-wrap: anywhere; }
+
+/* ── Eigene HAProxy-Zeilen ── */
+.custom-lines { white-space: pre; overflow-x: auto; }
+.custom-problems { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; color: var(--danger-fg); font-size: 0.8125rem; overflow-wrap: anywhere; }

@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import {
+  customFrontendBlock,
+  customProblems,
+  customWarnings,
+  readCustomInput,
+  readFrontendLines,
+  toLines,
+  type CustomArea,
+} from '@/lib/haproxy/custom-lines';
+import { germanText } from '@/lib/i18n/translate';
+import { addService, parseHaproxyConfig, readServiceInput, removeService, replaceService, toCreateInput, validateCreateInput, type CreateServiceInput } from '@/lib/haproxy/config';
+import { sortComplaints } from '@/lib/haproxy/custom-check';
+import { mergeServicePatch } from '@/lib/haproxy/patch';
+
+const problems = (area: CustomArea, line: string) => customProblems({ backend: [], frontend: [], [area]: [line] });
+const warnings = (lines: string[], target = { locked: true, deniedPaths: ['/admin'] }) => customWarnings({ backend: lines, frontend: [] }, target).map(germanText);
+
+describe('Eigene Zeilen', () => {
+  it.each([
+    'timeout server 5m',
+    'http-response set-header X-Frame-Options DENY',
+    'option httpchk',
+    'http-request set-header X-A "if a || b" if { path_beg /a }',
+    '# Für die Kasse, siehe Ticket 4711',
+    'compression algo gzip',
+  ])('lässt zu: %s', (line) => {
+    expect(problems('backend', line)).toEqual([]);
+  });
+
+  it.each([
+    'backend anderes', 'frontend x', 'global', 'listen x', 'userlist x', 'resolvers x', 'cache x', 'crt-store x', 'fcgi-app x', 'defaults',
+    '.if defined(X)', '.endif', 'http-request lua.foo', 'http-request use-service lua.x', 'lua-load /x.lua',
+    '# BEGIN AUTO X SERVICES', '# AUTO: x', '# END EIGENE ZEILEN x', '# ======',
+    'http-request set-var(txn.strix_user_ok) bool(true)', 'use_backend strix_login', 'http-request deny if host_wiki',
+    'server x 10.0.0.1:80', 'mode tcp', 'bind :81', `http-request deny ${'x'.repeat(1000)}`, 'http-request allow # if { path /a }', 'http-request set-header X "a', "http-request set-header X 'a", 'http-request set-header X a\\',
+    '"backend" x', 'b\\ackend x', '\\x62ackend x', 'http-request lu\\a.foo', 'http-request set-var(txn.str\\ix_user_ok) bool(true)', 'http-request set-header "${X-Host}" a', 'http-request deny\u0000',
+  ])('lehnt ab: %s', (line) => {
+    expect(problems('backend', line)).toHaveLength(1);
+  });
+
+  it.each(['timeout server 5m', 'http-response deny', 'acl x path /a', 'http-request', 'http-request set-header Host a', 'http-request replace-header "host" a b', 'http-request set-uri /x', 'http-request deny unless { path /a }', 'http-request set-header \\x48ost a', 'http-request deny "unless" { path /a }', 'http-request deny if'])(
+    'im Frontend zusätzlich nicht: %s',
+    (line) => {
+      expect(problems('frontend', line)).toHaveLength(1);
+    }
+  );
+
+  it('nennt die Zeile', () => {
+    expect(customProblems({ backend: ['timeout server 5m', '', 'backend x'], frontend: ['acl a path /'] }).map(({ area, line }) => [area, line])).toEqual([['backend', 2], ['frontend', 0]]);
+    expect(customProblems({ backend: Array(51).fill('timeout server 5m'), frontend: [] })).toMatchObject([{ area: 'backend', line: 50 }]);
+  });
+
+  it.each([
+    ['http-request deny', 'http-request deny if host_x'],
+    ['http-request deny if { path /a }', 'http-request deny if host_x { path /a }'],
+    ['http-request deny if { path /a } || { path /b } !{ src 10.0.0.0/8 }', 'http-request deny if host_x { path /a } || host_x { path /b } !{ src 10.0.0.0/8 }'],
+    ['http-request set-header X-A "wenn if a" if METH_POST', 'http-request set-header X-A "wenn if a" if host_x METH_POST'],
+    ['http-request return status 200 string "a || b" if { hdr(x) -m str or }', 'http-request return status 200 string "a || b" if host_x { hdr(x) -m str or }'],
+    ['# Kommentar', '# Kommentar'],
+    // HAProxy liest `"||"` wie `||`: stünde dahinter keine Bedingung auf das Ziel, gälte die Regel überall.
+    ['http-request allow if { path /a } "||" TRUE', 'http-request allow if host_x { path /a } || host_x TRUE'],
+    ['http-request allow if { path /a } \\or TRUE', 'http-request allow if host_x { path /a } || host_x TRUE'],
+  ])('gilt nur für die Domains des Ziels: %s', (line, written) => {
+    const [, middle] = customFrontendBlock('x', 'host_x', { backend: [], frontend: [line] });
+    expect(middle.trim()).toBe(written);
+    expect(readFrontendLines([written], 'host_x')).toEqual([line.replace(/"\|\|"|\\or/, '||')]);
+  });
+
+  it('liest nicht als eigene Zeile, was für mehr als dieses Ziel gilt', () => {
+    for (const line of ['http-request deny', 'http-request deny if { path /a }', 'http-request deny if host_x { path /a } || { path /b }', 'http-request deny if host_y']) {
+      expect(readFrontendLines([line], 'host_x')).toBeNull();
+    }
+  });
+
+  it('nimmt Text und Listen an, und sagt, wenn nichts genannt ist', () => {
+    expect(toLines('\n  timeout server 5m  \r\n\n\n  http-reuse always\n')).toEqual(['timeout server 5m', '', 'http-reuse always']);
+    expect(toLines('  \n ')).toEqual([]);
+    expect(toLines(['a\nbackend x'])).toEqual(['a', 'backend x']);
+    expect(readCustomInput({})).toBeUndefined();
+    expect(readCustomInput({ custom: null })).toEqual({ backend: [], frontend: [] });
+    expect(readCustomInput({ customBackend: 'timeout server 5m' })).toEqual({ backend: ['timeout server 5m'], frontend: [] });
+  });
+
+  it('warnt, wo sich eine Sperre oder die Herkunft umgehen lässt', () => {
+    expect(warnings(['timeout server 5m', '# http-request set-path /x'])).toEqual([]);
+    expect(warnings(['http-request set-path /admin'])).toHaveLength(1);
+    expect(warnings(['http-request set-path /admin'], { locked: false, deniedPaths: [] })).toEqual([]);
+    expect(warnings(['http-request set-header X-Forwarded-For 1.2.3.4'])).toHaveLength(1);
+    expect(warnings(['http-request set-header Remote-User admin'])).toHaveLength(1);
+    expect(warnings(['http-request return status 200 file /etc/haproxy/haproxy.cfg'])).toHaveLength(1);
+  });
+});
+
+describe('In haproxy.cfg', () => {
+  const CONFIG = `frontend https_in
+    bind :443 ssl crt /etc/haproxy/certs/
+
+# END AUTO KUNDEN SERVICES
+
+# ============================================================
+
+# END AUTO KUNDEN BACKENDS
+`;
+  const CUSTOM = { backend: ['timeout server 5m', '', '# für die Kasse', 'http-response set-header X-A "b # c"'], frontend: ['http-request deny if { path_beg /alt } || { path_beg /neu }', 'http-request set-path /x if { path /y }'] };
+  const SERVICE: CreateServiceInput = {
+    scope: 'KUNDEN', id: 'wiki', domains: ['wiki.example.org'], servers: [{ name: 'server1', target: '10.10.0.4:3000', weight: null }], redirect: null,
+    routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: 'server1', target: '10.10.0.4:6001' }], check: true, backendTls: 'off' }],
+    balance: null, sticky: false, lockedDomains: ['wiki.example.org'], passwordLock: null, allowedIps: ['192.0.2.0/24'], responseHeaders: [], requestHeaders: [],
+    tunnel: false, healthcheck: true, backendTls: 'off', custom: CUSTOM,
+  };
+  const text = addService(CONFIG, SERVICE);
+  const find = (config: string) => parseHaproxyConfig(config).find((service) => service.id === 'wiki')!;
+
+  it('liest zurück, was geschrieben wurde, und geht spurlos weg', () => {
+    expect(find(text)).toMatchObject({ custom: CUSTOM, extras: [], editable: true });
+    expect(replaceService(text, 'wiki', toCreateInput(find(text)))).toBe(text);
+    expect(removeService(text, 'wiki')).toBe(CONFIG);
+  });
+
+  it('steht hinter der Sperre und vor den Weichen', () => {
+    const lines = text.split('\n');
+    const at = (part: string) => lines.findIndex((line) => line.includes(part));
+    expect(at('deny_status 403')).toBeLessThan(at('# BEGIN EIGENE ZEILEN wiki'));
+    expect(at('# END EIGENE ZEILEN wiki')).toBeLessThan(at('use_backend wiki_ws'));
+  });
+
+  it('bleibt, wenn ein Aufrufer sie nicht kennt, und geht auf ausdrücklichen Wunsch', () => {
+    const { custom: _custom, ...unaware } = toCreateInput(find(text));
+    expect(find(replaceService(text, 'wiki', unaware)).custom).toEqual(CUSTOM);
+    expect(find(replaceService(text, 'wiki', { ...unaware, custom: null })).custom).toBeNull();
+    const patched = (body: Record<string, unknown>) => readServiceInput(mergeServicePatch(find(text), body)).custom;
+    expect(patched({ tunnel: true })).toBeUndefined();
+    expect(patched({ customBackend: null })).toEqual({ backend: [], frontend: CUSTOM.frontend });
+    expect(patched({ customBackend: [], customFrontend: [] })).toBeNull();
+  });
+
+  it('ist nur lesbar, wenn jemand eine Regel im Frontend auf alle Domains ausgedehnt hat', () => {
+    expect(find(text.replace('deny if host_wiki { path_beg /alt } || host_wiki', 'deny if host_wiki { path_beg /alt } ||'))).toMatchObject({ editable: false });
+  });
+
+  it('nimmt eine Anfangsmarke ohne Ende als Kommentar, statt den Rest der Datei zu verschlucken', () => {
+    expect(find(text.replace('    # END EIGENE ZEILEN wiki\n    use_backend', '    use_backend')).servers).toHaveLength(1);
+  });
+
+  it('gibt es nicht an einer Weiterleitung', () => {
+    expect(validateCreateInput({ ...SERVICE, servers: [], routes: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: true, permanent: true } })).not.toBeNull();
+  });
+
+  it('findet zu einer Beanstandung von HAProxy die Zeile im Formular', () => {
+    const lines = text.split('\n');
+    const at = (part: string) => lines.findIndex((line) => line.includes(part)) + 1;
+    const complaint = (line: number, message: string) => `[ALERT]    (8) : config : parsing [/etc/haproxy/haproxy.cfg.strix-new:${line}] : ${message}`;
+    const output = [complaint(at('X-A'), "'http-response' expects …"), complaint(at('set-path /x'), 'missing …'), complaint(3, 'etwas anderes'), '[ALERT]    (8) : config : Fatal errors found in configuration.'].join('\n');
+    expect(sortComplaints(output, text, 'wiki')).toEqual({
+      problems: [{ area: 'backend', line: 3, text: "'http-response' expects …" }, { area: 'frontend', line: 1, text: 'missing …' }],
+      other: 'etwas anderes',
+    });
+  });
+});

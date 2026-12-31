@@ -94,6 +94,13 @@ function fullConfig(): string {
       lockedDomains: ['portalpass.example.org'], passwordLock: createPasswordLock('Geheim-12345'), portal: PORTAL, bypassIps: ['192.0.2.1'], deniedPaths: ['/admin/*'],
     }),
     service('vpn', { domains: ['vpn.example.org', 'vpn-v4.example.org'], healthcheck: false, portalPage: true, servers: [{ name: '', target: '127.0.0.1:7080', weight: null }] }),
+    service('eigene', {
+      lockedDomains: ['eigene.example.org'], allowedIps: ['192.0.2.0/24'],
+      custom: {
+        backend: ['# für die Kasse', 'timeout server 5m', 'http-response set-header X-A "b # c"', 'http-request set-header Host intern.example.org'],
+        frontend: ['http-request deny if { path_beg /alt } || { path_beg /neu } !METH_GET', 'http-request set-header X-B "\\$x"'],
+      },
+    }),
     service('wildcard', { domains: ['*.wild.example.org'], healthcheck: false }),
     service('umleitung', { servers: [], healthcheck: false, redirect: { to: 'https://example.org', keepPath: true, permanent: true } }),
     service('geprueft', { botCheck: true, guardExempt: true }),

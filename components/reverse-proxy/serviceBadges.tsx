@@ -1,5 +1,5 @@
 import {
-  Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
+  Bot, Code2, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { isOpenToAll, type HaproxyStream } from '@/lib/haproxy/streams';
@@ -200,6 +200,12 @@ export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyRe
         .join(' · '),
     },
     headers.length > 0 && { key: 'headers', icon: <SlidersHorizontal size={SIZE} />, label: t('Header'), tooltip: headers.join(' · ') },
+    service.custom !== null && {
+      key: 'custom',
+      icon: <Code2 size={SIZE} />,
+      label: t('Eigene Zeilen'),
+      tooltip: t('An diesem Ziel stehen eigene HAProxy-Zeilen, siehe Erweitert.'),
+    },
     service.tunnel && {
       key: 'tunnel',
       icon: <Timer size={SIZE} />,

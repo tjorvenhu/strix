@@ -2192,6 +2192,38 @@ entscheidet die Sperre.
 Die Fälle stehen einmal in `tests/helpers/lock-paths.ts` und laufen im Test gegen dieselben Muster in
 JavaScript, in `pnpm haproxy:verify-access` gegen HAProxy. Das Nullbyte fiel nur dort auf.
 
+### Eigene HAProxy-Zeilen: `lib/haproxy/custom-lines.ts`
+
+Für alles, wofür es kein Feld gibt, unter „Erweitert". Zwei Felder, in der Datei je zwischen
+`# BEGIN EIGENE ZEILEN <id>` und `# END EIGENE ZEILEN <id>`:
+
+- **`customBackend`** steht im Backend des Ziels, hinter allem, was Strix dort schreibt. Die Backends der
+  Pfad-Regeln bekommen es nicht.
+- **`customFrontend`** steht im Frontend, hinter der Sperre des Ziels und vor seinen Weichen. Nur
+  `http-request`, und Strix setzt vor jede Alternative der Bedingung die ACL des Ziels: aus
+  `deny if { path /a } || { path /b }` wird `deny if host_x { path /a } || host_x { path /b }`. Beim
+  Zurücklesen fällt sie wieder weg. Gilt eine Alternative ohne sie, ist die Datei von Hand geändert und das
+  Ziel nur lesbar.
+
+**Warum hinter der Sperre:** `http-request allow` beendet die Regeln eines Frontends. Davor stünde das Ziel
+damit offen, danach hebt es nichts mehr auf. Umgehen ließe sich eine Sperre dann nur noch über den Host, denn
+die Weichen kommen erst danach: wer ihn im Frontend ändert, landet hinter der Sperre eines anderen Ziels.
+Deshalb ist das verboten. Im Backend ist das Ziel gewählt, dort darf es sein.
+
+**Geprüft wird, was HAProxy liest**, nicht, was dasteht: `"backend"`, `\x62ackend` und `lu\a.x` sind für
+HAProxy dasselbe wie ohne Anführungszeichen und Schrägstriche (`bare`). Verboten sind neue Abschnitte, Marken,
+Vorverarbeitung (`.if`), Lua, Umgebungsvariablen (`"${X-Host}"` ergibt `Host`), ein `#` mitten in der Zeile (es
+schnitte die Bedingung ab), offene Anführungszeichen, was Strix selbst schreibt, und jede Kennung von Strix.
+
+**Ändern darf sie nur, wer „Alles" darf** (`guardCustomLines` in `api-actions.ts`): `http-request return file`
+liefert jede Datei aus, die HAProxy lesen kann. „Reverse-Proxy" darf ein Ziel mit solchen Zeilen trotzdem
+bearbeiten. Der Rumpf verliert sie dann, und im Lauf gelten die, die dort stehen: sonst schriebe ein altes
+Formular einen Stand zurück, den jemand inzwischen geändert hat.
+
+**Vor dem Speichern** baut `previewService` (`custom-check.ts`) die ganze Datei und lässt sie prüfen. Eine
+Beanstandung kommt an die Zeile im Formular zurück (`sortComplaints`), sonst steht der Unterschied da, den der
+Lauf schreibt.
+
 ### Die Fehlerseiten
 
 Was ein Besucher sieht, wenn ein Ziel nicht antwortet (502, 503, 504), eine

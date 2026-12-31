@@ -222,7 +222,7 @@ describe('POST /api/mcp', () => {
     expect(result.isError).toBeFalsy();
     const [body, actor] = actions.createServiceRun.mock.calls[0];
     expect(body).toMatchObject({ scope: 'KUNDEN', domains: ['shop.example.com'], dnsDomains: 'auto' });
-    expect(actor).toEqual({ userId: 'service:tok1', email: 'deploy-skript', ip: '203.0.113.9' });
+    expect(actor).toEqual({ userId: 'service:tok1', email: 'deploy-skript', ip: '203.0.113.9', access: 'all' });
 
     const parsed = JSON.parse(result.text);
     expect(parsed.runId).toBe('run1');

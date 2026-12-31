@@ -19,6 +19,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | `lib/haproxy/`, `app/(app)/reverse-proxy/`, `components/reverse-proxy/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md): dort steht zu fast jeder Zeile, warum die naheliegende Lösung einmal danebenging |
 | `lib/acme/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Der ACME-Client" und „Wildcards": warum das Ablageformat das von acme.sh ist, wie gewartet und erneuert wird |
 | `lib/haproxy/lock-exceptions.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ausnahmen von der Sperre“ |
+| `lib/haproxy/custom-lines.ts`, `custom-check.ts` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Eigene HAProxy-Zeilen“: was nicht geht und warum nur „Alles“ sie ändert |
 | `lib/haproxy/user-lock.ts`, `site-access-refresh.ts`, `lib/auth/site-access.ts`, `site-login.ts`, `app/api/access/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Die Sperre auf Benutzer" |
 | `lib/portal/`, `lib/haproxy/portal*.ts`, `app/api/access/portal/`, `app/(app)/captive-portal/`, `components/portal/` | [`docs/captive-portal.md`](docs/captive-portal.md): warum HAProxy das Ende einer Freischaltung selbst kennt, woher die Adresse kommt, was je Knoten bleibt |
 | `lib/takeover/`, `lib/haproxy/trial-ports.ts`, `app/api/haproxy/takeover/`, `app/api/haproxy/trial/` | [`docs/reverse-proxy.md`](docs/reverse-proxy.md), „Ein HAProxy vom Host übernehmen“ und „Probe auf anderen Ports“ |
@@ -190,7 +191,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
   `/etc/haproxy/strix-shield`, `/etc/haproxy/strix-portal`, `strix_blocked_…`, die Backends `strix_bans`, `strix_watch` und
   `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, Cookie `strix_portal`, die Cookies `strix_oidc_…`, das Backend `strix_login` und die Pfade
-  `/.strix/anmelden`, `/.strix/abmelden`, `/.strix/rueckkehr`, `/.strix/portal` und `/.strix/adresse`, die Gruppe `STRIX`, Cookie `STRIXSRV`, der Kommentar `# STRIX PROBE:`, `.strix-original`),
+  `/.strix/anmelden`, `/.strix/abmelden`, `/.strix/rueckkehr`, `/.strix/portal` und `/.strix/adresse`, die Gruppe `STRIX`, Cookie `STRIXSRV`, die Kommentare `# STRIX PROBE:` und `# BEGIN EIGENE ZEILEN`, `.strix-original`),
   werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
   Umbenennung braucht eine Umstellung in `lib/legacy/config.ts`.
 

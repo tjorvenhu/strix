@@ -73,7 +73,7 @@ export const POST = idempotent(async (request: Request) => {
     // hier gibt es weder das eine noch das andere.
     const service = await requireServiceToken(request);
     const body = await jsonBody(request);
-    return ok(await createServiceRun(body, haproxyActor(serviceActor(service), request)));
+    return ok(await createServiceRun(body, haproxyActor(serviceActor(service), request, service.access)));
   } catch (err) {
     return handleError(err);
   }

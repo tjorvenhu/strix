@@ -10,10 +10,11 @@ const calls = vi.hoisted(() => ({
   probe: vi.fn(async () => ({ configReadable: true, services: [], streams: [] })),
 }));
 
+const session = vi.hoisted(() => ({ access: 'all' as 'all' | 'proxy' }));
 vi.mock('@/lib/session', () => ({
   getSession: async () => ({ userId: '' }),
   requireCsrf: async () => undefined,
-  requireSession: async () => ({ userId: 'u1', email: 'a@example.org' }),
+  requireSession: async () => ({ userId: 'u1', email: 'a@example.org', access: session.access }),
 }));
 vi.mock('@/lib/settings', async (original) => ({
   ...(await original<typeof import('@/lib/settings')>()),
@@ -93,6 +94,30 @@ describe('Ziele und Weiterleitungen', () => {
     expect((await answer(await stream.PATCH(request('PATCH', STREAM), params('db')))).body.data).toEqual({ runId: 'lauf1' });
     expect(started()).toMatchObject({ action: 'stream-update', streamInput: { id: 'db' } });
     expect(started()).not.toHaveProperty('resolveStream');
+  });
+
+  it('lässt eigene Zeilen nur „Alles“ ändern, und bearbeiten darf das Ziel trotzdem auch „Reverse-Proxy“', async () => {
+    const own = { backend: ['timeout server 5m'], frontend: [] };
+    const change = async (body: object) => (await service.PATCH(request('PATCH', { ...TARGET, ...body }), params('app'))).status;
+    calls.probe.mockResolvedValue({ configReadable: true, services: [{ id: 'app', custom: own }], streams: [] } as never);
+    session.access = 'proxy';
+    try {
+      expect((await services.POST(request('POST', { ...TARGET, custom: own }))).status).toBe(403);
+      expect((await services.POST(request('POST', { ...TARGET, customFrontend: ['http-request allow'] }))).status).toBe(403);
+      expect(await change({ custom: { backend: ['timeout server 6m'], frontend: [] } })).toBe(403);
+      expect(await change({ custom: null })).toBe(403);
+      expect(await change({ customBackend: [] })).toBe(403);
+      expect(await change({ customFrontend: ['http-request allow'] })).toBe(403);
+      expect(calls.start).not.toHaveBeenCalled();
+      // Unverändert mitgeschickt, wie es das Formular tut: es gilt, was beim Schreiben dasteht.
+      expect(await change({ custom: own, tunnel: true })).toBe(200);
+      expect(started().input).not.toHaveProperty('custom');
+    } finally {
+      session.access = 'all';
+      calls.start.mockClear();
+    }
+    expect(await change({ custom: own })).toBe(200);
+    expect(started()).toMatchObject({ input: { custom: own } });
   });
 
   it('antwortet beim Entfernen und bei Gruppen wie bisher', async () => {
