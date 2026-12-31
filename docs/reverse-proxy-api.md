@@ -259,9 +259,9 @@ type Service = {
   lockedDomains: string[];     // die gesperrten Domains
   allowedIps: string[];                     // Adressen und Netze, die hineindürfen, mit lockMode "ip"
   lockUsers: string[];                      // Kennungen der erlaubten Konten, mit lockMode "users"
-  openPaths: string[];                      // ohne Anmeldung offen, mit lockMode "users" und "password"
-  bypassIps: string[];                      // Adressen, die ohne Anmeldung durchkommen, ebenso
-  deniedPaths: string[];                    // immer 403 außer für bypassIps, ebenso
+  openPaths: string[];                      // Ausnahmen von der Sperre: für jeden offen
+  bypassIps: string[];                      // Adressen, die immer durchkommen
+  deniedPaths: string[];                    // immer 403, außer für bypassIps
   lockMode: "ip" | "password" | "users" | null;   // wie sie gesperrt sind; null ohne gesperrte Domain
   // `weight: null` heißt: es steht KEINE weight-Angabe in der Zeile, es gilt
   // HAProxys Vorgabe. Nicht 1 — wer null als 1 zurückschickt, schreibt eine
@@ -335,8 +335,8 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "sticky": false,                    // optional: Sitzungsbindung
   "lockedDomains": [],                // optional
   "allowedIps": [],                   // Pflicht bei gesperrten Domains ohne lockPassword und lockUsers
-  "openPaths": [],                    // optional, nur mit lockPassword oder lockUsers: "/health", "/api/*"
-  "bypassIps": [],                    // optional, ebenso: IPs und Netze ohne Anmeldung
+  "openPaths": [],                    // optional, nur mit lockedDomains: "/health", "/api/*"
+  "bypassIps": [],                    // optional, ebenso: IPs und Netze, die immer durchkommen
   "deniedPaths": [],                  // optional, ebenso: immer 403, außer für bypassIps
   "lockPassword": "…",                // optional: sperrt mit Passwort statt auf Adressen
   "responseHeaders": [{ "name": "X-Frame-Options", "value": "SAMEORIGIN" }],   // optional
@@ -864,10 +864,10 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `allowedIps` | Die IPs und Netze, von denen die Domains aus `lockedDomains` erreichbar sind, alle anderen bekommen 403. Gilt nur für dieses Ziel. **Fehlt das Feld beim Ändern, bleibt die Liste, wie sie ist.** Neben `lockPassword` oder `lockUsers` zählt es nicht. |
 | `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf Adressen. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |
 | `lockUsers` | Beschränkt die Domains aus `lockedDomains` auf Konten von Strix, genannt mit E-Mail-Adresse oder Kennung. Besucher melden sich unter `/.strix/anmelden` derselben Domain an. Zurück kommen die Kennungen (`lockMode: "users"`). Nicht zusammen mit `lockPassword`. Eine leere Liste nimmt diese Art der Sperre weg, ein fehlendes Feld lässt sie stehen, solange auch `passwordLock` fehlt. Unbekannte Konten: `400`. Programme, die sich nicht im Browser anmelden, kommen nur über `openPaths` oder `bypassIps` durch. |
-| `openPaths` | Pfade der gesperrten Domains, die ohne Anmeldung offen sind, für jede Methode und WebSocket: genau (`/health`) oder alles darunter (`/api/*`, nicht `/api` und nicht `/apifoo`). Ein Pfad mit `..`, `//`, `%2e` oder `%2f` bleibt gesperrt. Höchstens 50. |
-| `bypassIps` | IPs und Netze, die ohne Anmeldung durchkommen, auch auf `deniedPaths`. Alle anderen sehen die Anmeldung. |
-| `deniedPaths` | Pfade, die immer 403 liefern, auch nach der Anmeldung. Schreibweise wie `openPaths`, gewinnt gegen sie. `/admin/*` meint auch `/admin`, Groß- und Kleinschreibung zählt nicht. Ist einer gesetzt, bekommen auch Anfragen mit `..` oder kaputter Kodierung 403. Höchstens 50, nicht am Ziel der Oberfläche. |
-| | Für alle drei: nur zusammen mit `lockPassword` oder `lockUsers`, sonst `400`. **Fehlt ein Feld beim Ändern, bleibt die Liste, wie sie ist.** `[]` oder `null` leert sie. |
+| `openPaths` | Pfade der gesperrten Domains, die für jeden offen sind, mit jeder Methode und WebSocket: genau (`/health`) oder alles darunter (`/api/*`, nicht `/api` und nicht `/apifoo`). Ein Pfad mit `..`, `//`, `%2e` oder `%2f` bleibt gesperrt. Höchstens 50. |
+| `bypassIps` | IPs und Netze, die immer durchkommen, ohne Anmeldung und auch auf `deniedPaths`. Mit `lockPassword` oder `lockUsers` sehen alle anderen die Anmeldung. Mit `allowedIps` lohnt sich das Feld nur neben `deniedPaths`. |
+| `deniedPaths` | Pfade, die immer 403 liefern, auch nach der Anmeldung und für `allowedIps`. Schreibweise wie `openPaths`, gewinnt gegen sie. `/admin/*` meint auch `/admin`, Groß- und Kleinschreibung zählt nicht. Ist einer gesetzt, bekommen auch Anfragen mit `..` oder kaputter Kodierung 403. Höchstens 50, nicht am Ziel der Oberfläche. |
+| | Für alle drei: mit jeder Art der Sperre, ohne gesperrte Domain `400`. **Fehlt ein Feld beim Ändern, bleibt die Liste, wie sie ist.** `[]` oder `null` leert sie. |
 | `passwordLock` | Nur beim Ändern von Belang. **Fehlt das Feld, bleibt die Art der Sperre, wie sie ist**: ein Eintrag mit Passwort behält es, einer auf Adressen bleibt dort. `"unchanged"` verlangt ausdrücklich, dass das bestehende Passwort bleibt (`409`, wenn keins da ist). `null` stellt auf Adressen um, dann muss `allowedIps` dabei sein. Ein Hash oder Cookie-Wert wird nie angenommen. |
 | `responseHeaders`, `requestHeaders` | Feste Header an den Besucher bzw. an das Ziel, je `{ name, value }`, höchstens 20 je Richtung. Sie stehen in jedem Backend des Eintrags, auch in denen der Pfad-Regeln. `name`: Buchstaben, Ziffern, Bindestrich, je Richtung nur einmal; Header der Übertragung (`Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade` …) werden abgelehnt. `value`: druckbares ASCII, bis 1024 Zeichen, **wörtlich**: `%[src]` kommt als Text an und wird nicht ausgewertet. Ein Header der Antwort, den die globalen Einstellungen auch setzen, wird von dort überschrieben; einer der Anfrage ersetzt den globalen. Leere Einträge (`name` und `value` leer) fallen weg. |
 | `tunnel` | `true` schreibt `timeout tunnel 1h` in jedes Backend des Eintrags. Ohne das reißen WebSocket, Terminal und Live-Ansicht nach der Zeit aus dem `defaults`-Block ab, üblicherweise nach einer Minute ohne Daten. |

@@ -314,16 +314,16 @@ const serviceFields = {
     .nullable()
     .optional()
     .describe(
-      'Paths of lockedDomains that need no sign-in, for any method and WebSocket: exact ("/health") or everything below ("/api/*", which matches neither /api nor /apifoo). ' +
-        'Only with lockUsers or lockPassword. A path with "..", "//", "%2e" or "%2f" stays locked. [] or null removes them.'
+      'Paths of lockedDomains that are open to everyone, for any method and WebSocket: exact ("/health") or everything below ("/api/*", which matches neither /api nor /apifoo). ' +
+        'Works with every lock type. A path with "..", "//", "%2e" or "%2f" stays locked. [] or null removes them.'
     ),
   bypassIps: z
     .array(z.string())
     .nullable()
     .optional()
     .describe(
-      'IPs or CIDR ranges that reach lockedDomains without signing in; everyone else still gets the login. ' +
-        'Only with lockUsers or lockPassword. Not the same as allowedIps, which is a lock type of its own. [] or null removes them.'
+      'IPs or CIDR ranges that always get through, including to deniedPaths. With lockUsers or lockPassword they skip the login, everyone else still gets it. ' +
+        'With allowedIps only useful together with deniedPaths. Not a replacement for allowedIps, which is a lock type of its own. [] or null removes them.'
     ),
   deniedPaths: z
     .array(z.string())
@@ -331,9 +331,9 @@ const serviceFields = {
     .nullable()
     .optional()
     .describe(
-      'Paths of lockedDomains that always return 403, even after signing in, except for bypassIps. Same notation as openPaths, wins over openPaths. ' +
+      'Paths of lockedDomains that always return 403, even after signing in or from allowedIps, except for bypassIps. Same notation as openPaths, wins over openPaths. ' +
         '"/admin/*" includes /admin itself and any upper/lower case. As soon as one is set, requests with ".." or broken encoding get 403 too. ' +
-        'Only with lockUsers or lockPassword, not on the surface target. [] or null removes them.'
+        'Works with every lock type, not on the surface target. [] or null removes them.'
     ),
   responseHeaders: z
     .array(headerRule)

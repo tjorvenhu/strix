@@ -52,7 +52,6 @@ import {
 } from './user-lock';
 import {
   exceptionRules,
-  hasExceptions,
   NO_EXCEPTIONS,
   readExceptions,
   readExceptionsInput,
@@ -1228,7 +1227,7 @@ export interface HaproxyService {
    * Benutzer gefragt sind. Eigene je Ziel. Sonst leer.
    */
   allowedIps: string[];
-  /** Ausnahmen von Passwort und Benutzern, siehe `lock-exceptions.ts`. Bei jeder anderen Sperre leer. */
+  /** Ausnahmen von der Sperre, siehe `lock-exceptions.ts`. Ohne gesperrte Domain leer. */
   openPaths: string[];
   bypassIps: string[];
   deniedPaths: string[];
@@ -1366,7 +1365,7 @@ export interface CreateServiceInput {
    * der es nicht kennt, soll niemanden aussperren (`replaceService`).
    */
   allowedIps?: string[];
-  /** Ausnahmen von Passwort und Benutzern (`lock-exceptions.ts`). Fehlt ein Feld, bleibt es beim Ändern, wie es ist. */
+  /** Ausnahmen von der Sperre (`lock-exceptions.ts`). Fehlt ein Feld, bleibt es beim Ändern, wie es ist. */
   openPaths?: string[];
   bypassIps?: string[];
   deniedPaths?: string[];
@@ -2361,10 +2360,6 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       !ownRules.some((r) => [aclName, lockAcl].some((acl) => r.text === lockRuleFor(acl, FORMER_ADMIN_ACL)))
         ? allowAclFor(id)
         : FORMER_ADMIN_ACL;
-    // Mit und ohne die Ausnahme für API und MCP: beides schreibt dieses Modul.
-    const apiOpen = [aclName, lockAcl].some((acl) => ownRules.some((r) => r.text === lockRuleFor(acl, allowAcl, true)));
-    const fullLock = lockRuleFor(aclName, allowAcl, apiOpen);
-    const partialLock = lockRuleFor(lockAcl, allowAcl, apiOpen);
     const lockedSubset = acls.get(lockAcl);
 
     /* ── Dasselbe mit Passwort ──
@@ -2374,8 +2369,9 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
      * Deny-Regel. Gelesen wird sie nur vollständig, siehe `readPasswordLock`. */
     const ruleTexts = ownRules.map((r) => r.text);
     const passAclTexts = cookieAcls.get(passAclFor(id)) ?? [];
-    const ipFull = ruleTexts.includes(fullLock);
-    const ipPartial = !ipFull && ruleTexts.includes(partialLock) && lockedSubset !== undefined;
+    const ipFull = readAddressLock(aclName, allowAcl, ruleTexts);
+    const ipPartial = ipFull || !lockedSubset ? null : readAddressLock(lockAcl, allowAcl, ruleTexts);
+    const addressLock = ipFull ?? ipPartial;
     const fullPass =
       ipFull || ipPartial ? null : readPasswordLock(id, aclName, ruleTexts, passAclTexts);
     const partialPass =
@@ -2407,11 +2403,12 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     if ((ipFull || ipPartial) && (allowedIps.length === 0 || !allowedIps.every(isValidSourceAddress))) {
       extras.push(`acl ${allowAcl} src ${allowedIps.join(' ')}`.trim());
     }
-    const passRules = (fullPass ?? partialPass)?.rules ?? [];
-    const exceptions = (fullPass ?? partialPass ?? userLock)?.exceptions ?? NO_EXCEPTIONS;
+    const lock = addressLock ?? fullPass ?? partialPass ?? userLock;
+    const lockRules = lock?.rules ?? [];
+    const exceptions = lock?.exceptions ?? NO_EXCEPTIONS;
     // Etwa eine Liste aus einer Datei: gelesen wird sie, das Formular kennt sie nicht.
     if (validateLockPaths(exceptions) || validateAddressList(exceptions.bypassIps)) {
-      extras.push(...[...passRules, ...(userLock?.rules ?? [])].slice(0, 1));
+      extras.push(...lockRules.slice(0, 1));
     }
 
     let lockedDomains: string[] = [];
@@ -2427,11 +2424,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
         extras.push(`acl ${lockAcl} … ${lockedSubset.join(' ')}`);
       }
     }
-    extras.push(
-      ...ruleTexts.filter(
-        (text) => text !== fullLock && text !== partialLock && !passRules.includes(text) && !userLock?.rules.includes(text)
-      )
-    );
+    // Auch eine zweite Sperre neben der gelesenen: das Formular kennt nur eine.
+    extras.push(...ruleTexts.filter((text) => !lockRules.includes(text)));
     // Eine Cookie-ACL ohne die Regeln dazu ginge beim Speichern verloren, und
     // die Zählung im Backend gehört zur Sperre: ohne sie gäbe es beliebig viele
     // Versuche, und neu geschrieben stünde sie da.
@@ -2441,11 +2435,6 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       extras.push(`Passwortsperre ohne "${LOCK_TABLE_LINE}" im Backend`);
     }
     if (!passwordLock && lockTable) extras.push(LOCK_TABLE_LINE);
-    // Beides gleichzeitig ergäbe zwei Deny-Regeln, von denen das Formular nur
-    // eine kennt.
-    if (ownRules.some((r) => r.text === fullLock) && ownRules.some((r) => r.text === partialLock)) {
-      extras.push(partialLock);
-    }
 
     // Jedes Backend des Dienstes trägt dieselben Zusätze. Eine Pfad-Regel mit
     // anderen ist nicht reproduzierbar: beim Speichern stünde dort, was im
@@ -2546,7 +2535,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       userLock: lockedDomains.length > 0 ? (userLock?.lock ?? null) : null,
       allowedIps: lockedDomains.length > 0 ? allowedIps : [],
       ...(lockedDomains.length > 0 ? exceptions : NO_EXCEPTIONS),
-      ...(lockedDomains.length > 0 && apiOpen ? { apiOpen: true } : {}),
+      ...(lockedDomains.length > 0 && addressLock?.apiOpen ? { apiOpen: true } : {}),
       healthcheck,
       responseHeaders: backend?.responseHeaders ?? [],
       requestHeaders: backend?.requestHeaders ?? [],
@@ -2752,7 +2741,9 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
       );
     } else {
       lines.push(...allowAclLines(input.id, input.allowedIps ?? []).map((line) => `    ${line}`));
-      lines.push(`    ${lockRuleFor(target, allowAclFor(input.id), input.apiOpen === true)}`);
+      lines.push(
+        ...addressLockRules(target, allowAclFor(input.id), input.apiOpen === true, exceptionsOf(input)).map((line) => `    ${line}`)
+      );
     }
   }
 
@@ -3071,6 +3062,32 @@ export function lockRuleFor(aclName: string, allowAcl: string, apiOpen = false):
   return `http-request deny deny_status 403 if ${aclName} !${allowAcl}${apiOpen ? ` ${API_EXEMPT}` : ''}`;
 }
 
+/** Gesetzt heißt: eine Ausnahme lässt diese Anfrage von jeder Adresse durch. */
+const ADDRESS_EXEMPT = 'txn.strix_ip_ok';
+
+/** Die Sperre auf Adressen samt ihren Ausnahmen. Ein gesperrter Pfad gilt auch für die erlaubten Adressen. */
+function addressLockRules(target: string, allowAcl: string, apiOpen: boolean, exceptions: LockExceptions): string[] {
+  const exempt = exceptions.openPaths.length > 0 || exceptions.bypassIps.length > 0;
+  return [
+    ...exceptionRules(target, ADDRESS_EXEMPT, exceptions),
+    `${lockRuleFor(target, allowAcl, apiOpen)}${exempt ? ` !{ var(${ADDRESS_EXEMPT}) -m bool }` : ''}`,
+  ];
+}
+
+/** Wie die anderen Sperren zählt sie nur vollständig, mit und ohne die Ausnahme für API und MCP. */
+function readAddressLock(
+  target: string,
+  allowAcl: string,
+  ruleTexts: readonly string[]
+): { apiOpen: boolean; exceptions: LockExceptions; rules: string[] } | null {
+  const exceptions = readExceptions(target, ADDRESS_EXEMPT, ruleTexts);
+  for (const apiOpen of [false, true]) {
+    const rules = addressLockRules(target, allowAcl, apiOpen, exceptions);
+    if (rules.every((rule) => ruleTexts.includes(rule))) return { apiOpen, exceptions, rules };
+  }
+  return null;
+}
+
 /**
  * Die ACL für eine TEILWEISE Sperre: nur einzelne Domains eines Eintrags.
  *
@@ -3374,9 +3391,9 @@ function exceptionsOf(input: CreateServiceInput): LockExceptions {
   return { openPaths: input.openPaths ?? [], bypassIps: input.bypassIps ?? [], deniedPaths: input.deniedPaths ?? [] };
 }
 
-/** Ausnahmen gibt es nur, wo sich jemand anmeldet. Still weggelassen stünde ein gesperrter Pfad offen. */
-export const EXCEPTIONS_WITHOUT_LOGIN = msg(
-  'Offene Pfade, Adressen ohne Anmeldung und gesperrte Pfade gibt es nur an Domains, die mit Passwort oder für Benutzer gesperrt sind.'
+/** Ausnahmen gibt es nur von einer Sperre. Still weggelassen stünde ein gesperrter Pfad offen. */
+export const EXCEPTIONS_WITHOUT_LOCK = msg(
+  'Offene Pfade, gesperrte Pfade und Adressen mit Ausnahme gibt es nur an gesperrten Domains.'
 );
 
 /**
@@ -4611,9 +4628,6 @@ export function addService(text: string, input: CreateServiceInput): string {
   if (input.lockedDomains.length > 0 && password === null && users === null && !input.allowedIps?.length) {
     throw new HaproxyConfigError(NO_ALLOWED_IPS);
   }
-  if (input.lockedDomains.length > 0 && password === null && users === null && hasExceptions(input)) {
-    throw new HaproxyConfigError(EXCEPTIONS_WITHOUT_LOGIN);
-  }
 
   // Ob es die Gruppe gibt, weiß nur die Konfiguration. Ein unvollständiger
   // Bereich (nur einer der beiden Marker) ist kein Ziel: der Dienst-Block landete
@@ -4819,8 +4833,8 @@ export function replaceService(
   // Ein Schlüssel für die ganze Datei: mit einem neuen wären alle anderen Websites abgemeldet.
   const key = accessKeyOf(text);
   if (key && next.userLock && next.userLock !== INHERIT_USERS) next = { ...next, userLock: { ...next.userLock, key } };
-  // Dasselbe für die Ausnahmen, solange sich an der Sperre jemand anmeldet.
-  if (existing && (next.passwordLock || next.userLock)) {
+  // Dasselbe für die Ausnahmen, auch wenn die Art der Sperre wechselt.
+  if (existing && next.lockedDomains.length > 0) {
     const { openPaths, bypassIps, deniedPaths } = existing;
     next = {
       ...next,

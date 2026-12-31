@@ -189,6 +189,14 @@ describe('refuseSurfaceLockout', () => {
   });
 });
 
+describe('Ausnahmen am Ziel der Oberfläche', () => {
+  it('eine Adresse mit vollem Zugriff sperrt sich nicht aus', () => {
+    const next = { lockedDomains: ['strix.example.org'], passwordLock: null, allowedIps: ['203.0.113.0/24'] };
+    expect(refuseSurfaceLockout(target(), 'strix', next, '8.8.8.8')).not.toBeNull();
+    expect(refuseSurfaceLockout(target(), 'strix', { ...next, bypassIps: ['8.8.8.8'] }, '8.8.8.8')).toBeNull();
+  });
+});
+
 describe('Gesperrte Pfade am Ziel der Oberfläche', () => {
   const next = { lockedDomains: ['strix.example.org'], passwordLock: 'unchanged' as const, deniedPaths: ['/api/*'] };
 

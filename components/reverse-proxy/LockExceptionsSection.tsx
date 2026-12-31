@@ -6,12 +6,15 @@ import { useT } from '@/lib/i18n/react';
 import type { LockExceptions } from '@/lib/haproxy/lock-exceptions';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 
-/** Wer und was an der Anmeldung eines gesperrten Ziels vorbeikommt, und was auch dahinter zu bleibt. */
+/** Wer und was an der Sperre eines Ziels vorbeikommt, und was auch dahinter zu bleibt. */
 export default function LockExceptionsSection({
+  signIn,
   value,
   onChange,
   deniable,
 }: {
+  /** Ob sich Besucher anmelden (Benutzer, Passwort). Sonst entscheidet ihre Adresse. */
+  signIn: boolean;
   value: LockExceptions;
   onChange: (next: LockExceptions) => void;
   /** Am Ziel der Oberfläche lassen sich keine einzelnen Pfade sperren (`refuseSurfaceLockout`). */
@@ -26,10 +29,12 @@ export default function LockExceptionsSection({
         </span>
         <div>
           <div className="form-section-title">
-            {t('Ausnahmen von der Anmeldung')}
+            {t('Ausnahmen von der Sperre')}
             <InfoHint
               text={t(
-                'Zuerst zählt die Adresse, dann die gesperrten Pfade, dann die offenen. Wer danach übrig bleibt, meldet sich an.'
+                signIn
+                  ? 'Zuerst zählt die Adresse, dann die gesperrten Pfade, dann die offenen. Wer danach übrig bleibt, meldet sich an.'
+                  : 'Zuerst zählen die Adressen mit vollem Zugriff, dann die gesperrten Pfade, dann die offenen. Für alles andere gilt die Liste unter Zugriff.'
               )}
             />
           </div>
@@ -58,16 +63,20 @@ export default function LockExceptionsSection({
 
       <div className="form-group">
         <div className="form-label-row">
-          <span className="form-label">{t('Adressen ohne Anmeldung')}</span>
+          <span className="form-label">{t(signIn ? 'Adressen ohne Anmeldung' : 'Adressen mit vollem Zugriff')}</span>
           <InfoHint
-            text={t('Von diesen IPs und Netzen kommt jeder ohne Anmeldung durch, auch auf gesperrte Pfade. Alle anderen melden sich an.')}
+            text={t(
+              signIn
+                ? 'Von diesen IPs und Netzen kommt jeder ohne Anmeldung durch, auch auf gesperrte Pfade. Alle anderen melden sich an.'
+                : 'Diese IPs und Netze kommen überall durch, auch auf gesperrte Pfade. Für den normalen Zugriff genügt die Liste unter Zugriff.'
+            )}
           />
         </div>
         <EntryList
           values={value.bypassIps}
           onChange={(bypassIps) => onChange({ ...value, bypassIps })}
           placeholder="10.0.0.0/8"
-          label={(index) => t('Adresse ohne Anmeldung {index}', { index })}
+          label={(index) => t(signIn ? 'Adresse ohne Anmeldung {index}' : 'Adresse mit vollem Zugriff {index}', { index })}
           add={t('Adresse hinzufügen')}
           keepOne={false}
         />
@@ -79,7 +88,9 @@ export default function LockExceptionsSection({
             <span className="form-label">{t('Gesperrte Pfade')}</span>
             <InfoHint
               text={t(
-                'Diese Pfade bekommen immer 403, auch nach der Anmeldung. Nur die Adressen ohne Anmeldung kommen durch. /admin/* meint auch /admin selbst, Groß- und Kleinschreibung zählt nicht.'
+                signIn
+                  ? 'Diese Pfade bekommen immer 403, auch nach der Anmeldung. Nur die Adressen ohne Anmeldung kommen durch. /admin/* meint auch /admin selbst, Groß- und Kleinschreibung zählt nicht.'
+                  : 'Diese Pfade bekommen immer 403, auch von einer erlaubten Adresse. Nur die Adressen mit vollem Zugriff kommen durch. /admin/* meint auch /admin selbst, Groß- und Kleinschreibung zählt nicht.'
               )}
             />
           </div>

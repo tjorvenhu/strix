@@ -8,7 +8,7 @@
  * Braucht Docker. `tests/haproxy/user-lock.test.ts` hält fest, was geschrieben und
  * zurückgelesen wird. Ob `hmac` und `strcmp` in HAProxy dasselbe rechnen wie Node, und wohin
  * eine Anfrage ohne Cookie geht, zeigt nur HAProxy. Dasselbe gilt für die Ausnahmen
- * (`lock-exceptions.ts`): welche Pfade und Adressen vorbeikommen, an beiden Sperren mit Anmeldung.
+ * (`lock-exceptions.ts`): welche Pfade und Adressen vorbeikommen, an allen drei Sperren.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -154,6 +154,12 @@ async function verify(version: string) {
   text = addService(text, service('ws2', { ...password, ...websocket }));
   text = addService(text, service('netz', { ...PATH_EXCEPTIONS, ...everyone }));
   text = addService(text, service('netz2', { ...password, ...PATH_EXCEPTIONS, ...everyone }));
+  // Die Sperre auf Adressen: einmal von außen, einmal von einer erlaubten Adresse, einmal mit vollem Zugriff.
+  const addresses = { userLock: null, allowedIps: ['192.0.2.0/24'], ...PATH_EXCEPTIONS };
+  text = addService(text, service('ip', addresses));
+  text = addService(text, service('ip2', { ...addresses, allowedIps: everyone.bypassIps }));
+  text = addService(text, service('ip3', { ...addresses, ...everyone }));
+  text = addService(text, service('ip4', { ...addresses, servers: websocket.servers }));
   text = addService(text, service('fremd', { bypassIps: ['192.0.2.0/24', '2001:db8::/32'] }));
   text = addService(text, service('lang', {
     openPaths: Array.from({ length: 50 }, (_, i) => `/offen/abschnitt/${i}/*`),
@@ -237,6 +243,20 @@ async function verify(version: string) {
       const [open, locked] = [await upgrade(host, '/api/live'), await upgrade(host, '/live')];
       check(`${host}: ein offener Pfad gilt auch für WebSocket, ein anderer nicht`, open === 'hallo' && (locked === '302' || locked === '401'), `${open}, ${locked}`);
     }
+    for (const method of ['GET', 'POST']) {
+      const wrong: string[] = [];
+      for (const { path, expected } of PATH_CASES) {
+        const [outside, inside] = [outcome(await get('ip.test', path, '', method)), outcome(await get('ip2.test', path, '', method))];
+        // Von außen ist zu, was nicht offen ist. Von innen ist offen, was nicht gesperrt ist.
+        if (outside !== (expected === 'open' ? 'open' : 'denied')) wrong.push(`${path} ist von außen ${outside}`);
+        if (inside !== (expected === 'denied' ? 'denied' : 'open')) wrong.push(`${path} ist von innen ${inside}`);
+      }
+      check(`Adressen, ${method}: ${PATH_CASES.length} Pfade von außen und von innen`, wrong.length === 0, wrong.join(', '));
+    }
+    const full = await Promise.all(['/', '/admin/x', '/api/../admin'].map((path) => get('ip3.test', path)));
+    check('Adressen: mit vollem Zugriff überall hin', full.every((reply) => reply.body === 'drin'));
+    const [openSocket, lockedSocket] = [await upgrade('ip4.test', '/api/live'), await upgrade('ip4.test', '/live')];
+    check('Adressen: ein offener Pfad gilt auch für WebSocket, ein anderer nicht', openSocket === 'hallo' && lockedSocket === '403', `${openSocket}, ${lockedSocket}`);
     const signedIn = cookie('ada.aaaaaaaaaa', 'pfade');
     check('angemeldet kommt man auf jeden übrigen Pfad', (await get('pfade.test', '/apifoo', signedIn)).body === 'drin');
     check('auf einen gesperrten auch dann nicht', outcome(await get('pfade.test', '/admin/x', signedIn)) === 'denied');

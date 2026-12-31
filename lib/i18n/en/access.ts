@@ -29,7 +29,15 @@ export const access: Dictionary = {
   'Adressen ohne Prüfung': 'Addresses without checks',
   'Einzelne IPs oder Netze wie 10.0.0.0/8.': 'Single IPs or networks like 10.0.0.0/8.',
   'Adresse {index}': 'Address {index}',
-  'Ausnahmen von der Anmeldung': 'Exceptions from signing in',
+  'Ausnahmen von der Sperre': 'Exceptions from the lock',
+  'Zuerst zählen die Adressen mit vollem Zugriff, dann die gesperrten Pfade, dann die offenen. Für alles andere gilt die Liste unter Zugriff.':
+    'The addresses with full access count first, then the blocked paths, then the open ones. The list under Access applies to everything else.',
+  'Adressen mit vollem Zugriff': 'Addresses with full access',
+  'Diese IPs und Netze kommen überall durch, auch auf gesperrte Pfade. Für den normalen Zugriff genügt die Liste unter Zugriff.':
+    'These IPs and networks get through everywhere, including to blocked paths. For normal access, the list under Access is enough.',
+  'Adresse mit vollem Zugriff {index}': 'Address with full access {index}',
+  'Diese Pfade bekommen immer 403, auch von einer erlaubten Adresse. Nur die Adressen mit vollem Zugriff kommen durch. /admin/* meint auch /admin selbst, Groß- und Kleinschreibung zählt nicht.':
+    'These paths always get 403, even from an allowed address. Only the addresses with full access get through. /admin/* also means /admin itself, upper and lower case do not matter.',
   'Zuerst zählt die Adresse, dann die gesperrten Pfade, dann die offenen. Wer danach übrig bleibt, meldet sich an.':
     'The address counts first, then the blocked paths, then the open ones. Everyone else signs in.',
   'Für Apps, Webhooks und Ihr eigenes Netz.': 'For apps, webhooks and your own network.',
@@ -52,8 +60,8 @@ export const access: Dictionary = {
   'Der Pfad {path} gehört der Anmeldung von Strix.': 'The path {path} belongs to the Strix sign-in.',
   'Zu viele Pfade: höchstens {max} je Liste.': 'Too many paths: at most {max} per list.',
   'Der Pfad {path} ist zugleich offen und gesperrt.': 'The path {path} is both open and blocked.',
-  'Offene Pfade, Adressen ohne Anmeldung und gesperrte Pfade gibt es nur an Domains, die mit Passwort oder für Benutzer gesperrt sind.':
-    'Open paths, addresses without sign-in and blocked paths only exist on domains locked with a password or to users.',
+  'Offene Pfade, gesperrte Pfade und Adressen mit Ausnahme gibt es nur an gesperrten Domains.':
+    'Open paths, blocked paths and addresses with an exception only exist on locked domains.',
   'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Einzelne Pfade lassen sich hier nicht sperren.':
     'The Strix interface is reached through this target ({url}). Single paths cannot be blocked here.',
   '„{id}“ auf Benutzer beschränken': 'Restrict “{id}” to users',

@@ -2129,20 +2129,23 @@ Website.
 Fassung) und `tests/haproxy/user-lock.test.ts`. Wer die Regeln oder das Siegel ändert, lässt
 beides laufen: rechnen Strix und HAProxy verschieden, kommt niemand mehr hinein.
 
-### Ausnahmen von der Anmeldung: `lib/haproxy/lock-exceptions.ts`
+### Ausnahmen von der Sperre: `lib/haproxy/lock-exceptions.ts`
 
-Drei Listen je Ziel, für die Sperre auf Benutzer und die Passwortsperre dieselben:
-`bypassIps` (Adressen ohne Anmeldung), `deniedPaths` (immer 403) und `openPaths` (ohne
-Anmeldung). Geprüft wird in dieser Reihenfolge, danach kommt die Anmeldung.
+Drei Listen je Ziel, für alle drei Arten der Sperre dieselben: `bypassIps` (kommt immer durch),
+`deniedPaths` (immer 403) und `openPaths` (für jeden offen). Geprüft wird in dieser Reihenfolge,
+danach entscheidet die Sperre.
 
 - **`bypassIps` ist nicht `allowedIps`.** `allowedIps` ist eine eigene Art der Sperre: wer nicht
-  darin steht, bekommt 403. Hier sieht er die Anmeldung.
+  darin steht, bekommt 403. Bei Benutzern und Passwort sieht er statt dessen die Anmeldung.
+- **Bei der Sperre auf Adressen gelten gesperrte Pfade auch für `allowedIps`**, sonst täten sie
+  dort nichts. Wer trotzdem hinein soll (das eine Gerät, von dem verwaltet wird), steht in
+  `bypassIps`. Die Oberfläche nennt die Liste dort „Adressen mit vollem Zugriff".
 - **Ein Pfad ist genau (`/health`) oder ein Anfang bis zum Schrägstrich (`/api/*`).** Ein Anfang
   ohne Schrägstrich ließe `/apifoo` durch und wird abgelehnt, ebenso `/*` und alles unter
   `/.strix/`.
 - **Im Zweifel zu, in beide Richtungen.** HAProxy vergleicht den Pfad, wie er ankommt, die
   Anwendung löst `..`, `%2e` und `//` oft selbst auf. Ein offener Anfang gilt deshalb nur, wenn es
-  am Pfad nichts aufzulösen gibt. Der Preis: `/api/a%2Fb` braucht die Anmeldung. Ein gesperrter
+  am Pfad nichts aufzulösen gibt. Der Preis: `/api/a%2Fb` bleibt gesperrt. Ein gesperrter
   Pfad gilt dagegen auch kodiert, doppelt kodiert, mit `//`, mit `;parameter` und in jeder Groß- und
   Kleinschreibung (Express und IIS unterscheiden sie nicht), und `/admin/*` meint auch `/admin`.
 - **Sobald ein Pfad gesperrt ist, bekommen `..`, Rückstrich, Steuerzeichen und kaputte Kodierung auf
@@ -2150,15 +2153,15 @@ Anmeldung). Geprüft wird in dieser Reihenfolge, danach kommt die Anmeldung.
 - **Kaputte Kodierung und Nullbyte prüft eine eigene Regel vor den anderen.** An `%zz` scheitert
   `url_dec`, und bei `%00` endet für den Mustervergleich der Text: in beiden Fällen träfe die Regel
   darunter nicht, und der gesperrte Pfad wäre offen.
-- **Durchgelassen heißt eine Variable** (`txn.strix_user_ok`, `txn.strix_lock_ok`), keine ACL: so
-  gibt es keinen neuen Namen, der beim Entfernen mitgehen müsste. Ohne Ausnahme steht keine Zeile
+- **Durchgelassen heißt eine Variable** (`txn.strix_user_ok`, `txn.strix_lock_ok`,
+  `txn.strix_ip_ok`), keine ACL: so gibt es keinen neuen Namen, der beim Entfernen mitgehen müsste. Ohne Ausnahme steht keine Zeile
   mehr da als früher, bestehende Dateien lesen sich unverändert.
 - **Gelesen wird aus den Regeln selbst**, und nur vollständig, wie die Sperren.
-- **Fehlt ein Feld beim Ändern, bleibt die Liste** (`replaceService`), auch beim Wechsel zwischen
-  Passwort und Benutzern. An einem Ziel ohne Anmeldung ist eine Ausnahme ein Fehler: still
-  weggelassen stünde ein gesperrter Pfad offen.
+- **Fehlt ein Feld beim Ändern, bleibt die Liste** (`replaceService`), auch wenn die Art der
+  Sperre wechselt. An einem Ziel ohne Sperre ist eine Ausnahme ein Fehler: still weggelassen stünde
+  ein gesperrter Pfad offen.
 - **Am Ziel der Oberfläche gibt es keine gesperrten Pfade** (`refuseSurfaceLockout`): sie gelten auch
-  für Angemeldete und träfen leicht eine Route, die Strix selbst braucht.
+  für Angemeldete und erlaubte Adressen und träfen leicht eine Route, die Strix selbst braucht.
 - **Die Bot-Prüfung ist davon unabhängig.** Steht sie am Ziel, trifft sie auch offene Pfade. Ihre
   Ausnahmen stehen unter „Schutzregeln".
 

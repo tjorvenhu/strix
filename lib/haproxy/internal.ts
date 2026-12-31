@@ -176,7 +176,7 @@ export interface ServiceView {
   lockUsers: string[];
   /** Die Adressen und Netze, die hineindürfen, mit `lockMode: 'ip'`. */
   allowedIps: string[];
-  /** Ausnahmen, mit `lockMode: 'users'` und `'password'`. Geprüft in der Reihenfolge `bypassIps`, `deniedPaths`, `openPaths`. */
+  /** Ausnahmen von der Sperre. Geprüft in der Reihenfolge `bypassIps`, `deniedPaths`, `openPaths`. */
   openPaths: string[];
   bypassIps: string[];
   deniedPaths: string[];

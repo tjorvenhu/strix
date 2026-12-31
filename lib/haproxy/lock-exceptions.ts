@@ -1,11 +1,11 @@
 /**
- * Ausnahmen von den zwei Sperren mit Anmeldung (`user-lock.ts` und die Passwortsperre in `config.ts`).
+ * Ausnahmen von den drei Sperren: auf Benutzer (`user-lock.ts`), mit Passwort und auf Adressen (`config.ts`).
  *
- * Reihenfolge: `bypassIps` → `deniedPaths` → `openPaths` → Anmeldung.
+ * Reihenfolge: `bypassIps` → `deniedPaths` → `openPaths` → die Sperre selbst.
  *
- * - `bypassIps`: von dort kommt jeder ohne Anmeldung durch, auch auf gesperrte Pfade.
- * - `deniedPaths`: immer 403, auch nach der Anmeldung.
- * - `openPaths`: ohne Anmeldung erreichbar, mit jeder Methode und als WebSocket.
+ * - `bypassIps`: von dort kommt jeder durch, ohne Anmeldung und auch auf gesperrte Pfade.
+ * - `deniedPaths`: immer 403, auch nach der Anmeldung und von einer erlaubten Adresse.
+ * - `openPaths`: für jeden offen, mit jeder Methode und als WebSocket.
  *
  * ── Zwei Richtungen, zweimal im Zweifel zu ──
  *

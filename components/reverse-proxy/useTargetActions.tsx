@@ -302,7 +302,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
           lockPassword: choice?.mode === 'password' ? choice.password : '',
           lockUsers: choice?.mode === 'users' ? choice.users : [],
           ...(choice?.mode === 'ip' ? { allowedIps: choice.addresses } : {}),
-          // Ausnahmen gehören zu einer Anmeldung und gehen mit ihr.
+          // Ausnahmen gehören zur Sperre: mit ihr gehen sie, und eine neue beginnt ohne.
           ...NO_EXCEPTIONS,
         }),
       });

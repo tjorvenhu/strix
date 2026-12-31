@@ -118,8 +118,8 @@ export default function SurfaceAccessCard() {
           ...toCreateInput(service),
           lockedDomains,
           ...(value.restricted ? { allowedIps: addresses } : {}),
-          // Ohne Anmeldung an diesem Ziel gibt es davon keine Ausnahmen.
-          ...(value.restricted || lockedDomains.length === 0 ? NO_EXCEPTIONS : {}),
+          // Ohne Sperre gibt es davon keine Ausnahmen.
+          ...(lockedDomains.length === 0 ? NO_EXCEPTIONS : {}),
         }),
       });
       const data = await res.json();

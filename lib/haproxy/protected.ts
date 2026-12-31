@@ -179,7 +179,7 @@ export function withOpenApi(input: CreateServiceInput, surface: SurfaceTarget | 
 export function refuseSurfaceLockout(
   surface: SurfaceTarget | null,
   id: string,
-  next: Pick<CreateServiceInput, 'lockedDomains' | 'passwordLock' | 'userLock' | 'allowedIps' | 'deniedPaths'>,
+  next: Pick<CreateServiceInput, 'lockedDomains' | 'passwordLock' | 'userLock' | 'allowedIps' | 'bypassIps' | 'deniedPaths'>,
   clientIp: string | null | undefined
 ): Message | null {
   if (!surface || surface.serviceId !== id) return null;
@@ -192,7 +192,7 @@ export function refuseSurfaceLockout(
   if (!clientIp || !isPublicAddress(clientIp)) return null;
   if (!surfaceLocked(surface, next.lockedDomains) || next.passwordLock || next.userLock) return null;
   // Ohne Liste bleibt die bisherige stehen, und durch die kam der Aufrufer gerade.
-  if (!next.allowedIps || next.allowedIps.some((network) => addressInNetwork(clientIp, network))) return null;
+  if (!next.allowedIps || [...next.allowedIps, ...(next.bypassIps ?? [])].some((network) => addressInNetwork(clientIp, network))) return null;
   return msg('Ihre eigene Adresse {ip} steht nicht in der Liste. Die Oberfläche wäre danach für Sie nicht mehr aufrufbar.', {
     ip: clientIp,
   });

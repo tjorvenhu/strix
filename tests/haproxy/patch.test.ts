@@ -143,19 +143,19 @@ describe('PATCH eines Ziels', () => {
     it('bleibt mit Adressen, was sie ist, und wechselt nur auf Ansage', () => {
       const ips = addService(FRAME, { ...FULL, ...NO_EXCEPTIONS, passwordLock: null, allowedIps: ['192.0.2.0/24'] });
       expect(patch({ tunnel: false }, ips)).toMatchObject({ allowedIps: ['192.0.2.0/24'], passwordLock: null });
-      expect(patch({ allowedIps: ['198.51.100.7'] })).toMatchObject({ allowedIps: ['198.51.100.7'], ...NO_EXCEPTIONS });
+      expect(patch({ allowedIps: ['198.51.100.7'] })).toMatchObject({ allowedIps: ['198.51.100.7'], passwordLock: null });
       expect(mergeServicePatch(read(CONFIG), {})).not.toHaveProperty('passwordLock');
       expect(readServiceRequest(mergeServicePatch(read(CONFIG), {})).passwordLock).toBe(INHERIT_LOCK);
     });
   });
 
-  it('nimmt Ausnahmen beim Wechsel zu Benutzern mit und lehnt sie ohne Anmeldung ab', () => {
+  it('nimmt Ausnahmen beim Wechsel der Sperre mit und lehnt sie ohne Sperre ab', () => {
     const { openPaths, bypassIps, deniedPaths } = FULL;
     expect(patch({ lockUsers: ['ada'] })).toMatchObject({ passwordLock: null, userLock: { users: ['ada'] }, openPaths, bypassIps, deniedPaths });
     expect(() => patch({ lockedDomains: [], deniedPaths: ['/admin/*'] })).toThrow(/gesperrte Pfade/);
-    expect(() => patch({ allowedIps: ['198.51.100.7'], openPaths: ['/health'] })).toThrow(/Offene Pfade/);
+    expect(patch({ allowedIps: ['198.51.100.7'] })).toMatchObject({ allowedIps: ['198.51.100.7'], openPaths, bypassIps, deniedPaths });
     const ips = addService(FRAME, { ...FULL, ...NO_EXCEPTIONS, passwordLock: null, allowedIps: ['192.0.2.0/24'] });
-    expect(() => patch({ openPaths: ['/health'] }, ips)).toThrow(/Offene Pfade/);
+    expect(patch({ openPaths: ['/health'] }, ips)).toMatchObject({ openPaths: ['/health'], allowedIps: ['192.0.2.0/24'] });
   });
 
   describe('Wechsel der Art', () => {

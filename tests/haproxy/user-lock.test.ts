@@ -187,7 +187,6 @@ describe('Ausnahmen', () => {
     expect(invalid({ openPaths: ['/a'], deniedPaths: ['/a'] })).not.toBeNull();
     expect(invalid({ bypassIps: ['10.0.0.256'] })).not.toBeNull();
     expect(invalid({ openPaths: ['/', '/.well-known/x', '/a.b/c+d/*'], deniedPaths: ['/b'] })).toBeNull();
-    expect(() => addService(CONFIG, { ...SERVICE, userLock: null, allowedIps: ['10.0.0.1'], openPaths: ['/a'] })).toThrow();
   });
 });
 

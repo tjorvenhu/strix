@@ -395,3 +395,43 @@ describe('Eine fremde Regel, die das Ziel nur ausnimmt', () => {
     expect(service.removable).toBe(true);
   });
 });
+
+describe('Ausnahmen von der Sperre auf Adressen', () => {
+  const EXCEPTIONS = { openPaths: ['/health', '/api/*'], bypassIps: ['198.51.100.9'], deniedPaths: ['/admin/*'] };
+  const exempt = '!{ var(txn.strix_ip_ok) -m bool }';
+  const text = addService(CONFIG, { ...LOCKED, ...EXCEPTIONS });
+
+  it('liest zurück, was geschrieben wurde, auch an einzelnen Domains, und geht spurlos weg', () => {
+    expect(find(text, 'panel')).toMatchObject({ ...EXCEPTIONS, allowedIps: IPS, extras: [], editable: true });
+    expect(text).toContain(`${RULE} ${exempt}`);
+    expect(removeService(text, 'panel')).toBe(CONFIG);
+    const domains = [...LOCKED.domains, 'offen.example.org'];
+    expect(find(addService(CONFIG, { ...LOCKED, ...EXCEPTIONS, domains }), 'panel')).toMatchObject({ ...EXCEPTIONS, lockedDomains: LOCKED.lockedDomains, editable: true });
+  });
+
+  it('verträgt sich mit der Ausnahme für API und MCP', () => {
+    const { deniedPaths: _denied, ...open } = EXCEPTIONS;
+    expect(find(addService(CONFIG, { ...LOCKED, ...open, apiOpen: true }), 'panel')).toMatchObject({ ...open, apiOpen: true, allowedIps: IPS, editable: true });
+  });
+
+  it('sperrt Pfade auch für die erlaubten Adressen und lässt die Regel der Sperre dabei, wie sie ist', () => {
+    const denied = addService(CONFIG, { ...LOCKED, deniedPaths: ['/admin/*'] });
+    expect(denied.split('\n').map((line) => line.trim())).toContain(RULE);
+    expect(denied.split('\n').filter((line) => line.includes('deny_status 403') && !line.includes('!allow_panel'))).toHaveLength(3);
+    expect(find(denied, 'panel')).toMatchObject({ deniedPaths: ['/admin/*'], allowedIps: IPS, editable: true });
+  });
+
+  it('ist nur noch lesbar, wenn eine Zeile fehlt', () => {
+    for (const line of text.split('\n').filter((entry) => /deny_status 403|txn\.strix_ip_ok/.test(entry))) {
+      const without = find(text.replace(`${line}\n`, ''), 'panel');
+      // Eine ganze Ausnahme zu entfernen ist erlaubt, eine halbe Sperre nicht.
+      expect(without.editable && line.includes('deny_status 403'), line).toBe(false);
+    }
+    expect(find(text.replace(` ${exempt}\n`, '\n'), 'panel').editable).toBe(false);
+  });
+
+  it('behält, was ein Aufrufer nicht nennt', () => {
+    expect(find(replaceService(text, 'panel', LOCKED), 'panel')).toMatchObject(EXCEPTIONS);
+    expect(find(replaceService(text, 'panel', { ...LOCKED, bypassIps: [] }), 'panel')).toMatchObject({ ...EXCEPTIONS, bypassIps: [] });
+  });
+});

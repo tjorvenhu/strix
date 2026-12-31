@@ -406,7 +406,7 @@ export default function ServiceFormModal({
   const [allowedIps, setAllowedIps] = useState<string[]>(
     source?.allowedIps.length ? source.allowedIps : clientIp ? [clientIp] : []
   );
-  /** Wer und was an der Anmeldung vorbeikommt. Bleibt beim Wechsel zwischen Benutzern und Passwort stehen. */
+  /** Wer und was an der Sperre vorbeikommt. Bleibt beim Wechsel ihrer Art stehen. */
   const [exceptions, setExceptions] = useState<LockExceptions>({
     openPaths: source?.openPaths ?? [],
     bypassIps: source?.bypassIps ?? [],
@@ -561,7 +561,7 @@ export default function ServiceFormModal({
     passwordLock: lockingByPassword ? KEEP_PASSWORD : null,
     userLock: lockingByUsers ? { users: lockUsers, key: '' } : null,
     ...(lockingByIp ? { allowedIps: allowedIps.map((ip) => ip.trim()).filter(Boolean) } : {}),
-    ...(lockingByUsers || lockingByPassword ? readExceptionsInput({ ...exceptions }) : NO_EXCEPTIONS),
+    ...(effectiveLocked.length > 0 ? readExceptionsInput({ ...exceptions }) : NO_EXCEPTIONS),
     // Eine Weiterleitung hat kein Backend, in dem die Zeilen stünden, und ihr
     // Formular zeigt sie nicht.
     responseHeaders: redirecting ? [] : sentHeaders('response'),
@@ -1919,8 +1919,9 @@ export default function ServiceFormModal({
               )}
               </>)}
               {tab === 'schutz' && (<>
-              {(access === 'users' || access === 'password') && (
+              {access !== 'open' && (
                 <LockExceptionsSection
+                  signIn={access !== 'ip'}
                   value={exceptions}
                   onChange={setExceptions}
                   deniable={surface === null || exceptions.deniedPaths.length > 0}
