@@ -650,8 +650,6 @@ export const proxyServer: Dictionary = {
   "Das Zertifikat für {domain} wird noch gebraucht: {list}. Es bleibt stehen, solange ein Ziel darunter liegt.": "The certificate for {domain} is still needed: {list}. It stays as long as a target lies beneath it.",
   // Fehlerseiten: Art der Seiten, eigene HTML-Datei (app/(app)/reverse-proxy/fehlerseiten, lib/haproxy/page-design.ts, design-pages.ts)
   'Standard': 'Standard',
-  'Die Fehlerseite von Strix, hell oder dunkel nach dem Gerät des Besuchers.':
-    "Strix's error page, light or dark depending on the visitor's device.",
   'Selbst gestalten': 'Custom design',
   'Die Seite von Strix mit eigenen Farben, Logo und Texten.': "Strix's page with your own colors, logo and texts.",
   'Eigene HTML-Datei': 'Own HTML file',
@@ -680,9 +678,6 @@ export const proxyServer: Dictionary = {
   'Die Eingabe ist zu groß. Jede Seite darf samt Logo oder eigenem HTML höchstens {max} Bytes haben.':
     'The input is too large. Each page, including the logo or your own HTML, may have at most {max} bytes.',
   'Die Art der Fehlerseiten ist unbekannt.': 'The type of error pages is unknown.',
-  'Farbschema des Besuchers': "Visitor's color scheme",
-  'Hell': 'Light',
-  'Dunkel': 'Dark',
   'Die Gruppe {scope} gehört der Oberfläche von Strix. Weitere Ziele und Weiterleitungen kommen in eine andere Gruppe.':
     'The group {scope} belongs to the Strix web interface. Put other targets and forwards into another group.',
   // HTTPS zum Ziel
@@ -856,4 +851,5 @@ export const proxyServer: Dictionary = {
   'In der Konfiguration fehlt der Abschnitt {section}.': 'The section {section} is missing in the configuration.',
   "Schreibt die Domain jeder Anfrage ins Log. Ohne die Zeile steht dort bei HTTP/1.1 nur der Pfad.": "Writes the domain of every request to the log. Without the line, HTTP/1.1 requests only show the path there.",
   "Domain im Log": "Domain in the log",
+  "Die Fehlerseite von Strix, so wie sie ist.": "The error page of Strix, as it is.",
 };

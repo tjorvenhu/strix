@@ -17,7 +17,6 @@ import { contrastRatio } from '@/lib/branding/color';
  */
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
-const bytes = (text: string) => new TextEncoder().encode(text).length;
 
 const svg = (markup: string) => bytesToBase64(new TextEncoder().encode(markup));
 
@@ -30,10 +29,9 @@ function png(size: number): string {
 }
 
 const LOGO = { mime: 'image/svg+xml' as const, data: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#c2410c"/></svg>') };
-const LOGO_DARK = { mime: 'image/svg+xml' as const, data: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#fff"/></svg>') };
 
 function brand(over: Partial<PageBrand> = {}): PageBrand {
-  return { name: 'Beispiel GmbH', accent: '#c2410c', logo: LOGO, logoDark: null, logoTooLarge: false, ...over };
+  return { name: 'Beispiel GmbH', accent: '#c2410c', logo: LOGO, logoTooLarge: false, ...over };
 }
 
 function design(over: Partial<PageDesign>): PageDesign {
@@ -52,9 +50,9 @@ describe('ohne Darstellung', () => {
   });
 
   it('entsteht aus einer Darstellung ohne Name, Farbe und Logo keine', () => {
-    expect(pageBrandFrom(defaultBranding(), { logo: null, logoDark: null })).toBeNull();
+    expect(pageBrandFrom(defaultBranding(), null)).toBeNull();
     const pillOnly = { ...defaultBranding(), pill: { text: 'Kunde', enabled: true } };
-    expect(pageBrandFrom(pillOnly, { logo: null, logoDark: null })).toBeNull();
+    expect(pageBrandFrom(pillOnly, null)).toBeNull();
   });
 });
 
@@ -93,13 +91,8 @@ describe('„Standard“ mit Darstellung', () => {
     expect(file).toContain('--accent:#c2410c');
   });
 
-  it('nimmt die helle Fassung im dunklen Modus, wenn die Seite hell und dunkel kennt', () => {
-    const file = renderErrorFile(503, defaultPageDesign(), brand({ accent: null, logoDark: LOGO_DARK }));
-    expect(file).toContain('class="ll"');
-    expect(file).toContain('class="ld"');
-    expect(file).toContain('@media(prefers-color-scheme:dark){.logo .ll{display:none}');
-    // Auch mit Akzentfarbe: die dunkle Fassung der Seite wird aus ihr gerechnet.
-    expect(renderErrorFile(503, defaultPageDesign(), brand({ logoDark: LOGO_DARK }))).toContain('class="ld"');
+  it('kennt keinen dunklen Modus, auch nicht mit eigener Farbe', () => {
+    for (const over of [{}, { accent: null }]) expect(renderErrorFile(503, defaultPageDesign(), brand(over))).not.toContain('prefers-color-scheme');
   });
 });
 
@@ -154,7 +147,7 @@ describe('ein Logo, das nicht passt', () => {
   it('auch wenn es allein größer ist als eine Seite', () => {
     const tooLarge = pageBrandFrom(
       { ...defaultBranding(), name: 'Beispiel GmbH', images: { logo: { mime: 'image/png', bytes: 40_000, hash: 'x' } } },
-      { logo: { mime: 'image/png', data: png(40_000) }, logoDark: null }
+      { mime: 'image/png', data: png(40_000) }
     );
     expect(tooLarge?.logo).toBeNull();
     expect(tooLarge?.logoTooLarge).toBe(true);
@@ -163,25 +156,14 @@ describe('ein Logo, das nicht passt', () => {
     expect(page).not.toContain('<img');
   });
 
-  it('lässt zuerst die helle Fassung weg, wenn nur das Logo selbst passt', () => {
-    const half = { mime: 'image/png' as const, data: png(5_000) };
-    const both = brand({ accent: null, logo: half, logoDark: half });
-    expect(brandLogoFit(defaultPageDesign(), both)).toBe('light');
-    const file = renderErrorFile(503, defaultPageDesign(), both);
-    expect(file).toContain('data:image/png');
-    expect(file).not.toContain('class="ld"');
-    expect(bytes(file)).toBeLessThanOrEqual(PAGE_MAX_BYTES);
-  });
-
   it('ein kleines Logo passt', () => {
-    expect(brandLogoFit(defaultPageDesign(), brand())).toBe('light');
-    expect(brandLogoFit(defaultPageDesign(), brand({ logoDark: LOGO_DARK }))).toBe('both');
+    expect(brandLogoFit(defaultPageDesign(), brand())).toBe('logo');
   });
 });
 
 describe('die Akzentfarbe aus der Darstellung', () => {
   it('ist die, die auch die Oberfläche zeigt: weiße Schrift mindestens 4,5:1', () => {
-    const light = pageBrandFrom({ ...defaultBranding(), accent: '#ffd700' }, { logo: null, logoDark: null });
+    const light = pageBrandFrom({ ...defaultBranding(), accent: '#ffd700' }, null);
     expect(light?.accent).not.toBe('#ffd700');
     expect(contrastRatio(light!.accent!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });

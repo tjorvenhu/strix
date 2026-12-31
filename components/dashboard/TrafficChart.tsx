@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import Link from '@/ui/tool/Link';
 import { useApp } from '@/components/AppShell';
 import { useMountedLoad } from '@/components/useMountedLoad';
@@ -26,6 +27,8 @@ const HEIGHT = 248;
 
 type SeriesRow = { at: string } & Record<string, number | null>;
 
+const OPENING_HOURS = 1;
+
 /**
  * Anfragen nach Statusklasse, dasselbe Diagramm wie unter „Statistik". Nicht gestapelt:
  * im Stapel liegt die Linie einer Klasse ohne Anfragen auf der Summe der anderen, und
@@ -34,8 +37,10 @@ type SeriesRow = { at: string } & Record<string, number | null>;
 export default function TrafficChart() {
   const { apiFetch } = useApp();
   const { t, locale } = useT();
-  const [hours, setHours] = useState<number>(1);
-  const [rows, setRows] = useState<SeriesRow[] | null>(null);
+  const [hours, setHours] = useState<number>(OPENING_HOURS);
+  const [rows, setRows] = useState<SeriesRow[] | null>(() => lastKept('dashboard-traffic') ?? null);
+  // Nur der Zeitraum, mit dem die Übersicht aufgeht.
+  useKeep('dashboard-traffic', hours === OPENING_HOURS ? rows : null);
   /** Wie breit ein Punkt der Zeitreihe ist. */
   const [bucketMinutes, setBucketMinutes] = useState(1);
   const [opening, setOpening] = useState<TrafficOpening | null>(null);

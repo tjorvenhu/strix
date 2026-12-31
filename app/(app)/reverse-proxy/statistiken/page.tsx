@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
@@ -140,6 +141,9 @@ const REQUEST_SERIES = seriesPerLocale([
  * `useSearchParams` verlangt eine Suspense-Grenze, sonst scheitert der Build an
  * dieser Seite. Dieselbe Hülle wie auf der Seite „Ziele“.
  */
+/** Womit die Seite aufgeht. */
+const OPENING_HOURS = '24';
+
 export default function ReverseProxyStatsPage() {
   return (
     <Suspense fallback={<SkeletonRows />}>
@@ -156,7 +160,7 @@ function StatsView() {
   const { t, plural, locale } = useT();
   const fmt = STATS_FORMATS[locale];
 
-  const [hours, setHours] = useState('24');
+  const [hours, setHours] = useState(OPENING_HOURS);
   /**
    * Leer heißt: die Übersicht über alle Frontends. Gesetzt heißt: ein Dienst.
    *
@@ -196,12 +200,15 @@ function StatsView() {
   /** Welche Ziele der Hinweis nennt: das gewählte, sonst alle. */
   const reserves = scope ? onReserve.filter((id) => id === scope) : onReserve;
   /** Mit dem Dienst, zu dem sie gehört: unter einem anderen Titel stünden die Zahlen falsch. */
-  const [loaded, setLoaded] = useState<{ scope: string; stats: StatsOverview } | null>(null);
+  const [loaded, setLoaded] = useState<{ scope: string; stats: StatsOverview } | null>(() => lastKept('stats') ?? null);
+  // Nur der Zeitraum, mit dem die Seite aufgeht: ein anderer stünde beim nächsten Öffnen unter der falschen Überschrift.
+  useKeep('stats', hours === OPENING_HOURS && loaded?.stats.hours === Number(OPENING_HOURS) ? loaded : null);
   const stats = loaded?.scope === scope ? loaded.stats : null;
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const [analysed, setAnalysed] = useState<{ scope: string; traffic: TrafficOverview } | null>(null);
+  const [analysed, setAnalysed] = useState<{ scope: string; traffic: TrafficOverview } | null>(() => lastKept('traffic') ?? null);
+  useKeep('traffic', analysed);
   const traffic = analysed?.scope === scope ? analysed.traffic : null;
   const [trafficLoading, setTrafficLoading] = useState(false);
   const [trafficError, setTrafficError] = useState('');

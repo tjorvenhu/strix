@@ -1,7 +1,7 @@
 'use client';
 
 import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Monitor, Moon, Smartphone, Sun } from 'lucide-react';
+import { Monitor, Smartphone } from 'lucide-react';
 import { useT } from '@/lib/i18n/react';
 import Segmented from '@/ui/tool/Segmented';
 
@@ -23,12 +23,10 @@ import Segmented from '@/ui/tool/Segmented';
  * Die Seite im Rahmen spricht die Sprache des Designs (`design.locale`), alles
  * drumherum die der Oberfläche.
  *
- * ── Hell und dunkel ──
+ * ── Immer hell ──
  *
- * Die Seite von Strix folgt `prefers-color-scheme` des Besuchers, eine eigene
- * Vorlage kann es auch. Im Rahmen gilt dafür das `color-scheme` des `iframe`
- * selbst, nicht das des Rechners, an dem jemand Strix bedient: so zeigt der
- * Umschalter beide Fassungen, ohne das Dokument anzufassen.
+ * Die Seiten kennen keinen dunklen Modus. Ohne `color-scheme` am `iframe` erbte eine eigene
+ * HTML-Datei hier den der Oberfläche.
  *
  * ── Warum verkleinert ──
  *
@@ -44,8 +42,6 @@ const VIEWPORTS = {
 } as const;
 
 type Viewport = keyof typeof VIEWPORTS;
-
-type Scheme = 'light' | 'dark';
 
 export default function PagePreview({
   html: given,
@@ -63,7 +59,6 @@ export default function PagePreview({
   const { t } = useT();
   const html = useDeferredValue(given);
   const [viewport, setViewport] = useState<Viewport>('wide');
-  const [scheme, setScheme] = useState<Scheme>('light');
   const [available, setAvailable] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
 
@@ -75,8 +70,6 @@ export default function PagePreview({
     return () => observer.disconnect();
   }, []);
 
-  // Ein dunkler Hintergrund oder eine eigene Datei ohne die Regel sieht immer gleich aus: dort gibt es nichts umzuschalten.
-  const adaptive = html.includes('prefers-color-scheme');
   const { width, height } = VIEWPORTS[viewport];
   const scale = Math.min(1, available / width);
   return (
@@ -92,17 +85,6 @@ export default function PagePreview({
           ]}
           onChange={setViewport}
         />
-        {adaptive && (
-          <Segmented
-            label={t('Farbschema des Besuchers')}
-            value={scheme}
-            options={[
-              { value: 'light', label: t('Hell'), icon: <Sun size={15} />, iconOnly: true },
-              { value: 'dark', label: t('Dunkel'), icon: <Moon size={15} />, iconOnly: true },
-            ]}
-            onChange={setScheme}
-          />
-        )}
       </div>
 
       <div className="strix-design-stage" ref={stage} style={{ height: height * scale }}>
@@ -115,7 +97,7 @@ export default function PagePreview({
           style={{
             width,
             height,
-            colorScheme: scheme,
+            colorScheme: 'light',
             transform: `scale(${scale})`,
             marginLeft: Math.max(0, (available - width * scale) / 2),
           }}

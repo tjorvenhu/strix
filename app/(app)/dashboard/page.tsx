@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import Link from '@/ui/tool/Link';
@@ -520,7 +521,8 @@ export default function DashboardPage() {
   const seesUpdates = allowed('GET /api/updates');
   const nameOf = useTargetNames();
 
-  const [data, setData] = useState<SystemOverview | null>(null);
+  const [data, setData] = useState<SystemOverview | null>(() => lastKept('dashboard') ?? null);
+  useKeep('dashboard', data);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const { layout, setLayout, toggleCollapsed, reset: resetLayout } = useDashboardLayout(DASH_SECTIONS);

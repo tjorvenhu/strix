@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import { DoorOpen, KeyRound, Timer, Waypoints } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import ErrorNote from '@/components/ErrorNote';
@@ -31,7 +32,8 @@ export default function CaptivePortalPage() {
   const { apiFetch } = useApp();
   const manage = useAllowed()('POST /api/haproxy/portal');
   const { t } = useT();
-  const [portal, setPortal] = useState<PortalOverview | null>(null);
+  const [portal, setPortal] = useState<PortalOverview | null>(() => lastKept('portal') ?? null);
+  useKeep('portal', portal);
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState(false);
   const [choosing, setChoosing] = useState(false);

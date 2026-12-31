@@ -13,13 +13,13 @@ const PAGE_HEADERS = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Contro
 /** Logo und Symbol dürfen hier größer sein als auf einer Fehlerseite: diese Seiten schickt Strix und nicht HAProxy. */
 export async function loadAccessLook(portal: boolean): Promise<AccessLook> {
   const [shared, own, branding] = await Promise.all([loadPageDesign(), portal ? loadPortalDesign() : null, loadBrandingSafe()]);
-  const [logo, logoDark, icon] = await Promise.all(
-    (['logo', 'logoDark', 'icon'] as const).map((slot) => (branding.images[slot] ? loadBrandingImage(slot) : null))
+  const [logo, icon] = await Promise.all(
+    (['logo', 'icon'] as const).map((slot) => (branding.images[slot] ? loadBrandingImage(slot) : null))
   );
   return {
     portal: own,
     shared,
-    brand: pageBrandFrom(branding, { logo, logoDark }, BRANDING_IMAGE_MAX_BYTES),
+    brand: pageBrandFrom(branding, logo, BRANDING_IMAGE_MAX_BYTES),
     icon: icon ? logoDataUri(icon) : `data:image/svg+xml,${encodeURIComponent(faviconSvg(branding))}`,
   };
 }

@@ -21,9 +21,8 @@
  * Ein `StaticTheme` ändert Farben, Logo, Schriftzug und Fußzeile. Ohne es entsteht die
  * Seite im Aussehen von Strix.
  *
- * Hell und dunkel folgt dem System (`prefers-color-scheme`), auch mit eigenen Farben:
- * die dunkle Fassung wird aus ihnen gerechnet (`darkTokens`), und die Vorschau zeigt
- * beide. Nur ein dunkler eigener Hintergrund ist schon die eine Fassung, die gilt.
+ * Keinen dunklen Modus (Entscheidung): jeder Besucher sieht dieselbe Seite, auch wenn sein
+ * Gerät dunkel eingestellt ist. Dunkel ist sie nur mit einem dunklen eigenen Hintergrund.
  *
  * Reines TypeScript ohne React und ohne Umgebung. Es baut Zeichenketten, damit die Seite
  * sich ohne Server testen und an jede Stelle schreiben lässt.
@@ -35,7 +34,7 @@
  * geht auch ohne JavaScript. Das kleine Skript merkt sich nur die Wahl. Ein eigener Text steht in der Sprache da, in der ihn jemand geschrieben hat.
  */
 
-import { accentTone, contrastRatio, darkAccent, isHexColor, luminance, mix } from "@/lib/branding/color"
+import { contrastRatio, isHexColor, luminance, mix } from "@/lib/branding/color"
 import { msgid, translate, type Locale, type Params } from "@/lib/i18n"
 import { STATIC_LOGO_SVG } from "./logo"
 
@@ -71,10 +70,9 @@ export interface StaticTheme {
   /**
    * `undefined`: das Logo von Strix. `null`: keines. Sonst ein Bild als Data-URI. Es
    * steht in einem `<img>`: ein SVG führt dort kein Skript aus und lädt nichts nach.
-   * `darkSrc` ist die Fassung für dunkle Flächen. Ohne sie steht das Bild dort auf
-   * einer hellen Fläche: ein Logo mit schwarzer Schrift wäre sonst weg. `alt` gilt ohne Schriftzug daneben, Vorgabe „Logo“.
+   * `alt` gilt ohne Schriftzug daneben, Vorgabe „Logo“.
    */
-  logo?: { src: string; darkSrc?: string; alt?: string } | null
+  logo?: { src: string; alt?: string } | null
   /** Schriftzug neben dem Logo. */
   brand?: string
   /** Kleine Zeile am Fuß, etwa ein Kontakt. */
@@ -114,60 +112,6 @@ export const STATIC_THEME_DEFAULTS = {
   text: "#15171b",
 } as const
 
-/** Ob die Seite hell und dunkel dem System folgt. Mit einem dunklen Hintergrund ist sie schon dunkel. */
-export function followsSystem(theme: Pick<StaticTheme, "background">): boolean {
-  return !isHexColor(theme.background) || luminance(theme.background) > 0.4
-}
-
-/** Die dunkle Fassung. Kontrast von Text und Knopf je mindestens 4,5:1. */
-const DARK = [
-  "--bg:#131417",
-  "--surface:#1b1d21",
-  "--field:#131417",
-  "--border:#34383e",
-  "--border-strong:#737a85",
-  "--text:#eff1f4",
-  "--text-secondary:#b7bcc4",
-  "--text-tertiary:#9299a3",
-  "--accent:#5ea4ff",
-  "--accent-hover:#85baff",
-  "--on-accent:#0d1117",
-  "--danger-light:#3a1a19",
-  "--danger-fg:#ffb4ae",
-  "--warning-light:#36290f",
-  "--warning-fg:#ffcf7a",
-  "--info-light:#172742",
-  "--info-fg:#a9cdff",
-].join(";")
-
-/** Die dunkle Fassung zu eigenen Farben: derselbe Farbton, dunkler Grund, helle Schrift. */
-function darkTokens(theme: StaticTheme): string {
-  const own = { background: isHexColor(theme.background), text: isHexColor(theme.text), accent: isHexColor(theme.accent) }
-  if (!own.background && !own.text && !own.accent) return DARK
-  const tokens = [DARK]
-  if (own.background || own.text) {
-    const bg = own.background ? accentTone(theme.background!, 0.19, 0.02) : "#131417"
-    const surface = own.background ? mix(bg, "#ffffff", 0.04) : "#1b1d21"
-    const text = !own.text ? "#eff1f4" : contrastRatio(theme.text!, surface) >= 7 ? theme.text! : accentTone(theme.text!, 0.95, 0.02)
-    tokens.push(
-      `--bg:${bg}`,
-      `--surface:${surface}`,
-      `--field:${bg}`,
-      `--border:${mix(surface, text, 0.14)}`,
-      `--border-strong:${mix(surface, text, 0.45)}`,
-      `--text:${text}`,
-      `--text-secondary:${mix(surface, text, 0.75)}`,
-      `--text-tertiary:${mix(surface, text, 0.6)}`
-    )
-  }
-  if (own.accent) {
-    const { accent, hover } = darkAccent(theme.accent!)
-    tokens.push(`--accent:${accent}`, `--accent-hover:${hover}`)
-  }
-  tokens.push("--link:var(--accent)")
-  return tokens.join(";")
-}
-
 /** Das Logo von Strix ist für hellen Grund gezeichnet. Eine Regel in CSS schlägt die Farbe im Attribut. */
 const LOGO_ON_DARK =
   '.logo path[fill="#14181f"]{fill:#f2f4f7}.logo path[fill="#1d5fd1"]{fill:#5ea4ff}.logo path[fill="#c97a08"]{fill:#ffbf4d}'
@@ -182,7 +126,7 @@ function staticStyle(theme: StaticTheme): string {
   const bg = isHexColor(theme.background) ? theme.background.toLowerCase() : STATIC_THEME_DEFAULTS.background
   const text = isHexColor(theme.text) ? theme.text.toLowerCase() : STATIC_THEME_DEFAULTS.text
   const surface = isHexColor(theme.background) ? surfaceOn(bg) : "#ffffff"
-  const adaptive = followsSystem(theme)
+  const dark = luminance(surface) <= 0.4
 
   const tokens = [
     `--bg:${bg}`,
@@ -207,7 +151,7 @@ function staticStyle(theme: StaticTheme): string {
   ].join(";")
 
   return [
-    `:root{${tokens}${adaptive ? ";color-scheme:light dark" : ""}}`,
+    `:root{${tokens};color-scheme:${dark ? "dark" : "light"}}`,
     "*{box-sizing:border-box}",
     "body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;",
     "padding:1.5rem;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;",
@@ -266,14 +210,8 @@ function staticStyle(theme: StaticTheme): string {
     '.busy.btn:after,.busy .btn:after{content:"";position:absolute;width:1.125rem;height:1.125rem;border:2px solid var(--on-accent);border-right-color:transparent;border-radius:50%}',
     "@media(max-width:480px){.card{padding:1.75rem}}",
     "@media(pointer:coarse){form input{font-size:1rem}}",
-    adaptive ? `@media(prefers-color-scheme:dark){:root{${darkTokens(theme)}}${theme.logo === undefined ? LOGO_ON_DARK : ""}}` : "",
-    theme.logo === undefined && luminance(surface) <= 0.4 ? LOGO_ON_DARK : "",
+    theme.logo === undefined && dark ? LOGO_ON_DARK : "",
     themeLogoSrc(theme) ? ".logo img{display:block;max-width:200px;max-height:72px;margin:0 auto}" : "",
-    themeLogoDarkSrc(theme, adaptive)
-      ? ".logo .ld{display:none}@media(prefers-color-scheme:dark){.logo .ll{display:none}.logo .ld{display:block}}"
-      : adaptive && themeLogoSrc(theme)
-        ? "@media(prefers-color-scheme:dark){.logo img{box-sizing:content-box;padding:.625rem .875rem;border-radius:8px;background:#fff}}"
-        : "",
     theme.brand ? ".brand{margin:0;font-size:1rem;font-weight:600;line-height:1.3}.logo img+.brand,.logo svg+.brand{margin-top:.75rem}" : "",
   ].join("")
 }
@@ -287,11 +225,6 @@ function themeLogoSrc(theme: StaticTheme): string | null {
   return embeddedImage(theme.logo?.src)
 }
 
-/** Die Fassung für dunkle Flächen, nur wo die Seite hell und dunkel kennt. */
-function themeLogoDarkSrc(theme: StaticTheme, adaptive: boolean): string | null {
-  return adaptive && themeLogoSrc(theme) ? embeddedImage(theme.logo?.darkSrc) : null
-}
-
 /** Das Logo einer Seite: das von Strix, ein eigenes Bild oder nichts. */
 function themeLogo(theme: StaticTheme): string {
   if (theme.logo === null) return ""
@@ -300,10 +233,7 @@ function themeLogo(theme: StaticTheme): string {
   if (!src) return ""
   // Steht der Schriftzug daneben, ist das Bild Schmuck und wird nicht vorgelesen.
   const alt = escapeHtml(theme.brand ? "" : (theme.logo.alt ?? "Logo"))
-  const dark = themeLogoDarkSrc(theme, followsSystem(theme))
-  if (!dark) return `<img src="${escapeHtml(src)}" alt="${alt}">`
-  // Beide Bilder stehen in der Seite, CSS zeigt eines: nachladen kann die Seite nichts.
-  return `<img class="ll" src="${escapeHtml(src)}" alt="${alt}"><img class="ld" src="${escapeHtml(dark)}" alt="${alt}">`
+  return `<img src="${escapeHtml(src)}" alt="${alt}">`
 }
 
 /* ── Texte in zwei Sprachen ── */
@@ -427,8 +357,8 @@ export type StaticSymbol = keyof typeof SYMBOLS
 export function staticSymbol(symbol: StaticSymbol): string {
   const [color, path] = SYMBOLS[symbol]
   return (
-    "<style>.sym{--ok:#12805c;display:block;width:3.5rem;height:3.5rem;margin:0 auto 1rem;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}" +
-    "@media(prefers-color-scheme:dark){.sym{--ok:#4cc38a}}.sym circle{fill:currentColor;fill-opacity:.1}.sym *{stroke:currentColor;stroke-dasharray:1}" +
+    "<style>.sym{--ok:#1f9d72;display:block;width:3.5rem;height:3.5rem;margin:0 auto 1rem;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}" +
+    ".sym circle{fill:currentColor;fill-opacity:.1}.sym *{stroke:currentColor;stroke-dasharray:1}" +
     "@media(prefers-reduced-motion:no-preference){.sym *{animation:draw .6s .15s cubic-bezier(.65,0,.35,1) backwards}.sym path{animation-delay:.55s;animation-duration:.35s}}" +
     "@keyframes draw{from{stroke-dashoffset:1;fill-opacity:0}}</style>" +
     `<svg class="sym" viewBox="0 0 24 24" style="color:var(${color})" aria-hidden="true"><circle cx="12" cy="12" r="10.5" pathLength="1"/><path d="${path}" pathLength="1"/></svg>`

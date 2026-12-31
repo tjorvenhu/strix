@@ -1,8 +1,8 @@
 ---
 title: "Design: light-dark() in Teilbäumen (.browserslistrc), Farben, Standardseiten, Bedienung nach Wunsch des Nutzers"
-summary: "Warum color-scheme auf einem Teilbaum im Build wirkungslos war, was bei color-mix und --accent auffiel, was beim Ändern der Karte für Fehler- und Sperrseiten mitgezogen wird, wie Vorgänge, Menü und Klickbarkeit gedacht sind. Vor Änderungen an ui/ lesen."
+summary: "Warum color-scheme auf einem Teilbaum im Build wirkungslos war, was bei color-mix und --accent auffiel, warum Seiten für Besucher keinen dunklen Modus haben, was beim Ändern ihrer Karte mitgezogen wird, wie Vorgänge, Menü und Klickbarkeit gedacht sind. Vor Änderungen an ui/ lesen."
 tags: ["ui","stolperfalle","build","konvention","entscheidung"]
-updated: "2026-12-31T18:30:18.151Z"
+updated: "2026-12-31T19:21:51.741Z"
 ---
 
 ## Farben
@@ -16,8 +16,9 @@ updated: "2026-12-31T18:30:18.151Z"
 
 Alle sind dieselbe Karte aus `ui/static/page.ts`, deutsch und englisch in einem Dokument. Der Umschalter ist reines CSS, was HAProxy ausliefert, muss unter 16 KB bleiben. Jedes Byte mehr CSS geht vom Platz für das Logo ab.
 
-- Der dunkle Modus gilt auch mit eigenen Farben (Entscheidung Dezember 2026, vorher schaltete schon der Akzent der Darstellung ihn ab). Ein Logo ohne helle Fassung steht dort auf Weiß, weil schwarze Schrift sonst weg wäre.
+- **Kein dunkler Modus auf Seiten für Besucher** (Entscheidung des Nutzers, 31.12.2026). In 1.1.6 folgten sie dem Gerät auch mit eigenen Farben, das wollte er nicht: alle sollen dieselbe Seite sehen. Nicht wieder einbauen, auch keinen Umschalter in der Vorschau. Die Oberfläche von Strix behält ihren dunklen Modus.
 - Der Nutzer will Bewegung auf diesen Seiten: Inhalt nacheinander, Knopf mit Spinner, Zeichen das sich zeichnet. Kein Glow.
+- Ein Hinweis auf „Darstellung" steht nur, wo dort etwas gesetzt ist: ohne die Enterprise-Funktion gibt es die Seite nicht.
 - Ändert sich die Karte oder das Logo, scheitern `tests/haproxy/page-design.test.ts` und `page-files.test.ts`: Prüfsummen für beide Sprachen (`locale`) neu rechnen und in `lib/haproxy/page-history.ts` als neuen Block ergänzen. Alte Blöcke bleiben, sonst zieht Strix bestehende Fehlerseiten nicht nach.
 
 ## Bedienung (Wünsche des Nutzers, Dezember 2026)

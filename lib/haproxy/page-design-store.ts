@@ -28,11 +28,7 @@ const PAGE_DESIGN_ID = 'main';
  */
 export async function loadPageBrand(): Promise<PageBrand | null> {
   const branding = await loadBrandingSafe();
-  const [logo, logoDark] = await Promise.all([
-    branding.images.logo ? loadBrandingImage('logo') : null,
-    branding.images.logoDark ? loadBrandingImage('logoDark') : null,
-  ]);
-  const brand = pageBrandFrom(branding, { logo, logoDark });
+  const brand = pageBrandFrom(branding, branding.images.logo ? await loadBrandingImage('logo') : null);
   setActiveBrand(brand);
   return brand;
 }

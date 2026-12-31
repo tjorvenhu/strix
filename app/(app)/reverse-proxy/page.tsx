@@ -1,6 +1,8 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { targetHref } from '@/lib/haproxy/target-links';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import Link from '@/ui/tool/Link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -129,11 +131,13 @@ function TargetsView() {
   const wantedGroup = searchParams.get('gruppe');
   const wantedTarget = searchParams.get('dienst');
 
-  const [proxies, setProxies] = useState<ProxyRow[]>([]);
+  const [proxies, setProxies] = useState<ProxyRow[]>(() => lastKept('targets') ?? []);
+  useKeep('targets', proxies);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [traffic, setTraffic] = useState<TargetTrafficView | null>(null);
+  const [traffic, setTraffic] = useState<TargetTrafficView | null>(() => lastKept('target-traffic') ?? null);
+  useKeep('target-traffic', traffic);
 
   const [query, setQuery] = useState('');
   // `?zustand=gestoert`: die Kennzahl der Übersicht führt gleich zu dem, was sie zählt.
@@ -151,7 +155,8 @@ function TargetsView() {
   /** Die Gruppe, die gerade entsteht oder verschwindet. */
   const [pendingScope, setPendingScope] = useState<ScopeRun | null>(null);
 
-  useEffect(() => {
+  // Vor dem ersten Bild: sonst stünden kurz Karten da, wo jemand die Liste gewählt hat.
+  useLayoutEffect(() => {
     try {
       if (window.localStorage.getItem(VIEW_KEY) === 'list') setView('list');
       const parted = window.localStorage.getItem(GROUPING_KEY) as TargetGrouping;
@@ -217,7 +222,13 @@ function TargetsView() {
     void loadTraffic();
   }, [loadTraffic]);
 
-  const actions = useTargetActions(proxies, load);
+  const opened = useTargetActions(proxies, load);
+  // Solange der Stand vom letzten Mal dasteht, öffnet sich ein Ziel erst mit der neuen Antwort (`?dienst=`):
+  // Speichern schriebe sonst alte Werte zurück.
+  const onceFresh = (id: string) => window.history.replaceState(null, '', targetHref(id));
+  const actions: typeof opened = loading
+    ? { ...opened, edit: (_proxy, service) => onceFresh(service.id), editStream: (_proxy, stream) => onceFresh(stream.id) }
+    : opened;
 
   // `?neu=1`: der Knopf „Ziel anlegen“ auf der Übersicht. Aus der Adresse genommen, sonst öffnet ein
   // Neuladen das Fenster noch einmal. Ohne Gruppe legt der Knopf im Kopf die erste an.
@@ -225,12 +236,17 @@ function TargetsView() {
   useEffect(() => {
     if (loading) return;
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('neu') || wanted.current) return;
+    if (!url.searchParams.has('neu')) {
+      // Die Suche schickt auch jemanden her, der schon hier ist.
+      wanted.current = false;
+      return;
+    }
+    if (wanted.current) return;
     wanted.current = true;
     window.history.replaceState(window.history.state, '', url.pathname);
     const open = writableGroups(proxies);
-    if (open.length > 0 && allowed('POST /api/haproxy/services')) actions.create(open[0].scope);
-  }, [loading, proxies, actions, allowed]);
+    if (open.length > 0 && allowed('POST /api/haproxy/services')) opened.create(open[0].scope);
+  }, [loading, proxies, opened, allowed]);
 
   usePolling(() => load(true), POLL_MS);
   usePolling(loadTraffic, TRAFFIC_POLL_MS);
@@ -423,17 +439,9 @@ function TargetsView() {
     actions.pendingRuns,
     new Set(proxies.flatMap((proxy) => [...proxy.services, ...proxy.streams].map((entry) => entry.id)))
   );
-  const ready = !loading && proxies.length > 0;
-
-  // `?neu=1`: aus der Suche direkt zum Anlegen. Die Adresse verliert es gleich, sonst ginge der Dialog beim Neuladen wieder auf.
-  const wantsNew = searchParams.get('neu') === '1' && ready && allowed('POST /api/haproxy/services');
-  useEffect(() => {
-    if (!wantsNew) return;
-    showGroup(group?.slug ?? null, 'replace');
-    actions.create(createIn?.scope ?? null);
-    // Wie oben: gefragt ist nur die Adresse.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantsNew]);
+  /** Noch nie gelesen. Ein Stand vom letzten Mal steht sofort da. */
+  const blank = loading && proxies.length === 0;
+  const ready = !blank && proxies.length > 0;
   const newTarget = allowed('POST /api/haproxy/services') && (
     <NewTargetButton busy={actions.preparing} onClick={() => actions.create(createIn?.scope ?? null)} />
   );
@@ -497,7 +505,7 @@ function TargetsView() {
               )}
             </ShellMenu>
           )}
-          {loading && <SkeletonButton />}
+          {blank && <SkeletonButton />}
           {ready && newTarget}
         </div>
       </div>
@@ -506,7 +514,7 @@ function TargetsView() {
       {proxies.map((proxy) => proxy.error && <div key={proxy.$id} className="alert alert-danger sys-block"><ErrorNote text={proxy.error} /></div>)}
       {proxies.map((proxy) => <TrialNotice key={proxy.$id} ports={proxy.trialPorts ?? []} />)}
 
-      {loading ? (
+      {blank ? (
         <>
           <SkeletonKpis count={4} />
           {view === 'cards' ? (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import ErrorNote from '@/components/ErrorNote';
 import { Globe, Info, KeyRound, Plus, Save, Trash2 } from 'lucide-react';
 import PageHeading from '@/components/PageHeading';
@@ -60,8 +61,12 @@ export default function DnsZonesPage() {
   const { t, rich, locale } = useT();
   const allowed = useAllowed();
 
-  const [zones, setZones] = useState<ZoneRow[]>([]);
+  const [zones, setZones] = useState<ZoneRow[]>(() => lastKept('dns-zones') ?? []);
   const [loading, setLoading] = useState(true);
+  // Auch „keine Zone“ ist ein Stand: gemerkt wird er, sobald gelesen ist.
+  const [known] = useState(() => lastKept('dns-read') !== undefined);
+  useKeep('dns-zones', zones);
+  useKeep('dns-read', loading ? null : true);
   const [error, setError] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -257,7 +262,7 @@ export default function DnsZonesPage() {
 
       {/* Nach einem gescheiterten Abruf ist nicht bekannt, ob es Domains gibt:
           dann steht nur die Meldung da, nicht „Noch keine Domain angebunden“. */}
-      {loading ? (
+      {loading && !known ? (
         <SkeletonCards />
       ) : zones.length === 0 && error ? null : zones.length === 0 ? (
         <div className="empty-state">

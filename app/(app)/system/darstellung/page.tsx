@@ -64,7 +64,7 @@ const SLOT_TEXT: Record<BrandingImageSlot, { title: string; hint: string; empty:
   },
   logoDark: {
     title: msgid('Helle Fassung'),
-    hint: msgid('Für dunkle Flächen, etwa ein Logo in Weiß: Mails in dunklem Design und Fehlerseiten im dunklen Modus. Ohne eigene Fassung steht dort das Logo selbst.'),
+    hint: msgid('Für dunkle Flächen, etwa ein Logo in Weiß: die Oberfläche und Mails in dunklem Design. Ohne eigene Fassung steht dort das Logo selbst.'),
     empty: msgid('Wie das Logo'),
   },
   icon: {

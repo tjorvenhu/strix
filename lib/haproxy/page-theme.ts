@@ -1,17 +1,14 @@
 /**
  * Das Aussehen, mit dem die Seiten von HAProxy entstehen: Design und
- * Darstellung zusammen, und wie viel vom Logo der Darstellung hineinpasst.
+ * Darstellung zusammen, und ob das Logo der Darstellung hineinpasst.
  *
  * ── Gemessen an den fertigen Seiten ──
  *
  * Ob ein Logo passt, hängt an den Texten, an der Sprache und daran, welche
  * Seiten überhaupt ausgeliefert werden (bei eigener HTML-Datei nur die
  * Passwortabfrage). Gemessen wird deshalb das Ergebnis: jede Seite, die
- * HAProxy bekäme, mit der jeweiligen Fassung. Die erste, bei der die größte
- * Seite unter `PAGE_MAX_BYTES` bleibt, gilt für alle Seiten: ein Logo auf der
- * 503 und ein Name auf der Passwortabfrage sähen nach zwei Absendern aus.
- *
- * Reihenfolge: helles und dunkles Logo, nur das helle, der Name als Text.
+ * HAProxy bekäme. Bleibt die größte unter `PAGE_MAX_BYTES`, steht das Logo
+ * auf allen, sonst auf allen der Name als Text: ein Logo auf der 503 und ein Name auf der Passwortabfrage sähen nach zwei Absendern aus.
  *
  * ── Warum dieses Modul im Kreis importiert ──
  *
@@ -46,19 +43,16 @@ function largestPage(stored: PageDesign, theme: StaticTheme): number {
 /** Das Formular rechnet bei jedem Tastendruck: je Design und Darstellung nur einmal messen. */
 const fits = new WeakMap<PageDesign, WeakMap<PageBrand, BrandLogoFit>>();
 
-/** Wie viel vom Logo der Darstellung in die Seiten dieses Designs passt. */
+/** Ob das Logo der Darstellung in die Seiten dieses Designs passt. */
 export function brandLogoFit(stored: PageDesign, brand: PageBrand | null): BrandLogoFit {
   const built = builtInDesign(stored);
-  if (!brand || !usesBrandLogo(built, brand)) return 'both';
+  if (!brand || !usesBrandLogo(built, brand)) return 'logo';
   if (!brand.logo) return 'name';
 
   const known = fits.get(stored)?.get(brand);
   if (known) return known;
 
-  const candidates: BrandLogoFit[] = brand.logoDark ? ['both', 'light'] : ['light'];
-  const fit =
-    candidates.find((candidate) => largestPage(stored, brandedTheme(built, brand, candidate)) <= PAGE_MAX_BYTES) ??
-    'name';
+  const fit: BrandLogoFit = largestPage(stored, brandedTheme(built, brand, 'logo')) <= PAGE_MAX_BYTES ? 'logo' : 'name';
   const byBrand = fits.get(stored) ?? new WeakMap<PageBrand, BrandLogoFit>();
   byBrand.set(brand, fit);
   fits.set(stored, byBrand);

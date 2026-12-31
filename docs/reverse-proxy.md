@@ -2612,15 +2612,12 @@ nur `mode` (`builtInDesign`). Eine Zeile ohne `mode` (von vor der Wahl) ist
 **Die Seite von Strix** steht in der Schrift des Systems (`system-ui`,
 `-apple-system`, `Segoe UI`, Roboto, Helvetica, Arial). Eine Webschrift kann sie
 nicht laden, und für eine eingebettete fehlt der Platz; die frühere Serif fiel
-deshalb fast überall auf Times zurück. **Hell und dunkel** folgt
-`prefers-color-scheme`, auch mit eigenen Farben: die dunkle Fassung rechnet `darkTokens` aus
-ihnen (derselbe Farbton, dunkler Grund, heller Akzent mit dunkler Schrift darauf). Nur ein dunkler
-eigener Hintergrund ist schon die eine Fassung, die gilt. Bis 1.1.5 schaltete jede eigene Farbe den
-dunklen Modus ab, auch der Akzent aus der Darstellung. In der dunklen Fassung (und auf einem
-eigenen dunklen Hintergrund) färbt CSS den Schriftzug des Logos hell. Ein eigenes Logo steht dort auf
-einer weißen Fläche, außer es gibt eine helle Fassung (`logo.dark`): schwarze Schrift wäre sonst weg. Die
-Vorschau zeigt beide Fassungen über `color-scheme` am `iframe`, unabhängig vom
-Rechner, an dem jemand Strix bedient. Ändert sich die Vorlage, ändern sich die
+deshalb fast überall auf Times zurück. **Keinen dunklen Modus:**
+Fehlerseiten, Passwortabfrage, Bot-Prüfung, Anmeldung vor Websites und Captive Portal sehen für jeden Besucher
+gleich aus, auch wenn sein Gerät dunkel eingestellt ist. So will es der Betreiber: es ist seine Marke, und ein Logo
+mit schwarzer Schrift wäre auf dunklem Grund weg. Bis 1.1.6 folgten sie `prefers-color-scheme`. Dunkel ist eine
+Seite nur mit einem dunklen eigenen Hintergrund, dann färbt CSS den Schriftzug des Logos von Strix hell. Die
+Oberfläche von Strix hat ihren dunklen Modus weiter. Ändert sich die Vorlage, ändern sich die
 Prüfsummen aller Seiten. Strix zieht eine solche Änderung selbst nach, siehe „Nachziehen ohne
 Rückfrage“.
 
@@ -2645,13 +2642,11 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
   Alternativtext, kein Zeichen von Strix. Ohne Logo, aber mit Name: der Name als
   Text an der Stelle des Logos. Mit einer Farbe allein: das Logo von Strix in
   dieser Farbe. Die Farbe ist die, die auch die Oberfläche zeigt
-  (`readableAccent`, weiße Schrift mindestens 4,5:1). Eine helle Fassung des
-  Logos steht nur auf einer Seite, die hell und dunkel dem System folgt
-  (`followsSystem`): beide Bilder stehen in der Seite, CSS zeigt eines.
+  (`readableAccent`, weiße Schrift mindestens 4,5:1).
 - **Die Größe.** Ein Logo der Darstellung darf 256 KB haben, eine Seite
   15.000 Bytes. `brandLogoFit` misst an den fertigen Seiten, die HAProxy
-  bekäme (bei eigener HTML-Datei nur die Passwortabfrage): erst helles und
-  dunkles Logo, dann nur das helle, sonst der Name als Text. Das Ergebnis gilt
+  bekäme (bei eigener HTML-Datei nur die Passwortabfrage): passt das
+  Logo, steht es da, sonst der Name als Text. Das Ergebnis gilt
   für alle Seiten zugleich, ein Logo auf der 503 und ein Name auf der
   Passwortabfrage sähen nach zwei Absendern aus. Die Seite „Fehlerseiten“ sagt
   es in einem Hinweis, statt still etwas wegzulassen, und ein zu großes Logo

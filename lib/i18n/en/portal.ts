@@ -118,7 +118,6 @@ export const portal: Record<string, string> = {
   'Was Ihre Leute sehen, wenn sie sich am Captive Portal anmelden.': 'What your people see when they sign in at the captive portal.',
   'Aussehen': 'Appearance',
   'Gilt für jede Seite des Portals.': 'Applies to every page of the portal.',
-  'Logo, Name und Akzentfarbe kommen aus der Darstellung, außer Sie haben die Fehlerseiten selbst gestaltet.': 'Logo, name and accent color come from the appearance settings, unless you designed the error pages yourself.',
   'Sprache beim Öffnen': 'Language on opening',
   'Erlaubt sind SVG, PNG und WebP, geprüft am Inhalt der Datei. Strix verkleinert keine Bilder.': 'SVG, PNG and WebP are allowed, checked by the content of the file. Strix does not shrink images.',
   'Bis {max} KB.': 'Up to {max} KB.',
@@ -144,4 +143,7 @@ export const portal: Record<string, string> = {
   'Die Angaben zu den Captive-Portal-IPs haben nicht die erwartete Form.': 'The details on captive portal IPs are not in the expected form.',
   'Über dieses Ziel ist die Oberfläche von Strix erreichbar ({url}). Neben den Captive-Portal-IPs braucht es mindestens eine feste.': 'The Strix interface is reached through this target ({url}). Besides the captive portal IPs it needs at least one fixed address.',
   '„{id}“ lässt sich nicht für das Captive Portal auswählen. Das geht mit TCP-Weiterleitungen und gesperrten Websites, die es noch nicht sind.': '“{id}” cannot be chosen for the captive portal. That works with TCP forwards and locked websites that are not reachable through it yet.',
+  "Logo, Farben und Name kommen von Ihren selbst gestalteten Fehlerseiten.": "The logo, colors and name come from the error pages you designed yourself.",
+  "Zu den Fehlerseiten": "Go to error pages",
+  "Logo, Name und Akzentfarbe kommen aus der Darstellung.": "The logo, name and accent color come from Appearance.",
 };

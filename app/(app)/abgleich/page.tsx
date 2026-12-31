@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -109,7 +110,8 @@ function Sync() {
   const confirm = useConfirm();
   const { t, plural, rich, locale } = useT();
 
-  const [data, setData] = useState<SyncOverview | null>(null);
+  const [data, setData] = useState<SyncOverview | null>(() => lastKept('sync') ?? null);
+  useKeep('sync', data);
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);
   const [switching, setSwitching] = useState(false);

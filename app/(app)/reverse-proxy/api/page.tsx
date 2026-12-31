@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState, useCallback } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
 import { Ban, Bot, Copy, KeyRound, Link2, Pencil, Plus, Save, X } from 'lucide-react';
@@ -120,7 +121,8 @@ function ApiPage() {
   const { t, rich, locale } = useT();
   const allowed = useAllowed();
 
-  const [tokens, setTokens] = useState<TokenRow[]>([]);
+  const [tokens, setTokens] = useState<TokenRow[]>(() => lastKept('api-keys') ?? []);
+  useKeep('api-keys', tokens);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -317,7 +319,7 @@ function ApiPage() {
       <AreaTabs areas={AREAS} value={area} onChange={selectArea} />
 
       {area === 'schluessel' &&
-        (loading ? (
+        (loading && tokens.length === 0 ? (
           <SkeletonCards />
         ) : active.length === 0 ? (
           // Nach einem Ladefehler ist die Liste leer, weil sie unbekannt ist: dann steht nur die Meldung oben.

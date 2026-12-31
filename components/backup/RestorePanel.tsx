@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
@@ -133,7 +134,8 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
   const [downloading, setDownloading] = useState<string | null>(null);
   const { t, locale } = useT();
 
-  const [data, setData] = useState<RestoreOverview | null>(null);
+  const [data, setData] = useState<RestoreOverview | null>(() => lastKept('restore') ?? null);
+  useKeep('restore', data);
   /** Die Route hat geantwortet, aber abgelehnt. `offline` heißt: gar keine Antwort. */
   const [loadError, setLoadError] = useState('');
   const [offline, setOffline] = useState(false);

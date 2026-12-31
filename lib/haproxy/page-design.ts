@@ -98,8 +98,7 @@ export interface LogoFile {
 export type DesignLogo =
   | { kind: 'strix' }
   | { kind: 'none' }
-  /** `dark` ist die Fassung für dunkle Flächen. */
-  | ({ kind: 'custom'; dark?: LogoFile } & LogoFile);
+  | ({ kind: 'custom' } & LogoFile);
 
 export interface DesignColors {
   accent: string | null;
@@ -266,7 +265,7 @@ export function designTheme(design: PageDesign): StaticTheme {
     text: design.colors.text,
     ...(design.logo.kind === 'strix'
       ? {}
-      : { logo: design.logo.kind === 'none' ? null : { src: logoDataUri(design.logo), ...(design.logo.dark ? { darkSrc: logoDataUri(design.logo.dark) } : {}) } }),
+      : { logo: design.logo.kind === 'none' ? null : { src: logoDataUri(design.logo) } }),
     ...(design.brand ? { brand: design.brand } : {}),
     ...(design.footer ? { footer: design.footer } : {}),
   };
@@ -368,9 +367,7 @@ function readLogo(value: unknown, t: T, locale: Locale, max: number): { value: D
   if (value.kind !== 'custom') return { error: t('Das Logo ist ungültig.') };
   const file = readLogoFile(value, t, locale, max);
   if ('error' in file) return file;
-  if (value.dark === null || value.dark === undefined) return { value: { kind: 'custom', ...file.value } };
-  const dark = readLogoFile(value.dark, t, locale, max);
-  return 'error' in dark ? dark : { value: { kind: 'custom', ...file.value, dark: dark.value } };
+  return { value: { kind: 'custom', ...file.value } };
 }
 
 function readLogoFile(value: unknown, t: T, locale: Locale, max: number): { value: LogoFile } | { error: string } {

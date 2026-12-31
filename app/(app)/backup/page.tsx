@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import SaveButton from '@/components/SaveButton';
 import ErrorNote from '@/components/ErrorNote';
 import {
@@ -98,7 +99,8 @@ function Backup() {
   const { notify } = useToast();
   const { t, locale } = useT();
 
-  const [data, setData] = useState<BackupData | null>(null);
+  const [data, setData] = useState<BackupData | null>(() => lastKept('backup') ?? null);
+  useKeep('backup', data);
   const [error, setError] = useState('');
   /** Nur was im Formular geändert wurde. So überschreibt eine Abfrage keine Eingabe. */
   const [draft, setDraft] = useState<FormState | null>(null);

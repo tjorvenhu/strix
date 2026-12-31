@@ -119,6 +119,17 @@ export default function PortalDesignPage() {
     }
   }
 
+  // Nur, wo wirklich etwas von anderswo kommt: ohne eigene Darstellung ist es schlicht die Seite von Strix.
+  const shared = look?.shared.mode === 'designed' && current?.mode !== 'designed';
+  const source = shared
+    ? { text: msgid('Logo, Farben und Name kommen von Ihren selbst gestalteten Fehlerseiten.'), href: '/reverse-proxy/fehlerseiten', link: msgid('Zu den Fehlerseiten') }
+    : look?.brand
+      ? {
+          text: current?.mode === 'designed' ? msgid('Was hier leer bleibt, kommt aus der Darstellung: Logo, Name und Akzentfarbe.') : msgid('Logo, Name und Akzentfarbe kommen aus der Darstellung.'),
+          href: '/system/darstellung',
+          link: msgid('Zur Darstellung'),
+        }
+      : null;
   const fallback = (key: string) => translate(current?.locale ?? 'de', key);
   return (
     <>
@@ -184,12 +195,13 @@ export default function PortalDesignPage() {
                     </button>
                   ))}
                 </div>
-                <div className="alert alert-info">
-                  <span>
-                    {t(current.mode === 'designed' ? 'Was hier leer bleibt, kommt aus der Darstellung: Logo, Name und Akzentfarbe.' : 'Logo, Name und Akzentfarbe kommen aus der Darstellung, außer Sie haben die Fehlerseiten selbst gestaltet.')}{' '}
-                    <Link href="/system/darstellung">{t('Zur Darstellung')}</Link>
-                  </span>
-                </div>
+                {source && (
+                  <div className="alert alert-info">
+                    <span>
+                      {t(source.text)} <Link href={source.href}>{t(source.link)}</Link>
+                    </span>
+                  </div>
+                )}
                 {current.mode === 'designed' && (
                   <div className="form-group">
                     <label className="form-label" htmlFor="portal-locale">{t('Sprache beim Öffnen')}</label>

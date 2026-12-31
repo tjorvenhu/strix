@@ -484,9 +484,4 @@ export const mail: Dictionary = {
 
   // Fassungen der Konfiguration
   "Fassung zurückholen": "Restore version",
-  "Die helle Fassung des Logos passt nicht zusätzlich in die Seiten. Im dunklen Modus steht deshalb das Logo selbst auf einer weißen Fläche.": "The light version of the logo does not fit into the pages as well. In dark mode the logo itself is shown on a white area.",
-  "Mit diesem dunklen Hintergrund ist die Seite immer dunkel.": "With this dark background the page is always dark.",
-  "Im dunklen Modus rechnet Strix passende dunkle Töne daraus.": "In dark mode Strix derives matching dark tones from them.",
-  "Im dunklen Modus: {file}": "In dark mode: {file}",
-  "Im dunklen Modus steht das Logo auf einer weißen Fläche.": "In dark mode the logo stands on a white area.",
 };

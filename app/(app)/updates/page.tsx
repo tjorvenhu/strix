@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
@@ -99,7 +100,8 @@ export default function UpdatesPage() {
   const allowed = useAllowed();
   const now = useNow(30_000);
 
-  const [data, setData] = useState<UpdatesData | null>(null);
+  const [data, setData] = useState<UpdatesData | null>(() => lastKept('updates') ?? null);
+  useKeep('updates', data);
   const [error, setError] = useState('');
   /** Eine Abfrage ist gescheitert. Während eines Tauschs ist das zu erwarten. */
   const [offline, setOffline] = useState(false);

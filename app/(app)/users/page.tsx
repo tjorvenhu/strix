@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import { Fingerprint, Plus, UserRound, UsersRound } from 'lucide-react';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import ErrorNote from '@/components/ErrorNote';
@@ -59,7 +60,8 @@ function UsersView() {
   const extended = session.features?.oidc === true;
   const areas = extended ? AREAS : AREAS.filter((entry) => entry.key !== 'anbieter');
   const [area, selectArea] = useArea(areas, '/users');
-  const [data, setData] = useState<Loaded | null>(null);
+  const [data, setData] = useState<Loaded | null>(() => lastKept('users') ?? null);
+  useKeep('users', data);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
 

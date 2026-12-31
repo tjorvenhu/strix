@@ -126,6 +126,9 @@ laufen auseinander. Geprüft von `tests/ui/shared-parts.test.ts`.
 - **Adressen und Konten sind überall anklickbar** (`components/DetailLinks.tsx`): `AddressButton` öffnet, was
   eine IP aufrief, `AccountButton`, was ein Konto darf und zuletzt tat. Beide Fenster hängen einmal im Rahmen
   (`DetailHost`). Wer das Recht dazu nicht hat, sieht Text. Eine IP oder E-Mail steht deshalb nie als nackter Text da.
+- **Eine Seite fängt mit ihrem letzten Stand an** (`ui/tool/useKept.ts`) und frischt ihn im Hintergrund auf. Der
+  Platzhalter steht nur beim ersten Öffnen. Nicht für Formulare, die ihre Felder einmal belegen, und bearbeiten
+  lässt sich ein Ziel erst mit der neuen Antwort.
 - **Eine Anfrage steht mit Domain und Pfad da**, wo Strix die Domain kennt (`lib/haproxy/target-hosts.ts`).
 
 - **Eine Gruppe mit Überschrift klappt zu**, die Überschrift ist der Knopf

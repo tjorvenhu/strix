@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import { useApp } from '@/components/AppShell';
 import { errorText } from '@/components/errorText';
 import { useMountedLoad } from '@/components/useMountedLoad';
@@ -15,7 +16,8 @@ export type Origins = OriginsView & { you: { ip: string; group: OriginGroup } | 
 export function useOrigins(): { data: Origins | null; error: string } {
   const { apiFetch } = useApp();
   const { t } = useT();
-  const [data, setData] = useState<Origins | null>(null);
+  const [data, setData] = useState<Origins | null>(() => lastKept('origins') ?? null);
+  useKeep('origins', data);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {

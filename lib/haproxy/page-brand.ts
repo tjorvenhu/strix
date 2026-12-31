@@ -44,8 +44,6 @@ export interface PageBrand {
   accent: string | null;
   /** Das Logo für helle Flächen. */
   logo: PageBrandImage | null;
-  /** Die helle Fassung für dunkle Flächen. */
-  logoDark: PageBrandImage | null;
   /** Es gibt ein Logo, aber es ist allein schon größer als eine Seite. */
   logoTooLarge: boolean;
 }
@@ -61,18 +59,15 @@ function pageImage(image: BrandingImage | null, max: number): PageBrandImage | '
  */
 export function pageBrandFrom(
   branding: Branding,
-  images: { logo: BrandingImage | null; logoDark: BrandingImage | null },
+  logoImage: BrandingImage | null,
   /** Was ein Bild wiegen darf. Vorgabe ist die Grenze einer Seite, die HAProxy ausliefert. */
   max = PAGE_MAX_BYTES
 ): PageBrand | null {
-  const logo = branding.images.logo ? pageImage(images.logo, max) : null;
-  const logoDark = branding.images.logoDark ? pageImage(images.logoDark, max) : null;
+  const logo = branding.images.logo ? pageImage(logoImage, max) : null;
   const brand: PageBrand = {
     name: branding.name,
     accent: branding.accent ? readableAccent(branding.accent) : null,
     logo: logo === 'too-large' ? null : logo,
-    // Ohne helles Logo gibt es keine Umschaltung, und eine dunkle Fassung allein ersetzt es nicht.
-    logoDark: logo && logo !== 'too-large' && logoDark && logoDark !== 'too-large' ? logoDark : null,
     logoTooLarge: logo === 'too-large',
   };
   return brand.name || brand.accent || brand.logo || brand.logoTooLarge ? brand : null;
@@ -96,11 +91,8 @@ export function setActiveBrand(brand: PageBrand | null): void {
 
 /* ── Das Aussehen einer Seite ── */
 
-/**
- * Wie viel vom Logo der Darstellung in die Seiten passt: `both` helles und
- * dunkles, `light` nur das helle, `name` keines, dafür der Name als Text.
- */
-export type BrandLogoFit = 'both' | 'light' | 'name';
+/** Ob das Logo der Darstellung in die Seiten passt. `name`: es passt nicht, dafür steht der Name als Text. */
+export type BrandLogoFit = 'logo' | 'name';
 
 /** Ob die Seiten das Logo der Darstellung zeigen würden, wenn es passt. */
 export function usesBrandLogo(design: PageDesign, brand: PageBrand | null): boolean {
@@ -112,7 +104,7 @@ export function usesBrandLogo(design: PageDesign, brand: PageBrand | null): bool
  * im Aufbau von Strix entsteht (`builtInDesign`), `fit` kommt aus
  * `brandLogoFit`.
  */
-export function brandedTheme(design: PageDesign, brand: PageBrand | null, fit: BrandLogoFit = 'both'): StaticTheme {
+export function brandedTheme(design: PageDesign, brand: PageBrand | null, fit: BrandLogoFit = 'logo'): StaticTheme {
   const theme = designTheme(design);
   if (!brand) return theme;
 
@@ -120,10 +112,7 @@ export function brandedTheme(design: PageDesign, brand: PageBrand | null, fit: B
 
   if (design.logo.kind === 'strix') {
     if (brand.logo && fit !== 'name') {
-      theme.logo = {
-        src: logoDataUri(brand.logo),
-        ...(fit === 'both' && brand.logoDark ? { darkSrc: logoDataUri(brand.logoDark) } : {}),
-      };
+      theme.logo = { src: logoDataUri(brand.logo) };
     } else if (brand.logo || brand.logoTooLarge || brand.name) {
       // Ein Logo, das nicht passt, oder ein Name ohne Logo: das Zeichen von Strix
       // gehört nicht auf die Seite eines anderen Namens.

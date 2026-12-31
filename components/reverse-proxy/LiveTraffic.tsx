@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import Link from '@/ui/tool/Link';
 import { Activity, AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Timer, Users } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
@@ -59,7 +60,8 @@ export default function LiveTraffic({
   const { apiFetch } = useApp();
   const { t, locale } = useT();
   const now = useNow(LIVE_POLL_MS);
-  const [live, setLive] = useState<LiveStats | null>(null);
+  const [live, setLive] = useState<LiveStats | null>(() => lastKept(`live ${scope ?? ''}`) ?? null);
+  useKeep(`live ${scope ?? ''}`, live);
   const [error, setError] = useState('');
 
   const latestRef = useRef<string | null | undefined>(undefined);

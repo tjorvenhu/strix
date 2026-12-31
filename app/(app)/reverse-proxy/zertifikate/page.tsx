@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import { useSearchParams } from 'next/navigation';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
@@ -141,7 +142,8 @@ function Certificates() {
   // Stündlich genügt: daran hängt nur, ob „läuft bald ab" oder „abgelaufen" dasteht.
   const now = useNow(60 * 60 * 1000);
 
-  const [rows, setRows] = useState<ProxyCertificates[]>([]);
+  const [rows, setRows] = useState<ProxyCertificates[]>(() => lastKept('certificates') ?? []);
+  useKeep('certificates', rows);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -479,7 +481,7 @@ function Certificates() {
 
       {area === 'zertifikate' && error && <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>}
 
-      {area !== 'zertifikate' ? null : loading ? (
+      {area !== 'zertifikate' ? null : loading && rows.length === 0 ? (
         <SkeletonTable />
       ) : rows.length === 0 ? (
         // Nach einem gescheiterten Laden steht nur die Meldung oben: über HAProxy ist dann nichts bekannt.

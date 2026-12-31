@@ -218,8 +218,8 @@ const IN_0_9: Record<string, string> = {
   'en-504': 'bafeb14eabeb07e5413189e2c8e09cc291961dfc42036d1c57a090f9e923938e',
 };
 
-/** Seit 1.1.6: der Inhalt kommt nacheinander herein, der Knopf zeigt, dass etwas läuft. */
-const SINCE_1_1: Record<string, string> = {
+/** 1.1.6: der Inhalt kommt nacheinander herein, der Knopf zeigt, dass etwas läuft. */
+const IN_1_1_6: Record<string, string> = {
   'de-400': 'a755d10b1fbf8af85266937b15e4d4159e089eb1ef75d511d2521785d90bbea6',
   'de-401': '86175109098291fc3aed2bb75f8a94f4f11d6034c3596581865abe957bcbda76',
   'de-403': 'ec62d42f97348a62639cf7f9f163ed5ac165adde5571f5a37fd3ed40045499b0',
@@ -250,8 +250,40 @@ const SINCE_1_1: Record<string, string> = {
   'en-504': 'a490da88b70fe49dc2f4b1cff2f0b6c8bd2d8c231d753625439aea3c7dc65e98',
 };
 
+/** Seit 1.1.7: ohne dunklen Modus. */
+const SINCE_1_1: Record<string, string> = {
+  'de-400': 'f9faaa9fac476f0570d9621866c50cfe5f489ce88ffab913aa9dc8211c3f57af',
+  'de-401': '6565340e914543e4eb7c17e092cb7945a50bbac68c8ec03ec5c49681a27e7709',
+  'de-403': '80a2c2801680ca0b8f69ccc254cac174a62009b7a2c7f5a6e21030a422dd328a',
+  'de-404': '746a932f4667e7104a6b1e49bf38d9f296b1ae67d98659d34174e9af8da51061',
+  'de-405': '14246b824d9e3602c90bdac430f7fb0a558969f441f7693f34fda566cfd4815b',
+  'de-408': '748b9c6f811ed9650f9123fbbaa9312b05cbc1dc20be40ad4ba235eff3a9a026',
+  'de-410': 'fdfa54a4c4145404326405a158b76cb7367ef010e4788a07c4da9154755e312c',
+  'de-413': '8590d7abf3e6ca3f25cb5025336b2e0164bb10322675917df225066f532aaaaf',
+  'de-429': '0fb63f68ba1017574f3e12b560fe5ced253cf7ca911b189f037b81fef2c889da',
+  'de-500': '0603f9bb7894573f293c8d9e3c8a7cf95cc190d4210464f88e0e512e0d368303',
+  'de-501': '232e94a40b61b281af084e4845baa7e581a81a9e2e399cbcb1751ebf957d8e72',
+  'de-502': '4ad3d5ba5d21ec6d96616c95825bef0cf64568f5b1bf7c8b21a2a38a1d83a1d7',
+  'de-503': 'f4dab17f9786b6b86ab42578ec3d90758b3dd86cb9f28ebbda4e2979a03b9f28',
+  'de-504': 'c7cbb542079a8da721c4ccd46296128f72cfc03ad4f3016dbb4167fd711dccb4',
+  'en-400': 'e651b64344cda8b5672581ea743f805ee4a66095a9b67b8b3dc5f3177133c518',
+  'en-401': '7411fbe82cb76cfaec2d6d163e10393a19e590628c0f97053f76ed86f00764cd',
+  'en-403': '3445d8635b0408a2a350115a033d4e48710b2097d185d611982fa3469e99b276',
+  'en-404': '6248658547e1f9b34d678db36f14e476d81127f750540b4c7c27206d34737313',
+  'en-405': 'f87cdc851de3890df745a9074f6e462fc21e95e0997fe6c2d388709b437463a9',
+  'en-408': '0ed94045e1490affaa878ae5e3f2e2bb80475ba0715b6035b4f842b4304f94c0',
+  'en-410': '9ccac0b43935370c20108067060f6fc1029a3d845634235ec89e8b1a609c2f51',
+  'en-413': 'c4fb5ea395881b0fcede1df16216f14a2290fa0a7c1868ae72c4591cf3cfdcdd',
+  'en-429': 'bd4b2cb018bf41c77fc17bc060d81d6343b41df9cc1e0ebdd360295b55f89212',
+  'en-500': '53ae2667d46bfaff5e0c77d033a5b8abb465557ff901b4b8ff930cc44284fe91',
+  'en-501': '86d17fb543ba714886d7d0a6a34051e8e77c52f17826dfd34d240a156aae9a8f',
+  'en-502': 'e9650060416ec53f24afb019b2eda7df21db0f8e9cbf70ec5ec55f42c49889ec',
+  'en-503': '9908c6f9d3921413705ef39e453bb9008f35eef2561f7e366086c865014105a4',
+  'en-504': '8ed95e976c41216438f9fa061c2ddea14ec80bd163f66bda14192a78aee6734c',
+};
+
 const FORMER_STANDARD = new Set(
-  [UNTIL_0_5, SINCE_0_6, IN_0_7_0, IN_0_7_1, IN_0_8, IN_0_9, SINCE_1_1].flatMap((pages) => Object.values(pages))
+  [UNTIL_0_5, SINCE_0_6, IN_0_7_0, IN_0_7_1, IN_0_8, IN_0_9, IN_1_1_6, SINCE_1_1].flatMap((pages) => Object.values(pages))
 );
 
 /** Ob eine Datei Byte für Byte eine Standardseite einer früheren oder der jetzigen Fassung ist. */

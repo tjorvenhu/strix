@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { lastKept, useKeep } from '@/ui/tool/useKept';
 import { useApp } from '@/components/AppShell';
 import { errorText } from '@/components/errorText';
 import { subscribeRunFinished } from '@/components/runs/runs';
@@ -15,7 +16,8 @@ const POLL_MS = 30_000;
 export function useRejections(): { data: RejectionsView | null; error: string } {
   const { apiFetch } = useApp();
   const { t } = useT();
-  const [data, setData] = useState<RejectionsView | null>(null);
+  const [data, setData] = useState<RejectionsView | null>(() => lastKept('rejections') ?? null);
+  useKeep('rejections', data);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {

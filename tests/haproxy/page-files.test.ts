@@ -22,7 +22,7 @@ import type { PageBrand } from '@/lib/haproxy/page-brand';
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
-const BRAND: PageBrand = { name: 'Beispiel GmbH', accent: '#c2410c', logo: null, logoDark: null, logoTooLarge: false };
+const BRAND: PageBrand = { name: 'Beispiel GmbH', accent: '#c2410c', logo: null, logoTooLarge: false };
 
 /** Eine 503 und eine 404 aus Strix 0.5 (Prüfsummen aus `page-history.ts`). */
 const OLD_503 = '332cfdbdbac9c4e8d80463645ae382a3544cc1318988878ae01fe8e0a0734958';
