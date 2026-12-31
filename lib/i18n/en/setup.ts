@@ -75,7 +75,7 @@ export const setup: Dictionary = {
   "Oder bei {provider}: die Domain zeigt dann überall auf diese interne Adresse. Manche Router verwerfen solche Antworten (Rebind-Schutz).": "Or at {provider}: the domain then points to this internal address everywhere. Some routers discard such answers (rebind protection).",
   "Mit dem Wildcard-Zertifikat lohnt sich auch ein Eintrag für *.{base}: weitere Ziele sind dann ohne neuen Eintrag erreichbar.": "With the wildcard certificate, a record for *.{base} is also worthwhile: further targets are then reachable without a new record.",
   "Bei {provider}": "At {provider}",
-  "Über den Knopf unten oder von Hand. Es muss die öffentliche Adresse dieses Servers sein.": "With the button below or by hand. It must be the public address of this server.",
+  "Über den Knopf oben oder von Hand. Es muss die öffentliche Adresse dieses Servers sein.": "With the button above or by hand. It must be the public address of this server.",
   "Bei Ihrem DNS-Anbieter": "At your DNS provider",
   "Es muss die öffentliche Adresse dieses Servers sein.": "It must be the public address of this server.",
   "Bei {provider} anlegen": "Create at {provider}",

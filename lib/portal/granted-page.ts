@@ -16,6 +16,7 @@ export function grantedPage(
   reachable: readonly { name: string; note?: string; href: string | null }[]
 ): AccessPage {
   return {
+    symbol: 'ok',
     title: both(msgid('Sie sind freigeschaltet')),
     subtitle: both(msgid('Solange diese Seite offen ist, bleibt es dabei.')),
     body:

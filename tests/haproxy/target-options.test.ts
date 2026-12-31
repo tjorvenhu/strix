@@ -24,7 +24,8 @@ import { readRewriteLine, rewriteLine, rewritePath, validateRewrite } from '@/li
 import { countryLockout } from '@/lib/haproxy/protection-guard';
 import { refuseSurfaceOptions, surfaceTarget } from '@/lib/haproxy/protected';
 import { mergeServicePatch, mergeStreamPatch } from '@/lib/haproxy/patch';
-import { addStream, parseStreams, readStreamInput, removeStream, replaceStream, toStreamInput, validateStreamInput, type CreateStreamInput } from '@/lib/haproxy/streams';
+import { addStream, parseStreams, readStreamInput, removeStream, replaceStream, validateStreamInput, type CreateStreamInput } from '@/lib/haproxy/streams';
+import { toStreamInput } from '../helpers/stream-input';
 import { germanText, type Message } from '@/lib/i18n/translate';
 
 /** Healthcheck, Reserve, Umschreiben, Komprimierung und Länder: schreiben, zurücklesen, ändern, wegnehmen. */

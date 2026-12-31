@@ -118,6 +118,7 @@ const DATA_OK: DataApplyResult = {
   steps: [{ label: 'Konten übernommen', ok: true, detail: '2 Konten, 1 neu' }],
   changes: ['Konten: 2 Konten, 1 neu'],
   localFingerprint: 'e'.repeat(64),
+  localLookFingerprint: null,
 };
 
 const SUCCESS: ApplyResult = { ok: true, steps: [{ label: 'HAProxy neu geladen', ok: true }], localFingerprint: 'c'.repeat(64), changed: true };
@@ -215,6 +216,7 @@ describe('der Datenteil eines Pakets', () => {
       steps: [{ label: 'Konten übernehmen', ok: false, detail: 'Datenbank nicht erreichbar' }],
       changes: [],
       localFingerprint: null,
+      localLookFingerprint: null,
     } satisfies DataApplyResult;
     const data = sampleSyncData();
     await acceptBundle(await bundle(100, PRIMARY, data));

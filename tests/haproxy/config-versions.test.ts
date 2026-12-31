@@ -129,12 +129,16 @@ async function finished(runId: string): Promise<HaproxyRun> {
   }
 }
 
+/** Jede Fassung samt Inhalt, die neueste zuerst. */
+const allVersions = () =>
+  db.listDocuments<HaproxyConfigVersion>(COLLECTIONS.HAPROXY_VERSIONS, [db.Query.orderDesc('savedAt'), db.Query.limit(store.VERSIONS_KEEP)]);
+
 /** Zwei Fassungen, die zweite steht in der Datei. */
 async function twoVersions(before = V1, after = V2): Promise<string> {
   await store.saveVersion(before, origin());
   await store.saveVersion(after, origin());
   machine.files.set(CFG, after);
-  return (await store.listVersions())[1].$id;
+  return (await allVersions())[1].$id;
 }
 
 suite('Fassungen der Konfiguration', () => {
@@ -169,7 +173,7 @@ suite('Fassungen der Konfiguration', () => {
   describe('Speichern', () => {
     it('legt den Text nur verschlüsselt ab und bekommt ihn Zeichen für Zeichen zurück', async () => {
       await store.saveVersion(V1, origin());
-      const [row] = await store.listVersions();
+      const [row] = await allVersions();
       expect(row).toMatchObject({ cause: 'update', by: 'max@example.org', subject: 'app', sha256: createHash('sha256').update(V1).digest('hex') });
       expect(store.openConfig(row.content)).toBe(V1);
       const stored = JSON.stringify(row);
@@ -179,12 +183,12 @@ suite('Fassungen der Konfiguration', () => {
     it('hält denselben Inhalt nur einmal, ein wiedergekommener rückt nach vorn', async () => {
       await store.saveVersion('a\n', origin());
       await store.saveVersion('a\n', origin('eva@example.org'));
-      expect(await store.listVersions()).toHaveLength(1);
-      expect((await store.listVersions())[0].by).toBe('max@example.org');
+      expect(await allVersions()).toHaveLength(1);
+      expect((await allVersions())[0].by).toBe('max@example.org');
 
       await store.saveVersion('b\n', origin());
       await store.saveVersion('a\n', origin('eva@example.org'));
-      const rows = await store.listVersions();
+      const rows = await allVersions();
       expect(rows.map((row) => store.openConfig(row.content))).toEqual(['a\n', 'b\n']);
       expect(rows[0].by).toBe('eva@example.org');
     });
@@ -193,7 +197,7 @@ suite('Fassungen der Konfiguration', () => {
       for (let i = 1; i <= store.VERSIONS_KEEP + 3; i++) await store.saveVersion(`stand ${i}\n`, origin());
       const all = await db.listAll<HaproxyConfigVersion>(COLLECTIONS.HAPROXY_VERSIONS);
       expect(all).toHaveLength(50);
-      const texts = (await store.listVersions()).map((row) => store.openConfig(row.content));
+      const texts = (await allVersions()).map((row) => store.openConfig(row.content));
       expect(texts[0]).toBe('stand 53\n');
       expect(texts.at(-1)).toBe('stand 4\n');
     });
@@ -201,14 +205,14 @@ suite('Fassungen der Konfiguration', () => {
     it('hält vor dem Schreiben fest, was von Hand geändert wurde', async () => {
       const capture = () => store.captureConfig({}, 'before');
       expect(await capture()).toBe(true);
-      expect((await store.listVersions()).map((row) => row.cause)).toEqual(['initial']);
+      expect((await allVersions()).map((row) => row.cause)).toEqual(['initial']);
       // Unverändert: nichts Neues.
       await capture();
-      expect(await store.listVersions()).toHaveLength(1);
+      expect(await allVersions()).toHaveLength(1);
 
       machine.files.set(CFG, `${V1}# von Hand\n`);
       await capture();
-      const [latest] = await store.listVersions();
+      const [latest] = await allVersions();
       expect(latest).toMatchObject({ cause: 'manual', by: null, runId: null });
       expect(store.openConfig(latest.content)).toContain('# von Hand');
     });
@@ -254,6 +258,18 @@ suite('Fassungen der Konfiguration', () => {
     });
   });
 
+  it('liest die Liste ohne Inhalt und kennt nur Läufe, die es noch gibt', async () => {
+    const query = await import('@/lib/db/config-version-query');
+    await twoVersions();
+    const infos = await query.readVersionInfos(store.VERSIONS_KEEP);
+    expect(infos).toEqual((await allVersions()).map(({ content: _content, ...info }) => info));
+    expect(await query.readVersionInfos(1)).toEqual(infos.slice(0, 1));
+
+    const run = await db.createDocument<HaproxyRun>(COLLECTIONS.HAPROXY_RUNS, { status: 'success', startedAt: new Date().toISOString() });
+    expect(await query.knownRuns([run.$id, 'f'.repeat(32)])).toEqual(new Set([run.$id]));
+    expect(await query.knownRuns([])).toEqual(new Set());
+  });
+
   describe('Zurückholen', () => {
     it('läuft wie jeder Vorgang und lässt den heutigen Stand als Fassung stehen', async () => {
       const id = await twoVersions();
@@ -265,7 +281,7 @@ suite('Fassungen der Konfiguration', () => {
       expect(machine.log).toEqual(['prüfen', 'backup', 'einsetzen', 'laden']);
       expect(machine.files.get(CFG)).toBe(V1);
 
-      const rows = await store.listVersions();
+      const rows = await allVersions();
       expect(rows.map((row) => row.cause)).toEqual(['version-restore', 'manual', 'update']);
       expect(rows[0]).toMatchObject({ $id: id, by: 'max@example.org', runId });
       expect(store.openConfig(rows[1].content)).toContain('# von Hand');
@@ -311,7 +327,7 @@ suite('Fassungen der Konfiguration', () => {
 
     it('lehnt den heutigen Stand ab', async () => {
       await twoVersions();
-      await refused((await store.listVersions())[0].$id, 'heutige Stand');
+      await refused((await allVersions())[0].$id, 'heutige Stand');
     });
 
     it('sagt, welche Datei fehlt', async () => {
@@ -334,7 +350,7 @@ suite('Fassungen der Konfiguration', () => {
       expect((await finished((await versions.startConfigRestore(withBalancer, caller, true)).runId)).status).toBe('success');
 
       // Und andersherum: die Fassung kennt den Load Balancer nicht, der es heute schickt.
-      const without = (await store.listVersions()).find((row) => store.openConfig(row.content) === V2)!.$id;
+      const without = (await allVersions()).find((row) => store.openConfig(row.content) === V2)!.$id;
       machine.log = [];
       await refused(without, 'Schalten Sie es dort');
     });
@@ -369,7 +385,7 @@ suite('Fassungen der Konfiguration', () => {
       actor,
     });
     expect((await finished(run.$id)).status).toBe('success');
-    const rows = await store.listVersions();
+    const rows = await allVersions();
     expect(rows.map((row) => row.cause)).toEqual(['scope-add', 'initial']);
     expect(rows[0]).toMatchObject({ runId: run.$id, by: 'max@example.org', subject: 'intern' });
     expect(store.openConfig(rows[0].content)).toBe(machine.files.get(CFG));

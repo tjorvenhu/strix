@@ -88,6 +88,8 @@ import {
   settingsOverview,
 } from '../settings-actions';
 import { EXPOSURES, CERTIFICATE_SOURCES } from '../settings';
+import { ENTERPRISE_FEATURES } from '../enterprise-features';
+import { EXPERIMENTAL_FEATURES } from '../haproxy/experimental-features';
 import { BLOCKLIST_IDS, ORIGIN_LISTS } from '../haproxy/shield';
 import { checkAddressMove } from '../address-move';
 import { reissueCertificate, removeCertificate } from '../haproxy/certificate-actions';
@@ -1410,17 +1412,24 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Partial update of the Strix settings: only the fields you send change. ' +
       'Not possible here: the Strix address (moving it is a guided process in the web interface), the SMTP server and its password ' +
-      '(whoever redirects the mail server receives password reset links), and the certificate source ' +
+      '(whoever redirects the mail server receives password reset links), the return domain of sign-in providers, and the certificate source ' +
       '(use update_certificate_settings). Changing exposure changes how future certificates are requested, existing ones stay. ' +
       'A new acmeEmail is registered with the certificate authority; the result is in "acme". Example: {"notifyRecipients":["ops@example.com"]}.',
     input: {
       acmeEmail: z.string().nullable().optional().describe('Contact address for the ACME account (Let\'s Encrypt).'),
       exposure: z.enum(EXPOSURES as [string, ...string[]]).optional().describe('"internal" or "public".'),
       experimental: z
-        .boolean()
+        .union([z.boolean(), z.array(z.enum(EXPERIMENTAL_FEATURES))])
         .optional()
         .describe(
-          'false takes all experimental protection (shield, botCheck) out of HAProxy at once and keeps its settings; true brings it back. Starts a proxy run when needed (runId).'
+          'Which experimental protection is available. Replaces the list: "patterns" (shield.probes, shield.ban), "behaviour" (shield.guard), "lists" (shield.lists, shield.checks), "bot" (shield.bot, botCheck of targets; shield.checks needs it too). ' +
+            'What you leave out is taken out of HAProxy at once, its settings are kept until it is back on. true: all, false or []: none. Starts a proxy run when needed (runId).'
+        ),
+      enterprise: z
+        .union([z.boolean(), z.array(z.enum(ENTERPRISE_FEATURES))])
+        .optional()
+        .describe(
+          'Which enterprise features the web interface shows. Replaces the list; true: all, false or []: none. Only hides and shows: nothing is switched off, a feature that is set up stays visible, and API and MCP can always use all of them.'
         ),
       autoUpdate: z
         .boolean()

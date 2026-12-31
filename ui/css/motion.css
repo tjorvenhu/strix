@@ -198,13 +198,29 @@
 .feature-list.is-four { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 1300px) { .feature-list.is-four { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .feature-list.is-four { grid-template-columns: 1fr; } }
-.feature-row { display: flex; gap: 0.75rem; padding: 0.875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text-tertiary); transition: color var(--shell-slow), border-color var(--shell-slow), background-color var(--shell-slow); }
+/* Sieben Kacheln: die erste ist doppelt so breit, dann schließt jede Reihe bündig ab. */
+.feature-list.is-seven { grid-template-columns: repeat(4, 1fr); }
+.feature-list.is-seven > :first-child { grid-column: span 2; }
+@media (max-width: 1300px) { .feature-list.is-seven { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .feature-list.is-seven { grid-template-columns: 1fr; } .feature-list.is-seven > :first-child { grid-column: auto; } }
+.feature-row {
+  position: relative; display: flex; gap: 0.75rem; width: 100%; padding: 0.875rem 2.5rem 0.875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: none; color: var(--text-tertiary); font: inherit; text-align: left; cursor: pointer;
+  transition: color var(--shell-slow), border-color var(--shell-slow), background-color var(--shell-slow), transform var(--shell-base) var(--shell-ease);
+}
+.feature-row:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text-secondary); }
+.feature-row:active:not(:disabled) { transform: scale(0.985); }
+.feature-row:disabled { cursor: progress; }
 .feature-row > svg { flex-shrink: 0; margin-top: 0.125rem; }
-.feature-row > span { display: grid; align-content: start; gap: 0.125rem; font-size: 0.8125rem; }
+.feature-row > span:not(.feature-row__state) { display: grid; align-content: start; gap: 0.125rem; font-size: 0.8125rem; }
 .feature-row strong { font-weight: 600; }
 .feature-row small { font-size: 0.75rem; }
 .feature-row.is-on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-subtle); color: var(--text); }
+.feature-row.is-on:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
 .feature-row.is-on > svg { color: var(--accent); }
+.feature-row__state { position: absolute; top: 0.75rem; right: 0.75rem; display: grid; place-items: center; width: 1.125rem; height: 1.125rem; border-radius: 50%; color: var(--text-tertiary); }
+.feature-row.is-on .feature-row__state:has(> svg:not(.spin)) { background: var(--accent); color: var(--primary-fg); animation: chip-in 360ms var(--shell-spring); }
+.feature-row.is-on .feature-row__state svg:not(.spin) { width: 0.6875rem; height: 0.6875rem; }
 
 /* Wer weniger Bewegung will, bekommt keine. Fortschritt bleibt an Balken und Text zu sehen. */
 @media (prefers-reduced-motion: reduce) {

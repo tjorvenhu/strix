@@ -42,6 +42,7 @@ import { assertDataWritable } from '../sync/role';
 import { validateEmail, validatePassword } from '../validation';
 import { COLLECTIONS, type TwoFactorConfig, type UserGroup, type UserIdentity, type UserState } from '../types';
 import { auth } from './config';
+import { openedBy } from './external-session';
 import type { UserRole } from '../access';
 import { exclusive } from '../exclusive';
 import { byUser, listGroups, listIdentities, listProviders } from './groups';
@@ -375,6 +376,14 @@ export async function setPassword(userId: string, actingUserId: string, next: st
 /** Alle Sitzungen eines Kontos beenden. */
 export async function endSessions(userId: string): Promise<void> {
   await (await context()).internalAdapter.deleteUserSessions(userId);
+  sessionsChanged();
+}
+
+/** Die Sitzungen eines Kontos beenden, die dieser Anbieter eröffnet hat. Die mit Passwort laufen weiter. */
+export async function endSessionsOf(userId: string, provider: string): Promise<void> {
+  const { internalAdapter } = await context();
+  const tokens = (await internalAdapter.listSessions(userId)).map((session) => session.token).filter((token) => openedBy(token, provider));
+  if (tokens.length > 0) await internalAdapter.deleteSessions(tokens);
   sessionsChanged();
 }
 

@@ -1,3 +1,4 @@
+import { EXPERIMENTAL_FEATURES } from '@/lib/haproxy/experimental-features';
 import { createHash, createHmac } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
@@ -154,7 +155,7 @@ describe('Schutzregeln in haproxy.cfg', () => {
     const without = change(write(BASE, settings({ probes: 'block' })));
     expect(() => syncShield(without, context)).toThrow(/Bot-Prüfung/);
     // Der Schalter für Experimentelles räumt auch dann auf und lässt jeden durch.
-    expect(syncShield(without, { ...context, paused: true })).toContain('http-request set-var(txn.strix_bot_ok) bool(true)');
+    expect(syncShield(without, { ...context, features: [] })).toContain('http-request set-var(txn.strix_bot_ok) bool(true)');
     // Rechnet der Block sie schon, bleibt er wie immer stehen.
     const computed = change(write(BASE, settings({ probes: 'block', bot: 'always' })));
     expect(syncShield(computed, context)).toBe(computed);
@@ -187,23 +188,50 @@ describe('Experimentelles ist ausgeschaltet', () => {
   });
 
   it('lässt nichts davon in der Datei', () => {
-    expect(syncShield(write(BASE, everything), { ...context, paused: true })).toBe(BASE);
+    expect(syncShield(write(BASE, everything), { ...context, features: [] })).toBe(BASE);
   });
 
   it('nimmt auch einen Wunsch nicht an, der danach kommt', () => {
-    expect(syncShield(BASE, { settings: everything, ...context, paused: true })).toBe(BASE);
+    expect(syncShield(BASE, { settings: everything, ...context, features: [] })).toBe(BASE);
   });
 
   it('lässt an Zielen mit Bot-Prüfung jeden durch, ohne ihre Zeile anzufassen', () => {
     const text = BASE.replace(/\n*$/, `\n\nbackend laden\n    ${BOT_LINE}\n    server a 127.0.0.1:1\n`);
-    const paused = syncShield(write(text, everything), { ...context, paused: true });
+    const paused = syncShield(write(text, everything), { ...context, features: [] });
     expect(paused).toContain(BOT_LINE);
     expect(paused).toContain('http-request set-var(txn.strix_bot_ok) bool(true)');
     expect(paused).not.toMatch(/strix_(probe|listed|caught|watch|bans|bot_proof)/);
     expect(read(paused)).toEqual(DEFAULT_SHIELD);
-    expect(syncShield(paused, { ...context, paused: true })).toBe(paused);
+    expect(syncShield(paused, { ...context, features: [] })).toBe(paused);
     // Wieder ein: die Rechnung im Frontend kommt zurück.
-    expect(syncShield(paused, { ...context, paused: false })).toContain('strix_bot_proof');
+    expect(syncShield(paused, { ...context, features: EXPERIMENTAL_FEATURES })).toContain('strix_bot_proof');
+  });
+});
+
+describe('Nur eine Funktion ist ausgeschaltet', () => {
+  const everything = settings({ probes: 'block', ban: { hits: 3, duration: '10m' }, guard: { logins: 10, scans: 100, duration: '1h' }, lists: ['spamhaus'], checks: ['vpn'], bot: 'always' });
+  const without = (off: string) => EXPERIMENTAL_FEATURES.filter((feature) => feature !== off);
+  const target = BASE.replace(/\n*$/, `\n\nbackend laden\n    ${BOT_LINE}\n    server a 127.0.0.1:1\n`);
+
+  it.each([
+    ['patterns', { probes: 'off', ban: null }],
+    ['behaviour', { guard: null }],
+    ['lists', { lists: [], checks: [] }],
+    ['bot', { bot: 'targets', checks: [] }],
+  ])('%s fehlt, der Rest bleibt', (off, gone) => {
+    const text = syncShield(write(target, everything), { ...context, features: without(off) });
+    expect(read(text)).toEqual({ ...everything, ...gone });
+    expect(syncShield(text, { ...context, features: without(off) })).toBe(text);
+    expect(shieldOutdated(text, 'admin_ips')).toBe(false);
+  });
+
+  it('lässt ohne Bot-Prüfung am Ziel jeden durch, mit ihr nicht', () => {
+    const open = 'http-request set-var(txn.strix_bot_ok) bool(true)';
+    const bare = (text: string) => text.split('\n').some((line) => line.trim() === open);
+    const off = syncShield(write(target, everything), { ...context, features: without('bot') });
+    expect(bare(off)).toBe(true);
+    expect(off).not.toContain('strix_bot_proof');
+    expect(bare(syncShield(off, { ...context, features: EXPERIMENTAL_FEATURES }))).toBe(false);
   });
 });
 

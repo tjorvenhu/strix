@@ -14,7 +14,7 @@ const FRESH: CurrentState = {
   config: renderBaseConfig({ ipv6: false, errorStatuses: [] }),
   haproxy: files({ 'haproxy.cfg': 'x', 'certs/000-strix-default.pem': 'platzhalter', 'errors/404.http': 'von Strix' }),
   acme: files({ 'account.conf': '', 'ca/acme.example/account.key': 'konto' }),
-  experimental: true,
+  experimental: ['patterns', 'behaviour', 'lists', 'bot'],
 };
 const content = (map: ArchiveFiles, path: string) => map.get(path)?.content.toString('utf8');
 const conf = (map: ArchiveFiles, path: string) => parseConf(content(map, path) ?? '');

@@ -72,6 +72,7 @@ function codePage(portal: boolean, ticket: string, note?: Page['note'], status =
 export function loggedOutPage(): Promise<Response> {
   return render(
     {
+      symbol: 'ended',
       title: both(msgid('Abgemeldet')),
       subtitle: both(msgid('Sie sind auf dieser Website abgemeldet.')),
       body: staticButton(both(msgid('Neu anmelden')), ACCESS_PATHS.login),
@@ -83,6 +84,7 @@ export function loggedOutPage(): Promise<Response> {
 function deniedPage(portal: boolean): Promise<Response> {
   return render(
     {
+      symbol: 'denied',
       title: both(msgid('Kein Zugriff')),
       subtitle: both(portal ? msgid('Für Ihr Konto ist hier nichts freigegeben.') : msgid('Ihr Konto ist für diese Website nicht freigegeben.')),
       body: staticButton(both(msgid('Anderes Konto verwenden')), ACCESS_PATHS.login),

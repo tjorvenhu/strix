@@ -17,6 +17,7 @@ import { useApp } from '@/components/AppShell';
 import AccessLock from '@/components/AccessLock';
 import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
+import { draftOf } from '@/components/draft';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import { SkeletonDetail } from '@/components/Skeleton';
@@ -261,7 +262,7 @@ function Backup() {
   }
 
   const form = draft ?? formFrom(data.settings);
-  const edit = (patch: Partial<FormState>) => setDraft({ ...form, ...patch });
+  const edit = (patch: Partial<FormState>) => setDraft(draftOf({ ...form, ...patch }, formFrom(data.settings)));
   /** Der Lauf, aus dem die Liste der Dateien stammt. Sein Ordner kann ein früherer sein. */
   const listedRun = data.files ? data.runs.find((run) => run.files.length > 0) : undefined;
   const historyColumns: HistoryColumn<RunView>[] = [

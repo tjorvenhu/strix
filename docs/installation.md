@@ -300,7 +300,7 @@ die Strix verwaltet, oder zu einem acme-dns-Server. Danach erneuern sich die Zer
 
 <img src="images/de/cname.webp" alt="Zertifikate über einen CNAME-Eintrag: Name und Ziel zum Kopieren, Strix bestätigt, dass der Eintrag stimmt" width="100%">
 
-**Anmeldung mit dem Firmenkonto (OIDC).** Schalten Sie unter „Allgemein“ den Enterprise-Modus ein. Dann
+**Anmeldung mit dem Firmenkonto (OIDC).** Schalten Sie unter „Allgemein“ die Enterprise-Funktion „Anmeldung über OIDC“ ein. Dann
 gibt es unter „Benutzer“ den Reiter „Anbieter“:
 
 1. Beim Anbieter eine Anwendung mit der Rückkehradresse anlegen, die Strix dort anzeigt. Eine reicht für alle Websites.
@@ -574,7 +574,7 @@ jeder Änderung die Konfiguration, Zertifikate, Fehlerseiten und die Konten bei 
 Zertifizierungsstelle und liefert damit aus, wenn der Hauptknoten ausfällt. Dazu kommen
 Konten, Einstellungen, DNS-Zonen, CNAME-Wege und API-Keys.
 
-Beide Server brauchen dieselbe Fassung von Strix. Zuerst auf beiden unter „Allgemein“ den Enterprise-Modus einschalten,
+Beide Server brauchen dieselbe Fassung von Strix. Zuerst auf beiden unter „Allgemein“ die Enterprise-Funktion „Abgleich“ einschalten,
 dann erscheint „Abgleich“ in der Leiste.
 
 1. Auf dem zweiten Server unter „Abgleich“ die Rolle „Folgeknoten“ wählen und
@@ -672,7 +672,7 @@ etwa mit `systemctl disable --now apache2`. Danach `docker compose up -d`.
   einen eigenen ACME-Server im Netz oder hochgeladene Zertifikate. Das alles steht
   unter „Zertifikate“: hochgeladen wird im ersten Reiter, DNS-Anbieter, CNAME-Eintrag,
   ACME-Server und Herkunft stehen unter „Ausstellung“. Ein eigener ACME-Server
-  und eigene Nameserver erscheinen im Enterprise-Modus („Allgemein“).
+  und eigene Nameserver sind Enterprise-Funktionen und erscheinen, wenn Sie sie unter „Allgemein“ einschalten.
 - **Zu viele Versuche?** Let's Encrypt begrenzt fehlgeschlagene Anträge. Zum
   Testen `STRIX_ACME_SERVER=letsencrypt_test` verwenden.
 - Die Schritte jedes Vorgangs mit der genauen Meldung stehen unter „Logs“.

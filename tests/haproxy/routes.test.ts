@@ -392,3 +392,33 @@ describe('Eine Wildcard vor der genauen Domain', () => {
     expect(service.editable).toBe(true);
   });
 });
+
+describe('Ein Pfad unter dem kürzeren einer anderen Regel', () => {
+  const rule = (name: string, ...paths: string[]) => ({ ...COOLIFY.routes[0], name, paths });
+  const names = (routes: object[]) => readServiceInput({ ...COOLIFY, routes }).routes.map((route) => route.name);
+
+  it('kommt vor ihn, alles andere bleibt in seiner Reihenfolge', () => {
+    expect(names([rule('api', '/api'), rule('b', '/b'), rule('v2', '/api/v2'), rule('a', '/a')])).toEqual(['b', 'v2', 'api', 'a']);
+    expect(names([rule('alles', '/'), rule('b', '/b'), rule('a', '/a/x')])).toEqual(['b', 'a', 'alles']);
+    expect(names([rule('b', '/b'), rule('a', '/a')])).toEqual(['b', 'a']);
+  });
+
+  it('wird abgelehnt, wenn keine Reihenfolge beiden Regeln gerecht wird', () => {
+    const input = { ...COOLIFY, routes: [rule('eins', '/api', '/b/x'), rule('zwei', '/api/v2', '/b')] };
+    expect(de(validateCreateInput(input))).toMatch(/„eins“ und „zwei“|„zwei“ und „eins“/);
+  });
+
+  it('ordnet eine vorhandene Datei nicht von selbst um', () => {
+    const text = addService(CONFIG, { ...COOLIFY, routes: [rule('api', '/api'), rule('v2', '/api/v2')] });
+    const service = find(text, 'coolify');
+    expect(service.routes.map((route) => route.name)).toEqual(['api', 'v2']);
+    expect(replaceService(text, 'coolify', toCreateInput(service))).toBe(text);
+  });
+});
+
+describe('Der Name einer Pfad-Regel', () => {
+  it('darf keiner einer TCP-Weiterleitung sein', () => {
+    const text = CONFIG.replace('# END AUTO INTERN BACKENDS', 'listen coolify_terminal\n    mode tcp\n    bind :2222\n\n# END AUTO INTERN BACKENDS');
+    expect(() => addService(text, COOLIFY)).toThrow(/terminal.*schon vergeben/);
+  });
+});

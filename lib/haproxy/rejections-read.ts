@@ -17,8 +17,10 @@ import { addressInNetwork } from '../geoip/networks';
 import { listShieldHits } from './bans';
 import { deniedPathTest } from './lock-exceptions';
 import { parseLogOutput, type RequestEntry } from './log-view';
+import { targetHosts, withHosts } from './target-hosts';
 import { needsBot } from './shield';
 import { summariseRejections, type RejectionContext, type RejectionSummary } from './rejections';
+import { recentRejections } from './rejections-cache';
 
 /** Obergrenze an Arbeit: mehr Zeilen liest niemand, auch wenn 24 Stunden mehr hätten. */
 export const SCAN_LINES = 500_000;
@@ -27,8 +29,6 @@ const KEEP_LINES = 20_000;
 const MAX_GROUPS = 200;
 const HOUR_MS = 3_600_000;
 const REJECTION_HOURS = 24;
-/** Übersicht, Seite und mehrere Fenster fragen im Takt: einmal lesen genügt allen. */
-const CACHE_MS = 10_000;
 
 /**
  * Alles, was HAProxy selbst mit 403 oder 429 beantwortete (`P` oder `L` am Ende der Sitzung).
@@ -154,7 +154,10 @@ async function read(): Promise<RejectionsView> {
     sshExec(await getSSHConfig(localServer()), rejectionsCommand(HAPROXY_LOG_FILE, since), 30_000),
   ]);
   const cut = output.stdout.indexOf('\n');
-  const requests = parseLogOutput(output.stdout.slice(cut + 1)).filter((entry): entry is RequestEntry => entry.kind === 'request');
+  const requests = withHosts(
+    parseLogOutput(output.stdout.slice(cut + 1)).filter((entry): entry is RequestEntry => entry.kind === 'request'),
+    await targetHosts()
+  );
   const hits = context.timed ? await listShieldHits() : null;
   const summary = summariseRejections(requests, context, from, REJECTION_HOURS);
   return {
@@ -166,15 +169,4 @@ async function read(): Promise<RejectionsView> {
   };
 }
 
-let cached: { at: number; view: Promise<RejectionsView> } | null = null;
-
-export function readRejections(): Promise<RejectionsView> {
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.view;
-  const view = read();
-  const entry = { at: Date.now(), view };
-  cached = entry;
-  view.catch(() => {
-    if (cached === entry) cached = null;
-  });
-  return view;
-}
+export const readRejections = (): Promise<RejectionsView> => recentRejections(read);

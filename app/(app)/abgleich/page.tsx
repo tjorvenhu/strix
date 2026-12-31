@@ -704,26 +704,6 @@ function Sync() {
         </>
       )}
 
-      {area === 'historie' && (
-        <RunHistory
-          runs={data.runs}
-          columns={[
-            {
-              key: 'direction',
-              label: t('Richtung'),
-              cell: (run) => (run.direction === 'receive' ? t('Empfangen') : t('Gesendet')),
-            },
-            { key: 'peers', label: t('Gegenstelle'), cell: (run) => run.peers || MISSING },
-          ]}
-          triggeredBy={(run) => triggeredByLabel(run, t)}
-          empty={{
-            icon: <ArrowLeftRight size={40} />,
-            title: t('Noch kein Lauf'),
-            text: t('Hier steht jeder Abgleich, bei dem ein Stand übertragen wurde oder ein Folgeknoten ausfiel.'),
-          }}
-        />
-      )}
-
       {peerForm && (
         <Overlay onDismiss={() => !adding && setPeerForm(null)}>
           <div className="modal">
@@ -866,6 +846,27 @@ function Sync() {
         </Overlay>
       )}
       </AccessLock>
+
+      {/* Außerhalb der Sperre: die Schritte ansehen darf auch, wer hier nichts ändert. */}
+      {area === 'historie' && (
+        <RunHistory
+          runs={data.runs}
+          columns={[
+            {
+              key: 'direction',
+              label: t('Richtung'),
+              cell: (run) => (run.direction === 'receive' ? t('Empfangen') : t('Gesendet')),
+            },
+            { key: 'peers', label: t('Gegenstelle'), cell: (run) => run.peers || MISSING },
+          ]}
+          triggeredBy={(run) => triggeredByLabel(run, t)}
+          empty={{
+            icon: <ArrowLeftRight size={40} />,
+            title: t('Noch kein Lauf'),
+            text: t('Hier steht jeder Abgleich, bei dem ein Stand übertragen wurde oder ein Folgeknoten ausfiel.'),
+          }}
+        />
+      )}
     </>
   );
 }

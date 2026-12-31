@@ -2,6 +2,7 @@
 
 import { UserX, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { AccountButton, AddressButton } from '@/components/DetailLinks';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { useAllowed } from '@/components/useAllowed';
@@ -79,12 +80,12 @@ export default function PortalGrants({ grants, reload }: { grants: PortalGrantVi
                 return (
                   <tr key={grant.id}>
                     <td data-label="primary">
-                      {grant.email}
+                      <AccountButton email={grant.email} />
                       {grant.provider && <div className="strix-muted">{grant.provider}</div>}
                     </td>
                     <td data-label={t('Adressen')}>
                       {grant.addresses.map((entry) => (
-                        <div className="mono" key={entry.address}>{entry.address}</div>
+                        <div key={entry.address}><AddressButton ip={entry.address} /></div>
                       ))}
                     </td>
                     <td data-label={t('Seit')}>{now === null ? '' : formatRelative(locale, now, grant.since)}</td>

@@ -32,6 +32,9 @@ export interface AppliedState {
   dataFingerprint?: string | null;
   /** Fingerabdruck der Daten hier, unmittelbar nach dem Abgleich. */
   localDataFingerprint?: string | null;
+  /** Dieselben beiden für das Aussehen (`look.ts`). */
+  lookFingerprint?: string | null;
+  localLookFingerprint?: string | null;
 }
 
 /** Ein Abgleich, den dieser Knoten abgelehnt hat, für den Hinweis auf der Seite. */

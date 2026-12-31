@@ -134,6 +134,11 @@ describe('Einstellungen über ein Token', () => {
     expect(readServiceSettingsInput({ mailFrom: 'strix@example.org' })).toEqual({ mailFrom: 'strix@example.org' });
   });
 
+  it('lehnt die Domain für die Rückkehr vom Anbieter ab: Anbieter für die Anmeldung ändert kein Key', () => {
+    expect(() => readServiceSettingsInput({ oidcReturnHost: 'login.example.org' })).toThrow(ApiError);
+    expect(() => readServiceSettingsInput({ oidcReturnHost: null })).toThrow(ApiError);
+  });
+
   it('nimmt alles andere wie die Oberfläche', () => {
     const body = { exposure: 'public', notifyRecipients: ['ops@example.com'], autoUpdate: true };
     expect(readServiceSettingsInput(body)).toEqual(readSettingsInput(body));
@@ -153,10 +158,10 @@ describe('Einstellungen speichern', () => {
   let stored: Record<string, unknown>;
 
   beforeEach(() => {
-    stored = { experimental: false, mailFrom: null, notifyRecipients: [], notifyEvents: {}, acmeEmail: null, acmeDirectory: null };
+    stored = { experimental: [], mailFrom: null, notifyRecipients: [], notifyEvents: {}, acmeEmail: null, acmeDirectory: null };
     calls.getSettings.mockImplementation(async () => ({ ...stored }));
     calls.updateSettings.mockImplementation(async (input: Record<string, unknown>) => ({ ...(stored = { ...stored, ...input }) }));
-    calls.switchExperimental.mockImplementation(async (experimental: boolean) => {
+    calls.switchExperimental.mockImplementation(async (experimental: string[]) => {
       stored = { ...stored, experimental };
       return 'run1';
     });
@@ -166,27 +171,27 @@ describe('Einstellungen speichern', () => {
 
   it('speichert nichts, wenn der Schalter für Experimentelles scheitert', async () => {
     calls.switchExperimental.mockRejectedValue(new ApiError('haproxy.cfg ist nicht lesbar.', 502));
-    const err = await rejection(changeSettings({ notifyRecipients: ['a@example.org'], experimental: true }, actor));
+    const err = await rejection(changeSettings({ notifyRecipients: ['a@example.org'], experimental: ['lists'] }, actor));
     expect(err.status).toBe(502);
     expect(calls.updateSettings).not.toHaveBeenCalled();
     expect(calls.logAudit).not.toHaveBeenCalled();
   });
 
   it('beginnt bei einer falschen Eingabe keinen Lauf', async () => {
-    await rejection(changeSettings({ mailFrom: 'kein absender', experimental: true }, actor));
+    await rejection(changeSettings({ mailFrom: 'kein absender', experimental: ['lists'] }, actor));
     expect(calls.switchExperimental).not.toHaveBeenCalled();
   });
 
   it('protokolliert den Schalter auch dann, wenn der Rest danach nicht zu speichern ist', async () => {
     calls.updateSettings.mockRejectedValue(new Error('Datenbank weg'));
-    await expect(changeSettings({ mailFrom: 'strix@example.org', experimental: true }, actor)).rejects.toThrow('Datenbank weg');
-    expect(audited()).toEqual(['Experimentelle Funktionen: false → true']);
+    await expect(changeSettings({ mailFrom: 'strix@example.org', experimental: ['lists'] }, actor)).rejects.toThrow('Datenbank weg');
+    expect(audited()).toEqual(['Experimentelle Funktionen: lists an']);
   });
 
   it('schreibt beides in eine Zeile, wenn alles gelingt', async () => {
-    const result = await changeSettings({ mailFrom: 'strix@example.org', experimental: true }, actor);
+    const result = await changeSettings({ mailFrom: 'strix@example.org', experimental: ['lists'] }, actor);
     expect(result.runId).toBe('run1');
-    expect(audited()).toEqual([expect.stringMatching(/strix@example\.org.*false → true/)]);
+    expect(audited()).toEqual([expect.stringMatching(/strix@example\.org.*lists an/)]);
   });
 
   it('meldet eine neue E-Mail dem eingestellten ACME-Server', async () => {

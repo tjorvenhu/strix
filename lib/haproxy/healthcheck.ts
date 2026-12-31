@@ -37,11 +37,11 @@ export const HEALTHCHECK_DEFAULTS: HealthcheckOptions = {
 
 /** Druckbares ASCII ohne das, was die Zeile teilt oder einen Kommentar beginnt. Parameter gehen mit. */
 const PATH = /^\/[!$%&()*+,\-./0-9:;=?@A-Z[\]^_`a-z{|}~]*$/;
-export const HEALTHCHECK_PATH_MAX = 200;
+const HEALTHCHECK_PATH_MAX = 200;
 /** Ein Hostname oder eine IPv4-Adresse, mit Port, wenn die Anwendung ihn erwartet. */
 const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?$/;
 const STATUS = /^[1-5][0-9]{2}(?:-[1-5][0-9]{2})?(?:,[1-5][0-9]{2}(?:-[1-5][0-9]{2})?)*$/;
-export const HEALTHCHECK_STATUS_MAX = 100;
+const HEALTHCHECK_STATUS_MAX = 100;
 
 const withDefaults = (options: Partial<HealthcheckOptions>): HealthcheckOptions => ({
   healthcheckPath: options.healthcheckPath ?? HEALTHCHECK_DEFAULTS.healthcheckPath,

@@ -8,10 +8,9 @@
  * Abmelden ist damit eine gelöschte Zeile und wirkt sofort. Cookie-Name,
  * Laufzeit und Flags setzt Better-Auth.
  *
- * Eine Sitzung endet eine Woche nach der Anmeldung. Better-Auth verlängert
- * zwar die Zeile bei Nutzung, schickt den erneuerten Cookie aber mit der
- * Antwort seines eigenen Aufrufs, und die reicht hier nur die Anmeldung an den
- * Browser weiter.
+ * Eine Sitzung endet eine Woche nach der Anmeldung (`sessionEnded`). Better-Auth
+ * verlängert die Zeile bei jeder Nutzung: ein kopierter Cookie gälte ohne die
+ * eigene Prüfung für immer.
  *
  * Der zweite Faktor hat seinen eigenen Nachweis, siehe `lib/two-factor.ts`.
  */
@@ -21,6 +20,7 @@ import { createHmac } from 'node:crypto';
 import { accountRefusal, allows, needOf } from './access';
 import { ApiError } from './api';
 import { auth } from './auth/config';
+import { SESSION_TTL_SECONDS } from './auth/core';
 import { externalExpired, provenFresh } from './auth/external-session';
 import { roleOf } from './auth/roles';
 import { oncePerRequest, sessionsChanged } from './auth/session-cache';
@@ -64,6 +64,10 @@ interface Loaded {
   startedAt: number;
 }
 
+/** Gerechnet ab der Anmeldung, nicht ab der letzten Nutzung. */
+export const sessionEnded = (token: string, startedAt: number, now = Date.now()): boolean =>
+  now - startedAt >= SESSION_TTL_SECONDS * 1000 || externalExpired(token, startedAt, now);
+
 async function readSession(requestHeaders: Headers): Promise<Loaded> {
   const result = await (await auth()).api.getSession({ headers: requestHeaders });
   if (!result?.session || !result.user) return { session: ANONYMOUS, token: '', startedAt: 0 };
@@ -74,7 +78,7 @@ async function readSession(requestHeaders: Headers): Promise<Loaded> {
   if (role === 'website' || role === 'blocked') return { session: ANONYMOUS, token: '', startedAt: 0 };
   const token = result.session.token;
   const startedAt = new Date(result.session.createdAt).getTime();
-  if (externalExpired(token, startedAt)) return { session: ANONYMOUS, token: '', startedAt: 0 };
+  if (sessionEnded(token, startedAt)) return { session: ANONYMOUS, token: '', startedAt: 0 };
 
   const session = Object.freeze({
     userId,

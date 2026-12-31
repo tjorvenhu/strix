@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Ban, Pencil, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { AccountButton } from '@/components/DetailLinks';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { useAllowed } from '@/components/useAllowed';
@@ -19,7 +21,11 @@ export default function AccountsPanel({ users, creating, onCloseCreate, reload }
   const confirm = useConfirm();
   const { notify } = useToast();
   const { t, locale } = useT();
-  const [editing, setEditing] = useState<PublicUser | null>(null);
+  const router = useRouter();
+  // `?konto=`: aus dem Fenster eines Kontos direkt zum Bearbeiten.
+  const wanted = useSearchParams().get('konto');
+  const [chosen, setChosen] = useState<PublicUser | null>(null);
+  const editing = chosen ?? (manage ? (users.find((user) => user.$id === wanted && user.$id !== session.userId) ?? null) : null);
   // Die Spalte gibt es erst, wenn jemand etwas darin hat.
   const grouped = users.some((user) => user.groups.length + user.providers.length > 0);
 
@@ -66,7 +72,7 @@ export default function AccountsPanel({ users, creating, onCloseCreate, reload }
               return (
                 <tr key={user.$id}>
                   <td data-label="primary">
-                    {user.email}
+                    <AccountButton email={user.email} />
                     {own && (
                       <span className="badge-status badge-neutral" style={{ marginLeft: 8 }}>
                         {t('Sie')}
@@ -118,7 +124,7 @@ export default function AccountsPanel({ users, creating, onCloseCreate, reload }
                           data-tooltip={t('Bearbeiten')}
                           data-tooltip-pos="left"
                           aria-label={t('{name} bearbeiten', { name: user.name })}
-                          onClick={() => setEditing(user)}
+                          onClick={() => setChosen(user)}
                         >
                           <Pencil size={16} />
                         </button>
@@ -147,7 +153,8 @@ export default function AccountsPanel({ users, creating, onCloseCreate, reload }
           account={editing}
           onSaved={reload}
           onClose={() => {
-            setEditing(null);
+            setChosen(null);
+            if (wanted) router.replace('/users', { scroll: false });
             onCloseCreate();
           }}
         />

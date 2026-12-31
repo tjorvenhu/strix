@@ -27,7 +27,8 @@ import { cutConnections, oldWorkers } from '../haproxy/portal-runtime';
 import { askHaproxy } from '../haproxy/stats-ask';
 import { askStatsSocket, replaceMap, type Ask } from '../haproxy/stats-socket';
 import type { PortalGrant } from '../types';
-import { activeAddresses, endGrant, listGrants } from './grants';
+import { getSettings } from '../settings';
+import { activeAddresses, capGrants, endGrant, listGrants } from './grants';
 
 const alone = <T>(task: () => Promise<T>) => exclusive('portal-sync', task);
 
@@ -106,13 +107,25 @@ export async function ensurePortalFiles(text: string): Promise<void> {
 }
 
 /**
+ * Die gültige Fassung, `null`: nicht zu lesen oder eben halb geschrieben (`cp` leert die Datei zuerst). Als
+ * „kein Portal“ gelesen, wären alle Freischaltungen weg. Ohne Zeilenende am Schluss lädt HAProxy sie auch nicht.
+ */
+async function readWholeConfig(): Promise<string | null> {
+  const text = await fs.readFile(HAPROXY_CFG, 'utf8').catch(() => null);
+  return text !== null && /^frontend\s/m.test(text) && text.endsWith('\n') ? text : null;
+}
+
+/**
  * Den Stand angleichen. Wirft nie: scheitert etwas, versucht es der nächste Takt, und eine
  * Freischaltung endet auch ohne ihn.
  */
 export async function syncPortal(): Promise<void> {
   try {
     await alone(async () => {
-      const text = await fs.readFile(HAPROXY_CFG, 'utf8').catch(() => '');
+      const text = await readWholeConfig();
+      if (text === null) return;
+      // Bei jedem Angleichen und nicht nur beim Ändern: auf einem Folgeknoten kommt die Dauer mit dem Abgleich.
+      await capGrants((await getSettings()).portalMinutes);
       const { grants, over, members } = await sortGrants(text);
       const maps = portalMaps(portalEntries(text), grants, members);
       const ended = new Map<string, string[]>();

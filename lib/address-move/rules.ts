@@ -8,7 +8,8 @@
  * „Die Adresse ändern".
  */
 
-import { msgid } from '../i18n/translate';
+import type { HaproxyService } from '../haproxy/config';
+import { msg, msgid, type Message } from '../i18n/translate';
 import type { AddressMoveStage, AddressMoveStageKey, Exposure } from '../types';
 import type { AddressVerdict } from '../setup/rules';
 
@@ -41,6 +42,24 @@ export function moveOutcome(move: { running: boolean; stages: AddressMoveStage[]
   if (move.stages.every((stage) => stage.status === 'ok')) return 'succeeded';
   // Nicht mehr am Laufen, aber nicht fertig: ein Neustart dazwischen.
   return 'failed';
+}
+
+/** Ob ein Ziel zu Strix selbst führt: jedes seiner Ziele auf den Port von Strix auf diesem Rechner. */
+function leadsToStrix({ servers }: Pick<HaproxyService, 'servers'>, port: number): boolean {
+  return (
+    servers.length > 0 &&
+    servers.every(({ target }) => /^(127\.0\.0\.1|localhost|\[::1\])$/.test(target.replace(/:\d+$/, '')) && target.endsWith(`:${port}`))
+  );
+}
+
+/** Warum die Domain dieses Ziels nicht zur Adresse von Strix werden kann. `null`: es ist schon die Oberfläche. */
+export function refuseOwner(owner: Pick<HaproxyService, 'id' | 'servers' | 'portalPage'>, domain: string, port: number): Message | null {
+  // Auch die Portalseite liefert Strix aus, aber nur sie: die Oberfläche wäre nach dem Umzug nicht mehr erreichbar.
+  if (owner.portalPage) {
+    return msg('{domain} gehört schon zum Captive Portal. Dort gibt es nur die Anmeldung, nicht die Oberfläche. Wählen Sie eine andere Domain.', { domain });
+  }
+  if (leadsToStrix(owner, port)) return null;
+  return msg('{domain} gehört schon zum Ziel {id}, das nicht zu Strix führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.', { domain, id: owner.id });
 }
 
 /** Wie das Zertifikat entsteht. Dieselbe Unterscheidung wie im Einrichtungsassistenten. */

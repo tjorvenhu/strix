@@ -19,7 +19,7 @@ import type { GroupView } from '@/lib/auth/group-actions';
 
 /**
  * Benutzer: Konten, Benutzergruppen und die Anbieter, über die man sich anmeldet. Die Anbieter gehören
- * zum Enterprise-Modus, ohne ihn fehlt ihr Reiter.
+ * zu den Enterprise-Funktionen, ausgeschaltet fehlt ihr Reiter.
  */
 
 type UsersArea = 'konten' | 'gruppen' | 'anbieter';

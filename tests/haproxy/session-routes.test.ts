@@ -4,7 +4,7 @@ import { ApiError } from '@/lib/api';
 /** Die Routen der Oberfläche gehen denselben Weg wie API und MCP und behalten die Form ihrer Antwort. */
 
 const calls = vi.hoisted(() => ({
-  experimental: true,
+  experimental: ['patterns', 'behaviour', 'lists', 'bot'],
   start: vi.fn(async (_options: Record<string, unknown>) => ({ $id: 'lauf1' })),
   precheckUpdate: vi.fn(async (..._args: unknown[]) => ({})),
   probe: vi.fn(async () => ({ configReadable: true, services: [], streams: [] })),
@@ -57,14 +57,14 @@ const TARGET = { scope: 'STANDARD', domains: ['app.example.org'], servers: [{ ta
 const STREAM = { scope: 'STANDARD', port: 5432, servers: [{ target: '10.0.0.5:5432' }] };
 
 beforeEach(() => {
-  calls.experimental = true;
+  calls.experimental = ['patterns', 'behaviour', 'lists', 'bot'];
   calls.start.mockClear();
   calls.precheckUpdate.mockClear();
 });
 
 describe('Einstellungen', () => {
   it('lehnt Schutzregeln ab, solange Experimentelles aus ist, statt sie still zu verwerfen', async () => {
-    calls.experimental = false;
+    calls.experimental = [];
     expect((await answer(await settings.PATCH(request('PATCH', { httpsLines: [], shield: { probes: 'block' } })))).status).toBe(409);
     expect(calls.start).not.toHaveBeenCalled();
     expect((await answer(await settings.PATCH(request('PATCH', { httpsLines: ['x y'] })))).body.data).toEqual({ runId: 'lauf1' });

@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ClipboardList, Download, Loader2 } from 'lucide-react';
 import RefreshButton from '@/components/RefreshButton';
+import { AccountButton, AddressButton } from '@/components/DetailLinks';
 import ErrorNote from '@/components/ErrorNote';
 import Select from '@/components/Select';
 import { SkeletonTable } from '@/components/Skeleton';
@@ -13,6 +15,9 @@ import { errorText } from '@/components/errorText';
 import { saveResponse } from '@/components/saveResponse';
 import { MISSING, formatDateTime, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
+import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
+import { targetHref } from '@/lib/haproxy/target-links';
+import Link from '@/ui/tool/Link';
 import Pager from '@/ui/tool/Pager';
 import SearchField from '@/ui/tool/SearchField';
 // Rein: nur die Texte und Bereiche der Handlungen.
@@ -104,10 +109,14 @@ export default function EntriesView() {
   const { apiFetch } = useApp();
   const { notify } = useToast();
   const { t, locale } = useT();
+  // Nur Ziele, die es noch gibt, haben hier einen anderen Namen als ihre Kennung.
+  const nameOf = useTargetNames();
 
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  // Aus dem Fenster eines Kontos: gleich nach ihm gesucht.
+  const wanted = useSearchParams().get('suche') ?? '';
+  const [filters, setFilters] = useState<Filters>({ ...NO_FILTERS, q: wanted });
   /** Die Suche, wie sie getippt wird. In den Filter geht sie kurz danach. */
-  const [typed, setTyped] = useState('');
+  const [typed, setTyped] = useState(wanted);
   /** Die Marken der Seiten vor dieser: leer heißt erste Seite. */
   const [trail, setTrail] = useState<string[]>([]);
   const [page, setPage] = useState<AuditPage | null>(null);
@@ -336,7 +345,13 @@ export default function EntriesView() {
                   <tr key={entry.id}>
                     <td data-label={t('Zeitpunkt')}>{formatDateTime(locale, entry.timestamp)}</td>
                     <td data-label={t('Wer')}>
-                      {entry.actorType === 'system' ? t('System') : entry.actor || MISSING}
+                      {entry.actorType === 'system' ? t('System') : entry.actorType === 'service' ? (
+                        <Link className="address-link" href="/reverse-proxy/api">{entry.actor || MISSING}</Link>
+                      ) : entry.actor ? (
+                        <AccountButton email={entry.actor} />
+                      ) : (
+                        MISSING
+                      )}
                       {entry.actorType !== 'system' && <div className="detail-sub">{t(ACTOR_LABELS[entry.actorType])}</div>}
                     </td>
                     <td data-label={t('Handlung')}>
@@ -347,7 +362,11 @@ export default function EntriesView() {
                       )}
                       {(entry.resource || entry.resourceId) && (
                         <div className="detail-sub mono" data-tooltip={t('Gegenstand')}>
-                          {[entry.resource, entry.resourceId].filter(Boolean).join(' · ')}
+                          {entry.resourceId && nameOf(entry.resourceId) !== entry.resourceId ? (
+                            <Link className="address-link is-inline" href={targetHref(entry.resourceId)}>{nameOf(entry.resourceId)}</Link>
+                          ) : (
+                            [entry.resource, entry.resourceId].filter(Boolean).join(' · ')
+                          )}
                         </div>
                       )}
                     </td>
@@ -355,7 +374,7 @@ export default function EntriesView() {
                       <Details text={entry.details} />
                     </td>
                     <td data-label={t('Adresse')}>
-                      {entry.ip ? <span className="mono">{entry.ip}</span> : <span className="strix-muted">{MISSING}</span>}
+                      {entry.ip ? <AddressButton ip={entry.ip} /> : <span className="strix-muted">{MISSING}</span>}
                     </td>
                   </tr>
                 );

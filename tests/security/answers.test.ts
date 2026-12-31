@@ -75,7 +75,7 @@ describe('dieselbe Anfrage zweimal', () => {
 
 describe('Routen, die HAProxy neu laden können', () => {
   /** Lesen nur, oder schreiben nichts am Proxy. */
-  const HARMLESS = ['import/preview', 'runs/acknowledge', 'target-help', 'standalone'];
+  const HARMLESS = ['import/preview', 'target-help', 'standalone'];
 
   const root = 'app/api/haproxy';
   const files = (readdirSync(root, { recursive: true }) as string[])

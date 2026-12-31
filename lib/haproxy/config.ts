@@ -69,6 +69,7 @@ import {
   type ShieldSettings,
   type ShieldState,
 } from './shield';
+import { maskShield, type ExperimentalFeature } from './experimental-features';
 import {
   ACCESS_BACKEND,
   INHERIT_USERS,
@@ -91,7 +92,7 @@ import {
 import { PORTAL_PAGE_LINES, portalAclFor, portalAclLines, portalPageId, readPortalAcl, validatePortalAccess } from './portal';
 import { hasSubjects, isUserId, readSubjects, type Subjects } from './subjects';
 import { clientCertLines, isClientCertLine, readClientCert, readClientCertInput, validateClientCert, type ClientCert } from './client-cert';
-import { HTTPS_RELAY, passthroughConflict, passthroughEntries, SNI_FRONTEND } from './passthrough';
+import { HTTPS_RELAY, nameConditions, passthroughConflict, passthroughEntries, SNI_FRONTEND } from './passthrough';
 import { readProxyFrom, validateProxyFrom } from './listeners';
 import { isSendProxy, readSendProxyInput, sendProxyOf, sendProxyParam, type SendProxy } from './send-proxy';
 import {
@@ -696,6 +697,21 @@ export function suggestRouteName(path: string, taken: ReadonlySet<string>): stri
 
 export function isValidRouteName(name: string): boolean {
   return SERVICE_ID.test(name);
+}
+
+/** Ob vor `later` ein kürzerer Anfang steht: HAProxy nimmt die erste passende Weiche, der längere Pfad käme nie zum Zug. */
+const hidesPath = (earlier: { paths: string[] }, later: { paths: string[] }): boolean =>
+  earlier.paths.some((short) => later.paths.some((long) => long !== short && long.startsWith(short)));
+
+/** Längere Pfade vor die kürzeren, unter denen sie liegen. Alles andere bleibt, wo es steht. */
+export function orderRoutes<T extends { paths: string[] }>(routes: readonly T[]): T[] {
+  const open = [...routes];
+  const ordered: T[] = [];
+  while (open.length > 0) {
+    const next = open.findIndex((route) => !open.some((other) => other !== route && hidesPath(route, other)));
+    ordered.push(...open.splice(Math.max(next, 0), 1));
+  }
+  return ordered;
 }
 
 /**
@@ -1353,7 +1369,8 @@ export interface HaproxyService extends CountryRule, HealthcheckOptions {
    */
   shadowedBy: string | null;
   /**
-   * Die Kennungen anderer Ziele, deren gesperrte Wildcard auch Domains dieses Ziels trifft.
+   * Die Kennungen anderer Ziele, deren Sperre auch Domains dieses Ziels trifft: eine gesperrte Wildcard
+   * darüber, oder dieselbe Domain, an einem Ziel mit Wildcard einzeln gesperrt.
    *
    * Eine Sperre steht im Frontend, und ihre Bedingung (`-m end`) vergleicht nur das Ende des Namens:
    * ist `*.kunde.example` gesperrt, fragt HAProxy auch an `app.kunde.example`, obwohl die Weiche
@@ -1769,6 +1786,17 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
 
     const routeServers = validateServers(route.servers, name) ?? (route.rewrite ? validateRewrite(route.rewrite) : null);
     if (routeServers) return routeServers;
+  }
+  // Zwei Regeln, von denen jede der anderen einen Pfad wegnimmt: keine Reihenfolge ist richtig.
+  const ordered = orderRoutes(input.routes);
+  for (const [index, first] of ordered.entries()) {
+    const second = ordered.slice(index + 1).find((route) => hidesPath(first, route));
+    if (second) {
+      return msg('Die Pfad-Regeln „{first}“ und „{second}“ nehmen einander Pfade weg. Legen Sie für einen der Pfade eine eigene Regel an.', {
+        first: first.name,
+        second: second.name,
+      });
+    }
   }
 
   return null;
@@ -2518,7 +2546,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     const backend = backends.get(id);
     const extras: string[] = [...(backend ? [...backend.extras, ...halfLines(backend)] : [])];
     const writtenFrontend = customBlocks.frontend.get(id) ?? [];
-    const ownFrontend = readFrontendLines(writtenFrontend, aclName);
+    const ownFrontend = readFrontendLines(writtenFrontend, customGuard(id, aclName, acls.has(othersAclFor(id))));
     if (!ownFrontend) extras.push(...writtenFrontend);
     const ownLines: CustomLines = { backend: customBlocks.backend.get(id) ?? [], frontend: ownFrontend ?? [] };
     // Eine Portalseite, an der jemand Zeilen geändert hat: nur lesen.
@@ -2804,16 +2832,25 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
   // `services` steht in der Reihenfolge der Weichen in der Datei, also in der
   // Reihenfolge, in der HAProxy sie prüft. Verdeckt wird ein Eintrag deshalb
   // immer von einem WEITER OBEN.
-  for (let i = 1; i < services.length; i++) {
-    const shadow = services
-      .slice(0, i)
-      .find((above) =>
-        services[i].domains.some((domain) => above.domains.some((p) => domainCovers(p, domain)))
-      );
-    if (shadow) services[i].shadowedBy = shadow.id;
-  }
+  // Nachgeschlagen statt jeder gegen jeden (`domainCovers`): sonst wächst das Lesen mit dem Quadrat der Ziele.
+  const exact = new Map<string, number>();
+  const wildcards: { suffix: string; index: number }[] = [];
+  services.forEach((service, index) => {
+    const hosts = service.domains.map((domain) => domain.toLowerCase());
+    const above = Math.min(
+      ...hosts.map((host) =>
+        Math.min(exact.get(host) ?? Infinity, wildcards.find(({ suffix }) => host.endsWith(suffix))?.index ?? Infinity)
+      )
+    );
+    if (above !== Infinity) service.shadowedBy = services[above].id;
+    for (const host of hosts) {
+      if (isWildcardDomain(host)) wildcards.push({ suffix: wildcardSuffix(host), index });
+      else if (!exact.has(host)) exact.set(host, index);
+    }
+  });
 
-  const locking = services.filter((service) => service.lockedDomains.some(isWildcardDomain));
+  // Auch eine einzeln gesperrte Domain: hat sie später ein eigenes Ziel bekommen, hält die Regel dort weiter auf.
+  const locking = services.filter((service) => service.lockedDomains.length > 0);
   for (const service of services) {
     service.lockedBy = locking.filter((other) => other !== service && reachesLock(other, service)).map((other) => other.id);
   }
@@ -2821,10 +2858,15 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
   return services;
 }
 
+/** Die gesperrten Domains von `other`, deren Regel auch Besucher von `service` trifft. */
+export function locksReaching(other: Pick<HaproxyService, 'lockedDomains'>, service: Pick<HaproxyService, 'domains'>): string[] {
+  return other.lockedDomains.filter((locked) => service.domains.some((domain) => domainCovers(locked, domain)));
+}
+
 /** Ob die Sperre von `other` jemanden aufhält, der zu `service` will. */
 function reachesLock(other: HaproxyService, service: HaproxyService): boolean {
   return service.domains.some((domain) => {
-    if (!ownsDomain(other.lockedDomains.filter(isWildcardDomain), domain)) return false;
+    if (!ownsDomain(other.lockedDomains, domain)) return false;
     // Beide mit Benutzern: wer am genauen Ziel angemeldet ist, gilt auch für die Wildcard darunter
     // als durchgelassen, die Variable ist dieselbe (`userLockRules`).
     return !(other.userLock && service.userLock && ownsDomain(service.lockedDomains, domain));
@@ -3818,8 +3860,8 @@ export interface ShieldContext {
   newKey?: string;
   /** Die Adresse der Oberfläche. */
   freeHost?: string | null;
-  /** Experimentelles ist unter „Allgemein“ ausgeschaltet: von den Schutzregeln bleibt nichts stehen. */
-  paused?: boolean;
+  /** Was unter „Allgemein“ an ist. Von allem anderen bleibt in der Datei nichts stehen. Fehlt es, bleibt sie, wie sie ist. */
+  features?: readonly ExperimentalFeature[];
 }
 
 /* ── Zugriffsschutz ──
@@ -4079,7 +4121,7 @@ export function syncShield(
   options: { settings?: ShieldSettings; replace?: boolean } & ShieldContext
 ): string {
   const known = parseShield(text, FORMER_ADMIN_ACL);
-  const current = known ?? (options.paused || (options.settings && options.replace === true) ? guessShield(text) : null);
+  const current = known ?? (options.features?.length === 0 || (options.settings && options.replace === true) ? guessShield(text) : null);
   const targets = usesBotLine(text);
   if (current === null) {
     if (!options.settings) {
@@ -4102,14 +4144,18 @@ export function syncShield(
       )
     );
   }
-  const paused = options.paused ?? current.paused ?? false;
-  const wanted = paused ? DEFAULT_SHIELD : { ...current, ...options.settings };
-  const bot = !paused && needsBot(wanted, targets);
+  const { features } = options;
+  const paused = features ? features.length === 0 : (current.paused ?? false);
+  const botOff = features ? !features.includes('bot') : (current.botOff ?? false);
+  const asked = { ...current, ...options.settings };
+  const wanted = paused ? DEFAULT_SHIELD : features ? maskShield(asked, features, DEFAULT_SHIELD) : publicShield(asked);
+  const bot = !paused && !botOff && needsBot(wanted, targets);
   const state: ShieldState = {
     ...wanted,
     botKey: bot ? (current.botKey ?? options.newKey ?? null) : null,
     freeHost: options.freeHost === undefined ? current.freeHost : options.freeHost,
     paused,
+    botOff,
   };
   if (bot && !state.botKey) throw new Error('Die Bot-Prüfung braucht einen Schlüssel.');
 
@@ -4788,6 +4834,7 @@ function serviceNameConflict(
   // trotzdem echte Namen im selben Namensraum: „coolify" mit einer Regel
   // „terminal" belegt `coolify_terminal`, und das kann ein eigener Dienst sein,
   // den jemand vorher angelegt hat.
+  // Auch gegen `listen` und `frontend`: neben `listen app_ssh` lehnte HAProxy `backend app_ssh` erst im Vorgang ab.
   for (const route of routes) {
     const routeAcl = routeAclFor(id, route.name);
     const routeBackend = routeBackendFor(id, route.name);
@@ -4797,7 +4844,7 @@ function serviceNameConflict(
         route: route.name,
       });
     }
-    if (lines.some((line) => new RegExp(`^\\s*backend\\s+${escapeRegExp(routeBackend)}\\s*$`).test(line))) {
+    if (lines.some((line) => new RegExp(`^(frontend|backend|listen)\\s+${escapeRegExp(routeBackend)}$`).test(clean(line)))) {
       return msg('Der Name der Pfad-Regel „{route}“ ist schon vergeben.', {
         backend: routeBackend,
         route: route.name,
@@ -4919,6 +4966,48 @@ function insertService(text: string, input: CreateServiceInput, kept: readonly s
     services
   );
   lines = insertBeforeScopeMarker(lines, scope.name, 'backends', renderBackendBlock(input));
+  return syncCustomFrontends(lines.join('\n'));
+}
+
+/* ── Eigene Zeilen vor einem Ziel mit Wildcard ──
+ *
+ * `http-request` läuft vor jeder Weiche, und die ACL von `*.kunde.example` trifft auch `app.kunde.example`, das ein
+ * eigenes Ziel ist, etwa die Oberfläche von Strix. Diese Domains stehen deshalb in einer zweiten ACL, die Strix
+ * verneint davorsetzt. Sie hängt an den anderen Zielen, also wird sie mit jedem Anlegen und Entfernen neu gerechnet. */
+
+const othersAclFor = (id: string): string => `strix_others_${id}`;
+const customGuard = (id: string, aclName: string, others: boolean): string => (others ? `${aclName} !${othersAclFor(id)}` : aclName);
+
+function syncCustomFrontends(text: string): string {
+  if (!text.split('\n').some((line) => customBegin(clean(line)) !== null)) return text;
+  const services = parseHaproxyConfig(text);
+  let lines = text.split('\n');
+  services.forEach(({ id, aclName, domains, custom }, index) => {
+    if (!custom || custom.frontend.length === 0) return;
+    // Nur Ziele weiter oben: an sie geht die Anfrage. Was darunter steht, bekommt sie ohnehin nicht. Sortiert, damit ein
+    // Ziel, das in der Datei wandert, hier nichts ändert.
+    const others = services
+      .slice(0, index)
+      .flatMap((service) => service.domains)
+      .filter((domain) => domains.some((own) => isWildcardDomain(own) && domainCovers(own, domain)))
+      .sort();
+    const acl = `acl ${othersAclFor(id)} `;
+    const rest = lines.filter((line) => !clean(line).startsWith(acl));
+    let inBackend = false;
+    const start = rest.findIndex((raw) => {
+      const line = clean(raw);
+      if (SECTION_KEYWORDS.test(line)) inBackend = /^backend\s/.test(line);
+      return !inBackend && customBegin(line) === id;
+    });
+    const end = rest.findIndex((line, at) => at > start && isCustomEnd(clean(line), id));
+    const next = [
+      ...rest.slice(0, start),
+      ...nameConditions('hdr(host),lower', others).map((condition) => `    ${acl}${condition}`),
+      ...customFrontendBlock(id, customGuard(id, aclName, others.length > 0), custom),
+      ...rest.slice(end + 1),
+    ];
+    if (next.map(clean).join('\n') !== lines.map(clean).join('\n')) lines = next;
+  });
   return lines.join('\n');
 }
 
@@ -4960,6 +5049,7 @@ export function removeService(text: string, id: string): string {
     passAclFor(id),
     allowAclFor(id),
     portalAclFor(id),
+    othersAclFor(id),
     ...(service?.routes.map((r) => r.aclName) ?? []),
   ]);
 
@@ -5055,7 +5145,7 @@ export function removeService(text: string, id: string): string {
     throw new HaproxyConfigError(msg('Der Dienst "{id}" steht nicht in {file}.', { id, file: HAPROXY_CFG }));
   }
 
-  return out.join('\n');
+  return syncCustomFrontends(out.join('\n'));
 }
 
 /**
@@ -5286,9 +5376,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
   const wantsPassword =
     raw.passwordLock === KEEP_PASSWORD ||
     (typeof raw.lockPassword === 'string' && raw.lockPassword !== '');
-  const sentIps = Array.isArray(raw.allowedIps)
-    ? raw.allowedIps.map((ip) => String(ip).trim()).filter(Boolean)
-    : undefined;
+  const sentIps = raw.allowedIps === undefined || raw.allowedIps === null ? undefined : asList(raw.allowedIps);
   const lockUnsaid = raw.passwordLock === undefined && !wantsPassword && !sentIps?.length;
   /* Benutzer kommen als `lockUsers`, Benutzergruppen als `lockGroups`, je eine Liste von Kennungen. Den Schlüssel setzt der Lauf
    * ein (`readServiceRequest`, `replaceService`). Eine ausdrückliche leere Liste oder `null`
@@ -5335,7 +5423,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     domains,
     servers,
     redirect,
-    routes,
+    routes: orderRoutes(routes),
     // Wie beim Healthcheck normalisiert und nicht abgelehnt: eine Weiterleitung
     // hat keine Ziele, auf die sich etwas verteilen ließe, und das Formular
     // blendet beide Felder dort ohnehin aus.

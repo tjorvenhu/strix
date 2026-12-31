@@ -174,7 +174,7 @@ describe('was ein Folgeknoten still auslässt', () => {
 });
 
 describe('der Datenteil: Konten, Einstellungen, DNS-Zonen, API-Keys', () => {
-  const AREAS = ['accounts', 'settings', 'dns', 'tokens'] as const;
+  const AREAS = ['accounts', 'settings', 'dns', 'tokens', 'look'] as const;
 
   it.each(['single', 'primary'] as const)('%s darf ändern', async (role) => {
     state.role = role;
@@ -206,11 +206,11 @@ describe('der Datenteil: Konten, Einstellungen, DNS-Zonen, API-Keys', () => {
   });
 
   it('der Hinweis steht über jeder Seite, auf der sich sonst etwas davon ändern ließe', () => {
-    for (const page of ['/dashboard', '/reverse-proxy', '/reverse-proxy/zertifikate', '/zugriff', '/reverse-proxy/api', '/dns', '/users', '/konto', '/system', '/notifications']) {
+    for (const page of ['/dashboard', '/reverse-proxy', '/reverse-proxy/zertifikate', '/zugriff', '/reverse-proxy/api', '/dns', '/users', '/konto', '/system', '/system/darstellung', '/captive-portal', '/notifications']) {
       expect(replicaNoticeFor(page), page).toEqual(expect.any(String));
     }
     // Was dieser Knoten selbst mitschreibt oder für sich einstellt.
-    for (const page of ['/reverse-proxy/statistiken', '/reverse-proxy/logs', '/protokoll', '/updates', '/backup', '/abgleich', '/system/darstellung']) {
+    for (const page of ['/reverse-proxy/statistiken', '/reverse-proxy/logs', '/protokoll', '/updates', '/backup', '/abgleich']) {
       expect(replicaNoticeFor(page), page).toBeNull();
     }
   });

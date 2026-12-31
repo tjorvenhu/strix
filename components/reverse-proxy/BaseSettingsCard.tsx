@@ -204,7 +204,8 @@ export default function BaseSettingsCard({
             const spec = BASE_SETTINGS.find((entry) => entry.key === setting.key)!;
             const draft = draftOf(setting);
             const label = t(spec.label);
-            const value = editing ? nextOf(setting) : setting.value;
+            // Eine fehlende Zeile bleibt eine fehlende, bis sie jemand anfasst: nur dann wird sie geschrieben.
+            const value = drafts?.[setting.key] ? nextOf(setting) : setting.value;
             const wrong = editing && drafts?.[setting.key] ? problem(setting) : null;
             return (
               <tr key={setting.key}>
@@ -254,7 +255,9 @@ export default function BaseSettingsCard({
                   ) : editing ? (
                     <button type="button" className="text-action" onClick={() => put(setting.key, toDraft(setting.recommended))} disabled={saving}>
                       <RotateCcw size={14} />
-                      {t('Zurück auf {value}', { value: show(setting.recommended) })}
+                      {setting.value === null && !drafts?.[setting.key]
+                        ? t('{value} übernehmen', { value: show(setting.recommended) })
+                        : t('Zurück auf {value}', { value: show(setting.recommended) })}
                     </button>
                   ) : (
                     <span className="badge-status badge-warning">

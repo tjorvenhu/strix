@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { AccountButton } from '@/components/DetailLinks';
+import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
+import { targetHref } from '@/lib/haproxy/target-links';
+import Link from '@/ui/tool/Link';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import {
@@ -84,7 +88,7 @@ const PAGE_SIZE = 25;
 const LIST_ROWS = 2;
 
 /** `single`: der Name einer TCP-Weiterleitung, in dem ein Komma nichts trennt. */
-function ItemList({ value, single = false }: { value: string | null; single?: boolean }) {
+function ItemList({ value, single = false, href }: { value: string | null; single?: boolean; /** Wohin jeder Eintrag führt. */ href?: string }) {
   const { t } = useT();
   if (!value) return <span className="strix-muted">{MISSING}</span>;
   const items = single ? [value] : value.split(/,\s*/).filter(Boolean);
@@ -93,7 +97,7 @@ function ItemList({ value, single = false }: { value: string | null; single?: bo
     <span className="logs-tip" data-tooltip={items.join('\n')}>
       {items.slice(0, LIST_ROWS).map((item, index) => (
         <span key={index} className="sys-trunc">
-          {item}
+          {href ? <Link className="address-link is-inline" href={href}>{item}</Link> : item}
         </span>
       ))}
       {rest > 0 && <span className="detail-sub">{t('{count} weitere', { count: rest })}</span>}
@@ -104,6 +108,8 @@ function ItemList({ value, single = false }: { value: string | null; single?: bo
 export default function RunsView() {
   const { apiFetch } = useApp();
   const { t, locale } = useT();
+  // Nur Ziele, die es noch gibt, haben hier einen anderen Namen als ihre Kennung.
+  const nameOf = useTargetNames();
 
   const [runs, setRuns] = useState<RunView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -282,13 +288,13 @@ export default function RunsView() {
                     </span>
                     {run.triggeredBy && (
                       <div className="detail-sub" data-tooltip={t('Ausgelöst von')}>
-                        {run.triggeredBy}
+                        <AccountButton email={run.triggeredBy} />
                       </div>
                     )}
                   </td>
                   <td data-label={t('Ziel')}>
                     {/* Die Kennung steht nur, wo es keine Domain gibt: eine Gruppe, ein Port, eine Einstellung. */}
-                    {run.domains ? <ItemList value={run.domains} single={run.action.startsWith('stream-')} /> : <strong>{run.serviceId}</strong>}
+                    {run.domains ? <ItemList value={run.domains} single={run.action.startsWith('stream-')} href={nameOf(run.serviceId) === run.serviceId ? undefined : targetHref(run.serviceId)} /> : <strong>{run.serviceId}</strong>}
                     {!run.domains && run.renamedTo && <div className="detail-sub">→ {run.renamedTo}</div>}
                   </td>
                   <td data-label={t('Leitet an')}>

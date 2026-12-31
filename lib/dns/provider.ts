@@ -93,6 +93,8 @@ export interface DnsProvider {
    * sie liegt.
    */
   listZones(token: string, near?: string): Promise<ProviderZone[]>;
+  /** `listZones` nennt immer alle Zonen des Zugangs, gleich wonach gefragt wird: eine Antwort gilt für jede Zone. */
+  listsAll?: true;
   /**
    * Die Einträge der Zone. `names` sind die vollen Namen, um die es geht: ein
    * Anbieter, der nicht aufzählt, liefert nur, was unter ihnen steht. Jeder

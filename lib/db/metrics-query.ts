@@ -83,14 +83,29 @@ export async function readRoundWindow(from: number, to: number): Promise<{ after
   return { after: Date.parse(row.before ?? row.first), until: Date.parse(row.last) };
 }
 
-/** Die einzelnen Zeilen seit `since`, für die Live-Kennzahlen. Mit `scope` nur dieser Dienst. */
-export async function readRecentMetrics(since: string, scope?: string): Promise<HaproxyMetric[]> {
-  const only = scope ? ` and data->>'kind' = 'backend' and ${textExpression('scope')} = $2::text` : '';
-  const rows = await runStatement<{ data: HaproxyMetric }>(COLLECTIONS.HAPROXY_METRICS, {
-    text: `select data from ${tableName(COLLECTIONS.HAPROXY_METRICS)} where ${COLLECTED} >= $1::text${only}`,
-    params: scope ? [since, scope] : [since],
-  });
-  return rows.map((row) => row.data);
+// Am Prozess: der Sammler schreibt in einem anderen Modulgraphen, als die Routen lesen.
+const g = globalThis as typeof globalThis & { __strix_recent_metrics?: { since: string; rows: Promise<HaproxyMetric[]> } | null };
+
+/**
+ * Die einzelnen Zeilen seit `since`, für die Live-Kennzahlen. Gemerkt bis zur nächsten Runde: gefragt
+ * wird alle paar Sekunden, neue Zeilen gibt es einmal je Minute.
+ */
+export async function readRecentMetrics(since: string): Promise<HaproxyMetric[]> {
+  let kept = g.__strix_recent_metrics;
+  if (!kept || since < kept.since) {
+    const rows = runStatement<{ data: HaproxyMetric }>(COLLECTIONS.HAPROXY_METRICS, {
+      text: `select data from ${tableName(COLLECTIONS.HAPROXY_METRICS)} where ${COLLECTED} >= $1::text`,
+      params: [since],
+    }).then((found) => found.map((row) => row.data));
+    const entry = { since, rows };
+    kept = entry;
+    g.__strix_recent_metrics = entry;
+    rows.catch(() => {
+      if (g.__strix_recent_metrics === entry) g.__strix_recent_metrics = null;
+    });
+  }
+  // Das Fenster wandert weiter, auch wenn keine neue Runde kommt.
+  return (await kept.rows).filter((row) => row.collectedAt >= since);
 }
 
 /** Eine Runde in einer Anweisung: eine Zeile je Abschnitt einzeln wäre jede Minute ein Schreibvorgang je Ziel. */
@@ -104,4 +119,5 @@ export async function insertMetrics(metrics: Omit<HaproxyMetric, '$id' | '$creat
       `from jsonb_array_elements($2::text::jsonb) as row`,
     params: [now, JSON.stringify(metrics.map((data) => ({ id: uniqueId(), data })))],
   });
+  g.__strix_recent_metrics = null;
 }

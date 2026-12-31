@@ -752,10 +752,21 @@ BOOT_UNITS="${BOOT_UNITS% }"
 if [ -n "$BOOT_UNITS" ]; then
   step "Andere Webserver"
   warn "Mit dem Server startet auch: $BOOT_UNITS"
-  note "Das belegt nach jedem Neustart Port 80 und 443, und HAProxy käme nicht mehr hoch."
   DISABLE=0
-  if can_ask; then
-    ask "Jetzt abschalten und anhalten? (ja/nein)" "ja"
+  # Mit --force läuft Strix zunächst daneben: hier jetzt anzuhalten nähme alle Websites vom Netz.
+  if [ "$FORCE" = 1 ]; then
+    note "Das bleibt so. HAProxy von Strix nimmt zunächst andere Ports, solange 80 und 443 belegt sind."
+    note "Erst abschalten, wenn Strix übernommen hat."
+  else
+    note "Das belegt nach jedem Neustart Port 80 und 443, und HAProxy käme nicht mehr hoch."
+  fi
+  if [ "$FORCE" != 1 ] && can_ask; then
+    # Ein laufendes HAProxy bedient Websites. Es soll nicht mit der Eingabetaste ausgehen.
+    DEFAULT_ANSWER=ja
+    case " $BOOT_UNITS " in
+      *" haproxy "*) ! systemctl is-active --quiet haproxy 2>/dev/null || DEFAULT_ANSWER=nein ;;
+    esac
+    ask "Jetzt abschalten und anhalten? (ja/nein)" "$DEFAULT_ANSWER"
     case "$ANSWER" in
       ja | j | Ja | JA | y | yes) DISABLE=1 ;;
     esac

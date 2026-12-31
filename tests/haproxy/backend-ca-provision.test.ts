@@ -49,7 +49,7 @@ function words(command: string): string[] {
 vi.mock('@/lib/dns/delegation', () => ({ delegatedDomains: async () => [] }));
 vi.mock('@/lib/settings', async (original) => ({
   ...(await original<typeof import('@/lib/settings')>()),
-  getSettings: async () => ({ experimental: true, publicUrl: null }),
+  getSettings: async () => ({ experimental: ['patterns', 'behaviour', 'lists', 'bot'], publicUrl: null }),
 }));
 vi.mock('@/lib/auth/site-access', () => ({
   accessContext: async () => ({

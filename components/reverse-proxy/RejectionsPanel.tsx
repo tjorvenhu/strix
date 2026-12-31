@@ -8,7 +8,7 @@ import { useAllowed } from '@/components/useAllowed';
 import { useConfirm } from '@/components/ConfirmDialog';
 import ErrorNote from '@/components/ErrorNote';
 import { errorText } from '@/components/errorText';
-import AddressSheet, { AddressButton } from '@/components/reverse-proxy/AddressSheet';
+import { AddressButton } from '@/components/DetailLinks';
 import RejectionSummary, { rejectionPeriod } from '@/components/reverse-proxy/RejectionSummary';
 import { useRejections } from '@/components/reverse-proxy/useRejections';
 import { startRun } from '@/components/runs/runs';
@@ -33,13 +33,21 @@ export default function RejectionsPanel() {
   const params = useSearchParams();
   const { data, error } = useRejections();
   const [excepting, setExcepting] = useState<RejectionGroup | null>(null);
-  const [address, setAddress] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   // Aus der Übersicht kommt der Grund mit, auf den jemand dort geklickt hat.
   const [kind, setKind] = useState<RejectionKind | null>(() => {
     const wanted = params.get('grund');
     return wanted && Object.hasOwn(REJECTION_LABELS, wanted) ? (wanted as RejectionKind) : null;
   });
+
+  function pickKind(next: RejectionKind | null) {
+    setKind(next);
+    // Sonst stellte ein Neuladen den Grund aus der Adresse wieder ein.
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('grund')) return;
+    url.searchParams.delete('grund');
+    window.history.replaceState(window.history.state, '', url);
+  }
 
   const needle = query.trim().toLowerCase();
   const shown = (data?.groups ?? []).filter(
@@ -128,7 +136,7 @@ export default function RejectionsPanel() {
             <p className="card-subtitle">{rejectionPeriod(data, t, locale)}</p>
           </div>
         </div>
-        <RejectionSummary data={data} onReason={(next) => setKind((before) => (before === next ? null : next))} />
+        <RejectionSummary data={data} onReason={(next) => pickKind(kind === next ? null : next)} />
       </section>
 
       <section className="card">
@@ -145,7 +153,7 @@ export default function RejectionsPanel() {
           </div>
           <div className="reject-tools">
             {kind && (
-              <button type="button" className="sheet__chip" onClick={() => setKind(null)} aria-label={t('Filter aufheben')}>
+              <button type="button" className="sheet__chip" onClick={() => pickKind(null)} aria-label={t('Filter aufheben')}>
                 {t(REJECTION_LABELS[kind])}
                 <X size={12} />
               </button>
@@ -166,7 +174,7 @@ export default function RejectionsPanel() {
             return (
               <li key={`${group.kind} ${group.ip}`} style={{ '--i': Math.min(index, 12) } as CSSProperties}>
                 <div className="reject-list__who">
-                  <AddressButton ip={group.ip} country={group.country} onOpen={setAddress} />
+                  <AddressButton ip={group.ip} country={group.country} />
                   <span className="reject-list__meta">
                     {plural(group.count, { one: '1 Anfrage', other: '{count} Anfragen' }, { count: formatCount(locale, group.count) })}
                     {group.last && `, ${formatRelative(locale, now, group.last)}`}
@@ -204,7 +212,6 @@ export default function RejectionsPanel() {
         </ul>
       </section>
       {excepting && <ExceptionDialog group={excepting} onClose={() => setExcepting(null)} />}
-      {address && <AddressSheet ip={address} onClose={() => setAddress(null)} />}
     </div>
   );
 }

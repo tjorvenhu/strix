@@ -417,6 +417,7 @@ async function deleteRecord(token: string, zone: ZoneRef, current: DnsRecord): P
 
 export const hetzner: DnsProvider = {
   id: 'hetzner',
+  listsAll: true,
   listZones,
   listRecords,
   createRecord,

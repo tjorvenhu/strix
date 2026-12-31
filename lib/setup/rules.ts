@@ -4,7 +4,7 @@
  * Der Assistent fragt nach dem ersten Konto nur, was er zum Einrichten braucht: die
  * Erreichbarkeit, intern den DNS-Anbieter, die Adresse der Oberfläche. Nach Zertifikaten
  * fragt er nur, wenn es sonst keinen Weg zu einem gibt, nach der Anmeldung über einen Anbieter
- * nur im Enterprise-Modus. Alles andere (SMTP-Konto,
+ * nur mit den Enterprise-Funktionen. Alles andere (SMTP-Konto,
  * DNS-Anbieter öffentlich, eigener ACME-Server) hat seine Seite und kommt später. Was er weiß, steht
  * in einer Zeile (`SetupState`), und welcher Schritt als Nächstes kommt, wird
  * daraus abgeleitet und nicht daneben gespeichert: ein gemerkter Schritt wäre
@@ -83,7 +83,7 @@ export interface SetupFacts {
   dnsHooks: string[] | null;
   /** Was in den Einstellungen zu den Zertifikaten steht. Fehlt es, die Vorgabe: Let's Encrypt. */
   certificates?: CertificateFacts;
-  /** Der Enterprise-Modus: nur dann fragt der Assistent nach einem Anbieter für die Anmeldung. */
+  /** Die Enterprise-Funktion „Anmeldung über OIDC“: nur dann fragt der Assistent nach einem Anbieter für die Anmeldung. */
   enterprise?: boolean;
 }
 

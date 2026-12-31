@@ -125,6 +125,8 @@ export function directiveKey(line: string): string {
     case 'use_backend':
     case 'option':
       return `${first} ${second}`;
+    case 'capture':
+      return words.slice(0, 4).join(' ').toLowerCase();
     case 'no':
       return `${first} ${second} ${third}`;
     case 'bind':
@@ -178,6 +180,7 @@ const HINTS: Record<string, string> = {
   log: msgid('Die Abschnitte schreiben in das Log, das in global steht.'),
   mode: msgid('HAProxy liest HTTP. Ohne das gibt es keine Weichen nach Domain, keine Kopfzeilen und keine Sperren.'),
   'option httplog': msgid('Eine ausführliche Logzeile je Anfrage. Logs und Statistik in Strix lesen dieses Format.'),
+  'capture request header host': msgid('Schreibt die Domain jeder Anfrage ins Log. Ohne die Zeile steht dort bei HTTP/1.1 nur der Pfad.'),
   'option dontlognull': msgid('Verbindungen ohne Anfrage, etwa von Port-Scans, kommen nicht ins Log.'),
   'timeout connect': msgid('Wie lange HAProxy auf den Verbindungsaufbau zum Ziel wartet.'),
   'timeout client': msgid('Wie lange eine Verbindung offen bleibt, über die der Besucher nichts schickt.'),
@@ -209,6 +212,7 @@ const LABELS: Record<string, string> = {
   'ssl-default-bind-ciphersuites': msgid('Verfahren für TLS 1.3'),
   'ssl-default-bind-options': msgid('Weitere TLS-Angaben'),
   'option httplog': msgid('Ausführliches Log'),
+  'capture request header host': msgid('Domain im Log'),
   'option dontlognull': msgid('Leere Verbindungen im Log'),
   'option redispatch': msgid('Ausgefallener Server'),
   'default-server': msgid('Unbekannte Namen beim Start'),

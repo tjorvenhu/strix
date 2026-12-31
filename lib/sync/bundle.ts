@@ -11,7 +11,7 @@
  * werden. Was auf der Liste steht, steht dort mit Grund (`EXCLUDED`).
  *
  * Dazu kommt der Datenteil (`data.ts`): Konten, Einstellungen, DNS-Zonen,
- * API-Keys. Nicht im Paket: der Rest der Datenbank (Statistik, Protokoll, Historie) und `secrets.json`.
+ * API-Keys, Aussehen. Nicht im Paket: der Rest der Datenbank (Statistik, Protokoll, Historie) und `secrets.json`.
  *
  * ── Die Form ──
  *
@@ -38,7 +38,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gunzipSync, gzip } from 'node:zlib';
-import { SyncDataError, dataFingerprint, parseSyncData, type SyncData } from './data';
+import { SyncDataError, dataFingerprint, dataOnWire, lookFingerprint, parseSyncData, type SyncData } from './data';
 import { SYNC_PROTOCOL } from './types';
 
 export const ROOT_NAMES = ['haproxy', 'acme'] as const;
@@ -116,6 +116,8 @@ export interface BundleMeta {
   fingerprint: string;
   /** Fingerabdruck des Datenteils. `null`: das Paket trägt nur Dateien. */
   dataFingerprint: string | null;
+  /** Fingerabdruck des Aussehens (`look.ts`). Ein älterer Knoten nennt keinen. */
+  lookFingerprint?: string | null;
   sender: BundleSender;
   /** Die Ordner, die es beim Absender gab. Nur diese werden beim Empfänger getauscht. */
   roots: RootName[];
@@ -253,7 +255,7 @@ interface BundleHead {
   v: number;
   meta: BundleMeta;
   /** `null`: nur Dateien (Prüfskripte). Im Betrieb packt `send.ts` immer mit Daten. */
-  data: SyncData | null;
+  data: object | null;
   entries: BundleEntry[];
 }
 
@@ -271,6 +273,7 @@ export function describeState(sender: BundleSender, collected: Collected, data: 
       sender,
       fingerprint: fingerprintOf(collected.entries),
       dataFingerprint: data ? dataFingerprint(data) : null,
+      lookFingerprint: data?.look ? lookFingerprint(data.look) : null,
       roots: collected.roots,
       skipped: collected.skipped,
     },
@@ -284,7 +287,7 @@ const compress = promisify<Buffer, Buffer>(gzip);
 
 export async function pack(seq: number, { meta, collected, data }: NodeState): Promise<{ bundle: Buffer; meta: BundleMeta }> {
   const full: BundleMeta = { ...meta, seq };
-  const head = Buffer.from(JSON.stringify({ v: SYNC_PROTOCOL, meta: full, data, entries: collected.entries } satisfies BundleHead), 'utf8');
+  const head = Buffer.from(JSON.stringify({ v: SYNC_PROTOCOL, meta: full, data: data && dataOnWire(data), entries: collected.entries } satisfies BundleHead), 'utf8');
   const length = Buffer.alloc(4);
   length.writeUInt32BE(head.length);
   const files = collected.entries
@@ -401,6 +404,8 @@ export function unpack(bundle: Buffer): Unpacked {
     meta: {
       ...meta,
       dataFingerprint: dataPrint,
+      // Wie der Hauptknoten ihn nennt: kennt eine neuere Fassung dort mehr Felder, sind es hier trotzdem dieselben Daten.
+      lookFingerprint: typeof meta.lookFingerprint === 'string' && /^[0-9a-f]{64}$/.test(meta.lookFingerprint) ? meta.lookFingerprint : null,
       skipped: Array.isArray(meta.skipped) ? meta.skipped.map(String).slice(0, 50) : [],
     },
     data,

@@ -23,7 +23,8 @@
  * Diagramme, siehe `docs/betrieb.md`, „Darstellung“.
  */
 
-import { sniffLogoType, base64ToBytes, type LogoMime } from '@/lib/haproxy/page-design';
+import { sniffLogoType, base64ToBytes, bytesToBase64, type LogoMime } from '@/lib/haproxy/page-design';
+import { isRecord, oneLine } from '@/lib/plain-values';
 import { STATIC_LOGO_SVG } from '@/ui/static/logo';
 import { createTranslator, formatNumber, DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
 import { accentVariables, deriveAccent, isHexColor, STRIX_ACCENT } from './color';
@@ -95,15 +96,6 @@ export function hasBranding(branding: Branding): boolean {
 type Result<T> = { value: T } | { error: string };
 type T = ReturnType<typeof createTranslator>['t'];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Eine Zeile: Steuerzeichen und Umbrüche werden zu einem Leerzeichen. */
-function cleanLine(value: string): string {
-  return value.replace(/[\p{Cc}\s]+/gu, ' ').trim();
-}
-
 /** Buchstaben, Ziffern und wenige Zeichen, die in einem Kürzel vorkommen. */
 const PILL_PATTERN = /^[\p{L}\p{N}](?:[\p{L}\p{N} .&+/_-]*[\p{L}\p{N}.+])?$/u;
 
@@ -115,7 +107,7 @@ export function parsePill(value: unknown, t: T): Result<Branding['pill']> {
   if (!isRecord(value)) return { error: t('Die Pille ist ungültig.') };
   if (typeof value.enabled !== 'boolean') return { error: t('Die Pille ist entweder an oder aus.') };
   if (typeof value.text !== 'string') return { error: t('Der Text der Pille ist kein Text.') };
-  const text = cleanLine(value.text);
+  const text = oneLine(value.text);
   if (text.length > BRANDING_LIMITS.pill) {
     return { error: t('Die Pille hat höchstens {max} Zeichen.', { max: BRANDING_LIMITS.pill }) };
   }
@@ -131,7 +123,7 @@ export function parsePill(value: unknown, t: T): Result<Branding['pill']> {
 export function parseName(value: unknown, t: T): Result<string | null> {
   if (value === null || value === undefined) return { value: null };
   if (typeof value !== 'string') return { error: t('Der Name ist kein Text.') };
-  const text = cleanLine(value);
+  const text = oneLine(value);
   if (!text) return { value: null };
   if (text.length > BRANDING_LIMITS.name) {
     return { error: t('Der Name hat höchstens {max} Zeichen.', { max: BRANDING_LIMITS.name }) };
@@ -175,12 +167,6 @@ export function checkImageBytes(bytes: Uint8Array, locale: Locale = DEFAULT_LOCA
     return { error: t('Das SVG enthält Skripte, Ereignisse oder eingebettete Dokumente. Ein Logo braucht davon nichts.') };
   }
   return { value: { mime, data: base64 ?? bytesToBase64(bytes) } };
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary);
 }
 
 function imageTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string {

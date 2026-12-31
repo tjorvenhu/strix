@@ -5,7 +5,7 @@
  * ── Wofür ──
  *
  * Strix zieht eine Fehlerdatei selbst nach (`isOwnErrorFile` in
- * `error-pages.ts`), wenn sie genau das ist, was Strix zuletzt geschrieben hat.
+ * `error-page-owner.ts`), wenn sie genau das ist, was Strix zuletzt geschrieben hat.
  * Das merkt sich die Collection `page_files`, aber erst seit dieser Fassung.
  * Eine Installation von vorher hat dort nichts. Für sie gilt: eine Datei, die
  * Byte für Byte eine frühere Standardseite ist, hat niemand von Hand gebaut,
@@ -186,8 +186,8 @@ const IN_0_8: Record<string, string> = {
   'en-504': '2ed4f90acb9d3801ceb674cea6f7553f885b75209c66c456e6bd7ee5fca21514',
 };
 
-/** Seit 0.9: die Karte kommt beim Öffnen kurz herein. */
-const SINCE_0_9: Record<string, string> = {
+/** 0.9 bis 1.1.5: die Karte kommt beim Öffnen kurz herein. */
+const IN_0_9: Record<string, string> = {
   'de-400': '6b7bda54c39af077c52723da8b106356d1088cd7adf0c968ae40810de11bebd7',
   'de-401': '967779674ba5bf51458a2c651cc561e4e214a5eafcb7eb04ad8bc8dfc6160d15',
   'de-403': '747500dc68c93a1d2a8f33ac87e691d4f2d37bbd29fdf2771dbf41fb5ce730b3',
@@ -218,8 +218,40 @@ const SINCE_0_9: Record<string, string> = {
   'en-504': 'bafeb14eabeb07e5413189e2c8e09cc291961dfc42036d1c57a090f9e923938e',
 };
 
+/** Seit 1.1.6: der Inhalt kommt nacheinander herein, der Knopf zeigt, dass etwas läuft. */
+const SINCE_1_1: Record<string, string> = {
+  'de-400': 'a755d10b1fbf8af85266937b15e4d4159e089eb1ef75d511d2521785d90bbea6',
+  'de-401': '86175109098291fc3aed2bb75f8a94f4f11d6034c3596581865abe957bcbda76',
+  'de-403': 'ec62d42f97348a62639cf7f9f163ed5ac165adde5571f5a37fd3ed40045499b0',
+  'de-404': 'a4d29ad425309c41e9c999490468aa7d271104eebcbd7159faddb2cbd04e0fb7',
+  'de-405': '5965192c5e1e8135a5395710193b240335e03da8ade849fac62b7750619231d5',
+  'de-408': '162a15e8f7e3cf292a6d84647997efe4ba503fa244ec9582e351012375222fda',
+  'de-410': '31e035d18d1329b1c2446c909f2abdb530b889f30a76eb65b5ab28aa54a2c411',
+  'de-413': '0d6b56a1e7ac5d4b33d6e345db22b7d160c660220c9096f42ab64876ff0842bf',
+  'de-429': '4c1ffac1efd13373510370c8d28679a7f5aaaddebe1f4342b7b71b2e3d599800',
+  'de-500': '4d88d32ec0f44c32e174dac36167c965106ae8be0772144c465cbc4d3ad75ec7',
+  'de-501': '444b0b4aac72d260940f4bf6cb547fac9f993af29033dfcf7b7fc4f43d52b20b',
+  'de-502': 'a9c41b0b84b0d8e083f0ccd87eb965fd2fdaea27544db8b56dadfcac6ebbeaed',
+  'de-503': '50aafa92766d5a291f9191cc936aef33770276ebeb636b352e6fcb0e0ebd1d45',
+  'de-504': '347c3ff0b7a493d0a5afd1803e73bae0f65566fae4ac306a7f997089e325afb8',
+  'en-400': '08a9c6c78ba9713d125559af3c3527f73c382338569dc2e098907f559e072583',
+  'en-401': '110304291ef30a7adaad9d35cbb2152366b9979eb58a56081ce5c228d96b109a',
+  'en-403': '356c9692dbcddbed68eef732ec4e2f9b4be035a10afef2aef9562a8fe4f1f9fc',
+  'en-404': '741d268585b89b1f23c7f57106930fad083b9a4866a20926c0c6d8e74285416f',
+  'en-405': 'f46c32949ef0939e678f26c8e4bd09655623237502c549b2856c11e3d70bc572',
+  'en-408': 'd2d526e0e2da4129279fe7ca156b0692848150b138003de3faff54b5f69a25ff',
+  'en-410': '62b5496088aff6f1b32c2f8abd67caef8c21ea72990906f5b728080216d3144a',
+  'en-413': 'ab224b8c18e14250a7ea0fd6654238f120c6dfe337c133d72d696d2dca05b2c0',
+  'en-429': '27c5c8cb8cd93f7a2177f626684dcce94e160117617aef112c383265d104e4c4',
+  'en-500': 'fd7143dc9e83d96bb6d9266995ce421df8d2f22a4f8e91c3e9e4f57baa4c11b0',
+  'en-501': 'd247e32bd806895add819c550a35bebc92a83f66a1cdd638fa204d3231b48bdb',
+  'en-502': 'faf1bee345abdf46df72754ba9fc9cf4732e912d8aa9430c9e9cb1be57aeefc8',
+  'en-503': '4f40f386c451949b087e8387af796c10392577787ab41759c19755f6ffc5c7d9',
+  'en-504': 'a490da88b70fe49dc2f4b1cff2f0b6c8bd2d8c231d753625439aea3c7dc65e98',
+};
+
 const FORMER_STANDARD = new Set(
-  [UNTIL_0_5, SINCE_0_6, IN_0_7_0, IN_0_7_1, IN_0_8, SINCE_0_9].flatMap((pages) => Object.values(pages))
+  [UNTIL_0_5, SINCE_0_6, IN_0_7_0, IN_0_7_1, IN_0_8, IN_0_9, SINCE_1_1].flatMap((pages) => Object.values(pages))
 );
 
 /** Ob eine Datei Byte für Byte eine Standardseite einer früheren oder der jetzigen Fassung ist. */

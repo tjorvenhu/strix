@@ -57,7 +57,7 @@ export function sampleSyncData(): SyncData {
       notifyEvents: { sync_failed: true } as SyncData['settings']['notifyEvents'],
       mailLocale: 'de',
       exposure: 'public',
-      experimental: true,
+      experimental: ['patterns', 'behaviour', 'lists', 'bot'],
       shieldParked: null,
       certificateSource: 'acme',
       acmeDirectory: null,

@@ -1,10 +1,10 @@
 /**
- * Der Enterprise-Modus: was nur größere Umgebungen brauchen (`enterprise-features.ts`),
- * steht erst da, wenn ihn jemand unter „Allgemein“ einschaltet.
+ * Die Enterprise-Funktionen: was nur größere Umgebungen brauchen (`enterprise-features.ts`),
+ * steht erst da, wenn es jemand unter „Allgemein“ einschaltet.
  *
- * **Er blendet nur aus und schaltet nichts ab**, und er ist keine Sperre: API und
- * Assistent können weiter alles. Ist eine Funktion schon eingerichtet, bleibt genau sie
- * sichtbar, auch bei ausgeschaltetem Modus: sonst liefe nach einem Update ein Abgleich
+ * **Ausschalten blendet nur aus und schaltet nichts ab**, und es ist keine Sperre: API und
+ * Assistent können weiter alles. Ist eine Funktion schon eingerichtet, bleibt sie
+ * sichtbar, auch ausgeschaltet: sonst liefe nach einem Update ein Abgleich
  * weiter, den niemand mehr findet.
  */
 

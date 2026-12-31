@@ -239,6 +239,7 @@ async function deleteRecord(
 
 export const cloudflare: DnsProvider = {
   id: 'cloudflare',
+  listsAll: true,
   listZones,
   listRecords: (token, zone) => listRecords(token, zone.id),
   createRecord: (token, zone, input) => createRecord(token, zone.id, input),

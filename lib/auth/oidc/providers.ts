@@ -19,7 +19,7 @@ import { COLLECTIONS, type IdentityProvider, type UserGroup, type UserIdentity }
 import { listGroups, listProviders } from '../groups';
 import { requireOwnPassword } from '../own-password';
 import { sessionsChanged } from '../session-cache';
-import { endSessions, passwordHolders } from '../users';
+import { endSessions, endSessionsOf, passwordHolders } from '../users';
 import { checkClient, checkEndpoints, ProviderError } from './protocol';
 import { MAX_PROVIDERS, PROVIDER_KIND_INFO, readProviderSettings, validateIssuer, normalizeIssuer, validateProvider, type ProviderSettings } from './rules';
 import { returnUrl } from './address';
@@ -115,11 +115,11 @@ const FIELD_NAMES: Record<keyof ProviderSettings, string> = {
 
 const shown = (value: unknown) => (typeof value === 'boolean' ? (value ? 'an' : 'aus') : Array.isArray(value) ? value.join(', ') || 'keine' : String(value) || 'keine');
 
-/** Wer sich nur darüber anmelden konnte, ist draußen, und zwar sofort. */
+/** Wer sich nur darüber anmelden konnte, ist ganz draußen. Wer auch ein Passwort hat, behält nur die Sitzungen damit. */
 async function endProviderSessions(providerId: string): Promise<void> {
   const rows = await listAll<UserIdentity>(COLLECTIONS.USER_IDENTITIES, [Query.equal('provider', providerId)]);
   const withPassword = await passwordHolders();
-  for (const userId of new Set(rows.map((row) => row.userId))) if (!withPassword.has(userId)) await endSessions(userId);
+  for (const userId of new Set(rows.map((row) => row.userId))) await (withPassword.has(userId) ? endSessionsOf(userId, providerId) : endSessions(userId));
 }
 
 export async function changeProvider(id: string, body: Record<string, unknown>, session: { userId: string }, actor: Actor): Promise<void> {

@@ -275,23 +275,27 @@ Anfragen.
 
 Experimentell ist, was auch jemanden aussperren kann, der nichts Böses will. Das gilt für
 jede Regel hier. Die Seite und der Schalter der Bot-Prüfung am Ziel tragen
-`ExperimentalBadge`, und unter „Allgemein" nimmt ein Schalter alle Regeln auf einmal weg
-(`lib/haproxy/experimental.ts`, Einstellung `experimental`). Er ist der schnelle Ausweg, wenn Besucher sich beschweren und niemand weiß,
-welche Regel es war. Vorgabe ist an: jede Regel ist für sich aus.
+`ExperimentalBadge`, und unter „Allgemein" ist jede Funktion eine Kachel, die man an- und ausschaltet:
+Angriffsmuster, auffälliges Verhalten, Sperrlisten, Bot-Prüfung (`lib/haproxy/experimental-features.ts`,
+Einstellung `experimental`: die Liste der eingeschalteten). Das ist der schnelle Ausweg, wenn Besucher sich
+beschweren. An heißt verfügbar: wirken tut eine Regel erst, wenn sie unter „Schutzregeln" eingestellt ist.
+Vorgabe sind alle vier. Welche Einstellung an welcher Funktion hängt, steht in `FIELD_NEEDS`: „Prüfen" bei VPN
+und Tor braucht Sperrlisten und Bot-Prüfung.
 
 **Ausschalten verliert nichts.** Die Einstellungen liegen bis zum Einschalten in der
 Datenbank (`shieldParked`). In der Datei können sie nicht bleiben: der Block ist dort die
 Wahrheit, und was dasteht, wirkt. Geschrieben wird mit `replace: true`, der Schalter räumt
-also auch einen von Hand geänderten Block weg. Was Strix darin nicht erkennt, ist danach weg.
+also auch einen von Hand geänderten Block weg. Zurückgeholtes bleibt aufgehoben, bis der Lauf durch ist:
+wer vorher wieder ausschaltet, verlöre es sonst. Die Ausnahmen gelten für alle Regeln und gehen erst mit der letzten mit. Was Strix darin nicht erkennt, ist danach weg.
 
 **`BOT_LINE` bleibt an den Zielen stehen**, sonst wüsste nach dem Einschalten niemand mehr,
 welche Ziele geprüft wurden. Allein ließe sie niemanden durch, denn die Rechnung im Frontend
-fehlt. Deshalb bleibt vom Block dann genau eine Zeile (`PAUSED_LINE`): sie setzt für jeden
-`txn.strix_bot_ok`. Ohne Ziel mit Bot-Prüfung verschwindet der Block ganz. `CALM_LINE` bleibt
+fehlt. Deshalb steht ohne die Bot-Prüfung am Ende des Blocks `PAUSED_LINE` (`botOff`): sie setzt für jeden
+`txn.strix_bot_ok`. Sind alle vier aus, bleibt nur diese Zeile, und ohne Ziel mit Bot-Prüfung verschwindet der Block ganz. `CALM_LINE` bleibt
 ebenfalls und tut nichts, weil niemand ihre Variable liest.
 
 **Der Schalter gilt für jeden Schreibweg.** `shieldContext` gibt ihn jeder Prüfung der Datei
-mit (`paused` in `syncShield`). Eine zurückgeholte Fassung bringt die Regeln also nicht durch
+mit (`features` in `syncShield`). Eine zurückgeholte Fassung bringt die Regeln also nicht durch
 die Hintertür zurück. Ausnahme ist auch hier ein von Hand geänderter Block: den fasst ein
 gewöhnlicher Vorgang nicht an, er wirkt weiter. Wer die Schutzregeln ändern will, solange er aus ist, bekommt `409`.
 

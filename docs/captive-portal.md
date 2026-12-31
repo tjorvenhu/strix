@@ -50,6 +50,10 @@ die Sperre. Ein gesperrter Pfad bleibt auch für angemeldete Adressen gesperrt.
   das WLAN wechselt, hält das alte nicht mit offen. Geschrieben wird erst nach einem Zehntel der Dauer.
 - **Nach einer Woche ist Schluss** (über einen Anbieter nach einem Tag), auch wenn die Seite offen bleibt:
   dieselben Fristen wie vor einer Website.
+- **Eine kürzere Dauer gilt auch für offene Freischaltungen** (`capGrants`, bei jedem Angleichen): keine Adresse
+  ist länger frei, als eine neue es wäre. Eine längere verlängert erst, wenn die Seite sich wieder meldet.
+- **Ist `haproxy.cfg` nicht ganz zu lesen, ändert `syncPortal` nichts** (`readWholeConfig`). Ein Vorgang leert die
+  Datei kurz, bevor er sie schreibt. Als „kein Portal“ gelesen, wären alle Freischaltungen weg.
 - **Der Stand des Kontos zählt mit.** Neues Passwort, Sperre, entferntes Konto, entzogene Gruppe: `syncPortal`
   rechnet nach jeder Handlung an Konten neu, dazu jede Minute (`strix-admin` läuft am Server vorbei).
 - **Fällt eine Adresse vor ihrem Ende weg, enden ihre laufenden Verbindungen**, auch die im alten Prozess
@@ -117,7 +121,10 @@ die Pfade der Portalseite. `tests/portal/portal-flow.test.ts` läuft gegen eine 
 - **Ohne Auswahl sieht jeder nur „Kein Zugriff“.** Deshalb fragt der Assistent des Portals gleich, was darüber
   erreichbar sein soll und für wen (`lib/portal/access.ts`), und die Seite bietet es danach unter „Darüber
   erreichbar“ an. Geschrieben wird dasselbe wie im Dialog des Ziels, dort ändert man es auch wieder. Beim
-  Einrichten wartet die Auswahl, bis die Seite steht.
+  Einrichten wartet die Auswahl, bis die Seite steht, ohne Frist (`pageAfter`): der Vorgang kann lange hinter
+  anderen anstehen. Es zählt die Datei und nicht sein Ausgang, denn mit einem gescheiterten DNS-Eintrag endet er als
+  Fehler, und die Seite steht trotzdem. Ein Eintrag hält die übrigen nicht auf. Entsteht für ihn kein Vorgang,
+  steht er als gescheitert unter „Vorgänge“ und geht als `run_failed` hinaus (`recordRefused`).
 - **Eine bisher offene Weiterleitung ist danach für alle anderen zu.** Das steht vor dem Speichern da.
 - **Das Aussehen kommt aus der Darstellung**, oder aus den Fehlerseiten, wenn jemand die selbst gestaltet hat. Unter
   „Gestalten“ bekommt das Portal ein eigenes (`lib/portal/design-store.ts`, dieselbe Form und dieselben Felder wie

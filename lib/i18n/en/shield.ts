@@ -32,7 +32,6 @@ export const shield: Dictionary = {
   'Dauer nach dem letzten Treffer': 'Duration after the last hit',
   'Bot-Prüfung': 'Bot check',
   'Der Browser löst eine kleine Rechenaufgabe und merkt sich das Ergebnis in einem Cookie, das vier bis acht Stunden und nur für sein Netz gilt. Es geht nichts an einen fremden Dienst. Programme ohne JavaScript kommen nicht durch.': 'The browser solves a small computing task and keeps the result in a cookie that is valid for four to eight hours and only for its network. Nothing is sent to a third party. Programs without JavaScript do not get through.',
-  'Auch Apps, Suchmaschinen und Schnittstellen kommen dann nicht mehr durch. Deren Pfade unten eintragen, sonst fallen sie aus.': 'Apps, search engines and APIs no longer get through either. Add their paths below, otherwise they stop working.',
   'Schwierigkeit': 'Difficulty',
   'Wählbar, sobald die Bot-Prüfung irgendwo eingeschaltet ist.': 'Available once the bot check is on somewhere.',
   'Ausnahmen gibt es nur, solange eine Schutzregel eingeschaltet ist. Ohne Regel speichert Strix sie nicht.':
@@ -138,13 +137,8 @@ export const shield: Dictionary = {
   "Weist bekannte Angreifer ab, täglich aktualisiert.": "Turns away known attackers, updated daily.",
   "Neue Besucher lösen erst eine kleine Aufgabe.": "New visitors first solve a small task.",
   "Experimentelle Funktionen": "Experimental features",
-  "Experimentelle Funktionen ausschalten?": "Switch off experimental features?",
-  "Die Schutzregeln verschwinden aus HAProxy und aus der Leiste, alle Sperren daraus sind aufgehoben. Die Einstellungen bleiben für später erhalten.": "The protection rules disappear from HAProxy and from the sidebar, all bans from them are lifted. The settings are kept for later.",
   "Ausschalten": "Switch off",
-  "Sie können auch gewollte Besucher aussperren. Jede ist für sich aus, bis Sie sie unter „Schutzregeln“ einschalten. Dieser Schalter nimmt alle auf einmal weg.": "They can also lock out wanted visitors. Each is off until you switch it on under “Protection rules”. This switch removes all of them at once.",
-  "Schutz, der sich noch bewähren muss.": "Protection that still has to prove itself.",
   "Sperrlisten geholt": "Blocklists fetched",
-  "Die Schutzregeln sind experimentell, und experimentelle Funktionen sind ausgeschaltet. Einschalten: Allgemein.": "The protection rules are experimental, and experimental features are switched off. Switch on: General.",
   "Gekaperte Netze und solche, die Kriminellen gehören. Trifft kaum je einen Falschen.": "Hijacked networks and those owned by criminals. Hardly ever hits the wrong one.",
   "Adressen, die andere Server in den letzten zwei Tagen angegriffen haben. Kann einen geteilten Anschluss treffen.": "Addresses that attacked other servers in the last two days. Can hit a shared connection.",
   "Tor-Ausgänge": "Tor exits",
@@ -159,7 +153,6 @@ export const shield: Dictionary = {
   "Gescheiterte Anmeldungen brauchen eine ganze Zahl von {min} bis {max}.": "Failed logins need a whole number from {min} to {max}.",
   "Fehlende Seiten brauchen eine ganze Zahl von {min} bis {max}.": "Missing pages need a whole number from {min} to {max}.",
   "Diese Sperrliste kennt Strix nicht: {id}.": "Strix does not know this blocklist: {id}.",
-  "Der Schalter für experimentelle Funktionen kennt nur an und aus.": "The switch for experimental features only knows on and off.",
 
   'Port {port} (TCP)': 'Port {port} (TCP)',
   'Ein Ziel verbindet eine Domain mit einem Dienst dahinter. Das Zertifikat stellt Strix dabei selbst aus.':
@@ -224,4 +217,8 @@ export const shield: Dictionary = {
   '{count} Netze': '{count} networks',
   '{label}, {time} von {user}': '{label}, {time} by {user}',
   '{label}, {time}': '{label}, {time}',
+  "Alle Schutzregeln sind ausgeschaltet. Welche es hier gibt, wählen Sie unter „Allgemein“.": "All protection rules are switched off. Choose which ones exist here under “General”.",
+  "Zu Allgemein": "Go to General",
+  "Auch Apps, Suchmaschinen und Schnittstellen kommen dann nicht mehr durch. Deren Pfade unter „Ausnahmen“ eintragen, sonst fallen sie aus.": "Apps, search engines and APIs will not get through either. Enter their paths under “Exceptions”, or they stop working.",
+  "Diese Schutzregel ist ausgeschaltet. Einschalten: Allgemein, „Experimentelle Funktionen“.": "This protection rule is switched off. Switch it on under General, “Experimental features”.",
 };

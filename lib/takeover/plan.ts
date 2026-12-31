@@ -26,10 +26,11 @@ import { findDnsProvider, INFOBLOX_CA_FILE, NSUPDATE_KEY_FILE } from '../haproxy
 import { pemFileName } from '../haproxy/certs';
 import { FALLBACK_PEM_NAME, certificateNames, isPemFileName } from '../haproxy/cert-upload';
 import { domainsWithoutCertificate, WRITTEN_BY_RUN } from '../haproxy/config-version-check';
-import { HAPROXY_CERT_DIR, parseHaproxyConfig, parseScopes, httpsBlockRange } from '../haproxy/config';
+import { HAPROXY_CERT_DIR, parseHaproxyConfig, parseScopes, httpsBlockRange, publicShield } from '../haproxy/config';
 import { maskSecrets } from '../haproxy/config-secrets';
 import { parseStreams, streamLabel } from '../haproxy/streams';
-import { shieldBlockRange } from '../haproxy/shield';
+import { maskShield, type ExperimentalFeature } from '../haproxy/experimental-features';
+import { DEFAULT_SHIELD, guessShield } from '../haproxy/shield';
 import { portalEntries } from '../haproxy/portal';
 import { usersInConfig } from '../haproxy/user-lock';
 import { isExcludedPath, type RootName } from '../sync/bundle';
@@ -84,7 +85,7 @@ export interface CurrentState {
   haproxy: ArchiveFiles;
   acme: ArchiveFiles;
   /** Sind experimentelle Funktionen aus, schreibt Strix die Datei ohne Schutzregeln. */
-  experimental: boolean;
+  experimental: readonly ExperimentalFeature[];
 }
 
 /** Diese Ordner füllt Strix vor jeder Prüfung selbst (`prepareConfig`), auch schon für die Vorschau. */
@@ -265,8 +266,9 @@ export function planTakeover(files: ArchiveFiles, current: CurrentState): Takeov
   if (httpsBlockRange(host.text.split('\n')) === null) {
     whole(msg('Der Abschnitt der globalen Einstellungen fehlt. Zugriffsschutz und globale Kopfzeilen lassen sich deshalb nicht ändern.'));
   }
-  if (!current.experimental && shieldBlockRange(host.text.split('\n')) !== null) {
-    whole(msg('Die Schutzregeln fallen weg, solange experimentelle Funktionen unter „Allgemein“ ausgeschaltet sind.'));
+  const shield = publicShield(guessShield(host.text));
+  if (JSON.stringify(maskShield(shield, current.experimental, DEFAULT_SHIELD)) !== JSON.stringify(shield)) {
+    whole(msg('Schutzregeln, die unter „Allgemein“ ausgeschaltet sind, fallen weg.'));
   }
   if (usersInConfig(host.text).length > 0 || portalEntries(host.text).length > 0) {
     whole(msg('Sperren auf Benutzer und Captive-Portal-IPs gelten nur für Konten, die es hier gibt. Prüfen Sie die Auswahl nach der Übernahme.'));

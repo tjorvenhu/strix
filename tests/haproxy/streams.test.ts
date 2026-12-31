@@ -5,7 +5,6 @@ import {
   removeStream,
   replaceStream,
   renderStreamBlock,
-  toStreamInput,
   readStreamInput,
   validateStreamInput,
   parseBindPorts,
@@ -13,6 +12,7 @@ import {
   bindConflict,
   type CreateStreamInput,
 } from '@/lib/haproxy/streams';
+import { toStreamInput } from '../helpers/stream-input';
 import { addService, parseHaproxyConfig, HaproxyConfigError } from '@/lib/haproxy/config';
 import { germanText, type Message } from '@/lib/i18n/translate';
 

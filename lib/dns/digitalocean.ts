@@ -11,7 +11,7 @@ import { callProvider, refused, tooMany } from './http';
 import { withDelegation } from './nameservers';
 import type { DnsProvider, ProviderZone, RecordWrite, ZoneRef } from './provider';
 import type { DnsRecord } from './records';
-import { parseTxt, rrsetFqdn, rrsetName } from './rrsets';
+import { HOST_TYPES, parseTxt, rrsetFqdn, rrsetName } from './rrsets';
 import { normalizeDomain } from './zones';
 
 const LABEL = 'DigitalOcean';
@@ -20,7 +20,6 @@ const MAX_PAGES = 100;
 /** Die Vorgabe jeder Domain dort. */
 const DEFAULT_TTL = 1800;
 
-const HOST_TYPES = ['CNAME', 'MX', 'NS'];
 const NAMESERVERS = ['ns1.digitalocean.com', 'ns2.digitalocean.com', 'ns3.digitalocean.com'];
 
 interface RawRecord {

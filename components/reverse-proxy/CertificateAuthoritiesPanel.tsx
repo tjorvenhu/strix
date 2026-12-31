@@ -19,11 +19,10 @@ import { MISSING, formatDate } from '@/lib/i18n';
 import { useTargetNames } from './useTargetNames';
 import { targetHref } from '@/lib/haproxy/target-links';
 import { useT } from '@/lib/i18n/react';
+import ExpiryBadge from './ExpiryBadge';
 import CertificateAuthorityDialog, { type AuthorityBody } from './CertificateAuthorityDialog';
 // Nur Typen: die Datei dahinter erreicht `lib/ssh`.
 import type { CaList, CaRow, CaSaved } from '@/lib/haproxy/ca-actions';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Die hinterlegten Zertifizierungsstellen: womit HAProxy das Zertifikat eines
@@ -130,29 +129,6 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
     } finally {
       setRemoving(null);
     }
-  }
-
-  function expiryCell(ca: CaRow, warnDays: number): ReactNode {
-    if (!ca.notAfter) return <span style={{ color: 'var(--text-secondary)' }}>{t('Nicht lesbar')}</span>;
-    const days = Math.floor((Date.parse(ca.notAfter) - now) / DAY_MS);
-    const date = formatDate(locale, ca.notAfter);
-    if (days < 0) {
-      return (
-        <span className="badge-status badge-danger">
-          <span className="dot" />
-          {t('Abgelaufen am {date}', { date })}
-        </span>
-      );
-    }
-    if (days < warnDays) {
-      return (
-        <span className="badge-status badge-warning">
-          <span className="dot" />
-          {t('Läuft am {date} ab', { date })}
-        </span>
-      );
-    }
-    return date;
   }
 
   /** Bis wann die Sperrliste gilt, unter dem Ablauf der Stelle: sie läuft fast immer früher ab. */
@@ -280,7 +256,7 @@ export default function CertificateAuthoritiesPanel({ ref }: { ref?: Ref<Authori
                           ))}
                     </td>
                     <td data-label={t('Gültig bis')}>
-                      {expiryCell(ca, warnDays)}
+                      <ExpiryBadge notAfter={ca.notAfter} warnDays={warnDays} now={now} />
                       {crlLine(ca)}
                     </td>
                     <td data-label={t('Benutzt von')}>{usersCell(ca)}</td>

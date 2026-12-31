@@ -156,7 +156,11 @@ export default function TargetTable({
         <td className="target-col-response">
           <ResponseCell row={row} />
         </td>
+        {/* Solange sein Vorgang läuft, kennt das Formular noch den alten Stand: gespeichert nähme er die Änderung zurück. */}
         <td className="target-col-menu">
+          {run || actions.lockingId === `${proxy.$id}:${row.id}` ? (
+            <Loader2 size={16} className="spin target-card__busy" aria-hidden="true" />
+          ) : (
           <ShellMenu
             triggerClassName="btn btn-ghost btn-icon btn-sm"
             ariaLabel={t('Aktionen für {name}', { name: title })}
@@ -187,6 +191,7 @@ export default function TargetTable({
               )
             }
           </ShellMenu>
+          )}
         </td>
       </tr>
     );

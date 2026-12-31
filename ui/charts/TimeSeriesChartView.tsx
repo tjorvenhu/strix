@@ -21,12 +21,10 @@ import { ChartLegend, ChartTooltipBox, type ChartTooltipRow } from "./ChartToolt
 import {
   AXIS_TICK,
   MISSING,
-  TONE_COLOR,
   formatAxisTime,
   formatNumber,
   formatTooltipTime,
   seriesColor,
-  type ChartTone,
 } from "./palette"
 
 export interface ChartSeries {
@@ -36,13 +34,6 @@ export interface ChartSeries {
   name: string
   /** Ohne Angabe: eine Reihe allein im Akzent, mehrere aus der Palette (`seriesColor`). */
   color?: string
-}
-
-/** Eine waagerechte Linie mit Beschriftung, etwa eine Grenze („hörbar", „Limit"). */
-export interface ChartReference {
-  y: number
-  label?: string
-  tone?: ChartTone
 }
 
 type Row = object
@@ -89,7 +80,6 @@ export interface TimeSeriesChartProps<T extends Row> {
   height?: number
   /** Füllt die Karte, in der es steht. `height` ist dann die Mindesthöhe. */
   grow?: boolean
-  references?: ChartReference[]
   /** Punkte auf der Kurve. Vorgabe: bei einer Reihe mit höchstens 45 Punkten. */
   dots?: boolean
   /**
@@ -156,7 +146,6 @@ function TimeSeriesChartImpl<T extends Row>({
   yWidth = 68,
   height = 200,
   grow = false,
-  references,
   dots,
   fill,
   tooltipTitle,
@@ -306,19 +295,6 @@ function TimeSeriesChartImpl<T extends Row>({
         // Ohne Umbruch zwischen Zahl und Einheit: recharts trennt an jedem Leerzeichen.
         tickFormatter={(value: number) => (yFormat ?? format)(value).replace(/ /g, "\u00a0")}
       />
-      {references?.map((ref) => {
-        const color = TONE_COLOR[ref.tone ?? "warning"]
-        return (
-          <ReferenceLine
-            key={`${ref.y}-${ref.label ?? ""}`}
-            y={ref.y}
-            stroke={color}
-            strokeDasharray="4 4"
-            ifOverflow="extendDomain"
-            label={ref.label ? { value: ref.label, position: "insideTopRight", fontSize: 10, fill: color } : undefined}
-          />
-        )
-      })}
       {held && <ReferenceLine x={field(held.row, x) as number | string} stroke="var(--accent)" />}
       {tooltip}
     </>

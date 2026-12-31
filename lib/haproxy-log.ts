@@ -71,9 +71,28 @@ export function formatLogLine(raw: string): { stamp: string; line: string; text:
   return { stamp, line: `${stamp.slice(0, 19)}Z haproxy: ${text}`, text };
 }
 
+/** Ab wann Docker liefern soll. Nie aus der Zukunft: dort stünde `last`, wenn die Uhr zurückgestellt wurde, und bis dahin käme nichts. */
+export function logSince(last: string, now = Date.now()): number {
+  return Math.floor((last ? Math.min(Date.parse(last), now) : now) / 1000);
+}
+
+/**
+ * Was nach dem Verbinden noch einmal kommt: `since` zählt in Sekunden, die der letzten Zeile steht also
+ * schon da, und nach einer zurückgestellten Uhr auch, was „später“ geschrieben wurde. Nur bis zur ersten
+ * neuen Zeile, danach zählt keine Uhrzeit mehr: sonst fehlte alles, bis die Uhr wieder so weit ist.
+ */
+export function repeatFilter(last: string): (stamp: string, now?: number) => boolean {
+  let open = last !== '';
+  return (stamp, now = Date.now()) => {
+    open &&= stamp <= last && (stamp.slice(0, 19) === last.slice(0, 19) || Date.parse(stamp) > now);
+    return open;
+  };
+}
+
 async function followOnce(): Promise<void> {
   const s = state();
-  const sinceSeconds = s.last ? Math.floor(Date.parse(s.last) / 1000) : Math.floor(Date.now() / 1000);
+  const sinceSeconds = logSince(s.last);
+  const isRepeat = repeatFilter(s.last);
 
   const res: IncomingMessage = await engine.stream('GET', `/containers/${haproxyContainerName()}/logs`, {
     query: { follow: true, stdout: true, stderr: true, timestamps: true, since: sinceSeconds },
@@ -106,9 +125,7 @@ async function followOnce(): Promise<void> {
     while ((index = pending.indexOf('\n')) !== -1) {
       const parsed = formatLogLine(pending.slice(0, index));
       pending = pending.slice(index + 1);
-      // `since` zählt in Sekunden: was in der Sekunde des Abbruchs schon
-      // geschrieben wurde, kommt noch einmal und wird hier übersprungen.
-      if (!parsed || parsed.stamp <= s.last) continue;
+      if (!parsed || isRepeat(parsed.stamp)) continue;
       s.last = parsed.stamp;
       batch.push(parsed.line);
       forward.push({ stamp: parsed.stamp, text: parsed.text });

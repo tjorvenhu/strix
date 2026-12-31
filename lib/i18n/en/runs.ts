@@ -1,6 +1,6 @@
 import type { Dictionary } from './index';
 
-/** Laufende Vorgänge (`components/runs`), Enterprise-Modus und die Orte der Menüführung. */
+/** Laufende Vorgänge (`components/runs`), Enterprise-Funktionen und die Orte der Menüführung. */
 export const runs: Dictionary = {
   "Noch {count} Tag": "{count} day left",
   "Noch {count} Tage": "{count} days left",
@@ -49,13 +49,17 @@ export const runs: Dictionary = {
   "Eigene Nameserver": "Own name servers",
   "RFC 2136 und Infoblox als Anbieter unter „DNS“.": "RFC 2136 and Infoblox as providers under “DNS”.",
   "Eigenes Logo, eigener Name und eigene Farbe.": "Your own logo, name and color.",
-  "Enterprise-Modus": "Enterprise mode",
-  "Der Modus blendet nur ein und aus. Was schon eingerichtet ist, läuft weiter und bleibt auch ohne ihn sichtbar.": "The mode only shows and hides. What is already set up keeps running and stays visible without it.",
-  "Zeigt Funktionen für größere Umgebungen.": "Shows features for larger environments.",
   "Eingerichtet, bleibt sichtbar.": "Set up, stays visible.",
-  "Der Enterprise-Modus kennt nur an und aus.": "Enterprise mode only knows on and off.",
   "Gesucht wird nach Dateien, die nie öffentlich sein sollen (.env, .git, Sicherungen), nach Ausbrüchen aus dem Verzeichnis, bekannten Einbruchsversuchen in Adresse und Parametern und nach Scannern, die sich selbst nennen. Der Rumpf einer Anfrage wird nicht gelesen.": "It looks for files that should never be public (.env, .git, backups), for directory traversal, known exploit attempts in path and parameters, and for scanners that identify themselves. The body of a request is not read.",
   'Zur eingestellten Uhrzeit sieht Strix nach, ob es eine neue Version gibt, und spielt sie ein. HAProxy kommt mit: jede Version von Strix bringt eine geprüfte Fassung davon mit.':
     'At the set time Strix checks whether there is a new version and installs it. HAProxy comes with it: every version of Strix ships a tested release of it.',
   "HAProxy hat die Anfrage abgewiesen, meist eine Schutzregel. Den Grund nennt das HAProxy-Log unter Logs.": "HAProxy rejected the request, usually a protection rule. The HAProxy log under Logs names the reason.",
+  "Enterprise-Funktionen": "Enterprise features",
+  "Ausschalten blendet eine Funktion nur aus. Was schon eingerichtet ist, läuft weiter und bleibt sichtbar.": "Switching a feature off only hides it. What is already set up keeps running and stays visible.",
+  "Für größere Umgebungen. Anklicken schaltet an und aus.": "For larger environments. Click to switch on and off.",
+  "Sie können auch gewollte Besucher aussperren. Eine Funktion wirkt erst, wenn Sie sie unter „Schutzregeln“ einstellen. Hier legen Sie fest, welche es dort gibt.": "They can also lock out wanted visitors. A feature only takes effect once you configure it under “Protection rules”. Here you decide which ones exist there.",
+  "Schutz, der sich noch bewähren muss. Anklicken schaltet an und aus.": "Protection that still has to prove itself. Click to switch on and off.",
+  "{name} ausschalten?": "Switch off {name}?",
+  "Die Regeln dazu verschwinden aus HAProxy, Sperren daraus sind aufgehoben. Die Einstellungen bleiben für später erhalten.": "Its rules disappear from HAProxy and bans from them are lifted. The settings are kept for later.",
+  "Diese Funktion gibt es nicht: {name}. Möglich sind {known}.": "There is no such feature: {name}. Possible are {known}.",
 };

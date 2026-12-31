@@ -178,8 +178,8 @@ betreut, muss sehen, ob es läuft und wer es aufruft.
   von Sicherungen und `HAProxy ohne Strix` gelten als Schreiben: darin liegen private Schlüssel.
 - **Eine geänderte Rolle gilt sofort.** Gelesen wird sie bei jeder Anfrage, nicht bei der Anmeldung.
   Die Anmeldung lehnt „Nur Websites“ zusätzlich mit `403` ab, damit dort der Grund steht.
-- **Wer alles darf, hat keine Zeile in `user_roles`**: so brauchen bestehende Konten keine
-  Umstellung. Lässt sich die Tabelle nicht lesen, fliegt der Fehler weiter. Aus
+- **Wer alles darf und nie gesperrt war, hat keine Zeile in `user_roles`**: so brauchen bestehende
+  Konten keine Umstellung. Lässt sich die Tabelle nicht lesen, fliegt der Fehler weiter. Aus
   „nicht lesbar“ darf kein Konto werden, das alles darf. Eine Rolle, die diese Fassung nicht
   kennt, gilt als „Nur Websites“. Ältere Fassungen lesen jede Zeile so.
 - **Beim Anlegen steht die Zeile vor dem Konto** (`createUser`), beim Entfernen fällt
@@ -207,7 +207,8 @@ betreut, muss sehen, ob es läuft und wer es aufruft.
 **Gesperrt** ist keine Rolle, sondern ein Schalter daneben (`blocked` in `user_roles`): das Konto
 bleibt mit allem, was daran hängt, meldet sich aber nirgends mehr an, und offene Sitzungen enden.
 Gedacht für Konten, die über einen Anbieter kommen. Entfernt legte die nächste Anmeldung dort ein
-neues an.
+neues an. Jede Sperre hinterlässt ein neues Zeichen in der Zeile (`blockMark`), das in den Stand des Kontos
+eingeht (`generationOf`): nach dem Entsperren gilt auch vor Websites kein Cookie von davor.
 
 **Ein Konto mit „Alles“ und eigenem Passwort bleibt immer** (`managing` in `lib/auth/users.ts`). Dass
 der Handelnde alles darf, reicht dafür nicht: er kann es durch eine Benutzergruppe dürfen und sich
@@ -229,8 +230,8 @@ Zielen, deshalb heißt es überall „Benutzergruppe“.
 
 ## Anmeldung über OIDC: `lib/auth/oidc/`
 
-Eine Funktion des Enterprise-Modus (`oidc` in `lib/enterprise-features.ts`), für die Oberfläche und
-für die Sperre auf Benutzer vor Websites. Ausgeblendet wird sie mit dem Modus nur, solange kein
+Eine der Enterprise-Funktionen (`oidc` in `lib/enterprise-features.ts`), für die Oberfläche und
+für die Sperre auf Benutzer vor Websites. Ausgeblendet wird sie nur, solange kein
 Anbieter eingetragen ist: eine laufende Anmeldung endet dadurch nicht. Benutzergruppen gehören nicht dazu, die
 braucht man auch mit wenigen Konten.
 
@@ -281,8 +282,13 @@ Deshalb gilt eine Anmeldung über einen Anbieter nur einen Tag statt einer Woche
 sperrt das Konto in Strix. Gibt der Anbieter keine Auskunft über Gruppen (Entra bei mehr als 200),
 bleiben die zuletzt bekannten.
 
+**Welche Sitzungen mit einem Anbieter enden.** Ausgeschaltet, entfernt, mit anderer Adresse oder unter „Konto“
+getrennt: alle, die er eröffnet hat, auch bei Konten mit Passwort. Das Token nennt ihn (`openedBy` in
+`external-session.ts`). Sitzungen mit Passwort oder über einen anderen Anbieter laufen weiter. Wer sich über den
+Anbieter angemeldet hat und ihn selbst trennt, meldet sich danach mit Passwort neu an.
+
 **Der Notweg.** Mindestens ein Konto mit „Alles“ hat immer ein Passwort. `strix-admin disable-oidc`
-schaltet jeden Anbieter aus und beendet die Sitzungen der Konten ohne Passwort.
+schaltet jeden Anbieter aus und beendet alle Sitzungen darüber, dazu die der Konten ohne Passwort.
 
 **Geprüft** mit `pnpm oidc:verify` gegen Keycloak in Docker, mit eigener Zertifizierungsstelle, und mit
 `tests/auth/oidc-flow.test.ts` gegen einen nachgestellten Anbieter (Fälschungen, Konten, Gruppen).
@@ -387,7 +393,7 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    zum Erzeugen über den Reitern der Kontoseite, nicht nur im Reiter: wer
    „Konto“ öffnet, landet auf „Passwort“.
 2. **Erreichbarkeit:** nur im eigenen Netz oder aus dem Internet, darunter der Schalter für den
-   Enterprise-Modus (derselbe wie unter „Allgemein“, Vorgabe aus). Die Wahl steht
+   Schalter „Enterprise-Funktionen“ (er schaltet alle ein, einzeln geht es unter „Allgemein“, Vorgabe aus). Die Wahl steht
    sofort in den Einstellungen (`exposure`). An ihr hängt, ob Zertifikate über
    HTTP-01 oder immer über DNS-01 ausgestellt werden, siehe
    [`reverse-proxy.md`](reverse-proxy.md), „Interne Installation".
@@ -473,7 +479,7 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    Domain, nicht für den Port der Oberfläche: der bleibt offen, bis
    `STRIX_BIND=127.0.0.1` gesetzt ist, und ist damit auch der Weg zurück, wenn
    sich jemand ausgesperrt hat.
-6. **Anmeldung über einen Anbieter**, nur im Enterprise-Modus und zu überspringen
+6. **Anmeldung über einen Anbieter**, nur mit den Enterprise-Funktionen und zu überspringen
    (`PUT /api/setup/login`). Erst nach der Adresse, an ihr hängt die Weiterleitungs-URI. Hier
    verlangt Strix das eigene Passwort nicht noch einmal: das Konto ist eben erst entstanden.
    Ausprobieren lässt sich die Anmeldung danach unter der neuen Adresse.
@@ -526,7 +532,7 @@ Was sie eingerichtet hat, ändert man danach an seiner Stelle: die Adresse unter
 
 Die Adresse von Strix mit dem Assistenten unten, der Schalter „Experimentelle
 Funktionen“ ([`schutzregeln.md`](schutzregeln.md#experimentell), „Experimentell“) und
-der Enterprise-Modus (`lib/enterprise.ts`). Läuft ein Umzug,
+die Enterprise-Funktionen (`lib/enterprise.ts`). Läuft ein Umzug,
 geht der Assistent beim Laden auf. Art der Installation, Herkunft der
 Zertifikate, DNS-Zugangsdaten für Zertifikate und die E-Mail für Let's Encrypt
 stehen unter „Zertifikate“, Reiter „Ausstellung“
@@ -550,7 +556,8 @@ Schrittleiste und Abschluss kommen aus `app/setup/setup.css`.
    einer Adressumsetzung ist das richtig); **ohne Eintrag gar nicht**, auch
    wenn das Zertifikat über DNS-01 entstünde: am Ende ist das alte Ziel weg,
    und Strix wäre unter keiner Adresse mehr erreichbar. Eine Domain, die schon
-   ein Ziel bedient, das nicht zu Strix führt, wird abgelehnt.
+   ein Ziel bedient, das nicht zu Strix führt, wird abgelehnt, ebenso die des Captive
+   Portals: dahinter gibt es nur die Anmeldung, nicht die Oberfläche.
    **Fehlt der Eintrag, bietet der Assistent an, ihn anzulegen**
    (`offerRecord`): nur bei einer Installation aus dem Internet und nur, wenn
    die Zone unter „DNS" eingerichtet ist. Gesetzt wird erst nach Bestätigung
@@ -680,7 +687,10 @@ und lehnt alles außer `differs` ab (409).
   er, sonst läuft wieder der alte.
 - **Strix selbst:** ein Prozess kann den Container, in dem er läuft, nicht
   ersetzen. Er startet aus dem neuen Abbild einen Helfer (`strix-updater`), der
-  nur `strix-ctl replace` ausführt. Der neue Strix findet den Lauf beim Start
+  nur `strix-ctl replace` ausführt. Vor der Übergabe wartet er bis zu eine Stunde auf
+  alles, was in diesem Prozess läuft (`lib/updates/busy.ts`): Vorgänge am Proxy, die
+  Erneuerung der Zertifikate, Einrichtung und Umzug, dazu Sicherung und Zurückspielen.
+  Der neue Strix findet den Lauf beim Start
   offen vor und schließt ihn (`reconcileUpdateRuns`): läuft er in einem anderen
   Abbild als vorher, ist es gelungen. Danach gleicht er an, was er mitbringt.
 

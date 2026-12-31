@@ -23,7 +23,7 @@ const SYNCED_PAGES: { prefix: string; text: string | null }[] = [
   { prefix: '/users', text: msgid('Konten kommen vom Hauptknoten und werden dort angelegt und entfernt.') },
   { prefix: '/konto', text: msgid('Passwort, zweiter Faktor und Passkeys kommen vom Hauptknoten und werden dort geändert.') },
   { prefix: '/system', text: msgid('Diese Einstellungen kommen vom Hauptknoten und werden dort geändert.') },
-  { prefix: '/system/darstellung', text: null },
+  { prefix: '/captive-portal', text: msgid('Diese Einstellungen kommen vom Hauptknoten und werden dort geändert.') },
   {
     prefix: '/notifications',
     text: msgid('SMTP-Konto, Empfänger, Ereignisse und Kanäle kommen vom Hauptknoten und werden dort geändert.'),

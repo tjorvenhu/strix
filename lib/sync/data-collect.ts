@@ -8,7 +8,7 @@ import { listAll } from '../db';
 import { readAccountRows } from '../db/account-rows';
 import { listGroups, listProviders } from '../auth/groups';
 import { readGroup, readProviderSettings } from '../auth/oidc/rules';
-import { limitedRoles } from '../auth/roles';
+import { storedRoles } from '../auth/roles';
 import { getSettings } from '../settings';
 import { COLLECTIONS, type DnsDelegation, type DnsZone, type NotificationChannel, type ServiceToken, type TwoFactorConfig, type UserIdentity } from '../types';
 import {
@@ -20,6 +20,7 @@ import {
   type SyncSettingsData,
   type SyncedSettingKey,
 } from './data';
+import { collectLook } from './look-store';
 import { openKey } from './store';
 
 /** Ohne ein halbes Emoji am Ende: das nähme Postgres auf dem Folgeknoten nicht an. */
@@ -28,9 +29,14 @@ function clip(text: string, max: number): string {
 }
 
 export async function collectData(): Promise<SyncData> {
+  const [data, look] = await Promise.all([collectRows(), collectLook()]);
+  return { ...data, look };
+}
+
+async function collectRows(): Promise<SyncData> {
   const [rows, roles, twoFactor, settings, channels, zones, delegations, tokens, providers, identities, groups] = await Promise.all([
     readAccountRows(),
-    limitedRoles(),
+    storedRoles(),
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
     getSettings(),
     listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS),
@@ -52,7 +58,10 @@ export async function collectData(): Promise<SyncData> {
   return {
     accounts: {
       ...rows,
-      users: rows.users.map((user) => ({ ...user, ...(roles.get(user.id) ?? { role: 'all', blocked: false }) })),
+      users: rows.users.map((user) => {
+        const { role, blocked, mark } = roles.get(user.id) ?? { role: 'all' as const, blocked: false, mark: null };
+        return { ...user, role, blocked, ...(mark ? { blockMark: mark } : {}) };
+      }),
       twoFactor: twoFactor
         // Eine Zeile ohne Konto ist ein Rest und kein zweiter Faktor.
         .filter((row) => known.has(row.userId))
@@ -111,5 +120,5 @@ export async function collectData(): Promise<SyncData> {
 
 /** Der Fingerabdruck der Daten dieses Knotens. */
 export async function localDataFingerprint(): Promise<string> {
-  return dataFingerprint(await collectData());
+  return dataFingerprint(await collectRows());
 }

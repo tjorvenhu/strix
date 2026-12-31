@@ -2,7 +2,7 @@
  * Was Strix zuletzt in jede Fehlerdatei geschrieben hat: Collection
  * `page_files`, je Pfad eine Zeile mit der Prüfsumme.
  *
- * Danach entscheidet `isOwnErrorFile` (`error-pages.ts`), ob eine Datei nach
+ * Danach entscheidet `isOwnErrorFile` (`error-page-owner.ts`), ob eine Datei nach
  * einem Update oder einer geänderten Darstellung ohne Rückfrage neu
  * geschrieben werden darf. Die Datei bleibt die Wahrheit: hier steht nur, was
  * Strix hinterlassen hat, nicht was dort steht.

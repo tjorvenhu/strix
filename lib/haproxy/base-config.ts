@@ -59,6 +59,9 @@ const TLS12_CIPHERS = [
 
 const TLS13_CIPHERSUITES = ['TLS_AES_128_GCM_SHA256', 'TLS_AES_256_GCM_SHA384', 'TLS_CHACHA20_POLY1305_SHA256'].join(':');
 
+/** Über HTTP/1.1 steht im Log sonst nur der Pfad. */
+const HOST_IN_LOG = ['    # Der Name aus der Anfrage, fürs Log', '    capture request header Host len 128'];
+
 export function renderBaseConfig(options: BaseConfigOptions): string {
   const tls = ` ssl crt ${HAPROXY_CERT_DIR}/`;
   const errorfiles = options.errorStatuses
@@ -140,6 +143,8 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '    bind :80',
     ...(options.ipv6 ? ['    bind :::80 v6only'] : []),
     '',
+    ...HOST_IN_LOG,
+    '',
     "    # Let's Encrypt HTTP-01",
     '    acl acme_challenge path_beg /.well-known/acme-challenge/',
     '',
@@ -162,6 +167,8 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '    # HTTP/3 / QUIC',
     `    bind quic4@:443${tls} alpn h3`,
     ...(options.ipv6 ? [`    bind quic6@:443${tls} alpn h3`] : []),
+    '',
+    ...HOST_IN_LOG,
     '',
     '    # Clients HTTP/3 anbieten',
     '    http-response set-header alt-svc "h3=\\":443\\";ma=900"',

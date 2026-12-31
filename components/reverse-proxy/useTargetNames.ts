@@ -36,7 +36,10 @@ export function useTargetInfo(): { nameOf: (backend: string) => string; onReserv
       setOnReserve(proxies.flatMap((proxy) => proxy.onReserve ?? []));
       setDomains(
         new Map([
-          ...proxies.flatMap((proxy) => proxy.streams).flatMap(({ id, name, port }) => (name ? [[id, name] as const] : port === null ? [] : [[id, t('Port {port} (TCP)', { port })] as const])),
+          ...proxies.flatMap((proxy) => proxy.streams).flatMap(({ id, name, port, domains: [first] }) => {
+            const known = name || (port === null ? first : t('Port {port} (TCP)', { port }));
+            return known ? [[id, known] as const] : [];
+          }),
           ...services.flatMap(({ id, domains: [first], routes }) =>
             first
               ? [[id, first] as const, ...routes.map(({ name, paths }) => [routeBackendFor(id, name), `${first}${paths[0] ?? ''}`] as const)]

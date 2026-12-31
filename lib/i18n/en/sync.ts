@@ -32,6 +32,10 @@ export const sync: Readonly<Record<string, string>> = {
     'This node is a replica. Accounts, passwords, passkeys and second factors come from the primary node and are changed there.',
   'Dieser Knoten ist ein Folgeknoten. Diese Einstellungen kommen vom Hauptknoten und werden dort geändert.':
     'This node is a replica. These settings come from the primary node and are changed there.',
+  'Dieser Knoten ist ein Folgeknoten. Darstellung und Gestaltung der Seiten kommen vom Hauptknoten und werden dort geändert.':
+    'This node is a replica. Appearance and page design come from the primary node and are changed there.',
+  'Aussehen übernommen': 'Appearance applied',
+  'Aussehen übernehmen': 'Apply appearance',
   'Dieser Knoten ist ein Folgeknoten. DNS-Zonen kommen vom Hauptknoten und werden dort geändert.':
     'This node is a replica. DNS zones come from the primary node and are changed there.',
   'Dieser Knoten ist ein Folgeknoten. API-Keys kommen vom Hauptknoten und werden dort geändert.':

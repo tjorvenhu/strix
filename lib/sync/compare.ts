@@ -45,7 +45,7 @@ export function warningsFor(report: NodeReport, meta: Pick<BundleMeta, 'sender' 
 }
 
 /** Die Fingerabdrücke eines Pakets: Dateien und Daten. */
-export type StateMarks = Pick<BundleMeta, 'fingerprint' | 'dataFingerprint'>;
+export type StateMarks = Pick<BundleMeta, 'fingerprint' | 'dataFingerprint' | 'lookFingerprint'>;
 
 /**
  * Ob der Folgeknoten zuletzt genau diesen Stand übernommen hat: Dateien und Daten. Ein Teil, den das
@@ -56,7 +56,9 @@ export function tookState(report: NodeReport, state: StateMarks): boolean {
   return (
     applied !== null &&
     applied.fingerprint === state.fingerprint &&
-    (state.dataFingerprint === null || applied.data === state.dataFingerprint)
+    (state.dataFingerprint === null || applied.data === state.dataFingerprint) &&
+    // Ein Knoten, der das Aussehen noch nicht kennt, nennt dazu nichts. Er bekäme es sonst alle fünf Minuten.
+    (!state.lookFingerprint || applied.look === undefined || applied.look === state.lookFingerprint)
   );
 }
 

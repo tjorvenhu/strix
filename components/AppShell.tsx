@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n/react';
 import type { SessionData } from '@/lib/types';
 import SecurityPrompt from './SecurityPrompt';
 import AddressNotice from './AddressNotice';
+import DetailHost from './DetailHost';
 import ErrorDetails from './ErrorDetails';
 import PageGate from './PageGate';
 import ReplicaNotice from './ReplicaNotice';
@@ -63,6 +64,7 @@ export default function AppShell({
           <GlobalSearch />
           <SecurityPrompt />
           <AddressNotice />
+          <DetailHost />
           <ErrorDetails />
         </>
       }

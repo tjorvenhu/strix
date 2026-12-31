@@ -25,7 +25,8 @@ export default function RejectionSummary({
   onReason,
 }: {
   data: RejectionsView;
-  onReason: (kind: RejectionKind) => void;
+  /** Fehlt es, sind die Gründe keine Knöpfe. */
+  onReason?: (kind: RejectionKind) => void;
 }) {
   const { t, locale } = useT();
   const series = useMemo(() => [{ key: 'count', name: t('Abgewiesen') }], [t]);
@@ -73,7 +74,7 @@ export default function RejectionSummary({
           }))}
           total={data.total}
           share
-          onSelect={(kind) => onReason(kind as RejectionKind)}
+          onSelect={onReason && ((kind) => onReason(kind as RejectionKind))}
         />
       </div>
     </div>

@@ -3,8 +3,8 @@
  * (`lib/haproxy/user-lock.ts` sagt, wie HAProxy sie prüft).
  *
  * Hier entsteht der Cookie, und hier steht, welcher Stand eines Kontos gerade gilt. Der Stand
- * hängt am Hash des Passworts und an den verbundenen Anbietern: ein neues Passwort, eine getrennte
- * Verbindung oder ein ausgeschalteter Anbieter ändert ihn, und nach dem nächsten Vorgang am Proxy
+ * hängt am Hash des Passworts, an den verbundenen Anbietern und an der letzten Sperre: ein neues Passwort,
+ * eine getrennte Verbindung, ein ausgeschalteter Anbieter oder eine Sperre ändert ihn, und nach dem nächsten Vorgang am Proxy
  * gilt kein alter Cookie mehr. Den Vorgang stößt `refreshSiteAccess` an. Ein gesperrtes Konto hat
  * keinen Stand.
  *
@@ -33,23 +33,23 @@ import { listenPort } from '../setup/rules';
 import { byUser, listGroups, listIdentities, loginProviders } from './groups';
 import { surfaceHost } from './oidc/address';
 import { groupsOf } from './oidc/rules';
-import { limitedRoles, ownRole } from './roles';
+import { storedRole, storedRoles } from './roles';
 
 /** So lange gilt eine Anmeldung über einen Anbieter, an der Website wie an der Oberfläche (`lib/auth/core`). */
 export const EXTERNAL_SECONDS = 24 * 60 * 60;
 
 /** `null`: kein Passwort und kein Anbieter, also kommt das Konto nirgends durch. */
-function generationOf(passwordHash: string | null, identities: readonly { $id: string }[]): string | null {
+function generationOf(passwordHash: string | null, identities: readonly { $id: string }[], blockMark: string | null): string | null {
   if (!passwordHash && identities.length === 0) return null;
-  const seed = [passwordHash ?? '', ...identities.map((row) => row.$id).sort()].join('|');
+  const seed = [passwordHash ?? '', ...identities.map((row) => row.$id).sort(), ...(blockMark ? [`sperre:${blockMark}`] : [])].join('|');
   return createHash('sha256').update(`strix-access:${seed}`).digest('hex').slice(0, 10);
 }
 
 /** `people`: Name, E-Mail und Gruppen je Konto, für die Ziele, die sie als Kopfzeilen bekommen. */
 export async function accessContext(): Promise<AccessContext & { people: ReadonlyMap<string, Person> }> {
-  const [{ users, accounts }, limited, identities, groups, providers, settings] = await Promise.all([
+  const [{ users, accounts }, roles, identities, groups, providers, settings] = await Promise.all([
     readAccountRows(),
-    limitedRoles(),
+    storedRoles(),
     listIdentities(),
     listGroups(),
     loginProviders(),
@@ -61,9 +61,9 @@ export async function accessContext(): Promise<AccessContext & { people: Readonl
   const people = new Map<string, Person>();
   const identitiesOf = byUser(identities);
   for (const { id, name, email } of users) {
-    if (limited.get(id)?.blocked) continue;
+    if (roles.get(id)?.blocked) continue;
     const own = identitiesOf(id);
-    const generation = generationOf(passwords.get(id) ?? null, own);
+    const generation = generationOf(passwords.get(id) ?? null, own, roles.get(id)?.mark ?? null);
     if (!generation) continue;
     generations.set(id, generation);
     const ownGroups = groupsOf(id, groups, own);
@@ -100,8 +100,8 @@ export async function loginSite(host: string): Promise<HaproxyService | null> {
 
 /** Der Stand eines Kontos und seine Gruppen. `null`: es kommt nirgends durch. */
 export async function standingOf(userId: string): Promise<{ generation: string; groups: string[] } | null> {
-  const [own, identities, passwordHash, groups] = await Promise.all([ownRole(userId), listIdentities(userId), readPasswordHash(userId), listGroups()]);
-  const generation = own.blocked ? null : generationOf(passwordHash, identities);
+  const [own, identities, passwordHash, groups] = await Promise.all([storedRole(userId), listIdentities(userId), readPasswordHash(userId), listGroups()]);
+  const generation = own.blocked ? null : generationOf(passwordHash, identities, own.mark);
   return generation ? { generation, groups: groupsOf(userId, groups, identities).map((group) => group.$id) } : null;
 }
 

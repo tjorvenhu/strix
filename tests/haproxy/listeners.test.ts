@@ -21,7 +21,8 @@ import { nameRules, passthroughEntries } from '@/lib/haproxy/passthrough';
 import { mergeStreamPatch } from '@/lib/haproxy/patch';
 import { refuseSurfaceOptions, refuseSurfacePassthrough } from '@/lib/haproxy/protected';
 import { proxyProtocolWarning } from '@/lib/haproxy/protection-guard';
-import { addStream, parseBindPorts, parseStreams, removeStream, replaceStream, toStreamInput, validateNewStream, type CreateStreamInput } from '@/lib/haproxy/streams';
+import { addStream, parseBindPorts, parseStreams, removeStream, replaceStream, validateNewStream, type CreateStreamInput } from '@/lib/haproxy/streams';
+import { toStreamInput } from '../helpers/stream-input';
 import { fromTrialPorts, inRealPorts, toTrialPorts } from '@/lib/haproxy/trial-ports';
 import { germanText, type Message } from '@/lib/i18n/translate';
 

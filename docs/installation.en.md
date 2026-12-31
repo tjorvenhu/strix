@@ -297,7 +297,7 @@ server. After that the certificates renew by themselves.
 
 <img src="images/en/cname.webp" alt="Certificates through a CNAME record: name and target to copy, Strix confirms that the record is correct" width="100%">
 
-**Sign-in with the company account (OIDC).** Switch on enterprise mode under "General". "Users" then has the
+**Sign-in with the company account (OIDC).** Switch on the enterprise feature "Sign-in with OIDC" under "General". "Users" then has the
 tab "Provider":
 
 1. At the provider, create an application with the return address shown by Strix. One is enough for all websites.
@@ -568,7 +568,7 @@ the configuration, certificates, error pages and the accounts at the certificate
 authority, and serves traffic with them when the primary node fails. Accounts, settings, DNS zones and
 API keys are transferred as well.
 
-Both servers need the same Strix release. First switch on enterprise mode under
+Both servers need the same Strix release. First switch on the enterprise feature "Sync" under
 "General" on both, then "Sync"
 appears in the sidebar.
 
@@ -662,8 +662,8 @@ with `systemctl disable --now apache2`. Then `docker compose up -d`.
   provider with an API, a CNAME record that you create once at any provider,
   your own ACME server on the network, or uploaded certificates. All of it is
   under "Certificates": uploads in the first tab, DNS provider, CNAME record, ACME server and
-  source under "Issuance". Your own ACME server and name servers appear in
-  enterprise mode ("General").
+  source under "Issuance". Your own ACME server and name servers are
+  enterprise features and appear once you switch them on under "General".
 - **Too many attempts?** Let's Encrypt limits failed requests. Use
   `STRIX_ACME_SERVER=letsencrypt_test` for testing.
 - The steps of every operation, with the exact message, are under "Logs".

@@ -3,9 +3,8 @@ import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
 import { getClientIP } from '@/lib/audit';
-import { baseConfigOptions, probeProxy, readPemCoverage, readBackendCas } from '@/lib/haproxy/provision';
+import { probeProxy, readPemCoverage, readBackendCas } from '@/lib/haproxy/provision';
 import { createServiceRun } from '@/lib/haproxy/api-actions';
-import { diffBaseConfig } from '@/lib/haproxy/base-config-diff';
 import { getSettings, challengeFor } from '@/lib/settings';
 import {
   withoutLockSecret,
@@ -21,7 +20,7 @@ import {
   type ServiceHealth,
 } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
-import { fromTrialPorts, trialPorts, type TrialPort } from '@/lib/haproxy/trial-ports';
+import { trialPorts, type TrialPort } from '@/lib/haproxy/trial-ports';
 import { maskSecrets, withoutSecrets } from '@/lib/haproxy/config-secrets';
 import { surfaceTarget, type SurfaceTarget } from '@/lib/haproxy/protected';
 import { localServer } from '@/lib/helpers';
@@ -101,10 +100,6 @@ interface ProxyRow {
   health: Record<string, ServiceHealth>;
   /** Die Einträge, bei denen gerade die Reserve einspringt. */
   onReserve: string[];
-  /** Wie viele Zeilen der Grundkonfiguration in der Datei fehlen
-   *  (`base-config-diff.ts`). Die Karte von HAProxy verweist dann auf
-   *  Zertifikate, Ausstellung. Aus demselben Text gerechnet, ohne Runde. */
-  baseConfigMissing: number;
   /** Gesetzt, solange HAProxy zur Probe auf anderen Ports lauscht (`trial-ports.ts`). */
   trialPorts: TrialPort[];
   error: string | null;
@@ -129,7 +124,6 @@ const UNREAD: Omit<Reading, 'error'> = {
   defaultsTunnel: null,
   health: {},
   onReserve: [],
-  baseConfigMissing: 0,
   trialPorts: [],
 };
 
@@ -168,7 +162,7 @@ export async function GET(request: Request) {
         streams: access === 'read' ? probe.streams.map((stream) => ({ ...stream, extras: stream.extras.map(maskSecrets) })) : probe.streams,
         scopes: parseScopes(raw),
         globalHeaders: parseGlobalHeaders(raw),
-        botCheck: !settings.experimental ? 'off' : parseGlobalSettings(raw).shield?.bot === 'always' ? 'all' : 'targets',
+        botCheck: !settings.experimental.includes('bot') ? 'off' : parseGlobalSettings(raw).shield?.bot === 'always' ? 'all' : 'targets',
         defaultsTunnel: parseDefaultsTunnel(raw),
         health: Object.fromEntries([
           ...probe.services.map((service) => [service.id, serviceHealth(service, probe.serverStates)]),
@@ -177,9 +171,6 @@ export async function GET(request: Request) {
           ...probe.streams.map((stream) => [stream.id, serviceHealth({ id: stream.id, routes: [] }, probe.serverStates)]),
         ]),
         onReserve: [...probe.services, ...probe.streams].filter((entry) => onReserve(entry, probe.serverStates)).map((entry) => entry.id),
-        baseConfigMissing: diffBaseConfig(fromTrialPorts(raw), baseConfigOptions(raw)).drifts.filter(
-          (drift) => drift.kind === 'missing'
-        ).length,
         trialPorts: trialPorts(raw),
         error: null,
       };

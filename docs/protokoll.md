@@ -111,8 +111,8 @@ die gefilterten Einträge vom ältesten zum jüngsten als Datei.
 
 ## Weiterleitung an ein SIEM
 
-Zwei Ziele, einzeln einschaltbar, unter „Audit-Log" (der Reiter steht nur im
-Enterprise-Modus oder wenn ein Ziel eingerichtet ist), Reiter „Weiterleitung an
+Zwei Ziele, einzeln einschaltbar, unter „Audit-Log" (der Reiter steht nur als
+Enterprise-Funktion oder wenn ein Ziel eingerichtet ist), Reiter „Weiterleitung an
 SIEM": ein Syslog-Server und ein HTTP-Endpunkt. Dazu der Abruf über die API
 („Lesen"), bei dem das SIEM selbst holt.
 
@@ -148,6 +148,9 @@ Marke stehen.
   früherer Durchgang schon ansteht, feuert dieser zu früh für den neuen
   Eintrag. `scheduleRun` merkt sich deshalb den spätesten verlangten Zeitpunkt
   (`runAfter`) und setzt nach dem Durchgang noch einmal an.
+- **Ein Ziel, das ausfällt, hält das andere nicht auf.** Der Zeitgeber feuert zum
+  frühesten Zeitpunkt, und die Wiederholungen stehen je Ziel in `notBefore`, nicht
+  in `runAfter`.
 
 Die Seite zeigt je Ziel: letzte Zustellung, Rückstand (gezählt bis 5000),
 letzter Fehler. „Testnachricht senden" schickt über das gespeicherte Ziel

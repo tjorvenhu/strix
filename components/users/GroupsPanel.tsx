@@ -77,7 +77,13 @@ export default function GroupsPanel({ groups, providers, creating, onCloseCreate
             <tbody>
               {groups.map((group) => (
                 <tr key={group.id}>
-                  <td data-label="primary">{group.name}</td>
+                  <td data-label="primary">
+                    {manage ? (
+                      <button type="button" className="address-link" onClick={() => setEditing(group)}>{group.name}</button>
+                    ) : (
+                      group.name
+                    )}
+                  </td>
                   <td data-label={t('Mitglieder')}>{group.allMembers.length}</td>
                   <td data-label={t('Gruppe beim Anbieter')}>{group.claims.map((claim) => claim.value).join(', ') || '–'}</td>
                   <td data-label={t('Zugriff auf Strix')}>{group.role ? t(ROLE_LABELS[group.role]) : t('Keiner')}</td>

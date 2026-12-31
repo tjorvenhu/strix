@@ -680,6 +680,13 @@
 /* Eine Adresse, die sich öffnen lässt (`AddressSheet.tsx`). */
 .address-link { display: inline-flex; align-items: center; gap: 0.375rem; max-width: 100%; padding: 0; border: none; background: none; color: var(--text); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: color var(--shell-base); }
 .address-link.is-inline { display: inline; }
+/* Ein Knopf kürzt sich nicht mit dem Text um ihn herum: ohne das bliebe von einer langen Adresse nur „GET …“. */
+.logs-request { display: flex; align-items: baseline; }
+.logs-request > .address-link { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.address-plain { display: inline-flex; align-items: center; gap: 0.375rem; max-width: 100%; overflow-wrap: anywhere; }
+.account-did { display: grid; gap: 0.125rem; min-width: 0; }
+.account-did small { display: flex; flex-wrap: wrap; gap: 0.125rem 0.75rem; color: var(--text-tertiary); font-size: 0.75rem; }
+.account-did .is-danger { color: var(--danger-fg); }
 .address-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
 .reject-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }

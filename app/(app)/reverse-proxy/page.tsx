@@ -424,6 +424,16 @@ function TargetsView() {
     new Set(proxies.flatMap((proxy) => [...proxy.services, ...proxy.streams].map((entry) => entry.id)))
   );
   const ready = !loading && proxies.length > 0;
+
+  // `?neu=1`: aus der Suche direkt zum Anlegen. Die Adresse verliert es gleich, sonst ginge der Dialog beim Neuladen wieder auf.
+  const wantsNew = searchParams.get('neu') === '1' && ready && allowed('POST /api/haproxy/services');
+  useEffect(() => {
+    if (!wantsNew) return;
+    showGroup(group?.slug ?? null, 'replace');
+    actions.create(createIn?.scope ?? null);
+    // Wie oben: gefragt ist nur die Adresse.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew]);
   const newTarget = allowed('POST /api/haproxy/services') && (
     <NewTargetButton busy={actions.preparing} onClick={() => actions.create(createIn?.scope ?? null)} />
   );

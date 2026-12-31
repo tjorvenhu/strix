@@ -183,6 +183,31 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('Zwei Ziele', () => {
+  it('hält das eine nicht auf, während das andere ausfällt, und versucht dieses trotzdem weiter', async () => {
+    store.settings = settings({ syslog: { enabled: true }, http: { enabled: true } });
+    store.syslogFail = 'nicht erreichbar';
+    await startForwardingFrom('syslog');
+    await startForwardingFrom('http');
+    startAuditForwarding();
+    await vi.advanceTimersByTimeAsync(5000);
+    addRow(5000);
+    auditWritten();
+    // Bis die Pause nach einem Fehler eine Minute lang ist.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(postedDetails()).toEqual(['Eintrag 1']);
+
+    addRow(35_000);
+    auditWritten();
+    await vi.advanceTimersByTimeAsync(SETTLE_MS + 200);
+    expect(postedDetails()).toEqual(['Eintrag 1', 'Eintrag 2']);
+
+    store.syslogFail = null;
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(sentDetails()).toEqual(['Eintrag 1', 'Eintrag 2']);
+  });
+});
+
 describe('Marke und Reihenfolge', () => {
   it('leitet nach dem Einschalten nur weiter, was danach geschieht', async () => {
     addRow(-60_000);

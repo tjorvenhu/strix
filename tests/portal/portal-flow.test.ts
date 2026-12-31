@@ -203,6 +203,40 @@ suite('Captive Portal', () => {
     expect(await renew(cookie)).toEqual({ ended: true });
   });
 
+  it('kürzt offene Freischaltungen, wenn die Dauer kürzer wird', async () => {
+    const { updateSettings } = await import('@/lib/settings');
+    await updateSettings({ portalMinutes: 1440 });
+    await signIn();
+    expect(map('tcp_2222').get(HOME)! - Date.now() / 1000).toBeGreaterThan(23 * 3600);
+    await updateSettings({ portalMinutes: 15 });
+    await sync.syncPortal();
+    expect(map('tcp_2222').get(HOME)! - Date.now() / 1000).toBeLessThanOrEqual(15 * 60);
+    expect(map('tcp_2222').get(HOME)! - Date.now() / 1000).toBeGreaterThan(14 * 60);
+    // Länger wird dadurch keine.
+    await updateSettings({ portalMinutes: 60 });
+    await sync.syncPortal();
+    expect(map('tcp_2222').get(HOME)! - Date.now() / 1000).toBeLessThanOrEqual(15 * 60);
+  });
+
+  it('behält alles, solange die Konfiguration nicht ganz zu lesen ist', async () => {
+    const file = path.join(world.dir, 'haproxy.cfg');
+    const whole = fs.readFileSync(file, 'utf8');
+    await signIn();
+    world.asked = [];
+    // Eben geleert, halb geschrieben, weg.
+    for (const text of ['', whole.slice(0, whole.indexOf('backend vpn') + 5), null]) {
+      if (text === null) fs.rmSync(file);
+      else fs.writeFileSync(file, text);
+      await sync.syncPortal();
+      expect(await all()).toHaveLength(1);
+      expect(map('tcp_2222').size).toBe(1);
+    }
+    expect(world.asked).toEqual([]);
+    fs.writeFileSync(file, whole);
+    await sync.syncPortal();
+    expect(await all()).toHaveLength(1);
+  });
+
   it('nimmt von einer fremden Seite keine Anweisung an', async () => {
     const cookie = cookieOf(await signIn());
     const response = await page.portalState(request(`https://${HOST}/.strix/portal`, { method: 'POST', cookie, headers: { 'sec-fetch-site': 'same-site' } }), HOST);

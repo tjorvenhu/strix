@@ -75,6 +75,8 @@ export default function PagePreview({
     return () => observer.disconnect();
   }, []);
 
+  // Ein dunkler Hintergrund oder eine eigene Datei ohne die Regel sieht immer gleich aus: dort gibt es nichts umzuschalten.
+  const adaptive = html.includes('prefers-color-scheme');
   const { width, height } = VIEWPORTS[viewport];
   const scale = Math.min(1, available / width);
   return (
@@ -90,15 +92,17 @@ export default function PagePreview({
           ]}
           onChange={setViewport}
         />
-        <Segmented
-          label={t('Farbschema des Besuchers')}
-          value={scheme}
-          options={[
-            { value: 'light', label: t('Hell'), icon: <Sun size={15} />, iconOnly: true },
-            { value: 'dark', label: t('Dunkel'), icon: <Moon size={15} />, iconOnly: true },
-          ]}
-          onChange={setScheme}
-        />
+        {adaptive && (
+          <Segmented
+            label={t('Farbschema des Besuchers')}
+            value={scheme}
+            options={[
+              { value: 'light', label: t('Hell'), icon: <Sun size={15} />, iconOnly: true },
+              { value: 'dark', label: t('Dunkel'), icon: <Moon size={15} />, iconOnly: true },
+            ]}
+            onChange={setScheme}
+          />
+        )}
       </div>
 
       <div className="strix-design-stage" ref={stage} style={{ height: height * scale }}>

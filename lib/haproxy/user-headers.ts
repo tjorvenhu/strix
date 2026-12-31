@@ -121,9 +121,12 @@ export function userHeaderLines(headers: UserHeaders | null | undefined): string
 
 const SET = /^http-request set-header (\S+) "%\[var\(txn\.strix_account\),field\((\d),\|\),url_dec\]"/;
 
+/** Alle vier üblichen Namen stehen immer darin. Einer allein kann die Kopfzeile eines Client-Zertifikats sein. */
+const stripsUsers = (line: string): boolean =>
+  isStripHeadersRule(line) && ['email', 'groups', 'name', 'user'].every((field) => line.includes(`remote[^a-z0-9]${field}`));
+
 /** Ob eine Zeile hierher gehört. Ob sie gilt, sagt erst `readUserHeaders`. */
-export const isUserHeaderLine = (line: string): boolean =>
-  line === LOOK_UP || SET.test(line) || (isStripHeadersRule(line) && line.includes('remote[^a-z0-9]groups'));
+export const isUserHeaderLine = (line: string): boolean => line === LOOK_UP || SET.test(line) || stripsUsers(line);
 
 /** Nur vollständig: neu geschrieben müssen genau diese Zeilen herauskommen. */
 export function readUserHeaders(lines: readonly string[]): UserHeaders | null {

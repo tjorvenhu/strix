@@ -158,7 +158,7 @@ async function openTarget(row: DnsDelegation): Promise<ChallengeRoute> {
 }
 
 /** Steht der CNAME, und kann Strix am Ziel etwas eintragen? Wirft nicht. */
-export async function checkDelegation(row: DnsDelegation): Promise<DelegationVerdict> {
+async function checkDelegation(row: DnsDelegation): Promise<DelegationVerdict> {
   const verdict = judgeDelegation(row.domain, row.target, await gatherFacts(row.domain, row.target));
   if (verdict.state !== 'ok') return verdict;
   try {

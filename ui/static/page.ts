@@ -21,9 +21,9 @@
  * Ein `StaticTheme` ändert Farben, Logo, Schriftzug und Fußzeile. Ohne es entsteht die
  * Seite im Aussehen von Strix.
  *
- * Hell und dunkel folgt dem System (`prefers-color-scheme`), aber nur ohne eigene
- * Farben: wer Hintergrund, Text oder Akzent setzt, hat eine Fassung gewählt, und eine
- * zweite daraus zu raten ergäbe Farben, die niemand gesehen hat.
+ * Hell und dunkel folgt dem System (`prefers-color-scheme`), auch mit eigenen Farben:
+ * die dunkle Fassung wird aus ihnen gerechnet (`darkTokens`), und die Vorschau zeigt
+ * beide. Nur ein dunkler eigener Hintergrund ist schon die eine Fassung, die gilt.
  *
  * Reines TypeScript ohne React und ohne Umgebung. Es baut Zeichenketten, damit die Seite
  * sich ohne Server testen und an jede Stelle schreiben lässt.
@@ -35,6 +35,7 @@
  * geht auch ohne JavaScript. Das kleine Skript merkt sich nur die Wahl. Ein eigener Text steht in der Sprache da, in der ihn jemand geschrieben hat.
  */
 
+import { accentTone, contrastRatio, darkAccent, isHexColor, luminance, mix } from "@/lib/branding/color"
 import { msgid, translate, type Locale, type Params } from "@/lib/i18n"
 import { STATIC_LOGO_SVG } from "./logo"
 
@@ -60,11 +61,6 @@ function escapeHtml(value: string): string {
  * eigenen erkennt (`tests/haproxy/page-design.test.ts` hält die Prüfsummen fest).
  */
 
-/** Eine Farbe als `#rrggbb`. Nur diese Form geht in das `<style>` der Seite. */
-export function isHexColor(value: unknown): value is string {
-  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
-}
-
 export interface StaticTheme {
   /** Knopf, Fokusrahmen. `#rrggbb`. */
   accent?: string | null
@@ -75,41 +71,14 @@ export interface StaticTheme {
   /**
    * `undefined`: das Logo von Strix. `null`: keines. Sonst ein Bild als Data-URI. Es
    * steht in einem `<img>`: ein SVG führt dort kein Skript aus und lädt nichts nach.
-   * `darkSrc` ist die Fassung für dunkle Flächen, nur wo die Seite hell und
-   * dunkel dem System folgt. `alt` gilt ohne Schriftzug daneben, Vorgabe „Logo“.
+   * `darkSrc` ist die Fassung für dunkle Flächen. Ohne sie steht das Bild dort auf
+   * einer hellen Fläche: ein Logo mit schwarzer Schrift wäre sonst weg. `alt` gilt ohne Schriftzug daneben, Vorgabe „Logo“.
    */
   logo?: { src: string; darkSrc?: string; alt?: string } | null
   /** Schriftzug neben dem Logo. */
   brand?: string
   /** Kleine Zeile am Fuß, etwa ein Kontakt. */
   footer?: string
-}
-
-function channels(hex: string): [number, number, number] {
-  const digits = hex.slice(1)
-  const full = digits.length === 3 ? [...digits].map((digit) => digit + digit).join("") : digits
-  return [0, 2, 4].map((at) => Number.parseInt(full.slice(at, at + 2), 16)) as [number, number, number]
-}
-
-/** `share` ist der Anteil von `to`. */
-function mix(from: string, to: string, share: number): string {
-  const a = channels(from)
-  const b = channels(to)
-  return `#${a.map((value, i) => Math.round(value + (b[i] - value) * share).toString(16).padStart(2, "0")).join("")}`
-}
-
-function luminance(hex: string): number {
-  const [r, g, b] = channels(hex).map((value) => {
-    const share = value / 255
-    return share <= 0.03928 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-/** Das Kontrastverhältnis zweier Farben nach WCAG, von 1 bis 21. */
-export function contrastRatio(a: string, b: string): number {
-  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y)
-  return (high + 0.05) / (low + 0.05)
 }
 
 interface AccentColors {
@@ -145,9 +114,9 @@ export const STATIC_THEME_DEFAULTS = {
   text: "#15171b",
 } as const
 
-/** Ob die Seite hell und dunkel dem System folgt: nur ohne eigene Farben. */
-function followsSystem(theme: StaticTheme): boolean {
-  return !isHexColor(theme.accent) && !isHexColor(theme.background) && !isHexColor(theme.text)
+/** Ob die Seite hell und dunkel dem System folgt. Mit einem dunklen Hintergrund ist sie schon dunkel. */
+export function followsSystem(theme: Pick<StaticTheme, "background">): boolean {
+  return !isHexColor(theme.background) || luminance(theme.background) > 0.4
 }
 
 /** Die dunkle Fassung. Kontrast von Text und Knopf je mindestens 4,5:1. */
@@ -170,6 +139,34 @@ const DARK = [
   "--info-light:#172742",
   "--info-fg:#a9cdff",
 ].join(";")
+
+/** Die dunkle Fassung zu eigenen Farben: derselbe Farbton, dunkler Grund, helle Schrift. */
+function darkTokens(theme: StaticTheme): string {
+  const own = { background: isHexColor(theme.background), text: isHexColor(theme.text), accent: isHexColor(theme.accent) }
+  if (!own.background && !own.text && !own.accent) return DARK
+  const tokens = [DARK]
+  if (own.background || own.text) {
+    const bg = own.background ? accentTone(theme.background!, 0.19, 0.02) : "#131417"
+    const surface = own.background ? mix(bg, "#ffffff", 0.04) : "#1b1d21"
+    const text = !own.text ? "#eff1f4" : contrastRatio(theme.text!, surface) >= 7 ? theme.text! : accentTone(theme.text!, 0.95, 0.02)
+    tokens.push(
+      `--bg:${bg}`,
+      `--surface:${surface}`,
+      `--field:${bg}`,
+      `--border:${mix(surface, text, 0.14)}`,
+      `--border-strong:${mix(surface, text, 0.45)}`,
+      `--text:${text}`,
+      `--text-secondary:${mix(surface, text, 0.75)}`,
+      `--text-tertiary:${mix(surface, text, 0.6)}`
+    )
+  }
+  if (own.accent) {
+    const { accent, hover } = darkAccent(theme.accent!)
+    tokens.push(`--accent:${accent}`, `--accent-hover:${hover}`)
+  }
+  tokens.push("--link:var(--accent)")
+  return tokens.join(";")
+}
 
 /** Das Logo von Strix ist für hellen Grund gezeichnet. Eine Regel in CSS schlägt die Farbe im Attribut. */
 const LOGO_ON_DARK =
@@ -254,18 +251,29 @@ function staticStyle(theme: StaticTheme): string {
     "#de:checked~.card [for=de],#en:checked~.card [for=en]{color:var(--text);font-weight:600}",
     "#de:focus-visible~.card [for=de],#en:focus-visible~.card [for=en]{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}",
     ".foot{margin:1.5rem 0 0;color:var(--text-tertiary);font-size:.8125rem;line-height:1.4}",
-    // Einmal beim Öffnen. Ein Formular, das mit einer Meldung zurückkommt, schüttelt sie kurz.
-    "@media(prefers-reduced-motion:no-preference){.card{animation:in .4s cubic-bezier(.22,1,.36,1)}.note.error{animation:no .4s}",
-    "@keyframes in{from{opacity:0;transform:translateY(.75rem)}}@keyframes no{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}}",
-    ".btn,form input{transition:background-color .15s,border-color .15s,box-shadow .15s,transform .15s}.btn:active{transform:scale(.98)}",
+    // Beim Öffnen kommt eines nach dem anderen. Ein Formular, das mit einer Meldung zurückkommt, schüttelt sie kurz.
+    // Beim Umschalten der Sprache blendet der neue Text ein: was eben noch `display:none` war, beginnt seine Bewegung neu.
+    "@media(prefers-reduced-motion:no-preference){.card,.card>*{animation:in .5s cubic-bezier(.22,1,.36,1) backwards}",
+    ".card>:nth-child(n+2){animation-delay:.05s}.card>:nth-child(n+3){animation-delay:.1s}.card>:nth-child(n+4){animation-delay:.15s}.card>:nth-child(n+5){animation-delay:.2s}",
+    ".card [lang]{animation:on .3s}.card>.note.error{animation:no .4s}.busy.btn:after,.busy .btn:after{animation:spin .7s linear infinite}",
+    ".btn:hover{transform:translateY(-1px)}.btn:active{transform:scale(.97)}.btn:hover svg{transform:scale(1.15)}}",
+    "@keyframes in{from{opacity:0;transform:translateY(.75rem)}}@keyframes on{from{opacity:0}}@keyframes spin{to{transform:rotate(1turn)}}",
+    "@keyframes no{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}",
+    ".btn,.btn svg,form input,.lang label{transition:background-color .2s,border-color .2s,box-shadow .2s,color .2s,transform .2s}",
+    ".btn:hover{box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}form input:hover{border-color:var(--text-secondary)}form input:focus{border-color:var(--accent)}",
+    // Abgeschickt: der Knopf zeigt, dass etwas läuft, und nimmt keinen zweiten Klick an.
+    ".busy.btn,.busy .btn{position:relative;color:transparent;pointer-events:none}",
+    '.busy.btn:after,.busy .btn:after{content:"";position:absolute;width:1.125rem;height:1.125rem;border:2px solid var(--on-accent);border-right-color:transparent;border-radius:50%}',
     "@media(max-width:480px){.card{padding:1.75rem}}",
     "@media(pointer:coarse){form input{font-size:1rem}}",
-    adaptive ? `@media(prefers-color-scheme:dark){:root{${DARK}}${LOGO_ON_DARK}}` : "",
+    adaptive ? `@media(prefers-color-scheme:dark){:root{${darkTokens(theme)}}${theme.logo === undefined ? LOGO_ON_DARK : ""}}` : "",
     theme.logo === undefined && luminance(surface) <= 0.4 ? LOGO_ON_DARK : "",
     themeLogoSrc(theme) ? ".logo img{display:block;max-width:200px;max-height:72px;margin:0 auto}" : "",
     themeLogoDarkSrc(theme, adaptive)
       ? ".logo .ld{display:none}@media(prefers-color-scheme:dark){.logo .ll{display:none}.logo .ld{display:block}}"
-      : "",
+      : adaptive && themeLogoSrc(theme)
+        ? "@media(prefers-color-scheme:dark){.logo img{box-sizing:content-box;padding:.625rem .875rem;border-radius:8px;background:#fff}}"
+        : "",
     theme.brand ? ".brand{margin:0;font-size:1rem;font-weight:600;line-height:1.3}.logo img+.brand,.logo svg+.brand{margin-top:.75rem}" : "",
   ].join("")
 }
@@ -336,14 +344,18 @@ const ICON_RETRY = icon("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3
 const ICON_HOME = icon("M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-8h6v8")
 
 /**
- * Merkt sich die gewählte Sprache. Entbehrlich: ohne JavaScript oder mit gesperrtem
+ * Merkt sich die gewählte Sprache und zeigt nach dem Abschicken, dass etwas läuft. Entbehrlich: ohne JavaScript oder mit gesperrtem
  * Speicher gilt auf jeder Seite wieder die Vorgabe, umschalten lässt sich trotzdem.
  */
 const SCRIPT =
   '(function(d){var k="strix-lang";d.querySelectorAll(".l").forEach(function(r){' +
   "try{if(localStorage.getItem(k)===r.id)r.checked=true}catch(e){}" +
   "function u(){if(r.checked)d.documentElement.lang=r.id}u();" +
-  "r.onchange=function(){u();try{localStorage.setItem(k,r.id)}catch(e){}}})})(document)"
+  "r.onchange=function(){u();try{localStorage.setItem(k,r.id)}catch(e){}}});" +
+  // Der Knopf dreht sich, bis die nächste Seite da ist. Zurück über den Browser holt die Seite, wie sie war: dann wieder ohne.
+  'd.addEventListener("submit",function(e){e.target.classList.add("busy")});' +
+  'd.addEventListener("click",function(e){var b=e.target.closest("a.btn");if(b&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey)b.classList.add("busy")});' +
+  'addEventListener("pageshow",function(){d.querySelectorAll(".busy").forEach(function(x){x.classList.remove("busy")})})})(document)'
 
 export interface StaticPage {
   /** Welche Sprache beim Öffnen gilt. Vorgabe `de`. */
@@ -400,6 +412,26 @@ export function renderStaticPage(page: StaticPage, theme: StaticTheme = {}): str
     `<script>${SCRIPT}</script>` +
     "</body>" +
     "</html>\n"
+  )
+}
+
+const SYMBOLS = {
+  ok: ["--ok", "M7.5 12.5l3 3 6-6.5"],
+  ended: ["--text-tertiary", "M8 12h8"],
+  denied: ["--danger-fg", "M9 9l6 6m0-6l-6 6"],
+} as const
+
+export type StaticSymbol = keyof typeof SYMBOLS
+
+/** Ein Zeichen über der Überschrift, das sich beim Öffnen selbst zeichnet. Bringt sein Aussehen mit, wie `staticAlternatives`. */
+export function staticSymbol(symbol: StaticSymbol): string {
+  const [color, path] = SYMBOLS[symbol]
+  return (
+    "<style>.sym{--ok:#12805c;display:block;width:3.5rem;height:3.5rem;margin:0 auto 1rem;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}" +
+    "@media(prefers-color-scheme:dark){.sym{--ok:#4cc38a}}.sym circle{fill:currentColor;fill-opacity:.1}.sym *{stroke:currentColor;stroke-dasharray:1}" +
+    "@media(prefers-reduced-motion:no-preference){.sym *{animation:draw .6s .15s cubic-bezier(.65,0,.35,1) backwards}.sym path{animation-delay:.55s;animation-duration:.35s}}" +
+    "@keyframes draw{from{stroke-dashoffset:1;fill-opacity:0}}</style>" +
+    `<svg class="sym" viewBox="0 0 24 24" style="color:var(${color})" aria-hidden="true"><circle cx="12" cy="12" r="10.5" pathLength="1"/><path d="${path}" pathLength="1"/></svg>`
   )
 }
 
@@ -483,7 +515,7 @@ export function staticAlternatives(divider: Said, links: readonly { label: Said;
   return (
     "<style>.or{display:flex;align-items:center;gap:.75rem;margin:1.25rem 0;color:var(--text-tertiary);font-size:.8125rem}" +
     '.or::before,.or::after{content:"";flex:1;height:1px;background:var(--border-strong);opacity:.6}' +
-    ".btn.alt{margin-top:.625rem;border:1px solid var(--border-strong);background:transparent;color:var(--text)}" +
+    ".btn.alt{--on-accent:var(--text);margin-top:.625rem;border:1px solid var(--border-strong);background:transparent;color:var(--text)}.btn.alt.busy{color:transparent}" +
     ".btn.alt:hover{border-color:var(--accent);background:transparent}</style>" +
     `<div class="or">${say(divider)}</div>` +
     links.map((link) => `<a class="btn alt" href="${escapeHtml(link.href)}">${say(link.label)}</a>`).join("")

@@ -71,8 +71,10 @@
  * aus wie die Route auf dem Server.
  */
 
-import { ERROR_PAGE_STATUSES, isHexColor, type StaticTheme } from '@/ui/static/page';
+import { isHexColor } from '@/lib/branding/color';
+import { ERROR_PAGE_STATUSES, type StaticTheme } from '@/ui/static/page';
 import { createTranslator, formatNumber, isLocale, DEFAULT_LOCALE, type Locale, type Translator } from '@/lib/i18n';
+import { isRecord, oneLine } from '../plain-values';
 import { cleanCustomSource, type CustomPage } from './custom-page';
 
 /** Was eine fertige Seite samt Logo höchstens wiegen darf, in Bytes. */
@@ -87,11 +89,17 @@ export const LOGO_TYPES = {
 
 export type LogoMime = keyof typeof LOGO_TYPES;
 
+/** `data` ist die Datei als Base64. `mime` kommt aus ihrem Inhalt, nie aus der Endung. */
+export interface LogoFile {
+  mime: LogoMime;
+  data: string;
+}
+
 export type DesignLogo =
   | { kind: 'strix' }
   | { kind: 'none' }
-  /** `data` ist die Datei als Base64. `mime` kommt aus ihrem Inhalt, nie aus der Endung. */
-  | { kind: 'custom'; mime: LogoMime; data: string };
+  /** `dark` ist die Fassung für dunkle Flächen. */
+  | ({ kind: 'custom'; dark?: LogoFile } & LogoFile);
 
 export interface DesignColors {
   accent: string | null;
@@ -228,7 +236,7 @@ export function sniffLogoType(bytes: Uint8Array): LogoMime | null {
  * für die ganze Seite entscheidet das, ob ein Logo hineinpasst. Am Bild ändert
  * keine der beiden etwas.
  */
-export function logoDataUri(logo: { mime: LogoMime; data: string }): string {
+export function logoDataUri(logo: LogoFile): string {
   const base64 = `data:${logo.mime};base64,${logo.data}`;
   if (logo.mime !== 'image/svg+xml') return base64;
 
@@ -258,7 +266,7 @@ export function designTheme(design: PageDesign): StaticTheme {
     text: design.colors.text,
     ...(design.logo.kind === 'strix'
       ? {}
-      : { logo: design.logo.kind === 'none' ? null : { src: logoDataUri(design.logo) } }),
+      : { logo: design.logo.kind === 'none' ? null : { src: logoDataUri(design.logo), ...(design.logo.dark ? { darkSrc: logoDataUri(design.logo.dark) } : {}) } }),
     ...(design.brand ? { brand: design.brand } : {}),
     ...(design.footer ? { footer: design.footer } : {}),
   };
@@ -272,24 +280,11 @@ const fail = (error: string): DesignParse => ({ ok: false, error });
 
 type T = Translator['t'];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * Ein Text in einer Zeile. Steuerzeichen und Umbrüche werden zu einem
- * Leerzeichen: die Seite kennt an diesen Stellen keinen Absatz. Maskiert wird
- * beim Schreiben der Seite (`escapeHtml`), nicht hier.
- */
-function cleanText(value: string): string {
-  return value.replace(/[\p{Cc}\s]+/gu, ' ').trim();
-}
-
 /** `null` und `undefined` heißen Vorgabe. Ein leerer Text ist keine Vorgabe, sondern ein Fehler. */
 function readText(value: unknown, name: string, max: number, t: T): { value: string | null } | { error: string } {
   if (value === null || value === undefined) return { value: null };
   if (typeof value !== 'string') return { error: t('{name} ist kein Text.', { name }) };
-  const text = cleanText(value);
+  const text = oneLine(value);
   if (!text) return { error: t('{name} darf nicht leer sein. Für den Text von Strix setzen Sie das Feld zurück.', { name }) };
   if (text.length > max) return { error: t('{name} ist länger als {max} Zeichen.', { name, max }) };
   return { value: text };
@@ -299,7 +294,7 @@ function readText(value: unknown, name: string, max: number, t: T): { value: str
 function readOptionalText(value: unknown, name: string, max: number, t: T): { value: string } | { error: string } {
   if (value === null || value === undefined) return { value: '' };
   if (typeof value !== 'string') return { error: t('{name} ist kein Text.', { name }) };
-  const text = cleanText(value);
+  const text = oneLine(value);
   if (text.length > max) return { error: t('{name} ist länger als {max} Zeichen.', { name, max }) };
   return { value: text };
 }
@@ -370,8 +365,16 @@ function readLogo(value: unknown, t: T, locale: Locale, max: number): { value: D
   if (value === null || value === undefined) return { value: { kind: 'strix' } };
   if (!isRecord(value)) return { error: t('Das Logo ist ungültig.') };
   if (value.kind === 'strix' || value.kind === 'none') return { value: { kind: value.kind } };
-  if (value.kind !== 'custom' || typeof value.data !== 'string') return { error: t('Das Logo ist ungültig.') };
+  if (value.kind !== 'custom') return { error: t('Das Logo ist ungültig.') };
+  const file = readLogoFile(value, t, locale, max);
+  if ('error' in file) return file;
+  if (value.dark === null || value.dark === undefined) return { value: { kind: 'custom', ...file.value } };
+  const dark = readLogoFile(value.dark, t, locale, max);
+  return 'error' in dark ? dark : { value: { kind: 'custom', ...file.value, dark: dark.value } };
+}
 
+function readLogoFile(value: unknown, t: T, locale: Locale, max: number): { value: LogoFile } | { error: string } {
+  if (!isRecord(value) || typeof value.data !== 'string') return { error: t('Das Logo ist ungültig.') };
   // Mehr Base64 kann kein Logo tragen, das passt. Vor dem Entpacken geprüft.
   if (value.data.length > Math.ceil(max / 3) * 4) return { error: logoTooLargeMessage(locale, max) };
   const bytes = base64ToBytes(value.data);
@@ -382,7 +385,7 @@ function readLogo(value: unknown, t: T, locale: Locale, max: number): { value: D
       error: t('Das Logo ist kein SVG, PNG, JPEG oder WebP. Geprüft wird der Inhalt der Datei, nicht ihre Endung.'),
     };
   }
-  return { value: { kind: 'custom', mime, data: value.data } };
+  return { value: { mime, data: value.data } };
 }
 
 /**

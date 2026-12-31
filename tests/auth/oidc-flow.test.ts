@@ -308,9 +308,60 @@ suite('Anmeldung über einen Anbieter', () => {
     expect(await roles.ownRole($id)).toEqual({ role: 'proxy', blocked: true });
   });
 
+  it('beendet mit dem Anbieter auch die Sitzungen, die er für ein Konto mit Passwort eröffnet hat', async () => {
+    const auth = await (await import('@/lib/auth/config')).auth();
+    const { sql } = await import('@/lib/db/postgres-driver');
+    const { unlinkIdentity } = await import('@/lib/auth/oidc/own');
+    const open = async () => {
+      await sql()`delete from auth_sessions where user_id = ${adminId}`;
+      for (const from of [provider, 'ein-anderer']) await auth.api.signInExternal({ body: { userId: adminId, fresh: true, provider: from }, headers: new Headers() });
+      await auth.api.signInEmail({ body: { email: 'admin@example.org', password: PASSWORD } });
+    };
+    const left = async () => (await sql()`select token from auth_sessions where user_id = ${adminId}`).map((row) => String(row.token).startsWith('ext-')).sort();
+    // Verbunden ist das Konto seit dem Fall oben. Mit Passwort und über einen anderen Anbieter geht es weiter.
+    await open();
+    expect(await left()).toEqual([false, true, true]);
+    await providers.changeProvider(provider, { enabled: false }, session(), actor());
+    expect(await left()).toEqual([false, true]);
+
+    await providers.changeProvider(provider, { enabled: true }, session(), actor());
+    await open();
+    execFileSync(process.execPath, ['bin/strix-admin.mjs', 'disable-oidc'], { env: process.env });
+    expect(await left()).toEqual([false]);
+
+    await providers.changeProvider(provider, { enabled: true }, session(), actor());
+    await open();
+    const [{ id }] = await sql()`select id from user_identities where data->>'userId' = ${adminId}`;
+    await unlinkIdentity(String(id), actor());
+    expect(await left()).toEqual([false, true]);
+  });
+
+  it('lässt nach einer Sperre keinen alten Cookie wieder gelten', async () => {
+    const { $id } = await users.createUser({ email: 'weg@example.org', name: 'Weg', password: PASSWORD, role: 'all' });
+    const generation = async () => (await access.standingOf($id))?.generation;
+    const first = await generation();
+    await users.setRole($id, adminId, { blocked: true });
+    expect(await generation()).toBeUndefined();
+    await users.setRole($id, adminId, { blocked: false });
+    const second = await generation();
+    expect(second).toMatch(/^[0-9a-f]{10}$/);
+    expect(second).not.toBe(first);
+    expect((await access.accessContext()).generations.get($id)).toBe(second);
+    // Eine andere Rolle ändert daran nichts, und das Konto zählt nicht als eingeschränkt.
+    await users.setRole($id, adminId, { role: 'read' });
+    await users.setRole($id, adminId, { role: 'all' });
+    expect(await generation()).toBe(second);
+    expect((await roles.limitedRoles()).has($id)).toBe(false);
+    await users.setRole($id, adminId, { blocked: true });
+    await users.setRole($id, adminId, { blocked: false });
+    expect(new Set([first, second, await generation()]).size).toBe(3);
+    await users.deleteUser($id, adminId);
+    expect((await roles.storedRoles()).has($id)).toBe(false);
+  });
+
   it('lässt sich am Server abschalten, ohne die Oberfläche', async () => {
     const ada = (await users.findUserByEmail('ada@example.org'))!.$id;
-    await (await import('@/lib/auth/config')).auth().then((auth) => auth.api.signInExternal({ body: { userId: ada, fresh: false }, headers: new Headers() }));
+    await (await import('@/lib/auth/config')).auth().then((auth) => auth.api.signInExternal({ body: { userId: ada, fresh: false, provider }, headers: new Headers() }));
     const { sql } = await import('@/lib/db/postgres-driver');
     const sessions = async () => (await sql()`select 1 from auth_sessions where user_id = ${ada}`).length;
     expect(await sessions()).toBe(1);

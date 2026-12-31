@@ -42,7 +42,7 @@ export function originsCommand(file: string, since: string): string {
   return `${logTail(file, SCAN_LINES, since)} | { ${awk}; } | { IFS= read -r head; printf '%s\\n' "$head"; LC_ALL=C sort -rn; }`;
 }
 
-export interface OriginAddress extends SeenAddress {
+interface OriginAddress extends SeenAddress {
   country: string | null;
   operator: Operator | null;
 }

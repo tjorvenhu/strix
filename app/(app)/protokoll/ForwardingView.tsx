@@ -9,6 +9,7 @@ import Select from '@/components/Select';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
+import { draftOf } from '@/components/draft';
 import { errorText } from '@/components/errorText';
 import { formatAgo, formatDateTime } from '@/components/system/format';
 import { formatCount } from '@/lib/i18n';
@@ -167,8 +168,8 @@ export default function ForwardingView({
   const settings = overview.settings;
   const syslog = syslogDraft ?? syslogDraftFrom(overview);
   const http = httpDraft ?? httpDraftFrom(overview);
-  const editSyslog = (change: Partial<SyslogDraft>) => setSyslogDraft({ ...syslog, ...change });
-  const editHttp = (change: Partial<HttpDraft>) => setHttpDraft({ ...http, ...change });
+  const editSyslog = (change: Partial<SyslogDraft>) => setSyslogDraft(draftOf({ ...syslog, ...change }, syslogDraftFrom(overview)));
+  const editHttp = (change: Partial<HttpDraft>) => setHttpDraft(draftOf({ ...http, ...change }, httpDraftFrom(overview)));
 
   const statusOf = (destination: ForwardDestination) =>
     overview.forwarding.find((entry) => entry.destination === destination) as ForwardStatus;
@@ -266,7 +267,7 @@ export default function ForwardingView({
       failedTitle: t('Entfernen fehlgeschlagen'),
       onConfirm: async () => {
         await save({ http: { headerValue: null } });
-        if (httpDraft) setHttpDraft({ ...httpDraft, headerValue: '' });
+        if (httpDraft) editHttp({ headerValue: '' });
       },
     });
     if (confirmed) notify({ variant: 'success', message: t('Der Wert der Kopfzeile ist entfernt.') });

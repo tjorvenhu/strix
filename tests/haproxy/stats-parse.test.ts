@@ -137,15 +137,12 @@ describe('parseProcessInfo', () => {
         'Version: 2.8.5-1ppa1~jammy',
         'Uptime_sec: 86401',
         'CurrConns: 17',
-        'CumReq: 4120933',
-        'ConnRate: 12',
         'Idle_pct: 98',
         'Maxconn: 4000',
       ].join('\n')
     );
     expect(info.version).toBe('2.8.5-1ppa1~jammy');
     expect(info.uptimeSec).toBe(86401);
-    expect(info.cumulativeRequests).toBe(4120933);
     expect(info.idlePct).toBe(98);
   });
 

@@ -52,7 +52,7 @@ interface ZoneRow {
 
 export default function DnsZonesPage() {
   const { apiFetch, session } = useApp();
-  /** Eigene Nameserver stehen nur im Enterprise-Modus zur Wahl, oder wenn einer angebunden ist. */
+  /** Eigene Nameserver stehen nur als Enterprise-Funktion zur Wahl, oder wenn einer angebunden ist. */
   const ownServers = session.features?.dnsServers === true;
   const confirm = useConfirm();
   const { notify } = useToast();
@@ -101,7 +101,7 @@ export default function DnsZonesPage() {
 
   // Eine Abfrage beim Anbieter je Zone und Takt. Deshalb 60 Sekunden und nicht
   // 30, dieselbe Rechnung wie bei der Reverse-Proxy-Übersicht.
-  usePolling(() => load(true), 60_000);
+  usePolling(() => load(true), 5 * 60_000);
 
   const nameError = name.trim() === '' ? null : validateZoneName(name);
   const chosen = provider ? dnsProviderInfo(provider) : null;

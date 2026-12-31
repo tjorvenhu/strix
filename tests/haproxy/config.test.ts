@@ -12,6 +12,7 @@ import {
   renderServiceBlock,
   toCreateInput,
   locksEveryDomain,
+  locksReaching,
   healthcheckPossible,
   readServiceInput,
   HaproxyConfigError,
@@ -614,6 +615,16 @@ describe('lockedBy: die Sperre einer Wildcard trifft auch genaue Domains darunte
       target('w_offen', ['app.lock.example']),
     ].reduce(addService, CONFIG);
     expect(read(text)).toMatchObject({ w_offen: [] });
+  });
+
+  it('nennt auch eine Domain, die am Ziel der Wildcard einzeln gesperrt ist und jetzt ein eigenes hat', () => {
+    const text = [
+      target('w_teil', ['*.lock.example'], { lockedDomains: ['intern.lock.example'], ...ips }),
+      target('w_eigen', ['intern.lock.example']),
+    ].reduce(addService, CONFIG);
+    expect(read(text)).toMatchObject({ w_teil: [], w_eigen: ['w_teil'] });
+    const [eigen, teil] = ['w_eigen', 'w_teil'].map((id) => parseHaproxyConfig(text).find((service) => service.id === id)!);
+    expect(locksReaching(teil, eigen)).toEqual(['intern.lock.example']);
   });
 
   it('lässt ein Ziel aus, dessen eigene Anmeldung auch für die Wildcard gilt', () => {

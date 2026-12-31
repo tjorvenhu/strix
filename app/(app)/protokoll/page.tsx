@@ -51,7 +51,7 @@ export default function AuditPage() {
 function Audit() {
   const { apiFetch } = useApp();
   const { t } = useT();
-  // Die Weiterleitung gehört zum Enterprise-Modus. Eingerichtet steht sie immer da.
+  // Die Weiterleitung gehört zu den Enterprise-Funktionen. Eingerichtet steht sie immer da.
   const enterprise = useApp().session.features?.siem === true;
   const areas = enterprise ? AREAS : AREAS.filter((entry) => entry.key !== 'weiterleitung');
   const [area, selectArea] = useArea(areas, '/protokoll');

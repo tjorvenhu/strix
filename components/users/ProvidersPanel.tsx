@@ -141,7 +141,11 @@ export default function ProvidersPanel({ data, creating, onCloseCreate, reload }
               {data.providers.map((provider) => (
                 <tr key={provider.id}>
                   <td data-label="primary">
-                    {provider.name}
+                    {manage ? (
+                      <button type="button" className="address-link" onClick={() => setEditing(provider)}>{provider.name}</button>
+                    ) : (
+                      provider.name
+                    )}
                     {!provider.secretReadable && (
                       <span className="badge-status badge-danger" style={{ marginLeft: 8 }} data-tooltip={t('Mit dem Schlüssel dieses Servers nicht lesbar. Tragen Sie es neu ein.')}>
                         {t('Secret fehlt')}

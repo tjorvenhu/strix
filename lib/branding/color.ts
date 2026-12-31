@@ -15,9 +15,10 @@
  * Vorschau aus wie das Layout auf dem Server.
  */
 
-import { contrastRatio, isHexColor } from '@/ui/static/page';
-
-export { contrastRatio, isHexColor };
+/** Eine Farbe als `#rrggbb`. Nur diese Form geht in das `<style>` einer Seite. */
+export function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+}
 
 /** Das Blau von Strix, wie es in `ui/css/08-shell-tokens.css` steht. */
 export const STRIX_ACCENT = '#1d5fd1';
@@ -49,6 +50,17 @@ function rgbToHex(rgb: Rgb): string {
 
 const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const fromLinear = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+
+export function luminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map(toLinear);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Das Kontrastverhältnis zweier Farben nach WCAG, von 1 bis 21. */
+export function contrastRatio(a: string, b: string): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
 
 function rgbToOklch(rgb: Rgb): Oklch {
   const [r, g, b] = rgb.map(toLinear);
@@ -96,7 +108,7 @@ function oklchToHex(color: Oklch): string {
 }
 
 /** `share` ist der Anteil von `to`, gemischt in sRGB wie in den Stylesheets. */
-function mix(from: string, to: string, share: number): string {
+export function mix(from: string, to: string, share: number): string {
   const a = hexToRgb(from);
   const b = hexToRgb(to);
   return rgbToHex(a.map((v, i) => v + (b[i] - v) * share) as Rgb);

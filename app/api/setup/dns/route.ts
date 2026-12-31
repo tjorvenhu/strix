@@ -4,12 +4,12 @@ import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { localServer } from '@/lib/helpers';
-import { probeProxy, writeDnsCredentials } from '@/lib/haproxy/provision';
-import { checkDnsAccess } from '@/lib/dns/access-check';
+import { probeProxy } from '@/lib/haproxy/provision';
 import { viewDelegationById } from '@/lib/dns/delegation-actions';
 import { DELEGATION_HOOK } from '@/lib/dns/delegation-rules';
 import { getLocale } from '@/lib/i18n/server';
-import { findDnsProvider, validateDnsCredentials, zoneAccess } from '@/lib/haproxy/dns-credentials';
+import { findDnsProvider, zoneAccess } from '@/lib/haproxy/dns-credentials';
+import { saveDnsAccess } from '@/lib/haproxy/dns-access-save';
 import { readSetupView } from '@/lib/setup';
 import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store';
 
@@ -27,7 +27,7 @@ import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store
  * wie öffentlich. Wie dann Zertifikate entstehen, fragt der nächste Schritt.
  *
  * Geschrieben wird über denselben Weg wie unter Zertifikate, Ausstellung
- * (`writeDnsCredentials`): der Token geht nach `account.conf`. Über Erfolg
+ * (`saveDnsAccess`): der Token geht nach `account.conf`. Über Erfolg
  * entscheidet der Rückabgleich: welche Anbieter danach vollständig eingetragen sind.
  *
  * Den Zugang (`zoneAccess`) hält der Assistent verschlüsselt, bis die Einrichtung zu Ende ist: mit der Domain aus dem nächsten Schritt
@@ -111,18 +111,7 @@ export async function PUT(request: Request) {
     const provider = findDnsProvider(hook);
     if (!provider) throw new ApiError(msg('Bitte wählen Sie einen DNS-Anbieter.'));
 
-    const values: Record<string, string> = {};
-    for (const field of provider.fields) {
-      values[field.name] = String(body.values?.[field.name] ?? '').trim();
-    }
-    const invalid = validateDnsCredentials({ hook, values, remove: false });
-    if (invalid) throw new ApiError(invalid);
-
-    // Vor dem Ablegen: ein abgelehnter Token soll nichts hinterlassen.
-    const tokenCheck = await checkDnsAccess(hook, values);
-    if (tokenCheck.result === 'rejected') throw new ApiError(tokenCheck.detail);
-
-    const dnsHooks = await writeDnsCredentials(server, { hook, values, remove: false });
+    const { values, check: tokenCheck, dnsHooks, fields } = await saveDnsAccess(server, provider, body.values);
     if (!dnsHooks.includes(hook)) {
       throw new ApiError(
         msg(
@@ -141,13 +130,7 @@ export async function PUT(request: Request) {
       action: 'haproxy_settings_updated',
       resource: 'server',
       resourceId: server.$id,
-      // Welche Felder gesetzt wurden, nicht womit.
-      details:
-        `DNS-Zugangsdaten für ${provider.label} gesetzt (Einrichtung): ` +
-        provider.fields
-          .filter((field) => values[field.name])
-          .map((field) => field.name)
-          .join(', '),
+      details: `DNS-Zugangsdaten für ${provider.label} gesetzt (Einrichtung): ${fields}`,
       ip: getClientIP(request),
     });
 

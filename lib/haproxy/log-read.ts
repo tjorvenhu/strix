@@ -36,6 +36,7 @@ import {
   MAX_QUERY_CHARS,
   type HaproxyLogView,
 } from './log-view';
+import { targetHosts, withHosts } from './target-hosts';
 
 const READ_MS = 30_000;
 
@@ -82,7 +83,7 @@ export async function readHaproxyLog(params: LogQuery): Promise<HaproxyLogView> 
     throw new ApiError(msg('Das HAProxy-Log konnte nicht gelesen werden.'), 500);
   }
 
-  const all = parseLogOutput(result.stdout);
+  const all = withHosts(parseLogOutput(result.stdout), await targetHosts());
   const { entries, matched } = filterEntries(all, { filter, query, limit });
 
   return {

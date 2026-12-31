@@ -61,6 +61,8 @@ import {
   type CreateServiceInput,
   type HaproxyService,
 } from './config';
+import { maskShield } from './experimental-features';
+import { DEFAULT_SHIELD } from './shield';
 import { readServiceRequest } from './password-lock';
 import { listGroups } from '../auth/groups';
 import { findUserByEmail } from '../auth/users';
@@ -749,13 +751,6 @@ export async function patchProxySettings(
   options: { internal?: boolean } = {}
 ) {
   const server = await resolveProxy(body.serverId);
-  if (body.shield && !options.internal && !(await getSettings()).experimental) {
-    throw new ApiError(
-      msg('Die Schutzregeln sind experimentell, und experimentelle Funktionen sind ausgeschaltet. Einschalten: Allgemein.'),
-      409
-    );
-  }
-
   // Der Ist-Stand ist die Grundlage des Patches. Der Lauf liest ihn im Lock
   // noch einmal samt Prüfsummenvergleich.
   const { settings } = await readGlobalSettings(server);
@@ -764,6 +759,13 @@ export async function patchProxySettings(
 
   const invalid = validateGlobalSettings(input);
   if (invalid) throw new ApiError(invalid);
+
+  if (input.shield && !options.internal) {
+    const { experimental } = await getSettings();
+    if (JSON.stringify(maskShield(input.shield, experimental, DEFAULT_SHIELD)) !== JSON.stringify(input.shield)) {
+      throw new ApiError(msg('Diese Schutzregel ist ausgeschaltet. Einschalten: Allgemein, „Experimentelle Funktionen“.'), 409);
+    }
+  }
 
   // Wie in der Oberfläche: wer sich mit der Sperre selbst träfe, käme danach
   // auch über die API nicht mehr herein, um sie zurückzunehmen.

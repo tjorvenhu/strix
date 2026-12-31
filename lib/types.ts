@@ -3,6 +3,7 @@ import type { AccessLevel, UserRole } from './access';
 import type { DnsProviderId } from './dns/zones';
 import type { KnownIdentity, ProviderSettings, UserGroupData } from './auth/oidc/rules';
 import type { EnterpriseFeature } from './enterprise-features';
+import type { ExperimentalFeature } from './haproxy/experimental-features';
 import type { BundleRelation } from './updates/bundle';
 
 export interface DbDoc {
@@ -32,8 +33,8 @@ export interface SessionData {
   publicOrigin?: string | null;
   /** Was diese Installation mitbringt. Nur in `/api/auth/me`. */
   /** `replica`: dieser Knoten ist ein Folgeknoten, der Proxy wird am Hauptknoten geändert (`lib/sync/`). */
-  /** `enterprise`: eingeschaltet, oder eine dieser Funktionen ist schon eingerichtet (`lib/enterprise.ts`). */
-  features?: { replica?: boolean; experimental?: boolean } & Partial<Record<EnterpriseFeature, boolean>>;
+  /** Aus „Enterprise-Funktionen“: eingeschaltet oder schon eingerichtet (`lib/enterprise.ts`). `experimental`: mindestens eine davon. */
+  features?: { replica?: boolean; experimental?: boolean } & Partial<Record<EnterpriseFeature | ExperimentalFeature, boolean>>;
 }
 
 /* ── Konten ──
@@ -73,11 +74,13 @@ export interface UserState extends DbDoc {
   securityPromptDismissedAt?: string | null;
 }
 
-/** Kennung ist die des Kontos. Wer alles darf und nicht gesperrt ist, hat keine Zeile. */
+/** Kennung ist die des Kontos. Wer alles darf und nie gesperrt war, hat keine Zeile. */
 export interface UserRoleRow extends DbDoc {
   role: UserRole;
   /** Gesperrt: keine Anmeldung, weder an der Oberfläche noch vor einer Website. */
   blocked?: boolean;
+  /** Neu mit jeder Sperre und danach geblieben: Cookies von davor gelten nicht wieder. Fehlt ohne Sperre. */
+  blockMark?: string | null;
 }
 
 /** Ein Anbieter für die Anmeldung über OIDC (`lib/auth/oidc/`). */
@@ -184,7 +187,6 @@ export interface HaproxyRun extends DbDoc {
   error: string | null;
   triggeredBy: string | null;
   triggeredByTokenId: string | null;
-  acknowledged: boolean | null;
 }
 
 /** Woher eine Fassung von `haproxy.cfg` stammt. */
@@ -388,9 +390,9 @@ export interface Settings extends DbDoc {
   /** Wie lange eine Freischaltung am Captive Portal gilt, in Minuten (`lib/portal/rules.ts`). */
   portalMinutes: number;
   /** Funktionen für größere Umgebungen zeigen (Abgleich, Weiterleitung an ein SIEM). Vorgabe aus. */
-  enterprise: boolean;
-  /** Ob experimentelle Funktionen wirken dürfen (`lib/haproxy/experimental.ts`). Vorgabe an: jede ist für sich aus. */
-  experimental: boolean;
+  enterprise: EnterpriseFeature[];
+  /** Welche experimentellen Funktionen es gibt (`lib/haproxy/experimental.ts`). Vorgabe alle: jede wirkt erst, wenn jemand sie einstellt. */
+  experimental: ExperimentalFeature[];
   /** Die Schutzregeln, wie sie vor dem Ausschalten eingestellt waren, als JSON. `null`: nichts aufgehoben. */
   shieldParked: string | null;
   /**
@@ -487,7 +489,7 @@ export interface SetupState extends DbDoc {
    */
   surfaceIps?: string[];
   execution: SetupExecution | null;
-  /** Ob die Frage nach einem Anbieter für die Anmeldung beantwortet ist. Nur im Enterprise-Modus gestellt. */
+  /** Ob die Frage nach einem Anbieter für die Anmeldung beantwortet ist. Nur mit der Enterprise-Funktion dafür gestellt. */
   login?: 'pending' | 'set' | 'skipped';
   /**
    * Das Token des gewählten DNS-Anbieter, verschlüsselt, und nur solange die

@@ -654,16 +654,17 @@ function Breakdown({
           })
         );
       case 'path':
-        return detail.paths.map((entry) =>
-          row(entry.key, entry.count, {
+        return detail.paths.map((entry) => {
+          const address = `${entry.host ?? ''}${entry.key}`;
+          return row(entry.key, entry.count, {
             key: `${entry.backend}\t${entry.key}`,
-            label: <span className="mono">{entry.key}</span>,
-            title: entry.key,
-            detail: showBackend ? nameOf(entry.backend) : undefined,
-            text: showBackend ? `${entry.key} ${nameOf(entry.backend)}` : entry.key,
+            label: <span className="mono">{address}</span>,
+            title: address,
+            detail: showBackend && !entry.host ? nameOf(entry.backend) : undefined,
+            text: showBackend ? `${address} ${nameOf(entry.backend)}` : address,
             pin: { dim, value: entry.key, backend: entry.backend },
-          })
-        );
+          });
+        });
       case 'ip':
         return detail.ips.map((entry) =>
           row(entry.key, entry.count, {
@@ -751,7 +752,7 @@ function Requests({
           <li key={`${entry.time}-${index}`} style={{ '--i': Math.min(index, 12) } as CSSProperties}>
             <span className={`badge-status ${statusBadge(entry.status)}`}>{entry.status ?? MISSING}</span>
             <span className="request-list__main">
-              <span className="mono request-list__path" data-tooltip={entry.path ?? undefined} data-tooltip-cut>
+              <span className="mono request-list__path" data-tooltip={`${entry.host ?? ''}${entry.path ?? ''}` || undefined} data-tooltip-cut>
                 {[entry.method, `${entry.host ?? ''}${entry.path ?? ''}`].filter(Boolean).join(' ') || MISSING}
               </span>
               <span className="request-list__meta">

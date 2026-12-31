@@ -95,6 +95,8 @@ interface Memory {
   /** Der späteste Zeitpunkt, zu dem jemand einen Durchgang verlangt hat. */
   runAfter: number;
   timer: ReturnType<typeof setTimeout> | null;
+  /** Wann der Zeitgeber feuert. */
+  timerAt: number;
   /** Je Ziel: Fehlversuche in Folge und frühester nächster Versuch. */
   retry: Record<ForwardDestination, { attempts: number; notBefore: number }>;
   syslog: SyslogConnection | null;
@@ -111,6 +113,7 @@ function memory(): Memory {
     running: false,
     runAfter: 0,
     timer: null,
+    timerAt: 0,
     retry: { syslog: { attempts: 0, notBefore: 0 }, http: { attempts: 0, notBefore: 0 } },
     syslog: null,
     settings: null,
@@ -265,7 +268,6 @@ async function forwardTo(destination: ForwardDestination, settings: AuditSetting
       const retry = m.retry[destination];
       retry.notBefore = Date.now() + RETRY_MS[Math.min(retry.attempts, RETRY_MS.length - 1)];
       retry.attempts += 1;
-      scheduleRun(retry.notBefore - Date.now() + 50);
       if (Date.now() - Date.parse(failingSince) >= FAILING_NOTIFY_MS) {
         m.onFailing?.(destination, failingSince, result.error);
       }
@@ -284,8 +286,8 @@ async function forwardTo(destination: ForwardDestination, settings: AuditSetting
 /**
  * Einen Durchgang für später anmelden.
  *
- * Es gibt höchstens einen Zeitgeber. Wer einen Durchgang zu einem späteren
- * Zeitpunkt braucht, als der wartende Zeitgeber feuert, steht in `runAfter`:
+ * Es gibt höchstens einen Zeitgeber, und er feuert zum frühesten verlangten
+ * Zeitpunkt. Wer einen späteren braucht, steht in `runAfter`:
  * der Durchgang dazwischen käme für ihn zu früh (der Eintrag, der ihn anstieß,
  * gilt dann noch nicht als fest), und danach wird noch einmal angesetzt.
  */
@@ -293,11 +295,20 @@ function scheduleRun(delayMs: number): void {
   const m = memory();
   const due = Date.now() + Math.max(0, delayMs);
   if (due > m.runAfter) m.runAfter = due;
-  if (m.timer) return;
+  wakeAt(due);
+}
+
+function wakeAt(due: number): void {
+  const m = memory();
+  if (m.timer) {
+    if (m.timerAt <= due) return;
+    clearTimeout(m.timer);
+  }
+  m.timerAt = due;
   m.timer = setTimeout(() => {
     m.timer = null;
     void runAuditForwarding();
-  }, Math.max(0, delayMs));
+  }, Math.max(0, due - Date.now()));
   m.timer.unref?.();
 }
 
@@ -331,7 +342,9 @@ export async function runAuditForwarding(): Promise<void> {
   } finally {
     m.running = false;
     // Jemand wollte einen Durchgang nach dem Beginn von diesem: noch einmal, zu seiner Zeit.
-    if (m.runAfter > startedAt && !m.timer) scheduleRun(m.runAfter - Date.now());
+    if (m.runAfter > startedAt) wakeAt(m.runAfter);
+    // Die Wiederholungen stehen nicht in `runAfter`: ein Ziel, das ausfällt, hielte sonst das andere auf.
+    for (const { attempts, notBefore } of Object.values(m.retry)) if (attempts > 0 && notBefore > startedAt) wakeAt(notBefore + 50);
   }
 }
 

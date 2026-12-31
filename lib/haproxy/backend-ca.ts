@@ -90,7 +90,7 @@ export interface BackendCa {
 }
 
 /** Mehr als zwanzigtausend gesperrte Zertifikate. */
-export const MAX_CRL_INPUT = 1_500_000;
+const MAX_CRL_INPUT = 1_500_000;
 
 /** Die Sperrliste einer Zertifizierungsstelle, wie HAProxy sie in `crl-file` liest. */
 export const caCrlFile = (name: string): string => `${BACKEND_CA_DIR}/${name}.crl`;

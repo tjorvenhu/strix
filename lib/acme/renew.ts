@@ -98,11 +98,19 @@ function stillUsed(domains: readonly string[]): string[] | null {
 
 // Der tägliche und der stündliche Lauf können sich treffen: dann einer nach dem anderen.
 type Renewal = { ok: boolean; output: string };
-const g = globalThis as typeof globalThis & { __strixRenewal?: Promise<unknown> };
+const g = globalThis as typeof globalThis & { __strixRenewal?: Promise<unknown>; __strixRenewals?: number };
+
+/** Ob gerade erneuert wird, auch wenn ein Lauf nur auf den vorigen wartet. */
+export const renewalRunning = (): boolean => (g.__strixRenewals ?? 0) > 0;
 
 /** `onlyShort`: nur kurz gültige, für den stündlichen Lauf. */
 export function renewCertificates(onlyShort = false): Promise<Renewal> {
-  const run = (g.__strixRenewal ?? Promise.resolve()).then(() => renew(onlyShort));
+  g.__strixRenewals = (g.__strixRenewals ?? 0) + 1;
+  const run = (g.__strixRenewal ?? Promise.resolve())
+    .then(() => renew(onlyShort))
+    .finally(() => {
+      g.__strixRenewals = (g.__strixRenewals ?? 1) - 1;
+    });
   g.__strixRenewal = run.catch(() => undefined);
   return run;
 }

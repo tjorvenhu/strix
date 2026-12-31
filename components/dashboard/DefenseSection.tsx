@@ -1,14 +1,14 @@
 'use client';
 
-import { useState } from 'react';
 import Link from '@/ui/tool/Link';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, FileX, ShieldCheck, ShieldOff } from 'lucide-react';
 import CountryFlag from '@/components/CountryFlag';
 import ErrorNote from '@/components/ErrorNote';
 import { SkeletonRows } from '@/components/Skeleton';
+import { useAllowed } from '@/components/useAllowed';
 import { useNow } from '@/components/useNow';
-import AddressSheet from '@/components/reverse-proxy/AddressSheet';
+import { openDetail } from '@/components/details';
 import RejectionSummary, { rejectionPeriod } from '@/components/reverse-proxy/RejectionSummary';
 import { useRejections } from '@/components/reverse-proxy/useRejections';
 import { countryName } from '@/lib/country-flags';
@@ -24,8 +24,9 @@ export default function DefenseSection() {
   const { data, error } = useRejections();
   const { t, locale } = useT();
   const router = useRouter();
+  // Die Zahlen gehören zu den Zielen, die Seite dahinter zu den Einstellungen von Strix.
+  const linked = useAllowed()('GET /api/haproxy/shield');
   const now = useNow(30_000);
-  const [address, setAddress] = useState<string | null>(null);
 
   if (!data) {
     return (
@@ -71,9 +72,11 @@ export default function DefenseSection() {
               : t('Schutzregeln halten Scanner und Angreifer von Ihren Websites fern.')}
           </span>
         </div>
-        <Link className="btn btn-secondary btn-sm" href="/reverse-proxy/schutz">
-          {t('Schutzregeln ansehen')}
-        </Link>
+        {linked && (
+          <Link className="btn btn-secondary btn-sm" href="/reverse-proxy/schutz">
+            {t('Schutzregeln ansehen')}
+          </Link>
+        )}
       </div>
     );
   }
@@ -86,11 +89,13 @@ export default function DefenseSection() {
             <h2 className="card-title">{t('Abgewiesen')}</h2>
             <p className="card-subtitle">{rejectionPeriod(data, t, locale)}</p>
           </div>
-          <Link className="btn btn-ghost btn-sm" href={PAGE}>
-            {t('Alle ansehen')}
-          </Link>
+          {linked && (
+            <Link className="btn btn-ghost btn-sm" href={PAGE}>
+              {t('Alle ansehen')}
+            </Link>
+          )}
         </div>
-        <RejectionSummary data={data} onReason={(kind) => router.push(`${PAGE}&grund=${kind}`)} />
+        <RejectionSummary data={data} onReason={linked ? (kind) => router.push(`${PAGE}&grund=${kind}`) : undefined} />
       </div>
       <div className="card">
         <div className="card-header">
@@ -103,7 +108,7 @@ export default function DefenseSection() {
               type="button"
               className="activity-row defense-row"
              
-              onClick={() => setAddress(group.ip)}
+              onClick={() => openDetail({ kind: 'address', value: group.ip })}
               aria-label={t('Einzelheiten zu {name}', { name: group.ip })}
             >
               <span className="activity-row-text">
@@ -118,7 +123,6 @@ export default function DefenseSection() {
           ))}
         </div>
       </div>
-      {address && <AddressSheet ip={address} onClose={() => setAddress(null)} />}
     </div>
   );
 }

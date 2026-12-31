@@ -25,7 +25,7 @@
  */
 
 import { msg, type Message } from '../i18n/translate';
-import { chunks } from './blocks';
+import { asList, chunks } from './blocks';
 import { portalPassRules, readPortalInput } from './portal';
 import type { Subjects } from './subjects';
 
@@ -66,9 +66,9 @@ function exactFirst(paths: readonly string[]): string[] {
   return [...paths.filter((path) => !isPrefix(path)), ...paths.filter(isPrefix)];
 }
 
+/** Mit `asList`: ein einzelner Text, still als leer gelesen, öffnete jeden gesperrten Pfad. */
 function readList(value: unknown): string[] | undefined {
-  if (value === undefined) return undefined;
-  return Array.isArray(value) ? [...new Set(value.map((entry) => String(entry).trim()).filter(Boolean))] : [];
+  return value === undefined ? undefined : [...new Set(asList(value))];
 }
 
 /** Die Felder aus einem Request-Rumpf. Was fehlt, fehlt auch hier: dann bleibt beim Ändern der Stand der Datei. */

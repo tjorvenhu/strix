@@ -86,8 +86,6 @@ export const auth: Dictionary = {
 
   // Einrichtung des zweiten Faktors (`ui/auth/TwoFactorSetup.tsx`)
   'Zwei-Faktor-Authentifizierung einrichten': 'Set up two-factor authentication',
-  'Zur Sicherheit Ihres Kontos ist die Zwei-Faktor-Authentifizierung (2FA) erforderlich.':
-    'Two-factor authentication (2FA) is required to secure your account.',
   'Mit der Zwei-Faktor-Authentifizierung (2FA) braucht die Anmeldung zusätzlich einen Code von Ihrem Handy.':
     'With two-factor authentication (2FA), signing in also requires a code from your phone.',
   'Sie benötigen eine Authenticator-App wie:': 'You need an authenticator app such as:',

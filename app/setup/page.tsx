@@ -574,7 +574,7 @@ function ExposureStep({
       </div>
       {error && <FormHint>{error}</FormHint>}
       <SwitchRow
-        label={t('Enterprise-Modus')}
+        label={t('Enterprise-Funktionen')}
         hint={t('Für Firmennetze: eigener Anmeldedienst, zweiter Knoten, eigene CA.')}
         checked={enterprise}
         disabled={saving}
@@ -596,7 +596,7 @@ function ExposureStep({
   );
 }
 
-/* ── Anmeldung über einen Anbieter, nur im Enterprise-Modus ── */
+/* ── Anmeldung über einen Anbieter, nur mit den Enterprise-Funktionen ── */
 
 function LoginStep({ setup, csrf, onSaved, back }: { setup: SetupView; csrf: string; onSaved: (next: SetupView) => void; back: ReactNode }) {
   const { t } = useT();
@@ -1577,7 +1577,7 @@ function AddressStep({
               <InfoHint
                 text={
                   recordProvider
-                    ? t('Über den Knopf unten oder von Hand. Es muss die öffentliche Adresse dieses Servers sein.')
+                    ? t('Über den Knopf oben oder von Hand. Es muss die öffentliche Adresse dieses Servers sein.')
                     : t('Es muss die öffentliche Adresse dieses Servers sein.')
                 }
               />

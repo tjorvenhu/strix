@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { BOT_LINE, CALM_LINE, DEFAULT_SHIELD, patternFile, type ShieldSettings } from '../lib/haproxy/shield';
+import type { ExperimentalFeature } from '../lib/haproxy/experimental-features';
 import { syncShield } from '../lib/haproxy/config';
 import { renderBotPage } from '../lib/haproxy/bot-page';
 import { parseBanTable } from '../lib/haproxy/bans';
@@ -127,12 +128,12 @@ async function withProxy(
   botTarget: boolean,
   run: () => Promise<void>,
   /** Was auf der Sperrliste und auf der Liste der Bekannten steht, und ob Experimentelles ausgeschaltet ist. */
-  extra: { listed?: string; known?: string; paused?: boolean } = {}
+  extra: { listed?: string; known?: string; features?: ExperimentalFeature[] } = {}
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'strix-shield-'));
   try {
     mkdirSync(join(dir, 'strix-shield'));
-    writeFileSync(join(dir, 'haproxy.cfg'), syncShield(base(botTarget), { settings, newKey: KEY, freeHost: 'strix.test', paused: extra.paused }));
+    writeFileSync(join(dir, 'haproxy.cfg'), syncShield(base(botTarget), { settings, newKey: KEY, freeHost: 'strix.test', features: extra.features }));
     for (const [file, content] of [
       ['paths.lst', patternFile('paths')],
       ['queries.lst', patternFile('queries')],
@@ -274,7 +275,7 @@ async function verify(version: string) {
   await withProxy(version, { ...DEFAULT_SHIELD, probes: 'block', bot: 'always' }, true, async () => {
     check('ausgeschaltet greift kein Muster', (await get('/.env')).status === 200);
     check('ausgeschaltet kommt am Ziel mit Bot-Prüfung jeder durch', (await get('/', { host: 'shop.test' })).body === 'shop');
-  }, { paused: true });
+  }, { features: [] });
 
   await withProxy(version, { ...DEFAULT_SHIELD, bot: 'always', difficulty: 'normal', freePaths: ['/api/'] }, false, async () => {
     const page = await get('/');

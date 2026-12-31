@@ -1,6 +1,6 @@
 /**
  * Den Datenteil eines Pakets auf einem Folgeknoten einsetzen: Einstellungen,
- * Kanäle der Benachrichtigungen, Konten, DNS-Zonen und API-Keys
+ * Kanäle der Benachrichtigungen, Konten, DNS-Zonen, API-Keys und Aussehen
  * (`data.ts`).
  *
  * ── Ein Abbild, kein Zusammenführen ──
@@ -26,7 +26,7 @@
 
 import { createDocument, deleteDocument, listAll, updateDocument } from '../db';
 import { replaceAccountRows } from '../db/account-rows';
-import { clearRole, limitedRoles, writeRole } from '../auth/roles';
+import { clearRole, storedRoles, writeRole } from '../auth/roles';
 import { encrypt } from '../crypto';
 import { msgid } from '../i18n/translate';
 import { getSettings, settingsPatch, type SettingsInput } from '../settings';
@@ -51,6 +51,7 @@ import { readAccess, readChannelKind, readChannelName } from '../notifications/c
 import { clearChannelDelivery } from '../notifications/state';
 import { localDataFingerprint } from './data-collect';
 import { canonical, type SyncChannel, type SyncData, type SyncDnsDelegation, type SyncDnsZone, type SyncServiceToken, type SyncTwoFactor } from './data';
+import { applyLook, localLookFingerprint } from './look-store';
 import { openKey } from './store';
 import type { SyncStep } from './types';
 
@@ -186,13 +187,15 @@ async function applyIdentities({ providers, identities, groups }: SyncData['acco
 async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult> {
   // Die Einschränkungen zuerst, die Aufhebungen zuletzt: dazwischen darf kein Konto mehr dürfen,
   // als es hier wie dort darf.
-  const wanted = new Map(accounts.users.filter((user) => user.role !== 'all' || user.blocked).map(({ id, role, blocked }) => [id, { role, blocked }]));
-  const before = await limitedRoles();
-  for (const [id, own] of wanted) await writeRole(id, own);
+  const wanted = new Map(accounts.users.filter((user) => user.role !== 'all' || user.blocked || user.blockMark).map(({ id, role, blocked, blockMark }) => [id, { role, blocked, mark: blockMark ?? null }]));
+  const before = await storedRoles();
+  const lifted = ({ role, blocked }: { role: string; blocked: boolean }) => role === 'all' && !blocked;
+  for (const [id, own] of wanted) if (!lifted(own)) await writeRole(id, own, own.mark);
   // Vor den Konten, überzählige danach: ein Konto mit Passwort soll nie ohne den zweiten
   // Faktor dastehen, den es auf dem Hauptknoten hat, auch nicht, wenn hier etwas scheitert.
   const { changes, surplus } = await applyTwoFactor(accounts.twoFactor);
   const change = await replaceAccountRows(accounts);
+  for (const [id, own] of wanted) if (lifted(own)) await writeRole(id, own, own.mark);
   for (const id of before.keys()) if (!wanted.has(id)) await clearRole(id);
   const roles = accounts.users.filter((user) => !change.added.includes(user.id) && canonical(before.get(user.id)) !== canonical(wanted.get(user.id))).length;
   for (const id of surplus) await deleteDocument(COLLECTIONS.TWO_FACTOR, id);
@@ -324,6 +327,12 @@ async function applyTokens(wanted: readonly SyncServiceToken[]): Promise<PartRes
   return { detail: changes === 0 ? `${keys}, unverändert` : `${keys}, ${changes} geändert`, changed: changes > 0 };
 }
 
+async function applyLookPart({ look, lookProblem }: SyncData): Promise<PartResult> {
+  if (!look) throw new Error(lookProblem);
+  const changes = await applyLook(look);
+  return { detail: changes === 0 ? 'unverändert' : `${changes} von 3 Teilen geändert`, changed: changes > 0 };
+}
+
 export interface DataApplyResult {
   /** Ob jeder Teil übernommen ist. */
   ok: boolean;
@@ -335,6 +344,8 @@ export interface DataApplyResult {
   changes: string[];
   /** Fingerabdruck der Daten hier nach dem Lauf. `null`, wenn er nicht zu lesen war. */
   localFingerprint: string | null;
+  /** Dasselbe für das Aussehen. `null` auch, wenn keines kam. */
+  localLookFingerprint: string | null;
 }
 
 export async function applyData(data: SyncData, onStep?: (step: SyncStep) => void | Promise<void>): Promise<DataApplyResult> {
@@ -360,6 +371,10 @@ export async function applyData(data: SyncData, onStep?: (step: SyncStep) => voi
     await part('DNS-Zonen', msgid('DNS-Zonen übernommen'), msgid('DNS-Zonen übernehmen'), () => applyZones(data.dnsZones)),
     await part('CNAME-Wege', msgid('CNAME-Wege übernommen'), msgid('CNAME-Wege übernehmen'), () => applyDelegations(data.dnsDelegations)),
     await part('API-Keys', msgid('API-Keys übernommen'), msgid('API-Keys übernehmen'), () => applyTokens(data.serviceTokens)),
+    // Ohne diesen Teil im Paket bleibt, was dieser Knoten selbst hat.
+    ...(data.look || data.lookProblem
+      ? [await part('Aussehen', msgid('Aussehen übernommen'), msgid('Aussehen übernehmen'), () => applyLookPart(data))]
+      : []),
   ];
 
   return {
@@ -367,5 +382,6 @@ export async function applyData(data: SyncData, onStep?: (step: SyncStep) => voi
     steps,
     changes,
     localFingerprint: await localDataFingerprint().catch(() => null),
+    localLookFingerprint: data.look ? await localLookFingerprint().catch(() => null) : null,
   };
 }

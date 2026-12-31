@@ -37,7 +37,7 @@ export default function CertificateSourceCard({
   onSaved: (next: SettingsView) => void;
 }) {
   const { apiFetch, session } = useApp();
-  /** Ein eigener ACME-Server steht nur im Enterprise-Modus zur Wahl, oder wenn einer eingerichtet ist. */
+  /** Ein eigener ACME-Server steht nur als Enterprise-Funktion zur Wahl, oder wenn einer eingerichtet ist. */
   const ownServer = session.features?.acmeServer === true;
   const { notify } = useToast();
   const confirm = useConfirm();
@@ -53,13 +53,14 @@ export default function CertificateSourceCard({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const custom = server === 'custom';
+  // Zum Server gehört nur, was dasteht. Bei „Nur hochladen“ bleibt der gespeicherte, wie er ist.
+  const custom = source === 'acme' && server === 'custom';
   const url = normalizeAcmeDirectory(directory);
   const changed =
     source !== settings.certificateSource ||
-    (custom ? url : null) !== settings.acmeDirectory ||
-    (custom && httpReachable !== settings.acmeHttpReachable) ||
-    Boolean(eabKeyId || eabHmacKey);
+    (source === 'acme' &&
+      ((custom ? url : null) !== settings.acmeDirectory ||
+        (custom && (httpReachable !== settings.acmeHttpReachable || Boolean(eabKeyId || eabHmacKey)))));
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -88,8 +89,8 @@ export default function CertificateSourceCard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           source,
-          acmeDirectory: custom ? url : null,
-          httpReachable: custom && httpReachable,
+          acmeDirectory: source === 'upload' ? settings.acmeDirectory : custom ? url : null,
+          httpReachable: source === 'upload' ? settings.acmeHttpReachable : custom && httpReachable,
           eabKeyId: custom ? eabKeyId : '',
           eabHmacKey: custom ? eabHmacKey : '',
         }),

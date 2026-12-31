@@ -41,6 +41,6 @@ export async function readSessionView(): Promise<SessionView | null> {
     signsInWith,
     // Erst nach dem zweiten Faktor: vorher ist die Oberfläche noch zu.
     publicOrigin: session.twoFactorVerified ? publicOrigin(settings) : null,
-    features: { replica, experimental: settings.experimental, ...visibleFeatures(enterprise) },
+    features: { replica, experimental: settings.experimental.length > 0, ...Object.fromEntries(settings.experimental.map((feature) => [feature, true])), ...visibleFeatures(enterprise) },
   };
 }

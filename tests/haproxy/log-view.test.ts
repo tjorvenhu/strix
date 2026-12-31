@@ -17,7 +17,7 @@ import {
   MAX_LOG_LINES,
   type LogEntry,
 } from '@/lib/haproxy/log-view';
-import { formatLogLine } from '@/lib/haproxy-log';
+import { formatLogLine, logSince, repeatFilter } from '@/lib/haproxy-log';
 
 /**
  * Die Zeilen des HAProxy-Logs, wie die Seite „Reverse-Proxy → Logs" sie zeigt.
@@ -279,5 +279,34 @@ describe('Anfragen über HTTP/2', () => {
       '2026-12-22T14:00:00Z haproxy: 203.0.113.7:54321 [22/Dec/2026:14:00:00.123] https_in~ app/srv1 0/0/1/23/24 200 1500 - - ---- 1/1/0/0/0 0/0 {} "GET https://shop.example.org/a?b=1 HTTP/2.0"'
     );
     expect(entry).toMatchObject({ kind: 'request', method: 'GET', host: 'shop.example.org', path: '/a?b=1' });
+  });
+});
+
+describe('Weiterlesen nach einer Unterbrechung', () => {
+  const at = (time: string) => `2026-11-24T${time}.000000000Z`;
+  const ms = (time: string) => Date.parse(`2026-11-24T${time}Z`);
+
+  it('übergeht nur, was in der letzten Sekunde schon dastand', () => {
+    const last = '2026-11-24T14:00:00.500000000Z';
+    expect(logSince(last, ms('14:05:00'))).toBe(ms('14:00:00') / 1000);
+    const isRepeat = repeatFilter(last);
+    const seen = ['2026-11-24T14:00:00.100000000Z', last, '2026-11-24T14:00:00.700000000Z', at('14:00:09')];
+    expect(seen.map((stamp) => isRepeat(stamp, ms('14:05:00')))).toEqual([true, true, false, false]);
+  });
+
+  it('schreibt weiter, wenn die Uhr zurückgestellt wird', () => {
+    // Mitten im Mitschnitt: die nächste Zeile trägt eine frühere Zeit als die letzte.
+    const running = repeatFilter(at('13:00:00'));
+    expect([at('13:00:05'), at('12:00:07'), at('12:00:08')].map((stamp) => running(stamp, ms('12:00:09')))).toEqual([false, false, false]);
+
+    // Neu verbunden, und die letzte Zeile liegt noch in der Zukunft. Docker liefert auch die „späteren“ von davor.
+    expect(logSince(at('13:00:05'), ms('12:01:00'))).toBe(ms('12:01:00') / 1000);
+    const again = repeatFilter(at('13:00:05'));
+    expect([at('13:00:01'), at('13:00:05'), at('12:01:02'), at('12:01:03')].map((stamp) => again(stamp, ms('12:01:04')))).toEqual([true, true, false, false]);
+  });
+
+  it('nimmt ohne letzte Zeile alles ab jetzt', () => {
+    expect(logSince('', ms('12:00:00'))).toBe(ms('12:00:00') / 1000);
+    expect(repeatFilter('')(at('11:00:00'), ms('12:00:00'))).toBe(false);
   });
 });

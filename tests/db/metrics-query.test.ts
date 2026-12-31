@@ -39,6 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Zeitreihe gegen Postgres', () => {
   beforeEach(async () => {
     await driver.runStatement('haproxy_metrics', { text: 'delete from haproxy_metrics', params: [] });
     (globalThis as { __strix_stats_history?: Map<number, unknown> }).__strix_stats_history?.clear();
+    (globalThis as { __strix_recent_metrics?: unknown }).__strix_recent_metrics = null;
   });
 
   type Metric = Parameters<typeof import('@/lib/db/metrics-query').insertMetrics>[0][number];
@@ -149,10 +150,18 @@ describe.skipIf(!TEST_DATABASE_URL)('Zeitreihe gegen Postgres', () => {
     expect(await query.readRoundWindow(TEN + HOUR, TEN + 2 * HOUR)).toBeNull();
   });
 
-  it('liest für die Live-Werte die Zeilen selbst, mit Dienst nur dessen Backend', async () => {
+  it('liest für die Live-Werte die Zeilen selbst, bis zur nächsten Runde nur einmal', async () => {
     await query.insertMetrics([row('blog', TEN), row('blog', TEN, { kind: 'frontend' }), row('shop', TEN), row('blog', TEN - HOUR)]);
     const since = new Date(TEN).toISOString();
     expect(await query.readRecentMetrics(since)).toHaveLength(3);
-    expect((await query.readRecentMetrics(since, 'blog')).map((metric) => metric.kind)).toEqual(['backend']);
+
+    await driver.runStatement('haproxy_metrics', { text: 'delete from haproxy_metrics', params: [] });
+    expect(await query.readRecentMetrics(since)).toHaveLength(3);
+    // Das Fenster wandert auch im Gemerkten weiter, und nach hinten wird neu gelesen.
+    expect(await query.readRecentMetrics(new Date(TEN + 1).toISOString())).toEqual([]);
+    expect(await query.readRecentMetrics(new Date(TEN - 1).toISOString())).toEqual([]);
+
+    await query.insertMetrics([row('neu', TEN)]);
+    expect((await query.readRecentMetrics(since)).map((metric) => metric.scope)).toEqual(['neu']);
   });
 });

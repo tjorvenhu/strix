@@ -13,6 +13,7 @@
  * Rein. `tests/haproxy/patch.test.ts`.
  */
 
+import { isRecord } from '../plain-values';
 import { locksEveryDomain, ownsDomain, type HaproxyService } from './config';
 import { mergeCountries } from './countries';
 import type { HaproxyStream } from './streams';
@@ -21,7 +22,6 @@ import type { Subjects } from './subjects';
 type Body = Readonly<Record<string, unknown>>;
 
 const text = (value: unknown) => String(value ?? '').trim();
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Nur, was wirklich dasteht: ein Feld mit `undefined` hat niemand geschickt. */
 function sent(body: Body): Record<string, unknown> {
@@ -43,7 +43,7 @@ interface Server {
 function mergeServers(current: readonly Server[], list: unknown): unknown {
   if (!Array.isArray(list)) return list;
   return list.map((entry) => {
-    if (!isObject(entry)) return entry;
+    if (!isRecord(entry)) return entry;
     const given = sent(entry);
     const name = text(given.name);
     const known =
@@ -102,7 +102,7 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
   const given = sent(body);
   if (text(given.id) === '') delete given.id;
 
-  const redirectTo = isObject(given.redirect) ? text(given.redirect.to) : '';
+  const redirectTo = isRecord(given.redirect) ? text(given.redirect.to) : '';
   const becomesRedirect = current.redirect === null && redirectTo !== '';
   const becomesTarget =
     current.redirect !== null && given.redirect === undefined && Array.isArray(given.servers) && given.servers.length > 0;
@@ -161,13 +161,13 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
     // `true` heißt „weitergeben“, auch wenn es schon so ist. Dann bleiben die eigenen Namen.
     ...(current.userHeaders && given.userHeaders === true ? { userHeaders: current.userHeaders } : {}),
-    ...(current.userHeaders && isObject(given.userHeaders) ? { userHeaders: { ...current.userHeaders, ...sent(given.userHeaders) } } : {}),
-    ...(isObject(given.clientCert) && current.clientCert ? { clientCert: { ...current.clientCert, ...sent(given.clientCert) } } : {}),
-    ...(isObject(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
+    ...(current.userHeaders && isRecord(given.userHeaders) ? { userHeaders: { ...current.userHeaders, ...sent(given.userHeaders) } } : {}),
+    ...(isRecord(given.clientCert) && current.clientCert ? { clientCert: { ...current.clientCert, ...sent(given.clientCert) } } : {}),
+    ...(isRecord(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
     ...(Array.isArray(given.routes)
       ? {
           routes: given.routes.map((entry) => {
-            if (!isObject(entry)) return entry;
+            if (!isRecord(entry)) return entry;
             const rule = sent(entry);
             const known = routes.find((route) => route.name === text(rule.name).toLowerCase());
             if (!known) return entry;

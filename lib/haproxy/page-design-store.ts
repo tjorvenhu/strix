@@ -15,6 +15,7 @@
 
 import { COLLECTIONS, getSingleton, updateDocument } from '../db';
 import { loadBrandingImage, loadBrandingSafe } from '../branding/store';
+import { assertDataWritable } from '../sync/role';
 import { defaultPageDesign, parsePageDesign, setActiveDesign, type PageDesign } from './page-design';
 import { pageBrandFrom, setActiveBrand, type PageBrand } from './page-brand';
 
@@ -53,6 +54,12 @@ export async function loadPageDesign(): Promise<PageDesign> {
 
 /** Erwartet ein geprüftes Design (`parsePageDesign`, `designSizeError`). */
 export async function savePageDesign(design: PageDesign): Promise<PageDesign> {
+  await assertDataWritable('look');
+  return writePageDesign(design);
+}
+
+/** Ohne die Sperre für Folgeknoten, für den Abgleich selbst (`lib/sync/look-store.ts`). */
+export async function writePageDesign(design: PageDesign): Promise<PageDesign> {
   await getSingleton<PageDesign>(COLLECTIONS.PAGE_DESIGN, PAGE_DESIGN_ID, defaultPageDesign());
   // `updateDocument` mischt auf der obersten Ebene. Das Design nennt jedes
   // seiner Felder, also bleibt von der alten Zeile nichts stehen.

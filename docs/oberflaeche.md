@@ -108,18 +108,25 @@ laufen auseinander. Geprüft von `tests/ui/shared-parts.test.ts`.
   „HAProxy". Zwei Einträge dürfen nicht dasselbe heißen („Logs" und
   „Protokoll" war einmal so, heute „Logs" und „Audit-Log"). Zieht eine Seite
   um, leitet `next.config.ts` die alte Adresse weiter.
-- **Was nur große Umgebungen brauchen, blendet der Enterprise-Modus aus**
-  (Schalter unter „Allgemein", Vorgabe aus): Abgleich, Weiterleitung an SIEM,
-  Zertifizierungsstellen, eigener ACME-Server, eigene Nameserver (RFC 2136,
+- **Was nur große Umgebungen brauchen, steht erst da, wenn es jemand einschaltet**
+  („Enterprise-Funktionen" unter „Allgemein", jede für sich, Vorgabe aus): OIDC, Abgleich,
+  Weiterleitung an SIEM, Zertifizierungsstellen, eigener ACME-Server, eigene Nameserver (RFC 2136,
   Infoblox), Darstellung. Die Liste und der Maßstab stehen in
-  `lib/enterprise-features.ts`. Er ist keine Sperre: API, MCP und Assistent
-  können weiter alles, und was eingerichtet ist, bleibt ohne ihn sichtbar
+  `lib/enterprise-features.ts`. Es ist keine Sperre: API, MCP und Assistent
+  können weiter alles, und was eingerichtet ist, bleibt auch ausgeschaltet sichtbar
   (`lib/enterprise.ts`). Die Oberfläche fragt `session.features`.
 - **Was Besucher fälschlich aussperren kann, ist experimentell.** Es trägt
-  `components/ExperimentalBadge.tsx` und hängt am Schalter „Experimentelle
-  Funktionen" unter „Allgemein" (`session.features.experimental`): ist er aus,
-  wirkt es nicht und steht nicht in der Leiste. Siehe
+  `components/ExperimentalBadge.tsx` und hängt an seiner Kachel unter „Experimentelle
+  Funktionen" in „Allgemein" (`session.features.patterns`, `behaviour`, `lists`, `bot`): ist sie aus,
+  wirkt es nicht und steht nirgends. Siehe
   [`schutzregeln.md`](schutzregeln.md#experimentell).
+- **Die Suche (Strg K) kennt jede Einstellung**, nicht nur Seiten: `components/shell/searchIndex.ts` nennt
+  Reiter und einzelne Einstellungen mit Suchwörtern in beiden Sprachen, dazu gibt es Handlungen (Farben,
+  Sprache, Abmelden). Ein neuer Reiter ohne Eintrag macht `tests/ui/search-index.test.ts` rot.
+- **Adressen und Konten sind überall anklickbar** (`components/DetailLinks.tsx`): `AddressButton` öffnet, was
+  eine IP aufrief, `AccountButton`, was ein Konto darf und zuletzt tat. Beide Fenster hängen einmal im Rahmen
+  (`DetailHost`). Wer das Recht dazu nicht hat, sieht Text. Eine IP oder E-Mail steht deshalb nie als nackter Text da.
+- **Eine Anfrage steht mit Domain und Pfad da**, wo Strix die Domain kennt (`lib/haproxy/target-hosts.ts`).
 
 - **Eine Gruppe mit Überschrift klappt zu**, die Überschrift ist der Knopf
   (`ui/shell/ShellSidebarPanel.tsx`, der Stand in `ui/shell/useNavGroups.ts`).

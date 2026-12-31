@@ -6,9 +6,12 @@ import {
   LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
   Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ArrowLeftRight, Lock, DoorOpen, MapPinned, type LucideIcon,
 } from 'lucide-react';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import LanguageMenu from '@/components/LanguageMenu';
 import { useAllowed, type Action } from '@/components/useAllowed';
+import { subscribeRunFinished } from '@/components/runs/runs';
+import { signOut } from '@/components/signOut';
+import { usePolling } from '@/components/usePolling';
 import { ShellSidebar, ShellStatus, type ShellNavArea, type ShellNavGroup } from '@/ui/shell/ShellSidebar';
 import { ShellProfileMenu } from '@/ui/shell/ShellProfileMenu';
 import { msgid } from '@/lib/i18n/translate';
@@ -17,7 +20,7 @@ import { useT } from '@/lib/i18n/react';
 /** Die Zähler aus `/api/nav-counts`. */
 type NavCount = 'updates';
 
-/** Was eine Seite voraussetzt: eine Funktion des Enterprise-Modus (`lib/enterprise.ts`)
+/** Was eine Seite voraussetzt: eine der Enterprise-Funktionen (`lib/enterprise.ts`)
  *  oder dass Experimentelles eingeschaltet ist (`lib/haproxy/experimental.ts`). */
 export type NavFeature = 'sync' | 'branding' | 'experimental';
 
@@ -114,18 +117,19 @@ const ACCOUNT_PAGE: NavItem = { label: msgid('Konto'), href: '/konto', icon: Use
  * Jede Seite der Navigation als Suchtreffer, mit ihrem Bereich als Nebenzeile.
  * Speist die Gruppe „Seiten" der globalen Suche.
  */
-export const NAV_PAGES: { title: string; subtitle?: string; href: string; feature?: NavFeature; needs?: Action }[] = [
+export const NAV_PAGES: { title: string; subtitle?: string; href: string; icon: LucideIcon; feature?: NavFeature; needs?: Action }[] = [
   ...NAV_SECTIONS.flatMap((section) =>
     section.items.map((item) => ({
       title: item.label,
       // „Übersicht" unter „Übersicht" sagt nichts.
       subtitle: section.title === item.label ? undefined : section.title,
       href: item.href,
+      icon: item.icon,
       ...(item.feature ? { feature: item.feature } : {}),
       needs: item.needs,
     }))
   ),
-  { title: ACCOUNT_PAGE.label, href: ACCOUNT_PAGE.href },
+  { title: ACCOUNT_PAGE.label, href: ACCOUNT_PAGE.href, icon: ACCOUNT_PAGE.icon },
 ];
 
 /**
@@ -197,6 +201,9 @@ function buildNavigation(
   return { groups, areas };
 }
 
+/** Der Zustand von HAProxy steht auf jeder Seite, auch auf einer, die den ganzen Tag offen ist. */
+const STATE_POLL_MS = 20_000;
+
 interface SidebarProps {
   userName: string;
   userEmail: string;
@@ -224,25 +231,25 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
   );
   const [state, setState] = useState<NavState>({});
 
+  // Seitenwechsel, Takt und Läufe können sich überholen: es zählt die Antwort auf die letzte Anfrage.
+  const requestId = useRef(0);
+  const loadState = useCallback(async () => {
+    const id = ++requestId.current;
+    try {
+      const res = await apiFetch('/api/nav-counts');
+      const body = await res.json();
+      if (id === requestId.current && res.ok && body.success && body.data) setState(body.data);
+    } catch {
+      // Der letzte Stand bleibt stehen.
+    }
+  }, [apiFetch]);
   useEffect(() => {
-    let cancelled = false;
-    apiFetch('/api/nav-counts')
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((body) => {
-        if (!cancelled && body.success && body.data) setState(body.data);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [apiFetch, pathname]);
-
-  const handleLogout = async () => {
-    await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
-    // Ganz neu laden, damit nichts von dieser Sitzung im Speicher des Browsers bleibt.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign('/login');
-  };
+    // `loadState` setzt den Zustand erst nach dem Laden.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadState();
+  }, [loadState, pathname]);
+  usePolling(loadState, STATE_POLL_MS);
+  useEffect(() => subscribeRunFinished(() => void loadState()), [loadState]);
 
   const running = (value: boolean | null | undefined) =>
     value == null
@@ -265,7 +272,7 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
       profile={
         <>
           <LanguageMenu />
-          <ShellProfileMenu name={userName} email={userEmail} onLogout={handleLogout}>
+          <ShellProfileMenu name={userName} email={userEmail} onLogout={() => signOut(apiFetch)}>
           {(close) => (
             <Link
               href={ACCOUNT_PAGE.href}

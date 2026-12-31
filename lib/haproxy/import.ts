@@ -97,6 +97,7 @@ import { readForeignCheck, readForeignCompression, readForeignRewrite, type Fore
 import { readHealthcheckInput, validateHealthcheck, type HealthcheckOptions } from './healthcheck';
 import type { PathRewrite } from './path-rewrite';
 import { findCertificateFor, type AcmeCertificate } from './certs';
+import { isPublicAddress } from '../setup/rules';
 import { createTranslator, msg, msgid, type Message, type Translator } from '../i18n/translate';
 import type { CertificateSource, Exposure } from '../types';
 
@@ -346,6 +347,8 @@ interface Section {
   body: Line[];
   /** `frontend x from vorgaben`: die benannten Vorgaben, aus denen er erbt. */
   from: string | null;
+  /** Die Zeilen der `defaults`, die für ihn gelten. Bei benannten die eigenen vor denen, aus denen sie erben. */
+  inherited: Line[];
   /** Der Modus, ausdrücklich oder geerbt. HAProxys eigene Vorgabe ist tcp. */
   mode: string;
   /** Kein `mode` weder hier noch in Vorgaben: HTTP wurde aus dem Inhalt geschlossen. */
@@ -378,6 +381,7 @@ function readSections(lines: Line[], skipped: SkippedLine[]): Section[] {
         head: line,
         body: [],
         from: fromAt > 0 ? (line.words[fromAt + 1] ?? null) : null,
+        inherited: [],
         mode: 'tcp',
       };
       sections.push(current);
@@ -395,7 +399,14 @@ function readSections(lines: Line[], skipped: SkippedLine[]): Section[] {
   // `null`: nirgends ausdrücklich genannt.
   const named = new Map<string, string | null>();
   let lastDefaults: string | null = null;
+  const namedLines = new Map<string, Line[]>();
+  let lastLines: Line[] = [];
   for (const section of sections) {
+    if (section.kind === 'defaults') {
+      lastLines = [...section.body, ...((section.from && namedLines.get(section.from)) || [])];
+      if (section.name) namedLines.set(section.name, lastLines);
+    } else section.inherited = (section.from ? namedLines.get(section.from) : undefined) ?? lastLines;
+
     const own = section.body.find((l) => l.words[0]?.toLowerCase() === 'mode')?.words[1]?.toLowerCase() ?? null;
     const inherited: string | null = section.from ? (named.get(section.from) ?? lastDefaults) : lastDefaults;
     if (section.kind === 'defaults') {
@@ -436,6 +447,48 @@ function readSections(lines: Line[], skipped: SkippedLine[]): Section[] {
     }
   }
   return sections;
+}
+
+const RULE_KEYWORDS = /^(http-request|http-response|http-after-response|tcp-request|tcp-response)$/i;
+/** Was an `default-server` ändert, wie HAProxy mit einem Ziel spricht. Abstände und Zähler der Prüfung zählen nicht. */
+const SERVER_DEFAULTS = /^(ssl|send-proxy.*|backup|disabled|source|proto|crt|alpn|sni|verifyhost|redir|socks4)$/i;
+/** Das spielt erst eine Rolle, wenn es zwischen Zielen zu wählen gibt. */
+const SHARED_SERVER_DEFAULTS = /^(check|check-.*|agent-check|track|weight|port|addr)$/i;
+
+/** Regeln aus `defaults`: übergangen wäre eine Domain danach für jeden offen, die es bisher nicht war. */
+function inheritedRules(section: Section): { line: Line; reason: string }[] {
+  return section.inherited
+    .filter((line) => RULE_KEYWORDS.test(line.words[0]))
+    .map((line) => ({
+      line,
+      reason: t('Die Regel „{rule}“ steht in den Vorgaben (defaults) und gilt auch hier. Strix übernimmt sie nicht, das Ziel verhielte sich danach anders als bisher.', {
+        rule: line.words.slice(0, 2).join(' '),
+      }),
+    }));
+}
+
+/** Dazu, was die Vorgaben an den Zielen dieses Abschnitts ändern. */
+function inheritedProblems(section: Section, servers: number, balance: string | null): { line: Line; reason: string }[] {
+  const found = inheritedRules(section);
+  if (servers === 0) return found;
+  for (const line of section.inherited) {
+    const [keyword, ...words] = line.words;
+    if (keyword.toLowerCase() !== 'default-server') continue;
+    if (!words.some((word) => SERVER_DEFAULTS.test(word) || (servers > 1 && SHARED_SERVER_DEFAULTS.test(word)))) continue;
+    found.push({
+      line,
+      reason: t('„{line}“ steht in den Vorgaben (defaults) und gilt für jedes Ziel hier. Strix übernimmt es von dort nicht. Schreiben Sie die Angaben in die server-Zeilen dieses Abschnitts.', { line: line.text }),
+    });
+  }
+  const inherited = section.inherited.find((line) => line.words[0].toLowerCase() === 'balance');
+  // `roundrobin` gilt auch ohne Zeile.
+  if (inherited && servers > 1 && balance === null && inherited.words[1]?.toLowerCase() !== 'roundrobin') {
+    found.push({
+      line: inherited,
+      reason: t('„{line}“ steht in den Vorgaben (defaults) und gilt auch hier. Strix übernimmt es von dort nicht. Schreiben Sie die Zeile in diesen Abschnitt.', { line: inherited.text }),
+    });
+  }
+  return found;
 }
 
 /* ── Bedingungen ──
@@ -941,6 +994,8 @@ interface BindRead {
   port: number | null;
   ssl: boolean;
   wildcard: boolean;
+  /** Von überall erreichbar: an jeder oder an einer öffentlichen Adresse, ohne Beschränkung auf eine Schnittstelle. */
+  open: boolean;
   ipv6: boolean;
   params: string[];
   quic: boolean;
@@ -980,11 +1035,13 @@ function readBind(words: string[]): BindRead[] {
     const host = cut === -1 ? address : address.slice(0, cut);
     const portText = cut === -1 ? '' : address.slice(cut + 1);
     const port = /^\d{1,5}$/.test(portText) ? Number(portText) : null;
+    const wildcard = ['', '*', '0.0.0.0', '::', '[::]'].includes(host);
     return {
       port,
       ssl,
       quic,
-      wildcard: ['', '*', '0.0.0.0', '::', '[::]'].includes(host),
+      wildcard,
+      open: (wildcard || isPublicAddress(host.replace(/^\[|\]$/g, ''))) && !params.includes('interface'),
       ipv6: host.includes(':') || /^ipv6@|^tcp6@/i.test(raw),
       params,
     };
@@ -1215,6 +1272,8 @@ function readProxyBody(section: Section, global: GlobalRead = NO_GLOBAL): ProxyR
     }
     foreign(line, t('„{line}" bildet Strix nicht ab.', { line: line.text }));
   }
+  // Nach allen Zeilen: erst jetzt steht fest, wie viele Ziele es sind und ob ein eigenes Verfahren dasteht.
+  for (const { line, reason } of inheritedProblems(section, read.servers.length, read.balance)) problem(line, reason);
   if (read.compression.algo && !read.compression.type) {
     read.notes.push(t('Komprimierung: Strix packt nur Text wie HTML, CSS, JavaScript und JSON, keine Bilder und Archive.'));
   } else if (read.compression.algo) {
@@ -1273,6 +1332,12 @@ function isNoTlsNote(note: string): boolean {
 function shadows(q: string, p: string): boolean {
   if (!isWildcardDomain(q)) return false;
   return isWildcardDomain(p) ? domainCovers(q, `x${wildcardSuffix(p)}`) : domainCovers(q, p);
+}
+
+/** Ob kein Port eines Frontends von überall erreichbar ist. Ohne `bind` weiß das niemand. */
+function isRestricted(binds: readonly BindRead[]): boolean {
+  const tcp = binds.filter((bind) => !bind.quic);
+  return tcp.length > 0 && !tcp.some((bind) => bind.open);
 }
 
 interface FrontendContext {
@@ -1528,7 +1593,8 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
           continue;
         }
         if (pathTerm) {
-          if (route.paths.some((p) => p.paths.join(' ') === pathTerm.paths.join(' '))) {
+          // Auch ein längerer Pfad unter einem kürzeren davor: Strix stellte ihn nach vorn, und er käme zum Zug.
+          if (pathTerm.paths.every((path) => route.paths.some((p) => p.paths.some((start) => path.startsWith(start))))) {
             skip(
               line,
               t('Die Pfade {paths} hat {domain} schon weiter oben. Diese Weiche kam nie zum Zug.', {
@@ -1551,6 +1617,14 @@ function readHttpFrontend(section: Section, ctx: FrontendContext): void {
   const client = clientCertOf(binds);
   let clientCert = client.cert;
   if (client.problem) frontendWide.push({ line: settings.find((l) => l.words.includes('crt-list') || l.words.includes('verify')) ?? section.head, reason: t(client.problem) });
+  frontendWide.push(...inheritedRules(section));
+  // Hinter einem anderen Frontend dieser Datei sagt dessen Port, wer hineinkommt (`relayed`).
+  if (!relay && isRestricted(binds)) {
+    frontendWide.push({
+      line: settings.find((l) => l.words[0].toLowerCase() === 'bind') ?? section.head,
+      reason: t('Das Frontend lauscht nur an einer internen Adresse. Strix lauscht an allen, importiert wäre die Domain für jeden erreichbar. Legen Sie das Ziel von Hand an und sperren Sie es dabei auf die Adressen, die hineindürfen.'),
+    });
+  }
   for (const line of relay ?? []) {
     frontendWide.push({ line, reason: t('Das Frontend davor beschränkt, wer Port 443 erreicht. Strix übernimmt das nicht, importiert wäre die Domain für jeden erreichbar.') });
   }
@@ -2355,6 +2429,8 @@ function readImport(text: string, keepForeign: boolean): ImportResult {
   for (const section of sections) {
     if (section.kind !== 'frontend' || section.mode !== 'tcp') continue;
     const rules = section.body.filter((l) => keywordOf(l) === 'tcp-request' && ACCESS_ACTIONS.test(l.words.slice(1, 4).join(' ')));
+    const ports = section.body.filter((l) => keywordOf(l) === 'bind');
+    if (isRestricted(ports.flatMap((l) => readBind(l.words)))) rules.push(ports[0]);
     for (const line of section.body.filter((l) => ['default_backend', 'use_backend'].includes(keywordOf(l)))) {
       const behind = relayOf(line.words[1] ?? '');
       if (behind) relayed.set(behind, rules);

@@ -47,6 +47,8 @@ const INDEXES: Record<string, string[]> = {
   [COLLECTIONS.SERVICE_TOKENS]: ['tokenHash'],
   [COLLECTIONS.API_REQUESTS]: ['startedAt'],
   [COLLECTIONS.UPDATE_RUNS]: ['startedAt', 'status'],
+  [COLLECTIONS.BACKUP_RUNS]: ['startedAt', 'status'],
+  [COLLECTIONS.RESTORE_RUNS]: ['startedAt'],
   [COLLECTIONS.SYNC_RUNS]: ['startedAt', 'status'],
 };
 

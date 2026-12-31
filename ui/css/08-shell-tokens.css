@@ -17,7 +17,6 @@
   --bg: light-dark(#f1f2f4, #131417);
   --bg-warm: light-dark(#f6f7f8, #202327);
   --bg-alt: light-dark(#e9ebee, #2a2d32);
-  --bg-tint: var(--bg-warm);
   --surface: light-dark(#ffffff, #1a1c20);
   /* Unter dem Zeiger. Durchscheinend, damit es auf jeder Fläche gleich gut zu sehen ist, auch in
      Menüs, die selbst schon heller sind als die Seite. */
@@ -49,7 +48,6 @@
   --accent-light: light-dark(#e8effb, #1d2c43);
   --accent-subtle: light-dark(rgb(29 95 209 / 0.06), rgb(94 164 255 / 0.08));
   --accent-glow: light-dark(rgb(29 95 209 / 0.12), rgb(94 164 255 / 0.16));
-  --brand-tint: var(--accent);
 
   --primary: var(--accent);
   --primary-hover: var(--accent-hover);
@@ -69,7 +67,6 @@
   --warning: light-dark(#8a5a00, #f3bd4e);
   --warning-light: light-dark(#fdf3dd, #362b16);
   --warning-fg: light-dark(#714a00, #f6cb74);
-  --info: light-dark(#1d5fd1, #5ea4ff);
   --info-light: light-dark(#e8effb, #1d2c43);
   --info-fg: light-dark(#174ca8, #8fc0ff);
 
@@ -95,9 +92,7 @@
   --shadow-raised: 0 1px 2px light-dark(rgb(15 18 24 / 0.04), rgb(0 0 0 / 0.22));
   --shadow-lift: 0 10px 28px -12px light-dark(rgb(15 18 24 / 0.22), rgb(0 0 0 / 0.65));
   --shadow-overlay: 0 0 0 1px var(--border), 0 12px 32px -8px light-dark(rgb(15 18 24 / 0.28), rgb(0 0 0 / 0.7));
-  --shadow-sm: var(--shadow-control);
   --shadow-md: var(--shadow-raised);
-  --shadow-lg: var(--shadow-overlay);
 
   /* ── Schrift ── `--font-sans` legt `app/globals.css` auf die geladene Schrift. */
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

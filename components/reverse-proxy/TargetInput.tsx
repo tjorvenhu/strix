@@ -41,15 +41,15 @@ export default function TargetInput({
   value,
   onChange,
   suggestions,
-  onHttps,
+  onAnswer,
   ariaLabel,
 }: {
   id?: string;
   value: string;
   onChange: (next: string) => void;
   suggestions: readonly TargetSuggestion[];
-  /** Unter der Adresse antwortet HTTPS. */
-  onHttps?: () => void;
+  /** Unter der Adresse antwortet etwas, mit HTTPS oder ohne. */
+  onAnswer?: (target: string, https: boolean) => void;
   ariaLabel?: string;
 }) {
   const { apiFetch } = useApp();
@@ -82,7 +82,7 @@ export default function TargetInput({
         if (cancelled) return;
         const result = body.success ? (body.data as TargetCheck) : null;
         setChecked({ target, result });
-        if (result?.https) onHttps?.();
+        if (result && result.https !== null) onAnswer?.(target, result.https);
       } catch {
         // Ohne Auskunft steht nichts da.
         if (!cancelled) setChecked({ target, result: null });
@@ -92,7 +92,7 @@ export default function TargetInput({
       cancelled = true;
       clearTimeout(timer);
     };
-    // `onHttps` entsteht bei jedem Rendern neu und soll keine neue Prüfung auslösen.
+    // `onAnswer` entsteht bei jedem Rendern neu und soll keine neue Prüfung auslösen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiFetch, target]);
 

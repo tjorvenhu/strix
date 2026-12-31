@@ -823,6 +823,10 @@ Konfigurationstext nach.
   vorgefundene Konfiguration in dieser Reihenfolge wird deshalb **gelesen und
   nicht geändert**: das stillschweigend zu reparieren wäre eine
   Verhaltensänderung, die niemand angefordert hat.
+  **Ein längerer Pfad steht vor dem kürzeren, unter dem er liegt** (`orderRoutes`): `/api` davor nähme `/api/v2`
+  jede Anfrage. Geordnet wird, was aus Formular, API und MCP kommt (`readServiceInput`), und nur, wo es etwas
+  ändert. Eine vorhandene Datei bleibt, wie sie ist, bis jemand das Ziel speichert. Nehmen zwei Regeln einander
+  Pfade weg, gibt es keine richtige Reihenfolge, und Strix lehnt ab.
   **Was mitgelöscht wird, wird gelesen und nicht aus dem Namen geraten.**
   `removeService` fragt den Parser, welche Weichen an derselben Host-ACL hängen.
   Ein Namenspräfix als Regel nähme einem Dienst „coolify" beim Löschen einen
@@ -1257,7 +1261,9 @@ Frontend und greifen vor jeder Weiche: ist `*.kunde.example` gesperrt, hält die
 Datei ändert Strix daran nichts, denn oft ist es so gemeint. Es sagt es: das Ziel trägt
 `lockedBy` (die Kennungen der sperrenden Ziele), steht in der Liste unter „Gesperrt" mit der
 Marke „Über Wildcard gesperrt", und der Lauf, mit dem es dazu kommt, nennt es in einem Schritt
-(`noteWildcardLocks`). Wer das nicht will, sperrt statt der Wildcard einzelne Domains.
+(`noteWildcardLocks`). Wer das nicht will, sperrt statt der Wildcard einzelne Domains. Dasselbe gilt für eine
+Domain, die am Ziel der Wildcard einzeln gesperrt ist und später ein eigenes Ziel bekommt: die Regel bleibt am
+ersten Ziel stehen und hält auch am neuen auf (`locksReaching`).
 
 **Zwei Deckungsregeln, die nicht dieselbe sind.** `-m end` in der ACL trifft jede
 Tiefe (`a.b.kunde.example` auch), ein Zertifikat `*.kunde.example` deckt genau **eine**
@@ -2201,9 +2207,6 @@ festgelegt hat, deshalb lohnt sich das Nachziehen.
   `haproxy -c` neben der gültigen Datei, Backup, Reload, Rollback
   (`updateBaseConfig` in `provision.ts`). Audit: `haproxy_base_config_updated`
   bzw. `_failed`.
-- Fehlen Zeilen, trägt die Karte von HAProxy auf `/reverse-proxy` eine Marke
-  „N neue Vorgaben" mit Link auf die Karte (`baseConfigMissing` in
-  `/api/haproxy/services`, aus demselben Text gerechnet, ohne eigene Runde).
 - **Anpassen lassen sich nur Fristen und die älteste TLS-Version** (`base-settings.ts`). Der Rest hält
   Strix am Laufen oder ist eine Frage der Sicherheit. Die Seite zeigt die Werte immer mit der
   Empfehlung, „Anpassen“ geht erst nach einer Warnung auf, die man bestätigt. **Alles steht in einer
@@ -2386,7 +2389,8 @@ cookie = strix_user=<konto>.<stand>|<bis>|<siegel>
 siegel = HMAC-SHA256(schlüssel, "<konto>.<stand>|<bis>|<ziel>")
 ```
 
-- **`stand` hängt am Hash des Passworts.** In `haproxy.cfg` stehen die erlaubten Konten mit
+- **`stand` hängt am Hash des Passworts**, an den verbundenen Anbietern und an der letzten Sperre des
+  Kontos (`generationOf`). In `haproxy.cfg` stehen die erlaubten Konten mit
   ihrem heutigen Stand: ein neues Passwort oder ein entferntes Konto ändert die Zeile, und
   jeder alte Cookie gilt nicht mehr. Sonst wäre eine Anmeldung sieben Tage lang nicht
   zurückzunehmen.
@@ -2539,6 +2543,13 @@ Für alles, wofür es kein Feld gibt, unter „Erweitert". Zwei Felder, in der D
   Zurücklesen fällt sie wieder weg. Gilt eine Alternative ohne sie, ist die Datei von Hand geändert und das
   Ziel nur lesbar.
 
+**Unter einer Wildcard nimmt Strix die Domains anderer Ziele aus.** Die ACL von `*.kunde.example` trifft auch
+`app.kunde.example`, und `http-request` läuft vor jeder Weiche: ohne Ausnahme antwortete eine Zeile der Wildcard
+auch für das andere Ziel, im schlimmsten Fall für die Oberfläche. Vor der Anfangsmarke steht deshalb
+`acl strix_others_<id>` mit diesen Domains, und jede Alternative beginnt mit `host_<id> !strix_others_<id>`.
+`syncCustomFrontends` rechnet sie mit jedem Anlegen, Ändern und Entfernen eines Ziels neu, auch in einer Datei von
+vorher. Der Name ist eine feste Kennung.
+
 **Warum hinter der Sperre:** `http-request allow` beendet die Regeln eines Frontends. Davor stünde das Ziel
 damit offen, danach hebt es nichts mehr auf. Umgehen ließe sich eine Sperre dann nur noch über den Host, denn
 die Weichen kommen erst danach: wer ihn im Frontend ändert, landet hinter der Sperre eines anderen Ziels.
@@ -2602,13 +2613,21 @@ nur `mode` (`builtInDesign`). Eine Zeile ohne `mode` (von vor der Wahl) ist
 `-apple-system`, `Segoe UI`, Roboto, Helvetica, Arial). Eine Webschrift kann sie
 nicht laden, und für eine eingebettete fehlt der Platz; die frühere Serif fiel
 deshalb fast überall auf Times zurück. **Hell und dunkel** folgt
-`prefers-color-scheme`, aber nur ohne eigene Farben: wer Hintergrund, Text oder
-Akzent setzt, hat eine Fassung gewählt. In der dunklen Fassung (und auf einem
-eigenen dunklen Hintergrund) färbt CSS den Schriftzug des Logos hell. Die
+`prefers-color-scheme`, auch mit eigenen Farben: die dunkle Fassung rechnet `darkTokens` aus
+ihnen (derselbe Farbton, dunkler Grund, heller Akzent mit dunkler Schrift darauf). Nur ein dunkler
+eigener Hintergrund ist schon die eine Fassung, die gilt. Bis 1.1.5 schaltete jede eigene Farbe den
+dunklen Modus ab, auch der Akzent aus der Darstellung. In der dunklen Fassung (und auf einem
+eigenen dunklen Hintergrund) färbt CSS den Schriftzug des Logos hell. Ein eigenes Logo steht dort auf
+einer weißen Fläche, außer es gibt eine helle Fassung (`logo.dark`): schwarze Schrift wäre sonst weg. Die
 Vorschau zeigt beide Fassungen über `color-scheme` am `iframe`, unabhängig vom
 Rechner, an dem jemand Strix bedient. Ändert sich die Vorlage, ändern sich die
 Prüfsummen aller Seiten. Strix zieht eine solche Änderung selbst nach, siehe „Nachziehen ohne
 Rückfrage“.
+
+**Bewegung** kommt aus CSS und nur, wenn der Besucher sie nicht abgestellt hat: der Inhalt kommt nacheinander
+herein, Knöpfe heben sich an. Nach dem Abschicken dreht sich im Knopf ein Kreis, das setzt das kleine Skript der
+Seite. Die Seiten von Strix selbst (Portal, Anmeldung) zeigen dazu ein Zeichen, das sich zeichnet
+(`staticSymbol`). Alles muss in die 15.000 Bytes passen, je mehr davon, desto weniger bleibt für ein Logo.
 
 **Die Darstellung** (`lib/haproxy/page-brand.ts`, `page-theme.ts`): Logo, Name
 und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
@@ -2628,7 +2647,7 @@ und Akzentfarbe unter „System → Darstellung“ gelten auch hier.
   dieser Farbe. Die Farbe ist die, die auch die Oberfläche zeigt
   (`readableAccent`, weiße Schrift mindestens 4,5:1). Eine helle Fassung des
   Logos steht nur auf einer Seite, die hell und dunkel dem System folgt
-  (also ohne Akzentfarbe): beide Bilder stehen in der Seite, CSS zeigt eines.
+  (`followsSystem`): beide Bilder stehen in der Seite, CSS zeigt eines.
 - **Die Größe.** Ein Logo der Darstellung darf 256 KB haben, eine Seite
   15.000 Bytes. `brandLogoFit` misst an den fertigen Seiten, die HAProxy
   bekäme (bei eigener HTML-Datei nur die Passwortabfrage): erst helles und
@@ -3106,7 +3125,8 @@ Herkunft, Land und Pfad keine Zähler; das steht ausschließlich in den Zeilen, 
   Grundkonfiguration), also ins Log von Docker. Der Mitschnitt folgt diesem Log
   und schreibt es nach `/var/log/haproxy/haproxy.log`; ab 256 MB wird die Datei
   beiseitegelegt (`.1`, eine Vorgängerin bleibt). Nach einem Neustart von Strix
-  geht es beim Zeitstempel der letzten Zeile weiter.
+  geht es beim Zeitstempel der letzten Zeile weiter. Verglichen wird nur bis zur ersten neuen Zeile
+  (`repeatFilter`): stellt jemand die Uhr zurück, tragen neue Zeilen eine frühere Zeit als die letzte.
 - **Gerechnet wird mit `awk` und nicht im Node-Prozess**, und zwar mit mawk, wo es das
   gibt (`awkCommand`): an langen Logs etwa doppelt so schnell wie gawk. Die Programme
   bleiben ohne Erweiterungen von gawk, und Bytes stehen als `%.0f`, weil `%d` in mawk bei
@@ -3385,6 +3405,9 @@ Hindernis.
   einem Port: in der Liste kann `verify` stehen, und Strix liest sie nicht.
 - PROXY-Protokoll: `send-proxy` und `send-proxy-v2` an der server-Zeile. `accept-proxy` und `expect-proxy` stehen als
   Hinweis in der Liste, die Adressen des Load Balancers trägt man in den Einstellungen ein.
+- Aus `defaults` nur, ob dort etwas steht, das ein Ziel ändert (`inheritedProblems`): Regeln (`http-request`,
+  `tcp-request`), `default-server` mit HTTPS, PROXY-Protokoll und Ähnlichem, bei mehreren Zielen auch die Prüfung und
+  ein anderes `balance` als `roundrobin`. Das ist ein Grund an jedem Eintrag, der davon erbt, denn übernommen wird es nicht.
 - Der Modus kommt aus dem Abschnitt, sonst aus `defaults` (auch benannten mit
   `from`), sonst gilt HAProxys Vorgabe `tcp`. Ein Backend ohne `mode http`
   hinter einem HTTP-Frontend ist deshalb ein Grund und keine Annahme.
@@ -3415,8 +3438,9 @@ nach etwas anderem als dem Namen, IPv6-Ziele (`BACKEND_TARGET` in
 `config.ts` kennt sie nicht), Parameter auf der server-Zeile außer `check`,
 `weight`, `cookie`, `backup` und den HTTPS-Wörtern (`inter`, `track`, …;
 was von `ssl` übernommen wird, steht unter „Ziele, die HTTPS sprechen"), TCP-Ports an
-einer festen Adresse (Strix bände an alle, der Port stünde weiter offen), Backends
-ohne Weiche. Ein `\` am Zeilenende ist keine Fortsetzung: HAProxy kennt keine
+einer festen Adresse (Strix bände an alle, der Port stünde weiter offen), HTTP-Frontends, die nur an
+internen Adressen, Sockets oder einer Schnittstelle (`interface`) lauschen (die Domain stünde danach jedem offen, eine
+öffentliche Adresse ist kein Hindernis), Backends ohne Weiche. Ein `\` am Zeilenende ist keine Fortsetzung: HAProxy kennt keine
 (geprüft gegen 3.4) und lädt so eine Datei nicht, also wird nichts verbunden.
 
 **Die Vorschau rechnet der Server**, obwohl der Parser rein ist. Die Konflikte

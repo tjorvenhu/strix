@@ -4,9 +4,12 @@ import {
   SyncDataError,
   canonical,
   dataFingerprint,
+  dataOnWire,
+  lookFingerprint,
   parseSyncData,
   type SyncData,
 } from '@/lib/sync/data';
+import { defaultPageDesign } from '@/lib/haproxy/page-design';
 import { changesSyncedData } from '@/lib/sync/kick';
 import { AUDIT_ACTIONS } from '@/lib/audit-log/labels';
 import { sampleSyncData } from '../helpers/sync-data';
@@ -78,6 +81,38 @@ describe('was als Datenteil angenommen wird', () => {
     const parsed = parseSyncData(JSON.parse(JSON.stringify(data)));
     expect(parsed).toEqual(data);
     expect(dataFingerprint(parsed)).toBe(dataFingerprint(data));
+  });
+
+  it('das Zeichen einer Sperre, und auch einen Hauptknoten, der keines kennt', () => {
+    const data = parse((given) => (given.accounts.users[1].blockMark = 'a1b2c3'))();
+    expect(data.accounts.users.map((user) => user.blockMark)).toEqual([undefined, 'a1b2c3']);
+    expect(dataFingerprint(data)).not.toBe(dataFingerprint(sampleSyncData()));
+    expect(parse((given) => (given.accounts.users[1].blockMark = 7))).toThrow(SyncDataError);
+  });
+
+  it('den Schalter eines Hauptknotens, der nur an und aus kennt, mit demselben Fingerabdruck', () => {
+    for (const [features, old] of [[['patterns', 'behaviour', 'lists', 'bot'], true], [[], false]] as const) {
+      const data = sampleSyncData();
+      data.settings.experimental = [...features];
+      const sent = JSON.parse(JSON.stringify(dataOnWire(data)));
+      expect(sent.settings.experimental).toBe(old);
+      expect(parseSyncData(sent).settings.experimental).toEqual(features);
+      expect(dataFingerprint(parseSyncData(sent))).toBe(dataFingerprint(data));
+    }
+    const some = sampleSyncData();
+    some.settings.experimental = ['lists'];
+    expect(parseSyncData(JSON.parse(JSON.stringify(dataOnWire(some)))).settings.experimental).toEqual(['lists']);
+  });
+
+  it('das Aussehen neben dem Fingerabdruck der Daten: ein älterer Knoten rechnet ihn ohne', () => {
+    const data = sampleSyncData();
+    const look = { pages: defaultPageDesign(), portal: { ...defaultPageDesign(), footer: 'x' }, branding: { name: 'Beispiel', pill: { enabled: false, text: '' }, accent: null }, images: {} };
+    const withLook: SyncData = { ...data, look };
+    expect(dataFingerprint(withLook)).toBe(dataFingerprint(data));
+    const parsed = parseSyncData(JSON.parse(JSON.stringify(withLook)));
+    expect(parsed.look).toEqual(look);
+    expect(lookFingerprint(parsed.look!)).toBe(lookFingerprint(look));
+    expect(parse((raw) => (raw.look = { ...look, images: { logo: { data: 'a2VpbiBCaWxk' } } }))()).toMatchObject({ lookProblem: expect.stringContaining('Darstellung') });
   });
 
   it('nichts, was die Typen nicht nennen', () => {
@@ -165,6 +200,8 @@ describe('der Anstoß nach einer Handlung', () => {
       'dns_zone_deleted',
       'service_token_created',
       'service_token_revoked',
+      'branding_updated',
+      'portal_updated',
     ]) {
       expect(changesSyncedData(action), action).toBe(true);
     }

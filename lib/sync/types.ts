@@ -58,6 +58,8 @@ export interface NodeReport {
     at: string;
     /** Fingerabdruck des übernommenen Datenteils (`lib/sync/data.ts`). `null`: noch keiner übernommen. */
     data: string | null;
+    /** Fingerabdruck des übernommenen Aussehens. Fehlt bei einem Knoten, der es noch nicht kennt. */
+    look?: string | null;
   } | null;
   /**
    * Ob die Dateien noch so liegen wie nach dem letzten Abgleich. `false`:

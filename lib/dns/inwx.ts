@@ -24,7 +24,7 @@ import { msg } from '../i18n';
 import { callProvider, credentialsRejected, readFields, refused, tooMany } from './http';
 import type { DnsProvider, ProviderZone, RecordWrite } from './provider';
 import type { DnsRecord } from './records';
-import { parseTxt, rrsetFqdn } from './rrsets';
+import { HOST_TYPES, plainRecord, rrsetFqdn } from './rrsets';
 import { normalizeDomain, zoneCovers } from './zones';
 
 const LABEL = 'INWX';
@@ -34,8 +34,6 @@ const MIN_TTL = 300;
 const DEFAULT_TTL = 3600;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 100;
-
-const HOST_TYPES = ['CNAME', 'MX', 'NS'];
 
 /** Die Codes von INWX sind die von EPP. */
 const CODE = { ok: 1000, authentication: 2200, authorization: 2201, exists: 2302, missing: 2303 };
@@ -152,19 +150,8 @@ interface RawRecord {
   prio?: number;
 }
 
-function toRecord(raw: RawRecord, zoneName: string): DnsRecord {
-  return {
-    id: String(raw.id),
-    type: raw.type,
-    name: zoneCovers(zoneName, raw.name) ? normalizeDomain(raw.name) : rrsetFqdn(raw.name, zoneName),
-    content: raw.type === 'TXT' ? parseTxt(raw.content) : HOST_TYPES.includes(raw.type) ? normalizeDomain(raw.content) : raw.content,
-    ttl: raw.ttl ?? null,
-    proxied: false,
-    priority: raw.type === 'MX' ? (raw.prio ?? null) : null,
-    comment: null,
-    locked: raw.type === 'SOA',
-  };
-}
+const toRecord = (raw: RawRecord, zoneName: string): DnsRecord =>
+  plainRecord(raw, zoneCovers(zoneName, raw.name) ? normalizeDomain(raw.name) : rrsetFqdn(raw.name, zoneName));
 
 const values = (input: RecordWrite) => ({
   type: input.type,
@@ -176,6 +163,7 @@ const values = (input: RecordWrite) => ({
 
 export const inwx: DnsProvider = {
   id: 'inwx',
+  listsAll: true,
 
   async listZones(token): Promise<ProviderZone[]> {
     const zones: ProviderZone[] = [];

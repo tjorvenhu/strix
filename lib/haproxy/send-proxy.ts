@@ -8,7 +8,7 @@
 
 export type SendProxy = 'v1' | 'v2';
 
-export const SEND_PROXY_WORDS: Record<SendProxy, string> = { v1: 'send-proxy', v2: 'send-proxy-v2' };
+const SEND_PROXY_WORDS: Record<SendProxy, string> = { v1: 'send-proxy', v2: 'send-proxy-v2' };
 
 /** Der Healthcheck schickt sie von selbst mit, solange er denselben Port prüft. */
 export const sendProxyParam = (version: SendProxy | null | undefined): string => (version ? ` ${SEND_PROXY_WORDS[version]}` : '');

@@ -205,8 +205,6 @@ export function mailSmall(html: string): string {
 export interface MailFact {
   label: string
   value: string
-  /** Macht den Wert zum Link. */
-  href?: string
   /** Festbreitenschrift, für Passwörter und Schlüssel. */
   mono?: boolean
   /** `strike`: überholte Angabe (abgesagter Termin). `accent`: die Angabe, auf die es ankommt. */
@@ -226,11 +224,7 @@ export function mailFacts(
   if (rows.length === 0) return ""
 
   const rule = (i: number) => (i > 0 || options.title ? `border-top:1px solid ${light.border};` : "")
-  const valueHtml = (f: MailFact) => {
-    const text = escapeMultiline(f.value || "–")
-    if (!f.href || !isActionUrl(f.href)) return text
-    return `<a href="${escapeHtml(f.href)}" class="v-text" style="color:${light.text};text-decoration:underline">${text}</a>`
-  }
+  const valueHtml = (f: MailFact) => escapeMultiline(f.value || "–")
   const valueStyle = (f: MailFact) => {
     const color = f.tone === "strike" || f.tone === "muted" ? light.muted : f.tone === "accent" ? light.accent : light.text
     const cls = f.tone === "strike" || f.tone === "muted" ? "v-muted" : f.tone === "accent" ? "v-accent" : "v-text"
@@ -337,22 +331,16 @@ function mailButtons(actions: MailAction[], margin = "8px 0 24px"): string {
 interface MailFrame {
   /** Betreff, steht im `<title>`. */
   subject: string
-  /** Vorschauzeile im Posteingang; ohne sie der Anfang des Inhalts. */
-  preheader?: string
   /** Stichwort über der Überschrift, etwa „Support". */
   eyebrow?: string
   /** Überschrift, eine je Mail. */
   heading: string
-  /** Anrede, etwa „Hallo Erika Mustermann,". */
-  greeting?: string
   /** Inhalt aus den Bausteinen dieser Datei oder bereits maskiertes HTML. */
   body: string
   /** Hauptaktion als Knopf nach dem Inhalt. */
   action?: MailAction
   /** Kleingedrucktes nach der Hauptaktion, bereits maskiertes HTML. */
   afterAction?: string
-  /** Nennt die Adresse der Hauptaktion am Ende der Karte zum Kopieren. Standard: ja. */
-  actionLink?: boolean
   /**
    * Zeile über dem Absender in der Fußzeile, bereits maskiertes HTML. Für das,
    * was je Mail verschieden ist: wo sich diese Art Mail abstellen lässt.
@@ -462,7 +450,8 @@ export function renderMailHtml(frame: MailFrame, sender: MailSender): string {
   const locale = sender.locale ?? "de"
   const action = frame.action && isActionUrl(frame.action.url) ? frame.action : undefined
   const body = styleBareTags(frame.body)
-  const preheader = frame.preheader ?? htmlToText(frame.body).replace(/\s+/g, " ").slice(0, 140)
+  // Die Vorschauzeile im Posteingang.
+  const preheader = htmlToText(frame.body).replace(/\s+/g, " ").slice(0, 140)
 
   const content: string[] = []
   if (frame.eyebrow) {
@@ -473,12 +462,11 @@ export function renderMailHtml(frame: MailFrame, sender: MailSender): string {
   content.push(
     `<h1 class="v-text v-h1" style="margin:0 0 20px;${type(30, 34)};${WRAP};font-weight:600;letter-spacing:-0.9px;color:${light.text}">${escapeHtml(frame.heading)}</h1>`
   )
-  if (frame.greeting) content.push(mailText(escapeHtml(frame.greeting)))
   // Der Rahmen um den Inhalt gibt auch schlichtem Text ohne Absatz die Schrift.
   content.push(`<div class="v-muted" style="${TEXT}">${body}</div>`)
   if (action) content.push(mailButtons([action], "8px 0 32px"))
   if (frame.afterAction) content.push(styleBareTags(frame.afterAction))
-  if (action && isHttpUrl(action.url) && frame.actionLink !== false) {
+  if (action && isHttpUrl(action.url)) {
     content.push(
       `<p class="v-muted" style="margin:32px 0 0;${type(13, 20)};color:${light.muted}">${escapeHtml(translate(locale, "Oder diesen Link im Browser öffnen:"))}<br><a href="${escapeHtml(action.url)}" target="_blank" rel="noopener" class="v-muted" style="color:${light.muted};text-decoration:underline;word-break:break-all">${escapeHtml(action.url)}</a></p>`
     )

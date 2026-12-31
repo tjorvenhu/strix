@@ -6,7 +6,7 @@ export interface CountryDraft {
   codes: string[];
 }
 
-export const NO_COUNTRY_DRAFT: CountryDraft = { mode: 'all', codes: [] };
+const NO_COUNTRY_DRAFT: CountryDraft = { mode: 'all', codes: [] };
 
 export function countryDraft(rule: CountryRule | null | undefined): CountryDraft {
   if (rule?.allowedCountries.length) return { mode: 'allow', codes: [...rule.allowedCountries] };

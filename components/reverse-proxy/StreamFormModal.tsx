@@ -30,7 +30,7 @@ import {
 import type { SendProxy } from '@/lib/haproxy/send-proxy';
 import { hasSubjects, type Subjects } from '@/lib/haproxy/subjects';
 import { useT } from '@/lib/i18n/react';
-import { firstSelectable, type ProxyRow } from './types';
+import { firstSelectable, selectableScopes, type ProxyRow } from './types';
 import GroupPick from './GroupPick';
 import PortalAddresses from './PortalAddresses';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
@@ -174,6 +174,8 @@ export default function StreamFormModal({
   const [saving, setSaving] = useState(false);
   /** Nur die Prüfung vor dem Absenden. Was die Route antwortet, ist eine Meldung. */
   const [formError, setFormError] = useState('');
+  /** Zu welcher Eingabe `formError` gehört. Ändert sie sich, gilt die Meldung nicht mehr. */
+  const [formErrorFor, setFormErrorFor] = useState('');
   /** Der Schritt des Dialogs. Beginnt beim Port, beim Bearbeiten auch. */
   const [tab, setTab] = useState<StreamTab>('port');
   /** Es gibt genau einen HAProxy. Die Kennung geht weiter im Rumpf mit, weil
@@ -204,14 +206,7 @@ export default function StreamFormModal({
   );
   const [portal, setPortal] = useState<Subjects | null>(source?.portal ?? null);
 
-  /** Die Gruppe der Oberfläche steht nicht zur Wahl, außer der Eintrag liegt
-   *  schon darin (`refuseSurfaceScopeEntry`, dieselbe Regel wie die Route). */
-  const surfaceScope = proxies.find((p) => p.$id === serverId)?.surface?.scope?.toUpperCase() ?? null;
-  const scopeOptions = (proxies.find((p) => p.$id === serverId)?.scopes ?? []).filter(
-    (s) =>
-      s.complete &&
-      (surfaceScope === null || s.name.toUpperCase() !== surfaceScope || edit?.stream.scope?.toUpperCase() === surfaceScope)
-  );
+  const scopeOptions = selectableScopes(proxies, serverId, edit?.stream.scope);
   const [scope, setScope] = useState<HaproxyScope>(
     edit?.stream.scope ?? firstSelectable(scopeOptions, [source?.scope, defaultScope])
   );
@@ -256,6 +251,8 @@ export default function StreamFormModal({
       : editingId
         ? validateStreamInput(input)
         : validateNewStream(input);
+  const inputKey = JSON.stringify(input);
+  const refused = formErrorFor === inputKey ? formError : '';
   /** Ein leeres Formular ist nicht falsch ausgefüllt, sondern noch gar nicht:
    *  die Meldung zu `inputError` steht erst da, wenn etwas eingetragen ist. */
   const started = port !== '' || Boolean(input.domains?.length) || input.servers.length > 0 || input.allowedSources.length > 0;
@@ -324,6 +321,7 @@ export default function StreamFormModal({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (inputError) {
+      setFormErrorFor(inputKey);
       setFormError(t(inputError));
       return;
     }
@@ -814,10 +812,10 @@ export default function StreamFormModal({
           {/* Der Grund, aus dem der Knopf unten gesperrt ist, als Zeile über dem
               Fuß wie in `ServiceFormModal`. Nach einem Absenden, das die
               Prüfung beanstandet hat, deren Meldung. */}
-          {!readOnly && (formError || (inputError && started)) && (
+          {!readOnly && (refused || (inputError && started)) && (
             <div className="form-wizard-hint">
-              {formError ? (
-                <FormHint tone="danger"><ErrorNote text={formError} /></FormHint>
+              {refused ? (
+                <FormHint tone="danger"><ErrorNote text={refused} /></FormHint>
               ) : (
                 <FormHint>{inputError ? t(inputError) : ''}</FormHint>
               )}

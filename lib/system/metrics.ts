@@ -243,7 +243,7 @@ export function renderMetrics({ overview, health, certificates, backup, forwardi
     },
     {
       name: 'strix_runs_failed',
-      help: 'Failed runs that nobody acknowledged and that no later run for the same entry replaced.',
+      help: 'Failed runs that no later run for the same entry replaced.',
       type: 'gauge',
       samples: single(overview.runs.failed),
     },

@@ -33,6 +33,8 @@ export const mcp: Dictionary = {
     'The Strix address cannot be changed through the API. Moving it is done in the web interface under General.',
   'Das SMTP-Passwort lässt sich über die API nicht setzen. Es steht in der Oberfläche unter Benachrichtigungen.':
     'The SMTP password cannot be set through the API. It is set in the web interface under Notifications.',
+  'Die Domain für die Rückkehr vom Anbieter lässt sich über die API nicht ändern. Sie steht in der Oberfläche unter Benutzer, Anbieter.':
+    'The domain for the return from the provider cannot be changed through the API. It is in the interface under Users, Providers.',
   'Der SMTP-Server lässt sich über die API nicht ändern ({field}). Er steht in der Oberfläche unter Benachrichtigungen.':
     'The SMTP server cannot be changed through the API ({field}). It is in the web interface under Notifications.',
   'Ein Schlüssel für External Account Binding lässt sich über die API nicht setzen. Er steht in der Oberfläche unter Zertifikate, Ausstellung.':

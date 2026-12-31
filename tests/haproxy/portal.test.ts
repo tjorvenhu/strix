@@ -22,7 +22,8 @@ import {
   renderPortalMap,
 } from '@/lib/haproxy/portal';
 import { refuseSurfaceLockout } from '@/lib/haproxy/protected';
-import { addStream, isOpenToAll, parseStreams, readStreamInput, removeStream, replaceStream, toStreamInput, type CreateStreamInput } from '@/lib/haproxy/streams';
+import { addStream, isOpenToAll, parseStreams, readStreamInput, removeStream, replaceStream, type CreateStreamInput } from '@/lib/haproxy/streams';
+import { toStreamInput } from '../helpers/stream-input';
 import { syncAccess, usesAccess } from '@/lib/haproxy/user-lock';
 
 /**

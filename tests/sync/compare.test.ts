@@ -141,6 +141,16 @@ describe('trägt der Folgeknoten den Stand', () => {
     expect(tookState(report({ intact: false }), MARKS)).toBe(true);
   });
 
+  it('beim Aussehen nur, wo beide Knoten es kennen', () => {
+    const LOOK = 'a'.repeat(64);
+    const marks = { ...MARKS, lookFingerprint: LOOK };
+    // Ein älterer Folgeknoten nennt es nicht. Er bekäme sonst bei jeder Prüfung ein Paket.
+    expect(carriesState(report(), marks)).toBe(true);
+    expect(carriesState(report({ applied: { ...APPLIED, look: null } }), marks)).toBe(false);
+    expect(carriesState(report({ applied: { ...APPLIED, look: LOOK } }), marks)).toBe(true);
+    expect(carriesState(report({ applied: { ...APPLIED, look: null } }), MARKS)).toBe(true);
+  });
+
   it('ein Teil, den das Paket nicht trägt, zählt nicht', () => {
     // Ein Paket nur mit Dateien.
     expect(carriesState(report({ applied: { ...APPLIED, data: null }, dataIntact: false }), { ...MARKS, dataFingerprint: null })).toBe(true);

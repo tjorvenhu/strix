@@ -14,6 +14,7 @@
  */
 
 import { COLLECTIONS, deleteDocument, getDocument, getSingleton, updateDocument, createDocument } from '../db';
+import { assertDataWritable } from '../sync/role';
 import {
   defaultBranding,
   imageMeta,
@@ -61,7 +62,13 @@ export type ImageChange = BrandingImage | null | undefined;
  * `readBrandingImage`). Die Bilder zuerst: zeigt `main` auf ein Bild, gibt es
  * die Zeile dazu schon.
  */
-export async function saveBranding(
+export async function saveBranding(...change: Parameters<typeof writeBranding>): Promise<Branding> {
+  await assertDataWritable('look');
+  return writeBranding(...change);
+}
+
+/** Ohne die Sperre für Folgeknoten, für den Abgleich selbst (`lib/sync/look-store.ts`). */
+export async function writeBranding(
   next: Pick<Branding, 'name' | 'pill' | 'accent'>,
   images: Partial<Record<BrandingImageSlot, ImageChange>>
 ): Promise<Branding> {

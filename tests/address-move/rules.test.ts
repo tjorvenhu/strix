@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkGate, movePlan, moveOutcome, newMoveStages, offerRecord } from '@/lib/address-move/rules';
+import { checkGate, movePlan, moveOutcome, newMoveStages, offerRecord, refuseOwner } from '@/lib/address-move/rules';
 
 /**
  * Die Regeln des Umzugs auf eine neue Adresse: Reihenfolge der Schritte, wann
@@ -14,6 +14,20 @@ describe('movePlan', () => {
 
   it('kennt ohne alte Adresse nichts zum Entfernen', () => {
     expect(movePlan(false)).toEqual(['certificate', 'service', 'publicUrl']);
+  });
+});
+
+describe('refuseOwner', () => {
+  const owner = (target: string, portalPage = false) =>
+    ({ id: 'ziel', portalPage, servers: [{ target }] }) as unknown as Parameters<typeof refuseOwner>[0];
+
+  it('nimmt die Domain eines Ziels, das schon zur Oberfläche führt, und keine andere', () => {
+    expect(refuseOwner(owner('127.0.0.1:7080'), 'strix.example.org', 7080)).toBeNull();
+    expect(refuseOwner(owner('10.0.0.5:7080'), 'app.example.org', 7080)?.params).toEqual({ domain: 'app.example.org', id: 'ziel' });
+  });
+
+  it('lehnt die Domain des Captive Portals ab: dahinter liegt Strix, aber nicht die Oberfläche', () => {
+    expect(refuseOwner(owner('127.0.0.1:7080', true), 'vpn.example.org', 7080)?.text).toContain('Captive Portal');
   });
 });
 

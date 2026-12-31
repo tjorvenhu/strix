@@ -7,6 +7,7 @@
 import { BRANDING_IMAGE_MAX_BYTES } from '../branding/branding';
 import { COLLECTIONS, getSingleton, updateDocument } from '../db';
 import { defaultPageDesign, parsePageDesign, type PageDesign } from '../haproxy/page-design';
+import { assertDataWritable } from '../sync/role';
 
 const PORTAL_DESIGN_ID = 'portal';
 
@@ -18,6 +19,12 @@ export async function loadPortalDesign(): Promise<PageDesign> {
 }
 
 export async function savePortalDesign(design: PageDesign): Promise<void> {
+  await assertDataWritable('look');
+  await writePortalDesign(design);
+}
+
+/** Ohne die Sperre für Folgeknoten, für den Abgleich selbst (`lib/sync/look-store.ts`). */
+export async function writePortalDesign(design: PageDesign): Promise<void> {
   await getSingleton<PageDesign>(COLLECTIONS.PAGE_DESIGN, PORTAL_DESIGN_ID, defaultPageDesign());
   await updateDocument<PageDesign>(COLLECTIONS.PAGE_DESIGN, PORTAL_DESIGN_ID, design);
 }

@@ -56,6 +56,7 @@ import {
   type CreateServiceInput,
   type HaproxyService,
   type BackendServerState,
+  locksReaching,
   isValidDomain,
   isWildcardDomain,
   usesLockPages,
@@ -102,11 +103,12 @@ import {
   errorPageDigestCommand,
   errorPageWriteCommand,
   errorPageRestoreCommand,
-  followableErrorPages,
   errorPageStatuses,
   type ErrorPageEntry,
 } from './error-pages';
 import { rememberWrittenPages, writtenPageDigests } from './page-files';
+import { followableErrorPages } from './error-page-owner';
+import { forgetRejections } from './rejections-cache';
 import { applyBaseConfigDrifts, detectIpv6, diffBaseConfig, type BaseConfigDiff } from './base-config-diff';
 import type { BaseConfigOptions } from './base-config';
 import { readBaseSettings, writeBaseSettings, type BaseSetting, type BaseSettingsInput } from './base-settings';
@@ -324,6 +326,9 @@ const locks = g.__strix_haproxy_locks;
 // Ein Zustand aus einem älteren Stand des Moduls (Hot Reload) kennt die Zählung nicht.
 locks.queued ??= new Map();
 
+/** Ob gerade ein Vorgang am Proxy läuft oder ansteht. */
+export const proxyBusy = (): boolean => locks.queued.size > 0;
+
 /**
  * Den Vorgang hinter alle anderen am selben Proxy stellen.
  *
@@ -416,6 +421,7 @@ async function lockChain<T>(
       derived.prepared = false;
     }
   } finally {
+    forgetRejections();
     const left = (locks.queued.get(serverId) ?? 1) - 1;
     if (left > 0) locks.queued.set(serverId, left);
     else locks.queued.delete(serverId);
@@ -784,6 +790,9 @@ async function runningContainer(): Promise<string | null> {
 
 export async function probeProxy(server: Server): Promise<ProxyProbe> {
   const ssh = await getSSHConfig(server);
+  // Neben den Kommandos her: sie hängen nicht davon ab. Eine Datenbank, die gerade nicht antwortet, ist kein Grund,
+  // HAProxy als unlesbar zu melden.
+  const domains = delegatedDomains().catch((): string[] => []);
   const container = await runningContainer();
   const known = container !== null && knownVersion?.container === container ? knownVersion.line : null;
   const commands = known === null ? PROBE : ['true', ...PROBE.slice(1)];
@@ -793,8 +802,7 @@ export async function probeProxy(server: Server): Promise<ProxyProbe> {
   // Nur eine lesbare Antwort: „unbekannt“ wird nicht gemerkt.
   if (container !== null && known === null && parseHaproxyVersion(asked)) knownVersion = { container, line: asked };
 
-  // Eine Datenbank, die gerade nicht antwortet, ist kein Grund, HAProxy als unlesbar zu melden.
-  const delegated = await delegatedDomains().catch(() => []);
+  const delegated = await domains;
   const configReadable = digest.length > 0;
   const socket = configReadable ? parseStatsSocket(raw) : null;
 
@@ -1028,7 +1036,7 @@ async function shieldContext(): Promise<ShieldContext> {
   return {
     newKey: randomBytes(32).toString('base64'),
     freeHost: surfaceHost(settings.publicUrl),
-    paused: !settings.experimental,
+    features: settings.experimental,
   };
 }
 
@@ -1191,11 +1199,15 @@ async function noteWildcardLocks(before: string, after: string, steps: StepLog, 
     const known = was.get(renamed?.to === service.id ? renamed.from : service.id) ?? [];
     for (const id of service.lockedBy) {
       if (known.includes(renamed?.to === id ? renamed.from : id)) continue;
-      const wildcard = now.find((other) => other.id === id)!.lockedDomains.filter(isWildcardDomain).join(', ');
+      const locked = locksReaching(now.find((other) => other.id === id)!, service);
       await steps.push({
         label: msgid('Sperre einer Wildcard gilt auch hier'),
         ok: true,
-        detail: `Die Sperre von ${wildcard} hält auch Besucher von ${service.domains.join(', ')} auf. Soll das Ziel ohne sie erreichbar sein, sperren Sie statt der Wildcard einzelne Domains.`,
+        detail:
+          `Die Sperre von ${locked.join(', ')} hält auch Besucher von ${service.domains.join(', ')} auf. ` +
+          (locked.some(isWildcardDomain)
+            ? 'Soll das Ziel ohne sie erreichbar sein, sperren Sie statt der Wildcard einzelne Domains.'
+            : `Soll das Ziel ohne sie erreichbar sein, nehmen Sie die Domain am Ziel „${id}“ aus der Sperre.`),
       });
     }
   }
@@ -1208,7 +1220,7 @@ async function noteWildcardLocks(before: string, after: string, steps: StepLog, 
  * unbekanntes Schlüsselwort und erst im Vorgang. Hier steht der Grund, und er
  * kommt ins Formular zurück. Ist die Version unbekannt, entscheidet die Prüfung.
  */
-function assertLockSupported(server: Server, probe: ProxyProbe, input: CreateServiceInput): void {
+function assertLockSupported(probe: ProxyProbe, input: CreateServiceInput): void {
   // `INHERIT_LOCK` verlangt nichts: steht dort schon eine Passwortsperre, läuft
   // sie auf dieser Maschine bereits, und sonst bleibt es bei den Adressen.
   const users = Boolean(input.userLock) && input.userLock !== INHERIT_USERS;
@@ -1481,6 +1493,29 @@ async function installAndReload(
   await versions('after');
   await pruneBackups(ssh, steps);
   return true;
+}
+
+/** Prüfen, einsetzen, neu laden. `false`: es gilt, was vorher galt, und der Grund steht in den Schritten. */
+async function checkAndInstall(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  nextConfig: string,
+  expectedDigest: string | null,
+  steps: StepLog
+): Promise<boolean> {
+  await steps.phase('checking');
+  const staged = await stageAndCheck(ssh, nextConfig);
+  if (!staged.ok) {
+    await steps.push({
+      label: msgid('Neue Konfiguration prüfen'),
+      ok: false,
+      detail: `${staged.detail}. Es wurde nichts eingesetzt, die bestehende Konfiguration ist unverändert.`,
+    });
+    return false;
+  }
+  await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
+
+  await steps.phase('installing');
+  return installAndReload(ssh, expectedDigest, steps);
 }
 
 /**
@@ -1833,17 +1868,9 @@ export async function createService(
     await steps.phase('preflight');
 
     const ssh = await getSSHConfig(server);
-    const probe = await probeProxy(server);
-
-    if (!probe.configReadable) {
-      throw new ApiError(
-        msg('{file} ist nicht lesbar. Ob die Ersteinrichtung durchgelaufen ist, steht in der Übersicht.', {
-          file: HAPROXY_CFG,
-        })
-      );
-    }
+    const probe = await readableProbe(server);
     await assertIssuable(ssh, probe, input.domains, challenge);
-    assertLockSupported(server, probe, input);
+    assertLockSupported(probe, input);
     await assertUsersExist(input);
     assertTlsSupported(probe, input);
     await assertCasPresent(ssh, input);
@@ -1864,20 +1891,7 @@ export async function createService(
     }
 
     /* ── Konfiguration ── */
-    await steps.phase('checking');
-    const staged = await stageAndCheck(ssh, nextConfig);
-    if (!staged.ok) {
-      await steps.push({
-        label: msgid('Neue Konfiguration prüfen'),
-        ok: false,
-        detail: `${staged.detail}. Es wurde nichts eingesetzt, die bestehende Konfiguration ist unverändert.`,
-      });
-      return { steps: steps.steps };
-    }
-    await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
-
-    await steps.phase('installing');
-    if (await installAndReload(ssh, probe.digest, steps)) await noteWildcardLocks(probe.raw, nextConfig, steps);
+    if (await checkAndInstall(ssh, nextConfig, probe.digest, steps)) await noteWildcardLocks(probe.raw, nextConfig, steps);
     return { steps: steps.steps };
     // Erst am Ende und nicht nach dem Lesen: eine Vorabprüfung nimmt den Lock
     // nicht, und solange das Zertifikat ausgestellt wird, steht die ID noch
@@ -1924,11 +1938,7 @@ export async function deleteService(
     await steps.phase('preflight');
 
     const ssh = await getSSHConfig(server);
-    const probe = await probeProxy(server);
-
-    if (!probe.configReadable) {
-      throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }));
-    }
+    const probe = await readableProbe(server);
 
     const service = probe.services.find((s) => s.id === id);
     if (!service) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id, file: HAPROXY_CFG }), 404);
@@ -2088,11 +2098,7 @@ export async function updateService(
     await steps.phase('preflight');
 
     const ssh = await getSSHConfig(server);
-    const probe = await probeProxy(server);
-
-    if (!probe.configReadable) {
-      throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }));
-    }
+    const probe = await readableProbe(server);
 
     const current = probe.services.find((s) => s.id === oldId);
     if (!current) throw new ApiError(msg('Der Dienst "{id}" steht nicht in {file}.', { id: oldId, file: HAPROXY_CFG }), 404);
@@ -2105,7 +2111,7 @@ export async function updateService(
       refuseSurfaceUpdate(surface, oldId, input.domains, input.paused) ?? refuseSurfaceOptions(surface, oldId, input)
     );
 
-    assertLockSupported(server, probe, input);
+    assertLockSupported(probe, input);
     await assertUsersExist(input);
     assertTlsSupported(probe, input);
     await assertCasPresent(ssh, input);
@@ -2148,20 +2154,7 @@ export async function updateService(
       });
     }
 
-    await steps.phase('checking');
-    const staged = await stageAndCheck(ssh, nextConfig);
-    if (!staged.ok) {
-      await steps.push({
-        label: msgid('Neue Konfiguration prüfen'),
-        ok: false,
-        detail: `${staged.detail}. Es wurde nichts eingesetzt, die bestehende Konfiguration ist unverändert.`,
-      });
-      return { steps: steps.steps };
-    }
-    await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
-
-    await steps.phase('installing');
-    if (!(await installAndReload(ssh, probe.digest, steps))) return { steps: steps.steps };
+    if (!(await checkAndInstall(ssh, nextConfig, probe.digest, steps))) return { steps: steps.steps };
     await noteWildcardLocks(probe.raw, nextConfig, steps, { from: oldId, to: input.id });
 
     /* ── Das alte Zertifikat, falls die Hauptdomain gewechselt hat oder ein Name darin wegfiel ──
@@ -2302,7 +2295,7 @@ export async function precheckCreate(
     assertSurfaceKept(refuseSurfaceScopeEntry(surfaceTarget(probe.services, protection), input.scope, null, null));
   }
   await assertIssuable(await getSSHConfig(server), probe, input.domains, challenge);
-  assertLockSupported(server, probe, input);
+  assertLockSupported(probe, input);
   await assertUsersExist(input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
@@ -2358,7 +2351,7 @@ export async function precheckUpdate(
   if (certificateChanged(current.domains, input.domains)) {
     await assertIssuable(await getSSHConfig(server), probe, input.domains, challenge);
   }
-  assertLockSupported(server, probe, input);
+  assertLockSupported(probe, input);
   await assertUsersExist(input);
   assertTlsSupported(probe, input);
   await assertCasPresent(await getSSHConfig(server), input);
@@ -2994,28 +2987,14 @@ export async function removeAcmeCertificate(server: Server, mainDomain: string):
  * ausreicht — sie liest die Datei, sie bindet keine Sockets.
  */
 
-/** Prüfen, einsetzen, neu laden — der Teil, der bei allen drei Stream-Vorgängen
- *  Wort für Wort derselbe ist. */
+/** Prüfen, einsetzen, neu laden. Der Rest eines Vorgangs, nach dem nichts mehr kommt. */
 async function writeStreamConfig(
   nextConfig: string,
   probeDigest: string | null,
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   steps: StepLog
 ): Promise<ProvisionResult> {
-  await steps.phase('checking');
-  const staged = await stageAndCheck(ssh, nextConfig);
-  if (!staged.ok) {
-    await steps.push({
-      label: msgid('Neue Konfiguration prüfen'),
-      ok: false,
-      detail: `${staged.detail}. Es wurde nichts eingesetzt, die bestehende Konfiguration ist unverändert.`,
-    });
-    return { steps: steps.steps };
-  }
-  await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
-
-  await steps.phase('installing');
-  await installAndReload(ssh, probeDigest, steps);
+  await checkAndInstall(ssh, nextConfig, probeDigest, steps);
   return { steps: steps.steps };
 }
 
@@ -3029,10 +3008,7 @@ export async function createStream(
     await steps.phase('preflight');
 
     const ssh = await getSSHConfig(server);
-    const probe = await probeProxy(server);
-    if (!probe.configReadable) {
-      throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }));
-    }
+    const probe = await readableProbe(server);
 
     // Wirft bei belegtem Namen oder belegtem Port — innerhalb des Locks noch
     // einmal, denn die Antwort darf nicht aus der Momentaufnahme der
@@ -3065,10 +3041,7 @@ export async function updateStream(
     await steps.phase('preflight');
 
     const ssh = await getSSHConfig(server);
-    const probe = await probeProxy(server);
-    if (!probe.configReadable) {
-      throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }));
-    }
+    const probe = await readableProbe(server);
 
     const current = probe.streams.find((s) => s.id === oldId);
     if (!current) {
@@ -3099,10 +3072,7 @@ export async function deleteStream(
     await steps.phase('preflight');
 
     const ssh = await getSSHConfig(server);
-    const probe = await probeProxy(server);
-    if (!probe.configReadable) {
-      throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }));
-    }
+    const probe = await readableProbe(server);
 
     const current = probe.streams.find((s) => s.id === id);
     if (!current) {
@@ -3285,10 +3255,7 @@ export async function updateGlobalSettings(
     await steps.phase('preflight');
 
     const ssh = await getSSHConfig(server);
-    const probe = await probeProxy(server);
-    if (!probe.configReadable) {
-      throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }));
-    }
+    const probe = await readableProbe(server);
     // Ein Teil-Patch gilt gegen das, was JETZT in der Datei steht.
     let input = given;
     if (given.patch) {
@@ -3309,20 +3276,7 @@ export async function updateGlobalSettings(
       return { steps: steps.steps };
     }
 
-    await steps.phase('checking');
-    const staged = await stageAndCheck(ssh, nextConfig);
-    if (!staged.ok) {
-      await steps.push({
-        label: msgid('Neue Konfiguration prüfen'),
-        ok: false,
-        detail: `${staged.detail}. Es wurde nichts eingesetzt, die bestehende Konfiguration ist unverändert.`,
-      });
-      return { steps: steps.steps };
-    }
-    await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
-
-    await steps.phase('installing');
-    await installAndReload(ssh, probe.digest, steps);
+    await checkAndInstall(ssh, nextConfig, probe.digest, steps);
     return { steps: steps.steps };
   });
 }
@@ -3361,7 +3315,7 @@ export async function alignConfig(server: Server): Promise<ProvisionResult> {
 /** Die Optionen, mit denen `renderBaseConfig` diese Datei geschrieben hätte.
  *  IPv6 steht in der Datei, die Fehlerseiten legt `bootstrap.ts` für jeden
  *  Status an, den Strix kennt. */
-export function baseConfigOptions(raw: string): BaseConfigOptions {
+function baseConfigOptions(raw: string): BaseConfigOptions {
   return { ipv6: detectIpv6(raw), errorStatuses: errorPageStatuses() };
 }
 
@@ -3512,27 +3466,11 @@ export async function updateScopes(
     await steps.phase('preflight');
 
     const ssh = await getSSHConfig(server);
-    const probe = await probeProxy(server);
-    if (!probe.configReadable) {
-      throw new ApiError(msg('{file} ist nicht lesbar.', { file: HAPROXY_CFG }));
-    }
+    const probe = await readableProbe(server);
 
     const nextConfig = scopeConfig(probe, name, change);
 
-    await steps.phase('checking');
-    const staged = await stageAndCheck(ssh, nextConfig);
-    if (!staged.ok) {
-      await steps.push({
-        label: msgid('Neue Konfiguration prüfen'),
-        ok: false,
-        detail: `${staged.detail}. Es wurde nichts eingesetzt, die bestehende Konfiguration ist unverändert.`,
-      });
-      return { steps: steps.steps };
-    }
-    await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
-
-    await steps.phase('installing');
-    await installAndReload(ssh, probe.digest, steps);
+    await checkAndInstall(ssh, nextConfig, probe.digest, steps);
     return { steps: steps.steps };
   });
 }

@@ -33,7 +33,7 @@ export interface PathRewrite {
 
 /** Buchstaben, die weder im Muster noch im Ersatz etwas bedeuten, Punkt und Plus ausgenommen (`escaped`). */
 const PREFIX = /^(?:\/|(?:\/[A-Za-z0-9._~@:+=,-]+)+)$/;
-export const REWRITE_PATH_MAX = 200;
+const REWRITE_PATH_MAX = 200;
 
 export function isRewritePrefix(path: string): boolean {
   return path.length <= REWRITE_PATH_MAX && PREFIX.test(path) && !path.split('/').some((part) => part === '.' || part === '..');

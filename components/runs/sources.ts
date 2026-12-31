@@ -9,7 +9,7 @@
 import { COMPONENT_LABELS } from '@/components/system/format';
 import { remainingSteps, HANDOVER_STEP } from '@/lib/updates/plan';
 import { remainingBackupSteps } from '@/lib/backup/plan';
-import { RESTORE_PLAN, RESTORE_STEP_LABELS } from '@/lib/backup/restore-script';
+import { RESTORE_PLAN, RESTORE_STEP_LABELS } from '@/lib/backup/restore-plan';
 import type { Translator } from '@/lib/i18n';
 import type { HaproxyStep, RunStatus, UpdateComponent } from '@/lib/types';
 import type { RunKind, RunRef } from './runs';
@@ -25,9 +25,8 @@ export interface RunView {
   steps: HaproxyStep[];
   /** Was noch kommt, der erste Eintrag läuft gerade. Nur solange der Lauf läuft. */
   pending: string[];
-  /** Nur Reverse-Proxy: Phase für die Reihe aus Kreisen und das Protokoll als Text. */
+  /** Nur Reverse-Proxy: Phase für die Reihe aus Kreisen. */
   phase: string | null;
-  output: string | null;
   /** Der Name, den ein Mensch erkennt: die Domain statt der Dienst-ID. `null`: es gibt keinen. */
   title: string | null;
   /** Wofür der Lauf ist: Dienst, Bestandteil, Ordner, Archiv. */
@@ -38,8 +37,6 @@ export interface RunView {
   toVersion: string | null;
   fromVersion: string | null;
   fileName: string | null;
-  /** Nur Abgleich: der Stand kam von einem Hauptknoten hier an. */
-  incoming: boolean;
 }
 
 type ApiFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -68,7 +65,6 @@ interface RawRun {
   error: string | null;
   steps?: HaproxyStep[];
   phase?: string | null;
-  output?: string;
   serverName?: string;
   /** Nur Reverse-Proxy: die Hauptdomain. */
   domain?: string | null;
@@ -80,7 +76,6 @@ interface RawRun {
   fileName?: string | null;
   /** Nur Abgleich: die Gegenstellen, und ob der Stand von hier ging oder hier ankam. */
   peers?: string;
-  direction?: 'send' | 'receive';
 }
 
 function toView(kind: RunKind, raw: RawRun): RunView {
@@ -115,7 +110,6 @@ function toView(kind: RunKind, raw: RawRun): RunView {
     steps,
     pending,
     phase: kind === 'haproxy' ? (raw.phase ?? null) : null,
-    output: kind === 'haproxy' ? (raw.output ?? '') : null,
     title: kind === 'haproxy' ? (raw.domain ?? subject) : kind === 'update' ? subject : null,
     subject,
     action: kind === 'haproxy' ? (raw.action ?? null) : null,
@@ -123,7 +117,6 @@ function toView(kind: RunKind, raw: RawRun): RunView {
     fromVersion: raw.fromVersion ?? null,
     toVersion: raw.toVersion ?? null,
     fileName: raw.fileName ?? null,
-    incoming: kind === 'sync' && raw.direction === 'receive',
   };
 }
 

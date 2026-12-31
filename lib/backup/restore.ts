@@ -68,14 +68,13 @@ import {
   NO_RESULT,
   RESTORE_FAILURES,
   RESTORE_SCRIPT,
-  RESTORE_STEP_LABELS,
   ROLLBACK_INCOMPLETE,
   STAGE_SCRIPT,
   parseProgress,
   progressLine,
   type Progress,
-  type RestoreStep,
 } from './restore-script';
+import { RESTORE_STEP_LABELS, type RestoreStep } from './restore-plan';
 
 /**
  * Obergrenze für ein hochgeladenes Archiv. Eine Sicherung ist ein paar MB

@@ -6,7 +6,7 @@ import { AlertTriangle, Ban, Bot, ListX, Loader2, MapPin, Route, ScanSearch, Shi
 import EntryList from '@/components/EntryList';
 import RefreshButton from '@/components/RefreshButton';
 import BlocklistsArea from '@/components/reverse-proxy/BlocklistsArea';
-import AddressSheet, { AddressButton } from '@/components/reverse-proxy/AddressSheet';
+import { AddressButton } from '@/components/DetailLinks';
 import RejectionsPanel from '@/components/reverse-proxy/RejectionsPanel';
 import {
   anyRuleActive, draftAfterSave, rebaseDraft, toDraft, toSettings, type ShieldDraft,
@@ -45,6 +45,7 @@ import {
   type ProbeMode,
   type ShieldSettings,
 } from '@/lib/haproxy/shield';
+import { EXPERIMENTAL_FEATURES, type ExperimentalFeature } from '@/lib/haproxy/experimental-features';
 import type { ShieldOverview } from '@/lib/haproxy/shield-actions';
 
 const POLL_MS = 15_000;
@@ -70,6 +71,14 @@ const AREA_FIELDS: Record<ShieldArea, (keyof ShieldSettings)[]> = {
   bots: ['bot', 'surgeRate', 'difficulty'],
   ausnahmen: ['freePaths', 'freeIps'],
   abgewiesen: [],
+};
+
+/** Was unter „Allgemein“ an sein muss, damit der Reiter dasteht: eines davon. */
+const AREA_FEATURES: Partial<Record<ShieldArea, readonly ExperimentalFeature[]>> = {
+  angriffe: ['patterns', 'behaviour'],
+  sperrlisten: ['lists'],
+  bots: ['bot'],
+  ausnahmen: EXPERIMENTAL_FEATURES,
 };
 
 const PROBE_OPTIONS: { value: ProbeMode; label: string }[] = [
@@ -117,13 +126,16 @@ export default function ShieldPage() {
 }
 
 function Shield() {
-  const [area, selectArea] = useArea(AREAS, '/reverse-proxy/schutz');
-  const [address, setAddress] = useState<string | null>(null);
-  const { apiFetch } = useApp();
+  const { apiFetch, session } = useApp();
+  const available = (feature: ExperimentalFeature) => session.features?.[feature] === true;
+  const areas = AREAS.filter(({ key }) => AREA_FEATURES[key]?.some(available) ?? true);
+  const [area, selectArea] = useArea(areas, '/reverse-proxy/schutz');
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
-  const editable = useAllowed()('PATCH /api/haproxy/shield');
+  const allowed = useAllowed();
+  const editable = allowed('PATCH /api/haproxy/shield');
+  const releasable = allowed('DELETE /api/haproxy/shield/hits');
   const [data, setData] = useState<ShieldOverview | null>(null);
   /** Der Entwurf und der Stand der Datei, von dem er ausgeht. `null`: das Formular zeigt die Datei. */
   const [edited, setEdited] = useState<{ draft: ShieldDraft; base: ShieldSettings } | null>(null);
@@ -328,16 +340,24 @@ function Shield() {
           )}
         </div>
       )}
-      {!data && !error && (
-        <>
-          <AreaTabs areas={AREAS} value={area} onChange={selectArea} />
-          <SkeletonDetail />
-        </>
+      {areas.length === 1 && (
+        <div className="alert alert-info sys-block">
+          <span>
+            {t('Alle Schutzregeln sind ausgeschaltet. Welche es hier gibt, wählen Sie unter „Allgemein“.')} <Link href="/system">{t('Zu Allgemein')}</Link>
+          </span>
+        </div>
+      )}
+      <AreaTabs areas={areas} value={area} onChange={selectArea} dirty={areaDirty} />
+      {area === 'abgewiesen' ? (
+        <div className="strix-fit">
+          <RejectionsPanel />
+        </div>
+      ) : (
+        !data && !error && <SkeletonDetail />
       )}
 
-      {form && (
+      {form && area !== 'abgewiesen' && (
         <>
-          <AreaTabs areas={AREAS} value={area} onChange={selectArea} dirty={areaDirty} />
           {/* Auch in den anderen Reitern, sobald mit der letzten Regel Ausnahmen wegfielen. */}
           {!ruleActive && (area === 'ausnahmen' || (dirty && hasExceptions)) && (
             <div className="alert alert-warning sys-block">
@@ -345,10 +365,11 @@ function Shield() {
             </div>
           )}
           <div className="strix-fit">
-            <AccessLock action="PATCH /api/haproxy/shield">
             {area === 'angriffe' && (
               <div className="strix-main-side">
                 <div className="strix-stack">
+                  <AccessLock action="PATCH /api/haproxy/shield">
+                  {available('patterns') && (
                   <section className="card">
                     <div className="card-header">
                       <div>
@@ -422,6 +443,8 @@ function Shield() {
                       </div>
                     )}
                   </section>
+                  )}
+                  {available('behaviour') && (
                   <section className="card">
                     <div className="card-header">
                       <div>
@@ -499,6 +522,8 @@ function Shield() {
                       </>
                     )}
                   </section>
+                  )}
+                  </AccessLock>
                 </div>
                 <div className="strix-side">
                   <section className="card">
@@ -512,7 +537,7 @@ function Shield() {
                           )}
                         />
                       </h2>
-                      {counting && (hits?.length ?? 0) > 1 && (
+                      {releasable && counting && (hits?.length ?? 0) > 1 && (
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => release(null)}>
                           {t('Alle freigeben')}
                         </button>
@@ -529,7 +554,7 @@ function Shield() {
                         {hits.slice(0, 50).map((hit) => (
                           <div className="dash-kv-row" key={`${hit.reason}-${hit.address}`}>
                             <span className="dash-kv-label">
-                              <AddressButton ip={hit.address} onOpen={setAddress} />
+                              <AddressButton ip={hit.address} />
                             </span>
                             <span className="strix-form-actions">
                               {hit.reason === 'behaviour' ? (
@@ -541,16 +566,18 @@ function Shield() {
                                   {plural(hit.hits, { one: '{count} Treffer', other: '{count} Treffer' })}
                                 </span>
                               )}
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-icon btn-sm"
-                                aria-label={t('{address} freigeben', { address: hit.address })}
-                                data-tooltip={t('Freigeben')}
-                                data-tooltip-pos="left"
-                                onClick={() => release(hit.address)}
-                              >
-                                <X size={14} />
-                              </button>
+                              {releasable && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-icon btn-sm"
+                                  aria-label={t('{address} freigeben', { address: hit.address })}
+                                  data-tooltip={t('Freigeben')}
+                                  data-tooltip-pos="left"
+                                  onClick={() => release(hit.address)}
+                                >
+                                  <X size={14} />
+                                </button>
+                              )}
                             </span>
                           </div>
                         ))}
@@ -564,15 +591,19 @@ function Shield() {
               </div>
             )}
             {area === 'sperrlisten' && (
+              <AccessLock action="PATCH /api/haproxy/shield">
               <BlocklistsArea
                 form={form}
+                checkable={available('bot')}
                 change={change}
                 states={data?.lists ?? []}
                 fetching={fetching}
                 onFetch={saved && saved.lists.length + saved.checks.length > 0 ? () => void fetchLists() : null}
               />
+              </AccessLock>
             )}
             {area === 'bots' && (
+              <AccessLock action="PATCH /api/haproxy/shield">
               <div className="strix-cols">
                 <section className="card">
                   <div className="card-header">
@@ -599,7 +630,7 @@ function Shield() {
                     <div className="alert alert-warning">
                       <span>
                         {t(
-                          'Auch Apps, Suchmaschinen und Schnittstellen kommen dann nicht mehr durch. Deren Pfade unten eintragen, sonst fallen sie aus.'
+                          'Auch Apps, Suchmaschinen und Schnittstellen kommen dann nicht mehr durch. Deren Pfade unter „Ausnahmen“ eintragen, sonst fallen sie aus.'
                         )}
                       </span>
                     </div>
@@ -652,8 +683,10 @@ function Shield() {
                   )}
                 </section>
               </div>
+              </AccessLock>
             )}
             {area === 'ausnahmen' && (
+              <AccessLock action="PATCH /api/haproxy/shield">
               <div className="strix-stack">
                 <section className="card">
                   <div className="card-header">
@@ -716,10 +749,8 @@ function Shield() {
                   )}
                 </section>
               </div>
+              </AccessLock>
             )}
-            </AccessLock>
-            {area === 'abgewiesen' && <RejectionsPanel />}
-            {address && <AddressSheet ip={address} onClose={() => setAddress(null)} />}
           </div>
         </>
       )}

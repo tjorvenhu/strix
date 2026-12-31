@@ -136,7 +136,14 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, tooltip, child
   }
 
   return (
-    <div className="shell-menu" ref={rootRef}>
+    <div
+      className="shell-menu"
+      ref={rootRef}
+      // Mit Tab hinaus: ein Menü, das keinen Fokus mehr hat, liegt sonst über der Seite.
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+    >
       <button
         ref={triggerRef}
         type="button"

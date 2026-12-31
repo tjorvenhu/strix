@@ -16,8 +16,6 @@ interface AuthCardProps {
   standalone?: boolean
   /** Leer für den Platzhalter, solange die Seite lädt. */
   children?: ReactNode
-  /** Der Umschalter der Sprache unter dem Inhalt. Vorgabe: an. */
-  languageSwitch?: boolean
 }
 
 /**
@@ -28,7 +26,7 @@ interface AuthCardProps {
  * `.auth-submit`, `.auth-error`, `.auth-success`, `.auth-hint`, `.auth-forgot`,
  * `.auth-footer` und `.auth-link`, dazu `auth/PasskeyLoginButton`.
  */
-export function AuthCard({ title, subtitle, className, standalone = false, children, languageSwitch = true }: AuthCardProps) {
+export function AuthCard({ title, subtitle, className, standalone = false, children }: AuthCardProps) {
   const classes = ["auth-page", className, standalone ? "shell-page" : null].filter(Boolean).join(" ")
   return (
     <div className={classes}>
@@ -39,7 +37,7 @@ export function AuthCard({ title, subtitle, className, standalone = false, child
         {title && <h1 className="auth-title">{title}</h1>}
         {subtitle && <p className="auth-subtitle">{subtitle}</p>}
         {children}
-        {languageSwitch && <LanguageSwitch />}
+        <LanguageSwitch />
       </div>
     </div>
   )

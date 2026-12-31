@@ -3,7 +3,7 @@ import { probeProxy, readCertificateInventory } from '../haproxy/provision';
 import { findCertificateFor } from '../haproxy/certs';
 import { uploadedCoverage } from '../haproxy/cert-upload';
 import { getSettings, publicOrigin } from '../settings';
-import type { CertificateSource, Exposure, SetupExecution, SetupStatus } from '../types';
+import type { CertificateSource, SetupExecution, SetupStatus } from '../types';
 import { headers } from 'next/headers';
 import { getClientIP } from '../audit';
 import { recordAddresses } from './address';
@@ -32,10 +32,8 @@ export interface SetupView extends Omit<SetupChoices, 'execution'> {
   status: SetupStatus | null;
   /** Der Schritt, bei dem es weitergeht. */
   step: SetupStep;
-  /** Der Enterprise-Modus, derselbe Schalter wie unter „Allgemein“. */
+  /** Ob eine der Enterprise-Funktionen an ist. */
   enterprise: boolean;
-  /** Was in den Einstellungen gilt. Vor der Wahl im Assistenten die Vorgabe. */
-  activeExposure: Exposure;
   /** Die eingerichteten DNS-Anbieter. `null` heißt unbekannt. */
   dnsHooks: string[] | null;
   acmeReady: boolean | null;
@@ -112,9 +110,8 @@ export async function readSetupView(): Promise<SetupView> {
   return {
     ...choices,
     status: settings.setupStatus,
-    step: resumeStep(state, { hasAccount: true, dnsHooks, certificates: certificateFactsOf(settings), enterprise: settings.enterprise }),
-    enterprise: settings.enterprise,
-    activeExposure: settings.exposure,
+    step: resumeStep(state, { hasAccount: true, dnsHooks, certificates: certificateFactsOf(settings), enterprise: settings.enterprise.includes('oidc') }),
+    enterprise: settings.enterprise.length > 0,
     dnsHooks,
     delegated: probe ? probe.delegated : [],
     acmeReady: probe ? probe.acmeReady : null,

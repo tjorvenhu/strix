@@ -11,7 +11,7 @@ const machine = vi.hoisted(() => ({ config: '', origins: [] as unknown[], log: [
 vi.mock('@/lib/sync/role', () => ({ assertProxyWritable: async () => undefined, isReplica: async () => machine.replica }));
 vi.mock('@/lib/settings', async (original) => ({
   ...(await original<typeof import('@/lib/settings')>()),
-  getSettings: async () => ({ experimental: true, publicUrl: null }),
+  getSettings: async () => ({ experimental: ['patterns', 'behaviour', 'lists', 'bot'], publicUrl: null }),
 }));
 vi.mock('@/lib/auth/site-access', () => ({ siteAccessOutdated: async () => false, accessContext: async () => ({ port: 3000, generations: new Map(), groups: new Map(), returnTo: null }) }));
 vi.mock('@/lib/haproxy/config-version-store', () => ({

@@ -28,7 +28,7 @@ import { resetPasswordMail, type MailContent } from './mail';
 const RESET_TOKEN_TTL_SECONDS = 60 * 60;
 
 /** Eine Woche. Siehe `session` unten. */
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24;
 
 /**
@@ -157,10 +157,10 @@ function externalSignIn() {
   return {
     id: 'strix-external-sign-in',
     endpoints: {
-      signInExternal: createAuthEndpoint({ method: 'POST', body: z.object({ userId: z.string(), fresh: z.boolean() }) }, async (ctx) => {
+      signInExternal: createAuthEndpoint({ method: 'POST', body: z.object({ userId: z.string(), fresh: z.boolean(), provider: z.string() }) }, async (ctx) => {
         const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
         if (!user) throw new APIError('UNAUTHORIZED');
-        const session = await ctx.context.internalAdapter.createSession(user.id, true, { token: externalToken(ctx.body.fresh) }, true);
+        const session = await ctx.context.internalAdapter.createSession(user.id, true, { token: externalToken(ctx.body.fresh, ctx.body.provider) }, true);
         await setSessionCookie(ctx, { session, user }, true);
         return { token: session.token };
       }),

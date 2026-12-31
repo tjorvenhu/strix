@@ -192,3 +192,12 @@ describe('Die Liste der Namen', () => {
     expect(render([{ domains: ['app.example.org'], clientCert: null }])).toBe('');
   });
 });
+
+describe('Die Kopfzeile für den Namen im Zertifikat', () => {
+  it('darf auch wie eine der Benutzer heißen', () => {
+    for (const header of ['Remote-Groups', 'X-Remote-Groups']) {
+      const text = addService(CONFIG, { ...SERVICE, clientCert: { ...CERT, header } });
+      expect(parseHaproxyConfig(text)[0], header).toMatchObject({ editable: true, userHeaders: null, clientCert: { header } });
+    }
+  });
+});

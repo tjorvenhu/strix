@@ -279,7 +279,7 @@ export const proxyPages: Dictionary = {
   'Das Recht dieses API-Keys kennt diese Fassung von Strix nicht.': 'This release of Strix does not know the permission of this API key.',
   'Dieses Recht gibt es nicht. Möglich sind {levels}.': 'This permission does not exist. Possible values: {levels}.',
   'Schlüssel zurückziehen': 'Revoke key',
-  '„{name}“ gilt danach sofort nicht mehr. Ein Dienst, der ihn benutzt, bekommt ab dem nächsten Aufruf 401. Das betrifft auch Skripte, die gerade laufen. Der Eintrag bleibt bestehen, damit das Aktivitätsprotokoll auflösbar bleibt.':
+  '„{name}“ gilt danach sofort nicht mehr. Ein Dienst, der ihn benutzt, bekommt ab dem nächsten Aufruf 401. Das betrifft auch Skripte, die gerade laufen. Der Eintrag bleibt bestehen, damit das Audit-Log auflösbar bleibt.':
     '“{name}” stops working immediately. A service that uses it gets 401 from the next request on. This also affects scripts that are running right now. The entry is kept so the audit log stays resolvable.',
   'Zurückziehen': 'Revoke',
   'Zurückziehen fehlgeschlagen': 'Revoke failed',
@@ -309,8 +309,8 @@ export const proxyPages: Dictionary = {
   'Methode': 'Method',
   'Pfad': 'Path',
   'Was er tut': 'What it does',
-  'Steht so im Aktivitätsprotokoll und in der Liste der Vorgänge oben. Der Name des Dienstes, nicht der des Menschen.':
-    'Appears like this in the audit log and in the list of tasks at the top. The name of the service, not of the person.',
+  'Steht so im Audit-Log und unter „Logs“ als Auslöser. Der Name des Dienstes, nicht der des Menschen.':
+    'Appears like this in the audit log and under “Logs” as who triggered a task. The name of the service, not of the person.',
   'deploy-skript': 'deploy-script',
   'Optional: wofür wird er benutzt?': 'Optional: what is it used for?',
   'Recht und Adressen für „{name}“': 'Permission and addresses for “{name}”',
@@ -492,6 +492,7 @@ export const proxyPages: Dictionary = {
   '{count} Einstellungen werden angepasst. Klappt etwas nicht, bleibt der bisherige Stand.':
     '{count} settings will be changed. If anything fails, the previous state stays.',
   'Übernehmen': 'Apply',
+  '{value} übernehmen': 'Apply {value}',
   'Übernehmen fehlgeschlagen': 'Apply failed',
   'Grundkonfiguration': 'Base configuration',
   'Übernommen, geprüft und HAProxy neu geladen.': 'Applied, checked and HAProxy reloaded.',

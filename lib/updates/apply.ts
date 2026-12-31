@@ -35,6 +35,7 @@ import { notify } from '../notifications';
 import { backupRunning, updateRunning } from '../backup/run';
 import { restoreActive } from '../backup/restore';
 import { waitUntilFree, whenFree } from '../backup/wait';
+import { workInProgress } from './busy';
 
 export interface UpdateActor {
   userId: string;
@@ -252,10 +253,17 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
       AutoRemove: true,
     },
   });
-  // Das Abbild zu holen kann dauern. Ab der Übergabe hält der Helfer diesen Container an.
-  if (!(await waitUntilFree(backupBusy))) {
+  // Das Abbild zu holen kann dauern. Ab der Übergabe hält der Helfer diesen Container an, und was
+  // hier noch liefe, bliebe halb liegen: ein TXT-Eintrag, eine Datei, die HAProxy nicht geladen hat.
+  const work = workInProgress();
+  if (work) await log.add(msgid('Auf laufende Vorgänge warten'), true, work);
+  if (!(await waitUntilFree(() => backupBusy() || workInProgress() !== null))) {
     await engine.removeContainer(helper, { force: true }).catch(() => undefined);
-    throw new UpdateFailure(msgid('Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.'));
+    throw new UpdateFailure(
+      backupBusy()
+        ? msgid('Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.')
+        : msgid('Nach einer Stunde lief noch immer ein anderer Vorgang. Strix wurde nicht aktualisiert, bitte später noch einmal versuchen.')
+    );
   }
   await log.add(
     HANDOVER_STEP,

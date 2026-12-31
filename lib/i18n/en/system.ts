@@ -408,6 +408,13 @@ export const system: Dictionary = {
   'Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. Strix ist gleich wieder da.': 'A helper from the new image is now replacing the container. Strix will be back shortly.',
   'Der Lauf nennt keinen Grund.': 'The run gives no reason.',
   'Es läuft schon ein Update. Bitte warten, bis es fertig ist.': 'An update is already running. Please wait until it is finished.',
+  'Auf laufende Vorgänge warten': 'Wait for running operations',
+  'Am Reverse-Proxy läuft noch ein Vorgang. Danach geht es weiter.': 'An operation on the reverse proxy is still running. The update continues afterwards.',
+  'Zertifikate werden gerade erneuert. Danach geht es weiter.': 'Certificates are being renewed. The update continues afterwards.',
+  'Die Einrichtung läuft noch. Danach geht es weiter.': 'The setup is still running. The update continues afterwards.',
+  'Strix zieht gerade auf eine neue Adresse um. Danach geht es weiter.': 'Strix is moving to a new address. The update continues afterwards.',
+  'Nach einer Stunde lief noch immer ein anderer Vorgang. Strix wurde nicht aktualisiert, bitte später noch einmal versuchen.':
+    'Another operation was still running after an hour. Strix was not updated, please try again later.',
   'Gerade läuft eine Sicherung oder ein Zurückspielen. Das Update geht danach.':
     'A backup or a restore is running. The update is possible afterwards.',
   'Der Helfer hat den Container nicht ersetzt. Strix läuft weiter in der bisherigen Fassung.': 'The helper did not replace the container. Strix keeps running in the previous version.',
@@ -904,6 +911,8 @@ export const system: Dictionary = {
     'is issued via DNS at {provider}',
   'wird über HTTP auf Port 80 ausgestellt':
     'is issued via HTTP on port 80',
+  '{domain} gehört schon zum Captive Portal. Dort gibt es nur die Anmeldung, nicht die Oberfläche. Wählen Sie eine andere Domain.':
+    '{domain} already belongs to the captive portal. It only offers sign-in there, not the interface. Choose another domain.',
   '{domain} gehört schon zum Ziel {id}, das nicht zu Strix führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.':
     '{domain} already belongs to the target {id}, which does not lead to Strix. Choose another domain or remove it there.',
   '{domain} ist schon die Adresse von Strix.':

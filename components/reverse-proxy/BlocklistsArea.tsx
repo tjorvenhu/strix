@@ -34,12 +34,15 @@ function withList<T extends string>(ids: readonly T[], current: readonly T[], id
 /** Der Reiter „Sperrlisten“: bekannte Angreifer sperren, und wer seine Herkunft verbirgt prüfen oder sperren. */
 export default function BlocklistsArea({
   form,
+  checkable,
   change,
   states,
   fetching,
   onFetch,
 }: {
   form: ShieldDraft;
+  /** Ob es die Bot-Prüfung gibt: ohne sie geht nur sperren. */
+  checkable: boolean;
   change: (patch: Partial<ShieldDraft>) => void;
   states: readonly BlocklistState[];
   fetching: boolean;
@@ -171,7 +174,7 @@ export default function BlocklistsArea({
                 <Segmented
                   label={t(source.label)}
                   value={modeOf(id)}
-                  options={MODES.map((mode) => ({ ...mode, label: t(mode.label) }))}
+                  options={MODES.filter((mode) => checkable || mode.value !== 'check').map((mode) => ({ ...mode, label: t(mode.label) }))}
                   onChange={(mode) => setMode(id, mode)}
                 />
               </div>

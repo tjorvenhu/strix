@@ -19,6 +19,7 @@ import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import CertificateUploadDialog, { type UploadBody } from '@/components/reverse-proxy/CertificateUploadDialog';
 import CertificateIssueDialog from '@/components/reverse-proxy/CertificateIssueDialog';
 import CertificateAuthoritiesPanel, { type AuthoritiesHandle } from '@/components/reverse-proxy/CertificateAuthoritiesPanel';
+import ExpiryBadge from '@/components/reverse-proxy/ExpiryBadge';
 import IssuancePanel from '@/components/system/IssuancePanel';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import { InfoHint } from '@/ui/primitives/InfoHint';
@@ -61,7 +62,7 @@ import { useT } from '@/lib/i18n/react';
  * ── Die Reiter ──
  *
  * „Zertifikate" ist, was HAProxy den Besuchern ausliefert, „Ausstellung“, wie ein neues
- * entsteht (`IssuancePanel`). Im dritten, nur im Enterprise-Modus oder wenn eine
+ * entsteht (`IssuancePanel`). Im dritten, nur als Enterprise-Funktion oder wenn eine
  * hinterlegt ist, stehen die Zertifizierungsstellen, gegen die HAProxy das Zertifikat eines
  * Ziels prüft (`CertificateAuthoritiesPanel`): die andere Richtung, mit
  * eigener Route und eigenem Takt.
@@ -111,7 +112,6 @@ interface ProxyCertificates {
 
 /** Ab hier wird ein hochgeladenes Zertifikat als bald ablaufend markiert, wie in der Übersicht. */
 const UPLOAD_WARN_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function ReverseProxyCertificatesPage() {
   // `useArea` liest die Adresse (`useSearchParams`), und das verlangt eine Suspense-Grenze.
@@ -125,7 +125,7 @@ export default function ReverseProxyCertificatesPage() {
 function Certificates() {
   const { apiFetch, session } = useApp();
   const allowed = useAllowed();
-  // Ohne Enterprise-Modus steht der Reiter nicht da. Wer aus einem Ziel hierher geschickt wird, braucht ihn trotzdem.
+  // Ausgeschaltet steht der Reiter nicht da. Wer aus einem Ziel hierher geschickt wird, braucht ihn trotzdem.
   const [asked] = useState(useSearchParams().get('bereich') === 'zertifizierungsstellen');
   const authoritiesVisible = asked || session.features?.authorities === true;
   const areas = AREAS.filter(
@@ -431,17 +431,6 @@ function Certificates() {
     return usersCell(cert.usedBy);
   }
 
-  function expiryCell(cert: UploadedRow): ReactNode {
-    if (!cert.notAfter) return <span style={{ color: 'var(--text-secondary)' }}>{t('Nicht lesbar')}</span>;
-    const days = Math.floor((Date.parse(cert.notAfter) - now) / DAY_MS);
-    const date = formatDate(locale, cert.notAfter);
-    if (days < 0) return <span className="badge-status badge-danger"><span className="dot" />{t('Abgelaufen am {date}', { date })}</span>;
-    if (days < UPLOAD_WARN_DAYS) {
-      return <span className="badge-status badge-warning"><span className="dot" />{t('Läuft am {date} ab', { date })}</span>;
-    }
-    return date;
-  }
-
   const source = rows[0]?.source ?? 'acme';
 
   return (
@@ -676,7 +665,7 @@ function Certificates() {
                             </td>
                             <td data-label={t('Abgedeckte Domains')}>{cert.domains.join(', ') || MISSING}</td>
                             <td data-label={t('Ausgestellt von')}>{cert.issuer ?? MISSING}</td>
-                            <td data-label={t('Gültig bis')}>{expiryCell(cert)}</td>
+                            <td data-label={t('Gültig bis')}><ExpiryBadge notAfter={cert.notAfter} warnDays={UPLOAD_WARN_DAYS} now={now} /></td>
                             <td data-label={t('Benutzt von')}>{usersCell(cert.usedBy)}</td>
                             <td data-label="actions">
                               <div className="strix-form-actions">

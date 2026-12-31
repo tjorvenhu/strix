@@ -20,6 +20,8 @@
 import { ApiError } from './api';
 import { msg } from './i18n';
 import { logAudit } from './audit';
+import { ENTERPRISE_FEATURES } from './enterprise-features';
+import { EXPERIMENTAL_FEATURES } from './haproxy/experimental-features';
 import { ensureAcme } from './acme';
 import { effectiveAcmeServer } from './acme-server';
 import {
@@ -66,13 +68,23 @@ const FIELD_LABELS: Record<keyof SettingsInput, string> = {
   acmeDirectory: 'ACME-Server',
   acmeHttpReachable: 'ACME-Server erreicht Strix über Port 80',
   oidcReturnHost: 'Domain für die Rückkehr vom Anbieter',
-  enterprise: 'Enterprise-Modus',
+  enterprise: 'Enterprise-Funktionen',
   experimental: 'Experimentelle Funktionen',
   shieldParked: 'Aufgehobene Schutzregeln',
   dnsWait: 'Wartezeit nach dem DNS-Eintrag',
   portalMinutes: 'Dauer einer Freischaltung am Captive Portal',
   setupStatus: 'Einrichtung',
 };
+
+/** Eine Liste von Funktionen, oder an und aus für alle auf einmal. */
+function readFeatures<T extends string>(value: unknown, known: readonly T[]): T[] {
+  if (typeof value === 'boolean') return value ? [...known] : [];
+  const unknown = Array.isArray(value) ? value.find((entry) => !known.includes(entry as T)) : value;
+  if (!Array.isArray(value) || unknown !== undefined) {
+    throw new ApiError(msg('Diese Funktion gibt es nicht: {name}. Möglich sind {known}.', { name: String(unknown), known: known.join(', ') }));
+  }
+  return known.filter((entry) => value.includes(entry));
+}
 
 /** Die Eingabe auf ihre Form prüfen. Was die Werte bedeuten dürfen, prüft `updateSettings`. */
 export function readSettingsInput(body: Record<string, unknown>): SettingsInput {
@@ -125,15 +137,11 @@ export function readSettingsInput(body: Record<string, unknown>): SettingsInput 
   }
 
   if ('enterprise' in body) {
-    if (typeof body.enterprise !== 'boolean') throw new ApiError(msg('Der Enterprise-Modus kennt nur an und aus.'));
-    input.enterprise = body.enterprise;
+    input.enterprise = readFeatures(body.enterprise, ENTERPRISE_FEATURES);
   }
 
   if ('experimental' in body) {
-    if (typeof body.experimental !== 'boolean') {
-      throw new ApiError(msg('Der Schalter für experimentelle Funktionen kennt nur an und aus.'));
-    }
-    input.experimental = body.experimental;
+    input.experimental = readFeatures(body.experimental, EXPERIMENTAL_FEATURES);
   }
 
   // Ob die Zahl im erlaubten Bereich liegt, prüft `updateSettings`.
@@ -152,6 +160,12 @@ export function readServiceSettingsInput(body: Record<string, unknown>): Setting
   }
   if ('smtpPass' in body) {
     throw new ApiError(msg('Das SMTP-Passwort lässt sich über die API nicht setzen. Es steht in der Oberfläche unter Benachrichtigungen.'));
+  }
+  // Gehört zu den Anbietern für die Anmeldung, und die ändert kein Key.
+  if ('oidcReturnHost' in body) {
+    throw new ApiError(
+      msg('Die Domain für die Rückkehr vom Anbieter lässt sich über die API nicht ändern. Sie steht in der Oberfläche unter Benutzer, Anbieter.')
+    );
   }
   // Wer den Server umstellt, bekommt die Mails: das gespeicherte Passwort bei
   // der nächsten Anmeldung dort, und den Link zum Zurücksetzen eines Passworts,
@@ -182,6 +196,11 @@ function describeChanges(before: Settings, after: Settings, fields: (keyof Setti
       if (toggled.length > 0) {
         changes.push(`${label}: ${toggled.map((type) => `${type} ${after.notifyEvents[type] ? 'an' : 'aus'}`).join(', ')}`);
       }
+    } else if (field === 'enterprise' || field === 'experimental') {
+      const was: readonly string[] = before[field];
+      const now: readonly string[] = after[field];
+      const toggled = [...now.filter((name) => !was.includes(name)).map((name) => `${name} an`), ...was.filter((name) => !now.includes(name)).map((name) => `${name} aus`)];
+      if (toggled.length > 0) changes.push(`${label}: ${toggled.join(', ')}`);
     } else if (before[field] !== after[field]) {
       changes.push(`${label}: ${String(before[field] ?? '')} → ${String(after[field] ?? '')}`);
     }
@@ -213,7 +232,7 @@ export async function changeSettings(input: SettingsInput, actor: SettingsActor)
   let runId: string | null = null;
   try {
     // Zuerst der Schalter: er hängt an HAProxy und scheitert am ehesten.
-    if (experimental !== undefined && experimental !== before.experimental) {
+    if (experimental !== undefined && experimental.join() !== before.experimental.join()) {
       // Dynamisch: die Datei startet Läufe und liest dabei selbst die Einstellungen.
       const { switchExperimental } = await import('./haproxy/experimental');
       runId = await switchExperimental(experimental, { userId: actor.userId, email: actor.userEmail, ip: actor.ip ?? null });

@@ -5,7 +5,8 @@
  *
  *  - `backend`: im Backend des Ziels, unter allem, was Strix dort schreibt.
  *  - `frontend`: nur `http-request`, und nur für die Domains dieses Ziels. Strix setzt die Bedingung
- *    dafür selbst vor jede Alternative (`scoped`), in der Oberfläche steht sie nicht. Antworten kennt ein
+ *    dafür selbst vor jede Alternative (`scoped`), in der Oberfläche steht sie nicht. Unter einer Wildcard
+ *    nimmt sie die Domains anderer Ziele aus (`syncCustomFrontends` in `config.ts`). Antworten kennt ein
  *    Frontend hier nicht: dort ist der Host nicht mehr zu prüfen.
  *
  * ── Hinter der Sperre ──
@@ -232,9 +233,14 @@ function unscoped(line: string, host: string): string | null {
   const words = wordsOf(line);
   const at = ifAt(words);
   if (at === -1) return null;
+  // Ohne eigene Bedingung hängte `scoped` nur etwas an: davor bleibt jedes Leerzeichen, wie es getippt wurde.
+  const tail = ` if ${host}`;
+  const plain = line.slice(0, -tail.length);
+  if (line.endsWith(tail) && ifAt(wordsOf(plain)) === -1) return plain;
   const parts = alternatives(words.slice(at + 1));
-  if (!parts.every((part) => part[0] === host)) return null;
-  const rest = parts.map((part) => part.slice(1).join(' '));
+  const guard = host.split(' ').length;
+  if (!parts.every((part) => part.slice(0, guard).join(' ') === host)) return null;
+  const rest = parts.map((part) => part.slice(guard).join(' '));
   return rest.length === 1 && rest[0] === '' ? words.slice(0, at).join(' ') : `${words.slice(0, at + 1).join(' ')} ${rest.join(' || ')}`;
 }
 
@@ -244,7 +250,7 @@ export function customBackendBlock(id: string, custom: CustomLines | null | unde
   return custom?.backend.length ? ['', ...indented([begin(id), ...custom.backend, end(id)])] : [];
 }
 
-/** `host` ist die ACL der Domains des Ziels. */
+/** `host` ist die ACL der Domains des Ziels, unter einer Wildcard dahinter `!` und die der ausgenommenen. */
 export function customFrontendBlock(id: string, host: string, custom: CustomLines | null | undefined): string[] {
   return custom?.frontend.length ? indented([begin(id), ...custom.frontend.map((line) => scoped(line, host)), end(id)]) : [];
 }

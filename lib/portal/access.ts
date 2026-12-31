@@ -5,6 +5,9 @@
  */
 
 import { ApiError } from '../api';
+import { logAudit } from '../audit';
+import { createDocument } from '../db';
+import { localServer } from '../helpers';
 import { updateServiceRun, updateStreamRun, withUserIds } from '../haproxy/api-actions';
 import { asList } from '../haproxy/blocks';
 import { isValidPortalAccess } from '../haproxy/portal';
@@ -12,6 +15,8 @@ import type { ProxyProbe } from '../haproxy/provision';
 import type { HaproxyActor } from '../haproxy/runner';
 import { isOpenToAll, streamLabel } from '../haproxy/streams';
 import { msg } from '../i18n/translate';
+import { notify } from '../notifications';
+import { COLLECTIONS, type HaproxyRun } from '../types';
 
 /** Ein Ziel, das noch nicht über das Portal erreichbar ist und es sein könnte. */
 export interface PortalCandidate {
@@ -55,13 +60,57 @@ export async function readAccessPlan(body: Record<string, unknown>, candidates: 
   return { entries, portalUsers: chosen.users, portalGroups: chosen.groups };
 }
 
-/** Je Eintrag ein Vorgang, sie laufen nacheinander. */
+/**
+ * Ein Eintrag, dessen Vorgang gar nicht erst entstand. Er steht als gescheitert unter „Vorgänge“, im
+ * Protokoll und in den Benachrichtigungen: beim Einrichten wartet niemand mehr auf eine Antwort.
+ */
+async function recordRefused({ id, kind, name }: PortalCandidate, reason: string, actor: HaproxyActor): Promise<string> {
+  const { $id: serverId, name: serverName } = localServer();
+  const action = kind === 'stream' ? 'stream-update' : 'update';
+  const now = new Date().toISOString();
+  const run = await createDocument<HaproxyRun>(COLLECTIONS.HAPROXY_RUNS, {
+    serverId,
+    serverName,
+    action,
+    serviceId: id,
+    renamedTo: null,
+    domains: name,
+    targets: null,
+    status: 'error',
+    phase: 'done',
+    startedAt: now,
+    completedAt: now,
+    duration: 0,
+    steps: null,
+    error: reason,
+    triggeredBy: actor.email,
+    triggeredByTokenId: actor.userId.startsWith('service:') ? actor.userId.slice('service:'.length) : null,
+  });
+  await logAudit({
+    userId: actor.userId,
+    userEmail: actor.email,
+    action: kind === 'stream' ? 'haproxy_stream_failed' : 'haproxy_service_failed',
+    resource: 'server',
+    resourceId: serverId,
+    details: `${name}: nicht über das Captive Portal erreichbar, ${reason}`,
+    ip: actor.ip ?? undefined,
+  });
+  void notify({ type: 'run_failed', action, entry: id, addresses: name, error: reason, triggeredBy: actor.email });
+  return run.$id;
+}
+
+/** Je Eintrag ein Vorgang, sie laufen nacheinander. Scheitert einer, kommen die übrigen trotzdem. */
 export async function applyAccessPlan({ entries, portalUsers, portalGroups }: AccessPlan, actor: HaproxyActor): Promise<string[]> {
   const runs: string[] = [];
-  for (const { id, kind } of entries) {
+  for (const entry of entries) {
     const change = { portalUsers, portalGroups };
-    const { runId } = kind === 'stream' ? await updateStreamRun(id, change, actor) : await updateServiceRun(id, change, actor);
-    runs.push(runId);
+    const started = (entry.kind === 'stream' ? updateStreamRun : updateServiceRun)(entry.id, change, actor);
+    runs.push(
+      await started.then(
+        ({ runId }) => runId,
+        (err: unknown) => recordRefused(entry, err instanceof Error ? err.message : String(err), actor)
+      )
+    );
   }
   return runs;
 }

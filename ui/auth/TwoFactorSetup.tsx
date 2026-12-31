@@ -23,8 +23,6 @@ export interface TwoFactorSetupProps {
   verify: (code: string) => Promise<{ recoveryCodes?: string[] } | void>
   onComplete: () => void
   onCancel?: () => void
-  /** Pflicht oder freiwillig: ändert nur den ersten Satz. In Strix ist der zweite Faktor freiwillig. */
-  required?: boolean
 }
 
 type Step = "intro" | "loading" | "scan" | "verify" | "recovery" | "done"
@@ -38,7 +36,7 @@ type Step = "intro" | "loading" | "scan" | "verify" | "recovery" | "done"
  * (`.two-factor-*`) in `css/tool-vocabulary.css`. Was scheitert, erscheint als
  * Meldung: die Fläche braucht den `ToastProvider` des Rahmens.
  */
-export default function TwoFactorSetup({ start, verify, onComplete, onCancel, required = false }: TwoFactorSetupProps) {
+export default function TwoFactorSetup({ start, verify, onComplete, onCancel }: TwoFactorSetupProps) {
   const { t, rich } = useT()
   const { notify } = useToast()
   const copyText = useCopy()
@@ -52,8 +50,9 @@ export default function TwoFactorSetup({ start, verify, onComplete, onCancel, re
   const codeInputRef = useRef<HTMLInputElement>(null)
 
   // Abbrechen geht bis zur Bestätigung des Codes. Danach ist der zweite Faktor
-  // aktiv, und „Abbrechen“ wäre eine Behauptung, die nicht stimmt.
-  const cancellable = !!onCancel && (step === "intro" || step === "loading" || step === "scan" || step === "verify")
+  // aktiv, und „Abbrechen“ wäre eine Behauptung, die nicht stimmt. Auch während der Server ihn
+  // prüft: wer da schließt, sähe die Wiederherstellungscodes nie.
+  const cancellable = !!onCancel && !verifying && (step === "intro" || step === "loading" || step === "scan" || step === "verify")
 
   async function startSetup() {
     setStep("loading")
@@ -120,9 +119,7 @@ export default function TwoFactorSetup({ start, verify, onComplete, onCancel, re
           <>
             <div className="modal-body">
               <p className="security-prompt-lead">
-                {required
-                  ? t("Zur Sicherheit Ihres Kontos ist die Zwei-Faktor-Authentifizierung (2FA) erforderlich.")
-                  : t("Mit der Zwei-Faktor-Authentifizierung (2FA) braucht die Anmeldung zusätzlich einen Code von Ihrem Handy.")}{" "}
+                {t("Mit der Zwei-Faktor-Authentifizierung (2FA) braucht die Anmeldung zusätzlich einen Code von Ihrem Handy.")}{" "}
                 {t("Sie benötigen eine Authenticator-App wie:")}
               </p>
               <ul className="two-factor-apps">

@@ -237,7 +237,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Woran sich ein abgelehnter Stand wiedererkennen lässt. Mit einer anderen Fassung dort lohnt ein neuer Versuch. */
 function refusalMark(report: NodeReport, meta: NodeState['meta']): string {
-  return [meta.fingerprint, meta.dataFingerprint, report.strixVersion, report.haproxyVersion].join(' ');
+  return [meta.fingerprint, meta.dataFingerprint, meta.lookFingerprint, report.strixVersion, report.haproxyVersion].join(' ');
 }
 
 interface RoundContext {

@@ -131,7 +131,7 @@ HAProxy erkennt typische Angriffe, Adressen auf öffentlichen Sperrlisten und Ve
 <td><img src="docs/images/de/rollen.webp" alt="Benutzerliste mit den vier Rollen Alles, Reverse-Proxy, Nur lesen und Nur Websites"></td>
 </tr>
 <tr>
-<td align="center"><sub>Anmeldung mit dem Firmenkonto über OIDC (Enterprise-Modus)</sub></td>
+<td align="center"><sub>Anmeldung mit dem Firmenkonto über OIDC (Enterprise-Funktion)</sub></td>
 <td align="center"><sub>Vier Rollen, von „Alles“ bis „Nur Websites“</sub></td>
 </tr>
 <tr>
@@ -165,7 +165,7 @@ HAProxy erkennt typische Angriffe, Adressen auf öffentlichen Sperrlisten und Ve
 | **Für Kenner** | Eigene HAProxy-Zeilen je Ziel. HAProxy prüft sie vorher, und Strix zeigt, was sich ändert |
 | **Automatisieren** | API mit Token und ein [MCP-Server](docs/mcp.md), um Strix aus Claude und anderen KI-Clients zu steuern |
 
-Was unter „Größere Umgebungen“ steht, zeigt Strix erst, wenn Sie den Enterprise-Modus einschalten. Er kostet nichts.
+Was unter „Größere Umgebungen“ steht, zeigt Strix erst, wenn Sie es unter „Allgemein“ einschalten, jede Funktion für sich. Es kostet nichts.
 
 Noch an keinem echten Konto erprobt sind IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS, DigitalOcean und Infoblox. Geprüft sind sie gegen nachgebaute Schnittstellen. Dasselbe gilt für die Anmeldung mit Entra ID, Google und Authentik: sie folgt deren Dokumentation. Rückmeldungen sind willkommen.
 

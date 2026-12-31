@@ -14,7 +14,7 @@
  * mit ihr: sie sind der Weg ohne Server, dieses Kommando der danach.
  *
  * `disable-oidc` schaltet jeden Anbieter für die Anmeldung aus (`lib/auth/oidc/`) und
- * beendet die Sitzungen der Konten, die kein Passwort haben. Eingetragen bleiben sie.
+ * beendet alle Sitzungen darüber, dazu die der Konten, die kein Passwort haben. Eingetragen bleiben sie.
  *
  * Wer dieses Kommando ausführen kann, hat ohnehin root auf dem Server: es ist
  * kein zusätzlicher Zugang, nur der kürzere Weg als ein Eingriff in die
@@ -147,7 +147,7 @@ async function resetPassword(db, email) {
     () => db`select data->>'role' as role, data->'blocked' = 'true'::jsonb as blocked from user_roles where id = ${userId}`,
     /** @type {any[]} */ ([])
   );
-  if (role) {
+  if (role && (role.blocked || role.role !== 'all')) {
     console.log('');
     console.log(role.blocked ? 'Achtung: das Konto ist gesperrt. Damit meldet es sich nicht an.' : `Hinweis: das Konto darf nicht alles (${role.role}).`);
   }
@@ -175,7 +175,7 @@ async function disableOidc(db) {
     return 0;
   }
   await db`
-    delete from auth_sessions where user_id not in
+    delete from auth_sessions where token like 'ext-%' or user_id not in
       (select user_id from auth_accounts where provider_id = 'credential' and password is not null)
   `;
   console.log(`Ausgeschaltet: ${switched.map((row) => row.name).join(', ')}.`);

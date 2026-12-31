@@ -225,6 +225,8 @@ async function runApply(unpacked: Unpacked): Promise<void> {
         // gilt als nicht übernommen: der Hauptknoten schickt ihn erneut.
         dataFingerprint: data ? (data.ok ? meta.dataFingerprint : null) : (before?.dataFingerprint ?? null),
         localDataFingerprint: data ? data.localFingerprint : (before?.localDataFingerprint ?? null),
+        lookFingerprint: data ? (data.ok ? (meta.lookFingerprint ?? null) : null) : (before?.lookFingerprint ?? null),
+        localLookFingerprint: data ? data.localLookFingerprint : (before?.localLookFingerprint ?? null),
       },
       rejected: null,
     });

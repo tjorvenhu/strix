@@ -5,10 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { Building2, CloudCog, FileX, Home, Search, Server, User, VenetianMask, Waypoints, type LucideIcon } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import ErrorNote from '@/components/ErrorNote';
-import AddressSheet, { AddressButton } from '@/components/reverse-proxy/AddressSheet';
+import { AddressButton } from '@/components/DetailLinks';
 import { rejectionPeriod } from '@/components/reverse-proxy/RejectionSummary';
 import { useOrigins } from '@/components/reverse-proxy/useOrigins';
 import { SkeletonRows } from '@/components/Skeleton';
+import { useAllowed } from '@/components/useAllowed';
 import { NETWORK_SOURCES } from '@/lib/geoip/network-sources';
 import { ORIGIN_GROUPS, type OriginGroup } from '@/lib/haproxy/origins';
 import { formatCount, formatShare, msgid } from '@/lib/i18n';
@@ -34,12 +35,12 @@ const isGroup = (value: string | null): value is OriginGroup => (ORIGIN_GROUPS a
 /** Die Besucher der letzten 24 Stunden nach dem, was hinter ihrer Adresse steht. */
 export default function OriginsPanel() {
   const { session } = useApp();
+  const seesShield = useAllowed()('GET /api/haproxy/shield');
   const { t, plural, locale } = useT();
   const { data, error } = useOrigins();
   // Von den Sperrlisten kommt mit, wessen Zahlen jemand dort angeklickt hat.
   const wanted = useSearchParams().get('netz');
   const [picked, setPicked] = useState<OriginGroup | null>(isGroup(wanted) ? wanted : null);
-  const [address, setAddress] = useState<string | null>(null);
 
   if (!data) {
     return <section className="card">{error ? <div className="alert alert-danger"><ErrorNote text={error} /></div> : <SkeletonRows count={7} />}</section>;
@@ -131,7 +132,7 @@ export default function OriginsPanel() {
               {open.top.map((entry) => (
                 <div className="dash-kv-row origin-address" key={entry.ip}>
                   <span>
-                    <AddressButton ip={entry.ip} country={entry.country} onOpen={setAddress} />
+                    <AddressButton ip={entry.ip} country={entry.country} />
                     {entry.operator && (
                       <small>
                         <Building2 size={12} />
@@ -144,14 +145,13 @@ export default function OriginsPanel() {
               ))}
             </div>
           )}
-          {session.features?.experimental && ['tor', 'vpn', 'hosting'].includes(open.group) && (
+          {seesShield && session.features?.lists && ['tor', 'vpn', 'hosting'].includes(open.group) && (
             <Link className="btn btn-secondary btn-sm origin-more" href="/reverse-proxy/schutz?bereich=sperrlisten">
               {t('Prüfen oder sperren')}
             </Link>
           )}
         </section>
       </div>
-      {address && <AddressSheet ip={address} onClose={() => setAddress(null)} />}
     </>
   );
 }

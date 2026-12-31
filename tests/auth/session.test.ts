@@ -22,6 +22,15 @@ afterAll(() => {
   delete process.env.STRIX_DATA_DIR;
 });
 
+describe('Das Ende einer Sitzung', () => {
+  it('zählt ab der Anmeldung, auch für eine mit Passwort', () => {
+    const day = 24 * 60 * 60 * 1000;
+    expect(session.sessionEnded('a1B2c3', 0, 7 * day - 1)).toBe(false);
+    expect(session.sessionEnded('a1B2c3', 0, 7 * day)).toBe(true);
+    expect(session.sessionEnded('ext-a1', 0, day)).toBe(true);
+  });
+});
+
 describe('CSRF-Token', () => {
   it('hängt an der Sitzung und ist je Sitzung verschieden', () => {
     expect(session.csrfFor('sitzung-1')).toBe(session.csrfFor('sitzung-1'));

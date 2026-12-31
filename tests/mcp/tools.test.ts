@@ -451,8 +451,18 @@ describe('Rechte: die übrigen schreibenden Werkzeuge schreiben unter dem Namen 
     expect(more.readServiceSettingsInput).toHaveBeenCalledWith({ exposure: 'public' });
   });
 
+  it('update_settings nimmt experimentelle und Enterprise-Funktionen einzeln oder alle auf einmal', () => {
+    const input = z.object(tool('update_settings').input);
+    for (const body of [{ experimental: ['lists', 'bot'], enterprise: ['sync'] }, { experimental: false, enterprise: true }]) {
+      expect(input.parse(body)).toEqual(body);
+    }
+    expect(input.safeParse({ experimental: ['alles'] }).success).toBe(false);
+    expect(input.safeParse({ enterprise: ['alles'] }).success).toBe(false);
+  });
+
   it('update_settings kennt weder Adresse noch SMTP-Passwort, der ACME-Server keinen EAB-Schlüssel', () => {
     const fields = Object.keys(tool('update_settings').input);
+    expect(fields).not.toContain('oidcReturnHost');
     expect(fields).not.toContain('publicUrl');
     expect(fields).not.toContain('smtpPass');
     expect(Object.keys(tool('update_certificate_settings').input)).not.toContain('eabHmacKey');

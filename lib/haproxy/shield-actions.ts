@@ -8,6 +8,7 @@ import { parseGlobalSettings, publicShield, scopeSlug } from './config';
 import { blocklistStates, type BlocklistState } from './blocklist-fetch';
 import { clearShieldHits, listShieldHits, type ShieldHit } from './bans';
 import { guessShield, type ShieldSettings } from './shield';
+import { forgetRejections } from './rejections-cache';
 import type { HaproxyActor } from './runner';
 
 export interface ShieldOverview {
@@ -52,6 +53,7 @@ export async function readShield(): Promise<ShieldOverview> {
 
 export async function releaseShieldHits(address: string | null, actor: HaproxyActor): Promise<void> {
   await clearShieldHits(address);
+  forgetRejections();
   await logAudit({
     userId: actor.userId,
     userEmail: actor.email,

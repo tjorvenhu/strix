@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
+import { AccountButton } from '@/components/DetailLinks';
 import { BellRing, Languages, Loader2, Mail, Plus, Send, Trash2, Users, Webhook, X } from 'lucide-react';
 import SwitchRow from '@/components/SwitchRow';
 import SaveButton from '@/components/SaveButton';
@@ -11,6 +12,7 @@ import AccessLock from '@/components/AccessLock';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { useSettings } from '@/components/useSettings';
 import { useToast } from '@/components/Toast';
+import { draftOf } from '@/components/draft';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { usePolling } from '@/components/usePolling';
@@ -330,7 +332,7 @@ function Notifications() {
   }
 
   const form = draft ?? formFrom(settings);
-  const edit = (change: Partial<SmtpForm>) => setDraft({ ...form, ...change });
+  const edit = (change: Partial<SmtpForm>) => setDraft(draftOf({ ...form, ...change }, formFrom(settings)));
   const configured = Boolean(settings.smtpHost && settings.mailFrom);
   const mailReady = configured && settings.notifyRecipients.length > 0;
   const activeChannels = channels?.filter((channel) => channel.enabled) ?? [];
@@ -623,7 +625,7 @@ function Notifications() {
                 <div className="pill-list">
                   {settings.notifyRecipients.map((address) => (
                     <span className="pill" key={address}>
-                      <span>{address}</span>
+                      <span><AccountButton email={address} /></span>
                       <button
                         type="button"
                         className="pill-remove"

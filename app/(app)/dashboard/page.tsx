@@ -26,6 +26,7 @@ import KvRow from '@/ui/tool/KvRow';
 import RunBadge from '@/components/runs/RunBadge';
 import RunStepList from '@/components/runs/RunStepList';
 import { useApp } from '@/components/AppShell';
+import { AccountButton } from '@/components/DetailLinks';
 import { useAllowed } from '@/components/useAllowed';
 import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -39,6 +40,7 @@ import TrafficChart from '@/components/dashboard/TrafficChart';
 import SetupReminder from '@/components/SetupReminder';
 import BrandLogo from '@/components/BrandLogo';
 import DefenseSection from '@/components/dashboard/DefenseSection';
+import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import { DashSection, LayoutDialog, useDashboardLayout } from '@/components/dashboard/DashboardLayout';
 import {
   COMPONENT_LABELS,
@@ -252,7 +254,7 @@ function RenewalFailed({ at, output }: { at: string; output: string | null }) {
   );
 }
 
-function UnhealthyTargets({ proxy }: { proxy: SystemProxy }) {
+function UnhealthyTargets({ proxy, nameOf }: { proxy: SystemProxy; nameOf: (id: string) => string }) {
   const { t, plural } = useT();
   if (proxy.unhealthy.length === 0) return null;
   const shown = proxy.unhealthy.slice(0, 6);
@@ -273,9 +275,9 @@ function UnhealthyTargets({ proxy }: { proxy: SystemProxy }) {
             <span key={`${target.kind}-${target.id}`}>
               {index > 0 && ', '}
               {target.slug ? (
-                <Link href={targetHref(target.id)}>{target.id}</Link>
+                <Link href={targetHref(target.id)}>{nameOf(target.id)}</Link>
               ) : (
-                target.id
+                nameOf(target.id)
               )}
               {target.onReserve ? ` ${t('(auf Reserve)')}` : target.health === 'partial' && ` ${t('(teilweise)')}`}
             </span>
@@ -333,6 +335,7 @@ function containerBadge(container: SystemContainer): { label: string; cls: strin
 
 function UpdateBadge({ state }: { state: UpdateState | undefined }) {
   const { t } = useT();
+  const linked = useAllowed()('GET /api/updates');
   if (!state) {
     return (
       <span className="badge-status badge-neutral">
@@ -342,11 +345,16 @@ function UpdateBadge({ state }: { state: UpdateState | undefined }) {
     );
   }
   if (state.updateAvailable === true) {
-    return (
-      <Link href="/updates" className="badge-status badge-warning">
+    const text = (
+      <>
         <span className="dot" />
         {t('Update verfügbar')}
-      </Link>
+      </>
+    );
+    return linked ? (
+      <Link href="/updates" className="badge-status badge-warning">{text}</Link>
+    ) : (
+      <span className="badge-status badge-warning">{text}</span>
     );
   }
   if (state.updateAvailable === false) {
@@ -508,6 +516,9 @@ export default function DashboardPage() {
   const now = useNow(10_000);
   const { t, plural, locale } = useT();
   const allowed = useAllowed();
+  /** Wer die Seite „Updates“ nicht öffnen darf, bekommt auch keinen Weg dorthin. */
+  const seesUpdates = allowed('GET /api/updates');
+  const nameOf = useTargetNames();
 
   const [data, setData] = useState<SystemOverview | null>(null);
   const [error, setError] = useState('');
@@ -705,13 +716,13 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <UnhealthyTargets proxy={proxy} />
+      <UnhealthyTargets proxy={proxy} nameOf={nameOf} />
 
       {scheduler.lastRenewal && !scheduler.lastRenewal.ok && (
         <RenewalFailed at={scheduler.lastRenewal.at} output={scheduler.lastRenewal.output} />
       )}
 
-      <UpdatesAvailable states={updates} />
+      {seesUpdates && <UpdatesAvailable states={updates} />}
 
       {allowed('GET /api/geoip') && <GeoipReminder />}
 
@@ -783,7 +794,7 @@ export default function DashboardPage() {
                   tone={runs.failed ? 'danger' : undefined}
                 />
                 <Kpi
-                  href="/updates"
+                  href={seesUpdates ? '/updates' : undefined}
                   icon={<Download size={16} />}
                   label={t('Updates verfügbar')}
                   value={pendingUpdates}
@@ -797,9 +808,11 @@ export default function DashboardPage() {
                     <div className="card">
                       <div className="card-header">
                         <h2 className="card-title">{t('Bestandteile')}</h2>
-                        <Link className="btn btn-ghost btn-sm" href="/updates">
-                          {t('Updates')}
-                        </Link>
+                        {seesUpdates && (
+                          <Link className="btn btn-ghost btn-sm" href="/updates">
+                            {t('Updates')}
+                          </Link>
+                        )}
                       </div>
                       <div className="table-wrap">
                         <table className="table">
@@ -1021,7 +1034,11 @@ export default function DashboardPage() {
                               {runs.recent.map((run) => (
                                 <tr key={run.$id}>
                                   <td data-label="primary">
-                                    <strong>{run.serviceId}</strong>
+                                    {nameOf(run.serviceId) === run.serviceId ? (
+                                      <strong>{run.serviceId}</strong>
+                                    ) : (
+                                      <Link className="address-link" href={targetHref(run.serviceId)}><strong>{nameOf(run.serviceId)}</strong></Link>
+                                    )}
                                     {run.error && <div className="detail-error">{t(run.error)}</div>}
                                   </td>
                                   <td data-label={t('Vorgang')}>
@@ -1036,7 +1053,7 @@ export default function DashboardPage() {
                                       {formatAgo(now, run.startedAt, locale)}
                                     </span>
                                   </td>
-                                  <td data-label={t('Ausgelöst von')}>{run.triggeredBy ?? MISSING}</td>
+                                  <td data-label={t('Ausgelöst von')}>{run.triggeredBy ? <AccountButton email={run.triggeredBy} /> : MISSING}</td>
                                 </tr>
                               ))}
                             </tbody>

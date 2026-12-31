@@ -1,7 +1,7 @@
 /**
  * Der Datenteil eines Pakets: was nicht in einer Datei steht und trotzdem auf
  * beiden Knoten gleich sein soll. Konten samt Benutzergruppen und Anbietern für die Anmeldung,
- * Einstellungen, DNS-Zonen, CNAME-Wege für Zertifikate und API-Keys.
+ * Einstellungen, DNS-Zonen, CNAME-Wege für Zertifikate, API-Keys und das Aussehen (`look.ts`).
  *
  * ── Geheimnisse im Klartext ──
  *
@@ -27,8 +27,10 @@
 import { createHash } from 'node:crypto';
 import { isUserRole, type UserRole } from '../access';
 import { readGroup, readProviderSettings, validateGroup, validateProvider, type ProviderSettings, type UserGroupData } from '../auth/oidc/rules';
+import { EXPERIMENTAL_FEATURES, readExperimental, type ExperimentalFeature } from '../haproxy/experimental-features';
 import { germanText } from '../i18n/translate';
 import type { Settings } from '../types';
+import { parseLook, type SyncLook } from './look';
 
 /* ── Konten ── */
 
@@ -41,6 +43,8 @@ export interface SyncUser {
   createdAt: string;
   role: UserRole;
   blocked: boolean;
+  /** Das Zeichen der letzten Sperre (`UserRoleRow`). Fehlt, wenn das Konto nie gesperrt war. */
+  blockMark?: string;
 }
 
 /** Der Zugang eines Kontos (`auth_accounts`). `password` ist der Hash, wie Better-Auth ihn ablegt. */
@@ -206,6 +210,23 @@ export interface SyncData {
   dnsZones: SyncDnsZone[];
   dnsDelegations: SyncDnsDelegation[];
   serviceTokens: SyncServiceToken[];
+  /** Fehlt bei einem Hauptknoten, der es noch nicht überträgt (`look.ts`). */
+  look?: SyncLook;
+  /** Es kam an, aber dieser Knoten nimmt es nicht an. Das hält die übrigen Teile nicht auf. */
+  lookProblem?: string;
+}
+
+/**
+ * Wie der Schalter über die Leitung geht: alles oder nichts als an und aus. Ein Knoten von vor der Wahl
+ * einzelner Funktionen kennt nur das, und nur so rechnen beide denselben Fingerabdruck.
+ */
+function experimentalOnWire(features: readonly ExperimentalFeature[]): boolean | readonly ExperimentalFeature[] {
+  return features.length === 0 ? false : features.length === EXPERIMENTAL_FEATURES.length ? true : features;
+}
+
+/** Der Datenteil, wie er im Paket steht. */
+export function dataOnWire(data: SyncData): object {
+  return { ...data, settings: { ...data.settings, experimental: experimentalOnWire(data.settings.experimental) } };
 }
 
 /* ── Fingerabdruck ── */
@@ -254,12 +275,17 @@ export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | '
     providers: sorted(data.accounts.providers, (row) => row.id),
     identities: sorted(data.accounts.identities, (row) => row.id),
     groups: sorted(data.accounts.groups, (row) => row.id),
-    settings: { ...data.settings, notifyRecipients: [...data.settings.notifyRecipients] },
+    settings: { ...data.settings, notifyRecipients: [...data.settings.notifyRecipients], experimental: experimentalOnWire(data.settings.experimental) },
     channels: sorted(data.channels, (row) => row.id).map((row) => ({ ...row, events: [...row.events].sort() })),
     dnsZones: sorted(data.dnsZones, (row) => row.id),
     dnsDelegations: sorted(data.dnsDelegations, (row) => row.id),
     serviceTokens: sorted(data.serviceTokens, (row) => row.id),
   });
+}
+
+/** Der Fingerabdruck des Aussehens, für sich: siehe `look.ts`. */
+export function lookFingerprint(look: SyncLook): string {
+  return digest(look);
 }
 
 /* ── Prüfen, was ankommt ── */
@@ -345,6 +371,7 @@ function parseAccounts(value: unknown): SyncAccounts {
     createdAt: text(row, 'createdAt', 'Konto', 64),
     role: role(row.role),
     blocked: flag(row, 'blocked', 'Konto'),
+    ...(row.blockMark ? { blockMark: text(row, 'blockMark', 'Konto', 64) } : {}),
   }));
   // Ein Paket ohne Konto sperrte den Folgeknoten zu: dort käme niemand mehr hinein.
   if (users.length === 0) fail('Der Datenteil nennt kein Konto. Ein Knoten ohne Konto ließe sich nicht mehr bedienen.');
@@ -456,7 +483,7 @@ function parseSettings(value: unknown): SyncSettingsData {
   if (!events || typeof events !== 'object' || Array.isArray(events) || Object.values(events).some((entry) => typeof entry !== 'boolean')) {
     fail('Die Schalter der Benachrichtigungen haben nicht die erwartete Form.');
   }
-  if (typeof raw.smtpPort !== 'number' || typeof raw.dnsWait !== 'number' || typeof raw.portalMinutes !== 'number' || typeof raw.acmeHttpReachable !== 'boolean' || typeof raw.experimental !== 'boolean') {
+  if (typeof raw.smtpPort !== 'number' || typeof raw.dnsWait !== 'number' || typeof raw.portalMinutes !== 'number' || typeof raw.acmeHttpReachable !== 'boolean' || !(typeof raw.experimental === 'boolean' || Array.isArray(raw.experimental))) {
     fail('Die Einstellungen haben nicht die erwartete Form.');
   }
   for (const key of ['smtpSecurity', 'mailLocale', 'exposure', 'certificateSource'] as const) {
@@ -465,6 +492,8 @@ function parseSettings(value: unknown): SyncSettingsData {
   for (const key of ['acmeEmail', 'publicUrl', 'smtpHost', 'smtpUser', 'mailFrom', 'acmeDirectory', 'oidcReturnHost', 'shieldParked'] as const) {
     if (raw[key] !== null && typeof raw[key] !== 'string') fail(`Die Einstellung ${key} hat nicht die erwartete Form.`);
   }
+  // Ein Hauptknoten mit einer älteren Fassung kennt nur an und aus.
+  out.experimental = readExperimental(raw.experimental);
   return { ...(out as Pick<Settings, SyncedSettingKey>), smtpPass: textOrNull(raw, 'smtpPass', 'Einstellungen', 2000) };
 }
 
@@ -537,7 +566,9 @@ export function parseSyncData(value: unknown): SyncData {
   unique(serviceTokens.map((token) => token.id), 'API-Keys');
   unique(serviceTokens.map((token) => token.tokenHash), 'API-Keys');
 
+  const look = raw.look === undefined || raw.look === null ? null : parseLook(raw.look);
   return {
+    ...(look && ('look' in look ? { look: look.look } : { lookProblem: look.problem })),
     accounts: parseAccounts(raw.accounts),
     settings: parseSettings(raw.settings),
     channels,

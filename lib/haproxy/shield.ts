@@ -133,6 +133,8 @@ export interface ShieldState extends ShieldSettings {
   freeHost: string | null;
   /** Experimentelles ist ausgeschaltet: nichts davon wirkt. */
   paused?: boolean;
+  /** Die Bot-Prüfung ist ausgeschaltet: Ziele mit `BOT_LINE` lassen jeden durch, die übrigen Regeln gelten. */
+  botOff?: boolean;
 }
 
 export const DEFAULT_SHIELD: ShieldSettings = {
@@ -194,9 +196,10 @@ interface FormerShield {
 export function shieldLines(state: ShieldState, targets: boolean, former: FormerShield | null = null): string[] {
   const admin = former?.admin ?? null;
   if (state.paused) return targets ? [PAUSED_LINE] : [];
-  const bot = needsBot(state, targets);
+  const bot = !state.botOff && needsBot(state, targets);
+  const open = state.botOff && targets ? [PAUSED_LINE] : [];
   const { guard, lists } = state;
-  if (state.probes === 'off' && !guard && lists.length === 0 && !bot) return [];
+  if (state.probes === 'off' && !guard && lists.length === 0 && !bot) return open;
   const unlessAdmin = admin ? ` !${admin}` : '';
   const out: string[] = [];
 
@@ -342,7 +345,7 @@ export function shieldLines(state: ShieldState, targets: boolean, former: Former
       out.push(BOT_LINE.replace(' unless { var(txn.strix_bot_ok) -m bool }', ` if${surge} !{ var(txn.strix_bot_ok) -m bool }`));
     }
   }
-  return out;
+  return [...out, ...open];
 }
 
 export function shieldBlockRange(lines: string[]): { start: number; end: number } | null {
@@ -367,7 +370,7 @@ export function parseShield(text: string, formerAdmin: string): ShieldState | nu
 
   const same = (expected: string[]) => expected.length === body.length && expected.every((line, i) => line === body[i]);
   // Mit Schlüssel gerechnet wird, wenn einer dasteht, egal warum.
-  const targets = state.botKey !== null;
+  const targets = state.botKey !== null || state.botOff === true;
   if (same(shieldLines(state, targets)) || same(shieldLines(state, targets, { admin: null }))) return state;
   if (!same(shieldLines(state, targets, { admin: formerAdmin }))) return null;
   // Die Ausnahme der gemeinsamen Liste wird zu Adressen ohne Prüfung: dieselbe Wirkung auf
@@ -385,7 +388,7 @@ export function shieldOutdated(text: string, formerAdmin: string): boolean {
   const lines = text.split('\n');
   const range = shieldBlockRange(lines);
   if (!state || !range) return false;
-  const targets = state.paused || state.botKey !== null;
+  const targets = state.paused || state.botOff || state.botKey !== null;
   return shieldLines(state, targets).join('\n') !== lines.slice(range.start + 1, range.end).map(clean).join('\n');
 }
 
@@ -433,6 +436,7 @@ export function guessShield(text: string): ShieldState {
     };
   }
   state.freeHost = find(/host_only -i (\S+) \}$/)?.[1] ?? null;
+  if (body.includes(PAUSED_LINE)) state.botOff = true;
   const key = find(/hmac\(sha256,([A-Za-z0-9+/=]+)\)/);
   if (key) {
     state.botKey = key[1];

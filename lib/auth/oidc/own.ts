@@ -7,7 +7,7 @@ import { msg } from '../../i18n/translate';
 import { assertDataWritable } from '../../sync/role';
 import { COLLECTIONS, type UserIdentity } from '../../types';
 import { sessionsChanged } from '../session-cache';
-import { hasPassword } from '../users';
+import { endSessionsOf, hasPassword } from '../users';
 import { loginProviders } from '../groups';
 import type { Actor } from './providers';
 
@@ -37,6 +37,7 @@ export async function unlinkIdentity(id: string, actor: Actor): Promise<void> {
     throw new ApiError(msg('Ihr Konto hat kein Passwort. Ohne diese Verbindung kämen Sie nicht mehr herein.'), 409);
   }
   await deleteDocument(COLLECTIONS.USER_IDENTITIES, id);
+  await endSessionsOf(actor.userId, row.provider);
   sessionsChanged();
   await logAudit({ ...actor, action: 'identity_unlinked', resource: 'user', resourceId: actor.userId, details: `${actor.userEmail}: ${row.email}` });
 }

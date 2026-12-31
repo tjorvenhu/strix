@@ -73,16 +73,27 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 
 | Was | Was mitgeht | Was je Knoten bleibt |
 |---|---|---|
-| Konten | Benutzer, ihre Rolle, ob sie gesperrt sind, Passwort-Hash, zweiter Faktor (TOTP), Passkeys, Benutzergruppen, Anbieter für die Anmeldung und die Verbindungen zu ihnen | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
+| Konten | Benutzer, ihre Rolle, ob sie gesperrt sind, das Zeichen der letzten Sperre (`blockMark`, fehlt ohne eine), Passwort-Hash, zweiter Faktor (TOTP), Passkeys, Benutzergruppen, Anbieter für die Anmeldung und die Verbindungen zu ihnen | Sitzungen, offene Links zum Zurücksetzen, letzte Anmeldung, Sprache, der Zähler eines Passkeys |
 | Einstellungen | „Allgemein", „Zertifikate, Ausstellung" und „Benachrichtigungen": Adresse von Strix, Art der Installation, Herkunft der Zertifikate, ACME-Server, Wartezeit bei DNS-01, SMTP-Konto samt Passwort, Absender, Empfänger, Ereignisse, Sprache der Mails, der Schalter „Experimentelle Funktionen“ samt aufgehobenen Schutzregeln (`SYNCED_SETTINGS`) | Selbsttätige Updates und ihre Uhrzeit (zwei Knoten sollen nicht in derselben Minute neu starten), Stand der Einrichtung |
 | Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
 | CNAME-Wege für Zertifikate | Domain, Ziel und der Zugang bei acme-dns ([`dns.md`](dns.md), „Delegation") | nichts |
+| Aussehen (`lib/sync/look.ts`) | Gestaltung der Fehlerseiten und der Portalseite, Darstellung (Name, Farbe, Pille) samt Logos und Symbol | nichts |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
+
+**Das Aussehen darf fehlen.** Anmeldung und Portalseite schickt Strix selbst, aus der Datenbank: ohne
+diesen Teil zeigte der Folgeknoten sie nach einem Wechsel der Adresse im Standard, und nach einer
+Beförderung schriebe er so auch die Seiten der Passwortabfrage neu. Es kam nach der Fassung 5 dazu, ohne sie zu
+erhöhen: es hat einen eigenen Fingerabdruck (`lookFingerprint`), den ein älterer Knoten nicht kennt und
+übergeht. Schickt ein älterer Hauptknoten es nicht, behält der Folgeknoten, was er hat. Nimmt der Folgeknoten es
+nicht an, scheitert nur dieser Teil. Nach dem Einsetzen gilt es sofort, auch im Speicher
+(`loadPageDesign`, `loadMailBranding`). Alle Bilder zusammen sind höchstens 2 MB, ein Paket darf 96 MB haben.
 
 **Der Schalter für Experimentelles geht mit der Datei.** In `haproxy.cfg` stehen die
 Schutzregeln nur, solange er an ist. Käme nur eines von beiden an, sagte die
-Oberfläche des Folgeknotens etwas anderes, als sein HAProxy tut.
+Oberfläche des Folgeknotens etwas anderes, als sein HAProxy tut. Sind alle Funktionen an oder alle aus, steht im
+Paket `true` oder `false` (`dataOnWire`): ein Knoten von vor der Wahl einzelner Funktionen kennt nur das. Eine
+Auswahl dazwischen nimmt er nicht an, bis er aktualisiert ist.
 
 **Die Art eines Kontos darf unterwegs nie verloren gehen** (`SyncUser.role`): ein Konto, das
 nur Websites öffnen soll, käme sonst auf dem Folgeknoten in die Oberfläche. Beim Einsetzen
@@ -120,7 +131,6 @@ Passwort enden die Sitzungen dieses Kontos auch auf dem Folgeknoten
 
 | In der Datenbank | Auf dem Folgeknoten |
 |---|---|
-| Design der Fehlerseiten und der Portalseite, Darstellung | Die fertigen Seiten kommen mit (`errors/`, `strix-lock/`), das Design nicht. Die Seite „Fehlerseiten" vergleicht dort mit dem eigenen gespeicherten Design und zeigt deshalb womöglich Abweichungen. Ändern lässt sich dort nichts. |
 | Sicherung, Updates, Weiterleitung des Protokolls | Je Knoten eingestellt. |
 | Statistik, Logs, Protokoll, Historie | Je Knoten: jeder zählt, was er selbst ausliefert und tut. |
 | Freischaltungen des Captive Portals | Je Knoten: jede Anmeldung lüde sonst HAProxy auf dem Folgeknoten neu. Nach einem Wechsel meldet man sich neu an ([`captive-portal.md`](captive-portal.md#hochverfügbarkeit)). |
@@ -201,7 +211,7 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
 4. Liegt der Stand schon so vor, wird nichts getauscht und nicht neu geladen.
    Ein neues Passwort lädt HAProxy also nicht neu.
 5. **Danach die Daten** (`data-apply.ts`): Einstellungen, Kanäle, Konten,
-   DNS-Zonen, CNAME-Wege, API-Keys, jeder Teil für sich. Scheitert einer, laufen die
+   DNS-Zonen, CNAME-Wege, API-Keys, Aussehen, jeder Teil für sich. Scheitert einer, laufen die
    übrigen trotzdem, und der Lauf gilt als gescheitert. Die Daten werden auch
    eingesetzt, wenn HAProxy die Dateien abgelehnt hat: ein entferntes Konto
    soll nicht daran hängen, ob eine `haproxy.cfg` dort lädt. Geschrieben wird
@@ -235,8 +245,8 @@ DNS-Zugangsdaten für Zertifikate.
 Ebenso nichts aus dem Datenteil (`assertDataWritable`): Konten anlegen und
 entfernen, Passwort ändern oder zurücksetzen, zweiten Faktor und Passkeys
 einrichten oder entfernen, die abgeglichenen Einstellungen, DNS-Zonen anbinden
-und entfernen, Kanäle der Benachrichtigungen, API-Keys anlegen, ändern und
-zurückziehen. Gesperrt ist das in den Funktionen unter `lib/`
+und entfernen, Kanäle der Benachrichtigungen, Darstellung und Gestaltung der Seiten,
+API-Keys anlegen, ändern und zurückziehen. Gesperrt ist das in den Funktionen unter `lib/`
 (`lib/auth/users.ts`, `lib/two-factor.ts`, `updateSettings`, `connectZone`,
 `lib/notifications/channels.ts`), bei API-Keys, Passkeys und dem Zurücksetzen des
 Passworts in ihren Routen. Die Antwort ist `409` mit dem Grund. Was jeder Knoten
@@ -414,8 +424,7 @@ vrrp_instance Strix {
   abgeglichenen Dateien. Die Zähler der Fehlversuche führt jeder Knoten selbst.
 - **Statistik, Logs, Protokoll und Historie je Knoten.**
 - **Von der Datenbank geht nur der Datenteil mit**, siehe „Was übertragen
-  wird". Sicherung, Updates, Darstellung und das Design der Fehlerseiten
-  stellt jeder Knoten für sich ein.
+  wird". Sicherung und Updates stellt jeder Knoten für sich ein.
 - **Angemeldet ist man je Knoten.** Wechselt die gemeinsame Adresse den
   Knoten, meldet man sich neu an: das Konto ist dasselbe, die Sitzung nicht.
 - **Beide Knoten brauchen dieselbe Fassung des Abgleichs.** Seit Konten eine
@@ -456,6 +465,7 @@ Hauptknotens gilt auch auf dem Folgeknoten, zum Lesen.
 | `lib/sync/data.ts` | Der Datenteil: seine Form, die Liste der abgeglichenen Einstellungen, beide Fingerabdrücke, die Prüfung dessen, was ankommt. Rein. |
 | `lib/sync/data-collect.ts` | Den Datenteil aus der Datenbank lesen. |
 | `lib/sync/data-apply.ts` | Ihn auf dem Folgeknoten einsetzen, jeder Teil für sich. |
+| `lib/sync/look.ts`, `look-store.ts` | Das Aussehen: Form und Prüfung (rein), Lesen und Einsetzen. |
 | `lib/sync/kick.ts` | Der Anstoß nach einer Handlung, über das Protokoll. |
 | `lib/db/account-rows.ts` | Die Konten als Zeilen lesen und in einer Transaktion ersetzen. |
 | `lib/sync/swap.ts` | Bereitlegen, tauschen, zurücktauschen, Abbruch zurücknehmen. Nur `fs`. |

@@ -62,7 +62,7 @@ import { startHaproxyRun, type HaproxyActor } from '../haproxy/runner';
 import { zoneForDomain } from '../dns/store';
 import { hookForDnsProvider, providerOf, type DnsProviderId } from '../dns/zones';
 import { ensureCertificate, finished, prechecked, runStages, type RunContext } from '../setup/stages';
-import { checkGate, movePlan, newMoveStages, offerRecord, type CheckGate, type Issuance } from './rules';
+import { checkGate, movePlan, newMoveStages, offerRecord, refuseOwner, type CheckGate, type Issuance } from './rules';
 
 const MOVE_ID = 'current';
 
@@ -78,7 +78,8 @@ const g = globalThis as typeof globalThis & {
   __strix_move_seen?: boolean;
 };
 
-function moveAlive(): boolean {
+/** Ob dieser Prozess gerade umzieht. */
+export function moveAlive(): boolean {
   return g.__strix_move_alive === true;
 }
 
@@ -149,16 +150,6 @@ export interface AddressMoveCheck extends AddressCheck {
   certificate: string[] | null;
 }
 
-/** Ob ein Ziel zu Strix selbst führt: jedes seiner Ziele auf den Port von Strix auf diesem Rechner. */
-function leadsToStrix(service: HaproxyService): boolean {
-  const port = listenPort(process.env.PORT);
-  return (
-    service.servers.length > 0 &&
-    service.servers.every((server) => /^(127\.0\.0\.1|localhost|\[::1\])$/.test(server.target.replace(/:\d+$/, '')) &&
-      server.target.endsWith(`:${port}`))
-  );
-}
-
 function exactOwner(services: HaproxyService[], domain: string): HaproxyService | null {
   return services.find((service) => service.domains.some((entry) => entry.toLowerCase() === domain)) ?? null;
 }
@@ -189,15 +180,8 @@ export async function checkAddressMove(input: string): Promise<AddressMoveCheck>
   // Eine Domain, die schon ein anderes Ziel bedient, kann nicht zur Oberfläche
   // werden, ohne dass dieses Ziel aufhört zu antworten.
   const owner = probe.configReadable ? exactOwner(probe.services, domain) : null;
-  if (owner && !leadsToStrix(owner)) {
-    throw new ApiError(
-      msg('{domain} gehört schon zum Ziel {id}, das nicht zu Strix führt. Wählen Sie eine andere Domain oder entfernen Sie sie dort.', {
-        domain,
-        id: owner.id,
-      }),
-      409
-    );
-  }
+  const refusal = owner && refuseOwner(owner, domain, listenPort(process.env.PORT));
+  if (refusal) throw new ApiError(refusal, 409);
 
   const certificate = inventory
     ? findCertificateFor([...inventory.acme, ...uploadedCoverage(inventory.uploaded, Date.now())], [domain])
@@ -276,7 +260,11 @@ const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<str
     }
 
     const owner = exactOwner(probe.services, context.domain);
-    if (owner) return `Das Ziel ${owner.id} führt schon zu Strix.`;
+    if (owner) {
+      const refusal = refuseOwner(owner, context.domain, listenPort(process.env.PORT));
+      if (refusal) throw new ApiError(refusal, 409);
+      return `Das Ziel ${owner.id} führt schon zu Strix.`;
+    }
 
     const surface = context.previousUrl ? surfaceTarget(probe.services, { publicUrl: context.previousUrl }) : null;
     const previous = surface ? (probe.services.find((service) => service.id === surface.serviceId) ?? null) : null;

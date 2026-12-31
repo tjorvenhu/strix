@@ -2,9 +2,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { dataFingerprint, type SyncData } from '@/lib/sync/data';
+import { defaultPageDesign } from '@/lib/haproxy/page-design';
+import { MAX_APPLY_BYTES } from '@/lib/sync/receive';
 import { SYNC_PROTOCOL } from '@/lib/sync/types';
 import { sampleSyncData } from '../helpers/sync-data';
 import {
@@ -191,6 +193,25 @@ describe('der Datenteil', () => {
     expect(unpacked.meta).toMatchObject({ dataFingerprint: meta.dataFingerprint });
     // Die Dateien haben ihren eigenen: ein neues Passwort ist kein Grund, HAProxy neu zu laden.
     expect(meta.fingerprint).toBe((await packed()).meta.fingerprint);
+  });
+
+  it('passt auch mit vier Bildern an der Grenze: die Wege begrenzen nur das ganze Paket', async () => {
+    // Zufällig, damit gzip nichts daran spart.
+    const file = () => ({ mime: 'image/png' as const, data: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), randomBytes(256 * 1024 - 8)]).toString('base64') });
+    const data: SyncData = {
+      ...sampleSyncData(),
+      look: {
+        pages: defaultPageDesign(),
+        portal: { ...defaultPageDesign(), mode: 'designed', logo: { kind: 'custom', ...file() } },
+        branding: { name: null, pill: { enabled: false, text: '' }, accent: null },
+        images: { logo: file(), logoDark: file(), icon: file() },
+      },
+    };
+    const { bundle, meta } = await withData(data);
+    expect(bundle.length).toBeLessThan(MAX_APPLY_BYTES / 40);
+    const unpacked = unpack(bundle);
+    expect(unpacked.data!.look).toEqual(data.look);
+    expect(unpacked.meta.lookFingerprint).toBe(meta.lookFingerprint);
   });
 
   it('fehlt, wenn nur Dateien gepackt werden', async () => {

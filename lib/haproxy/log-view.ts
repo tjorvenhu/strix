@@ -102,7 +102,7 @@ export interface RequestEntry extends EntryBase {
   /** `null` bei `<BADREQ>` und einer Anfrage ohne Zeile. */
   method: string | null;
   path: string | null;
-  /** Der Name aus der Anfrage. Nur über HTTP/2 und 3 steht er im Log. */
+  /** Der Name aus der Anfrage: aus der Adresse (HTTP/2 und 3), aus der `capture`-Zeile oder vom Ziel (`target-hosts.ts`). */
   host: string | null;
   /** `null`, wenn HAProxy -1 schreibt: es kam keine Antwort. */
   status: number | null;
@@ -155,6 +155,9 @@ const HTTP_LINE =
   /^(\S+) \[([^\]]+)\] (\S+) (\S+) (\S+) (-?\d+) \+?(-?\d+) \S+ \S+ (\S+) \S+ \S+((?: \{.*?\})*)(?: "(.*)")?\s*$/;
 
 const MARK = /[{|](liste|netz|muster|sperre)[}|]/;
+
+/** Das erste Feld der `capture`-Zeile aus der Grundkonfiguration. Mit Punkt: ein Vermerk der Schutzregeln hat keinen. */
+const CAPTURED_HOST = /^ \{([a-z0-9_-]+(?:\.[a-z0-9_-]+)+)\.?(?::\d+)?[|}]/i;
 
 const TCP_LINE = /^(\S+) \[([^\]]+)\] (\S+) (\S+) (-?\d+\/-?\d+\/\+?-?\d+) \+?(-?\d+) (\S{2}) \S+ \S+\s*$/;
 
@@ -270,6 +273,7 @@ export function parseLogLine(raw: string): LogEntry | null {
   if (http) {
     const { backend, server } = splitBackend(http[4]);
     const status = Number(http[6]);
+    const request = parseRequestLine(http[10]);
     return {
       kind: 'request',
       time,
@@ -278,7 +282,8 @@ export function parseLogLine(raw: string): LogEntry | null {
       frontend: frontendName(http[3]),
       backend,
       server,
-      ...parseRequestLine(http[10]),
+      ...request,
+      host: request.host ?? CAPTURED_HOST.exec(http[9])?.[1].toLowerCase() ?? null,
       status: status >= 100 ? status : null,
       durationMs: totalTime(http[5]),
       bytes: count(http[7]),
@@ -376,11 +381,11 @@ function matchesFilter(entry: LogEntry, filter: LogFilter): boolean {
   }
 }
 
-/** Groß- und Kleinschreibung zählt nicht, gesucht wird in der ganzen Zeile. */
+/** Groß- und Kleinschreibung zählt nicht, gesucht wird in der ganzen Zeile und in der Adresse, wie die Liste sie zeigt. */
 function matchesQuery(entry: LogEntry, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return entry.text.toLowerCase().includes(needle);
+  return entry.text.toLowerCase().includes(needle) || (entry.kind === 'request' && `${entry.host ?? ''}${entry.path ?? ''}`.toLowerCase().includes(needle));
 }
 
 export interface FilteredLog {

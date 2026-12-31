@@ -188,3 +188,47 @@ describe('In haproxy.cfg', () => {
     expect(short).toMatchObject({ params: { word: 'set-headerr', guess: 'set-header' } });
   });
 });
+
+describe('Eigene Zeilen vor einem Ziel mit Wildcard', () => {
+  const FRAME = `frontend https_in\n    bind :443\n\n    ${HTTPS_MARKER}\n\n# END AUTO WEB SERVICES\n\n# END AUTO WEB BACKENDS\n`;
+  const target = (id: string, domains: string[], extra: object = {}) => readServiceInput({ scope: 'WEB', id, domains, servers: [{ target: '10.0.0.5:80' }], ...extra });
+  const find = (config: string, id: string) => parseHaproxyConfig(config).find((service) => service.id === id)!;
+  const wild = target('wild', ['*.example.org'], { customFrontend: ['http-request deny if { path /a } || { path /b }', 'http-request return status 410'] });
+  const alone = addService(FRAME, wild);
+  const both = addService(alone, target('app', ['app.example.org']));
+  /** Ohne Leerzeilen und ohne den Teil der Backends: dort wandert ein geändertes Ziel ans Ende. */
+  const front = (config: string) => config.slice(0, config.indexOf('# END AUTO WEB SERVICES')).replace(/\n+/g, '\n');
+
+  it('nimmt die Domains anderer Ziele aus, ohne dass es das Formular zeigt', () => {
+    expect(alone).not.toContain('strix_others_');
+    expect(both).toContain('    acl strix_others_wild hdr(host),lower -i app.example.org\n    # BEGIN EIGENE ZEILEN wild\n');
+    expect(both).toContain('deny if host_wild !strix_others_wild { path /a } || host_wild !strix_others_wild { path /b }');
+    expect(both).toContain('return status 410 if host_wild !strix_others_wild\n');
+    expect(find(both, 'wild')).toMatchObject({ editable: true, extras: [], custom: wild.custom });
+    expect(front(replaceService(both, 'wild', toCreateInput(find(both, 'wild'))))).toBe(front(both));
+    expect(front(replaceService(both, 'app', toCreateInput(find(both, 'app'))))).toBe(front(both));
+  });
+
+  it('zieht mit, wenn ein Ziel kommt, geht, umzieht oder die Wildcard erst danach entsteht', () => {
+    expect(removeService(both, 'app')).toBe(alone);
+    expect(removeService(both, 'wild')).not.toContain('strix_others_');
+    expect(front(addService(addService(FRAME, target('app', ['app.example.org'])), wild))).toBe(front(both));
+    const moved = replaceService(both, 'app', target('app', ['neu.example.org', 'andere.example']));
+    expect(moved).toContain('acl strix_others_wild hdr(host),lower -i neu.example.org\n');
+    expect(addService(both, target('eng', ['*.lab.example.org']))).toContain('acl strix_others_wild hdr(host),lower -m end -i .lab.example.org\n');
+  });
+
+  it('liest eine Datei von vorher und berichtigt sie mit der nächsten Änderung', () => {
+    const before = both.replace(/ {4}acl strix_others_wild .*\n/, '').replaceAll(' !strix_others_wild', '');
+    expect(find(before, 'wild')).toMatchObject({ editable: true, custom: wild.custom });
+    expect(front(replaceService(before, 'app', toCreateInput(find(before, 'app'))))).toBe(front(both));
+  });
+
+  it('behält doppelte Leerzeichen und Tabulatoren, das Ziel bleibt bearbeitbar', () => {
+    for (const line of ['http-request  set-header X-A 1', 'http-request\tset-header X-A   "a  b"']) {
+      const config = addService(FRAME, target('x', ['x.example'], { customFrontend: [line] }));
+      expect(find(config, 'x'), line).toMatchObject({ editable: true, custom: { frontend: [line] } });
+      expect(replaceService(config, 'x', toCreateInput(find(config, 'x')))).toBe(config);
+    }
+  });
+});

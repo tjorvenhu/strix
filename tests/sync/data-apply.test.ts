@@ -204,7 +204,7 @@ suite('der Datenteil gegen Postgres', () => {
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))));
     expect(result.steps.filter((step) => !step.ok)).toEqual([]);
     expect(result).toMatchObject({ ok: true });
-    expect(result.steps.map((step) => step.label)).toEqual(['Einstellungen übernommen', 'Kanäle übernommen', 'Konten übernommen', 'DNS-Zonen übernommen', 'CNAME-Wege übernommen', 'API-Keys übernommen']);
+    expect(result.steps.map((step) => step.label)).toEqual(['Einstellungen übernommen', 'Kanäle übernommen', 'Konten übernommen', 'DNS-Zonen übernommen', 'CNAME-Wege übernommen', 'API-Keys übernommen', 'Aussehen übernommen']);
     expect(result.steps[1].detail).toBe('1 Kanal, 2 geändert');
     expect(result.steps[2].detail).toBe('2 Konten, 1 entfernt, 1 Passwort geändert, 2 zweite Faktoren geändert');
 
@@ -267,7 +267,7 @@ suite('der Datenteil gegen Postgres', () => {
     const sessions = await sessionsOf(ben);
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))));
     expect(result.ok).toBe(true);
-    expect(result.steps.map((step) => step.detail)).toEqual(['unverändert', '1 Kanal, unverändert', '2 Konten', '1 Zone, unverändert', '1 CNAME-Weg, unverändert', '1 API-Key, unverändert']);
+    expect(result.steps.map((step) => step.detail)).toEqual(['unverändert', '1 Kanal, unverändert', '2 Konten', '1 Zone, unverändert', '1 CNAME-Weg, unverändert', '1 API-Key, unverändert', 'unverändert']);
     expect(await stamp()).toEqual(before);
     expect(await sessionsOf(ben)).toBe(sessions);
   });
@@ -298,6 +298,23 @@ suite('der Datenteil gegen Postgres', () => {
     expect((await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))))).ok).toBe(true);
     expect(await db.listAll(types.COLLECTIONS.USER_IDENTITIES)).toEqual([]);
     expect(await roleOf(ben)).toBe('website');
+  });
+
+  it('nimmt das Zeichen einer Sperre mit: ein Cookie von davor gilt auch hier nicht wieder', async () => {
+    const { standingOf } = await import('@/lib/auth/site-access');
+    const { limitedRoles } = await import('@/lib/auth/roles');
+    const before = (await standingOf(ada))!.generation;
+    const marked = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
+    marked.accounts.users.find((user) => user.id === ada)!.blockMark = 'a1b2c3';
+    expect((await apply.applyData(marked)).localFingerprint).toBe(data.dataFingerprint(marked));
+    expect((await standingOf(ada))!.generation).not.toBe(before);
+    expect((await limitedRoles()).has(ada)).toBe(false);
+    // Auch ein gesperrtes Konto trägt genau das Zeichen des Hauptknotens oder keines, nie ein eigenes.
+    const locked = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
+    locked.accounts.users.find((user) => user.id === ben)!.blocked = true;
+    expect((await apply.applyData(locked)).localFingerprint).toBe(data.dataFingerprint(locked));
+    expect((await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))))).localFingerprint).toBe(data.dataFingerprint(primary));
+    expect((await standingOf(ada))!.generation).toBe(before);
   });
 
   it('lässt ein Geheimnis, das der Hauptknoten nicht lesen konnte, auch hier unlesbar', async () => {
@@ -332,6 +349,7 @@ suite('der Datenteil gegen Postgres', () => {
       ['DNS-Zonen übernommen', true],
       ['CNAME-Wege übernommen', true],
       ['API-Keys übernommen', true],
+      ['Aussehen übernommen', true],
     ]);
     expect((await settings.getSettings()).smtpHost).toBe('mail.example.org');
     expect((await db.listAll<import('@/lib/types').ServiceToken>(types.COLLECTIONS.SERVICE_TOKENS))[0].description).toBe('vom Hauptknoten');
@@ -349,6 +367,53 @@ suite('der Datenteil gegen Postgres', () => {
     // Sonst käme man mit dem Passwort allein in ein Konto, das auf dem Hauptknoten zwei Schritte verlangt.
     expect((await users.listUsers()).map((user) => user.email)).not.toContain('cleo@example.org');
     expect(await signIn('cleo@example.org', PASSWORD)).toBeNull();
+    expect((await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))))).ok).toBe(true);
+  });
+
+  it('übernimmt das Aussehen samt Bildern, und es gilt gleich im Prozess', async () => {
+    const { lookFingerprint } = data;
+    const { localLookFingerprint } = await import('@/lib/sync/look-store');
+    const branding = await import('@/lib/branding/store');
+    const { loadPortalDesign } = await import('@/lib/portal/design-store');
+    const { activeDesign } = await import('@/lib/haproxy/page-design');
+    const { activeBrand } = await import('@/lib/haproxy/page-brand');
+    const { knownMailBranding } = await import('@/lib/mail/installation');
+    const logo = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 20"></svg>').toString('base64');
+    const wanted = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
+    wanted.look = {
+      pages: { ...wanted.look!.pages, mode: 'designed', brand: 'Beispiel' },
+      portal: { ...wanted.look!.portal, mode: 'designed', footer: 'Nur für Mitarbeiter' },
+      branding: { name: 'Beispiel GmbH', pill: { enabled: false, text: '' }, accent: '#336699' },
+      images: { logo: { mime: 'image/svg+xml', data: logo } },
+    };
+    // Ein Bild, das es nur auf diesem Knoten gab.
+    await branding.writeBranding({ name: 'Lokal', pill: { enabled: false, text: '' }, accent: null }, { icon: { mime: 'image/svg+xml', data: logo } });
+
+    const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(wanted))));
+    expect(result.steps.at(-1)).toMatchObject({ label: 'Aussehen übernommen', detail: '3 von 3 Teilen geändert' });
+    expect(result.localLookFingerprint).toBe(lookFingerprint(wanted.look));
+    expect(await localLookFingerprint()).toBe(lookFingerprint(wanted.look));
+    expect(await branding.loadBrandingImage('icon')).toBeNull();
+    expect(await branding.loadBrandingImage('logo')).toMatchObject({ data: logo });
+    expect(await loadPortalDesign()).toMatchObject({ footer: 'Nur für Mitarbeiter' });
+    expect(activeDesign()).toMatchObject({ brand: 'Beispiel' });
+    expect(activeBrand()).toMatchObject({ name: 'Beispiel GmbH', logo: { data: logo } });
+    expect(knownMailBranding()).toMatchObject({ name: 'Beispiel GmbH' });
+
+    // Ein Hauptknoten einer älteren Fassung schickt es nicht: dann bleibt, was hier ist.
+    const without = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
+    delete without.look;
+    const older = await apply.applyData(without);
+    expect(older.steps).toHaveLength(6);
+    expect(older.localLookFingerprint).toBeNull();
+    expect((await branding.loadBranding()).name).toBe('Beispiel GmbH');
+
+    // Und eines, das dieser Knoten nicht annimmt, hält Konten und Einstellungen nicht auf.
+    const broken = data.parseSyncData({ ...JSON.parse(JSON.stringify(primary)), look: { pages: { mode: 'neu' } } });
+    expect(broken.look).toBeUndefined();
+    const half = await apply.applyData(broken);
+    expect(half.steps.filter((step) => !step.ok)).toEqual([{ label: 'Aussehen übernehmen', ok: false, detail: expect.stringContaining('Fehlerseiten') }]);
+
     expect((await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))))).ok).toBe(true);
   });
 
@@ -377,6 +442,13 @@ suite('der Datenteil gegen Postgres', () => {
     await expect(channels.createChannel({ kind: 'slack', name: 'x', events: ['haproxy_down'], access: { url: 'https://hooks.example.org/x' } }, actor)).rejects.toMatchObject(refused);
     await expect(channels.changeChannel('chan-1', { enabled: false }, actor)).rejects.toMatchObject(refused);
     await expect(channels.removeChannel('chan-1', actor)).rejects.toMatchObject(refused);
+    const { savePortalDesign } = await import('@/lib/portal/design-store');
+    const { savePageDesign } = await import('@/lib/haproxy/page-design-store');
+    const { saveBranding } = await import('@/lib/branding/store');
+    const { look } = primary;
+    await expect(savePortalDesign(look!.portal)).rejects.toMatchObject(refused);
+    await expect(savePageDesign(look!.pages)).rejects.toMatchObject(refused);
+    await expect(saveBranding(look!.branding, {})).rejects.toMatchObject(refused);
     const { connectZone } = await import('@/lib/dns/connect');
     await expect(connectZone({ provider: 'cloudflare', domain: 'example.net', token: 'x' })).rejects.toMatchObject(refused);
 

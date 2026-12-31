@@ -40,6 +40,7 @@ import {
   type LockTexts,
   type PageDesign,
   type PageMode,
+  type DesignLogo,
 } from '@/lib/haproxy/page-design';
 import {
   cleanCustomSource,
@@ -57,6 +58,7 @@ import { brandedTheme, usesBrandLogo, type PageBrand } from '@/lib/haproxy/page-
 import { brandLogoFit } from '@/lib/haproxy/page-theme';
 import { lockPageDefaults } from '@/lib/haproxy/lock-page';
 import type { ErrorPageEntry } from '@/lib/haproxy/error-pages';
+import { followsSystem } from '@/ui/static/page';
 import type { ProvisionStep } from '@/lib/haproxy/provision';
 
 /**
@@ -230,11 +232,10 @@ export default function ErrorPagesDesignPage() {
       });
     } else if (fit === 'light' && brand.logoDark && preview.mode !== 'custom') {
       // Die helle Fassung braucht nur eine Fehlerseite, die hell und dunkel kennt.
-      const theme = brandedTheme(builtInDesign(preview), brand, 'both');
-      if (!theme.accent && !theme.background && !theme.text) {
+      if (followsSystem(brandedTheme(builtInDesign(preview), brand, 'both'))) {
         notes.push({
           tone: 'warning',
-          text: t('Die helle Fassung des Logos passt nicht zusätzlich in die Seiten. Im dunklen Modus steht deshalb das Logo selbst.'),
+          text: t('Die helle Fassung des Logos passt nicht zusätzlich in die Seiten. Im dunklen Modus steht deshalb das Logo selbst auf einer weißen Fläche.'),
         });
       }
     }
@@ -295,7 +296,7 @@ export default function ErrorPagesDesignPage() {
     return current.errors[entry.status] !== undefined;
   }
 
-  async function readLogo(file: File) {
+  async function readLogo(file: File, light?: Extract<DesignLogo, { kind: 'custom' }>) {
     // Größer als eine ganze Seite passt nie. So wird eine solche Datei gar nicht
     // erst gelesen. Verkleinert wird nicht: das Ergebnis hätte niemand gesehen.
     if (file.size > PAGE_MAX_BYTES) {
@@ -319,8 +320,8 @@ export default function ErrorPagesDesignPage() {
       });
       return null;
     }
-    const logo = { kind: 'custom' as const, mime, data: bytesToBase64(bytes) };
-    const tooLarge = designSizeError({ ...preview, logo }, locale, brand);
+    const logo = { mime, data: bytesToBase64(bytes) };
+    const tooLarge = designSizeError({ ...preview, logo: light ? { ...light, dark: logo } : { kind: 'custom', ...logo } }, locale, brand);
     if (tooLarge) {
       notify({ variant: 'error', title: t('Logo zu groß'), message: tooLarge });
       return null;

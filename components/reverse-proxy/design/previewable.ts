@@ -1,5 +1,5 @@
 import { defaultPageDesign, parsePageDesign, type PageDesign } from '@/lib/haproxy/page-design';
-import { isHexColor } from '@/ui/static/page';
+import { isHexColor } from '@/lib/branding/color';
 
 /**
  * Was die Vorschau zeigt, solange ein Feld gerade nicht gültig ist: dort die

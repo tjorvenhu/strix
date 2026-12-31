@@ -131,7 +131,7 @@ HAProxy recognizes typical attacks, addresses on public blocklists and attempts 
 <td><img src="docs/images/en/rollen.webp" alt="User list with the four roles Everything, Reverse proxy, Read only and Websites only"></td>
 </tr>
 <tr>
-<td align="center"><sub>Sign-in with the company account through OIDC (enterprise mode)</sub></td>
+<td align="center"><sub>Sign-in with the company account through OIDC (enterprise feature)</sub></td>
 <td align="center"><sub>Four roles, from "Everything" to "Websites only"</sub></td>
 </tr>
 <tr>
@@ -165,7 +165,7 @@ HAProxy recognizes typical attacks, addresses on public blocklists and attempts 
 | **For experts** | Your own HAProxy lines per target. HAProxy checks them first, and Strix shows what changes |
 | **Automation** | API with tokens and an [MCP server](docs/mcp.md) to control Strix from Claude and other AI clients |
 
-Strix shows what is listed under "Larger environments" once you switch on enterprise mode. It costs nothing.
+Strix shows what is listed under "Larger environments" once you switch it on under "General", each feature on its own. It costs nothing.
 
 IONOS, netcup, INWX, deSEC, OVHcloud, Route 53, Azure DNS, DigitalOcean and Infoblox have not been tried with a real account yet. They are tested against rebuilt interfaces. The same goes for sign-in with Entra ID, Google and Authentik, which follows their documentation. Feedback is welcome.
 

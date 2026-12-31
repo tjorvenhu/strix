@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   errorFiles,
-  followableErrorPages,
-  isOwnErrorFile,
   planErrorPages,
   renderErrorFile,
   type ErrorFileRef,
 } from '@/lib/haproxy/error-pages';
+import { followableErrorPages, isOwnErrorFile } from '@/lib/haproxy/error-page-owner';
 import { defaultPageDesign, type PageDesign } from '@/lib/haproxy/page-design';
 import { isFormerStandardPage } from '@/lib/haproxy/page-history';
 import type { PageBrand } from '@/lib/haproxy/page-brand';

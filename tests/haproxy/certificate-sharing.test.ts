@@ -23,7 +23,7 @@ const machine = vi.hoisted(() => ({
   copyFails: false,
   reloadFails: false,
   reloads: 0,
-  experimental: false,
+  experimental: [] as string[],
   /** Was `haproxy -c` zum Ordner der Zertifikate sagt. `throws`: die Zeit läuft ab. */
   check: (() => null) as () => string | 'throws' | null,
 }));
@@ -144,7 +144,7 @@ beforeEach(() => {
   machine.files.clear();
   machine.certs = [];
   machine.check = () => null;
-  machine.experimental = false;
+  machine.experimental = [];
   machine.expired.clear();
   machine.requests = [];
   machine.hooks = ['dns_cf'];
@@ -275,7 +275,7 @@ describe('wenn das Einsetzen scheitert', () => {
     ['ein von Hand geänderter Block jeden Vorgang aufhält', () => {
       // Ein Ziel mit Bot-Prüfung, und der Block rechnet sie nicht: `syncShield` wirft.
       const text = machine.files.get(CFG)!.replace(/^backend b$/m, `backend b\n    ${BOT_LINE}`);
-      machine.experimental = true;
+      machine.experimental = ['patterns', 'behaviour', 'lists', 'bot'];
       machine.files.set(CFG, text.replace('    # Globale HTTPS-Settings', '    # Schutzregeln\n    acl fremd path /x\n\n    # Globale HTTPS-Settings'));
     }],
   ])('liegt das Zertifikat wieder da, wenn %s', async (_, arrange) => {

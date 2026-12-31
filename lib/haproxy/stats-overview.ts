@@ -99,7 +99,7 @@ export async function readStatsOverview(options: { hours: number; scope?: string
 export async function readLiveStats(options: { scope?: string } = {}): Promise<LiveStats> {
   const now = Date.now();
   const since = new Date(now - (LIVE_WINDOW_MINUTES + 2) * 60_000).toISOString();
-  return liveStats(await readRecentMetrics(since, options.scope), now, options.scope);
+  return liveStats(await readRecentMetrics(since), now, options.scope);
 }
 
 /** Der Verkehr der letzten 24 Stunden je Abschnitt, für die Liste „Ziele“. */

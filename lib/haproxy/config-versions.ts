@@ -15,17 +15,18 @@
 import { renameConfig } from '../legacy/config';
 import { ApiError } from '../api';
 import { sha256Hex } from '../crypto';
-import { getDocument, listDocuments, NotFoundError, Query, type WithMeta } from '../db';
+import { getDocument, NotFoundError, type WithMeta } from '../db';
+import { knownRuns, readVersionInfos, type ConfigVersionInfo } from '../db/config-version-query';
 import { lookupCountry } from '../geoip/format';
 import { geoipTable } from '../geoip/store';
 import { getSSHConfig, localServer } from '../helpers';
 import { msg, type Message } from '../i18n/translate';
 import { getSettings } from '../settings';
 import { assertProxyWritable } from '../sync/role';
-import { COLLECTIONS, type ConfigVersionCause, type HaproxyConfigVersion, type HaproxyRun } from '../types';
+import { COLLECTIONS, type ConfigVersionCause, type HaproxyConfigVersion } from '../types';
 import { HAPROXY_CFG, parseGlobalSettings, parseHaproxyConfig } from './config';
 import { maskSecrets } from './config-secrets';
-import { listVersions, openConfig, readConfigText, VERSIONS_KEEP } from './config-version-store';
+import { openConfig, readConfigText, VERSIONS_KEEP } from './config-version-store';
 import { diffLines, type LineDiff } from './line-diff';
 import { surfaceTarget } from './protected';
 import { readProxyFrom } from './listeners';
@@ -59,7 +60,7 @@ export interface ConfigVersionList {
   changedOutside: boolean | null;
 }
 
-function view(row: WithMeta<HaproxyConfigVersion>, currentSha: string | null, runs?: Set<string>): ConfigVersionView {
+function view(row: ConfigVersionInfo, currentSha: string | null, runs?: Set<string>): ConfigVersionView {
   // Festgehalten und angelegt wird im selben Zug: ein paar Millisekunden sind kein früheres Mal.
   const again = Date.parse(row.savedAt) - Date.parse(row.$createdAt) > 1000;
   return {
@@ -81,12 +82,8 @@ async function currentText(): Promise<string | null> {
 }
 
 export async function listConfigVersions(): Promise<ConfigVersionList> {
-  const [rows, text] = await Promise.all([listVersions(), currentText()]);
-  const runIds = [...new Set(rows.map((row) => row.runId).filter((id): id is string => id !== null))];
-  const runs = runIds.length
-    ? await listDocuments<HaproxyRun>(COLLECTIONS.HAPROXY_RUNS, [Query.equal('$id', runIds), Query.limit(runIds.length)])
-    : [];
-  const known = new Set(runs.map((run) => run.$id));
+  const [rows, text] = await Promise.all([readVersionInfos(VERSIONS_KEEP), currentText()]);
+  const known = await knownRuns([...new Set(rows.map((row) => row.runId).filter((id): id is string => id !== null))]);
   const sha = text === null ? null : sha256Hex(text);
   const versions = rows.map((row) => view(row, sha, known));
   return {

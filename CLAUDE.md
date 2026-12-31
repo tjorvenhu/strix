@@ -159,11 +159,13 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   Client-Komponente importiert nichts, was `lib/db`, `lib/ssh` oder `lib/docker`
   erreicht (nur `import type`).
 - **Jede Einstellung hat genau einen Ort.** Was nur große Umgebungen brauchen
-  (`lib/enterprise-features.ts`), zeigt die Oberfläche erst im Enterprise-Modus
-  oder wenn es eingerichtet ist, API und MCP immer.
+  (`lib/enterprise-features.ts`), zeigt die Oberfläche erst, wenn es unter „Allgemein“ einzeln
+  eingeschaltet oder schon eingerichtet ist, API und MCP immer.
 - **Was Besucher fälschlich aussperren kann, ist experimentell:** es trägt
-  `ExperimentalBadge` und hängt am Schalter „Experimentelle Funktionen" unter
-  „Allgemein" (`lib/haproxy/experimental.ts`). Ist er aus, darf es nicht wirken.
+  `ExperimentalBadge` und hängt an seiner Kachel unter „Experimentelle Funktionen" in
+  „Allgemein" (`lib/haproxy/experimental-features.ts`). Ist sie aus, darf es nicht wirken.
+- **IP-Adressen und Konten stehen nie als nackter Text da:** `AddressButton` und `AccountButton`
+  (`components/DetailLinks.tsx`). Neue Reiter und Einstellungen kommen in die Suche (`components/shell/searchIndex.ts`).
 - **Einheitlich, auf jeder Seite** ([`docs/oberflaeche.md`](docs/oberflaeche.md)):
   Der Titel einer Seite ist ihr Name in der Seitenleiste, Unterseiten nehmen
   `PageHeading`. Eine Erklärung über 72 Zeichen steht hinter dem „i"
@@ -192,7 +194,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   `msg()` (Meldung einer Route) oder `msgid()`, Datum und Zahlen über
   `lib/i18n/format.ts`; Englisch steht in `lib/i18n/en/`. Siehe
   [`docs/i18n.md`](docs/i18n.md).
-- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`, die ACLs `lock_…`, `pass_…`, `allow_…` und `portal_…`,
+- Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`, die ACLs `lock_…`, `pass_…`, `allow_…`, `strix_others_…` und `portal_…`,
   `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem` und `.crl`, `/etc/haproxy/strix-mtls/domains.list`, `/etc/haproxy/strix-geo`,
   `/etc/haproxy/strix-shield`, `/etc/haproxy/strix-portal`, `/etc/haproxy/strix-identity/users.map`, die Variablen `txn.strix_…`, `strix_blocked_…`, `strix_allowed_countries`, die Backends `strix_bans`, `strix_watch` und
   `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, Cookie `strix_portal`, die Cookies `strix_oidc_…`, das Backend `strix_login` und die Pfade

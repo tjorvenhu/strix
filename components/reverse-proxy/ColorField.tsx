@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
-import { isHexColor } from '@/ui/static/page';
+import { isHexColor } from '@/lib/branding/color';
 import { useT } from '@/lib/i18n/react';
 
 /**

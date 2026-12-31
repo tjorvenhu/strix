@@ -223,3 +223,19 @@ describe('PATCH einer TCP-Weiterleitung', () => {
     expect(change({ port: 5433 })).toMatchObject({ port: 5433, allowedSources: ['192.0.2.0/24'] });
   });
 });
+
+describe('Eine Liste, die als einzelner Text kommt', () => {
+  const text = addService(FRAME, readServiceRequest({
+    scope: 'WEB', id: 'intern', domains: ['intern.example.org'], servers: [{ target: '10.0.0.5:80' }],
+    lockedDomains: ['intern.example.org'], allowedIps: ['10.0.0.0/8'], deniedPaths: ['/admin/*'],
+  }));
+  const change = (body: Record<string, unknown>) =>
+    parseHaproxyConfig(replaceService(text, 'intern', readServiceRequest(mergeServicePatch(parseHaproxyConfig(text)[0], body))))[0];
+
+  it('ist ein Eintrag und öffnet keinen gesperrten Pfad', () => {
+    expect(change({ deniedPaths: '/admin/*' }).deniedPaths).toEqual(['/admin/*']);
+    expect(change({ bypassIps: '192.0.2.1' }).bypassIps).toEqual(['192.0.2.1']);
+    expect(change({ allowedIps: '192.0.2.9' }).allowedIps).toEqual(['192.0.2.9']);
+    expect(change({ deniedPaths: null, allowedIps: null })).toMatchObject({ deniedPaths: [], allowedIps: ['10.0.0.0/8'] });
+  });
+});

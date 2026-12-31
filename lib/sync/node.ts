@@ -10,6 +10,7 @@ import { getSettings } from '../settings';
 import { probeProxy } from '../haproxy/provision';
 import { ROOT_DIRS, localFingerprint } from './bundle';
 import { localDataFingerprint } from './data-collect';
+import { localLookFingerprint } from './look-store';
 import { getSyncSettings, type SyncSettings } from './store';
 import { SYNC_PROTOCOL, type ApplyState, type NodeReport } from './types';
 
@@ -59,7 +60,9 @@ export async function dataIntact(settings: Pick<SyncSettings, 'applied'>): Promi
   const expected = settings.applied?.localDataFingerprint;
   if (!expected) return null;
   try {
-    return (await localDataFingerprint()) === expected;
+    if ((await localDataFingerprint()) !== expected) return false;
+    const look = settings.applied?.localLookFingerprint;
+    return !look || (await localLookFingerprint()) === look;
   } catch {
     return null;
   }
@@ -85,6 +88,7 @@ export async function nodeReport(apply: ApplyState | null): Promise<NodeReport> 
           seq: sync.applied.seq,
           at: sync.applied.at,
           data: sync.applied.dataFingerprint ?? null,
+          look: sync.applied.lookFingerprint ?? null,
         }
       : null,
     // Nur ein Folgeknoten hat einen Stand, der von woanders kommt.

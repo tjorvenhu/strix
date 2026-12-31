@@ -31,7 +31,7 @@ import { normalizeDomain } from './zones';
 const LABEL = 'OVHcloud';
 
 /** Die Regionen, unter den Namen, die auch acme.sh benutzt. Die erste ist die Vorgabe. */
-export const OVH_ENDPOINTS = {
+const OVH_ENDPOINTS = {
   'ovh-eu': 'https://eu.api.ovh.com/1.0',
   'ovh-ca': 'https://ca.api.ovh.com/1.0',
   'ovh-us': 'https://api.us.ovhcloud.com/1.0',

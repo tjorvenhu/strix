@@ -1686,7 +1686,13 @@ button.kpi { display: flex; flex-direction: column; justify-content: flex-start;
   background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font-weight: 600;
 }
 
-.custom-select-option:hover { background: var(--surface-hover); }
+.custom-select-option:is(:hover, .is-current:not(.active)) { background: var(--surface-hover); }
+
+/* Unter dem klebenden Suchfeld wäre der Eintrag nicht zu sehen. */
+.custom-select-search ~ .custom-select-option { scroll-margin-top: 3.25rem; }
+
+/* Den Fokus zeigt der Eintrag, auf dem man steht, nicht der Kasten der Liste. */
+.custom-select-dropdown:focus { outline: none; }
 
 .custom-select-option .icon { color: var(--text-tertiary); flex-shrink: 0; }
 
@@ -1940,7 +1946,7 @@ button.kpi { display: flex; flex-direction: column; justify-content: flex-start;
 }
 
 .global-search__item {
-  display: flex; flex-direction: column; gap: 0.125rem;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 0.75rem;
   width: 100%; min-height: 2.5rem; padding: 0.375rem 1rem;
   border: none; border-radius: var(--radius); background: none;
   text-align: left; cursor: pointer; font: inherit;
@@ -1948,12 +1954,19 @@ button.kpi { display: flex; flex-direction: column; justify-content: flex-start;
 
 .global-search__item--active { background: var(--surface-hover); }
 
+.global-search__item-icon { grid-row: 1 / span 2; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius); background: var(--surface-hover); color: var(--text-secondary); transition: color var(--shell-base), background var(--shell-base); }
+.global-search__item--active .global-search__item-icon { background: var(--accent-light); color: var(--accent); }
+
 .global-search__item-title {
+  grid-column: 2;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 0.875rem; color: var(--text);
 }
 
+.global-search__item > .global-search__item-title:last-child { grid-row: 1 / span 2; }
+
 .global-search__item-subtitle {
+  grid-column: 2;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 0.75rem; color: var(--text-secondary);
 }

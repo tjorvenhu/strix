@@ -98,8 +98,8 @@ describe('„Standard“ mit Darstellung', () => {
     expect(file).toContain('class="ll"');
     expect(file).toContain('class="ld"');
     expect(file).toContain('@media(prefers-color-scheme:dark){.logo .ll{display:none}');
-    // Mit Akzentfarbe gibt es nur eine Fassung, und das helle Logo bleibt draußen.
-    expect(renderErrorFile(503, defaultPageDesign(), brand({ logoDark: LOGO_DARK }))).not.toContain('class="ld"');
+    // Auch mit Akzentfarbe: die dunkle Fassung der Seite wird aus ihr gerechnet.
+    expect(renderErrorFile(503, defaultPageDesign(), brand({ logoDark: LOGO_DARK }))).toContain('class="ld"');
   });
 });
 

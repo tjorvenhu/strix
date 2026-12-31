@@ -22,7 +22,8 @@ import {
   toCreateInput,
   validateCreateInput,
 } from '@/lib/haproxy/config';
-import { addStream, assignStreamId, parseStreams, toStreamInput, validateStreamInput } from '@/lib/haproxy/streams';
+import { addStream, assignStreamId, parseStreams, validateStreamInput } from '@/lib/haproxy/streams';
+import { toStreamInput } from '../helpers/stream-input';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
 import { createTranslator, germanText, translate, type Message } from '@/lib/i18n/translate';
 
@@ -912,5 +913,58 @@ ${lines.map((line) => `    ${line}`).join('\n')}
   it('bleibt ein Hindernis, wo eine eigene Zeile nicht ginge', () => {
     for (const line of ['http-request lua.foo', 'use-server a if TRUE', 'http-request set-var(txn.strix_x) int(1)']) expect(read([line], true).problems, line).toHaveLength(1);
     expect(read(['acl intern src 10.0.0.0/8', 'http-request deny if !intern'], true).problems).toHaveLength(1);
+  });
+});
+
+describe('Ein Frontend an einer internen Adresse', () => {
+  const read = (...binds: string[]) =>
+    parseImport(`frontend f\n    mode http\n${binds.map((bind) => `    bind ${bind}\n`).join('')}    use_backend app if { hdr(host) -i app.example.org }\n\nbackend app\n    mode http\n    server a 10.0.0.9:80\n`).entries[0];
+
+  it('wird nicht übernommen: danach käme jeder hinein', () => {
+    for (const bind of ['10.0.0.5:443 ssl crt /x', '127.0.0.1:80', '[fd00::1]:443 ssl crt /x', '/run/web.sock', ':443 ssl crt /x interface wg0']) {
+      expect(read(bind).problems.join(), bind).toContain('nur an einer internen Adresse');
+      expect(read(bind).service, bind).toBeNull();
+    }
+  });
+
+  it('ist kein Grund, wo der Port von überall erreichbar war', () => {
+    for (const binds of [[':443 ssl crt /x'], ['203.0.113.5:443 ssl crt /x'], ['[2001:db8::5]:443 ssl crt /x'], ['10.0.0.5:443 ssl crt /x', '*:80']]) {
+      expect(read(...binds).problems, binds.join()).toEqual([]);
+    }
+  });
+});
+
+describe('Was in defaults steht und ein Ziel ändert', () => {
+  const read = (vorgaben: string[], servers = 1) =>
+    parseImport(
+      `defaults std\n    mode http\n${vorgaben.map((line) => `    ${line}\n`).join('')}\nfrontend f from std\n    bind :443 ssl crt /x\n    use_backend app if { hdr(host) -i app.example.org }\n\nbackend app from std\n${Array.from({ length: servers }, (_, i) => `    server s${i} 10.0.0.${i + 1}:80\n`).join('')}`
+    ).entries[0];
+
+  it('ist ein Grund, mit Zeile', () => {
+    expect(read(['http-request deny if !{ src 10.0.0.0/8 }']).problems).toEqual([expect.stringMatching(/^Zeile 3: Die Regel „http-request deny“/)]);
+    expect(read(['default-server ssl verify none']).problems).toEqual([expect.stringMatching(/^Zeile 3: „default-server ssl verify none“/)]);
+    expect(read(['balance leastconn'], 2).problems).toEqual([expect.stringMatching(/^Zeile 3: „balance leastconn“/)]);
+    expect(read(['default-server check'], 2).service).toBeNull();
+  });
+
+  it('ist keiner, wenn es am Ziel nichts ändert', () => {
+    for (const line of ['default-server inter 3s fall 3', 'default-server check', 'balance leastconn', 'timeout server 60s', 'option httplog']) {
+      expect(read([line]).problems, line).toEqual([]);
+    }
+    expect(read(['balance roundrobin', 'default-server inter 3s'], 2).problems).toEqual([]);
+  });
+
+  it('gilt nur für Abschnitte, die davon erben', () => {
+    const text = 'defaults a\n    mode http\n    default-server ssl verify none\n\ndefaults b\n    mode http\n\nfrontend f\n    bind :443 ssl crt /x\n    use_backend app if { hdr(host) -i app.example.org }\n\nbackend app\n    server s 10.0.0.1:80\n';
+    expect(parseImport(text).entries[0].problems).toEqual([]);
+    expect(parseImport(text.replace('backend app\n', 'backend app from a\n')).entries[0].problems).toHaveLength(1);
+  });
+});
+
+describe('Ein längerer Pfad unter einem kürzeren davor', () => {
+  it('kam nie zum Zug und fällt weg', () => {
+    const { entries, skipped } = parseImport('frontend f\n    mode http\n    bind :443 ssl crt /x\n    acl h hdr(host) -i app.example.org\n    use_backend a if h { path_beg /api }\n    use_backend b if h { path_beg /api/v2 }\n    use_backend a if h\n\nbackend a\n    mode http\n    server s 10.0.0.1:80\n\nbackend b\n    mode http\n    server s 10.0.0.2:80\n');
+    expect(entries[0].service?.routes.map((route) => route.paths)).toEqual([['/api']]);
+    expect(skipped.some(({ line, reason }) => line === 6 && reason.includes('kam nie zum Zug'))).toBe(true);
   });
 });

@@ -4,7 +4,7 @@ import { Palette } from 'lucide-react';
 import type { DesignColors } from '@/lib/haproxy/page-design';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
-import { STATIC_THEME_DEFAULTS } from '@/ui/static/page';
+import { followsSystem, STATIC_THEME_DEFAULTS } from '@/ui/static/page';
 import ColorField from '../ColorField';
 
 const COLOR_FIELDS: { key: keyof DesignColors; label: string; hint: string }[] = [
@@ -62,6 +62,11 @@ export default function ColorsSection({
           onChange={(value) => onChange({ ...colors, [field.key]: value })}
         />
       ))}
+      {!followsSystem(colors) ? (
+        <span className="form-hint">{t('Mit diesem dunklen Hintergrund ist die Seite immer dunkel.')}</span>
+      ) : Object.values(colors).some(Boolean) || brandAccent ? (
+        <span className="form-hint">{t('Im dunklen Modus rechnet Strix passende dunkle Töne daraus.')}</span>
+      ) : null}
     </section>
   );
 }

@@ -479,10 +479,14 @@ export const mail: Dictionary = {
   "Das Logo aus der Darstellung ist allein größer als eine ganze Seite ({max} Bytes). Die Seiten zeigen deshalb kein Logo, und einen Namen gibt es in der Darstellung nicht.": "The logo from Appearance alone is larger than a whole page ({max} bytes). The pages therefore show no logo, and Appearance has no name set.",
   "Das Logo aus der Darstellung passt mit den jetzigen Texten nicht in die Seiten, die höchstens {max} Bytes haben dürfen. Statt seiner steht der Name.": "With the current texts, the logo from Appearance does not fit into the pages, which may have at most {max} bytes. The name is shown instead.",
   "Das Logo aus der Darstellung passt mit den jetzigen Texten nicht in die Seiten, die höchstens {max} Bytes haben dürfen. Die Seiten zeigen deshalb kein Logo, und einen Namen gibt es in der Darstellung nicht.": "With the current texts, the logo from Appearance does not fit into the pages, which may have at most {max} bytes. The pages therefore show no logo, and Appearance has no name set.",
-  "Die helle Fassung des Logos passt nicht zusätzlich in die Seiten. Im dunklen Modus steht deshalb das Logo selbst.": "The light version of the logo does not fit into the pages as well. In dark mode the logo itself is shown.",
   "Strix wird um {time} Uhr selbsttätig aktualisiert. Unter „Updates“ geht es auch sofort.":
     "Strix is updated automatically at {time}. Under “Updates” you can do it right away.",
 
   // Fassungen der Konfiguration
   "Fassung zurückholen": "Restore version",
+  "Die helle Fassung des Logos passt nicht zusätzlich in die Seiten. Im dunklen Modus steht deshalb das Logo selbst auf einer weißen Fläche.": "The light version of the logo does not fit into the pages as well. In dark mode the logo itself is shown on a white area.",
+  "Mit diesem dunklen Hintergrund ist die Seite immer dunkel.": "With this dark background the page is always dark.",
+  "Im dunklen Modus rechnet Strix passende dunkle Töne daraus.": "In dark mode Strix derives matching dark tones from them.",
+  "Im dunklen Modus: {file}": "In dark mode: {file}",
+  "Im dunklen Modus steht das Logo auf einer weißen Fläche.": "In dark mode the logo stands on a white area.",
 };

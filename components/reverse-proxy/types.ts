@@ -23,9 +23,6 @@ export interface ProxyRow {
   host: string;
   version: string | null;
   acmeReady: boolean;
-  /** Wie viele Zeilen der Grundkonfiguration in der Datei fehlen. Fehlt das
-   *  Feld (andere Routen), ist es unbekannt. */
-  baseConfigMissing?: number;
   /** Gesetzt, solange HAProxy zur Probe auf anderen Ports lauscht. */
   trialPorts?: TrialPort[];
   /** Die eingerichteten DNS-Anbieter. Leer heißt: keine
@@ -133,6 +130,19 @@ export function newGroupName(proxies: ProxyRow[]): string {
   let name = DEFAULT_SCOPE;
   for (let n = 2; taken.has(name); n++) name = `${DEFAULT_SCOPE}_${n}`;
   return name;
+}
+
+/**
+ * Die Gruppen, die ein Formular zur Wahl stellt. Unvollständige (nur einer der beiden Marker) nicht: der
+ * Block landete sonst irgendwo. Die der Oberfläche auch nicht, außer der Eintrag liegt schon darin
+ * (`current`; `refuseSurfaceScopeEntry`, dieselbe Regel wie die Route).
+ */
+export function selectableScopes(proxies: ProxyRow[], serverId: string, current: string | null | undefined): HaproxyScopeInfo[] {
+  const proxy = proxies.find((p) => p.$id === serverId);
+  const surface = proxy?.surface?.scope?.toUpperCase() ?? null;
+  return (proxy?.scopes ?? []).filter(
+    ({ name, complete }) => complete && (surface === null || name.toUpperCase() !== surface || current?.toUpperCase() === surface)
+  );
 }
 
 /** Mit welcher Gruppe ein Formular beginnt: die erste gewünschte, die zur Wahl steht, sonst die erste der Liste. */

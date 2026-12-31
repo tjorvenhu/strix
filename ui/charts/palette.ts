@@ -50,21 +50,6 @@ export function seriesColor(index: number): string {
   return shade(base)
 }
 
-/**
- * Zustand statt Reihe: gut, Warnung, Fehler. Für Referenzlinien und für Diagramme, deren
- * Teile Zustände sind (Sprachqualität, Statusklassen). Nie als „Reihe 4" verwenden, und
- * immer mit Wort daneben: eine Farbe allein ist keine Auskunft.
- */
-export type ChartTone = "accent" | "success" | "warning" | "danger" | "muted"
-
-export const TONE_COLOR: Record<ChartTone, string> = {
-  accent: "var(--accent)",
-  success: "var(--success)",
-  warning: "var(--warning)",
-  danger: "var(--danger)",
-  muted: "var(--text-tertiary)",
-}
-
 /** Beschriftung der Achsen: klein und zurückhaltend, die Kurve ist die Aussage. */
 export const AXIS_TICK = { fontSize: 11, fill: "var(--text-tertiary)" } as const
 

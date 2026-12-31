@@ -20,6 +20,7 @@
  * ohne Punkt, Priorität als eigenes Feld, Text ohne Anführungszeichen.
  */
 
+import type { DnsRecord } from './records';
 import { normalizeDomain, recordName } from './zones';
 
 /** Ein Wert in seinem Satz, wörtlich wie der Anbieter ihn führt. */
@@ -31,6 +32,9 @@ export interface RecordKey {
 
 /** Arten, von denen ein Name nur einen Wert trägt. */
 export const SINGLE_VALUE_TYPES: readonly string[] = ['CNAME'];
+
+/** Arten, deren Wert auf einen Hostnamen zeigt, die Priorität als eigenes Feld. */
+export const HOST_TYPES: readonly string[] = ['CNAME', 'MX', 'NS'];
 
 /** Arten, deren Wert ein Hostname ist. */
 const NAME_TYPES: readonly string[] = ['CNAME', 'NS'];
@@ -169,4 +173,22 @@ export function rrsetFqdn(name: string, zoneName: string): string {
   const value = normalizeDomain(name);
   const zone = normalizeDomain(zoneName);
   return value === '' || value === '@' ? zone : `${value}.${zone}`;
+}
+
+/** Ein Eintrag bei einem Anbieter, der einzelne Einträge mit Kennung und Priorität führt. `name` ist der volle Name. */
+export function plainRecord(
+  raw: { id: string | number; type: string; content: string; ttl: number; prio?: number },
+  name: string
+): DnsRecord {
+  return {
+    id: String(raw.id),
+    type: raw.type,
+    name,
+    content: raw.type === 'TXT' ? parseTxt(raw.content) : HOST_TYPES.includes(raw.type) ? normalizeDomain(raw.content) : raw.content,
+    ttl: raw.ttl ?? null,
+    proxied: false,
+    priority: raw.type === 'MX' ? (raw.prio ?? null) : null,
+    comment: null,
+    locked: raw.type === 'SOA',
+  };
 }

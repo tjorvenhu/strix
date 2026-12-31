@@ -10,6 +10,7 @@ import { designPageSizes, designSizeError } from '@/lib/haproxy/design-pages';
 import { errorFiles, renderErrorFile } from '@/lib/haproxy/error-pages';
 import { lockPages, renderLockPage } from '@/lib/haproxy/lock-page';
 import { CUSTOM_PAGE_STARTER, renderCustomPage } from '@/lib/haproxy/custom-page';
+import { contrastRatio } from '@/lib/branding/color';
 import { renderErrorPage } from '@/ui/static/page';
 
 /**
@@ -87,17 +88,33 @@ describe('die Seite von Strix', () => {
     expect(html).not.toMatch(/url\(|@import|<link/);
   });
 
-  it('hat eine dunkle Fassung, aber nur ohne eigene Farben', () => {
+  it('hat eine dunkle Fassung, auch zu eigenen Farben, mit lesbarem Text und Knopf', () => {
     expect(html).toContain('@media(prefers-color-scheme:dark)');
     expect(html).toContain('color-scheme:light dark');
-    for (const colors of [{ accent: '#ff0000' }, { background: '#ffffff' }, { text: '#111111' }]) {
-      expect(renderErrorPage(503, {}, colors)).not.toContain('prefers-color-scheme');
+    for (const colors of [{ accent: '#1b5e4a' }, { background: '#ffffff' }, { background: '#f4efe6', text: '#111111', accent: '#7a0010' }]) {
+      const page = renderErrorPage(503, {}, colors);
+      const dark = /prefers-color-scheme:dark\)\{:root\{([^}]*)\}/.exec(page)![1];
+      const value = (name: string) => dark.split(';').findLast((entry) => entry.startsWith(`--${name}:`))!.split(':')[1];
+      expect(contrastRatio(value('text'), value('surface'))).toBeGreaterThan(7);
+      expect(contrastRatio(value('text-tertiary'), value('surface'))).toBeGreaterThan(4.5);
+      expect(contrastRatio(value('accent'), value('on-accent'))).toBeGreaterThan(4.5);
     }
   });
 
-  it('hellt das Logo von Strix auf einem dunklen eigenen Grund auf, auf hellem nicht', () => {
+  it('bleibt mit einem dunklen eigenen Hintergrund, wie sie ist', () => {
+    expect(renderErrorPage(503, {}, { background: '#101418' })).not.toContain('prefers-color-scheme');
+  });
+
+  it('stellt ein eigenes Logo im Dunkeln auf eine helle Fläche, außer es gibt eine helle Fassung', () => {
+    const src = 'data:image/png;base64,AAAA';
+    expect(renderErrorPage(503, {}, { logo: { src } })).toContain('background:#fff}}');
+    expect(renderErrorPage(503, {}, { logo: { src, darkSrc: src } })).not.toContain('background:#fff}}');
+    expect(renderErrorPage(503, {}, { logo: { src }, background: '#101418' })).not.toContain('background:#fff}}');
+  });
+
+  it('hellt das Logo von Strix auf dunklem Grund auf', () => {
     expect(renderErrorPage(503, {}, { background: '#101418' })).toContain('.logo path[fill="#14181f"]{fill:');
-    expect(renderErrorPage(503, {}, { background: '#ffffff' })).not.toContain('.logo path[');
+    expect(renderErrorPage(503, {}, { background: '#ffffff' })).toMatch(/prefers-color-scheme:dark\)\{:root\{[^}]*\}\.logo path\[/);
   });
 
   it('nennt den Code sichtbar', () => {

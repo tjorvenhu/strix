@@ -108,6 +108,7 @@ export async function portalState(request: Request, host: string): Promise<Respo
   }
   const response = await renderAccessPage(
     {
+      symbol: 'ended',
       title: both(msgid('Beendet')),
       subtitle: both(msgid('Ihre Adresse ist nicht mehr freigeschaltet.')),
       body: staticButton(both(msgid('Neu anmelden')), PORTAL_PATHS.login),

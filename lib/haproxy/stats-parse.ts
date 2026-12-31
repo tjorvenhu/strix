@@ -246,11 +246,7 @@ function toNumber(value: string | undefined): number | null {
 export interface ProcessInfo {
   version: string | null;
   uptimeSec: number | null;
-  /** `CumReq` — Anfragen seit dem Start, über alle Abschnitte. */
-  cumulativeRequests: number | null;
   currentConnections: number | null;
-  connectionRate: number | null;
-  sslRate: number | null;
   /** `Idle_pct` — wie viel Leerlauf der Prozess noch hat. */
   idlePct: number | null;
   maxConnections: number | null;
@@ -269,10 +265,7 @@ export function parseProcessInfo(text: string): ProcessInfo {
   return {
     version: values.get('Version') ?? null,
     uptimeSec: num('Uptime_sec'),
-    cumulativeRequests: num('CumReq'),
     currentConnections: num('CurrConns'),
-    connectionRate: num('ConnRate'),
-    sslRate: num('SslRate'),
     idlePct: num('Idle_pct'),
     maxConnections: num('Maxconn'),
   };

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react"
 import { createPortal } from "react-dom"
@@ -13,14 +14,20 @@ import { useRouter } from "next/navigation"
 import { Search } from "lucide-react"
 import { useT } from "@/lib/i18n/react"
 
-interface GlobalSearchItem {
+export interface GlobalSearchItem {
+  /** Wohin Enter führt. Mit `run` nur eine Kennung. */
   href: string
+  /** Statt eines Seitenwechsels. */
+  run?: () => void
+  icon?: ComponentType<{ size?: number | string }>
   title: string
   subtitle?: string | null
 }
 
 export interface GlobalSearchGroup {
   label: string
+  /** Passt nur am Rande: was `search` findet, steht davor. */
+  weak?: boolean
   items: GlobalSearchItem[]
 }
 
@@ -37,10 +44,10 @@ interface GlobalSearchProps {
    * stehen sofort da, auch während `search` noch läuft, und vor dessen Gruppen.
    */
   localGroups?: (query: string) => GlobalSearchGroup[]
+  /** Was dasteht, solange nichts getippt ist. */
+  suggestions?: () => GlobalSearchGroup[]
   /** Ab so vielen Zeichen wird gesucht. */
   minLength?: number
-  /** Die Seite dahinter scrollt nicht mit, solange die Suche offen ist. */
-  lockScroll?: boolean
 }
 
 // SSR-sicherer Mounted-Check ohne setState im Effekt: Server-Snapshot false,
@@ -68,7 +75,7 @@ export function openGlobalSearch() {
  * Wonach gesucht wird, gibt der Aufrufer herein. Form und Bedienung stehen hier, die
  * Regeln dazu (`.global-search*`) in `css/tool-vocabulary.css`.
  */
-export default function GlobalSearch({ placeholder, search, localGroups, minLength = 2, lockScroll = false }: GlobalSearchProps) {
+export default function GlobalSearch({ placeholder, search, localGroups, suggestions, minLength = 2 }: GlobalSearchProps) {
   const router = useRouter()
   const { t, rich } = useT()
   const mounted = useMounted()
@@ -117,14 +124,6 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
   }, [])
 
   useEffect(() => {
-    if (!open || !lockScroll) return
-    document.body.style.overflow = "hidden"
-    return () => {
-      document.body.style.overflow = ""
-    }
-  }, [open, lockScroll])
-
-  useEffect(() => {
     if (open) inputRef.current?.focus()
   }, [open])
 
@@ -158,15 +157,16 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
   // sehen noch per Tastatur ansteuerbar sein.
   const local = searching && localGroups ? localGroups(trimmed) : []
   const answer = remote?.query === trimmed ? remote : null
-  const groups: GlobalSearchGroup[] = searching ? [...local, ...(answer?.groups ?? [])] : []
+  const groups: GlobalSearchGroup[] = searching ? [...local.filter((group) => !group.weak), ...(answer?.groups ?? []), ...local.filter((group) => group.weak)] : trimmed === "" && open && suggestions ? suggestions() : []
   const flatItems = groups.flatMap((group) => group.items)
   // Die Trefferliste kann unter der Markierung kürzer werden (neue Antwort).
   const active = Math.min(activeIndex, Math.max(flatItems.length - 1, 0))
 
-  const navigateTo = useCallback(
-    (href: string) => {
+  const choose = useCallback(
+    (item: GlobalSearchItem) => {
       close()
-      router.push(href)
+      if (item.run) item.run()
+      else router.push(item.href)
     },
     [close, router]
   )
@@ -185,7 +185,7 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
     } else if (event.key === "Enter") {
       event.preventDefault()
       const item = flatItems[active]
-      if (item) navigateTo(item.href)
+      if (item) choose(item)
     }
   }
 
@@ -225,7 +225,7 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
         </div>
 
         <div className="global-search__results" id="global-search-results" role="listbox" ref={listRef}>
-          {!searching ? (
+          {!searching && flatItems.length === 0 ? (
             <p className="global-search__empty">{t("Mindestens {count} Zeichen eingeben.", { count: minLength })}</p>
           ) : flatItems.length === 0 ? (
             <p className="global-search__empty">{!answer ? t("Suche läuft…") : t("Keine Treffer für „{query}“.", { query: trimmed })}</p>
@@ -238,6 +238,7 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
                   <div className="global-search__group-label">{group.label}</div>
                   {group.items.map((item, i) => {
                     const index = groupOffset + i
+                    const Icon = item.icon
                     return (
                       <button
                         type="button"
@@ -248,8 +249,13 @@ export default function GlobalSearch({ placeholder, search, localGroups, minLeng
                         aria-selected={index === active}
                         className={index === active ? "global-search__item global-search__item--active" : "global-search__item"}
                         onMouseEnter={() => setActiveIndex(index)}
-                        onClick={() => navigateTo(item.href)}
+                        onClick={() => choose(item)}
                       >
+                        {Icon && (
+                          <span className="global-search__item-icon" aria-hidden="true">
+                            <Icon size={16} />
+                          </span>
+                        )}
                         <span className="global-search__item-title">{item.title}</span>
                         {item.subtitle && <span className="global-search__item-subtitle">{item.subtitle}</span>}
                       </button>

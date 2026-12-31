@@ -429,7 +429,7 @@ async function readRuns(): Promise<SystemRuns> {
         error: run.error?.split('\n')[0] ?? null,
       })),
       running: runs.filter((run) => run.status === 'running').length,
-      failed: [...latest.values()].filter((run) => run.status === 'error' && !run.acknowledged).length,
+      failed: [...latest.values()].filter((run) => run.status === 'error').length,
     };
   } catch {
     return { recent: null, running: null, failed: null };

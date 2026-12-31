@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useState, type ReactNode } from 'react';
+import { AccountButton } from '@/components/DetailLinks';
 import { useNow } from '@/components/useNow';
 import { runDuration } from '@/components/system/format';
 import { formatDateTime } from '@/lib/i18n';
@@ -111,7 +112,7 @@ export default function RunHistory<R extends HistoryRun>({ runs, columns, trigge
                       <td data-label={t('Dauer')}>
                         <span className="sys-num">{runDuration(run, now)}</span>
                       </td>
-                      <td data-label={t('Ausgelöst von')}>{triggeredBy(run)}</td>
+                      <td data-label={t('Ausgelöst von')}><AccountButton email={triggeredBy(run)} /></td>
                       <td data-label="actions">
                         <RunToggle open={open} onToggle={() => toggle(run.$id)} />
                       </td>

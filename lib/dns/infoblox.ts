@@ -349,7 +349,7 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
     return [...typed.flat(), ...hosts.flatMap(hostRecords)];
   }
 
-  function writeBody(access: InfobloxAccess, input: RecordWrite): { object: string; body: Record<string, unknown> } {
+  function writeBody(input: RecordWrite): { object: string; body: Record<string, unknown> } {
     const target = OBJECTS[input.type.toUpperCase()];
     if (!target) throw new ApiError(msg('Einen {type}-Eintrag schreibt Strix bei Infoblox nicht.', { type: input.type }));
     return {
@@ -417,7 +417,7 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
 
     async createRecord(token, _zone, input): Promise<DnsRecord> {
       const access = accessOf(token);
-      const { object, body } = writeBody(access, input);
+      const { object, body } = writeBody(input);
       const ref = await call<string>(access, 'POST', object, { ...body, view: access.view });
       return readBack(access, ref, input.type.toUpperCase());
     },
@@ -425,7 +425,7 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
     async updateRecord(token, _zone, current, input): Promise<DnsRecord> {
       const access = accessOf(token);
       assertOwn(current);
-      const { body } = writeBody(access, input);
+      const { body } = writeBody(input);
       const ref = await call<string>(access, 'PUT', current.id, body);
       return readBack(access, ref, input.type.toUpperCase());
     },

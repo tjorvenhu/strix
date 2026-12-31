@@ -1,7 +1,7 @@
 import {
   BadgeCheck, Bot, Code2, Cookie, CornerUpRight, EyeOff, GitBranch, Globe2, IdCard, KeyRound, Lock, Pause, Route, Scale, ShieldAlert, ShieldCheck, ShieldOff, Shrink, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
-import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import { BALANCE_HINTS, BALANCE_LABELS, locksEveryDomain, locksReaching, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { countryName } from '@/lib/country-flags';
 import type { CountryRule } from '@/lib/haproxy/countries';
 import { isOpenToAll, type HaproxyStream } from '@/lib/haproxy/streams';
@@ -83,12 +83,12 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, trans
           : t('Nur von {addresses} erreichbar: {domains}', { addresses, domains: names }),
     });
   }
-  /* Am Ziel selbst ist nichts gesperrt, HAProxy hält Besucher trotzdem auf: die Sperre einer
-   * Wildcard trifft jede Domain darunter, auch die eigene eines anderen Ziels. */
+  /* Am Ziel selbst ist nichts gesperrt, HAProxy hält Besucher trotzdem auf: eine Sperre an einem
+   * Ziel mit Wildcard trifft jede Domain darunter, auch die eigene eines anderen Ziels. */
   if (service.lockedBy.length > 0) {
     const names = proxy.services
       .filter((other) => service.lockedBy.includes(other.id))
-      .flatMap((other) => other.lockedDomains.filter(isWildcardDomain));
+      .flatMap((other) => locksReaching(other, service));
     badges.push({
       key: 'locked-by',
       tone: 'warning',
@@ -110,7 +110,7 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, trans
 }
 
 /** Aus welchen Ländern jemand an diesen Eintrag kommt, wenn nicht aus allen. */
-export function countryBadge({ blockedCountries, allowedCountries }: CountryRule, { t, locale }: Translator): TargetBadge[] {
+function countryBadge({ blockedCountries, allowedCountries }: CountryRule, { t, locale }: Translator): TargetBadge[] {
   const only = allowedCountries.length > 0;
   const codes = only ? allowedCountries : blockedCountries;
   if (codes.length === 0) return [];

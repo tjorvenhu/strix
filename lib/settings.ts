@@ -1,4 +1,6 @@
 import { getSingleton, updateDocument } from './db';
+import { readEnterprise, type EnterpriseFeature } from './enterprise-features';
+import { EXPERIMENTAL_FEATURES, readExperimental, type ExperimentalFeature } from './haproxy/experimental-features';
 import { deleteAllPasskeys } from './db/auth-tables';
 import { ApiError } from './api';
 import { encrypt } from './crypto';
@@ -74,8 +76,8 @@ const DEFAULTS: SettingsData = {
   acmeHttpReachable: false,
   oidcReturnHost: null,
   portalMinutes: DEFAULT_PORTAL_MINUTES,
-  enterprise: false,
-  experimental: true,
+  enterprise: [],
+  experimental: [...EXPERIMENTAL_FEATURES],
   shieldParked: null,
   dnsWait: DEFAULT_DNS_WAIT,
   setupStatus: null,
@@ -113,8 +115,8 @@ export function withDefaults(row: Partial<Settings>): SettingsData {
     acmeHttpReachable: merged.acmeHttpReachable === true,
     oidcReturnHost: typeof merged.oidcReturnHost === 'string' && merged.oidcReturnHost ? merged.oidcReturnHost : null,
     portalMinutes: validPortalMinutes(merged.portalMinutes) ? merged.portalMinutes : DEFAULTS.portalMinutes,
-    enterprise: merged.enterprise === true,
-    experimental: merged.experimental !== false,
+    enterprise: readEnterprise(merged.enterprise),
+    experimental: readExperimental(merged.experimental),
     shieldParked: typeof merged.shieldParked === 'string' && merged.shieldParked ? merged.shieldParked : null,
     dnsWait: validDnsWait(merged.dnsWait) ? merged.dnsWait : DEFAULTS.dnsWait,
     setupStatus: SETUP_STATUSES.includes(merged.setupStatus as SetupStatus) ? merged.setupStatus : null,
@@ -269,8 +271,8 @@ export interface SettingsInput {
   /** `null`: die Domain von Strix. */
   oidcReturnHost?: string | null;
   portalMinutes?: number;
-  enterprise?: boolean;
-  experimental?: boolean;
+  enterprise?: EnterpriseFeature[];
+  experimental?: ExperimentalFeature[];
   /** Nur für `lib/haproxy/experimental.ts` und den Abgleich. */
   shieldParked?: string | null;
   /** Sekunden, siehe `Settings.dnsWait`. */

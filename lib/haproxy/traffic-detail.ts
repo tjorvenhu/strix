@@ -32,7 +32,8 @@ export interface TrafficDetail {
   /** `null`: keine Länder-Tabelle. Adressen ohne Land stehen unter `NO_COUNTRY`. */
   countries: Counted[] | null;
   backends: (Counted & { errors: number })[];
-  paths: (Counted & { backend: string })[];
+  /** `host`, wo das Ziel genau eine Domain hat. */
+  paths: (Counted & { backend: string; host: string | null })[];
   statusCodes: Counted[];
   methods: Counted[];
   /** Die neuesten Anfragen, neueste zuerst. */

@@ -5,6 +5,7 @@ import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
 import { Ban, Bot, Copy, KeyRound, Link2, Pencil, Plus, Save, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { AddressButton } from '@/components/DetailLinks';
 import { useAllowed } from '@/components/useAllowed';
 import FormDialog from '@/components/FormDialog';
 import OwnPasswordField from '@/components/OwnPasswordField';
@@ -263,7 +264,7 @@ function ApiPage() {
     await confirm({
       title: t('Schlüssel zurückziehen'),
       message: t(
-        '„{name}“ gilt danach sofort nicht mehr. Ein Dienst, der ihn benutzt, bekommt ab dem nächsten Aufruf 401. Das betrifft auch Skripte, die gerade laufen. Der Eintrag bleibt bestehen, damit das Aktivitätsprotokoll auflösbar bleibt.',
+        '„{name}“ gilt danach sofort nicht mehr. Ein Dienst, der ihn benutzt, bekommt ab dem nächsten Aufruf 401. Das betrifft auch Skripte, die gerade laufen. Der Eintrag bleibt bestehen, damit das Audit-Log auflösbar bleibt.',
         { name: token.name }
       ),
       confirmLabel: t('Zurückziehen'),
@@ -375,7 +376,12 @@ function ApiPage() {
                 </EntityField>
                 <EntityField label={t('Zuletzt benutzt')}>
                   {lastUsed(locale, token.lastUsedAt, now) ?? t('noch nie')}
-                  {token.lastUsedIp ? ` · ${token.lastUsedIp}` : ''}
+                  {token.lastUsedIp && (
+                    <>
+                      {' · '}
+                      <AddressButton ip={token.lastUsedIp} />
+                    </>
+                  )}
                 </EntityField>
               </EntityCard>
             ))}
@@ -510,7 +516,7 @@ function ApiPage() {
               {t('Name')}
               <InfoHint
                 text={t(
-                  'Steht so im Aktivitätsprotokoll und in der Liste der Vorgänge oben. Der Name des Dienstes, nicht der des Menschen.'
+                  'Steht so im Audit-Log und unter „Logs“ als Auslöser. Der Name des Dienstes, nicht der des Menschen.'
                 )}
               />
             </label>

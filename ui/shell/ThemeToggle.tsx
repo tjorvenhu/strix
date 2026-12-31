@@ -18,7 +18,8 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
-function change(next: Theme) {
+/** Auch für die Suche, die ohne diesen Knopf umschaltet. */
+export function changeTheme(next: Theme) {
   applyTheme(next)
   listeners.forEach((listener) => listener())
 }
@@ -26,7 +27,7 @@ function change(next: Theme) {
 /** Die neue Fassung wächst als Kreis aus dem Knopf. Ohne View Transitions wechselt sie sofort. */
 function reveal(button: HTMLElement, next: Theme) {
   if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    change(next)
+    changeTheme(next)
     return
   }
   const box = button.getBoundingClientRect()
@@ -34,7 +35,7 @@ function reveal(button: HTMLElement, next: Theme) {
   const y = box.top + box.height / 2
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
   void document
-    .startViewTransition(() => change(next))
+    .startViewTransition(() => changeTheme(next))
     .ready.then(() =>
       document.documentElement.animate(
         { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },

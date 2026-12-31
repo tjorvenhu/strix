@@ -87,6 +87,22 @@ export function seenFrom(id: string, address: string, minutes: number, now = Dat
   });
 }
 
+/** Keine Adresse ist länger frei, als eine Freischaltung heute dauert: eine kürzere Dauer gilt auch für offene. */
+export async function capGrants(minutes: number, now = Date.now()): Promise<void> {
+  const latest = now + minutes * 60_000;
+  const tooLong = (grant: PortalGrant) => grant.addresses.some((entry) => Date.parse(entry.until) > latest);
+  for (const { $id } of (await listGrants()).filter(tooLong)) {
+    await alone($id, async () => {
+      const grant = await findDocument<PortalGrant>(COLLECTIONS.PORTAL_GRANTS, $id);
+      if (!grant || !tooLong(grant)) return;
+      const until = new Date(latest).toISOString();
+      await updateDocument<PortalGrant>(COLLECTIONS.PORTAL_GRANTS, $id, {
+        addresses: grant.addresses.map((entry) => (Date.parse(entry.until) > latest ? { ...entry, until } : entry)),
+      });
+    });
+  }
+}
+
 /** Wirft nicht, wenn es sie schon nicht mehr gibt: am Ende ist dasselbe erreicht. */
 export function endGrant(id: string): Promise<PortalGrant | null> {
   return alone(id, async () => {

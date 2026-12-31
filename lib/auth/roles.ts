@@ -11,6 +11,7 @@
  * eines Kontos geht mit dem Abgleich mit (`lib/sync/data.ts`).
  */
 
+import { randomBytes } from 'node:crypto';
 import { isUserRole, type UserRole } from '../access';
 import { createDocument, deleteDocument, findDocument, listAll, updateDocument } from '../db';
 import { COLLECTIONS, type UserRoleRow } from '../types';
@@ -51,21 +52,41 @@ export async function groupsRole(userId: string, given?: OwnRole): Promise<UserR
   return groups.length === 0 ? own.role : strongestRole(own.role, groupsOf(userId, groups, await listIdentities(userId)));
 }
 
-/** Die eigene Rolle jedes Kontos, das eingeschränkt oder gesperrt ist. */
-export async function limitedRoles(): Promise<Map<string, OwnRole>> {
-  return new Map((await listAll<UserRoleRow>(COLLECTIONS.USER_ROLES)).map((row) => [row.$id, known(row)]));
+/** Was in den Zeilen steht, mit dem Zeichen der letzten Sperre (`blockMark`). */
+export interface StoredRole extends OwnRole {
+  mark: string | null;
 }
 
-export async function writeRole(userId: string, { role, blocked }: OwnRole): Promise<void> {
+const stored = (row: UserRoleRow): StoredRole => ({ ...known(row), mark: row.blockMark ?? null });
+
+export async function storedRoles(): Promise<Map<string, StoredRole>> {
+  return new Map((await listAll<UserRoleRow>(COLLECTIONS.USER_ROLES)).map((row) => [row.$id, stored(row)]));
+}
+
+export async function storedRole(userId: string): Promise<StoredRole> {
   const row = await findDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId);
-  if (role === 'all' && !blocked) {
+  return row ? stored(row) : { ...UNLIMITED, mark: null };
+}
+
+/** Die eigene Rolle jedes Kontos, das eingeschränkt oder gesperrt ist. */
+export async function limitedRoles(): Promise<Map<string, OwnRole>> {
+  const limited = [...(await storedRoles())].filter(([, { role, blocked }]) => role !== 'all' || blocked);
+  return new Map(limited.map(([id, { role, blocked }]) => [id, { role, blocked }]));
+}
+
+/** `mark`: das Zeichen vom Hauptknoten. Ohne Angabe entsteht mit jeder neuen Sperre eines. */
+export async function writeRole(userId: string, { role, blocked }: OwnRole, mark?: string | null): Promise<void> {
+  const row = await findDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId);
+  const before = row?.blockMark ?? null;
+  const blockMark = mark !== undefined ? mark : blocked && row?.blocked !== true ? randomBytes(6).toString('hex') : before;
+  if (role === 'all' && !blocked && !blockMark) {
     if (row) await deleteDocument(COLLECTIONS.USER_ROLES, userId);
   } else if (!row) {
-    await createDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, { role, blocked }, userId);
-  } else if (row.role !== role || (row.blocked === true) !== blocked) {
-    await updateDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId, { role, blocked });
+    await createDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, { role, blocked, blockMark }, userId);
+  } else if (row.role !== role || (row.blocked === true) !== blocked || before !== blockMark) {
+    await updateDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId, { role, blocked, blockMark });
   }
 }
 
 /** Als gäbe es keine Einschränkung: für ein Konto, das es nicht mehr gibt. */
-export const clearRole = (userId: string) => writeRole(userId, UNLIMITED);
+export const clearRole = (userId: string) => writeRole(userId, UNLIMITED, null);

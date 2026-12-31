@@ -10,6 +10,7 @@ import {
   ArrowDownUp, ArrowRight, Timer, Users, ShieldBan, FileText,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import { useAllowed } from '@/components/useAllowed';
 import { usePolling } from '@/components/usePolling';
 import { errorText } from '@/components/errorText';
 import { SkeletonChart, SkeletonKpis, SkeletonRows } from '@/components/Skeleton';
@@ -149,6 +150,7 @@ export default function ReverseProxyStatsPage() {
 
 function StatsView() {
   const { apiFetch } = useApp();
+  const seesShield = useAllowed()('GET /api/haproxy/shield');
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t, plural, locale } = useT();
@@ -523,7 +525,7 @@ function StatsView() {
                 icon={<ShieldBan size={16} />}
                 label={t('Abgewiesen')}
                 value={known(totals.denied, fmt.count)}
-                href="/reverse-proxy/schutz?bereich=abgewiesen"
+                href={seesShield ? '/reverse-proxy/schutz?bereich=abgewiesen' : undefined}
               />
             </div>
           </div>

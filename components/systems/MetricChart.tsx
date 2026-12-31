@@ -8,8 +8,7 @@ import type { ChartPoint, ChartSeries } from '@/lib/systems/series';
 /**
  * Das Diagramm der Statistik. Form, Tooltip, Legende und Palette stehen in
  * `ui/charts/TimeSeriesChart.tsx`; hier stehen nur die Vorgaben der Statistik
- * (Zeitachse über `t`, eine Obergrenze für Prozente), damit die Aufrufer gleich
- * bleiben.
+ * (Zeitachse über `t`), damit die Aufrufer gleich bleiben.
  *
  * Memoisiert: die Seiten darum rendern mit jeder Uhr und jeder Abfrage neu, und
  * ein Diagramm ist teuer. `format` und `series` müssen deshalb stabil sein, Modulkonstanten
@@ -23,18 +22,12 @@ interface MetricChartProps {
   format: (value: number) => string;
   /** Breite des dargestellten Zeitraums, entscheidet über das Achsenformat. */
   rangeMs: number;
-  /** Gestapelte Flächen (Speicherbänder, Container) statt Linien. */
-  stacked?: boolean;
   /**
    * Fläche unter jeder Linie, ungestapelt: je Reihe ein Verlauf, der nach unten
    * ausläuft und mit mehr Reihen blasser wird (`TimeSeriesChart`). Geht deshalb
-   * auch bei mehreren Reihen, anders als `stacked`, dessen Bänder deckend sind.
+   * auch bei mehreren Reihen.
    */
   area?: boolean;
-  /** Balken für Summen über ein Fenster („Anfragen je Stunde"), mehrere Reihen gestapelt. */
-  bars?: boolean;
-  /** Feste Obergrenze, z. B. 100 bei Prozentwerten. */
-  max?: number;
   /** Anzahlen: nur ganze Zahlen an der Achse. Sonst steht bei kleinen Werten „1, 1, 2, 2" da. */
   integers?: boolean;
   height?: number;
@@ -49,10 +42,7 @@ function MetricChart({
   series,
   format,
   rangeMs,
-  stacked = false,
   area = false,
-  bars = false,
-  max,
   integers = false,
   height = 190,
   grow = false,
@@ -73,9 +63,7 @@ function MetricChart({
       xType="time"
       rangeMs={rangeMs}
       format={format}
-      variant={bars ? 'bars' : area || stacked ? 'area' : 'line'}
-      stacked={stacked || (bars && series.length > 1)}
-      domain={max === undefined ? undefined : [0, max]}
+      variant={area ? 'area' : 'line'}
       integers={integers}
       height={height}
       grow={grow}

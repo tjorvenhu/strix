@@ -1,8 +1,8 @@
 ---
 title: "Design: light-dark() in Teilbäumen (.browserslistrc), Farben, Standardseiten, Bedienung nach Wunsch des Nutzers"
-summary: "Warum color-scheme auf einem Teilbaum im Build wirkungslos war, was bei color-mix und --accent auffiel, was beim Ändern der Karte für Fehler- und Sperrseiten mitgezogen wird, wie Vorgänge und Menü gedacht sind. Vor Änderungen an ui/ lesen."
+summary: "Warum color-scheme auf einem Teilbaum im Build wirkungslos war, was bei color-mix und --accent auffiel, was beim Ändern der Karte für Fehler- und Sperrseiten mitgezogen wird, wie Vorgänge, Menü und Klickbarkeit gedacht sind. Vor Änderungen an ui/ lesen."
 tags: ["ui","stolperfalle","build","konvention","entscheidung"]
-updated: "2026-12-30T23:50:57.145Z"
+updated: "2026-12-31T18:30:18.151Z"
 ---
 
 ## Farben
@@ -12,14 +12,19 @@ updated: "2026-12-30T23:50:57.145Z"
 - `var(--accent)` in einer Variablen an `:root` ist dort schon ausgerechnet. Wer in einem Teilbaum `--accent` ändert, muss `--primary` neu setzen.
 - Ein `badge-status` im Seitentitel erbt dessen Zeichenabstand als feste Länge: `.page-title .badge-status` setzt ihn zurück.
 
-## Fehlerseiten, Passwortabfrage, Bot-Prüfung
+## Fehlerseiten, Passwortabfrage, Bot-Prüfung, Portal
 
-Alle drei sind dieselbe Karte aus `ui/static/page.ts`, deutsch und englisch in einem Dokument. Der Umschalter ist reines CSS, die Antwort muss unter 16 KB bleiben.
+Alle sind dieselbe Karte aus `ui/static/page.ts`, deutsch und englisch in einem Dokument. Der Umschalter ist reines CSS, was HAProxy ausliefert, muss unter 16 KB bleiben. Jedes Byte mehr CSS geht vom Platz für das Logo ab.
 
-Ändert sich die Karte oder das Logo, scheitern `tests/haproxy/page-design.test.ts` und `page-files.test.ts`: Prüfsummen für beide Sprachen (`locale`) neu rechnen und in `lib/haproxy/page-history.ts` als neuen Block ergänzen. Alte Blöcke bleiben, sonst zieht Strix bestehende Fehlerseiten nicht nach.
+- Der dunkle Modus gilt auch mit eigenen Farben (Entscheidung Dezember 2026, vorher schaltete schon der Akzent der Darstellung ihn ab). Ein Logo ohne helle Fassung steht dort auf Weiß, weil schwarze Schrift sonst weg wäre.
+- Der Nutzer will Bewegung auf diesen Seiten: Inhalt nacheinander, Knopf mit Spinner, Zeichen das sich zeichnet. Kein Glow.
+- Ändert sich die Karte oder das Logo, scheitern `tests/haproxy/page-design.test.ts` und `page-files.test.ts`: Prüfsummen für beide Sprachen (`locale`) neu rechnen und in `lib/haproxy/page-history.ts` als neuen Block ergänzen. Alte Blöcke bleiben, sonst zieht Strix bestehende Fehlerseiten nicht nach.
 
 ## Bedienung (Wünsche des Nutzers, Dezember 2026)
 
+- Möglichst alles ist anklickbar, vor allem IP-Adressen und Konten, auf jeder Seite (`components/DetailLinks.tsx`).
+- Die Suche muss jede Einstellung finden, auch unter anderen Wörtern und mit Tippfehlern (`components/shell/searchIndex.ts`).
+- Experimentelles und Enterprise-Funktionen werden einzeln per Klick auf die Kachel geschaltet, blau heißt an. Kein Schalter für alle.
 - Keine Kommandoausgabe: laufende Vorgänge zeigen grobe Schritte (`components/runs/progress.ts`), Technik nur zugeklappt. Ein Lauf dauert lokal unter einer Sekunde, deshalb hält `useRunProgress` jeden Schritt mindestens 420 ms.
 - „Ziel anlegen" sind zwei Felder, alles Weitere auf Wunsch. Nach der Gruppe fragt der Knopf nicht: gibt es mehrere, steht die erste im Kopf des Fensters und lässt sich dort wechseln (`GroupPick`). Fehlt jede, entsteht die erste (`STANDARD`) im selben Klick (`useTargetActions`).
 - Der Assistent fragt nur, was er zum Einrichten braucht. Neue Fragen gehören auf ihre Seite, nicht in den Assistenten.

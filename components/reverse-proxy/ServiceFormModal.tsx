@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import {
   Plus, Loader2, X, Server, Info, Globe, Lock,
@@ -57,7 +57,7 @@ import type { SendProxy } from '@/lib/haproxy/send-proxy';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
 import { useT } from '@/lib/i18n/react';
-import { firstSelectable, type ProxyRow } from './types';
+import { firstSelectable, selectableScopes, type ProxyRow } from './types';
 import DomainInput, { useZoneNames } from './DomainInput';
 import { FormSteps, FormWizardFooter, type FormStep } from './FormWizard';
 import GroupPick from './GroupPick';
@@ -74,6 +74,7 @@ import AdvancedTab, { routeNames, type HeaderRow, type RouteRow } from './Advanc
 import BackendTlsPick from './BackendTlsPick';
 import { TARGET_KIND_LABELS } from './TargetKindDialog';
 import TargetInput, { useTargetSuggestions } from './TargetInput';
+import { foundTls } from './targetTls';
 import { useDomainSetup } from './useDomainSetup';
 import UserPicker from './UserPicker';
 import UserHeadersSection from './UserHeadersSection';
@@ -230,7 +231,7 @@ export default function ServiceFormModal({
 }: Props) {
   const { apiFetch, session } = useApp();
   /** Ausgeschaltet zeigt der Dialog die Schutzregeln nur, wenn das Ziel sie noch trägt. */
-  const experimental = session.features?.experimental === true;
+  const { bot, behaviour } = session.features ?? {};
   const { notify } = useToast();
   const { t, rich } = useT();
   /** Zum Ansehen: dasselbe Fenster, nichts darin lässt sich ändern. */
@@ -276,16 +277,7 @@ export default function ServiceFormModal({
    *  die Routen und die Historie sie tragen. */
   const serverId = edit?.proxy.$id ?? usable[0]?.$id ?? '';
 
-  /** Die Gruppen aus der Konfiguration. Unvollständige (nur einer der beiden
-   *  Marker) stehen nicht zur Wahl: der Block landete sonst irgendwo. */
-  /** Die Gruppe der Oberfläche steht nicht zur Wahl, außer der Eintrag liegt
-   *  schon darin (`refuseSurfaceScopeEntry`, dieselbe Regel wie die Route). */
-  const surfaceScope = proxies.find((p) => p.$id === serverId)?.surface?.scope?.toUpperCase() ?? null;
-  const scopeOptions = (proxies.find((p) => p.$id === serverId)?.scopes ?? []).filter(
-    (s) =>
-      s.complete &&
-      (surfaceScope === null || s.name.toUpperCase() !== surfaceScope || edit?.service.scope?.toUpperCase() === surfaceScope)
-  );
+  const scopeOptions = selectableScopes(proxies, serverId, edit?.service.scope);
   const [scope, setScope] = useState<HaproxyScope>(
     edit?.service.scope ?? firstSelectable(scopeOptions, [source?.scope, defaultScope])
   );
@@ -380,7 +372,14 @@ export default function ServiceFormModal({
   const countryChoice = useCountryContext(countries.mode !== 'all');
   /** Wie HAProxy mit den Zielen spricht. Beim Bearbeiten aus der Datei gelesen
    *  (`readServerParams`), sonst HTTP. */
-  const [backendTls, setBackendTls] = useState<BackendTls>(source?.backendTls ?? 'off');
+  const [chosenTls, setBackendTls] = useState<BackendTls | null>(
+    // Eine Kopie mit HTTP hat das nie jemand gefragt: antwortet ihr Ziel mit HTTPS, gilt das.
+    edit ? edit.service.backendTls : template && template.backendTls !== 'off' ? template.backendTls : null
+  );
+  /** Was die Ziele geantwortet haben, je Adresse, und das zuletzt mitgetippte Schema. */
+  const [tlsAnswers, setTlsAnswers] = useState<Record<string, boolean>>({});
+  const [typedTls, setTypedTls] = useState<BackendTls | null>(null);
+  const backendTls = chosenTls ?? foundTls(backends.map((row) => row.target), tlsAnswers, typedTls);
   /** Der Name, gegen den das Zertifikat der Ziele geprüft wird. Leer: die Domain der Anfrage. */
   const [backendVerifyHost, setBackendVerifyHost] = useState(source?.backendVerifyHost ?? '');
   /**
@@ -851,16 +850,18 @@ export default function ServiceFormModal({
     </>
   );
 
-  /** Antwortet das Ziel mit HTTPS, stellt sich ein neuer Eintrag darauf ein. Einen bestehenden
+  /** Danach richtet sich nur ein Eintrag, an dem es niemand gewählt hat (`foundTls`). Einen bestehenden
    *  ändert niemand nebenbei: dort steht die Auskunft am Feld. */
-  const adoptHttps = () => {
-    if (!editingId) setBackendTls((current) => (current === 'off' ? 'insecure' : current));
-  };
+  const noteAnswer = (target: string, https: boolean) => setTlsAnswers((current) => ({ ...current, [target]: https }));
 
   /** Eine eingefügte Adresse mit Schema sagt gleich, was das Ziel spricht. */
   function setTarget(index: number, value: string) {
     const url = SCHEME.exec(value.trim());
-    if (url) setBackendTls(url[1].toLowerCase() === 'https' ? (backendTls === 'off' ? 'insecure' : backendTls) : 'off');
+    if (url) {
+      const https = url[1].toLowerCase() === 'https';
+      setTypedTls(https ? 'insecure' : 'off');
+      if (chosenTls !== null) setBackendTls(https ? (chosenTls === 'off' ? 'insecure' : chosenTls) : 'off');
+    }
     setBackends(backends.map((b, i) => (i === index ? { ...b, target: url ? url[2] : value } : b)));
   }
 
@@ -926,7 +927,7 @@ export default function ServiceFormModal({
                   value={backends[0]?.target ?? ''}
                   onChange={(next) => setTarget(0, next)}
                   suggestions={targetSuggestions}
-                  onHttps={adoptHttps}
+                  onAnswer={noteAnswer}
                 />
                 {/* Steht eine Adresse da, sagt das Feld selbst, was mit ihr ist. */}
                 {(backendTls !== 'off' || !backends[0]?.target.includes(':')) && (
@@ -1182,7 +1183,7 @@ export default function ServiceFormModal({
                         value={backend.target}
                         onChange={(next) => setTarget(index, next)}
                         suggestions={targetSuggestions}
-                        onHttps={adoptHttps}
+                        onAnswer={noteAnswer}
                         ariaLabel={t('Adresse')}
                       />
                       {/* Leer und nicht 1 als Vorgabe: eine hingeschriebene 1
@@ -1561,7 +1562,7 @@ export default function ServiceFormModal({
                 text={t(countries.mode === 'allow' ? 'Besucher aus anderen Ländern bekommen 403.' : 'Besucher aus diesen Ländern bekommen 403.')}
                 note={access === 'open' ? undefined : t('Gilt zusätzlich zur Sperre. Keine Ausnahme davon hebt es auf.')}
               />
-              {!redirecting && (experimental || botCheck) && (
+              {!redirecting && (bot || botCheck) && (
                 <section className="form-section">
                   <div className="form-subsection-head">
                     <div>
@@ -1591,7 +1592,7 @@ export default function ServiceFormModal({
                   </div>
                 </section>
               )}
-              {!redirecting && (experimental || guardExempt) && (
+              {!redirecting && (behaviour || guardExempt) && (
                 <section className="form-section">
                   <div className="form-subsection-head">
                     <div>

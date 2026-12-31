@@ -71,14 +71,6 @@ export async function readConfigText(ssh: SSHConnectionConfig): Promise<string |
   return res && res.code === 0 ? res.stdout : null;
 }
 
-/** Alle Fassungen, die neueste zuerst. */
-export function listVersions(): Promise<WithMeta<HaproxyConfigVersion>[]> {
-  return listDocuments<HaproxyConfigVersion>(COLLECTIONS.HAPROXY_VERSIONS, [
-    Query.orderDesc('savedAt'),
-    Query.limit(VERSIONS_KEEP),
-  ]);
-}
-
 async function newest(): Promise<WithMeta<HaproxyConfigVersion> | null> {
   const [row] = await listDocuments<HaproxyConfigVersion>(COLLECTIONS.HAPROXY_VERSIONS, [
     Query.orderDesc('savedAt'),

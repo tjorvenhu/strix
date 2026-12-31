@@ -8,7 +8,7 @@ import { useApp } from '@/components/AppShell';
 import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
 import { SkeletonTable } from '@/components/Skeleton';
-import { AddressButton } from '@/components/reverse-proxy/AddressSheet';
+import { AddressButton } from '@/components/DetailLinks';
 import TrafficSheet, { type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
 import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import type { Dimension } from '@/lib/haproxy/traffic-detail';
@@ -408,7 +408,7 @@ const LogRow = memo(function LogRow({
       <td data-label={t('Anfrage')}>
         {entry.kind === 'request' ? (
           <span className="logs-tip" data-tooltip={entry.text}>
-            <span className="sys-trunc">
+            <span className="sys-trunc logs-request">
               {entry.method && <span className="logs-method">{entry.method}</span>}
               {page === null ? (
                 MISSING

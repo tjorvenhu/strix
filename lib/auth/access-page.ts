@@ -7,7 +7,7 @@ import { brandedTheme, type PageBrand } from '../haproxy/page-brand';
 import { builtInDesign, type LockTexts, type PageDesign } from '../haproxy/page-design';
 import { ACCESS_PATHS } from '../haproxy/user-lock';
 import { msgid } from '../i18n/translate';
-import { both, renderStaticPage, staticAlternatives, staticForm, staticNote, type Said } from '@/ui/static/page';
+import { both, renderStaticPage, staticAlternatives, staticForm, staticNote, staticSymbol, type Said, type StaticSymbol } from '@/ui/static/page';
 
 export interface AccessPage {
   /** Ein Text von Strix (`msgid`), der in beiden Sprachen dasteht, oder ein eigener (`Said`). */
@@ -15,6 +15,8 @@ export interface AccessPage {
   subtitle: Said;
   note?: { text: string; tone: 'error' | 'warning' | 'info' };
   body: string;
+  /** Ein Zeichen über der Überschrift: was gerade passiert ist. */
+  symbol?: StaticSymbol;
 }
 
 /** Womit eine Seite entsteht. */
@@ -40,6 +42,7 @@ export function accessDocument(page: AccessPage, look: AccessLook): string {
       title: page.title,
       subtitle: page.subtitle,
       icon: look.icon,
+      kicker: page.symbol && staticSymbol(page.symbol),
       body: (page.note ? staticNote(both(page.note.text), page.note.tone) : '') + page.body,
     },
     brandedTheme(design, look.brand)

@@ -392,6 +392,14 @@ export const proxyServer: Dictionary = {
     'Strix does not support TLS on the port (bind … ssl) for a TCP forward: it passes the traffic through.',
   'Der Port ist an eine bestimmte Adresse gebunden. Strix bindet an alle, der Port stünde danach weiter offen als vorher.':
     'The port is bound to a specific address. Strix binds to all, so the port would be more open than before.',
+  'Das Frontend lauscht nur an einer internen Adresse. Strix lauscht an allen, importiert wäre die Domain für jeden erreichbar. Legen Sie das Ziel von Hand an und sperren Sie es dabei auf die Adressen, die hineindürfen.':
+    'The frontend only listens on an internal address. Strix listens on all of them, so the imported domain would be reachable for everyone. Create the target by hand and restrict it to the addresses that may enter.',
+  'Die Regel „{rule}“ steht in den Vorgaben (defaults) und gilt auch hier. Strix übernimmt sie nicht, das Ziel verhielte sich danach anders als bisher.':
+    'The rule "{rule}" is in the defaults section and applies here too. Strix does not import it, so the target would behave differently than before.',
+  '„{line}“ steht in den Vorgaben (defaults) und gilt für jedes Ziel hier. Strix übernimmt es von dort nicht. Schreiben Sie die Angaben in die server-Zeilen dieses Abschnitts.':
+    '"{line}" is in the defaults section and applies to every server here. Strix does not import it from there. Put the options on the server lines of this section.',
+  '„{line}“ steht in den Vorgaben (defaults) und gilt auch hier. Strix übernimmt es von dort nicht. Schreiben Sie die Zeile in diesen Abschnitt.':
+    '"{line}" is in the defaults section and applies here too. Strix does not import it from there. Put the line into this section.',
   'Die Angaben {options} an bind kennt Strix nicht.': 'Strix does not support the options {options} on bind.',
   'Strix bindet den Port mit „bind :Port" wie jede TCP-Weiterleitung, ohne eigene IPv6-Zeile.':
     'Strix binds the port with "bind :Port" like every TCP forward, without a separate IPv6 line.',
@@ -432,7 +440,6 @@ export const proxyServer: Dictionary = {
   'Die Gruppe {name} gibt es schon. Wählen Sie sie oben aus.': 'The group {name} already exists. Select it above.',
   // lib/haproxy/config.ts, challenge.ts, protected.ts, dns-credentials.ts, runner.ts, Phasen, Routen
   'Unbekannter DNS-Anbieter.': 'Unknown DNS provider.',
-  'Keine Einträge angegeben.': 'No entries given.',
   'Reverse-Proxy-Vorgang nicht gefunden.': 'Reverse proxy task not found.',
   'Es wurde keine Gruppe angegeben.': 'No group was given.',
   'Es wurde kein HAProxy-Log gefunden. Strix schreibt das Log des HAProxy-Containers nach /var/log/haproxy/haproxy.log mit. Liegt dort nichts, hat HAProxy noch keine Anfrage protokolliert oder läuft nicht.': 'No HAProxy log was found. Strix copies the log of the HAProxy container to /var/log/haproxy/haproxy.log. If nothing is there, HAProxy has not logged a request yet or is not running.',
@@ -497,6 +504,8 @@ export const proxyServer: Dictionary = {
   'Zu viele Absenderadressen: {count}. In eine Zeile von HAProxy passen {max}. Fassen Sie sie zu Netzen zusammen.':
     'Too many source addresses: {count}. One HAProxy line holds {max}. Combine them into networks.',
   'Der Pfad {path} steht in zwei Regeln.': 'The path {path} appears in two rules.',
+  'Die Pfad-Regeln „{first}“ und „{second}“ nehmen einander Pfade weg. Legen Sie für einen der Pfade eine eigene Regel an.':
+    'The path rules "{first}" and "{second}" take paths from each other. Add a separate rule for one of the paths.',
 
   'Mindestens ein Ziel der Pfad-Regel „{route}" wird benötigt.': 'At least one target of the path rule "{route}" is required.',
   'Ungültiger Servername: {name}': 'Invalid server name: {name}',
@@ -845,4 +854,6 @@ export const proxyServer: Dictionary = {
   'Als älteste TLS-Version geht TLS 1.2 oder TLS 1.3.': 'The oldest TLS version can be TLS 1.2 or TLS 1.3.',
   'Für {name} sind {min} bis {max} erlaubt.': 'For {name}, {min} to {max} is allowed.',
   'In der Konfiguration fehlt der Abschnitt {section}.': 'The section {section} is missing in the configuration.',
+  "Schreibt die Domain jeder Anfrage ins Log. Ohne die Zeile steht dort bei HTTP/1.1 nur der Pfad.": "Writes the domain of every request to the log. Without the line, HTTP/1.1 requests only show the path there.",
+  "Domain im Log": "Domain in the log",
 };

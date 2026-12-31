@@ -94,7 +94,7 @@ export default function PortalDesignPage() {
 
   async function readLogo(file: File) {
     const image = checkImageBytes(new Uint8Array(await file.arrayBuffer()), locale);
-    if ('value' in image) return { kind: 'custom' as const, ...image.value };
+    if ('value' in image) return image.value;
     notify({ variant: 'error', title: t('Dieses Logo geht nicht'), message: image.error });
     return null;
   }

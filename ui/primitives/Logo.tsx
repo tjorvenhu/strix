@@ -31,15 +31,11 @@ interface LogoProps {
   /** Worauf das Logo steht. Vorgabe: folgt hell und dunkel. */
   background?: "auto" | "light" | "dark"
   width?: number
-  height?: number
-  className?: string
-  /** Die Pille daneben zeigen, wenn eine eingeschaltet ist. Vorgabe: ja. */
-  pill?: boolean
   /** Statt des eingestellten Aussehens, etwa für eine Vorschau. */
   brand?: Brand
 }
 
-export function Logo({ background = "auto", width = 160, height, className, pill = true, brand }: LogoProps) {
+export function Logo({ background = "auto", width = 160, brand }: LogoProps) {
   const context = useBrand()
   const current = brand ?? context
   const name = current.name ?? "Strix"
@@ -50,9 +46,9 @@ export function Logo({ background = "auto", width = 160, height, className, pill
         key={src}
         src={src}
         alt={name}
-        className={["brand-logo__img", variant, className].filter(Boolean).join(" ")}
+        className={["brand-logo__img", variant].filter(Boolean).join(" ")}
         // Feste Höhe, Breite aus dem Seitenverhältnis: ein SVG ohne eigene Maße hätte sonst keine Breite.
-        style={{ height: height ?? Math.round(width * CUSTOM_HEIGHT_SHARE), maxWidth: width }}
+        style={{ height: Math.round(width * CUSTOM_HEIGHT_SHARE), maxWidth: width }}
       />
     )
   }
@@ -75,10 +71,10 @@ export function Logo({ background = "auto", width = 160, height, className, pill
       <svg
         viewBox={VIEW_BOX}
         width={width}
-        height={height ?? Math.round((width * BOX_HEIGHT) / BOX_WIDTH)}
+        height={Math.round((width * BOX_HEIGHT) / BOX_WIDTH)}
         role="img"
         aria-label={name}
-        className={["strix-logo", background === "auto" ? "" : `strix-logo--${background}`, className].filter(Boolean).join(" ")}
+        className={["strix-logo", background === "auto" ? "" : `strix-logo--${background}`].filter(Boolean).join(" ")}
       >
         {PATHS.map((d, index) => (
           <path key={index} fillRule="evenodd" d={d} />
@@ -87,7 +83,7 @@ export function Logo({ background = "auto", width = 160, height, className, pill
     )
   }
 
-  if (!pill || !current.pill) return image
+  if (!current.pill) return image
   return (
     <span className="brand-logo">
       {image}

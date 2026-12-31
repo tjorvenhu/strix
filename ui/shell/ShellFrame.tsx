@@ -6,12 +6,8 @@ import { useT } from "@/lib/i18n/react"
 import { ShellContent } from "./ShellContent"
 
 interface ShellFrameProps {
-  /** Zusätzliche Klassen an der Wurzel. `app-shell` setzt der Rahmen selbst. */
-  className?: string
   /** Kopfzeile und Leiste (`ShellSidebar`) oder ihr Platzhalter. Ohne steht der Inhalt allein (Anmeldung). */
   sidebar?: ReactNode
-  /** Über der Inhaltsfläche, innerhalb der Fläche (ein Hinweis, der auf jeder Seite steht). */
-  banner?: ReactNode
   /** Nach dem Rahmen, außerhalb der Flächen: was über allem liegt (Suche, Fortschrittsanzeige). */
   after?: ReactNode
   children: ReactNode
@@ -24,16 +20,15 @@ interface ShellFrameProps {
  * 1024 px scrollt nur `.app-shell__main`, und `ShellContent` merkt sich dort die
  * Position je Seite.
  */
-export function ShellFrame({ className, sidebar, banner, after, children }: ShellFrameProps) {
+export function ShellFrame({ sidebar, after, children }: ShellFrameProps) {
   const { t } = useT()
   return (
-    <div className={className ? `${className} app-shell` : "app-shell"}>
+    <div className="app-shell">
       <a href="#main" className="app-shell__skip">
         {t("Zum Inhalt springen")}
       </a>
       {sidebar}
       <div className="app-shell__panel">
-        {banner}
         <main id="main" tabIndex={-1} className="app-shell__main">
           <ShellContent>{children}</ShellContent>
         </main>

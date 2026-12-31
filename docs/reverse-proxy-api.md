@@ -845,8 +845,8 @@ Ganzes: `{ "guard": { "logins": 10 } }` zählt danach keine fehlenden Seiten meh
 `null` schaltet `ban` und `guard` ab. Wer `probes` von `"block"` wegstellt, muss
 `ban: null` mitschicken, sonst `400`.
 
-- **Sind experimentelle Funktionen ausgeschaltet, endet jedes `shield` mit `409`.**
-  `GET` zeigt dann alles als aus. Der Schalter ist `experimental` in
+- **Ist eine Schutzregel unter „Allgemein“ ausgeschaltet, endet ein `shield`, das sie einstellt, mit `409`.**
+  `GET` zeigt sie dann als aus. Die Liste ist `experimental` in
   `PATCH /api/internal/settings` ([`strix-api.md`](strix-api.md)).
 - `409` auch, wenn der Block von Hand geändert ist (`shield: null`) oder schon eine
   eigene Regel `track-sc0` benutzt. Mit `"replace": true` im Objekt schreibt Strix den
@@ -981,7 +981,7 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `balance` | `roundrobin`, `leastconn`, `source`, `uri` oder `random`. `null` schreibt keine `balance`-Zeile und lässt den `defaults`-Block der Konfiguration gelten. Bei einer Weiterleitung wird ein Wert abgelehnt: sie hat keine Ziele. |
 | `sticky` | Sitzungsbindung über einen Cookie, den HAProxy selbst setzt und vor dem Ziel wieder aus der Anfrage nimmt. Nötig für alles, was Sitzungen im Arbeitsspeicher hält statt in einer gemeinsamen Datenbank; ohne das wird ein Besucher bei jeder Anfrage neu angemeldet. Schließt eine Weiterleitung aus. |
 | `redirect` | Statt `servers`: die Domains werden weitergeleitet. `to` ist eine vollständige Adresse mit Schema (`https://example.com`) ohne Leerzeichen, `#` oder Anführungszeichen, `%20` und Ähnliches wörtlich. `keepPath: true` hängt Pfad und Query an (`/preise` → `…/preise`, ein `/` am Ende von `to` fällt dabei weg), `false` schickt alles auf die Zieladresse selbst. `permanent: true` ist 301, sonst 302. **Zusammen mit `servers`, `routes`, Headern oder `tunnel` wird der Rumpf abgelehnt**: alle setzen ein Backend mit Zielen voraus, und auf die Antwort einer Weiterleitung, die HAProxy selbst erzeugt, wirken Header-Regeln nicht. Ein Zertifikat wird trotzdem ausgestellt. |
-| `routes` | Gleiche Domain, anderer Port (der Fall ist Coolify: Oberfläche 8000, Terminal 6002). `name` wie `id`, `paths` beginnen mit `/` und enthalten weder Leerzeichen noch `#`, Anführungszeichen oder `\`, jeder Pfad nur einmal über alle Regeln. `check: true` ist ein reines TCP-`check` ohne HTTP-Prüfung — eine WebSocket-Strecke antwortet auf `GET /` nicht mit 200 und flöge sonst aus dem Betrieb. |
+| `routes` | Gleiche Domain, anderer Port (der Fall ist Coolify: Oberfläche 8000, Terminal 6002). `name` wie `id`, `paths` beginnen mit `/` und enthalten weder Leerzeichen noch `#`, Anführungszeichen oder `\`, jeder Pfad nur einmal über alle Regeln. `check: true` ist ein reines TCP-`check` ohne HTTP-Prüfung — eine WebSocket-Strecke antwortet auf `GET /` nicht mit 200 und flöge sonst aus dem Betrieb. Liegt ein Pfad unter dem kürzeren einer anderen Regel (`/api/v2` unter `/api`), stellt Strix die Regel mit dem längeren davor. Nehmen zwei Regeln einander Pfade weg: `400`. |
 | `lockedDomains` | Die gesperrten Domains. Wer hineindarf, sagt eines der drei Felder darunter; beim Anlegen ohne eines davon: `409`. Jede muss zum Eintrag gehören — bei `*.kunde.example` zählt auch `intern.kunde.example` dazu. |
 | `allowedIps` | Die IPs und Netze, von denen die Domains aus `lockedDomains` erreichbar sind, alle anderen bekommen 403. Gilt nur für dieses Ziel. **Fehlt das Feld beim Ändern, bleibt die Liste, wie sie ist.** Neben `lockPassword` oder `lockUsers` zählt es nicht. |
 | `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf Adressen. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |

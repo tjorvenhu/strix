@@ -23,6 +23,8 @@ import { buildCommand } from '../shell';
 import { getSettings } from '../settings';
 import { captureConfig } from '../haproxy/config-version-store';
 import { HAPROXY_CFG, parseHaproxyConfig } from '../haproxy/config';
+import type { ExperimentalFeature } from '../haproxy/experimental-features';
+import { portalEntries, portalMapFile } from '../haproxy/portal';
 import { refuseSurfaceLoss, type SurfaceProtection } from '../haproxy/protected';
 import {
   alignDerivedFiles,
@@ -64,7 +66,7 @@ export interface ComputedTakeover extends TakeoverState {
   fingerprint: string;
 }
 
-function readCurrent(probe: ProxyProbe, experimental: boolean): CurrentState {
+function readCurrent(probe: ProxyProbe, experimental: readonly ExperimentalFeature[]): CurrentState {
   const { entries, contents } = collect(ROOT_DIRS);
   const root = (name: RootName): ArchiveFiles =>
     new Map(
@@ -102,22 +104,31 @@ export async function trialChoice(server: Server, config: string): Promise<Trial
     : { ports: [], offset: null, busy };
 }
 
+/** Was für die Prüfung daneben liegen muss, unter Pfaden ab `/etc/haproxy`. Die Datei und ihre Listen zeigen dabei in `beside`. Rein. */
+export function filesBeside(config: string, haproxy: ArchiveFiles, beside: string): Map<string, Buffer | string> {
+  const inside = (text: string) => text.replaceAll('/etc/haproxy/', `${beside}/`);
+  const lists = new Set([...config.matchAll(/\scrt-list\s+\/etc\/haproxy\/(\S+)/g)].map((match) => match[1]));
+  return new Map<string, Buffer | string>([
+    // Die angemeldeten Adressen führt jeder Knoten selbst, sie sind in keinem Archiv. Ohne die Dateien lehnte HAProxy ab.
+    ...portalEntries(config).map(({ id }): [string, string] => [portalMapFile(id).slice('/etc/haproxy/'.length), '']),
+    ...[...haproxy].map(([file, { content }]): [string, Buffer | string] => [file, lists.has(file) ? inside(content.toString('utf8')) : content]),
+    ['haproxy.cfg', inside(config)],
+  ]);
+}
+
 /**
  * `haproxy -c` auf den neuen Stand, in einem Ordner neben dem gültigen. Die Pfade darin zeigen
  * dafür in diesen Ordner, sonst prüfte HAProxy mit den Zertifikaten von heute.
  */
 export async function checkBeside(server: Server, config: string, haproxy: ArchiveFiles): Promise<{ ok: boolean; detail: string }> {
-  const inside = (text: string) => text.replaceAll('/etc/haproxy/', `${BESIDE}/`);
-  const lists = new Set([...config.matchAll(/\scrt-list\s+\/etc\/haproxy\/(\S+)/g)].map((match) => match[1]));
   fs.rmSync(BESIDE, { recursive: true, force: true });
   try {
     fs.mkdirSync(BESIDE, { mode: 0o700 });
-    for (const [file, { content }] of haproxy) {
+    for (const [file, content] of filesBeside(config, haproxy, BESIDE)) {
       const target = path.join(BESIDE, ...file.split('/'));
       fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
-      fs.writeFileSync(target, lists.has(file) ? inside(content.toString('utf8')) : content, { mode: 0o600, flag: 'wx' });
+      fs.writeFileSync(target, content, { mode: 0o600, flag: 'wx' });
     }
-    fs.writeFileSync(path.join(BESIDE, 'haproxy.cfg'), inside(config), { mode: 0o600 });
     const check = await sshExec(await getSSHConfig(server), buildCommand(['haproxy', '-c', '-f', `${BESIDE}/haproxy.cfg`]), CHECK_MS);
     const output = `${check.stderr}\n${check.stdout}`.replaceAll(`${BESIDE}/`, '/etc/haproxy/').trim();
     return { ok: check.code === 0, detail: output.slice(-4000) };

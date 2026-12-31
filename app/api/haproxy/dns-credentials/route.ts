@@ -5,8 +5,8 @@ import { msg } from '@/lib/i18n';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { writeDnsCredentials } from '@/lib/haproxy/provision';
 import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
-import { checkDnsAccess } from '@/lib/dns/access-check';
-import { findDnsProvider, validateDnsCredentials } from '@/lib/haproxy/dns-credentials';
+import { saveDnsAccess } from '@/lib/haproxy/dns-access-save';
+import { findDnsProvider } from '@/lib/haproxy/dns-credentials';
 import { getT } from '@/lib/i18n/server';
 
 /**
@@ -43,21 +43,7 @@ export const PUT = onlyOnce(async (request: Request) => {
     const provider = findDnsProvider(hook);
     if (!provider) throw new ApiError(msg('Unbekannter DNS-Anbieter.'));
 
-    // Nur die Felder des Anbieters, und jedes als getrimmter String. Ein
-    // Leerzeichen am Ende eines eingefügten Tokens ist der Fehler, den man beim
-    // ersten Wildcard-Antrag sucht und nicht findet.
-    const values: Record<string, string> = {};
-    for (const field of provider.fields) {
-      values[field.name] = String(body.values?.[field.name] ?? '').trim();
-    }
-
-    const invalid = validateDnsCredentials({ hook, values, remove: false });
-    if (invalid) throw new ApiError(invalid);
-    // Vor dem Ablegen: ein abgelehnter Zugang soll nichts überschreiben, das noch gilt.
-    const check = await checkDnsAccess(hook, values);
-    if (check.result === 'rejected') throw new ApiError(check.detail);
-
-    const dnsHooks = await writeDnsCredentials(server, { hook, values, remove: false });
+    const { check, dnsHooks, fields } = await saveDnsAccess(server, provider, body.values);
 
     await logAudit({
       userId: session.userId,
@@ -65,14 +51,7 @@ export const PUT = onlyOnce(async (request: Request) => {
       action: 'haproxy_settings_updated',
       resource: 'server',
       resourceId: server.$id,
-      // Welche Felder gesetzt wurden, nicht womit. Ein Audit-Eintrag ist die
-      // eine Zeile, die dauerhaft stehen bleibt.
-      details:
-        `DNS-Zugangsdaten für ${provider.label} gesetzt: ` +
-        provider.fields
-          .filter((field) => values[field.name])
-          .map((field) => field.name)
-          .join(', '),
+      details: `DNS-Zugangsdaten für ${provider.label} gesetzt: ${fields}`,
       ip: getClientIP(request) ?? undefined,
     });
 

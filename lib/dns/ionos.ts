@@ -10,15 +10,13 @@
 import { callProvider, readFields, refused } from './http';
 import type { DnsProvider, ProviderZone, RecordWrite } from './provider';
 import type { DnsRecord } from './records';
-import { parseTxt } from './rrsets';
+import { HOST_TYPES, plainRecord } from './rrsets';
 import { normalizeDomain } from './zones';
 
 const LABEL = 'IONOS';
 const API = 'https://api.hosting.ionos.com/dns/v1';
 /** Von IONOS empfohlen. Eine Vorgabe der Zone gibt es nicht. */
 const DEFAULT_TTL = 3600;
-
-const HOST_TYPES = ['CNAME', 'MX', 'NS'];
 
 interface RawRecord {
   id: string;
@@ -48,19 +46,7 @@ async function call<T>(token: string, method: string, path: string, body?: unkno
   return answer.json as T;
 }
 
-function toRecord(raw: RawRecord): DnsRecord {
-  return {
-    id: raw.id,
-    type: raw.type,
-    name: normalizeDomain(raw.name),
-    content: raw.type === 'TXT' ? parseTxt(raw.content) : HOST_TYPES.includes(raw.type) ? normalizeDomain(raw.content) : raw.content,
-    ttl: raw.ttl ?? null,
-    proxied: false,
-    priority: raw.type === 'MX' ? (raw.prio ?? null) : null,
-    comment: null,
-    locked: raw.type === 'SOA',
-  };
-}
+const toRecord = (raw: RawRecord): DnsRecord => plainRecord(raw, normalizeDomain(raw.name));
 
 const values = (input: RecordWrite) => ({
   content: HOST_TYPES.includes(input.type) ? normalizeDomain(input.content) : input.content.trim(),
@@ -71,6 +57,7 @@ const values = (input: RecordWrite) => ({
 
 export const ionos: DnsProvider = {
   id: 'ionos',
+  listsAll: true,
 
   async listZones(token): Promise<ProviderZone[]> {
     const zones = await call<{ id: string; name: string; type?: string }[]>(token, 'GET', '/zones');
