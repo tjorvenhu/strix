@@ -1,29 +1,14 @@
 /**
- * Was das laufende HAProxy von angemeldeten Adressen erfährt, ohne neu zu laden: eine neue Liste, und
- * welche Verbindungen enden. Wie es an den Prozess kommt, gibt der Aufrufer mit (`lib/portal/sync.ts`,
+ * Welche Verbindungen im laufenden HAProxy enden, wenn eine Adresse nicht mehr angemeldet ist. Die Liste
+ * selbst tauscht `replaceMap`. Wie es an den Prozess kommt, gibt der Aufrufer mit (`lib/portal/sync.ts`,
  * `scripts/verify-portal.ts`).
  */
 
 import { addressInNetwork } from '../geoip/networks';
-import { chunks } from './blocks';
 import { parseHaproxyConfig } from './config';
 import { parseSessions } from './connections';
-import { portalMapFile } from './portal';
 import type { Ask } from './stats-socket';
 import { parseStreams } from './streams';
-
-/** Eine Liste im laufenden Prozess ersetzen, in einem Zug: dazwischen fehlt niemand. */
-export async function replaceMap(ask: Ask, id: string, content: string): Promise<boolean> {
-  const file = portalMapFile(id);
-  const version = /New version created: (\d+)/.exec((await ask(`prepare map ${file}`)) ?? '')?.[1];
-  if (!version) return false;
-  // HAProxy liest höchstens 16 KB auf einmal.
-  for (const lines of chunks(content.split('\n').filter(Boolean), 200)) {
-    const answer = await ask(`add map @${version} ${file} <<\n${lines.join('\n')}\n`);
-    if (answer === null || answer.trim() !== '') return false;
-  }
-  return (await ask(`commit map @${version} ${file}`))?.trim() === '';
-}
 
 /* ── Laufende Verbindungen trennen ──
  *

@@ -79,7 +79,8 @@ import {
 import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
 import { countriesOf, GEO_BLOCK_DIR, geoBlockCountries, geoBlockFile, type CountryRule } from './countries';
 import { countryLockout } from './protection-guard';
-import { INHERIT_USERS, syncAccess, usesAccess } from './user-lock';
+import { forwardedPeople, INHERIT_USERS, syncAccess, usesAccess } from './user-lock';
+import { renderUserMap, USER_HEADERS_DIR, USER_MAP_FILE, usesUserHeaders } from './user-headers';
 import { accessContext } from '../auth/site-access';
 import { ensurePortalFiles } from '../portal/sync';
 import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, shieldListFiles, shieldOutdated, usesShieldFiles } from './shield';
@@ -909,7 +910,7 @@ export function lockPageFiles(): OwnFile[] {
  * Fassung mit dem nächsten Vorgang an. Aufgeräumt wird nicht: eine von Hand
  * geschriebene Regel könnte eine der Dateien noch brauchen.
  */
-async function ensureFiles(
+export async function ensureFiles(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   dir: string,
   files: readonly OwnFile[]
@@ -1019,7 +1020,7 @@ export async function refreshGeoBlockFiles(server: Server): Promise<'none' | 'un
 }
 
 /** Zurückgestellt wird nach einem Fehlschlag nichts: die neue Liste ist auch dann die richtige. */
-async function loadLists(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<void> {
+export async function loadLists(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<void> {
   const check = await checkProxy(ssh);
   if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
   const reload = await reloadProxy(ssh);
@@ -1234,7 +1235,14 @@ export async function prepareConfig(
     if (!shield.ok) return { ok: false, detail: shield.detail };
   }
   // Wer durch darf, hängt am heutigen Stand seines Kontos: ein neues Passwort meldet ab.
-  if (usesAccess(text)) text = syncAccess(text, await accessContext());
+  if (usesAccess(text) || usesUserHeaders(text)) {
+    const accounts = await accessContext();
+    text = syncAccess(text, accounts);
+    if (usesUserHeaders(text)) {
+      const people = await ensureFiles(ssh, USER_HEADERS_DIR, [{ path: USER_MAP_FILE, content: renderUserMap(forwardedPeople(text, accounts.people)) }]);
+      if (!people.ok) return { ok: false, detail: people.detail };
+    }
+  }
   await ensurePortalFiles(text);
   const countries = geoBlockCountries(text);
   if (countries.length > 0) {

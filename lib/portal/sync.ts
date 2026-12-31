@@ -23,9 +23,9 @@ import {
   type PortalEntry,
   type PortalMap,
 } from '../haproxy/portal';
-import { cutConnections, oldWorkers, replaceMap } from '../haproxy/portal-runtime';
+import { cutConnections, oldWorkers } from '../haproxy/portal-runtime';
 import { askHaproxy } from '../haproxy/stats-ask';
-import { askStatsSocket, type Ask } from '../haproxy/stats-socket';
+import { askStatsSocket, replaceMap, type Ask } from '../haproxy/stats-socket';
 import type { PortalGrant } from '../types';
 import { activeAddresses, endGrant, listGrants } from './grants';
 
@@ -127,7 +127,7 @@ export async function syncPortal(): Promise<void> {
           await writeMap(id, content);
         }
         if (before === content && applied.get(id) === content) continue;
-        if (await replaceMap(askHaproxy, id, content)) applied.set(id, content);
+        if (await replaceMap(askHaproxy, portalMapFile(id), content)) applied.set(id, content);
         else applied.delete(id);
       }
       if (ended.size > 0) await cutConnections([askHaproxy, ...(await oldWorkers(askMaster))], text, ended);

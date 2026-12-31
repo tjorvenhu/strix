@@ -660,6 +660,10 @@
   .route-card__remove { grid-column: 2; grid-row: 1; }
 }
 
+/* Die Namen der Kopfzeilen mit dem angemeldeten Benutzer (`UserHeadersSection.tsx`). */
+.user-headers { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem; }
+.user-headers > .form-group { margin: 0; }
+
 .header-rows { container-type: inline-size; display: grid; gap: 0.5rem; }
 .header-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; animation: reveal 300ms var(--shell-ease) backwards; }
 .header-row > .form-hint { grid-column: 1 / -1; }

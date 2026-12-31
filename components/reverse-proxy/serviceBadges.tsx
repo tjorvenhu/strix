@@ -1,5 +1,5 @@
 import {
-  Bot, Code2, Cookie, CornerUpRight, EyeOff, GitBranch, Globe2, KeyRound, Lock, Pause, Route, Scale, ShieldAlert, ShieldCheck, ShieldOff, Shrink, SlidersHorizontal, Timer, Users,
+  Bot, Code2, Cookie, CornerUpRight, EyeOff, GitBranch, Globe2, IdCard, KeyRound, Lock, Pause, Route, Scale, ShieldAlert, ShieldCheck, ShieldOff, Shrink, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
 import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import { countryName } from '@/lib/country-flags';
@@ -244,6 +244,12 @@ export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyRe
       icon: <Code2 size={SIZE} />,
       label: t('Eigene Zeilen'),
       tooltip: t('An diesem Ziel stehen eigene HAProxy-Zeilen, siehe Erweitert.'),
+    },
+    service.userHeaders !== null && {
+      key: 'user-headers',
+      icon: <IdCard size={SIZE} />,
+      label: t('Benutzer in Kopfzeilen'),
+      tooltip: t('Das Ziel bekommt den angemeldeten Benutzer: {names}', { names: Object.values(service.userHeaders).filter(Boolean).join(', ') }),
     },
     service.tunnel && {
       key: 'tunnel',

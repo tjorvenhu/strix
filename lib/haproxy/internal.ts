@@ -49,6 +49,7 @@ import type { CountryRule } from './countries';
 import type { HealthcheckOptions } from './healthcheck';
 import type { PathRewrite } from './path-rewrite';
 import { isOpenToAll, type HaproxyStream } from './streams';
+import type { UserHeaders } from './user-headers';
 import { trialPorts, type TrialPort } from './trial-ports';
 import { surfaceTarget, type SurfaceProtection, type SurfaceTarget } from './protected';
 import type { HaproxyActor } from './runner';
@@ -196,6 +197,8 @@ export interface ServiceView extends CountryRule, HealthcheckOptions {
   /** Eigene HAProxy-Zeilen: im Backend des Ziels, und `http-request`-Regeln nur für seine Domains. */
   customBackend: string[];
   customFrontend: string[];
+  /** Unter welchen Namen das Ziel den angemeldeten Benutzer bekommt. `null`: gar nicht. */
+  userHeaders: UserHeaders | null;
   servers: ServerEntry[];
   /** Gesetzt heißt: der Eintrag leitet weiter, statt etwas zu bedienen. Dann
    *  sind `servers` und `routes` leer. */
@@ -291,6 +294,7 @@ export function serviceView(
     portalPage: service.portalPage,
     customBackend: service.custom?.backend ?? [],
     customFrontend: service.custom?.frontend ?? [],
+    userHeaders: service.userHeaders,
     servers: service.servers.map(serverEntry),
     redirect: service.redirect ? { ...service.redirect } : null,
     routes: service.routes.map((route) => ({

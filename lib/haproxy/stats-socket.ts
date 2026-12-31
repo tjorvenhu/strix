@@ -14,6 +14,26 @@ import net from 'node:net';
 /** Ein Kommando an HAProxy. `null`: keine Antwort. */
 export type Ask = (command: string) => Promise<string | null>;
 
+/** HAProxy liest höchstens 16 KB auf einmal. */
+const MAP_PART_BYTES = 12_000;
+
+/** Eine Map-Datei im laufenden Prozess ersetzen, in einem Zug: angelegt neben der gültigen, dann getauscht. `false`: es gilt die alte. */
+export async function replaceMap(ask: Ask, file: string, content: string): Promise<boolean> {
+  const version = /New version created: (\d+)/i.exec((await ask(`prepare map ${file}`)) ?? '')?.[1];
+  if (!version) return false;
+  const parts = [''];
+  for (const line of content.split('\n').filter(Boolean)) {
+    const last = parts[parts.length - 1];
+    if (last && Buffer.byteLength(last) + Buffer.byteLength(line) > MAP_PART_BYTES) parts.push(`${line}\n`);
+    else parts[parts.length - 1] = `${last}${line}\n`;
+  }
+  for (const part of parts.filter(Boolean)) {
+    const answer = await ask(`add map @${version} ${file} <<\n${part}`);
+    if (answer === null || answer.trim() !== '') return false;
+  }
+  return (await ask(`commit map @${version} ${file}`))?.trim() === '';
+}
+
 /** Die Antwort darf nicht unbegrenzt wachsen. `show stat` mit tausend Abschnitten hat einige hundert KB. */
 const MAX_ANSWER_BYTES = 8 * 1024 * 1024;
 

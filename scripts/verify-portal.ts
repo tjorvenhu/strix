@@ -19,7 +19,8 @@ import { addService, type CreateServiceInput } from '../lib/haproxy/config';
 import { createPasswordLock } from '../lib/haproxy/password-lock';
 import { lockPages } from '../lib/haproxy/lock-page';
 import { PORTAL_PATHS, portalEntries, portalMapFile, renderPortalMap } from '../lib/haproxy/portal';
-import { cutConnections, oldWorkers, replaceMap } from '../lib/haproxy/portal-runtime';
+import { cutConnections, oldWorkers } from '../lib/haproxy/portal-runtime';
+import { replaceMap } from '../lib/haproxy/stats-socket';
 import type { Ask } from '../lib/haproxy/stats-socket';
 import { addStream, type CreateStreamInput } from '../lib/haproxy/streams';
 import { syncAccess } from '../lib/haproxy/user-lock';
@@ -152,7 +153,7 @@ async function verify(version: string) {
     const content = renderPortalMap(map);
     for (const id of ids) {
       writeFileSync(join(dir, 'strix-portal', `${id}.map`), content);
-      if (running && !(await replaceMap(stats, id, content))) throw new Error(`Die Liste ${portalMapFile(id)} ließ sich nicht setzen.`);
+      if (running && !(await replaceMap(stats, portalMapFile(id), content))) throw new Error(`Die Liste ${portalMapFile(id)} ließ sich nicht setzen.`);
     }
   };
   /** Alles, was angemeldete Adressen kennt, von einer Adresse aus. */

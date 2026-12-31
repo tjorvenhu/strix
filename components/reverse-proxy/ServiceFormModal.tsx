@@ -51,6 +51,7 @@ import { hasCustomLines, sameCustomLines, toLines, type CustomArea } from '@/lib
 import type { LineDiff } from '@/lib/haproxy/line-diff';
 import { hasSubjects } from '@/lib/haproxy/subjects';
 import { NO_EXCEPTIONS, readExceptionsInput, type LockExceptions } from '@/lib/haproxy/lock-exceptions';
+import type { UserHeaders } from '@/lib/haproxy/user-headers';
 import { msgid } from '@/lib/i18n';
 import ExperimentalBadge from '@/components/ExperimentalBadge';
 import { useT } from '@/lib/i18n/react';
@@ -73,6 +74,7 @@ import { TARGET_KIND_LABELS } from './TargetKindDialog';
 import TargetInput, { useTargetSuggestions } from './TargetInput';
 import { useDomainSetup } from './useDomainSetup';
 import UserPicker from './UserPicker';
+import UserHeadersSection from './UserHeadersSection';
 import { Overlay } from '@/ui/tool/Overlay';
 import dynamic from 'next/dynamic';
 import Segmented from '@/ui/tool/Segmented';
@@ -412,6 +414,7 @@ export default function ServiceFormModal({
   /** Wer hineindarf, bei der Sperre auf Benutzer. */
   const [lockUsers, setLockUsers] = useState<string[]>(source?.userLock?.users ?? []);
   const [lockGroups, setLockGroups] = useState<string[]>(source?.userLock?.groups ?? []);
+  const [userHeaders, setUserHeaders] = useState<UserHeaders | null>(source?.userHeaders ?? null);
   /** Von wo man hineindarf, bei der Sperre auf Adressen. Vorschlag: die eigene. */
   const clientIp = proxies.find((p) => p.$id === serverId)?.clientIp ?? null;
   const [allowedIps, setAllowedIps] = useState<string[]>(
@@ -545,6 +548,8 @@ export default function ServiceFormModal({
   const lockingByPassword = access === 'password' && effectiveLocked.length > 0;
   const lockingByIp = access === 'ip' && effectiveLocked.length > 0;
 
+  const userHeadersShown = lockingByUsers || Boolean(edit?.service.userHeaders);
+
   const names = routeNames(routes);
   const checkOptions = healthcheckOptions(healthcheck, domainList[0]);
   const input: CreateServiceInput = {
@@ -596,6 +601,8 @@ export default function ServiceFormModal({
     custom: redirecting ? null : { backend: toLines(custom.backend), frontend: toLines(custom.frontend) },
     // Umgelegt wird das im Menü der Karte. Eine Änderung hier lässt es, wie es ist.
     paused: !redirecting && (edit?.service.paused ?? false),
+    // Ein Ziel, das sie schon entfernt, tut es weiter, auch wenn es anders gesperrt oder offen wird.
+    userHeaders: !redirecting && userHeadersShown ? userHeaders : null,
     // Eine Wildcard als Hauptdomain schließt ihn aus. Der Schalter behält
     // dabei seinen Wert im Zustand — wer die Domain wieder ändert, findet ihn
     // so vor, wie er ihn gesetzt hat, statt ihn erneut umlegen zu müssen.
@@ -623,7 +630,7 @@ export default function ServiceFormModal({
   const tabCounts: Record<FormTab, number> = {
     domains: 0,
     ziel: 0,
-    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0) + (countries.codes.length > 0 ? 1 : 0),
+    schutz: (input.lockedDomains.length > 0 ? 1 : 0) + (input.botCheck ? 1 : 0) + (input.guardExempt ? 1 : 0) + (countries.codes.length > 0 ? 1 : 0) + (input.userHeaders ? 1 : 0),
     erweitert: input.routes.length + addonCount + (input.rewrite ? 1 : 0) + (input.compression ? 1 : 0) + (hasCustomLines(input.custom) ? 1 : 0),
   };
 
@@ -1521,6 +1528,9 @@ export default function ServiceFormModal({
                   deniable={surface === null || exceptions.deniedPaths.length > 0}
                   proxy={selectedProxy}
                 />
+              )}
+              {!redirecting && (access === 'users' || edit?.service.userHeaders) && (
+                <UserHeadersSection value={userHeaders} onChange={setUserHeaders} signIn={access === 'users'} />
               )}
               <CountryRulePick
                 value={countries}

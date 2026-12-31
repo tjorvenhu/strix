@@ -2285,6 +2285,47 @@ Website.
 Fassung) und `tests/haproxy/user-lock.test.ts`. Wer die Regeln oder das Siegel ändert, lässt
 beides laufen: rechnen Strix und HAProxy verschieden, kommt niemand mehr hinein.
 
+### Den Benutzer an das Ziel weitergeben: `lib/haproxy/user-headers.ts`
+
+Ein Ziel mit Sperre auf Benutzer bekommt auf Wunsch mit jeder Anfrage, wer angemeldet ist
+(`userHeaders`): `Remote-User` und `Remote-Email` mit der E-Mail-Adresse, `Remote-Name`,
+`Remote-Groups` mit den Benutzergruppen, durch Kommas getrennt. Die Namen sind je Ziel änderbar.
+Strix kennt keinen Benutzernamen neben der E-Mail-Adresse, deshalb steht sie in beiden.
+
+- **Entfernt wird immer, gesetzt nur mit Anmeldung.** `del-header` steht in jedem Backend des Ziels,
+  auch in denen der Pfad-Regeln, und gilt für offene Pfade, ausgenommene Adressen und am Captive
+  Portal angemeldete. Ein Muster trifft jede Schreibweise, die eine Anwendung gleichsetzt
+  (`strip-headers.ts`): groß und klein, `_` oder ein anderes Zeichen statt `-`, jedes Vorkommen. Die
+  üblichen vier Namen fallen auch dann weg, wenn eigene eingestellt sind.
+- **„Durchgelassen“ ist nicht „angemeldet“.** `txn.strix_user_ok` setzt auch jede Ausnahme, und
+  `txn.strix_user` steht schon da, bevor der Cookie geprüft ist. Mit dem Zusatz merkt sich die Sperre
+  deshalb in `txn.strix_signed_in`, dass er stimmt, und nur daran hängen die Kopfzeilen. Ohne den
+  Zusatz steht keine Zeile anders da als vorher.
+- **Der Zusatz bleibt, wenn die Sperre wechselt oder wegfällt** (`replaceService`). Die Anwendung
+  dahinter glaubt den Kopfzeilen weiter. Fielen die Zeilen mit der Sperre weg, gäbe sich ab diesem
+  Moment jeder Besucher als ein anderer aus. Weg geht er nur ausdrücklich, neu einschalten lässt er
+  sich nur, wo sich Benutzer anmelden.
+- **Der Cookie trägt nur die Kennung des Kontos**, den Rest liest HAProxy aus
+  `/etc/haproxy/strix-identity/users.map` (`map_str`). Stünden Name und Gruppen im Cookie, gälten sie bis
+  zur nächsten Anmeldung. Stünden sie in `haproxy.cfg`, wäre jeder neue Name eine Fassung und ein
+  Neuladen. In der Liste stehen nur Konten, die an ein Ziel mit dem Zusatz dürfen (`forwardedPeople`).
+- **Werte stehen kodiert in der Liste**, `url_dec` löst sie erst in der Kopfzeile auf. Ein `|` im Namen
+  verschiebt so kein Feld. Steuerzeichen fallen vorher weg, sonst begänne ein Zeilenumbruch eine
+  zweite Kopfzeile, ein Komma im Namen einer Gruppe wird zum Leerzeichen. Beim Ziel kommt UTF-8 an.
+- **Ein neuer Name gilt ohne Neuladen** (`user-headers-refresh.ts`): Strix vergleicht mit dem, was
+  HAProxy geladen hat, und tauscht die Liste in einem Schritt (`prepare map`, `commit map`). Verglichen
+  wird nicht mit der Datei, denn die schreibt auch ein Vorgang neu, der danach scheitert.
+- **Die Datei schreibt `prepareConfig` vor jeder Prüfung** (`WRITTEN_BY_RUN`), sie geht mit der Sicherung
+  und mit dem Abgleich mit. Ein Folgeknoten lädt nach einem neuen Namen deshalb einmal neu.
+- **Was nicht geht:** ein Client kann hinter dem Rumpf einer Anfrage noch Kopfzeilen schicken (Trailer).
+  HAProxy reicht sie als Trailer weiter, und eine Anwendung darf sie nicht zu den Kopfzeilen nehmen.
+  Verwerfen kann HAProxy sie erst in neueren Fassungen als 3.0.
+
+**Das Ziel darf nur über Strix erreichbar sein.** Wer es direkt aufruft, setzt die Kopfzeilen selbst. Das
+steht als Warnung im Formular, prüfen kann Strix es nicht.
+
+**Geprüft** mit `pnpm haproxy:verify-headers` und `tests/haproxy/user-headers.test.ts`.
+
 ### Ausnahmen von der Sperre: `lib/haproxy/lock-exceptions.ts`
 
 Drei Listen je Ziel, für alle drei Arten der Sperre dieselben: `bypassIps` (kommt immer durch),

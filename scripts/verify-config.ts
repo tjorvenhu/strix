@@ -30,6 +30,8 @@ import { addStream, parseStreams } from '../lib/haproxy/streams';
 import { geoBlockCountries } from '../lib/haproxy/countries';
 import { DEFAULT_SHIELD, patternFile } from '../lib/haproxy/shield';
 import { renderBotPage } from '../lib/haproxy/bot-page';
+import { DEFAULT_USER_HEADERS, renderUserMap } from '../lib/haproxy/user-headers';
+import { syncAccess } from '../lib/haproxy/user-lock';
 
 /**
  * Jeder Eintrag steht für sich: seine Sperren, dann sein `use_backend`. Die Sperre des nächsten
@@ -128,8 +130,17 @@ function fullConfig(): string {
       lockedDomains: ['alles.example.org'], passwordLock: createPasswordLock('Geheim-12345'), openPaths: ['/a.b/offen/*'], deniedPaths: ['/a.b/zu'],
       routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: '', target: '10.0.0.9:6001' }], check: true, backendTls: 'insecure', rewrite: { from: '/ws', to: '/' } }],
     }),
+    service('benutzer', {
+      lockedDomains: ['benutzer.example.org'],
+      userLock: { users: ['ada'], groups: ['technik'], key: Buffer.from('0123456789abcdef0123456789abcdef').toString('base64') },
+      userHeaders: { ...DEFAULT_USER_HEADERS, user: 'X-Wer' },
+      openPaths: ['/health'],
+      requestHeaders: [{ name: 'X-Test', value: '1' }],
+      routes: [{ name: 'ws', paths: ['/ws'], servers: [{ name: '', target: '10.0.0.9:6001' }], check: false, backendTls: 'off' }],
+    }),
   ];
   for (const input of services) text = addService(text, input);
+  text = syncAccess(text, { port: 7080, generations: new Map([['ada', 'aaaaaaaaaa'], ['ben', 'bbbbbbbbbb']]), groups: new Map([['technik', ['ben']]]), returnTo: null });
   text = addStream(text, { scope: 'TEST', id: 'tcp_db', name: 'SSH "Büro" #2 \$HOME', port: 5432, servers: [{ name: '', target: '10.0.0.10:5432', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'] });
   text = addStream(text, { scope: 'TEST', id: 'tcp_ssh', name: '', port: 2222, servers: [{ name: '', target: '10.0.0.10:22', weight: null }], balance: null, check: true, allowedSources: ['10.0.0.0/8'], portal: PORTAL });
   text = addStream(text, { scope: 'TEST', id: 'tcp_rdp', name: '', port: 3389, servers: [{ name: '', target: '10.0.0.10:3389', weight: null }], balance: null, check: true, allowedSources: [], portal: PORTAL });
@@ -170,6 +181,7 @@ try {
   for (const page of lockPages()) put(`strix-lock/${page.file}`, page.html);
   for (const country of geoBlockCountries(text)) put(`strix-geo/${country}.lst`, '198.51.100.0/24\n');
   for (const { id } of portalEntries(text)) put(`strix-portal/${id}.map`, '');
+  put('strix-identity/users.map', renderUserMap(new Map([['ada', { name: 'Ada Müller', email: 'ada@example.org', groups: ['Technik'] }]])));
   for (const kind of ['paths', 'queries', 'agents'] as const) put(`strix-shield/${kind}.lst`, patternFile(kind));
   for (const id of ['spamhaus', 'attackers', 'tor']) put(`strix-shield/list-${id}.lst`, '198.51.100.9\n');
   put('strix-shield/challenge.html', renderBotPage('normal'));

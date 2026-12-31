@@ -102,6 +102,7 @@ import {
   type CustomArea,
   type CustomLines,
 } from './custom-lines';
+import { isUserHeaderLine, readUserHeaders, readUserHeadersInput, userHeaderLines, validateUserHeaders, type UserHeaders } from './user-headers';
 
 export const HAPROXY_CFG = '/etc/haproxy/haproxy.cfg';
 export const HAPROXY_CERT_DIR = '/etc/haproxy/certs';
@@ -429,6 +430,7 @@ interface ServiceAddons {
   paused?: boolean;
   portalPage?: boolean;
   compression?: boolean;
+  userHeaders?: UserHeaders | null;
 }
 
 /** In der Reihenfolge, in der eine Anfrage sie durchläuft: erst die
@@ -441,6 +443,7 @@ function addonLines(addons: ServiceAddons): string[] {
     ...(addons.tunnel ? [TUNNEL_LINE] : []),
     ...(addons.botCheck ? [BOT_LINE] : []),
     ...(addons.guardExempt ? [CALM_LINE] : []),
+    ...userHeaderLines(addons.userHeaders),
     ...addons.requestHeaders.map((rule) => headerLine('request', rule)),
     ...addons.responseHeaders.map((rule) => headerLine('response', rule)),
     ...(addons.compression ? COMPRESSION_LINES : []),
@@ -1286,6 +1289,8 @@ export interface HaproxyService extends CountryRule, HealthcheckOptions {
   compression: boolean;
   /** Der Pfad, den das Ziel bekommt. Nicht für die Pfad-Regeln, die haben ihren eigenen. */
   rewrite: PathRewrite | null;
+  /** Unter welchen Namen das Ziel den angemeldeten Benutzer bekommt (`user-headers.ts`). `null`: gar nicht. */
+  userHeaders: UserHeaders | null;
   /** Wie die Ziele des eigenen Backends angesprochen werden. Stehen dort
    *  verschiedene Arten nebeneinander, gilt die der ersten Zeile, und der
    *  Eintrag ist nur lesbar. */
@@ -1458,6 +1463,8 @@ export interface CreateServiceInput extends Partial<CountryRule>, Partial<Health
   compression?: boolean;
   /** Der Pfad, den das Ziel bekommt (`path-rewrite.ts`). */
   rewrite?: PathRewrite | null;
+  /** Siehe `HaproxyService.userHeaders`. Fehlt das Feld, bleibt es beim Ändern, wie es ist: das Ziel glaubt den Kopfzeilen vielleicht. */
+  userHeaders?: UserHeaders | null;
   healthcheck: boolean;
   /** Wie HAProxy die Ziele des eigenen Backends anspricht. Gilt für jede
    *  server-Zeile darin, nicht für die der Pfad-Regeln (die haben ihr eigenes).
@@ -1516,7 +1523,7 @@ function validateDomainCount(domains: string[]): Message | null {
 /** Außer Domains, Gruppe und Pause gibt es an der Portalseite nichts einzustellen. */
 function isPlainPortalPage(input: CreateServiceInput): boolean {
   const extras = [input.routes, input.lockedDomains, input.requestHeaders, input.responseHeaders].some((list) => list.length > 0);
-  const own = input.compression || input.rewrite || hasCountries(countriesOf(input));
+  const own = input.compression || input.rewrite || input.userHeaders || hasCountries(countriesOf(input));
   return !extras && !own && !input.redirect && !input.sticky && !input.tunnel && !input.botCheck && input.backendTls === 'off';
 }
 
@@ -1533,6 +1540,8 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     validateHeaders(input.requestHeaders, 'request') ??
     validateHeaders(input.responseHeaders, 'response');
   if (headersInvalid) return headersInvalid;
+  const userHeadersInvalid = validateUserHeaders(input.userHeaders, input.requestHeaders);
+  if (userHeadersInvalid) return userHeadersInvalid;
   // Der Wert geht als Wort in eine Zeile der Konfiguration. Eine Allow-Liste
   // und kein Freitextfeld, aus demselben Grund wie bei den DNS-Anbietern.
   if (input.balance !== null && !HAPROXY_BALANCE.includes(input.balance)) {
@@ -2051,6 +2060,9 @@ interface ParsedBackend {
   rewrite: PathRewrite | null;
   /** Die Zeilen der Länderregel, wie sie dastehen (`readCountryLines`). */
   countryLines: string[];
+  /** Die Zeilen, die den Benutzer weitergeben. Auch sie gelten nur vollständig. */
+  userHeaderLines: string[];
+  userHeaders: UserHeaders | null;
   /** Die Weiterleitung, wenn genau eine dasteht. Eine zweite ist ein
    *  `extras`-Eintrag: das Formular kennt eine. */
   redirect: RedirectTarget | null;
@@ -2204,6 +2216,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
           compression: false,
           rewrite: null,
           countryLines: [],
+          userHeaderLines: [],
+          userHeaders: null,
           redirect: null,
           balance: null,
           stickyCookie: null,
@@ -2274,6 +2288,11 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       if (PORTAL_PAGE_LINES.includes(line)) {
         entry.portalLines.push(line);
         entry.portalPage = entry.portalLines.join('\n') === PORTAL_PAGE_LINES.join('\n');
+        return;
+      }
+
+      if (isUserHeaderLine(line)) {
+        entry.userHeaderLines.push(line);
         return;
       }
 
@@ -2431,6 +2450,11 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       });
     }
   });
+
+  for (const backend of backends.values()) {
+    backend.userHeaders = readUserHeaders(backend.userHeaderLines);
+    if (!backend.userHeaders) backend.extras.push(...backend.userHeaderLines);
+  }
 
   const backendUses = new Map<string, number>();
   for (const use of useBackends) {
@@ -2590,6 +2614,8 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     // Versuche, und neu geschrieben stünde sie da.
     if (!passwordLock) extras.push(...passAclTexts);
     if (!exceptions.portal) extras.push(...portalAclTexts);
+    // Ohne die Regel im Frontend bekäme das Ziel nie einen Benutzer, und ohne die im Backend wäre sie umsonst.
+    if (userLock && userLock.forward !== Boolean(backend?.userHeaders)) extras.push(lockRules.find((rule) => rule.includes('-m str -- ')) ?? '');
     const lockTable = backend?.lockTable ?? false;
     if (passwordLock && !lockTable) {
       extras.push(`Passwortsperre ohne "${LOCK_TABLE_LINE}" im Backend`);
@@ -2707,6 +2733,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
       rewrite: backend?.rewrite ?? null,
       ...guessCountries(backend?.countryLines ?? []),
       ...(checkOptions ?? HEALTHCHECK_DEFAULTS),
+      userHeaders: backend?.userHeaders ?? null,
       backendTls: backendTls.tls,
       backendVerifyHost: backendTls.verifyHost,
       auto: autoIds.has(id),
@@ -2927,7 +2954,7 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
     if (users) {
       // Ohne den Stand der Konten: den trägt `syncAccess` vor jeder Prüfung ein.
       lines.push(
-        ...userLockRules(input.id, target, { users: users.users, groups: users.groups.map((id) => ({ id, members: [] })) }, users.key, exceptionsOf(input)).map((line) => `    ${line}`)
+        ...userLockRules(input.id, target, { users: users.users, groups: users.groups.map((id) => ({ id, members: [] })) }, users.key, exceptionsOf(input), Boolean(input.userHeaders)).map((line) => `    ${line}`)
       );
       lines.push(`    ${userLockUse(target)}`);
     } else if (password) {
@@ -4759,8 +4786,11 @@ export function assignServiceId(
  * verschwindet dann, ohne dass irgendwo ein Fehler steht.
  */
 export function addService(text: string, input: CreateServiceInput): string {
+  if (input.userHeaders && !userLockOf(input)) throw new HaproxyConfigError(HEADERS_WITHOUT_USERS);
   return insertService(text, input, []);
 }
+
+const HEADERS_WITHOUT_USERS = msg('Den Benutzer weitergeben geht nur an einem Ziel, an dem sich Benutzer anmelden. Wählen Sie unter „Zugriff“ zuerst „Benutzer“.');
 
 /** `kept`: die Namen, die der Eintrag vor der Änderung schon trug. */
 function insertService(text: string, input: CreateServiceInput, kept: readonly string[]): string {
@@ -5030,6 +5060,9 @@ export function replaceService(
   if (existing?.portalPage) next = { ...next, portalPage: true };
   // Eine Weiterleitung hat keine Server und damit auch keine eigenen Zeilen.
   if (next.custom === undefined && !next.redirect) next = { ...next, custom: existing?.custom };
+  // Wechselt nur die Sperre, bleiben die Zeilen: ohne sie käme jeder Besucher mit einer eigenen Kopfzeile durch.
+  if (next.userHeaders === undefined && existing?.userHeaders && !next.redirect) next = { ...next, userHeaders: existing.userHeaders };
+  if (next.userHeaders && !existing?.userHeaders && !userLockOf(next)) throw new HaproxyConfigError(HEADERS_WITHOUT_USERS);
   const kept = [oldId, ...(existing?.routes.map((route) => route.backend) ?? [])];
   return insertService(removeService(text, oldId), next, kept);
 }
@@ -5095,6 +5128,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
     ...(service.rewrite ? { rewrite: { ...service.rewrite } } : {}),
     ...(service.blockedCountries.length > 0 ? { blockedCountries: [...service.blockedCountries] } : {}),
     ...(service.allowedCountries.length > 0 ? { allowedCountries: [...service.allowedCountries] } : {}),
+    ...(service.userHeaders ? { userHeaders: { ...service.userHeaders } } : {}),
     healthcheck: service.healthcheck,
     ...(service.healthcheck ? readHealthcheckInput({ ...service }, service.domains[0]) : {}),
     backendTls: service.backendTls,
@@ -5226,6 +5260,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
 
   const checkOptions = readHealthcheckInput(raw, domains[0]);
   const countries = readCountries(raw);
+  const userHeaders = redirect ? null : readUserHeadersInput(raw.userHeaders);
 
   return {
     // Ein unbekannter Wert wird durchgereicht und von der Prüfung abgelehnt,
@@ -5275,6 +5310,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     paused: raw.paused === true && !redirect,
     ...(raw.portalPage === true ? { portalPage: true } : {}),
     ...(redirect ? {} : withCustom(readCustomInput(raw))),
+    ...(userHeaders !== undefined ? { userHeaders } : {}),
     // Eine Wildcard als Hauptdomain schließt den Healthcheck aus, siehe
     // `healthcheckPossible`. Normalisiert und nicht abgelehnt: das Formular
     // sperrt den Schalter bereits, und die Route soll dieselbe Eingabe

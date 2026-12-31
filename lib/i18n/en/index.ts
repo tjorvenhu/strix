@@ -33,6 +33,7 @@ import { portal } from './portal';
 import { custom } from './custom';
 import { targetOptions } from './targetOptions';
 import { dns } from './dns';
+import { userHeaders } from './userHeaders';
 
 export type Dictionary = Readonly<Record<string, string>>;
 
@@ -64,6 +65,7 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   custom,
   targetOptions,
   dns,
+  userHeaders,
 };
 
 export const en: Dictionary = Object.freeze(Object.assign({}, ...Object.values(PARTS)));

@@ -11,7 +11,7 @@
 import { both, staticAlternatives, staticButton, staticForm, type Said } from '@/ui/static/page';
 import { getClientIP, logAudit } from '../audit';
 import type { HaproxyService } from '../haproxy/config';
-import { refreshSiteAccess } from '../haproxy/site-access-refresh';
+import { refreshSiteAccess, refreshSiteAccessSoon } from '../haproxy/site-access-refresh';
 import { ACCESS_PATHS } from '../haproxy/user-lock';
 import { msgid } from '../i18n/translate';
 import { enterPortal } from '../portal/visitor';
@@ -153,6 +153,8 @@ async function letIn(visitor: Visitor, userId: string, email: string, provider: 
     await refreshSiteAccess();
     access = await issueAccess(visitor.service, userId, { external: provider !== null });
   }
+  // Der Anbieter hat eben vielleicht andere Gruppen genannt, und das Ziel bekommt sie als Kopfzeile.
+  else if (provider !== null && visitor.service.userHeaders) refreshSiteAccessSoon();
   const audit = { userId, userEmail: email, ip: visitor.ip };
   if (!access) {
     await logAudit({ ...audit, action: 'login_failed', details: `${placeOf(visitor)}: nicht freigegeben` });
