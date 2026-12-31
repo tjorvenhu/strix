@@ -308,8 +308,12 @@ export default function ServiceFormModal({
   );
   /** Springen ein, wenn keins der Ziele darüber antwortet. */
   const [reserves, setReserves] = useState<ReserveRow[]>(knownReserves.map(({ name, target }) => ({ name, target })));
-  /** Verfahren, Gewichtung und Bindung bedeuten erst ab dem zweiten Ziel etwas. */
-  const spreading = balancing && backends.length > 1;
+  /**
+   * Verfahren, Gewichtung und Bindung bedeuten erst ab dem zweiten Ziel etwas. Stehen sie an einem einzigen
+   * schon da (API, Import), zeigt das Formular sie trotzdem: sonst bekäme ein mit 0 stillgelegter Server
+   * beim nächsten Speichern wieder Verkehr.
+   */
+  const spreading = balancing && (backends.length > 1 || (regular.length === 1 && derived === 'balance'));
   const [redirectTo, setRedirectTo] = useState(source?.redirect?.to ?? '');
   const [redirectKeepPath, setRedirectKeepPath] = useState(
     source?.redirect?.keepPath ?? false

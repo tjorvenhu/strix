@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
@@ -12,11 +13,15 @@ import { NO_EXCEPTIONS } from '@/lib/haproxy/lock-exceptions';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
 import { useT } from '@/lib/i18n/react';
 import LockDialog, { type LockChoice } from './LockDialog';
-import ServiceFormModal from './ServiceFormModal';
-import StreamFormModal from './StreamFormModal';
 import TargetKindDialog, { type TargetKind } from './TargetKindDialog';
 import { addPendingRun, applyRunSnapshot, removePendingRuns, type PendingRun } from './pendingRuns';
 import { newGroupName, writableGroups, type ProxyRow } from './types';
+
+/* Die beiden größten Bausteine der Oberfläche. Die Liste wartet nicht auf sie, geholt werden sie gleich danach. */
+const loadServiceForm = () => import('./ServiceFormModal');
+const loadStreamForm = () => import('./StreamFormModal');
+const ServiceFormModal = dynamic(loadServiceForm, { ssr: false });
+const StreamFormModal = dynamic(loadStreamForm, { ssr: false });
 
 /** So viele Abfragen eines Laufs dürfen in Folge scheitern, bevor die Seite ihn aufgibt. */
 const MAX_UNREAD_POLLS = 5;
@@ -57,6 +62,10 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
   const { notify } = useToast();
   const confirm = useConfirm();
   const router = useRouter();
+  useEffect(() => {
+    const timer = setTimeout(() => void Promise.all([loadServiceForm(), loadStreamForm()]).catch(() => undefined), 600);
+    return () => clearTimeout(timer);
+  }, []);
   const { t, plural } = useT();
 
   /**
