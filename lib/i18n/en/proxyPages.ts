@@ -630,7 +630,7 @@ export const proxyPages: Dictionary = {
   'Wenigste Anfragen': 'Fewest requests',
   'Schnellste zuerst': 'Fastest first',
   'Wenigste Fehler': 'Fewest errors',
-  'Gesperrte getrennt': 'Locked ones separate',
+  'Gesperrte getrennt': 'Blocked ones separate',
   'Nach Gruppe getrennt': 'Separated by group',
   'Nicht getrennt': 'Not separated',
   '„{id}“ gibt es nicht mehr.': '“{id}” no longer exists.',

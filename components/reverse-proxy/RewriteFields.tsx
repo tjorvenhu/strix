@@ -42,7 +42,7 @@ export default function RewriteFields({
   const { t, rich } = useT();
   const rewrite = rewriteOf(value);
   const usable = rewrite !== null && validateRewrite(rewrite) === null;
-  const called = rewrite ? `${rewrite.from === '/' ? '' : rewrite.from}/preise` : '';
+  const called = rewrite ? `${rewrite.from === '/' ? '' : rewrite.from}/info` : '';
   return (
     <>
       <div>

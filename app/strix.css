@@ -392,7 +392,8 @@
 .strix-design { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 
 /* Links die Eingaben, rechts die Vorschau: beide enden auf derselben Höhe. */
-.strix-design > .form-columns > .form-section:last-child { flex: 1; }
+.strix-design > .form-lock { display: grid; }
+.strix-design .form-columns > .form-section:last-child { flex: 1; }
 .strix-design .strix-mode { grid-template-columns: minmax(0, 1fr); }
 
 @media (min-width: 1100px) {

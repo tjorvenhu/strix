@@ -1128,11 +1128,11 @@ export default function ServiceFormModal({
                         <span>
                           {redirectKeepPath
                             ? rich('{from} geht auf {to}. Für eine Domain, die umgezogen ist.', {
-                                from: <code>{domains[0]?.trim() || 'domain.example'}{'/preise'}</code>,
-                                to: <code>{redirectTo.trim() || 'https://ziel.example'}{'/preise'}</code>,
+                                from: <code>{domains[0]?.trim() || 'domain.example'}{'/info'}</code>,
+                                to: <code>{redirectTo.trim() || 'https://ziel.example'}{'/info'}</code>,
                               })
                             : rich('{from} geht auf {to}. Für eine Domain, die nur auf eine andere zeigen soll.', {
-                                from: <code>{domains[0]?.trim() || 'domain.example'}{'/preise'}</code>,
+                                from: <code>{domains[0]?.trim() || 'domain.example'}{'/info'}</code>,
                                 to: <code>{redirectTo.trim() || 'https://ziel.example'}</code>,
                               })}
                         </span>

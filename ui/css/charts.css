@@ -310,6 +310,8 @@
 .viz-bars__row {
   display: flex;
   flex-direction: column;
+  /* Als Knopf bekäme sie sonst in manchen Browsern `flex-start`, und der Balken schrumpft. */
+  align-items: stretch;
   gap: 5px;
   width: 100%;
   padding: 6px 8px;
