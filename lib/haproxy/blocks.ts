@@ -20,6 +20,12 @@ export function unquoted(inner: string): string | null {
   return /^(?:[^\\"$]|\\[\\"$])*$/.test(inner) ? inner.replace(/\\(.)/g, '$1') : null;
 }
 
+/** Eine Liste aus einem Request-Rumpf. Ein einzelner Text ist ein Eintrag: stillschweigend leer hieße bei einer Sperre „offen“. */
+export function asList(value: unknown): string[] {
+  const entries = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+  return entries.map((entry) => String(entry).trim()).filter(Boolean);
+}
+
 /** Die Überschrift der globalen Einstellungen. Sie steht genau in dem Frontend, in dem die Ziele stehen. */
 export const HTTPS_MARKER = '# Globale HTTPS-Settings';
 

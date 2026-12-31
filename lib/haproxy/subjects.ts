@@ -5,6 +5,8 @@
  * Rein. In der Datei steht immer die Kennung, nie ein Name oder eine E-Mail-Adresse.
  */
 
+import { asList } from './blocks';
+
 export interface Subjects {
   /** Kennungen der Konten. */
   users: string[];
@@ -37,7 +39,7 @@ export function readSubjects(
     const sent = raw[fields[name]];
     const ids = sent === undefined ? whole?.[name] : sent;
     if (ids === undefined) return undefined;
-    return Array.isArray(ids) ? [...new Set(ids.map(String))] : [];
+    return [...new Set(asList(ids))];
   };
   const users = read('users');
   const groups = read('groups');

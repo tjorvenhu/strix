@@ -54,7 +54,8 @@ die Sperre. Ein gesperrter Pfad bleibt auch für angemeldete Adressen gesperrt.
   rechnet nach jeder Handlung an Konten neu, dazu jede Minute (`strix-admin` läuft am Server vorbei).
 - **Fällt eine Adresse vor ihrem Ende weg, enden ihre laufenden Verbindungen**, auch die im alten Prozess
   nach einem Neuladen (über den Master-Socket, `oldWorkers`). Aber nur, was allein über die Freischaltung
-  erlaubt war: eine feste Adresse behält ihre Verbindung, und an einem Ziel mit Anmeldung, Passwort oder
+  erlaubt war (verglichen wird mit dem, was HAProxy zuletzt gesagt bekam, nicht mit der Datei: die schreibt schon der
+  Vorgang, der etwas ändert): eine feste Adresse behält ihre Verbindung, und an einem Ziel mit Anmeldung, Passwort oder
   offenen Pfaden wird nichts getrennt, weil dort nicht zu sagen ist, worüber jemand kam.
 - **Beim gewöhnlichen Ablaufen bleiben laufende Verbindungen offen.** Neue gehen nicht mehr.
 
@@ -63,8 +64,11 @@ die Sperre. Ein gesperrter Pfad bleibt auch für angemeldete Adressen gesperrt.
 - **Sie kommt nur aus der Verbindung, die HAProxy sieht.** Das Backend der Portalseite setzt
   `X-Forwarded-For` selbst, was auch immer im Block der globalen Einstellungen steht. Nie zählt ein Wert,
   den der Browser mitschickt.
-- **Steht ein CDN davor, schaltet Strix nichts frei** (`CDN_HEADERS`): die Adresse wäre die des CDN, und
-  die teilen sich fremde Besucher. Dasselbe gilt für die eigene Adresse des Servers.
+- **Steht ein CDN oder Proxy davor, schaltet Strix nichts frei**, soweit er sich nennt (`PROXY_HEADERS`): die
+  Adresse wäre seine, und die teilen sich fremde Besucher. Dasselbe gilt für die eigenen Adressen des
+  Servers. Ein Proxy, der sich nicht nennt, ist nicht zu erkennen: vor ihm geht es nur mit dem PROXY-Protokoll.
+- **Eine fremde Seite kann niemanden freischalten.** Der Weg zum Anbieter beginnt nur mit einem Klick auf der
+  Portalseite (`startedHere`): wer dort noch angemeldet ist, bekäme davon sonst nichts mit.
 - **IPv6 gilt als /64**, weil Geräte ihre Adresse darin wechseln.
 - **IPv4 und IPv6:** Wer beides hat, kommt mit dem Browser über das eine und mit SSH vielleicht über das
   andere. Hat die Domain A und AAAA, richtet Strix nach dem Anlegen zwei weitere Namen ein, einen nur mit

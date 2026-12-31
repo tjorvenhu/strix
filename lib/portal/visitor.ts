@@ -11,17 +11,21 @@ import { HAPROXY_CFG, parseHaproxyConfig, type HaproxyService } from '../haproxy
 import { portalEntries } from '../haproxy/portal';
 import { parseStreams } from '../haproxy/streams';
 import { getSettings } from '../settings';
+import { serverAddresses } from '../setup/address';
 import { endGrant, grantOf, openGrant, portalAddress, portalCookie } from './grants';
 import { syncPortal } from './sync';
 
 const readConfig = () => fs.readFile(HAPROXY_CFG, 'utf8').catch(() => '');
 
-/** Kopfzeilen, die ein Proxy eines Anbieters setzt. Dahinter sähe Strix dessen Adresse, und die teilen sich fremde Besucher. */
-const CDN_HEADERS = ['cf-ray', 'cf-connecting-ip', 'cdn-loop', 'x-amz-cf-id'];
+/** Kopfzeilen, die ein Proxy davor setzt. Dahinter sähe Strix dessen Adresse, und die teilen sich fremde Besucher. */
+const PROXY_HEADERS = ['cf-ray', 'cf-connecting-ip', 'cdn-loop', 'x-amz-cf-id', 'via', 'forwarded'];
 
 /** Die Adresse, die HAProxy sieht, wie sie freigeschaltet wird. `null`: es ist nicht die des Besuchers. */
 export function visitorAddress(request: Request): string | null {
-  return CDN_HEADERS.some((name) => request.headers.has(name)) ? null : portalAddress(getClientIP(request));
+  if (PROXY_HEADERS.some((name) => request.headers.has(name))) return null;
+  const ip = getClientIP(request);
+  // Die des Servers selbst: von dort kommt nur, was etwas auf ihm weiterreicht.
+  return serverAddresses().includes(ip) ? null : portalAddress(ip);
 }
 
 /** Die Seite des Portals zu diesem Host, auch unter ihren Namen für IPv4 und IPv6. */

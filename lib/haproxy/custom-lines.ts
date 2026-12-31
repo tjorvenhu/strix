@@ -92,7 +92,10 @@ const MORE_SECTIONS = /^(fcgi-app|crt-store|log-forward|log-profile|traces|acme|
 /** Was nur Strix schreibt. `mode`, `bind` und Server hängen an Feldern der Oberfläche. */
 const OWNED = /^(mode|bind|server|server-template|default-server|use_backend|default_backend|use-server)\b/;
 const OWN_NAMES = /strix|\b(?:host|lock|pass|allow|portal|route)_[a-z0-9_]/i;
-const HOST_RULE = /^http-request\s+(?:(?:set|add|del|replace)-header\s+"?host\b|(?:set|replace)-uri\b)/i;
+/** Auch die Formen, die mehrere Kopfzeilen auf einmal treffen: `del-header … -m`, `set-headers-bin`. */
+const HOST_RULE = /^http-request\s+(?:(?:set|add|del|replace)-header\s+"?host\b|(?:set|replace)-uri\b|\S+-headers-bin\b|del-header\s.*\s-m(?:\s|$))/i;
+/** Überschriften, an denen Strix seine eigenen Blöcke findet. Eine zweite hielte es für seinen und ersetzte, was darunter steht. */
+const OWN_COMMENTS = /^#\s*(?:AUTO|BEGIN|END|STRIX|=|Globale HTTPS-Settings|Zugriffsschutz|Schutzregeln|Anmeldung|Admin-IPs)/i;
 
 function lineProblem(area: CustomArea, given: string): Message | null {
   if (given === '') return null;
@@ -101,7 +104,7 @@ function lineProblem(area: CustomArea, given: string): Message | null {
   if (given.length > LINE_MAX) return msg('Die Zeile ist zu lang. Erlaubt sind {max} Zeichen.', { max: LINE_MAX });
   if (/[\u0000-\u0008\u000b-\u001f\u007f]/.test(given + line)) return msg('Die Zeile enthält ein Steuerzeichen.');
   if (given.startsWith('#')) {
-    return /^#\s*(AUTO|BEGIN|END|STRIX|=)/i.test(line) ? msg('Dieser Kommentar ist Strix vorbehalten.') : null;
+    return OWN_COMMENTS.test(line) ? msg('Dieser Kommentar ist Strix vorbehalten.') : null;
   }
   if (line.startsWith('.')) return msg('Anweisungen mit einem Punkt am Anfang sind hier nicht möglich.');
   if (SECTION_KEYWORDS.test(line) || MORE_SECTIONS.test(line)) {
@@ -151,7 +154,7 @@ export function customWarnings(custom: CustomLines, target: { locked: boolean; d
   if (/^http-request\s+(?:set|add|del|replace)-header\s+"?(?:remote[-_]|authorization\b|cookie\b)/im.test(text)) {
     warnings.push(msg('Eine Zeile ändert, als wer jemand beim Ziel ankommt. Prüfen Sie, dass sich darüber niemand als ein anderer ausgibt.'));
   }
-  if (/\b(?:file|lf-file|errorfile|errorfiles)\s+"?\//.test(text)) {
+  if (/\b(?:file|lf-file|errorfile\s+\d+|errorfiles)\s+"?\//.test(text)) {
     warnings.push(msg('Eine Zeile liefert eine Datei vom Server aus. Jeder Besucher bekommt sie zu sehen.'));
   }
   return warnings;
@@ -159,16 +162,23 @@ export function customWarnings(custom: CustomLines, target: { locked: boolean; d
 
 /* ── Schreiben und Zurücklesen ── */
 
-/** Die Bedingung in ihre Alternativen zerlegen (`||`, `or`), nur zwischen den Worten und nicht in `{ … }`. */
+/**
+ * Die Bedingung in ihre Alternativen zerlegen, genau wie HAProxy (`parse_acl_cond`): `or` in jeder
+ * Schreibweise, Ausrufezeichen davor zählen nicht, und `{` endet am ersten `}`, geschachtelt wird nichts.
+ * Eine übersehene Alternative gälte für alle Ziele.
+ */
 function alternatives(words: readonly string[]): string[][] {
   const parts: string[][] = [[]];
-  let depth = 0;
+  let inside = false;
   for (const word of words) {
     const read = bare(word);
-    if (read === '{' || read === '!{') depth++;
-    else if (read === '}') depth--;
-    if (depth === 0 && (read === '||' || read === 'or')) parts.push([]);
-    else parts.at(-1)!.push(word);
+    const plain = read.replace(/^!+/, '');
+    if (!inside && (plain === '||' || plain.toLowerCase() === 'or')) {
+      parts.push([]);
+      continue;
+    }
+    parts.at(-1)!.push(word);
+    inside = inside ? read !== '}' : plain === '{';
   }
   return parts;
 }

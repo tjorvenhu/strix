@@ -8,7 +8,7 @@ import { addressInNetwork } from '../geoip/networks';
 import { parseHaproxyConfig } from './config';
 import { parseSessions } from './connections';
 import type { Ask } from './stats-socket';
-import { parseStreams } from './streams';
+import { isOpenToAll, parseStreams } from './streams';
 
 /* ── Laufende Verbindungen trennen ──
  *
@@ -23,7 +23,7 @@ interface Section {
 
 function sectionsOf(text: string): Map<string, Section> {
   const sections = new Map<string, Section>();
-  for (const stream of parseStreams(text)) sections.set(stream.id, { backends: [stream.id], fixed: stream.allowedSources });
+  for (const stream of parseStreams(text)) if (!isOpenToAll(stream)) sections.set(stream.id, { backends: [stream.id], fixed: stream.allowedSources });
   for (const service of parseHaproxyConfig(text)) {
     // Mit Anmeldung, Passwort oder offenen Pfaden kann eine Verbindung auch anders erlaubt sein.
     if (service.userLock || service.passwordLock || service.openPaths.length > 0) continue;

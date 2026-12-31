@@ -6,7 +6,7 @@ import { lookupPublicAddress } from './public-address';
 import { hasPublicIpv4, judgeAddresses, orderRecordAddresses, pickServerAddresses, type AddressVerdict } from './rules';
 
 /** Die Adressen dieses Servers. Beide Container laufen im Netz des Hosts, es sind also seine. */
-function serverAddresses(): string[] {
+export function serverAddresses(): string[] {
   return pickServerAddresses(os.networkInterfaces());
 }
 

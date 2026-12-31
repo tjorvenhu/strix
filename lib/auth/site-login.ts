@@ -27,7 +27,7 @@ import { returnUrl } from './oidc/address';
 import { beginLogin, dropSlip, finishLogin, isReturn, signedIn } from './oidc/flow';
 import { LOGIN_PROBLEMS } from './oidc/rules';
 import { roleOf } from './roles';
-import { sameOrigin } from './same-origin';
+import { sameOrigin, startedHere } from './same-origin';
 import { renderAccessPage as render, type AccessPage as Page } from './site-page';
 import { issueAccess, issueTicket, readTicket, safeReturn } from './site-access';
 import { checkCredentials, getUser, recordLogin } from './users';
@@ -290,6 +290,8 @@ export async function showSiteLogin(request: Request, service: HaproxyService, h
   const url = new URL(request.url);
   const visitor = visitorOf(request, service, host);
   const provider = url.searchParams.get('anbieter');
+  // Eine fremde Seite könnte sonst den Anschluss freischalten: wer beim Anbieter noch angemeldet ist, sieht dabei nichts.
+  if (provider !== null && service.portalPage && !startedHere(request)) return passwordPage(visitor);
   if (provider !== null || isReturn(url)) return externalLogin(request, visitor, provider);
   return passwordPage(visitor);
 }

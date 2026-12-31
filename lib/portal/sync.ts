@@ -66,17 +66,15 @@ export function portalMaps(
   );
 }
 
-/** Die Freischaltungen, die noch gelten. Die übrigen gehen aus der Datenbank. */
-async function validGrants(text: string): Promise<{ grants: PortalGrant[]; members: ReadonlyMap<string, readonly string[]> }> {
+/** Die Freischaltungen, die mit dieser Fassung gelten, und die übrigen. */
+async function sortGrants(text: string): Promise<{ over: PortalGrant[];  grants: PortalGrant[]; members: ReadonlyMap<string, readonly string[]> }> {
   const all = await listGrants();
-  if (all.length === 0) return { grants: [], members: new Map() };
+  if (all.length === 0) return { over: [], grants: [], members: new Map() };
   const [on, { generations, groups }] = [portalIsOn(text), await accessContext()];
   const now = Date.now();
   const holds = (grant: PortalGrant) =>
     on && generations.get(grant.userId) === grant.generation && Date.parse(grant.signedInUntil) > now && activeAddresses(grant, now).length > 0;
-  const grants = all.filter(holds);
-  await Promise.all(all.filter((grant) => !holds(grant)).map((grant) => endGrant(grant.$id)));
-  return { grants, members: groups };
+  return { grants: all.filter(holds), over: all.filter((grant) => !holds(grant)), members: groups };
 }
 
 async function writeMap(id: string, content: string): Promise<void> {
@@ -89,19 +87,18 @@ async function writeMap(id: string, content: string): Promise<void> {
 
 const readMap = (id: string) => fs.readFile(portalMapFile(id), 'utf8').catch(() => null);
 
-async function mapsFor(text: string): Promise<Map<string, PortalMap>> {
-  const { grants, members } = await validGrants(text);
-  return portalMaps(portalEntries(text), grants, members);
-}
+const stillOpen = (content: string, now = Date.now() / 1000) => [...parsePortalMap(content)].filter(([, until]) => until > now).map(([address]) => address);
 
 /**
  * Vor jeder Prüfung einer Konfiguration: HAProxy lehnt sie ab, wenn eine Liste fehlt. `text` ist die
- * Fassung, die gleich gilt. Der laufende Prozess erfährt nichts, er lädt sie danach ohnehin.
+ * Fassung, die gleich gilt. Der laufende Prozess erfährt nichts, er lädt sie danach ohnehin. Gelöscht wird
+ * auch nichts: HAProxy kann sie noch ablehnen. Aufräumen und trennen tut danach `syncPortal`.
  */
 export async function ensurePortalFiles(text: string): Promise<void> {
   if (portalEntries(text).length === 0) return;
   await alone(async () => {
-    for (const [id, map] of await mapsFor(text)) {
+    const { grants, members } = await sortGrants(text);
+    for (const [id, map] of portalMaps(portalEntries(text), grants, members)) {
       const content = renderPortalMap(map);
       if ((await readMap(id)) !== content) await writeMap(id, content);
     }
@@ -116,20 +113,27 @@ export async function syncPortal(): Promise<void> {
   try {
     await alone(async () => {
       const text = await fs.readFile(HAPROXY_CFG, 'utf8').catch(() => '');
+      const { grants, over, members } = await sortGrants(text);
+      const maps = portalMaps(portalEntries(text), grants, members);
       const ended = new Map<string, string[]>();
-      for (const [id, map] of await mapsFor(text)) {
+      for (const [id, map] of maps) {
         const content = renderPortalMap(map);
         const before = await readMap(id);
-        if (before !== content) {
-          const now = Date.now() / 1000;
-          const gone = [...parsePortalMap(before ?? '')].filter(([address, until]) => until > now && !map.has(address));
-          if (gone.length > 0) ended.set(id, gone.map(([address]) => address));
-          await writeMap(id, content);
-        }
+        // Die Datei kann schon stimmen (`ensurePortalFiles`). Offen sind Verbindungen aus dem Stand davor.
+        const gone = stillOpen(applied.get(id) ?? before ?? '').filter((address) => !map.has(address));
+        if (gone.length > 0) ended.set(id, gone);
+        if (before !== content) await writeMap(id, content);
         if (before === content && applied.get(id) === content) continue;
         if (await replaceMap(askHaproxy, portalMapFile(id), content)) applied.set(id, content);
         else applied.delete(id);
       }
+      // An einem Eintrag, für den niemand mehr ausgewählt ist.
+      for (const [id, content] of applied) {
+        if (maps.has(id)) continue;
+        ended.set(id, stillOpen(content));
+        applied.delete(id);
+      }
+      await Promise.all(over.map((grant) => endGrant(grant.$id)));
       if (ended.size > 0) await cutConnections([askHaproxy, ...(await oldWorkers(askMaster))], text, ended);
     });
   } catch (err) {

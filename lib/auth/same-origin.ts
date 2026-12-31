@@ -13,3 +13,9 @@ export function sameOrigin(request: Request, host: string): boolean {
     return false;
   }
 }
+
+/** Dasselbe für einen Link: von dieser Website aus geklickt oder selbst eingegeben. Ältere Browser sagen nichts dazu. */
+export function startedHere(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  return site === null || site === 'same-origin' || site === 'none';
+}

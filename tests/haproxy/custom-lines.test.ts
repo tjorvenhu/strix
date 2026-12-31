@@ -8,8 +8,11 @@ import {
   toLines,
   type CustomArea,
 } from '@/lib/haproxy/custom-lines';
+import { HTTPS_MARKER } from '@/lib/haproxy/blocks';
+import { SHIELD_MARKER } from '@/lib/haproxy/shield';
+import { ACCESS_MARKER } from '@/lib/haproxy/user-lock';
 import { germanText } from '@/lib/i18n/translate';
-import { addService, parseHaproxyConfig, readServiceInput, removeService, replaceService, toCreateInput, validateCreateInput, type CreateServiceInput } from '@/lib/haproxy/config';
+import { addService, parseHaproxyConfig, readServiceInput, removeService, replaceService, PROTECTION_MARKER, toCreateInput, validateCreateInput, type CreateServiceInput } from '@/lib/haproxy/config';
 import { sortComplaints } from '@/lib/haproxy/custom-check';
 import { mergeServicePatch } from '@/lib/haproxy/patch';
 
@@ -31,7 +34,7 @@ describe('Eigene Zeilen', () => {
   it.each([
     'backend anderes', 'frontend x', 'global', 'listen x', 'userlist x', 'resolvers x', 'cache x', 'crt-store x', 'fcgi-app x', 'defaults',
     '.if defined(X)', '.endif', 'http-request lua.foo', 'http-request use-service lua.x', 'lua-load /x.lua',
-    '# BEGIN AUTO X SERVICES', '# AUTO: x', '# END EIGENE ZEILEN x', '# ======',
+    '# BEGIN AUTO X SERVICES', '# AUTO: x', '# END EIGENE ZEILEN x', '# ======', HTTPS_MARKER, PROTECTION_MARKER, SHIELD_MARKER, ACCESS_MARKER, '#schutzregeln', '# Admin-IPs',
     'http-request set-var(txn.strix_user_ok) bool(true)', 'use_backend strix_login', 'http-request deny if host_wiki',
     'server x 10.0.0.1:80', 'mode tcp', 'bind :81', `http-request deny ${'x'.repeat(1000)}`, 'http-request allow # if { path /a }', 'http-request set-header X "a', "http-request set-header X 'a", 'http-request set-header X a\\',
     '"backend" x', 'b\\ackend x', '\\x62ackend x', 'http-request lu\\a.foo', 'http-request set-var(txn.str\\ix_user_ok) bool(true)', 'http-request set-header "${X-Host}" a', 'http-request deny\u0000',
@@ -39,7 +42,7 @@ describe('Eigene Zeilen', () => {
     expect(problems('backend', line)).toHaveLength(1);
   });
 
-  it.each(['timeout server 5m', 'http-response deny', 'acl x path /a', 'http-request', 'http-request set-header Host a', 'http-request replace-header "host" a b', 'http-request set-uri /x', 'http-request deny unless { path /a }', 'http-request set-header \\x48ost a', 'http-request deny "unless" { path /a }', 'http-request deny if'])(
+  it.each(['timeout server 5m', 'http-response deny', 'acl x path /a', 'http-request', 'http-request set-header Host a', 'http-request replace-header "host" a b', 'http-request set-uri /x', 'http-request deny unless { path /a }', 'http-request set-header \\x48ost a', 'http-request deny "unless" { path /a }', 'http-request deny if', 'http-request del-header hos -m beg', 'http-request set-headers-bin var(txn.x)'])(
     'im Frontend zusätzlich nicht: %s',
     (line) => {
       expect(problems('frontend', line)).toHaveLength(1);
@@ -65,6 +68,19 @@ describe('Eigene Zeilen', () => {
     const [, middle] = customFrontendBlock('x', 'host_x', { backend: [], frontend: [line] });
     expect(middle.trim()).toBe(written);
     expect(readFrontendLines([written], 'host_x')).toEqual([line.replace(/"\|\|"|\\or/, '||')]);
+  });
+
+  // So trennt HAProxy die Alternativen (`parse_acl_cond`). Eine übersehene gälte für jedes Ziel.
+  it.each([
+    ['{ path /a } OR { path /b }', 'host_x { path /a } || host_x { path /b }'],
+    ['{ path /a } !|| { path /b }', 'host_x { path /a } || host_x { path /b }'],
+    ['{ path { } || { path /b }', 'host_x { path { } || host_x { path /b }'],
+    ['!{ path || } "Or" x', 'host_x !{ path || } || host_x x'],
+    ['! { path /a } || b', 'host_x ! { path /a } || host_x b'],
+  ])('setzt das Ziel vor jede Alternative: %s', (given, written) => {
+    const block = customFrontendBlock('x', 'host_x', { backend: [], frontend: [`http-request allow if ${given}`] });
+    expect(block[1].trim()).toBe(`http-request allow if ${written}`);
+    expect(readFrontendLines(['http-request allow if host_x { path /a } OR { path /b }'], 'host_x')).toBeNull();
   });
 
   it('liest nicht als eigene Zeile, was für mehr als dieses Ziel gilt', () => {

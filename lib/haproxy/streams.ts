@@ -40,7 +40,7 @@
  */
 
 import { msg, msgid, type Message } from '../i18n/translate';
-import { clean, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
+import { asList, clean, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
 import { countriesOf, countryLines, guessCountries, isCountryLine, readCountries, readCountryLines, validateCountries, type CountryRule } from './countries';
 import { PORTAL_STREAM_OPEN, portalAclFor, portalAclLines, portalStreamRule, readPortalAcl, readPortalInput, validatePortalAccess } from './portal';
 import type { Subjects } from './subjects';
@@ -889,9 +889,7 @@ export function readStreamInput(body: unknown): CreateStreamInput {
     // Ein unbekannter Wert wird durchgereicht und abgelehnt, nicht gebogen.
     balance: rawBalance === '' ? null : (rawBalance as StreamBalance),
     check: raw.check === true,
-    allowedSources: Array.isArray(raw.allowedSources)
-      ? raw.allowedSources.map((entry) => String(entry).trim()).filter(Boolean)
-      : [],
+    allowedSources: asList(raw.allowedSources),
     ...(portal !== undefined ? { portal } : {}),
     ...(blockedCountries.length > 0 ? { blockedCountries } : {}),
     ...(allowedCountries.length > 0 ? { allowedCountries } : {}),

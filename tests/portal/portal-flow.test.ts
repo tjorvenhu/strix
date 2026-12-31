@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addScope, addService, type CreateServiceInput } from '@/lib/haproxy/config';
 import { parsePortalMap } from '@/lib/haproxy/portal';
-import { addStream } from '@/lib/haproxy/streams';
+import { addStream, replaceStream } from '@/lib/haproxy/streams';
 import type { PortalGrant } from '@/lib/types';
 import { announceSkip, createTestSchema, dropTestSchema, TEST_DATABASE_URL } from '../helpers/test-database';
 
@@ -222,6 +222,43 @@ suite('Captive Portal', () => {
     await sync.syncPortal();
     expect(map('tcp_2222').size).toBe(0);
     expect(await access.loginSite(HOST)).toBeNull();
+  });
+
+  it('trennt auch, wenn erst der Vorgang selbst die Listen schreibt', async () => {
+    const config = () => fs.readFileSync(path.join(world.dir, 'haproxy.cfg'), 'utf8');
+    world.sessions = `0xb1: proto=tcpv4 src=${HOME}:5001 fe=tcp_2222 be=tcp_2222 srv=server1 age=4s\n`;
+    const cut = () => world.asked.filter((command) => command.startsWith('shutdown'));
+    await signIn();
+    write({ paused: true });
+    await sync.ensurePortalFiles(config());
+    // HAProxy kann die Fassung noch ablehnen: bis dahin geht keine Freischaltung verloren.
+    expect(await all()).toHaveLength(1);
+    await sync.syncPortal();
+    expect(cut()).toEqual(['shutdown session 0xb1']);
+    expect(await all()).toEqual([]);
+
+    // Am Eintrag ist niemand mehr ausgewählt, er lässt nur noch die feste Adresse hinein.
+    write();
+    await signIn();
+    world.asked = [];
+    fs.writeFileSync(path.join(world.dir, 'haproxy.cfg'), replaceStream(config(), 'tcp_2222', { scope: 'TEST', id: 'tcp_2222', name: 'SSH', port: 2222, servers: [{ name: '', target: '10.0.0.5:22', weight: null }], balance: null, check: false, allowedSources: ['192.0.2.1'], portal: null }));
+    await sync.ensurePortalFiles(config());
+    await sync.syncPortal();
+    expect(cut()).toEqual(['shutdown session 0xb1']);
+  });
+
+  it('beginnt den Weg zum Anbieter nicht von einer fremden Seite aus', async () => {
+    const open = async (from: string) =>
+      (await login.showSiteLogin(request(`https://${HOST}/.strix/anmelden?anbieter=fremd`, { headers: { 'sec-fetch-site': from } }), await site(), HOST)).status;
+    expect(await open('cross-site')).toBe(200);
+    expect(await open('same-origin')).toBe(403);
+  });
+
+  it('nimmt nur einen Hostnamen als Website', async () => {
+    const shop = service('shop', { domains: ['*.kunde.example'], lockedDomains: ['*.kunde.example'], userLock: { users: [ada], groups: [], key: Buffer.alloc(32).toString('base64') } });
+    fs.writeFileSync(path.join(world.dir, 'haproxy.cfg'), addService(fs.readFileSync(path.join(world.dir, 'haproxy.cfg'), 'utf8'), shop));
+    expect((await access.loginSite('a.kunde.example'))?.id).toBe('shop');
+    for (const host of ['evil.example/.kunde.example', 'evil.example\\.kunde.example', 'evil.example#.kunde.example', 'a@b.kunde.example']) expect(await access.loginSite(host)).toBeNull();
   });
 
   it('schreibt die Liste auch, wenn HAProxy nicht antwortet, und holt es nach', async () => {

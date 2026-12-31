@@ -22,7 +22,7 @@
  * lesbar daneben stehen.
  */
 
-import { blockRange, chunks, clean, HTTPS_MARKER, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
+import { asList, blockRange, chunks, clean, HTTPS_MARKER, quoted, SECTION_KEYWORDS, unquoted } from './blocks';
 import { COMPRESSION_LINES } from './compression';
 import {
   countriesOf,
@@ -5209,9 +5209,7 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     }
   }
 
-  const lockedDomains = Array.isArray(raw.lockedDomains)
-    ? raw.lockedDomains.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
-    : [];
+  const lockedDomains = asList(raw.lockedDomains).map((domain) => domain.toLowerCase());
   /* Die Passwortsperre kommt nie als Hash herein. Zwei Angaben führen zu ihr:
    * `passwordLock: "unchanged"` (das Passwort bleibt) und ein `lockPassword`
    * (ein neues, das die Route hasht, siehe `readServiceRequest`). Bis dahin
